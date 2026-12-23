@@ -2767,8 +2767,9 @@ version = "0.1.0"
 dependencies = [
  "glam",
  "rtd-core",
- "rtd-schedule",
  "serde",
+ "toml",
+ "tracing",
 ]
 
 [[package]]

@@ -5,6 +5,7 @@
 //! <data dir>/pack/roads.bin        world::RoadGraph
 //! <data dir>/pack/rails.bin        world::RailGraph
 //! <data dir>/pack/horizon.bin      world::Horizon
+//! <data dir>/pack/ridership.bin    ridership::Ridership, when the source is present
 //! <data dir>/pack/tiles/X_Y.bin    world::Tile
 //! ```
 

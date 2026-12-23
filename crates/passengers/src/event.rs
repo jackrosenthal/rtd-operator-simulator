@@ -1,0 +1,257 @@
+use rtd_core::network::StopIx;
+use serde::{Deserialize, Serialize};
+
+use crate::person::{FareMedia, FareProduct, Language};
+use crate::{RiderId, VehicleId};
+
+/// Something a rider did which another system may answer, record, or play.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Event {
+    /// Seconds since the service day began.
+    pub time: f64,
+    pub rider: RiderId,
+    /// The vehicle aboard or at the door.
+    pub vehicle: Option<VehicleId>,
+    pub kind: EventKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum EventKind {
+    Spoke(Speech),
+    /// The rider signaled the approaching vehicle.
+    Signaled {
+        stop: StopIx,
+    },
+    TapAttempt {
+        product: FareProduct,
+        media: FareMedia,
+        /// The media carries a usable fare.
+        valid: bool,
+    },
+    CashInserted {
+        cents: u16,
+        due: u16,
+        product: FareProduct,
+    },
+    PassShown {
+        product: FareProduct,
+    },
+    /// Boarded without paying, and says so or walks on by.
+    FareMissing {
+        explained: bool,
+    },
+    Boarded {
+        door: u8,
+    },
+    Alighted {
+        stop: Option<StopIx>,
+        door: u8,
+    },
+    /// Pulled the cord or pressed the button.
+    StopRequest,
+    AssistanceNeeded(Assistance),
+    BikeLoaded,
+    BikeUnloaded,
+    Complaint {
+        topic: Topic,
+        severity: f32,
+    },
+    Commendation {
+        topic: Topic,
+    },
+    Stumbled,
+    Fell {
+        injury: Injury,
+    },
+    MedicalEmergency,
+    /// Behavior other riders notice.  `level` runs from 0 to 1.
+    Disturbance {
+        kind: Disturbance,
+        level: f32,
+    },
+    SeatGivenTo {
+        rider: RiderId,
+    },
+    MissedStop {
+        stop: StopIx,
+        fault: Fault,
+    },
+    MissedConnection {
+        route: String,
+    },
+    /// The vehicle left the rider behind.
+    LeftBehind {
+        stop: StopIx,
+        reason: LeftBehind,
+    },
+    GaveUpWaiting {
+        stop: StopIx,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Speech {
+    /// As spoken, in `language`.
+    pub text: String,
+    pub language: Language,
+    /// English meaning, when `language` is not English.
+    pub gloss: Option<String>,
+    pub to: Listener,
+    pub manner: Manner,
+    /// Set when an answer matters: pass back in `OperatorAction::Answer`.
+    pub question: Option<Question>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Listener {
+    Operator,
+    Rider(RiderId),
+    Everyone,
+    Phone,
+    Self_,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Manner {
+    Murmur,
+    Normal,
+    Raised,
+    Shout,
+    /// Signed, or shown on a phone screen or a card.
+    Silent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Question {
+    DoesThisGoTo(StopIx),
+    TellMeWhen(StopIx),
+    HowMuch,
+    WhenIsTheConnection,
+    LetMeOffHere,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Assistance {
+    Ramp,
+    Kneel,
+    /// Riders sit in the securement area.
+    ClearSecurementArea,
+    Straps,
+    ReleaseStraps,
+    StopAnnouncements,
+    AfterFall,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Topic {
+    Lateness,
+    PassedUp,
+    Driving,
+    Courtesy,
+    Access,
+    Fare,
+    MissedStop,
+    Crowding,
+    OtherRiders,
+    Temperature,
+    Helpfulness,
+    SmoothRide,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Injury {
+    None,
+    Bruised,
+    NeedsAmbulance,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Disturbance {
+    LoudMedia,
+    LoudCall,
+    Argument,
+    Distress,
+    Intoxication,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fault {
+    Operator,
+    Asleep,
+    Distracted,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LeftBehind {
+    PassedUp,
+    Full,
+    ArrivedLate,
+    NoRamp,
+    BikeRackFull,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Tone {
+    Warm,
+    Neutral,
+    Curt,
+}
+
+/// What the operator says or does to riders.  Driving, doors, the ramp, and
+/// kneeling arrive through the vehicle state instead.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum OperatorAction {
+    /// Greets whoever is boarding.
+    Greet {
+        tone: Tone,
+    },
+    Answer {
+        rider: RiderId,
+        tone: Tone,
+    },
+    /// Says a question will have to wait, or shrugs.
+    Refuse {
+        rider: RiderId,
+    },
+    /// Announces the next stop.  Set `stop` to the pattern's stop index.
+    AnnounceStop {
+        stop: u16,
+    },
+    Apologize,
+    /// Asks riders to clear the securement area, or to move back when `rider`
+    /// is `None`.
+    AskToMove {
+        rider: Option<RiderId>,
+        tone: Tone,
+    },
+    /// Tells riders to sit or hold on before pulling out.
+    HoldOn,
+    /// Offers and attaches the straps.
+    Secure {
+        rider: RiderId,
+    },
+    WaiveFare {
+        rider: RiderId,
+        tone: Tone,
+    },
+    InsistOnFare {
+        rider: RiderId,
+        tone: Tone,
+    },
+    CheckOn {
+        rider: RiderId,
+    },
+    /// Speaks calmly to a rider who is upset or in distress.
+    Deescalate {
+        rider: RiderId,
+    },
+    /// Asks a rider to stop a behavior, e.g., loud music.
+    Remind {
+        rider: RiderId,
+        tone: Tone,
+    },
+    /// Calls dispatch for medical or police help.
+    CallForHelp {
+        rider: RiderId,
+    },
+}

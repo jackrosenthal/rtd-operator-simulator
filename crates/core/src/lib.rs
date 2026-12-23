@@ -4,6 +4,7 @@
 pub mod geo;
 pub mod network;
 pub mod pack;
+pub mod ridership;
 pub mod time;
 pub mod vehicle;
 pub mod world;

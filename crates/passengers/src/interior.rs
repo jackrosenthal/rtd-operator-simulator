@@ -1,0 +1,203 @@
+use glam::Vec3;
+use rtd_core::vehicle::{VehicleClass, VehicleSpec};
+use serde::{Deserialize, Serialize};
+
+/// Where riders can go inside one vehicle, or one car of a train.
+///
+/// Positions are body coordinates (x forward from the front bumper, y left, z
+/// up from the ground) at floor level, with an articulated vehicle straight.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Interior {
+    /// Aisle centerline, front to rear, with a point at each change of floor
+    /// height.
+    pub aisle: Vec<Vec3>,
+    /// One per `VehicleSpec::doors`.
+    pub doors: Vec<Doorway>,
+    pub seats: Vec<Seat>,
+    pub standing: Vec<StandingSpot>,
+    pub securements: Vec<SecurementArea>,
+    /// Floor space for luggage, folded strollers, and carts.
+    pub stowage: Vec<Vec3>,
+    /// Where a rider stands to pay, or to talk to the operator.
+    pub farebox: Option<Vec3>,
+    pub bikes: BikeStorage,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Doorway {
+    /// Center of the sill.
+    pub sill: Vec3,
+    pub ramp: bool,
+    /// The sill meets the platform, so wheels board without a ramp.
+    pub level: bool,
+    /// Riders board here.  On buses, only the front door.
+    pub entrance: bool,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Seat {
+    /// Floor point below the center of the cushion.
+    pub pos: Vec3,
+    /// Radians from body x, counterclockwise: 0 faces forward.
+    pub facing: f32,
+    pub kind: SeatKind,
+    pub window: bool,
+    /// The seat which shares the bench, if any.
+    pub beside: Option<u16>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SeatKind {
+    Regular,
+    Priority,
+    /// Folds up to clear `Interior::securements[n]`.
+    Flip(u8),
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct StandingSpot {
+    pub pos: Vec3,
+    pub hold: Hold,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Hold {
+    Pole,
+    Strap,
+    SeatBack,
+    Nothing,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct SecurementArea {
+    pub pos: Vec3,
+    /// Barrier for riding without straps, facing the rear.
+    pub rear_facing: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub enum BikeStorage {
+    #[default]
+    None,
+    /// Rack on the front bumper.
+    FrontRack { slots: u8 },
+    /// Floor space inside, at the given points.
+    Inside { slots: u8, pos: Vec3 },
+}
+
+impl Interior {
+    /// Plausible layout for a vehicle whose model does not supply one.
+    pub fn generic(spec: &VehicleSpec) -> Self {
+        let rail = matches!(
+            spec.class,
+            VehicleClass::LightRail | VehicleClass::CommuterRail
+        );
+        let floor = spec.floor_height;
+        let half = spec.width / 2.0;
+        let doors: Vec<Doorway> = spec
+            .doors
+            .iter()
+            .enumerate()
+            .map(|(i, d)| Doorway {
+                sill: Vec3::new(-d.offset, if d.right_side { -half } else { half }, floor),
+                ramp: d.ramp,
+                level: spec.class == VehicleClass::CommuterRail,
+                entrance: rail || i == 0,
+            })
+            .collect();
+
+        let first = -2.6;
+        let last = -(spec.length - 1.0);
+        let areas = usize::from(spec.wheelchair_positions.min(2));
+        let bench_y = half - 0.58;
+        let mut seats: Vec<Seat> = Vec::new();
+        let mut securements = Vec::new();
+        for (n, side) in [1.0_f32, -1.0].into_iter().enumerate().take(areas) {
+            securements.push(SecurementArea {
+                pos: Vec3::new(first - 1.5, side * (half - 0.5), floor),
+                rear_facing: false,
+            });
+            for k in 0..3 {
+                seats.push(Seat {
+                    pos: Vec3::new(first - 0.95 - 0.5 * k as f32, side * (half - 0.32), floor),
+                    facing: -side * std::f32::consts::FRAC_PI_2,
+                    kind: SeatKind::Flip(n as u8),
+                    window: false,
+                    beside: None,
+                });
+            }
+        }
+
+        let clear = |x: f32, side: f32| {
+            doors.iter().zip(&spec.doors).all(|(d, s)| {
+                d.sill.y.signum() != side || (d.sill.x - x).abs() > s.width / 2.0 + 0.35
+            })
+        };
+        let mut x = first - if areas > 0 { 3.0 } else { 0.5 };
+        let mut row = 0;
+        while x > last && seats.len() < usize::from(spec.seats) {
+            for side in [1.0_f32, -1.0] {
+                if !clear(x, side) || seats.len() + 1 >= usize::from(spec.seats) {
+                    continue;
+                }
+                let at = seats.len() as u16;
+                for (k, dy) in [0.22, -0.22].into_iter().enumerate() {
+                    seats.push(Seat {
+                        pos: Vec3::new(x, side * (bench_y + dy), floor),
+                        facing: 0.0,
+                        kind: if row == 0 {
+                            SeatKind::Priority
+                        } else {
+                            SeatKind::Regular
+                        },
+                        window: k == 0,
+                        beside: Some(if k == 0 { at + 1 } else { at }),
+                    });
+                }
+            }
+            row += 1;
+            x -= 0.76;
+        }
+
+        let count = usize::from(spec.standees).max(8);
+        let span = first - last;
+        let standing = (0..count)
+            .map(|i| StandingSpot {
+                pos: Vec3::new(
+                    first - span * (i as f32 + 0.5) / count as f32,
+                    if i % 2 == 0 { 0.18 } else { -0.18 },
+                    floor,
+                ),
+                hold: match i % 3 {
+                    0 => Hold::Pole,
+                    1 => Hold::Strap,
+                    _ => Hold::SeatBack,
+                },
+            })
+            .collect();
+
+        Self {
+            aisle: vec![
+                Vec3::new(doors.first().map_or(-1.0, |d| d.sill.x), 0.0, floor),
+                Vec3::new(last, 0.0, floor),
+            ],
+            stowage: vec![
+                Vec3::new(first - 0.3, half - 0.4, floor),
+                Vec3::new(first - 0.3, -(half - 0.4), floor),
+            ],
+            farebox: (!rail).then(|| Vec3::new(-0.9, 0.15, floor)),
+            bikes: if rail {
+                BikeStorage::Inside {
+                    slots: 2,
+                    pos: Vec3::new(last + 0.6, 0.4, floor),
+                }
+            } else {
+                BikeStorage::FrontRack { slots: 2 }
+            },
+            doors,
+            seats,
+            standing,
+            securements,
+        }
+    }
+}
