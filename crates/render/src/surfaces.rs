@@ -119,6 +119,16 @@ fn level(map: usize, size: u32, bc: bool) -> (u32, u32, usize) {
     }
 }
 
+/// `rtd-sim` under the platform's cache directory.
+fn cache_dir() -> PathBuf {
+    std::env::var_os("XDG_CACHE_HOME")
+        .or_else(|| std::env::var_os("LOCALAPPDATA"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::home_dir().map(|h| h.join(".cache")))
+        .unwrap_or_default()
+        .join("rtd-sim")
+}
+
 /// Every mip level of the three maps in turn, from the cache when current.
 fn load(data: &Path, s: Surface, size: u32, bc: bool) -> Vec<u8> {
     let source = data.join("assets/textures").join(s.name());
@@ -129,7 +139,7 @@ fn load(data: &Path, s: Surface, size: u32, bc: bool) -> Vec<u8> {
         meta.map(|m| (m.len(), m.modified().ok())).hash(&mut key);
     }
     let prefix = format!("{}-{size}-{}-", s.name(), if bc { "bc" } else { "rgba" });
-    let dir = data.join("cache/textures");
+    let dir = cache_dir().join("textures");
     let path = dir.join(format!("{prefix}{:016x}.bin", key.finish()));
     let len: usize = (0..3)
         .map(|map| {
