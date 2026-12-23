@@ -332,7 +332,7 @@ impl View {
                 away,
                 time: sim.time,
                 dt,
-                ambient: crate::devices::daylight(sim.time),
+                ambient: crate::devices::daylight(sim),
             };
             drawn.update(&mut self.scene, v, sign, up, at);
             self.fleet.insert(v.id, drawn);

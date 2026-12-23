@@ -333,7 +333,7 @@ impl Devices {
         let i = &mut self.input;
         i.time = sim.time;
         i.ignition = sim.engine_on || sim.rail();
-        i.ambient_light = daylight(sim.time);
+        i.ambient_light = daylight(sim);
         i.speed = lead.speed;
         i.doors_open = lead.doors.iter().any(|&d| d > 0.02);
         i.stop_requested = sim.riders.cabin(PLAYER).is_some_and(|c| c.stop_requested);
@@ -422,10 +422,32 @@ impl Devices {
     }
 }
 
-/// From 0, night, to 1, day.
-pub fn daylight(time: f64) -> f32 {
-    let h = (time / 3600.0).rem_euclid(24.0) as f32;
-    ((h - 6.5) / 1.5).min((18.0 - h) / 1.5).clamp(0.0, 1.0)
+/// What a display's light sensor reads: from 0, night, to 1, full daylight.
+pub fn daylight(sim: &Sim) -> f32 {
+    let sky = rtd_render::Environment {
+        unix_time: crate::weather::unix_time(sim.job.date, sim.time),
+        ..Default::default()
+    };
+    let sun = sky.celestial().sun.z.asin().to_degrees();
+    let clouds = sim.weather.sky(sim.time).clouds;
+    (illuminance(sun) * (1.0 - 0.8 * clouds * clouds) / 10_000.0).min(1.0)
+}
+
+/// Lux on open ground under a clear sky, for the sun's height in degrees.
+fn illuminance(sun: f32) -> f32 {
+    const LOG10: [(f32, f32); 7] = [
+        (-18.0, -3.0),
+        (-12.0, -2.1),
+        (-6.0, 0.5),
+        (0.0, 2.6),
+        (5.0, 3.6),
+        (10.0, 4.0),
+        (20.0, 4.5),
+    ];
+    let next = LOG10.partition_point(|p| p.0 < sun).clamp(1, 6);
+    let ((x0, y0), (x1, y1)) = (LOG10[next - 1], LOG10[next]);
+    let t = ((sun - x0) / (x1 - x0)).clamp(0.0, 1.0);
+    10f32.powf(y0 + (y1 - y0) * t)
 }
 
 /// Both crates list the messages of the same menus.

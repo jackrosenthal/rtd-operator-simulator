@@ -6,7 +6,7 @@ use glam::{Affine3A, DVec3, Quat, Vec3};
 use rtd_core::vehicle::Blinker;
 use rtd_procgen::palette::Palette;
 use rtd_render::{
-    Camera, Instance, InstanceId, Light, LightId, MeshHandle, Scene, Transform, Uploader,
+    Camera, Instance, InstanceId, Light, LightId, MeshHandle, Pattern, Scene, Transform, Uploader,
 };
 use rtd_vehicles::{Animator, Control, Identity, Placed, Pose, Signals};
 
@@ -258,6 +258,7 @@ impl Plain {
                 scene.add_light(Light {
                     shadows: false,
                     enabled: false,
+                    pattern: Pattern::LowBeam,
                     ..Light::spot(
                         DVec3::ZERO,
                         Vec3::X,
@@ -362,7 +363,13 @@ impl Plain {
             let light = scene.light_mut(id);
             let y = side * f64::from(sim.spec.width) * 0.36;
             light.position = p + q * DVec3::new(0.05, y, 0.75);
-            let dip = if c.high_beams { -0.01 } else { -0.045 };
+            // The pattern of a low beam includes the dip.
+            let (pattern, dip) = if c.high_beams {
+                (Pattern::HighBeam, -0.01)
+            } else {
+                (Pattern::LowBeam, 0.0)
+            };
+            light.pattern = pattern;
             let to = (q * DVec3::new(1.0, 0.0, dip)).normalize().as_vec3();
             if let rtd_render::LightKind::Spot { direction, .. } = &mut light.kind {
                 *direction = to;
