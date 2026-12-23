@@ -31,6 +31,10 @@ pub struct Report {
     pub touches: Vec<Touch>,
     /// Where the bus stood for four minutes, and why.
     pub holds: Vec<String>,
+    /// Position in the pattern of each stop, with the seconds of the day when
+    /// the bus came and was due.
+    #[allow(dead_code, reason = "only the trips example prints the stops")]
+    pub stops: Vec<(usize, f64, f64)>,
     pub kilometers: f64,
     pub minutes: f64,
     /// Seconds behind the schedule at the end.
@@ -143,8 +147,9 @@ impl Drive<'_> {
             ..Config::default()
         };
         let mut traffic = Traffic::new(self.world, day.clone(), config);
-        let mut stops = pattern.stops.iter().map(|s| s.dist as f64);
-        let mut stop = stops.find(|s| *s > x + 5.0);
+        let mut stops = pattern.stops.iter().map(|s| s.dist as f64).enumerate();
+        let mut stop = stops.find(|s| s.1 > x + 5.0);
+        let mut served = Vec::new();
         let (mut v, mut dwell, mut still) = (0.0f64, 0.0, 0.0);
         let mut stopped: Option<(StopLine, f64)> = None;
         let mut passed: Option<StopLine> = None;
@@ -203,10 +208,11 @@ impl Drive<'_> {
                     a
                 }
             };
-            if let Some(s) = stop {
+            if let Some((k, s)) = stop {
                 accel = accel.min(creep(s - x, accel));
                 if s - x < 1.0 && v < 0.5 {
                     dwell = 15.0;
+                    served.push((k, time, timeline.scheduled(s)));
                     stop = stops.next();
                 }
             }
@@ -381,6 +387,7 @@ impl Drive<'_> {
         Some(Report {
             touches,
             holds,
+            stops: served,
             kilometers: (x - from) / 1000.0,
             minutes: (time - first) / 60.0,
             late: time - timeline.scheduled(x),

@@ -1279,6 +1279,9 @@ impl Traffic {
         if matches!(self.drivers[i].role, Role::Call(_)) {
             goal.stop = self.answer(i);
         }
+        if let Some(stop) = self.leaves_bend(i) {
+            goal.stop = Some(goal.stop.map_or(stop, |s| s.min(stop)));
+        }
         let rush = self.vehicles[i].activity == Activity::Responding;
         if rush {
             self.squeeze_by(i, scratch);
@@ -2220,6 +2223,32 @@ impl Traffic {
         }
     }
 
+    /// Meters to where a bus waits while the player comes the other way around
+    /// a bend which is too tight for both.
+    fn leaves_bend(&self, i: usize) -> Option<f64> {
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        let (course, p) = (self.player_course.as_ref()?, self.player.as_ref()?);
+        let apart = p.position.distance(v.front());
+        if v.kind != Kind::Bus || apart > 90.0 || self.player_waits > 4.0 {
+            return None;
+        }
+        let (bend, _) = d.course.bends(d.x, 45.0).find(|b| b.1 < TIGHT)?;
+        let stop = bend - 5.0;
+        // Too late to leave the bend to the player.
+        if stop < v.speed * v.speed / 5.0 {
+            return None;
+        }
+        let (at, way) = d.course.at(d.x + bend);
+        let clears = -p.length() - 4.0;
+        let comes = (0..).map(|k| clears + 3.0 * k as f64);
+        let mut comes = comes.take_while(|s| *s < 45.0);
+        let meets = comes.any(|s| {
+            let (q, t) = course.at(self.player_x + s);
+            q.distance(at) < 5.5 && t.dot(way) < -0.5
+        });
+        meets.then_some(stop)
+    }
+
     /// Whether vehicle `i` stands in the way of the player's waiting vehicle,
     /// e.g., in a turn which needs all of a narrow street.
     fn blocks_player(&self, i: usize) -> bool {
@@ -2706,6 +2735,9 @@ struct Motion {
     hit: Option<(Owner, f64)>,
     beyond: Option<Owner>,
 }
+
+/// Meters of radius below which buses cannot pass each other in a bend.
+const TIGHT: f64 = 18.0;
 
 /// Meters beyond an intersection within which a queue may reach back.
 const BLOCK: f64 = 90.0;

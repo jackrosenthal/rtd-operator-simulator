@@ -37,6 +37,9 @@ struct Args {
     /// meters.
     #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
     near: Vec<f64>,
+    /// Lists when the bus comes to each stop.
+    #[arg(long)]
+    stops: bool,
 }
 
 fn main() -> Result<()> {
@@ -74,6 +77,7 @@ fn main() -> Result<()> {
             })
         })
         .collect();
+    let net = &schedule.net;
     let next = AtomicUsize::new(0);
     let lock = Mutex::new(());
     std::thread::scope(|s| {
@@ -91,6 +95,12 @@ fn main() -> Result<()> {
                     }
                     for h in &r.holds {
                         println!("{name}: HELD {h}");
+                    }
+                    let trip = &net.trips[day.vehicle(d.vehicle).trips[d.trip].ix()];
+                    let all = &net.patterns[trip.pattern.ix()].stops;
+                    for (k, came, due) in r.stops.iter().filter(|_| args.stops) {
+                        let stop = &net.stops[all[*k].stop.ix()];
+                        println!("{name}: STOP {came:.0} {due:.0} {} {}", stop.id, stop.name);
                     }
                     println!(
                         "{name}: {:.1} km in {:.0} min, {:.0} s late, {} touches, {} holds",
