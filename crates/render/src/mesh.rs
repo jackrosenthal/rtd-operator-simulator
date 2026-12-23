@@ -45,7 +45,8 @@ pub struct Skin {
 
 pub const MAX_MORPHS: usize = 8;
 
-/// Offsets added to every vertex at weight 1, before skinning.
+/// Offsets added at weight 1, before skinning.  Every morph of a mesh covers
+/// the same number of vertices, from the first; the rest never move.
 #[derive(Clone, Debug, Default)]
 pub struct Morph {
     pub positions: Vec<Vec3>,

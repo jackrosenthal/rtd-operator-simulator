@@ -1,11 +1,12 @@
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
-use glam::{Quat, Vec3};
+use glam::{Affine3A, Mat3, Quat, Vec3};
 use rtd_render::{Figure, Instance, InstanceId, PoseId, Scene, Transform};
 use rustc_hash::FxHashMap;
 
 use crate::actor::Actor;
+use crate::bones::{BONES, Bone};
 use crate::character::Character;
 use crate::props::{Joint, Model, Prop};
 use crate::stage::Stage;
@@ -20,11 +21,10 @@ pub struct Crowd {
 struct Member {
     actor: Actor,
     pose: PoseId,
-    parts: [InstanceId; 2],
+    body: InstanceId,
     /// Seconds since the last update, for those far away.
     waited: f32,
     phase: u32,
-    pack: Option<InstanceId>,
     things: Vec<Thing>,
 }
 
@@ -59,30 +59,23 @@ impl Crowd {
     pub fn add(&mut self, scene: &mut Scene, id: u64, character: Arc<Character>) {
         self.remove(scene, id);
         let actor = Actor::new(character, id);
-        let pose = scene.add_pose(actor.palette());
+        let pose = scene.add_pose(&bones(&actor));
         let c = &actor.character;
-        let figure = Figure {
+        let mut i = Instance::new(c.mesh, actor.transform());
+        i.visible = false;
+        i.seed = (id % 1024) as f32 / 1024.0;
+        i.figure = Some(Figure {
             pose,
             sky: 1.0,
             morphs: [0.0; 8],
             colors: c.colors,
-        };
-        let mut skinned = |mesh| {
-            let mut i = Instance::new(mesh, actor.transform());
-            i.visible = false;
-            i.seed = (id % 1024) as f32 / 1024.0;
-            i.figure = Some(figure);
-            scene.add(i)
-        };
-        let parts = [c.head, c.body].map(&mut skinned);
-        let pack = c.pack.map(skinned);
+        });
         let member = Member {
+            body: scene.add(i),
             actor,
             pose,
-            parts,
             waited: f32::INFINITY,
             phase: id as u32,
-            pack,
             things: Vec::new(),
         };
         self.people.insert(id, member);
@@ -125,21 +118,15 @@ impl Crowd {
             if first || m.phase.is_multiple_of(every) {
                 m.actor.update(&c.stage, c.floor, m.waited);
                 m.waited = 0.0;
-                scene.set_pose(m.pose, m.actor.palette());
+                scene.set_pose(m.pose, &bones(&m.actor));
             }
             let transform = m.actor.place(&c.stage);
-            for part in m.parts {
-                scene.set_transform(part, transform);
-                let i = scene.instance_mut(part);
-                i.visible = true;
-                if let Some(f) = &mut i.figure {
-                    f.morphs = m.actor.morphs();
-                    f.sky = c.stage.sky;
-                }
-            }
-            if let Some(pack) = m.pack {
-                scene.set_transform(pack, transform);
-                scene.instance_mut(pack).visible = m.actor.wears_pack();
+            scene.set_transform(m.body, transform);
+            let i = scene.instance_mut(m.body);
+            i.visible = true;
+            if let Some(f) = &mut i.figure {
+                f.morphs = m.actor.morphs();
+                f.sky = c.stage.sky;
             }
             m.draw_things(scene, transform);
         }
@@ -197,11 +184,22 @@ impl Member {
 
     fn leave(&self, scene: &mut Scene) {
         let things = self.things.iter().flat_map(|t| &t.pieces);
-        for &part in self.parts.iter().chain(&self.pack).chain(things) {
+        for &part in things.chain([&self.body]) {
             scene.remove(part);
         }
         scene.remove_pose(self.pose);
     }
+}
+
+/// The pose, and the joint of the backpack, which shrinks to a point when the
+/// pack is off.
+fn bones(actor: &Actor) -> [Affine3A; BONES + 1] {
+    let palette = actor.palette();
+    std::array::from_fn(|i| match i {
+        BONES if actor.wears_pack() => palette[Bone::Chest as usize],
+        BONES => Affine3A::from_mat3(Mat3::ZERO),
+        _ => palette[i],
+    })
 }
 
 fn chain(a: Transform, b: Transform) -> Transform {

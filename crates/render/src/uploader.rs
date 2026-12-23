@@ -102,9 +102,10 @@ pub(crate) struct PackedLod {
     pub screen_size: f32,
     /// Joints and weights per vertex.
     pub skin: Vec<[u32; 2]>,
-    /// Morph after morph, one entry per vertex.
+    /// Morph after morph, one entry for each of the first `morphed` vertices.
     pub morphs: Vec<[u32; 3]>,
     pub morph_count: u32,
+    pub morphed: u32,
 }
 
 impl PackedLod {
@@ -339,9 +340,26 @@ impl Uploader {
         }
 
         let (mut skin, mut morphs, mut morph_count) = (Vec::new(), Vec::new(), 0);
+        let mut morphed = 0;
         if let Some(s) = &mesh.skin {
             assert!(s.joints.len() == n && s.weights.len() == n);
             assert!(s.morphs.len() <= MAX_MORPHS);
+            let covered = s.morphs.first().map_or(0, |m| m.positions.len());
+            let moves = |i: u32| (i as usize) < covered;
+            if covered > 0 && covered < n {
+                let mut order: Vec<u32> = (0..source.len() as u32).collect();
+                order.sort_by_key(|&i| !moves(source[i as usize]));
+                let mut place = vec![0; order.len()];
+                for (to, &from) in order.iter().enumerate() {
+                    place[from as usize] = to as u32;
+                }
+                vertices = order.iter().map(|&i| vertices[i as usize]).collect();
+                source = order.iter().map(|&i| source[i as usize]).collect();
+                for i in &mut indices {
+                    *i = place[*i as usize];
+                }
+            }
+            morphed = source.partition_point(|&i| moves(i));
             skin = source
                 .iter()
                 .map(|&i| {
@@ -353,7 +371,7 @@ impl Uploader {
                 .collect();
             morph_count = s.morphs.len() as u32;
             for m in &s.morphs {
-                morphs.extend(source.iter().map(|&i| {
+                morphs.extend(source[..morphed].iter().map(|&i| {
                     let p = m.positions[i as usize];
                     let d = m.normals.get(i as usize).copied().unwrap_or(Vec3::ZERO);
                     [half2(p.x, p.y), half2(p.z, d.x), half2(d.y, d.z)]
@@ -368,6 +386,7 @@ impl Uploader {
             skin,
             morphs,
             morph_count,
+            morphed: morphed as u32,
         }
     }
 }
@@ -487,6 +506,35 @@ mod tests {
             t
         };
         assert_eq!(sorted(&p.indices), sorted(&m.indices));
+    }
+
+    #[test]
+    fn morphed_vertices_move_to_the_front() {
+        let up = Uploader::default();
+        let mut m = MeshData::new();
+        for i in 0..6 {
+            m.vertex(Vec3::X * i as f32, Vec3::Z, Vec2::ZERO);
+        }
+        // Sections store the vertices in another order than the mesh.
+        m.triangles(Surface::RoadPaint.into(), &[0, 1, 2]);
+        m.triangles(Surface::Asphalt.into(), &[5, 1, 4]);
+        m.skin = Some(crate::Skin {
+            joints: vec![[0; 4]; 6],
+            weights: vec![[255, 0, 0, 0]; 6],
+            morphs: vec![crate::Morph {
+                positions: vec![Vec3::ZERO, Vec3::Y, Vec3::ZERO],
+                normals: Vec::new(),
+            }],
+        });
+        let p = up.pack(&m, 0.0);
+        let x = |i: usize| p.vertices[i].position[0];
+        assert_eq!((p.morphed, p.morphs.len()), (4, 4));
+        assert!((0..6).all(|i| (x(i) < 3.0) == (i < 4)));
+        for (i, shift) in p.morphs.iter().enumerate() {
+            assert_eq!(shift[0] != 0, x(i) == 1.0);
+        }
+        let corners: Vec<f32> = p.indices.iter().map(|&i| x(i as usize)).collect();
+        assert_eq!(corners, [5.0, 1.0, 4.0, 0.0, 1.0, 2.0]);
     }
 
     #[test]

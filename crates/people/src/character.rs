@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, Weak};
 use anyhow::Result;
 use glam::Vec3;
 use rayon::prelude::*;
-use rtd_render::{Lod, MeshHandle, Uploader};
+use rtd_render::{Lod, MeshData, MeshHandle, Uploader};
 use rustc_hash::FxHashMap;
 
 use rtd_passengers::Outfit;
@@ -28,14 +28,17 @@ use crate::{hair, head, shape, shoes, wear};
 const HEAD: [usize; 3] = [10_800, 2_050, 280];
 const BODY: [usize; 3] = [10_700, 3_300, 560];
 
-/// A person's meshes and skeleton.  Several people who look alike may share
+/// Joint of a worn backpack, after the bones.
+pub(crate) const PACK: u8 = crate::BONES as u8;
+
+/// A person's mesh and skeleton.  Several people who look alike may share
 /// one; see [`Tailor::pick`].
 pub struct Character {
     pub skeleton: Skeleton,
-    pub(crate) head: MeshHandle,
-    pub(crate) body: MeshHandle,
-    /// A backpack, worn on the back.
-    pub(crate) pack: Option<MeshHandle>,
+    /// The body with everything worn.  A backpack hangs on the joint after
+    /// the last bone.
+    pub(crate) mesh: MeshHandle,
+    pub(crate) backpack: bool,
     pub(crate) shop: Arc<Shop>,
     pub(crate) colors: [[f32; 3]; 7],
     /// sRGB.
@@ -51,8 +54,8 @@ pub struct Character {
     pub(crate) motions: Option<Arc<Motions>>,
     pub(crate) man: bool,
     pub triangles: [usize; 3],
-    /// Materials drawn at each level of detail.
-    pub draws: [usize; 3],
+    /// Memory of the mesh, without images.
+    pub bytes: usize,
     /// Images which the meshes use.
     _parts: Vec<Arc<Loaded>>,
     uploader: Uploader,
@@ -60,11 +63,7 @@ pub struct Character {
 
 impl Drop for Character {
     fn drop(&mut self) {
-        self.uploader.free_mesh(self.head);
-        self.uploader.free_mesh(self.body);
-        if let Some(pack) = self.pack {
-            self.uploader.free_mesh(pack);
-        }
+        self.uploader.free_mesh(self.mesh);
     }
 }
 
@@ -178,7 +177,6 @@ impl Tailor {
             extras::badge(&mut over, &shell, m, &sk);
         }
         let pack = a.backpack.then(|| extras::backpack(&shell, m, &sk, f.seed));
-        let sizes = [[0.075, 0.024, 0.0006], [0.34, 0.11, 0.003]];
         let level = |i: usize, near: &Mesh, far: &Mesh, extra: &Mesh, most: usize| {
             let extra = match i {
                 0 => extra.clone(),
@@ -189,15 +187,12 @@ impl Tailor {
             all.append(&extra);
             all
         };
-        let head = [0, 1, 2].map(|i| Lod {
-            mesh: level(i, &head, &far_head, &hat, [12_000, 2_600, 330][i]).finish(i == 0),
-            screen_size: sizes[0][i],
+        let levels = [0, 1, 2].map(|i| {
+            let mut all = level(i, &head, &far_head, &hat, [12_000, 2_600, 330][i]);
+            all.append(&level(i, &body, &far_body, &over, [12_000, 3_200, 620][i]));
+            all
         });
-        let body = [0, 1, 2].map(|i| Lod {
-            mesh: level(i, &body, &far_body, &over, [12_000, 3_200, 620][i]).finish(false),
-            screen_size: sizes[1][i],
-        });
-        let mut c = self.finish(&a, [head, body], pack, sk, f.colors, f.parts);
+        let mut c = self.finish(&a, levels, pack, sk, f.colors, f.parts);
         c.bust = bust;
         c
     }
@@ -265,10 +260,7 @@ impl Tailor {
         };
         shoes::build(&mut body, m, &sk, a.shoes, [255; 3], hidden);
 
-        // Shares of the screen's height at 8 m and 25 m, and at the distance
-        // where a person covers two pixels.
-        let sizes = [[0.075, 0.024, 0.0006], [0.34, 0.11, 0.003]];
-        let head = [0, 1, 2].map(|i| {
+        let levels = [0, 1, 2].map(|i| {
             let far = |mesh: &Mesh| match i {
                 0 => mesh.clone(),
                 _ => mesh.merged(|id| m.distant(id, i, &dress.colors)),
@@ -277,49 +269,49 @@ impl Tailor {
             let skin = HEAD[i].saturating_sub(hair.triangle_count());
             let mut all = far(&head).simplified(skin.max(HEAD[i] / 2));
             all.append(&hair);
-            Lod {
-                mesh: all.finish(i == 0),
-                screen_size: sizes[0][i],
-            }
+            all.append(&far(&body).simplified(BODY[i]));
+            all
         });
-        let body = [0, 1, 2].map(|i| Lod {
-            mesh: match i {
-                0 => body.simplified(BODY[i]),
-                _ => body
-                    .merged(|id| m.distant(id, i, &dress.colors))
-                    .simplified(BODY[i]),
-            }
-            .finish(false),
-            screen_size: sizes[1][i],
-        });
-        self.finish(a, [head, body], pack, sk, dress.colors, Vec::new())
+        self.finish(a, levels, pack, sk, dress.colors, Vec::new())
     }
 
     fn finish(
         &self,
         a: &Appearance,
-        lods: [[Lod; 3]; 2],
+        mut levels: [Mesh; 3],
         pack: Option<Mesh>,
         sk: Skeleton,
         colors: [[f32; 3]; 7],
         parts: Vec<Arc<Loaded>>,
     ) -> Character {
-        let triangles =
-            std::array::from_fn(|i| lods.iter().map(|l| l[i].mesh.indices.len() / 3).sum());
-        let draws = std::array::from_fn(|i| lods.iter().map(|l| l[i].mesh.sections.len()).sum());
-        let [head, body] = lods.map(|l| self.uploader.upload_lods(&l));
+        let backpack = pack.is_some();
+        if let Some(mut pack) = pack {
+            pack.on_joint(PACK);
+            let m = self.shop.materials();
+            for (i, all) in levels.iter_mut().enumerate() {
+                all.append(&match i {
+                    0 => pack.simplified(2_600),
+                    _ => pack
+                        .merged(|id| m.distant(id, i, &colors))
+                        .simplified([700, 150][i - 1]),
+                });
+            }
+        }
+        // Shares of the screen's height at 8 m and 25 m, and at the distance
+        // where a person covers two pixels.
+        let sizes = [0.34, 0.11, 0.003];
+        let lods = [0, 1, 2].map(|i| Lod {
+            mesh: levels[i].finish(i == 0),
+            screen_size: sizes[i],
+        });
+        let triangles = lods.each_ref().map(|l| l.mesh.indices.len() / 3);
+        let bytes = lods.iter().map(|l| size(&l.mesh)).sum();
+        let mesh = self.uploader.upload_lods(&lods);
         let hips = 2.0 * sk.offset(Bone::ThighL).y;
         let bmi = a.body.mass / a.body.height.powi(2);
         let girth = ((bmi - 24.0) * 0.011).clamp(0.0, 0.22) + 0.10 * a.look.warmth;
-        let pack = pack.map(|p| {
-            let lods = [(2_600, 0.10), (700, 0.03), (150, 0.003)].map(|(n, screen_size)| Lod {
-                mesh: p.simplified(n).finish(false),
-                screen_size,
-            });
-            self.uploader.upload_lods(&lods)
-        });
         Character {
-            pack,
+            bytes,
             shop: self.shop.clone(),
             hips,
             girth,
@@ -328,14 +320,13 @@ impl Tailor {
             motions: self.motions.clone(),
             man: avatar::man(a),
             skeleton: sk,
-            head,
-            body,
+            mesh,
+            backpack,
             colors,
             accent: a.look.colors[2],
             age: a.age,
             shoes: a.shoes,
             triangles,
-            draws,
             _parts: parts,
             uploader: self.uploader.clone(),
         }
@@ -362,4 +353,11 @@ impl Tailor {
         cache.insert(key, Arc::downgrade(&made));
         made
     }
+}
+
+/// Bytes which the renderer stores.
+fn size(m: &MeshData) -> usize {
+    let morphed = m.skin.iter().flat_map(|s| &s.morphs);
+    let morphs: usize = morphed.map(|m| m.positions.len()).sum();
+    m.positions.len() * (36 + 8) + m.indices.len() * 4 + morphs * 12
 }

@@ -768,12 +768,10 @@ impl Studio {
             let sum = |f: fn(&Character) -> [usize; 3]| {
                 people.iter().map(|c| f(c)[i]).sum::<usize>() / people.len()
             };
-            println!(
-                "level {i}: {} triangles in {} draws",
-                sum(|c| c.triangles),
-                sum(|c| c.draws)
-            );
+            println!("level {i}: {} triangles", sum(|c| c.triangles));
         }
+        let bytes: usize = people.iter().map(|c| c.bytes).sum();
+        println!("{} kB of meshes each", bytes / people.len() / 1000);
         let acts = [
             ActivityKind::Sit,
             ActivityKind::UsePhone,

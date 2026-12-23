@@ -35,6 +35,9 @@ struct Args {
     seed: u64,
     #[arg(long)]
     night: bool,
+    /// Print what the people cost.
+    #[arg(long)]
+    costs: bool,
     /// Degrees of the view's height.
     #[arg(long)]
     fov: Option<f32>,
@@ -131,6 +134,7 @@ fn person(tailor: &Tailor, seed: u64, i: u64) -> Arc<Character> {
 /// Plays about four seconds, and leaves the last pose in the scene.  Speakers
 /// stop on an open mouth.
 fn play(crowd: &mut Crowd, scene: &mut Scene, id: u64, c: Arc<Character>, stage: &Stage) {
+    scene.label = "people";
     crowd.add(scene, id, c);
     let floor = stage.position.z;
     let n = 240;
@@ -169,7 +173,40 @@ impl Studio {
         let path = self.args.out.join(format!("{name}{night}.png"));
         capture.save_png(self.renderer.gpu(), &path)?;
         println!("{}", path.display());
+        if self.args.costs {
+            self.costs(scene, camera, capture.target());
+        }
         Ok(())
+    }
+
+    fn costs(&mut self, scene: &mut Scene, camera: &Camera, target: Target<'_>) {
+        // Shadows and mirrors take turns, so one frame does not tell all.
+        const FRAMES: u32 = 8;
+        let mut rows = std::collections::BTreeMap::<(&str, &str), [u64; 3]>::new();
+        for _ in 0..FRAMES {
+            self.renderer.render(scene, camera, 0.02, target, |_| {});
+            for c in self.renderer.costs(scene) {
+                let what = [c.label, "everything"];
+                for row in what
+                    .map(|w| [(w, c.view), (w, "all")])
+                    .into_iter()
+                    .flatten()
+                {
+                    let cell = rows.entry(row).or_default();
+                    cell[0] += u64::from(c.instances);
+                    cell[1] += u64::from(c.draws);
+                    cell[2] += c.triangles;
+                }
+            }
+        }
+        for ((label, view), cell) in rows {
+            let [instances, draws, triangles] = cell.map(|n| n / u64::from(FRAMES));
+            println!(
+                "{label:<12}{view:<8}{instances:>6} instances{draws:>6} draws{triangles:>9} triangles"
+            );
+        }
+        let bytes = self.renderer.stats().scene_bytes;
+        println!("{} MB in the scene", bytes / 1_000_000);
     }
 
     fn camera(&self, eye: Vec3, target: Vec3, fov: f32) -> Camera {
@@ -316,10 +353,12 @@ impl Studio {
             .map(|i| person(tailor, seed, i + 20))
             .collect();
         let mut crowd = Crowd::new();
-        for (i, (s, c)) in stages.iter().zip(people).enumerate() {
-            play(&mut crowd, &mut scene, i as u64, c, s);
+        for (i, (s, c)) in stages.iter().zip(&people).enumerate() {
+            play(&mut crowd, &mut scene, i as u64, c.clone(), s);
         }
         println!("{} people aboard", stages.len());
+        let bytes: usize = people.iter().map(|c| c.bytes).sum();
+        println!("{} MB of meshes for them", bytes / 1_000_000);
         let floor = inside.aisle.first().map_or(0.4, |p| p.z);
         let l = bus.model.length;
         let (eye, target) = if rear {

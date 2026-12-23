@@ -19,7 +19,7 @@ struct Mesh {
 
 struct Lod {
     base_vertex: u32,
-    vertex_count: u32,
+    morphed: u32,
     skin: u32,
     morph: u32,
     morph_count: u32,

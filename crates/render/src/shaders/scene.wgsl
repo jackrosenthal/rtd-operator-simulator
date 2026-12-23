@@ -17,7 +17,7 @@ struct Instance {
 
 struct Lod {
     base_vertex: u32,
-    vertex_count: u32,
+    morphed: u32,
     skin: u32,
     morph: u32,
     morph_count: u32,
@@ -160,12 +160,12 @@ fn deform(v: Vertex, vertex_index: u32, lod: Lod, inst: Instance) -> Shape {
         return s;
     }
     let local = vertex_index - lod.base_vertex;
-    if lod.morph != NONE {
+    if local < lod.morphed {
         for (var m = 0u; m < lod.morph_count; m++) {
             let packed = figures[inst.figure].morphs[m / 4u];
             let w = f32(packed >> (m % 4u * 8u) & 255u) / 255.0;
             if w > 0.0 {
-                let at = (lod.morph + m * lod.vertex_count + local) * 3u;
+                let at = (lod.morph + m * lod.morphed + local) * 3u;
                 let a = unpack2x16float(morph_data[at]);
                 let b = unpack2x16float(morph_data[at + 1u]);
                 let c = unpack2x16float(morph_data[at + 2u]);

@@ -94,7 +94,8 @@ pub(crate) struct GpuMesh {
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
 pub(crate) struct GpuLod {
     pub base_vertex: u32,
-    pub vertex_count: u32,
+    /// How many vertices the morphs cover, from the first.
+    pub morphed: u32,
     /// Offsets into the skin and morph pools, or `NONE`.
     pub skin: u32,
     pub morph: u32,
@@ -188,7 +189,7 @@ impl Geometry {
                 MeshLod {
                     gpu: GpuLod {
                         base_vertex: vertices.start,
-                        vertex_count: vertices.len() as u32,
+                        morphed: l.morphed,
                         skin: offset(&skin),
                         morph: offset(&morph),
                         morph_count: l.morph_count,

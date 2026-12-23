@@ -132,7 +132,7 @@ impl Actor {
             thigh: sk.thigh,
             scale: sk.height / 1.7,
             recorded: c.motions.is_some(),
-            pack: c.pack.map(|_| c.accent),
+            pack: c.backpack.then_some(c.accent),
         };
         let pose = Pose::neutral(sk);
         let posed = sk.solve(&pose);

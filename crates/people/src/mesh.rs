@@ -146,11 +146,19 @@ impl Mesh {
         out
     }
 
+    /// The morphs of `self` stay, and those of `other` are lost.
     pub fn append(&mut self, other: &Mesh) {
         let base = self.vertices.len() as u32;
         self.vertices.extend_from_slice(&other.vertices);
         for (m, idx) in &other.groups {
             self.triangles(*m, idx.iter().map(|i| i + base));
+        }
+    }
+
+    /// Moves every vertex to a joint of its own.
+    pub fn on_joint(&mut self, joint: u8) {
+        for v in &mut self.vertices {
+            (v.joints, v.weights) = ([joint, 0, 0, 0], [255, 0, 0, 0]);
         }
     }
 
@@ -268,6 +276,22 @@ impl Mesh {
                 });
             }
         }
+        let moves = |i: usize| {
+            let far = |s: &(Vec3, Vec3)| s.0.length_squared() > 1e-10;
+            morph && self.morphs.iter().any(|m| m.get(i).is_some_and(far))
+        };
+        let mut place = vec![0; from.len()];
+        let (moving, still): (Vec<usize>, Vec<usize>) = from.iter().partition(|&&i| moves(i));
+        let count = moving.len();
+        if count > 0 {
+            from = [moving, still].concat();
+            for (k, &i) in from.iter().enumerate() {
+                place[map[i] as usize] = k as u32;
+            }
+            for i in &mut out.indices {
+                *i = place[*i as usize];
+            }
+        }
         let mut skin = Skin::default();
         for &i in &from {
             let v = &self.vertices[i];
@@ -279,15 +303,15 @@ impl Mesh {
             skin.joints.push(v.joints);
             skin.weights.push(v.weights);
         }
-        if morph {
+        if count > 0 {
             skin.morphs = self
                 .morphs
                 .iter()
                 .map(|m| {
                     let get = |&i: &usize| m.get(i).copied().unwrap_or_default();
                     Morph {
-                        positions: from.iter().map(|i| get(i).0).collect(),
-                        normals: from.iter().map(|i| get(i).1).collect(),
+                        positions: from[..count].iter().map(|i| get(i).0).collect(),
+                        normals: from[..count].iter().map(|i| get(i).1).collect(),
                     }
                 })
                 .collect();
