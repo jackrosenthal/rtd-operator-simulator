@@ -32,8 +32,11 @@ pub enum BagKind {
     Duffel,
     /// Loose skis, strapped together.
     Skis,
+    /// Skis and poles in a padded bag.
+    SkiBag,
     SkiPoles,
     Snowboard,
+    BoardBag,
     /// Holds a helmet, goggles, and layers.
     BootBag,
 }
@@ -62,16 +65,18 @@ impl Bag {
     pub fn ski_gear(&self) -> bool {
         matches!(
             self.kind,
-            BagKind::Skis | BagKind::SkiPoles | BagKind::Snowboard
+            BagKind::Skis
+                | BagKind::SkiPoles
+                | BagKind::SkiBag
+                | BagKind::Snowboard
+                | BagKind::BoardBag
         )
     }
 
     /// Too big for the cabin of a coach.
     fn for_bay(&self) -> bool {
-        matches!(
-            self.kind,
-            BagKind::Checked | BagKind::Duffel | BagKind::Skis | BagKind::Snowboard
-        )
+        matches!(self.kind, BagKind::Checked | BagKind::Duffel)
+            || self.ski_gear() && self.kind != BagKind::SkiPoles
     }
 
     /// As the owner would say it, e.g., `the blue duffel`.
@@ -90,6 +95,8 @@ impl Bag {
             BagKind::Duffel => format!("the {color} duffel"),
             BagKind::Skis => format!("the {color} skis"),
             BagKind::SkiPoles => "the poles".to_owned(),
+            BagKind::SkiBag => format!("the {color} ski bag"),
+            BagKind::BoardBag => format!("the {color} snowboard bag"),
             BagKind::Snowboard => format!("the {color} snowboard"),
             BagKind::BootBag => format!("the {color} boot bag"),
         }
@@ -114,7 +121,9 @@ fn bag(rng: &mut Pcg32, kind: BagKind) -> Bag {
         BagKind::Duffel => ([0.75, 0.35, 0.35], 8.0..18.0),
         BagKind::Skis => ([1.72, 0.14, 0.12], 5.5..8.0),
         BagKind::SkiPoles => ([1.20, 0.10, 0.06], 0.4..0.6),
+        BagKind::SkiBag => ([1.78, 0.20, 0.14], 7.0..10.0),
         BagKind::Snowboard => ([1.55, 0.30, 0.12], 4.0..6.0),
+        BagKind::BoardBag => ([1.62, 0.32, 0.16], 6.0..9.0),
         BagKind::BootBag => ([0.45, 0.35, 0.40], 2.5..6.0),
     };
     let scale = if kind == BagKind::SkiPoles {
@@ -135,6 +144,12 @@ fn bag(rng: &mut Pcg32, kind: BagKind) -> Bag {
 /// `Item::Snowboard`.
 pub(crate) fn pack(rng: &mut Pcg32, p: &Person) -> Vec<Bag> {
     let mut bags = Vec::new();
+    // Skis are bagged for a flight, and mostly loose for a day trip.
+    let flight = matches!(
+        p.purpose,
+        Purpose::AirportDeparture | Purpose::AirportArrival
+    );
+    let bagged = if flight { 0.95 } else { 0.2 };
     for item in &p.belongings {
         match item {
             Item::Suitcase { large: true } => {
@@ -152,13 +167,24 @@ pub(crate) fn pack(rng: &mut Pcg32, p: &Person) -> Vec<Bag> {
             }
             Item::Suitcase { large: false } => bags.push(bag(rng, BagKind::CarryOn)),
             Item::Skis => {
-                bags.push(bag(rng, BagKind::Skis));
-                bags.push(bag(rng, BagKind::SkiPoles));
+                if rng.random::<f32>() < bagged {
+                    bags.push(bag(rng, BagKind::SkiBag));
+                } else {
+                    bags.push(bag(rng, BagKind::Skis));
+                    bags.push(bag(rng, BagKind::SkiPoles));
+                }
                 if rng.random::<f32>() < 0.3 {
                     bags.push(bag(rng, BagKind::BootBag));
                 }
             }
-            Item::Snowboard => bags.push(bag(rng, BagKind::Snowboard)),
+            Item::Snowboard => {
+                let kind = if rng.random::<f32>() < bagged {
+                    BagKind::BoardBag
+                } else {
+                    BagKind::Snowboard
+                };
+                bags.push(bag(rng, kind));
+            }
             _ => {}
         }
     }

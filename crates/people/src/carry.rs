@@ -1,7 +1,7 @@
 //! What people do with the things they have: which hand holds what, and where
 //! the rest goes.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use glam::{Quat, Vec3};
 use rtd_passengers::{ActivityKind as A, BagKind, Mobility};
@@ -10,6 +10,7 @@ use rtd_render::Transform;
 use crate::acts::{FIST, Manner, PINCH, index, put};
 use crate::bones::{Bone, Side, Skeleton, Solved};
 use crate::chores::{Hung, chore, folded};
+use crate::luggage;
 use crate::noise::{bump, lerp, smoothstep};
 use crate::plan::Plan;
 use crate::props::{Hold, Prop};
@@ -28,6 +29,9 @@ pub(crate) enum Spot {
     Floor(f32, f32),
     /// Leans upright at `(x, y)`, with a hand near the top.
     Stand(usize, f32, f32),
+    /// Long gear on end, with a hand around the edge or the handle, or
+    /// against what the hand holds.
+    Upright(usize, bool),
     /// Rolls behind, pulled by a hand.
     Trail(usize),
     /// Pushed, ridden, or walked beside, at `(x, y)`.
@@ -246,18 +250,20 @@ pub(crate) fn carry(
                 _ => Spot::Roll(0.75, 0.0),
             },
             Hold::Stand => {
-                let long = matches!(
-                    prop,
-                    Prop::Bag {
-                        kind: BagKind::Skis | BagKind::SkiPoles | BagKind::Snowboard,
-                        ..
-                    }
+                let grasp = match prop {
+                    Prop::Bag { kind, .. } => luggage::grasp(kind, size),
+                    _ => None,
+                };
+                // Poles take the other hand while there is time to wait, and
+                // otherwise share the hand on the skis.
+                let idle = matches!(
+                    stage.activity,
+                    A::Stand | A::LookForVehicle | A::WaitAtBay | A::ShiverOrStamp
                 );
-                // Skis, poles, and boards share a hand.
-                let shared = long
+                let shared = (grasp.is_some() && !(idle && free.is_some()))
                     .then(|| {
                         out.iter().find_map(|o| match o {
-                            (Prop::Bag { .. }, Spot::Stand(k, ..)) => Some(*k),
+                            (Prop::Bag { .. }, Spot::Upright(k, _)) => Some(*k),
                             _ => None,
                         })
                     })
@@ -267,19 +273,18 @@ pub(crate) fn carry(
                         let s = [1.0, -1.0][k];
                         let nth = f32::from(load[k]);
                         load[k] += 1;
-                        if long {
-                            let (x, y) = if sits {
-                                (0.42, s * (0.03 + 0.09 * nth))
-                            } else {
-                                (0.20, s * (0.29 + 0.09 * nth))
-                            };
+                        if let Some((up, _)) = grasp {
                             if shared.is_none() {
-                                let up = if sits { 0.98 } else { 1.10 } * m.scale;
-                                let lift = if moves { 0.10 } else { 0.0 };
-                                reach(p, k, stage, Vec3::new(x, y, up + lift), Vec3::Z);
+                                let lift = if moves { 0.08 } else { 0.0 };
+                                let at = if sits {
+                                    Vec3::new(0.40, s * 0.16, up.min(1.02))
+                                } else {
+                                    Vec3::new(0.31, s * 0.30, up.min(1.20 * m.scale) + lift)
+                                };
+                                reach(p, k, stage, at, Vec3::Z);
                                 busy_now[k] = true;
                             }
-                            Spot::Stand(k, x, y)
+                            Spot::Upright(k, nth > 0.0)
                         } else if sits {
                             let y = s * 0.0;
                             reach(
@@ -304,7 +309,7 @@ pub(crate) fn carry(
                             Spot::Stand(k, 0.14 + size.y * 0.30, y)
                         }
                     }
-                    None if long => {
+                    None if grasp.is_some() => {
                         let nth = out.len() as f32;
                         Spot::Stand(off, if sits { 0.44 } else { 0.16 }, 0.34 + 0.07 * nth)
                     }
@@ -627,19 +632,14 @@ pub(crate) fn place(
             };
             (ground(x, y) + Vec3::Z * bottom(prop), q)
         }
-        Spot::Stand(k, x, y) => {
+        Spot::Stand(_, x, y) => {
             let foot = ground(x, y);
             match prop {
                 Prop::Bag {
                     kind: BagKind::CarryOn | BagKind::Checked,
                     ..
                 } => (foot, Quat::IDENTITY),
-                Prop::Bag { .. } => {
-                    let lift = palm(k).z - floor;
-                    // Lifted while walking, as `carry` asks of the hand.
-                    let up = (lift - 1.13 * m.scale).clamp(0.0, 0.2) * step.going;
-                    (foot + Vec3::Z * up, Quat::from_rotation_y(-0.05))
-                }
+                Prop::Bag { .. } => (foot, Quat::from_rotation_y(-0.05)),
                 _ => {
                     scale = if prop == Prop::WhiteCane {
                         1.0
@@ -651,6 +651,25 @@ pub(crate) fn place(
                     (foot + q * Vec3::Z * long, q)
                 }
             }
+        }
+        Spot::Upright(k, beside) => {
+            let hand = palm(k);
+            let side = Side::BOTH[k].sign();
+            let (kind, (up, out)) = match prop {
+                Prop::Bag { kind, .. } => (kind, luggage::grasp(kind, size).unwrap_or((1.0, 0.0))),
+                _ => (BagKind::Skis, (1.0, 0.0)),
+            };
+            // Handles are at +x, and bindings face ahead.
+            let handle = matches!(kind, BagKind::SkiBag | BagKind::BoardBag);
+            let edge = if handle { 1.0 } else { -side };
+            // Toward the middle of the body, and out of the way of a stride.
+            let yaw = side * edge * FRAC_PI_2 - side * lerp(0.70, 1.0, step.going);
+            let q = Quat::from_rotation_y(-0.05) * Quat::from_rotation_z(yaw);
+            let mut at = hand - q * Vec3::new(edge * out, 0.0, up);
+            if beside {
+                at += Vec3::new(0.055, -side * 0.02, 0.0);
+            }
+            (at.with_z(at.z.max(floor)), q)
         }
         Spot::Trail(k) => {
             let hand = palm(k);

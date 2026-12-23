@@ -224,7 +224,7 @@ fn bag(p: &mut Plan, stage: &Stage, m: &Manner, prop: Prop, u: f32) -> Spot {
     let long = matches!(
         prop,
         Prop::Bag {
-            kind: BagKind::Skis | BagKind::Snowboard,
+            kind: BagKind::Skis | BagKind::SkiBag | BagKind::Snowboard | BagKind::BoardBag,
             ..
         }
     );
@@ -245,7 +245,12 @@ fn bag(p: &mut Plan, stage: &Stage, m: &Manner, prop: Prop, u: f32) -> Spot {
         ],
     );
     // Skis go in flat, across the reach of both arms.
-    let turn = Quat::from_rotation_x(lay * FRAC_PI_2);
+    let flat = Quat::from_rotation_x(FRAC_PI_2);
+    let turn = if long {
+        Quat::from_rotation_z(-FRAC_PI_2).slerp(flat, lay)
+    } else {
+        Quat::IDENTITY
+    };
     let thick = if long { size.y.min(size.z) * 0.5 } else { 0.0 };
     let center = Vec3::Z * size.x * 0.5;
     let at = at + Vec3::Z * lerp(base, thick, lay) - turn * center * lay;
@@ -254,9 +259,14 @@ fn bag(p: &mut Plan, stage: &Stage, m: &Manner, prop: Prop, u: f32) -> Spot {
         ..Hung::new(at, turn)
     };
     let hands = if long {
+        let edge = size.y * 0.42;
         [
-            hung.point(Vec3::Z * size.x * lerp(0.60, 0.28, lay)),
-            hung.point(Vec3::Z * size.x * lerp(0.52, 0.72, lay)),
+            hung.point(Vec3::new(-edge, 0.0, size.x * lerp(0.64, 0.28, lay))),
+            hung.point(Vec3::new(
+                lerp(edge, -edge, lay),
+                0.0,
+                size.x * lerp(0.56, 0.72, lay),
+            )),
         ]
     } else {
         // One on the handle, and one below as the bag rises.
@@ -277,7 +287,8 @@ fn bag(p: &mut Plan, stage: &Stage, m: &Manner, prop: Prop, u: f32) -> Spot {
         let h = h.lerp(Vec3::new(0.12, side, 0.90), away);
         // Arms push, rather than follow the bag in.
         let h = h.with_x(h.x.min(0.80));
-        reach(p, k, stage, h, Vec3::Y);
+        let bar = if long { turn * Vec3::Z } else { Vec3::Y };
+        reach(p, k, stage, h, bar);
         if away > 0.5 {
             p.arms[k].grip = 0.0;
         }

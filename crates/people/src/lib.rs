@@ -48,6 +48,7 @@ mod head;
 mod ik;
 mod kit;
 mod library;
+mod luggage;
 mod materials;
 mod mesh;
 mod noise;
@@ -66,7 +67,7 @@ pub use bones::{BONES, Bone, Side, Skeleton, Solved};
 pub use character::{Character, Tailor};
 pub use crowd::{Cast, Crowd};
 pub use props::{Joint, Model, Piece, Prop};
-pub use stage::{ABOARD, Grip, SeatShape, Stage, Task, Wheel};
+pub use stage::{ABOARD, Grip, SeatShape, Stage, Task, Wheel, sky_aboard};
 
 #[cfg(test)]
 mod tests;

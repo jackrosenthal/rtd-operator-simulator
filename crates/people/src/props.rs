@@ -10,6 +10,7 @@ use rtd_render::{Lod, MaterialId, MeshHandle, Uploader};
 
 use crate::bones::Bone;
 use crate::kit::{Kit, Y, bent, v};
+use crate::luggage;
 use crate::materials::{Fabric, Materials};
 use crate::mesh::Mesh;
 use crate::noise::lerp;
@@ -368,7 +369,7 @@ impl Model {
     }
 }
 
-type Made = (Joint, Vec3, Mesh);
+pub(crate) type Made = (Joint, Vec3, Mesh);
 
 const BLACK: [u8; 3] = [32, 32, 35];
 const BABY: [u8; 3] = [214, 168, 140];
@@ -853,7 +854,7 @@ fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
             k.mesh.smooth(0);
         }
         Prop::FoldingCart => folding_cart(&mut k, &mut extra),
-        Prop::Bag { kind, color, .. } => bag(&mut k, &mut extra, kind, color, size),
+        Prop::Bag { kind, color, .. } => luggage::bag(&mut k, &mut extra, kind, color, size),
         Prop::Skateboard => {
             // Carried by a truck, with the deck against the leg.
             let grip = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
@@ -1018,7 +1019,13 @@ fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
 }
 
 /// Builds a piece about a pivot of its own.
-fn piece(k: &Kit, out: &mut Vec<Made>, joint: Joint, pivot: Vec3, f: impl FnOnce(&mut Kit)) {
+pub(crate) fn piece(
+    k: &Kit,
+    out: &mut Vec<Made>,
+    joint: Joint,
+    pivot: Vec3,
+    f: impl FnOnce(&mut Kit),
+) {
     let mut mesh = Mesh::default();
     f(&mut Kit {
         mesh: &mut mesh,
@@ -1172,305 +1179,6 @@ fn umbrella(k: &mut Kit, color: [u8; 3], open: bool) {
             &[v(0.0, 0.0, 0.46), point(a, 0.5, 0.006)],
             0.0016,
         );
-    }
-}
-
-fn bag(k: &mut Kit, out: &mut Vec<Made>, kind: BagKind, color: [u8; 3], size: Vec3) {
-    let m = k.m;
-    let (l, w, h) = (size.x, size.y, size.z);
-    match kind {
-        BagKind::CarryOn | BagKind::Checked => {
-            // Stands on wheels, with the wide side toward y.  The pull-up
-            // handle is outside the size.
-            let hard = color[0] > 60;
-            let body = if hard {
-                m.plastic
-            } else {
-                k.fabric(Fabric::Nylon)
-            };
-            let r = 0.032;
-            let box_h = (h - 2.0 * r + 0.012) / 2.0;
-            let c = v(0.0, 0.0, h - box_h);
-            k.block(body, color, c, v(w / 2.0, l / 2.0, box_h), 0.045, Q);
-            let dark = color.map(|c| (f32::from(c) * 0.72) as u8);
-            if hard {
-                for i in 0..5 {
-                    let y = (i as f32 - 2.0) * l * 0.155;
-                    k.block(
-                        body,
-                        dark,
-                        c + v(0.0, y, 0.0),
-                        v(w / 2.0 + 0.0025, 0.008, box_h * 0.86),
-                        0.002,
-                        Q,
-                    );
-                }
-            } else {
-                k.block(
-                    body,
-                    dark,
-                    c + v(w / 2.0, 0.0, -box_h * 0.25),
-                    v(0.016, l * 0.40, box_h * 0.58),
-                    0.015,
-                    Q,
-                );
-                k.block(
-                    body,
-                    dark,
-                    c + v(w / 2.0, 0.0, box_h * 0.62),
-                    v(0.014, l * 0.38, box_h * 0.20),
-                    0.013,
-                    Q,
-                );
-            }
-            k.strap(
-                BLACK,
-                c + v(0.0, -0.06, box_h),
-                c + v(0.0, 0.06, box_h),
-                0.022,
-                0.008,
-            );
-            let pull = 0.98f32.max(h + 0.28);
-            let x = -w * 0.30;
-            for s in [1.0, -1.0f32] {
-                k.tube(
-                    m.metal,
-                    STEEL,
-                    &[v(x, s * l * 0.22, h - 0.05), v(x, s * l * 0.22, pull)],
-                    0.0065,
-                );
-            }
-            k.tube(
-                m.plastic,
-                BLACK,
-                &[v(x, -l * 0.25, pull), v(x, l * 0.25, pull)],
-                0.0125,
-            );
-            for sx in [1.0, -1.0f32] {
-                for sy in [1.0, -1.0f32] {
-                    let at = v(sx * (w / 2.0 - 0.038), sy * (l / 2.0 - 0.045), r);
-                    piece(k, out, Joint::Wheel(r), at, |k| {
-                        k.wheel(Vec3::ZERO, r, 0.012, 0, [70, 70, 74])
-                    });
-                }
-            }
-        }
-        BagKind::Duffel => {
-            let f = k.fabric(Fabric::Nylon);
-            let c = v(0.0, 0.0, -0.10 - h / 2.0);
-            let r = [w / 2.0, h / 2.0];
-            // Rounded ends reach past the path by the smaller radius.
-            let end = Vec3::X * (l / 2.0 - r[0].min(r[1]));
-            k.sweep(
-                f,
-                color,
-                &[
-                    (c - end, r),
-                    (c + v(0.0, 0.0, -0.01), [r[0] * 1.02, r[1] * 0.97]),
-                    (c + end, r),
-                ],
-                20,
-            );
-            k.tube(
-                m.rubber,
-                BLACK,
-                &[
-                    c + v(-l * 0.36, 0.0, h / 2.0),
-                    c + v(l * 0.36, 0.0, h / 2.0),
-                ],
-                0.005,
-            );
-            for s in [1.0, -1.0f32] {
-                k.strap(
-                    BLACK,
-                    c + v(-l * 0.18, s * w * 0.40, h * 0.30),
-                    c + v(l * 0.18, s * w * 0.40, h * 0.30),
-                    0.10 + h * 0.20,
-                    0.010,
-                );
-            }
-        }
-        BagKind::BootBag => {
-            let f = k.fabric(Fabric::Nylon);
-            let c = v(0.0, 0.0, -0.08 - h / 2.0);
-            k.block(f, color, c, v(l / 2.0, w / 2.0, h / 2.0), 0.09, Q);
-            k.block(
-                f,
-                BLACK,
-                c - Vec3::Z * h * 0.40,
-                v(l / 2.0 + 0.003, w / 2.0 + 0.003, h * 0.10),
-                0.05,
-                Q,
-            );
-            k.block(
-                f,
-                color.map(|c| c / 2 + 20),
-                c + v(0.0, w / 2.0, 0.02),
-                v(l * 0.34, 0.02, h * 0.28),
-                0.018,
-                Q,
-            );
-            k.strap(
-                BLACK,
-                v(-0.07, 0.0, -0.09),
-                v(0.07, 0.0, -0.09),
-                0.09,
-                0.011,
-            );
-        }
-        BagKind::Skis => {
-            // Upright on the tails, bases together.
-            for s in [1.0, -1.0f32] {
-                let half = l / 2.0;
-                for i in 0..12 {
-                    let z = |i: usize| i as f32 / 12.0 * (l - 0.03);
-                    let curve = |z: f32| {
-                        let tip = ((z - (l - 0.20)) / 0.20).max(0.0);
-                        s * (0.006
-                            + 0.055 * tip * tip
-                            + 0.010 * (1.0 - ((z - half) / half).powi(2)))
-                    };
-                    let (a, b) = (v(0.0, curve(z(i)), z(i)), v(0.0, curve(z(i + 1)), z(i + 1)));
-                    let t = (i as f32 + 0.5) / 12.0;
-                    let wide =
-                        0.036 + 0.014 * (2.0 * t - 1.0).powi(2) - if i == 11 { 0.012 } else { 0.0 };
-                    let q = Quat::from_rotation_arc(Vec3::Z, (b - a).normalize());
-                    let tint = if i == 5 { [226, 226, 224] } else { color };
-                    k.block(
-                        m.plastic,
-                        tint,
-                        (a + b) / 2.0,
-                        v(wide, 0.0055, a.distance(b) / 2.0 + 0.004),
-                        0.003,
-                        q,
-                    );
-                }
-                // Toe and heel pieces of the binding.
-                for (z, d) in [(l * 0.36, 0.030), (l * 0.52, 0.034)] {
-                    k.block(
-                        m.plastic,
-                        [44, 44, 48],
-                        v(0.0, s * (0.020 + d), z),
-                        v(0.030, d, 0.045),
-                        0.012,
-                        Q,
-                    );
-                    k.block(
-                        m.metal,
-                        STEEL,
-                        v(0.0, s * (0.022 + 2.0 * d), z),
-                        v(0.020, 0.008, 0.030),
-                        0.006,
-                        Q,
-                    );
-                }
-            }
-            for z in [l * 0.20, l * 0.72] {
-                k.block(
-                    k.m.fabric(Fabric::Nylon),
-                    BLACK,
-                    v(0.0, 0.0, z),
-                    v(0.044, 0.026, 0.016),
-                    0.010,
-                    Q,
-                );
-            }
-        }
-        BagKind::SkiPoles => {
-            for s in [1.0, -1.0f32] {
-                let y = s * 0.022;
-                k.tube(
-                    m.metal,
-                    color,
-                    &[v(0.0, y, 0.0), v(0.0, y * 0.8, l - 0.12)],
-                    0.0075,
-                );
-                k.tube(
-                    m.rubber,
-                    BLACK,
-                    &[v(0.0, y * 0.8, l - 0.13), v(0.0, y * 0.8, l)],
-                    0.0155,
-                );
-                k.turned(
-                    m.plastic,
-                    BLACK,
-                    v(0.0, y, 0.055),
-                    Vec3::Z,
-                    &[(0.0, 0.0), (0.032, 0.004), (0.032, 0.010), (0.0, 0.014)],
-                    12,
-                );
-                k.strap(
-                    BLACK,
-                    v(-0.012, y, l - 0.01),
-                    v(0.012, y, l - 0.01),
-                    -0.14,
-                    0.004,
-                );
-            }
-        }
-        BagKind::Snowboard => {
-            for i in 0..14 {
-                let z = |i: usize| i as f32 / 14.0 * l;
-                let y = |z: f32| {
-                    let e = ((z - l / 2.0).abs() - (l / 2.0 - 0.17)).max(0.0) / 0.17;
-                    0.045 * e * e
-                };
-                let (a, b) = (v(0.0, y(z(i)), z(i)), v(0.0, y(z(i + 1)), z(i + 1)));
-                let t = ((i as f32 + 0.5) / 14.0 * 2.0 - 1.0).abs();
-                let wide = w / 2.0
-                    * (0.86 + 0.14 * (t * 1.25).min(1.0))
-                    * (1.0 - ((t - 0.80).max(0.0) / 0.24).powi(2))
-                        .max(0.25)
-                        .sqrt();
-                let q = Quat::from_rotation_arc(Vec3::Z, (b - a).normalize());
-                let tint = if (6..8).contains(&i) {
-                    [214, 212, 204]
-                } else {
-                    color
-                };
-                k.block(
-                    m.plastic,
-                    tint,
-                    (a + b) / 2.0,
-                    v(wide, 0.0055, a.distance(b) / 2.0 + 0.004),
-                    0.004,
-                    q,
-                );
-            }
-            for z in [l * 0.36, l * 0.64] {
-                let q = Quat::from_rotation_y(0.2 * (z - l / 2.0).signum());
-                k.block(
-                    m.plastic,
-                    [40, 40, 44],
-                    v(0.0, 0.018, z),
-                    v(0.115, 0.010, 0.05),
-                    0.008,
-                    q,
-                );
-                k.block(
-                    m.plastic,
-                    [40, 40, 44],
-                    v(-0.085, 0.065, z),
-                    v(0.014, 0.055, 0.060),
-                    0.010,
-                    q,
-                );
-                k.tube(
-                    k.m.fabric(Fabric::Leather),
-                    [60, 60, 66],
-                    &bent(
-                        &[
-                            v(-0.02, 0.02, z - 0.055),
-                            v(-0.01, 0.10, z - 0.04),
-                            v(-0.01, 0.10, z + 0.04),
-                            v(-0.02, 0.02, z + 0.055),
-                        ],
-                        0.05,
-                    ),
-                    0.012,
-                );
-            }
-        }
     }
 }
 
@@ -2358,24 +2066,79 @@ fn stroller(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3], baby: bool) {
     }
     // Under a blanket, asleep in the shade of the canopy.
     let fleece = k.fabric(Fabric::Fleece);
+    let pick = color.iter().map(|&c| usize::from(c)).sum::<usize>();
+    let blanket = [
+        [206, 188, 150],
+        [150, 176, 190],
+        [186, 150, 158],
+        [158, 178, 146],
+    ][pick % 4];
     k.sweep(
         fleece,
-        [226, 214, 190],
+        blanket,
         &[
             (v(0.98, 0.0, 0.50), [0.11, 0.05]),
             (v(0.86, 0.0, 0.545), [0.13, 0.07]),
             (v(0.75, 0.0, 0.63), [0.11, 0.075]),
+            (v(0.735, 0.0, 0.69), [0.075, 0.055]),
         ],
         14,
     );
+    let skin = [BABY, [198, 150, 118], [142, 98, 72], [96, 64, 48]][pick / 4 % 4];
+    let shade = |f: f32| skin.map(|c| (f32::from(c) * f) as u8);
+    let at = v(0.712, 0.0, 0.757);
+    let (up, face) = (v(-0.543, 0.0, 0.84), v(0.84, 0.0, 0.543));
+    let point = |x: f32, y: f32, z: f32| at + face * x + Vec3::Y * y + up * z;
+    k.sweep(
+        k.m.skin,
+        skin,
+        &[
+            (point(0.004, 0.0, -0.034), [0.034, 0.034]),
+            (point(0.004, 0.0, -0.018), [0.052, 0.050]),
+            (point(0.0, 0.0, 0.004), [0.058, 0.055]),
+            (point(0.0, 0.0, 0.030), [0.056, 0.054]),
+        ],
+        18,
+    );
+    let mut spot = |color: [u8; 3], a: Vec3, b: Vec3, r: f32| {
+        k.sweep(k.m.skin, color, &[(a, [r; 2]), (b, [r; 2])], 8);
+    };
+    spot(
+        skin,
+        point(0.049, 0.0, -0.004),
+        point(0.052, 0.0, -0.013),
+        0.0075,
+    );
+    spot(
+        shade(0.72),
+        point(0.049, -0.008, -0.030),
+        point(0.049, 0.008, -0.030),
+        0.0035,
+    );
+    for s in [1.0, -1.0f32] {
+        spot(
+            skin,
+            point(0.030, s * 0.024, -0.020),
+            point(0.031, s * 0.026, -0.024),
+            0.019,
+        );
+        // Lashes of closed eyes.
+        spot(
+            shade(0.35),
+            point(0.0515, s * 0.013, 0.004),
+            point(0.0465, s * 0.029, 0.005),
+            0.0016,
+        );
+    }
     k.sweep(
         k.m.fabric(Fabric::Knit),
-        [120, 150, 176],
+        [[120, 150, 176], [212, 196, 160], [176, 110, 116]][pick % 3],
         &[
-            (v(0.715, 0.0, 0.755), [0.066, 0.062]),
-            (v(0.70, 0.0, 0.785), [0.062, 0.058]),
+            (point(-0.010, 0.0, 0.018), [0.062, 0.060]),
+            (point(-0.006, 0.0, 0.034), [0.062, 0.060]),
+            (point(-0.006, 0.0, 0.052), [0.048, 0.046]),
         ],
-        14,
+        18,
     );
 }
 
@@ -2622,6 +2385,8 @@ mod tests {
             (BagKind::Skis, [1720, 140, 120]),
             (BagKind::SkiPoles, [1200, 100, 60]),
             (BagKind::Snowboard, [1550, 300, 120]),
+            (BagKind::SkiBag, [1780, 200, 140]),
+            (BagKind::BoardBag, [1620, 320, 160]),
             (BagKind::BootBag, [450, 350, 400]),
         ] {
             let color = [40; 3];

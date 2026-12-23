@@ -43,7 +43,7 @@ impl Kit<'_> {
         self.m.fabric(f)
     }
 
-    fn vertex(&self, pos: Vec3, normal: Vec3, uv: Vec2, tint: [u8; 3]) -> Vertex {
+    pub fn vertex(&self, pos: Vec3, normal: Vec3, uv: Vec2, tint: [u8; 3]) -> Vertex {
         Vertex::on(self.bone, pos, normal, uv).tint(tint)
     }
 

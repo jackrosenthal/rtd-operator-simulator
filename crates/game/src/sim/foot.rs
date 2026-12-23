@@ -395,6 +395,8 @@ fn name(bag: BagKind) -> &'static str {
         BagKind::Duffel => "duffel",
         BagKind::Skis | BagKind::SkiPoles => "skis",
         BagKind::Snowboard => "snowboard",
+        BagKind::SkiBag => "ski bag",
+        BagKind::BoardBag => "snowboard bag",
         BagKind::BootBag => "boot bag",
     }
 }

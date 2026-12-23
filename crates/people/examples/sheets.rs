@@ -48,6 +48,8 @@ enum Sheet {
     Lineup,
     /// A row of skiers and snowboarders.
     Skiers,
+    /// Suitcases, duffels, and ski gear up close.
+    Luggage,
     /// One person from several sides.
     Turn,
     Faces,
@@ -258,6 +260,43 @@ impl Studio {
                     Vec3::new(9.0, 0.0, 1.7),
                     Vec3::new(0.0, 0.0, 0.95),
                     27.0,
+                )
+            }
+            Sheet::Luggage => {
+                let bag = |kind, color, size| Prop::Bag { kind, color, size };
+                let (blue, red) = ([38, 66, 118], [150, 34, 36]);
+                let (green, purple, black) = ([52, 84, 58], [92, 58, 118], [38, 38, 42]);
+                let list = [
+                    vec![
+                        bag(BagKind::Skis, blue, [1720, 140, 120]),
+                        bag(BagKind::SkiPoles, red, [1200, 100, 60]),
+                    ],
+                    vec![bag(BagKind::Snowboard, purple, [1550, 300, 120])],
+                    vec![bag(BagKind::SkiBag, red, [1780, 200, 140])],
+                    vec![bag(BagKind::BoardBag, green, [1620, 320, 160])],
+                    vec![bag(BagKind::Checked, red, [500, 300, 740])],
+                    vec![
+                        bag(BagKind::CarryOn, blue, [360, 230, 550]),
+                        bag(BagKind::Duffel, black, [750, 350, 350]),
+                    ],
+                    vec![bag(BagKind::Duffel, green, [780, 360, 360])],
+                    vec![bag(BagKind::BootBag, blue, [450, 350, 400])],
+                ];
+                let first = self.args.seed as usize;
+                let n = count.unwrap_or(8) as usize;
+                for (i, props) in list.into_iter().cycle().skip(first).take(n).enumerate() {
+                    let a = Appearance::seeded(300 + (first + i) as u64, Kind::Skier, 0.85);
+                    let y = (i as f32 - (n - 1) as f32 / 2.0) * 1.05;
+                    let mut s = at(0.0, y, 0.35);
+                    s.props = props;
+                    shot.place(&Arc::new(self.tailor.make(&a)), s);
+                }
+                self.shoot(
+                    "luggage",
+                    shot,
+                    Vec3::new(7.0, 0.0, 1.5),
+                    Vec3::new(0.0, 0.0, 0.90),
+                    36.0,
                 )
             }
             Sheet::Turn => {
@@ -788,11 +827,9 @@ impl Studio {
         let start = std::time::Instant::now();
         let people = self.cast(48);
         println!("{:?} to make 48 people", start.elapsed());
-        for i in 0..3 {
-            let sum = |f: fn(&Character) -> [usize; 3]| {
-                people.iter().map(|c| f(c)[i]).sum::<usize>() / people.len()
-            };
-            println!("level {i}: {} triangles", sum(|c| c.triangles));
+        for i in 0..people[0].triangles.len() {
+            let sum: usize = people.iter().map(|c| c.triangles[i]).sum();
+            println!("level {i}: {} triangles", sum / people.len());
         }
         let bytes: usize = people.iter().map(|c| c.bytes).sum();
         println!("{} kB of meshes each", bytes / people.len() / 1000);
