@@ -502,9 +502,17 @@ impl Automatic {
         let ratio = self.ratio();
         let turbine = input.axle_speed * ratio;
         let cut = match self.shifting_from {
-            Some((_, p)) => 1.0 - 0.65 * smoothstep(0.0, 0.3, p) * (1.0 - smoothstep(0.7, 1.0, p)),
-            None => 1.0,
+            Some((from, p)) if from < self.gear => {
+                1.0 - 0.65 * smoothstep(0.0, 0.3, p) * (1.0 - smoothstep(0.7, 1.0, p))
+            }
+            _ => 1.0,
         };
+        // The clutches overlap in a downshift under power, and the engine
+        // speeds up to the lower gear.
+        let down = self.shifting_from.is_some_and(|(from, _)| from > self.gear);
+        if down && input.throttle > 0.1 && self.engine_speed < 1.1 * turbine {
+            self.engine_speed += (1.1 * turbine - self.engine_speed) * (dt / 0.06).min(1.0);
+        }
         // Fuel stays cut after an upshift while the engine slows to match.
         let flare = (self.engine_speed - turbine) / (0.15 * self.max);
         let cut = if self.since_shift < 1.5 && self.lock != Lock::Locked {
@@ -582,7 +590,10 @@ impl Automatic {
         let speed_ratio = turbine / engine;
         if speed_ratio > 1.0 {
             // The turbine drives the pump on overrun.
-            let drag = self.capacity * turbine * turbine * ((speed_ratio - 1.0) * 1.5).min(0.6);
+            // The oncoming clutch takes up the overrun slowly after a downshift.
+            let grip = smoothstep(0.3, 1.6, self.since_shift);
+            let drag =
+                grip * self.capacity * turbine * turbine * ((speed_ratio - 1.0) * 1.5).min(0.6);
             return (-drag, -drag);
         }
         let ratio = speed_ratio.max(-0.5);

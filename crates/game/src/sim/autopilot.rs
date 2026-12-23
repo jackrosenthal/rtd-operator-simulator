@@ -4,7 +4,7 @@
 use rtd_core::vehicle::{Blinker, Gear, VehicleClass, VehicleSpec};
 use rtd_core::world::Control;
 use rtd_ops::dispatch::{Canned, Message};
-use rtd_ops::input::{Action, Glance, PlatformSide, RailAspect, Sign};
+use rtd_ops::input::{Action, Glance, Lead, PlatformSide, RailAspect, Sign};
 use rtd_ops::output::Phase;
 use rtd_passengers::{Assistance, EventKind, OperatorAction, RiderId};
 use rtd_physics::RoadCondition;
@@ -31,6 +31,8 @@ const CROSSING_SPEED: f64 = 10.5;
 const EARLY: f64 = 30.0;
 /// Average speed between stops in m/s.
 const CRUISE: f64 = 8.0;
+/// Seconds at a red signal before a call to the control center.
+const CALL: f64 = 40.0;
 /// Riders look for a place at most this long.
 const SETTLE: f64 = 40.0;
 /// Fast enough to clear an intersection before traffic arrives.
@@ -127,6 +129,8 @@ pub struct Autopilot {
     needs_ramp: bool,
     late_reported: Option<usize>,
     glanced: f64,
+    /// When the doors of the train closed.
+    shut: Option<f64>,
     pub record: Record,
 }
 
@@ -154,6 +158,7 @@ impl Default for Autopilot {
             needs_ramp: false,
             late_reported: None,
             glanced: 0.0,
+            shut: None,
             record: Record::default(),
         }
     }
@@ -262,6 +267,9 @@ impl Autopilot {
             && sim.time % 30.0 < TICK_DT
             && let Some(street) = &sim.street
         {
+            if sim.rail() {
+                tracing::debug!(why = street.traffic.explain_signal(), "held");
+            }
             let at = sim.player.lead().position;
             for v in street.traffic.vehicles() {
                 let parked = v.activity == rtd_traffic::Activity::Parked;
@@ -437,7 +445,8 @@ impl Autopilot {
                 };
                 let stop = &plan.stops[next];
                 // Three feet short of the sign.
-                let mark = (stop.dist - 0.9).max(0.0);
+                let short = if sim.rail() { -0.2 } else { 0.9 };
+                let mark = (stop.dist - short).max(0.0);
                 let left = mark - sim.dist;
                 let ahead = f64::from(stop.departure.0) - sim.time;
                 let early = ahead > 5.0;
@@ -499,6 +508,14 @@ impl Autopilot {
                     && state.doors.iter().all(|&d| d < 0.01)
                     && state.ramp < 0.01
                     && state.kneel < 0.1;
+                if sim.rail() && shut {
+                    // Short, short.
+                    let t = sim.time - *self.shut.get_or_insert(sim.time);
+                    sim.controls.bell = t < 0.3 || (0.6..0.9).contains(&t);
+                    if t < 1.2 {
+                        return;
+                    }
+                }
                 let bay = self.bays.iter().find(|b| b.0 == stop);
                 let passed = sim.time - since < YIELD / 2.0
                     && bay.is_some_and(|b| b.1.right > 0.4)
@@ -510,6 +527,7 @@ impl Autopilot {
                         return;
                     }
                     self.served = Some(stop);
+                    self.shut = None;
                     self.task = Task::Drive;
                     if !sim.rail() {
                         sim.glance(Glance::RightMirror);
@@ -841,7 +859,7 @@ impl Autopilot {
         if let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line)
             && sim.speed() > 1.0
         {
-            if let Some((gap, id)) = street.crossing(course, sim.dist, sim.speed()) {
+            if let Some(Lead { gap, id, speed }) = street.crossing(course, sim.dist, sim.speed()) {
                 if self.leader != id && tracing::enabled!(tracing::Level::DEBUG) {
                     let id = rtd_traffic::VehicleId(id);
                     let v = street.traffic.vehicle(id);
@@ -854,7 +872,7 @@ impl Autopilot {
                     );
                 }
                 self.leader = id;
-                self.goal.lead = Some((0.0, gap));
+                self.goal.lead = Some((speed.into(), gap.into()));
                 return;
             }
             let bays = self.goal.bays.iter().chain([&self.around]).flatten();
@@ -1015,6 +1033,11 @@ impl Autopilot {
         {
             self.late_reported = Some(trip);
             sim.act(Action::Send(Message::Canned(Canned::LateOver15)));
+        }
+        let red = sim.around.rail.and_then(|r| r.signal);
+        let red = red.is_some_and(|s| s.aspect == RailAspect::Stop && s.distance < 30.0);
+        if red && (CALL..CALL + TICK_DT).contains(&self.stands) {
+            sim.act(Action::Send(Message::Canned(Canned::RedSignal)));
         }
         let wants_ramp: Vec<RiderId> = sim
             .heard

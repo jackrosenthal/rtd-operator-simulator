@@ -565,11 +565,12 @@ impl Street {
         slowest
     }
 
-    /// Meters to where a vehicle that comes from the side would be hit in the
-    /// next seconds.
-    pub fn crossing(&self, course: &Course, dist: f64, speed: f64) -> Option<(f64, u32)> {
+    /// A vehicle or person who comes from the side and would be hit in the next
+    /// seconds, with the gap to that place and the speed along the leg.
+    pub fn crossing(&self, course: &Course, dist: f64, speed: f64) -> Option<Lead> {
         let here = course.at(dist).0;
-        let mut nearest: Option<(f64, u32)> = None;
+        let mut nearest: Option<Lead> = None;
+        let closer = |gap: f64, n: Option<Lead>| n.is_none_or(|n| gap < f64::from(n.gap));
         for v in self.traffic.vehicles() {
             let p = v.front();
             if v.speed < 1.0 || v.presence < 0.5 || p.distance(here) > 10.0 + 4.0 * speed {
@@ -593,8 +594,12 @@ impl Street {
                 let hit = (bumper - 12.0..bumper + 6.0).contains(&at);
                 if left.abs() < 2.4 && hit && at > dist {
                     let gap = at - dist;
-                    if nearest.is_none_or(|n| gap < n.0) {
-                        nearest = Some((gap, v.id.0));
+                    if closer(gap, nearest) {
+                        nearest = Some(Lead {
+                            id: v.id.0,
+                            gap: gap as f32,
+                            speed: (way.dot(v.heading()) * v.speed).max(0.0) as f32,
+                        });
                     }
                     break;
                 }
@@ -615,8 +620,12 @@ impl Street {
                 let (there, left) = course.path.project(q, span.clone());
                 left.abs() < 1.9 && there > dist + 0.5
             });
-            if meets && nearest.is_none_or(|n| at - dist < n.0) {
-                nearest = Some((at - dist, ON_FOOT));
+            if meets && closer(at - dist, nearest) {
+                nearest = Some(Lead {
+                    id: ON_FOOT,
+                    gap: (at - dist) as f32,
+                    speed: 0.0,
+                });
             }
         }
         nearest

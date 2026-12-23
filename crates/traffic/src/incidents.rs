@@ -718,7 +718,6 @@ impl Traffic {
         }
     }
 
-    /// A vehicle runs into something at a closing speed in m/s.
     /// Whether a vehicle which cannot stop in time on a slick road hits what
     /// is ahead.  Most drivers steer clear, or bump the curb instead.
     pub(crate) fn slides(&self, i: usize) -> bool {
@@ -729,6 +728,7 @@ impl Traffic {
                 .random_bool(0.15)
     }
 
+    /// A vehicle runs into something at a closing speed in m/s.
     pub(crate) fn crash(&mut self, i: usize, other: Owner, speed: f64) {
         let id = self.vehicles[i].id;
         let involved: Vec<usize> = match other {
@@ -793,7 +793,8 @@ impl Traffic {
                 .sections
                 .iter()
                 .any(|s| sections.iter().any(|r| r.overlap(&s.rect()) > 0.0));
-            if hit && speed > 1.0 {
+            // Drivers carry on after a scrape.
+            if hit && speed > 4.0 {
                 self.crash(i, Owner::Player, speed);
             }
         }

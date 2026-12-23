@@ -69,6 +69,8 @@ const READY_EARLY: f64 = 120.0;
 
 /// Impact in m/s up to which a contact that others cause has no consequences.
 const SCRAPE: f64 = 4.0;
+/// Seconds after such a contact in which the ride is not the operator's doing.
+const JOLT: f64 = 2.0;
 
 pub fn is_rail(class: VehicleClass) -> bool {
     matches!(class, VehicleClass::LightRail | VehicleClass::CommuterRail)
@@ -154,6 +156,8 @@ pub struct Sim {
     pub time: f64,
     /// Motions which threw standing riders off balance.
     pub harsh: u32,
+    /// When someone else last bumped into the vehicle.
+    jolted: f64,
     steps: u64,
     pub costs: Costs,
     /// The cars from front to rear.
@@ -323,6 +327,7 @@ impl Sim {
             weather,
             time,
             harsh: 0,
+            jolted: f64::NEG_INFINITY,
             steps: 0,
             costs: Costs::default(),
             cabins,
@@ -785,7 +790,7 @@ impl Sim {
         keep(&mut self.peak.longitudinal, comfort.longitudinal);
         keep(&mut self.peak.lateral, comfort.lateral);
         self.peak.jerk = self.peak.jerk.max(comfort.longitudinal_jerk.abs() as f32);
-        self.harsh += u32::from(comfort.harsh.is_some());
+        self.harsh += u32::from(comfort.harsh.is_some() && self.time > self.jolted + JOLT);
         if let Player::Bus(b) = &self.player
             && b.telemetry().curb_strike > 0.6
             && self.beside_curb()
@@ -873,6 +878,9 @@ impl Sim {
                     .collect::<Vec<_>>();
                 tracing::debug!(?hit, ?near, "contact");
             }
+            // Whoever is pushed into the next vehicle could not help it.
+            let pushed = self.time < self.jolted + JOLT;
+            let preventable = hit.preventable && !pushed;
             let state = bus.state();
             let to = hit.point.extend(state.position.z) - state.position;
             let ahead = (state.orientation.inverse() * to).x > -0.5;
@@ -885,7 +893,8 @@ impl Sim {
             };
             let what = other.map_or("something at the roadside", |v| street::name(v.kind));
             // A shift should not end over a scrape which someone else caused.
-            if !hit.preventable && hit.speed < SCRAPE {
+            if !preventable && hit.speed < SCRAPE {
+                self.jolted = self.time;
                 self.notices.push(Notice {
                     time: self.time,
                     kind: NoticeKind::Info,
@@ -896,7 +905,7 @@ impl Sim {
             self.hit(Event::Collision(Collision {
                 with,
                 impact_speed: hit.speed as f32,
-                preventable: hit.preventable,
+                preventable,
                 what: what.into(),
                 injury: hit.speed > 8.0,
             }));
@@ -1237,16 +1246,21 @@ impl Sim {
             in_seat: self.foot.is_none() && !self.porter.busy(),
             phone_in_use: false,
         };
+        let ride = if self.time < self.jolted + JOLT {
+            Ride::default()
+        } else {
+            Ride {
+                longitudinal: self.peak.longitudinal,
+                lateral: self.peak.lateral,
+                jerk: self.peak.jerk,
+            }
+        };
         let events = std::mem::take(&mut self.events);
         let new = self.ops.step(&Observation {
             time: self.time,
             controls: &self.controls,
             vehicle: self.player.lead(),
-            ride: Ride {
-                longitudinal: self.peak.longitudinal,
-                lateral: self.peak.lateral,
-                jerk: self.peak.jerk,
-            },
+            ride,
             around: &self.around,
             cabin: &cabin,
             events: &events,

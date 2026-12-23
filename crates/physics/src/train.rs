@@ -690,6 +690,7 @@ impl Train {
             let lateral = v * v * rail.curvature - GRAVITY * rail.cant.sin();
             let acceleration = (v - before[i]) / DT;
             car.comfort.update(
+                v,
                 acceleration,
                 lateral,
                 v * v * vertical_curvature(track, car.distance - length / 2.0),

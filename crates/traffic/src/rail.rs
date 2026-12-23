@@ -814,6 +814,37 @@ impl Traffic {
         self.rail.ahead
     }
 
+    /// Who holds the next signal against the player's train, for debugging.
+    pub fn explain_signal(&self) -> Option<String> {
+        let t = self.rail.trains.iter().find(|t| t.who == PLAYER)?;
+        let k = t.track.signals.partition_point(|s| s.0 < t.x);
+        let from = t.track.signals.get(k)?.0;
+        let to = t
+            .track
+            .signals
+            .get(k + 1)
+            .map_or(t.track.path.length, |s| s.0);
+        let locks: Vec<_> = t
+            .track
+            .stretches
+            .iter()
+            .filter(|s| s.start < to && s.end > from && s.start >= from - 60.0)
+            .map(|s| (s.lock, sense(&t.track, s), self.rail.held.get(&s.lock)))
+            .collect();
+        let trains: Vec<_> = self
+            .rail
+            .trains
+            .iter()
+            .filter(|o| o.who != PLAYER)
+            .map(|o| {
+                let there = occupies(o, &t.track, from, to);
+                let why = self.explain(VehicleId(o.who));
+                (o.who, there, o.x, o.speed, o.waits, why)
+            })
+            .collect();
+        Some(format!("{from:.0} to {to:.0}: {locks:?}; {trains:?}"))
+    }
+
     /// The next grade crossing on the way of the player's bus or train, within
     /// 600 m.
     pub fn crossing_ahead(&self) -> Option<(CrossingAhead, &Crossing)> {
@@ -822,6 +853,10 @@ impl Traffic {
     }
 
     pub(crate) fn manage_rail(&mut self) {
+        if self.rail.trains.is_empty() {
+            // The player's train is there first.
+            self.list_trains();
+        }
         self.enter_trains();
         self.list_trains();
         self.run_locks();
@@ -838,7 +873,15 @@ impl Traffic {
             };
             let v = run.vehicle;
             let far = self.vehicles[i].front().truncate().distance(center) > LEAVE;
-            let taken = self.players(v);
+            let d = &self.drivers[i];
+            // The map has one track where a terminal has two, so whoever lays
+            // over makes room for the player.
+            let in_way = run.phase == Phase::Layover
+                && self.rail.trains.iter().any(|t| {
+                    let tail = d.x - self.vehicles[i].length();
+                    t.who == PLAYER && occupies(t, &run.track, tail - 30.0, d.x + 30.0)
+                });
+            let taken = self.players(v) || in_way;
             if (far || taken || run.phase == Phase::Gone) && !self.drivers[i].leaving {
                 self.drivers[i].leaving = true;
                 if taken {
@@ -904,9 +947,11 @@ impl Traffic {
                 0.0
             };
         // Never enter inside another train.
-        let clash = self.rail.trains.iter().any(|t| {
-            t.track.shape == track.shape && x + 30.0 > t.x - t.length && x - whole - 30.0 < t.x
-        });
+        let clash = self
+            .rail
+            .trains
+            .iter()
+            .any(|t| occupies(t, &track, x - whole - 30.0, x + 30.0));
         let at = track.path.at(x);
         let body = chain(
             &vec![car; cars],

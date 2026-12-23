@@ -139,6 +139,7 @@ both (**C**).
 `Comfort::harsh` reports an event when the ride, filtered at 2 Hz, passes the
 `harsh` band in [operating_rules.toml](../../assets/service/operating_rules.toml):
 2.0 m/s² accelerating or cornering, 2.5 m/s² braking, or 5 m/s³ of jerk.
+The jolt at the end of a stop counts half, so that a smooth stop is not harsh.
 Passengers in the game stagger from 1.8 m/s².
 
 ## Not available

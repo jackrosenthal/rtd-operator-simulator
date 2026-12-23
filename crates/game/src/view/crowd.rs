@@ -3,9 +3,11 @@
 use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
-use glam::{DVec3, Vec3};
+use glam::{DVec3, Quat, Vec3};
 use rtd_passengers::{ActivityKind, Gaze, Mobility, Place, Rider, RiderId};
-use rtd_people::{Appearance, Cast, Character, Crowd, Kind, Prop, SeatShape, Stage, Tailor, Task};
+use rtd_people::{
+    Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
+};
 use rtd_render::{Scene, Transform, Uploader};
 use rtd_traffic::{Walker, WalkerKind, With};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -335,6 +337,24 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
             window: seat.pos.y.signum() * seat.facing.cos().signum(),
             ..SeatShape::default()
         });
+    }
+    if r.seat.is_none() && matches!(r.activity.kind, ActivityKind::HoldOn | ActivityKind::Stand) {
+        let hand = stage.position + Vec3::Z * 1.05;
+        stage.hold = cabin
+            .interior
+            .seats
+            .iter()
+            .map(|s| {
+                let back = Quat::from_rotation_z(s.facing) * Vec3::X;
+                Grip {
+                    at: s.pos - back * 0.24 + Vec3::Z * 1.02,
+                    bar: back.cross(Vec3::Z),
+                }
+            })
+            .map(|g| (g.at.distance(hand), g))
+            .filter(|g| (0.2..0.8).contains(&g.0))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|g| g.1);
     }
     stage.target = match r.activity.kind {
         ActivityKind::Tap { .. } => cabin.validator,

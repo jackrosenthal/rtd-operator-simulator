@@ -1292,6 +1292,7 @@ impl Bus {
         let up = s.orientation() * DVec3::Z;
         let tilt = up.truncate().dot(axis.perp()) * GRAVITY;
         self.comfort.update(
+            s.velocity.dot(axis),
             acceleration.dot(axis),
             acceleration.dot(axis.perp()) - tilt,
             (s.vz - start.1) / DT,

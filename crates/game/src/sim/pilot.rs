@@ -160,11 +160,7 @@ impl Pilot {
             .map(|&(gap, v)| (speed * speed - v * v) / (2.0 * gap.max(0.3)))
             .fold(0.0, f64::max);
         let urgent = need > 1.3 && speed > 1.0;
-        let floor = if urgent {
-            -(need * 1.15).min(5.0)
-        } else {
-            -1.2
-        };
+        let floor = if urgent { -(need * 1.1).min(5.0) } else { -1.2 };
         let mut raw = (target - speed) / 0.9;
         if let Some(mark) = goal.stop_at {
             let stop = braking(speed, mark - dist - CLOSE / 2.0);
@@ -198,7 +194,11 @@ impl Pilot {
             raw = raw.min(-0.5);
         }
         let raw = raw.clamp(floor, POWER);
-        let step = if urgent { 2.5 } else { JERK } * DT;
+        let step = match need {
+            n if urgent && n > 3.0 => 2.5,
+            _ if urgent => 1.4,
+            _ => JERK,
+        } * DT;
         self.wanted += (raw - self.wanted).clamp(-2.0 * step, step);
         self.wanted
     }
@@ -266,6 +266,12 @@ impl Pilot {
         } else {
             (0.25, 0.15)
         };
+        // Power held against a hill must fade on the crest.
+        let hold = if error < 0.0 && self.trim > 0.0 {
+            0.9
+        } else {
+            hold
+        };
         self.trim = (self.trim + error * hold * DT).clamp(-0.5, 1.3);
         if wanted < -0.2 && speed < 2.0 {
             // What helped to pull away must not hold back the brakes.
@@ -278,7 +284,13 @@ impl Pilot {
         } else {
             0.0
         };
-        let effort = wanted + roll - idle + self.trim + error * now;
+        // The retarder adds to the brakes, so ease off at once.
+        let excess = if wanted < -0.2 {
+            0.6 * (wanted - bus.comfort().longitudinal).max(0.0)
+        } else {
+            0.0
+        };
+        let effort = wanted + roll - idle + self.trim + error * now + excess;
         if effort >= 0.0 {
             controls.brake = 0.0;
             // Low gears pull hard, and power falls off with speed.
@@ -391,6 +403,12 @@ impl Pilot {
         } else {
             performance.service_brake
         };
-        controls.master = (effort / f64::from(full).max(0.5)).clamp(-1.0, 1.0) as f32;
+        let master = (effort / f64::from(full).max(0.5)).clamp(-1.0, 1.0) as f32;
+        controls.master = if speed < 3.0 && master > controls.master {
+            // Ease the brakes off, and then draw power.
+            master.min(controls.master.max(-0.3) + 0.4 * DT as f32)
+        } else {
+            master
+        };
     }
 }
