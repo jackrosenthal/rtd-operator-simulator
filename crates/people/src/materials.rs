@@ -183,12 +183,14 @@ pub(crate) struct Materials {
 }
 
 impl Materials {
-    /// Without a renderer, for tests of shapes.
+    /// Without a renderer, for tests of shapes.  Cloth has its slot's number.
     #[cfg(test)]
     pub fn blank() -> Self {
         let m = MaterialId(0);
         Self {
-            cloth: vec![[m; Fabric::ALL.len()]; 8],
+            cloth: (1..=8)
+                .map(|slot| [MaterialId(slot); Fabric::ALL.len()])
+                .collect(),
             fabric: [m; Fabric::ALL.len()],
             face: [m; 3],
             brows: [m; 2],

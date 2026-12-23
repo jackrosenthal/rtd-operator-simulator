@@ -671,7 +671,7 @@ pub(crate) fn place(
         Spot::Arms => {
             let shoulder = s.point(
                 Bone::Chest,
-                Vec3::new(0.165, 0.055 * m.hand.other().sign(), 0.10),
+                Vec3::new(0.175, 0.075 * m.hand.other().sign(), 0.05),
             );
             let chest = s.turn(Bone::Chest);
             (shoulder, chest * Quat::from_rotation_y(-0.18))

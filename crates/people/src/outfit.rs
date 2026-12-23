@@ -358,10 +358,8 @@ pub(crate) fn sew(
     };
 
     // Trousers, hidden beneath the top from the hips up.
-    let covered: f32 = match (d.coat, d.tucked) {
-        (_, true) => 0.145,
-        (_, false) => 0.02,
-    };
+    let hung = matches!(d.bottom, Bottom::KneeSkirt | Bottom::LongSkirt);
+    let covered = if d.tucked || hung { 0.145 } else { 0.02 };
     let skirt = |length: f32, flare: f32| Skirt {
         cut: 0.03,
         length: length * scale,
