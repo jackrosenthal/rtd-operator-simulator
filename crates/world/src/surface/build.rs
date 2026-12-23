@@ -21,6 +21,11 @@ const GUTTER: f64 = 0.45;
 const WALK: f64 = 1.7;
 /// Beyond the deck's pavement or walk, for the parapet to stand on.
 const PARAPET: f64 = 0.45;
+/// Meters around the end of a ramp within which a deck has no notches.
+const FORK: f64 = 22.0;
+/// Half the greatest gap that a deck closes there.
+const GORE: f64 = 7.0;
+const CHAMFER: f64 = 13.0;
 const SLAB_HALF: f64 = 1.45;
 const PANEL_HALF: f64 = 1.7;
 const GRAVEL: f64 = 0.95;
@@ -304,15 +309,11 @@ impl Inputs<'_> {
         let near = |p: DVec2, m: f64| {
             p.cmpge(DVec2::splat(-m)).all() && p.cmple(DVec2::splat(TILE_SIZE + m)).all()
         };
-        let corners: Vec<Corner> = if base {
-            nodes
-                .iter()
-                .filter(|n| near(xy(g.nodes[n.ix()].pos) - self.origin, 50.0))
-                .flat_map(|&n| self.builder.corners(n, self.origin))
-                .collect()
-        } else {
-            vec![]
-        };
+        let corners: Vec<Corner> = nodes
+            .iter()
+            .filter(|n| near(xy(g.nodes[n.ix()].pos) - self.origin, 50.0))
+            .flat_map(|&n| self.builder.corners(n, self.part, self.origin))
+            .collect();
         // Lap over neighbors, to close the seams at bends.
         let lap = |r: &Ribbon| {
             [0, 1].map(|k| match r.caps[k] {
@@ -341,15 +342,42 @@ impl Inputs<'_> {
         };
         let mut parts = outlines(false);
         parts.extend(self.joints(&drawn, &nodes, street));
-        let mut pavement = Region::union(&parts);
-        if base {
-            // Close slivers between carriageways, and round median noses.
-            pavement = pavement
-                .tidy(0.2, 0.008)
-                .offset(0.4)
-                .tidy(0.2, 0.008)
-                .offset(-0.4);
+        // Close slivers between carriageways, and round median noses.
+        let seal = |r: Region| {
+            let r = r.tidy(0.2, 0.008).offset(0.4);
+            r.tidy(0.2, 0.008).offset(-0.4)
+        };
+        // Decks pinch where a ramp's line leads to the middle of a wider road.
+        let around = |pick: &dyn Fn(&RoadNode) -> bool| {
+            let circles: Vec<Contour> = nodes
+                .iter()
+                .map(|n| &g.nodes[n.ix()])
+                .filter(|n| {
+                    let here = |e: &&EdgeIx| self.builder.part(**e) == self.part;
+                    !base && n.edges.iter().filter(here).count() > 2 && pick(n)
+                })
+                .map(|n| {
+                    let at = xy(n.pos) - self.origin;
+                    let turn = |k| DVec2::from_angle(f64::from(k) * std::f64::consts::TAU / 16.0);
+                    shape((0..16).map(|k| at + turn(k) * FORK))
+                })
+                .collect();
+            Region::union(&circles)
+        };
+        let forks = around(&|_| true);
+        let squares = around(&|n| n.junction.is_some());
+        let fill = |r: Region| {
+            if forks.contours.is_empty() {
+                return r;
+            }
+            let mut parts = r.offset(GORE).offset(-GORE).and(&forks).contours;
+            parts.extend(r.contours);
+            Region::union(&parts)
+        };
+        if !base {
+            parts.extend(self.necks(&drawn, &nodes));
         }
+        let mut pavement = seal(fill(Region::union(&parts)));
         let rail_strip = |half: f64, pick: &dyn Fn(&Track) -> bool| -> Vec<Contour> {
             tracks
                 .iter()
@@ -557,7 +585,23 @@ impl Inputs<'_> {
                 }
             }
             parts.extend(rail_strip(2.4, &|_| true));
-            Region::union(&parts).tidy(1.0, FINE.1)
+            // The curves at corners carry the parapet and the walk, too.
+            let curves: Vec<Contour> = corners
+                .iter()
+                .map(|c| shape(c.outline.iter().copied()))
+                .collect();
+            if !curves.is_empty() {
+                let curves = Region::union(&curves).offset(PARAPET);
+                parts.extend(curves.contours);
+                parts.extend(walks.iter().cloned());
+            }
+            parts.extend(pavement.contours.iter().cloned());
+            // Real decks cut the corners of intersections, and long vehicles
+            // use that room.
+            let whole = fill(Region::union(&parts));
+            let mut corners = whole.offset(CHAMFER).offset(-CHAMFER).and(&squares);
+            corners.contours.extend(whole.contours);
+            seal(Region::union(&corners.contours)).tidy(1.0, FINE.1)
         });
         let areas: Vec<(Region, AreaKind, Option<f32>)> = if base {
             self.tile
@@ -915,6 +959,45 @@ impl Inputs<'_> {
             .filter(|x| drivable(g.edges[x.ix()].class))
             .count();
         if count > 1 { 0.05 } else { 0.0 }
+    }
+
+    /// Tapers from the ends of wide roads into the narrower roads which go on
+    /// at a fork, where the lanes part.
+    fn necks(&self, drawn: &[&Ribbon], nodes: &[NodeIx]) -> Vec<Contour> {
+        let g = &*self.builder.roads;
+        let by_edge: HashMap<u32, &Ribbon> = drawn.iter().map(|r| (r.edge, *r)).collect();
+        let mut out = Vec::new();
+        for n in nodes {
+            // Outward direction, half width, and length of each edge.
+            let mut ends: Vec<(DVec2, f64, f64)> = Vec::new();
+            for e in &g.nodes[n.ix()].edges {
+                let Some(r) = by_edge.get(&e.0).filter(|r| !r.minor) else {
+                    continue;
+                };
+                let k = r.p.len();
+                if g.edges[e.ix()].from == *n {
+                    ends.push(((r.p[1] - r.p[0]).normalize(), r.half[0], r.len()));
+                } else {
+                    let d = (r.p[k - 2] - r.p[k - 1]).normalize();
+                    ends.push((d, r.half[k - 1], r.len()));
+                }
+            }
+            if ends.len() < 3 {
+                continue;
+            }
+            let at = xy(g.nodes[n.ix()].pos) - self.origin;
+            for &(a, wide, _) in &ends {
+                for &(b, half, len) in &ends {
+                    if a.dot(b) > -0.8 || half + 0.3 > wide {
+                        continue;
+                    }
+                    let far = ((wide - half) * 10.0).clamp(8.0, 45.0).min(len);
+                    let (p, q) = (b.perp() * wide, b.perp() * half);
+                    out.push(shape([at - p, at + b * far - q, at + b * far + q, at + p]));
+                }
+            }
+        }
+        out
     }
 
     /// Wedges that close the outside of bends at nodes.

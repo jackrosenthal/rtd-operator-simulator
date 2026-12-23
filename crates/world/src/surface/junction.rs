@@ -253,14 +253,15 @@ impl SurfaceBuilder {
         (control == Control::Signal && urban).then_some(a.trim + CROSSWALK_WIDTH / 2.0 + 0.3)
     }
 
-    /// Curb curves between the drivable edges around `node`.
-    pub(super) fn corners(&self, node: NodeIx, origin: DVec2) -> Vec<Corner> {
+    /// Curb curves between the drivable edges around `node` on one
+    /// [`super::Sheet::part`].
+    pub(super) fn corners(&self, node: NodeIx, part: u32, origin: DVec2) -> Vec<Corner> {
         let g = &*self.roads;
         let n = &g.nodes[node.ix()];
         let mut arms: Vec<(f64, DVec2, DVec2, f64, f64, EdgeIx)> = Vec::new();
         for &ix in &n.edges {
             let e = &g.edges[ix.ix()];
-            if !ribbon::drivable(e.class) || e.points.len() < 2 || e.tunnel || e.bridge {
+            if !ribbon::drivable(e.class) || e.points.len() < 2 || self.part(ix) != part {
                 continue;
             }
             let ends: &[bool] = match (e.from == node, e.to == node) {
@@ -316,7 +317,12 @@ impl SurfaceBuilder {
             let room =
                 (a.4.min(28.0) - (c - here).dot(a.2)).min(b.4.min(28.0) - (c - here).dot(b.2));
             let tan = (turn / 2.0).tan();
-            let radius = corner_radius(ea, eb).min(room * 0.9 * tan);
+            let mut radius = corner_radius(ea, eb);
+            // A wheel which leaves a deck falls.
+            if part > 0 && !minor(ea.class.max(eb.class)) {
+                radius = radius.max(8.5);
+            }
+            let radius = radius.min(room * 0.9 * tan);
             if radius < 0.4 || c.distance(here) > 40.0 {
                 continue;
             }
