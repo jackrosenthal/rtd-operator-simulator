@@ -1,6 +1,7 @@
 //! Materials shared by every person.  Colors come from the figure's slots, so
 //! people who differ only in color share meshes.
 
+use crate::character::LEVELS;
 use anyhow::Result;
 use rayon::prelude::*;
 use rtd_render::{Image, Material, MaterialId, Shading, TextureId, Uploader};
@@ -393,7 +394,9 @@ impl Materials {
             return Distant::Same;
         }
         let gone = [self.glass, self.lashes];
-        if gone.contains(&m) || level == 2 && (self.brows.contains(&m) || m == self.stubble) {
+        if gone.contains(&m)
+            || level == LEVELS - 1 && (self.brows.contains(&m) || m == self.stubble)
+        {
             return Distant::Gone;
         }
         if m == self.quilt {
@@ -419,7 +422,7 @@ impl Materials {
         if m == self.shade {
             return Distant::Baked(self.far, [0.015; 3]);
         }
-        if level == 1 {
+        if level < LEVELS - 1 {
             return Distant::Same;
         }
         if self.face.contains(&m) || m == self.skin {

@@ -16,6 +16,9 @@ use crate::stage::Stage;
 #[derive(Default)]
 pub struct Crowd {
     people: FxHashMap<u64, Member>,
+    /// Above 1, people move at a lower rate from closer on.  Matches
+    /// `Settings::lod_bias`.
+    pub thrift: f32,
 }
 
 struct Member {
@@ -109,7 +112,7 @@ impl Crowd {
             m.waited = if first { 0.0 } else { m.waited + dt };
             m.phase = m.phase.wrapping_add(1);
             let away = (c.stage.frame.position + c.stage.position.as_dvec3()).distance(eye) as f32;
-            let every = match away {
+            let every = match away * self.thrift.max(1.0) {
                 d if d < 18.0 => 1,
                 d if d < 45.0 => 2,
                 d if d < 110.0 => 4,

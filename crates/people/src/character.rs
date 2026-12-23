@@ -24,10 +24,12 @@ use crate::props::{Model, Prop, Shop};
 use crate::wear::Skull;
 use crate::{hair, head, shape, shoes, wear};
 
-/// Triangles of the nearest, middle, and farthest level of detail, for the
-/// head and the body.
-const HEAD: [usize; 3] = [10_800, 2_050, 280];
-const BODY: [usize; 3] = [10_700, 3_300, 560];
+/// Levels of detail.  The last is for people far away.
+pub(crate) const LEVELS: usize = 4;
+
+/// Triangles of each level, from the nearest, for the head and the body.
+const HEAD: [usize; LEVELS] = [10_800, 2_050, 900, 280];
+const BODY: [usize; LEVELS] = [10_700, 3_300, 1_500, 560];
 
 /// Joint of a worn backpack, after the bones.
 pub(crate) const PACK: u8 = crate::BONES as u8;
@@ -54,7 +56,7 @@ pub struct Character {
     pub(crate) warmth: f32,
     pub(crate) motions: Option<Arc<Motions>>,
     pub(crate) man: bool,
-    pub triangles: [usize; 3],
+    pub triangles: [usize; LEVELS],
     /// Memory of the mesh, without images.
     pub bytes: usize,
     /// Images which the meshes use.
@@ -208,13 +210,16 @@ impl Tailor {
                 _ => extra.merged(|id| m.distant(id, i, &f.colors)),
             };
             let extra = extra.simplified(most / 3);
-            let mut all = if i == 2 { far } else { near }.simplified(most - extra.triangle_count());
+            let mut all =
+                if i == LEVELS - 1 { far } else { near }.simplified(most - extra.triangle_count());
             all.append(&extra);
             all
         };
-        let levels = [0, 1, 2].map(|i| {
-            let mut all = level(i, &head, &far_head, &hat, [12_000, 2_600, 330][i]);
-            all.append(&level(i, &body, &far_body, &over, [12_000, 3_200, 620][i]));
+        let levels = std::array::from_fn(|i| {
+            let most = [12_000, 2_600, 1_000, 330][i];
+            let mut all = level(i, &head, &far_head, &hat, most);
+            let most = [12_000, 3_200, 1_500, 620][i];
+            all.append(&level(i, &body, &far_body, &over, most));
             all
         });
         let mut c = self.finish(&a, levels, pack, sk, f.colors, f.parts);
@@ -285,12 +290,12 @@ impl Tailor {
         };
         shoes::build(&mut body, m, &sk, a.shoes, [255; 3], hidden);
 
-        let levels = [0, 1, 2].map(|i| {
+        let levels = std::array::from_fn(|i| {
             let far = |mesh: &Mesh| match i {
                 0 => mesh.clone(),
                 _ => mesh.merged(|id| m.distant(id, i, &dress.colors)),
             };
-            let hair = far(&hair(i));
+            let hair = far(&hair([0, 1, 1, 2][i]));
             let skin = HEAD[i].saturating_sub(hair.triangle_count());
             let mut all = far(&head).simplified(skin.max(HEAD[i] / 2));
             all.append(&hair);
@@ -303,7 +308,7 @@ impl Tailor {
     fn finish(
         &self,
         a: &Appearance,
-        mut levels: [Mesh; 3],
+        mut levels: [Mesh; LEVELS],
         pack: Option<Mesh>,
         sk: Skeleton,
         colors: [[f32; 3]; 7],
@@ -318,14 +323,15 @@ impl Tailor {
                     0 => pack.simplified(2_600),
                     _ => pack
                         .merged(|id| m.distant(id, i, &colors))
-                        .simplified([700, 150][i - 1]),
+                        .simplified([700, 350, 150][i - 1]),
                 });
             }
         }
-        // Shares of the screen's height at 8 m and 25 m, and at the distance
-        // where a person covers two pixels.
-        let sizes = [0.34, 0.11, 0.003];
-        let lods = [0, 1, 2].map(|i| Lod {
+        // Shares of the screen's height at 8 m, 14 m, and 25 m, and at the
+        // distance where a person covers two pixels.  `Settings::lod_bias`
+        // brings each closer.
+        let sizes = [0.34, 0.19, 0.11, 0.003];
+        let lods: [Lod; LEVELS] = std::array::from_fn(|i| Lod {
             mesh: levels[i].finish(i == 0),
             screen_size: sizes[i],
         });

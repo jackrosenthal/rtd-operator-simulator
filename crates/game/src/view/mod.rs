@@ -259,6 +259,7 @@ impl View {
             drivers.extend(fleet::Driver::player(sim, f));
         }
         self.scene.label = "people";
+        self.people.thrift = self.renderer.settings().lod_bias;
         self.people
             .update(&mut self.scene, sim, f, eye, &drivers, dt);
     }

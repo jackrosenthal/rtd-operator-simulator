@@ -38,9 +38,19 @@ struct Args {
     /// Print what the people cost.
     #[arg(long)]
     costs: bool,
+    #[arg(long, value_enum, default_value = "high")]
+    quality: Preset,
     /// Degrees of the view's height.
     #[arg(long)]
     fov: Option<f32>,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum Preset {
+    Low,
+    Medium,
+    High,
+    Ultra,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, ValueEnum)]
@@ -147,7 +157,6 @@ fn play(crowd: &mut Crowd, scene: &mut Scene, id: u64, c: Arc<Character>, stage:
             break;
         }
         let mut s = stage.clone();
-        s.sky = ABOARD;
         s.elapsed = (s.elapsed + (i as f32 - n as f32) / 60.0).max(0.0);
         let cast = [Cast {
             id,
@@ -262,6 +271,7 @@ impl Studio {
             s.gaze = (!pays).then_some(eye);
             s.cues.expression = feeling;
             s.speaking = speaking;
+            s.sky = sky_aboard(s.position, Some(at));
             play(&mut crowd, &mut scene, 1, c, &s);
             let target = at.with_z(face - 0.12);
             println!("{:.2} m away", eye.distance(at.with_z(face)));
@@ -358,7 +368,9 @@ impl Studio {
             .collect();
         let mut crowd = Crowd::new();
         for (i, (s, c)) in stages.iter().zip(&people).enumerate() {
-            play(&mut crowd, &mut scene, i as u64, c.clone(), s);
+            let mut s = s.clone();
+            s.sky = sky_aboard(s.position, inside.farebox);
+            play(&mut crowd, &mut scene, i as u64, c.clone(), &s);
         }
         println!("{} people aboard", stages.len());
         let bytes: usize = people.iter().map(|c| c.bytes).sum();
@@ -385,7 +397,13 @@ fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
     let args = Args::parse();
     std::fs::create_dir_all(&args.out)?;
-    let renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
+    let quality = match args.quality {
+        Preset::Low => Quality::Low,
+        Preset::Medium => Quality::Medium,
+        Preset::High => Quality::High,
+        Preset::Ultra => Quality::Ultra,
+    };
+    let renderer = Renderer::new(Gpu::headless()?, Settings::new(quality));
     let up = renderer.uploader().clone();
     let tailor = Tailor::new(&up)?;
     let mut studio = Studio { renderer, args };
