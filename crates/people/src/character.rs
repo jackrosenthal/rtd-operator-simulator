@@ -17,8 +17,8 @@ use crate::{hair, head, shape, shoes, wear};
 
 /// Triangles of the nearest, middle, and farthest level of detail, for the
 /// head and the body.
-const HEAD: [usize; 3] = [11_600, 2_100, 280];
-const BODY: [usize; 3] = [11_400, 3_300, 560];
+const HEAD: [usize; 3] = [10_800, 2_050, 280];
+const BODY: [usize; 3] = [10_700, 3_300, 560];
 
 /// A person's meshes and skeleton.  Several people who look alike may share
 /// one; see [`Tailor::pick`].
