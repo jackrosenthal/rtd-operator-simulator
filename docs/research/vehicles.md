@@ -552,13 +552,12 @@ and SD-160s generally do not run in the same train.  **C** [roster][gdt-160]
 
 | Line | Longest train | Usual train |
 |---|---|---|
-| L | 1 **C** | 1 **C** |
-| W, D | 3 **I** | W: 2 or 3 **I**.  D: 3 **I** |
-| E, H, R | 4 **I** | E and H: 3 **A**.  R: 2 **A** |
+| L | 3 **C** | 1 **A** |
+| W | 3 **C** | 2 or 3 **I** |
+| D, E, H, R | 4 **C** | D: 3 **I**.  E and H: 3 **A**.  R: 2 **A** |
 
-- Longest train: a slide groups the lines under one-, three-, and four-car
-  trains.  The text scrape keeps the order, but loses the columns.  (Meeting
-  3844, October 7, 2025, page 61)
+- Longest train: a slide on light rail capacity.  (Meeting 3844, October 7,
+  2025, page 61)
 - W: 2- and 3-car trains (meeting 2633, October 17, 2017).  D: a rider's comment
   (meeting 3964, July 15, 2026).
 - During the 2026 downtown reconstruction, riders reported two-car trains on
