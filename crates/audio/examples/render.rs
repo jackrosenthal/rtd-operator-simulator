@@ -397,7 +397,7 @@ const TAKES: &[Take] = &[
             s.details.passengers = 6;
             if cue(t, 1.0) {
                 let variables = &[
-                    ("stop", "W Colfax Ave & Kalamath St"),
+                    ("stop", "Kalamath St & W Colfax Ave"),
                     ("routes", "E Line, 15"),
                 ];
                 audio.play(Event::Announce {
