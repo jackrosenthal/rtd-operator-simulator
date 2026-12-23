@@ -78,7 +78,7 @@ impl Sweep {
 /// Points along a course, dense nearby.
 #[derive(Default)]
 pub struct Scratch {
-    points: Vec<(f64, DVec2, DVec2)>,
+    points: Vec<(f64, DVec2, DVec2, f64)>,
     near: Vec<u32>,
     pub found: Vec<Ahead>,
 }
@@ -96,7 +96,7 @@ impl Scratch {
             if d == 0.0 {
                 height = p.z;
             }
-            self.points.push((d, p.truncate(), t));
+            self.points.push((d, p.truncate(), t, p.z));
             d += if d < 24.0 { 4.0 } else { 8.0 };
         }
         let wide = s.aside.0.abs().max(s.aside.1.abs()) + s.half + 1.0;
@@ -106,7 +106,7 @@ impl Scratch {
             if b.owner == s.me || (b.z - height).abs() > LEVEL + s.look * 0.04 {
                 continue;
             }
-            if let Some(a) = self.test(&b.rect, b.velocity, b.owner, s) {
+            if let Some(a) = self.test(&b.rect, b.z, b.velocity, b.owner, s) {
                 self.found.push(a);
             }
         }
@@ -114,7 +114,7 @@ impl Scratch {
         self.near.len()
     }
 
-    fn test(&self, rect: &Rect, velocity: DVec2, owner: Owner, s: &Sweep) -> Option<Ahead> {
+    fn test(&self, rect: &Rect, z: f64, velocity: DVec2, owner: Owner, s: &Sweep) -> Option<Ahead> {
         let k = self
             .points
             .iter()
@@ -122,13 +122,17 @@ impl Scratch {
             .map(|(k, p)| (p.1.distance_squared(rect.center), k))
             .min_by(|a, b| a.0.total_cmp(&b.0))?
             .1;
+        // Another road passes over or under.
+        if (self.points[k].3 - z).abs() > LEVEL {
+            return None;
+        }
         // Refine on the two neighboring stretches.
         let mut best = (f64::MAX, 0.0, 0.0, DVec2::X);
         for j in [k.saturating_sub(1), k] {
-            let Some(&(d1, p1, t1)) = self.points.get(j + 1) else {
+            let Some(&(d1, p1, t1, _)) = self.points.get(j + 1) else {
                 continue;
             };
-            let (d0, p0, _) = self.points[j];
+            let (d0, p0, _, _) = self.points[j];
             let step = p1 - p0;
             let length = step.length();
             if length < 1e-6 {

@@ -326,6 +326,7 @@ fn pick(
     hour: f64,
     weekday: bool,
     cold: bool,
+    snowy: bool,
 ) -> Kind {
     let x = rng.random::<f64>();
     if x < trucks.1 {
@@ -342,6 +343,17 @@ fn pick(
     }
     let slow = s.speed < 17.0 && s.class > RoadClass::Trunk;
     let school = weekday && ((6.5..8.75).contains(&hour) || (14.25..16.5).contains(&hour));
+    if snowy && s.class <= RoadClass::Secondary && rng.random_bool(0.015) {
+        return Kind::Snowplow;
+    }
+    // Patrol cars, and ambulances between calls.
+    if rng.random_bool(0.004) {
+        return if rng.random_bool(0.8) {
+            Kind::PoliceCar
+        } else {
+            Kind::Ambulance
+        };
+    }
     if slow && school && rng.random_bool(0.012) {
         return Kind::SchoolBus;
     }
@@ -386,7 +398,7 @@ impl Traffic {
     }
 
     /// Chooses the streets where traffic runs.
-    fn survey(&mut self) {
+    pub(crate) fn survey(&mut self) {
         let center = self.focus.truncate();
         if let Some((p, t)) = self.flow.surveyed
             && p.distance(center) < 40.0
@@ -541,7 +553,8 @@ impl Traffic {
         let hour = (self.time / 3600.0).rem_euclid(24.0);
         let cold = self.weather.temperature < 5.0 || self.weather.snow_cover > 0.05;
         let trucks = self.flow.trucks(street.road);
-        let kind = pick(rng, street, trucks, hour, self.weekday(), cold);
+        let snowy = self.weather.snow_cover > 0.05 || self.weather.snow > 0.1;
+        let kind = pick(rng, street, trucks, hour, self.weekday(), cold, snowy);
         let lanes: Vec<usize> = if kind.small() || matches!(kind, Kind::Semi | Kind::GarbageTruck) {
             street.car_lanes().next_back().into_iter().collect()
         } else {
@@ -587,6 +600,8 @@ impl Traffic {
             0.0
         };
         self.add(world, kind, body, course, speed, aside, temper, rng);
+        let v = self.vehicles.last_mut().expect("just added");
+        v.lights.beacon = kind == Kind::Snowplow;
         true
     }
 
@@ -649,7 +664,9 @@ impl Traffic {
         let bell = rng.random::<f64>() + rng.random::<f64>() - 1.0;
         let careless = rng.random::<f64>() < 0.05 * self.config.mistakes;
         Temper {
-            pace: if heavy {
+            pace: if kind == Kind::Snowplow {
+                0.75
+            } else if heavy {
                 0.95 + 0.06 * bell
             } else {
                 1.03 + 0.12 * bell
@@ -706,7 +723,8 @@ impl Traffic {
                 continue;
             };
             count += 1;
-            if v.front().truncate().distance(center) > 190.0 || self.time > until {
+            let gap = v.front().truncate().distance(center);
+            if until.is_finite() && (gap > 190.0 || self.time > until) {
                 d.leaving = true;
                 self.flow.parked.remove(&slot);
             }
@@ -859,7 +877,7 @@ impl Traffic {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn stand(
+    pub(crate) fn stand(
         &mut self,
         world: &World,
         kind: Kind,
@@ -881,10 +899,12 @@ impl Traffic {
             front,
             t.to_angle() + wobble,
         );
+        // Crews and wrecks stand close together.
+        let margin = if until.is_finite() { 0.4 } else { 0.0 };
         if self.time >= until
             || body
                 .iter()
-                .any(|s| self.space.blocked(&s.rect(), p.z, 0.4, None))
+                .any(|s| self.space.blocked(&s.rect(), p.z, margin, None))
         {
             return false;
         }
@@ -937,8 +957,8 @@ impl Traffic {
             return;
         }
         let at = self.drivers[i].course.lane(self.drivers[i].x);
-        let at = at.map(|(s, l, _)| (s.clone(), l));
-        self.drivers[i].trapped = at.is_some_and(|(s, l)| !self.goes_on(&s, l));
+        let at = at.map(|(s, l, left)| (s.clone(), l, s.lanes[l].line.len() - left));
+        self.drivers[i].trapped = at.is_some_and(|(s, l, x)| !self.open(&s, l, x));
         let d = &self.drivers[i];
         let v = &self.vehicles[i];
         if !d.trapped && !turn.is_multiple_of(5)
@@ -953,6 +973,7 @@ impl Traffic {
             return;
         };
         let street = street.clone();
+        let here = street.lanes[lane].line.len() - left;
         if street.lanes.len() < 2 {
             return;
         }
@@ -960,7 +981,7 @@ impl Traffic {
         if d.trapped {
             let goes: Vec<usize> = street
                 .car_lanes()
-                .filter(|&l| self.goes_on(&street, l))
+                .filter(|&l| self.open(&street, l, here))
                 .collect();
             let Some(&to) = goes.iter().min_by_key(|l| l.abs_diff(lane)) else {
                 return;
@@ -987,7 +1008,7 @@ impl Traffic {
             options.retain(|&l| {
                 l < street.lanes.len()
                     && street.lanes[l].kind == street.lanes[lane].kind
-                    && self.goes_on(&street, l)
+                    && self.open(&street, l, here)
             });
         }
         let (d, v) = (&self.drivers[i], &self.vehicles[i]);
@@ -1077,6 +1098,16 @@ impl Traffic {
                 links.peek().is_none() || links.any(|l| l.from as usize == lane && !l.ends)
             }
         }
+    }
+
+    /// Whether a lane goes on, without a closure soon after `at`.
+    fn open(&mut self, s: &Street, lane: usize, at: f64) -> bool {
+        let closed = self.incidents.closed(s.road, lane, at);
+        !closed.is_some_and(|c| c.0 - at < 170.0) && self.goes_on(s, lane)
+    }
+
+    pub(crate) fn region_streets(&self) -> impl Iterator<Item = &Arc<Street>> {
+        self.flow.region.iter().map(|s| &s.street)
     }
 
     /// Whoever is next ahead and behind on a line.

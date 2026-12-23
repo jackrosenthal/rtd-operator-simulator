@@ -247,6 +247,54 @@ pub struct Streets {
     arms: FxHashMap<JunctionIx, Arc<Vec<Arm>>>,
 }
 
+/// The road which carries on past the end of `road`, or, for `behind`, which
+/// leads up to the start.  Where a busway splits off, other traffic goes
+/// straight on.
+fn carries_on(g: &RoadGraph, road: Road, behind: bool) -> Option<Road> {
+    let node = if behind { road.start(g) } else { road.end(g) };
+    if let Some(e) = continuation(g, road.edge(), node) {
+        let r = &g.edges[e.ix()];
+        let forward = if behind { r.to } else { r.from } == node;
+        return Some(Road::new(e, forward));
+    }
+    let way = |r: Road| {
+        let p = &g.edges[r.edge().ix()].points;
+        let n = p.len();
+        // Which end of the points lies at the node.
+        let last = (g.edges[r.edge().ix()].to == node) == (n > 1);
+        let d = if last {
+            xy(p[n - 1]) - xy(p[n - 2])
+        } else {
+            xy(p[1]) - xy(p[0])
+        };
+        (if r.forward() { d } else { -d }).normalize_or_zero()
+    };
+    let class = |e: EdgeIx| g.edges[e.ix()].class;
+    let bus = class(road.edge()) == RoadClass::Busway;
+    let mine = way(road);
+    let mut best: Option<(bool, f64, Road)> = None;
+    for &e in &g.nodes[node.ix()].edges {
+        let r = &g.edges[e.ix()];
+        if e == road.edge() || !street(r.class) || r.points.len() < 2 || r.from == r.to {
+            continue;
+        }
+        let on = Road::new(e, if behind { r.to } else { r.from } == node);
+        let open = r
+            .lanes
+            .iter()
+            .any(|l| travel(l.kind) && l.forward == on.forward());
+        let along = way(on).dot(mine);
+        if !open || along < 0.3 {
+            continue;
+        }
+        let fits = bus || r.class != RoadClass::Busway;
+        if best.is_none_or(|b| (fits, along) > (b.0, b.1)) {
+            best = Some((fits, along, on));
+        }
+    }
+    best.map(|b| b.2)
+}
+
 impl Streets {
     pub fn new(graph: Arc<RoadGraph>) -> Self {
         Self {
@@ -498,16 +546,10 @@ impl Streets {
             if at != road {
                 len += self.length(at.edge());
             }
-            let e = continuation(&g, at.edge(), node)?;
+            at = carries_on(&g, at, behind)?;
             if len > REACH {
                 return None;
             }
-            let r = &g.edges[e.ix()];
-            at = if behind {
-                Road::new(e, r.to == node)
-            } else {
-                Road::new(e, r.from == node)
-            };
         }
         None
     }
@@ -522,7 +564,9 @@ impl Streets {
         let e = &g.edges[road.edge().ix()];
         let whole = self.length(road.edge());
         let (ahead, behind) = (self.cut(road, false), self.cut(road, true));
-        let node = road.end(&g);
+        if ahead.is_none() && behind.is_none() && self.interior(road) {
+            return None;
+        }
         let mut start = 0.0;
         let mut end = whole;
         if let Some((_, _, c)) = behind {
@@ -540,8 +584,8 @@ impl Streets {
             }
             Some((_, _, c)) if self.beyond(road, c.road, false) => return None,
             _ => {
-                if let Some(e) = continuation(&g, road.edge(), node) {
-                    next = Next::Road(Road::new(e, g.edges[e.ix()].from == node));
+                if let Some(r) = carries_on(&g, road, false) {
+                    next = Next::Road(r);
                 }
             }
         }
@@ -636,6 +680,26 @@ impl Streets {
         }))
     }
 
+    /// Whether a road connects two nodes of one intersection.
+    fn interior(&self, road: Road) -> bool {
+        let g = &*self.graph;
+        let mut len = self.length(road.edge());
+        let mut reach = |behind: bool| {
+            let mut at = road;
+            for _ in 0..8 {
+                let node = if behind { at.start(g) } else { at.end(g) };
+                if let Some(j) = g.nodes[node.ix()].junction {
+                    return Some(j);
+                }
+                at = carries_on(g, at, behind)?;
+                len += self.length(at.edge());
+            }
+            None
+        };
+        let ends = (reach(false), reach(true));
+        ends.0.is_some() && ends.0 == ends.1 && len < REACH
+    }
+
     /// Whether `road` lies between a cut on another road and the intersection.
     fn beyond(&self, road: Road, cut: Road, behind: bool) -> bool {
         // The cut's road comes first when walking from the intersection
@@ -647,15 +711,10 @@ impl Streets {
             if g.nodes[node.ix()].junction.is_some() {
                 return false;
             }
-            let Some(e) = continuation(g, at.edge(), node) else {
+            let Some(next) = carries_on(g, at, !behind) else {
                 return false;
             };
-            let r = &g.edges[e.ix()];
-            at = if behind {
-                Road::new(e, r.from == node)
-            } else {
-                Road::new(e, r.to == node)
-            };
+            at = next;
             if at == cut {
                 return true;
             }

@@ -89,9 +89,10 @@ fn run(p: Place, mut check: impl FnMut(&Traffic)) {
                 // who cross a street count.
                 let hits = v.speed > 1.0 && matches!(w.gait, Gait::Crossing { .. });
                 let text = format!(
-                    "{:.0} s: {} {:?} {:?} {:?} touches {} at {}: {}",
+                    "{:.0} s: {} {:?} {:?} {:?} {:?} touches {} at {}: {}",
                     time - start,
                     if hits { "HIT" } else { "" },
+                    w.id,
                     w.kind,
                     w.with,
                     w.gait,

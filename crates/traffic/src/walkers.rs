@@ -140,6 +140,8 @@ enum Tip {
 }
 
 struct Mind {
+    /// Until when to ignore cars which stand in the way.
+    slips: f64,
     path: Vec<DVec3>,
     along: Vec<f64>,
     s: f64,
@@ -444,6 +446,7 @@ impl Traffic {
         let slow = matches!(with, With::Alone | With::Dog);
         let bold = slow && kind != WalkerKind::Child;
         Mind {
+            slips: f64::NEG_INFINITY,
             path: vec![],
             along: vec![],
             s: 0.0,
@@ -1108,7 +1111,10 @@ impl Traffic {
             let car = self.space.vehicle_at(&toes, w.position.z);
             if left < 3.0 && car.is_some_and(|v| v.length() > 0.5) {
                 speed = 0.0;
-                m.s = (m.s - 2.0 * DT).max(0.0);
+                // Not back into the street which was just crossed.
+                let island = m.crosses.iter().filter(|o| o.to <= c.from);
+                let island = island.map(|o| o.to).fold(0.0, f64::max);
+                m.s = (m.s - 2.0 * DT).max(island.min(m.s));
                 m.back = (c.from - m.s).clamp(m.back, 5.0);
             }
         }
@@ -1116,6 +1122,17 @@ impl Traffic {
             speed = 0.0;
         }
         let t = m.at(m.s).1;
+        if crossing.is_none() && speed > 0.0 {
+            let step = Rect {
+                center: here + t * 0.8,
+                axis: t,
+                half: DVec2::splat(0.5),
+            };
+            let car = self.space.vehicle_at(&step, w.position.z);
+            if car.is_some_and(|v| v.length() > 0.5) {
+                speed = 0.0;
+            }
+        }
         for train in trains {
             let to = |p: DVec2| {
                 let r = p - train.front;
@@ -1165,6 +1182,13 @@ impl Traffic {
 
     /// Whether a vehicle stands right ahead.  Looks for a way around.
     fn held_up(&self, w: &Walker, m: &mut Mind) -> bool {
+        // Whoever cars box in slips through between them in the end.
+        if m.wait > 9.0 && m.crosses.iter().any(|c| c.from <= m.s && c.to > m.s) {
+            m.slips = self.time + 5.0;
+        }
+        if self.time < m.slips {
+            return false;
+        }
         let (p, t) = m.at(m.s);
         let ahead = |shift: f64, far: f64| Rect {
             center: p.truncate() + t * (0.35 + far / 2.0) + t.perp() * (m.aside + shift),

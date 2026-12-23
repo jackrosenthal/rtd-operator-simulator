@@ -14,6 +14,7 @@ mod drive;
 mod fleet;
 mod flow;
 mod geom;
+mod incidents;
 mod rail;
 mod signals;
 #[allow(dead_code)]
@@ -23,9 +24,11 @@ mod streets;
 mod traffic;
 mod vehicle;
 mod walkers;
+mod watch;
 
 pub use demand::Weather;
 pub use geom::Rect;
+pub use incidents::{Prop, PropKind, Scene, SceneKind};
 pub use rail::{
     Crossing, CrossingAhead, RailAspect, RailSignal, RailSignalAhead, RailSignalKind, SignalIx,
 };
@@ -37,6 +40,7 @@ pub use vehicle::{
     Activity, Kind, Lights, Pose, Section, Service, Shape, Turning, Vehicle, VehicleId,
 };
 pub use walkers::{Crowd, Gait, PersonAhead, Walker, WalkerId, WalkerKind, With};
+pub use watch::Lead;
 
 /// Seconds per step.
 pub const DT: f64 = 0.1;

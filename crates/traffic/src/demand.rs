@@ -1,3 +1,5 @@
+use crate::drive::Temper;
+
 /// What the sky and the road surface do to traffic.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Weather {
@@ -42,6 +44,22 @@ impl Weather {
         let dry = 7.5 - 2.5 * self.rain.min(1.0);
         let snowy = dry + (2.6 - dry) * self.snow_cover.min(1.0);
         snowy + (1.2 - snowy) * self.ice.min(1.0)
+    }
+
+    /// How a driver adapts to the road: more distance, and a lighter foot.
+    pub(crate) fn adapt(&self, t: &Temper) -> Temper {
+        let grip = self.grip();
+        // From 0 on a dry road to 1 on ice.
+        let slick = ((7.5 - grip) / 6.3).clamp(0.0, 1.0);
+        let care = if t.careless { 0.4 } else { 1.0 };
+        Temper {
+            headway: t.headway * (1.0 + 1.1 * slick * care),
+            standoff: t.standoff + 1.5 * slick * care,
+            brake: t.brake.min(grip * if t.careless { 0.8 } else { 0.5 }),
+            accel: t.accel.min(grip * 0.5),
+            margin: t.margin * (1.0 + 0.8 * slick * care),
+            ..*t
+        }
     }
 
     /// Whether drivers use headlights.

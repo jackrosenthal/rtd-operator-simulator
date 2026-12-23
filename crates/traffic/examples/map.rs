@@ -15,8 +15,8 @@ use rtd_core::world::RoadClass;
 use rtd_core::{geo, pack};
 use rtd_schedule::Schedule;
 use rtd_traffic::{
-    Activity, Aspect, Config, DT, Gait, Kind, Player, RailAspect, Rect, Traffic, Turning, WalkSign,
-    Weather,
+    Activity, Aspect, Config, DT, Event, Gait, Kind, Player, PropKind, RailAspect, Rect, Traffic,
+    Turning, WalkSign, Weather,
 };
 use rtd_world::{Focus, StreamConfig, World};
 use tiny_skia::{Color, FillRule, LineCap, Paint, PathBuilder, Pixmap, Stroke, Transform};
@@ -45,9 +45,21 @@ struct Args {
     seed: u64,
     #[arg(long, default_value_t = 0.0)]
     snow: f64,
+    #[arg(long, default_value_t = 0.0)]
+    ice: f64,
+    /// Multiplies how often crashes, road work, and sirens occur.
+    #[arg(long, default_value_t = 1.0)]
+    incidents: f64,
     /// Lists vehicles that have stood for a while, and why.
     #[arg(long)]
     explain: bool,
+    /// Sends a fire engine past the center at once.
+    #[arg(long)]
+    siren: bool,
+    /// Where to draw, in meters east and north of the center.  One number
+    /// follows sirens instead.
+    #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+    look: Vec<f64>,
     #[arg(long, default_value = "map.png")]
     out: PathBuf,
 }
@@ -263,6 +275,12 @@ fn draw(world: &World, traffic: &Traffic, center: DVec2, width: f64) -> Pixmap {
                 c.dot(nose + edge * 1.3, 0.45, AMBER);
             }
         }
+        if v.lights.beacon {
+            let sides = [([255, 40, 40], 0.5), ([60, 90, 255], -0.5)];
+            for (color, side) in sides {
+                c.dot(first.center + first.axis.perp() * side, 0.55, color);
+            }
+        }
         if v.doors > 0.0 {
             let curb = nose - first.axis.perp() * first.half.y;
             c.dot(curb, 0.5, GREEN);
@@ -281,6 +299,14 @@ fn draw(world: &World, traffic: &Traffic, center: DVec2, width: f64) -> Pixmap {
             Gait::Crossing { .. } => GREEN,
         };
         c.dot(w.position.truncate(), 0.45, color);
+    }
+    for p in traffic.props() {
+        let color = match p.kind {
+            PropKind::Cone | PropKind::Barrel => [255, 120, 20],
+            PropKind::Flare => [255, 40, 90],
+            _ => [255, 220, 0],
+        };
+        c.dot(p.position.truncate(), 0.5, color);
     }
     c.dot(center, 0.8, [255, 255, 255]);
     c.map
@@ -310,6 +336,7 @@ fn main() -> Result<()> {
     let start = h.parse::<f64>()? * 3600.0 + m.parse::<f64>()? * 60.0;
     let config = Config {
         seed: args.seed,
+        incidents: args.incidents,
         ..Config::default()
     };
     let clock = Instant::now();
@@ -318,18 +345,38 @@ fn main() -> Result<()> {
     let weather = Weather {
         snow: args.snow,
         snow_cover: args.snow,
+        ice: args.ice,
         ..Weather::default()
     };
     let player = Player::observer(DVec3::new(center.x, center.y, height));
     let mut spent: Vec<Duration> = Vec::new();
     let mut tick = 0u64;
+    let mut horns = 0;
     for frame in 0..args.frames {
         let until = args.run + args.every * frame as f64;
         while tick == 0 || (tick as f64) * DT < until {
             let clock = Instant::now();
             traffic.step(&world, start + tick as f64 * DT, &weather, &player);
             spent.push(clock.elapsed());
+            for e in traffic.events() {
+                match e {
+                    Event::Horn { .. } => horns += 1,
+                    Event::Collision { vehicle, speed, .. } => {
+                        let at = traffic
+                            .vehicle(*vehicle)
+                            .map(|v| v.front().truncate() - center);
+                        println!(
+                            "{:.0} s: collision at {speed:.1} m/s, {at:.0?}",
+                            tick as f64 * DT
+                        );
+                    }
+                    _ => {}
+                }
+            }
             tick += 1;
+            if args.siren && tick == 300 && !traffic.send_siren(&world, Kind::FireEngine) {
+                println!("no siren found a way");
+            }
         }
         let out = if args.frames == 1 {
             args.out.clone()
@@ -337,8 +384,30 @@ fn main() -> Result<()> {
             let stem = args.out.with_extension("");
             PathBuf::from(format!("{}-{frame}.png", stem.display()))
         };
-        draw(&world, &traffic, center, args.width).save_png(&out)?;
-        println!("{}: {:?}", out.display(), traffic.work());
+        let siren = traffic
+            .vehicles()
+            .iter()
+            .find(|v| v.activity == Activity::Responding);
+        if let Some(v) = siren {
+            println!("siren at {:.1} m/s: {:?}", v.speed, traffic.explain(v.id));
+            for o in traffic.vehicles() {
+                let r = o.front() - v.front();
+                if r.length() < 30.0 && o.id != v.id {
+                    let text = traffic.explain(o.id).unwrap_or_default();
+                    println!("    {:?} at {:.0?} {:.1} m/s: {text}", o.kind, r, o.speed);
+                }
+            }
+        }
+        let at = match args.look[..] {
+            [x, y] => center + DVec2::new(x, y),
+            [_] => siren.map_or(center, |v| v.front().truncate()),
+            _ => center,
+        };
+        draw(&world, &traffic, at, args.width).save_png(&out)?;
+        println!("{}: {:?}, {horns} horns", out.display(), traffic.work());
+        for s in traffic.scenes() {
+            println!("  {:?} at {:.0}", s.kind, s.start.truncate() - center);
+        }
         if args.explain {
             println!("{}", traffic.census());
             let of = |f: fn(&Gait) -> bool| traffic.walkers().iter().filter(|w| f(&w.gait)).count();
