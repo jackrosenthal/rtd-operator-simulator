@@ -168,7 +168,7 @@ fn mph(speed: f32) -> f32 {
 
 fn light(on: bool, ambient: f32) -> f32 {
     if on {
-        30.0 + 370.0 * ambient.clamp(0.0, 1.0)
+        8.0 + 392.0 * ambient.clamp(0.0, 1.0)
     } else {
         0.0
     }

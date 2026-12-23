@@ -10,7 +10,7 @@ use rtd_render::{
 
 use crate::animate::Pose;
 use crate::livery::{Identity, Marking, Scheme};
-use crate::model::VehicleModel;
+use crate::model::{Body, VehicleModel};
 use crate::palette;
 
 /// Luminance of a white pixel, in nits.
@@ -57,10 +57,22 @@ impl Uploaded {
                 livery: None,
             };
         };
+        let metal = scheme.metal(&image).map(|m| up.create_image(m));
         let image = up.create_image(image);
+        let mut coat = match metal {
+            Some(_) => Material {
+                orm_map: metal,
+                ..Material::plain([1.0; 3], 1.0)
+            },
+            None => palette::coat(),
+        };
+        if model.shells.iter().any(|s| matches!(s.body, Body::Rail(_))) {
+            // Trains wear more brake dust than buses.
+            coat.grime = 0.30;
+        }
         let paint = up.add_material(&Material {
             color_map: Some(image),
-            ..palette::coat()
+            ..coat
         });
         let film = up.add_material(&Material {
             color_map: Some(image),
@@ -106,6 +118,8 @@ pub struct Placed {
     /// Images behind the displays, by name.  Update these with
     /// `Uploader::update_image`, at the size in `Screen::pixels`.
     pub displays: HashMap<String, TextureId>,
+    /// Nodes of each display, and the nits of a white pixel at emissive 1.
+    glass: HashMap<String, (Vec<usize>, f32)>,
     /// Lights and the lamp node that switches each.
     lights: Vec<(LightId, Option<usize>)>,
     first_view: u32,
@@ -147,6 +161,7 @@ impl Placed {
             }
         }
         let mut displays = HashMap::new();
+        let mut glass = HashMap::new();
         for s in &model.screens {
             let [width, height] = s.pixels.map(|p| if s.led { p * LED_PIXELS } else { p });
             let image = up.create_image(Image {
@@ -155,9 +170,11 @@ impl Placed {
                 rgba: [0, 0, 0, 255].repeat((width * height) as usize),
             });
             let nits = if s.led { LED } else { LCD };
-            for &node in std::iter::once(&s.node).chain(&s.also) {
+            let nodes: Vec<usize> = std::iter::once(s.node).chain(s.also.clone()).collect();
+            for &node in &nodes {
                 cover(scene, node, &Material::screen(image, nits));
             }
+            glass.insert(s.name.clone(), (nodes, nits));
             displays.insert(s.name.clone(), image);
         }
         for (k, m) in model.mirrors.iter().enumerate() {
@@ -176,6 +193,7 @@ impl Placed {
         Self {
             id,
             displays,
+            glass,
             lights,
             first_view,
         }
@@ -186,6 +204,19 @@ impl Placed {
         pose.apply(scene, self.id);
         for &(light, lamp) in &self.lights {
             scene.light_mut(light).enabled = lamp.is_none_or(|n| pose.lamp(n) > 0.0);
+        }
+    }
+
+    /// Sets a display's brightness: the luminance of a white pixel, in nits.
+    /// `rtd-cabui` devices dim at night.
+    pub fn set_luminance(&self, scene: &mut Scene, display: &str, nits: f32) {
+        let Some((nodes, full)) = self.glass.get(display) else {
+            return;
+        };
+        for &node in nodes {
+            if let Some(i) = scene.node_instance(self.id, node) {
+                scene.instance_mut(i).emissive = nits / full;
+            }
         }
     }
 

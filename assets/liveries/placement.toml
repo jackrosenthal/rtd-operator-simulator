@@ -5107,7 +5107,8 @@ wheel = [[2.61, 0.41, 0.41], [5.2, 0.41, 0.41], [20.75, 0.41, 0.41], [23.34, 0.4
 id = "commuter-rail"
 vehicles = ["rotem-silverliner-v"]
 default = true
-base = "#C6C9CB"
+base = "#CBC9C5"
+bare = true
 evidence = "4003, 4009, 4016, 4024, 4046, and 4054.  The base is bare stainless steel"
 
 [[livery.paint]]

@@ -236,7 +236,7 @@ impl Device for Sign {
 
     fn luminance(&self) -> f32 {
         if self.lit {
-            400.0 + 4000.0 * self.ambient.clamp(0.0, 1.0)
+            50.0 + 4350.0 * self.ambient.clamp(0.0, 1.0)
         } else {
             0.0
         }

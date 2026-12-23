@@ -346,7 +346,7 @@ impl Device for ConsoleDisplay {
 
     fn luminance(&self) -> f32 {
         if self.on.is_some() {
-            let level = 40.0 + 360.0 * self.ambient.clamp(0.0, 1.0);
+            let level = 8.0 + 392.0 * self.ambient.clamp(0.0, 1.0);
             level * f32::from(self.brightness) / 5.0
         } else {
             0.0
@@ -521,6 +521,7 @@ pub struct ConsoleButtons {
     painter: Painter,
     events: Vec<Event>,
     on: bool,
+    ambient: f32,
 }
 
 impl ConsoleButtons {
@@ -553,6 +554,7 @@ impl Device for ConsoleButtons {
 
     fn update(&mut self, input: &DeviceInput, _dt: f32) {
         self.on = input.ignition;
+        self.ambient = input.ambient_light;
         self.lit = input.rail.as_ref().map_or(Vec::new(), |r| r.lamps.clone());
     }
 
@@ -583,7 +585,11 @@ impl Device for ConsoleButtons {
     }
 
     fn luminance(&self) -> f32 {
-        if self.on { 120.0 } else { 0.0 }
+        if self.on {
+            5.0 + 115.0 * self.ambient.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
     }
 
     fn events(&mut self) -> Vec<Event> {
@@ -840,7 +846,7 @@ impl Device for AnnouncementPanel {
 
     fn luminance(&self) -> f32 {
         if self.lines.is_some() {
-            20.0 + 80.0 * self.ambient.clamp(0.0, 1.0)
+            5.0 + 95.0 * self.ambient.clamp(0.0, 1.0)
         } else {
             0.0
         }

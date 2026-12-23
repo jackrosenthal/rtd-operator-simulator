@@ -22,7 +22,7 @@ use tiny_skia::{
 
 use crate::build::{Builder, rim};
 use crate::model::VehicleModel;
-use crate::palette::Mat;
+use crate::palette::{Mat, Noise};
 use crate::region::Region;
 use crate::skin::{Chart, Sheet};
 
@@ -87,6 +87,9 @@ struct Entry {
     #[serde(default)]
     retired: bool,
     base: Option<String>,
+    /// The base is brushed steel without paint.
+    #[serde(default)]
+    bare: bool,
     #[serde(default)]
     groups: Vec<String>,
     #[serde(default)]
@@ -258,6 +261,7 @@ fn sample(text: &str, dir: &str) -> usize {
 pub struct Scheme {
     pub id: String,
     pub base: u32,
+    bare: bool,
     graphics: Vec<Graphic>,
     marks: Vec<Graphic>,
 }
@@ -312,6 +316,7 @@ impl Scheme {
         Some(Self {
             id: entry.id.clone(),
             base: entry.base.as_deref().map_or(0xf4f4f0, hex),
+            bare: entry.bare,
             graphics,
             marks,
         })
@@ -336,6 +341,36 @@ impl Scheme {
             c.draw(g);
         }
         Some(c.finish(model))
+    }
+
+    /// Occlusion, roughness, and metallic for an image from [`Scheme::image`],
+    /// when paint and vinyl leave parts of a steel body bare.
+    pub fn metal(&self, image: &Image) -> Option<Image> {
+        if !self.bare {
+            return None;
+        }
+        let [_, base @ ..] = self.base.to_be_bytes();
+        let (width, height) = (image.width / 2, image.height / 2);
+        let mut noise = Noise::new(7);
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            // The grain runs along the car.
+            let grain = 0.32 + 0.07 * noise.unit();
+            for x in 0..width {
+                let i = ((y * image.width + x) * 8) as usize;
+                let away: u32 = (0..3)
+                    .map(|k| u32::from(image.rgba[i + k].abs_diff(base[k])))
+                    .sum();
+                let steel = 1.0 - (away as f32 / 40.0).min(1.0);
+                let rough = 0.42 + (grain - 0.42) * steel;
+                rgba.extend([255, (rough * 255.0) as u8, (steel * 255.0) as u8, 255]);
+            }
+        }
+        Some(Image {
+            width,
+            height,
+            rgba,
+        })
     }
 
     /// Film over the windows that art covers.  UVs span [`Scheme::image`].
