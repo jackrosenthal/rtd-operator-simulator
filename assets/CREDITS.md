@@ -18,6 +18,10 @@
   RTD's area, simplified, and converted to TOML.
 - `traffic/signals.toml`: from RTD's [Transit Signal Priority](https://www.rtd-denver.com/about-rtd/projects/transit-signal-priority)
   page.
+- `traffic/crowds.toml`: class times from the University of Colorado Boulder
+  registrar's [Standard Meeting Patterns](https://www.colorado.edu/registrar/media/877).
+- `traffic/activity.csv`: average weekday boardings and alightings by cell of
+  about 250 m, summed from the September 2024 ridership above.
 
 ## Lettering on signs and buildings
 

@@ -1,13 +1,15 @@
 //! Long runs in real places.  Each needs the built packs, and passes without
 //! them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
-use glam::DVec3;
+use glam::{DVec2, DVec3};
 use rtd_core::{geo, pack};
 use rtd_schedule::Schedule;
-use rtd_traffic::{Activity, Config, DT, Kind, Player, Rect, Traffic, Vehicle, VehicleId, Weather};
+use rtd_traffic::{
+    Activity, Config, DT, Gait, Kind, Player, Rect, Traffic, Vehicle, VehicleId, Weather,
+};
 use rtd_world::{StreamConfig, World};
 
 struct Place {
@@ -55,6 +57,8 @@ fn run(p: Place, mut check: impl FnMut(&Traffic)) {
     let mut still: HashMap<VehicleId, f64> = HashMap::new();
     let mut worst: Vec<String> = Vec::new();
     let mut stuck = 0;
+    let mut seen = HashSet::new();
+    let mut struck = 0;
     let start = p.time * 3600.0;
     for tick in 0..(p.minutes * 60.0 / DT) as usize {
         let time = start + tick as f64 * DT;
@@ -63,6 +67,43 @@ fn run(p: Place, mut check: impl FnMut(&Traffic)) {
         let all = traffic.vehicles();
         if tick % 10 != 0 {
             continue;
+        }
+        for w in traffic.walkers() {
+            let feet = Rect {
+                center: w.position.truncate(),
+                axis: DVec2::X,
+                half: DVec2::splat(0.2),
+            };
+            let near = |v: &&Vehicle| {
+                let gap = v.front() - w.position;
+                gap.length() < 35.0 && gap.z.abs() < 2.5
+            };
+            let hit = all.iter().filter(near).find(|v| {
+                let mut sections = v.sections.iter();
+                v.presence >= 1.0 && sections.any(|s| s.rect().overlap(&feet) > 0.1)
+            });
+            if let Some(v) = hit.filter(|_| w.presence >= 1.0)
+                && seen.insert(w.id)
+            {
+                // The packs hold ways which share the pavement, so only people
+                // who cross a street count.
+                let hits = v.speed > 1.0 && matches!(w.gait, Gait::Crossing { .. });
+                let text = format!(
+                    "{:.0} s: {} {:?} {:?} {:?} touches {} at {}: {}",
+                    time - start,
+                    if hits { "HIT" } else { "" },
+                    w.kind,
+                    w.with,
+                    w.gait,
+                    describe(v),
+                    place(v),
+                    traffic.explain(v.id).unwrap_or_default()
+                );
+                worst.push(text);
+                if hits {
+                    struck += 1;
+                }
+            }
         }
         for (i, a) in all.iter().enumerate() {
             if a.presence < 1.0 {
@@ -116,6 +157,8 @@ fn run(p: Place, mut check: impl FnMut(&Traffic)) {
         touching.len(),
         traffic.vehicles().len()
     );
+    println!("{} people touched, {struck} hit", seen.len());
+    assert_eq!(struck, 0, "people were hit");
     assert!(touching.is_empty(), "{} pairs overlap", touching.len());
     // A few wait long behind a double-parked truck or a layover bus.
     assert!(stuck <= 4, "{stuck} vehicles are stuck");

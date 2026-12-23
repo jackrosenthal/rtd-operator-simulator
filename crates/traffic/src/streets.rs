@@ -29,7 +29,7 @@ impl Road {
         self.0 % 2 == 1
     }
 
-    fn end(self, g: &RoadGraph) -> NodeIx {
+    pub fn end(self, g: &RoadGraph) -> NodeIx {
         let e = &g.edges[self.edge().ix()];
         if self.forward() { e.to } else { e.from }
     }

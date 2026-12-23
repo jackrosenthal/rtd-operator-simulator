@@ -22,6 +22,7 @@ mod space;
 mod streets;
 mod traffic;
 mod vehicle;
+mod walkers;
 
 pub use demand::Weather;
 pub use geom::Rect;
@@ -35,6 +36,7 @@ pub use traffic::{
 pub use vehicle::{
     Activity, Kind, Lights, Pose, Section, Service, Shape, Turning, Vehicle, VehicleId,
 };
+pub use walkers::{Crowd, Gait, PersonAhead, Walker, WalkerId, WalkerKind, With};
 
 /// Seconds per step.
 pub const DT: f64 = 0.1;

@@ -1,0 +1,41 @@
+# Where and when students fill the walks.
+#
+# CU Boulder's meeting patterns come from the registrar's "Standard Meeting
+# Patterns" (effective spring 2022),
+# https://www.colorado.edu/registrar/media/877.  The other campuses follow the
+# same clock here, which is assumed, as are the term dates, the radius, and the
+# number of people.
+
+[[campus]]
+name = "University of Colorado Boulder"
+center = [40.0076, -105.2690]
+radius = 620.0
+# People per kilometer of walk between two classes.
+people = 60.0
+confidence = "assumed"
+# First and last day of each term, as month and day.
+terms = [["01-08", "05-05"], ["08-20", "12-17"]]
+# When classes end, in minutes after midnight.  The next begins 15 minutes
+# later.
+mwf = [530, 595, 660, 725, 790, 855, 920, 985, 1050]
+tth = [555, 645, 735, 825, 915, 1005, 1095]
+
+[[campus]]
+name = "Auraria Campus"
+center = [39.7436, -105.0062]
+radius = 420.0
+people = 45.0
+confidence = "assumed"
+terms = [["01-16", "05-10"], ["08-18", "12-12"]]
+mwf = [530, 595, 660, 725, 790, 855, 920, 985, 1050]
+tth = [555, 645, 735, 825, 915, 1005, 1095]
+
+[[campus]]
+name = "University of Denver"
+center = [39.6780, -104.9625]
+radius = 380.0
+people = 25.0
+confidence = "assumed"
+terms = [["01-04", "06-07"], ["09-08", "11-25"]]
+mwf = [530, 595, 660, 725, 790, 855, 920, 985, 1050]
+tth = [555, 645, 735, 825, 915, 1005, 1095]

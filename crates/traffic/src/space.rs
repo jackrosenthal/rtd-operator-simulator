@@ -90,6 +90,22 @@ impl Space {
         out.dedup();
     }
 
+    /// The velocity of a vehicle or an obstacle which overlaps a box.
+    pub fn vehicle_at(&self, rect: &Rect, z: f64) -> Option<DVec2> {
+        let extent = DVec2::new(rect.reach(DVec2::X), rect.reach(DVec2::Y));
+        let (a, b) = (cell(rect.center - extent), cell(rect.center + extent));
+        (a.1..=b.1)
+            .flat_map(|y| (a.0..=b.0).map(move |x| (x, y)))
+            .flat_map(|c| self.cells.get(&c).into_iter().flatten())
+            .map(|&i| &self.bodies[i as usize])
+            .find(|o| {
+                !matches!(o.owner, Owner::Gate(_) | Owner::Walker(_))
+                    && (o.z - z).abs() < LEVEL
+                    && rect.overlap(&o.rect) > 0.0
+            })
+            .map(|o| o.velocity)
+    }
+
     /// The deepest overlap of a box with a solid body other than `me`, and
     /// where they touch.
     pub fn deepest(&self, rect: &Rect, z: f64, me: Owner) -> Option<(f64, DVec2)> {
@@ -99,7 +115,8 @@ impl Space {
         for c in (a.1..=b.1).flat_map(|y| (a.0..=b.0).map(move |x| (x, y))) {
             for &i in self.cells.get(&c).into_iter().flatten() {
                 let o = &self.bodies[i as usize];
-                if o.owner == me || (o.z - z).abs() > LEVEL || matches!(o.owner, Owner::Gate(_)) {
+                let soft = matches!(o.owner, Owner::Gate(_) | Owner::Walker(_));
+                if o.owner == me || (o.z - z).abs() > LEVEL || soft {
                     continue;
                 }
                 let deep = rect.overlap(&o.rect);

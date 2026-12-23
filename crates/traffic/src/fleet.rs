@@ -69,6 +69,18 @@ impl Run {
     }
 }
 
+impl Run {
+    /// Whether the bus is about to stop for riders or a layover within some
+    /// meters, instead of driving on.
+    pub fn stops_within(&self, course: &Course, x: f64, reach: f64) -> bool {
+        match self.phase {
+            Phase::Toward(k) => self.skip == Some(k) && self.next - x < reach,
+            Phase::Repositioning => course.end() - x < reach,
+            _ => true,
+        }
+    }
+}
+
 /// Steps between ordering a track and using the track.  Fixed, so that the
 /// speed of the machine does not change what happens.
 const SURVEY: u64 = 40;

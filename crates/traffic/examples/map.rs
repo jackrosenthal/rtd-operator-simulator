@@ -15,7 +15,8 @@ use rtd_core::world::RoadClass;
 use rtd_core::{geo, pack};
 use rtd_schedule::Schedule;
 use rtd_traffic::{
-    Activity, Aspect, Config, DT, Kind, Player, RailAspect, Rect, Traffic, Turning, Weather,
+    Activity, Aspect, Config, DT, Gait, Kind, Player, RailAspect, Rect, Traffic, Turning, WalkSign,
+    Weather,
 };
 use rtd_world::{Focus, StreamConfig, World};
 use tiny_skia::{Color, FillRule, LineCap, Paint, PathBuilder, Pixmap, Stroke, Transform};
@@ -270,6 +271,17 @@ fn draw(world: &World, traffic: &Traffic, center: DVec2, width: f64) -> Pixmap {
             c.dot(first.center, 0.4, [90, 90, 90]);
         }
     }
+    for w in traffic.walkers() {
+        let color = match w.gait {
+            Gait::Walking => [240, 220, 170],
+            Gait::Waiting => AMBER,
+            Gait::Crossing {
+                sign: Some(WalkSign::DontWalk),
+            } => [255, 60, 220],
+            Gait::Crossing { .. } => GREEN,
+        };
+        c.dot(w.position.truncate(), 0.45, color);
+    }
     c.dot(center, 0.8, [255, 255, 255]);
     c.map
 }
@@ -329,6 +341,13 @@ fn main() -> Result<()> {
         println!("{}: {:?}", out.display(), traffic.work());
         if args.explain {
             println!("{}", traffic.census());
+            let of = |f: fn(&Gait) -> bool| traffic.walkers().iter().filter(|w| f(&w.gait)).count();
+            println!(
+                "{} people walk, {} wait, {} cross",
+                of(|g| *g == Gait::Walking),
+                of(|g| *g == Gait::Waiting),
+                of(|g| matches!(g, Gait::Crossing { .. }))
+            );
             for c in traffic.crossings() {
                 if c.position.truncate().distance(center) < 150.0 {
                     println!(

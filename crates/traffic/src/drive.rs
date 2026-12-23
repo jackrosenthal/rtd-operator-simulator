@@ -276,24 +276,17 @@ pub struct Claim {
     pub responding: bool,
     /// Whoever the vehicle stands behind.
     pub behind: Option<Owner>,
+    /// First in that queue.
+    pub root: Option<Owner>,
+    /// Has stood behind someone for a while, short of others' ways.
+    pub queued: bool,
     /// Has the right of way, but stands and waits for someone else.
     pub balks: bool,
 }
 
 /// Whether one vehicle waits for another to move, maybe through others.
-fn follows(c: &Claim, me: Owner, others: &[Claim]) -> bool {
-    let mut at = c;
-    for _ in 0..12 {
-        match at.behind {
-            Some(o) if o == me => return true,
-            Some(o) => match others.iter().find(|c| c.owner == o) {
-                Some(n) => at = n,
-                None => return false,
-            },
-            None => return false,
-        }
-    }
-    false
+fn follows(c: &Claim, me: Owner) -> bool {
+    c.behind == Some(me) || c.root == Some(me)
 }
 
 /// Right of way, lowest first.
@@ -366,6 +359,7 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
             c.owner == me.owner
                 || c.arm.is_some() && c.arm == me.arm
                 || c.ahead > 25.0
+                || c.ahead < -c.span
                 || c.rank <= Rank::RightOnRed && c.ahead > OVER
         });
     };
@@ -393,7 +387,7 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
         }
         let begin = time_over(me.ahead + zone.start, me.speed, me.accel, top);
         if inside {
-            if follows(c, me.owner, others) {
+            if follows(c, me.owner) {
                 return true;
             }
             // Two who wait for each other inside: one of them goes.
@@ -401,8 +395,15 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
             if waits && me.ahead < OVER && me.speed < 0.3 && order(me.owner) < order(c.owner) {
                 return true;
             }
+            if c.queued && c.ahead + their_zone.start > 0.3 {
+                return true;
+            }
             // Someone already crossing goes first.
             return time_over(past, c.speed, 1.5, 9.0) + 0.3 < begin;
+        }
+        // Someone at the end of a queue lets others through in front.
+        if c.queued && !c.responding {
+            return true;
         }
         if c.balks && (!me.balks || order(me.owner) < order(c.owner)) {
             return true;
@@ -561,18 +562,19 @@ pub fn decide(
 }
 
 /// Whether everyone inside will be gone in time.
-fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
+pub fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
     let Some(mine) = me.mv else {
-        return others
-            .iter()
-            .all(|c| c.owner == me.owner || c.ahead > OVER || c.arm.is_some() && c.arm == me.arm);
+        return others.iter().all(|c| {
+            let same = c.arm.is_some() && c.arm == me.arm;
+            c.owner == me.owner || c.ahead > OVER || same || c.ahead < -c.span
+        });
     };
     others.iter().all(|c| {
         if c.owner == me.owner || c.ahead >= OVER {
             return true;
         }
         let Some(theirs) = c.mv else { return true };
-        if follows(c, me.owner, others) {
+        if follows(c, me.owner) {
             return true;
         }
         let (Some(zone), Some(their)) = (
@@ -586,7 +588,7 @@ fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
         let from = |m: u8| hub.arms[hub.moves[m as usize].from as usize].dir;
         let oncoming = from(mine).dot(from(theirs)) < -0.5;
         let waits = c.rank == Rank::Left && c.speed < 0.5 && c.ahead + their.start > 0.3;
-        if oncoming && waits {
+        if oncoming && waits || c.queued && c.ahead + their.start > 0.3 {
             return true;
         }
         let joins = hub.moves[mine as usize].to == hub.moves[theirs as usize].to;
