@@ -782,7 +782,10 @@ impl Traffic {
     /// shoulder of a freeway.
     fn shoulder(&self, i: usize) -> Option<f64> {
         let d = &self.drivers[i];
-        let (s, lane, _) = d.course.lane(d.x)?;
+        // Where roads join, the lane beyond shows on which side to stand.
+        let (s, lane, _) = [0.0, 15.0, 30.0, 45.0]
+            .into_iter()
+            .find_map(|on| d.course.lane(d.x + on))?;
         if s.class > RoadClass::Trunk || s.speed < 22.0 {
             return None;
         }
@@ -795,7 +798,8 @@ impl Traffic {
         if !s.road.forward() {
             (left, right) = (right, left);
         }
-        let aside = s.lanes[lane].width / 2.0 + 1.2;
+        let half = self.vehicles[i].sections[0].rect().half.y;
+        let aside = s.lanes[lane].width / 2.0 + half + 0.3;
         match (lane == 0, lane + 1 == s.lanes.len()) {
             (true, true) => Some(if left > right { aside } else { -aside }),
             (true, false) => Some(aside),
