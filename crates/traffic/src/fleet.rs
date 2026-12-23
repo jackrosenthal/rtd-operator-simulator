@@ -1052,6 +1052,9 @@ impl Traffic {
     }
 
     fn duty(&mut self, i: usize) -> (Goal, Option<Change>) {
+        /// The longest wait at a timepoint, in seconds.  A bus which left a
+        /// layover long before its time, to let the player out, goes on.
+        const HOLD: f64 = 180.0;
         let time = self.time;
         // Lanes such as Union Station's have no room to pass.
         let early = self.holds_up_player(i);
@@ -1128,7 +1131,7 @@ impl Traffic {
                 };
                 if k + 1 == stops.len() {
                     run.phase = Phase::Unloading(time + 20.0);
-                } else if time >= until && (time >= due || early) {
+                } else if time >= until && (time >= due || due - time > HOLD || early) {
                     run.phase = Phase::Toward(k + 1);
                     run.skip = None;
                 }
