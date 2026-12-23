@@ -168,6 +168,10 @@ fn fs(in: Screen) -> @location(0) vec4f {
         var irradiance = sh_irradiance(s.normal);
         if s.model == MODEL_FOLIAGE { irradiance = mix(irradiance, sh_irradiance(-s.normal), 0.4 * s.param); }
         if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
+        // Under cover, light comes from all around, and bounces off pale walls.
+        let around = state.sh[0].rgb * 0.282095;
+        let covered = 1.0 - smoothstep(0.25, 0.7, sky);
+        irradiance = mix(irradiance, mix(around, vec3f(luminance(around)), 0.7), covered);
         diffuse += irradiance * tint * bounce * sky;
 
         let mirror = reflect(-s.to_eye, s.normal);
@@ -176,7 +180,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
         var spec_ao = saturate(pow(nv + ao, exp2(-16.0 * s.roughness - 1.0)) - 1.0 + ao) * sky;
         // Street-level surroundings hide the lowest sky.
         let skyline = mix(smoothstep(-0.05, 0.25, look.z + 0.06), 1.0, s.roughness * 0.7);
-        let env = env_specular(look, s.roughness) * mix(0.45, 1.0, skyline) * spec_ao;
+        var env = env_specular(look, s.roughness) * mix(0.45, 1.0, skyline) * spec_ao;
+        env = mix(env, vec3f(luminance(env)), 0.7 * covered);
         var hit = vec4f(0.0);
         if (frame.features & FEATURE_SSR) != 0u && view.kind == 0u {
             hit = textureSampleLevel(reflection_map, clamp_sampler, in.uv, 0.0);
