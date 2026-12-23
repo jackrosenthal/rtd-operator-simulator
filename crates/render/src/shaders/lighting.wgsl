@@ -126,11 +126,14 @@ fn filter_cascade(c: u32, s: vec3f, noise: f32) -> f32 {
 
 fn spot_visibility(layer: i32, p: vec3f, n: vec3f, noise: f32) -> f32 {
     if layer < 0 { return 1.0; }
-    let q = frame.spots[layer] * vec4f(p + n * 0.03, 1.0);
+    let m = frame.spots[layer];
+    let texels = 1.0 / f32(textureDimensions(spot_map).x);
+    // Texels are large under a wide cone, and stripe surfaces nearly parallel to the light.
+    let texel = 2.0 * (m * vec4f(p, 1.0)).w * texels / length(vec3f(m[0].x, m[1].x, m[2].x));
+    let q = m * vec4f(p + n * clamp(texel * 8.0, 0.03, 0.12), 1.0);
     if q.w <= 0.0 { return 1.0; }
     let s = q.xyz / q.w;
     let uv = vec2f(s.x * 0.5 + 0.5, 0.5 - s.y * 0.5);
-    let texels = 1.0 / f32(textureDimensions(spot_map).x);
     var lit = 0.0;
     for (var i = 0u; i < 6u; i++) {
         let o = vogel(i, 6u, noise) * 2.2 * texels;
