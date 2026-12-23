@@ -804,7 +804,7 @@ RTD still used SmartDrive video for safety reviews in [October 2025][m3886]
 
 | Device | Guesses |
 |---|---|
-| INIT terminal | Startup screens and delays; deviation thresholds and the late and early colors; detour, off-route, navigation, connection, and Settings screens; contents of the status check, System Log, and trip list; PRTT layout; day codes; radio route numbers for lettered routes |
+| INIT terminal | Startup screens and delays; that the logon survives a stop of the engine; deviation thresholds and the late and early colors; detour, off-route, navigation, connection, and Settings screens; contents of the status check, System Log, and trip list; PRTT layout; day codes; radio route numbers for lettered routes |
 | Validator | Screens for reading, Show ID, and rejected taps; lights, times, and startup order; diagnostic values |
 | Farebox | Display text and color |
 | Sign controller | Menus, entry and loading panels; arrows to enter A to F; the note that INIT set the route |

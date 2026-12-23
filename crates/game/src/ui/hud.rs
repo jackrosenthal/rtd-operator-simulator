@@ -278,6 +278,15 @@ fn key(b: &Bindings, c: Command) -> String {
     b.hint(c).unwrap_or_else(|| c.label().to_owned())
 }
 
+/// Which key closes the doors which are open.
+fn close(sim: &Sim, b: &Bindings) -> String {
+    if sim.rail() || sim.controls.doors_open.first() == Some(&true) {
+        format!("Close the doors with {}.", key(b, Command::FrontDoor))
+    } else {
+        format!("Close the rear door with {}.", key(b, Command::RearDoor))
+    }
+}
+
 /// The one thing to do next.
 pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     if sim.free() {
@@ -342,10 +351,7 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
             } else if left > 8.0 {
                 format!("Leave at {}.", clock(start))
             } else if open && !boarding {
-                format!(
-                    "Time to go.  Close the doors with {}.",
-                    k(Command::FrontDoor)
-                )
+                format!("Time to go.  {}", close(sim, b))
             } else {
                 go(sim, b)?
             }
@@ -376,7 +382,7 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
                     k(Command::Terminal)
                 )
             } else if open && !boarding && stopped {
-                format!("Close the doors with {}.", k(Command::FrontDoor))
+                close(sim, b)
             } else if open {
                 return None;
             } else if stopped && near && c.brake > 0.05 && !state.interlock {

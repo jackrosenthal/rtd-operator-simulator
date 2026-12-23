@@ -179,7 +179,8 @@ impl Default for PassDesk {
     }
 }
 
-/// Everything which a logoff or a power cycle clears.
+/// Everything which a logoff clears.  Of a session with a block, the logon
+/// survives a stop of the engine.
 #[derive(Debug)]
 struct Session {
     screen: Screen,
@@ -903,7 +904,15 @@ impl Device for Terminal {
         self.ambient = input.ambient_light;
         if !input.ignition {
             if self.on.take().is_some() {
-                self.session = Session::default();
+                let last = std::mem::take(&mut self.session);
+                if last.operator.is_some() && last.block.is_some() {
+                    self.session = Session {
+                        screen: Screen::Home,
+                        operator: last.operator,
+                        block: last.block,
+                        ..Session::default()
+                    };
+                }
                 self.press = None;
             }
             self.keys.clear();
