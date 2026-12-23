@@ -25,6 +25,22 @@ pub fn page<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     add(&mut child)
 }
 
+/// A new press of Escape, without the repeats of a held key.
+pub fn escape(ui: &Ui) -> bool {
+    let new = |e: &egui::Event| {
+        matches!(
+            e,
+            egui::Event::Key {
+                key: egui::Key::Escape,
+                pressed: true,
+                repeat: false,
+                ..
+            }
+        )
+    };
+    ui.input(|i| i.events.iter().any(new))
+}
+
 /// The title with a way back.
 pub fn heading(ui: &mut Ui, text: &str) -> bool {
     let mut back = false;
@@ -35,7 +51,7 @@ pub fn heading(ui: &mut Ui, text: &str) -> bool {
         });
     });
     ui.add_space(10.0);
-    back || ui.input(|i| i.key_pressed(egui::Key::Escape))
+    back || escape(ui)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -265,9 +281,6 @@ pub fn pause(ui: &mut Ui, place: &str, skip: &str) -> Option<PauseChoice> {
         if theme::menu_entry(ui, label, true) {
             out = Some(c);
         }
-    }
-    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        out = Some(PauseChoice::Continue);
     }
     out
 }

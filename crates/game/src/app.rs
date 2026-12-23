@@ -16,7 +16,7 @@ use crate::config::Config;
 use crate::data::{Catalog, Missing, Pending, load_world};
 use crate::files;
 use crate::headless::today;
-use crate::input::Input;
+use crate::input::{Command, Input};
 use crate::job::Job;
 use crate::play::{Ask, Play};
 use crate::save::{Saved, merge};
@@ -378,9 +378,14 @@ impl Game {
         self.input.poll();
         self.poll();
         let mut camera = None;
-        if self.playing() {
+        let playing = self.playing();
+        // Taken in menus too, so that no press there reaches the vehicle later.
+        let pressed = if playing {
             self.advance(dt, mouse);
-        }
+            Vec::new()
+        } else {
+            self.input.take_pressed(&self.config.bindings)
+        };
         if let (Some(p), Screen::Play | Screen::Pause) = (&self.play, &self.screen) {
             camera = Some(self.view.camera(&p.sim, p.f));
         }
@@ -400,7 +405,11 @@ impl Game {
             egui::Pos2::ZERO,
             egui::vec2(target.width as f32, target.height as f32) / ppp,
         ));
-        let output = ctx.run_ui(raw, |ui| self.show(ui, camera.as_ref()));
+        let output = ctx.run_ui(raw, |ui| {
+            // The press which opened the pause menu must not close the menu.
+            let resume = !playing && (pressed.contains(&Command::Pause) || screens::escape(ui));
+            self.show(ui, camera.as_ref(), resume);
+        });
         let platform = output.platform_output.clone();
         let mut painter = std::mem::take(&mut self.painter);
         if let Some(camera) = &camera {
@@ -484,7 +493,7 @@ impl Game {
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, camera: Option<&rtd_render::Camera>) {
+    fn show(&mut self, ui: &mut egui::Ui, camera: Option<&rtd_render::Camera>, resume: bool) {
         // Taken out so that screens may replace the value.
         let mut screen = std::mem::replace(&mut self.screen, Screen::Title);
         let next = match &mut screen {
@@ -534,7 +543,7 @@ impl Game {
                 }
                 None
             }
-            Screen::Pause => self.paused(ui),
+            Screen::Pause => self.paused(ui, resume),
             Screen::Debrief(d) => screens::debrief(ui, d).then(|| {
                 self.view.clear();
                 Screen::Title
@@ -618,7 +627,7 @@ impl Game {
         }
     }
 
-    fn paused(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
+    fn paused(&mut self, ui: &mut egui::Ui, resume: bool) -> Option<Screen> {
         let Some(p) = &mut self.play else {
             return Some(Screen::Title);
         };
@@ -632,7 +641,8 @@ impl Game {
             Phase::Layover { .. } => "Skip the layover",
             _ => "Skip this part",
         };
-        match screens::pause(ui, &place, skip)? {
+        let chosen = screens::pause(ui, &place, skip);
+        match chosen.or(resume.then_some(PauseChoice::Continue))? {
             PauseChoice::Continue => {}
             PauseChoice::Settings => return Some(Screen::PauseSettings),
             PauseChoice::Skip => {
