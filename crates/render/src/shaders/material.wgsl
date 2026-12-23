@@ -455,6 +455,11 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         case KIND_SKIN: {
             s.model = MODEL_SKIN;
             s.param = 0.6;
+            // Pores break up the highlights.
+            let near = saturate(1.5 - length(uv_dx) * 1200.0);
+            let pores = (tile_noise(vec3f(uv * 20.0, 0.5)) - 0.5) * near;
+            s.roughness = saturate(s.roughness + pores.r * 0.30);
+            s.normal = normalize(s.normal + pores.gba * 0.10);
         }
         case KIND_HAIR: {
             s.model = MODEL_HAIR;

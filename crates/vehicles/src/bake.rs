@@ -84,11 +84,50 @@ pub(crate) fn bake(m: &mut VehicleModel) {
                 .iter()
                 .map(|&g| light.get(g as usize).copied().unwrap_or([255, 0]))
                 .collect();
+            brighten(mesh, &mut lit);
             keep_out(mesh, &mut lit);
             for (i, [sky, indoor]) in lit.into_iter().enumerate() {
                 if indoor > 0 {
                     [mesh.occlusion[i], mesh.indoor[i]] = [sky, indoor];
                 }
+            }
+        }
+    }
+}
+
+/// Lifts points much darker than all around: a tube, a bracket, or a screw
+/// which touches a panel at one vertex would leave a stain as wide as the
+/// panel's triangles.
+fn brighten(mesh: &MeshData, lit: &mut [[u8; 2]]) {
+    const LEAST: f32 = 0.7;
+    let mut edges: Vec<(u32, u32)> = mesh
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .flat_map(|t| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])])
+        .flat_map(|(a, b)| [(a, b), (b, a)])
+        .filter(|&(a, b)| {
+            let n = [a, b].map(|i| mesh.normals[i as usize]);
+            n[0].dot(n[1]) > 0.8 && lit[b as usize][1] > 0
+        })
+        .collect();
+    edges.sort_unstable();
+    edges.dedup();
+    let mut around = Vec::new();
+    for _ in 0..2 {
+        let old = lit.to_vec();
+        for near in edges.chunk_by(|a, b| a.0 == b.0).filter(|n| n.len() > 2) {
+            let i = near[0].0 as usize;
+            if old[i][1] == 0 {
+                continue;
+            }
+            for k in 0..2 {
+                around.clear();
+                around.extend(near.iter().map(|e| old[e.1 as usize][k]));
+                around.sort_unstable();
+                let usual = f32::from(around[around.len() / 2]);
+                lit[i][k] = old[i][k].max((usual * LEAST) as u8);
             }
         }
     }

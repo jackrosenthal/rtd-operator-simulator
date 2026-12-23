@@ -78,11 +78,11 @@ fn wanted(a: &Appearance, coat: Option<Coat>) -> Vec<&'static str> {
         Outfit::Casual => vec!["Casual"],
         Outfit::Office => vec!["Office", "Dressy", "Casual"],
         Outfit::Suit => vec!["Suit", "Office"],
-        Outfit::Scrubs => return vec!["Scrubs"],
-        Outfit::HighVisibility => return vec!["HighVisibility"],
+        Outfit::Scrubs => vec!["Scrubs"],
+        Outfit::HighVisibility => vec!["HighVisibility"],
         Outfit::Kitchen => vec!["Kitchen", "Retail", "Casual"],
         Outfit::Retail => vec!["Retail", "Casual"],
-        Outfit::Security => return vec!["Security"],
+        Outfit::Security => vec!["Security"],
         Outfit::SchoolClothes => vec!["SchoolClothes", "Casual"],
         Outfit::Athletic | Outfit::TeamJersey => vec!["Athletic", "SchoolClothes", "Casual"],
         Outfit::Outdoor => vec!["Outdoor", "Casual", "Layered"],
@@ -894,6 +894,18 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
     let shift = joint(&list[b], Bone::Head) - joint(&list[h], Bone::Head);
     let rim = Rim::new(&torso, &list[b]);
     let neck = joint(&list[b], Bone::Neck1);
+    // Turtlenecks cover the neck that others leave bare.
+    let turtleneck = {
+        let mesh = &torso.mesh;
+        let inner = mesh.parts.iter().filter(|p| p.region == Region::Inner);
+        let mut points = inner
+            .flat_map(|p| &p.indices)
+            .map(|&i| mesh.positions[i as usize]);
+        points.any(|p| {
+            p[2] > neck.z + 0.045 && Vec3::from(p).truncate().distance(neck.truncate()) < 0.10
+        })
+    };
+    let hidden = if turtleneck { 0.010 } else { 0.060 };
     let gloves = a.look.warmth > 0.80 && r.random_bool(0.6)
         || a.clothes == Clothes::Ski && a.look.warmth > 0.6;
     let barefoot = matches!(
@@ -942,13 +954,20 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
             rim.as_ref().is_none_or(|rim| {
                 p.iter().any(|&p| {
                     let p = p + shift;
-                    p.z > rim.0[Rim::sector(p, neck)] - 0.030
+                    p.z > rim.0[Rim::sector(p, neck)] - hidden
                 })
             })
         },
-        |part, p, _| {
+        |part, p, n| {
+            let below = rim.as_ref().filter(|_| b != h).map_or(0.0, |rim| {
+                let p = p + shift;
+                rim.0[Rim::sector(p, neck)] - p.z
+            });
             let p = features.apply(p);
-            if part.region == Region::Mouth {
+            if part.region == Region::Face {
+                // Another body's collar may lie closer.
+                p - n * 0.022 * smoothstep(0.0, 0.035, below)
+            } else if part.region == Region::Mouth {
                 // Lips drawn tight would let the teeth through.
                 p * Vec3::new(1.0, 0.90, 1.0) - Vec3::X * 0.004
             } else {
@@ -968,6 +987,7 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
             // The body's neck shows below the end of the other head's.
             Sheet::Head => {
                 b != h
+                    && !turtleneck
                     && part.region == Region::Face
                     && p.iter().all(|p| p.z < neck.z + 0.075 && p.x > neck.x - 0.2)
                     && !uv.iter().all(|uv| hairy(&torso, uv.to_array()))
@@ -978,6 +998,9 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         |part, p, n| {
             if part.sheet == Sheet::Head {
                 p - n * lerp(0.0008, 0.008, smoothstep(neck.z - 0.05, neck.z + 0.05, p.z))
+            } else if part.region == Region::Inner && !turtleneck {
+                // Necks move more than the collars around them.
+                p - n * 0.007 * smoothstep(neck.z - 0.12, neck.z - 0.04, p.z)
             } else {
                 p
             }

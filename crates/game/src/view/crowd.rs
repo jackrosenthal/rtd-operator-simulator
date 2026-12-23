@@ -8,6 +8,7 @@ use glam::{DVec3, Quat, Vec3};
 use rtd_passengers::{ActivityKind, Gaze, Mobility, Place, Rider, RiderId};
 use rtd_people::{
     ABOARD, Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
+    sky_aboard,
 };
 use rtd_render::{Scene, Transform, Uploader};
 use rtd_traffic::{Walker, WalkerKind, With};
@@ -44,6 +45,8 @@ struct Known {
 pub struct People {
     tailor: Option<Arc<Tailor>>,
     crowd: Crowd,
+    /// Above 1 with cheaper graphics, which show fewer passersby.
+    pub thrift: f32,
     known: FxHashMap<RiderId, Known>,
     /// Passersby, and the frame which each walks in.
     walkers: FxHashMap<u64, DVec3>,
@@ -62,6 +65,7 @@ impl People {
         Self {
             tailor: tailor.map(Arc::new),
             crowd: Crowd::new(),
+            thrift: 1.0,
             known: FxHashMap::default(),
             walkers: FxHashMap::default(),
             waiting: Vec::new(),
@@ -200,6 +204,7 @@ impl People {
                 floor,
             })
             .collect();
+        self.crowd.thrift = self.thrift;
         self.crowd.update(scene, &cast, eye, dt);
     }
 
@@ -215,7 +220,7 @@ impl People {
             .filter(|w| w.0 < PASSING)
             .collect();
         walkers.sort_by(|a, b| a.0.total_cmp(&b.0));
-        walkers.truncate(PASSERSBY);
+        walkers.truncate((PASSERSBY as f32 / self.thrift.max(1.0)) as usize);
         // Freezing weather calls for all layers.
         let warmth = ((15.0 - sim.weather.temperature(sim.time)) / 25.0).clamp(0.0, 1.0);
         let known = &mut self.walkers;
@@ -342,6 +347,7 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
     let Some(cabin) = sim.cabins.get(usize::from(car)) else {
         return;
     };
+    stage.sky = sky_aboard(stage.position, cabin.interior.farebox);
     if let Some(seat) = r
         .seat
         .and_then(|s| cabin.interior.seats.get(usize::from(s)))

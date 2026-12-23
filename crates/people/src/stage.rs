@@ -2,6 +2,7 @@ use glam::{Quat, Vec3};
 use rtd_passengers::{ActivityKind, Cues, Mobility, Place, Rider};
 use rtd_render::Transform;
 
+use crate::noise::{lerp, smoothstep};
 use crate::props::Prop;
 
 /// What a person does this frame, as the game knows it.  Positions are in
@@ -87,6 +88,13 @@ impl Default for SeatShape {
 
 /// [`Stage::sky`] in a vehicle.
 pub const ABOARD: f32 = 0.17;
+
+/// [`Stage::sky`] at a place in a bus, brighter between the door and the
+/// windshield, where people pay.
+pub fn sky_aboard(at: Vec3, farebox: Option<Vec3>) -> f32 {
+    let away = farebox.map_or(f32::MAX, |f| f.truncate().distance(at.truncate()));
+    lerp(0.34, ABOARD, smoothstep(0.6, 2.6, away))
+}
 
 /// Something to hold on to.
 #[derive(Clone, Copy, Debug)]

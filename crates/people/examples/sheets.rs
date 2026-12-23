@@ -246,10 +246,19 @@ impl Studio {
                     _ => self.cast(n),
                 };
                 let row = n.div_ceil(2) as i32;
+                let wide = if matches!(sheet, Sheet::Skiers) {
+                    1.05
+                } else {
+                    0.72
+                };
                 for (i, c) in people.iter().enumerate() {
                     let (k, back) = (i as i32 % row, i as i32 / row);
-                    let y = (k as f32 - (row - 1) as f32 / 2.0) * 0.72 + back as f32 * 0.36;
-                    shot.place(c, at(-0.9 * back as f32, y, 0.0));
+                    let y = (k as f32 - (row - 1) as f32 / 2.0) * wide + back as f32 * wide / 2.0;
+                    let mut stage = at(-0.9 * back as f32, y, 0.0);
+                    if matches!(sheet, Sheet::Skiers) {
+                        stage.props = luggage().into_iter().take(4).cycle().nth(i).unwrap();
+                    }
+                    shot.place(c, stage);
                     if i < 3 {
                         println!("{:?} triangles, aged {}", c.triangles, c.age);
                     }
@@ -263,25 +272,7 @@ impl Studio {
                 )
             }
             Sheet::Luggage => {
-                let bag = |kind, color, size| Prop::Bag { kind, color, size };
-                let (blue, red) = ([38, 66, 118], [150, 34, 36]);
-                let (green, purple, black) = ([52, 84, 58], [92, 58, 118], [38, 38, 42]);
-                let list = [
-                    vec![
-                        bag(BagKind::Skis, blue, [1720, 140, 120]),
-                        bag(BagKind::SkiPoles, red, [1200, 100, 60]),
-                    ],
-                    vec![bag(BagKind::Snowboard, purple, [1550, 300, 120])],
-                    vec![bag(BagKind::SkiBag, red, [1780, 200, 140])],
-                    vec![bag(BagKind::BoardBag, green, [1620, 320, 160])],
-                    vec![bag(BagKind::Checked, red, [500, 300, 740])],
-                    vec![
-                        bag(BagKind::CarryOn, blue, [360, 230, 550]),
-                        bag(BagKind::Duffel, black, [750, 350, 350]),
-                    ],
-                    vec![bag(BagKind::Duffel, green, [780, 360, 360])],
-                    vec![bag(BagKind::BootBag, blue, [450, 350, 400])],
-                ];
+                let list = luggage();
                 let first = self.args.seed as usize;
                 let n = count.unwrap_or(8) as usize;
                 for (i, props) in list.into_iter().cycle().skip(first).take(n).enumerate() {
@@ -1273,6 +1264,29 @@ impl Studio {
             28.0,
         )
     }
+}
+
+/// What each person of the luggage sheet brings; the first four are for snow.
+fn luggage() -> [Vec<Prop>; 8] {
+    let bag = |kind, color, size| Prop::Bag { kind, color, size };
+    let (blue, red) = ([38, 66, 118], [150, 34, 36]);
+    let (green, purple, black) = ([52, 84, 58], [92, 58, 118], [38, 38, 42]);
+    [
+        vec![
+            bag(BagKind::Skis, blue, [1720, 140, 120]),
+            bag(BagKind::SkiPoles, red, [1200, 100, 60]),
+        ],
+        vec![bag(BagKind::Snowboard, purple, [1550, 300, 120])],
+        vec![bag(BagKind::SkiBag, red, [1780, 200, 140])],
+        vec![bag(BagKind::BoardBag, green, [1620, 320, 160])],
+        vec![bag(BagKind::Checked, red, [500, 300, 740])],
+        vec![
+            bag(BagKind::CarryOn, blue, [360, 230, 550]),
+            bag(BagKind::Duffel, black, [750, 350, 350]),
+        ],
+        vec![bag(BagKind::Duffel, green, [780, 360, 360])],
+        vec![bag(BagKind::BootBag, blue, [450, 350, 400])],
+    ]
 }
 
 fn main() -> Result<()> {

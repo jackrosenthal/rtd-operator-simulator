@@ -337,13 +337,13 @@ pub fn dye(
     body: &mut Body,
     sheet: Sheet,
     material: &str,
-    image: Pixels,
+    mut image: Pixels,
     about: &About,
     dyes: &mut Dyes,
 ) -> Dyed {
     let mut list = islands(&body.mesh, sheet, &image.rgb);
     let plan = match sheet {
-        Sheet::Head => head(&mut list, &image, about, dyes),
+        Sheet::Head => head(&mut list, &mut image, about, dyes),
         Sheet::Body => torso(&mut list, &image, about, dyes),
         Sheet::Cards => {
             for i in &mut list {
@@ -516,9 +516,38 @@ fn grow(labels: &mut [Vec<u16>], covered: &mut [bool], times: usize) {
     }
 }
 
+/// Connected areas of the texels which `inside` accepts.
+fn areas(inside: impl Fn(usize) -> bool) -> Vec<Vec<usize>> {
+    let mut left: Vec<bool> = (0..N).map(inside).collect();
+    let mut out = Vec::new();
+    for start in 0..N {
+        if !std::mem::take(&mut left[start]) {
+            continue;
+        }
+        let mut area = vec![start];
+        let mut k = 0;
+        while let Some(&p) = area.get(k) {
+            k += 1;
+            let (x, y) = (p % SIZE, p / SIZE);
+            for (ok, q) in [
+                (x > 0, p.wrapping_sub(1)),
+                (x + 1 < SIZE, p + 1),
+                (y > 0, p.wrapping_sub(SIZE)),
+                (y + 1 < SIZE, p + SIZE),
+            ] {
+                if ok && std::mem::take(&mut left[q]) {
+                    area.push(q);
+                }
+            }
+        }
+        out.push(area);
+    }
+    out
+}
+
 const FACE: Vec2 = Vec2::new(0.5, 0.30);
 
-fn head(list: &mut [Island], image: &Pixels, about: &About, dyes: &mut Dyes) -> Plan {
+fn head(list: &mut [Island], image: &mut Pixels, about: &About, dyes: &mut Dyes) -> Plan {
     let rgb = &image.rgb;
     let sample = |low: Vec2, high: Vec2| {
         let mut v = Vec::new();
@@ -541,6 +570,7 @@ fn head(list: &mut [Island], image: &Pixels, about: &About, dyes: &mut Dyes) -> 
     let haired = about.wears.is_empty() && about.hair != "Bald";
 
     let most = (0..list.len()).max_by_key(|&i| list[i].pixels.len());
+    let mut darker = Vec::new();
     for (k, i) in list.iter_mut().enumerate() {
         let near = |a: Vec3, b: Vec3| {
             chroma(a).distance(chroma(b)) < 0.05 && (luminance(a) / luminance(b)).ln().abs() < 1.0
@@ -556,7 +586,21 @@ fn head(list: &mut [Island], image: &Pixels, about: &About, dyes: &mut Dyes) -> 
         } else {
             Region::Gear
         };
+        // Strands of a darker shade, and not a ribbon.
+        let strand = chroma(i.color).distance(chroma(hair)) < 0.10;
+        if i.region == Region::Gear && haired && strand && luminance(i.color) < luminance(hair) {
+            i.region = Region::Face;
+            darker.push(k);
+        }
     }
+    for k in darker {
+        let gain = hair / list[k].color.max(Vec3::splat(0.004));
+        for &p in &list[k].pixels {
+            image.rgb[p as usize] *= gain;
+        }
+        list[k].color = hair;
+    }
+    let rgb = &image.rgb;
 
     // How much each texel looks like hair.
     let to = |c: Vec3, m: Vec3, k: f32| {
@@ -623,6 +667,16 @@ fn head(list: &mut [Island], image: &Pixels, about: &About, dyes: &mut Dyes) -> 
         let y = (p / SIZE) as f32 / SIZE as f32;
         if haired && (y < 0.2 || mix[p] > 0.5) {
             mix[p] *= smoothstep(0.7, 0.3, ribbon[p]);
+        }
+    }
+    // Scalp which shows through thin hair takes the dye of the hair around.
+    if haired {
+        let top = SIZE / 5;
+        for area in areas(|p| p / SIZE < top && mix[p] < 0.6) {
+            let last = area.iter().map(|p| p / SIZE).max();
+            if last < Some(top - 1) && area.len() < 3000 {
+                area.into_iter().for_each(|p| mix[p] = 1.0);
+            }
         }
     }
     let mut covered = vec![false; N];

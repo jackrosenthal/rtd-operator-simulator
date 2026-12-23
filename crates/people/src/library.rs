@@ -118,7 +118,7 @@ fn material(part: &pack::Part, scarf: bool) -> Material {
         Region::Face | Region::Skin => (Shading::Skin, 0.52),
         Region::Eyes => (Shading::Standard, 0.09),
         Region::Mouth => (Shading::Standard, 0.6),
-        Region::Cards => (Shading::Hair, 0.55),
+        Region::Cards => (Shading::Skin, 0.9),
         Region::Shoes => (Shading::Standard, 0.55),
         Region::Gear if part.sheet == Sheet::Head => (cloth(0.3), 0.9),
         Region::Gear => (Shading::Standard, 0.5),

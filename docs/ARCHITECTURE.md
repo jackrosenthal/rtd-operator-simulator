@@ -224,6 +224,11 @@ opaque, cut out, and clear glass.  Images load on demand, and are freed when
 nobody wears them.  Without the pack, the crate generates simpler
 people.
 
+Coats, shoes, hats, and luggage are generated, and fit over the body beneath.
+Each person has four levels of detail.  `Settings::lod_bias` picks among them,
+and `Crowd::thrift` slows the posing of distant people, so the Low and Medium
+presets cost less.
+
 Motion comes in two layers.  Recorded clips stand, sit, walk, and gesture, and
 a plan for the current `ActivityKind` moves hands to rails, cards, bags, and
 wheels with inverse kinematics.  `Arm::free` tells how far the clips drive an

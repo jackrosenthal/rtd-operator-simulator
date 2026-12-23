@@ -81,6 +81,13 @@ fn rim(a: f32, front: f32, side: f32, back: f32) -> f32 {
     }
 }
 
+/// The rim of a turban: from the forehead over the tops of the ears to the
+/// nape.
+fn wrap_rim(a: f32) -> f32 {
+    let c = a.cos();
+    -0.50 + 0.55 * c.max(0.0).powf(0.6) - 0.34 * (-c).max(0.0).powf(1.2)
+}
+
 /// A head to dress.
 pub(crate) struct Skull {
     dome: Dome,
@@ -176,10 +183,10 @@ impl Skull {
             Headwear::None | Headwear::Hijab => 9.0,
             Headwear::Beanie => rim(a, 0.15, -0.14, -0.46),
             Headwear::Cap => rim(a, 0.27, 0.03, -0.20),
-            Headwear::Turban | Headwear::Headwrap => rim(a, 0.10, -0.44, -0.80),
+            Headwear::Turban | Headwear::Headwrap => wrap_rim(a),
             Headwear::HardHat => rim(a, 0.34, 0.16, 0.06),
             Headwear::BikeHelmet => rim(a, 0.14, -0.06, -0.30),
-            Headwear::SunHat | Headwear::CowboyHat => 0.32,
+            Headwear::SunHat | Headwear::CowboyHat => 0.10,
         };
         let q = self.fit.back(p) - CENTER;
         let r = q.length().max(1e-4);
@@ -273,11 +280,11 @@ pub(crate) fn build(mesh: &mut Mesh, skull: Skull, m: &Materials, a: &Appearance
         Headwear::SunHat | Headwear::CowboyHat => {
             let west = a.look.headwear == Headwear::CowboyHat;
             let (tall, wide) = if west { (0.112, 0.082) } else { (0.082, 0.078) };
-            let level = 0.796;
+            let level = 0.772;
             let shape = move |a: f32, t: f32| {
                 // From the middle of the crown, down the side, and out.
                 let base = CENTER.with_z(level)
-                    + Vec3::new(a.cos(), a.sin(), 0.0) * Vec3::new(0.106, 0.087, 0.0);
+                    + Vec3::new(a.cos(), a.sin(), 0.0) * Vec3::new(0.110, 0.091, 0.0);
                 let out = Vec3::new(a.cos(), a.sin(), 0.0);
                 if t < 0.35 {
                     let k = t / 0.35;
@@ -380,19 +387,21 @@ pub(crate) fn build(mesh: &mut Mesh, skull: Skull, m: &Materials, a: &Appearance
         Headwear::Hijab => hijab(&mut w, m, &mut r),
         Headwear::Turban | Headwear::Headwrap => {
             let turban = a.look.headwear == Headwear::Turban;
-            let edge = move |a: f32| rim(a, 0.10, -0.44, -0.80);
+            let edge = wrap_rim;
             let bulk = if turban { 0.031 } else { 0.022 };
-            w.loft(hat(Fabric::Jersey), full, (22, 44), move |u, v| {
+            w.loft(hat(Fabric::Jersey), full, (34, 44), move |u, v| {
                 let a = u * TAU;
                 let e = lerp(PI / 2.0, edge(a), v);
                 // Bands cross at the front.
                 let slant =
                     v * 7.0 - 2.4 * a.sin().abs() * smoothstep(-0.4, 1.0, a.cos()) - 0.4 * a.sin();
                 let band = (slant * PI).sin().abs().powf(0.6);
-                let body = (v.powf(0.8) * PI * 0.985).sin().max(0.0).powf(0.8);
-                let body = body.max(0.30 * smoothstep(1.0, 0.94, v));
-                skull(a, e, 0.0025 + bulk * body * (0.80 + 0.22 * band))
-                    + Vec3::Z * bulk * 0.6 * smoothstep(0.5, 0.0, v)
+                let body = (v.powf(0.62) * PI * 0.985).sin().max(0.0).powf(0.8);
+                let body = body.max(0.16 * smoothstep(1.0, 0.94, v));
+                let p = skull(a, e, 0.0025 + bulk * body * (0.62 + 0.46 * band))
+                    + Vec3::Z * bulk * 0.6 * smoothstep(0.5, 0.0, v);
+                // The rim turns in to the head behind the ears.
+                CENTER + (p - CENTER) * (1.0 - 0.17 * smoothstep(0.93, 1.0, v) * a.sin().abs())
             });
             if !turban {
                 let knot = skull(0.35, 0.85, 0.030);

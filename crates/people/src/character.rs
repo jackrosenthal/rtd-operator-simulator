@@ -176,14 +176,15 @@ impl Tailor {
         let cold = a.clothes == Clothes::Everyday && a.look.warmth > 0.72;
         let scarf = cold && f.seed % 5 < 2 && a.look.outfit != Outfit::HighVisibility;
         let collar = match f.coat {
-            None | Some(Coat::Overcoat) => None,
+            // A vest lies open over what is below.
+            None | Some(Coat::Overcoat | Coat::Vest) => None,
             Some(Coat::Fleece) => Some(m.cloth(slot::TOP, Fabric::Fleece)),
             Some(_) => Some(m.cloth(slot::TOP, Fabric::Nylon)),
         };
         if let Some(cloth) = collar {
-            let hood = !matches!(f.coat, Some(Coat::Fleece | Coat::Vest)) && f.seed % 7 < 4;
+            let hood = f.coat != Some(Coat::Fleece) && f.seed % 7 < 4;
             extras::collar(&mut over, &neck, cloth, hood, f.seed);
-            if let Some(sewn) = f.sewn.filter(|_| f.coat != Some(Coat::Vest)) {
+            if let Some(sewn) = f.sewn {
                 let patch = if f.coat == Some(Coat::Shell) {
                     cloth
                 } else {

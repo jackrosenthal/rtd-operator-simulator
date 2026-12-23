@@ -104,6 +104,7 @@ pub fn build(data: &Path, keep: bool) -> Result<()> {
         all.filter(|(_, sum)| f.ends_with(sum)).count()
     };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build()?;
+    let turn = std::sync::Mutex::new(());
     // Each avatar reads 90 MB of images, so few go at once.
     let made: Vec<Made> = pool.install(|| {
         m.avatar
@@ -112,7 +113,12 @@ pub fn build(data: &Path, keep: bool) -> Result<()> {
                 let files = s
                     .files
                     .iter()
-                    .map(|(f, sum)| Ok((f.clone(), get("Avatars", f, sum)?)))
+                    .map(|(f, sum)| {
+                        // Two threads must not write one shared image.
+                        let shared = uses(Path::new(sum)) > 1;
+                        let _turn = shared.then(|| turn.lock().unwrap());
+                        Ok((f.clone(), get("Avatars", f, sum)?))
+                    })
                     .collect::<Result<Vec<_>>>()?;
                 let made = avatar(s, &files).with_context(|| s.name.clone())?;
                 if !keep {
@@ -212,9 +218,13 @@ fn avatar(s: &Source, files: &[(String, std::path::PathBuf)]) -> Result<Made> {
     let sheets: Vec<(Sheet, String)> = body.sheets.clone();
     let image = |material: &str, kind: &str| -> Result<Option<cloth::Pixels>> {
         let short = material.rsplit('_').next().unwrap_or(material);
-        // Some names on disk end in a variant, e.g., `_color_blue.tga`.
+        // Some names on disk end in a variant, e.g., `_color_blue.tga`, and
+        // `_glasses_opacity_color.tga` is not the hair's.
         let named = format!("_{short}_{kind}");
-        let file = files.iter().find(|(f, _)| f.contains(&named));
+        let file = files
+            .iter()
+            .filter(|(f, _)| f.contains(&named))
+            .min_by_key(|(f, _)| f.len());
         file.map(|(_, p)| cloth::read(p)).transpose()
     };
     let mut images = Vec::new();

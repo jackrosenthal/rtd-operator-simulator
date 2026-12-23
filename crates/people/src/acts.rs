@@ -216,8 +216,9 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
                 | A::GetUp
                 | A::Stumble
         );
-    let bench = matches!(kind, A::SitOnBench | A::Sit | A::SitDown | A::StandUp);
-    let sits = stage.wheeled() || bench || (stage.seat.is_some() && !on_foot);
+    // `SitOnBench` needs a seat from the stage, and otherwise stands.
+    let seated = matches!(kind, A::Sit | A::SitDown | A::StandUp);
+    let sits = stage.wheeled() || seated || (stage.seat.is_some() && !on_foot);
     if sits {
         p.sit = if stage.wheeled() {
             1.0
@@ -287,7 +288,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             p.nod += 0.08;
             p.stance *= 0.75;
         }
-        Posture::Leaning => p.lean += 0.08,
+        Posture::Leaning => {}
     }
 
     // Habits of idle hands.
@@ -299,6 +300,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             | A::StandFree
             | A::WaitAtDoor
             | A::LeanOnShelter
+            | A::SitOnBench
             | A::GiveUpSeat
     ) && !moving
         && p.sit < 0.5;
@@ -373,10 +375,10 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             p.shift[0] += 0.03;
         }
         A::LeanOnShelter => {
-            p.lean = -0.13;
-            p.hunch += 0.10;
-            p.ahead = 0.16;
-            p.shift[0] = -0.16;
+            // The stage does not tell where the walls are, so the weight stays
+            // on the feet.
+            p.hunch += 0.05;
+            p.stagger += 0.06;
         }
         A::SignalVehicle => {
             let e = smoothstep(0.0, 0.5, t);

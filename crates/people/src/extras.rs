@@ -262,7 +262,9 @@ impl Neck {
             let top = mid.z + SCARF.1 * self.scale * (0.85 - 0.2 * ahead);
             let k = ((a / TAU).rem_euclid(1.0) * AROUND as f32) as usize % AROUND;
             let tight = self.around[k] + 0.004;
-            let t = smoothstep(top + 0.055, top - 0.005, v.pos.z);
+            // The chin stays above and ahead.
+            let t = smoothstep(top + 0.055, top - 0.005, v.pos.z)
+                * (1.0 - smoothstep(0.40, 0.80, ahead));
             if d.length() > tight && t > 0.0 {
                 let r = lerp(d.length(), tight, t);
                 let q = d * (r / d.length());
@@ -338,7 +340,7 @@ pub(crate) fn zip(
         if k >= 5 && row.contains(&None) {
             break;
         }
-        if row != [Some(0.0); 2] && (k < 5 || open == k) {
+        if row != [Some(0.0); 2] {
             open = k + 1;
         }
         // Collars and hoods lie loose near the neck.
@@ -352,7 +354,7 @@ pub(crate) fn zip(
     if open > 1 {
         let last = open.min(rows.len() - 1);
         let size = Vec2::new(0.5, (top - rows[last].0) / 0.26);
-        front.lay(mesh, patch, [250; 3], (last, 10), 0.008, size, |v, u| {
+        front.lay(mesh, patch, [250; 3], (last, 10), 0.012, size, |v, u| {
             let (z, [l, r]) = rows[((v * last as f32).round() as usize).min(last)];
             let p = Vec3::new(base.x, lerp(-l - 0.012, r + 0.012, u), z);
             (p + Vec3::X, p)
@@ -363,7 +365,7 @@ pub(crate) fn zip(
         m.plastic,
         [26; 3],
         (20, 1),
-        if open > 1 { 0.014 } else { 0.004 },
+        if open > 1 { 0.018 } else { 0.004 },
         Vec2::new(0.1, 2.0),
         |v, u| {
             let p = Vec3::new(base.x, (u - 0.5) * 0.008, lerp(top - 0.03, bottom, v));

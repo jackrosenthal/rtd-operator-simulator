@@ -125,7 +125,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
     s.retro = select(g2.b, 0.0, indoor);
     s.lamps = select(1.0, g2.b * 2.0, indoor);
     s.model = u32(g2.a * 255.0 + 0.5);
-    s.f0 = mix(vec3f(0.04), s.albedo, s.metallic);
+    s.f0 = mix(vec3f(select(0.04, 0.026, s.model == MODEL_SKIN)), s.albedo, s.metallic);
     let noise = dither(in.position.xy);
     var sky = select(g1.w, max(-0.001 - g1.w, 0.0), indoor);
     s.bounced = select(1.0, sky, indoor);

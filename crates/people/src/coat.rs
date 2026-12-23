@@ -134,6 +134,7 @@ impl Coat {
     /// Dresses `near` and `far`, whose vertices match.  `cloth` tells how a
     /// material of `near` takes part, and `own` is the photographed top, whose
     /// folds a smooth coat keeps.  Returns the coat's material.
+    #[allow(clippy::too_many_arguments)]
     pub fn sew(
         self,
         near: &mut Mesh,

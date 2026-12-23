@@ -306,9 +306,9 @@ fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
     }
     if s.model == MODEL_SKIN {
         // Light bleeds past the terminator, reddest the farthest.
-        let wrap = vec3f(0.32, 0.12, 0.07);
+        let wrap = vec3f(0.12, 0.08, 0.06);
         let w = saturate((nl + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
-        out.diffuse += s.albedo / PI * e * (w - max(nl, 0.0)) * vec3f(1.0, 0.55, 0.45);
+        out.diffuse += s.albedo / PI * e * (w - max(nl, 0.0)) * vec3f(0.70, 0.50, 0.42);
     }
     if s.model == MODEL_HAIR {
         let frame2 = basis(s.normal);

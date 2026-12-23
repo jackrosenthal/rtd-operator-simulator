@@ -47,7 +47,9 @@ impl Wrinkles {
             .zip(smooth.pixels())
             .map(|(l, s)| {
                 let mean = low + f32::from(s.0[0]) / 255.0 * (high - low);
-                (l - mean).clamp(-0.45, 0.25)
+                // Creases, and not the grain of one man's skin.
+                let l = l - mean;
+                (l + 0.018).clamp(-0.45, 0.0) + (l - 0.06).clamp(0.0, 0.08)
             })
             .collect();
         Self { lines, folds }
@@ -86,8 +88,8 @@ impl Wrinkles {
             }
             let (u, v) = ((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
             let at = glam::Vec3::new(u * 30.0, v * 30.0, 0.0);
-            let spots = smoothstep(0.45, 0.75, noise(at, 7)) * 0.10 + 0.05 * noise(at * 0.3, 9);
-            let shade = (k * depth * (1.5 * self.line(u, v) - spots)).exp();
+            let spots = smoothstep(0.45, 0.75, noise(at, 7)) * 0.035 + 0.02 * noise(at * 0.3, 9);
+            let shade = (k * depth * (2.3 * self.line(u, v) - spots)).exp();
             for (c, warm) in p.0[..3].iter_mut().zip([0.8, 1.0, 1.1]) {
                 *c = (f32::from(*c) * shade.powf(warm)).min(255.0) as u8;
             }
@@ -100,8 +102,11 @@ impl Wrinkles {
             let texel = |s: f32, n: u32| ((s * n as f32) as u32).min(n - 1);
             let k = skin[(texel(v, h) * w + texel(u, w)) as usize] * depth.min(1.0) * 0.85;
             let old = self.folds.get_pixel(texel(u, fw), texel(v, fh));
-            for (c, o) in p.0[..3].iter_mut().zip(old.0) {
-                *c = lerp(f32::from(*c), f32::from(o), k).round() as u8;
+            for (i, (c, o)) in p.0[..3].iter_mut().zip(old.0).enumerate() {
+                // Deeper folds than the model's, who was 67.
+                let deep = if i < 2 { 1.0 + 0.5 * depth } else { 1.0 };
+                let o = 127.5 + (f32::from(o) - 127.5) * deep;
+                *c = lerp(f32::from(*c), o, k).round().clamp(0.0, 255.0) as u8;
             }
         }
     }
