@@ -262,6 +262,7 @@ impl World {
         r.plan.asked = false;
         r.plan.bag_help = false;
         r.plan.bag_since = self.clock;
+        r.plan.bag_turn = None;
     }
 
     pub(crate) fn leave_bay_line(&mut self, i: usize, c: usize) {
@@ -340,11 +341,13 @@ impl World {
         if place > 0 {
             return;
         }
+        let turn = *self.riders[i].plan.bag_turn.get_or_insert(self.clock);
+        let waited = self.clock - turn;
         // Riders with their own skis, and riders whom nobody helps, do the
         // lifting themselves, once the operator opens the bay.
         if self.riders[i].plan.timer == f32::INFINITY {
             if !self.cabins[c].bay_open(bay) {
-                if stowing && waited > 40.0 {
+                if stowing && waited > 60.0 {
                     self.feel(i, Cause::BayShut, Emotion::Frustrated, 0.25);
                     self.leave_bay_line(i, c);
                     let r = &mut self.riders[i];

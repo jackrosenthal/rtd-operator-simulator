@@ -102,7 +102,7 @@ fn english(act: Act, p: &Person) -> &'static [&'static str] {
         Act::ReleasePlease => &["This is me. Could you get the straps?", "I'm off here, when you get a second."],
         Act::AreaPlease => &["Excuse me, I need to get in there.", "Sorry, could you folks scoot back for me?"],
         Act::BikeOff => &["I've got a bike on the front.", "Grabbing my bike!"],
-        Act::FareNotWorking => &["It's not reading my card.", "Huh. It worked this morning.", "It says declined, but there's money on it."],
+        Act::FareNotWorking => &["It's not reading my card.", "Huh. It worked yesterday.", "It says declined, but there's money on it."],
         Act::FareShort => &["I'm a little short. Is that okay?", "This is all the change I've got.", "I've got two dollars. Can I still ride?"],
         Act::NoFare => &["I don't have the fare today. Can I get a ride?", "I lost my card. Could you help me out?"],
         Act::PayLater => &["I'll get you next time.", "Thanks. Next one's on me."],

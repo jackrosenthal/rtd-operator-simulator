@@ -79,7 +79,7 @@ impl World {
                 self.feel(i, Cause::SkiDay, Emotion::Tired, 0.3);
             }
             if self.riders[i].person.look.footwear == Footwear::SkiBoots && self.chance(i, 0.4) {
-                self.feel(i, Cause::SkiBoots, Emotion::Embarrassed, 0.06);
+                self.feel(i, Cause::SkiBoots, Emotion::Embarrassed, 0.2);
             }
         }
         self.riders[i].mind.needs.punctuality *= 0.6;

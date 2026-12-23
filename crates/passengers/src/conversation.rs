@@ -130,7 +130,7 @@ const SCRIPTS: &[Script] = &[
     S(Strangers, HOT, "", &["Is the air on?", "I think this is the air.", "Huh."]),
     S(Strangers, ANY, "", &["Is that a good book?", "I'm not sure yet. Somebody just died.", "Oh. Well, don't tell me who."]),
     S(Strangers, ANY, "", &["I like your hat.", "Oh! Thank you. My sister made it.", "Tell her somebody on the bus said so."]),
-    S(Strangers, WEEKDAY | MORNING, "", &["You're usually on the other side.", "Somebody had my seat.", "The nerve.", "I'll live."]),
+    S(Strangers, WORKERS | WEEKDAY | MORNING, "", &["You're usually on the other side.", "Somebody had my seat.", "The nerve.", "I'll live."]),
     S(Strangers, ELDERS, "", &["I've been riding since before they had that thing that talks.", "Did somebody call out the stops?", "If they felt like it."]),
 ];
 
@@ -318,7 +318,10 @@ impl World {
             return None;
         }
         // A teenager and an adult talk too, but no script here suits both.
-        if p.age.max(q.age) >= 18 && [p, q].iter().any(|r| r.is_teen()) {
+        let pupils = [p, q]
+            .iter()
+            .all(|r| r.purpose == Purpose::School && r.age > 12);
+        if !pupils && p.age.max(q.age) >= 18 && [p, q].iter().any(|r| r.is_teen()) {
             return None;
         }
         let who = match (p.is_child(), q.is_child()) {
@@ -349,7 +352,7 @@ impl World {
             | when(purpose(Purpose::AirportDeparture), FLYING)
             | when(purpose(Purpose::AirportArrival), LANDED)
             | when(purpose(Purpose::AirportWork), AIRWORK)
-            | when(both(&|p| p.age < 18), PUPILS)
+            | when(pupils || both(&|p| p.age < 18), PUPILS)
             | when(purpose(Purpose::College), COLLEGE)
             | when(
                 purpose(Purpose::WorkCommute) || purpose(Purpose::NightShift),

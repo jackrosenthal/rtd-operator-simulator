@@ -72,6 +72,8 @@ const AIRWORK: Need = 1 << 53;
 const ASHORE: Need = 1 << 54;
 const CITY: Need = 1 << 55;
 const MOUNTAIN: Need = 1 << 56;
+/// A deadline that people set, not an airline.
+const APPT: Need = 1 << 57;
 
 struct Line(Need, &'static str);
 
@@ -153,6 +155,10 @@ fn traits(p: &Person, f: &Facts) -> Need {
         | when(home, HOMEWARD)
         | when(!home, OUTBOUND)
         | when(f.deadline.is_some(), DEADLINE)
+        | when(
+            f.deadline.is_some() && p.purpose != Purpose::AirportDeparture,
+            APPT,
+        )
         | when(f.transfer.is_some(), TRANSFER)
         | when(p.familiarity < 0.3, NEW)
         | when(p.familiarity > 0.6, REGULAR)
@@ -258,7 +264,8 @@ fn lines(cause: Cause) -> &'static [Line] {
             L(EASY, "Traffic, probably. [Nothing to do about it.|It happens.]"),
             L(KIND, "I hope the driver's all right. [It isn't like them to be this late.|Must be a rough day out there.]"),
             L(FUNNY, "[I'm aging at this stop.|Maybe they're building the bus first.]"),
-            L(DEADLINE | OUTBOUND, "I'm supposed to be at {going} by {time}. [This isn't going to work.|It's going to be close.]"),
+            L(FLYING | DEADLINE, "My flight's at {time}. [If this gets any later, I'm sprinting.|I should have left an hour earlier.]"),
+            L(APPT | OUTBOUND, "I'm supposed to be at {going} by {time}. [This isn't going to work.|It's going to be close.]"),
             L(TRANSFER, "There goes my {other}, if this keeps up."),
             L(TEEN | SCHOOL | OUTBOUND, "I'm so going to get marked tardy."),
             L(TEEN | HOMEWARD, "Mom's going to think I missed the bus."),
@@ -275,7 +282,8 @@ fn lines(cause: Cause) -> &'static [Line] {
         Cause::BusOnTime => &[
             L(ANY, "[Right on time.|Look at that, on time.|There we go. On the dot.]"),
             L(REGULAR, "On time. [I could kiss it.|That's how it should be.]"),
-            L(DEADLINE | OUTBOUND, "On time. I'll make {time} easy."),
+            L(FLYING | DEADLINE, "On time. {time} flight, no problem."),
+            L(APPT | OUTBOUND, "On time. I'll make {time} easy."),
             L(FUNNY, "On time. Somebody write this down."),
             L(ROUTINE, "Same time as always. Good."),
         ],
@@ -291,7 +299,7 @@ fn lines(cause: Cause) -> &'static [Line] {
             L(SIGHTED | FUNNY, "[A thing of beauty.|Behold. A {ride}.]"),
             L(BLIND, "That's it. That's the sound."),
             L(CHILD, "[It's coming! It's coming!|That's ours! That's ours!]"),
-            L(BAGS, "Here it comes. Got both bags? Got both bags."),
+            L(BAGS, "Here it comes. Got everything? Got everything."),
         ],
         Cause::PassedUp { full: false } => &[
             L(ANY, "[Hey! They just drove right by me.|It didn't even slow down.|I was standing right here.]"),
@@ -438,7 +446,8 @@ fn lines(cause: Cause) -> &'static [Line] {
         ],
         Cause::RunningLate { .. } => &[
             L(ANY, "We're running {min} behind."),
-            L(DEADLINE | OUTBOUND, "{min} behind. I need to be at {going} by {time}. [Think.|Come on.|Okay. Okay.]"),
+            L(FLYING | DEADLINE, "{min} behind. The flight's at {time}, and there's security. [Think.|Okay. Okay.]"),
+            L(APPT | OUTBOUND, "{min} behind. I need to be at {going} by {time}. [Think.|Come on.|Okay. Okay.]"),
             L(DEADLINE | WORRIER, "Do I call ahead now, or wait and see?"),
             L(HOMEWARD, "Late again. Dinner's going to be cold."),
             L(HOMEWARD | TIRED, "I don't even mind being late. I mind being awake."),
@@ -467,14 +476,16 @@ fn lines(cause: Cause) -> &'static [Line] {
         ],
         Cause::ArrivingOnTime => &[
             L(ANY, "[Made it.|Right on time.|Here already? Nice.]"),
-            L(DEADLINE | OUTBOUND, "[Plenty of time before {time}.|I'll even have time for coffee before {time}.]"),
+            L(FLYING | DEADLINE, "[{time} flight. I've got time for a terrible breakfast burrito.|Look at that. I can even walk to the gate.]"),
+            L(APPT | OUTBOUND, "[Plenty of time before {time}.|I'll even have time for coffee before {time}.]"),
             L(INTERVIEW, "On time. Deep breath. You've got this."),
             L(HOMEWARD, "[Home stretch.|Shoes off in five minutes.]"),
             L(REGULAR, "That's the way it's supposed to go."),
         ],
         Cause::ArrivingLate { .. } => &[
             L(ANY, "{min} late. [But here.|Okay, walk fast.]"),
-            L(DEADLINE | OUTBOUND, "{min} late, and they said {time}. [Run.|Rehearse the apology.]"),
+            L(FLYING | DEADLINE, "{min} late, and a {time} flight. Run."),
+            L(APPT | OUTBOUND, "{min} late, and they said {time}. [Run.|Rehearse the apology.]"),
             L(HOMEWARD, "Finally. {min} late, but home."),
             L(MEDICAL, "I hope they'll still see me."),
             L(SHORT, "{min} of my life I'm not getting back."),
@@ -484,7 +495,7 @@ fn lines(cause: Cause) -> &'static [Line] {
             L(BLIND, "That was too long. We should have stopped by now. Did they skip me?"),
             L(ELDER, "That's a long walk back for these legs."),
             L(WHEELS, "I can't just walk back two blocks. There's no curb cut on that side."),
-            L(DEADLINE | OUTBOUND, "Past my stop, and I'm due at {time}."),
+            L(APPT | OUTBOUND, "Past my stop, and I'm due at {time}."),
             L(ROUTINE, "This isn't my stop. My stop has the blue sign. This isn't it."),
         ],
         Cause::MissedStopAsleep => &[

@@ -277,6 +277,8 @@ pub(crate) struct Plan {
     /// The operator lifts the bags.
     pub bag_help: bool,
     pub bag_since: f64,
+    /// When the rider came to the head of the line at the bay.
+    pub bag_turn: Option<f64>,
     pub bag_fretted: bool,
     /// Carries everything aboard, since nobody opened the bay.
     pub keeps_bags: bool,
@@ -803,6 +805,7 @@ impl World {
                 bay: None,
                 bag_help: false,
                 bag_since: 0.0,
+                bag_turn: None,
                 bag_fretted: false,
                 keeps_bags: false,
                 bag_minded: false,
@@ -1370,10 +1373,20 @@ fn deadline(
     if going_to == "home" || rng.random::<f32>() >= strict {
         return (None, None);
     }
-    let walk = rng.random_range(120.0..420.0);
+    let flying = p.purpose == Purpose::AirportDeparture;
+    // Bags close 45 minutes before a flight.
+    let walk = if flying {
+        2700.0
+    } else {
+        rng.random_range(120.0..420.0)
+    };
     // Careful people leave more of a margin.
     let margin = 60.0 + 1500.0 * rng.random::<f64>().powi(2) * f64::from(0.6 + p.personality.worry);
-    let step = 900.0;
+    let (margin, step) = if flying {
+        (margin + rng.random_range(900.0..5400.0), 300.0)
+    } else {
+        (margin, 900.0)
+    };
     let starts = ((due + walk + margin) / step).ceil() * step;
     let clock = starts as i64 / 60;
     let hour = (clock / 60 + 11) % 12 + 1;

@@ -157,6 +157,7 @@ fn purpose(rng: &mut Pcg32, c: &Context) -> Purpose {
     let weekday = if weekend { 0.2 } else { 1.0 };
     let cold = ((2.0 - c.env.feels_like()) / 10.0).clamp(0.0, 1.0);
     let bells = during(hour, 6.5, 8.5).max(during(hour, 14.5, 16.5));
+    let serves_airport = c.plan.stops.iter().any(|s| named(s, AIRPORT));
     for (p, w) in &mut list {
         if let Some(r) = c.character {
             *w *= r.mix.purposes.get(p).copied().unwrap_or(1.0);
@@ -203,6 +204,14 @@ fn purpose(rng: &mut Pcg32, c: &Context) -> Purpose {
                 Purpose::NightShift | Purpose::WorkCommute => 0.1,
                 _ => 0.0,
             };
+        } else if serves_airport
+            && matches!(
+                p,
+                Purpose::AirportWork | Purpose::AirportDeparture | Purpose::AirportArrival
+            )
+        {
+            // Air travelers on this trip ride to or from the airport stop.
+            *w = 0.0;
         }
     }
     weighted(rng, &list)

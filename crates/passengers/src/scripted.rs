@@ -175,16 +175,16 @@ impl ScriptedDriver {
     fn stand(&mut self, world: &World, clock: f64, since: f64, dt: f32) {
         let s = &self.plan.stops[self.stop];
         let departs = f64::from(s.departure.0) + self.lateness;
-        let first = since == f64::NEG_INFINITY;
-        if first && clock < departs - 240.0 {
-            return;
-        }
         let bay = if world.person_at_bay(self.id) {
             1.0
         } else {
             0.0
         };
         self.bay += (bay - self.bay).clamp(-dt / 1.6, dt / 1.6);
+        let first = since == f64::NEG_INFINITY;
+        if first && clock < departs - 240.0 {
+            return;
+        }
         let needs_ramp = self.deploys_ramp && world.ramp_wanted(self.id);
         if self.leaving {
             // The ramp stows before the doors close.
