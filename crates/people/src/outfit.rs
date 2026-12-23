@@ -199,8 +199,9 @@ impl Dress {
                 top = Top::Shirt;
                 bottom = Bottom::Slacks;
                 tucked = r.random_bool(0.7);
-                inner = [176, 196, 222];
-                colors = [[176, 196, 222], [30, 34, 48], [30, 34, 48]];
+                // RTD's Operators Guide: nickel gray and black.
+                inner = [150, 153, 157];
+                colors = [[150, 153, 157], [25, 25, 28], [25, 25, 28]];
                 shoes = [24, 24, 26];
                 coat = if warm > 0.75 {
                     Some(Coat::WorkJacket)
@@ -210,7 +211,7 @@ impl Dress {
                     None
                 };
                 if coat.is_some() {
-                    colors[0] = [26, 32, 50];
+                    colors[0] = [26, 26, 29];
                 }
             }
             Clothes::Airport => {
@@ -640,16 +641,6 @@ fn badge(c: &Coord, t: [f32; 2], half: f32) -> f32 {
 fn name_tag(mesh: &mut Mesh, t: &Trim, m: &Materials, a: &Appearance) {
     match (a.clothes, a.look.outfit) {
         (Clothes::Operator, _) => {
-            // RTD's red, white, and blue at the shoulders, and a name plate.
-            t.patch(mesh, m.paper, [236, 238, 240], 0.0016, |c| {
-                badge(c, [0.22, 0.46], 0.62)
-            });
-            t.patch(mesh, m.paper, [0, 72, 144], 0.0022, |c| {
-                badge(c, [0.235, 0.345], 0.52)
-            });
-            t.patch(mesh, m.paper, [204, 32, 44], 0.0022, |c| {
-                badge(c, [0.355, 0.445], 0.52)
-            });
             t.patch(mesh, m.metal, [212, 178, 96], 0.003, |c| {
                 rect(c, true, [-0.108, -0.052], [0.405, 0.421])
             });

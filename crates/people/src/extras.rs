@@ -57,7 +57,9 @@ impl Shell {
     pub fn bust(&self, sk: &Skeleton) -> Vec3 {
         let at = |b: Bone| sk.rest[b as usize];
         let from = Vec3::new(at(Bone::Chest).x, 0.07, at(Bone::UpperArmL).z - 0.03);
-        let front = self.hit(from + Vec3::X, from).map_or(from.x + 0.1, |h| h.pos.x);
+        let front = self
+            .hit(from + Vec3::X, from)
+            .map_or(from.x + 0.1, |h| h.pos.x);
         from.with_x(front).with_y(0.0) - at(Bone::Chest).with_y(0.0)
     }
 
@@ -225,30 +227,8 @@ pub(crate) fn scarf(mesh: &mut Mesh, shell: &Shell, m: &Materials, sk: &Skeleton
     );
 }
 
-/// An operator's patches at the shoulders, and name plate.
-pub(crate) fn insignia(mesh: &mut Mesh, shell: &Shell, m: &Materials, sk: &Skeleton) {
-    for side in Side::BOTH {
-        let at = |b: Bone| sk.rest[side.of(b) as usize];
-        let (a, b) = (at(Bone::UpperArmL), at(Bone::ForearmL));
-        let along = (b - a).normalize();
-        let out = (Vec3::Y * side.sign() + Vec3::Z * 0.9)
-            .reject_from(along)
-            .normalize();
-        let across = along.cross(out);
-        let center = a + along * a.distance(b) * 0.34;
-        for (color, lift, half, shift) in [
-            ([238, 238, 236], 0.0025, [0.034, 0.030], 0.0),
-            ([0, 70, 140], 0.0050, [0.029, 0.013], -0.011),
-            ([200, 32, 42], 0.0050, [0.029, 0.009], 0.014),
-        ] {
-            shell.lay(mesh, m.paper, color, (3, 4), lift, Vec2::ONE, |v, u| {
-                let p = center
-                    + along * (shift + (v - 0.5) * 2.0 * half[1])
-                    + across * (0.5 - u) * 2.0 * half[0];
-                (p + out * 0.3, p)
-            });
-        }
-    }
+/// An operator's gold name badge.
+pub(crate) fn badge(mesh: &mut Mesh, shell: &Shell, m: &Materials, sk: &Skeleton) {
     let chest = sk.rest[Bone::Chest as usize];
     let plate = Vec3::new(chest.x, -0.085, sk.rest[Bone::UpperArmL as usize].z - 0.125);
     shell.lay(

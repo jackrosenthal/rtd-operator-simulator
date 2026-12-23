@@ -65,6 +65,16 @@ Running a red light, or disobeying a railroad signal, is a severe B or an A.
 
 Call at least 30 minutes ahead when late or absent.  **RTD** [A8, A14][tb]
 
+### Uniform
+
+A nickel gray shirt or blouse, with two flap pockets and epaulets, and black
+pants, skirt, or shorts, with a black belt and black leather laced shoes.  A
+black jacket or black sweater goes over the shirt.  A gold name badge with
+RTD's insignia sits at the right pocket flap.  Polo shirts in tan, black, red,
+royal blue, or gray carry the insignia on the right sleeve.  Hats are a
+driver's cap or baseball cap in black or gray, or a knit cap in the uniform's
+colors.  The guide lists no shoulder patch.  **RTD** [A25-A27][tb]
+
 ### Pre-trip inspection
 
 RTD requires checks of the service brakes, parking brake, steering, lights,

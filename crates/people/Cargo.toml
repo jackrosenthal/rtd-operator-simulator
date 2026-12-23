@@ -24,4 +24,6 @@ zstd.workspace = true
 
 [dev-dependencies]
 clap.workspace = true
+rtd-cabui.workspace = true
+rtd-vehicles.workspace = true
 tracing-subscriber.workspace = true

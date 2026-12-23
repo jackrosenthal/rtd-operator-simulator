@@ -141,6 +141,11 @@ impl Tailor {
         let eyes = [Bone::EyeL, Bone::EyeR].map(|b| sk.rest[b as usize]);
         let skull = Skull::photographed(&self.data, &self.coords, &f.skull, eyes);
         let mut a = a.clone();
+        let pressed = if f.hatted && !f.helmet {
+            rtd_passengers::Headwear::None
+        } else {
+            a.look.headwear
+        };
         if f.hatted {
             a.look.headwear = rtd_passengers::Headwear::None;
         }
@@ -148,7 +153,7 @@ impl Tailor {
         let mut head = f.head;
         for mesh in [&mut head, &mut far_head] {
             for v in &mut mesh.vertices {
-                v.pos = skull.press(v.pos, a.look.headwear);
+                v.pos = skull.press(v.pos, pressed);
             }
         }
         let mut hat = Mesh::default();
@@ -170,7 +175,7 @@ impl Tailor {
             extras::scarf(&mut over, &shell, m, &sk, f.seed);
         }
         if a.clothes == Clothes::Operator {
-            extras::insignia(&mut over, &shell, m, &sk);
+            extras::badge(&mut over, &shell, m, &sk);
         }
         let pack = a.backpack.then(|| extras::backpack(&shell, m, &sk, f.seed));
         let sizes = [[0.075, 0.024, 0.0006], [0.34, 0.11, 0.003]];

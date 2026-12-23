@@ -247,7 +247,7 @@ impl Skeleton {
     }
 
     /// Rotations from the neutral stance, given those from the modeled shape.
-    pub(crate) fn from_modeled(&self, turn: impl Fn(usize) -> Quat) -> [Quat; BONES] {
+    pub(crate) fn relative_turns(&self, turn: impl Fn(usize) -> Quat) -> [Quat; BONES] {
         std::array::from_fn(|i| turn(i) * self.align[i].inverse())
     }
 

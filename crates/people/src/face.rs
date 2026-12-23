@@ -145,7 +145,12 @@ impl Face {
         if speaking {
             let n = |f: f32, k: f32| noise(Vec3::new(time * f, k, 3.0), 5);
             let voice = smoothstep(-0.25, 0.2, n(1.1, 0.0));
-            open += voice * (0.05 + 0.07 * n(6.5, 1.0)).max(0.0);
+            let loud = match feeling {
+                Expression::Angry | Expression::Laugh => 1.5,
+                Expression::Sad | Expression::Weary | Expression::Embarrassed => 0.7,
+                _ => 1.0,
+            };
+            open += voice * loud * (0.065 + 0.17 * n(6.5, 1.0)).max(0.0);
             self.weights[Morph::Purse as usize] = (n(4.0, 2.0) * 0.7).max(0.0) * voice;
         }
         self.jaw += (open - self.jaw) * (1.0 - (-dt * 22.0).exp());

@@ -1,12 +1,12 @@
 //! Recorded motion, retargeted from the avatars' rig to `Pose`, and mixed.
 
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec3, Vec4};
 use rand::RngExt;
 use rand_pcg::Pcg32;
 use rayon::prelude::*;
 use rtd_core::people::{Avatar, Clip};
 
-use crate::bones::{BONES, Bone, Pose, Side, Skeleton, nlerp};
+use crate::bones::{BONES, Bone, Pose, Side, Skeleton};
 use crate::noise::smoothstep;
 
 macro_rules! groups {
@@ -68,8 +68,9 @@ struct Motion {
     /// Pelvis relative to where a still person's would be, in shares of the
     /// hips' height.
     root: Vec<Vec3>,
-    /// Frame by frame, rotations relative to the parent bone.
-    turns: Vec<[i16; 4]>,
+    /// Frame by frame, rotations relative to the parent bone.  Each has the
+    /// sign which lies nearer the frame before.
+    turns: Vec<Quat>,
     /// Ankles relative to where each stands on average, in the same shares.
     steps: Vec<[Vec3; 2]>,
     /// Share of the clip at which the left heel lands.
@@ -80,6 +81,16 @@ struct Motion {
 
 fn unpack(q: [i16; 4]) -> Quat {
     Quat::from_array(q.map(|x| f32::from(x) / 32767.0))
+}
+
+/// `q` or the same rotation with the other sign, whichever is nearer `to`.
+fn near(to: Quat, q: Quat) -> Quat {
+    if to.dot(q) < 0.0 { -q } else { q }
+}
+
+/// Mixes without restoring unit length.
+fn mix(a: Quat, b: Quat, t: f32) -> Quat {
+    Quat::from_vec4(Vec4::from(a).lerp(b.into(), t))
 }
 
 fn mean(list: impl ExactSizeIterator<Item = Vec3>) -> Vec3 {
@@ -95,15 +106,17 @@ impl Motion {
         let mut turns = Vec::with_capacity(clip.turns.len());
         let mut root = Vec::with_capacity(frames);
         let mut ankles = Vec::with_capacity(frames);
-        for (all, &at) in clip.turns.chunks_exact(BONES).zip(&clip.root) {
+        for (all, &at) in clip.turns.as_chunks::<BONES>().0.iter().zip(&clip.root) {
             let mut pose = Pose::neutral(&sk);
-            let world = sk.from_modeled(|b| unpack(all[b]));
+            let world = sk.relative_turns(|b| unpack(all[b]));
             pose.turns[0] = world[0];
             for i in 1..BONES {
                 pose.turns[i] = world[Bone::PARENT[i] as usize].inverse() * world[i];
             }
-            let pack = |q: Quat| q.to_array().map(|x| (x * 32767.0).round() as i16);
-            turns.extend(pose.turns.map(pack));
+            for q in pose.turns {
+                let last = turns.len().checked_sub(BONES).map(|k| turns[k]);
+                turns.push(near(last.unwrap_or(q), q));
+            }
             pose.root = Vec3::from(at) * points[0].z;
             let solved = sk.solve(&pose);
             root.push(pose.root / sk.hip_height);
@@ -161,7 +174,8 @@ impl Motion {
         }
     }
 
-    /// Adds nothing to `out` but a pose, `at` from 0 to 1 along the clip.
+    /// The pose `at` from 0 to 1 along the clip.  Turns come out nearly of
+    /// unit length.
     fn sample(&self, at: f32, wraps: bool, out: &mut Frame) {
         let f = at * self.frames as f32;
         let i = (f as usize).min(self.frames - 1);
@@ -175,7 +189,8 @@ impl Motion {
         out.steps = [0, 1].map(|k| self.steps[i][k].lerp(self.steps[j][k], t));
         let (a, b) = (&self.turns[i * BONES..], &self.turns[j * BONES..]);
         for ((q, a), b) in out.turns.iter_mut().zip(a).zip(b) {
-            *q = nlerp(unpack(*a), unpack(*b), t);
+            // Signs may differ where a loop closes.
+            *q = mix(*a, if j < i { near(*a, *b) } else { *b }, t);
         }
     }
 
@@ -252,7 +267,7 @@ impl Frame {
             *a = a.lerp(b, t);
         }
         for (a, b) in self.turns.iter_mut().zip(&to.turns) {
-            *a = nlerp(*a, *b, t);
+            *a = mix(*a, near(*a, *b), t);
         }
     }
 
@@ -268,7 +283,7 @@ impl Frame {
                 _ => 1.0,
             };
             if share > 0.0 {
-                *a = nlerp(*a, *b, t * share);
+                *a = mix(*a, near(*a, *b), t * share);
             }
         }
     }
@@ -410,6 +425,9 @@ impl Player {
             let mut top = Frame::default();
             self.upper.sample(m, &mut top, along);
             out.blend_upper(&top, smoothstep(0.0, 1.0, self.strength));
+        }
+        for q in &mut out.turns {
+            *q = q.normalize();
         }
         out
     }

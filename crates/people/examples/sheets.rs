@@ -353,7 +353,7 @@ impl Studio {
                 ];
                 let list = &list[if count == Some(2) { 5..10 } else { 0..5 }];
                 for (i, e) in list.iter().enumerate() {
-                    let y = (i as f32 - 2.0) * 0.40;
+                    let y = (i as f32 - 2.0) * 0.33;
                     let mut s = at(0.0, y, 0.0);
                     s.frame.position.z = f64::from(1.75 - c.skeleton.height);
                     s.gaze = Some(Vec3::new(2.4, y, c.skeleton.height - 0.1));
@@ -365,7 +365,7 @@ impl Studio {
                     shot,
                     Vec3::new(2.4, 0.0, 1.45),
                     Vec3::new(0.0, 0.0, 1.45),
-                    18.0,
+                    21.0,
                 )
             }
             Sheet::Walk | Sheet::Run => {

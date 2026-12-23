@@ -155,6 +155,11 @@ changes build, height, features, and colors.  Images load on demand, and are
 freed when nobody wears them.  Without the pack, the crate generates simpler
 people.
 
+Motion comes in two layers.  Recorded clips stand, sit, walk, and gesture, and
+a plan for the current `ActivityKind` moves hands to rails, cards, bags, and
+wheels with inverse kinematics.  `Arm::free` tells how far the clips drive an
+arm.
+
 ## Testing the game
 
 `rtd-sim` runs headless: `--screenshot out.png` with a date, time, route,

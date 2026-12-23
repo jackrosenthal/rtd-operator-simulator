@@ -36,6 +36,8 @@ pub(crate) struct Fitted {
     pub skull: Vec<Vec3>,
     /// The library's outfit has a hat.
     pub hatted: bool,
+    /// The library's hard hat, which the hair must fit under.
+    pub helmet: bool,
     /// The library's shoes are left out, for boots.
     pub barefoot: bool,
     pub seed: u32,
@@ -135,7 +137,7 @@ fn hair_miss(have: &str, a: &Appearance) -> f32 {
     let hidden = !matches!(a.look.headwear, Headwear::None | Headwear::Hijab);
     let long = |h: &str| matches!(h, "Long" | "Ponytail" | "Medium" | "Bun" | "Curly");
     if hidden && matches!(have, "Locs" | "Coily" | "Curly") {
-        return 3.0;
+        return 6.0;
     }
     if matches!(a.look.headwear, Headwear::Turban | Headwear::Headwrap) {
         // All of the hair is wrapped.
@@ -678,7 +680,7 @@ impl Copy<'_> {
         &self,
         (near, far): (&mut Mesh, &mut Mesh),
         l: &Loaded,
-        keep: impl Fn(&pack::Part, [Vec3; 3]) -> bool,
+        keep: impl Fn(&pack::Part, [Vec3; 3], [Vec2; 3]) -> bool,
         shape: impl Fn(&pack::Part, Vec3, Vec3) -> Vec3,
         shift: Vec3,
         scarf: bool,
@@ -692,7 +694,7 @@ impl Copy<'_> {
         for (part, &material) in m.parts.iter().zip(&l.materials) {
             for t in part.indices.as_chunks::<3>().0 {
                 let p = t.map(|i| Vec3::from(m.positions[i as usize]));
-                if !keep(part, p) {
+                if !keep(part, p, t.map(|i| m.uvs[i as usize].into())) {
                     continue;
                 }
                 let lash = part.region == Region::Cards
@@ -833,7 +835,7 @@ pub(crate) fn fit(
     copy.add(
         (&mut near_head, &mut far_head),
         &face,
-        |part, p| {
+        |part, p, _| {
             if !matches!(part.sheet, Sheet::Head | Sheet::Cards) {
                 return b == h && part.sheet != Sheet::Body && worn(&list[b], part, a);
             }
@@ -848,7 +850,15 @@ pub(crate) fn fit(
                 })
             })
         },
-        |_, p, _| features.apply(p),
+        |part, p, _| {
+            let p = features.apply(p);
+            if part.region == Region::Mouth {
+                // Lips drawn tight would let the teeth through.
+                p * Vec3::new(1.0, 0.90, 1.0) - Vec3::X * 0.004
+            } else {
+                p
+            }
+        },
         shift,
         scarf(h),
         true,
@@ -857,20 +867,21 @@ pub(crate) fn fit(
     copy.add(
         (&mut near_body, &mut far_body),
         &torso,
-        |part, p| match part.sheet {
+        |part, p, uv| match part.sheet {
             Sheet::Body => !(barefoot && part.region == Region::Shoes),
             // The body's neck shows below the end of the other head's.
             Sheet::Head => {
                 b != h
                     && part.region == Region::Face
-                    && p.iter().all(|p| p.z < neck.z + 0.025 && p.x > neck.x - 0.2)
+                    && p.iter().all(|p| p.z < neck.z + 0.075 && p.x > neck.x - 0.2)
+                    && !uv.iter().all(|uv| hairy(&torso, uv.to_array()))
             }
             Sheet::Cards => false,
             Sheet::Gear(_) => b != h && worn(&list[b], part, a),
         },
         |part, p, n| {
             if part.sheet == Sheet::Head {
-                p - n * lerp(0.0008, 0.005, smoothstep(neck.z - 0.05, neck.z + 0.02, p.z))
+                p - n * lerp(0.0008, 0.008, smoothstep(neck.z - 0.05, neck.z + 0.05, p.z))
             } else {
                 p
             }
@@ -898,7 +909,8 @@ pub(crate) fn fit(
             .collect()
     };
     let helmet = torso.mesh.parts.iter().any(|p| p.material == "helmet");
-    let hatted = !list[h].about.wears.is_empty() || helmet && a.look.headwear == Headwear::HardHat;
+    let helmet = helmet && a.look.headwear == Headwear::HardHat;
+    let hatted = !list[h].about.wears.is_empty() || helmet;
     Ok(Fitted {
         skeleton: Skeleton::new(&build.to, if barefoot { shoes::sole(a.shoes) } else { 0.0 }),
         head: near_head,
@@ -908,9 +920,17 @@ pub(crate) fn fit(
         parts: vec![torso, face],
         skull,
         hatted,
+        helmet,
         barefoot,
         seed: r.random(),
     })
+}
+
+/// Whether hair, e.g., a ponytail, covers a point of the head.
+fn hairy(l: &Loaded, uv: [f32; 2]) -> bool {
+    l.thumbs
+        .get(&Sheet::Head)
+        .is_some_and(|t| t.at(uv)[3] > 0.5)
 }
 
 /// Whether a loose piece of the avatar belongs on this person.
