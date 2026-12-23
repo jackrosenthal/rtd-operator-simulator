@@ -1,5 +1,9 @@
 //! Turns tiles and graph edges into meshes, on worker threads.
 
+pub mod facades;
+pub mod kit;
+pub mod palette;
+pub mod roofs;
 pub mod terrain;
 
 use glam::DVec3;

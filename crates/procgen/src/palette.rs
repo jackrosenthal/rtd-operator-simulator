@@ -1,0 +1,544 @@
+//! Materials and lettering shared by everything that stands on the ground.
+//!
+//! Tiling surfaces come straight from [`Surface`], tinted per vertex.  The
+//! palette adds glass, lamps, sheeting, and an atlas of letters, so that signs
+//! with any text merge into one mesh.
+
+use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
+use glam::Vec2;
+use rtd_render::{
+    GlassRain, Image, Mapping, Material, MaterialId, Shading, Surface, TextureId, Uploader, srgb,
+};
+
+use crate::kit::{Builder, Color, Frame, Skin, WHITE};
+
+/// Rooms behind [`Palette`] window glass, in meters of UV.  Scale UVs so that
+/// one room spans a window bay and one story.
+pub const ROOM: Vec2 = Vec2::new(4.0, 3.2);
+pub const SHOP_ROOM: Vec2 = Vec2::new(9.0, 4.2);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Glass {
+    /// Clear panes with homes behind.
+    Home,
+    /// Clear or gray panes with offices behind.
+    Office,
+    Blue,
+    Bronze,
+    Green,
+    Dark,
+    /// Storefront plate glass; UVs in [`SHOP_ROOM`]s.
+    Shop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Font {
+    /// Close to the Helvetica on RTD's signs.
+    Sans,
+    /// Highway Gothic's shapes, for road signs.
+    Highway,
+    /// Tall, narrow capitals.
+    Poster,
+    Script,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+/// Lettering style; `height` is the height of a capital in meters.
+#[derive(Clone, Copy, Debug)]
+pub struct Text {
+    pub font: Font,
+    pub height: f32,
+    pub color: Color,
+    pub align: Align,
+    pub ink: Ink,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ink {
+    Paint,
+    /// Shines back at headlights.
+    Reflective,
+    /// Lit from inside after dark.
+    Lit,
+}
+
+impl Text {
+    pub fn new(font: Font, height: f32, color: Color) -> Self {
+        Self {
+            font,
+            height,
+            color,
+            align: Align::Center,
+            ink: Ink::Paint,
+        }
+    }
+
+    pub fn align(self, align: Align) -> Self {
+        Self { align, ..self }
+    }
+
+    pub fn ink(self, ink: Ink) -> Self {
+        Self { ink, ..self }
+    }
+}
+
+const FONTS: [&[u8]; 4] = [
+    include_bytes!("../fonts/LiberationSans-Bold.ttf"),
+    include_bytes!("../fonts/Overpass-Bold.ttf"),
+    include_bytes!("../fonts/BebasNeue.ttf"),
+    include_bytes!("../fonts/Lobster.ttf"),
+];
+const ATLAS: u32 = 2048;
+/// Pixels per capital height.
+const CAPITAL: f32 = 64.0;
+const FIRST: u32 = 0x20;
+const LAST: u32 = 0xff;
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Glyph {
+    /// Atlas position of the cell, in texture units: left, top, right, bottom.
+    uv: [f32; 4],
+    /// Cell relative to the pen, in capital heights: left, bottom, right,
+    /// top.
+    cell: [f32; 4],
+    advance: f32,
+}
+
+struct Letters {
+    glyphs: Vec<Glyph>,
+}
+
+impl Letters {
+    fn new() -> (Self, Image) {
+        let mut alpha = vec![0u8; (ATLAS * ATLAS) as usize];
+        let count = (LAST - FIRST + 1) as usize;
+        let mut glyphs = vec![Glyph::default(); count * FONTS.len()];
+        const PAD: u32 = 5;
+        let (mut x, mut y, mut row) = (PAD, PAD, 0);
+        for (f, data) in FONTS.iter().enumerate() {
+            let font = FontRef::try_from_slice(data).expect("bundled font");
+            let em = font.units_per_em().unwrap_or(1000.0);
+            let cap = font
+                .outline(font.glyph_id('H'))
+                .map_or(em * 0.7, |o| o.bounds.height().abs());
+            let scale = PxScale::from(CAPITAL / cap * font.height_unscaled());
+            let scaled = font.as_scaled(scale);
+            for code in FIRST..=LAST {
+                let Some(ch) = char::from_u32(code) else {
+                    continue;
+                };
+                // The accented capitals and symbols are rare, and large.
+                if (0x7f..0xa0).contains(&code) {
+                    continue;
+                }
+                let id = font.glyph_id(ch);
+                let g = &mut glyphs[f * count + (code - FIRST) as usize];
+                g.advance = scaled.h_advance(id) / CAPITAL;
+                let Some(o) = font.outline_glyph(id.with_scale(scale)) else {
+                    continue;
+                };
+                let b = o.px_bounds();
+                let (w, h) = (b.width() as u32 + 1, b.height() as u32 + 1);
+                if x + w + PAD > ATLAS {
+                    x = PAD;
+                    y += row + 2 * PAD;
+                    row = 0;
+                }
+                assert!(y + h + PAD <= ATLAS, "letter atlas is full");
+                row = row.max(h);
+                o.draw(|px, py, a| {
+                    let i = (y + py) * ATLAS + x + px;
+                    alpha[i as usize] = (a * 255.0) as u8;
+                });
+                let m = 2.0;
+                let s = ATLAS as f32;
+                g.uv = [
+                    (x as f32 - m) / s,
+                    (y as f32 - m) / s,
+                    ((x + w) as f32 + m) / s,
+                    ((y + h) as f32 + m) / s,
+                ];
+                g.cell = [
+                    (b.min.x - m) / CAPITAL,
+                    (-b.min.y - h as f32 - m) / CAPITAL,
+                    (b.min.x + w as f32 + m) / CAPITAL,
+                    (-b.min.y + m) / CAPITAL,
+                ];
+                x += w + 2 * PAD;
+            }
+        }
+        let rgba = alpha.iter().flat_map(|&a| [255, 255, 255, a]).collect();
+        (
+            Self { glyphs },
+            Image {
+                width: ATLAS,
+                height: ATLAS,
+                rgba,
+            },
+        )
+    }
+
+    fn glyph(&self, font: Font, ch: char) -> &Glyph {
+        let ch = match ch {
+            '\u{2019}' | '\u{2018}' => '\'',
+            '\u{2013}' | '\u{2014}' => '-',
+            c if (FIRST..=LAST).contains(&(c as u32)) => c,
+            _ => '?',
+        };
+        let count = (LAST - FIRST + 1) as usize;
+        &self.glyphs[font as usize * count + (ch as u32 - FIRST) as usize]
+    }
+}
+
+/// Lamp colors for [`Palette::lamps`], whose brightness instances can scale
+/// with `Instance::emissive`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lamp {
+    /// 4000 K street lights.
+    Street,
+    /// Older high-pressure sodium.
+    Sodium,
+    /// Fluorescent or LED ceiling fixtures.
+    Ceiling,
+    /// 2700 K porch and shop lamps.
+    Warm,
+    SignalRed,
+    SignalYellow,
+    SignalGreen,
+    /// Lunar white transit signal bars, and the walking person.
+    SignalWhite,
+    /// Pedestrian hand and countdown.
+    SignalOrange,
+    /// Sign faces lit from inside: white, red, yellow, green, and blue.
+    PanelWhite,
+    PanelRed,
+    PanelYellow,
+    PanelGreen,
+    PanelBlue,
+}
+
+impl Lamp {
+    pub const ALL: [Lamp; 14] = [
+        Lamp::Street,
+        Lamp::Sodium,
+        Lamp::Ceiling,
+        Lamp::Warm,
+        Lamp::SignalRed,
+        Lamp::SignalYellow,
+        Lamp::SignalGreen,
+        Lamp::SignalWhite,
+        Lamp::SignalOrange,
+        Lamp::PanelWhite,
+        Lamp::PanelRed,
+        Lamp::PanelYellow,
+        Lamp::PanelGreen,
+        Lamp::PanelBlue,
+    ];
+
+    /// Color of the lit lens, and luminance in cd/m^2.
+    fn light(self) -> (u32, f32) {
+        match self {
+            Lamp::Street => (0xfff0dc, 18000.0),
+            Lamp::Sodium => (0xffb45a, 14000.0),
+            Lamp::Ceiling => (0xfff4e6, 4000.0),
+            Lamp::Warm => (0xffcf95, 3000.0),
+            Lamp::SignalRed => (0xff2214, 5000.0),
+            Lamp::SignalYellow => (0xffb014, 7000.0),
+            Lamp::SignalGreen => (0x20ffa8, 5000.0),
+            Lamp::SignalWhite => (0xeaf4ff, 5000.0),
+            Lamp::SignalOrange => (0xff6a10, 4000.0),
+            Lamp::PanelWhite => (0xfaf6ec, 350.0),
+            Lamp::PanelRed => (0xe02a1c, 250.0),
+            Lamp::PanelYellow => (0xffc42e, 300.0),
+            Lamp::PanelGreen => (0x2cae52, 220.0),
+            Lamp::PanelBlue => (0x2a62d8, 220.0),
+        }
+    }
+}
+
+/// Every material the scenery uses, registered once.
+pub struct Palette {
+    uploader: Uploader,
+    letters: Letters,
+    atlas: TextureId,
+    ink: [MaterialId; 3],
+    windows: [MaterialId; 7],
+    lamps: [MaterialId; Lamp::ALL.len()],
+    /// White gloss paint, tinted per vertex.
+    pub paint: MaterialId,
+    /// White matte finish, tinted per vertex.
+    pub matte: MaterialId,
+    /// Bare aluminum or stainless steel.
+    pub steel: MaterialId,
+    pub gold: MaterialId,
+    pub copper: MaterialId,
+    /// Retroreflective sign sheeting, tinted per vertex.
+    pub sheeting: MaterialId,
+    /// Two-sided clear glass, e.g., a shelter's walls.
+    pub clear: MaterialId,
+    /// Two-sided frosted glass or polycarbonate.
+    pub frosted: MaterialId,
+    /// Unlit depth behind openings, e.g., a parking deck.
+    pub void: MaterialId,
+    /// Two-sided and thin: chain-link mesh with holes.
+    pub chain_link: MaterialId,
+}
+
+impl Palette {
+    pub fn new(up: &Uploader) -> Self {
+        let (letters, image) = Letters::new();
+        let atlas = up.create_image(image);
+        let ink = |retro: f32, nits: f32| {
+            up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                color_map: Some(atlas),
+                emissive_map: (nits > 0.0).then_some(atlas),
+                emissive: [nits; 3],
+                retroreflection: retro,
+                roughness: 0.5,
+                weathered: false,
+                ..Material::default()
+            })
+        };
+        let window = |tint: u32, room: [f32; 3], lit: f32| {
+            up.add_material(&Material {
+                shading: Shading::Window { room, lit },
+                weathered: false,
+                ..Material::plain(srgb(tint), 0.04)
+            })
+        };
+        let home = [ROOM.x, ROOM.y, 4.5];
+        let office = [ROOM.x, ROOM.y, 7.0];
+        let windows = [
+            window(0xdfe6e4, home, 0.45),
+            window(0xaab4b6, office, 0.3),
+            window(0x6f93ad, office, 0.3),
+            window(0x7d6a55, office, 0.28),
+            window(0x6c9488, office, 0.3),
+            window(0x4a5258, office, 0.28),
+            window(0xe6ecea, [SHOP_ROOM.x, SHOP_ROOM.y, 9.0], 0.75),
+        ];
+        let lamps = Lamp::ALL.map(|l| {
+            let (color, nits) = l.light();
+            let c = srgb(color);
+            up.add_material(&Material {
+                emissive: c.map(|c| c * nits),
+                weathered: false,
+                ..Material::plain(c.map(|c| c * 0.8), 0.3)
+            })
+        });
+        let plain = |rough| up.add_material(&Material::plain([1.0; 3], rough));
+        let glass = |color, opacity, rough| {
+            up.add_material(&Material {
+                shading: Shading::Glass {
+                    opacity,
+                    rain: GlassRain::Drops,
+                },
+                double_sided: true,
+                roughness: rough,
+                ..Material::plain(srgb(color), rough)
+            })
+        };
+        Self {
+            ink: [ink(0.0, 0.0), ink(0.9, 0.0), ink(0.0, 260.0)],
+            windows,
+            lamps,
+            paint: plain(0.4),
+            matte: plain(0.85),
+            steel: up.add_material(&Material {
+                surface: Some(Surface::MetalBrushed),
+                ..Material::metal([1.0; 3], 1.0)
+            }),
+            gold: up.add_material(&Material::metal(srgb(0xe8b04a), 0.22)),
+            copper: up.add_material(&Material::metal(srgb(0x8c5a3c), 0.5)),
+            sheeting: up.add_material(&Material {
+                retroreflection: 0.8,
+                ..Material::plain([1.0; 3], 0.45)
+            }),
+            clear: glass(0xe8f0ee, 0.12, 0.02),
+            frosted: glass(0xe4ebea, 0.55, 0.35),
+            void: up.add_material(&Material {
+                weathered: false,
+                ..Material::plain(srgb(0x1b1c1e), 0.9)
+            }),
+            chain_link: up.add_material(&Material {
+                color_map: Some(up.create_image(chain_link())),
+                alpha_test: true,
+                double_sided: true,
+                metallic: 0.8,
+                roughness: 0.45,
+                ..Material::plain(srgb(0xb4b9bb), 0.45)
+            }),
+            letters,
+            atlas,
+            uploader: up.clone(),
+        }
+    }
+
+    pub fn uploader(&self) -> &Uploader {
+        &self.uploader
+    }
+
+    /// Atlas of white letters with coverage in alpha.
+    pub fn atlas(&self) -> TextureId {
+        self.atlas
+    }
+
+    pub fn glass(&self, g: Glass) -> MaterialId {
+        self.windows[g as usize]
+    }
+
+    pub fn lamp(&self, l: Lamp) -> MaterialId {
+        self.lamps[l as usize]
+    }
+
+    pub fn text_width(&self, font: Font, height: f32, s: &str) -> f32 {
+        s.chars()
+            .map(|c| self.letters.glyph(font, c).advance)
+            .sum::<f32>()
+            * height
+    }
+
+    /// Writes one line with the baseline at `v` and `u` at the alignment
+    /// point, `d` meters out.  Returns the width.
+    pub fn write(
+        &self,
+        b: &mut Builder,
+        f: &Frame,
+        style: Text,
+        [u, v, d]: [f32; 3],
+        s: &str,
+    ) -> f32 {
+        self.write_within(b, f, style, [u, v, d], f32::MAX, s)
+    }
+
+    /// Like [`Palette::write`], condensed to at most `max` meters.
+    pub fn write_within(
+        &self,
+        b: &mut Builder,
+        f: &Frame,
+        style: Text,
+        [u, v, d]: [f32; 3],
+        max: f32,
+        s: &str,
+    ) -> f32 {
+        let natural = self.text_width(style.font, style.height, s);
+        let squeeze = (max / natural.max(1e-6)).min(1.0);
+        let width = natural * squeeze;
+        let mut pen = match style.align {
+            Align::Left => u,
+            Align::Center => u - width / 2.0,
+            Align::Right => u - width,
+        };
+        let skin = Skin::new(self.ink[style.ink as usize], style.color);
+        let (hx, hy) = (style.height * squeeze, style.height);
+        for c in s.chars() {
+            let g = self.letters.glyph(style.font, c);
+            if g.uv[2] > 0.0 {
+                let r = [
+                    pen + g.cell[0] * hx,
+                    pen + g.cell[2] * hx,
+                    v + g.cell[1] * hy,
+                    v + g.cell[3] * hy,
+                ];
+                b.picture(skin, f, r, d + 0.006, g.uv);
+            }
+            pen += g.advance * hx;
+        }
+        width
+    }
+
+    /// Registers an image as painted, lit, or both; for logos and posters.
+    pub fn picture(&self, image: Image, nits: f32, cutout: bool) -> MaterialId {
+        let t = self.uploader.create_image(image);
+        self.uploader.add_material(&Material {
+            alpha_test: cutout,
+            emissive_map: (nits > 0.0).then_some(t),
+            emissive: [nits; 3],
+            roughness: 0.35,
+            ..Material::image(t)
+        })
+    }
+
+    /// Registers a tinted surface that ignores UVs.
+    pub fn projected(&self, s: Surface) -> MaterialId {
+        self.uploader
+            .add_material(&Material::surface(s).mapped(Mapping::Object))
+    }
+
+    /// Window glass covering `[u0, u1] x [v0, v1]` on a frame, with rooms
+    /// `bay` wide and `story` high counted from `(u, v)` = `origin`.
+    pub fn panes(
+        &self,
+        b: &mut Builder,
+        f: &Frame,
+        g: Glass,
+        r: [f32; 4],
+        d: f32,
+        [cell, origin]: [Vec2; 2],
+    ) {
+        let room = if g == Glass::Shop { SHOP_ROOM } else { ROOM };
+        let k = room / cell;
+        let uv = |u: f32, v: f32| (Vec2::new(u, v) - origin) * k;
+        b.rect_uv(
+            Skin::new(self.glass(g), WHITE),
+            f,
+            r,
+            d,
+            [uv(r[0], r[2]), uv(r[1], r[3])],
+        );
+    }
+}
+
+/// Diamond mesh covering 0.4 m; map with UVs of 1 per 0.4 m.
+fn chain_link() -> Image {
+    const N: u32 = 256;
+    let mut rgba = Vec::with_capacity((N * N * 4) as usize);
+    for y in 0..N {
+        for x in 0..N {
+            let period = N as f32 / 8.0;
+            let d = |s: f32| {
+                let t = (s / period).rem_euclid(1.0);
+                t.min(1.0 - t) * period
+            };
+            let (x, y) = (x as f32, y as f32);
+            let near = d(x + y).min(d(x - y));
+            let a = (1.0 - (near - 1.6) / 1.5).clamp(0.0, 1.0);
+            rgba.extend([255, 255, 255, (a * 255.0) as u8]);
+        }
+    }
+    Image {
+        width: N,
+        height: N,
+        rgba,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::Vec3;
+
+    #[test]
+    fn text_centers_and_condenses() {
+        let p = Palette::new(&Uploader::default());
+        let f = Frame::facing(Vec3::ZERO, 0.0);
+        let mut b = Builder::new();
+        let style = Text::new(Font::Highway, 0.2, WHITE);
+        let w = p.write(&mut b, &f, style, [0.0; 3], "Colfax Ave");
+        assert!((1.0..2.2).contains(&w), "{w}");
+        let m = b.finish().bounds();
+        // The frame faces east, so text runs north.
+        assert!((m.min.y + m.max.y).abs() < 0.05);
+        let mut b = Builder::new();
+        let w = p.write_within(&mut b, &f, style, [0.0; 3], 0.5, "Colfax Ave");
+        assert!((w - 0.5).abs() < 1e-4);
+        assert!(b.finish().bounds().max.y < 0.27);
+    }
+}

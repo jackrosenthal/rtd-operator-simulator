@@ -23,11 +23,13 @@ rtd-audio = { path = "crates/audio" }
 rtd-passengers = { path = "crates/passengers" }
 rtd-people = { path = "crates/people" }
 
+ab_glyph = "0.2.33"
 anyhow = "1"
 bytemuck = { version = "1.25", features = ["derive"] }
 clap = { version = "4.6", features = ["derive"] }
 crossbeam-channel = "0.5"
 csv = "1.4"
+earcut = "0.4.12"
 egui = "0.38"
 egui-wgpu = "0.38"
 egui-winit = "0.38"
