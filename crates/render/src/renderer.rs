@@ -118,6 +118,8 @@ pub struct Renderer {
     index: u32,
     /// Frames since the history was discarded.
     settled: u32,
+    /// Offset of the clouds in the last frame.
+    clouds_at: Vec2,
     time: f32,
     cloud_drift: Vec2,
     stats: Stats,
@@ -155,6 +157,7 @@ impl Renderer {
             windshield: Windshield::default(),
             index: 0,
             settled: 0,
+            clouds_at: Vec2::ZERO,
             time: 0.0,
             cloud_drift: Vec2::ZERO,
             stats: Stats::default(),
@@ -419,7 +422,11 @@ impl Renderer {
             }
         }
         self.windshield = scene.windshield;
-        let refresh = self.settled < 2;
+        // The dome's texels take turns, so a jump would show old clouds among
+        // the new.
+        let jump = self.clouds_at.distance(drift) > 20.0;
+        self.clouds_at = drift;
+        let refresh = self.settled < 2 || jump;
         let uniform = FrameUniform {
             sun_dir: sky.sun.to_array(),
             time: self.time,

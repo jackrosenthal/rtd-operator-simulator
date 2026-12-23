@@ -245,6 +245,19 @@ impl Draws {
         dirty.append(&mut self.waiting);
         dirty.sort_unstable();
         dirty.dedup();
+        // A scene that takes another's place may hold fewer instances.
+        dirty.retain(|&i| (i as usize) < scene.slots.len());
+        for t in self
+            .tracked
+            .drain(scene.slots.len().min(self.tracked.len())..)
+        {
+            if let Some(c) = self.counts.get_mut(&t.mesh) {
+                c.0 -= 1;
+            }
+            if t.figure != NONE {
+                self.free_figures.push(t.figure);
+            }
+        }
         if self.tracked.len() < scene.slots.len() {
             self.tracked.resize_with(scene.slots.len(), || Tracked {
                 mesh: NONE,

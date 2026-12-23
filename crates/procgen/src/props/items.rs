@@ -80,6 +80,8 @@ pub enum Item {
     ShelterGlass(u8),
     /// West Colfax's.
     ShelterOrange,
+    /// Nine meters long, from the 15L: a blue pylon, a poster, and a glass roof.
+    ShelterLong(u8),
     ShelterMaroon,
     /// Slim double lamp on a rail platform.
     Platform {
@@ -127,6 +129,7 @@ impl Item {
             Item::ShelterVault(_)
             | Item::ShelterBlue
             | Item::ShelterGlass(_)
+            | Item::ShelterLong(_)
             | Item::ShelterMaroon
             | Item::ShelterOrange => &[0.12, 0.012],
             Item::StopSign | Item::YieldSign | Item::SpeedLimit(_) | Item::OneWay => &[0.04, 0.008],
@@ -422,6 +425,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::ShelterBlue => transit::blue(b, p, fine),
         Item::ShelterGlass(ad) => transit::glass(b, p, ad, fine),
         Item::ShelterOrange => transit::orange(b, p, fine),
+        Item::ShelterLong(ad) => transit::long(b, p, ad, fine),
         Item::ShelterMaroon => transit::maroon(b, p, fine),
         Item::Platform { dark } => {
             let s = p.painted(if dark { DARK_GREEN } else { rgb(0xe8eae8) });

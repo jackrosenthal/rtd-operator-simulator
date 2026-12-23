@@ -2,7 +2,7 @@
 //! draw.
 
 use glam::{DVec3, Vec2, Vec3};
-use rtd_core::world::{Building, BuildingKind, Polygon, Roof};
+use rtd_core::world::{Building, BuildingKind, Polygon, RoadClass, Roof};
 use rtd_render::Surface;
 
 use super::Detail;
@@ -107,6 +107,18 @@ impl<'a> Lot<'a> {
 
     pub fn front(&self) -> &Wall {
         &self.walls[self.front]
+    }
+
+    /// Whether a wall stands by the sidewalk of an arterial.
+    pub fn on_main_street(&self) -> bool {
+        use RoadClass::{Primary, Secondary, Trunk};
+        self.walls.iter().any(|w| {
+            w.len > 5.0
+                && w.party < 2.0
+                && w.street.as_ref().is_some_and(|h| {
+                    matches!(h.class, Primary | Secondary | Trunk) && h.curb() < 9.0
+                })
+        })
     }
 
     pub fn on_street(&self, name: &str) -> bool {

@@ -337,7 +337,9 @@ fn weather_haze(dir: vec3f) -> vec3f {
     let forward = key_light() * open * (hg(c, 0.6) * 0.35 + 0.015);
     // Match the sky at the horizon, so fog meets the clouds without a line.
     let horizon = dome(normalize(vec3f(dir.xy, 0.02)), 2.0).rgb;
-    return horizon * 0.75 + average_sky() * 0.25 + forward * 0.3;
+    // The average counts the lit ground, which must not outshine the sky
+    // behind distant hills.
+    return horizon * 0.75 + min(average_sky(), horizon) * 0.25 + forward * 0.3;
 }
 
 // Light scattered by nearby fog, and the share of light passing through.

@@ -4,7 +4,9 @@
 use std::f32::consts::PI;
 
 use glam::{Vec2, Vec3};
+use rtd_core::geo::TileId;
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::surface::ribbon;
 
 use super::Stop;
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
@@ -17,18 +19,34 @@ const PANEL: Color = rgb(0xa9ada8);
 const WALL: Color = rgb(0xc3c7c2);
 const DARK: Color = rgb(0x25282b);
 
-/// Height of the platform, and its ends ahead of and behind the stop.
+/// Height of the platform, and its end toward the crosswalk.
 const TOP: f32 = 0.33;
 const AHEAD: f32 = 8.0;
-const BEHIND: f32 = -40.0;
+/// The lanes for cars close around the platform over the last meters.
 const WIDTH: f32 = 3.2;
+const TAPER: f32 = 10.0;
 /// The stop's position lies in the bus lane, this far from the platform.
-const EDGE: f32 = 1.5;
+const EDGE: f32 = 1.75;
 
-pub(super) fn serves(stop: &Stop) -> bool {
-    stop.name.starts_with("Colfax & ")
-        && stop.name.ends_with(" Station")
-        && !stop.name.contains("Broadway")
+/// Way out through the wall, past the platform's far end.
+const GAP: (f32, f32) = (6.6, 8.0);
+
+/// Stations with an arch.  Stops farther east share the naming, but keep their
+/// curbside shelters, as does Broadway.
+const OPEN: [&str; 7] = [
+    "Pennsylvania",
+    "Downing",
+    "Franklin-Park",
+    "Josephine-York",
+    "Fillmore",
+    "Madison",
+    "Colorado",
+];
+
+fn serves(stop: &Stop) -> bool {
+    let name = stop.name.strip_prefix("Colfax & ");
+    name.and_then(|n| n.strip_suffix(" Station"))
+        .is_some_and(|n| OPEN.contains(&n))
 }
 
 /// Local axes: `x` along the bus's travel, `y` toward the bus lane from the
@@ -37,9 +55,21 @@ struct Place {
     o: Vec3,
     x: Vec3,
     y: Vec3,
+    /// End of the platform away from the crosswalk.
+    behind: f32,
 }
 
 impl Place {
+    fn width(&self, x: f32) -> f32 {
+        let d = (x - self.behind).min(AHEAD - x);
+        WIDTH * (d / TAPER).clamp(0.0, 1.0)
+    }
+
+    /// Middle of the wall toward car traffic.
+    fn wall(&self, x: f32) -> f32 {
+        0.23 - self.width(x).max(1.2)
+    }
+
     fn at(&self, x: f32, y: f32, z: f32) -> Vec3 {
         self.o + self.x * x + self.y * y + Vec3::Z * z
     }
@@ -65,14 +95,59 @@ impl Place {
     }
 }
 
-pub(super) fn station(s: &mut Site, stop: &Stop, travel: f32) {
-    let t = Vec2::from_angle(travel);
-    let edge = stop.pos.truncate() - t.perp() * EDGE;
-    let z = s.ground(edge, stop.pos.z);
+/// Stations whose stops lie in the tile.
+pub(super) fn build(s: &mut Site) {
+    let (service, tile) = (s.service, s.input.tile.id);
+    let mut here: Vec<&Stop> = service
+        .stops
+        .values()
+        .filter(|s| serves(s) && TileId::containing(s.pos.truncate().as_dvec2()) == tile)
+        .collect();
+    here.sort_by(|a, b| a.id.cmp(&b.id));
+    for stop in here {
+        let q = stop.pos.truncate();
+        let Some(road) = s.streets.front(q, 25.0) else {
+            continue;
+        };
+        let east = if stop.desc.ends_with("East") {
+            1.0
+        } else {
+            -1.0
+        };
+        let t = road.dir * (road.dir.x * east).signum();
+        if let Some(span) = extent(s, q, t) {
+            station(s, stop, t, span);
+        }
+    }
+}
+
+/// Reach of the platform in the ground behind and ahead of the stop.
+fn extent(s: &Site, q: Vec2, t: Vec2) -> Option<(f32, f32)> {
+    s.input
+        .roads
+        .edges
+        .iter()
+        .filter(|e| ribbon::platform(e).is_some())
+        .filter_map(|e| {
+            let end = |p: &[f32; 3]| Vec2::new(p[0], p[1]) - q;
+            let (a, b) = (end(e.points.first()?), end(e.points.last()?));
+            let near = a.length().min(b.length()) < 60.0
+                && t.perp_dot(a).abs().max(t.perp_dot(b).abs()) < 9.0;
+            (near && (b - a).dot(t) > 0.0).then(|| (a.dot(t), b.dot(t)))
+        })
+        .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+}
+
+fn station(s: &mut Site, stop: &Stop, t: Vec2, (from, to): (f32, f32)) {
+    let edge = stop.pos.truncate() - t.perp() * EDGE + t * (to - AHEAD);
+    // Raised platforms are part of the ground.
+    let lane = stop.pos.truncate();
+    let z = s.ground(lane, stop.pos.z);
     let place = Place {
         o: s.local(edge.extend(z)),
         x: t.extend(0.0),
         y: t.perp().extend(0.0),
+        behind: from - to + AHEAD,
     };
     let lib = s.lib;
     let p = &lib.palette;
@@ -82,7 +157,7 @@ pub(super) fn station(s: &mut Site, stop: &Stop, travel: f32) {
         platform(b, p, &place);
         barrier(b, p, &place, fine);
         arch(b, p, &place, fine);
-        for x in [BEHIND + 5.5, BEHIND + 13.0, AHEAD - 4.0] {
+        for x in [place.behind + 7.2, place.behind + 13.0, AHEAD - 5.5] {
             blade(b, p, &place, x, &name, fine);
         }
         furniture(b, p, &place, &name, stop, fine);
@@ -99,25 +174,37 @@ fn platform(b: &mut Builder, p: &Palette, f: &Place) {
     let brick = Skin::new(Surface::TactilePaving.into(), rgb(0xa5533c));
     // Ramps lead up from the crosswalk and the far end.
     let line = [
-        (BEHIND, 0.15),
-        (BEHIND + 9.0, 0.15),
-        (BEHIND + 13.0, TOP),
+        (f.behind, 0.15),
+        (f.behind + 9.0, 0.15),
+        (f.behind + TAPER, 0.2),
+        (f.behind + 13.0, TOP),
+        (AHEAD - TAPER, TOP),
         (AHEAD - 5.5, TOP),
         (AHEAD, 0.12),
     ];
     for w in line.windows(2) {
         let ((a, za), (e, ze)) = (w[0], w[1]);
-        let top = |y0: f32, y1: f32, lift: f32| {
+        let (ya, ye) = (-f.width(a), -f.width(e));
+        b.quad(
+            deck,
             [
-                f.at(a, y0, za + lift),
-                f.at(e, y0, ze + lift),
-                f.at(e, y1, ze + lift),
-                f.at(a, y1, za + lift),
-            ]
-        };
-        b.quad(deck, top(-WIDTH - 0.5, 0.0, 0.0));
+                f.at(a, ya, za),
+                f.at(e, ye, ze),
+                f.at(e, 0.0, ze),
+                f.at(a, 0.0, za),
+            ],
+        );
         if za == TOP && ze == TOP {
-            b.quad(brick, top(-0.75, -0.12, 0.006));
+            let z = TOP + 0.006;
+            b.quad(
+                brick,
+                [
+                    f.at(a, -0.75, z),
+                    f.at(e, -0.75, z),
+                    f.at(e, -0.12, z),
+                    f.at(a, -0.12, z),
+                ],
+            );
         }
         b.quad(
             curb,
@@ -128,43 +215,25 @@ fn platform(b: &mut Builder, p: &Palette, f: &Place) {
                 f.at(e, 0.0, ze),
             ],
         );
-        let y = -WIDTH - 0.5;
         b.quad(
             curb,
             [
-                f.at(a, y, -0.3),
-                f.at(e, y, -0.3),
-                f.at(e, y, ze),
-                f.at(a, y, za),
+                f.at(a, ya, -0.3),
+                f.at(e, ye, -0.3),
+                f.at(e, ye, ze),
+                f.at(a, ya, za),
             ],
         );
     }
-    let y = -WIDTH - 0.5;
-    b.quad(
-        curb,
-        [
-            f.at(BEHIND, 0.0, -0.3),
-            f.at(BEHIND, y, -0.3),
-            f.at(BEHIND, y, 0.15),
-            f.at(BEHIND, 0.0, 0.15),
-        ],
-    );
-    b.quad(
-        curb,
-        [
-            f.at(AHEAD, y, -0.3),
-            f.at(AHEAD, 0.0, -0.3),
-            f.at(AHEAD, 0.0, 0.12),
-            f.at(AHEAD, y, 0.12),
-        ],
-    );
     // Red pad where riders may leave through the gap in the wall.
     let red = p.painted(rgb(0xa93a35));
+    let (a, e) = GAP;
+    let (a, e) = (f.behind + a, f.behind + e);
     let q = [
-        f.at(BEHIND + 4.6, -WIDTH - 0.45, 0.156),
-        f.at(BEHIND + 6.0, -WIDTH - 0.45, 0.156),
-        f.at(BEHIND + 6.0, -0.2, 0.156),
-        f.at(BEHIND + 4.6, -0.2, 0.156),
+        f.at(a, -f.width(a), 0.156),
+        f.at(e, -f.width(e), 0.156),
+        f.at(e, -0.2, 0.156),
+        f.at(a, -0.2, 0.156),
     ];
     b.quad(red, q);
 }
@@ -173,82 +242,67 @@ fn platform(b: &mut Builder, p: &Palette, f: &Place) {
 fn barrier(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     let wall = Skin::new(Surface::ConcreteWall.into(), WALL);
     let groove = p.painted(rgb(0x7d827e));
-    let y = -WIDTH;
     let mut piece = |x0: f32, x1: f32, h0: f32, h1: f32| {
         // Faces cars, and then riders, the top, and the ends.
-        let (out, inn) = (y - 0.34, y - 0.08);
-        let q = |yy: f32, lean: f32| {
+        let (y0, y1) = (f.wall(x0), f.wall(x1));
+        let q = |d: f32, lean: f32| {
             [
-                f.at(x0, yy + lean, 0.0),
-                f.at(x1, yy + lean, 0.0),
-                f.at(x1, yy, h1),
-                f.at(x0, yy, h0),
+                f.at(x0, y0 + d + lean, 0.0),
+                f.at(x1, y1 + d + lean, 0.0),
+                f.at(x1, y1 + d, h1),
+                f.at(x0, y0 + d, h0),
             ]
         };
-        b.quad(wall, q(out, -0.1));
-        let r = q(inn, 0.0);
+        const HALF: f32 = 0.13;
+        const LEAN: f32 = -0.1;
+        let (o, r) = (q(-HALF, LEAN), q(HALF, 0.0));
+        b.quad(wall, o);
         b.quad(wall, [r[1], r[0], r[3], r[2]]);
-        b.quad(
-            wall,
-            [
-                f.at(x0, out, h0),
-                f.at(x1, out, h1),
-                f.at(x1, inn, h1),
-                f.at(x0, inn, h0),
-            ],
-        );
-        b.quad(
-            wall,
-            [
-                f.at(x0, inn, 0.0),
-                f.at(x0, out - 0.1, 0.0),
-                f.at(x0, out, h0),
-                f.at(x0, inn, h0),
-            ],
-        );
-        b.quad(
-            wall,
-            [
-                f.at(x1, out - 0.1, 0.0),
-                f.at(x1, inn, 0.0),
-                f.at(x1, inn, h1),
-                f.at(x1, out, h1),
-            ],
-        );
+        b.quad(wall, [o[3], o[2], r[2], r[3]]);
+        b.quad(wall, [r[0], o[0], o[3], r[3]]);
+        b.quad(wall, [o[1], r[1], r[2], o[2]]);
         if fine {
             for i in 0..4 {
                 let v = 0.42 + i as f32 * 0.14;
                 if v + 0.05 > h0.min(h1) {
                     break;
                 }
-                let yy = |v: f32| out - 0.1 * (1.0 - v / h0) - 0.004;
+                let on = |x: f32, v: f32| {
+                    let k = (x - x0) / (x1 - x0);
+                    let y = y0 + (y1 - y0) * k - HALF + LEAN * (1.0 - v / h0) - 0.004;
+                    f.at(x, y, v)
+                };
                 b.quad(
                     groove,
                     [
-                        f.at(x0 + 0.1, yy(v), v),
-                        f.at(x1 - 0.1, yy(v), v),
-                        f.at(x1 - 0.1, yy(v + 0.035), v + 0.035),
-                        f.at(x0 + 0.1, yy(v + 0.035), v + 0.035),
+                        on(x0 + 0.1, v),
+                        on(x1 - 0.1, v),
+                        on(x1 - 0.1, v + 0.035),
+                        on(x0 + 0.1, v + 0.035),
                     ],
                 );
             }
         }
     };
-    piece(BEHIND + 1.5, BEHIND + 4.6, 1.05, 0.95);
-    piece(BEHIND + 6.0, BEHIND + 13.0, 0.9, 1.05);
-    let mut x = BEHIND + 13.0;
-    while x < AHEAD - 5.0 {
-        piece(x, x + 3.0, 1.05, 1.05);
-        x += 3.0;
+    let start = f.behind + 4.2;
+    piece(start, f.behind + GAP.0, 1.05, 0.95);
+    piece(f.behind + GAP.1, f.behind + TAPER, 0.9, 1.0);
+    piece(f.behind + TAPER, f.behind + 13.0, 1.0, 1.05);
+    let (from, to) = (f.behind + 13.0, AHEAD - TAPER);
+    let n = ((to - from) / 3.0).round().max(1.0);
+    for i in 0..n as usize {
+        let at = |i: f32| from + (to - from) * i / n;
+        piece(at(i as f32), at(i as f32 + 1.0), 1.05, 1.05);
     }
-    piece(AHEAD - 5.0, AHEAD - 1.0, 1.05, 0.55);
+    piece(to, AHEAD - 7.0, 1.05, 1.05);
+    piece(AHEAD - 7.0, AHEAD - 4.5, 1.05, 0.55);
     // Rounded nose.
     let n = if fine { 10 } else { 4 };
-    let c = Vec2::new(BEHIND + 1.5, -WIDTH / 2.0 - 0.2);
+    let c = Vec2::new(start, (f.wall(start) - 0.33) / 2.0);
     let nose = |i: usize, z: f32| {
         let a = PI / 2.0 + PI * i as f32 / n as f32;
-        let r = WIDTH / 2.0 - 0.1;
-        f.at(c.x + a.cos() * 1.1, c.y + a.sin() * r, z)
+        let r = (f.wall(start) + 0.07).abs() / 2.0;
+        f.at(c.x + a.cos() * r, c.y + a.sin() * r, z)
     };
     for i in 0..n {
         b.quad(
@@ -274,13 +328,15 @@ fn barrier(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     }
     // White pipe rail on the wall at both ends, and glass fins between.
     let white = p.painted(rgb(0xeceeed));
-    let yy = y - 0.2;
     let sides = if fine { 14 } else { 6 };
-    for (a, z) in [(BEHIND + 6.6, BEHIND + 15.5), (1.5, AHEAD - 3.0)] {
+    for (a, z) in [
+        (f.behind + TAPER, f.behind + 15.5),
+        (AHEAD - TAPER, AHEAD - 5.0),
+    ] {
         b.tube(
             white,
-            f.at(a, yy, 1.22),
-            f.at(z, yy, 1.22),
+            f.at(a, f.wall(a), 1.22),
+            f.at(z, f.wall(z), 1.22),
             0.13,
             0.13,
             sides,
@@ -291,8 +347,8 @@ fn barrier(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
             while x < z {
                 b.tube(
                     p.steel,
-                    f.at(x, yy, 1.0),
-                    f.at(x, yy, 1.12),
+                    f.at(x, f.wall(x), 1.0),
+                    f.at(x, f.wall(x), 1.12),
                     0.025,
                     0.025,
                     6,
@@ -302,8 +358,9 @@ fn barrier(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
             }
         }
     }
-    let mut x = BEHIND + 16.0;
-    while x < 0.8 {
+    let mut x = f.behind + 16.0;
+    while x < AHEAD - TAPER {
+        let yy = f.wall(x);
         b.bar(
             white,
             &f.lane(x, yy, 0.0),
@@ -340,7 +397,8 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     let on = |t: f32| {
         let a = PI * t;
         let x = (x0 + x1) / 2.0 + (x0 - x1) / 2.0 * a.cos();
-        f.at(x, -0.95 - 2.0 * t, TOP + 6.6 * a.sin().powf(0.85))
+        let y = (-0.95 - 2.0 * t).max(0.3 - f.width(x));
+        f.at(x, y, TOP + 6.6 * a.sin().powf(0.85))
     };
     let path: Vec<Vec3> = (0..=n).map(|i| on(i as f32 / n as f32)).collect();
     b.pipe(white, &path, 0.27, sides);
@@ -370,7 +428,7 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     let bays = 9;
     let step = (r1 - r0) / bays as f32;
     let mut rng = Rng::new(f.o.x.to_bits() as u64);
-    let glass = [0xe0662a, 0xc23b2c, 0xf0a63c, 0x2f8f8a, 0xd9d6c8, 0x8d9a94];
+    let glass = [0xe0862a, 0xd8742a, 0xf0a63c, 0xe99a3a, 0xc8562c, 0xd9d6c8];
     for i in 0..=bays {
         let x = r0 + step * i as f32;
         b.pipe(
@@ -400,15 +458,30 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
                 );
                 let (ka, kb) = (l as f32 / k as f32, (l + 1) as f32 / k as f32);
                 let tint = rgb(if fine { rng.pick(&glass) } else { 0xc4683f });
+                // Panes stand clear of the deck, and past its edge.
+                let wide = |k: f32| k * 1.12 - 0.1;
                 let q = [
-                    along(xb, ka, 0.12),
-                    along(xa, ka, 0.12),
-                    along(xa, kb, 0.12),
-                    along(xb, kb, 0.12),
+                    along(xb, wide(ka), 0.34),
+                    along(xa, wide(ka), 0.34),
+                    along(xa, wide(kb), 0.34),
+                    along(xb, wide(kb), 0.34),
                 ];
+                let [q0, q1, q2, q3] = q;
+                b.quad(Skin::new(p.frosted, tint), [q1, q0, q3, q2]);
                 b.quad(Skin::new(p.frosted, tint), q);
             }
         }
+        let deck = |z| {
+            [
+                along(x + step, 0.0, z),
+                along(x, 0.0, z),
+                along(x, 1.0, z),
+                along(x + step, 1.0, z),
+            ]
+        };
+        b.quad(white, deck(0.06));
+        let [d0, d1, d2, d3] = deck(0.03);
+        b.quad(white, [d1, d0, d3, d2]);
         let lamp = p.lamp(Lamp::Ceiling);
         let c = |dx: f32, k: f32| along(x + step / 2.0 + dx, k, -0.06);
         b.quad(
@@ -423,7 +496,7 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     for x in [r0 - 1.5, (r0 + r1) / 2.0, r1 + 1.5] {
         b.tube(
             white,
-            f.at(x, -WIDTH + 0.15, TOP),
+            f.at(x, f.wall(x) + 0.2, TOP),
             along(x, 0.93, -0.1),
             0.08,
             0.07,
@@ -444,7 +517,7 @@ fn arch(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
 /// Tilted panel on a white pole with a lamp.
 fn blade(b: &mut Builder, p: &Palette, f: &Place, x: f32, name: &str, fine: bool) {
     let white = p.painted(rgb(0xeceeed));
-    let y = -WIDTH + 0.12;
+    let y = f.wall(x);
     let g = f.oncoming(x, y, 0.0);
     b.bar(white, &g, -0.06, 0.06, 0.1, 5.6, -0.1, 0.1, skip::BOTTOM);
     // Lamp arm that tapers toward the lane.
@@ -506,10 +579,10 @@ fn blade(b: &mut Builder, p: &Palette, f: &Place, x: f32, name: &str, fine: bool
         }
         let h = g.moved((u0 + u1) / 2.0, v0, 0.053);
         lynx(b, p, &h.moved(0.0, 1.22, 0.0), 0.66);
-        let t = Text::new(Font::Sans, 0.2, NAVY);
-        let w = p.label_within(b, &h.moved(-0.34, 0.9, 0.0), "LYN", &t, 0.46);
-        let t = Text::new(Font::Sans, 0.2, ORANGE);
-        p.label_within(b, &h.moved(-0.33 + w, 0.9, 0.0), "X", &t, 0.2);
+        let t = Text::new(Font::Sans, 0.21, NAVY).align(Align::Left);
+        let w = p.label_within(b, &h.moved(-0.35, 0.9, 0.0), "LYN", &t, 0.5);
+        let t = Text { color: ORANGE, ..t };
+        p.label_within(b, &h.moved(-0.34 + w, 0.9, 0.0), "X", &t, 0.22);
         b.rect(p.sheeted(ORANGE), &h, -0.34, 0.02, 0.8, 0.815, 0.0);
         b.rect(p.sheeted(rgb(0x2f8f9a)), &h, 0.02, 0.34, 0.8, 0.815, 0.0);
         let t = Text::new(Font::Sans, 0.095, NAVY).align(Align::Center);
@@ -583,14 +656,14 @@ fn lynx(b: &mut Builder, p: &Palette, f: &Frame, w: f32) {
 fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, fine: bool) {
     let orange = p.painted(rgb(0xd9631f));
     for x in [-13.5, -10.8] {
-        let g = f.lane(x, -WIDTH + 0.45, TOP);
+        let g = f.lane(x, f.wall(x) + 0.5, TOP);
         b.bar(orange, &g, -0.95, 0.95, 0.38, 0.47, -0.05, 0.42, 0);
         for u in [-0.95f32, -0.02, 0.91] {
             b.bar(orange, &g, u, u + 0.04, 0.0, 0.38, -0.05, 0.42, skip::CAPS);
         }
     }
     // Help column with a blue light.
-    let g = f.oncoming(-0.2, -WIDTH + 0.45, TOP);
+    let g = f.oncoming(-0.2, f.wall(-0.2) + 0.45, TOP);
     b.bar(
         p.painted(DARK),
         &g,
@@ -604,7 +677,7 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
     );
     b.sphere(p.lamp(Lamp::PanelBlue), g.at(0.0, 2.42, 0.0), 0.09, 10);
     // Cabinet at the end away from the crosswalk, and a trash can.
-    let c = f.oncoming(BEHIND + 7.4, -1.9, 0.15);
+    let c = f.oncoming(f.behind + 9.4, -1.55, 0.18);
     b.bar(
         p.steel,
         &c,
@@ -629,15 +702,15 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
     );
     b.tube(
         p.steel,
-        f.at(0.6, -WIDTH + 0.5, TOP),
-        f.at(0.6, -WIDTH + 0.5, TOP + 0.95),
+        f.at(0.6, f.wall(0.6) + 0.5, TOP),
+        f.at(0.6, f.wall(0.6) + 0.5, TOP + 0.95),
         0.26,
         0.26,
         14,
         true,
     );
     // Keep-right sign over a striped marker on the nose.
-    let n = f.oncoming(BEHIND + 1.0, -WIDTH / 2.0 - 0.2, 1.0);
+    let n = f.oncoming(f.behind + 4.0, -0.7, 1.0);
     b.tube(
         galvanized(),
         n.at(0.0, 0.0, 0.0),
@@ -705,7 +778,7 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
         p.label(b, &v, "EMERGENCY", &t);
     }
     // The name reads down a panel beside the arch.
-    let q = f.oncoming(-22.8, -WIDTH + 0.1, TOP);
+    let q = f.oncoming(-22.8, f.wall(-22.8) + 0.35, TOP);
     b.bar(p.painted(PANEL), &q, -0.2, 0.2, 0.7, 3.4, -0.04, 0.04, 0);
     for g in [q, q.flipped()] {
         let v = Frame {
@@ -733,7 +806,7 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
         );
     }
     // Map case on the wall.
-    let m = f.lane(-17.0, -WIDTH + 0.02, TOP);
+    let m = f.lane(-17.0, f.wall(-17.0) + 0.17, TOP);
     b.bar(
         p.painted(PANEL),
         &m,

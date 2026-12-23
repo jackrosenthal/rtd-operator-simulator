@@ -309,10 +309,44 @@ pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
             Item::ShelterVault(arterial.then_some(ad))
         }
     };
+    place(s, item, at, heading, 2.6);
+}
+
+/// Shelters which maps and scans show as small buildings.
+pub(super) fn mapped(s: &mut Site) {
+    let tile = s.input.tile;
+    for b in &tile.buildings {
+        let Some((c, axis, half)) = super::shelter(tile, b) else {
+            continue;
+        };
+        let known = tile.props.iter().any(|p| {
+            matches!(p.kind, PropKind::BusShelter)
+                && Vec2::new(p.pos[0], p.pos[1]).distance(c) < 14.0
+        });
+        if known {
+            continue;
+        }
+        let mut n = axis.perp();
+        if let Some(h) = s.streets.front(c, 40.0) {
+            n *= (h.point - c).dot(n).signum();
+        }
+        let at = c.extend(s.ground(c, b.base));
+        let heading = n.y.atan2(n.x);
+        if half.x > 3.6 {
+            let ad = Rng::at(c.x, c.y).below(4) as u8;
+            place(s, Item::ShelterLong(ad), at, heading, 5.6);
+        } else {
+            shelter(s, at, heading);
+        }
+    }
+}
+
+/// A shelter with a trash can `beside` its middle.
+fn place(s: &mut Site, item: Item, at: Vec3, heading: f32, beside: f32) {
     let i = s.add(item, at, heading);
     s.out.lamps.push(i);
     let f = Frame::facing(at, heading);
-    let can = f.at(-2.6, 0.0, 0.1);
+    let can = f.at(-beside, 0.0, 0.1);
     let g = can.truncate();
     s.add(Item::TrashCan, g.extend(s.ground(g, at.z)), heading);
 }

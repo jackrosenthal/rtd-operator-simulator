@@ -2,7 +2,7 @@
 
 use std::f32::consts::PI;
 
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb, skip};
@@ -707,6 +707,123 @@ pub(super) fn orange(b: &mut Builder, p: &Palette, fine: bool) {
         0.05,
         0.0,
     );
+}
+
+/// Shelter of the old 15L stations, 9 m long.  The pylon stands at the end
+/// that approaching drivers see first.
+pub(super) fn long(b: &mut Builder, p: &Palette, ad: u8, fine: bool) {
+    let f = Frame::facing(Vec3::new(-0.8, 0.0, 0.0), 0.0);
+    let steel = p.painted(rgb(0xb9bdc0));
+    let gray = p.painted(rgb(0x7d8488));
+    let glass = Skin::new(p.frosted, rgb(0xe6eef0));
+    let half = 4.4;
+    // The roof rises toward the curb.
+    let (back, front) = (Vec2::new(-0.25, 2.65), Vec2::new(1.75, 3.25));
+    let roof = |u: f32, t: f32, lift: f32| {
+        let q = back.lerp(front, t);
+        f.at(u, q.y + lift, q.x)
+    };
+    for q in [
+        [(-half, 0.0), (half, 0.0), (half, 1.0), (-half, 1.0)],
+        [(half, 0.0), (-half, 0.0), (-half, 1.0), (half, 1.0)],
+    ] {
+        b.quad(glass, q.map(|(u, t)| roof(u, t, 0.06)));
+    }
+    let bays = 4;
+    for i in 0..=bays {
+        let u = -half + 2.0 * half * i as f32 / bays as f32;
+        let u = u.clamp(-half + 0.05, half - 0.05);
+        for (d, top) in [(0.0, 2.7), (1.15, 3.05)] {
+            let deep = d - 0.05;
+            b.bar(
+                steel,
+                &f,
+                u - 0.05,
+                u + 0.05,
+                0.0,
+                top,
+                deep,
+                d + 0.05,
+                skip::CAPS,
+            );
+        }
+        b.tube(
+            steel,
+            roof(u, 0.0, 0.0),
+            roof(u, 1.0, 0.0),
+            0.05,
+            0.05,
+            4,
+            true,
+        );
+    }
+    if fine {
+        for t in [0.0, 0.33, 0.67, 1.0] {
+            b.tube(
+                steel,
+                roof(-half, t, 0.02),
+                roof(half, t, 0.02),
+                0.03,
+                0.03,
+                4,
+                true,
+            );
+        }
+    }
+    // Glass behind the benches, with a band of dots.
+    for i in [0, 1, 3] {
+        let u = -half + 2.0 * half * i as f32 / bays as f32;
+        let (a, z) = (u + 0.12, u + 2.0 * half / bays as f32 - 0.12);
+        b.rect(p.clear, &f, a, z, 0.2, 2.35, 0.0);
+        for v in [0.2, 2.35] {
+            b.bar(steel, &f, a, z, v - 0.03, v + 0.03, -0.03, 0.03, 0);
+        }
+        b.rect(glass, &f, a, z, 1.0, 1.7, 0.012);
+        b.rect(glass, &f.flipped(), -z, -a, 1.0, 1.7, 0.012);
+    }
+    let bench = p.painted(rgb(0x5a2620));
+    for u in [-2.6, 2.6] {
+        seat(b, bench, &f.moved(u, 0.0, 0.12), 0.85, true);
+    }
+    let end = Frame {
+        o: f.at(-half - 0.32, 0.0, 0.75),
+        r: f.n,
+        up: f.up,
+        n: -f.r,
+    };
+    b.bar(gray, &end, -0.68, 0.68, 0.12, 2.3, -0.2, 0.2, 0);
+    b.bar(
+        p.painted(rgb(0x1467b8)),
+        &end,
+        -0.68,
+        0.68,
+        2.3,
+        3.7,
+        -0.2,
+        0.2,
+        0,
+    );
+    for (g, k) in [(end, 0), (end.flipped(), 1)] {
+        poster(
+            b,
+            p,
+            &g.moved(0.0, 0.42, 0.205),
+            [1.0, 1.6],
+            (ad + k) as usize,
+            fine,
+        );
+    }
+    for u in [-1.4, 1.4] {
+        b.rect(
+            p.lamp(Lamp::Ceiling),
+            &f.shelf(u, 2.72, 0.5),
+            -0.6,
+            0.6,
+            -0.05,
+            0.05,
+            0.0,
+        );
+    }
 }
 
 /// Canopy of the US 36 stations: maroon fins that hold a cantilevered roof.

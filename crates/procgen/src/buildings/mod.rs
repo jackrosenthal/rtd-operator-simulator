@@ -190,6 +190,9 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     }
     let mut rng = l.rng(7);
     match l.kind() {
+        House if l.on_street("Colfax") && l.on_main_street() && h < 6.8 && l.area > 90.0 => {
+            commercial::small_shop(c, b, l, d);
+        }
         House => homes::house(c, b, l, d),
         Garage => homes::garage(c, b, l, d),
         Shelter => commercial::canopy(c, b, l, d),
@@ -206,6 +209,18 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         Hospital => commercial::suburban_office(c, b, l, d),
         Hotel if h < 10.5 && l.on_street("Colfax") => industrial::motel(c, b, l, d),
         Hotel => commercial::tower(c, b, l, d),
+        // Surveys tag many shops for the offices or the homes upstairs.
+        Apartments | Office
+            if l.on_main_street()
+                && l.area < 1500.0
+                && (h < 6.8 || h < 11.0 && rng.chance(0.5)) =>
+        {
+            if h > 6.8 {
+                commercial::old_brick(c, b, l, d);
+            } else {
+                commercial::small_shop(c, b, l, d);
+            }
+        }
         Apartments => match l.district {
             _ if h > 22.0 => commercial::tower(c, b, l, d),
             District::CapitolHill | District::Prewar => match rng.below(10) {
