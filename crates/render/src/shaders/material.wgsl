@@ -445,6 +445,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         case KIND_FOLIAGE: {
             s.model = MODEL_FOLIAGE;
             s.param = m.params.x;
+            // Fabric and milky glass show no leaves.
+            if m.maps.x == NONE { break; }
             s.albedo *= 0.8 + 0.4 * hash11(floor(inst.seed * 97.0) + 0.5);
             // Boughs differ in age, light, and thickness.
             let bough = tile_noise(v.object / 9.0 + inst.seed);
