@@ -9,7 +9,7 @@ use rtd_world::{RoadPath, Turn};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::geom::Line;
-use crate::streets::{Cut, Hub, Link, Next, Road, Street, Streets};
+use crate::streets::{Cut, Hub, Link, Move, Next, Road, Street, Streets};
 
 /// An intersection on a course.  Distances are course meters.
 #[derive(Clone, Debug)]
@@ -439,6 +439,29 @@ fn appeal(h: &Hub, m: usize) -> f64 {
     class * same * turn
 }
 
+/// How many drivers want to go where a lane leads at the next intersection,
+/// for a comparison with the lanes beside.
+fn demand(streets: &mut Streets, road: Road, lane: u8, hops: u8) -> Option<f64> {
+    let s = streets.street(road)?;
+    match s.next {
+        Next::End => None,
+        Next::Road(next) => {
+            let hops = hops.checked_sub(1)?;
+            let on = s.onward.iter().filter(|l| l.from == lane);
+            on.map(|l| demand(streets, next, l.to, hops)).sum()
+        }
+        Next::Hub(j, arm) => {
+            let hub = streets.hub(j);
+            let moves = hub.moves.iter().enumerate().filter(|(_, m)| m.from == arm);
+            let share = |(m, mv): (usize, &Move)| {
+                let from = mv.links.iter().filter(|l| l.from == lane).count();
+                appeal(&hub, m) * from as f64 / mv.links.len().max(1) as f64
+            };
+            Some(moves.map(share).sum())
+        }
+    }
+}
+
 impl Course {
     /// Adds the next lane, or the way through the next intersection.
     pub fn extend(&mut self, streets: &mut Streets, choice: &Choice) -> Extension {
@@ -475,12 +498,30 @@ impl Course {
                 if options.is_empty() {
                     return Extension::End;
                 }
-                // Most traffic keeps to the first lane; the rest opens a turn
-                // lane.
-                let i = if options.len() == 1 || choice.roll < 0.65 {
-                    options[0]
+                let i = if let [only] = options[..] {
+                    only
                 } else {
-                    options[1 + ((choice.roll - 0.65) / 0.35 * (options.len() - 1) as f64) as usize]
+                    // Turn lanes open here.
+                    let Next::Road(next) = street.next else {
+                        return Extension::End;
+                    };
+                    let shares: Option<Vec<f64>> = options
+                        .iter()
+                        .map(|&i| demand(streets, next, street.onward[i].to, 4))
+                        .collect();
+                    let shares = shares.filter(|s| s.iter().sum::<f64>() > 0.0);
+                    let shares = shares.unwrap_or_else(|| {
+                        let rest = 0.35 / (options.len() - 1) as f64;
+                        (0..options.len())
+                            .map(|k| if k == 0 { 0.65 } else { rest })
+                            .collect()
+                    });
+                    let mut left = choice.roll * shares.iter().sum::<f64>();
+                    let pick = shares.iter().position(|s| {
+                        left -= s;
+                        left <= 0.0
+                    });
+                    options[pick.unwrap_or(0)]
                 };
                 let leave = street.onward[i].leave;
                 self.shorten(leave);
