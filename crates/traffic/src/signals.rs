@@ -318,6 +318,20 @@ impl Plan {
             }
         }
         plan.assign_walks(hub);
+        // Where traffic of every phase uses an arm, people cross alone.
+        let alone: Vec<u8> = (0..hub.arms.len())
+            .filter(|&k| hub.arms[k].crosswalk.is_some() && plan.walk_in[k].is_none())
+            .map(|k| k as u8)
+            .collect();
+        if !alone.is_empty() && !plan.stages.is_empty() {
+            let ix = plan.add(vec![], vec![]);
+            for &k in &alone {
+                plan.walk_in[k as usize] = Some(ix);
+            }
+            plan.phases[ix as usize].walks = alone;
+            plan.stages.push(Stage([Some(ix), None]));
+            weights.push(0.0);
+        }
         plan.time(hub, &weights, period, central);
         plan
     }
@@ -428,7 +442,7 @@ impl Plan {
                     .map(|(a, b)| a.distance(b))
                     .fold(0.0, f64::max);
                 phase.clearance = (crossing / WALK_SPEED).ceil();
-                phase.lead = if central && !phase.walks.is_empty() {
+                phase.lead = if central && !phase.walks.is_empty() && !all.is_empty() {
                     3.0
                 } else {
                     0.0
@@ -934,6 +948,7 @@ mod tests {
         let mut streets = Streets::new(graph.into());
         let mut rng = rand_pcg::Pcg32::seed_from_u64(1);
         let mut greens = 0;
+        let mut barred = vec![];
         let mut bad = std::collections::BTreeSet::new();
         for j in signals {
             let hub = streets.hub(j);
@@ -950,6 +965,21 @@ mod tests {
                 if plan.flash {
                     continue;
                 }
+                let mut c = Controller::new(&plan, 40_000.0);
+                let mut walked = vec![false; hub.arms.len()];
+                let all = Demand {
+                    calls: vec![true; plan.phases.len()],
+                    buttons: vec![true; hub.arms.len()],
+                    ..Demand::default()
+                };
+                for tick in 0..3000 {
+                    c.step(&plan, 40_000.0 + tick as f64 * 0.1, &all);
+                    for (k, w) in walked.iter_mut().enumerate() {
+                        *w |= c.walk(&plan, k) == WalkSign::Walk;
+                    }
+                }
+                let crosses = |k: &usize| hub.arms[*k].crosswalk.is_some() && !walked[*k];
+                barred.extend((0..walked.len()).filter(crosses).map(|k| (j, k)));
                 let mut c = Controller::new(&plan, 40_000.0);
                 // When each move last had the right of way.
                 let mut ended = vec![f64::NEG_INFINITY; n];
@@ -997,5 +1027,6 @@ mod tests {
         }
         assert!(greens > 0);
         assert!(bad.is_empty(), "{} conflicts", bad.len());
+        assert!(barred.is_empty(), "no walk signs: {barred:?}");
     }
 }
