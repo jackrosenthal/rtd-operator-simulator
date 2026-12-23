@@ -250,7 +250,7 @@ fn letters(b: &mut Builder, p: &Palette, line: &[Vec2], z: f32, from: f32, text:
         let glyph = c.to_string();
         let w = p.text_width(Font::Sans, size, &glyph);
         let mut at = pen + w / 2.0;
-        pen += w + 0.1 * size;
+        pen += w + 0.2 * size;
         for s in line.windows(2) {
             let len = s[0].distance(s[1]);
             if at > len {
