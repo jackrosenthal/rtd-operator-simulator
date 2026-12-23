@@ -235,8 +235,14 @@ impl Rig {
             }
             Mode::Follow => {
                 let heading = self.heading.unwrap_or_else(|| subject.heading());
-                let around = heading + std::f64::consts::PI + f64::from(self.orbit.0);
-                let (lift, reach) = (f64::from(self.orbit.1), f64::from(self.orbit.2));
+                // Cars would hide the first one from straight behind.
+                let (aside, up) = if crate::sim::is_rail(subject.spec.class) {
+                    (0.55, 0.1)
+                } else {
+                    (0.0, 0.0)
+                };
+                let around = heading + std::f64::consts::PI + f64::from(self.orbit.0) + aside;
+                let (lift, reach) = (f64::from(self.orbit.1) + up, f64::from(self.orbit.2));
                 let length = f64::from(subject.spec.length.min(18.0));
                 let middle = subject.position - subject.orientation * DVec3::X * length * 0.45
                     + DVec3::Z * 1.9;

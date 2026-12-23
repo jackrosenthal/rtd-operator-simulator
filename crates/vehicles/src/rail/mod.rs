@@ -45,6 +45,14 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
     m
 }
 
+/// Cars of a type with equal variants have equal models.
+pub fn variant(spec: &VehicleSpec, number: u32) -> u32 {
+    match spec.class {
+        VehicleClass::CommuterRail => u32::from(emu::collects(number)),
+        _ => lrv::variant(number),
+    }
+}
+
 /// Lowers the detail of the near level for parts which are small, or show
 /// only through windows.
 fn plain(b: &mut Builder) {

@@ -11,6 +11,7 @@ use rtd_render::{
 use rtd_vehicles::{Animator, Control, Identity, Placed, Pose, Signals};
 
 use super::bodies::{self, Body};
+use super::consist::Car;
 use super::displays::Shown;
 use super::shop::Product;
 use crate::devices::{Devices, Screen};
@@ -24,10 +25,52 @@ pub struct Modeled {
     pub signals: Signals,
     pose: Pose,
     shown: Shown,
+    /// Cars behind the first.
+    trailers: Vec<Trailer>,
+}
+
+struct Trailer {
+    car: Car,
+    product: Arc<Product>,
+    placed: Placed,
+    animator: Animator,
+    signals: Signals,
+    shown: Shown,
+}
+
+impl Trailer {
+    fn new(
+        product: Arc<Product>,
+        who: &Identity,
+        car: Car,
+        up: &Uploader,
+        scene: &mut Scene,
+    ) -> Self {
+        let home = Transform::default();
+        Self {
+            car,
+            placed: Placed::new(&product.model, &product.uploaded, up, scene, home, 0, who),
+            animator: Animator::new(&product.model),
+            signals: Signals::default(),
+            shown: Shown::default(),
+            product,
+        }
+    }
 }
 
 impl Modeled {
-    pub fn new(product: Arc<Product>, who: &Identity, up: &Uploader, scene: &mut Scene) -> Self {
+    /// Takes one product and identity per car, front first.
+    pub fn new(
+        cars: Vec<(Arc<Product>, Identity)>,
+        up: &Uploader,
+        scene: &mut Scene,
+    ) -> Option<Self> {
+        let count = cars.len();
+        let mut cars = cars.into_iter().enumerate();
+        let (_, (product, who)) = cars.next()?;
+        let trailers = cars
+            .map(|(index, (p, who))| Trailer::new(p, &who, Car { index, count }, up, scene))
+            .collect();
         let model = &product.model;
         let placed = Placed::new(
             model,
@@ -36,16 +79,17 @@ impl Modeled {
             scene,
             Transform::default(),
             0,
-            who,
+            &who,
         );
-        Self {
+        Some(Self {
+            trailers,
             animator: Animator::new(model),
             placed,
             signals: Signals::default(),
             pose: Pose::default(),
             shown: Shown::default(),
             product,
-        }
+        })
     }
 
     pub fn update(
@@ -59,17 +103,35 @@ impl Modeled {
     ) {
         let model = &self.product.model;
         self.signals.stop_requested = sim.riders.cabin(PLAYER).is_some_and(|c| c.stop_requested);
+        let count = self.trailers.len() + 1;
+        Car { index: 0, count }.equip(&sim.spec, &mut self.signals);
         self.pose =
             self.animator
                 .update(model, sim.player.lead(), &sim.controls, &self.signals, dt);
-        let (p, q) = sim.poses(f)[0];
+        let poses = sim.poses(f);
+        let (p, q) = poses[0];
         self.placed
             .update(scene, Transform::new(p, q.as_quat()), &self.pose);
         scene.windshield = rtd_render::Windshield {
             size: model.windshield,
             wipers: self.pose.wipers,
         };
-        self.shown.update(devices, &self.placed, up);
+        self.shown.update(scene, devices, &self.placed, up);
+        for t in &mut self.trailers {
+            let (Some(state), Some(&(p, q))) =
+                (sim.player.states().get(t.car.index), poses.get(t.car.index))
+            else {
+                continue;
+            };
+            t.car.equip(&sim.spec, &mut t.signals);
+            t.signals.stop_requested = self.signals.stop_requested;
+            let state = t.car.state(&sim.spec, state);
+            let pose = t
+                .animator
+                .update(&t.product.model, &state, &sim.controls, &t.signals, dt);
+            t.placed.update(scene, t.car.place(&sim.spec, p, q), &pose);
+            t.shown.update(scene, devices, &t.placed, up);
+        }
     }
 
     pub fn eye(&self) -> Vec3 {
@@ -124,6 +186,9 @@ impl Modeled {
 
     pub fn remove(self, scene: &mut Scene, up: &Uploader) {
         self.placed.remove(scene, up);
+        for t in self.trailers {
+            t.placed.remove(scene, up);
+        }
         scene.views.clear();
     }
 }

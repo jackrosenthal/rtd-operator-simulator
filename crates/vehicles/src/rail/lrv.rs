@@ -144,6 +144,18 @@ fn shell() -> Shell {
     }
 }
 
+/// Which cars have the newer blue vinyl is a guess: photos show both.
+fn blue(number: u32) -> bool {
+    Order::of(number) == Order::Facing && number % 3 == 1
+}
+
+pub fn variant(number: u32) -> u32 {
+    match Order::of(number) {
+        Order::Facing => u32::from(blue(number)),
+        Order::Rows => 2,
+    }
+}
+
 pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
     let kind = if spec.id == "siemens-sd100" {
         Type::Sd100
@@ -151,8 +163,7 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
         Type::Sd160
     };
     let order = Order::of(number);
-    // Which cars have the newer blue vinyl is a guess: photos show both.
-    let blue = order == Order::Facing && number % 3 == 1;
+    let blue = blue(number);
     let shell = shell();
     let mut turned = shell.clone();
     turned.hull.turned = Some(spec.length);

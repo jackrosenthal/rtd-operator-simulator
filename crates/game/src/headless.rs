@@ -404,12 +404,14 @@ pub fn autopilot(
         departures.last().copied().unwrap_or(0.0)
     );
     println!(
-        "Smoothness: brake {:.2}, start {:.2}, side {:.2} m/s²; jerk {:.2} RMS, {:.1} peak m/s³",
+        "Smoothness: brake {:.2}, start {:.2}, side {:.2} m/s²; jerk {:.2} RMS, {:.1} peak m/s³; \
+         {} harsh events",
         r.hardest_brake,
         r.hardest_start,
         r.hardest_turn,
         r.jerk(),
-        r.worst_jerk
+        r.worst_jerk,
+        sim.harsh
     );
     let mean = |v: &[f64]| {
         let v: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();

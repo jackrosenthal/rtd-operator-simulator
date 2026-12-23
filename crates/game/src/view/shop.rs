@@ -5,18 +5,25 @@ use std::sync::Arc;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use rtd_core::vehicle::VehicleSpec;
 use rtd_render::Uploader;
-use rtd_vehicles::bus::{self, Detail};
-use rtd_vehicles::{Identity, Scheme, Uploaded, VehicleModel};
+use rtd_vehicles::bus::Detail;
+use rtd_vehicles::{Identity, Scheme, Uploaded, VehicleModel, rail};
 use rustc_hash::FxHashMap;
 
 /// Width of a livery in pixels, for the player's vehicle and for others.
 const PAINT: [u32; 2] = [4096, 1024];
 
-/// Whether [`bus::build`] knows the type.
+/// Whether the type has a livery to wear.
 pub fn modeled(spec: &VehicleSpec) -> bool {
-    ["gillig", "mci", "newflyer"]
-        .iter()
-        .any(|maker| spec.id.starts_with(maker))
+    Scheme::of(&spec.id, &Identity::first(spec)).is_some()
+}
+
+/// Selects among the models of a type.
+fn variant(spec: &VehicleSpec, number: u32) -> u32 {
+    if crate::sim::is_rail(spec.class) {
+        rail::variant(spec, number)
+    } else {
+        0
+    }
 }
 
 /// A vehicle type in the livery of one or more vehicles.
@@ -106,38 +113,38 @@ impl Shop {
 }
 
 type Plain = (Arc<VehicleModel>, Arc<Uploaded>);
+/// Type, variant, and whether the player drives.
+type Kind = (String, u32, bool);
 
 /// What the worker keeps: bare types, and the liveries painted so far.
 #[derive(Default)]
 struct Bench {
-    plain: FxHashMap<(String, bool), Plain>,
-    painted: Vec<(String, bool, Scheme, Arc<Product>)>,
+    plain: FxHashMap<Kind, Plain>,
+    painted: Vec<(Kind, Scheme, Arc<Product>)>,
 }
 
 impl Bench {
     fn build(&mut self, up: &Uploader, o: &Order) -> Arc<Product> {
         let scheme = Scheme::of(&o.spec.id, &o.who);
         let player = o.key.player;
+        let kind = (o.spec.id.clone(), variant(&o.spec, o.who.number), player);
         let known = self
             .painted
             .iter()
-            .find(|(id, p, s, _)| *id == o.spec.id && *p == player && Some(s) == scheme.as_ref());
+            .find(|(k, s, _)| *k == kind && Some(s) == scheme.as_ref());
         if let Some((.., product)) = known {
             return product.clone();
         }
-        let (model, bare) = self
-            .plain
-            .entry((o.spec.id.clone(), player))
-            .or_insert_with(|| {
-                let detail = if player {
-                    Detail::Player
-                } else {
-                    Detail::Traffic
-                };
-                let model = bus::build(&o.spec, detail);
-                let uploaded = Uploaded::new(&model, up);
-                (Arc::new(model), Arc::new(uploaded))
-            });
+        let (model, bare) = self.plain.entry(kind.clone()).or_insert_with(|| {
+            let detail = if player {
+                Detail::Player
+            } else {
+                Detail::Traffic
+            };
+            let model = rtd_vehicles::build(&o.spec, o.who.number, detail);
+            let uploaded = Uploaded::new(&model, up);
+            (Arc::new(model), Arc::new(uploaded))
+        });
         let width = if player { PAINT[0] } else { PAINT[1] };
         let paint = scheme.clone().unwrap_or_else(|| {
             Scheme::of(&o.spec.id, &Identity::first(&o.spec)).expect("a type has a livery")
@@ -147,8 +154,7 @@ impl Bench {
             uploaded: bare.dress(model, up, paint, width),
         });
         if let Some(s) = scheme {
-            let entry = (o.spec.id.clone(), player, s, product.clone());
-            self.painted.push(entry);
+            self.painted.push((kind, s, product.clone()));
         }
         product
     }

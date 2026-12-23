@@ -148,6 +148,8 @@ pub struct Sim {
     pub weather: weather::Day,
 
     pub time: f64,
+    /// Motions which threw standing riders off balance.
+    pub harsh: u32,
     steps: u64,
     pub costs: Costs,
     pub world: Option<World>,
@@ -178,7 +180,7 @@ pub struct Sim {
     last_hit: f64,
     peak: Motion,
     events: Vec<Event>,
-    around: Surroundings,
+    pub around: Surroundings,
     /// The vehicle in the way.
     pub ahead: Option<street::Ahead>,
     turning: Option<f64>,
@@ -186,6 +188,7 @@ pub struct Sim {
     awaited: Option<(usize, u16)>,
     lift: Lift,
     grip: Grip,
+    leaves: f32,
     /// The state requires chains on this road.
     chain_law: bool,
     pub chains: bool,
@@ -311,6 +314,7 @@ impl Sim {
             spec,
             weather,
             time,
+            harsh: 0,
             steps: 0,
             costs: Costs::default(),
             world,
@@ -344,6 +348,7 @@ impl Sim {
             awaited: None,
             lift: Lift::default(),
             grip: Grip::default(),
+            leaves: 0.0,
             chain_law: false,
             chains: false,
             arriving: None,
@@ -609,6 +614,10 @@ impl Sim {
     }
 
     fn feel_road(&mut self, z: f64) {
+        if let (Line::Rail(_), Some(w)) = (&self.leg.line, &self.world) {
+            let p = self.player.lead().position.truncate();
+            self.leaves = surface::leaves(w, p, self.job.date);
+        }
         if let (Line::Road(c), Some(w)) = (&self.leg.line, &self.world) {
             self.lift = Lift::new(w, c, self.dist, z, &self.lift);
             let conditions = self.weather.conditions(self.time);
@@ -632,6 +641,7 @@ impl Sim {
                 let rails = Rails {
                     path: &track.path,
                     condition: self.weather.road(self.time),
+                    leaves: 0.0,
                 };
                 t.place(self.dist, 0.0, &rails);
             }
@@ -744,6 +754,7 @@ impl Sim {
                 let rails = Rails {
                     path: &track.path,
                     condition,
+                    leaves: self.leaves,
                 };
                 train.step(&self.controls, &rails);
                 self.dist = train.distance();
@@ -764,8 +775,8 @@ impl Sim {
         };
         keep(&mut self.peak.longitudinal, comfort.longitudinal);
         keep(&mut self.peak.lateral, comfort.lateral);
-        let jerk = comfort.longitudinal_jerk.hypot(comfort.lateral_jerk) as f32;
-        self.peak.jerk = self.peak.jerk.max(jerk);
+        self.peak.jerk = self.peak.jerk.max(comfort.longitudinal_jerk.abs() as f32);
+        self.harsh += u32::from(comfort.harsh.is_some());
         if let Player::Bus(b) = &self.player
             && b.telemetry().curb_strike > 0.6
             && self.beside_curb()

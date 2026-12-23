@@ -2,6 +2,7 @@
 
 pub mod bodies;
 pub mod camera;
+mod consist;
 mod crowd;
 mod displays;
 mod fleet;
@@ -123,13 +124,19 @@ impl View {
     /// the model is ready.
     fn own(&mut self, sim: &Sim) {
         if shop::modeled(&sim.spec) && !matches!(self.own, Some(Own::Modeled(_))) {
-            let who = identity(sim);
-            if let Some(product) = self.shop.get(&sim.spec, true, &who) {
+            // The operator sees only the first car up close.
+            let cars: Vec<_> = identities(sim)
+                .into_iter()
+                .enumerate()
+                .map(|(i, who)| Some((self.shop.get(&sim.spec, i == 0, &who)?, who)))
+                .collect();
+            if let Some(cars) = cars.into_iter().collect() {
                 self.drop_own();
                 let up = self.palette.uploader();
-                let own = own::Modeled::new(product, &who, up, &mut self.scene);
-                self.rig.eye = Some(own.eye());
-                self.own = Some(Own::Modeled(Box::new(own)));
+                if let Some(own) = own::Modeled::new(cars, up, &mut self.scene) {
+                    self.rig.eye = Some(own.eye());
+                    self.own = Some(Own::Modeled(Box::new(own)));
+                }
             }
         }
         if self.own.is_none() {
@@ -241,29 +248,33 @@ impl View {
                 .map(|s| &sim.schedule.curated.specs[s.0 as usize]);
             let drawn = self.fleet.remove(&v.id);
             let drawn = match (drawn, spec) {
-                (Some(d @ Drawn::Bus(_)), _) => d,
+                (Some(d @ Drawn::Modeled(_)), _) => d,
                 (drawn, Some(spec)) if shop::modeled(spec) => {
-                    let who = Identity {
-                        number: v
-                            .service
-                            .as_ref()
-                            .and_then(|s| s.fleet_numbers.first().copied())
-                            .unwrap_or(Identity::first(spec).number),
-                        garage: String::new(),
+                    let count = if crate::sim::is_rail(spec.class) {
+                        v.sections.len()
+                    } else {
+                        1
                     };
-                    match (self.shop.get(spec, false, &who), drawn) {
-                        (Some(product), old) => {
+                    let numbers = v.service.as_ref().map(|s| &s.fleet_numbers);
+                    let cars: Vec<_> = (0..count)
+                        .map(|i| {
+                            let number = numbers.and_then(|n| n.get(i).copied());
+                            let who = numbered(spec, number);
+                            Some((self.shop.get(spec, false, &who)?, who))
+                        })
+                        .collect();
+                    match (cars.into_iter().collect::<Option<Vec<_>>>(), drawn) {
+                        (Some(cars), old) => {
                             if let Some(old) = old {
                                 old.remove(&mut self.scene, self.palette.uploader());
                             }
                             let up = self.palette.uploader();
-                            Drawn::Bus(Box::new(fleet::Bus::new(
-                                product,
-                                &who,
-                                spec,
-                                up,
-                                &mut self.scene,
-                            )))
+                            let scene = &mut self.scene;
+                            let units = cars.into_iter().enumerate().map(|(index, (p, who))| {
+                                let car = consist::Car { index, count };
+                                fleet::Unit::new(p, &who, spec, car, up, scene)
+                            });
+                            Drawn::Modeled(units.collect())
                         }
                         (None, Some(old)) => old,
                         (None, None) => self.plain(v, Some(spec)),
@@ -281,7 +292,12 @@ impl View {
                 (route.short_name.as_str(), pattern.headsign.as_str())
             });
             let up = self.palette.uploader();
-            let at = fleet::Moment { t, away, dt };
+            let at = fleet::Moment {
+                t,
+                away,
+                dt,
+                ambient: crate::devices::daylight(sim.time),
+            };
             drawn.update(&mut self.scene, v, sign, up, at);
             self.fleet.insert(v.id, drawn);
         }
@@ -333,12 +349,17 @@ impl View {
     }
 }
 
-/// Number and livery of the player's vehicle.
-fn identity(sim: &Sim) -> Identity {
-    let number = sim.ops.piece().vehicle.number.split('-').next();
-    let digits = number.and_then(|n| n.trim().parse().ok());
+/// Number and livery of each car of the player's vehicle.
+fn identities(sim: &Sim) -> Vec<Identity> {
+    let numbers = &sim.day.vehicle(sim.vehicle).equipment.fleet_numbers;
+    (0..sim.player.states().len())
+        .map(|i| numbered(&sim.spec, numbers.get(i).copied()))
+        .collect()
+}
+
+fn numbered(spec: &VehicleSpec, number: Option<u32>) -> Identity {
     Identity {
-        number: digits.unwrap_or(Identity::first(&sim.spec).number),
+        number: number.unwrap_or(Identity::first(spec).number),
         garage: String::new(),
     }
 }

@@ -4,13 +4,14 @@
 use rtd_cabui as ui;
 use rtd_cabui::signs::{Odk, Sign as Board, SignKind};
 use rtd_cabui::{Device, DeviceInput, Event, Image, Key, Occurrence};
-use rtd_core::vehicle::Gear;
+use rtd_cabui::{light_rail, rail};
+use rtd_core::vehicle::{Blinker, Gear, VehicleClass};
 use rtd_ops::dispatch::{Canned, Message, Topic};
-use rtd_ops::input::{Action, Sign};
+use rtd_ops::input::{Action, RailAspect, Sign};
 use rtd_ops::output::{Phase, Status};
 use rtd_passengers::{EventKind, FareMedia, FareProduct};
 
-use crate::sim::{PLAYER, Sim};
+use crate::sim::{PLAYER, Player, Sim};
 
 /// Seconds between updates.
 const PERIOD: f64 = 0.05;
@@ -25,11 +26,31 @@ pub enum Screen {
     /// The sign controller.
     Controller,
     Sign(SignKind),
+    /// Lit buttons and the display in a light rail cab.
+    Buttons,
+    Display,
+    TrainCode,
+    Announcement,
+    /// Screens of a commuter rail cab.
+    CabSignal,
+    TrainDisplay,
+    ControlDisplay,
 }
 
 impl Screen {
     /// The screen with a name in [`rtd_vehicles::VehicleModel::screens`].
     pub fn named(name: &str) -> Option<Self> {
+        // The rear cab's and the other side's signs show the same.
+        for (start, kind) in [
+            ("sign.train", SignKind::Dash),
+            ("sign.front.", SignKind::Front),
+            ("sign.side.", SignKind::Side),
+            ("sign.inside", SignKind::Interior),
+        ] {
+            if name.starts_with(start) {
+                return Some(Self::Sign(kind));
+            }
+        }
         Some(match name {
             "terminal" => Self::Terminal,
             "validator" => Self::Validator,
@@ -41,6 +62,13 @@ impl Screen {
             "sign.rear" => Self::Sign(SignKind::Rear),
             "sign.block" => Self::Sign(SignKind::Dash),
             "sign.interior" => Self::Sign(SignKind::Interior),
+            "console.buttons" => Self::Buttons,
+            "console.display" => Self::Display,
+            "train_code" => Self::TrainCode,
+            "announcement" => Self::Announcement,
+            "cab_signal" => Self::CabSignal,
+            "train_display" => Self::TrainDisplay,
+            "control_display" => Self::ControlDisplay,
             _ => return None,
         })
     }
@@ -59,6 +87,8 @@ struct Panel {
 pub struct Picture<'a> {
     pub image: &'a Image,
     pub version: u64,
+    /// Of a white pixel, in nits.
+    pub luminance: f32,
 }
 
 pub struct Devices {
@@ -104,7 +134,12 @@ impl Devices {
             .rev()
             .take_while(char::is_ascii_digit)
             .collect();
-        let number = digits.chars().rev().collect::<String>().parse::<u32>();
+        let number = digits
+            .chars()
+            .rev()
+            .collect::<String>()
+            .parse::<u32>()
+            .unwrap_or(1);
         let employee = sim.ops.setup.assignment.employee.clone();
         let operator = ui::Operator {
             name: format!("Operator {employee}"),
@@ -117,7 +152,7 @@ impl Devices {
             blocks: vec![ui::Block {
                 radio_route: ui::radio_route(&route),
                 route,
-                number: number.unwrap_or(1) % 100,
+                number: number % 100,
                 trips,
             }],
             assigned_block: Some(0),
@@ -134,7 +169,45 @@ impl Devices {
             version: 0,
         };
         let panels = if sim.rail() {
-            Vec::new()
+            let commuter = sim.spec.class == VehicleClass::CommuterRail;
+            let board = |slot, kind| panel(Screen::Sign(slot), Box::new(Board::new(kind)));
+            if commuter {
+                vec![
+                    board(SignKind::Front, SignKind::CommuterFront),
+                    board(SignKind::Side, SignKind::CommuterSide),
+                    board(SignKind::Interior, SignKind::TrainInterior),
+                    panel(Screen::CabSignal, Box::<rail::CabSignal>::default()),
+                    panel(Screen::TrainDisplay, Box::<rail::TrainDisplay>::default()),
+                    panel(
+                        Screen::ControlDisplay,
+                        Box::<rail::ControlDisplay>::default(),
+                    ),
+                ]
+            } else {
+                let run = number % 100;
+                vec![
+                    board(SignKind::Front, SignKind::TrainFront),
+                    board(SignKind::Side, SignKind::TrainSide),
+                    board(SignKind::Interior, SignKind::TrainInterior),
+                    board(SignKind::Dash, SignKind::Dash),
+                    panel(
+                        Screen::Buttons,
+                        Box::<light_rail::ConsoleButtons>::default(),
+                    ),
+                    panel(
+                        Screen::Display,
+                        Box::new(light_rail::ConsoleDisplay::booted()),
+                    ),
+                    panel(
+                        Screen::TrainCode,
+                        Box::new(light_rail::TrainCodePanel::new(0, run as u8)),
+                    ),
+                    panel(
+                        Screen::Announcement,
+                        Box::<light_rail::AnnouncementPanel>::default(),
+                    ),
+                ]
+            }
         } else {
             let mut list = vec![
                 panel(Screen::Validator, Box::new(ui::Validator::booted())),
@@ -171,12 +244,14 @@ impl Devices {
             return Some(Picture {
                 image: &self.terminal_image,
                 version: self.terminal_version,
+                luminance: self.terminal.luminance(),
             });
         }
         let p = self.panels.iter().find(|p| p.screen == screen)?;
         Some(Picture {
             image: &p.image,
             version: p.version,
+            luminance: p.device.luminance(),
         })
     }
 
@@ -288,6 +363,10 @@ impl Devices {
             Sign::Trip { route, headsign } => Some((route.clone(), headsign.clone())),
             _ => None,
         };
+        if let Player::Train(train) = &sim.player {
+            i.rail = Some(cab(sim, train));
+            i.sign.run = Some(status.block.clone());
+        }
         for m in &status.radio.inbox {
             if m.time > self.read {
                 self.read = m.time;
@@ -414,5 +493,89 @@ fn occurrence(e: &rtd_passengers::Event, sim: &Sim, level: ui::FareLevel) -> Opt
             cents: u32::from(*cents),
         }),
         _ => None,
+    }
+}
+
+/// Meters ahead in which train control announces a lower limit.
+const NOTICE: usize = 1500;
+
+/// Instruments of a train's cab.
+fn cab(sim: &Sim, train: &rtd_physics::Train) -> rail::RailInput {
+    use light_rail::ConsoleButton as B;
+    use rail::Indication as I;
+    let (c, t) = (&sim.controls, train.telemetry());
+    let limit = sim.leg.line.limit(sim.dist);
+    let target = limit.and_then(|now| {
+        (0..NOTICE).step_by(25).find_map(|ahead| {
+            let next = sim.leg.line.limit(sim.dist + ahead as f64)?;
+            (next < now - 0.5).then_some((ahead as f32, next, rail::Target::SpeedRestriction))
+        })
+    });
+    let signal = sim.around.rail.as_ref().and_then(|r| r.signal);
+    let emergency = t.brake == rtd_physics::BrakeState::Emergency;
+    let open = |right: bool| {
+        let mut doors = sim.spec.doors.iter().zip(&c.doors_open);
+        doors.any(|(d, &open)| open && d.right_side == right)
+    };
+    let numbers = &sim.day.vehicle(sim.vehicle).equipment.fleet_numbers;
+    let cars = train
+        .states()
+        .iter()
+        .enumerate()
+        .map(|(k, s)| {
+            let ajar = |right: bool| {
+                let mut doors = sim.spec.doors.iter().zip(&s.doors);
+                doors.any(|(d, &v)| v > 0.02 && d.right_side == right)
+            };
+            rail::Car {
+                number: numbers.get(k).map(u32::to_string).unwrap_or_default(),
+                doors_left: ajar(false),
+                doors_right: ajar(true),
+                fault: false,
+            }
+        })
+        .collect();
+    let lit = |list: &[(B, bool)]| list.iter().filter(|b| b.1).map(|b| b.0).collect();
+    rail::RailInput {
+        line: sim.trip_plan().map_or(String::new(), |p| p.route.clone()),
+        train: sim.ops.status().block,
+        cars,
+        effort: c.master,
+        emergency_brake: emergency,
+        indications: [
+            (I::TrackBrakes, t.track_brakes),
+            (I::Sanding, t.sanding),
+            (I::Pantograph, t.line_voltage > 0.0),
+        ]
+        .into_iter()
+        .filter(|x| x.1)
+        .map(|x| x.0)
+        .collect(),
+        lamps: lit(&[
+            (B::PantographUp, true),
+            (B::BatteryOn, true),
+            (B::BreakerOn, true),
+            (B::TrainStop, true),
+            (B::PassengerLightsOn, c.interior_lights),
+            (B::PassengerLightsOff, !c.interior_lights),
+            (B::TurnLeft, c.blinker == Blinker::Left),
+            (B::TurnRight, c.blinker == Blinker::Right),
+            (B::Hazard, c.blinker == Blinker::Hazard),
+            (B::OpenLeft, open(false)),
+            (B::OpenRight, open(true)),
+            (B::DoorStatus, open(false) || open(true)),
+        ]),
+        cab_signal: match signal.map(|s| s.aspect) {
+            Some(RailAspect::Stop) => rail::Aspect::Stop,
+            Some(RailAspect::Approach) => rail::Aspect::Approach,
+            _ => rail::Aspect::Clear,
+        },
+        speed_limit: limit.unwrap_or(24.6),
+        target,
+        crossing: sim
+            .around
+            .crossing
+            .map(|x| x.distance / sim.speed().max(1.0) as f32),
+        ..rail::RailInput::default()
     }
 }

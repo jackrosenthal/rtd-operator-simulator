@@ -73,7 +73,15 @@ pub fn press(command: Command, c: &mut Controls, spec: &VehicleSpec, speed: f32)
 
 /// What a control of a modeled cab does, by the control's name.
 pub fn command(control: &str) -> Option<Command> {
+    let control = control.strip_prefix("console.").unwrap_or(control);
     Some(match control {
+        "open_left" | "open_right" | "close" => Command::FrontDoor,
+        "bell" | "loud_bell" => Command::Bell,
+        "hazard" => Command::Hazards,
+        "turn_left" => Command::SignalLeft,
+        "turn_right" => Command::SignalRight,
+        "passenger_lights_on" | "passenger_lights_off" => Command::InteriorLights,
+        "emergency_stop" => Command::EmergencyBrake,
         "parking_brake" => Command::ParkingBrake,
         "gear.r" => Command::GearReverse,
         "gear.n" => Command::GearNeutral,

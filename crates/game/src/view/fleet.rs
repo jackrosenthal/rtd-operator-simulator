@@ -7,7 +7,8 @@ use rtd_render::{Instance, InstanceId, MeshHandle, Scene, Transform, Uploader};
 use rtd_traffic::{Turning, Vehicle};
 use rtd_vehicles::{Animator, Identity, Placed, Signals};
 
-use super::displays::Signs;
+use super::consist::Car;
+use super::displays::{Lapse, Signs};
 use super::shop::Product;
 use crate::sim::street::rotation;
 
@@ -16,12 +17,16 @@ const LIVELY: f64 = 220.0;
 const SIGNS: f64 = 160.0;
 
 pub enum Drawn {
-    Bus(Box<Bus>),
+    /// One per bus or rail car, front first.
+    Modeled(Vec<Unit>),
     /// One instance per section.
     Plain(Vec<InstanceId>),
 }
 
-pub struct Bus {
+pub struct Unit {
+    car: Car,
+    spec: VehicleSpec,
+    signals: Signals,
     product: Arc<Product>,
     placed: Placed,
     animator: Animator,
@@ -31,20 +36,26 @@ pub struct Bus {
     radius: f32,
 }
 
-impl Bus {
+impl Unit {
     pub fn new(
         product: Arc<Product>,
         who: &Identity,
         spec: &VehicleSpec,
+        car: Car,
         up: &Uploader,
         scene: &mut Scene,
     ) -> Self {
         let model = &product.model;
         let home = Transform::default();
+        let mut signals = Signals::default();
+        car.equip(spec, &mut signals);
         Self {
+            car,
+            spec: spec.clone(),
+            signals,
             placed: Placed::new(model, &product.uploaded, up, scene, home, 0, who),
             animator: Animator::new(model),
-            signs: Signs::new(),
+            signs: Signs::new(spec.class),
             state: VehicleState {
                 doors: vec![0.0; spec.doors.len()],
                 luggage_doors: vec![0.0; spec.luggage_doors.len()],
@@ -72,9 +83,17 @@ impl Bus {
         up: &Uploader,
         at: Moment,
     ) {
-        let Moment { t, away, dt } = at;
-        let pose = v.sections[0].pose_at(t);
-        let transform = Transform::new(pose.position, rotation(&pose).as_quat());
+        let Moment {
+            t,
+            away,
+            dt,
+            ambient,
+        } = at;
+        let Some(section) = v.sections.get(self.car.index) else {
+            return;
+        };
+        let pose = section.pose_at(t);
+        let transform = self.car.place(&self.spec, pose.position, rotation(&pose));
         if away > LIVELY {
             scene.set_model_transform(self.placed.id, transform);
             return;
@@ -85,7 +104,9 @@ impl Bus {
         s.wheel_rotation
             .fill(turned.rem_euclid(std::f64::consts::TAU) as f32);
         s.speed = v.speed as f32;
-        if let [_, rear, ..] = &v.sections[..] {
+        if self.car.count == 1
+            && let [_, rear, ..] = &v.sections[..]
+        {
             let bend = rear.pose_at(t).heading - pose.heading;
             s.articulation = bend.sin().atan2(bend.cos()) as f32;
         }
@@ -95,10 +116,12 @@ impl Bus {
         c.brake = if v.lights.brake { 0.3 } else { 0.0 };
         c.blinker = blinker(v);
         let model = &self.product.model;
-        let pose = self.animator.update(model, s, c, &Signals::default(), dt);
+        let state = self.car.state(&self.spec, s);
+        let pose = self.animator.update(model, &state, c, &self.signals, dt);
         self.placed.update(scene, transform, &pose);
         if away < SIGNS {
-            self.signs.update(sign, &self.placed, up, dt);
+            let lapse = Lapse { dt, ambient };
+            self.signs.update(scene, sign, &self.placed, up, lapse);
         }
     }
 }
@@ -121,6 +144,8 @@ pub struct Moment {
     pub away: f64,
     /// Seconds since the last frame.
     pub dt: f32,
+    /// Daylight from 0 to 1.
+    pub ambient: f32,
 }
 
 impl Drawn {
@@ -144,7 +169,11 @@ impl Drawn {
         at: Moment,
     ) {
         match self {
-            Self::Bus(b) => b.update(scene, v, sign, up, at),
+            Self::Modeled(units) => {
+                for u in units {
+                    u.update(scene, v, sign, up, at);
+                }
+            }
             Self::Plain(list) => {
                 for (&id, s) in list.iter().zip(&v.sections) {
                     let pose = s.pose_at(at.t);
@@ -157,7 +186,11 @@ impl Drawn {
 
     pub fn remove(self, scene: &mut Scene, up: &Uploader) {
         match self {
-            Self::Bus(b) => b.placed.remove(scene, up),
+            Self::Modeled(units) => {
+                for u in units {
+                    u.placed.remove(scene, up);
+                }
+            }
             Self::Plain(list) => {
                 for id in list {
                     scene.remove(id);

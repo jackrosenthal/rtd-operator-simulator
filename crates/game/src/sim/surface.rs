@@ -1,9 +1,11 @@
 //! The world as the physics feels it.
 
 use glam::{DVec2, DVec3};
-use rtd_core::world::Surface;
+use jiff::civil::Date;
+use rtd_core::geo::TileId;
+use rtd_core::world::{PropKind, Surface};
 use rtd_physics::{
-    Ground, GroundSample, Overhead, RoadCondition, Track, TrackSample, road_friction,
+    Footing, Ground, GroundSample, Overhead, RoadCondition, Track, TrackSample, road_friction,
 };
 use rtd_world::surface::Hit;
 use rtd_world::{Conditions, RailPath, World};
@@ -107,14 +109,22 @@ impl Lift {
     }
 }
 
-/// Tire friction under and just ahead of the vehicle, as shares of the
-/// friction when dry.
+/// What lies on the road under and just ahead of the vehicle.  Friction is a
+/// share of the friction when dry.
 #[derive(Clone, Debug, Default)]
 pub struct Grip {
     start: f64,
     /// Left and right wheel path.
-    values: Vec<[f32; 2]>,
+    values: Vec<[Footing; 2]>,
 }
+
+const CLEAN: Footing = Footing {
+    friction: 1.0,
+    wet: 0.0,
+    loose: 0.0,
+};
+/// Depth of slush in meters where slush covers the road.
+const SLUSH: f32 = 0.015;
 
 impl Grip {
     const STEP: f64 = 1.0;
@@ -136,10 +146,15 @@ impl Grip {
                 [1.0, -1.0].map(|side| {
                     let p = p.truncate() + left * side;
                     let Some(hit) = world.ground(p, near) else {
-                        return 1.0;
+                        return CLEAN;
                     };
                     near = hit.z;
-                    world.cover(p, &hit, c).friction(Self::DRY) / Self::DRY
+                    let cover = world.cover(p, &hit, c);
+                    Footing {
+                        friction: cover.friction(Self::DRY) / Self::DRY,
+                        wet: cover.wet,
+                        loose: cover.snow + SLUSH * cover.slush,
+                    }
                 })
             })
             .collect::<Vec<_>>();
@@ -149,10 +164,10 @@ impl Grip {
         }
     }
 
-    /// Share of the dry friction, `left` meters left of the course.
-    pub fn at(&self, s: f64, left: f64) -> f32 {
+    /// State `left` meters left of the course.
+    pub fn at(&self, s: f64, left: f64) -> Footing {
         if self.values.is_empty() {
-            return 1.0;
+            return CLEAN;
         }
         let i = ((s - self.start) / Self::STEP).round().max(0.0) as usize;
         self.values[i.min(self.values.len() - 1)][usize::from(left < 0.0)]
@@ -163,7 +178,7 @@ impl Grip {
         if self.values.is_empty() {
             return RoadCondition::Dry;
         }
-        let sum: f32 = self.values.iter().flatten().sum();
+        let sum: f32 = self.values.iter().flatten().map(|f| f.friction).sum();
         match sum / (2 * self.values.len()) as f32 {
             m if m < 0.22 => RoadCondition::Ice,
             m if m < 0.55 => RoadCondition::Snow,
@@ -213,7 +228,7 @@ impl Floor<'_> {
         let height = |s: f64| course.ride(s) + self.lift.at(s);
         let grade = (height(s + 1.0) - height(s - 1.0)) / 2.0;
         let direction = DVec2::from_angle(heading);
-        let grip = self.grip.at(s, aside);
+        let grip = self.grip.at(s, aside).friction;
         Some((
             GroundSample {
                 height: height(s),
@@ -228,6 +243,18 @@ impl Floor<'_> {
 }
 
 impl Ground for Floor<'_> {
+    fn footing(&self, x: f64, y: f64, sample: &GroundSample) -> Footing {
+        let spot = self.course.map_or(CLEAN, |course| {
+            let near = self.dist - 30.0..self.dist + 12.0;
+            let (s, aside) = course.path.project(DVec2::new(x, y), near);
+            self.grip.at(s, aside)
+        });
+        Footing {
+            friction: sample.friction,
+            ..spot
+        }
+    }
+
     fn sample(&self, x: f64, y: f64, near_z: f64) -> GroundSample {
         let p = DVec2::new(x, y);
         let hit = self.world.and_then(|w| w.ground(p, near_z));
@@ -280,21 +307,47 @@ impl Ground for Floor<'_> {
 pub struct Rails<'a> {
     pub path: &'a RailPath,
     pub condition: RoadCondition,
+    /// Share of the rail under fallen leaves, from 0 to 1.
+    pub leaves: f32,
+}
+
+/// Rail grip under crushed leaves.
+const LEAVES: f64 = 0.07;
+
+/// Share of the rail at `p` under fallen leaves.
+pub fn leaves(world: &World, p: DVec2, date: Date) -> f32 {
+    // Cottonwoods and elms drop leaves from mid-October to late November.
+    let day = f32::from(date.day_of_year());
+    let season = (1.0 - (day - 305.0).abs() / 26.0).max(0.0).sqrt();
+    if season == 0.0 {
+        return 0.0;
+    }
+    let id = TileId::containing(p);
+    let Some(tile) = world.tile(id) else {
+        return 0.0;
+    };
+    let near = tile.tile.props.iter().filter(|q| {
+        let at = id.origin() + DVec2::new(q.pos[0].into(), q.pos[1].into());
+        let leafy = matches!(q.kind, PropKind::Tree { conifer: false, .. });
+        leafy && at.distance(p) < 11.0
+    });
+    season * (near.count() as f32 / 3.0).min(1.0)
 }
 
 impl Track for Rails<'_> {
     fn sample(&self, distance: f64) -> TrackSample {
         let t = self.path.at(distance);
+        let bare = match self.condition {
+            RoadCondition::Dry => 0.30,
+            RoadCondition::Wet => 0.18,
+            RoadCondition::Snow | RoadCondition::Ice => 0.12,
+        };
         TrackSample {
             position: t.pos,
             tangent: t.tangent,
             curvature: t.curvature,
             cant: t.cant,
-            adhesion: match self.condition {
-                RoadCondition::Dry => 0.30,
-                RoadCondition::Wet => 0.18,
-                RoadCondition::Snow | RoadCondition::Ice => 0.12,
-            },
+            adhesion: bare + (LEAVES.min(bare) - bare) * f64::from(self.leaves),
             overhead: Overhead::Live,
         }
     }
