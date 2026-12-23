@@ -43,6 +43,10 @@ pub(crate) struct Manner {
 
 /// Hips relative to the center of the seat, in meters.
 pub(crate) const SEATED: f32 = -0.08;
+/// The seat back's face at the height of the cushion, a little compressed.
+pub(crate) const SEAT_BACK: f32 = -0.18;
+/// How far the seat back leans to the rear per meter up.
+pub(crate) const SEAT_RAKE: f32 = 0.20;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Act {

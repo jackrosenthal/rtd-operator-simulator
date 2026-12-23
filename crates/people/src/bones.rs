@@ -145,7 +145,12 @@ pub struct Skeleton {
     pub height: f32,
     /// From the pelvis joint to the underside of the thighs when sitting.
     pub seat: f32,
+    /// Flesh and clothes behind the joints in [`BACK`].
+    pub(crate) back: [f32; 3],
 }
+
+/// Joints which meet the back of a seat.
+pub(crate) const BACK: [Bone; 3] = [Bone::Pelvis, Bone::Spine2, Bone::Chest];
 
 /// Rotation which takes `dir` to -z, and `front` as near to +x as possible.
 fn hang(dir: Vec3, front: Vec3) -> Quat {
@@ -235,9 +240,23 @@ impl Skeleton {
             palm: len(Bone::HandL, Bone::Middle1L) * 1.05,
             height: points[CROWN].z + sole,
             seat: drop + thigh * 0.17,
+            back: [0.13, 0.11, 0.11],
             rest,
             align,
             offset,
+        }
+    }
+
+    /// Measures the back of the modeled shape.
+    pub(crate) fn measure(&mut self, points: impl Iterator<Item = Vec3>) {
+        let joints = BACK.map(|b| self.rest[b as usize]);
+        self.back = [0.0; 3];
+        for p in points.filter(|p| p.y.abs() < 0.14) {
+            for (d, j) in self.back.iter_mut().zip(joints) {
+                if (p.z - j.z).abs() < 0.06 {
+                    *d = d.max(j.x - p.x);
+                }
+            }
         }
     }
 

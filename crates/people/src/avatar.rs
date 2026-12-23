@@ -916,8 +916,11 @@ pub(crate) fn fit(
     let helmet = torso.mesh.parts.iter().any(|p| p.material == "helmet");
     let helmet = helmet && a.look.headwear == Headwear::HardHat;
     let hatted = !list[h].about.wears.is_empty() || helmet;
+    let sole = if barefoot { shoes::sole(a.shoes) } else { 0.0 };
+    let mut skeleton = Skeleton::new(&build.to, sole);
+    skeleton.measure(near_body.vertices.iter().map(|v| v.pos));
     Ok(Fitted {
-        skeleton: Skeleton::new(&build.to, if barefoot { shoes::sole(a.shoes) } else { 0.0 }),
+        skeleton,
         head: near_head,
         body: near_body,
         far: [far_head, far_body],

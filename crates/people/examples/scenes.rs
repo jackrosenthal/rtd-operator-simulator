@@ -273,7 +273,14 @@ impl Studio {
             });
             stages.push(s);
         }
-        for (n, spot) in inside.standing.iter().step_by(2).enumerate() {
+        // Leaves the view from the rear open.
+        let end = if rear {
+            3.6 - bus.model.length
+        } else {
+            f32::MIN
+        };
+        let spots = inside.standing.iter().filter(|s| s.pos.x > end);
+        for (n, spot) in spots.step_by(2).enumerate() {
             let mut s = Stage::standing(Transform::default());
             s.position = spot.pos;
             let side = if spot.pos.y < 0.0 { -1.0 } else { 1.0 };

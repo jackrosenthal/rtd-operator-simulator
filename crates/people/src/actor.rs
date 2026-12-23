@@ -9,8 +9,8 @@ use rand_pcg::Pcg32;
 use rtd_passengers::ActivityKind;
 use rtd_render::Transform;
 
-use crate::acts::{Act, Look, Manner, SEATED, act};
-use crate::bones::{BONES, Bone, Pose, Side, Skeleton, Solved, shrug};
+use crate::acts::{Act, Look, Manner, SEAT_BACK, SEAT_RAKE, SEATED, act};
+use crate::bones::{BACK, BONES, Bone, Pose, Side, Skeleton, Solved, shrug};
 use crate::carry::{self, Spot, Step};
 use crate::character::Character;
 use crate::clips::{Frame, Group, Player, Want};
@@ -452,6 +452,15 @@ impl Actor {
         }
         pose.add(Bone::Chest, Quat::from_rotation_y(-0.010 * breath));
         self.posed = sk.solve(&pose);
+        if p.sit > 0.0 && !stage.wheeled() {
+            let sunk = BACK.iter().zip(sk.back).map(|(&b, depth)| {
+                let at = self.posed.point(b, Vec3::NEG_X * depth);
+                SEAT_BACK - SEAT_RAKE * (at.z - base - seat.height) - at.x
+            });
+            let sunk = sunk.fold(0.0, f32::max).min(0.16);
+            pose.root.x += sunk * p.sit;
+            self.posed = sk.solve(&pose);
+        }
 
         self.aim_head(stage, goal, p, &mut pose, (bow, turn), dt);
         self.legs(sk, p, &mut pose, &feet);

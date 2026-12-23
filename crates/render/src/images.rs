@@ -74,7 +74,7 @@ impl Class {
         let mut new = Self::new(
             gpu,
             size,
-            (old + old.min(128)).min(max),
+            (old + old.min(32)).min(max),
             self.texture.format(),
         );
         let block = self.texture.format().block_dimensions().0;
