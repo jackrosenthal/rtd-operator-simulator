@@ -75,7 +75,7 @@ pub fn title(
     let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     let ui = &mut ui;
     ui.label(
-        RichText::new("RTD Bus Driver Simulator")
+        RichText::new("RTD Operator Simulator")
             .font(theme::condensed(58.0))
             .color(Color32::WHITE),
     );

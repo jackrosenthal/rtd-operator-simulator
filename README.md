@@ -1,6 +1,6 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# RTD Bus Driver Simulator
+# RTD Operator Simulator
 
 Drive the buses and trains of Denver's Regional Transportation District on
 the routes, schedules, and streets RTD operates.  Written in Rust with wgpu.

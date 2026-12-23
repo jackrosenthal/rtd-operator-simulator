@@ -1,4 +1,4 @@
-# RTD Bus Driver Simulator
+# RTD Operator Simulator
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing code.
 Research on RTD's service, vehicles, equipment, and procedures is in

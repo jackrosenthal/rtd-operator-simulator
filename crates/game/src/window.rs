@@ -57,7 +57,7 @@ impl App {
         let fullscreen = config.graphics.fullscreen;
         let vsync = config.graphics.vsync;
         let attributes = Window::default_attributes()
-            .with_title("RTD Bus Driver Simulator")
+            .with_title("RTD Operator Simulator")
             .with_inner_size(winit::dpi::LogicalSize::new(1280.0, 720.0))
             .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
         let window = Arc::new(events.create_window(attributes)?);
