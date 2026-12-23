@@ -196,7 +196,7 @@ impl Devices {
                     ),
                     panel(
                         Screen::Display,
-                        Box::new(light_rail::ConsoleDisplay::booted()),
+                        Box::new(light_rail::ConsoleDisplay::booted().night(daylight(sim) < DUSK)),
                     ),
                     panel(
                         Screen::TrainCode,
@@ -421,6 +421,9 @@ impl Devices {
         }
     }
 }
+
+/// Light sensor reading below which operators want night colors.
+const DUSK: f32 = 0.05;
 
 /// What a display's light sensor reads: from 0, night, to 1, full daylight.
 pub fn daylight(sim: &Sim) -> f32 {

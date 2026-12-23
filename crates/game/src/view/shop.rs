@@ -6,8 +6,10 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use rtd_core::vehicle::VehicleSpec;
 use rtd_render::Uploader;
 use rtd_vehicles::bus::Detail;
-use rtd_vehicles::{Identity, Scheme, Uploaded, VehicleModel, rail};
+use rtd_vehicles::{Identity, Scheme, Uploaded, VehicleModel};
 use rustc_hash::FxHashMap;
+
+use crate::sim::cabin::{self, variant};
 
 /// Width of a livery in pixels, for the player's vehicle and for others.
 const PAINT: [u32; 2] = [4096, 1024];
@@ -15,15 +17,6 @@ const PAINT: [u32; 2] = [4096, 1024];
 /// Whether the type has a livery to wear.
 pub fn modeled(spec: &VehicleSpec) -> bool {
     Scheme::of(&spec.id, &Identity::first(spec)).is_some()
-}
-
-/// Selects among the models of a type.
-fn variant(spec: &VehicleSpec, number: u32) -> u32 {
-    if crate::sim::is_rail(spec.class) {
-        rail::variant(spec, number)
-    } else {
-        0
-    }
 }
 
 /// A vehicle type in the livery of one or more vehicles.
@@ -142,14 +135,13 @@ impl Bench {
             return product.clone();
         }
         let (model, bare) = self.plain.entry(kind.clone()).or_insert_with(|| {
-            let detail = if player {
-                Detail::Player
+            let model = if player {
+                cabin::model(&o.spec, o.who.number)
             } else {
-                Detail::Traffic
+                Arc::new(rtd_vehicles::build(&o.spec, o.who.number, Detail::Traffic))
             };
-            let model = rtd_vehicles::build(&o.spec, o.who.number, detail);
             let uploaded = Uploaded::new(&model, up);
-            (Arc::new(model), Arc::new(uploaded))
+            (model, Arc::new(uploaded))
         });
         let width = if player { PAINT[0] } else { PAINT[1] };
         let paint = scheme.clone().unwrap_or_else(|| {

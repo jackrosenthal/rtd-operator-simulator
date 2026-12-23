@@ -1,14 +1,45 @@
 //! Where riders sit, stand, and pay, from the vehicle's model.
 
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
+
 use glam::Vec3;
 use rtd_core::vehicle::VehicleSpec;
 use rtd_passengers::{Doorway, Interior};
 use rtd_people::Wheel;
 use rtd_vehicles::{VehicleModel, bus::Detail, rail};
 
+/// Selects among the models of a type.
+pub fn variant(spec: &VehicleSpec, number: u32) -> u32 {
+    if super::is_rail(spec.class) {
+        rail::variant(spec, number)
+    } else {
+        0
+    }
+}
+
+/// The model of a vehicle which the player can board.  Everybody who asks
+/// while somebody holds the model shares that one, since each takes seconds to
+/// build.
+pub fn model(spec: &VehicleSpec, number: u32) -> Arc<VehicleModel> {
+    type Shared = HashMap<(String, u32), Weak<VehicleModel>>;
+    static MODELS: LazyLock<Mutex<Shared>> = LazyLock::new(Mutex::default);
+    let mut models = MODELS.lock().unwrap_or_else(PoisonError::into_inner);
+    let slot = models
+        .entry((spec.id.clone(), variant(spec, number)))
+        .or_default();
+    slot.upgrade().unwrap_or_else(|| {
+        let built = Arc::new(rtd_vehicles::build(spec, number, Detail::Player));
+        *slot = Arc::downgrade(&built);
+        built
+    })
+}
+
 /// One car, in the coordinates of the car's body.
 #[derive(Clone, Debug)]
 pub struct Cabin {
+    /// Keeps the model for the view.
+    _model: Arc<VehicleModel>,
     pub interior: Interior,
     /// What a hand touches to pay.
     pub validator: Option<Vec3>,
@@ -23,8 +54,7 @@ pub fn cabins(spec: &VehicleSpec, numbers: &[u32], cars: usize) -> Vec<Cabin> {
     (0..cars)
         .map(|i| {
             let number = numbers.get(i).copied().unwrap_or(0);
-            let model = rtd_vehicles::build(spec, number, Detail::Player);
-            let cabin = Cabin::new(model);
+            let cabin = Cabin::new(model(spec, number));
             if rail::turned(spec.class, i) {
                 cabin.turned(spec)
             } else {
@@ -50,7 +80,7 @@ impl Cabin {
         Some((eye, 0.08 * inward))
     }
 
-    fn new(model: VehicleModel) -> Self {
+    fn new(model: Arc<VehicleModel>) -> Self {
         let place = |name: &str| {
             let screen = model.screens.iter().find(|s| s.name == name)?;
             Some(model.rest(screen.node).translation.into())
@@ -60,7 +90,8 @@ impl Cabin {
             validator: place("validator"),
             farebox: place("farebox"),
             operator: model.eye,
-            interior: model.interior,
+            interior: model.interior.clone(),
+            _model: model,
         }
     }
 

@@ -120,6 +120,11 @@ impl ConsoleDisplay {
         }
     }
 
+    /// Starts with the night colors, or the day's, until somebody presses key 5.
+    pub fn night(self, night: bool) -> Self {
+        Self { night, ..self }
+    }
+
     /// From 1 to 5.
     pub fn volume(&self) -> u8 {
         self.volume
