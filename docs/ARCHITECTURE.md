@@ -255,6 +255,38 @@ nearest lamps over a road also cast shadows.  `lamplight::fix` in
 wall stops the light.  Lamps that move, blink, or stand indoors stay ordinary
 lights.
 
+## Light and shading
+
+Light is in physical units: sunlight in lux, lamps in candela, and `emissive`
+in cd/m².  Give a surface the real thing's reflectance and brightness, and let
+`exposure.wgsl` and the curve in `post.wgsl` make the picture.  A color picked
+from a photo of a sunlit object is about right; do not darken colors to make
+room for shadows.
+
+Bounced light comes from probes (`gi.rs`, `gi.wgsl`, `probes.wgsl`).  The scene
+is drawn from above into a map of heights and colors, the relief, and rays
+from three grids of probes around the camera follow the relief, light what they
+hit by the sun and by the probes of the last frame, and so gather many bounces.
+Whatever `Scene` draws takes part.  Instances with a radius under 14 m stay out
+of the relief, so vehicles do not leave marks as they pass.  Glass and smooth
+surfaces look up the relief for reflections of buildings off the screen.
+
+`rays.rs` traces the scene's triangles on cards with ray queries.  Every effect
+has a switch in `Settings`, and falls back to the shadow maps, the probes, and
+the screen-space reflections.  `RTD_RENDER_RAYS=0` hides ray queries, to test
+the fallback.  Mesa's software driver supports ray queries.
+
+Materials get these for free:
+
+- Joints of the brick, block, paver, stone, gravel, ballast, and grass surfaces
+  have depth near the camera (`relief_depth` in `material.wgsl`).
+- Asphalt gets sealed cracks and stains, and every `Mapping::World` surface gets
+  broad patches of wear, so do not add another variation to hide the repeat.
+- `Material::weathered` surfaces get wet, hold puddles, and take snow.
+
+To try a shader without a build, point `RTD_RENDER_SHADERS` at a copy of
+`crates/render/src/shaders`.
+
 ## Testing the game
 
 `rtd-sim` runs headless: `--screenshot out.png` with a date, time, route,

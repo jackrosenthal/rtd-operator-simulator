@@ -22,8 +22,24 @@ pub struct Settings {
     pub shadowed_lights: u32,
     /// Nearby street lamps with shadow maps, at most 4.
     pub shadowed_lamps: u32,
+    /// Street lamps that each leave a highlight on wet pavement.
+    pub glints: u32,
     pub ambient_occlusion: bool,
     pub reflections: bool,
+    /// Ray tracing, on cards with ray queries; each falls back to the effects
+    /// above on others.
+    pub ray_reflections: bool,
+    pub ray_sun_shadows: bool,
+    pub ray_lamp_shadows: bool,
+    /// Bounced light by a ray per pixel, on top of the probes.
+    pub ray_bounces: bool,
+    /// Depth in the joints of brick, stone, and pavers near the camera.
+    pub surface_relief: bool,
+    /// Rays per light probe and update, for bounced light; 0 disables the
+    /// probes.
+    pub probe_rays: u32,
+    /// Share of the probes updated per frame, as one in so many.
+    pub probe_turns: u32,
     /// Fog lit by the sun and lamps.
     pub volumetrics: bool,
     pub taa: bool,
@@ -58,8 +74,16 @@ impl Settings {
             shadow_distance: 350.0,
             shadowed_lights: 4,
             shadowed_lamps: 2,
+            glints: 24,
             ambient_occlusion: true,
             reflections: true,
+            ray_reflections: false,
+            ray_sun_shadows: false,
+            ray_lamp_shadows: false,
+            ray_bounces: false,
+            surface_relief: true,
+            probe_rays: 16,
+            probe_turns: 4,
             volumetrics: true,
             taa: true,
             bloom: 0.05,
@@ -83,8 +107,11 @@ impl Settings {
                 shadow_distance: 150.0,
                 shadowed_lights: 0,
                 shadowed_lamps: 0,
+                glints: 0,
                 ambient_occlusion: false,
                 reflections: false,
+                surface_relief: false,
+                probe_rays: 0,
                 volumetrics: false,
                 mirror_resolution: 192,
                 mirrors_per_frame: 1,
@@ -103,6 +130,10 @@ impl Settings {
                 shadow_distance: 250.0,
                 shadowed_lights: 2,
                 shadowed_lamps: 0,
+                glints: 10,
+                surface_relief: false,
+                probe_rays: 12,
+                probe_turns: 8,
                 mirror_resolution: 256,
                 lod_bias: 1.4,
                 undergrowth: 0.0,
@@ -114,6 +145,13 @@ impl Settings {
                 shadow_resolution: 4096,
                 shadow_distance: 600.0,
                 shadowed_lamps: 4,
+                glints: 48,
+                ray_reflections: true,
+                ray_sun_shadows: true,
+                ray_lamp_shadows: true,
+                ray_bounces: true,
+                probe_rays: 32,
+                probe_turns: 2,
                 mirror_resolution: 512,
                 mirrors_per_frame: 3,
                 lod_bias: 0.7,

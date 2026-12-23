@@ -45,6 +45,12 @@ const PATTERN_LAMP = 4u;
 @group(3) @binding(17) var windshield_map: texture_2d<f32>;
 // Two layers for each of two maps; see `lamps.rs`.
 @group(3) @binding(18) var lamp_map: texture_2d_array<f32>;
+@group(3) @binding(19) var glow_r: texture_3d<f32>;
+@group(3) @binding(20) var glow_g: texture_3d<f32>;
+@group(3) @binding(21) var glow_b: texture_3d<f32>;
+@group(3) @binding(22) var relief_map: texture_2d<f32>;
+@group(3) @binding(23) var ray_shadow_map: texture_2d<f32>;
+@group(3) @binding(24) var ray_bounce_map: texture_2d<f32>;
 
 const GRID = 48.0;
 const GRID_CELL = 8.0;
@@ -72,10 +78,6 @@ fn sh_irradiance(n: vec3f) -> vec3f {
     return max(c, vec3f(0.0));
 }
 
-fn key_light() -> vec3f {
-    return select(state.sun.rgb, state.moon.rgb, frame.key_is_moon > 0.5);
-}
-
 fn cloud_light_at(p: vec3f) -> f32 {
     let uv = p.xy / 24000.0 + 0.5;
     return textureSampleLevel(cloud_shadow, clamp_sampler, uv, 0.0).r;
@@ -93,7 +95,7 @@ fn sun_visibility(p: vec3f, n: vec3f, noise: f32) -> f32 {
         let edge = max(abs(s.x - 0.5), abs(s.y - 0.5)) * 2.0;
         let limit = 0.97 - 0.06 * noise;
         if edge > limit || s.z < 0.0 || s.z > 1.0 { continue; }
-        var lit = filter_cascade(c, s, noise);
+        var lit = filter_cascade(c, s, q, noise);
         if c + 1u == frame.cascade_count { lit = mix(lit, 1.0, smoothstep(0.75, 0.95, edge)); }
         return lit * clouds;
     }
@@ -106,29 +108,47 @@ fn vogel(i: u32, count: u32, phase: f32) -> vec2f {
     return vec2f(cos(a), sin(a)) * r;
 }
 
-fn filter_cascade(c: u32, s: vec3f, noise: f32) -> f32 {
-    let texels = 1.0 / f32(textureDimensions(cascade_map).x);
+// Mean gap in meters between a point and what blocks the sun, or -1.
+fn blockers(c: u32, s: vec3f, reach: f32, count: u32, noise: f32) -> f32 {
     let texel = frame.cascade_texel[c];
-    // Penumbra from the sun's angular size and the blocker's distance.
-    var radius = 1.4;
-    if c < 2u {
-        let search = clamp(0.12 / texel, 2.0, 12.0) * texels;
-        var sum = 0.0;
-        var hits = 0.0;
-        for (var i = 0u; i < 6u; i++) {
-            let o = vogel(i, 6u, noise) * search;
-            let d = textureSampleLevel(cascade_map, point_sampler, s.xy + o, c, 0);
-            if d > s.z { sum += d - s.z; hits += 1.0; }
-        }
-        if hits == 0.0 { return 1.0; }
-        let gap = sum / hits * frame.cascade_depth[c];
-        radius = clamp(gap * 0.0093 / texel, 1.0, 14.0);
-    }
-    var lit = 0.0;
-    let count = select(6u, 10u, c < 2u);
+    let texels = 1.0 / f32(textureDimensions(cascade_map).x);
+    let search = max(reach / texel, 1.5) * texels;
+    var sum = 0.0;
+    var hits = 0.0;
     for (var i = 0u; i < count; i++) {
-        let o = vogel(i, count, noise) * radius * texels;
-        lit += textureSampleCompareLevel(cascade_map, shadow_sampler, s.xy + o, c, s.z);
+        let d = textureSampleLevel(cascade_map, point_sampler, s.xy + vogel(i, count, noise) * search, c, 0);
+        if d > s.z { sum += d - s.z; hits += 1.0; }
+    }
+    if hits == 0.0 { return -1.0; }
+    return sum / hits * frame.cascade_depth[c];
+}
+
+// Share of the sun's disc in sight.  The penumbra widens with the distance to
+// the blocker, by the sun's angular size.
+fn filter_cascade(first: u32, at: vec3f, p: vec3f, noise: f32) -> f32 {
+    var c = first;
+    var s = at;
+    // Search as wide as the penumbra of a tall building.
+    let wide = blockers(c, s, clamp(frame.cascade_texel[c] * 40.0, 0.25, 1.2), 8u, noise);
+    if wide < 0.0 { return 1.0; }
+    let near = blockers(c, s, clamp(wide * 0.0047, 0.02, 1.2), 6u, fract(noise + 0.5));
+    let gap = select(near, wide, near < 0.0);
+    // Radius of the penumbra in meters; haze and thin cloud widen the disc.
+    let radius = gap * 0.0047 * (1.0 + 2.0 * frame.cirrus);
+    // A wide penumbra needs no fine map, and a coarse one takes fewer samples.
+    while c + 1u < frame.cascade_count && radius > frame.cascade_texel[c] * 24.0 {
+        let t = (frame.cascades[c + 1u] * vec4f(p, 1.0)).xyz;
+        if any(abs(t.xy - 0.5) > vec2f(0.47)) { break; }
+        c += 1u;
+        s = t;
+    }
+    let texel = frame.cascade_texel[c];
+    let texels = 1.0 / f32(textureDimensions(cascade_map).x);
+    let span = clamp(radius / texel, 1.1, 40.0) * texels;
+    var lit = 0.0;
+    let count = select(10u, 16u, radius / texel > 4.0);
+    for (var i = 0u; i < count; i++) {
+        lit += textureSampleCompareLevel(cascade_map, shadow_sampler, s.xy + vogel(i, count, noise) * span, c, s.z);
     }
     return lit / f32(count);
 }
@@ -294,6 +314,8 @@ struct Point {
     lamps: f32,
     // Share of the light from the street that comes in.
     bounced: f32,
+    // 1 plus the share of lamps' light that rays found to arrive, or 0.
+    traced: f32,
 }
 
 fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
@@ -406,8 +428,25 @@ fn mapped_lights(s: Point) -> Lit {
     return out;
 }
 
+// Highlights of single lamps on wet pavement, which the map averages.
+fn glints(s: Point) -> vec3f {
+    var out = vec3f(0.0);
+    for (var i = frame.light_count; i < frame.light_count + frame.glint_count; i++) {
+        let l = lights[i];
+        let d = l.position - s.main;
+        let r2 = max(dot(d, d), 1.0);
+        let dir = d / sqrt(r2);
+        if dot(s.normal, normalize(dir + s.to_eye)) < 0.93 || dir.z < 0.01 { continue; }
+        // Lenses glow even toward an eye far down the street.
+        let k = max(road_optics(-d.xy, l.direction.xy, dir.z), 0.12) / r2;
+        out += direct(s, dir, l.color * k, l.radius / sqrt(r2)).specular;
+    }
+    return out * s.open;
+}
+
 fn all_lights(s: Point, noise: f32) -> Lit {
     var out = mapped_lights(s);
+    if frame.glint_count > 0u && s.normal.z > 0.8 && s.roughness < 0.5 { out.specular = glints(s); }
     let cell = light_cell(s.main);
     for (var i = cell.x; i < cell.x + cell.y; i++) {
         let l = lights[light_indices[i]];
@@ -420,8 +459,13 @@ fn all_lights(s: Point, noise: f32) -> Lit {
         out.diffuse += s.albedo * (1.0 - s.metallic) / PI * bounce(l, s.main, s.normal) * s.bounced;
         let e = incoming(l, s.main);
         if max(e.light.r, max(e.light.g, e.light.b)) < 1e-4 { continue; }
-        var seen = spot_visibility(l.shadow, s.main, s.normal, noise);
-        if l.shadow < 0 && l.range > 25.0 && l.direction.z < -0.7 { seen *= s.open; }
+        var seen = 1.0;
+        if s.traced > 0.0 && l.pattern != PATTERN_INDOOR {
+            seen = s.traced - 1.0;
+        } else {
+            seen = spot_visibility(l.shadow, s.main, s.normal, noise);
+            if l.shadow < 0 && l.range > 25.0 && l.direction.z < -0.7 { seen *= s.open; }
+        }
         if l.shadow < 0 && l.pattern == PATTERN_INDOOR { seen *= s.lamps; }
         if seen <= 0.0 { continue; }
         let r = direct(s, e.direction, e.light * seen, e.spread);

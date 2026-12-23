@@ -273,13 +273,19 @@ fn dome_main(@builtin(global_invocation_id) id: vec3u) {
             }
             let powder = 1.0 - 0.6 * exp(-d * 6.0 - od * 0.5);
             let ambient = zenith * mix(0.22, 0.5, h) * mix(1.0, 0.45, frame.clouds)
-                + glow * (1.0 - h) * 0.25;
+                + glow * (1.0 - h) * mix(0.25, 0.6, deck);
             let source = light * energy * powder * 2.4 + ambient;
             let absorb = exp(-d * sigma * dt);
             cloud += left * (1.0 - absorb) * source;
             left *= absorb;
             if left < 0.01 { left = 0.0; break; }
         }
+        // The underside of a deck shows where the cloud above is thick.
+        let q = horizontal * near + frame.cloud_offset;
+        let lumps = textureSampleLevel(noise_volume, repeat_sampler, vec3f(q / 12000.0, 0.63), 0.0).r * 0.6
+            + textureSampleLevel(noise_volume, repeat_sampler, vec3f(q.yx / 4100.0, 0.21), 0.0).g * 0.4;
+        let thick = smoothstep(0.35, 0.72, lumps) * deck * exp(-near / 30000.0);
+        cloud *= mix(vec3f(1.0), vec3f(0.5, 0.54, 0.6), thick) * (1.0 + 0.25 * deck);
         // Distant clouds sink into the haze.
         let haze = exp(-near / 55000.0);
         let alpha = (1.0 - left) * haze;

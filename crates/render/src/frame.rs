@@ -17,6 +17,15 @@ pub(crate) const FEATURE_REFLECTIONS: u32 = 2;
 pub(crate) const FEATURE_VOLUMETRICS: u32 = 4;
 pub(crate) const FEATURE_TEMPORAL: u32 = 8;
 pub(crate) const FEATURE_PRECIPITATION_MAP: u32 = 16;
+pub(crate) const FEATURE_PROBES: u32 = 32;
+pub(crate) const FEATURE_RELIEF: u32 = 64;
+pub(crate) const FEATURE_RAY_SUN: u32 = 128;
+pub(crate) const FEATURE_RAY_LAMPS: u32 = 256;
+pub(crate) const FEATURE_RAY_REFLECTIONS: u32 = 512;
+pub(crate) const FEATURE_RAY_BOUNCES: u32 = 1024;
+
+/// Clouds of mist per frame; matches `frame.wgsl`.
+pub(crate) const SPRAYS: usize = 16;
 
 /// Mirrors `Frame` in `frame.wgsl`.
 #[repr(C)]
@@ -69,7 +78,16 @@ pub(crate) struct FrameUniform {
     pub grass: u32,
     /// Whether the lamp map holds any light.
     pub lamps: u32,
+    pub probe_turns: u32,
+    pub probe_rays: u32,
+    pub glint_count: u32,
+    pub spray_count: u32,
     pub pad: u32,
+    pub probe_origin: [[f32; 4]; 3],
+    pub probe_before: [[f32; 4]; 3],
+    pub probe_cell: [[i32; 4]; 3],
+    pub relief: [f32; 4],
+    pub spray: [[[f32; 4]; 2]; SPRAYS],
 }
 
 /// Mirrors `View` in `view.wgsl`.

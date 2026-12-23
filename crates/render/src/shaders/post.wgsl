@@ -129,7 +129,7 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
     if r.z > 0.95 { return vec4f(0.0); }
 
     let steps = 36;
-    let reach = min(-p.z * 1.6 + 6.0, 90.0);
+    let reach = min(-p.z * 2.5 + 8.0, 120.0);
     var last = 0.0;
     var hit = vec3f(0.0);
     var found = false;
@@ -188,6 +188,124 @@ fn fs_reflect_blur(in: Screen) -> @location(0) vec4f {
         let c = textureSampleLevel(tex1, clamp_sampler, uv, 0.0);
         let w = pow(saturate(dot(n, m)), 32.0) * exp(-abs(view_position(uv).z - z) / (0.02 * abs(z) + 0.02))
             / (1.0 + luminance(c.rgb)) + 1e-4;
+        sum += c * w;
+        weight += w;
+    }
+    return sum / weight;
+}
+
+// How alike two pixels' surfaces are, for blurs that keep edges.
+fn alike(uv: vec2f, p: vec3f, n: vec3f, sharp: f32) -> f32 {
+    let q = view_position(uv);
+    let m = view_normal(uv);
+    return pow(saturate(dot(n, m)), sharp) * exp(-abs(dot(q - p, n)) / (0.004 * abs(p.z) + 0.02));
+}
+
+// tex0 normal, tex1 shares of light and radii; `arg.x` is the step in pixels.
+@fragment
+fn fs_ray_shadow_blur(in: Screen) -> @location(0) vec4f {
+    let texel = 1.0 / vec2f(textureDimensions(tex1));
+    let p = view_position(in.uv);
+    let n = view_normal(in.uv);
+    let phase = dither(in.position.xy) * TAU;
+    let own = textureSampleLevel(tex1, point_sampler, in.uv, 0.0);
+    var taken: array<vec4f, 9>;
+    var kept: array<vec2f, 9>;
+    taken[0] = own;
+    kept[0] = vec2f(0.0, 1.0);
+    // Blockers tell the penumbra's radius to the lit pixels beside.
+    var radii = own.ba;
+    var blocked = step(vec2f(0.002), own.ba);
+    for (var i = 1; i < 9; i++) {
+        let a = f32(i) * 2.39996323 + phase;
+        let r = sqrt((f32(i) - 0.5) / 8.0) * 2.5 * arg.x;
+        let uv = in.uv + vec2f(cos(a), sin(a)) * r * texel;
+        taken[i] = textureSampleLevel(tex1, point_sampler, uv, 0.0);
+        kept[i] = vec2f(r, alike(uv, p, n, 16.0));
+        let w = step(vec2f(0.002), taken[i].ba) * kept[i].y;
+        radii += taken[i].ba * w;
+        blocked += w;
+    }
+    radii /= max(blocked, vec2f(1e-3));
+    let pixel = -p.z * view.tan_half_fov * 2.0 / view.size.y;
+    let reach = radii * WIDEST_PENUMBRA / pixel + 0.7;
+    var sum = vec2f(0.0);
+    var weight = vec2f(0.0);
+    for (var i = 0; i < 9; i++) {
+        let x = kept[i].x / reach;
+        let w = exp(-x * x) * kept[i].y;
+        sum += taken[i].rg * w;
+        weight += w;
+    }
+    return vec4f(sum / weight, radii);
+}
+
+// Adds a frame's rays to the average.  tex0 normal, tex1 new, tex2 average,
+// whose alpha counts frames, tex3 motion.
+@fragment
+fn fs_accumulate(in: Screen) -> @location(0) vec4f {
+    let texel = 1.0 / vec2f(textureDimensions(tex1));
+    let now = textureSampleLevel(tex1, point_sampler, in.uv, 0.0).rgb;
+    let prev = in.uv + textureSampleLevel(tex3, point_sampler, in.uv, 0.0).xy;
+    if frame.reset != 0u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) { return vec4f(now, 1.0); }
+    var m1 = vec3f(0.0);
+    var m2 = vec3f(0.0);
+    for (var i = 0; i < 25; i++) {
+        let o = vec2f(f32(i % 5 - 2), f32(i / 5 - 2)) * 1.5;
+        let c = textureSampleLevel(tex1, clamp_sampler, in.uv + o * texel, 0.0).rgb;
+        m1 += c;
+        m2 += c * c;
+    }
+    let mean = m1 / 25.0;
+    let dev = sqrt(max(m2 / 25.0 - mean * mean, vec3f(0.0)));
+    let past = textureSampleLevel(tex2, clamp_sampler, prev, 0.0);
+    let old = past.rgb * state.exposure / state.prev_exposure;
+    let held = clamp(old, mean - dev * 0.9, mean + dev * 0.9);
+    // Light that the clamp changes much is stale.
+    let stale = saturate(length(held - old) / (length(mean) * 0.5 + 1e-4));
+    let count = min(past.a * (1.0 - 0.7 * stale) + 1.0, 32.0);
+    return vec4f(mix(held, now, 1.0 / count), count);
+}
+
+// Averages reflections over frames.  tex1 new, tex2 average, tex3 motion.
+@fragment
+fn fs_settle(in: Screen) -> @location(0) vec4f {
+    let texel = 1.0 / vec2f(textureDimensions(tex1));
+    let now = textureSampleLevel(tex1, point_sampler, in.uv, 0.0);
+    let motion = textureSampleLevel(tex3, point_sampler, in.uv, 0.0).xy;
+    let prev = in.uv + motion;
+    if frame.reset != 0u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) { return now; }
+    var m1 = vec4f(0.0);
+    var m2 = vec4f(0.0);
+    for (var i = 0; i < 9; i++) {
+        let o = vec2f(f32(i % 3 - 1), f32(i / 3 - 1)) * 1.5;
+        let c = textureSampleLevel(tex1, clamp_sampler, in.uv + o * texel, 0.0);
+        m1 += c;
+        m2 += c * c;
+    }
+    let mean = m1 / 9.0;
+    let dev = sqrt(max(m2 / 9.0 - mean * mean, vec4f(0.0)));
+    let gain = vec4f(vec3f(state.exposure / state.prev_exposure), 1.0);
+    let old = clamp(textureSampleLevel(tex2, clamp_sampler, prev, 0.0) * gain, mean - dev * 1.2, mean + dev * 1.2);
+    // What moves reflects something else in the next frame.
+    let speed = length(motion / texel);
+    return mix(old, now, mix(0.08, 0.3, saturate(speed * 0.1)));
+}
+
+// tex0 normal, tex1 color; `arg.x` is the step in pixels.
+@fragment
+fn fs_spread(in: Screen) -> @location(0) vec4f {
+    let texel = 1.0 / vec2f(textureDimensions(tex1));
+    let p = view_position(in.uv);
+    let n = view_normal(in.uv);
+    var sum = vec4f(0.0);
+    var weight = 0.0;
+    for (var i = 0; i < 25; i++) {
+        let o = vec2f(f32(i % 5 - 2), f32(i / 5 - 2));
+        let uv = in.uv + o * arg.x * texel;
+        let c = textureSampleLevel(tex1, point_sampler, uv, 0.0);
+        var w = exp(-dot(o, o) * 0.35) / (1.0 + luminance(c.rgb));
+        if i != 12 { w *= alike(uv, p, n, 12.0); }
         sum += c * w;
         weight += w;
     }
@@ -344,27 +462,34 @@ fn fs_bloom_up(in: Screen) -> @location(0) vec4f {
     return vec4f(sum, 1.0);
 }
 
-fn agx(color: vec3f) -> vec3f {
-    let to = mat3x3f(
-        vec3f(0.842479062, 0.0423282423, 0.0423756549),
-        vec3f(0.0784336, 0.878468636, 0.0784336),
-        vec3f(0.0792237451, 0.0791661275, 0.879142974),
-    );
-    let back = mat3x3f(
-        vec3f(1.196879005, -0.0528968518, -0.0529716355),
-        vec3f(-0.0980208811, 1.15190313, -0.0980434501),
-        vec3f(-0.0990297441, -0.0989611768, 1.151073673),
-    );
-    var x = to * color;
-    x = saturate((log2(max(x, vec3f(1e-10))) + 12.47393) / (4.026069 + 12.47393));
-    let x2 = x * x;
-    let x4 = x2 * x2;
-    x = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
-    // Contrast and saturation suited to Denver's hard light.
-    x = pow(max(x, vec3f(0.0)), vec3f(1.2));
-    let l = luminance(x);
-    x = l + (x - l) * 0.94;
-    return saturate(back * x);
+// Uchimura's curve: a toe, a straight middle, and a shoulder up to 1.
+fn film(x: vec3f) -> vec3f {
+    let start = 0.22;
+    let slope = 1.04;
+    let straight = 0.4;
+    let dark = 1.28;
+    let l0 = (1.0 - start) * straight / slope;
+    let s0 = start + l0;
+    let s1 = start + slope * l0;
+    let c2 = slope / (1.0 - s1);
+    let toe = start * pow(x / start, vec3f(dark));
+    let line = start + slope * (x - start);
+    let shoulder = 1.0 - (1.0 - s1) * exp(-c2 * (x - s0));
+    let w0 = 1.0 - smoothstep(vec3f(0.0), vec3f(start), x);
+    let w2 = step(vec3f(s0), x);
+    return toe * w0 + line * (1.0 - w0 - w2) + shoulder * w2;
+}
+
+// A curve per channel turns bright red lamps orange, and one for the
+// brightest channel turns skies neon, so blend the two.
+fn tone(color: vec3f) -> vec3f {
+    let c = max(color, vec3f(0.0));
+    let peak = max(max(c.r, max(c.g, c.b)), 1e-6);
+    // Whiten what is far too bright a little, so lamps look lit, and signals
+    // keep their colors at night.
+    let fade = smoothstep(1.0, 60.0, peak) * 0.25;
+    let held = mix(c / peak, vec3f(1.0), fade) * film(vec3f(peak)).r;
+    return saturate(mix(film(c), held, mix(0.45, 0.9, smoothstep(2.0, 30.0, peak))));
 }
 
 // Final image.  tex0 color, tex1 bloom, tex3 motion.
@@ -398,7 +523,8 @@ fn fs_tonemap(in: Screen) -> @location(0) vec4f {
     // Rods see little color: desaturate toward blue in the dark.
     let scotopic = smoothstep(0.35, 0.01, state.average) * 0.35;
     c = mix(c, luminance(c) * vec3f(0.75, 0.95, 1.35), scotopic * smoothstep(0.25, 0.0, luminance(c)));
-    var out = agx(c);
+    var out = tone(c);
+    out = select(1.055 * pow(out, vec3f(1.0 / 2.4)) - 0.055, out * 12.92, out < vec3f(0.0031308));
     let q = in.uv - 0.5;
     out *= 1.0 - dot(q, q) * 0.22;
     // Dither to hide banding in 8 bits.

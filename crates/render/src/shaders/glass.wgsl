@@ -139,7 +139,11 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
 
     let f = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
     let mirror = reflect(-to_eye, s.normal);
-    var reflected = env_specular(mirror, s.roughness) * mix(0.35, 1.0, smoothstep(-0.02, 0.25, mirror.z)) * v.sky * f * cabin;
+    var around = env_specular(mirror, s.roughness) * mix(0.35, 1.0, smoothstep(-0.02, 0.25, mirror.z));
+    if view.kind == 0u && !inside {
+        around = surroundings(s.main + n * 0.01, mirror, s.roughness, noise);
+    }
+    var reflected = around * v.sky * f * cabin;
     let key = key_light();
     let seen = sun_visibility(s.main, n, noise);
     if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }

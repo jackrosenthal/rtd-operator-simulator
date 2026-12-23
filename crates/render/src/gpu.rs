@@ -26,6 +26,8 @@ impl std::fmt::Display for NoAdapter {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Caps {
     pub bc: bool,
+    /// Ray queries, as Vulkan drivers of recent cards offer.
+    pub rays: bool,
     /// Compute culling with indirect draws.
     pub gpu_culling: bool,
 }
@@ -93,12 +95,27 @@ impl Gpu {
             | Features::INDIRECT_FIRST_INSTANCE
             | Features::PIPELINE_STATISTICS_QUERY
             | TIMER;
-        let features = available & wanted;
+        let mut features = available & wanted;
+        let limits = adapter.limits();
+        let rays = available.contains(Features::EXPERIMENTAL_RAY_QUERY)
+            && limits.max_bind_groups >= 5
+            && limits.max_storage_buffers_per_shader_stage >= 20
+            && std::env::var_os("RTD_RENDER_RAYS").is_none_or(|v| v != "0");
+        if rays {
+            features |= Features::EXPERIMENTAL_RAY_QUERY;
+        }
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("rtd-render"),
                 required_features: features,
-                required_limits: adapter.limits(),
+                required_limits: limits,
+                // SAFETY: only ray queries are experimental, and the renderer
+                // rebuilds the structures before the buffers behind change.
+                experimental_features: if rays {
+                    unsafe { wgpu::ExperimentalFeatures::enabled() }
+                } else {
+                    wgpu::ExperimentalFeatures::disabled()
+                },
                 // The renderer keeps a few large arrays, and hardly allocates
                 // while driving.
                 memory_hints: wgpu::MemoryHints::MemoryUsage,
@@ -111,6 +128,7 @@ impl Gpu {
             bc: features.contains(Features::TEXTURE_COMPRESSION_BC)
                 && (info.device_type != wgpu::DeviceType::Cpu
                     || std::env::var_os("RTD_RENDER_BC").is_some()),
+            rays,
             gpu_culling: features.contains(Features::INDIRECT_FIRST_INSTANCE)
                 && std::env::var_os("RTD_RENDER_CPU_CULLING").is_none(),
         };

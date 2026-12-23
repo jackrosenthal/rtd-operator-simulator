@@ -71,10 +71,12 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     let settled = select(1.0 - exp(-frame.dt * 1.5), 1.0, frame.reset != 0u);
     out_state.indoor = exp2(mix(log2(state.indoor), stops, settled));
     // Unlit places stay dark rather than gray, and lit streets do not.
-    let dim = mix(0.45, 1.0, smoothstep(-5.0, 2.0, log2(average)));
+    let dim = mix(0.45, 1.0, smoothstep(-5.0, 5.0, log2(average)));
     out_state.average = average;
     out_state.prev_exposure = state.exposure;
+    // Gray days look gray.
+    let gloom = 1.0 - 0.28 * smoothstep(0.6, 1.0, frame.clouds);
     // Snow should look white, as photographers expose for snow.
     let white = 1.0 + 0.9 * frame.snow_cover;
-    out_state.exposure = clamp(0.27 * dim * white / max(average, 0.02), 1e-6, 5.0) * exp2(frame.exposure_offset);
+    out_state.exposure = clamp(0.34 * dim * gloom * white / max(average, 0.02), 1e-6, 5.0) * exp2(frame.exposure_offset);
 }

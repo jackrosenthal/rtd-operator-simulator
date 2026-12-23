@@ -58,7 +58,9 @@ pub(crate) struct SpotShadow {
 
 #[derive(Default)]
 pub(crate) struct LightSet {
+    /// Lights of the grid, and then street lamps for wet pavement to mirror.
     pub lights: Vec<GpuLight>,
+    pub in_grid: usize,
     /// First index and count per cell, fine level first.
     pub grid: Vec<[u32; 2]>,
     pub indices: Vec<u32>,
@@ -66,6 +68,39 @@ pub(crate) struct LightSet {
     pub shadows: Vec<SpotShadow>,
     /// Position relative to the main camera, to the clip space of each layer.
     pub samples: [Mat4; SHADOWS],
+}
+
+/// Adds the `count` street lamps that shine brightest on wet pavement near the
+/// eye.
+pub(crate) fn add_glints(set: &mut LightSet, scene: &Scene, eye: DVec3, count: usize) {
+    let mut found: Vec<(f32, GpuLight)> = scene
+        .lights
+        .iter()
+        .flatten()
+        .filter(|l| l.enabled)
+        .filter_map(|light| {
+            let fixed = light.fixed.as_ref()?;
+            let p = (light.position - eye).as_vec3();
+            let distance = p.length();
+            let toward = fixed.road.unwrap_or(0.0);
+            let gpu = GpuLight {
+                position: p.to_array(),
+                range: light.range,
+                color: light.color.map(|c| c * light.intensity),
+                radius: light.radius.max(0.15),
+                direction: [toward.cos(), toward.sin(), 0.0],
+                cos_outer: -2.0,
+                cos_inner: -1.5,
+                shadow: -1,
+                floor: 0.0,
+                pattern: LAMP,
+            };
+            (distance < 220.0).then_some((light.intensity / (distance + 15.0).powi(2), gpu))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    found.truncate(count);
+    set.lights.extend(found.into_iter().map(|f| f.1));
 }
 
 /// Draws shadow maps for lights new to `kept`, and for the `turns` oldest.
@@ -196,6 +231,7 @@ pub(crate) fn gather(
         }
     }
     set.lights = found.into_iter().map(|f| f.1).collect();
+    set.in_grid = set.lights.len();
     build_grid(&mut set);
     set
 }

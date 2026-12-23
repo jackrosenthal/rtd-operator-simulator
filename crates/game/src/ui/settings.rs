@@ -309,6 +309,13 @@ fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
         "Renders the scene again for each mirror",
     );
     switch(ui, "Motion blur", &mut g.motion_blur, "");
+    if g.preset == Preset::Ultra {
+        let note = "Needs a card that traces rays";
+        switch(ui, "Traced reflections", &mut g.ray_reflections, note);
+        switch(ui, "Traced sunlight", &mut g.ray_sun_shadows, note);
+        switch(ui, "Traced lamplight", &mut g.ray_lamp_shadows, note);
+        switch(ui, "Traced bounced light", &mut g.ray_bounces, note);
+    }
     switch(ui, "Vertical sync", &mut g.vsync, "");
     switch(ui, "Full screen", &mut g.fullscreen, "");
     slide(ui, "Text size", &mut g.ui_scale, 0.75..=2.0);

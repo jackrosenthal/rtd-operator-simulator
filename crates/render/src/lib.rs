@@ -24,6 +24,7 @@ mod draws;
 mod environment;
 mod frame;
 mod geometry;
+mod gi;
 mod governor;
 mod gpu;
 mod images;
@@ -36,6 +37,7 @@ mod mips;
 mod pass;
 mod post;
 mod procedural;
+mod rays;
 mod renderer;
 mod scene;
 mod settings;
@@ -58,8 +60,8 @@ pub use material::{
 pub use mesh::{Bounds, Lod, MAX_MORPHS, MeshData, Morph, Section, Skin, facing};
 pub use renderer::{Cost, Memory, MeshHandle, Renderer, Stats, Ui};
 pub use scene::{
-    Figure, Instance, InstanceId, Model, ModelId, ModelNode, PoseId, Scene, Transform, Windshield,
-    Wiper,
+    Figure, Instance, InstanceId, Model, ModelId, ModelNode, PoseId, Scene, Spray, Transform,
+    Windshield, Wiper,
 };
 pub use settings::{Quality, Settings};
 pub use target::{Capture, Target, WindowFrame, WindowTarget};

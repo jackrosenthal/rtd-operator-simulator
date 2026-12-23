@@ -66,6 +66,11 @@ fn cutout(v: Varyings) -> bool {
         let far = saturate(mip - 0.5);
         return a * (1.0 + 0.3 * far) < mix(0.45, 0.06 + 0.88 * dither(v.clip.xy), far);
     }
+    if m.kind == KIND_FOLIAGE {
+        // Single leaves and gaps, finer than the picture of a branch.
+        let gap = tile_noise(v.object / 2.5 + instances[v.ids.y].seed).a;
+        return a * (1.0 + mip * 0.2) - 0.55 * smoothstep(0.35, 0.75, gap) < 0.4;
+    }
     // One-sided cutouts are lettering, whose thin strokes would vanish.
     if (m.flags & MAT_DOUBLE_SIDED) == 0u && mip > 0.5 {
         return a * min(0.7 + 0.6 * mip, 2.2) < 0.05 + 0.9 * dither(v.clip.xy);
@@ -125,4 +130,18 @@ fn fs_depth(v: Depth) {
     let m = materials[v.ids.x];
     if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return; }
     if sample_image(m.maps.x, v.uv, dpdx(v.uv), dpdy(v.uv), true).a < 0.4 { discard; }
+}
+
+// Seen from above for the light probes: average color, and height.
+@fragment
+fn fs_relief(v: Varyings) -> @location(0) vec4f {
+    let m = materials[v.ids.x];
+    var c = m.color * pow(v.color.rgb, vec3f(2.2)) * instance_tint(instances[v.ids.y], m.flags);
+    if m.surfaces.x != NONE {
+        c *= textureSampleLevel(surface_albedo, surface_sampler, vec2f(0.5), m.surfaces.x, 12.0).rgb;
+    }
+    if m.maps.x != NONE { c *= sample_image(m.maps.x, v.uv, vec2f(1.0), vec2f(1.0), true).rgb; }
+    c *= 1.0 - 0.35 * frame.wetness;
+    c = mix(c, vec3f(0.8), frame.snow_cover * smoothstep(0.2, 0.8, normalize(v.normal).z));
+    return vec4f(c, v.position.z);
 }

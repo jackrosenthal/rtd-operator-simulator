@@ -35,7 +35,10 @@ fn background(d: vec3f) -> vec3f {
     // Cameras and eyes expose a clear day's sky apart from the street.
     let day = smoothstep(0.0, 0.3, frame.sun_dir.z) * (1.0 - 0.7 * frame.clouds);
     let vivid = smoothstep(-0.2, -0.05, frame.sun_dir.z) * (1.0 - 0.7 * frame.clouds);
-    var c = max(mix(vec3f(luminance(sky.rgb)), sky.rgb, 1.0 + 0.4 * vivid), vec3f(0.0)) * (1.0 + 0.7 * day);
+    var c = max(mix(vec3f(luminance(sky.rgb)), sky.rgb, 1.0 + 0.12 * vivid), vec3f(0.0)) * (1.0 + 0.25 * day);
+    // Hold the shapes in clouds brighter than the street.
+    let over = max(luminance(c) * state.exposure - 0.55, 0.0);
+    c *= (0.55 + over / (1.0 + 0.9 * over)) / (0.55 + over);
     if d.z > -0.01 {
         let sun = dot(d, frame.sun_dir);
         // The disc is 0.53 degrees wide, and darkens toward the limb.
@@ -152,8 +155,13 @@ fn fs(in: Screen) -> @location(0) vec4f {
         var facing = dot(s.normal, frame.key_dir);
         if s.model == MODEL_FOLIAGE || s.model == MODEL_SKIN || s.model == MODEL_HAIR { facing = 1.0; }
         if facing > 0.0 && max(key.r, key.b) > 1e-5 {
-            var seen = sun_visibility(s.main, s.normal, noise);
-            if seen > 0.0 && view.kind == 0u && length(p) < 60.0 {
+            var seen = 0.0;
+            if view.kind == 0u && (frame.features & FEATURE_RAY_SUN) != 0u {
+                seen = cloud_light_at(s.main) * textureLoad(ray_shadow_map, pixel, 0).r;
+            } else {
+                seen = sun_visibility(s.main, s.normal, noise);
+            }
+            if (frame.features & FEATURE_RAY_SUN) == 0u && seen > 0.0 && view.kind == 0u && length(p) < 60.0 {
                 seen *= contact(p, s.normal, noise);
             }
             if seen > 0.0 {
@@ -161,6 +169,9 @@ fn fs(in: Screen) -> @location(0) vec4f {
                 diffuse += r.diffuse;
                 specular += r.specular;
             }
+        }
+        if view.kind == 0u && (frame.features & FEATURE_RAY_LAMPS) != 0u {
+            s.traced = 1.0 + textureLoad(ray_shadow_map, pixel, 0).g;
         }
         let r = all_lights(s, noise);
         diffuse += r.diffuse;
@@ -181,7 +192,28 @@ fn fs(in: Screen) -> @location(0) vec4f {
         let around = state.sh[0].rgb * 0.282095;
         let covered = 1.0 - smoothstep(0.25, 0.7, sky);
         irradiance = mix(irradiance, mix(around, vec3f(luminance(around)), 0.7), covered);
-        diffuse += irradiance * tint * bounce * sky;
+        let probed = (frame.features & FEATURE_PROBES) != 0u;
+        var glow: Glow;
+        // Share of the open sky's light, by the probes.
+        var reach = 1.0;
+        if probed {
+            glow = glow_in(s.main + s.normal * 1.6 + s.to_eye * 0.3, frame.probe_origin);
+            irradiance = glow_irradiance(glow, s.normal);
+            if s.model == MODEL_FOLIAGE {
+                irradiance = mix(irradiance, glow_irradiance(glow, -s.normal), 0.4 * s.param);
+            }
+            if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
+            reach = saturate(luminance(glow_mean(glow)) / max(luminance(around), 1e-6));
+            // The probes already count the buildings that the bake counted.
+            if !indoor { sky = mix(sky, 1.0, 0.5 * smoothstep(0.1, 0.5, sky)); }
+        }
+        if view.kind == 0u && (frame.features & FEATURE_RAY_BOUNCES) != 0u {
+            irradiance = textureSampleLevel(ray_bounce_map, clamp_sampler, in.uv, 0.0).rgb / state.exposure;
+            // Rays miss what only a texture shows.
+            diffuse += irradiance * tint * mix(1.0, g0.a, 0.7);
+        } else {
+            diffuse += irradiance * tint * bounce * sky;
+        }
 
         let mirror = reflect(-s.to_eye, s.normal);
         // Rough surfaces reflect nearer the normal.
@@ -191,15 +223,31 @@ fn fs(in: Screen) -> @location(0) vec4f {
         let skyline = mix(smoothstep(-0.05, 0.25, look.z + 0.06), 1.0, s.roughness * 0.7);
         var env = env_specular(look, s.roughness) * mix(0.45, 1.0, skyline) * spec_ao;
         env = mix(env, vec3f(luminance(env)), 0.7 * covered);
+        var coat_env = env_specular(mirror, 0.03) * mix(0.45, 1.0, smoothstep(-0.02, 0.2, mirror.z)) * sky;
+        if probed {
+            // Rough lobes see what the probes see, and sharp ones the relief.
+            let open_env = env_specular(look, s.roughness);
+            let lobe = glow_radiance(glow, look);
+            env = mix(open_env * reach, lobe, smoothstep(0.35, 0.75, s.roughness)) * spec_ao;
+            let coated = s.model == MODEL_CAR_PAINT;
+            let traced = view.kind == 0u && (frame.features & FEATURE_RAY_REFLECTIONS) != 0u;
+            if (s.roughness < 0.4 || coated) && !indoor && !traced {
+                let start = s.main + s.normal * 0.3;
+                let seen = trace_relief(start, mirror, 1.0 + noise, 0.22, 26u);
+                var c = env_specular(mirror, min(s.roughness, 0.4));
+                if seen.distance > 0.0 { c = relief_light(seen, frame.probe_origin, false); }
+                coat_env = c * sky;
+                env = mix(env, c * spec_ao, smoothstep(0.4, 0.25, s.roughness));
+            }
+        }
         var hit = vec4f(0.0);
-        if (frame.features & FEATURE_SSR) != 0u && view.kind == 0u {
+        if (frame.features & (FEATURE_SSR | FEATURE_RAY_REFLECTIONS)) != 0u && view.kind == 0u {
             hit = textureSampleLevel(reflection_map, clamp_sampler, in.uv, 0.0);
         }
         let reflected = env * (1.0 - hit.a) + hit.rgb / state.exposure;
         if s.model == MODEL_CAR_PAINT {
             let fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * s.param;
-            let coat = env_specular(mirror, 0.03) * mix(0.45, 1.0, smoothstep(-0.02, 0.2, mirror.z)) * sky
-                * (1.0 - hit.a) + hit.rgb / state.exposure;
+            let coat = coat_env * (1.0 - hit.a) + hit.rgb / state.exposure;
             specular += coat * fc + env * env_brdf(s.f0, s.roughness, nv) * (1.0 - fc);
             diffuse *= 1.0 - fc;
         } else {

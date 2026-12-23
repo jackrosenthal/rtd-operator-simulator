@@ -38,6 +38,7 @@ struct Frame {
     precipitation: mat4x4f,
 
     cascade_count: u32,
+    // Lights in the grid; `glint_count` street lamps follow in the array.
     light_count: u32,
     // Bit 0 ambient occlusion, 1 reflections, 2 volumetrics, 3 temporal, 4 precipitation map.
     features: u32,
@@ -73,7 +74,23 @@ struct Frame {
     grass: u32,
     // 0 when no lamp shines in the lamp map.
     lamps: u32,
-    pad: u32,
+    // Share of the probes that trace in each frame, as one in so many.
+    probe_turns: u32,
+    // Rays of each probe that traces; 0 disables the probes.
+    probe_rays: u32,
+    glint_count: u32,
+    spray_count: u32,
+    // First probe of each grid relative to the main camera, and the spacing.
+    probe_origin: array<vec4f, 3>,
+    // The same for the textures of the last frame.
+    probe_before: array<vec4f, 3>,
+    // First probe of each grid, counted in spacings from the world's origin.
+    probe_cell: array<vec4i, 3>,
+    // Middle of the relief relative to the main camera, one over the width,
+    // and the height to add to the relief's heights.
+    relief: vec4f,
+    // Start and radius of each trail of mist, and then the length and density.
+    spray: array<array<vec4f, 2>, 16>,
 }
 
 // Written on the GPU, one frame behind.
@@ -110,6 +127,14 @@ const FEATURE_SSR = 2u;
 const FEATURE_VOLUMETRICS = 4u;
 const FEATURE_TEMPORAL = 8u;
 const FEATURE_PRECIPITATION_MAP = 16u;
+// Radius in meters.
+const WIDEST_PENUMBRA = 1.0;
+const FEATURE_PROBES = 32u;
+const FEATURE_RELIEF = 64u;
+const FEATURE_RAY_SUN = 128u;
+const FEATURE_RAY_LAMPS = 256u;
+const FEATURE_RAY_REFLECTIONS = 512u;
+const FEATURE_RAY_BOUNCES = 1024u;
 
 const MODEL_STANDARD = 0u;
 const MODEL_CAR_PAINT = 1u;
@@ -121,6 +146,11 @@ const MODEL_CLOTH = 6u;
 
 fn luminance(c: vec3f) -> f32 {
     return dot(c, vec3f(0.2126, 0.7152, 0.0722));
+}
+
+// The sun or the moon, in lux.
+fn key_light() -> vec3f {
+    return select(state.sun.rgb, state.moon.rgb, frame.key_is_moon > 0.5);
 }
 
 fn hash11(p: f32) -> f32 {

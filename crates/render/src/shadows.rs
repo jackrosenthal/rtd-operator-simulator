@@ -30,7 +30,7 @@ fn to_uv() -> Mat4 {
 /// Box seen along `-toward`, `radius` meters to each side, whose texels stay
 /// fixed in the world as the camera moves.  Depth runs from 1 at `above`
 /// meters toward the light, to 0 at `below` meters past the center.
-fn ortho(
+pub(crate) fn ortho(
     eye: DVec3,
     center: DVec3,
     toward: Vec3,

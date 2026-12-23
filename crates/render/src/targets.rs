@@ -9,6 +9,7 @@ use crate::pass::{TextureSpec, view, view_of};
 pub(crate) const ALBEDO: TextureFormat = TextureFormat::Rgba8UnormSrgb;
 pub(crate) const NORMAL: TextureFormat = TextureFormat::Rgba16Float;
 pub(crate) const MATERIAL: TextureFormat = TextureFormat::Rgba8Unorm;
+pub(crate) const RAY_SHADOW: TextureFormat = TextureFormat::Rgba8Unorm;
 pub(crate) const MOTION: TextureFormat = TextureFormat::Rg16Float;
 
 pub(crate) struct Surfaces {
@@ -74,10 +75,23 @@ impl History {
 
 pub(crate) const BLOOM_LEVELS: u32 = 6;
 
+/// Targets of the ray-traced passes.
+pub(crate) struct RayTargets {
+    /// Shares of the sun and of lamps that arrive.
+    pub shadow: [wgpu::TextureView; 2],
+    /// Bounced light at half resolution: new, blurred, and gathered over
+    /// frames, whose alpha counts the frames.
+    pub gather: [wgpu::TextureView; 2],
+    pub kept: [wgpu::TextureView; 2],
+    /// Reflections averaged over frames, for this frame and the last in turns.
+    pub mirrored: [wgpu::TextureView; 2],
+}
+
 /// Extra targets of the main view.
 pub(crate) struct Screen {
     pub ao: [wgpu::TextureView; 2],
     pub reflections: [wgpu::TextureView; 2],
+    pub rays: Option<RayTargets>,
     pub bloom: Vec<wgpu::TextureView>,
     pub bloom_size: (u32, u32),
     pub fog: wgpu::TextureView,
@@ -85,7 +99,7 @@ pub(crate) struct Screen {
 }
 
 impl Screen {
-    pub fn new(gpu: &Gpu, (w, h): (u32, u32)) -> Self {
+    pub fn new(gpu: &Gpu, (w, h): (u32, u32), rays: bool) -> Self {
         let attach = TextureUsages::RENDER_ATTACHMENT;
         let make =
             |w, h, format, label| view(&TextureSpec::new(w, h, format, attach).create(gpu, label));
@@ -105,6 +119,12 @@ impl Screen {
         Self {
             ao: ["ao", "ao blur"].map(|l| make(half.0, half.1, TextureFormat::R8Unorm, l)),
             reflections: ["reflections", "reflections blur"].map(|l| make(half.0, half.1, HDR, l)),
+            rays: rays.then(|| RayTargets {
+                shadow: ["ray shadow", "ray shadow blur"].map(|l| make(w, h, RAY_SHADOW, l)),
+                gather: ["bounces", "bounces blur"].map(|l| make(half.0, half.1, HDR, l)),
+                kept: ["bounces a", "bounces b"].map(|l| make(half.0, half.1, HDR, l)),
+                mirrored: ["mirrored a", "mirrored b"].map(|l| make(half.0, half.1, HDR, l)),
+            }),
             bloom: (0..bloom.mip_level_count())
                 .map(|i| view_of(&bloom, Dim::D2, i..i + 1, 0..1))
                 .collect(),

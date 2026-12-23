@@ -151,12 +151,29 @@ pub(crate) struct Geometry {
     pub generation: u32,
 }
 
+impl MeshLod {
+    pub fn vertex_count(&self) -> u32 {
+        self.vertices.len() as u32
+    }
+}
+
 impl Geometry {
     pub fn new(gpu: &Gpu) -> Self {
         let stride = size_of::<Vertex>() as u64;
+        let traced = if gpu.caps.rays {
+            BufferUsages::BLAS_INPUT | BufferUsages::STORAGE
+        } else {
+            BufferUsages::empty()
+        };
         Self {
-            vertices: Pool::new(gpu, "vertices", stride, 1 << 20, BufferUsages::VERTEX),
-            indices: Pool::new(gpu, "indices", 4, 3 << 20, BufferUsages::INDEX),
+            vertices: Pool::new(
+                gpu,
+                "vertices",
+                stride,
+                1 << 20,
+                BufferUsages::VERTEX | traced,
+            ),
+            indices: Pool::new(gpu, "indices", 4, 3 << 20, BufferUsages::INDEX | traced),
             skin: Pool::new(gpu, "skin", 8, 1 << 16, BufferUsages::STORAGE),
             morphs: Pool::new(gpu, "morphs", 12, 1 << 16, BufferUsages::STORAGE),
             meshes: HashMap::new(),

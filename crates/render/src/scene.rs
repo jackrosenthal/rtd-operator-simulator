@@ -178,6 +178,18 @@ impl Default for Windshield {
     }
 }
 
+/// Mist behind a vehicle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spray {
+    /// Where the tires leave the mist, near the road.
+    pub position: DVec3,
+    /// From there to where the mist has thinned out, in meters.
+    pub trail: Vec3,
+    pub radius: f32,
+    /// Share of light lost per meter at the thickest.
+    pub density: f32,
+}
+
 /// Everything to draw.  Retained: add instances once, then update what
 /// changes.  Motion between two rendered frames drives motion vectors.
 #[derive(Default)]
@@ -186,6 +198,8 @@ pub struct Scene {
     pub windshield: Windshield,
     /// Rendered before the main view, e.g., mirrors.
     pub views: Vec<SecondaryView>,
+    /// Water thrown up from wet roads.  Set anew every frame.
+    pub spray: Vec<Spray>,
     pub(crate) slots: Vec<Slot>,
     free: Vec<u32>,
     pub(crate) dirty: Vec<u32>,

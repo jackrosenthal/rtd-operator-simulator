@@ -9,7 +9,7 @@ use crate::pass::{
     Res, Slot, TextureSpec, begin, bind, color, compute, fullscreen, layout, module,
     pipeline_layout, view,
 };
-use crate::targets::{Screen, Surfaces};
+use crate::targets::{RAY_SHADOW, RayTargets, Screen, Surfaces};
 use crate::timer::Recorder;
 
 pub(crate) struct Post {
@@ -22,6 +22,10 @@ pub(crate) struct Post {
     reflect: wgpu::RenderPipeline,
     reflect_blur: wgpu::RenderPipeline,
     taa: wgpu::RenderPipeline,
+    shadow_blur: wgpu::RenderPipeline,
+    accumulate: wgpu::RenderPipeline,
+    settle: wgpu::RenderPipeline,
+    spread: wgpu::RenderPipeline,
     bloom_down: wgpu::RenderPipeline,
     bloom_up: wgpu::RenderPipeline,
     tonemap: Option<(TextureFormat, wgpu::RenderPipeline)>,
@@ -35,6 +39,8 @@ const ARG_AO_X: usize = 0;
 const ARG_AO_Y: usize = 1;
 const ARG_NONE: usize = 2;
 const ARG_BLOOM: usize = 3;
+/// Pixels between the taps of wide blurs: 1, 2, 4, and 8.
+const ARG_STEP: usize = 13;
 
 pub(crate) struct Groups<'a> {
     pub frame: &'a wgpu::BindGroup,
@@ -83,13 +89,17 @@ impl Post {
             reflect: make("fs_reflect", HDR, None),
             reflect_blur: make("fs_reflect_blur", HDR, None),
             taa: make("fs_taa", HDR, None),
+            shadow_blur: make("fs_ray_shadow_blur", RAY_SHADOW, None),
+            accumulate: make("fs_accumulate", HDR, None),
+            settle: make("fs_settle", HDR, None),
+            spread: make("fs_spread", HDR, None),
             bloom_down: make("fs_bloom_down", HDR, None),
             bloom_up: make("fs_bloom_up", HDR, Some(add)),
             tonemap: None,
             exposure: compute(gpu, &module(gpu, &["frame", "exposure"]), "main", &epl),
             exposure_layout,
             blank: view(&TextureSpec::new(1, 1, HDR, TextureUsages::empty()).create(gpu, "blank")),
-            args: (0..16)
+            args: (0..=ARG_STEP + 3)
                 .map(|_| gpu.buffer("post", 16, BufferUsages::UNIFORM))
                 .collect(),
             layout: l,
@@ -106,6 +116,9 @@ impl Post {
         let (w, h) = (screen.bloom_size.0 as f32, screen.bloom_size.1 as f32);
         set(ARG_AO_X, [1.0 / w, 0.0, 0.0, 0.0]);
         set(ARG_AO_Y, [0.0, 1.0 / h, 0.0, 0.0]);
+        for i in 0..4 {
+            set(ARG_STEP + i, [(1 << i) as f32, 0.0, 0.0, 0.0]);
+        }
         for i in 0..=screen.bloom.len() {
             let scale = 0.5f32.powi(i as i32 - 1);
             set(
@@ -178,7 +191,7 @@ impl Post {
         screen: &Screen,
         history: &wgpu::TextureView,
     ) {
-        let [a, b] = &screen.reflections;
+        let [a, _] = &screen.reflections;
         let t = [
             Some(&s.normal),
             Some(&s.material),
@@ -196,7 +209,20 @@ impl Post {
             ARG_NONE,
             false,
         );
-        let t = [Some(&s.normal), Some(a), None, None];
+        self.blur_reflections(gpu, encoder, groups, s, screen, &screen.reflections[0]);
+    }
+
+    pub fn blur_reflections(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut Recorder,
+        groups: &Groups<'_>,
+        s: &Surfaces,
+        screen: &Screen,
+        from: &wgpu::TextureView,
+    ) {
+        let b = &screen.reflections[1];
+        let t = [Some(&s.normal), Some(from), None, None];
         self.draw(
             gpu,
             encoder,
@@ -208,6 +234,93 @@ impl Post {
             ARG_NONE,
             false,
         );
+    }
+
+    /// Averages the traced reflections over frames and neighbors.
+    #[allow(clippy::too_many_arguments)]
+    pub fn smooth_reflections(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut Recorder,
+        groups: &Groups<'_>,
+        s: &Surfaces,
+        screen: &Screen,
+        rays: &RayTargets,
+        index: u32,
+    ) {
+        let (now, old) = (index as usize % 2, (index as usize + 1) % 2);
+        let t = [
+            Some(&s.normal),
+            Some(&screen.reflections[0]),
+            Some(&rays.mirrored[old]),
+            Some(&s.motion),
+        ];
+        let (out, p) = (&rays.mirrored[now], &self.settle);
+        self.draw(gpu, encoder, groups, p, out, t, &s.depth, ARG_NONE, false);
+        self.blur_reflections(gpu, encoder, groups, s, screen, out);
+    }
+
+    /// Smooths the shares of light in the traced shadows.
+    pub fn smooth_shadows(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut Recorder,
+        groups: &Groups<'_>,
+        s: &Surfaces,
+        rays: &RayTargets,
+    ) {
+        let [a, b] = &rays.shadow;
+        for (i, (from, to)) in [(b, a), (a, b), (b, a), (a, b)]
+            .into_iter()
+            .enumerate()
+            .rev()
+        {
+            let t = [Some(&s.normal), Some(from), None, None];
+            let p = &self.shadow_blur;
+            let arg = ARG_STEP + i;
+            self.draw(gpu, encoder, groups, p, to, t, &s.depth, arg, false);
+        }
+    }
+
+    /// Averages the traced bounces over frames and neighbors, into the first
+    /// of `gather`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn smooth_bounces(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut Recorder,
+        groups: &Groups<'_>,
+        s: &Surfaces,
+        rays: &RayTargets,
+        index: u32,
+    ) {
+        let (now, old) = (index as usize % 2, (index as usize + 1) % 2);
+        let normal = Some(&s.normal);
+        let t = [
+            normal,
+            Some(&rays.gather[0]),
+            Some(&rays.kept[old]),
+            Some(&s.motion),
+        ];
+        let (out, p) = (&rays.kept[now], &self.accumulate);
+        self.draw(gpu, encoder, groups, p, out, t, &s.depth, ARG_NONE, false);
+        let [a, b] = &rays.gather;
+        let steps = [(&rays.kept[now], a), (a, b), (b, a)];
+        for (i, (from, to)) in steps.into_iter().enumerate() {
+            let t = [normal, Some(from), None, None];
+            let arg = ARG_STEP + i;
+            self.draw(
+                gpu,
+                encoder,
+                groups,
+                &self.spread,
+                to,
+                t,
+                &s.depth,
+                arg,
+                false,
+            );
+        }
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -2,6 +2,21 @@
 
 @group(2) @binding(0) var out_fog: texture_storage_3d<rgba16float, write>;
 
+// Extinction per meter of the mist behind vehicles.
+fn mist(p: vec3f) -> f32 {
+    var sum = 0.0;
+    for (var i = 0u; i < frame.spray_count; i++) {
+        let start = frame.spray[i][0];
+        let trail = frame.spray[i][1];
+        let q = p - start.xyz;
+        let along = dot(q, trail.xyz) / max(dot(trail.xyz, trail.xyz), 1e-3);
+        if along < -0.3 || along > 1.0 { continue; }
+        let off = (q - trail.xyz * max(along, 0.0)) / (start.w * (0.6 + max(along, 0.0)));
+        sum += trail.w * exp(-dot(off, off)) * (1.0 - max(along, 0.0));
+    }
+    return sum;
+}
+
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let size = textureDimensions(out_fog);
@@ -34,7 +49,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let g = incoming(l, p);
             e += g.light * beta * (hg(dot(dir, -g.direction) * -1.0, 0.5) + 0.02) * 1.4;
         }
-        let through = exp(-beta * dt);
+        let through = exp(-(beta + mist(p)) * dt);
         light += left * max(e, vec3f(0.0)) / beta * (1.0 - through);
         left *= through;
         textureStore(out_fog, vec3u(id.xy, i), vec4f(light, left));

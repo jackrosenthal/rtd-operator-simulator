@@ -15,12 +15,13 @@ pub mod tiles;
 
 use std::sync::Arc;
 
-use glam::{DVec3, Vec3};
+use glam::{DVec3, Quat, Vec3};
 use rtd_core::vehicle::VehicleSpec;
 use rtd_procgen::buildings::district;
 use rtd_procgen::palette::{Lamp, Palette};
 use rtd_render::{
-    Camera, Gpu, Instance, InstanceId, MeshHandle, Renderer, Scene, Settings, Target, Transform, Ui,
+    Camera, Gpu, Instance, InstanceId, MeshHandle, Renderer, Scene, Settings, Spray, Target,
+    Transform, Ui,
 };
 use rtd_traffic::VehicleId;
 use rtd_vehicles::Identity;
@@ -250,6 +251,15 @@ impl View {
             None => {}
         }
         self.mark_stop(sim);
+        self.scene.spray.clear();
+        if let Some(&(position, r)) = sim.poses(f).last().filter(|_| !sim.rail()) {
+            let r = r.as_quat();
+            let length = sim.spec.length / sim.poses(f).len() as f32;
+            let rear = position - (r * Vec3::X * length).as_dvec3();
+            let width = f64::from(sim.spec.width);
+            let own = spray(sim, rear, r, sim.speed(), width);
+            self.scene.spray.extend(own);
+        }
         let mut drivers = self.place_fleet(sim, f, eye, dt);
         let props = sim.street.as_ref().map_or(&[][..], |s| s.traffic.props());
         self.scene.label = "road work";
@@ -296,6 +306,14 @@ impl View {
                 continue;
             }
             gone.retain(|g| *g != v.id);
+            if let Some(s) = v.sections.last() {
+                let pose = s.pose_at(t);
+                let r = crate::sim::street::rotation(&pose).as_quat();
+                let rear = pose.position - (r * Vec3::X * s.length as f32).as_dvec3();
+                self.scene
+                    .spray
+                    .extend(spray(sim, rear, r, v.speed, s.width));
+            }
             let spec = v
                 .service
                 .as_ref()
@@ -443,6 +461,19 @@ fn numbered(spec: &VehicleSpec, number: Option<u32>) -> Identity {
         number: number.unwrap_or(Identity::first(spec).number),
         garage: String::new(),
     }
+}
+
+/// Mist that a vehicle's tires throw up from a wet road.
+fn spray(sim: &Sim, rear: DVec3, heading: Quat, speed: f64, width: f64) -> Option<Spray> {
+    let wet = sim.weather.sky(sim.time).wetness;
+    let amount =
+        ((wet - 0.35) / 0.4).clamp(0.0, 1.0) * ((speed as f32 - 7.0) / 18.0).clamp(0.0, 1.0);
+    (amount > 0.02).then(|| Spray {
+        position: rear + DVec3::Z * 0.5,
+        trail: heading * Vec3::new(-0.7 * speed as f32, 0.0, 0.6),
+        radius: width as f32 * 0.55,
+        density: amount * 0.16 * width as f32 / 2.5,
+    })
 }
 
 pub fn subject(sim: &Sim, f: f64) -> Subject<'_> {

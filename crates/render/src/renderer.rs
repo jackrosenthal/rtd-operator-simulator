@@ -1,16 +1,19 @@
 use std::collections::HashMap;
 
-use glam::{Mat4, Vec2};
+use glam::{DVec3, Mat4, Vec2};
 use wgpu::{BufferUsages, ShaderStages, TextureFormat, TextureUsages, TextureViewDimension as Dim};
 
 use crate::camera::Camera;
 use crate::cull::Culling;
 use crate::draws::{CullView, Draws, ensure, split};
 use crate::frame::{
-    DEPTH, FEATURE_AO, FEATURE_PRECIPITATION_MAP, FEATURE_REFLECTIONS, FEATURE_TEMPORAL,
-    FEATURE_VOLUMETRICS, FrameUniform, HDR, Shared, VIEW_STRIDE, ViewUniform, offsets,
+    DEPTH, FEATURE_AO, FEATURE_PRECIPITATION_MAP, FEATURE_PROBES, FEATURE_RAY_BOUNCES,
+    FEATURE_RAY_LAMPS, FEATURE_RAY_REFLECTIONS, FEATURE_RAY_SUN, FEATURE_REFLECTIONS,
+    FEATURE_RELIEF, FEATURE_TEMPORAL, FEATURE_VOLUMETRICS, FrameUniform, HDR, SPRAYS, Shared,
+    VIEW_STRIDE, ViewUniform, offsets,
 };
 use crate::geometry::Geometry;
+use crate::gi::{self, Gi, Grids};
 use crate::governor::Governor;
 use crate::gpu::Gpu;
 use crate::images::Images;
@@ -23,7 +26,8 @@ use crate::pass::{
     pipeline_layout, view, view_of,
 };
 use crate::post::{Groups, Post};
-use crate::scene::{Scene, Windshield};
+use crate::rays::Rays;
+use crate::scene::{Scene, Spray, Windshield};
 use crate::settings::Settings;
 use crate::shadows::{self, CASTERS, Cascade};
 use crate::sky::{self, Sky};
@@ -88,6 +92,7 @@ const FOG_RANGE: f32 = 160.0;
 struct Pipelines {
     gbuffer: [wgpu::RenderPipeline; 3],
     depth: [wgpu::RenderPipeline; 2],
+    relief: wgpu::RenderPipeline,
     deferred: wgpu::RenderPipeline,
     glass: wgpu::RenderPipeline,
     weather: wgpu::RenderPipeline,
@@ -132,6 +137,8 @@ pub struct Renderer {
     shared: Shared,
     sky: Sky,
     post: Post,
+    gi: Gi,
+    rays: Option<Rays>,
     layouts: Layouts,
     pipelines: Pipelines,
     maps: Maps,
@@ -185,6 +192,8 @@ impl Renderer {
             culling: Culling::new(&gpu),
             materials: gpu.buffer("materials", 65536, storage),
             post: Post::new(&gpu, &shared),
+            gi: Gi::new(&gpu, &shared),
+            rays: None,
             maps: Maps::new(&gpu, &settings),
             lights: gpu.buffer("lights", 4096, storage),
             light_grid: gpu.buffer("light grid", 65536, storage),
@@ -295,6 +304,16 @@ impl Renderer {
             self.history = Some(History::new(&gpu, output));
             self.main.clear();
         }
+        let traced = Rays::wanted(&gpu, &self.settings);
+        if !traced {
+            self.rays = None;
+        } else if self.rays.is_none() {
+            let l = &self.layouts;
+            let s = &self.shared;
+            let groups = [&s.frame_layout, &s.view_layout, &l.scene, &l.light];
+            self.rays = Some(Rays::new(&gpu, groups));
+            self.main.clear();
+        }
         let spent = self.timer.timings.iter().map(|t| t.1).sum();
         let scale = self.governor.scale(&self.settings, spent);
         let size = [output.0, output.1].map(|n| ((n as f32 * scale) as u32).max(16));
@@ -305,7 +324,7 @@ impl Renderer {
                 Some(i) => self.main.swap(0, i),
                 None => {
                     self.main.truncate(1);
-                    let new = (Surfaces::new(&gpu, size), Screen::new(&gpu, size));
+                    let new = (Surfaces::new(&gpu, size), Screen::new(&gpu, size, traced));
                     self.main.insert(0, new);
                 }
             }
@@ -394,13 +413,16 @@ impl Renderer {
         } else {
             index.is_multiple_of(4).into()
         };
-        let lights = lights::gather(
+        let mut lights = lights::gather(
             scene,
             camera.position,
             [s.shadowed_lights as usize, s.shadowed_lamps as usize],
             turns,
             &mut self.lamps,
         );
+        if scene.environment.weather.wetness > 0.1 && sky.sun.z < 0.08 {
+            lights::add_glints(&mut lights, scene, camera.position, s.glints as usize);
+        }
         let now = shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution);
         let all = redraw || self.cascades.len() != now.len();
         // The far cascades alternate.
@@ -490,6 +512,18 @@ impl Renderer {
             views.push(ViewUniform::light(camera.position, c.render));
             names.push("above");
         }
+        let mut grids = Grids::default();
+        if s.probe_rays > 0 {
+            let fresh = redraw || self.settled < 3;
+            let (g, relief) = self.gi.plan(camera, index, fresh, lod);
+            grids = g;
+            if let Some((cull, matrix)) = relief {
+                maps.push(Map::Relief);
+                culls.push(cull);
+                views.push(ViewUniform::light(camera.position, matrix));
+                names.push("relief");
+            }
+        }
         let mut mirrors = Vec::new();
         if s.mirror_resolution > 0 {
             // Views new to the frame come first, and then the oldest.
@@ -553,7 +587,8 @@ impl Renderer {
             gpu.queue.write_buffer(buffer, 0, bytes);
         }
 
-        let foggy = s.volumetrics && (w.visibility < 30_000.0 || w.rain > 0.0 || w.snow > 0.0);
+        let foggy = s.volumetrics
+            && (w.visibility < 30_000.0 || w.rain > 0.0 || w.snow > 0.0 || !scene.spray.is_empty());
         let mut features = 0;
         for (bit, on) in [
             (FEATURE_AO, s.ambient_occlusion),
@@ -561,6 +596,12 @@ impl Renderer {
             (FEATURE_VOLUMETRICS, foggy),
             (FEATURE_TEMPORAL, s.taa),
             (FEATURE_PRECIPITATION_MAP, above.is_some()),
+            (FEATURE_PROBES, s.probe_rays > 0),
+            (FEATURE_RELIEF, s.surface_relief),
+            (FEATURE_RAY_SUN, gpu.caps.rays && s.ray_sun_shadows),
+            (FEATURE_RAY_LAMPS, gpu.caps.rays && s.ray_lamp_shadows),
+            (FEATURE_RAY_REFLECTIONS, gpu.caps.rays && s.ray_reflections),
+            (FEATURE_RAY_BOUNCES, gpu.caps.rays && s.ray_bounces),
         ] {
             if on {
                 features |= bit;
@@ -628,7 +669,7 @@ impl Renderer {
                 .as_ref()
                 .map_or(Mat4::IDENTITY, |c| c.sample_from(camera.position)),
             cascade_count: cascades.len() as u32,
-            light_count: lights.lights.len() as u32,
+            light_count: lights.in_grid as u32,
             features,
             reset: (self.settled < 1) as u32,
             exposure_offset: env.exposure,
@@ -649,7 +690,16 @@ impl Renderer {
             dormant: env.dormant(),
             grass: Surface::Grass as u32,
             lamps: scene.lights.iter().flatten().any(|l| l.fixed.is_some()) as u32,
+            glint_count: (lights.lights.len() - lights.in_grid) as u32,
+            spray_count: scene.spray.len().min(SPRAYS) as u32,
             pad: 0,
+            probe_turns: s.probe_turns.max(1),
+            probe_rays: s.probe_rays,
+            probe_origin: grids.origin,
+            probe_before: grids.before,
+            probe_cell: grids.cell,
+            relief: grids.relief,
+            spray: spray(scene, camera.position),
         };
         gpu.queue
             .write_buffer(&self.shared.uniform, 0, bytemuck::bytes_of(&uniform));
@@ -658,6 +708,7 @@ impl Renderer {
             names,
             maps,
             mirrors,
+            eye: camera.position,
             lights,
             foggy,
             refresh,
@@ -682,6 +733,11 @@ impl Renderer {
         } else {
             self.draws
                 .cull_on_cpu(gpu, scene, &self.geometry, &plan.culls);
+        }
+        if let Some(rays) = &mut self.rays {
+            encoder.mark("ray scene");
+            let eye = plan.eye;
+            rays.update(gpu, encoder, scene, &self.geometry, eye, self.index);
         }
         encoder.mark("sky");
         self.sky
@@ -721,13 +777,50 @@ impl Renderer {
             let name = match map {
                 Map::Lamp(_) => "lamp shadows",
                 Map::Cascade(_) | Map::Above => "shadows",
+                Map::Relief => "global illumination",
             };
             encoder.mark(name);
             match *map {
                 Map::Cascade(i) => shadow(encoder, &layer(&self.maps.cascades, i)),
                 Map::Lamp(i) => shadow(encoder, &layer(&self.maps.spots, i)),
                 Map::Above => shadow(encoder, &self.maps.precipitation),
+                Map::Relief => {}
             }
+        }
+        if plan.maps.last().is_some_and(|m| matches!(m, Map::Relief)) {
+            let target = wgpu::RenderPassColorAttachment {
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        a: -500.0,
+                        ..wgpu::Color::BLACK
+                    }),
+                    store: wgpu::StoreOp::Store,
+                },
+                ..color(&self.gi.relief_target, None).unwrap()
+            };
+            let mut pass = begin(
+                encoder,
+                "relief",
+                &[Some(target)],
+                depth(&self.gi.relief_depth, true),
+            );
+            self.geometry_pass(&mut pass, &plain, &views, &tables, index);
+            pass.set_pipeline(&self.pipelines.relief);
+            self.draws.draw(gpu, &mut pass, index, Bucket::Opaque);
+            drop(pass);
+            self.gi.shrink(gpu, encoder);
+            batches += 1;
+            index += 1;
+        }
+        if self.settings.probe_rays > 0 {
+            encoder.mark("global illumination");
+            let inputs = gi::Inputs {
+                frame: &plain,
+                dome: self.sky.dome(),
+                cloud_shadow: self.sky.cloud_shadow(),
+                cascades: &self.maps.cascade_array,
+            };
+            self.gi.update(gpu, encoder, &inputs, self.index);
         }
 
         // Mirrors, each through the same small targets.
@@ -791,7 +884,39 @@ impl Renderer {
             encoder.mark("occlusion");
             self.post.occlusion(gpu, encoder, &groups, s, screen);
         }
-        if self.settings.reflections {
+        if let (Some(rays), Some(targets)) = (&self.rays, &screen.rays) {
+            let light = self.light_group(gpu, s, None, &s.emissive, None);
+            let group = rays.group(gpu, &self.geometry);
+            let trace = |encoder: &mut Recorder, pipeline, target| {
+                let mut pass = begin(encoder, "rays", &[color(target, Some(0.0))], None);
+                self.light_pass(&mut pass, &frame, &views, &light, 0);
+                pass.set_bind_group(2, &tables, &[]);
+                pass.set_bind_group(4, &group, &[]);
+                pass.set_pipeline(pipeline);
+                pass.draw(0..3, 0..1);
+            };
+            let set = &self.settings;
+            if set.ray_sun_shadows || set.ray_lamp_shadows {
+                encoder.mark("ray shadows");
+                trace(encoder, &rays.shadow, &targets.shadow[0]);
+                self.post.smooth_shadows(gpu, encoder, &groups, s, targets);
+            }
+            if set.ray_bounces {
+                encoder.mark("ray bounces");
+                trace(encoder, &rays.gather, &targets.gather[0]);
+                let index = self.index;
+                self.post
+                    .smooth_bounces(gpu, encoder, &groups, s, targets, index);
+            }
+            if set.ray_reflections {
+                encoder.mark("ray reflections");
+                trace(encoder, &rays.reflect, &screen.reflections[0]);
+                let index = self.index;
+                self.post
+                    .smooth_reflections(gpu, encoder, &groups, s, screen, targets, index);
+            }
+        }
+        if self.settings.reflections && !(self.rays.is_some() && self.settings.ray_reflections) {
             encoder.mark("reflections");
             self.post.reflections(gpu, encoder, &groups, s, screen, old);
         }
@@ -847,7 +972,11 @@ impl Renderer {
             );
             self.geometry_pass(&mut pass, &frame, &views, &tables, 0);
             pass.set_bind_group(3, &light, &[]);
-            pass.set_pipeline(&self.pipelines.glass);
+            let traced = self.rays.as_ref().filter(|_| self.settings.ray_reflections);
+            if let Some(rays) = traced {
+                pass.set_bind_group(4, &rays.group(gpu, &self.geometry), &[]);
+            }
+            pass.set_pipeline(traced.map_or(&self.pipelines.glass, |r| &r.glass));
             self.draws.draw(gpu, &mut pass, 0, Bucket::Glass);
             batches += 1;
         }
@@ -950,6 +1079,8 @@ impl Renderer {
         fog: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
         let m = &self.maps;
+        let glow = self.gi.glow(self.index);
+        let rays = screen.and_then(|s| s.rays.as_ref());
         bind(
             gpu,
             &self.layouts.light,
@@ -973,6 +1104,12 @@ impl Renderer {
                 Res::View(behind),
                 Res::View(&m.windshield[self.index as usize % 2]),
                 Res::View(&self.lamp_map.view),
+                Res::View(&glow[0]),
+                Res::View(&glow[1]),
+                Res::View(&glow[2]),
+                Res::View(self.gi.relief()),
+                Res::View(rays.map_or(&m.blank, |r| &r.shadow[0])),
+                Res::View(rays.map_or(&m.blank, |r| &r.gather[0])),
             ],
         )
     }
@@ -1124,6 +1261,7 @@ enum Map {
     Cascade(usize),
     Lamp(usize),
     Above,
+    Relief,
 }
 
 struct Plan {
@@ -1133,6 +1271,7 @@ struct Plan {
     maps: Vec<Map>,
     /// Array layer of each secondary view.
     mirrors: Vec<u32>,
+    eye: glam::DVec3,
     lights: LightSet,
     foggy: bool,
     refresh: bool,
@@ -1271,6 +1410,12 @@ impl Layouts {
                     flat,
                     flat,
                     array,
+                    Slot::Tex(Dim::D3),
+                    Slot::Tex(Dim::D3),
+                    Slot::Tex(Dim::D3),
+                    flat,
+                    flat,
+                    flat,
                 ],
             ),
             fog_out: layout(
@@ -1299,6 +1444,24 @@ const VERTEX_LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayou
 
 /// Colors blend premultiplied; the target's alpha gathers how much the
 /// temporal filter should distrust the past.
+/// The nearest trails of mist, for the uniform.
+fn spray(scene: &Scene, eye: DVec3) -> [[[f32; 4]; 2]; SPRAYS] {
+    let mut near: Vec<_> = scene.spray.iter().collect();
+    near.sort_by(|a, b| {
+        let away = |s: &Spray| s.position.distance_squared(eye);
+        away(a).total_cmp(&away(b))
+    });
+    let mut out = [[[0.0; 4]; 2]; SPRAYS];
+    for (out, s) in out.iter_mut().zip(near) {
+        let at = (s.position - eye).as_vec3();
+        *out = [
+            at.extend(s.radius).to_array(),
+            s.trail.extend(s.density).to_array(),
+        ];
+    }
+    out
+}
+
 const fn over(alpha: wgpu::BlendFactor) -> wgpu::BlendState {
     wgpu::BlendState {
         color: wgpu::BlendComponent::OVER,
@@ -1308,6 +1471,28 @@ const fn over(alpha: wgpu::BlendFactor) -> wgpu::BlendState {
             operation: wgpu::BlendOperation::Add,
         },
     }
+}
+
+pub(crate) fn glass_pipeline(
+    gpu: &Gpu,
+    module: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+) -> wgpu::RenderPipeline {
+    MeshPipeline {
+        module,
+        layout,
+        vertex: "vs",
+        fragment: Some("fs"),
+        targets: &[Some(wgpu::ColorTargetState {
+            format: HDR,
+            blend: Some(over(wgpu::BlendFactor::SrcAlpha)),
+            write_mask: wgpu::ColorWrites::ALL,
+        })],
+        cull: None,
+        write_depth: false,
+        bias: Default::default(),
+    }
+    .build(gpu, "glass")
 }
 
 /// Raster pipeline over the mesh vertex layout.
@@ -1437,7 +1622,16 @@ impl Pipelines {
             .build(gpu, "depth")
         });
 
-        let lighting = ["frame", "atmosphere", "view", "lighting"];
+        let relief = mesh(
+            "fs_relief",
+            &[Some(HDR.into())],
+            None,
+            true,
+            Default::default(),
+        )
+        .build(gpu, "relief");
+
+        let lighting = ["frame", "atmosphere", "view", "lighting", "probes"];
         let with = |extra: &str| {
             let mut files = lighting.to_vec();
             files.push(extra);
@@ -1446,7 +1640,16 @@ impl Pipelines {
         let deferred = fullscreen(gpu, &with("deferred"), "fs", &lit, HDR, None);
         let glass_code = module(
             gpu,
-            &["frame", "atmosphere", "view", "scene", "lighting", "glass"],
+            &[
+                "frame",
+                "atmosphere",
+                "view",
+                "scene",
+                "lighting",
+                "probes",
+                "around_relief",
+                "glass",
+            ],
         );
         let blended = |alpha| {
             [Some(wgpu::ColorTargetState {
@@ -1455,17 +1658,7 @@ impl Pipelines {
                 write_mask: wgpu::ColorWrites::ALL,
             })]
         };
-        let glass = MeshPipeline {
-            module: &glass_code,
-            layout: &glass_layout,
-            vertex: "vs",
-            fragment: Some("fs"),
-            targets: &blended(wgpu::BlendFactor::SrcAlpha),
-            cull: None,
-            write_depth: false,
-            bias: Default::default(),
-        }
-        .build(gpu, "glass");
+        let glass = glass_pipeline(gpu, &glass_code, &glass_layout);
         let weather_code = with("weather");
         let weather = gpu
             .device
@@ -1504,6 +1697,7 @@ impl Pipelines {
         Self {
             gbuffer,
             depth,
+            relief,
             deferred,
             glass,
             weather,

@@ -54,6 +54,11 @@ pub struct Graphics {
     pub field_of_view: f32,
     pub mirrors: bool,
     pub motion_blur: bool,
+    /// Each only counts at the Ultra preset, on cards that trace rays.
+    pub ray_reflections: bool,
+    pub ray_sun_shadows: bool,
+    pub ray_lamp_shadows: bool,
+    pub ray_bounces: bool,
     pub vsync: bool,
     /// Frames per second, or 0 without a limit.  A limit saves power.
     pub frame_limit: u32,
@@ -72,6 +77,10 @@ impl Default for Graphics {
             field_of_view: 58.0,
             mirrors: true,
             motion_blur: false,
+            ray_reflections: true,
+            ray_sun_shadows: true,
+            ray_lamp_shadows: true,
+            ray_bounces: true,
             vsync: true,
             frame_limit: 60,
             fullscreen: false,
@@ -117,6 +126,10 @@ impl Graphics {
             s.mirror_resolution = 0;
         }
         s.motion_blur = if self.motion_blur { 0.5 } else { 0.0 };
+        s.ray_reflections &= self.ray_reflections;
+        s.ray_sun_shadows &= self.ray_sun_shadows;
+        s.ray_lamp_shadows &= self.ray_lamp_shadows;
+        s.ray_bounces &= self.ray_bounces;
         s
     }
 }

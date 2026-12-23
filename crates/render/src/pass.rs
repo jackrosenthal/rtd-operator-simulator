@@ -21,20 +21,28 @@ macro_rules! shaders {
     };
 }
 shaders!(
+    "around_rays",
+    "around_relief",
     "atmosphere",
     "deferred",
     "exposure",
     "fog",
     "frame",
     "gbuffer",
+    "gi",
     "glass",
     "lamps",
     "lighting",
     "lines",
     "material",
     "post",
+    "probes",
+    "relief",
+    "rays",
     "scene",
     "sky",
+    "trace",
+    "traced",
     "view",
     "weather",
     "windshield"
@@ -80,6 +88,7 @@ pub(crate) enum Slot {
     Filtering,
     Nearest,
     Comparison,
+    Rays,
 }
 
 pub(crate) fn layout(
@@ -123,6 +132,9 @@ pub(crate) fn layout(
                 Slot::Filtering => BindingType::Sampler(SamplerBindingType::Filtering),
                 Slot::Nearest => BindingType::Sampler(SamplerBindingType::NonFiltering),
                 Slot::Comparison => BindingType::Sampler(SamplerBindingType::Comparison),
+                Slot::Rays => BindingType::AccelerationStructure {
+                    vertex_return: false,
+                },
             },
             count: None,
         })
@@ -140,6 +152,7 @@ pub(crate) enum Res<'a> {
     Window(&'a wgpu::Buffer, u64),
     View(&'a wgpu::TextureView),
     Samp(&'a wgpu::Sampler),
+    Rays(&'a wgpu::Tlas),
 }
 
 pub(crate) fn bind(
@@ -161,6 +174,7 @@ pub(crate) fn bind(
                 }),
                 Res::View(v) => wgpu::BindingResource::TextureView(v),
                 Res::Samp(s) => wgpu::BindingResource::Sampler(s),
+                Res::Rays(t) => t.as_binding(),
             },
         })
         .collect();
