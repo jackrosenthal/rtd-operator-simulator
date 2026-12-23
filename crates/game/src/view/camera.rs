@@ -122,13 +122,13 @@ impl Subject<'_> {
 
 impl Rig {
     pub fn select(&mut self, mode: Mode, subject: &Subject<'_>) {
-        self.mode = mode;
-        self.curb = None;
         if mode == Mode::Free {
             let c = self.camera(subject);
             let f = c.forward();
             self.free = (c.position, f.y.atan2(f.x), f.z.asin());
         }
+        self.mode = mode;
+        self.curb = None;
     }
 
     /// Looks from the seat by degrees to the left and up, and a magnification.
