@@ -49,7 +49,8 @@ struct GpuFigure {
     morphs: [u32; 2],
     /// Linear RGB, 11-11-10 bits, for tint slots 1 to 7.
     colors: [u32; 7],
-    pad: [u32; 2],
+    sky: f32,
+    pad: u32,
 }
 
 /// What a view draws, mirrored in `cull.wgsl`.
@@ -307,7 +308,8 @@ impl Draws {
                     pose: f.pose.0,
                     morphs: bytemuck::cast(m),
                     colors: f.colors.map(pack3),
-                    pad: [0; 2],
+                    sky: f.sky,
+                    pad: 0,
                 };
                 gpu.queue.write_buffer(
                     &self.figures,

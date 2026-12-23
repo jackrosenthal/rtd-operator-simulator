@@ -1109,15 +1109,20 @@ fn aids(p: &mut Plan, stage: &Stage, m: &Manner, busy: &mut [bool; 2]) {
             p.nod -= 0.08;
         }
         Mobility::PowerWheelchair => {
-            // The joystick is on the right.
-            let k = 1;
-            if !busy[k] {
+            // The right hand lies over the joystick, and the left on the
+            // armrest.
+            let left = Quat::from_rotation_z(stage.facing) * Vec3::Y;
+            for (k, x, y, z) in [(0, 0.19, 0.275, 0.755), (1, 0.29, -0.275, 0.80)] {
+                if busy[k] {
+                    continue;
+                }
                 let a = &mut p.arms[k];
                 a.rest = 0.0;
+                a.hold = 0.0;
                 a.grip = 1.0;
-                a.at = place(0.30, -0.275, 0.78);
-                a.bar = [0.0, 0.0, 1.0];
-                a.curl = [0.4, 0.55, 0.7, 0.75, 0.8];
+                a.at = place(x, y, z);
+                a.bar = left.to_array();
+                a.curl = [0.3, 0.35, 0.4, 0.4, 0.45];
             }
         }
         Mobility::Scooter => {

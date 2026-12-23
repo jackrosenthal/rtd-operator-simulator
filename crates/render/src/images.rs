@@ -71,7 +71,12 @@ impl Class {
         let old = self.texture.depth_or_array_layers();
         let max = gpu.device.limits().max_texture_array_layers;
         assert!(old < max, "out of {size}-pixel image layers");
-        let mut new = Self::new(gpu, size, (old * 2).min(max), self.texture.format());
+        let mut new = Self::new(
+            gpu,
+            size,
+            (old + old.min(128)).min(max),
+            self.texture.format(),
+        );
         let block = self.texture.format().block_dimensions().0;
         for mip in 0..mip_count(size) {
             let copy = |texture| wgpu::TexelCopyTextureInfo {

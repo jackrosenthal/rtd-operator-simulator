@@ -92,6 +92,9 @@ impl Instance {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Figure {
     pub pose: PoseId,
+    /// Share of the sky's light which reaches the figure: 1 outdoors, and
+    /// less indoors.
+    pub sky: f32,
     /// 0..1 weights for `Skin::morphs`.
     pub morphs: [f32; MAX_MORPHS],
     /// Linear colors for tint slots 1 to 7, e.g., skin, hair, and clothing.
@@ -102,6 +105,7 @@ impl Figure {
     pub fn new(pose: PoseId) -> Self {
         Self {
             pose,
+            sky: 1.0,
             morphs: [0.0; MAX_MORPHS],
             colors: [[1.0; 3]; 7],
         }

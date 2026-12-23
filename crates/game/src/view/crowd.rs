@@ -6,7 +6,7 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec3, Quat, Vec3};
 use rtd_passengers::{ActivityKind, Gaze, Mobility, Place, Rider, RiderId};
 use rtd_people::{
-    Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
+    ABOARD, Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
 };
 use rtd_render::{Scene, Transform, Uploader};
 use rtd_traffic::{Walker, WalkerKind, With};
@@ -276,6 +276,7 @@ impl People {
         wheel.turn = -sim.controls.steering * LOCK;
         let mut stage = Stage::standing(frame);
         stage.anchor = OPERATOR;
+        stage.sky = ABOARD;
         stage.position = wheel.center - Vec3::new(0.44, 0.0, 0.86);
         stage.activity = ActivityKind::Sit;
         stage.seat = Some(SeatShape {
@@ -340,6 +341,8 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
     }
     if r.seat.is_none() && matches!(r.activity.kind, ActivityKind::HoldOn | ActivityKind::Stand) {
         let hand = stage.position + Vec3::Z * 1.05;
+        let spot = r.standing.map(usize::from);
+        let spot = spot.and_then(|s| cabin.interior.standing.get(s));
         stage.hold = cabin
             .interior
             .seats
@@ -354,7 +357,8 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
             .map(|g| (g.at.distance(hand), g))
             .filter(|g| (0.2..0.8).contains(&g.0))
             .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|g| g.1);
+            .map(|g| g.1)
+            .or_else(|| Grip::near(spot?));
     }
     stage.target = match r.activity.kind {
         ActivityKind::Tap { .. } => cabin.validator,

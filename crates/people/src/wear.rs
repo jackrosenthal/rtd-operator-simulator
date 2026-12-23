@@ -176,7 +176,7 @@ impl Skull {
             Headwear::None | Headwear::Hijab => 9.0,
             Headwear::Beanie => rim(a, 0.15, -0.14, -0.46),
             Headwear::Cap => rim(a, 0.27, 0.03, -0.20),
-            Headwear::Turban | Headwear::Headwrap => rim(a, 0.06, -0.30, -0.62),
+            Headwear::Turban | Headwear::Headwrap => rim(a, 0.10, -0.44, -0.80),
             Headwear::HardHat => rim(a, 0.34, 0.16, 0.06),
             Headwear::BikeHelmet => rim(a, 0.14, -0.06, -0.30),
             Headwear::SunHat | Headwear::CowboyHat => 0.32,
@@ -354,24 +354,24 @@ pub(crate) fn build(mesh: &mut Mesh, skull: Skull, m: &Materials, a: &Appearance
             ]
             .get(r.random_range(0..5usize))
             .unwrap();
-            let edge = |a: f32| rim(a, 0.14, -0.06, -0.30);
+            let edge = |a: f32| rim(a, 0.08, -0.08, -0.34);
             let shell = move |a: f32, t: f32, gap: f32| {
                 let p = skull(a, lerp(PI / 2.0, edge(a), t), gap);
                 p - Vec3::X * 0.016 * smoothstep(0.2, -1.0, a.cos()) * t
             };
             w.loft(m.plastic, color, (12, 44), move |u, v| {
                 let a = u * TAU;
-                shell(a, v, 0.028 - 0.016 * smoothstep(0.86, 1.0, v))
+                shell(a, v, 0.022 - 0.012 * smoothstep(0.86, 1.0, v))
             });
             // Vents, as dark ovals along the head.
             for (row, y) in [-0.62, -0.32, 0.0, 0.32, 0.62f32].into_iter().enumerate() {
-                for k in 0..4 {
+                for k in 0..5 {
                     let at = -0.62 + 0.40 * k as f32 + 0.1 * (row % 2) as f32;
                     w.loft(m.rubber, [26; 3], (2, 8), move |u, v| {
                         let b = u * TAU;
                         let q = Vec2::new(at + 0.13 * v * b.cos(), y + 0.055 * v * b.sin());
                         let up = (1.0 - q.length_squared()).max(0.05).sqrt();
-                        CENTER + Vec3::new(q.x, q.y, up) * (RADII + 0.0288) - Vec3::X * 0.004
+                        CENTER + Vec3::new(q.x, q.y, up) * (RADII + 0.0228) - Vec3::X * 0.004
                     });
                 }
             }
@@ -380,8 +380,8 @@ pub(crate) fn build(mesh: &mut Mesh, skull: Skull, m: &Materials, a: &Appearance
         Headwear::Hijab => hijab(&mut w, m, &mut r),
         Headwear::Turban | Headwear::Headwrap => {
             let turban = a.look.headwear == Headwear::Turban;
-            let edge = move |a: f32| rim(a, 0.06, -0.30, -0.62);
-            let bulk = if turban { 0.036 } else { 0.026 };
+            let edge = move |a: f32| rim(a, 0.10, -0.44, -0.80);
+            let bulk = if turban { 0.031 } else { 0.022 };
             w.loft(hat(Fabric::Jersey), full, (22, 44), move |u, v| {
                 let a = u * TAU;
                 let e = lerp(PI / 2.0, edge(a), v);
@@ -389,7 +389,7 @@ pub(crate) fn build(mesh: &mut Mesh, skull: Skull, m: &Materials, a: &Appearance
                 let slant =
                     v * 7.0 - 2.4 * a.sin().abs() * smoothstep(-0.4, 1.0, a.cos()) - 0.4 * a.sin();
                 let band = (slant * PI).sin().abs().powf(0.6);
-                let body = (v * PI * 0.985).sin().max(0.0).powf(0.6);
+                let body = (v.powf(0.8) * PI * 0.985).sin().max(0.0).powf(0.8);
                 let body = body.max(0.30 * smoothstep(1.0, 0.94, v));
                 skull(a, e, 0.0025 + bulk * body * (0.80 + 0.22 * band))
                     + Vec3::Z * bulk * 0.6 * smoothstep(0.5, 0.0, v)
@@ -532,7 +532,8 @@ fn glasses(w: &mut Loft, m: &Materials, a: &Appearance, r: &mut Pcg32) {
                 Vec3::new(1.0, 0.35 * p.y / 0.03, 0.08).normalize(),
                 Vec2::ZERO,
             );
-            w.mesh.push(v)
+            // Coated lenses reflect little of the sky.
+            w.mesh.push(Vertex { sky: 60, ..v })
         };
         push(w, Vec3::new(bow(center.x) + 0.0012, center.x, center.y));
         for p in &ring {

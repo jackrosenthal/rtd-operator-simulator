@@ -9,8 +9,8 @@ use glam::{DVec3, Vec3};
 use rayon::prelude::*;
 use rtd_core::vehicle::{Controls, VehicleSpec, VehicleState};
 use rtd_passengers::{
-    ActivityKind as A, BagKind, Expression as E, FareMedia, Gaze, Hold, Interior, Mobility,
-    RiderId, SeatKind,
+    ActivityKind as A, BagKind, Expression as E, FareMedia, Gaze, Interior, Mobility, RiderId,
+    SeatKind,
 };
 use rtd_people::*;
 use rtd_render::*;
@@ -140,6 +140,7 @@ fn play(crowd: &mut Crowd, scene: &mut Scene, id: u64, c: Arc<Character>, stage:
             break;
         }
         let mut s = stage.clone();
+        s.sky = ABOARD;
         s.elapsed = (s.elapsed + (i as f32 - n as f32) / 60.0).max(0.0);
         let cast = [Cast {
             id,
@@ -284,16 +285,7 @@ impl Studio {
                 Gaze::Around
             };
             s.elapsed = 30.0;
-            s.hold = Some(match spot.hold {
-                Hold::Strap | Hold::Nothing => Grip {
-                    at: spot.pos + Vec3::new(0.12, side * 0.28, 1.86),
-                    bar: Vec3::X,
-                },
-                _ => Grip {
-                    at: spot.pos + Vec3::new(0.14, side * 0.30, 1.32),
-                    bar: Vec3::Z,
-                },
-            });
+            s.hold = Grip::near(spot);
             if n == 2 {
                 s.props = vec![Prop::Bag {
                     kind: BagKind::CarryOn,

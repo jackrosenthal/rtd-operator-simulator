@@ -46,7 +46,8 @@ struct Figure {
     pose: u32,
     morphs: array<u32, 2>,
     colors: array<u32, 7>,
-    pad: array<u32, 2>,
+    sky: f32,
+    pad: u32,
 }
 
 struct Bone { r0: vec4f, r1: vec4f, r2: vec4f }
@@ -298,6 +299,7 @@ fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
     out.uv = v.uv;
     out.color = v.color;
     out.sky = f32(v.material >> 16u & 255u) / 255.0;
+    if inst.figure != NONE { out.sky *= figures[inst.figure].sky; }
     out.now = (view.clean_view_proj * vec4f(out.position, 1.0)).xyw;
     out.before = (view.prev_view_proj * vec4f(before, 1.0)).xyw;
     out.ids = vec2u(id, ids.x);

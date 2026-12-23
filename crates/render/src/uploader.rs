@@ -141,7 +141,7 @@ impl Uploader {
     /// image later.
     pub fn create_compressed_image(&self, image: Image, normal: bool) -> TextureId {
         let square = image.width == image.height && PACKED.contains(&image.width);
-        if !square || !self.0.compresses.load(Ordering::Relaxed) {
+        if !square || !self.compresses() {
             return self.create_image(image);
         }
         let id = self.0.next_image.fetch_add(1, Ordering::Relaxed);
@@ -152,6 +152,11 @@ impl Uploader {
         };
         self.push(Command::Blocks(id, blocks));
         TextureId(id)
+    }
+
+    /// Whether the graphics card reads compressed images.
+    pub fn compresses(&self) -> bool {
+        self.0.compresses.load(Ordering::Relaxed)
     }
 
     pub(crate) fn set_compresses(&self, on: bool) {

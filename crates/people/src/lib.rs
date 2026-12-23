@@ -64,7 +64,7 @@ pub use bones::{BONES, Bone, Side, Skeleton, Solved};
 pub use character::{Character, Tailor};
 pub use crowd::{Cast, Crowd};
 pub use props::{Joint, Model, Piece, Prop};
-pub use stage::{Grip, SeatShape, Stage, Task, Wheel};
+pub use stage::{ABOARD, Grip, SeatShape, Stage, Task, Wheel};
 
 #[cfg(test)]
 mod tests;

@@ -396,8 +396,8 @@ impl Actor {
         let base = self.base - stage.position.z;
         let mut root = (stand + Vec3::Z * tall).lerp(sat, p.sit);
         root.z += base;
-        root.x += sway.x * 0.42 * tall * (1.0 - p.sit);
-        root.y += sway.y * 0.42 * tall * (1.0 - p.sit);
+        root.x += sway.x * 0.60 * tall * (1.0 - p.sit);
+        root.y += sway.y * 0.60 * tall * (1.0 - p.sit);
 
         let hips = Quat::from_rotation_z(p.twist - 0.085 * cos * go * pace * stiff)
             * Quat::from_rotation_y(p.lean * lerp(0.35, 1.0, p.sit) + 0.03 * go)
@@ -434,8 +434,8 @@ impl Actor {
         // not in the hips goes into the back.
         let breath = self.face.breathing();
         let counter = 0.17 * cos * go * pace * stiff;
-        let bow = p.hunch + p.lean * lerp(0.65, 0.0, p.sit) - sway.x * 0.25;
-        let bend = p.bend + p.side * 0.8 - sway.y * 0.35 - 0.035 * sin * go * stiff;
+        let bow = p.hunch + p.lean * lerp(0.65, 0.0, p.sit) + sway.x * 0.60;
+        let bend = p.bend + p.side * 0.8 - sway.y * 0.50 - 0.035 * sin * go * stiff;
         let turn = p.turn + counter;
         for (b, share) in [
             (Bone::Spine1, 0.30),

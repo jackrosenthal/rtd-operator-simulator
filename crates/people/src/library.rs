@@ -94,7 +94,7 @@ fn material(part: &pack::Part, scarf: bool) -> Material {
     let (shading, roughness) = match part.region {
         Region::Face | Region::Skin => (Shading::Skin, 0.52),
         Region::Eyes => (Shading::Standard, 0.09),
-        Region::Mouth => (Shading::Standard, 0.35),
+        Region::Mouth => (Shading::Standard, 0.6),
         Region::Cards => (Shading::Hair, 0.55),
         Region::Shoes => (Shading::Standard, 0.55),
         Region::Gear if part.sheet == Sheet::Head => (cloth(0.3), 0.9),
@@ -108,6 +108,8 @@ fn material(part: &pack::Part, scarf: bool) -> Material {
         color: [match part.region {
             // The whites are photographed under studio lights.
             Region::Eyes => 0.75 / pack::MEAN,
+            // Lips shade the teeth.
+            Region::Mouth => 0.55 / pack::MEAN,
             _ if relative => 1.0 / pack::MEAN,
             _ => 1.0,
         }; 3],
@@ -174,12 +176,25 @@ impl Library {
         Ok(made)
     }
 
+    /// Whether whole images of more people could fill the memory, if they are
+    /// not compressed.
+    fn crowded(&self) -> bool {
+        self.recent.lock().unwrap().len() >= SPARE
+    }
+
     fn read(&self, k: usize) -> Result<Loaded> {
         let avatar = &self.avatars()[k];
         let mesh = self.pack.unpack::<pack::Mesh>(avatar.mesh);
         let mesh = mesh.with_context(|| avatar.name.clone())?;
         let images = avatar.images.iter().map(|i| self.decode(i));
-        let images = images.collect::<Result<Vec<_>>>()?;
+        let mut images = images.collect::<Result<Vec<_>>>()?;
+        if !self.uploader.compresses() && self.crowded() {
+            for (_, color, normal) in &mut images {
+                for i in [Some(color), normal.as_mut()].into_iter().flatten() {
+                    *i = image::imageops::thumbnail(i, i.width() / 2, i.height() / 2);
+                }
+            }
+        }
         let mut ids = Vec::new();
         let mut maps = FxHashMap::default();
         let mut thumbs = FxHashMap::default();

@@ -731,7 +731,11 @@ impl Copy<'_> {
                             normal: self.build.normal(normal, joints, weights),
                             uv: Vec2::from(m.uvs[k]) * if glove.is_some() { 5.0 } else { 1.0 },
                             color: [255; 4],
-                            sky: 255,
+                            sky: if part.region == Region::Mouth {
+                                60
+                            } else {
+                                255
+                            },
                             joints,
                             weights,
                         };
@@ -782,6 +786,7 @@ pub(crate) fn fit(
     let mut r = Pcg32::seed_from_u64(a.look.seed ^ 0xa7a7);
     let b = body(list, a, &mut r).context("no body suits")?;
     let h = head(list, a, &mut r, b);
+    tracing::debug!("body {b}, head {h}, for {}", a.look.seed);
     let (one, two) = rayon::join(|| lib.load(b), || lib.load(h));
     let (torso, face) = (one?, two?);
     let colors = dye(a, (&list[b], &torso), &list[h], &mut r);

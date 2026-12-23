@@ -340,8 +340,13 @@ impl Model {
             .map(|(joint, pivot, mesh)| {
                 triangles += mesh.triangle_count();
                 let n = mesh.triangle_count();
-                let lods = [(n, 0.12), (n / 4, 0.03), (n / 16, 0.0015)].map(|(t, screen_size)| {
-                    let mut data = mesh.simplified(t.max(60)).finish(false);
+                let lods = [
+                    (n, 0.06),
+                    ((n / 4).max(320), 0.02),
+                    ((n / 16).max(60), 0.0015),
+                ];
+                let lods = lods.map(|(t, screen_size)| {
+                    let mut data = mesh.simplified(t).finish(false);
                     data.skin = None;
                     Lod {
                         mesh: data,

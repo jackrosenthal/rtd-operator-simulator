@@ -1,5 +1,5 @@
 use glam::{Quat, Vec3};
-use rtd_passengers::{ActivityKind, Cues, Mobility, Place, Rider};
+use rtd_passengers::{ActivityKind, Cues, Hold, Mobility, Place, Rider, StandingSpot};
 use rtd_render::Transform;
 
 use crate::props::Prop;
@@ -36,6 +36,8 @@ pub struct Stage {
     /// Acceleration of the frame in the frame's axes, in m/s^2, so that
     /// standees sway and brace.
     pub acceleration: Vec3,
+    /// Share of the sky's light: 1 outdoors, and [`ABOARD`] in a vehicle.
+    pub sky: f32,
     /// Moves the mouth.
     pub speaking: bool,
     /// Belongings, besides a worn backpack and the mobility aid; see
@@ -83,6 +85,9 @@ impl Default for SeatShape {
     }
 }
 
+/// [`Stage::sky`] in a vehicle.
+pub const ABOARD: f32 = 0.65;
+
 /// Something to hold on to.
 #[derive(Clone, Copy, Debug)]
 pub struct Grip {
@@ -90,6 +95,23 @@ pub struct Grip {
     /// Direction of the bar: up for a stanchion, and level for a rail, a
     /// strap's handle, or a seat back.
     pub bar: Vec3,
+}
+
+impl Grip {
+    /// What a standee at `spot` likely holds.
+    pub fn near(spot: &StandingSpot) -> Option<Self> {
+        let side = if spot.pos.y < 0.0 { -1.0 } else { 1.0 };
+        let (offset, bar) = match spot.hold {
+            Hold::Pole => (Vec3::new(0.14, side * 0.30, 1.32), Vec3::Z),
+            Hold::Strap => (Vec3::new(0.12, side * 0.28, 1.86), Vec3::X),
+            Hold::SeatBack => (Vec3::new(0.10, side * 0.34, 1.06), Vec3::Y),
+            Hold::Nothing => return None,
+        };
+        Some(Self {
+            at: spot.pos + offset,
+            bar,
+        })
+    }
 }
 
 impl SeatShape {
@@ -120,6 +142,7 @@ impl Stage {
             target: None,
             gaze: None,
             acceleration: Vec3::ZERO,
+            sky: 1.0,
             speaking: false,
             props: Vec::new(),
             task: None,
@@ -131,6 +154,10 @@ impl Stage {
     /// Fill in `hold`, `target`, `gaze`, `acceleration`, and the seat's shape
     /// from the vehicle's model.
     pub fn of(rider: &Rider, frame: Transform) -> Self {
+        let sky = match rider.place {
+            Place::Ground { .. } => 1.0,
+            Place::Aboard { .. } => ABOARD,
+        };
         let (position, anchor) = match rider.place {
             Place::Ground { pos, .. } => {
                 let p = frame.rotation.inverse() * (pos - frame.position).as_vec3();
@@ -149,6 +176,7 @@ impl Stage {
             elapsed: rider.activity.elapsed,
             duration: rider.activity.duration,
             cues: rider.cues,
+            sky,
             mobility: rider.person.mobility,
             seat: rider.seat.map(|_| SeatShape::default()),
             props: Prop::of(rider),

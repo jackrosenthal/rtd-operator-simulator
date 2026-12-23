@@ -63,6 +63,7 @@ impl Crowd {
         let c = &actor.character;
         let figure = Figure {
             pose,
+            sky: 1.0,
             morphs: [0.0; 8],
             colors: c.colors,
         };
@@ -133,6 +134,7 @@ impl Crowd {
                 i.visible = true;
                 if let Some(f) = &mut i.figure {
                     f.morphs = m.actor.morphs();
+                    f.sky = c.stage.sky;
                 }
             }
             if let Some(pack) = m.pack {
