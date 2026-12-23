@@ -146,7 +146,7 @@ impl People {
             let at = sim.rider_position(r);
             // The camera takes the place of whoever is there.
             let inside =
-                (eye - at).truncate().length() < elbow && (0.0..2.0).contains(&(eye - at).z);
+                (eye - at).truncate().length() < elbow && (-1.0..3.5).contains(&(eye - at).z);
             if at.distance(eye) > REACH || inside {
                 continue;
             }

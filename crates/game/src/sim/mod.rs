@@ -54,6 +54,7 @@ use crate::sim::autopilot::Autopilot;
 use crate::sim::enforcer::Enforcer;
 use crate::sim::foot::{Foot, Porter, Tip};
 use crate::sim::leg::{Leg, LegKind, Line};
+use crate::sim::pilot::Bay;
 use crate::sim::street::{Here, Street};
 use crate::sim::surface::{Floor, Grip, Lift, Rails};
 use crate::weather;
@@ -626,7 +627,7 @@ impl Sim {
         if self.rail() || !at_stop {
             return (p, h);
         }
-        let right = self.bay(self.dist);
+        let right = self.bay(self.dist).right;
         let right = if right == 0.0 { 0.0 } else { right + 0.14 };
         let out = DVec2::from_angle(h - std::f64::consts::FRAC_PI_2) * right;
         (p + out.extend(0.0), h - 0.035)
@@ -1541,20 +1542,37 @@ impl Sim {
         (side(quarter), side(-quarter))
     }
 
-    /// Meters right of the course where the bus stands beside the curb.
-    pub fn bay(&self, stop_dist: f64) -> f64 {
+    /// Where the bus stands beside the curb, with a way in that clears the
+    /// curb before the stop.
+    pub fn bay(&self, stop_dist: f64) -> Bay {
         let (Line::Road(course), Some(world)) = (&self.leg.line, &self.world) else {
-            return 0.0;
+            return Bay::curb(stop_dist, 0.0);
         };
         let half = f64::from(self.spec.width) / 2.0;
         // The curb must lie straight for the length of the bus.
-        let gaps = [-1.0, -5.0, -9.0].map(|back| {
-            let (p, h) = course.at(stop_dist + back);
+        let gap = |back: f64| {
+            let (p, h) = course.at(stop_dist - back);
             let out = DVec2::from_angle(h - std::f64::consts::FRAC_PI_2);
             curb(world, p + (out * half).extend(0.0), out, 5.0)
-        });
-        let nearest = gaps.iter().flatten().copied().reduce(f64::min);
-        nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.2))
+        };
+        let nearest = [1.0, 5.0, 9.0].into_iter().filter_map(gap).reduce(f64::min);
+        let right = nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.2));
+        let mut bay = Bay::curb(stop_dist, right);
+        if right > 0.4 {
+            let before: Vec<(f64, f64)> = (0..7)
+                .map(|i| 11.0 + 3.5 * f64::from(i))
+                .filter_map(|back| Some((stop_dist - back, gap(back)?)))
+                .collect();
+            let clears = |b: &Bay| before.iter().all(|&(at, g)| b.offset(at).0 < g - 0.1);
+            while !clears(&bay) && bay.right > 0.2 {
+                if bay.enter > 14.0 {
+                    bay.enter -= 3.0;
+                } else {
+                    bay.right -= 0.2;
+                }
+            }
+        }
+        bay
     }
 
     pub fn platform_side(&self, stop: usize) -> PlatformSide {

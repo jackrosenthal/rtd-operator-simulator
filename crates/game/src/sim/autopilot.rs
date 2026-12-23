@@ -512,8 +512,12 @@ impl Autopilot {
                 // next stop.
                 let feasible = speed * speed / (2.0 * 1.5) < left + 2.0;
                 if !self.bays.iter().any(|b| b.0 == next) {
-                    let right = if sim.rail() { 0.0 } else { sim.bay(mark) };
-                    self.bays.push((next, Bay::curb(mark, right)));
+                    let bay = if sim.rail() {
+                        Bay::curb(mark, 0.0)
+                    } else {
+                        sim.bay(mark)
+                    };
+                    self.bays.push((next, bay));
                     if self.bays.len() > 2 {
                         self.bays.remove(0);
                     }
