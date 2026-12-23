@@ -96,7 +96,8 @@ pub(crate) fn legs(
 
     let first = Timeline::new(net, trips[0], shift).start().0;
     let at = end_pos(trips[0], false);
-    if let Some(g) = garage {
+    // A garage's elevation is unknown, so use the stop's.
+    if let Some(g) = garage.map(|g| g.with_z(at.z)) {
         let leave = first - READY - travel(g, at);
         out.push(Leg {
             to: at,
@@ -116,7 +117,7 @@ pub(crate) fn legs(
         let ix = i as u16;
         let Some(&next) = trips.get(i + 1) else {
             out.push(standing(LegKind::Unload(ix), end, end + UNLOAD, stop));
-            if let Some(g) = garage {
+            if let Some(g) = garage.map(|g| g.with_z(stop.z)) {
                 let arrive = end + UNLOAD + travel(stop, g);
                 out.push(Leg {
                     to: g,

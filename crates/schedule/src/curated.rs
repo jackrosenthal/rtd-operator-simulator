@@ -34,7 +34,7 @@ pub struct Garage {
     /// E.g., `east-metro`; a rail yard's id is its name.
     pub id: String,
     pub name: String,
-    /// Where vehicles park; the elevation is 0.
+    /// Where vehicles park; the elevation is unknown, and set to 0.
     pub pos: DVec3,
     pub confidence: Confidence,
 }
