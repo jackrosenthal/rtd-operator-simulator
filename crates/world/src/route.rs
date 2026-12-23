@@ -1,0 +1,377 @@
+//! Shortest routes over the road graph.
+
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
+
+use glam::{DVec2, DVec3};
+use rtd_core::network::PathLeg;
+use rtd_core::world::*;
+use rustc_hash::FxHashMap;
+
+use crate::path::{RoadPath, Turn, arrival, headings};
+use crate::{LaneHit, World, angle_between};
+
+/// Faster than any speed limit in the district, in m/s.
+const TOP_SPEED: f64 = 36.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Driver {
+    Car,
+    /// Prefers arterials, avoids tight turns, and may use bus lanes and
+    /// busways.
+    Bus,
+}
+
+#[derive(Clone, Debug)]
+pub struct Route {
+    /// `(edge, forward)`, in travel order.
+    pub edges: Vec<(EdgeIx, bool)>,
+    /// Meters along the first edge's `points` to the start, and along the last
+    /// edge's to the finish.
+    pub from: f64,
+    pub to: f64,
+    /// Estimated seconds.
+    pub time: f64,
+    pub length: f64,
+}
+
+/// Cost of using a road class, as a multiple of the travel time.  `None` bars
+/// the driver.
+fn preference(driver: Driver, class: RoadClass) -> Option<f64> {
+    use RoadClass::*;
+    let (car, bus) = match class {
+        Motorway | Trunk | Primary | Secondary => (1.0, 1.0),
+        Tertiary => (1.0, 1.2),
+        Residential => (1.3, 3.0),
+        Service => (2.0, 4.0),
+        Alley | ParkingAisle => (4.0, 10.0),
+        Busway => (0.0, 1.0),
+        Pedestrian | Cycleway | Footway => (0.0, 0.0),
+    };
+    let cost = match driver {
+        Driver::Car => car,
+        Driver::Bus => bus,
+    };
+    (cost > 0.0).then_some(cost)
+}
+
+fn usable(driver: Driver, lane: &Lane) -> bool {
+    match lane.kind {
+        LaneKind::Drive | LaneKind::Express => true,
+        LaneKind::Bus => driver == Driver::Bus,
+        _ => false,
+    }
+}
+
+fn permits(driver: Driver, edge: &RoadEdge, forward: bool) -> bool {
+    edge.lanes
+        .iter()
+        .any(|l| l.forward == forward && usable(driver, l))
+}
+
+/// Seconds for the turn from one edge to the next, or `None` when no lane
+/// permits the turn.
+fn turn_cost(
+    driver: Driver,
+    a: (&RoadEdge, bool),
+    b: (&RoadEdge, bool),
+    dead_end: bool,
+) -> Option<f64> {
+    let angle = angle_between(headings(b.0, b.1).0, headings(a.0, a.1).1);
+    let turn = Turn::from_angle(angle);
+    let marked =
+        a.0.lanes
+            .iter()
+            .filter(|l| l.forward == a.1 && usable(driver, l))
+            .try_fold(0, |all, l| (l.turns != 0).then_some(all | l.turns));
+    // Markings bind only when every lane has one.  Short edges inside an
+    // intersection carry partial markings, so a violation is a cost.
+    let banned = marked.is_some_and(|m| {
+        let needs = match turn {
+            Turn::Through => return false,
+            Turn::Left => TURN_LEFT,
+            Turn::Right => TURN_RIGHT,
+            Turn::UTurn => TURN_UTURN | TURN_LEFT,
+        };
+        m & needs == 0
+    });
+    let base = match (turn, driver) {
+        (Turn::UTurn, _) if dead_end => 60.0,
+        (Turn::UTurn, Driver::Bus) => return None,
+        (Turn::UTurn, Driver::Car) => 60.0,
+        (Turn::Left, _) => 10.0,
+        (Turn::Right, _) => 5.0,
+        (Turn::Through, _) => 0.0,
+    };
+    let sharp = driver == Driver::Bus && angle.abs() > 2.1 && !dead_end;
+    let wait = match arrival(a.0, a.1).1 {
+        Control::Signal => 8.0,
+        Control::AllWayStop | Control::MinorStop => 6.0,
+        _ => 0.0,
+    };
+    Some(base + wait + if banned { 240.0 } else { 0.0 } + if sharp { 60.0 } else { 0.0 })
+}
+
+struct Open {
+    /// Cost so far plus the least remaining cost.
+    total: f64,
+    state: u32,
+}
+
+impl PartialEq for Open {
+    fn eq(&self, o: &Self) -> bool {
+        self.cmp(o) == Ordering::Equal
+    }
+}
+impl Eq for Open {}
+impl PartialOrd for Open {
+    fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+impl Ord for Open {
+    fn cmp(&self, o: &Self) -> Ordering {
+        // Reversed: `BinaryHeap` pops the greatest.
+        (o.total.total_cmp(&self.total)).then(o.state.cmp(&self.state))
+    }
+}
+
+impl World {
+    /// Fastest route between two points, or `None` when no road lies within
+    /// 100 m or no route exists.  A cross-town search takes milliseconds, so
+    /// call from a background thread.
+    pub fn route(&self, from: DVec3, to: DVec3, driver: Driver) -> Option<Route> {
+        self.route_from(from, None, to, driver)
+    }
+
+    /// Like [`World::route`], leaving in the direction of `heading`.
+    pub fn route_from(
+        &self,
+        from: DVec3,
+        heading: Option<f64>,
+        to: DVec3,
+        driver: Driver,
+    ) -> Option<Route> {
+        let roads = &*self.roads;
+        let near = |p: DVec3, heading| -> Option<LaneHit> {
+            self.roads_index()
+                .nearest(roads, p, heading, 100.0, |e, kind| {
+                    let class = roads.edges[e.ix()].class;
+                    preference(driver, class).is_some()
+                        && (matches!(kind, LaneKind::Drive | LaneKind::Express)
+                            || kind == LaneKind::Bus && driver == Driver::Bus)
+                })
+        };
+        let (start, goal) = (near(from, heading)?, near(to, None)?);
+        let lengths = &self.roads_index().lengths;
+        let travel = |e: u32, meters: f64| {
+            let edge = &roads.edges[e as usize];
+            let factor = preference(driver, edge.class).unwrap_or(1.0);
+            (meters / (edge.speed_limit as f64).clamp(3.0, TOP_SPEED) * factor).max(0.0)
+        };
+        let target = to.truncate();
+        let at = |state: u32| {
+            let edge = &roads.edges[(state / 2) as usize];
+            let p = roads.nodes[arrival(edge, state % 2 == 1).0.ix()].pos;
+            DVec2::new(p[0] as f64, p[1] as f64)
+        };
+        // State: twice the edge, plus one when traveling forward.  The cost
+        // covers the whole edge.
+        let mut best: FxHashMap<u32, (f64, u32)> = FxHashMap::default();
+        let mut open = BinaryHeap::new();
+        let mut found: Option<(f64, u32)> = None;
+        let first = &roads.edges[start.edge.ix()];
+        for forward in [true, false] {
+            let leaving = roads.edges[start.edge.ix()].lanes[start.lane].forward;
+            if !permits(driver, first, forward) || heading.is_some() && forward != leaving {
+                continue;
+            }
+            let state = start.edge.0 * 2 + forward as u32;
+            let whole = lengths[start.edge.ix()] as f64;
+            let ahead = goal.dist - start.dist;
+            if goal.edge == start.edge && (ahead >= 0.0) == forward {
+                let time = travel(start.edge.0, ahead.abs());
+                if found.is_none_or(|f| time < f.0) {
+                    found = Some((time, state));
+                }
+            }
+            let left = if forward {
+                whole - start.dist
+            } else {
+                start.dist
+            };
+            let cost = travel(start.edge.0, left);
+            best.insert(state, (cost, u32::MAX));
+            open.push(Open {
+                total: cost + at(state).distance(target) / TOP_SPEED,
+                state,
+            });
+        }
+        let direct = found.is_some();
+        while let Some(Open { total, state }) = open.pop() {
+            if found.is_some_and(|f| total >= f.0) {
+                break;
+            }
+            let cost = best[&state].0;
+            if total > cost + at(state).distance(target) / TOP_SPEED + 1e-6 {
+                continue;
+            }
+            let (e, forward) = (state / 2, state % 2 == 1);
+            let edge = &roads.edges[e as usize];
+            let node = &roads.nodes[arrival(edge, forward).0.ix()];
+            let exits = || {
+                node.edges.iter().flat_map(|&n| {
+                    let next = &roads.edges[n.ix()];
+                    let node = arrival(edge, forward).0;
+                    [(true, next.from == node), (false, next.to == node)]
+                        .into_iter()
+                        .filter(move |x| x.1)
+                        .map(move |x| (n, x.0))
+                        .filter(|&(n, f)| {
+                            let next = &roads.edges[n.ix()];
+                            preference(driver, next.class).is_some() && permits(driver, next, f)
+                        })
+                })
+            };
+            let dead_end = exits().all(|(n, _)| n.0 == e);
+            for (n, f) in exits() {
+                if n.0 == e && !dead_end {
+                    continue;
+                }
+                let next = &roads.edges[n.ix()];
+                let Some(turn) = turn_cost(driver, (edge, forward), (next, f), dead_end) else {
+                    continue;
+                };
+                let whole = lengths[n.ix()] as f64;
+                if n == goal.edge {
+                    let part = if f { goal.dist } else { whole - goal.dist };
+                    let time = cost + turn + travel(n.0, part);
+                    if found.is_none_or(|b| time < b.0) {
+                        found = Some((time, n.0 * 2 + f as u32));
+                        best.insert(u32::MAX, (time, state));
+                    }
+                }
+                let reached = cost + turn + travel(n.0, whole);
+                let key = n.0 * 2 + f as u32;
+                if best.get(&key).is_none_or(|b| reached < b.0) {
+                    best.insert(key, (reached, state));
+                    open.push(Open {
+                        total: reached + at(key).distance(target) / TOP_SPEED,
+                        state: key,
+                    });
+                }
+            }
+        }
+        let (time, last) = found?;
+        let mut edges = vec![(EdgeIx(last / 2), last % 2 == 1)];
+        // `best[MAX]` holds the state before the goal, unless the start edge
+        // leads straight to the goal.
+        if let Some(&(t, mut state)) = best.get(&u32::MAX)
+            && (!direct || t == time)
+        {
+            while state != u32::MAX {
+                edges.push((EdgeIx(state / 2), state % 2 == 1));
+                state = best[&state].1;
+            }
+        }
+        edges.reverse();
+        let (from, to) = (start.dist, goal.dist);
+        let length = if edges.len() == 1 {
+            (to - from).abs()
+        } else {
+            let end = edges.len() - 1;
+            let whole = |i: usize| lengths[edges[i].0.ix()] as f64;
+            let first = if edges[0].1 { whole(0) - from } else { from };
+            let last = if edges[end].1 { to } else { whole(end) - to };
+            first + last + (1..end).map(whole).sum::<f64>()
+        };
+        Some(Route {
+            edges,
+            from,
+            to,
+            time,
+            length,
+        })
+    }
+
+    /// The line to drive along a route, in the rightmost lane the driver may
+    /// use.
+    pub fn route_path(&self, route: &Route, driver: Driver) -> RoadPath {
+        let roads = &*self.roads;
+        let mut points: Vec<DVec3> = Vec::new();
+        let mut dist = Vec::new();
+        let mut legs = Vec::new();
+        let last = route.edges.len() - 1;
+        for (i, &(e, forward)) in route.edges.iter().enumerate() {
+            let edge = &roads.edges[e.ix()];
+            let whole = self.roads_index().lengths[e.ix()] as f64;
+            let start = if i == 0 {
+                route.from
+            } else if forward {
+                0.0
+            } else {
+                whole
+            };
+            let end = if i == last {
+                route.to
+            } else if forward {
+                whole
+            } else {
+                0.0
+            };
+            let lane = (0..edge.lanes.len())
+                .filter(|&l| edge.lanes[l].forward == forward && usable(driver, &edge.lanes[l]));
+            // Lanes run left to right along `points`.
+            let lane = if forward { lane.max() } else { lane.min() };
+            let right = lane.map_or(0.0, |l| edge.lane_offset(l) as f64);
+            let leg = dist.last().copied().unwrap_or(0.0);
+            for p in slice(edge, start, end, right) {
+                let step = points.last().map_or(0.0, |q: &DVec3| q.distance(p));
+                if points.is_empty() || step > 0.01 {
+                    dist.push(dist.last().copied().unwrap_or(0.0) + step);
+                    points.push(p);
+                }
+            }
+            legs.push(PathLeg {
+                edge: Some(e.0),
+                forward,
+                start: leg as f32,
+                end: dist.last().copied().unwrap_or(0.0) as f32,
+            });
+        }
+        if points.len() == 1 {
+            points.push(points[0]);
+            dist.push(0.0);
+        }
+        RoadPath::new(roads, points, dist, legs)
+    }
+}
+
+/// Points of an edge from one distance to another, in either order, shifted
+/// `right` meters to the right of the edge's own direction.
+fn slice(edge: &RoadEdge, start: f64, end: f64, right: f64) -> Vec<DVec3> {
+    let p = |i: usize| DVec3::from(edge.points[i].map(f64::from));
+    let (lo, hi) = (start.min(end), start.max(end));
+    let mut out = Vec::new();
+    let mut at = 0.0;
+    for i in 1..edge.points.len() {
+        let (a, d) = (p(i - 1), p(i) - p(i - 1));
+        let length = d.truncate().length();
+        if length < 1e-6 {
+            continue;
+        }
+        let (f0, f1) = ((lo - at) / length, (hi - at) / length);
+        at += length;
+        if f0 > 1.0 || f1 < 0.0 {
+            continue;
+        }
+        let shift = DVec3::new(d.y, -d.x, 0.0) / length * right;
+        for f in [f0.max(0.0), f1.min(1.0)] {
+            out.push(a + d * f + shift);
+        }
+    }
+    if start > end {
+        out.reverse();
+    }
+    out
+}

@@ -1,0 +1,161 @@
+use glam::{DVec2, DVec3};
+use rtd_core::world::{EdgeIx, LaneKind, RoadGraph};
+
+use crate::angle_between;
+use crate::grid::Grid;
+
+const CELL: f64 = 32.0;
+/// Height difference at which a road counts as another level, in meters.
+const LEVEL: f64 = 4.0;
+/// Meters of offset which a vehicle facing the wrong way outweighs.
+const WRONG_WAY: f64 = 12.0;
+
+/// A place in a lane.
+#[derive(Clone, Copy, Debug)]
+pub struct LaneHit {
+    pub edge: EdgeIx,
+    /// Position in `RoadEdge::lanes`.
+    pub lane: usize,
+    /// Meters along `RoadEdge::points`, which run against a backward lane.
+    pub dist: f64,
+    /// Meters left of the lane's center, facing the lane's travel direction.
+    pub offset: f64,
+    /// Meters outside the lane's edges; 0 inside the lane.
+    pub outside: f64,
+    /// Travel direction, in radians counterclockwise from east.
+    pub heading: f64,
+    /// Elevation of the way's centerline.
+    pub height: f64,
+}
+
+/// A copy of the edge's geometry, so most segments are rejected without
+/// following a pointer.
+struct Segment {
+    a: [f32; 3],
+    b: [f32; 3],
+    /// Half of the road's width.
+    half: f32,
+    edge: u32,
+    /// Meters along the edge at `a`.
+    start: f32,
+}
+
+pub(crate) struct RoadIndex {
+    segments: Vec<Segment>,
+    grid: Grid,
+    /// Meters, per edge.
+    pub lengths: Vec<f32>,
+}
+
+fn xy(p: [f32; 3]) -> DVec2 {
+    DVec2::new(p[0] as f64, p[1] as f64)
+}
+
+impl RoadIndex {
+    pub fn build(roads: &RoadGraph) -> Self {
+        let mut segments = Vec::new();
+        let mut lengths = Vec::with_capacity(roads.edges.len());
+        for (e, edge) in roads.edges.iter().enumerate() {
+            let mut start = 0.0;
+            for w in edge.points.windows(2) {
+                segments.push(Segment {
+                    a: w[0],
+                    b: w[1],
+                    half: edge.width() / 2.0,
+                    edge: e as u32,
+                    start: start as f32,
+                });
+                start += xy(w[0]).distance(xy(w[1]));
+            }
+            lengths.push(start as f32);
+        }
+        let boxes = segments.iter().map(|s| {
+            let (a, b, half) = (xy(s.a), xy(s.b), s.half as f64);
+            (a.min(b) - half, a.max(b) + half)
+        });
+        Self {
+            grid: Grid::build(CELL, boxes),
+            segments,
+            lengths,
+        }
+    }
+
+    pub fn nearest(
+        &self,
+        roads: &RoadGraph,
+        p: DVec3,
+        heading: Option<f64>,
+        reach: f64,
+        keep: impl Fn(EdgeIx, LaneKind) -> bool,
+    ) -> Option<LaneHit> {
+        let at = p.truncate();
+        let mut best: Option<(f64, LaneHit)> = None;
+        let cells = self.grid.cells(at - reach, at + reach);
+        self.grid.visit(cells, |i, _| {
+            let s = &self.segments[i as usize];
+            let (a, b, half) = (s.a, s.b, s.half as f64);
+            let margin = s.half + reach as f32 + 0.1;
+            let away =
+                |i: usize, q: f32| q < a[i].min(b[i]) - margin || q > a[i].max(b[i]) + margin;
+            if away(0, p.x as f32) || away(1, p.y as f32) {
+                return;
+            }
+            let (from, d) = (xy(a), xy(b) - xy(a));
+            let length = d.length();
+            if length < 1e-6 {
+                return;
+            }
+            let along = (at - from).dot(d) / length;
+            let on = along.clamp(0.0, length);
+            let beyond = (along - on).abs();
+            // Positive to the right, as in `RoadEdge::lane_offset`.
+            let right = -(d.perp_dot(at - from)) / length;
+            if beyond > reach || right.abs() > reach + half {
+                return;
+            }
+            let height = a[2] as f64 + (b[2] - a[2]) as f64 * on / length;
+            let climb = (height - p.z).abs();
+            if climb > LEVEL {
+                return;
+            }
+            let forward = d.y.atan2(d.x);
+            let edge = &roads.edges[s.edge as usize];
+            let mut before = -half;
+            for (n, lane) in edge.lanes.iter().enumerate() {
+                let center = before + lane.width as f64 / 2.0;
+                before += lane.width as f64;
+                if !keep(EdgeIx(s.edge), lane.kind) {
+                    continue;
+                }
+                let side = right - center;
+                let outside = ((side.abs() - lane.width as f64 / 2.0).max(0.0)).hypot(beyond);
+                if outside > reach {
+                    continue;
+                }
+                let travel = if lane.forward {
+                    forward
+                } else {
+                    angle_between(forward, std::f64::consts::PI)
+                };
+                let astray = heading.map_or(0.0, |h| {
+                    (1.0 - angle_between(h, travel).cos()) / 2.0 * WRONG_WAY
+                });
+                // The last term settles ties at shared lane edges.
+                let cost = outside + astray + climb + side.abs() * 1e-3;
+                if best.is_none_or(|b| cost < b.0) {
+                    let hit = LaneHit {
+                        edge: EdgeIx(s.edge),
+                        lane: n,
+                        dist: s.start as f64 + on,
+                        offset: if lane.forward { -side } else { side },
+                        outside,
+                        heading: travel,
+                        height,
+                    };
+                    best = Some((cost, hit));
+                }
+            }
+        });
+        best.map(|b| b.1)
+    }
+}
