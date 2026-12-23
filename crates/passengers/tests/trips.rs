@@ -392,3 +392,33 @@ fn trips_average_the_ridership_pack() {
         "{simulated} of {expected}"
     );
 }
+
+#[test]
+fn customers_alone_at_night_ask_for_the_corner() {
+    let night = |start: i32, seed| {
+        let events = Run {
+            plan: sample_plan(start),
+            ..Default::default()
+        }
+        .seed(seed)
+        .go(|_| ());
+        let asked = |e: &&Event| matches!(&e.kind, EventKind::Spoke(s) if s.question == Some(Question::LetMeOffHere));
+        let short = |e: &&Event| matches!(e.kind, EventKind::Alighted { stop: None, .. });
+        (
+            events.iter().filter(asked).count(),
+            events.iter().filter(short).count(),
+        )
+    };
+    let total = |start| {
+        (0..12).fold((0, 0), |sum, seed| {
+            let n = night(start, seed);
+            (sum.0 + n.0, sum.1 + n.1)
+        })
+    };
+    let (asked, off) = total(22 * 3600);
+    assert!(
+        asked > 0 && off >= asked,
+        "{asked} asked, and {off} got off"
+    );
+    assert_eq!(total(START), (0, 0));
+}

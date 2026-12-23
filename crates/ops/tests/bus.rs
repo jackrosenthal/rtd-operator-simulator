@@ -342,6 +342,35 @@ fn an_interline_changes_the_route_and_the_sign() {
     assert_eq!(r.broken(), [""; 0]);
 }
 
+#[test]
+fn a_hot_engine_cools_before_the_shutdown() {
+    let layover = |temperature: f32, runs: f64| {
+        let first = trip("15", "Union Station", 0.0, noon(), &NAMES);
+        let second = trip("15", "Billings", 2000.0, first.end() + 600, &NAMES);
+        let mut r = Rig::new(
+            setup(assignment(vec![first, second])),
+            StartAt::Trip { trip: 0, stop: 0 },
+        );
+        r.around.air_temperature = Some(temperature);
+        r.begin(0);
+        for s in 1..4 {
+            r.serve(0, s);
+        }
+        r.pull_up(0, 4);
+        r.open();
+        r.controls.parking_brake = true;
+        r.wait(runs);
+        r.vehicle.engine_rpm = 0.0;
+        r.wait(240.0);
+        r.begin(1);
+        r.pull_up(1, 1);
+        r.broken().contains(&"idle-shutdown")
+    };
+    let broken = [(20.0, 10.0), (20.0, 45.0), (32.0, 10.0), (32.0, 45.0)]
+        .map(|(temperature, runs)| layover(temperature, runs));
+    assert_eq!(broken, [false, true, true, false]);
+}
+
 fn relief_shift() -> Assignment {
     let t = trip("15", "Union Station", 0.0, noon(), &NAMES);
     let mut a = assignment(vec![t]);

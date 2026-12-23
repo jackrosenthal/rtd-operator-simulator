@@ -150,6 +150,8 @@ pub struct Autopilot {
     /// The stop where a customer with a mobility aid cannot board, and when the
     /// control center must have answered.
     refused: Option<(usize, f64)>,
+    /// Where a customer gets off between stops.
+    night_stop: Option<Bay>,
     late_reported: Option<usize>,
     glanced: f64,
     /// When the doors of the train closed.
@@ -186,6 +188,7 @@ impl Default for Autopilot {
             leg: None,
             needs_ramp: false,
             refused: None,
+            night_stop: None,
             late_reported: None,
             glanced: 0.0,
             shut: None,
@@ -556,6 +559,9 @@ impl Autopilot {
                     }
                 }
                 self.set_bays(sim.dist, needed.then_some(next));
+                if self.let_off(sim, left) {
+                    return;
+                }
                 self.obey(sim);
                 let signal = self.turn_signal(sim, needed.then_some(left));
                 sim.controls.blinker = signal;
@@ -749,6 +755,55 @@ impl Autopilot {
                 }
             }
         }
+    }
+
+    /// Honors a request to get off between stops.  True while the bus stands
+    /// for the customer.
+    fn let_off(&mut self, sim: &mut Sim, left: f64) -> bool {
+        const PAST: f64 = 6.0;
+        let (dist, speed) = (sim.dist, sim.speed());
+        let Some(rider) = sim.riders.off_here(PLAYER) else {
+            if self.night_stop.take().is_some() {
+                close_up(sim);
+            }
+            return false;
+        };
+        if self.night_stop.is_none() {
+            let Line::Road(course) = &sim.leg.line else {
+                return false;
+            };
+            let length = f64::from(sim.spec.length);
+            let nearest = dist + speed * speed / (2.0 * 1.2) + 10.0;
+            // The far side of an intersection is safest, and no bus stands in
+            // one.
+            let clear = |mark: f64| {
+                course
+                    .controls_ahead(dist - 40.0, left + 80.0)
+                    .iter()
+                    .all(|c| mark < c.dist - PAST || mark - length > c.exit)
+            };
+            let mark = (0..)
+                .map(|i| nearest + 4.0 * f64::from(i))
+                .take_while(|m| *m < dist + left - 60.0)
+                .find(|&m| clear(m));
+            let Some(mark) = mark else {
+                sim.talk(OperatorAction::Refuse { rider });
+                return false;
+            };
+            self.night_stop = Some(sim.bay(mark));
+        }
+        let Some(bay) = self.night_stop else {
+            return false;
+        };
+        self.goal.bays[1] = Some(bay);
+        self.goal.stop_at = Some(self.goal.stop_at.map_or(bay.dist, |s| s.min(bay.dist)));
+        let stands = speed < 0.12 && (bay.dist - dist).abs() < 2.0;
+        if stands {
+            self.goal.hold = true;
+            sim.controls.blinker = Blinker::Hazard;
+            sim.controls.doors_open[0] = true;
+        }
+        stands
     }
 
     /// Reports a customer with a mobility aid who cannot board, and waits for

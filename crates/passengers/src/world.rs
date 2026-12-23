@@ -297,6 +297,10 @@ pub(crate) struct Plan {
     pub asleep: bool,
     pub left_behind: bool,
     pub question: Option<(Question, f64)>,
+    /// Asked to get off between stops, or decided against asking.
+    pub considered: bool,
+    /// Gets off wherever the front door opens.
+    pub off_here: bool,
     pub other_route: Option<String>,
     pub starts: Option<String>,
     pub steady_after: f64,
@@ -363,6 +367,19 @@ impl World {
         self.riders
             .iter()
             .filter(move |r| matches!(r.place, Place::Aboard { vehicle: v, .. } if v == vehicle))
+    }
+
+    /// Whether `rider` travels without company, apart from small children.
+    pub fn rides_alone(&self, rider: RiderId) -> bool {
+        let with = |r: &Rider| r.leader == Some(rider) && r.person.age >= 8;
+        self.rider(rider).is_some_and(|r| r.leader.is_none()) && !self.riders.iter().any(with)
+    }
+
+    /// Someone who waits at the front door to get off between stops.
+    pub fn off_here(&self, vehicle: VehicleId) -> Option<RiderId> {
+        self.aboard(vehicle)
+            .find(|r| r.plan.off_here && r.leader.is_none())
+            .map(|r| r.id)
     }
 
     /// Riders at a stop, and those who come to the stop.
@@ -839,6 +856,8 @@ impl World {
                 asleep: false,
                 left_behind: false,
                 question: None,
+                considered: false,
+                off_here: false,
                 other_route: None,
                 starts: starts.clone(),
                 steady_after: 0.0,

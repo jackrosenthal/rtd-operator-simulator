@@ -52,6 +52,7 @@ pub fn trip(route: &str, headsign: &str, x: f64, start: ServiceTime, names: &[&s
                 announce: true,
                 connections: Vec::new(),
                 downtown: false,
+                night_stop_core: false,
                 free_running: FreeRunning::No,
             }
         })

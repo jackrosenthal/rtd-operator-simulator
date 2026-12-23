@@ -27,8 +27,9 @@ const LANE: f64 = 1.55;
 /// `Lead::id` of cones and people, who are no vehicles.
 pub const ROAD_WORK: u32 = u32::MAX;
 pub const ON_FOOT: u32 = u32::MAX - 1;
-/// Braking which riders accept when a signal turns yellow.
-const COMFORT: f64 = 1.6;
+/// Hardest braking for a yellow signal in m/s², with somebody standing, and
+/// with everybody seated.
+const COMFORT: [f64; 2] = [1.6, 3.0];
 /// Vehicles within this distance can touch the player's.
 const TOUCH: f64 = 30.0;
 
@@ -53,6 +54,8 @@ pub struct Here {
     pub speed: f64,
     pub length: f64,
     pub width: f64,
+    /// Somebody aboard has no seat.
+    pub standees: bool,
 }
 
 /// Seconds which an operator needs to hear a siren, look, and stop.
@@ -292,7 +295,8 @@ impl Street {
             };
             if let Some(aspect) = aspect {
                 let gap = here.speed * light.since;
-                let needed = here.speed * 1.0 + here.speed.powi(2) / (2.0 * COMFORT);
+                let brakes = COMFORT[usize::from(!here.standees)];
+                let needed = here.speed * 1.0 + here.speed.powi(2) / (2.0 * brakes);
                 events.push(Event::SignalEntered {
                     aspect,
                     could_stop: gap > needed,

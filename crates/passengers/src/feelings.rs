@@ -376,6 +376,7 @@ impl World {
 
     fn feel_the_ride(&mut self, i: usize, c: usize) {
         self.watch_for_stop(i, c);
+        self.ask_off_between_stops(i, c);
         let cabin = &self.cabins[c];
         let settled = self.riders[i].plan.phase == Phase::Riding;
         let destination = &cabin.plan.stops[usize::from(self.riders[i].journey.destination)];
@@ -1326,6 +1327,11 @@ impl World {
             OperatorAction::Refuse { rider } => {
                 let Some(i) = of(self, rider) else { return };
                 self.riders[i].plan.question = None;
+                for r in &mut self.riders {
+                    if r.id == rider || r.leader == Some(rider) {
+                        r.plan.off_here = false;
+                    }
+                }
                 self.feel(i, Cause::QuestionIgnored, Emotion::Frustrated, 0.25);
                 self.feel(i, Cause::QuestionIgnored, Emotion::Confused, 0.2);
             }

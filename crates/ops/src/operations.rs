@@ -35,6 +35,10 @@ use crate::tracking::{Motion, StopStatus, TrackEvent, Tracker};
 /// Time to send a required message before the rule counts, in seconds.  Game
 /// settings.
 const REPORT_GRACE: f64 = 180.0;
+/// Seconds of idling which cool an engine in weather of `HOT` °C, 85 °F, or
+/// more.
+const COOLDOWN: f64 = 30.0;
+const HOT: f32 = 29.4;
 const HELP_GRACE: f64 = 120.0;
 /// Distance which counts as leaving a place.
 const MOVED_OFF: f64 = 30.0;
@@ -88,7 +92,7 @@ enum FollowUpKind {
     NightStop {
         alone: bool,
         hours: bool,
-        downtown: bool,
+        core: bool,
         released: bool,
     },
     Emergency,
@@ -106,8 +110,6 @@ struct HoldState {
 #[derive(Clone, Debug)]
 struct Layover {
     since: f64,
-    /// When the last customer got off.
-    empty: Option<f64>,
     engine_off: Option<f64>,
     engine_on_since: Option<f64>,
     longest_idle: f64,
@@ -115,6 +117,8 @@ struct Layover {
     swept: bool,
     last_of_piece: bool,
     restricted: bool,
+    /// The engine cools down before the operator shuts the engine off.
+    hot: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -520,7 +524,12 @@ impl Operations {
                 if let Some(l) = &self.layover {
                     list.push(duty("Walk through the vehicle", l.swept));
                     if self.idle_rule() && l.restricted {
-                        list.push(duty("Shut the engine down", l.engine_off.is_some()));
+                        let text = if l.hot {
+                            "Idle 30 seconds to cool, then shut the engine down"
+                        } else {
+                            "Shut the engine down"
+                        };
+                        list.push(duty(text, l.engine_off.is_some()));
                     }
                 }
                 list.push(duty("Set the sign for the next trip", self.sign_ok()));
@@ -1054,13 +1063,15 @@ impl Operations {
                         .tag("articulated_or_regional", artic || regional),
                 ));
             } else {
+                // Whoever reaches the curb anyway steps down safely.
+                let blocked = scene.obstructed && gap.is_none_or(|g| g > 0.1524);
                 self.check(Check::new(
                     "doors_open_at_stop",
                     Facts::new()
                         .number("curb_gap", gap)
                         .number("distance_short_of_sign", short)
-                        .tag("stop_obstructed", scene.obstructed)
-                        .tag("stop_unobstructed", !scene.obstructed),
+                        .tag("stop_obstructed", blocked)
+                        .tag("stop_unobstructed", !blocked),
                 ));
             }
         }
@@ -1493,7 +1504,6 @@ impl Operations {
     fn new_layover(&self, last_of_piece: bool) -> Layover {
         Layover {
             since: self.time,
-            empty: None,
             engine_off: None,
             engine_on_since: None,
             longest_idle: 0.0,
@@ -1501,6 +1511,7 @@ impl Operations {
             swept: false,
             last_of_piece,
             restricted: true,
+            hot: false,
         }
     }
 
@@ -1531,22 +1542,22 @@ impl Operations {
         if !self.idle_rule() {
             return;
         }
-        let from = l.empty.unwrap_or(l.since);
-        let stay = at - from;
+        let stay = at - l.since;
         let idle = l
             .longest_idle
-            .max(l.engine_on_since.map_or(0.0, |t| at - t.max(from)));
+            .max(l.engine_on_since.map_or(0.0, |t| at - t.max(l.since)));
         let mut facts = Facts::new()
             .number("continuous_idle_time", idle.max(0.0))
-            .tag("idling_restricted", l.restricted);
+            .tag("idling_restricted", l.restricted)
+            .tag("hot", l.hot);
         // A bus which leaves again within the idle limit may keep running.
         if stay > 180.0 {
             facts = facts.number(
                 "time_to_engine_off",
-                l.engine_off.map_or(stay, |t| (t - from).max(0.0)),
+                l.engine_off.map_or(stay, |t| (t - l.since).max(0.0)),
             );
         } else {
-            facts = facts.number("time_to_engine_off", 0.0);
+            facts = facts.number("time_to_engine_off", if l.hot { COOLDOWN } else { 0.0 });
         }
         self.check(Check::new("layover_arrival", facts));
     }
@@ -1780,15 +1791,12 @@ impl Operations {
             l.engine_on_since = None;
             return;
         }
-        if o.cabin.aboard == 0 {
-            l.empty.get_or_insert(o.time);
-        }
         // The limits lift below 10 °F, and after 24 hours below 20 °F.
         l.restricted = o.around.air_temperature.is_none_or(|c| c >= -12.2) && !o.around.cold_spell;
+        l.hot |= o.around.air_temperature.is_some_and(|c| c >= HOT);
         if running {
             let since = *l.engine_on_since.get_or_insert(o.time);
-            let from = since.max(l.empty.unwrap_or(l.since));
-            l.longest_idle = l.longest_idle.max(o.time - from);
+            l.longest_idle = l.longest_idle.max(o.time - since.max(l.since));
         } else {
             l.engine_on_since = None;
             l.engine_off.get_or_insert(o.time);
@@ -1894,16 +1902,16 @@ impl Operations {
                 let local = self.tracker.as_ref().is_some_and(|t| {
                     t.trip.class == ServiceClass::Local && !o.around.place.freeway
                 });
-                let downtown = self
+                let core = self
                     .tracker
                     .as_ref()
-                    .and_then(|t| t.next_stop().map(|i| t.trip.stops[i].downtown))
+                    .and_then(|t| t.next_stop().map(|i| t.trip.stops[i].night_stop_core))
                     .unwrap_or(false);
                 self.follow_up(
                     FollowUpKind::NightStop {
                         alone: *alone,
                         hours: local && !(5.0..19.0).contains(&hour),
-                        downtown,
+                        core,
                         released: false,
                     },
                     90.0,
@@ -2601,16 +2609,13 @@ impl Operations {
                     Facts::new().bool("customer_released_at_next_safe_location", done),
                 ),
                 K::NightStop {
-                    alone,
-                    hours,
-                    downtown,
-                    ..
+                    alone, hours, core, ..
                 } => (
                     "night_stop_requested",
                     Facts::new()
                         .bool("night_stop_honored", done)
                         .tag("night_stop_hours", hours)
-                        .tag("outside_downtown_core", !downtown)
+                        .tag("outside_downtown_core", !core)
                         .tag("customer_alone", alone),
                 ),
                 K::Emergency => (

@@ -470,7 +470,9 @@ category = "duty"
 trigger = "layover_arrival"
 # Does not apply below 10 F, or after 24 hours below 20 F.
 require = [
-    { metric = "time_to_engine_off", op = "<=", value = 30, unit = "s", when = ["idling_restricted"] },
+    { metric = "time_to_engine_off", op = "<=", value = 30, unit = "s", when = ["idling_restricted", "not_hot"] },
+    # The guide gives the 30 seconds of cooling; the end of the range is a game tolerance.
+    { metric = "time_to_engine_off", op = "between", value = [30, 60], unit = "s", when = ["idling_restricted", "hot"] },
     { metric = "continuous_idle_time", op = "<=", value = 3, unit = "min", when = ["idling_restricted"] },
 ]
 severity = "class_c"
@@ -478,8 +480,8 @@ severity_stated = true
 basis = "rtd"
 confidence = "confirmed"
 source = "trailblazer"
-cite = "A37, 29; Rule 14"
-explanation = "Shut down within 30 seconds of arrival, and never idle more than three minutes."
+cite = "A37, 29; A43, 57; Rule 14"
+explanation = "Shut down within 30 seconds of arrival, and never idle more than three minutes.  At 85 °F or more, idle for 30 seconds first, so that the engine cools."
 
 # ------------------------------------------------------------ Stopping ----
 
@@ -704,7 +706,7 @@ basis = "rtd"
 confidence = "confirmed"
 source = "trailblazer"
 cite = "A40, 47"
-explanation = "After 7 PM, a customer riding alone may get off at any safe place, by the front door."
+explanation = "From 7 PM to 5 AM, a customer riding alone, or with small children, may get off at any safe place outside downtown, by the front door."
 
 # ------------------------------------------------------- Accessibility ----
 
@@ -958,7 +960,7 @@ basis = "rtd"
 confidence = "confirmed"
 source = "trailblazer"
 cite = "A15, Rule 16; A43, 61; A44, 72"
-explanation = "Running a red light is a severe Class B or Class A infraction, even without a crash."
+explanation = "Running a red light is a severe Class B or Class A infraction, even without a crash.  On a steady yellow light, stop unless you are already in the intersection, or unless a stop would throw standing customers."
 
 [[rule]]
 id = "block-intersection"

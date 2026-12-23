@@ -1119,6 +1119,7 @@ impl Sim {
             speed: self.player.speed(),
             length: self.player.length(&self.spec),
             width: f64::from(self.spec.width),
+            standees: self.riders.aboard(PLAYER).any(|r| r.standing.is_some()),
         };
         street.step(
             world,
@@ -1358,7 +1359,7 @@ impl Sim {
             },
             EventKind::Spoke(s) if s.question == Some(Question::LetMeOffHere) => {
                 RiderEventKind::NightStopRequest {
-                    alone: person().is_some(),
+                    alone: self.riders.rides_alone(e.rider),
                 }
             }
             _ => return None,

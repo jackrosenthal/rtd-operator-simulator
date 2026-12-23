@@ -251,6 +251,16 @@ impl ScriptedDriver {
         let top = if left > 2500.0 { 29.0 } else { 15.6 };
         let cruise = (needed as f32 * 1.15).clamp(6.0, top);
         let before = self.speed;
+        let lets_off = world.off_here(self.id).is_some();
+        if lets_off || self.door > 0.0 {
+            self.speed = (self.speed - brake * dt).max(0.0);
+            let open = lets_off && self.speed == 0.0;
+            let swing = if open { dt / 1.5 } else { -dt / 2.0 };
+            self.door = (self.door + swing).clamp(0.0, 1.0);
+            self.dist += 0.5 * (before + self.speed) * dt;
+            self.motion.longitudinal = (self.speed - before) / dt;
+            return;
+        }
         let stopping = self.speed * self.speed / (2.0 * brake);
         if left <= stopping + 0.5 && self.wanted(world, self.stop) {
             // Ends at the stop, and eases off at the last.

@@ -1,0 +1,45 @@
+# Operators Guide coverage
+
+Which procedures from sections II and III of the
+[Trailblazer Operators Guide][tbf], April 2025, the game follows.  The number is
+the article in section III.  Procedures which the game already followed before this
+comparison are not listed.
+
+A change is **done** once a scripted scene has shown the rule in play.
+
+## Corrections
+
+| Article | Guide | Game | State |
+|---|---|---|---|
+| 61, 72 | On a steady yellow light, stop unless already in the intersection | A stop which would throw standing customers is excused | Open |
+| 29, 57 | Shut the engine down within 30 seconds of arrival; at 85 °F or more, idle for 30 seconds first | Counted from arrival, instead of from the last customer off | Open |
+| 47 | Night stops from 7 PM to 5 AM for a customer alone, or with small children, outside 11th, Grant, 23rd, I-25, and Speer, never on a freeway | Customers ask, and get off by the front door | Open |
+| 7 | Luggage bays | Handled with the boarding heights | Open |
+
+## Additions, in order
+
+| Article | Procedure | State |
+|---|---|---|
+| 79 | Yield-to-bus light: full stop, doors cycled, and left signal | Open |
+| 33, 66 | Following distance, longer in rain and with standing customers | Open |
+| 16 | Wait behind a bus at a shared stop, and then pull forward | Open |
+| 2 (4B) | Second stop for a customer who is blind | Open |
+| 2 (D), 7 | Strollers folded, and stowed behind the securement area | Open |
+| 2 (4G), 74 | Service animals, pets, and message 28 for an aggressive animal | Open |
+| 8 | Bicycle retrieval: neutral, and parking brake set | Open |
+| 2 (3) | Three-hour pass with the pass-up form | Open |
+| 13 | Bus priority signals, only at the places which a source names | Open |
+| 48 | Roundabouts | Open |
+| 75 | Button hook on tight right turns | Open |
+| 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Open |
+| 73 | Horn and headlights to hold a connection | Open |
+| 9 | Biohazard, and a bus trade | Open |
+| 11 | Low air | Open |
+| 70 | Flat tire | Open |
+| 23 | Reflectors behind a disabled bus | Open |
+| 71 | Tornado | Open |
+| 1 | Witnesses, and the two accident packets | Open |
+| 27, 42 | Lost articles with a tag, and eating aboard | Open |
+| 53 | Test ticket after the pre-trip | Open |
+
+[tbf]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf

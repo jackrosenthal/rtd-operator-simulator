@@ -14,6 +14,17 @@ use serde::{Deserialize, Serialize};
 const DOWNTOWN: (f64, f64) = (39.7465, -104.9925);
 const DOWNTOWN_RADIUS: f64 = 1300.0;
 
+/// Corners of the area without night stops, counterclockwise: 11th and Speer,
+/// 11th and Grant, Grant and 23rd (Park Avenue West), I-25 and 23rd, and I-25
+/// and Speer.
+const NIGHT_STOP_CORE: [(f64, f64); 5] = [
+    (39.7337, -104.9941),
+    (39.7339, -104.9836),
+    (39.7478, -104.9836),
+    (39.7675, -104.9952),
+    (39.7553, -105.0123),
+];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ServiceClass {
     Local,
@@ -62,6 +73,8 @@ pub struct StopPlan {
     /// Public names of the other routes which serve the stop or its station.
     pub connections: Vec<String>,
     pub downtown: bool,
+    /// Inside the area where customers get off only at stops, also at night.
+    pub night_stop_core: bool,
     pub free_running: FreeRunning,
 }
 
@@ -320,6 +333,7 @@ impl<'a> Planner<'a> {
         let shape = &net.shapes[pattern.shape.ix()];
         let class = service_class(route.mode, &route.short_name);
         let center = rtd_core::geo::project(DOWNTOWN.0, DOWNTOWN.1);
+        let core = NIGHT_STOP_CORE.map(|(lat, lon)| rtd_core::geo::project(lat, lon));
         let mut stops: Vec<StopPlan> = pattern
             .stops
             .iter()
@@ -327,7 +341,12 @@ impl<'a> Planner<'a> {
             .map(|(i, s)| {
                 let stop = &net.stops[s.stop.ix()];
                 let [x, y, _] = stop.pos.map(f64::from);
-                let downtown = center.distance(DVec2::new(x, y)) < DOWNTOWN_RADIUS;
+                let at = DVec2::new(x, y);
+                let downtown = center.distance(at) < DOWNTOWN_RADIUS;
+                let night_stop_core = (0..core.len()).all(|i| {
+                    let next = core[(i + 1) % core.len()];
+                    (next - core[i]).perp_dot(at - core[i]) >= 0.0
+                });
                 let connections: Vec<String> = self.routes_at
                     [&self.day.schedule.place_of(s.stop).0]
                     .iter()
@@ -351,6 +370,7 @@ impl<'a> Planner<'a> {
                         || route.mode != Mode::Bus,
                     connections,
                     downtown,
+                    night_stop_core,
                     free_running: FreeRunning::No,
                 }
             })
@@ -474,6 +494,7 @@ mod tests {
             announce: false,
             connections: Vec::new(),
             downtown: false,
+            night_stop_core: false,
             free_running: FreeRunning::No,
         };
         let stops: Vec<StopPlan> = [0.0, 1000.0, 6000.0, 11000.0, 12000.0].map(stop).into();

@@ -1622,6 +1622,50 @@ impl World {
         }
     }
 
+    /// Asks for a night stop, between two stops far apart.  Runs once a second.
+    pub(crate) fn ask_off_between_stops(&mut self, i: usize, c: usize) {
+        // RTD publishes no count of requests, so the share is an assumption.
+        const SHARE: f32 = 0.06;
+        let cabin = &self.cabins[c];
+        let r = &self.riders[i];
+        let destination = usize::from(r.journey.destination);
+        let night = !(5.0..19.0).contains(&(self.clock / 3600.0 % 24.0));
+        if !night
+            || !cabin.bus()
+            || r.plan.considered
+            || r.plan.phase != Phase::Riding
+            || r.plan.asleep
+            || r.person.wheeled()
+            || r.person.is_child()
+            || cabin.berthed.is_some()
+            || cabin.next_stop != destination
+            || destination == 0
+            || !self.rides_alone(r.id)
+        {
+            return;
+        }
+        let stops = &cabin.plan.stops;
+        let gap = stops[destination].dist - stops[destination - 1].dist;
+        let left = stops[destination].dist - cabin.dist;
+        if gap < 300.0 || !(150.0..0.7 * gap).contains(&left) {
+            return;
+        }
+        self.riders[i].plan.considered = true;
+        if !self.roll(i, SHARE) {
+            return;
+        }
+        let id = self.riders[i].id;
+        let q = Question::LetMeOffHere;
+        self.riders[i].plan.question = Some((q, self.clock + 60.0));
+        self.ask(i, Act::AskOffHere, None, Some(q));
+        for j in 0..self.riders.len() {
+            if self.riders[j].leader == Some(id) || j == i {
+                self.riders[j].plan.off_here = true;
+                self.go_out_by(j, c, 0);
+            }
+        }
+    }
+
     fn prepare_to_leave(&mut self, i: usize, c: usize) {
         if self.riders[i].plan.strapped {
             if self.riders[i].plan.helped {
@@ -1712,7 +1756,8 @@ impl World {
         let (car, door) = (self.riders[i].plan.car, self.riders[i].plan.door);
         let destination = usize::from(self.riders[i].journey.destination);
         let cabin = &self.cabins[c];
-        let missed = self.riders[i].plan.missed && cabin.speed < 0.2;
+        let plan = &self.riders[i].plan;
+        let missed = (plan.missed || plan.off_here) && cabin.speed < 0.2;
         if !missed && cabin.berthed.is_none_or(|b| b < destination) {
             self.riders[i].plan.timer = 5.0;
             return;
@@ -1780,6 +1825,8 @@ impl World {
         let berth = cabin.berthed;
         let site = berth.map(|b| cabin.plan.stops[b].stop);
         let heading = cabin.heading(car);
+        self.riders[i].plan.off_here = false;
+        self.riders[i].plan.question = None;
         self.on_alighting(i, c);
         self.emit(
             i,
