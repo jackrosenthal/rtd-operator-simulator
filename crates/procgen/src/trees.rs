@@ -134,8 +134,8 @@ impl Species {
             },
             Ponderosa => Habit {
                 height: 18.0,
-                fork: 0.34,
-                spread: 0.19,
+                fork: 0.3,
+                spread: 0.225,
                 profile: |t| (PI * (t * 0.85 + 0.13)).sin().max(0.0).powf(0.5),
                 girth: 0.018,
                 rise: 0.08,
@@ -347,16 +347,41 @@ fn sprig(kind: Sprig) -> Image {
             }
         }
         Sprig::Tuft => {
-            let mid = Vec2::splat(n / 2.0);
-            for i in 0..24 {
-                // Sunflower spacing keeps gaps between the tufts.
-                let at = mid + turn(i as f32 * 2.4) * ((i as f32 + 0.5) / 24.0).sqrt() * n * 0.4;
-                c.stroke(mid, at, 2.6, 1.6, wood);
-                let shade = r.range(0.32, 0.72);
-                for _ in 0..64 {
-                    let d = turn(r.range(0.0, TAU));
-                    let color = gray(&mut r, shade, shade + 0.25);
-                    c.stroke(at, at + d * r.range(12.0, 25.0), 1.5, 0.8, color);
+            // Bough from the bottom center.  Long needles stand in brushes at
+            // the ends of the twigs, with sky between.
+            let root = Vec2::new(n / 2.0, n);
+            let mut ends = vec![(Vec2::new(n / 2.0, n * 0.17), Vec2::NEG_Y)];
+            c.stroke(root, ends[0].0, 5.0, 2.0, wood);
+            for i in 0..12 {
+                let t = i as f32 / 12.0;
+                let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+                let from = Vec2::new(n / 2.0, n * (0.88 - 0.68 * t));
+                let d = turn(-PI / 2.0 + side * r.range(0.7, 1.2));
+                let len = n * r.range(0.24, 0.42) * (1.0 - 0.45 * t);
+                c.stroke(from, from + d * len, 2.6, 1.3, wood);
+                ends.push((from + d * len, d));
+                for (k, turned) in [(0.75, side), (0.5, -side)] {
+                    let from = from + d * len * k;
+                    let d = turn(d.to_angle() + turned * r.range(0.7, 1.1));
+                    let to = from + d * n * r.range(0.05, 0.1);
+                    c.stroke(from, to, 1.8, 1.2, wood);
+                    ends.push((to, d));
+                }
+            }
+            for (at, d) in ends {
+                let shade = r.range(0.7, 1.0);
+                let size = r.range(0.8, 1.2);
+                for k in 0..30 {
+                    // Mostly forward, and light needles over dark ones.
+                    let e = turn(d.to_angle() + (r.unit() + r.unit() - 1.0) * 2.9);
+                    let start = at - d * r.range(0.0, 7.0);
+                    let color = if k < 14 {
+                        gray(&mut r, 0.1, 0.2)
+                    } else {
+                        gray(&mut r, 0.35 * shade, shade)
+                    };
+                    let len = r.range(11.0, 21.0) * size;
+                    c.stroke(start, start + e * len, 1.3, 0.6, color);
                 }
             }
         }
@@ -528,8 +553,8 @@ fn conifer(
     let whorls = match (spruce, coarse) {
         (true, false) => 27,
         (true, true) => 14,
-        (false, false) => 17,
-        (false, true) => 11,
+        (false, false) => 15,
+        (false, true) => 10,
     };
     let bottom = height * h.fork;
     let mut spin = 0.0f32;
@@ -537,14 +562,25 @@ fn conifer(
         let t = (w as f32 + r.range(-0.2, 0.2)).max(0.0) / whorls as f32;
         let z = bottom + (height - bottom) * t;
         let reach = (h.profile)(t) * radius;
-        let arms = if coarse { 5 } else { 7 };
+        let arms = match (spruce, coarse) {
+            (_, true) => 5,
+            (true, false) => 7,
+            (false, false) => 6,
+        };
+        let gap = (height - bottom) / whorls as f32;
         spin += 2.4;
         for k in 0..arms {
             let a = spin + (k as f32 + r.range(-0.3, 0.3)) / arms as f32 * TAU;
             let out = Vec3::new(a.cos(), a.sin(), 0.0);
-            let len = reach * r.range(0.8, 1.12) + 0.12;
+            let len = reach * r.range(0.7, 1.16) + 0.12;
+            // Old pines lose branches here and there.
+            if !spruce && t < 0.8 && r.chance(0.14) {
+                continue;
+            }
             let color = mix(foliage.colors[0], foliage.colors[1], r.unit());
-            let root = Vec3::Z * z;
+            // Boughs leave the trunk at any height, or the crown stacks up in
+            // plates.
+            let root = Vec3::Z * (z + r.range(-0.55, 0.55) * gap).min(height * 0.985);
             let tip = root + out * len + Vec3::Z * len * (h.rise + 0.45 * t * t);
             if spruce {
                 b.sky = 235;
@@ -561,13 +597,21 @@ fn conifer(
                     b.sky = 200;
                     b.tube(bark, root, tip, girth * 0.22, girth * 0.06, 3, false);
                 }
-                let puffs = if coarse { 2 } else { 3 };
-                for m in 0..puffs {
-                    let p = root.lerp(tip, 1.0 - m as f32 * 0.3);
-                    let size = height * 0.07 * r.range(0.85, 1.2) * if coarse { 1.35 } else { 1.0 };
-                    b.sky = if m == 0 { 245 } else { 170 };
-                    let n = (out * 0.7 + Vec3::Z * 0.7).normalize();
-                    puff(&mut b, leaf, color, p, n, size, r);
+                b.sky = 225;
+                let dir = (tip - root).normalize();
+                let side = Vec3::Z.cross(out);
+                let size = len.max(height * 0.055);
+                let start = root + dir * (len - size * 0.82);
+                let tilts: &[f32] = if coarse {
+                    &[0.5, -0.6]
+                } else {
+                    &[0.1, 1.1, -0.9]
+                };
+                for tilt in tilts {
+                    let tilt = tilt + r.range(-0.25, 0.25);
+                    let across = (side * tilt.cos() + Vec3::Z * tilt.sin()) * size * 0.46;
+                    let n = (out * 0.7 + Vec3::Z * 0.6 + across.normalize() * 0.35).normalize();
+                    card(&mut b, leaf, color, [start, dir * size, across], n, true);
                 }
             }
         }
@@ -840,6 +884,18 @@ fn impostor(
         .fold(Vec3::ZERO, |m, p| m.max(p.abs()));
     let span = Vec2::new(bounds.x.max(bounds.y) * 2.04, bounds.z * 1.01);
     let mut canvas = Canvas::new(SIZE[0] * 2, SIZE[1]);
+    // Paint the shade of the crown into the picture: dark by the trunk, under
+    // the boughs, and in the gaps between clumps.
+    let mut mesh = mesh.clone();
+    let clump = 9.0 / span.y;
+    for (o, p) in mesh.occlusion.iter_mut().zip(&mesh.positions) {
+        let edge = p.truncate().length() / (span.x * 0.5) + 0.35 * p.z / span.y;
+        let q = *p * clump;
+        let gap = (q.x * 1.9 + q.z).sin() + (q.y * 2.1 - q.z * 1.3).sin() + (q.z * 2.6 + q.x).sin();
+        let shade = (0.35 + 0.75 * edge).min(1.0) * (0.78 + 0.16 * gap);
+        *o = (*o as f32 * shade.clamp(0.0, 1.0)) as u8;
+    }
+    let mesh = &mesh;
     let bark = rtd_render::srgb(0x6a5b4c);
     for view in 0..2 {
         picture(
@@ -876,8 +932,7 @@ fn impostor(
         let up = Vec3::Z * span.y;
         let mut vertex = |p: Vec3, uv: Vec2| {
             let n = (p.with_z(p.z * 0.4) / span.x + Vec3::Z * 0.6).normalize();
-            // The picture leaves out the shade inside the crown.
-            let shade = rgb(0xb8b8b8);
+            let shade = rgb(0xf4f4f4);
             b.vertex(p, n, right.normalize().extend(1.0), uv, shade)
         };
         let v = [

@@ -199,7 +199,8 @@ pub fn picture<'a>(
                         }
                     };
                     let tint = mesh.colors[v[0]];
-                    let sky = 0.35 + 0.65 * mesh.occlusion[v[0]] as f32 / 255.0;
+                    let open: f32 = (0..3).map(|i| k[i] * mesh.occlusion[v[i]] as f32).sum();
+                    let sky = 0.35 + 0.65 * open / 255.0;
                     depth[at] = d;
                     color[at] = [0, 1, 2].map(|c| base[c] * decode(tint[c]) * sky);
                 }
