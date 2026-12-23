@@ -66,6 +66,12 @@ The authors of Kokoro trained the model on public domain, permissively
 licensed, and synthetic speech, including two Creative Commons Attribution
 corpora: Koniwa `tnc` (CC BY 3.0) and SIWIS (CC BY 4.0).
 
+## Vehicle lettering
+
+`assets/fonts` holds Barlow SemiBold and Barlow Condensed SemiBold, by The
+Barlow Project Authors, under the
+[SIL Open Font License](https://openfontlicense.org).
+
 ## Downloaded data
 
 Sources of the downloaded data, with their licenses.  `rtd-data fetch`

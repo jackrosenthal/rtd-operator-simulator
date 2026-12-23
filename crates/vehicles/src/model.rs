@@ -1,0 +1,349 @@
+//! Vehicle models: a hierarchy of named parts, before and after upload.
+
+use std::collections::HashMap;
+
+use glam::{Affine3A, DVec3, Quat, Vec2, Vec3};
+use rtd_passengers::Interior;
+use rtd_render::{Bounds, Image, Lod, MaterialId, MeshData, MeshHandle, Model, Uploader, kelvin};
+
+use crate::animate::{Drive, Input, Path};
+use crate::build::Builder;
+use crate::palette;
+
+/// Detail of one build pass.  The player's bus gets all four, and traffic
+/// skips `Cab`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Level {
+    Cab,
+    Near,
+    Mid,
+    Far,
+}
+
+impl Level {
+    pub const ALL: [Level; 4] = [Level::Cab, Level::Near, Level::Mid, Level::Far];
+
+    /// Share of the viewport height that the whole vehicle must cover.
+    fn screen_size(self) -> f32 {
+        match self {
+            Level::Cab => 1.1,
+            Level::Near => 0.32,
+            Level::Mid => 0.085,
+            Level::Far => 0.006,
+        }
+    }
+
+    pub fn detail(self) -> f32 {
+        match self {
+            Level::Cab => 1.0,
+            Level::Near => 0.5,
+            Level::Mid => 0.3,
+            Level::Far => 0.1,
+        }
+    }
+}
+
+/// A part that moves, lights up, or takes a separate material.
+#[derive(Clone, Debug)]
+pub struct Node {
+    pub name: String,
+    pub parent: Option<usize>,
+    /// Rest transform relative to the parent.
+    pub local: Affine3A,
+    pub meshes: Vec<(Level, MeshData)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ControlKind {
+    /// Stays where the operator leaves the control; positions from 0.
+    Switch { positions: u8 },
+    /// Springs back.
+    Button,
+    /// Turns or slides over 0..1, or -1..1 for the steering wheel.
+    Analog,
+}
+
+/// Something the operator can click.
+#[derive(Clone, Debug)]
+pub struct Control {
+    pub name: String,
+    pub label: String,
+    pub node: usize,
+    /// Clickable box in the node's space.
+    pub center: Vec3,
+    pub half: Vec3,
+    pub kind: ControlKind,
+    /// How the node moves over the control's travel, from rest.
+    pub motion: Motion,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Motion {
+    None,
+    /// Radians about an axis of the node, from the first position to the last.
+    Turn {
+        axis: Vec3,
+        from: f32,
+        to: f32,
+    },
+    /// Meters in the node's space.
+    Slide(Vec3),
+}
+
+/// Flat display whose node takes a `Shading::Screen` material.  UVs span the
+/// image.
+#[derive(Clone, Debug)]
+pub struct Screen {
+    pub name: String,
+    pub node: usize,
+    pub pixels: [u32; 2],
+    /// Width and height in meters.
+    pub size: Vec2,
+    /// LED matrix.  The image draws the dots; others are LCD panels, which
+    /// only the cab view shows.
+    pub led: bool,
+}
+
+/// Mirror glass whose node takes a `Shading::Mirror` material.  Use with
+/// `rtd_render::mirror_camera`; the glass faces the node's x axis with z up.
+#[derive(Clone, Debug)]
+pub struct Mirror {
+    pub name: String,
+    pub node: usize,
+    pub size: Vec2,
+    /// See `mirror_camera`.
+    pub curvature: f32,
+}
+
+/// Lamps switched as one.  `light` instances follow the lamp node.
+#[derive(Clone, Debug)]
+pub struct Beam {
+    pub lamp: String,
+    pub node: usize,
+    pub position: Vec3,
+    /// `None` shines in all directions.
+    pub direction: Option<Vec3>,
+    pub color: [f32; 3],
+    pub intensity: f32,
+    pub range: f32,
+    /// Half angles in radians.
+    pub cone: [f32; 2],
+}
+
+impl Beam {
+    pub fn light(&self, model: rtd_render::ModelId) -> rtd_render::Light {
+        let p = self.position.as_dvec3();
+        let l = match self.direction {
+            Some(d) => rtd_render::Light::spot(
+                p,
+                d,
+                self.color,
+                self.intensity,
+                self.range,
+                self.cone[0],
+                self.cone[1],
+            ),
+            None => rtd_render::Light::point(p, self.color, self.intensity, self.range),
+        };
+        rtd_render::Light {
+            attached: Some((model, self.node)),
+            ..l
+        }
+    }
+
+    pub fn ceiling(node: usize, position: Vec3) -> Self {
+        Self {
+            lamp: "lamp.interior".into(),
+            node,
+            position,
+            direction: Some(Vec3::NEG_Z),
+            color: kelvin(4600.0),
+            intensity: 75.0,
+            range: 5.0,
+            cone: [1.0, 1.5],
+        }
+    }
+}
+
+/// Everything about a vehicle except the GPU copies.
+#[derive(Clone, Debug, Default)]
+pub struct VehicleModel {
+    pub id: String,
+    pub nodes: Vec<Node>,
+    pub images: Vec<Image>,
+    pub controls: Vec<Control>,
+    pub screens: Vec<Screen>,
+    pub mirrors: Vec<Mirror>,
+    pub beams: Vec<Beam>,
+    pub drives: Vec<Drive>,
+    pub interior: Interior,
+    /// The operator's eye, in body coordinates.
+    pub eye: Vec3,
+    /// Width and height of the windshield's UV rectangle, in meters.
+    pub windshield: Vec2,
+    /// Wiper pivots and blades in windshield coordinates, as
+    /// `rtd_render::Wiper` wants them.
+    pub wipers: Vec<WiperSpec>,
+    /// Size of the shell, for placing art.
+    pub length: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct WiperSpec {
+    pub node: usize,
+    pub pivot: Vec2,
+    pub blade: [f32; 2],
+    /// Blade angles when parked and at the end of the stroke,
+    /// counterclockwise from the glass's x axis.
+    pub sweep: [f32; 2],
+}
+
+impl VehicleModel {
+    pub fn find(&self, name: &str) -> Option<usize> {
+        self.nodes.iter().position(|n| n.name == name)
+    }
+
+    /// Adds a node, or returns the one an earlier pass added.
+    pub fn node(&mut self, name: &str, parent: Option<usize>, local: Affine3A) -> usize {
+        if let Some(i) = self.find(name) {
+            return i;
+        }
+        assert!(parent.is_none_or(|p| p < self.nodes.len()));
+        self.nodes.push(Node {
+            name: name.into(),
+            parent,
+            local,
+            meshes: Vec::new(),
+        });
+        self.nodes.len() - 1
+    }
+
+    pub fn drive(&mut self, node: usize, input: Input, path: Path) {
+        self.drives.push(Drive { node, input, path });
+    }
+
+    /// Gives `node` a mesh at `level`.
+    pub fn mesh(&mut self, node: usize, level: Level, f: impl FnOnce(&mut Builder)) {
+        let mut b = Builder::new(level.detail());
+        f(&mut b);
+        if !b.mesh.is_empty() {
+            self.nodes[node].meshes.push((level, tidy(b.mesh)));
+        }
+    }
+
+    /// Adds to the mesh of `node` at `level`.
+    pub fn extend(&mut self, node: usize, level: Level, mesh: MeshData) {
+        let meshes = &mut self.nodes[node].meshes;
+        match meshes.iter_mut().find(|(l, _)| *l == level) {
+            Some((_, m)) => {
+                m.append(&mesh, Affine3A::IDENTITY);
+                *m = tidy(std::mem::take(m));
+            }
+            None => meshes.push((level, tidy(mesh))),
+        }
+    }
+
+    /// Rest transform of a node in body coordinates.
+    pub fn rest(&self, node: usize) -> Affine3A {
+        let n = &self.nodes[node];
+        match n.parent {
+            Some(p) => self.rest(p) * n.local,
+            None => n.local,
+        }
+    }
+
+    pub fn bounds(&self) -> Bounds {
+        self.nodes
+            .iter()
+            .enumerate()
+            .flat_map(|(i, n)| {
+                let xf = self.rest(i);
+                n.meshes.first().map(|(_, m)| {
+                    let pts: Vec<Vec3> = m
+                        .positions
+                        .iter()
+                        .map(|&p| xf.transform_point3(p))
+                        .collect();
+                    Bounds::from_points(&pts)
+                })
+            })
+            .fold(Bounds::EMPTY, Bounds::union)
+    }
+
+    /// Triangles drawn at `level`.  Parts without that level are not drawn.
+    pub fn triangles(&self, level: Level) -> usize {
+        self.nodes
+            .iter()
+            .flat_map(|n| &n.meshes)
+            .filter(|(l, _)| *l == level)
+            .map(|(_, m)| m.indices.len() / 3)
+            .sum()
+    }
+
+    /// Uploads meshes, sharing `materials` from [`palette::register`].
+    pub fn upload(&self, up: &Uploader, materials: &[MaterialId]) -> Model {
+        let radius = self.bounds().radius().max(0.1);
+        let mut out = Model::default();
+        for n in &self.nodes {
+            let mesh = (!n.meshes.is_empty()).then(|| upload_node(n, radius, up, materials));
+            out.node(n.name.clone(), n.parent, n.local, mesh);
+        }
+        out
+    }
+
+    /// Uploads the images and materials that only this vehicle type uses.
+    pub fn materials(&self, up: &Uploader) -> Vec<MaterialId> {
+        palette::register(up, &self.images)
+    }
+
+    /// Camera at the operator's eye for a vehicle at `position`.
+    pub fn eye_position(&self, position: DVec3, orientation: Quat) -> DVec3 {
+        position + (orientation * self.eye).as_dvec3()
+    }
+}
+
+fn upload_node(n: &Node, radius: f32, up: &Uploader, materials: &[MaterialId]) -> MeshHandle {
+    // Parts switch detail together with the whole vehicle, although each is
+    // measured by a smaller sphere.
+    let all = n
+        .meshes
+        .iter()
+        .fold(Bounds::EMPTY, |b, (_, m)| b.union(m.bounds()));
+    let share = (all.radius() / radius).max(1e-4);
+    let lods: Vec<Lod> = n
+        .meshes
+        .iter()
+        .map(|(level, m)| {
+            let mut mesh = m.clone();
+            for s in &mut mesh.sections {
+                s.material = materials[s.material.0 as usize];
+            }
+            Lod {
+                mesh,
+                screen_size: level.screen_size() * share,
+            }
+        })
+        .collect();
+    up.upload_lods(&lods)
+}
+
+/// Merges sections that share a material.
+fn tidy(mut m: MeshData) -> MeshData {
+    let mut groups: Vec<(MaterialId, Vec<u32>)> = Vec::new();
+    let mut at: HashMap<MaterialId, usize> = HashMap::new();
+    for s in &m.sections {
+        let i = *at.entry(s.material).or_insert_with(|| {
+            groups.push((s.material, Vec::new()));
+            groups.len() - 1
+        });
+        groups[i]
+            .1
+            .extend_from_slice(&m.indices[s.indices.start as usize..s.indices.end as usize]);
+    }
+    m.indices.clear();
+    m.sections.clear();
+    for (id, idx) in groups {
+        m.triangles(id, &idx);
+    }
+    m
+}

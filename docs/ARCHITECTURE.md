@@ -41,6 +41,35 @@ Simulation uses `f64` positions.  The renderer draws relative to the camera:
 each mesh instance carries an `f64` translation, which is reduced to `f32`
 after subtracting the camera position.
 
+## Vehicle models
+
+`rtd-vehicles` builds each vehicle in code, as a `VehicleModel`: a tree of
+named nodes, each with a mesh for up to four levels of detail, plus the
+controls, displays, mirrors, lights, and `rtd_passengers::Interior` that go
+with the geometry.
+
+- **Building**: a `Region` is a flat outline with holes, and a `Patch` maps
+  the outline onto a curved surface.  A `Builder` joins the two into panels
+  (`sheet`), edges and gaskets (`bead`), and round parts (`lathe`, `tube`).
+  The same function runs once for each `Level`, and leaves out what `detail`
+  does not justify.
+- **Animation**: a `Drive` binds a node to an input, such as a door's opening
+  or the articulation angle, through a `Path`.  `Animator::update` turns a
+  `VehicleState`, `Controls`, and `Signals` into a `Pose`.
+- **Names**: `hub.N.left` steers and `wheel.N.left` spins, by axle.
+  `door.N.a` and `door.N.b` are the leaves of door N in the spec.  `lamp.*`
+  nodes light up, `needle.*` nodes are gauge needles, `mirror.*` and
+  `wiper.*` are what they say, and `sign.*` nodes are displays.
+- **Cab**: a `cab::Panel` lists gauges, switches, knobs, and telltales, and
+  gives the artwork, geometry, and `Control`s together.  `pick` finds the
+  control under the pointer, `operate` moves a control, and
+  `control_position` reads one back.
+- **Scene**: `Placed` adds a vehicle to a `Scene`, with images for the
+  displays and views for the mirrors.
+
+`cargo run --release -p rtd-vehicles --example buses -- <vehicle>` renders a
+bus from several sides.
+
 ## Time
 
 `ServiceTime` counts seconds since the service day began, and passes 24:00:00

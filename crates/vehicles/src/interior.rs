@@ -1,0 +1,1386 @@
+//! Furnishings: seats, poles, walls, ceilings, floors, and signs.
+
+use std::collections::HashMap;
+use std::f32::consts::{FRAC_PI_2, PI};
+use std::sync::LazyLock;
+
+use glam::{Affine3A, Quat, Vec2, Vec3};
+use rtd_passengers::{Interior, Seat, SeatKind};
+use rtd_render::Image;
+
+use crate::build::{Builder, fillet, rim};
+use crate::canvas::{Align, Art, Atlas, Face, Uv};
+use crate::palette::{Mat, texture_scale};
+use crate::parts::{shift, turn_z, v2, v3};
+use crate::patch::{Flat, Patch};
+use crate::region::{Region, rounded_rect};
+
+pub const STAINLESS: u32 = 0xe6e4de;
+const FITTING: u32 = 0x7d8184;
+pub const YELLOW: u32 = 0xe9b61c;
+
+/// Upholstered panel: a frame's x-y plane, bulging along z.
+struct Pad {
+    frame: Flat,
+    half: Vec2,
+    bulge: f32,
+    /// Height of a cylindrical curl toward +y, e.g., the waterfall front of
+    /// a cushion.
+    curl: f32,
+}
+
+impl Pad {
+    fn height(&self, p: Vec2) -> f32 {
+        let q = (p / self.half).clamp(Vec2::NEG_ONE, Vec2::ONE);
+        let dome = (1.0 - q.x.powi(4)) * (1.0 - q.y.powi(4));
+        self.bulge * dome - self.curl * (q.y - 0.55).max(0.0).powi(2) * 5.0
+    }
+}
+
+impl Patch for Pad {
+    fn at(&self, p: Vec2) -> Vec3 {
+        self.frame.0.transform_point3(p.extend(self.height(p)))
+    }
+
+    fn normal(&self, p: Vec2) -> Vec3 {
+        let e = 2e-3;
+        let dx = self.at(p + Vec2::X * e) - self.at(p - Vec2::X * e);
+        let dy = self.at(p + Vec2::Y * e) - self.at(p - Vec2::Y * e);
+        dx.cross(dy).normalize()
+    }
+
+    fn knots(&self, _: Vec2, _: Vec2) -> [Vec<f32>; 2] {
+        let k = |h: f32| [-0.85, -0.6, 0.0, 0.6, 0.85].map(|t| t * h).to_vec();
+        [k(self.half.x), k(self.half.y)]
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeatStyle {
+    /// Upholstered insert in a gray molded shell, on the 6000s and 6300s.
+    Molded,
+    /// Insert in a stainless shell and tube frame.
+    Stainless,
+    /// Reclining high-back coach seat.
+    Coach,
+    /// Flat vinyl pad on a van's bench.
+    Van,
+    /// Hard plastic shell with a small insert.
+    Plastic,
+}
+
+/// One seat to place.  `Interior` gets the matching [`Seat`].
+#[derive(Clone, Copy, Debug)]
+pub struct Place {
+    pub seat: Seat,
+    pub style: SeatStyle,
+    /// Tube loop above the seat back.
+    pub loop_grip: bool,
+    /// Folded up, as when a wheelchair rides.
+    pub width: f32,
+}
+
+/// Collects seats for the geometry and for `Interior` alike.
+#[derive(Default)]
+pub struct Seating {
+    pub places: Vec<Place>,
+}
+
+impl Seating {
+    #[allow(clippy::too_many_arguments)]
+    /// Two seats side by side facing forward (or to the rear when `back`), the
+    /// first beside the window.
+    pub fn pair(
+        &mut self,
+        s: f32,
+        side: f32,
+        floor: f32,
+        wall: f32,
+        style: SeatStyle,
+        kind: SeatKind,
+        back: bool,
+    ) {
+        let w = 0.445;
+        let at = self.places.len() as u16;
+        for k in 0..2u16 {
+            self.places.push(Place {
+                seat: Seat {
+                    pos: v3(-s, side * (wall - w * (k as f32 + 0.5) - 0.02), floor),
+                    facing: if back { PI } else { 0.0 },
+                    kind,
+                    window: k == 0,
+                    beside: Some(at + 1 - k),
+                },
+                style,
+                loop_grip: true,
+                width: w,
+            });
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    /// `n` seats along a side wall, facing the aisle, from `s` to the rear.
+    pub fn bench(
+        &mut self,
+        s: f32,
+        n: u32,
+        side: f32,
+        floor: f32,
+        wall: f32,
+        style: SeatStyle,
+        kind: SeatKind,
+    ) {
+        for k in 0..n {
+            self.places.push(Place {
+                seat: Seat {
+                    pos: v3(-(s + 0.46 * (k as f32 + 0.5)), side * (wall - 0.31), floor),
+                    facing: -side * FRAC_PI_2,
+                    kind,
+                    window: false,
+                    beside: None,
+                },
+                style,
+                loop_grip: false,
+                width: 0.445,
+            });
+        }
+    }
+
+    /// Row across the rear, facing forward.
+    pub fn rear_row(&mut self, s: f32, n: u32, floor: f32, wall: f32, style: SeatStyle) {
+        let w = wall * 2.0 / n as f32;
+        for k in 0..n {
+            self.places.push(Place {
+                seat: Seat {
+                    pos: v3(-s, wall - w * (k as f32 + 0.5), floor),
+                    facing: 0.0,
+                    kind: SeatKind::Regular,
+                    window: k == 0 || k == n - 1,
+                    beside: None,
+                },
+                style,
+                loop_grip: false,
+                width: w.min(0.46),
+            });
+        }
+    }
+
+    pub fn fill(&self, out: &mut Interior) {
+        out.seats = self.places.iter().map(|p| p.seat).collect();
+    }
+
+    pub fn build(&self, b: &mut Builder) {
+        for (i, p) in self.places.iter().enumerate() {
+            let xf = Affine3A::from_translation(p.seat.pos) * turn_z(p.seat.facing);
+            if b.detail < 0.35 {
+                b.within(xf, |b| seat_block(b, p));
+                continue;
+            }
+            // Seats outnumber everything else, so spend less on each.
+            let detail = b.detail;
+            b.detail = if detail < 0.6 { 0.3 } else { detail };
+            b.within(xf, |b| match p.style {
+                SeatStyle::Coach => coach_seat(b, i, p.width),
+                SeatStyle::Van => van_seat(b, i, p.width),
+                _ => hopper_seat(b, i, p),
+            });
+            b.detail = detail;
+        }
+    }
+}
+
+/// Moves the last vertices' UVs, so that neighbors do not repeat a pattern.
+fn vary(b: &mut Builder, start: usize, seed: usize) {
+    let k = texture_scale(Mat::Fabric);
+    let d = v2(seed as f32 * 0.377, seed as f32 * 0.213) * k;
+    for uv in &mut b.mesh.uvs[start..] {
+        *uv += d;
+    }
+}
+
+/// Stand-in for a seat seen through a window.
+fn seat_block(b: &mut Builder, p: &Place) {
+    let h = p.width * 0.48;
+    let top = if p.style == SeatStyle::Coach {
+        1.12
+    } else {
+        0.92
+    };
+    b.set(Mat::Fabric, 0xffffff);
+    b.block(v3(-0.20, -h, 0.36), v3(0.22, h, 0.45), 0.0);
+    b.block(v3(-0.27, -h, 0.42), v3(-0.19, h, top), 0.0);
+}
+
+fn hopper_seat(b: &mut Builder, seed: usize, p: &Place) {
+    let w = p.width;
+    let h = w * 0.5;
+    let (shell_mat, shell) = match p.style {
+        SeatStyle::Stainless => (Mat::Steel, 0xd2d0ca),
+        SeatStyle::Plastic => (Mat::Satin, 0x2c4f86),
+        _ => (Mat::Satin, 0x85898c),
+    };
+    let segs = b.segs(5, 2);
+    // Cushion: local x is the seat's left, and local y the front.
+    let tilt = Quat::from_rotation_y(-0.07);
+    let seat = Affine3A::from_rotation_translation(tilt, v3(0.0, 0.0, 0.435));
+    b.within(seat, |b| {
+        let frame = Flat::new(Vec3::ZERO, Vec3::NEG_Y, Vec3::X);
+        let d = v2(h, 0.215);
+        let pan = Region::polygon(rounded_rect(-d, d, [0.05, 0.05, 0.13, 0.13], segs));
+        let top = Pad {
+            frame,
+            half: d,
+            bulge: 0.012,
+            curl: 0.03,
+        };
+        b.set(shell_mat, shell);
+        b.sheet(&top, &pan, 0.0, rim(0.004, 0.03));
+        let under = Flat::new(v3(0.0, 0.0, -0.022), Vec3::Y, Vec3::X);
+        b.sheet(&under, &mirror_x(&pan), 0.0, rim(0.0, 0.0));
+        let e = d - Vec2::splat(0.018);
+        let pad = Region::polygon(rounded_rect(-e, e, [0.04, 0.04, 0.115, 0.115], segs));
+        b.set(Mat::Fabric, 0xffffff);
+        let start = b.mesh.uvs.len();
+        b.sheet(&top, &pad, 0.016, rim(0.008, 0.016));
+        vary(b, start, seed);
+    });
+    // Back: narrower at the shoulders.
+    let lean =
+        Affine3A::from_rotation_translation(Quat::from_rotation_y(-0.20), v3(-0.20, 0.0, 0.43));
+    b.within(lean, |b| {
+        let frame = Flat::new(Vec3::ZERO, Vec3::Y, Vec3::Z);
+        let shape = |k: f32| {
+            let (a, t) = (h - k, 0.52 - k);
+            let pts = [
+                v3(-a, 0.02 + k, 0.0),
+                v3(-a, 0.27, 0.0),
+                v3(-a * 0.74, t, 0.0),
+                v3(a * 0.74, t, 0.0),
+                v3(a, 0.27, 0.0),
+                v3(a, 0.02 + k, 0.0),
+            ];
+            // Rounds all corners by closing the loop at the bottom's middle.
+            let mut ring = vec![v3(0.0, 0.02 + k, 0.0)];
+            ring.extend(pts);
+            ring.push(v3(0.0, 0.02 + k, 0.0));
+            let mut c: Vec<Vec2> = fillet(&ring, 0.07, segs)
+                .into_iter()
+                .map(|p| p.truncate())
+                .collect();
+            c.pop();
+            Region::polygon(c.into_iter().rev())
+        };
+        let front = Pad {
+            frame,
+            half: v2(h, 0.27),
+            bulge: 0.0,
+            curl: 0.0,
+        };
+        let up = shift(0.0, 0.0, 0.26);
+        b.within(up, |b| {
+            let drop =
+                |r: Region| Region::polygon(r.shapes[0][0].iter().map(|p| *p - v2(0.0, 0.26)));
+            b.set(shell_mat, shell);
+            let outer = drop(shape(0.0));
+            b.sheet(&front, &outer, 0.006, rim(0.004, 0.02));
+            let back = Pad {
+                frame: Flat::new(v3(-0.014, 0.0, 0.0), Vec3::NEG_Y, Vec3::Z),
+                half: v2(h, 0.27),
+                bulge: -0.010,
+                curl: 0.0,
+            };
+            b.sheet(&back, &mirror_x(&outer), 0.0, rim(0.0, 0.0));
+            let pad = Pad {
+                bulge: 0.014,
+                ..front
+            };
+            b.set(Mat::Fabric, 0xffffff);
+            let start = b.mesh.uvs.len();
+            b.sheet(&pad, &drop(shape(0.018)), 0.018, rim(0.008, 0.016));
+            vary(b, start, seed + 31);
+        });
+        if p.loop_grip {
+            b.set(Mat::Steel, STAINLESS);
+            let y = h - 0.012;
+            let path = fillet(
+                &[
+                    v3(-0.018, -y, 0.02),
+                    v3(-0.022, -y, 0.34),
+                    v3(-0.030, -y * 0.80, 0.625),
+                    v3(-0.030, y * 0.80, 0.625),
+                    v3(-0.022, y, 0.34),
+                    v3(-0.018, y, 0.02),
+                ],
+                0.075,
+                5,
+            );
+            b.tube(&path, 0.0125, 10);
+        }
+    });
+    // Arm below the shell.
+    b.set(Mat::Steel, 0xb9b7b0);
+    b.block(
+        v3(-0.20, -h * 0.55, 0.365),
+        v3(0.15, -h * 0.40, 0.412),
+        0.004,
+    );
+    b.block(v3(-0.20, h * 0.40, 0.365), v3(0.15, h * 0.55, 0.412), 0.004);
+}
+
+fn mirror_x(r: &Region) -> Region {
+    Region::polygon(r.shapes[0][0].iter().map(|p| v2(-p.x, p.y)))
+}
+
+fn coach_seat(b: &mut Builder, seed: usize, w: f32) {
+    let h = w * 0.5;
+    let segs = b.segs(4, 1);
+    let frame = Flat::new(v3(0.0, 0.0, 0.41), Vec3::NEG_Y, Vec3::X);
+    let d = v2(h - 0.005, 0.23);
+    let pan = Region::rounded(-d, d, 0.05, segs);
+    b.set(Mat::Fabric, 0xffffff);
+    let start = b.mesh.uvs.len();
+    b.sheet(
+        &Pad {
+            frame,
+            half: d,
+            bulge: 0.03,
+            curl: 0.05,
+        },
+        &pan,
+        0.04,
+        rim(0.02, 0.12),
+    );
+    vary(b, start, seed);
+    let lean =
+        Affine3A::from_rotation_translation(Quat::from_rotation_y(-0.24), v3(-0.23, 0.0, 0.40));
+    b.within(lean, |b| {
+        let half = v2(h - 0.005, 0.38);
+        let front = Pad {
+            frame: Flat::new(v3(0.0, 0.0, 0.38), Vec3::Y, Vec3::Z),
+            half,
+            bulge: 0.028,
+            curl: 0.0,
+        };
+        let shape = Region::polygon(rounded_rect(-half, half, [0.03, 0.03, 0.09, 0.09], segs));
+        let start = b.mesh.uvs.len();
+        b.set(Mat::Fabric, 0xffffff);
+        b.sheet(&front, &shape, 0.045, rim(0.018, 0.05));
+        vary(b, start, seed + 17);
+        // Head rest in dark vinyl, and the hard shell behind.
+        b.set(Mat::Satin, 0x24262b);
+        let rest = Region::rounded(v2(-h * 0.80, 0.17), v2(h * 0.80, 0.345), 0.05, segs);
+        b.sheet(&front, &rest, 0.062, rim(0.012, 0.03));
+        b.set(Mat::Satin, 0x3b3e44);
+        let back = Pad {
+            frame: Flat::new(v3(-0.05, 0.0, 0.38), Vec3::NEG_Y, Vec3::Z),
+            half,
+            bulge: 0.012,
+            curl: 0.0,
+        };
+        b.sheet(&back, &shape, 0.0, rim(0.012, 0.06));
+        if b.detail > 0.35 {
+            // Handle on the aisle shoulder, and a magazine net.
+            b.set(Mat::Matte, 0x17181a);
+            b.tube(
+                &fillet(
+                    &[
+                        v3(-0.03, -h * 0.75, 0.74),
+                        v3(-0.05, -h * 0.75, 0.80),
+                        v3(-0.05, -h * 0.25, 0.80),
+                        v3(-0.03, -h * 0.25, 0.74),
+                    ],
+                    0.03,
+                    4,
+                ),
+                0.011,
+                8,
+            );
+            b.block(v3(-0.072, -h * 0.8, 0.12), v3(-0.055, h * 0.8, 0.34), 0.008);
+        }
+    });
+    if b.detail > 0.35 {
+        b.set(Mat::Satin, 0x2a2c30);
+        for y in [-h + 0.012, h - 0.012] {
+            b.block(
+                v3(-0.20, y - 0.016, 0.60),
+                v3(0.12, y + 0.016, 0.645),
+                0.014,
+            );
+        }
+        b.set(Mat::Matte, 0x3a3c3f);
+        b.block(v3(-0.16, -0.03, 0.0), v3(-0.08, 0.03, 0.36), 0.01);
+        b.block(v3(-0.20, -h * 0.9, 0.30), v3(0.18, h * 0.9, 0.38), 0.01);
+    }
+}
+
+fn van_seat(b: &mut Builder, seed: usize, w: f32) {
+    let h = w * 0.5;
+    let segs = b.segs(4, 1);
+    for (lean, z, half, hide) in [
+        (-FRAC_PI_2, 0.40, v2(h - 0.004, 0.21), 0x3c4a63),
+        (-0.18, 0.46, v2(h - 0.004, 0.31), 0x3c4a63),
+    ] {
+        let xf =
+            Affine3A::from_rotation_translation(Quat::from_rotation_y(lean), v3(-0.21, 0.0, z));
+        b.within(xf, |b| {
+            let front = Pad {
+                frame: Flat::new(v3(0.0, 0.0, half.y), Vec3::Y, Vec3::Z),
+                half,
+                bulge: 0.02,
+                curl: 0.0,
+            };
+            let shape = Region::rounded(-half, half, 0.05, segs);
+            let start = b.mesh.uvs.len();
+            b.set(Mat::Fabric, hide);
+            b.sheet(&front, &shape, 0.05, rim(0.015, 0.10));
+            vary(b, start, seed);
+            b.set(Mat::Matte, 0x4a4d52);
+            b.sheet(
+                &Flat::new(v3(-0.05, 0.0, half.y), Vec3::NEG_Y, Vec3::Z),
+                &shape,
+                0.0,
+                rim(0.0, 0.0),
+            );
+        });
+    }
+    if b.detail > 0.35 {
+        b.set(Mat::Matte, 0x2a2b2d);
+        b.block(v3(-0.16, -0.025, 0.0), v3(0.12, 0.025, 0.33), 0.008);
+    }
+}
+
+/// Foot and post that carry a pair of transverse seats at the aisle.
+pub fn seat_foot(b: &mut Builder, at: Vec3, height: f32) {
+    b.within(Affine3A::from_translation(at), |b| {
+        b.set(Mat::Steel, 0xa8a69f);
+        b.tube(&[v3(0.0, 0.0, 0.03), v3(-0.03, 0.0, height)], 0.024, 10);
+        b.set(Mat::Alloy, 0xb0aea8);
+        b.block(v3(-0.13, -0.035, 0.0), v3(0.13, 0.035, 0.034), 0.014);
+    });
+}
+
+/// Vertical or bent grab pole.
+pub fn pole(b: &mut Builder, points: &[Vec3], bend: f32) {
+    b.set(Mat::Steel, STAINLESS);
+    let path = if points.len() > 2 {
+        fillet(points, bend, 5)
+    } else {
+        points.to_vec()
+    };
+    b.tube(&path, 0.0175, 12);
+}
+
+/// Gray sleeve that joins a pole to a rail, a loop, or the ceiling.
+pub fn fitting(b: &mut Builder, a: Vec3, c: Vec3, radius: f32) {
+    if b.detail < 0.35 {
+        return;
+    }
+    b.set(Mat::Satin, FITTING);
+    let h = a.distance(c);
+    b.lathe(
+        a,
+        c - a,
+        &[
+            (0.0, 0.0),
+            (radius * 0.86, 0.0),
+            (radius, 0.006),
+            (radius, h - 0.012),
+            (radius * 0.8, h),
+            (0.0, h),
+        ],
+        12,
+    );
+}
+
+/// Loop strap below a rail at `at`.
+pub fn strap(b: &mut Builder, at: Vec3) {
+    if b.detail < 0.35 {
+        return;
+    }
+    b.within(Affine3A::from_translation(at), |b| {
+        b.set(Mat::Matte, 0x1d1e20);
+        b.block(v3(-0.013, -0.019, -0.15), v3(0.013, 0.019, 0.022), 0.004);
+        let path = fillet(
+            &[
+                v3(0.0, 0.0, -0.14),
+                v3(-0.055, 0.0, -0.24),
+                v3(0.055, 0.0, -0.24),
+                v3(0.0, 0.0, -0.14),
+            ],
+            0.02,
+            4,
+        );
+        b.tube(&path, 0.009, 8);
+    });
+}
+
+/// Yellow stop-request cord, sagging between brackets.
+pub fn cord(b: &mut Builder, points: &[Vec3]) {
+    if b.detail < 0.35 {
+        return;
+    }
+    for w in points.windows(2) {
+        let path: Vec<Vec3> = (0..=6)
+            .map(|i| {
+                let t = i as f32 / 6.0;
+                w[0].lerp(w[1], t) - Vec3::Z * (0.028 * 4.0 * t * (1.0 - t))
+            })
+            .collect();
+        b.set(Mat::Satin, 0xf2c81e);
+        b.tube(&path, 0.0035, 6);
+    }
+    b.set(Mat::Satin, 0x26272a);
+    for &p in points {
+        b.block(p - Vec3::splat(0.011), p + Vec3::splat(0.011), 0.003);
+    }
+}
+
+/// Raised panel hung between two poles.
+pub fn stub_wall(b: &mut Builder, min: Vec3, max: Vec3, color: u32) {
+    b.set(Mat::Satin, color);
+    b.block(min, max, 0.004);
+    b.set(Mat::Steel, STAINLESS);
+    let along_x = max.x - min.x > max.y - min.y;
+    let c = (min + max) * 0.5;
+    let ends = if along_x {
+        [v3(min.x, c.y, 0.0), v3(max.x, c.y, 0.0)]
+    } else {
+        [v3(c.x, min.y, 0.0), v3(c.x, max.y, 0.0)]
+    };
+    for z in [min.z, max.z] {
+        b.tube(&[ends[0].with_z(z), ends[1].with_z(z)], 0.0145, 10);
+    }
+}
+
+/// Wheelchair barrier: padded gray panel with belts, in the y-z plane, facing
+/// +x.  The origin is the floor below the center.
+pub fn wheelchair_barrier(b: &mut Builder, side: f32) {
+    let f = Flat::new(v3(0.012, 0.0, 0.0), Vec3::Y, Vec3::Z);
+    let shape = Region::polygon(rounded_rect(
+        v2(-0.42, 0.36),
+        v2(0.42, 1.0),
+        if side > 0.0 {
+            [0.14, 0.03, 0.03, 0.06]
+        } else {
+            [0.03, 0.14, 0.06, 0.03]
+        },
+        b.segs(6, 2),
+    ));
+    b.set(Mat::Satin, 0x7b7f82);
+    b.sheet(&f, &shape, 0.0, rim(0.012, 0.03));
+    let back = Flat::new(v3(-0.02, 0.0, 0.0), Vec3::NEG_Y, Vec3::Z);
+    b.sheet(&back, &mirror_x(&shape), 0.0, rim(0.006, 0.02));
+    if b.detail < 0.35 {
+        return;
+    }
+    let inner = side * -0.26;
+    b.set(Mat::Steel, 0xb4b2ab);
+    for y in [-0.24, 0.24] {
+        b.block(v3(-0.035, y - 0.03, 0.03), v3(0.005, y + 0.03, 0.40), 0.006);
+        b.set(Mat::Alloy, 0xa9a7a0);
+        b.block(v3(-0.14, y - 0.035, 0.0), v3(0.10, y + 0.035, 0.034), 0.014);
+        b.set(Mat::Steel, 0xb4b2ab);
+    }
+    // Recessed handle, belts over the hooks, and the lap belt.
+    b.set(Mat::Chrome, 0xd8d8d8);
+    b.sheet(
+        &f,
+        &Region::rounded(v2(inner - 0.075, 0.78), v2(inner + 0.075, 0.91), 0.012, 3),
+        0.004,
+        rim(0.002, 0.004),
+    );
+    b.set(Mat::Matte, 0x1a1a1c);
+    b.sheet(
+        &f,
+        &Region::rect(v2(inner - 0.055, 0.80), v2(inner + 0.02, 0.89)),
+        0.0055,
+        rim(0.0, 0.0),
+    );
+    for k in [0.0, 0.07] {
+        let y = side * 0.03 + k;
+        b.set(Mat::Matte, 0x1a1a1c);
+        b.tube(
+            &fillet(
+                &[
+                    v3(-0.02, y, 0.99),
+                    v3(0.0, y, 1.025),
+                    v3(0.03, y, 1.0),
+                    v3(0.03, y, 0.94),
+                ],
+                0.015,
+                3,
+            ),
+            0.007,
+            8,
+        );
+        b.set(Mat::Matte, 0xb3252a);
+        ribbon(
+            b,
+            v3(0.03, y, 0.95),
+            v3(0.035, y + if k > 0.0 { 0.10 } else { -0.12 }, 0.38),
+            0.045,
+        );
+    }
+    b.set(Mat::Matte, 0x18181a);
+    ribbon(
+        b,
+        v3(0.02, inner, 0.66),
+        v3(0.04, inner + 0.06 * side, 0.33),
+        0.045,
+    );
+    b.set(Mat::Steel, 0xc4c2bc);
+    b.block(
+        v3(0.0, inner - 0.05, 0.27),
+        v3(0.10, inner + 0.05, 0.36),
+        0.01,
+    );
+}
+
+/// Belt webbing between two points, facing +x.
+fn ribbon(b: &mut Builder, a: Vec3, c: Vec3, width: f32) {
+    let d = (c - a).normalize();
+    let side = Vec3::X.cross(d).normalize() * width * 0.5;
+    let n = 0.0012 * Vec3::X;
+    b.quad([a - side + n, c - side + n, c + side + n, a + side + n]);
+    b.quad([a + side - n, c + side - n, c - side - n, a - side - n]);
+}
+
+/// Black molded cover over a front wheel, from `s0` to `s1`, against the wall
+/// at `wall`, `deep` toward the aisle.
+pub fn wheel_box(
+    b: &mut Builder,
+    side: f32,
+    s: [f32; 2],
+    z: [f32; 2],
+    wall: f32,
+    deep: f32,
+    color: u32,
+) {
+    let (y0, y1) = (side * wall, side * (wall - deep));
+    b.set(Mat::Satin, color);
+    b.block(
+        v3(-s[1], y0.min(y1), z[0]),
+        v3(-s[0], y0.max(y1), z[1]),
+        0.05,
+    );
+    b.set(Mat::Steel, 0xb9b7b0);
+    let y = y1 - side * 0.002;
+    b.block(
+        v3(-s[1] + 0.03, y.min(y - side * 0.004), z[0]),
+        v3(-s[0] - 0.03, y.max(y - side * 0.004), z[0] + 0.13),
+        0.0,
+    );
+}
+
+/// Floor covering.  `z` is the top.
+pub fn floor(b: &mut Builder, region: &Region, z: f32, color: u32) {
+    b.set(Mat::Floor, color);
+    let f = Flat::new(v3(0.0, 0.0, z), Vec3::X, Vec3::Y);
+    b.sheet(&f, region, 0.0, rim(0.0, 0.0));
+}
+
+/// Riser and nosing at `s`, between `y` limits, rising toward the rear.
+pub fn step(b: &mut Builder, s: f32, y: [f32; 2], z: [f32; 2], label: bool) {
+    b.set(Mat::Floor, 0x8f9496);
+    let q = |y: f32, z: f32| v3(-s, y, z);
+    b.quad([q(y[0], z[0]), q(y[1], z[0]), q(y[1], z[1]), q(y[0], z[1])]);
+    b.set(Mat::Matte, YELLOW);
+    b.block(
+        v3(-s - 0.045, y[0], z[1] - 0.035),
+        v3(-s + 0.006, y[1], z[1] + 0.003),
+        0.003,
+    );
+    if label && b.detail > 0.35 {
+        let c = (y[0] + y[1]) * 0.5;
+        sign(
+            b,
+            "step",
+            v3(-s + 0.002, c, (z[0] + z[1]) * 0.5 - 0.012),
+            Vec3::X,
+            v2((y[1] - y[0]).min(0.55) * 0.92, 0.075),
+        );
+    }
+}
+
+/// Black louvered return-air grille, facing +x.
+pub fn louvers(b: &mut Builder, center: Vec3, size: Vec2) {
+    let h = size * 0.5;
+    b.within(Affine3A::from_translation(center), |b| {
+        b.set(Mat::Matte, 0x0d0d0e);
+        let f = Flat::new(Vec3::ZERO, Vec3::Y, Vec3::Z);
+        let outer = Region::rounded(-h, h, 0.02, 2);
+        b.sheet(&f, &outer, 0.0, rim(0.0, 0.0));
+        b.set(Mat::Satin, 0x1f2022);
+        let hole = Region::rect(-h + Vec2::splat(0.03), h - Vec2::splat(0.03));
+        b.sheet(&f, &outer.minus(&hole), 0.022, rim(0.003, 0.022));
+        if b.detail > 0.35 {
+            let n = ((size.y - 0.08) / 0.028) as i32;
+            for i in 0..n {
+                let z = -h.y + 0.045 + 0.028 * i as f32;
+                for (y0, y1) in [
+                    (-h.x + 0.03, -h.x * 0.34),
+                    (-h.x * 0.32, h.x * 0.32),
+                    (h.x * 0.34, h.x - 0.03),
+                ] {
+                    b.quad([
+                        v3(0.018, y0, z),
+                        v3(0.018, y1, z),
+                        v3(0.004, y1, z + 0.02),
+                        v3(0.004, y0, z + 0.02),
+                    ]);
+                }
+            }
+        }
+    });
+}
+
+/// Red handle that releases an emergency window, on the wall side `side`.
+pub fn window_release(b: &mut Builder, at: Vec3, side: f32) {
+    if b.detail < 0.6 {
+        return;
+    }
+    b.set(Mat::Satin, 0xc4242a);
+    let y = |d: f32| at.y - side * d;
+    b.block(
+        v3(at.x - 0.014, y(0.0).min(y(0.02)), at.z - 0.09),
+        v3(at.x + 0.014, y(0.0).max(y(0.02)), at.z + 0.09),
+        0.006,
+    );
+    b.block(
+        v3(at.x - 0.02, y(0.0).min(y(0.034)), at.z + 0.05),
+        v3(at.x + 0.02, y(0.0).max(y(0.034)), at.z + 0.09),
+        0.008,
+    );
+}
+
+/// Sign from the shared atlas, centered on `at` and facing `normal`.
+pub fn sign(b: &mut Builder, name: &str, at: Vec3, normal: Vec3, size: Vec2) {
+    let Some(&(uv, _)) = SIGNS.1.get(name) else {
+        panic!("no sign named {name}");
+    };
+    let up = if normal.z.abs() > 0.9 {
+        Vec3::X
+    } else {
+        Vec3::Z
+    };
+    // Seen from the front, right is `up x normal`.
+    let right = up.cross(normal).normalize() * size.x * 0.5;
+    let up = normal.cross(right).normalize() * size.y * 0.5;
+    b.set(Mat::Sign, 0xffffff);
+    let o = at + normal * 0.0015;
+    b.picture(
+        [
+            o - right - up,
+            o + right - up,
+            o + right + up,
+            o - right + up,
+        ],
+        uv,
+    );
+}
+
+/// Sign bent onto a surface given by `at`, over 0..1 in both directions from
+/// the lower-left corner.
+pub fn bent_sign(b: &mut Builder, name: &str, rows: u32, at: impl Fn(f32, f32) -> Vec3) {
+    let [a, c] = SIGNS.1[name].0;
+    b.set(Mat::Sign, 0xffffff);
+    let n = rows as usize;
+    let grid: Vec<Vec<Vec3>> = (0..=n)
+        .map(|i| {
+            let v = i as f32 / n as f32;
+            vec![at(0.0, v), at(1.0, v)]
+        })
+        .collect();
+    b.grid(&grid, |i, j| {
+        v2(
+            a.x + (c.x - a.x) * j as f32,
+            c.y + (a.y - c.y) * i as f32 / n as f32,
+        )
+    });
+}
+
+/// Size in meters of a sign in the atlas.
+pub fn sign_size(name: &str) -> Vec2 {
+    SIGNS.1[name].1
+}
+
+pub const ADS: [&str; 6] = [
+    "ad.museum",
+    "ad.library",
+    "ad.credit",
+    "ad.orchard",
+    "ad.coat",
+    "ad.jobs",
+];
+
+/// Sweeps the cross-section `(y, z)` between two values of x.  The visible
+/// side is toward `eye`, a point `(y, z)` inside the vehicle.
+pub fn extrude(b: &mut Builder, section: &[Vec2], x: [f32; 2], eye: Vec2) {
+    let n = section.len();
+    let across = |i: usize| {
+        let d = section[(i + 1).min(n - 1)] - section[i.saturating_sub(1)];
+        v2(-d.y, d.x).normalize()
+    };
+    let flip = across(n / 2).dot(eye - section[n / 2]) < 0.0;
+    let steps = (((x[1] - x[0]).abs() / 1.5).ceil() * b.detail).max(1.0) as u32;
+    let base = b.mesh.positions.len() as u32;
+    let mut run = 0.0;
+    for i in 0..n {
+        if i > 0 {
+            run += section[i].distance(section[i - 1]);
+        }
+        let m = if flip { -across(i) } else { across(i) };
+        for k in 0..=steps {
+            let at = x[0] + (x[1] - x[0]) * k as f32 / steps as f32;
+            b.vertex(
+                v3(at, section[i].x, section[i].y),
+                v3(0.0, m.x, m.y),
+                v2(at, run),
+            );
+        }
+    }
+    let w = steps + 1;
+    let mut idx = Vec::new();
+    // The section's direction crossed with +x points along `across`.
+    let same = (x[1] > x[0]) != flip;
+    for i in 0..n as u32 - 1 {
+        for k in 0..steps {
+            let a = base + i * w + k;
+            let (c, d) = (a + 1, a + w);
+            if same {
+                idx.extend([a, d + 1, d, a, c, d + 1]);
+            } else {
+                idx.extend([a, d, d + 1, a, d + 1, c]);
+            }
+        }
+    }
+    b.faces(&idx);
+}
+
+/// Ceiling of a transit bus: light strips above the windows, coves that hold
+/// advertisements, and a flat center.
+#[derive(Clone, Copy, Debug)]
+pub struct Ceiling {
+    /// Body x of the front and rear ends.
+    pub x: [f32; 2],
+    /// Top of the side walls.
+    pub wall: Vec2,
+    /// Inner edge of the light strip.
+    pub light: Vec2,
+    /// Inner edge of the cove.
+    pub cove: Vec2,
+    pub top: f32,
+}
+
+impl Ceiling {
+    fn cove_at(&self, t: f32) -> Vec2 {
+        let (a, c) = (self.light, self.cove);
+        let bend = v2(a.x - (a.x - c.x) * 0.35, c.y - 0.01);
+        let u = 1.0 - t;
+        a * u * u + bend * 2.0 * t * u + c * t * t
+    }
+
+    pub fn build(&self, b: &mut Builder, ads: usize) {
+        let eye = v2(0.0, 1.4);
+        for side in [1.0f32, -1.0] {
+            let f = |p: Vec2| v2(p.x * side, p.y);
+            let e = v2(eye.x, eye.y);
+            b.set(Mat::Satin, 0xeeeeea);
+            let lip = self.wall.lerp(self.light, 0.22);
+            extrude(b, &[f(self.wall), f(lip)], self.x, e);
+            let cove: Vec<Vec2> = (0..=5).map(|i| f(self.cove_at(i as f32 / 5.0))).collect();
+            extrude(b, &cove, self.x, e);
+            extrude(b, &[f(self.cove), v2(0.0, self.top)], self.x, e);
+            if b.detail < 0.6 {
+                continue;
+            }
+            // Seams of the panels, and advertisements in every other panel.
+            let count = ((self.x[0] - self.x[1]).abs() / 1.18) as usize;
+            for i in 0..count {
+                let x0 = self.x[0] - 0.1 - 1.18 * i as f32;
+                if x0 - 1.05 < self.x[1] {
+                    break;
+                }
+                if (i + usize::from(side > 0.0)) % 3 == 2 {
+                    continue;
+                }
+                let name = ADS[(i * 2 + ads + usize::from(side > 0.0) * 3) % ADS.len()];
+                bent_sign(b, name, 5, |u, v| {
+                    let p = self.cove_at(0.08 + 0.84 * v);
+                    let inward = v2(-0.35, -0.94) * 0.003;
+                    let along = if side > 0.0 { 1.0 - u } else { u };
+                    v3(
+                        x0 - 1.05 * (1.0 - along),
+                        (p.x + inward.x) * side,
+                        p.y + inward.y,
+                    )
+                });
+                b.set(Mat::Satin, 0xcfd0cc);
+                for x in [x0 + 0.012, x0 - 1.062] {
+                    let strip: Vec<Vec2> = (0..=5)
+                        .map(|i| f(self.cove_at(i as f32 / 5.0) + v2(-0.3, -0.95) * 0.004))
+                        .collect();
+                    extrude(b, &strip, [x + 0.007, x - 0.007], e);
+                }
+            }
+        }
+    }
+
+    /// Diffusers of the light strips.
+    pub fn lights(&self, b: &mut Builder) {
+        for side in [1.0f32, -1.0] {
+            let f = |p: Vec2| v2(p.x * side, p.y);
+            let lip = self.wall.lerp(self.light, 0.22);
+            let mid = lip.lerp(self.light, 0.5) + v2(-0.008, -0.016);
+            extrude(b, &[f(lip), f(mid), f(self.light)], self.x, v2(0.0, 1.4));
+        }
+    }
+}
+
+/// Overhead rail along the aisle, hung from the ceiling.
+pub fn overhead_rail(b: &mut Builder, x: [f32; 2], y: f32, z: f32, ceiling: f32) {
+    let end = y * 1.25;
+    pole(
+        b,
+        &[
+            v3(x[0], end, ceiling),
+            v3(x[0] - 0.06, y, z),
+            v3(x[1] + 0.06, y, z),
+            v3(x[1], end, ceiling),
+        ],
+        0.12,
+    );
+    let n = ((x[0] - x[1]) / 1.6).round().max(1.0) as i32;
+    for i in 1..n {
+        let at = x[0] + (x[1] - x[0]) * i as f32 / n as f32;
+        b.set(Mat::Steel, STAINLESS);
+        b.tube(&[v3(at, y, z), v3(at, y * 1.12, ceiling)], 0.011, 8);
+        fitting(b, v3(at - 0.035, y, z), v3(at + 0.035, y, z), 0.026);
+    }
+}
+
+type Signs = (Image, HashMap<&'static str, (Uv, Vec2)>);
+
+static SIGNS: LazyLock<Signs> = LazyLock::new(draw_signs);
+
+pub fn sign_image() -> Image {
+    SIGNS.0.clone()
+}
+
+fn draw_signs() -> Signs {
+    let mut atlas = Atlas::new(1024, 0xffb0b0b0);
+    let mut map = HashMap::new();
+    let mut add = |name: &'static str, w: f32, h: f32, scale: f32, f: &dyn Fn(&mut Art)| {
+        let uv = atlas.draw(v2(w, h), scale, |a| f(a));
+        map.insert(name, (uv, v2(w, h)));
+    };
+    let two = |a: &mut Art, bg: u32, top: (&str, u32), low: (&str, u32)| {
+        a.fill(bg);
+        let s = a.size;
+        a.label(
+            v2(s.x * 0.5, s.y * 0.30),
+            s.x * 0.92,
+            s.y * 0.30,
+            top.1,
+            top.0,
+        );
+        a.label(
+            v2(s.x * 0.5, s.y * 0.72),
+            s.x * 0.92,
+            s.y * 0.26,
+            low.1,
+            low.0,
+        );
+    };
+    add("step", 0.5, 0.075, 520.0, &|a| {
+        two(
+            a,
+            0xb0242a,
+            ("WATCH  YOUR  STEP", 0xf4d23c),
+            ("PISE  CON  CUIDADO", 0xf4d23c),
+        )
+    });
+    add("extra_space", 0.62, 0.115, 420.0, &|a| {
+        a.fill(0xa81f2b);
+        a.label(v2(0.31, 0.038), 0.58, 0.036, 0xffffff, "EXTRA SPACE AREA");
+        a.label(v2(0.31, 0.083), 0.50, 0.032, 0xf3cf3a, "Espacio adicional");
+    });
+    let upright = |a: &mut Art, text: &str| {
+        a.fill(0xc0262c);
+        let n = text.len() as f32;
+        let p = a.size.y / (n + 0.6);
+        for (i, c) in text.chars().enumerate() {
+            let y = p * (i as f32 + 1.1);
+            a.text(
+                Face::Regular,
+                v2(a.size.x * 0.5, y),
+                Align::Center,
+                p * 0.66,
+                0xffffff,
+                &c.to_string(),
+            );
+        }
+    };
+    add("pole_en", 0.045, 0.60, 520.0, &|a| {
+        upright(a, "WATCH YOUR STEP")
+    });
+    add("pole_es", 0.045, 0.60, 520.0, &|a| {
+        upright(a, "PISE CON CUIDADO")
+    });
+    add("door_caution", 0.05, 0.42, 480.0, &|a| {
+        a.fill(0xf0c81e);
+        let text = "CAUTION/CUIDADO";
+        let p = a.size.y / 15.6;
+        for (i, c) in text.chars().enumerate() {
+            a.text(
+                Face::Regular,
+                v2(0.025, p * (i as f32 + 1.1)),
+                Align::Center,
+                p * 0.62,
+                0x141414,
+                &c.to_string(),
+            );
+        }
+    });
+    add("no_lean", 0.10, 0.22, 520.0, &|a| {
+        a.fill(0xf4f4f0);
+        for y in [0.055, 0.155] {
+            a.circle(v2(0.05, y), 0.040, 0xc8242a);
+            a.circle(v2(0.05, y), 0.032, 0xf4f4f0);
+            a.rect(v2(0.043, y - 0.022), v2(0.057, y + 0.024), 0x202020);
+            a.line(
+                &[v2(0.024, y - 0.026), v2(0.076, y + 0.026)],
+                0.007,
+                0xc8242a,
+            );
+        }
+    });
+    add("priority", 0.42, 0.15, 480.0, &|a| {
+        a.fill(0x1f5fae);
+        a.label(v2(0.21, 0.040), 0.38, 0.026, 0xffffff, "PRIORITY SEATING");
+        a.label(
+            v2(0.21, 0.078),
+            0.38,
+            0.015,
+            0xffffff,
+            "Please offer these seats to seniors",
+        );
+        a.label(
+            v2(0.21, 0.100),
+            0.38,
+            0.015,
+            0xffffff,
+            "and riders with disabilities",
+        );
+        a.label(
+            v2(0.21, 0.126),
+            0.38,
+            0.013,
+            0xdce8f8,
+            "Asientos prioritarios",
+        );
+    });
+    add("wheelchair", 0.10, 0.10, 620.0, &|a| {
+        a.fill(0x1f5fae);
+        let w = 0xffffff;
+        a.circle(v2(0.044, 0.018), 0.008, w);
+        a.line(
+            &[
+                v2(0.046, 0.028),
+                v2(0.048, 0.056),
+                v2(0.068, 0.056),
+                v2(0.078, 0.080),
+                v2(0.086, 0.077),
+            ],
+            0.007,
+            w,
+        );
+        a.line(&[v2(0.047, 0.040), v2(0.064, 0.041)], 0.006, w);
+        let arc: Vec<Vec2> = (0..=18)
+            .map(|i| v2(0.047, 0.066) + Vec2::from_angle(-1.9 - i as f32 * 0.23) * 0.021)
+            .collect();
+        a.line(&arc, 0.006, w);
+    });
+    add("instructions", 0.20, 0.18, 620.0, &|a| {
+        a.fill(0xf4f4f1);
+        a.outline(
+            &[
+                v2(0.004, 0.004),
+                v2(0.196, 0.004),
+                v2(0.196, 0.176),
+                v2(0.004, 0.176),
+            ],
+            0.004,
+            0xb8262c,
+        );
+        a.label(
+            v2(0.10, 0.018),
+            0.17,
+            0.010,
+            0x1b1b1b,
+            "WHEELCHAIR SECUREMENT",
+        );
+        for i in 0..6 {
+            let (x, y) = (
+                0.016 + 0.060 * (i % 3) as f32,
+                0.034 + 0.050 * (i / 3) as f32,
+            );
+            a.rect(v2(x, y), v2(x + 0.05, y + 0.042), 0xd9dcdf);
+            a.circle(v2(x + 0.022, y + 0.028), 0.010, 0x3a4048);
+            a.circle(v2(x + 0.022, y + 0.028), 0.007, 0xd9dcdf);
+            a.line(
+                &[
+                    v2(x + 0.016, y + 0.008),
+                    v2(x + 0.018, y + 0.022),
+                    v2(x + 0.034, y + 0.022),
+                    v2(x + 0.040, y + 0.036),
+                ],
+                0.003,
+                0x3a4048,
+            );
+        }
+        for i in 0..5 {
+            let y = 0.140 + 0.007 * i as f32;
+            a.rect(
+                v2(0.016, y),
+                v2(0.18 - 0.02 * (i % 3) as f32, y + 0.003),
+                0x8b8f94,
+            );
+        }
+    });
+    add("press_signal", 0.115, 0.05, 620.0, &|a| {
+        a.fill(0xedbb1f);
+        a.label(v2(0.058, 0.013), 0.10, 0.008, 0x151515, "PRESS TO SIGNAL");
+        a.label(
+            v2(0.058, 0.038),
+            0.10,
+            0.008,
+            0x151515,
+            "OPRIMA PARA SEÑALAR",
+        );
+        a.circle(v2(0.058, 0.026), 0.007, 0x1f5fae);
+    });
+    add("video", 0.24, 0.10, 480.0, &|a| {
+        a.fill(0xf0b61e);
+        a.label(
+            v2(0.12, 0.030),
+            0.22,
+            0.016,
+            0x151515,
+            "THIS BUS IS EQUIPPED",
+        );
+        a.label(
+            v2(0.12, 0.055),
+            0.22,
+            0.016,
+            0x151515,
+            "WITH VIDEO AND AUDIO",
+        );
+        a.label(v2(0.12, 0.080), 0.22, 0.016, 0x151515, "RECORDING DEVICES");
+    });
+    add("safety", 0.20, 0.10, 480.0, &|a| {
+        a.fill(0x9ccc3c);
+        a.label(v2(0.10, 0.030), 0.18, 0.015, 0x14300c, "FOR YOUR SAFETY");
+        a.label(v2(0.10, 0.055), 0.18, 0.015, 0x14300c, "USE HANDRAILS");
+        a.label(v2(0.10, 0.080), 0.18, 0.015, 0x14300c, "AT ALL TIMES");
+    });
+    add("security", 0.24, 0.10, 480.0, &|a| {
+        a.fill(0xf4f4f1);
+        a.rect(Vec2::ZERO, v2(0.24, 0.030), 0xb4242a);
+        a.label(
+            v2(0.12, 0.015),
+            0.22,
+            0.014,
+            0xffffff,
+            "SEE SOMETHING?  SAY SOMETHING.",
+        );
+        for i in 0..4 {
+            let y = 0.042 + 0.013 * i as f32;
+            a.rect(
+                v2(0.02, y),
+                v2(0.21 - 0.03 * (i % 2) as f32, y + 0.005),
+                0x84888c,
+            );
+        }
+    });
+    add("notice", 0.216, 0.28, 420.0, &|a| {
+        a.fill(0xf6f6f3);
+        a.rect(v2(0.0, 0.0), v2(0.216, 0.045), 0x1c3f7c);
+        a.label(v2(0.108, 0.022), 0.19, 0.017, 0xffffff, "RIDER NOTICE");
+        for i in 0..14 {
+            let y = 0.062 + 0.0145 * i as f32;
+            if i % 5 == 4 {
+                continue;
+            }
+            a.rect(
+                v2(0.018, y),
+                v2(0.195 - 0.021 * (i % 3) as f32, y + 0.005),
+                0x7f848a,
+            );
+        }
+    });
+    add("fares", 0.216, 0.28, 420.0, &|a| {
+        a.fill(0xf6f6f3);
+        a.rect(v2(0.0, 0.0), v2(0.216, 0.045), 0xb4242a);
+        a.label(v2(0.108, 0.022), 0.19, 0.017, 0xffffff, "FARES / TARIFAS");
+        for (i, (k, v)) in [
+            ("3-Hour Pass", "$2.75"),
+            ("Day Pass", "$5.50"),
+            ("Discount", "$1.35"),
+            ("Monthly", "$88"),
+            ("Airport Day", "$10"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let y = 0.080 + 0.040 * i as f32;
+            a.text(
+                Face::Condensed,
+                v2(0.015, y),
+                Align::Left,
+                0.014,
+                0x1c1c1e,
+                k,
+            );
+            a.text(
+                Face::Condensed,
+                v2(0.200, y),
+                Align::Right,
+                0.016,
+                0xb4242a,
+                v,
+            );
+            a.rect(v2(0.015, y + 0.010), v2(0.200, y + 0.0115), 0xc9ccd0);
+        }
+    });
+    add("exit", 0.20, 0.05, 480.0, &|a| {
+        a.fill(0xc4242a);
+        a.label(v2(0.10, 0.025), 0.18, 0.024, 0xffffff, "EMERGENCY EXIT");
+    });
+    add("touch_here", 0.09, 0.30, 480.0, &|a| {
+        a.fill(0xf0c81e);
+        a.label(v2(0.045, 0.04), 0.08, 0.018, 0x141414, "TOUCH");
+        a.label(v2(0.045, 0.07), 0.08, 0.018, 0x141414, "HERE");
+        a.label(v2(0.045, 0.10), 0.08, 0.018, 0x141414, "TO OPEN");
+        a.polygon(
+            &[
+                v2(0.045, 0.27),
+                v2(0.015, 0.20),
+                v2(0.034, 0.20),
+                v2(0.034, 0.14),
+                v2(0.056, 0.14),
+                v2(0.056, 0.20),
+                v2(0.075, 0.20),
+            ],
+            0x141414,
+        );
+    });
+    // Invented advertisers.
+    let ad = |a: &mut Art, bg: u32, fg: u32, accent: u32, head: &str, body: &str, foot: &str| {
+        a.fill(bg);
+        let s = a.size;
+        a.polygon(
+            &[
+                v2(s.x * 0.70, 0.0),
+                v2(s.x, 0.0),
+                v2(s.x, s.y),
+                v2(s.x * 0.58, s.y),
+            ],
+            accent,
+        );
+        a.circle(v2(s.x * 0.82, s.y * 0.5), s.y * 0.30, bg);
+        a.circle(v2(s.x * 0.82, s.y * 0.5), s.y * 0.22, fg);
+        a.text(
+            Face::Regular,
+            v2(0.04, s.y * 0.40),
+            Align::Left,
+            s.y * 0.20,
+            fg,
+            head,
+        );
+        a.text(
+            Face::Condensed,
+            v2(0.04, s.y * 0.66),
+            Align::Left,
+            s.y * 0.13,
+            fg,
+            body,
+        );
+        a.text(
+            Face::Condensed,
+            v2(0.04, s.y * 0.88),
+            Align::Left,
+            s.y * 0.09,
+            fg,
+            foot,
+        );
+    };
+    let k = 330.0;
+    add("ad.museum", 1.05, 0.28, k, &|a| {
+        ad(
+            a,
+            0x17324d,
+            0xf7efe0,
+            0xe0763a,
+            "Night at the Museum of Clouds",
+            "Free after five, the first Friday of each month",
+            "museumofclouds.example",
+        )
+    });
+    add("ad.library", 1.05, 0.28, k, &|a| {
+        ad(
+            a,
+            0xf2ead8,
+            0x26433a,
+            0x4f9a83,
+            "Your library card rides too.",
+            "Audiobooks for every stop",
+            "Ask at any branch",
+        )
+    });
+    add("ad.credit", 1.05, 0.28, k, &|a| {
+        ad(
+            a,
+            0x0f6f63,
+            0xffffff,
+            0xf2c14b,
+            "Switchback Credit Union",
+            "Checking that climbs with you",
+            "Federally imaginary, locally owned",
+        )
+    });
+    add("ad.orchard", 1.05, 0.28, k, &|a| {
+        ad(
+            a,
+            0xfaf3e6,
+            0x7c1f2b,
+            0xd9483b,
+            "Palisade in a jar",
+            "Hollow Creek peach preserves",
+            "At a grocer near this bus",
+        )
+    });
+    add("ad.coat", 1.05, 0.28, k, &|a| {
+        ad(
+            a,
+            0x2b2540,
+            0xf2e9ff,
+            0x7b5cc4,
+            "Got a spare coat?",
+            "Drop off at any transit station in December",
+            "Front Range Coat Drive",
+        )
+    });
+    add("ad.jobs", 1.05, 0.28, k, &|a| {
+        ad(
+            a,
+            0xb4242a,
+            0xffffff,
+            0xf4f0e8,
+            "Drive with us.",
+            "Paid training.  Real mountains.",
+            "Ask your operator",
+        )
+    });
+    (atlas.image(), map)
+}

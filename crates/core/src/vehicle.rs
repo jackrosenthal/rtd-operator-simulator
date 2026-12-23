@@ -199,7 +199,7 @@ pub struct Controls {
 }
 
 /// Simulated state of a bus, or of one car in a train.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct VehicleState {
     /// Body origin: the ground point below the center of the front bumper, at
     /// tire contact or top of rail, when the suspension sits at ride height.

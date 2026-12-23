@@ -1,0 +1,421 @@
+//! Materials shared by every vehicle.  Most take their color from the vertex
+//! tint, so a whole vehicle needs only a few.
+
+use glam::Vec2;
+use rtd_render::{GlassRain, Image, Material, Shading, Uploader, srgb};
+
+use crate::canvas::{Atlas, image_of};
+
+/// Index into the palette.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u32)]
+pub enum Mat {
+    /// Clearcoated body paint.
+    Paint,
+    /// Smooth molded plastic, powder coat, and laminate.
+    Satin,
+    /// Textured plastic and dull paint.
+    Matte,
+    Rubber,
+    /// Brushed stainless steel.
+    Steel,
+    Chrome,
+    /// Machined aluminum.
+    Alloy,
+    /// Tinted passenger window.
+    Glass,
+    Windshield,
+    /// Shade band at the top of the windshield.
+    ShadeBand,
+    /// Clear partitions and gauge lenses.
+    Clear,
+    /// Ribbed lens over a lamp.
+    Lens,
+    /// Seat fabric, with UVs in meters.
+    Fabric,
+    /// Speckled vinyl floor, with UVs in meters.
+    Floor,
+    /// Pebbled aluminum lower wall panels, with UVs in meters.
+    Panel,
+    /// Cab labels and gauge faces, lit by the panel lamps.
+    Dash,
+    /// Interior signs and advertisements.
+    Sign,
+    LampWhite,
+    LampHeadlight,
+    LampAmber,
+    LampRed,
+    LampGreen,
+    LampBlue,
+    /// Ceiling light diffuser.
+    LampCeiling,
+    /// Replaced per instance by a display, mirror, or paint.
+    Slot,
+}
+
+pub const COUNT: usize = Mat::Slot as usize + 1;
+
+/// Sides of the repeating textures, in meters.
+const FABRIC: f32 = 0.42;
+const FLOOR: f32 = 0.6;
+
+pub const IMAGE_FABRIC: usize = 0;
+pub const IMAGE_FLOOR: usize = 1;
+pub const IMAGE_PANEL: usize = 2;
+pub const IMAGE_DASH: usize = 3;
+pub const IMAGE_DASH_GLOW: usize = 4;
+pub const IMAGE_SIGNS: usize = 5;
+
+/// A material whose maps are indices into the model's images.
+#[derive(Clone, Debug)]
+pub struct Entry {
+    pub material: Material,
+    pub color_map: Option<usize>,
+    pub emissive_map: Option<usize>,
+}
+
+fn plain(rough: f32, metal: f32) -> Material {
+    Material {
+        metallic: metal,
+        ..Material::plain([1.0; 3], rough)
+    }
+}
+
+fn glass(color: u32, opacity: f32, rain: GlassRain) -> Material {
+    Material {
+        shading: Shading::Glass { opacity, rain },
+        double_sided: true,
+        ..Material::plain(srgb(color), 0.03)
+    }
+}
+
+fn lamp(color: [f32; 3]) -> Material {
+    Material {
+        emissive: color,
+        weathered: false,
+        ..plain(0.25, 0.0)
+    }
+}
+
+pub fn entries() -> Vec<Entry> {
+    use Mat::*;
+    let all = [
+        Paint,
+        Satin,
+        Matte,
+        Rubber,
+        Steel,
+        Chrome,
+        Alloy,
+        Glass,
+        Windshield,
+        ShadeBand,
+        Clear,
+        Lens,
+        Fabric,
+        Floor,
+        Panel,
+        Dash,
+        Sign,
+        LampWhite,
+        LampHeadlight,
+        LampAmber,
+        LampRed,
+        LampGreen,
+        LampBlue,
+        LampCeiling,
+        Slot,
+    ];
+    all.iter()
+        .enumerate()
+        .map(|(i, &m)| {
+            assert_eq!(i, m as usize);
+            let mut e = Entry {
+                material: plain(0.6, 0.0),
+                color_map: None,
+                emissive_map: None,
+            };
+            let inside = |m: Material| Material {
+                weathered: false,
+                ..m
+            };
+            e.material = match m {
+                Paint => Material {
+                    shading: Shading::CarPaint { flake: 0.0 },
+                    grime: 0.18,
+                    ..plain(0.42, 0.0)
+                },
+                Satin => plain(0.42, 0.0),
+                Matte => plain(0.78, 0.0),
+                Rubber => Material {
+                    grime: 0.3,
+                    ..plain(0.9, 0.0)
+                },
+                Steel => inside(Material {
+                    color: [0.62, 0.61, 0.59],
+                    ..plain(0.33, 1.0)
+                }),
+                Chrome => Material {
+                    color: [0.75; 3],
+                    ..plain(0.08, 1.0)
+                },
+                Alloy => Material {
+                    color: [0.6, 0.6, 0.61],
+                    grime: 0.25,
+                    ..plain(0.32, 1.0)
+                },
+                Glass => glass(0x1b211f, 0.52, GlassRain::Drops),
+                Windshield => glass(0x9fb0a8, 0.08, GlassRain::Windshield),
+                ShadeBand => glass(0x0d4a8c, 0.72, GlassRain::Windshield),
+                Clear => inside(glass(0xc8d2d2, 0.06, GlassRain::None)),
+                Lens => glass(0xf4f4f0, 0.12, GlassRain::None),
+                Fabric => {
+                    e.color_map = Some(IMAGE_FABRIC);
+                    inside(Material {
+                        shading: Shading::Cloth { sheen: 0.35 },
+                        ..plain(0.95, 0.0)
+                    })
+                }
+                Floor => {
+                    e.color_map = Some(IMAGE_FLOOR);
+                    inside(plain(0.62, 0.0))
+                }
+                Panel => {
+                    e.color_map = Some(IMAGE_PANEL);
+                    inside(plain(0.5, 0.15))
+                }
+                Dash => {
+                    e.color_map = Some(IMAGE_DASH);
+                    e.emissive_map = Some(IMAGE_DASH_GLOW);
+                    inside(Material {
+                        emissive: [6.0; 3],
+                        ..plain(0.6, 0.0)
+                    })
+                }
+                Sign => {
+                    e.color_map = Some(IMAGE_SIGNS);
+                    inside(plain(0.45, 0.0))
+                }
+                LampWhite => lamp([9000.0, 8600.0, 7600.0]),
+                LampHeadlight => lamp([90_000.0, 86_000.0, 76_000.0]),
+                LampAmber => lamp([9000.0, 3300.0, 150.0]),
+                LampRed => lamp([6000.0, 130.0, 60.0]),
+                LampGreen => lamp([60.0, 2400.0, 320.0]),
+                LampBlue => lamp([60.0, 260.0, 3000.0]),
+                LampCeiling => inside(lamp([2100.0, 2050.0, 1900.0])),
+                Slot => plain(0.2, 0.0),
+            };
+            e
+        })
+        .collect()
+}
+
+/// Registers the palette; the result is indexed by [`Mat`].
+pub fn register(up: &Uploader, images: &[Image]) -> Vec<rtd_render::MaterialId> {
+    let maps: Vec<_> = images.iter().map(|i| up.create_image(i.clone())).collect();
+    entries()
+        .into_iter()
+        .map(|e| {
+            let mut m = e.material;
+            m.color_map = e.color_map.map(|i| maps[i]);
+            m.emissive_map = e.emissive_map.map(|i| maps[i]);
+            up.add_material(&m)
+        })
+        .collect()
+}
+
+/// Scales meters to a repeating texture's UVs.
+pub fn texture_scale(mat: Mat) -> f32 {
+    match mat {
+        Mat::Fabric => 1.0 / FABRIC,
+        Mat::Floor => 1.0 / FLOOR,
+        Mat::Panel => 1.0 / 0.5,
+        _ => 1.0,
+    }
+}
+
+/// Small deterministic generator for textures.
+pub struct Noise(u32);
+
+impl Noise {
+    pub fn new(seed: u32) -> Self {
+        Self(seed.wrapping_mul(0x9e37_79b9) | 1)
+    }
+
+    /// 0..1
+    pub fn unit(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        (self.0 >> 8) as f32 / (1 << 24) as f32
+    }
+
+    pub fn pick<T: Copy>(&mut self, items: &[T]) -> T {
+        items[(self.unit() * items.len() as f32) as usize % items.len()]
+    }
+}
+
+/// RTD's moquette: black, with blue, green, and purple flecks, and triangles
+/// that fade between yellow, orange, and red.
+pub fn fabric() -> Image {
+    const N: usize = 512;
+    let mut a = Atlas::new(N as u32 + 4, 0xff17171c);
+    let mut rng = Noise::new(7);
+    a.draw(Vec2::ONE, N as f32, |art| {
+        let mut shape = |c: Vec2, turn: f32, size: Vec2, color: u32| {
+            let r = Vec2::from_angle(turn);
+            let tri = [
+                Vec2::new(-size.x, -size.y),
+                Vec2::new(size.x, -size.y),
+                Vec2::new(size.x, size.y),
+            ];
+            for ox in [-1.0, 0.0, 1.0] {
+                for oy in [-1.0, 0.0, 1.0] {
+                    let p = tri.map(|t| c + r.rotate(t) + Vec2::new(ox, oy));
+                    art.polygon(&p, color);
+                }
+            }
+        };
+        // Dark ground of overlapping blue, green, purple, and black wedges.
+        for i in 0..150 {
+            let c = Vec2::new(rng.unit(), rng.unit());
+            let turn = (rng.unit() * 8.0).floor() * std::f32::consts::FRAC_PI_4;
+            let color = rng.pick(&[
+                0x2a3558, 0x1f2f4e, 0x233f3c, 0x3a2a4e, 0x141418, 0x101014, 0x18181d, 0x4b2b50,
+                0x24485a,
+            ]);
+            let s = 0.05 + 0.06 * rng.unit();
+            shape(c, turn, Vec2::new(s * 1.5, s), color);
+            if i % 3 == 0 {
+                shape(c, turn, Vec2::new(s, s * 0.7), 0x131317);
+            }
+        }
+        // Bright wedges on a jittered grid, so that none crowd together.
+        for gy in 0..4 {
+            for gx in 0..4 {
+                let jitter = Vec2::new(rng.unit(), rng.unit()) * 0.09;
+                let shift = if gy % 2 == 0 { 0.0 } else { 0.125 };
+                let c = Vec2::new(gx as f32 * 0.25 + shift, gy as f32 * 0.25) + jitter;
+                let turn = rng.pick(&[0.25, 1.25, 0.75, 1.75]) * std::f32::consts::PI;
+                let s = 0.055 + 0.025 * rng.unit();
+                let ramp: &[u32] = rng.pick(&[
+                    &[0xd9462c, 0xe0582c, 0xe7722e, 0xf0963a, 0xf6b84f][..],
+                    &[0xb52a35, 0xcf3630, 0xdf4d2c, 0xe86a2c][..],
+                    &[0xe58b32, 0xf0a840, 0xf4c25c][..],
+                ]);
+                let n = ramp.len();
+                for (k, &color) in ramp.iter().enumerate() {
+                    let t = 1.0 - k as f32 / n as f32;
+                    shape(c, turn, Vec2::new(s * 1.35 * t, s * 0.8 * t), color);
+                }
+            }
+        }
+    });
+    let mut img = crop(a.image(), 2, N);
+    // Woven ribs, two pixels apart.
+    for y in 0..N {
+        for x in 0..N {
+            let k = match (x % 4 < 2, y % 3 == 0) {
+                (true, false) => 1.06,
+                (false, false) => 0.8,
+                _ => 0.62,
+            };
+            scale_px(&mut img, x, y, k * (0.93 + 0.14 * rng.unit()));
+        }
+    }
+    img
+}
+
+fn crop(img: Image, at: usize, n: usize) -> Image {
+    let w = img.width as usize;
+    let rgba = (0..n)
+        .flat_map(|y| {
+            let i = ((y + at) * w + at) * 4;
+            img.rgba[i..i + n * 4].to_vec()
+        })
+        .collect();
+    Image {
+        width: n as u32,
+        height: n as u32,
+        rgba,
+    }
+}
+
+fn scale_px(img: &mut Image, x: usize, y: usize, k: f32) {
+    let i = (y * img.width as usize + x) * 4;
+    for c in &mut img.rgba[i..i + 3] {
+        *c = (*c as f32 * k).clamp(0.0, 255.0) as u8;
+    }
+}
+
+/// White, so that the vertex tint gives the color, with light and dark chips.
+pub fn floor() -> Image {
+    const N: usize = 512;
+    let mut p = tiny_skia::Pixmap::new(N as u32, N as u32).expect("nonzero size");
+    p.fill(tiny_skia::Color::from_rgba8(200, 200, 200, 255));
+    let mut img = image_of(&p);
+    let mut rng = Noise::new(3);
+    for y in 0..N {
+        for x in 0..N {
+            scale_px(&mut img, x, y, 0.95 + 0.1 * rng.unit());
+        }
+    }
+    for _ in 0..2600 {
+        let (x, y) = ((rng.unit() * 511.0) as usize, (rng.unit() * 511.0) as usize);
+        let k = if rng.unit() > 0.45 { 1.27 } else { 0.72 };
+        scale_px(&mut img, x, y, k);
+        if rng.unit() > 0.5 {
+            scale_px(&mut img, (x + 1) % N, y, k);
+        }
+    }
+    img
+}
+
+/// Pebbled aluminum: soft bright and dark grains.
+pub fn panel() -> Image {
+    const N: usize = 256;
+    let mut rng = Noise::new(11);
+    let mut h = vec![0f32; N * N];
+    for _ in 0..5200 {
+        let (cx, cy) = (
+            (rng.unit() * N as f32) as i32,
+            (rng.unit() * N as f32) as i32,
+        );
+        let a = rng.unit() - 0.5;
+        for dy in -3i32..=3 {
+            for dx in -3i32..=3 {
+                let w = (-((dx * dx + dy * dy) as f32) / 3.0).exp();
+                let x = (cx + dx).rem_euclid(N as i32) as usize;
+                let y = (cy + dy).rem_euclid(N as i32) as usize;
+                h[y * N + x] += a * w;
+            }
+        }
+    }
+    let rgba = h
+        .iter()
+        .flat_map(|v| {
+            let c = (205.0 + v * 46.0).clamp(120.0, 255.0) as u8;
+            [c, c, c, 255]
+        })
+        .collect();
+    Image {
+        width: N as u32,
+        height: N as u32,
+        rgba,
+    }
+}
+
+/// Images shared by every vehicle, indexed by the `IMAGE_*` constants.
+///
+/// Vehicles without a working cab pass `None`.
+pub fn images(cab: Option<&crate::cab::Artwork>) -> Vec<Image> {
+    let [dash, glow] = cab.map_or_else(crate::cab::blank, |a| a.images.clone());
+    vec![
+        fabric(),
+        floor(),
+        panel(),
+        dash,
+        glow,
+        crate::interior::sign_image(),
+    ]
+}
