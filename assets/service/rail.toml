@@ -12,6 +12,7 @@
 # Coordinates derived from OpenStreetMap: © OpenStreetMap contributors, ODbL.
 
 [sources]
+train_lengths = { title = "Cars listed in RTD's vehicle positions, March 2025 to August 2026.  `usual` lists lengths on at least a third of trips; train_lengths.toml gives every share" }
 gtfs = { title = "RTD GTFS, version Sep26-37508-26-27-20261222-123606", url = "https://www.rtd-denver.com/files/gtfs/google_transit.zip" }
 track_access = { title = "RTD Rail Operations Track Access Guide (December 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1765912972/Track_Access_Guide_vbgadg.pdf" }
 rulebook = { title = "RTD Rail Operations Rulebook, in the packet of board meeting 3707 (October 22, 2024), p. 577-643", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3707" }
@@ -89,7 +90,7 @@ mode = "light-rail"
 status = "operating"
 route = "Union Station to Littleton / Mineral"
 corridors = ["CPV", "CC", "SW"]
-cars = { usual = [2, 3], usual_confidence = "inferred", max = 4, source = "board_2017", confidence = "inferred" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 4, source = "board_2017", confidence = "inferred" }
 stations = ["mineral", "littleton-downtown", "oxford", "englewood", "evans", "i25", "alameda", "10th", "auraria-west", "mile", "ball", "union-lr"]
 
 [[line]]
@@ -99,7 +100,7 @@ status = "partial"
 route = "Englewood to Littleton / Mineral"
 note = "A few Saturday trips remain.  RTD plans to end the line after the downtown rebuild and keep the C Line."
 corridors = ["SW"]
-cars = { usual = [3, 4], usual_confidence = "inferred", max = 4, source = "events_slides", confidence = "confirmed" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 4, source = "events_slides", confidence = "confirmed" }
 stations = ["mineral", "littleton-downtown", "oxford", "englewood"]
 
 [[line]]
@@ -108,7 +109,7 @@ mode = "light-rail"
 status = "operating"
 route = "Union Station to RidgeGate Parkway"
 corridors = ["CPV", "CC", "SE"]
-cars = { usual = [2, 3], usual_confidence = "assumed", max = 4, source = "events_slides", confidence = "confirmed" }
+cars = { usual = [2, 3], usual_confidence = "confirmed", usual_source = "train_lengths", max = 4, source = "events_slides", confidence = "confirmed" }
 stations = ["ridgegate", "lone", "sky", "lincoln", "county", "dry", "arapahoe", "orchard", "belleview", "southmoor", "yale", "colorado", "university", "louisiana", "i25", "alameda", "10th", "auraria-west", "mile", "ball", "union-lr"]
 
 [[line]]
@@ -118,7 +119,7 @@ status = "suspended"
 route = "18th & California to Florida"
 note = "Trains cannot run through Colfax at Auraria and the downtown loop during reconstruction."
 corridors = ["CC", "SE", "PR"]
-cars = { usual = [2, 3], usual_confidence = "assumed", max = 4, source = "events_slides", confidence = "confirmed" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 4, source = "events_slides", confidence = "confirmed" }
 
 [[line]]
 id = "L"
@@ -127,7 +128,7 @@ status = "suspended"
 route = "30th & Downing to the downtown loop"
 note = "Planned to return when the downtown rebuild ends in 2027, extended to at least I-25 & Broadway."
 corridors = ["CC"]
-cars = { usual = [1], usual_confidence = "assumed", max = 3, source = "events_slides", confidence = "confirmed" }
+cars = { usual = [1], usual_confidence = "confirmed", usual_source = "train_lengths", max = 3, source = "events_slides", confidence = "confirmed" }
 
 [[line]]
 id = "R"
@@ -136,7 +137,7 @@ status = "operating"
 route = "Peoria to RidgeGate Parkway"
 note = "RidgeGate Parkway is a temporary extension from Lincoln."
 corridors = ["PR", "SE"]
-cars = { usual = [2], usual_confidence = "assumed", max = 4, source = "events_slides", confidence = "confirmed" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 4, source = "events_slides", confidence = "confirmed" }
 stations = ["ridgegate", "lone", "sky", "lincoln", "county", "dry", "arapahoe", "orchard", "belleview", "dayton", "nine", "iliff", "florida", "aurora", "2nd", "13th", "colfax-lr", "fitzsimons", "peoria-lr"]
 
 [[line]]
@@ -146,7 +147,7 @@ status = "operating"
 route = "Alameda to Lincoln"
 note = "A temporary line that covers for the H Line.  The feed has no T Line trips after January 2, 2027."
 corridors = ["CC", "SE"]
-cars = { usual = [2, 3], usual_confidence = "assumed", max = 4, source = "game", confidence = "assumed" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 4, source = "game", confidence = "assumed" }
 stations = ["lincoln", "county", "dry", "arapahoe", "orchard", "belleview", "southmoor", "yale", "colorado", "university", "louisiana", "i25", "alameda"]
 
 [[line]]
@@ -156,7 +157,7 @@ status = "operating"
 route = "Union Station to Jeffco Government Center"
 note = "Some trips turn back at Federal Center."
 corridors = ["CPV", "WC"]
-cars = { usual = [2, 3], usual_confidence = "inferred", max = 3, source = "events_slides", confidence = "confirmed" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 3, source = "events_slides", confidence = "confirmed" }
 stations = ["jeffco", "red", "federal", "oak", "garrison", "wadsworth", "lamar", "sheridan", "perry", "knox", "decatur", "auraria-west", "mile", "ball", "union-lr"]
 
 [[line]]
@@ -165,7 +166,7 @@ mode = "commuter-rail"
 status = "operating"
 route = "Union Station to Denver Airport"
 operator = "Denver Transit Operators"
-cars = { usual = [2, 4], usual_confidence = "inferred", max = 4, source = "longer_a", confidence = "inferred" }
+cars = { usual = [2, 4], usual_confidence = "confirmed", usual_source = "train_lengths", max = 4, source = "longer_a", confidence = "inferred" }
 stations = ["union-cr", "38th", "40th-c", "central", "peoria-cr", "40th-a", "61st", "airport"]
 
 [[line]]
@@ -174,7 +175,7 @@ mode = "commuter-rail"
 status = "operating"
 route = "Union Station to Westminster"
 operator = "Denver Transit Operators"
-cars = { usual = [2], usual_confidence = "inferred", max = 2, source = "events", confidence = "confirmed" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 2, source = "events", confidence = "confirmed" }
 stations = ["westminster", "pecos", "41st", "union-cr"]
 
 [[line]]
@@ -183,7 +184,7 @@ mode = "commuter-rail"
 status = "operating"
 route = "Union Station to Wheat Ridge / Ward"
 operator = "Denver Transit Operators"
-cars = { usual = [2], usual_confidence = "inferred", max = 2, source = "events", confidence = "confirmed" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 2, source = "events", confidence = "confirmed" }
 stations = ["ward", "arvada", "olde", "60th", "clear", "pecos", "41st", "union-cr"]
 
 [[line]]
@@ -192,7 +193,7 @@ mode = "commuter-rail"
 status = "operating"
 route = "Union Station to Eastlake / 124th"
 operator = "RTD"
-cars = { usual = [2], usual_confidence = "assumed", max = 4, source = "events", confidence = "inferred" }
+cars = { usual = [2], usual_confidence = "confirmed", usual_source = "train_lengths", max = 4, source = "events", confidence = "inferred" }
 stations = ["union-cr", "48th", "72nd", "88th", "104th", "112th", "124th"]
 
 # ----------------------------------------------------------- Stations ----

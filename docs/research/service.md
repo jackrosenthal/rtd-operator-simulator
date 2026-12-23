@@ -17,33 +17,16 @@ Data files:
 
 ## How sure the route table is
 
-No public document read here lists the garage of every route for S26.  The table
-combines four kinds of evidence:
+[Observed positions](observed-service.md) from 2026-09-27 to 2026-12-22 settle the
+garage of every S26 block, and the buses which each route uses.  The [CPTDB route
+table][cptdb], saved by hand from a browser, confirms the garages of 93 routes for
+the June 2026 runboard.  No public document read here lists garages for J27, so
+route 131, which starts then, is assumed.
 
-1. **Buses seen in service.**  The [vehicle position feed][vp] gives the fleet
-   number on each trip.  Samples cover about 22:10 to 22:35 on 2026-12-22, so
-   peak-only and early-ending routes were not seen.
-2. **Fleet lists.**  [Greater Denver Transit][gdt] lists every bus, as of March
-   2025, with a suffix which names the contractor garage.  Buses without a suffix
-   belong to RTD, but the list does not say whether to Platte, East Metro, or
-   Boulder.  Of the buses seen parked, 7 contradict the list.
-3. **Contract route lists.**  Board packets list routes for each contractor
-   garage: Commerce City in 2014 (meeting 2844), Denver North in 2016 (meeting
-   2591), Englewood in 2019 (meeting 2885), and Longmont in 2020 (meeting 3008).
-   Many routes have moved since.
-4. **RTD statements.**  RTD operates and maintains all intercity coaches (meeting
-   3704, 2024-10-09).  The 15L and 0L use 60-foot buses (meeting 3703,
-   2024-10-08).  Route 3 is based mainly at Commerce City, and the 300-series
-   routes are in Longmont ([RTD, January 2024][news24]).
-
-As a result:
-
-- The operator, RTD or Transdev, is inferred for most routes.
-- The choice among RTD's three garages is assumed from geography and shared
-  blocks for nearly every route.  Boulder's regional routes are better supported.
-- The operator is assumed for 37 routes: 34 were not seen, and 10, 20, and 100 had
-  buses from both RTD and Transdev lists.
-- Only the 16th Street FreeRide garage is confirmed.
+RTD's statements agree with the observations: RTD operates all intercity coaches
+(meeting 3704, 2024-10-09), the 15L and 0L use 60-foot buses (meeting 3703,
+2024-10-08), and route 3 is based mainly at Commerce City ([RTD, January
+2024][news24]).
 
 ## Garages
 
@@ -51,18 +34,18 @@ RTD runs three bus garages, and Transdev runs four under contract.  Transdev
 replaced First Transit, but RTD's address list still says First Transit for some
 sites.
 
-| Garage | Address | Buses | Weekday blocks | Routes |
-| --- | --- | --- | --- | --- |
-| Platte (RTD) | 3333 Ringsby Ct, Denver | 270 | 151 | 33 |
-| East Metro (RTD) | 14100 E Colfax Ave, Aurora | 206 | 145 | 24 |
-| Boulder (RTD) | 1707 Exposition Dr, Boulder | 115 | 74 | 18 |
-| Commerce City (Transdev) | 6345 N Colorado Blvd, Commerce City | 92 | 54 | 17 |
-| Denver North (Transdev) | 100 W 64th Ave, Denver | 115 | 62 | 17 |
-| Englewood (Transdev) | 2775 S Vallejo St, Englewood | 107 | 59 | 15 |
-| Longmont (Transdev) | 811 S Sherman St, Longmont | 75 | 49 | 18 |
+| Garage | Address | Buses seen | Weekday blocks | Saturday | Sunday |
+| --- | --- | --- | --- | --- | --- |
+| Platte (RTD) | 3333 Ringsby Ct, Denver | 244 | 196 | 96 | 93 |
+| East Metro (RTD) | 14100 E Colfax Ave, Aurora | 204 | 163 | 85 | 77 |
+| Boulder (RTD) | 1707 Exposition Dr, Boulder | 116 | 103 | 33 | 27 |
+| Commerce City (Transdev) | 6345 N Colorado Blvd, Commerce City | 78 | 58 | 44 | 31 |
+| Denver North (Transdev) | 100 W 64th Ave, Denver | 90 | 76 | 37 | 30 |
+| Englewood (Transdev) | 2775 S Vallejo St, Englewood | 90 | 67 | 66 | 41 |
+| Longmont (Transdev) | 811 S Sherman St, Longmont | 55 | 57 | 25 | 16 |
 
-Counts are from 2024.  Sources: [address list][addr]; [Facilities Transition
-Blueprint][blue], Tables 4, 11, 18, 33, and 38.
+Buses and blocks are as [observed](observed-service.md) in S26.  One bus can run two
+short blocks in a day.  Addresses: [RTD's list][addr].
 
 - **Vehicle types.**  In August 2024, Platte had 111 40-foot buses, 65 coaches, 58
   60-foot buses, and 36 FreeRide buses.  East Metro had 118, 30, and 58, and no
@@ -238,9 +221,6 @@ Computed from the feed, S26 weekdays:
 
 ## Sources not used
 
-- **CPTDB** refuses automated requests (HTTP 403).  The [division table][cptdb] and
-  fleet roster were not read, and no entry here comes from CPTDB.  A person can
-  save those pages from a browser.
 - **Trailblazer website** requires an RTD login.
 - **Runboards** are on RTD's operator page, behind terms written for RTD
   operators.  The terms were not accepted, and the runboards were not read.
@@ -249,10 +229,10 @@ Computed from the feed, S26 weekdays:
 
 | Record | Dates | Why the game needs the record |
 | --- | --- | --- |
-| Service provider summary: garage or contractor for each route | S26 and J27 | Settles the assumed entries in route_assignments.toml |
-| Block list: block number, garage, vehicle type, pull-out and pull-in times | S26 and J27 | Players sign on to a real block, at the right garage, in the right bus |
+| Service provider summary: garage or contractor for each route | J27 | Confirms the garages before positions for J27 exist |
+| Block list: block number, garage, vehicle type, pull-out and pull-in times | J27 | Players sign on to a real block from the first day of the runboard |
 | Trailblazer route pages: turns, pull-out and pull-in routings, and layover locations for each route | S26 and J27 | GTFS omits deadheads and off-route layovers |
-| Bus roster by fleet number, model, and assigned garage | Current, plus January 2025 to now | Replaces a volunteer list from March 2025 |
+| Bus roster by fleet number, status, and assigned garage | Current | Explains the 70 buses which never reported a position |
 | Route and vehicle exhibits of the four Transdev contracts, with the block counts | Contracts in force in December 2026 | The newest public route lists date from 2014 to 2020 |
 | Operator gate diagrams for Union Station, Civic Center, Downtown Boulder, and Table Mesa: gate assignments, bus lengths, and layover positions | S26 and J27 | The April 2025 guide already differs from the feed |
 | Yard circulation plans for operators: pull-out, pull-in, fuel, wash, and pre-trip positions, without security details | Current | Players start and end a shift in the yard |
@@ -261,8 +241,6 @@ Computed from the feed, S26 weekdays:
 Ask RTD to leave out operator names and security information.
 
 [gtfs]: https://www.rtd-denver.com/files/gtfs/google_transit.zip
-[vp]: https://www.rtd-denver.com/files/gtfs-rt/VehiclePosition.pb
-[gdt]: https://www.greaterdenvertransit.com/rtdbuses/
 [news24]: https://www.rtd-denver.com/community/news/2024/my-favorite-bus-in-the-rtd-fleet-and-its-future
 [addr]: https://cdn.rtd-denver.com/image/upload/v1767820185/_OperatorMiscFile_RTDRelatedInfo_Division_Address_List_gp4jia.pdf
 [blue]: https://cdn.rtd-denver.com/image/upload/v1734383632/FFTP-Facilities-Transition-Blueprint_2024-12-16_l5nnff.pdf

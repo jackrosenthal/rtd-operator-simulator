@@ -52,11 +52,13 @@ vehicles, and 66 commuter rail cars.  **C** [2026 asset plan][tam]
 
 - RTD planned to retire the eleven 1993 light rail cars, 101-111, by the end of
   2025 ([asset plan][tam]), and in October 2025 "in the coming year" (meeting
-  3886, October 28, 2025).  **C**  Cars 101 and 110 were still at an RTD shop and
-  yard on August 8, 2026.  **C** (project photos 254, 255, and 274)  Whether they
-  still carried riders is unknown.
+  3886, October 28, 2025).  **C**  Some still carry riders: 101 ran until May 9,
+  2026, and 110 and 111 into August 2026 ([observed](observed-service.md)).  Cars 101
+  and 110 were at an RTD shop and yard on August 8, 2026.  **C** (project photos 254,
+  255, and 274)
 - 1812 ran in Boulder on March 12, 2026, and on the FF1 on May 25, 2026.  **C** (project
-  photos 211, 236, and 237)  Whether all 12 of the 1800s run is unknown.
+  photos 211, 236, and 237)  All 12 of the 1800s run from Platte
+  ([observed](observed-service.md)).
 - 6046 is retired, and 6012 was damaged in a crash.  **C** [roster][gdt]
 - No bus delivered in 2025 or 2026 was found.  RTD ordered 47 New Flyer
   60-foot diesels for East Colfax BRT, due in early 2028, to replace 47 of the
@@ -915,8 +917,6 @@ along the whole side.  **C**  Whether 6217-6221 repeat the mural was not found.
   exist, but the download service failed.
 - Livery drawings and paint codes
 - A cutaway roster, and the bodies in use
-- The scheduled cars per train on most lines
-- Which RTD garage holds each bus without a letter
 
 ## Records to request
 
@@ -935,7 +935,7 @@ signs, screens, and fare equipment.
 | Conformed technical specifications from the Gillig, New Flyer, MCI, BYD, and cutaway contracts | Engine ratings, axle ratios, curb mass, retarder, and turning radius |
 | Federal bus testing (Altoona) reports RTD holds for each model | Measured acceleration, braking, noise, and fuel use, to tune the physics and sound |
 | Livery drawings and paint or film codes for each scheme, including FlexRide, Access-a-Ride, FreeRide, and the SKIP and DASH wraps (Exhibit A of the 2016 agreement) | Exact stripe geometry, artwork, and colors |
-| Active fleet inventory: number, year, model, status, and assigned division or contractor, for buses, cutaways, and light rail | Send the right bus from the right garage, and learn whether cars 101-111 still run |
+| Active fleet inventory: number, year, model, status, and assigned division or contractor, for buses, cutaways, and light rail | Send the right bus from the right garage |
 | Current runboard summary with vehicle type per block | Assign the right vehicle to each trip |
 | Rail consist plan: scheduled cars per train, by line and time of day | Set train lengths |
 | Interior specification: seat model, fabric pattern, and floor color | Match the upholstery and flooring |

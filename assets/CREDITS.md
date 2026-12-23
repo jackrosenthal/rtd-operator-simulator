@@ -73,7 +73,7 @@ downloads the sources, and `rtd-data build` compiles derived packs.
 
 | Source | Use | License | Attribution |
 | --- | --- | --- | --- |
-| [RTD GTFS feed](https://www.rtd-denver.com/open-records/open-spatial-information/gtfs) | Routes, stops, shapes, and schedules | RTD's open data terms | Regional Transportation District (Denver) |
+| [RTD GTFS and GTFS-RT feeds](https://www.rtd-denver.com/open-records/open-spatial-information/gtfs) | Routes, stops, shapes, schedules, and statistics of vehicle positions | RTD's open data terms | Regional Transportation District (Denver) |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright), extracted by [Geofabrik](https://download.geofabrik.de/north-america/us/colorado.html) | Roads, tracks, buildings, land cover, and street furniture | ODbL 1.0 | © OpenStreetMap contributors |
 | [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program), 1/3 and 1 arc-second | Terrain | Public domain | U.S. Geological Survey |
 | [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) | Footprints and heights where the other sources lack a building | ODbL 1.0 | Microsoft |

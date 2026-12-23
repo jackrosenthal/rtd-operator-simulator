@@ -1,255 +1,870 @@
 # Which garage each bus belongs to.  Garage ids: platte, east-metro, boulder (RTD);
 # commerce-city, denver-north, englewood, longmont (Transdev).
 #
-# `roster` is a dated list: buses move between garages, and the 2026-12-22
-# sightings already disagree with a few entries.  An entry without `garage` lists the
-# possible garages in `candidates`.  `sighting` records buses seen standing at a
-# garage with no trip assigned; prefer a sighting to a roster entry.
+# Written by crates/data/scripts/service_assignments.py; do not edit.
+#
+# `roster` lists the buses in service, grouped by build year and sources.
+#   confidence  confirmed: the bus parked at the garage, or ran that garage's
+#               blocks, on at least five days
+#               inferred: listed by CPTDB, or seen too little to be sure
+#   source      `gtfs-rt` alone means that CPTDB lists another garage, or none
+# `moved` gives the evidence for each bus found away from CPTDB's garage:
+# `yard_days` counts days parked at the garage, `block_days` counts days on that
+# garage's blocks, and `share` is the garage's part of all the evidence.
+# `idle` lists buses which CPTDB calls active, but which never reported a position
+# in the period, so none of them should be given a run.
+# `retired` lists numbers which must not appear.
+
+moved = [
+  { number = 1504, listed = "east-metro", garage = "boulder", yard_days = 8, block_days = 56, other_days = 0, share = 1.0, last_day = "2026-12-17" },
+  { number = 1506, listed = "east-metro", garage = "boulder", yard_days = 10, block_days = 56, other_days = 0, share = 1.0, last_day = "2026-12-21" },
+  { number = 1535, listed = "east-metro", garage = "boulder", yard_days = 6, block_days = 43, other_days = 0, share = 1.0, last_day = "2026-12-03" },
+  { number = 1546, listed = "platte", garage = "boulder", yard_days = 9, block_days = 53, other_days = 0, share = 1.0, last_day = "2026-12-15" },
+  { number = 1548, listed = "platte", garage = "boulder", yard_days = 3, block_days = 35, other_days = 0, share = 1.0, last_day = "2026-12-14" },
+  { number = 1549, listed = "platte", garage = "boulder", yard_days = 9, block_days = 48, other_days = 0, share = 1.0, last_day = "2026-12-04" },
+  { number = 1550, listed = "platte", garage = "boulder", yard_days = 11, block_days = 56, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 3012, listed = "longmont", garage = "englewood", yard_days = 4, block_days = 76, other_days = 0, share = 1.0, last_day = "2026-12-21" },
+  { number = 3013, listed = "longmont", garage = "englewood", yard_days = 4, block_days = 73, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6056, listed = "denver-north", garage = "longmont", yard_days = 2, block_days = 31, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6118, listed = "commerce-city", garage = "longmont", yard_days = 1, block_days = 31, other_days = 0, share = 1.0, last_day = "2026-12-21" },
+  { number = 6151, listed = "englewood", garage = "boulder", yard_days = 10, block_days = 55, other_days = 1, share = 1.0, last_day = "2026-12-22" },
+  { number = 6153, listed = "englewood", garage = "boulder", yard_days = 2, block_days = 18, other_days = 1, share = 1.0, last_day = "2026-10-18" },
+  { number = 6342, listed = "denver-north", garage = "commerce-city", yard_days = 3, block_days = 41, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6343, listed = "denver-north", garage = "commerce-city", yard_days = 0, block_days = 53, other_days = 2, share = 1.0, last_day = "2026-12-22" },
+  { number = 6352, listed = "denver-north", garage = "east-metro", yard_days = 11, block_days = 44, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6353, listed = "denver-north", garage = "east-metro", yard_days = 13, block_days = 66, other_days = 0, share = 1.0, last_day = "2026-12-17" },
+  { number = 6354, listed = "denver-north", garage = "east-metro", yard_days = 8, block_days = 53, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6369, listed = "englewood", garage = "platte", yard_days = 10, block_days = 55, other_days = 3, share = 1.0, last_day = "2026-12-22" },
+  { number = 6370, listed = "englewood", garage = "platte", yard_days = 14, block_days = 57, other_days = 3, share = 0.93, last_day = "2026-12-22" },
+  { number = 6371, listed = "englewood", garage = "platte", yard_days = 0, block_days = 26, other_days = 0, share = 1.0, last_day = "2026-11-08" },
+  { number = 6631, listed = "longmont", garage = "east-metro", yard_days = 11, block_days = 63, other_days = 0, share = 1.0, last_day = "2026-12-15" },
+  { number = 6632, listed = "longmont", garage = "east-metro", yard_days = 18, block_days = 64, other_days = 3, share = 1.0, last_day = "2026-12-22" },
+  { number = 6633, listed = "longmont", garage = "east-metro", yard_days = 8, block_days = 52, other_days = 2, share = 0.85, last_day = "2026-12-08" },
+  { number = 6634, listed = "longmont", garage = "east-metro", yard_days = 9, block_days = 57, other_days = 1, share = 1.0, last_day = "2026-12-22" },
+  { number = 6635, listed = "longmont", garage = "east-metro", yard_days = 14, block_days = 55, other_days = 1, share = 1.0, last_day = "2026-12-08" },
+  { number = 6636, listed = "longmont", garage = "east-metro", yard_days = 8, block_days = 56, other_days = 1, share = 0.93, last_day = "2026-12-08" },
+  { number = 6637, listed = "longmont", garage = "east-metro", yard_days = 5, block_days = 55, other_days = 5, share = 0.94, last_day = "2026-12-10" },
+  { number = 6638, listed = "longmont", garage = "east-metro", yard_days = 7, block_days = 63, other_days = 1, share = 0.8, last_day = "2026-12-22" },
+  { number = 6639, listed = "commerce-city", garage = "east-metro", yard_days = 10, block_days = 58, other_days = 3, share = 1.0, last_day = "2026-12-20" },
+  { number = 6640, listed = "commerce-city", garage = "east-metro", yard_days = 8, block_days = 60, other_days = 2, share = 1.0, last_day = "2026-12-21" },
+  { number = 6641, listed = "commerce-city", garage = "east-metro", yard_days = 11, block_days = 62, other_days = 2, share = 1.0, last_day = "2026-12-21" },
+  { number = 6642, listed = "commerce-city", garage = "east-metro", yard_days = 7, block_days = 52, other_days = 0, share = 1.0, last_day = "2026-12-10" },
+  { number = 6643, listed = "commerce-city", garage = "east-metro", yard_days = 2, block_days = 20, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6644, listed = "commerce-city", garage = "east-metro", yard_days = 2, block_days = 17, other_days = 1, share = 0.93, last_day = "2026-12-22" },
+  { number = 6645, listed = "commerce-city", garage = "east-metro", yard_days = 13, block_days = 52, other_days = 2, share = 0.92, last_day = "2026-12-07" },
+  { number = 6646, listed = "commerce-city", garage = "east-metro", yard_days = 15, block_days = 56, other_days = 6, share = 0.94, last_day = "2026-12-22" },
+  { number = 6647, listed = "commerce-city", garage = "east-metro", yard_days = 10, block_days = 54, other_days = 2, share = 1.0, last_day = "2026-12-22" },
+  { number = 6648, listed = "commerce-city", garage = "east-metro", yard_days = 7, block_days = 73, other_days = 1, share = 1.0, last_day = "2026-12-22" },
+  { number = 6649, listed = "commerce-city", garage = "east-metro", yard_days = 11, block_days = 55, other_days = 3, share = 1.0, last_day = "2026-12-22" },
+  { number = 6650, listed = "commerce-city", garage = "east-metro", yard_days = 11, block_days = 59, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6651, listed = "commerce-city", garage = "east-metro", yard_days = 12, block_days = 64, other_days = 1, share = 0.95, last_day = "2026-12-21" },
+  { number = 6652, listed = "commerce-city", garage = "east-metro", yard_days = 13, block_days = 67, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6653, listed = "commerce-city", garage = "east-metro", yard_days = 10, block_days = 54, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6668, listed = "denver-north", garage = "east-metro", yard_days = 13, block_days = 69, other_days = 0, share = 1.0, last_day = "2026-12-22" },
+  { number = 6669, listed = "denver-north", garage = "east-metro", yard_days = 11, block_days = 64, other_days = 2, share = 0.86, last_day = "2026-12-22" },
+  { number = 6670, listed = "denver-north", garage = "east-metro", yard_days = 13, block_days = 67, other_days = 3, share = 1.0, last_day = "2026-12-22" },
+  { number = 6671, listed = "denver-north", garage = "east-metro", yard_days = 10, block_days = 72, other_days = 1, share = 1.0, last_day = "2026-12-21" },
+  { number = 6672, listed = "denver-north", garage = "east-metro", yard_days = 7, block_days = 64, other_days = 4, share = 0.8, last_day = "2026-12-22" },
+  { number = 6673, listed = "denver-north", garage = "east-metro", yard_days = 12, block_days = 64, other_days = 4, share = 0.86, last_day = "2026-12-22" },
+  { number = 6674, listed = "denver-north", garage = "east-metro", yard_days = 2, block_days = 14, other_days = 2, share = 1.0, last_day = "2026-10-14" },
+  { number = 6675, listed = "denver-north", garage = "east-metro", yard_days = 8, block_days = 66, other_days = 1, share = 1.0, last_day = "2026-12-22" },
+  { number = 6676, listed = "denver-north", garage = "east-metro", yard_days = 16, block_days = 64, other_days = 2, share = 1.0, last_day = "2026-12-22" },
+  { number = 6677, listed = "denver-north", garage = "east-metro", yard_days = 11, block_days = 61, other_days = 2, share = 1.0, last_day = "2026-12-21" },
+]
 
 [sources]
-gdt = "https://www.greaterdenvertransit.com/rtdbuses/ (vehicle list PDFs created March 2025; the number suffix names the contractor garage)"
-blueprint = "https://cdn.rtd-denver.com/image/upload/v1734383632/FFTP-Facilities-Transition-Blueprint_2024-12-16_l5nnff.pdf (Tables 4, 11, and 18; RTD Equipment List, August 14, 2024)"
-gtfs-rt = "https://www.rtd-denver.com/files/gtfs-rt/VehiclePosition.pb"
+gtfs-rt = "RTD vehicle positions, 2026-09-27 to 2026-12-22; docs/research/observed-service.md"
+cptdb-1501-1554 = "CPTDB wiki, Regional Transportation District 1501-1554, revision of 2026-07-31: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_1501-1554"
+cptdb-1651-1686 = "CPTDB wiki, Regional Transportation District 1651-1686, revision of 2025-06-06: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_1651-1686"
+cptdb-1801-1812 = "CPTDB wiki, Regional Transportation District 1801-1812, revision of 2025-06-06: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_1801-1812"
+cptdb-3001-3025 = "CPTDB wiki, Regional Transportation District 3001-3025, revision of 2026-05-27: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_3001-3025"
+cptdb-3601 = "CPTDB wiki, Regional Transportation District 3601, revision of 2025-09-07: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_3601"
+cptdb-3602-3659 = "CPTDB wiki, Regional Transportation District 3602-3659, revision of 2025-09-07: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_3602-3659"
+cptdb-3661-3674 = "CPTDB wiki, Regional Transportation District 3661-3674, revision of 2024-08-17: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_3661-3674"
+cptdb-3701-3742 = "CPTDB wiki, Regional Transportation District 3701-3742, revision of 2024-08-17: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_3701-3742"
+cptdb-6001-6125 = "CPTDB wiki, Regional Transportation District 6001-6125, revision of 2026-07-31: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_6001-6125"
+cptdb-6126-6299 = "CPTDB wiki, Regional Transportation District 6126-6299, revision of 2026-06-16: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_6126-6299"
+cptdb-6301-6340 = "CPTDB wiki, Regional Transportation District 6301-6340, revision of 2026-06-09: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_6301-6340"
+cptdb-6341-6355 = "CPTDB wiki, Regional Transportation District 6341-6355, revision of 2026-06-08: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_6341-6355"
+cptdb-6356-6415 = "CPTDB wiki, Regional Transportation District 6356-6415, revision of 2025-06-06: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_6356-6415"
+cptdb-6501-6580 = "CPTDB wiki, Regional Transportation District 6501-6580, revision of 2024-08-18: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_6501-6580"
+cptdb-6581-6697 = "CPTDB wiki, Regional Transportation District 6581-6697, revision of 2025-06-06: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_6581-6697"
+cptdb-9301-9380 = "CPTDB wiki, Regional Transportation District 9301-9380, revision of 2025-06-06: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_9301-9380"
+cptdb-9381-9398 = "CPTDB wiki, Regional Transportation District 9381-9398, revision of 2026-11-24: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_9381-9398"
+cptdb-9401-9406 = "CPTDB wiki, Regional Transportation District 9401-9406, revision of 2024-08-17: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_9401-9406"
 
 [[roster]]
 vehicle = "byd-k10mr-1650"
-numbers = ["1651-1686"]
+numbers = ["1652-1658", "1660-1662", "1664-1685"]
 garage = "platte"
+built = 2017
 confidence = "confirmed"
-source = "blueprint"
-as_of = "2024-08"
+source = ["gtfs-rt", "cptdb-1651-1686"]
 
 [[roster]]
 vehicle = "gillig-lf29-3000"
 numbers = ["3001-3011"]
 garage = "englewood"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
+built = 2022
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-3001-3025"]
 
 [[roster]]
 vehicle = "gillig-lf29-3000"
-numbers = ["3012-3021", "3023-3025"]
+numbers = ["3012-3013"]
+garage = "englewood"
+built = 2022
+confidence = "confirmed"
+source = ["gtfs-rt"]
+
+[[roster]]
+vehicle = "gillig-lf29-3000"
+numbers = ["3014-3025"]
 garage = "longmont"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
+built = 2022
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-3001-3025"]
 
 [[roster]]
 vehicle = "gillig-lf40-6000"
-numbers = [
-  "6001", "6006", "6008-6051", "6056-6117", "6120-6131", "6154-6156", "6158",
-  "6160-6161", "6168", "6171", "6181", "6184", "6193-6198", "6201", "6203",
-  "6205-6207", "6211-6214", "6216-6299",
-]
-candidates = ["platte", "east-metro", "boulder"]
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-note = "No suffix, so an RTD garage; the list does not say which."
-
-[[roster]]
-vehicle = "gillig-lf40-6000"
-numbers = [
-  "6002-6005", "6118", "6157", "6159", "6162-6167", "6169-6170", "6172-6180",
-  "6182-6183", "6185-6192",
-]
+numbers = ["6002-6005"]
 garage = "commerce-city"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6001-6125"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6007", "6054-6055"]
+garage = "denver-north"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6001-6125"]
 
 [[roster]]
 vehicle = "gillig-lf40-6000"
 numbers = [
-  "6007", "6054-6055", "6119", "6199-6200", "6202", "6204", "6208-6210",
-  "6215",
+  "6008-6011", "6013", "6016", "6020-6022", "6024", "6026-6034", "6037-6040",
+  "6042-6045", "6117", "6121-6125",
 ]
-garage = "denver-north"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
+garage = "platte"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6001-6125"]
 
 [[roster]]
 vehicle = "gillig-lf40-6000"
-numbers = ["6052-6053", "6132-6153"]
-garage = "englewood"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
+numbers = ["6036"]
+garage = "boulder"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6001-6125"]
 
 [[roster]]
-vehicle = "gillig-lf40-6300"
+vehicle = "gillig-lf40-6000"
+numbers = ["6049", "6083", "6085", "6100", "6113"]
+garage = "east-metro"
+built = 2014
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6001-6125"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
 numbers = [
-  "6301-6342", "6345", "6348", "6351", "6355-6368", "6394-6398", "6405",
-  "6410-6411",
+  "6051", "6058", "6060", "6062-6063", "6065-6066", "6070-6082", "6086-6090",
+  "6092-6099", "6101", "6104-6106", "6108-6112", "6114-6116",
 ]
-candidates = ["platte", "east-metro", "boulder"]
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-note = "No suffix, so an RTD garage; the list does not say which."
+garage = "east-metro"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6001-6125"]
 
 [[roster]]
-vehicle = "gillig-lf40-6300"
-numbers = ["6399-6404", "6406-6409", "6412-6415"]
-garage = "commerce-city"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-
-[[roster]]
-vehicle = "gillig-lf40-6300"
-numbers = ["6343-6344", "6346-6347", "6349-6350", "6352-6354"]
-garage = "denver-north"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-
-[[roster]]
-vehicle = "gillig-lf40-6300"
-numbers = ["6369-6393"]
+vehicle = "gillig-lf40-6000"
+numbers = ["6052-6053"]
 garage = "englewood"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6001-6125"]
 
 [[roster]]
-vehicle = "gillig-lf40-6500"
-numbers = [
-  "6524-6525", "6528", "6534", "6536", "6546-6549", "6551", "6556",
-  "6558-6559", "6562", "6564", "6570-6574", "6576",
-]
-candidates = ["platte", "east-metro", "boulder"]
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-note = "No suffix, so an RTD garage; the list does not say which."
-
-[[roster]]
-vehicle = "gillig-lf40-6500"
-numbers = ["6539-6545", "6639-6667"]
-garage = "commerce-city"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-
-[[roster]]
-vehicle = "gillig-lf40-6500"
-numbers = [
-  "6526-6527", "6529-6533", "6535", "6537-6538", "6550", "6552-6555", "6557",
-  "6560-6561", "6563", "6565-6569", "6575", "6577-6580", "6668-6697",
-]
-garage = "denver-north"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-
-[[roster]]
-vehicle = "gillig-lf40-6500"
-numbers = ["6501-6522", "6581-6592"]
-garage = "englewood"
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-
-[[roster]]
-vehicle = "gillig-lf40-6500"
-numbers = ["6523", "6593-6638"]
+vehicle = "gillig-lf40-6000"
+numbers = ["6056", "6118"]
 garage = "longmont"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = [
+  "6126-6131", "6196-6197", "6229-6232", "6241", "6243-6247", "6249-6251",
+  "6294-6296", "6298-6299",
+]
+garage = "platte"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6132-6150"]
+garage = "englewood"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6151", "6153"]
+garage = "boulder"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6154-6159", "6216-6228", "6234-6240", "6242", "6248", "6252-6262", "6297"]
+garage = "boulder"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6160-6192"]
+garage = "commerce-city"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6193-6195", "6263-6283", "6286-6287", "6289-6291", "6293"]
+garage = "east-metro"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6198-6202", "6205-6210", "6212-6215"]
+garage = "denver-north"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6211"]
+garage = "denver-north"
+built = 2015
 confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6233"]
+garage = "platte"
+built = 2015
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6285", "6292"]
+garage = "east-metro"
+built = 2015
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6126-6299"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6301-6308", "6310", "6312-6314"]
+garage = "east-metro"
+built = 2017
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6301-6340"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6309", "6311"]
+garage = "east-metro"
+built = 2017
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6301-6340"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6315-6327", "6329-6340"]
+garage = "platte"
+built = 2017
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6301-6340"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6328"]
+garage = "platte"
+built = 2017
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6301-6340"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6341"]
+garage = "platte"
+built = 2017
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6341-6355"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6342-6343"]
+garage = "commerce-city"
+built = 2017
+confidence = "confirmed"
+source = ["gtfs-rt"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6344-6348"]
+garage = "denver-north"
+built = 2017
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6341-6355"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6351", "6355"]
+garage = "denver-north"
+built = 2018
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6341-6355"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6352-6354"]
+garage = "east-metro"
+built = 2018
+confidence = "confirmed"
+source = ["gtfs-rt"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6356-6359", "6362-6368"]
+garage = "platte"
+built = 2018
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6356-6415"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6360-6361"]
+garage = "platte"
+built = 2018
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6356-6415"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6369-6371"]
+garage = "platte"
+built = 2018
+confidence = "confirmed"
+source = ["gtfs-rt"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6372-6393"]
+garage = "englewood"
+built = 2018
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6356-6415"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6394-6397"]
+garage = "east-metro"
+built = 2018
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6356-6415"]
+
+[[roster]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6398-6415"]
+garage = "commerce-city"
+built = 2018
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6356-6415"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6501-6522"]
+garage = "englewood"
+built = 2020
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6501-6580"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6523-6525"]
+garage = "longmont"
+built = 2020
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6501-6580"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6526-6538", "6546-6553", "6555-6562", "6564-6571", "6574-6580"]
+garage = "denver-north"
+built = 2020
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6501-6580"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6539-6545"]
+garage = "commerce-city"
+built = 2020
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6501-6580"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6554"]
+garage = "denver-north"
+built = 2020
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6501-6580"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6581-6584"]
+garage = "englewood"
+built = 2022
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6581-6697"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6585-6592"]
+garage = "englewood"
+built = 2023
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6581-6697"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6593-6599", "6601-6629"]
+garage = "longmont"
+built = 2023
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6581-6697"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6600", "6630"]
+garage = "longmont"
+built = 2023
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6581-6697"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6631-6653", "6668-6677"]
+garage = "east-metro"
+built = 2023
+confidence = "confirmed"
+source = ["gtfs-rt"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6654-6667"]
+garage = "commerce-city"
+built = 2023
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6581-6697"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6678-6686", "6688-6694", "6696-6697"]
+garage = "denver-north"
+built = 2023
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-6581-6697"]
+
+[[roster]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6687"]
+garage = "denver-north"
+built = 2023
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-6581-6697"]
 
 [[roster]]
 vehicle = "mci-d4500cl-1500"
-numbers = ["1501-1554"]
-candidates = ["platte", "east-metro", "boulder"]
+numbers = ["1502", "1525", "1531", "1536"]
+garage = "east-metro"
+built = 2013
 confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-note = "No suffix, so an RTD garage; the list does not say which."
+source = ["cptdb-1501-1554"]
+
+[[roster]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1504", "1506", "1535", "1546", "1548-1550"]
+garage = "boulder"
+built = 2013
+confidence = "confirmed"
+source = ["gtfs-rt"]
+
+[[roster]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1507", "1509-1510", "1513", "1515", "1539-1541"]
+garage = "boulder"
+built = 2013
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-1501-1554"]
+
+[[roster]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1511"]
+garage = "boulder"
+built = 2013
+confidence = "inferred"
+source = ["cptdb-1501-1554"]
+
+[[roster]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1516", "1533"]
+garage = "east-metro"
+built = 2013
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-1501-1554"]
+
+[[roster]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1519-1521", "1524", "1526-1527", "1530", "1532"]
+garage = "east-metro"
+built = 2013
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-1501-1554"]
+
+[[roster]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1552"]
+garage = "platte"
+built = 2013
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-1501-1554"]
 
 [[roster]]
 vehicle = "mci-d4500ct-3600"
-numbers = ["3601-3659", "3661-3674", "3701-3742"]
-candidates = ["platte", "east-metro", "boulder"]
+numbers = ["3601"]
+garage = "boulder"
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-3601"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3602-3608", "3610-3619", "3621-3628", "3634-3641", "3643-3645"]
+garage = "boulder"
+built = 2016
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-3602-3659"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3609"]
+garage = "boulder"
+built = 2016
 confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-note = "No suffix, so an RTD garage; the list does not say which."
+source = ["gtfs-rt", "cptdb-3602-3659"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3629-3630", "3632-3633", "3646-3647", "3649", "3651-3657"]
+garage = "platte"
+built = 2016
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-3602-3659"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3631", "3648", "3650", "3659"]
+garage = "platte"
+built = 2016
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-3602-3659"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3661-3669", "3671-3672"]
+garage = "platte"
+built = 2020
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-3661-3674"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3670", "3673-3674"]
+garage = "platte"
+built = 2020
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-3661-3674"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3701-3706", "3708-3713", "3720-3722", "3725-3727"]
+garage = "boulder"
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-3701-3742"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3715-3719", "3723-3724", "3729-3730", "3732-3738", "3741-3742"]
+garage = "platte"
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-3701-3742"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3728"]
+garage = "boulder"
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-3701-3742"]
+
+[[roster]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3731", "3739"]
+garage = "platte"
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-3701-3742"]
 
 [[roster]]
 vehicle = "newflyer-xd60-1800"
-numbers = ["1801-1812"]
+numbers = ["1801"]
 garage = "platte"
+built = 2014
 confidence = "inferred"
-source = "blueprint"
-as_of = "2024-08"
-note = "The Platte site plan marks parking for 60-foot Free MetroRide buses."
+source = ["gtfs-rt", "cptdb-1801-1812"]
+
+[[roster]]
+vehicle = "newflyer-xd60-1800"
+numbers = ["1802-1812"]
+garage = "platte"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-1801-1812"]
 
 [[roster]]
 vehicle = "newflyer-xd60-9300"
-numbers = ["9301-9398", "9401-9406"]
-candidates = ["platte", "east-metro"]
-confidence = "inferred"
-source = "gdt"
-as_of = "2025-03"
-note = "RTD listed 58 60-foot buses at Platte, 58 at East Metro, and 0 at Boulder in August 2024; the Platte count may include Free MetroRide buses."
-
-[[sighting]]
-garage = "platte"
-date = "2026-12-22"
 numbers = [
-  "1536", "1653", "1661", "1662", "1665", "1675", "1682", "1683", "3646",
-  "3718", "6033", "6039", "6071", "6122", "6124", "6126", "6241", "6317",
-  "6328", "6332", "6333", "6339", "6340", "6361", "9348",
+  "9301-9304", "9306-9310", "9312-9326", "9328", "9331-9332", "9367", "9370-9380",
 ]
-confidence = "confirmed"
-source = "gtfs-rt"
-
-[[sighting]]
 garage = "east-metro"
-date = "2026-12-22"
-numbers = [
-  "1527", "6062", "6070", "6085", "6104", "6114", "6116", "6230", "6266",
-  "6268", "6276", "6285", "6290", "6308", "6395", "6635", "6641", "6647",
-  "9302", "9309", "9323", "9365", "9378", "9384", "9386",
-]
+built = 2014
 confidence = "confirmed"
-source = "gtfs-rt"
+source = ["gtfs-rt", "cptdb-9301-9380"]
 
-[[sighting]]
+[[roster]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9311"]
+garage = "east-metro"
+built = 2014
+confidence = "inferred"
+source = ["cptdb-9301-9380"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9327", "9329", "9333-9339", "9341-9346", "9348-9366"]
+garage = "platte"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-9301-9380"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9347"]
+garage = "platte"
+built = 2014
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-9301-9380"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9369"]
+garage = "east-metro"
+built = 2014
+confidence = "inferred"
+source = ["gtfs-rt", "cptdb-9301-9380"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9381-9386", "9388"]
+garage = "east-metro"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-9381-9398"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9389-9396", "9398"]
+garage = "platte"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-9381-9398"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9401-9406"]
+garage = "east-metro"
+built = 2016
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-9401-9406"]
+
+[[idle]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1501", "1503", "1517", "1522-1523", "1528-1529", "1534", "1537", "1543"]
+garage = "east-metro"
+built = 2013
+source = ["cptdb-1501-1554"]
+
+[[idle]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1508", "1512", "1514"]
 garage = "boulder"
-date = "2026-12-22"
-numbers = ["1506", "1526", "1548", "3602", "3722", "6156", "6159"]
-confidence = "confirmed"
-source = "gtfs-rt"
+built = 2013
+source = ["cptdb-1501-1554"]
 
-[[sighting]]
-garage = "commerce-city"
-date = "2026-12-22"
-numbers = ["6002", "6175", "6176", "6182", "6667"]
-confidence = "confirmed"
-source = "gtfs-rt"
+[[idle]]
+vehicle = "mci-d4500cl-1500"
+numbers = ["1544", "1551", "1553-1554"]
+garage = "platte"
+built = 2013
+source = ["cptdb-1501-1554"]
 
-[[sighting]]
+[[idle]]
+vehicle = "byd-k10mr-1650"
+numbers = ["1651", "1659", "1663", "1686"]
+garage = "platte"
+built = 2017
+source = ["cptdb-1651-1686"]
+
+[[idle]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3620", "3642"]
+garage = "boulder"
+built = 2016
+source = ["cptdb-3602-3659"]
+
+[[idle]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3707"]
+garage = "boulder"
+source = ["cptdb-3701-3742"]
+
+[[idle]]
+vehicle = "mci-d4500ct-3600"
+numbers = ["3714", "3740"]
+garage = "platte"
+source = ["cptdb-3701-3742"]
+
+[[idle]]
+vehicle = "gillig-lf40-6000"
+numbers = [
+  "6001", "6047-6048", "6050", "6057", "6059", "6061", "6064", "6067-6069", "6084",
+  "6091", "6102-6103", "6107",
+]
+garage = "east-metro"
+built = 2014
+source = ["cptdb-6001-6125"]
+
+[[idle]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6006", "6014-6015", "6017-6019", "6023", "6025", "6041", "6120"]
+garage = "platte"
+built = 2014
+source = ["cptdb-6001-6125"]
+
+[[idle]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6035"]
+garage = "boulder"
+built = 2014
+source = ["cptdb-6001-6125"]
+
+[[idle]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6119"]
 garage = "denver-north"
-date = "2026-12-22"
-numbers = ["6202", "6351", "6530", "6564"]
-confidence = "confirmed"
-source = "gtfs-rt"
+built = 2014
+source = ["cptdb-6001-6125"]
 
-[[sighting]]
+[[idle]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6152"]
 garage = "englewood"
-date = "2026-12-22"
-numbers = ["3005", "3009", "6143"]
-confidence = "confirmed"
-source = "gtfs-rt"
+built = 2015
+source = ["cptdb-6126-6299"]
 
-[[sighting]]
-garage = "longmont"
-date = "2026-12-22"
-numbers = ["3014", "3015", "3021", "6056", "6626", "6629"]
-confidence = "confirmed"
-source = "gtfs-rt"
+[[idle]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6203-6204"]
+garage = "denver-north"
+built = 2015
+source = ["cptdb-6126-6299"]
+
+[[idle]]
+vehicle = "gillig-lf40-6000"
+numbers = ["6284", "6288"]
+garage = "east-metro"
+built = 2015
+source = ["cptdb-6126-6299"]
+
+[[idle]]
+vehicle = "gillig-lf40-6300"
+numbers = ["6349-6350"]
+garage = "denver-north"
+built = 2018
+source = ["cptdb-6341-6355"]
+
+[[idle]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6563", "6572-6573"]
+garage = "denver-north"
+built = 2020
+source = ["cptdb-6501-6580"]
+
+[[idle]]
+vehicle = "gillig-lf40-6500"
+numbers = ["6695"]
+garage = "denver-north"
+built = 2023
+source = ["cptdb-6581-6697"]
+
+[[idle]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9305", "9330", "9368"]
+garage = "east-metro"
+built = 2014
+source = ["cptdb-9301-9380"]
+
+[[idle]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9340"]
+garage = "platte"
+built = 2014
+source = ["cptdb-9301-9380"]
+
+[[idle]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9387"]
+garage = "east-metro"
+built = 2015
+source = ["cptdb-9381-9398"]
+
+[[retired]]
+numbers = [
+  "1505", "1518", "1538", "1542", "1545", "1547", "3658", "6012", "6046", "9397",
+]

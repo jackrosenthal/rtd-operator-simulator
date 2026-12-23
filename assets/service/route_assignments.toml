@@ -1,1556 +1,1331 @@
-# Which garage and which buses run each route.
+# Which garages and which buses run each route.
 #
-# `confidence` covers `division`, `operator_confidence` covers `operator`, and
-# `vehicle_confidence` covers `vehicles` and `alternates`.  Vehicle ids name
-# files in assets/vehicles.  `seen` lists fleet numbers observed on the route's
-# blocks on the evening of 2026-12-22 (September 2026 runboard).
-# `earlier_contracts` names contract lists that include the route; those lists
-# are years old, and many routes have moved since.  A statement about an earlier
-# runboard counts as inferred, not confirmed.
+# Written by crates/data/scripts/service_assignments.py, except `note` and
+# `earlier_contracts`, which are written by hand.
+#
+# `division` is the garage with the most work, and `divisions` lists the garages
+# with regular blocks by day type, most blocks first.  A route's day type is
+# absent when the route does not run.  block_garages.toml gives the garage of each
+# block, and observed_fleet.toml gives the share of each vehicle type.
+#   confidence  confirmed: the observations and CPTDB's table agree on `divisions`
+#               inferred: they differ, or only one lists the route.  `cptdb` gives
+#               the table's garages for the day types which differ.  The table
+#               predates the runboard, so the observations decide.
+#               assumed: no observation
+#   vehicles    types which ran at least a fifth of the observed trips, most
+#               first; `alternates` ran at least a fiftieth.  Ids name files in
+#               assets/vehicles.
+# `earlier_contracts` names contract lists that include the route; many routes
+# have moved since.
 
 [sources]
 gtfs = "https://www.rtd-denver.com/files/gtfs/google_transit.zip (feed of 2026-12-22; blocks and trips)"
-gtfs-rt = "https://www.rtd-denver.com/files/gtfs-rt/VehiclePosition.pb (evening of 2026-12-22), matched to fleet_garages.toml"
-blueprint = "https://cdn.rtd-denver.com/image/upload/v1734383632/FFTP-Facilities-Transition-Blueprint_2024-12-16_l5nnff.pdf"
-board-3703 = "RTD board packet, meeting 3703, 2024-10-08: 60-foot buses run limited routes such as 15L and 0L"
-board-3704 = "RTD board packet, meeting 3704, 2024-10-09: RTD operates and maintains all intercity coaches"
-rtd-news-2024 = "https://www.rtd-denver.com/community/news/2024/my-favorite-bus-in-the-rtd-fleet-and-its-future"
-rtd-news-2025 = "https://www.rtd-denver.com/community/news/2025/transdev-operator-s-care-for-his-customers-is-evident-all-year-long"
+gtfs-rt = "RTD vehicle positions, 2026-09-27 to 2026-12-22; docs/research/observed-service.md"
 g24-2014 = "RTD board packet, meeting 2844, 2019-02-12: Commerce City routes as of 2014-08-17"
 g27-2016 = "RTD board packet, meeting 2591, 2017-04-11: Denver North routes as of 2016-08-14"
 g29-2019 = "RTD board packet, meeting 2885, 2019-07-09: Englewood routes as of 2019-01-13"
 g30-2020 = "RTD board packet, meeting 3008, 2020-06-09: Longmont routes as of 2020-01-12"
+cptdb = "CPTDB wiki, Regional Transportation District Bus Routes and Operating Divisions, revision of 2026-05-26, for the June 2026 runboard: https://cptdb.ca/wiki/index.php/Regional_Transportation_District_Bus_Routes_and_Operating_Divisions"
 
 [[route]]
 id = "0"
 division = "platte"
-operator = "rtd"
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
 vehicles = ["newflyer-xd60-9300"]
-alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6021, 6243, 9336, 9337, 9364, 9390, 9391, 9392]
-note = "60-foot buses seen."
+alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "0B"
 division = "platte"
-operator = "rtd"
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
 vehicles = ["newflyer-xd60-9300"]
 alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [9360, 9366]
-note = "60-foot buses seen."
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "0L"
 division = "platte"
-operator = "rtd"
+divisions = { weekday = ["platte"] }
 vehicles = ["newflyer-xd60-9300"]
-alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["board-3703"]
-note = "RTD names this route as a 60-foot limited."
+alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "1"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6083, 6359]
+divisions = { weekday = ["platte", "east-metro"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = ["gillig-lf40-6500"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["platte"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
-note = "The three routes share blocks.  Contracted in earlier years; RTD-roster buses ran them on 2026-12-22."
 
 [[route]]
 id = "3"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "rtd-news-2024", "rtd-news-2025"]
-seen = [6170, 6289, 6664]
+divisions = { weekday = ["commerce-city", "east-metro"], saturday = ["commerce-city"], sunday = ["commerce-city"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
-note = "RTD said in January 2024 that the route is based primarily at Commerce City.  One RTD number seen."
 
 [[route]]
 id = "3L"
-division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
-note = "Follows route 3."
+division = "east-metro"
+divisions = { weekday = ["east-metro"] }
+vehicles = ["newflyer-xd60-9300", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "4"
-division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g29-2019"]
+division = "platte"
+divisions = { weekday = ["platte", "commerce-city", "englewood"], saturday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = ["gillig-lf40-6500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
 
 [[route]]
 id = "6"
 division = "denver-north"
-operator = "transdev"
+divisions = { weekday = ["denver-north"], saturday = ["denver-north"], sunday = ["denver-north"] }
 vehicles = ["gillig-lf40-6500"]
 alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6199, 6577]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016"]
 
 [[route]]
 id = "7"
 division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6534, 6682]
+divisions = { weekday = ["denver-north"], saturday = ["platte"], sunday = ["denver-north"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "8"
 division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g27-2016"]
+divisions = { weekday = ["denver-north", "platte"], saturday = ["platte"], sunday = ["denver-north"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016"]
 
 [[route]]
 id = "9"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6083, 6247, 6315, 6359]
-note = "The three routes share blocks.  Contracted in earlier years; RTD-roster buses ran them on 2026-12-22."
+divisions = { weekday = ["platte", "east-metro"], saturday = ["denver-north", "platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = ["gillig-lf40-6500"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["platte"] }
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "10"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6058, 6078, 6287, 6646, 6653]
+divisions = { weekday = ["east-metro"], saturday = ["denver-north", "platte", "east-metro"], sunday = ["east-metro", "denver-north", "platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { saturday = ["east-metro", "denver-north"], sunday = ["east-metro", "denver-north"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016"]
-note = "Mixed numbers seen: three RTD, two Commerce City."
 
 [[route]]
 id = "11"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6083, 6247, 6315, 6359]
+divisions = { weekday = ["platte", "east-metro"], saturday = ["englewood", "commerce-city"], sunday = ["platte", "englewood"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = ["gillig-lf40-6500"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["platte"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g29-2019"]
-note = "The three routes share blocks.  Contracted in earlier years; RTD-roster buses ran them on 2026-12-22."
 
 [[route]]
 id = "12"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6011, 6016, 6045, 6370, 6697]
+divisions = { weekday = ["platte", "denver-north"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = ["gillig-lf40-6500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
-note = "One of four buses carried an Englewood number.  Contracted in 2014, 2016, and 2019."
 
 [[route]]
 id = "14"
-division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g29-2019"]
+division = "commerce-city"
+divisions = { weekday = ["commerce-city"], saturday = ["englewood"], sunday = ["east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500", "gillig-lf40-6300"]
+alternates = []
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { sunday = ["englewood"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "15"
 division = "east-metro"
-operator = "rtd"
+divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
 vehicles = ["newflyer-xd60-9300"]
-alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [9303, 9316, 9324, 9328, 9371, 9373, 9374, 9375, 9377, 9388, 9406]
-note = "60-foot buses seen."
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "15L"
 division = "east-metro"
-operator = "rtd"
+divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
 vehicles = ["newflyer-xd60-9300"]
-alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3703"]
-seen = [9308, 9317, 9321, 9328, 9370, 9376, 9403]
-note = "RTD names this route as a 60-foot limited."
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "16"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6117, 6125, 6249, 6251]
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "17"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6009, 6010, 6042]
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016"]
 
 [[route]]
 id = "19"
 division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6037, 6538, 6679]
+divisions = { weekday = ["denver-north", "platte"], saturday = ["denver-north"], sunday = ["denver-north", "platte"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016"]
 
 [[route]]
 id = "20"
-division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6098, 6108, 6648]
+division = "east-metro"
+divisions = { weekday = ["east-metro", "platte"], saturday = ["denver-north", "platte", "east-metro"], sunday = ["east-metro", "platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300", "newflyer-xd60-9300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { saturday = ["platte"], sunday = ["platte"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
-note = "Mixed numbers seen: two RTD, one Commerce City."
 
 [[route]]
 id = "21"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6140, 6504, 6517, 6583]
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6300", "gillig-lf40-6000"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "22"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6300", "gillig-lf40-6000"]
 alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6508, 6585]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "23"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
-note = "Weekday peak route."
+divisions = { weekday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt"]
 
 [[route]]
 id = "24"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6177, 6190, 6659]
+divisions = { weekday = ["commerce-city"], saturday = ["commerce-city"], sunday = ["commerce-city"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014"]
 
 [[route]]
 id = "28"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6008, 6026]
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "30"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6144, 6145, 6587]
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6300", "gillig-lf40-6000"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "31"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [3011, 6502, 6513, 6588, 6590]
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6300", "gillig-lf40-6000"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "32"
-division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g24-2014"]
+division = "platte"
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "35"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6381]
+divisions = { weekday = ["englewood"], saturday = ["englewood", "east-metro"], sunday = ["englewood"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6300", "gillig-lf40-6000"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
 
 [[route]]
 id = "36"
 division = "englewood"
-operator = "transdev"
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
 vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6139, 6521]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g29-2019"]
 
 [[route]]
 id = "37"
-division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6058]
-note = "Shares a block with 10."
+division = "denver-north"
+divisions = { weekday = ["denver-north", "east-metro", "commerce-city"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["commerce-city", "east-metro", "platte", "denver-north"] }
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "38"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6183, 6543, 6665]
+divisions = { weekday = ["commerce-city", "platte"], saturday = ["commerce-city", "platte"], sunday = ["platte", "commerce-city"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016"]
 
 [[route]]
 id = "40"
 division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
+divisions = { weekday = ["denver-north"], saturday = ["denver-north", "platte", "commerce-city"], sunday = ["commerce-city", "denver-north"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
 confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6198, 6200, 6208, 6692]
+vehicle_confidence = "confirmed"
+cptdb = { saturday = ["platte", "denver-north"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016"]
 
 [[route]]
 id = "42"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6073, 6087, 6106, 6110, 6231, 6280, 6354, 6652, 6675]
+divisions = { weekday = ["east-metro", "denver-north", "platte"], saturday = ["east-metro"], sunday = ["east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["east-metro"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014"]
-note = "The two routes share all 18 weekday blocks.  Six RTD numbers and two Denver North numbers seen."
 
 [[route]]
 id = "43"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6244, 6277, 6341]
+divisions = { weekday = ["east-metro", "platte", "commerce-city"], saturday = ["platte", "east-metro"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = ["gillig-lf40-6500"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["east-metro", "platte"] }
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "44"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6295, 6299]
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["platte", "englewood"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "45"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6073, 6087, 6106, 6110, 6231, 6280, 6354, 6652, 6675]
+divisions = { weekday = ["east-metro", "denver-north", "platte"], saturday = ["east-metro"], sunday = ["east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["east-metro"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014"]
-note = "The two routes share all 18 weekday blocks.  Six RTD numbers and two Denver North numbers seen."
 
 [[route]]
 id = "46"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g29-2019"]
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf29-3000"]
+alternates = ["gillig-lf40-6500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
 
 [[route]]
 id = "48"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6197, 6322]
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
 
 [[route]]
 id = "49"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6655, 6662]
+divisions = { weekday = ["commerce-city"], saturday = ["commerce-city"], sunday = ["commerce-city"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "51"
 division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
+divisions = { weekday = ["denver-north", "englewood"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
 confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6007, 6526, 6574, 6683]
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["platte", "denver-north"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g29-2019"]
 
 [[route]]
 id = "52"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
+divisions = { weekday = ["commerce-city"], saturday = ["commerce-city"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+alternates = []
 confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "rtd-news-2025"]
-seen = [6165, 6656, 6661]
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["commerce-city", "denver-north"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
-note = "RTD names a Transdev Denver North operator on the route in January 2025; the three buses seen carried Commerce City numbers."
 
 [[route]]
 id = "53"
-division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
+division = "denver-north"
+divisions = { weekday = ["denver-north"], saturday = ["denver-north"], sunday = ["denver-north"] }
+vehicles = ["gillig-lf40-6500"]
+alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "59"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g29-2019"]
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf29-3000"]
+alternates = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { sunday = ["platte"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "65"
-division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
+division = "east-metro"
+divisions = { weekday = ["east-metro", "denver-north", "platte"], saturday = ["east-metro"], sunday = ["commerce-city"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300", "newflyer-xd60-9300"]
 confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6527, 6565, 6675]
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["denver-north"], saturday = ["commerce-city", "east-metro", "denver-north"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 
 [[route]]
 id = "66"
 division = "englewood"
-operator = "transdev"
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
 vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g29-2019"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
 
 [[route]]
 id = "72"
-division = "commerce-city"
-operator = "transdev"
+division = "denver-north"
+divisions = { weekday = ["denver-north", "commerce-city"], saturday = ["commerce-city"] }
 vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
 alternates = ["gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g24-2014"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014"]
 
 [[route]]
 id = "73"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
+divisions = { weekday = ["englewood", "platte", "denver-north"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6300", "gillig-lf40-6000"]
+alternates = []
 confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6136, 6146, 6378, 6391]
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["englewood", "denver-north"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
 
 [[route]]
 id = "76"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6160, 6169, 6657]
+divisions = { weekday = ["commerce-city"], saturday = ["englewood", "denver-north"], sunday = ["denver-north"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016"]
-note = "One RTD number also seen."
 
 [[route]]
 id = "80"
-division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g27-2016"]
+division = "commerce-city"
+divisions = { weekday = ["commerce-city", "denver-north"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["denver-north"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016"]
 
 [[route]]
 id = "83D"
-division = "east-metro"
-operator = "rtd"
+division = "platte"
+divisions = { weekday = ["platte"] }
 vehicles = ["newflyer-xd60-9300"]
-alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6090, 6672, 9356, 9393]
-note = "60-foot and 40-foot buses seen."
+alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "83L"
-division = "east-metro"
-operator = "rtd"
+division = "platte"
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
 vehicles = ["newflyer-xd60-9300"]
-alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6090, 6672, 9356, 9393]
-note = "60-foot and 40-foot buses seen."
+alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "88"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6410, 6663]
+divisions = { weekday = ["commerce-city"], saturday = ["commerce-city"], sunday = ["commerce-city"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014"]
-note = "One RTD number also seen."
 
 [[route]]
 id = "88L"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
+divisions = { weekday = ["commerce-city"], saturday = ["commerce-city"], sunday = ["commerce-city", "platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500", "gillig-lf40-6300"]
+alternates = []
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { sunday = ["commerce-city"] }
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "92"
 division = "denver-north"
-operator = "transdev"
+divisions = { weekday = ["denver-north"], saturday = ["denver-north"], sunday = ["denver-north"] }
 vehicles = ["gillig-lf40-6500"]
 alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g27-2016"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016"]
 
 [[route]]
 id = "93L"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+divisions = { weekday = ["commerce-city"], saturday = ["denver-north"], sunday = ["denver-north"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
 alternates = ["gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "99"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6187, 6544]
+divisions = { weekday = ["commerce-city"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "100"
 division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6342, 6540]
+divisions = { weekday = ["commerce-city"], saturday = ["commerce-city"], sunday = ["denver-north"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
-note = "One Commerce City number and one RTD number seen.  Contracted from Englewood in 2019."
 
 [[route]]
 id = "104L"
 division = "platte"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704"]
-seen = [3631, 3672, 3729]
-note = "Coaches seen."
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "105"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6063, 6072, 6265, 6275]
+divisions = { weekday = ["east-metro", "denver-north"], saturday = ["east-metro", "denver-north"], sunday = ["east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "112"
 division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g27-2016"]
+divisions = { weekday = ["denver-north"], saturday = ["denver-north"], sunday = ["denver-north"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016"]
 
 [[route]]
 id = "116X"
 division = "platte"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
+divisions = { weekday = ["platte"] }
+vehicles = ["mci-d4500ct-3600"]
 alternates = []
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
-note = "Peak foothill routes sharing blocks."
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "120"
 division = "denver-north"
-operator = "transdev"
+divisions = { weekday = ["denver-north"], saturday = ["denver-north"], sunday = ["denver-north"] }
 vehicles = ["gillig-lf40-6500"]
 alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g27-2016"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014", "g27-2016"]
 
 [[route]]
 id = "120L"
 division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6689, 6693]
+divisions = { weekday = ["denver-north"], saturday = ["denver-north"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "120X"
 division = "platte"
-operator = "rtd"
+divisions = { weekday = ["platte"], saturday = ["platte", "east-metro"] }
 vehicles = ["newflyer-xd60-9300"]
-alternates = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [9351]
-note = "60-foot bus seen.  Park-n-Ride express, so a coach is a plausible substitute."
+alternates = ["mci-d4500ct-3600", "gillig-lf40-6300", "gillig-lf40-6000"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "121"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6097, 6269, 6293, 6307, 6547, 6552]
+divisions = { weekday = ["east-metro", "denver-north"], saturday = ["east-metro"], sunday = ["east-metro", "commerce-city"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "130"
-division = "commerce-city"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+division = "east-metro"
+divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["commerce-city", "east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
 alternates = ["gillig-lf40-6300"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "rtd-news-2025"]
-seen = [6099, 6644]
-note = "RTD names a Transdev Denver North operator on the route in January 2025; the buses seen carried a Commerce City number and an RTD number."
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "131"
 division = "east-metro"
-operator = "rtd"
 vehicles = ["gillig-lf40-6000"]
 alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
 confidence = "assumed"
-operator_confidence = "assumed"
 vehicle_confidence = "assumed"
 source = ["gtfs"]
+note = "Starts 2027-01-03."
 earlier_contracts = ["g29-2019"]
-note = "Starts 2027-01-03.  Contracted from Englewood in 2019."
 
 [[route]]
 id = "133"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6074, 6195]
+divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "135"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6077, 6195, 6352]
+divisions = { weekday = ["east-metro"], saturday = ["east-metro", "platte"], sunday = ["east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { saturday = ["east-metro"] }
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "139"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6077, 6195, 6352]
+divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "145X"
-division = "platte"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600"]
-alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
+division = "commerce-city"
+divisions = { weekday = ["commerce-city", "platte"], saturday = ["commerce-city"], sunday = ["commerce-city"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g24-2014"]
-note = "Two weekday blocks, one shared with 1 and one with 11, which 40-foot RTD buses ran.  Contracted from Commerce City in 2014."
 
 [[route]]
 id = "153"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6051, 6101, 6263, 6281, 6286, 6313]
+divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "169"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6079, 6100, 6311]
+divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["commerce-city"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "169L"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["newflyer-xd60-9300"]
-alternates = ["gillig-lf40-6000"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [9321]
+divisions = { weekday = ["east-metro"], saturday = ["east-metro", "platte"], sunday = ["east-metro"] }
+vehicles = ["newflyer-xd60-9300", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6500", "gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 note = "Shares blocks with 15L."
 
 [[route]]
 id = "204"
 division = "longmont"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g30-2020"]
+divisions = { weekday = ["longmont", "boulder"], saturday = ["longmont"], sunday = ["longmont"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
 
 [[route]]
 id = "205"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont"], saturday = ["longmont"], sunday = ["longmont"] }
 vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g30-2020"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
 
 [[route]]
 id = "206"
-division = "longmont"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g30-2020"]
+division = "boulder"
+divisions = { weekday = ["boulder", "longmont"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
 
 [[route]]
 id = "208"
 division = "longmont"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g30-2020"]
+divisions = { weekday = ["longmont", "boulder"], saturday = ["longmont"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
 
 [[route]]
 id = "225"
 division = "longmont"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
+divisions = { weekday = ["boulder", "longmont"], saturday = ["longmont", "boulder"], sunday = ["longmont"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = []
 confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6625]
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["longmont"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "A 2025 public comment says the Boulder division also ran the route."
 
 [[route]]
 id = "225D"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont", "boulder"], saturday = ["boulder", "longmont"] }
 vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
+alternates = ["gillig-lf40-6000"]
 confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6625]
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["longmont"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "A 2025 public comment says the Boulder division also ran the route."
 
 [[route]]
 id = "225T"
 division = "longmont"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
+divisions = { weekday = ["longmont", "boulder"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = []
 confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6625]
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["longmont"] }
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "A 2025 public comment says the Boulder division also ran the route."
 
 [[route]]
 id = "228A"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont"], saturday = ["longmont"], sunday = ["longmont"] }
 vehicles = ["gillig-lf29-3000"]
 alternates = ["gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g30-2020"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016", "g30-2020"]
 
 [[route]]
 id = "228F"
 division = "longmont"
-operator = "transdev"
-vehicles = ["gillig-lf29-3000"]
-alternates = ["gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g30-2020"]
+divisions = { weekday = ["longmont"] }
+vehicles = ["gillig-lf29-3000", "gillig-lf40-6500"]
+alternates = ["gillig-lf40-6000"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g27-2016", "g30-2020"]
 
 [[route]]
 id = "287"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont"], saturday = ["longmont"] }
 vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6627]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "323"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont"], saturday = ["longmont"] }
 vehicles = ["gillig-lf29-3000"]
-alternates = ["gillig-lf40-6500"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["rtd-news-2024"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "RTD places the 300-series routes in Longmont."
 
 [[route]]
 id = "324"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont"], saturday = ["longmont"], sunday = ["longmont"] }
 vehicles = ["gillig-lf29-3000"]
-alternates = ["gillig-lf40-6500"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["rtd-news-2024"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "RTD places the 300-series routes in Longmont."
 
 [[route]]
 id = "326"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont"], saturday = ["longmont"] }
 vehicles = ["gillig-lf29-3000"]
-alternates = ["gillig-lf40-6500"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["rtd-news-2024"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "RTD places the 300-series routes in Longmont."
 
 [[route]]
 id = "327"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont"], saturday = ["longmont"] }
 vehicles = ["gillig-lf29-3000"]
-alternates = ["gillig-lf40-6500"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["rtd-news-2024"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "RTD places the 300-series routes in Longmont."
 
 [[route]]
 id = "402L"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6132, 6518]
+divisions = { weekday = ["englewood"], saturday = ["englewood"], sunday = ["englewood"] }
+vehicles = ["gillig-lf29-3000"]
+alternates = ["gillig-lf40-6500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
 
 [[route]]
 id = "483"
 division = "englewood"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500", "gillig-lf40-6000", "gillig-lf40-6300"]
-alternates = ["gillig-lf29-3000"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["g29-2019"]
+divisions = { weekday = ["englewood"] }
+vehicles = ["gillig-lf29-3000"]
+alternates = ["gillig-lf40-6500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g29-2019"]
 
 [[route]]
 id = "520"
 division = "denver-north"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf40-6000", "gillig-lf40-6300"]
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
+divisions = { weekday = ["denver-north"], saturday = ["denver-north"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = ["gillig-lf40-6300"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "AB1"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704", "blueprint"]
-seen = [3619, 3621, 3637, 3645]
-note = "Coaches seen.  Interlines with the Flatiron Flyer."
+divisions = { weekday = ["boulder"], saturday = ["boulder"], sunday = ["boulder"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "AB2"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704", "blueprint"]
-seen = [3619, 3621, 3637, 3645]
-note = "Coaches seen.  Interlines with the Flatiron Flyer."
+divisions = { weekday = ["boulder"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "AB3"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["board-3704", "blueprint"]
-note = "Coaches seen.  Interlines with the Flatiron Flyer."
+divisions = { saturday = ["boulder"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "AL"
 division = "boulder"
-operator = "rtd"
+divisions = { weekday = ["boulder", "east-metro"], saturday = ["boulder", "east-metro"], sunday = ["boulder", "east-metro"] }
 vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
 alternates = []
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704"]
-seen = [3623, 3706]
-note = "Coaches seen."
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt"]
 
 [[route]]
 id = "ART"
 division = "platte"
-operator = "rtd"
-vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6032, 6113]
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 note = "Merged into 49 on 2027-01-03."
 
 [[route]]
 id = "AT"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["mci-d4500cl-1500", "mci-d4500ct-3600"]
-alternates = ["newflyer-xd60-9300"]
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704"]
-seen = [1520, 1530, 9308, 9328, 9370, 9376]
-note = "Shares blocks with 15 and 15L, so 60-foot buses also appear."
+divisions = { weekday = ["east-metro"], saturday = ["east-metro", "platte"], sunday = ["east-metro", "platte"] }
+vehicles = ["mci-d4500cl-1500"]
+alternates = ["newflyer-xd60-9300", "mci-d4500ct-3600"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["east-metro", "platte"] }
+source = ["gtfs-rt", "cptdb"]
+note = "Shares blocks with 15 and 15L, so other bus types also appear."
 
 [[route]]
 id = "ATA"
 division = "east-metro"
-operator = "rtd"
-vehicles = ["mci-d4500cl-1500", "mci-d4500ct-3600"]
-alternates = []
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704"]
-seen = [1530]
+divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
+vehicles = ["mci-d4500cl-1500"]
+alternates = ["mci-d4500ct-3600", "newflyer-xd60-9300"]
+confidence = "inferred"
+vehicle_confidence = "confirmed"
+cptdb = { weekday = ["east-metro", "platte"], saturday = ["east-metro", "platte"], sunday = ["east-metro", "platte"] }
+source = ["gtfs-rt", "cptdb"]
 note = "One trip a day, in an AT block."
 
 [[route]]
 id = "BOLT"
 division = "boulder"
-operator = "rtd"
+divisions = { weekday = ["boulder"], saturday = ["boulder"], sunday = ["boulder"] }
 vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
 alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704"]
-seen = [1513, 3635]
-note = "Coaches seen."
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "BOND"
 division = "longmont"
-operator = "transdev"
+divisions = { weekday = ["longmont"], saturday = ["longmont"], sunday = ["longmont"] }
 vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6594, 6622]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
 
 [[route]]
 id = "CV"
 division = "platte"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
-note = "Peak foothill routes sharing blocks."
+divisions = { weekday = ["platte"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "DASH"
 division = "longmont"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6238, 6603]
+divisions = { weekday = ["longmont", "boulder"], saturday = ["boulder", "longmont"], sunday = ["boulder"] }
+vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "Buses from the RTD roster were also seen, probably from Boulder."
 
 [[route]]
 id = "EV"
 division = "platte"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
-note = "Peak foothill routes sharing blocks."
+divisions = { weekday = ["platte"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "FF1"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704", "blueprint"]
-seen = [1550, 3614, 3615, 3632, 3662]
-note = "Blue 3600-series coaches.  The site plans also park Flatiron Flyer coaches at Platte, so some blocks may come from there."
+divisions = { weekday = ["boulder", "platte"], saturday = ["boulder", "platte"], sunday = ["boulder"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "FF2"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704", "blueprint"]
-seen = [3662]
-note = "Shares blocks or a corridor with FF1."
+divisions = { weekday = ["boulder", "platte"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "FF3"
 division = "boulder"
-operator = "rtd"
+divisions = { sunday = ["boulder"] }
 vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
 alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["board-3704", "blueprint"]
-note = "Shares blocks or a corridor with FF1."
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "FF4"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["board-3704", "blueprint"]
-note = "Shares blocks or a corridor with FF1."
+divisions = { weekday = ["boulder", "platte"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "FF5"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["board-3704", "blueprint"]
-note = "Shares blocks or a corridor with FF1."
+divisions = { weekday = ["boulder", "platte"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "FMR"
 division = "platte"
-operator = "rtd"
+divisions = { weekday = ["platte"] }
 vehicles = ["newflyer-xd60-1800"]
 alternates = []
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["blueprint"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 note = "The Platte site plan marks 60-foot Free MetroRide parking.  Weekday peaks only."
 
 [[route]]
 id = "FREE"
 division = "platte"
-operator = "rtd"
+divisions = { weekday = ["platte"], saturday = ["platte"], sunday = ["platte"] }
 vehicles = ["byd-k10mr-1650"]
 alternates = []
 confidence = "confirmed"
-operator_confidence = "confirmed"
 vehicle_confidence = "confirmed"
-source = ["gtfs-rt", "blueprint"]
-seen = [1655, 1657, 1667, 1669, 1673, 1678]
-note = "All 36 MallRide battery-electric buses are listed at Platte."
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "GS"
 division = "boulder"
-operator = "rtd"
+divisions = { weekday = ["boulder"] }
 vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
 alternates = []
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
-note = "Regional route at Downtown Boulder."
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "JUMP"
 division = "longmont"
-operator = "transdev"
-vehicles = ["gillig-lf40-6500"]
-alternates = ["gillig-lf29-3000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6234, 6237, 6607]
+divisions = { weekday = ["longmont", "boulder"], saturday = ["longmont", "boulder"], sunday = ["longmont", "boulder"] }
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6500"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "Buses from the RTD roster were also seen, probably from Boulder."
 
 [[route]]
 id = "LD1"
 division = "boulder"
-operator = "rtd"
+divisions = { weekday = ["boulder"] }
 vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
 alternates = []
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "In the 2020 Longmont contract list as LD; coaches are RTD-operated since at least 2024, so either operator is possible."
 
 [[route]]
 id = "LX2"
 division = "boulder"
-operator = "rtd"
+divisions = { weekday = ["boulder"] }
 vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
 alternates = []
-confidence = "assumed"
-operator_confidence = "inferred"
-vehicle_confidence = "assumed"
-source = ["board-3704"]
-note = "Shares blocks with FF2."
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "NB1"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = ["gillig-lf40-6000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704"]
-seen = [3708]
-note = "A coach was seen on the mountain route."
+divisions = { weekday = ["boulder"], saturday = ["boulder"], sunday = ["boulder"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "NB2"
 division = "boulder"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = ["gillig-lf40-6000"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt", "board-3704"]
-seen = [3708]
-note = "A coach was seen on the mountain route."
+divisions = { weekday = ["boulder"], saturday = ["boulder"], sunday = ["boulder"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "PD"
 division = "east-metro"
-operator = "rtd"
+divisions = { weekday = ["east-metro", "platte"] }
 vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
 alternates = []
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
-note = "Peak Parker route."
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "RX"
 division = "platte"
-operator = "rtd"
-vehicles = ["mci-d4500ct-3600", "mci-d4500cl-1500"]
-alternates = []
-confidence = "assumed"
-operator_confidence = "assumed"
-vehicle_confidence = "assumed"
-source = ["gtfs"]
-note = "Peak Brighton route."
+divisions = { weekday = ["platte"] }
+vehicles = ["mci-d4500ct-3600"]
+alternates = ["mci-d4500cl-1500"]
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 
 [[route]]
 id = "SKIP"
 division = "boulder"
-operator = "rtd"
+divisions = { weekday = ["boulder"], saturday = ["boulder"], sunday = ["boulder"] }
 vehicles = ["gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
-confidence = "inferred"
-operator_confidence = "inferred"
-vehicle_confidence = "inferred"
-source = ["gtfs-rt"]
-seen = [6224, 6225, 6253]
+alternates = []
+confidence = "confirmed"
+vehicle_confidence = "confirmed"
+source = ["gtfs-rt", "cptdb"]
 earlier_contracts = ["g30-2020"]
-note = "RTD numbers seen.  In the 2020 Longmont contract list for Sunday only."

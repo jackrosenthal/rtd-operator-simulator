@@ -9,6 +9,7 @@ mod gtfs;
 mod inspect;
 mod layers;
 mod matching;
+mod observations;
 mod osm;
 mod paths;
 mod rails;
@@ -71,6 +72,9 @@ enum Command {
     /// Look inside the packs.
     #[command(subcommand)]
     Inspect(inspect::Inspect),
+    /// Mine archived vehicle positions for garages, vehicles, and punctuality.
+    #[command(subcommand)]
+    Observations(observations::Observations),
 }
 
 fn main() -> Result<()> {
@@ -99,5 +103,6 @@ fn main() -> Result<()> {
         }
         Command::Voice => voice::build(&data),
         Command::Inspect(i) => inspect::run(&data, i),
+        Command::Observations(o) => observations::run(o),
     }
 }

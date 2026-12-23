@@ -11,11 +11,13 @@ csv.workspace = true
 flate2 = "1.1"
 geo = "0.34"
 glam.workspace = true
+jiff.workspace = true
 osmpbf = "0.3.8"
 postcard.workspace = true
 rayon.workspace = true
 rstar = "0.14"
 rtd-core.workspace = true
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde.workspace = true
 serde_json = "1"
 sha2 = "0.11"
