@@ -34,6 +34,13 @@ pub struct Rider {
     pub(crate) plan: Plan,
 }
 
+impl Rider {
+    /// Still on the way to the stop.
+    pub fn arriving(&self) -> bool {
+        self.plan.phase == crate::world::Phase::Arriving
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Journey {
     /// The vehicle the rider waits for or rides.

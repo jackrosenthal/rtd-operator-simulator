@@ -352,6 +352,7 @@ impl World {
             .filter(move |r| matches!(r.place, Place::Aboard { vehicle: v, .. } if v == vehicle))
     }
 
+    /// Riders at a stop, and those who come to the stop.
     pub fn waiting(&self, stop: StopIx) -> impl Iterator<Item = &Rider> {
         self.riders.iter().filter(move |r| {
             matches!(r.place, Place::Ground { stop: Some(s), .. } if s == stop)

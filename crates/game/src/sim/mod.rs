@@ -1266,6 +1266,10 @@ impl Sim {
             events: &events,
         });
         for n in &new {
+            if let NoticeKind::Violation(i) = n.kind {
+                let finding = &self.ops.ledger.findings[i];
+                tracing::debug!(?finding, controls = ?self.controls, "violation");
+            }
             if let NoticeKind::Incident(Incident::Road { state, .. }) = &n.kind {
                 self.chain_law = match state {
                     RoadState::ChainLaw => true,
@@ -1398,7 +1402,7 @@ impl Sim {
                     scene.obstructed = street.stop_taken(course, self.dist, stop.dist);
                 }
                 for r in self.riders.waiting(s.stop) {
-                    if r.journey.vehicle != Some(PLAYER) {
+                    if r.journey.vehicle != Some(PLAYER) || r.arriving() {
                         continue;
                     }
                     scene.waiting += 1;

@@ -139,7 +139,10 @@ impl Pilot {
             target = target.min(limit);
         }
         if let Some(mark) = goal.stop_at {
-            target = target.min(stopping_speed(mark - dist));
+            // The foot takes time to go from the throttle to the brake.
+            let lag = (self.wanted + BRAKE).max(0.0) / (2.0 * JERK);
+            let gap = (mark - dist).min((mark - dist - speed * lag).max(CLOSE + FINISH));
+            target = target.min(stopping_speed(gap));
         }
         if let Some((lead, gap)) = goal.lead {
             // Keep 4.5 m, and the headway at speed.

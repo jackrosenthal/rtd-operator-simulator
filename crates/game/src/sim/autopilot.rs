@@ -7,7 +7,7 @@ use rtd_core::world::Control;
 use rtd_ops::dispatch::{Canned, Message};
 use rtd_ops::input::{Action, Glance, Lead, PlatformSide, RailAspect, Sign};
 use rtd_ops::output::Phase;
-use rtd_passengers::{Assistance, EventKind, OperatorAction, RiderId};
+use rtd_passengers::{Assistance, EventKind, OperatorAction, Rider, RiderId};
 use rtd_physics::RoadCondition;
 use rtd_traffic::Aspect;
 use rtd_world::Turn;
@@ -669,6 +669,16 @@ impl Autopilot {
             }
         } else if settled && now >= release {
             self.task = Task::Leave { stop, since: now };
+            if let Some(s) = sim
+                .riders
+                .cabin(PLAYER)
+                .and_then(|c| c.plan.stops.get(stop))
+            {
+                let ours = |r: &&Rider| r.journey.vehicle == Some(PLAYER) && !r.arriving();
+                for rider in sim.riders.waiting(s.stop).filter(ours) {
+                    tracing::debug!(?rider, "leaves behind");
+                }
+            }
         }
     }
 
