@@ -16,7 +16,8 @@ Each claim carries a tag:
 - **Assumed**: a placeholder.  The game must not present the detail as real.
 
 Bracketed page numbers, e.g., [A64][tb], refer to RTD's Trailblazer Operators
-Guide of April 2025.  Meeting numbers are the IDs of RTD board and committee
+Guide of April 2025.  "Photo 165" is number 165 in
+`~/.local/share/rtd-sim/sources/vehicle-photos`.  Meeting numbers are the IDs of RTD board and committee
 meetings.  The guide prints in grayscale, and the terminal
 screenshots date from 2012 to 2023.
 
@@ -24,11 +25,12 @@ screenshots date from 2012 to 2023.
 
 | Device | Known for RTD | Open |
 |---|---|---|
-| INIT terminal | Layout, labels, and flows of the main screens | Screen colors, detour, navigation, and Settings screens |
-| Validator | Model, mounting, placement, message list | Screens other than idle and valid, sounds |
+| INIT terminal | Layout, labels, flows, and Home screen colors | Detour, navigation, and Settings screens |
+| Validator | Model, mounting, placement, message list, idle and startup screens | Screens for a rejected tap, sounds |
 | Farebox | Maker, parts, keys, beeps, sign-on | Model |
 | Fares | All prices and rules | Which taps appear on the terminal |
-| Bus signs | Maker, keypad, P/R messages, 260 codes, layouts in photos | Codes for each route |
+| Bus signs | Maker, keypad, P/R messages, 260 codes, layouts, letterforms, and alternating pages in photos | Codes for each route, page time |
+| Train signs | Colors, layouts, and wording in photos | Matrix sizes, codes |
 | Bus announcements | When and where they play, two phrases | Stop wording, voice, chime |
 | Rail announcements | Voice type, door warning | Station wording, chimes |
 | Radio | Procedure, codes, and tones on the terminal | Handset model |
@@ -120,24 +122,36 @@ for keys, and 17 px for buttons.  **Inferred** [A65-A72][tb]
 
 ### Colors
 
-The guide confirms a color only where the text names one.  The rest comes from
-gray levels in the screenshots.
+Photo 165 shows the Home screen of an RTD terminal in color, at an angle.  The
+shades are approximate, because the photo's exposure is unknown.  The layout
+matches the guide.
 
 | Element | Use | Tag |
 |---|---|---|
-| Application background | `#D0D0D0` | Inferred, gray 191-238 |
-| Navigation bar | `#484848` | Inferred, gray 62-81 |
-| Current screen's button | `#6E6E6E`, dark gray text | Inferred, gray 101-119 |
-| Normal button | `#F0F0F0`, black text | Inferred, gray 225-242 |
-| OK, Login, Accept, Send, RTT | `#4CB050` | Assumed green, gray 142-163 |
-| PRTT, Logoff | `#D03030` | Assumed red, gray 104-124 |
-| `<` and `<<` | `#D03030` | RTD says red [A65][tb]; shade assumed |
-| PRINTER | `#4CB050` | RTD says green [A70][tb]; shade assumed |
-| Stop requested | `#D03030` | RTD says red [A64][tb]; shade assumed |
-| Status cells | `#40C040` or `#E03030` | RTD says green or red [A64][tb]; shade assumed |
-| Deviation | Green within 1 minute late, yellow later, red early | Assumed |
+| Application background | `#A0D878`, light green | RTD, photo 165 |
+| Buttons | `#5CB860`, darker green, black text | RTD, photo 165 |
+| Panels for the stop, stop list, and directions | `#E0E0D8` | RTD, photo 165 |
+| Navigation buttons | `#F6F0A8`, pale yellow | RTD, photo 165 |
+| Navigation bar | Dark gray, with the current screen's button in gray | RTD, photo 165 |
+| PRTT | Red-orange | RTD, photo 165 |
+| Out Of Bus | Gray-brown | RTD, photo 165 |
+| Deviation | Green when on time | RTD, photo 165.  Yellow for late, and red for early are Assumed |
+| Bezel | Black, with a green "init" logo at the lower right | RTD, photo 165 |
+| `<` and `<<` | Red | RTD [A65][tb] |
+| PRINTER | Green | RTD [A70][tb] |
+| Stop requested | Red | RTD [A64][tb] |
+| Status cells | Green or red | RTD [A64][tb] |
 
 Disabled buttons turn dark gray with gray text.  **RTD** [A65-A72][tb]
+
+Words read in photo 165:
+
+| Words | Confidence |
+|---|---|
+| `Login`, `Settings`, `PRTT` | High |
+| `...eral Center Station` in the route banner | High |
+| `Approaching Destination in ... mi` | High for the words.  The digits are unreadable |
+| `... Post 1`, perhaps "Mile Post", as the next stop | Medium for "Post", low for the number |
 
 ### Operator ID
 
@@ -452,15 +466,18 @@ stations.  **RTD**
  +-----------+     +-----------+     +-----------+
  | Scan your |     |   green   |     |    red    |
  | ticket    |     |   ( / )   |     |   ( X )   |
- | below     |     |   Valid   |     | Not valid |
- |     v     |     |           |     |  <reason> |
+ | Local     |     |   Valid   |     | Not valid |
+ |     |     |     |           |     |  <reason> |
+ |     v     |     |           |     |           |
  +-----------+     +-----------+     +-----------+
 ```
 
 | Screen | Look | Tag |
 |---|---|---|
-| Idle | Text close to "Scan your ticket below", down arrow | Inferred from a small photo in an [RTD presentation][abt] |
-| Valid | Full green screen, check in a white circle, `Valid` | Maker [photo][jrv] |
+| Idle | "Scan your ticket" in bold, "Local" in regular, and a down arrow.  White on a black LCD, which glows gray-green in dim light | RTD, photos 166, 211, and 217-219.  High confidence in every word |
+| Not configured | "Scan Config Barcode", a barcode symbol, and a line for the IP address | RTD, photo 245.  High confidence in every word |
+| Diagnostics | Small text on blue-gray, over the idle screen | RTD, photo 246.  The game invents the values |
+| Valid | Full lime green screen, check in a white ring, `Valid` | Maker [photo][jrv] |
 | Invalid | Full red screen, cross, reason | Assumed |
 | Show ID | Yellow screen | Assumed |
 
@@ -581,19 +598,43 @@ RTD uses Luminator signs.  **RTD** ([A108][tb], [2023 purchase][board])
 
 | Sign | Look | Tag |
 |---|---|---|
-| Front | Amber LED, route at left, small capitals: `6  VIA E 6TH`, `27  S.W. PLAZA`, `0  UNION STATION` | RTD, photos of [6671][p6671], [3932][p3932], [6020][p6020] |
-| Curb side | Amber, mixed case: `6 via E 6th`, `0 Union Station` | RTD, [6671][p6671], [6020][p6020] |
-| Rear | Red-orange, route only: `27` | RTD, [3925][prear] |
-| Dash | Amber number in the lower curb-side corner of the windshield: `3`, `7`.  Probably the block | Inferred, [6671][p6671] |
+| Front | Amber, 16x160.  Route at left, then small capitals: `6 VIA E 6TH` | RTD, photos 200-244 |
+| Curb side | Amber, 8x96.  Route in taller bold letters, then mixed case: `JUMP Lafayette PnR` | RTD, photo 200 |
+| Rear | 16x48, route only.  Amber on most buses, and red-orange on [3925][prear].  The MetroRide shows `Free` over `MetroRide` | RTD |
+| Dash | Amber, 12x40, in the lower curb-side corner of the windshield: `3`, `4`, `9`, `95`.  Probably the run or block | RTD for the look.  Inferred for the meaning |
 
-The photos show a destination on some buses and `VIA` on others, and the
-terminal's banner carries both.  The game therefore alternates two pages.
-**Inferred**  GTFS headsigns with " via " split into the same two pages, e.g.,
-"Lakewood Commons via Mosier Pl".
+Sizes are dot counts from photos.  Luminator's [Horizon
+manual][horizon] lists 14x112 for front signs, 14x112 or 8x96 for side signs,
+16x48 for rear signs, and 12x40 for dash signs.  **Maker**
 
-Luminator's [Horizon manual][horizon] lists 14x112 for front signs, 14x112 or
-8x96 for side signs, 16x48 for rear signs, and 12x40 for dash signs.
-**Maker**  RTD's sizes were not found.
+Long names drop to one dot between letters on front signs (photo 203), and to
+letters 4 dots wide on side signs (photo 200).  **RTD**
+
+Buses alternate pages, with the route on each.  **RTD**
+
+| First page | Second page | Photos |
+|---|---|---|
+| `FF1 DTWN BOULDER` | `FF1 ALL STATIONS` | 236, 237 |
+| `AB1 DENVER AIRPORT` | `AB1 VIA BROADWAY` | 242-244 |
+| `AL DENVER AIRPORT` | `AL VIA 287` | 287-292 |
+
+- **Abbreviations**: `DTWN`, `PNR`, `STN`, `BFLD`, and `WASH`, e.g.,
+  `JUMP LAFAYETTE PNR`, `FF3 US36 & BFLD`, and `17 10TH & WASH`.
+- **Without a route**: `SPECIAL`, `BUS BRIDGE`, and `MALL SHUTTLE`.
+
+**RTD** (photos)  GTFS headsigns with " via " split into the same two pages,
+e.g., "Lakewood Commons via Mosier Pl".
+
+### Train signs
+
+| Sign | Look | Tag |
+|---|---|---|
+| Light rail, front | Amber capitals: `L LINE`, `UNION STATION`.  `NOT` at the right edge in one photo suggests that `NOT IN SERVICE` scrolls | RTD, photos.  Scrolling is Inferred |
+| Light rail, windshield | Train number: `42` | RTD, photos |
+| Light rail, side | Amber capitals in a window: `GOLDEN`, `FLORIDA` | RTD, photos |
+| Light rail, inside | Red capitals: `L LINE` | RTD, photo 170 |
+| Commuter rail, side | Amber mixed case, about 16x176, with a red RTD logo in the right 32 columns: `B Line` | RTD, photo 214 |
+| Commuter rail, front | Two amber lines, `Union` over `Station`, with a red RTD logo at the lower right | RTD, photos |
 
 ### Sign keypad
 
@@ -614,8 +655,20 @@ The keypad overrides the sign.  RTD's guide pictures two models.  **RTD**
  +----------------------------------+   +--------------------------+
 ```
 
-The ODK4 has a 4.3 in touch screen of 480x272 with a blue background.
-**Maker** [ODK4 guide][odk4]
+The maker's ODK4 has a 4.3 in touch screen of 480x272.  **Maker** [ODK4
+guide][odk4]  RTD's unit in photo 167 differs.  **RTD**
+
+- **Screen**: about 4:3 and pale blue-white, with a yellow arc, an orange
+  triangle with "!", and an amber preview of the front sign: `GS Federal Center
+  Station`.
+- **Soft keys**: six in teal, Menu, Run, Route, P/R, DestA, and DestB.
+- **Keys**: round and blue digits, with Enter and the arrows in green.
+
+High confidence in every word.  A red fire suppression panel sits beside the
+keypad, with "System OK" and "FIRE" lights and an "Alarm Silence" button.
+**RTD** (photo 167)
+
+Operation, from the guide:
 
 - **Destination**: press DEST A, type a 4-character code, and press ENTER.  The
   sign changes after about 5 seconds.  **RTD** [A105-A108][tb]
@@ -701,6 +754,15 @@ N Line's voice was not found.
 Train doors open automatically, or with a green lighted button.  **RTD**
 [Rail how-to][railhow]
 
+### Cab displays
+
+[vehicles.md](vehicles.md) describes the SD-160 console, screen, announcement
+panel, and route and train panel.  **RTD** (photos 253-263)  The design
+criteria call the last a train to wayside panel.  The meanings of N, C, R,
+and `*` were not found.
+
+No source shows a commuter rail cab screen.
+
 ## Radio
 
 RTD's data messages and calls run through the INIT terminal, with a handset for
@@ -733,18 +795,45 @@ voice.  **RTD** [A65-A69][tb]  The radios are digital.  **RTD**
 RTD still used SmartDrive video for safety reviews in [October 2025][m3886]
 (meeting 3886).  Sounds and lights on the recorder were not found.
 
+## How the game fills gaps
+
+`crates/cabui` draws these from guesses.  All are **Assumed**.
+
+| Device | Guesses |
+|---|---|
+| INIT terminal | Startup screens and delays; deviation thresholds and the late and early colors; detour, off-route, navigation, connection, and Settings screens; contents of the status check, System Log, and trip list; PRTT layout; day codes; radio route numbers for lettered routes |
+| Validator | Screens for reading, Show ID, and rejected taps; lights, times, and startup order; diagnostic values |
+| Farebox | Display text and color |
+| Sign controller | Menus, entry and loading panels; arrows to enter A to F; the note that INIT set the route |
+| Bus signs | 3 seconds per page; two lines when a name does not fit; abbreviations not listed above; "Stop Requested" alternating with the next stop inside |
+| Train signs | Light rail matrix sizes |
+| Electric bus dash | Cluster and shift selector layouts |
+| SD-160 screen | Warning tiles other than `DOORS!` and `DISC BRAKES APPL.`; the color bar as power and braking effort; pages behind the side keys; night colors; 25 seconds to start |
+| SD-160 buttons | Which light, and when |
+| SD-160 announcement panel | Screen text and key functions |
+| SD-160 route and train panel | The keys N, C, R, and `*` send the route and train numbers, but the letters have no assigned meaning |
+| Commuter rail | Every screen: train display, cab signals, and PTC |
+
+Layouts from RTD's equipment are the INIT terminal, the idle and unconfigured
+validator, the farebox keypad, the sign controller, all signs, and the SD-160
+screen and buttons.  The valid screen follows Masabi's photo.  The electric
+bus dash and commuter rail screens follow common industry layouts.
+
 ## Not found
 
-- An RTD photo or video of the terminal in color
 - The terminal's detour, off-route, navigation, passenger count, and Settings
   screens
 - How a Masabi tap appears on the terminal
 - Validator screens and sounds for a rejected tap
-- The farebox model
+- The farebox model, and a photo of the operator's side.  Wikimedia Commons has
+  one of a GFI farebox, but refused the automated download
 - The bus stop announcement script, voice, and stop request chime
 - Light rail and commuter rail station scripts, and N Line audio
 - Sign codes for each route, and train destination codes
-- Sign matrix sizes and page times
+- Exact sign matrix sizes, and page times
+- Legends on the SD-160 announcement panel, meanings of N, C, R, and `*`, and ten
+  of the twelve warning tiles
+- Commuter rail cab screens
 
 Videos could not be viewed during this research, so sounds in public ride
 videos remain unchecked.
@@ -753,7 +842,7 @@ videos remain unchecked.
 
 | Record | Why the game needs the record |
 |---|---|
-| The COPILOTpc2 Operator's Guide, which [A69][tb] says the Training Department provides, in color | Screen colors, deviation thresholds, and the Settings, detour, navigation, and Alternate Route screens |
+| The COPILOTpc2 Operator's Guide, which [A69][tb] says the Training Department provides, in color | Deviation thresholds and colors, and the Settings, detour, navigation, and Alternate Route screens |
 | Current screenshots or training slides for the SmartMedia and Print screens | Shows how Masabi taps appear, and the 2026 layout |
 | The Justride Validator operator guide, with the list of screens, messages, and sounds | Rejected, Show ID, and airport fare screens and tones |
 | The farebox operator guide, with the model | Shape, display text, and beeps |
