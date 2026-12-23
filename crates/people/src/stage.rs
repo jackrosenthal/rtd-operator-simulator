@@ -41,6 +41,26 @@ pub struct Stage {
     /// Belongings, besides a worn backpack and the mobility aid; see
     /// [`Prop::of`].
     pub props: Vec<Prop>,
+    /// Work which riders do not do.
+    pub task: Option<Task>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Task {
+    /// Squats, and fastens a wheelchair's strap at `target`, near the floor.
+    Strap,
+    /// Both hands on the wheel, from a seat.
+    Drive(Wheel),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Wheel {
+    pub center: Vec3,
+    /// Along the column, toward the driver.
+    pub normal: Vec3,
+    pub radius: f32,
+    /// Radians the wheel has turned, counterclockwise as the driver sees.
+    pub turn: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -102,6 +122,7 @@ impl Stage {
             acceleration: Vec3::ZERO,
             speaking: false,
             props: Vec::new(),
+            task: None,
         }
     }
 

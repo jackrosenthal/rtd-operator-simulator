@@ -17,8 +17,8 @@ use crate::{hair, head, shape, shoes, wear};
 
 /// Triangles of the nearest, middle, and farthest level of detail, for the
 /// head and the body.
-const HEAD: [usize; 3] = [13_000, 2_400, 340];
-const BODY: [usize; 3] = [12_000, 3_600, 660];
+const HEAD: [usize; 3] = [11_600, 2_100, 280];
+const BODY: [usize; 3] = [11_400, 3_300, 560];
 
 /// A person's meshes and skeleton.  Several people who look alike may share
 /// one; see [`Tailor::pick`].
@@ -40,6 +40,8 @@ pub struct Character {
     pub(crate) girth: f32,
     pub(crate) warmth: f32,
     pub triangles: [usize; 3],
+    /// Materials drawn at each level of detail.
+    pub draws: [usize; 3],
     uploader: Uploader,
 }
 
@@ -147,15 +149,23 @@ impl Tailor {
         }
         let pack = outfit::sew(&mut body, &self.cage, &points, &sk, m, a, &dress);
         body.compact();
-        shoes::build(&mut body, m, &sk, a.shoes, [255; 3]);
+        let hidden = match dress.bottom {
+            outfit::Bottom::SnowPants => 0.15,
+            _ => f32::MAX,
+        };
+        shoes::build(&mut body, m, &sk, a.shoes, [255; 3], hidden);
 
         // Shares of the screen's height at 8 m and 25 m, and at the distance
         // where a person covers two pixels.
         let sizes = [[0.075, 0.024, 0.0006], [0.34, 0.11, 0.003]];
         let head = [0, 1, 2].map(|i| {
-            let hair = hair(i);
+            let far = |mesh: &Mesh| match i {
+                0 => mesh.clone(),
+                _ => mesh.merged(|id| m.distant(id, i, &dress.colors)),
+            };
+            let hair = far(&hair(i));
             let skin = HEAD[i].saturating_sub(hair.triangle_count());
-            let mut all = head.simplified(skin.max(HEAD[i] / 2));
+            let mut all = far(&head).simplified(skin.max(HEAD[i] / 2));
             all.append(&hair);
             Lod {
                 mesh: all.finish(i == 0),
@@ -163,12 +173,19 @@ impl Tailor {
             }
         });
         let body = [0, 1, 2].map(|i| Lod {
-            mesh: body.simplified(BODY[i]).finish(false),
+            mesh: match i {
+                0 => body.simplified(BODY[i]),
+                _ => body
+                    .merged(|id| m.distant(id, i, &dress.colors))
+                    .simplified(BODY[i]),
+            }
+            .finish(false),
             screen_size: sizes[1][i],
         });
         let lods = [head, body];
         let triangles =
             std::array::from_fn(|i| lods.iter().map(|l| l[i].mesh.indices.len() / 3).sum());
+        let draws = std::array::from_fn(|i| lods.iter().map(|l| l[i].mesh.sections.len()).sum());
         let [head, body] = lods.map(|l| self.uploader.upload_lods(&l));
         let hips = 2.0 * sk.offset(Bone::ThighL).y;
         let bmi = a.body.mass / a.body.height.powi(2);
@@ -194,6 +211,7 @@ impl Tailor {
             age: a.age,
             shoes: a.shoes,
             triangles,
+            draws,
             uploader: self.uploader.clone(),
         }
     }

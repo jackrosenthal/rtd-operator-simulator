@@ -9,6 +9,7 @@ use rtd_render::Transform;
 
 use crate::acts::{FIST, Manner, PINCH, index, put};
 use crate::bones::{Bone, Side, Skeleton, Solved};
+use crate::chores::{Hung, chore, folded};
 use crate::noise::{bump, lerp, smoothstep};
 use crate::plan::Plan;
 use crate::props::{Hold, Prop};
@@ -33,6 +34,8 @@ pub(crate) enum Spot {
     Roll(f32, f32),
     /// Against the chest.
     Arms,
+    /// Worked with both hands.
+    Held(Hung),
 }
 
 /// The walk, for canes and crutches that keep time with the feet.
@@ -125,6 +128,11 @@ pub(crate) fn carry(
     let moves = step.going > 0.2 || stage.speed.abs() > 0.12;
     let mut busy_now = [0, 1].map(|k| busy[k] || held[k].is_some());
 
+    let mut props = stage.props.clone();
+    out.extend(chore(p, stage, m, &mut props, &mut busy_now));
+    for (b, now) in busy.iter_mut().zip(busy_now) {
+        *b |= now;
+    }
     aid(p, stage, m, step, sits, &mut busy_now, &mut out);
 
     let mut load = [0u8; 2];
@@ -152,7 +160,7 @@ pub(crate) fn carry(
         .pack
         .filter(|_| sits)
         .map(|color| Prop::Backpack { color });
-    for prop in pack.into_iter().chain(stage.props.iter().copied()) {
+    for prop in pack.into_iter().chain(props) {
         let size = prop.size();
         // The off hand first, so that the main hand can pay.
         let free = [off, main]
@@ -225,7 +233,11 @@ pub(crate) fn carry(
                         Spot::Roll(0.15, 0.52)
                     }
                 }
-                Prop::Stroller { .. } => Spot::Roll(0.12, 0.55),
+                Prop::Stroller { .. } => Spot::Held(Hung {
+                    at: Vec3::new(-0.35, 0.50, 0.0),
+                    turn: Quat::IDENTITY,
+                    scale: folded(1.0),
+                }),
                 Prop::Bicycle { .. } => Spot::Roll(0.45, 0.62),
                 _ => Spot::Roll(0.75, 0.0),
             },
@@ -411,7 +423,7 @@ fn grip(p: &mut Plan, k: usize, stage: &Stage, at: Vec3, fingers: Vec3, curl: [f
 }
 
 /// Closes a hand around a bar at a point in the person's axes.
-fn reach(p: &mut Plan, k: usize, stage: &Stage, at: Vec3, bar: Vec3) {
+pub(crate) fn reach(p: &mut Plan, k: usize, stage: &Stage, at: Vec3, bar: Vec3) {
     let turn = Quat::from_rotation_z(stage.facing);
     let a = &mut p.arms[k];
     a.rest = 0.0;
@@ -631,6 +643,13 @@ pub(crate) fn place(
             }
             (ground(x, y), Quat::IDENTITY)
         }
+        Spot::Held(h) => {
+            return Transform {
+                position: (h.at + Vec3::Z * floor).as_dvec3(),
+                rotation: h.turn,
+                scale: h.scale,
+            };
+        }
         Spot::Arms => {
             let shoulder = s.point(
                 Bone::Chest,
@@ -657,7 +676,7 @@ fn stick(p: Prop) -> f32 {
 }
 
 /// From the origin down to the lowest point, for props which hang.
-fn bottom(p: Prop) -> f32 {
+pub(crate) fn bottom(p: Prop) -> f32 {
     let h = p.size().z;
     match p {
         Prop::Handbag { .. } => 0.36,

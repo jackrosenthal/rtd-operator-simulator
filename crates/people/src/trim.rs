@@ -79,13 +79,15 @@ impl Trim<'_> {
         let g = &self.garment;
         // The cloth below goes, or simplification would poke it through.
         let mut layers = self.layers.borrow_mut();
+        // Prints and bands would show the cloth poking through.
+        let flat = [self.m.band, self.m.paper].contains(&material);
         let depth = |v: u32| region(&self.cage.coords[v as usize]);
         for (below, sewn) in layers.iter() {
             for (at, v) in sewn {
                 let d = v.map(depth);
                 if d.iter().all(|&d| d > 0.003) {
                     mesh.erase(*below, *at);
-                } else if d.iter().any(|&d| d > -0.006) {
+                } else if flat && d.iter().any(|&d| d > -0.006) {
                     mesh.lock(*below, *at);
                 }
             }
@@ -111,9 +113,14 @@ impl Trim<'_> {
             ..Cut::new(material, region)
         };
         cut.sew(self.cage, &mut raised, self.sk, mesh);
+        layers.push((material, raised.sewn));
+        if !flat {
+            return;
+        }
+        let sewn = &layers.last().unwrap().1;
         // Corners which the cut made are in no whole triangle.
         let mut inner = rustc_hash::FxHashSet::default();
-        for (at, v) in &raised.sewn {
+        for (at, v) in sewn {
             if v.iter().any(|&v| edge[v as usize]) {
                 mesh.lock(material, *at);
             } else {
@@ -123,7 +130,6 @@ impl Trim<'_> {
         let made = first as u32..mesh.vertices.len() as u32;
         let rest: Vec<u32> = made.filter(|i| !inner.contains(i)).collect();
         mesh.locked.extend(rest);
-        layers.push((material, raised.sewn));
     }
 
     fn loft<'a>(&self, mesh: &'a mut Mesh) -> Loft<'a> {

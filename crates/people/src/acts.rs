@@ -7,6 +7,7 @@ use rtd_passengers::{ActivityKind as A, Expression, FareMedia, Gaze, Gesture, Mo
 
 use crate::bones::Side;
 use crate::carry::{Spot, Step, carry};
+use crate::chores::{slip, task, works};
 use crate::noise::{bump, lerp, noise, smoothstep};
 use crate::plan::{Arm, Plan};
 use crate::props::Prop;
@@ -119,7 +120,7 @@ fn grab(a: &mut Arm, g: &Grip) {
 }
 
 /// Rises over the first `a` of the time, and falls over the last `b`.
-fn envelope(p: f32, a: f32, b: f32) -> f32 {
+pub(crate) fn envelope(p: f32, a: f32, b: f32) -> f32 {
     smoothstep(0.0, a, p) * (1.0 - smoothstep(1.0 - b, 1.0, p))
 }
 
@@ -151,6 +152,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             stagger: 0.03,
             splay: 0.12,
             heels: [0.0; 2],
+            kick: [0.0; 2],
             lie: 0.0,
             arms: [arm(m); 2],
         },
@@ -400,6 +402,11 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
         | A::StowItem
         | A::StowBag
         | A::RetrieveBag => {
+            act.rate = 12.0;
+            if works(stage) {
+                act.busy = [true; 2];
+                return finish(act, stage, m, step, time);
+            }
             // Down, up, and across, at the pace of the activity.
             let s = stage.progress(6.0);
             let low = envelope(s, 0.3, 0.35);
@@ -581,6 +588,10 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
                 a.elbow += 0.35;
             }
         }
+        A::Stumble if stage.anchor == 0 => {
+            act.rate = 14.0;
+            slip(p, stage, m, &mut act.busy);
+        }
         A::Stumble => {
             act.rate = 15.0;
             let e = envelope(stage.progress(1.2), 0.15, 0.6);
@@ -724,7 +735,14 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
     }
 
     gesture(p, stage, main, main_side, time, m);
+    finish(act, stage, m, step, time)
+}
 
+/// Settles what the hands hold, and where the eyes look.
+fn finish(mut act: Act, stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
+    let off = 1 - index(m.hand);
+    let p = &mut act.plan;
+    task(p, stage, m, time, &mut act.busy);
     act.props = carry(p, stage, m, step, &act.held, &mut act.busy);
 
     // A hand on the pole: the nearer hand which has no other work.

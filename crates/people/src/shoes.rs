@@ -103,8 +103,8 @@ fn style(f: Shoes) -> Style {
             sole: 0.042,
             heel: 0.002,
             welt: 0.0,
-            shaft: 0.31,
-            girth: 0.026,
+            shaft: 0.27,
+            girth: 0.022,
             toe: 1.0,
             toe_height: 0.082,
             fabric: Fabric::Leather,
@@ -122,8 +122,17 @@ pub(crate) fn sole(f: Shoes) -> f32 {
 
 const RING: usize = 20;
 
-pub(crate) fn build(mesh: &mut Mesh, m: &Materials, sk: &Skeleton, f: Shoes, accent: [u8; 3]) {
-    let s = style(f);
+/// Shafts end at `hidden` above the floor, where trousers cover them.
+pub(crate) fn build(
+    mesh: &mut Mesh,
+    m: &Materials,
+    sk: &Skeleton,
+    f: Shoes,
+    accent: [u8; 3],
+    hidden: f32,
+) {
+    let mut s = style(f);
+    s.shaft = s.shaft.min(hidden);
     for side in Side::BOTH {
         shoe(mesh, m, sk, &s, f, side, accent);
     }
@@ -253,7 +262,7 @@ fn shoe(
             let (sn, cs) = a.sin_cos();
             // Leans forward with the shin in rigid boots.
             let lean = if s.rigid {
-                (z - 0.1).max(0.0) * 0.25
+                (z - 0.1).max(0.0) * 0.04
             } else {
                 0.0
             };

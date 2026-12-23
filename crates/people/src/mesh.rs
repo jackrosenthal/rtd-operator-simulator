@@ -5,6 +5,7 @@ use meshopt::{SimplifyOptions, VertexDataAdapter, simplify_with_attributes_and_l
 use rtd_render::{MaterialId, MeshData, Morph, Section, Skin};
 
 use crate::bones::Bone;
+use crate::materials::Distant;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Vertex {
@@ -113,6 +114,32 @@ impl Mesh {
         self.triangles(material, [q[0], q[1], q[2], q[0], q[2], q[3]]);
     }
 
+    /// Fewer materials, for a distance.
+    pub fn merged(&self, rule: impl Fn(MaterialId) -> Distant) -> Mesh {
+        let mut out = Mesh::default();
+        for (material, idx) in &self.groups {
+            let (material, color) = match rule(*material) {
+                Distant::Gone => continue,
+                Distant::Same => (*material, None),
+                Distant::Baked(m, c) => (m, Some(c.map(|c| c.clamp(0.0, 1.0).powf(1.0 / 2.2)))),
+            };
+            let mut map = rustc_hash::FxHashMap::<u32, u32>::default();
+            for i in idx {
+                let i = *map.entry(*i).or_insert_with(|| {
+                    let mut v = self.vertices[*i as usize];
+                    if let Some(c) = color {
+                        for (v, c) in v.color.iter_mut().zip(c) {
+                            *v = (f32::from(*v) * c).round() as u8;
+                        }
+                    }
+                    out.push(v)
+                });
+                out.triangles(material, [i]);
+            }
+        }
+        out
+    }
+
     pub fn append(&mut self, other: &Mesh) {
         let base = self.vertices.len() as u32;
         self.vertices.extend_from_slice(&other.vertices);
@@ -160,7 +187,6 @@ impl Mesh {
         if total <= target {
             return self.clone();
         }
-        let ratio = target as f32 / total as f32;
         let positions: Vec<Vec3> = self.vertices.iter().map(|v| v.pos).collect();
         let adapter = VertexDataAdapter::new(bytemuck::cast_slice(&positions), 12, 0)
             .expect("positions are tightly packed");
@@ -179,11 +205,15 @@ impl Mesh {
                 locked[i as usize] = true;
             }
         }
+        let stuck = |idx: &[u32]| {
+            let all = |t: &&[u32; 3]| t.iter().all(|&i| locked[i as usize]);
+            idx.as_chunks::<3>().0.iter().filter(all).count()
+        };
+        let fixed: usize = self.groups.iter().map(|g| stuck(&g.1)).sum();
+        let ratio = target.saturating_sub(fixed) as f32 / (total - fixed).max(1) as f32;
+        let ratio = ratio.max(if fixed > 0 { 0.04 } else { 0.0 });
         let groups = self.groups.iter().map(|(material, idx)| {
-            let kept = idx.as_chunks::<3>().0.iter();
-            let kept = kept
-                .filter(|t| t.iter().all(|&i| locked[i as usize]))
-                .count();
+            let kept = stuck(idx);
             // Pruning toward a goal which locks put out of reach would drop
             // whole garments.
             let options = if kept > 0 {

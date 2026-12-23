@@ -282,7 +282,8 @@ impl Actor {
             let (mut shift, mut turn) = (Vec3::ZERO, Quat::IDENTITY);
             if let Some((i, c)) = old {
                 used[i] = true;
-                (shift, turn) = if c.spot == spot {
+                let follows = matches!((c.spot, spot), (Spot::Held(_), Spot::Held(_)));
+                (shift, turn) = if c.spot == spot || follows {
                     (c.shift, c.turn)
                 } else {
                     let from = (c.now.position - to.position).as_vec3();
@@ -367,6 +368,11 @@ impl Actor {
         let mut feet = [0, 1].map(|k| self.gait.footing(sk, walk, k, p.heels[k]));
         if p.sit > 0.0 {
             self.seat_feet(stage, sk, p, &mut feet, seat.footrest, base, root);
+        }
+        for (f, kick) in feet.iter_mut().zip(p.kick) {
+            f.ankle += Vec3::new(0.36, 0.0, 0.10) * kick * self.manner.scale;
+            f.turn *= Quat::from_rotation_y(-0.45 * kick);
+            f.planted &= kick < 0.1;
         }
         let leg = (sk.thigh + sk.calf) * 0.996;
         for (k, side) in Side::BOTH.into_iter().enumerate() {

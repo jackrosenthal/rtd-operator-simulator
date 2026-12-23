@@ -67,6 +67,8 @@ pub(crate) struct Plan {
     pub splay: f32,
     /// Lifts in meters.
     pub heels: [f32; 2],
+    /// 1 sends the foot out ahead, off the floor.
+    pub kick: [f32; 2],
     /// 0 upright, 1 lying on the floor.
     pub lie: f32,
     pub arms: [Arm; 2],

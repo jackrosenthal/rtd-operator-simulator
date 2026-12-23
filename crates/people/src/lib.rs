@@ -24,8 +24,6 @@
 //! # }
 //! ```
 
-// Until belongings and gloves use the rest.
-
 mod actor;
 mod acts;
 mod appearance;
@@ -33,6 +31,7 @@ mod bones;
 mod cage;
 mod carry;
 mod character;
+mod chores;
 mod cloth;
 mod crowd;
 mod data;
@@ -61,7 +60,7 @@ pub use bones::{BONES, Bone, Side, Skeleton, Solved};
 pub use character::{Character, Tailor};
 pub use crowd::{Cast, Crowd};
 pub use props::{Joint, Model, Piece, Prop};
-pub use stage::{Grip, SeatShape, Stage};
+pub use stage::{Grip, SeatShape, Stage, Task, Wheel};
 
 #[cfg(test)]
 mod tests;

@@ -57,6 +57,16 @@ enum Sheet {
     Hats,
     /// One person in each outfit.
     Outfits,
+    /// Riders in a simple bus; `--count 2` brakes hard.
+    Bus,
+    /// A crowd at a stop, in a bus's headlights.
+    Dusk,
+    /// Skiers climbing a coach's steps.
+    Steps,
+    /// Frames of the activity numbered by `--count`.
+    Strip,
+    /// Prints what people cost.
+    Cost,
 }
 
 struct Studio {
@@ -69,6 +79,7 @@ struct Shot {
     scene: Scene,
     crowd: Crowd,
     next: u64,
+    floor: fn(Vec3) -> f32,
 }
 
 impl Shot {
@@ -93,6 +104,7 @@ impl Shot {
             scene,
             crowd: Crowd::new(),
             next: 40,
+            floor: |_| 0.0,
         }
     }
 
@@ -124,7 +136,7 @@ impl Shot {
             let cast = [Cast {
                 id,
                 stage: s,
-                floor: &|_| 0.0,
+                floor: &self.floor,
             }];
             self.crowd.update(&mut self.scene, &cast, eye, dt);
         }
@@ -216,7 +228,14 @@ impl Studio {
                 )
             }
             Sheet::Turn => {
-                let c = self.cast(1).remove(0);
+                // Seeds past 1000 are skiers.
+                let c = match self.args.seed.checked_sub(1000) {
+                    Some(k) => {
+                        let a = Appearance::seeded(k, Kind::Skier, 0.8);
+                        Arc::new(self.tailor.make(&a))
+                    }
+                    None => self.cast(1).remove(0),
+                };
                 let n = count.unwrap_or(5);
                 for i in 0..n {
                     let a = i as f32 / n as f32 * std::f32::consts::TAU;
@@ -595,6 +614,14 @@ impl Studio {
                     32.0,
                 )
             }
+            Sheet::Cost => {
+                self.cost();
+                Ok(())
+            }
+            Sheet::Bus => self.bus(shot, count == Some(2)),
+            Sheet::Dusk => self.dusk(shot),
+            Sheet::Steps => self.steps(shot),
+            Sheet::Strip => self.strip(shot, count.unwrap_or(0) as usize),
             Sheet::Acts => {
                 let list = [
                     ActivityKind::SignalVehicle,
@@ -654,6 +681,457 @@ impl Studio {
                 )
             }
         }
+    }
+}
+
+/// Floor of a coach's stairwell, climbing toward +y.
+fn stairs(p: Vec3) -> f32 {
+    ((p.y / 0.30).floor() + 1.0).clamp(0.0, 4.0) * 0.21
+}
+
+impl Studio {
+    fn cost(&self) {
+        let start = std::time::Instant::now();
+        let people = self.cast(48);
+        println!("{:?} to make 48 people", start.elapsed());
+        for i in 0..3 {
+            let sum = |f: fn(&Character) -> [usize; 3]| {
+                people.iter().map(|c| f(c)[i]).sum::<usize>() / people.len()
+            };
+            println!(
+                "level {i}: {} triangles in {} draws",
+                sum(|c| c.triangles),
+                sum(|c| c.draws)
+            );
+        }
+        let acts = [
+            ActivityKind::Sit,
+            ActivityKind::UsePhone,
+            ActivityKind::HoldOn,
+            ActivityKind::Walk,
+            ActivityKind::Stand,
+        ];
+        let mut actors: Vec<(Actor, Stage)> = (0..150)
+            .map(|i| {
+                let mut s = at(0.0, 0.0, 0.3);
+                s.activity = acts[i % 5];
+                match s.activity {
+                    ActivityKind::Sit => s.seat = Some(SeatShape::default()),
+                    ActivityKind::Walk => s.speed = 1.2,
+                    ActivityKind::HoldOn => {
+                        s.hold = Some(Grip {
+                            at: Vec3::new(0.3, 0.2, 1.4),
+                            bar: Vec3::Z,
+                        })
+                    }
+                    _ => {}
+                }
+                if i % 4 == 0 {
+                    s.props = vec![Prop::Tote { color: [90; 3] }];
+                }
+                (Actor::new(people[i % people.len()].clone(), i as u64), s)
+            })
+            .collect();
+        let mut times: Vec<f64> = (0..600)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                for (a, s) in &mut actors {
+                    s.position.x += s.speed / 60.0;
+                    a.update(s, &|_| 0.0, 1.0 / 60.0);
+                }
+                start.elapsed().as_secs_f64() * 1e3
+            })
+            .collect();
+        times.sort_by(f64::total_cmp);
+        println!(
+            "150 poses on one core: {:.2} ms at best, {:.2} ms median",
+            times[0], times[300]
+        );
+    }
+
+    fn build(&self, shot: &mut Shot, mesh: &MeshData) {
+        let mesh = self.renderer.uploader().upload_mesh(mesh);
+        shot.scene
+            .add(Instance::new(mesh, Transform::at(DVec3::ZERO)));
+    }
+
+    /// Riders seated and standing, seen from the front of the aisle.
+    fn bus(&mut self, mut shot: Shot, braking: bool) -> Result<()> {
+        let mut b = MeshData::new();
+        let floor: MaterialId = Surface::Rubber.into();
+        let panel: MaterialId = Surface::MetalPainted.into();
+        let steel: MaterialId = Surface::MetalBrushed.into();
+        let seat: MaterialId = Surface::Fabric.into();
+        b.cuboid(
+            floor,
+            Vec3::new(-9.0, -1.25, -0.05),
+            Vec3::new(1.0, 1.25, 0.004),
+        );
+        b.cuboid(
+            panel,
+            Vec3::new(-9.0, -1.25, 2.2),
+            Vec3::new(1.0, 1.25, 2.25),
+        );
+        b.cuboid(
+            panel,
+            Vec3::new(-9.05, -1.25, 0.0),
+            Vec3::new(-9.0, 1.25, 2.2),
+        );
+        for s in [1.0f32, -1.0] {
+            let wall = |b: &mut MeshData, x0, x1, z0, z1| {
+                let y = [s * 1.25, s * 1.30];
+                b.cuboid(
+                    panel,
+                    Vec3::new(x0, y[0].min(y[1]), z0),
+                    Vec3::new(x1, y[0].max(y[1]), z1),
+                );
+            };
+            wall(&mut b, -9.0, 1.0, 0.0, 0.92);
+            wall(&mut b, -9.0, 1.0, 1.85, 2.2);
+            for k in 0..7 {
+                let x = -9.0 + 1.6 * k as f32;
+                wall(&mut b, x, x + 0.09, 0.92, 1.85);
+            }
+            b.cylinder(
+                steel,
+                Vec3::new(-9.0, s * 0.42, 1.92),
+                Vec3::new(1.0, s * 0.42, 1.92),
+                0.016,
+                0.016,
+                10,
+            );
+        }
+        let people = self.cast(20);
+        let mut people = people.iter();
+        let acts = [
+            ActivityKind::UsePhone,
+            ActivityKind::LookOutWindow,
+            ActivityKind::Doze,
+            ActivityKind::Converse { with: RiderId(0) },
+            ActivityKind::Sit,
+            ActivityKind::Read,
+            ActivityKind::Sit,
+            ActivityKind::Eat,
+        ];
+        let pull = if braking { Vec3::X * -3.2 } else { Vec3::ZERO };
+        let mut n = 0;
+        for row in 0..5 {
+            let x = -1.6 - 0.80 * row as f32;
+            for y in [0.99, 0.55, -0.55, -0.99f32] {
+                b.cuboid(
+                    seat,
+                    Vec3::new(x - 0.24, y - 0.205, 0.36),
+                    Vec3::new(x + 0.21, y + 0.205, 0.44),
+                );
+                b.cuboid(
+                    seat,
+                    Vec3::new(x - 0.31, y - 0.205, 0.42),
+                    Vec3::new(x - 0.25, y + 0.205, 1.02),
+                );
+                n += 1;
+                if n % 7 == 5 || n % 11 == 8 {
+                    continue;
+                }
+                let Some(c) = people.next() else { continue };
+                let mut s = at(x, y, 0.0);
+                s.activity = acts[n % acts.len()];
+                s.cues.gaze = match s.activity {
+                    ActivityKind::UsePhone => Gaze::Phone,
+                    ActivityKind::LookOutWindow => Gaze::Window,
+                    ActivityKind::Read => Gaze::Down,
+                    _ => Gaze::Around,
+                };
+                s.seat = Some(SeatShape {
+                    window: y.signum(),
+                    ..SeatShape::default()
+                });
+                s.acceleration = pull;
+                s.elapsed = 5.0;
+                shot.play(c, s, 2.0, |s, left| {
+                    if left > 0.6 {
+                        s.acceleration = Vec3::ZERO;
+                    }
+                });
+            }
+            let y = if row % 2 == 0 { 0.34 } else { -0.34 };
+            b.cylinder(
+                steel,
+                Vec3::new(x - 0.28, y, 0.0),
+                Vec3::new(x - 0.28, y, 2.2),
+                0.016,
+                0.016,
+                12,
+            );
+        }
+        self.build(&mut shot, &b);
+        for (i, (x, y, facing, hold)) in [
+            (-0.95, 0.10, 0.4, Vec3::new(-1.08, 0.42, 1.92)),
+            (-2.15, -0.05, -0.5, Vec3::new(-1.88, 0.34, 1.32)),
+            (-3.05, 0.02, 1.2, Vec3::new(-2.68, -0.34, 1.42)),
+            (-4.0, 0.0, 0.1, Vec3::new(-3.9, -0.42, 1.92)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let c = &self.cast(24)[20 + i];
+            let mut s = at(x, y, facing);
+            s.activity = if i == 1 {
+                ActivityKind::UsePhone
+            } else {
+                ActivityKind::HoldOn
+            };
+            s.hold = Some(Grip {
+                at: hold,
+                bar: if hold.z > 1.8 { Vec3::X } else { Vec3::Z },
+            });
+            s.acceleration = pull;
+            shot.play(c, s, 2.0, |s, left| {
+                if left > 0.6 {
+                    s.acceleration = Vec3::ZERO;
+                }
+            });
+        }
+        for x in [0.0, -2.5, -5.0, -7.5] {
+            for y in [0.5, -0.5] {
+                shot.scene.add_light(Light::point(
+                    DVec3::new(x, y, 2.12),
+                    [1.0, 0.96, 0.9],
+                    60.0,
+                    6.0,
+                ));
+            }
+        }
+        self.shoot(
+            if braking { "bus-braking" } else { "bus" },
+            shot,
+            Vec3::new(0.85, -0.15, 1.72),
+            Vec3::new(-3.2, 0.05, 0.98),
+            62.0,
+        )
+    }
+
+    fn dusk(&mut self, mut shot: Shot) -> Result<()> {
+        shot.scene.environment.unix_time = utc(2026, 1, 14, 0.35);
+        shot.scene.environment.weather = Weather::overcast();
+        let kinds = [
+            Kind::Pedestrian,
+            Kind::OfficeWorker,
+            Kind::Student,
+            Kind::Traveler,
+        ];
+        let n = 14;
+        for i in 0..n {
+            let a = Appearance::seeded(self.args.seed * 900 + i, kinds[i as usize % 4], 0.85);
+            let c = Arc::new(self.tailor.make(&a));
+            let k = i as f32;
+            let x = -k * 0.72 + 0.3 * (k * 2.3).sin();
+            let mut s = at(
+                x,
+                1.0 + 0.55 * (k * 1.7).sin().abs() + 0.4 * (i % 3) as f32,
+                -1.2 + 0.7 * (k * 3.1).sin(),
+            );
+            s.gaze = (i % 3 != 1).then_some(Vec3::new(9.0, -1.8, 1.8));
+            s.activity = [
+                ActivityKind::LookForVehicle,
+                ActivityKind::UsePhone,
+                ActivityKind::ShiverOrStamp,
+                ActivityKind::Stand,
+                ActivityKind::Stand,
+            ][i as usize % 5];
+            if i == 1 {
+                s.activity = ActivityKind::SignalVehicle;
+                s.elapsed = 1.4;
+            }
+            if i % 4 == 3 {
+                s.props = vec![Prop::Bag {
+                    kind: BagKind::Checked,
+                    color: [40, 44, 60],
+                    size: [500, 300, 740],
+                }];
+            }
+            shot.place(&c, s);
+        }
+        let ahead = Vec3::new(-1.0, 0.04, -0.045).normalize();
+        for y in [-3.0, -1.0] {
+            shot.scene.add_light(Light {
+                shadows: true,
+                ..Light::spot(
+                    DVec3::new(9.0, y, 0.85),
+                    ahead,
+                    [1.0, 0.95, 0.88],
+                    14_000.0,
+                    60.0,
+                    0.12,
+                    0.62,
+                )
+            });
+        }
+        shot.scene
+            .add_light(Light::street_light(DVec3::new(-5.0, 3.6, 8.0)));
+        self.shoot(
+            "dusk",
+            shot,
+            Vec3::new(7.6, -1.9, 2.15),
+            Vec3::new(-2.6, 0.75, 1.0),
+            30.0,
+        )
+    }
+
+    fn steps(&mut self, mut shot: Shot) -> Result<()> {
+        shot.floor = stairs;
+        let mut b = MeshData::new();
+        for k in 0..4 {
+            let y = 0.30 * k as f32;
+            b.cuboid(
+                Surface::Rubber.into(),
+                Vec3::new(-3.2, y, 0.0),
+                Vec3::new(
+                    3.2,
+                    if k == 3 { 2.5 } else { y + 0.3 },
+                    0.21 * (k + 1) as f32,
+                ),
+            );
+        }
+        self.build(&mut shot, &b);
+        let bag = |kind, size| Prop::Bag {
+            kind,
+            color: [38, 66, 118],
+            size,
+        };
+        for i in 0..6u64 {
+            let a = Appearance::seeded(self.args.seed * 70 + i % 3, Kind::Skier, 0.8);
+            let c = Arc::new(self.tailor.make(&a));
+            let v = 0.42;
+            let y = -0.75 + 0.36 * i as f32;
+            let mut s = at(2.3 - 0.95 * i as f32, y, std::f32::consts::FRAC_PI_2);
+            s.speed = v;
+            s.activity = ActivityKind::StepUp;
+            s.props = match i % 3 {
+                0 => vec![
+                    bag(BagKind::Skis, [1720, 140, 120]),
+                    bag(BagKind::SkiPoles, [1200, 100, 60]),
+                ],
+                1 => vec![bag(BagKind::Snowboard, [1550, 300, 120])],
+                _ => vec![bag(BagKind::BootBag, [450, 350, 400])],
+            };
+            shot.play(&c, s, 3.0, |s, left| {
+                s.position.y -= v * left;
+                s.position.z = stairs(s.position);
+            });
+        }
+        self.shoot(
+            "steps",
+            shot,
+            Vec3::new(6.2, -4.6, 1.9),
+            Vec3::new(0.0, 0.2, 1.15),
+            34.0,
+        )
+    }
+
+    fn strip(&mut self, mut shot: Shot, which: usize) -> Result<()> {
+        use ActivityKind::*;
+        let (name, kind, length, props, aid) = [
+            (
+                "stow",
+                StowBag,
+                6.0,
+                vec![Prop::Bag {
+                    kind: BagKind::Checked,
+                    color: [150, 34, 36],
+                    size: [500, 300, 740],
+                }],
+                Mobility::Unaided,
+            ),
+            (
+                "bike",
+                LoadBike,
+                14.0,
+                vec![Prop::Bicycle {
+                    color: [150, 34, 36],
+                    electric: false,
+                }],
+                Mobility::Unaided,
+            ),
+            ("slip", Stumble, 1.2, vec![], Mobility::Unaided),
+            ("fall", Fall, 0.9, vec![], Mobility::Unaided),
+            ("rise", GetUp, 4.0, vec![], Mobility::Unaided),
+            ("cord", PullCord, 1.8, vec![], Mobility::Unaided),
+            ("cash", PayCash, 6.0, vec![], Mobility::Unaided),
+            ("stand", StandUp, 1.5, vec![], Mobility::Unaided),
+            (
+                "stroller",
+                FoldStroller,
+                6.0,
+                vec![Prop::Stroller {
+                    color: [38, 66, 118],
+                }],
+                Mobility::Unaided,
+            ),
+            ("roll", Roll, 4.0, vec![], Mobility::ManualWheelchair),
+            (
+                "skis",
+                StowBag,
+                6.0,
+                vec![Prop::Bag {
+                    kind: BagKind::Skis,
+                    color: [38, 66, 118],
+                    size: [1720, 140, 120],
+                }],
+                Mobility::Unaided,
+            ),
+            ("strap", Stand, 6.0, vec![], Mobility::Unaided),
+            ("drive", Sit, 4.0, vec![], Mobility::Unaided),
+        ][which % 13]
+            .clone();
+        let c = self.cast(which as u64 % 5 + 1).pop().unwrap();
+        for i in 0..8 {
+            let mut s = at((i as f32 - 3.5) * 1.1, 0.0, 0.0);
+            s.activity = kind;
+            s.duration = Some(length);
+            s.props = props.clone();
+            s.mobility = aid;
+            if matches!(kind, StandUp | PullCord) {
+                s.seat = Some(SeatShape::default());
+            }
+            if kind == Roll {
+                s.speed = 0.9;
+            }
+            if name == "strap" {
+                s.task = Some(Task::Strap);
+            }
+            if name == "drive" {
+                s.seat = Some(SeatShape {
+                    height: 0.48,
+                    ..SeatShape::default()
+                });
+                s.task = Some(Task::Drive(Wheel {
+                    center: s.position + Vec3::new(0.44, 0.0, 0.86),
+                    normal: Vec3::new(-0.55, 0.0, 0.83),
+                    radius: 0.23,
+                    turn: 0.5 * i as f32,
+                }));
+            }
+            let e = (i as f32 + 0.5) / 8.0 * length;
+            s.elapsed = e;
+            shot.play(&c, s, 1.5 + e, move |s, left| {
+                s.elapsed = (e - left).max(0.0);
+                if left > e
+                    && matches!(
+                        kind,
+                        StowBag | LoadBike | Stumble | Fall | PayCash | FoldStroller
+                    )
+                {
+                    s.activity = Stand;
+                }
+            });
+        }
+        self.shoot(
+            name,
+            shot,
+            Vec3::new(0.0, -10.0, 1.3),
+            Vec3::new(0.0, 0.0, 0.85),
+            28.0,
+        )
     }
 }
 

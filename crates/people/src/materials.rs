@@ -83,6 +83,13 @@ const WEAVE: f32 = 0.78;
 /// Linear value of the cheeks in the face images.
 const SKIN: f32 = 0.88;
 
+pub(crate) enum Distant {
+    Same,
+    /// Another material, with this linear color in the vertices.
+    Baked(MaterialId, [f32; 3]),
+    Gone,
+}
+
 type Images = FxHashMap<String, TextureId>;
 
 fn decode(name: &str) -> Result<image::DynamicImage> {
@@ -171,6 +178,8 @@ pub(crate) struct Materials {
     pub band: MaterialId,
     /// Masks, labels, and cards.
     pub paper: MaterialId,
+    /// Everything about people far away.
+    far: MaterialId,
 }
 
 impl Materials {
@@ -278,12 +287,60 @@ impl Materials {
                 retroreflection: 0.9,
                 ..Material::plain([0.62, 0.63, 0.64], 0.4)
             }),
+            far: add(Material {
+                tint_slot: None,
+                ..Material::plain([1.0; 3], 0.85)
+            }),
             paper: add(Material {
                 tint_slot: None,
                 double_sided: true,
                 ..Material::plain([1.0; 3], 0.9)
             }),
         })
+    }
+
+    /// What becomes of a material at a distance: at level 1, where faces and
+    /// hair still show, or at level 2.
+    pub fn distant(&self, m: MaterialId, level: usize, colors: &[[f32; 3]; 7]) -> Distant {
+        let bake = |slot: u8| Distant::Baked(self.far, colors[slot as usize - 1]);
+        let reflective = Fabric::Reflective as usize;
+        if m == self.band || self.fabric[reflective] == m {
+            return Distant::Same;
+        }
+        let gone = [self.glass, self.lashes];
+        if gone.contains(&m) || level == 2 && (self.brows.contains(&m) || m == self.stubble) {
+            return Distant::Gone;
+        }
+        if let Some(k) = self.cloth.iter().position(|c| c.contains(&m)) {
+            return if self.cloth[k][reflective] == m {
+                Distant::Same
+            } else {
+                bake(k as u8 + 1)
+            };
+        }
+        let plain = [
+            self.rubber,
+            self.metal,
+            self.plastic,
+            self.paper,
+            self.mouth,
+        ];
+        if plain.contains(&m) || self.fabric.contains(&m) {
+            return Distant::Baked(self.far, [1.0; 3]);
+        }
+        if m == self.shade {
+            return Distant::Baked(self.far, [0.015; 3]);
+        }
+        if level == 1 {
+            return Distant::Same;
+        }
+        if self.face.contains(&m) || m == self.skin {
+            bake(slot::SKIN)
+        } else if self.eyes.contains(&m) {
+            Distant::Baked(self.far, [0.12, 0.10, 0.09])
+        } else {
+            bake(slot::HAIR)
+        }
     }
 
     pub fn fabric(&self, fabric: Fabric) -> MaterialId {

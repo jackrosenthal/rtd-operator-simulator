@@ -145,7 +145,12 @@ impl Cut<'_> {
         cage.relax(&mut p, self.smooth);
         let n = cage.normals(&p);
         for (v, c) in cage.coords.iter().enumerate() {
-            p[v] += n[v] * (self.ease)(c);
+            let mut o = n[v] * (self.ease)(c);
+            // Pushed toward the middle, both sides of a hollow would cross.
+            if c.arm < 0.05 && o.y * c.base.y < 0.0 {
+                o.y *= smoothstep(0.1, 0.4, c.leg);
+            }
+            p[v] += o;
         }
         self.hang(cage, &mut p, sk);
         for (v, c) in cage.coords.iter().enumerate() {
@@ -486,7 +491,8 @@ impl Cut<'_> {
             let dark = [r, g, b].map(|c| (c as f32 * 0.45) as u8);
             mesh.push(
                 Vertex {
-                    pos: v.pos - v.normal * 0.002,
+                    // Deep enough that simplification keeps the layers apart.
+                    pos: v.pos - v.normal * 0.010,
                     normal: -v.normal,
                     sky: 90,
                     ..v

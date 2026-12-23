@@ -398,7 +398,17 @@ pub(crate) fn sew(
             ..bottom(Fabric::Jersey, 0.001, 1.0)
         }),
         Bottom::Shorts => add(bottom(Fabric::Jersey, 0.016, 0.02)),
-        Bottom::SnowPants => add(bottom(Fabric::Nylon, 0.012, 0.16)),
+        Bottom::SnowPants => {
+            let cut = bottom(Fabric::Nylon, 0.012, 0.16);
+            let ease = cut.ease;
+            add(Cut {
+                // Over the boots.
+                ease: Box::new(move |c: &Coord| {
+                    ease(c) + 0.036 * scale * smoothstep(1.0, 1.4, c.leg)
+                }),
+                ..cut
+            })
+        }
         Bottom::KneeSkirt | Bottom::LongSkirt => {
             let long = d.bottom == Bottom::LongSkirt;
             add(Cut {
@@ -421,7 +431,7 @@ pub(crate) fn sew(
     // The top, or what shows of the top under a coat.
     let sleeve = |end: f32| {
         move |c: &Coord| {
-            if c.arm > 0.0 {
+            if c.arm > 0.0 && c.leg < 0.0 {
                 (end - c.arm) * 0.26
             } else {
                 1.0
@@ -447,7 +457,7 @@ pub(crate) fn sew(
         Top::Scrubs => (0.470, 0.580, 1.0),
         _ => (0.540, 0.590, 0.15),
     };
-    let hem = if d.tucked { 0.11 } else { -0.045 };
+    let hem = if d.tucked { 0.11 } else { 0.03 };
     let short = matches!(d.top, Top::Tee | Top::Polo | Top::Scrubs);
     let end = if short { 0.62 } else { 1.96 };
     let under = d.coat.is_some();
@@ -469,11 +479,19 @@ pub(crate) fn sew(
             smooth: 8,
             seed: d.seed ^ 5,
             longer: [0.0, if short { 0.0 } else { 0.012 }],
+            skirt: (!tucked).then(|| Skirt {
+                folds: 0.003,
+                ..skirt(0.085, 0.0)
+            }),
             ..Cut::new(m.cloth(shirt_slot, fabric), move |c: &Coord| {
                 let hidden = if under && !vest {
                     // Only the opening of the coat shows the shirt.
                     let gap = if open { 0.12 } else { 0.07 };
-                    let near = if open { 1.0 } else { c.base.z - 0.44 };
+                    let near = if open && c.base.x > 0.02 {
+                        1.0
+                    } else {
+                        c.base.z - 0.44
+                    };
                     (gap - c.base.y.abs()).min(near).max(c.base.z - 0.50)
                 } else {
                     1.0
@@ -502,7 +520,8 @@ pub(crate) fn sew(
             Coat::Overcoat => 0.52,
             Coat::Parka => 0.17,
             Coat::Blazer => 0.12,
-            _ => 0.0,
+            Coat::Vest => 0.0,
+            _ => 0.065,
         };
         let hem = if long > 0.0 { 0.03 } else { -0.02 };
         let (front, back, wide) = match coat {
@@ -979,7 +998,9 @@ fn coat_trims(mesh: &mut Mesh, t: &Trim, m: &Materials, a: &Appearance, d: &Dres
                             } else {
                                 1.0
                             };
-                            let yoke = if c.side != 0.0 {
+                            let yoke = if c.leg > -1.0 {
+                                -1.0
+                            } else if c.side != 0.0 {
                                 (0.36 - c.arm) * 0.26
                             } else {
                                 c.base.z - 0.40 - 0.10 * c.base.y.abs()
