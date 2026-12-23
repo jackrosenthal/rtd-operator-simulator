@@ -106,6 +106,7 @@ you needed in your reply; do not look for a way around through mirrors,
 archives, or other copies.  Two known cases:
 
 - CPTDB refuses automated requests.
-- RTD's Trailblazer website and runboards need an employee login.  Do not open
-  the unprotected test copy of the website.  The Trailblazer PDFs on
+- RTD's Trailblazer website and runboards need an employee login.  The
+  project owner allows research on the test copy of the website, which opens
+  without a login (December 23, 2026).  The Trailblazer PDFs on
   `cdn.rtd-denver.com` are public.
