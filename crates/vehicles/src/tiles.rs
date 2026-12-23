@@ -258,6 +258,7 @@ impl Tiles {
             self.divide(g, poly, [lo, hi], (0, 0), side, &mut pieces);
         }
         let mut out = MeshData::new();
+        out.skin = mesh.skin.as_ref().map(|_| rtd_render::Skin::default());
         for (list, &material) in pieces.iter().zip(materials) {
             let mut seen = HashMap::new();
             let indices: Vec<u32> = list
@@ -415,7 +416,10 @@ struct Corner {
     normal: glam::Vec3,
     uv: Vec2,
     color: [u8; 4],
-    occlusion: u8,
+    /// Occlusion, and indoor light.
+    light: [u8; 2],
+    /// Bone of a skinned mesh, the same for all corners of a triangle.
+    bone: u8,
 }
 
 impl Corner {
@@ -425,7 +429,8 @@ impl Corner {
             normal: m.normals[i],
             uv: m.uvs[i],
             color: m.colors[i],
-            occlusion: m.occlusion[i],
+            light: [m.occlusion[i], m.indoor[i]],
+            bone: m.skin.as_ref().map_or(0, |s| s.joints[i][0]),
         }
     }
 
@@ -436,22 +441,35 @@ impl Corner {
             normal: self.normal.lerp(o.normal, t).normalize_or(self.normal),
             uv: self.uv.lerp(o.uv, t),
             color: std::array::from_fn(|k| byte(self.color[k], o.color[k])),
-            occlusion: byte(self.occlusion, o.occlusion),
+            light: std::array::from_fn(|k| byte(self.light[k], o.light[k])),
+            bone: self.bone,
         }
     }
 
-    fn bits(&self) -> ([u32; 8], [u8; 5]) {
+    fn bits(&self) -> ([u32; 8], [u8; 7]) {
         let (p, n, u, c) = (self.position, self.normal, self.uv, self.color);
         (
             [p.x, p.y, p.z, n.x, n.y, n.z, u.x, u.y].map(f32::to_bits),
-            [c[0], c[1], c[2], c[3], self.occlusion],
+            [
+                c[0],
+                c[1],
+                c[2],
+                c[3],
+                self.light[0],
+                self.light[1],
+                self.bone,
+            ],
         )
     }
 
     fn push(&self, m: &mut MeshData) -> u32 {
         let i = m.vertex(self.position, self.normal, self.uv);
         m.colors[i as usize] = self.color;
-        m.occlusion[i as usize] = self.occlusion;
+        [m.occlusion[i as usize], m.indoor[i as usize]] = self.light;
+        if let Some(s) = &mut m.skin {
+            s.joints.push([self.bone, 0, 0, 0]);
+            s.weights.push([255, 0, 0, 0]);
+        }
         i
     }
 }

@@ -199,7 +199,7 @@ pub fn entries() -> Vec<Entry> {
                 Fabric => {
                     e.color_map = Some(IMAGE_FABRIC);
                     inside(Material {
-                        grime: 0.28,
+                        grime: 0.4,
                         shading: Shading::Cloth { sheen: 0.35 },
                         ..plain(0.95, 0.0)
                     })
@@ -515,18 +515,18 @@ fn scuffs() -> Image {
     // Tracked dirt, and a few dried spills.
     for _ in 0..90 {
         let r = 16.0 + 50.0 * rng.unit();
-        dab(rng.unit() * side, rng.unit() * side, r, 0.16);
+        dab(rng.unit() * side, rng.unit() * side, r, 0.24);
     }
     for _ in 0..9 {
         let r = 4.0 + 9.0 * rng.unit();
         dab(rng.unit() * side, rng.unit() * side, r, 0.5);
     }
     // Heel marks.
-    for _ in 0..80 {
+    for _ in 0..130 {
         let mut p = Vec2::new(rng.unit(), rng.unit()) * side;
         let mut turn = rng.unit() * std::f32::consts::TAU;
         let bend = (rng.unit() - 0.5) * 0.12;
-        let a = 0.08 + 0.2 * rng.unit();
+        let a = 0.12 + 0.3 * rng.unit();
         for _ in 0..(4.0 + 12.0 * rng.unit()) as usize {
             dab(p.x, p.y, 1.7, a);
             p += Vec2::from_angle(turn);

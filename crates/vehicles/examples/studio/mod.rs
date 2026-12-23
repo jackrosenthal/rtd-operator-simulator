@@ -21,7 +21,45 @@ pub fn look(p: [f64; 3], t: [f64; 3], fov: f32) -> Camera {
     }
 }
 
-/// A summer day, a summer night, or a winter thaw after salting.
+/// A summer day in the sun by default.
+#[derive(clap::Args)]
+pub struct Sky {
+    /// After dark, with the lamps on.
+    #[arg(long)]
+    pub night: bool,
+    /// A thaw after salting.
+    #[arg(long)]
+    pub winter: bool,
+    /// Hour of the day in UTC, in place of the usual hour.
+    #[arg(long)]
+    pub hour: Option<f64>,
+    #[arg(long)]
+    pub overcast: bool,
+    /// Without street lamps.
+    #[arg(long)]
+    pub unlit: bool,
+    /// High beams.
+    #[arg(long)]
+    pub high: bool,
+}
+
+impl Sky {
+    pub fn environment(&self) -> Environment {
+        let mut e = environment(self.night, self.winter);
+        if let Some(hour) = self.hour {
+            e.unix_time = (e.unix_time / 86_400.0).floor() * 86_400.0 + hour * 3600.0;
+        }
+        if self.overcast {
+            e.weather = Weather {
+                wetness: e.weather.wetness,
+                snow_cover: e.weather.snow_cover,
+                ..Weather::overcast()
+            };
+        }
+        e
+    }
+}
+
 pub fn environment(night: bool, winter: bool) -> Environment {
     let (month, day) = if winter { (1, 15) } else { (6, 21) };
     let hour = match (night, winter) {
@@ -185,7 +223,7 @@ pub fn show(
 
 /// A street along x, with traffic lanes, sidewalks, and buildings.
 #[allow(dead_code)]
-pub fn street(scene: &mut Scene, up: &Uploader, night: bool) {
+pub fn street(scene: &mut Scene, up: &Uploader, lamps: bool) {
     use glam::{DVec3, Vec3};
     let mut m = MeshData::new();
     let mut slab = |mat: MaterialId, x: [f32; 2], y: [f32; 2], z: f32| {
@@ -263,7 +301,7 @@ pub fn street(scene: &mut Scene, up: &Uploader, night: bool) {
             Transform::at(DVec3::ZERO),
         ));
     }
-    if night {
+    if lamps {
         for i in -4..7 {
             for y in [-3.4f64, 12.8] {
                 scene.add_light(Light::street_light(DVec3::new(

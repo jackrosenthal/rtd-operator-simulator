@@ -6,12 +6,14 @@
 //! the nodes to match a `VehicleState` and the operator's `Controls`.
 
 pub mod animate;
+mod bake;
 pub mod build;
 pub mod bus;
 pub mod cab;
 pub mod canvas;
 mod grime;
 pub mod interior;
+mod leaves;
 pub mod livery;
 pub mod model;
 pub mod palette;

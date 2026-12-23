@@ -10,7 +10,7 @@ use rtd_render::Image;
 
 use crate::build::{Builder, fillet, rim};
 use crate::canvas::{Align, Art, Atlas, Face, Uv};
-use crate::palette::{Mat, texture_scale};
+use crate::palette::{Mat, Noise, texture_scale};
 use crate::parts::{shift, turn_z, v2, v3};
 use crate::patch::{Flat, Patch};
 use crate::region::{Region, rounded_rect};
@@ -199,6 +199,18 @@ fn vary(b: &mut Builder, start: usize, seed: usize) {
     let d = v2(seed as f32 * 0.377, seed as f32 * 0.213) * k;
     for uv in &mut b.mesh.uvs[start..] {
         *uv += d;
+    }
+    fade(b, start, seed);
+}
+
+/// Wears the cloth of the last vertices, by a different amount for each seat.
+pub fn fade(b: &mut Builder, start: usize, seed: usize) {
+    let mut rng = Noise::new(seed as u32 * 7 + 3);
+    let shade = 1.0 - 0.38 * rng.unit().powi(2);
+    // Old cloth browns as it darkens.
+    let tint = [1.0, 0.97, 0.90].map(|c| (255.0 * shade * (c + (1.0 - c) * shade)) as u8);
+    for c in &mut b.mesh.colors[start..] {
+        *c = [tint[0], tint[1], tint[2], 255];
     }
 }
 
@@ -826,6 +838,11 @@ pub fn step(b: &mut Builder, s: f32, y: [f32; 2], z: [f32; 2], label: bool) {
     b.set(Mat::Floor, 0x8f9496);
     let q = |y: f32, z: f32| v3(-s, y, z);
     b.quad([q(y[0], z[0]), q(y[1], z[0]), q(y[1], z[1]), q(y[0], z[1])]);
+    if b.detail > 0.9 {
+        b.set(Mat::Scuffs, 0xffffff);
+        let q = |y: f32, z: f32| q(y, z) + Vec3::X * 0.002;
+        b.quad([q(y[0], z[0]), q(y[1], z[0]), q(y[1], z[1]), q(y[0], z[1])]);
+    }
     // Feet scuff the paint.
     b.set(Mat::Rubber, YELLOW);
     b.block(

@@ -4,7 +4,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use rtd_core::vehicle::{Axle, Door, DoorKind, VehicleClass, VehicleSpec};
-use rtd_render::kelvin;
+use rtd_render::{Pattern, kelvin};
 
 use super::Detail;
 use crate::animate::{Input, Key, Path};
@@ -112,17 +112,24 @@ pub fn headlight(
     toe: f32,
     intensity: f32,
 ) -> Beam {
+    // The pattern of a low beam includes the dip.
+    let low = name == "lamp.low_beam";
     Beam {
         lamp: name.into(),
         node,
         position,
-        direction: Some(v3(1.0, toe, down).normalize()),
+        direction: Some(v3(1.0, toe, if low { 0.0 } else { down }).normalize()),
         color: kelvin(4300.0),
         intensity,
         range: 90.0,
         cone: [0.10, 0.42],
         floor: 0.0,
         shadows: false,
+        pattern: if low {
+            Pattern::LowBeam
+        } else {
+            Pattern::HighBeam
+        },
     }
 }
 

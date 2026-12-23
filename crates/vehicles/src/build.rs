@@ -4,7 +4,7 @@
 use std::f32::consts::{PI, TAU};
 
 use glam::{Affine3A, Mat3, Quat, Vec2, Vec3};
-use rtd_render::{MaterialId, MeshData, facing};
+use rtd_render::{MaterialId, MeshData, facing, srgb};
 
 use crate::palette::{Mat, texture_scale};
 use crate::patch::{Flat, Patch};
@@ -57,7 +57,10 @@ impl Builder {
     /// Selects the material, and an sRGB `0xRRGGBB` tint.
     pub fn set(&mut self, mat: Mat, color: u32) -> &mut Self {
         self.mat = mat;
-        self.color = rgb(color);
+        self.color = rgb(match mat {
+            Mat::Satin | Mat::Matte | Mat::Rubber => plastic(color),
+            _ => color,
+        });
         self
     }
 
@@ -650,6 +653,25 @@ impl Builder {
     pub fn plate(&mut self, frame: &Flat, region: &Region, height: f32, bevel: f32) {
         self.sheet(frame, region, height, rim(bevel, height));
     }
+}
+
+/// Raises an sRGB color to what black plastic, paint, and rubber return: about
+/// 4% of the light.  Photos of cabs, exposed for the street, show less.
+/// Leaves near-black alone, which stands for the inside of a hole.
+pub fn plastic(hex: u32) -> u32 {
+    const LEAST: f32 = 0.034;
+    if srgb(hex)[1] < 0.0036 {
+        return hex;
+    }
+    srgb(hex).iter().fold(0, |out, c| {
+        let c = LEAST + c * (1.0 - LEAST);
+        let c = if c <= 0.003_130_8 {
+            c * 12.92
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        };
+        out << 8 | (c * 255.0).round() as u32
+    })
 }
 
 pub fn rgb(hex: u32) -> [u8; 4] {

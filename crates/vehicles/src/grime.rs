@@ -4,7 +4,7 @@ use glam::{Vec2, Vec3};
 use rtd_render::{Image, MeshData};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
-use crate::model::VehicleModel;
+use crate::model::{Body, VehicleModel};
 use crate::parts::v2;
 use crate::skin::Chart;
 
@@ -26,18 +26,24 @@ impl Film {
     pub const ALL: [Film; 3] = [Film::Light, Film::Heavy, Film::Salt];
 
     /// Road film, spray behind the wheels, and streaks.
-    fn amounts(self) -> [f32; 3] {
-        match self {
-            Film::Light => [0.16, 0.45, 0.35],
-            Film::Heavy => [0.6, 1.4, 1.0],
-            Film::Salt => [1.0, 1.5, 0.35],
+    fn amounts(self, rail: bool) -> [f32; 3] {
+        match (self, rail) {
+            (Film::Light, false) => [0.16, 0.45, 0.35],
+            (Film::Heavy, false) => [0.6, 1.4, 1.0],
+            (Film::Salt, false) => [1.0, 1.5, 0.35],
+            (Film::Light, true) => [0.5, 0.6, 0.8],
+            (Film::Heavy, true) => [1.0, 1.2, 1.3],
+            (Film::Salt, true) => [1.8, 1.9, 1.1],
         }
     }
 
-    fn dust(self) -> Vec3 {
-        match self {
-            Film::Salt => Vec3::new(168.0, 166.0, 160.0),
-            _ => Vec3::new(112.0, 102.0, 88.0),
+    /// Trains gather rust and brake dust in place of road film.
+    fn dust(self, rail: bool) -> Vec3 {
+        match (self, rail) {
+            (Film::Salt, false) => Vec3::new(168.0, 166.0, 160.0),
+            (Film::Salt, true) => Vec3::new(126.0, 117.0, 104.0),
+            (_, false) => Vec3::new(112.0, 102.0, 88.0),
+            (_, true) => Vec3::new(98.0, 79.0, 60.0),
         }
     }
 }
@@ -61,6 +67,28 @@ fn noise(p: Vec2) -> f32 {
 
 fn clouds(p: Vec2) -> f32 {
     0.55 * noise(p) + 0.3 * noise(p * 2.3 + 17.0) + 0.15 * noise(p * 5.1 + 43.0)
+}
+
+/// Strength, and length in meters, of the streak at `s` along a wall.  Drips
+/// start at random places, a few of them wide, long, and dark.
+fn streak(s: f32, seed: i32) -> (f32, f32) {
+    let mut best = (0.0, 1.0);
+    for (k, spacing) in [0.83, 0.37, 0.16].into_iter().enumerate() {
+        let near = (s / spacing).floor() as i32;
+        for cell in near - 1..=near + 1 {
+            let h = |i: i32| hash(cell, seed * 97 + k as i32 * 11 + i);
+            if h(0) > 0.6 {
+                continue;
+            }
+            let width = 0.007 + 0.022 * h(1).powi(3);
+            let off = (s - (cell as f32 + h(2)) * spacing) / width;
+            let strength = (0.15 + 0.85 * h(3).powi(2)) * (-off * off).exp();
+            if strength > best.0 {
+                best = (strength, 0.08 + 1.1 * h(4).powi(2));
+            }
+        }
+    }
+    best
 }
 
 /// Image with alpha in the arrangement of the model's `Sheet`.
@@ -103,8 +131,9 @@ pub(crate) fn image(model: &VehicleModel, film: Film) -> Option<Image> {
     wheels.sort_by(f32::total_cmp);
     wheels.dedup_by(|a, b| (*a - *b).abs() < 0.5);
 
-    let [road, spray, streaks] = film.amounts();
-    let dust = film.dust();
+    let rail = model.shells.iter().any(|s| matches!(s.body, Body::Rail(_)));
+    let [road, spray, streaks] = film.amounts(rail);
+    let dust = film.dust(rail);
     let soot = Vec3::new(38.0, 35.0, 31.0);
     let mut rgba = [dust.x as u8, dust.y as u8, dust.z as u8, 0].repeat((SIZE * SIZE) as usize);
     let charts = [
@@ -118,8 +147,7 @@ pub(crate) fn image(model: &VehicleModel, film: Film) -> Option<Image> {
         let ([min, max], corner) = sheet.face(chart);
         let [a, b] = [min, max].map(|p| (p * scale).as_uvec2().min(glam::UVec2::splat(SIZE)));
         for x in a.x..b.x {
-            // Strength and length of the streak which runs down this column.
-            let mut streak = (0.0, 1.0_f32);
+            let mut run = (0.0, 1.0_f32);
             let mut below = f32::INFINITY;
             let mut open = true;
             for y in a.y..b.y {
@@ -135,20 +163,35 @@ pub(crate) fn image(model: &VehicleModel, film: Film) -> Option<Image> {
                 below += 1.0 / scale.y;
                 let whole = solid(x as usize, y as usize);
                 if whole && open {
-                    let k = noise(v2(s * 24.0 + seed, z.floor() * 7.0));
-                    let wide = noise(v2(s * 2.0 + seed, z.floor() * 3.0));
-                    streak = (k.powi(4) * (0.3 + wide), 0.12 + 0.5 * wide * k);
+                    run = streak(s, 5 * chart as i32 + z.floor() as i32);
                     below = 0.0;
                 }
                 open = !whole;
-                if !whole && chart != Chart::Roof {
+                // Door leaves of trains wear the film too.
+                if !whole && chart != Chart::Roof && !rail {
                     continue;
                 }
                 let blot = clouds(v2(s * 1.4 + seed, z * 1.4));
                 // Rain washes the film in vertical bands.
-                let bands = clouds(v2(s * 9.0 + seed, z * 0.8));
+                let warp = s + 0.5 * noise(v2(s * 0.9 + seed, 7.0));
+                let bands = clouds(v2(warp * 6.0 + seed, z * 0.8));
                 let low = |start: f32, fade: f32| (-(z - start).max(0.0) / fade).exp();
                 let film = match chart {
+                    Chart::Roof if rail => 0.6 * road + 0.15,
+                    // Either end may lead.
+                    _ if rail => {
+                        let truck = wheels
+                            .iter()
+                            .map(|w| (s - w).abs())
+                            .fold(f32::INFINITY, f32::min);
+                        let truck = if matches!(chart, Chart::Left | Chart::Right) {
+                            (-(truck - 0.6).max(0.0) / 0.8).exp()
+                        } else {
+                            0.4
+                        };
+                        road * (0.9 * low(0.55, 0.22) + 0.16 * low(0.55, 1.5))
+                            + spray * truck * low(0.55, 0.3)
+                    }
                     Chart::Left | Chart::Right => {
                         let mut d = road * (low(0.35, 0.38) + 0.10 * low(0.35, 1.6));
                         for w in &wheels {
@@ -173,7 +216,7 @@ pub(crate) fn image(model: &VehicleModel, film: Film) -> Option<Image> {
                     Chart::Roof => 0.35 * road + 0.10,
                 };
                 let film = film * (0.35 + 0.8 * blot + 0.6 * (bands - 0.3));
-                let run = streaks * 1.6 * streak.0 * (-below / streak.1).exp();
+                let run = streaks * 1.6 * run.0 * (-below / run.1).exp();
                 let alpha = 1.0 - (-(film.max(0.0) + run)).exp();
                 let shade = (run / (run + film.max(0.0) + 1e-3)).clamp(0.0, 1.0);
                 let c = dust.lerp(soot, shade) * (0.85 + 0.3 * blot);

@@ -27,12 +27,8 @@ struct Args {
     /// Subset of the views; all by default.
     #[arg(long, value_delimiter = ',')]
     views: Vec<String>,
-    /// After dark, with the lamps on.
-    #[arg(long)]
-    night: bool,
-    /// A thaw after salting.
-    #[arg(long)]
-    winter: bool,
+    #[command(flatten)]
+    sky: studio::Sky,
     #[arg(long)]
     open: bool,
     /// Added to the names of the images.
@@ -196,7 +192,7 @@ fn main() -> Result<()> {
     let capture = Capture::new(renderer.gpu(), args.width, args.height);
     let model = rail::build(&spec, args.number, Detail::Player);
     let mut scene = Scene::new();
-    scene.environment = studio::environment(args.night, args.winter);
+    scene.environment = args.sky.environment();
     studio(&mut scene, &up, spec.length);
     let who = Identity {
         number: args.number,
@@ -209,7 +205,8 @@ fn main() -> Result<()> {
     let open = if args.open { 1.0 } else { 0.0 };
     let bend = args.bend.to_radians();
     let controls = Controls {
-        headlights: args.night,
+        headlights: args.sky.night,
+        high_beams: args.sky.high,
         interior_lights: true,
         doors_open: vec![args.open; spec.doors.len()],
         ..Default::default()
@@ -242,7 +239,7 @@ fn main() -> Result<()> {
         } else {
             ("E", "Union Station")
         };
-        let input = studio::input(&spec, trip, &numbers, args.night);
+        let input = studio::input(&spec, trip, &numbers, args.sky.night);
         studio::show(&placed, &mut scene, &up, spec.class, &input);
         lead.get_or_insert(placed);
     }
@@ -269,7 +266,7 @@ fn main() -> Result<()> {
         for _ in 0..8 {
             renderer.render(&mut scene, &camera, 1.0 / 60.0, capture.target(), |_| {});
         }
-        let night = if args.night { "-night" } else { "" };
+        let night = if args.sky.night { "-night" } else { "" };
         let path = args
             .out
             .join(format!("{}-{name}{night}{}.png", spec.id, args.tag));

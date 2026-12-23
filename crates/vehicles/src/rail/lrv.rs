@@ -10,6 +10,7 @@ use std::f32::consts::PI;
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use rtd_core::vehicle::VehicleSpec;
 
+use super::headlight;
 use super::hull::{Hull, Nose};
 use super::lrv_cabin::{self, Order};
 use super::panels::Shell;
@@ -19,7 +20,7 @@ use super::{End, coupler, lrv_cab};
 use crate::animate::{Input, Key, Path};
 use crate::build::{Builder, fillet, rim};
 use crate::bus::Detail;
-use crate::bus::common::{Glazing, gasket, headlight, inset, screen_mesh};
+use crate::bus::common::{Glazing, gasket, inset, screen_mesh};
 use crate::model::{Level, Mirror, VehicleModel, WiperSpec};
 use crate::palette::Mat;
 use crate::parts::*;

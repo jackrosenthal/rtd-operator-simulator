@@ -10,6 +10,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use rtd_core::vehicle::VehicleSpec;
 
+use super::headlight;
 use super::hull::{Hull, Nose, Top};
 use super::panels::Shell;
 use super::pantograph::Pantograph;
@@ -18,7 +19,7 @@ use super::{End, coupler, emu_cab, emu_cabin};
 use crate::animate::{Input, Key, Path};
 use crate::build::{Builder, fillet, rim};
 use crate::bus::Detail;
-use crate::bus::common::{Glazing, headlight, screen_mesh};
+use crate::bus::common::{Glazing, screen_mesh};
 use crate::model::{Level, VehicleModel, WiperSpec};
 use crate::palette::Mat;
 use crate::parts::*;

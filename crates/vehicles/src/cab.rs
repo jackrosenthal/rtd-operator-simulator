@@ -10,7 +10,7 @@ use glam::{Affine3A, Mat3, Quat, Vec2, Vec3};
 use rtd_render::Image;
 
 use crate::animate::{Input, Path};
-use crate::build::{Builder, fillet, rim};
+use crate::build::{Builder, fillet, plastic, rim};
 use crate::bus::Detail;
 use crate::canvas::{Align, Art, Atlas, Face, Uv};
 use crate::model::{Control, ControlKind, Level, Mirror, Motion, VehicleModel};
@@ -254,7 +254,7 @@ fn draw_panel(a: &mut Art, p: &Panel, glow: bool) {
     let half = p.size * 0.5;
     let ink = if glow { 0xd8f0d0 } else { INK };
     if !glow {
-        a.fill(0x26282b);
+        a.fill(plastic(0x26282b));
         // Moulded border and screws.
         a.outline(
             &[
@@ -264,7 +264,7 @@ fn draw_panel(a: &mut Art, p: &Panel, glow: bool) {
                 v2(0.004, p.size.y - 0.004),
             ],
             0.0016,
-            0x35383c,
+            plastic(0x35383c),
         );
         for (x, y) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
             let c = v2(

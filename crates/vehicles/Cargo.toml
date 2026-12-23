@@ -12,6 +12,8 @@ glam.workspace = true
 i_overlay = "9.4"
 i_triangle = "0.53"
 meshopt = "0.7"
+obvhs = "0.4"
+rayon.workspace = true
 resvg = { version = "0.51.0", default-features = false }
 rtd-core.workspace = true
 rtd-passengers.workspace = true

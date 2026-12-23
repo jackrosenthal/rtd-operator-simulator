@@ -309,6 +309,9 @@ impl Animator {
             "lamp.brake" => c.brake > 0.02 || c.emergency_brake,
             "lamp.reverse" => c.gear == Gear::Reverse,
             "lamp.interior" => c.interior_lights,
+            // Goes out while the doors are closed, so that the windshield does
+            // not reflect the front of the cabin.
+            "lamp.interior.front" => c.interior_lights && doors,
             "lamp.kneel" | "lamp.tell.kneel" => s.kneel > 0.01,
             "lamp.entry" | "lamp.tell.doors" => doors,
             "lamp.stop_requested" | "lamp.tell.stop_request" => signals.stop_requested,

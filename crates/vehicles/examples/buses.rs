@@ -23,12 +23,8 @@ struct Args {
     /// Subset of the views; all by default.
     #[arg(long, value_delimiter = ',')]
     views: Vec<String>,
-    /// After dark, with the lamps on.
-    #[arg(long)]
-    night: bool,
-    /// A thaw after salting.
-    #[arg(long)]
-    winter: bool,
+    #[command(flatten)]
+    sky: studio::Sky,
     /// Route and headsign on the signs.
     #[arg(long, num_args = 2, default_values = ["SKIP", "Table Mesa"])]
     trip: Vec<String>,
@@ -140,8 +136,8 @@ fn main() -> Result<()> {
     for spec in &specs {
         let model = bus::build(spec, Detail::Player);
         let mut scene = Scene::new();
-        scene.environment = studio::environment(args.night, args.winter);
-        studio::street(&mut scene, &up, args.night);
+        scene.environment = args.sky.environment();
+        studio::street(&mut scene, &up, args.sky.night && !args.sky.unlit);
         let who = Identity {
             number: args.number.unwrap_or(Identity::first(spec).number),
             garage: args.garage.clone(),
@@ -172,8 +168,9 @@ fn main() -> Result<()> {
         };
         let controls = Controls {
             parking_brake: true,
-            headlights: args.night,
-            interior_lights: args.night,
+            headlights: args.sky.night,
+            high_beams: args.sky.high,
+            interior_lights: args.sky.night,
             blinker: if args.open {
                 Blinker::Hazard
             } else {
@@ -186,7 +183,7 @@ fn main() -> Result<()> {
             Animator::new(&model).update(&model, &state, &controls, &Signals::default(), 0.0);
         placed.update(&mut scene, home, &pose);
         let trip = (args.trip[0].as_str(), args.trip[1].as_str());
-        let input = studio::input(spec, trip, &[who.number], args.night);
+        let input = studio::input(spec, trip, &[who.number], args.sky.night);
         studio::show(&placed, &mut scene, &up, spec.class, &input);
         let list = match args.camera[..] {
             [x, y, z, tx, ty, tz, fov] => {
@@ -212,7 +209,7 @@ fn main() -> Result<()> {
             for _ in 0..8 {
                 renderer.render(&mut scene, &camera, 1.0 / 60.0, capture.target(), |_| {});
             }
-            let night = if args.night { "-night" } else { "" };
+            let night = if args.sky.night { "-night" } else { "" };
             let path = args
                 .out
                 .join(format!("{}-{name}{night}{}.png", spec.id, args.tag));

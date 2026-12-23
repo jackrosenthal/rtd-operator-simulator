@@ -5,8 +5,8 @@ use std::sync::{Arc, OnceLock};
 
 use glam::{Affine3A, DVec3, Quat};
 use rtd_render::{
-    Image, LightId, Lod, Material, MaterialId, MeshData, Model, ModelId, Scene, SecondaryView,
-    Shading, TextureId, Transform, Uploader, ViewId, mirror_camera,
+    Figure, Image, LightId, Lod, Material, MaterialId, MeshData, Model, ModelId, PoseId, Scene,
+    SecondaryView, Shading, TextureId, Transform, Uploader, ViewId, mirror_camera,
 };
 
 use crate::animate::Pose;
@@ -16,8 +16,6 @@ use crate::model::{Body, Level, VehicleModel, upload_levels};
 use crate::{palette, tiles};
 
 /// Luminance of a white pixel, in nits.
-/// Daylight on the gauges, as a multiple of the panel lamps.
-const DAY_DASH: f32 = 160.0;
 const LCD: f32 = 260.0;
 const LED: f32 = 2600.0;
 
@@ -61,11 +59,7 @@ impl Uploaded {
             ..Material::default()
         });
         let radius = model.radius();
-        // A train has too many door leaves to give each another draw.
-        let train = model.shells.iter().any(|s| matches!(s.body, Body::Rail(_)));
-        let bare = |n: usize| train && model.nodes[n].name.starts_with("door.");
-        let painted = model.painted.iter().filter(|&&n| !bare(n));
-        for &node in painted.filter(|_| model.sheet.is_some()) {
+        for &node in model.painted.iter().filter(|_| model.sheet.is_some()) {
             let near: Vec<_> = model.nodes[node]
                 .meshes
                 .iter()
@@ -264,9 +258,71 @@ pub struct Placed {
     glass: HashMap<String, (Vec<usize>, f32)>,
     /// Lights and the lamp node that switches each.
     lights: Vec<(LightId, Option<usize>)>,
-    /// Faces of the cab's panels.
-    dash: Vec<usize>,
+    /// Nodes with windows that reflect the cabin, and the cabin's lamp.
+    windows: Option<(Vec<usize>, usize)>,
+    leaves: Option<Hinges>,
     first_view: u32,
+}
+
+/// Bones of the door panels, as [`Leaves`](crate::leaves::Leaves) has them.
+struct Hinges {
+    pose: PoseId,
+    bones: Vec<usize>,
+    /// Inverse rest transforms of the bones.
+    inverse: Vec<Affine3A>,
+    /// Parent of every node.
+    parents: Vec<Option<usize>>,
+}
+
+impl Hinges {
+    fn new(
+        model: &VehicleModel,
+        uploaded: &Uploaded,
+        scene: &mut Scene,
+        id: ModelId,
+    ) -> Option<Self> {
+        let leaves = model.leaves.as_ref()?;
+        let pose = scene.add_pose(&vec![Affine3A::IDENTITY; leaves.bones.len()]);
+        let covers = &uploaded.grime.nodes;
+        let on = |n: &usize| {
+            uploaded.model.nodes[*n]
+                .parent
+                .is_some_and(|p| leaves.nodes.contains(&p))
+        };
+        for &node in leaves.nodes.iter().chain(covers.iter().filter(|n| on(n))) {
+            if let Some(i) = scene.node_instance(id, node) {
+                scene.instance_mut(i).figure = Some(Figure::new(pose));
+            }
+        }
+        Some(Self {
+            pose,
+            bones: leaves.bones.clone(),
+            inverse: leaves
+                .bones
+                .iter()
+                .map(|&i| model.rest(i).inverse())
+                .collect(),
+            parents: model.nodes.iter().map(|n| n.parent).collect(),
+        })
+    }
+
+    fn follow(&self, scene: &mut Scene, pose: &Pose) {
+        let world = |mut i: usize| {
+            let mut at = pose.local[i];
+            while let Some(p) = self.parents[i] {
+                at = pose.local[p] * at;
+                i = p;
+            }
+            at
+        };
+        let bones: Vec<Affine3A> = self
+            .bones
+            .iter()
+            .zip(&self.inverse)
+            .map(|(&i, inverse)| world(i) * *inverse)
+            .collect();
+        scene.set_pose(self.pose, &bones);
+    }
 }
 
 impl Placed {
@@ -306,8 +362,11 @@ impl Placed {
         }
         // Some vehicles are due for a wash.
         let days = (who.number as f32 * 0.618).fract();
+        let rail = model.shells.iter().any(|s| matches!(s.body, Body::Rail(_)));
+        // Trains go longer without a wash in winter.
+        let spread = if rail { 0.04 } else { 0.5 };
         let film = match scene.environment.weather.snow_cover {
-            snow if snow > 0.05 + 0.5 * days => Film::Salt,
+            snow if snow > 0.05 + spread * days => Film::Salt,
             _ if days > 0.6 => Film::Heavy,
             _ => Film::Light,
         };
@@ -369,14 +428,21 @@ impl Placed {
             .iter()
             .map(|b| (scene.add_light(b.light(id)), model.find(&b.lamp)))
             .collect();
+        let leaves = Hinges::new(model, uploaded, scene, id);
         Self {
             id,
+            leaves,
             displays,
             glass,
             lights,
-            dash: (0..model.nodes.len())
-                .filter(|&n| model.nodes[n].name == "lamp.dash")
-                .collect(),
+            windows: model
+                .cabin
+                .as_ref()
+                .and(model.find("lamp.interior"))
+                .map(|lamp| {
+                    let glazed = (0..model.nodes.len()).filter(|&n| model.glazed(n));
+                    (glazed.collect(), lamp)
+                }),
             first_view,
         }
     }
@@ -384,16 +450,17 @@ impl Placed {
     pub fn update(&self, scene: &mut Scene, transform: Transform, pose: &Pose) {
         scene.set_model_transform(self.id, transform);
         pose.apply(scene, self.id);
+        if let Some(l) = &self.leaves {
+            l.follow(scene, pose);
+        }
         for &(light, lamp) in &self.lights {
             scene.light_mut(light).enabled = lamp.is_none_or(|n| pose.lamp(n) > 0.0);
         }
-        // An eye adapts to the dark dash below a bright windshield, and a
-        // picture does not, so gauges glow by day.
-        let sun = scene.environment.celestial().sun.z.clamp(0.0, 0.5) * 2.0;
-        let boost = DAY_DASH * sun * (1.0 - 0.7 * scene.environment.weather.clouds);
-        for &node in &self.dash {
-            if let Some(i) = scene.node_instance(self.id, node) {
-                scene.instance_mut(i).emissive += boost;
+        if let Some((nodes, lamp)) = &self.windows {
+            for &node in nodes {
+                if let Some(i) = scene.node_instance(self.id, node) {
+                    scene.instance_mut(i).emissive = pose.lamp(*lamp);
+                }
             }
         }
     }
@@ -440,6 +507,9 @@ impl Placed {
     pub fn remove(self, scene: &mut Scene, up: &Uploader) {
         for (light, _) in self.lights {
             scene.remove_light(light);
+        }
+        if let Some(l) = self.leaves {
+            scene.remove_pose(l.pose);
         }
         scene.remove_model(self.id);
         for image in self.displays.into_values() {

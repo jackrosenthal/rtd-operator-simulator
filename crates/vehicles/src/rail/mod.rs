@@ -26,6 +26,7 @@ mod truck;
 
 use glam::{Affine3A, Vec3};
 use rtd_core::vehicle::{VehicleClass, VehicleSpec};
+use rtd_render::Pattern;
 
 pub use controls::{end_lamps, turned};
 
@@ -42,6 +43,10 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
         _ => lrv::build(spec, number, detail),
     };
     fuse::fuse(&mut m);
+    if detail == Detail::Player {
+        crate::bake::bake(&mut m);
+    }
+    crate::leaves::join(&mut m);
     m
 }
 
@@ -74,6 +79,15 @@ fn bounce(lamp: String, node: usize, position: Vec3) -> Beam {
         lamp,
         range: 5.0,
         ..Beam::bounce(node, position)
+    }
+}
+
+/// Sealed lamp of a train, which throws one narrow beam.
+fn headlight(node: usize, name: &str, position: Vec3, down: f32, toe: f32, intensity: f32) -> Beam {
+    Beam {
+        direction: Some(Vec3::new(1.0, toe, down).normalize()),
+        pattern: Pattern::HighBeam,
+        ..crate::bus::common::headlight(node, name, position, down, toe, intensity)
     }
 }
 

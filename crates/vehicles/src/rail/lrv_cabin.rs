@@ -14,7 +14,7 @@ use super::panels::Shell;
 use super::{End, art, bounce, floor, plain, shade};
 use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, rim};
-use crate::interior::{STAINLESS, YELLOW, extrude, fitting, pole};
+use crate::interior::{STAINLESS, YELLOW, extrude, fade, fitting, pole};
 use crate::model::{Beam, Level, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::*;
@@ -505,6 +505,7 @@ fn bench(b: &mut Builder, x: &Bench, blue: bool) {
     let detail = b.detail;
     b.detail = if detail < 0.6 { 0.3 } else { detail };
     let cloth = |b: &mut Builder, start: usize| {
+        fade(b, start, (x.s * 40.0 + x.side) as usize);
         for uv in &mut b.mesh.uvs[start..] {
             *uv = if blue {
                 *uv

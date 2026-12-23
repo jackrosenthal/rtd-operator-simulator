@@ -5,10 +5,14 @@ use std::collections::HashMap;
 use glam::{Affine3A, DVec3, Quat, Vec2, Vec3};
 use meshopt::{SimplifyOptions, VertexDataAdapter, simplify_with_attributes_and_locks};
 use rtd_passengers::Interior;
-use rtd_render::{Bounds, Image, Lod, MaterialId, MeshData, MeshHandle, Model, Uploader, kelvin};
+use rtd_render::{
+    Bounds, Image, Lod, Material, MaterialId, MeshData, MeshHandle, Model, Pattern, Room,
+    TextureId, Uploader, kelvin,
+};
 
 use crate::animate::{Drive, Input, Path};
 use crate::build::Builder;
+use crate::leaves::Leaves;
 use crate::palette::{self, Mat};
 use crate::patch::{Backward, Patch, Roof, Shell};
 use crate::rail::hull::Hull;
@@ -148,6 +152,7 @@ pub struct Beam {
     pub floor: f32,
     /// Needs a `direction`.
     pub shadows: bool,
+    pub pattern: Pattern,
 }
 
 impl Beam {
@@ -169,6 +174,7 @@ impl Beam {
             attached: Some((model, self.node)),
             floor: self.floor,
             shadows: self.shadows,
+            pattern: self.pattern,
             ..l
         }
     }
@@ -186,6 +192,7 @@ impl Beam {
             // Keeps the light off the pavement.
             floor: position.z - 0.3,
             shadows: false,
+            pattern: Pattern::Indoor,
         }
     }
 
@@ -205,6 +212,7 @@ impl Beam {
             direction: Some(Vec3::Z),
             intensity: 14.0,
             floor: 0.0,
+            pattern: Pattern::Spread,
             ..Self::ceiling(node, position)
         }
     }
@@ -290,6 +298,23 @@ pub struct VehicleModel {
     pub areas: Vec<Area>,
     /// Nodes whose whole mesh is body paint, and takes the livery's material.
     pub painted: Vec<usize>,
+    /// Set when door panels share meshes.
+    pub leaves: Option<Leaves>,
+    /// What windows reflect while the cabin lights are on.
+    pub cabin: Option<Cabin>,
+}
+
+/// The lit cabin, as seen from a point near the operator.
+#[derive(Clone, Debug)]
+pub struct Cabin {
+    pub image: Image,
+    pub room: Room,
+}
+
+impl Cabin {
+    /// Luminance of a white pixel: the diffusers of the ceiling lamps, dimmed
+    /// as operators dim them to see out.
+    pub(crate) const WHITE: f32 = 110.0;
 }
 
 /// Fleet number on a wall inside.
@@ -414,12 +439,22 @@ impl VehicleModel {
     pub fn upload(&self, up: &Uploader, materials: &[MaterialId]) -> Model {
         let radius = self.radius();
         let mut out = Model::default();
-        for n in &self.nodes {
+        let panorama = self
+            .cabin
+            .as_ref()
+            .map(|c| up.create_image(c.image.clone()));
+        for (i, n) in self.nodes.iter().enumerate() {
+            let windows = panorama.and_then(|image| self.windows(up, image, i));
             let mesh = (!n.meshes.is_empty()).then(|| {
                 upload_levels(&n.meshes, radius, up, |_, m| {
                     let mut mesh = m.clone();
                     for s in &mut mesh.sections {
-                        s.material = materials[s.material.0 as usize];
+                        let id = s.material.0 as usize;
+                        s.material = match &windows {
+                            Some([side, _]) if id == Mat::Glass as usize => *side,
+                            Some([_, front]) if id == Mat::Windshield as usize => *front,
+                            _ => materials[id],
+                        };
                     }
                     mesh
                 })
@@ -427,6 +462,44 @@ impl VehicleModel {
             out.node(n.name.clone(), n.parent, n.local, mesh);
         }
         out
+    }
+
+    /// Whether the node has windows.
+    pub(crate) fn glazed(&self, node: usize) -> bool {
+        self.nodes[node]
+            .meshes
+            .iter()
+            .flat_map(|(_, m)| &m.sections)
+            .any(|s| s.material.0 == Mat::Glass as u32 || s.material.0 == Mat::Windshield as u32)
+    }
+
+    /// Materials of the side windows and the windshield in one node, which
+    /// reflect the cabin.  `None` where the node's axes are not the body's.
+    fn windows(&self, up: &Uploader, image: TextureId, node: usize) -> Option<[MaterialId; 2]> {
+        let cabin = self.cabin.as_ref()?;
+        let rest = self.rest(node);
+        let turned = !rest.matrix3.abs_diff_eq(glam::Mat3A::IDENTITY, 1e-3);
+        if turned || !self.glazed(node) {
+            return None;
+        }
+        let (at, r) = (Vec3::from(rest.translation), cabin.room);
+        let room = Room {
+            center: r.center - at,
+            back: r.back - at.x,
+            floor: r.floor - at.z,
+            ceiling: r.ceiling - at.z,
+            ..r
+        };
+        let all = palette::entries();
+        Some([Mat::Glass, Mat::Windshield].map(|m| {
+            up.add_material(&Material {
+                emissive_map: Some(image),
+                // Eyes focus on the road, past the reflection.
+                emissive: [Cabin::WHITE * 0.6; 3],
+                room: Some(room),
+                ..all[m as usize].material.clone()
+            })
+        }))
     }
 
     /// Uploads the images and materials that only this vehicle type uses.
@@ -454,13 +527,23 @@ pub(crate) fn upload_levels(
         .iter()
         .fold(Bounds::EMPTY, |b, (_, m)| b.union(m.bounds()));
     let share = (all.radius() / radius).max(1e-4);
-    let lods: Vec<Lod> = meshes
+    let mut lods: Vec<Lod> = meshes
         .iter()
         .map(|(level, m)| Lod {
             mesh: finish(*level, m),
             screen_size: level.screen_size() * share,
         })
         .collect();
+    // Stand-ins for distant views vanish up close.
+    if meshes.first().is_some_and(|(l, _)| *l > Level::Near) {
+        lods.insert(
+            0,
+            Lod {
+                mesh: MeshData::new(),
+                screen_size: Level::Near.screen_size() * share,
+            },
+        );
+    }
     up.upload_lods(&lods)
 }
 
@@ -527,7 +610,7 @@ fn simplify(m: MeshData, tolerance: f32) -> MeshData {
 }
 
 /// Copies triangles of `m`, and the vertices they need.
-fn take(
+pub(crate) fn take(
     out: &mut MeshData,
     at: &mut HashMap<u32, u32>,
     m: &MeshData,
@@ -542,11 +625,36 @@ fn take(
                 let j = out.vertex(m.positions[i], m.normals[i], m.uvs[i]);
                 out.colors[j as usize] = m.colors[i];
                 out.occlusion[j as usize] = m.occlusion[i];
+                out.indoor[j as usize] = m.indoor[i];
                 j
             })
         })
         .collect();
     out.triangles(material, &indices);
+}
+
+/// Triangles the center of whose bounds meets the condition, and the others.
+pub(crate) fn cut(m: &MeshData, first: impl Fn(Vec3) -> bool) -> [MeshData; 2] {
+    [true, false].map(|side| {
+        let mut out = MeshData::new();
+        let mut at = HashMap::new();
+        for s in &m.sections {
+            let part = &m.indices[s.indices.start as usize..s.indices.end as usize];
+            let kept: Vec<u32> = part
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .filter(|t| {
+                    let corners = t.map(|i| m.positions[i as usize]);
+                    first(Bounds::from_points(&corners).center()) == side
+                })
+                .flatten()
+                .copied()
+                .collect();
+            take(&mut out, &mut at, m, s.material, &kept);
+        }
+        out
+    })
 }
 
 /// Separates body paint from the other materials.

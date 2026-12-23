@@ -80,6 +80,14 @@ with the geometry.
 - **Wear**: `grime.rs` paints one film of road dirt per model and season,
   which `Placed::new` picks by fleet number and snow cover.
   `Mat::Scuffs` marks the floors, and an instance's `dirt` varies the rest.
+- **Light indoors**: `bake.rs` traces how much sky and lamp light reaches each
+  vertex of the player's vehicle, past the roof, windows, partitions, and
+  seats, and stores both in `MeshData::occlusion` and `MeshData::indoor`.
+  Only lights with `Pattern::Indoor` follow the bake.  The renderer brightens
+  such surfaces by day, as an adapting eye does.  The bake also makes
+  `VehicleModel::cabin`, the picture of the lit cabin that windows reflect at
+  night.  `lamp.interior.front` is the bus ceiling lamp beside the operator,
+  which goes out when the doors close.
 - **Scene**: `Placed` adds a vehicle to a `Scene`, with images for the
   displays and views for the mirrors.  `Placed::set_luminance` sets the
   brightness which an `rtd-cabui` device reports.
@@ -88,7 +96,8 @@ with the geometry.
   of the rear half end in `.b`.  `rail::turned` tells which commuter cars run
   backward, with left and right doors exchanged, and `rail::end_lamps` lights
   each car by position in the train.  `rail::build` merges parts that never
-  move, so only moving parts keep separate meshes.
+  move, so only moving parts keep separate meshes.  `leaves.rs` joins the
+  door panels into one skinned mesh, with a bone for each panel.
 
 - **Other traffic**: `road::Fleet` holds four levels of detail of every
   `road::Variant`, and `road::pick` chooses the variant for a traffic kind and

@@ -234,11 +234,11 @@ fn plan(spec: &VehicleSpec) -> Plan {
 
 fn rear_openings() -> Vec<Region> {
     vec![
-        Region::rect(v2(0.03, 1.95), v2(0.80, 2.42)),
-        Region::rect(v2(-0.80, 1.95), v2(-0.03, 2.42)),
-        Region::rect(v2(0.32, 1.62), v2(0.86, 1.82)),
-        Region::rect(v2(0.06, 1.22), v2(0.80, 1.34)),
-        Region::rect(v2(-0.32, 1.22), v2(-0.02, 1.34)),
+        Region::rect(v2(0.03, 2.055), v2(0.82, 2.54)),
+        Region::rect(v2(-0.78, 2.055), v2(-0.03, 2.54)),
+        Region::rect(v2(0.295, 1.74), v2(0.915, 1.955)),
+        Region::rect(v2(0.065, 1.335), v2(0.915, 1.465)),
+        Region::rect(v2(-0.305, 1.335), v2(-0.005, 1.465)),
     ]
 }
 
@@ -527,14 +527,14 @@ fn rear(b: &mut Builder, shell: &Shell) {
     b.sheet(&p, &inner, 0.004, rim(0.0, 0.0));
     // Route sign housing.
     b.set(Mat::Satin, BLACK);
-    let sign = Region::rounded(v2(-0.86, 1.56), v2(-0.30, 1.86), 0.05, 4);
+    let sign = Region::rounded(v2(-0.935, 1.69), v2(-0.315, 2.03), 0.05, 4);
     b.sheet(&p, &sign, 0.05, rim(0.012, 0.06));
     // Handle bar across the engine door, and latches.
     b.set(Mat::Matte, 0x3a3b3c);
     for (x0, x1) in [(-0.62, -0.18), (0.18, 0.62)] {
         b.sheet(
             &p,
-            &Region::rounded(v2(x0, 1.895), v2(x1, 1.915), 0.01, 3),
+            &Region::rounded(v2(x0, 2.035), v2(x1, 2.055), 0.01, 3),
             0.014,
             rim(0.004, 0.014),
         );
@@ -730,8 +730,8 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
         for side in [-1.0f32, 1.0] {
             tail_lens(b, &rear, tail(side, 2), 0.034, 0.069);
         }
-        for x in [0.02, 0.22] {
-            let q = v2(x, 1.72);
+        for x in [-0.065, 0.115] {
+            let q = v2(x, 1.86);
             round_lamp(
                 b,
                 rear.at(q),
@@ -815,7 +815,7 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
         );
     });
     lamp(m, detail, "lamp.yield", Mat::LampRed, 0x8a1014, |b| {
-        let q = v2(0.94, 1.86);
+        let q = v2(0.93, 2.10);
         round_lamp(
             b,
             rear.at(q),
@@ -853,7 +853,7 @@ fn signs(m: &mut VehicleModel, p: &Plan, detail: Detail) {
         true,
     );
     let rear = shell.rear_patch();
-    let q = v2(-0.58, 1.71);
+    let q = v2(-0.625, 1.86);
     screen(
         m,
         detail,
