@@ -42,7 +42,8 @@ settings, the benchmark, and problem reports.
 ### Files
 
 Settings, the career record, the shift in progress, the log, and screenshots are
-in `~/.config/rtd-sim`, or in `$RTD_SIM_CONFIG`.
+in `~/.config/rtd-sim`, or in `$RTD_SIM_CONFIG`.  Prepared textures are in
+`~/.cache/rtd-sim`.
 
 ## Running without a window
 

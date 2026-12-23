@@ -17,18 +17,26 @@ Sound and controllers need `alsa-lib`, `dbus`, and `systemd-libs`, which nearly
 every desktop has.  With PipeWire or PulseAudio, add `pipewire-alsa` or
 `pulseaudio-alsa` when the game is silent.
 
-## Starting
+## Installing
+
+On Arch, install the package, and start the game from the desktop's list of
+applications or with `rtd-sim`:
 
 ```sh
-./rtd-sim
+pacman -S rtd-operator-simulator
 ```
+
+On other systems, use a folder from `scripts/bundle.sh`.  Start the game there
+with `./rtd-sim`, which also replaces `rtd-sim` in the commands below.
+`./add-to-menu.sh` adds the game to the list of applications.
+
+## Starting
 
 "Learn to drive" explains a first trip step by step.  "Suggested drives" are
 good second trips, and "Choose work" offers every block of any day in the
 schedule.
 
 The first start prepares textures, which takes up to a minute.
-`./add-to-menu.sh` adds the game to the desktop's list of applications.
 
 ## Graphics
 
@@ -45,7 +53,7 @@ F9 shows the frame rate and what each frame costs.
 ### Benchmark
 
 ```sh
-./rtd-sim --benchmark
+rtd-sim --benchmark
 ```
 
 The computer drives on Colfax, downtown, and in Boulder Canyon at each quality,
@@ -143,18 +151,22 @@ The game sends no force feedback.
 
 ## Updating
 
-Put a new version in a new folder.  Settings, the career record, and the shift in
-progress stay in `~/.config/rtd-sim`.  The first test build, `215d938`, kept the
-career record in its folder: copy `data/career.toml` from there to
-`~/.config/rtd-sim`.
+`pacman -Syu` updates the package.  Put a new version of the folder beside the
+old one.
+
+Settings, the career record, and the shift in progress stay in
+`~/.config/rtd-sim`.  The first test build, `215d938`, kept the career record in
+its folder: copy `data/career.toml` from there to `~/.config/rtd-sim`.
+
+Prepared textures are in `~/.cache/rtd-sim`, which you can delete at any time.
 
 ## Troubleshooting
 
 | Problem | What to try |
 | --- | --- |
 | "No Vulkan driver" in the terminal, or "the processor draws, slowly" on the first screen | Install the driver from [Prerequisites](#prerequisites), and restart the computer |
-| The window stays black, flickers, or has the wrong size on Wayland | `WAYLAND_DISPLAY= ./rtd-sim` uses X11, which needs `xorg-xwayland` |
-| The wrong graphics card | Settings > Graphics, or `DRI_PRIME=1 ./rtd-sim` |
+| The window stays black, flickers, or has the wrong size on Wayland | `WAYLAND_DISPLAY= rtd-sim` uses X11, which needs `xorg-xwayland` |
+| The wrong graphics card | Settings > Graphics, or `DRI_PRIME=1 rtd-sim` |
 | Text and buttons are too small or too large | "Text size" in Settings |
 | Low frame rate | A lower quality, or a resolution scale of 50% |
 | No sound | Add `pipewire-alsa` or `pulseaudio-alsa` |
@@ -162,8 +174,6 @@ career record in its folder: copy `data/career.toml` from there to
 
 ## Known problems
 
-- Boulder Canyon in snow can stop the game on a card with small limits, which
-  the benchmark reports.
 - At some junctions, cars block each other, and a trip runs late.
 - Some bus stops and poles stand in the wrong place, and the ground has a few
   holes.
@@ -171,7 +181,7 @@ career record in its folder: copy `data/career.toml` from there to
 
 ## Reporting a problem
 
-Send the `VERSION` file beside the game, and these files from
+Send the output of `rtd-sim --version`, and these files from
 `~/.config/rtd-sim`:
 
 - `rtd-sim.log` describes the last run: the computer, the settings, the frame
@@ -180,4 +190,4 @@ Send the `VERSION` file beside the game, and these files from
 - `screenshots` has the pictures from F12.
 - `benchmark-*.txt` are the reports of the benchmark.
 
-`RUST_LOG=debug ./rtd-sim` writes a more detailed log.
+`RUST_LOG=debug rtd-sim` writes a more detailed log.
