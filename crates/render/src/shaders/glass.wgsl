@@ -81,6 +81,18 @@ fn mirrored_room(m: Material, inst: Instance, p: vec3f, d: vec3f) -> vec3f {
     return c * c * m.emissive;
 }
 
+// Share of the sky that glass can mirror, where `open` of it is overhead.
+fn sky_mirrored(p: vec3f, open: f32, noise: f32) -> f32 {
+    var hall = 1.0;
+    if open < 0.9 && (frame.features & FEATURE_PRECIPITATION_MAP) != 0u {
+        // Canopies leave the horizon in view, and halls hide the sky even
+        // near an end.
+        let c = frame.precipitation * vec4f(p, 1.0);
+        hall = smoothstep(0.0, 0.35, open_ring(c.xyz, 14.0, samples(8, 3), noise));
+    }
+    return min(mix(1.0, open, state.roof), hall);
+}
+
 @fragment
 fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let m = materials[v.ids.x];
@@ -142,11 +154,12 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let mirror = reflect(-to_eye, s.normal);
     // Look past the edge of the vehicle's roof.
     let open = open_air(s.main + n * select(select(2.5, -2.5, inside), 0.0, lens), noise);
-    var around = env_specular(mirror, s.roughness) * mix(0.35, 1.0, smoothstep(-0.02, 0.25, mirror.z));
+    let sky = sky_mirrored(s.main, open, noise);
+    var around = env_specular(mirror, s.roughness) * mix(0.35, 1.0, smoothstep(-0.02, 0.25, mirror.z)) * sky;
     if view.kind == 0u && !inside && !lens {
-        around = surroundings(s.main + n * 0.01, mirror, s.roughness, noise);
+        around = surroundings(s.main + n * 0.01, mirror, s.roughness, noise, sky);
     }
-    var reflected = around * v.sky * f * cabin * mix(1.0, open, state.roof);
+    var reflected = around * v.sky * f * cabin;
     let key = key_light();
     let seen = sun_visibility(s.main, n, noise);
     if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }
