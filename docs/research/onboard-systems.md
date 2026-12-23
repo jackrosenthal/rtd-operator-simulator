@@ -685,8 +685,9 @@ Operation, from the guide:
 | 098B, 098C, 0990, 098D | Platte, East Metro, Boulder, and Commerce City garages | Pull-in |
 | 03DB | Sorry Bus Full | |
 
-**RTD** [A105-A107][tb]  `announcements.toml` has all 260 codes.  Codes for each
-route are on the Trailblazer site, which requires an RTD account.
+**RTD** [A105-A107][tb]  `announcements.toml` has all 260 codes.
+[sign_codes.toml](../../assets/service/sign_codes.toml) has 359 codes for 115 routes,
+and 77 for rail shuttles, from the [Trailblazer website](trailblazer-pages.md).
 
 ### Interior signs
 
@@ -831,7 +832,7 @@ bus dash and commuter rail screens follow common industry layouts.
   similar GFI farebox in Seattle
 - The bus stop announcement script, voice, and stop request chime
 - Light rail and commuter rail station scripts, and N Line audio
-- Sign codes for each route, and train destination codes
+- Sign codes for 23, 131, AB3, ATA, FMR, and PD, and train destination codes
 - Exact sign matrix sizes, and page times
 - Legends on the SD-160 announcement panel, meanings of N, C, R, and `*`, and ten
   of the twelve warning tiles
@@ -848,7 +849,7 @@ videos remain unchecked.
 | Current screenshots or training slides for the SmartMedia and Print screens | Shows how Masabi taps appear, and the 2026 layout |
 | The Justride Validator operator guide, with the list of screens, messages, and sounds | Rejected, Show ID, and airport fare screens and tones |
 | The CENTSaBILL farebox operator guide | Shape, display text, and beeps |
-| The current destination sign code list for all routes, and the sign message file or a printout | Exact headsigns, page breaks, and codes to type |
+| The sign message file or a printout, with codes for 23, 131, AB3, ATA, FMR, and PD | Exact headsigns and page breaks |
 | The specification for front, side, rear, dash, and interior signs by bus series | Matrix size, color, and page time |
 | The stop announcement script for all bus routes, with trigger distances and interior sign text | Exact wording and timing |
 | The recorded bus announcement and chime audio files, with reuse terms | Real voice and stop request sound |

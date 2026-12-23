@@ -12,8 +12,10 @@ Each rule carries a label:
 
 Links such as [A41][tb] name a page of the *Trailblazer*, RTD's operator
 handbook: [August 2025, Section A][tb], or [the full guide of April 2025][tbf].
-Bulletins amend the handbook, and only [TR-26-32][bul] was found, so a rule may
-have changed since.
+Bulletins amend the handbook, and only [TR-26-31][b31] and [TR-26-32][bul], both of
+June 17, 2026, were found, so a rule may have changed since.  The handbook on the
+[Trailblazer website](trailblazer-pages.md), cited as [Web], repeats Section A with
+a few additions.
 
 RTD publishes neither runboards nor train cards.  Both sit behind an employee
 login, so no fact here comes from a runboard.  Schedule measurements come from
@@ -196,6 +198,10 @@ that could not be opened, so treat them as assumed.  **Practice**
 - During the evening rush, report any late arrival for a pick-up at Union
   Station or Civic Center.  **RTD** [A43][tb]
 - Do not turn short without permission.  **RTD** [A112][tbf]
+- *Bunching* is two or more buses of a route running too close together.  Call
+  dispatch, who sets the spacing.  The follower helps the leader, and passes only
+  with dispatch's permission.  Never skip stops or speed to fix the spacing.
+  **RTD** [Web, Bunching]
 
 ### Transfers
 
@@ -234,14 +240,20 @@ next terminal.  **RTD** [A36][tb], [A108][tbf]
 
 ### Street relief
 
+A *relief code* on the runboard names the place, e.g., R242 is Havana & Colfax
+northbound.  [operator_places.toml](../../assets/service/operator_places.toml)
+lists 106 codes.
+
 1. Confirm the relief code, place, and detours, and arrive on time.  RTD allows
-   no courtesy wait.  **RTD** [A43][tb]
+   no courtesy wait.  Call the division when late.  **RTD** [A43][tb],
+   [TR-26-31][b31]
 2. The leaving operator passes on detours, defects, and stop requests, and then
-   logs off.  **RTD** [A44][tb]
+   logs out of the farebox.  **RTD** [A44][tb], [TR-26-31][b31]
 3. The new operator walks around the whole bus, and then logs on.  **RTD**
    [TR-26-32][bul]
-4. Without a relief operator, send message 22, wait 3 minutes, and continue.
-   **RTD** [A43][tb]
+4. Without a relief operator, send message 22, and continue no more than 3 minutes
+   after the relief time.  Do not wait for a call back.  **RTD** [A43][tb],
+   [TR-26-31][b31]
 
 ### Hours
 
@@ -360,6 +372,9 @@ operator's seat.  **RTD** [A16, A34-A35][tb]
    [42-4-707][l707]
 3. Cross without changing gears.  **Law** [42-4-707][l707]
 
+On pull-outs from the Englewood garage to Englewood Station, make the stop on Tejon
+St at Dartmouth Ave, before the turn.  **RTD** [Web, routes 12, 35, and 51]
+
 Skip the stop at a crossing with a traffic signal, an exempt sign, or an
 officer directing traffic.  **RTD** [A41-A42][tb]  The law also excludes street
 railways in a business district, which covers downtown light rail.  **Law**
@@ -373,6 +388,11 @@ railways in a business district, which covers downtown light rail.  **Law**
 - Turn the retarder off in extremely icy conditions.  **RTD** [A45-A47][tb]
 - Drive at most 25 mph with chains, and 20 mph with AutoSocks.  Switch
   automatic chains at 10 mph or less.  **RTD** [A46-A47][tb]
+- Every bus carries strap chains, and regional buses also carry full cable chains.
+  Strap chains go on the right rear outside dual, and only free a stuck bus.
+  **RTD** [A46-A47][tb]
+- AutoSocks fit only over snow or ice: at most 5 mph on a short dry stretch, and
+  never overnight.  **RTD** [A46-A47][tb]
 - When stuck, rock the bus, and then send message 2.  **RTD** [A45-A47][tb]
 - Under the chain law, chain at least two drive tires.  **Law**
   [42-4-106][l106]
@@ -420,8 +440,8 @@ choices.
 
 | Record | Why the game needs the record |
 |---|---|
-| The current Trailblazer, all sections, with route pages and bus bulletins since August 2025 | Rules here date from 2025, and route pages list turns, sign codes, and pull-out routings |
-| The current bus runboard: run guide, headway sheets, train cards, and relief points | Real shifts, reliefs, recovery, and interlines, which GTFS only partly shows |
+| The current Trailblazer, all sections, and bus bulletins since August 2025 other than TR-26-31 and TR-26-32 | Rules here date from 2025, and the website's operating procedures stop partway |
+| The current bus runboard: run guide, headway sheets, and train cards | Real shifts, reliefs, and recovery, which GTFS only partly shows |
 | The list of free running segments by route | Early running is allowed there, so the game would otherwise penalize correct driving |
 | The blank bus inspection report, and the training guide for the pre-trip and air brake test | Real order, items, and pass limits for the inspection |
 | The operator schedule adherence standard, including the early tolerance and usual penalty | Fair scoring of early departures |
@@ -431,10 +451,11 @@ choices.
 | The 16th Street operating procedure since the October 2025 reopening | The published speeds predate the rebuilt street |
 | Colfax BRT operating procedures: speeds, platform gap, doors, and signals | Station docking differs from curb stops |
 | The snow plan for bus operations: chain policy, articulated bus limits, and snow routes | Winter dispatching and detours |
-| The list of railroad crossings where buses need not stop, and current bus slow orders | Correct scoring at each crossing |
+| The list of railroad crossings where buses need not stop, and current bus slow orders beyond Sir Galahad Dr on the JUMP | Correct scoring at each crossing |
 
 [tb]: https://cdn.rtd-denver.com/image/upload/v1755792005/_Trailblazer_Aug25_SectionA_SectionA_part_1_nrdnrj.pdf
 [tbf]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
+[b31]: https://cdn.rtd-denver.com/image/upload/v1782330617/Transportation_Bulletins_BUS_TR-26-31_zxhfb7.pdf
 [bul]: https://cdn.rtd-denver.com/image/upload/v1782330617/Transportation_Bulletins_BUS_TR-26-32_t7eeul.pdf
 [cba]: https://cdn.rtd-denver.com/image/upload/v1769634316/ATU_CBA_vastjt.pdf
 [std]: https://cdn.rtd-denver.com/image/upload/v1707247621/service-standards-7-2016_rg0fun.pdf

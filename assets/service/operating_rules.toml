@@ -19,6 +19,7 @@
 trailblazer = { title = "RTD Trailblazer, Section A (August 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1755792005/_Trailblazer_Aug25_SectionA_SectionA_part_1_nrdnrj.pdf" }
 trailblazer_full = { title = "RTD Trailblazer Operators Guide (April 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf" }
 cba = { title = "RTD and ATU Local 1001 agreement, 2025-2027", url = "https://cdn.rtd-denver.com/image/upload/v1769634316/ATU_CBA_vastjt.pdf" }
+bulletin_2631 = { title = "RTD Transportation Bulletin TR-26-31 (June 17, 2026)", url = "https://cdn.rtd-denver.com/image/upload/v1782330617/Transportation_Bulletins_BUS_TR-26-31_zxhfb7.pdf" }
 bulletin_2632 = { title = "RTD Transportation Bulletin TR-26-32 (June 17, 2026)", url = "https://cdn.rtd-denver.com/image/upload/v1782330617/Transportation_Bulletins_BUS_TR-26-32_t7eeul.pdf" }
 standards = { title = "RTD Service Development Policies and Standards (July 2016)", url = "https://cdn.rtd-denver.com/image/upload/v1707247621/service-standards-7-2016_rg0fun.pdf" }
 otp_dashboard = { title = "RTD on-time performance dashboard", url = "https://www.rtd-denver.com/public-information-dashboards/on-time-performance" }
@@ -216,9 +217,9 @@ severity = "advice"
 severity_stated = false
 basis = "rtd"
 confidence = "inferred"
-source = "trailblazer"
-cite = "A43, 67; the upper bound is a game tolerance"
-explanation = "Send message 22, wait three minutes, and then continue the route."
+source = "bulletin_2631"
+cite = "Action; trailblazer A43, 67; the bounds are a game tolerance"
+explanation = "Send message 22, and continue the route no more than three minutes after the relief time."
 
 [[rule]]
 id = "hours-of-service"

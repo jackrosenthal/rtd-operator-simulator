@@ -1,0 +1,1036 @@
+# Destination sign codes by route, from RTD's Trailblazer website.  The operator
+# types a code after DEST A; docs/research/onboard-systems.md shows the keypad.
+# announcements.toml has the codes which belong to no route, e.g., 0991.
+#
+# `text` is the page's name for the sign, which can differ from the words shown.
+# Codes repeat across routes.  Two codes have two names, so one of each pair is
+# probably a slip: 0F8E on the 44 and AT, and 02D4 on the 520.  Rail shuttle code
+# 0D11 also appears twice.  The pages give no farebox code or terminal route
+# number.  Confidence: confirmed for the page; the page has no date.
+
+[sources]
+website = "Trailblazer website, test copy, route pages and Route Finder/Destination Signs, saved 2026-12-23"
+
+[[route]]
+id = "0"
+signs = [
+  { code = "0514", text = "Broadway Station" },
+  { code = "0004", text = "Downtown" },
+  { code = "0254", text = "Englewood Station" },
+  { code = "045F", text = "Evans" },
+  { code = "0E2F", text = "Union Station" },
+]
+
+[[route]]
+id = "0B"
+signs = [
+  { code = "019D", text = "Englewood Station" },
+  { code = "019C", text = "Highlands Ranch" },
+]
+
+[[route]]
+id = "1"
+signs = [
+  { code = "0911", text = "Civic Center Station" },
+  { code = "065A", text = "Downtown" },
+  { code = "0910", text = "7th/Santa Fe" },
+]
+
+[[route]]
+id = "3"
+signs = [
+  { code = "051F", text = "Alameda Stn" },
+  { code = "0185", text = "Aurora Metro Cntr Via Alameda" },
+  { code = "0259", text = "Colorado" },
+  { code = "0C04", text = "Federal Center" },
+  { code = "0052", text = "Lakewood Commons" },
+  { code = "051E", text = "Lincoln Street" },
+]
+
+[[route]]
+id = "3L"
+signs = [
+  { code = "0512", text = "Buckley via Speer" },
+  { code = "055B", text = "Civic Center Station via Speer" },
+]
+
+[[route]]
+id = "4"
+signs = [
+  { code = "0AC4", text = "Alameda Station" },
+  { code = "0E97", text = "Evans" },
+]
+
+[[route]]
+id = "6"
+signs = [
+  { code = "0F66", text = "Auraria Via 6th" },
+  { code = "0186", text = "Aurora Metro Cntr" },
+  { code = "0187", text = "Aurora Metro Cntr Via 6th" },
+  { code = "006D", text = "Colorado Blvd Via 6th Ave" },
+  { code = "E974", text = "Downtown" },
+  { code = "0375", text = "CCA via 6th Ave" },
+]
+
+[[route]]
+id = "7"
+signs = [
+  { code = "0551", text = "Northglenn & 112th Station" },
+  { code = "0552", text = "38th & Blake Station" },
+]
+
+[[route]]
+id = "8"
+signs = [
+  { code = "0328", text = "Civic Center Station" },
+  { code = "0ED9", text = "Orchard Pkwy/144th Ave" },
+  { code = "0316", text = "Platte Division" },
+  { code = "0ED8", text = "Wagon Rd Park-n-Ride" },
+]
+
+[[route]]
+id = "9"
+signs = [
+  { code = "0317", text = "Lakewood Commons" },
+  { code = "0318", text = "Union Station" },
+]
+
+[[route]]
+id = "10"
+signs = [
+  { code = "0098", text = "Colfax & Billings" },
+  { code = "0E9B", text = "Downtown" },
+  { code = "0148", text = "Union Station" },
+  { code = "07F2", text = "9th/Clermont via 12th Ave" },
+]
+
+[[route]]
+id = "11"
+signs = [
+  { code = "0189", text = "Aurora Metro Center Via Mississippi" },
+  { code = "0518", text = "Broadway Station" },
+  { code = "0DED", text = "Havana" },
+  { code = "0056", text = "Lakewood Commons" },
+  { code = "088F", text = "Lakewood Commons via Mosier Place" },
+  { code = "0BCB", text = "11 Quebec & 73 Stapleton" },
+]
+
+[[route]]
+id = "12"
+signs = [
+  { code = "02B7", text = "38th & Blake Station via Downing St" },
+  { code = "02B8", text = "Corona St & Colfax Ave via Downing & 30th" },
+  { code = "02B9", text = "Englewood Stn va Corona & Colfax" },
+]
+
+[[route]]
+id = "14"
+signs = [
+  { code = "0519", text = "I-25 & Broadway Station" },
+  { code = "0DC8", text = "Lakewood Commons" },
+]
+
+[[route]]
+id = "15"
+signs = [
+  { code = "00D5", text = "Billings Via E Colfax" },
+  { code = "052F", text = "Havana Via E Colfax" },
+  { code = "02C0", text = "Krameria Via E Colfax" },
+  { code = "0EA8", text = "Tower Rd" },
+  { code = "0F68", text = "Union Station" },
+  { code = "021D", text = "Picadilly" },
+]
+
+[[route]]
+id = "15L"
+signs = [
+  { code = "0198", text = "Aurora Metro Cntr" },
+  { code = "0199", text = "Aurora Metro Cntr Via E Colfax" },
+  { code = "00E3", text = "Billings/E Colfax" },
+  { code = "0E30", text = "Decatur/Federal/E Colfax" },
+  { code = "0590", text = "Downtown/E Colfax" },
+]
+
+[[route]]
+id = "16"
+signs = [
+  { code = "0E9C", text = "Broadway" },
+  { code = "0DCA", text = "Decatur Station" },
+  { code = "0E9D", text = "Federal Center Station" },
+  { code = "0DCB", text = "Oak Station" },
+]
+
+[[route]]
+id = "17"
+signs = [
+  { code = "058D", text = "Federal Center Station" },
+  { code = "0587", text = "10th & Washington" },
+]
+
+[[route]]
+id = "19"
+signs = [
+  { code = "0329", text = "Civic Center Station" },
+  { code = "0F69", text = "106th & Melody" },
+]
+
+[[route]]
+id = "20"
+signs = [
+  { code = "010A", text = "Anschutz Medical Campus" },
+  { code = "0319", text = "Colfax/Billings" },
+  { code = "0115", text = "Denver West NREL" },
+  { code = "0162", text = "East HS" },
+  { code = "0161", text = "Havana" },
+  { code = "0E32", text = "Union Station" },
+]
+
+[[route]]
+id = "21"
+signs = [
+  { code = "019B", text = "Aurora Metro Center via Evans" },
+  { code = "0074", text = "Evans Station" },
+]
+
+[[route]]
+id = "22"
+signs = [
+  { code = "0A65", text = "Evans Statioon" },
+  { code = "0A64", text = "Kipling" },
+]
+
+[[route]]
+id = "24"
+signs = [
+  { code = "08AF", text = "C-470/S University PnR" },
+  { code = "0F6B", text = "40th & Colorado Station via University" },
+]
+
+[[route]]
+id = "28"
+signs = [
+  { code = "0EAA", text = "Central Park" },
+  { code = "0F6C", text = "Downtown" },
+  { code = "014D", text = "Wadsworth" },
+]
+
+[[route]]
+id = "29"
+in_service = false
+signs = [
+  { code = "0644", text = "Evans" },
+  { code = "0646", text = "Littleton" },
+]
+
+[[route]]
+id = "30"
+signs = [
+  { code = "0DD5", text = "Decatur Station" },
+  { code = "0926", text = "Wadsworth/Hampden PnR" },
+  { code = "015F", text = "Littleton/Downtown Station" },
+]
+
+[[route]]
+id = "31"
+signs = [
+  { code = "09C1", text = "Decatur Stn" },
+  { code = "0BBE", text = "Evans" },
+  { code = "0165", text = "Front Range CC" },
+  { code = "0046", text = "Westminster Station" },
+  { code = "069A", text = "Westminster Stn/71st Ave" },
+  { code = "07F0", text = "72nd Avenue" },
+  { code = "09CF", text = "106th/Melody" },
+]
+
+[[route]]
+id = "32"
+signs = [
+  { code = "0E87", text = "Civic Center" },
+  { code = "0EDB", text = "Colorado Blvd" },
+  { code = "0665", text = "Downing" },
+  { code = "0E36", text = "Union Station" },
+  { code = "02A2", text = "26th & Wadsworth" },
+  { code = "0401", text = "30th & Downing" },
+  { code = "0178", text = "32nd & Wadsworth" },
+]
+
+[[route]]
+id = "35"
+signs = [
+  { code = "072E", text = "Englewood Station" },
+  { code = "09A2", text = "Nine Mile Station" },
+  { code = "0146", text = "Southmoor PnR" },
+  { code = "092B", text = "Wads/Hampden PnR" },
+]
+
+[[route]]
+id = "36"
+signs = [
+  { code = "064C", text = "Evans" },
+  { code = "064E", text = "Littleton" },
+]
+
+[[route]]
+id = "37"
+signs = [
+  { code = "0F71", text = "Central Park Station" },
+  { code = "0F72", text = "Peoria Station" },
+  { code = "0F6F", text = "40th & Airport Station" },
+  { code = "0F70", text = "40th & Colorado Station" },
+]
+
+[[route]]
+id = "38"
+signs = [
+  { code = "018C", text = "Central Park Station" },
+  { code = "018E", text = "Clear Creek Xing" },
+]
+
+[[route]]
+id = "40"
+signs = [
+  { code = "0AD3", text = "Colorado Station" },
+  { code = "01AF", text = "Southmoor via Colorado" },
+  { code = "0F73", text = "40th & Colorado Station" },
+]
+
+[[route]]
+id = "42"
+signs = [
+  { code = "0F75", text = "Central Park Station via Montbello" },
+  { code = "0F76", text = "Green Valley Ranch" },
+  { code = "0F74", text = "40th & Airport Station" },
+]
+
+[[route]]
+id = "43"
+signs = [
+  { code = "0F77", text = "Auraria Downtown" },
+  { code = "0F78", text = "Central Park via MLK Blvd" },
+]
+
+[[route]]
+id = "44"
+signs = [
+  { code = "0F8E", text = "Civic Center Station" },
+  { code = "000E", text = "Downtown" },
+  { code = "031B", text = "Wheat Ridge Ward Station" },
+]
+
+[[route]]
+id = "45"
+signs = [
+  { code = "0F7B", text = "Green Valley Ranch" },
+  { code = "0F7C", text = "Peoria Station" },
+  { code = "0F7A", text = "40th & Airport Station" },
+]
+
+[[route]]
+id = "46"
+signs = [
+  { code = "0A1A", text = "Cherry Creek" },
+  { code = "0A94", text = "Colorado Station" },
+  { code = "02A4", text = "Southmoor" },
+]
+
+[[route]]
+id = "48"
+signs = [
+  { code = "0502", text = "Downtown via E 48th St" },
+  { code = "0301", text = "60th & Dahlia via 48th & Brighton Station" },
+]
+
+[[route]]
+id = "49"
+signs = [
+  { code = "0306", text = "Commerce City & 72nd Ave Stn via 60th & Dahlia" },
+  { code = "0305", text = "40th & Colorado Stn via 60th & Dahlia" },
+]
+
+[[route]]
+id = "51"
+signs = [
+  { code = "005C", text = "Alameda" },
+  { code = "01E1", text = "Bear Valley" },
+  { code = "00C4", text = "Englewood Station" },
+  { code = "08B3", text = "Oxford-Federal" },
+  { code = "0DD9", text = "Oxford Station" },
+  { code = "0F1C", text = "US36 & Sheridan Station" },
+  { code = "005A", text = "60th & Sheridan Station" },
+  { code = "005B", text = "Kennedy High School" },
+]
+
+[[route]]
+id = "52"
+signs = [
+  { code = "0511", text = "Alameda Station" },
+  { code = "01ED", text = "Downtown" },
+  { code = "005D", text = "Olde Town Arvada Stn" },
+  { code = "0507", text = "Ward/64th" },
+]
+
+[[route]]
+id = "53"
+signs = [
+  { code = "0060", text = "Broomfield City Hall" },
+  { code = "04F1", text = "US 36 & Sheridan Station" },
+  { code = "0268", text = "1st & Spader Way via FRCC" },
+  { code = "04EF", text = "3rd & Spader Way" },
+]
+
+[[route]]
+id = "59"
+signs = [
+  { code = "025B", text = "Coal Mine/Bowles" },
+  { code = "00D9", text = "Littleton Station" },
+  { code = "025C", text = "Long/Bowles" },
+  { code = "0222", text = "Southwest Plaza" },
+]
+
+[[route]]
+id = "65"
+signs = [
+  { code = "0EB2", text = "Central Park Station" },
+  { code = "0032", text = "DTC via Monaco" },
+  { code = "017C", text = "Exposition" },
+  { code = "08DC", text = "Holly/Mansfield via Monaco (Thomas Jefferson HS)" },
+  { code = "0220", text = "Southmoor via Monaco" },
+  { code = "025D", text = "56th Ave" },
+]
+
+[[route]]
+id = "66"
+signs = [
+  { code = "093C", text = "Arapahoe Community College" },
+  { code = "0A22", text = "Arapahoe Station" },
+  { code = "0932", text = "Southglenn" },
+]
+
+[[route]]
+id = "72"
+signs = [
+  { code = "030B", text = "Commerce City & 72nd Ave Station" },
+  { code = "023A", text = "Ward/64th" },
+  { code = "030C", text = "Commerce City & 72nd Ave Station via Westminster HS" },
+  { code = "0D46", text = "Ward/64th via Westminster HS" },
+]
+
+[[route]]
+id = "73"
+signs = [
+  { code = "0F7D", text = "Belleview Station" },
+  { code = "0EB4", text = "Central Park Station" },
+  { code = "0BDD", text = "Leedsdale, I-25/Bdwy" },
+]
+
+[[route]]
+id = "76"
+signs = [
+  { code = "0835", text = "Lakewood Commons" },
+  { code = "0278", text = "Long/Bowles" },
+  { code = "0248", text = "Olde Town Arvada" },
+  { code = "025A", text = "Southwest Plaza" },
+  { code = "0F1D", text = "US36 & Broomfield Station" },
+  { code = "0946", text = "Wadsworth/Hampden PnR" },
+]
+
+[[route]]
+id = "80"
+signs = [
+  { code = "044B", text = "Original Thornton & 88th Ave Station" },
+  { code = "0510", text = "Olde Town Arvada Station" },
+]
+
+[[route]]
+id = "83D"
+signs = [
+  { code = "0F05", text = "Downtown/Civic Center" },
+  { code = "0F07", text = "Nine Mile/S Quebec Way" },
+]
+
+[[route]]
+id = "83L"
+signs = [
+  { code = "C6E6", text = "Downtown Civic Center" },
+  { code = "06E8", text = "Nine Mile via Cherry Creek" },
+]
+
+[[route]]
+id = "88"
+signs = [
+  { code = "0EB6", text = "Central Park Station / Commerce City" },
+  { code = "02E2", text = "Commerce City & 72nd Ave Station via 72nd Ave" },
+]
+
+[[route]]
+id = "88L"
+signs = [
+  { code = "02E4", text = "Commerce City & 72nd Ave Station via 88th Ave" },
+  { code = "02E3", text = "Original Thornton at 88th Ave Station via 88th Ave" },
+]
+
+[[route]]
+id = "92"
+signs = [
+  { code = "02E5", text = "Original Thornton at 88th Ave Stn via 92nd Ave" },
+  { code = "02E6", text = "Original Thornton at 88th Ave Stn via Thornton PnR" },
+  { code = "068B", text = "Wadsworth/88th Ave" },
+]
+
+[[route]]
+id = "93L"
+signs = [
+  { code = "02E7", text = "Colorado Blvd & 138th Ave via Thornton Crossroads" },
+  { code = "02E8", text = "Thornton PnR via Thornton Crossroads" },
+]
+
+[[route]]
+id = "99"
+signs = [
+  { code = "0086", text = "Federal Center Station" },
+  { code = "0279", text = "Long/Bowles" },
+]
+
+[[route]]
+id = "100"
+signs = [
+  { code = "0088", text = "Arvada Ridge Station" },
+  { code = "0C1A", text = "Federal Center" },
+  { code = "0F1E", text = "US36 & Sheridan Station" },
+]
+
+[[route]]
+id = "104L"
+signs = [
+  { code = "02BD", text = "Denver Airport Station via Thornton Crossroads" },
+  { code = "02BE", text = "Wagon Road PnR via Thornton Crossroads" },
+]
+
+[[route]]
+id = "105"
+signs = [
+  { code = "0EB9", text = "Central Park Station Via Havana" },
+  { code = "02C4", text = "Southmoor Via Havana" },
+]
+
+[[route]]
+id = "112"
+signs = [
+  { code = "02ED", text = "Northglenn at 112th Ave Stn via 112th Ave" },
+  { code = "0F20", text = "US36 & Broomfield Station" },
+]
+
+[[route]]
+id = "116X"
+signs = [
+  { code = "05BA", text = "Civic Center" },
+  { code = "05BB", text = "Ken Caryl PnR" },
+]
+
+[[route]]
+id = "120"
+signs = [
+  { code = "0122", text = "Eastlake at 124th Ave Stn Eastbound" },
+  { code = "0124", text = "Wagon Road PnR Eastbound" },
+  { code = "0125", text = "US36 & Broomfield Stn Westbound" },
+]
+
+[[route]]
+id = "120L"
+signs = [
+  { code = "0315", text = "Eastlake at 124th Ave Station via 120th Ave" },
+  { code = "0121", text = "Thornton/Brighton" },
+  { code = "0314", text = "US85 & Bridge St PnR via 120th Ave" },
+]
+
+[[route]]
+id = "120X"
+signs = [
+  { code = "02D2", text = "Thornton PnR/Wagon Rd PnR" },
+  { code = "0EA1", text = "Union Station/Thornton PnR" },
+  { code = "0E34", text = "Union Station" },
+  { code = "0EA3", text = "Wagon Rd PnR" },
+]
+
+[[route]]
+id = "121"
+signs = [
+  { code = "02D6", text = "Nine Mile Via Peoria" },
+  { code = "0F7F", text = "Peoria Station via Peoria" },
+  { code = "0F7E", text = "40th & Airport Station" },
+]
+
+[[route]]
+id = "130"
+signs = [
+  { code = "01A7", text = "Aurora Metro Cntr" },
+  { code = "01A8", text = "Aurora Metro Cntr Via Buckley" },
+  { code = "0A34", text = "Nine Mile Via Buckley" },
+]
+
+[[route]]
+id = "133"
+signs = [
+  { code = "01A9", text = "Aurora Metro Cntr" },
+  { code = "01AA", text = "Aurora Metro Cntr Via Tower" },
+  { code = "0A3C", text = "Nine Mile Via Tower" },
+]
+
+[[route]]
+id = "135"
+signs = [
+  { code = "0A40", text = "Nine Mile Via Smoky Hill" },
+  { code = "0A42", text = "Southlands Via Smoky Hill" },
+]
+
+[[route]]
+id = "139"
+signs = [
+  { code = "0A46", text = "Nine Mile Via Quincy" },
+  { code = "0A48", text = "Smoky Hill & Picadilly PnR" },
+]
+
+[[route]]
+id = "145X"
+signs = [
+  { code = "0C46", text = "Denver Airport/Airport" },
+  { code = "09AC", text = "US85 & Bridge St PnR" },
+]
+
+[[route]]
+id = "153"
+signs = [
+  { code = "02A5", text = "Arapahoe Station" },
+  { code = "01AC", text = "Aurora Metro Cntr" },
+  { code = "01AD", text = "Aurora Metro Cntr Via Chambers" },
+  { code = "0F80", text = "Peoria Station via Chambers" },
+]
+
+[[route]]
+id = "169"
+signs = [
+  { code = "0F85", text = "Arapahoe Crossing via Buckley Rd" },
+  { code = "021F", text = "Arapahoe Station" },
+  { code = "0F84", text = "40th & Airport Stn via Buckley Rd" },
+]
+
+[[route]]
+id = "169L"
+signs = [
+  { code = "0F89", text = "Denver Airport via Buckley Rd" },
+  { code = "0839", text = "Smoky Hill" },
+]
+
+[[route]]
+id = "204"
+signs = [
+  { code = "0F34", text = "Downtown Boulder Station" },
+  { code = "0C48", text = "Front Range/Broadway" },
+  { code = "0679", text = "Table Mesa/Broadway" },
+]
+
+[[route]]
+id = "205"
+signs = [
+  { code = "0F35", text = "Route 205 Downtown Boulder Station" },
+  { code = "015E", text = "Gunpark/Lookout" },
+  { code = "0755", text = "Route 205T Downtown Boulder Station Via Celestial Seasonings" },
+  { code = "0E20", text = "Gunpark/Lookout" },
+]
+
+[[route]]
+id = "206"
+signs = [
+  { code = "0C51", text = "Conestoga/Arapahoe" },
+  { code = "0841", text = "Fairview High School" },
+]
+
+[[route]]
+id = "208"
+signs = [
+  { code = "0F36", text = "Downtown Boulder Station" },
+  { code = "062D", text = "55th/Western" },
+  { code = "0F59", text = "Downtown Bldr Stn/Flatiron" },
+  { code = "062F", text = "55th/Western/Flatiron" },
+]
+
+[[route]]
+id = "225"
+signs = [
+  { code = "0F37", text = "Downtown Boulder Station" },
+  { code = "020A", text = "Lafayette PnR" },
+]
+
+[[route]]
+id = "225D"
+signs = [
+  { code = "0E75", text = "Diamond Circle / Lafayette PnR" },
+  { code = "075B", text = "Downtown Bldr Stn / Diamond Circle" },
+  { code = "0E76", text = "Diamond Circle / Willoughby" },
+]
+
+[[route]]
+id = "225T"
+signs = [
+  { code = "022D", text = "Downtown Bldr Stn / Tenino Dr" },
+  { code = "022E", text = "Lafayette PnR / Tenino Dr" },
+  { code = "0159", text = "S Boulder Rd / Willoughby" },
+]
+
+[[route]]
+id = "228A"
+signs = [
+  { code = "0553", text = "Aspen Ridge & Black Diamond" },
+  { code = "055E", text = "US36 & Flatiron Station" },
+  { code = "080D", text = "US36 & McCaslin Station" },
+  { code = "080E", text = "Flatiron Mall (South Side)" },
+]
+
+[[route]]
+id = "228F"
+signs = [
+  { code = "0554", text = "Forest Park & Arapahoe" },
+  { code = "055F", text = "US36 & Flatiron Station" },
+  { code = "080D", text = "US36 & McCaslin Station" },
+  { code = "080E", text = "Flatiron Mall (South Side)" },
+]
+
+[[route]]
+id = "287"
+signs = [
+  { code = "03A0", text = "US 36/Broomfield Stn" },
+  { code = "039F", text = "Park Ridge & Main" },
+  { code = "039C", text = "Lafayette PnR" },
+  { code = "034A", text = "8th & Coffman" },
+  { code = "0393", text = "Bross & 8th Ave" },
+]
+
+[[route]]
+id = "323"
+signs = [
+  { code = "0230", text = "Bent/Hover" },
+  { code = "0232", text = "Pace/17th" },
+]
+
+[[route]]
+id = "324"
+signs = [
+  { code = "0235", text = "Grandview Meadows/Nelson" },
+  { code = "0237", text = "Park Ridge/Main" },
+]
+
+[[route]]
+id = "326"
+signs = [
+  { code = "0326", text = "Park Ridge/Main" },
+  { code = "023C", text = "8th & Coffman PnR" },
+  { code = "01BC", text = "Bross/8th" },
+]
+
+[[route]]
+id = "327"
+signs = [
+  { code = "0245", text = "Park Ridge/Main" },
+  { code = "0327", text = "8th & Coffman PnR" },
+  { code = "01BD", text = "Bross & 8th Ave" },
+]
+
+[[route]]
+id = "402L"
+signs = [
+  { code = "0190", text = "Mineral Station" },
+  { code = "08DE", text = "Park Meadows Mall" },
+]
+
+[[route]]
+id = "483"
+signs = [
+  { code = "0F86", text = "Lincoln Station" },
+  { code = "0F87", text = "Nine Mile Stn via Parker" },
+  { code = "0F88", text = "Parker PnR" },
+]
+
+[[route]]
+id = "520"
+signs = [
+  { code = "02D4", text = "Adams County Govt Cent via Bridge St" },
+  { code = "02D3", text = "Prairie Center Mall via Bridge St" },
+  { code = "02D4", text = "US85 & Bridge St PnR via Bridge St" },
+]
+
+[[route]]
+id = "AB1"
+signs = [
+  { code = "0116", text = "Denver Airport via E-470" },
+  { code = "0117", text = "Downtown Boulder Station via E-470" },
+  { code = "0C67", text = "Denver Airport" },
+  { code = "0F39", text = "Downtown Boulder Station" },
+]
+
+[[route]]
+id = "AB2"
+signs = [
+  { code = "0118", text = "Denver Airport via E-470" },
+  { code = "0119", text = "Boulder Junction via E-470" },
+  { code = "0F8F", text = "Denver Airport via 28th St" },
+  { code = "0FFD", text = "Downtown Boulder via 28th St" },
+  { code = "0C67", text = "Denver Airport" },
+  { code = "0F39", text = "Downtown Boulder Station" },
+]
+
+[[route]]
+id = "AL"
+signs = [
+  { code = "0384", text = "Denver Airport via 287" },
+  { code = "0385", text = "Longmont via 287" },
+]
+
+[[route]]
+id = "ART"
+signs = [
+  { code = "0127", text = "40th & Colorado Station" },
+  { code = "0128", text = "Alameda Station" },
+]
+
+[[route]]
+id = "AT"
+signs = [
+  { code = "0AFE", text = "Arapahoe Station" },
+  { code = "0F8C", text = "Denver Airport" },
+  { code = "0A7A", text = "Nine Mile Station" },
+  { code = "0F8D", text = "Denver Airport via 40th & Airport Stn" },
+  { code = "0F8E", text = "Denver Airport via 40th & Airport Stn" },
+]
+
+[[route]]
+id = "BOLT"
+signs = [
+  { code = "01BE", text = "Bross St & 8th Ave" },
+  { code = "0F45", text = "Downtown Boulder Station" },
+  { code = "00A6", text = "Downtown Boulder Station Via Bldr Junction" },
+  { code = "0D4A", text = "Hover/Boston Via FRCC" },
+  { code = "0CDC", text = "23rd/Main" },
+]
+
+[[route]]
+id = "BOND"
+signs = [
+  { code = "0635", text = "Baseline/Broadway" },
+  { code = "087C", text = "28th/Iris" },
+]
+
+[[route]]
+id = "CV"
+signs = [
+  { code = "0E29", text = "Civic Center" },
+  { code = "0E2C", text = "Conifer" },
+]
+
+[[route]]
+id = "DASH"
+signs = [
+  { code = "0F46", text = "Downtown Boulder Station" },
+  { code = "0C73", text = "Lafayette PnR" },
+  { code = "0C75", text = "Manhattan/S Boulder" },
+  { code = "01E7", text = "Lafayette / Willoughby" },
+]
+
+[[route]]
+id = "EV"
+signs = [
+  { code = "09D8", text = "Civic Center" },
+  { code = "09DC", text = "Evergreen" },
+]
+
+[[route]]
+id = "FF1"
+signs = [
+  { code = "0296", text = "Downtown Boulder - All Station" },
+  { code = "028C", text = "Union Station - All Station" },
+]
+
+[[route]]
+id = "FF2"
+signs = [
+  { code = "0298", text = "Downtown Boulder - Express" },
+  { code = "028E", text = "Union Station - Express" },
+]
+
+[[route]]
+id = "FF3"
+signs = [
+  { code = "0290", text = "Union Station" },
+  { code = "029A", text = "US 36 & Broomfield Station" },
+]
+
+[[route]]
+id = "FF4"
+signs = [
+  { code = "029B", text = "Boulder Junction at Depot Square Station" },
+  { code = "0291", text = "Civic Center" },
+]
+
+[[route]]
+id = "FF5"
+signs = [
+  { code = "0294", text = "Anschutz Medical Campus" },
+  { code = "029E", text = "Downtown Boulder Station" },
+]
+
+[[route]]
+id = "GS"
+signs = [
+  { code = "0F47", text = "Downtown Boulder Station" },
+  { code = "09EC", text = "Federal Center Station" },
+]
+
+[[route]]
+id = "JUMP"
+signs = [
+  { code = "0F4C", text = "Downtown Boulder Station" },
+  { code = "0F4A", text = "Downtown Boulder Station / Tech Ed" },
+  { code = "0CF2", text = "Erie Community Center" },
+  { code = "0CF4", text = "Erie Community Center via CTEC" },
+  { code = "066A", text = "Lafayette PnR" },
+  { code = "0CF7", text = "Lafayette PnR via Sir Galahad" },
+  { code = "066C", text = "Boulder CTEC" },
+  { code = "0CED", text = "55th/Arapahoe" },
+]
+
+[[route]]
+id = "LD1"
+signs = [
+  { code = "01A5", text = "Union Station" },
+  { code = "01A3", text = "8th & Coffman PnR" },
+  { code = "01A6", text = "Bross St & 8th Ave" },
+  { code = "01A4", text = "23rd/Main/Longmont" },
+]
+
+[[route]]
+id = "LX2"
+signs = [
+  { code = "01DA", text = "Union Station" },
+  { code = "01D9", text = "23rd/Main" },
+  { code = "027F", text = "Coffman / 8th" },
+]
+
+[[route]]
+id = "NB1"
+signs = [
+  { code = "0556", text = "Ski Resort" },
+  { code = "0F4D", text = "Downtown Boulder Station" },
+]
+
+[[route]]
+id = "NB2"
+signs = [
+  { code = "0558", text = "Nederland High School" },
+  { code = "0560", text = "Downtown Boulder Station" },
+]
+
+[[route]]
+id = "P"
+in_service = false
+signs = [
+  { code = "00EB", text = "Civic Center" },
+  { code = "00EC", text = "Parker PnR" },
+  { code = "00ED", text = "Pinery PnR via Parker" },
+]
+
+[[route]]
+id = "RX"
+signs = [
+  { code = "0C89", text = "Civic Center Via I-25" },
+  { code = "02D8", text = "US85 & Bridge St PnR via US85" },
+]
+
+[[route]]
+id = "SKIP"
+signs = [
+  { code = "0168", text = "Dtwn Boulder" },
+  { code = "0624", text = "Fairview HS" },
+  { code = "0615", text = "Front Range" },
+  { code = "0617", text = "Table Mesa" },
+]
+
+# Codes for buses which replace trains.
+[rail_shuttle]
+signs = [
+  { code = "0D41", text = "Rail Shuttle" },
+  { code = "0FB1", text = "2nd & Abilene Stn" },
+  { code = "0D0F", text = "10th/Osage Stn" },
+  { code = "0FB0", text = "13th Ave Stn" },
+  { code = "0D11", text = "16th California Stn" },
+  { code = "0D13", text = "16th & Stout Stn" },
+  { code = "0D17", text = "18th & California Stn" },
+  { code = "0D11", text = "18th & Stout Stn" },
+  { code = "0D19", text = "20th &Welton Stn" },
+  { code = "0D1B", text = "25th & Welton Stn" },
+  { code = "0D1D", text = "27th & Welton Stn" },
+  { code = "0D21", text = "30th & Downing Stn" },
+  { code = "0FB2", text = "38th & Blake Stn" },
+  { code = "0FB4", text = "40th & Airport Stn" },
+  { code = "0FB3", text = "40th & Colorado Stn" },
+  { code = "0FB5", text = "41st & Fox Station" },
+  { code = "0FB6", text = "60th & Sheridan Stn" },
+  { code = "0FB7", text = "61st & Pena Stn" },
+  { code = "0D23", text = "Alameda Station" },
+  { code = "0D6E", text = "Arapahoe Station" },
+  { code = "0FB8", text = "Arvada Ridge Stn" },
+  { code = "0D25", text = "Auraria West Station" },
+  { code = "0FB9", text = "Aurora Metro Cntr Stn" },
+  { code = "0CA1", text = "Ball Arena Stn" },
+  { code = "0D70", text = "Belleview Station" },
+  { code = "0FBA", text = "Central Park Stn" },
+  { code = "0FBB", text = "Clear Creek/Fed Stn" },
+  { code = "0D27", text = "Colfax at Auraria Stn" },
+  { code = "0FBC", text = "Colfax Station" },
+  { code = "0D29", text = "Colorado Station" },
+  { code = "0D2B", text = "Convention Center" },
+  { code = "0D72", text = "County Line Station" },
+  { code = "0D74", text = "Dayton Station" },
+  { code = "0D2D", text = "Decatur/Fed St" },
+  { code = "0FBD", text = "Denver Airport Stn" },
+  { code = "01C5", text = "DIA1 DIA - All Stop" },
+  { code = "01C6", text = "DIA1 UnionStn-AllStop" },
+  { code = "01C8", text = "DIA2 DIA - Cntrl Pk" },
+  { code = "01CA", text = "DIA2 UnionStn-CntrlPk" },
+  { code = "01CC", text = "DIA3 DIA - 40thAirp" },
+  { code = "01CE", text = "DIA3 UnionStn-40th" },
+  { code = "0D76", text = "Dry Creek Station" },
+  { code = "0D78", text = "Englewood Station" },
+  { code = "0D7A", text = "Evans Station" },
+  { code = "0D2F", text = "Federal Ctr Stn" },
+  { code = "0FBE", text = "Fitzsimons Station" },
+  { code = "0FBF", text = "Florida Station" },
+  { code = "0D52", text = "Garrison Station" },
+  { code = "0FC0", text = "Iliff Station" },
+  { code = "0D31", text = "I-25 / Broadway Stn" },
+  { code = "0D54", text = "Jeffco/Golden Stn" },
+  { code = "0D56", text = "Knox Station" },
+  { code = "0D58", text = "Lamar Station" },
+  { code = "0D7C", text = "Lincoln Station" },
+  { code = "0D7E", text = "Littleton Station" },
+  { code = "0D33", text = "Louisiana Station" },
+  { code = "0D80", text = "Mineral Station" },
+  { code = "0D82", text = "Nine Mile Station" },
+  { code = "0D35", text = "Oak Street Station" },
+  { code = "0FC1", text = "Olde Town Arvda Stn" },
+  { code = "0D86", text = "Oxford Station" },
+  { code = "0D84", text = "Orchard Station" },
+  { code = "0FC2", text = "Pecos Junction Stn" },
+  { code = "0FC3", text = "Peoria Station" },
+  { code = "0D5C", text = "Perry Station" },
+  { code = "0D5E", text = "Red Rocks Station" },
+  { code = "0D60", text = "Sheridan Station" },
+  { code = "0D39", text = "Southmoor Stn" },
+  { code = "0D3B", text = "Sports Authority Stn" },
+  { code = "0D3D", text = "Union Station" },
+  { code = "0D3F", text = "University Station" },
+  { code = "0D62", text = "Wadsworth Station" },
+  { code = "01D0", text = "West4 Westminster" },
+  { code = "01D2", text = "West4 Union Station" },
+  { code = "0FC4", text = "Westminster Station" },
+  { code = "0FC5", text = "Wheat Ridge/Ward Stn" },
+  { code = "0D88", text = "Yale Station" },
+]

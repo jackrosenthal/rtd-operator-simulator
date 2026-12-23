@@ -362,10 +362,9 @@ RTD gives these rail examples.  **C** [Operators Guide, Rule 16][tbf]
 - Which foot pedal is the deadman, and any delay
 - Stop markers on commuter rail platforms
 
-RTD's runboards and Trailblazer website need an employee login, so no fact here
-comes from either.  While searching, an unprotected test copy of the website
-turned up.  One index page was opened before the login was noticed.  The copy was
-deleted, and no fact here comes from that page.
+RTD's runboards need an employee login, so no fact here comes from a runboard.  The
+[Trailblazer website](trailblazer-pages.md) has no rail route pages.  Rail relief
+points are in [operator_places.toml](../../assets/service/operator_places.toml).
 
 ## Records to request
 

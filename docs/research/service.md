@@ -14,6 +14,10 @@ Data files:
 - [route_assignments.toml](../../assets/service/route_assignments.toml): route to
   garage and vehicles
 - [stations.toml](../../assets/service/stations.toml): gates and circulation
+- [garage_routings.toml](../../assets/service/garage_routings.toml): pull-outs,
+  pull-ins, and moves between terminals
+- [route_directions.toml](../../assets/service/route_directions.toml): turns and
+  terminal positions; [trailblazer-pages.md](trailblazer-pages.md) gives their age
 
 ## How sure the route table is
 
@@ -61,9 +65,19 @@ short blocks in a day.  Addresses: [RTD's list][addr].
 
 Platte, East Metro, and Boulder park buses indoors in lanes; the Blueprint's site
 plans show lanes, wash and fuel positions, and repair bays, and divisions.toml
-describes them.  No site plan was found for a Transdev garage.  No source gives
-the driveway used for pull-outs, so those entries come from OpenStreetMap and are
-inferred or assumed.
+describes them.  No site plan was found for a Transdev garage.  The
+route pages of the [Trailblazer website](trailblazer-pages.md) name the street each
+garage uses:
+
+| Garage | Out | In |
+| --- | --- | --- |
+| Platte | Left onto 31st St | By 31st St |
+| East Metro | Left onto Colfax Ave, toward I-225 | Right from Colfax Ave |
+| Boulder | Left onto 33rd St | 33rd St to Arnold Dr |
+| Commerce City | Left onto Colorado Blvd | By Colorado Blvd |
+| Denver North | Right onto 64th Ave, toward Broadway | Broadway to 64th Ave |
+| Englewood | Right onto Vallejo St | Vallejo St, left on Yale Ave |
+| Longmont | Left onto Sherman St | Ken Pratt Blvd to Sherman St |
 
 ## Patterns worth modeling
 
@@ -221,7 +235,6 @@ Computed from the feed, S26 weekdays:
 
 ## Sources not used
 
-- **Trailblazer website** requires an RTD login.
 - **Runboards** are on RTD's operator page, behind terms written for RTD
   operators.  The terms were not accepted, and the runboards were not read.
 
@@ -231,10 +244,10 @@ Computed from the feed, S26 weekdays:
 | --- | --- | --- |
 | Service provider summary: garage or contractor for each route | J27 | Confirms the garages before positions for J27 exist |
 | Block list: block number, garage, vehicle type, pull-out and pull-in times | J27 | Players sign on to a real block from the first day of the runboard |
-| Trailblazer route pages: turns, pull-out and pull-in routings, and layover locations for each route | S26 and J27 | GTFS omits deadheads and off-route layovers |
+| Trailblazer route pages for 23, 131, AB3, ATA, FMR, and PD, and current pages for the [older routes](trailblazer-pages.md#age) | S26 and J27 | These pages are missing, or show an earlier routing |
 | Bus roster by fleet number, status, and assigned garage | Current | Explains the 70 buses which never reported a position |
 | Route and vehicle exhibits of the four Transdev contracts, with the block counts | Contracts in force in December 2026 | The newest public route lists date from 2014 to 2020 |
-| Operator gate diagrams for Union Station, Civic Center, Downtown Boulder, and Table Mesa: gate assignments, bus lengths, and layover positions | S26 and J27 | The April 2025 guide already differs from the feed |
+| Station diagrams of the Trailblazer website, first Union Station, Civic Center, Downtown Boulder, Table Mesa, and Denver Airport: gate assignments, bus lengths, and layover positions | S26 and J27 | The April 2025 guide already differs from the feed |
 | Yard circulation plans for operators: pull-out, pull-in, fuel, wash, and pre-trip positions, without security details | Current | Players start and end a shift in the yard |
 | Service plan for large events: routes, boarding locations, and staging, once adopted | 2026 and 2027 | Broncos, Rockies, and concert service |
 

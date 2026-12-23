@@ -2,8 +2,8 @@
 #
 # `parking` is the center of the parked buses seen in the GTFS-realtime feed on
 # 2026-12-22.  `buses` counts come from the source's date, not from today.
-# `access` lists driveways which meet a public street; RTD publishes no pull-out
-# or pull-in path, so the bus use of each driveway is inferred or assumed.
+# `access` lists driveways which meet a public street.  The pull-outs and pull-ins
+# of garage_routings.toml confirm the street, and OpenStreetMap gives the place.
 
 [sources]
 addresses = "https://cdn.rtd-denver.com/image/upload/v1767820185/_OperatorMiscFile_RTDRelatedInfo_Division_Address_List_gp4jia.pdf"
@@ -17,6 +17,7 @@ board-3592 = "RTD board packet, meeting 3592, 2024-01-17: Group 32 contract"
 board-3850 = "RTD board packet, meeting 3850, 2025-10-22: contract end dates"
 gtfs-rt = "https://www.rtd-denver.com/files/gtfs-rt/VehiclePosition.pb"
 osm = "https://www.openstreetmap.org"
+website = "Trailblazer website, test copy, route pages saved 2026-12-23"
 
 [[division]]
 id = "platte"
@@ -38,8 +39,9 @@ source = ["addresses", "blueprint", "board-3834"]
 street = "31st Street"
 lat = 39.769268
 lon = -104.987153
-confidence = "assumed"
-source = "osm"
+confidence = "confirmed"
+source = ["website", "osm"]
+note = "Nearly every pull-out turns left onto 31st St, and every pull-in arrives by 31st St."
 
 [[division.access]]
 street = "Perkins Street"
@@ -76,8 +78,9 @@ source = ["addresses", "blueprint", "board-3834"]
 street = "East Colfax Avenue"
 lat = 39.740142
 lon = -104.822753
-confidence = "inferred"
-source = "osm"
+confidence = "confirmed"
+source = ["website", "osm"]
+note = "Most pull-outs turn left toward I-225, and pull-ins turn right into the garage."
 
 [[division.access]]
 street = "East Colfax Avenue"
@@ -105,8 +108,9 @@ source = ["addresses", "blueprint"]
 street = "Arnold Drive"
 lat = 40.016190
 lon = -105.249391
-confidence = "assumed"
-source = "osm"
+confidence = "confirmed"
+source = ["website", "osm"]
+note = "The usual way in, from 33rd St."
 
 [[division.access]]
 street = "Fisher Drive"
@@ -119,8 +123,9 @@ source = "osm"
 street = "33rd Street"
 lat = 40.016947
 lon = -105.250115
-confidence = "assumed"
-source = "osm"
+confidence = "confirmed"
+source = ["website", "osm"]
+note = "The usual way out: most pull-outs turn left onto 33rd St."
 
 [[division]]
 id = "district-shops"
@@ -153,8 +158,9 @@ source = ["addresses", "blueprint", "board-3592", "board-3704"]
 street = "Colorado Boulevard"
 lat = 39.811410
 lon = -104.940464
-confidence = "assumed"
-source = "osm"
+confidence = "confirmed"
+source = ["website", "osm"]
+note = "Most pull-outs turn left onto Colorado Blvd, and pull-ins arrive by Colorado Blvd."
 
 [[division.access]]
 street = "East 64th Avenue"
@@ -183,8 +189,9 @@ source = ["addresses", "blueprint", "board-3704", "board-3850"]
 street = "West 64th Avenue"
 lat = 39.812744
 lon = -104.989284
-confidence = "inferred"
-source = "osm"
+confidence = "confirmed"
+source = ["website", "osm"]
+note = "Most pull-outs turn right toward Broadway, and pull-ins come from Broadway."
 
 [[division.access]]
 street = "West 64th Avenue"
@@ -213,8 +220,17 @@ source = ["addresses", "blueprint", "fftp", "board-3635", "board-3704"]
 street = "South Vallejo Street"
 lat = 39.666217
 lon = -105.013405
+confidence = "confirmed"
+source = ["website", "osm"]
+note = "The usual way out: most pull-outs turn right."
+
+[[division.access]]
+street = "West Yale Avenue"
+lat = 39.667741
+lon = -105.014636
 confidence = "inferred"
-source = "osm"
+source = ["website", "osm"]
+note = "The usual way in: from Vallejo St, turn left on Yale Ave.  The driveway is one of several on this block."
 
 [[division.access]]
 street = "South Zuni Street"
@@ -243,5 +259,6 @@ source = ["addresses", "blueprint", "board-3834", "board-3841"]
 street = "South Sherman Street"
 lat = 40.150763
 lon = -105.115547
-confidence = "assumed"
-source = "osm"
+confidence = "confirmed"
+source = ["website", "osm"]
+note = "Pull-outs turn left, and pull-ins arrive by Sherman St from Ken Pratt Blvd."
