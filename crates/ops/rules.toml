@@ -1,6 +1,10 @@
 # Rules which the operator's guide states and operating_rules.toml omits.  The
 # format and sources are those of assets/service/operating_rules.toml.
 
+[sources.airport_page]
+title = "RTD airport service"
+url = "https://www.rtd-denver.com/routes-services/airport"
+
 [[rule]]
 id = "destination-sign"
 title = "Show the right destination"
@@ -56,3 +60,138 @@ confidence = "assumed"
 source = "game"
 cite = "RTD's published guide does not cover headway holds"
 explanation = "Hold until the time the dispatcher gives, or until the dispatcher releases the bus."
+
+# Baggage.  RTD publishes no procedure for the bays, so every rule but the
+# first is a game setting.
+
+[[rule]]
+id = "bag-help"
+title = "Help with luggage on airport routes"
+category = "stop"
+trigger = "bay_departure"
+require = [{ metric = "bags_without_help", op = "==", value = 0, unit = "count", when = ["airport_route"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "airport_page"
+cite = "SkyRide buses; also the questions on the Route AL page"
+explanation = "SkyRide operators load and unload luggage in the bays under the coach."
+
+[[rule]]
+id = "bay-customer"
+title = "Finish with everyone at the bays"
+category = "stop"
+trigger = "bay_departure"
+require = [{ metric = "customers_waiting_at_bay", op = "==", value = 0, unit = "count" }]
+severity = "class_c"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "RTD publishes no procedure for the bays"
+explanation = "Never leave while a customer still has a bag to load or to collect.  Someone beside the bays may stand close to the wheels."
+
+[[rule]]
+id = "bay-check"
+title = "Look along the bays before leaving"
+category = "duty"
+trigger = "bay_departure"
+require = [{ metric = "bays_checked", op = "==", value = true, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "RTD publishes no procedure for the bays"
+explanation = "After closing the bays, check every latch, and check the sidewalk for bags and people."
+
+[[rule]]
+id = "bay-closed"
+title = "Never move with a luggage bay open"
+category = "driving"
+trigger = "continuous"
+require = [{ metric = "speed_with_bay_open", op = "<=", value = 0, unit = "mph" }]
+severity = "class_c"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "RTD publishes no procedure for the bays"
+explanation = "An open bay door swings into people and traffic, and bags fall out."
+
+[[rule]]
+id = "bay-sweep"
+title = "Check the bays at the end of the trip"
+category = "duty"
+trigger = "bay_sweep"
+require = [{ metric = "bays_empty", op = "==", value = true, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "Extends RTD's sweep for lost articles to the bays"
+explanation = "Open the bays at the last stop, and look for bags left behind."
+
+[[rule]]
+id = "bag-owner"
+title = "Give each customer the right bag"
+category = "stop"
+trigger = "bag_returned"
+require = [{ metric = "bag_matches_owner", op = "==", value = true, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "RTD publishes no procedure for the bays"
+explanation = "Two black suitcases look alike.  Ask before handing one over."
+
+# Snow on mountain roads.
+
+[[rule]]
+id = "speed-mountain-snow"
+title = "Far too fast for a snowy mountain road"
+category = "driving"
+trigger = "mountain_road_slick"
+# RTD's limits are half the dry speed on packed snow, and a third on ice.
+require = [
+  { metric = "speed_over_dry_speed", op = "<=", value = 0.70, unit = "ratio", when = ["road_packed_snow"] },
+  { metric = "speed_over_dry_speed", op = "<=", value = 0.50, unit = "ratio", when = ["road_icy"] },
+]
+severity = "class_b"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "Raises RTD's rule for snow and ice (A45, Winter 1) where a slide leaves the road"
+explanation = "On a snowy canyon road, arriving late is the right answer.  Cut speed by half on packed snow, and by two thirds on ice."
+
+[[rule]]
+id = "following-snow"
+title = "Leave more room on snow and ice"
+category = "driving"
+trigger = "following_vehicle"
+require = [{ metric = "headway", op = ">=", value = 8, unit = "s", when = ["road_slick"] }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer"
+cite = "A38, 33 says more in bad weather; the distance is a game setting"
+explanation = "Stopping on snow takes several times the distance.  Double the usual gap."
+
+[[rule]]
+id = "road-closed"
+title = "Stay off a closed road"
+category = "driving"
+trigger = "closed_road"
+require = [{ metric = "entered_closed_road", op = "==", value = false, unit = "bool" }]
+severity = "class_b"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "RTD's published guide does not cover closed canyons"
+explanation = "Stop at the last safe stop, and wait for the control center."

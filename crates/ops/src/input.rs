@@ -36,6 +36,11 @@ pub struct Ride {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Surroundings {
     pub speed_limit: Option<f32>,
+    /// What suits the road when dry, where less than the limit.  For example,
+    /// the advisory speed of a curve.
+    pub advisory_speed: Option<f32>,
+    /// The chain law is on, where the vehicle drives.
+    pub chain_law: bool,
     pub surface: RoadSurface,
     pub traction: Traction,
     pub place: Place,
@@ -321,6 +326,32 @@ pub enum RiderEventKind {
     Alighted,
     StopRequest,
     Fare(FareEvent),
+    /// Stands at a luggage bay with bags to load.
+    BagStowRequested {
+        bags: u8,
+    },
+    /// One bag went into a bay.
+    BagStowed {
+        by_operator: bool,
+    },
+    /// Got off, and waits at a luggage bay.
+    BagRetrievalRequested {
+        bags: u8,
+    },
+    /// One bag came out of a bay.
+    BagRetrieved {
+        by_operator: bool,
+    },
+    /// Got someone else's bag.
+    BagMixUp {
+        by_operator: bool,
+    },
+    /// Left without a bag which is still in a bay.
+    BagForgotten,
+    /// Offers cash for help with bags.
+    TipOffered {
+        cents: u32,
+    },
     /// Boarded with a wheelchair or another mobility aid.
     MobilityAidBoarded,
     /// The securement area or the ramp kept the customer off.
@@ -381,6 +412,12 @@ pub enum Action {
     ClearSecurementArea,
     OfferSecurement(u64),
     GivePassUpForm(u64),
+    /// Looks into the bays, along the latches, and over the sidewalk.
+    CheckBays,
+    ReplyToTip {
+        rider: u64,
+        accepted: bool,
+    },
     StateFare(u64),
     /// Refuses to continue, or blocks the door, over a fare.
     DetainCustomer(u64),

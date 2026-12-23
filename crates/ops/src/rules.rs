@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::operations::describe_deviation;
 use anyhow::{Context, Result, bail, ensure};
 use rtd_core::assets;
 use serde::{Deserialize, Serialize};
@@ -231,6 +232,20 @@ pub struct RuleBook {
 }
 
 impl RuleBook {
+    /// The share of the dry speed which suits a road with a tag, e.g.,
+    /// `road_icy`.
+    pub(crate) fn surface_speed(&self, tag: &str) -> Option<f64> {
+        let rule = self.get("speed-weather")?;
+        let r = rule
+            .require
+            .iter()
+            .find(|r| r.when.iter().any(|w| w == tag))?;
+        match r.value {
+            Value::Number(v) => Some(v),
+            _ => None,
+        }
+    }
+
     pub fn bus() -> Result<Self> {
         Self::combine([assets::load(BUS_RULES)?, toml::from_str(EXTRA_RULES)?])
     }
@@ -370,6 +385,11 @@ impl Facts {
         self
     }
 
+    pub fn merge(&mut self, other: Self) {
+        self.metrics.extend(other.metrics);
+        self.tags.extend(other.tags);
+    }
+
     /// Sets `name`, or `not_name` when the condition is known to be false.
     pub fn tag(mut self, name: &str, value: impl Into<Option<bool>>) -> Self {
         match value.into() {
@@ -393,20 +413,32 @@ pub struct Measurement {
 }
 
 impl Measurement {
-    /// For example, `schedule deviation -75 s; required at least 0 s`.
+    /// For example, `approach speed 28 mph (at most 25 mph)`.
     pub fn describe(&self) -> String {
         let name = self.metric.replace('_', " ");
-        if self.unit == "bool" {
-            let seen = if self.observed > 0.5 { "yes" } else { "no" };
-            return format!("{name}: {seen}; required: {}", self.required);
+        match (self.metric.as_str(), self.unit.as_str()) {
+            (_, "bool") => {
+                let seen = if self.observed > 0.5 { "yes" } else { "no" };
+                return format!("{name}: {seen}");
+            }
+            ("schedule_deviation", "s") => return describe_deviation(self.observed),
+            ("speed_over_dry_speed", _) => {
+                return format!("{:.0}% of the speed for a dry road", 100.0 * self.observed);
+            }
+            ("stop_distance_to_nearest_rail", _) if self.observed == 0.0 => {
+                return "no stop before the rails".into();
+            }
+            _ => {}
         }
+        let unit = match self.unit.as_str() {
+            "count" | "ratio" => String::new(),
+            unit => format!(" {unit}"),
+        };
         let observed = trim(self.observed);
-        match self.unit.as_str() {
-            "count" | "ratio" => format!("{name} {observed}; required {}", self.required),
-            unit => format!(
-                "{name} {observed} {unit}; required {} {unit}",
-                self.required
-            ),
+        if self.required == "0" {
+            format!("{name} {observed}{unit}")
+        } else {
+            format!("{name} {observed}{unit} ({}{unit})", self.required)
         }
     }
 }

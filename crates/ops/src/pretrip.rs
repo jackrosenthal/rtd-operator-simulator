@@ -226,6 +226,15 @@ impl Inspection {
             .collect()
     }
 
+    /// Seeded defects the operator never saw.
+    pub fn missed_defects(&self) -> Vec<&'static str> {
+        self.defects
+            .iter()
+            .filter(|(id, _)| !self.checked.contains(*id))
+            .map(|(_, text)| *text)
+            .collect()
+    }
+
     /// Seeded defects the operator found and wrote up.
     pub fn caught(&self) -> Vec<(&str, &'static str)> {
         self.defects

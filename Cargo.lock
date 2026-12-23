@@ -3917,6 +3917,7 @@ dependencies = [
  "rand 0.10.5",
  "rand_pcg",
  "rtd-core",
+ "rtd-schedule",
  "serde",
  "toml",
 ]

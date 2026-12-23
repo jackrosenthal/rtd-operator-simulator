@@ -163,6 +163,8 @@ pub enum NoticeKind {
     },
     /// Index into the shift's findings.
     Violation(usize),
+    /// The same, for a finding without points.
+    Coaching(usize),
     Commendation,
     Customer,
     /// The operator asked for something that is impossible now.

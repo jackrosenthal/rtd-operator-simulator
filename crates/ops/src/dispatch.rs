@@ -224,8 +224,9 @@ pub enum Channel {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Instruction {
-    /// Hold at the next timepoint, or at the current stop.
     Hold {
+        /// The stop to hold at, or `None` for the next timepoint.
+        stop: Option<usize>,
         reason: HoldReason,
         /// Seconds past the scheduled departure, or past the reply when the
         /// vehicle is already late.
@@ -252,9 +253,13 @@ pub enum Instruction {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum HoldReason {
-    Connection { route: String },
+    Connection {
+        route: String,
+    },
     Headway,
     Traffic,
+    /// Something blocks the road ahead.
+    Road,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

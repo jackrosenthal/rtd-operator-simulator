@@ -11,5 +11,6 @@ jiff = { workspace = true, features = ["serde"] }
 rand.workspace = true
 rand_pcg.workspace = true
 rtd-core.workspace = true
+rtd-schedule.workspace = true
 serde.workspace = true
 toml.workspace = true

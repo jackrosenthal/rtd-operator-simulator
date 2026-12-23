@@ -58,6 +58,7 @@ const BUS_ZONE: (f64, f64) = (30.0, 15.0);
 const RAIL_ZONE: (f64, f64) = (100.0, 60.0);
 const OFF_ROUTE_DISTANCE: f64 = 35.0;
 const OFF_ROUTE_DELAY: f64 = 6.0;
+const OVERRUN: f64 = 40.0;
 const REJOIN_DELAY: f64 = 3.0;
 const STOPPED: f64 = 0.3;
 /// Creeping less than this at a stop is not a departure.
@@ -70,6 +71,8 @@ pub struct Tracker {
     dist: f64,
     /// Left the first stop, or joined the trip partway.
     begun: bool,
+    /// Has been on the path.
+    located: bool,
     off_route: bool,
     deviating_since: Option<f64>,
     aligned_since: Option<f64>,
@@ -85,6 +88,7 @@ impl Tracker {
             dist: trip.stops[0].dist,
             trip,
             begun: false,
+            located: false,
             off_route: false,
             deviating_since: None,
             aligned_since: None,
@@ -164,7 +168,7 @@ impl Tracker {
         if m.speed.abs() < STOPPED {
             self.rest = Some((self.dist, m.time));
         }
-        if self.off_route {
+        if self.off_route || !self.located {
             return out;
         }
         let (before, after) = if self.trip.is_rail() {
@@ -230,6 +234,7 @@ impl Tracker {
             self.deviating_since = None;
             if !self.off_route {
                 self.dist = dist;
+                self.located = true;
                 return;
             }
         }
@@ -261,6 +266,7 @@ impl Tracker {
         let since = *self.aligned_since.get_or_insert(m.time);
         if m.time - since >= delay {
             self.dist = dist;
+            self.located = true;
             self.aligned_since = None;
             self.deviating_since = None;
             if self.off_route {
@@ -293,7 +299,11 @@ impl Tracker {
             if ab.dot(m.heading) < -0.2 * len2.sqrt() {
                 continue;
             }
-            let t = ((m.position - a).dot(ab) / len2).clamp(0.0, 1.0);
+            // A vehicle may stop a little before or beyond the path.
+            let slack = OVERRUN / len2.sqrt();
+            let low = if i == 0 { -slack } else { 0.0 };
+            let high = if i + 2 == d.len() { 1.0 + slack } else { 1.0 };
+            let t = ((m.position - a).dot(ab) / len2).clamp(low, high);
             let cross = m.position.distance(a + ab * t);
             let along = start + (f64::from(d[i + 1]) - start) * t;
             // Prefers continuity where the path crosses or doubles back.

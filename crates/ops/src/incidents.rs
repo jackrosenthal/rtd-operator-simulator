@@ -5,6 +5,8 @@ use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64;
 use serde::{Deserialize, Serialize};
 
+use crate::storm::RoadState;
+
 /// The game must bring the incident about: close the stops, break the
 /// equipment, or keep the relief operator away.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -23,6 +25,11 @@ pub enum Incident {
     Equipment(Equipment),
     /// Nobody waits at the relief point.
     NoRelief,
+    /// Snow changes a mountain road, e.g., `Boulder Canyon`.
+    Road {
+        name: String,
+        state: RoadState,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +68,9 @@ pub struct Rates {
     pub no_relief: f64,
     /// Chance per pre-trip.
     pub defect: f64,
+    /// Chances per trip over a mountain road, in the worst storm.
+    pub road_delay: f64,
+    pub road_closure: f64,
 }
 
 impl Default for Rates {
@@ -72,6 +82,8 @@ impl Default for Rates {
             equipment: 0.03,
             no_relief: 0.02,
             defect: 0.12,
+            road_delay: 0.35,
+            road_closure: 0.1,
         }
     }
 }
@@ -84,6 +96,8 @@ impl Rates {
         equipment: 0.0,
         no_relief: 0.0,
         defect: 0.0,
+        road_delay: 0.0,
+        road_closure: 0.0,
     };
 }
 

@@ -30,6 +30,8 @@ pub struct Finding {
     /// Index into the shift's trips.
     pub trip: Option<usize>,
     pub measured: Vec<Measurement>,
+    /// What the readings leave out.  For example, `1 customer waiting`.
+    pub context: Option<String>,
     pub severity: Severity,
     /// RTD publishes the class.  When false, tell the player.
     pub severity_stated: bool,
@@ -46,7 +48,26 @@ pub struct Finding {
     pub evidence: Vec<Sample>,
 }
 
+/// The rule's title, with the readings when the readings add something.
+fn summary(title: &str, measured: &[Measurement], context: Option<&str>) -> String {
+    let mut parts: Vec<String> = context.map(Into::into).into_iter().collect();
+    // The title of a yes-or-no rule already says what went wrong.
+    if measured.len() > 1 || measured.iter().any(|m| m.unit != "bool") {
+        parts.extend(measured.iter().map(Measurement::describe));
+    }
+    if parts.is_empty() {
+        format!("{title}.")
+    } else {
+        format!("{title}: {}.", parts.join(", "))
+    }
+}
+
 impl Finding {
+    /// One line for the player.
+    pub fn summary(&self) -> String {
+        summary(&self.title, &self.measured, self.context.as_deref())
+    }
+
     pub fn counts(&self) -> bool {
         self.excused.is_none() && self.absorbed_by.is_none()
     }
@@ -80,13 +101,29 @@ pub fn tolerance(rule: &str) -> Tolerance {
         "speed-limit" => (3.0 * MPH, 3.0, 5.0),
         "speed-station" | "speed-16th-street" | "chains-speed" => (2.0 * MPH, 3.0, 5.0),
         "speed-turn" => (3.0 * MPH, 0.0, 0.0),
+        "lr-posted-speed"
+        | "lr-overspeed-trip"
+        | "lr-downtown-speed"
+        | "lr-crossover-speed"
+        | "lr-auxiliary-speed"
+        | "lr-yard-speed"
+        | "lr-restricted-speed"
+        | "cr-line-speed" => (2.0 * MPH, 3.0, 5.0),
+        "lr-deadman" => (0.0, 1.0, 1.0),
+        "lr-headlights" => (0.0, 30.0, 5.0),
+        "smooth-ride" => (0.0, 0.3, 2.0),
+        "lr-no-early-departure" | "cr-turnback" => (10.0, 0.0, 0.0),
+        "lr-red-signal-call" => (10.0, 0.0, 0.0),
         "speed-weather" => (0.05, 5.0, 5.0),
         "bus-on-shoulder" | "express-lane-speed" => (2.0 * MPH, 5.0, 5.0),
-        "doors-stopped" => (0.3, 0.5, 2.0),
-        "following-distance" => (0.5, 6.0, 3.0),
+        "doors-stopped" | "bay-closed" => (0.3, 0.5, 2.0),
+        "chain-law" => (0.0, 10.0, 120.0),
+        "speed-mountain-snow" => (0.03, 5.0, 10.0),
+        "following-distance" | "following-snow" => (0.5, 6.0, 3.0),
         "smooth-acceleration" | "smooth-braking" => (0.0, 0.3, 2.0),
         "smooth-jerk" => (0.0, 0.1, 2.0),
         "smooth-cornering" => (0.0, 0.5, 2.0),
+        "stop-position" => (0.3, 0.0, 0.0),
         "timepoint-early" => (10.0, 0.0, 0.0),
         "pull-out-on-time" => (60.0, 0.0, 0.0),
         "seat-belt" => (0.0, 3.0, 1.0),
@@ -126,6 +163,7 @@ const CAUSES: &[&[&str]] = &[
     &[
         "speed-limit",
         "speed-weather",
+        "speed-mountain-snow",
         "speed-station",
         "speed-16th-street",
         "speed-turn",
@@ -139,8 +177,10 @@ const CAUSES: &[&[&str]] = &[
         "preventable-collision",
         "red-light",
         "following-distance",
+        "following-snow",
         "speed-limit",
         "speed-weather",
+        "speed-mountain-snow",
         "speed-turn",
         "yield-pedestrian",
         "pass-bicyclist",
@@ -151,6 +191,22 @@ const CAUSES: &[&[&str]] = &[
     ],
     &["pass-up", "missed-stop", "stop-announcements"],
     &["pretrip-complete", "ramp-cycled"],
+    &[
+        "lr-posted-speed",
+        "lr-overspeed-trip",
+        "lr-downtown-speed",
+        "lr-crossover-speed",
+        "lr-auxiliary-speed",
+        "lr-yard-speed",
+        "lr-restricted-speed",
+        "lr-exposition-curve",
+    ],
+    &["lr-red-signal", "lr-red-signal-bypass"],
+    &["lr-gates-down", "lr-crossing-failed", "lr-crossing-horn"],
+    &["cr-crossing-failed", "cr-crossing-horn", "cr-quiet-zone"],
+    &["lr-no-early-departure", "timepoint-early", "cr-turnback"],
+    &["following-distance", "following-snow"],
+    &["bay-closed", "bay-check", "bay-customer"],
     &["report-late-15", "report-late-terminal-departure"],
     &["hold-instruction", "connection-hold", "timepoint-early"],
     &["connection-in-sight", "connection-hold", "night-meet"],
@@ -326,7 +382,7 @@ impl Ledger {
                 watch.reported = true;
                 events.push(LedgerEvent::Warning {
                     rule: rule.id.clone(),
-                    text: format!("{}: {}", rule.title, watch.worst[0].describe()),
+                    text: summary(&rule.title, &watch.worst, None),
                 });
             }
         }
@@ -438,6 +494,7 @@ fn finding(rule: &Rule, measured: Vec<Measurement>, scene: &Scene) -> Finding {
         place: scene.place.clone(),
         trip: scene.trip,
         measured,
+        context: None,
         severity: rule.severity,
         severity_stated: rule.severity_stated,
         basis: rule.basis,

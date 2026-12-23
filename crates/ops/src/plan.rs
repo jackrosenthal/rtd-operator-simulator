@@ -2,9 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rtd_core::network::{BlockIx, Mode, Network, TripIx};
+use glam::DVec2;
+use rtd_core::network::{Mode, TripIx};
 use rtd_core::time::ServiceTime;
 use rtd_core::vehicle::{Powertrain, VehicleClass, VehicleSpec};
+use rtd_schedule::{Day, VehicleIx};
 use serde::{Deserialize, Serialize};
 
 /// Center of the downtown core, near 16th and California, and the radius the
@@ -76,6 +78,7 @@ pub struct TripPlan {
     pub path: Vec<[f32; 3]>,
     pub path_dist: Vec<f32>,
     pub stops: Vec<StopPlan>,
+    pub mountain: Option<MountainRoad>,
 }
 
 impl TripPlan {
@@ -154,6 +157,16 @@ impl Piece {
     }
 }
 
+/// A steep road which snow makes difficult.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MountainRoad {
+    /// For example, `Boulder Canyon`.
+    pub name: String,
+    /// The last stop before the road, and the first stop after.
+    pub from: usize,
+    pub to: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Vehicle {
     /// Fleet number, e.g., `6501`.
@@ -208,46 +221,115 @@ pub struct Assignment {
     pub rest_before: Option<f32>,
 }
 
-/// Builds trip plans from the schedule.
+/// Builds assignments from a service day.
 pub struct Planner<'a> {
-    net: &'a Network,
+    day: &'a Day,
     routes_at: BTreeMap<u32, BTreeSet<u32>>,
 }
 
 impl<'a> Planner<'a> {
-    pub fn new(net: &'a Network) -> Self {
+    pub fn new(day: &'a Day) -> Self {
+        let net = &day.schedule.net;
         let mut routes_at: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
         for pattern in &net.patterns {
             for s in &pattern.stops {
-                let place = net.stops[s.stop.ix()].parent.unwrap_or(s.stop);
                 routes_at
-                    .entry(place.0)
+                    .entry(day.schedule.place_of(s.stop).0)
                     .or_default()
                     .insert(pattern.route.0);
             }
         }
-        Self { net, routes_at }
+        Self { day, routes_at }
     }
 
-    pub fn trip(&self, ix: TripIx) -> TripPlan {
-        let net = self.net;
-        let trip = &net.trips[ix.ix()];
-        let pattern = &net.patterns[trip.pattern.ix()];
+    /// A shift on one piece of a vehicle's work.
+    pub fn assignment(
+        &self,
+        vehicle: VehicleIx,
+        piece: &rtd_schedule::Piece,
+        employee: impl Into<String>,
+    ) -> Option<Assignment> {
+        let work = self.day.vehicle(vehicle);
+        let net = &self.day.schedule.net;
+        let curated = &self.day.schedule.curated;
+        let spec = &curated.specs[work.equipment.spec?.0 as usize];
+        let numbers = &work.equipment.fleet_numbers;
+        let mut car = Vehicle::new(
+            numbers
+                .first()
+                .map_or_else(String::new, ToString::to_string),
+            spec,
+        );
+        car.cars = numbers.len().clamp(1, 255) as u8;
+        let division = work.garage.map_or_else(
+            || "the division".into(),
+            |g| curated.garages[g.0 as usize].name.clone(),
+        );
+        let trips: Vec<TripPlan> = piece.trips.clone().map(|i| self.trip(vehicle, i)).collect();
+        let (first, last) = (trips.first()?, trips.last()?);
+        let end = last.stops.len() - 1;
+        let (start, end) = (
+            if piece.relieves {
+                Start::Relief {
+                    place: first.stops[0].name.clone(),
+                    at: piece.start,
+                    stop: 0,
+                }
+            } else {
+                Start::PullOut {
+                    division: division.clone(),
+                    at: piece.start,
+                }
+            },
+            if piece.relieved {
+                End::Relief {
+                    place: last.stops[end].name.clone(),
+                    at: piece.end,
+                    stop: end,
+                }
+            } else {
+                End::PullIn {
+                    division,
+                    at: piece.end,
+                }
+            },
+        );
+        let block = net.blocks[work.block.ix()].label.clone();
+        Some(Assignment {
+            // RTD's run numbers are not public.
+            run: block.clone(),
+            employee: employee.into(),
+            pieces: vec![Piece {
+                block,
+                vehicle: car,
+                start,
+                trips,
+                end,
+            }],
+            rest_before: None,
+        })
+    }
+
+    /// The vehicle's trip at a position in its day.
+    pub fn trip(&self, vehicle: VehicleIx, index: usize) -> TripPlan {
+        let net = &self.day.schedule.net;
+        let ix = self.day.vehicle(vehicle).trips[index];
+        let line = self.day.timeline(vehicle, index);
+        let pattern = line.pattern;
         let route = &net.routes[pattern.route.ix()];
         let shape = &net.shapes[pattern.shape.ix()];
-        let timing = &net.timings[trip.timing.ix()].0;
         let class = service_class(route.mode, &route.short_name);
         let center = rtd_core::geo::project(DOWNTOWN.0, DOWNTOWN.1);
         let mut stops: Vec<StopPlan> = pattern
             .stops
             .iter()
-            .zip(timing)
-            .map(|(s, &(arrival, departure))| {
+            .enumerate()
+            .map(|(i, s)| {
                 let stop = &net.stops[s.stop.ix()];
-                let place = stop.parent.unwrap_or(s.stop);
                 let [x, y, _] = stop.pos.map(f64::from);
-                let downtown = center.distance(glam::DVec2::new(x, y)) < DOWNTOWN_RADIUS;
-                let connections: Vec<String> = self.routes_at[&place.0]
+                let downtown = center.distance(DVec2::new(x, y)) < DOWNTOWN_RADIUS;
+                let connections: Vec<String> = self.routes_at
+                    [&self.day.schedule.place_of(s.stop).0]
                     .iter()
                     .filter(|&&r| r != pattern.route.0)
                     .map(|&r| net.routes[r as usize].short_name.clone())
@@ -257,8 +339,8 @@ impl<'a> Planner<'a> {
                     name: stop.name.clone(),
                     gate: stop.gate.clone(),
                     dist: f64::from(s.dist),
-                    arrival: trip.start + arrival,
-                    departure: trip.start + departure,
+                    arrival: line.arrival(i),
+                    departure: line.departure(i),
                     timepoint: s.timepoint,
                     pickup: s.pickup,
                     drop_off: s.drop_off,
@@ -276,8 +358,9 @@ impl<'a> Planner<'a> {
         if class == ServiceClass::Local {
             mark_possible_free_running(&mut stops);
         }
+        let mountain = mountain_road(&route.short_name, &shape.path, &shape.dist, &stops);
         TripPlan {
-            id: trip.id.clone(),
+            id: net.trips[ix.ix()].id.clone(),
             trip: Some(ix),
             route: route.short_name.clone(),
             headsign: pattern.headsign.clone(),
@@ -286,19 +369,52 @@ impl<'a> Planner<'a> {
             path: shape.path.clone(),
             path_dist: shape.dist.clone(),
             stops,
+            mountain,
         }
     }
+}
 
-    pub fn block(&self, block: BlockIx, vehicle: Vehicle, start: Start, end: End) -> Piece {
-        let block = &self.net.blocks[block.ix()];
-        Piece {
-            block: block.label.clone(),
-            vehicle,
-            start,
-            trips: block.trips.iter().map(|&t| self.trip(t)).collect(),
-            end,
+/// Average grade between two stops of a mountain road.
+const MOUNTAIN_GRADE: f32 = 0.03;
+/// Climb, or descent, over the whole road, in meters.
+const MOUNTAIN_CLIMB: f32 = 250.0;
+
+/// Finds the longest run of steep stretches between stops.
+fn mountain_road(
+    route: &str,
+    path: &[[f32; 3]],
+    dist: &[f32],
+    stops: &[StopPlan],
+) -> Option<MountainRoad> {
+    let height = |d: f64| {
+        let i = dist.partition_point(|&p| f64::from(p) < d);
+        path[i.min(path.len() - 1)][2]
+    };
+    let climb = |a: usize, b: usize| (height(stops[b].dist) - height(stops[a].dist)).abs();
+    let mut best: Option<(usize, usize)> = None;
+    let mut from = None;
+    for i in 0..stops.len().saturating_sub(1) {
+        let run = (stops[i + 1].dist - stops[i].dist).max(1.0) as f32;
+        if climb(i, i + 1) / run < MOUNTAIN_GRADE {
+            from = None;
+            continue;
+        }
+        let start = *from.get_or_insert(i);
+        if best.is_none_or(|(a, b)| climb(start, i + 1) > climb(a, b)) {
+            best = Some((start, i + 1));
         }
     }
+    let (from, to) = best.filter(|&(a, b)| climb(a, b) >= MOUNTAIN_CLIMB)?;
+    let name = if route == "NB" {
+        "Boulder Canyon"
+    } else {
+        "the mountain road"
+    };
+    Some(MountainRoad {
+        name: name.into(),
+        from,
+        to,
+    })
 }
 
 /// Most local routes run free from the last timepoint before downtown, which
@@ -327,5 +443,41 @@ fn service_class(mode: Mode, route: &str) -> ServiceClass {
             r if REGIONAL.iter().any(|p| r.starts_with(p)) => ServiceClass::Regional,
             _ => ServiceClass::Local,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mountain_road_is_the_long_climb() {
+        let stop = |dist: f64| StopPlan {
+            id: String::new(),
+            name: String::new(),
+            gate: None,
+            dist,
+            arrival: ServiceTime(0),
+            departure: ServiceTime(0),
+            timepoint: false,
+            pickup: true,
+            drop_off: true,
+            placement: Placement::Unknown,
+            announce: false,
+            connections: Vec::new(),
+            downtown: false,
+            free_running: FreeRunning::No,
+        };
+        let stops: Vec<StopPlan> = [0.0, 1000.0, 6000.0, 11000.0, 12000.0].map(stop).into();
+        let dist: Vec<f32> = (0..=120).map(|i| 100.0 * i as f32).collect();
+        let path = |grade: f32| -> Vec<[f32; 3]> {
+            dist.iter()
+                .map(|&d| [d, 0.0, grade * (d.clamp(1000.0, 11000.0) - 1000.0)])
+                .collect()
+        };
+        let road = |grade| mountain_road("NB", &path(grade), &dist, &stops);
+        assert_eq!(road(0.045).map(|m| (m.from, m.to)), Some((1, 3)));
+        assert_eq!(road(-0.045).map(|m| (m.from, m.to)), Some((1, 3)));
+        assert_eq!(road(0.01), None);
     }
 }
