@@ -19,6 +19,9 @@ pub(crate) struct Hung {
     pub at: Vec3,
     pub turn: Quat,
     pub scale: Vec3,
+    /// 1 when the hands bear the weight, so that the prop goes wherever they
+    /// are.
+    pub borne: f32,
 }
 
 impl Hung {
@@ -27,6 +30,7 @@ impl Hung {
             at,
             turn,
             scale: Vec3::ONE,
+            borne: 0.0,
         }
     }
 
@@ -172,7 +176,10 @@ fn bike(p: &mut Plan, stage: &Stage, m: &Manner, s: f32) -> Spot {
             [1.0, 0.72, 0.0, TRAY, FRAC_PI_2],
         ],
     );
-    let hung = Hung::new(at, Quat::from_rotation_z(yaw));
+    let hung = Hung {
+        borne: envelope((s - 0.44) / 0.24, 0.12, 0.2),
+        ..Hung::new(at, Quat::from_rotation_z(yaw))
+    };
     let (stem, saddle) = (Vec3::new(0.30, 0.0, 0.80), Vec3::new(-0.24, 0.0, 0.90));
     let across = Quat::from_rotation_z(yaw) * Vec3::X;
     if s < 0.24 {
@@ -242,7 +249,10 @@ fn bag(p: &mut Plan, stage: &Stage, m: &Manner, prop: Prop, u: f32) -> Spot {
     let thick = if long { size.y.min(size.z) * 0.5 } else { 0.0 };
     let center = Vec3::Z * size.x * 0.5;
     let at = at + Vec3::Z * lerp(base, thick, lay) - turn * center * lay;
-    let hung = Hung::new(at, turn);
+    let hung = Hung {
+        borne: envelope((u - 0.22) / 0.58, 0.08, 0.12),
+        ..Hung::new(at, turn)
+    };
     let hands = if long {
         [
             hung.point(Vec3::Z * size.x * lerp(0.60, 0.28, lay)),
@@ -353,6 +363,7 @@ pub(crate) fn slip(p: &mut Plan, stage: &Stage, m: &Manner, busy: &mut [bool; 2]
     p.nod += 0.20 * e;
     for (k, a) in p.arms.iter_mut().enumerate() {
         let wheel = (s * PI * 3.0 + k as f32 * 1.7).sin();
+        a.free = 1.0 - e;
         a.raise = (0.55 + 0.75 * wheel) * e;
         a.out = 0.15 + 1.05 * e;
         a.elbow = 0.25 + 0.45 * e;

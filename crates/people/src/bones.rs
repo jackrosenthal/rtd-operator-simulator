@@ -246,6 +246,11 @@ impl Skeleton {
         self.offset[bone as usize]
     }
 
+    /// Rotations from the neutral stance, given those from the modeled shape.
+    pub(crate) fn from_modeled(&self, turn: impl Fn(usize) -> Quat) -> [Quat; BONES] {
+        std::array::from_fn(|i| turn(i) * self.align[i].inverse())
+    }
+
     pub fn solve(&self, pose: &Pose) -> Solved {
         let mut s = Solved {
             joints: [Vec3::ZERO; BONES],

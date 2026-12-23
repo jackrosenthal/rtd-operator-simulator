@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::Result;
+use glam::Vec3;
 use rayon::prelude::*;
 use rtd_render::{Lod, MeshHandle, Uploader};
 use rustc_hash::FxHashMap;
@@ -11,6 +12,7 @@ use crate::appearance::{Appearance, Clothes, Shoes};
 use crate::avatar::{self, Fitted};
 use crate::bones::{Bone, Skeleton};
 use crate::cage::{Cage, Coord, coord};
+use crate::clips::Motions;
 use crate::data::Data;
 use crate::extras::{self, Shell};
 use crate::library::{Library, Loaded};
@@ -44,7 +46,10 @@ pub struct Character {
     pub(crate) hips: f32,
     /// How far clothes and belly push the arms out, in radians.
     pub(crate) girth: f32,
+    pub(crate) bust: Vec3,
     pub(crate) warmth: f32,
+    pub(crate) motions: Option<Arc<Motions>>,
+    pub(crate) man: bool,
     pub triangles: [usize; 3],
     /// Materials drawn at each level of detail.
     pub draws: [usize; 3],
@@ -67,6 +72,7 @@ impl Drop for Character {
 /// tens of milliseconds, so do so away from the frame loop.
 pub struct Tailor {
     library: Option<Library>,
+    motions: Option<Arc<Motions>>,
     data: Data,
     cage: Cage,
     coords: Vec<Coord>,
@@ -99,8 +105,12 @@ impl Tailor {
         let library = Library::open(uploader)
             .inspect_err(|e| tracing::warn!("drawing simpler people: {e:#}"))
             .ok();
+        let motions = library
+            .as_ref()
+            .map(|l| Motions::new(l.clips(), l.avatars()));
         Ok(Self {
             library,
+            motions: motions.map(Arc::new),
             shop: Arc::new(shop),
             data,
             cage,
@@ -150,6 +160,7 @@ impl Tailor {
             }
         }
         let shell = Shell::new(&body);
+        let bust = shell.bust(&sk);
         let mut over = Mesh::default();
         if f.barefoot {
             shoes::build(&mut over, m, &sk, a.shoes, [255; 3], 0.17);
@@ -181,7 +192,9 @@ impl Tailor {
             mesh: level(i, &body, &far_body, &over, [12_000, 3_200, 620][i]).finish(false),
             screen_size: sizes[1][i],
         });
-        self.finish(&a, [head, body], pack, sk, f.colors, f.parts)
+        let mut c = self.finish(&a, [head, body], pack, sk, f.colors, f.parts);
+        c.bust = bust;
+        c
     }
 
     fn sculpt(&self, a: &Appearance) -> Character {
@@ -305,7 +318,10 @@ impl Tailor {
             shop: self.shop.clone(),
             hips,
             girth,
+            bust: Vec3::new(0.1, 0.0, 0.10),
             warmth: a.look.warmth,
+            motions: self.motions.clone(),
+            man: avatar::man(a),
             skeleton: sk,
             head,
             body,

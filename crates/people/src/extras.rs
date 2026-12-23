@@ -53,6 +53,14 @@ impl Shell {
         })
     }
 
+    /// From the chest's joint to the front of the body, below a shoulder.
+    pub fn bust(&self, sk: &Skeleton) -> Vec3 {
+        let at = |b: Bone| sk.rest[b as usize];
+        let from = Vec3::new(at(Bone::Chest).x, 0.07, at(Bone::UpperArmL).z - 0.03);
+        let front = self.hit(from + Vec3::X, from).map_or(from.x + 0.1, |h| h.pos.x);
+        from.with_x(front).with_y(0.0) - at(Bone::Chest).with_y(0.0)
+    }
+
     /// Lays a grid of points on the body.  `ray` gives a start and an end by
     /// row and column, from 0 to 1.
     #[allow(clippy::too_many_arguments)]

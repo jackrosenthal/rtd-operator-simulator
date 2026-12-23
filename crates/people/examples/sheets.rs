@@ -8,8 +8,8 @@ use clap::{Parser, ValueEnum};
 use glam::{DVec3, Vec3};
 use rayon::prelude::*;
 use rtd_passengers::{
-    ActivityKind, BagKind, Cues, Expression, FacialHair, FareMedia, Gaze, Gender, Headwear,
-    Mobility, Outfit, RiderId,
+    ActivityKind, BagKind, Cues, Expression, FacialHair, FareMedia, Gaze, Gender, Gesture,
+    Headwear, Mobility, Outfit, RiderId,
 };
 use rtd_people::*;
 use rtd_render::*;
@@ -29,6 +29,11 @@ struct Args {
     /// Views to render of `turn`, or people in `lineup`.
     #[arg(long)]
     count: Option<u64>,
+    /// Closer than the sheet's view, at a point this far to the left.
+    #[arg(long, default_value_t = 1.0)]
+    zoom: f32,
+    #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
+    left: f32,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -49,6 +54,8 @@ enum Sheet {
     Sit,
     Tap,
     Acts,
+    /// Idling, listening, and talking, with several feelings.
+    Talk,
     /// Mobility aids, standing or seated, and moving.
     Aids,
     /// Belongings.
@@ -160,8 +167,10 @@ impl Studio {
         target: Vec3,
         fov: f32,
     ) -> Result<()> {
+        let ahead = (target - eye).normalize();
+        let target = target + Vec3::Z.cross(ahead).normalize() * self.args.left;
         let mut camera = Camera::look_at(eye.as_dvec3(), target.as_dvec3());
-        camera.fov_y = fov.to_radians();
+        camera.fov_y = fov.to_radians() / self.args.zoom;
         let (w, h) = (self.args.width, self.args.height);
         let capture = Capture::new(self.renderer.gpu(), w, h);
         self.renderer.flush_uploads();
@@ -624,6 +633,55 @@ impl Studio {
                     Vec3::new(9.0, 0.0, 3.4),
                     Vec3::new(-0.9, 0.0, 0.62),
                     32.0,
+                )
+            }
+            Sheet::Talk => {
+                use {ActivityKind as A, Expression as E};
+                let with = A::Converse { with: RiderId(0) };
+                let list = [
+                    (A::Stand, E::Neutral, Gesture::None, false),
+                    (A::Stand, E::Neutral, Gesture::None, false),
+                    (A::Stand, E::Annoyed, Gesture::None, false),
+                    (A::Stand, E::Worried, Gesture::None, false),
+                    (with, E::Neutral, Gesture::None, false),
+                    (A::Stand, E::Smile, Gesture::Wave, false),
+                    (A::Stand, E::Neutral, Gesture::Shrug, false),
+                    (A::Stand, E::Laugh, Gesture::None, false),
+                    (with, E::Neutral, Gesture::None, true),
+                    (with, E::Neutral, Gesture::None, true),
+                    (A::Argue, E::Angry, Gesture::None, true),
+                    (with, E::Smile, Gesture::None, true),
+                    (with, E::Worried, Gesture::None, true),
+                    (with, E::Sad, Gesture::None, true),
+                    (A::Stand, E::Neutral, Gesture::CrossArms, false),
+                    (A::Stand, E::Neutral, Gesture::CheckTime, false),
+                ];
+                let people = self.cast(list.len() as u64);
+                let seated = count.is_some_and(|c| c % 2 == 0);
+                for (i, ((kind, feeling, gesture, speaking), c)) in
+                    list.into_iter().zip(&people).enumerate()
+                {
+                    let (row, k) = (i / 8, i % 8);
+                    let mut s = at(-1.8 * row as f32, (k as f32 - 3.5) * 1.0, 0.3);
+                    s.activity = if seated && kind == A::Stand {
+                        A::Sit
+                    } else {
+                        kind
+                    };
+                    s.seat = seated.then(SeatShape::default);
+                    s.cues.expression = feeling;
+                    s.cues.gesture = gesture;
+                    s.speaking = speaking;
+                    // Everybody waits a while, to show the motion's variety.
+                    let wait = 1.3 * count.unwrap_or(1) as f32 + 0.4 * i as f32;
+                    shot.play(c, s, wait, |_, _| {});
+                }
+                self.shoot(
+                    if seated { "talk-seated" } else { "talk" },
+                    shot,
+                    Vec3::new(9.0, 0.0, 3.2),
+                    Vec3::new(-0.9, 0.0, 0.8),
+                    27.0,
                 )
             }
             Sheet::Cost => {

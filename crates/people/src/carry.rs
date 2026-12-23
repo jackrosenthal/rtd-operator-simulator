@@ -240,6 +240,7 @@ pub(crate) fn carry(
                     at: Vec3::new(-0.35, 0.50, 0.0),
                     turn: Quat::IDENTITY,
                     scale: folded(1.0),
+                    borne: 0.0,
                 }),
                 Prop::Bicycle { .. } => Spot::Roll(0.45, 0.62),
                 _ => Spot::Roll(0.75, 0.0),
@@ -456,6 +457,7 @@ fn take(p: &mut Plan, k: usize, prop: Prop, size: Vec3, m: &Manner) {
         _ => {
             a.hold = 0.0;
             a.grip = 0.0;
+            a.free = 0.0;
             a.raise = 0.02;
             a.out = 0.10 + m.girth + size.y * 0.32;
             a.elbow = 0.10;
@@ -605,9 +607,15 @@ pub(crate) fn place(
             let top =
                 hips.lerp(knees, 0.42 + 0.30 * f32::from(nth)) + Vec3::Z * (sk.seat * 0.55 + 0.045);
             // Props hang below their handles, so raise the bottom to the lap.
+            // Straps toward the owner.
+            let yaw = if matches!(prop, Prop::Backpack { .. }) {
+                PI
+            } else {
+                PI / 2.0
+            };
             (
                 top + Vec3::new(deep * 0.4, 0.0, bottom(prop)),
-                Quat::from_rotation_z(PI / 2.0),
+                Quat::from_rotation_z(yaw),
             )
         }
         Spot::Floor(x, y) => {
@@ -671,10 +679,10 @@ pub(crate) fn place(
         Spot::Arms => {
             let shoulder = s.point(
                 Bone::Chest,
-                Vec3::new(0.175, 0.075 * m.hand.other().sign(), 0.05),
+                m.bust + Vec3::new(0.075, 0.07 * m.hand.other().sign(), -0.10),
             );
             let chest = s.turn(Bone::Chest);
-            (shoulder, chest * Quat::from_rotation_y(-0.18))
+            (shoulder, chest * Quat::from_rotation_y(-0.10))
         }
     };
     Transform {

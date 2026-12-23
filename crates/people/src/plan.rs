@@ -6,6 +6,8 @@ use bytemuck::{Pod, Zeroable};
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct Arm {
+    /// 1 leaves the arm to recorded motion, and 0 follows the angles below.
+    pub free: f32,
     /// Forward, sideways, and inward turns at the shoulder.
     pub raise: f32,
     pub out: f32,

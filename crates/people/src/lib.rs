@@ -33,6 +33,7 @@ mod cage;
 mod carry;
 mod character;
 mod chores;
+mod clips;
 mod cloth;
 mod crowd;
 mod data;

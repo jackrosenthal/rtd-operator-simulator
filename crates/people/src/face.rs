@@ -154,6 +154,12 @@ impl Face {
         self.weights[0] = (rest + (1.0 - rest) * lid.max(self.shut)).min(1.0);
     }
 
+    /// Opens the mouth of a photographed head, which has no jaw bone but a
+    /// morph in the place of `Wide`.
+    pub fn open_by_morph(&mut self) {
+        self.weights[Morph::Wide as usize] = (self.jaw * 3.2).min(1.0);
+    }
+
     pub fn eye_turn(&self) -> Quat {
         Quat::from_rotation_z(self.eyes[0]) * Quat::from_rotation_y(self.eyes[1])
     }

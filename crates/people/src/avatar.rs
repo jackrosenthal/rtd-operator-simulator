@@ -41,6 +41,10 @@ pub(crate) struct Fitted {
     pub seed: u32,
 }
 
+pub(crate) fn man(a: &Appearance) -> bool {
+    !woman(a)
+}
+
 fn woman(a: &Appearance) -> bool {
     match a.gender {
         Gender::Woman => true,

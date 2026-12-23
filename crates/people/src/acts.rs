@@ -8,6 +8,7 @@ use rtd_passengers::{ActivityKind as A, Expression, FareMedia, Gaze, Gesture, Mo
 use crate::bones::Side;
 use crate::carry::{Spot, Step, carry};
 use crate::chores::{slip, task, works};
+use crate::clips::Group;
 use crate::noise::{bump, lerp, noise, smoothstep};
 use crate::plan::{Arm, Plan};
 use crate::props::Prop;
@@ -24,6 +25,9 @@ pub(crate) struct Manner {
     pub toe_out: f32,
     /// Trouser legs, bellies, and coats keep arms off the body, in radians.
     pub girth: f32,
+    /// From the chest's joint to the front of the shoulders, over the
+    /// clothes.
+    pub bust: Vec3,
     pub warmth: f32,
     /// 0 to 1, fixed for the person, for choosing among habits.
     pub habit: f32,
@@ -31,6 +35,8 @@ pub(crate) struct Manner {
     pub thigh: f32,
     /// Standing height, relative to 1.7 m.
     pub scale: f32,
+    /// Recordings move the body where the plan leaves room.
+    pub recorded: bool,
     /// Color of the backpack, for those who have one.
     pub pack: Option<[u8; 3]>,
 }
@@ -43,6 +49,9 @@ pub(crate) struct Act {
     pub plan: Plan,
     /// Stiffness of the move toward the plan, in 1/s.
     pub rate: f32,
+    /// Recordings to play below the plan.
+    pub still: Group,
+    pub upper: Option<Group>,
     pub held: [Option<Prop>; 2],
     /// Eyes shut, from 0 to 1.
     pub shut: f32,
@@ -63,6 +72,7 @@ pub(crate) enum Look {
 
 fn arm(m: &Manner) -> Arm {
     Arm {
+        free: 1.0,
         raise: 0.03,
         out: 0.09 + m.girth,
         spin: 0.25,
@@ -157,6 +167,8 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             arms: [arm(m); 2],
         },
         rate: 7.0 - 2.5 * m.frail,
+        still: Group::Calm,
+        upper: None,
         held: [None; 2],
         shut: 0.0,
         gaze: Look::Direction(Vec3::X),
@@ -174,7 +186,10 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
     let moving = matches!(kind, A::Walk | A::Run | A::StepUp | A::StepOff | A::Pace)
         || stage.speed.abs() > 0.12;
     if !moving {
-        let lazy = (slow * 1.6).clamp(-1.0, 1.0);
+        // Recordings shift their weight already.
+        let much = if m.recorded { 0.25 } else { 1.0 };
+        let lazy = (slow * 1.6).clamp(-1.0, 1.0) * much;
+        let slower = slower * much;
         p.shift[1] = 0.035 * lazy;
         p.side = -0.035 * lazy;
         p.bend = 0.05 * lazy;
@@ -211,10 +226,23 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
         };
         if matches!(kind, A::SitDown | A::StandUp) {
             act.rate = 16.0;
-            p.lean += 0.62 * (p.sit * PI).sin();
+            if m.recorded {
+                act.still = match kind {
+                    A::SitDown => Group::SitDown,
+                    _ => Group::StandUp,
+                };
+            } else {
+                p.lean += 0.62 * (p.sit * PI).sin();
+            }
         } else {
-            p.lean = -0.16;
-            p.hunch = 0.20 + 0.3 * m.frail;
+            if m.recorded {
+                act.still = Group::Sit;
+                p.lean = -0.07;
+                p.hunch = 0.05 + 0.3 * m.frail;
+            } else {
+                p.lean = -0.16;
+                p.hunch = 0.20 + 0.3 * m.frail;
+            }
             p.nod = 0.02;
         }
         p.splay = lerp(0.06, 0.26, m.habit);
@@ -222,7 +250,9 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
         p.ahead = p.sit.max(0.6) * (m.thigh * lerp(0.92, 1.12, (m.habit * 3.0).fract()) + SEATED);
         p.stagger = 0.10 * (m.habit * 7.0).sin();
         for a in &mut p.arms {
-            a.rest = smoothstep(0.7, 1.0, p.sit);
+            if !m.recorded {
+                a.rest = smoothstep(0.7, 1.0, p.sit);
+            }
             a.lap = lerp(0.1, 0.9, (m.habit * 5.0).fract());
             a.curl = [0.25, 0.30, 0.34, 0.38, 0.42];
         }
@@ -272,7 +302,9 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
         // A new habit every 20 seconds or so.
         let pick = hash((time / 19.0 + m.habit * 13.0).floor() + m.habit * 31.0);
         let cold = 0.25 + 0.35 * m.warmth;
-        if pick < cold {
+        if m.recorded && pick > 0.45 * m.warmth {
+            // Recordings have habits.
+        } else if pick < cold {
             for (k, side) in Side::BOTH.into_iter().enumerate() {
                 pocket(&mut p.arms[k], side, m);
             }
@@ -287,6 +319,9 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
 
     let phone_hand = |p: &mut Plan, sway: f32| {
         let a = &mut p.arms[main];
+        if m.recorded {
+            return;
+        }
         let near = lerp(-0.30, -0.14, m.habit);
         put(
             a,
@@ -343,6 +378,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             let e = smoothstep(0.0, 0.5, t);
             let wave = 0.12 * (time * 5.5).sin() * bump(t, 1.4, 1.0);
             let a = &mut p.arms[main];
+            a.free = 0.0;
             a.raise = 1.42 * e;
             a.out = 0.30 + wave;
             a.elbow = 0.18 + 0.12 * (1.0 - e);
@@ -584,6 +620,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             p.shrug += 0.10;
             p.stagger += 0.14;
             for a in &mut p.arms {
+                a.free = 0.3;
                 a.out += 0.25;
                 a.elbow += 0.35;
             }
@@ -599,6 +636,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             p.crouch += 0.09 * e;
             p.side += 0.12 * e * (m.habit - 0.5).signum();
             for (k, a) in p.arms.iter_mut().enumerate() {
+                a.free = 1.0 - e;
                 a.raise = (0.9 - 0.7 * (k == off) as u8 as f32) * e;
                 a.out = 0.2 + 0.8 * e;
                 a.elbow = 0.5;
@@ -632,6 +670,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
         }
         A::UsePhone => {
             phone_hand(p, 0.0);
+            act.upper = Some(Group::Phone);
             act.held[main] = Some(Prop::Phone);
         }
         A::Read => {
@@ -783,6 +822,9 @@ fn finish(mut act: Act, stage: &Stage, m: &Manner, step: Step, time: f32) -> Act
     }
 
     aids(p, stage, m, &mut act.busy);
+    if m.recorded {
+        recordings(&mut act, stage);
+    }
     act.gaze = look(stage, time, m);
     if stage.cues.gaze == Gaze::Closed {
         act.shut = 1.0;
@@ -791,6 +833,36 @@ fn finish(mut act: Act, stage: &Stage, m: &Manner, step: Step, time: f32) -> Act
         act.shut = act.shut.max(0.25);
     }
     act
+}
+
+/// Picks recordings by feeling and talk.
+fn recordings(act: &mut Act, stage: &Stage) {
+    use Expression as E;
+    let feeling = stage.cues.expression;
+    act.still = match (act.still, feeling) {
+        (Group::Calm, E::Angry | E::Annoyed) => Group::Angry,
+        (Group::Calm, E::Worried | E::Frightened) => Group::Nervous,
+        (g, _) => g,
+    };
+    let talks = matches!(
+        stage.activity,
+        A::TalkToOperator | A::Converse { .. } | A::Argue
+    );
+    let upper = match stage.cues.gesture {
+        Gesture::Wave => Some(Group::Wave),
+        Gesture::Shrug => Some(Group::Shrug),
+        _ if act.speaking => Some(match feeling {
+            E::Angry | E::Annoyed | E::Frown => Group::TalkAngry,
+            E::Laugh | E::Smile => Group::TalkHappy,
+            E::Worried | E::Frightened | E::Embarrassed | E::Confused => Group::TalkNervous,
+            E::Sad | E::Weary | E::Pained => Group::TalkSad,
+            E::Neutral => Group::Talk,
+        }),
+        _ if feeling == E::Laugh => Some(Group::Laugh),
+        _ if talks && act.plan.sit < 0.5 => Some(Group::Listen),
+        _ => None,
+    };
+    act.upper = act.upper.or(upper);
 }
 
 fn pocket(a: &mut Arm, side: Side, m: &Manner) {
@@ -845,6 +917,9 @@ fn clasp(p: &mut Plan, over: Side, m: &Manner) {
 
 /// Hands that talk along, `strength` from 0.
 fn talk(p: &mut Plan, main: usize, side: Side, time: f32, m: &Manner, strength: f32) {
+    if m.recorded {
+        return;
+    }
     let n = |f: f32, k: f32| noise(Vec3::new(time * f, k, m.habit * 50.0), 0);
     let on = smoothstep(-0.05, 0.25, n(0.35, 1.0)) * strength.min(1.0);
     let a = &mut p.arms[main];
@@ -878,6 +953,7 @@ fn gesture(p: &mut Plan, stage: &Stage, main: usize, side: Side, time: f32, m: &
             p.heels[main] = 0.035 * (time * 9.0).sin().max(0.0);
         }
         Gesture::CrossArms => cross(p, side, m),
+        Gesture::Shrug | Gesture::Wave if m.recorded => {}
         Gesture::Shrug => {
             p.shrug += 0.30;
             for (k, side) in Side::BOTH.into_iter().enumerate() {

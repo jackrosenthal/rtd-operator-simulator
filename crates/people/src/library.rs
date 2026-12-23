@@ -152,7 +152,6 @@ impl Library {
         &self.pack.index.avatars
     }
 
-    #[allow(dead_code)]
     pub fn clips(&self) -> &[pack::Clip] {
         &self.pack.index.clips
     }
