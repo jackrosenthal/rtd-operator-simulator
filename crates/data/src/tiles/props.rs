@@ -257,6 +257,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
     let env = out.env;
     let roads = env.input.roads;
     let half = |e: &Edge| e.attr.width() as f64 / 2.0;
+    let mut posts: Vec<Post> = Vec::new();
     for j in &roads.junctions {
         let nodes: Vec<usize> = j.nodes.iter().map(|n| n.ix()).collect();
         let mut arms: Vec<(&Edge, bool)> = Vec::new();
@@ -303,7 +304,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
                         .min(45.0);
                     let q = p + d * (far + cross(d) + 1.8) + r * (half(e) + 1.5);
                     let q = off_pavement(env, q, r);
-                    out.ground(q, -d, PropKind::TrafficSignal);
+                    posts.push((q, -d, PropKind::TrafficSignal));
                 }
                 Control::MinorStop | Control::AllWayStop | Control::Yield => {
                     let q = p - d * (cross(d) + 2.5) + r * (half(e) + 1.0);
@@ -313,7 +314,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
                     } else {
                         PropKind::StopSign
                     };
-                    out.ground(q, -d, kind);
+                    posts.push((q, -d, kind));
                 }
                 _ => {}
             }
@@ -323,7 +324,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
                 let go = -d;
                 let right = -geom::left(go);
                 let q = p + go * (cross(d) + 2.0) + right * (half(e) + 1.0);
-                out.ground(off_pavement(env, q, right), right, PropKind::OneWaySign);
+                posts.push((off_pavement(env, q, right), right, PropKind::OneWaySign));
             }
         }
         if names.len() >= 2 {
@@ -340,7 +341,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
                 .iter()
                 .map(|(n, _)| roads.names[*n as usize].clone())
                 .collect();
-            out.ground(q, -d, PropKind::StreetNameSign { names });
+            posts.push((q, -d, PropKind::StreetNameSign { names }));
         }
     }
     for n in roads.nodes.iter() {
@@ -357,7 +358,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
                     }
                     let d = arrival(e, at_to);
                     let q = n.p + d * 5.0 - geom::left(d) * (half(e) + 1.5);
-                    out.ground(q, -d, PropKind::TrafficSignal);
+                    posts.push((q, -d, PropKind::TrafficSignal));
                 }
             }
             Control::RailCrossing { gated: true } => {
@@ -370,13 +371,69 @@ fn intersections(out: &mut Placer) -> Result<()> {
                     }
                     let d = arrival(e, at_to);
                     let q = n.p - d * 5.0 - geom::left(d) * (half(e) + 1.0);
-                    out.ground(q, -d, PropKind::CrossingGate);
+                    posts.push((q, -d, PropKind::CrossingGate));
                 }
             }
             _ => {}
         }
     }
+    for (q, facing, kind) in merge(posts) {
+        out.ground(q, facing, kind);
+    }
     Ok(())
+}
+
+/// Foot, the way the front faces, and kind.
+type Post = (DVec2, DVec2, PropKind);
+
+/// Arms which arrive side by side would each get a post.  Keeps one of a kind
+/// for each way, puts the signals of a corner on one pole, and leaves the names
+/// to the signals, which carry them.
+fn merge(posts: Vec<Post>) -> Vec<Post> {
+    const ALIKE: f64 = 6.0;
+    const CORNER: f64 = 3.0;
+    let grid = |q: DVec2| [(q.x / ALIKE).floor() as i64, (q.y / ALIKE).floor() as i64];
+    let mut cells: HashMap<[i64; 2], Vec<usize>> = HashMap::new();
+    let mut out: Vec<Post> = Vec::new();
+    let (names, posts): (Vec<Post>, Vec<Post>) = posts
+        .into_iter()
+        .partition(|p| matches!(p.2, PropKind::StreetNameSign { .. }));
+    let near = |cells: &HashMap<[i64; 2], Vec<usize>>, q: DVec2| -> Vec<usize> {
+        let [x, y] = grid(q);
+        (x - 1..=x + 1)
+            .flat_map(|x| (y - 1..=y + 1).map(move |y| [x, y]))
+            .filter_map(|c| cells.get(&c))
+            .flatten()
+            .copied()
+            .collect()
+    };
+    for (mut q, facing, kind) in posts {
+        let around = near(&cells, q);
+        let alike = around.iter().any(|&i| {
+            let (p, f, k) = &out[i];
+            *k == kind && f.dot(facing) > 0.8 && p.distance(q) < ALIKE
+        });
+        if alike {
+            continue;
+        }
+        if kind == PropKind::TrafficSignal {
+            let corner = around
+                .iter()
+                .map(|&i| &out[i])
+                .find(|(p, _, k)| *k == kind && p.distance(q) < CORNER);
+            q = corner.map_or(q, |c| c.0);
+        }
+        cells.entry(grid(q)).or_default().push(out.len());
+        out.push((q, facing, kind));
+    }
+    for (q, facing, kind) in names {
+        let signal =
+            |&i: &usize| out[i].2 == PropKind::TrafficSignal && out[i].0.distance(q) < ALIKE;
+        if !near(&cells, q).iter().any(signal) {
+            out.push((q, facing, kind));
+        }
+    }
+    out
 }
 
 /// Steps a post outward until it clears the pavement.
@@ -466,6 +523,10 @@ fn along_streets(out: &mut Placer) -> Result<()> {
         .collect();
     for (p, facing, kind) in found.into_iter().flatten() {
         out.ground(p, facing, kind);
+    }
+    for &(p, facing) in env.input.shoulder_signs {
+        let p = off_pavement(env, p, -geom::left(-facing));
+        out.ground(p, facing, PropKind::BusShoulderSign);
     }
     Ok(())
 }

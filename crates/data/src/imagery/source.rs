@@ -7,6 +7,7 @@ use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
 use flate2::read::ZlibDecoder;
@@ -189,7 +190,10 @@ static AGENT: LazyLock<ureq::Agent> = LazyLock::new(agent);
 
 fn get(url: &str, range: Option<(u64, u64)>) -> Result<Vec<u8>> {
     retry(url, || {
-        let mut req = AGENT.get(url);
+        // A stalled connection would hang the survey.
+        let limit = Some(Duration::from_secs(120));
+        let config = AGENT.get(url).config().timeout_recv_body(limit);
+        let mut req = config.build();
         if let Some((start, len)) = range {
             req = req.header("Range", format!("bytes={start}-{}", start + len - 1));
         }

@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::fs;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -25,8 +26,8 @@ use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, busways, folds, geom, ground, lanes, layers, paths, pavement, ridership, strands,
-    tiles,
+    abutments, busways, folds, geom, ground, lanes, layers, paths, pavement, paving, ridership,
+    shoulders, strands, tiles,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -34,7 +35,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 25;
+const GRAPH_VERSION: u32 = 28;
 
 pub struct Options {
     pub bbox: Option<Bounds>,
@@ -623,12 +624,29 @@ const DETOURS: &[Detour] = &[
     },
 ];
 
-fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
-    let at = |p: &(f64, f64)| geo::project(p.0, p.1);
+/// Published shapes which run against traffic.  A shape which passes the first
+/// point and later the last one takes the legal way between them.
+const REDRAWN: &[&[(f64, f64)]] = &[
+    // Route 20 eastbound.  RTD's shape until January 2027 takes Blake Street;
+    // the stop at Wazee and 16th, the operators' turn list, and the next shape
+    // take Wazee Street.
+    &[(39.75060, -105.00160), (39.75105, -104.99755)],
+    // AL into the airport's holding area, along the north side of the lot.
+    &[(39.83985, -104.67114), (39.83890, -104.66951)],
+    // BOLT southbound, on the Diagonal's new roadway at Mineral Road.
+    &[(40.09350, -105.18614), (40.08450, -105.19600)],
+    // Route 0 from Ohio Avenue to gate A4 of I-25 & Broadway Station.
+    &[(39.70262, -104.98910), (39.70187, -104.98991)],
+    // Route 287 out of US 36 & Broomfield Station by the northern roadway.
+    &[(39.90679, -105.08645), (39.90698, -105.08751)],
+];
+
+/// Finds how far along a shape passes within `r` of a point, given the part of
+/// the shape to search.
+fn passing(shape: &[DVec2]) -> impl Fn(DVec2, f64, Range<f64>) -> Option<f64> {
     let cum = geom::cumulative(shape);
     let index = geom::index(std::iter::once((0, shape)));
-    // Distance along the shape, where the shape passes near a point.
-    let passes = |p: DVec2, r: f64, within: std::ops::Range<f64>| {
+    move |p, r, within| {
         index
             .locate(geom::around(p, r))
             .map(|s| {
@@ -638,7 +656,13 @@ fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
             .filter(|x| x.0 < r && within.contains(&x.1))
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|x| x.1)
-    };
+    }
+}
+
+fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
+    let at = |p: &(f64, f64)| geo::project(p.0, p.1);
+    let cum = geom::cumulative(shape);
+    let passes = passing(shape);
     for d in DETOURS {
         let gate = at(&d.gate);
         let Some(mid) = passes(gate, 60.0, 0.0..f64::MAX) else {
@@ -673,6 +697,28 @@ fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
         }
         out.dedup();
         return Some(out);
+    }
+    None
+}
+
+fn redraw(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
+    let cum = geom::cumulative(shape);
+    let passes = passing(shape);
+    for via in REDRAWN {
+        let via: Vec<DVec2> = via.iter().map(|p| geo::project(p.0, p.1)).collect();
+        let found = passes(via[0], 25.0, 0.0..f64::MAX)
+            .and_then(|a| Some((a, passes(via[via.len() - 1], 25.0, a..a + 2000.0)?)));
+        if let Some((a, b)) = found {
+            let part = |r: Range<f64>| {
+                let near = shape.iter().zip(&cum).filter(move |(_, c)| r.contains(c));
+                near.map(|(p, _)| *p)
+            };
+            let mut out: Vec<DVec2> = part(0.0..a).collect();
+            out.extend(m.route(&via)?);
+            out.extend(part(b..f64::MAX));
+            out.dedup();
+            return Some(out);
+        }
     }
     None
 }
@@ -882,7 +928,11 @@ fn shape_paths(
             let fixed = (raw.mode == Mode::Bus)
                 .then(|| detour(m, &straight))
                 .flatten();
-            let points = fixed.as_deref().unwrap_or(&straight);
+            let points = fixed.unwrap_or(straight);
+            let redrawn = (raw.mode == Mode::Bus)
+                .then(|| redraw(m, &points))
+                .flatten();
+            let points = redrawn.as_deref().unwrap_or(&points);
             let mut legs = m.matches(points);
             let ramped = (raw.mode == Mode::Bus)
                 .then(|| take_ramps(m, roads, &legs, points))
@@ -1070,7 +1120,8 @@ fn report(data: &Path, feed: &Feed, quality: &[Quality]) -> Result<()> {
 }
 
 fn simplified(pts: &[DVec2], z: &[f64]) -> Vec<[f32; 3]> {
-    let full: Vec<DVec3> = pts.iter().zip(z).map(|(p, z)| p.extend(*z)).collect();
+    let z = z.iter().copied().chain(std::iter::repeat(0.0));
+    let full: Vec<DVec3> = pts.iter().zip(z).map(|(p, z)| p.extend(z)).collect();
     geom::simplify(&full, 0.04, 0.04, 60.0)
         .into_iter()
         .map(|i| f3(full[i]))
@@ -1111,6 +1162,7 @@ fn pack_roads(roads: &Roads) -> RoadGraph {
                 }
             })
             .collect(),
+        shoulders: vec![],
     }
 }
 
@@ -1255,8 +1307,12 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             .collect();
         let mut roads = roads::build(&osm, &mask, &near, &signals);
         city_bus_lanes(&mut roads, &layers::read(&sources, "denver-transit-lanes")?);
+        let repaved = paving::correct(&mut roads)?;
+        info!("{repaved} roads with a surface from aerial photos");
         let known = lanes::correct(&mut roads)?;
         lanes::fit(&mut roads, &pavement::load(data)?, &known, &osm);
+        let wide = shoulders::needed(&pack_roads(&roads))?;
+        lanes::widen(&mut roads, &wide);
         let platforms = busways::build(&mut roads, &stations(&feed));
         info!("{platforms} platforms beside center-running bus lanes");
         let road_nodes = roads
@@ -1293,8 +1349,10 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let (riders, text) = ridership::build(&feed.network)?;
     pack::save(&pack_dir.join("ridership.bin"), &riders)?;
     info!("ridership:\n{text}");
+    let mut packed = pack_roads(&roads);
+    packed.shoulders = shoulders::build(&packed)?;
     let (a, b) = rayon::join(
-        || pack::save(&pack_dir.join("roads.bin"), &pack_roads(&roads)),
+        || pack::save(&pack_dir.join("roads.bin"), &packed),
         || pack::save(&pack_dir.join("rails.bin"), &pack_rails(&rails)),
     );
     a?;
@@ -1311,6 +1369,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
                 rails: &rails,
                 feed: &feed,
                 served: &served,
+                shoulder_signs: &shoulders::signs(&packed),
                 mask: &mask,
                 partial: opt.bbox.is_some(),
             },

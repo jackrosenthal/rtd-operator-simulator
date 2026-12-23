@@ -17,6 +17,8 @@ pub struct Street {
     /// Whether the other direction runs in the same pavement as a road on the
     /// left, often past a center turn lane that belongs to neither road.
     pub shared: bool,
+    /// Whether anyone may leave a car, unlike on a ramp or in a roundabout.
+    pub parks: bool,
 }
 
 impl Street {
@@ -25,6 +27,7 @@ impl Street {
             class: a.class,
             fast: a.speed_limit > 17.0,
             shared: false,
+            parks: !a.link,
         }
     }
 
@@ -58,6 +61,7 @@ fn widths(k: LaneKind, curb: bool, class: RoadClass) -> (f64, f64, f64, f64) {
     match k {
         Drive | Bus | Express if class == RoadClass::Motorway => (3.65, 0.2, 3.2, 5.0),
         Drive | Bus | Express if class >= RoadClass::Residential => (3.2 + pan, 0.5, 2.3, 6.0),
+        Drive | Bus | Express if class == RoadClass::Tertiary => (3.4 + pan, 0.5, 2.7, 5.6),
         Drive | Bus | Express => (3.4 + pan, 0.35 + pan / 4.0, 2.7, 5.6),
         CenterTurn => (3.5, 0.4, 2.7, 5.0),
         Parking => (2.5, 0.45, 1.8, 3.6),
@@ -246,9 +250,10 @@ fn changed(from: &[LaneKind], to: &[LaneKind], street: Street) -> f64 {
             .filter(|k| !b.contains(k))
             .map(|k| match k {
                 LaneKind::Bike => bike,
+                LaneKind::Parking if !street.parks => 6.0,
                 LaneKind::Parking if street.fast || street.shared => 2.5,
                 LaneKind::Parking => 1.0,
-                LaneKind::Shoulder if !street.fast && !street.shared => 3.0,
+                LaneKind::Shoulder if !street.fast && !street.shared && street.parks => 3.0,
                 _ => 1.2,
             })
             .sum()
@@ -363,6 +368,20 @@ pub fn choose(
         v
     };
     let steps: &[i32] = if stripes.is_some() { &[0, 1, -1] } else { &[0] };
+    // Of the bus streets surveyed from photos, most this wide have a center
+    // turn lane, and few narrower ones do.
+    let travel = back.travel.len() + ahead.travel.len();
+    let pocket = lanes.iter().any(|l| l.turns == TURN_LEFT);
+    let roomy = !pocket && class <= RoadClass::Tertiary && width >= 12.0 + 2.25 * travel as f64;
+    // Without paint, both sides of a street look alike.
+    let even = stripes.is_none() && !one_way && back.side == ahead.side;
+    // Streets wide enough for a center lane seldom have parking off the map.
+    let parks = |left: &[LaneKind], right: &[LaneKind]| {
+        let new = |now: &[LaneKind], side: &[LaneKind]| {
+            side.contains(&LaneKind::Parking) && !now.contains(&LaneKind::Parking)
+        };
+        stripes.is_none() && (new(&back.side, left) || new(&ahead.side, right))
+    };
     let mut kept: Option<Layout> = None;
     let mut best: Option<Layout> = None;
     for a in steps {
@@ -378,7 +397,8 @@ pub fn choose(
                 continue;
             };
             for center in [had_center, !had_center] {
-                if center && one_way || center != had_center && stripes.is_none() {
+                let clear = stripes.is_some() || center && roomy;
+                if center && one_way || center != had_center && !clear {
                     continue;
                 }
                 for left in sides(&back.side) {
@@ -391,7 +411,13 @@ pub fn choose(
                         let edits = f64::from(a.abs() + b.abs()) * 2.0
                             + if center == had_center { 0.0 } else { 1.0 }
                             + changed(&back.side, &left, street)
-                            + changed(&ahead.side, &right, street);
+                            + changed(&ahead.side, &right, street)
+                            + if even && left != right { 1.5 } else { 0.0 }
+                            + if center && roomy && !had_center && parks(&left, &right) {
+                                5.0
+                            } else {
+                                0.0
+                            };
                         if best
                             .as_ref()
                             .is_some_and(|x| edits - 3.0 * marks.len() as f64 > x.cost)
@@ -463,6 +489,7 @@ mod tests {
             class,
             fast: false,
             shared: false,
+            parks: true,
         }
     }
 
@@ -496,6 +523,42 @@ mod tests {
         assert_eq!(travel, 4);
         let sum: f32 = best.lanes.iter().map(|l| l.width).sum();
         assert!((sum - 24.2).abs() < 0.01);
+    }
+
+    #[test]
+    fn wide_streets_have_a_center_turn_lane() {
+        // South Quebec Street, and a street without room for one.
+        let four = [false, false, true, true].map(|f| lane(LaneKind::Drive, f));
+        let best = |width| {
+            let best = choose(&four, width, street(RoadClass::Secondary), None);
+            kinds(&best.unwrap().0)
+        };
+        use LaneKind::*;
+        let quebec = [Shoulder, Drive, Drive, CenterTurn, Drive, Drive, Shoulder];
+        assert_eq!(best(23.7), quebec);
+        assert!(!best(18.0).contains(&CenterTurn));
+    }
+
+    #[test]
+    fn cars_park_on_both_sides() {
+        // North Sable Boulevard at 13th Avenue.
+        let two = [false, true].map(|f| lane(LaneKind::Drive, f));
+        let (best, _) = choose(&two, 15.1, street(RoadClass::Tertiary), None).unwrap();
+        use LaneKind::*;
+        assert_eq!(kinds(&best), [Parking, Drive, Drive, Parking]);
+    }
+
+    #[test]
+    fn nobody_parks_in_a_roundabout() {
+        let map = [lane(LaneKind::Drive, true)];
+        let round = Street {
+            parks: false,
+            ..street(RoadClass::Tertiary)
+        };
+        let around = choose(&map, 6.2, round, None).unwrap().0;
+        assert!(!kinds(&around).contains(&LaneKind::Parking));
+        let street = choose(&map, 6.2, street(RoadClass::Tertiary), None);
+        assert!(kinds(&street.unwrap().0).contains(&LaneKind::Parking));
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! `rtd_core::pack`.
 
 mod abutments;
+mod against;
 mod build;
 mod buildings;
 mod busways;
@@ -26,11 +27,13 @@ mod observations;
 mod osm;
 mod paths;
 mod pavement;
+mod paving;
 mod people;
 mod rails;
 mod ridership;
 mod roads;
 mod roofs;
+mod shoulders;
 mod sources;
 mod strands;
 mod survey;

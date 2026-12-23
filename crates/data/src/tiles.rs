@@ -49,6 +49,9 @@ pub struct Inputs<'a> {
     pub rails: &'a Rails,
     pub feed: &'a Feed,
     pub served: &'a [Option<Site>],
+    /// Feet of the signs that warn of buses on the shoulder, and the ways they
+    /// face.
+    pub shoulder_signs: &'a [(DVec2, DVec2)],
     pub mask: &'a Mask,
     /// Leave tiles outside the mask in place.
     pub partial: bool,

@@ -86,6 +86,15 @@ pub enum Inspect {
         #[arg(long, default_value_t = 60.0)]
         radius: f64,
     },
+    /// List the roads that bus paths take against traffic, busiest first.
+    Against,
+    /// List the freeways whose surface looks different in aerial photos.
+    Surfaces {
+        #[arg(long, value_enum, default_value = "naip")]
+        source: crate::imagery::Source,
+    },
+    /// List the shoulders that buses may use, with the ramps that cross them.
+    Shoulders,
     /// Compare the width of every road that buses use with DRCOG's pavement
     /// outlines, in a table with the worst first.
     Curbs {
@@ -238,6 +247,14 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
             }
             Ok(())
         }
+        Inspect::Against => crate::against::report(data),
+        Inspect::Surfaces { source } => {
+            let raw = std::fs::read(data.join("cache/graph.bin"))?;
+            let (roads, _): (crate::roads::Roads, crate::rails::Rails) =
+                postcard::from_bytes(&raw)?;
+            crate::paving::report(data, &roads, source)
+        }
+        Inspect::Shoulders => crate::shoulders::report(&pack::load(&data.join("pack/roads.bin"))?),
         Inspect::Curbs { out } => crate::curbs::report(data, &out),
         Inspect::Survey {
             source,

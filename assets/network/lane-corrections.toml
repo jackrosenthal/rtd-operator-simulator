@@ -414,3 +414,51 @@ to = [39.707400, -104.987580]
 lanes = "<bus 3.7 <drive 2.8 <drive 3.0 <drive 3.0 <parking 2.7 median 0.6 <bike 2.4"
 source = "Esri; the bikeway came after DRAPP"
 place = "South of Center Avenue"
+
+[[lanes]]
+street = "West Colfax Avenue"
+from = [39.740310, -105.034280]
+to = [39.740320, -105.032300]
+lanes = ">center 3.1 >drive 3.2 >drive 3.3 >shoulder 2.0"
+source = "DRAPP"
+place = "Eastbound past Irving Street: the map counts the westbound lanes too"
+
+[[lanes]]
+street = "Uptown Avenue"
+from = [39.901600, -105.082100]
+to = [39.901600, -105.081610]
+lanes = "<shoulder 1.8 <drive 3.2 <drive:left 3.2 >drive 3.1 >shoulder 11.4"
+source = "DRAPP"
+place = "Bridge over US 36, west half: the south side of the deck is unused"
+
+[[lanes]]
+street = "Uptown Avenue"
+from = [39.901600, -105.081570]
+to = [39.901610, -105.081230]
+lanes = "<shoulder 1.8 <drive 2.9 <shoulder 3.0 >drive 3.2 >shoulder 11.6"
+source = "DRAPP"
+place = "Bridge over US 36, east half"
+
+[[lanes]]
+street = "16th Street"
+from = [39.751200, -105.000050]
+to = [39.750590, -104.999240]
+lanes = "<drive 4.3 >drive 4.3"
+source = "DRAPP, NAIP, Esri; stops on both sides"
+place = "Wazee Street to Blake Street: the map has the eastbound half only"
+
+[[lanes]]
+street = "Clarkson Street"
+from = [39.746200, -104.977550]
+to = [39.746970, -104.977570]
+lanes = "<shoulder 2.2 <bus 2.9 >drive:left 3.2 >drive:through+right 4.6"
+source = "DRAPP"
+place = "19th Avenue to 20th Avenue: southbound bus lane against the one-way street"
+
+[[lanes]]
+street = "Parkway Drive"
+from = [39.805460, -104.931580]
+to = [39.806100, -104.930670]
+lanes = "<drive:through+right 4.9 <drive:left 3.3 <drive:left 4.0 >drive 4.2 >drive 4.2"
+source = "DRAPP, Esri"
+place = "East of Vasquez Boulevard: the map has the northeastbound half only"

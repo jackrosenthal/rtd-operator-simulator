@@ -321,6 +321,26 @@ impl Matcher {
         to: &[(Arc, f64, usize)],
         limit: f64,
     ) -> Option<(usize, Vec<DVec2>, usize)> {
+        let (start, arcs, end) = self.way(from, to, limit)?;
+        let mut line: Vec<DVec2> = Vec::new();
+        for a in arcs {
+            let mut p = self.edge(a).pts.clone();
+            if a & 1 == 1 {
+                p.reverse();
+            }
+            line.extend(p);
+        }
+        line.dedup();
+        Some((start, line, end))
+    }
+
+    /// The arcs in between for `link`.
+    fn way(
+        &self,
+        from: &[(Arc, f64, usize)],
+        to: &[(Arc, f64, usize)],
+        limit: f64,
+    ) -> Option<(usize, Vec<Arc>, usize)> {
         let most = from.iter().map(|f| f.1).fold(0.0, f64::max);
         let mut best: HashMap<Arc, (f64, Option<Arc>)> = HashMap::new();
         let mut heap = BinaryHeap::new();
@@ -366,16 +386,7 @@ impl Matcher {
         let first = arcs.pop()?;
         let start = from.iter().find(|f| f.0 == first)?.2;
         arcs.reverse();
-        let mut line: Vec<DVec2> = Vec::new();
-        for a in arcs {
-            let mut p = self.edge(a).pts.clone();
-            if a & 1 == 1 {
-                p.reverse();
-            }
-            line.extend(p);
-        }
-        line.dedup();
-        Some((start, line, end))
+        Some((start, arcs, end))
     }
 
     pub fn matches(&self, shape: &[DVec2]) -> Vec<Leg> {
@@ -501,7 +512,66 @@ impl Matcher {
         }
         legs.retain(|l| l.end > l.start + 0.01);
         self.cut_loops(&mut legs);
+        self.keep_right(&mut legs);
         legs
+    }
+
+    /// Leads short runs against traffic, where a shape cuts through the middle
+    /// of an intersection, over the legal way.
+    fn keep_right(&self, legs: &mut Vec<Leg>) {
+        /// Meters of a run against traffic, and of the legs to swap on each side.
+        const RUN: f64 = 45.0;
+        const AROUND: f64 = 60.0;
+        const WAY: f64 = 90.0;
+        let against = |l: &Leg| {
+            l.arc
+                .is_some_and(|a| self.edge(a).cost[a as usize & 1] >= 8.0)
+        };
+        let mut i = 0;
+        while i < legs.len() {
+            if !against(&legs[i]) {
+                i += 1;
+                continue;
+            }
+            let j = (i..legs.len())
+                .find(|&k| !against(&legs[k]))
+                .unwrap_or(legs.len());
+            let run: f64 = legs[i..j].iter().map(|l| l.end - l.start).sum();
+            let ends = |order: &mut dyn Iterator<Item = usize>| {
+                let mut skipped = 0.0;
+                let mut v = Vec::new();
+                for k in order {
+                    let Some(a) = legs[k].arc.filter(|_| !against(&legs[k])) else {
+                        break;
+                    };
+                    v.push((a, skipped, k));
+                    skipped += legs[k].end - legs[k].start;
+                    if skipped > AROUND {
+                        break;
+                    }
+                }
+                v
+            };
+            let from = ends(&mut (0..i).rev());
+            let to = ends(&mut (j..legs.len()));
+            let way = (run < RUN).then(|| self.way(&from, &to, WAY)).flatten();
+            let Some((a, arcs, b)) = way else {
+                i = j;
+                continue;
+            };
+            legs[a].end = self.edge(from[i - 1 - a].0).len();
+            legs[b].start = 0.0;
+            let mid: Vec<Leg> = arcs
+                .into_iter()
+                .map(|a| Leg {
+                    arc: Some(a),
+                    start: 0.0,
+                    end: self.edge(a).len(),
+                })
+                .collect();
+            i = a + mid.len() + 1;
+            legs.splice(a + 1..b, mid);
+        }
     }
 
     /// Drops loops within one intersection, where a shape cuts or overshoots the

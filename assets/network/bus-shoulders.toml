@@ -1,0 +1,27 @@
+# Shoulders on which RTD buses may drive, by direction, along the general lanes
+# from `from` to `to`.  `width` is the pavement right of the edge line, in
+# meters.
+#
+# Extent and width: CDOT widened both shoulders to 12 ft from Federal Boulevard
+# to 88th Street (Phase I) and on to Table Mesa Drive (Phase II), and buses may
+# use the outside shoulder between interchanges.
+#   https://www.codot.gov/programs/ctio/projects/us-36/us-36-phase-i
+#   https://www.codot.gov/programs/ctio/projects/us-36/us-36-phase-ii
+# In effect: Trailblazer, August 2025, page A40.  Operators must yield to
+# vehicles that enter or exit ramps.  Signs photographed in July and August
+# 2026 still stand.
+#   https://cdn.rtd-denver.com/image/upload/v1755792005/_Trailblazer_Aug25_SectionA_SectionA_part_1_nrdnrj.pdf
+# Assumed: a bus is back in the general lanes before each exit, since no public
+# source says how buses pass exits.
+
+[[stretch]]
+place = "US 36 westbound, Federal Boulevard to Table Mesa Drive"
+from = [39.83690, -105.02650]
+to = [39.98355, -105.22793]
+width = 3.66
+
+[[stretch]]
+place = "US 36 eastbound, Table Mesa Drive to Federal Boulevard"
+from = [39.98344, -105.22801]
+to = [39.83630, -105.02650]
+width = 3.66

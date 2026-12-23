@@ -19,7 +19,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::geo::TileId;
 
 /// Bump on any change to a packed type.
-pub const FORMAT_VERSION: u32 = 4;
+pub const FORMAT_VERSION: u32 = 5;
 const MAGIC: &[u8; 4] = b"RTDP";
 
 /// `$RTD_SIM_DATA`, `data` beside the program where a release bundles packs, or

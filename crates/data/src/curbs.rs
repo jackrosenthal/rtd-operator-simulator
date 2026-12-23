@@ -140,6 +140,9 @@ pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<
         .filter_map(|k| {
             let s = from + (to - from) * k as f64 / n as f64;
             let (p, d) = geom::point_at(way.pts, &cum, s);
+            if beneath(ways, index, i, p) {
+                return None;
+            }
             let (mut right, mut left) = curbs.across(p, d, island)?;
             // Other roads on the same pavement, e.g., past a painted median.
             let side = geom::left(d);
@@ -307,6 +310,231 @@ impl Survey {
     }
 }
 
+/// Meters left of the centerline where lanes for traffic begin and end.
+fn traffic_span(a: &RoadEdge) -> Option<(f64, f64)> {
+    let mut span: Option<(f64, f64)> = None;
+    let mut x = f64::from(a.width()) / 2.0;
+    for l in &a.lanes {
+        let next = x - f64::from(l.width);
+        if matches!(l.kind, LaneKind::Drive | LaneKind::Bus | LaneKind::Express) {
+            span = Some(span.map_or((next, x), |s| (next, s.1)));
+        }
+        x = next;
+    }
+    span
+}
+
+/// Whether road `i` has one lane for traffic, and an island on the left that
+/// parts traffic the other way, as on the way into a roundabout.
+pub fn parted(ways: &[Way], index: &SegIndex, i: usize) -> bool {
+    const REACH: f64 = 25.0;
+    let way = &ways[i];
+    let one_way = |a: &RoadEdge| a.lanes.iter().all(|l| l.forward);
+    let drives = way.attr.lanes.iter().filter(|l| l.kind == LaneKind::Drive);
+    if !one_way(way.attr) || drives.count() != 1 {
+        return false;
+    }
+    let cum = geom::cumulative(way.pts);
+    let (p, d) = geom::point_at(way.pts, &cum, cum[cum.len() - 1] / 2.0);
+    let q = p + geom::left(d) * REACH;
+    index
+        .locate(AABB::from_corners(p.min(q).to_array(), p.max(q).to_array()))
+        .any(|o| {
+            let other = &ways[o.id as usize].attr;
+            o.id as usize != i
+                && one_way(other)
+                && other.name == way.attr.name
+                && (o.b - o.a).normalize_or_zero().dot(d) < -0.7
+                && geom::seg_cross(p, q, o.a, o.b).is_some()
+        })
+}
+
+/// Whether `p` on road `i` lies under a bridge, whose pavement hides the road.
+fn beneath(ways: &[Way], index: &SegIndex, i: usize, p: DVec2) -> bool {
+    const REACH: f64 = 25.0;
+    index
+        .locate(AABB::from_corners(
+            (p - REACH).to_array(),
+            (p + REACH).to_array(),
+        ))
+        .any(|o| {
+            let other = &ways[o.id as usize].attr;
+            other.layer > ways[i].attr.layer
+                && geom::seg_dist(p, o.a, o.b).0 < f64::from(other.width()) / 2.0 + 3.0
+        })
+}
+
+/// Lanes for traffic on a road with shoulders, and the pavement around them,
+/// in meters left of the centerline.
+pub struct Verge {
+    pub lanes: (f64, f64),
+    pub right: f64,
+    pub left: f64,
+}
+
+/// Finds how far the shoulders of road `i` reach: to the edge of the pavement,
+/// or to the lanes of a road beside it.  Between two roads in one direction,
+/// the space belongs to the road on the left.
+pub fn verge(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Option<Verge> {
+    /// Widest gap that is only paint.
+    const PAINT: f64 = 2.5;
+    let way = &ways[i];
+    let (tr, tl) = traffic_span(way.attr)?;
+    let cum = geom::cumulative(way.pts);
+    let total = cum[cum.len() - 1];
+    let n = (total / STEP).ceil().max(1.0) as usize;
+    let (mut rights, mut lefts) = (vec![], vec![]);
+    for k in 0..n {
+        let (p, d) = geom::point_at(way.pts, &cum, total * (k as f64 + 0.5) / n as f64);
+        let Some((mut right, mut left)) = curbs.across(p, d, 0.3) else {
+            continue;
+        };
+        if beneath(ways, index, i, p) {
+            continue;
+        }
+        let side = geom::left(d);
+        let (a, b) = (p + side * right, p + side * left);
+        let start = right;
+        let (lo, hi) = (a.min(b), a.max(b));
+        let mut crossed = false;
+        for o in index.locate(AABB::from_corners(lo.to_array(), hi.to_array())) {
+            let other = &ways[o.id as usize].attr;
+            if o.id as usize == i || other.layer != way.attr.layer {
+                continue;
+            }
+            let Some((t, _)) = geom::seg_cross(a, b, o.a, o.b) else {
+                continue;
+            };
+            let along = (o.b - o.a).normalize_or_zero().dot(d);
+            let Some((from, to)) = traffic_span(other) else {
+                continue;
+            };
+            if along.abs() < 0.9 {
+                crossed = true;
+                break;
+            }
+            let at = (b - a).length() * t + start;
+            if at.abs() < 0.5 {
+                continue;
+            }
+            let (from, to) = if along > 0.0 {
+                (from, to)
+            } else {
+                (-to, -from)
+            };
+            let same = along > 0.0;
+            if at > 0.0 {
+                let gap = at + from - tl;
+                left = left.min(if same && gap < PAINT {
+                    tl
+                } else {
+                    tl + gap / 2.0
+                });
+            } else {
+                let gap = tr - (at + to);
+                right = right.max(if same && gap < PAINT {
+                    tr - gap.max(0.0)
+                } else {
+                    tr - gap / 2.0
+                });
+            }
+        }
+        if !crossed {
+            rights.push(right);
+            lefts.push(left);
+        }
+    }
+    if lefts.len() < 2 || lefts.len() * 5 < n * 2 {
+        return None;
+    }
+    let middle = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    Some(Verge {
+        lanes: (tr, tl),
+        right: middle(&mut rights),
+        left: middle(&mut lefts),
+    })
+}
+
+/// A place on a road, the direction there, and the roads whose lanes for
+/// traffic overlap, with whether both run one way against each other.
+type Overlap = (DVec2, DVec2, Vec<(u32, bool)>);
+
+/// Overlaps every few meters along road `i`.
+fn overlaps(ways: &[Way], index: &SegIndex, i: usize) -> Vec<Overlap> {
+    let way = &ways[i];
+    let Some((right, left)) = traffic_span(way.attr) else {
+        return vec![];
+    };
+    let cum = geom::cumulative(way.pts);
+    let total = cum[cum.len() - 1];
+    let n = (total / STEP).ceil().max(1.0) as usize;
+    let one_way = |a: &RoadEdge| a.lanes.iter().all(|l| l.forward);
+    let beside = 12.0;
+    (0..n)
+        .map(|k| {
+            let s = total * (k as f64 + 0.5) / n as f64;
+            let (p, d) = geom::point_at(way.pts, &cum, s);
+            let side = geom::left(d);
+            let (a, b) = (p + side * (right - beside), p + side * (left + beside));
+            let (lo, hi) = (a.min(b), a.max(b));
+            let hits = index
+                .locate(AABB::from_corners(lo.to_array(), hi.to_array()))
+                .filter_map(|o| {
+                    let other = &ways[o.id as usize].attr;
+                    if o.id as usize == i || other.layer != way.attr.layer {
+                        return None;
+                    }
+                    let along = (o.b - o.a).normalize_or_zero().dot(d);
+                    let (t, _) = geom::seg_cross(a, b, o.a, o.b)?;
+                    let (from, to) = traffic_span(other).filter(|_| along.abs() > 0.97)?;
+                    let (from, to) = if along > 0.0 {
+                        (from, to)
+                    } else {
+                        (-to, -from)
+                    };
+                    let at = right - beside + (left - right + 2.0 * beside) * t;
+                    let against = along < 0.0 && one_way(way.attr) && one_way(other);
+                    (left.min(at + to) - right.max(at + from) > 0.5).then_some((o.id, against))
+                })
+                .collect();
+            (p, d, hits)
+        })
+        .collect()
+}
+
+/// Meters of a road which overlap a road beside it, and those roads.
+pub fn overlap(ways: &[Way], index: &SegIndex, i: usize) -> (f64, Vec<u32>) {
+    let all = overlaps(ways, index, i);
+    let each = geom::length(ways[i].pts) / all.len().max(1) as f64;
+    let n = all.iter().filter(|x| !x.2.is_empty()).count();
+    let others = all.into_iter().flat_map(|x| x.2).map(|h| h.0).collect();
+    (n as f64 * each, others)
+}
+
+/// Meters of a road which overlap a road beside it, meters where that road
+/// runs the other way, and meters whose lanes for traffic leave the pavement.
+fn astray(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> [f64; 3] {
+    let attr = ways[i].attr;
+    let islands = attr.lanes.iter().any(|l| l.kind == LaneKind::Median);
+    let island = if islands { ISLAND } else { 0.3 };
+    let all = overlaps(ways, index, i);
+    let each = geom::length(ways[i].pts) / all.len().max(1) as f64;
+    let leaves = |p: DVec2, d: DVec2| {
+        let (right, left) = traffic_span(attr).filter(|_| !beneath(ways, index, i, p))?;
+        let c = curbs.across(p, d, island)?;
+        Some(right < c.0 - 0.5 || left > c.1 + 0.5)
+    };
+    let count = |f: &dyn Fn(&Overlap) -> bool| all.iter().filter(|x| f(x)).count() as f64 * each;
+    [
+        count(&|x| !x.2.is_empty()),
+        count(&|x| x.2.iter().any(|h| h.1)),
+        count(&|x| leaves(x.0, x.1) == Some(true)),
+    ]
+}
+
 /// Writes every road under a bus path, with the width that the pack gives and
 /// the width that DRCOG traced, worst first.
 pub fn report(data: &Path, out: &Path) -> Result<()> {
@@ -346,7 +574,7 @@ pub fn report(data: &Path, out: &Path) -> Result<()> {
         .collect();
     rows.sort_by(|a, b| b.0.total_cmp(&a.0));
     let mut text = String::from(
-        "edge\tlat\tlon\tmeters\ttrips\troutes\tclass\tname\twidth\ttraced\tleft\tright\tshared\tsamples\tlanes\n",
+        "edge\tlat\tlon\tmeters\ttrips\troutes\tclass\tname\twidth\ttraced\tleft\tright\tshared\tsamples\toverlap\tagainst\toff\tlanes\n",
     );
     for (_, i, s, n) in rows {
         let e = &graph.edges[i];
@@ -368,9 +596,10 @@ pub fn report(data: &Path, out: &Path) -> Result<()> {
                 u8::from(s.shared)
             )
         });
+        let [over, against, bare] = astray(&curbs, &ways, &index, i);
         writeln!(
             text,
-            "{i}\t{lat:.5}\t{lon:.5}\t{total:.0}\t{}\t{routes}\t{:?}{}\t{}\t{:.1}\t{measured}\t{n}\t{}",
+            "{i}\t{lat:.5}\t{lon:.5}\t{total:.0}\t{}\t{routes}\t{:?}{}\t{}\t{:.1}\t{measured}\t{n}\t{over:.0}\t{against:.0}\t{bare:.0}\t{}",
             traffic[i].values().sum::<u32>(),
             e.class,
             if e.link { "+" } else { "" },

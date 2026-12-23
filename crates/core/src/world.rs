@@ -17,6 +17,8 @@ pub struct RoadGraph {
     pub junctions: Vec<Junction>,
     /// Sorted.
     pub bans: Vec<TurnBan>,
+    /// Shoulders on which buses may drive.
+    pub shoulders: Vec<Shoulder>,
 }
 
 /// A turn which signs forbid.
@@ -37,6 +39,40 @@ impl RoadGraph {
             .get(i)
             .is_some_and(|b| (b.from, b.via, b.to) == key && !(bus && b.buses_exempt))
     }
+}
+
+/// One stretch in one direction, from the first place where a bus may leave
+/// the general lanes to the last place where the bus must be back.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Shoulder {
+    /// Center of the bus's path in the direction of travel, on the finished
+    /// road surface: along the shoulder, and through each gore and across each
+    /// ramp's lane to the shoulder beyond.
+    pub points: Vec<[f32; 3]>,
+    /// Usable pavement around the path, in meters.
+    pub width: f32,
+    /// The freeway's edges beside the path, in order, with the meters along
+    /// `points` where each begins.
+    pub beside: Vec<(EdgeIx, f32)>,
+    /// Where the path crosses a ramp's lane, in order.
+    pub ramps: Vec<ShoulderRamp>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct ShoulderRamp {
+    /// The ramp's edge, or the edge whose outer lane the ramp becomes.
+    pub edge: EdgeIx,
+    /// Whether traffic enters the freeway here, instead of leaving.  Drivers
+    /// usually give way, but a bus must yield when one does not (Trailblazer,
+    /// August 2025, page A40).
+    pub enters: bool,
+    /// Meters along `points` where a bus's side first and last reaches into
+    /// the ramp's lane.
+    pub start: f32,
+    pub end: f32,
+    /// The same conflict in meters along `edge`, from its `from` node.
+    pub edge_start: f32,
+    pub edge_end: f32,
 }
 
 /// One intersection as a driver sees it.  A crossing of two divided roads has

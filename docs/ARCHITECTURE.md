@@ -182,12 +182,27 @@ OpenStreetMap gives the lanes, and three later sources correct them, in order:
    the street, both ends, the photos, and the place.
 3. DRCOG's pavement outlines: `lanes::fit` widens or narrows the lanes to fill
    the pavement, and moves the centerline to the middle.  Where the lanes do
-   not fit, parking or a shoulder comes or goes.
+   not fit, parking or a shoulder comes or goes.  On freeways where only paint
+   parts the roads, e.g., the express lanes of US 36, the lanes stay where the
+   map has them, and the shoulders reach the edges of the pavement.  Where the
+   fit would push roads into each other, both keep the map's lanes.  Wide
+   streets without a center turn lane on the map gain one.
+
+`RoadGraph::shoulders` holds the shoulders on which buses may drive, traced
+from `assets/network/bus-shoulders.toml`: the bus's path through each gore, and
+the places where the path crosses the lane of an on-ramp.  A path ends before
+each exit, and the next begins beyond.  To list them, run
+`rtd-data inspect shoulders`.
 
 To correct a street, look at `rtd-data imagery --overlay lanes`, and add an
 entry.  An entry for a street which the map does not have prints a warning
-during the build.  To compare the packed widths with the outlines, run
-`rtd-data inspect curbs`.
+during the build.  To compare the packed widths with the outlines, and to list
+lanes which overlap or leave the pavement, run `rtd-data inspect curbs`.  To
+list the places where bus paths run against traffic, run
+`rtd-data inspect against`.
+
+`assets/network/freeway-surfaces.tsv` corrects concrete and asphalt on freeways
+and highways.  To measure the surfaces again, run `rtd-data inspect surfaces`.
 
 ## Scenery
 
