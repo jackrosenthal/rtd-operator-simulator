@@ -307,10 +307,333 @@ Each line was built at once, so stations on one line share parts.
 - Highway approaches have green guide signs, "RTD Park-n-Ride NEXT RIGHT", with the
   red bus symbol.
 
+## Bus stops
+
+[bus-stops], and project photos where noted.
+
+### Stop signs
+
+Two generations stand side by side.  RTD's site has no announcement of a third.
+
+- **"The Ride":** a tall maroon panel with rounded corners on a white backing.  "The
+  Ride" reads up the panel, beside a white front view of a bus.  Below come
+  light-blue route stickers and a vertical black strip with the stop number.  Two
+  steel bands hold the sign on a galvanized round post with a black cap.  Project
+  photos 221 and 222, 2026-04-24; 250, 2026-06-29; and 296, 2026-10-06
+- **"MY STOP":** maroon lettering on white.  "MY" and the number in a white box sit
+  above "STOP" reading down, with the logo, phone number, and web address at the
+  bottom.  Project photos 247, 2026-06-23, and 251, 2026-06-29
+- Other mounts: a perforated square post shared with a fluorescent crossing sign
+  (project photo 210, 2026-02-28), and a post with a green street sign above (280,
+  2026-09-19).
+- Flyer stops add a black route list and a light-blue shelter.  Project photo 189,
+  2025-08-11
+- Standard: panel bottom 7 ft above the ground, post 3 ft from the gutter line, one
+  sticker per route, and a directory at stops with six or more routes (Bus
+  guidelines, p. 127-129).
+
+### Shelters and furniture
+
+| Kind | Look | Source |
+|---|---|---|
+| Standard shelter | Fir green (RAL 6009) frame, glass above, perforated steel below, on a 6 in pad | Bus guidelines, p. 91-95 |
+| Advertising shelter | Black or dark green box with a lit poster end, often beside plastic newspaper boxes | [colfax-east] |
+| Route 15L, 2021 | Silver frame, clear roof, screens of small white cubes, and a gray poster column under a blue cap with red and white bands | [bus-stops] |
+| LYNX | White arch station, below | [colfax-east] |
+
+- Benches, racks, and cans follow the shelter color.  Mountain stops use
+  bear-proof cans.
+- RTD's 2024-2026 survey covered 7,276 signs.  43% of stops have a seat, 24% a trash
+  can, 17% a shelter, and 36% light, and 36% are accessible (meeting 3955,
+  2026-06-23).  Most stops should therefore be a sign on a post in grass, gravel, or
+  a narrow walk.
+- Survey photos show a leaning post among weeds and worn dirt at the door position
+  (same packet).
+- New boarding pads are bright broom-finished concrete beside older gray walks.
+
+## Signals, signs, and lamps
+
+### By city
+
+| Place | Signal heads | Poles | Street signs |
+|---|---|---|---|
+| Denver | Black | Black or dark green mast arms; brown or silver ones remain | Green, white upper- and lowercase name, small block number |
+| Boulder | Yellow, with black back plates | Black mast arms | Blue, small block number; green on the university side of Broadway |
+| Table Mesa Dr, Boulder | Yellow | Dark arms, gray lamp posts | Blue |
+| Lakewood | No close photo | Silver lamps and wooden poles on Colfax | No close photo |
+| Nederland | No signal seen; roundabout with chevrons | Green lamp posts and wooden utility poles | Green |
+
+Sources: [downtown-streets, colfax-east, colfax-west, boulder-streets,
+boulder-broadway, boulder-canyon].  Older Denver corners still had yellow heads in
+2009-2011, so a few may survive.  **I**
+
+- Mast arms on Denver's 2025 plans run 30-55 ft, with back plates, street signs on
+  the arm, and a lamp on top of the pole ([RISE plans][rise]).
+- Downtown Denver poles sit in fluted cast bases.  Two black pedestrian signals
+  often share the pole, with white LED walk symbols.
+- "TURNS ON RED MUST YIELD TO PEDESTRIANS" and "ONE WAY" plates hang on the arms.
+  [downtown-streets]
+
+### Lamps
+
+Denver's [small-cell guide][smallcell] (2019, p. 9-12, corrected in 2020) lists pole
+finishes, which match nearby street lamps:
+
+| Finish | Where |
+|---|---|
+| Federal Green, RAL 6012 | Residential neighborhoods, by default |
+| Light gray, RAL 7047 | New or rebuilt corridors with galvanized or gray lamps, and on wooden poles |
+| Black, RAL 9017; dark gray, RAL 7039 | Allowed elsewhere |
+| Dark metallic gray | Cherry Creek North |
+
+- Arterials use one curved arm with a flat LED head.  Cobra heads on wooden poles
+  remain along Federal, frontage roads, and industrial streets.
+- Lower Downtown: black twin teardrop lamps.  Civic Center: black posts with two or
+  five white globes.  Pearl Street: four-globe black posts, some on stone bases.
+- Color at night (2025-12): mostly white LED, with warm globes in parks.  Photos from
+  2010-2012 show orange sodium light.  [seasons-light]
+
+### Highway signs
+
+- Overhead signs hang on thick gray tubes which curve down to the ground at each
+  end.  Older spans are flat trusses.  [interstates]
+- Express lanes: a yellow "TOLL" strip above a green panel.  Exit-only panels are
+  yellow, faded toward orange on older signs.
+- State route markers show the Colorado flag above a black number on white.  Colfax
+  poles stack Business Loop 70 in green, US 40, and US 287.
+- Airport terminal signs are blue.  Boulder County distance signs are green on one
+  steel post.
+
+### Lanes, medians, and crossings
+
+- **Red lanes on Colfax:** two short red panels, "BUS" and then "ONLY", in white
+  words, at intersections and stations.  The rest of the lane is plain black asphalt
+  (2026-10).  [colfax-east]
+- **Green:** crossing squares between white bars, dashed merge areas, and symbol
+  panels.  The paint wears to gray in wheel tracks.  [boulder-streets, colfax-east]
+- **Crosswalks:** white bars on most main streets; two brick or red-concrete bands on
+  Broadway and Canyon in Boulder.
+- **Ramps:** brick-red bumps in Denver, set in pale concrete.
+- **Medians:** brick edges with shrubs and yellow flexible posts in Boulder; plain
+  concrete noses with a yellow and black striped marker in Denver.
+- **Midblock crossings:** fluorescent signs, a flashing bar, and a solar panel.
+  Project photo 204, 2026-02-17
+- Tags and stickers cover sign backs, signal cabinets, and keep-right signs on
+  Colfax.
+
+## Streets by corridor
+
+### East Colfax
+
+[colfax-east]
+
+- One- and two-story brick or stucco shops stand at the walk, with gas stations,
+  motels, and parking lots between.  Three- to six-story brick apartments fill the
+  corners near Cheesman Park.
+- Recurring forms: tan brick with red tile roofs, terra-cotta banks, a zigzag-roofed
+  diner, neon motel signs, and billboards on roofs.
+- Old asphalt is gray, patched, and tar-sealed.  Blocks rebuilt for LYNX have
+  near-black asphalt with crisp white lines and pale curbs.
+- Farther east, in Aurora, the street widens, and lots, tire shops, and closed
+  stores stand behind chain-link.  A white arch carries the R Line station over
+  Colfax by I-225 (2017).
+
+**LYNX stations** opened on 2026-09-27 between Broadway and Colorado Blvd.
+
+- Two bus lanes run in the middle, divided by a double yellow line.  Each platform
+  stands to the right of a bus lane, between bus and car traffic.
+- A tall white tube arch crosses the platform.  A tilted roof hangs below, with
+  patterned glass in orange, red, and other colors by station.
+- The car side has a gray concrete wall with horizontal grooves, a white pipe rail
+  on top, and glass screens.
+- Platform: pale concrete, a brick-red bumpy strip, orange benches, a dark help
+  column with a blue light, and a stainless cabinet at one end.
+- Sign: a tilted gray panel on a white pole with a blue leaping lynx, "LYNX" with
+  an orange "X", the cross street, and a small RTD tile.
+- Ends carry a white keep-right sign over a striped marker.  Walls had graffiti
+  within weeks.
+
+### West Colfax
+
+[colfax-west]
+
+- Near downtown the road runs on a viaduct toward the stadium, with mountains ahead.
+  Past Federal come used-car lots with pennants, small motels, and new white and
+  gray apartments.
+- Denver's district signs are white with a "W".
+- Lakewood's part has five to six lanes, silver curved lamps, wooden poles, gravel or
+  juniper beds, and shops behind lots.
+- Landmarks of the 1950s: giant neon signs, a stainless diner, angled service
+  station roofs.  The landmarks track covers each one.
+
+### Broadway and Federal, Denver
+
+- **Broadway:** brick shop rows at the walk, one-way traffic near downtown, and gray
+  concrete medical blocks by 7th Ave.  [downtown-streets]
+- **Federal:** few photos.  Gas stations and strip malls behind lots, wooden poles
+  with many wires, faded crosswalk bars, and brown signal poles (about 2012).
+  CDOT gives six lanes in some parts and four in others ([survey][fedsurvey]), with
+  final design for bus lanes from 2026 and construction from late 2027
+  ([CDOT][fedbrt]).  Keep Federal without bus lanes for now.
+
+### Colorado Boulevard
+
+[colorado-boulevard]
+
+- Six lanes of gray, patched asphalt, partly concrete, with a wide pale walk on the
+  curb or behind a strip of lawn.
+- Glendale and Cherry Creek have glass towers in gold and teal, big-box stores,
+  hotels, and tall lit signs.  North of 6th Ave come lawns, elms, and brick houses.
+- Black signal arms, silver state-route posts, and billboards on single posts.
+
+### Downtown and 16th Street
+
+[downtown-16th, downtown-streets]
+
+- Construction finished on 2025-10-04, and FreeRide buses run the full length again
+  ([RTD][freeride]).  Treat photos before 2022 as outdated for paving, trees, and
+  lane layout.
+- Paving is granite in two grays, laid as stepped diamonds.  The buses share the
+  same surface, now in the middle of each block, with a flush edge.
+- Furniture: black box planters and ribbed dark tubs, wood benches, yellow, orange,
+  and turquoise chairs, and dark slatted shade frames.  The three-post lamps with
+  clear globes returned.
+- Trees are young, in round white-edged grates, so shade is thin.
+- 17th and 18th are canyons of stone and glass.  Lower Downtown has red brick
+  warehouses of two to six floors, sandstone bases, awnings, and docks.
+- Steam rises from manholes in cold weather.  Side streets are asphalt, with
+  concrete at bus lanes and worn crossings.
+- Capitol Hill and Uptown: red brick mansions, tan apartment blocks, and big street
+  trees over a lawn strip.  [denver-streets]
+
+### Boulder
+
+[boulder-broadway, boulder-streets]
+
+- **Broadway:** four lanes of gray concrete or asphalt, brick-edged walks, planted
+  medians, and pink sandstone at the campus underpass.  In rain the road turns
+  glossy and mirrors headlights.
+- **Canyon Blvd:** pale concrete, broad planted medians with brick edges, and four-
+  story brick and tan blocks.
+- **Table Mesa Dr and Foothills Pkwy:** wide lanes, black crack seals, low offices,
+  spruces, and the Flatirons at the end of each westbound view.
+- **Pearl Street:** red herringbone brick, honey locusts, black hoop fences, slatted
+  wood benches, and two- to three-story brick fronts.
+- County roads: narrow shoulders, buff grass, barbed wire, and orange cottonwoods in
+  mid-November.  Project photo 299, 2026-11-15
+
+### US 36
+
+[us36-highway]
+
+- Pale jointed concrete, with black borders beside the white dashes.  The express
+  lane runs on the left behind a double white line.
+- Curved gray toll gantries, silver lamps, tan patterned sound walls, W-beam rail,
+  and buff hills.
+- From Davidson Mesa westbound, the Flatirons and the snowy Divide open up at once.
+
+### Peña Boulevard and I-70
+
+[pena-boulevard, interstates]
+
+- Three lanes each way of pale, tan-stained concrete without curbs, through bare
+  rolling prairie with red-brown soil and snow fence.
+- High-mast lamps stand far apart.  The airport's roof stays hidden behind low hills
+  until near the terminal.
+- I-25 near 6th Ave: brown walls with folded triangles, concrete barriers, and dark
+  wet joints in rain (2025-10).
+
+### Boulder Canyon, Nederland, and Eldora
+
+[boulder-canyon]; drive of October 2025, others from 2015.
+
+- Two lanes of smooth dark asphalt, repaved in 2020 ([CDOT][canyon]).  Double yellow
+  center, wide white edge lines, and shoulders of about 1-4 ft (**I**), then gravel.
+- Rock cuts are tan, pink, and gray granite, close to the lane and partly under wire
+  net.  The creek runs beside or below the road, white in May.
+- W-beam rail, some concrete barrier, green delineator posts, and small yellow
+  chevrons.  One tunnel has a plain concrete arch and lamps.
+- Ponderosa and spruce on slopes; willows and cottonwoods at the creek, gold in
+  October.
+- **Nederland:** a roundabout beside an arched stone garage, a brown wood visitor
+  center, and one- to two-story wood shops in blue, green, dark red, and turquoise.
+  Sidewalks end in gravel.  String lights show at dusk.  The town sign gives 8,236
+  ft.
+- **Eldora:** dirt streets and log cabins in town.  The ski area has brown wood
+  lodges and a dirt lot which turns to mud and slush.
+- In winter the upper road can be packed white from bank to bank, with black spruce
+  on both sides.  [snow-winter]
+
+## Garages and yards
+
+[divisions-yards].  Only public views and published photos; layouts are left out.
+
+- **Platte:** tan masonry, a row of arched dark door openings with yellow posts, a
+  pale concrete yard, wooden poles, and chain-link along the street.
+- **East Metro:** 1980, by Rogers-Nagel-Langhart, in ribbed prefabricated concrete
+  ([SAH][sah]).  Inside: ribbed gray walls, floor gratings, and white strip lamps.
+- **District Shops:** tan block with a brick-red band at the wash bay.
+- **A published aerial** without a place name shows a low, flat-roofed tan building
+  with a tan yard, staff parking, and downtown behind.
+- **Light rail shop:** white columns, maroon railings and mezzanine edge, yellow
+  floor lines, lit pits, and warm high-bay lamps.  Project photos 264, 265, 267, and
+  274, 2026-08-08.  The yard has coarse gray-brown ballast.  Project photos 254 and
+  255, 2026-08-08
+
+## Seasons, sky, and snow
+
+### Ground and trees
+
+| Time | Grass | Trees |
+|---|---|---|
+| December to March | Straw to gray-tan; lawns dull olive | Bare; oaks hold brown leaves; dark spruce and pine |
+| April to May | Straw with green below, then bright green | New yellow-green leaves |
+| June to August | Prairie turns gold by July; watered lawns stay green; wild sunflowers in August | Full, dusty green |
+| September to October | Buff and rust | Cottonwoods and locusts go gold, maples red |
+| November | Buff | Late orange cottonwoods, then bare |
+
+Sources: [seasons-light, snow-winter] and project photos 207, 2026-02-21; 221,
+2026-04-24; and 232, 2026-05-22.  Lawn color in winter is **I**.
+
+### Sky and mountains
+
+- The range fills the west: a dark near ridge, then paler blue layers, and white
+  peaks from fall to early summer.  Haze flattens the layers in summer.  Smoke turns
+  the sky orange (2022-09).
+- From the east side, downtown towers stand in front of the range.  From Boulder,
+  the Flatirons are pink-brown slabs with dark pines.
+- **Dawn:** pink and orange light on the Flatirons while streets stay blue.  Project
+  photo 296, 2026-10-06
+- **Midday:** deep blue sky and hard, short shadows.
+- **Sunset:** the sun drops behind the mountains early, so streets lose direct light
+  while the clouds still glow.  Project photos 247, 2026-06-23; 250, 2026-06-29; and
+  281 to 283, 2026-09-21
+- **Wave clouds:** long, smooth bands above the range in winter, with a clear gap
+  over the peaks.
+- **Summer storms:** white towers with flat tops build by afternoon, mostly east of
+  the city by evening.  Bases are slate blue, with gray rain curtains, low sun
+  beneath, rainbows, and lightning after dark.
+
+### Snow on streets
+
+- **During a storm:** gray-white air, no visible lane lines, two dark tire tracks per
+  lane, and wet snow stuck to signs, coupler, and roof.  Denver's plows were lime
+  green in 2006.
+- **Next day:** wet black lanes, brown sandy slush along the curb and between tracks,
+  and white lawns.
+- **After a week:** gray, pitted heaps at corners and in lots, ice in shaded gutters
+  and bike lanes, and dry pale streets with salt or sand film (**I**).
+- Snow sits on every twig after calm storms, and melts off south-facing walls and
+  lawns first.
+- Plowed piles stand in planters and medians on Pearl Street and in park-n-rides.
+
 ## Photos which mislead
 
 | Photo content | Status |
 |---|---|
+| 16th Street before 2025 | Repaved, replanted, and lanes moved |
+| East Colfax without center stations | Rebuilt from Broadway to Colorado Blvd by September 2026 |
+| I-70 viaduct at 46th Ave and York St | Removed |
 | Civic Center before December 2017 | Rebuilt |
 | Union Station light rail arch, Ice House curve | Removed in 2011 |
 | Auraria West before 2013 | Moved |
@@ -324,3 +647,10 @@ Each line was built at once, so stations on one line share parts.
 [5280civic]: https://5280.com/rtds-civic-center-station-set-re-open-sunday
 [dbs]: https://bouldercolorado.gov/projects/downtown-boulder-station-improvements-project
 [dbsopen]: https://www.rtd-denver.com/community/news/rtd-s-downtown-boulder-station-to-reopen-feb-19
+[rise]: https://www.denvergov.org/media/denverapps/planreview/2025-CIP-0000202%20-%20RISE%20New%20Signals%20Project/2025-11-05%20RISE%20Signals%20South%2090pct%20Plans.pdf
+[smallcell]: https://www.denvergov.org/files/assets/public/v/1/doti/documents/standards/pwes-016.1-small_cell_infrastructure_design_guidelines.pdf
+[fedsurvey]: https://codot.gov/projects/studies/denvermetrobrt/federal-brt-survey
+[fedbrt]: https://www.codot.gov/projects/studies/denvermetrobrt/federalbrt
+[freeride]: https://www.rtd-denver.com/community/news/rtd-freeride-to-resume-full-service-today-on-16th-street-from-union-station-to-civic-center
+[canyon]: https://www.codot.gov/news/2020/november-2020/paving-complete-in-boulder-canyon
+[sah]: https://sah-archipedia.org/node/8035
