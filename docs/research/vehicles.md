@@ -24,6 +24,9 @@ come from search summaries of the page.
 RTD board documents are cited by meeting number, date, and packet page, from the
 local scrape in `~/.local/share/rtd-sim/sources/board-meetings`.
 
+[visual-vehicles.md](visual-vehicles.md) describes each vehicle's appearance, part by
+part, from the reference images.
+
 ## Fleet
 
 | Id | Fleet numbers | Built | In service | Work |
@@ -492,6 +495,8 @@ Rows face each other in pairs.  The whole car seats 56 in this drawing.  **C**
   gold stripes.  Maroon end panels, dark speckled floor, two continuous light
   strips, poster panels above the windows, and gray walls.  **C** [data
   sheet photo][sd160]
+- Since November 2023, light blue speckled vinyl has been replacing the striped
+  fabric.  **C** [RTD][lrv-seats]
 
 ### Performance
 
@@ -683,7 +688,8 @@ and SD-160s generally do not run in the same train.  **C** [roster][gdt-160]
 The cab fills only the right front corner of the car.  Folding passenger seats
 face forward on the left.  The cab door has a panic bar.  **C** for SEPTA's cars
 [BLET][blet], **I** for RTD's.  RTD's cars run under positive train control.
-No photo or manual of the console was found.  Use this arrangement.  **A**
+No manual of the console was found, and one [photo][rp-cab] shows the cab of 4003 in
+2014.  Use this arrangement.  **A**
 
 ```text
         windshield (right half of the car front)
@@ -872,8 +878,8 @@ along the whole side.  **C**  Whether 6217-6221 repeat the mural was not found.
 
 ## Not found
 
-- An RTD manual or cab photo for any bus series, the SD-100, or the
-  Silverliner V
+- An RTD manual or cab photo for any bus series or the SD-100.  One [photo][rp-cab] of
+  a Silverliner V cab exists, under terms that bar copying
 - A photo of the current SKIP or DASH buses
 - Measured acceleration and braking for any bus.  The federal bus test reports
   exist, but the download service failed.
@@ -926,6 +932,8 @@ signs, screens, and fare equipment.
 [sd160-2007b]: https://commons.wikimedia.org/wiki/File:30th-Downing-2007-06.jpg
 [lrv-55]: https://www.railwaygazette.com/news/denver-places-184m-order/32775.article
 [lrv-29]: https://www.railwaygazette.com/denver-orders-siemens-lrvs/41496.article
+[lrv-seats]: https://www.rtd-denver.com/community/news/2023/a-new-era-of-comfort-new-light-rail-seat-covers-being-installed
+[rp-cab]: https://www.railpictures.net/photo/509839/
 [lrv-access]: https://rtd-denver.com/how-to-ride/accessibility/accessible-light-rail-vehicles
 [lrt]: https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf
 [sim]: https://www.rtd-denver.com/community/news/2024/more-than-a-game-light-rail-simulator-provides-opportunities-for-operators-to-hone-skills

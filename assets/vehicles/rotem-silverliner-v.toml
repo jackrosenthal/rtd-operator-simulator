@@ -3,7 +3,8 @@
 # Capacity 170 and 620 hp per car: https://rtd-denver.com/reports-and-policies/facts-figures/commuter-rail-vehicle (confirmed)
 # One car of a married pair.  Odd cars are A cars, without a pantograph; even cars are B cars, with one.
 # Each car has a cab at one end only.
-# Truck centers, truck wheelbase, wheel size, door positions: assumed from similar 85-foot cars
+# Wheel size: assumed from similar 85-foot cars
+# Truck and door positions: scaled from a broadside photo of 4031 and the elevation in the 2025 Ad Installation Guide, within 0.2 m (inferred)
 # Boarding is level with the 1.3 m platform.
 id = "rotem-silverliner-v"
 name = "Hyundai Rotem Silverliner V"
@@ -55,25 +56,25 @@ driven = true
 dual = false
 
 [[doors]]
-offset = 7.4
+offset = 7.8
 width = 1.27
 right_side = true
 kind = "slide"
 
 [[doors]]
-offset = 7.4
+offset = 7.8
 width = 1.27
 right_side = false
 kind = "slide"
 
 [[doors]]
-offset = 18.55
+offset = 18.15
 width = 1.27
 right_side = true
 kind = "slide"
 
 [[doors]]
-offset = 18.55
+offset = 18.15
 width = 1.27
 right_side = false
 kind = "slide"
