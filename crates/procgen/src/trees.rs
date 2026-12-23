@@ -9,7 +9,7 @@ use rtd_render::{
     Image, Lod, Material, MaterialId, MeshData, MeshHandle, Shading, Surface, Uploader,
 };
 
-use crate::kit::{Builder, Color, Rng, Skin, WHITE, mix, rgb};
+use crate::kit::{Builder, Color, Rng, Skin, mix, rgb};
 use crate::raster::{Canvas, Paint, picture};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -157,17 +157,17 @@ impl Species {
             _ => {}
         }
         let (green, fall, out, turn, drop) = match self {
-            Honeylocust => ([0x8a9a46, 0x74883a], [0xd9b43c, 0xc9a02e], 128, 270, 300),
-            Ash => ([0x5f7a35, 0x51692f], [0xd6b040, 0xa35a3c], 125, 266, 296),
-            Elm => ([0x5c7534, 0x6b8038], [0xb9a040, 0x9a8a3a], 112, 280, 312),
-            Maple => ([0x587235, 0x4b642d], [0xc9502c, 0xd98a30], 118, 274, 306),
-            Cottonwood => ([0x74893c, 0x668038], [0xe0b438, 0xd3a02c], 122, 278, 308),
-            _ => ([0x5d7238, 0x6c4a3c], [0xa8582e, 0xb87a34], 116, 276, 306),
+            Honeylocust => ([0x7d8a4c, 0x6a7a40], [0xd9b43c, 0xc9a02e], 128, 270, 300),
+            Ash => ([0x566b3a, 0x4a5e34], [0xd6b040, 0xa35a3c], 125, 266, 296),
+            Elm => ([0x53673a, 0x5f713f], [0xb9a040, 0x9a8a3a], 112, 280, 312),
+            Maple => ([0x506539, 0x455a32], [0xc9502c, 0xd98a30], 118, 274, 306),
+            Cottonwood => ([0x6a7a42, 0x5e723e], [0xe0b438, 0xd3a02c], 122, 278, 308),
+            _ => ([0x55673b, 0x4c5c36], [0xa8582e, 0xb87a34], 116, 276, 306),
         };
         let spring = ramp(out - 16, out + 8);
         let turned = ramp(turn, drop - 8);
         let share = spring * (1.0 - ramp(drop - 14, drop + 8));
-        let young = rgb(0xa9b85a);
+        let young = rgb(0x98a35c);
         let color = |i: usize| {
             mix(
                 mix(young, rgb(green[i]), ramp(out, out + 25)),
@@ -258,44 +258,46 @@ fn sprig(kind: Sprig) -> Image {
                 0.62
             };
             let mid = Vec2::splat(n / 2.0);
-            // Leaves follow twigs, which leaves the outline ragged.
-            let twigs: Vec<(Vec2, Vec2)> = (0..8)
-                .map(|i| {
-                    let a = turn((i as f32 + r.range(-0.35, 0.35)) * TAU / 8.0);
-                    (a, a.perp() * r.range(-0.35, 0.35))
-                })
-                .collect();
-            let reach: Vec<f32> = twigs.iter().map(|_| n * r.range(0.27, 0.47)).collect();
-            let on = |i: usize, t: f32| mid + (twigs[i].0 * t + twigs[i].1 * t * t) * reach[i];
-            for i in 0..twigs.len() {
-                c.stroke(on(i, 0.0), on(i, 0.5), 2.2, 1.4, wood);
-                c.stroke(on(i, 0.5), on(i, 0.95), 1.4, 0.8, wood);
+            // Small clusters with gaps between, or a card seen from afar turns
+            // into one large leaf.
+            let mut clusters: Vec<Vec2> = Vec::new();
+            let mut tries = 0;
+            while clusters.len() < 30 && tries < 4000 {
+                tries += 1;
+                let a = turn(r.range(0.0, TAU));
+                let q = a * r.unit().sqrt() * n * 0.4;
+                if clusters.iter().all(|c| c.distance(q) > n * 0.115) {
+                    clusters.push(q);
+                }
             }
-            let count = (if broad { 200.0 } else { 90.0 } / (k * k)) as usize;
-            for i in 0..count {
-                // Back leaves first, and darker.
-                let front = i as f32 / count as f32;
-                let twig = r.below(twigs.len());
-                let t = r.unit().powf(0.7);
-                let away = twigs[twig].0.perp() * r.range(-1.0, 1.0) * n * (0.13 - 0.05 * t);
-                let at = on(twig, t) + away;
-                let out = (at - mid).normalize_or(Vec2::X);
-                let dir = turn(out.y.atan2(out.x) + r.range(-1.1, 1.1));
-                let shade = 0.5 + 0.3 * front;
-                if broad {
-                    let len = r.range(12.0, 19.0) * k;
-                    let color = gray(&mut r, shade, shade + 0.15);
-                    c.leaf(at - dir * len / 2.0, dir, Vec2::new(len, len * 0.5), color);
-                } else {
-                    let len = r.range(24.0, 36.0) * k;
-                    let root = at - dir * len / 2.0;
-                    c.stroke(root, root + dir * len, 0.9, 0.5, wood);
-                    for j in 0..9 {
-                        let p = root + dir * len * (j as f32 + 0.5) / 9.0;
-                        for side in [-1.0, 1.0] {
-                            let d = (dir * 0.35 + dir.perp() * side).normalize();
-                            let color = gray(&mut r, shade, shade + 0.15);
-                            c.leaf(p, d, Vec2::new(7.0, 3.4) * k.sqrt(), color);
+            for q in &clusters {
+                c.stroke(mid + *q * 0.15, mid + *q * 0.9, 1.3, 0.7, wood);
+            }
+            let each = (if broad { 8.0 } else { 3.6 } / (k * k)) as usize;
+            for q in &clusters {
+                // Whole clusters catch the light, or miss it.
+                let shade = 0.36 + 0.42 * r.unit();
+                let small = r.range(0.7, 1.15);
+                for _ in 0..each {
+                    let away = turn(r.range(0.0, TAU)) * r.unit().sqrt() * n * 0.068 * small;
+                    let at = mid + *q + away;
+                    let out = away.normalize_or(Vec2::X);
+                    let dir = turn(out.y.atan2(out.x) + r.range(-1.2, 1.2));
+                    if broad {
+                        let len = r.range(10.0, 16.0) * k;
+                        let color = gray(&mut r, shade, shade + 0.22);
+                        c.leaf(at - dir * len / 2.0, dir, Vec2::new(len, len * 0.5), color);
+                    } else {
+                        let len = r.range(20.0, 30.0) * k;
+                        let root = at - dir * len / 2.0;
+                        c.stroke(root, root + dir * len, 0.9, 0.5, wood);
+                        for j in 0..8 {
+                            let p = root + dir * len * (j as f32 + 0.5) / 8.0;
+                            for side in [-1.0, 1.0] {
+                                let d = (dir * 0.35 + dir.perp() * side).normalize();
+                                let color = gray(&mut r, shade, shade + 0.22);
+                                c.leaf(p, d, Vec2::new(6.0, 3.0) * k.sqrt(), color);
+                            }
                         }
                     }
                 }
@@ -327,33 +329,33 @@ fn sprig(kind: Sprig) -> Image {
             }
         }
         Sprig::Tuft => {
-            for i in 0..16 {
-                let front = i as f32 / 16.0;
-                let a = turn(r.range(0.0, TAU));
-                let at = Vec2::splat(n / 2.0) + a * r.unit().sqrt() * n * 0.3;
-                c.stroke(Vec2::splat(n / 2.0), at, 4.0, 2.0, wood);
-                for _ in 0..95 {
+            let mid = Vec2::splat(n / 2.0);
+            for i in 0..24 {
+                // Sunflower spacing keeps gaps between the tufts.
+                let at = mid + turn(i as f32 * 2.4) * ((i as f32 + 0.5) / 24.0).sqrt() * n * 0.4;
+                c.stroke(mid, at, 2.6, 1.6, wood);
+                let shade = r.range(0.32, 0.72);
+                for _ in 0..64 {
                     let d = turn(r.range(0.0, TAU));
-                    let shade = 0.35 + 0.45 * front;
                     let color = gray(&mut r, shade, shade + 0.25);
-                    c.stroke(at, at + d * r.range(28.0, 46.0), 1.9, 1.0, color);
+                    c.stroke(at, at + d * r.range(12.0, 25.0), 1.5, 0.8, color);
                 }
             }
         }
         Sprig::Bare => {
-            let mut stack = vec![(Vec2::new(n / 2.0, n), -PI / 2.0, n * 0.3, 4.2f32, 0)];
+            let mut stack = vec![(Vec2::new(n / 2.0, n), -PI / 2.0, n * 0.3, 5.5f32, 0)];
             while let Some((p, a, len, w, level)) = stack.pop() {
                 let bend = a + r.range(-0.15, 0.15);
                 let q = p + turn(bend) * len;
                 let v = r.range(0.75, 1.0);
                 c.stroke(p, q, w, w * 0.7, [v; 3]);
-                if level < 5 {
+                if level < 4 {
                     let kids = if r.chance(0.55) { 3 } else { 2 };
                     for k in 0..kids {
                         let spread = (k as f32 - (kids - 1) as f32 / 2.0) * 0.62;
-                        let next = len * r.range(0.62, 0.86);
+                        let next = len * r.range(0.66, 0.9);
                         let b = bend + spread + r.range(-0.2, 0.2);
-                        stack.push((q, b, next, (w * 0.66).max(1.1), level + 1));
+                        stack.push((q, b, next, (w * 0.7).max(2.1), level + 1));
                     }
                 }
             }
@@ -657,8 +659,8 @@ fn deciduous(
         }
     }
     if bare {
-        b.sky = 255;
-        let twig = mix(h.bark, rgb(0x6a5a50), 0.45);
+        b.sky = 170;
+        let twig = mix(h.bark, rgb(0x4a4038), 0.6);
         for (i, a) in k.anchors.iter().enumerate() {
             if coarse && i % 2 == 1 {
                 continue;
@@ -674,8 +676,8 @@ fn deciduous(
     }
     let leafy = foliage.share;
     if leafy > 0.02 {
-        let count = if coarse { h.cards * 3 / 4 } else { h.cards * 2 };
-        let size = h.card * if coarse { 1.1 } else { 0.72 };
+        let count = if coarse { h.cards } else { h.cards * 3 };
+        let size = h.card * if coarse { 1.0 } else { 0.64 };
         for i in 0..count {
             // Branch tips first, and then the rest of the crown's shell.
             let p = if i < k.anchors.len() * 2 / 3 {
@@ -856,7 +858,9 @@ fn impostor(
         let up = Vec3::Z * span.y;
         let mut vertex = |p: Vec3, uv: Vec2| {
             let n = (p.with_z(p.z * 0.4) / span.x + Vec3::Z * 0.6).normalize();
-            b.vertex(p, n, right.normalize().extend(1.0), uv, WHITE)
+            // The picture leaves out the shade inside the crown.
+            let shade = rgb(0xb8b8b8);
+            b.vertex(p, n, right.normalize().extend(1.0), uv, shade)
         };
         let v = [
             vertex(-right, Vec2::new(u, 1.0)),

@@ -5,13 +5,15 @@ pub mod district;
 mod homes;
 mod industrial;
 mod lot;
+mod storefront;
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 
-use glam::{DVec3, Vec2};
+use glam::{DVec3, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{Building, BuildingKind};
-use rtd_render::Lod;
+use rtd_render::{Light, Lod, Surface};
 
 use crate::facades::Detail;
 use crate::kit::Builder;
@@ -26,6 +28,31 @@ use lot::Lot;
 pub(crate) struct Ctx<'a> {
     pub palette: &'a Palette,
     pub streets: &'a Streets,
+    origin: DVec3,
+    lights: RefCell<Vec<Light>>,
+}
+
+impl Ctx<'_> {
+    /// Lamp that shines all around, in tile space.
+    pub fn point(&self, at: Vec3, color: [f32; 3], candela: f32, range: f32) {
+        let l = Light::point(self.origin + at.as_dvec3(), color, candela, range);
+        self.lights.borrow_mut().push(l);
+    }
+
+    /// Lamp with a wide, soft beam.
+    pub fn spot(&self, at: Vec3, to: Vec3, color: [f32; 3], candela: f32, range: f32) {
+        let at = self.origin + at.as_dvec3();
+        let l = Light::spot(at, to.normalize(), color, candela, range, 0.5, 1.35);
+        self.lights.borrow_mut().push(l);
+    }
+}
+
+/// A tile's buildings.
+pub struct Built {
+    pub meshes: Vec<Placed>,
+    /// Shop, porch, and door lamps, which burn after dark.  Only `Near` detail
+    /// has any, so that distant tiles cost none.
+    pub lights: Vec<Light>,
 }
 
 /// Meshes per tile edge.  Each carries its levels of detail, so that only the
@@ -35,19 +62,18 @@ const CHUNKS: usize = 4;
 pub const NEAR: f32 = 190.0;
 const MIDDLE: f32 = 900.0;
 
-/// Builds a tile's buildings, except those `hidden`, e.g., because a landmark
-/// replaces them.  `finest` caps the detail, and most of the memory: use
+/// Builds a tile's buildings, except those which a station or a landmark
+/// replaces.  `finest` caps the detail, and most of the memory: use
 /// `Near` only for tiles within [`NEAR`] meters of the camera.
-pub fn build(
-    palette: &Palette,
-    streets: &Streets,
-    input: &TileInput,
-    finest: Detail,
-    hidden: &dyn Fn(&Building) -> bool,
-) -> Vec<Placed> {
-    let c = Ctx { palette, streets };
+pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: Detail) -> Built {
     let tile = input.tile;
     let origin = origin(tile);
+    let c = Ctx {
+        palette,
+        streets,
+        origin,
+        lights: RefCell::default(),
+    };
     let names = |h: &Hit| {
         let name = input.roads.edges[h.edge.ix()].name?;
         Some(input.roads.names[name as usize].as_str())
@@ -60,7 +86,11 @@ pub fn build(
     let shown: Vec<Cow<Building>> = tile
         .buildings
         .iter()
-        .filter(|b| !hidden(b))
+        .filter(|b| {
+            let ring = crate::kit::ring(&b.footprint.outer);
+            !crate::stations::replaces(tile, b)
+                && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
+        })
         .map(|b| crate::stations::above(b).map_or(Cow::Borrowed(b), Cow::Owned))
         .collect();
     let lots = lot::lots(
@@ -78,23 +108,27 @@ pub fn build(
             .clamp(Vec2::ZERO, Vec2::splat(CHUNKS as f32 - 1.0));
         chunks[k.y as usize * CHUNKS + k.x as usize].push(l);
     }
-    chunks
+    let mut b = Builder::new();
+    let meshes = chunks
         .iter()
         .filter(|l| !l.is_empty())
         .map(|lots| {
-            let mesh = |d: Detail| {
-                let mut b = Builder::new();
+            let mut mesh = |d: Detail| {
                 for l in lots {
                     draw(&c, &mut b, l, d);
                 }
-                b.finish()
+                b.take()
             };
             let levels = [Detail::Near, Detail::Middle, Detail::Far];
             let skipped = levels.iter().position(|&d| d == finest).unwrap_or(0);
             let meshes = levels[skipped..].iter().map(|&d| mesh(d)).collect();
             place(meshes, &[NEAR, MIDDLE][skipped..], origin)
         })
-        .collect()
+        .collect();
+    Built {
+        meshes,
+        lights: c.lights.into_inner(),
+    }
 }
 
 /// Origin of a tile's meshes: the southwest corner, at the lowest ground.
@@ -147,6 +181,11 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let h = l.height;
     if l.src.min_height > 0.5 {
         return part(c, b, l, d);
+    }
+    // Foundation, where the ground falls away.
+    for w in l.walls.iter().filter(|w| w.low < -0.05) {
+        let s = Surface::ConcreteWall;
+        b.rect(s, &w.f, 0.0, w.len, w.low - 0.3, 0.0, 0.0);
     }
     let mut rng = l.rng(7);
     match l.kind() {

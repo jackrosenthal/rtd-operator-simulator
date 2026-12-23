@@ -49,10 +49,16 @@ fn cutout(v: Varyings) -> bool {
     let dx = dpdx(v.uv);
     let dy = dpdy(v.uv);
     let a = sample_image(m.maps.x, v.uv, dx, dy, true).a;
-    // Mips average alpha away; restore the coverage with distance.
     let e = image_table[m.maps.x];
     let texels = f32(256u << bitcast<u32>(e.z));
     let mip = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) * texels * texels), 0.0);
+    if m.kind == KIND_FOLIAGE && m.params.x == 0.0 {
+        // Mips average thin twigs away; from afar, cover a share of the
+        // pixels, which the temporal filter blends.
+        let far = saturate(mip - 0.5);
+        return a * (1.0 + 0.3 * far) < mix(0.45, 0.06 + 0.88 * dither(v.clip.xy), far);
+    }
+    // Restore the coverage that mips average away.
     return a * (1.0 + mip * 0.2) < 0.45;
 }
 

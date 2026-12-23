@@ -16,7 +16,7 @@ use crate::pass::view_of;
 use crate::procedural;
 
 /// Bump when the cooked bytes change for the same source.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// One surface as square RGBA8 images: sRGB albedo, normal, and occlusion,
 /// roughness, metallic, and height.
@@ -38,23 +38,24 @@ impl Library {
             .par_iter()
             .map(|&s| load(&dir, s, size, bc))
             .collect();
-        let mips = size.ilog2() + 1;
         let layers = Surface::ALL.len() as u32;
         let textures = [0, 1, 2].map(|map| {
+            let side = map_size(map, size, bc);
             gpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("surface library"),
                 size: wgpu::Extent3d {
-                    width: size,
-                    height: size,
+                    width: side,
+                    height: side,
                     depth_or_array_layers: layers,
                 },
-                mip_level_count: mips,
+                mip_level_count: side.ilog2() + 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: match (map, bc) {
                     (0, true) => TextureFormat::Bc7RgbaUnormSrgb,
                     (0, false) => TextureFormat::Rgba8UnormSrgb,
                     (1, true) => TextureFormat::Bc5RgUnorm,
+                    (1, false) => TextureFormat::Rg8Unorm,
                     (_, true) => TextureFormat::Bc7RgbaUnorm,
                     (_, false) => TextureFormat::Rgba8Unorm,
                 },
@@ -65,9 +66,9 @@ impl Library {
         let mut bytes = 0;
         for (layer, data) in cooked.iter().enumerate() {
             let mut rest = data.as_slice();
-            for texture in &textures {
-                for mip in 0..mips {
-                    let (side, row, len) = level(size >> mip, bc);
+            for (map, texture) in textures.iter().enumerate() {
+                for mip in 0..texture.mip_level_count() {
+                    let (side, row, len) = level(map, texture.width() >> mip, bc);
                     let (now, later) = rest.split_at(len);
                     rest = later;
                     gpu.queue.write_texture(
@@ -97,18 +98,24 @@ impl Library {
             }
             bytes += data.len() as u64;
         }
-        let views = textures.map(|t| view_of(&t, Dim::D2Array, 0..mips, 0..layers));
+        let views = textures.map(|t| view_of(&t, Dim::D2Array, 0..t.mip_level_count(), 0..layers));
         Self { views, bytes }
     }
 }
 
+/// Without block compression, occlusion and roughness take half the size.
+fn map_size(map: usize, size: u32, bc: bool) -> u32 {
+    if map == 2 && !bc { size / 2 } else { size }
+}
+
 /// Side in texels, bytes per row, and bytes of a mip level.
-fn level(size: u32, bc: bool) -> (u32, u32, usize) {
+fn level(map: usize, size: u32, bc: bool) -> (u32, u32, usize) {
     if bc {
         let blocks = size.div_ceil(4);
         (blocks * 4, blocks * 16, (blocks * blocks * 16) as usize)
     } else {
-        (size, size * 4, (size * size * 4) as usize)
+        let texel = if map == 1 { 2 } else { 4 };
+        (size, size * texel, (size * size * texel) as usize)
     }
 }
 
@@ -124,8 +131,13 @@ fn load(data: &Path, s: Surface, size: u32, bc: bool) -> Vec<u8> {
     let prefix = format!("{}-{size}-{}-", s.name(), if bc { "bc" } else { "rgba" });
     let dir = data.join("cache/textures");
     let path = dir.join(format!("{prefix}{:016x}.bin", key.finish()));
-    let mips = size.ilog2() + 1;
-    let len: usize = (0..mips).map(|m| level(size >> m, bc).2).sum::<usize>() * 3;
+    let len: usize = (0..3)
+        .map(|map| {
+            let side = map_size(map, size, bc);
+            let mips = 0..=side.ilog2();
+            mips.map(|m| level(map, side >> m, bc).2).sum::<usize>()
+        })
+        .sum();
     if let Ok(bytes) = fs::read(&path)
         && bytes.len() == len
     {
@@ -213,9 +225,15 @@ fn cook(images: SurfaceImages, size: u32, bc: bool) -> Vec<u8> {
     let mut out = Vec::new();
     for (map, mut image) in images.maps.into_iter().enumerate() {
         let mut side = size;
+        if map_size(map, size, bc) < size {
+            image = halve(&image, side as usize, false);
+            side /= 2;
+        }
         loop {
             if bc {
                 out.extend(compress(&image, side, map));
+            } else if map == 1 {
+                out.extend(image.as_chunks::<4>().0.iter().flat_map(|t| [t[0], t[1]]));
             } else {
                 out.extend(&image);
             }

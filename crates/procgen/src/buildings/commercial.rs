@@ -7,6 +7,7 @@ use rtd_render::Surface;
 use super::Ctx;
 use super::district::District;
 use super::lot::{Lot, Wall};
+use super::storefront::shops;
 use crate::facades::{self, Curtain, Detail, Fill, Grid, Opening, Window, skip_flat};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, Within, mix, rgb, shade, skip};
 use crate::names::{self, Trade};
@@ -218,7 +219,9 @@ fn base(
     let f = &w.f;
     let [v0, v1] = v;
     match s.base {
-        Base::Shops(trade) if w.len > 4.0 => shops(c, b, w, s.wall, s.trim, v, trade, rng, d),
+        Base::Shops(trade) if w.len > 4.0 => {
+            shops(c, b, l, w, s.wall, s.trim, v, trade, rng, d);
+        }
         Base::Lobby if w.len > 5.0 => {
             let g = Curtain {
                 glass: Glass::Shop,
@@ -371,280 +374,6 @@ fn back(
     }
 }
 
-/// Row of storefronts along a wall.
-#[allow(clippy::too_many_arguments)]
-pub fn shops(
-    c: &Ctx,
-    b: &mut Builder,
-    w: &Wall,
-    wall: Skin,
-    trim: Skin,
-    [v0, v1]: [f32; 2],
-    trade: Trade,
-    rng: &mut Rng,
-    d: Detail,
-) {
-    let width = if trade == Trade::Large { 40.0 } else { 7.5 };
-    let n = (w.len / width).round().max(1.0) as u32;
-    let each = w.len / n as f32;
-    for i in 0..n {
-        let u = each * i as f32;
-        shop(
-            c,
-            b,
-            &w.f,
-            wall,
-            trim,
-            [u, u + each],
-            [v0, v1],
-            trade,
-            Rng::new(rng.bits()),
-            d,
-        );
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn shop(
-    c: &Ctx,
-    b: &mut Builder,
-    f: &Frame,
-    wall: Skin,
-    trim: Skin,
-    [u0, u1]: [f32; 2],
-    [v0, v1]: [f32; 2],
-    trade: Trade,
-    mut rng: Rng,
-    d: Detail,
-) {
-    let p = c.palette;
-    let side = 0.3;
-    let (l, r) = (u0 + side, u1 - side);
-    let head = (v0 + (v1 - v0) * 0.74)
-        .within(v0 + 2.2, v0 + 3.6)
-        .min(v1 - 0.3);
-    let frame = rng.pick(&[
-        rgb(0x2a2b2d),
-        rgb(0x2a2b2d),
-        rgb(0x8d9193),
-        rgb(0x4a3527),
-        rgb(0x284034),
-        rgb(0x5c2424),
-    ]);
-    let kick = 0.45;
-    let near = d == Detail::Near;
-    // A recessed door between two display windows, or at one end.
-    let door = 1.05;
-    let mid = match rng.below(3) {
-        0 => l + door * 0.5 + 0.1,
-        1 => r - door * 0.5 - 0.1,
-        _ => (l + r) / 2.0,
-    };
-    let depth = if near { 0.12 } else { -0.02 };
-    b.rect(wall, f, u0, l, v0, head, 0.0);
-    b.rect(wall, f, r, u1, v0, head, 0.0);
-    if near {
-        facades::reveal(b, f, wall, [l, r, v0, head], depth);
-    }
-    let base = Skin::new(p.paint, shade(frame, 1.15));
-    let mut panes = Vec::new();
-    for (a, z) in [(l, mid - door / 2.0), (mid + door / 2.0, r)] {
-        if z - a > 0.5 {
-            b.rect(base, f, a, z, v0, v0 + kick, 0.02 - depth);
-            panes.push((a, z));
-        }
-    }
-    for (a, z) in panes {
-        let across = ((z - a) / 1.9).round().max(1.0) as u8;
-        let win = Window::new(Glass::Shop, frame, across, 1);
-        facades::window(b, p, f, [a, z, v0 + kick, head], -depth, &win, d);
-    }
-    let r_door = [mid - door / 2.0, mid + door / 2.0, v0, v0 + 2.15];
-    let win = Window::new(Glass::Shop, frame, 1, 1);
-    facades::window(b, p, f, r_door, -depth, &win, d);
-    facades::window(
-        b,
-        p,
-        f,
-        [r_door[0], r_door[1], r_door[3], head],
-        -depth,
-        &win,
-        d,
-    );
-
-    // Sign band.
-    b.rect(wall, f, u0, u1, head, v1, 0.0);
-    if d == Detail::Far {
-        return;
-    }
-    let (name, kind) = names::shop(&mut rng, trade);
-    let band = v1 - head;
-    let width = r - l;
-    let hue = rng.pick(&[
-        rgb(0x1e3a5c),
-        rgb(0x7a1f1f),
-        rgb(0x1f4a33),
-        rgb(0x222326),
-        rgb(0xd8a02c),
-        rgb(0xe9e4d8),
-        rgb(0x5b3a6e),
-        rgb(0xb5521e),
-        rgb(0x1a6a74),
-    ]);
-    let light = hue[0] as u32 + hue[1] as u32 + hue[2] as u32 > 450;
-    let ink = if light { rgb(0x1f2022) } else { rgb(0xf4efe2) };
-    let font = rng.pick(&[
-        Font::Sans,
-        Font::Poster,
-        Font::Poster,
-        Font::Script,
-        Font::Highway,
-    ]);
-    let size = (band * 0.42).clamp(0.16, 0.48);
-    let m = (l + r) / 2.0;
-    let style = rng.below(10);
-    let base_v = head + (band - size) / 2.0;
-    if style < 4 {
-        // Painted board with lamps above.
-        let board = Skin::new(p.paint, hue);
-        let (a, z) = (base_v - size * 0.45, base_v + size * 1.45);
-        b.bar(
-            board,
-            f,
-            l,
-            r,
-            a.max(head),
-            z.min(v1),
-            0.0,
-            0.07,
-            skip::BACK,
-        );
-        let text = Text::new(font, size, ink);
-        p.write_within(b, f, text, [m, base_v, 0.07], width - 0.4, &name);
-        if near {
-            let n = (width / 2.2).round().max(1.0) as u32;
-            for k in 0..n {
-                let u = l + width * (k as f32 + 0.5) / n as f32;
-                let v = z.min(v1) + 0.12;
-                let black = Skin::new(p.paint, rgb(0x232425));
-                b.pipe(
-                    black,
-                    &[
-                        f.at(u, v, 0.02),
-                        f.at(u, v + 0.18, 0.25),
-                        f.at(u, v + 0.02, 0.5),
-                    ],
-                    0.014,
-                    5,
-                );
-                b.tube(
-                    black,
-                    f.at(u, v - 0.1, 0.5),
-                    f.at(u, v + 0.04, 0.5),
-                    0.11,
-                    0.04,
-                    8,
-                    false,
-                );
-                let lens = facades::shelf_down(f, u, v - 0.09);
-                b.rect(p.lamp(Lamp::Warm), &lens, -0.06, 0.06, 0.44, 0.56, 0.0);
-            }
-        }
-    } else if style < 8 {
-        // Separate letters, lit after dark.
-        let text = Text::new(font, size, if light { WHITE } else { hue }).ink(Ink::Lit);
-        p.write_within(b, f, text, [m, base_v, 0.04], width - 0.4, &name);
-    } else {
-        let lamp = rng.pick(&[
-            Lamp::PanelWhite,
-            Lamp::PanelRed,
-            Lamp::PanelYellow,
-            Lamp::PanelBlue,
-        ]);
-        let ink = if matches!(lamp, Lamp::PanelWhite | Lamp::PanelYellow) {
-            rgb(0x1c2a4a)
-        } else {
-            WHITE
-        };
-        let (a, z) = (base_v - size * 0.4, base_v + size * 1.4);
-        let case = Skin::new(p.paint, rgb(0x55585a));
-        b.bar(
-            case,
-            f,
-            l + 0.2,
-            r - 0.2,
-            a,
-            z,
-            0.0,
-            0.18,
-            skip::BACK | skip::FRONT,
-        );
-        b.rect(p.lamp(lamp), f, l + 0.2, r - 0.2, a, z, 0.18);
-        p.write_within(
-            b,
-            f,
-            Text::new(font, size, ink),
-            [m, base_v, 0.18],
-            width - 0.8,
-            &name,
-        );
-    }
-    if rng.chance(0.4) && trade != Trade::Large && trade != Trade::Strip {
-        let c0 = rng.pick(&[
-            rgb(0x274b3a),
-            rgb(0x7b2a2a),
-            rgb(0x2b3d5e),
-            rgb(0x2d2d2f),
-            rgb(0xb8a27a),
-        ]);
-        let c1 = if rng.chance(0.3) { rgb(0xe8e2d4) } else { c0 };
-        facades::awning(b, f, [l, r], [head - 0.5, head + 0.25], 1.2, [c0, c1]);
-    } else if rng.chance(0.45) && near {
-        // Blade sign.
-        let u = l + 0.25;
-        let v = (head + 0.1).min(v1 - 0.6);
-        let arm = Skin::new(p.paint, rgb(0x232425));
-        b.bar(arm, f, u - 0.02, u + 0.02, v + 0.62, v + 0.66, 0.0, 0.95, 0);
-        let sign = Frame {
-            o: f.at(u, v, 0.52),
-            r: -f.n,
-            up: f.up,
-            n: f.r,
-        };
-        b.bar(
-            Skin::new(p.paint, hue),
-            &sign,
-            -0.4,
-            0.4,
-            0.0,
-            0.6,
-            -0.03,
-            0.03,
-            0,
-        );
-        for s in [sign, sign.flipped()] {
-            let t = Text::new(font, 0.13, ink);
-            p.write_within(b, &s, t, [0.0, 0.24, 0.03], 0.72, kind);
-        }
-    }
-    if near {
-        // Hours, and an open sign in the window.
-        let t = Text::new(Font::Sans, 0.045, WHITE);
-        let at = [r_door[0] + 0.52, v0 + 1.3, 0.05 - depth];
-        p.write(b, f, t, at, "Open 10 - 6");
-        if rng.chance(0.4) && width > 4.0 {
-            let u = if mid > (l + r) / 2.0 {
-                l + 0.8
-            } else {
-                r - 0.8
-            };
-            let t = Text::new(Font::Script, 0.16, rgb(0xff5a4a)).ink(Ink::Lit);
-            p.write(b, f, t, [u, v0 + 2.0, 0.01 - depth], "Open");
-        }
-        let _ = trim;
-    }
-}
-
 /// Advertisement painted on brick long ago.
 pub fn ghost_sign(c: &Ctx, b: &mut Builder, w: &Wall, v: f32, rng: &mut Rng) {
     let (_, kind) = names::shop(rng, Trade::Industrial);
@@ -660,7 +389,7 @@ pub fn ghost_sign(c: &Ctx, b: &mut Builder, w: &Wall, v: f32, rng: &mut Rng) {
 /// and main streets everywhere.
 pub fn old_brick(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
-    let wall = brick(&mut rng, 0.85);
+    let wall = l.walled(brick(&mut rng, 0.85));
     let stone = Skin::new(
         Surface::Stone.into(),
         rng.pick(&[rgb(0xfff2dc), rgb(0xe8d8c4), rgb(0xffe0d0)]),
@@ -763,6 +492,7 @@ pub fn small_shop(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             ]),
         ),
     };
+    let wall = l.walled(wall);
     let grid = Grid::new(wall, 3.0, 3.4);
     let ground = if l.height < 7.0 { l.height } else { 4.2 };
     let s = Block {
@@ -792,7 +522,7 @@ pub fn small_shop(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
 /// Apartment blocks of 1900 to 1935: Capitol Hill's brick walk-ups.
 pub fn old_apartments(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
-    let wall = brick(&mut rng, 0.45);
+    let wall = l.walled(brick(&mut rng, 0.45));
     let stone = Skin::new(
         Surface::ConcretePanel.into(),
         rng.pick(&[LIMESTONE, BUFF, WHITE]),
@@ -927,7 +657,7 @@ pub fn balcony(
 /// Tan or brown slabs of the 1950s to 1970s, with balconies.
 pub fn slab_apartments(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
-    let wall = brick(&mut rng, 0.25);
+    let wall = l.walled(brick(&mut rng, 0.25));
     let mut grid = Grid::new(wall, rng.range(3.4, 4.2), 2.85);
     grid.pier = grid.bay * 0.42;
     grid.sill = 0.75;
@@ -981,7 +711,7 @@ pub fn slab_apartments(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
 pub fn five_over_one(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
     let p = c.palette;
-    let brick_skin = brick(&mut rng, 0.7);
+    let brick_skin = l.walled(brick(&mut rng, 0.7));
     let panel = Skin::new(
         Surface::MetalPanel.into(),
         rng.pick(&[WHITE, rgb(0x8c9296), rgb(0x5a5f63), rgb(0xe0d8c8)]),
@@ -1002,7 +732,7 @@ pub fn five_over_one(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let story = 3.1;
     let ground = 4.4;
     let h = l.height;
-    let shops = matches!(
+    let retail = matches!(
         l.district,
         District::Downtown | District::LoDo | District::RiNo | District::BoulderCore
     ) || l.on_street("Colfax")
@@ -1028,10 +758,11 @@ pub fn five_over_one(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             0.0,
         );
         let g1 = (lift + ground).min(h);
-        if street && shops && w.len > 5.0 {
-            self::shops(
+        if street && retail && w.len > 5.0 {
+            shops(
                 c,
                 b,
+                l,
                 w,
                 brick_skin,
                 panel,
@@ -1136,6 +867,7 @@ pub fn tower(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             rng.pick(&[rgb(0xf4e4d0), WHITE]),
         ),
     };
+    let stone = if style < 2 { stone } else { l.walled(stone) };
     let glass = match style {
         0 => rng.pick(&[Glass::Blue, Glass::Blue, Glass::Green, Glass::Dark]),
         1 => rng.pick(&[Glass::Blue, Glass::Bronze, Glass::Dark]),
@@ -1477,6 +1209,7 @@ pub fn civic(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             Skin::new(Surface::BrickRed.into(), rgb(0xffe8dc)),
         ])
     };
+    let wall = l.walled(wall);
     let mut grid = Grid::new(wall, if old { 3.4 } else { 4.2 }, 4.3);
     grid.pier = grid.bay * 0.45;
     grid.window = 2.5;
@@ -1513,7 +1246,7 @@ pub fn civic(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
 /// Brick schools and clinics with banks of windows.
 pub fn school(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
-    let wall = brick(&mut rng, 0.6);
+    let wall = l.walled(brick(&mut rng, 0.6));
     let mut grid = Grid::new(wall, 5.2, 3.9);
     grid.pier = 1.4;
     grid.sill = 0.95;
@@ -1555,6 +1288,7 @@ pub fn suburban_office(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             rng.pick(&[WHITE, rgb(0xf0e0cc)]),
         ),
     };
+    let wall = l.walled(wall);
     let mut grid = Grid::new(wall, 4.8, 3.8);
     grid.pier = rng.range(0.4, 1.8);
     grid.sill = 0.85;

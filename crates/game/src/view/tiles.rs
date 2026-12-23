@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
-use glam::{DVec2, DVec3, Vec2};
+use glam::{DVec2, DVec3};
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{Horizon, TERRAIN_CELLS, Tile};
 use rtd_procgen::facades::Detail;
@@ -13,7 +13,7 @@ use rtd_procgen::landmarks::{self, Status};
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library};
-use rtd_procgen::stations::{self, Service};
+use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, horizon, kit, snow};
 use rtd_render::{Instance, InstanceId, Light, LightId, MeshHandle, Scene, Transform, Uploader};
@@ -597,14 +597,11 @@ impl Stock {
         let input = self.input(tile);
         let palette = &self.library.palette;
         let up = palette.uploader();
-        let placed = buildings::build(palette, &self.streets, &input, detail, &|b| {
-            let ring: Vec<Vec2> = b.footprint.outer.iter().map(|&p| p.into()).collect();
-            stations::replaces(&tile.tile, b)
-                || landmarks::replaces(kit::centroid(&ring).as_dvec2())
-        });
+        let built = buildings::build(palette, &self.streets, &input, detail);
         let mut furniture =
             props::build(&self.library, &self.streets, &self.service, &input, detail);
-        let mut meshes = upload(up, &placed);
+        furniture.lights.extend(built.lights);
+        let mut meshes = upload(up, &built.meshes);
         meshes.extend(upload(up, &std::mem::take(&mut furniture.meshes)));
         Scenery { meshes, furniture }
     }

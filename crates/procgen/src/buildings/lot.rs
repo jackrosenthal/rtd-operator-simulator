@@ -3,9 +3,10 @@
 
 use glam::{DVec3, Vec2, Vec3};
 use rtd_core::world::{Building, BuildingKind, Polygon, Roof};
+use rtd_render::Surface;
 
 use super::district::{District, district};
-use crate::kit::{Frame, Rng, area, centroid, contains, edge_distance, local, ring, tidy};
+use crate::kit::{Frame, Rng, Skin, area, centroid, contains, edge_distance, local, ring, tidy};
 use crate::streets::{Hit, Streets};
 
 pub struct Wall {
@@ -18,6 +19,8 @@ pub struct Wall {
     pub street: Option<Hit>,
     /// Highest ground along the wall, above the building's base.
     pub ground: f32,
+    /// Lowest ground along the wall, where that is below the base; else 0.
+    pub low: f32,
 }
 
 impl Wall {
@@ -56,6 +59,34 @@ impl<'a> Lot<'a> {
     pub fn rng(&self, salt: u64) -> Rng {
         let mut r = Rng::at(self.world.x, self.world.y);
         Rng::new(r.bits() ^ salt.wrapping_mul(0x9e37_79b9_7f4a_7c15))
+    }
+
+    /// The surveyed wall color on a surface that suits the color; `s` where
+    /// nobody recorded a color.
+    pub fn walled(&self, s: Skin) -> Skin {
+        let Some(c) = self.src.color else {
+            return s;
+        };
+        let [r, g, b] = c.map(f32::from);
+        let warmth = (r - b) / r.max(1.0);
+        let masonry = [Surface::BrickRed, Surface::BrickTan, Surface::BrickBrown];
+        let was_brick = masonry.iter().any(|m| s.mat == (*m).into());
+        let (surface, base) = if warmth > 0.45 && r < 190.0 {
+            (Surface::BrickRed, 0x83503f)
+        } else if warmth > 0.22 && (90.0..215.0).contains(&r) && was_brick {
+            (Surface::BrickTan, 0xa88c6d)
+        } else if was_brick {
+            (Surface::BrickPainted, 0xc9c4ba)
+        } else {
+            (Surface::Stucco, 0xc0b299)
+        };
+        let [_, x, y, z] = u32::to_be_bytes(base);
+        let tint = |c: f32, base: u8| (c / f32::from(base) * 255.0).clamp(24.0, 255.0) as u8;
+        // Mappers often write the pure color name.
+        let gray = (r + g + b) / 3.0;
+        let calm = |v: f32| v + (gray - v) * 0.2;
+        let tints = [tint(calm(r), x), tint(calm(g), y), tint(calm(b), z), 255];
+        Skin::new(surface.into(), tints)
     }
 
     pub fn front(&self) -> &Wall {
@@ -166,11 +197,9 @@ pub fn lots<'a>(
                             covered(i, mid - o + to * (s as f32 * 3.0 / h.distance), 0.0) > l.base
                         })
                     });
-                let high = [a + o, mid, b + o]
-                    .map(|p| ground(p + n * 0.5) - src_base(l))
-                    .into_iter()
-                    .fold(0.0, f32::max)
-                    .min(3.0);
+                let rise = [a + o, mid, b + o].map(|p| ground(p + n * 0.5) - l.src.base);
+                let high = rise.into_iter().fold(0.0, f32::max).min(3.0);
+                let low = rise.into_iter().fold(0.0, f32::min).max(-6.0);
                 if outside {
                     let score = match &street {
                         Some(h) => {
@@ -188,6 +217,7 @@ pub fn lots<'a>(
                     party,
                     street,
                     ground: high,
+                    low,
                 });
             }
         }
@@ -199,10 +229,6 @@ pub fn lots<'a>(
         l.on = on;
     }
     out
-}
-
-fn src_base(l: &Lot) -> f32 {
-    l.src.base
 }
 
 /// Point on the ground plane of a frame, `u` along and `d` out.

@@ -3148,58 +3148,6 @@ pub fn larimer_square(s: &mut Stage) {
     }
 }
 
-/// Dark ribbed hall with a bulb marquee on the corner.
-pub fn mission_ballroom(s: &mut Stage) {
-    s.massing();
-    let (f, half, _) = s.side(&s.footprint(0), 225.0);
-    let black = s.paint(0x1c1c1e);
-    let w = 11.0f32.min(half);
-    s.b.bar(black, &f, -w, w, 5.0, 11.5, 0.0, 3.0, 0);
-    let g = f.moved(0.0, 0.0, 3.0);
-    neon::letters(
-        s,
-        &g,
-        [0.0, 7.4, 0.1],
-        Font::Poster,
-        2.4,
-        Some(Glow::White),
-        0xffffff,
-        "MISSION",
-    );
-    if s.far() {
-        s.b.rect(s.m.glow(Glow::Bulb), &g, -w, w, 5.2, 5.6, 0.05);
-        return;
-    }
-    for k in 0..5 {
-        for (v, up) in [(5.4, 0.0), (11.1, 0.0)] {
-            let v = v + up;
-            let d = 0.05 + k as f32 * 0.0;
-            if k == 0 {
-                bulbs(
-                    s,
-                    g.at(-w + 0.3, v, d),
-                    g.at(w - 0.3, v, d),
-                    0.55,
-                    0.09,
-                    Glow::Bulb,
-                );
-            }
-        }
-        let d = 0.3 + k as f32 * 0.6;
-        bulbs(
-            s,
-            f.at(-w + 0.4, 4.95, d),
-            f.at(w - 0.4, 4.95, d),
-            0.9,
-            0.07,
-            Glow::Bulb,
-        );
-    }
-    if s.near() {
-        s.lamp(f.at(0.0, 4.0, 2.0), Glow::Bulb.color(), 900.0, 20.0);
-    }
-}
-
 /// V-shaped marquee whose two boards meet in front of the doors.  Returns the
 /// frames of the left and right boards, centered on each at the marquee's
 /// foot, and half the length of a board.

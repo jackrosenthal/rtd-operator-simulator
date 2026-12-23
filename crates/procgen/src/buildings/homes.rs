@@ -182,6 +182,7 @@ fn style(c: &Ctx, l: &Lot, era: Era, rng: &mut Rng) -> Style {
             )
         }
     };
+    let (lower, upper) = (l.walled(lower), l.walled(upper));
     let (pitch, overhang, hip, window, size, spacing, plinth) = match era {
         Era::Victorian => (1.0, 0.35, false, win(1, 2), Vec2::new(0.85, 1.75), 2.8, 0.7),
         Era::Square => (0.55, 0.7, true, win(1, 2), Vec2::new(1.0, 1.55), 3.4, 0.8),
@@ -265,7 +266,7 @@ pub fn house(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let front = l.front();
     let ground = front.ground;
 
-    let mut porch = Porch::plan(c, l, era, &mut rng);
+    let mut porch = Porch::plan(l, era, &mut rng);
     if front.len < 3.0 {
         porch.door = front.len / 2.0;
     }
@@ -473,7 +474,7 @@ struct Porch {
 }
 
 impl Porch {
-    fn plan(c: &Ctx, l: &Lot, era: Era, rng: &mut Rng) -> Self {
+    fn plan(l: &Lot, era: Era, rng: &mut Rng) -> Self {
         let w = l.front();
         let len = w.len;
         let garage = (era == Era::Suburban && len > 9.0 && l.area > 110.0
@@ -500,11 +501,6 @@ impl Porch {
             Era::Mountain => ((len * 0.7).min(8.0), 2.4, 0.5, true),
             _ => (1.8, 1.2, 0.3, false),
         };
-        // Keep the porch off the sidewalk.
-        let room = c
-            .streets
-            .clearance(l.world + plan(&w.f, door, 0.0) - l.center, 20.0);
-        let _ = room;
         Self {
             door,
             color: rng.pick(DOORS),
@@ -644,7 +640,8 @@ impl Porch {
             );
         }
         if d == Detail::Near {
-            facades::wall_lamp(b, p, f, self.door + 0.75, v + 1.7, rgb(0x2a2a2a));
+            let lens = facades::wall_lamp(b, p, f, self.door + 0.75, v + 1.7, rgb(0x2a2a2a));
+            c.point(lens + f.n * 0.35, [1.0, 0.78, 0.52], 28.0, 9.0);
             if let Some((u, width)) = self.garage {
                 let _ = width;
                 let lens = facades::shelf_down(f, u, lift + 2.4);
@@ -749,6 +746,7 @@ pub fn garage(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         1 => Skin::new(Surface::Stucco.into(), WHITE),
         _ => Skin::new(Surface::SidingPainted.into(), rng.pick(SIDING)),
     };
+    let wall = l.walled(wall);
     let trim = Skin::new(c.palette.paint, rgb(0xe4e0d6));
     let cover = roofs::cover(&l.outer);
     let half = cover.as_ref().map_or(0.0, |r| r[0].half.min_element());
@@ -762,14 +760,13 @@ pub fn garage(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     // The door faces the nearest alley or street.
     let door = (0..l.walls.len())
         .filter(|&i| l.walls[i].len > 2.8 && l.walls[i].party < 1.0)
-        .min_by(|&i, &j| {
-            let gap = |i: usize| {
-                let w = &l.walls[i];
-                let q = plan(&w.f, w.len / 2.0, 1.0) + (l.world - l.center);
-                c.streets.clearance(q, 30.0)
-            };
-            gap(i).total_cmp(&gap(j))
-        });
+        .map(|i| {
+            let w = &l.walls[i];
+            let q = plan(&w.f, w.len / 2.0, 1.0) + (l.world - l.center);
+            (i, c.streets.clearance(q, 30.0))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|d| d.0);
     for (i, w) in l.walls.iter().enumerate() {
         if party(b, w, wall, eave) {
             continue;

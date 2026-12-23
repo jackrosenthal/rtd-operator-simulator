@@ -9,6 +9,7 @@
 mod art;
 mod civic;
 mod forms;
+mod halls;
 mod massing;
 mod neon;
 mod rock;
@@ -285,7 +286,11 @@ fn draw(s: &mut Stage) {
         "lakeside-cyclone" => venues::cyclone(s),
         "golden-arch" => venues::golden_arch(s),
         "larimer-square" => venues::larimer_square(s),
-        "mission-ballroom" => venues::mission_ballroom(s),
+        "mission-ballroom" => halls::mission_ballroom(s),
+        "nature-science-museum" => halls::museum(s),
+        "norlin" => halls::norlin(s),
+        "livestock-exchange" => halls::livestock_exchange(s),
+        "sports-castle" => halls::sports_castle(s),
         "millennium-bridge" => structures::millennium_bridge(s),
         "highland-bridge" => structures::highland_bridge(s),
         "refinery" => structures::refinery(s),

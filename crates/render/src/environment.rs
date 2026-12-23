@@ -15,6 +15,9 @@ pub struct Environment {
     pub exposure: f32,
     /// Share of building windows lit after dark, 0..1.
     pub windows_lit: f32,
+    /// Light that the metro area adds to the night around the camera: 1
+    /// downtown, 0 in the mountains.
+    pub city_glow: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -98,6 +101,7 @@ impl Default for Environment {
             weather: Weather::clear(),
             exposure: 0.0,
             windows_lit: 0.45,
+            city_glow: 1.0,
         }
     }
 }

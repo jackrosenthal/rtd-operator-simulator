@@ -231,7 +231,8 @@ pub struct Builder {
     colors: Vec<Color>,
     occlusion: Vec<u8>,
     groups: Vec<(MaterialId, Vec<u32>)>,
-    last: usize,
+    /// Index into `groups`, plus 1, by material.
+    slots: Vec<u16>,
     /// Sky visibility for new vertices; see `MeshData::occlusion`.
     pub sky: u8,
 }
@@ -252,7 +253,7 @@ impl Builder {
             colors: Vec::new(),
             occlusion: Vec::new(),
             groups: Vec::new(),
-            last: 0,
+            slots: Vec::new(),
             sky: 255,
         }
     }
@@ -270,16 +271,7 @@ impl Builder {
     }
 
     pub fn finish(self) -> MeshData {
-        let mut indices = Vec::with_capacity(self.groups.iter().map(|g| g.1.len()).sum());
-        let mut sections = Vec::with_capacity(self.groups.len());
-        for (material, list) in &self.groups {
-            let start = indices.len() as u32;
-            indices.extend_from_slice(list);
-            sections.push(Section {
-                material: *material,
-                indices: start..indices.len() as u32,
-            });
-        }
+        let (indices, sections) = self.sections();
         MeshData {
             positions: self.positions,
             normals: self.normals,
@@ -291,6 +283,45 @@ impl Builder {
             sections,
             skin: None,
         }
+    }
+
+    /// Like [`Builder::finish`], but keeps the memory for the next mesh.  Much
+    /// faster than to grow a new builder for each of many meshes.
+    pub fn take(&mut self) -> MeshData {
+        let (indices, sections) = self.sections();
+        let mesh = MeshData {
+            positions: self.positions.clone(),
+            normals: self.normals.clone(),
+            tangents: self.tangents.clone(),
+            uvs: self.uvs.clone(),
+            colors: self.colors.clone(),
+            occlusion: self.occlusion.clone(),
+            indices,
+            sections,
+            skin: None,
+        };
+        self.positions.clear();
+        self.normals.clear();
+        self.tangents.clear();
+        self.uvs.clear();
+        self.colors.clear();
+        self.occlusion.clear();
+        self.groups.iter_mut().for_each(|g| g.1.clear());
+        mesh
+    }
+
+    fn sections(&self) -> (Vec<u32>, Vec<Section>) {
+        let mut indices = Vec::with_capacity(self.groups.iter().map(|g| g.1.len()).sum());
+        let mut sections = Vec::with_capacity(self.groups.len());
+        for (material, list) in self.groups.iter().filter(|g| !g.1.is_empty()) {
+            let start = indices.len() as u32;
+            indices.extend_from_slice(list);
+            sections.push(Section {
+                material: *material,
+                indices: start..indices.len() as u32,
+            });
+        }
+        (indices, sections)
     }
 
     /// Runs `f` with a different sky visibility.
@@ -311,16 +342,17 @@ impl Builder {
     }
 
     pub fn indices(&mut self, mat: MaterialId, idx: &[u32]) {
-        if self.groups.get(self.last).is_none_or(|g| g.0 != mat) {
-            self.last = match self.groups.iter().position(|g| g.0 == mat) {
-                Some(i) => i,
-                None => {
-                    self.groups.push((mat, Vec::new()));
-                    self.groups.len() - 1
-                }
-            };
+        let id = mat.0 as usize;
+        if id >= self.slots.len() {
+            self.slots.resize(id + 1, 0);
         }
-        self.groups[self.last].1.extend_from_slice(idx);
+        if self.slots[id] == 0 {
+            self.groups.push((mat, Vec::new()));
+            self.slots[id] = self.groups.len() as u16;
+        }
+        self.groups[self.slots[id] as usize - 1]
+            .1
+            .extend_from_slice(idx);
     }
 
     /// Counterclockwise quad with texture axes `t` (along `u`) and up.
@@ -389,6 +421,22 @@ impl Builder {
             d,
             [Vec2::new(u0, v0), Vec2::new(u1, v1)],
         );
+    }
+
+    /// Wall `[u0, u1, v0, v1]` that stands on the ground at `v0`, darkened by
+    /// splashes along the foot.
+    pub fn soiled(&mut self, s: impl Into<Skin>, f: &Frame, r: [f32; 4], d: f32) {
+        let s = s.into();
+        let [u0, u1, v0, v1] = r;
+        let top = v1.min(v0 + 0.8);
+        let first = self.colors.len();
+        self.rect(s, f, u0, u1, v0, top, d);
+        if self.colors.len() == first + 4 {
+            let foot = shade(s.color, 0.62);
+            self.colors[first] = foot;
+            self.colors[first + 1] = foot;
+        }
+        self.rect(s, f, u0, u1, top, v1, d);
     }
 
     /// Like [`Builder::rect`], from the lower-left corner `[r[0], r[1]]` to the

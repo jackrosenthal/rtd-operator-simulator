@@ -1,0 +1,1196 @@
+//! Shop fronts, as seen from a bus a few meters away.
+
+use glam::Vec2;
+use rtd_render::Surface;
+
+use super::Ctx;
+use super::district::{District, in_boulder};
+use super::lot::{Lot, Wall};
+use crate::facades::{self, Detail, Fill, Opening, Window, shelf_down};
+use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, Within, rgb, shade, skip};
+use crate::names::{self, Line, Trade};
+use crate::palette::{Align, Font, Glass, Ink, Lamp, Text};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Style {
+    /// Pilasters, paneled bulkheads, transoms, and a recessed door: 1890 to
+    /// 1930.
+    Traditional,
+    /// Plate glass in thin aluminum under a flat canopy: 1945 to 1975.
+    Aluminum,
+    /// Tall dark frames: remodeled since 2000.
+    Modern,
+    /// A painted wall with small barred windows and a steel door.
+    Barred,
+}
+
+const DARK: Color = rgb(0x232425);
+
+struct Shop<'a> {
+    c: &'a Ctx<'a>,
+    f: Frame,
+    wall: Skin,
+    trim: Skin,
+    /// Left, right, ground, and top.
+    r: [f32; 4],
+    /// Bottom of the sign band.
+    head: f32,
+    line: Line,
+    name: String,
+    kind: &'static str,
+    /// Main color of the signs.
+    hue: Color,
+    ink: Color,
+    font: Font,
+    vacant: bool,
+    number: u32,
+    d: Detail,
+}
+
+/// Row of storefronts along a wall.
+#[allow(clippy::too_many_arguments)]
+pub fn shops(
+    c: &Ctx,
+    b: &mut Builder,
+    l: &Lot,
+    w: &Wall,
+    wall: Skin,
+    trim: Skin,
+    [v0, v1]: [f32; 2],
+    trade: Trade,
+    rng: &mut Rng,
+    d: Detail,
+) {
+    let width = if trade == Trade::Large { 40.0 } else { 7.5 };
+    let n = (w.len / width).round().max(1.0) as u32;
+    let each = w.len / n as f32;
+    let mut u = 0.0;
+    let mut left = n;
+    // One style per building, with a remodeled shop now and then.
+    let usual = style(l, trade, rng);
+    while left > 0 {
+        // Some businesses rent two bays.
+        let span = if left > 1 && rng.chance(0.22) { 2 } else { 1 };
+        let to = if left == span {
+            w.len
+        } else {
+            u + each * span as f32
+        };
+        let mut r = Rng::new(rng.bits());
+        let s = if r.chance(0.25) {
+            style(l, trade, &mut r)
+        } else {
+            usual
+        };
+        shop(c, b, l, w, wall, trim, [u, to, v0, v1], trade, s, r, d);
+        u = to;
+        left -= span;
+    }
+}
+
+fn style(l: &Lot, trade: Trade, rng: &mut Rng) -> Style {
+    use Style::*;
+    match (trade, l.district) {
+        (Trade::Colfax, _) => rng.pick(&[
+            Traditional,
+            Traditional,
+            Traditional,
+            Aluminum,
+            Aluminum,
+            Aluminum,
+            Barred,
+            Barred,
+            Modern,
+        ]),
+        (Trade::Strip, _) => rng.pick(&[Aluminum, Aluminum, Aluminum, Aluminum, Barred]),
+        (Trade::Large, _) => Modern,
+        (_, District::BoulderCore | District::LoDo) => {
+            rng.pick(&[Traditional, Traditional, Traditional, Modern])
+        }
+        (_, District::Downtown | District::UnionStation) => {
+            rng.pick(&[Traditional, Modern, Modern])
+        }
+        _ => rng.pick(&[
+            Traditional,
+            Traditional,
+            Traditional,
+            Aluminum,
+            Aluminum,
+            Modern,
+        ]),
+    }
+}
+
+/// Street number at a wall.  Denver counts from Broadway and Ellsworth Avenue,
+/// 100 to a block of 100 m eastward and 200 m northward.
+fn number(at: Vec2, f: &Frame, rng: &mut Rng) -> u32 {
+    let odd = f.n.x + f.n.y > 0.0;
+    let along = if in_boulder(at) {
+        900.0 + rng.range(0.0, 1200.0)
+    } else if f.r.x.abs() > f.r.y.abs() {
+        (at.x - 1080.0).abs()
+    } else {
+        (at.y + 4080.0).abs() * 0.5
+    };
+    (along as u32 / 2 * 2 + u32::from(odd)).max(10)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn shop(
+    c: &Ctx,
+    b: &mut Builder,
+    l: &Lot,
+    w: &Wall,
+    wall: Skin,
+    trim: Skin,
+    r: [f32; 4],
+    trade: Trade,
+    style: Style,
+    mut rng: Rng,
+    d: Detail,
+) {
+    let [u0, u1, v0, v1] = r;
+    let (name, kind) = names::shop(&mut rng, trade);
+    let line = names::line(kind);
+    let hue = match line {
+        Line::Drink | Line::Corner => rng.pick(&[
+            rgb(0xb3221c),
+            rgb(0x1c3f7a),
+            rgb(0xe0b21e),
+            rgb(0x16171a),
+            rgb(0x1e6b3a),
+        ]),
+        Line::Food => rng.pick(&[
+            rgb(0x7a1f1f),
+            rgb(0xd8752a),
+            rgb(0x1f4a33),
+            rgb(0xe9e4d8),
+            rgb(0x222326),
+            rgb(0x1a6a74),
+        ]),
+        Line::Personal => rng.pick(&[
+            rgb(0x5b3a6e),
+            rgb(0x16171a),
+            rgb(0xd4c4b4),
+            rgb(0x9c2f4a),
+            rgb(0x2c6f7c),
+        ]),
+        Line::Goods => rng.pick(&[
+            rgb(0x1e3a5c),
+            rgb(0x222326),
+            rgb(0xe9e4d8),
+            rgb(0xb5521e),
+            rgb(0x3c5a3a),
+            rgb(0x7a1f1f),
+        ]),
+    };
+    let light = hue[0] as u32 + hue[1] as u32 + hue[2] as u32 > 430;
+    // Tenants paint the brick of their bay.
+    let coat = match (style, trade) {
+        (Style::Barred, _) => 0.75,
+        (_, Trade::Colfax) => 0.5,
+        (_, Trade::Trendy) => 0.25,
+        _ => 0.0,
+    };
+    let wall = if rng.chance(coat) {
+        let color = if rng.chance(0.4) {
+            hue
+        } else {
+            rng.pick(&[
+                rgb(0xe4ddcc),
+                rgb(0x9fb0b0),
+                rgb(0x54595e),
+                rgb(0x8a4a38),
+                rgb(0x6d8a76),
+                rgb(0xc9a064),
+                rgb(0x34485e),
+                rgb(0xd8d2c4),
+            ])
+        };
+        Skin::new(Surface::BrickPainted.into(), color)
+    } else {
+        wall
+    };
+    let s = Shop {
+        c,
+        f: w.f,
+        wall,
+        trim,
+        r,
+        head: (v0 + (v1 - v0) * 0.74)
+            .within(v0 + 2.3, v0 + 3.6)
+            .min(v1 - 0.3),
+        line,
+        name,
+        kind,
+        hue,
+        ink: if light { rgb(0x1f2022) } else { rgb(0xf4efe2) },
+        font: match line {
+            Line::Drink | Line::Corner => rng.pick(&[Font::Sans, Font::Poster, Font::Poster]),
+            _ => rng.pick(&[
+                Font::Sans,
+                Font::Poster,
+                Font::Script,
+                Font::Script,
+                Font::Highway,
+            ]),
+        },
+        vacant: rng.chance(match trade {
+            Trade::Colfax => 0.1,
+            Trade::Strip | Trade::Trendy => 0.05,
+            _ => 0.0,
+        }),
+        number: number(
+            l.world + (w.f.at((u0 + u1) / 2.0, 0.0, 0.0).truncate() - l.center),
+            &w.f,
+            &mut rng,
+        ),
+        d,
+    };
+    if d == Detail::Far {
+        s.far(b);
+        return;
+    }
+    let door = match style {
+        Style::Traditional => s.traditional(b, &mut rng),
+        Style::Aluminum => s.aluminum(b, &mut rng),
+        Style::Modern => s.modern(b, &mut rng),
+        Style::Barred => s.barred(b, &mut rng),
+    };
+    // Trees and people stand in front of wide walks; doors open onto narrow
+    // ones.
+    let walk = w.street.map_or(3.0, |h| h.curb());
+    s.signs(b, style, door, &mut rng);
+    if d == Detail::Near {
+        s.sidewalk(b, door, walk, &mut rng);
+        if !s.vacant {
+            // Light falls out of the window onto the walk.
+            let m = (u0 + u1) / 2.0;
+            let dir = s.f.n * 0.55 - s.f.up * 0.83;
+            let (cd, color) = if style == Style::Aluminum {
+                (110.0, [1.0, 0.9, 0.76])
+            } else {
+                (90.0, [1.0, 0.78, 0.52])
+            };
+            let k = if style == Style::Barred {
+                0.4
+            } else {
+                rng.range(0.4, 1.3)
+            };
+            c.spot(s.f.at(m, s.head - 0.4, -0.2), dir, color, cd * k, 9.0);
+        }
+    }
+}
+
+impl Shop<'_> {
+    fn near(&self) -> bool {
+        self.d == Detail::Near
+    }
+
+    fn paint(&self, c: Color) -> Skin {
+        Skin::new(self.c.palette.paint, c)
+    }
+
+    fn far(&self, b: &mut Builder) {
+        let [u0, u1, v0, v1] = self.r;
+        b.rect(self.wall, &self.f, u0, u1, self.head, v1, 0.0);
+        b.rect(self.wall, &self.f, u0, u1, v0, v0 + 0.45, 0.0);
+        self.glass(b, &self.f, [u0, u1, v0 + 0.45, self.head], 0.0, DARK, 1);
+    }
+
+    /// A pane of display window, about 1.9 m per light.
+    fn glass(&self, b: &mut Builder, f: &Frame, r: [f32; 4], d: f32, frame: Color, down: u8) {
+        if r[1] - r[0] < 0.12 || r[3] - r[2] < 0.12 {
+            return;
+        }
+        let across = ((r[1] - r[0]) / 1.9).round().max(1.0) as u8;
+        let win = Window::new(Glass::Shop, frame, across, down);
+        facades::window(b, self.c.palette, f, r, d, &win, self.d);
+    }
+
+    /// Glazed door with rails, a pull, and hours.
+    fn door(&self, b: &mut Builder, f: &Frame, u: f32, d: f32, frame: Color, rng: &mut Rng) {
+        let v0 = self.r[2];
+        let (a, z) = (u - 0.5, u + 0.5);
+        self.glass(b, f, [a, z, v0, v0 + 2.15], d, frame, 1);
+        self.glass(b, f, [a, z, v0 + 2.15, self.head], d, frame, 1);
+        if !self.near() {
+            return;
+        }
+        let s = self.paint(frame);
+        b.bar(s, f, a, z, v0, v0 + 0.24, d, d + 0.045, skip::BACK);
+        b.bar(s, f, a, a + 0.1, v0, v0 + 2.15, d, d + 0.045, skip::BACK);
+        b.bar(s, f, z - 0.1, z, v0, v0 + 2.15, d, d + 0.045, skip::BACK);
+        b.pipe(
+            self.c.palette.steel,
+            &[
+                f.at(z - 0.16, v0 + 0.85, d + 0.09),
+                f.at(z - 0.16, v0 + 1.25, d + 0.09),
+            ],
+            0.014,
+            5,
+        );
+        let t = Text::new(Font::Sans, 0.11, rgb(0xe8e4d8));
+        let at = [u, self.head.min(v0 + 2.6) - 0.24, d + 0.02];
+        self.c
+            .palette
+            .write_within(b, f, t, at, 0.7, &self.number.to_string());
+        if rng.chance(0.7) {
+            let t = Text::new(Font::Sans, 0.04, WHITE);
+            for (k, s) in ["HOURS", "Mon-Fri 9-7", "Sat 10-6"].iter().enumerate() {
+                let at = [u - 0.02, v0 + 1.5 - 0.07 * k as f32, d + 0.01];
+                self.c.palette.write_within(b, f, t, at, 0.5, s);
+            }
+        }
+    }
+
+    fn door_at(&self, rng: &mut Rng, half: f32) -> f32 {
+        let [u0, u1, ..] = self.r;
+        match rng.below(4) {
+            0 => u0 + half + 0.55,
+            1 => u1 - half - 0.55,
+            _ => (u0 + u1) / 2.0,
+        }
+        .within(u0 + half + 0.5, u1 - half - 0.5)
+    }
+
+    fn traditional(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+        let [u0, u1, v0, v1] = self.r;
+        let (f, head) = (&self.f, self.head);
+        let frame = rng.pick(&[
+            rgb(0x26282a),
+            rgb(0x4a3024),
+            rgb(0x203a30),
+            rgb(0x5c2424),
+            rgb(0x22324a),
+            rgb(0xcfc8b8),
+        ]);
+        let post = 0.36;
+        let (l, r) = (u0 + post, u1 - post);
+        let u = self.door_at(rng, 0.95);
+        let wood = self.paint(frame);
+        let transom = head - 0.62;
+        b.rect(self.wall, f, u0, u1, head, v1, 0.0);
+        if !self.near() {
+            self.piers(b, post);
+            b.rect(wood, f, l, r, v0, v0 + 0.55, 0.01);
+            self.glass(b, f, [l, r, v0 + 0.55, head], 0.01, frame, 1);
+            return u;
+        }
+        self.piers(b, post);
+        facades::reveal(b, f, self.wall, [l, r, v0, head], 0.12);
+        for u in [u0, r] {
+            // Base and cap of each pilaster.
+            let w = post - 0.03;
+            let s = self.trim;
+            let u = u + 0.015;
+            b.bar(s, f, u, u + w, v0, v0 + 0.32, 0.0, 0.05, skip::BACK);
+            b.bar(
+                s,
+                f,
+                u,
+                u + w,
+                head - 0.14,
+                head + 0.06,
+                0.0,
+                0.06,
+                skip::BACK,
+            );
+        }
+        let back = f.moved(0.0, 0.0, -0.12);
+        let (dl, dr) = (u - 0.95, u + 0.95);
+        // Paneled bulkheads and display windows on both sides of the entry.
+        for (a, z) in [(l, dl), (dr, r)] {
+            if z - a < 0.15 {
+                continue;
+            }
+            b.rect(wood, &back, a, z, v0, v0 + 0.55, 0.0);
+            let n = ((z - a) / 0.95).round().max(1.0);
+            let each = (z - a) / n;
+            for k in 0..n as u32 {
+                let p = a + each * k as f32;
+                let r = [p + 0.09, p + each - 0.09];
+                let s = wood.shaded(0.72);
+                b.rect(s, &back, r[0], r[1], v0 + 0.13, v0 + 0.45, 0.004);
+                b.rect(
+                    wood,
+                    &back,
+                    r[0] + 0.05,
+                    r[1] - 0.05,
+                    v0 + 0.18,
+                    v0 + 0.4,
+                    0.012,
+                );
+            }
+            b.bar(
+                wood,
+                &back,
+                a,
+                z,
+                v0 + 0.55,
+                v0 + 0.6,
+                0.0,
+                0.05,
+                skip::BACK,
+            );
+            self.display(b, &back, [a, z, v0 + 0.6, transom - 0.06], frame, rng);
+        }
+        // Transom lights over everything.
+        b.bar(
+            wood,
+            &back,
+            l,
+            r,
+            transom - 0.06,
+            transom,
+            -0.02,
+            0.05,
+            skip::ENDS,
+        );
+        let n = ((r - l) / 0.62).round().clamp(2.0, 24.0) as u8;
+        let win = Window::new(Glass::Shop, frame, n, 1);
+        facades::window(
+            b,
+            self.c.palette,
+            &back,
+            [l, r, transom, head],
+            0.0,
+            &win,
+            self.d,
+        );
+        // Entry: splayed windows, a tiled floor, and a lamp in the ceiling.
+        let deep = 0.95;
+        for (a, z) in [((dl, 0.0), (u - 0.5, -deep)), ((u + 0.5, -deep), (dr, 0.0))] {
+            let (p, q) = (back.at(a.0, 0.0, a.1), back.at(z.0, 0.0, z.1));
+            let g = Frame::wall(p, q);
+            let len = p.distance(q);
+            b.rect(wood, &g, 0.0, len, v0, v0 + 0.58, 0.0);
+            b.shaded(170, |b| {
+                self.glass(b, &g, [0.0, len, v0 + 0.58, transom], 0.0, frame, 1);
+            });
+        }
+        let inner = back.moved(0.0, 0.0, -deep);
+        b.shaded(150, |b| self.door(b, &inner, u, 0.0, frame, rng));
+        let tile = Skin::new(Surface::Granite.into(), rng.pick(&[WHITE, rgb(0xd8ccb8)]));
+        let trap = |v: f32, up: bool| {
+            let q = [
+                back.at(dl, v, 0.14),
+                back.at(dr, v, 0.14),
+                back.at(u + 0.5, v, -deep),
+                back.at(u - 0.5, v, -deep),
+            ];
+            if up { q } else { [q[1], q[0], q[3], q[2]] }
+        };
+        b.shaded(150, |b| b.quad(tile, trap(v0 + 0.015, true)));
+        b.shaded(110, |b| {
+            b.quad(self.paint(rgb(0xd8d4c8)), trap(transom - 0.05, false))
+        });
+        let lamp = shelf_down(&back, u, transom - 0.06);
+        b.rect(
+            self.c.palette.lamp(Lamp::Warm),
+            &lamp,
+            -0.07,
+            0.07,
+            -0.5,
+            -0.36,
+            0.0,
+        );
+        u
+    }
+
+    fn piers(&self, b: &mut Builder, post: f32) {
+        let [u0, u1, v0, _] = self.r;
+        b.soiled(self.wall, &self.f, [u0, u0 + post, v0, self.head], 0.0);
+        b.soiled(self.wall, &self.f, [u1 - post, u1, v0, self.head], 0.0);
+    }
+
+    fn aluminum(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+        let [u0, u1, v0, v1] = self.r;
+        let (f, head) = (&self.f, self.head);
+        let frame = rng.pick(&[
+            rgb(0xa9adaf),
+            rgb(0xa9adaf),
+            rgb(0x8d9193),
+            rgb(0x3d3228),
+            rgb(0x2a2b2d),
+        ]);
+        let post = 0.25;
+        let (l, r) = (u0 + post, u1 - post);
+        let u = self.door_at(rng, 0.5);
+        self.piers(b, post);
+        let depth = if self.near() { 0.1 } else { -0.01 };
+        if self.near() {
+            facades::reveal(b, f, self.wall, [l, r, v0, head], depth);
+        }
+        let back = f.moved(0.0, 0.0, -depth);
+        let kick = rng.pick(&[0.15, 0.45, 0.75]);
+        let base = rng.pick(&[
+            self.wall,
+            Skin::new(Surface::Stone.into(), rgb(0xe8dccc)),
+            Skin::new(Surface::Granite.into(), rgb(0x9a9088)),
+        ]);
+        for (a, z) in [(l, u - 0.5), (u + 0.5, r)] {
+            if z - a < 0.15 {
+                continue;
+            }
+            b.soiled(base, &back, [a, z, v0, v0 + kick], 0.02);
+            self.display(b, &back, [a, z, v0 + kick, head], frame, rng);
+        }
+        self.door(b, &back, u, 0.0, frame, rng);
+        // Sign band: the wall, corrugated metal, or porcelain panels.
+        match rng.below(3) {
+            0 => b.rect(self.wall, f, u0, u1, head, v1, 0.0),
+            1 => {
+                let s = Skin::new(Surface::MetalPanel.into(), shade(self.hue, 1.1));
+                b.bar(s, f, u0 + 0.03, u1 - 0.03, head, v1, 0.0, 0.12, skip::BACK);
+                b.rect(self.wall, f, u0, u1, head, v1, 0.0);
+            }
+            _ => {
+                let s = Skin::new(Surface::MetalCorrugated.into(), rgb(0xe4e2da));
+                b.bar(s, f, u0 + 0.03, u1 - 0.03, head, v1, 0.0, 0.1, skip::BACK);
+            }
+        }
+        if rng.chance(0.5) {
+            // Flat canopy hung from rods.
+            let s = self.paint(rng.pick(&[rgb(0xd8d6cc), rgb(0x8f9496), self.hue]));
+            let top = head + 0.16;
+            b.bar(s, f, u0 + 0.05, u1 - 0.05, head, top, 0.0, 1.25, skip::BACK);
+            if self.near() {
+                let n = ((u1 - u0) / 3.2).round().max(1.0) as u32;
+                for k in 0..=n {
+                    let u = u0 + 0.35 + (u1 - u0 - 0.7) * k as f32 / n as f32;
+                    let rod = [f.at(u, top, 1.1), f.at(u, (top + 0.75).min(v1), 0.02)];
+                    b.pipe(self.paint(rgb(0x6c7072)), &rod, 0.012, 4);
+                }
+                let under = shelf_down(f, 0.0, head - 0.005);
+                for k in 0..n {
+                    let u = u0 + (u1 - u0) * (k as f32 + 0.5) / n as f32;
+                    let s = self.c.palette.lamp(Lamp::Ceiling);
+                    b.rect(s, &under, u - 0.09, u + 0.09, 0.55, 0.73, 0.0);
+                }
+            }
+        }
+        u
+    }
+
+    fn modern(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+        let [u0, u1, v0, v1] = self.r;
+        let f = &self.f;
+        let frame = rng.pick(&[rgb(0x1e2022), rgb(0x1e2022), rgb(0x3a3d40), rgb(0x5a3a26)]);
+        let post = 0.3;
+        let (l, r) = (u0 + post, u1 - post);
+        let u = self.door_at(rng, 0.5);
+        self.piers(b, post);
+        let depth = if self.near() { 0.22 } else { -0.01 };
+        if self.near() {
+            facades::reveal(b, f, self.wall, [l, r, v0, self.head], depth);
+        }
+        let back = f.moved(0.0, 0.0, -depth);
+        for (a, z) in [(l, u - 0.5), (u + 0.5, r)] {
+            if z - a < 0.15 {
+                continue;
+            }
+            b.rect(self.paint(frame), &back, a, z, v0, v0 + 0.12, 0.02);
+            self.display(b, &back, [a, z, v0 + 0.12, self.head], frame, rng);
+        }
+        self.door(b, &back, u, 0.0, frame, rng);
+        b.rect(self.wall, f, u0, u1, self.head, v1, 0.0);
+        // A steel channel over the opening, and a canopy over the door.
+        let s = self.paint(frame);
+        let h = self.head;
+        b.bar(
+            s,
+            f,
+            u0 + 0.05,
+            u1 - 0.05,
+            h - 0.02,
+            h + 0.24,
+            0.0,
+            0.1,
+            skip::BACK,
+        );
+        if rng.chance(0.6) {
+            let k = (u - 1.3).max(u0)..(u + 1.3).min(u1);
+            b.bar(s, f, k.start, k.end, h - 0.45, h - 0.33, -0.1, 1.3, 0);
+            if self.near() {
+                let under = shelf_down(f, u, h - 0.455);
+                let lamp = self.c.palette.lamp(Lamp::Warm);
+                b.rect(lamp, &under, -0.9, 0.9, 1.1, 1.13, 0.0);
+            }
+        }
+        u
+    }
+
+    fn barred(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+        let [u0, u1, v0, v1] = self.r;
+        let (p, f) = (self.c.palette, &self.f);
+        let u = self.door_at(rng, 0.5);
+        let steel = Fill::Door {
+            color: rng.pick(&[
+                rgb(0x2c2e30),
+                rgb(0x5c2020),
+                rgb(0x3c4a54),
+                shade(self.hue, 0.8),
+            ]),
+            light: rng.chance(0.4),
+        };
+        let mut o = vec![Opening::new(u, 1.0, v0 + 0.02, 2.15, steel)];
+        let win = Window {
+            recess: 0.12,
+            ..Window::new(Glass::Shop, rgb(0x6c7072), 2, 1)
+        };
+        let mut at = u0 + 1.3;
+        while at < u1 - 0.9 {
+            if (at - u).abs() > 1.6 {
+                o.push(Opening::new(at, 1.7, v0 + 1.05, 1.25, Fill::Window(win)));
+            }
+            at += 2.4;
+        }
+        facades::punched(b, p, f, self.wall, [u0, u1, v0, v1], &o, self.d);
+        if !self.near() {
+            return u;
+        }
+        let iron = self.paint(DARK);
+        let shutter = rng.chance(0.4);
+        for w in o.iter().filter(|w| matches!(w.fill, Fill::Window(_))) {
+            if shutter {
+                // Housing and tracks of a roll-down shutter.
+                let s = self.paint(rgb(0x9da1a0));
+                b.bar(
+                    s,
+                    f,
+                    w.u0 - 0.1,
+                    w.u1 + 0.1,
+                    w.v1,
+                    w.v1 + 0.3,
+                    0.0,
+                    0.28,
+                    skip::BACK,
+                );
+                for u in [w.u0 - 0.06, w.u1 + 0.02] {
+                    b.bar(s, f, u, u + 0.05, w.v0, w.v1, 0.0, 0.05, skip::BACK);
+                }
+            } else {
+                let n = ((w.u1 - w.u0) / 0.14) as u32;
+                for k in 0..=n {
+                    let u = w.u0 + (w.u1 - w.u0) * k as f32 / n as f32;
+                    b.bar(
+                        iron,
+                        f,
+                        u - 0.008,
+                        u + 0.008,
+                        w.v0,
+                        w.v1,
+                        0.02,
+                        0.04,
+                        skip::CAPS | skip::BACK,
+                    );
+                }
+                for v in [w.v0 + 0.12, w.v1 - 0.12] {
+                    b.bar(
+                        iron,
+                        f,
+                        w.u0,
+                        w.u1,
+                        v - 0.015,
+                        v + 0.015,
+                        0.02,
+                        0.045,
+                        skip::BACK,
+                    );
+                }
+            }
+            if rng.chance(0.6) {
+                self.posters(b, &f.moved(0.0, 0.0, -0.11), [w.u0, w.u1, w.v0, w.v1], rng);
+            }
+        }
+        let lamp = facades::wall_lamp(b, p, f, u, v0 + 2.5, rgb(0x55585a));
+        self.c.point(lamp + f.n * 0.3, [1.0, 0.86, 0.66], 45.0, 8.0);
+        u
+    }
+
+    /// Display window, with what hangs in it.
+    fn display(&self, b: &mut Builder, f: &Frame, r: [f32; 4], frame: Color, rng: &mut Rng) {
+        self.glass(b, f, r, 0.0, frame, 1);
+        if !self.near() || r[1] - r[0] < 0.9 {
+            return;
+        }
+        let p = self.c.palette;
+        let [a, z, v0, v1] = r;
+        let m = (a + z) / 2.0;
+        let wide = z - a - 0.3;
+        if self.vacant {
+            // Kraft paper, and the agent's sign.
+            let paper = Skin::new(
+                Surface::Plaster.into(),
+                rng.pick(&[rgb(0xb09470), rgb(0xd8d4c8)]),
+            );
+            let n = (wide / 0.9).round().max(1.0) as u32;
+            for k in 0..n {
+                let u = a + 0.08 + (z - a - 0.16) * k as f32 / n as f32;
+                let w = (z - a - 0.16) / n as f32;
+                let low = v0 + 0.06 + rng.range(0.0, 0.12);
+                let s = paper.shaded(rng.range(0.85, 1.0));
+                b.rect(s, f, u, u + w - 0.01, low, v1 - 0.06, 0.006);
+            }
+            if rng.chance(0.7) {
+                let (v, w) = ((v0 + v1) / 2.0, wide.min(1.3) / 2.0);
+                b.rect(
+                    self.paint(rgb(0xf2f0e8)),
+                    f,
+                    m - w,
+                    m + w,
+                    v - 0.4,
+                    v + 0.4,
+                    0.012,
+                );
+                let t = Text::new(Font::Poster, 0.28, rgb(0xb02020));
+                p.write_within(b, f, t, [m, v + 0.02, 0.013], w * 1.8, "FOR LEASE");
+                let t = Text::new(Font::Sans, 0.12, DARK);
+                p.write_within(b, f, t, [m, v - 0.26, 0.013], w * 1.7, "303-555-0142");
+            }
+            return;
+        }
+        // Lettering across the glass.
+        if rng.chance(0.4) && wide > 1.2 {
+            let t = Text::new(self.font, 0.17, rng.pick(&[WHITE, rgb(0xe8c860)]));
+            p.write_within(
+                b,
+                f,
+                t,
+                [m, v0 + (v1 - v0) * 0.62, 0.006],
+                wide * 0.8,
+                self.kind,
+            );
+        }
+        let neon = matches!(self.line, Line::Drink | Line::Corner | Line::Food);
+        if rng.chance(if neon { 0.7 } else { 0.25 }) {
+            let words: &[&str] = match self.line {
+                Line::Drink => &["Open", "Cold Beer", "Cocktails", "Open Late"],
+                Line::Corner => &["Open", "ATM", "Lotto", "Cash", "Open 24 Hrs"],
+                _ => &["Open", "Open", "Take Out", "Eat"],
+            };
+            let color = rng.pick(&[
+                rgb(0xff4632),
+                rgb(0xff4632),
+                rgb(0x46a0ff),
+                rgb(0x50ff8c),
+                rgb(0xff64c8),
+                rgb(0xffb43c),
+            ]);
+            let u = rng.range(a + 0.5, z - 0.5).within(a + 0.4, z - 0.4);
+            let t = Text::new(Font::Script, 0.2, color).ink(Ink::Lit);
+            p.write_within(
+                b,
+                f,
+                t,
+                [u, v1 - 0.5, 0.006],
+                wide.min(1.2),
+                rng.pick(words),
+            );
+        }
+        let messy = match self.line {
+            Line::Corner => 0.95,
+            Line::Drink | Line::Personal => 0.5,
+            _ => 0.3,
+        };
+        if rng.chance(messy) {
+            self.posters(b, f, r, rng);
+        }
+    }
+
+    /// Paper and vinyl signs taped to the glass.
+    fn posters(&self, b: &mut Builder, f: &Frame, [a, z, v0, v1]: [f32; 4], rng: &mut Rng) {
+        let words: &[&str] = match self.line {
+            Line::Corner => &[
+                "ATM INSIDE",
+                "WE BUY GOLD",
+                "EBT",
+                "LOTTERY",
+                "COLD DRINKS",
+                "MONEY ORDERS",
+                "NO LOITERING",
+                "OPEN LATE",
+                "BIENVENIDOS",
+            ],
+            Line::Drink => &[
+                "HAPPY HOUR 3-6",
+                "LIVE MUSIC FRI",
+                "COLD BEER",
+                "TRIVIA TUE",
+                "21+",
+            ],
+            Line::Food => &[
+                "DAILY SPECIALS",
+                "TAKE OUT",
+                "NOW HIRING",
+                "HAPPY HOUR",
+                "MENUDO SAT",
+            ],
+            Line::Personal => &["WALK-INS WELCOME", "GIFT CARDS", "BY APPT", "NOW HIRING"],
+            Line::Goods => &["SALE", "NEW ARRIVALS", "50% OFF", "CLEARANCE", "GIFT CARDS"],
+        };
+        let mut u = a + 0.15;
+        let row = v0 + rng.range(0.15, 0.4).min((v1 - v0) * 0.2);
+        while u < z - 0.6 {
+            let w = rng.range(0.4, 0.85).min(z - 0.15 - u);
+            let h = rng.range(0.4, 0.9).min(v1 - row - 0.4);
+            if h > 0.2 && rng.chance(0.6) {
+                let bg = rng.pick(&[
+                    rgb(0xf4f2ea),
+                    rgb(0xf0d030),
+                    rgb(0xc02a22),
+                    rgb(0x2050a0),
+                    rgb(0xf4f2ea),
+                    rgb(0x1c1d20),
+                ]);
+                let light = bg[0] as u32 + bg[1] as u32 + bg[2] as u32 > 430;
+                let ink = if light { rgb(0xa01c1c) } else { WHITE };
+                b.rect(self.paint(bg), f, u, u + w, row, row + h, 0.007);
+                let t = Text::new(Font::Poster, (h * 0.28).min(0.2), ink);
+                let at = [u + w / 2.0, row + h * 0.45, 0.008];
+                self.c
+                    .palette
+                    .write_within(b, f, t, at, w * 0.86, rng.pick(words));
+            }
+            u += w + rng.range(0.1, 0.7);
+        }
+    }
+
+    fn signs(&self, b: &mut Builder, style: Style, door: f32, rng: &mut Rng) {
+        let [u0, u1, _, v1] = self.r;
+        let (p, f, head) = (self.c.palette, &self.f, self.head);
+        let near = self.near();
+        let band = v1 - head;
+        let (l, r) = (u0 + 0.3, u1 - 0.3);
+        let (m, width) = ((l + r) / 2.0, r - l);
+        if self.vacant {
+            // The ghost of the last tenant's sign.
+            if near {
+                let s = self.wall.shaded(1.12);
+                let v = head + band * 0.25;
+                b.rect(
+                    s,
+                    f,
+                    m - width * 0.35,
+                    m + width * 0.35,
+                    v,
+                    v + band * 0.45,
+                    0.125,
+                );
+            }
+            return;
+        }
+        // Text is illegible from Middle's distance.
+        let write = |b: &mut Builder, t: Text, at: [f32; 3], max: f32, s: &str| {
+            if near {
+                p.write_within(b, f, t, at, max, s);
+            }
+        };
+        let size = (band * 0.42).clamp(0.16, 0.5);
+        let v = head + (band - size) / 2.0;
+        let out = 0.125;
+        let lit = matches!(self.line, Line::Corner | Line::Drink);
+        let awning = style != Style::Barred
+            && rng.chance(match style {
+                Style::Traditional => 0.5,
+                Style::Modern => 0.15,
+                _ => 0.3,
+            });
+        match rng.below(10) {
+            // Painted board under gooseneck lamps.
+            0..=3 if !lit => {
+                let (a, z) = ((v - size * 0.45).max(head), (v + size * 1.45).min(v1));
+                b.bar(
+                    self.paint(self.hue),
+                    f,
+                    l,
+                    r,
+                    a,
+                    z,
+                    0.0,
+                    out + 0.03,
+                    skip::BACK,
+                );
+                write(
+                    b,
+                    Text::new(self.font, size, self.ink),
+                    [m, v, out + 0.03],
+                    width - 0.4,
+                    &self.name,
+                );
+                if near {
+                    self.goosenecks(b, [l, r], z, rng);
+                }
+            }
+            // Letters painted on the wall.
+            4 if style == Style::Barred || style == Style::Traditional => {
+                let sum: u32 = self.wall.color[..3].iter().map(|&c| c as u32).sum();
+                let pale = self.wall.mat == Surface::BrickPainted.into() && sum > 430;
+                let ink = if pale { DARK } else { rgb(0xece6d6) };
+                write(
+                    b,
+                    Text::new(self.font, size * 1.2, ink),
+                    [m, v, 0.0],
+                    width - 0.2,
+                    &self.name,
+                );
+            }
+            // Cabinet lit from inside.
+            5..=7 if lit || style == Style::Aluminum => {
+                let lamp = rng.pick(&[
+                    Lamp::PanelWhite,
+                    Lamp::PanelWhite,
+                    Lamp::PanelRed,
+                    Lamp::PanelYellow,
+                    Lamp::PanelBlue,
+                ]);
+                let ink = match lamp {
+                    Lamp::PanelWhite => rng.pick(&[rgb(0xb01c1c), rgb(0x1c3a7a), DARK]),
+                    Lamp::PanelYellow => rgb(0xa01818),
+                    _ => WHITE,
+                };
+                let (a, z) = (
+                    (v - size * 0.4).max(head + 0.02),
+                    (v + size * 1.4).min(v1 - 0.02),
+                );
+                let (l, r) = (l + 0.2, r - 0.2);
+                let case = self.paint(rgb(0x55585a));
+                b.bar(case, f, l, r, a, z, 0.0, 0.3, skip::BACK | skip::FRONT);
+                b.rect(
+                    p.lamp(lamp),
+                    f,
+                    l + 0.03,
+                    r - 0.03,
+                    a + 0.03,
+                    z - 0.03,
+                    0.29,
+                );
+                write(
+                    b,
+                    Text::new(self.font, size, ink),
+                    [m, v, 0.29],
+                    width - 0.8,
+                    &self.name,
+                );
+                if near {
+                    let color = match lamp {
+                        Lamp::PanelRed => [1.0, 0.25, 0.16],
+                        Lamp::PanelYellow => [1.0, 0.74, 0.24],
+                        Lamp::PanelBlue => [0.24, 0.48, 1.0],
+                        _ => [1.0, 0.96, 0.88],
+                    };
+                    self.c.point(f.at(m, (a + z) / 2.0, 1.1), color, 35.0, 8.0);
+                }
+            }
+            // Separate letters, lit after dark.
+            _ => {
+                let t = if self.hue[0].max(self.hue[1]).max(self.hue[2]) < 0x60 {
+                    WHITE
+                } else {
+                    self.hue
+                };
+                write(
+                    b,
+                    Text::new(self.font, size, t).ink(Ink::Lit),
+                    [m, v, out + 0.02],
+                    width - 0.4,
+                    &self.name,
+                );
+            }
+        }
+        if awning {
+            let c0 = rng.pick(&[
+                rgb(0x274b3a),
+                rgb(0x7b2a2a),
+                rgb(0x2b3d5e),
+                rgb(0x2d2d2f),
+                rgb(0x2d2d2f),
+                rgb(0xb8a27a),
+            ]);
+            let c1 = if rng.chance(0.25) { rgb(0xe8e2d4) } else { c0 };
+            // Over the windows, or only over the door.
+            let u = if rng.chance(0.7) {
+                [l, r]
+            } else {
+                [(door - 1.2).max(l), (door + 1.2).min(r)]
+            };
+            facades::awning(b, f, u, [head - 0.55, head + 0.1], 1.15, [c0, c1]);
+            if near && c0 == c1 && rng.chance(0.7) {
+                let ink = if c0 == rgb(0xb8a27a) {
+                    DARK
+                } else {
+                    rgb(0xf0ebdc)
+                };
+                let t = Text::new(Font::Sans, 0.13, ink);
+                let words = self.kind.to_uppercase();
+                p.write_within(
+                    b,
+                    f,
+                    t,
+                    [(u[0] + u[1]) / 2.0, head - 0.49, 1.15],
+                    u[1] - u[0] - 0.2,
+                    &words,
+                );
+            }
+        }
+        if near && rng.chance(0.35) {
+            self.blade(b, rng);
+        }
+    }
+
+    fn goosenecks(&self, b: &mut Builder, [l, r]: [f32; 2], v: f32, _rng: &mut Rng) {
+        let (p, f) = (self.c.palette, &self.f);
+        let n = ((r - l) / 2.4).round().max(1.0) as u32;
+        let black = self.paint(DARK);
+        for k in 0..n {
+            let u = l + (r - l) * (k as f32 + 0.5) / n as f32;
+            let v = v + 0.12;
+            let arm = [
+                f.at(u, v, 0.02),
+                f.at(u, v + 0.18, 0.3),
+                f.at(u, v + 0.02, 0.6),
+            ];
+            b.pipe(black, &arm, 0.014, 4);
+            b.tube(
+                black,
+                f.at(u, v - 0.1, 0.6),
+                f.at(u, v + 0.04, 0.6),
+                0.12,
+                0.04,
+                8,
+                false,
+            );
+            let lens = shelf_down(f, u, v - 0.09);
+            b.rect(p.lamp(Lamp::Warm), &lens, -0.06, 0.06, 0.54, 0.66, 0.0);
+        }
+        let dir = -f.up * 0.9 - f.n * 0.42;
+        self.c.spot(
+            f.at((l + r) / 2.0, v + 0.25, 0.9),
+            dir,
+            [1.0, 0.76, 0.48],
+            55.0,
+            6.0,
+        );
+    }
+
+    /// Sign on a bracket, which faces along the walk.
+    fn blade(&self, b: &mut Builder, rng: &mut Rng) {
+        let (p, f) = (self.c.palette, &self.f);
+        let [u0, _, _, v1] = self.r;
+        let tall = matches!(self.line, Line::Drink | Line::Corner | Line::Food) && rng.chance(0.5);
+        let u = u0 + 0.22;
+        let sign = |v: f32, out: f32| Frame {
+            o: f.at(u, v, out),
+            r: -f.n,
+            up: f.up,
+            n: f.r,
+        };
+        let arm = self.paint(DARK);
+        if tall {
+            // Stacked neon letters, above the shop next door's sign.
+            let word = names::blade(self.kind);
+            let n = word.chars().count() as f32;
+            let (h, w) = (n * 0.36 + 0.3, 0.62);
+            let g = sign(self.head + 0.25, 0.62);
+            for v in [0.2, h - 0.2] {
+                b.bar(arm, &g, 0.25, 0.62, v - 0.03, v + 0.03, -0.03, 0.03, 0);
+            }
+            b.bar(
+                self.paint(self.hue),
+                &g,
+                -w / 2.0,
+                w / 2.0,
+                0.0,
+                h,
+                -0.11,
+                0.11,
+                0,
+            );
+            let ink = rng.pick(&[rgb(0xff5038), rgb(0xffe8b0), rgb(0x60ff9c), rgb(0xffb43c)]);
+            for s in [g, g.flipped()] {
+                let t = Text::new(Font::Poster, 0.27, ink).ink(Ink::Lit);
+                for (k, c) in word.chars().enumerate() {
+                    let v = h - 0.42 - 0.36 * k as f32;
+                    p.write(b, &s, t, [0.0, v, 0.11], c.encode_utf8(&mut [0; 4]));
+                }
+            }
+            let _ = v1;
+            return;
+        }
+        let v = (self.head + 0.05).min(v1 - 0.6);
+        b.bar(arm, f, u - 0.02, u + 0.02, v + 0.64, v + 0.68, 0.0, 1.0, 0);
+        let g = sign(v, 0.55);
+        b.bar(
+            self.paint(self.hue),
+            &g,
+            -0.4,
+            0.4,
+            0.0,
+            0.6,
+            -0.03,
+            0.03,
+            0,
+        );
+        for s in [g, g.flipped()] {
+            let t = Text::new(self.font, 0.13, self.ink);
+            p.write_within(b, &s, t, [0.0, 0.24, 0.03], 0.72, self.kind);
+        }
+    }
+
+    /// Loose things beside the door.
+    fn sidewalk(&self, b: &mut Builder, door: f32, walk: f32, rng: &mut Rng) {
+        let [u0, u1, v0, _] = self.r;
+        let (p, f) = (self.c.palette, &self.f);
+        if self.vacant || walk < 3.2 {
+            return;
+        }
+        let trendy = matches!(self.line, Line::Food | Line::Goods | Line::Personal);
+        if trendy && rng.chance(0.3) {
+            // Planters on both sides.
+            let pot = Skin::new(
+                Surface::ConcretePanel.into(),
+                rng.pick(&[WHITE, rgb(0x6a6c6c), rgb(0xc89070)]),
+            );
+            for u in [door - 1.25, door + 1.25] {
+                if u < u0 + 0.3 || u > u1 - 0.3 {
+                    continue;
+                }
+                b.tube(
+                    pot,
+                    f.at(u, v0 - 0.05, 0.35),
+                    f.at(u, v0 + 0.5, 0.35),
+                    0.2,
+                    0.26,
+                    8,
+                    false,
+                );
+                let soil = f.shelf(u, v0 + 0.46, 0.35);
+                b.rect(Skin::from(Surface::Mulch), &soil, -0.2, 0.2, -0.2, 0.2, 0.0);
+            }
+        }
+        if trendy && rng.chance(0.3) {
+            // Sandwich board, seen from up and down the walk.
+            let u = (door + 1.9).min(u1 - 0.4);
+            let wood = self.paint(rgb(0x5a3c28));
+            let board = self.paint(rgb(0x24282a));
+            for lean in [1.0, -1.0f32] {
+                let o = f.at(u + 0.22 * lean, v0, 1.0);
+                let up = (f.up * 0.95 - f.r * 0.22 * lean).normalize();
+                let g = Frame {
+                    o,
+                    r: -f.n * lean,
+                    up,
+                    n: (-f.n * lean).cross(up),
+                };
+                b.bar(wood, &g, -0.3, 0.3, 0.0, 0.95, -0.02, 0.0, 0);
+                b.rect(board, &g, -0.25, 0.25, 0.15, 0.9, 0.004);
+                let t = Text::new(Font::Script, 0.1, WHITE).align(Align::Center);
+                for (k, s) in [self.kind, "today", "10-6"].iter().enumerate() {
+                    let at = [0.0, 0.7 - 0.18 * k as f32, 0.005];
+                    p.write_within(b, &g, t, at, 0.44, s);
+                }
+            }
+        }
+    }
+}

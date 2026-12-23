@@ -164,3 +164,41 @@ pub fn apartments(rng: &mut Rng) -> String {
     let kind = rng.pick(&["Arms", "Manor", "Terrace", "Court", "Place", "Towers"]);
     format!("The {} {kind}", rng.pick(FIRST))
 }
+
+/// Lines of business, which decide what hangs in the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Line {
+    Food,
+    /// Bars, and everything lit by neon.
+    Drink,
+    /// Liquor, pawn, and check cashing: busy with posters.
+    Corner,
+    Personal,
+    Goods,
+}
+
+pub fn line(kind: &str) -> Line {
+    match kind {
+        "Taproom" | "Wine Bar" | "Cocktails" | "Lounge" | "Bar & Grill" => Line::Drink,
+        "Liquors" | "Pawn" | "Smoke Shop" | "Check Cashing" | "Laundry" | "Auto Parts"
+        | "Wireless" | "Dispensary" => Line::Corner,
+        "Coffee" | "Kitchen" | "Bakery" | "Noodles" | "Pizza" | "Creamery" | "Deli" | "Tacos"
+        | "Donuts" | "Pho" | "Diner" | "Teriyaki" | "Bagels" | "Burritos" | "Grocery"
+        | "Market" => Line::Food,
+        "Yoga" | "Tattoo" | "Barber Shop" | "Nails" | "Cleaners" | "Dental" | "Karate" | "Hair"
+        | "Vision" | "Tax Service" | "Fitness" | "Tutoring" => Line::Personal,
+        _ => Line::Goods,
+    }
+}
+
+/// One word for a tall, narrow sign.
+pub fn blade(kind: &str) -> String {
+    let word = match kind {
+        "Liquors" => "LIQUOR",
+        "Bar & Grill" | "Taproom" | "Wine Bar" | "Cocktails" => "BAR",
+        "Check Cashing" => "CHECKS",
+        "Auto Parts" => "PARTS",
+        _ => kind.split(' ').next().unwrap_or(kind),
+    };
+    word.to_uppercase()
+}

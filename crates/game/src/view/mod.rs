@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use glam::{DVec3, Vec3};
 use rtd_core::vehicle::VehicleSpec;
+use rtd_procgen::buildings::district;
 use rtd_procgen::palette::{Lamp, Palette};
 use rtd_render::{
     Camera, Gpu, Instance, InstanceId, MeshHandle, Renderer, Scene, Settings, Target, Transform, Ui,
@@ -168,6 +169,7 @@ impl View {
     pub fn finish(&mut self, sim: &Sim) {
         self.set_sky(sim);
         let eye = self.camera(sim, 1.0).position.truncate();
+        self.scene.environment.city_glow = district::city_glow(eye.as_vec2());
         self.tiles.finish(&mut self.scene, eye);
         self.shop.finish();
         self.people.finish(&mut self.scene);
@@ -177,6 +179,7 @@ impl View {
     pub fn load(&mut self, sim: &Sim, dt: f32, tiles: Vec<TileEvent>) {
         self.set_sky(sim);
         let eye = self.camera(sim, 1.0).position.truncate();
+        self.scene.environment.city_glow = district::city_glow(eye.as_vec2());
         self.tiles.update(&mut self.scene, sim, eye, dt, tiles);
     }
 

@@ -634,7 +634,11 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], props: &mut Vec<Prop>) {
     };
     let box_ = rstar::AABB::from_corners(o.to_array(), (o + TILE_SIZE).to_array());
     let mean = terrain.iter().sum::<f32>() / terrain.len() as f32;
-    let hills = mean > 1900.0;
+    let (low, high) = terrain
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(l, h), z| (l.min(*z), h.max(*z)));
+    let steep = high - low > 120.0;
+    let hills = mean > 1900.0 || steep;
     for b in env.footprint_ix.locate_in_envelope(box_) {
         let f = &env.footprints[b.data];
         if !(80.0..500.0).contains(&f.area) || crowd(f.center, 22.0) > 1 {
@@ -659,6 +663,16 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], props: &mut Vec<Prop>) {
     // Jittered grid over woods, parks, and wild slopes.
     const CELL: f64 = 9.0;
     let n = (TILE_SIZE / CELL) as i64;
+    let side = terrain.len().isqrt();
+    // Rise toward the south, per meter: north slopes hold snow, and grow trees.
+    let shade = |p: DVec2| {
+        let step = TILE_SIZE / (side - 1) as f64;
+        let q = ((p - o) / step)
+            .as_uvec2()
+            .min(glam::UVec2::splat(side as u32 - 2));
+        let at = |y: usize| terrain[y * side + q.x as usize] as f64;
+        (at(q.y as usize) - at(q.y as usize + 1)) / step
+    };
     for i in 0..n {
         for j in 0..n {
             let (gx, gy) = (id.x as i64 * n + i, id.y as i64 * n + j);
@@ -673,7 +687,13 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], props: &mut Vec<Prop>) {
                 None | Some(AreaKind::Scrub | AreaKind::Residential) if mean > 2050.0 => {
                     (0.12 + 0.6 * clump * clump, 0.95)
                 }
-                None | Some(AreaKind::Scrub) if hills => (0.02 + 0.12 * clump * clump, 0.8),
+                None | Some(AreaKind::Scrub) if hills => {
+                    let shade = (shade(p) * 1.8).clamp(-0.1, 0.65);
+                    (
+                        0.1 * (0.4 + shade.min(0.0)) + 0.18 * clump * clump + shade.max(0.0),
+                        0.9,
+                    )
+                }
                 _ => continue,
             };
             if pick < density {

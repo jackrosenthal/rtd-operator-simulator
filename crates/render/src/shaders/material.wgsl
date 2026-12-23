@@ -40,9 +40,13 @@ fn unpack_normal(t: vec4f, strength: f32) -> vec3f {
 fn fetch(layer: u32, uv: vec2f, dx: vec2f, dy: vec2f, strength: f32) -> Texel {
     var t: Texel;
     t.albedo = textureSampleGrad(surface_albedo, surface_sampler, uv, layer, dx, dy).rgb;
-    t.normal = unpack_normal(textureSampleGrad(surface_normal, surface_sampler, uv, layer, dx, dy), strength);
+    // Bumps much smaller than a pixel turn into moire under lamps; let the
+    // roughness stand for them instead.
+    let texels = log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-12)) * 0.5 + 10.0;
+    let near = saturate((6.0 - texels) / 4.0);
+    t.normal = unpack_normal(textureSampleGrad(surface_normal, surface_sampler, uv, layer, dx, dy), strength * near);
     let orm = textureSampleGrad(surface_orm, surface_sampler, uv, layer, dx, dy);
-    t.orm = orm.rgb;
+    t.orm = vec3f(mix(0.92, orm.r, near), mix(max(orm.g, 0.5 * strength), orm.g, near), orm.b);
     t.height = orm.a;
     return t;
 }
@@ -109,6 +113,10 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     let cell = floor(p / size.xy);
     let h = hash33(vec3f(cell + 0.5, seed * 91.7 + 3.1));
     let h2 = hash33(vec3f(cell * 1.7 + 11.5, seed * 37.1 + 8.2));
+    let h3 = hash33(vec3f(cell * 2.3 + 29.5, seed * 53.9 + 5.7));
+    // Shops are wide, and offices deep.
+    let shop = size.x > 6.0;
+    let office = !shop && size.z > 6.0;
     var ray = ray_in;
     ray = select(ray, vec3f(1e-4), abs(ray) < vec3f(1e-4));
     let o = vec3f(p - cell * size.xy, 0.0);
@@ -118,57 +126,108 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     let tx = select((0.0 - o.x) / ray.x, (box.x - o.x) / ray.x, ray.x > 0.0);
     let ty = select((0.0 - o.y) / ray.y, (box.y - o.y) / ray.y, ray.y > 0.0);
     let tz = -box.z / min(ray.z, -1e-4);
-    let t = min(tx, min(ty, tz));
-    let hit = o + ray * t;
-    let into = -hit.z / box.z;
+    var t = min(tx, min(ty, tz));
+    var hit = o + ray * t;
 
-    let walls = mix(vec3f(0.62, 0.58, 0.52), vec3f(0.5, 0.56, 0.6), h.x) * (0.7 + 0.5 * h.y);
+    let paint = mix(vec3f(0.6, 0.53, 0.43), vec3f(0.5, 0.55, 0.58), h.x);
+    let walls = mix(paint, h3 * 0.6 + 0.1, 0.35 * h3.y) * (0.7 + 0.5 * h.y);
     var albedo = walls;
-    var facing_light = 0.75;
     var glow = 0.0;
     if t == ty {
         if ray.y > 0.0 {
-            albedo = vec3f(0.75);
-            facing_light = 0.35;
+            albedo = vec3f(0.7);
             let g = abs(fract(vec2f(hit.x / 2.4, -hit.z / 2.4)) - 0.5);
-            glow = f32(g.x < 0.26 && g.y < 0.12);
+            glow = f32((shop || office) && g.x < 0.26 && g.y < 0.07);
         } else {
-            albedo = mix(vec3f(0.2, 0.17, 0.14), vec3f(0.3, 0.3, 0.32), h.z);
-            facing_light = 1.0;
+            albedo = mix(vec3f(0.2, 0.14, 0.09), vec3f(0.28, 0.28, 0.3), h.z);
         }
     } else if t == tz {
         // Doorway or picture on the back wall.
         let u = hit.xy / box.xy;
-        let door = f32(abs(u.x - 0.25 - 0.5 * h.z) < 0.12 && u.y < 0.72);
-        albedo *= 1.0 - 0.6 * door;
-        let picture = f32(abs(u.x - 0.75 + 0.5 * h.z) < 0.13 && abs(u.y - 0.58) < 0.14);
-        albedo = mix(albedo, h2 * 0.5, picture);
-    }
-    // Desks and shelves as a plane part way in.
-    let tf = -box.z * (0.35 + 0.3 * h.y) / min(ray.z, -1e-4);
-    if tf < t {
-        let f = o + ray * tf;
-        let u = f.x / box.x;
-        let skyline = 0.75 + 0.55 * step(0.55, hash11(floor(u * 4.0) + h.x * 57.0))
-            * hash11(floor(u * 9.0) + h.z * 31.0);
-        if f.y < skyline && abs(u - 0.5) < 0.42 {
-            albedo = mix(vec3f(0.16, 0.12, 0.09), vec3f(0.3), hash11(floor(u * 4.0) + h.y * 77.0));
-            facing_light = 0.7;
-            glow = 0.0;
+        if shop {
+            // Stocked shelves, and a lit board above them.
+            let bin = floor(vec2f(hit.x / 0.16, hit.y / 0.42));
+            let goods = hash33(vec3f(bin, h.x * 61.0));
+            if u.y < 0.6 { albedo = mix(vec3f(luminance(goods)), goods, 0.22) * 0.45 * step(0.12, fract(hit.y / 0.42)); }
+            glow = f32(abs(u.x - 0.5) < 0.24 && abs(u.y - 0.72) < 0.07) * step(0.5, h2.x) * 0.35;
+        } else {
+            let door = f32(abs(u.x - 0.25 - 0.5 * h.z) < 0.12 && u.y < 0.72);
+            albedo *= 1.0 - 0.6 * door;
+            let picture = f32(abs(u.x - 0.75 + 0.5 * h.z) < 0.13 && abs(u.y - 0.58) < 0.14);
+            albedo = mix(albedo, h2 * 0.5, picture);
         }
     }
-    let on = f32(h2.y < lit_share);
-    let lamp = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.95, 0.97, 1.0), step(0.45, h2.z)) * mix(120.0, 420.0, h.z);
-    var c = albedo / PI * facing_light * (lamp * on + daylight * 0.28 * exp(-into * 2.4));
-    c += lamp * on * glow * 6.0;
-    // Blinds, drawn to a random height.
-    let drop = select(0.0, 0.25 + 0.75 * hash11(h.y * 53.0 + cell.x), h.x > 0.45);
-    let v = o.y / size.y;
+    // Desks, sofas, and racks as planes part way in.
+    for (var i = 0; i < 2; i++) {
+        let share = select(0.55 + 0.25 * h.y, 0.18 + 0.2 * h.x, i == 0);
+        let tf = -box.z * share / min(ray.z, -1e-4);
+        if tf >= t { continue; }
+        let f = o + ray * tf;
+        let slot = floor(f.x / select(1.1, 1.7, shop) + h.x * 7.0 + f32(i) * 3.0);
+        let q = hash33(vec3f(slot, h.y * 57.0, h.z * 31.0 + f32(i)));
+        let top = select(0.45 + 0.6 * q.x, 0.8 + 0.8 * q.x, shop);
+        let inside = fract(f.x / select(1.1, 1.7, shop) + h.x * 7.0);
+        if q.y > 0.35 && f.y < top && inside > 0.08 {
+            let bin = floor(vec2f(f.x / 0.14, f.y / 0.3));
+            let goods = hash33(vec3f(bin, slot + 5.0));
+            albedo = select(mix(vec3f(0.14, 0.1, 0.07), vec3f(0.26), q.z), mix(vec3f(luminance(goods)), goods, 0.22) * 0.42, shop && f.y > 0.25);
+            glow = 0.0;
+            t = tf;
+            hit = f;
+        }
+    }
+
+    // Whole floors of offices stay on, or go dark, together.
+    let story = hash21(vec2f(cell.y, seed * 71.0 + 2.0));
+    var on = f32(h2.y < lit_share);
+    if office { on = f32(h2.y < lit_share * (0.35 + 1.3 * step(0.45, story)) || story > 0.94); }
+    let k = h.z * h.z;
+    var lux = mix(9.0, 38.0, k);
+    var tone = mix(vec3f(1.0, 0.56, 0.25), vec3f(1.0, 0.78, 0.52), h2.z);
+    if office {
+        lux = mix(8.0, 26.0, k);
+        tone = mix(vec3f(1.0, 0.85, 0.66), vec3f(0.86, 0.95, 1.0), step(0.4, h2.z));
+    } else if shop {
+        // Closed shops leave one light on.
+        lux = select(mix(3.0, 7.0, h.z), mix(20.0, 44.0, h.z), h2.z > 0.4);
+        tone = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.92, 0.97, 1.0), step(0.55, h3.x));
+    } else if h3.x > 0.93 {
+        // Only a television.
+        lux = 8.0;
+        tone = vec3f(0.35, 0.55, 1.0);
+    }
+    let lamp = tone * lux * on;
+    // Light pools around a lamp in homes, and spreads evenly elsewhere.
+    let bulb = vec3f(box.x * (0.25 + 0.5 * h3.y), box.y * mix(0.45, 0.9, h3.z), -box.z * (0.25 + 0.45 * h2.x));
+    let away = hit - bulb;
+    let pool = 2.6 / (1.0 + dot(away, away) * 0.45);
+    let into = -hit.z / box.z;
+    let spread = select(pool, 0.75 + 0.5 * into, shop || office);
+    var c = albedo / PI * (lamp * spread + daylight * 0.28 * exp(-into * 2.4));
+    c += lamp * glow * 1.6;
+    if !shop && !office {
+        // The lampshade.
+        let near = length(cross(bulb - o, normalize(ray)));
+        c += lamp * f32(near < 0.16 && dot(bulb - o, normalize(ray)) < length(hit - o)) * 0.9;
+    }
+
+    // Blinds drawn to a random height, or curtains gathered at the sides.
     var blind = 0.0;
-    if v > 1.0 - drop {
-        blind = 1.0;
-        let slat = 0.75 + 0.25 * sin(o.y * 125.0);
-        c = vec3f(0.72, 0.7, 0.64) * slat / PI * (daylight * 0.5 + lamp * on * 0.35);
+    let v = o.y / size.y;
+    let u = o.x / size.x;
+    if !shop {
+        let drop = select(0.0, 0.3 + 0.8 * h3.y, h.x > select(0.55, 0.4, office));
+        let cloth = select(0.0, 0.17 + 0.2 * h3.z, !office && h.x < 0.38);
+        let fabric = mix(vec3f(0.7, 0.66, 0.58), h3 * 0.5 + 0.25, 0.4 * h2.x);
+        if v > 1.0 - drop {
+            blind = 1.0;
+            let slat = 0.75 + 0.25 * sin(o.y * 125.0);
+            c = fabric * slat / PI * (daylight * 0.5 + lamp * 0.42);
+        } else if min(u, 1.0 - u) < cloth {
+            blind = 1.0;
+            let fold = 0.7 + 0.3 * sin(o.x * 42.0 + sin(o.x * 17.0) * 1.5);
+            c = fabric * fold / PI * (daylight * 0.45 + lamp * 0.55);
+        }
     }
     return Room(c, blind);
 }

@@ -456,7 +456,7 @@ impl Renderer {
             sharpen: s.sharpen,
             volume_far: FOG_RANGE,
             precipitation_depth: above.as_ref().map_or(0.0, |c| c.depth),
-            spare: 0.0,
+            city_glow: env.city_glow,
             key_dir: key_dir.to_array(),
             key_is_moon: key_is_moon as u32 as f32,
         };

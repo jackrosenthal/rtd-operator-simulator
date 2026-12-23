@@ -311,12 +311,12 @@ fn darkness() -> f32 { return smoothstep(0.02, -0.16, frame.sun_dir.z); }
 
 // Skyglow of the metro area at the zenith, in cd/m^2.
 fn night_glow() -> vec3f {
-    return vec3f(1.0, 0.86, 0.7) * 0.012 * darkness();
+    return vec3f(1.0, 0.84, 0.68) * mix(0.0015, 0.09, frame.city_glow) * darkness();
 }
 
 fn night_sky(d: vec3f) -> vec3f {
     let low = exp(-max(d.z, 0.0) * 3.5);
-    return night_glow() * (0.25 + 1.6 * low) + vec3f(0.35, 0.5, 1.0) * 0.0006 * darkness()
+    return night_glow() * (0.3 + 2.6 * low) + vec3f(0.35, 0.5, 1.0) * 0.0006 * darkness()
         + vec3f(0.5, 0.65, 1.0) * 0.004 * moon_lux() / 0.27;
 }
 
@@ -362,7 +362,7 @@ fn env_main(@builtin(global_invocation_id) id: vec3u) {
     let overhead = textureSampleLevel(dome_map, repeat_sampler, vec2f(0.1, 0.6), 5.0).rgb
         + textureSampleLevel(dome_map, repeat_sampler, vec2f(0.6, 0.6), 5.0).rgb;
     let ground = albedo * (overhead * 0.5 + state.sun.rgb * max(frame.sun_dir.z, 0.0) / PI
-        + night_glow() * 160.0);
+        + night_glow() * 25.0);
     let c = mix(ground, sky, smoothstep(-0.03, 0.01, d.z));
     textureStore(out_array, id.xy, id.z, vec4f(c, 1.0));
 }
@@ -435,6 +435,9 @@ fn light_main() {
         if i > 3u { band = 0.25; }
         out_state.sh[i] = vec4f(sh[i] * band * 4.0 * PI / total, 0.0);
     }
+    // Light that streets, windows, and walls scatter everywhere in a city:
+    // about 0.7 lux.  A radiance L from all around has sh[0] = 3.545 L.
+    out_state.sh[0] += vec4f(vec3f(1.0, 0.84, 0.66) * 0.22 * 3.545 * frame.city_glow * darkness(), 0.0);
 }
 
 // Tiling noise: Perlin-Worley in red, and Worley octaves in the rest.

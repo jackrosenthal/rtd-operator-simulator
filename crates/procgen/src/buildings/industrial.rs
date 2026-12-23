@@ -5,9 +5,10 @@ use rtd_core::world::Roof;
 use rtd_render::Surface;
 
 use super::Ctx;
-use super::commercial::{LIMESTONE, brick, party, shops, top, trade_for};
+use super::commercial::{LIMESTONE, brick, party, top, trade_for};
 use super::district::District;
 use super::lot::Lot;
+use super::storefront::shops;
 use crate::facades::{self, Curtain, Detail, Fill, Opening, Window};
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, Within, bounding_box, contains, rgb, skip};
 use crate::names::{self, Trade};
@@ -32,6 +33,7 @@ pub fn warehouse(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             rng.pick(&[WHITE, rgb(0xf4e8d4), rgb(0xe0e0dc), rgb(0xf0dcc4)]),
         )
     };
+    let wall = l.walled(wall);
     let stripe = Skin::new(
         p.matte,
         rng.pick(&[
@@ -292,7 +294,7 @@ pub fn strip_mall(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         }
         b.rect(base, f, 0.0, w.len, 0.0, lift, 0.0);
         let head = (lift + 4.4).min(h);
-        shops(c, b, w, stucco, base, [lift, head], trade, &mut r, d);
+        shops(c, b, l, w, stucco, base, [lift, head], trade, &mut r, d);
         b.rect(stucco, f, 0.0, w.len, head, h, 0.0);
         // The walk's roof, on posts, unless the street is too close.
         let deep = 2.6;
@@ -373,6 +375,7 @@ pub fn motel(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             ]),
         ),
     };
+    let wall = l.walled(wall);
     let accent = rng.pick(&[rgb(0x2c7a78), rgb(0xb03a2a), rgb(0x2c4a7c), rgb(0xc87a24)]);
     let trim = Skin::new(p.paint, rgb(0xe8e4d8));
     let floors = (l.height / 2.9).round().clamp(1.0, 3.0) as u32;
@@ -522,6 +525,7 @@ pub fn church(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         1 => Skin::new(Surface::SidingPainted.into(), WHITE),
         _ => brick(&mut rng, 0.6),
     };
+    let wall = l.walled(wall);
     let trim = Skin::new(Surface::ConcretePanel.into(), LIMESTONE);
     let cover = roofs::cover(&l.outer).filter(|_| l.roof() != Roof::Flat);
     let half = cover.as_ref().map_or(0.0, |r| r[0].half.min_element());

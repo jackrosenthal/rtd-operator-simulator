@@ -62,7 +62,7 @@ pub(crate) struct FrameUniform {
     pub sharpen: f32,
     pub volume_far: f32,
     pub precipitation_depth: f32,
-    pub spare: f32,
+    pub city_glow: f32,
     pub key_dir: [f32; 3],
     pub key_is_moon: f32,
 }

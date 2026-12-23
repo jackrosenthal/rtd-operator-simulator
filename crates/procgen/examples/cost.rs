@@ -1,0 +1,97 @@
+//! Times the scenery of single tiles on one thread, and counts triangles.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::Result;
+use clap::Parser;
+use rtd_core::geo::TileId;
+use rtd_core::pack;
+use rtd_core::world::{RailGraph, RoadGraph};
+use rtd_procgen::facades::Detail;
+use rtd_procgen::palette::Palette;
+use rtd_procgen::streets::Streets;
+use rtd_procgen::{Placed, TileInput, buildings};
+use rtd_render::Uploader;
+use rtd_world::surface::SurfaceBuilder;
+
+#[derive(Parser)]
+struct Args {
+    /// Data directory that holds `pack/`.
+    #[arg(long, default_value_os_t = pack::data_dir())]
+    data: PathBuf,
+    /// Tiles as `x,y`; by default, dense ones downtown and along Colfax.
+    #[arg(allow_hyphen_values = true)]
+    tiles: Vec<String>,
+}
+
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.join("pack/roads.bin"))?);
+    let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.join("pack/rails.bin"))?);
+    let palette = Palette::new(&Uploader::default());
+    let streets = Streets::new(&roads, &rails);
+    let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone());
+    let tiles = if args.tiles.is_empty() {
+        ["1,-1", "0,-1", "4,-4", "4,-1", "4,-3", "14,-12", "-46,57"]
+            .map(str::to_owned)
+            .to_vec()
+    } else {
+        args.tiles
+    };
+    for t in tiles {
+        let (x, y) = t.split_once(',').unwrap_or((&t, "0"));
+        let id = TileId {
+            x: x.parse()?,
+            y: y.parse()?,
+        };
+        let Ok(tile) = pack::load(&pack::tile_path(&args.data, id)) else {
+            println!("{t}: no tile");
+            continue;
+        };
+        let surface = surfaces.build(&tile);
+        let input = TileInput {
+            tile: &tile,
+            roads: &roads,
+            rails: &rails,
+            surface: &surface,
+        };
+        print!("{t}: {} buildings", tile.buildings.len());
+        for d in [Detail::Near, Detail::Middle] {
+            let mut best = Duration::MAX;
+            let mut built = Vec::new();
+            for _ in 0..12 {
+                let start = cpu();
+                built = buildings::build(&palette, &streets, &input, d).meshes;
+                best = best.min(cpu() - start);
+            }
+            let (count, bytes) = size(&built);
+            let count = count.map(|n| format!("{:.2}", n as f64 / 1e6)).join("/");
+            print!(
+                "; {d:?} {best:.0?}, {count} M triangles, {} MB",
+                bytes >> 20
+            );
+        }
+        println!();
+    }
+    Ok(())
+}
+
+/// Triangles per level, and bytes on the GPU.
+fn size(built: &[Placed]) -> ([usize; 3], usize) {
+    let mut count = [0; 3];
+    let mut bytes = 0;
+    for l in built.iter().flat_map(|p| p.lods.iter().rev().enumerate()) {
+        count[2 - l.0] += l.1.mesh.indices.len() / 3;
+        bytes += l.1.mesh.indices.len() * 4 + l.1.mesh.positions.len() * 40;
+    }
+    (count, bytes)
+}
+
+/// Time that this thread spent running, which holds up on a busy machine.
+fn cpu() -> Duration {
+    let stat = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
+    let ns = stat.split(' ').next().and_then(|s| s.parse().ok());
+    Duration::from_nanos(ns.unwrap_or(0))
+}

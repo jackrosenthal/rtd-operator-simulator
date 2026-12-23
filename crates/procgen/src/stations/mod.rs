@@ -174,13 +174,22 @@ pub fn replaces(tile: &Tile, b: &Building) -> bool {
         return true;
     }
     // Scans show canopies as low buildings.
-    b.height < 9.0
-        && b.name.is_none()
-        && tile.areas.iter().any(|a| {
-            let (c, _, _) = bounding_box(&ring(&b.footprint.outer));
-            let r = ring(&a.shape.outer);
-            a.kind == AreaKind::Platform && (contains(&r, c) || edge_distance(&r, c) < 2.0)
-        })
+    if b.height >= 9.0 || b.name.is_some() {
+        return false;
+    }
+    let mut platforms = tile
+        .areas
+        .iter()
+        .filter(|a| a.kind == AreaKind::Platform)
+        .peekable();
+    if platforms.peek().is_none() {
+        return false;
+    }
+    let (c, _, _) = bounding_box(&ring(&b.footprint.outer));
+    platforms.any(|a| {
+        let r = ring(&a.shape.outer);
+        contains(&r, c) || edge_distance(&r, c) < 2.0
+    })
 }
 
 /// Whether a station's hall opens onto the tunnel road at `p`.

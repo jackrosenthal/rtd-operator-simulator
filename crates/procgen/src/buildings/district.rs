@@ -30,6 +30,17 @@ pub fn in_boulder(p: Vec2) -> bool {
     p.distance(Vec2::new(-22_800.0, 29_000.0)) < 6500.0
 }
 
+/// Night light over a world position, for `Environment::city_glow`.
+pub fn city_glow(p: Vec2) -> f32 {
+    let near =
+        |x, y, reach: f32| 1.0 / (1.0 + p.distance_squared(Vec2::new(x, y)) / (reach * reach));
+    let sum = near(900.0, -800.0, 15_000.0).max(0.7 * near(-23_300.0, 29_000.0, 5000.0));
+    // The foothills hide the cities from the canyons.
+    let edge = if p.y > 20_000.0 { -25_000.0 } else { -20_500.0 };
+    let east = ((p.x - edge) / 1000.0 + 1.0).clamp(0.0, 1.0);
+    sum * (0.05 + 0.95 * east)
+}
+
 /// Classifies a world position in meters.
 pub fn district(p: Vec2) -> District {
     use District::*;

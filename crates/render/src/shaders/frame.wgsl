@@ -62,7 +62,8 @@ struct Frame {
     volume_far: f32,
     // 0 disables the precipitation map.
     precipitation_depth: f32,
-    spare: f32,
+    // Light of the metro area around the camera, 0..1.
+    city_glow: f32,
     // Toward the light that casts the cascades: the sun, or the moon.
     key_dir: vec3f,
     key_is_moon: f32,

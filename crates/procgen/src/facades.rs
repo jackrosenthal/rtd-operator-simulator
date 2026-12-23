@@ -421,11 +421,15 @@ fn solid_around(b: &mut Builder, f: &Frame, wall: Skin, r: [f32; 4], holes: &[Op
             .collect();
         spans.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut from = v0;
-        for (a, z) in spans {
-            b.rect(wall, f, w[0], w[1], from, a, 0.0);
+        for (a, z) in spans.into_iter().chain([(v1, v1)]) {
+            // Gables and upper floors start higher.
+            if from == v0 && v0 < 3.1 {
+                b.soiled(wall, f, [w[0], w[1], from, a], 0.0);
+            } else {
+                b.rect(wall, f, w[0], w[1], from, a, 0.0);
+            }
             from = z;
         }
-        b.rect(wall, f, w[0], w[1], from, v1, 0.0);
     }
 }
 

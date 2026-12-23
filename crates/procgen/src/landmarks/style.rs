@@ -83,7 +83,7 @@ pub fn hex(s: &str) -> Color {
 fn albedo(c: Color) -> [f32; 3] {
     let c = srgb(code(c));
     let y = c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
-    c.map(|v| v + (y - v) * 0.26)
+    c.map(|v| v + (y - v) * 0.2)
 }
 
 fn code(c: Color) -> u32 {
