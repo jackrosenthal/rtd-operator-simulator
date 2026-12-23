@@ -1047,7 +1047,8 @@ impl Bus {
                     &Contact {
                         load: w.load,
                         rated_load: axle.rated_load / 2.0,
-                        friction: f64::from(w.road.footing.friction) * w.road.footing.fade(vx.abs()),
+                        friction: f64::from(w.road.footing.friction)
+                            * w.road.footing.fade(vx.abs()),
                         vx,
                         vy,
                         tread: w.omega * axle.radius,

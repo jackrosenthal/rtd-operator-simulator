@@ -167,6 +167,32 @@ pub fn turning_radius(spec: &VehicleSpec) -> f64 {
     circle_radius(&points)
 }
 
+/// Farthest that the outside rear corner moves past the bus's side during a
+/// full-lock right turn from a straight line.
+pub fn tail_swing(spec: &VehicleSpec) -> f64 {
+    let ground = Plane::default();
+    let mut bus = bus_at(spec, 0.0, 1.5, &ground);
+    let half = f64::from(spec.width) / 2.0;
+    let controls = Controls {
+        steering: 1.0,
+        ..drive_controls()
+    };
+    let mut widest = 0.0_f64;
+    for _ in 0..(15.0 / DT) as usize {
+        bus.step(&controls, &ground);
+        let last = bus.section_count() - 1;
+        let start = if last == 0 {
+            0.0
+        } else {
+            f64::from(spec.articulation.unwrap_or(0.0))
+        };
+        let (pose, rotation) = bus.section_pose(last);
+        let corner = DVec3::new(start - f64::from(spec.length), half, 0.0);
+        widest = widest.max((pose + rotation * corner).y - half);
+    }
+    widest
+}
+
 /// Mean circumradius of widely spaced point triples.
 fn circle_radius(points: &[DVec2]) -> f64 {
     let gap = points.len() / 6;

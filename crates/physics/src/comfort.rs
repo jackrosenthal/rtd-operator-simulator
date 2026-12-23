@@ -11,20 +11,67 @@ pub struct Comfort {
     pub vertical: f64,
     pub longitudinal_jerk: f64,
     pub lateral_jerk: f64,
+    /// Set for the one step in which a harsh event begins.
+    pub harsh: Option<HarshEvent>,
+    /// The event which the ride has not settled from.
+    ongoing: Option<HarshEvent>,
+}
+
+/// Motion which throws a standing passenger off balance.
+///
+/// The limits equal the `harsh` bands in `assets/service/operating_rules.toml`.
+/// Passengers in `rtd-passengers` already stagger from 1.8 m/s².
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HarshEvent {
+    Acceleration,
+    Braking,
+    Cornering,
+    /// A jolt along the vehicle.
+    Jerk,
+}
+
+impl HarshEvent {
+    /// In m/s², or m/s³ for jerk.
+    pub const fn limit(self) -> f64 {
+        match self {
+            Self::Acceleration | Self::Cornering => 2.0,
+            Self::Braking => 2.5,
+            Self::Jerk => 5.0,
+        }
+    }
 }
 
 impl Comfort {
     pub(crate) fn update(&mut self, longitudinal: f64, lateral: f64, vertical: f64) {
-        // One-pole filters: 4 Hz for acceleration and 2 Hz for jerk, below
-        // which standing passengers respond.
-        let accel = 1.0 - (-std::f64::consts::TAU * 4.0 * DT).exp();
-        let jerk = 1.0 - (-std::f64::consts::TAU * 2.0 * DT).exp();
+        // One-pole filters at 2 Hz, below which standing passengers respond.
+        let share = 1.0 - (-std::f64::consts::TAU * 2.0 * DT).exp();
         let (long0, lat0) = (self.longitudinal, self.lateral);
-        self.longitudinal += (longitudinal - long0) * accel;
-        self.lateral += (lateral - lat0) * accel;
-        self.vertical += (vertical - self.vertical) * accel;
+        self.longitudinal += (longitudinal - long0) * share;
+        self.lateral += (lateral - lat0) * share;
+        self.vertical += (vertical - self.vertical) * share;
         self.longitudinal_jerk +=
-            ((self.longitudinal - long0) / DT - self.longitudinal_jerk) * jerk;
-        self.lateral_jerk += ((self.lateral - lat0) / DT - self.lateral_jerk) * jerk;
+            ((self.longitudinal - long0) / DT - self.longitudinal_jerk) * share;
+        self.lateral_jerk += ((self.lateral - lat0) / DT - self.lateral_jerk) * share;
+
+        let level = |event: HarshEvent| {
+            let value = match event {
+                HarshEvent::Acceleration => self.longitudinal,
+                HarshEvent::Braking => -self.longitudinal,
+                HarshEvent::Cornering => self.lateral.abs(),
+                HarshEvent::Jerk => self.longitudinal_jerk.abs(),
+            };
+            value / event.limit()
+        };
+        use HarshEvent::*;
+        self.harsh = None;
+        if self.ongoing.is_some_and(|event| level(event) < 0.7) {
+            self.ongoing = None;
+        }
+        if self.ongoing.is_none() {
+            self.harsh = [Acceleration, Braking, Cornering, Jerk]
+                .into_iter()
+                .find(|&event| level(event) > 1.0);
+            self.ongoing = self.harsh;
+        }
     }
 }

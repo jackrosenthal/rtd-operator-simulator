@@ -17,7 +17,7 @@ mod train;
 
 pub use air::{AirBrakes, LOW_AIR_PSI};
 pub use bus::{Bus, BusConfig, BusTelemetry};
-pub use comfort::Comfort;
+pub use comfort::{Comfort, HarshEvent};
 pub use ground::{Footing, Ground, GroundSample, Plane, RoadCondition, road_friction};
 pub use track::{ConstantTrack, Overhead, Track, TrackSample};
 pub use train::{BrakeState, MAX_CARS, Train, TrainConfig, TrainTelemetry};

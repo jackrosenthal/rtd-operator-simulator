@@ -36,7 +36,7 @@ pub struct DriveOutput {
 
 #[derive(Clone, Debug)]
 pub enum Drive {
-    Automatic(Automatic),
+    Automatic(Box<Automatic>),
     Electric(Electric),
 }
 
@@ -44,7 +44,9 @@ impl Drive {
     /// `driven_radius` is the driven wheels' rolling radius.
     pub fn new(spec: &VehicleSpec, driven_radius: f64) -> Self {
         match &spec.powertrain {
-            Powertrain::Diesel { .. } => Self::Automatic(Automatic::new(spec, driven_radius)),
+            Powertrain::Diesel { .. } => {
+                Self::Automatic(Box::new(Automatic::new(spec, driven_radius)))
+            }
             _ => Self::Electric(Electric::new(spec, driven_radius)),
         }
     }
@@ -248,8 +250,7 @@ impl Automatic {
             ratios.push(1.0);
         }
         let launch = f64::from(spec.performance.acceleration);
-        let reference_mass =
-            f64::from(spec.curb_mass) + f64::from(spec.seats) * SEATED_MASS;
+        let reference_mass = f64::from(spec.curb_mass) + f64::from(spec.seats) * SEATED_MASS;
         let mut engine = Self {
             behavior,
             ratios,
@@ -329,8 +330,8 @@ impl Automatic {
         };
         let full = self.full_torque(self.engine_speed) * air;
         let limit = self.launch_limit(input.axle_speed, dt);
-        let throttle = (self.throttle * cut)
-            .min((limit + friction + accessory) / (full + friction).max(1.0));
+        let throttle =
+            (self.throttle * cut).min((limit + friction + accessory) / (full + friction).max(1.0));
         let spool = throttle * smoothstep(self.idle, self.max * 0.6, self.engine_speed);
         let tau = if spool > self.boost { 0.7 } else { 0.4 };
         self.boost += (spool - self.boost) * (1.0 - (-dt / tau).exp());
@@ -351,11 +352,16 @@ impl Automatic {
             return f64::MAX;
         }
         let held = self.throttle > 0.5 && self.axle_acceleration < self.sluggish;
-        self.relief = approach(self.relief, f64::from(held), dt * if held { 0.3 } else { 1.0 });
+        self.relief = approach(
+            self.relief,
+            f64::from(held),
+            dt * if held { 0.3 } else { 1.0 },
+        );
         let speed_ratio = axle_speed.abs() * ratio / self.engine_speed.max(1.0);
         let axle = self.launch_torque * (1.0 + self.relief);
         // Spinning up the engine and gears takes a share.
-        let spin = (self.engine_inertia + TURBINE_INERTIA) * ratio * self.axle_acceleration.max(0.0);
+        let spin =
+            (self.engine_inertia + TURBINE_INERTIA) * ratio * self.axle_acceleration.max(0.0);
         axle / (ratio * GEAR_EFFICIENCY * self.multiplication(speed_ratio)) + spin
     }
 
@@ -380,7 +386,11 @@ impl Automatic {
     }
 
     fn watch_road(&mut self, input: &DriveInput, dt: f64) {
-        let tau = if input.throttle > self.demand { 0.15 } else { 5.0 };
+        let tau = if input.throttle > self.demand {
+            0.15
+        } else {
+            5.0
+        };
         self.demand += (input.throttle - self.demand) * (1.0 - (-dt / tau).exp());
         // Speeding up without throttle, or holding speed against the brakes,
         // takes a hill.
@@ -618,8 +628,7 @@ impl Automatic {
                 }
                 let speed = self.engine_speed / self.max;
                 let torque = self.power / self.max * (0.2 + 0.8 * speed).min(1.1);
-                self.retard * torque * smoothstep(0.30, 0.45, speed) * ratio.abs()
-                    / GEAR_EFFICIENCY
+                self.retard * torque * smoothstep(0.30, 0.45, speed) * ratio.abs() / GEAR_EFFICIENCY
             }
         }
     }

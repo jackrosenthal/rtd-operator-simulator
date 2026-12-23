@@ -16,9 +16,13 @@ pub struct TrainConfig {
     pub altitude: f64,
     /// Rate at which tractive and braking effort builds, in m/s³.
     pub jerk: f64,
+    /// Seconds without effort between braking and power, and between power
+    /// and braking.
+    pub dead_time: (f64, f64),
     /// Short-time power at the wheels over the motors' continuous rating.
     pub overload: f64,
-    /// Magnetic track brake deceleration, 0 when not fitted, in m/s².
+    /// Magnetic track brake deceleration at low speed, 0 when not fitted, in
+    /// m/s².
     pub track_brake: f64,
     /// Seconds without the deadman before the emergency brakes apply.
     pub deadman_delay: f64,
@@ -42,7 +46,8 @@ impl TrainConfig {
         let supplement = performance.emergency_brake - performance.service_brake * 1.1;
         Self {
             altitude: 1600.0,
-            jerk: if light { 1.2 } else { 0.9 },
+            jerk: if light { 1.5 } else { 0.9 },
+            dead_time: (0.6, 0.3),
             overload: if light { 1.5 } else { 2.0 },
             track_brake: if light {
                 f64::from(supplement).max(0.0)
@@ -103,6 +108,8 @@ struct Bogie {
     slip: f64,
     /// Effort permitted by slip control, from 0 to 1.
     limit: f64,
+    /// Seconds of sand left under the wheels after a slide.
+    sand: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -140,6 +147,10 @@ pub struct Train {
     pivots: (usize, usize),
     /// Commanded acceleration after jerk limiting, positive forward.
     command: f64,
+    /// Direction of the last effort: 1 for power, and -1 for braking.
+    mode: f64,
+    /// Seconds without effort.
+    coasted: f64,
     emergency: bool,
     holding: bool,
     deadman_released: f64,
@@ -238,6 +249,8 @@ impl Train {
             power: f64::from(power),
             pivots: (0, pivot),
             command: 0.0,
+            mode: -1.0,
+            coasted: 1.0,
             emergency: false,
             holding: true,
             deadman_released: 0.0,
@@ -301,10 +314,11 @@ impl Train {
             car.friction = 0.0;
             car.comfort = Comfort::default();
             for b in &mut car.bogies {
-                (b.slip, b.limit) = (0.0, 1.0);
+                (b.slip, b.limit, b.sand) = (0.0, 1.0, 0.0);
             }
         }
         self.command = 0.0;
+        self.coasted = 1.0;
         self.emergency = false;
         self.holding = speed == 0.0;
         self.refresh_states(track);
@@ -343,9 +357,27 @@ impl Train {
             self.config.jerk
         };
         // Releasing effort is quicker than building effort.
-        let easing = target.abs() < self.command.abs() && target * self.command >= 0.0;
-        let rate = if easing { jerk * 1.5 } else { jerk };
-        self.command = approach(self.command, target, rate * DT);
+        let easing = target.abs() < self.command.abs() || target * self.command < 0.0;
+        let rate = if easing { jerk * 1.3 } else { jerk };
+        let next = approach(self.command, target, rate * DT);
+        let next = if next * self.command < 0.0 { 0.0 } else { next };
+        let (to_power, to_brake) = self.config.dead_time;
+        let wait = if target > 0.0 { to_power } else { to_brake };
+        let ready = target * self.mode >= 0.0
+            || self.coasted >= wait
+            || self.emergency
+            || speed.abs() < 0.5;
+        self.command = if self.command == 0.0 && !ready {
+            0.0
+        } else {
+            next
+        };
+        if self.command == 0.0 {
+            self.coasted += DT;
+        } else {
+            self.coasted = 0.0;
+            self.mode = self.command.signum();
+        }
 
         let stopped = self.cars.iter().all(|c| c.velocity.abs() < 0.03);
         let idle = master <= 0.0 || !traction_allowed || direction == 0.0;
@@ -502,7 +534,13 @@ impl Train {
             let friction_wanted = if self.holding {
                 1.3 * moving_mass
             } else {
-                wanted - dynamic
+                let rolling: f64 = car
+                    .bogies
+                    .iter()
+                    .filter(|b| b.powered)
+                    .map(|b| b.weight / powered * b.limit)
+                    .sum();
+                wanted - dynamic * rolling
             };
             let lag = if self.emergency { 0.15 } else { 0.25 };
             car.friction += (friction_wanted - car.friction) * (1.0 - (-DT / lag).exp());
@@ -521,7 +559,7 @@ impl Train {
                 let share = if b.powered { b.weight / powered } else { 0.0 };
                 let pull = car.traction * direction * share * b.limit;
                 let hold = (dynamic * share + car.friction * b.weight) * b.limit;
-                let sanded = if sanding || b.limit < 0.9 {
+                let sanded = if sanding || b.sand > 0.0 {
                     (rail.adhesion + 0.08).min(rail.adhesion.max(0.25))
                 } else {
                     rail.adhesion
@@ -548,8 +586,18 @@ impl Train {
                 }
                 let sliding = b.slip.abs() > 0.03 * speed + 0.15;
                 slipping |= sliding;
-                let recovery = if sliding { -4.0 } else { 0.5 };
-                b.limit = (b.limit + recovery * DT).clamp(0.15, 1.0);
+                b.sand = if sliding { 4.0 } else { b.sand - DT };
+                // The controller drops below what the rail holds until the
+                // wheels roll, returns, and feels for more.
+                let held = b.limit * grip / demand.abs().max(1.0);
+                b.limit = if sliding {
+                    approach(b.limit, (0.55 * held).clamp(0.05, 1.0), 6.0 * DT)
+                } else if b.slip != 0.0 {
+                    b.limit
+                } else {
+                    let rate = if b.limit < 0.9 * held { 3.0 } else { 0.15 };
+                    (b.limit + rate * DT).min(1.0)
+                };
                 if pull.abs() >= hold {
                     drive += force;
                 } else {
@@ -558,7 +606,9 @@ impl Train {
             }
             if self.emergency && speed > 0.05 {
                 let rail = middle.adhesion / 0.30;
-                braking += self.config.track_brake * mass * lerp(0.7, 1.0, rail.min(1.0));
+                // Sliding iron grips less as the speed rises.
+                let grip = lerp(0.7, 1.0, rail.min(1.0)) / (1.0 + 0.03 * speed);
+                braking += self.config.track_brake * mass * grip;
             }
 
             let tonnes = mass / 1000.0;
@@ -623,7 +673,9 @@ impl Train {
             0.0
         };
         t.energy_kwh += wire_power * DT / 3.6e6;
-        t.sanding = self.emergency && self.cars[0].velocity.abs() > 0.1 || slipping;
+        let sand = |c: &Car| c.bogies.iter().any(|b| b.sand > 0.0);
+        t.sanding =
+            self.cars[0].velocity.abs() > 0.1 && (self.emergency || self.cars.iter().any(sand));
         t.track_brakes = self.emergency && self.config.track_brake > 0.0;
         for state in &mut self.states {
             state.wheel_slip = slipping;
@@ -758,6 +810,7 @@ fn group_axles(spec: &VehicleSpec) -> (Vec<Bogie>, Vec<usize>) {
                 weight: 0.0,
                 slip: 0.0,
                 limit: 1.0,
+                sand: 0.0,
             });
             (start, members) = (offset, 1.0);
         } else if let Some(bogie) = bogies.last_mut() {
