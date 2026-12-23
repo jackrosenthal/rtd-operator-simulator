@@ -4105,6 +4105,7 @@ dependencies = [
  "rayon",
  "rstar",
  "rtd-core",
+ "rtd-world",
  "rusqlite",
  "serde",
  "serde_json",
@@ -4329,11 +4330,14 @@ dependencies = [
  "crossbeam-channel",
  "glam",
  "i_overlay",
+ "postcard",
  "rstar",
  "rtd-core",
  "rustc-hash 2.1.5",
+ "serde",
  "spade",
  "tracing",
+ "zstd",
 ]
 
 [[package]]

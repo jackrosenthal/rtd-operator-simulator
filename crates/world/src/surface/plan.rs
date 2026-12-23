@@ -63,6 +63,10 @@ impl Region {
         run(&self.contours, &o.contours, OverlayRule::Difference)
     }
 
+    pub fn and(&self, o: &Self) -> Self {
+        run(&self.contours, &o.contours, OverlayRule::Intersect)
+    }
+
     /// Grows by `d` meters, or shrinks when negative.
     pub fn offset(&self, d: f64) -> Self {
         if self.contours.is_empty() {

@@ -94,7 +94,9 @@ fn main() -> Result<()> {
     let roads = Arc::new(pack::load(&dir.join("pack/roads.bin"))?);
     let rails = Arc::new(pack::load(&dir.join("pack/rails.bin"))?);
     let horizon: Arc<Horizon> = Arc::new(pack::load(&dir.join("pack/horizon.bin"))?);
-    let builder = SurfaceBuilder::new(roads, rails).with_horizon(horizon.clone());
+    let builder = SurfaceBuilder::new(roads, rails)
+        .with_horizon(horizon.clone())
+        .with_stored(&dir);
     let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
     let up = renderer.uploader().clone();
     let materials = GroundMaterials::new(&up);

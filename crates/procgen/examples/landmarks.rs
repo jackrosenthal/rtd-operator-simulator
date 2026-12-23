@@ -169,7 +169,9 @@ fn main() -> Result<()> {
     let horizon: Arc<Horizon> = Arc::new(pack::load(&load("horizon.bin"))?);
     let paint = GroundMaterials::new(renderer.uploader());
     let mut world = World {
-        surfaces: SurfaceBuilder::new(roads, rails).with_horizon(horizon.clone()),
+        surfaces: SurfaceBuilder::new(roads, rails)
+            .with_horizon(horizon.clone())
+            .with_stored(&args.data),
         tiles: HashMap::new(),
         data: args.data.clone(),
     };

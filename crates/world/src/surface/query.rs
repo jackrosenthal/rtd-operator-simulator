@@ -30,34 +30,35 @@ fn cell(v: f32) -> usize {
 
 impl Grid {
     pub fn new(sheets: &[Sheet]) -> Self {
-        let cells = |s: &Sheet, v: [u32; 3]| {
-            let p = v.map(|i| s.positions[i as usize].truncate());
-            let (lo, hi) = (p[0].min(p[1]).min(p[2]), p[0].max(p[1]).max(p[2]));
-            (cell(lo.y)..=cell(hi.y))
-                .flat_map(move |y| (cell(lo.x)..=cell(hi.x)).map(move |x| y * CELLS + x))
-                .filter(move |&c| {
-                    let min = Vec2::new((c % CELLS) as f32, (c / CELLS) as f32) * CELL;
-                    overlaps(p, min, min + CELL)
-                })
-        };
-        let mut start = vec![0u32; CELLS * CELLS + 1];
-        for s in sheets {
-            for t in &s.triangles {
-                cells(s, t.v).for_each(|c| start[c + 1] += 1);
+        let mut found: Vec<(u32, u32, u32)> = Vec::new();
+        for (si, s) in sheets.iter().enumerate() {
+            for (ti, t) in s.triangles.iter().enumerate() {
+                let p = t.v.map(|i| s.positions[i as usize].truncate());
+                let (lo, hi) = (p[0].min(p[1]).min(p[2]), p[0].max(p[1]).max(p[2]));
+                let (x0, x1, y0, y1) = (cell(lo.x), cell(hi.x), cell(lo.y), cell(hi.y));
+                for y in y0..=y1 {
+                    for x in x0..=x1 {
+                        let min = Vec2::new(x as f32, y as f32) * CELL;
+                        // A single row or column of cells needs no closer look.
+                        if x0 == x1 || y0 == y1 || overlaps(p, min, min + CELL) {
+                            found.push(((y * CELLS + x) as u32, si as u32, ti as u32));
+                        }
+                    }
+                }
             }
+        }
+        let mut start = vec![0u32; CELLS * CELLS + 1];
+        for f in &found {
+            start[f.0 as usize + 1] += 1;
         }
         for c in 0..CELLS * CELLS {
             start[c + 1] += start[c];
         }
         let mut next = start.clone();
-        let mut items = vec![(0, 0); start[CELLS * CELLS] as usize];
-        for (si, s) in sheets.iter().enumerate() {
-            for (ti, t) in s.triangles.iter().enumerate() {
-                for c in cells(s, t.v) {
-                    items[next[c] as usize] = (si as u32, ti as u32);
-                    next[c] += 1;
-                }
-            }
+        let mut items = vec![(0, 0); found.len()];
+        for (c, s, t) in found {
+            items[next[c as usize] as usize] = (s, t);
+            next[c as usize] += 1;
         }
         Self { start, items }
     }

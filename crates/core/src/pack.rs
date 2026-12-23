@@ -7,6 +7,7 @@
 //! <data dir>/pack/horizon.bin      world::Horizon
 //! <data dir>/pack/ridership.bin    ridership::Ridership, when the source is present
 //! <data dir>/pack/tiles/X_Y.bin    world::Tile
+//! <data dir>/pack/ground/X_Y.bin   the tile's surface, from rtd_world::surface
 //! ```
 
 use std::path::{Path, PathBuf};

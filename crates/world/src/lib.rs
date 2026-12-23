@@ -97,7 +97,8 @@ impl World {
         let (roads, rails) = (Arc::new(roads), Arc::new(rails));
         let horizon = Arc::new(horizon);
         let builder = surface::SurfaceBuilder::new(roads.clone(), rails.clone())
-            .with_horizon(horizon.clone());
+            .with_horizon(horizon.clone())
+            .with_stored(data_dir);
         Ok(Self {
             lanes: lanes::LaneIndex::build(&roads, |e| !is_walk(e)),
             walks: lanes::LaneIndex::build(&roads, is_walk),

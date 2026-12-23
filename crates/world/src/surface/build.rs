@@ -24,7 +24,7 @@ const PANEL_HALF: f64 = 1.7;
 const GRAVEL: f64 = 0.95;
 /// Longest side of a triangle along a road, so that grades stay smooth.
 const STEP: f64 = 8.0;
-const MARGIN: f64 = 70.0;
+pub(super) const MARGIN: f64 = 70.0;
 const DOWNTOWN: f64 = 9000.0;
 
 /// Everything near the tile that one sheet needs.
@@ -354,13 +354,15 @@ impl Inputs<'_> {
         let mut trackway = rail_strip(TRACKWAY, &|t| t.in_street);
         if base && !trackway.is_empty() {
             // Pave the gap between the tracks and the lanes, too.
-            let near = Region::union(&rail_strip(TRACKWAY + 3.5, &|t| t.in_street));
+            let within = |r: f64| Region::union(&rail_strip(TRACKWAY + r, &|t| t.in_street));
             let mut parts = trackway.clone();
-            parts.extend(pavement.contours.iter().cloned());
+            parts.extend(pavement.and(&within(8.0)).contours);
             let closed = Region::union(&parts).offset(1.6).offset(-1.6);
-            let near = closed.minus(&closed.minus(&near));
+            let near = closed.and(&within(3.5));
+            parts = trackway.clone();
             trackway.extend(near.minus(&pavement).tidy(0.1, 0.0).contours);
             parts.extend(near.contours);
+            parts.append(&mut pavement.contours);
             pavement = Region::union(&parts);
         }
         let islands = Region::union(&self.islands(&drawn, &nodes));
@@ -492,7 +494,7 @@ impl Inputs<'_> {
             for p in [&walks, &cycles, &trails, &drive.contours] {
                 parts.extend(p.iter().cloned());
             }
-            let crossed = Lookup::new(&Region::union(&parts));
+            let crossed = Lookup::new(&Region { contours: parts });
             let mut parts = Vec::new();
             for (t, list) in tracks.iter().zip(&mut panels) {
                 if !t.in_street {

@@ -1,6 +1,7 @@
 //! Times the surface build for every tile near a place, and checks the seams.
 //!
-//! `surface_stats <lat> <lon> [radius in tiles]`
+//! `surface_stats <lat> <lon> [radius in tiles]`.  With `STORED=1`, reads the
+//! surfaces from the pack instead, as the game does.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -33,7 +34,10 @@ fn main() -> anyhow::Result<()> {
     let rails = Arc::new(pack::load(&dir.join("pack/rails.bin"))?);
     let load = t.elapsed();
     let t = Instant::now();
-    let b = SurfaceBuilder::new(roads, rails);
+    let mut b = SurfaceBuilder::new(roads, rails);
+    if std::env::var_os("STORED").is_some() {
+        b = b.with_stored(&dir);
+    }
     println!("load {load:.0?}, index {:.0?}", t.elapsed());
     let c = TileId::containing(project(a[0], a[1]));
     let r = a.get(2).copied().unwrap_or(0.0) as i32;
@@ -48,7 +52,7 @@ fn main() -> anyhow::Result<()> {
             let s = b.build(&tile);
             let full = cpu() - t;
             println!(
-                "{x},{y}: {:.0} ms, {} triangles, {} sheets, {} coarse",
+                "{x},{y}: {:.1} ms, {} triangles, {} sheets, {} coarse",
                 full * 1e3,
                 s.sheets.iter().map(|s| s.triangles.len()).sum::<usize>(),
                 s.sheets.len(),

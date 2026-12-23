@@ -24,7 +24,7 @@ use crate::osm::{Bounds, Osm};
 use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
-use crate::{busways, geom, layers, paths, ridership, strands, tiles};
+use crate::{busways, geom, ground, layers, paths, ridership, strands, tiles};
 
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
@@ -1309,6 +1309,8 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             &grader,
         )?;
         t.lap("tiles");
+        ground::build(data)?;
+        t.lap("ground");
     }
     let horizon: PathBuf = pack_dir.join("horizon.bin");
     if opt.bbox.is_none() && pack::load::<Horizon>(&horizon).is_err() {

@@ -4,6 +4,7 @@
 
 mod arrange;
 mod build;
+mod code;
 pub mod cover;
 mod creek;
 mod field;
@@ -11,8 +12,10 @@ pub mod junction;
 mod plan;
 mod query;
 pub mod ribbon;
+mod stored;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use glam::{DVec2, Vec3};
@@ -25,7 +28,7 @@ pub use field::{BALLAST, CURB};
 pub use query::Hit;
 
 /// What the ground is made of.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Ground {
     Road(Surface),
     /// Concrete pan between the pavement and the curb.
@@ -113,6 +116,8 @@ pub struct SurfaceBuilder {
     group_level: Vec<Level>,
     arms: Vec<OnceLock<Vec<junction::Arm>>>,
     curbs: Vec<bool>,
+    /// Where the pack with finished surfaces lies.
+    stored: Option<PathBuf>,
 }
 
 impl SurfaceBuilder {
@@ -147,6 +152,7 @@ impl SurfaceBuilder {
             rail_group,
             group_level,
             horizon: None,
+            stored: None,
             curbs: curbs(&roads),
             arms: roads.junctions.iter().map(|_| OnceLock::new()).collect(),
             roads,
@@ -162,10 +168,14 @@ impl SurfaceBuilder {
         }
     }
 
-    /// Runs on any thread.  Deterministic, and seamless with the neighbors.
+    /// Reads the surface from the pack, or lays out the tile, which takes far
+    /// longer.  Runs on any thread.  Deterministic, and seamless with the
+    /// neighbors.
     pub fn build(&self, tile: &Tile) -> TileSurface {
-        let (sheets, coarse) = build::sheets(self, tile);
-        TileSurface::new(tile.id, sheets, coarse)
+        self.stored(tile).unwrap_or_else(|| {
+            let (sheets, coarse) = build::sheets(self, tile);
+            TileSurface::new(tile.id, sheets, coarse)
+        })
     }
 
     /// How the edge's lanes and pavement change along the way.

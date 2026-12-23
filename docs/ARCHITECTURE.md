@@ -27,7 +27,8 @@ simulates service, and renders.
 Dependencies point down the table's layers, never up: `core` <- `world`,
 `schedule`, `render` <- `procgen`, `vehicles`, `physics`, `traffic`, `ops`,
 `cabui`, `audio`, `passengers`, `people` <- `game`.  Crates in the same layer do not depend on each
-other unless their `Cargo.toml` already says so.  E.g., `people` depends on
+other unless their `Cargo.toml` already says so.  `rtd-data` uses `world` to
+build the stored ground.  E.g., `people` depends on
 `passengers`, because a figure is drawn from a `Person`, an `Activity`, and
 `Cues`.
 
@@ -98,6 +99,18 @@ bus from several sides, and `--example trains` a train.
 for trips after midnight.  The simulation steps at a fixed 120 Hz for physics
 and 10 Hz for traffic and operations, and rendering interpolates.  Given the
 same seed, date, and inputs, the simulation repeats exactly.
+
+## Stored ground
+
+The ground surface of a tile joins the terrain, roads, rails, walks, and
+bridges into one watertight mesh.  Building the surface takes up to 0.6 s in
+the city, so `rtd-data ground` builds every tile ahead of time, and stores the
+results in `pack/ground`.  `rtd-data build` runs the same step last.
+
+Each file records a fingerprint of the tile and graphs behind the surface.
+When the fingerprint differs, `rtd-world` builds the surface on the spot, which
+is correct but slow.  After changing how surfaces are built, bump `VERSION` in
+`crates/world/src/surface/stored.rs`, and run `rtd-data ground`.
 
 ## Curated data
 

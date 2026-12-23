@@ -7,6 +7,7 @@ mod busways;
 mod dem;
 mod ease;
 mod geom;
+mod ground;
 mod gtfs;
 mod inspect;
 mod layers;
@@ -62,6 +63,9 @@ enum Command {
     Fetch(FetchArgs),
     /// Compile the packs from downloaded sources.
     Build(BuildArgs),
+    /// Lay out the finished ground of the packed tiles, which `build` does, too.
+    /// Run after a change to the shape of streets and terrain in `rtd-world`.
+    Ground,
     /// Speak every announcement, stop name, and line of dialogue, using `uv`.
     /// The first run takes hours, and later runs speak only what changed.
     Voice,
@@ -99,6 +103,7 @@ fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Fetch(f) => sources::fetch(&data, f.refresh),
         Command::Build(b) => build::build(&data, &options(b)),
+        Command::Ground => ground::build(&data),
         Command::All { fetch, build } => {
             sources::fetch(&data, fetch.refresh)?;
             build::build(&data, &options(build))?;

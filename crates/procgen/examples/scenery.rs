@@ -128,7 +128,9 @@ fn main() -> Result<()> {
         landmarks: materials,
         streets: Streets::new(&roads, &rails),
         library: Library::new(palette, day_of_year(&args.date)?),
-        surfaces: SurfaceBuilder::new(roads.clone(), rails.clone()).with_horizon(horizon),
+        surfaces: SurfaceBuilder::new(roads.clone(), rails.clone())
+            .with_horizon(horizon)
+            .with_stored(&args.data),
         rails,
         roads,
         data: args.data.clone(),
