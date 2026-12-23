@@ -561,9 +561,28 @@ pub fn decide(
         {
             return hold(me.ahead + point);
         }
+        let red = matches!(aspect, Some((Aspect::Red, _)));
+        // After the light turns red, only someone who still moves through
+        // keeps a left turn waiting.
+        if red
+            && gate.turn == Turn::Left
+            && let Some(point) = waiting_point(gate, me)
+            && me.ahead + point > -4.0
+        {
+            let turning = Claim {
+                rank: Rank::Left,
+                ..me.clone()
+            };
+            let crosses = |c: &Claim| {
+                let one = std::slice::from_ref(c);
+                c.ahead < OVER && c.speed > 0.5 && !clear(&gate.hub, &turning, one, 0.0)
+            };
+            if others.iter().any(crosses) {
+                return hold(me.ahead + point);
+            }
+        }
         // Whoever stands just past the line when the light turns red waits for
         // a gap.
-        let red = matches!(aspect, Some((Aspect::Red, _)));
         let short = me.ahead > -4.0 && !obstructs(&gate.hub, me, others);
         if red && me.speed < 0.5 && short {
             let last = Claim {
