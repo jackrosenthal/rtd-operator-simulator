@@ -1,0 +1,144 @@
+# Truck spacing 7.72 m, 720 mm wheels, door width: RTD Light Rail Design Criteria 2024, section 13,
+# https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf (confirmed)
+# Offsets run from the front coupler face.  The car is bidirectional, with a cab at each end.
+# Axle track is the rail gauge.  Door positions: assumed from photos, four doors per side.
+# Doors open onto internal steps; accessible boarding uses the front door, a high block, and a manual bridge plate.
+# Fleet numbers, mass, folding doors: https://www.greaterdenvertransit.com/sd100/ (confirmed)
+# Seats: 64 as built, less 16 removed for accessibility (inferred)
+# Power and rates: https://en.wikipedia.org/wiki/Siemens_SD-100_and_SD-160 (inferred to apply to Denver)
+# RTD planned to retire the eleven 1993 cars by the end of 2025; whether 101-111 still run is unknown.
+id = "siemens-sd100"
+name = "Siemens SD-100"
+manufacturer = "Siemens"
+model = "SD-100"
+model_years = "1993-2002"
+class = "light-rail"
+fleet_numbers = ["101-149"]
+length = 24.8
+width = 2.65
+height = 3.79
+floor_height = 0.985
+curb_mass = 40370.0
+gross_mass = 57870.0
+seats = 48
+standees = 97
+wheelchair_positions = 4
+articulation = 12.4
+
+[[axles]]
+offset = 3.78
+track = 1.435
+wheel_radius = 0.36
+steered = false
+driven = true
+dual = false
+
+[[axles]]
+offset = 5.58
+track = 1.435
+wheel_radius = 0.36
+steered = false
+driven = true
+dual = false
+
+[[axles]]
+offset = 11.5
+track = 1.435
+wheel_radius = 0.36
+steered = false
+driven = false
+dual = false
+
+[[axles]]
+offset = 13.3
+track = 1.435
+wheel_radius = 0.36
+steered = false
+driven = false
+dual = false
+
+[[axles]]
+offset = 19.22
+track = 1.435
+wheel_radius = 0.36
+steered = false
+driven = true
+dual = false
+
+[[axles]]
+offset = 21.02
+track = 1.435
+wheel_radius = 0.36
+steered = false
+driven = true
+dual = false
+
+[[doors]]
+offset = 2.75
+width = 1.24
+right_side = true
+kind = "folding"
+ramp = false
+
+[[doors]]
+offset = 2.75
+width = 1.24
+right_side = false
+kind = "folding"
+ramp = false
+
+[[doors]]
+offset = 8.55
+width = 1.24
+right_side = true
+kind = "folding"
+ramp = false
+
+[[doors]]
+offset = 8.55
+width = 1.24
+right_side = false
+kind = "folding"
+ramp = false
+
+[[doors]]
+offset = 16.25
+width = 1.24
+right_side = true
+kind = "folding"
+ramp = false
+
+[[doors]]
+offset = 16.25
+width = 1.24
+right_side = false
+kind = "folding"
+ramp = false
+
+[[doors]]
+offset = 22.05
+width = 1.24
+right_side = true
+kind = "folding"
+ramp = false
+
+[[doors]]
+offset = 22.05
+width = 1.24
+right_side = false
+kind = "folding"
+ramp = false
+
+[powertrain]
+type = "electric-rail"
+voltage = 750.0
+power = 300000.0
+
+[performance]
+# confirmed: 55 mph
+top_speed = 24.6
+acceleration = 1.07
+service_brake = 1.31
+emergency_brake = 2.63
+# The minimum curve radius is 25 m.
+turning_radius = 0.0

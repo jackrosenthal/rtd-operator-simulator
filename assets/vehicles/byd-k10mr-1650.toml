@@ -1,0 +1,77 @@
+# Fleet numbers, seats, curb mass, motors, battery: https://www.greaterdenvertransit.com/rtdbuses/1650series/ (confirmed)
+# RIGHT-HAND DRIVE.  The operator sits on the curb side behind a separate operator's door, which is not listed below.
+# All three passenger doors are on the right: https://www.apta.com/wp-content/uploads/Resources/mc/sustainability/presentations/Presentations/Langdon,%20Cooper%20R.pdf (confirmed)
+# Axle and door positions: measured from a side photo of 1679 (inferred, +-0.15 m)
+# Height, floor height, torque, standees, gross mass: assumed
+id = "byd-k10mr-1650"
+name = "BYD K10MR (16th Street FreeRide)"
+manufacturer = "BYD"
+model = "K10MR"
+model_years = "2016"
+class = "shuttle-bus"
+fleet_numbers = ["1651-1686"]
+length = 13.7
+width = 2.59
+height = 3.4
+floor_height = 0.36
+curb_mass = 13608.0
+gross_mass = 21500.0
+seats = 18
+standees = 80
+wheelchair_positions = 2
+
+[[axles]]
+offset = 2.28
+track = 2.17
+wheel_radius = 0.48
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 10.33
+track = 1.94
+wheel_radius = 0.48
+steered = false
+driven = true
+dual = true
+
+[[doors]]
+offset = 4.06
+width = 1.42
+right_side = true
+kind = "plug"
+ramp = true
+
+[[doors]]
+offset = 8.6
+width = 1.4
+right_side = true
+kind = "plug"
+ramp = false
+
+[[doors]]
+offset = 12.19
+width = 1.37
+right_side = true
+kind = "plug"
+ramp = false
+
+[powertrain]
+type = "battery-electric"
+# confirmed: two 90 kW motors
+motor_power = 180000.0
+# assumed: both motors, at the motor shafts
+peak_torque = 700.0
+battery_kwh = 292.0
+
+[performance]
+# assumed: typical transit figures; the Altoona reports could not be downloaded.
+top_speed = 17.9
+acceleration = 1.0
+# inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
+service_brake = 4.2
+# assumed: ABS-limited stop on dry pavement.
+emergency_brake = 5.8
+# assumed from the 8.05 m wheelbase
+turning_radius = 14.0

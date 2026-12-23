@@ -1,0 +1,86 @@
+# Fleet numbers, curb mass, engine: https://www.greaterdenvertransit.com/rtdbuses/1500series/ (confirmed)
+# Length, wheelbase, overhangs, tracks, gross mass, 50.75 ft turning radius: https://www.mcicoach.com/site-content/uploads/2023/01/MCI-D-Series-Commuter-Specs.pdf (confirmed for the D4500)
+# Tag axle: 1.16 m behind the drive axle, from the length left over (inferred)
+# The second door serves the wheelchair lift; `ramp` marks the lift.  Position measured from a photo of 1526 (inferred, +-0.2 m)
+# Floor height: assumed
+# Seats: 55, the intercity coach figure in the 2026 asset management plan (inferred)
+# Front door: one leaf (photo of 1526)
+id = "mci-d4500cl-1500"
+name = "MCI D4500CL (1500 series)"
+manufacturer = "Motor Coach Industries"
+model = "D4500CL"
+model_years = "2013"
+class = "coach"
+fleet_numbers = ["1501-1554"]
+length = 13.84
+width = 2.59
+height = 3.48
+floor_height = 1.3
+curb_mass = 15920.0
+gross_mass = 22680.0
+seats = 55
+standees = 20
+wheelchair_positions = 2
+
+[[axles]]
+offset = 1.93
+track = 2.17
+wheel_radius = 0.51
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 10.01
+track = 1.94
+wheel_radius = 0.51
+steered = false
+driven = true
+dual = true
+
+[[axles]]
+offset = 11.17
+track = 2.17
+wheel_radius = 0.51
+steered = false
+driven = false
+dual = false
+
+[[doors]]
+offset = 0.85
+width = 0.8
+right_side = true
+kind = "swing-out"
+ramp = false
+
+[[doors]]
+offset = 5.55
+width = 1.2
+right_side = true
+kind = "swing-out"
+ramp = true
+
+[powertrain]
+type = "diesel"
+engine = "Cummins ISX12"
+# inferred: 410 hp, 1450 lb-ft, the rating MCI lists for the X12
+power = 306000.0
+peak_torque = 1966.0
+idle_rpm = 600.0
+max_rpm = 2100.0
+transmission = "Allison B500R, 6-speed automatic with retarder"
+# assumed: usual Allison B500 ratios
+gears = [3.51, 1.91, 1.43, 1.0, 0.74, 0.64]
+# assumed
+final_drive = 4.3
+
+[performance]
+# assumed: typical transit figures; the Altoona reports could not be downloaded.
+top_speed = 33.5
+acceleration = 1.0
+# inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
+service_brake = 4.2
+# assumed: ABS-limited stop on dry pavement.
+emergency_brake = 5.8
+# confirmed: 50.75 ft
+turning_radius = 15.47

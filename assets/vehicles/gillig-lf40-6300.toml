@@ -1,0 +1,79 @@
+# Fleet numbers, seats, height, engine: https://www.greaterdenvertransit.com/rtdbuses/6300series/ (confirmed)
+# Wheelbase and rear overhang: 2021 40-foot Gillig sheet, https://www.mpta-transit.org/sites/mpta/files/uploads/documents/events/2024-05/Specs_Large%20Bus%202024.pdf
+# (inferred to match RTD's buses; Wikipedia says 284 in)
+# Front overhang: 114 in to the bike rack on that sheet, less the rack (inferred)
+# Rear door position: measured from photos (inferred, +-0.2 m)
+# Track, wheel radius, standees, gross mass, Gillig floor height: assumed from typical figures
+# Ten seats fold for two wheelchair positions and two extra-space areas
+id = "gillig-lf40-6300"
+name = "Gillig Low Floor 40-foot (6300 series)"
+manufacturer = "Gillig"
+model = "Low Floor 40' (G27D102N4)"
+model_years = "2017-2018"
+class = "transit-bus"
+fleet_numbers = ["6301-6415"]
+length = 12.4
+width = 2.59
+height = 2.95
+floor_height = 0.38
+# The Greater Denver Transit page says 26000 lb; the 2021 sheet says 28480 lb.
+curb_mass = 12900.0
+gross_mass = 17960.0
+seats = 37
+standees = 35
+wheelchair_positions = 2
+
+[[axles]]
+offset = 2.24
+track = 2.17
+wheel_radius = 0.48
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 9.33
+track = 1.94
+wheel_radius = 0.48
+steered = false
+driven = true
+dual = true
+
+[[doors]]
+offset = 0.95
+width = 1.1
+right_side = true
+kind = "swing-in"
+ramp = true
+
+[[doors]]
+offset = 7.2
+width = 1.0
+right_side = true
+kind = "swing-out"
+ramp = false
+
+[powertrain]
+type = "diesel"
+engine = "Cummins L9"
+# inferred: common 280 hp, 900 lb-ft transit rating
+power = 209000.0
+peak_torque = 1220.0
+idle_rpm = 700.0
+max_rpm = 2200.0
+transmission = "ZF EcoLife 6AP1400B, 6-speed automatic with retarder"
+# confirmed for the EcoLife 1: https://en.wikipedia.org/wiki/ZF_EcoLife
+gears = [3.364, 1.909, 1.421, 1.0, 0.72, 0.615]
+# assumed
+final_drive = 5.38
+
+[performance]
+# assumed: typical transit figures; the Altoona reports could not be downloaded.
+top_speed = 29.0
+acceleration = 1.2
+# inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
+service_brake = 4.2
+# assumed: ABS-limited stop on dry pavement.
+emergency_brake = 5.8
+# confirmed for a 2021 40-foot Gillig: 44 ft, outside tire (same sheet)
+turning_radius = 13.4

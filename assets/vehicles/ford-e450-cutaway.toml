@@ -1,0 +1,71 @@
+# FlexRide and Access-a-Ride.  StarTrans body: https://cdn.rtd-denver.com/image/upload/v1767655613/TAM_Plan_2026_-_FINAL_poxtb1.pdf (confirmed)
+# Dimensions, engine, gross mass: 24-foot Senator II, https://www.forestriverbus.com/brochures/StarTrans-Senator-II-Brochure.pdf (inferred to be RTD's floor plan)
+# Greater Denver Transit calls the chassis an F450; the photos show an E-series nose (inferred E-450)
+# The engine burns gasoline.  `diesel` is the schema's only combustion powertrain.
+# Fleet numbers carry a letter, e.g., 422V and 519M; the full list was not found
+# Axles, doors, curb mass, power, ratios: assumed.  The second door serves the wheelchair lift.
+id = "ford-e450-cutaway"
+name = "Ford E-450 cutaway, StarTrans Senator II"
+manufacturer = "StarTrans (Forest River)"
+model = "Senator II on Ford E-450"
+model_years = "various"
+class = "cutaway"
+fleet_numbers = []
+length = 7.32
+width = 2.44
+height = 2.95
+floor_height = 0.76
+curb_mass = 4900.0
+gross_mass = 6577.0
+seats = 12
+standees = 0
+wheelchair_positions = 2
+
+[[axles]]
+offset = 0.95
+track = 1.76
+wheel_radius = 0.36
+steered = true
+driven = false
+dual = false
+
+[[axles]]
+offset = 4.96
+track = 1.96
+wheel_radius = 0.36
+steered = false
+driven = true
+dual = true
+
+[[doors]]
+offset = 2.35
+width = 0.79
+right_side = true
+kind = "folding"
+ramp = false
+
+[[doors]]
+offset = 6.3
+width = 1.1
+right_side = true
+kind = "swing-out"
+ramp = true
+
+[powertrain]
+type = "diesel"
+engine = "Ford 7.3L V8 (gasoline)"
+power = 242000.0
+peak_torque = 610.0
+idle_rpm = 650.0
+max_rpm = 4500.0
+transmission = "Ford TorqShift 6-speed automatic"
+gears = [3.97, 2.32, 1.52, 1.15, 0.86, 0.67]
+final_drive = 4.56
+
+[performance]
+# assumed
+top_speed = 31.0
+acceleration = 2.0
+service_brake = 4.5
+emergency_brake = 6.5
+turning_radius = 8.2
