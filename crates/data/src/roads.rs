@@ -909,7 +909,20 @@ fn junctions(
             .filter(|&e| r.edges[e as usize].attr.class.street())
             .collect()
     };
-    let is_junction: Vec<bool> = (0..r.nodes.len()).map(|n| arms(r, n).len() >= 3).collect();
+    // Where busways meet away from streets, e.g., below Union Station.
+    let busways = |r: &Roads, n: usize| -> Vec<u32> {
+        let class = |e: &u32| r.edges[*e as usize].attr.class;
+        let edges = r.nodes[n].edges.iter().copied();
+        let ways: Vec<u32> = edges.filter(|e| class(e) == RoadClass::Busway).collect();
+        if ways.len() >= 3 && arms(r, n).is_empty() {
+            ways
+        } else {
+            vec![]
+        }
+    };
+    let is_junction: Vec<bool> = (0..r.nodes.len())
+        .map(|n| arms(r, n).len() >= 3 || !busways(r, n).is_empty())
+        .collect();
 
     // Cluster nodes of one intersection between divided roads.
     let mut parent: Vec<u32> = (0..r.nodes.len() as u32).collect();

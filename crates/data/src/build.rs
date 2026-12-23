@@ -26,8 +26,8 @@ use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, busways, folds, geom, ground, lanes, layers, paths, pavement, paving, ridership,
-    shoulders, strands, tiles,
+    abutments, apart, busways, folds, geom, ground, lanes, layers, paths, pavement, paving,
+    ridership, shoulders, strands, tiles,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -875,9 +875,14 @@ fn make_room(roads: &mut Roads, ridden: HashSet<usize>) {
     for e in ridden {
         let attr = &mut roads.edges[e].attr;
         if matches!(attr.class, RoadClass::Service | RoadClass::Busway) {
-            let travel = |l: &&mut Lane| matches!(l.kind, LaneKind::Drive | LaneKind::Bus);
-            for l in attr.lanes.iter_mut().filter(travel) {
-                l.width = l.width.max(3.3);
+            let travel = |k| matches!(k, LaneKind::Drive | LaneKind::Bus);
+            let lanes = || attr.lanes.iter().filter(|l| travel(l.kind));
+            // The bus ramp at Union Station measures 7.9 m in DRAPP's photo.
+            let pair = lanes().any(|l| l.forward) && lanes().any(|l| !l.forward);
+            let busway = attr.class == RoadClass::Busway && !busways::center_running(attr);
+            let least = if pair && busway { 3.9 } else { 3.3 };
+            for l in attr.lanes.iter_mut().filter(|l| travel(l.kind)) {
+                l.width = l.width.max(least);
             }
         }
     }
@@ -1311,6 +1316,14 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         info!("{repaved} roads with a surface from aerial photos");
         let known = lanes::correct(&mut roads)?;
         lanes::fit(&mut roads, &pavement::load(data)?, &known, &osm);
+        info!(
+            "{} edges of divided streets moved apart",
+            apart::part(&mut roads)
+        );
+        info!(
+            "{} footways moved off the pavement",
+            apart::clear_walks(&mut roads)
+        );
         let wide = shoulders::needed(&pack_roads(&roads))?;
         lanes::widen(&mut roads, &wide);
         let platforms = busways::build(&mut roads, &stations(&feed));
