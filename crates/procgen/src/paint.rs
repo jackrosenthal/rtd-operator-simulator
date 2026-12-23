@@ -203,7 +203,7 @@ impl GroundMaterials {
             }),
             fresh: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
-                color: [0.62; 3],
+                color: [1.1; 3],
                 ..Material::surface(Surface::AsphaltNew).mapped(Mapping::World)
             }),
             patch: up.add_material(&Material {

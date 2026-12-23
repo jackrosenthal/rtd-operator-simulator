@@ -36,9 +36,9 @@ fn background(d: vec3f) -> vec3f {
     let day = smoothstep(0.0, 0.3, frame.sun_dir.z) * (1.0 - 0.7 * frame.clouds);
     let vivid = smoothstep(-0.2, -0.05, frame.sun_dir.z) * (1.0 - 0.7 * frame.clouds);
     var c = max(mix(vec3f(luminance(sky.rgb)), sky.rgb, 1.0 + 0.12 * vivid), vec3f(0.0)) * (1.0 + 0.25 * day);
-    // Hold the shapes in clouds brighter than the street.
-    let over = max(luminance(c) * state.exposure - 0.55, 0.0);
-    c *= (0.55 + over / (1.0 + 0.9 * over)) / (0.55 + over);
+    // Darken a sky brighter than the street, and keep the shapes in clouds.
+    let around = luminance(env_specular(normalize(up + vec3f(0.0, 0.0, 0.1)), 0.7)) * state.exposure;
+    c *= pow(min(0.6 / max(around, 1e-6), 1.0), 0.7);
     if d.z > -0.01 {
         let sun = dot(d, frame.sun_dir);
         // The disc is 0.53 degrees wide, and darkens toward the limb.

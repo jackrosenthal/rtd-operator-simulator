@@ -94,6 +94,42 @@ fn sample_surface(layer: u32, scale: f32, m: Mapped, frame3: mat3x3f, strength: 
     return out;
 }
 
+// Meters between the hollows and the tops of surfaces with joints or stones.
+fn relief_depth(layer: u32) -> f32 {
+    switch layer {
+        case 8u, 9u, 10u, 11u: { return 0.012; }
+        case 12u, 13u, 14u, 15u: { return 0.014; }
+        case 17u, 18u: { return 0.012; }
+        case 19u, 35u: { return 0.04; }
+        case 28u: { return 0.02; }
+        case 29u: { return 0.05; }
+        case 32u: { return 0.025; }
+        case 33u: { return 0.05; }
+        case 36u, 37u: { return 0.045; }
+        default: { return 0.0; }
+    }
+}
+
+// Moves the lookup to where the eye's ray meets the height map.  `ray` runs
+// from the eye, in the units of `uv` and along the normal.
+fn parallax(layer: u32, scale: f32, uv: vec2f, dx: vec2f, dy: vec2f, ray: vec3f, depth: f32, shift: vec2f) -> vec2f {
+    let count = 12u;
+    let slide = ray.xy / max(-ray.z, 0.18) * depth;
+    var before = 0.0;
+    var above = 1.0;
+    for (var i = 1u; i <= count; i++) {
+        let down = f32(i) / f32(count);
+        let q = (uv + slide * down) * scale + shift;
+        let gap = 1.0 - down - textureSampleGrad(surface_orm, surface_sampler, q, layer, dx * scale, dy * scale).a;
+        if gap <= 0.0 {
+            return uv + slide * mix(before, down, above / max(above - gap, 1e-4));
+        }
+        before = down;
+        above = gap;
+    }
+    return uv + slide;
+}
+
 fn map_axes(p: vec3f, axis: vec3f) -> Mapped {
     var m: Mapped;
     let dx = dpdx(p);
@@ -294,6 +330,26 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             map.dy[0] = uv_dy;
         }
         let vary = select(-1.0, blot.g * 0.7 + blot.b * 0.3, (m.flags & MAT_VARIED) != 0u);
+        let distance = length(v.position);
+        let deep = relief_depth(m.surfaces.x) * saturate(2.0 - distance / 9.0) * m.normal_strength;
+        if (frame.features & FEATURE_RELIEF) != 0u && view.kind == 0u && deep > 0.0 {
+            // Follow the copy that `fetch_varied` shows most of.
+            let shift = select(vec2f(0.0), hash22(vec2f(floor(vary * 9.0 + 0.5), 3.0)), vary >= 0.0);
+            let look = v.position / distance;
+            if map.planar {
+                let ray = vec3f(dot(look, t), dot(look, b), dot(look, n));
+                map.uv[0] = parallax(m.surfaces.x, m.scales.x, map.uv[0], map.dx[0], map.dy[0], ray, deep, shift);
+            } else if (m.flags & MAT_WORLD) != 0u {
+                for (var a = 0u; a < 3u; a++) {
+                    if map.weight[a] < 0.6 { continue; }
+                    var ray = look.yzx;
+                    if a == 1u { ray = look.xzy; }
+                    if a == 2u { ray = look; }
+                    ray.z = -abs(ray.z);
+                    map.uv[a] = parallax(m.surfaces.x, m.scales.x, map.uv[a], map.dx[a], map.dy[a], ray, deep, shift);
+                }
+            }
+        }
         var texel = sample_surface(m.surfaces.x, m.scales.x, map, frame3, m.normal_strength, vary);
         if m.surfaces.y != NONE && v.color.a < 0.999 {
             let other = sample_surface(m.surfaces.y, m.scales.y, map, frame3, m.normal_strength, vary);
@@ -310,14 +366,27 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let k = frame.dormant * mix(0.7, 1.0, smoothstep(0.35, 0.65, blot.g));
             texel.albedo = mix(texel.albedo, straw, k);
         }
+        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, blot, distance); }
+        if m.surfaces.x == frame.grass {
+            // Clumps, thin spots, and clover.
+            let clump = tile_noise(place / 8.0 + 0.61);
+            texel.albedo *= 0.62 + 0.5 * clump.r + 0.3 * fine.g;
+            texel.albedo = mix(texel.albedo, texel.albedo * vec3f(1.45, 1.12, 0.75), smoothstep(0.45, 0.8, clump.g * 0.6 + blot.b * 0.4));
+        }
         s.albedo *= texel.albedo;
         s.normal = texel.normal;
         s.ao = texel.orm.r;
         s.roughness *= texel.orm.g;
         s.metallic = max(s.metallic, texel.orm.b);
         height = texel.height;
-        // Hide the repeat.
+        // Hide the repeat, near and far.
         s.albedo *= 0.82 + 0.36 * blot.r;
+        if (m.flags & MAT_OBJECT) == 0u {
+            let broad = tile_noise(place / 128.0 + 0.37);
+            s.albedo *= 1.0 + (broad.r - 0.5) * 0.5;
+            // Damp, dusty, and faded patches differ a little in hue.
+            s.albedo *= mix(vec3f(1.0), vec3f(1.06, 1.0, 0.9), (broad.g - 0.5) * 1.6);
+        }
     }
     if m.maps.y != NONE {
         let c = sample_image(m.maps.y, uv, uv_dx, uv_dy, false);
@@ -373,6 +442,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.model = MODEL_FOLIAGE;
             s.param = m.params.x;
             s.albedo *= 0.8 + 0.4 * hash11(floor(inst.seed * 97.0) + 0.5);
+            // Boughs differ in age, light, and thickness.
+            let bough = tile_noise(v.object / 9.0 + inst.seed);
+            let leaf = tile_noise(v.object / 2.5 + inst.seed);
+            s.albedo *= 0.55 + 0.5 * bough.r + 0.45 * leaf.g;
+            s.albedo *= mix(vec3f(0.9, 1.0, 1.05), vec3f(1.18, 1.04, 0.72), bough.g);
+            s.normal = normalize(s.normal + (vec3f(leaf.g, leaf.b, bough.b) - 0.5) * 1.3);
         }
         case KIND_DECAL: {
             let wear = m.params.x;
@@ -434,6 +509,9 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 s.albedo = mix(vec3f(0.012), vec3f(0.03), dot_mask);
                 s.roughness = 0.4;
             }
+            // Displays dim in the dark until people can read them.
+            let white = luminance(m.emissive * inst.emissive) * state.exposure;
+            s.emissive *= min(1.0, select(0.4, 5.0, m.params.x > 0.0) / max(white, 1e-6));
         }
         case KIND_MIRROR: {
             let layer = u32(m.params.x);
@@ -485,6 +563,43 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
 
 fn is_road(surface: u32) -> bool { return surface < 5u; }
 
+// Winter cracks, most of them sealed with tar, and the stains between.
+fn mend(t: ptr<function, Texel>, p: vec2f, blot: vec4f, distance: f32) {
+    let stain = tile_noise(vec3f(p / 4.0, 0.27));
+    (*t).albedo *= 0.8 + 0.4 * stain.r;
+    if (frame.features & FEATURE_RELIEF) == 0u || distance > 60.0 { return; }
+    // Cracks part the pavement into slabs, and follow edges between cells.
+    let bend = tile_noise(vec3f(p / 8.0, 0.13)).rg - 0.5;
+    let q = p / 8.0 + bend * 0.2;
+    let i = floor(q);
+    var first = 9.0;
+    var second = 9.0;
+    var a = vec2f(0.0);
+    var b = vec2f(0.0);
+    var to_a = vec2f(0.0);
+    var to_b = vec2f(0.0);
+    for (var k = 0; k < 9; k++) {
+        let c = i + vec2f(f32(k % 3 - 1), f32(k / 3 - 1));
+        // Positions wrap every 256 m.
+        let to = c + 0.15 + 0.7 * hash22(c - floor(c / 32.0) * 32.0) - q;
+        let d = dot(to, to);
+        if d < first {
+            second = first; b = a; to_b = to_a;
+            first = d; a = c; to_a = to;
+        } else if d < second {
+            second = d; b = c; to_b = to;
+        }
+    }
+    let line = dot((to_a + to_b) * 0.5, normalize(to_b - to_a)) * 8.0;
+    let pair = a + b;
+    let kept = step(0.66, hash21(pair - floor(pair / 64.0) * 64.0));
+    let soft = 0.02 + distance * 0.0012;
+    let tar = kept * (1.0 - smoothstep(0.03, 0.03 + soft, line)) * smoothstep(60.0, 40.0, distance);
+    (*t).albedo = mix((*t).albedo, vec3f(0.026), tar * 0.8);
+    (*t).orm.g = mix((*t).orm.g, 0.6, tar);
+    (*t).height = mix((*t).height, 1.0, tar);
+}
+
 fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: vec4f, surface: u32, kind: u32) {
     if frame.wetness <= 0.0 && frame.snow_cover <= 0.0 { return; }
     let open = open_sky(v.position + view.to_main + (*s).geometric * 0.05, (*s).geometric);
@@ -503,11 +618,11 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         if pool > 0.0 {
             var ripple = vec2f(0.0);
             if frame.rain > 0.0 {
-                ripple = ripples(v.wrapped.xy) * saturate(1.4 - length(v.position) * 0.03);
+                ripple = ripples(v.wrapped.xy) * saturate(1.3 - length(v.position) * 0.06);
             }
-            let flat = normalize((*s).geometric + vec3f(ripple * frame.rain * 0.35, 0.0));
+            let flat = normalize((*s).geometric + vec3f(ripple * frame.rain * 0.16, 0.0));
             (*s).normal = normalize(mix((*s).normal, flat, pool));
-            (*s).roughness = mix((*s).roughness, 0.03, pool);
+            (*s).roughness = mix((*s).roughness, 0.03 + 0.09 * frame.rain, pool);
             (*s).albedo *= mix(1.0, 0.6, pool);
             (*s).ao = mix((*s).ao, 1.0, pool);
         }
@@ -524,10 +639,17 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         let p = v.wrapped.xy / 16.0;
         let grain = tile_noise(vec3f(dot(p, vec2f(21.0, 13.0)), dot(p, vec2f(-13.0, 21.0)), 0.3)).rg
             + tile_noise(vec3f(dot(p, vec2f(5.0, -11.0)), dot(p, vec2f(11.0, 5.0)), 0.8)).rg - 1.0;
-        (*s).albedo = mix((*s).albedo, vec3f(0.84, 0.87, 0.91) * (0.92 + 0.12 * drift), k);
+        (*s).albedo = mix((*s).albedo, vec3f(0.84, 0.87, 0.91) * (0.74 + 0.2 * drift + 0.16 * grain.x), k);
         (*s).roughness = mix((*s).roughness, 0.72, k);
         (*s).metallic *= 1.0 - k;
-        (*s).normal = normalize(mix((*s).normal, normalize((*s).geometric + vec3f(grain * 0.06, 0.0)), k));
+        // Wind leaves low waves, and turned flakes flash in the sun.
+        let wave = tile_noise(vec3f(v.wrapped.xy / 16.0 + drift * 0.05, 0.52)).rg - 0.5;
+        var lean = grain * 0.06 + wave * 0.22;
+        let flake = hash33(floor(v.wrapped * 160.0));
+        let flash = step(0.97, flake.z) * saturate(1.6 - length(v.position) * 0.12);
+        lean += (flake.xy - 0.5) * flash * 1.4;
+        (*s).roughness = mix((*s).roughness, 0.25, flash * k);
+        (*s).normal = normalize(mix((*s).normal, normalize((*s).geometric + vec3f(lean, 0.0)), k));
         (*s).ao = mix((*s).ao, 1.0, k * 0.8);
         if (*s).model != MODEL_FOLIAGE { (*s).model = select((*s).model, MODEL_STANDARD, k > 0.5); }
     }
@@ -537,14 +659,14 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
 fn ripples(p: vec2f) -> vec2f {
     var out = vec2f(0.0);
     for (var i = 0; i < 3; i++) {
-        let q = p * 3.0 + vec2f(f32(i) * 3.7, f32(i) * 7.3);
+        let q = p * 5.0 + vec2f(f32(i) * 3.7, f32(i) * 7.3);
         let cell = floor(q);
         let t = frame.time * 1.3 + hash21(cell + f32(i) * 11.0) * 9.0;
         let age = fract(t);
         let center = hash22(cell + floor(t) * 1.37) * 0.6 + 0.2;
         let d = fract(q) - center;
         let r = length(d);
-        let ring = sin((r - age * 0.45) * 55.0) * exp(-abs(r - age * 0.45) * 22.0) * (1.0 - age);
+        let ring = sin((r - age * 0.45) * 40.0) * exp(-abs(r - age * 0.45) * 16.0) * (1.0 - age);
         out += d / max(r, 0.01) * ring;
     }
     return out;

@@ -48,10 +48,10 @@ pub(crate) struct SurfaceInfo {
 }
 
 surfaces! {
-    AsphaltNew { size: 2.5, color: 0x3a3a3c, rough: 0.86, metal: 0.0, normal: 1.0 },
-    Asphalt { size: 3.0, color: 0x5b5a58, rough: 0.88, metal: 0.0, normal: 1.0 },
-    AsphaltWorn { size: 3.0, color: 0x6f6d69, rough: 0.9, metal: 0.0, normal: 1.0 },
-    AsphaltCracked { size: 4.0, color: 0x646260, rough: 0.9, metal: 0.0, normal: 1.0 },
+    AsphaltNew { size: 2.5, color: 0x474748, rough: 0.86, metal: 0.0, normal: 1.0 },
+    Asphalt { size: 3.0, color: 0x6e6c69, rough: 0.88, metal: 0.0, normal: 1.0 },
+    AsphaltWorn { size: 3.0, color: 0x7f7c77, rough: 0.9, metal: 0.0, normal: 1.0 },
+    AsphaltCracked { size: 4.0, color: 0x74716d, rough: 0.9, metal: 0.0, normal: 1.0 },
     ConcreteRoad { size: 4.0, color: 0x9a958b, rough: 0.85, metal: 0.0, normal: 0.8 },
     Sidewalk { size: 3.0, color: 0xa39e94, rough: 0.88, metal: 0.0, normal: 0.8 },
     ConcreteWall { size: 3.0, color: 0x98948c, rough: 0.82, metal: 0.0, normal: 0.8 },
