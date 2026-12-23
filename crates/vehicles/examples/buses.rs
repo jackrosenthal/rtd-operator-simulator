@@ -44,7 +44,7 @@ struct Args {
     /// Opens the doors, and lowers the ramp or lift.
     #[arg(long)]
     open: bool,
-    /// Prints triangle counts, and renders no images.
+    /// Prints triangle and draw counts, and renders no images.
     #[arg(long)]
     count: bool,
     /// Fleet number, which selects the livery.
@@ -116,10 +116,19 @@ fn main() -> Result<()> {
         for s in &specs {
             for detail in [Detail::Player, Detail::Traffic] {
                 let m = bus::build(s, detail);
+                let draws = |l: Level| -> usize {
+                    m.nodes
+                        .iter()
+                        .flat_map(|n| &n.meshes)
+                        .filter(|(k, _)| *k == l)
+                        .map(|(_, m)| m.sections.len())
+                        .sum()
+                };
                 println!(
-                    "{} {detail:?}: {:?}",
+                    "{} {detail:?}: triangles {:?}, draws {:?}",
                     s.id,
-                    Level::ALL.map(|l| m.triangles(l))
+                    Level::ALL.map(|l| m.triangles(l)),
+                    Level::ALL.map(draws)
                 );
             }
         }
@@ -139,7 +148,10 @@ fn main() -> Result<()> {
         };
         let mut uploaded = Uploaded::new(&model, &up);
         let scheme = match &args.livery {
-            Some(id) => Scheme::named(&spec.id, id, &who),
+            Some(id) => Some(
+                Scheme::named(&spec.id, id, &who)
+                    .with_context(|| format!("no livery {id} for {}", spec.id))?,
+            ),
             None => Scheme::of(&spec.id, &who),
         };
         if let Some(scheme) = scheme {
