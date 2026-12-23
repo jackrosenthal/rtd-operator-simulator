@@ -31,7 +31,7 @@ pub enum SignKind {
     CommuterSide,
 }
 
-const AMBER: Rgb = rgb(0xffa020);
+const AMBER: Rgb = rgb(0xffb020);
 const RED: Rgb = rgb(0xff3828);
 const PAGE_SECONDS: f32 = 3.0;
 const SCROLL_DOTS_PER_SECOND: f32 = 30.0;
@@ -215,14 +215,14 @@ impl Device for Sign {
 
     fn draw(&mut self, image: &mut Image) -> bool {
         let color = self.kind.color();
-        let mut scene = Scene::new(rgb(0x060606));
+        let mut scene = Scene::new(rgb(0x040404));
         scene.dots(
             0.0,
             0.0,
             PITCH as f32,
             self.dots(),
             color,
-            Some(rgb(0x1c1a16)),
+            Some(rgb(0x0e0d0b)),
         );
         let (w, h) = self.kind.matrix();
         if self.lit && self.kind.logo_columns() > 0 {
@@ -236,7 +236,7 @@ impl Device for Sign {
 
     fn luminance(&self) -> f32 {
         if self.lit {
-            50.0 + 4350.0 * self.ambient.clamp(0.0, 1.0)
+            50.0 + 25950.0 * self.ambient.clamp(0.0, 1.0)
         } else {
             0.0
         }

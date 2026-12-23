@@ -151,7 +151,9 @@ const SHORTER: [(&str, &str); 19] = [
 ];
 
 /// Forms for the side sign, where the choice is to page.
-const SHORTEST: [(&str, &str); 7] = [
+const SHORTEST: [(&str, &str); 9] = [
+    (" St ", " "),
+    ("Aurora Metro", "Aurora Met"),
     ("Northglenn", "Nrthglnn"),
     ("Arapahoe", "Arap"),
     ("Colorado", "Colo"),
@@ -194,6 +196,7 @@ fn halves(text: &str) -> Vec<(String, String)> {
         .collect();
     splits.sort_by_key(|(a, b)| {
         let lone = match (a.contains([' ', '/']), b.starts_with('&')) {
+            (true, _) if b == "PnR" => 3,
             (true, _) => 0,
             (false, true) => 2,
             (false, false) if b.contains(' ') => 3,
@@ -267,42 +270,48 @@ pub fn side(page: &SignPage) -> Vec<Dots> {
     let (w, h) = SignKind::Side.matrix();
     let route = DotFont::Route.render(&page.route);
     let left = if route.width == 0 { 0 } else { route.width + 5 };
-    let room = w - left;
-    let compose = |text: &str, font: DotFont| {
+    let (font, lines) = side_lines(&page.text, route.width, left);
+    let compose = |text: &String| {
         let mut panel = Dots::new(w, h);
         panel.blit(&route, 0, 0);
         let text = font.render(text);
-        if text.width <= room {
+        if text.width <= w - left {
             center(&mut panel, &text, left, 0);
         } else {
             panel.blit(&text, (w - text.width) as i32, 0);
         }
         panel
     };
+    lines.iter().map(compose).collect()
+}
+
+fn side_lines(text: &str, route: usize, left: usize) -> (DotFont, Vec<String>) {
+    let (w, _) = SignKind::Side.matrix();
+    let room = w - left;
     for font in [DotFont::TextBold, DotFont::Text] {
-        if font.width(&page.text) <= room {
-            return vec![compose(&page.text, font)];
+        if font.width(text) <= room {
+            return (font, vec![text.to_owned()]);
         }
     }
     let font = DotFont::Narrow;
     let forms = [&SHORTER[..], &SHORTEST].concat();
     // Photo: `JUMP Lafayette PnR` fills the sign from edge to edge.
-    let edge = |t: &str| route.width + 1 + font.width(t) <= w;
-    if let Some(text) = shorten(&page.text, &forms, edge) {
-        return vec![compose(&text, font)];
+    let edge = |t: &str| route + 1 + font.width(t) <= w;
+    if let Some(text) = shorten(text, &forms, edge) {
+        return (font, vec![text]);
     }
     let fits = |(a, b): &(String, String)| font.width(a).max(font.width(b)) <= room;
     let short = forms
         .iter()
-        .fold(page.text.clone(), |t, (long, short)| t.replace(long, short));
-    if let Some((a, b)) = [&page.text, &short]
+        .fold(text.to_owned(), |t, (long, short)| t.replace(long, short));
+    if let Some((a, b)) = [text, &short]
         .into_iter()
         .find_map(|t| halves(t).into_iter().find(fits))
     {
-        return vec![compose(&a, font), compose(&b, font)];
+        return (font, vec![a, b]);
     }
     let mut lines: Vec<String> = Vec::new();
-    for word in page.text.split_inclusive([' ', '/']) {
+    for word in text.split_inclusive([' ', '/']) {
         match lines.last_mut() {
             Some(line) if font.width(format!("{line}{word}").trim_end()) <= room => {
                 line.push_str(word);
@@ -310,7 +319,8 @@ pub fn side(page: &SignPage) -> Vec<Dots> {
             _ => lines.push(word.to_owned()),
         }
     }
-    lines.iter().map(|l| compose(l.trim_end(), font)).collect()
+    let lines = lines.iter().map(|l| l.trim_end().to_owned()).collect();
+    (font, lines)
 }
 
 /// The widest face which fits, in the middle of the panel.
