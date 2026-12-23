@@ -64,6 +64,23 @@ Built packs are shared at `~/.local/share/rtd-sim`.  When a change affects the
 pack format or the pipeline's output, build into a scratch directory with
 `RTD_SIM_DATA`, and rebuild the shared packs only after merging.
 
+## Reference images
+
+Study many photos of the real thing before modeling, texturing, or placing
+something visible, and compare the render with the photos before calling the
+work finished.  Look at the images themselves, not only at captions.  Cover
+every side, close-ups, wear, night, and winter, and check dates, since
+vehicles and stations change.
+
+- Look first in `~/.local/share/rtd-sim/sources/reference-images` and
+  `vehicle-photos` beside it; each has an `INDEX.md`.
+- Add what you find under `reference-images/<subject>/`, 2000 px or smaller,
+  with a line in that subject's `INDEX.md`: file, page URL, author, license,
+  date, and what the image shows.
+- Images are for reference.  Never commit them, and never use them as
+  textures unless the license allows that and the credit is recorded.
+- Do not record faces or private vehicles' plates.
+
 ## Sources
 
 Use only sources open to the public.  When a site refuses automated requests,
