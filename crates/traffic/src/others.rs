@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use glam::{DVec2, DVec3};
+use glam::DVec3;
 use jiff::civil::Date;
 use rtd_core::geo;
 use rtd_core::network::*;
@@ -14,6 +14,8 @@ use rtd_schedule::curated::{Assignment, Garage};
 use rtd_schedule::{Confidence, Curated, Day, GarageIx, Schedule};
 use rtd_world::{Driver as Router, RoadPath, World};
 use serde::Deserialize;
+
+use crate::fleet::height;
 
 /// A bus of another operator.
 #[derive(Clone, Debug, PartialEq)]
@@ -200,18 +202,12 @@ pub(crate) fn day(world: &World, rtd: &Day) -> Result<Arc<Day>> {
 impl Line {
     /// Adds the route, stops, shape, pattern, and timing.
     fn lay(&self, world: &World, rtd: &Day, net: &mut Network) -> Option<()> {
-        let stops = &rtd.schedule.net.stops;
         let places: Vec<DVec3> = self
             .stops
             .iter()
             .map(|c| {
                 let p = geo::project(c.at[0], c.at[1]);
-                let away = |s: &Stop| DVec2::new(s.pos[0] as f64, s.pos[1] as f64).distance(p);
-                let near = stops
-                    .iter()
-                    .min_by(|a, b| away(a).total_cmp(&away(b)))
-                    .map_or(0.0, |s| s.pos[2] as f64);
-                p.extend(near)
+                p.extend(height(&rtd.schedule.net, p))
             })
             .collect();
         let (path, along) = way(world, &places)?;

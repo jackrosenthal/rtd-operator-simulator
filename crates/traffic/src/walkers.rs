@@ -250,6 +250,14 @@ const WEEKEND: [f64; 24] = [
 ];
 
 impl Mind {
+    /// Whether the walker is on a median, or between the two halves of a wide
+    /// intersection.
+    fn between_crossings(&self) -> bool {
+        self.crosses
+            .windows(2)
+            .any(|c| c[0].to <= self.s && self.s < c[1].from && c[1].from - c[0].to < 8.0)
+    }
+
     fn end(&self) -> f64 {
         self.along.last().copied().unwrap_or(0.0)
     }
@@ -991,8 +999,15 @@ impl Traffic {
 
     /// Everyone in the street, as drivers see them.
     pub(crate) fn lay_out_walkers(&mut self) {
-        for (k, w) in self.walkers.list.iter().enumerate() {
-            if matches!(w.gait, Gait::Crossing { .. }) && w.presence > 0.5 {
+        for (k, (w, m)) in self
+            .walkers
+            .list
+            .iter()
+            .zip(&self.walkers.minds)
+            .enumerate()
+        {
+            let crosses = matches!(w.gait, Gait::Crossing { .. });
+            if (crosses || m.between_crossings()) && w.presence > 0.5 {
                 self.space.add(Body {
                     rect: Rect {
                         center: w.position.truncate(),
@@ -1085,6 +1100,19 @@ impl Traffic {
             }
             if self.held_up(w, m) || self.lets_pass(w, m) {
                 speed = 0.0;
+                // The tail of a turning vehicle cuts in.
+                let t = m.at(m.s).1;
+                let beside = |far: f64| Rect {
+                    center: here + t * far,
+                    axis: t,
+                    half: DVec2::splat(0.4),
+                };
+                let sweeps = self.space.vehicle_at(&beside(0.7), w.position.z);
+                if sweeps.is_some_and(|v| v.length() > 0.5)
+                    && self.space.vehicle_at(&beside(-1.0), w.position.z).is_none()
+                {
+                    m.s = (m.s - 2.0 * DT).max(c.from - 1.0);
+                }
             }
         } else if let Some(c) = next
             && c.from >= m.go
@@ -1177,6 +1205,10 @@ impl Traffic {
         };
         let (p, t) = m.at(m.s);
         let to = p + (t.perp() * (m.aside + m.shift)).extend(0.0);
+        // Around a corner, whoever keeps to a side would jump.
+        let step = (to - w.position).truncate();
+        let step = step.clamp_length_max((m.pace * 1.6).max(1.6) * DT);
+        let to = (w.position.truncate() + step).extend(to.z);
         self.pose(w, to, t.to_angle(), world);
     }
 
@@ -1200,6 +1232,10 @@ impl Traffic {
         let look = (self.ticks + w.id.0 as u64).is_multiple_of(3);
         if look && m.detour != 0.0 && self.space.vehicle_at(&ahead(0.0, 4.0), p.z).is_none() {
             m.detour = 0.0;
+        }
+        let moving = self.space.vehicle_at(&ahead(m.shift, 2.4), p.z);
+        if moving.is_some_and(|v| v.length() > 1.0) {
+            return true;
         }
         if let Some(v) = self.space.vehicle_at(&ahead(m.shift, 0.8), p.z) {
             if v.length() < 0.3 && m.wait > 0.8 && look {

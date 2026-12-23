@@ -7,7 +7,7 @@ use glam::{DVec2, DVec3, I64Vec2};
 use rand::{Rng, RngExt, SeedableRng};
 use rand_distr::StandardNormal;
 use rand_pcg::Pcg32;
-use rtd_core::network::{Mode, Network, ShapeIx};
+use rtd_core::network::{Mode, Network, ShapeIx, Stop};
 use rtd_core::time::ServiceTime;
 use rtd_core::world::{RoadClass, RoadGraph};
 use rtd_schedule::{Day, DayType, LegKind, Placement, Schedule, VehicleIx};
@@ -27,6 +27,10 @@ const ENTER: f64 = 700.0;
 const LEAVE: f64 = 800.0;
 /// Buses to and from garages follow a planned way for about this long.
 const FAR: f64 = 1500.0;
+
+/// Where a layover would block a traffic lane, a bus which has to wait longer
+/// than these seconds drives off, and comes back just before the trip.
+const LONG: f64 = 480.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
@@ -301,6 +305,15 @@ impl Fleet {
     }
 }
 
+/// About how high the ground is at a place: as high as the nearest stop.
+pub(crate) fn height(net: &Network, p: DVec2) -> f64 {
+    let away = |s: &Stop| DVec2::new(s.pos[0] as f64, s.pos[1] as f64).distance_squared(p);
+    net.stops
+        .iter()
+        .min_by(|a, b| away(a).total_cmp(&away(b)))
+        .map_or(0.0, |s| s.pos[2] as f64)
+}
+
 /// Lays a vehicle along a track, with the front at a distance.
 fn lay(body: &mut [Section], track: &Track, mut x: f64, aside: f64) {
     let at = |x: f64| {
@@ -495,31 +508,49 @@ impl Traffic {
                     Phase::Unloading(self.time + 30.0),
                 )
             }
-            LegKind::Layover(k) => {
+            LegKind::Layover(k)
+                if !self.lays_over_in_lane(f, vehicle, k)
+                    && (self.opening() || ghost.pos.truncate().distance(center) > 300.0) =>
+            {
                 if far(ghost.pos) || !self.surveyed(f, vehicle, k) {
                     return;
                 }
                 let track = self.fleets[f].track(net, shape(k), &mut self.streets);
                 (k as usize, track, ghost.dist, Phase::Layover)
             }
-            LegKind::PullOut | LegKind::Deadhead(_) => {
+            LegKind::PullOut | LegKind::Deadhead(_) | LegKind::Layover(_) => {
                 // Drives in from the street when nearly due.
                 let legs = vehicle.legs();
                 let time = self.time - late;
                 let i = legs.partition_point(|l| l.end.0 as f64 <= time);
                 let Some(leg) = legs.get(i) else { return };
-                let due = leg.end.0 as f64 - time;
-                if far(leg.to) || due > 100.0 && !self.opening() {
+                if far(leg.to) {
                     return;
                 }
                 let k = match leg.kind {
-                    LegKind::Deadhead(k) => k,
+                    LegKind::Deadhead(k) | LegKind::Layover(k) => k,
                     _ => 0,
                 };
                 if !self.surveyed(f, vehicle, k) {
                     return;
                 }
-                let Some(track) = self.approach(f, world, leg.from, None, shape(k)) else {
+                let in_lane = self.lays_over_in_lane(f, vehicle, k);
+                let due = if in_lane {
+                    day.timeline(v, k.into()).start().0 as f64 - self.time - 20.0
+                } else {
+                    leg.end.0 as f64 - time
+                };
+                if due > 100.0 && (in_lane || !self.opening()) {
+                    return;
+                }
+                let from = if let LegKind::Layover(_) = leg.kind {
+                    let track = self.fleets[f].track(net, shape(k), &mut self.streets);
+                    let (p, t) = track.line.at(1.0);
+                    p - (t * 2.0 * FAR).extend(0.0)
+                } else {
+                    leg.from
+                };
+                let Some(track) = self.approach(f, world, from, None, shape(k)) else {
                     return;
                 };
                 let mut x = (track.line.len() - due * 7.0).max(1.0);
@@ -559,8 +590,9 @@ impl Traffic {
             if !self.opening() && !matches!(phase, Phase::Layover) {
                 return;
             }
+            // Not with the tail in the street.
             x -= 8.0;
-            if x < 0.0 {
+            if x < body.iter().map(|s| s.length).sum() {
                 return;
             }
         }
@@ -684,6 +716,20 @@ impl Traffic {
         (edge - left).clamp(-5.0, 0.0)
     }
 
+    /// Whether a bus which waits for a trip to start blocks a traffic lane.
+    fn lays_over_in_lane(&mut self, f: usize, vehicle: &rtd_schedule::Vehicle, trip: u16) -> bool {
+        let day = self.fleets[f].day.clone();
+        let net = &day.schedule.net;
+        let pattern = &net.patterns[net.trips[vehicle.trips[trip as usize].ix()].pattern.ix()];
+        let track = self.fleets[f].track(net, pattern.shape, &mut self.streets);
+        let x = pattern.stops[0].dist as f64;
+        let street = track.limit(x).1.and_then(|r| self.streets.street(r));
+        !matches!(
+            street.map(|s| s.class),
+            None | Some(RoadClass::Busway | RoadClass::Service | RoadClass::ParkingAisle)
+        ) && self.curb(&track, x) > -1.5
+    }
+
     /// A way over the streets to the start of a shape.
     fn approach(
         &mut self,
@@ -705,12 +751,11 @@ impl Traffic {
         // Of a long way in from a garage, only the end matters.
         let away = from.truncate() - to.truncate();
         if heading.is_none() && away.length() > FAR {
-            for reach in [FAR, FAR * 0.8, FAR * 1.2, FAR * 0.6] {
-                let near = to.truncate() + away.normalize() * reach;
-                if let Some(t) = self.route(world, near.extend(to.z), None, to) {
-                    return Some(t);
-                }
-            }
+            return [FAR, FAR * 0.8, FAR * 1.2, FAR * 0.6].iter().find_map(|r| {
+                let near = to.truncate() + away.normalize() * r;
+                let near = near.extend(height(&self.day.schedule.net, near));
+                self.route(world, near, None, to)
+            });
         }
         self.route(world, from, heading, to)
     }
@@ -784,13 +829,18 @@ impl Traffic {
         };
         let f = run.fleet;
         let day = self.fleets[f].day.clone();
-        let vehicle = day.vehicle(run.vehicle);
+        let run_vehicle = run.vehicle;
+        let vehicle = day.vehicle(run_vehicle);
         run.trip += 1;
         let trip = run.trip;
         let front = self.vehicles[i].front();
         let heading = Some(self.vehicles[i].sections[0].pose.heading);
         let phase;
-        let boarded = if let Some(t) = vehicle.trips.get(trip) {
+        let next = vehicle.trips.get(trip).filter(|_| {
+            let rest = day.timeline(run_vehicle, trip).start().0 as f64 - self.time;
+            rest < LONG || !self.lays_over_in_lane(f, vehicle, trip as u16)
+        });
+        let boarded = if let Some(t) = next {
             let net = &day.schedule.net;
             let shape = net.patterns[net.trips[t.ix()].pattern.ix()].shape;
             let track = self.fleets[f].track(net, shape, &mut self.streets);
@@ -816,11 +866,12 @@ impl Traffic {
                     l.to
                 };
                 let away = to.truncate() - front.truncate();
-                [FAR, FAR * 1.2, FAR * 0.8, f64::INFINITY]
+                [FAR, FAR * 1.2, FAR * 0.8, FAR * 0.6]
                     .iter()
                     .find_map(|&reach| {
                         let to = front.truncate() + away.clamp_length_max(reach);
-                        self.route(world, front, heading, to.extend(front.z))
+                        let to = to.extend(height(&self.day.schedule.net, to));
+                        self.route(world, front, heading, to)
                     })
             });
             way.is_some_and(|w| self.board(i, w, 60.0))
@@ -967,6 +1018,7 @@ impl Traffic {
                 stop = Some(gap);
                 // Riders also board from the second bus in line.
                 let queued = d.still > 4.0 && gap < 26.0 && d.lead < 7.0 && d.passing.is_none();
+                let queued = queued && (k > 0 || time > line.start().0 as f64 - 60.0);
                 if gap < 1.0 && v.speed < 0.15 || gap < -2.0 || queued {
                     let dwell = if gap < -2.0 {
                         0.0
@@ -1017,10 +1069,17 @@ impl Traffic {
                 }
             }
             Phase::Layover => {
-                stop = Some(0.0);
-                v.activity = Activity::Layover;
-                run.next_stop = 0;
                 let start = line.start().0 as f64;
+                // Moves up when the line does.
+                stop = Some(if time < start - 90.0 {
+                    (stop_at(0) - d.x).max(0.0)
+                } else {
+                    0.0
+                });
+                if v.speed < 0.1 {
+                    v.activity = Activity::Layover;
+                }
+                run.next_stop = 0;
                 run.late = (time - start).max(0.0);
                 open = time > start - 90.0;
                 if time >= start || early {

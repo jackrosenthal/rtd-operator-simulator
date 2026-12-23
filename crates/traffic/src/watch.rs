@@ -4,7 +4,7 @@
 use glam::DVec2;
 use rustc_hash::FxHashMap;
 
-use crate::drive::{Scratch, Sweep};
+use crate::drive::{SWING, Scratch, Sweep};
 use crate::space::Owner;
 use crate::traffic::Traffic;
 use crate::vehicle::{Turning, VehicleId};
@@ -79,6 +79,7 @@ impl Traffic {
         let sweep = Sweep {
             x: self.player_x,
             aside: (left, toward),
+            swing: SWING,
             half: front.half.y + 0.2,
             look: 120.0,
             speed,

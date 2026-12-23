@@ -16,7 +16,7 @@ use crate::course::{Choice, Course, Extension, Gate, Place};
 use crate::demand::Weather;
 use crate::drive::{
     Ahead, Claim, Claims, Decision, Rank, SWING, Scratch, Sweep, Temper, ahead_of_merge, clear,
-    decide, pleads, rank, stalled, vacated, waiting_point,
+    decide, drift, pleads, rank, stalled, vacated, waiting_point,
 };
 use crate::fleet::{Fleet, RTD, Run};
 use crate::flow::Flow;
@@ -944,6 +944,7 @@ impl Traffic {
                 let claim = self.claim(i, &gate, length);
                 self.claims.entry(gate.hub.ix).or_default().push(claim);
             }
+            self.claim_beyond(i, length);
         }
         if let (Some(course), Some(p)) = (&self.player_course, &self.player) {
             // Until the rear is out, and through every intersection in reach,
@@ -982,6 +983,99 @@ impl Traffic {
             }
         }
         self.claims.retain(|_, v| !v.is_empty());
+    }
+
+    /// Someone beside or a little ahead whose way comes together with this
+    /// vehicle's within three seconds, e.g., where two lanes become one:
+    /// meters from the front bumper to their rear, and their speed.  Whoever
+    /// is behind yields.
+    fn converge(&self, i: usize, close: &mut Vec<u32>) -> Option<(Owner, f64, f64)> {
+        const MARGIN: f64 = 0.25;
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        let (front, axis) = (v.front().truncate(), v.heading());
+        self.space.near([front].into_iter(), 14.0, close);
+        // The front section along a course after some seconds.
+        let later = |c: &Course, x: f64, aside: f64, half: DVec2| {
+            let (p, t) = c.at(x);
+            Rect {
+                center: p.truncate() + t.perp() * aside - t * half.x,
+                axis: t,
+                half,
+            }
+        };
+        let mine = v.sections[0].rect().half;
+        let mut out: Option<(Owner, f64, f64)> = None;
+        for &k in close.iter() {
+            let b = &self.space.bodies[k as usize];
+            let (course, x, aside, length, tip, z) = match b.owner {
+                Owner::Vehicle(j) if j as usize != i => {
+                    let (o, od) = (&self.vehicles[j as usize], &self.drivers[j as usize]);
+                    if od.leaving || matches!(od.role, Role::Train(_) | Role::Idle { .. }) {
+                        continue;
+                    }
+                    let tip = o.front();
+                    (
+                        &od.course,
+                        od.x,
+                        od.aside,
+                        o.length(),
+                        tip.truncate(),
+                        tip.z,
+                    )
+                }
+                Owner::Player => {
+                    let (Some(c), Some(p)) = (&self.player_course, &self.player) else {
+                        continue;
+                    };
+                    let tip = p.position.truncate();
+                    let (at, t) = c.at(self.player_x);
+                    let aside = t.perp_dot(tip - at.truncate());
+                    (c, self.player_x, aside, p.length(), tip, p.position.z)
+                }
+                _ => continue,
+            };
+            let pace = b.velocity.dot(axis);
+            let (ahead, side) = ((tip - front).dot(axis), axis.perp_dot(tip - front).abs());
+            // Those straight ahead count already.
+            let beside = side > mine.y + b.rect.half.y - 0.2 && side < 7.0;
+            let first = ahead > 0.0 || b.owner == Owner::Player && ahead > -3.0;
+            if !beside || !first || pace < 1.0 || (z - v.front().z).abs() > 3.0 {
+                continue;
+            }
+            let gap = ahead - length;
+            if out.is_some_and(|o| o.1 <= gap) {
+                continue;
+            }
+            let meets = [1.0, 2.0, 3.0].into_iter().any(|s| {
+                let me = later(&d.course, d.x + v.speed * s, d.aside, mine);
+                let half = DVec2::new(length / 2.0 + 1.0, b.rect.half.y + MARGIN);
+                me.overlap(&later(course, x + pace * s, aside, half)) > 0.0
+            });
+            if meets {
+                out = Some((b.owner, gap, pace));
+            }
+        }
+        out
+    }
+
+    /// Claims the intersections after the next one, too, when the vehicle
+    /// comes through without stopping.
+    fn claim_beyond(&mut self, i: usize, length: f64) {
+        let x = self.drivers[i].x;
+        let mut gate = self.drivers[i].gate.clone();
+        while let Some(g) = gate {
+            let aspect = self.aspect(&g).map(|a| a.0);
+            if self.vehicles[i].speed < 3.0 || rank(&g, aspect) < Rank::Major {
+                return;
+            }
+            let from = g.exit + 0.5;
+            let next = self.drivers[i].course.gate(from, 120.0 - (from - x));
+            gate = next.filter(|n| n.hub.ix != g.hub.ix && n.enter - x < 120.0);
+            if let Some(n) = &gate {
+                let claim = self.claim(i, n, length);
+                self.claims.entry(n.hub.ix).or_default().push(claim);
+            }
+        }
     }
 
     /// Whoever is first in the queue in which a vehicle stands.
@@ -1122,6 +1216,11 @@ impl Traffic {
         let mut sweep = Sweep {
             x: d.x,
             aside: (d.aside, d.wanted_aside),
+            swing: if d.passing.is_some() {
+                SWING
+            } else {
+                drift(speed)
+            },
             half,
             look,
             speed,
@@ -1190,6 +1289,15 @@ impl Traffic {
             if most < room {
                 room = most;
                 hit = Some((a.owner, a.speed));
+            }
+        }
+        if speed > 3.0
+            && let Some((other, gap, pace)) = self.converge(i, &mut scratch.close)
+        {
+            let behind = t.follow(speed, wanted, gap.max(1.5), pace).max(-4.5);
+            if behind < accel {
+                accel = behind;
+                cause = Cause::Behind(other);
             }
         }
         // The lane squeezes into the one beside.
@@ -1331,6 +1439,8 @@ impl Traffic {
                 if let Some(wait) = wait.filter(|w| *w > 0.0 && heeds) {
                     let beyond = g.exit - d.x + v.length() + 1.0;
                     let mut full = None;
+                    // After a cycle or so, a crawling queue is good enough.
+                    let bold = d.still > 60.0;
                     // Whoever is still on the way takes some of the room.
                     let mut taken = 0.0;
                     for a in &scratch.found {
@@ -1340,7 +1450,7 @@ impl Traffic {
                         if next.is_some_and(|n| a.gap > n.0) {
                             break;
                         }
-                        if self.dawdles(a) {
+                        if self.dawdles(a) && !(bold && a.speed > 0.8) {
                             full = (a.gap - taken < beyond).then_some(a.owner);
                             break;
                         }
@@ -1527,7 +1637,11 @@ impl Traffic {
         };
         let blockers = d.gate.as_ref().map(|g| {
             let id = |o: Owner| match o {
-                Owner::Vehicle(j) => format!("{}", self.vehicles[j as usize].id.0),
+                // Whoever left has claims until the next step.
+                Owner::Vehicle(j) => match self.vehicles.get(j as usize) {
+                    Some(v) => format!("{}", v.id.0),
+                    None => "someone gone".to_string(),
+                },
                 o => format!("{o:?}"),
             };
             let bars = self.barring(i, g);
@@ -1615,6 +1729,7 @@ impl Traffic {
         let mut sweep = Sweep {
             x: d.x,
             aside: (d.base, d.base),
+            swing: SWING,
             half,
             look: 14.0,
             speed: 0.0,
@@ -1781,6 +1896,7 @@ impl Traffic {
             let sweep = Sweep {
                 x: d.x,
                 aside: (d.aside, aside),
+                swing: SWING,
                 half: v.sections[0].width / 2.0 + 0.2,
                 look: 60.0,
                 speed: v.speed,
@@ -2032,7 +2148,7 @@ impl Traffic {
             // Close behind the obstacle, the driver works the wheel hard.
             (SWING * v.speed).clamp(if m.lead < 5.0 { 0.4 } else { 0.0 }, 1.8)
         } else {
-            (0.3 * v.speed).min(1.3)
+            drift(v.speed) * v.speed
         } * DT;
         let side = (error * DT * 1.6).clamp(-slide, slide);
         // Nobody moves over into the player, who may not see it coming.
@@ -2141,7 +2257,13 @@ impl Traffic {
             if self.stay(i) < 40.0 || self.drivers[i].leaving {
                 continue;
             }
-            let Some(k) = self.culprit(i) else { continue };
+            // Whoever misses two greens at the head of a queue has no way
+            // through, e.g., where another queue stands across.
+            let first = matches!(self.drivers[i].cause, Cause::Junction(..) | Cause::Full(_));
+            let lost = first && self.stay(i) > 200.0;
+            let Some(k) = self.culprit(i).or(lost.then_some(i)) else {
+                continue;
+            };
             let seen = ahead.is_some_and(|(p, axis)| {
                 let r = self.vehicles[k].front().truncate() - p;
                 r.length() < if r.dot(axis) > 0.0 { 90.0 } else { 40.0 }

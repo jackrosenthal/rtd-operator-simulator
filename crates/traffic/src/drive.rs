@@ -55,6 +55,8 @@ pub struct Sweep {
     pub x: f64,
     /// Meters left of the course, now and wanted.
     pub aside: (f64, f64),
+    /// Meters which the vehicle can move aside per meter forward.
+    pub swing: f64,
     /// Half of the width of the vehicle's path.
     pub half: f64,
     pub look: f64,
@@ -66,10 +68,15 @@ pub struct Sweep {
 /// Meters which a passing vehicle moves aside per meter forward.
 pub const SWING: f64 = 0.8;
 
+/// Same for a lane change at a speed.
+pub fn drift(speed: f64) -> f64 {
+    (1.3 / speed.max(0.1)).min(0.45)
+}
+
 impl Sweep {
     /// Right and left side of the path at a distance ahead.
     fn sides(&self, ahead: f64) -> (f64, f64) {
-        let reach = SWING * ahead.max(0.0);
+        let reach = self.swing * ahead.max(0.0);
         let to = self.aside.0 + (self.aside.1 - self.aside.0).clamp(-reach, reach);
         (to - self.half, to + self.half)
     }
@@ -80,6 +87,8 @@ impl Sweep {
 pub struct Scratch {
     points: Vec<(f64, DVec2, DVec2, f64)>,
     near: Vec<u32>,
+    /// For other lookups.
+    pub close: Vec<u32>,
     pub found: Vec<Ahead>,
 }
 

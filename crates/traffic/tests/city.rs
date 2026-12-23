@@ -86,8 +86,11 @@ fn run(p: Place, mut check: impl FnMut(&Traffic)) {
                 && seen.insert(w.id)
             {
                 // The packs hold ways which share the pavement, so only people
-                // who cross a street count.
-                let hits = v.speed > 1.0 && matches!(w.gait, Gait::Crossing { .. });
+                // who cross a street count, and brushing the side of a car which
+                // crawls in a queue does not.
+                let ahead = v.heading().dot((w.position - v.front()).truncate()) > -1.5;
+                let hits = v.speed > if ahead { 1.0 } else { 2.5 }
+                    && matches!(w.gait, Gait::Crossing { .. });
                 let text = format!(
                     "{:.0} s: {} {:?} {:?} {:?} {:?} touches {} at {}: {}",
                     time - start,
