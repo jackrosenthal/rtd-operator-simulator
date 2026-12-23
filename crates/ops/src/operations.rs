@@ -2515,10 +2515,19 @@ impl Operations {
     fn settle(&mut self) {
         let now = self.time;
         let list = std::mem::take(&mut self.follow_ups);
+        // One report of lateness lasts the whole trip.
+        let trip_from = self
+            .stop_plan(0)
+            .map_or(now, |s| f64::from(s.departure.0) - 300.0);
         for f in list {
             use FollowUpKind as K;
             // Messages sent shortly before also count.
-            let from = f.from - 300.0;
+            let from = match f.kind {
+                K::LateOver15 { .. } | K::LateTerminal { .. } | K::LateTrain => {
+                    trip_from.min(f.from - 300.0)
+                }
+                _ => f.from - 300.0,
+            };
             let canned = |c: Canned| self.sent_since(from, |m| *m == Message::Canned(c));
             let talked = self.sent_since(from, |m| matches!(m, Message::RequestToTalk(_)));
             let done = match &f.kind {

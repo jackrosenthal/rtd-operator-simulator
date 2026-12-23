@@ -4,10 +4,10 @@
 use rtd_core::geo;
 use rtd_core::vehicle::{Blinker, Gear, VehicleClass, VehicleSpec};
 use rtd_core::world::Control;
-use rtd_ops::dispatch::{Canned, Message};
+use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::input::{Action, Glance, Lead, PlatformSide, RailAspect, Sign};
 use rtd_ops::output::Phase;
-use rtd_passengers::{Assistance, EventKind, OperatorAction, Rider, RiderId};
+use rtd_passengers::{Assistance, EventKind, Injury, OperatorAction, Rider, RiderId};
 use rtd_physics::RoadCondition;
 use rtd_traffic::Aspect;
 use rtd_world::Turn;
@@ -32,6 +32,8 @@ const CROSSING_SPEED: f64 = 10.5;
 const EARLY: f64 = 30.0;
 /// Average speed between stops in m/s.
 const CRUISE: f64 = 8.0;
+/// Meters before a turn where the signal starts, a little over 200 ft.
+const SIGNAL: f64 = 68.0;
 /// Seconds at a red signal before a call to the control center.
 const CALL: f64 = 40.0;
 /// Riders look for a place at most this long.
@@ -118,6 +120,8 @@ pub struct Autopilot {
     leader: u32,
     /// Told the control center about the accident.
     reported: bool,
+    /// Someone aboard needs an ambulance.
+    hurt: bool,
     /// Seconds since the bus last moved.
     stands: f64,
     /// The gap to the vehicle ahead when the bus stopped behind it.
@@ -152,6 +156,7 @@ impl Default for Autopilot {
             around: None,
             leader: 0,
             reported: false,
+            hurt: false,
             stands: 0.0,
             rest: None,
             pace: 1.0,
@@ -867,7 +872,7 @@ impl Autopilot {
             return Blinker::Left;
         }
         if let Line::Road(course) = &sim.leg.line {
-            for c in course.controls_ahead(sim.dist - 40.0, 90.0) {
+            for c in course.controls_ahead(sim.dist - 40.0, 40.0 + SIGNAL) {
                 if c.exit < sim.dist {
                     continue;
                 }
@@ -1047,7 +1052,12 @@ impl Autopilot {
         sim.controls.parking_brake = true;
         sim.controls.blinker = Blinker::Hazard;
         if !std::mem::replace(&mut self.reported, true) {
-            sim.act(Action::Send(Message::Canned(Canned::AccidentNoInjury)));
+            let message = if std::mem::take(&mut self.hurt) {
+                Canned::AccidentInjury
+            } else {
+                Canned::AccidentNoInjury
+            };
+            sim.act(Action::Send(Message::Canned(message)));
             sim.act(Action::FileAccidentReport);
         }
     }
@@ -1071,6 +1081,19 @@ impl Autopilot {
         {
             self.late_reported = Some(trip);
             sim.act(Action::Send(Message::Canned(Canned::LateOver15)));
+        }
+        let emergency = sim.heard.iter().any(|e| {
+            matches!(
+                e.kind,
+                EventKind::MedicalEmergency
+                    | EventKind::Fell {
+                        injury: Injury::NeedsAmbulance
+                    }
+            )
+        });
+        if emergency {
+            self.hurt = true;
+            sim.act(Action::Send(Message::PriorityRequest(Topic::Medical)));
         }
         let red = sim.around.rail.and_then(|r| r.signal);
         let red = red.is_some_and(|s| s.aspect == RailAspect::Stop && s.distance < 30.0);
