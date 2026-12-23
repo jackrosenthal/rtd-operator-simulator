@@ -1,0 +1,211 @@
+//! Skinned mesh under construction, and simplification for distance.
+
+use glam::{Vec2, Vec3};
+use meshopt::{SimplifyOptions, VertexDataAdapter, simplify_with_attributes_and_locks};
+use rtd_render::{MaterialId, MeshData, Morph, Section, Skin};
+
+use crate::bones::Bone;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Vertex {
+    pub pos: Vec3,
+    pub normal: Vec3,
+    pub uv: Vec2,
+    pub color: [u8; 4],
+    pub sky: u8,
+    pub joints: [u8; 4],
+    pub weights: [u8; 4],
+}
+
+impl Vertex {
+    pub fn on(bone: Bone, pos: Vec3, normal: Vec3, uv: Vec2) -> Self {
+        Self {
+            pos,
+            normal,
+            uv,
+            color: [255; 4],
+            sky: 255,
+            joints: [bone as u8, 0, 0, 0],
+            weights: [255, 0, 0, 0],
+        }
+    }
+
+    pub fn tint(self, color: [u8; 3]) -> Self {
+        let [r, g, b] = color;
+        Self {
+            color: [r, g, b, 255],
+            ..self
+        }
+    }
+}
+
+/// Bytes summing to 255 from any four weights.
+pub(crate) fn quantize(w: [f32; 4]) -> [u8; 4] {
+    let sum: f32 = w.iter().sum::<f32>().max(1e-6);
+    let mut q = w.map(|x| (x / sum * 255.0).round() as i32);
+    let top = (0..4).max_by_key(|&i| q[i]).unwrap();
+    q[top] += 255 - q.iter().sum::<i32>();
+    q.map(|x| x.clamp(0, 255) as u8)
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Mesh {
+    pub vertices: Vec<Vertex>,
+    groups: Vec<(MaterialId, Vec<u32>)>,
+    /// Per morph, an offset and a normal offset for the first vertices; the
+    /// rest do not move.
+    pub morphs: Vec<Vec<(Vec3, Vec3)>>,
+}
+
+impl Mesh {
+    pub fn push(&mut self, v: Vertex) -> u32 {
+        self.vertices.push(v);
+        self.vertices.len() as u32 - 1
+    }
+
+    pub fn triangles(&mut self, material: MaterialId, indices: impl IntoIterator<Item = u32>) {
+        let group = match self.groups.iter().position(|g| g.0 == material) {
+            Some(i) => i,
+            None => {
+                self.groups.push((material, Vec::new()));
+                self.groups.len() - 1
+            }
+        };
+        self.groups[group].1.extend(indices);
+    }
+
+    pub fn quad(&mut self, material: MaterialId, q: [u32; 4]) {
+        self.triangles(material, [q[0], q[1], q[2], q[0], q[2], q[3]]);
+    }
+
+    pub fn append(&mut self, other: &Mesh) {
+        let base = self.vertices.len() as u32;
+        self.vertices.extend_from_slice(&other.vertices);
+        for (m, idx) in &other.groups {
+            self.triangles(*m, idx.iter().map(|i| i + base));
+        }
+    }
+
+    pub fn triangle_count(&self) -> usize {
+        self.groups.iter().map(|g| g.1.len() / 3).sum()
+    }
+
+    /// Smooth normals for the vertices from `start` on, welding those which
+    /// share a position.
+    pub fn smooth(&mut self, start: usize) {
+        let key = |p: Vec3| (p * 20_000.0).round().as_ivec3();
+        let mut sum = rustc_hash::FxHashMap::<glam::IVec3, Vec3>::default();
+        for (_, idx) in &self.groups {
+            for t in idx.as_chunks::<3>().0 {
+                if (t[0] as usize) < start {
+                    continue;
+                }
+                let [a, b, c] = t.map(|i| self.vertices[i as usize].pos);
+                let n = (b - a).cross(c - a);
+                for p in [a, b, c] {
+                    *sum.entry(key(p)).or_default() += n;
+                }
+            }
+        }
+        for v in &mut self.vertices[start..] {
+            if let Some(n) = sum.get(&key(v.pos)) {
+                v.normal = n.normalize_or(v.normal);
+            }
+        }
+    }
+
+    pub fn finish(&self) -> MeshData {
+        self.build(self.groups.iter().map(|g| (g.0, g.1.clone())), true)
+    }
+
+    /// At most about `target` triangles.  `morph` keeps the blend shapes.
+    pub fn simplified(&self, target: usize, morph: bool) -> MeshData {
+        let total = self.triangle_count();
+        if total <= target {
+            return self.build(self.groups.iter().map(|g| (g.0, g.1.clone())), morph);
+        }
+        let ratio = target as f32 / total as f32;
+        let positions: Vec<Vec3> = self.vertices.iter().map(|v| v.pos).collect();
+        let adapter = VertexDataAdapter::new(bytemuck::cast_slice(&positions), 12, 0)
+            .expect("positions are tightly packed");
+        // Normals and tints, so that folds and prints survive.
+        let attributes: Vec<[f32; 6]> = self
+            .vertices
+            .iter()
+            .map(|v| {
+                let c = v.color.map(|c| c as f32 / 255.0);
+                [v.normal.x, v.normal.y, v.normal.z, c[0], c[1], c[2]]
+            })
+            .collect();
+        let free = vec![false; self.vertices.len()];
+        let groups = self.groups.iter().map(|(material, idx)| {
+            let goal = ((idx.len() as f32 * ratio) as usize / 3 * 3)
+                .max(36)
+                .min(idx.len());
+            let reduced = simplify_with_attributes_and_locks(
+                idx,
+                &adapter,
+                bytemuck::cast_slice(&attributes),
+                &[0.3, 0.3, 0.3, 0.2, 0.2, 0.2],
+                24,
+                &free,
+                goal,
+                1.0,
+                SimplifyOptions::Prune,
+                None,
+            );
+            (*material, reduced)
+        });
+        self.build(groups, morph)
+    }
+
+    fn build(&self, groups: impl Iterator<Item = (MaterialId, Vec<u32>)>, morph: bool) -> MeshData {
+        let mut map = vec![u32::MAX; self.vertices.len()];
+        let mut from = Vec::new();
+        let mut out = MeshData::default();
+        for (material, idx) in groups {
+            let start = out.indices.len() as u32;
+            for i in idx {
+                let slot = &mut map[i as usize];
+                if *slot == u32::MAX {
+                    *slot = from.len() as u32;
+                    from.push(i as usize);
+                }
+                out.indices.push(*slot);
+            }
+            let end = out.indices.len() as u32;
+            if end > start {
+                out.sections.push(Section {
+                    material,
+                    indices: start..end,
+                });
+            }
+        }
+        let mut skin = Skin::default();
+        for &i in &from {
+            let v = &self.vertices[i];
+            out.positions.push(v.pos);
+            out.normals.push(v.normal);
+            out.uvs.push(v.uv);
+            out.colors.push(v.color);
+            out.occlusion.push(v.sky);
+            skin.joints.push(v.joints);
+            skin.weights.push(v.weights);
+        }
+        if morph {
+            skin.morphs = self
+                .morphs
+                .iter()
+                .map(|m| {
+                    let get = |&i: &usize| m.get(i).copied().unwrap_or_default();
+                    Morph {
+                        positions: from.iter().map(|i| get(i).0).collect(),
+                        normals: from.iter().map(|i| get(i).1).collect(),
+                    }
+                })
+                .collect();
+        }
+        out.skin = Some(skin);
+        out
+    }
+}

@@ -27,7 +27,9 @@ simulates service, and renders.
 Dependencies point down the table's layers, never up: `core` <- `world`,
 `schedule`, `render` <- `procgen`, `vehicles`, `physics`, `traffic`, `ops`,
 `cabui`, `audio`, `passengers`, `people` <- `game`.  Crates in the same layer do not depend on each
-other unless their `Cargo.toml` already says so.
+other unless their `Cargo.toml` already says so.  E.g., `people` depends on
+`passengers`, because a figure is drawn from a `Person`, an `Activity`, and
+`Cues`.
 
 ## Coordinates
 

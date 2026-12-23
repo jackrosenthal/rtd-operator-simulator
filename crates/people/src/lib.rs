@@ -1,0 +1,62 @@
+//! People: bodies, clothing, belongings, and motion for riders, operators,
+//! and pedestrians.
+//!
+//! ```no_run
+//! use std::sync::Arc;
+//! use rtd_people::*;
+//! # fn f(up: &rtd_render::Uploader, scene: &mut rtd_render::Scene,
+//! #      rider: &rtd_passengers::Rider, stop: rtd_render::Transform,
+//! #      eye: glam::DVec3, dt: f32) -> anyhow::Result<()> {
+//! let tailor = Tailor::new(up)?;
+//! let mut crowd = Crowd::new();
+//!
+//! // Once per person, on a worker thread.
+//! let character = Arc::new(tailor.make(&Appearance::of(&rider.person)));
+//! crowd.add(scene, rider.id.0, character);
+//! // A passerby, one of 40 who share meshes.
+//! let passerby = tailor.pick(Kind::Pedestrian, 1234, 40, 0.3);
+//!
+//! // Every frame.
+//! let stage = Stage::of(rider, stop);
+//! let cast = [Cast { id: rider.id.0, stage, floor: &|_| 0.0 }];
+//! crowd.update(scene, &cast, eye, dt);
+//! # Ok(())
+//! # }
+//! ```
+
+// Until belongings and gloves use the rest.
+#![allow(dead_code)]
+
+mod actor;
+mod acts;
+mod appearance;
+mod bones;
+mod cage;
+mod character;
+mod cloth;
+mod crowd;
+mod data;
+mod face;
+mod gait;
+mod hair;
+mod head;
+mod ik;
+mod materials;
+mod mesh;
+mod noise;
+mod outfit;
+mod plan;
+mod shape;
+mod shoes;
+mod stage;
+
+pub use actor::Actor;
+pub use acts::Held;
+pub use appearance::*;
+pub use bones::{BONES, Bone, Side, Skeleton, Solved};
+pub use character::{Character, Tailor};
+pub use crowd::{Cast, Crowd};
+pub use stage::{Grip, SeatShape, Stage};
+
+#[cfg(test)]
+mod tests;

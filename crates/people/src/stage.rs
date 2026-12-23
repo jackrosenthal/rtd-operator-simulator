@@ -1,0 +1,141 @@
+use glam::{Quat, Vec3};
+use rtd_passengers::{ActivityKind, Cues, Mobility, Place, Rider};
+use rtd_render::Transform;
+
+/// What a person does this frame, as the game knows it.  Positions are in
+/// `frame`: the vehicle's body for those aboard, or a point on the ground
+/// near the person.
+#[derive(Clone, Debug)]
+pub struct Stage {
+    pub frame: Transform,
+    /// Names the frame, e.g., the vehicle's number plus one, so that feet
+    /// keep their places when a person steps from one frame to another.
+    pub anchor: u64,
+    /// Floor point below the person, or below the center of the seat.
+    pub position: Vec3,
+    /// Radians counterclockwise from the frame's x axis.
+    pub facing: f32,
+    /// Meters per second along `facing`, relative to the frame.
+    pub speed: f32,
+    pub activity: ActivityKind,
+    pub elapsed: f32,
+    pub duration: Option<f32>,
+    pub cues: Cues,
+    pub mobility: Mobility,
+    /// The seat the person sits on, is about to sit on, or has just left.
+    pub seat: Option<SeatShape>,
+    /// A pole, strap, or seat back for the hand.
+    pub hold: Option<Grip>,
+    /// What the activity's hand touches, e.g., the validator, farebox slot,
+    /// or stop cord.
+    pub target: Option<Vec3>,
+    /// What the eyes rest on.  Without one, `cues.gaze` picks a direction.
+    pub gaze: Option<Vec3>,
+    /// Acceleration of the frame in the frame's axes, in m/s^2, so that
+    /// standees sway and brace.
+    pub acceleration: Vec3,
+    /// Moves the mouth.
+    pub speaking: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SeatShape {
+    /// Top of the cushion above the floor.
+    pub height: f32,
+    /// Floor for the feet above the person's floor, e.g., a footrest.
+    pub footrest: f32,
+    /// Side of the nearer window: 1 to the left, and -1 to the right.
+    pub window: f32,
+}
+
+impl Default for SeatShape {
+    fn default() -> Self {
+        Self {
+            height: 0.44,
+            footrest: 0.0,
+            window: 1.0,
+        }
+    }
+}
+
+/// Something to hold on to.
+#[derive(Clone, Copy, Debug)]
+pub struct Grip {
+    pub at: Vec3,
+    /// Direction of the bar: up for a stanchion, and level for a rail, a
+    /// strap's handle, or a seat back.
+    pub bar: Vec3,
+}
+
+impl Stage {
+    /// Standing still, facing along the frame's x axis.
+    pub fn standing(frame: Transform) -> Self {
+        Self {
+            frame,
+            anchor: 0,
+            position: Vec3::ZERO,
+            facing: 0.0,
+            speed: 0.0,
+            activity: ActivityKind::Stand,
+            elapsed: 0.0,
+            duration: None,
+            cues: Cues::default(),
+            mobility: Mobility::Unaided,
+            seat: None,
+            hold: None,
+            target: None,
+            gaze: None,
+            acceleration: Vec3::ZERO,
+            speaking: false,
+        }
+    }
+
+    /// The stage for a rider.  `frame` is the body of the rider's car when
+    /// aboard, and otherwise a fixed point near the rider, e.g., the stop.
+    /// Fill in `hold`, `target`, `gaze`, `acceleration`, and the seat's shape
+    /// from the vehicle's model.
+    pub fn of(rider: &Rider, frame: Transform) -> Self {
+        let (position, anchor) = match rider.place {
+            Place::Ground { pos, .. } => {
+                let p = frame.rotation.inverse() * (pos - frame.position).as_vec3();
+                (p, 0)
+            }
+            Place::Aboard { vehicle, car, pos } => {
+                (pos, (u64::from(vehicle.0) << 8 | u64::from(car)) + 1)
+            }
+        };
+        Self {
+            anchor,
+            position,
+            facing: rider.facing,
+            speed: rider.speed,
+            activity: rider.activity.kind,
+            elapsed: rider.activity.elapsed,
+            duration: rider.activity.duration,
+            cues: rider.cues,
+            mobility: rider.person.mobility,
+            seat: rider.seat.map(|_| SeatShape::default()),
+            ..Self::standing(frame)
+        }
+    }
+
+    pub(crate) fn progress(&self, typical: f32) -> f32 {
+        (self.elapsed / self.duration.unwrap_or(typical).max(0.05)).clamp(0.0, 1.0)
+    }
+
+    /// From the frame to the person: x ahead, y left.
+    pub(crate) fn local(&self, p: Vec3) -> Vec3 {
+        Quat::from_rotation_z(-self.facing) * (p - self.position)
+    }
+
+    pub(crate) fn local_direction(&self, d: Vec3) -> Vec3 {
+        Quat::from_rotation_z(-self.facing) * d
+    }
+
+    pub fn wheeled(&self) -> bool {
+        matches!(
+            self.mobility,
+            Mobility::ManualWheelchair | Mobility::PowerWheelchair | Mobility::Scooter
+        )
+    }
+}

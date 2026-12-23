@@ -1344,6 +1344,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "float-cmp"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b09cf3155332e944990140d967ff5eceb70df778b34f77d8075db46e4704e6d8"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "float_next_after"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2525,6 +2534,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "meshopt"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a403c16e3ca5752600e1d4c5ba3ba2a6496f407ded66e767f05279514363f461"
+dependencies = [
+ "bitflags 2.13.2",
+ "cc",
+ "float-cmp",
+ "thiserror 2.0.22",
 ]
 
 [[package]]
@@ -4055,9 +4076,24 @@ dependencies = [
 name = "rtd-people"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "bytemuck",
+ "clap",
  "glam",
+ "image",
+ "meshopt",
+ "rand 0.10.5",
+ "rand_distr",
+ "rand_pcg",
+ "rayon",
  "rtd-core",
+ "rtd-passengers",
  "rtd-render",
+ "rust-embed",
+ "rustc-hash 2.1.5",
+ "tracing",
+ "tracing-subscriber",
+ "zstd",
 ]
 
 [[package]]
