@@ -1,0 +1,10 @@
+# (c) OpenStreetMap contributors, ODbL.  Centimeters from the landmark.
+
+[[part]]
+finish = "body"
+z = [0, 11890]
+ring = [-1048, -3213, 3219, 1068, 1049, 3214, -3218, -1067]
+
+[[site]]
+osm = "w36729542"
+ring = [-1048, -3213, 3219, 1068, 1049, 3214, -3218, -1067]

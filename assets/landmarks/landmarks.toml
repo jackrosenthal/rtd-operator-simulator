@@ -1,0 +1,5774 @@
+# Landmarks along RTD routes, most seen first.
+#
+# `rank` orders the list by apparent size from each route times weekday boardings,
+# weighted toward shapes that people use to tell where they are.  Positions,
+# footprints, and building ids come from OpenStreetMap (ODbL); `ground` comes from
+# the USGS 3DEP elevation model.  Colors and window patterns were matched by eye
+# to public photographs.  `seen` gives the closest approach of the busiest routes.
+
+[[landmark]]
+id = "union-station-canopy"
+name = "Union Station Train Hall Canopy"
+rank = 1
+status = "modeled"
+position = [39.75365, -105.000718]
+ground = 1581.1
+height = 21.0
+size = [120.1, 119.7]
+materials = "White tensioned fabric on white steel arches, high at both ends and low in the middle"
+night = "White floodlit fabric"
+seen = [
+  { route = "A", heading = "SW", side = "right", distance = 20.0 },
+  { route = "15L", heading = "SE", side = "right", distance = 12.0 },
+  { route = "15", heading = "SE", side = "right", distance = 11.0 },
+  { route = "0", heading = "SE", side = "right", distance = 12.0 },
+]
+replaces = ["r3618755"]
+confidence = "confirmed"
+source = "https://www.som.com/projects/denver-union-station/"
+
+[[landmark]]
+id = "sixteenth-street"
+name = "16th Street"
+rank = 2
+status = "listed"
+position = [39.746, -104.993]
+ground = 1592.0
+height = 6.0
+size = [1500.0, 1500.0]
+materials = "Square granite pavers laid diagonally in charcoal, light gray, and Colorado red; central transitway, trees, and globe lights"
+night = "Globe lights in rows"
+seen = [
+  { route = "FreeRide", heading = "NW", side = "right", distance = 14.0 },
+  { route = "15L", heading = "SE", side = "right", distance = 136.0 },
+  { route = "15", heading = "SE", side = "right", distance = 136.0 },
+  { route = "49", heading = "NE", side = "left", distance = 9.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/16th_Street_(Denver) https://rtd-denver.com/inside-connections/installation-of-new-granite-pavers-begins-on-16th-street-mall"
+
+[[landmark]]
+id = "dandf-tower"
+name = "Daniels & Fisher Tower"
+rank = 3
+status = "modeled"
+position = [39.748102, -104.995688]
+ground = 1590.3
+height = 99.1
+size = [20.3, 20.2]
+materials = "Tan brick campanile with white terra-cotta, clock faces 16 ft high, arcaded belfry, and a gilt cupola"
+night = "Lit clock faces, and floodlit belfry"
+seen = [
+  { route = "15L", heading = "NE", side = "right", distance = 88.0 },
+  { route = "15", heading = "NE", side = "right", distance = 89.0 },
+  { route = "FreeRide", heading = "SE", side = "left", distance = 19.0 },
+  { route = "0", heading = "NE", side = "right", distance = 88.0 },
+]
+replaces = ["w36729544"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Daniels_%26_Fisher_Tower"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "c2a479"
+bay = 3.0
+story = 4.0
+window = [1.1, 2.0]
+glass = "Office"
+frame = "e6ddc8"
+
+[landmark.finish.gold]
+pattern = "solid"
+surface = "MetalPanel"
+color = "d9a441"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Stone"
+color = "e4d9bf"
+
+[[landmark]]
+id = "millennium-bridge"
+name = "Millennium Bridge"
+rank = 4
+status = "modeled"
+position = [39.754365, -105.004018]
+ground = 1579.7
+height = 61.0
+size = [66.1, 66.0]
+materials = "White tapered mast, 200 ft, leaning over a steel deck with cable stays"
+night = "White floodlit mast"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 9.0 },
+  { route = "E", heading = "SW", side = "right", distance = 9.0 },
+  { route = "FreeRide", heading = "S", side = "right", distance = 41.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 135.0 },
+]
+replaces = ["w531040719"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Millennium_Bridge"
+
+[[landmark]]
+id = "wells-fargo-center"
+name = "Wells Fargo Center"
+rank = 5
+status = "modeled"
+position = [39.743578, -104.985473]
+ground = 1605.1
+height = 212.8
+size = [81.8, 40.9]
+materials = "Reddish-brown granite with square windows; glass and granite quarter-round crown that gives the tower the name \"cash register building\""
+night = "Crown edge lit in white, and scattered office windows"
+seen = [
+  { route = "15L", heading = "S", side = "left", distance = 168.0 },
+  { route = "15", heading = "S", side = "left", distance = 171.0 },
+  { route = "0", heading = "S", side = "left", distance = 168.0 },
+  { route = "16", heading = "E", side = "left", distance = 33.0 },
+]
+replaces = ["w53085815"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Wells_Fargo_Center_(Denver)"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Granite"
+color = "93705f"
+bay = 3.05
+story = 3.95
+window = [1.8, 1.8]
+glass = "Bronze"
+corner = 1.0
+
+[[landmark]]
+id = "union-station"
+name = "Denver Union Station"
+rank = 6
+status = "modeled"
+position = [39.753231, -105.000277]
+ground = 1581.0
+height = 24.0
+size = [126.0, 126.6]
+materials = "Pale stone and terra-cotta center with three tall arches, slate-gray hipped wings, and a dark canopy; new glass canopy behind"
+night = "Orange neon arch signs on both fronts, warm uplights"
+seen = [
+  { route = "A", heading = "NE", side = "right", distance = 43.0 },
+  { route = "15L", heading = "W", side = "left", distance = 29.0 },
+  { route = "15", heading = "SW", side = "left", distance = 28.0 },
+  { route = "0", heading = "W", side = "left", distance = 31.0 },
+]
+replaces = ["w25650822"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Union_Station"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "cbbfa8"
+bay = 4.2
+story = 5.2
+window = [1.9, 3.2]
+glass = "Office"
+frame = "4a3f34"
+roof = "6a6e70"
+
+[landmark.finish.wing]
+pattern = "grid"
+surface = "Stone"
+color = "c9b28f"
+bay = 4.0
+story = 4.6
+window = [1.7, 2.6]
+glass = "Office"
+frame = "4a3f34"
+roof = "6a6e70"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Stone"
+color = "d8ccb6"
+
+[[landmark]]
+id = "capitol"
+name = "Colorado State Capitol"
+rank = 7
+status = "modeled"
+position = [39.739237, -104.984847]
+ground = 1608.1
+height = 83.0
+size = [98.2, 125.4]
+materials = "Gray granite in a Greek cross, Corinthian porticoes on four sides, three-tier drum, and a gold-leaf dome"
+night = "Floodlit gold dome, visible along Colfax and Lincoln"
+seen = [
+  { route = "15L", heading = "E", side = "right", distance = 88.0 },
+  { route = "15", heading = "E", side = "right", distance = 89.0 },
+  { route = "16", heading = "E", side = "right", distance = 88.0 },
+  { route = "0", heading = "N", side = "right", distance = 112.0 },
+]
+replaces = ["w34008043"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Colorado_State_Capitol https://leg.colorado.gov/sites/default/files/images/capitol_building_at_a_glance.pdf"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Granite"
+color = "b4b6b4"
+bay = 4.6
+story = 6.0
+window = [1.7, 3.4]
+glass = "Office"
+frame = "6b6a62"
+roof = "8c8f8f"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Granite"
+color = "bfc1bf"
+
+[[landmark]]
+id = "republic-plaza"
+name = "Republic Plaza"
+rank = 8
+status = "modeled"
+position = [39.743496, -104.988647]
+ground = 1594.2
+height = 217.6
+size = [70.8, 70.5]
+materials = "Beige-gray granite with square punched windows, and dark louvers at the mechanical floors"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 67.0 },
+  { route = "15", heading = "SE", side = "right", distance = 67.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 83.0 },
+  { route = "0", heading = "SE", side = "right", distance = 67.0 },
+]
+replaces = ["w52959755"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Republic_Plaza_(Denver)"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Granite"
+color = "b9b0a3"
+bay = 3.05
+story = 3.8
+window = [1.75, 1.75]
+glass = "Dark"
+corner = 1.2
+recess = 0.25
+
+[landmark.finish.louver]
+pattern = "solid"
+surface = "MetalPanel"
+color = "3a3a3a"
+
+[[landmark]]
+id = "brown-palace"
+name = "Brown Palace Hotel"
+rank = 9
+status = "modeled"
+position = [39.744108, -104.987868]
+ground = 1594.4
+height = 44.0
+size = [48.6, 90.4]
+materials = "Red Arizona sandstone and granite on a triangular block, with arched top windows"
+night = "Warm uplights and lit canopy signs"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 28.0 },
+  { route = "15", heading = "SE", side = "left", distance = 29.0 },
+  { route = "0", heading = "SE", side = "left", distance = 28.0 },
+  { route = "83L", heading = "SE", side = "left", distance = 30.0 },
+]
+replaces = ["w458038539"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Brown_Palace_Hotel_(Denver)"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "9c5f48"
+bay = 3.6
+story = 4.4
+window = [1.5, 2.6]
+glass = "Office"
+frame = "4a2c22"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "MetalPanel"
+color = "7d8488"
+
+[[landmark]]
+id = "fifteenth-1144"
+name = "1144 Fifteenth Street"
+rank = 10
+status = "modeled"
+position = [39.747057, -104.997673]
+ground = 1589.1
+height = 183.8
+size = [78.7, 79.5]
+materials = "Blue curtain wall with thin light vertical fins, chamfered top, and beige ribbed podium"
+night = "Company sign in white near the top"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 41.0 },
+  { route = "15", heading = "NW", side = "left", distance = 41.0 },
+  { route = "0", heading = "NW", side = "left", distance = 42.0 },
+  { route = "FreeRide", heading = "NW", side = "left", distance = 184.0 },
+]
+replaces = ["w306278649"]
+confidence = "inferred"
+source = "https://www.pickardchilton.com/work/1144-fifteenth"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "6d8aa0"
+bay = 1.5
+story = 4.3
+window = [1.5, 3.6]
+glass = "Blue"
+frame = "c9d2d8"
+fin = [0.35, 0.09]
+
+[[landmark]]
+id = "california-1801"
+name = "1801 California Street"
+rank = 11
+status = "modeled"
+position = [39.747917, -104.989617]
+ground = 1592.7
+height = 216.1
+size = [142.7, 129.3]
+materials = "Brown-pink precast bands with dark glass, stepped octagonal plan, and louvered bands"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 221.0 },
+  { route = "15", heading = "SE", side = "left", distance = 221.0 },
+  { route = "0", heading = "SE", side = "left", distance = 221.0 },
+  { route = "A", heading = "NE", side = "right", distance = 1106.0 },
+]
+replaces = ["w304666082"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/1801_California_Street"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "a98d7e"
+bay = 1.5
+story = 3.9
+window = [1.5, 1.75]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "cathedral"
+name = "Cathedral Basilica of the Immaculate Conception"
+rank = 12
+status = "modeled"
+position = [39.740411, -104.981983]
+ground = 1610.7
+height = 64.0
+size = [35.5, 57.3]
+materials = "White Indiana limestone and Gunnison granite; twin 210 ft spires"
+night = "White floodlit spires"
+seen = [
+  { route = "15L", heading = "W", side = "right", distance = 41.0 },
+  { route = "15", heading = "W", side = "right", distance = 41.0 },
+  { route = "16", heading = "S", side = "left", distance = 136.0 },
+  { route = "0", heading = "NW", side = "right", distance = 357.0 },
+]
+replaces = ["w91933848"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Cathedral_Basilica_of_the_Immaculate_Conception_(Denver)"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "Stone"
+color = "d6d3c8"
+roof = "7f8f78"
+
+[[landmark]]
+id = "four-seasons"
+name = "Four Seasons Hotel and Residences"
+rank = 13
+status = "modeled"
+position = [39.746562, -104.998023]
+ground = 1589.7
+height = 195.1
+size = [94.3, 87.6]
+materials = "Tan precast and blue-gray glass; slim pyramid spire over the roof"
+night = "Spire lit in white"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 100.0 },
+  { route = "15", heading = "NW", side = "left", distance = 101.0 },
+  { route = "0", heading = "NW", side = "left", distance = 100.0 },
+  { route = "A", heading = "NE", side = "right", distance = 767.0 },
+]
+replaces = ["w189266919"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Four_Seasons_Hotel_Denver"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "c9b99c"
+bay = 3.4
+story = 3.55
+window = [2.5, 2.2]
+glass = "Blue"
+
+[landmark.finish.spire]
+pattern = "solid"
+surface = "MetalPanel"
+color = "8a8f94"
+
+[[landmark]]
+id = "spire"
+name = "Spire"
+rank = 14
+status = "modeled"
+position = [39.74484, -104.995615]
+ground = 1591.6
+height = 145.7
+size = [91.1, 91.0]
+materials = "Blue-gray glass with white slab edges, balconies, and a tall screen on the roof"
+night = "Color-changing light bands on the roof screen"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 89.0 },
+  { route = "15", heading = "NW", side = "left", distance = 89.0 },
+  { route = "0", heading = "NW", side = "left", distance = 89.0 },
+  { route = "83L", heading = "NW", side = "left", distance = 89.0 },
+]
+replaces = ["w52088343"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Spire_(Denver)"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "aeb8be"
+bay = 1.8
+story = 3.1
+window = [1.8, 2.3]
+glass = "Blue"
+frame = "8c9296"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "flatirons"
+name = "The Flatirons"
+rank = 15
+status = "modeled"
+position = [39.989, -105.294]
+ground = 2106.9
+height = 300.0
+size = [700.0, 1800.0]
+materials = "Five tilted slabs of red-brown Fountain sandstone on Green Mountain above Boulder"
+seen = [
+  { route = "FF1", heading = "SE", side = "right", distance = 2610.0 },
+  { route = "SKIP", heading = "SE", side = "right", distance = 2610.0 },
+  { route = "AB1", heading = "SE", side = "right", distance = 2610.0 },
+  { route = "DASH", heading = "SE", side = "right", distance = 2610.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/The_Flatirons"
+
+[[landmark]]
+id = "griffis"
+name = "Griffis Platform at Union Station"
+rank = 16
+status = "modeled"
+position = [39.753585, -105.001614]
+ground = 1581.2
+height = 81.0
+size = [71.9, 71.5]
+materials = "White concrete frame and gray panels, 21 floors beside the rail platforms"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "A", heading = "NE", side = "left", distance = 66.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 45.0 },
+  { route = "15", heading = "NW", side = "left", distance = 45.0 },
+  { route = "0", heading = "NW", side = "left", distance = 45.0 },
+]
+replaces = ["w296166080"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/296166080"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "dedcd6"
+bay = 3.3
+story = 3.1
+window = [2.3, 2.0]
+glass = "Home"
+frame = "55595c"
+
+[[landmark]]
+id = "sixteen-chestnut"
+name = "16 Chestnut"
+rank = 17
+status = "modeled"
+position = [39.754561, -105.003126]
+ground = 1581.1
+height = 76.0
+size = [90.1, 97.8]
+materials = "Gray-blue glass offices with white frames beside the rail platforms"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 60.0 },
+  { route = "15", heading = "NW", side = "left", distance = 60.0 },
+  { route = "W", heading = "NE", side = "right", distance = 41.0 },
+  { route = "E", heading = "NE", side = "right", distance = 41.0 },
+]
+replaces = ["w296158543"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/296158543"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "8d9aa6"
+bay = 1.5
+story = 4.1
+window = [1.5, 3.2]
+glass = "Blue"
+frame = "d0d5d8"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "one-tabor-center"
+name = "One Tabor Center"
+rank = 18
+status = "modeled"
+position = [39.749308, -104.996516]
+ground = 1587.9
+height = 124.4
+size = [114.1, 138.4]
+materials = "Gray-blue glass over a buff frame, with stepped corners"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NE", side = "left", distance = 56.0 },
+  { route = "15", heading = "NE", side = "left", distance = 57.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 64.0 },
+  { route = "0", heading = "NE", side = "left", distance = 56.0 },
+]
+replaces = ["w442693329"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/One_Tabor_Center"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "bfb7a8"
+bay = 1.5
+story = 3.9
+window = [1.5, 2.2]
+glass = "Blue"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[landmark.finish.glass]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "8d9aa3"
+bay = 1.5
+story = 4.0
+window = [1.5, 3.1]
+glass = "Blue"
+frame = "8c9296"
+fin = [0.06, 0.06]
+
+[landmark.finish.green]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "6e8a7c"
+bay = 1.5
+story = 4.0
+window = [1.5, 3.1]
+glass = "Green"
+frame = "8c9296"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "us-bank-tower"
+name = "U.S. Bank Tower"
+rank = 19
+status = "modeled"
+position = [39.747591, -104.99379]
+ground = 1590.9
+height = 118.9
+size = [64.4, 64.3]
+materials = "Buff granite bands and dark ribbon windows"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 57.0 },
+  { route = "15", heading = "SE", side = "right", distance = 58.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 92.0 },
+  { route = "0", heading = "SE", side = "right", distance = 57.0 },
+]
+replaces = ["w36729542"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/U.S._Bank_Tower_(Denver)"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "Granite"
+color = "cbbb9f"
+bay = 1.5
+story = 3.95
+window = [1.5, 1.8]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "dia-hotel"
+name = "Westin Denver International Airport"
+rank = 20
+status = "modeled"
+position = [39.847583, -104.673874]
+ground = 1625.5
+height = 52.0
+size = [191.0, 24.4]
+materials = "Curved glass hotel, dipping in the middle, over the train station canopy"
+night = "White light band along the sagging roofline"
+seen = [
+  { route = "A", heading = "S", side = "left", distance = 63.0 },
+  { route = "AB1", heading = "E", side = "right", distance = 42.0 },
+  { route = "AT", heading = "E", side = "right", distance = 41.0 },
+  { route = "104L", heading = "E", side = "right", distance = 41.0 },
+]
+replaces = ["w348668321", "w589135822", "w348668325"]
+confidence = "confirmed"
+source = "https://www.gensler.com/projects/denver-international-airport"
+
+[[landmark]]
+id = "seventeenth-plaza"
+name = "17th Street Plaza"
+rank = 21
+status = "modeled"
+position = [39.750283, -104.995173]
+ground = 1587.8
+height = 133.5
+size = [68.4, 68.1]
+materials = "Reddish granite bands and dark ribbon windows"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NE", side = "left", distance = 52.0 },
+  { route = "15", heading = "NE", side = "left", distance = 52.0 },
+  { route = "0", heading = "NE", side = "left", distance = 51.0 },
+  { route = "A", heading = "NE", side = "right", distance = 583.0 },
+]
+replaces = ["w35468153"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/17th_Street_Plaza"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "Granite"
+color = "94685a"
+bay = 1.5
+story = 3.95
+window = [1.5, 1.75]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "grand-tower"
+name = "The Grand"
+rank = 22
+status = "modeled"
+position = [39.75584, -105.001791]
+ground = 1579.7
+height = 84.0
+size = [76.6, 81.6]
+materials = "Gray and white panels with glass balconies, beside the bus concourse"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "W", heading = "NE", side = "right", distance = 61.0 },
+  { route = "E", heading = "NE", side = "right", distance = 61.0 },
+  { route = "15L", heading = "E", side = "left", distance = 93.0 },
+  { route = "15", heading = "E", side = "left", distance = 93.0 },
+]
+replaces = ["w307236279"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/307236279"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "9aa6ae"
+bay = 2.2
+story = 3.1
+window = [2.2, 2.1]
+glass = "Blue"
+frame = "d7dadb"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "seventeenth-707"
+name = "707 17th Street"
+rank = 23
+status = "modeled"
+position = [39.747169, -104.990468]
+ground = 1592.3
+height = 159.1
+size = [75.9, 80.6]
+materials = "Red-brown precast bands and bronze glass over a hotel"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 111.0 },
+  { route = "15", heading = "SE", side = "left", distance = 111.0 },
+  { route = "0", heading = "SE", side = "left", distance = 111.0 },
+  { route = "83L", heading = "SE", side = "left", distance = 112.0 },
+]
+replaces = ["w53085855"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/707_17th_Street"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "8a5a49"
+bay = 1.5
+story = 3.8
+window = [1.5, 1.9]
+glass = "Bronze"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "independence-plaza"
+name = "Independence Plaza"
+rank = 24
+status = "modeled"
+position = [39.748023, -104.994595]
+ground = 1590.8
+height = 98.0
+size = [127.9, 132.0]
+materials = "Buff precast bands with round corners and dark ribbon windows"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 71.0 },
+  { route = "15", heading = "SE", side = "right", distance = 70.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 74.0 },
+  { route = "0", heading = "SE", side = "right", distance = 71.0 },
+]
+replaces = ["w36729672"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/36729672"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "d2c3a2"
+bay = 1.5
+story = 3.9
+window = [1.5, 1.7]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "limelight"
+name = "Limelight Hotel"
+rank = 25
+status = "modeled"
+position = [39.753187, -105.00196]
+ground = 1580.6
+height = 70.0
+size = [65.4, 67.5]
+materials = "Dark brick and glass behind Union Station"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "A", heading = "NE", side = "left", distance = 61.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 97.0 },
+  { route = "15", heading = "NW", side = "left", distance = 97.0 },
+  { route = "FreeRide", heading = "SE", side = "left", distance = 43.0 },
+]
+replaces = ["w700937619", "w633657613"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/700937619"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickBrown"
+color = "6a5a50"
+bay = 3.3
+story = 3.2
+window = [2.1, 2.0]
+glass = "Office"
+
+[[landmark]]
+id = "broadway-1670"
+name = "1670 Broadway"
+rank = 26
+status = "modeled"
+position = [39.742899, -104.986713]
+ground = 1596.6
+height = 136.6
+size = [74.0, 61.8]
+materials = "White aluminum bands and dark ribbon windows, notched corners"
+night = "Company sign on top, and scattered office windows"
+seen = [
+  { route = "15L", heading = "S", side = "left", distance = 59.0 },
+  { route = "15", heading = "S", side = "left", distance = 59.0 },
+  { route = "0", heading = "S", side = "left", distance = 59.0 },
+  { route = "16", heading = "N", side = "left", distance = 53.0 },
+]
+replaces = ["w52959785"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/1670_Broadway"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "d3d5d4"
+bay = 1.5
+story = 3.85
+window = [1.5, 1.7]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "seventeenth-555"
+name = "555 17th Street"
+rank = 27
+status = "modeled"
+position = [39.745218, -104.989189]
+ground = 1593.7
+height = 154.5
+size = [59.3, 59.0]
+materials = "Dark anodized frame and gray glass, a plain slab"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 40.0 },
+  { route = "15", heading = "SE", side = "left", distance = 38.0 },
+  { route = "0", heading = "SE", side = "left", distance = 40.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 180.0 },
+]
+replaces = ["w52868554"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/555_17th_Street"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "4a5258"
+bay = 1.5
+story = 3.85
+window = [1.5, 2.6]
+glass = "Dark"
+frame = "3a4146"
+fin = [0.18, 0.12]
+
+[[landmark]]
+id = "state-bank"
+name = "Colorado State Bank Building"
+rank = 28
+status = "modeled"
+position = [39.742154, -104.987029]
+ground = 1595.8
+height = 107.5
+size = [35.8, 59.1]
+materials = "Tan brick piers with narrow dark windows"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "S", side = "left", distance = 32.0 },
+  { route = "15", heading = "S", side = "left", distance = 34.0 },
+  { route = "FreeRide", heading = "SE", side = "left", distance = 75.0 },
+  { route = "0", heading = "S", side = "left", distance = 32.0 },
+]
+replaces = ["w52960081"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/52960081"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "b08457"
+bay = 1.9
+story = 3.8
+window = [1.0, 2.4]
+glass = "Bronze"
+
+[[landmark]]
+id = "hyatt-regency"
+name = "Hyatt Regency Denver"
+rank = 29
+status = "modeled"
+position = [39.743443, -104.993567]
+ground = 1592.8
+height = 152.0
+size = [142.9, 139.3]
+materials = "Buff stone and blue-green glass, two joined slabs of different heights"
+night = "Lit lantern across the roof"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 76.0 },
+  { route = "15", heading = "NW", side = "left", distance = 75.0 },
+  { route = "0", heading = "NW", side = "left", distance = 75.0 },
+  { route = "FreeRide", heading = "SE", side = "right", distance = 214.0 },
+]
+replaces = ["w52868555"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/52868555"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "d6c7ab"
+bay = 3.8
+story = 3.2
+window = [2.7, 2.0]
+glass = "Blue"
+
+[landmark.finish.crown]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "c8d0d4"
+bay = 1.5
+story = 4.0
+window = [1.5, 3.1]
+glass = "Blue"
+frame = "8c9296"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "western-financial"
+name = "United Western Financial Center"
+rank = 30
+status = "modeled"
+position = [39.746144, -104.991463]
+ground = 1593.2
+height = 108.5
+size = [47.0, 46.8]
+materials = "Blue-gray reflective glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 29.0 },
+  { route = "15", heading = "SE", side = "right", distance = 30.0 },
+  { route = "0", heading = "SE", side = "right", distance = 29.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 117.0 },
+]
+replaces = ["w103453127"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/103453127"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "6f808c"
+bay = 1.5
+story = 3.9
+window = [1.5, 2.7]
+glass = "Blue"
+frame = "5f6c76"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "dominion-south"
+name = "Dominion Plaza South"
+rank = 31
+status = "modeled"
+position = [39.74517, -104.990991]
+ground = 1593.3
+height = 98.0
+size = [40.8, 40.6]
+materials = "Buff precast bands with bronze glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 75.0 },
+  { route = "15", heading = "SE", side = "right", distance = 75.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 69.0 },
+  { route = "0", heading = "SE", side = "right", distance = 75.0 },
+]
+replaces = ["w103455394"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/103455394"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "cfbd98"
+bay = 1.5
+story = 3.6
+window = [1.5, 1.8]
+glass = "Bronze"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "johns-manville-plaza"
+name = "Johns Manville Plaza"
+rank = 32
+status = "modeled"
+position = [39.746885, -104.991242]
+ground = 1592.8
+height = 123.1
+size = [70.7, 70.4]
+materials = "Rose-brown precast and mirrored bronze glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 41.0 },
+  { route = "15", heading = "SE", side = "left", distance = 42.0 },
+  { route = "0", heading = "SE", side = "left", distance = 41.0 },
+  { route = "83L", heading = "SE", side = "left", distance = 42.0 },
+]
+replaces = ["w52868494"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Johns_Manville_Plaza"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "94705f"
+bay = 1.5
+story = 3.9
+window = [1.5, 2.1]
+glass = "Bronze"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "coloradan"
+name = "The Coloradan"
+rank = 33
+status = "modeled"
+position = [39.754448, -105.000503]
+ground = 1580.7
+height = 61.0
+size = [102.7, 102.6]
+materials = "Red-brown brick grid and dark metal, two wings beside the rail platforms"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "A", heading = "SW", side = "right", distance = 67.0 },
+  { route = "15L", heading = "SE", side = "left", distance = 65.0 },
+  { route = "15", heading = "SE", side = "left", distance = 65.0 },
+  { route = "0", heading = "SE", side = "left", distance = 65.0 },
+]
+replaces = ["w307236291"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/307236291"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "7d5445"
+bay = 3.3
+story = 3.2
+window = [2.2, 2.1]
+glass = "Home"
+frame = "2a2a2c"
+
+[[landmark]]
+id = "seventeenth-633"
+name = "633 17th Street"
+rank = 34
+status = "modeled"
+position = [39.746569, -104.989981]
+ground = 1592.5
+height = 132.3
+size = [70.2, 70.6]
+materials = "Buff precast piers and bronze glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 96.0 },
+  { route = "15", heading = "SE", side = "left", distance = 96.0 },
+  { route = "0", heading = "SE", side = "left", distance = 96.0 },
+  { route = "83L", heading = "SE", side = "left", distance = 96.0 },
+]
+replaces = ["w103455410"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/633_17th_Street"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "c8b594"
+bay = 1.6
+story = 3.9
+window = [0.95, 2.6]
+glass = "Bronze"
+corner = 0.8
+
+[[landmark]]
+id = "brooks-tower"
+name = "Brooks Tower"
+rank = 35
+status = "modeled"
+position = [39.746323, -104.996808]
+ground = 1590.2
+height = 128.0
+size = [99.0, 96.9]
+materials = "Tan brick piers and concrete balconies, 42 floors"
+night = "Apartment windows"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 48.0 },
+  { route = "15", heading = "NW", side = "left", distance = 46.0 },
+  { route = "0", heading = "NW", side = "left", distance = 47.0 },
+  { route = "FreeRide", heading = "SE", side = "right", distance = 184.0 },
+]
+replaces = ["w89782230"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Brooks_Tower"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "b79a78"
+bay = 3.4
+story = 2.95
+window = [2.0, 1.6]
+glass = "Home"
+
+[[landmark]]
+id = "energy-center-one"
+name = "Denver Energy Center I"
+rank = 36
+status = "modeled"
+position = [39.74275, -104.987845]
+ground = 1595.1
+height = 109.7
+size = [43.9, 43.4]
+materials = "Slate-blue glass with thin mullions"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "S", side = "right", distance = 39.0 },
+  { route = "15", heading = "S", side = "right", distance = 38.0 },
+  { route = "FreeRide", heading = "SE", side = "left", distance = 73.0 },
+  { route = "0", heading = "S", side = "right", distance = 39.0 },
+]
+replaces = ["w52959845"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/52959845"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "5f7180"
+bay = 1.5
+story = 3.8
+window = [1.5, 2.7]
+glass = "Blue"
+frame = "56636e"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "energy-center-two"
+name = "Denver Energy Center II"
+rank = 37
+status = "modeled"
+position = [39.742244, -104.987848]
+ground = 1595.6
+height = 109.7
+size = [42.7, 42.5]
+materials = "Slate-blue glass with thin mullions"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "S", side = "right", distance = 40.0 },
+  { route = "15", heading = "S", side = "right", distance = 39.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 33.0 },
+  { route = "0", heading = "S", side = "right", distance = 40.0 },
+]
+replaces = ["w52959853"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/52959853"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "5f7180"
+bay = 1.5
+story = 3.8
+window = [1.5, 2.7]
+glass = "Blue"
+frame = "56636e"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "civic-center-plaza"
+name = "Civic Center Plaza"
+rank = 38
+status = "modeled"
+position = [39.741253, -104.986705]
+ground = 1597.2
+height = 94.0
+size = [70.8, 69.8]
+materials = "Tan precast bands and bronze glass, with a sloped lower wing"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "S", side = "left", distance = 59.0 },
+  { route = "15", heading = "S", side = "left", distance = 60.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 25.0 },
+  { route = "0", heading = "S", side = "left", distance = 59.0 },
+]
+replaces = ["w53085942"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/53085942"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "b99b74"
+bay = 1.5
+story = 3.9
+window = [1.5, 1.8]
+glass = "Bronze"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "seventeenth-1125"
+name = "1125 17th Street"
+rank = 39
+status = "modeled"
+position = [39.749703, -104.994435]
+ground = 1589.1
+height = 110.6
+size = [117.7, 117.6]
+materials = "Gray precast bands and dark glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NE", side = "right", distance = 40.0 },
+  { route = "15", heading = "NE", side = "right", distance = 40.0 },
+  { route = "0", heading = "NE", side = "right", distance = 39.0 },
+  { route = "83L", heading = "NE", side = "right", distance = 41.0 },
+]
+replaces = ["w36729546"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/36729546"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "9b9b99"
+bay = 1.5
+story = 3.9
+window = [1.5, 1.8]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "block-162"
+name = "Block 162"
+rank = 40
+status = "modeled"
+position = [39.744181, -104.992625]
+ground = 1592.6
+height = 105.0
+size = [93.2, 92.6]
+materials = "Pale green-blue glass with a shifted upper volume"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NW", side = "right", distance = 41.0 },
+  { route = "15", heading = "NW", side = "right", distance = 40.0 },
+  { route = "0", heading = "NW", side = "right", distance = 41.0 },
+  { route = "FreeRide", heading = "SE", side = "right", distance = 99.0 },
+]
+replaces = ["w308148922"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/308148922"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "b5c8cc"
+bay = 1.5
+story = 4.1
+window = [1.5, 3.3]
+glass = "Green"
+frame = "b8c4c8"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "seventeenth-410"
+name = "410 Building"
+rank = 41
+status = "modeled"
+position = [39.744076, -104.988949]
+ground = 1594.2
+height = 102.0
+size = [59.8, 59.5]
+materials = "Buff precast bands and dark glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 40.0 },
+  { route = "15", heading = "SE", side = "right", distance = 39.0 },
+  { route = "0", heading = "SE", side = "right", distance = 40.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 105.0 },
+]
+replaces = ["w58456231"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/58456231"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "c6b596"
+bay = 1.5
+story = 3.8
+window = [1.5, 1.7]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "mile-high-tower"
+name = "Mile High Tower"
+rank = 42
+status = "modeled"
+position = [39.743607, -104.986918]
+ground = 1595.7
+height = 90.0
+size = [38.8, 46.9]
+materials = "Gray precast piers with dark glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 55.0 },
+  { route = "15", heading = "SE", side = "left", distance = 52.0 },
+  { route = "0", heading = "SE", side = "left", distance = 55.0 },
+  { route = "16", heading = "NE", side = "left", distance = 79.0 },
+]
+replaces = ["w331159445"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/331159445"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "a3a3a0"
+bay = 1.6
+story = 3.8
+window = [0.95, 2.5]
+glass = "Dark"
+
+[[landmark]]
+id = "dominion-north"
+name = "Dominion Plaza North"
+rank = 43
+status = "modeled"
+position = [39.745439, -104.990645]
+ground = 1593.3
+height = 66.0
+size = [40.1, 40.4]
+materials = "Buff precast bands with bronze glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 33.0 },
+  { route = "15", heading = "SE", side = "right", distance = 33.0 },
+  { route = "0", heading = "SE", side = "right", distance = 33.0 },
+  { route = "83L", heading = "SE", side = "right", distance = 34.0 },
+]
+replaces = ["w442692023"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/442692023"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "cfbd98"
+bay = 1.5
+story = 3.6
+window = [1.5, 1.8]
+glass = "Bronze"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "broadway-1999"
+name = "1999 Broadway"
+rank = 44
+status = "modeled"
+position = [39.747797, -104.987901]
+ground = 1592.5
+height = 167.0
+size = [55.2, 64.7]
+materials = "Pale blue-gray bands and dark glass, bowed toward Holy Ghost Church"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 318.0 },
+  { route = "15", heading = "SE", side = "left", distance = 318.0 },
+  { route = "38", heading = "SW", side = "left", distance = 58.0 },
+  { route = "0", heading = "SE", side = "left", distance = 318.0 },
+]
+replaces = ["w52867977"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/1999_Broadway"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "a9b7bf"
+bay = 1.5
+story = 3.8
+window = [1.5, 1.8]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "larimer-1800"
+name = "1800 Larimer"
+rank = 45
+status = "modeled"
+position = [39.751374, -104.994138]
+ground = 1588.6
+height = 105.0
+size = [107.2, 106.3]
+materials = "Blue-gray glass with a buff frame"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NW", side = "right", distance = 76.0 },
+  { route = "15", heading = "NW", side = "right", distance = 77.0 },
+  { route = "0", heading = "NW", side = "right", distance = 76.0 },
+  { route = "83L", heading = "NW", side = "right", distance = 77.0 },
+]
+replaces = ["w297242457"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/297242457"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "8aa0ae"
+bay = 1.5
+story = 4.2
+window = [1.5, 3.2]
+glass = "Blue"
+frame = "c9ced0"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "lawrence-1225"
+name = "Tower at 14th and Larimer"
+rank = 46
+status = "modeled"
+position = [39.749149, -104.993236]
+ground = 1589.7
+height = 101.0
+size = [74.8, 73.3]
+materials = "Gray-blue bands and glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 101.0 },
+  { route = "15", heading = "SE", side = "left", distance = 101.0 },
+  { route = "0", heading = "SE", side = "left", distance = 101.0 },
+  { route = "83L", heading = "SE", side = "left", distance = 101.0 },
+]
+replaces = ["w36729669"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/36729669"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "85929b"
+bay = 1.5
+story = 3.8
+window = [1.5, 2.0]
+glass = "Blue"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "curtis-hotel"
+name = "The Curtis"
+rank = 47
+status = "modeled"
+position = [39.745793, -104.997054]
+ground = 1590.9
+height = 107.0
+size = [54.7, 65.1]
+materials = "Brown precast with small square windows"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 104.0 },
+  { route = "15", heading = "NW", side = "left", distance = 102.0 },
+  { route = "0", heading = "NW", side = "left", distance = 103.0 },
+  { route = "83L", heading = "NW", side = "left", distance = 104.0 },
+]
+replaces = ["w129486081"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/129486081"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "b98a5e"
+bay = 3.4
+story = 2.9
+window = [1.8, 1.5]
+glass = "Office"
+
+[[landmark]]
+id = "larimer-place"
+name = "Larimer Place"
+rank = 48
+status = "modeled"
+position = [39.748937, -104.998287]
+ground = 1586.4
+height = 105.0
+size = [110.9, 110.5]
+materials = "Buff concrete slab with balconies"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NE", side = "left", distance = 136.0 },
+  { route = "15", heading = "NE", side = "left", distance = 135.0 },
+  { route = "FreeRide", heading = "SE", side = "right", distance = 72.0 },
+  { route = "0", heading = "NE", side = "left", distance = 135.0 },
+]
+replaces = ["w633921024"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/633921024"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "cdbb97"
+bay = 3.6
+story = 2.95
+window = [2.4, 1.7]
+glass = "Home"
+
+[[landmark]]
+id = "barclay-towers"
+name = "Barclay Towers"
+rank = 49
+status = "modeled"
+position = [39.749611, -104.997426]
+ground = 1586.1
+height = 96.0
+size = [42.9, 40.5]
+materials = "Buff brick and balconies"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 118.0 },
+  { route = "15", heading = "SE", side = "right", distance = 118.0 },
+  { route = "FreeRide", heading = "SE", side = "left", distance = 34.0 },
+  { route = "0", heading = "SE", side = "right", distance = 118.0 },
+]
+replaces = ["w301788380"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/301788380"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "c0a680"
+bay = 3.4
+story = 2.95
+window = [2.2, 1.7]
+glass = "Home"
+
+[[landmark]]
+id = "union-station-bridge"
+name = "Union Station Pedestrian Bridge"
+rank = 50
+status = "listed"
+position = [39.754103, -104.999984]
+ground = 1580.6
+height = 18.0
+size = [61.2, 65.1]
+materials = "Stair and elevator towers with a covered deck over the platforms"
+seen = [
+  { route = "A", heading = "SW", side = "right", distance = 10.0 },
+  { route = "15L", heading = "SW", side = "right", distance = 30.0 },
+  { route = "15", heading = "SW", side = "right", distance = 29.0 },
+  { route = "N", heading = "SW", side = "right", distance = 9.0 },
+]
+replaces = ["w527253456"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/527253456"
+
+[[landmark]]
+id = "glass-house"
+name = "The Glass House"
+rank = 51
+status = "modeled"
+position = [39.756511, -105.00319]
+ground = 1579.5
+height = 84.0
+size = [98.4, 109.4]
+materials = "Twin blue-gray glass towers"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 73.0 },
+  { route = "E", heading = "SW", side = "right", distance = 73.0 },
+  { route = "15L", heading = "E", side = "left", distance = 149.0 },
+  { route = "15", heading = "E", side = "left", distance = 150.0 },
+]
+replaces = ["w411385579"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/411385579"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "a4b0b8"
+bay = 2.0
+story = 3.1
+window = [2.0, 2.4]
+glass = "Blue"
+frame = "c9d0d4"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "grand-hyatt"
+name = "Grand Hyatt"
+rank = 52
+status = "modeled"
+position = [39.745765, -104.988829]
+ground = 1593.4
+height = 98.0
+size = [101.3, 101.0]
+materials = "Tan precast with paired hotel windows"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 103.0 },
+  { route = "15", heading = "SE", side = "left", distance = 103.0 },
+  { route = "0", heading = "SE", side = "left", distance = 103.0 },
+  { route = "83L", heading = "SE", side = "left", distance = 103.0 },
+]
+replaces = ["w305023774"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/305023774"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "bda17c"
+bay = 3.5
+story = 3.2
+window = [2.2, 1.6]
+glass = "Bronze"
+
+[[landmark]]
+id = "lincoln-center"
+name = "Lincoln Center"
+rank = 53
+status = "modeled"
+position = [39.742927, -104.98574]
+ground = 1601.6
+height = 111.6
+size = [38.3, 53.3]
+materials = "Dark glass curtain wall"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "S", side = "left", distance = 143.0 },
+  { route = "15", heading = "S", side = "left", distance = 142.0 },
+  { route = "16", heading = "N", side = "right", distance = 34.0 },
+  { route = "0", heading = "S", side = "left", distance = 143.0 },
+]
+replaces = ["w52959766"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Lincoln_Center_(Denver)"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "3f464b"
+bay = 1.5
+story = 3.75
+window = [1.5, 2.8]
+glass = "Dark"
+frame = "2f3438"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "granite-tower"
+name = "Granite Tower"
+rank = 54
+status = "modeled"
+position = [39.749594, -104.992589]
+ground = 1589.3
+height = 121.0
+size = [61.8, 61.6]
+materials = "Dark gray granite and gray glass with a chamfered top"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "N", side = "right", distance = 164.0 },
+  { route = "15", heading = "NE", side = "right", distance = 166.0 },
+  { route = "0", heading = "N", side = "right", distance = 163.0 },
+  { route = "A", heading = "NE", side = "right", distance = 794.0 },
+]
+replaces = ["w113053266"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/113053266"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Granite"
+color = "6d6a6b"
+bay = 3.0
+story = 3.9
+window = [2.0, 2.0]
+glass = "Dark"
+
+[[landmark]]
+id = "trinity-church"
+name = "Trinity United Methodist Church"
+rank = 55
+status = "modeled"
+position = [39.745131, -104.987004]
+ground = 1592.7
+height = 56.0
+size = [37.2, 29.9]
+materials = "Rough Castle Rock rhyolite with a tall stone spire"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 161.0 },
+  { route = "15", heading = "SE", side = "left", distance = 161.0 },
+  { route = "20", heading = "W", side = "right", distance = 26.0 },
+  { route = "0", heading = "SE", side = "left", distance = 161.0 },
+]
+replaces = ["w52957908"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Trinity_United_Methodist_Church_(Denver)"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "Stone"
+color = "a5907d"
+roof = "4a4643"
+
+[[landmark]]
+id = "populus"
+name = "Populus"
+rank = 56
+status = "modeled"
+position = [39.740338, -104.991121]
+ground = 1595.3
+height = 48.5
+size = [50.9, 28.1]
+materials = "Pale fiber-reinforced concrete with rounded aspen-eye windows of many sizes, on a triangular corner"
+night = "Warm light in the eye-shaped windows"
+seen = [
+  { route = "16", heading = "W", side = "right", distance = 25.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 171.0 },
+  { route = "15", heading = "NW", side = "left", distance = 172.0 },
+  { route = "52", heading = "NE", side = "right", distance = 23.0 },
+]
+replaces = ["w1298277105"]
+confidence = "confirmed"
+source = "https://www.dezeen.com/2021/02/17/studio-gang-populus-hotel-denver-architecture/"
+
+[[landmark]]
+id = "webb-building"
+name = "Wellington E. Webb Municipal Building"
+rank = 57
+status = "modeled"
+position = [39.740847, -104.99007]
+ground = 1595.9
+height = 62.0
+size = [138.3, 121.7]
+materials = "Limestone-colored panels and a curved glass front toward Civic Center"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 69.0 },
+  { route = "15", heading = "NW", side = "left", distance = 69.0 },
+  { route = "0", heading = "NW", side = "left", distance = 69.0 },
+  { route = "16", heading = "SW", side = "right", distance = 69.0 },
+]
+replaces = ["w305098347"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/305098347"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "c9bfa9"
+bay = 3.0
+story = 4.0
+window = [2.0, 2.1]
+glass = "Blue"
+
+[[landmark]]
+id = "equitable-building"
+name = "Equitable Building"
+rank = 58
+status = "modeled"
+position = [39.746322, -104.991947]
+ground = 1592.9
+height = 40.0
+size = [73.5, 71.8]
+materials = "Rusticated granite and brick around a light court"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 47.0 },
+  { route = "15", heading = "SE", side = "right", distance = 46.0 },
+  { route = "0", heading = "SE", side = "right", distance = 47.0 },
+  { route = "83L", heading = "SE", side = "right", distance = 46.0 },
+]
+replaces = ["w82874458"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Equitable_Building_(Denver)"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "a78f77"
+bay = 3.2
+story = 4.0
+window = [1.4, 2.3]
+glass = "Office"
+
+[[landmark]]
+id = "ice-house"
+name = "Ice House"
+rank = 59
+status = "modeled"
+position = [39.754258, -104.998387]
+ground = 1581.2
+height = 36.0
+size = [75.6, 75.4]
+materials = "Red and buff patterned brick warehouse"
+night = "White wall sign"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 44.0 },
+  { route = "A", heading = "NE", side = "right", distance = 77.0 },
+  { route = "15", heading = "NW", side = "right", distance = 44.0 },
+  { route = "0", heading = "SE", side = "left", distance = 44.0 },
+]
+replaces = ["w37747396"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/37747396"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "8f4f3c"
+bay = 4.2
+story = 4.2
+window = [1.9, 2.4]
+glass = "Office"
+
+[[landmark]]
+id = "city-county-building"
+name = "Denver City and County Building"
+rank = 60
+status = "modeled"
+position = [39.739238, -104.99099]
+ground = 1597.2
+height = 45.0
+size = [86.4, 132.8]
+materials = "White granite and travertine; curved wings around a raised Corinthian portico; slim clock tower with a gold eagle"
+night = "Holiday lights in color from late November to late January; white floodlight otherwise"
+seen = [
+  { route = "16", heading = "E", side = "right", distance = 87.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 247.0 },
+  { route = "15", heading = "NW", side = "left", distance = 251.0 },
+  { route = "52", heading = "N", side = "right", distance = 56.0 },
+]
+replaces = ["r4661432"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_City_and_County_Building https://sah-archipedia.org/buildings/CO-01-DV010"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Granite"
+color = "d9d6cc"
+bay = 4.2
+story = 4.6
+window = [1.6, 2.6]
+glass = "Office"
+frame = "55534c"
+roof = "9b9a94"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Granite"
+color = "dedbd2"
+
+[[landmark]]
+id = "denver-place"
+name = "Denver Place"
+rank = 61
+status = "modeled"
+position = [39.749201, -104.991359]
+ground = 1590.4
+height = 126.8
+size = [129.4, 97.4]
+materials = "Silver-gray glass towers with dark bands"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 217.0 },
+  { route = "15", heading = "SE", side = "left", distance = 217.0 },
+  { route = "0", heading = "SE", side = "left", distance = 217.0 },
+  { route = "A", heading = "NE", side = "right", distance = 900.0 },
+]
+replaces = ["w671925295"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Place"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "8f9ba3"
+bay = 1.5
+story = 3.8
+window = [1.5, 2.1]
+glass = "Blue"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "voorhies-memorial"
+name = "Voorhies Memorial"
+rank = 62
+status = "modeled"
+position = [39.740311, -104.988846]
+ground = 1597.2
+height = 10.0
+size = [55.0, 17.1]
+materials = "Pale sandstone colonnade in a half circle around a pool with two bronze sea lions"
+night = "Uplit columns"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 39.0 },
+  { route = "15", heading = "NW", side = "left", distance = 38.0 },
+  { route = "16", heading = "E", side = "right", distance = 23.0 },
+  { route = "0", heading = "NW", side = "left", distance = 40.0 },
+]
+replaces = ["w316470152"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/316470152"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "Stone"
+color = "d8d2c0"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Stone"
+color = "d8d2c0"
+
+[[landmark]]
+id = "confluence-tower"
+name = "The Confluence"
+rank = 63
+status = "modeled"
+position = [39.754194, -105.007254]
+ground = 1581.3
+height = 106.0
+size = [77.4, 88.7]
+materials = "Blue glass balconied tower at Speer and the Platte"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 247.0 },
+  { route = "A", heading = "NE", side = "left", distance = 528.0 },
+  { route = "E", heading = "SW", side = "right", distance = 247.0 },
+  { route = "15L", heading = "N", side = "left", distance = 399.0 },
+]
+replaces = ["w296377570"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/296377570"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "8fa3b2"
+bay = 2.0
+story = 3.05
+window = [2.0, 2.3]
+glass = "Blue"
+frame = "c5ccd0"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "justice-center"
+name = "Ralph L. Carr Colorado Judicial Center"
+rank = 64
+status = "modeled"
+position = [39.737193, -104.986763]
+ground = 1599.9
+height = 60.0
+size = [79.0, 43.2]
+materials = "Pale granite tower and low courthouse with a glass dome"
+seen = [
+  { route = "0", heading = "S", side = "left", distance = 52.0 },
+  { route = "16", heading = "N", side = "left", distance = 56.0 },
+  { route = "83L", heading = "S", side = "left", distance = 54.0 },
+  { route = "6", heading = "N", side = "left", distance = 56.0 },
+]
+replaces = ["w53086059", "w53086055"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/53086059"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Granite"
+color = "cfc8b8"
+bay = 3.2
+story = 4.3
+window = [1.9, 2.6]
+glass = "Office"
+
+[[landmark]]
+id = "mines-m"
+name = "Mount Zion M"
+rank = 65
+status = "modeled"
+position = [39.743975, -105.241665]
+ground = 2140.2
+height = 6.0
+size = [30.0, 30.0]
+materials = "Whitewashed stones in an M, 104 ft by 107 ft, on Mount Zion"
+night = "White bulbs in an M"
+seen = []
+replaces = ["w1319116350"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Mount_Zion_(Colorado)"
+
+[[landmark]]
+id = "skyhouse"
+name = "SkyHouse Denver"
+rank = 66
+status = "modeled"
+position = [39.744508, -104.986753]
+ground = 1595.0
+height = 88.0
+size = [79.3, 57.6]
+materials = "Gray and white panels with glass corners and a lit crown"
+night = "Blue light band at the roof"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 128.0 },
+  { route = "15", heading = "SE", side = "left", distance = 127.0 },
+  { route = "0", heading = "SE", side = "left", distance = 128.0 },
+  { route = "16", heading = "NE", side = "left", distance = 149.0 },
+]
+replaces = ["w324429904"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/324429904"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "b9bbbb"
+bay = 3.4
+story = 3.1
+window = [2.4, 2.0]
+glass = "Blue"
+
+[[landmark]]
+id = "ritz-carlton"
+name = "The Ritz-Carlton"
+rank = 67
+status = "modeled"
+position = [39.750154, -104.991866]
+ground = 1589.5
+height = 120.0
+size = [57.6, 57.7]
+materials = "Buff precast grid with paired windows"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "N", side = "right", distance = 202.0 },
+  { route = "15", heading = "N", side = "right", distance = 204.0 },
+  { route = "0", heading = "N", side = "right", distance = 199.0 },
+  { route = "A", heading = "SW", side = "left", distance = 794.0 },
+]
+replaces = ["w457999212"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/457999212"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "d5c5a4"
+bay = 3.4
+story = 3.1
+window = [1.9, 1.7]
+glass = "Office"
+
+[[landmark]]
+id = "coors-field"
+name = "Coors Field"
+rank = 68
+status = "modeled"
+position = [39.756044, -104.994064]
+ground = 1578.9
+height = 42.0
+size = [300.0, 287.5]
+materials = "Red brick and sandstone arcades, green steel, and a clock over the corner entrance"
+night = "Lit clock and purple neon name; field lights on game nights"
+seen = [
+  { route = "A", heading = "NE", side = "right", distance = 199.0 },
+  { route = "15L", heading = "SE", side = "left", distance = 450.0 },
+  { route = "15", heading = "SE", side = "left", distance = 450.0 },
+  { route = "FF1", heading = "SW", side = "left", distance = 229.0 },
+]
+replaces = ["r4423251"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Coors_Field"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "94543f"
+bay = 5.2
+story = 6.5
+window = [2.8, 3.8]
+glass = "Office"
+frame = "2f4f4f"
+roof = "8c8a84"
+
+[landmark.finish.green]
+pattern = "solid"
+surface = "MetalPanel"
+color = "2f4f4f"
+roof = "3e6666"
+
+[landmark.finish.steel]
+pattern = "solid"
+surface = "ConcretePanel"
+color = "96958f"
+
+[landmark.finish.screen]
+pattern = "solid"
+surface = "MetalPanel"
+color = "22262e"
+
+[landmark.finish.glass]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "6d7b80"
+bay = 1.5
+story = 4.0
+window = [1.5, 3.1]
+glass = "Blue"
+frame = "8c9296"
+fin = [0.06, 0.06]
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Stone"
+color = "c9b48f"
+
+[[landmark]]
+id = "lawrence-1401"
+name = "1401 Lawrence"
+rank = 69
+status = "modeled"
+position = [39.747148, -104.99888]
+ground = 1586.4
+height = 76.0
+size = [67.8, 67.8]
+materials = "Reflective blue glass with a folded top"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "N", side = "left", distance = 116.0 },
+  { route = "15", heading = "N", side = "left", distance = 113.0 },
+  { route = "0", heading = "NW", side = "left", distance = 116.0 },
+  { route = "83L", heading = "N", side = "left", distance = 112.0 },
+]
+replaces = ["w442873198"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/442873198"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "86a0b4"
+bay = 1.5
+story = 4.1
+window = [1.5, 3.5]
+glass = "Blue"
+frame = "9fb0bc"
+fin = [0.06, 0.06]
+
+[landmark.finish.mirror]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "9ab4c4"
+bay = 1.5
+story = 4.1
+window = [1.5, 3.8]
+glass = "Blue"
+frame = "8c9296"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "telephone-building"
+name = "Mountain States Telephone Building"
+rank = 70
+status = "modeled"
+position = [39.745452, -104.996556]
+ground = 1591.3
+height = 66.0
+size = [79.5, 79.4]
+materials = "Buff brick and terra-cotta in stepped Gothic setbacks"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 99.0 },
+  { route = "15", heading = "NW", side = "left", distance = 98.0 },
+  { route = "0", heading = "NW", side = "left", distance = 99.0 },
+  { route = "83L", heading = "NW", side = "left", distance = 99.0 },
+]
+replaces = ["w304256494"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Mountain_States_Telephone_Building"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "c9b38c"
+bay = 2.8
+story = 4.0
+window = [1.3, 2.3]
+glass = "Office"
+
+[[landmark]]
+id = "mount-blue-sky"
+name = "Mount Blue Sky"
+rank = 71
+status = "listed"
+position = [39.5883, -105.6437]
+ground = 4344.0
+height = 4350.0
+size = [3000.0, 3000.0]
+materials = "Broad 14,271 ft massif due west of Denver, snowy most of the year"
+seen = [
+  { route = "A", heading = "NE", side = "left", distance = 58074.0 },
+  { route = "W", heading = "SE", side = "right", distance = 40891.0 },
+  { route = "15L", heading = "N", side = "left", distance = 58030.0 },
+  { route = "15", heading = "N", side = "left", distance = 58028.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Mount_Blue_Sky"
+
+[[landmark]]
+id = "central-library"
+name = "Denver Central Library"
+rank = 72
+status = "modeled"
+position = [39.737449, -104.988211]
+ground = 1599.2
+height = 41.2
+size = [102.9, 106.8]
+materials = "Red, gray-green, and cream masses by Michael Graves; round drum with a copper-brown timber crown"
+night = "Lit drum crown"
+seen = [
+  { route = "0", heading = "S", side = "right", distance = 72.0 },
+  { route = "83L", heading = "S", side = "right", distance = 72.0 },
+  { route = "15L", heading = "E", side = "right", distance = 296.0 },
+  { route = "15", heading = "SE", side = "right", distance = 294.0 },
+]
+replaces = ["w315707015"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Public_Library"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "cdbf9f"
+bay = 3.6
+story = 4.5
+window = [1.5, 1.5]
+glass = "Dark"
+frame = "5b4636"
+
+[landmark.finish.red]
+pattern = "grid"
+surface = "Stone"
+color = "a86e52"
+bay = 3.0
+story = 4.5
+window = [1.3, 1.3]
+glass = "Dark"
+frame = "5b4636"
+
+[landmark.finish.green]
+pattern = "grid"
+surface = "Stone"
+color = "8f9f90"
+bay = 3.2
+story = 4.5
+window = [1.3, 1.3]
+glass = "Dark"
+frame = "5b4636"
+
+[landmark.finish.copper]
+pattern = "solid"
+surface = "MetalPanel"
+color = "7a4f33"
+
+[landmark.finish.dark]
+pattern = "solid"
+surface = "MetalPanel"
+color = "4c4c4c"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Stone"
+color = "d8cba9"
+
+[[landmark]]
+id = "financial-center"
+name = "Denver Financial Center"
+rank = 73
+status = "modeled"
+position = [39.744563, -104.985247]
+ground = 1601.9
+height = 114.0
+size = [37.9, 46.0]
+materials = "Buff precast and dark glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 231.0 },
+  { route = "15", heading = "SE", side = "left", distance = 230.0 },
+  { route = "16", heading = "E", side = "left", distance = 141.0 },
+  { route = "0", heading = "SE", side = "left", distance = 231.0 },
+]
+replaces = ["w148759369"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Financial_Center"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "bda88a"
+bay = 1.5
+story = 3.6
+window = [1.5, 1.8]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "elitch-tower"
+name = "Elitch Gardens Observation Tower"
+rank = 74
+status = "modeled"
+position = [39.750878, -105.010848]
+ground = 1582.7
+height = 91.4
+size = [17.6, 18.1]
+materials = "White steel shaft with a round glass cabin"
+night = "Lit cabin"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 262.0 },
+  { route = "E", heading = "SW", side = "right", distance = 262.0 },
+  { route = "A", heading = "NE", side = "left", distance = 851.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 836.0 },
+]
+replaces = ["w98224896"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+
+[[landmark]]
+id = "longs-peak"
+name = "Longs Peak and Mount Meeker"
+rank = 75
+status = "listed"
+position = [40.2549, -105.6152]
+ground = 4343.2
+height = 4346.0
+size = [3000.0, 3000.0]
+materials = "Flat-topped 14,259 ft summit and a twin to the southeast; the highest point on the northern skyline"
+seen = [
+  { route = "A", heading = "NE", side = "left", distance = 76488.0 },
+  { route = "W", heading = "SE", side = "left", distance = 68413.0 },
+  { route = "15L", heading = "N", side = "left", distance = 76251.0 },
+  { route = "15", heading = "NE", side = "left", distance = 76251.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Longs_Peak"
+
+[[landmark]]
+id = "writer-square"
+name = "Writer Square"
+rank = 76
+status = "modeled"
+position = [39.748805, -104.997393]
+ground = 1587.7
+height = 40.0
+size = [53.4, 35.3]
+materials = "Brown brick with stepped terraces"
+seen = [
+  { route = "FreeRide", heading = "NW", side = "left", distance = 30.0 },
+  { route = "15L", heading = "NE", side = "left", distance = 71.0 },
+  { route = "15", heading = "NE", side = "left", distance = 71.0 },
+  { route = "0", heading = "NE", side = "left", distance = 71.0 },
+]
+replaces = ["w121777284"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/121777284"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickBrown"
+color = "8d6650"
+bay = 3.2
+story = 3.7
+window = [1.9, 1.9]
+glass = "Dark"
+
+[[landmark]]
+id = "art-museum-hamilton"
+name = "Denver Art Museum, Hamilton Building"
+rank = 77
+status = "modeled"
+position = [39.736344, -104.98918]
+ground = 1598.2
+height = 43.0
+size = [61.2, 165.8]
+materials = "Titanium shingles over leaning wedges; a prow reaches across 13th Avenue"
+night = "White uplights on the prow"
+seen = [
+  { route = "0", heading = "S", side = "right", distance = 155.0 },
+  { route = "52", heading = "W", side = "left", distance = 57.0 },
+  { route = "15L", heading = "W", side = "left", distance = 439.0 },
+  { route = "15", heading = "SE", side = "right", distance = 436.0 },
+]
+replaces = ["w35205641"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Art_Museum"
+
+[[landmark]]
+id = "one-lincoln-park"
+name = "One Lincoln Park"
+rank = 78
+status = "modeled"
+position = [39.747836, -104.986613]
+ground = 1594.0
+height = 116.0
+size = [66.9, 56.0]
+materials = "Blue-gray glass with pale slab edges and a peaked roof"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "15L", heading = "SE", side = "left", distance = 400.0 },
+  { route = "15", heading = "SE", side = "left", distance = 400.0 },
+  { route = "38", heading = "SW", side = "left", distance = 132.0 },
+  { route = "43", heading = "SW", side = "left", distance = 132.0 },
+]
+replaces = ["w52868580"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/52868580"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "c4c0b0"
+bay = 2.0
+story = 3.4
+window = [2.0, 2.5]
+glass = "Blue"
+frame = "8c9296"
+fin = [0.06, 0.06]
+
+[landmark.finish.stone]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "d8c08a"
+bay = 3.2
+story = 3.4
+window = [1.8, 1.8]
+glass = "Dark"
+
+[[landmark]]
+id = "university-building"
+name = "A.C. Foster Building"
+rank = 79
+status = "modeled"
+position = [39.746576, -104.994385]
+ground = 1591.6
+height = 42.0
+size = [44.0, 43.6]
+materials = "Buff brick and terra-cotta with a deep cornice, 16th and Champa"
+seen = [
+  { route = "FreeRide", heading = "SE", side = "right", distance = 15.0 },
+  { route = "15L", heading = "NW", side = "right", distance = 123.0 },
+  { route = "15", heading = "NW", side = "right", distance = 122.0 },
+  { route = "0", heading = "NW", side = "right", distance = 122.0 },
+]
+replaces = ["w103456146"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/103456146"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "c4a57c"
+bay = 3.0
+story = 3.9
+window = [1.6, 2.2]
+glass = "Office"
+
+[[landmark]]
+id = "indian-peaks"
+name = "Indian Peaks"
+rank = 80
+status = "listed"
+position = [40.071, -105.645]
+ground = 3824.3
+height = 4117.0
+size = [3000.0, 3000.0]
+materials = "Jagged snowy row behind Boulder"
+seen = [
+  { route = "A", heading = "NE", side = "left", distance = 65392.0 },
+  { route = "W", heading = "SE", side = "left", distance = 53787.0 },
+  { route = "15L", heading = "N", side = "left", distance = 65158.0 },
+  { route = "15", heading = "N", side = "left", distance = 65158.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Indian_Peaks_Wilderness"
+
+[[landmark]]
+id = "cable-building"
+name = "Denver City Cable Railway Building"
+rank = 81
+status = "modeled"
+position = [39.750818, -104.994127]
+ground = 1588.8
+height = 12.0
+size = [55.5, 55.3]
+materials = "Red brick with arches and a tall brick smokestack"
+seen = [
+  { route = "15", heading = "NW", side = "right", distance = 32.0 },
+  { route = "15L", heading = "NW", side = "right", distance = 34.0 },
+  { route = "0", heading = "NW", side = "right", distance = 33.0 },
+  { route = "83L", heading = "NW", side = "right", distance = 33.0 },
+]
+replaces = ["w60415183"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/60415183"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "8b4a3a"
+bay = 4.0
+story = 5.0
+window = [1.8, 3.0]
+glass = "Dark"
+
+[[landmark]]
+id = "aurora-fox"
+name = "Aurora Fox Arts Center"
+rank = 82
+status = "modeled"
+position = [39.7398, -104.872563]
+ground = 1630.2
+height = 18.6
+size = [31.8, 55.5]
+materials = "Surplus Quonset hut behind a Streamline Moderne lobby and a 61 ft sign, opened in 1946"
+night = "Neon blade sign, restored in 2024 to the original colors"
+seen = [
+  { route = "15", heading = "E", side = "right", distance = 33.0 },
+  { route = "15L", heading = "E", side = "right", distance = 35.0 },
+]
+replaces = ["w934719267"]
+confidence = "confirmed"
+source = "https://sah-archipedia.org/node/8029"
+
+[[landmark]]
+id = "kenect"
+name = "Kenect Denver"
+rank = 83
+status = "modeled"
+position = [39.753458, -104.989684]
+ground = 1589.4
+height = 110.0
+size = [74.2, 74.2]
+materials = "Blue-gray panels and glass"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "38", heading = "NE", side = "right", distance = 32.0 },
+  { route = "A", heading = "NE", side = "right", distance = 649.0 },
+  { route = "15L", heading = "NW", side = "right", distance = 511.0 },
+  { route = "15", heading = "N", side = "right", distance = 510.0 },
+]
+replaces = ["w567994776"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/567994776"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "7d92a6"
+bay = 2.2
+story = 3.2
+window = [2.2, 2.1]
+glass = "Blue"
+frame = "8c9296"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "paramount"
+name = "Paramount Theatre"
+rank = 84
+status = "modeled"
+position = [39.744495, -104.990123]
+ground = 1593.6
+height = 14.0
+size = [64.2, 64.1]
+materials = "White terra-cotta Art Deco front on Glenarm Place"
+night = "Blue and red neon blade, and lit marquee"
+seen = [
+  { route = "15L", heading = "SE", side = "right", distance = 76.0 },
+  { route = "15", heading = "SE", side = "right", distance = 75.0 },
+  { route = "FreeRide", heading = "NW", side = "right", distance = 67.0 },
+  { route = "0", heading = "SE", side = "right", distance = 76.0 },
+]
+replaces = ["w305027510"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Paramount_Theatre_(Denver)"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "ddd8c9"
+bay = 3.6
+story = 4.5
+window = [1.6, 3.0]
+glass = "Dark"
+
+[[landmark]]
+id = "denver-dry"
+name = "Denver Dry Goods Building"
+rank = 85
+status = "modeled"
+position = [39.745094, -104.992825]
+ground = 1592.7
+height = 30.0
+size = [75.6, 75.4]
+materials = "Red brick with buff stone trim along 16th and California"
+seen = [
+  { route = "FreeRide", heading = "SE", side = "right", distance = 38.0 },
+  { route = "15L", heading = "NW", side = "right", distance = 99.0 },
+  { route = "15", heading = "NW", side = "right", distance = 99.0 },
+  { route = "38", heading = "SW", side = "right", distance = 31.0 },
+]
+replaces = ["w103456150"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/103456150"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "9a5a46"
+bay = 3.6
+story = 4.4
+window = [2.2, 2.6]
+glass = "Office"
+frame = "e3dac6"
+
+[[landmark]]
+id = "rogers-federal"
+name = "Byron Rogers Federal Building"
+rank = 86
+status = "modeled"
+position = [39.74957, -104.989293]
+ground = 1591.7
+height = 80.0
+size = [140.1, 112.9]
+materials = "Pale precast fins between narrow windows, 18 floors, with a low curved courthouse"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "38", heading = "NE", side = "left", distance = 64.0 },
+  { route = "43", heading = "NE", side = "left", distance = 64.0 },
+  { route = "15L", heading = "SE", side = "left", distance = 371.0 },
+  { route = "15", heading = "SE", side = "left", distance = 371.0 },
+]
+replaces = ["w52868000"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Byron_G._Rogers_Federal_Building_and_United_States_Courthouse"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "d9d0b9"
+bay = 1.7
+story = 3.9
+window = [1.0, 2.7]
+glass = "Dark"
+
+[[landmark]]
+id = "empower-field"
+name = "Empower Field at Mile High"
+rank = 87
+status = "modeled"
+position = [39.743949, -105.02011]
+ground = 1583.5
+height = 60.0
+size = [239.2, 264.4]
+materials = "Silver steel and aluminum horseshoe with raised, curving ends; blue and white boards and a white horse"
+night = "Blue and orange light band; field lights on game nights"
+seen = [
+  { route = "W", heading = "S", side = "right", distance = 497.0 },
+  { route = "E", heading = "S", side = "right", distance = 497.0 },
+  { route = "31", heading = "N", side = "right", distance = 440.0 },
+  { route = "16", heading = "W", side = "right", distance = 376.0 },
+]
+replaces = ["r4423254"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Empower_Field_at_Mile_High"
+
+[[landmark]]
+id = "ogden"
+name = "Ogden Theatre"
+rank = 88
+status = "modeled"
+position = [39.740316, -104.975315]
+ground = 1612.2
+height = 13.0
+size = [22.6, 40.7]
+materials = "Tan and red brick theater front with green tile and a vertical sign"
+night = "Neon blade sign and lit marquee"
+seen = [
+  { route = "15L", heading = "E", side = "left", distance = 33.0 },
+  { route = "15", heading = "W", side = "right", distance = 35.0 },
+  { route = "12", heading = "S", side = "right", distance = 48.0 },
+  { route = "20", heading = "E", side = "right", distance = 328.0 },
+]
+replaces = ["w52959226"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Ogden_Theatre"
+
+[[landmark]]
+id = "antenna-farm"
+name = "Lookout Mountain Antenna Farm"
+rank = 89
+status = "modeled"
+position = [39.7298, -105.236]
+ground = 2236.9
+height = 250.0
+size = [600.0, 600.0]
+materials = "Red and white lattice broadcast towers on the crest"
+night = "Rows of red beacons above west Denver"
+seen = [
+  { route = "W", heading = "SE", side = "right", distance = 2909.0 },
+  { route = "17", heading = "NW", side = "left", distance = 2798.0 },
+  { route = "38", heading = "S", side = "right", distance = 8751.0 },
+  { route = "3", heading = "S", side = "right", distance = 8947.0 },
+]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Lookout_Mountain_(Colorado)"
+
+[[landmark]]
+id = "elitch-flyer"
+name = "Elitch Gardens Star Flyer"
+rank = 90
+status = "modeled"
+position = [39.747467, -105.01433]
+ground = 1582.8
+height = 52.0
+size = [18.2, 18.1]
+materials = "Slim lattice tower with a ring of swings"
+night = "Colored lights"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 111.0 },
+  { route = "E", heading = "SW", side = "right", distance = 111.0 },
+  { route = "A", heading = "NE", side = "left", distance = 1274.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 1302.0 },
+]
+replaces = ["w803093694"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+
+[[landmark]]
+id = "ball-arena"
+name = "Ball Arena"
+rank = 91
+status = "modeled"
+position = [39.748649, -105.007516]
+ground = 1582.3
+height = 30.0
+size = [170.6, 196.6]
+materials = "Buff masonry and blue-gray glass around an oval roof with a stepped glass atrium"
+night = "Blue-white sign and lit atrium"
+seen = [
+  { route = "W", heading = "NE", side = "right", distance = 101.0 },
+  { route = "E", heading = "NE", side = "right", distance = 102.0 },
+  { route = "A", heading = "NE", side = "left", distance = 718.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 790.0 },
+]
+replaces = ["w25312645"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Ball_Arena"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "c4ad86"
+bay = 5.0
+story = 5.6
+window = [2.4, 2.4]
+glass = "Blue"
+
+[landmark.finish.glass]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "8794a0"
+bay = 2.0
+story = 5.6
+window = [2.0, 4.8]
+glass = "Blue"
+frame = "c9d0d4"
+fin = [0.06, 0.06]
+
+[landmark.finish.roof]
+pattern = "solid"
+surface = "MetalPanel"
+color = "a3acb3"
+roof = "b0b6ba"
+
+[landmark.finish.cap]
+pattern = "solid"
+surface = "MetalPanel"
+color = "3c4044"
+
+[[landmark]]
+id = "masonic-building"
+name = "Masonic Building"
+rank = 92
+status = "modeled"
+position = [39.744485, -104.990836]
+ground = 1593.4
+height = 32.0
+size = [49.6, 49.3]
+materials = "Rough red sandstone with arches, 16th and Welton"
+seen = [
+  { route = "FreeRide", heading = "NW", side = "right", distance = 23.0 },
+  { route = "15L", heading = "SE", side = "right", distance = 119.0 },
+  { route = "15", heading = "SE", side = "right", distance = 119.0 },
+  { route = "0", heading = "SE", side = "right", distance = 119.0 },
+]
+replaces = ["w103455387"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/103455387"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "9c6350"
+bay = 3.4
+story = 4.4
+window = [1.8, 2.5]
+glass = "Office"
+
+[[landmark]]
+id = "kittredge-building"
+name = "Kittredge Building"
+rank = 93
+status = "modeled"
+position = [39.744224, -104.990469]
+ground = 1593.7
+height = 32.0
+size = [50.1, 49.8]
+materials = "Pale granite and rhyolite in Romanesque bays, 16th and Glenarm"
+seen = [
+  { route = "FreeRide", heading = "NW", side = "right", distance = 26.0 },
+  { route = "15L", heading = "SE", side = "right", distance = 118.0 },
+  { route = "15", heading = "SE", side = "right", distance = 118.0 },
+  { route = "0", heading = "SE", side = "right", distance = 118.0 },
+]
+replaces = ["w37868371"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/37868371"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "a99a88"
+bay = 3.4
+story = 4.2
+window = [1.8, 2.5]
+glass = "Office"
+
+[[landmark]]
+id = "east-high"
+name = "East High School"
+rank = 94
+status = "modeled"
+position = [39.741758, -104.955618]
+ground = 1616.5
+height = 49.4
+size = [108.4, 159.5]
+materials = "Red brick and cream terra-cotta Jacobean front with a 162 ft clock tower"
+night = "Lit clock faces"
+seen = [
+  { route = "15L", heading = "E", side = "left", distance = 174.0 },
+  { route = "15", heading = "E", side = "left", distance = 173.0 },
+  { route = "20", heading = "E", side = "right", distance = 227.0 },
+  { route = "A", heading = "W", side = "left", distance = 3483.0 },
+]
+replaces = ["w129774768"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/East_High_School_(Denver,_Colorado)"
+
+[[landmark]]
+id = "articulated-wall"
+name = "Articulated Wall"
+rank = 95
+status = "modeled"
+position = [39.705505, -104.990513]
+ground = 1602.7
+height = 25.9
+size = [11.0, 4.0]
+materials = "Stack of 32 yellow concrete prisms by Herbert Bayer, 85 ft, twisting like a noodle, at the Denver Design District"
+night = "Yellow under floodlights"
+seen = [
+  { route = "E", heading = "N", side = "right", distance = 42.0 },
+  { route = "0", heading = "SW", side = "right", distance = 202.0 },
+  { route = "3", heading = "E", side = "right", distance = 228.0 },
+  { route = "52", heading = "E", side = "right", distance = 228.0 },
+]
+replaces = ["n4624552896"]
+confidence = "confirmed"
+source = "https://www.cpr.org/2018/11/05/that-yellow-noodle-sculpture-on-i-25-its-got-a-back-story-worth-knowing/ https://303magazine.com/2021/03/herbert-bayer-sculpture-denver/"
+
+[[landmark]]
+id = "elitch-coaster"
+name = "Elitch Gardens Twister"
+rank = 96
+status = "modeled"
+position = [39.746791, -105.014438]
+ground = 1581.9
+height = 30.5
+size = [72.3, 142.1]
+materials = "Wooden lattice coaster beside the Platte"
+night = "Chase lights in season"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 74.0 },
+  { route = "E", heading = "SW", side = "right", distance = 74.0 },
+  { route = "A", heading = "NE", side = "left", distance = 1320.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 1358.0 },
+]
+replaces = ["w525523769"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+
+[[landmark]]
+id = "art-museum-martin"
+name = "Denver Art Museum, Martin Building"
+rank = 97
+status = "modeled"
+position = [39.737387, -104.989554]
+ground = 1597.0
+height = 42.0
+size = [91.3, 131.6]
+materials = "Gray glass-tile tower walls by Gio Ponti with slit windows and pierced parapets"
+night = "Dark, with lit slit windows"
+seen = [
+  { route = "52", heading = "W", side = "right", distance = 59.0 },
+  { route = "15L", heading = "W", side = "left", distance = 342.0 },
+  { route = "15", heading = "NW", side = "left", distance = 342.0 },
+  { route = "0", heading = "S", side = "right", distance = 187.0 },
+]
+replaces = ["w35205743"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Art_Museum"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "ConcretePanel"
+color = "8d9294"
+
+[[landmark]]
+id = "meow-wolf"
+name = "Convergence Station"
+rank = 98
+status = "modeled"
+position = [39.740857, -105.016011]
+ground = 1583.2
+height = 26.0
+size = [89.3, 61.6]
+materials = "White angular prow wedged between the Colfax and I-25 viaducts"
+night = "Color projections"
+seen = [
+  { route = "16", heading = "W", side = "right", distance = 44.0 },
+  { route = "10", heading = "SW", side = "left", distance = 8.0 },
+  { route = "20", heading = "W", side = "right", distance = 44.0 },
+  { route = "1", heading = "SW", side = "left", distance = 10.0 },
+]
+replaces = ["w346482976"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Convergence_Station"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "MetalPanel"
+color = "c9cbcc"
+
+[[landmark]]
+id = "davidson-mesa"
+name = "Davidson Mesa Overlook"
+rank = 99
+status = "listed"
+position = [39.9535, -105.173]
+ground = 1684.3
+height = 60.0
+size = [3000.0, 2000.0]
+materials = "Crest of US 36 where Boulder, the Flatirons, and Longs Peak appear"
+seen = [
+  { route = "FF1", heading = "SE", side = "right", distance = 650.0 },
+  { route = "AB1", heading = "SE", side = "right", distance = 650.0 },
+  { route = "DASH", heading = "NW", side = "left", distance = 2932.0 },
+  { route = "FF2", heading = "SE", side = "right", distance = 650.0 },
+]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/#map=15/39.9535/-105.173"
+
+[[landmark]]
+id = "holy-ghost"
+name = "Holy Ghost Church"
+rank = 100
+status = "modeled"
+position = [39.748105, -104.988001]
+ground = 1592.5
+height = 30.0
+size = [38.1, 39.2]
+materials = "Buff terra-cotta and brick, Italian Renaissance, with a slim bell tower below 1999 Broadway"
+seen = [
+  { route = "38", heading = "SW", side = "left", distance = 27.0 },
+  { route = "43", heading = "SW", side = "left", distance = 27.0 },
+  { route = "15L", heading = "SE", side = "left", distance = 336.0 },
+  { route = "15", heading = "SE", side = "left", distance = 336.0 },
+]
+replaces = ["w304684780"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Holy_Ghost_Catholic_Church_(Denver)"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "cbb48f"
+bay = 5.0
+story = 8.0
+window = [1.5, 4.5]
+glass = "Dark"
+
+[[landmark]]
+id = "pikes-peak"
+name = "Pikes Peak"
+rank = 101
+status = "listed"
+position = [38.8406, -105.0442]
+ground = 4298.4
+height = 4302.0
+size = [3000.0, 3000.0]
+materials = "Lone 14,115 ft summit on the southern horizon"
+seen = [
+  { route = "E", heading = "NE", side = "right", distance = 76681.0 },
+  { route = "D", heading = "SW", side = "left", distance = 81675.0 },
+  { route = "153", heading = "E", side = "right", distance = 84550.0 },
+  { route = "76", heading = "NE", side = "right", distance = 85444.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Pikes_Peak"
+
+[[landmark]]
+id = "castle-rock-golden"
+name = "Castle Rock, South Table Mountain"
+rank = 102
+status = "modeled"
+position = [39.7557, -105.2135]
+ground = 1807.1
+height = 25.0
+size = [70.0, 60.0]
+materials = "Dark basalt butte over the brewery and downtown Golden"
+seen = [
+  { route = "17", heading = "S", side = "left", distance = 371.0 },
+  { route = "GS", heading = "S", side = "left", distance = 369.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/South_Table_Mountain_(Colorado)"
+
+[[landmark]]
+id = "fillmore"
+name = "Fillmore Auditorium"
+rank = 103
+status = "modeled"
+position = [39.740551, -104.9772]
+ground = 1610.2
+height = 13.0
+size = [46.5, 87.1]
+materials = "Low brick hall, once a skating rink, at Colfax and Clarkson"
+night = "Lit marquee with neon name"
+seen = [
+  { route = "15L", heading = "W", side = "right", distance = 61.0 },
+  { route = "15", heading = "E", side = "left", distance = 60.0 },
+  { route = "12", heading = "S", side = "right", distance = 209.0 },
+  { route = "20", heading = "E", side = "right", distance = 302.0 },
+]
+replaces = ["w52088483"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Fillmore_Auditorium_(Denver)"
+
+[[landmark]]
+id = "colorado-center"
+name = "Colorado Center"
+rank = 104
+status = "modeled"
+position = [39.680291, -104.936693]
+ground = 1651.7
+height = 70.0
+size = [48.3, 42.4]
+materials = "Buff precast and blue glass beside I-25"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "E", heading = "W", side = "right", distance = 86.0 },
+  { route = "21", heading = "W", side = "right", distance = 67.0 },
+  { route = "40", heading = "SE", side = "left", distance = 69.0 },
+  { route = "46", heading = "SE", side = "left", distance = 69.0 },
+]
+replaces = ["w234399827", "w234399828", "w582755280"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/234399827"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "c4b8a0"
+bay = 1.5
+story = 4.0
+window = [1.5, 2.0]
+glass = "Blue"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "national-jewish"
+name = "National Jewish Health"
+rank = 105
+status = "modeled"
+position = [39.739695, -104.943379]
+ground = 1612.2
+height = 36.0
+size = [55.3, 60.4]
+materials = "Buff precast and glass medical building along Colfax"
+night = "Blue sign"
+seen = [
+  { route = "15L", heading = "E", side = "right", distance = 51.0 },
+  { route = "15", heading = "E", side = "right", distance = 50.0 },
+  { route = "40", heading = "S", side = "right", distance = 226.0 },
+  { route = "10", heading = "W", side = "right", distance = 330.0 },
+]
+replaces = ["w1081295481"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/National_Jewish_Health"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "c6b699"
+bay = 1.5
+story = 4.2
+window = [1.5, 1.9]
+glass = "Blue"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "bluebird"
+name = "Bluebird Theater"
+rank = 106
+status = "modeled"
+position = [39.740437, -104.948373]
+ground = 1615.0
+height = 10.0
+size = [14.1, 30.6]
+materials = "Buff brick front with a tiled gable and a vertical sign"
+night = "Blue neon bird and name, and lit marquee"
+seen = [
+  { route = "15", heading = "E", side = "left", distance = 32.0 },
+  { route = "15L", heading = "W", side = "right", distance = 34.0 },
+]
+replaces = ["w235529109"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Bluebird_Theater"
+
+[[landmark]]
+id = "history-colorado"
+name = "History Colorado Center"
+rank = 107
+status = "modeled"
+position = [39.735684, -104.986739]
+ground = 1601.2
+height = 24.0
+size = [77.7, 63.8]
+materials = "Buff limestone and glass atrium at 12th and Broadway"
+seen = [
+  { route = "0", heading = "N", side = "left", distance = 54.0 },
+  { route = "83L", heading = "N", side = "left", distance = 55.0 },
+  { route = "6", heading = "N", side = "left", distance = 54.0 },
+  { route = "10", heading = "E", side = "left", distance = 44.0 },
+]
+replaces = ["w105429742"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/History_Colorado_Center"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "cfc2a6"
+bay = 4.4
+story = 4.6
+window = [3.0, 2.6]
+glass = "Office"
+
+[[landmark]]
+id = "larimer-square"
+name = "Larimer Square"
+rank = 108
+status = "modeled"
+position = [39.74778, -104.99936]
+ground = 1587.9
+height = 14.0
+size = [120.0, 30.0]
+materials = "Red brick Victorian block fronts with iron storefronts and bracketed cornices"
+night = "Strings of bulbs across the street on every block"
+seen = [
+  { route = "15L", heading = "N", side = "left", distance = 142.0 },
+  { route = "15", heading = "N", side = "left", distance = 142.0 },
+  { route = "0", heading = "N", side = "left", distance = 146.0 },
+  { route = "6", heading = "NW", side = "left", distance = 87.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Larimer_Square"
+
+[[landmark]]
+id = "oxford-hotel"
+name = "Oxford Hotel"
+rank = 109
+status = "modeled"
+position = [39.752174, -104.999326]
+ground = 1581.6
+height = 20.0
+size = [49.0, 48.8]
+materials = "Red-brown brick with regular windows, near Union Station"
+night = "Red neon hotel sign"
+seen = [
+  { route = "A", heading = "NE", side = "right", distance = 184.0 },
+  { route = "15L", heading = "SW", side = "right", distance = 142.0 },
+  { route = "15", heading = "SE", side = "right", distance = 140.0 },
+  { route = "20", heading = "NE", side = "left", distance = 31.0 },
+]
+replaces = ["w123421291"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Oxford_Hotel_(Denver)"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickBrown"
+color = "8a5a45"
+bay = 2.8
+story = 3.9
+window = [1.2, 2.2]
+glass = "Office"
+
+[[landmark]]
+id = "st-elizabeth"
+name = "Saint Elizabeth of Hungary Church"
+rank = 110
+status = "modeled"
+position = [39.742685, -105.002139]
+ground = 1587.7
+height = 49.0
+size = [51.4, 66.5]
+materials = "Rough rhyolite church with a 162 ft spire on the Auraria campus"
+seen = [
+  { route = "16", heading = "W", side = "right", distance = 279.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 655.0 },
+  { route = "A", heading = "NE", side = "right", distance = 1146.0 },
+  { route = "E", heading = "NW", side = "right", distance = 522.0 },
+]
+replaces = ["w34855926"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Auraria_Campus"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "Stone"
+color = "a58f7e"
+roof = "4a4846"
+
+[[landmark]]
+id = "dia-terminal"
+name = "Jeppesen Terminal"
+rank = 111
+status = "modeled"
+position = [39.849779, -104.673828]
+ground = 1634.6
+height = 46.0
+size = [180.3, 413.1]
+materials = "White Teflon-coated fiberglass tents on 34 steel masts between low parking decks"
+night = "Glowing white peaks"
+seen = [
+  { route = "A", heading = "S", side = "left", distance = 307.0 },
+  { route = "AB1", heading = "E", side = "left", distance = 203.0 },
+  { route = "AT", heading = "E", side = "left", distance = 203.0 },
+  { route = "104L", heading = "E", side = "left", distance = 203.0 },
+]
+replaces = ["r4428836"]
+confidence = "confirmed"
+source = "https://www.flydenver.com/about"
+
+[[landmark]]
+id = "lowenstein"
+name = "Lowenstein Theater, formerly the Tattered Cover"
+rank = 112
+status = "modeled"
+position = [39.739735, -104.957094]
+ground = 1622.6
+height = 13.0
+size = [39.6, 70.7]
+materials = "Tan brick and stone Art Moderne box with tall fluted piers"
+night = "Lit entrance"
+seen = [
+  { route = "15L", heading = "E", side = "right", distance = 52.0 },
+  { route = "15", heading = "E", side = "right", distance = 51.0 },
+  { route = "24", heading = "N", side = "right", distance = 146.0 },
+]
+replaces = ["w146839671"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Bonfils_Memorial_Theatre"
+
+[[landmark]]
+id = "tivoli"
+name = "Tivoli Student Union"
+rank = 113
+status = "modeled"
+position = [39.745238, -105.005806]
+ground = 1583.8
+height = 36.0
+size = [134.3, 144.9]
+materials = "Red brick brewery with a mansard tower, rounded gables, and a tall chimney"
+night = "Lit tower sign"
+seen = [
+  { route = "W", heading = "NE", side = "right", distance = 490.0 },
+  { route = "A", heading = "NE", side = "right", distance = 943.0 },
+  { route = "E", heading = "NE", side = "right", distance = 490.0 },
+  { route = "15L", heading = "N", side = "left", distance = 745.0 },
+]
+replaces = ["w34857834"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Tivoli_Brewery_Company_(building)"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "8e4c3a"
+bay = 3.4
+story = 4.2
+window = [1.3, 2.4]
+glass = "Office"
+frame = "d9cdb4"
+roof = "5f7383"
+
+[landmark.finish.stack]
+pattern = "solid"
+surface = "BrickRed"
+color = "7d4334"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "MetalPanel"
+color = "6d7b8d"
+
+[[landmark]]
+id = "stapleton-tower"
+name = "Stapleton Control Tower"
+rank = 114
+status = "modeled"
+position = [39.760627, -104.892021]
+ground = 1616.6
+height = 50.0
+size = [39.1, 38.0]
+materials = "Pale concrete shaft, 164 ft, with a glass cab over a low brewery and arcade"
+night = "Lit cab"
+seen = [
+  { route = "105", heading = "S", side = "right", distance = 106.0 },
+  { route = "A", heading = "W", side = "left", distance = 1117.0 },
+  { route = "15L", heading = "W", side = "right", distance = 2268.0 },
+  { route = "15", heading = "W", side = "right", distance = 2268.0 },
+]
+replaces = ["w260866284"]
+confidence = "confirmed"
+source = "https://www.cpr.org/news/story/photos-step-inside-the-old-stapleton-airport-tower"
+
+[[landmark]]
+id = "mcnichols"
+name = "McNichols Civic Center Building"
+rank = 115
+status = "modeled"
+position = [39.739685, -104.989547]
+ground = 1595.7
+height = 13.0
+size = [54.2, 28.1]
+materials = "Pale Turkey Creek sandstone with a Corinthian colonnade, a former Carnegie library"
+seen = [
+  { route = "16", heading = "NE", side = "right", distance = 49.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 127.0 },
+  { route = "15", heading = "NW", side = "left", distance = 129.0 },
+  { route = "0", heading = "NW", side = "left", distance = 127.0 },
+]
+replaces = ["w35205495"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/35205495"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "cfc8b6"
+bay = 4.0
+story = 7.0
+window = [1.8, 3.6]
+glass = "Office"
+frame = "6b5d4a"
+
+[[landmark]]
+id = "purina"
+name = "Purina Mill"
+rank = 116
+status = "modeled"
+position = [39.778822, -104.96113]
+ground = 1581.7
+height = 55.0
+size = [278.3, 225.5]
+materials = "White and gray concrete silos and mill tower with a red and white checkerboard toward I-70"
+night = "Lit checkerboard sign, steam, and red beacons"
+seen = [
+  { route = "A", heading = "NE", side = "left", distance = 574.0 },
+  { route = "N", heading = "NE", side = "right", distance = 908.0 },
+  { route = "48", heading = "E", side = "right", distance = 389.0 },
+  { route = "15L", heading = "NW", side = "right", distance = 4232.0 },
+]
+replaces = ["w1510215456"]
+confidence = "inferred"
+source = "https://coloradosun.com/2024/08/16/purina-pet-food-plant-history/ https://realvail.com/denvers-purina-pet-food-plant-a-model-of-sustainable-manufacturing-on-i-70/a5430"
+
+[[landmark]]
+id = "mural-colfax-mountains"
+name = "Colfax Mountain Mural"
+rank = 117
+status = "modeled"
+position = [39.7402, -104.968]
+ground = 1617.3
+height = 8.0
+size = [20.0, 20.0]
+materials = "Layered foothills under a striped sunset"
+seen = [
+  { route = "15L", heading = "W", side = "right", distance = 21.0 },
+  { route = "15", heading = "W", side = "right", distance = 23.0 },
+  { route = "20", heading = "E", side = "right", distance = 336.0 },
+]
+confidence = "assumed"
+source = "https://www.thediscoveriesof.com/denver-murals/ https://rinoartdistrict.org/art"
+
+[[landmark]]
+id = "elitch-looper"
+name = "Elitch Gardens Looping Coasters"
+rank = 118
+status = "modeled"
+position = [39.749566, -105.013738]
+ground = 1582.3
+height = 36.0
+size = [103.3, 38.8]
+materials = "Blue and yellow steel boomerang loops against the skyline"
+night = "Lights in season"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 260.0 },
+  { route = "E", heading = "SW", side = "right", distance = 260.0 },
+  { route = "A", heading = "NE", side = "left", distance = 1132.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 1123.0 },
+]
+replaces = ["w525521992"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+
+[[landmark]]
+id = "sign-la-vista"
+name = "La Vista Motel Sign"
+rank = 119
+status = "modeled"
+position = [39.739873, -104.923078]
+ground = 1621.2
+height = 9.0
+size = [4.0, 4.0]
+materials = "Tall pink and turquoise pylon with an arrow"
+night = "Pink neon script, relit"
+seen = [
+  { route = "15L", heading = "E", side = "right", distance = 25.0 },
+  { route = "15", heading = "E", side = "right", distance = 24.0 },
+]
+replaces = ["w913770297"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "highland-bridge"
+name = "Highland Bridge"
+rank = 120
+status = "modeled"
+position = [39.757939, -105.008755]
+ground = 1580.7
+height = 21.0
+size = [81.8, 74.3]
+materials = "White steel arch, 320 ft, over I-25, with cable-hung deck"
+night = "Blue-white lit arch"
+seen = [
+  { route = "A", heading = "NE", side = "left", distance = 843.0 },
+  { route = "15L", heading = "N", side = "left", distance = 602.0 },
+  { route = "W", heading = "SW", side = "right", distance = 559.0 },
+  { route = "15", heading = "N", side = "left", distance = 602.0 },
+]
+replaces = ["w462376263"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Highland_Bridge"
+
+[[landmark]]
+id = "elitch-wheel"
+name = "Elitch Gardens Ferris Wheel"
+rank = 121
+status = "modeled"
+position = [39.749888, -105.012078]
+ground = 1583.9
+height = 30.0
+size = [19.5, 19.2]
+materials = "White steel wheel with colored cars"
+night = "Colored spokes"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 219.0 },
+  { route = "E", heading = "SW", side = "right", distance = 219.0 },
+  { route = "A", heading = "NE", side = "left", distance = 986.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 985.0 },
+]
+replaces = ["w408649689"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+
+[[landmark]]
+id = "blue-bear"
+name = "I See What You Mean"
+rank = 122
+status = "modeled"
+position = [39.743597, -104.995288]
+ground = 1592.3
+height = 12.2
+size = [5.0, 5.0]
+materials = "Lapis-blue faceted concrete bear, standing with paws against the glass"
+night = "White uplights"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 167.0 },
+  { route = "15", heading = "NW", side = "left", distance = 167.0 },
+  { route = "0", heading = "NW", side = "left", distance = 167.0 },
+  { route = "83L", heading = "NW", side = "left", distance = 167.0 },
+]
+replaces = ["n1353161210"]
+confidence = "confirmed"
+source = "https://denverpublicart.org/public-arts/i-see-what-you-mean/"
+
+[[landmark]]
+id = "sign-ahwahnee"
+name = "Ahwahnee Motel Sign"
+rank = 123
+status = "modeled"
+position = [39.739862, -104.888878]
+ground = 1627.7
+height = 9.0
+size = [4.0, 4.0]
+materials = "Arrowhead sign"
+night = "Orange neon"
+seen = [
+  { route = "15", heading = "E", side = "right", distance = 25.0 },
+  { route = "15L", heading = "E", side = "right", distance = 27.0 },
+]
+replaces = ["w913425004"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "anschutz-hospital"
+name = "UCHealth University of Colorado Hospital"
+rank = 124
+status = "modeled"
+position = [39.742633, -104.841513]
+ground = 1638.1
+height = 56.0
+size = [170.9, 161.3]
+materials = "Red-brown panels, buff stone, and blue glass towers"
+seen = [
+  { route = "15L", heading = "W", side = "right", distance = 257.0 },
+  { route = "15", heading = "W", side = "right", distance = 257.0 },
+  { route = "20", heading = "W", side = "right", distance = 141.0 },
+  { route = "121", heading = "N", side = "right", distance = 465.0 },
+]
+replaces = ["w293386462", "w293386461", "w293260021"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/293386462"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "b98f74"
+bay = 3.2
+story = 4.4
+window = [2.3, 2.2]
+glass = "Blue"
+
+[[landmark]]
+id = "lookout-mountain"
+name = "Lookout Mountain"
+rank = 125
+status = "listed"
+position = [39.7328, -105.2385]
+ground = 2243.2
+height = 540.0
+size = [4000.0, 4000.0]
+materials = "Forested foothill with antenna towers"
+night = "Red beacons on the antenna farm"
+seen = [
+  { route = "W", heading = "SE", side = "right", distance = 3173.0 },
+  { route = "17", heading = "NW", side = "left", distance = 2690.0 },
+  { route = "38", heading = "S", side = "right", distance = 8780.0 },
+  { route = "72", heading = "S", side = "right", distance = 8753.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Lookout_Mountain_(Colorado)"
+
+[[landmark]]
+id = "sign-branding-iron"
+name = "Branding Iron Motel Sign"
+rank = 126
+status = "modeled"
+position = [39.739853, -104.887599]
+ground = 1626.7
+height = 9.0
+size = [4.0, 4.0]
+materials = "Brown pylon with a branding iron"
+night = "Orange neon"
+seen = [
+  { route = "15L", heading = "E", side = "right", distance = 26.0 },
+  { route = "15", heading = "E", side = "right", distance = 29.0 },
+]
+replaces = ["w913417291"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "gates-site"
+name = "Gates Rubber Factory Site"
+rank = 127
+status = "listed"
+position = [39.702, -104.989]
+ground = 1603.8
+height = 30.0
+size = [300.0, 500.0]
+materials = "Cleared factory land and new apartments beside I-25 and Broadway Station"
+seen = [
+  { route = "0", heading = "NW", side = "right", distance = 26.0 },
+  { route = "11", heading = "NW", side = "right", distance = 28.0 },
+  { route = "E", heading = "N", side = "right", distance = 97.0 },
+  { route = "0L", heading = "NW", side = "right", distance = 23.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Gates_Corporation"
+
+[[landmark]]
+id = "red-rocks"
+name = "Red Rocks Amphitheatre"
+rank = 128
+status = "modeled"
+position = [39.6654, -105.2057]
+ground = 1944.5
+height = 90.0
+size = [250.0, 320.0]
+materials = "Tilted red sandstone fins, Ship Rock and Creation Rock"
+seen = [
+  { route = "116X", heading = "S", side = "right", distance = 1625.0 },
+  { route = "CV", heading = "S", side = "right", distance = 1625.0 },
+  { route = "EV", heading = "W", side = "left", distance = 3387.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Red_Rocks_Amphitheatre"
+
+[[landmark]]
+id = "denver-university"
+name = "University of Denver"
+rank = 129
+status = "modeled"
+position = [39.682066, -104.962019]
+ground = 1629.7
+height = 60.0
+size = [123.8, 153.8]
+materials = "Red sandstone and limestone hall with a slim gold-roofed carillon spire beside I-25"
+night = "Gold spire lit"
+seen = [
+  { route = "E", heading = "E", side = "right", distance = 249.0 },
+  { route = "21", heading = "W", side = "right", distance = 395.0 },
+  { route = "24", heading = "E", side = "right", distance = 127.0 },
+  { route = "11", heading = "W", side = "left", distance = 1211.0 },
+]
+replaces = ["w34811378"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/University_of_Denver"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "a4664e"
+bay = 5.0
+story = 6.0
+window = [1.8, 3.4]
+glass = "Office"
+frame = "e0d3b8"
+roof = "8a7f70"
+
+[[landmark]]
+id = "sign-lazy-c"
+name = "Lazy C Motel Sign"
+rank = 130
+status = "modeled"
+position = [39.740466, -104.886183]
+ground = 1625.9
+height = 9.0
+size = [4.0, 4.0]
+materials = "Cowboy script on a white board"
+night = "Red neon"
+seen = [
+  { route = "15L", heading = "W", side = "right", distance = 32.0 },
+  { route = "15", heading = "W", side = "right", distance = 33.0 },
+]
+replaces = ["w913423360"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "plaza-tower-one"
+name = "Plaza Tower One"
+rank = 131
+status = "modeled"
+position = [39.599172, -104.889985]
+ground = 1756.0
+height = 105.0
+size = [67.7, 34.4]
+materials = "Dark glass tower, the tallest in Greenwood Village"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "E", heading = "SE", side = "right", distance = 162.0 },
+  { route = "153", heading = "NW", side = "left", distance = 275.0 },
+  { route = "66", heading = "S", side = "right", distance = 88.0 },
+  { route = "AT", heading = "NW", side = "left", distance = 275.0 },
+]
+replaces = ["w186986163"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/186986163"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "56616a"
+bay = 1.5
+story = 4.0
+window = [1.5, 3.0]
+glass = "Dark"
+frame = "48525a"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "catbird"
+name = "Catbird"
+rank = 132
+status = "modeled"
+position = [39.769627, -104.972419]
+ground = 1585.0
+height = 30.0
+size = [55.1, 76.9]
+materials = "Dark brick and metal hotel with a tall painted wall"
+night = "Neon bird"
+seen = [
+  { route = "A", heading = "SW", side = "left", distance = 164.0 },
+  { route = "12", heading = "NE", side = "right", distance = 23.0 },
+  { route = "7", heading = "NE", side = "right", distance = 20.0 },
+  { route = "49", heading = "SW", side = "left", distance = 20.0 },
+]
+replaces = ["w1091087731"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/1091087731"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickBrown"
+color = "4b4543"
+bay = 3.3
+story = 3.2
+window = [2.0, 2.0]
+glass = "Office"
+
+[[landmark]]
+id = "sports-castle"
+name = "Sports Castle"
+rank = 133
+status = "modeled"
+position = [39.732971, -104.987022]
+ground = 1602.0
+height = 20.0
+size = [37.0, 103.4]
+materials = "White and buff terra-cotta former auto showroom with a castle-like roofline, 10th and Broadway"
+seen = [
+  { route = "0", heading = "S", side = "left", distance = 32.0 },
+  { route = "83L", heading = "S", side = "left", distance = 32.0 },
+  { route = "83D", heading = "S", side = "left", distance = 32.0 },
+  { route = "6", heading = "N", side = "left", distance = 77.0 },
+]
+replaces = ["w1292682231"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/1292682231"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "d6cdb6"
+bay = 4.5
+story = 4.6
+window = [3.2, 3.0]
+glass = "Office"
+
+[[landmark]]
+id = "cherokee-station"
+name = "Cherokee Generating Station"
+rank = 134
+status = "modeled"
+position = [39.807701, -104.965004]
+ground = 1564.2
+height = 120.0
+size = [169.1, 229.4]
+materials = "Buff boiler houses, cooling cells, and tall concrete stacks beside the Platte"
+night = "White strobes by day, and red beacons at night"
+seen = [
+  { route = "A", heading = "W", side = "right", distance = 3675.0 },
+  { route = "N", heading = "SW", side = "right", distance = 1081.0 },
+  { route = "FF1", heading = "N", side = "right", distance = 1548.0 },
+  { route = "15L", heading = "E", side = "left", distance = 6615.0 },
+]
+replaces = ["w66363323", "w435204535", "w66363528", "w1256012835", "w66363432", "w66363511"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/66366108"
+
+[[landmark]]
+id = "north-table-mountain"
+name = "North Table Mountain"
+rank = 135
+status = "listed"
+position = [39.78, -105.21]
+ground = 1948.4
+height = 180.0
+size = [3500.0, 2500.0]
+materials = "Flat lava cap with dark basalt cliffs above grass slopes"
+seen = [
+  { route = "W", heading = "NW", side = "right", distance = 5928.0 },
+  { route = "17", heading = "E", side = "left", distance = 2552.0 },
+  { route = "16", heading = "SW", side = "right", distance = 8617.0 },
+  { route = "G", heading = "E", side = "left", distance = 6277.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/North_Table_Mountain"
+
+[[landmark]]
+id = "mount-morrison"
+name = "Mount Morrison"
+rank = 136
+status = "listed"
+position = [39.669, -105.223]
+ground = 2301.2
+height = 2400.0
+size = [3000.0, 3000.0]
+materials = "Steep foothill behind Red Rocks"
+seen = [
+  { route = "W", heading = "W", side = "left", distance = 6598.0 },
+  { route = "A", heading = "NE", side = "left", distance = 21175.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 21169.0 },
+  { route = "15", heading = "N", side = "left", distance = 21166.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Red_Rocks_Amphitheatre"
+
+[[landmark]]
+id = "convention-center"
+name = "Colorado Convention Center"
+rank = 137
+status = "modeled"
+position = [39.742482, -104.996569]
+ground = 1589.1
+height = 26.0
+size = [420.8, 432.9]
+materials = "Glass front along 14th Street below a blade roof"
+night = "Lit lobby glass"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 332.0 },
+  { route = "15", heading = "NW", side = "left", distance = 332.0 },
+  { route = "16", heading = "W", side = "right", distance = 258.0 },
+  { route = "0", heading = "NW", side = "left", distance = 332.0 },
+]
+replaces = ["w26281758"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Colorado_Convention_Center"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "8a959c"
+bay = 1.8
+story = 6.0
+window = [1.8, 5.2]
+glass = "Blue"
+frame = "c3c9cc"
+fin = [0.06, 0.06]
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "MetalPanel"
+color = "a9adb0"
+
+[[landmark]]
+id = "sign-riviera"
+name = "Riviera Motel Sign"
+rank = 138
+status = "modeled"
+position = [39.739762, -104.881733]
+ground = 1627.7
+height = 9.0
+size = [4.0, 4.0]
+materials = "Red and white boomerang pylon"
+night = "Red neon"
+seen = [
+  { route = "15L", heading = "E", side = "right", distance = 36.0 },
+  { route = "15", heading = "E", side = "right", distance = 37.0 },
+]
+replaces = ["w294089518"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "riverside-water-tower"
+name = "Water Tower Lofts Tank"
+rank = 139
+status = "modeled"
+position = [39.75978, -104.99809]
+ground = 1577.2
+height = 30.0
+size = [7.0, 7.0]
+materials = "Steel water tank on a lattice frame above a brick loft building"
+seen = [
+  { route = "A", heading = "NE", side = "left", distance = 338.0 },
+  { route = "W", heading = "SW", side = "left", distance = 361.0 },
+  { route = "FF1", heading = "NW", side = "right", distance = 175.0 },
+  { route = "E", heading = "SW", side = "left", distance = 361.0 },
+]
+confidence = "assumed"
+source = "https://www.openstreetmap.org/way/311027272"
+
+[[landmark]]
+id = "denver-mint"
+name = "Denver Mint"
+rank = 140
+status = "modeled"
+position = [39.739317, -104.992308]
+ground = 1595.3
+height = 20.0
+size = [86.1, 125.3]
+materials = "Rose-gray granite, modeled on a Florentine palace, with arched windows and a tile roof edge"
+seen = [
+  { route = "16", heading = "E", side = "right", distance = 78.0 },
+  { route = "52", heading = "N", side = "left", distance = 57.0 },
+  { route = "15L", heading = "NW", side = "left", distance = 323.0 },
+  { route = "15", heading = "NW", side = "left", distance = 324.0 },
+]
+replaces = ["w305541720"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Mint"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Granite"
+color = "b9a89a"
+bay = 4.4
+story = 6.0
+window = [1.9, 3.2]
+glass = "Office"
+frame = "4b4a45"
+roof = "8a4f39"
+
+[[landmark]]
+id = "eastlake-elevator"
+name = "Eastlake Grain Elevator"
+rank = 141
+status = "modeled"
+position = [39.924003, -104.962985]
+ground = 1607.2
+height = 20.0
+size = [20.4, 18.0]
+materials = "Gray metal-clad wooden elevator beside the N Line"
+seen = [
+  { route = "N", heading = "SE", side = "right", distance = 22.0 },
+  { route = "120", heading = "E", side = "left", distance = 96.0 },
+  { route = "120L", heading = "W", side = "right", distance = 96.0 },
+]
+replaces = ["w488793374"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/488793374"
+
+[[landmark]]
+id = "greek-theater"
+name = "Greek Theater and Colonnade"
+rank = 142
+status = "modeled"
+position = [39.738305, -104.988852]
+ground = 1596.1
+height = 11.6
+size = [68.3, 41.9]
+materials = "Pale sandstone colonnade in a half circle across from the Voorhies Memorial"
+night = "Uplit columns"
+seen = [
+  { route = "15L", heading = "W", side = "left", distance = 224.0 },
+  { route = "15", heading = "NW", side = "left", distance = 225.0 },
+  { route = "0", heading = "S", side = "right", distance = 126.0 },
+  { route = "83L", heading = "S", side = "right", distance = 127.0 },
+]
+replaces = ["w316471209"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/316471209"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "Stone"
+color = "d8d2c0"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Stone"
+color = "d8d2c0"
+
+[[landmark]]
+id = "ellie-caulkins"
+name = "Ellie Caulkins Opera House"
+rank = 143
+status = "modeled"
+position = [39.744736, -104.997124]
+ground = 1591.4
+height = 22.0
+size = [97.1, 96.7]
+materials = "Pale brick and terra-cotta, formerly the Municipal Auditorium, with arched windows"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 188.0 },
+  { route = "15", heading = "NW", side = "left", distance = 189.0 },
+  { route = "0", heading = "NW", side = "left", distance = 188.0 },
+  { route = "A", heading = "NE", side = "right", distance = 984.0 },
+]
+replaces = ["w304212732"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Ellie_Caulkins_Opera_House"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "c3b08c"
+bay = 4.0
+story = 5.0
+window = [1.8, 3.0]
+glass = "Dark"
+
+[[landmark]]
+id = "capitol-annex"
+name = "Capitol Annex"
+rank = 144
+status = "modeled"
+position = [39.738035, -104.985306]
+ground = 1604.9
+height = 6.0
+size = [32.7, 52.3]
+materials = "Pale marble-faced block with vertical window strips"
+seen = [
+  { route = "0", heading = "N", side = "right", distance = 69.0 },
+  { route = "16", heading = "N", side = "right", distance = 70.0 },
+  { route = "15L", heading = "E", side = "right", distance = 220.0 },
+  { route = "83L", heading = "N", side = "right", distance = 69.0 },
+]
+replaces = ["w53086770"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/53086770"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "d5cfc0"
+bay = 3.2
+story = 4.0
+window = [1.6, 2.3]
+glass = "Dark"
+
+[[landmark]]
+id = "sign-kings-inn"
+name = "Kings Inn Sign"
+rank = 145
+status = "modeled"
+position = [39.739715, -104.850496]
+ground = 1645.3
+height = 9.0
+size = [4.0, 4.0]
+materials = "Gold crown on a red pylon"
+night = "Gold neon"
+seen = [
+  { route = "15L", heading = "E", side = "right", distance = 43.0 },
+  { route = "15", heading = "E", side = "right", distance = 43.0 },
+  { route = "121", heading = "S", side = "right", distance = 289.0 },
+]
+replaces = ["w913729880"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "sloans-lake-hospital"
+name = "Sloan's Lake"
+rank = 146
+status = "listed"
+position = [39.749, -105.047]
+ground = 1618.2
+height = 6.0
+size = [1500.0, 900.0]
+materials = "Open lake with a skyline view from the west shore"
+seen = [
+  { route = "16", heading = "E", side = "left", distance = 961.0 },
+  { route = "51", heading = "N", side = "right", distance = 534.0 },
+  { route = "28", heading = "W", side = "left", distance = 650.0 },
+  { route = "32", heading = "W", side = "left", distance = 1455.0 },
+]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/#map=15/39.749/-105.047"
+
+[[landmark]]
+id = "childrens-hospital"
+name = "Children's Hospital Colorado"
+rank = 147
+status = "modeled"
+position = [39.742132, -104.834791]
+ground = 1644.7
+height = 50.0
+size = [207.2, 123.6]
+materials = "Buff and red panels with a glass atrium and a boat-shaped roof"
+night = "Color lights on the atrium"
+seen = [
+  { route = "15L", heading = "W", side = "right", distance = 198.0 },
+  { route = "15", heading = "W", side = "right", distance = 199.0 },
+  { route = "20", heading = "W", side = "right", distance = 198.0 },
+  { route = "A", heading = "W", side = "left", distance = 2548.0 },
+]
+replaces = ["w292811605"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/292811605"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "c9a88a"
+bay = 3.4
+story = 4.4
+window = [2.4, 2.2]
+glass = "Blue"
+
+[[landmark]]
+id = "sign-mon-chalet"
+name = "Mon Chalet Sign"
+rank = 148
+status = "modeled"
+position = [39.740662, -104.848142]
+ground = 1642.6
+height = 9.0
+size = [4.0, 4.0]
+materials = "Alpine gable sign"
+night = "Blue and red neon"
+seen = [
+  { route = "15L", heading = "W", side = "right", distance = 51.0 },
+  { route = "15", heading = "W", side = "right", distance = 51.0 },
+  { route = "121", heading = "S", side = "right", distance = 90.0 },
+  { route = "20", heading = "NW", side = "left", distance = 307.0 },
+]
+replaces = ["w913731393"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "mayan"
+name = "Mayan Theatre"
+rank = 149
+status = "modeled"
+position = [39.718661, -104.987101]
+ground = 1606.3
+height = 12.0
+size = [38.5, 16.0]
+materials = "Art Deco Mayan Revival front in painted terra-cotta, with a carved figure over the marquee"
+night = "Orange, green, and blue neon, and lit marquee"
+seen = [
+  { route = "0", heading = "S", side = "left", distance = 35.0 },
+  { route = "0L", heading = "S", side = "left", distance = 34.0 },
+  { route = "52", heading = "S", side = "left", distance = 322.0 },
+  { route = "PD", heading = "S", side = "left", distance = 35.0 },
+]
+replaces = ["w129773368"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Mayan_Theater_(Denver)"
+
+[[landmark]]
+id = "chase-tower-englewood"
+name = "Chase Bank Tower"
+rank = 150
+status = "modeled"
+position = [39.653569, -104.992428]
+ground = 1621.0
+height = 55.0
+size = [53.2, 29.8]
+materials = "Pale round-cornered office tower on Hampden"
+seen = [
+  { route = "0", heading = "W", side = "left", distance = 147.0 },
+  { route = "51", heading = "S", side = "left", distance = 98.0 },
+  { route = "12", heading = "E", side = "right", distance = 147.0 },
+  { route = "0B", heading = "E", side = "right", distance = 147.0 },
+]
+replaces = ["w50290841"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/50290841"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "ConcretePanel"
+color = "c9c3b4"
+bay = 1.5
+story = 3.9
+window = [1.5, 1.8]
+glass = "Dark"
+frame = "2c2e30"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "rei-flagship"
+name = "Denver Tramway Powerhouse"
+rank = 151
+status = "modeled"
+position = [39.755362, -105.009463]
+ground = 1582.2
+height = 18.0
+size = [115.4, 119.1]
+materials = "Red brick power house of 1901 with tall arched windows, an outdoor store beside Confluence Park"
+night = "Lit arched windows"
+seen = [
+  { route = "20", heading = "NE", side = "right", distance = 75.0 },
+  { route = "A", heading = "NE", side = "left", distance = 748.0 },
+  { route = "W", heading = "SW", side = "right", distance = 474.0 },
+  { route = "15L", heading = "N", side = "left", distance = 576.0 },
+]
+replaces = ["w35468307"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/35468307"
+
+[[landmark]]
+id = "st-johns-cathedral"
+name = "Saint John's Cathedral"
+rank = 152
+status = "modeled"
+position = [39.737643, -104.97804]
+ground = 1614.9
+height = 30.0
+size = [48.9, 141.3]
+materials = "Gray Indiana limestone with two square, castellated 100 ft Gothic towers"
+seen = [
+  { route = "15L", heading = "E", side = "right", distance = 264.0 },
+  { route = "15", heading = "E", side = "right", distance = 264.0 },
+  { route = "16", heading = "S", side = "left", distance = 475.0 },
+  { route = "0", heading = "N", side = "right", distance = 692.0 },
+]
+replaces = ["r4744474"]
+confidence = "confirmed"
+source = "https://sah-archipedia.org/node/8461"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "Stone"
+color = "bdb6a6"
+roof = "5a5a58"
+
+[[landmark]]
+id = "arsenal"
+name = "Rocky Mountain Arsenal Refuge"
+rank = 153
+status = "listed"
+position = [39.83, -104.86]
+ground = 1598.7
+height = 6.0
+size = [7000.0, 8000.0]
+materials = "Open shortgrass prairie with bison and a perimeter fence"
+seen = []
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Rocky_Mountain_Arsenal_National_Wildlife_Refuge"
+
+[[landmark]]
+id = "pearl-street"
+name = "Pearl Street Mall"
+rank = 154
+status = "listed"
+position = [40.0186, -105.2779]
+ground = 1630.2
+height = 12.0
+size = [450.0, 60.0]
+materials = "Brick pedestrian blocks with two- and three-story brick and sandstone fronts"
+night = "Tree lights"
+seen = [
+  { route = "FF1", heading = "E", side = "left", distance = 146.0 },
+  { route = "SKIP", heading = "S", side = "left", distance = 192.0 },
+  { route = "AB1", heading = "E", side = "left", distance = 147.0 },
+  { route = "DASH", heading = "E", side = "left", distance = 147.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Pearl_Street_Mall"
+
+[[landmark]]
+id = "green-mountain"
+name = "Green Mountain, Lakewood"
+rank = 155
+status = "listed"
+position = [39.7, -105.17]
+ground = 2049.9
+height = 2070.0
+size = [3000.0, 3000.0]
+materials = "Bare grass hill at the west end of Alameda"
+seen = [
+  { route = "W", heading = "E", side = "right", distance = 2793.0 },
+  { route = "A", heading = "NE", side = "left", distance = 15614.0 },
+  { route = "16", heading = "SE", side = "right", distance = 5777.0 },
+  { route = "3", heading = "SE", side = "right", distance = 3345.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Dinosaur_Ridge"
+
+[[landmark]]
+id = "buell-theatre"
+name = "Buell Theatre"
+rank = 156
+status = "modeled"
+position = [39.744359, -104.997603]
+ground = 1590.7
+height = 20.0
+size = [99.1, 100.5]
+materials = "Buff concrete with a curved glass lobby"
+night = "Lit lobby"
+seen = [
+  { route = "15L", heading = "NW", side = "left", distance = 247.0 },
+  { route = "15", heading = "NW", side = "left", distance = 247.0 },
+  { route = "0", heading = "NW", side = "left", distance = 247.0 },
+  { route = "A", heading = "NE", side = "right", distance = 1009.0 },
+]
+replaces = ["w304212731"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Denver_Performing_Arts_Complex"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "ConcretePanel"
+color = "b7a88f"
+
+[[landmark]]
+id = "boulder-courthouse"
+name = "Boulder County Courthouse"
+rank = 157
+status = "modeled"
+position = [40.018796, -105.278219]
+ground = 1630.7
+height = 26.0
+size = [38.8, 30.7]
+materials = "Pale rhyolite Art Deco block with stepped tower and clock"
+night = "Colored holiday lights"
+seen = [
+  { route = "FF1", heading = "E", side = "left", distance = 175.0 },
+  { route = "SKIP", heading = "S", side = "left", distance = 171.0 },
+  { route = "AB1", heading = "E", side = "left", distance = 175.0 },
+  { route = "DASH", heading = "E", side = "left", distance = 175.0 },
+]
+replaces = ["w207358376"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Pearl_Street_Mall"
+
+[[landmark]]
+id = "aquarium"
+name = "Downtown Aquarium"
+rank = 158
+status = "modeled"
+position = [39.751738, -105.013925]
+ground = 1583.0
+height = 22.0
+size = [96.0, 100.5]
+materials = "Buff and blue-gray masses with a glass cone beside I-25"
+night = "Blue lights"
+seen = [
+  { route = "20", heading = "NE", side = "right", distance = 59.0 },
+  { route = "W", heading = "SW", side = "right", distance = 476.0 },
+  { route = "E", heading = "SW", side = "right", distance = 476.0 },
+  { route = "A", heading = "NE", side = "left", distance = 1091.0 },
+]
+replaces = ["w296804941"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Downtown_Aquarium_(Denver)"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "Stucco"
+color = "b5aa94"
+
+[[landmark]]
+id = "dinosaur-ridge"
+name = "Dinosaur Ridge"
+rank = 159
+status = "listed"
+position = [39.675, -105.193]
+ground = 1887.8
+height = 90.0
+size = [400.0, 5000.0]
+materials = "Buff Dakota sandstone hogback cut by I-70 and Alameda Parkway"
+seen = [
+  { route = "116X", heading = "S", side = "right", distance = 361.0 },
+  { route = "CV", heading = "S", side = "right", distance = 361.0 },
+  { route = "EV", heading = "NE", side = "right", distance = 2727.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Dinosaur_Ridge"
+
+[[landmark]]
+id = "fitzsimons"
+name = "Fitzsimons Building"
+rank = 160
+status = "modeled"
+position = [39.745192, -104.837587]
+ground = 1640.4
+height = 43.0
+size = [169.2, 91.7]
+materials = "Buff brick Art Deco hospital with stepped wings, built in 1941"
+seen = [
+  { route = "15L", heading = "W", side = "right", distance = 541.0 },
+  { route = "15", heading = "W", side = "right", distance = 541.0 },
+  { route = "121", heading = "N", side = "right", distance = 799.0 },
+  { route = "20", heading = "W", side = "right", distance = 426.0 },
+]
+replaces = ["w292511287"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Fitzsimons_Army_Medical_Center"
+
+[[landmark]]
+id = "boulderado"
+name = "Hotel Boulderado"
+rank = 161
+status = "modeled"
+position = [40.019412, -105.279456]
+ground = 1632.1
+height = 22.0
+size = [36.5, 46.7]
+materials = "Red brick with cream trim, curved gables, and corner towers"
+night = "Red neon roof sign"
+seen = [
+  { route = "SKIP", heading = "S", side = "left", distance = 87.0 },
+  { route = "FF1", heading = "E", side = "left", distance = 269.0 },
+  { route = "AB1", heading = "E", side = "left", distance = 269.0 },
+  { route = "DASH", heading = "E", side = "left", distance = 269.0 },
+]
+replaces = ["w242146712"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Hotel_Boulderado"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "8f4b3a"
+bay = 3.0
+story = 3.7
+window = [1.3, 2.1]
+glass = "Home"
+frame = "ece4d0"
+
+[[landmark]]
+id = "st-cajetan"
+name = "Saint Cajetan's Church"
+rank = 162
+status = "modeled"
+position = [39.742914, -105.005342]
+ground = 1586.2
+height = 20.0
+size = [40.7, 34.7]
+materials = "Pale stucco Spanish Colonial church with two curved towers"
+seen = [
+  { route = "E", heading = "NW", side = "right", distance = 338.0 },
+  { route = "W", heading = "NW", side = "right", distance = 482.0 },
+  { route = "16", heading = "W", side = "right", distance = 298.0 },
+  { route = "A", heading = "NE", side = "right", distance = 1171.0 },
+]
+replaces = ["w130775856"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Auraria_Campus"
+
+[[landmark]]
+id = "williams-village"
+name = "Williams Village Towers"
+rank = 163
+status = "modeled"
+position = [39.998, -105.252413]
+ground = 1630.7
+height = 45.0
+size = [25.3, 26.4]
+materials = "Buff sandstone-colored residence towers with red tile caps, 15 floors, among the tallest in Boulder"
+night = "Dormitory windows"
+seen = [
+  { route = "Bound", heading = "NE", side = "right", distance = 223.0 },
+  { route = "FF1", heading = "NW", side = "right", distance = 726.0 },
+  { route = "SKIP", heading = "NW", side = "right", distance = 726.0 },
+  { route = "204", heading = "NW", side = "right", distance = 199.0 },
+]
+replaces = ["w1331891746", "w1331891747"]
+confidence = "confirmed"
+source = "https://structurae.net/en/structures/darley-towers-south https://www.colorado.edu/living/housing/undergraduate-housing/explore-housing/darley-north-hall"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "b8957a"
+bay = 3.4
+story = 2.9
+window = [1.6, 1.6]
+glass = "Home"
+roof = "8a4f39"
+
+[[landmark]]
+id = "devils-thumb"
+name = "Devil's Thumb"
+rank = 164
+status = "listed"
+position = [39.9564, -105.2876]
+ground = 2193.5
+height = 60.0
+size = [30.0, 30.0]
+materials = "Red sandstone finger south of Bear Peak"
+seen = [
+  { route = "SKIP", heading = "NW", side = "left", distance = 2695.0 },
+  { route = "FF1", heading = "SE", side = "right", distance = 4541.0 },
+  { route = "AB1", heading = "SE", side = "right", distance = 4541.0 },
+  { route = "204", heading = "SE", side = "right", distance = 3744.0 },
+]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/The_Flatirons"
+
+[[landmark]]
+id = "lakeside-tower"
+name = "Lakeside Tower of Jewels"
+rank = 165
+status = "modeled"
+position = [39.779342, -105.053676]
+ground = 1634.5
+height = 45.7
+size = [23.3, 19.3]
+materials = "White wooden Beaux-Arts tower, 150 ft, with a stepped lantern"
+night = "About 16,000 bulbs in outline, some out"
+seen = [
+  { route = "51", heading = "W", side = "right", distance = 309.0 },
+  { route = "44", heading = "W", side = "right", distance = 309.0 },
+  { route = "31", heading = "S", side = "right", distance = 2433.0 },
+  { route = "38", heading = "E", side = "left", distance = 1114.0 },
+]
+replaces = ["w316943636"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Tower_of_Jewels_(Lakeside_Amusement_Park)"
+
+[[landmark]]
+id = "folsom-field"
+name = "Folsom Field"
+rank = 166
+status = "modeled"
+position = [40.009332, -105.266696]
+ground = 1626.7
+height = 53.0
+size = [193.3, 214.3]
+materials = "Sandstone and red tile stands stepped into the hill, with a black scoreboard"
+night = "Field lights on game nights"
+seen = [
+  { route = "FF1", heading = "NW", side = "right", distance = 581.0 },
+  { route = "SKIP", heading = "NW", side = "right", distance = 581.0 },
+  { route = "AB1", heading = "NW", side = "right", distance = 581.0 },
+  { route = "DASH", heading = "NW", side = "right", distance = 581.0 },
+]
+replaces = ["r18555106"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Folsom_Field"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "Stone"
+color = "c29a7c"
+roof = "8f5440"
+
+[landmark.finish.board]
+pattern = "solid"
+surface = "MetalPanel"
+color = "1c1c1e"
+
+[landmark.finish.trim]
+pattern = "solid"
+surface = "Stone"
+color = "c9a98c"
+
+[[landmark]]
+id = "casa-bonita"
+name = "Casa Bonita"
+rank = 167
+status = "modeled"
+position = [39.741985, -105.071026]
+ground = 1647.6
+height = 25.9
+size = [66.3, 69.7]
+materials = "Pink stucco 85 ft tower with a gold-leaf dome and a statue of Cuauhtémoc, over a pink arcade and fountain"
+night = "Floodlit pink tower, and neon name"
+seen = [
+  { route = "16", heading = "W", side = "right", distance = 179.0 },
+  { route = "W", heading = "W", side = "right", distance = 591.0 },
+  { route = "76", heading = "N", side = "right", distance = 877.0 },
+  { route = "9", heading = "W", side = "right", distance = 390.0 },
+]
+replaces = ["w238911424"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Casa_Bonita https://sah-archipedia.org/node/8953"
+
+[[landmark]]
+id = "macky"
+name = "Macky Auditorium"
+rank = 168
+status = "modeled"
+position = [40.01001, -105.272766]
+ground = 1646.4
+height = 35.0
+size = [68.2, 67.3]
+materials = "Pink sandstone Gothic hall with two square towers and red tile"
+night = "Uplit towers"
+seen = [
+  { route = "FF1", heading = "NW", side = "right", distance = 284.0 },
+  { route = "SKIP", heading = "NW", side = "right", distance = 284.0 },
+  { route = "AB1", heading = "NW", side = "right", distance = 284.0 },
+  { route = "DASH", heading = "NW", side = "right", distance = 284.0 },
+]
+replaces = ["w46146360"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/University_of_Colorado_Boulder"
+
+[[landmark]]
+id = "old-main"
+name = "Old Main"
+rank = 169
+status = "modeled"
+position = [40.009216, -105.273347]
+ground = 1650.1
+height = 29.0
+size = [35.3, 22.2]
+materials = "Red brick hall of 1876 with a steep-roofed tower"
+seen = [
+  { route = "FF1", heading = "NW", side = "right", distance = 200.0 },
+  { route = "SKIP", heading = "NW", side = "right", distance = 200.0 },
+  { route = "AB1", heading = "NW", side = "right", distance = 200.0 },
+  { route = "DASH", heading = "NW", side = "right", distance = 200.0 },
+]
+replaces = ["w46194626"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/University_of_Colorado_Boulder"
+
+[[landmark]]
+id = "antique-row"
+name = "Antique Row"
+rank = 170
+status = "listed"
+position = [39.688, -104.9875]
+ground = 1606.9
+height = 8.0
+size = [60.0, 900.0]
+materials = "One- and two-story brick shopfronts with painted signs on South Broadway"
+seen = [
+  { route = "0", heading = "N", side = "left", distance = 5.0 },
+  { route = "E", heading = "SE", side = "right", distance = 949.0 },
+  { route = "11", heading = "E", side = "right", distance = 557.0 },
+  { route = "21", heading = "E", side = "left", distance = 1052.0 },
+]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/#map=17/39.6880/-104.9875"
+
+[[landmark]]
+id = "nature-science-museum"
+name = "Denver Museum of Nature & Science"
+rank = 171
+status = "modeled"
+position = [39.747536, -104.942857]
+ground = 1618.0
+height = 30.0
+size = [163.5, 151.4]
+materials = "Buff brick and pale concrete terraces on the City Park rise, with a glass atrium facing downtown"
+night = "Lit atrium"
+seen = [
+  { route = "40", heading = "S", side = "right", distance = 176.0 },
+  { route = "15L", heading = "W", side = "right", distance = 817.0 },
+  { route = "15", heading = "W", side = "right", distance = 818.0 },
+  { route = "20", heading = "S", side = "right", distance = 176.0 },
+]
+replaces = ["w34414979", "w202336567"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Museum_of_Nature_and_Science"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "ConcretePanel"
+color = "c8b390"
+bay = 5.0
+story = 5.5
+window = [1.6, 2.6]
+glass = "Office"
+
+[[landmark]]
+id = "dia-control-tower"
+name = "Denver International Airport Control Tower"
+rank = 172
+status = "modeled"
+position = [39.862493, -104.673697]
+ground = 1636.1
+height = 99.7
+size = [5.9, 5.9]
+materials = "Pale concrete shaft with a flared cab, 327 ft"
+night = "White and red beacons"
+seen = [
+  { route = "A", heading = "S", side = "left", distance = 1718.0 },
+  { route = "AB1", heading = "NE", side = "left", distance = 1613.0 },
+  { route = "AT", heading = "E", side = "left", distance = 1613.0 },
+  { route = "104L", heading = "NE", side = "left", distance = 1613.0 },
+]
+replaces = ["w1121488193"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Denver_International_Airport"
+
+[[landmark]]
+id = "refinery"
+name = "Commerce City Refinery"
+rank = 173
+status = "modeled"
+position = [39.804, -104.945]
+ground = 1572.4
+height = 60.0
+size = [500.0, 600.0]
+materials = "Steel columns, white tanks, pipe racks, and stacks along I-270 and Brighton Boulevard"
+night = "Hundreds of white and amber lights, flare flame, and steam"
+seen = [
+  { route = "N", heading = "SW", side = "left", distance = 654.0 },
+  { route = "A", heading = "E", side = "left", distance = 3099.0 },
+  { route = "FF1", heading = "N", side = "right", distance = 3274.0 },
+  { route = "40", heading = "W", side = "right", distance = 3135.0 },
+]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Suncor_Energy"
+
+[[landmark]]
+id = "the-source"
+name = "The Source"
+rank = 174
+status = "modeled"
+position = [39.768596, -104.979552]
+ground = 1582.0
+height = 11.0
+size = [61.6, 61.3]
+materials = "Red brick foundry of the 1880s with a stepped gable, beside a dark hotel"
+night = "White painted sign"
+seen = [
+  { route = "A", heading = "SW", side = "right", distance = 111.0 },
+  { route = "48", heading = "NE", side = "right", distance = 94.0 },
+  { route = "8", heading = "SW", side = "left", distance = 347.0 },
+]
+replaces = ["w261971731", "r14522330"]
+confidence = "inferred"
+source = "https://www.thesourcehotel.com/"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "8a4b3a"
+bay = 4.5
+story = 5.0
+window = [2.2, 3.0]
+glass = "Office"
+
+[[landmark]]
+id = "dushanbe"
+name = "Boulder Dushanbe Teahouse"
+rank = 175
+status = "modeled"
+position = [40.015436, -105.277188]
+ground = 1627.4
+height = 8.0
+size = [32.5, 19.8]
+materials = "Carved and painted Tajik panels in blue, white, and orange"
+night = "Warm windows"
+seen = [
+  { route = "FF1", heading = "W", side = "left", distance = 99.0 },
+  { route = "SKIP", heading = "N", side = "right", distance = 161.0 },
+  { route = "AB1", heading = "W", side = "left", distance = 99.0 },
+  { route = "JUMP", heading = "N", side = "left", distance = 69.0 },
+]
+replaces = ["w207394089"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Dushanbe_Tea_House"
+
+[[landmark]]
+id = "palazzo-verdi"
+name = "Palazzo Verdi"
+rank = 176
+status = "modeled"
+position = [39.601257, -104.892332]
+ground = 1750.2
+height = 60.0
+size = [75.8, 41.6]
+materials = "Green-tinted glass and buff stone beside I-25"
+night = "Red aircraft beacons, and scattered office windows"
+seen = [
+  { route = "E", heading = "SE", side = "right", distance = 256.0 },
+  { route = "153", heading = "N", side = "left", distance = 339.0 },
+  { route = "AT", heading = "N", side = "left", distance = 339.0 },
+  { route = "66", heading = "N", side = "left", distance = 339.0 },
+]
+replaces = ["w186984913"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/186984913"
+
+[landmark.finish.body]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "b7b8a4"
+bay = 1.5
+story = 4.0
+window = [1.5, 2.8]
+glass = "Green"
+frame = "8f9c92"
+fin = [0.06, 0.06]
+
+[[landmark]]
+id = "golden-arch"
+name = "Welcome to Golden Arch"
+rank = 177
+status = "modeled"
+position = [39.7552, -105.2212]
+ground = 1729.9
+height = 10.0
+size = [20.0, 3.0]
+materials = "Steel framework arch of 1949, 58 ft across Washington Avenue: \"Howdy Folks! Welcome to Golden, Where the West Lives\""
+night = "Lit letters"
+seen = [
+  { route = "17", heading = "NW", side = "left", distance = 12.0 },
+  { route = "GS", heading = "NW", side = "left", distance = 11.0 },
+]
+confidence = "confirmed"
+source = "https://www.goldenhistory.org/learn-do/walkingtour/ https://historycolorado.org/node/6980"
+
+[[landmark]]
+id = "denver-coliseum"
+name = "Denver Coliseum"
+rank = 178
+status = "modeled"
+position = [39.779121, -104.970575]
+ground = 1578.7
+height = 25.0
+size = [131.5, 93.0]
+materials = "Buff concrete arena with a shallow barrel roof beside I-70"
+night = "Lit name on the west wall"
+seen = [
+  { route = "A", heading = "W", side = "right", distance = 687.0 },
+  { route = "N", heading = "SW", side = "left", distance = 317.0 },
+  { route = "48", heading = "NE", side = "left", distance = 188.0 },
+  { route = "12", heading = "SW", side = "right", distance = 730.0 },
+]
+replaces = ["w700608215"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Coliseum"
+
+[[landmark]]
+id = "mission-ballroom"
+name = "Mission Ballroom"
+rank = 179
+status = "modeled"
+position = [39.776178, -104.969129]
+ground = 1582.1
+height = 22.0
+size = [94.8, 86.5]
+materials = "Dark metal box with a corner marquee"
+night = "Animated bulb marquee"
+seen = [
+  { route = "A", heading = "E", side = "left", distance = 355.0 },
+  { route = "48", heading = "NE", side = "right", distance = 129.0 },
+  { route = "N", heading = "SW", side = "left", distance = 633.0 },
+  { route = "12", heading = "NW", side = "right", distance = 421.0 },
+]
+replaces = ["w701706314"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Mission_Ballroom"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "MetalCorrugated"
+color = "4a4d50"
+
+[[landmark]]
+id = "blue-mustang"
+name = "Blue Mustang"
+rank = 180
+status = "modeled"
+position = [39.834127, -104.676256]
+ground = 1641.0
+height = 9.8
+size = [4.0, 7.0]
+materials = "Bright blue fiberglass stallion, rearing, 32 ft, beside Peña Boulevard"
+night = "Red glowing eyes, and white uplights"
+seen = [
+  { route = "AB1", heading = "E", side = "left", distance = 79.0 },
+  { route = "AT", heading = "E", side = "left", distance = 79.0 },
+  { route = "104L", heading = "E", side = "left", distance = 79.0 },
+  { route = "169L", heading = "E", side = "left", distance = 79.0 },
+]
+replaces = ["n2151806700"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Blue_Mustang"
+
+[[landmark]]
+id = "sign-big-bunny"
+name = "Big Bunny Motel Sign"
+rank = 181
+status = "modeled"
+position = [39.739983, -105.065667]
+ground = 1642.4
+height = 9.0
+size = [4.0, 4.0]
+materials = "White pylon with a leaping bunny"
+night = "White and pink neon"
+seen = [
+  { route = "16", heading = "E", side = "right", distance = 31.0 },
+  { route = "9", heading = "NW", side = "right", distance = 221.0 },
+]
+replaces = ["w360209045"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "sign-chuckwagon"
+name = "Chuck Wagon Diner Sign"
+rank = 182
+status = "modeled"
+position = [39.739919, -105.093307]
+ground = 1671.7
+height = 9.0
+size = [4.0, 4.0]
+materials = "Tall orange plywood cowboy above a stainless diner"
+night = "Neon outline of the cowboy and wagon"
+seen = [
+  { route = "16", heading = "E", side = "right", distance = 31.0 },
+]
+replaces = ["w921066646"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "clyfford-still"
+name = "Clyfford Still Museum"
+rank = 183
+status = "modeled"
+position = [39.736297, -104.989842]
+ground = 1598.0
+height = 10.5
+size = [40.8, 36.2]
+materials = "Ribbed gray concrete with ragged vertical fins"
+seen = [
+  { route = "52", heading = "S", side = "left", distance = 34.0 },
+  { route = "0", heading = "S", side = "right", distance = 211.0 },
+  { route = "16", heading = "NW", side = "left", distance = 329.0 },
+  { route = "83L", heading = "S", side = "right", distance = 212.0 },
+]
+replaces = ["w315709021"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Clyfford_Still_Museum"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "ConcreteWall"
+color = "85827c"
+
+[[landmark]]
+id = "crawford-hill"
+name = "Crawford Hill Mansion"
+rank = 184
+status = "modeled"
+position = [39.731691, -104.985282]
+ground = 1612.3
+height = 13.0
+size = [30.7, 29.4]
+materials = "Pale brick French Renaissance house"
+seen = [
+  { route = "0", heading = "N", side = "right", distance = 72.0 },
+  { route = "83L", heading = "N", side = "right", distance = 72.0 },
+  { route = "6", heading = "N", side = "right", distance = 73.0 },
+  { route = "83D", heading = "N", side = "right", distance = 72.0 },
+]
+replaces = ["w333752133"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/333752133"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickPainted"
+color = "d3cbb8"
+bay = 3.2
+story = 4.0
+window = [1.3, 2.4]
+glass = "Home"
+frame = "f0eee6"
+
+[[landmark]]
+id = "interlocken"
+name = "Omni Interlocken"
+rank = 185
+status = "modeled"
+position = [39.927582, -105.118576]
+ground = 1650.2
+height = 45.0
+size = [118.4, 105.8]
+materials = "Buff stucco resort hotel above US 36"
+seen = [
+  { route = "FF1", heading = "SE", side = "right", distance = 205.0 },
+  { route = "AB1", heading = "E", side = "right", distance = 697.0 },
+  { route = "FF2", heading = "SE", side = "right", distance = 212.0 },
+  { route = "76", heading = "SW", side = "right", distance = 2785.0 },
+]
+replaces = ["w149984992"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/149984992"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stucco"
+color = "c8b592"
+bay = 3.6
+story = 3.2
+window = [1.7, 1.6]
+glass = "Office"
+roof = "6d5c4c"
+
+[[landmark]]
+id = "sign-lakewood-lodge"
+name = "Lakewood Lodge Sign"
+rank = 186
+status = "modeled"
+position = [39.740742, -105.058133]
+ground = 1636.8
+height = 9.0
+size = [4.0, 4.0]
+materials = "Green pylon with a pine tree"
+night = "Green neon"
+seen = [
+  { route = "16", heading = "W", side = "right", distance = 38.0 },
+]
+replaces = ["w920614585"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "stadium-arena"
+name = "National Western Stadium Arena"
+rank = 187
+status = "modeled"
+position = [39.781008, -104.971502]
+ground = 1579.0
+height = 16.0
+size = [237.9, 166.0]
+materials = "Buff brick show arena of 1909 with a round-arched roof"
+seen = [
+  { route = "N", heading = "SW", side = "left", distance = 112.0 },
+  { route = "A", heading = "E", side = "left", distance = 905.0 },
+  { route = "48", heading = "SW", side = "right", distance = 388.0 },
+  { route = "7", heading = "N", side = "right", distance = 613.0 },
+]
+replaces = ["w134992174"]
+confidence = "confirmed"
+source = "https://www.denvergov.org/Government/Citywide-Programs-and-Initiatives/National-Western-Center"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "b99c74"
+bay = 4.5
+story = 6.0
+window = [2.0, 3.0]
+glass = "Office"
+
+[[landmark]]
+id = "sign-white-swan"
+name = "White Swan Motel Sign"
+rank = 188
+status = "modeled"
+position = [39.739906, -105.063618]
+ground = 1642.1
+height = 9.0
+size = [4.0, 4.0]
+materials = "White swan above a blue board"
+night = "White neon swan"
+seen = [
+  { route = "16", heading = "E", side = "right", distance = 41.0 },
+]
+replaces = ["w921056899"]
+confidence = "assumed"
+source = "https://www.westword.com/arts-culture/ten-best-commercial-signs-on-west-colfax-6050251/ https://www.denvergazette.com/?p=344840"
+
+[[landmark]]
+id = "platte-bridge"
+name = "Platte River Pedestrian Bridge"
+rank = 189
+status = "listed"
+position = [39.75639, -105.006779]
+ground = 1574.1
+height = 12.0
+size = [54.8, 55.0]
+materials = "Steel cable-anchored deck at Commons Park"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 324.0 },
+  { route = "E", heading = "SW", side = "right", distance = 324.0 },
+  { route = "FreeRide", heading = "S", side = "right", distance = 344.0 },
+  { route = "20", heading = "SE", side = "left", distance = 146.0 },
+]
+replaces = ["w462371463"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/Highland_Bridge"
+
+[[landmark]]
+id = "norlin"
+name = "Norlin Library"
+rank = 190
+status = "modeled"
+position = [40.008699, -105.270686]
+ground = 1646.2
+height = 22.0
+size = [93.1, 101.1]
+materials = "Pink sandstone, limestone columns, and red tile"
+seen = [
+  { route = "FF1", heading = "NW", side = "right", distance = 324.0 },
+  { route = "SKIP", heading = "NW", side = "right", distance = 324.0 },
+  { route = "AB1", heading = "NW", side = "right", distance = 324.0 },
+  { route = "DASH", heading = "NW", side = "right", distance = 324.0 },
+]
+replaces = ["w28828232"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/University_of_Colorado_Boulder"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "c39b80"
+bay = 4.0
+story = 4.4
+window = [1.5, 2.4]
+glass = "Office"
+roof = "8f5440"
+
+[[landmark]]
+id = "tower-of-memories"
+name = "Tower of Memories"
+rank = 191
+status = "modeled"
+position = [39.758402, -105.09272]
+ground = 1695.5
+height = 48.2
+size = [34.1, 78.2]
+materials = "Pale gunite Moderne mausoleum tower, seven stories and 158 ft, at Crown Hill Cemetery"
+seen = [
+  { route = "W", heading = "W", side = "right", distance = 2420.0 },
+  { route = "76", heading = "N", side = "left", distance = 960.0 },
+  { route = "16", heading = "W", side = "right", distance = 2010.0 },
+  { route = "38", heading = "E", side = "right", distance = 1213.0 },
+]
+replaces = ["w214812662"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Tower_of_Memories"
+
+[[landmark]]
+id = "westminster-bell-tower"
+name = "Westminster Promenade Bell Tower"
+rank = 192
+status = "modeled"
+position = [39.862279, -105.048566]
+ground = 1684.2
+height = 40.0
+size = [7.7, 7.7]
+materials = "Buff stone and steel clock tower at City Hall"
+night = "Lit belfry"
+seen = [
+  { route = "FF1", heading = "NW", side = "right", distance = 518.0 },
+  { route = "92", heading = "E", side = "right", distance = 132.0 },
+  { route = "51", heading = "SE", side = "left", distance = 681.0 },
+  { route = "100", heading = "SE", side = "left", distance = 681.0 },
+]
+replaces = ["w256852723"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/256852723"
+
+[[landmark]]
+id = "dancers"
+name = "The Dancers"
+rank = 193
+status = "modeled"
+position = [39.743042, -104.999256]
+ground = 1587.5
+height = 18.3
+size = [16.2, 16.1]
+materials = "Two white fiberglass and steel figures"
+night = "White floodlights"
+seen = [
+  { route = "16", heading = "W", side = "right", distance = 316.0 },
+  { route = "49", heading = "SW", side = "right", distance = 51.0 },
+  { route = "ART", heading = "SW", side = "right", distance = 50.0 },
+]
+replaces = ["w317470129"]
+confidence = "confirmed"
+source = "https://denverpublicart.org/public-arts/dancers/"
+
+[[landmark]]
+id = "gaylord"
+name = "Gaylord Rockies Resort"
+rank = 194
+status = "modeled"
+position = [39.816939, -104.75155]
+ground = 1654.8
+height = 50.0
+size = [200.7, 250.9]
+materials = "Buff and brown lodge blocks with green roofs around a glass atrium"
+night = "Lit atrium"
+seen = [
+  { route = "A", heading = "E", side = "right", distance = 1298.0 },
+  { route = "AB1", heading = "W", side = "left", distance = 1661.0 },
+  { route = "42", heading = "E", side = "left", distance = 2518.0 },
+  { route = "45", heading = "SE", side = "left", distance = 2071.0 },
+]
+replaces = ["w492440869"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/492440869"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stucco"
+color = "c3a57e"
+bay = 3.6
+story = 3.2
+window = [1.8, 1.7]
+glass = "Office"
+roof = "5c6e5e"
+
+[[landmark]]
+id = "barker-dam"
+name = "Barker Dam"
+rank = 195
+status = "listed"
+position = [39.96624, -105.482367]
+ground = 2486.2
+height = 53.0
+size = [41.0, 214.0]
+materials = "Gray concrete gravity dam, 175 ft high with a 720 ft crest, above Boulder Canyon at Nederland"
+seen = [
+  { route = "NB1", heading = "E", side = "right", distance = 132.0 },
+  { route = "NB2", heading = "E", side = "right", distance = 132.0 },
+]
+replaces = ["w609251712"]
+confidence = "confirmed"
+source = "https://dnrweblink.state.co.us/CWCB/0/doc/124991/Page10.aspx"
+
+[[landmark]]
+id = "rossonian"
+name = "Rossonian Hotel"
+rank = 196
+status = "modeled"
+position = [39.754255, -104.978385]
+ground = 1593.4
+height = 12.0
+size = [27.7, 47.3]
+materials = "Triangular buff brick hotel with a rounded corner and a cornice at Five Points"
+night = "Neon hotel sign"
+seen = [
+  { route = "38", heading = "SW", side = "left", distance = 125.0 },
+  { route = "43", heading = "SW", side = "left", distance = 125.0 },
+]
+replaces = ["w328658810"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Rossonian_Hotel"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "b99a72"
+bay = 2.8
+story = 3.8
+window = [1.2, 2.1]
+glass = "Office"
+frame = "e8dfcb"
+
+[[landmark]]
+id = "molly-brown-house"
+name = "Molly Brown House"
+rank = 197
+status = "modeled"
+position = [39.737508, -104.980769]
+ground = 1614.3
+height = 12.0
+size = [20.1, 17.0]
+materials = "Rough gray-buff rhyolite with red sandstone trim, deep porch, and stone lions"
+seen = [
+  { route = "15L", heading = "W", side = "left", distance = 281.0 },
+  { route = "15", heading = "W", side = "left", distance = 281.0 },
+  { route = "16", heading = "S", side = "left", distance = 241.0 },
+  { route = "6", heading = "S", side = "left", distance = 241.0 },
+]
+replaces = ["w131551278"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Molly_Brown_House"
+
+[[landmark]]
+id = "mary-reed"
+name = "Mary Reed Hall"
+rank = 198
+status = "listed"
+position = [39.676627, -104.961541]
+ground = 1643.3
+height = 38.0
+size = [36.2, 59.9]
+materials = "Collegiate Gothic red brick tower"
+seen = [
+  { route = "21", heading = "E", side = "right", distance = 195.0 },
+  { route = "E", heading = "E", side = "right", distance = 831.0 },
+  { route = "24", heading = "S", side = "right", distance = 184.0 },
+  { route = "12", heading = "S", side = "left", distance = 1023.0 },
+]
+replaces = ["w84602621"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/University_of_Denver"
+
+[[landmark]]
+id = "boulder-canyon"
+name = "Boulder Canyon Walls"
+rank = 199
+status = "listed"
+position = [40.005, -105.41]
+ground = 2280.9
+height = 120.0
+size = [9000.0, 3000.0]
+materials = "Gray-pink granite cliffs close beside the road"
+seen = [
+  { route = "NB1", heading = "NE", side = "left", distance = 218.0 },
+  { route = "NB2", heading = "NE", side = "left", distance = 218.0 },
+]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/#map=14/40.005/-105.41"
+
+[[landmark]]
+id = "cherry-creek-mall"
+name = "Cherry Creek Shopping Center"
+rank = 200
+status = "listed"
+position = [39.716641, -104.953242]
+ground = 1619.3
+height = 20.0
+size = [423.5, 288.9]
+materials = "Buff masonry mall along First Avenue"
+seen = [
+  { route = "83L", heading = "E", side = "right", distance = 154.0 },
+  { route = "3", heading = "E", side = "right", distance = 154.0 },
+  { route = "83D", heading = "E", side = "right", distance = 154.0 },
+  { route = "40", heading = "S", side = "right", distance = 1068.0 },
+]
+replaces = ["w542356524"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Cherry_Creek_Shopping_Center"
+
+[[landmark]]
+id = "mural-love-this-city"
+name = "Love This City Mural"
+rank = 201
+status = "modeled"
+position = [39.75936, -104.98604]
+ground = 1584.7
+height = 8.0
+size = [20.0, 20.0]
+materials = "Wide wall of hand-lettered words over a color burst"
+seen = [
+  { route = "A", heading = "NE", side = "right", distance = 307.0 },
+  { route = "48", heading = "N", side = "right", distance = 133.0 },
+  { route = "49", heading = "SW", side = "right", distance = 105.0 },
+  { route = "ART", heading = "NE", side = "left", distance = 105.0 },
+]
+confidence = "assumed"
+source = "https://www.thediscoveriesof.com/denver-murals/ https://rinoartdistrict.org/art"
+
+[[landmark]]
+id = "mural-larimer-faces"
+name = "Larimer Street Portraits Mural"
+rank = 202
+status = "modeled"
+position = [39.7601, -104.98508]
+ground = 1585.6
+height = 8.0
+size = [20.0, 20.0]
+materials = "Slatted wall that shows a different face from each direction"
+seen = [
+  { route = "A", heading = "SW", side = "left", distance = 303.0 },
+  { route = "49", heading = "SW", side = "right", distance = 106.0 },
+  { route = "48", heading = "N", side = "right", distance = 221.0 },
+  { route = "ART", heading = "SW", side = "right", distance = 105.0 },
+]
+confidence = "assumed"
+source = "https://www.thediscoveriesof.com/denver-murals/ https://rinoartdistrict.org/art"
+
+[[landmark]]
+id = "balch"
+name = "Balch Fieldhouse"
+rank = 203
+status = "modeled"
+position = [40.009436, -105.267932]
+ground = 1639.2
+height = 23.0
+size = [41.1, 90.5]
+materials = "Rough pink sandstone with red tile gables"
+seen = [
+  { route = "FF1", heading = "NW", side = "right", distance = 527.0 },
+  { route = "SKIP", heading = "NW", side = "right", distance = 528.0 },
+  { route = "AB1", heading = "NW", side = "right", distance = 527.0 },
+  { route = "DASH", heading = "NW", side = "right", distance = 528.0 },
+]
+replaces = ["w203657374"]
+confidence = "inferred"
+source = "https://en.wikipedia.org/wiki/University_of_Colorado_Boulder"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "Stone"
+color = "c0957a"
+bay = 4.5
+story = 6.0
+window = [1.5, 2.8]
+glass = "Office"
+roof = "8f5440"
+
+[[landmark]]
+id = "mural-santa-fe"
+name = "Santa Fe Drive Mural"
+rank = 204
+status = "modeled"
+position = [39.729, -104.9988]
+ground = 1599.9
+height = 8.0
+size = [20.0, 20.0]
+materials = "Marigolds, corn, and an eagle in bright flat colors"
+seen = [
+  { route = "49", heading = "N", side = "left", distance = 19.0 },
+  { route = "116X", heading = "W", side = "right", distance = 9.0 },
+  { route = "CV", heading = "W", side = "right", distance = 12.0 },
+  { route = "EV", heading = "W", side = "right", distance = 14.0 },
+]
+confidence = "assumed"
+source = "https://www.thediscoveriesof.com/denver-murals/ https://rinoartdistrict.org/art"
+
+[[landmark]]
+id = "livestock-exchange"
+name = "Livestock Exchange Building"
+rank = 205
+status = "modeled"
+position = [39.782754, -104.972572]
+ground = 1571.3
+height = 17.0
+size = [58.8, 60.3]
+materials = "Buff brick block of 1916 beside the stockyards"
+seen = [
+  { route = "N", heading = "SW", side = "right", distance = 90.0 },
+  { route = "FF5", heading = "W", side = "right", distance = 313.0 },
+]
+replaces = ["w484170229"]
+confidence = "inferred"
+source = "https://www.denvergov.org/Government/Citywide-Programs-and-Initiatives/National-Western-Center"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickTan"
+color = "bfa37b"
+bay = 3.0
+story = 4.0
+window = [1.3, 2.2]
+glass = "Office"
+
+[[landmark]]
+id = "governors-residence"
+name = "Governor's Residence at the Boettcher Mansion"
+rank = 206
+status = "modeled"
+position = [39.728734, -104.981931]
+ground = 1616.0
+height = 13.0
+size = [31.2, 39.9]
+materials = "Red brick Colonial Revival with white columns and dormers"
+night = "White uplights"
+seen = [
+  { route = "6", heading = "W", side = "left", distance = 39.0 },
+]
+replaces = ["w233562226"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/233562226"
+
+[landmark.finish.body]
+pattern = "grid"
+surface = "BrickRed"
+color = "8c4a3c"
+bay = 3.0
+story = 3.8
+window = [1.2, 2.0]
+glass = "Home"
+frame = "f0eee6"
+
+[[landmark]]
+id = "coors-brewery"
+name = "Coors Brewery"
+rank = 207
+status = "modeled"
+position = [39.759159, -105.215077]
+ground = 1719.7
+height = 45.0
+size = [504.6, 574.8]
+materials = "White and gray brewhouse blocks, silos, and pipe bridges filling Clear Creek canyon"
+night = "Red script sign and steam"
+seen = [
+  { route = "17", heading = "SE", side = "left", distance = 453.0 },
+  { route = "W", heading = "NW", side = "right", distance = 3742.0 },
+  { route = "GS", heading = "SE", side = "left", distance = 453.0 },
+  { route = "116X", heading = "SW", side = "right", distance = 4643.0 },
+]
+replaces = ["w65417824", "w1281785236"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Coors_Brewing_Company"
+
+[[landmark]]
+id = "lakeside-cyclone"
+name = "Lakeside Cyclone Coaster"
+rank = 208
+status = "modeled"
+position = [39.780877, -105.053956]
+ground = 1630.9
+height = 26.0
+size = [60.0, 200.0]
+materials = "White wooden coaster with an Art Deco station, beside I-70"
+night = "Neon station"
+seen = [
+  { route = "51", heading = "E", side = "right", distance = 326.0 },
+  { route = "38", heading = "E", side = "left", distance = 1285.0 },
+  { route = "44", heading = "W", side = "right", distance = 478.0 },
+  { route = "52", heading = "SE", side = "right", distance = 1128.0 },
+]
+replaces = ["n9380619164"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Lakeside_Amusement_Park"
+
+[[landmark]]
+id = "mural-welton-jazz"
+name = "Welton Street Jazz Mural"
+rank = 209
+status = "modeled"
+position = [39.75417, -104.97875]
+ground = 1593.0
+height = 8.0
+size = [20.0, 20.0]
+materials = "Musicians in blue, gold, and magenta"
+seen = [
+  { route = "38", heading = "SW", side = "left", distance = 110.0 },
+  { route = "43", heading = "SW", side = "left", distance = 109.0 },
+]
+confidence = "assumed"
+source = "https://www.thediscoveriesof.com/denver-murals/ https://rinoartdistrict.org/art"
+
+[[landmark]]
+id = "regis-main"
+name = "Regis University Main Hall"
+rank = 210
+status = "listed"
+position = [39.789211, -105.032443]
+ground = 1638.3
+height = 25.0
+size = [53.4, 54.6]
+materials = "Red sandstone hall with a mansard cupola above Lowell Boulevard"
+seen = [
+  { route = "31", heading = "S", side = "right", distance = 615.0 },
+  { route = "52", heading = "W", side = "right", distance = 188.0 },
+  { route = "44", heading = "W", side = "right", distance = 1386.0 },
+]
+replaces = ["w366410254"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/468779304"
+
+[[landmark]]
+id = "elitch-theatre"
+name = "Historic Elitch Theatre"
+rank = 211
+status = "modeled"
+position = [39.768275, -105.046395]
+ground = 1654.9
+height = 16.0
+size = [65.9, 38.9]
+materials = "Octagonal shingled playhouse of 1890 with wide porches"
+seen = [
+  { route = "38", heading = "W", side = "left", distance = 123.0 },
+]
+replaces = ["w208655908"]
+confidence = "inferred"
+source = "https://historicelitchtheatre.org/"
+
+[[landmark]]
+id = "conservatory"
+name = "Boettcher Memorial Conservatory"
+rank = 212
+status = "modeled"
+position = [39.732465, -104.96095]
+ground = 1642.8
+height = 15.0
+size = [52.5, 24.2]
+materials = "Interlaced concrete arches, about 50 ft high, with diamond Plexiglas panes"
+night = "Glowing panes"
+seen = [
+  { route = "24", heading = "S", side = "right", distance = 97.0 },
+  { route = "10", heading = "E", side = "right", distance = 287.0 },
+]
+replaces = ["w584629480"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Boettcher_Memorial_Tropical_Conservatory"
+
+[[landmark]]
+id = "elitch-carousel"
+name = "Elitch Carousel Pavilion"
+rank = 213
+status = "modeled"
+position = [39.768528, -105.044669]
+ground = 1656.2
+height = 11.0
+size = [26.6, 27.0]
+materials = "Open round pavilion"
+seen = [
+  { route = "38", heading = "W", side = "left", distance = 95.0 },
+]
+replaces = ["w208655839"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/208655839"
+
+[[landmark]]
+id = "ncar"
+name = "NCAR Mesa Laboratory"
+rank = 214
+status = "modeled"
+position = [39.977937, -105.274975]
+ground = 1864.9
+height = 33.0
+size = [111.7, 90.2]
+materials = "Red-brown bush-hammered concrete towers by I. M. Pei with hooded tops, on Table Mesa"
+night = "Sparse window lights on the dark mesa"
+seen = [
+  { route = "SKIP", heading = "N", side = "left", distance = 1269.0 },
+]
+replaces = ["w39159600"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Mesa_Laboratory"
+
+[[landmark]]
+id = "national-velvet"
+name = "National Velvet"
+rank = 215
+status = "modeled"
+position = [39.757797, -105.008413]
+ground = 1583.0
+height = 6.0
+size = [2.0, 2.0]
+materials = "Stacked glossy red resin sacks at the west end of the Highland Bridge"
+night = "Glows red from inside"
+seen = [
+  { route = "20", heading = "E", side = "left", distance = 167.0 },
+  { route = "44", heading = "SW", side = "left", distance = 97.0 },
+  { route = "28", heading = "SE", side = "left", distance = 159.0 },
+  { route = "32", heading = "SW", side = "left", distance = 98.0 },
+]
+replaces = ["n6665586148"]
+confidence = "confirmed"
+source = "https://www.westword.com/arts/denver-sees-red-with-national-velvet-5101764"
+
+[[landmark]]
+id = "city-park-pavilion"
+name = "City Park Pavilion"
+rank = 216
+status = "modeled"
+position = [39.74615, -104.952339]
+ground = 1607.2
+height = 14.0
+size = [17.0, 61.7]
+materials = "White and buff Spanish pavilion with twin towers and red tile, beside Ferril Lake"
+night = "Lit fountain and towers"
+seen = [
+  { route = "20", heading = "E", side = "left", distance = 262.0 },
+]
+replaces = ["w72601498"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/72601498"
+
+[[landmark]]
+id = "celestial-seasonings"
+name = "Celestial Seasonings"
+rank = 217
+status = "listed"
+position = [40.059274, -105.219708]
+ground = 1590.7
+height = 12.0
+size = [129.8, 170.2]
+materials = "Low tea factory with painted panels"
+seen = [
+  { route = "BOLT", heading = "NE", side = "right", distance = 201.0 },
+  { route = "205", heading = "E", side = "left", distance = 918.0 },
+]
+replaces = ["w145172641"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/145172641"
+
+[[landmark]]
+id = "longmont-sugar-mill"
+name = "Longmont Sugar Mill"
+rank = 218
+status = "modeled"
+position = [40.159118, -105.07572]
+ground = 1511.6
+height = 40.0
+size = [235.9, 58.3]
+materials = "Red brick ruin with concrete silos east of Longmont"
+seen = [
+  { route = "323", heading = "NE", side = "right", distance = 851.0 },
+  { route = "327", heading = "NE", side = "right", distance = 1185.0 },
+]
+replaces = ["w801780073", "w801776190"]
+confidence = "inferred"
+source = "https://www.openstreetmap.org/way/801780073"
+
+[[landmark]]
+id = "chautauqua"
+name = "Chautauqua Auditorium"
+rank = 219
+status = "modeled"
+position = [39.997715, -105.280172]
+ground = 1743.6
+height = 16.0
+size = [40.1, 47.1]
+materials = "White barn-like wooden hall of 1898 with twin gabled towers below the Flatirons"
+seen = []
+replaces = ["w222213230"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Chautauqua_Auditorium_(Boulder,_Colorado)"
+
+[landmark.finish.body]
+pattern = "solid"
+surface = "SidingPainted"
+color = "d8d2c0"
+roof = "6c6a66"

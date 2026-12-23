@@ -1,0 +1,49 @@
+# (c) OpenStreetMap contributors, ODbL.  Centimeters from the landmark.
+
+[[part]]
+finish = "body"
+z = [0, 7500]
+ring = [-956, -11, -2, -958, 961, 6, 6, 953]
+
+[[part]]
+finish = "body"
+z = [0, 6800]
+ring = [-956, -11, -2, -958, 961, 6, 6, 953]
+
+[[part]]
+finish = "body"
+z = [0, 6000]
+ring = [-956, -11, -2, -958, 961, 6, 6, 953]
+
+[[part]]
+finish = "body"
+z = [0, 950]
+ring = [-1012, -11, -2, -1015, 1018, 6, 6, 1007]
+
+[[part]]
+finish = "trim"
+z = [8200, 9500]
+roof = "pyramidal"
+rise = 1100
+ring = [-675, -8, 0, -676, 679, 2, 4, 671]
+
+[[part]]
+finish = "body"
+z = [7500, 8200]
+ring = [-857, -10, -1, -858, 861, 4, 5, 853]
+
+[[part]]
+finish = "trim"
+z = [9300, 9500]
+ring = [-295, -6, 1, -299, 299, 0, 3, 293]
+
+[[part]]
+finish = "trim"
+z = [9800, 10000]
+roof = "dome"
+rise = 100
+ring = [117, -74, 140, 14, 129, 58, 69, 122, -18, 138, -96, 99, -123, 62, -135, 20, -118, -67, -49, -127, 43, -130]
+
+[[site]]
+osm = "w36729544"
+ring = [1018, 6, 6, 1007, -1012, -11, -2, -1015]

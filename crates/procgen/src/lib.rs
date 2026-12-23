@@ -6,6 +6,7 @@ pub mod facades;
 mod glyphs;
 pub mod ground;
 pub mod kit;
+pub mod landmarks;
 pub mod markings;
 pub mod noise;
 pub mod paint;

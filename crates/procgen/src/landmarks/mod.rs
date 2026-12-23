@@ -1,0 +1,327 @@
+//! Landmarks that riders and operators recognize: towers, domes, stadiums,
+//! theaters, signs, bridges, and rock.
+//!
+//! `assets/landmarks/landmarks.toml` lists every landmark, and
+//! `assets/landmarks/massing/<id>.toml` holds surveyed volumes.  A model draws
+//! the volumes with the entry's finishes, and code in the submodules adds what
+//! volumes cannot say.
+
+mod art;
+mod civic;
+mod forms;
+mod massing;
+mod neon;
+mod rock;
+mod stage;
+mod structures;
+mod style;
+mod towers;
+mod venues;
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use glam::{DVec2, DVec3, Vec2};
+use rtd_core::{assets, geo};
+use rtd_render::{Light, Lod};
+use serde::Deserialize;
+
+pub use massing::Massing;
+pub use stage::Stage;
+pub use style::{Finish, Glow, Materials};
+
+use crate::facades::Detail;
+use crate::kit;
+use crate::palette::Palette;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    Modeled,
+    /// Researched, and drawn as an ordinary building or terrain.
+    Listed,
+}
+
+/// Where a route's passengers see the landmark.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sighting {
+    pub route: String,
+    /// Direction of travel at the nearest point, e.g., `NE`.
+    pub heading: String,
+    /// `left`, `right`, or `ahead`.
+    pub side: String,
+    /// Meters at the nearest point.
+    pub distance: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    pub id: String,
+    pub name: String,
+    /// 1 is seen the most.
+    pub rank: u32,
+    pub status: Status,
+    /// Latitude and longitude.
+    pub position: [f64; 2],
+    /// Ground elevation in meters from the elevation model.
+    pub ground: f32,
+    pub height: f32,
+    /// Width east to west, and depth north to south.
+    pub size: [f32; 2],
+    pub materials: String,
+    #[serde(default)]
+    pub night: String,
+    #[serde(default)]
+    pub seen: Vec<Sighting>,
+    #[serde(default)]
+    pub replaces: Vec<String>,
+    pub confidence: String,
+    pub source: String,
+    #[serde(default)]
+    pub finish: BTreeMap<String, Finish>,
+}
+
+impl Entry {
+    /// World plan position.
+    pub fn plan(&self) -> DVec2 {
+        geo::project(self.position[0], self.position[1])
+    }
+}
+
+#[derive(Deserialize)]
+struct File {
+    landmark: Vec<Entry>,
+}
+
+struct Catalog {
+    entries: Vec<Entry>,
+    massing: Vec<Massing>,
+}
+
+fn catalog() -> &'static Catalog {
+    static CATALOG: OnceLock<Catalog> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        let file: File = assets::load("landmarks/landmarks.toml").expect("landmark list");
+        let massing = file
+            .landmark
+            .iter()
+            .map(|e| {
+                let path = format!("landmarks/massing/{}.toml", e.id);
+                if assets::exists(&path) {
+                    assets::load(&path).expect("landmark massing")
+                } else {
+                    Massing::default()
+                }
+            })
+            .collect();
+        Catalog {
+            entries: file.landmark,
+            massing,
+        }
+    })
+}
+
+/// Every landmark, most seen first.
+pub fn entries() -> &'static [Entry] {
+    &catalog().entries
+}
+
+/// Whether a landmark model stands where an ordinary building's footprint is
+/// centered.  Skip such buildings.
+pub fn replaces(center: DVec2) -> bool {
+    /// Outlines in world coordinates, with bounds.
+    type Outline = (DVec2, DVec2, DVec2, Vec<Vec2>);
+    static OUTLINES: OnceLock<Vec<Outline>> = OnceLock::new();
+    let outlines = OUTLINES.get_or_init(|| {
+        let c = catalog();
+        let modeled = c.entries.iter().zip(&c.massing);
+        modeled
+            .filter(|(e, _)| e.status == Status::Modeled)
+            .flat_map(|(e, m)| {
+                let at = e.plan();
+                m.site.iter().map(move |s| {
+                    let ring = massing::points(&s.ring);
+                    let lo = ring.iter().copied().fold(Vec2::MAX, Vec2::min);
+                    let hi = ring.iter().copied().fold(Vec2::MIN, Vec2::max);
+                    (at, at + lo.as_dvec2(), at + hi.as_dvec2(), ring)
+                })
+            })
+            .collect()
+    });
+    outlines.iter().any(|(at, lo, hi, ring)| {
+        center.cmpge(*lo).all()
+            && center.cmple(*hi).all()
+            && kit::contains(ring, (center - *at).as_vec2())
+    })
+}
+
+/// Meshes ready to upload, with vertices relative to `origin`.
+pub struct Built {
+    pub origin: DVec3,
+    /// Finest first; see [`rtd_render::Uploader::upload_lods`].
+    pub lods: Vec<Lod>,
+    /// In world coordinates, for use after dark.
+    pub lights: Vec<Light>,
+}
+
+/// Models one landmark.  `ground` gives the finished terrain's elevation; the
+/// surveyed elevation stands in where `ground` has no answer.
+pub fn build(
+    entry: &Entry,
+    palette: &Palette,
+    materials: &Materials,
+    ground: impl Fn(DVec2) -> Option<f32>,
+) -> Built {
+    let c = catalog();
+    let massing = c
+        .entries
+        .iter()
+        .position(|e| e.id == entry.id)
+        .map(|i| &c.massing[i])
+        .expect("entry from the catalog");
+    let at = entry.plan();
+    let origin = at.extend(ground(at).unwrap_or(entry.ground) as f64);
+    let mut lights = Vec::new();
+    let lods = [
+        (Detail::Near, 0.42),
+        (Detail::Middle, 0.1),
+        (Detail::Far, 0.0025),
+    ]
+    .map(|(detail, screen_size)| {
+        let below = |p: Vec2| ground(at + p.as_dvec2()).map_or(0.0, |g| g - origin.z as f32);
+        let mut stage = Stage::new(entry, massing, palette, materials, detail, &below);
+        draw(&mut stage);
+        if detail == Detail::Near {
+            lights = std::mem::take(&mut stage.lights);
+        }
+        Lod {
+            mesh: stage.b.finish(),
+            screen_size,
+        }
+    });
+    for l in &mut lights {
+        l.position += origin;
+    }
+    Built {
+        origin,
+        lods: lods.into(),
+        lights,
+    }
+}
+
+fn draw(s: &mut Stage) {
+    match s.entry.id.as_str() {
+        "union-station" => civic::union_station(s),
+        "union-station-canopy" => civic::train_hall(s),
+        "dandf-tower" => civic::dandf_tower(s),
+        "capitol" => civic::capitol(s),
+        "city-county-building" => civic::city_hall(s),
+        "mcnichols" => civic::mcnichols(s),
+        "central-library" => civic::central_library(s),
+        "art-museum-hamilton" => civic::hamilton(s),
+        "art-museum-martin" => civic::martin(s),
+        "populus" => civic::populus(s),
+        "cathedral" => civic::cathedral(s),
+        "st-johns-cathedral" => civic::st_johns(s),
+        "trinity-church" => civic::trinity(s),
+        "holy-ghost" => civic::holy_ghost(s),
+        "east-high" => civic::east_high(s),
+        "fitzsimons" => civic::fitzsimons(s),
+        "lowenstein" => civic::lowenstein(s),
+        "molly-brown-house" => civic::molly_brown(s),
+        "st-cajetan" => civic::st_cajetan(s),
+        "st-elizabeth" => civic::st_elizabeth(s),
+        "voorhies-memorial" | "greek-theater" => civic::colonnade_memorial(s),
+        "paramount" => civic::paramount(s),
+        "tivoli" => civic::tivoli(s),
+        "boulder-courthouse" => civic::boulder_courthouse(s),
+        "macky" => civic::macky(s),
+        "old-main" => civic::old_main(s),
+        "dushanbe" => civic::dushanbe(s),
+        "ncar" => civic::ncar(s),
+        "conservatory" => civic::conservatory(s),
+        "city-park-pavilion" => civic::city_park_pavilion(s),
+        "tower-of-memories" => civic::tower_of_memories(s),
+        "denver-university" => civic::ritchie_center(s),
+        "fillmore" => venues::fillmore(s),
+        "ogden" => venues::ogden(s),
+        "bluebird" => venues::bluebird(s),
+        "mayan" => venues::mayan(s),
+        "aurora-fox" => venues::aurora_fox(s),
+        "rossonian" => venues::rossonian(s),
+        "casa-bonita" => venues::casa_bonita(s),
+        "empower-field" => venues::empower_field(s),
+        "ball-arena" => venues::ball_arena(s),
+        "coors-field" => venues::coors_field(s),
+        "denver-coliseum" => venues::coliseum(s),
+        "elitch-looper" => venues::looping_coaster(s),
+        "elitch-wheel" => venues::wheel(s),
+        "elitch-tower" => venues::observation_tower(s),
+        "elitch-flyer" => venues::star_flyer(s),
+        "elitch-coaster" => venues::twister(s),
+        "elitch-carousel" => venues::carousel(s),
+        "elitch-theatre" => venues::elitch_theatre(s),
+        "lakeside-tower" => venues::tower_of_jewels(s),
+        "lakeside-cyclone" => venues::cyclone(s),
+        "golden-arch" => venues::golden_arch(s),
+        "larimer-square" => venues::larimer_square(s),
+        "mission-ballroom" => venues::mission_ballroom(s),
+        "millennium-bridge" => structures::millennium_bridge(s),
+        "highland-bridge" => structures::highland_bridge(s),
+        "refinery" => structures::refinery(s),
+        "purina" => structures::purina(s),
+        "cherokee-station" => structures::cherokee(s),
+        "stapleton-tower" => structures::stapleton_tower(s),
+        "dia-terminal" => structures::airport_terminal(s),
+        "dia-hotel" => structures::airport_hotel(s),
+        "dia-control-tower" => structures::airport_tower(s),
+        "westminster-bell-tower" => structures::bell_tower(s),
+        "riverside-water-tower" => {
+            let r = s.entry.size[0] / 2.0;
+            structures::water_tower(s, glam::Vec3::ZERO, 21.0, r, 6.0, 0xb9b4a4, "");
+        }
+        "eastlake-elevator" => structures::grain_elevator(s),
+        "longmont-sugar-mill" => structures::sugar_mill(s),
+        "coors-brewery" => structures::brewery(s),
+        "antenna-farm" => structures::antenna_farm(s),
+        "blue-bear" => art::blue_bear(s),
+        "dancers" => art::dancers(s),
+        "blue-mustang" => art::blue_mustang(s),
+        "articulated-wall" => art::articulated_wall(s),
+        "national-velvet" => art::national_velvet(s),
+        "flatirons" => rock::flatirons(s),
+        "red-rocks" => rock::red_rocks(s),
+        "castle-rock-golden" => rock::castle_rock(s),
+        "mines-m" => rock::mines_m(s),
+        id if id.starts_with("sign-") => venues::motel_sign(s),
+        id if id.starts_with("mural-") => art::mural(s),
+        _ => towers::draw(s),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_loads_with_known_finishes() {
+        let c = catalog();
+        assert_eq!(c.entries.len(), c.massing.len());
+        for e in &c.entries {
+            for (name, f) in &e.finish {
+                let known =
+                    style::surface(&f.surface).is_some() && style::glass(&f.glass).is_some();
+                assert!(known, "{}: finish {name}", e.id);
+            }
+        }
+    }
+
+    #[test]
+    fn replaces_only_footprints_of_landmarks() {
+        let at = |id: &str| entries().iter().find(|e| e.id == id).unwrap().plan();
+        assert!(replaces(at("dandf-tower")));
+        assert!(!replaces(at("dandf-tower") + DVec2::new(5000.0, 9000.0)));
+    }
+}
