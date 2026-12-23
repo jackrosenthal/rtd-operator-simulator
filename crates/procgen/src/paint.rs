@@ -51,6 +51,7 @@ pub struct GroundMaterials {
     /// Darkens or lightens the pavement by the vertex color and alpha.
     pub stain: MaterialId,
     pub sealant: MaterialId,
+    pub black: MaterialId,
     /// Asphalt laid this year.
     pub fresh: MaterialId,
     pub patch: MaterialId,
@@ -70,7 +71,7 @@ pub struct GroundMaterials {
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 14] {
+    pub fn decals(&self) -> [MaterialId; 15] {
         [
             self.fresh,
             self.patch,
@@ -80,6 +81,7 @@ impl GroundMaterials {
             self.stain,
             self.sealant,
             self.cover,
+            self.black,
             self.white,
             self.yellow,
             self.sand,
@@ -168,6 +170,7 @@ impl GroundMaterials {
             }),
             white: decal(Surface::RoadPaint, 0xdcdbd5, 0.35, 0.35),
             yellow: decal(Surface::RoadPaint, 0xd9a21b, 0.35, 0.3),
+            black: decal(Surface::RoadPaint, 0x232323, 0.35, 0.0),
             red_lane: decal(Surface::RoadPaint, 0x8a322b, 0.22, 0.0),
             green_lane: decal(Surface::RoadPaint, 0x3f8a4a, 0.22, 0.0),
             stain: up.add_material(&Material {

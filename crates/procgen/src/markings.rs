@@ -313,6 +313,43 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
     }
 }
 
+/// Whether an express lane runs just left of a freeway, past painted lines.
+fn beside_express(b: &SurfaceBuilder, ix: EdgeIx) -> bool {
+    let express = |e: &RoadEdge| e.lanes.iter().any(|l| l.kind == LaneKind::Express);
+    // Meters right of the centerline to the edges of the traffic lanes.
+    let reach = |e: &RoadEdge| {
+        let lanes = || (0..e.lanes.len()).filter(|&i| travel(e.lanes[i].kind));
+        let half = |i: usize| e.lanes[i].width / 2.0;
+        let (a, z) = (lanes().next()?, lanes().next_back()?);
+        let ends = (e.lane_offset(a) - half(a), e.lane_offset(z) + half(z));
+        Some((f64::from(ends.0), f64::from(ends.1)))
+    };
+    let e = &b.roads.edges[ix.ix()];
+    if e.class != RoadClass::Motorway || express(e) || !e.lanes.iter().all(|l| l.forward) {
+        return false;
+    }
+    let k = e.points.len() / 2;
+    let (p, q) = (xy(e.points[k - 1]), xy(e.points[k]));
+    let (p, dir) = ((p + q) / 2.0, (q - p).normalize_or_zero());
+    let Some((left, _)) = reach(e) else {
+        return false;
+    };
+    let around = b.edges_within(p - 12.0, p + 12.0);
+    around.iter().map(|o| &b.roads.edges[o.ix()]).any(|o| {
+        express(o)
+            && o.points.windows(2).any(|w| {
+                let (a, z) = (xy(w[0]), xy(w[1]));
+                let along = (z - a).normalize_or_zero();
+                let s = (p - a).dot(along);
+                let Some((_, right)) = reach(o).filter(|_| along.dot(dir) > 0.97) else {
+                    return false;
+                };
+                let gap = (p - a).perp_dot(along) + left - right;
+                (0.0..=(z - a).length()).contains(&s) && gap.abs() < 2.5
+            })
+    })
+}
+
 /// Paints the streets on one sheet.  Without `full`, only the marks that show
 /// from afar.
 pub fn paint(
@@ -335,7 +372,7 @@ pub fn paint(
         if marked {
             let drift = b.drift(ix);
             let r = Ribbon::new(g, ix, plan.origin, &drift, |_| false);
-            edge(painter, g, ix, &r, &drift, plan, full, m);
+            edge(painter, b, ix, &r, &drift, plan, full, m);
         }
     }
     if part == 0 {
@@ -383,7 +420,7 @@ fn panels(len: f64, ends: [End; 2], forward: bool) -> Vec<[f64; 2]> {
 #[allow(clippy::too_many_arguments)]
 fn edge(
     painter: &mut Painter,
-    g: &RoadGraph,
+    b: &SurfaceBuilder,
     ix: EdgeIx,
     r: &Ribbon,
     drift: &Drift,
@@ -391,6 +428,7 @@ fn edge(
     full: bool,
     m: &GroundMaterials,
 ) {
+    let g = &*b.roads;
     let e = &g.edges[ix.ix()];
     let len = r.len();
     let near = |s: f64| {
@@ -465,8 +503,10 @@ fn edge(
         }
     }
 
+    let express = beside_express(b, ix);
     for i in 0..e.lanes.len().saturating_sub(1) {
         let (style, yellow) = between(e, i);
+        let yellow = yellow && !(express && i == 0);
         let paint = if yellow { m.yellow } else { m.white };
         let mid = |s: f64| {
             let (a, b) = line(i, s);
@@ -480,6 +520,23 @@ fn edge(
                 |x| (mid(x) + o - w / 2.0, mid(x) + o + w / 2.0),
                 LIFT_LINE,
             );
+        };
+        // On concrete, a black dash lies ahead of each white one.
+        let contrast = |painter: &mut Painter, d: (f64, f64), within: (f64, f64)| {
+            let s = if e.lanes[i].forward {
+                (d.1, (d.1 + DASH).min(within.1))
+            } else {
+                ((d.0 - DASH).max(within.0), d.0)
+            };
+            if e.surface == Surface::Concrete && s.1 > s.0 {
+                painter.band(
+                    m.black,
+                    r,
+                    s,
+                    |x| (mid(x) - LINE / 2.0, mid(x) + LINE / 2.0),
+                    LIFT_LINE,
+                );
+            }
         };
         let dashes = |s: (f64, f64)| {
             let first = (s.0 / (DASH + GAP)).floor() as i64;
@@ -515,7 +572,10 @@ fn edge(
                 } else {
                     ((split, span.1), (span.0, split))
                 };
-                dashes(loose).for_each(|d| draw(painter, d, 0.0, LINE));
+                dashes(loose).for_each(|d| {
+                    draw(painter, d, 0.0, LINE);
+                    contrast(painter, d, loose);
+                });
                 if solid > 0.0 {
                     draw(painter, firm, 0.0, LINE);
                 }
@@ -592,7 +652,8 @@ fn edge(
             if e.lanes[i].kind == LaneKind::Shoulder {
                 continue;
             }
-            let yellow = r.one_way && (side < 0.0) == e.lanes[i].forward;
+            let left = (side < 0.0) == e.lanes[i].forward;
+            let yellow = r.one_way && left && !express;
             let w = e.lanes[i].width as f64 / 2.0 - 0.25;
             let w = |s: f64| w + 0.22 * drift.verge(s) / VERGE;
             painter.band(
