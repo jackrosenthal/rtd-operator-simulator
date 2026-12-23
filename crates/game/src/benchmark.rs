@@ -1,30 +1,37 @@
-//! Drives the same scenes at each graphics preset, and reports the frame times.
+//! Drives the same scenes at several qualities, and reports the frame times.
+//!
+//! The scenes run in a second process.  When one of them stops the game, e.g.,
+//! because of a limit of the graphics card, another process goes on with the
+//! next.
 
 use std::fmt::Write as _;
-use std::path::PathBuf;
-use std::time::Instant;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use jiff::civil::Date;
 use rtd_core::time::ServiceTime;
 use rtd_render::Gpu;
-use rustc_hash::FxHashMap;
+use serde::{Deserialize, Serialize};
+use wgpu::DeviceType;
 
 use crate::app::Game;
-use crate::config::Preset;
+use crate::config::{Graphics, Preset};
 use crate::data::Catalog;
 use crate::files;
 use crate::headless::WorkArgs;
 use crate::job::Job;
 use crate::log;
 use crate::sim::autopilot::Autopilot;
+use crate::ui::overlay::resident;
 use crate::weather::Choice;
 
 /// Seconds to leave out after a scene appears.
 const WARM_UP: f64 = 5.0;
 /// Seconds before giving up on a scene which does not load.
 const PATIENCE: f64 = 180.0;
-/// A preset plays smoothly when 95% of the frames take fewer milliseconds.
+/// A quality plays smoothly when 95% of the frames take fewer milliseconds.
 const SMOOTH: f32 = 1000.0 / 30.0;
 
 struct Scene {
@@ -87,6 +94,242 @@ impl Scene {
     }
 }
 
+/// What the report says about one scene at one quality.
+#[derive(Serialize, Deserialize)]
+struct Row {
+    quality: String,
+    scene: String,
+    /// Absent when the scene stopped the game.
+    result: Option<Figures>,
+}
+
+/// Times are in milliseconds, and counts are per frame.
+#[derive(Serialize, Deserialize)]
+struct Figures {
+    mean: f32,
+    within_95: f32,
+    within_99: f32,
+    worst: f32,
+    cpu: f64,
+    physics: f64,
+    draws: f64,
+    triangles: f64,
+    card_mb: f64,
+    memory_mb: f64,
+    /// Times on the graphics card.
+    passes: Vec<(String, f64)>,
+}
+
+/// Passes from one process to the next.
+#[derive(Default, Serialize, Deserialize)]
+pub struct Progress {
+    seconds: f64,
+    /// Index of the scene and quality to drive next, or now while `driving`.
+    next: usize,
+    driving: bool,
+    done: bool,
+    /// Lines on the computer.
+    about: Vec<(String, String)>,
+    /// Quality and scene of `next`.
+    now: (String, String),
+    rows: Vec<Row>,
+}
+
+impl Progress {
+    pub fn load(path: &Path) -> Result<Self> {
+        let text =
+            std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        Ok(toml::from_str(&text)?)
+    }
+
+    /// Writes the report too, so that a crash loses at most one scene.
+    fn save(&self, path: &Path) -> Result<()> {
+        let part = path.with_extension("part");
+        std::fs::write(&part, toml::to_string(self)?)?;
+        std::fs::rename(&part, path)?;
+        if !self.rows.is_empty() {
+            std::fs::write(path.with_extension("txt"), self.report()?)?;
+        }
+        Ok(())
+    }
+
+    /// The report names no person and no computer.
+    fn report(&self) -> Result<String> {
+        let mut t = String::new();
+        writeln!(t, "RTD Operator Simulator benchmark\n")?;
+        for (name, value) in &self.about {
+            writeln!(t, "{name:<13}{value}")?;
+        }
+        writeln!(t, "{:<13}{:.0} s\n", "Per scene", self.seconds)?;
+        writeln!(
+            t,
+            "{:<12}{:<24}{:>6}{:>9}{:>8}{:>8}{:>8}{:>8}{:>9}{:>7}{:>8}{:>9}{:>8}",
+            "quality",
+            "scene",
+            "fps",
+            "mean ms",
+            "95%",
+            "99%",
+            "worst",
+            "CPU ms",
+            "physics",
+            "draws",
+            "M tris",
+            "card MB",
+            "RAM MB"
+        )?;
+        let mut rows: Vec<&Row> = self.rows.iter().collect();
+        let mut qualities: Vec<&str> = Vec::new();
+        for r in &rows {
+            if !qualities.contains(&r.quality.as_str()) {
+                qualities.push(&r.quality);
+            }
+        }
+        let rank = |q: &str| qualities.iter().position(|x| *x == q);
+        rows.sort_by_key(|r| rank(&r.quality));
+        for r in rows {
+            write!(t, "{:<12}{:<24}", r.quality, r.scene)?;
+            let Some(f) = &r.result else {
+                writeln!(t, "  stopped the game; rtd-sim.log has the reason")?;
+                continue;
+            };
+            writeln!(
+                t,
+                "{:>6.0}{:>9.1}{:>8.1}{:>8.1}{:>8.1}{:>8.1}{:>9.2}{:>7.0}{:>8.2}{:>9.0}{:>8.0}",
+                1e3 / f.mean.max(0.01),
+                f.mean,
+                f.within_95,
+                f.within_99,
+                f.worst,
+                f.cpu,
+                f.physics,
+                f.draws,
+                f.triangles / 1e6,
+                f.card_mb,
+                f.memory_mb,
+            )?;
+        }
+        if self.done {
+            let smooth = |q: &&&str| {
+                let mut rows = self.rows.iter().filter(|r| r.quality == **q);
+                rows.all(|r| r.result.as_ref().is_some_and(|f| f.within_95 < SMOOTH))
+            };
+            match qualities.iter().rfind(smooth) {
+                Some(q) => writeln!(
+                    t,
+                    "\nUse {q}: 95% of the frames arrive in time for 30 per second."
+                )?,
+                None => writeln!(t, "\nNo quality holds 30 frames per second.")?,
+            }
+        } else {
+            writeln!(t, "\nThe benchmark is not finished.")?;
+        }
+        self.passes(&mut t, &qualities)?;
+        Ok(t)
+    }
+
+    fn passes(&self, t: &mut String, qualities: &[&str]) -> Result<()> {
+        let mut names: Vec<&str> = Vec::new();
+        for (name, _) in self
+            .rows
+            .iter()
+            .flat_map(|r| &r.result)
+            .flat_map(|f| &f.passes)
+        {
+            if !names.contains(&name.as_str()) {
+                names.push(name);
+            }
+        }
+        if names.is_empty() {
+            writeln!(t, "\nThe graphics card reports no times per pass.")?;
+            return Ok(());
+        }
+        for scene in &SCENES {
+            write!(t, "\n{:<24}", scene.name)?;
+            for q in qualities {
+                write!(t, "{q:>12}")?;
+            }
+            writeln!(t, "   ms on the graphics card")?;
+            let cell = |q: &str, name: Option<&str>| -> f64 {
+                let mut rows = self.rows.iter();
+                let row = rows.find(|r| r.quality == q && r.scene == scene.name);
+                let passes = row.and_then(|r| r.result.as_ref()).map(|f| &f.passes);
+                let passes = passes.into_iter().flatten();
+                passes
+                    .filter(|p| name.is_none_or(|n| n == p.0))
+                    .map(|p| p.1)
+                    .sum()
+            };
+            for name in names.iter().map(|n| Some(*n)).chain([None]) {
+                write!(t, "  {:<22}", name.unwrap_or("total"))?;
+                for q in qualities {
+                    write!(t, "{:>12.2}", cell(q, name))?;
+                }
+                writeln!(t)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Runs the scenes in other processes, and prints the report.
+pub fn supervise(seconds: f64) -> Result<()> {
+    let now = jiff::Timestamp::now().strftime("%Y-%m-%d-%H%M%S");
+    std::fs::create_dir_all(files::config_dir())?;
+    let path = files::config_dir().join(format!("benchmark-{now}.toml"));
+    let mut progress = Progress {
+        seconds,
+        ..Progress::default()
+    };
+    progress.save(&path)?;
+    loop {
+        let child = Command::new(std::env::current_exe()?)
+            .arg("--benchmark-part")
+            .arg(&path)
+            .spawn()?;
+        let limit = Duration::from_secs_f64(seconds + WARM_UP + PATIENCE + 60.0);
+        let status = watch(child, &path, limit)?;
+        progress = Progress::load(&path)?;
+        // The player can close the window.
+        if progress.done || status.success() {
+            break;
+        }
+        anyhow::ensure!(progress.driving, "the benchmark did not start");
+        let (quality, scene) = std::mem::take(&mut progress.now);
+        tracing::error!("{scene} at {quality} stopped the game: {status}");
+        progress.rows.push(Row {
+            quality,
+            scene,
+            result: None,
+        });
+        progress.next += 1;
+        progress.driving = false;
+        progress.save(&path)?;
+    }
+    std::fs::remove_file(&path)?;
+    let report = path.with_extension("txt");
+    println!("{}\nSaved {}", progress.report()?, report.display());
+    Ok(())
+}
+
+/// Waits for the end, and stops a process which makes no progress, e.g., after
+/// the graphics driver gave up.
+fn watch(mut child: Child, path: &Path, limit: Duration) -> Result<ExitStatus> {
+    let written = || std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    let mut last = (written(), Instant::now());
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        if written() != last.0 {
+            last = (written(), Instant::now());
+        } else if last.1.elapsed() > limit {
+            child.kill()?;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
 #[derive(Default)]
 struct Run {
     /// Milliseconds between frames.
@@ -96,6 +339,9 @@ struct Run {
     draws: u64,
     triangles: u64,
     bytes: u64,
+    passes: Vec<(&'static str, f64)>,
+    /// Frames with timings from the graphics card.
+    timed: u32,
 }
 
 impl Run {
@@ -109,19 +355,64 @@ impl Run {
         self.draws += u64::from(s.draws);
         self.triangles += s.triangles;
         self.bytes = self.bytes.max(s.scene_bytes);
+        let timings = renderer.timings();
+        self.timed += u32::from(!timings.is_empty());
+        for &(name, ms) in timings {
+            match self.passes.iter_mut().find(|p| p.0 == name) {
+                Some(p) => p.1 += f64::from(ms),
+                None => self.passes.push((name, f64::from(ms))),
+            }
+        }
     }
 
-    fn within(&self, share: f32) -> f32 {
-        let mut sorted = self.frames.clone();
-        sorted.sort_by(f32::total_cmp);
-        let last = sorted.len().saturating_sub(1) as f32;
-        sorted.get((share * last) as usize).copied().unwrap_or(0.0)
+    fn figures(mut self) -> Figures {
+        self.frames.sort_by(f32::total_cmp);
+        let frames = &self.frames;
+        let last = frames.len().saturating_sub(1) as f32;
+        let within = |share: f32| frames.get((share * last) as usize).copied().unwrap_or(0.0);
+        let n = frames.len().max(1) as f64;
+        let timed = f64::from(self.timed.max(1));
+        let passes = self.passes.iter();
+        Figures {
+            mean: frames.iter().sum::<f32>() / n as f32,
+            within_95: within(0.95),
+            within_99: within(0.99),
+            worst: within(1.0),
+            cpu: self.cpu / n,
+            physics: self.sim / n,
+            draws: self.draws as f64 / n,
+            triangles: self.triangles as f64 / n,
+            card_mb: self.bytes as f64 / 1e6,
+            memory_mb: resident().unwrap_or(0.0),
+            passes: passes.map(|&(p, ms)| (p.to_owned(), ms / timed)).collect(),
+        }
     }
+}
 
-    /// Milliseconds per frame.
-    fn mean(&self) -> f32 {
-        self.frames.iter().sum::<f32>() / self.frames.len().max(1) as f32
+/// The qualities to compare.  The first start on integrated graphics chooses
+/// one between Low and Medium, and Ultra would only show a slide show.
+fn qualities(gpu: &Gpu) -> Vec<(String, Graphics)> {
+    let mut all: Vec<_> = Preset::ALL
+        .iter()
+        .map(|&(preset, name)| {
+            let graphics = Graphics {
+                preset,
+                ..Graphics::default()
+            };
+            (name.to_owned(), graphics)
+        })
+        .collect();
+    let info = gpu.adapter.get_info();
+    if info.device_type != DeviceType::DiscreteGpu {
+        all.pop();
+        let mut first = Graphics::default();
+        first.tune(&info.name, DeviceType::IntegratedGpu);
+        if let Some(scale) = first.render_scale {
+            let name = format!("{:?} {:.0}%", first.preset, scale * 100.0);
+            all.insert(1, (name, first));
+        }
     }
+    all
 }
 
 enum Stage {
@@ -138,50 +429,50 @@ enum Stage {
 }
 
 pub struct Benchmark {
-    /// Seconds to measure in each scene.
-    seconds: f64,
+    path: PathBuf,
+    progress: Progress,
     stage: Stage,
-    /// Scenes, and presets within a scene, by index.
-    next: (usize, usize),
-    /// By preset and then by scene.
-    runs: FxHashMap<(usize, usize), Run>,
-    size: (u32, u32),
 }
 
 impl Benchmark {
-    pub fn new(seconds: f64) -> Self {
+    /// Goes on with the progress in the file `path`.
+    pub fn new(path: PathBuf) -> Result<Self> {
         files::protect();
-        Self {
-            seconds,
+        Ok(Self {
+            progress: Progress::load(&path)?,
+            path,
             stage: Stage::Next,
-            next: (0, 0),
-            runs: FxHashMap::default(),
-            size: (0, 0),
-        }
+        })
     }
 
-    /// Call after each frame.  Returns the report's path at the end.
-    pub fn update(
-        &mut self,
-        game: &mut Game,
-        dt: f64,
-        size: (u32, u32),
-    ) -> Result<Option<PathBuf>> {
-        self.size = size;
-        let (scene, preset) = self.next;
+    /// Call after each frame.  Returns whether all scenes are done.
+    pub fn update(&mut self, game: &mut Game, dt: f64, size: (u32, u32)) -> Result<bool> {
+        let gpu = game.gpu();
+        let qualities = qualities(&gpu);
+        let place = SCENES.get(self.progress.next / qualities.len());
         match &mut self.stage {
             Stage::Next => {
-                let Some(place) = SCENES.get(scene) else {
-                    return self.write(&game.gpu()).map(Some);
+                let Some(place) = place else {
+                    self.progress.done = true;
+                    self.progress.save(&self.path)?;
+                    return Ok(true);
                 };
                 // The schedule loads first.
                 let Some(catalog) = game.catalog() else {
                     anyhow::ensure!(!game.lacks_packs(), "the data packs are missing");
-                    return Ok(None);
+                    return Ok(false);
                 };
-                let (choice, name) = Preset::ALL[preset];
+                let (name, graphics) = &qualities[self.progress.next % qualities.len()];
                 tracing::info!("benchmark: {}, {name}", place.name);
-                game.config.graphics.preset = choice;
+                self.progress.about = about(&gpu, size);
+                self.progress.now = (name.clone(), place.name.to_owned());
+                self.progress.driving = true;
+                self.progress.save(&self.path)?;
+                game.config.graphics = Graphics {
+                    fullscreen: game.config.graphics.fullscreen,
+                    vsync: game.config.graphics.vsync,
+                    ..graphics.clone()
+                };
                 game.apply_settings();
                 game.start(place.job(&catalog)?, None, false);
                 self.stage = Stage::Loading {
@@ -192,14 +483,13 @@ impl Benchmark {
             Stage::Loading { since, jumped } => {
                 anyhow::ensure!(
                     since.elapsed().as_secs_f64() < PATIENCE && (game.busy() || game.playing()),
-                    "{} did not load",
-                    SCENES[scene].name
+                    "the scene did not load"
                 );
                 if !game.playing() {
-                    return Ok(None);
+                    return Ok(false);
                 }
-                let Some(p) = game.play_mut() else {
-                    return Ok(None);
+                let (Some(p), Some(place)) = (game.play_mut(), place) else {
+                    return Ok(false);
                 };
                 if *jumped {
                     self.stage = Stage::Driving {
@@ -207,7 +497,7 @@ impl Benchmark {
                         run: Run::default(),
                     };
                 } else {
-                    p.sim.jump(SCENES[scene].at);
+                    p.sim.jump(place.at);
                     p.sim.autopilot = Some(Box::new(Autopilot::taking_over(&p.sim)));
                     *jumped = true;
                 }
@@ -217,96 +507,37 @@ impl Benchmark {
                 if *seconds > WARM_UP {
                     run.record(game, dt);
                 }
-                if *seconds > WARM_UP + self.seconds {
-                    self.runs.insert((preset, scene), std::mem::take(run));
-                    self.next = if preset + 1 < Preset::ALL.len() {
-                        (scene, preset + 1)
-                    } else {
-                        (scene + 1, 0)
-                    };
+                if *seconds > WARM_UP + self.progress.seconds {
+                    let (quality, scene) = std::mem::take(&mut self.progress.now);
+                    self.progress.rows.push(Row {
+                        quality,
+                        scene,
+                        result: Some(std::mem::take(run).figures()),
+                    });
+                    self.progress.next += 1;
+                    self.progress.driving = false;
+                    self.progress.save(&self.path)?;
                     self.stage = Stage::Next;
                 }
             }
         }
-        Ok(None)
+        Ok(false)
     }
+}
 
-    /// The report names no person and no computer.
-    fn report(&self, gpu: &Gpu) -> Result<String> {
-        let info = gpu.adapter.get_info();
-        let mut t = String::new();
-        writeln!(t, "RTD Operator Simulator benchmark\n")?;
-        writeln!(t, "Game         {}", env!("CARGO_PKG_VERSION"))?;
-        writeln!(t, "Computer     {}", log::computer())?;
-        writeln!(t, "Graphics     {} ({:?})", info.name, info.device_type)?;
-        writeln!(t, "Driver       {} {}", info.driver, info.driver_info)?;
-        writeln!(t, "Interface    {:?}", info.backend)?;
-        writeln!(t, "Resolution   {}x{}", self.size.0, self.size.1)?;
-        writeln!(t, "Per scene    {:.0} s\n", self.seconds)?;
-        writeln!(
-            t,
-            "{:<8}{:<24}{:>6}{:>9}{:>8}{:>8}{:>8}{:>8}{:>9}{:>7}{:>8}{:>7}",
-            "preset",
-            "scene",
-            "fps",
-            "mean ms",
-            "95%",
-            "99%",
-            "worst",
-            "CPU ms",
-            "physics",
-            "draws",
-            "M tris",
-            "MB"
-        )?;
-        let mut smooth = None;
-        for (p, (_, preset)) in Preset::ALL.into_iter().enumerate() {
-            let mut all = true;
-            for (s, scene) in SCENES.iter().enumerate() {
-                let Some(run) = self.runs.get(&(p, s)) else {
-                    continue;
-                };
-                let n = run.frames.len().max(1) as f64;
-                let mean = run.mean();
-                all &= run.within(0.95) < SMOOTH;
-                writeln!(
-                    t,
-                    "{preset:<8}{:<24}{:>6.0}{mean:>9.1}{:>8.1}{:>8.1}{:>8.1}{:>8.1}{:>9.2}\
-                     {:>7.0}{:>8.2}{:>7.0}",
-                    scene.name,
-                    1e3 / mean.max(0.01),
-                    run.within(0.95),
-                    run.within(0.99),
-                    run.within(1.0),
-                    run.cpu / n,
-                    run.sim / n,
-                    run.draws as f64 / n,
-                    run.triangles as f64 / n / 1e6,
-                    run.bytes as f64 / 1e6,
-                )?;
-            }
-            if all {
-                smooth = Some(preset);
-            }
-        }
-        writeln!(
-            t,
-            "\n{}",
-            match smooth {
-                Some(p) => format!("Use {p}: 95% of the frames arrive in time for 30 per second."),
-                None => "No preset holds 30 frames per second.".into(),
-            }
-        )?;
-        Ok(t)
-    }
-
-    fn write(&self, gpu: &Gpu) -> Result<PathBuf> {
-        let text = self.report(gpu)?;
-        let now = jiff::Timestamp::now().strftime("%Y-%m-%d-%H%M%S");
-        let path = files::config_dir().join(format!("benchmark-{now}.txt"));
-        std::fs::create_dir_all(files::config_dir())?;
-        std::fs::write(&path, &text).with_context(|| format!("writing {}", path.display()))?;
-        println!("{text}\nSaved {}", path.display());
-        Ok(path)
-    }
+fn about(gpu: &Gpu, (width, height): (u32, u32)) -> Vec<(String, String)> {
+    let info = gpu.adapter.get_info();
+    [
+        ("Game", log::VERSION.to_owned()),
+        ("Computer", log::computer()),
+        (
+            "Graphics",
+            format!("{} ({:?})", info.name, info.device_type),
+        ),
+        ("Driver", format!("{} {}", info.driver, info.driver_info)),
+        ("Interface", format!("{:?}", info.backend)),
+        ("Resolution", format!("{width}x{height}")),
+    ]
+    .map(|(name, value)| (name.to_owned(), value))
+    .into()
 }

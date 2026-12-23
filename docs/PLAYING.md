@@ -32,10 +32,10 @@ The first start prepares textures, which takes up to a minute.
 
 ## Graphics
 
-The first start chooses the quality: Low for integrated graphics, and High for
-a dedicated card.  With more than one graphics card, the game uses the fastest.
-Settings > Graphics changes the quality, the card, the resolution scale, the
-frame rate limit, and full screen.
+The first start chooses the quality: Medium with a resolution scale of 60% for
+integrated graphics, and High for a dedicated card.  With more than one graphics
+card, the game uses the fastest.  Settings > Graphics changes the quality, the
+card, the resolution scale, the frame rate limit, and full screen.
 
 F9 shows the frame rate and what each frame costs.
 
@@ -45,10 +45,12 @@ F9 shows the frame rate and what each frame costs.
 ./rtd-sim --benchmark
 ```
 
-The computer drives on Colfax, downtown, and in Boulder Canyon at each quality,
-which takes about ten minutes.  Keep the window in front, and a laptop plugged
-in.  The report names the graphics card and the resolution, and recommends a
-quality.  The report includes no names of people or computers.
+The computer drives on Colfax, downtown, and in Boulder Canyon at four
+qualities, which takes about ten minutes.  Keep the window in front, and a
+laptop plugged in.  The report names the graphics card and the resolution, and
+recommends a quality.  The report includes no names of people or computers.
+
+When a scene stops the game, the window opens again with the next scene.
 
 ## Controls
 
@@ -135,9 +137,32 @@ Wheels differ too much for defaults, so assign the parts once:
 Pedals on a separate plug work when the device has a button and two axes.
 The game sends no force feedback.
 
+## Troubleshooting
+
+| Problem | What to try |
+| --- | --- |
+| "No Vulkan driver" in the terminal, or "the processor draws, slowly" on the first screen | Install the driver from [Prerequisites](#prerequisites), and restart the computer |
+| The window stays black, flickers, or has the wrong size on Wayland | `WAYLAND_DISPLAY= ./rtd-sim` uses X11, which needs `xorg-xwayland` |
+| The wrong graphics card | Settings > Graphics, or `DRI_PRIME=1 ./rtd-sim` |
+| Text and buttons are too small or too large | "Text size" in Settings |
+| Low frame rate | A lower quality, or a resolution scale of 70% |
+| No sound | Add `pipewire-alsa` or `pulseaudio-alsa` |
+| Settings which stop the game from starting | Rename `~/.config/rtd-sim` |
+
+## Known problems
+
+- Low drops the street names and some shop signs.
+- Boulder Canyon in snow can stop the game on a card with small limits, which
+  the benchmark reports.
+- At some junctions, cars block each other, and a trip runs late.
+- Some bus stops and poles stand in the wrong place, and the ground has a few
+  holes.
+- Trains have fewer rules and duties than buses.
+
 ## Reporting a problem
 
-Send these files from `~/.config/rtd-sim`:
+Send the `VERSION` file beside the game, and these files from
+`~/.config/rtd-sim`:
 
 - `rtd-sim.log` describes the last run: the computer, the settings, the frame
   rate every 30 seconds, and any crash.  `rtd-sim.old.log` is from the run

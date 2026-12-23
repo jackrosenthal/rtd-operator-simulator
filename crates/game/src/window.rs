@@ -47,7 +47,7 @@ struct App {
     open: Option<Open>,
     failure: Option<anyhow::Error>,
     /// Seconds per scene.
-    benchmark: Option<f64>,
+    benchmark: Option<PathBuf>,
 }
 
 const NO_VULKAN: &str = "No Vulkan driver was found.  Install the driver of the graphics card, \
@@ -57,9 +57,9 @@ and start the game again:
   Fedora         mesa-vulkan-drivers for AMD and Intel, akmod-nvidia for NVIDIA
 `vulkaninfo --summary` lists the drivers in use.";
 
-/// Runs the game, or the benchmark with so many seconds per scene, until the
+/// Runs the game, or the benchmark with its progress in a file, until the
 /// player quits.
-pub fn run(config: Config, dir: PathBuf, benchmark: Option<f64>) -> Result<()> {
+pub fn run(config: Config, dir: PathBuf, benchmark: Option<PathBuf>) -> Result<()> {
     let events = EventLoop::new().context("opening a connection to the display")?;
     let mut app = App {
         config: Some(config),
@@ -75,7 +75,7 @@ pub fn run(config: Config, dir: PathBuf, benchmark: Option<f64>) -> Result<()> {
 impl App {
     fn open(&mut self, events: &ActiveEventLoop) -> Result<Open> {
         let mut config = self.config.take().unwrap_or_default();
-        let benchmark = self.benchmark.map(Benchmark::new);
+        let benchmark = self.benchmark.take().map(Benchmark::new).transpose()?;
         if benchmark.is_some() {
             config.graphics.fullscreen = true;
             config.graphics.vsync = false;
@@ -99,8 +99,7 @@ impl App {
             }
         })?;
         let info = gpu.adapter.get_info();
-        let dedicated = info.device_type == DeviceType::DiscreteGpu;
-        config.graphics.tune(&info.name, dedicated);
+        config.graphics.tune(&info.name, info.device_type);
         let size = window.inner_size();
         let target = WindowTarget::new(&gpu, surface, size.width, size.height, vsync)?;
         let mut game = Game::new(gpu, config, self.dir.clone());
@@ -185,8 +184,7 @@ impl Open {
         self.hold_pointer();
         if let Some(b) = &mut self.benchmark {
             let size = self.window.inner_size();
-            let done = b.update(&mut self.game, dt, (size.width, size.height))?;
-            self.game.quit |= done.is_some();
+            self.game.quit |= b.update(&mut self.game, dt, (size.width, size.height))?;
         }
         Ok(())
     }

@@ -270,7 +270,11 @@ fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
         });
     }
     theme::field(ui, "Quality", |ui| {
+        let before = g.preset;
         theme::segmented(ui, &mut g.preset, Preset::ALL);
+        if g.preset != before {
+            g.render_scale = None;
+        }
     });
     theme::field(ui, "Resolution scale", |ui| {
         let mut auto = g.render_scale.is_none();

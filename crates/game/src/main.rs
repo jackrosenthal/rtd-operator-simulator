@@ -32,7 +32,7 @@ use view::camera::Mode;
 
 /// Drive the buses and trains of the Regional Transportation District.
 #[derive(Parser)]
-#[command(version)]
+#[command(version = log::VERSION)]
 struct Cli {
     /// Render one picture to a PNG file, and exit.
     #[arg(long, value_name = "PNG")]
@@ -58,13 +58,16 @@ struct Cli {
     /// Print every message.
     #[arg(long)]
     verbose: bool,
-    /// Drive three scenes at every graphics quality, and write a report of the
-    /// frame times.  Takes about ten minutes.
+    /// Drive three scenes at several graphics qualities, and write a report of
+    /// the frame times.  Takes about ten minutes.
     #[arg(long)]
     benchmark: bool,
     /// Seconds to measure per scene.
     #[arg(long, default_value_t = 40.0, hide = true)]
     benchmark_seconds: f64,
+    /// Go on with a benchmark.
+    #[arg(long, value_name = "FILE", hide = true)]
+    benchmark_part: Option<PathBuf>,
     #[command(flatten)]
     work: WorkArgs,
     #[arg(long, value_enum, default_value = "seat")]
@@ -88,7 +91,16 @@ fn size(text: &str) -> Result<(u32, u32), String> {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    log::start(cli.screenshot.is_none() && cli.strip.is_none() && !cli.autopilot);
+    log::start(if cli.benchmark_part.is_some() {
+        log::Copy::Same
+    } else if cli.screenshot.is_none() && cli.strip.is_none() && !cli.autopilot {
+        log::Copy::New
+    } else {
+        log::Copy::Off
+    });
+    if cli.benchmark {
+        return benchmark::supervise(cli.benchmark_seconds);
+    }
     let config = config::Config::load();
     let dir = data::dir();
     if let (Some(path), Some(screen)) = (&cli.screenshot, &cli.screen) {
@@ -123,8 +135,7 @@ fn main() -> Result<()> {
     }
     limit_threads();
     tracing::info!(graphics = ?config.graphics, "starting");
-    let benchmark = cli.benchmark.then_some(cli.benchmark_seconds);
-    window::run(config, dir, benchmark).inspect_err(|e| tracing::error!("stopped: {e:#}"))
+    window::run(config, dir, cli.benchmark_part).inspect_err(|e| tracing::error!("stopped: {e:#}"))
 }
 
 /// Leaves half of the processor to the graphics, which share the power budget

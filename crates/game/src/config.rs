@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use wgpu::DeviceType;
 
 use crate::files;
 use crate::input::Bindings;
@@ -83,15 +84,21 @@ impl Graphics {
     /// Chooses the preset on the first start with an adapter.  Shared memory
     /// and power leave integrated graphics about a tenth of the speed of a
     /// dedicated card.
-    pub fn tune(&mut self, adapter: &str, dedicated: bool) {
+    pub fn tune(&mut self, adapter: &str, kind: DeviceType) {
         if self.tuned_for == adapter {
             return;
         }
         self.tuned_for = adapter.to_owned();
-        (self.preset, self.frame_limit, self.view_distance) = if dedicated {
-            (Preset::High, 0, 2000.0)
+        (self.preset, self.render_scale, self.frame_limit) = match kind {
+            DeviceType::DiscreteGpu => (Preset::High, None, 0),
+            // Fewer pixels cost less than the street names, which Low drops.
+            DeviceType::IntegratedGpu => (Preset::Medium, Some(0.6), 60),
+            _ => (Preset::Low, None, 60),
+        };
+        self.view_distance = if kind == DeviceType::DiscreteGpu {
+            2000.0
         } else {
-            (Preset::Low, 60, 1200.0)
+            1200.0
         };
         tracing::info!("chose {:?} graphics for {adapter}", self.preset);
     }

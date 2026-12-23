@@ -13,6 +13,21 @@ use tracing_subscriber::{EnvFilter, Layer, fmt};
 
 use crate::files;
 
+/// With the commit in packages.
+pub const VERSION: &str = match option_env!("RTD_SIM_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
+/// Which file gets a copy of the log.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Copy {
+    Off,
+    New,
+    /// The file of the process which started this one.
+    Same,
+}
+
 fn filter(fallback: &str) -> EnvFilter {
     EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(fallback))
 }
@@ -21,22 +36,24 @@ pub fn path() -> PathBuf {
     files::config_dir().join("rtd-sim.log")
 }
 
-/// Starts a new file, and keeps the last one as `rtd-sim.old.log`.
-fn create() -> anyhow::Result<File> {
+/// A new file keeps the last one as `rtd-sim.old.log`.
+fn create(new: bool) -> anyhow::Result<File> {
     let path = path();
     fs::create_dir_all(files::config_dir())?;
-    if path.exists() {
+    if new && path.exists() {
         fs::rename(&path, path.with_extension("old.log"))?;
     }
-    File::create(&path).with_context(|| format!("writing {}", path.display()))
+    let mut options = File::options();
+    let file = options.create(true).append(true).open(&path);
+    file.with_context(|| format!("writing {}", path.display()))
 }
 
-/// `to_file` also records crashes, and what the computer is.
-pub fn start(to_file: bool) {
+/// A copy also records crashes, and what the computer is.
+pub fn start(copy: Copy) {
     let console = fmt::layer()
         .with_writer(std::io::stderr)
         .with_filter(filter("warn,rtd_sim=info"));
-    let file = to_file.then(create);
+    let file = (copy != Copy::Off).then(|| create(copy == Copy::New));
     let (file, failure) = match file {
         Some(Ok(f)) => (Some(f), None),
         Some(Err(e)) => (None, Some(e)),
@@ -57,11 +74,7 @@ pub fn start(to_file: bool) {
         tracing::warn!("no log file: {e:#}");
     }
     if logging {
-        tracing::info!(
-            "RTD Operator Simulator {} on {}",
-            env!("CARGO_PKG_VERSION"),
-            computer()
-        );
+        tracing::info!("RTD Operator Simulator {VERSION} on {}", computer());
         let show = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             tracing::error!("crashed: {info}\n{}", Backtrace::force_capture());

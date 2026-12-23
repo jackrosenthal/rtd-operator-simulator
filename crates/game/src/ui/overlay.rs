@@ -98,6 +98,10 @@ impl Overlay {
             ),
             format!("GPU memory {:.0} MB", s.scene_bytes as f64 / 1e6),
         ];
+        let card: f32 = view.renderer.timings().iter().map(|t| t.1).sum();
+        if card > 0.0 {
+            lines.push(format!("GPU {card:.1} ms"));
+        }
         if let Some(mb) = resident() {
             lines.push(format!("Memory {mb:.0} MB"));
         }
@@ -130,7 +134,7 @@ impl Overlay {
 }
 
 /// Megabytes of memory in use.
-fn resident() -> Option<f64> {
+pub fn resident() -> Option<f64> {
     let pid = sysinfo::get_current_pid().ok()?;
     let mut system = sysinfo::System::new().ok()?;
     system.refresh_processes_specifics(
