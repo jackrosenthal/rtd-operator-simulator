@@ -46,7 +46,7 @@ impl Timer {
 
 /// Loads `name` from the cache, or builds and stores it.  `key` identifies the
 /// inputs.
-fn cached<T: Serialize + DeserializeOwned>(
+pub fn cached<T: Serialize + DeserializeOwned>(
     data: &Path,
     name: &str,
     key: &str,
@@ -69,7 +69,7 @@ fn cached<T: Serialize + DeserializeOwned>(
     Ok(v)
 }
 
-fn fingerprint(p: &Path) -> Result<String> {
+pub fn fingerprint(p: &Path) -> Result<String> {
     let m = fs::metadata(p)
         .with_context(|| format!("{} is missing; run `rtd-data fetch`", p.display()))?;
     let t = m.modified()?.duration_since(std::time::UNIX_EPOCH)?;

@@ -152,6 +152,26 @@ Every source must allow redistribution of derived works; record the license and
 attribution in `assets/CREDITS.md`.  RTD replaces the GTFS feed several times a
 year, so nothing may depend on a particular route or trip being present.
 
+## Imagery
+
+`rtd-data imagery` draws the packed map over aerial photos, north up, e.g.:
+
+```sh
+rtd-data imagery --at 39.7401,-104.9854 --size 160 --source drapp --overlay lanes,stops
+rtd-data imagery --route 15 --strips --km 2 4 --source naip --out colfax.png
+```
+
+`--route` writes numbered sheets, and `--strips` lays the route flat, left to
+right.  `--bare` adds the photo without the map.  `--align` measures how far
+the sources lie from DRCOG's pavement outlines and from each other.  DRAPP and
+NAIP agree with the map within 0.5 m.  Esri lies about 0.9 m west and 1.2 m
+north, more between towers and at the airport, so the tool measures the offset
+every 300 m, and corrects for the offset.
+
+In code, `imagery::source::Source::read` returns a `Photo` which covers a box
+in world meters, and `Photo::sample` gives red, green, blue, and infrared.
+`imagery::project` has the state plane and UTM projections.
+
 ## People
 
 `rtd-data people` packs the avatars and motion of Microsoft's Rocketbox library

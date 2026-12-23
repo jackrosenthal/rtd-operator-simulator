@@ -12,12 +12,14 @@ mod folds;
 mod geom;
 mod ground;
 mod gtfs;
+mod imagery;
 mod inspect;
 mod layers;
 mod matching;
 mod observations;
 mod osm;
 mod paths;
+mod pavement;
 mod people;
 mod rails;
 mod ridership;
@@ -87,6 +89,8 @@ enum Command {
         #[command(flatten)]
         build: BuildArgs,
     },
+    /// Draw the packed map over aerial imagery.
+    Imagery(imagery::Imagery),
     /// Look inside the packs.
     #[command(subcommand)]
     Inspect(inspect::Inspect),
@@ -123,6 +127,7 @@ fn main() -> Result<()> {
         }
         Command::People { keep } => people::build(&data, keep),
         Command::Voice => voice::build(&data),
+        Command::Imagery(i) => imagery::run(&data, &i),
         Command::Inspect(i) => inspect::run(&data, i),
         Command::Observations(o) => observations::run(o),
     }

@@ -214,7 +214,7 @@ fn latlon(p: [f32; 3]) -> String {
     format!("{lat:.6},{lon:.6} z={:.1}", p[2])
 }
 
-fn center(net: &Network, at: &str) -> Result<DVec2> {
+pub fn center(net: &Network, at: &str) -> Result<DVec2> {
     if let Some((lat, lon)) = at.split_once(',') {
         return Ok(geo::project(lat.trim().parse()?, lon.trim().parse()?));
     }

@@ -12,7 +12,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tracing::{info, warn};
 
-use crate::{canopy, textures};
+use crate::{canopy, pavement, textures};
 
 const USER_AGENT: &str = "asset-fetch/1.0";
 const USGS: &str = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation";
@@ -105,13 +105,15 @@ struct Manifest {
 pub fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .user_agent(USER_AGENT)
+        .max_idle_connections(64)
+        .max_idle_connections_per_host(64)
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_response(Some(Duration::from_secs(120)))
         .build()
         .into()
 }
 
-fn retry<T>(what: &str, mut f: impl FnMut() -> Result<T>) -> Result<T> {
+pub fn retry<T>(what: &str, mut f: impl FnMut() -> Result<T>) -> Result<T> {
     for wait in [2, 5, 15, 30] {
         match f() {
             Ok(v) => return Ok(v),
@@ -309,6 +311,7 @@ pub fn fetch(data: &Path, refresh: bool) -> Result<()> {
         ),
     ];
     files.push((canopy::url(), dir.join(canopy::FILE)));
+    files.push((pavement::URL.to_owned(), dir.join(pavement::FILE)));
     for (res, tiles) in [("13", &DEM_FINE[..]), ("1", &DEM_COARSE[..])] {
         files.extend(tiles.iter().map(|t| {
             let name = format!("USGS_{res}_{t}.tif");
