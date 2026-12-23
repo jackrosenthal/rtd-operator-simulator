@@ -247,25 +247,32 @@ impl Progress {
             return Ok(());
         }
         for scene in &SCENES {
+            let figures = |q: &str| {
+                let mut rows = self.rows.iter();
+                let row = rows.find(|r| r.quality == q && r.scene == scene.name)?;
+                row.result.as_ref()
+            };
+            if qualities.iter().all(|q| figures(q).is_none()) {
+                continue;
+            }
             write!(t, "\n{:<24}", scene.name)?;
             for q in qualities {
                 write!(t, "{q:>12}")?;
             }
             writeln!(t, "   ms on the graphics card")?;
-            let cell = |q: &str, name: Option<&str>| -> f64 {
-                let mut rows = self.rows.iter();
-                let row = rows.find(|r| r.quality == q && r.scene == scene.name);
-                let passes = row.and_then(|r| r.result.as_ref()).map(|f| &f.passes);
-                let passes = passes.into_iter().flatten();
-                passes
-                    .filter(|p| name.is_none_or(|n| n == p.0))
-                    .map(|p| p.1)
-                    .sum()
-            };
             for name in names.iter().map(|n| Some(*n)).chain([None]) {
                 write!(t, "  {:<22}", name.unwrap_or("total"))?;
                 for q in qualities {
-                    write!(t, "{:>12.2}", cell(q, name))?;
+                    let passes = figures(q).into_iter().flat_map(|f| &f.passes);
+                    let ms: Vec<f64> = passes
+                        .filter(|p| name.is_none_or(|n| n == p.0))
+                        .map(|p| p.1)
+                        .collect();
+                    if ms.is_empty() {
+                        write!(t, "{:>12}", "-")?;
+                    } else {
+                        write!(t, "{:>12.2}", ms.iter().sum::<f64>())?;
+                    }
                 }
                 writeln!(t)?;
             }
@@ -435,6 +442,7 @@ enum Stage {
 pub struct Benchmark {
     path: PathBuf,
     progress: Progress,
+    qualities: Vec<(String, Graphics)>,
     stage: Stage,
 }
 
@@ -445,6 +453,7 @@ impl Benchmark {
         Ok(Self {
             progress: Progress::load(&path)?,
             path,
+            qualities: Vec::new(),
             stage: Stage::Next,
         })
     }
@@ -452,7 +461,10 @@ impl Benchmark {
     /// Call after each frame.  Returns whether all scenes are done.
     pub fn update(&mut self, game: &mut Game, dt: f64, size: (u32, u32)) -> Result<bool> {
         let gpu = game.gpu();
-        let qualities = qualities(&gpu);
+        if self.qualities.is_empty() {
+            self.qualities = qualities(&gpu);
+        }
+        let qualities = &self.qualities;
         let place = SCENES.get(self.progress.next / qualities.len());
         match &mut self.stage {
             Stage::Next => {

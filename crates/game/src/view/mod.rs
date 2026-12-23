@@ -195,6 +195,21 @@ impl View {
         self.tiles.waiting() > 0 || self.renderer.uploader().pending() > 0
     }
 
+    /// Works on the first frame behind a loading screen, and returns whether
+    /// everything is there.
+    pub fn prepare(&mut self, sim: &Sim, tiles: Vec<TileEvent>) -> bool {
+        self.load(sim, 0.02, tiles);
+        let began = std::time::Instant::now();
+        while self.tiles.waiting() > 0 && began.elapsed().as_millis() < 10 {
+            self.load(sim, 0.0, Vec::new());
+        }
+        self.own(sim);
+        // No drawing takes the meshes to the graphics card meanwhile.
+        self.renderer.flush_uploads();
+        let modeled = matches!(self.own, Some(Own::Modeled(_)));
+        !self.loading() && (modeled || !shop::modeled(&sim.spec))
+    }
+
     /// Takes streamed tiles, and adds what the worker threads finished.
     pub fn load(&mut self, sim: &Sim, dt: f32, tiles: Vec<TileEvent>) {
         self.set_sky(sim);

@@ -289,17 +289,17 @@ fn key_label(k: KeyCode) -> String {
         KeyCode::ShiftRight => "Right Shift",
         KeyCode::AltLeft => "Left Alt",
         KeyCode::Escape => "Esc",
-        KeyCode::Comma => ",",
-        KeyCode::Period => ".",
-        KeyCode::Slash => "/",
-        KeyCode::Semicolon => ";",
-        KeyCode::Quote => "'",
+        KeyCode::Comma => "Comma",
+        KeyCode::Period => "Period",
+        KeyCode::Slash => "Slash",
+        KeyCode::Semicolon => "Semicolon",
+        KeyCode::Quote => "Quote",
         KeyCode::BracketLeft => "[",
         KeyCode::BracketRight => "]",
         KeyCode::Backslash => "\\",
         KeyCode::Minus => "-",
         KeyCode::Equal => "=",
-        KeyCode::Backquote => "`",
+        KeyCode::Backquote => "Backquote",
         _ => name
             .strip_prefix("Key")
             .or_else(|| name.strip_prefix("Digit"))

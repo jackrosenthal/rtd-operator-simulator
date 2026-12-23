@@ -344,8 +344,7 @@ impl Game {
         }
         let Some(p) = &mut self.play else { return };
         let events = p.sim.stream(None, self.config.graphics.view_distance);
-        self.view.load(&p.sim, 0.02, events);
-        let ready = p.sim.settled() && self.view.tiles.waiting() == 0;
+        let ready = self.view.prepare(&p.sim, events) && p.sim.settled();
         if ready || l.since.elapsed().as_secs() > 60 {
             self.sounds.set_paused(false);
             self.view.rig.center();
