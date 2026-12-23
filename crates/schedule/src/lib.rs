@@ -21,9 +21,13 @@ pub mod curated;
 mod day;
 mod fleet;
 mod motion;
+mod observed;
+mod punctuality;
 mod rail;
 mod search;
 mod seeded;
+#[cfg(test)]
+mod tests;
 mod timeline;
 mod work;
 
@@ -43,6 +47,7 @@ pub use curated::{Confidence, Curated, GarageIx, SpecIx};
 pub use day::{Call, Day, Vehicle, VehicleIx};
 pub use fleet::Equipment;
 pub use motion::{Leg, LegKind, Placement, along};
+pub use punctuality::Delay;
 pub use rail::SpeedZone;
 pub use search::{TripHit, TripQuery};
 pub use timeline::Timeline;

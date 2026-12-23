@@ -1,12 +1,25 @@
 use jiff::civil::{Date, Weekday};
 use rtd_core::network::{Network, Service, ServiceIx};
+use serde::Deserialize;
 
 /// Schedule a date follows.  A holiday usually follows the Sunday schedule.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum DayType {
     Weekday,
     Saturday,
     Sunday,
+}
+
+impl DayType {
+    /// The schedule a service belongs to, whichever dates the service runs on.
+    pub fn of(service: &Service) -> Self {
+        match service.weekdays {
+            [.., false, false] => Self::Weekday,
+            [.., true, false] => Self::Saturday,
+            _ => Self::Sunday,
+        }
+    }
 }
 
 pub fn ymd(date: Date) -> u32 {

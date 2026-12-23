@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use jiff::civil::date;
+use rtd_core::assets;
 use rtd_core::network::*;
 use rtd_core::time::ServiceTime;
 use rtd_schedule::{Curated, DayType, LegKind, Schedule, calendar};
@@ -24,6 +25,10 @@ fn service(id: &str, weekdays: [u8; 7], start_date: u32, end_date: u32) -> Servi
 /// One route between two stops 6 km apart, with a timepoint halfway.  Trips
 /// alternate directions, and take 10 minutes, with a minute at the middle stop.
 fn schedule(trips: &[(ServiceIx, usize, ServiceTime)]) -> Arc<Schedule> {
+    schedule_with(trips, Curated::default())
+}
+
+fn schedule_with(trips: &[(ServiceIx, usize, ServiceTime)], curated: Curated) -> Arc<Schedule> {
     let weekday = [1, 1, 1, 1, 1, 0, 0];
     let mut net = Network {
         services: vec![
@@ -97,7 +102,7 @@ fn schedule(trips: &[(ServiceIx, usize, ServiceTime)]) -> Arc<Schedule> {
         }
         net.blocks[block].trips.push(TripIx(i as u32));
     }
-    Schedule::new(net, Curated::default())
+    Schedule::new(net, curated)
 }
 
 #[test]
@@ -227,4 +232,45 @@ fn long_blocks_divide_into_legal_work() {
             .windows(2)
             .all(|w| w[0].trips.end == w[1].trips.start)
     );
+}
+
+#[test]
+fn a_vehicle_works_one_block_at_a_time() {
+    let trips: Vec<_> = (0..90)
+        .map(|i| {
+            // The last trips end after the next date's first trips begin.
+            let hour = [3, 12, 27][i % 3];
+            (WK, i, ServiceTime::hms(hour, i as i32 % 20, 0))
+        })
+        .collect();
+    let s = schedule_with(&trips, Curated::load().unwrap());
+    let fleet: toml::Table = assets::load("service/fleet_garages.toml").unwrap();
+    let parked: Vec<u32> = ["idle", "retired"]
+        .iter()
+        .flat_map(|k| fleet[*k].as_array().unwrap())
+        .flat_map(|row| row["numbers"].as_array().unwrap())
+        .flat_map(|range| {
+            let range = range.as_str().unwrap();
+            let (a, b) = range.split_once('-').unwrap_or((range, range));
+            a.parse::<u32>().unwrap()..=b.parse().unwrap()
+        })
+        .collect();
+    // Each day also holds the last returns of the date before.
+    for d in [date(2026, 12, 16), date(2026, 12, 17), date(2027, 1, 1)] {
+        let day = s.day(d);
+        let mut work: Vec<_> = day
+            .vehicles
+            .iter()
+            .flat_map(|v| {
+                let number = v.equipment.fleet_numbers.iter();
+                number.map(|&n| (n, v.pull_out(), v.pull_in()))
+            })
+            .collect();
+        work.sort();
+        assert!(work.len() > 90, "{d}: {} vehicles", work.len());
+        assert!(work.iter().all(|w| !parked.contains(&w.0)));
+        for w in work.windows(2) {
+            assert!(w[0].0 != w[1].0 || w[0].2 <= w[1].1, "{d}: {w:?}");
+        }
+    }
 }

@@ -8,6 +8,8 @@ use rtd_core::{assets, geo};
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
+use crate::observed::Observed;
+use crate::punctuality::Punctuality;
 use crate::seeded;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -72,10 +74,12 @@ pub struct SpeedLimit {
     pub confidence: Confidence,
 }
 
-/// Usual cars per train, least first.
 #[derive(Clone, Debug)]
 pub struct Line {
+    /// Usual cars per train, least first.
     pub cars: Vec<u8>,
+    /// Longest train.
+    pub max: u8,
     pub confidence: Confidence,
 }
 
@@ -137,6 +141,8 @@ pub struct Curated {
     pub rail_speeds: Vec<SpeedLimit>,
     /// Fleet numbers kept at a garage.
     pub(crate) rosters: FxHashMap<(GarageIx, SpecIx), Vec<u32>>,
+    pub(crate) observed: Observed,
+    pub(crate) punctuality: Punctuality,
 }
 
 #[derive(Deserialize)]
@@ -210,6 +216,7 @@ struct CarsRow {
     usual: Vec<u8>,
     #[serde(default)]
     usual_confidence: Confidence,
+    max: u8,
 }
 
 #[derive(Deserialize)]
@@ -317,6 +324,22 @@ impl Curated {
         if assets::exists("service/fleet_garages.toml") {
             out.read_rosters(assets::load("service/fleet_garages.toml")?, &counts);
         }
+        let mut observed = Observed::default();
+        if assets::exists("service/block_garages.toml") {
+            let file = assets::load("service/block_garages.toml")?;
+            observed.read_garages(file, |id| out.garage(id));
+        }
+        if assets::exists("service/observed_fleet.toml") {
+            let file = assets::load("service/observed_fleet.toml")?;
+            observed.read_fleet(file, |id| out.spec(id));
+        }
+        if assets::exists("service/train_lengths.toml") {
+            observed.read_trains(assets::load("service/train_lengths.toml")?);
+        }
+        out.observed = observed;
+        if assets::exists("service/punctuality.toml") {
+            out.punctuality = Punctuality::new(assets::load("service/punctuality.toml")?);
+        }
         Ok(out)
     }
 
@@ -334,6 +357,7 @@ impl Curated {
         for l in file.line {
             let line = Line {
                 cars: l.cars.usual,
+                max: l.cars.max,
                 confidence: l.cars.usual_confidence,
             };
             self.lines.insert(l.id, line);
@@ -439,17 +463,28 @@ impl Curated {
             .collect()
     }
 
-    /// Garage of a bus block's most frequent assigned route, or the yard
-    /// nearest to a train block's first stop.  Decided over the whole block, so
-    /// every day type agrees.
+    /// A bus block's usual garage, else one of the garages of the block's most
+    /// frequent route, or the yard nearest to a train block's first stop.
     pub(crate) fn garage_for(&self, net: &Network, block: BlockIx) -> Option<GarageIx> {
         let trips = &net.blocks[block.ix()].trips;
         let first = &net.patterns[net.trips[trips[0].ix()].pattern.ix()];
         let mode = net.routes[first.route.ix()].mode;
         if mode == Mode::Bus {
-            return Self::block_routes(net, trips)
-                .into_iter()
-                .find_map(|(r, _)| self.routes.get(&r.id)?.garage);
+            let key = self.observed.key(net, block);
+            return self.observed.block_garage(&key).or_else(|| {
+                let routes = Self::block_routes(net, trips);
+                let seed = seeded::hash(&net.blocks[block.ix()].label);
+                routes
+                    .iter()
+                    .find_map(|(r, _)| {
+                        seeded::weighted(seed, self.observed.route_garages(r, key.day)?)
+                    })
+                    .or_else(|| {
+                        routes
+                            .iter()
+                            .find_map(|(r, _)| self.routes.get(&r.id)?.garage)
+                    })
+            });
         }
         let at = net.stops[first.stops[0].stop.ix()].pos;
         let away =

@@ -1,6 +1,8 @@
 //! Chooses equipment for blocks.  RTD publishes no assignments, so the choices
 //! are plausible, and repeat for a given date.
 
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use rtd_core::network::*;
 use rtd_core::vehicle::VehicleClass;
@@ -8,12 +10,17 @@ use rustc_hash::FxHashMap;
 
 use crate::curated::{Confidence, Curated, GarageIx, SpecIx, fleet_numbers};
 use crate::day::Vehicle;
-use crate::{Schedule, calendar, seeded};
+use crate::observed::{Band, Shares};
+use crate::{DayType, Schedule, calendar, seeded};
 
 /// Share of blocks that get an alternate vehicle type.
 const ALTERNATE_PERCENT: u64 = 12;
 /// Seconds in the garage before a vehicle leaves again.
 const TURNAROUND: i32 = 2700;
+/// Every pull-out and pull-in of a service date falls between these times, with
+/// some minutes to spare.
+const FIRST_OUT: i32 = 5400;
+const LAST_IN: i32 = 28 * 3600 + 900;
 
 /// A generated assignment, never a record of what RTD ran.
 #[derive(Clone, Debug, Default)]
@@ -30,31 +37,37 @@ pub(crate) fn assign(schedule: &Schedule, date: Date, vehicles: &mut [Vehicle]) 
     let curated = &schedule.curated;
     let mut order: Vec<usize> = (0..vehicles.len()).collect();
     order.sort_by_key(|&i| (vehicles[i].pull_out(), i));
+    let length = calendar::service_day_length;
+    let before = date.yesterday().map_or(86_400, length);
     let mut lot = Lot {
         curated,
         day: calendar::ymd(date),
-        parity: date.day_of_year() as u64 % 2,
+        parity: (date - Date::ZERO).get_days().unsigned_abs() % 2,
+        late: length(date) + FIRST_OUT - TURNAROUND,
+        early: LAST_IN + TURNAROUND - before,
         pools: FxHashMap::default(),
         back: FxHashMap::default(),
     };
     for i in order {
         let v = &mut vehicles[i];
-        let (choices, confidence) = choose_specs(&schedule.net, curated, v);
-        let cars = cars(schedule, v);
-        for &spec in &choices {
-            let numbers = lot.take(v, spec, cars);
-            if !numbers.is_empty() {
-                v.equipment = Equipment {
-                    spec: Some(spec),
-                    fleet_numbers: numbers,
-                    confidence,
-                };
-                break;
-            }
-        }
-        if v.equipment.spec.is_none() {
-            v.equipment.spec = choices.first().copied();
-        }
+        let (choices, confidence) = choose_specs(&schedule.net, curated, v, lot.day);
+        let cars = cars(schedule, v, lot.day);
+        // Another type at the block's garage comes before another garage's bus.
+        let taken = [v.garage, None].into_iter().find_map(|garage| {
+            choices.iter().find_map(|&spec| {
+                let numbers = lot.take(v, garage, spec, cars);
+                (!numbers.is_empty()).then_some((spec, numbers))
+            })
+        });
+        let (spec, fleet_numbers) = match taken {
+            Some((spec, numbers)) => (Some(spec), numbers),
+            None => (choices.first().copied(), Vec::new()),
+        };
+        v.equipment = Equipment {
+            spec,
+            fleet_numbers,
+            confidence,
+        };
     }
 }
 
@@ -62,7 +75,11 @@ pub(crate) fn assign(schedule: &Schedule, date: Date, vehicles: &mut [Vehicle]) 
 struct Lot<'a> {
     curated: &'a Curated,
     day: u32,
-    parity: u64,
+    parity: u32,
+    /// A return after `late` may meet the next date's first pull-outs, and a
+    /// pull-out before `early` the previous date's last returns.
+    late: i32,
+    early: i32,
     /// Fleet numbers in the date's order of use.
     pools: FxHashMap<(Option<GarageIx>, SpecIx), Vec<u32>>,
     /// When each fleet number is back in the garage.
@@ -70,13 +87,19 @@ struct Lot<'a> {
 }
 
 impl Lot<'_> {
-    /// One number per car, preferring the block's garage.
-    fn take(&mut self, v: &Vehicle, spec: SpecIx, cars: usize) -> Vec<u32> {
+    /// One number per car, from one garage or from any.  Fewer or no numbers
+    /// when too few vehicles are free.
+    fn take(
+        &mut self,
+        v: &Vehicle,
+        garage: Option<GarageIx>,
+        spec: SpecIx,
+        cars: usize,
+    ) -> Vec<u32> {
         let (out, home) = (v.pull_out().0 - v.shift, v.pull_in().0 - v.shift);
-        // Vehicles out overnight use even-hashed and odd-hashed numbers on
-        // alternate dates, so tonight's last buses never share a number with
-        // tomorrow's first buses.
-        let overnight = home > 86_400 - TURNAROUND || out < 5 * 3600;
+        // Vehicles out overnight use one half of the fleet on even dates, and
+        // the other half on odd dates.
+        let overnight = home > self.late || out < self.early;
         let class = self.curated.specs[spec.0 as usize].class;
         // Commuter cars run in pairs: an odd number and the next even number.
         let pair = if class == VehicleClass::CommuterRail {
@@ -86,15 +109,11 @@ impl Lot<'_> {
         };
         let mut taken = Vec::new();
         for _ in 0..(cars as u32).div_ceil(pair) {
-            let tries = [(v.garage, overnight), (None, overnight), (None, false)];
-            let pick = tries.into_iter().find_map(|(garage, split)| {
-                let (parity, back) = (self.parity, &self.back);
-                let pool = Self::pool(&mut self.pools, self.curated, self.day, garage, spec);
-                pool.iter().copied().find(|n| {
-                    back.get(n).is_none_or(|&t| t + TURNAROUND <= out)
-                        && (!split || seeded::hash(n) % 2 == parity)
-                        && (pair == 1 || n % 2 == 1)
-                })
+            let pool = Self::pool(&mut self.pools, self.curated, self.day, garage, spec);
+            let pick = pool.iter().copied().find(|n| {
+                self.back.get(n).is_none_or(|&t| t + TURNAROUND <= out)
+                    && (!overnight || n / 2 % 2 == self.parity)
+                    && (pair == 1 || n % 2 == 1)
             });
             let Some(n) = pick else { break };
             for n in n..n + pair {
@@ -115,20 +134,74 @@ impl Lot<'_> {
         pools.entry((garage, spec)).or_insert_with(|| {
             let mut all: Vec<u32> = match garage {
                 Some(g) => curated.rosters.get(&(g, spec)).cloned().unwrap_or_default(),
-                None => fleet_numbers(&curated.specs[spec.0 as usize].fleet_numbers).collect(),
+                None => {
+                    let homes = curated.rosters.iter().filter(|(k, _)| k.1 == spec);
+                    homes.flat_map(|(_, numbers)| numbers).copied().collect()
+                }
             };
+            // No file lists rail cars by yard.
+            if all.is_empty() && garage.is_none() {
+                all.extend(fleet_numbers(&curated.specs[spec.0 as usize].fleet_numbers));
+            }
             all.sort_by_key(|&n| seeded::hash((n, day)));
             all
         })
     }
 }
 
-/// Vehicle types for a block, preferred first.  Decided from the block's label,
-/// so the block keeps a vehicle type from day to day.
-fn choose_specs(net: &Network, curated: &Curated, v: &Vehicle) -> (Vec<SpecIx>, Confidence) {
+/// Types seen on the block, and then on the block's most frequent route, which
+/// the block's garage keeps.  Each day draws a type by the observed shares.
+fn seen_specs(
+    net: &Network,
+    curated: &Curated,
+    v: &Vehicle,
+    routes: &[(&Route, usize)],
+    day: u32,
+) -> Vec<SpecIx> {
+    let observed = &curated.observed;
+    let key = observed.key(net, v.block);
+    let seed = seeded::hash((&net.blocks[v.block.ix()].label, day));
+    let route = routes
+        .iter()
+        .find_map(|(r, _)| observed.route_specs(r, key.day));
+    let mut out = Vec::new();
+    for seen in [observed.block_specs(&key), route].into_iter().flatten() {
+        let mut kept: Shares<SpecIx> = seen
+            .iter()
+            .filter(|s| {
+                v.garage
+                    .is_none_or(|g| curated.rosters.contains_key(&(g, s.0)))
+            })
+            .copied()
+            .collect();
+        kept.sort_by_key(|s| std::cmp::Reverse(s.1));
+        out.extend(seeded::weighted(seed, &kept));
+        out.extend(kept.iter().map(|s| s.0));
+    }
+    let mut unique = Vec::new();
+    for s in out {
+        if !unique.contains(&s) {
+            unique.push(s);
+        }
+    }
+    unique
+}
+
+/// Vehicle types for a block, preferred first.  Without observations, decided
+/// from the block's label, so the block keeps a vehicle type from day to day.
+fn choose_specs(
+    net: &Network,
+    curated: &Curated,
+    v: &Vehicle,
+    day: u32,
+) -> (Vec<SpecIx>, Confidence) {
     let block = &net.blocks[v.block.ix()];
     let seed = seeded::hash(&block.label);
     let routes = Curated::block_routes(net, &block.trips);
+    let seen = seen_specs(net, curated, v, &routes, day);
+    if !seen.is_empty() {
+        return (seen, Confidence::Confirmed);
+    }
     let assigned: Vec<_> = routes
         .iter()
         .filter_map(|(r, _)| curated.routes.get(&r.id))
@@ -180,20 +253,43 @@ fn choose_specs(net: &Network, curated: &Curated, v: &Vehicle) -> (Vec<SpecIx>, 
     (usual.into_iter().chain(rest).collect(), Confidence::Assumed)
 }
 
-/// Cars in the train: one of the line's usual lengths, the same for the whole
-/// block.
-fn cars(schedule: &Schedule, v: &Vehicle) -> usize {
+/// Cars in the train, the same for the whole block.  Drawn from the mean of the
+/// shares for each trip's line and time of day, so that trips match the shares
+/// on average.
+fn cars(schedule: &Schedule, v: &Vehicle, day: u32) -> usize {
     if v.mode == Mode::Bus {
         return 1;
     }
     let net = &schedule.net;
-    let block = &net.blocks[v.block.ix()];
-    Curated::block_routes(net, &block.trips)
-        .iter()
-        .find_map(|(r, _)| schedule.curated.lines.get(&r.short_name))
-        .and_then(|l| {
-            let options: Vec<_> = l.cars.iter().map(|&c| (c, 1)).collect();
-            seeded::weighted(seeded::hash(&block.label), &options)
-        })
-        .map_or(2, usize::from)
+    let curated = &schedule.curated;
+    let mut weights: BTreeMap<u8, u64> = BTreeMap::new();
+    let mut max = u8::MAX;
+    for t in &v.trips {
+        let trip = &net.trips[t.ix()];
+        let route = &net.routes[net.patterns[trip.pattern.ix()].route.ix()];
+        let Some(line) = curated.lines.get(&route.short_name) else {
+            continue;
+        };
+        max = max.min(line.max);
+        let day_type = DayType::of(&net.services[trip.service.ix()]);
+        let band = Band::of(trip.start);
+        match curated
+            .observed
+            .train_lengths(&route.short_name, day_type, band)
+        {
+            Some(shares) => {
+                for &(n, share) in shares {
+                    *weights.entry(n).or_default() += share;
+                }
+            }
+            None => {
+                for &n in &line.cars {
+                    *weights.entry(n).or_default() += 1000 / line.cars.len() as u64;
+                }
+            }
+        }
+    }
+    let options: Vec<_> = weights.into_iter().collect();
+    let seed = seeded::hash((&net.blocks[v.block.ix()].label, day));
+    seeded::weighted(seed, &options).map_or(2, |n| usize::from(n.min(max)))
 }
