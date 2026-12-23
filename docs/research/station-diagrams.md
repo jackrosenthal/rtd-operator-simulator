@@ -94,6 +94,7 @@ The 131 at Nine Mile gate H fits January 2027.
 | Boulder Junction bus portal | Pearl Pkwy | Junction Pl | Corrected in visual-places.md |
 | Wewatta St staging | Nearside 21st St | Nearside 19th St | Kept: the guide is newer |
 | Union Station inside staging | B12 to B22 | Just before B12 to B18 | Kept: the guide is newer |
+| I-25 reversible lanes, northbound | Every day 12:00 to 03:00 | Weekdays 12:00 to 03:00, and all weekend from Friday 12:00 to Monday 03:00 | Kept: the Colorado Department of Transportation runs the lanes, and [its page][cdot] gives 12:00 to 03:00 on weekends too (December 23, 2026) |
 | Central Park staging stops 34550 and 34551 | Area 1 west and southbound, Area 2 northbound | Area 1 east and northbound, Area 2 west and southbound | Open: the feed's names look swapped, and no trip uses the stops |
 
 ## Routes 23, 131, AB3, and PD
@@ -110,5 +111,5 @@ and PD.  Take their paths from GTFS.
 - Yards of the four Transdev garages
 - Where S-1 stands at Boulder Junction: the drawing puts the gate north of Pearl St,
   and the feed's stop is about 115 m south
-- Express lane hours today: check the hours against the Colorado Department of
-  Transportation
+
+[cdot]: https://www.codot.gov/programs/expresslanes/i-25-central-express-lanes
