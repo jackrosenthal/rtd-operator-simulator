@@ -99,17 +99,13 @@ fn deviation(seconds: f64) -> (String, Color32) {
     }
 }
 
-fn lamp(ui: &mut Ui, label: &str, on: bool, color: Color32) {
-    let text = RichText::new(label).font(theme::strong(12.5)).color(if on {
-        theme::INK
-    } else {
-        theme::LINE
-    });
+fn lamp(ui: &mut Ui, label: &str, color: Color32) {
+    let text = RichText::new(label).font(theme::strong(12.5));
     egui::Frame::new()
-        .fill(if on { color } else { Color32::TRANSPARENT })
+        .fill(color)
         .corner_radius(3)
         .inner_margin(egui::Margin::symmetric(6, 2))
-        .show(ui, |ui| ui.label(text));
+        .show(ui, |ui| ui.label(text.color(theme::INK)));
 }
 
 /// A turn signal, which points left at -1 and right at 1.
@@ -122,67 +118,73 @@ fn arrow(ui: &mut Ui, side: f32, on: bool) {
     ui.painter().add(shape);
 }
 
-pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
+/// `training` leaves the top middle to the instructions, and hides how late
+/// the bus is.
+pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status, training: bool) {
     let units = config.play.units;
-    area(ctx, "speed", Align2::LEFT_BOTTOM, vec2(16.0, -16.0), |ui| {
-        ui.horizontal(|ui| {
-            let speed = units.speed(sim.speed().abs());
-            let (number, unit) = speed.split_once(' ').unwrap_or((&speed, ""));
-            ui.label(
-                RichText::new(number)
-                    .font(theme::condensed(46.0))
-                    .color(Color32::WHITE),
-            );
-            ui.vertical(|ui| {
-                ui.add_space(6.0);
-                ui.label(theme::muted(unit).size(14.0));
-                if let Some(l) = sim.leg.line.limit(sim.dist) {
-                    let over = sim.speed() > f64::from(l) + 1.3;
-                    let text = format!("Limit {}", units.speed(f64::from(l)));
-                    let color = if over { RED } else { MUTED };
-                    ui.label(RichText::new(text).size(14.0).color(color));
-                }
-            });
-        });
+    // One low line, so that the dash stays in view.
+    area(ctx, "speed", Align2::LEFT_BOTTOM, vec2(12.0, -10.0), |ui| {
         let c = &sim.controls;
         let state = sim.player.lead();
         let blink = (sim.time * 1.5).fract() < 0.5;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
+        ui.spacing_mut().item_spacing.y = 4.0;
+        let row = ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 5.0;
             let hazard = c.blinker == Blinker::Hazard;
             arrow(ui, -1.0, blink && (hazard || c.blinker == Blinker::Left));
+            let speed = units.speed(sim.speed().abs());
+            let (number, unit) = speed.split_once(' ').unwrap_or((&speed, ""));
+            let number = RichText::new(number).font(theme::condensed(30.0));
+            ui.label(number.color(Color32::WHITE));
+            ui.label(theme::muted(unit).size(14.0));
+            if let Some(l) = sim.leg.line.limit(sim.dist).filter(|_| !sim.in_lot()) {
+                let over = sim.speed() > f64::from(l) + 1.3;
+                let text = format!("Limit {}", units.speed(f64::from(l)));
+                let color = if over { RED } else { MUTED };
+                ui.label(RichText::new(text).size(14.0).color(color));
+            }
             let gear = match c.gear {
                 Gear::Reverse => "R",
                 Gear::Neutral => "N",
                 Gear::Drive => "D",
             };
-            lamp(ui, gear, true, TEXT);
-            lamp(ui, "PARK", c.parking_brake, RED);
-            lamp(ui, "DOORS", state.doors.iter().any(|&d| d > 0.02), AMBER);
-            if !sim.rail() {
-                lamp(ui, "INTERLOCK", state.interlock, AMBER);
-                lamp(ui, "KNEEL", state.kneel > 0.05, AMBER);
-                lamp(ui, "RAMP", state.ramp > 0.02, AMBER);
+            lamp(ui, gear, TEXT);
+            let bus = !sim.rail();
+            for (label, on, color) in [
+                ("PARK", c.parking_brake, RED),
+                ("DOORS", state.doors.iter().any(|&d| d > 0.02), AMBER),
+                ("INTERLOCK", bus && state.interlock, AMBER),
+                ("KNEEL", bus && state.kneel > 0.05, AMBER),
+                ("RAMP", bus && state.ramp > 0.02, AMBER),
+            ] {
+                if on {
+                    lamp(ui, label, color);
+                }
             }
             arrow(ui, 1.0, blink && (hazard || c.blinker == Blinker::Right));
         });
+        let wide = row.response.rect.width();
         let bar = |ui: &mut Ui, value: f32, color: Color32| {
-            let (rect, _) = ui.allocate_exact_size(vec2(210.0, 4.0), egui::Sense::hover());
+            let (rect, _) = ui.allocate_exact_size(vec2(wide, 3.0), egui::Sense::hover());
             ui.painter().rect_filled(rect, 1.0, theme::RAISED);
             let mut lit = rect;
             lit.set_width(rect.width() * value.clamp(0.0, 1.0));
             ui.painter().rect_filled(lit, 1.0, color);
         };
-        if sim.rail() {
-            bar(ui, c.master.max(0.0), GREEN);
-            bar(ui, (-c.master).max(0.0), RED);
+        let (power, brake) = if sim.rail() {
+            (c.master.max(0.0), (-c.master).max(0.0))
         } else {
-            bar(ui, c.throttle, GREEN);
-            bar(ui, c.brake, RED);
-        }
+            (c.throttle, c.brake)
+        };
+        bar(ui, power, GREEN);
+        bar(ui, brake, RED);
     });
 
-    area(ctx, "clock", Align2::RIGHT_TOP, vec2(-16.0, 16.0), |ui| {
+    if sim.in_lot() {
+        return;
+    }
+    let top = if training { 140.0 } else { 16.0 };
+    area(ctx, "clock", Align2::RIGHT_TOP, vec2(-16.0, top), |ui| {
         ui.set_max_width(170.0);
         ui.with_layout(Layout::top_down(Align::RIGHT), |ui| {
             ui.label(
@@ -194,7 +196,7 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
             let sky = sim.weather.describe(sim.time);
             ui.label(theme::muted(format!("{degrees}, {}", sky.to_lowercase())).size(13.0));
             if let Some(t) = &status.trip
-                && !sim.free()
+                && !(sim.free() || training)
                 && matches!(status.phase, Phase::InService { .. })
             {
                 let (text, color) = deviation(t.deviation);
@@ -207,7 +209,12 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
         return;
     };
     let Some(next) = t.next.first() else { return };
-    area(ctx, "next", Align2::CENTER_TOP, vec2(0.0, 16.0), |ui| {
+    let (corner, inset) = if training {
+        (Align2::RIGHT_TOP, -16.0)
+    } else {
+        (Align2::CENTER_TOP, 0.0)
+    };
+    area(ctx, "next", corner, vec2(inset, 16.0), |ui| {
         ui.horizontal(|ui| {
             if let Some(r) = sim
                 .schedule
@@ -397,11 +404,25 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
 }
 
 /// What keeps the vehicle from moving.
-fn go(sim: &Sim, b: &Bindings) -> Option<String> {
+pub fn go(sim: &Sim, b: &Bindings) -> Option<String> {
     let c = &sim.controls;
     let k = |c| key(b, c);
     if !sim.engine_on {
         return Some(format!("Start the engine with {}.", k(Command::Engine)));
+    }
+    if c.ramp {
+        return Some(format!("Bring the ramp in with {}.", k(Command::Ramp)));
+    }
+    if let Some(i) = c.doors_open.iter().position(|&open| open) {
+        let (which, command) = match i {
+            _ if sim.rail() => ("doors", Command::FrontDoor),
+            0 => ("front door", Command::FrontDoor),
+            _ => ("rear door", Command::RearDoor),
+        };
+        return Some(format!("Close the {which} with {}.", k(command)));
+    }
+    if c.kneel {
+        return Some(format!("Raise the bus with {}.", k(Command::Kneel)));
     }
     if sim.player.lead().interlock {
         return Some(format!(
@@ -423,7 +444,8 @@ fn go(sim: &Sim, b: &Bindings) -> Option<String> {
     })
 }
 
-pub fn messages(ctx: &Context, toasts: &[Toast], hint: Option<&str>, now: f64) {
+/// `top` is where the toasts begin, in points.
+pub fn messages(ctx: &Context, toasts: &[Toast], hint: Option<&str>, now: f64, top: f32) {
     if let Some(h) = hint {
         area(ctx, "hint", Align2::CENTER_BOTTOM, vec2(0.0, -16.0), |ui| {
             ui.set_max_width(560.0);
@@ -435,7 +457,7 @@ pub fn messages(ctx: &Context, toasts: &[Toast], hint: Option<&str>, now: f64) {
         return;
     }
     egui::Area::new(Id::unique("toasts"))
-        .anchor(Align2::RIGHT_TOP, vec2(-16.0, 96.0))
+        .anchor(Align2::RIGHT_TOP, vec2(-16.0, top))
         .interactable(false)
         .show(ctx, |ui| {
             ui.set_max_width(330.0);
@@ -449,26 +471,6 @@ pub fn messages(ctx: &Context, toasts: &[Toast], hint: Option<&str>, now: f64) {
                 ui.add_space(4.0);
             }
         });
-}
-
-/// A step of the tutorial.
-pub fn lesson(
-    ctx: &Context,
-    (step, steps): (usize, usize),
-    text: &str,
-    keys: Vec<(String, &'static str)>,
-) {
-    area(ctx, "lesson", Align2::LEFT_TOP, vec2(16.0, 16.0), |ui| {
-        ui.set_width(330.0);
-        ui.label(theme::muted(format!("Step {step} of {steps}")).size(13.0));
-        ui.label(RichText::new(text).size(16.0));
-        for (key, label) in keys {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(key).font(theme::strong(15.0)).color(AMBER));
-                ui.label(theme::muted(label));
-            });
-        }
-    });
 }
 
 /// Names a switch under the pointer.

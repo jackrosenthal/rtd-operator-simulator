@@ -21,7 +21,8 @@ use crate::sim::autopilot::Autopilot;
 use crate::sim::cab::{self, Switched};
 use crate::sim::{Sim, worth_showing};
 use crate::sound::Sounds;
-use crate::tutorial::Tutorial;
+use crate::training::panel::{Choice, Scene};
+use crate::training::{Eyes, News, Seen, Training, cues, lessons::LESSONS};
 use crate::ui::hud::{self, Panel, Toast};
 use crate::view::View;
 use crate::view::camera::{Look, Mode};
@@ -39,6 +40,8 @@ pub enum Ask {
     Pause,
     Overlay,
     Screenshot,
+    /// Another lesson, by number, or the list of lessons.
+    Lesson(Option<usize>),
 }
 
 pub struct Play {
@@ -62,7 +65,15 @@ pub struct Play {
     seated: bool,
     /// Seconds left to hold the brake for the interlock assist.
     tap: f32,
-    tutorial: Option<Tutorial>,
+    pub training: Option<Training>,
+    /// The drive began as a lesson, so nobody keeps a record.
+    pub practice: bool,
+    /// A button of the training which the player clicked.
+    chosen: Option<Choice>,
+    /// Whether the player looks into a mirror.
+    looking: Option<Look>,
+    /// Names of the controls for another try, the next step, and the menu.
+    names: [Option<String>; 3],
     /// A switch which the player clicked, for the next frame.
     clicked: Option<Command>,
     /// A button in the cab which the player holds down.
@@ -90,7 +101,11 @@ impl Play {
             turning: false,
             seated: true,
             tap: 0.0,
-            tutorial: None,
+            training: None,
+            practice: false,
+            chosen: None,
+            looking: None,
+            names: Default::default(),
             clicked: None,
             pressing: None,
             touching: None,
@@ -121,17 +136,17 @@ impl Play {
         let dt = dt.min(LONGEST_FRAME);
         let mut pressed = input.take_pressed(&config.bindings);
         pressed.extend(self.clicked.take());
-        for c in pressed {
-            self.command(c, config, view, sounds, &mut asks);
+        let chosen = self.chosen.take();
+        let chosen = chosen.or_else(|| self.choice(&pressed));
+        for &c in &pressed {
+            if self.allows(c) {
+                self.command(c, config, view, sounds, &mut asks);
+            }
         }
         self.look(input, config, view, mouse, dt as f32);
+        self.looking = view.rig.look;
         self.seated = view.rig.mode == Mode::Seat;
-        if let Some(t) = &mut self.tutorial
-            && !t.update(&self.sim)
-        {
-            self.tutorial = None;
-            config.play.finished_tutorial = true;
-        }
+        self.train_step(chosen, &pressed, input, config, view, sounds, dt, &mut asks);
         if self.sim.autopilot.is_none() {
             // The driving keys fly the free camera instead.
             let driving = view.rig.mode != Mode::Free && self.sim.foot.is_none();
@@ -168,6 +183,9 @@ impl Play {
         for n in &notices {
             match &n.kind {
                 NoticeKind::Phase(Phase::Complete) => {}
+                // The lot has no schedule.
+                _ if self.sim.in_lot() => {}
+                NoticeKind::Violation(_) | NoticeKind::Coaching(_) if self.practice => {}
                 k if worth_showing(k) => {
                     // A violation replaces the warning which came first.
                     if let NoticeKind::Violation(_) = k {
@@ -398,6 +416,15 @@ impl Play {
             self.tap -= dt;
             c.brake = c.brake.max(0.6);
         }
+        if let Some(t) = &mut self.training {
+            if t.holds_brake(c.throttle > 0.02) {
+                c.brake = c.brake.max(0.6);
+            }
+            if let Some(cap) = t.cap() {
+                let left = cap as f32 - speed.abs();
+                c.throttle *= left.clamp(0.0, 1.0);
+            }
+        }
         let turning = sim.turning();
         if self.turning && !turning && config.assists.signals {
             let c = &mut sim.controls;
@@ -421,8 +448,155 @@ impl Play {
         self.save();
     }
 
-    pub fn tutorial(&mut self) {
-        self.tutorial = Some(Tutorial::new(self.sim.time));
+    /// Begins a lesson.
+    pub fn train(&mut self, lesson: usize) {
+        self.practice = true;
+        self.panel = Panel::None;
+        self.toasts.clear();
+        self.training = Some(Training::new(lesson, &mut self.sim));
+        self.moved();
+    }
+
+    /// Puts the hands and the feet at rest after a jump.
+    fn moved(&mut self) {
+        self.pedals.reset();
+        self.owed = 0.0;
+        self.status = self.sim.ops.status();
+        if self.sim.in_lot() && self.status.operator.is_none() {
+            // The terminal asks for the operator again.
+            self.devices = Devices::new(&self.sim);
+        }
+    }
+
+    /// Answers for a button of the training's pause menu.
+    pub fn choose(&mut self, c: Choice) {
+        self.chosen = Some(c);
+    }
+
+    /// What a key means to the training.
+    fn choice(&self, pressed: &[Command]) -> Option<Choice> {
+        let t = self.training.as_ref()?;
+        let done = t.finished();
+        pressed.iter().find_map(|c| match c {
+            Command::Riders if t.in_lot() => Some(Choice::Again),
+            Command::Skip if done => Some(Choice::Next),
+            Command::Skip => Some(Choice::Skip),
+            _ => None,
+        })
+    }
+
+    /// Whether a command works now.  The lot has no people, no work, and no
+    /// place to walk.
+    fn allows(&self, c: Command) -> bool {
+        let Some(t) = &self.training else { return true };
+        if c == Command::Skip {
+            return false;
+        }
+        !t.in_lot()
+            || !matches!(
+                c,
+                Command::Riders
+                    | Command::Greet
+                    | Command::Duties
+                    | Command::Walk
+                    | Command::Autopilot
+                    | Command::Chains
+            )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn train_step(
+        &mut self,
+        chosen: Option<Choice>,
+        pressed: &[Command],
+        input: &Input,
+        config: &mut Config,
+        view: &mut View,
+        sounds: &mut Sounds,
+        dt: f64,
+        asks: &mut Vec<Ask>,
+    ) {
+        let Some(t) = &mut self.training else {
+            view.stage(&self.sim, None);
+            return;
+        };
+        let sim = &mut self.sim;
+        let mut news = match chosen {
+            Some(Choice::Again) if t.finished() => {
+                asks.push(Ask::Lesson(Some(t.lesson)));
+                Vec::new()
+            }
+            Some(Choice::Again) => t.retry(sim),
+            Some(Choice::Skip) => t.skip(sim),
+            Some(Choice::Next) if t.lesson + 1 < LESSONS.len() => {
+                asks.push(Ask::Lesson(Some(t.lesson + 1)));
+                Vec::new()
+            }
+            Some(Choice::Next) => {
+                self.training = None;
+                return;
+            }
+            Some(Choice::Lessons) => {
+                asks.push(Ask::Lesson(None));
+                Vec::new()
+            }
+            None => Vec::new(),
+        };
+        t.learn_block(sim, &config.bindings);
+        let camera = view.camera(sim, self.f);
+        let (position, turned) = sim.poses(self.f)[0];
+        let back = turned.inverse();
+        let place = t.sought().zip(view.cab()).and_then(|(n, c)| c.place(n));
+        let eye = (back * (camera.position - position)).as_vec3();
+        let eyes = Eyes {
+            forward: (back * camera.forward().as_dvec3()).as_vec3(),
+            sought: place.map(|p| p - eye),
+            mirror: view.rig.look,
+        };
+        t.prepare(sim);
+        let praise = t.watch(&Seen {
+            sim,
+            status: &self.status,
+            devices: &self.devices,
+            panel: self.panel,
+            pressed,
+            eyes,
+            dt,
+        });
+        news.extend(t.proceed(sim, praise));
+        let cues = t.step().map_or(&[][..], |s| s.cues);
+        t.caps = cues.iter().map(|c| cues::cap(input, config, c)).collect();
+        view.stage(sim, t.in_lot().then(|| t.stage()));
+        let lesson = t.lesson();
+        for n in news {
+            match n {
+                News::Praise => sounds.devices(&[rtd_cabui::Sound::ValidatorValid]),
+                News::Moved => {
+                    self.moved();
+                    view.rig.center();
+                    view.cut();
+                }
+                News::Finished => {
+                    let done = &mut config.play.lessons;
+                    if !done.iter().any(|d| d == lesson.id) {
+                        done.push(lesson.id.into());
+                    }
+                    if let Err(e) = config.save() {
+                        tracing::warn!("the lesson was not saved: {e:#}");
+                    }
+                }
+            }
+        }
+        self.names =
+            [Command::Riders, Command::Skip, Command::Pause].map(|c| cues::name(input, config, c));
+    }
+
+    /// Where the control or the mirror of the lesson's step is.
+    fn sought(&self, view: &mut View) -> Option<glam::DVec3> {
+        let name = self.training.as_ref()?.sought()?;
+        let at = view.cab()?.place(name)?;
+        let (position, turned) = self.sim.poses(self.f)[0];
+        Some(position + turned * at.as_dvec3())
     }
 
     /// A switch of the cab under the pointer.
@@ -529,6 +703,9 @@ impl Play {
     }
 
     pub fn save(&self) {
+        if self.practice {
+            return;
+        }
         if let Some(s) = Saved::new(&self.sim, self.earlier.as_ref())
             && let Err(e) = s.write()
         {
@@ -545,25 +722,41 @@ impl Play {
             let head = sim.rider_position(rider) + glam::DVec3::Z * 1.9;
             project(camera, ctx.content_rect(), head)
         };
-        if sim.free() && !matches!(self.panel, Panel::None) {
+        let training = self.training.is_some();
+        if sim.free() && !(sim.in_lot() && self.panel == Panel::Terminal) {
             self.panel = Panel::None;
         }
         hud::speech(ctx, sim, place);
         if config.play.thoughts {
             hud::thoughts(ctx, sim, place);
         }
-        if config.play.hud {
-            hud::overlay(ctx, sim, config, status);
+        // The first lesson is about the cab, which the panel would cover.
+        let bare = |t: &Training| t.in_lot() && t.lesson().cap.is_none();
+        if config.play.hud && !self.training.as_ref().is_some_and(bare) {
+            hud::overlay(ctx, sim, config, status, training);
         }
-        let hint = (config.play.hints && sim.autopilot.is_none() && sim.foot.is_none())
-            .then(|| hud::hint(sim, status, &config.bindings))
-            .flatten();
-        hud::messages(ctx, &self.toasts, hint.as_deref(), sim.time);
+        let hint =
+            (config.play.hints && !training && sim.autopilot.is_none() && sim.foot.is_none())
+                .then(|| hud::hint(sim, status, &config.bindings))
+                .flatten();
+        let top = if training { 226.0 } else { 96.0 };
+        hud::messages(ctx, &self.toasts, hint.as_deref(), sim.time, top);
         if let Some((text, done)) = sim.prompt() {
             hud::prompt(ctx, &config.bindings, &text, sim.other_prompt(), done);
         }
-        if let Some(t) = &self.tutorial {
-            t.show(ctx, &config.bindings);
+        let sought = self.sought(view);
+        if let Some(t) = &mut self.training {
+            let scene = Scene {
+                sim: &self.sim,
+                camera,
+                units: config.play.units,
+                looking: self.looking,
+                seated: self.seated,
+                panel: self.panel,
+                names: self.names.clone(),
+                sought,
+            };
+            self.chosen = t.show(ctx, &scene);
         }
         match self.panel {
             Panel::None if self.seated => self.switches(ctx, config, camera, view),

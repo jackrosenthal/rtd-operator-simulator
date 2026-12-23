@@ -6,6 +6,7 @@ mod consist;
 mod crowd;
 mod displays;
 mod fleet;
+pub mod lot;
 pub mod own;
 mod props;
 mod shop;
@@ -30,8 +31,9 @@ use rustc_hash::FxHashMap;
 
 use crate::devices::Devices;
 use crate::sim::Sim;
+use crate::training::lot::Piece;
 use bodies::Body;
-use camera::{Mode, Rig, Subject};
+use camera::{Look, Mode, Rig, Subject};
 use crowd::People;
 use fleet::Drawn;
 use props::Props;
@@ -62,6 +64,7 @@ pub struct View {
     fleet: FxHashMap<VehicleId, Drawn>,
     pub people: People,
     props: Props,
+    lot: lot::Lot,
     pub mirrors: bool,
     marker: InstanceId,
     /// Where the last frame was seen from.
@@ -106,6 +109,7 @@ impl View {
             shop: Shop::new(&up),
             people: People::new(&up),
             props: Props::default(),
+            lot: lot::Lot::default(),
             mirrors: settings.mirror_resolution > 0,
             lamp,
             own: None,
@@ -122,6 +126,7 @@ impl View {
         }
         self.people.clear(&mut self.scene);
         self.props.clear(&mut self.scene);
+        self.lot.clear(&mut self.scene);
         self.drop_own();
     }
 
@@ -240,6 +245,13 @@ impl View {
         self.load(sim, dt, tiles);
         self.own(sim);
         let s = subject(sim, f);
+        self.rig.mirror = self.rig.look.zip(self.cab()).and_then(|(look, cab)| {
+            cab.place(match look {
+                Look::LeftMirror => "left.flat",
+                Look::RightMirror => "right.flat",
+                Look::Interior => "cabin",
+            })
+        });
         self.rig.update(&s, dt);
         let camera = self.camera(sim, f);
         let eye = camera.position;
@@ -279,6 +291,13 @@ impl View {
         self.people.thrift = self.renderer.settings().lod_bias;
         self.people
             .update(&mut self.scene, sim, f, eye, &drivers, dt);
+    }
+
+    /// Shows what a lesson needs in the training lot.
+    pub fn stage(&mut self, sim: &Sim, pieces: Option<&[Piece]>) {
+        let world = sim.world.as_ref();
+        self.lot
+            .update(&mut self.scene, &self.palette, world, pieces);
     }
 
     /// Shows where the front belongs at the next stop.

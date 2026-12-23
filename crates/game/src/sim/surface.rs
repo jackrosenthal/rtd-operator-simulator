@@ -32,6 +32,23 @@ pub struct Floor<'a> {
     /// Position along the course.
     pub dist: f64,
     pub lift: &'a Lift,
+    pub pad: Option<&'a Pad>,
+}
+
+/// A raised rectangle of concrete on open ground.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pad {
+    pub center: DVec2,
+    pub heading: f64,
+    pub half: DVec2,
+    pub height: f64,
+}
+
+impl Pad {
+    fn covers(&self, p: DVec2) -> bool {
+        let at = DVec2::from_angle(-self.heading).rotate(p - self.center);
+        at.abs().cmple(self.half).all()
+    }
 }
 
 /// Pavement height above the driving line, near the vehicle.  Holes in the
@@ -297,6 +314,14 @@ impl Ground for Floor<'_> {
             }
             _ => Surface::Concrete,
         };
+        if let Some(pad) = self.pad.filter(|pad| pad.covers(p)) {
+            return GroundSample {
+                height: hit.z + pad.height,
+                normal: self.normal(p, &hit),
+                friction: grip * dry(Surface::Concrete),
+                surface: Surface::Concrete,
+            };
+        }
         GroundSample {
             height: hit.z,
             normal: self.normal(p, &hit),

@@ -58,7 +58,11 @@ pub struct Rig {
     back: f32,
     curb: Option<DVec3>,
     pub look: Option<Look>,
+    /// The mirror of `look` in a modeled cab, in body coordinates.
+    pub mirror: Option<Vec3>,
     turn: (f32, f32),
+    /// How far the operator leans to see past the pillar, in meters.
+    rock: Vec3,
     /// Filtered motion of the operator's head, in meters.
     lean: Vec3,
     heading: Option<f64>,
@@ -81,7 +85,9 @@ impl Default for Rig {
             back: 0.0,
             curb: None,
             look: None,
+            mirror: None,
             turn: (0.0, 0.0),
+            rock: Vec3::ZERO,
             lean: Vec3::ZERO,
             heading: None,
             eye: None,
@@ -218,11 +224,24 @@ impl Rig {
 
     pub fn update(&mut self, subject: &Subject<'_>, dt: f32) {
         let ease = |rate: f32| 1.0 - (-rate * dt).exp();
-        let aim = match self.look {
-            Some(Look::LeftMirror) => (0.95, -0.12),
-            Some(Look::RightMirror) => (-0.85, -0.12),
-            Some(Look::Interior) => (-0.45, 0.28),
-            None => (0.0, 0.0),
+        // Mirrors stay in place wherever the head points.
+        let to = |yaw: f32, pitch: f32| (yaw - self.yaw, pitch - self.pitch);
+        let bus = !crate::sim::is_rail(subject.spec.class);
+        let rock = match (self.look, self.mirror) {
+            (Some(Look::LeftMirror), Some(_)) if bus => Vec3::new(-0.15, 0.13, 0.0),
+            _ => Vec3::ZERO,
+        };
+        self.rock += (rock - self.rock) * ease(8.0);
+        let glass = self.mirror.filter(|_| self.look.is_some());
+        let aim = match (glass, self.look) {
+            (Some(at), _) => {
+                let d = at - self.eye.unwrap_or_else(|| subject.eye()) - rock;
+                to(d.y.atan2(d.x), d.z.atan2(d.truncate().length()))
+            }
+            (_, Some(Look::LeftMirror)) => to(0.95, -0.18),
+            (_, Some(Look::RightMirror)) => to(-0.85, -0.18),
+            (_, Some(Look::Interior)) => to(-0.45, 0.22),
+            _ => (0.0, 0.0),
         };
         self.turn.0 += (aim.0 - self.turn.0) * ease(11.0);
         self.turn.1 += (aim.1 - self.turn.1) * ease(11.0);
@@ -250,7 +269,10 @@ impl Rig {
         let mut c = match self.mode {
             Mode::Seat | Mode::Passenger => {
                 let (eye, facing) = if self.mode == Mode::Seat {
-                    (self.eye.unwrap_or_else(|| subject.eye()) + self.lean, 0.0)
+                    (
+                        self.eye.unwrap_or_else(|| subject.eye()) + self.lean + self.rock,
+                        0.0,
+                    )
                 } else {
                     let (eye, facing) = self.rider.unwrap_or_else(|| {
                         let x = -subject.spec.length.min(12.0) * 0.45;

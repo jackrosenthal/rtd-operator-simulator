@@ -70,9 +70,11 @@ impl Pedals {
         let sign = |neg, pos| f32::from(i8::from(held(pos)) - i8::from(held(neg)));
 
         // Turning the wheel to lock takes a couple of seconds.  At speed, a
-        // driver uses only a few degrees of lock.
+        // driver uses only a few degrees of lock, but a tight corner at
+        // walking speed needs all of it.
         let limit = if config.assists.steering {
-            (30.0 / (speed.abs() * speed.abs() + 30.0)).clamp(0.045, 1.0)
+            let v = speed.abs();
+            (30.0 / (v * v + 30.0)).max(2.0 - v / 3.0).clamp(0.045, 1.0)
         } else {
             1.0
         };

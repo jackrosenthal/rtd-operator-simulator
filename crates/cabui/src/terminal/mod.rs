@@ -222,6 +222,18 @@ impl Default for Session {
     }
 }
 
+/// What the operator has to do next to log on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LogOn {
+    Number,
+    ConfirmNumber,
+    CheckStatus,
+    AwaitBlock,
+    AcceptBlock,
+    ChooseTrip,
+    Done,
+}
+
 #[derive(Debug)]
 pub struct Terminal {
     /// Seconds since the ignition turned on, and `None` when off.
@@ -278,6 +290,18 @@ impl Terminal {
         self.session.operator = Some(operator);
         self.session.block = Some((block, trip));
         self.home();
+    }
+
+    pub fn log_on(&self) -> LogOn {
+        match self.session.screen {
+            Screen::OperatorId { .. } => LogOn::Number,
+            Screen::ConfirmOperator(_) => LogOn::ConfirmNumber,
+            Screen::Status | Screen::SystemLog => LogOn::CheckStatus,
+            Screen::BlockNumber { .. } => LogOn::AwaitBlock,
+            Screen::ConfirmBlock(_) => LogOn::AcceptBlock,
+            Screen::Trips { .. } => LogOn::ChooseTrip,
+            _ => LogOn::Done,
+        }
     }
 
     fn sound(&mut self, sound: Sound) {

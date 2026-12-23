@@ -206,7 +206,10 @@ pub struct Play {
     pub ridership: f32,
     /// Multiplies realistic traffic.
     pub traffic: f32,
-    pub finished_tutorial: bool,
+    /// Ids of the lessons which the player finished.
+    pub lessons: Vec<String>,
+    /// The game has offered the training.
+    pub training_offered: bool,
 }
 
 impl Default for Play {
@@ -219,7 +222,8 @@ impl Default for Play {
             incidents: 1.0,
             ridership: 1.0,
             traffic: 1.0,
-            finished_tutorial: false,
+            lessons: Vec::new(),
+            training_offered: false,
         }
     }
 }

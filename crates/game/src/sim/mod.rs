@@ -63,7 +63,7 @@ use crate::sim::foot::{Foot, Porter, Tip};
 use crate::sim::leg::{Leg, LegKind, Line};
 use crate::sim::pilot::Bay;
 use crate::sim::street::{Here, Street};
-use crate::sim::surface::{Floor, Grip, Lift, Rails};
+use crate::sim::surface::{Floor, Grip, Lift, Pad, Rails};
 use crate::weather;
 
 /// Physics steps per tick of riders, operations, and other vehicles.
@@ -230,6 +230,8 @@ pub struct Sim {
     pub chains: bool,
     pub enforcer: Enforcer,
     arriving: Option<Arriving>,
+    /// The curb of the training lot.
+    pub pad: Option<Pad>,
     /// Where the game set the vehicle down.
     placed: DVec3,
 
@@ -292,7 +294,7 @@ impl Sim {
         let weather = weather::Day::new(job.weather, job.date, job.seed);
         let start = match job.begin {
             Begin::Report => StartAt::Report,
-            Begin::FirstStop | Begin::Free => StartAt::Trip {
+            Begin::FirstStop | Begin::Free | Begin::Lot => StartAt::Trip {
                 trip: job.trip - piece.trips.start,
                 stop: job.stop,
             },
@@ -322,7 +324,7 @@ impl Sim {
 
         let time = match job.begin {
             Begin::Report => report,
-            Begin::FirstStop | Begin::Free => ops.time() - ready_early(&spec),
+            Begin::FirstStop | Begin::Free | Begin::Lot => ops.time() - ready_early(&spec),
         };
         let first_trip = piece.trips.start;
         let trip = match ops.phase() {
@@ -400,6 +402,7 @@ impl Sim {
             chains: false,
             enforcer: Enforcer::default(),
             arriving: None,
+            pad: None,
             placed: DVec3::ZERO,
             notices: Vec::new(),
             said: Vec::new(),
@@ -407,6 +410,9 @@ impl Sim {
             left: Vec::new(),
         };
         sim.brief();
+        if sim.in_lot() {
+            sim.pad = Some(crate::training::lot::curb());
+        }
         if sim.job.stop > 0 {
             sim.appear(dist);
         } else {
@@ -422,7 +428,27 @@ impl Sim {
 
     /// Nobody rides, and nobody keeps a record.
     pub fn free(&self) -> bool {
-        self.job.begin == Begin::Free
+        matches!(self.job.begin, Begin::Free | Begin::Lot)
+    }
+
+    pub fn in_lot(&self) -> bool {
+        self.job.begin == Begin::Lot
+    }
+
+    /// Puts the vehicle anywhere, at rest, with a straight line ahead.
+    pub fn put(&mut self, at: DVec2, heading: f64) {
+        let z = self
+            .world
+            .as_ref()
+            .and_then(|w| crate::training::lot::height(w, at))
+            .unwrap_or(self.placed.z);
+        self.leg = Leg {
+            kind: self.leg.kind,
+            line: leg::straight(at.extend(z), heading),
+        };
+        self.turns.clear();
+        self.appear(0.0);
+        self.land(false);
     }
 
     pub fn rail(&self) -> bool {
@@ -730,6 +756,13 @@ impl Sim {
     /// with the front closer than the rear.
     fn berth(&self) -> (DVec3, f64) {
         let (p, h) = self.leg.line.at(self.dist);
+        if self.in_lot() {
+            let ground = self
+                .world
+                .as_ref()
+                .and_then(|w| w.ground(p.truncate(), p.z));
+            return (ground.map_or(p, |g| p.with_z(g.z)), h);
+        }
         let at_stop = matches!(self.leg.kind, LegKind::Trip(t)
             if self.ops.trip_plan(t).stops.iter().any(|s| (s.dist - self.dist).abs() < 5.0));
         if self.rail() || !at_stop {
@@ -790,6 +823,7 @@ impl Sim {
             self.dist,
             &self.grip,
             &self.lift,
+            self.pad.as_ref(),
         );
         match (&mut self.player, &self.leg.line) {
             (Player::Bus(b), _) => b.place(p, heading, 0.0, Gear::Neutral, &floor),
@@ -903,7 +937,14 @@ impl Sim {
         match (&mut self.player, &self.leg.line) {
             (Player::Bus(bus), line) => {
                 bus.set_engine_running(self.engine_on);
-                let floor = floor(self.world.as_ref(), line, self.dist, &self.grip, &self.lift);
+                let floor = floor(
+                    self.world.as_ref(),
+                    line,
+                    self.dist,
+                    &self.grip,
+                    &self.lift,
+                    self.pad.as_ref(),
+                );
                 bus.step(&self.controls, &floor);
                 self.yield_light.step(bus.state());
             }
@@ -1961,14 +2002,16 @@ fn floor<'a>(
     dist: f64,
     grip: &'a Grip,
     lift: &'a Lift,
+    pad: Option<&'a Pad>,
 ) -> Floor<'a> {
     Floor {
         world,
         grip,
         course: match line {
-            Line::Road(c) => Some(c),
-            Line::Rail(_) => None,
+            Line::Road(c) if pad.is_none() => Some(c),
+            _ => None,
         },
+        pad,
         dist,
         lift,
     }

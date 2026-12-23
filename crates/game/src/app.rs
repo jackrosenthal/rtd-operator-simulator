@@ -23,6 +23,9 @@ use crate::save::{Saved, merge};
 use crate::scenario;
 use crate::sim::{Realism, Sim};
 use crate::sound::Sounds;
+use crate::training::lessons::LESSONS;
+use crate::training::menu::{self, Paused};
+use crate::training::panel::Choice;
 use crate::ui::map::SystemMap;
 use crate::ui::paint::Painter;
 use crate::ui::screens::{self, PauseChoice, TitleChoice};
@@ -43,6 +46,9 @@ enum Screen {
     Play,
     Pause,
     PauseSettings,
+    /// Offers the training on the first start.
+    Welcome,
+    Lessons,
     Debrief(Box<Debrief>),
 }
 
@@ -52,7 +58,7 @@ struct Loading {
     sim: Option<Pending<Result<Sim>>>,
     earlier: Option<rtd_ops::career::ShiftRecord>,
     since: std::time::Instant,
-    tutorial: bool,
+    lesson: Option<usize>,
 }
 
 pub struct Game {
@@ -171,9 +177,11 @@ impl Game {
             )),
             "play" | "walk" | "bags" | "pause" | "terminal" | "riders" | "duties" | "debrief" => {
                 let job = job.ok_or_else(|| anyhow::anyhow!("no work"))?;
-                self.start(job, None, false);
+                self.start(job, None, None);
                 return Ok(());
             }
+            "welcome" => Screen::Welcome,
+            "lessons" => Screen::Lessons,
             _ => anyhow::bail!("no screen is named {name}"),
         };
         Ok(())
@@ -227,6 +235,10 @@ impl Game {
         }
     }
 
+    pub fn camera(&self) -> Option<rtd_render::Camera> {
+        self.play.as_ref().map(|p| self.view.camera(&p.sim, p.f))
+    }
+
     pub fn view_mut(&mut self) -> &mut View {
         &mut self.view
     }
@@ -247,6 +259,10 @@ impl Game {
             self.screen = Screen::Title;
             return;
         };
+        if p.practice {
+            self.screen = Screen::Lessons;
+            return;
+        }
         if p.sim.free() {
             self.screen = Screen::Title;
             return;
@@ -271,7 +287,7 @@ impl Game {
         &mut self,
         job: Job,
         earlier: Option<rtd_ops::career::ShiftRecord>,
-        tutorial: bool,
+        lesson: Option<usize>,
     ) {
         let Some(catalog) = self.catalog.clone() else {
             return;
@@ -287,19 +303,33 @@ impl Game {
                 format!("Route {} to {}", r.short_name, p.headsign)
             })
             .unwrap_or_default();
+        let detail = match lesson {
+            Some(i) => LESSONS[i].title.to_owned(),
+            None => detail,
+        };
         self.view.clear();
         // The streets of the last shift stay loaded and drawn.
         let world = self.play.take().and_then(|p| p.sim.into_world());
         if world.is_none() {
             self.view.tiles.clear(&mut self.view.scene);
         }
+        let play = &self.config.play;
+        // A beginner meets few people, and no surprises.
+        let calm = |usual: f32, share: f32| match lesson {
+            Some(i) if LESSONS[i].trip => usual.min(1.0) * share,
+            Some(_) => 0.0,
+            None => usual,
+        };
         let realism = Realism {
-            incidents: self.config.play.incidents,
-            ridership: self.config.play.ridership,
-            traffic: self.config.play.traffic,
+            incidents: calm(play.incidents, 0.0),
+            ridership: calm(play.ridership, 0.5),
+            traffic: calm(play.traffic, 0.4),
         };
         self.screen = Screen::Loading(Loading {
-            title: job.date.strftime("%A, %B %-d, %Y").to_string(),
+            title: match lesson {
+                Some(_) => "Learn to drive".to_owned(),
+                None => job.date.strftime("%A, %B %-d, %Y").to_string(),
+            },
             detail,
             sim: Some(Pending::spawn(move || {
                 let world = world.or_else(|| load_world(&catalog.dir));
@@ -307,7 +337,7 @@ impl Game {
             })),
             earlier,
             since: std::time::Instant::now(),
-            tutorial,
+            lesson,
         });
     }
 
@@ -321,6 +351,12 @@ impl Game {
                 Some(Ok(c)) => {
                     self.map = Some(SystemMap::new(&c.schedule.net));
                     self.catalog = Some(Arc::new(c));
+                    let new = !self.config.play.training_offered
+                        && self.career.shifts.is_empty()
+                        && self.saved.is_none();
+                    if new && !files::protected() && matches!(self.screen, Screen::Title) {
+                        self.screen = Screen::Welcome;
+                    }
                 }
                 None => self.trouble = Some("The schedule did not load.  See the log.".into()),
                 Some(Err(e)) => self.screen = Screen::Missing(Missing::new(&self.dir, &e)),
@@ -335,8 +371,8 @@ impl Game {
                 match result {
                     Some(Ok(sim)) => {
                         let mut play = Play::new(sim, l.earlier.take());
-                        if l.tutorial {
-                            play.tutorial();
+                        if let Some(i) = l.lesson {
+                            play.train(i);
                         }
                         self.play = Some(play);
                     }
@@ -449,6 +485,25 @@ impl Game {
         platform
     }
 
+    /// Plays on without a picture, for scripts.
+    pub fn tick(&mut self, dt: f64, mouse: glam::Vec2) {
+        if self.playing() {
+            self.advance(dt, mouse);
+        }
+        // A jump shows a loading screen, which only waits.
+        while self.busy() {
+            self.poll();
+        }
+    }
+
+    /// Waits until everything in view is ready to draw.
+    pub fn settle(&mut self) {
+        if let Some(p) = &self.play {
+            self.view.finish(&p.sim);
+            self.view.renderer.flush_uploads();
+        }
+    }
+
     fn advance(&mut self, dt: f64, mouse: glam::Vec2) {
         let Some(p) = &mut self.play else {
             self.screen = Screen::Title;
@@ -481,7 +536,7 @@ impl Game {
                 sim: None,
                 earlier: None,
                 since: std::time::Instant::now(),
-                tutorial: false,
+                lesson: None,
             });
         }
         if done {
@@ -492,6 +547,11 @@ impl Game {
                 Ask::Pause => self.pause(),
                 Ask::Overlay => self.overlay.on = !self.overlay.on,
                 Ask::Screenshot => self.want_screenshot = true,
+                Ask::Lesson(Some(i)) => self.learn(i),
+                Ask::Lesson(None) => {
+                    self.sounds.set_paused(true);
+                    self.screen = Screen::Lessons;
+                }
             }
         }
     }
@@ -515,7 +575,7 @@ impl Game {
             Screen::Suggested => {
                 let (back, pick) = screens::suggested(ui);
                 match pick {
-                    Some(s) => self.scenario(s, false),
+                    Some(s) => self.scenario(s),
                     None => back.then_some(Screen::Title),
                 }
             }
@@ -547,6 +607,21 @@ impl Game {
                 None
             }
             Screen::Pause => self.paused(ui, resume),
+            Screen::Welcome => menu::welcome(ui).map(|yes| {
+                self.config.play.training_offered = true;
+                self.apply_settings();
+                if yes { Screen::Lessons } else { Screen::Title }
+            }),
+            Screen::Lessons => {
+                let (back, pick) = menu::lessons(ui, &self.config.play.lessons);
+                match pick {
+                    Some(i) => {
+                        self.learn(i);
+                        None
+                    }
+                    None => back.then_some(Screen::Title),
+                }
+            }
             Screen::Debrief(d) => screens::debrief(ui, d).then(|| {
                 self.view.clear();
                 Screen::Title
@@ -579,7 +654,7 @@ impl Game {
             TitleChoice::Resume => {
                 let (saved, catalog) = self.saved.clone().zip(self.catalog.clone())?;
                 match saved.job(&catalog) {
-                    Ok(job) => self.start(job, saved.earned, false),
+                    Ok(job) => self.start(job, saved.earned, None),
                     Err(e) => self.trouble = Some(format!("{e:#}.")),
                 }
                 None
@@ -592,7 +667,7 @@ impl Game {
                 Some(Screen::Work)
             }
             TitleChoice::Suggested => Some(Screen::Suggested),
-            TitleChoice::Tutorial => self.scenario(&scenario::TUTORIAL, true),
+            TitleChoice::Tutorial => Some(Screen::Lessons),
             TitleChoice::Career => Some(Screen::Career),
             TitleChoice::Settings => Some(Screen::Settings),
             TitleChoice::Quit => {
@@ -602,11 +677,11 @@ impl Game {
         }
     }
 
-    fn scenario(&mut self, s: &scenario::Scenario, tutorial: bool) -> Option<Screen> {
+    fn scenario(&mut self, s: &scenario::Scenario) -> Option<Screen> {
         let catalog = self.catalog.clone()?;
         match s.job(&catalog, self.today) {
             Ok(job) => {
-                self.start(job, None, tutorial);
+                self.start(job, None, None);
                 None
             }
             Err(e) => {
@@ -624,9 +699,29 @@ impl Game {
             Outcome::Stay => None,
             Outcome::Back => Some(Screen::Title),
             Outcome::Drive(job) => {
-                self.start(*job, None, false);
+                self.start(*job, None, None);
                 None
             }
+        }
+    }
+
+    /// Begins a lesson, at once when the bus is in the lot already.
+    pub fn learn(&mut self, lesson: usize) {
+        let lot = !LESSONS[lesson].trip;
+        if let Some(p) = self.play.as_mut().filter(|p| lot && p.sim.in_lot()) {
+            p.train(lesson);
+            self.sounds.set_paused(false);
+            self.view.rig.center();
+            self.screen = Screen::Play;
+            self.view.cut();
+            return;
+        }
+        let Some(catalog) = self.catalog.clone() else {
+            return;
+        };
+        match scenario::training(&catalog, self.today, lot) {
+            Ok(job) => self.start(job, None, Some(lesson)),
+            Err(e) => self.failed(&format!("{e:#}")),
         }
     }
 
@@ -634,6 +729,19 @@ impl Game {
         let Some(p) = &mut self.play else {
             return Some(Screen::Title);
         };
+        if let Some(t) = &p.training {
+            let chosen = menu::pause(ui, t.lesson().title, t.in_lot());
+            match chosen.or(resume.then_some(Paused::Continue))? {
+                Paused::Continue => {}
+                Paused::Again => p.choose(Choice::Again),
+                Paused::Skip => p.choose(Choice::Skip),
+                Paused::Lessons => return Some(Screen::Lessons),
+                Paused::Settings => return Some(Screen::PauseSettings),
+                Paused::Quit => return Some(Screen::Title),
+            }
+            self.sounds.set_paused(false);
+            return Some(Screen::Play);
+        }
         let place = p
             .sim
             .trip_plan()

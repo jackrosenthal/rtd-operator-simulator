@@ -53,7 +53,7 @@ impl Props {
     }
 }
 
-fn meshes(p: &Palette, kind: PropKind) -> Vec<(MeshHandle, bool)> {
+pub fn meshes(p: &Palette, kind: PropKind) -> Vec<(MeshHandle, bool)> {
     let mut b = Builder::new();
     let mut lit = Builder::new();
     let orange = Skin::new(p.matte, rgb(ORANGE));

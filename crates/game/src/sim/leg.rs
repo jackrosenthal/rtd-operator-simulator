@@ -227,6 +227,21 @@ pub fn between(
         .then(|| Line::Road(Course::new(Some(&world.roads), path)))
 }
 
+/// A line across open ground.
+pub fn straight(from: DVec3, heading: f64) -> Line {
+    const LENGTH: f64 = 100.0;
+    let to = from + DVec2::from_angle(heading).extend(0.0) * LENGTH;
+    Line::Road(Course::new(
+        None,
+        RoadPath {
+            points: vec![from, to],
+            dist: vec![0.0, LENGTH],
+            legs: Vec::new(),
+            controls: Vec::new(),
+        },
+    ))
+}
+
 /// A smooth line between two places with headings, and the distance along.
 fn curve((from, h0): (DVec3, f64), (to, h1): (DVec3, f64)) -> (Vec<DVec3>, Vec<f64>) {
     let reach = from.distance(to) / 3.0;

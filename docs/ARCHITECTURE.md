@@ -350,6 +350,11 @@ The walk tries the menus and keys, drives, pauses, skips, closes, and resumes a
 shift, prints each problem, and fails when there is one.  Leave out `--quick`
 after changes to the settings, the panels, or the lesson.
 
+`--rehearse folder` lets a scripted player take the training with keys and the
+mouse, writes a picture of every step, and lists the time and the key presses
+of each.  `--lessons 2,3` picks lessons, and `--reaction 0.4` makes the player
+slower.
+
 ## Frame time
 
 `Renderer::timings` gives the milliseconds that the graphics card spent on each

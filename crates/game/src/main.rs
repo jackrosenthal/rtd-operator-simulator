@@ -16,7 +16,7 @@ mod scenario;
 mod sim;
 mod sound;
 mod strip;
-mod tutorial;
+mod training;
 mod ui;
 mod view;
 mod walkthrough;
@@ -48,8 +48,18 @@ struct Cli {
     /// folder.
     #[arg(long, value_name = "FOLDER")]
     strip: Option<PathBuf>,
+    /// Let a scripted player take the training, and write a picture of every
+    /// step into a folder.
+    #[arg(long, value_name = "FOLDER")]
+    rehearse: Option<PathBuf>,
+    /// With --rehearse, only these lessons, e.g., 2,3.
+    #[arg(long, value_delimiter = ',')]
+    lessons: Vec<usize>,
+    /// With --rehearse, seconds which the scripted player takes to react.
+    #[arg(long, default_value_t = 0.25)]
+    reaction: f64,
     /// With --screenshot, draw a screen of the game instead of the bare scene:
-    /// title, work, suggested, career, settings, controls, missing, play,
+    /// title, welcome, lessons, work, suggested, career, settings, controls, missing, play,
     /// pause, terminal, riders, duties, walk, bags, or debrief.
     #[arg(long)]
     screen: Option<String>,
@@ -123,6 +133,7 @@ fn main() -> Result<()> {
         log::Copy::Same
     } else if cli.screenshot.is_none()
         && cli.strip.is_none()
+        && cli.rehearse.is_none()
         && !cli.autopilot
         && cli.walkthrough.is_none()
     {
@@ -142,6 +153,16 @@ fn main() -> Result<()> {
     }
     if let Some(folder) = cli.walkthrough {
         return walkthrough::run(config, dir, &folder, cli.size, cli.quick);
+    }
+    if let Some(folder) = cli.rehearse {
+        return training::rehearsal::run(
+            config,
+            dir,
+            &folder,
+            &cli.lessons,
+            cli.size,
+            cli.reaction,
+        );
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);

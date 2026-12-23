@@ -309,6 +309,10 @@ impl Devices {
         }
     }
 
+    pub fn log_on(&self) -> ui::LogOn {
+        self.terminal.log_on()
+    }
+
     pub fn picture(&self, screen: Screen) -> Option<Picture<'_>> {
         if screen == Screen::Terminal {
             return Some(Picture {

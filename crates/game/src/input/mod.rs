@@ -18,6 +18,16 @@ pub enum Captured {
     Travel(Travel),
 }
 
+/// What the player uses.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Device {
+    #[default]
+    Keyboard,
+    Pad,
+    /// A steering wheel, or anything else without the layout of a gamepad.
+    Wheel,
+}
+
 #[derive(Default)]
 pub struct Input {
     pads: Option<gilrs::Gilrs>,
@@ -28,6 +38,9 @@ pub struct Input {
     /// Axis positions when the settings screen began to wait.
     listening: Option<FxHashMap<(String, Source), f32>>,
     captured: Option<Captured>,
+    device: Device,
+    /// Axis positions when `device` last changed.
+    rests: FxHashMap<(String, Source), f32>,
 }
 
 impl Input {
@@ -56,7 +69,26 @@ impl Input {
         self.button(Button::Key(code), down);
     }
 
+    /// A button of a gamepad, for tests and scripts.
+    #[cfg(test)]
+    pub fn pad(&mut self, button: gilrs::Button, down: bool) {
+        self.button(Button::Pad(button), down);
+    }
+
+    /// The device used last.
+    pub fn device(&self) -> Device {
+        self.device
+    }
+
     fn button(&mut self, button: Button, down: bool) {
+        if down {
+            self.device = match (button, self.device) {
+                (Button::Key(_), _) => Device::Keyboard,
+                // Buttons on a wheel's rim may carry a gamepad's names.
+                (Button::Raw(_), _) | (_, Device::Wheel) => Device::Wheel,
+                _ => Device::Pad,
+            };
+        }
         if !down {
             self.held.remove(&button);
         } else if self.held.insert(button) {
@@ -109,6 +141,14 @@ impl Input {
     }
 
     fn moved(&mut self, device: String, source: Source, value: f32) {
+        // A stick at rest trembles.
+        const MOVED: f32 = 0.3;
+        let rest = self.rests.entry((device.clone(), source)).or_insert(value);
+        if (value - *rest).abs() > MOVED {
+            *rest = value;
+            let wheel = matches!(source, Source::Raw(_)) || device.to_lowercase().contains("wheel");
+            self.device = if wheel { Device::Wheel } else { Device::Pad };
+        }
         self.raw.insert((device.clone(), source), value);
         if let Some(before) = &mut self.listening {
             let rest = *before.entry((device.clone(), source)).or_insert(value);

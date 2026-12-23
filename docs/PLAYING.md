@@ -32,11 +32,34 @@ with `./rtd-sim`, which also replaces `rtd-sim` in the commands below.
 
 ## Starting
 
-"Learn to drive" explains a first trip step by step.  "Suggested drives" are
-good second trips, and "Choose work" offers every block of any day in the
-schedule.
+The first start prepares textures, which takes up to a minute, and then offers
+the [training](#training).  "Suggested drives" are good first trips, and "Choose
+work" offers every block of any day in the schedule.
 
-The first start prepares textures, which takes up to a minute.
+## Training
+
+"Learn to drive" in the menu teaches the controls in an empty parking lot, one
+at a time.  Take the lessons in any order; the list remembers which ones you
+finished.
+
+| Lesson | What you practice |
+| --- | --- |
+| Look around the cab | The wheel, the pedals, the parking brake, and the mirrors |
+| Go and stop | Selecting Drive, releasing the parking brake, and stopping smoothly |
+| Steer | Weaving through cones, a right turn, and a left turn |
+| Mirrors, signals, and backing | Changing lanes, and backing up a short way |
+| Serve a bus stop | Pulling up to a curb, the kneeler, the door, the ramp, and pulling away |
+| Get ready for service | Logging on, the destination sign, the farebox, and announcements |
+| A first trip | Driving route 24 to a stop, with riders and light traffic |
+
+Follow the one instruction at the top of the screen.  The keys on the screen
+follow your settings, and change to the names of buttons and sticks when you use
+a controller or a wheel.
+
+- R starts the current part again, and Enter skips a step.
+- Escape leads to the list of lessons, and out of the training.
+- Mistakes have no effect on the career record.  In the lot, the bus stays below
+  15 mph.
 
 ## Graphics
 
@@ -97,10 +120,10 @@ No control needs a number pad, a mouse wheel, or a middle button.
 | Steer with the mouse | M |
 | Cameras | C, or F1 to F5 |
 | Free camera up, down | ], [ |
-| Riders, terminal, duties | R, Tab, O |
+| Riders, terminal, duties | R, Tab, O; in the training lot, R starts again |
 | Greet, announce the stop | T, Y |
 | Leave the seat, or sit down | U |
-| Skip a layover or a duty | Enter |
+| Skip a layover, a duty, or a step of the training | Enter |
 | Let time pass quickly while parked | 5 |
 | Let the computer drive | F10 |
 | Display, frame times, screenshot | F8, F9, F12 |

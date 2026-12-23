@@ -475,7 +475,7 @@ impl Benchmark {
                     ..Graphics::default()
                 };
                 game.apply_settings();
-                game.start(place.job(&catalog)?, None, false);
+                game.start(place.job(&catalog)?, None, None);
                 self.stage = Stage::Loading {
                     since: Instant::now(),
                     jumped: false,

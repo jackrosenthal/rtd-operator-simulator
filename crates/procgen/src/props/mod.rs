@@ -576,6 +576,9 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
 /// Lamps on poles over large parking lots near buildings.
 fn parking_lots(s: &mut Site) {
     const SPACING: f32 = 34.0;
+    // Aerial photos of November 2025 show no poles on this driving range near
+    // 39.7497, -104.8846, where the game's training happens.
+    const RANGE: [Vec2; 2] = [Vec2::new(9750.0, -363.0), Vec2::new(10020.0, -266.0)];
     let input = s.input;
     let buildings: Vec<Vec<Vec2>> = input
         .tile
@@ -600,6 +603,7 @@ fn parking_lots(s: &mut Site) {
                 let q = (Vec2::new(i as f32, k as f32) + 0.5) / n.as_vec2() * 2.0 - 1.0;
                 let at = c + axis * (q.x * half.x) + axis.perp() * (q.y * half.y);
                 let open = contains(&lot, at)
+                    && !(at.cmpge(RANGE[0]) & at.cmple(RANGE[1])).all()
                     && crate::kit::edge_distance(&lot, at) > 2.0
                     && !buildings.iter().any(|b| contains(b, at));
                 if open

@@ -85,9 +85,11 @@ pub fn run(
     config.graphics.mirrors = false;
     config.sound.master = 0.0;
     config.bindings = Bindings::default();
+    config.play.training_offered = false;
     let mut p = Player::new(config.clone(), dir.clone(), folder.to_owned(), size)?;
     p.quick = quick;
     let began = Instant::now();
+    p.part("the first start", Player::welcome);
     p.part("the title and its pages", Player::menus);
     if !quick {
         p.part("settings", Player::settings);
@@ -363,6 +365,17 @@ impl Player {
         Ok(())
     }
 
+    fn welcome(&mut self) -> Result<()> {
+        ensure!(
+            self.wait(120, |p| p.sees("Start training") && !p.game.busy()),
+            "a new player is not offered the training"
+        );
+        self.frames(2);
+        self.picture("welcome");
+        self.click("Not now")?;
+        self.title()
+    }
+
     fn menus(&mut self) -> Result<()> {
         self.title()?;
         self.picture("title");
@@ -373,6 +386,7 @@ impl Player {
         for (entry, shows) in [
             ("Choose work", "Find a route or a street"),
             ("Suggested drives", "Last bus"),
+            ("Learn to drive", "Look around the cab"),
             ("Career", "Finish a shift, and the record appears here."),
             ("Settings", "Graphics"),
         ] {
@@ -1150,15 +1164,25 @@ impl Player {
     fn lesson(&mut self) -> Result<()> {
         self.title()?;
         self.click("Learn to drive")?;
-        self.wait_for_shift()?;
-        self.frames(5);
-        self.need("Step 1 of")?;
-        self.press(KeyCode::Escape);
-        self.click("End the shift")?;
         self.frames(3);
-        if self.sees("Finish") {
-            self.click("Finish")?;
-        }
+        self.click("Start")?;
+        self.wait_for_shift()?;
+        self.frames(15);
+        self.need("Look to both sides.")?;
+        self.picture("lesson");
+        self.press(KeyCode::Enter);
+        self.frames(15);
+        self.need("Find the steering wheel.")?;
+        self.press(KeyCode::Escape);
+        self.click("Skip this step")?;
+        self.frames(15);
+        self.need("Look down at the pedals.")?;
+        self.press(KeyCode::Escape);
+        self.picture("pause in a lesson");
+        self.click("Choose a lesson")?;
+        self.frames(3);
+        self.need("Go and stop")?;
+        self.click("Back")?;
         self.title()
     }
 

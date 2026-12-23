@@ -3,10 +3,11 @@
 use anyhow::Result;
 use jiff::civil::{Date, Weekday};
 use rtd_core::time::ServiceTime;
+use rtd_schedule::SpecIx;
 
 use crate::data::Catalog;
 use crate::headless::WorkArgs;
-use crate::job::Job;
+use crate::job::{Begin, Job};
 use crate::weather::Choice;
 
 pub struct Scenario {
@@ -92,8 +93,8 @@ pub const ALL: &[Scenario] = &[
     },
 ];
 
-/// A quiet trip for the tutorial.
-pub const TUTORIAL: Scenario = Scenario {
+/// A quiet trip for the training.
+const TRAINING: Scenario = Scenario {
     name: "Learn to drive",
     when: "",
     story: "",
@@ -103,6 +104,18 @@ pub const TUTORIAL: Scenario = Scenario {
     weather: Choice::Clear,
     day: weekday,
 };
+
+/// Work for a lesson, in the lot or on the road, with a 40-foot bus.
+pub fn training(catalog: &Catalog, today: Date, lot: bool) -> Result<Job> {
+    let specs = &catalog.schedule.curated.specs;
+    let spec = specs.iter().position(|s| s.id == "gillig-lf40-6300");
+    let job = TRAINING.job(catalog, today)?;
+    Ok(Job {
+        begin: if lot { Begin::Lot } else { job.begin },
+        spec: spec.map(|i| SpecIx(i as u16)),
+        ..job
+    })
+}
 
 impl Scenario {
     pub fn job(&self, catalog: &Catalog, today: Date) -> Result<Job> {

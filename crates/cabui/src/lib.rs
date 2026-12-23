@@ -28,7 +28,7 @@ pub use input::{
     Block, DeviceInput, FareLevel, FareResult, Maneuver, Occurrence, Operator, PrinterState,
     Progress, Radio, Ribbon, SignInput, StopPlan, TripPlan, Turn, fare_messages, radio_route,
 };
-pub use terminal::{Canned, Terminal};
+pub use terminal::{Canned, LogOn, Terminal};
 pub use validator::{Validator, ValidatorLights};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

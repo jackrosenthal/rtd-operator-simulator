@@ -180,6 +180,20 @@ impl Modeled {
         Some((c, world[c.node].transform_point3(c.center)))
     }
 
+    /// Where a control, a mirror, or a screen is, in vehicle coordinates.
+    pub fn place(&self, name: &str) -> Option<Vec3> {
+        let model = &self.product.model;
+        let world = self.pose.world(model);
+        let control = model.controls.iter().find(|c| c.name == name);
+        if let Some(c) = control {
+            return Some(world.get(c.node)?.transform_point3(c.center));
+        }
+        let mirror = model.mirrors.iter().find(|m| m.name == name);
+        let screen = model.screens.iter().find(|s| s.name == name);
+        let node = mirror.map(|m| m.node).or(screen.map(|s| s.node))?;
+        Some(world.get(node)?.transform_point3(Vec3::ZERO))
+    }
+
     /// The display on a ray in vehicle coordinates, with the pixel.
     pub fn display(&self, origin: Vec3, direction: Vec3) -> Option<(Screen, [f32; 2])> {
         let model = &self.product.model;
