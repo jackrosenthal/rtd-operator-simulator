@@ -172,6 +172,7 @@ fn prop_size(kind: &PropKind) -> Option<(f64, f64, ObstacleKind)> {
         PropKind::TrafficSignal => (0.15, 6.0, Pole),
         PropKind::PowerPole => (0.18, 11.0, Pole),
         PropKind::CatenaryPole => (0.18, 7.0, Pole),
+        PropKind::PowerTower => (1.0, 30.0, Pole),
         PropKind::GuideSign { .. } => (0.2, 7.0, Pole),
         PropKind::Bollard => (0.1, 1.0, Pole),
         PropKind::Flagpole => (0.08, 9.0, Pole),

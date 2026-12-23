@@ -154,16 +154,15 @@ impl World {
     ) -> Option<Route> {
         let roads = &*self.roads;
         let near = |p: DVec3, heading| -> Option<LaneHit> {
-            self.roads_index()
-                .nearest(roads, p, heading, 100.0, |e, kind| {
-                    let class = roads.edges[e.ix()].class;
-                    preference(driver, class).is_some()
-                        && (matches!(kind, LaneKind::Drive | LaneKind::Express)
-                            || kind == LaneKind::Bus && driver == Driver::Bus)
-                })
+            self.lanes.nearest(roads, p, heading, 100.0, |e, kind| {
+                let class = roads.edges[e.ix()].class;
+                preference(driver, class).is_some()
+                    && (matches!(kind, LaneKind::Drive | LaneKind::Express)
+                        || kind == LaneKind::Bus && driver == Driver::Bus)
+            })
         };
         let (start, goal) = (near(from, heading)?, near(to, None)?);
-        let lengths = &self.roads_index().lengths;
+        let lengths = &self.lengths;
         let travel = |e: u32, meters: f64| {
             let edge = &roads.edges[e as usize];
             let factor = preference(driver, edge.class).unwrap_or(1.0);
@@ -304,7 +303,7 @@ impl World {
         let last = route.edges.len() - 1;
         for (i, &(e, forward)) in route.edges.iter().enumerate() {
             let edge = &roads.edges[e.ix()];
-            let whole = self.roads_index().lengths[e.ix()] as f64;
+            let whole = self.lengths[e.ix()] as f64;
             let start = if i == 0 {
                 route.from
             } else if forward {

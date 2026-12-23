@@ -1,7 +1,6 @@
 use glam::{DVec2, DVec3};
-use rtd_core::world::{EdgeIx, LaneKind, RoadGraph};
+use rtd_core::world::{EdgeIx, LaneKind, RoadEdge, RoadGraph};
 
-use crate::angle_between;
 use crate::grid::Grid;
 
 const CELL: f64 = 32.0;
@@ -40,22 +39,32 @@ struct Segment {
     start: f32,
 }
 
-pub(crate) struct RoadIndex {
+/// Finds lanes among some of the road graph's edges.
+pub(crate) struct LaneIndex {
     segments: Vec<Segment>,
     grid: Grid,
-    /// Meters, per edge.
-    pub lengths: Vec<f32>,
+}
+
+/// Meters along each edge's `points`.
+pub(crate) fn lengths(roads: &RoadGraph) -> Vec<f32> {
+    let length = |e: &RoadEdge| -> f64 {
+        let steps = e.points.windows(2);
+        steps.map(|w| xy(w[0]).distance(xy(w[1]))).sum()
+    };
+    roads.edges.iter().map(|e| length(e) as f32).collect()
 }
 
 fn xy(p: [f32; 3]) -> DVec2 {
     DVec2::new(p[0] as f64, p[1] as f64)
 }
 
-impl RoadIndex {
-    pub fn build(roads: &RoadGraph) -> Self {
+impl LaneIndex {
+    pub fn build(roads: &RoadGraph, include: impl Fn(&RoadEdge) -> bool) -> Self {
         let mut segments = Vec::new();
-        let mut lengths = Vec::with_capacity(roads.edges.len());
         for (e, edge) in roads.edges.iter().enumerate() {
+            if !include(edge) {
+                continue;
+            }
             let mut start = 0.0;
             for w in edge.points.windows(2) {
                 segments.push(Segment {
@@ -67,7 +76,6 @@ impl RoadIndex {
                 });
                 start += xy(w[0]).distance(xy(w[1]));
             }
-            lengths.push(start as f32);
         }
         let boxes = segments.iter().map(|s| {
             let (a, b, half) = (xy(s.a), xy(s.b), s.half as f64);
@@ -76,7 +84,6 @@ impl RoadIndex {
         Self {
             grid: Grid::build(CELL, boxes),
             segments,
-            lengths,
         }
     }
 
@@ -89,7 +96,9 @@ impl RoadIndex {
         keep: impl Fn(EdgeIx, LaneKind) -> bool,
     ) -> Option<LaneHit> {
         let at = p.truncate();
-        let mut best: Option<(f64, LaneHit)> = None;
+        let facing = heading.map(DVec2::from_angle);
+        // With the direction of travel; angles wait until the end.
+        let mut best: Option<(f64, LaneHit, DVec2)> = None;
         let cells = self.grid.cells(at - reach, at + reach);
         self.grid.visit(cells, |i, _| {
             let s = &self.segments[i as usize];
@@ -118,7 +127,7 @@ impl RoadIndex {
             if climb > LEVEL {
                 return;
             }
-            let forward = d.y.atan2(d.x);
+            let agree = facing.map_or(0.0, |f| f.dot(d) / length);
             let edge = &roads.edges[s.edge as usize];
             let mut before = -half;
             for (n, lane) in edge.lanes.iter().enumerate() {
@@ -132,30 +141,27 @@ impl RoadIndex {
                 if outside > reach {
                     continue;
                 }
-                let travel = if lane.forward {
-                    forward
-                } else {
-                    angle_between(forward, std::f64::consts::PI)
-                };
-                let astray = heading.map_or(0.0, |h| {
-                    (1.0 - angle_between(h, travel).cos()) / 2.0 * WRONG_WAY
-                });
+                let sign = if lane.forward { 1.0 } else { -1.0 };
+                let astray = facing.map_or(0.0, |_| (1.0 - sign * agree) / 2.0 * WRONG_WAY);
                 // The last term settles ties at shared lane edges.
                 let cost = outside + astray + climb + side.abs() * 1e-3;
-                if best.is_none_or(|b| cost < b.0) {
+                if best.as_ref().is_none_or(|b| cost < b.0) {
                     let hit = LaneHit {
                         edge: EdgeIx(s.edge),
                         lane: n,
                         dist: s.start as f64 + on,
-                        offset: if lane.forward { -side } else { side },
+                        offset: -side * sign,
                         outside,
-                        heading: travel,
+                        heading: 0.0,
                         height,
                     };
-                    best = Some((cost, hit));
+                    best = Some((cost, hit, d * sign));
                 }
             }
         });
-        best.map(|b| b.1)
+        best.map(|(_, hit, travel)| LaneHit {
+            heading: travel.to_angle(),
+            ..hit
+        })
     }
 }

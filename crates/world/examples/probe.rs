@@ -104,6 +104,9 @@ fn main() -> Result<()> {
             .nearest_lane(p, Some(1.0), 5.0, |_, k| k == LaneKind::Drive)
             .is_some()
     });
+    measure("nearest walkway within 5 m", &points, |p| {
+        world.nearest_walk(p, 5.0).is_some()
+    });
     measure("obstacles within 15 m", &points, |p| {
         let mut n = 0;
         world.obstacles_near(p.truncate(), 15.0, |_| n += 1);

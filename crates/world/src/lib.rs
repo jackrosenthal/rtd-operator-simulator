@@ -51,7 +51,11 @@ pub struct World {
     pub roads: Arc<RoadGraph>,
     pub rails: Arc<RailGraph>,
     pub horizon: Arc<Horizon>,
-    index: lanes::RoadIndex,
+    /// Roads which vehicles use.
+    pub(crate) lanes: lanes::LaneIndex,
+    walks: lanes::LaneIndex,
+    /// Meters, per road edge.
+    pub(crate) lengths: Vec<f32>,
     stream: stream::Streamer,
 }
 
@@ -92,7 +96,9 @@ impl World {
         let (roads, rails) = (Arc::new(roads), Arc::new(rails));
         let builder = surface::SurfaceBuilder::new(roads.clone(), rails.clone());
         Ok(Self {
-            index: lanes::RoadIndex::build(&roads),
+            lanes: lanes::LaneIndex::build(&roads, |e| !is_walk(e)),
+            walks: lanes::LaneIndex::build(&roads, is_walk),
+            lengths: lanes::lengths(&roads),
             stream: stream::Streamer::new(data_dir.to_owned(), builder, config)?,
             horizon: Arc::new(horizon),
             roads,
@@ -156,6 +162,7 @@ impl World {
     /// Lane nearest to a point within `reach` meters, on roads near the
     /// elevation `p.z`.  With a heading, prefers lanes in that direction.
     /// `keep` selects lanes, e.g., `|_, kind| kind == LaneKind::Drive`.
+    /// Leaves out ways without motor traffic; see [`World::nearest_walk`].
     pub fn nearest_lane(
         &self,
         p: DVec3,
@@ -163,12 +170,17 @@ impl World {
         reach: f64,
         keep: impl Fn(EdgeIx, LaneKind) -> bool,
     ) -> Option<LaneHit> {
-        self.index.nearest(&self.roads, p, heading, reach, keep)
+        self.lanes.nearest(&self.roads, p, heading, reach, keep)
+    }
+
+    /// Nearest footway, cycleway, or pedestrian street within `reach` meters.
+    pub fn nearest_walk(&self, p: DVec3, reach: f64) -> Option<LaneHit> {
+        self.walks.nearest(&self.roads, p, None, reach, |_, _| true)
     }
 
     /// Meters along an edge's `points`.
     pub fn edge_length(&self, edge: EdgeIx) -> f64 {
-        self.index.lengths[edge.ix()] as f64
+        self.lengths[edge.ix()] as f64
     }
 
     /// Visits each building wall, barrier, and post within `radius` of `p` in
@@ -191,10 +203,14 @@ impl World {
             }
         }
     }
+}
 
-    pub(crate) fn roads_index(&self) -> &lanes::RoadIndex {
-        &self.index
-    }
+/// Closed to motor traffic, except the odd delivery.
+fn is_walk(e: &RoadEdge) -> bool {
+    matches!(
+        e.class,
+        RoadClass::Pedestrian | RoadClass::Cycleway | RoadClass::Footway
+    )
 }
 
 /// `a - b`, wrapped to within half a turn.
