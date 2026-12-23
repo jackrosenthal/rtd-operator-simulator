@@ -32,8 +32,8 @@ pub struct RailCrossing {
 
 pub struct Course {
     pub path: RoadPath,
-    /// Highest speed every `STEP` meters, for curves and speed limits.
-    profile: Vec<f32>,
+    /// Highest speed every `STEP` meters, for curves and turns.
+    curves: Vec<f32>,
     /// Posted limit every `STEP` meters.
     limits: Vec<Option<f32>>,
     /// Inside a bus station, every `STEP` meters.
@@ -148,12 +148,11 @@ impl Course {
                 crawl[from.min(n)..to.min(n)].fill(true);
             }
         }
-        let profile = (0..n)
+        let curves = (0..n)
             .map(|i| {
                 let s = i as f64 * STEP;
                 let curve = (LATERAL / curvature(&path, s).abs().max(1e-6)).sqrt();
-                let limit = limits[i].map_or(DEFAULT_LIMIT, f64::from);
-                let v = curve.min(limit).max(SLOWEST) as f32;
+                let v = curve.max(SLOWEST) as f32;
                 if crawl[i] { v.min(CRAWL) } else { v }
             })
             .collect();
@@ -162,7 +161,7 @@ impl Course {
             ride,
             station: inside,
             path,
-            profile,
+            curves,
             limits,
         }
     }
@@ -194,18 +193,21 @@ impl Course {
     }
 
     /// Highest speed now which still allows slowing at `brake` for everything
-    /// within `ahead` meters.
-    pub fn speed_ahead(&self, dist: f64, ahead: f64, brake: f64) -> f64 {
+    /// within `ahead` meters.  A slick road takes `share` of the limit, and
+    /// `grip` of the speed in curves.
+    pub fn speed_ahead(&self, dist: f64, ahead: f64, brake: f64, share: f64, grip: f64) -> f64 {
         let first = (dist.max(0.0) / STEP) as usize;
         let last = ((dist.max(0.0) + ahead) / STEP) as usize;
-        self.profile
+        self.curves
             .iter()
+            .zip(&self.limits)
             .enumerate()
             .skip(first)
             .take(last.saturating_sub(first) + 1)
-            .map(|(i, &v)| {
+            .map(|(i, (&curve, limit))| {
                 let gap = (i as f64 * STEP - dist).max(0.0);
-                let v = f64::from(v);
+                let limit = limit.map_or(DEFAULT_LIMIT, f64::from);
+                let v = (f64::from(curve) * grip).min(limit * share);
                 (v * v + 2.0 * brake * gap).sqrt()
             })
             .fold(f64::INFINITY, f64::min)

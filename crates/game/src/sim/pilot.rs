@@ -235,13 +235,13 @@ impl Pilot {
         // Anticipate, since the engine and the brakes lag.
         // RTD takes a quarter off the speed on wet roads, half on packed snow,
         // and two thirds on ice.
-        let share = match care {
-            c if c < 0.3 => 0.32,
-            c if c < 0.5 => 0.48,
-            c if c < 1.0 => 0.73,
-            _ => 1.0,
+        let (share, grip) = match care {
+            c if c < 0.3 => (0.32, 0.5),
+            c if c < 0.5 => (0.48, 0.75),
+            c if c < 1.0 => (0.73, 0.9),
+            _ => (1.0, 1.0),
         };
-        let cruise = course.speed_ahead(dist + speed * 0.6, 220.0, BRAKE * care) * share;
+        let cruise = course.speed_ahead(dist + speed * 0.6, 220.0, BRAKE * care, share, grip);
         let wanted = self.plan(dist, speed, cruise, goal);
         controls.gear = Gear::Drive;
         controls.parking_brake = false;

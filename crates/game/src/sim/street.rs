@@ -80,6 +80,7 @@ struct Seen {
     avoidable: bool,
     /// When somebody moved into the way right in front.
     cut_in: Option<f64>,
+    gap: f64,
     last: f64,
 }
 
@@ -186,7 +187,11 @@ impl Street {
             let stop = REACTION * (ours - theirs).max(0.0)
                 + (ours * ours - theirs * theirs).max(0.0) / (2.0 * FIRM);
             let avoidable = stop < gap.max(0.1);
-            let before = self.threats.get(&who).copied();
+            // Whoever comes much closer than the player drove cut in again.
+            let before = self.threats.get(&who).copied().filter(|b| {
+                let driven = ours * (time - b.last);
+                gap > b.gap - 2.0 * driven - 2.0
+            });
             sudden |= !avoidable && before.is_none_or(|b| !b.avoidable) && ours > theirs + 0.5;
             let cut_in = match before {
                 Some(b) => b.cut_in,
@@ -196,6 +201,7 @@ impl Street {
             let now = Seen {
                 avoidable,
                 cut_in,
+                gap,
                 last: time,
             };
             seen.insert(who, now);
