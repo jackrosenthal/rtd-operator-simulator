@@ -275,7 +275,10 @@ impl Street {
         };
         let left = light.line - here.dist;
         let crossed = before.is_some_and(|b| {
-            b.junction == light.junction && b.line > here.dist - here.speed * TICK_DT
+            // A better estimate of the line is not a crossing.
+            b.junction == light.junction
+                && (b.line - light.line).abs() < 1.5
+                && b.line > here.dist - here.speed * TICK_DT
         });
         if crossed && left <= 0.0 {
             let halted = here.dist - self.halted < 15.0;
@@ -349,10 +352,13 @@ impl Street {
             Turn::Right => shown.right.or(shown.through),
             Turn::Through => shown.through,
         }?;
+        // The lanes of a skewed street end at different places, and only their
+        // average is known.
         let line = course
             .path
             .project(head.position, point.dist - 40.0..point.dist + 5.0)
-            .0;
+            .0
+            - 4.0;
         Some(Light {
             junction,
             line,
