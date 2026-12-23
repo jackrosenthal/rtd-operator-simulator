@@ -382,6 +382,8 @@ pub struct Traffic {
     pub(crate) player: Option<Player>,
     pub(crate) player_course: Option<Course>,
     pub(crate) player_x: f64,
+    /// Seconds for which the player's bus has stood with closed doors.
+    pub(crate) player_waits: f64,
     pub(crate) player_line: Option<StopLine>,
     scratch: Scratch,
     /// Signalized intersections by 256 m cell.
@@ -453,6 +455,7 @@ impl Traffic {
             player: None,
             player_course: None,
             player_x: 0.0,
+            player_waits: 0.0,
             player_line: None,
             scratch: Scratch::default(),
             signal_cells,
@@ -605,6 +608,9 @@ impl Traffic {
         self.weather = *weather;
         self.focus = player.position;
         self.player = Some(player.clone());
+        let waits =
+            player.kind == PlayerKind::Bus && !player.doors_open && player.velocity.length() < 0.3;
+        self.player_waits = if waits { self.player_waits + DT } else { 0.0 };
         self.events.clear();
         self.work = Work::default();
         for v in &mut self.vehicles {

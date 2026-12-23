@@ -3,6 +3,7 @@
 
 pub mod autopilot;
 pub mod cab;
+mod cabin;
 pub mod cost;
 pub mod course;
 pub mod duty;
@@ -19,7 +20,7 @@ use std::time::Instant;
 use self::cost::{Costs, Part};
 
 use anyhow::{Context, Result};
-use glam::{DQuat, DVec2, DVec3, Vec3};
+use glam::{DQuat, DVec2, DVec3};
 use jiff::civil::Weekday;
 use rtd_core::geo::TileId;
 use rtd_core::pack;
@@ -37,7 +38,7 @@ use rtd_ops::plan::{Planner, TripPlan};
 use rtd_ops::storm::RoadState;
 use rtd_ops::{Operations, Setup, StartAt};
 use rtd_passengers as people;
-use rtd_passengers::{EventKind, Interior, Motion, VehicleId, VehicleInput};
+use rtd_passengers::{EventKind, Motion, VehicleId, VehicleInput};
 use rtd_physics::collision::{Collider, Obstacles, Segment};
 use rtd_physics::{Bus, Comfort, DT, RoadCondition, Train};
 use rtd_schedule::curated::Side;
@@ -152,6 +153,8 @@ pub struct Sim {
     pub harsh: u32,
     steps: u64,
     pub costs: Costs,
+    /// The cars from front to rear.
+    pub cabins: Vec<cabin::Cabin>,
     pub world: Option<World>,
     pub player: Player,
     /// Poses one step earlier.
@@ -298,6 +301,8 @@ impl Sim {
         } else {
             Player::Bus(Box::new(Bus::new(&spec)))
         };
+        let numbers = &day.vehicle(vehicle).equipment.fleet_numbers;
+        let cabins = cabin::cabins(&spec, numbers, player.states().len());
         let controls = cab::at_rest(&spec);
         let density = f64::from(realism.traffic);
         let street = world
@@ -317,6 +322,7 @@ impl Sim {
             harsh: 0,
             steps: 0,
             costs: Costs::default(),
+            cabins,
             world,
             player,
             before: Vec::new(),
@@ -826,24 +832,37 @@ impl Sim {
         let (Player::Bus(bus), Some(street)) = (&mut self.player, &mut self.street) else {
             return;
         };
-        let Some(hit) = street.collide(bus, &mut self.collider, &self.obstacles) else {
+        let hit = street.collide(bus, &mut self.collider, &self.obstacles, self.time);
+        let Some(hit) = hit.filter(|h| !h.again) else {
             return;
         };
         if hit.speed > 0.3 {
-            tracing::debug!(?hit, "contact");
+            if tracing::enabled!(tracing::Level::DEBUG) {
+                let near = street
+                    .traffic
+                    .vehicles()
+                    .iter()
+                    .filter(|v| v.front().truncate().distance(hit.point) < v.length() + 1.0)
+                    .map(|v| (v.id.0, v.speed, v.activity, street.traffic.explain(v.id)))
+                    .collect::<Vec<_>>();
+                tracing::debug!(?hit, ?near, "contact");
+            }
             let state = bus.state();
             let to = hit.point.extend(state.position.z) - state.position;
             let ahead = (state.orientation.inverse() * to).x > -0.5;
-            let with = match (hit.vehicle, ahead) {
-                (true, true) => Struck::VehicleAhead,
-                (true, false) => Struck::Vehicle,
-                (false, _) => Struck::Object,
+            let other = hit.vehicle.and_then(|id| street.traffic.vehicle(id));
+            let forward = (state.orientation * DVec3::X).truncate();
+            let with = match other {
+                Some(v) if ahead && v.heading().dot(forward) > 0.7 => Struck::VehicleAhead,
+                Some(_) => Struck::Vehicle,
+                None => Struck::Object,
             };
-            let moving = state.speed.abs() > 0.5;
+            let what = other.map_or("something at the roadside", |v| street::name(v.kind));
             self.hit(Event::Collision(Collision {
                 with,
                 impact_speed: hit.speed as f32,
-                preventable: moving,
+                preventable: hit.preventable,
+                what: what.into(),
                 injury: hit.speed > 8.0,
             }));
         }
@@ -1007,15 +1026,7 @@ impl Sim {
             ix,
             |_| None,
         );
-        let mut interior = Interior::generic(&self.spec);
-        let half = self.spec.width / 2.0;
-        interior.bays = foot::curb_bays(&self.spec)
-            .map(|door| people::LuggageBay {
-                door,
-                center: Vec3::new(-self.spec.luggage_doors[door].offset, -half, 0.6),
-            })
-            .collect();
-        let cars = vec![interior; self.player.states().len()];
+        let cars = self.cabins.iter().map(|c| c.interior.clone()).collect();
         // Riders due at the stops behind the vehicle are already on board.
         let from = plan
             .stops
@@ -1336,7 +1347,7 @@ impl Sim {
                 }
                 // Nobody can stop for a customer who comes at the last moment.
                 let v = f64::from(state.speed);
-                if v * v / 2.0 > 1.5 * left.max(0.1) {
+                if v * 1.5 + v * v / 2.6 > left.max(0.1) {
                     let seen = self.awaited.filter(|a| a.0 == i).map_or(0, |a| a.1);
                     scene.waiting = scene.waiting.min(seen);
                 } else {
@@ -1394,6 +1405,11 @@ impl Sim {
 
     /// Meters from the course to the curbs at the left and the right.
     pub fn room(&self, dist: f64) -> (f64, f64) {
+        self.room_within(dist, 4.0)
+    }
+
+    /// The same, for curbs and objects up to `reach` meters away.
+    pub fn room_within(&self, dist: f64, reach: f64) -> (f64, f64) {
         let (Line::Road(course), Some(world)) = (&self.leg.line, &self.world) else {
             return (f64::INFINITY, f64::INFINITY);
         };
@@ -1402,8 +1418,8 @@ impl Sim {
         let quarter = std::f64::consts::FRAC_PI_2;
         let side = |a: f64| {
             let out = DVec2::from_angle(h + a);
-            let mut room = curb(world, p, out, 4.0).unwrap_or(f64::INFINITY);
-            world.obstacles_near(p.truncate(), 4.0, |o| {
+            let mut room = curb(world, p, out, reach).unwrap_or(f64::INFINITY);
+            world.obstacles_near(p.truncate(), reach, |o| {
                 if o.kind == ObstacleKind::Furniture || o.z.0 > p.z + 3.2 || o.z.1 < p.z + 0.3 {
                     return;
                 }

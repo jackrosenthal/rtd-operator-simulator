@@ -7,7 +7,7 @@ use glam::{DQuat, DVec2, DVec3};
 use rtd_core::world::{Control, JunctionIx};
 use rtd_ops::input::{Aspect as Shown, Event, Lead, RailAspect as Block, RailSignal, SignalAhead};
 use rtd_passengers as people;
-use rtd_physics::collision::{Body, Collider, Contact, Obstacles};
+use rtd_physics::collision::{Body, Collider, Contact, Obstacles, Other};
 use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
@@ -70,6 +70,11 @@ pub struct Street {
     beside: FxHashMap<VehicleId, Near>,
     shapes: Vec<Shape>,
     bodies: Vec<Body>,
+    /// Vehicles ahead of the bumper, and whether the player had the time to
+    /// stop behind each.
+    threats: FxHashMap<VehicleId, bool>,
+    /// When the player last touched each vehicle.
+    touched: FxHashMap<VehicleId, f64>,
     /// Trips and stops of vehicles which opened their doors already.
     met: FxHashSet<(VehicleIx, usize, usize)>,
 }
@@ -90,6 +95,8 @@ impl Street {
             beside: FxHashMap::default(),
             shapes: Vec::new(),
             bodies: Vec::new(),
+            threats: FxHashMap::default(),
+            touched: FxHashMap::default(),
             met: FxHashSet::default(),
         }
     }
@@ -110,6 +117,7 @@ impl Street {
         if here.speed.abs() < 0.2 {
             self.halted = here.dist;
         }
+        self.watch_ahead(player, here);
         match &leg.line {
             Line::Road(course) => {
                 self.watch_light(course, here, events);
@@ -117,6 +125,57 @@ impl Street {
             }
             Line::Rail(_) => self.watch_block(events),
         }
+    }
+
+    /// Notes who is in the way, and whether a careful operator could stop.
+    fn watch_ahead(&mut self, player: &Player, here: Here) {
+        /// Seconds to see, decide, and move the foot.
+        const REACTION: f64 = 1.5;
+        /// A firm stop which keeps standing riders on their feet, in m/s².
+        const FIRM: f64 = 2.5;
+        let Some(front) = player.sections.first() else {
+            return;
+        };
+        let nose = player.position.truncate();
+        let half = here.width / 2.0 + 0.2;
+        let mut seen = FxHashMap::default();
+        for v in self.traffic.vehicles() {
+            if v.front().truncate().distance(nose) > 90.0 + v.length() {
+                continue;
+            }
+            let along = v.heading().dot(front.axis);
+            let gap = v
+                .sections
+                .iter()
+                .flat_map(|s| s.rect().corners())
+                .filter_map(|c| {
+                    let to = c - nose;
+                    let x = to.dot(front.axis);
+                    (x > -1.0 && front.axis.perp_dot(to).abs() < half).then_some(x)
+                })
+                .fold(f64::INFINITY, f64::min);
+            if gap.is_infinite() {
+                continue;
+            }
+            let theirs = (v.speed * along).max(0.0);
+            let ours = here.speed.max(0.0);
+            let stop = REACTION * (ours - theirs).max(0.0)
+                + (ours * ours - theirs * theirs).max(0.0) / (2.0 * FIRM);
+            let before = self.threats.get(&v.id).copied().unwrap_or(false);
+            seen.insert(v.id, before || stop < gap.max(0.1));
+        }
+        self.threats = seen;
+    }
+
+    /// Whether the player could have avoided the contact.
+    fn preventable(&self, hit: &Contacted, velocity: DVec2) -> bool {
+        let ours = velocity.dot(hit.toward);
+        let theirs = -hit.velocity.dot(hit.toward);
+        if velocity.length() < 0.5 || theirs > ours {
+            return false;
+        }
+        // Whoever never was in front came from the side.
+        self.threats.get(&hit.vehicle).copied().unwrap_or(false)
     }
 
     fn watch_light(&mut self, course: &Course, here: Here, events: &mut Vec<Event>) {
@@ -352,6 +411,94 @@ impl Street {
         best
     }
 
+    /// The speed which lets a vehicle go first whose way joins the player's
+    /// in the next seconds, if there is one.
+    pub fn converging(
+        &self,
+        course: &Course,
+        dist: f64,
+        speed: f64,
+        shift: impl Fn(f64) -> f64,
+    ) -> Option<f64> {
+        const BODY: f64 = 1.35;
+        let here = course.at(dist).0;
+        let mut slowest: Option<f64> = None;
+        for v in self.traffic.vehicles() {
+            let front = v.front();
+            if v.speed < 1.0 || v.presence < 0.5 || front.distance(here) > 25.0 {
+                continue;
+            }
+            let span = dist - 30.0..dist + 60.0;
+            let (at, _) = course.path.project(front.truncate(), span.clone());
+            let along = v.heading().dot(DVec2::from_angle(course.at(at).1));
+            if at < dist - 8.0 || along < 0.5 {
+                continue;
+            }
+            // How far beside the way the nearest part is after `t` seconds.
+            let beside = |t: f64| {
+                let bumper = dist + speed * t;
+                v.sections
+                    .iter()
+                    .flat_map(|s| {
+                        let r = s.rect();
+                        [-1.0, 0.0, 1.0].map(|k| (r.center + r.axis * (r.half.x * k), r.half.y))
+                    })
+                    .map(|(p, half)| {
+                        let (at, left) = course
+                            .path
+                            .project(p + v.heading() * (v.speed * t), span.clone());
+                        if (bumper - 12.0..bumper + 2.0).contains(&at) {
+                            (left - shift(at)).abs() - half
+                        } else {
+                            f64::INFINITY
+                        }
+                    })
+                    .fold(f64::INFINITY, f64::min)
+            };
+            if [0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
+                .iter()
+                .any(|&t| beside(t) < BODY)
+            {
+                let give = (v.speed * along - 1.5).max(0.0);
+                slowest = Some(slowest.map_or(give, |s| s.min(give)));
+            }
+        }
+        slowest
+    }
+
+    /// Meters to where a vehicle that comes from the side would be hit in the
+    /// next seconds.
+    pub fn crossing(&self, course: &Course, dist: f64, speed: f64) -> Option<f64> {
+        let here = course.at(dist).0;
+        let mut nearest: Option<f64> = None;
+        for v in self.traffic.vehicles() {
+            let p = v.front();
+            if v.speed < 1.0 || v.presence < 0.5 || p.distance(here) > 10.0 + 4.0 * speed {
+                continue;
+            }
+            let span = dist..dist + 5.0 * speed + 20.0;
+            let (at, left) = course.path.project(p.truncate(), span.clone());
+            let way = DVec2::from_angle(course.at(at).1);
+            let across = way.perp_dot(v.heading()) * v.speed;
+            // Whoever is still behind a curb may yet stop.
+            if left.abs() > 6.0 || across * left > 0.0 || across.abs() < 0.7 {
+                continue;
+            }
+            for k in 1..=8 {
+                let t = 0.4 * f64::from(k);
+                let q = p.truncate() + v.heading() * (v.speed * t);
+                let (at, left) = course.path.project(q, span.clone());
+                let bumper = dist + speed * t;
+                let hit = (bumper - 12.0..bumper + 6.0).contains(&at);
+                if left.abs() < 2.4 && hit && at > dist {
+                    nearest = Some(nearest.map_or(at - dist, |n| n.min(at - dist)));
+                    break;
+                }
+            }
+        }
+        nearest
+    }
+
     /// Whether the player can move into the lane at the left for `reach`
     /// meters.
     pub fn lane_free(&self, course: &Course, dist: f64, reach: f64) -> bool {
@@ -458,7 +605,9 @@ impl Street {
         bus: &mut Bus,
         collider: &mut Collider,
         still: &Obstacles,
+        time: f64,
     ) -> Option<Hit> {
+        let velocity = bus.state().velocity.truncate();
         for s in &mut self.shapes {
             s.rect.center += s.velocity * DT;
         }
@@ -480,9 +629,30 @@ impl Street {
             b
         }));
         let contacts = collider.step(bodies, still);
-        let hit = strongest(contacts, own)?;
+        let hit = strongest(contacts, own);
         bus.apply_collision(&bodies[..own]);
-        Some(hit)
+        let (contact, other) = hit?;
+        let mut out = Hit {
+            speed: contact.closing_speed,
+            point: contact.point,
+            vehicle: None,
+            preventable: velocity.length() > 0.5,
+            again: false,
+        };
+        if let Some(k) = other {
+            let shape = &self.shapes[k];
+            let outward = if contact.body < own { -1.0 } else { 1.0 };
+            let contacted = Contacted {
+                vehicle: shape.vehicle,
+                toward: contact.normal * outward,
+                velocity: shape.velocity,
+            };
+            out.vehicle = Some(shape.vehicle);
+            out.preventable = self.preventable(&contacted, velocity);
+            let last = self.touched.insert(shape.vehicle, time);
+            out.again = last.is_some_and(|t| time - t < 30.0);
+        }
+        Some(out)
     }
 }
 
@@ -504,31 +674,35 @@ pub struct Ahead {
 pub struct Hit {
     pub speed: f64,
     pub point: DVec2,
-    /// With another vehicle, instead of something fixed.
-    pub vehicle: bool,
+    /// Who was hit, unless something fixed.
+    pub vehicle: Option<VehicleId>,
+    /// A careful operator would have avoided the contact.
+    pub preventable: bool,
+    /// The same two vehicles touched a moment ago.
+    pub again: bool,
 }
 
-pub fn strongest(contacts: &[Contact], own: usize) -> Option<Hit> {
+struct Contacted {
+    vehicle: VehicleId,
+    /// From the player to the other vehicle.
+    toward: DVec2,
+    velocity: DVec2,
+}
+
+/// The hardest contact of the first `own` bodies, and the index of the vehicle
+/// after them which was hit.
+fn strongest(contacts: &[Contact], own: usize) -> Option<(Contact, Option<usize>)> {
     contacts
         .iter()
-        .filter_map(|c| {
-            let vehicle = match c.other {
-                rtd_physics::collision::Other::Body(b) => {
-                    if c.body >= own && b >= own {
-                        return None;
-                    }
-                    true
-                }
-                _ if c.body >= own => return None,
-                _ => false,
-            };
-            Some(Hit {
-                speed: c.closing_speed,
-                point: c.point,
-                vehicle,
-            })
+        .filter_map(|c| match c.other {
+            Other::Body(b) => match (c.body < own, b < own) {
+                (true, false) => Some((*c, Some(b - own))),
+                (false, true) => Some((*c, Some(c.body - own))),
+                _ => None,
+            },
+            _ => (c.body < own).then_some((*c, None)),
         })
-        .max_by(|a, b| a.speed.total_cmp(&b.speed))
+        .max_by(|a, b| a.0.closing_speed.total_cmp(&b.0.closing_speed))
 }
 
 fn block(aspect: RailAspect) -> Block {
@@ -565,4 +739,24 @@ pub fn sky(day: &weather::Day, time: f64) -> Weather {
 /// Where the body of a section points, for drawing.
 pub fn rotation(pose: &rtd_traffic::Pose) -> DQuat {
     DQuat::from_rotation_z(pose.heading) * DQuat::from_rotation_y(-pose.pitch)
+}
+
+/// What a driver calls a kind of vehicle.
+pub fn name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Sedan | Kind::Hatchback | Kind::Suv | Kind::Minivan => "a car",
+        Kind::Pickup => "a pickup truck",
+        Kind::CargoVan => "a van",
+        Kind::DeliveryTruck | Kind::GarbageTruck | Kind::DumpTruck | Kind::Semi => "a truck",
+        Kind::SchoolBus => "a school bus",
+        Kind::Motorcycle => "a motorcycle",
+        Kind::Scooter => "a scooter",
+        Kind::Bicycle => "a bicycle",
+        Kind::PoliceCar => "a police car",
+        Kind::FireEngine => "a fire engine",
+        Kind::Ambulance => "an ambulance",
+        Kind::Snowplow => "a snowplow",
+        Kind::Train => "a train",
+        _ => "a bus",
+    }
 }

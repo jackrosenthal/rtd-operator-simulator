@@ -306,7 +306,7 @@ impl Driving {
                 "tire_curb_contact",
                 Facts::new().bool("curb_contact", true),
             )),
-            Event::Collision(c) => {
+            Event::Collision(ref c) => {
                 let mut check =
                     Check::new("collision", Facts::new().bool("preventable", c.preventable));
                 let serious = c.with == Struck::Person

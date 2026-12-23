@@ -58,6 +58,8 @@ pub struct Rig {
     heading: Option<f64>,
     /// The operator's eye in a modeled cab.
     pub eye: Option<Vec3>,
+    /// A rider's eye, and the direction the rider looks.
+    pub rider: Option<(Vec3, f32)>,
 }
 
 impl Default for Rig {
@@ -75,6 +77,7 @@ impl Default for Rig {
             lean: Vec3::ZERO,
             heading: None,
             eye: None,
+            rider: None,
         }
     }
 }
@@ -215,10 +218,11 @@ impl Rig {
                 let (eye, facing) = if self.mode == Mode::Seat {
                     (self.eye.unwrap_or_else(|| subject.eye()) + self.lean, 0.0)
                 } else {
-                    let x = -subject.spec.length.min(12.0) * 0.45;
-                    let y = subject.spec.width * 0.3;
-                    let z = subject.spec.floor_height + 1.2;
-                    (Vec3::new(x, y, z) + self.lean, 0.5)
+                    let (eye, facing) = self.rider.unwrap_or_else(|| {
+                        let x = -subject.spec.length.min(12.0) * 0.45;
+                        (Vec3::new(x, 0.0, subject.spec.floor_height + 1.6), 0.0)
+                    });
+                    (eye + self.lean, facing)
                 };
                 let head = Quat::from_euler(
                     EulerRot::ZYX,

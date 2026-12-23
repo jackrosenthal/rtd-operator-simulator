@@ -235,7 +235,11 @@ impl Operations {
                 *stop == 0 || s.timepoint && !(-60.0..=300.0).contains(deviation)
             }
             NoticeKind::Arrived { trip, stop } => *stop + 1 == self.trip_plan(*trip).stops.len(),
-            NoticeKind::Violation(i) => self.ledger.findings[*i].counts(),
+            // The collision has a line of its own.
+            NoticeKind::Violation(i) => {
+                let f = &self.ledger.findings[*i];
+                f.counts() && f.rule != "preventable-collision"
+            }
             NoticeKind::Passed { .. }
             | NoticeKind::Coaching(_)
             | NoticeKind::Warning { .. }

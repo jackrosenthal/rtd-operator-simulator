@@ -1,7 +1,7 @@
 //! The automatic operator: does everything that a careful operator does, for
 //! tests, demonstrations, and tired players.
 
-use rtd_core::vehicle::{Blinker, Gear};
+use rtd_core::vehicle::{Blinker, Gear, VehicleClass, VehicleSpec};
 use rtd_core::world::Control;
 use rtd_ops::dispatch::{Canned, Message};
 use rtd_ops::input::{Action, Glance, PlatformSide, RailAspect, Sign};
@@ -13,6 +13,7 @@ use rtd_world::Turn;
 use super::course::full_stop;
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
+use super::street::Ahead;
 use super::{PLAYER, Player, Sim, TICK_DT, duty};
 
 /// Stop lines lie about this far before the first node of an intersection.
@@ -41,6 +42,8 @@ const QUEUE: f64 = 12.0;
 const SECOND: f64 = 28.0;
 /// Meters between the bus and a vehicle which the bus passes.
 const BESIDE: f64 = 0.55;
+/// The same where the bus stays in the lane.
+const CLOSE_BY: f64 = 0.3;
 /// Speed in m/s past a standing vehicle.
 const PASSING: f64 = 5.5;
 /// No visit to a stop takes longer, apart from a hold.
@@ -103,6 +106,8 @@ pub struct Autopilot {
     /// Seconds behind a vehicle which stands.
     queued: f64,
     around: Option<Bay>,
+    /// The vehicle ahead, for the log.
+    leader: u32,
     /// Fraction of the usual speed, less when ahead of schedule.
     pace: f64,
     /// Near a crossing where buses must stop.
@@ -129,6 +134,7 @@ impl Default for Autopilot {
             yielded: 0.0,
             queued: 0.0,
             around: None,
+            leader: 0,
             pace: 1.0,
             flashers: false,
             next_duty: 0.0,
@@ -214,7 +220,7 @@ impl Autopilot {
         if sim.time.fract() < TICK_DT {
             let g = &self.goal;
             tracing::debug!(
-                "{:.0} at {:.0} m, {:+.1} aside, {:.1} m/s; stop {:.0?}, lead {:.1?}, {:?}, \
+                "{:.0} at {:.0} m, {:+.1} aside, {:.1} m/s; stop {:.0?}, lead {:.1?} {}, {:?}, \
                  pace {:.2?}, limit {:.1?}, around {:.0?}, light {:?}",
                 sim.time,
                 sim.dist,
@@ -222,6 +228,7 @@ impl Autopilot {
                 sim.speed(),
                 g.stop_at,
                 g.lead,
+                self.leader,
                 self.task,
                 g.pace,
                 g.limit,
@@ -244,7 +251,8 @@ impl Autopilot {
         {
             let at = sim.player.lead().position;
             for v in street.traffic.vehicles() {
-                if v.activity != rtd_traffic::Activity::Parked && v.front().distance(at) < 200.0 {
+                let parked = v.activity == rtd_traffic::Activity::Parked;
+                if (!parked || v.id.0 == self.leader) && v.front().distance(at) < 200.0 {
                     let why = street.traffic.explain(v.id);
                     let to = (v.front() - at).truncate();
                     let (x, y) = (to.dot(v.heading()), to.perp_dot(v.heading()));
@@ -255,6 +263,17 @@ impl Autopilot {
         self.answer(sim);
         let speed = sim.speed().abs();
         self.goal = Goal {
+            headway: {
+                let long = sim.spec.class == VehicleClass::ArticulatedBus;
+                let usual = if long { 6.0 } else { 4.0 };
+                let fast = f64::from(u8::from(speed > 17.0));
+                match sim.road() {
+                    rtd_physics::RoadCondition::Dry | rtd_physics::RoadCondition::Wet => {
+                        usual + fast
+                    }
+                    _ => 8.5,
+                }
+            },
             care: match sim.road() {
                 rtd_physics::RoadCondition::Dry => 1.0,
                 rtd_physics::RoadCondition::Wet => 0.8,
@@ -413,7 +432,7 @@ impl Autopilot {
                     || self.wanted(sim, next);
                 // A request too late for a comfortable stop waits for the
                 // next stop.
-                let feasible = speed * speed / (2.0 * 1.3) < left + 2.0;
+                let feasible = speed * speed / (2.0 * 1.5) < left + 2.0;
                 if !self.bays.iter().any(|b| b.0 == next) {
                     let right = if sim.rail() { 0.0 } else { sim.bay(mark) };
                     self.bays.push((next, Bay::curb(mark, right)));
@@ -552,9 +571,9 @@ impl Autopilot {
         let state = sim.player.lead();
         let open = state.doors.iter().any(|&d| d > 0.95);
         if self.needs_ramp && open && !sim.rail() {
-            sim.controls.kneel = false;
-            sim.controls.ramp = true;
+            sim.controls.kneel = true;
             sim.controls.parking_brake = true;
+            sim.controls.ramp = state.kneel > 0.95;
             sim.controls.blinker = Blinker::Hazard;
         } else if !self.needs_ramp {
             sim.controls.blinker = Blinker::Off;
@@ -577,7 +596,9 @@ impl Autopilot {
             quiet.or(Some(now))
         };
         self.task = Task::Serve { stop, since, quiet };
-        let settled = quiet.is_some_and(|q| now - q > 1.5) && now - since > 4.0;
+        // Trains dwell for at least 35 seconds.
+        let least = if sim.rail() { 37.0 } else { 4.0 };
+        let settled = quiet.is_some_and(|q| now - q > 1.5) && now - since > least;
         if settled && stop == last {
             // The next trip, or the pull-in, chooses what follows.
             sim.controls.doors_open.fill(false);
@@ -771,12 +792,27 @@ impl Autopilot {
             self.goal.limit = Some(self.goal.limit.map_or(PASSING, |l| l.min(PASSING)));
         }
         self.goal.around = self.around;
+        if let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line)
+            && sim.speed() > 1.0
+        {
+            if let Some(gap) = street.crossing(course, sim.dist, sim.speed()) {
+                self.goal.lead = Some((0.0, gap));
+                return;
+            }
+            let bays = self.goal.bays.iter().chain([&self.around]).flatten();
+            let bays: Vec<Bay> = bays.copied().collect();
+            let shift = |at: f64| -bays.iter().map(|b| b.offset(at).0).sum::<f64>();
+            if let Some(v) = street.converging(course, sim.dist, sim.speed(), shift) {
+                self.goal.limit = Some(self.goal.limit.map_or(v, |l| l.min(v)));
+            }
+        }
         let ahead = match (self.around, &sim.street, &sim.leg.line) {
             (Some(b), Some(street), Line::Road(course)) => {
                 street.lead(course, sim.dist, 60.0, |at| -b.offset(at).0)
             }
             _ => sim.ahead,
         };
+        self.leader = ahead.map_or(0, |a| a.lead.id);
         let Some(ahead) = ahead else {
             self.queued = 0.0;
             return;
@@ -784,7 +820,7 @@ impl Autopilot {
         let (speed, gap) = (f64::from(ahead.lead.speed), f64::from(ahead.lead.gap));
         if let Some(b) = self.around {
             let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0;
-            let aside = ahead.edge + f64::from(sim.spec.width) / 2.0 + BESIDE;
+            let aside = beside(&ahead, &sim.spec);
             // Pass a whole row in one go.
             if ahead.stands && gap < 40.0 && aside < 3.6 {
                 let end = end.max(b.dist);
@@ -834,12 +870,28 @@ impl Autopilot {
             (false, false) => QUEUE,
             (false, true) => 6.0 * QUEUE,
         };
-        let aside = if ahead.parked {
-            (ahead.edge + f64::from(sim.spec.width) / 2.0 + BESIDE).max(0.0)
-        } else {
-            3.2
+        let aside = beside(&ahead, &sim.spec);
+        let side = aside + f64::from(sim.spec.width) / 2.0 + 0.3;
+        let steps = ((gap + ahead.length) / 4.0).ceil() as u32;
+        // One narrow spot may be a flaw of the map.
+        let narrow = || {
+            (0..=steps)
+                .map(|k| sim.room_within(sim.dist + 4.0 * f64::from(k), 7.0).0)
+                .filter(|&room| room < side)
+                .count()
         };
-        if self.queued >= patience && clear && gap < 45.0 {
+        if self.queued > 0.0 && sim.time % 30.0 < TICK_DT {
+            tracing::debug!(
+                self.queued,
+                patience,
+                clear,
+                side,
+                narrow = narrow(),
+                "waits"
+            );
+        }
+        // A small shift stays inside the lane.
+        if self.queued >= patience && (clear || aside < 0.8) && gap < 45.0 && narrow() < 2 {
             self.queued = 0.0;
             self.around = Some(Bay {
                 dist: sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0,
@@ -937,5 +989,18 @@ fn close_up(sim: &mut Sim) {
     c.kneel = false;
     if c.gear == Gear::Neutral {
         c.gear = Gear::Drive;
+    }
+}
+
+/// Meters to move to the left of the leg's line to pass a standing vehicle.
+fn beside(ahead: &Ahead, spec: &VehicleSpec) -> f64 {
+    let touching = ahead.edge + f64::from(spec.width) / 2.0;
+    if ahead.parked && touching + CLOSE_BY < 0.5 {
+        // Stay in the lane, since a bus may come the other way.
+        (touching + CLOSE_BY).max(0.0)
+    } else if ahead.parked {
+        touching + BESIDE
+    } else {
+        (touching + BESIDE).clamp(0.0, 3.2)
     }
 }

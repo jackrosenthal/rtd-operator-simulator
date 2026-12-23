@@ -846,11 +846,17 @@ impl Operations {
                     left_early: false,
                     report_filed: false,
                 });
-                let words = if c.injury {
-                    "Collision, with someone hurt.  Secure the vehicle, help, and send message 4."
+                let fault = if c.preventable {
+                    "Preventable"
                 } else {
-                    "Collision.  Secure the vehicle, and send message 5."
+                    "Not preventable"
                 };
+                let next = if c.injury {
+                    "Someone is hurt.  Secure the vehicle, help, and send message 4."
+                } else {
+                    "Secure the vehicle, and send message 5."
+                };
+                let words = format!("Hit {} {}.  {fault}.  {next}", c.what, self.last_place);
                 self.note(NoticeKind::Info, words);
             }
         }

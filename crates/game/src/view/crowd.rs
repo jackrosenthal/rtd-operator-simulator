@@ -1,22 +1,39 @@
-//! Riders, on board and at stops.
+//! Riders on board and at stops, and people who pass by.
 
 use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec3, Vec3};
-use rtd_passengers::{Place, RiderId};
-use rtd_people::{Appearance, Cast, Character, Crowd, Stage, Tailor};
+use rtd_passengers::{ActivityKind, Gaze, Mobility, Place, Rider, RiderId};
+use rtd_people::{Appearance, Cast, Character, Crowd, Kind, Prop, SeatShape, Stage, Tailor, Task};
 use rtd_render::{Scene, Transform, Uploader};
-use rustc_hash::FxHashMap;
+use rtd_traffic::{Walker, WalkerKind, With};
+use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::sim::Sim;
+use crate::sim::{PLAYER, Sim};
 
 const REACH: f64 = 250.0;
+/// Passersby show within this distance, the nearest ones first.
+const PASSING: f64 = 160.0;
+const PASSERSBY: usize = 90;
+/// Passersby of one kind share this many bodies.
+const VARIETY: u64 = 24;
+/// Sets passersby apart from riders.
+const WALKER: u64 = 1 << 40;
+const OPERATOR: u64 = 1 << 41;
+/// Radians from the middle to the end of the steering.
+const LOCK: f32 = 8.0;
 /// Characters made at once.
 const MAKERS: usize = 3;
 
+/// Whom to make.
+enum Order {
+    Rider(RiderId, Box<Appearance>),
+    /// Id, kind, seed, and warmth of the clothes.
+    Shared(u64, Kind, u64, f32),
+}
+
 struct Known {
-    character: Option<Arc<Character>>,
     /// Steps on the ground are relative to this point.
     ground: DVec3,
 }
@@ -25,10 +42,12 @@ pub struct People {
     tailor: Option<Arc<Tailor>>,
     crowd: Crowd,
     known: FxHashMap<RiderId, Known>,
-    waiting: Vec<(RiderId, Appearance)>,
+    /// Passersby, and the frame which each walks in.
+    walkers: FxHashMap<u64, DVec3>,
+    waiting: Vec<Order>,
     busy: usize,
-    out: Sender<(RiderId, Arc<Character>)>,
-    finished: Receiver<(RiderId, Arc<Character>)>,
+    out: Sender<(u64, Arc<Character>)>,
+    finished: Receiver<(u64, Arc<Character>)>,
 }
 
 impl People {
@@ -41,6 +60,7 @@ impl People {
             tailor: tailor.map(Arc::new),
             crowd: Crowd::new(),
             known: FxHashMap::default(),
+            walkers: FxHashMap::default(),
             waiting: Vec::new(),
             busy: 0,
             out,
@@ -51,28 +71,38 @@ impl People {
     pub fn clear(&mut self, scene: &mut Scene) {
         self.crowd.retain(scene, |_| false);
         self.known.clear();
+        self.walkers.clear();
         self.waiting.clear();
     }
 
-    fn take(&mut self, scene: &mut Scene, id: RiderId, character: Arc<Character>) {
+    fn take(&mut self, scene: &mut Scene, id: u64, character: Arc<Character>) {
         self.busy -= 1;
-        if let Some(k) = self.known.get_mut(&id) {
-            k.character = Some(character.clone());
-            self.crowd.add(scene, id.0, character);
+        if self.walkers.contains_key(&id) || self.known.contains_key(&RiderId(id)) {
+            self.crowd.add(scene, id, character);
         }
     }
 
     fn order(&mut self) {
         let Some(tailor) = &self.tailor else { return };
         while self.busy < MAKERS
-            && let Some((id, looks)) = self.waiting.pop()
+            && let Some(order) = self.waiting.pop()
         {
-            if !self.known.contains_key(&id) {
+            let wanted = match &order {
+                Order::Rider(id, _) => self.known.contains_key(id),
+                Order::Shared(id, ..) => self.walkers.contains_key(id),
+            };
+            if !wanted {
                 continue;
             }
             let (tailor, out) = (tailor.clone(), self.out.clone());
             rayon::spawn_fifo(move || {
-                let _ = out.send((id, Arc::new(tailor.make(&looks))));
+                let made = match order {
+                    Order::Rider(id, looks) => (id.0, Arc::new(tailor.make(&looks))),
+                    Order::Shared(id, kind, seed, warmth) => {
+                        (id, tailor.pick(kind, seed, VARIETY, warmth))
+                    }
+                };
+                let _ = out.send(made);
             });
             self.busy += 1;
         }
@@ -89,7 +119,15 @@ impl People {
         }
     }
 
-    pub fn update(&mut self, scene: &mut Scene, sim: &Sim, f: f64, eye: DVec3, dt: f32) {
+    pub fn update(
+        &mut self,
+        scene: &mut Scene,
+        sim: &Sim,
+        f: f64,
+        eye: DVec3,
+        outside: bool,
+        dt: f32,
+    ) {
         while let Ok((id, c)) = self.finished.try_recv() {
             self.take(scene, id, c);
         }
@@ -102,15 +140,16 @@ impl People {
         let mut near = Vec::new();
         for r in sim.riders.riders() {
             let at = sim.rider_position(r);
-            if at.distance(eye) > REACH {
+            // The camera takes the seat of whoever is there.
+            let inside =
+                (eye - at).truncate().length() < 0.55 && (0.0..2.0).contains(&(eye - at).z);
+            if at.distance(eye) > REACH || inside {
                 continue;
             }
             let k = self.known.entry(r.id).or_insert_with(|| {
-                self.waiting.push((r.id, Appearance::of(&r.person)));
-                Known {
-                    character: None,
-                    ground: at,
-                }
+                let looks = Box::new(Appearance::of(&r.person));
+                self.waiting.push(Order::Rider(r.id, looks));
+                Known { ground: at }
             });
             let mut floor = 0.0;
             let frame = match r.place {
@@ -134,20 +173,175 @@ impl People {
                 stage.position.z = floor;
             }
             stage.speaking = speaking(r.id);
-            near.push((r.id.0, stage, move |_: Vec3| floor));
+            attend(&mut stage, r, sim);
+            near.push((r.id.0, stage, floor));
         }
-        self.known.retain(|id, _| near.iter().any(|n| n.0 == id.0));
-        self.crowd
-            .retain(scene, |id| near.iter().any(|n| n.0 == id));
+        self.pass_by(sim, f, eye, &mut near);
+        if outside {
+            let (p, q) = poses[0];
+            self.operate(sim, Transform::new(p, q.as_quat()), &mut near);
+        }
+        let ids: FxHashSet<u64> = near.iter().map(|n| n.0).collect();
+        self.known.retain(|id, _| ids.contains(&id.0));
+        self.crowd.retain(scene, |id| ids.contains(&id));
         self.order();
+        let floors: Vec<_> = near.iter().map(|n| (n.2, move |_: Vec3| n.2)).collect();
         let cast: Vec<Cast<'_>> = near
             .iter()
-            .map(|(id, stage, floor)| Cast {
+            .zip(&floors)
+            .map(|((id, stage, _), (_, floor))| Cast {
                 id: *id,
                 stage: stage.clone(),
                 floor,
             })
             .collect();
         self.crowd.update(scene, &cast, eye, dt);
+    }
+
+    /// Adds the people on the sidewalks near `eye`.
+    fn pass_by(&mut self, sim: &Sim, f: f64, eye: DVec3, near: &mut Vec<(u64, Stage, f32)>) {
+        let Some(street) = &sim.street else { return };
+        let mut walkers: Vec<(f64, &Walker)> = street
+            .traffic
+            .walkers()
+            .iter()
+            .filter(|w| w.presence > 0.3)
+            .map(|w| (w.position.distance(eye), w))
+            .filter(|w| w.0 < PASSING)
+            .collect();
+        walkers.sort_by(|a, b| a.0.total_cmp(&b.0));
+        walkers.truncate(PASSERSBY);
+        // Freezing weather calls for all layers.
+        let warmth = ((15.0 - sim.weather.temperature(sim.time)) / 25.0).clamp(0.0, 1.0);
+        let known = &mut self.walkers;
+        for (_, w) in &walkers {
+            let id = WALKER + u64::from(w.id.0);
+            known.entry(id).or_insert_with(|| {
+                let kind = kind(w.kind);
+                self.waiting
+                    .push(Order::Shared(id, kind, u64::from(w.look), warmth));
+                w.position
+            });
+        }
+        let ids: FxHashSet<u64> = walkers
+            .iter()
+            .map(|w| WALKER + u64::from(w.1.id.0))
+            .collect();
+        known.retain(|id, _| *id == OPERATOR || ids.contains(id));
+        for (_, w) in walkers {
+            let id = WALKER + u64::from(w.id.0);
+            let ground = known[&id];
+            let (p, heading) = w.at(f);
+            let mut stage = Stage::standing(Transform::at(ground));
+            stage.position = (p - ground).as_vec3();
+            stage.facing = heading as f32;
+            stage.speed = w.speed as f32;
+            stage.activity = match w.with {
+                _ if w.speed < 0.1 => ActivityKind::Stand,
+                With::ManualWheelchair | With::PowerWheelchair => ActivityKind::Roll,
+                _ if w.kind == WalkerKind::Jogger => ActivityKind::Run,
+                _ => ActivityKind::Walk,
+            };
+            stage.mobility = match w.with {
+                With::ManualWheelchair => Mobility::ManualWheelchair,
+                With::PowerWheelchair => Mobility::PowerWheelchair,
+                With::Cane => Mobility::Cane,
+                _ => Mobility::Unaided,
+            };
+            let color = [[44, 62, 92], [120, 40, 44], [70, 72, 78]][w.look as usize % 3];
+            stage.props = match w.with {
+                With::Stroller => vec![Prop::Stroller { color, baby: true }],
+                With::WhiteCane => vec![Prop::WhiteCane],
+                With::Dog => vec![Prop::ServiceDog],
+                _ => Vec::new(),
+            };
+            let floor = stage.position.z;
+            near.push((id, stage, floor));
+        }
+    }
+
+    /// Seats the operator, whom the cameras outside the seat see.
+    fn operate(&mut self, sim: &Sim, frame: Transform, near: &mut Vec<(u64, Stage, f32)>) {
+        let wheel = sim.cabins.first().and_then(|c| c.wheel);
+        let Some(mut wheel) = wheel.filter(|_| sim.foot.is_none()) else {
+            return;
+        };
+        self.walkers.entry(OPERATOR).or_insert_with(|| {
+            self.waiting
+                .push(Order::Shared(OPERATOR, Kind::Operator, 7, 0.3));
+            DVec3::ZERO
+        });
+        wheel.turn = -sim.controls.steering * LOCK;
+        let mut stage = Stage::standing(frame);
+        stage.anchor = OPERATOR;
+        stage.position = wheel.center - Vec3::new(0.44, 0.0, 0.86);
+        stage.activity = ActivityKind::Sit;
+        stage.seat = Some(SeatShape {
+            height: 0.48,
+            ..SeatShape::default()
+        });
+        stage.task = Some(Task::Drive(wheel));
+        let floor = stage.position.z;
+        near.push((OPERATOR, stage, floor));
+    }
+}
+
+fn kind(k: WalkerKind) -> Kind {
+    match k {
+        WalkerKind::Adult => Kind::Pedestrian,
+        WalkerKind::Child => Kind::Child,
+        WalkerKind::Student => Kind::Student,
+        WalkerKind::OfficeWorker => Kind::OfficeWorker,
+        WalkerKind::ConstructionWorker => Kind::ConstructionWorker,
+        WalkerKind::Jogger => Kind::Jogger,
+    }
+}
+
+/// Points a rider's hands and eyes at things in the world.
+fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
+    let raining = sim.environment().precipitation > 0.2;
+    let outside = matches!(r.place, Place::Ground { .. });
+    for p in &mut stage.props {
+        if let Prop::Umbrella { open, .. } = p {
+            *open = raining && outside;
+        }
+    }
+    if let Some(cabin) = sim.riders.cabin(PLAYER)
+        && cabin.bikes().contains(&r.id)
+    {
+        stage.props.retain(|p| !matches!(p, Prop::Bicycle { .. }));
+    }
+    let frame = stage.frame;
+    let local = |p: DVec3| frame.rotation.inverse() * (p - frame.position).as_vec3();
+    let head = Vec3::Z * 1.55;
+    if let Gaze::Rider(id) = r.cues.gaze {
+        let other = sim.riders.riders().iter().find(|o| o.id == id);
+        stage.gaze = other.map(|o| local(sim.rider_position(o)) + head);
+    }
+    let Place::Aboard { car, .. } = r.place else {
+        if r.cues.gaze == Gaze::ApproachingVehicle {
+            stage.gaze = Some(local(sim.player.lead().position) + head);
+        }
+        return;
+    };
+    let Some(cabin) = sim.cabins.get(usize::from(car)) else {
+        return;
+    };
+    if let Some(seat) = r
+        .seat
+        .and_then(|s| cabin.interior.seats.get(usize::from(s)))
+    {
+        stage.seat = Some(SeatShape {
+            window: seat.pos.y.signum() * seat.facing.cos().signum(),
+            ..SeatShape::default()
+        });
+    }
+    stage.target = match r.activity.kind {
+        ActivityKind::Tap { .. } => cabin.validator,
+        ActivityKind::PayCash => cabin.farebox,
+        _ => None,
+    };
+    if r.cues.gaze == Gaze::Operator {
+        stage.gaze = Some(cabin.operator);
     }
 }

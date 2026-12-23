@@ -5,6 +5,8 @@ use rtd_ops::career::{Career, Standing};
 use rtd_ops::debrief::Debrief;
 use rtd_ops::rules::Severity;
 
+use super::hud::plain;
+use super::map::SystemMap;
 use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
 use crate::data::Missing;
 use crate::scenario::{self, Scenario};
@@ -47,9 +49,23 @@ pub enum TitleChoice {
     Quit,
 }
 
-pub fn title(ui: &mut Ui, saved: Option<&str>, date: &str, ready: bool) -> Option<TitleChoice> {
+/// `map` is missing while the schedule loads.
+pub fn title(
+    ui: &mut Ui,
+    saved: Option<&str>,
+    date: &str,
+    map: Option<&SystemMap>,
+) -> Option<TitleChoice> {
+    let ready = map.is_some();
     let full = ui.max_rect();
     theme::backdrop(ui, full);
+    if let Some(map) = map {
+        let mut rect = full;
+        rect.min.x += full.width() * 0.3;
+        rect.max.y -= 15.0;
+        let center = full.min + vec2(full.width() * 0.68, full.height() * 0.5);
+        map.show(ui, rect, center);
+    }
     let mut choice = None;
     let left = (full.width() * 0.09).max(24.0);
     let rect = Rect::from_min_max(
@@ -124,8 +140,7 @@ pub fn missing(ui: &mut Ui, m: &Missing) -> (bool, bool) {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(m.command())
-                        .monospace()
-                        .size(16.0)
+                        .font(theme::strong(16.0))
                         .color(AMBER),
                 );
                 if ui.button("Copy").clicked() {
@@ -310,10 +325,14 @@ pub fn debrief(ui: &mut Ui, d: &Debrief) -> bool {
             });
         });
         ui.label(theme::muted(format!(
-            "{}, vehicle {}, route {}",
+            "{}, vehicle {}{}",
             r.date.strftime("%A, %B %-d, %Y"),
             r.vehicle,
-            r.routes.join(", "),
+            match r.routes.len() {
+                0 => String::new(),
+                1 => format!(", route {}", r.routes[0]),
+                _ => format!(", routes {}", r.routes.join(", ")),
+            },
         )));
         ui.add_space(12.0);
         ui.horizontal(|ui| {
@@ -323,15 +342,12 @@ pub fn debrief(ui: &mut Ui, d: &Debrief) -> bool {
             let boarded: u32 = d.trips.iter().map(|t| t.tally.boarded).sum();
             theme::stat(ui, boarded.to_string(), "customers boarded");
             let miles: f64 = d.trips.iter().map(|t| t.tally.miles).sum();
-            theme::stat(ui, format!("{miles:.1}"), "miles in service");
+            theme::stat(ui, format!("{:.1}", miles.abs()), "miles in service");
             theme::stat(ui, d.points.to_string(), "points on record");
         });
         ui.add_space(14.0);
         let height = (ui.available_height() - 66.0).max(80.0);
         ScrollArea::vertical().max_height(height).show(ui, |ui| {
-            for line in &d.narrative {
-                ui.label(RichText::new(line).size(16.0));
-            }
             ui.columns(2, |c| {
                 let ui = &mut c[0];
                 theme::section(ui, "Against the rules");
@@ -367,10 +383,17 @@ pub fn debrief(ui: &mut Ui, d: &Debrief) -> bool {
                     let worst = t.tally.worst_deviation / 60.0;
                     ui.label(format!(
                         "{}  {} to {}, worst {worst:+.0} min",
-                        t.start, t.route, t.headsign
+                        plain(&t.start.to_string()),
+                        t.route,
+                        t.headsign
                     ));
                 }
             });
+            ui.add_space(8.0);
+            theme::section(ui, "The shift");
+            for line in &d.narrative {
+                ui.label(theme::muted(plain(line)).size(15.0));
+            }
         });
         ui.add_space(8.0);
         theme::primary(ui, "Finish", true)

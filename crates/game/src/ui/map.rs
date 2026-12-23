@@ -1,5 +1,5 @@
 use egui::{Color32, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2, pos2};
-use rtd_core::network::{Network, Pattern};
+use rtd_core::network::{Mode, Network, Pattern};
 
 use super::theme::{self, INK, MUTED};
 
@@ -19,19 +19,7 @@ struct Stop {
 
 impl RouteMap {
     pub fn new(net: &Network, pattern: &Pattern) -> Self {
-        let shape = &net.shapes[pattern.shape.ix()];
-        let mut path: Vec<[f32; 2]> = Vec::new();
-        for (i, p) in shape.path.iter().enumerate() {
-            let p = [p[0], p[1]];
-            let last = i + 1 == shape.path.len();
-            if last
-                || path
-                    .last()
-                    .is_none_or(|q| (p[0] - q[0]).hypot(p[1] - q[1]) > 25.0)
-            {
-                path.push(p);
-            }
-        }
+        let path = trace(net, pattern, 25.0);
         let stops: Vec<Stop> = pattern
             .stops
             .iter()
@@ -131,6 +119,87 @@ impl RouteMap {
             theme::body(13.0),
             MUTED,
         );
+    }
+}
+
+/// A pattern's path with points at least `step` meters apart.
+fn trace(net: &Network, pattern: &Pattern, step: f32) -> Vec<[f32; 2]> {
+    let shape = &net.shapes[pattern.shape.ix()].path;
+    let mut path: Vec<[f32; 2]> = Vec::new();
+    for (i, p) in shape.iter().enumerate() {
+        let far = |q: &[f32; 2]| (p[0] - q[0]).hypot(p[1] - q[1]) > step;
+        if i + 1 == shape.len() || path.last().is_none_or(far) {
+            path.push([p[0], p[1]]);
+        }
+    }
+    path
+}
+
+/// Every route on one map, as a backdrop.
+pub struct SystemMap {
+    /// Buses first, so that trains cross over.
+    lines: Vec<Line>,
+}
+
+struct Line {
+    path: Vec<[f32; 2]>,
+    color: Color32,
+    rail: bool,
+}
+
+impl SystemMap {
+    pub fn new(net: &Network) -> Self {
+        let mut lines: Vec<Line> = net
+            .routes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, route)| {
+                let longest = net
+                    .patterns
+                    .iter()
+                    .filter(|p| p.route.ix() == i)
+                    .max_by_key(|p| net.shapes[p.shape.ix()].path.len())?;
+                let rail = route.mode != Mode::Bus;
+                let [r, g, b] = route.color.map(|c| c.max(60));
+                Some(Line {
+                    path: trace(net, longest, 80.0),
+                    color: if rail {
+                        Color32::from_rgb(r, g, b)
+                    } else {
+                        theme::LINE
+                    },
+                    rail,
+                })
+            })
+            .collect();
+        lines.sort_by_key(|l| l.rail);
+        Self { lines }
+    }
+
+    /// Fills `rect`, with downtown Denver at `center`.
+    pub fn show(&self, ui: &Ui, rect: Rect, center: Pos2) {
+        const WIDTH: f32 = 62_000.0;
+        let p = ui.painter_at(rect);
+        let scale = rect.width() / WIDTH;
+        for l in &self.lines {
+            let points = l
+                .path
+                .iter()
+                .map(|q| center + Vec2::new(q[0], -q[1]) * scale)
+                .collect();
+            let width = if l.rail { 3.0 } else { 1.2 };
+            p.add(Shape::line(points, Stroke::new(width, l.color)));
+        }
+        // The menu stays readable over the western suburbs.
+        let mut fade = egui::Mesh::default();
+        let edge = rect.left() + rect.width() * 0.45;
+        for (x, c) in [(rect.left(), INK), (edge, INK.gamma_multiply(0.0))] {
+            fade.colored_vertex(pos2(x, rect.top()), c);
+            fade.colored_vertex(pos2(x, rect.bottom()), c);
+        }
+        fade.add_triangle(0, 1, 2);
+        fade.add_triangle(1, 2, 3);
+        p.add(Shape::mesh(fade));
     }
 }
 

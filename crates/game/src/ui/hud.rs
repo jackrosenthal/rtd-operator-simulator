@@ -66,12 +66,34 @@ pub fn clock(t: f64) -> String {
     format!("{}:{:02}:{s:02} {half}", (m / 60 + 11) % 12 + 1, m % 60)
 }
 
+/// Turns times such as 17:40:00 into 5:40 pm.
+pub fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for (i, word) in text.split(' ').enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        let end = word.trim_end_matches(['.', ',', ';']);
+        let parts: Vec<Option<f64>> = end.split(':').map(|p| p.parse().ok()).collect();
+        match parts[..] {
+            [Some(h), Some(m), Some(_)] => {
+                let time = clock(h * 3600.0 + m * 60.0);
+                out.push_str(&time.replacen(":00 ", " ", 1));
+                out.push_str(&word[end.len()..]);
+            }
+            _ => out.push_str(word),
+        }
+    }
+    out
+}
+
 fn deviation(seconds: f64) -> (String, Color32) {
     let m = (seconds / 60.0).round();
     match m {
         _ if seconds < -60.0 => (format!("{:.0} min early", -m), RED),
         _ if m <= 0.0 => ("On time".into(), GREEN),
-        _ if m <= 5.0 => (format!("{m:.0} min late"), GREEN),
+        // RTD counts five minutes late as on time.
+        _ if m <= 5.0 => (format!("On time, +{m:.0} min"), GREEN),
         _ => (format!("{m:.0} min late"), AMBER),
     }
 }
@@ -349,7 +371,7 @@ pub fn messages(ctx: &Context, toasts: &[Toast], hint: Option<&str>, now: f64) {
                     ui.set_width(300.0);
                     let fade = ((t.until - now) as f32).clamp(0.0, 1.0);
                     let color = t.color.gamma_multiply(fade);
-                    ui.label(RichText::new(&t.text).size(15.0).color(color));
+                    ui.label(RichText::new(plain(&t.text)).size(15.0).color(color));
                 });
                 ui.add_space(4.0);
             }
@@ -755,12 +777,15 @@ pub fn duties(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
         }
         for d in &status.duties {
             ui.horizontal(|ui| {
-                let (mark, color) = if d.done {
-                    ("✔", GREEN)
+                let (dot, _) = ui.allocate_exact_size(vec2(12.0, 12.0), egui::Sense::hover());
+                if d.done {
+                    let points = [(1.0, 6.5), (4.5, 10.0), (11.0, 2.0)];
+                    let points = points.map(|(x, y)| dot.min + vec2(x, y)).to_vec();
+                    let stroke = egui::Stroke::new(2.0, GREEN);
+                    ui.painter().add(egui::Shape::line(points, stroke));
                 } else {
-                    ("•", AMBER)
-                };
-                ui.label(RichText::new(mark).color(color));
+                    ui.painter().circle_filled(dot.center(), 3.5, AMBER);
+                }
                 ui.label(&d.text);
                 if !d.done && d.text == CHAINS {
                     if ui.button("Do").clicked() {

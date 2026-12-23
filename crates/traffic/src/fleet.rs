@@ -867,8 +867,23 @@ impl Traffic {
         }
     }
 
+    /// Whether the player's bus has waited right behind for a while.
+    fn holds_up_player(&self, i: usize) -> bool {
+        let v = &self.vehicles[i];
+        let Some(front) = self.player.as_ref().and_then(|p| p.sections.first()) else {
+            return false;
+        };
+        let to = v.front().truncate() - (front.center + front.axis * front.half.x);
+        self.player_waits > 25.0
+            && front.axis.dot(v.heading()) > 0.8
+            && to.perp_dot(front.axis).abs() < 3.0
+            && (0.0..v.length() + 25.0).contains(&to.dot(front.axis))
+    }
+
     fn duty(&mut self, i: usize) -> (Goal, Option<Change>) {
         let time = self.time;
+        // Lanes such as Union Station's have no room to pass.
+        let early = self.holds_up_player(i);
         let day = self.day.clone();
         let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
         let free = Goal {
@@ -945,7 +960,7 @@ impl Traffic {
                 };
                 if k + 1 == stops.len() {
                     run.phase = Phase::Unloading(time + 20.0);
-                } else if time >= until && time >= due {
+                } else if time >= until && (time >= due || early) {
                     run.phase = Phase::Toward(k + 1);
                     run.skip = None;
                 }
@@ -972,7 +987,7 @@ impl Traffic {
                 let start = line.start().0 as f64;
                 service.late = (time - start).max(0.0);
                 open = time > start - 90.0;
-                if time >= start {
+                if time >= start || early {
                     run.phase = Phase::Serving(0, time + 2.0);
                 }
             }

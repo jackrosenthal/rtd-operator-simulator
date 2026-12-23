@@ -22,6 +22,7 @@ use crate::save::{Saved, merge};
 use crate::scenario;
 use crate::sim::{Realism, Sim};
 use crate::sound::Sounds;
+use crate::ui::map::SystemMap;
 use crate::ui::paint::Painter;
 use crate::ui::screens::{self, PauseChoice, TitleChoice};
 use crate::ui::settings::SettingsScreen;
@@ -61,6 +62,7 @@ pub struct Game {
     dir: PathBuf,
     booting: Option<Pending<Result<Catalog>>>,
     catalog: Option<Arc<Catalog>>,
+    map: Option<SystemMap>,
     screen: Screen,
     work: Option<WorkScreen>,
     settings: SettingsScreen,
@@ -94,6 +96,7 @@ impl Game {
             config,
             booting: None,
             catalog: None,
+            map: None,
             screen: Screen::Title,
             work: None,
             settings: SettingsScreen::default(),
@@ -277,7 +280,10 @@ impl Game {
         {
             self.booting = None;
             match result {
-                Some(Ok(c)) => self.catalog = Some(Arc::new(c)),
+                Some(Ok(c)) => {
+                    self.map = Some(SystemMap::new(&c.schedule.net));
+                    self.catalog = Some(Arc::new(c));
+                }
                 None => self.trouble = Some("The schedule did not load.  See the log.".into()),
                 Some(Err(e)) => self.screen = Screen::Missing(Missing::new(&self.dir, &e)),
             }
@@ -310,6 +316,7 @@ impl Game {
             self.sounds.set_paused(false);
             self.view.rig.center();
             self.screen = Screen::Play;
+            self.view.cut();
         }
     }
 
@@ -501,9 +508,8 @@ impl Game {
 
     fn title(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
         let date = self.today.strftime("%A, %B %-d, %Y").to_string();
-        let ready = self.catalog.is_some();
         let saved = self.saved.as_ref().map(|s| s.title.as_str());
-        let choice = screens::title(ui, saved, &date, ready);
+        let choice = screens::title(ui, saved, &date, self.map.as_ref());
         if let Some(t) = &self.trouble {
             let at = ui.max_rect().left_bottom() + egui::vec2(40.0, -40.0);
             ui.painter().text(

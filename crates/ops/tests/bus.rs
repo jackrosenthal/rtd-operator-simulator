@@ -434,6 +434,7 @@ fn a_collision_absorbs_its_cause() {
         impact_speed: 5.0,
         preventable: true,
         injury: true,
+        what: "someone".into(),
     }));
     r.tick();
     assert_eq!(r.broken(), ["preventable-collision"]);

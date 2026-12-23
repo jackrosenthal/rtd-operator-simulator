@@ -275,8 +275,9 @@ pub fn screen(
         game.load(events);
         game.view_mut().renderer.flush_uploads();
     }
-    for _ in 0..3 {
-        frame(&mut game, 0.02);
+    // Long steps let the exposure settle.
+    for _ in 0..6 {
+        frame(&mut game, 0.5);
     }
     match name {
         "pause" => game.pause(),

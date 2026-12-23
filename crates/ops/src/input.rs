@@ -279,12 +279,14 @@ pub enum Aspect {
     Red,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Collision {
     pub with: Struck,
     pub impact_speed: f32,
     pub preventable: bool,
     pub injury: bool,
+    /// For the report, e.g., `a car`.
+    pub what: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

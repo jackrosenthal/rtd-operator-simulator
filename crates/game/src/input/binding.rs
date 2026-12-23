@@ -255,10 +255,10 @@ impl Source {
 fn key_label(k: KeyCode) -> String {
     let name = format!("{k:?}");
     let short = match k {
-        KeyCode::ArrowLeft => "←",
-        KeyCode::ArrowRight => "→",
-        KeyCode::ArrowUp => "↑",
-        KeyCode::ArrowDown => "↓",
+        KeyCode::ArrowLeft => "Left",
+        KeyCode::ArrowRight => "Right",
+        KeyCode::ArrowUp => "Up",
+        KeyCode::ArrowDown => "Down",
         KeyCode::ControlLeft => "Left Ctrl",
         KeyCode::ControlRight => "Right Ctrl",
         KeyCode::ShiftLeft => "Left Shift",

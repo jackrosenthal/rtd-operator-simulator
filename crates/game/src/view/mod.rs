@@ -124,6 +124,7 @@ impl View {
     /// Puts the player's vehicle into the scene.  A plain body stands in until
     /// the model is ready.
     fn own(&mut self, sim: &Sim) {
+        self.rig.rider = sim.cabins.first().and_then(|c| c.outlook());
         if shop::modeled(&sim.spec) && !matches!(self.own, Some(Own::Modeled(_))) {
             // The operator sees only the first car up close.
             let cars: Vec<_> = identities(sim)
@@ -214,7 +215,9 @@ impl View {
         }
         self.mark_stop(sim);
         self.place_fleet(sim, f, eye, dt);
-        self.people.update(&mut self.scene, sim, f, eye, dt);
+        let outside = self.rig.mode != Mode::Seat;
+        self.people
+            .update(&mut self.scene, sim, f, eye, outside, dt);
     }
 
     /// Shows where the front belongs at the next stop.
@@ -330,6 +333,11 @@ impl View {
 
     pub fn camera(&self, sim: &Sim, f: f64) -> Camera {
         self.rig.camera(&subject(sim, f))
+    }
+
+    /// Lets the next picture's exposure start afresh.
+    pub fn cut(&mut self) {
+        self.last = None;
     }
 
     pub fn render(

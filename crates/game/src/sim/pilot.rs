@@ -41,6 +41,8 @@ pub struct Goal {
     pub stop_at: Option<f64>,
     /// Speed of slower traffic ahead and the gap to it.
     pub lead: Option<(f64, f64)>,
+    /// Seconds to keep behind slower traffic at speed.
+    pub headway: f64,
     /// Stay put.
     pub hold: bool,
     /// Lowers the course's speed, e.g., on snow.
@@ -118,9 +120,10 @@ impl Pilot {
             target = target.min(stopping_speed(mark - dist));
         }
         if let Some((lead, gap)) = goal.lead {
-            // Keep 4 m, and 4 seconds at speed.
+            // Keep 4 m, and the headway at speed.
             let room = (gap - 4.0).max(0.0);
-            let seconds = 1.0 + (lead - 0.5).clamp(0.0, 3.0);
+            let moving = ((lead - 0.5) / 3.0).clamp(0.0, 1.0);
+            let seconds = 1.0 + moving * (goal.headway - 1.0).max(0.0);
             let follow = (room / seconds).max(lead - 1.5);
             let close = (lead * lead + 2.0 * BRAKE * room).sqrt();
             target = target.min(follow.min(close));
@@ -192,7 +195,9 @@ impl Pilot {
         let stopping = goal.hold
             || goal.stop_at.is_some_and(|m| m - dist <= CLOSE + 0.1)
             || goal.lead.is_some_and(|(v, gap)| v < 0.3 && gap < 4.5);
-        if halted && stopping {
+        // An idling engine would creep on.
+        let creeping = speed < 0.7 && goal.lead.is_some_and(|(v, gap)| speed > v && gap < 4.0);
+        if halted && stopping || creeping {
             controls.throttle = 0.0;
             // Squeezed, and firm enough to release the interlock on an
             // articulated bus.
@@ -216,8 +221,8 @@ impl Pilot {
         let effort = wanted + roll + self.trim + error * 0.15;
         if effort >= 0.0 {
             controls.brake = 0.0;
-            // Power falls off with speed, so the same pedal gives less.
-            let fade = (1.0 + speed / 9.0).min(3.0);
+            // Low gears pull hard, and power falls off with speed.
+            let fade = (0.45 + speed / 6.5).clamp(0.6, 3.0);
             let full = f64::from(performance.acceleration).max(0.8);
             controls.throttle = (effort * fade / full).clamp(0.0, 1.0) as f32;
         } else {
