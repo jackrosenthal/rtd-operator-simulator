@@ -340,7 +340,10 @@ pub fn build(input: &TileInput, builder: &SurfaceBuilder, m: &GroundMaterials) -
         let sheets = &input.surface.sheets;
         let drapes: Vec<(u32, Drape)> = sheets.iter().map(|s| (s.part, Drape::new(s))).collect();
         rail::build(&mut chunks, builder, &drapes, origin, m);
-        out.extend(structures::build(builder, sheets, &drapes, origin, m));
+        let areas = &input.tile.areas;
+        out.extend(structures::build(
+            builder, sheets, &drapes, areas, origin, m,
+        ));
         if let Some((0, base)) = drapes.first() {
             out.extend(rocks::build(input, builder, base, m));
         }

@@ -3,14 +3,14 @@
 use std::collections::HashMap;
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::world::{RoadClass, RoadEdge, Surface as Paving};
+use rtd_core::world::{Area, AreaKind, RoadClass, RoadEdge, Surface as Paving};
 use rtd_render::Lod;
 use rtd_world::surface::ribbon::{Ribbon, drivable};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder};
 
 use crate::Placed;
 use crate::drape::Drape;
-use crate::kit::Builder;
+use crate::kit::{Builder, bounding_box, contains, edge_distance, ring, segment};
 use crate::paint::GroundMaterials;
 use crate::tunnels;
 
@@ -32,17 +32,56 @@ struct Mouth {
     z: f32,
 }
 
+/// Rail platform: the outline, and the height of the top.
+struct Platform {
+    outline: Vec<Vec2>,
+    top: f32,
+}
+
+impl Platform {
+    fn near(&self, p: Vec2) -> bool {
+        contains(&self.outline, p) || edge_distance(&self.outline, p) < 1.5
+    }
+
+    /// Whether the platform is beside a track or a tunnel's floor there.
+    fn beside(&self, p: Vec3) -> bool {
+        (self.top - p.z).abs() < 2.8 && self.near(p.truncate())
+    }
+}
+
 pub fn build(
     b: &SurfaceBuilder,
     sheets: &[Sheet],
     drapes: &[(u32, Drape)],
+    areas: &[Area],
     origin: DVec2,
     m: &GroundMaterials,
 ) -> Option<Placed> {
     let mut out = Builder::new();
+    let platforms: Vec<Platform> = areas
+        .iter()
+        .filter(|a| a.kind == AreaKind::Platform)
+        .filter_map(|a| {
+            let outline = ring(&a.shape.outer);
+            Some(Platform {
+                outline: outline.iter().map(|p| *p - origin.as_vec2()).collect(),
+                top: a.base?,
+            })
+        })
+        .collect();
+    let mut open: Vec<Vec3> = Vec::new();
     let ground = &drapes.first()?.1;
     let edges = b.edges_within(origin - 40.0, origin + 552.0);
     let rails = b.rails_within(origin - 40.0, origin + 552.0);
+    let track_below = |p: Vec2, z: f32| {
+        rails.iter().any(|e| {
+            let points = &b.rails.edges[e.ix()].points;
+            points.windows(2).any(|w| {
+                let at = |q: [f32; 3]| Vec2::new(q[0], q[1]) - origin.as_vec2();
+                w[0][2] < z - 4.0 && segment(p, at(w[0]), at(w[1])).0 < 2.4
+            })
+        })
+    };
     for s in sheets.iter().filter(|s| s.part > 0) {
         let mut mouths = Vec::new();
         let mut lines: Vec<(Vec<DVec2>, Vec<f64>, f64, bool)> = Vec::new();
@@ -136,7 +175,18 @@ pub fn build(
                     piers(&mut out, l, ground, m);
                 }
                 for c in &mouths {
-                    abutment(&mut out, c, ground, m);
+                    // Tracks and platforms below leave no room for a wall.
+                    let blocked = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().any(|k| {
+                        let p = c.p + c.out.perp() * c.half * *k;
+                        [-0.7, 1.5, 4.0].iter().any(|back| {
+                            let p = p + c.out * *back;
+                            platforms.iter().any(|q| q.top < c.z - 2.5 && q.near(p))
+                                || track_below(p, c.z)
+                        })
+                    });
+                    if !blocked {
+                        abutment(&mut out, c, ground, m);
+                    }
                 }
             }
             Level::Tunnel if bored => {
@@ -148,23 +198,39 @@ pub fn build(
                 }
             }
             Level::Tunnel => {
+                // The map marks the paths along a buried platform as tunnels.
+                let foot = lines.iter().all(|l| !l.3);
+                let on_platform = |p: Vec3| foot && platforms.iter().any(|q| q.near(p.truncate()));
                 let rim: Vec<Side> = rim
                     .into_iter()
                     .filter(|side| {
                         let mid = (side.a + side.b) / 2.0;
+                        if on_platform(mid) {
+                            return false;
+                        }
+                        if platforms.iter().any(|p| p.beside(mid)) {
+                            open.push(mid);
+                            return false;
+                        }
                         !crate::stations::opens(mid.truncate() + origin.as_vec2())
                             && buried(mid, ground)
                     })
                     .collect();
-                tunnel(&mut out, s, &rim, ground, m);
+                let covered = |p: Vec3| buried(p, ground) && !on_platform(p);
+                tunnel(&mut out, s, &rim, covered, m);
                 for c in &mouths {
                     let inside = c.p - c.out * 3.0;
-                    if buried(inside.extend(c.z), ground) {
-                        portal(&mut out, c, ground, m);
+                    if covered(inside.extend(c.z)) && !on_platform(c.p.extend(c.z)) {
+                        portal(&mut out, c, ground, &platforms, m);
                     }
                 }
             }
             Level::Base => {}
+        }
+    }
+    if !open.is_empty() {
+        for p in &platforms {
+            gallery(&mut out, p, &open, ground, m);
         }
     }
     (!out.is_empty()).then(|| Placed {
@@ -543,7 +609,13 @@ fn buried(p: Vec3, ground: &Drape) -> bool {
         .is_none_or(|(z, _)| z > p.z + 1.5)
 }
 
-fn tunnel(out: &mut Builder, s: &Sheet, rim: &[Side], ground: &Drape, m: &GroundMaterials) {
+fn tunnel(
+    out: &mut Builder,
+    s: &Sheet,
+    rim: &[Side],
+    covered: impl Fn(Vec3) -> bool,
+    m: &GroundMaterials,
+) {
     out.shaded(18, |out| {
         for side in rim {
             sweep(
@@ -555,11 +627,62 @@ fn tunnel(out: &mut Builder, s: &Sheet, rim: &[Side], ground: &Drape, m: &Ground
         }
         for t in &s.triangles {
             let p = t.v.map(|i| s.positions[i as usize]);
-            if !buried((p[0] + p[1] + p[2]) / 3.0, ground) {
+            if !covered((p[0] + p[1] + p[2]) / 3.0) {
                 continue;
             }
             let p = p.map(|p| p + Vec3::Z * TUNNEL);
             out.tri(m.wall, [p[0], p[2], p[1]]);
+        }
+    });
+}
+
+/// Ceiling and outer walls over the part of a platform inside a tunnel.
+fn gallery(
+    out: &mut Builder,
+    platform: &Platform,
+    open: &[Vec3],
+    ground: &Drape,
+    m: &GroundMaterials,
+) {
+    const STEP: f32 = 2.0;
+    let Platform { outline, top } = platform;
+    let (center, axis, half) = bounding_box(outline);
+    let covered = |p: Vec2| buried(p.extend(*top), ground);
+    let ceiling = top + TUNNEL;
+    let across = axis.perp();
+    let steps = |half: f32| (half * 2.0 / STEP).ceil().max(1.0) as usize;
+    let (nx, ny) = (steps(half.x), steps(half.y));
+    out.shaded(18, |out| {
+        for i in 0..nx {
+            for j in 0..ny {
+                let at = |i: usize, j: usize| {
+                    center
+                        + axis * half.x * (i as f32 / nx as f32 * 2.0 - 1.0)
+                        + across * half.y * (j as f32 / ny as f32 * 2.0 - 1.0)
+                };
+                let q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
+                let mid = (q[0] + q[2]) / 2.0;
+                let near = contains(outline, mid) || edge_distance(outline, mid) < STEP;
+                if near && covered(mid) {
+                    out.quad(m.wall, q.map(|p| p.extend(ceiling)));
+                }
+            }
+        }
+        for (k, &a) in outline.iter().enumerate() {
+            let b = outline[(k + 1) % outline.len()];
+            let n = (a.distance(b) / STEP).ceil().max(1.0);
+            for i in 0..n as usize {
+                let (p, q) = (a.lerp(b, i as f32 / n), a.lerp(b, (i as f32 + 1.0) / n));
+                let mid = (p + q) / 2.0;
+                let track = open.iter().any(|o| o.truncate().distance(mid) < STEP);
+                if !track && covered(mid) {
+                    let at = |p: Vec2, z: f32| p.extend(z);
+                    out.quad(
+                        m.wall,
+                        [at(q, *top), at(p, *top), at(p, ceiling), at(q, ceiling)],
+                    );
+                }
+            }
         }
     });
 }
@@ -661,7 +784,13 @@ fn arch_portal(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials
 }
 
 /// Face of the hill around a tunnel's opening.
-fn portal(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
+fn portal(
+    out: &mut Builder,
+    c: &Mouth,
+    ground: &Drape,
+    platforms: &[Platform],
+    m: &GroundMaterials,
+) {
     if !inside(c.p.as_dvec2()) {
         return;
     }
@@ -677,9 +806,14 @@ fn portal(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
         .max(above(-h))
         .max(above(h))
         .clamp(lintel + 0.8, lintel + 4.0);
+    // Riders walk past the portal along a platform.
+    let foot = |x: f32| {
+        let beside = platforms.iter().any(|p| p.beside(at(x, -0.3, c.z)));
+        if beside { lintel } else { c.z - 0.5 }
+    };
     let faces = [
-        (-wide, -h, c.z - 0.5, top),
-        (h, wide, c.z - 0.5, top),
+        (-wide, -h, foot(-wide), top),
+        (h, wide, foot(wide), top),
         (-h, h, lintel, top),
     ];
     for (x0, x1, z0, z1) in faces {
