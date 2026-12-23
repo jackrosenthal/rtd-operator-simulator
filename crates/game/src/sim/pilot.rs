@@ -357,8 +357,9 @@ impl Pilot {
         let (s, left) = course
             .path
             .project(front, (dist - axle - reach)..(dist - axle + reach));
-        // Swing wide, since the rear wheels cut the corner.
-        let bend = [0.0, 3.0, 6.0, 9.0]
+        // Swing wide, since the rear wheels cut the corner, until they are
+        // through.
+        let bend = [-6.0, -3.0, 0.0, 3.0, 6.0, 9.0]
             .map(|ahead| course.curvature(s + ahead))
             .into_iter()
             .fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });

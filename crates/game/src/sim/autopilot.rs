@@ -152,6 +152,8 @@ pub struct Autopilot {
     refused: Option<(usize, f64)>,
     /// Where a customer gets off between stops.
     night_stop: Option<Bay>,
+    /// The curb at the end of a drive without riders.
+    arrival: Option<(LegKind, Bay)>,
     late_reported: Option<usize>,
     glanced: f64,
     /// When the doors of the train closed.
@@ -189,6 +191,7 @@ impl Default for Autopilot {
             needs_ramp: false,
             refused: None,
             night_stop: None,
+            arrival: None,
             late_reported: None,
             glanced: 0.0,
             shut: None,
@@ -489,7 +492,20 @@ impl Autopilot {
             self.goal.hold = true;
             return;
         };
-        self.goal.stop_at = Some(course.length() - 1.0);
+        let end = course.length();
+        self.goal.stop_at = Some(end - 1.0);
+        let kind = sim.leg.kind;
+        if kind != LegKind::PullIn && end - sim.dist < 60.0 {
+            let known = self.arrival.filter(|a| a.0 == kind);
+            // Three feet short of the sign, as on the trip.
+            let arrival = known.unwrap_or_else(|| {
+                let bay = sim.bay(end - 0.9);
+                tracing::debug!("{end:.0} m without riders end at {bay:?}");
+                (kind, bay)
+            });
+            self.arrival = Some(arrival);
+            self.goal.bays[0] = Some(arrival.1);
+        }
         self.obey(sim);
         // Nobody waits for an empty bus which cannot get out of a corner.
         let free = self.goal.stop_at.is_none_or(|m| m - sim.dist > 5.0);
@@ -694,8 +710,20 @@ impl Autopilot {
         let doors = stop != 0 || release - now < BOARDING;
         if doors && !sim.porter.busy() {
             sim.controls.doors_open.fill(true);
-            sim.engine_on = true;
         }
+        // The engine rests at a long layover until the riders board.
+        let duties = sim.ops.status().duties;
+        let shut_down = duties
+            .iter()
+            .find(|d| d.text.ends_with("hut the engine down"));
+        sim.engine_on = shut_down.is_none_or(|d| {
+            let cools = if d.text.starts_with("Idle") {
+                32.0
+            } else {
+                3.0
+            };
+            stop != 0 || release - since < 180.0 || release - now < BOARDING || now - since < cools
+        });
         let state = sim.player.lead();
         let open = state.doors.iter().any(|&d| d > 0.95);
         if self.needs_ramp && open && !sim.rail() {

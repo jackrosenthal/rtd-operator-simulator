@@ -11,8 +11,11 @@ use rtd_world::{Driver, RailPath, RoadPath, World};
 
 use rtd_ops::input::Track as Kind;
 
-use super::course::Course;
+use super::course::{Course, angle_between};
 use super::written;
+
+/// Of a bus, in meters.
+const HALF_WIDTH: f64 = 1.3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LegKind {
@@ -216,23 +219,21 @@ pub fn between(
         Some(h) => join(&world.roads, path, from, h),
         None => path,
     };
+    let path = match facing {
+        Some(h) => pull_up(&world.roads, path, at_curb(world, to, h), h),
+        None => path,
+    };
     (path.points.len() > 1 && path.length() > 5.0)
         .then(|| Line::Road(Course::new(Some(&world.roads), path)))
 }
 
-/// Leads from a place beside a path onto the path.
-fn join(roads: &RoadGraph, path: RoadPath, from: DVec3, heading: f64) -> RoadPath {
-    let aside = path.at(0.0).0.truncate().distance(from.truncate());
-    let onto = (4.0 * aside + 6.0).min(0.6 * path.length());
-    if aside < 0.5 || onto < 4.0 {
-        return path;
-    }
-    let (to, h) = path.at(onto);
+/// A smooth line between two places with headings, and the distance along.
+fn curve((from, h0): (DVec3, f64), (to, h1): (DVec3, f64)) -> (Vec<DVec3>, Vec<f64>) {
     let reach = from.distance(to) / 3.0;
-    let c = from + DVec2::from_angle(heading).extend(0.0) * reach;
-    let d = to - DVec2::from_angle(h).extend(0.0) * reach;
+    let c = from + DVec2::from_angle(h0).extend(0.0) * reach;
+    let d = to - DVec2::from_angle(h1).extend(0.0) * reach;
     let n = (3.0 * reach / 1.5).ceil().max(2.0) as usize;
-    let mut points: Vec<DVec3> = (0..=n)
+    let points: Vec<DVec3> = (0..=n)
         .map(|k| {
             let t = k as f64 / n as f64;
             let u = 1.0 - t;
@@ -244,7 +245,59 @@ fn join(roads: &RoadGraph, path: RoadPath, from: DVec3, heading: f64) -> RoadPat
     for w in points.windows(2) {
         dist.push(dist[dist.len() - 1] + w[0].distance(w[1]));
     }
-    let longer = dist[n] - onto;
+    (points, dist)
+}
+
+/// Where the front of a bus stands beside the curb at a stop in the lane, or
+/// the stop without a curb nearby.
+fn at_curb(world: &World, stop: DVec3, facing: f64) -> DVec3 {
+    let ahead = DVec2::from_angle(facing);
+    let out = -ahead.perp();
+    let room = [1.0, 5.0, 9.0]
+        .into_iter()
+        .filter_map(|back| super::curb(world, stop - (ahead * back).extend(0.0), out, 6.0))
+        .reduce(f64::min);
+    let right = room.map_or(0.0, |r| (r - HALF_WIDTH - 0.12).clamp(0.0, 4.2));
+    stop + (out * right).extend(0.0)
+}
+
+/// Leads the end of a path to `to`, e.g., into the lane of the next stop.
+fn pull_up(roads: &RoadGraph, path: RoadPath, to: DVec3, facing: f64) -> RoadPath {
+    let length = path.length();
+    let (end, h) = path.at(length);
+    let aside = end.truncate().distance(to.truncate());
+    let back = (4.0 * aside + 6.0).min(0.6 * length);
+    if aside < 0.5 || back < 4.0 || angle_between(h, facing).abs() > 0.6 {
+        return path;
+    }
+    let from = length - back;
+    let (last, along) = curve(path.at(from), (to, facing));
+    let longer = along[along.len() - 1] / back;
+    let kept = path.dist.partition_point(|&s| s < from - 0.05);
+    let mut points = path.points[..kept].to_vec();
+    let mut dist = path.dist[..kept].to_vec();
+    points.extend(last);
+    dist.extend(along.iter().map(|s| from + s));
+    let moved = |s: f32| {
+        let past = (f64::from(s) - from).max(0.0);
+        (f64::from(s).min(from) + past * longer) as f32
+    };
+    let mut legs = path.legs;
+    for l in &mut legs {
+        (l.start, l.end) = (moved(l.start), moved(l.end));
+    }
+    RoadPath::new(roads, points, dist, legs)
+}
+
+/// Leads from a place beside a path onto the path.
+fn join(roads: &RoadGraph, path: RoadPath, from: DVec3, heading: f64) -> RoadPath {
+    let aside = path.at(0.0).0.truncate().distance(from.truncate());
+    let onto = (4.0 * aside + 6.0).min(0.6 * path.length());
+    if aside < 0.5 || onto < 4.0 {
+        return path;
+    }
+    let (mut points, mut dist) = curve((from, heading), path.at(onto));
+    let longer = dist[dist.len() - 1] - onto;
     for (&p, &s) in path.points.iter().zip(&path.dist) {
         if s > onto + 0.05 {
             points.push(p);

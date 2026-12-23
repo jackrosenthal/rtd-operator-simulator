@@ -111,6 +111,8 @@ struct HoldState {
 #[derive(Clone, Debug)]
 struct Layover {
     since: f64,
+    /// The vehicle rolls, so that the arrival is yet to come.
+    moved: bool,
     engine_off: Option<f64>,
     engine_on_since: Option<f64>,
     longest_idle: f64,
@@ -1510,6 +1512,7 @@ impl Operations {
     fn new_layover(&self, last_of_piece: bool) -> Layover {
         Layover {
             since: self.time,
+            moved: false,
             engine_off: None,
             engine_on_since: None,
             longest_idle: 0.0,
@@ -1795,7 +1798,12 @@ impl Operations {
         if o.vehicle.speed.abs() > 0.5 {
             // For example, on the way to the next trip's first stop.
             l.engine_on_since = None;
+            l.moved = true;
             return;
+        }
+        if std::mem::take(&mut l.moved) {
+            l.since = o.time;
+            l.engine_off = None;
         }
         // The limits lift below 10 °F, and after 24 hours below 20 °F.
         l.restricted = o.around.air_temperature.is_none_or(|c| c >= -12.2) && !o.around.cold_spell;
