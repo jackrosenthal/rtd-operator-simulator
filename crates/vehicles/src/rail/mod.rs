@@ -24,14 +24,14 @@ mod panels;
 mod pantograph;
 mod truck;
 
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 use rtd_core::vehicle::{VehicleClass, VehicleSpec};
 
 pub use controls::{end_lamps, turned};
 
 use crate::build::Builder;
 use crate::bus::Detail;
-use crate::model::{Level, VehicleModel};
+use crate::model::{Beam, Level, VehicleModel};
 use crate::palette::Mat;
 
 /// Builds one car.  `number` is painted nowhere, but selects the seats and
@@ -50,6 +50,16 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
 fn plain(b: &mut Builder) {
     if b.detail < 0.6 {
         b.detail = b.detail.min(0.34);
+    }
+}
+
+/// Cabin light that floors and seats return to the ceiling.
+fn bounce(lamp: String, node: usize, position: Vec3) -> Beam {
+    Beam {
+        lamp,
+        direction: Some(Vec3::Z),
+        intensity: 14.0,
+        ..Beam::ceiling(node, position)
     }
 }
 

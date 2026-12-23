@@ -11,7 +11,7 @@ use rtd_passengers::{
 use super::art::{POSTERS, floor_symbol, sign, sign_on};
 use super::lrv::{DOORS, FLOOR, JOINT};
 use super::panels::Shell;
-use super::{End, art, floor, plain};
+use super::{End, art, bounce, floor, plain};
 use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, rim};
 use crate::interior::{STAINLESS, YELLOW, extrude, fitting, pole};
@@ -144,6 +144,10 @@ pub fn build(
                 range: 4.5,
                 ..Beam::ceiling(node, v3(-s, 0.0, 3.0))
             });
+        }
+        for s in [4.4, 9.6] {
+            let at = v3(-s, 0.0, FLOOR + 0.4);
+            m.beams.push(bounce(end.name("lamp.interior"), node, at));
         }
     }
     // Next-stop sign over the cab door.
