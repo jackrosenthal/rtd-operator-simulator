@@ -16,7 +16,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::geo::TileId;
 
 /// Bump on any change to a packed type.
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 const MAGIC: &[u8; 4] = b"RTDP";
 
 /// `$RTD_SIM_DATA`, or `rtd-sim` under the XDG data directory.
@@ -42,10 +42,7 @@ pub fn save<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     }
     let mut out = MAGIC.to_vec();
     out.extend(FORMAT_VERSION.to_le_bytes());
-    out.extend(zstd::encode_all(
-        postcard::to_stdvec(value)?.as_slice(),
-        9,
-    )?);
+    out.extend(zstd::encode_all(postcard::to_stdvec(value)?.as_slice(), 9)?);
     std::fs::write(path, out).with_context(|| format!("writing {}", path.display()))
 }
 

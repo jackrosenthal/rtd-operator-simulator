@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::geo::TileId;
 use crate::network::index_type;
 
-index_type!(NodeIx, EdgeIx, RailNodeIx, RailEdgeIx);
+index_type!(NodeIx, EdgeIx, RailNodeIx, RailEdgeIx, JunctionIx);
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct RoadGraph {
@@ -14,12 +14,26 @@ pub struct RoadGraph {
     pub edges: Vec<RoadEdge>,
     /// Interned street names and refs.
     pub names: Vec<String>,
+    pub junctions: Vec<Junction>,
+}
+
+/// One intersection as a driver sees it.  A crossing of two divided roads has
+/// several nodes, which share a signal controller.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Junction {
+    pub center: [f32; 3],
+    pub control: Control,
+    pub nodes: Vec<NodeIx>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RoadNode {
     pub pos: [f32; 3],
     pub control: Control,
+    /// Set for every node inside an intersection of drivable roads.
+    pub junction: Option<JunctionIx>,
+    /// Painted crosswalk at the node.
+    pub crosswalk: bool,
     pub edges: Vec<EdgeIx>,
 }
 
@@ -60,8 +74,14 @@ pub enum RoadClass {
 pub struct RoadEdge {
     pub from: NodeIx,
     pub to: NodeIx,
-    /// Way centerline from `from` to `to`, on the finished road surface.
+    /// Way centerline from `from` to `to`, on the finished road surface.  The
+    /// lanes' total width is centered on the line.
     pub points: Vec<[f32; 3]>,
+    /// What traffic arriving at `from` and `to` along the edge must obey.
+    /// For `MinorStop` and `Yield` nodes, only the controlled approaches are
+    /// set.
+    pub control_from: Control,
+    pub control_to: Control,
     pub class: RoadClass,
     pub link: bool,
     pub name: Option<u32>,
@@ -69,6 +89,8 @@ pub struct RoadEdge {
     pub speed_limit: f32,
     /// Ordered left to right when facing along `points`.
     pub lanes: Vec<Lane>,
+    /// Sidewalk to draw against the curb.  Separately mapped sidewalks are
+    /// `Footway` edges, and leave the flag unset.
     pub sidewalk_left: bool,
     pub sidewalk_right: bool,
     pub bridge: bool,
@@ -76,6 +98,20 @@ pub struct RoadEdge {
     pub layer: i8,
     pub surface: Surface,
     pub lit: bool,
+}
+
+impl RoadEdge {
+    /// Curb to curb, in meters.
+    pub fn width(&self) -> f32 {
+        self.lanes.iter().map(|l| l.width).sum()
+    }
+
+    /// Meters from the centerline to the center of `lanes[i]`, positive to the
+    /// right when facing along `points`.
+    pub fn lane_offset(&self, i: usize) -> f32 {
+        let before: f32 = self.lanes[..i].iter().map(|l| l.width).sum();
+        before + self.lanes[i].width / 2.0 - self.width() / 2.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -159,6 +195,9 @@ pub struct Tile {
     /// `(TERRAIN_CELLS + 1)^2` elevations, row-major from the southwest
     /// corner, already graded to meet roads, tracks, and buildings.
     pub terrain: Vec<f32>,
+    /// Openings to cut in the terrain mesh, over ramps and trenches too narrow
+    /// for the terrain cells.
+    pub holes: Vec<Polygon>,
     /// Graph edges that start in the tile.
     pub roads: Vec<EdgeIx>,
     pub rails: Vec<RailEdgeIx>,
@@ -222,6 +261,9 @@ pub enum Roof {
 pub struct Area {
     pub shape: Polygon,
     pub kind: AreaKind,
+    /// Surface elevation, when the area is flat instead of lying on the
+    /// terrain, e.g., water, or a station platform.
+    pub base: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,21 +308,32 @@ pub enum LineKind {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Prop {
     pub pos: [f32; 3],
-    /// Radians counterclockwise from east.
+    /// Radians counterclockwise from east.  Signs and signals face the heading;
+    /// a mast arm, a streetlight arm, or a crossing gate arm extends along the
+    /// heading's left.
     pub heading: f32,
     pub kind: PropKind,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum PropKind {
-    Tree { height: f32, conifer: bool },
+    Tree {
+        height: f32,
+        conifer: bool,
+    },
     StreetLight,
     TrafficSignal,
     StopSign,
     YieldSign,
-    SpeedLimit { mph: u8 },
-    StreetNameSign { names: Vec<String> },
-    BusStopSign { stop: String },
+    SpeedLimit {
+        mph: u8,
+    },
+    StreetNameSign {
+        names: Vec<String>,
+    },
+    BusStopSign {
+        stop: String,
+    },
     BusShelter,
     Bench,
     TrashCan,
@@ -292,7 +345,16 @@ pub enum PropKind {
     FareValidator,
     Bollard,
     Flagpole,
-    PublicArt { name: Option<String> },
+    PublicArt {
+        name: Option<String>,
+    },
+    OneWaySign,
+    /// Freeway or arterial guide sign.
+    GuideSign {
+        text: String,
+        exit: Option<String>,
+    },
+    BikeRack,
 }
 
 /// Coarse terrain out to the Continental Divide, for the skyline.
