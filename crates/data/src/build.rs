@@ -26,8 +26,8 @@ use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, apart, busways, folds, geom, ground, lanes, layers, paths, pavement, paving,
-    ridership, shoulders, strands, tiles,
+    abutments, apart, boarding, busways, folds, geom, ground, halls, lanes, layers, paths,
+    pavement, paving, ridership, shoulders, sidewalks, strands, tiles,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -207,13 +207,12 @@ fn street_running(
         leaves[e.attr.from.ix()] = true;
         leaves[e.attr.to.ix()] = true;
     }
-    let mut out = HashMap::new();
-    for (i, r) in rails.edges.iter_mut().enumerate() {
+    let tie = |r: &rails::Rail| -> Option<Vec<Option<(u32, u32, f64)>>> {
         if leaves[r.attr.from.ix()] || leaves[r.attr.to.ix()] {
-            continue;
+            return None;
         }
         if r.attr.kind != RailKind::LightRail || r.attr.bridge || r.attr.tunnel {
-            continue;
+            return None;
         }
         // Downtown tracks run in a lane beside the mapped traffic lanes.
         let beside = match r.attr.speed_limit {
@@ -241,10 +240,41 @@ fn street_running(
             })
             .collect();
         let n = hits.iter().flatten().count();
-        if n * 10 < r.pts.len() * 6 {
+        (n * 10 >= r.pts.len() * 6).then_some(hits)
+    };
+    let ties: Vec<_> = rails.edges.par_iter().map(tie).collect();
+    // Of two tracks at a station beside a street, one may lie close enough.
+    let tracks = geom::index(
+        rails
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.attr.kind == RailKind::LightRail)
+            .map(|(i, r)| (i as u32, &r.pts[..])),
+    );
+    let alone = |i: usize| {
+        let p = &rails.edges[i].pts;
+        let k = p.len() / 2;
+        let dir = (p[k] - p[k - 1]).normalize_or_zero();
+        tracks.locate(geom::around(p[k], 16.0)).any(|s| {
+            let d = (s.b - s.a).normalize_or_zero();
+            let (_, t) = geom::seg_dist(p[k], s.a, s.b);
+            let q = s.a.lerp(s.b, t) - p[k];
+            ties[s.id as usize].is_none()
+                && d.dot(dir).abs() > 0.97
+                && q.dot(dir).abs() < 0.5
+                && (2.5..16.0).contains(&q.length())
+        })
+    };
+    let alone: Vec<bool> = (0..ties.len())
+        .map(|i| ties[i].is_some() && alone(i))
+        .collect();
+    let mut out = HashMap::new();
+    for (i, hits) in ties.into_iter().enumerate() {
+        let Some(hits) = hits.filter(|_| !alone[i]) else {
             continue;
-        }
-        r.attr.in_street = true;
+        };
+        rails.edges[i].attr.in_street = true;
         for (k, h) in hits.into_iter().enumerate() {
             if let Some(h) = h {
                 out.insert((first + i as u32, k as u32), h);
@@ -265,7 +295,13 @@ fn in_lowered(p: DVec2) -> bool {
 }
 const LOWERED_DEPTH: f64 = 8.5;
 
-fn profiles(data: &Path, dem: &Raster, roads: &mut Roads, rails: &mut Rails) -> Result<()> {
+fn profiles(
+    data: &Path,
+    osm: &Osm,
+    dem: &Raster,
+    roads: &mut Roads,
+    rails: &mut Rails,
+) -> Result<()> {
     // Roads and rails share a node where they cross at grade.
     let road_nodes = roads.nodes.len() as u32;
     let by_osm: HashMap<u32, u32> = roads
@@ -403,10 +439,28 @@ fn profiles(data: &Path, dem: &Raster, roads: &mut Roads, rails: &mut Rails) -> 
                 low: a.class == ParkingAisle,
                 sunk: lowered || a.layer < 0 && !a.tunnel,
                 walk: !a.class.drivable(),
+                track: None,
+                platform: vec![],
             }
         })
         .collect();
+    let platforms: Vec<Vec<DVec2>> = osm
+        .ways
+        .iter()
+        .filter(|w| w.closed() && tiles::area_kind(&w.tags) == Some(AreaKind::Platform))
+        .map(|w| osm.points(w))
+        .collect();
+    let edges = geom::index(platforms.iter().map(|p| (0, &p[..])));
+    let beside = |p: &DVec2| {
+        edges
+            .locate(geom::around(*p, 4.0))
+            .any(|s| geom::seg_dist(*p, s.a, s.b).0 < 4.0)
+    };
     lines.extend(rails.edges.iter_mut().map(|e| {
+        let mut platform: Vec<bool> = e.pts.iter().map(beside).collect();
+        if !platform.contains(&true) {
+            platform.clear();
+        }
         let a = &e.attr;
         Line {
             from: rail_node[a.from.ix()],
@@ -434,6 +488,8 @@ fn profiles(data: &Path, dem: &Raster, roads: &mut Roads, rails: &mut Rails) -> 
             low: false,
             sunk: e.layer < 0 && !a.tunnel,
             walk: false,
+            track: Some(a.kind),
+            platform,
             headroom: match a.kind {
                 RailKind::LightRail => 6.8,
                 _ => 8.2,
@@ -1294,6 +1350,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     );
     let (mut osm, mut dem): (Osm, Raster) = (osm?, dem?);
     dem.restore_dam();
+    halls::clear(&mut dem, &osm);
     close_dam(&mut osm);
     t.lap("OpenStreetMap and elevation");
 
@@ -1342,7 +1399,9 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             rails.edges.len(),
             mask.len()
         );
-        profiles(data, &dem, &mut roads, &mut rails)?;
+        profiles(data, &osm, &dem, &mut roads, &mut rails)?;
+        let decks = sidewalks::level(&mut roads);
+        info!("{decks} sidewalks on bridges, level with the lanes");
         Ok((roads, rails))
     })?;
     t.lap("graphs and vertical profiles");
@@ -1391,6 +1450,8 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         t.lap("tiles");
         ground::build(data)?;
         t.lap("ground");
+        boarding::check(data)?;
+        t.lap("heights at stops");
     }
     let horizon: PathBuf = pack_dir.join("horizon.bin");
     if opt.bbox.is_none() && pack::load::<Horizon>(&horizon).is_err() {

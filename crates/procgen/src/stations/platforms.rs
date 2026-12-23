@@ -3,10 +3,11 @@
 
 use std::f32::consts::PI;
 
-use glam::{Vec2, Vec3};
+use glam::{DVec2, Vec2, Vec3};
 use rtd_core::network::Mode;
 use rtd_core::world::{AreaKind, RailKind};
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::surface::platform as shared;
 
 use super::{Call, Stop, short_name, stops, union};
 use crate::kit::{
@@ -138,9 +139,33 @@ struct Edge {
     b: Vec2,
 }
 
-/// Draws the platform with an outline in world meters.  `base` is the height
-/// of the top.
-pub(super) fn platform(s: &mut Site, outline: &[Vec2], base: Option<f32>) {
+/// Draws a platform and everything there level, and then lays them on the
+/// grade of the track.
+pub(super) fn platform(s: &mut Site, deck: &shared::Deck) {
+    let center = bounding_box(&deck.outline).0;
+    let mark = (
+        s.near.mark(),
+        s.far.mark(),
+        s.out.instances.len(),
+        s.out.lights.len(),
+    );
+    level(s, deck);
+    let grade = deck.grade();
+    let rise = |p: DVec2| grade.dot(p - center.as_dvec2());
+    let origin = s.origin.truncate();
+    let local = |p: Vec2| rise(p.as_dvec2() + origin) as f32;
+    s.near.raise(mark.0, local);
+    s.far.raise(mark.1, local);
+    for i in &mut s.out.instances[mark.2..] {
+        i.transform.position.z += rise(i.transform.position.truncate());
+    }
+    for l in &mut s.out.lights[mark.3..] {
+        l.position.z += rise(l.position.truncate());
+    }
+}
+
+fn level(s: &mut Site, shared: &shared::Deck) {
+    let outline = &shared.outline[..];
     let (center, axis, half) = bounding_box(outline);
     if half.x < 8.0 {
         return;
@@ -150,11 +175,19 @@ pub(super) fn platform(s: &mut Site, outline: &[Vec2], base: Option<f32>) {
     let track = *track;
     let service = s.service;
     let near = service.rail(center, half.x + 40.0);
-    let ground = s.ground(center, track.point.z);
-    let commuter = track.kind == RailKind::CommuterRail;
+    let commuter = shared.kind == RailKind::CommuterRail;
     let crew = union::crew(center, half);
-    let rise = if commuter && !crew { 1.22 } else { 0.2 };
-    let top = base.filter(|_| !crew).unwrap_or(track.point.z + rise);
+    let low = if crew {
+        shared::COMMUTER_RAIL - 0.2
+    } else {
+        0.0
+    };
+    let top = (shared.height(center.as_dvec2()) - low) as f32;
+    let ground = s
+        .input
+        .surface
+        .below_decks(center.as_dvec2(), top.into(), 2.5)
+        .map_or(track.point.z, |h| h.z as f32);
     let shift = s.origin.truncate().as_vec2();
     let local: Vec<Vec2> = outline.iter().map(|p| *p - shift).collect();
     let flat = polygon(&local);
@@ -218,6 +251,7 @@ pub(super) fn platform(s: &mut Site, outline: &[Vec2], base: Option<f32>) {
         axis.perp()
     };
     let deck = Deck {
+        shared,
         outline,
         center,
         axis,
@@ -273,6 +307,7 @@ fn joint(s: &Site, outline: &[Vec2], tracks: &[Track]) -> Option<[Vec2; 4]> {
 }
 
 struct Deck<'a> {
+    shared: &'a shared::Deck,
     outline: &'a [Vec2],
     center: Vec2,
     axis: Vec2,
@@ -344,7 +379,8 @@ fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], joint: Option<&[Vec2; 4]>, c
         if joint.is_some_and(|q| contains(q, (a + b) / 2.0)) {
             continue;
         }
-        let drop = d.top - s.ground(mid, d.top);
+        let top = d.shared.height(mid.as_dvec2()) as f32;
+        let drop = top - s.ground(mid, top);
         if drop < 0.45 || dir.dot(d.axis).abs() < 0.8 {
             continue;
         }

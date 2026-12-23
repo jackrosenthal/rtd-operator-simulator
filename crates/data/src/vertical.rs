@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use glam::DVec2;
 use rayon::prelude::*;
+use rtd_core::world::RailKind;
 
 use crate::dem::Raster;
 use crate::ease;
@@ -36,6 +37,17 @@ pub struct Line {
     pub sunk: bool,
     /// Only for people on foot or on bicycles.
     pub walk: bool,
+    pub track: Option<RailKind>,
+    /// Samples beside a platform, or empty.
+    pub platform: Vec<bool>,
+}
+
+impl Line {
+    /// Whether this line alone moves where the two cross.  Tracks stay level
+    /// with each other at a station, so a path clears them.
+    pub fn yields(&self, to: &Line) -> bool {
+        self.walk && to.track.is_some()
+    }
 }
 
 /// Holds a sample of a line near an elevation.
@@ -47,6 +59,11 @@ struct Pin {
 
 const PIN: f64 = 5e3;
 const FIXED: f64 = 1e7;
+/// Stiffness which keeps one grade from end to end of a platform.
+const STATION: f64 = 150.0;
+
+/// A line, a segment, and a parameter along the segment.
+type Point = (u32, u32, f64);
 
 /// Two lines crossing in plan, `over` above `under`.
 pub struct Crossing {
@@ -257,8 +274,15 @@ fn crossings(lines: &[Line], index: &SegIndex) -> Vec<Crossing> {
                     if o.walk && !o.bridge && !n.tunnel {
                         continue;
                     }
+                    // Paths which cross tracks in a cut or at a gate carry a
+                    // layer below the rails, too.
+                    if n.walk && !n.tunnel && o.track.is_some() && !o.bridge {
+                        continue;
+                    }
                     // Structures move; the ground does not.
                     let lift_over = match (o.bridge, n.tunnel) {
+                        _ if o.yields(n) => 1.0,
+                        _ if n.yields(o) => 0.0,
                         // A garage's decks clear the track or street inside.
                         _ if o.low && !n.low => 1.0,
                         _ if n.sunk => 0.0,
@@ -337,6 +361,62 @@ fn drop_level(lines: &[Line], nodes: usize, cross: &mut Vec<Crossing>) {
     cross.retain(|_| keep.next().expect("one for each crossing"));
 }
 
+/// Points on other tracks of the same kind straight across from a sample, up to
+/// the far side of a platform.
+fn abreast(lines: &[Line], index: &SegIndex, i: usize, k: usize) -> Vec<Point> {
+    const REACH: f64 = 16.0;
+    let l = &lines[i];
+    let p = l.pts[k];
+    let (a, b) = (k.saturating_sub(1), (k + 1).min(l.pts.len() - 1));
+    let dir = (l.pts[b] - l.pts[a]).normalize_or_zero();
+    let mut sides = vec![0.0];
+    let mut out = Vec::new();
+    for s in index.locate(geom::around(p, REACH)) {
+        let along = (s.b - s.a).normalize_or_zero().dot(dir).abs();
+        if s.id as usize == i || lines[s.id as usize].track != l.track || along < 0.97 {
+            continue;
+        }
+        let (_, t) = geom::seg_dist(p, s.a, s.b);
+        let q = s.a.lerp(s.b, t) - p;
+        let side = dir.perp_dot(q);
+        // Ahead or behind, another piece of the same track follows.
+        if q.dot(dir).abs() < 0.5
+            && side.abs() < REACH
+            && sides.iter().all(|o: &f64| (o - side).abs() > 2.0)
+        {
+            sides.push(side);
+            out.push((s.id, s.i, t));
+        }
+    }
+    out
+}
+
+/// Gives tracks side by side the same ground.  A hillside or a cut in the
+/// terrain reaches from one track to the next, but the rails lie level.
+fn level_across(lines: &[Line], index: &SegIndex, ground: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
+    let at_grade = |l: &Line| l.track.is_some() && !l.bridge && !l.tunnel;
+    lines
+        .par_iter()
+        .enumerate()
+        .map(|(i, l)| {
+            if !at_grade(l) {
+                return ground[i].clone();
+            }
+            let across = |k: usize| {
+                let mut z = vec![ground[i][k]];
+                for (o, j, t) in abreast(lines, index, i, k) {
+                    if at_grade(&lines[o as usize]) {
+                        let (g, j) = (&ground[o as usize], j as usize);
+                        z.push(g[j] + (g[j + 1] - g[j]) * t);
+                    }
+                }
+                z.iter().sum::<f64>() / z.len() as f64
+            };
+            (0..l.pts.len()).map(across).collect()
+        })
+        .collect()
+}
+
 /// `follow` ties samples of one line to a point along another, for tracks
 /// laid in a street: `(line, sample) -> (line, segment, parameter)`.
 pub fn solve(
@@ -357,12 +437,25 @@ pub fn solve(
     let mut cross = crossings(lines, &index);
     drop_level(lines, nodes, &mut cross);
     tracing::debug!("crossings {:?}", t0.elapsed());
-    drop(index);
-
     let ground: Vec<Vec<f64>> = lines
         .par_iter()
         .map(|l| l.pts.iter().map(|p| dem.at(*p)).collect())
         .collect();
+    let ground = level_across(lines, &index, ground);
+    // Tracks at a station pull on each other, since each has bridges and
+    // crossings of its own on the way there.
+    let level: Vec<(u32, u32, Vec<Point>)> = lines
+        .iter()
+        .enumerate()
+        .flat_map(|(i, l)| {
+            let (lines, index) = (&*lines, &index);
+            (0..l.platform.len())
+                .filter(|&k| l.platform[k])
+                .map(move |k| (i as u32, k as u32, abreast(lines, index, i, k)))
+        })
+        .filter(|l| !l.2.is_empty())
+        .collect();
+    drop(index);
     let floor = floors(lines, nodes, &cross, dem);
     let mut share: Vec<f64> = cross.iter().map(|c| c.lift_over).collect();
     let mut weight: Vec<Vec<f64>> = lines
@@ -584,11 +677,16 @@ pub fn solve(
                     _ => *grip,
                 };
                 let gap = gap.max(-3.0);
+                let (o, u) = (&lines[c.over.0 as usize], &lines[c.under.0 as usize]);
+                let yields = o.yields(u) || u.yields(o);
+                let (o, u) = (reach(o), reach(u));
                 if gap > 0.2 && !r[0].is_nan() {
                     // A line held by its neighbors leaves the rest to the
                     // other line, and to the nodes that hold them.
                     if zo < r[0] - 0.2 {
-                        *share = (*share - 0.25).max(0.25);
+                        if !yields {
+                            *share = (*share - 0.25).max(0.25);
+                        }
                         push_ends(
                             lines,
                             &ground,
@@ -599,7 +697,9 @@ pub fn solve(
                         );
                     }
                     if zu > r[1] + 0.2 {
-                        *share = (*share + 0.25).min(1.0);
+                        if !yields {
+                            *share = (*share + 0.25).min(1.0);
+                        }
                         push_ends(
                             lines,
                             &ground,
@@ -610,10 +710,6 @@ pub fn solve(
                         );
                     }
                 }
-                let (o, u) = (
-                    reach(&lines[c.over.0 as usize]),
-                    reach(&lines[c.under.0 as usize]),
-                );
                 r[0] = (zo + gap * *share * 1.05).clamp(base[0] - o, base[0] + o);
                 r[1] = (zu - gap * (1.0 - *share) * 1.05).clamp(base[1] - u, base[1] + u);
             }
@@ -629,6 +725,15 @@ pub fn solve(
                     pins.entry(e).or_default().push(Pin { at: k, z, weight });
                 }
             }
+        }
+        for (e, k, others) in &level {
+            let own = lines[*e as usize].z[*k as usize];
+            let sum = own + others.iter().map(|o| z_at(lines, *o)).sum::<f64>();
+            pins.entry(*e).or_default().push(Pin {
+                at: *k,
+                z: sum / (1 + others.len()) as f64,
+                weight: 20.0,
+            });
         }
         relax_steep(lines, &mut weight);
     }
@@ -797,7 +902,10 @@ fn solve_strand(
                 target = *z;
                 wt = 0.05 * span;
             }
-            let stiff = l.stiffness.powi(4);
+            let stiff = match l.platform.get(o) {
+                Some(true) => STATION.powi(4),
+                _ => l.stiffness.powi(4),
+            };
             if n > 0 && i == 0 {
                 // The shared vertex belongs to both edges.
                 let j = base;
@@ -878,6 +986,8 @@ mod tests {
             low: false,
             sunk: false,
             walk: false,
+            track: None,
+            platform: vec![],
         }
     }
 

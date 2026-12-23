@@ -6,6 +6,7 @@ use glam::{Affine3A, DVec2, Vec2, Vec3};
 use rtd_core::world::{RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::cover::{Conditions, Cover, OnRoad, TRACK, WINDROW, traffic};
+use rtd_world::surface::halls::indoors;
 use rtd_world::surface::ribbon::{Drift, Ribbon, drivable, street};
 use rtd_world::surface::{Ground, Hit, Level, SurfaceBuilder};
 
@@ -314,7 +315,11 @@ impl Road<'_> {
                         };
                         Some(Spot {
                             p: at.extend(z),
-                            cover: c.road(self.origin + q, z as f64, &road),
+                            cover: if indoors(self.origin + q) {
+                                Cover::default()
+                            } else {
+                                c.road(self.origin + q, z as f64, &road)
+                            },
                             traffic,
                         })
                     })
@@ -385,7 +390,10 @@ impl Road<'_> {
                 let mut high: f32 = 0.0;
                 for (r, o) in row.iter_mut().zip(OUT) {
                     let q = at(o).as_vec2();
-                    if q.min_element() < 0.0 || q.max_element() > 512.0 {
+                    if q.min_element() < 0.0
+                        || q.max_element() > 512.0
+                        || indoors(self.origin + at(o))
+                    {
                         return None;
                     }
                     let (z, g) = drape.ground(q)?;

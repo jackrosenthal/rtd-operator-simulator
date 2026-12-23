@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 use glam::{Vec2, Vec3};
 use rtd_core::geo::TileId;
 use rtd_render::{Light, Surface, kelvin};
-use rtd_world::surface::ribbon;
+use rtd_world::surface::{platform, ribbon};
 
 use super::Stop;
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
@@ -20,7 +20,7 @@ const WALL: Color = rgb(0xc3c7c2);
 const DARK: Color = rgb(0x25282b);
 
 /// Height of the platform, and its end toward the crosswalk.
-const TOP: f32 = 0.33;
+const TOP: f32 = platform::BUS as f32;
 const AHEAD: f32 = 8.0;
 /// The lanes for cars close around the platform over the last meters.
 const WIDTH: f32 = 3.2;

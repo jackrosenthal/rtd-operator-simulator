@@ -883,6 +883,18 @@ impl Builder {
         }
     }
 
+    /// Number of vertices so far, for [`Builder::raise`].
+    pub fn mark(&self) -> usize {
+        self.positions.len()
+    }
+
+    /// Lifts each vertex added since `mark` by the height at that place.
+    pub fn raise(&mut self, mark: usize, height: impl Fn(Vec2) -> f32) {
+        for p in &mut self.positions[mark..] {
+            p.z += height(p.truncate());
+        }
+    }
+
     /// Appends another builder's triangles, transformed by a rigid motion or
     /// a uniform scale.
     pub fn merge(&mut self, o: &Builder, m: Affine3A) {

@@ -7,6 +7,7 @@ use glam::Vec2;
 use rtd_core::geo::TileId;
 use rtd_core::world::{Building, BuildingKind};
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::surface::halls::{AIRPORT, DOWNTOWN_BOULDER};
 
 use super::shell::{Shell, outline, shell};
 use crate::kit::{Color, Frame, Skin, WHITE, bounding_box, contains, rgb, skip};
@@ -41,13 +42,7 @@ const ROOF: f32 = 0.9;
 
 const HALLS: [Hall; 3] = [
     Hall {
-        outline: &[
-            [-23631.0, 29401.0],
-            [-23616.0, 29345.1],
-            [-23580.3, 29354.6],
-            [-23599.0, 29428.1],
-            [-23635.4, 29417.9],
-        ],
+        outline: DOWNTOWN_BOULDER,
         above: &[("Downtown Boulder Station", BuildingKind::Parking, 10.4)],
         title: "DOWNTOWN BOULDER STATION",
         lane: &[
@@ -124,12 +119,7 @@ const HALLS: [Hall; 3] = [
         sunk: true,
     },
     Hall {
-        outline: &[
-            [27846.0, 10610.0],
-            [27991.0, 10610.0],
-            [27991.0, 10633.6],
-            [27846.0, 10633.6],
-        ],
+        outline: AIRPORT,
         above: &[],
         title: "AIRPORT TRANSIT CENTER",
         lane: &[

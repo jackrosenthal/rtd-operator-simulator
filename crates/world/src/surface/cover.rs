@@ -4,6 +4,7 @@
 use glam::DVec2;
 use rtd_core::world::*;
 
+use super::halls::indoors;
 use super::ribbon::{Drift, drivable, smooth, xy};
 use super::{Ground, Hit, Level, SurfaceBuilder};
 
@@ -223,7 +224,7 @@ impl SurfaceBuilder {
             return c.land(p, hit.z, hit.ground);
         };
         let e = &self.roads.edges[ix.ix()];
-        if hit.level == Level::Tunnel || !drivable(e.class) {
+        if hit.level == Level::Tunnel || !drivable(e.class) || indoors(p) {
             return Cover::default();
         }
         let (mut best, mut run) = ((f64::MAX, 0.0, 0.0), 0.0);

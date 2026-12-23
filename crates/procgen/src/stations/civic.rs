@@ -6,6 +6,7 @@ use std::f32::consts::{PI, TAU};
 use glam::{Vec2, Vec3};
 use rtd_core::world::{Building, RoadClass};
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::surface::halls::CIVIC_CENTER;
 
 use super::shell::{Shell, outline, shell};
 use crate::kit::{Builder, Frame, Skin, WHITE, bounding_box, rgb, ring, skip};
@@ -17,38 +18,7 @@ const BUSES: f32 = 1593.7;
 const PLAZA: f32 = 1596.2;
 const DECK: [f32; 2] = [1599.7, 1600.7];
 
-/// Station below the deck, counterclockwise from the end of the front by
-/// Cheyenne Place.
-const OUTLINE: [[f32; 2]; 27] = [
-    [1149.8, -1335.2],
-    [1175.6, -1335.9],
-    [1176.0, -1324.2],
-    [1176.2, -1300.2],
-    [1171.4, -1305.8],
-    [1164.4, -1305.7],
-    [1147.1, -1288.9],
-    [1147.1, -1284.7],
-    [1142.9, -1284.8],
-    [1135.9, -1277.9],
-    [1131.4, -1282.4],
-    [1130.7, -1285.1],
-    [1129.3, -1291.0],
-    [1127.9, -1297.0],
-    [1127.3, -1303.3],
-    [1127.8, -1309.6],
-    [1129.0, -1313.8],
-    [1129.5, -1315.7],
-    [1130.9, -1318.5],
-    [1132.3, -1321.4],
-    [1134.2, -1323.9],
-    [1136.2, -1326.4],
-    [1139.3, -1329.2],
-    [1140.9, -1330.7],
-    [1143.6, -1332.3],
-    [1146.3, -1333.9],
-    [1148.0, -1334.6],
-];
-/// Glass front: from the first to the last of these points of `OUTLINE`.
+/// Glass front: from the first to the last of these points of `CIVIC_CENTER`.
 const FRONT: std::ops::Range<usize> = 10..19;
 
 /// Middle of the canopy, from 16th Street around the loop.
@@ -88,7 +58,7 @@ pub(super) fn build(site: &mut Site) {
 fn hall(site: &mut Site) {
     let shift = site.origin.truncate().as_vec2();
     let z = |world: f32| world - site.origin.z as f32;
-    let points: Vec<Vec2> = OUTLINE.iter().map(|p| Vec2::from(*p)).collect();
+    let points: Vec<Vec2> = CIVIC_CENTER.iter().map(|p| Vec2::from(*p)).collect();
     let line = outline(&points, shift);
     let front: Vec<Vec2> = points[FRONT].iter().map(|q| *q - shift).collect();
     let on_front = |q: Vec2| {

@@ -176,7 +176,12 @@ pub fn ease(
                     continue;
                 }
                 let ends = [(c.over, 1.0), (c.under, -1.0)];
-                let share = ends.map(|((e, ..), _)| give(&lines[e as usize]));
+                let (over, under) = (&lines[c.over.0 as usize], &lines[c.under.0 as usize]);
+                let share = match (over.yields(under), under.yields(over)) {
+                    (true, _) => [1.0, 0.0],
+                    (_, true) => [0.0, 1.0],
+                    _ => [give(over), give(under)],
+                };
                 for (((e, k, t), sign), g) in ends.into_iter().zip(share) {
                     let (l, k) = (&mut lines[e as usize], k as usize);
                     let by = sign * gap * g / (share[0] + share[1]);
@@ -292,6 +297,8 @@ mod tests {
             low: false,
             sunk: false,
             walk: false,
+            track: None,
+            platform: vec![],
         }
     }
 

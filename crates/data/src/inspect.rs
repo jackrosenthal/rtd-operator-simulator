@@ -23,6 +23,9 @@ pub enum Inspect {
     Route { name: String },
     /// Show where trains of both directions share a track, or leave the graph.
     Tracks,
+    /// Compare the road or track with the ground where people board, at every
+    /// stop, and list the stops with a step that no real curb has.
+    Boarding,
     /// Show where shapes run back over themselves.
     Folds {
         /// List the matched roads around each place.
@@ -139,6 +142,7 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
         Inspect::Stop { query } => stop(&network(data)?, &query),
         Inspect::Route { name } => route(data, &network(data)?, &name),
         Inspect::Tracks => crate::tracks::report(data),
+        Inspect::Boarding => crate::boarding::check(data),
         Inspect::Folds { legs } => crate::folds::report(data, legs),
         Inspect::Junctions { at, radius } => {
             let at = at.map(|a| center(&network(data)?, &a)).transpose()?;

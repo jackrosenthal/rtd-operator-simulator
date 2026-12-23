@@ -17,6 +17,7 @@ use super::{BoxIx, Grader, Inputs, f2, grade};
 use crate::geom::{self, SegIndex};
 use crate::osm::Tags;
 use crate::{drcog, layers};
+use rtd_world::surface::platform;
 
 struct Zone {
     outer: Vec<DVec2>,
@@ -31,7 +32,7 @@ pub struct Zones {
     index: RTree<BoxIx>,
 }
 
-fn kind(t: &Tags) -> Option<AreaKind> {
+pub fn kind(t: &Tags) -> Option<AreaKind> {
     use AreaKind::*;
     if t.is("railway", "platform") || t.is("public_transport", "platform") {
         return Some(Platform);
@@ -422,9 +423,9 @@ fn platform_level(input: &Inputs, ring: &[DVec2], t: &Tags) -> Option<f64> {
         .map(|e| {
             let (d, z) = nearest(&e.pts, &e.z);
             let step = if e.attr.kind == RailKind::LightRail {
-                0.2
+                platform::LIGHT_RAIL
             } else {
-                1.2
+                platform::COMMUTER_RAIL
             };
             (d, z + step)
         })

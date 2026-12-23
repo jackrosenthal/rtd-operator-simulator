@@ -248,10 +248,8 @@ pub(crate) fn opens(p: Vec2) -> bool {
 
 pub(crate) fn build(s: &mut Site) {
     let tile = s.input.tile;
-    for a in &tile.areas {
-        if a.kind == AreaKind::Platform {
-            platforms::platform(s, &ring(&a.shape.outer), a.base);
-        }
+    for d in &s.input.surface.decks {
+        platforms::platform(s, d);
     }
     for p in &tile.props {
         match &p.kind {
@@ -288,24 +286,23 @@ pub(crate) fn build(s: &mut Site) {
 /// Stands a machine on the closest platform, clear of the edge.
 fn equipment(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let q = at.truncate();
-    let tile = s.input.tile;
-    let near = tile
-        .areas
+    let near = s
+        .input
+        .surface
+        .decks
         .iter()
-        .filter(|a| a.kind == AreaKind::Platform)
-        .map(|a| (ring(&a.shape.outer), a.base))
-        .map(|(r, base)| (edge_distance(&r, q), r, base))
+        .map(|d| (edge_distance(&d.outline, q), d))
         .min_by(|a, b| a.0.total_cmp(&b.0));
-    let Some((_, r, base)) = near.filter(|n| n.0 < 12.0) else {
+    let Some((_, deck)) = near.filter(|n| n.0 < 12.0) else {
         s.add(item, at, heading);
         return;
     };
-    let (center, axis, half) = bounding_box(&r);
+    let (center, axis, half) = bounding_box(&deck.outline);
     let along = (q - center)
         .dot(axis)
         .clamp(1.5 - half.x, (half.x - 1.5).max(1.5 - half.x));
     let p = center + axis * along;
-    let z = base.unwrap_or_else(|| s.ground(p, at.z));
+    let z = deck.height(p.as_dvec2()) as f32;
     let h = axis.y.atan2(axis.x);
     s.add(item, p.extend(z), h);
 }

@@ -220,6 +220,14 @@ impl Raster {
         self.z[y * self.width + x]
     }
 
+    /// Changes a sample at grid coordinates which the raster holds.
+    pub fn set(&mut self, i: i32, j: i32, z: f32) {
+        let (x, y) = (i - self.min.x, j - self.min.y);
+        if (0..self.width as i32).contains(&x) && (0..self.height as i32).contains(&y) {
+            self.z[y as usize * self.width + x as usize] = z;
+        }
+    }
+
     /// Bilinear elevation.
     pub fn at(&self, p: DVec2) -> f64 {
         let g = p / self.cell;

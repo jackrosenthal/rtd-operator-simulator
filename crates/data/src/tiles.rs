@@ -29,7 +29,9 @@ use crate::osm::Osm;
 use crate::rails::Rails;
 use crate::roads::{Mask, Roads, RoadsExt};
 use crate::roofs::Roofs;
+use rtd_world::surface::platform;
 
+pub use areas::kind as area_kind;
 pub use grade::Grader;
 
 /// Where a stop's sign stands, and which way its traffic heads.
@@ -151,9 +153,6 @@ impl Env<'_> {
     }
 }
 
-/// RTD's figure for the LYNX platforms: 13 inches.
-const PLATFORM_HEIGHT: f64 = 0.33;
-
 /// Puts stops on the ground beside the paths that serve them.
 pub fn place_stops(
     feed: &mut Feed,
@@ -188,7 +187,7 @@ pub fn place_stops(
             if platform {
                 feed.stop_pos[s.stop.ix()] = q;
                 // The station model brings its furniture, so no site for a sign.
-                raised.insert(s.stop.ix(), geom::lerp_at(&cum, &zs, at) + PLATFORM_HEIGHT);
+                raised.insert(s.stop.ix(), geom::lerp_at(&cum, &zs, at) + platform::BUS);
                 continue;
             }
             let side = off.dot(r);
@@ -207,8 +206,8 @@ pub fn place_stops(
                 z: geom::lerp_at(&cum, &zs, at)
                     + match mode {
                         Mode::Bus => 0.15,
-                        Mode::LightRail => 0.2,
-                        Mode::CommuterRail => 1.2,
+                        Mode::LightRail => platform::LIGHT_RAIL,
+                        Mode::CommuterRail => platform::COMMUTER_RAIL,
                     },
                 dir: d,
                 mode,

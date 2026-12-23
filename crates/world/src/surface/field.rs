@@ -15,7 +15,7 @@ pub const CURB_BACK: f64 = 0.18;
 /// Ballast lies this far below the top of rail.
 pub const BALLAST: f64 = 0.20;
 pub const BALLAST_HALF: f64 = 1.9;
-const CROWN: f64 = 0.02;
+pub const CROWN: f64 = 0.02;
 /// Beyond the pavement, ground stays level with the road, then meets the
 /// terrain.  Meters for roads without curbs, and with curbs.
 const LEVEL: (f64, f64) = (1.6, 3.6);

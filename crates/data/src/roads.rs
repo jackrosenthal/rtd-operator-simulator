@@ -465,10 +465,14 @@ pub struct Level {
 
 pub fn level(t: &Tags) -> Level {
     let bridge = t.get("bridge").is_some_and(|v| v != "no");
-    let tunnel = matches!(
-        t.get("tunnel"),
-        Some("yes" | "covered" | "avalanche_protector")
-    );
+    // Mappers call a street-level way through a building a tunnel, too, e.g.,
+    // the busway of Downtown Boulder Station.
+    let street_level = t.is("level", "0") && !t.has("layer");
+    let tunnel = !street_level
+        && matches!(
+            t.get("tunnel"),
+            Some("yes" | "covered" | "avalanche_protector")
+        );
     let layer = t
         .get("layer")
         .and_then(|v| v.parse::<i8>().ok())

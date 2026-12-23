@@ -8,8 +8,10 @@ mod code;
 pub mod cover;
 mod creek;
 mod field;
+pub mod halls;
 pub mod junction;
 mod plan;
+pub mod platform;
 mod query;
 pub mod ribbon;
 mod stored;
@@ -23,7 +25,7 @@ use rtd_core::geo::TileId;
 use rtd_core::world::{AreaKind, EdgeIx, Horizon, RailEdgeIx, RailGraph, RoadGraph, Surface, Tile};
 
 pub use creek::{Creek, creeks};
-pub use field::{BALLAST, CURB};
+pub use field::{BALLAST, CROWN, CURB};
 
 pub use query::Hit;
 
@@ -100,6 +102,9 @@ pub struct TileSurface {
     /// The same sheets without curbs, gutters, and ramps, to draw in the
     /// distance.
     pub coarse: Vec<Sheet>,
+    /// Rail platforms, which stand on the ground and have no sheet.
+    pub decks: Vec<platform::Deck>,
+    raised: Vec<platform::Raised>,
     grid: query::Grid,
 }
 
@@ -172,10 +177,15 @@ impl SurfaceBuilder {
     /// longer.  Runs on any thread.  Deterministic, and seamless with the
     /// neighbors.
     pub fn build(&self, tile: &Tile) -> TileSurface {
-        self.stored(tile).unwrap_or_else(|| {
+        let surface = self.stored(tile).unwrap_or_else(|| {
             let (sheets, coarse) = build::sheets(self, tile);
             TileSurface::new(tile.id, sheets, coarse)
-        })
+        });
+        TileSurface {
+            decks: self.decks(tile),
+            raised: self.raised(tile),
+            ..surface
+        }
     }
 
     /// How the edge's lanes and pavement change along the way.
@@ -405,6 +415,8 @@ impl TileSurface {
             id,
             sheets,
             coarse,
+            decks: Vec::new(),
+            raised: Vec::new(),
             grid,
         }
     }
@@ -413,6 +425,36 @@ impl TileSurface {
     /// `reach` above it.  Pass the height of the feet or the wheel to pick the
     /// right level at a bridge.
     pub fn at(&self, p: DVec2, near: f64, reach: f64) -> Option<Hit> {
+        let mut ground = self.below_decks(p, near, reach);
+        if let Some(h) = &mut ground
+            && h.level == Level::Base
+            && !matches!(h.ground, Ground::Road(_) | Ground::Gutter)
+        {
+            h.z += self.raised.iter().map(|r| r.lift(p)).fold(0.0, f64::max);
+        }
+        let gap = |z: f64| (z - near).abs();
+        let deck = self
+            .decks
+            .iter()
+            .filter(|d| d.holds(p))
+            .map(|d| (d.height(p), d.grade()))
+            .filter(|(z, _)| *z <= near + reach)
+            .min_by(|a, b| gap(a.0).total_cmp(&gap(b.0)));
+        match (deck, ground) {
+            (Some((z, _)), Some(g)) if gap(g.z) < gap(z) => Some(g),
+            (Some((z, grade)), _) => Some(Hit {
+                z,
+                normal: (-grade).extend(1.0).normalize().as_vec3(),
+                ground: Ground::Platform,
+                level: Level::Base,
+                edge: None,
+            }),
+            (None, g) => g,
+        }
+    }
+
+    /// Like [`TileSurface::at`], without the rail platforms.
+    pub fn below_decks(&self, p: DVec2, near: f64, reach: f64) -> Option<Hit> {
         self.grid.at(
             &self.sheets,
             (p - self.id.origin()).as_vec2(),
