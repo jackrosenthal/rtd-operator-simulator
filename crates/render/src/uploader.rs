@@ -88,6 +88,7 @@ pub(crate) struct Vertex {
 pub(crate) struct PackedMesh {
     pub lods: Vec<PackedLod>,
     pub bounds: Bounds,
+    pub close: u32,
 }
 
 /// Triangles in a row that draw together.
@@ -198,11 +199,17 @@ impl Uploader {
     }
 
     pub fn upload_mesh(&self, mesh: &MeshData) -> MeshHandle {
-        self.upload(vec![self.pack(mesh, 0.0)], mesh.bounds())
+        self.upload(vec![self.pack(mesh, 0.0)], mesh.bounds(), 0)
     }
 
     /// `lods` run from finest to coarsest, with falling `screen_size`.
     pub fn upload_lods(&self, lods: &[Lod]) -> MeshHandle {
+        self.upload_close_lods(lods, 0)
+    }
+
+    /// Like `upload_lods`, for a mesh that surrounds the camera.  Mirrors and
+    /// shadows skip the first `close` levels.
+    pub fn upload_close_lods(&self, lods: &[Lod], close: u32) -> MeshHandle {
         let bounds = lods
             .iter()
             .fold(Bounds::EMPTY, |b, l| b.union(l.mesh.bounds()));
@@ -210,12 +217,17 @@ impl Uploader {
             .iter()
             .map(|l| self.pack(&l.mesh, l.screen_size))
             .collect();
-        self.upload(packed, bounds)
+        self.upload(packed, bounds, close)
     }
 
-    fn upload(&self, lods: Vec<PackedLod>, bounds: Bounds) -> MeshHandle {
+    fn upload(&self, lods: Vec<PackedLod>, bounds: Bounds, close: u32) -> MeshHandle {
         let id = self.0.next_mesh.fetch_add(1, Ordering::Relaxed);
-        self.push(Command::Mesh(id, PackedMesh { lods, bounds }));
+        let mesh = PackedMesh {
+            lods,
+            bounds,
+            close,
+        };
+        self.push(Command::Mesh(id, mesh));
         MeshHandle(id)
     }
 

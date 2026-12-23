@@ -419,6 +419,7 @@ impl Renderer {
             camera.position,
             lod,
         )];
+        culls[0].secondary = 0;
         let mut views = vec![ViewUniform::camera(camera, &previous, aspect, size, jitter)];
         let mut names = vec!["main"];
         let mut maps = Vec::new();

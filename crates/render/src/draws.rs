@@ -81,7 +81,8 @@ pub(crate) struct CullView {
     /// How many of the planes cut parts off a mesh; the rest only skip whole
     /// instances.
     pub part_planes: u32,
-    pub pad: u32,
+    /// Whether to skip each mesh's `close` levels.
+    pub secondary: u32,
 }
 
 impl CullView {
@@ -120,7 +121,7 @@ impl CullView {
             size_cap: f32::MAX,
             min_radius: 0.0,
             part_planes: 6,
-            pad: 0,
+            secondary: 1,
         }
     }
 
@@ -561,7 +562,8 @@ impl Draws {
                 radius,
                 first_lod: lods.len() as u32,
                 lod_count: mesh.lods.len() as u32,
-                pad: [0; 2],
+                close: mesh.close,
+                pad: 0,
             };
             for l in &mesh.lods {
                 lods.push(GpuLod {
@@ -708,7 +710,8 @@ impl Draws {
                 continue;
             }
             let size = near.min(radius * view.size_cap);
-            let mut lods = m.first_lod..m.first_lod + m.lod_count;
+            let close = view.secondary * m.close;
+            let mut lods = m.first_lod + close..m.first_lod + m.lod_count;
             let Some(l) = lods.find(|&l| size >= self.cpu_lods[l as usize].screen_size) else {
                 continue;
             };

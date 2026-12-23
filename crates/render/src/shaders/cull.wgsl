@@ -14,7 +14,8 @@ struct Mesh {
     radius: f32,
     first_lod: u32,
     lod_count: u32,
-    pad: vec2u,
+    close: u32,
+    pad: u32,
 }
 
 struct Lod {
@@ -51,7 +52,7 @@ struct CullView {
     size_cap: f32,
     min_radius: f32,
     part_planes: u32,
-    pad: u32,
+    secondary: u32,
 }
 
 @group(0) @binding(0) var<uniform> view: CullView;
@@ -104,7 +105,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if near < view.min_size {
         return;
     }
-    for (var l = mesh.first_lod; l < mesh.first_lod + mesh.lod_count; l++) {
+    for (var l = mesh.first_lod + view.secondary * mesh.close; l < mesh.first_lod + mesh.lod_count; l++) {
         if size < lods[l].screen_size {
             continue;
         }

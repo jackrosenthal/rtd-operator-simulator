@@ -90,7 +90,9 @@ pub(crate) struct GpuMesh {
     pub radius: f32,
     pub first_lod: u32,
     pub lod_count: u32,
-    pub pad: [u32; 2],
+    /// How many of the first levels only the main view shows.
+    pub close: u32,
+    pub pad: u32,
 }
 
 #[repr(C)]
@@ -121,6 +123,7 @@ pub(crate) struct Part {
 pub(crate) struct Mesh {
     pub bounds: Bounds,
     pub skinned: bool,
+    pub close: u32,
     pub lods: Vec<MeshLod>,
     /// Row in the GPU mesh table.
     pub slot: u32,
@@ -228,6 +231,7 @@ impl Geometry {
             Mesh {
                 bounds: mesh.bounds,
                 skinned,
+                close: mesh.close,
                 lods,
                 slot,
             },

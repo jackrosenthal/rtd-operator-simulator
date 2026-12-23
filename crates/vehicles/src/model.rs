@@ -544,7 +544,9 @@ pub(crate) fn upload_levels(
             },
         );
     }
-    up.upload_lods(&lods)
+    // What mirrors and shadows show of a cab fits the next level.
+    let close = meshes.iter().filter(|(l, _)| *l == Level::Cab).count();
+    up.upload_close_lods(&lods, close as u32)
 }
 
 /// Merges sections that share a material.
