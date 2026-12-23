@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use clap::Subcommand;
 use glam::DVec2;
 use rtd_core::geo::{self, TILE_SIZE, TileId};
@@ -53,11 +53,23 @@ pub enum Inspect {
         #[arg(long)]
         key: Option<String>,
     },
+    /// Print the road and rail edges near a point, with their elevations and
+    /// the terrain's, from the build cache.
+    Edges {
+        /// Centers, each as `lat,lon` or a stop ID.
+        #[arg(long, allow_hyphen_values = true, required = true)]
+        at: Vec<String>,
+        #[arg(long, default_value_t = 20.0)]
+        radius: f64,
+    },
     /// Print elevations along a shape, given a route's public name.
     Profile {
         route: String,
         #[arg(long, default_value_t = 100.0)]
         step: f32,
+        /// Only within 100 m of `lat,lon` or a stop ID.
+        #[arg(long, allow_hyphen_values = true)]
+        at: Option<String>,
     },
 }
 
@@ -85,6 +97,68 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
                 .save_png(&out)
                 .with_context(|| out.display().to_string())
         }
+        Inspect::Edges { at, radius } => {
+            let net = network(data)?;
+            let raw = std::fs::read(data.join("cache/graph.bin"))?;
+            let (roads, rails): (crate::roads::Roads, crate::rails::Rails) =
+                postcard::from_bytes(&raw)?;
+            let dem: crate::dem::Raster =
+                postcard::from_bytes(&std::fs::read(data.join("cache/dem.bin"))?)?;
+            let show = |c: glam::DVec2, label: String, pts: &[glam::DVec2], z: &[f64]| {
+                if !pts
+                    .windows(2)
+                    .any(|w| crate::geom::seg_dist(c, w[0], w[1]).0 < radius)
+                {
+                    return;
+                }
+                let cum = crate::geom::cumulative(pts);
+                let step = (pts.len() / 8).max(1);
+                let shown: Vec<String> = (0..pts.len())
+                    .filter(|i| i % step == 0 || i + 1 == pts.len())
+                    .map(|i| format!("{:.0}m {:.1}/{:.1}", cum[i], z[i], dem.at(pts[i])))
+                    .collect();
+                println!("{label}: {}", shown.join(", "));
+            };
+            for at in &at {
+                println!("at {at}");
+                let c = center(&net, at)?;
+                for (i, e) in roads.edges.iter().enumerate() {
+                    let a = &e.attr;
+                    let name = a.name.map_or("", |n| &roads.names[n as usize]);
+                    let lanes: Vec<String> = a
+                        .lanes
+                        .iter()
+                        .map(|l| {
+                            let way = if l.forward { '>' } else { '<' };
+                            format!("{:?}{way}{:.1}", l.kind, l.width)
+                        })
+                        .collect();
+                    let lanes = lanes.join(" ");
+                    show(
+                        c,
+                        format!(
+                            "road {i} way {} {:?} {name} [{lanes}] layer {} bridge {} tunnel {} nodes {} {}",
+                            e.way, a.class, a.layer, a.bridge, a.tunnel, a.from.0, a.to.0
+                        ),
+                        &e.pts,
+                        &e.z,
+                    );
+                }
+                for (i, e) in rails.edges.iter().enumerate() {
+                    let a = &e.attr;
+                    show(
+                        c,
+                        format!(
+                            "rail {i} {:?} street {} layer {} bridge {} tunnel {} nodes {} {}",
+                            a.kind, a.in_street, e.layer, a.bridge, a.tunnel, a.from.0, a.to.0
+                        ),
+                        &e.pts,
+                        &e.z,
+                    );
+                }
+            }
+            Ok(())
+        }
         Inspect::Osm { at, radius, key } => {
             let c = center(&network(data)?, &at)?;
             let raw = std::fs::read(data.join("cache/osm.bin"))?;
@@ -110,7 +184,9 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
             }
             Ok(())
         }
-        Inspect::Profile { route, step } => profile(&network(data)?, &route, step),
+        Inspect::Profile { route, step, at } => {
+            profile(&network(data)?, &route, step, at.as_deref())
+        }
     }
 }
 
@@ -324,21 +400,30 @@ fn trip(net: &Network, id: &str) -> Result<()> {
     Ok(())
 }
 
-fn profile(net: &Network, name: &str, step: f32) -> Result<()> {
-    let Some(p) = net
+fn profile(net: &Network, name: &str, step: f32, at: Option<&str>) -> Result<()> {
+    let at = at.map(|a| center(net, a)).transpose()?;
+    let near =
+        |p: &[f32; 3]| at.is_none_or(|a| a.distance(DVec2::new(p[0] as f64, p[1] as f64)) < 100.0);
+    let s = net
         .patterns
         .iter()
-        .find(|p| net.routes[p.route.ix()].short_name == name)
-    else {
-        bail!("no such route");
-    };
-    let s = &net.shapes[p.shape.ix()];
+        .filter(|p| net.routes[p.route.ix()].short_name == name)
+        .map(|p| &net.shapes[p.shape.ix()])
+        .find(|s| s.path.iter().any(near))
+        .context("no such route there")?;
+    println!("shape {}", s.id);
     let mut next = 0.0;
     let mut last: Option<(f32, f32)> = None;
     for (q, &d) in s.path.iter().zip(&s.dist) {
-        if d >= next {
+        if d >= next && near(q) {
             let grade = last.map_or(0.0, |(ld, lz)| 100.0 * (q[2] - lz) / (d - ld).max(0.1));
-            println!("{d:8.0} m {} {grade:+.1}%", latlon(*q));
+            let edge = s
+                .legs
+                .iter()
+                .find(|l| l.end >= d)
+                .and_then(|l| l.edge)
+                .map_or("off the graph".into(), |e| format!("edge {e}"));
+            println!("{d:8.0} m {} {grade:+.1}% {edge}", latlon(*q));
             last = Some((d, q[2]));
             next = d + step;
         }

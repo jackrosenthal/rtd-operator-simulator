@@ -7,12 +7,14 @@ use rayon::prelude::*;
 use rstar::RTree;
 use rtd_core::geo::TileId;
 use rtd_core::world::*;
+use serde::{Deserialize, Serialize};
 
 use crate::geom::{self, SegIndex};
 use crate::osm::{Osm, Tags, Way};
 
 pub type Mask = HashSet<TileId>;
 
+#[derive(Serialize, Deserialize)]
 pub struct Edge {
     pub attr: RoadEdge,
     pub pts: Vec<DVec2>,
@@ -23,6 +25,7 @@ pub struct Edge {
     pub exit: Option<String>,
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Node {
     pub osm: u32,
     pub p: DVec2,
@@ -33,7 +36,7 @@ pub struct Node {
     pub edges: Vec<u32>,
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct Roads {
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,

@@ -3,6 +3,7 @@
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
+use std::time::UNIX_EPOCH;
 
 use anyhow::{Context, Result};
 use flate2::read::MultiGzDecoder;
@@ -84,6 +85,19 @@ fn convert(f: RawFeature) -> Vec<Feature> {
 }
 
 /// Every feature of a layer; empty when the layer was not downloaded.
+/// Identifies the downloaded copies of `names`.
+pub fn fingerprint(sources: &Path, names: &[&str]) -> String {
+    names
+        .iter()
+        .flat_map(|n| fs::read_dir(sources.join(n)).into_iter().flatten())
+        .filter_map(|f| f.ok()?.metadata().ok())
+        .filter_map(|m| m.modified().ok()?.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .max()
+        .unwrap_or(0)
+        .to_string()
+}
+
 pub fn read(sources: &Path, name: &str) -> Result<Vec<Feature>> {
     let dir = sources.join(name);
     if !dir.exists() {

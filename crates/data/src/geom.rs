@@ -78,6 +78,12 @@ pub fn signed_area(ring: &[DVec2]) -> f64 {
         / 2.0
 }
 
+pub fn bounds(p: impl Iterator<Item = DVec2>) -> (DVec2, DVec2) {
+    p.fold((DVec2::MAX, DVec2::MIN), |(lo, hi), p| {
+        (lo.min(p), hi.max(p))
+    })
+}
+
 pub fn centroid(ring: &[DVec2]) -> DVec2 {
     let (mut c, mut a) = (DVec2::ZERO, 0.0);
     let o = ring[0];

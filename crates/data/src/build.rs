@@ -1,6 +1,7 @@
 //! Compiles downloaded sources into packs.
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -23,10 +24,12 @@ use crate::osm::{Bounds, Osm};
 use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
-use crate::{geom, layers, paths, ridership, strands, tiles};
+use crate::{busways, geom, layers, paths, ridership, strands, tiles};
 
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
+/// Bump when code which builds the graphs or the profiles changes.
+const GRAPH_VERSION: u32 = 16;
 
 pub struct Options {
     pub bbox: Option<Bounds>,
@@ -109,16 +112,18 @@ fn mask_around(shapes: &[RawShape], radius: f64, bbox: Option<Bounds>) -> Mask {
     out
 }
 
+/// Order of the vertical solution: later lines meet earlier ones, so ramps
+/// meet the roads they join.
 fn edge_rank(c: RoadClass, link: bool) -> u8 {
     use RoadClass::*;
     match c {
-        Motorway if !link => 0,
-        Motorway => 3,
-        Trunk => 4,
-        Primary => 5,
-        Secondary => 6,
-        Tertiary => 7,
-        Residential | Busway => 8,
+        _ if link => vertical::RAMP,
+        Motorway => 0,
+        Trunk => 3,
+        Primary => 4,
+        Secondary => 5,
+        Tertiary => 6,
+        Residential | Busway => vertical::STREET,
         Service | Alley => 9,
         ParkingAisle => 10,
         Pedestrian | Cycleway => 11,
@@ -185,11 +190,31 @@ fn street_running(
             })
             .map(|(i, e)| (i as u32, &e.pts[..])),
     );
+    // Track beside a street is not in the street when a tunnel or a bridge
+    // comes next.
+    let mut leaves = vec![false; rails.nodes.len()];
+    for e in rails
+        .edges
+        .iter()
+        .filter(|e| e.attr.bridge || e.attr.tunnel)
+    {
+        leaves[e.attr.from.ix()] = true;
+        leaves[e.attr.to.ix()] = true;
+    }
     let mut out = HashMap::new();
     for (i, r) in rails.edges.iter_mut().enumerate() {
+        if leaves[r.attr.from.ix()] || leaves[r.attr.to.ix()] {
+            continue;
+        }
         if r.attr.kind != RailKind::LightRail || r.attr.bridge || r.attr.tunnel {
             continue;
         }
+        // Downtown tracks run in a lane beside the mapped traffic lanes.
+        let beside = match r.attr.speed_limit {
+            Some(v) if v < 14.0 => 6.0,
+            Some(_) => -0.5,
+            None => 2.5,
+        };
         let hits: Vec<Option<(u32, u32, f64)>> = r
             .pts
             .iter()
@@ -203,7 +228,7 @@ fn street_running(
                         let (dist, t) = geom::seg_dist(p, s.a, s.b);
                         let half = roads.edges[s.id as usize].attr.width() as f64 / 2.0;
                         let along = (s.b - s.a).normalize_or_zero().dot(d).abs() > 0.94;
-                        (along && dist < half + 2.5).then_some((dist, (s.id, s.i, t)))
+                        (along && dist < half + beside).then_some((dist, (s.id, s.i, t)))
                     })
                     .min_by(|a, b| a.0.total_cmp(&b.0))
                     .map(|h| h.1)
@@ -223,7 +248,18 @@ fn street_running(
     out
 }
 
-fn profiles(dem: &Raster, roads: &mut Roads, rails: &mut Rails) {
+/// I-70 between York Street and Colorado Boulevard, which the terrain survey
+/// shows as before CDOT lowered the freeway about 30 feet below ground.
+fn in_lowered(p: DVec2) -> bool {
+    let (a, b) = (
+        geo::project(39.7785, -104.9630),
+        geo::project(39.7815, -104.9407),
+    );
+    p.cmpge(a.min(b)).all() && p.cmple(a.max(b)).all()
+}
+const LOWERED_DEPTH: f64 = 8.5;
+
+fn profiles(data: &Path, dem: &Raster, roads: &mut Roads, rails: &mut Rails) -> Result<()> {
     // Roads and rails share a node where they cross at grade.
     let road_nodes = roads.nodes.len() as u32;
     let by_osm: HashMap<u32, u32> = roads
@@ -297,13 +333,16 @@ fn profiles(dem: &Raster, roads: &mut Roads, rails: &mut Rails) {
     for (e, p) in rails.edges.iter_mut().zip(pts) {
         e.pts = p;
     }
-    all.extend(rail_strands.into_iter().map(|s| {
-        s.into_iter()
-            .map(|(e, f)| (e + first, f))
-            .collect::<Vec<_>>()
-    }));
     tracing::debug!("aligned");
     let follow = street_running(roads, rails, first);
+    // Track in a street follows the finished pavement, so the rest of the line
+    // solves apart from that track.
+    let in_street = |e: u32| rails.edges[e as usize].attr.in_street;
+    for s in rail_strands {
+        for run in s.chunk_by(|a, b| in_street(a.0) == in_street(b.0)) {
+            all.push(run.iter().map(|&(e, f)| (e + first, f)).collect());
+        }
+    }
 
     use RoadClass::*;
     let mut lines: Vec<Line> = roads
@@ -311,6 +350,7 @@ fn profiles(dem: &Raster, roads: &mut Roads, rails: &mut Rails) {
         .iter_mut()
         .map(|e| {
             let a = &e.attr;
+            let lowered = a.class == Motorway && !a.link && a.layer == 0 && in_lowered(e.pts[0]);
             Line {
                 from: a.from.0,
                 to: a.to.0,
@@ -341,7 +381,19 @@ fn profiles(dem: &Raster, roads: &mut Roads, rails: &mut Rails) {
                 bridge: a.bridge,
                 tunnel: a.tunnel,
                 layer: a.layer,
-                headroom: if a.class.drivable() { 6.3 } else { 3.5 },
+
+                headroom: match a.class.drivable() {
+                    // A slab roof is thinner than a bridge's girders.
+                    true if a.tunnel => 5.6,
+                    true if lowered => LOWERED_DEPTH,
+                    true if a.class == ParkingAisle => 4.3,
+                    true if matches!(a.class, Motorway | Trunk | Primary) => 6.3,
+                    true => 5.8,
+                    false => 3.5,
+                },
+                low: a.class == ParkingAisle,
+                sunk: lowered || a.layer < 0 && !a.tunnel,
+                walk: !a.class.drivable(),
             }
         })
         .collect();
@@ -370,6 +422,9 @@ fn profiles(dem: &Raster, roads: &mut Roads, rails: &mut Rails) {
             bridge: a.bridge,
             tunnel: a.tunnel,
             layer: e.layer,
+            low: false,
+            sunk: e.layer < 0 && !a.tunnel,
+            walk: false,
             headroom: match a.kind {
                 RailKind::LightRail => 6.8,
                 _ => 8.2,
@@ -378,17 +433,55 @@ fn profiles(dem: &Raster, roads: &mut Roads, rails: &mut Rails) {
     }));
     let report = vertical::solve(dem, &mut lines, &all, nodes as usize, &follow);
     info!(
-        "{} grade-separated crossings, {} short of clearance, {} steep edges",
+        "{} grade-separated crossings, {} short of clearance, {} steep edges, \
+         {} street edges over 5 m from the terrain",
         report.crossings,
         report.short.len(),
-        report.steep
+        report.steep,
+        report.adrift.len()
     );
     let mut short = report.short;
-    short.sort_by(|a, b| b.1.total_cmp(&a.1));
-    for (p, gap) in short.iter().take(8) {
-        let (lat, lon) = geo::unproject(*p);
-        info!("  {gap:.1} m short at {lat:.5},{lon:.5}");
+    short.sort_by(|a, b| b.gap.total_cmp(&a.gap));
+    let label = |i: u32| {
+        let l = &lines[i as usize];
+        let at = format!(
+            "layer {}{}{}",
+            l.layer,
+            if l.bridge { " bridge" } else { "" },
+            if l.tunnel { " tunnel" } else { "" }
+        );
+        match roads.edges.get(i as usize) {
+            Some(e) => {
+                let name = e.attr.name.map_or("", |n| &roads.names[n as usize]);
+                format!("{:?} {name} {at}", e.attr.class)
+            }
+            None => format!("{:?} {at}", rails.edges[(i - first) as usize].attr.kind),
+        }
+    };
+    let mut out = String::from("lat\tlon\tshort_m\tover\tover_z\tunder\tunder_z\tground_z\n");
+    for s in &short {
+        let (lat, lon) = geo::unproject(s.at);
+        writeln!(
+            out,
+            "{lat:.5}\t{lon:.5}\t{:.1}\t{}\t{:.1}\t{}\t{:.1}\t{:.1}",
+            s.gap,
+            label(s.over.0),
+            s.over.1,
+            label(s.under.0),
+            s.under.1,
+            s.ground
+        )?;
     }
+    let mut adrift = report.adrift;
+    adrift.sort_by(|a, b| b.2.abs().total_cmp(&a.2.abs()));
+    let mut far = String::from("lat\tlon\tabove_ground_m\tline\n");
+    for &(i, p, d) in &adrift {
+        let (lat, lon) = geo::unproject(p);
+        writeln!(far, "{lat:.5}\t{lon:.5}\t{d:.1}\t{}", label(i))?;
+    }
+    fs::create_dir_all(data.join("cache"))?;
+    fs::write(data.join("cache/terrain-report.tsv"), far)?;
+    fs::write(data.join("cache/clearance-report.tsv"), out)?;
     let rail_lines = lines.split_off(first as usize);
     for (e, l) in roads.edges.iter_mut().zip(lines) {
         roads.nodes[l.from as usize].z = l.z[0];
@@ -400,6 +493,7 @@ fn profiles(dem: &Raster, roads: &mut Roads, rails: &mut Rails) {
         rails.nodes[e.attr.to.ix()].z = l.z[l.z.len() - 1];
         (e.pts, e.z) = (l.pts, l.z);
     }
+    Ok(())
 }
 
 fn road_matcher(roads: &Roads) -> Matcher {
@@ -421,12 +515,18 @@ fn road_matcher(roads: &Roads) -> Matcher {
                     .iter()
                     .any(|l| l.forward == f && l.kind != LaneKind::Parking)
             };
-            let one = |f| base * if open(f) { 1.0 } else { 8.0 };
+            // A shape drawn on the opposite carriageway is a drafting error.
+            let against = match a.class {
+                Motorway | Trunk | Primary | Secondary => 40.0,
+                _ => 8.0,
+            };
+            let one = |f| base * if open(f) { 1.0 } else { against };
             MatchEdge {
                 from: a.from.0,
                 to: a.to.0,
                 pts: e.pts.clone(),
                 cum: geom::cumulative(&e.pts),
+                aloft: e.attr.bridge || e.attr.tunnel,
                 cost: [one(true), one(false)],
             }
         })
@@ -435,12 +535,71 @@ fn road_matcher(roads: &Roads) -> Matcher {
         edges,
         roads.nodes.len(),
         Params {
-            radius: 40.0,
+            radius: 80.0,
             sigma: 7.0,
+            off_cost: 20.0,
+            keep: 16,
             shift: 0.0,
             min_turn_cos: -0.96,
         },
     )
+}
+
+/// Sets the usual direction of untagged double track from its position, since
+/// trains keep to the right.
+fn rail_directions(rails: &mut Rails) {
+    let index = geom::index(
+        rails
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.service && !e.attr.yard)
+            .map(|(i, e)| (i as u32, &e.pts[..])),
+    );
+    let found: Vec<i8> = rails
+        .edges
+        .par_iter()
+        .map(|e| {
+            if e.direction != 0 || e.service || e.attr.kind == RailKind::Freight {
+                return e.direction;
+            }
+            let cum = geom::cumulative(&e.pts);
+            let total = cum[cum.len() - 1];
+            let n = (total / 20.0).ceil().max(2.0) as usize;
+            let (mut left, mut right) = (0, 0);
+            for k in 0..n {
+                let s = total * (k as f64 + 0.5) / n as f64;
+                let p = geom::point_at(&e.pts, &cum, s).0;
+                let ahead = geom::point_at(&e.pts, &cum, (s + 1.0).min(total)).0;
+                let behind = geom::point_at(&e.pts, &cum, (s - 1.0).max(0.0)).0;
+                let dir = (ahead - behind).normalize_or_zero();
+                for h in index.locate(geom::around(p, 9.0)) {
+                    let o = &rails.edges[h.id as usize];
+                    let along = (h.b - h.a).normalize_or_zero();
+                    if o.attr.kind != e.attr.kind || along.dot(dir).abs() < 0.98 {
+                        continue;
+                    }
+                    let (d, t) = geom::seg_dist(p, h.a, h.b);
+                    if (3.0..9.0).contains(&d) {
+                        if (h.a.lerp(h.b, t) - p).dot(geom::left(dir)) > 0.0 {
+                            left += 1;
+                        } else {
+                            right += 1;
+                        }
+                        break;
+                    }
+                }
+            }
+            match (left * 2 > n && right == 0, right * 2 > n && left == 0) {
+                (true, _) => 1,
+                (_, true) => -1,
+                _ => 0,
+            }
+        })
+        .collect();
+    for (e, d) in rails.edges.iter_mut().zip(found) {
+        e.direction = d;
+    }
 }
 
 fn rail_matcher(rails: &Rails, mode: Mode) -> Matcher {
@@ -465,6 +624,7 @@ fn rail_matcher(rails: &Rails, mode: Mode) -> Matcher {
                 to: e.attr.to.0,
                 pts: e.pts.clone(),
                 cum: geom::cumulative(&e.pts),
+                aloft: e.attr.bridge || e.attr.tunnel,
                 cost: [way(1), way(-1)],
             }
         })
@@ -473,12 +633,171 @@ fn rail_matcher(rails: &Rails, mode: Mode) -> Matcher {
         edges,
         rails.nodes.len(),
         Params {
-            radius: 40.0,
-            sigma: 6.0,
+            // Published shapes stray up to 250 m from the track.
+            radius: 400.0,
+            sigma: 25.0,
+            off_cost: 60.0,
+            keep: 24,
             shift: 1.2,
             min_turn_cos: 0.7,
         },
     )
+}
+
+/// Places where the published shapes are schematic, with the way buses take.
+struct Detour {
+    gate: (f64, f64),
+    /// From a point on the shape to the gate, and from the gate to a point on
+    /// the shape.
+    inbound: &'static [(f64, f64)],
+    outbound: &'static [(f64, f64)],
+}
+
+const DETOURS: &[Detour] = &[
+    // Denver Airport Station: in by the bus lanes of 84th Avenue, and out by
+    // the "Shuttle Bus East Terminal Exit", as OpenStreetMap maps them.
+    Detour {
+        gate: (39.84794, -104.67400),
+        inbound: &[(39.84038, -104.67177)],
+        outbound: &[(39.84560, -104.67165), (39.83858, -104.67615)],
+    },
+];
+
+fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
+    let at = |p: &(f64, f64)| geo::project(p.0, p.1);
+    let cum = geom::cumulative(shape);
+    let index = geom::index(std::iter::once((0, shape)));
+    // Distance along the shape, where the shape passes near a point.
+    let passes = |p: DVec2, r: f64, within: std::ops::Range<f64>| {
+        index
+            .locate(geom::around(p, r))
+            .map(|s| {
+                let (d, t) = geom::seg_dist(p, s.a, s.b);
+                (d, cum[s.i as usize] + s.a.distance(s.b) * t)
+            })
+            .filter(|x| x.0 < r && within.contains(&x.1))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
+    };
+    for d in DETOURS {
+        let gate = at(&d.gate);
+        let Some(mid) = passes(gate, 60.0, 0.0..f64::MAX) else {
+            continue;
+        };
+        let part = |lo: f64, hi: f64| {
+            shape
+                .iter()
+                .zip(&cum)
+                .filter(move |(_, c)| **c >= lo && **c <= hi)
+                .map(|(p, _)| *p)
+        };
+        let mut out: Vec<DVec2> = Vec::new();
+        match passes(at(&d.inbound[0]), 120.0, 0.0..mid) {
+            Some(s) => {
+                let via: Vec<DVec2> = d.inbound.iter().map(at).chain([gate]).collect();
+                out.extend(part(0.0, s));
+                out.extend(m.route(&via)?);
+            }
+            None => out.extend(part(0.0, mid)),
+        }
+        match passes(at(&d.outbound[d.outbound.len() - 1]), 120.0, mid..f64::MAX) {
+            Some(s) => {
+                let via: Vec<DVec2> = [gate]
+                    .into_iter()
+                    .chain(d.outbound.iter().map(at))
+                    .collect();
+                out.extend(m.route(&via)?);
+                out.extend(part(s, f64::MAX));
+            }
+            None => out.extend(part(mid, f64::MAX)),
+        }
+        out.dedup();
+        return Some(out);
+    }
+    None
+}
+
+/// Published shapes may cut from a bridge to the road below.  Leads such a
+/// shape over the ramps between the two, where there are any nearby.
+fn take_ramps(m: &Matcher, roads: &Roads, legs: &[Leg], shape: &[DVec2]) -> Option<Vec<DVec2>> {
+    const WINDOW: f64 = 1200.0;
+    let height = |l: &Leg, s: f64| {
+        let a = l.arc? as usize;
+        let (e, x) = (&roads.edges[a / 2], &m.edges[a / 2]);
+        let along = if a & 1 == 0 {
+            s
+        } else {
+            x.cum[x.cum.len() - 1] - s
+        };
+        Some(geom::lerp_at(&x.cum, &e.z, along))
+    };
+    // The matched way so far, and the next leg to add.
+    let mut out: Vec<DVec2> = Vec::new();
+    let mut next = legs.first().copied()?;
+    let mut done = 0;
+    let cum = geom::cumulative(shape);
+    let push = |out: &mut Vec<DVec2>, l: &Leg| match l.arc {
+        Some(_) => out.extend(m.leg_points(l).iter().map(|p| p.1)),
+        None => {
+            let n = ((l.end - l.start) / 5.0).ceil().max(1.0);
+            let at = |k| l.start + (l.end - l.start) * k as f64 / n;
+            out.extend((0..=n as usize).map(|k| geom::point_at(shape, &cum, at(k)).0));
+        }
+    };
+    let mut changed = false;
+    for i in 1..legs.len().saturating_sub(1) {
+        let (a, hop, b) = (&legs[i - 1], &legs[i], &legs[i + 1]);
+        let (Some(za), Some(zb), None) = (height(a, a.end), height(b, b.start), hop.arc) else {
+            continue;
+        };
+        let rise = (zb - za).abs();
+        if rise < 2.5 || rise < 0.12 * (hop.end - hop.start) || i <= done {
+            continue;
+        }
+        // Legs before and after, each with the meters traveled between the
+        // hop and the end or the start of the leg's edge.
+        let walk = |it: &mut dyn Iterator<Item = usize>| {
+            let mut d = 0.0;
+            let mut v = Vec::new();
+            for k in it {
+                if d > WINDOW {
+                    break;
+                }
+                let l = &legs[k];
+                let legal = |a: &u32| m.edges[*a as usize / 2].cost[*a as usize & 1] < 8.0;
+                v.extend(l.arc.filter(legal).map(|a| (a, d, k)));
+                d += l.end - l.start;
+            }
+            v
+        };
+        let before = walk(&mut (done..i).rev());
+        let after = walk(&mut (i + 1..legs.len()));
+        let Some((first, line, last)) = m.link(&before, &after, 2.0 * WINDOW) else {
+            continue;
+        };
+        for (k, l) in legs.iter().enumerate().take(first + 1).skip(done) {
+            let mut l = if k == done { next } else { *l };
+            if let (true, Some(a)) = (k == first, l.arc) {
+                l.end = geom::length(&m.edges[a as usize / 2].pts);
+            }
+            push(&mut out, &l);
+        }
+        out.extend(line);
+        next = Leg {
+            start: 0.0,
+            ..legs[last]
+        };
+        done = last;
+        changed = true;
+    }
+    changed.then(|| {
+        push(&mut out, &next);
+        for l in &legs[done + 1..] {
+            push(&mut out, l);
+        }
+        out.dedup();
+        out
+    })
 }
 
 #[derive(Default, Clone)]
@@ -486,6 +805,11 @@ struct Quality {
     length: f64,
     off: f64,
     wrong_way: f64,
+    /// Where the shape first leaves the graph or runs against traffic.
+    trouble_at: Option<DVec2>,
+    /// Steepest grade over 20 m.
+    grade: f64,
+    grade_at: DVec2,
     deviation: f64,
     worst: f64,
     worst_at: DVec2,
@@ -498,20 +822,24 @@ fn quality(m: &Matcher, legs: &[Leg], shape: &[DVec2], path: &[DVec2]) -> Qualit
         length: geom::length(shape),
         ..Default::default()
     };
+    let shape_cum = geom::cumulative(shape);
     for l in legs {
+        if l.arc.is_none() && q.trouble_at.is_none() {
+            q.trouble_at = Some(geom::point_at(shape, &shape_cum, l.start).0);
+        }
         match l.arc {
             None => q.off += l.end - l.start,
             Some(a) if m.edges[a as usize / 2].cost[a as usize & 1] >= 8.0 => {
                 q.wrong_way += l.end - l.start;
+                q.trouble_at.get_or_insert(m.leg_points(l)[0].1);
             }
             _ => {}
         }
     }
     let index = geom::index(std::iter::once((0, path)));
-    let cum = geom::cumulative(shape);
     let n = (q.length / 25.0).ceil().max(1.0) as usize;
     for i in 0..=n {
-        let p = geom::point_at(shape, &cum, q.length * i as f64 / n as f64).0;
+        let p = geom::point_at(shape, &shape_cum, q.length * i as f64 / n as f64).0;
         let mut r = 30.0;
         let d = loop {
             let d = index
@@ -578,22 +906,41 @@ fn shape_paths(
                 Mode::LightRail => &light,
                 Mode::CommuterRail => &commuter,
             };
-            let mut legs = m.matches(&raw.points);
+            let fixed = (raw.mode == Mode::Bus)
+                .then(|| detour(m, &raw.points))
+                .flatten();
+            let points = fixed.as_deref().unwrap_or(&raw.points);
+            let mut legs = m.matches(points);
+            let ramped = (raw.mode == Mode::Bus)
+                .then(|| take_ramps(m, roads, &legs, points))
+                .flatten();
+            let points = ramped.as_deref().unwrap_or(points);
+            if ramped.is_some() {
+                legs = m.matches(points);
+            }
             if legs.is_empty() {
                 legs = vec![Leg {
                     arc: None,
                     start: 0.0,
-                    end: geom::length(&raw.points),
+                    end: geom::length(points),
                 }];
             }
             let path = if raw.mode == Mode::Bus {
-                paths::bus_path(m, roads, &legs, &raw.points, dem, &patterns)
+                paths::bus_path(m, roads, &legs, points, dem, &patterns)
             } else {
                 let z = |e: usize| rails.edges[e].z.clone();
-                paths::rail_path(m, &z, &legs, &raw.points, dem)
+                paths::rail_path(m, &z, &legs, points, dem)
             };
             let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
-            let mut q = quality(m, &legs, &raw.points, &flat);
+            let mut q = quality(m, &legs, points, &flat);
+            for (k, a) in path.pts.iter().enumerate() {
+                let j = path.dist.partition_point(|d| *d < path.dist[k] + 20.0);
+                let Some(b) = path.pts.get(j) else { break };
+                let g = (b.z - a.z) / (path.dist[j] - path.dist[k]);
+                if g.abs() > q.grade.abs() {
+                    (q.grade, q.grade_at) = (g, a.truncate());
+                }
+            }
             let stops: Vec<(usize, Vec<f64>)> = on_shape[i]
                 .iter()
                 .zip(&patterns)
@@ -661,9 +1008,13 @@ fn report(data: &Path, feed: &Feed, quality: &[Quality]) -> Result<()> {
             t.length += q.length;
             t.off += q.off;
             t.wrong_way += q.wrong_way;
+            t.trouble_at = t.trouble_at.or(q.trouble_at);
             t.deviation += q.deviation * q.length;
             t.stop_gap += q.stop_gap;
             t.stops += q.stops;
+            if q.grade.abs() > t.grade.abs() {
+                (t.grade, t.grade_at) = (q.grade, q.grade_at);
+            }
             if q.worst > t.worst {
                 (t.worst, t.worst_at) = (q.worst, q.worst_at);
             }
@@ -672,19 +1023,25 @@ fn report(data: &Path, feed: &Feed, quality: &[Quality]) -> Result<()> {
     }
     lines.sort_by(|a, b| (b.1.off / b.1.length).total_cmp(&(a.1.off / a.1.length)));
     let mut text = String::from(
-        "route\tkm\toff_graph_pct\twrong_way_m\tmean_deviation_m\tworst_m\tworst_at\tstop_gap_m\n",
+        "route\tkm\toff_graph_pct\twrong_way_m\tmean_deviation_m\tworst_m\tworst_at\tstop_gap_m\ttrouble_at\tsteepest_pct\tsteepest_at\n",
     );
     for (r, q) in &lines {
         let (lat, lon) = geo::unproject(q.worst_at);
+        let (glat, glon) = geo::unproject(q.grade_at);
+        let trouble = q.trouble_at.map_or(String::new(), |p| {
+            let (lat, lon) = geo::unproject(p);
+            format!("{lat:.5},{lon:.5}")
+        });
         text += &format!(
-            "{}\t{:.0}\t{:.2}\t{:.0}\t{:.1}\t{:.0}\t{lat:.5},{lon:.5}\t{:.1}\n",
+            "{}\t{:.0}\t{:.2}\t{:.0}\t{:.1}\t{:.0}\t{lat:.5},{lon:.5}\t{:.1}\t{trouble}\t{:.1}\t{glat:.5},{glon:.5}\n",
             r.short_name,
             q.length / 1000.0,
             100.0 * q.off / q.length,
             q.wrong_way,
             q.deviation / q.length,
             q.worst,
-            q.stop_gap / q.stops.max(1.0)
+            q.stop_gap / q.stops.max(1.0),
+            100.0 * q.grade
         );
     }
     fs::create_dir_all(data.join("cache"))?;
@@ -822,6 +1179,30 @@ fn city_bus_lanes(roads: &mut Roads, lanes: &[layers::Feature]) {
     info!("{added} edges gained a bus lane from Denver's inventory");
 }
 
+/// Bus stops named as stations, with the direction of travel.
+fn stations(feed: &Feed) -> Vec<(DVec2, DVec2)> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for p in &feed.network.patterns {
+        let shape = &feed.shapes[p.shape.ix()];
+        for s in &p.stops {
+            let named = feed.network.stops[s.stop.ix()].name.ends_with(" Station");
+            if shape.mode != Mode::Bus || !named || !seen.insert(s.stop) {
+                continue;
+            }
+            let at = feed.stop_pos[s.stop.ix()];
+            let near = shape.points.windows(2).min_by(|a, b| {
+                let d = |w: &[DVec2]| geom::seg_dist(at, w[0], w[1]).0;
+                d(a).total_cmp(&d(b))
+            });
+            if let Some(w) = near {
+                out.push((at, (w[1] - w[0]).normalize_or_zero()));
+            }
+        }
+    }
+    out
+}
+
 pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let mut t = Timer(Instant::now());
     let sources = data.join("sources");
@@ -853,30 +1234,41 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let (osm, dem): (Osm, Raster) = (osm?, dem?);
     t.lap("OpenStreetMap and elevation");
 
-    let signals: Vec<DVec2> = layers::read(&sources, "denver-signals")?
-        .iter()
-        .filter(|f| matches!(f.text("SIGNAL_STATUS"), "" | "IN USE"))
-        .map(|f| f.parts[0][0])
-        .collect();
-    let mut roads = roads::build(&osm, &mask, &near, &signals);
-    city_bus_lanes(&mut roads, &layers::read(&sources, "denver-transit-lanes")?);
-    let road_nodes = roads
-        .nodes
-        .iter()
-        .enumerate()
-        .map(|(i, n)| (n.osm, i as u32))
-        .collect();
-    let mut rails = rails::build(&osm, &mask, &road_nodes);
-    info!(
-        "{} road edges, {} junctions, {} rail edges, {} tiles",
-        roads.edges.len(),
-        roads.junctions.len(),
-        rails.edges.len(),
-        mask.len()
+    let key = format!(
+        "{GRAPH_VERSION} {key} {} {} {:?}",
+        fingerprint(&gtfs)?,
+        layers::fingerprint(&sources, &["denver-signals", "denver-transit-lanes"]),
+        opt.bbox,
     );
-    t.lap("graphs");
-    profiles(&dem, &mut roads, &mut rails);
-    t.lap("vertical profiles");
+    let (mut roads, rails): (Roads, Rails) = cached(data, "graph.bin", &key, || {
+        let signals: Vec<DVec2> = layers::read(&sources, "denver-signals")?
+            .iter()
+            .filter(|f| matches!(f.text("SIGNAL_STATUS"), "" | "IN USE"))
+            .map(|f| f.parts[0][0])
+            .collect();
+        let mut roads = roads::build(&osm, &mask, &near, &signals);
+        city_bus_lanes(&mut roads, &layers::read(&sources, "denver-transit-lanes")?);
+        let platforms = busways::build(&mut roads, &stations(&feed));
+        info!("{platforms} platforms beside center-running bus lanes");
+        let road_nodes = roads
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.osm, i as u32))
+            .collect();
+        let mut rails = rails::build(&osm, &mask, &road_nodes);
+        info!(
+            "{} road edges, {} junctions, {} rail edges, {} tiles",
+            roads.edges.len(),
+            roads.junctions.len(),
+            rails.edges.len(),
+            mask.len()
+        );
+        profiles(data, &dem, &mut roads, &mut rails)?;
+        rail_directions(&mut rails);
+        Ok((roads, rails))
+    })?;
+    t.lap("graphs and vertical profiles");
 
     if let Some((a, b)) = opt.bbox {
         clip_shapes(&mut feed, a, b);
@@ -888,7 +1280,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let grader = tiles::Grader::new(&dem, &roads, &rails);
     grader.drape_footways(&mut roads, &mask);
     let grader = tiles::Grader::new(&dem, &roads, &rails);
-    let served = tiles::place_stops(&mut feed, &flats, &grader);
+    let served = tiles::place_stops(&mut feed, &flats, &roads, &grader);
     pack::save(&pack_dir.join("network.bin"), &feed.network)?;
     let (riders, text) = ridership::build(&feed.network)?;
     pack::save(&pack_dir.join("ridership.bin"), &riders)?;

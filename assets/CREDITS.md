@@ -110,6 +110,9 @@ downloads the sources, and `rtd-data build` compiles derived packs.
 | [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program), 1/3 and 1 arc-second | Terrain | Public domain | U.S. Geological Survey |
 | [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) | Footprints and heights where the other sources lack a building | ODbL 1.0 | Microsoft |
 | [Denver Open Data Catalog](https://opendata-geospatialdenver.hub.arcgis.com): building outlines, tree inventory, traffic signals, and transit lanes | Building heights, trees, signals, and bus lanes | Public, "as is"; the city disclaims liability | City and County of Denver |
+| Denver's [Colfax BRT project](https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/Colfax-BRT) page | Layout of the center bus lanes on East Colfax Avenue | Facts only | City and County of Denver |
+| Denver's [16th Street Mall project](https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/16th-Street-Mall) page | Center-running bus lanes on 16th Street | Facts only | City and County of Denver |
+| CDOT's [Central 70 fact sheet](https://codot.gov/projects/archived-project-sites/i70east/assets/collateral/fact-sheets/design/english-current/lowered-section-fact-sheet_1-2022_eng.pdf) | Depth of I-70 between York Street and Colorado Boulevard | Facts only | Colorado Department of Transportation |
 | [Boulder tree inventory](https://open-data.bouldercolorado.gov) | Trees | CC0 1.0 | City of Boulder |
 
 Files in `landmarks/massing/` derive from OpenStreetMap buildings and heights,

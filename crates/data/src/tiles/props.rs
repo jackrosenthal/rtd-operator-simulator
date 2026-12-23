@@ -50,17 +50,30 @@ fn prop(p: DVec2, z: f64, facing: DVec2, kind: PropKind) -> Prop {
 }
 
 pub fn collect(env: &Env) -> Result<Props> {
-    let mut p = Placer {
-        env,
-        out: Props::new(),
-    };
-    mapped(&mut p);
-    trees(&mut p)?;
-    intersections(&mut p);
-    along_streets(&mut p);
-    along_tracks(&mut p);
-    stops(&mut p);
-    Ok(p.out)
+    let stages: [fn(&mut Placer) -> Result<()>; 6] = [
+        mapped,
+        trees,
+        intersections,
+        along_streets,
+        along_tracks,
+        stops,
+    ];
+    let parts: Vec<Props> = stages
+        .par_iter()
+        .map(|stage| {
+            let mut p = Placer {
+                env,
+                out: Props::new(),
+            };
+            stage(&mut p)?;
+            Ok(p.out)
+        })
+        .collect::<Result<_>>()?;
+    let mut out = Props::new();
+    for (id, props) in parts.into_iter().flatten() {
+        out.entry(id).or_default().extend(props);
+    }
+    Ok(out)
 }
 
 /// Nearest street edge: closest point, direction of the edge, and distance.
@@ -84,7 +97,7 @@ fn to_street(env: &Env, p: DVec2) -> DVec2 {
 }
 
 /// Furniture mapped as OpenStreetMap nodes.
-fn mapped(out: &mut Placer) {
+fn mapped(out: &mut Placer) -> Result<()> {
     let env = out.env;
     let osm = env.input.osm;
     let mut nodes: Vec<_> = osm.node_tags.iter().collect();
@@ -117,6 +130,7 @@ fn mapped(out: &mut Placer) {
         };
         out.ground(p, to_street(env, p), kind);
     }
+    Ok(())
 }
 
 fn conifer(species: &str) -> bool {
@@ -238,7 +252,7 @@ fn arrival(e: &Edge, at_to: bool) -> DVec2 {
     -crate::roads::heading_from(e, n)
 }
 
-fn intersections(out: &mut Placer) {
+fn intersections(out: &mut Placer) -> Result<()> {
     let env = out.env;
     let roads = env.input.roads;
     let half = |e: &Edge| e.attr.width() as f64 / 2.0;
@@ -361,6 +375,7 @@ fn intersections(out: &mut Placer) {
             _ => {}
         }
     }
+    Ok(())
 }
 
 /// Steps a post outward until it clears the pavement.
@@ -371,7 +386,7 @@ fn off_pavement(env: &Env, p: DVec2, out: DVec2) -> DVec2 {
         .unwrap_or(p)
 }
 
-fn along_streets(out: &mut Placer) {
+fn along_streets(out: &mut Placer) -> Result<()> {
     let env = out.env;
     let roads = env.input.roads;
     let lamps: RTree<[f64; 2]> = RTree::bulk_load(
@@ -451,9 +466,10 @@ fn along_streets(out: &mut Placer) {
     for (p, facing, kind) in found.into_iter().flatten() {
         out.ground(p, facing, kind);
     }
+    Ok(())
 }
 
-fn along_tracks(out: &mut Placer) {
+fn along_tracks(out: &mut Placer) -> Result<()> {
     let env = out.env;
     let rails = env.input.rails;
     let index = geom::index(
@@ -510,9 +526,10 @@ fn along_tracks(out: &mut Placer) {
             }
         }
     }
+    Ok(())
 }
 
-fn stops(out: &mut Placer) {
+fn stops(out: &mut Placer) -> Result<()> {
     let env = out.env;
     let osm = env.input.osm;
     let net = &env.input.feed.network;
@@ -597,6 +614,7 @@ fn stops(out: &mut Placer) {
             out.put(s.p - s.dir * 2.5 + r * 0.8, s.z, -r, PropKind::Bench);
         }
     }
+    Ok(())
 }
 
 /// Plants trees where no inventory reaches: yards, woods, and foothills.

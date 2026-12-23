@@ -10,6 +10,10 @@ use crate::dem::Raster;
 use crate::geom::{self, Seg, SegIndex};
 use crate::strands::Strand;
 
+/// Ranks of ramps, and of the least important streets.
+pub const RAMP: u8 = 7;
+pub const STREET: u8 = 8;
+
 pub struct Line {
     pub from: u32,
     pub to: u32,
@@ -25,7 +29,23 @@ pub struct Line {
     pub layer: i8,
     /// Height that a structure's surface needs above this line.
     pub headroom: f64,
+    /// Inside a garage, where the levels stack closely.
+    pub low: bool,
+    /// In a cut or an unmarked underpass, which the terrain may lack.
+    pub sunk: bool,
+    /// Only for people on foot or on bicycles.
+    pub walk: bool,
 }
+
+/// Holds a sample of a line near an elevation.
+struct Pin {
+    at: u32,
+    z: f64,
+    weight: f64,
+}
+
+const PIN: f64 = 5e3;
+const FIXED: f64 = 1e7;
 
 /// Two lines crossing in plan, `over` above `under`.
 struct Crossing {
@@ -38,11 +58,148 @@ struct Crossing {
 pub struct Report {
     pub crossings: usize,
     /// Crossings short of their clearance by more than 0.3 m.
-    pub short: Vec<(DVec2, f64)>,
+    pub short: Vec<Short>,
     pub steep: usize,
+    /// Street samples at grade far from the terrain: line, place, and height.
+    pub adrift: Vec<(u32, DVec2, f64)>,
 }
 
-const COVER: f64 = 6.0;
+pub struct Short {
+    pub at: DVec2,
+    pub gap: f64,
+    /// Upper and lower lines, with their elevations.
+    pub over: (u32, f64),
+    pub under: (u32, f64),
+    pub ground: f64,
+}
+
+/// Depth of a floor below the terrain, deep inside a tunnel.
+const COVER: f64 = 6.3;
+/// Meters from a portal before the floor reaches that depth.
+const PORTAL: f64 = 25.0;
+
+/// Floor elevations inside tunnels, away from the portals.
+fn floors(lines: &[Line], nodes: usize, cross: &[Crossing], dem: &Raster) -> Vec<Vec<f64>> {
+    // Under a deck, the terrain is the floor.
+    let mut decked = vec![false; lines.len()];
+    for c in cross {
+        decked[c.under.0 as usize] |= lines[c.over.0 as usize].bridge;
+    }
+    let mut open = vec![false; nodes];
+    let mut inside: Vec<Vec<u32>> = vec![vec![]; nodes];
+    let mut tunnels = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        for n in [l.from, l.to] {
+            if l.tunnel {
+                inside[n as usize].push(i as u32);
+            } else {
+                open[n as usize] = true;
+            }
+        }
+        if l.tunnel {
+            tunnels.push(i as u32);
+        }
+    }
+    let mut out = vec![vec![]; lines.len()];
+    let mut seen = vec![false; lines.len()];
+    let mut far = vec![f64::MAX; nodes];
+    for &first in &tunnels {
+        if seen[first as usize] {
+            continue;
+        }
+        seen[first as usize] = true;
+        let mut group = vec![first];
+        let mut at = 0;
+        while at < group.len() {
+            let l = &lines[group[at] as usize];
+            at += 1;
+            for n in [l.from, l.to] {
+                for &e in &inside[n as usize] {
+                    if !std::mem::replace(&mut seen[e as usize], true) {
+                        group.push(e);
+                    }
+                }
+            }
+        }
+        let cum: Vec<Vec<f64>> = group
+            .iter()
+            .map(|&e| geom::cumulative(&lines[e as usize].pts))
+            .collect();
+        for &e in &group {
+            for n in [lines[e as usize].from, lines[e as usize].to] {
+                if open[n as usize] {
+                    far[n as usize] = 0.0;
+                }
+            }
+        }
+        loop {
+            let mut changed = false;
+            for (&e, c) in group.iter().zip(&cum) {
+                let (a, b) = (
+                    lines[e as usize].from as usize,
+                    lines[e as usize].to as usize,
+                );
+                let len = c[c.len() - 1];
+                for (a, b) in [(a, b), (b, a)] {
+                    if far[a] + len < far[b] {
+                        far[b] = far[a] + len;
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let length = |all: bool| -> f64 {
+            group
+                .iter()
+                .zip(&cum)
+                .filter(|(e, _)| all || decked[**e as usize])
+                .map(|(_, c)| c[c.len() - 1])
+                .sum()
+        };
+        if length(false) > 0.4 * length(true) {
+            continue;
+        }
+        let mut deep = Vec::new();
+        for (&e, c) in group.iter().zip(&cum) {
+            let l = &lines[e as usize];
+            let len = c[c.len() - 1];
+            out[e as usize] = l
+                .pts
+                .iter()
+                .zip(c)
+                .map(|(p, d)| {
+                    let portal = (far[l.from as usize] + d).min(far[l.to as usize] + len - d);
+                    if portal > PORTAL {
+                        let z = dem.at(*p) - COVER;
+                        deep.push((*p, z));
+                        z
+                    } else {
+                        f64::NAN
+                    }
+                })
+                .collect();
+        }
+        // A concourse has a level floor.
+        if deep.is_empty() {
+            continue;
+        }
+        let (lo, hi) = geom::bounds(deep.iter().map(|d| d.0));
+        if lo.distance(hi) < 500.0 {
+            let mut z: Vec<f64> = deep.iter().map(|d| d.1).collect();
+            z.sort_by(f64::total_cmp);
+            let mid = z[z.len() / 2];
+            for &e in &group {
+                for v in out[e as usize].iter_mut().filter(|v| !v.is_nan()) {
+                    *v = mid;
+                }
+            }
+        }
+    }
+    out
+}
 
 fn crossings(lines: &[Line], index: &SegIndex) -> Vec<Crossing> {
     lines
@@ -94,8 +251,16 @@ fn crossings(lines: &[Line], index: &SegIndex) -> Vec<Crossing> {
                     } else {
                         (there, here, m, l)
                     };
+                    // Walkways meet the way below, unless either is a
+                    // structure, whatever their layers say.
+                    if o.walk && !o.bridge && !n.tunnel {
+                        continue;
+                    }
                     // Structures move; the ground does not.
                     let lift_over = match (o.bridge, n.tunnel) {
+                        // A garage's decks clear the track or street inside.
+                        _ if o.low && !n.low => 1.0,
+                        _ if n.sunk => 0.0,
                         (true, false) => 1.0,
                         (false, true) => 0.0,
                         _ => 0.5,
@@ -103,7 +268,7 @@ fn crossings(lines: &[Line], index: &SegIndex) -> Vec<Crossing> {
                     out.push(Crossing {
                         over,
                         under,
-                        need: n.headroom,
+                        need: if o.low && n.low { 3.2 } else { n.headroom },
                         lift_over,
                     });
                 }
@@ -138,9 +303,18 @@ pub fn solve(
         .par_iter()
         .map(|l| l.pts.iter().map(|p| dem.at(*p)).collect())
         .collect();
+    let floor = floors(lines, nodes, &cross, dem);
+    let mut share: Vec<f64> = cross.iter().map(|c| c.lift_over).collect();
     let mut weight: Vec<Vec<f64>> = lines
         .par_iter()
-        .map(|l| vec![if l.bridge || l.tunnel { 1e-4 } else { 1.0 }; l.pts.len()])
+        .map(|l| {
+            let w = match l {
+                _ if l.bridge || l.tunnel => 1e-4,
+                _ if l.sunk => 0.03,
+                _ => 1.0,
+            };
+            vec![w; l.pts.len()]
+        })
         .collect();
     // Terrain beside a portal or an abutment blends both levels.
     let mut near_structure = vec![false; nodes];
@@ -181,16 +355,17 @@ pub fn solve(
             .map(|&(e, _)| lines[e as usize].rank)
             .min()
             .unwrap();
-        let early = r <= 7 || s.iter().any(|&(e, _)| crossed[e as usize]);
+        let early = r <= RAMP || s.iter().any(|&(e, _)| crossed[e as usize]);
         by_rank[r as usize].push((s, early));
     }
-    // Pins at crossings: line -> (sample, weight share, elevation).
-    let mut pins: HashMap<u32, Vec<(u32, f64)>> = HashMap::new();
+    let mut pins: HashMap<u32, Vec<Pin>> = HashMap::new();
     let mut raised = vec![[f64::NAN; 2]; cross.len()];
+    let mut grip = vec![PIN; cross.len()];
 
     let run = |lines: &mut [Line],
                weight: &[Vec<f64>],
-               pins: &HashMap<u32, Vec<(u32, f64)>>,
+               pins: &HashMap<u32, Vec<Pin>>,
+               node_pins: &HashMap<u32, f64>,
                last: bool| {
         let mut node_z = vec![f64::NAN; nodes];
         let mut soft = vec![f64::NAN; nodes];
@@ -210,8 +385,10 @@ pub fn solve(
                             s,
                             lines,
                             &ground,
+                            &floor,
                             weight,
                             pins,
+                            node_pins,
                             follow,
                             &node_z,
                             &soft,
@@ -289,34 +466,107 @@ pub fn solve(
         let z = &lines[e as usize].z;
         z[k as usize] + (z[k as usize + 1] - z[k as usize]) * t
     };
-    const ROUNDS: usize = 7;
+    const ROUNDS: usize = 8;
+    // Meters that clearance may move a line; a street at grade stays near the
+    // terrain however the levels of a garage beside it are stacked.
+    let reach = |l: &Line| match l {
+        _ if l.bridge || l.tunnel || l.layer != 0 => 30.0,
+        _ if l.sunk => 12.0,
+        // Freeways pass under streets in cuts, which older surveys lack.
+        _ if l.rank == 0 => 7.0,
+        _ if l.rank <= STREET => 2.5,
+        _ => 4.0,
+    };
+    let mut node_reach = vec![3.0; nodes];
+    for l in lines.iter().filter(|l| reach(l) > 10.0) {
+        node_reach[l.from as usize] = 12.0;
+        node_reach[l.to as usize] = 12.0;
+    }
+    // A garage's ramp does not pull the street at its door along.
+    let mut street = vec![u8::MAX; nodes];
+    for l in lines.iter().filter(|l| reach(l) < 10.0) {
+        for n in [l.from, l.to] {
+            street[n as usize] = street[n as usize].min(l.rank);
+        }
+    }
+    let node_reach = |n: u32, l: &Line| match street[n as usize] {
+        r if r <= STREET && r < l.rank => 1.0,
+        _ => node_reach[n as usize],
+    };
+    let mut base: Vec<[f64; 2]> = vec![];
+    let mut node_pins: HashMap<u32, f64> = HashMap::new();
     for round in 0..ROUNDS {
-        run(lines, &weight, &pins, round + 1 == ROUNDS);
+        run(lines, &weight, &pins, &node_pins, round + 1 == ROUNDS);
         tracing::debug!("round {round} {:?}", t0.elapsed());
         if round + 1 == ROUNDS {
             break;
         }
-        for (c, r) in cross.iter().zip(&mut raised) {
+        if round == 0 {
+            base = cross
+                .iter()
+                .map(|c| [z_at(lines, c.over), z_at(lines, c.under)])
+                .collect();
+        }
+        for ((((c, r), share), base), grip) in cross
+            .iter()
+            .zip(&mut raised)
+            .zip(&mut share)
+            .zip(&base)
+            .zip(&mut grip)
+        {
             let (zo, zu) = (z_at(lines, c.over), z_at(lines, c.under));
             let gap = c.need - (zo - zu);
             if gap > 0.02 || !r[0].is_nan() {
-                let gap = gap.max(-0.5);
-                r[0] = zo + gap * c.lift_over * 1.05;
-                r[1] = zu - gap * (1.0 - c.lift_over) * 1.05;
+                // Lets go of a line which other crossings hold high enough.
+                *grip = match gap {
+                    g if g > 0.0 => PIN,
+                    g if g < -0.1 && round < ROUNDS - 4 => *grip * 0.1,
+                    _ => *grip,
+                };
+                let gap = gap.max(-3.0);
+                if gap > 0.2 && !r[0].is_nan() {
+                    // A line held by its neighbors leaves the rest to the
+                    // other line, and to the nodes that hold them.
+                    if zo < r[0] - 0.2 {
+                        *share = (*share - 0.25).max(0.25);
+                        push_ends(
+                            lines,
+                            &ground,
+                            &node_reach,
+                            c.over,
+                            gap * 0.7,
+                            &mut node_pins,
+                        );
+                    }
+                    if zu > r[1] + 0.2 {
+                        *share = (*share + 0.25).min(1.0);
+                        push_ends(
+                            lines,
+                            &ground,
+                            &node_reach,
+                            c.under,
+                            -gap * 0.7,
+                            &mut node_pins,
+                        );
+                    }
+                }
+                let (o, u) = (
+                    reach(&lines[c.over.0 as usize]),
+                    reach(&lines[c.under.0 as usize]),
+                );
+                r[0] = (zo + gap * *share * 1.05).clamp(base[0] - o, base[0] + o);
+                r[1] = (zu - gap * (1.0 - *share) * 1.05).clamp(base[1] - u, base[1] + u);
             }
         }
         pins.clear();
-        for (c, r) in cross.iter().zip(&raised) {
+        for (((c, r), share), &weight) in cross.iter().zip(&raised).zip(&share).zip(&grip) {
             if r[0].is_nan() {
                 continue;
             }
-            for ((e, k, t), z, share) in [
-                (c.over, r[0], c.lift_over),
-                (c.under, r[1], 1.0 - c.lift_over),
-            ] {
+            for ((e, k, t), z, share) in [(c.over, r[0], *share), (c.under, r[1], 1.0 - *share)] {
                 if share > 0.0 {
                     let k = if t < 0.5 { k } else { k + 1 };
-                    pins.entry(e).or_default().push((k, z));
+                    pins.entry(e).or_default().push(Pin { at: k, z, weight });
                 }
             }
         }
@@ -337,25 +587,78 @@ pub fn solve(
     let short = cross
         .iter()
         .filter_map(|c| {
-            let gap = c.need - (z_at(lines, c.over) - z_at(lines, c.under));
+            let (zo, zu) = (z_at(lines, c.over), z_at(lines, c.under));
+            let gap = c.need - (zo - zu);
             let (e, k, t) = c.over;
             let p = &lines[e as usize].pts;
-            (gap > 0.3).then(|| (p[k as usize].lerp(p[k as usize + 1], t), gap))
+            let at = p[k as usize].lerp(p[k as usize + 1], t);
+            (gap > 0.3).then(|| Short {
+                at,
+                gap,
+                over: (e, zo),
+                under: (c.under.0, zu),
+                ground: dem.at(at),
+            })
+        })
+        .collect();
+    let adrift = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| !l.bridge && !l.tunnel && l.rank <= STREET)
+        .filter_map(|(i, l)| {
+            let (k, d) = (0..l.z.len())
+                .map(|k| (k, l.z[k] - ground[i][k]))
+                .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))?;
+            (d.abs() > 5.0).then(|| (i as u32, l.pts[k], d))
         })
         .collect();
     Report {
+        adrift,
         crossings: cross.len(),
         short,
         steep,
     }
 }
 
+/// Moves the nodes near a crossing which hold a line out of clearance.
+fn push_ends(
+    lines: &[Line],
+    ground: &[Vec<f64>],
+    reach: &impl Fn(u32, &Line) -> f64,
+    (e, k, t): (u32, u32, f64),
+    by: f64,
+    node_pins: &mut HashMap<u32, f64>,
+) {
+    let l = &lines[e as usize];
+    let cum = geom::cumulative(&l.pts);
+    let at = cum[k as usize] + (cum[k as usize + 1] - cum[k as usize]) * t;
+    let last = l.z.len() - 1;
+    let g = &ground[e as usize];
+    for (n, d, z, g) in [
+        (l.from, at, l.z[0], g[0]),
+        (l.to, cum[last] - at, l.z[last], g[last]),
+    ] {
+        if d < 60.0 {
+            let r = reach(n, l);
+            let target = (z + by * (1.0 - d / 80.0)).clamp(g - r, g + r);
+            let v = node_pins.entry(n).or_insert(target);
+            *v = if by > 0.0 {
+                v.max(target)
+            } else {
+                v.min(target)
+            };
+        }
+    }
+}
+
 /// Trusts the terrain less where following it needs too steep a grade.
 fn relax_steep(lines: &[Line], weight: &mut [Vec<f64>]) {
     lines.par_iter().zip(weight).for_each(|(l, w)| {
-        if l.z.is_empty() {
+        if l.z.is_empty() || l.bridge || l.tunnel {
             return;
         }
+        // Weaker than this, a street floats off the terrain altogether.
+        let floor = 0.03;
         let cum = geom::cumulative(&l.pts);
         let steep: Vec<f64> = (1..l.z.len())
             .filter(|&i| {
@@ -375,7 +678,7 @@ fn relax_steep(lines: &[Line], weight: &mut [Vec<f64>]) {
                 .map(|s| (s - cum[i]).abs())
                 .fold(f64::MAX, f64::min);
             if d < 30.0 {
-                *w = (*w * 0.4).max(1e-4);
+                *w = (*w * 0.4).max(floor);
             }
         }
     });
@@ -386,8 +689,10 @@ fn solve_strand(
     strand: &Strand,
     lines: &[Line],
     ground: &[Vec<f64>],
+    floor: &[Vec<f64>],
     weight: &[Vec<f64>],
-    pins: &HashMap<u32, Vec<(u32, f64)>>,
+    pins: &HashMap<u32, Vec<Pin>>,
+    node_pins: &HashMap<u32, f64>,
     follow: &HashMap<(u32, u32), (u32, u32, f64)>,
     node_z: &[f64],
     soft: &[f64],
@@ -401,7 +706,6 @@ fn solve_strand(
         let count = l.pts.len();
         let cum = geom::cumulative(&l.pts);
         let total = cum[count - 1];
-        let long_tunnel = l.tunnel && total > 60.0;
         let base = t.len() - usize::from(n > 0);
         for i in 0..count {
             let o = if fwd { i } else { count - 1 - i };
@@ -419,8 +723,8 @@ fn solve_strand(
                     wt = 50.0 * span;
                 }
             }
-            if long_tunnel && along.min(total - along) > 25.0 {
-                target -= COVER;
+            if let Some(z) = floor[e as usize].get(o).filter(|z| !z.is_nan()) {
+                target = *z;
                 wt = 0.05 * span;
             }
             let stiff = l.stiffness.powi(4);
@@ -440,10 +744,12 @@ fn solve_strand(
         }
         dist += total;
         if let Some(p) = pins.get(&e) {
-            for &(i, z) in p {
-                let i = i as usize;
+            for pin in p {
+                let i = pin.at as usize;
                 let j = base + if fwd { i } else { count - 1 - i };
-                (t[j], w[j]) = (z, 5e3);
+                if pin.weight > w[j] {
+                    (t[j], w[j]) = (pin.z, pin.weight);
+                }
             }
         }
         let (a, b) = if fwd { (l.from, l.to) } else { (l.to, l.from) };
@@ -453,13 +759,79 @@ fn solve_strand(
     for (j, node) in hold {
         let fixed = node_z[node as usize];
         if !fixed.is_nan() {
-            (t[j], w[j]) = (fixed, 1e7);
+            (t[j], w[j]) = (fixed, FIXED);
         } else if firm && !soft[node as usize].is_nan() {
-            (t[j], w[j]) = (soft[node as usize], 1e7);
+            (t[j], w[j]) = (soft[node as usize], FIXED);
+        } else if let Some(z) = node_pins.get(&node) {
+            (t[j], w[j]) = (*z, PIN);
         }
     }
     if s.len() < 3 {
         return t;
     }
+    // Where fixed nodes demand too steep a grade, the line kinks; a curve would
+    // overshoot far beyond them.
+    let max_grade = strand
+        .iter()
+        .map(|&(e, _)| lines[e as usize].max_grade)
+        .fold(f64::MAX, f64::min);
+    let mut last: Option<usize> = None;
+    for j in (0..s.len()).filter(|&j| w[j] >= FIXED) {
+        if let Some(i) = last
+            && (t[j] - t[i]).abs() > 1.3 * max_grade * (s[j] - s[i]) + 0.05
+        {
+            k[i..=j].iter_mut().for_each(|k| *k *= 1e-5);
+        }
+        last = Some(j);
+    }
     geom::smooth(&s, &t, &w, &k)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(from: u32, to: u32, a: DVec2, b: DVec2, bridge: bool) -> Line {
+        let n = (a.distance(b) / 8.0).ceil() as usize;
+        Line {
+            from,
+            to,
+            pts: (0..=n).map(|i| a.lerp(b, i as f64 / n as f64)).collect(),
+            z: vec![],
+            rank: 6,
+            stiffness: 35.0,
+            max_grade: 0.08,
+            bridge,
+            tunnel: false,
+            layer: i8::from(bridge),
+            headroom: 6.3,
+            low: false,
+            sunk: false,
+            walk: false,
+        }
+    }
+
+    #[test]
+    fn bridge_rises_over_a_street_which_stays_on_the_terrain() {
+        let dem = Raster {
+            min: glam::IVec2::splat(-100),
+            width: 201,
+            height: 201,
+            cell: 8.0,
+            z: vec![1600.0; 201 * 201],
+        };
+        let x = |x: f64| DVec2::new(x, 0.0);
+        let mut lines = vec![
+            line(0, 1, x(-600.0), x(-40.0), false),
+            line(1, 2, x(-40.0), x(40.0), true),
+            line(2, 3, x(40.0), x(600.0), false),
+            line(4, 5, DVec2::new(1.0, -301.0), DVec2::new(1.0, 300.0), false),
+        ];
+        let strands = vec![vec![(0, true), (1, true), (2, true)], vec![(3, true)]];
+        let r = solve(&dem, &mut lines, &strands, 6, &HashMap::new());
+        assert_eq!((r.crossings, r.short.len(), r.steep), (1, 0, 0));
+        let far = |z: &f64| (z - 1600.0).abs();
+        assert!(lines[3].z.iter().map(far).fold(0.0, f64::max) < 0.2);
+        assert!(far(&lines[0].z[0]) < 0.5 && far(&lines[2].z[70]) < 0.5);
+    }
 }

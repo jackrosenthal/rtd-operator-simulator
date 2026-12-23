@@ -4,6 +4,7 @@
 use glam::{DVec2, DVec3};
 use rtd_core::world::*;
 
+use crate::busways;
 use crate::dem::Raster;
 use crate::geom;
 use crate::matching::{Leg, Matcher};
@@ -88,7 +89,8 @@ fn leg_geometry(
             edge: l.arc.map(|a| (a as usize / 2, a & 1 == 0)),
         });
     }
-    // Shift the ends of unmapped legs to meet their neighbors' elevation.
+    // The terrain says little between two known roads, e.g., from a bridge to
+    // the street below, so unmapped legs climb evenly.
     for i in 0..out.len() {
         if out[i].edge.is_some() {
             continue;
@@ -97,11 +99,14 @@ fn leg_geometry(
         let b = out.get(i + 1).map(|g| g.pts[0].z);
         let g = &mut out[i];
         let n = g.pts.len() - 1;
-        let da = a.map_or(0.0, |a| a - g.pts[0].z);
-        let db = b.map_or(0.0, |b| b - g.pts[n].z);
+        let (za, zb) = (a.unwrap_or(g.pts[0].z), b.unwrap_or(g.pts[n].z));
+        let (da, db) = (za - g.pts[0].z, zb - g.pts[n].z);
+        let follow = (g.len / 200.0).min(1.0);
         for (k, p) in g.pts.iter_mut().enumerate() {
             let t = k as f64 / n as f64;
-            p.z += da * (1.0 - t) + db * t;
+            let even = za + (zb - za) * t;
+            let ground = p.z + da * (1.0 - t) + db * t;
+            p.z = even + (ground - even) * follow;
         }
     }
     out
@@ -374,8 +379,16 @@ pub fn bus_path(
             }
             let (q, d) = geom::point_at(&center, &center_cum, s);
             let right = -d.perp_dot(p - q);
-            let shift = curb_offset(e) - base[i];
-            if right > 0.5 && (0.1..7.0).contains(&shift) {
+            let half = e.width() as f64 / 2.0;
+            let shift = if busways::platform(e) {
+                // Up to the platform at the right of the bus lane.
+                e.lanes[0].width as f64 / 2.0 - CURB_GAP
+            } else if busways::center_running(e) && right < half + 1.0 {
+                continue;
+            } else {
+                curb_offset(e) - base[i]
+            };
+            if (right > 0.5 || busways::platform(e)) && (0.1..7.0).contains(&shift) {
                 bumps.push((s, shift));
             }
         }

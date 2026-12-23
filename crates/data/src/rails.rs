@@ -5,10 +5,12 @@ use std::collections::HashMap;
 use glam::DVec2;
 use rtd_core::geo::TileId;
 use rtd_core::world::*;
+use serde::{Deserialize, Serialize};
 
 use crate::osm::Osm;
 use crate::roads::{Mask, level, speed_limit};
 
+#[derive(Serialize, Deserialize)]
 pub struct Rail {
     pub attr: RailEdge,
     pub layer: i8,
@@ -19,6 +21,7 @@ pub struct Rail {
     pub service: bool,
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Node {
     pub osm: u32,
     pub p: DVec2,
@@ -26,7 +29,7 @@ pub struct Node {
     pub edges: Vec<u32>,
 }
 
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub struct Rails {
     pub nodes: Vec<Node>,
     pub edges: Vec<Rail>,

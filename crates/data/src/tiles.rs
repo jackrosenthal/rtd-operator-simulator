@@ -20,6 +20,7 @@ use rtd_core::world::*;
 use tracing::info;
 
 use crate::buildings::{self, Footprint};
+use crate::busways;
 use crate::geom::{self, SegIndex};
 use crate::gtfs::Feed;
 use crate::osm::Osm;
@@ -94,8 +95,17 @@ impl Env<'_> {
     }
 }
 
+/// RTD's figure for the LYNX platforms: 13 inches.
+const PLATFORM_HEIGHT: f64 = 0.33;
+
 /// Puts stops on the ground beside the paths that serve them.
-pub fn place_stops(feed: &mut Feed, paths: &[Vec<DVec2>], grader: &Grader) -> Vec<Option<Site>> {
+pub fn place_stops(
+    feed: &mut Feed,
+    paths: &[Vec<DVec2>],
+    roads: &Roads,
+    grader: &Grader,
+) -> Vec<Option<Site>> {
+    let mut raised: HashMap<usize, f64> = HashMap::new();
     let mut sites: Vec<Option<Site>> = vec![None; feed.network.stops.len()];
     for pat in &feed.network.patterns {
         let shape = &feed.network.shapes[pat.shape.ix()];
@@ -104,7 +114,7 @@ pub fn place_stops(feed: &mut Feed, paths: &[Vec<DVec2>], grader: &Grader) -> Ve
         let cum: Vec<f64> = shape.dist.iter().map(|d| *d as f64).collect();
         let zs: Vec<f64> = shape.path.iter().map(|p| p[2] as f64).collect();
         for s in &pat.stops {
-            if sites[s.stop.ix()].is_some() {
+            if sites[s.stop.ix()].is_some() || raised.contains_key(&s.stop.ix()) {
                 continue;
             }
             let at = s.dist as f64;
@@ -112,6 +122,17 @@ pub fn place_stops(feed: &mut Feed, paths: &[Vec<DVec2>], grader: &Grader) -> Ve
             let r = -geom::left(d);
             let off = feed.stop_pos[s.stop.ix()] - q;
             if off.length() > 60.0 {
+                continue;
+            }
+            // A station platform stands right beside the bus lane.
+            let leg = shape.legs.iter().find(|l| f64::from(l.end) >= at);
+            let platform = leg
+                .and_then(|l| l.edge)
+                .is_some_and(|e| busways::platform(&roads.edges[e as usize].attr));
+            if platform {
+                feed.stop_pos[s.stop.ix()] = q;
+                // The station model brings its furniture, so no site for a sign.
+                raised.insert(s.stop.ix(), geom::lerp_at(&cum, &zs, at) + PLATFORM_HEIGHT);
                 continue;
             }
             let side = off.dot(r);
@@ -138,10 +159,36 @@ pub fn place_stops(feed: &mut Feed, paths: &[Vec<DVec2>], grader: &Grader) -> Ve
             });
         }
     }
+    // A gate without service still belongs to the busway beside it, which may
+    // run below the ground.
+    let busways = geom::index(
+        roads
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.attr.class == RoadClass::Busway)
+            .map(|(i, e)| (i as u32, &e.pts[..])),
+    );
+    let beside = |p: DVec2| {
+        busways
+            .locate(geom::around(p, 15.0))
+            .map(|s| (s, geom::seg_dist(p, s.a, s.b)))
+            .filter(|(_, (d, _))| *d < 15.0)
+            .min_by(|a, b| a.1.0.total_cmp(&b.1.0))
+            .map(|(s, (_, t))| {
+                let z = &roads.edges[s.id as usize].z;
+                z[s.i as usize] + (z[s.i as usize + 1] - z[s.i as usize]) * t + 0.15
+            })
+    };
     let mut children: HashMap<usize, (f64, f64)> = HashMap::new();
     for (i, s) in feed.network.stops.iter_mut().enumerate() {
-        let z = sites[i].map_or_else(|| grader.surface(feed.stop_pos[i]), |s| s.z);
-        s.pos[2] = z as f32;
+        let p = feed.stop_pos[i];
+        let z = sites[i]
+            .map(|s| s.z)
+            .or_else(|| raised.get(&i).copied())
+            .or_else(|| beside(p))
+            .unwrap_or_else(|| grader.surface(p));
+        s.pos = [p.x as f32, p.y as f32, z as f32];
         if let (Some(p), Some(_)) = (s.parent, sites[i]) {
             let c = children.entry(p.ix()).or_default();
             *c = (c.0 + z, c.1 + 1.0);

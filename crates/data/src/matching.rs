@@ -19,6 +19,8 @@ pub struct MatchEdge {
     /// Cost multiplier per meter along and against the points; infinite when
     /// closed to the mode.
     pub cost: [f64; 2],
+    /// On a bridge or in a tunnel, with no way off except along the edge.
+    pub aloft: bool,
 }
 
 impl MatchEdge {
@@ -38,6 +40,10 @@ pub struct Matcher {
 pub struct Params {
     pub radius: f64,
     pub sigma: f64,
+    /// Cost per sample of leaving the graph.
+    pub off_cost: f64,
+    /// Edges considered for each sample.
+    pub keep: usize,
     /// Shift of the shape to the right before matching, which breaks ties
     /// between parallel tracks in favor of right-hand running.
     pub shift: f64,
@@ -83,8 +89,8 @@ impl Ord for Item {
 }
 
 const STEP: f64 = 15.0;
-const OFF_COST: f64 = 9.0;
 const OFF_SWITCH: f64 = 12.0;
+const OFF_SWITCH_ALOFT: f64 = 80.0;
 
 impl Matcher {
     pub fn new(edges: Vec<MatchEdge>, nodes: usize, params: Params) -> Self {
@@ -158,20 +164,23 @@ impl Matcher {
                     continue;
                 }
                 let t = if back == 0 { tan } else { -tan };
+                // Linear far away, since shapes hold gross errors.
+                let x = d / self.params.sigma;
+                let near = if x < 2.0 { 0.5 * x * x } else { 2.0 * x - 2.0 };
                 let turn = 1.0 - t.dot(dir);
                 v.push(Cand {
                     arc: Some(2 * id + back),
                     s: if back == 0 { along } else { e.len() - along },
-                    cost: 0.5 * (d / self.params.sigma).powi(2) + 2.5 * turn + (mult - 1.0) * 0.6,
+                    cost: near + 2.5 * turn + (mult - 1.0) * 0.6,
                 });
             }
         }
         v.sort_by(|a, b| a.cost.total_cmp(&b.cost));
-        v.truncate(10);
+        v.truncate(self.params.keep);
         v.push(Cand {
             arc: None,
             s: 0.0,
-            cost: OFF_COST,
+            cost: self.params.off_cost,
         });
         v
     }
@@ -209,6 +218,164 @@ impl Matcher {
         best
     }
 
+    /// Cheapest way over the graph through `stops`, as a shape to match.
+    pub fn route(&self, stops: &[DVec2]) -> Option<Vec<DVec2>> {
+        let mut out: Vec<DVec2> = Vec::new();
+        for w in stops.windows(2) {
+            let near = |p: DVec2| -> Vec<(Arc, f64)> {
+                let hits = self.index.locate(geom::around(p, 40.0));
+                let mut v: Vec<(Arc, f64)> = Vec::new();
+                for s in hits {
+                    let e = &self.edges[s.id as usize];
+                    let (d, t) = geom::seg_dist(p, s.a, s.b);
+                    let along = e.cum[s.i as usize] + s.a.distance(s.b) * t;
+                    if d < 12.0 {
+                        v.push((2 * s.id, along));
+                        v.push((2 * s.id + 1, e.len() - along));
+                    }
+                }
+                v.retain(|(a, _)| self.edge(*a).cost[*a as usize & 1] < 8.0);
+                v
+            };
+            let (from, to) = (near(w[0]), near(w[1]));
+            let price = |a: Arc| self.edge(a).cost[a as usize & 1];
+            let mut best: HashMap<Arc, (f64, Option<Arc>)> = HashMap::new();
+            let mut heap = BinaryHeap::new();
+            for &(a, s) in &from {
+                let d = (self.edge(a).len() - s) * price(a);
+                if best.get(&a).is_none_or(|b| d < b.0) {
+                    best.insert(a, (d, None));
+                    heap.push(Item(d, a));
+                }
+            }
+            let goal = loop {
+                let Item(d, a) = heap.pop()?;
+                if best[&a].0 < d {
+                    continue;
+                }
+                if best[&a].1.is_some() && to.iter().any(|t| t.0 == a) {
+                    break a;
+                }
+                let dir = self.dir_end(a);
+                for &b in &self.out[self.head(a) as usize] {
+                    let turn = dir.dot(self.dir_start(b)) < self.params.min_turn_cos;
+                    if b == a ^ 1 || turn || price(b) >= 8.0 {
+                        continue;
+                    }
+                    let d = d + self.edge(b).len() * price(b);
+                    if best.get(&b).is_none_or(|x| d < x.0) {
+                        best.insert(b, (d, Some(a)));
+                        heap.push(Item(d, b));
+                    }
+                }
+            };
+            let mut arcs = vec![goal];
+            while let Some(a) = best[&arcs[arcs.len() - 1]].1 {
+                arcs.push(a);
+            }
+            arcs.reverse();
+            let mut line: Vec<DVec2> = Vec::new();
+            for a in arcs {
+                let mut p = self.edge(a).pts.clone();
+                if a & 1 == 1 {
+                    p.reverse();
+                }
+                line.extend(p);
+            }
+            line.dedup();
+            // Trim to the parts nearest the two stops.
+            let cum = geom::cumulative(&line);
+            let nearest = |p: DVec2| {
+                line.windows(2)
+                    .enumerate()
+                    .map(|(i, s)| {
+                        let (d, t) = geom::seg_dist(p, s[0], s[1]);
+                        (d, cum[i] + (cum[i + 1] - cum[i]) * t)
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map_or(0.0, |x| x.1)
+            };
+            let (a, b) = (nearest(w[0]), nearest(w[1]));
+            out.push(geom::point_at(&line, &cum, a).0);
+            out.extend(
+                line.iter()
+                    .zip(&cum)
+                    .filter(|(_, c)| **c > a && **c < b)
+                    .map(|(p, _)| *p),
+            );
+            out.push(geom::point_at(&line, &cum, b).0);
+        }
+        out.dedup();
+        Some(out)
+    }
+
+    /// Shortest legal way from the end of one of the `from` arcs to the start
+    /// of one of the `to` arcs, each given with the meters by which leaving or
+    /// arriving there shortens the trip, and a tag.  Returns the points in
+    /// between, with the tags of the two arcs.
+    pub fn link(
+        &self,
+        from: &[(Arc, f64, usize)],
+        to: &[(Arc, f64, usize)],
+        limit: f64,
+    ) -> Option<(usize, Vec<DVec2>, usize)> {
+        let most = from.iter().map(|f| f.1).fold(0.0, f64::max);
+        let mut best: HashMap<Arc, (f64, Option<Arc>)> = HashMap::new();
+        let mut heap = BinaryHeap::new();
+        for &(a, back, _) in from {
+            best.insert(a, (most - back, None));
+            heap.push(Item(most - back, a));
+        }
+        let mut goal: Option<(f64, Arc, usize)> = None;
+        while let Some(Item(d, a)) = heap.pop() {
+            if goal.is_some_and(|g| g.0 <= d) || d > most + limit {
+                break;
+            }
+            if best[&a].0 < d {
+                continue;
+            }
+            let dir = self.dir_end(a);
+            for &b in &self.out[self.head(a) as usize] {
+                let price = self.edge(b).cost[b as usize & 1];
+                let turn = dir.dot(self.dir_start(b)) < self.params.min_turn_cos;
+                if b == a ^ 1 || turn || price >= 8.0 {
+                    continue;
+                }
+                if let Some(t) = to.iter().find(|t| t.0 == b) {
+                    // Arriving farther along skips part of the shape.
+                    let total = d + 0.5 * t.1;
+                    if goal.is_none_or(|g| total < g.0) {
+                        goal = Some((total, a, t.2));
+                    }
+                    continue;
+                }
+                let d = d + self.edge(b).len() * price;
+                if best.get(&b).is_none_or(|x| d < x.0) {
+                    best.insert(b, (d, Some(a)));
+                    heap.push(Item(d, b));
+                }
+            }
+        }
+        let (_, last, end) = goal?;
+        let mut arcs = vec![last];
+        while let Some(a) = best[&arcs[arcs.len() - 1]].1 {
+            arcs.push(a);
+        }
+        let first = arcs.pop()?;
+        let start = from.iter().find(|f| f.0 == first)?.2;
+        arcs.reverse();
+        let mut line: Vec<DVec2> = Vec::new();
+        for a in arcs {
+            let mut p = self.edge(a).pts.clone();
+            if a & 1 == 1 {
+                p.reverse();
+            }
+            line.extend(p);
+        }
+        line.dedup();
+        Some((start, line, end))
+    }
+
     pub fn matches(&self, shape: &[DVec2]) -> Vec<Leg> {
         let cum = geom::cumulative(shape);
         let total = cum[cum.len() - 1];
@@ -242,6 +409,7 @@ impl Matcher {
                 for (j, b) in cands[i].iter().enumerate() {
                     let move_cost = match (a.arc, b.arc) {
                         (None, None) => 0.0,
+                        (None, Some(x)) | (Some(x), None) if self.edge(x).aloft => OFF_SWITCH_ALOFT,
                         (None, _) | (_, None) => OFF_SWITCH,
                         (Some(x), Some(y)) => {
                             let d = if x == y && b.s >= a.s - 8.0 {

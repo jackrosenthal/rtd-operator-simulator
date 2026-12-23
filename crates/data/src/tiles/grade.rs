@@ -49,10 +49,20 @@ impl<'a> Grader<'a> {
         let mut deck_lines: Vec<&[DVec2]> = Vec::new();
         for (e, trench) in roads.edges.iter().zip(&trench) {
             let half = e.attr.width() as f64 / 2.0;
-            if e.attr.bridge {
+            let height = e
+                .pts
+                .iter()
+                .zip(&e.z)
+                .map(|(p, z)| z - dem.at(*p))
+                .max_by(|a, b| a.abs().total_cmp(&b.abs()))
+                .unwrap_or(0.0);
+            // Levels of a garage stand on columns, not on fill.
+            let upper = e.attr.layer > 0 && height > 2.0;
+            let lower = e.attr.layer < 0 && height < -2.0;
+            if e.attr.bridge || upper {
                 deck_lines.push(&e.pts);
                 decks.push((e.z.clone(), half));
-            } else if e.attr.class.drivable() && !e.attr.tunnel && !trench {
+            } else if e.attr.class.drivable() && !e.attr.tunnel && !trench && !lower {
                 lines.push(&e.pts);
                 corridors.push(Corridor {
                     z: e.z.clone(),
