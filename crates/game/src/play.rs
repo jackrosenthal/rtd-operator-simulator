@@ -362,7 +362,7 @@ impl Play {
         }
         if self.tap > 0.0 {
             self.tap -= dt;
-            c.brake = c.brake.max(0.4);
+            c.brake = c.brake.max(0.6);
         }
         let turning = sim.turning();
         if self.turning && !turning && config.assists.signals {

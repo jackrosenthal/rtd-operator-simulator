@@ -9,7 +9,7 @@ use crate::air::AirBrakes;
 use crate::body::{DOOR_ENABLE_SPEED, DoorLeaf};
 use crate::collision::Body;
 use crate::comfort::Comfort;
-use crate::ground::{Ground, rolling_resistance, roughness};
+use crate::ground::{Footing, Ground, rolling_resistance, roughness};
 use crate::powertrain::{Drive, DriveInput};
 use crate::tire::{Contact, Tire};
 use crate::{DT, GRAVITY, SUB_DT, SUBSTEPS, approach, lerp, smoothstep};
@@ -17,8 +17,6 @@ use crate::{DT, GRAVITY, SUB_DT, SUBSTEPS, approach, lerp, smoothstep};
 /// Handling parameters which `VehicleSpec` does not cover.
 #[derive(Clone, Debug)]
 pub struct BusConfig {
-    /// Meters above sea level; thins the air for the engine and for drag.
-    pub altitude: f64,
     /// Steering wheel turns from center to lock.
     pub steering_turns: f64,
     /// Fastest steering wheel speed, in turns per second.
@@ -33,6 +31,8 @@ pub struct BusConfig {
     pub ramp_time: f64,
     /// Brake chamber pressure which the door interlock applies, in psi.
     pub interlock_pressure: f64,
+    /// Pedal pressure which releases the interlock, in psi.
+    pub interlock_release: f64,
     /// Adds fine road unevenness to the ground's height.
     pub road_texture: bool,
 }
@@ -42,7 +42,6 @@ impl BusConfig {
         let small = spec.class == VehicleClass::Cutaway;
         let high_floor = spec.class == VehicleClass::Coach;
         Self {
-            altitude: 1600.0,
             steering_turns: if small { 1.9 } else { 2.5 },
             steering_rate: 1.3,
             drag_coefficient: if high_floor { 0.55 } else { 0.65 },
@@ -58,12 +57,21 @@ impl BusConfig {
             kneel_time: 3.5,
             raise_time: 4.5,
             ramp_time: 5.0,
-            interlock_pressure: 45.0,
+            interlock_pressure: INTERLOCK_PRESSURE,
+            // New Flyer's valve wants 10 psi more than the interlock holds,
+            // and the others watch the brake light switch.
+            interlock_release: match spec.class {
+                VehicleClass::ArticulatedBus => INTERLOCK_PRESSURE + 10.0,
+                _ => 6.0,
+            },
             road_texture: true,
         }
     }
 }
 
+const INTERLOCK_PRESSURE: f64 = 23.0;
+/// Seconds in which the released interlock lets the brakes go.
+const INTERLOCK_FADE: f64 = 0.6;
 /// Lifting a luggage door by hand.
 const LUGGAGE_DOOR_TIME: f64 = 1.6;
 
@@ -226,7 +234,7 @@ struct Road {
     edge: f64,
     /// Overlap of the tire sidewall with a curb face, positive on the left.
     curb: f64,
-    friction: f64,
+    footing: Footing,
     rolling: f64,
 }
 
@@ -238,7 +246,8 @@ struct Road {
 ///
 /// Opening a door, deploying the ramp, or kneeling sets the interlock, which
 /// applies the brakes and cuts the throttle.  After the bus is closed up, the
-/// next application of the brake pedal releases the interlock.
+/// next firm application of the brake pedal releases the interlock, and the
+/// brakes then follow the pedal up as the foot comes off.
 #[derive(Clone, Debug)]
 pub struct Bus {
     spec: VehicleSpec,
@@ -253,6 +262,9 @@ pub struct Bus {
     hydraulic: f64,
     doors: Vec<DoorLeaf>,
     interlock: bool,
+    /// Brake pressure which the interlock holds, in psi.
+    interlock_hold: f64,
+    altitude: f64,
     kneel: f64,
     ramp: f64,
     load: f64,
@@ -403,7 +415,7 @@ impl Bus {
 
         let (steer_base, max_steer) = steering_geometry(spec, &axles);
         let driven_radius = axles.iter().find(|a| a.driven).map_or(0.5, |a| a.radius);
-        let drive = Drive::new(spec, config.altitude, driven_radius);
+        let drive = Drive::new(spec, driven_radius);
         let air_braked = spec.class != VehicleClass::Cutaway;
         let emergency = f64::from(spec.performance.emergency_brake);
         let drag_area = config.drag_coefficient * width * f64::from(spec.height);
@@ -424,6 +436,8 @@ impl Bus {
             hydraulic: 0.0,
             doors: spec.doors.iter().map(DoorLeaf::new).collect(),
             interlock: false,
+            interlock_hold: 0.0,
+            altitude: 1600.0,
             kneel: 0.0,
             ramp: 0.0,
             load: 0.0,
@@ -683,6 +697,7 @@ impl Bus {
             air.spring_hold = air.reservoirs[0];
         }
         self.interlock = false;
+        self.interlock_hold = 0.0;
         self.comfort = Comfort::default();
         self.refresh_state();
     }
@@ -697,6 +712,7 @@ impl Bus {
     /// Advances the simulation by [`DT`].
     pub fn step<G: Ground + ?Sized>(&mut self, controls: &Controls, ground: &G) {
         let start = (self.sections[0].velocity, self.sections[0].vz);
+        self.altitude = ground.altitude(self.sections[0].z);
         self.telemetry.curb_strike = 0.0;
         self.telemetry.tire_scrub = 0.0;
         let speed = start.0.dot(self.sections[0].forward());
@@ -717,13 +733,13 @@ impl Bus {
         } else {
             f64::from(controls.brake).clamp(0.0, 1.0)
         };
-        let brakes = self.step_brakes(controls, pedal, interlock);
+        let brakes = self.step_brakes(controls, pedal);
 
         for i in 0..self.axles.len() {
             for side in 0..2 {
                 let road = self.sample_road(i, side, ground);
                 self.wheels[i][side].previous_height = self.wheels[i][side].road.height;
-                if self.wheels[i][side].road.friction == 0.0 {
+                if self.wheels[i][side].road.footing.friction == 0.0 {
                     self.wheels[i][side].previous_height = road.height;
                 }
                 self.wheels[i][side].road = road;
@@ -737,6 +753,7 @@ impl Bus {
             axle_speed: 0.0,
             retard_limit: self.retard_limit,
             engine_running: self.engine_running,
+            altitude: self.altitude,
         };
         let mut torque = 0.0;
         for i in 0..SUBSTEPS {
@@ -797,9 +814,15 @@ impl Bus {
 
         if self.doors.iter().any(|d| !d.closed()) || self.ramp > 0.0 || self.kneel > 0.1 {
             self.interlock = true;
-        } else if controls.brake > 0.05 {
+        } else if pedal_pressure(f64::from(controls.brake)) > self.config.interlock_release {
             self.interlock = false;
         }
+        self.interlock_hold = if self.interlock {
+            self.config.interlock_pressure
+        } else {
+            let fade = self.config.interlock_pressure / INTERLOCK_FADE;
+            (self.interlock_hold - fade * DT).max(0.0)
+        };
         self.interlock
     }
 
@@ -837,14 +860,11 @@ impl Bus {
 
     /// Returns brake chamber pressure for the driven-or-rear and front axles,
     /// and spring brake application.
-    fn step_brakes(&mut self, controls: &Controls, pedal: f64, interlock: bool) -> [f64; 3] {
-        let mut demand = 100.0 * pedal.powf(PEDAL_EXPONENT);
-        if interlock {
-            demand = demand.max(self.config.interlock_pressure);
-        }
+    fn step_brakes(&mut self, controls: &Controls, pedal: f64) -> [f64; 3] {
+        let demand = pedal_pressure(pedal).max(self.interlock_hold);
         match &mut self.air {
             Some(air) => {
-                let thin_air = 1.0 - self.config.altitude * 1e-4;
+                let thin_air = 1.0 - self.altitude * 1e-4;
                 let fill = match (&self.spec.powertrain, self.engine_running) {
                     (_, false) => 0.0,
                     (Powertrain::BatteryElectric { .. }, _) => 0.8,
@@ -893,13 +913,14 @@ impl Bus {
             height_at(along, across) - (center.height - slope.dot(offset))
         };
 
+        let footing = ground.footing(hub.x, hub.y, &center);
         let mut road = Road {
             height: center.height,
             slope,
             edge: 0.0,
             curb: 0.0,
-            friction: f64::from(center.friction),
-            rolling: rolling_resistance(center.surface),
+            footing,
+            rolling: rolling_resistance(center.surface) + footing.plowing(),
         };
         if self.config.road_texture {
             road.height += roughness(hub.x, hub.y, center.surface);
@@ -1026,7 +1047,7 @@ impl Bus {
                     &Contact {
                         load: w.load,
                         rated_load: axle.rated_load / 2.0,
-                        friction: w.road.friction,
+                        friction: f64::from(w.road.footing.friction) * w.road.footing.fade(vx.abs()),
                         vx,
                         vy,
                         tread: w.omega * axle.radius,
@@ -1103,7 +1124,7 @@ impl Bus {
             }
         }
 
-        let density = 1.225 * (-self.config.altitude / 8500.0).exp();
+        let density = 1.225 * (-self.altitude / 8500.0).exp();
         let count = self.sections.len() as f64;
         for (i, s) in self.sections.iter_mut().enumerate() {
             let axis = s.forward();
@@ -1373,6 +1394,11 @@ fn steering_geometry(spec: &VehicleSpec, axles: &[AxleModel]) -> (f64, f64) {
     let to_center = along.max(0.0).sqrt() - front.track / 2.0;
     let steer = (base / to_center.max(0.5 * base)).atan();
     (base, steer)
+}
+
+/// Treadle valve pressure in psi for a pedal travel from 0 to 1.
+fn pedal_pressure(pedal: f64) -> f64 {
+    100.0 * pedal.clamp(0.0, 1.0).powf(PEDAL_EXPONENT)
 }
 
 fn side_sign(side: usize) -> f64 {

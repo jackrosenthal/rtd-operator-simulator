@@ -74,9 +74,11 @@ gears = [3.364, 1.909, 1.421, 1.0, 0.72, 0.615]
 final_drive = 5.74
 
 [performance]
-# assumed: typical transit figures; the Altoona reports could not be downloaded.
+# assumed
 top_speed = 27.0
-acceleration = 1.0
+# Peak launch at full throttle with every seat taken.  A 12 m city bus peaked
+# at 1.9 to 2.2 m/s2: https://pmc.ncbi.nlm.nih.gov/articles/PMC10058401/
+acceleration = 1.5
 # inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.
 service_brake = 4.2
 # assumed: ABS-limited stop on dry pavement.

@@ -7,6 +7,46 @@ pub trait Ground {
     /// vehicle below a bridge stays below.  Curbs are steps in `height`; the
     /// `normal` describes the surface away from the step.
     fn sample(&self, x: f64, y: f64, near_z: f64) -> GroundSample;
+
+    /// What a tire meets at a point which [`Ground::sample`] found.  Called
+    /// once per wheel, so this may cost more than a sample.
+    fn footing(&self, _x: f64, _y: f64, sample: &GroundSample) -> Footing {
+        Footing {
+            friction: sample.friction,
+            ..Footing::default()
+        }
+    }
+
+    /// Meters above sea level at the elevation `z`, which thins the air for
+    /// engines and drag.
+    fn altitude(&self, z: f64) -> f64 {
+        z
+    }
+}
+
+/// Snow, slush, and water under one tire.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Footing {
+    /// Peak tire friction coefficient at a walking pace.
+    pub friction: f32,
+    /// Share of the contact under water, from 0 to 1, which costs grip at
+    /// speed.
+    pub wet: f32,
+    /// Meters of loose snow or slush, which the wheel plows through.
+    pub loose: f32,
+}
+
+impl Footing {
+    /// Grip at a speed, relative to walking pace.
+    pub(crate) fn fade(&self, speed: f64) -> f64 {
+        let wet = f64::from(self.wet.clamp(0.0, 1.0));
+        1.0 - (0.004 + 0.006 * wet) * speed.min(35.0)
+    }
+
+    /// Added rolling resistance, as a fraction of the wheel load.
+    pub(crate) fn plowing(&self) -> f64 {
+        (0.6 * f64::from(self.loose)).clamp(0.0, 0.10)
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -92,6 +132,8 @@ pub struct Plane {
     pub cross: f64,
     pub surface: Surface,
     pub condition: RoadCondition,
+    /// Meters above sea level.
+    pub altitude: f64,
 }
 
 impl Default for Plane {
@@ -101,6 +143,7 @@ impl Default for Plane {
             cross: 0.0,
             surface: Surface::Asphalt,
             condition: RoadCondition::Dry,
+            altitude: 1600.0,
         }
     }
 }
@@ -113,5 +156,17 @@ impl Ground for Plane {
             friction: road_friction(self.surface, self.condition),
             surface: self.surface,
         }
+    }
+
+    fn footing(&self, _x: f64, _y: f64, sample: &GroundSample) -> Footing {
+        Footing {
+            friction: sample.friction,
+            wet: f32::from(self.condition == RoadCondition::Wet),
+            loose: 0.0,
+        }
+    }
+
+    fn altitude(&self, _z: f64) -> f64 {
+        self.altitude
     }
 }

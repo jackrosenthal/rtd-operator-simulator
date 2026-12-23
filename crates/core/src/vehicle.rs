@@ -134,6 +134,7 @@ pub enum Powertrain {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Performance {
     pub top_speed: f32,
+    /// Peak launch at full throttle with every seat taken.
     pub acceleration: f32,
     pub service_brake: f32,
     pub emergency_brake: f32,

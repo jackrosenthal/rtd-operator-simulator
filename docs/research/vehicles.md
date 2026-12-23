@@ -325,7 +325,8 @@ agency.  Pedals and foot buttons match the Gillig table.
   condenser sit behind the lift, at `s` 5.9 to 7.2.  **I** from photos of 1526, 3640,
   and 3706
 - Cummins ISX12 or X12, with an Allison 6-speed: B500R in the 1500s, and B500
-  in the others.  **C** [CPTDB][cptdb]
+  in the others.  **C** [CPTDB][cptdb]  The R marks a retarder, but RTD gives
+  the 1500s an engine brake instead.  **C** [Trailblazer][tb]
 - White roof, frameless black windows, twin windshields with a center post, two
   pantograph wipers, a black sign box flush above the glass, and a black
   bumper.  **C** [photos][gdt]

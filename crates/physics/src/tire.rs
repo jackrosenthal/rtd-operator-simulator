@@ -24,6 +24,7 @@ pub struct Contact {
     pub load: f64,
     /// Static load for which the tire is sized.
     pub rated_load: f64,
+    /// Peak coefficient at the present speed.
     pub friction: f64,
     /// Hub velocity over the ground in the wheel frame.
     pub vx: f64,
@@ -41,7 +42,7 @@ impl Tire {
         }
         let overload = c.load / c.rated_load - 1.0;
         let sensitivity = (1.0 - 0.08 * overload).clamp(0.7, 1.15);
-        let friction = c.friction * sensitivity * (1.0 - 0.004 * c.vx.abs()).max(0.7);
+        let friction = c.friction * sensitivity;
         let stiffness = [
             LONGITUDINAL_STIFFNESS / LONGITUDINAL_RELAXATION,
             CORNERING_STIFFNESS * sensitivity / LATERAL_RELAXATION,

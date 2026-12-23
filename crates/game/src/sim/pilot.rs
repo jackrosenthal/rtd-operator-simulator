@@ -179,7 +179,9 @@ impl Pilot {
         let stopping = goal.hold || goal.stop_at.is_some_and(|m| m - dist <= CLOSE + 0.1);
         if halted && stopping {
             controls.throttle = 0.0;
-            controls.brake = 0.45;
+            // Squeezed, and firm enough to release the interlock on an
+            // articulated bus.
+            controls.brake = (controls.brake + DT as f32).min(0.6);
             self.trim = 0.0;
             self.wanted = 0.0;
             return;
@@ -194,7 +196,7 @@ impl Pilot {
             // Power falls off with speed, so the same pedal gives less.
             let fade = (1.0 + speed / 9.0).min(3.0);
             let full = f64::from(performance.acceleration).max(0.8);
-            controls.throttle = (effort * fade / (full * 1.6)).clamp(0.0, 1.0) as f32;
+            controls.throttle = (effort * fade / full).clamp(0.0, 1.0) as f32;
         } else {
             controls.throttle = 0.0;
             // The brakes answer the square of the pedal.

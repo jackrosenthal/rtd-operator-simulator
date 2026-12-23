@@ -66,7 +66,7 @@ peak_torque = 700.0
 battery_kwh = 292.0
 
 [performance]
-# assumed: typical transit figures; the Altoona reports could not be downloaded.
+# assumed
 top_speed = 17.9
 acceleration = 1.0
 # inferred: FMVSS 121 stop from 60 mph in 280 ft is 4.2 m/s2.

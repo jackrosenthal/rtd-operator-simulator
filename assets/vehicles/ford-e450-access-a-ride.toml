@@ -65,7 +65,7 @@ final_drive = 4.56
 [performance]
 # assumed
 top_speed = 31.0
-acceleration = 2.0
+acceleration = 1.7
 service_brake = 4.5
 emergency_brake = 6.5
 turning_radius = 8.2
