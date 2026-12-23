@@ -1,0 +1,623 @@
+# Where each graphic sits on each vehicle.
+#
+# Views are flat elevations, as seen by a person who faces that side:
+#
+#   street   left side: s runs to the viewer's right
+#   curb     right side: s runs to the viewer's left
+#   front    y runs to the viewer's right
+#   rear     y runs to the viewer's left
+#   roof     from above
+#   interior one surface inside, named by `surface`
+#
+# s is the distance back from the front bumper, y the distance left of the
+# centerline, and z the height above the ground.  All lengths are in meters.
+#
+# [[body]]: measured openings and fixtures, as [min, min, max, max]
+# rectangles in (s, z) or (y, z).  They align the artwork with a model, whose
+# geometry wins when the two differ: move a graphic with the feature beneath.
+#
+#   glass, door, grille, sign, lamp, wheel (center s, z, radius), frame (ad
+#   frame), bumper
+#
+# [[group]]: graphics that several liveries share.  [[livery]]: one paint
+# scheme on one kind of vehicle.
+#
+#   id        scheme, as in assets/service/liveries.toml
+#   vehicle   vehicle id, as in assets/vehicles
+#   fleet     fleet numbers that wear the scheme, e.g., ["6222-6228"]
+#   default   the scheme for the vehicle's numbers that no other entry lists
+#   retired   a historical livery, not on the road today
+#   base      color of every painted panel
+#   groups    ids of [[group]] entries to add
+#
+# [[livery.paint]] and [[group.paint]]: flat color.  `region` is a polygon of
+# points in the view; without `region`, the whole view.  Paint covers body
+# panels only, unless `glass` says otherwise.
+#
+# [[livery.graphic]] and [[group.graphic]]: one placed graphic.
+#
+#   file      SVG in assets/liveries, drawn as the viewer sees the graphic
+#   text      instead of `file`: a string set from `glyphs`, a directory with
+#             one SVG per character.  {number} is the fleet number, {suffix}
+#             the contractor's garage letter, {last2} the last two digits, and
+#             {plate} the license plate from assets/service/fleet_plates.toml.
+#             Files are named by lower case character, hash, or hyphen.  Scale
+#             every file to `height`, and set the files edge to edge, plus
+#             `spacing`.
+#   ad        instead of `file`: an [ads] slot; pick any of the slot's files
+#   color     fills the artwork's shape with one color; glyphs in
+#             lettering/ and plate/ are black and always need a color
+#   anchor    center of the graphic
+#   size      width and height before rotation; stretches the file to fit
+#   rotation  degrees counterclockwise, as the viewer sees
+#   mirror    flips the file left to right
+#   layer     higher layers cover lower ones; ties go in file order
+#   glass     skip (default): stops at windows
+#             film: crosses windows as perforated film, which looks solid from
+#             outside and nearly clear from inside
+#             only: film on the windows alone
+#   wraps     where the graphic continues: "rear-corner", "front-corner", or
+#             "roof-edge".  Points past the end of a view belong on the next
+#             panel around the corner.
+#   fleet     limits the graphic to these fleet numbers
+#   uncertainty  of the anchor and edges, in meters
+#   confidence   confirmed: read from a photo of this vehicle; inferred: from
+#                a similar vehicle or a partial view; assumed: a guess
+#   evidence     bus and photo date
+
+# Ads are invented.  Sizes are the visible area inside the frame.
+[ads]
+king = { size = [3.66, 0.76], files = ["ads/king-aspen-grocer.svg", "ads/king-prairie-dog-credit-union.svg", "ads/king-front-range-dental.svg"] }
+queen = { size = [2.24, 0.76], files = ["ads/queen-red-rocks-pizza.svg", "ads/queen-columbine-pet-clinic.svg", "ads/queen-mile-high-museum.svg"] }
+tail = { size = [1.83, 0.51], files = ["ads/tail-bluebird-insurance.svg", "ads/tail-cottonwood-college.svg"] }
+
+[[body]]
+vehicle = "gillig-lf40-6000"
+view = "street"
+glass = [[0.58, 1.4, 2.12, 2.45], [2.63, 1.42, 4.07, 2.46], [4.15, 1.42, 5.31, 2.46], [5.4, 1.42, 6.56, 2.46], [6.64, 1.42, 7.5, 2.46], [7.57, 1.42, 8.76, 2.46], [8.82, 1.42, 9.96, 2.46], [10.02, 1.42, 11.18, 2.46]]
+frame = [[4.24, 0.57, 7.95, 1.37]]
+evidence = "6225 and 6226, 2025"
+
+[[body]]
+vehicle = "gillig-lf40-6000"
+view = "curb"
+glass = [[10.26, 1.4, 11.52, 2.43], [8.93, 1.4, 10.23, 2.43], [7.61, 1.4, 8.88, 2.43], [5.7, 1.4, 6.53, 2.43], [4.38, 1.4, 5.63, 2.43], [3.0, 1.4, 4.33, 2.43], [1.45, 1.4, 2.98, 2.43]]
+door = [[6.6, 0.32, 7.53, 2.5], [0.35, 0.32, 1.35, 2.5]]
+frame = [[4.25, 0.56, 6.48, 1.33]]
+evidence = "6226, 2025-05-05"
+
+[[body]]
+vehicle = "gillig-lf40-6000"
+view = "front"
+glass = [[-1.215, 1.22, 1.215, 2.47]]
+sign = [[-0.985, 2.48, 1.015, 2.83]]
+lamp = [[-1.215, 0.68, -0.815, 0.87], [0.815, 0.68, 1.215, 0.87]]
+bumper = [[-1.295, 0.27, 1.295, 0.58]]
+evidence = "6225, 2025-08-11"
+
+[[body]]
+vehicle = "gillig-lf40-6000"
+view = "rear"
+grille = [[-0.775, 2.055, 0.825, 2.56], [0.295, 1.74, 0.915, 1.955], [0.065, 1.335, 0.915, 1.465], [-0.305, 1.335, -0.005, 1.465]]
+sign = [[-0.935, 1.69, -0.315, 2.03]]
+lamp = [[0.045, 1.79, 0.185, 1.93], [-0.135, 1.79, 0.005, 1.93], [0.84, 2.01, 1.02, 2.19], [1.215, 0.72, 1.295, 1.29], [-1.275, 0.72, -1.185, 1.29]]
+frame = [[-1.0, 0.63, 1.04, 1.22]]
+bumper = [[-1.295, 0.3, 1.295, 0.6]]
+evidence = "6226, 2025-05-05"
+
+[[body]]
+vehicle = "gillig-lf40-6000"
+view = "sides"
+wheel = [[2.24, 0.48, 0.48], [9.33, 0.48, 0.48]]
+
+[[group]]
+id = "gillig-40-decals"
+vehicle = "gillig-lf40-6000"
+
+[[group.graphic]]
+view = "front"
+file = "decals/notice-bicycle.svg"
+anchor = [-1.07, 0.99]
+size = [0.29, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025-08-11"
+
+[[group.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [0.948, 0.979]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025-08-11"
+
+[[group.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.955, 0.974]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+
+[[group.graphic]]
+view = "rear"
+file = "decals/yield-to-bus.svg"
+anchor = [0.918, 2.442]
+size = [0.167, 0.495]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[group.graphic]]
+view = "rear"
+file = "decals/danger-right-turn.svg"
+anchor = [0.99, 1.635]
+size = [0.31, 0.11]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[group.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [-0.596, 1.32]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[group.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [-0.603, 1.315]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+
+[[group.graphic]]
+view = "street"
+file = "decals/battery-disconnect.svg"
+anchor = [0.745, 0.637]
+size = [0.19, 0.065]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[group.graphic]]
+view = "street"
+file = "decals/usdot-rtd.svg"
+anchor = [3.335, 1.133]
+size = [0.57, 0.075]
+layer = 30
+fleet = ["6001-6299"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[group.graphic]]
+view = "curb"
+file = "decals/usdot-rtd.svg"
+anchor = [3.185, 1.093]
+size = [0.57, 0.075]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[group.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [1.555, 1.232]
+size = [0.17, 0.155]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[group.graphic]]
+view = "street"
+ad = "king"
+anchor = [6.095, 0.97]
+size = [3.71, 0.8]
+layer = 25
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6225 and 6226, 2025"
+
+[[group.graphic]]
+view = "curb"
+ad = "queen"
+anchor = [5.365, 0.945]
+size = [2.23, 0.77]
+layer = 25
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[group.graphic]]
+view = "rear"
+ad = "tail"
+anchor = [0.025, 0.925]
+size = [1.86, 0.49]
+layer = 25
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[group.graphic]]
+view = "front"
+file = "decals/accessible.svg"
+anchor = [-1.305, 1.14]
+size = [0.12, 0.12]
+layer = 30
+wraps = ["front-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[group.graphic]]
+view = "front"
+file = "decals/ramp.svg"
+anchor = [-1.305, 1.044]
+size = [0.12, 0.052]
+layer = 30
+wraps = ["front-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery]]
+id = "boulder-skip"
+vehicle = "gillig-lf40-6000"
+fleet = ["6222-6228"]
+base = "#0E7BA6"
+groups = ["gillig-40-decals"]
+
+[[livery.graphic]]
+view = "street"
+file = "skip/commuters-street.svg"
+anchor = [6.2, 1.5]
+size = [12.4, 3.0]
+layer = 10
+wraps = ["roof-edge", "front-corner", "rear-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "skip/commuters-curb.svg"
+anchor = [6.2, 1.5]
+size = [12.4, 3.0]
+layer = 10
+wraps = ["roof-edge", "front-corner", "rear-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "curb"
+file = "skip/commuter-film-curb.svg"
+anchor = [6.2, 1.5]
+size = [12.4, 3.0]
+layer = 11
+glass = "only"
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "rear"
+file = "skip/commuters-rear.svg"
+anchor = [0.0, 1.5]
+size = [2.59, 3.0]
+layer = 10
+wraps = ["rear-corner"]
+uncertainty = 0.02
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "street"
+file = "skip/skip-logo.svg"
+anchor = [8.728, 1.498]
+size = [1.636, 1.104]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "skip/skip-logo-film.svg"
+anchor = [8.728, 1.498]
+size = [1.636, 1.104]
+layer = 20
+glass = "only"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "skip/skip-logo.svg"
+anchor = [10.111, 1.734]
+size = [1.912, 1.205]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "curb"
+file = "skip/skip-logo-film.svg"
+anchor = [10.111, 1.734]
+size = [1.912, 1.205]
+layer = 20
+glass = "only"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "rear"
+file = "skip/skip-logo-ends.svg"
+anchor = [0.072, 1.686]
+size = [0.806, 0.549]
+layer = 20
+uncertainty = 0.02
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "front"
+file = "skip/skip-logo-ends.svg"
+anchor = [0.06, 0.993]
+size = [1.29, 0.944]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6223, 2025-03-05; 6225, 2025-08-11"
+
+[[livery.graphic]]
+view = "street"
+file = "skip/along-broadway.svg"
+anchor = [10.133, 1.289]
+size = [1.366, 0.202]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "skip/along-broadway.svg"
+anchor = [10.631, 0.912]
+size = [1.258, 0.186]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "rear"
+file = "skip/along-broadway.svg"
+anchor = [-0.642, 1.493]
+size = [0.685, 0.101]
+layer = 20
+uncertainty = 0.02
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "street"
+file = "skip/sobo-nobo.svg"
+anchor = [6.175, 2.68]
+size = [2.23, 0.28]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "skip/sobo-nobo.svg"
+anchor = [5.19, 2.66]
+size = [2.42, 0.28]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "street"
+file = "skip/rtd-denver-com.svg"
+anchor = [9.94, 2.702]
+size = [1.64, 0.156]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "skip/rtd-denver-com.svg"
+anchor = [9.675, 2.701]
+size = [1.77, 0.168]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "curb"
+text = "#{last2}"
+glyphs = "skip/number"
+anchor = [12.0, 1.665]
+height = 0.62
+spacing = 0.02
+layer = 20
+wraps = ["rear-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6226, 2025-05-05; the digits 3, 4, 5, 7, and 8 are inferred"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F7F5F4"
+anchor = [0.96, 2.675]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F7F5F4"
+anchor = [11.45, 2.655]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F7F5F4"
+anchor = [11.89, 2.695]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F7F5F4"
+anchor = [1.04, 2.64]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-1.055, 1.13]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025-08-11"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F7F5F4"
+anchor = [-0.57, 2.82]
+height = 0.083
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.54, 2.725]
+size = [0.22, 0.13]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/atu-1001.svg"
+anchor = [1.925, 2.72]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6225, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/atu-1001.svg"
+anchor = [1.885, 2.7]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.475, 2.703]
+size = [0.25, 0.115]
+layer = 30
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.paint]]
+view = "front"
+color = "#E9E6DF"
+region = [[-1.295, 1.2], [1.295, 1.2], [1.295, 0.58], [-1.295, 0.58]]
+layer = 22
+fleet = ["6226"]
+evidence = "6226, 2025-05-05"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/logo-red-continuous.svg"
+anchor = [0.045, 0.927]
+size = [0.66, 0.526]
+layer = 23
+fleet = ["6226"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6226, 2025-05-05"
+
+[[livery.paint]]
+view = "curb"
+color = "#ECEBE7"
+region = [[6.54, 1.13], [2.9, 1.13], [2.9, 0.28], [6.54, 0.28]]
+layer = 22
+fleet = ["6226"]
+evidence = "6226, 2025-05-05"
+
+[[livery.paint]]
+view = "street"
+color = "#ECEBE7"
+region = [[10.05, 1.17], [12.0, 1.17], [12.0, 0.28], [10.05, 0.28]]
+layer = 22
+fleet = ["6225"]
+evidence = "6225, 2025-08-11"
