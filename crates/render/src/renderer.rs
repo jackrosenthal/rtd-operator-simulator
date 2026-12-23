@@ -9,8 +9,8 @@ use crate::draws::{CullView, Draws, ensure, split};
 use crate::frame::{
     DEPTH, FEATURE_AO, FEATURE_FULL, FEATURE_PRECIPITATION_MAP, FEATURE_PROBES,
     FEATURE_RAY_BOUNCES, FEATURE_RAY_LAMPS, FEATURE_RAY_REFLECTIONS, FEATURE_RAY_SUN,
-    FEATURE_REFLECTIONS, FEATURE_RELIEF, FEATURE_TEMPORAL, FEATURE_VOLUMETRICS, FrameUniform, HDR,
-    SPRAYS, Shared, VIEW_STRIDE, ViewUniform, offsets,
+    FEATURE_RAYS_PARTIAL, FEATURE_REFLECTIONS, FEATURE_RELIEF, FEATURE_TEMPORAL,
+    FEATURE_VOLUMETRICS, FrameUniform, HDR, SPRAYS, Shared, VIEW_STRIDE, ViewUniform, offsets,
 };
 use crate::geometry::Geometry;
 use crate::gi::{self, Gi, Grids};
@@ -604,6 +604,10 @@ impl Renderer {
             (FEATURE_PROBES, s.probe_rays > 0),
             (FEATURE_RELIEF, s.surface_relief),
             (FEATURE_RAY_SUN, gpu.caps.rays && s.ray_sun_shadows),
+            (
+                FEATURE_RAYS_PARTIAL,
+                self.rays.as_ref().is_some_and(|r| r.partial),
+            ),
             (FEATURE_RAY_LAMPS, gpu.caps.rays && s.ray_lamp_shadows),
             (FEATURE_RAY_REFLECTIONS, gpu.caps.rays && s.ray_reflections),
             (FEATURE_RAY_BOUNCES, gpu.caps.rays && s.ray_bounces),

@@ -47,6 +47,8 @@ pub(crate) struct Rays {
     built: HashMap<u32, Built>,
     tlas: wgpu::Tlas,
     capacity: u32,
+    /// Whether the last frame left out any mesh in range.
+    pub partial: bool,
     instances: wgpu::Buffer,
     parts: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
@@ -125,6 +127,7 @@ impl Rays {
             tlas: new_tlas(gpu, capacity),
             capacity,
             updates: 0,
+            partial: true,
             instances: gpu.buffer("ray instances", 65536, BufferUsages::STORAGE),
             parts: gpu.buffer("ray parts", 65536, BufferUsages::STORAGE),
             reflect: make("fs_reflect", HDR),
@@ -183,6 +186,7 @@ impl Rays {
         let mut placed = Vec::new();
         let mut fresh = Vec::new();
         let mut built = 0;
+        self.partial = false;
         let mut held = 0;
         for (_, size, i, slot, mesh) in near {
             let id = slot.inst.mesh.0;
@@ -210,6 +214,7 @@ impl Rays {
             let count = triangles(l);
             if !matches!(kept, Some((true, _))) {
                 if held + count > HELD {
+                    self.partial = true;
                     continue;
                 }
                 held += count;
@@ -219,10 +224,12 @@ impl Rays {
             if end.map(u64::from) > Some(reach / 4)
                 || u64::from(last) > reach / size_of::<Vertex>() as u64
             {
+                self.partial = true;
                 continue;
             }
             if self.built.get(&id).is_none_or(|b| b.first_index != first) {
                 if built > 0 && built + count > BUILD_BUDGET {
+                    self.partial = true;
                     continue;
                 }
                 built += count;

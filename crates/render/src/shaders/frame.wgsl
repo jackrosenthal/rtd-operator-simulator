@@ -146,6 +146,8 @@ const FEATURE_RAY_LAMPS = 256u;
 const FEATURE_RAY_REFLECTIONS = 512u;
 const FEATURE_RAY_BOUNCES = 1024u;
 const FEATURE_FULL = 2048u;
+// Rays miss some meshes, e.g., while tiles load.
+const FEATURE_RAYS_PARTIAL = 4096u;
 
 const MODEL_STANDARD = 0u;
 const MODEL_CAR_PAINT = 1u;
@@ -296,7 +298,8 @@ fn open_ring(c: vec3f, radius: f32, count: i32, noise: f32) -> f32 {
     let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
     var open = 0.0;
     for (var i = 0; i < count; i++) {
-        let a = f32(i) * 2.39996 + noise * TAU;
+        // A short sweep for each sample leaves less grain than a whole turn.
+        let a = f32(i) * 2.39996 + noise * TAU / f32(count);
         let o = vec2f(cos(a), sin(a)) * radius * sqrt((f32(i) + 0.5) / f32(count)) * per_meter;
         let q = clamp(c.xy + o, vec2f(0.01), vec2f(0.99));
         let top = (textureSampleLevel(precipitation_map, point_sampler, q, 0) - c.z) * frame.precipitation_depth;

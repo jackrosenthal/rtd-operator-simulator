@@ -165,13 +165,13 @@ fn fs(in: Screen) -> @location(0) vec4f {
         var facing = dot(s.normal, frame.key_dir);
         if s.model == MODEL_FOLIAGE || s.model == MODEL_SKIN || s.model == MODEL_HAIR { facing = 1.0; }
         if facing > 0.0 && max(key.r, key.b) > 1e-5 {
-            var seen = 0.0;
-            if view.kind == 0u && (frame.features & FEATURE_RAY_SUN) != 0u {
-                seen = cloud_light_at(s.main) * textureLoad(ray_shadow_map, pixel, 0).r;
-            } else {
+            var seen = 1.0;
+            let traced = view.kind == 0u && (frame.features & FEATURE_RAY_SUN) != 0u;
+            if traced { seen = cloud_light_at(s.main) * textureLoad(ray_shadow_map, pixel, 0).r; }
+            if !traced || seen > 0.0 && (frame.features & FEATURE_RAYS_PARTIAL) != 0u {
                 // The far side of a sheet glows, and is not in the sheet's shadow.
                 let lit_side = select(s.normal, -s.normal, sheet && dot(s.normal, frame.key_dir) < 0.0);
-                seen = sun_visibility(s.main, lit_side, noise);
+                seen = min(seen, sun_visibility(s.main, lit_side, noise));
             }
             if (frame.features & (FEATURE_RAY_SUN | FEATURE_FULL)) == FEATURE_FULL && seen > 0.0 && view.kind == 0u && !sheet && length(p) < 60.0 {
                 seen *= contact(p, s.normal, noise);
