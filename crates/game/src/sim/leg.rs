@@ -6,6 +6,7 @@ use glam::{DVec2, DVec3};
 use rtd_core::network::{Network, PatternIx, Shape};
 use rtd_core::world::{RailGraph, RoadGraph};
 use rtd_schedule::Schedule;
+use rtd_schedule::directions::{Routing, WrittenTurn};
 use rtd_world::{Driver, RailPath, RoadPath, World};
 
 use rtd_ops::input::Track as Kind;
@@ -179,17 +180,32 @@ fn road_path(roads: Option<&RoadGraph>, shape: &Shape) -> RoadPath {
 }
 
 /// A drive over the streets, or `None` where no route exists.  Arrives in the
-/// direction of `facing` where possible.
+/// direction of `facing` where possible.  Of the written `routings`, takes the
+/// fastest which is not a long way around.
 pub fn between(
     world: &World,
     from: DVec3,
     heading: Option<f64>,
     to: DVec3,
     facing: Option<f64>,
+    routings: &[&Routing],
 ) -> Option<Line> {
     let route = [(heading, facing), (heading, None), (None, None)]
         .into_iter()
         .find_map(|(h, f)| world.route_between(from, h, to, f, Driver::Bus))?;
+    let most = 1.4 * route.time + 60.0;
+    let written = routings
+        .iter()
+        .filter_map(|r| {
+            let via: Vec<_> = r.turns.iter().filter_map(|t| via(world, t)).collect();
+            if via.is_empty() {
+                return None;
+            }
+            world.route_via((from, heading), &via, (to, facing), Driver::Bus)
+        })
+        .filter(|r| r.time < most)
+        .min_by(|a, b| a.time.total_cmp(&b.time));
+    let route = written.unwrap_or(route);
     let path = world.route_path(&route, Driver::Bus);
     let path = match heading {
         Some(h) => join(&world.roads, path, from, h),
@@ -197,6 +213,20 @@ pub fn between(
     };
     (path.points.len() > 1 && path.length() > 5.0)
         .then(|| Line::Road(Course::new(Some(&world.roads), path)))
+}
+
+/// The approach to a written turn.  A point in the intersection could lie on
+/// the street beyond.
+fn via(world: &World, turn: &WrittenTurn) -> Option<(DVec3, f64)> {
+    let (p, heading) = turn.place().zip(turn.heading())?;
+    let place = |n: &rtd_core::world::RoadNode| DVec3::from(n.pos.map(f64::from));
+    let away = |n: &DVec3| n.truncate().distance_squared(p);
+    let node = world.roads.nodes.iter().map(place);
+    let node = node.min_by(|a, b| away(a).total_cmp(&away(b)))?;
+    (away(&node) < 40.0 * 40.0).then_some((
+        (p - DVec2::from_angle(heading) * 18.0).extend(node.z),
+        heading,
+    ))
 }
 
 /// Leads from a place beside a path onto the path.

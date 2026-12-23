@@ -13,12 +13,14 @@ pub mod leg;
 pub mod pilot;
 pub mod street;
 pub mod surface;
+pub mod turns;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
 use self::cost::{Costs, Part};
+use self::turns::Step;
 
 use anyhow::{Context, Result};
 use glam::{DQuat, DVec2, DVec3};
@@ -45,6 +47,7 @@ use rtd_passengers::{EventKind, Motion, VehicleId, VehicleInput};
 use rtd_physics::collision::{Collider, Obstacles, Segment};
 use rtd_physics::{Bus, Comfort, DT, RoadCondition, Train};
 use rtd_schedule::curated::Side;
+use rtd_schedule::directions::{Restroom, Routing, RoutingKind, WrittenTurn};
 use rtd_schedule::{Day, Schedule, VehicleIx};
 use rtd_world::surface::Ground;
 use rtd_world::{Focus, ObstacleKind, TileEvent, Turn, World};
@@ -177,6 +180,8 @@ pub struct Sim {
     pub controls: Controls,
     pub engine_on: bool,
     pub leg: Leg,
+    /// Every turn of the leg, in order.
+    pub turns: Vec<Step>,
     /// Front of the vehicle along the leg.
     pub dist: f64,
     /// Meters left of the leg.
@@ -353,6 +358,7 @@ impl Sim {
                 kind: LegKind::Trip(trip),
                 line,
             },
+            turns: Vec::new(),
             dist,
             aside: 0.0,
             ops,
@@ -386,6 +392,7 @@ impl Sim {
             heard: Vec::new(),
             left: Vec::new(),
         };
+        sim.brief();
         if sim.job.stop > 0 {
             sim.appear(dist);
         } else {
@@ -519,6 +526,11 @@ impl Sim {
         let front = self.player.lead().position;
         let ahead = self.player.lead().orientation * DVec3::X;
         let heading = Some(ahead.y.atan2(ahead.x));
+        let out = match kind {
+            LegKind::PullOut => self.routings(&self.schedule, RoutingKind::PullOut),
+            _ => Vec::new(),
+        };
+        let home = self.routings(&self.schedule, RoutingKind::PullIn);
         let line = match kind {
             LegKind::Trip(t) => Some(leg::trip(
                 &self.schedule,
@@ -534,18 +546,18 @@ impl Sim {
                 let (to, facing) = self.first_place(t);
                 self.world
                     .as_ref()
-                    .and_then(|w| leg::between(w, front, heading, to, Some(facing)))
+                    .and_then(|w| leg::between(w, front, heading, to, Some(facing), &out))
             }
             LegKind::PullIn => self.garage().and_then(|to| {
                 self.world
                     .as_ref()
-                    .and_then(|w| leg::between(w, front, heading, to, None))
+                    .and_then(|w| leg::between(w, front, heading, to, None, &home))
             }),
         };
         self.end_riding();
         match (line, kind) {
             (Some(line), _) => {
-                self.leg = Leg { kind, line };
+                self.set_leg(kind, line);
                 if self.rail() {
                     // The next trip leaves from the other end of the train.
                     if let LegKind::Trip(t) = kind {
@@ -562,14 +574,81 @@ impl Sim {
                 } else {
                     0
                 };
-                self.leg = Leg {
-                    kind: LegKind::Trip(t),
-                    line: leg::trip(&self.schedule, self.world.as_ref(), self.pattern_of(t)),
-                };
+                let line = leg::trip(&self.schedule, self.world.as_ref(), self.pattern_of(t));
+                self.set_leg(LegKind::Trip(t), line);
                 self.appear(self.first_stop(t));
             }
             // Without a route, the pull-in ends where the trip did.
             (None, _) => self.leg.kind = kind,
+        }
+    }
+
+    fn set_leg(&mut self, kind: LegKind, line: Line) {
+        self.leg = Leg { kind, line };
+        self.brief();
+    }
+
+    /// The written ways between the garage and the shift's first or last stop.
+    fn routings<'a>(&self, schedule: &'a Schedule, kind: RoutingKind) -> Vec<&'a Routing> {
+        let trip = match kind {
+            RoutingKind::PullOut => 0,
+            RoutingKind::PullIn => self.ops.trip_count() - 1,
+        };
+        let route = &self.ops.trip_plan(trip).route;
+        let garage = self.garage_id().unwrap_or_default();
+        let directions = &schedule.curated.directions;
+        directions.routings(garage, kind, route)
+    }
+
+    /// Where the operator may take a break before `trip`.
+    pub fn restroom(&self, trip: usize) -> Option<&Restroom> {
+        let plan = self.ops.trip_plan(trip);
+        let directions = &self.schedule.curated.directions;
+        directions.restroom(&plan.route, &plan.stops.first()?.name)
+    }
+
+    /// Reads the written directions and notices for the leg.
+    fn brief(&mut self) {
+        let schedule = self.schedule.clone();
+        let directions = &schedule.curated.directions;
+        let trip = match self.leg.kind {
+            LegKind::Trip(t) => Some(t),
+            LegKind::PullOut | LegKind::Deadhead(_) | LegKind::PullIn => None,
+        };
+        let written: Vec<&[WrittenTurn]> = match (trip, self.leg.kind) {
+            (Some(t), _) => {
+                let patterns = directions.patterns(&self.ops.trip_plan(t).route);
+                patterns.iter().map(|p| &p.turns[..]).collect()
+            }
+            (None, LegKind::PullOut) => {
+                let r = self.routings(&schedule, RoutingKind::PullOut);
+                r.iter().map(|r| &r.turns[..]).collect()
+            }
+            (None, LegKind::PullIn) => {
+                let r = self.routings(&schedule, RoutingKind::PullIn);
+                r.iter().map(|r| &r.turns[..]).collect()
+            }
+            _ => Vec::new(),
+        };
+        let Line::Road(course) = &mut self.leg.line else {
+            self.turns.clear();
+            return;
+        };
+        let roads = self.world.as_ref().map(|w| &*w.roads);
+        self.turns = turns::along(course, roads, written.into_iter());
+        for n in directions.notices.iter().filter(|n| n.kind == "railroad") {
+            if let Some([at, _]) = n.span() {
+                course.stop_before(at);
+            }
+        }
+        let Some(t) = trip else { return };
+        for n in directions.notices(&self.ops.trip_plan(t).route) {
+            if let (Some(mph), Some(ends)) = (n.limit_mph, n.span()) {
+                let [a, b] = ends.map(|p| course.path.project(p, 0.0..course.length()));
+                if a.1.abs().max(b.1.abs()) < 40.0 {
+                    course.restrict(a.0.min(b.0), a.0.max(b.0), mph * 0.447_04);
+                }
+            }
         }
     }
 
@@ -594,14 +673,12 @@ impl Sim {
         match self.ops.phase() {
             Phase::Report | Phase::PreTrip | Phase::PullOut if !self.rail() => {
                 let (to, facing) = self.first_place(0);
+                let out = self.routings(&self.schedule, RoutingKind::PullOut);
                 let line = garage
                     .zip(self.world.as_ref())
-                    .and_then(|(g, w)| leg::between(w, g, None, to, Some(facing)));
+                    .and_then(|(g, w)| leg::between(w, g, None, to, Some(facing), &out));
                 if let Some(line) = line {
-                    self.leg = Leg {
-                        kind: LegKind::PullOut,
-                        line,
-                    };
+                    self.set_leg(LegKind::PullOut, line);
                     self.appear(f64::from(self.spec.length) + 1.0);
                     return;
                 }
@@ -615,10 +692,9 @@ impl Sim {
             _ => {
                 let Some(trip) = self.trip() else { return };
                 if self.leg.kind != LegKind::Trip(trip) {
-                    self.leg = Leg {
-                        kind: LegKind::Trip(trip),
-                        line: leg::trip(&self.schedule, self.world.as_ref(), self.pattern_of(trip)),
-                    };
+                    let line =
+                        leg::trip(&self.schedule, self.world.as_ref(), self.pattern_of(trip));
+                    self.set_leg(LegKind::Trip(trip), line);
                 }
                 self.appear(self.first_stop(trip));
             }
@@ -1422,7 +1498,7 @@ impl Sim {
                     warning_active: self
                         .street
                         .as_ref()
-                        .is_some_and(|s| s.crossing_active(course.at(c.dist).0)),
+                        .is_some_and(|s| s.crossing_active(course.at(c.end).0)),
                     stop_exempt: c.exempt,
                     gated: c.gated,
                     quiet_zone: false,

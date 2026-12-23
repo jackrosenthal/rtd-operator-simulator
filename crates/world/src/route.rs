@@ -38,6 +38,26 @@ pub struct Route {
     pub length: f64,
 }
 
+impl Route {
+    /// Goes on with a route which starts where this one ends.
+    fn join(mut self, next: Route) -> Option<Self> {
+        if self.edges.last() != next.edges.first() {
+            return None;
+        }
+        self.edges.extend(&next.edges[1..]);
+        self.to = next.to;
+        self.time += next.time;
+        self.length += next.length;
+        Some(self)
+    }
+
+    fn doubles(&self) -> bool {
+        let mut edges: Vec<_> = self.edges.iter().map(|e| e.0).collect();
+        edges.sort_unstable();
+        edges.windows(2).any(|w| w[0] == w[1])
+    }
+}
+
 /// Cost of using a road class, as a multiple of the travel time.  `None` bars
 /// the driver.
 fn preference(driver: Driver, class: RoadClass) -> Option<f64> {
@@ -314,6 +334,37 @@ impl World {
             time,
             length,
         })
+    }
+
+    /// Like [`World::route_between`], through places in order, each passed in
+    /// the direction given.  Leaves out places which would take the route over
+    /// a street twice.
+    pub fn route_via(
+        &self,
+        (from, heading): (DVec3, Option<f64>),
+        via: &[(DVec3, f64)],
+        (to, facing): (DVec3, Option<f64>),
+        driver: Driver,
+    ) -> Option<Route> {
+        let mut ways: Vec<((DVec3, Option<f64>), Route)> = Vec::new();
+        let onward = |ways: &[((DVec3, Option<f64>), Route)], to: DVec3, facing| {
+            let Some(((p, h), way)) = ways.last() else {
+                return self.route_between(from, heading, to, facing, driver);
+            };
+            let next = self.route_between(*p, *h, to, facing, driver)?;
+            way.clone().join(next).filter(|w| !w.doubles())
+        };
+        for &(p, h) in via {
+            if let Some(way) = onward(&ways, p, Some(h)) {
+                ways.push(((p, Some(h)), way));
+            }
+        }
+        loop {
+            let way = onward(&ways, to, facing);
+            if way.is_some() || ways.pop().is_none() {
+                return way;
+            }
+        }
     }
 
     /// The line to drive along a route, in the rightmost lane the driver may

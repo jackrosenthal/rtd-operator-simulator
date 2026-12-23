@@ -7,6 +7,7 @@ use rtd_ops::fares::FareState;
 use rtd_ops::input::{Action, Sign};
 use rtd_ops::output::{NoticeKind, Phase, Status};
 use rtd_passengers::{Fullness, Listener, Manner, OperatorAction, Question, RiderId, Tone};
+use rtd_schedule::directions::Way;
 
 use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
 use crate::config::Config;
@@ -244,9 +245,33 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
                         );
                     }
                 });
+                if let Some(text) = turn(sim, units) {
+                    ui.label(RichText::new(text).size(15.0).color(TEXT));
+                }
             });
         });
     });
+}
+
+/// The next turn, from half a mile before.
+fn turn(sim: &Sim, units: crate::config::Units) -> Option<String> {
+    let step = sim.turns.iter().find(|s| s.dist > sim.dist)?;
+    let left = step.dist - sim.dist;
+    if left > 800.0 {
+        return None;
+    }
+    let way = match step.way {
+        Way::Left => "turn left",
+        Way::Right => "turn right",
+        Way::Straight => "go straight",
+        Way::BearLeft => "bear left",
+        Way::BearRight => "bear right",
+    };
+    let onto = match step.onto.as_str() {
+        "" => String::new(),
+        street => format!(": {street}"),
+    };
+    Some(format!("In {}, {way}{onto}", units.distance(left)))
 }
 
 fn key(b: &Bindings, c: Command) -> String {
@@ -300,8 +325,12 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
             let start = f64::from(sim.ops.trip_plan(trip).start().0);
             let left = start - sim.time;
             if left > 150.0 {
+                let restroom = sim.restroom(trip).map_or(String::new(), |r| {
+                    let hours = r.hours.as_ref().map_or(String::new(), |h| format!(", {h}"));
+                    format!("  Restroom: {}{hours}.", r.name)
+                });
                 format!(
-                    "Layover until {}.  Press {} to skip ahead.",
+                    "Layover until {}.{restroom}  Press {} to skip ahead.",
                     clock(start),
                     k(Command::Skip)
                 )
@@ -582,13 +611,18 @@ pub fn terminal(
                     ui.add_space(8.0);
                     ui.horizontal_wrapped(|ui| {
                         ui.label(theme::muted("Sign"));
-                        if let Some(t) = &status.trip
-                            && ui.button("Next trip").clicked()
-                        {
-                            act = Some(Action::SetSign(Sign::Trip {
-                                route: t.route.clone(),
-                                headsign: t.headsign.clone(),
-                            }));
+                        if let Some(t) = &status.trip {
+                            let mut button = ui.button("Next trip");
+                            let directions = &sim.schedule.curated.directions;
+                            if let Some(s) = directions.sign_code(&t.route, &t.headsign) {
+                                button = button.on_hover_text(format!("DEST A {}", s.code));
+                            }
+                            if button.clicked() {
+                                act = Some(Action::SetSign(Sign::Trip {
+                                    route: t.route.clone(),
+                                    headsign: t.headsign.clone(),
+                                }));
+                            }
                         }
                         for (label, sign) in [
                             ("Garage", Sign::Garage),

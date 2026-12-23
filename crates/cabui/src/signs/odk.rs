@@ -68,6 +68,7 @@ pub struct Odk {
     /// The sign, page by page.
     preview: Vec<SignPage>,
     route: String,
+    route_codes: Vec<String>,
     age: f32,
     ambient: f32,
     painter: Painter,
@@ -81,6 +82,7 @@ impl Default for Odk {
             state: State::Preview,
             preview: Vec::new(),
             route: String::new(),
+            route_codes: Vec::new(),
             age: 0.0,
             ambient: 1.0,
             painter: Painter::default(),
@@ -109,7 +111,8 @@ impl Odk {
     fn enter(&mut self, key: SoftKey, text: String) {
         let bad = |what: &str| State::Notice(format!("{what} {text} not found"), NOTICE_SECONDS);
         let code = (!text.is_empty()).then(|| text.clone());
-        let known = code.as_deref().is_none_or(|c| code_text(c).is_some());
+        let of_route = key == SoftKey::DestA && self.route_codes.contains(&text);
+        let known = of_route || code.as_deref().is_none_or(|c| code_text(c).is_some());
         self.state = match key {
             SoftKey::Menu => State::Preview,
             SoftKey::Run => State::Loading(LOAD_SECONDS, Event::SignRun(text)),
@@ -166,6 +169,7 @@ impl Device for Odk {
         }
         preview.extend(public_message(sign.message).map(SignPage::text));
         self.preview = preview;
+        self.route_codes.clone_from(&sign.route_codes);
         self.route = sign
             .trip
             .as_ref()

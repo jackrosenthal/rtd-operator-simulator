@@ -19,6 +19,7 @@ pub mod calendar;
 mod calls;
 pub mod curated;
 mod day;
+pub mod directions;
 mod fleet;
 mod motion;
 mod observed;

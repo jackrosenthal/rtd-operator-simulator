@@ -8,6 +8,7 @@ use rtd_core::{assets, geo};
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
+use crate::directions::Directions;
 use crate::observed::Observed;
 use crate::punctuality::Punctuality;
 use crate::seeded;
@@ -143,6 +144,7 @@ pub struct Curated {
     pub(crate) rosters: FxHashMap<(GarageIx, SpecIx), Vec<u32>>,
     /// Rail cars which never enter service.
     pub(crate) idle_cars: Vec<u32>,
+    pub directions: Directions,
     pub(crate) observed: Observed,
     pub(crate) punctuality: Punctuality,
 }
@@ -346,6 +348,7 @@ impl Curated {
             observed.read_trains(assets::load("service/train_lengths.toml")?);
         }
         out.observed = observed;
+        out.directions = Directions::load()?;
         if assets::exists("service/punctuality.toml") {
             out.punctuality = Punctuality::new(assets::load("service/punctuality.toml")?);
         }

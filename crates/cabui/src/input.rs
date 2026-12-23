@@ -185,6 +185,8 @@ pub struct SignInput {
     pub trip: Option<(String, String)>,
     /// Codes from `Event::SignOverride`, which replace the trip.
     pub codes: [Option<String>; 2],
+    /// Codes of the block's routes, which Dest A accepts too.
+    pub route_codes: Vec<String>,
     /// Number from `Event::PublicMessage`, and zero for no message.
     pub message: u8,
     /// Block or train number in the windshield.

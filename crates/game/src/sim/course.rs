@@ -1,6 +1,6 @@
 //! The line to drive on one leg of the work, with how fast the line allows.
 
-use glam::DVec3;
+use glam::{DVec2, DVec3};
 use rtd_core::world::{Control, RoadClass, RoadEdge, RoadGraph};
 use rtd_world::{ControlPoint, RoadPath, Turn};
 
@@ -21,7 +21,7 @@ const SIGNALED: f64 = 45.0;
 #[derive(Clone, Copy, Debug)]
 pub struct RailCrossing {
     pub node: u32,
-    /// The nearest track.
+    /// The nearest track, or the intersection before which buses must stop.
     pub dist: f64,
     /// The farthest track.
     pub end: f64,
@@ -168,6 +168,36 @@ impl Course {
 
     pub fn length(&self) -> f64 {
         self.path.length()
+    }
+
+    /// Lowers the limit between two places.
+    pub fn restrict(&mut self, from: f64, to: f64, limit: f32) {
+        let n = self.limits.len();
+        let i = |s: f64| ((s.max(0.0) / STEP) as usize).min(n);
+        for l in &mut self.limits[i(from)..i(to)] {
+            *l = Some(l.map_or(limit, |l| l.min(limit)));
+        }
+    }
+
+    /// Makes buses stop for the tracks before the intersection at `place`.
+    pub fn stop_before(&mut self, place: DVec2) {
+        let (dist, left) = self.path.project(place, 0.0..self.length());
+        let Some(c) = self
+            .path
+            .controls
+            .iter()
+            .find(|c| left.abs() < 30.0 && c.dist - 20.0 < dist && dist < c.exit + 20.0)
+        else {
+            return;
+        };
+        if let Some(r) = self
+            .crossings
+            .iter_mut()
+            .find(|r| r.dist > c.dist && r.dist < c.exit + 80.0)
+        {
+            r.dist = c.dist;
+            r.exempt = false;
+        }
     }
 
     /// Whether the place is inside a bus station, where 5 mph is the limit.

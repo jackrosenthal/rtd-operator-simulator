@@ -10,6 +10,7 @@ use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::input::{Action, RailAspect, Sign};
 use rtd_ops::output::{Phase, Status};
 use rtd_passengers::{EventKind, FareMedia, FareProduct};
+use rtd_schedule::directions::Way;
 
 use crate::sim::{PLAYER, Player, Sim};
 
@@ -117,6 +118,21 @@ const SIGN_CODES: [(&str, Sign); 7] = [
     ("098D", Sign::Garage),
 ];
 
+fn maneuver(sim: &Sim) -> Option<ui::Maneuver> {
+    let step = sim.turns.iter().find(|s| s.dist > sim.dist)?;
+    Some(ui::Maneuver {
+        turn: match step.way {
+            Way::Left => ui::Turn::Left,
+            Way::Right => ui::Turn::Right,
+            Way::Straight => ui::Turn::Straight,
+            Way::BearLeft => ui::Turn::KeepLeft,
+            Way::BearRight => ui::Turn::KeepRight,
+        },
+        distance: step.dist - sim.dist,
+        onto: Some(step.onto.clone()).filter(|s| !s.is_empty()),
+    })
+}
+
 fn sign_code(sign: &Sign, garage: Option<&str>) -> Option<&'static str> {
     match (sign, garage) {
         (Sign::Garage, Some("east-metro")) => Some("098C"),
@@ -124,6 +140,28 @@ fn sign_code(sign: &Sign, garage: Option<&str>) -> Option<&'static str> {
         (Sign::Garage, Some("commerce-city")) => Some("098D"),
         _ => SIGN_CODES.iter().find(|(_, s)| s == sign).map(|c| c.0),
     }
+}
+
+/// The sign of one of the block's routes.
+fn route_sign(sim: &Sim, code: &str) -> Option<Sign> {
+    let directions = &sim.schedule.curated.directions;
+    let trips = || (sim.trip().unwrap_or(0)..sim.ops.trip_count()).map(|t| sim.ops.trip_plan(t));
+    let planned = trips()
+        .find(|t| {
+            let sign = directions.sign_code(&t.route, &t.headsign);
+            sign.is_some_and(|s| s.code == code)
+        })
+        .map(|t| (&t.route, &t.headsign));
+    let (route, headsign) = planned.or_else(|| {
+        trips().find_map(|t| {
+            let sign = directions.signs(&t.route).iter().find(|s| s.code == code)?;
+            Some((&t.route, &sign.text))
+        })
+    })?;
+    Some(Sign::Trip {
+        route: route.clone(),
+        headsign: headsign.clone(),
+    })
 }
 
 impl Devices {
@@ -147,6 +185,11 @@ impl Devices {
                         .collect(),
                 }
             })
+            .collect();
+        let directions = &sim.schedule.curated.directions;
+        let route_codes = (0..sim.ops.trip_count())
+            .flat_map(|t| directions.signs(&sim.ops.trip_plan(t).route))
+            .map(|s| s.code.clone())
             .collect();
         let status = sim.ops.status();
         let route = sim.ops.trip_plan(0).route.clone();
@@ -178,6 +221,10 @@ impl Devices {
                 trips,
             }],
             assigned_block: Some(0),
+            sign: ui::SignInput {
+                route_codes,
+                ..Default::default()
+            },
             ..DeviceInput::default()
         };
         let mut terminal = ui::Terminal::booted();
@@ -376,7 +423,7 @@ impl Devices {
                 distance: t.next.first().map_or(0.0, |n| n.distance),
                 deviation: Some(t.deviation),
                 off_route: t.off_route,
-                maneuver: None,
+                maneuver: maneuver(sim),
             });
         i.at_stop = i
             .progress
@@ -446,6 +493,12 @@ impl Devices {
             Event::FareboxProgrammed { .. } => sim.act(Action::ProgramFarebox),
             Event::SignOverride { second, code } => {
                 let known = SIGN_CODES.iter().find(|c| Some(c.0) == code.as_deref());
+                let of_route = code.as_deref().filter(|_| !second);
+                if let Some(sign) = of_route.and_then(|c| route_sign(sim, c)) {
+                    self.input.sign.codes[0] = None;
+                    sim.act(Action::SetSign(sign));
+                    return;
+                }
                 self.input.sign.codes[usize::from(second)] = code;
                 if let Some((_, sign)) = known.filter(|_| !second) {
                     // Shows the typed garage, even when the block ends elsewhere.
