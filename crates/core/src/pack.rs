@@ -17,7 +17,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::geo::TileId;
 
 /// Bump on any change to a packed type.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 const MAGIC: &[u8; 4] = b"RTDP";
 
 /// `$RTD_SIM_DATA`, or `rtd-sim` under the XDG data directory.

@@ -1,0 +1,403 @@
+//! Merges building footprints: OpenStreetMap first, then Denver's outlines,
+//! then Microsoft's, with heights from whichever source has one.
+
+use std::path::Path;
+
+use anyhow::Result;
+use glam::DVec2;
+use rayon::prelude::*;
+use rstar::primitives::GeomWithData;
+use rstar::{AABB, RTree, RTreeObject};
+use rtd_core::geo::TileId;
+use rtd_core::world::{AreaKind, BuildingKind, Roof};
+
+use crate::geom;
+use crate::layers;
+use crate::osm::{Osm, Tags};
+use crate::roads::Mask;
+
+const FEET: f64 = 0.3048;
+
+pub struct Footprint {
+    pub outer: Vec<DVec2>,
+    pub holes: Vec<Vec<DVec2>>,
+    pub center: DVec2,
+    pub area: f64,
+    pub height: Option<f64>,
+    pub min_height: f64,
+    pub levels: Option<u8>,
+    pub kind: Option<BuildingKind>,
+    pub roof: Option<Roof>,
+    pub color: Option<[u8; 3]>,
+    pub name: Option<String>,
+}
+
+impl RTreeObject for Footprint {
+    type Envelope = AABB<[f64; 2]>;
+    fn envelope(&self) -> Self::Envelope {
+        let lo = self.outer.iter().copied().reduce(DVec2::min).unwrap();
+        let hi = self.outer.iter().copied().reduce(DVec2::max).unwrap();
+        AABB::from_corners(lo.to_array(), hi.to_array())
+    }
+}
+
+fn footprint(mut outer: Vec<DVec2>, mut holes: Vec<Vec<DVec2>>) -> Option<Footprint> {
+    let tidy = |r: &mut Vec<DVec2>, ccw: bool| {
+        r.dedup_by(|a, b| a.distance(*b) < 0.05);
+        if r.len() > 1 && r[0].distance(r[r.len() - 1]) < 0.05 {
+            r.pop();
+        }
+        if r.len() >= 3 && (geom::signed_area(r) > 0.0) != ccw {
+            r.reverse();
+        }
+    };
+    tidy(&mut outer, true);
+    holes.iter_mut().for_each(|h| tidy(h, false));
+    holes.retain(|h| h.len() >= 3);
+    if outer.len() < 3 {
+        return None;
+    }
+    let area = geom::signed_area(&outer).abs();
+    if area < 4.0 {
+        return None;
+    }
+    Some(Footprint {
+        center: geom::centroid(&outer),
+        area,
+        outer,
+        holes,
+        height: None,
+        min_height: 0.0,
+        levels: None,
+        kind: None,
+        roof: None,
+        color: None,
+        name: None,
+    })
+}
+
+pub fn osm_kind(t: &Tags) -> Option<BuildingKind> {
+    use BuildingKind::*;
+    let b = t.get("building").or_else(|| t.get("building:part"))?;
+    let kind = match b {
+        "house" | "detached" | "semidetached_house" | "terrace" | "bungalow" | "static_caravan"
+        | "cabin" | "farm" | "townhouse" => House,
+        "garage" | "garages" | "carport" | "shed" => Garage,
+        "apartments" | "residential" | "dormitory" => Apartments,
+        "retail" | "supermarket" | "kiosk" | "restaurant" => Retail,
+        "commercial" | "office" => Office,
+        "industrial" | "warehouse" | "manufacture" | "hangar" | "service" | "barn"
+        | "greenhouse" => Industrial,
+        "civic" | "public" | "government" | "museum" | "library" | "fire_station" | "stadium" => {
+            Civic
+        }
+        "school" | "university" | "college" | "kindergarten" => School,
+        "church" | "cathedral" | "chapel" | "temple" | "mosque" | "synagogue" | "religious" => {
+            Church
+        }
+        "hospital" | "clinic" => Hospital,
+        "hotel" => Hotel,
+        "parking" => Parking,
+        "train_station" | "transportation" => Station,
+        "roof" => Shelter,
+        _ => Other,
+    };
+    if kind != Other {
+        return Some(kind);
+    }
+    match (
+        t.get("amenity"),
+        t.get("shop"),
+        t.get("tourism"),
+        t.get("office"),
+    ) {
+        (Some("school" | "university" | "college" | "kindergarten"), ..) => Some(School),
+        (Some("place_of_worship"), ..) => Some(Church),
+        (Some("hospital" | "clinic"), ..) => Some(Hospital),
+        (Some("parking"), ..) => Some(Parking),
+        (
+            Some("townhall" | "library" | "courthouse" | "police" | "fire_station" | "theatre"),
+            ..,
+        ) => Some(Civic),
+        (Some(_), ..) | (_, Some(_), ..) => Some(Retail),
+        (_, _, Some("hotel" | "motel"), _) => Some(Hotel),
+        (_, _, Some("museum"), _) => Some(Civic),
+        (.., Some(_)) => Some(Office),
+        _ => None,
+    }
+}
+
+fn color(t: &Tags) -> Option<[u8; 3]> {
+    let v = t
+        .get("building:colour")
+        .or_else(|| t.get("building:color"))?;
+    if let Some(hex) = v.strip_prefix('#') {
+        let n = u32::from_str_radix(hex, 16).ok()?;
+        return (hex.len() == 6).then_some([(n >> 16) as u8, (n >> 8) as u8, n as u8]);
+    }
+    Some(match v {
+        "white" => [235, 235, 230],
+        "gray" | "grey" => [140, 140, 140],
+        "black" => [40, 40, 42],
+        "brown" => [115, 82, 60],
+        "red" => [150, 60, 48],
+        "beige" | "tan" => [208, 190, 160],
+        "yellow" => [215, 190, 110],
+        "blue" => [70, 95, 135],
+        "green" => [80, 110, 85],
+        _ => return None,
+    })
+}
+
+fn from_osm(osm: &Osm, mask: &Mask) -> Vec<Footprint> {
+    let near = |p: DVec2| mask.contains(&TileId::containing(p));
+    type Tagged<'a> = (Vec<DVec2>, Vec<Vec<DVec2>>, &'a Tags);
+    let mut shapes: Vec<Tagged> = Vec::new();
+    for w in &osm.ways {
+        let building = w.tags.get("building").is_some_and(|v| v != "no");
+        if (building || w.tags.has("building:part")) && w.closed() {
+            let p = osm.points(w);
+            if near(p[0]) {
+                shapes.push((p, vec![], &w.tags));
+            }
+        }
+    }
+    for r in &osm.relations {
+        if r.tags.has("building") || r.tags.has("building:part") {
+            let (outer, inner) = osm.rings(r);
+            for o in outer {
+                if near(o[0]) {
+                    let holes = inner
+                        .iter()
+                        .filter(|h| geom::contains(&o, h[0]))
+                        .cloned()
+                        .collect();
+                    shapes.push((o, holes, &r.tags));
+                }
+            }
+        }
+    }
+    let (mut whole, mut parts) = (Vec::new(), Vec::new());
+    for (outer, holes, t) in shapes {
+        let Some(mut f) = footprint(outer, holes) else {
+            continue;
+        };
+        f.levels = t.num("building:levels").map(|l| l.clamp(1.0, 80.0) as u8);
+        f.height = t
+            .num("height")
+            .or_else(|| t.num("building:height"))
+            .filter(|h| (1.5..400.0).contains(h));
+        f.min_height = t
+            .num("min_height")
+            .or_else(|| t.num("building:min_level").map(|l| l * 3.3))
+            .unwrap_or(0.0);
+        f.kind = osm_kind(t);
+        f.roof = t.get("roof:shape").map(|r| match r {
+            "flat" => Roof::Flat,
+            "gabled" | "half-hipped" | "gambrel" | "saltbox" => Roof::Gabled,
+            "hipped" | "pyramidal" | "mansard" => Roof::Hipped,
+            "dome" | "onion" | "round" => Roof::Dome,
+            _ => Roof::Other,
+        });
+        f.color = color(t);
+        f.name = t.get("name").map(str::to_owned);
+        if t.is("building:part", "no") || !t.has("building:part") {
+            whole.push(f);
+        } else {
+            parts.push(f);
+        }
+    }
+    // Parts replace their outline when they cover most of it.
+    let index = RTree::bulk_load(whole);
+    let mut covered: std::collections::HashMap<[u64; 2], f64> = std::collections::HashMap::new();
+    let key = |f: &Footprint| [f.center.x.to_bits(), f.center.y.to_bits()];
+    let owner = |p: &Footprint| {
+        index
+            .locate_in_envelope_intersecting(geom::around(p.center, 0.01))
+            .filter(|w| w.area > p.area * 0.9 && geom::contains(&w.outer, p.center))
+            .min_by(|a, b| a.area.total_cmp(&b.area))
+    };
+    for p in &parts {
+        if let Some(w) = owner(p) {
+            *covered.entry(key(w)).or_default() += p.area;
+        }
+    }
+    let replaced = |w: &Footprint| covered.get(&key(w)).is_some_and(|a| *a > 0.6 * w.area);
+    let mut out: Vec<Footprint> = Vec::new();
+    for mut p in parts {
+        if let Some(w) = owner(&p)
+            && replaced(w)
+        {
+            p.kind = p.kind.or(w.kind);
+            p.name = p.name.or_else(|| w.name.clone());
+            p.height = p.height.or(w.height);
+            out.push(p);
+        }
+    }
+    out.extend(index.into_iter().filter(|w| !replaced(w)));
+    out
+}
+
+/// Adds footprints absent from `base`, and fills in missing heights.
+fn overlay(base: Vec<Footprint>, extra: Vec<Footprint>) -> Vec<Footprint> {
+    let centers: RTree<GeomWithData<[f64; 2], usize>> = RTree::bulk_load(
+        extra
+            .iter()
+            .enumerate()
+            .map(|(i, f)| GeomWithData::new(f.center.to_array(), i))
+            .collect(),
+    );
+    let mut base = base;
+    base.par_iter_mut().for_each(|b| {
+        if b.height.is_some() {
+            return;
+        }
+        let best = centers
+            .locate_in_envelope(b.envelope())
+            .map(|g| &extra[g.data])
+            .filter(|e| e.height.is_some() && geom::contains(&b.outer, e.center))
+            .max_by(|x, y| x.area.total_cmp(&y.area));
+        if let Some(e) = best {
+            b.height = e.height;
+            b.kind = b.kind.or(e.kind);
+        }
+    });
+    let index = RTree::bulk_load(base);
+    let new: Vec<bool> = extra
+        .par_iter()
+        .map(|e| {
+            !index
+                .locate_in_envelope_intersecting(e.envelope())
+                .any(|b| geom::contains(&b.outer, e.center) || geom::contains(&e.outer, b.center))
+        })
+        .collect();
+    let mut out: Vec<Footprint> = index.into_iter().collect();
+    out.extend(
+        extra
+            .into_iter()
+            .zip(new)
+            .filter(|(_, n)| *n)
+            .map(|(e, _)| e),
+    );
+    out
+}
+
+pub fn merge(
+    osm: &Osm,
+    sources: &Path,
+    mask: &Mask,
+    on_road: impl Fn(DVec2) -> bool + Sync,
+) -> Result<Vec<Footprint>> {
+    let near = |p: DVec2| mask.contains(&TileId::containing(p));
+    let (base, (denver, ms)) = rayon::join(
+        || from_osm(osm, mask),
+        || {
+            rayon::join(
+                || layers::read(sources, "denver-buildings"),
+                || layers::ms_buildings(sources, near),
+            )
+        },
+    );
+    let denver: Vec<Footprint> = denver?
+        .into_par_iter()
+        .filter(|f| near(f.parts[0][0]))
+        .filter_map(|mut f| {
+            let holes = f.parts.split_off(1);
+            let mut b = footprint(f.parts.pop()?, holes)?;
+            b.height = f.num("BLDG_HEIGH").map(|h| h * FEET).filter(|h| *h > 1.5);
+            use BuildingKind::*;
+            b.kind = match f.text("BLDG_TYPE") {
+                "Residential" if b.area > 450.0 => Some(Apartments),
+                "Residential" => Some(House),
+                "Garage/Shed" => Some(Garage),
+                "Industrial" => Some(Industrial),
+                "Public" => Some(Civic),
+                "Medical" => Some(Hospital),
+                "Parking Structure" => Some(Parking),
+                "Foundation/Ruin" => return None,
+                _ => None,
+            };
+            Some(b)
+        })
+        .collect();
+    let ms: Vec<Footprint> = ms?
+        .into_par_iter()
+        .filter_map(|(mut parts, h)| {
+            let holes = parts.split_off(1);
+            let mut b = footprint(parts.pop()?, holes)?;
+            b.height = h;
+            (!on_road(b.center)).then_some(b)
+        })
+        .collect();
+    let counts = (base.len(), denver.len(), ms.len());
+    let all = overlay(overlay(base, denver), ms);
+    tracing::info!(
+        "buildings: {} from OpenStreetMap, {} from Denver, {} from Microsoft, {} merged",
+        counts.0,
+        counts.1,
+        counts.2,
+        all.len()
+    );
+    Ok(all)
+}
+
+/// Kind, height, levels, and roof for a footprint, from its tags and the
+/// surrounding land use.
+pub fn finish(f: &Footprint, zone: Option<AreaKind>) -> (BuildingKind, f64, u8, Roof) {
+    use BuildingKind::*;
+    let r = |salt| geom::hash01(f.center.x as i64, f.center.y as i64, salt);
+    let kind = f.kind.unwrap_or_else(|| match zone {
+        Some(AreaKind::Commercial) if f.height.is_some_and(|h| h > 14.0) => Office,
+        Some(AreaKind::Commercial) => Retail,
+        Some(AreaKind::Industrial | AreaKind::Railway | AreaKind::Airfield) => Industrial,
+        _ if f.area < 65.0 => Garage,
+        _ if f.area < 420.0 && f.height.is_none_or(|h| h < 12.0) => House,
+        Some(AreaKind::Residential) => Apartments,
+        _ if f.area > 4000.0 => Industrial,
+        _ => Retail,
+    });
+    // Mapped as houses, but too big for one.
+    let kind = if kind == House && f.area > 900.0 {
+        Apartments
+    } else {
+        kind
+    };
+    let height = f
+        .height
+        .or_else(|| {
+            f.levels
+                .map(|l| l as f64 * 3.3 + if kind == House { 1.8 } else { 0.8 })
+        })
+        .unwrap_or_else(|| match kind {
+            House if f.area > 160.0 && r(1) < 0.45 => 5.0,
+            House => 5.0 + 2.8 * r(2).round(),
+            Garage => 3.4,
+            Apartments => 8.0 + 3.3 * (r(3) * 2.0).round(),
+            Office => 8.5 + 3.6 * (r(3) * 2.0).round(),
+            Industrial => 8.5,
+            School | Civic | Hospital => 8.0,
+            Church => 10.0,
+            Hotel => 13.0,
+            Parking => 10.0,
+            Shelter => 4.2,
+            _ => 5.5,
+        })
+        .max(f.min_height + 0.5);
+    let levels = f.levels.unwrap_or_else(|| {
+        let story = match kind {
+            House | Apartments | Hotel => 3.0,
+            Industrial | Retail | Church => 4.8,
+            _ => 3.7,
+        };
+        let eaves = if kind == House { height - 1.6 } else { height };
+        (eaves / story).round().clamp(1.0, 90.0) as u8
+    });
+    let roof = f.roof.unwrap_or(match kind {
+        House if f.outer.len() > 14 || r(4) < 0.35 => Roof::Hipped,
+        House | Church => Roof::Gabled,
+        Garage if f.area < 90.0 => Roof::Gabled,
+        Apartments if height < 11.0 && r(4) < 0.5 => Roof::Hipped,
+        _ => Roof::Flat,
+    });
+    (kind, height, levels, roof)
+}

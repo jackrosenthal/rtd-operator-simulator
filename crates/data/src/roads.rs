@@ -1,0 +1,1017 @@
+//! Builds the road graph from OpenStreetMap ways.
+
+use std::collections::{HashMap, HashSet};
+
+use glam::DVec2;
+use rayon::prelude::*;
+use rstar::RTree;
+use rtd_core::geo::TileId;
+use rtd_core::world::*;
+
+use crate::geom::{self, SegIndex};
+use crate::osm::{Osm, Tags, Way};
+
+pub type Mask = HashSet<TileId>;
+
+pub struct Edge {
+    pub attr: RoadEdge,
+    pub pts: Vec<DVec2>,
+    pub z: Vec<f64>,
+    pub way: i64,
+    /// Guide sign text, from `destination` tags.
+    pub destination: Option<String>,
+    pub exit: Option<String>,
+}
+
+pub struct Node {
+    pub osm: u32,
+    pub p: DVec2,
+    pub z: f64,
+    pub control: Control,
+    pub junction: Option<JunctionIx>,
+    pub crosswalk: bool,
+    pub edges: Vec<u32>,
+}
+
+#[derive(Default)]
+pub struct Roads {
+    pub nodes: Vec<Node>,
+    pub edges: Vec<Edge>,
+    pub names: Vec<String>,
+    pub junctions: Vec<Junction>,
+}
+
+impl RoadsExt for RoadClass {
+    fn drivable(self) -> bool {
+        self <= RoadClass::Busway
+    }
+    fn street(self) -> bool {
+        self <= RoadClass::Residential
+    }
+}
+
+pub trait RoadsExt {
+    /// Open to some motor traffic.
+    fn drivable(self) -> bool;
+    /// A public street, not a driveway or an alley.
+    fn street(self) -> bool;
+}
+
+fn yes(v: Option<&str>) -> bool {
+    matches!(v, Some("yes" | "designated" | "permissive"))
+}
+
+pub fn classify(t: &Tags) -> Option<(RoadClass, bool)> {
+    use RoadClass::*;
+    let hw = t.get("highway")?;
+    if t.is("area", "yes") || t.is("indoor", "yes") {
+        return None;
+    }
+    let bus = yes(t.get("bus")) || yes(t.get("psv"));
+    let closed = matches!(t.get("access"), Some("no" | "private"))
+        || matches!(t.get("motor_vehicle"), Some("no" | "private"))
+        || matches!(t.get("motorcar"), Some("no"));
+    let (class, link) = match hw {
+        "motorway" => (Motorway, false),
+        "motorway_link" => (Motorway, true),
+        "trunk" => (Trunk, false),
+        "trunk_link" => (Trunk, true),
+        "primary" => (Primary, false),
+        "primary_link" => (Primary, true),
+        "secondary" => (Secondary, false),
+        "secondary_link" => (Secondary, true),
+        "tertiary" => (Tertiary, false),
+        "tertiary_link" => (Tertiary, true),
+        "unclassified" | "residential" | "living_street" | "road" => (Residential, false),
+        "busway" | "bus_guideway" => (Busway, false),
+        "service" => match t.get("service") {
+            Some("alley") => (Alley, false),
+            Some("parking_aisle" | "drive-through") => (ParkingAisle, false),
+            _ => (Service, false),
+        },
+        "track" => (Service, false),
+        "pedestrian" => (if bus { Busway } else { Pedestrian }, false),
+        "cycleway" => (Cycleway, false),
+        "footway" | "path" | "steps" => (Footway, false),
+        _ => return None,
+    };
+    if bus && closed && class.drivable() && class >= Tertiary {
+        return Some((Busway, link));
+    }
+    Some((class, link))
+}
+
+fn turn_flags(s: &str) -> u8 {
+    s.split(';').fold(0, |f, t| {
+        f | match t.trim() {
+            "left" | "slight_left" | "sharp_left" => TURN_LEFT,
+            "through" | "merge_to_left" | "merge_to_right" => TURN_THROUGH,
+            "right" | "slight_right" | "sharp_right" => TURN_RIGHT,
+            "reverse" => TURN_UTURN,
+            _ => 0,
+        }
+    })
+}
+
+fn side_parking(t: &Tags, side: &str, default: bool) -> Option<f32> {
+    let v = [
+        format!("parking:{side}"),
+        "parking:both".into(),
+        format!("parking:lane:{side}"),
+        "parking:lane:both".into(),
+    ]
+    .iter()
+    .find_map(|k| t.get(k));
+    let angled = [
+        format!("parking:{side}:orientation"),
+        "parking:both:orientation".into(),
+    ]
+    .iter()
+    .find_map(|k| t.get(k));
+    match (v, angled) {
+        (Some("no" | "no_parking" | "no_stopping" | "separate" | "fire_lane"), _) => None,
+        (Some("perpendicular" | "diagonal"), _) => Some(5.0),
+        (Some(_), Some("perpendicular" | "diagonal")) => Some(5.0),
+        (Some(_), _) => Some(2.3),
+        (None, _) => default.then_some(2.1),
+    }
+}
+
+/// Lane kind and width of a bike facility on one side, and whether parking
+/// separates the lane from traffic.
+fn side_bike(t: &Tags, side: &str) -> Option<(f32, bool)> {
+    let v = t
+        .get(&format!("cycleway:{side}"))
+        .or_else(|| t.get("cycleway:both"))
+        .or_else(|| t.get("cycleway"))?;
+    let buffered = t.has(&format!("cycleway:{side}:buffer")) || t.has("cycleway:both:buffer");
+    let w = if buffered { 2.1 } else { 1.5 };
+    match v {
+        "lane" => Some((w, false)),
+        "track" => Some((w, true)),
+        _ => None,
+    }
+}
+
+/// Lanes for one direction, left to right as their drivers see them.
+fn direction_lanes(t: &Tags, n: usize, suffix: &str, width: f32, forward: bool) -> Vec<Lane> {
+    let list = |key: &str| -> Option<Vec<&str>> {
+        t.get(&format!("{key}{suffix}"))
+            .map(|v| v.split('|').collect())
+    };
+    let turns = list("turn:lanes");
+    let n = turns.as_ref().map_or(n, |l| l.len()).clamp(1, 9);
+    let fits = |keys: &[&str]| {
+        let l = keys.iter().find_map(|k| list(k))?;
+        (l.len() == n).then_some(l)
+    };
+    let bus = fits(&["bus:lanes", "psv:lanes"]);
+    let hov = fits(&["hov:lanes"]);
+    let bike = fits(&["bicycle:lanes", "cycleway:lanes"]);
+    let general = fits(&["access:lanes", "vehicle:lanes", "motor_vehicle:lanes"]);
+    let bus_count = ["lanes:bus", "lanes:psv"]
+        .iter()
+        .find_map(|k| t.get(&format!("{k}{suffix}"))?.parse::<usize>().ok())
+        .unwrap_or_else(|| {
+            let side = if forward {
+                "busway:right"
+            } else {
+                "busway:left"
+            };
+            usize::from(t.is(side, "lane") || t.is("busway", "lane") || t.is("busway:both", "lane"))
+        });
+    let all_hov = t.is("hov", "designated");
+    (0..n)
+        .map(|i| {
+            let closed = general.as_ref().is_some_and(|l| l[i] == "no");
+            let kind = if bus.as_ref().is_some_and(|l| l[i] == "designated")
+                || (bus.is_none() && i + bus_count >= n && n > 1)
+            {
+                LaneKind::Bus
+            } else if closed && bike.as_ref().is_some_and(|l| yes(Some(l[i]))) {
+                LaneKind::Bike
+            } else if all_hov || hov.as_ref().is_some_and(|l| l[i] == "designated") {
+                LaneKind::Express
+            } else {
+                LaneKind::Drive
+            };
+            let turns = turns.as_ref().map_or(0, |l| turn_flags(l[i]));
+            Lane {
+                kind,
+                forward,
+                width: match kind {
+                    LaneKind::Bike => 1.5,
+                    LaneKind::Bus => 3.6,
+                    _ if turns & (TURN_LEFT | TURN_RIGHT) != 0 && turns & TURN_THROUGH == 0 => {
+                        width.min(3.2)
+                    }
+                    _ => width,
+                },
+                turns,
+            }
+        })
+        .collect()
+}
+
+pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> {
+    use RoadClass::*;
+    let flat = |kind, forward, width| Lane {
+        kind,
+        forward,
+        width,
+        turns: 0,
+    };
+    if !class.drivable() {
+        let w = t
+            .num("width")
+            .unwrap_or(match class {
+                Cycleway => 3.0,
+                Pedestrian => 6.0,
+                _ => 1.8,
+            })
+            .clamp(1.0, 25.0);
+        return vec![flat(LaneKind::Drive, true, w as f32)];
+    }
+    let width = match class {
+        Motorway => 3.66,
+        Trunk if !link => 3.6,
+        Trunk | Primary | Secondary => 3.4,
+        Tertiary => 3.3,
+        Residential => 3.0,
+        Busway => 3.6,
+        ParkingAisle => 3.2,
+        Service => 3.0,
+        _ => 2.3,
+    };
+    let num = |k: &str| t.get(k).and_then(|v| v.parse::<usize>().ok());
+    let tagged = num("lanes");
+    if oneway {
+        let n = tagged.unwrap_or(match class {
+            Motorway | Trunk | Primary if !link => 2,
+            _ => 1,
+        });
+        let wide = if n == 1 && link { 4.2 } else { width };
+        let mut out = direction_lanes(t, n, "", wide, true);
+        let quiet = class == Residential && !link && !t.is("junction", "roundabout");
+        if class == Motorway || (class == Trunk && t.is("expressway", "yes")) {
+            out.insert(0, flat(LaneKind::Shoulder, true, 1.2));
+            out.push(flat(LaneKind::Shoulder, true, if link { 2.0 } else { 3.0 }));
+        } else if class <= Residential {
+            if let Some(w) = side_parking(t, "left", quiet) {
+                out.insert(0, flat(LaneKind::Parking, true, w));
+            }
+            let bike = side_bike(t, "right");
+            let park = side_parking(t, "right", quiet);
+            push_side(&mut out, bike, park, true);
+            if t.is("cycleway:left", "lane") || t.is("cycleway:left", "track") {
+                out.insert(0, flat(LaneKind::Bike, true, 1.8));
+            }
+        }
+        return out;
+    }
+
+    let both = num("lanes:both_ways")
+        .unwrap_or(usize::from(t.has("turn:lanes:both_ways")))
+        .min(1);
+    let (f, b) = (num("lanes:forward"), num("lanes:backward"));
+    let default = match class {
+        Primary | Trunk => 4,
+        _ => 2,
+    };
+    let total = tagged
+        .unwrap_or(f.unwrap_or(1) + b.unwrap_or(1) + both)
+        .max(1);
+    let total = if tagged.is_none() && f.is_none() && b.is_none() {
+        default
+    } else {
+        total
+    };
+    let (mut nf, mut nb, mut center) = match (f, b) {
+        (Some(f), Some(b)) => (f, b, both),
+        (Some(f), None) => (f, total.saturating_sub(f + both).max(1), both),
+        (None, Some(b)) => (total.saturating_sub(b + both).max(1), b, both),
+        (None, None) => {
+            let rest = total - both.min(total - 1);
+            if rest % 2 == 1 && rest >= 3 && both == 0 {
+                (rest / 2, rest / 2, 1)
+            } else {
+                (rest.div_ceil(2), (rest / 2).max(1), both)
+            }
+        }
+    };
+    nf = nf.clamp(1, 8);
+    nb = nb.clamp(1, 8);
+    center = center.min(1);
+    // A single-lane two-way street still carries both directions.
+    let width = match (tagged, class) {
+        (Some(1), Service | Residential) => 2.2,
+        (None, Service) if t.is("service", "driveway") => 1.8,
+        _ => width,
+    };
+    let mut fwd = direction_lanes(t, nf, ":forward", width, true);
+    let mut back = direction_lanes(t, nb, ":backward", width, false);
+    if class <= Residential {
+        let quiet = class == Residential;
+        let (br, bl) = (side_bike(t, "right"), side_bike(t, "left"));
+        let (pr, pl) = (
+            side_parking(t, "right", quiet),
+            side_parking(t, "left", quiet),
+        );
+        push_side(&mut fwd, br, pr, true);
+        push_side(&mut back, bl, pl, false);
+        if t.is("shoulder", "yes") || t.is("shoulder", "both") {
+            fwd.push(flat(LaneKind::Shoulder, true, 1.8));
+            back.push(flat(LaneKind::Shoulder, false, 1.8));
+        }
+    }
+    let mut out: Vec<Lane> = back.into_iter().rev().collect();
+    if center == 1 {
+        out.push(Lane {
+            kind: LaneKind::CenterTurn,
+            forward: true,
+            width: 3.3,
+            turns: TURN_LEFT,
+        });
+    }
+    out.extend(fwd);
+    out
+}
+
+fn push_side(out: &mut Vec<Lane>, bike: Option<(f32, bool)>, park: Option<f32>, forward: bool) {
+    let lane = |kind, width| Lane {
+        kind,
+        forward,
+        width,
+        turns: 0,
+    };
+    let bike_lane = bike.map(|(w, protected)| (lane(LaneKind::Bike, w), protected));
+    let park = park.map(|w| lane(LaneKind::Parking, w));
+    match bike_lane {
+        Some((b, true)) => {
+            out.extend(park);
+            out.push(b);
+        }
+        Some((b, false)) => {
+            out.push(b);
+            out.extend(park);
+        }
+        None => out.extend(park),
+    }
+}
+
+pub fn speed_limit(t: &Tags, class: RoadClass, link: bool) -> f32 {
+    use RoadClass::*;
+    const MPH: f32 = 0.44704;
+    if let Some(v) = t.get("maxspeed") {
+        if let Some(mph) = v
+            .strip_suffix("mph")
+            .and_then(|v| v.trim().parse::<f32>().ok())
+        {
+            return mph * MPH;
+        }
+        if let Ok(kmh) = v.trim().parse::<f32>() {
+            return kmh / 3.6;
+        }
+    }
+    MPH * match (class, link) {
+        (Motorway, false) => 65.0,
+        (Motorway, true) => 45.0,
+        (Trunk, false) => 45.0,
+        (Trunk, true) | (Primary, false) => 35.0,
+        (Primary, true) | (Secondary, _) => 35.0,
+        (Tertiary, _) => 30.0,
+        (Residential, _) => 25.0,
+        (Service | Alley | Busway, _) => 15.0,
+        (ParkingAisle, _) => 10.0,
+        _ => 10.0,
+    }
+}
+
+fn surface(t: &Tags, class: RoadClass) -> Surface {
+    match t.get("surface") {
+        Some(s) if s.starts_with("concrete") => Surface::Concrete,
+        Some(
+            "paving_stones" | "sett" | "cobblestone" | "bricks" | "brick" | "unhewn_cobblestone",
+        ) => Surface::Pavers,
+        Some("gravel" | "fine_gravel" | "compacted" | "pebblestone" | "unpaved") => Surface::Gravel,
+        Some("dirt" | "ground" | "earth" | "sand" | "mud" | "grass" | "woodchips") => Surface::Dirt,
+        Some(_) => Surface::Asphalt,
+        None if t.is("highway", "track") => Surface::Dirt,
+        None if t.is("highway", "path") => Surface::Dirt,
+        None if class == RoadClass::Footway => Surface::Concrete,
+        None => Surface::Asphalt,
+    }
+}
+
+pub struct Level {
+    pub bridge: bool,
+    pub tunnel: bool,
+    pub layer: i8,
+}
+
+pub fn level(t: &Tags) -> Level {
+    let bridge = t.get("bridge").is_some_and(|v| v != "no");
+    let tunnel = matches!(
+        t.get("tunnel"),
+        Some("yes" | "covered" | "avalanche_protector")
+    );
+    let layer = t
+        .get("layer")
+        .and_then(|v| v.parse::<i8>().ok())
+        .unwrap_or(i8::from(bridge) - i8::from(tunnel));
+    Level {
+        bridge,
+        tunnel,
+        layer,
+    }
+}
+
+struct Names {
+    list: Vec<String>,
+    ix: HashMap<String, u32>,
+}
+
+impl Names {
+    fn intern(&mut self, s: &str) -> u32 {
+        if let Some(&i) = self.ix.get(s) {
+            return i;
+        }
+        let i = self.list.len() as u32;
+        self.list.push(s.to_owned());
+        self.ix.insert(s.to_owned(), i);
+        i
+    }
+}
+
+pub fn build(osm: &Osm, mask: &Mask, near: &Mask, signals: &[DVec2]) -> Roads {
+    let keep = |w: &Way, class: RoadClass| {
+        let m = if class.drivable() && class != RoadClass::ParkingAisle {
+            mask
+        } else {
+            near
+        };
+        w.nodes
+            .iter()
+            .any(|&n| m.contains(&TileId::containing(osm.pos[n as usize])))
+    };
+    let ways: Vec<(&Way, RoadClass, bool)> = osm
+        .ways
+        .par_iter()
+        .filter_map(|w| {
+            let (class, link) = classify(&w.tags)?;
+            keep(w, class).then_some((w, class, link))
+        })
+        .collect();
+
+    let mut uses = vec![0u8; osm.pos.len()];
+    for (w, class, _) in &ways {
+        for &n in &w.nodes {
+            uses[n as usize] = uses[n as usize].saturating_add(1);
+        }
+        for n in [w.nodes[0], *w.nodes.last().unwrap()] {
+            uses[n as usize] = uses[n as usize].max(2);
+        }
+        if class.drivable() {
+            for &n in &w.nodes {
+                if osm.node_tags.get(&n).is_some_and(|t| {
+                    t.is("highway", "crossing")
+                        || t.is("highway", "traffic_signals")
+                        || t.is("railway", "level_crossing")
+                }) {
+                    uses[n as usize] = uses[n as usize].max(2);
+                }
+            }
+        }
+    }
+
+    let mut r = Roads::default();
+    let mut names = Names {
+        list: vec![],
+        ix: HashMap::new(),
+    };
+    let mut node_ix: HashMap<u32, u32> = HashMap::new();
+    // Stop signs, yield signs, and signals ahead of the junction, as (edge,
+    // facing traffic along the edge, control).
+    let mut approach: Vec<(u32, bool, Control, f64)> = Vec::new();
+    for (w, class, link) in ways {
+        let t = &w.tags;
+        let oneway_tag = t.get("oneway");
+        let reversed = oneway_tag == Some("-1");
+        let oneway = class.drivable()
+            && (matches!(oneway_tag, Some("yes" | "-1" | "true" | "1"))
+                || (oneway_tag.is_none()
+                    && ((class == RoadClass::Motorway)
+                        || matches!(t.get("junction"), Some("roundabout" | "circular")))));
+        let lane_list = lanes(t, class, link, oneway);
+        let lv = level(t);
+        let mut node_list = w.nodes.clone();
+        if reversed {
+            node_list.reverse();
+        }
+        let sidewalk = |side: &str| {
+            let v = t
+                .get(&format!("sidewalk:{side}"))
+                .or_else(|| t.get("sidewalk:both"));
+            match (v, t.get("sidewalk")) {
+                (Some("yes"), _) | (_, Some("both")) => Some(true),
+                (Some(_), _) | (_, Some("no" | "none" | "separate")) => Some(false),
+                (_, Some(s @ ("left" | "right"))) => Some(s == side),
+                _ => None,
+            }
+        };
+        let attr = RoadEdge {
+            from: NodeIx(0),
+            to: NodeIx(0),
+            points: vec![],
+            control_from: Control::None,
+            control_to: Control::None,
+            class,
+            link,
+            name: t.get("name").map(|n| names.intern(n)),
+            ref_: t.get("ref").map(|n| names.intern(n)),
+            speed_limit: speed_limit(t, class, link),
+            lanes: lane_list,
+            sidewalk_left: sidewalk("left").unwrap_or(false),
+            sidewalk_right: sidewalk("right").unwrap_or(false),
+            bridge: lv.bridge,
+            tunnel: lv.tunnel,
+            layer: lv.layer,
+            surface: surface(t, class),
+            lit: t.is("lit", "yes") || (class.street() && !t.is("lit", "no")),
+        };
+        let untagged = |side| sidewalk(side).is_none();
+        let guess = [untagged("left"), untagged("right")];
+        let destination = [t.get("destination:ref"), t.get("destination")]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .replace(';', "\n");
+        let mut start = 0;
+        for i in 1..node_list.len() {
+            if uses[node_list[i] as usize] < 2 && i + 1 != node_list.len() {
+                continue;
+            }
+            let mut run = node_list[start..=i].to_vec();
+            start = i;
+            run.dedup();
+            if run.len() < 2 {
+                continue;
+            }
+            let e = r.edges.len() as u32;
+            let mut node = |n: u32| {
+                *node_ix.entry(n).or_insert_with(|| {
+                    r.nodes.push(Node {
+                        osm: n,
+                        p: osm.pos[n as usize],
+                        z: 0.0,
+                        control: Control::None,
+                        junction: None,
+                        crosswalk: false,
+                        edges: vec![],
+                    });
+                    r.nodes.len() as u32 - 1
+                })
+            };
+            let (from, to) = (node(run[0]), node(run[run.len() - 1]));
+            r.nodes[from as usize].edges.push(e);
+            if from != to {
+                r.nodes[to as usize].edges.push(e);
+            }
+            let pts: Vec<DVec2> = run.iter().map(|&n| osm.pos[n as usize]).collect();
+            for (k, n) in run.iter().enumerate().take(run.len() - 1).skip(1) {
+                let Some(nt) = osm.node_tags.get(n) else {
+                    continue;
+                };
+                let control = match nt.get("highway") {
+                    Some("stop") => Control::MinorStop,
+                    Some("give_way") => Control::Yield,
+                    _ => continue,
+                };
+                let dir = nt.get("direction").or_else(|| nt.get("stop:direction"));
+                let along = geom::length(&pts[..=k]);
+                let total = geom::length(&pts);
+                let forward = match dir {
+                    _ if oneway => true,
+                    Some("forward") => !reversed,
+                    Some("backward") => reversed,
+                    _ => along > total / 2.0,
+                };
+                let left = if forward { total - along } else { along };
+                approach.push((e, forward, control, left));
+            }
+            let mut attr = attr.clone();
+            (attr.from, attr.to) = (NodeIx(from), NodeIx(to));
+            // Remember untagged sidewalks as set; `resolve_sidewalks` clears
+            // the ones without room or with a mapped footway.
+            if class.street() && !link && !lv.bridge && !lv.tunnel && class > RoadClass::Trunk {
+                attr.sidewalk_left |= guess[0];
+                attr.sidewalk_right |= guess[1];
+            }
+            r.edges.push(Edge {
+                attr,
+                pts,
+                z: vec![],
+                way: w.id,
+                destination: Some(destination.clone()).filter(|d| !d.is_empty()),
+                exit: t.get("junction:ref").map(str::to_owned),
+            });
+        }
+    }
+    r.names = names.list;
+    resolve_sidewalks(&mut r, osm);
+    junctions(&mut r, osm, approach, signals);
+    r
+}
+
+/// Removes assumed sidewalks where a footway is mapped alongside, or where
+/// the surroundings are rural.
+fn resolve_sidewalks(r: &mut Roads, osm: &Osm) {
+    let walks: SegIndex = geom::index(
+        r.edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.attr.class == RoadClass::Footway)
+            .map(|(i, e)| (i as u32, &e.pts[..])),
+    );
+    let houses: RTree<[f64; 2]> = RTree::bulk_load(
+        osm.ways
+            .iter()
+            .filter(|w| w.tags.has("building"))
+            .map(|w| osm.pos[w.nodes[0] as usize].to_array())
+            .collect(),
+    );
+    r.edges.par_iter_mut().for_each(|e| {
+        if !e.attr.sidewalk_left && !e.attr.sidewalk_right {
+            return;
+        }
+        let cum = geom::cumulative(&e.pts);
+        let total = *cum.last().unwrap();
+        let samples = [0.25, 0.5, 0.75].map(|f| geom::point_at(&e.pts, &cum, total * f));
+        let urban = houses
+            .locate_within_distance(samples[1].0.to_array(), 70.0 * 70.0)
+            .take(2)
+            .count()
+            == 2;
+        let half = e.attr.width() as f64 / 2.0;
+        let mapped = |sign: f64| {
+            samples
+                .iter()
+                .filter(|(p, d)| {
+                    let side = geom::left(*d) * sign;
+                    let q = *p + side * (half + 3.0);
+                    walks.locate(geom::around(q, 5.0)).any(|s| {
+                        geom::seg_dist(q, s.a, s.b).0 < 5.0
+                            && (s.b - s.a).normalize_or_zero().dot(*d).abs() > 0.85
+                    })
+                })
+                .count()
+                >= 2
+        };
+        e.attr.sidewalk_left &= urban && !mapped(1.0);
+        e.attr.sidewalk_right &= urban && !mapped(-1.0);
+    });
+}
+
+/// Unit vector leaving `node` along the edge.
+pub fn heading_from(e: &Edge, node: u32) -> DVec2 {
+    let p = &e.pts;
+    let ahead = |a: DVec2, it: &mut dyn Iterator<Item = &DVec2>| {
+        let mut last = a;
+        for q in it {
+            last = *q;
+            if q.distance(a) > 8.0 {
+                break;
+            }
+        }
+        (last - a).normalize_or(DVec2::X)
+    };
+    if e.attr.from.0 == node {
+        ahead(p[0], &mut p.iter().skip(1))
+    } else {
+        ahead(p[p.len() - 1], &mut p.iter().rev().skip(1))
+    }
+}
+
+fn junctions(
+    r: &mut Roads,
+    osm: &Osm,
+    approach: Vec<(u32, bool, Control, f64)>,
+    city_signals: &[DVec2],
+) {
+    // Street arms at a node, ignoring driveways and paths.
+    let arms = |r: &Roads, n: usize| -> Vec<u32> {
+        r.nodes[n]
+            .edges
+            .iter()
+            .copied()
+            .filter(|&e| r.edges[e as usize].attr.class.street())
+            .collect()
+    };
+    let is_junction: Vec<bool> = (0..r.nodes.len()).map(|n| arms(r, n).len() >= 3).collect();
+
+    // Cluster nodes of one intersection between divided roads.
+    let mut parent: Vec<u32> = (0..r.nodes.len() as u32).collect();
+    fn root(p: &mut [u32], mut i: u32) -> u32 {
+        while p[i as usize] != i {
+            p[i as usize] = p[p[i as usize] as usize];
+            i = p[i as usize];
+        }
+        i
+    }
+    let cross_names = |r: &Roads, n: usize, skip: Option<u32>| -> HashSet<u32> {
+        arms(r, n)
+            .iter()
+            .filter_map(|&e| r.edges[e as usize].attr.name)
+            .filter(|n| Some(*n) != skip)
+            .collect()
+    };
+    // Follow short street edges through degree-two nodes, e.g., crossings.
+    for start in (0..r.nodes.len()).filter(|&n| is_junction[n]) {
+        for e0 in arms(r, start) {
+            let (mut n, mut e, mut len) = (start, e0, 0.0);
+            let limit = if r.edges[e0 as usize].attr.link {
+                25.0
+            } else {
+                45.0
+            };
+            loop {
+                let edge = &r.edges[e as usize];
+                len += geom::length(&edge.pts);
+                n = if edge.attr.from.ix() == n {
+                    edge.attr.to.ix()
+                } else {
+                    edge.attr.from.ix()
+                };
+                if len > limit || n == start || is_junction[n] {
+                    break;
+                }
+                match arms(r, n).iter().find(|&&x| x != e) {
+                    Some(&x) => e = x,
+                    None => break,
+                }
+            }
+            if len > limit || !is_junction[n] || n == start {
+                continue;
+            }
+            let own = r.edges[e0 as usize].attr.name;
+            let (a, b) = (cross_names(r, start, own), cross_names(r, n, own));
+            let link = r.edges[e0 as usize].attr.link;
+            // A shared cross street, split into two carriageways.
+            let divided = a.intersection(&b).next().is_some() && len < limit;
+            if divided || (link && len < 25.0) {
+                let (x, y) = (root(&mut parent, start as u32), root(&mut parent, n as u32));
+                parent[x as usize] = y;
+            }
+        }
+    }
+    let mut groups: HashMap<u32, Vec<u32>> = HashMap::new();
+    for n in (0..r.nodes.len()).filter(|&n| is_junction[n]) {
+        groups
+            .entry(root(&mut parent, n as u32))
+            .or_default()
+            .push(n as u32);
+    }
+    let mut groups: Vec<_> = groups.into_values().collect();
+    groups.sort();
+    let mut group_of: HashMap<u32, usize> = HashMap::new();
+    for (i, g) in groups.iter().enumerate() {
+        for &n in g {
+            group_of.insert(n, i);
+        }
+    }
+
+    // Signals: on the junction itself, on an approach, or midblock.
+    let mut signal = vec![false; groups.len()];
+    let mut midblock = Vec::new();
+    for n in 0..r.nodes.len() {
+        let Some(t) = osm.node_tags.get(&r.nodes[n].osm) else {
+            continue;
+        };
+        r.nodes[n].crosswalk = t.is("highway", "crossing")
+            && !matches!(t.get("crossing"), Some("unmarked" | "no"))
+            && !t.is("crossing:markings", "no");
+        if t.is("railway", "level_crossing") {
+            r.nodes[n].control = Control::RailCrossing {
+                gated: !t.is("crossing:barrier", "no"),
+            };
+            continue;
+        }
+        let is_signal = t.is("highway", "traffic_signals");
+        let crossing_signal = t.is("highway", "crossing") && t.is("crossing", "traffic_signals");
+        if !is_signal && !crossing_signal {
+            continue;
+        }
+        if let Some(&g) = group_of.get(&(n as u32)) {
+            signal[g] = true;
+            continue;
+        }
+        // Walk outward through street edges to the nearest junction.
+        let mut best: Option<(f64, usize)> = None;
+        for e0 in arms(r, n) {
+            let (mut at, mut e, mut len) = (n, e0, 0.0);
+            for _ in 0..6 {
+                let edge = &r.edges[e as usize];
+                len += geom::length(&edge.pts);
+                at = if edge.attr.from.ix() == at {
+                    edge.attr.to.ix()
+                } else {
+                    edge.attr.from.ix()
+                };
+                if len > 60.0 {
+                    break;
+                }
+                if let Some(&g) = group_of.get(&(at as u32)) {
+                    if best.is_none_or(|b| len < b.0) {
+                        best = Some((len, g));
+                    }
+                    break;
+                }
+                match arms(r, at).iter().find(|&&x| x != e) {
+                    Some(&x) => e = x,
+                    None => break,
+                }
+            }
+        }
+        match best {
+            Some((_, g)) => signal[g] |= is_signal,
+            None => midblock.push(n),
+        }
+    }
+    for n in midblock {
+        if !arms(r, n).is_empty() {
+            r.nodes[n].control = Control::Signal;
+        }
+    }
+
+    // Signals the city lists, but OpenStreetMap lacks.
+    let centers: RTree<rstar::primitives::GeomWithData<[f64; 2], usize>> = RTree::bulk_load(
+        group_of
+            .iter()
+            .map(|(&n, &g)| {
+                rstar::primitives::GeomWithData::new(r.nodes[n as usize].p.to_array(), g)
+            })
+            .collect(),
+    );
+    for s in city_signals {
+        if let Some(c) = centers.nearest_neighbor(s.to_array())
+            && DVec2::from(*c.geom()).distance(*s) < 30.0
+        {
+            signal[c.data] = true;
+        }
+    }
+
+    // Stop and yield signs belong to the edge end they face.
+    let mut signed: HashMap<(u32, bool), Control> = HashMap::new();
+    for (e, forward, control, left) in approach {
+        if left < 40.0 {
+            signed.insert((e, forward), control);
+        }
+    }
+    let set = |r: &mut Roads, e: u32, n: u32, c: Control| {
+        let a = &mut r.edges[e as usize].attr;
+        if a.to.0 == n {
+            a.control_to = c;
+        }
+        if a.from.0 == n {
+            a.control_from = c;
+        }
+    };
+    for (g, nodes) in groups.iter().enumerate() {
+        let inside = |e: &RoadEdge| nodes.contains(&e.from.0) && nodes.contains(&e.to.0);
+        let mut arrivals: Vec<(u32, u32)> = Vec::new();
+        for &n in nodes {
+            for e in arms(r, n as usize) {
+                let a = &r.edges[e as usize].attr;
+                let arrives = a.to.0 == n || a.lanes.iter().any(|l| !l.forward);
+                if !inside(a) && arrives {
+                    arrivals.push((e, n));
+                }
+            }
+        }
+        let node_tag = |r: &Roads, n: u32| osm.node_tags.get(&r.nodes[n as usize].osm);
+        let control = if signal[g] {
+            for &(e, n) in &arrivals {
+                set(r, e, n, Control::Signal);
+            }
+            Control::Signal
+        } else {
+            let all_way = nodes.iter().any(|&n| {
+                node_tag(r, n).is_some_and(|t| t.is("highway", "stop") && !t.is("stop", "minor"))
+            });
+            let mut n_signed = 0;
+            for &(e, n) in &arrivals {
+                let forward = r.edges[e as usize].attr.to.0 == n;
+                if let Some(&c) = signed.get(&(e, forward)) {
+                    set(r, e, n, c);
+                    n_signed += 1;
+                }
+            }
+            let circle = nodes.iter().any(|&n| {
+                r.nodes[n as usize].edges.iter().any(|&e| {
+                    let a = &r.edges[e as usize].attr;
+                    a.from == a.to || r.edges[e as usize].pts.len() > 40 && a.link
+                })
+            });
+            if all_way || (n_signed >= 3 && n_signed == arrivals.len()) {
+                for &(e, n) in &arrivals {
+                    set(r, e, n, Control::AllWayStop);
+                }
+                Control::AllWayStop
+            } else if n_signed > 0 {
+                Control::MinorStop
+            } else if circle {
+                Control::Yield
+            } else {
+                infer_stops(r, &arrivals, &set)
+            }
+        };
+        let center =
+            nodes.iter().map(|&n| r.nodes[n as usize].p).sum::<DVec2>() / nodes.len() as f64;
+        let ix = JunctionIx(r.junctions.len() as u32);
+        for &n in nodes {
+            let node = &mut r.nodes[n as usize];
+            node.junction = Some(ix);
+            if !matches!(node.control, Control::RailCrossing { .. }) {
+                node.control = control;
+            }
+        }
+        r.junctions.push(Junction {
+            center: [center.x as f32, center.y as f32, 0.0],
+            control,
+            nodes: nodes.iter().map(|&n| NodeIx(n)).collect(),
+        });
+    }
+    for n in 0..r.nodes.len() {
+        if r.nodes[n].crosswalk && r.nodes[n].control == Control::None && !arms(r, n).is_empty() {
+            r.nodes[n].control = Control::Crossing;
+        }
+        if r.nodes[n].control == Control::Signal && r.nodes[n].junction.is_none() {
+            for e in arms(r, n) {
+                set(r, e, n as u32, Control::Signal);
+            }
+        }
+        if let c @ Control::RailCrossing { .. } = r.nodes[n].control {
+            for e in r.nodes[n].edges.clone() {
+                set(r, e, n as u32, c);
+            }
+        }
+    }
+}
+
+/// Picks which approaches stop where no sign is mapped: the lesser street, or
+/// the stem of a T.
+fn infer_stops(
+    r: &mut Roads,
+    arrivals: &[(u32, u32)],
+    set: &impl Fn(&mut Roads, u32, u32, Control),
+) -> Control {
+    if arrivals
+        .iter()
+        .any(|&(e, _)| r.edges[e as usize].attr.class == RoadClass::Motorway)
+    {
+        return Control::None;
+    }
+    let class = |r: &Roads, e: u32| r.edges[e as usize].attr.class;
+    let best = arrivals.iter().map(|&(e, _)| class(r, e)).min();
+    let worst = arrivals.iter().map(|&(e, _)| class(r, e)).max();
+    let minor: Vec<(u32, u32)> = if best != worst {
+        arrivals
+            .iter()
+            .copied()
+            .filter(|&(e, _)| Some(class(r, e)) != best)
+            .collect()
+    } else {
+        let straight = |&(e, n): &(u32, u32)| {
+            let d = heading_from(&r.edges[e as usize], n);
+            arrivals
+                .iter()
+                .any(|&(f, m)| f != e && heading_from(&r.edges[f as usize], m).dot(d) < -0.8)
+        };
+        let stem: Vec<_> = arrivals.iter().copied().filter(|a| !straight(a)).collect();
+        if !stem.is_empty() || arrivals.len() < 4 {
+            stem
+        } else {
+            // Stop one of two equal streets, the same street all along.
+            let key = |e: u32| {
+                r.edges[e as usize]
+                    .attr
+                    .name
+                    .map_or(0.0, |n| geom::hash01(n as i64, 0, 7))
+            };
+            let low = arrivals.iter().map(|&(e, _)| key(e)).fold(2.0, f64::min);
+            arrivals
+                .iter()
+                .copied()
+                .filter(|&(e, _)| key(e) == low)
+                .collect()
+        }
+    };
+    if minor.is_empty() || minor.len() == arrivals.len() {
+        return Control::None;
+    }
+    for (e, n) in minor {
+        set(r, e, n, Control::MinorStop);
+    }
+    Control::MinorStop
+}

@@ -1,0 +1,399 @@
+//! Land cover, station platforms, and barrier lines.
+
+use std::collections::HashMap;
+
+use geo::{BooleanOps, Coord, LineString, MultiPolygon};
+use glam::DVec2;
+use rstar::RTree;
+use rstar::primitives::Rectangle;
+use rtd_core::geo::{TILE_SIZE, TileId};
+use rtd_core::world::*;
+
+use super::{BoxIx, Grader, Inputs, f2, grade};
+use crate::geom;
+use crate::osm::Tags;
+
+struct Zone {
+    outer: Vec<DVec2>,
+    holes: Vec<Vec<DVec2>>,
+    kind: AreaKind,
+    base: Option<f64>,
+    size: f64,
+}
+
+pub struct Zones {
+    list: Vec<Zone>,
+    index: RTree<BoxIx>,
+}
+
+fn kind(t: &Tags) -> Option<AreaKind> {
+    use AreaKind::*;
+    if t.is("railway", "platform") || t.is("public_transport", "platform") {
+        return Some(Platform);
+    }
+    if t.has("building") {
+        return None;
+    }
+    if t.is("natural", "water") || t.has("water") || t.is("waterway", "riverbank") {
+        return Some(Water);
+    }
+    match t.get("leisure") {
+        Some("park" | "garden" | "dog_park" | "playground" | "common") => return Some(Park),
+        Some("golf_course") => return Some(Grass),
+        Some("pitch" | "track") => return Some(Sport),
+        Some("swimming_pool") => return Some(Water),
+        Some("nature_reserve") => return Some(Scrub),
+        _ => {}
+    }
+    match t.get("natural") {
+        Some("wood") => return Some(Forest),
+        Some("scrub" | "heath" | "shrubbery") => return Some(Scrub),
+        Some("grassland" | "wetland") => return Some(Grass),
+        _ => {}
+    }
+    match t.get("amenity") {
+        Some("parking") if !matches!(t.get("parking"), Some("underground" | "multi-storey")) => {
+            return Some(Parking);
+        }
+        Some("grave_yard") => return Some(Cemetery),
+        Some("school" | "college" | "university") => return Some(Grass),
+        _ => {}
+    }
+    if t.is("aeroway", "aerodrome") {
+        return Some(Airfield);
+    }
+    if t.is("area", "yes") && t.has("highway") || t.is("place", "square") || t.has("area:highway") {
+        return Some(Plaza);
+    }
+    match t.get("landuse") {
+        Some("grass" | "village_green" | "meadow" | "flowerbed") => Some(Grass),
+        Some("recreation_ground") => Some(Park),
+        Some("forest") => Some(Forest),
+        Some("farmland" | "farmyard" | "orchard") => Some(Farmland),
+        Some("reservoir" | "basin") => Some(Water),
+        Some("residential") => Some(Residential),
+        Some("commercial" | "retail") => Some(Commercial),
+        Some("industrial" | "quarry" | "landfill") => Some(Industrial),
+        Some("railway") => Some(Railway),
+        Some("construction" | "brownfield") => Some(Construction),
+        Some("cemetery") => Some(Cemetery),
+        _ => None,
+    }
+}
+
+impl Zones {
+    pub fn new(input: &Inputs, grader: &Grader) -> Self {
+        let osm = input.osm;
+        let mut list: Vec<Zone> = Vec::new();
+        let mut push = |outer: Vec<DVec2>, holes: Vec<Vec<DVec2>>, kind: AreaKind, t: &Tags| {
+            let size = geom::signed_area(&outer).abs();
+            if outer.len() < 3 || size < 6.0 || !touches(input, &outer) {
+                return;
+            }
+            let base = match kind {
+                AreaKind::Water => water_level(grader, &outer),
+                AreaKind::Platform => platform_level(input, &outer, t),
+                _ => None,
+            };
+            list.push(Zone {
+                outer,
+                holes,
+                kind,
+                base,
+                size,
+            });
+        };
+        for w in &osm.ways {
+            let Some(k) = kind(&w.tags) else {
+                continue;
+            };
+            let mut p = osm.points(w);
+            if w.closed() {
+                p.pop();
+                push(p, vec![], k, &w.tags);
+            } else if k == AreaKind::Platform {
+                let half = w.tags.num("width").unwrap_or(4.0) / 2.0;
+                let s = grade::strip(&p, half);
+                let outer = s.outer.iter().map(|p| DVec2::new(p[0] as f64, p[1] as f64));
+                push(outer.collect(), vec![], k, &w.tags);
+            }
+        }
+        for r in &osm.relations {
+            let Some(k) = kind(&r.tags) else {
+                continue;
+            };
+            let (outer, inner) = osm.rings(r);
+            for o in outer {
+                let holes = inner
+                    .iter()
+                    .filter(|h| geom::contains(&o, h[0]))
+                    .cloned()
+                    .collect();
+                push(o, holes, k, &r.tags);
+            }
+        }
+        // Painted in order, so that small areas cover large ones.
+        list.sort_by(|a, b| b.size.total_cmp(&a.size));
+        let index = RTree::bulk_load(
+            list.iter()
+                .enumerate()
+                .map(|(i, z)| {
+                    let lo = z.outer.iter().copied().reduce(DVec2::min).unwrap();
+                    let hi = z.outer.iter().copied().reduce(DVec2::max).unwrap();
+                    BoxIx::new(Rectangle::from_corners(lo.to_array(), hi.to_array()), i)
+                })
+                .collect(),
+        );
+        Self { list, index }
+    }
+
+    pub fn len(&self) -> usize {
+        self.list.len()
+    }
+
+    /// Land use at a point: the smallest area that says something about
+    /// buildings.
+    pub fn at(&self, p: DVec2) -> Option<AreaKind> {
+        use AreaKind::*;
+        self.containing(p)
+            .filter(|z| {
+                matches!(
+                    z.kind,
+                    Residential | Commercial | Industrial | Railway | Airfield
+                )
+            })
+            .min_by(|a, b| a.size.total_cmp(&b.size))
+            .map(|z| z.kind)
+    }
+
+    /// The topmost area at a point.
+    pub fn cover(&self, p: DVec2) -> Option<AreaKind> {
+        self.containing(p)
+            .min_by(|a, b| a.size.total_cmp(&b.size))
+            .map(|z| z.kind)
+    }
+
+    fn containing(&self, p: DVec2) -> impl Iterator<Item = &Zone> {
+        self.index
+            .locate_in_envelope_intersecting(geom::around(p, 0.1))
+            .map(|b| &self.list[b.data])
+            .filter(move |z| {
+                geom::contains(&z.outer, p) && !z.holes.iter().any(|h| geom::contains(h, p))
+            })
+    }
+
+    /// Areas cut to a tile.
+    pub fn clip(&self, id: TileId) -> Vec<Area> {
+        let (lo, hi) = (id.origin(), id.origin() + TILE_SIZE);
+        let mut hits: Vec<usize> = self
+            .index
+            .locate_in_envelope_intersecting(rstar::AABB::from_corners(
+                lo.to_array(),
+                hi.to_array(),
+            ))
+            .map(|b| b.data)
+            .collect();
+        hits.sort();
+        let ring = |r: &[DVec2]| {
+            LineString::new(
+                r.iter()
+                    .chain(r.first())
+                    .map(|p| Coord {
+                        x: p.x - lo.x,
+                        y: p.y - lo.y,
+                    })
+                    .collect(),
+            )
+        };
+        let frame = geo::Rect::new((0.0, 0.0), (TILE_SIZE, TILE_SIZE)).to_polygon();
+        let mut out = Vec::new();
+        for i in hits {
+            let z = &self.list[i];
+            let shape =
+                geo::Polygon::new(ring(&z.outer), z.holes.iter().map(|h| ring(h)).collect());
+            let inside = z
+                .outer
+                .iter()
+                .all(|p| p.cmpge(lo).all() && p.cmple(hi).all());
+            let parts = if inside {
+                MultiPolygon::new(vec![shape])
+            } else {
+                shape.intersection(&frame)
+            };
+            for p in parts {
+                let pack = |l: &LineString, ccw: bool| -> Vec<[f32; 2]> {
+                    let mut v: Vec<DVec2> = l.0.iter().map(|c| DVec2::new(c.x, c.y) + lo).collect();
+                    v.pop();
+                    v.dedup_by(|a, b| a.distance(*b) < 0.05);
+                    if v.len() >= 3 && (geom::signed_area(&v) > 0.0) != ccw {
+                        v.reverse();
+                    }
+                    v.into_iter().map(f2).collect()
+                };
+                let outer = pack(p.exterior(), true);
+                if outer.len() < 3 {
+                    continue;
+                }
+                out.push(Area {
+                    shape: Polygon {
+                        outer,
+                        holes: p
+                            .interiors()
+                            .iter()
+                            .map(|h| pack(h, false))
+                            .filter(|h| h.len() >= 3)
+                            .collect(),
+                    },
+                    kind: z.kind,
+                    base: z.base.map(|b| b as f32),
+                });
+            }
+        }
+        out
+    }
+
+    /// Wooded areas and parks touching a tile, for planting.
+    pub fn planted(&self, id: TileId) -> bool {
+        let (lo, hi) = (id.origin(), id.origin() + TILE_SIZE);
+        self.index
+            .locate_in_envelope_intersecting(rstar::AABB::from_corners(
+                lo.to_array(),
+                hi.to_array(),
+            ))
+            .any(|b| {
+                matches!(
+                    self.list[b.data].kind,
+                    AreaKind::Forest | AreaKind::Park | AreaKind::Cemetery
+                )
+            })
+    }
+}
+
+fn touches(input: &Inputs, ring: &[DVec2]) -> bool {
+    let lo = TileId::containing(ring.iter().copied().reduce(DVec2::min).unwrap());
+    let hi = TileId::containing(ring.iter().copied().reduce(DVec2::max).unwrap());
+    (hi.x - lo.x).max(hi.y - lo.y) > 8
+        || (lo.x..=hi.x).any(|x| (lo.y..=hi.y).any(|y| input.mask.contains(&TileId { x, y })))
+}
+
+/// Flat level for a lake or a pool; rivers follow the terrain.
+fn water_level(grader: &Grader, ring: &[DVec2]) -> Option<f64> {
+    let z: Vec<f64> = ring.iter().map(|p| grader.graded(*p)).collect();
+    let lo = z.iter().copied().fold(f64::MAX, f64::min);
+    let mean = z.iter().sum::<f64>() / z.len() as f64;
+    (mean - lo < 1.2).then_some(lo - 0.1)
+}
+
+/// Platform height above the nearest track or bus lane.
+fn platform_level(input: &Inputs, ring: &[DVec2], t: &Tags) -> Option<f64> {
+    let c = geom::centroid(ring);
+    let layer = t.num("layer").unwrap_or(0.0);
+    let nearest = |pts: &[DVec2], z: &[f64]| {
+        pts.windows(2)
+            .enumerate()
+            .map(|(i, w)| {
+                let (d, t) = geom::seg_dist(c, w[0], w[1]);
+                (d, z[i] + (z[i + 1] - z[i]) * t)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .unwrap()
+    };
+    let near = |p: &[DVec2]| p.iter().any(|q| q.distance(c) < 60.0);
+    let rail = input
+        .rails
+        .edges
+        .iter()
+        .filter(|e| near(&e.pts) && e.attr.kind != RailKind::Freight)
+        .map(|e| {
+            let (d, z) = nearest(&e.pts, &e.z);
+            let step = if e.attr.kind == RailKind::LightRail {
+                0.2
+            } else {
+                1.2
+            };
+            (d, z + step)
+        })
+        .filter(|(d, _)| *d < 14.0)
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((_, z)) = rail {
+        return Some(z);
+    }
+    if layer == 0.0 {
+        return None;
+    }
+    input
+        .roads
+        .edges
+        .iter()
+        .filter(|e| e.attr.layer as f64 == layer && near(&e.pts))
+        .map(|e| nearest(&e.pts, &e.z))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, z)| z + 0.15)
+}
+
+pub fn lines(input: &Inputs, grader: &Grader) -> HashMap<TileId, Vec<Line>> {
+    let mut out: HashMap<TileId, Vec<Line>> = HashMap::new();
+    for w in &input.osm.ways {
+        let t = &w.tags;
+        let kind = match t.get("barrier") {
+            Some("fence") => LineKind::Fence,
+            Some("wall") if t.is("wall", "noise_barrier") => LineKind::SoundWall,
+            Some("wall" | "jersey_barrier" | "city_wall") => LineKind::Wall,
+            Some("retaining_wall") => LineKind::RetainingWall,
+            Some("guard_rail") => LineKind::GuardRail,
+            Some("hedge") => LineKind::Hedge,
+            _ => match (t.get("power"), t.get("waterway")) {
+                (Some("line" | "minor_line"), _) => LineKind::PowerLine,
+                (_, Some("stream" | "ditch" | "drain" | "canal" | "river")) if !t.has("tunnel") => {
+                    LineKind::Stream
+                }
+                _ => continue,
+            },
+        };
+        let p = input.osm.points(w);
+        let mut run: Vec<[f32; 3]> = Vec::new();
+        let mut at: Option<TileId> = None;
+        let mut flush = |at: Option<TileId>, run: &mut Vec<[f32; 3]>| {
+            if let Some(id) = at
+                && run.len() > 1
+                && input.mask.contains(&id)
+            {
+                out.entry(id).or_default().push(Line {
+                    points: std::mem::take(run),
+                    kind,
+                });
+            }
+            run.clear();
+        };
+        // Spans between towers stay whole; other lines follow the ground.
+        let step = if kind == LineKind::PowerLine {
+            1e9
+        } else {
+            8.0
+        };
+        for s in p.windows(2) {
+            let n = (s[0].distance(s[1]) / step).ceil().max(1.0) as usize;
+            for k in 0..n {
+                let (a, b) = (
+                    s[0].lerp(s[1], k as f64 / n as f64),
+                    s[0].lerp(s[1], (k + 1) as f64 / n as f64),
+                );
+                let id = TileId::containing(a);
+                let v = |p: DVec2| [p.x as f32, p.y as f32, grader.graded(p) as f32];
+                if at != Some(id) {
+                    flush(at, &mut run);
+                    at = Some(id);
+                }
+                if !input.mask.contains(&id) {
+                    continue;
+                }
+                if run.is_empty() {
+                    run.push(v(a));
+                }
+                run.push(v(b));
+            }
+        }
+        flush(at, &mut run);
+    }
+    out
+}

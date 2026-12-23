@@ -37,3 +37,19 @@ by Jack Rosenthal.  Lettering is stored as outlines: McLaren and Libre Franklin
 
 License plate numbers in `service/fleet_plates.toml` come from the CPTDB wiki
 and photos, as the file states.
+## Downloaded data
+
+Sources of the downloaded data, with their licenses.  `rtd-data fetch`
+downloads the sources, and `rtd-data build` compiles derived packs.
+
+| Source | Use | License | Attribution |
+| --- | --- | --- | --- |
+| [RTD GTFS feed](https://www.rtd-denver.com/open-records/open-spatial-information/gtfs) | Routes, stops, shapes, and schedules | RTD's open data terms | Regional Transportation District (Denver) |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), extracted by [Geofabrik](https://download.geofabrik.de/north-america/us/colorado.html) | Roads, tracks, buildings, land cover, and street furniture | ODbL 1.0 | © OpenStreetMap contributors |
+| [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program), 1/3 and 1 arc-second | Terrain | Public domain | U.S. Geological Survey |
+| [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) | Footprints and heights where the other sources lack a building | ODbL 1.0 | Microsoft |
+| [Denver Open Data Catalog](https://opendata-geospatialdenver.hub.arcgis.com): building outlines, tree inventory, traffic signals, and transit lanes | Building heights, trees, signals, and bus lanes | Public, "as is"; the city disclaims liability | City and County of Denver |
+| [Boulder tree inventory](https://open-data.bouldercolorado.gov) | Trees | CC0 1.0 | City of Boulder |
+
+The road, rail, and tile packs derive from OpenStreetMap and Microsoft data.
+Anyone who distributes those packs must do so under the ODbL.

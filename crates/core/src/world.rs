@@ -202,6 +202,7 @@ pub struct Tile {
     pub roads: Vec<EdgeIx>,
     pub rails: Vec<RailEdgeIx>,
     pub buildings: Vec<Building>,
+    /// Bottom to top: later areas cover earlier ones.
     pub areas: Vec<Area>,
     pub lines: Vec<Line>,
     pub props: Vec<Prop>,
@@ -308,9 +309,11 @@ pub enum LineKind {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Prop {
     pub pos: [f32; 3],
-    /// Radians counterclockwise from east.  Signs and signals face the heading;
-    /// a mast arm, a streetlight arm, or a crossing gate arm extends along the
-    /// heading's left.
+    /// Radians counterclockwise from east.  Signs, signals, crossing gates,
+    /// benches, and the open side of shelters face the heading.  A signal's
+    /// mast arm and a gate's arm extend to the heading's right (90 degrees
+    /// clockwise), over the approach that they face.  A streetlight's arm and
+    /// a catenary pole's cantilever extend along the heading.
     pub heading: f32,
     pub kind: PropKind,
 }
@@ -348,6 +351,7 @@ pub enum PropKind {
     PublicArt {
         name: Option<String>,
     },
+    /// The arrow points to the viewer's right.
     OneWaySign,
     /// Freeway or arterial guide sign.
     GuideSign {
@@ -355,6 +359,8 @@ pub enum PropKind {
         exit: Option<String>,
     },
     BikeRack,
+    /// Lattice tower or steel monopole of a transmission line.
+    PowerTower,
 }
 
 /// Coarse terrain out to the Continental Divide, for the skyline.

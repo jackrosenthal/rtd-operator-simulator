@@ -1,0 +1,10 @@
+# Fixed downloads: textures, fonts, voice models, and sounds.  `rtd-data fetch`
+# verifies each file, and installs the file under <data dir>/assets/<dest>.
+#
+# [[file]]
+# dest = "textures/asphalt"
+# url = "https://example.org/asphalt_2k.zip"
+# sha256 = "..."
+# unzip = true                # extract into the directory `dest`
+# license = "CC0-1.0"
+# attribution = "Author, site"  # repeat in assets/CREDITS.md

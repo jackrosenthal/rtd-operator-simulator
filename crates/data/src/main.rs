@@ -1,15 +1,97 @@
+//! Downloads public sources, and compiles them into the packs described in
+//! `rtd_core::pack`.
+
+mod build;
+mod buildings;
+mod dem;
+mod geom;
+mod gtfs;
+mod inspect;
+mod layers;
+mod matching;
+mod osm;
+mod paths;
+mod rails;
 mod ridership;
+mod roads;
+mod sources;
+mod strands;
+mod tiles;
+mod vertical;
 
-use rtd_core::network::Network;
-use rtd_core::pack;
+use std::io::IsTerminal;
 
-/// Builds `pack/ridership.bin` from `pack/network.bin`.
-fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt::init();
-    let dir = pack::data_dir().join("pack");
-    let net: Network = pack::load(&dir.join("network.bin"))?;
-    let (ridership, report) = ridership::build(&net)?;
-    pack::save(&dir.join("ridership.bin"), &ridership)?;
-    tracing::info!("ridership:\n{report}");
-    Ok(())
+use anyhow::Result;
+use clap::{Args, Parser, Subcommand};
+use rtd_core::{geo, pack};
+use tracing_subscriber::EnvFilter;
+
+/// Download sources and build data packs in `$RTD_SIM_DATA`, or
+/// `~/.local/share/rtd-sim`.
+#[derive(Parser)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Args)]
+struct FetchArgs {
+    /// Download the schedule, map, and city data again.
+    #[arg(long)]
+    refresh: bool,
+}
+
+#[derive(Args)]
+struct BuildArgs {
+    /// Build only an area, in degrees.
+    #[arg(long, num_args = 4, value_names = ["SOUTH", "WEST", "NORTH", "EAST"], allow_hyphen_values = true)]
+    bbox: Option<Vec<f64>>,
+    /// Build the network and graphs, but not the tiles.
+    #[arg(long)]
+    skip_tiles: bool,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Download missing sources.
+    Fetch(FetchArgs),
+    /// Compile the packs from downloaded sources.
+    Build(BuildArgs),
+    /// Fetch, then build.
+    All {
+        #[command(flatten)]
+        fetch: FetchArgs,
+        #[command(flatten)]
+        build: BuildArgs,
+    },
+    /// Look inside the packs.
+    #[command(subcommand)]
+    Inspect(inspect::Inspect),
+}
+
+fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .with_target(false)
+        .with_ansi(std::io::stderr().is_terminal())
+        .with_writer(std::io::stderr)
+        .init();
+    let data = pack::data_dir();
+    let options = |b: BuildArgs| build::Options {
+        bbox: b
+            .bbox
+            .map(|v| (geo::project(v[0], v[1]), geo::project(v[2], v[3]))),
+        tiles: !b.skip_tiles,
+    };
+    match Cli::parse().command {
+        Command::Fetch(f) => sources::fetch(&data, f.refresh),
+        Command::Build(b) => build::build(&data, &options(b)),
+        Command::All { fetch, build } => {
+            sources::fetch(&data, fetch.refresh)?;
+            build::build(&data, &options(build))
+        }
+        Command::Inspect(i) => inspect::run(&data, i),
+    }
 }

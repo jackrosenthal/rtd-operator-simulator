@@ -1,0 +1,682 @@
+//! Turns matched shapes into smooth vehicle paths: the right lane or bus lane
+//! by default, turn lanes ahead of turns, and the curb at stops.
+
+use glam::{DVec2, DVec3};
+use rtd_core::world::*;
+
+use crate::dem::Raster;
+use crate::geom;
+use crate::matching::{Leg, Matcher};
+use crate::roads::Roads;
+
+const STEP: f64 = 1.5;
+/// Bus centerline to the curb while stopped.
+const CURB_GAP: f64 = 1.45;
+
+pub struct Path {
+    pub pts: Vec<DVec3>,
+    pub dist: Vec<f64>,
+    /// `(leg, start, end)` in path meters.
+    pub legs: Vec<(usize, f64, f64)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Move {
+    Left,
+    Right,
+    KeepLeft,
+    KeepRight,
+}
+
+struct LegGeom {
+    /// Centerline in travel order, with elevation.
+    pts: Vec<DVec3>,
+    len: f64,
+    start_dir: DVec2,
+    end_dir: DVec2,
+    edge: Option<(usize, bool)>,
+}
+
+fn angle(a: DVec2, b: DVec2) -> f64 {
+    a.perp_dot(b).atan2(a.dot(b))
+}
+
+const CORNER: f64 = 0.5;
+
+/// Elevations along `z`, parallel to an edge's points.
+fn leg_geometry(
+    m: &Matcher,
+    legs: &[Leg],
+    z: &dyn Fn(usize) -> Vec<f64>,
+    shape: &[DVec2],
+    dem: &Raster,
+) -> Vec<LegGeom> {
+    let cum = geom::cumulative(shape);
+    let mut out: Vec<LegGeom> = Vec::new();
+    for l in legs {
+        let pts: Vec<DVec3> = match l.arc {
+            Some(a) => {
+                let i = a as usize / 2;
+                let ez = z(i);
+                m.leg_points(l)
+                    .into_iter()
+                    .map(|(s, p)| p.extend(geom::lerp_at(&m.edges[i].cum, &ez, s)))
+                    .collect()
+            }
+            None => {
+                let n = ((l.end - l.start) / 5.0).ceil().max(1.0) as usize;
+                (0..=n)
+                    .map(|k| {
+                        let s = l.start + (l.end - l.start) * k as f64 / n as f64;
+                        let p = geom::point_at(shape, &cum, s).0;
+                        p.extend(dem.at(p))
+                    })
+                    .collect()
+            }
+        };
+        let flat: Vec<DVec2> = pts.iter().map(|p| p.truncate()).collect();
+        let c = geom::cumulative(&flat);
+        let len = c[c.len() - 1];
+        let reach = 7.0f64.min(len);
+        let a = geom::point_at(&flat, &c, reach).0 - flat[0];
+        let b = flat[flat.len() - 1] - geom::point_at(&flat, &c, len - reach).0;
+        out.push(LegGeom {
+            pts,
+            len,
+            start_dir: a.normalize_or(DVec2::X),
+            end_dir: b.normalize_or(DVec2::X),
+            edge: l.arc.map(|a| (a as usize / 2, a & 1 == 0)),
+        });
+    }
+    // Shift the ends of unmapped legs to meet their neighbors' elevation.
+    for i in 0..out.len() {
+        if out[i].edge.is_some() {
+            continue;
+        }
+        let a = i.checked_sub(1).map(|j| out[j].pts[out[j].pts.len() - 1].z);
+        let b = out.get(i + 1).map(|g| g.pts[0].z);
+        let g = &mut out[i];
+        let n = g.pts.len() - 1;
+        let da = a.map_or(0.0, |a| a - g.pts[0].z);
+        let db = b.map_or(0.0, |b| b - g.pts[n].z);
+        for (k, p) in g.pts.iter_mut().enumerate() {
+            let t = k as f64 / n as f64;
+            p.z += da * (1.0 - t) + db * t;
+        }
+    }
+    out
+}
+
+/// Lanes usable by a bus in the direction of travel, left to right, with
+/// their offsets to the right of the centerline.
+fn bus_lanes(e: &RoadEdge, forward: bool) -> Vec<(f64, Lane)> {
+    let mut v: Vec<(f64, Lane)> = e
+        .lanes
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| {
+            l.forward == forward
+                && matches!(l.kind, LaneKind::Drive | LaneKind::Bus | LaneKind::Express)
+        })
+        .map(|(i, l)| {
+            let o = e.lane_offset(i) as f64;
+            (if forward { o } else { -o }, *l)
+        })
+        .collect();
+    if !forward {
+        v.reverse();
+    }
+    v
+}
+
+fn choose_lane(e: &RoadEdge, forward: bool, ahead: Option<(Move, f64)>, express: bool) -> f64 {
+    let lanes = bus_lanes(e, forward);
+    if lanes.is_empty() {
+        return 0.0;
+    }
+    let find = |f: &dyn Fn(&Lane) -> bool| lanes.iter().rev().find(|(_, l)| f(l)).map(|l| l.0);
+    let rightmost = lanes[lanes.len() - 1].0;
+    let through = |l: &Lane| l.turns == 0 || l.turns & TURN_THROUGH != 0;
+    let default = || {
+        find(&|l| l.kind == LaneKind::Bus && (through(l) || l.turns == TURN_RIGHT))
+            .or_else(|| find(&|l| l.kind == LaneKind::Drive && through(l)))
+            .unwrap_or(rightmost)
+    };
+    match ahead {
+        Some((Move::Left, d)) if d < 45.0 => {
+            find(&|l| l.turns & TURN_LEFT != 0 && l.kind != LaneKind::Express).unwrap_or_else(
+                || {
+                    // A center turn lane doubles as the left-turn lane.
+                    let center = (0..e.lanes.len())
+                        .find(|&i| e.lanes[i].kind == LaneKind::CenterTurn)
+                        .map(|i| e.lane_offset(i) as f64);
+                    center.map_or(lanes[0].0, |o| if forward { o } else { -o })
+                },
+            )
+        }
+        Some((Move::Left, d)) if d < 170.0 => lanes
+            .iter()
+            .find(|(_, l)| l.kind == LaneKind::Drive && through(l))
+            .map_or(lanes[0].0, |l| l.0),
+        Some((Move::KeepLeft, d)) if d < 500.0 => lanes[0].0,
+        Some((Move::Right, d)) if d < 45.0 => {
+            find(&|l| l.turns & TURN_RIGHT != 0).unwrap_or(rightmost)
+        }
+        Some((Move::KeepRight, d)) if d < 700.0 => {
+            if d < 120.0 {
+                rightmost
+            } else {
+                find(&|l| l.kind == LaneKind::Drive).unwrap_or(rightmost)
+            }
+        }
+        _ if express => find(&|l| l.kind == LaneKind::Express).unwrap_or_else(default),
+        _ => default(),
+    }
+}
+
+/// Offset of the bus centerline when pulled up to the right curb.
+fn curb_offset(e: &RoadEdge) -> f64 {
+    e.width() as f64 / 2.0 - CURB_GAP
+}
+
+/// Stop positions along a polyline: near each stop, in order, and close to
+/// the schedule's hint (a fraction of the total length).
+pub fn locate(pts: &[DVec2], cum: &[f64], stops: &[(DVec2, f64)]) -> Vec<f64> {
+    let total = cum[cum.len() - 1];
+    let cands: Vec<Vec<(f64, f64)>> = stops
+        .iter()
+        .map(|&(p, hint)| {
+            // Local minima of the distance to the polyline.
+            let d: Vec<(f64, f64)> = pts
+                .windows(2)
+                .enumerate()
+                .map(|(i, w)| {
+                    let (d, t) = geom::seg_dist(p, w[0], w[1]);
+                    (d, cum[i] + (cum[i + 1] - cum[i]) * t)
+                })
+                .collect();
+            let mut v: Vec<(f64, f64)> = (0..d.len())
+                .filter(|&i| {
+                    (i == 0 || d[i].0 <= d[i - 1].0) && (i + 1 == d.len() || d[i].0 <= d[i + 1].0)
+                })
+                .map(|i| d[i])
+                .collect();
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let best = v[0].0;
+            v.retain(|c| c.0 < best + 60.0);
+            v.truncate(12);
+            v.into_iter()
+                .map(|(d, s)| {
+                    let off = if hint >= 0.0 {
+                        (s - hint * total).abs()
+                    } else {
+                        0.0
+                    };
+                    (s, d * d / 50.0 + off / 40.0)
+                })
+                .collect()
+        })
+        .collect();
+    let mut cost: Vec<Vec<(f64, usize)>> = Vec::new();
+    for (i, c) in cands.iter().enumerate() {
+        let row = c
+            .iter()
+            .map(|&(s, e)| {
+                if i == 0 {
+                    return (e, 0);
+                }
+                cost[i - 1]
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &(v, _))| {
+                        let back = (cands[i - 1][k].0 - s).max(0.0);
+                        (v + e + if back > 0.0 { 50.0 + back } else { 0.0 }, k)
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .unwrap()
+            })
+            .collect();
+        cost.push(row);
+    }
+    let mut out = vec![0.0; stops.len()];
+    let Some(last) = cost.last() else {
+        return out;
+    };
+    let mut k = (0..last.len())
+        .min_by(|&a, &b| last[a].0.total_cmp(&last[b].0))
+        .unwrap();
+    for i in (0..stops.len()).rev() {
+        out[i] = cands[i][k].0;
+        k = cost[i][k].1;
+    }
+    for i in 1..out.len() {
+        out[i] = f64::max(out[i], out[i - 1]);
+    }
+    out
+}
+
+struct Control {
+    p: DVec2,
+    z: f64,
+    leg: usize,
+    /// Offset polylines meet at a corner here.
+    corner: f64,
+}
+
+/// `stops` lists every pattern's stops as `(position, hint)` sequences.
+pub fn bus_path(
+    m: &Matcher,
+    roads: &Roads,
+    legs: &[Leg],
+    shape: &[DVec2],
+    dem: &Raster,
+    patterns: &[Vec<(DVec2, f64)>],
+) -> Path {
+    let g = leg_geometry(m, legs, &|i| roads.edges[i].z.clone(), shape, dem);
+    let n = g.len();
+    let attr = |i: usize| g[i].edge.map(|(e, f)| (&roads.edges[e].attr, f));
+
+    // The maneuver at the end of each leg.
+    let moves: Vec<Option<Move>> = (0..n)
+        .map(|i| {
+            let next = g.get(i + 1)?;
+            let a = angle(g[i].end_dir, next.start_dir);
+            if a.abs() > CORNER {
+                return Some(if a > 0.0 { Move::Left } else { Move::Right });
+            }
+            let ((cur, fwd), (nx, _)) = (attr(i)?, attr(i + 1)?);
+            if !nx.link || cur.link {
+                return None;
+            }
+            // A ramp: compare with the road's continuation.
+            let node = if fwd { cur.to.0 } else { cur.from.0 };
+            let (ei, en) = (g[i].edge?.0 as u32, g[i + 1].edge?.0 as u32);
+            roads.nodes[node as usize]
+                .edges
+                .iter()
+                .filter(|&&e| e != ei && e != en)
+                .map(|&e| &roads.edges[e as usize])
+                .find(|e| e.attr.class.drivable_here() && e.attr.from.0 == node)
+                .map(|e| {
+                    let main = crate::roads::heading_from(e, node);
+                    if angle(main, next.start_dir) > 0.0 {
+                        Move::KeepLeft
+                    } else {
+                        Move::KeepRight
+                    }
+                })
+                .or(Some(Move::KeepRight))
+        })
+        .collect();
+    // The next maneuver, with the distance from the end of the leg.
+    let mut ahead: Vec<Option<(Move, f64)>> = vec![None; n];
+    let mut carry: Option<(Move, f64)> = None;
+    for i in (0..n).rev() {
+        carry = match moves[i] {
+            Some(m) => Some((m, 0.0)),
+            None => carry,
+        };
+        ahead[i] = carry;
+        carry = carry.map(|(m, d)| (m, d + g[i].len));
+    }
+    // Long freeway runs use the express lanes between ramps.
+    let mut express = vec![false; n];
+    let freeway =
+        |i: usize| attr(i).is_some_and(|(e, _)| e.class == RoadClass::Motorway && !e.link);
+    let mut i = 0;
+    while i < n {
+        if !freeway(i) {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < n && freeway(j) {
+            j += 1;
+        }
+        let total: f64 = g[i..j].iter().map(|l| l.len).sum();
+        let mut at = 0.0;
+        if total > 3000.0 {
+            for k in i..j {
+                let mid = at + g[k].len / 2.0;
+                express[k] = mid > 700.0 && total - mid > 900.0;
+                at += g[k].len;
+            }
+        }
+        i = j;
+    }
+
+    let base: Vec<f64> = (0..n)
+        .map(|i| attr(i).map_or(0.0, |(e, f)| choose_lane(e, f, ahead[i], express[i])))
+        .collect();
+
+    // Stops along the whole centerline.
+    let center: Vec<DVec2> = g
+        .iter()
+        .flat_map(|l| l.pts.iter().map(|p| p.truncate()))
+        .collect();
+    let center_cum = geom::cumulative(&center);
+    let mut leg_start = Vec::with_capacity(n + 1);
+    let mut k = 0;
+    for l in &g {
+        leg_start.push(center_cum[k]);
+        k += l.pts.len();
+    }
+    leg_start.push(center_cum[center_cum.len() - 1]);
+    let mut bumps: Vec<(f64, f64)> = Vec::new();
+    for stops in patterns {
+        for (s, &(p, _)) in locate(&center, &center_cum, stops).into_iter().zip(stops) {
+            let i = (leg_start.partition_point(|&a| a <= s).max(1) - 1).min(n - 1);
+            let Some((e, _)) = attr(i) else {
+                continue;
+            };
+            if e.class == RoadClass::Motorway && !e.link {
+                continue;
+            }
+            let (q, d) = geom::point_at(&center, &center_cum, s);
+            let right = -d.perp_dot(p - q);
+            let shift = curb_offset(e) - base[i];
+            if right > 0.5 && (0.1..7.0).contains(&shift) {
+                bumps.push((s, shift));
+            }
+        }
+    }
+    bumps.sort_by(|a, b| a.0.total_cmp(&b.0));
+    bumps.dedup_by(|a, b| (a.0 - b.0).abs() < 1.0);
+    let ease = |t: f64| {
+        let t = t.clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let bump_at = |s: f64| {
+        let from = bumps.partition_point(|b| b.0 < s - 20.0);
+        bumps[from..]
+            .iter()
+            .take_while(|b| b.0 < s + 45.0)
+            .map(|&(at, a)| {
+                let d = s - at;
+                a * if d < -14.0 {
+                    ease((d + 36.0) / 22.0)
+                } else if d <= 1.0 {
+                    1.0
+                } else {
+                    ease(1.0 - (d - 1.0) / 16.0)
+                }
+            })
+            .fold(0.0, f64::max)
+    };
+
+    // Runs of legs between corners become offset polylines, joined where
+    // they intersect.
+    let mut runs: Vec<Vec<Control>> = Vec::new();
+    let mut i = 0;
+    while i < n {
+        let mut j = i;
+        while j + 1 < n && angle(g[j].end_dir, g[j + 1].start_dir).abs() <= CORNER {
+            j += 1;
+        }
+        let (s0, s1) = (leg_start[i], leg_start[j + 1]);
+        // Lane changes as eased steps.
+        let mut steps: Vec<(f64, f64, f64)> = Vec::new();
+        for k in i..j {
+            let d = base[k + 1] - base[k];
+            if d.abs() < 0.01 {
+                continue;
+            }
+            let fast = attr(k).is_some_and(|(e, _)| e.speed_limit > 20.0);
+            let want = d.abs() * if fast { 24.0 } else { 10.0 };
+            let at = leg_start[k + 1];
+            let into_turn = matches!(ahead[k + 1], Some((_, d)) if d < 45.0);
+            let room = g[k + 1].len * if into_turn { 0.6 } else { 0.9 };
+            let len = want.clamp(12.0, 110.0);
+            let (a, b) = if into_turn {
+                (at - 6.0, at + len.min(room.max(8.0)))
+            } else {
+                (
+                    at - (len / 2.0).min(g[k].len * 0.9),
+                    at + (len / 2.0).min(room),
+                )
+            };
+            steps.push((a, b.max(a + 4.0), d));
+        }
+        let mut run = Vec::new();
+        for leg in i..=j {
+            let l = &g[leg];
+            let flat: Vec<DVec2> = l.pts.iter().map(|p| p.truncate()).collect();
+            let cum = geom::cumulative(&flat);
+            let zs: Vec<f64> = l.pts.iter().map(|p| p.z).collect();
+            let count = (l.len / STEP).ceil().max(1.0) as usize;
+            for k in usize::from(leg > i)..=count {
+                let s = l.len * k as f64 / count as f64;
+                let (p, _) = geom::point_at(&flat, &cum, s);
+                // Average the heading so that offsets turn bends smoothly.
+                let a = geom::point_at(&flat, &cum, (s - 2.0).max(0.0)).0;
+                let b = geom::point_at(&flat, &cum, (s + 2.0).min(l.len)).0;
+                let mut d = (b - a).normalize_or(l.start_dir);
+                if s < 2.0 && leg > i {
+                    d = (d + g[leg - 1].end_dir).normalize_or(d);
+                } else if l.len - s < 2.0 && leg < j {
+                    d = (d + g[leg + 1].start_dir).normalize_or(d);
+                }
+                let at = (leg_start[leg] + s).clamp(s0, s1);
+                let lane = base[i]
+                    + steps
+                        .iter()
+                        .map(|&(a, b, d)| d * ease((at - a) / (b - a)))
+                        .sum::<f64>();
+                run.push(Control {
+                    p: p - geom::left(d) * (lane + bump_at(at)),
+                    z: geom::lerp_at(&cum, &zs, s),
+                    leg,
+                    corner: 0.0,
+                });
+            }
+        }
+        runs.push(run);
+        i = j + 1;
+    }
+    let mut ctl: Vec<Control> = Vec::new();
+    for run in runs {
+        join(&mut ctl, run);
+    }
+    finish(ctl, 13.0, 6.0)
+}
+
+trait Drivable {
+    fn drivable_here(self) -> bool;
+}
+impl Drivable for RoadClass {
+    fn drivable_here(self) -> bool {
+        self <= RoadClass::Tertiary
+    }
+}
+
+/// Appends `b` to `a`, cutting both at the point where they cross.
+fn join(a: &mut Vec<Control>, mut b: Vec<Control>) {
+    const REACH: usize = 27;
+    if a.is_empty() {
+        *a = b;
+        return;
+    }
+    if b.len() < 2 || a.len() < 2 {
+        a.append(&mut b);
+        return;
+    }
+    let na = a.len();
+    let da = (a[na - 1].p - a[na - 2].p).normalize_or_zero();
+    let db = (b[1].p - b[0].p).normalize_or_zero();
+    let turn = angle(da, db).abs();
+    let mut tail: Vec<DVec2> = a[na.saturating_sub(REACH)..].iter().map(|c| c.p).collect();
+    let tail_from = na - tail.len();
+    tail.push(a[na - 1].p + da * 25.0);
+    let mut head: Vec<DVec2> = vec![b[0].p - db * 25.0];
+    head.extend(b.iter().take(REACH).map(|c| c.p));
+    let mut best: Option<(f64, usize, usize, DVec2)> = None;
+    for i in 0..tail.len() - 1 {
+        for j in 0..head.len() - 1 {
+            if let Some((t, _)) = geom::seg_cross(tail[i], tail[i + 1], head[j], head[j + 1]) {
+                let x = tail[i].lerp(tail[i + 1], t);
+                let d = x.distance(a[na - 1].p) + x.distance(b[0].p);
+                if best.is_none_or(|b| d < b.0) {
+                    best = Some((d, i, j, x));
+                }
+            }
+        }
+    }
+    let (z, leg) = (a[na - 1].z, a[na - 1].leg);
+    let corner = if turn < 2.6 {
+        (turn / 2.0).tan().min(1.4)
+    } else {
+        1.2
+    };
+    if let Some((_, i, j, x)) = best {
+        a.truncate(tail_from + i + 1);
+        // Head index 0 is the extension before the first point.
+        b.drain(..j);
+        // Fill the extensions, so that spacing stays even.
+        let from = a[a.len() - 1].p;
+        fill(a, from, x, z, leg);
+        a.push(Control {
+            p: x,
+            z,
+            leg,
+            corner,
+        });
+        let to = b.first().map(|c| (c.p, c.z, c.leg));
+        if let Some((to, z, leg)) = to {
+            fill(a, x, to, z, leg);
+        }
+    } else {
+        let to = b[0].p;
+        let from = a[na - 1].p;
+        a[na - 1].corner = corner;
+        fill(a, from, to, z, leg);
+        b[0].corner = corner;
+    }
+    a.append(&mut b);
+}
+
+fn fill(a: &mut Vec<Control>, from: DVec2, to: DVec2, z: f64, leg: usize) {
+    let n = (from.distance(to) / STEP) as usize;
+    for k in 1..n {
+        a.push(Control {
+            p: from.lerp(to, k as f64 / n as f64),
+            z,
+            leg,
+            corner: 0.0,
+        });
+    }
+}
+
+fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64) -> Path {
+    let mut ctl = ctl;
+    let first = ctl[0].leg;
+    ctl.dedup_by(|b, a| {
+        let close = a.p.distance(b.p) < 0.2;
+        if close {
+            a.corner = a.corner.max(b.corner);
+        }
+        close
+    });
+    let p: Vec<DVec2> = ctl.iter().map(|c| c.p).collect();
+    let s = geom::cumulative(&p);
+    let n = p.len();
+    if n < 3 {
+        let pts: Vec<DVec3> = ctl.iter().map(|c| c.p.extend(c.z)).collect();
+        let total = s[n - 1];
+        return Path {
+            pts,
+            dist: s,
+            legs: vec![(first, 0.0, total)],
+        };
+    }
+    let mut w: Vec<f64> = (0..n)
+        .map(|i| (s[(i + 1).min(n - 1)] - s[i.saturating_sub(1)]) / 2.0)
+        .collect();
+    let corners: Vec<usize> = (0..n).filter(|&i| ctl[i].corner > 0.0).collect();
+    for (c, &i) in corners.iter().enumerate() {
+        let room = [
+            c.checked_sub(1)
+                .map_or(s[i], |j| (s[i] - s[corners[j]]) * 0.55),
+            corners
+                .get(c + 1)
+                .map_or(s[n - 1] - s[i], |&j| (s[j] - s[i]) * 0.55),
+        ];
+        let free = radius * ctl[i].corner;
+        for (side, room) in room.into_iter().enumerate() {
+            let free = free.min(room).max(0.5);
+            let range: Box<dyn Iterator<Item = usize>> = if side == 0 {
+                Box::new((0..=i).rev())
+            } else {
+                Box::new(i..n)
+            };
+            for k in range {
+                let d = (s[k] - s[i]).abs();
+                if d > free * 1.3 {
+                    break;
+                }
+                let f = ((d / free - 0.8) / 0.5).clamp(0.0, 1.0);
+                w[k] *= 1e-4 + f * f;
+            }
+        }
+    }
+    let k = vec![stiffness.powi(4); n];
+    let xs: Vec<f64> = p.iter().map(|p| p.x).collect();
+    let ys: Vec<f64> = p.iter().map(|p| p.y).collect();
+    let zs: Vec<f64> = ctl.iter().map(|c| c.z).collect();
+    let flat = vec![1.0; n];
+    let (x, y, z) = (
+        geom::smooth(&s, &xs, &w, &k),
+        geom::smooth(&s, &ys, &w, &k),
+        geom::smooth(&s, &zs, &flat, &vec![100.0; n]),
+    );
+    let full: Vec<DVec3> = (0..n).map(|i| DVec3::new(x[i], y[i], z[i])).collect();
+    let flat: Vec<DVec2> = full.iter().map(|p| p.truncate()).collect();
+    let cum = geom::cumulative(&flat);
+    let mut legs: Vec<(usize, f64, f64)> = Vec::new();
+    for (c, &d) in ctl.iter().zip(&cum) {
+        match legs.last_mut() {
+            Some(l) if l.0 >= c.leg => l.2 = d,
+            Some(l) => {
+                let start = l.2;
+                legs.push((c.leg, start, d));
+            }
+            None => legs.push((c.leg, 0.0, d)),
+        }
+    }
+    let keep = geom::simplify(&full, 0.02, 0.03, 25.0);
+    let pts: Vec<DVec3> = keep.iter().map(|&i| full[i]).collect();
+    // Distances of the simplified line, with leg extents rescaled to match.
+    let flat: Vec<DVec2> = pts.iter().map(|p| p.truncate()).collect();
+    let dist = geom::cumulative(&flat);
+    let old: Vec<f64> = keep.iter().map(|&i| cum[i]).collect();
+    for l in &mut legs {
+        l.1 = geom::lerp_at(&old, &dist, l.1);
+        l.2 = geom::lerp_at(&old, &dist, l.2);
+    }
+    Path { pts, dist, legs }
+}
+
+pub fn rail_path(
+    m: &Matcher,
+    z: &dyn Fn(usize) -> Vec<f64>,
+    legs: &[Leg],
+    shape: &[DVec2],
+    dem: &Raster,
+) -> Path {
+    let mut ctl = Vec::new();
+    for (leg, l) in leg_geometry(m, legs, z, shape, dem).iter().enumerate() {
+        let flat: Vec<DVec2> = l.pts.iter().map(|p| p.truncate()).collect();
+        let cum = geom::cumulative(&flat);
+        let zs: Vec<f64> = l.pts.iter().map(|p| p.z).collect();
+        let n = (l.len / 2.5).ceil().max(1.0) as usize;
+        for k in usize::from(leg > 0)..=n {
+            let s = l.len * k as f64 / n as f64;
+            ctl.push(Control {
+                p: geom::point_at(&flat, &cum, s).0,
+                z: geom::lerp_at(&cum, &zs, s),
+                leg,
+                corner: 0.0,
+            });
+        }
+    }
+    finish(ctl, 25.0, 5.0)
+}

@@ -1,0 +1,295 @@
+//! Cuts and fills the terrain to meet roads and tracks.
+
+use std::collections::HashMap;
+
+use glam::DVec2;
+use rayon::prelude::*;
+use rtd_core::geo::TileId;
+use rtd_core::world::*;
+
+use crate::dem::Raster;
+use crate::geom::{self, SegIndex};
+use crate::rails::Rails;
+use crate::roads::{Mask, Roads, RoadsExt};
+
+/// How far the terrain sits below a road surface, and below top of rail.
+const ROAD_DROP: f64 = 0.15;
+const RAIL_DROP: f64 = 0.55;
+/// Terrain within this distance of the pavement edge stays level with the
+/// road: a little more than a terrain cell's diagonal.
+const LEVEL: f64 = 12.0;
+
+struct Corridor {
+    z: Vec<f64>,
+    half: f64,
+    drop: f64,
+    street: bool,
+}
+
+pub struct Grader<'a> {
+    dem: &'a Raster,
+    corridors: Vec<Corridor>,
+    index: SegIndex,
+    decks: Vec<(Vec<f64>, f64)>,
+    deck_index: SegIndex,
+    /// Open cuts beside tunnel portals: points, elevations, and half width.
+    trenches: Vec<(Vec<DVec2>, Vec<f64>, f64)>,
+}
+
+fn segments<'a>(it: impl Iterator<Item = &'a [DVec2]>) -> SegIndex {
+    geom::index(it.enumerate().map(|(i, p)| (i as u32, p)))
+}
+
+impl<'a> Grader<'a> {
+    pub fn new(dem: &'a Raster, roads: &Roads, rails: &Rails) -> Self {
+        let trench = trenches(dem, roads);
+        let mut corridors = Vec::new();
+        let mut lines: Vec<&[DVec2]> = Vec::new();
+        let mut decks = Vec::new();
+        let mut deck_lines: Vec<&[DVec2]> = Vec::new();
+        for (e, trench) in roads.edges.iter().zip(&trench) {
+            let half = e.attr.width() as f64 / 2.0;
+            if e.attr.bridge {
+                deck_lines.push(&e.pts);
+                decks.push((e.z.clone(), half));
+            } else if e.attr.class.drivable() && !e.attr.tunnel && !trench {
+                lines.push(&e.pts);
+                corridors.push(Corridor {
+                    z: e.z.clone(),
+                    half,
+                    drop: ROAD_DROP,
+                    street: true,
+                });
+            }
+        }
+        for e in &rails.edges {
+            if e.attr.bridge {
+                deck_lines.push(&e.pts);
+                decks.push((e.z.clone(), 2.5));
+            } else if !e.attr.tunnel && !e.attr.in_street {
+                lines.push(&e.pts);
+                corridors.push(Corridor {
+                    z: e.z.clone(),
+                    half: 2.0,
+                    drop: RAIL_DROP,
+                    street: false,
+                });
+            }
+        }
+        Self {
+            dem,
+            index: segments(lines.into_iter()),
+            corridors,
+            deck_index: segments(deck_lines.into_iter()),
+            decks,
+            trenches: roads
+                .edges
+                .iter()
+                .zip(&trench)
+                .filter(|(_, t)| **t)
+                .map(|(e, _)| (e.pts.clone(), e.z.clone(), e.attr.width() as f64 / 2.0))
+                .collect(),
+        }
+    }
+
+    /// Closest point on each corridor within `r`: corridor, distance beyond
+    /// the pavement edge, and elevation.
+    fn nearby(&self, p: DVec2, r: f64) -> Vec<(u32, f64, f64)> {
+        let mut v: Vec<(u32, f64, f64)> = Vec::new();
+        for s in self.index.locate(geom::around(p, r)) {
+            let c = &self.corridors[s.id as usize];
+            let (d, t) = geom::seg_dist(p, s.a, s.b);
+            let e = d - c.half;
+            if e > r {
+                continue;
+            }
+            let i = s.i as usize;
+            let z = c.z[i] + (c.z[i + 1] - c.z[i]) * t;
+            match v.iter_mut().find(|x| x.0 == s.id) {
+                Some(x) if e < x.1 => *x = (s.id, e, z),
+                Some(_) => {}
+                None => v.push((s.id, e, z)),
+            }
+        }
+        v
+    }
+
+    /// Finished terrain elevation.
+    pub fn graded(&self, p: DVec2) -> f64 {
+        let base = self.dem.at(p);
+        let (mut sum, mut total, mut reach) = (0.0, 0.0, 0.0f64);
+        let mut lowest = f64::MAX;
+        for (id, e, z) in self.nearby(p, 45.0) {
+            let c = &self.corridors[id as usize];
+            let e = e.max(0.0);
+            let z = z - c.drop;
+            let fade = (3.0 * (z - base).abs()).clamp(8.0, 30.0);
+            let t = (1.0 - (e - LEVEL) / fade).clamp(0.0, 1.0);
+            let w = t * t * (3.0 - 2.0 * t);
+            if w <= 0.0 {
+                continue;
+            }
+            reach = reach.max(w);
+            let k = w / (0.5 + e).powi(3);
+            sum += z * k;
+            total += k;
+            if e < 9.0 {
+                lowest = lowest.min(z);
+            }
+        }
+        let mut z = base;
+        if total > 0.0 {
+            z += (sum / total - base) * reach;
+        }
+        z = z.min(lowest);
+        for s in self.deck_index.locate(geom::around(p, 25.0)) {
+            let (dz, half) = &self.decks[s.id as usize];
+            let (d, t) = geom::seg_dist(p, s.a, s.b);
+            if d < half + 6.0 {
+                let i = s.i as usize;
+                z = z.min(dz[i] + (dz[i + 1] - dz[i]) * t - 0.4);
+            }
+        }
+        z
+    }
+
+    /// Elevation to stand on: pavement, a raised sidewalk beside a street, or
+    /// the terrain.
+    pub fn surface(&self, p: DVec2) -> f64 {
+        let street = self
+            .nearby(p, 9.0)
+            .into_iter()
+            .filter(|(id, ..)| self.corridors[*id as usize].street)
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        match street {
+            Some((_, e, z)) if e < 0.2 => z + 0.02,
+            Some((_, _, z)) => z + 0.13,
+            None => self.graded(p) + 0.04,
+        }
+    }
+
+    /// Lays paths on the finished ground.
+    pub fn drape_footways(&self, roads: &mut Roads, mask: &Mask) {
+        let mut fixed = vec![false; roads.nodes.len()];
+        let path =
+            |e: &crate::roads::Edge| !e.attr.class.drivable() && !e.attr.bridge && !e.attr.tunnel;
+        for e in roads.edges.iter().filter(|e| !path(e)) {
+            fixed[e.attr.from.ix()] = true;
+            fixed[e.attr.to.ix()] = true;
+        }
+        roads
+            .nodes
+            .par_iter_mut()
+            .zip(&fixed)
+            .for_each(|(n, fixed)| {
+                if !fixed && !n.edges.is_empty() && mask.contains(&TileId::containing(n.p)) {
+                    n.z = self.surface(n.p);
+                }
+            });
+        let nodes = &roads.nodes;
+        roads.edges.par_iter_mut().for_each(|e| {
+            if !path(e) || !mask.contains(&TileId::containing(e.pts[0])) {
+                return;
+            }
+            let mut pts = vec![e.pts[0]];
+            for w in e.pts.windows(2) {
+                let n = (w[0].distance(w[1]) / 4.0).ceil().max(1.0) as usize;
+                pts.extend((1..=n).map(|k| w[0].lerp(w[1], k as f64 / n as f64)));
+            }
+            let cum = geom::cumulative(&pts);
+            let total = cum[cum.len() - 1];
+            let mut z: Vec<f64> = pts.iter().map(|p| self.surface(*p)).collect();
+            let n = z.len() - 1;
+            let da = nodes[e.attr.from.ix()].z - z[0];
+            let db = nodes[e.attr.to.ix()].z - z[n];
+            // Meet the nodes, spreading a bridge's step over a ramp.
+            let ramp = |d: f64| (d.abs() * 12.0).clamp(3.0, 60.0).min(total);
+            for (z, c) in z.iter_mut().zip(&cum) {
+                *z += da * (1.0 - c / ramp(da)).max(0.0);
+                *z += db * (1.0 - (total - c) / ramp(db)).max(0.0);
+            }
+            (e.pts, e.z) = (pts, z);
+        });
+    }
+
+    pub fn holes(&self) -> Vec<Polygon> {
+        let mut out = Vec::new();
+        for (pts, z, half) in &self.trenches {
+            let open: Vec<bool> = pts
+                .iter()
+                .zip(z)
+                .map(|(p, z)| self.graded(*p) > z - 0.05)
+                .collect();
+            let mut i = 0;
+            while i < pts.len() {
+                if !open[i] {
+                    i += 1;
+                    continue;
+                }
+                let mut j = i;
+                while j + 1 < pts.len() && open[j + 1] {
+                    j += 1;
+                }
+                if j > i {
+                    out.push(strip(&pts[i..=j], half + 0.4));
+                }
+                i = j + 1;
+            }
+        }
+        out
+    }
+}
+
+/// Counterclockwise outline of a polyline widened by `half` to each side.
+pub fn strip(p: &[DVec2], half: f64) -> Polygon {
+    let normal = |i: usize| {
+        let d = p[(i + 1).min(p.len() - 1)] - p[i.saturating_sub(1)];
+        geom::left(d.normalize_or(DVec2::X)) * half
+    };
+    let right = (0..p.len()).map(|i| p[i] - normal(i));
+    let left = (0..p.len()).rev().map(|i| p[i] + normal(i));
+    Polygon {
+        outer: right.chain(left).map(super::f2).collect(),
+        holes: vec![],
+    }
+}
+
+/// Edges that descend below the terrain on their way into a tunnel.
+fn trenches(dem: &Raster, roads: &Roads) -> Vec<bool> {
+    let mut out = vec![false; roads.edges.len()];
+    let mut dist: HashMap<u32, f64> = HashMap::new();
+    let mut queue: Vec<u32> = Vec::new();
+    for e in &roads.edges {
+        if e.attr.tunnel && e.attr.class.drivable() {
+            for n in [e.attr.from.0, e.attr.to.0] {
+                dist.insert(n, 0.0);
+                queue.push(n);
+            }
+        }
+    }
+    while let Some(n) = queue.pop() {
+        let d = dist[&n];
+        for &i in &roads.nodes[n as usize].edges {
+            let e = &roads.edges[i as usize];
+            if e.attr.tunnel || e.attr.bridge || !e.attr.class.drivable() {
+                continue;
+            }
+            let below = e.pts.iter().zip(&e.z).any(|(p, z)| dem.at(*p) - z > 0.8);
+            if !below {
+                continue;
+            }
+            out[i as usize] = true;
+            let m = if e.attr.from.0 == n {
+                e.attr.to.0
+            } else {
+                e.attr.from.0
+            };
+            let far = d + geom::length(&e.pts);
+            if far < 250.0 && dist.get(&m).is_none_or(|x| far < *x) {
+                dist.insert(m, far);
+                queue.push(m);
+            }
+        }
+    }
+    out
+}

@@ -1,0 +1,318 @@
+//! Compiles tiles: graded terrain, buildings, land cover, lines, and props.
+
+mod areas;
+mod grade;
+mod props;
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+
+use anyhow::Result;
+use glam::DVec2;
+use rayon::prelude::*;
+use rstar::primitives::{GeomWithData, Rectangle};
+use rstar::{RTree, RTreeObject};
+use rtd_core::geo::{TILE_SIZE, TileId};
+use rtd_core::network::Mode;
+use rtd_core::pack;
+use rtd_core::world::*;
+use tracing::info;
+
+use crate::buildings::{self, Footprint};
+use crate::geom::{self, SegIndex};
+use crate::gtfs::Feed;
+use crate::osm::Osm;
+use crate::rails::Rails;
+use crate::roads::{Mask, Roads, RoadsExt};
+
+pub use grade::Grader;
+
+/// Where a stop's sign stands, and which way its traffic heads.
+#[derive(Clone, Copy)]
+pub struct Site {
+    pub p: DVec2,
+    pub z: f64,
+    pub dir: DVec2,
+    pub mode: Mode,
+}
+
+pub struct Inputs<'a> {
+    pub sources: &'a Path,
+    pub pack_dir: &'a Path,
+    pub osm: &'a Osm,
+    pub roads: &'a Roads,
+    pub rails: &'a Rails,
+    pub feed: &'a Feed,
+    pub served: &'a [Option<Site>],
+    pub mask: &'a Mask,
+    /// Leave tiles outside the mask in place.
+    pub partial: bool,
+}
+
+type BoxIx = GeomWithData<Rectangle<[f64; 2]>, usize>;
+
+/// Spatial lookups shared by every tile.
+struct Env<'a> {
+    input: &'a Inputs<'a>,
+    grader: &'a Grader<'a>,
+    footprints: Vec<Footprint>,
+    footprint_ix: RTree<BoxIx>,
+    streets: SegIndex,
+    zones: areas::Zones,
+}
+
+impl Env<'_> {
+    fn on_street(&self, p: DVec2, margin: f64) -> bool {
+        self.streets
+            .locate(geom::around(p, 16.0 + margin))
+            .any(|s| {
+                let half = self.input.roads.edges[s.id as usize].attr.width() as f64 / 2.0;
+                geom::seg_dist(p, s.a, s.b).0 < half + margin
+            })
+    }
+
+    fn in_building(&self, p: DVec2, margin: f64) -> bool {
+        self.footprint_ix
+            .locate_in_envelope_intersecting(geom::around(p, margin))
+            .any(|b| {
+                let f = &self.footprints[b.data];
+                geom::contains(&f.outer, p)
+                    || (margin > 0.0
+                        && (0..f.outer.len()).any(|i| {
+                            let j = (i + 1) % f.outer.len();
+                            geom::seg_dist(p, f.outer[i], f.outer[j]).0 < margin
+                        }))
+            })
+    }
+
+    fn buildings_near(&self, p: DVec2, r: f64) -> usize {
+        self.footprint_ix
+            .locate_in_envelope_intersecting(geom::around(p, r))
+            .take(3)
+            .count()
+    }
+}
+
+/// Puts stops on the ground beside the paths that serve them.
+pub fn place_stops(feed: &mut Feed, paths: &[Vec<DVec2>], grader: &Grader) -> Vec<Option<Site>> {
+    let mut sites: Vec<Option<Site>> = vec![None; feed.network.stops.len()];
+    for pat in &feed.network.patterns {
+        let shape = &feed.network.shapes[pat.shape.ix()];
+        let mode = feed.network.routes[pat.route.ix()].mode;
+        let flat = &paths[pat.shape.ix()];
+        let cum: Vec<f64> = shape.dist.iter().map(|d| *d as f64).collect();
+        let zs: Vec<f64> = shape.path.iter().map(|p| p[2] as f64).collect();
+        for s in &pat.stops {
+            if sites[s.stop.ix()].is_some() {
+                continue;
+            }
+            let at = s.dist as f64;
+            let (q, d) = geom::point_at(flat, &cum, at);
+            let r = -geom::left(d);
+            let off = feed.stop_pos[s.stop.ix()] - q;
+            if off.length() > 60.0 {
+                continue;
+            }
+            let side = off.dot(r);
+            let (min, max) = if mode == Mode::Bus {
+                (1.95, 6.0)
+            } else {
+                (2.6, 6.0)
+            };
+            let lateral = if side < -2.0 {
+                side.max(-12.0)
+            } else {
+                side.clamp(min, max)
+            };
+            sites[s.stop.ix()] = Some(Site {
+                p: q + r * lateral + d * off.dot(d).clamp(-3.0, 3.0),
+                z: geom::lerp_at(&cum, &zs, at)
+                    + match mode {
+                        Mode::Bus => 0.15,
+                        Mode::LightRail => 0.2,
+                        Mode::CommuterRail => 1.2,
+                    },
+                dir: d,
+                mode,
+            });
+        }
+    }
+    let mut children: HashMap<usize, (f64, f64)> = HashMap::new();
+    for (i, s) in feed.network.stops.iter_mut().enumerate() {
+        let z = sites[i].map_or_else(|| grader.surface(feed.stop_pos[i]), |s| s.z);
+        s.pos[2] = z as f32;
+        if let (Some(p), Some(_)) = (s.parent, sites[i]) {
+            let c = children.entry(p.ix()).or_default();
+            *c = (c.0 + z, c.1 + 1.0);
+        }
+    }
+    for (p, (z, n)) in children {
+        feed.network.stops[p].pos[2] = (z / n) as f32;
+    }
+    sites
+}
+
+fn f2(p: DVec2) -> [f32; 2] {
+    [p.x as f32, p.y as f32]
+}
+
+pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
+    let streets = geom::index(
+        input
+            .roads
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.attr.class.drivable() && !e.attr.tunnel && !e.attr.bridge)
+            .map(|(i, e)| (i as u32, &e.pts[..])),
+    );
+    let half = |id: u32| input.roads.edges[id as usize].attr.width() as f64 / 2.0;
+    let footprints = buildings::merge(input.osm, input.sources, input.mask, |p| {
+        streets
+            .locate(geom::around(p, 1.0))
+            .any(|s| geom::seg_dist(p, s.a, s.b).0 < half(s.id).min(3.0))
+    })?;
+    let footprint_ix = RTree::bulk_load(
+        footprints
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let e = f.envelope();
+                BoxIx::new(Rectangle::from_corners(e.lower(), e.upper()), i)
+            })
+            .collect(),
+    );
+    let env = Env {
+        input,
+        grader,
+        footprints,
+        footprint_ix,
+        streets,
+        zones: areas::Zones::new(input, grader),
+    };
+    info!("{} areas", env.zones.len());
+
+    let mut ids: Vec<TileId> = input.mask.iter().copied().collect();
+    ids.sort();
+    let mut building_of: HashMap<TileId, Vec<usize>> = HashMap::new();
+    for (i, f) in env.footprints.iter().enumerate() {
+        building_of
+            .entry(TileId::containing(f.center))
+            .or_default()
+            .push(i);
+    }
+    let mut roads_of: HashMap<TileId, Vec<EdgeIx>> = HashMap::new();
+    for (i, e) in input.roads.edges.iter().enumerate() {
+        roads_of
+            .entry(TileId::containing(e.pts[0]))
+            .or_default()
+            .push(EdgeIx(i as u32));
+    }
+    let mut rails_of: HashMap<TileId, Vec<RailEdgeIx>> = HashMap::new();
+    for (i, e) in input.rails.edges.iter().enumerate() {
+        rails_of
+            .entry(TileId::containing(e.pts[0]))
+            .or_default()
+            .push(RailEdgeIx(i as u32));
+    }
+    let mut lines_of = areas::lines(input, grader);
+    let mut props_of = props::collect(&env)?;
+    let mut holes_of: HashMap<TileId, Vec<Polygon>> = HashMap::new();
+    for h in grader.holes() {
+        let c = h.outer[0];
+        let id = TileId::containing(DVec2::new(c[0] as f64, c[1] as f64));
+        holes_of.entry(id).or_default().push(h);
+    }
+
+    let dir = input.pack_dir.join("tiles");
+    fs::create_dir_all(&dir)?;
+    if !input.partial {
+        for f in fs::read_dir(&dir)? {
+            let f = f?.path();
+            let stale = f.file_stem().and_then(|s| s.to_str()).is_some_and(|s| {
+                let mut it = s.split('_').map(str::parse);
+                match (it.next(), it.next()) {
+                    (Some(Ok(x)), Some(Ok(y))) => !input.mask.contains(&TileId { x, y }),
+                    _ => false,
+                }
+            });
+            if stale {
+                fs::remove_file(f)?;
+            }
+        }
+    }
+    let jobs: Vec<_> = ids
+        .into_iter()
+        .map(|id| {
+            (
+                id,
+                building_of.remove(&id).unwrap_or_default(),
+                roads_of.remove(&id).unwrap_or_default(),
+                rails_of.remove(&id).unwrap_or_default(),
+                lines_of.remove(&id).unwrap_or_default(),
+                props_of.remove(&id).unwrap_or_default(),
+                holes_of.remove(&id).unwrap_or_default(),
+            )
+        })
+        .collect();
+    let data_dir = input.pack_dir.parent().unwrap_or(input.pack_dir);
+    jobs.into_par_iter()
+        .try_for_each(|(id, buildings, roads, rails, lines, mut props, holes)| {
+            let n = TERRAIN_CELLS as i32;
+            let cell = TILE_SIZE / TERRAIN_CELLS as f64;
+            let terrain: Vec<f32> = (0..=n)
+                .flat_map(|j| (0..=n).map(move |i| (i, j)))
+                .map(|(i, j)| {
+                    let z = grader.graded(id.origin() + DVec2::new(i as f64, j as f64) * cell);
+                    ((z * 64.0).round() / 64.0) as f32
+                })
+                .collect();
+            props::scatter(&env, id, &terrain, &mut props);
+            let buildings = buildings
+                .into_iter()
+                .map(|i| pack_building(&env, &env.footprints[i]))
+                .collect();
+            let tile = Tile {
+                id,
+                terrain,
+                holes,
+                roads,
+                rails,
+                buildings,
+                areas: env.zones.clip(id),
+                lines,
+                props,
+            };
+            pack::save(&pack::tile_path(data_dir, id), &tile)
+        })
+}
+
+fn pack_building(env: &Env, f: &Footprint) -> Building {
+    let (kind, height, levels, roof) = buildings::finish(f, env.zones.at(f.center));
+    let ground: Vec<f64> = f.outer.iter().map(|p| env.grader.graded(*p)).collect();
+    let low = ground.iter().copied().fold(f64::MAX, f64::min);
+    let mean = ground.iter().sum::<f64>() / ground.len() as f64;
+    Building {
+        footprint: Polygon {
+            outer: f.outer.iter().map(|p| f2(*p)).collect(),
+            holes: f
+                .holes
+                .iter()
+                .map(|h| h.iter().map(|p| f2(*p)).collect())
+                .collect(),
+        },
+        base: low as f32,
+        height: (height + mean - low) as f32,
+        min_height: if f.min_height > 0.0 {
+            (f.min_height + mean - low) as f32
+        } else {
+            0.0
+        },
+        levels,
+        kind,
+        roof,
+        color: f.color,
+        name: f.name.clone(),
+    }
+}
