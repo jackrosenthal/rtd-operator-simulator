@@ -12,7 +12,7 @@ use crate::geometry::Geometry;
 use crate::gpu::Gpu;
 use crate::images::Images;
 use crate::lights::{self, LightSet};
-use crate::material::Bucket;
+use crate::material::{Bucket, Surface};
 use crate::mips::MipGenerator;
 use crate::pass::{
     Res, Slot, TextureSpec, begin, bind, color, compute, depth, fullscreen, layout, module,
@@ -472,6 +472,9 @@ impl Renderer {
             city_glow: env.city_glow,
             key_dir: key_dir.to_array(),
             key_is_moon: key_is_moon as u32 as f32,
+            dormant: env.dormant(),
+            grass: Surface::Grass as u32,
+            pad: [0; 2],
         };
         gpu.queue
             .write_buffer(&self.shared.uniform, 0, bytemuck::bytes_of(&uniform));

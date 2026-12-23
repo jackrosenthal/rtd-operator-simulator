@@ -131,6 +131,15 @@ pub struct Celestial {
 }
 
 impl Environment {
+    /// How far Denver's bluegrass has turned to straw, from 0 to 1.  Lawns
+    /// fade from November into December, and green up around April.
+    pub(crate) fn dormant(&self) -> f32 {
+        // Right to within a day.
+        let day = (self.unix_time / 86_400.0).rem_euclid(365.25) as f32;
+        let ramp = |a: f32, b: f32| ((day - a) / (b - a)).clamp(0.0, 1.0);
+        1.0 - ramp(85.0, 118.0) * (1.0 - ramp(300.0, 345.0))
+    }
+
     /// Sun to about 0.01 degrees and moon to about 0.3 degrees, by the
     /// Astronomical Almanac's low-precision formulas.
     pub fn celestial(&self) -> Celestial {

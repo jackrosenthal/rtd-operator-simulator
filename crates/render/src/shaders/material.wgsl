@@ -298,6 +298,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             texel.orm = mix(other.orm, texel.orm, k);
             texel.height = mix(other.height, texel.height, k);
         }
+        if m.surfaces.x == frame.grass && frame.dormant > 0.0 {
+            // Straw, with some green left at the roots.
+            let straw = dot(texel.albedo, vec3f(0.35, 0.6, 0.05)) * vec3f(2.15, 1.62, 0.8);
+            let k = frame.dormant * mix(0.7, 1.0, smoothstep(0.35, 0.65, blot.g));
+            texel.albedo = mix(texel.albedo, straw, k);
+        }
         s.albedo *= texel.albedo;
         s.normal = texel.normal;
         s.ao = texel.orm.r;

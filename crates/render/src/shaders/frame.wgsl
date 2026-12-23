@@ -67,6 +67,12 @@ struct Frame {
     // Toward the light that casts the cascades: the sun, or the moon.
     key_dir: vec3f,
     key_is_moon: f32,
+    // Share of the lawns that winter has turned to straw.
+    dormant: f32,
+    // Layer of the surface textures with lawn.
+    grass: u32,
+    pad0: u32,
+    pad1: u32,
 }
 
 // Written on the GPU, one frame behind.

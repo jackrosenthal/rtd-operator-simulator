@@ -65,6 +65,9 @@ pub(crate) struct FrameUniform {
     pub city_glow: f32,
     pub key_dir: [f32; 3],
     pub key_is_moon: f32,
+    pub dormant: f32,
+    pub grass: u32,
+    pub pad: [u32; 2],
 }
 
 /// Mirrors `View` in `view.wgsl`.

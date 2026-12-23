@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
 use rtd_core::ridership::Ridership;
-use rtd_core::world::{AreaKind, Building, Prop, PropKind, Tile};
+use rtd_core::world::{AreaKind, Building, PropKind, Tile};
 
 use crate::kit::{bounding_box, contains, edge_distance, ring};
 use crate::props::{Item, Site};
@@ -197,23 +197,44 @@ pub fn replaces(tile: &Tile, b: &Building) -> bool {
     })
 }
 
-/// Center, long axis, and half size of a building that is really a bus
-/// shelter.
-fn shelter(tile: &Tile, b: &Building) -> Option<(Vec2, Vec2, Vec2)> {
+/// Building that is really a bus shelter.
+struct Mapped {
+    center: Vec2,
+    axis: Vec2,
+    half: Vec2,
+    /// Elevation of the stop, which may stand on a bridge.
+    z: f32,
+}
+
+fn shelter(tile: &Tile, b: &Building) -> Option<Mapped> {
     if b.height > 4.2 || b.footprint.outer.len() > 16 {
         return None;
     }
-    let (c, axis, half) = bounding_box(&ring(&b.footprint.outer));
-    let fits = (1.2..6.0).contains(&half.x) && (0.4..1.35).contains(&half.y);
-    // Long shelters also come in pairs.
-    let reach = if half.x > 3.6 { 26.0 } else { 14.0 };
-    let stop = |p: &Prop| {
-        matches!(p.kind, PropKind::BusStopSign { .. })
-            && Vec2::new(p.pos[0], p.pos[1]).distance(c) < reach
+    let (center, axis, half) = bounding_box(&ring(&b.footprint.outer));
+    let within =
+        |x: [f32; 2], y: [f32; 2]| (x[0]..x[1]).contains(&half.x) && (y[0]..y[1]).contains(&half.y);
+    // Long shelters also come in pairs, and the common size stands apart from
+    // the sign at times.
+    let reach = if half.x > 3.6 || within([1.6, 1.9], [0.6, 0.75]) {
+        26.0
+    } else {
+        14.0
     };
+    let stop = tile
+        .props
+        .iter()
+        .filter(|p| matches!(p.kind, PropKind::BusStopSign { .. }))
+        .map(|p| (Vec2::new(p.pos[0], p.pos[1]).distance(center), p.pos[2]))
+        .filter(|s| s.0 < reach)
+        .min_by(|a, b| a.0.total_cmp(&b.0));
     // The 15L's model stands at closed stops too.
-    let known = (4.2..4.9).contains(&half.x) && (0.9..1.25).contains(&half.y);
-    (known || fits && tile.props.iter().any(stop)).then_some((c, axis, half))
+    let known = within([4.2, 4.9], [0.9, 1.25]);
+    (known || within([1.2, 6.0], [0.4, 1.35]) && stop.is_some()).then(|| Mapped {
+        center,
+        axis,
+        half,
+        z: stop.map_or(b.base, |s| s.1),
+    })
 }
 
 /// Whether a station's hall opens onto the tunnel road at `p`.
@@ -234,6 +255,8 @@ pub(crate) fn build(s: &mut Site) {
                 let at = s.stand(p.pos);
                 stops::sign(s, at, p.heading, stop);
             }
+            // Union Station's hall has seats of another kind.
+            PropKind::BusShelter if union::opens(Vec2::new(p.pos[0], p.pos[1])) => {}
             PropKind::BusShelter => {
                 let at = s.stand(p.pos);
                 stops::shelter(s, at, p.heading);

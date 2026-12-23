@@ -316,7 +316,13 @@ pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
 pub(super) fn mapped(s: &mut Site) {
     let tile = s.input.tile;
     for b in &tile.buildings {
-        let Some((c, axis, half)) = super::shelter(tile, b) else {
+        let Some(super::Mapped {
+            center: c,
+            axis,
+            half,
+            z,
+        }) = super::shelter(tile, b)
+        else {
             continue;
         };
         let known = tile.props.iter().any(|p| {
@@ -330,7 +336,7 @@ pub(super) fn mapped(s: &mut Site) {
         if let Some(h) = s.streets.front(c, 40.0) {
             n *= (h.point - c).dot(n).signum();
         }
-        let at = c.extend(s.ground(c, b.base));
+        let at = c.extend(s.ground(c, z));
         let heading = n.y.atan2(n.x);
         if half.x > 3.6 {
             let ad = Rng::at(c.x, c.y).below(4) as u8;
