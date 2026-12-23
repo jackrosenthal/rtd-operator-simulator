@@ -1,0 +1,195 @@
+# 12-row capitals which stand for lowercase letters beside `large.txt`, read
+# from photos: R O S T H.
+height 12
+
+a
+...X...
+..XXX..
+.XX.XX.
+XX...XX x4
+XXXXXXX x2
+XX...XX x3
+
+b
+XXXXXX.
+XXXXXXX
+XX...XX x3
+XXXXXX. x2
+XX...XX x3
+XXXXXXX
+XXXXXX.
+
+c
+.XXXXX.
+XXXXXXX
+XX...XX
+XX..... x6
+XX...XX
+XXXXXXX
+.XXXXX.
+
+d
+XXXXXX.
+XXXXXXX
+XX...XX x8
+XXXXXXX
+XXXXXX.
+
+e
+XXXXXX x2
+XX.... x3
+XXXXX. x2
+XX.... x3
+XXXXXX x2
+
+f
+XXXXXX x2
+XX.... x3
+XXXXX. x2
+XX.... x5
+
+g
+.XXXXX.
+XXXXXXX
+XX...XX
+XX..... x3
+XX.XXXX x2
+XX...XX x2
+XXXXXXX
+.XXXXX.
+
+h
+XX...XX x5
+XXXXXXX x2
+XX...XX x5
+
+i
+XXXX
+.XX. x10
+XXXX
+
+j
+.....XX x8
+XX...XX x2
+XXXXXXX
+.XXXXX.
+
+k
+XX...XX x2
+XX..XX. x2
+XX.XX..
+XXXX... x2
+XX.XX..
+XX..XX. x2
+XX...XX x2
+
+l
+XX.... x10
+XXXXXX x2
+
+m
+XX....XX x2
+XXX..XXX x2
+XXXXXXXX x2
+XX.XX.XX x2
+XX....XX x4
+
+n
+XX...XX x2
+XXX..XX x2
+XXXX.XX
+XX.X.XX x2
+XX.XXXX
+XX..XXX x2
+XX...XX x2
+
+o
+.XXXXX.
+XXXXXXX
+XX...XX x8
+XXXXXXX
+.XXXXX.
+
+p
+XXXXXX.
+XXXXXXX
+XX...XX x3
+XXXXXXX
+XXXXXX.
+XX..... x5
+
+q
+.XXXXX.
+XXXXXXX
+XX...XX x6
+XX.X.XX
+XX.XXXX
+XXXXXX.
+.XXX.XX
+
+r
+XXXXXX.
+XXXXXXX
+XX...XX x3
+XXXXXXX
+XXXXXX.
+XXXX...
+XX.XX..
+XX..XX.
+XX...XX x2
+
+s
+.XXXXX.
+XXXXXXX
+XX...XX
+XX..... x2
+XXXXXX.
+.XXXXXX
+.....XX x2
+XX...XX
+XXXXXXX
+.XXXXX.
+
+t
+XXXXXX x2
+..XX.. x10
+
+u
+XX...XX x10
+XXXXXXX
+.XXXXX.
+
+v
+XX...XX x7
+.XX.XX. x2
+..XXX.. x2
+...X...
+
+w
+XX....XX x5
+XX.XX.XX x3
+XXXXXXXX x2
+XXX..XXX
+XX....XX
+
+x
+XX...XX x3
+.XX.XX. x2
+..XXX.. x2
+.XX.XX. x2
+XX...XX x3
+
+y
+XX....XX x3
+.XX..XX. x2
+..XXXX..
+...XX... x6
+
+z
+XXXXXXX x2
+.....XX x2
+....XX.
+...XX.. x2
+..XX...
+.XX.... x2
+XXXXXXX x2

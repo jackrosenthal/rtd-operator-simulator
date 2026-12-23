@@ -35,6 +35,7 @@ egui-wgpu = "0.38"
 egui-winit = "0.38"
 gilrs = "0.11"
 glam = { version = "0.34", features = ["serde", "bytemuck"] }
+harfrust = "0.16"
 image = "0.25"
 jiff = "1"
 kira = "0.12"
@@ -47,6 +48,7 @@ rstar = "0.14"
 rust-embed = { version = "8.14", features = ["include-exclude"] }
 rustc-hash = "2.1"
 serde = { version = "1", features = ["derive"] }
+skrifa = "0.50"
 tiny-skia = "0.12"
 toml = "1.2"
 tracing = "0.1"

@@ -1,0 +1,194 @@
+# 10-row capitals which stand for lowercase letters beside `medium.txt`, read
+# from photos: A F Y E T N V I R L H D.
+height 10
+
+a
+...X...
+..XXX..
+.XX.XX.
+XX...XX x2
+XXXXXXX x2
+XX...XX x3
+
+b
+XXXXXX.
+XXXXXXX
+XX...XX x2
+XXXXXX. x2
+XX...XX x2
+XXXXXXX
+XXXXXX.
+
+c
+.XXXXX.
+XXXXXXX
+XX...XX
+XX..... x4
+XX...XX
+XXXXXXX
+.XXXXX.
+
+d
+XXXXXX.
+XXXXXXX
+XX...XX x6
+XXXXXXX
+XXXXXX.
+
+e
+XXXXXX x2
+XX.... x2
+XXXXX. x2
+XX.... x2
+XXXXXX x2
+
+f
+XXXXXX x2
+XX.... x2
+XXXXX. x2
+XX.... x4
+
+g
+.XXXXX.
+XXXXXXX
+XX...XX
+XX.....
+XX.XXXX x2
+XX...XX x2
+XXXXXXX
+.XXXXX.
+
+h
+XX...XX x4
+XXXXXXX x2
+XX...XX x4
+
+i
+XXXX
+.XX. x8
+XXXX
+
+j
+.....XX x6
+XX...XX x2
+XXXXXXX
+.XXXXX.
+
+k
+XX...XX x2
+XX..XX.
+XX.XX..
+XXXX... x2
+XX.XX..
+XX..XX.
+XX...XX x2
+
+l
+XX.... x8
+XXXXXX x2
+
+m
+XX....XX
+XXX..XXX x2
+XXXXXXXX x2
+XX.XX.XX x2
+XX....XX x3
+
+n
+XX...XX
+XXX..XX x2
+XXXX.XX
+XX.X.XX
+XX.XXXX
+XX..XXX x2
+XX...XX x2
+
+o
+.XXXXX.
+XXXXXXX
+XX...XX x6
+XXXXXXX
+.XXXXX.
+
+p
+XXXXXX.
+XXXXXXX
+XX...XX x2
+XXXXXXX
+XXXXXX.
+XX..... x4
+
+q
+.XXXXX.
+XXXXXXX
+XX...XX x4
+XX.X.XX
+XX.XXXX
+XXXXXX.
+.XXX.XX
+
+r
+XXXXXX.
+XXXXXXX
+XX...XX x2
+XXXXXXX
+XXXXXX.
+XX.XX..
+XX..XX. x2
+XX...XX
+
+s
+.XXXXX.
+XXXXXXX
+XX...XX
+XX.....
+XXXXXX.
+.XXXXXX
+.....XX
+XX...XX
+XXXXXXX
+.XXXXX.
+
+t
+XXXXXX x2
+..XX.. x8
+
+u
+XX...XX x8
+XXXXXXX
+.XXXXX.
+
+v
+XX...XX x5
+.XX.XX. x2
+..XXX.. x2
+...X...
+
+w
+XX....XX x4
+XX.XX.XX x3
+XXXXXXXX
+XXX..XXX
+XX....XX
+
+x
+XX...XX x2
+.XX.XX. x2
+..XXX.. x2
+.XX.XX. x2
+XX...XX x2
+
+y
+XX....XX x3
+.XX..XX.
+..XXXX..
+...XX... x5
+
+z
+XXXXXXX x2
+.....XX
+....XX.
+...XX.. x2
+..XX...
+.XX....
+XXXXXXX x2

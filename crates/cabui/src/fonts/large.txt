@@ -1,0 +1,406 @@
+# 16-row capitals and figures, read dot by dot from photos of RTD front and
+# rear signs: J U M P L D B 3 8 2 0 &.  The rest follow the same strokes.
+# `xN` repeats a row N times.
+height 16
+
+0
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX x10
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+1
+..XX
+.XXX
+XXXX x2
+..XX x12
+
+2
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX x2
+.......XX
+......XXX
+.....XXX.
+....XXX..
+...XXX...
+..XXX....
+.XXX.....
+XXX......
+XX.......
+XXXXXXXXX x2
+
+3
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX
+.......XX x3
+....XXXX. x2
+.......XX x3
+XX.....XX
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+4
+......XX.
+.....XXX.
+....XXXX.
+...XX.XX. x2
+..XX..XX. x2
+.XX...XX. x2
+XX....XX.
+XXXXXXXXX x2
+......XX. x4
+
+5
+XXXXXXXXX x2
+XX....... x4
+XXXXXXX..
+XXXXXXXX.
+......XXX
+.......XX x3
+XX.....XX
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+6
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX
+XX....... x2
+XX.XXXX..
+XXXXXXXX.
+XXX...XXX
+XX.....XX x4
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+7
+XXXXXXXXX x2
+.......XX x2
+......XX. x2
+.....XX.. x2
+....XX... x3
+...XX.... x5
+
+8
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX x3
+.XX...XX.
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX x3
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+9
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX x4
+XXX...XXX
+.XXXXXXXX
+..XXXX.XX
+.......XX x2
+XX.....XX
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+A
+....X....
+...XXX...
+..XX.XX..
+.XX...XX.
+XX.....XX x5
+XXXXXXXXX x2
+XX.....XX x5
+
+B
+XXXXXXX..
+XXXXXXXX.
+XX....XXX
+XX.....XX x3
+XX....XXX
+XXXXXXXX. x2
+XX....XXX
+XX.....XX x3
+XX....XXX
+XXXXXXXX.
+XXXXXXX..
+
+C
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX
+XX....... x8
+XX.....XX
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+D
+XXXXXXX..
+XXXXXXXX.
+XX....XXX
+XX.....XX x10
+XX....XXX
+XXXXXXXX.
+XXXXXXX..
+
+E
+XXXXXXXX x2
+XX...... x5
+XXXXXX.. x2
+XX...... x5
+XXXXXXXX x2
+
+F
+XXXXXXXX x2
+XX...... x5
+XXXXXX.. x2
+XX...... x7
+
+G
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX
+XX....... x4
+XX...XXXX x2
+XX.....XX x3
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+H
+XX.....XX x7
+XXXXXXXXX x2
+XX.....XX x7
+
+I
+XXXX x2
+.XX. x12
+XXXX x2
+
+J
+......XX x12
+XX....XX
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+K
+XX.....XX x2
+XX....XX.
+XX...XX.. x2
+XX..XX...
+XX.XX....
+XXXX..... x2
+XX.XX....
+XX..XX...
+XX...XX.. x2
+XX....XX.
+XX.....XX x2
+
+L
+XX...... x14
+XXXXXXXX x2
+
+M
+XX......XX x2
+XXX....XXX x2
+XXXX..XXXX x2
+XX.XXXX.XX x2
+XX..XX..XX x2
+XX......XX x6
+
+N
+XX.....XX x2
+XXX....XX x2
+XXXX...XX x2
+XX.XX..XX x2
+XX..XX.XX x2
+XX...XXXX x2
+XX....XXX x2
+XX.....XX x2
+
+O
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX x10
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+P
+XXXXXXX..
+XXXXXXXX.
+XX....XXX
+XX.....XX x3
+XX....XXX
+XXXXXXXX.
+XXXXXXX..
+XX....... x7
+
+Q
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX x8
+XX..XX.XX
+XX...XXXX
+XXX...XX.
+.XXXXXXXX
+..XXXX..X
+
+R
+XXXXXXX..
+XXXXXXXX.
+XX....XXX
+XX.....XX x3
+XX....XXX
+XXXXXXXX.
+XXXXXXX..
+XX.XX....
+XX..XX... x2
+XX...XX..
+XX....XX. x2
+XX.....XX
+
+S
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX
+XX....... x2
+XXX......
+.XXXXXX..
+..XXXXXX.
+......XXX
+.......XX x2
+XX.....XX
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+T
+XXXXXXXX x2
+...XX... x14
+
+U
+XX.....XX x13
+XXX...XXX
+.XXXXXXX.
+..XXXXX..
+
+V
+XX.....XX x9
+.XX...XX. x3
+..XX.XX.. x2
+...XXX...
+....X....
+
+W
+XX......XX x6
+XX..XX..XX x2
+XX.XXXX.XX x2
+XXXX..XXXX x2
+XXX....XXX x2
+XX......XX x2
+
+X
+XX.....XX x3
+.XX...XX. x2
+..XX.XX.. x2
+...XXX... x2
+..XX.XX.. x2
+.XX...XX. x2
+XX.....XX x3
+
+Y
+XX......XX x4
+.XX....XX. x2
+..XX..XX.. x2
+...XXXX...
+....XX.... x7
+
+Z
+XXXXXXXXX x2
+.......XX
+......XX. x2
+.....XX.. x2
+....XX... x2
+...XX.... x2
+..XX..... x2
+.XX......
+XXXXXXXXX x2
+
+&
+...XXXX..
+...XX.XX. x4
+...XXXX..
+...XXX...
+..XXXX...
+..XX.XX..
+.XX..XX..
+XX....XX. x2
+XX....XXX
+XXX..XXX.
+.XXXXXXXX
+..XXXX.XX
+
+-
+...... x7
+XXXXXX x2
+...... x7
+
+/
+......XX x3
+.....XX. x3
+....XX.. x2
+...XX... x2
+..XX.... x3
+.XX..... x2
+XX......
+
+.
+.. x14
+XX x2
+
+,
+... x12
+.XX x3
+XX.
+
+'
+XX x4
+X.
+.. x11
+
++
+........ x4
+...XX... x3
+XXXXXXXX x2
+...XX... x3
+........ x4
+
+!
+XX x11
+.. x3
+XX x2

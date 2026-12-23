@@ -20,6 +20,14 @@ Subsets of these typefaces are in `crates/procgen/fonts`, under the
 - Bebas Neue: Copyright 2010 Dharma Type.
 - Lobster: Copyright 2010 The Lobster Project Authors.
 
+## Lettering on cab displays
+
+Files in `crates/cabui/fonts` are under the
+[SIL Open Font License](https://openfontlicense.org):
+
+- Liberation Sans and Liberation Mono 2.1.5: Copyright 2010 Google Corporation,
+  and copyright 2012 Red Hat, Inc.
+
 ## Vehicle liveries
 
 Traced files come from the

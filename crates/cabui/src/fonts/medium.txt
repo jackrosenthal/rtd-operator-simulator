@@ -1,0 +1,402 @@
+# 14-row capitals and figures for longer destinations, one dot narrower than
+# `large.txt`.  Read from photos: L P R S G.  `xN` repeats a row N times.
+height 14
+
+0
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX x8
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+1
+..XX
+.XXX
+XXXX x2
+..XX x10
+
+2
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX
+......XX
+.....XXX
+....XXX.
+....XX..
+...XX...
+..XX....
+.XXX....
+XXX.....
+XX......
+XXXXXXXX
+
+3
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX
+......XX x2
+....XXX. x2
+......XX x2
+XX....XX
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+4
+.....XX.
+....XXX.
+...XXXX.
+..XX.XX. x2
+.XX..XX. x2
+XX...XX.
+XXXXXXXX x2
+.....XX. x4
+
+5
+XXXXXXXX x2
+XX...... x3
+XXXXXX..
+XXXXXXX.
+.....XXX
+......XX x2
+XX....XX
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+6
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX
+XX...... x2
+XX.XXX..
+XXXXXXX.
+XXX..XXX
+XX....XX x2
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+7
+XXXXXXXX x2
+......XX x2
+.....XX. x2
+....XX.. x3
+...XX... x5
+
+8
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX x2
+.XX..XX.
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX x2
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+9
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX x2
+XXX..XXX
+.XXXXXXX
+..XXX.XX
+......XX x2
+XX....XX
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+A
+....X....
+...XXX...
+..XX.XX..
+.XX...XX.
+XX.....XX x4
+XXXXXXXXX x2
+XX.....XX x4
+
+B
+XXXXXX..
+XXXXXXX.
+XX...XXX
+XX....XX x2
+XX...XXX
+XXXXXXX. x2
+XX...XXX
+XX....XX x2
+XX...XXX
+XXXXXXX.
+XXXXXX..
+
+C
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX
+XX...... x6
+XX....XX
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+D
+XXXXXX..
+XXXXXXX.
+XX...XXX
+XX....XX x8
+XX...XXX
+XXXXXXX.
+XXXXXX..
+
+E
+XXXXXXX x2
+XX..... x4
+XXXXXX. x2
+XX..... x4
+XXXXXXX x2
+
+F
+XXXXXXX x2
+XX..... x4
+XXXXXX. x2
+XX..... x6
+
+G
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX
+XX...... x2
+XX..XXXX x2
+XX....XX x3
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+H
+XX....XX x6
+XXXXXXXX x2
+XX....XX x6
+
+I
+XXXX x2
+.XX. x10
+XXXX x2
+
+J
+......XX x10
+XX....XX
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+K
+XX.....XX x2
+XX....XX.
+XX...XX..
+XX..XX...
+XX.XX....
+XXXX.....
+XX.XX....
+XX..XX...
+XX...XX.. x2
+XX....XX.
+XX.....XX x2
+
+L
+XX..... x12
+XXXXXXX x2
+
+M
+XX......XX x2
+XXX....XXX x2
+XXXX..XXXX x2
+XX.XXXX.XX x2
+XX..XX..XX x2
+XX......XX x4
+
+N
+XX.....XX x2
+XXX....XX x2
+XXXX...XX x2
+XX.XX..XX
+XX..XX.XX
+XX...XXXX x2
+XX....XXX x2
+XX.....XX x2
+
+O
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX x8
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+P
+XXXXXX..
+XXXXXXX.
+XX...XXX
+XX....XX x2
+XX...XXX
+XXXXXXX.
+XXXXXX..
+XX...... x6
+
+Q
+..XXXXX..
+.XXXXXXX.
+XXX...XXX
+XX.....XX x6
+XX..XX.XX
+XX...XXXX
+XXX...XX.
+.XXXXXXXX
+..XXXX..X
+
+R
+XXXXXX..
+XXXXXXX.
+XX...XXX
+XX....XX x2
+XX...XXX
+XXXXXXX.
+XXXXXX..
+XX.XX...
+XX..XX.. x2
+XX...XX. x2
+XX....XX
+
+S
+..XXXX..
+.XXXXXX.
+XXX..XXX
+XX....XX
+XX......
+XXX.....
+.XXXXX..
+..XXXXX.
+.....XXX
+......XX
+XX....XX
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+T
+XXXXXXXX x2
+...XX... x12
+
+U
+XX....XX x11
+XXX..XXX
+.XXXXXX.
+..XXXX..
+
+V
+XX.....XX x7
+.XX...XX. x3
+..XX.XX.. x2
+...XXX...
+....X....
+
+W
+XX......XX x4
+XX..XX..XX x2
+XX.XXXX.XX x2
+XXXX..XXXX x2
+XXX....XXX x2
+XX......XX x2
+
+X
+XX.....XX x2
+.XX...XX. x2
+..XX.XX.. x2
+...XXX... x2
+..XX.XX.. x2
+.XX...XX. x2
+XX.....XX x2
+
+Y
+XX......XX x4
+.XX....XX. x2
+..XX..XX.. x2
+...XXXX...
+....XX.... x5
+
+Z
+XXXXXXXXX x2
+.......XX
+......XX. x2
+.....XX..
+....XX...
+...XX.... x2
+..XX..... x2
+.XX......
+XXXXXXXXX x2
+
+&
+...XXXX..
+...XX.XX. x2
+...XXXX..
+...XXX...
+..XXXX...
+..XX.XX..
+.XX..XX..
+XX....XX. x2
+XX....XXX
+XXX..XXX.
+.XXXXXXXX
+..XXXX.XX
+
+-
+..... x6
+XXXXX x2
+..... x6
+
+/
+......XX x3
+.....XX. x2
+....XX.. x2
+...XX... x2
+..XX.... x2
+.XX..... x2
+XX......
+
+.
+.. x12
+XX x2
+
+,
+... x10
+.XX x3
+XX.
+
+'
+XX x4
+X.
+.. x9
+
++
+........ x3
+...XX... x3
+XXXXXXXX x2
+...XX... x3
+........ x3
+
+!
+XX x9
+.. x3
+XX x2

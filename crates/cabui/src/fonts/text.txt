@@ -1,0 +1,613 @@
+# 7-row mixed case with 1-dot strokes, after the interior sign in the photo of
+# S Parker Rd+Florida Ave.  Row 8 holds descenders.  `xN` repeats a row.
+height 8
+
+0
+.XXX.
+X...X x5
+.XXX.
+.....
+
+1
+.X.
+XX.
+.X. x4
+XXX
+...
+
+2
+.XXX.
+X...X
+....X
+...X.
+..X..
+.X...
+XXXXX
+.....
+
+3
+.XXX.
+X...X
+....X
+..XX.
+....X
+X...X
+.XXX.
+.....
+
+4
+...X.
+..XX.
+.X.X.
+X..X.
+XXXXX
+...X. x2
+.....
+
+5
+XXXXX
+X....
+XXXX.
+....X x2
+X...X
+.XXX.
+.....
+
+6
+..XX.
+.X...
+X....
+XXXX.
+X...X x2
+.XXX.
+.....
+
+7
+XXXXX
+....X
+...X.
+..X.. x4
+.....
+
+8
+.XXX.
+X...X x2
+.XXX.
+X...X x2
+.XXX.
+.....
+
+9
+.XXX.
+X...X x2
+.XXXX
+....X
+...X.
+.XX..
+.....
+
+A
+.XXX.
+X...X x2
+XXXXX
+X...X x3
+.....
+
+B
+XXXX.
+X...X x2
+XXXX.
+X...X x2
+XXXX.
+.....
+
+C
+.XXX.
+X...X
+X.... x3
+X...X
+.XXX.
+.....
+
+D
+XXXX.
+X...X x5
+XXXX.
+.....
+
+E
+XXXXX
+X.... x2
+XXXX.
+X.... x2
+XXXXX
+.....
+
+F
+XXXXX
+X.... x2
+XXXX.
+X.... x3
+.....
+
+G
+.XXX.
+X...X
+X....
+X.XXX
+X...X x2
+.XXX.
+.....
+
+H
+X...X x3
+XXXXX
+X...X x3
+.....
+
+I
+XXX
+.X. x5
+XXX
+...
+
+J
+..XXX
+...X. x4
+X..X.
+.XX..
+.....
+
+K
+X...X
+X..X.
+X.X..
+XX...
+X.X..
+X..X.
+X...X
+.....
+
+L
+X.... x6
+XXXXX
+.....
+
+M
+X...X
+XX.XX
+X.X.X x2
+X...X x3
+.....
+
+N
+X...X x2
+XX..X
+X.X.X
+X..XX
+X...X x2
+.....
+
+O
+.XXX.
+X...X x5
+.XXX.
+.....
+
+P
+XXXX.
+X...X x2
+XXXX.
+X.... x3
+.....
+
+Q
+.XXX.
+X...X x3
+X.X.X
+X..X.
+.XX.X
+.....
+
+R
+XXXX.
+X...X x2
+XXXX.
+X.X..
+X..X.
+X...X
+.....
+
+S
+.XXX.
+X...X
+X....
+.XXX.
+....X
+X...X
+.XXX.
+.....
+
+T
+XXXXX
+..X.. x6
+.....
+
+U
+X...X x6
+.XXX.
+.....
+
+V
+X...X x5
+.X.X.
+..X..
+.....
+
+W
+X...X x3
+X.X.X x2
+XX.XX
+X...X
+.....
+
+X
+X...X x2
+.X.X.
+..X..
+.X.X.
+X...X x2
+.....
+
+Y
+X...X x2
+.X.X.
+..X.. x4
+.....
+
+Z
+XXXXX
+....X
+...X.
+..X..
+.X...
+X....
+XXXXX
+.....
+
+a
+..... x2
+.XXX.
+....X
+.XXXX
+X...X
+.XXXX
+.....
+
+b
+X.... x2
+X.XX.
+XX..X
+X...X x2
+XXXX.
+.....
+
+c
+..... x2
+.XXX.
+X.... x2
+X...X
+.XXX.
+.....
+
+d
+....X x2
+.XX.X
+X..XX
+X...X x2
+.XXXX
+.....
+
+e
+..... x2
+.XXX.
+X...X
+XXXXX
+X....
+.XXX.
+.....
+
+f
+..XX
+.X..
+XXXX
+.X.. x4
+....
+
+g
+..... x2
+.XXXX
+X...X x2
+.XXXX
+....X
+.XXX.
+
+h
+X.... x2
+X.XX.
+XX..X
+X...X x3
+.....
+
+i
+.X.
+...
+XX.
+.X. x3
+XXX
+...
+
+j
+...X
+....
+..XX
+...X x3
+X..X
+.XX.
+
+k
+X... x2
+X..X
+X.X.
+XX..
+X.X.
+X..X
+....
+
+l
+XX.
+.X. x5
+XXX
+...
+
+m
+..... x2
+XX.X.
+X.X.X x4
+.....
+
+n
+..... x2
+X.XX.
+XX..X
+X...X x3
+.....
+
+o
+..... x2
+.XXX.
+X...X x3
+.XXX.
+.....
+
+p
+..... x2
+XXXX.
+X...X x2
+XXXX.
+X.... x2
+
+q
+..... x2
+.XXXX
+X...X x2
+.XXXX
+....X x2
+
+r
+.... x2
+X.XX
+XX..
+X... x3
+....
+
+s
+.... x2
+.XXX
+X...
+.XX.
+...X
+XXX.
+....
+
+t
+.X.. x2
+XXXX
+.X.. x3
+..XX
+....
+
+u
+..... x2
+X...X x3
+X..XX
+.XX.X
+.....
+
+v
+..... x2
+X...X x3
+.X.X.
+..X..
+.....
+
+w
+..... x2
+X...X x2
+X.X.X x2
+.X.X.
+.....
+
+x
+..... x2
+X...X
+.X.X.
+..X..
+.X.X.
+X...X
+.....
+
+y
+..... x2
+X...X x3
+.XXXX
+....X
+.XXX.
+
+z
+..... x2
+XXXXX
+...X.
+..X..
+.X...
+XXXXX
+.....
+
+&
+.XX..
+X..X.
+X.X..
+.X...
+X.X.X
+X..X.
+.XX.X
+.....
+
+-
+... x3
+XXX
+... x4
+
+_
+..... x6
+XXXXX
+.....
+
+/
+.....
+....X
+...X.
+..X..
+.X...
+X....
+..... x2
+
+.
+. x6
+X
+.
+
+,
+.. x5
+.X x2
+X.
+
+'
+X x2
+. x6
+
++
+.....
+..X.. x2
+XXXXX
+..X.. x2
+..... x2
+
+:
+. x2
+X
+. x2
+X
+. x2
+
+!
+X x5
+.
+X
+.
+
+$
+..X..
+.XXXX
+X.X..
+.XXX.
+..X.X
+XXXX.
+..X..
+.....
+
+(
+.X
+X. x5
+.X
+..
+
+)
+X.
+.X x5
+X.
+..
+
+=
+.... x2
+XXXX
+....
+XXXX
+.... x3
+
+#
+.X.X. x2
+XXXXX
+.X.X.
+XXXXX
+.X.X. x2
+.....
+
+*
+.....
+X.X.X
+.XXX.
+XXXXX
+.XXX.
+X.X.X
+..... x2
+
+?
+.XXX.
+X...X
+....X
+...X.
+..X..
+.....
+..X..
+.....
+
+>
+X...
+.X..
+..X.
+...X
+..X.
+.X..
+X...
+....
+
+<
+...X
+..X.
+.X..
+X...
+.X..
+..X.
+...X
+....
