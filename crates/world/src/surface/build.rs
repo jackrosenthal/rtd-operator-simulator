@@ -1,0 +1,1141 @@
+//! Turns the roads, tracks, and land around a tile into sheets.
+
+use std::collections::{HashMap, HashSet};
+
+use glam::{DVec2, Vec3};
+use rtd_core::geo::TILE_SIZE;
+use rtd_core::world::*;
+use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
+
+use super::arrange::Arrangement;
+use super::field::{BALLAST_HALF, CURB_BACK, FACE, Field, Sample, Track};
+use super::junction::{CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
+use super::plan::{Contour, Lookup, Region, shape, unsnap};
+use super::ribbon::{Cap, Drift, Ribbon, drivable, minor, street, xy};
+use super::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
+
+const GUTTER: f64 = 0.45;
+const WALK: f64 = 1.7;
+/// Beyond the deck's pavement or walk, for the parapet to stand on.
+const PARAPET: f64 = 0.45;
+const SLAB_HALF: f64 = 1.45;
+/// Longest side of a triangle along a road, so that grades stay smooth.
+const STEP: f64 = 8.0;
+const MARGIN: f64 = 70.0;
+const DOWNTOWN: f64 = 9000.0;
+
+/// Everything near the tile that one sheet needs.
+struct Inputs<'a> {
+    builder: &'a SurfaceBuilder,
+    tile: &'a Tile,
+    origin: DVec2,
+    part: u32,
+    level: Level,
+    /// Edges to draw, and neighbors that only shape the height.
+    edges: Vec<(EdgeIx, bool)>,
+    paths: Vec<EdgeIx>,
+    rails: Vec<(RailEdgeIx, bool)>,
+}
+
+/// Sheets in full detail, and without curbs, gutters, and ramps.
+pub fn sheets(b: &SurfaceBuilder, tile: &Tile) -> (Vec<Sheet>, Vec<Sheet>) {
+    let origin = tile.id.origin();
+    let (lo, hi) = (origin - MARGIN, origin + TILE_SIZE + MARGIN);
+    let (roads, rails) = (b.road_index.within(lo, hi), b.rail_index.within(lo, hi));
+    let g = &*b.roads;
+    let make = |level: Level, group: u32| {
+        let own = |e: &u32| b.road_group[*e as usize] == group;
+        let mut edges = Vec::new();
+        let mut paths = Vec::new();
+        for e in roads.iter().filter(|e| own(e)) {
+            if drivable(g.edges[*e as usize].class) {
+                edges.push((EdgeIx(*e), true));
+            } else {
+                paths.push(EdgeIx(*e));
+            }
+        }
+        if level != Level::Base {
+            let mut near = HashSet::new();
+            for &(e, _) in &edges {
+                let e = &g.edges[e.ix()];
+                for n in [e.from, e.to] {
+                    near.extend(
+                        g.nodes[n.ix()]
+                            .edges
+                            .iter()
+                            .copied()
+                            .filter(|x| !own(&x.0) && drivable(g.edges[x.ix()].class)),
+                    );
+                }
+            }
+            let mut near: Vec<EdgeIx> = near.into_iter().collect();
+            near.sort();
+            edges.extend(near.into_iter().map(|e| (e, false)));
+            edges.sort();
+        }
+        let rails = rails
+            .iter()
+            .filter(|r| b.rail_group[**r as usize] == group)
+            .map(|r| (RailEdgeIx(*r), true))
+            .collect();
+        Inputs {
+            builder: b,
+            tile,
+            origin,
+            part: group,
+            level,
+            edges,
+            paths,
+            rails,
+        }
+    };
+    let mut groups: Vec<u32> = roads
+        .iter()
+        .map(|&e| b.road_group[e as usize])
+        .chain(rails.iter().map(|&r| b.rail_group[r as usize]))
+        .collect();
+    groups.push(0);
+    groups.sort();
+    groups.dedup();
+    let mut out = (Vec::new(), Vec::new());
+    for part in groups {
+        let inputs = make(b.group_level[part as usize], part);
+        let layout = inputs.layout();
+        let full = inputs.build(&layout, true);
+        if full.triangles.is_empty() && part > 0 {
+            continue;
+        }
+        out.0.push(full);
+        out.1.push(inputs.build(&layout, false));
+    }
+    out
+}
+
+/// Outlines of everything on one sheet, before curbs.
+#[derive(Default)]
+struct Layout {
+    ribbons: Vec<Ribbon>,
+    /// Indices of the ribbons to draw.
+    drawn: Vec<usize>,
+    tracks: Vec<Track>,
+    pavement: Region,
+    /// Pavement other than asphalt.
+    surfaces: Vec<(Surface, Region)>,
+    drive: Region,
+    walk: Region,
+    cycle: Region,
+    trail: Region,
+    slab: Region,
+    ballast: Region,
+    deck: Option<Region>,
+    areas: Vec<(Region, AreaKind, Option<f32>)>,
+    ramps: Vec<Ramp>,
+}
+
+/// Smallest contour in square meters, and the greatest error in meters.
+const FINE: (f64, f64) = (0.5, 0.012);
+const ROUGH: (f64, f64) = (2.0, 0.2);
+/// Shapes this far outside the tile still affect the inside.
+const CLIP: f64 = 24.0;
+
+struct Labels {
+    full: bool,
+    surfaces: Vec<(Surface, Lookup)>,
+    street: Lookup,
+    pan: Lookup,
+    face: Lookup,
+    back: Lookup,
+    ballast: Lookup,
+    slab: Lookup,
+    drive: Lookup,
+    walk: Lookup,
+    cycle: Lookup,
+    trail: Lookup,
+    deck: Option<Lookup>,
+    areas: Vec<(DVec2, DVec2, Lookup, AreaKind, Option<f32>)>,
+}
+
+fn poly(p: &Polygon, origin: DVec2) -> Region {
+    let ring = |r: &Vec<[f32; 2]>| -> Contour {
+        shape(
+            r.iter()
+                .map(|q| DVec2::new(q[0] as f64, q[1] as f64) - origin),
+        )
+    };
+    let mut contours = vec![ring(&p.outer)];
+    contours.extend(p.holes.iter().map(|h| {
+        let mut c = ring(h);
+        c.reverse();
+        c
+    }));
+    Region { contours }
+}
+
+impl Inputs<'_> {
+    fn layout(&self) -> Layout {
+        let g = &*self.builder.roads;
+        let base = self.level == Level::Base;
+        let holes: Vec<Lookup> = if base {
+            self.tile
+                .holes
+                .iter()
+                .map(|h| Lookup::new(&poly(h, self.origin)))
+                .collect()
+        } else {
+            vec![]
+        };
+        let ribbons: Vec<Ribbon> = self
+            .edges
+            .iter()
+            .map(|&(e, _)| {
+                let drift = Drift::new(g, e);
+                Ribbon::new(g, e, self.origin, &drift, |p| {
+                    holes.iter().any(|h| h.contains(p))
+                })
+            })
+            .collect();
+        let index: Vec<usize> = (0..ribbons.len()).filter(|&i| self.edges[i].1).collect();
+        let drawn: Vec<&Ribbon> = index.iter().map(|&i| &ribbons[i]).collect();
+        let tracks: Vec<Track> = self
+            .rails
+            .iter()
+            .map(|&(r, _)| {
+                let e = &self.builder.rails.edges[r.ix()];
+                Track {
+                    p: e.points.iter().map(|&q| xy(q) - self.origin).collect(),
+                    z: e.points.iter().map(|q| q[2] as f64).collect(),
+                    in_street: e.in_street,
+                }
+            })
+            .collect();
+
+        let mut nodes: Vec<NodeIx> = self
+            .edges
+            .iter()
+            .filter(|e| e.1)
+            .flat_map(|(e, _)| [g.edges[e.ix()].from, g.edges[e.ix()].to])
+            .collect();
+        nodes.sort();
+        nodes.dedup();
+        let near = |p: DVec2, m: f64| {
+            p.cmpge(DVec2::splat(-m)).all() && p.cmple(DVec2::splat(TILE_SIZE + m)).all()
+        };
+        let corners: Vec<Corner> = if base {
+            nodes
+                .iter()
+                .filter(|n| near(xy(g.nodes[n.ix()].pos) - self.origin, 50.0))
+                .flat_map(|&n| self.builder.corners(n, self.origin))
+                .collect()
+        } else {
+            vec![]
+        };
+        // Lap over neighbors, to close the seams at bends.
+        let lap = |r: &Ribbon| {
+            [0, 1].map(|k| match r.caps[k] {
+                Cap::Open => self.lap(r, k),
+                _ => 0.0,
+            })
+        };
+        let outlines = |minor: bool| {
+            let mut parts: Vec<Contour> = drawn
+                .iter()
+                .filter(|r| r.minor == minor)
+                .flat_map(|r| {
+                    let ends = lap(r);
+                    r.stretches(CLIP)
+                        .into_iter()
+                        .map(move |k| shape(r.outline(k, 0.0, ends)))
+                })
+                .collect();
+            parts.extend(
+                corners
+                    .iter()
+                    .filter(|c| c.minor == minor)
+                    .map(|c| shape(c.outline.iter().copied())),
+            );
+            parts
+        };
+        let mut parts = outlines(false);
+        parts.extend(self.joints(&drawn, &nodes, street));
+        let mut pavement = Region::union(&parts);
+        if base {
+            // Close slivers between carriageways, and round median noses.
+            pavement = pavement
+                .tidy(0.2, 0.008)
+                .offset(0.4)
+                .tidy(0.2, 0.008)
+                .offset(-0.4);
+        }
+        let islands = Region::union(&self.islands(&drawn));
+        let pavement = pavement
+            .tidy(1.0, FINE.1)
+            .minus(&islands)
+            .tidy(FINE.0, FINE.1);
+        // Asphalt runs through the junctions with other pavement.
+        let paved = |s: Surface| {
+            let parts: Vec<Contour> = drawn
+                .iter()
+                .filter(|r| !r.minor && g.edges[r.edge as usize].surface == s)
+                .flat_map(|r| {
+                    let r = *r;
+                    r.stretches(CLIP)
+                        .into_iter()
+                        .map(move |k| shape(r.outline(k, 0.3, [0.02; 2])))
+                })
+                .collect();
+            Region::union(&parts)
+        };
+        let mut surfaces = Vec::new();
+        let asphalt = paved(Surface::Asphalt);
+        for s in [
+            Surface::Concrete,
+            Surface::Pavers,
+            Surface::Gravel,
+            Surface::Dirt,
+        ] {
+            let r = paved(s);
+            if !r.contours.is_empty() {
+                surfaces.push((s, r.minus(&asphalt).tidy(1.0, 0.03)));
+            }
+        }
+        let mut parts = outlines(true);
+        parts.extend(self.joints(&drawn, &nodes, minor));
+        let drive = Region::union(&parts).tidy(FINE.0, FINE.1);
+
+        // Crosswalks lead to ramps.
+        let crossings = if base { self.crossings(&nodes) } else { vec![] };
+        let ramps: Vec<Ramp> = crossings
+            .iter()
+            .filter(|c| near(c.0, 20.0))
+            .flat_map(|&(p, t, half)| [1.0, -1.0].map(|s| (p, t.perp() * s, half)))
+            .filter_map(|(p, d, half)| curb_hit(&pavement, p, d, half))
+            .collect();
+
+        let mut walks: Vec<Contour> = Vec::new();
+        for r in &drawn {
+            let e = &g.edges[r.edge as usize];
+            if r.minor {
+                continue;
+            }
+            let lawn = self.lawn(e);
+            for (flag, side) in [(e.sidewalk_left, 1.0), (e.sidewalk_right, -1.0)] {
+                if flag {
+                    walks.extend(
+                        r.stretches(CLIP)
+                            .into_iter()
+                            .map(|k| shape(r.strip(k, side, lawn, lawn + WALK + CURB_BACK))),
+                    );
+                }
+            }
+        }
+        for c in corners.iter().filter(|c| !c.minor) {
+            let served = drawn.iter().any(|r| {
+                let e = &g.edges[r.edge as usize];
+                (e.sidewalk_left || e.sidewalk_right)
+                    && [0, r.p.len() - 1]
+                        .iter()
+                        .any(|&i| r.p[i].distance(c.center) < c.radius + r.half[i] + 25.0)
+            });
+            if served {
+                let mut o = c.arc(0.0);
+                o.extend(c.arc(WALK + CURB_BACK).into_iter().rev());
+                walks.push(shape(o));
+            }
+        }
+        for r in &ramps {
+            walks.push(shape(r.rect(-0.1, RAMP_LENGTH + 0.6, [RAMP_HALF + 0.3; 2])));
+        }
+        let (mut cycles, mut trails) = (Vec::new(), Vec::new());
+        let paths: Vec<Ribbon> = self
+            .paths
+            .iter()
+            .map(|&e| Ribbon::new(g, e, self.origin, &Drift::default(), |_| false))
+            .collect();
+        for r in &paths {
+            let edge = &g.edges[r.edge as usize];
+            for k in r.stretches(CLIP) {
+                let o = shape(r.outline(k, 0.0, [0.3; 2]));
+                match (edge.class, edge.surface) {
+                    (_, Surface::Dirt | Surface::Gravel) => trails.push(o),
+                    (RoadClass::Cycleway, _) => cycles.push(o),
+                    _ => walks.push(o),
+                }
+            }
+        }
+
+        let rail_strip = |half: f64, pick: &dyn Fn(&Track) -> bool| -> Vec<Contour> {
+            tracks
+                .iter()
+                .filter(|t| pick(t) && t.p.len() > 1)
+                .map(|t| {
+                    let n = super::ribbon::normals(&t.p);
+                    let l = (0..t.p.len()).map(|i| t.p[i] - n[i] * half);
+                    shape(l.chain((0..t.p.len()).rev().map(|i| t.p[i] + n[i] * half)))
+                })
+                .collect()
+        };
+        let slab = Region::union(&rail_strip(SLAB_HALF, &|_| true)).tidy(FINE.0, FINE.1);
+        let mut ballast = Region::default();
+        if base {
+            ballast = Region::union(&rail_strip(BALLAST_HALF, &|t| !t.in_street))
+                .offset(1.0)
+                .offset(-1.0)
+                .tidy(1.0, FINE.1);
+        }
+
+        // Decks and tunnels end at their edges.
+        let deck = (!base).then(|| {
+            let mut parts: Vec<Contour> = Vec::new();
+            for r in &drawn {
+                let e = &g.edges[r.edge as usize];
+                let w = |f: bool| if f { WALK + CURB_BACK } else { 0.0 };
+                let (l, rt) = (w(e.sidewalk_left), w(e.sidewalk_right));
+                for k in r.stretches(CLIP) {
+                    parts.push(shape(r.outline(k.clone(), PARAPET, [0.0; 2])));
+                    parts.push(shape(r.strip(k.clone(), 1.0, 0.0, l + PARAPET)));
+                    parts.push(shape(r.strip(k, -1.0, 0.0, rt + PARAPET)));
+                }
+            }
+            for r in &paths {
+                for k in r.stretches(CLIP) {
+                    parts.push(shape(r.outline(k, 0.3, [0.0; 2])));
+                }
+            }
+            parts.extend(rail_strip(2.4, &|_| true));
+            Region::union(&parts).tidy(1.0, FINE.1)
+        });
+        let areas: Vec<(Region, AreaKind, Option<f32>)> = if base {
+            self.tile
+                .areas
+                .iter()
+                .filter(|a| a.kind != AreaKind::Platform)
+                .map(|a| (poly(&a.shape, self.origin).tidy(4.0, 0.15), a.kind, a.base))
+                .collect()
+        } else {
+            vec![]
+        };
+        let union = |p: &[Contour]| Region::union(p).tidy(FINE.0, FINE.1);
+        let (walk, cycle, trail) = (union(&walks), union(&cycles), union(&trails));
+        Layout {
+            drawn: index,
+            ribbons,
+            tracks,
+            pavement,
+            surfaces,
+            drive,
+            walk,
+            cycle,
+            trail,
+            slab,
+            ballast,
+            deck,
+            areas,
+            ramps,
+        }
+    }
+
+    fn build(&self, l: &Layout, full: bool) -> Sheet {
+        let base = self.level == Level::Base;
+        if l.deck.as_ref().is_some_and(|d| d.contours.is_empty()) {
+            return Sheet::default();
+        }
+        let loose = |r: &Region| {
+            if full {
+                r.clone()
+            } else {
+                r.clone().tidy(ROUGH.0, ROUGH.1)
+            }
+        };
+        let [pavement, drive, walk, cycle, trail, slab, ballast] = [
+            &l.pavement,
+            &l.drive,
+            &l.walk,
+            &l.cycle,
+            &l.trail,
+            &l.slab,
+            &l.ballast,
+        ]
+        .map(loose);
+        let deck = l.deck.as_ref().map(loose);
+        let (mut pan, mut face, mut back) = Default::default();
+        let mut shoulder = Region::default();
+        let mut ramps: Vec<Ramp> = vec![];
+        if full && !pavement.contours.is_empty() {
+            pan = pavement.offset(-GUTTER).tidy(0.3, FINE.1);
+            face = pavement.nudge(FACE);
+            back = pavement.nudge(CURB_BACK);
+        }
+        if full {
+            ramps = l.ramps.clone();
+            shoulder = ballast.offset(0.75).tidy(1.0, FINE.1);
+        }
+
+        let frame = Region {
+            contours: vec![shape([
+                DVec2::ZERO,
+                DVec2::new(TILE_SIZE, 0.0),
+                DVec2::splat(TILE_SIZE),
+                DVec2::new(0.0, TILE_SIZE),
+            ])],
+        };
+        let ramp_region = Region {
+            contours: ramps
+                .iter()
+                .flat_map(|r| {
+                    [
+                        shape(r.rect(0.0, RAMP_LENGTH, [RAMP_HALF; 2])),
+                        shape(r.rect(-0.05, RAMP_LENGTH, [RAMP_HALF + RAMP_FLARE, RAMP_HALF])),
+                        shape(r.rect(TACTILE.0, TACTILE.1, [RAMP_HALF - 0.05; 2])),
+                    ]
+                })
+                .collect(),
+        };
+        let labels = Labels {
+            full,
+            surfaces: l
+                .surfaces
+                .iter()
+                .map(|(s, r)| (*s, Lookup::new(r)))
+                .collect(),
+            street: Lookup::new(&pavement),
+            pan: Lookup::new(&pan),
+            face: Lookup::new(&face),
+            back: Lookup::new(&back),
+            ballast: Lookup::new(&ballast),
+            slab: Lookup::new(&slab),
+            drive: Lookup::new(&drive),
+            walk: Lookup::new(&walk),
+            cycle: Lookup::new(&cycle),
+            trail: Lookup::new(&trail),
+            deck: deck.as_ref().map(Lookup::new),
+            areas: l
+                .areas
+                .iter()
+                .map(|(r, k, b)| {
+                    let pts = || r.contours.iter().flatten().map(|&p| unsnap(p));
+                    (
+                        pts().fold(DVec2::INFINITY, DVec2::min),
+                        pts().fold(DVec2::NEG_INFINITY, DVec2::max),
+                        Lookup::new(r),
+                        *k,
+                        *b,
+                    )
+                })
+                .collect(),
+        };
+        let field = Field::new(
+            &l.ribbons,
+            &l.tracks,
+            ramps,
+            base.then_some(&self.tile.terrain[..]),
+        );
+
+        // Points that only shape the height.
+        let mut points: Vec<DVec2> = Vec::new();
+        let step = if full { STEP } else { STEP * 2.0 };
+        if base {
+            let k = if full { 1 } else { 2 };
+            let cell = TILE_SIZE / TERRAIN_CELLS as f64;
+            for j in (0..=TERRAIN_CELLS).step_by(k) {
+                for i in (0..=TERRAIN_CELLS).step_by(k) {
+                    let p = DVec2::new(i as f64, j as f64) * cell;
+                    let edge = i % TERRAIN_CELLS == 0 || j % TERRAIN_CELLS == 0;
+                    if edge || !labels.back.contains(p) && !labels.street.contains(p) {
+                        points.push(p);
+                    }
+                }
+            }
+        }
+        for &r in &l.drawn {
+            points.extend(resample(&l.ribbons[r].p, step));
+        }
+        for t in &l.tracks {
+            points.extend(resample(&t.p, step));
+        }
+        let mut lines: Vec<&Region> = vec![
+            &frame, &pavement, &pan, &face, &back, &walk, &cycle, &trail, &drive, &slab, &ballast,
+            &shoulder,
+        ];
+        lines.extend(deck.iter());
+        lines.extend(l.areas.iter().map(|a| &a.0));
+        lines.extend(l.surfaces.iter().map(|s| &s.1));
+        lines.push(&ramp_region);
+        self.mesh(&field, &labels, &lines, points, step)
+    }
+
+    /// Meters to run past an end, so that consecutive ribbons at a bend
+    /// overlap.
+    fn lap(&self, r: &Ribbon, end: usize) -> f64 {
+        let g = &*self.builder.roads;
+        let e = &g.edges[r.edge as usize];
+        let node = if end == 0 { e.from } else { e.to };
+        let count = g.nodes[node.ix()]
+            .edges
+            .iter()
+            .filter(|x| drivable(g.edges[x.ix()].class))
+            .count();
+        if count > 1 { 0.05 } else { 0.0 }
+    }
+
+    /// Wedges that close the outside of bends at nodes.
+    fn joints(
+        &self,
+        drawn: &[&Ribbon],
+        nodes: &[NodeIx],
+        pick: impl Fn(RoadClass) -> bool,
+    ) -> Vec<Contour> {
+        let g = &*self.builder.roads;
+        let by_edge: HashMap<u32, &Ribbon> = drawn.iter().map(|r| (r.edge, *r)).collect();
+        let mut out = Vec::new();
+        for n in nodes {
+            // Outward direction and half width of each edge's end.
+            let mut ends: Vec<(DVec2, DVec2, f64)> = Vec::new();
+            for e in &g.nodes[n.ix()].edges {
+                let Some(r) = by_edge.get(&e.0) else { continue };
+                let a = &g.edges[e.ix()];
+                if !pick(a.class) {
+                    continue;
+                }
+                let k = r.p.len();
+                if a.from == *n {
+                    ends.push((r.p[0], (r.p[1] - r.p[0]).normalize(), r.half[0]));
+                }
+                if a.to == *n {
+                    ends.push((
+                        r.p[k - 1],
+                        (r.p[k - 2] - r.p[k - 1]).normalize(),
+                        r.half[k - 1],
+                    ));
+                }
+            }
+            for i in 0..ends.len() {
+                for j in i + 1..ends.len() {
+                    let ((c, a, ha), (_, b, hb)) = (ends[i], ends[j]);
+                    let bend = a.dot(-b);
+                    if !(-0.2..0.9998).contains(&bend) {
+                        continue;
+                    }
+                    // The outside of the bend is where the perpendiculars
+                    // part.
+                    let side = if a.perp_dot(b) > 0.0 { -1.0 } else { 1.0 };
+                    let (na, nb) = (a.perp() * side * ha, -b.perp() * side * hb);
+                    let mut arc = vec![c - (na + nb) * 0.25, c + na];
+                    let sweep = na.angle_to(nb);
+                    let k = (sweep.abs() / 0.25).ceil().max(1.0) as usize;
+                    for m in 1..k {
+                        let t = m as f64 / k as f64;
+                        arc.push(
+                            c + DVec2::from_angle(sweep * t).rotate(na.normalize())
+                                * (ha + (hb - ha) * t),
+                        );
+                    }
+                    arc.push(c + nb);
+                    out.push(shape(arc));
+                }
+            }
+        }
+        out
+    }
+
+    /// Raised medians that the lane list carries inside one roadway.
+    fn islands(&self, drawn: &[&Ribbon]) -> Vec<Contour> {
+        let g = &*self.builder.roads;
+        let mut out = Vec::new();
+        for r in drawn {
+            let e = &g.edges[r.edge as usize];
+            for (i, l) in e.lanes.iter().enumerate() {
+                if l.kind != LaneKind::Median || r.len() < 12.0 {
+                    continue;
+                }
+                let (o, h) = (e.lane_offset(i) as f64, l.width as f64 / 2.0 - 0.3);
+                let keep: Vec<usize> = (0..r.p.len())
+                    .filter(|&k| r.s[k] > 5.0 && r.s[k] < r.len() - 5.0)
+                    .collect();
+                if h > 0.3 && keep.len() > 1 {
+                    let at = |k: usize, o: f64| r.p[k] - r.n[k] * o;
+                    let a = keep.iter().map(|&k| at(k, o - h));
+                    out.push(shape(a.chain(keep.iter().rev().map(|&k| at(k, o + h)))));
+                }
+            }
+        }
+        out
+    }
+
+    /// Meters of grass between the curb and the walk, as in Denver's older
+    /// neighborhoods.
+    fn lawn(&self, e: &RoadEdge) -> f64 {
+        let old = xy(e.points[0]).length() < DOWNTOWN;
+        match e.class {
+            RoadClass::Residential | RoadClass::Tertiary if old => 1.9,
+            _ => 0.05,
+        }
+    }
+
+    /// Crosswalks in the tile: center, direction of the road, and half width.
+    fn crossings(&self, nodes: &[NodeIx]) -> Vec<(DVec2, DVec2, f64)> {
+        let g = &*self.builder.roads;
+        let mut out = Vec::new();
+        let mut js: Vec<JunctionIx> = nodes
+            .iter()
+            .filter_map(|n| g.nodes[n.ix()].junction)
+            .collect();
+        js.sort();
+        js.dedup();
+        for arm in js.iter().flat_map(|&j| self.builder.arms(j)) {
+            if let Some(c) = arm.crosswalk {
+                let (p, t, half) = arm.path.at(c);
+                out.push((p - self.origin, t, half));
+            }
+        }
+        for &n in nodes {
+            if self.builder.midblock(&HashMap::new(), n) && !self.near_junction(n) {
+                let node = &g.nodes[n.ix()];
+                let Some(&e) = node.edges.iter().find(|e| street(g.edges[e.ix()].class)) else {
+                    continue;
+                };
+                let r = &g.edges[e.ix()];
+                let k = if r.from == n { 0 } else { r.points.len() - 2 };
+                let t = (xy(r.points[k + 1]) - xy(r.points[k])).normalize_or_zero();
+                out.push((xy(node.pos) - self.origin, t, r.width() as f64 / 2.0));
+            }
+        }
+        out
+    }
+
+    fn near_junction(&self, n: NodeIx) -> bool {
+        let g = &*self.builder.roads;
+        g.nodes[n.ix()].edges.iter().any(|e| {
+            let r = &g.edges[e.ix()];
+            let far = if r.from == n { r.to } else { r.from };
+            g.nodes[far.ix()].junction.is_some() && super::ribbon::length(r) < 26.0
+        })
+    }
+
+    fn mesh(
+        &self,
+        field: &Field,
+        labels: &Labels,
+        lines: &[&Region],
+        points: Vec<DVec2>,
+        step: f64,
+    ) -> Sheet {
+        let size = TILE_SIZE;
+        let inside = |p: DVec2| p.cmpge(DVec2::ZERO).all() && p.cmple(DVec2::splat(size)).all();
+        let mut plan = Arrangement::default();
+        for (r, region) in lines.iter().enumerate() {
+            for c in &region.contours {
+                let Some(&last) = c.last() else { continue };
+                let mut a = unsnap(last);
+                for &q in c {
+                    let b = unsnap(q);
+                    if let Some((p, q)) = clip(a, b, size) {
+                        // The frame gains points only where the terrain has
+                        // them, so that neighbors agree.
+                        let on_frame = r == 0;
+                        let k = if on_frame {
+                            (p.distance(q) / (size / TERRAIN_CELLS as f64)).round()
+                        } else {
+                            (p.distance(q) / step).ceil()
+                        }
+                        .max(1.0) as usize;
+                        let mut prev = plan.add(p);
+                        for i in 1..=k {
+                            let next = plan.add(p.lerp(q, i as f64 / k as f64));
+                            if next != prev {
+                                plan.segments.push([prev, next]);
+                                prev = next;
+                            }
+                        }
+                    }
+                    a = b;
+                }
+            }
+        }
+        for p in points {
+            if inside(p) {
+                plan.add(p);
+            }
+        }
+        plan.resolve();
+        let verts = (0..plan.points.len() as u32).map(|i| {
+            let p = plan.point(i);
+            Point2::new(p.x, p.y)
+        });
+        let edges = plan.segments.iter().map(|s| s.map(|i| i as usize));
+        let cdt: ConstrainedDelaunayTriangulation<Point2<f64>> =
+            ConstrainedDelaunayTriangulation::try_bulk_load_cdt(
+                verts.collect(),
+                edges.collect(),
+                |_| {},
+            )
+            .unwrap_or_default();
+
+        // Flood the faces between constraints, and label each patch once.
+        let faces = cdt.num_inner_faces() + 1;
+        let mut patch = vec![u32::MAX; faces];
+        let mut kinds: Vec<Option<(Ground, bool)>> = Vec::new();
+        let mut stack = Vec::new();
+        for f in cdt.inner_faces() {
+            if patch[f.fix().index()] != u32::MAX {
+                continue;
+            }
+            let id = kinds.len() as u32;
+            patch[f.fix().index()] = id;
+            stack.push(f.fix());
+            let mut best = (0.0, DVec2::ZERO);
+            while let Some(f) = stack.pop() {
+                let f = cdt.face(f);
+                let c = f.center();
+                let a = f.area();
+                if a > best.0 {
+                    best = (a, DVec2::new(c.x, c.y));
+                }
+                for e in f.adjacent_edges() {
+                    if cdt.is_constraint_edge(e.as_undirected().fix()) {
+                        continue;
+                    }
+                    if let Some(n) = e.rev().face().as_inner()
+                        && patch[n.fix().index()] == u32::MAX
+                    {
+                        patch[n.fix().index()] = id;
+                        stack.push(n.fix());
+                    }
+                }
+            }
+            kinds.push(self.label(field, labels, best.1));
+        }
+
+        let count = cdt.num_vertices();
+        let at: Vec<DVec2> = cdt
+            .vertices()
+            .map(|v| DVec2::new(v.position().x, v.position().y))
+            .collect();
+        let samples: Vec<Sample> = at.iter().map(|&p| field.sample(p)).collect();
+        let mut on_road = vec![false; count];
+        let mut water = vec![f32::NAN; count];
+        let mut used = vec![false; count];
+        let mut triangles = Vec::with_capacity(faces);
+        for f in cdt.inner_faces() {
+            let Some((mut ground, paved)) = kinds[patch[f.fix().index()] as usize] else {
+                continue;
+            };
+            let v = f.vertices().map(|v| v.fix().index() as u32);
+            let c = f.center();
+            let c = DVec2::new(c.x, c.y);
+            // Rings around the pavement change along their length.
+            if matches!(
+                ground,
+                Ground::CurbFace
+                    | Ground::CurbTop
+                    | Ground::Shoulder
+                    | Ground::Wall
+                    | Ground::Gutter
+            ) {
+                let near = v.map(|i| (at[i as usize], &samples[i as usize]));
+                match ring(field, labels, c, near) {
+                    Some(k) => ground = k,
+                    None => continue,
+                }
+            }
+            for i in v {
+                used[i as usize] = true;
+                on_road[i as usize] |= paved;
+            }
+            if ground == Ground::Land(Some(AreaKind::Water))
+                && let Some(b) = labels.water(c)
+            {
+                for i in v {
+                    water[i as usize] = b;
+                }
+            }
+            // Only pavement needs to know its road.
+            let mut edge = None;
+            if matches!(ground, Ground::Road(_) | Ground::Gutter) {
+                let e = v.map(|i| samples[i as usize].edge);
+                let pick = if e[1] == e[2] { e[1] } else { e[0] };
+                edge = pick.or(e[1]).or(e[2]).map(EdgeIx);
+            }
+            triangles.push(Triangle { v, ground, edge });
+        }
+        let positions = (0..count)
+            .map(|i| {
+                let (p, s) = (at[i], &samples[i]);
+                let z = if !used[i] {
+                    0.0
+                } else if on_road[i] {
+                    s.road
+                } else if !water[i].is_nan() {
+                    water[i] as f64
+                } else {
+                    field.beside(p, s)
+                };
+                Vec3::new(p.x as f32, p.y as f32, z as f32)
+            })
+            .collect();
+        Sheet {
+            part: self.part,
+            level: self.level,
+            ..compact(positions, triangles)
+        }
+    }
+
+    /// Kind of the patch around `p`, and whether the patch is pavement at the
+    /// road's height.  `None` leaves an opening.
+    fn label(&self, field: &Field, l: &Labels, p: DVec2) -> Option<(Ground, bool)> {
+        if l.deck.as_ref().is_some_and(|d| !d.contains(p)) {
+            return None;
+        }
+        let s = field.sample(p);
+        let base = self.level == Level::Base;
+        let full = l.full;
+        let mall = s.street < 9.0
+            && s.edge.is_some_and(|e| {
+                let e = &self.builder.roads.edges[e as usize];
+                e.class == RoadClass::Busway && e.surface == Surface::Pavers
+            });
+        let land = |s: &Sample| {
+            let mut kind = None;
+            for (lo, hi, r, k, _) in &l.areas {
+                if p.cmpge(*lo).all() && p.cmple(*hi).all() && r.contains(p) {
+                    kind = Some(*k);
+                }
+            }
+            match s.median {
+                _ if mall => Ground::Paving,
+                Some(gap) if s.curb > 0.5 => Ground::Median { planted: gap > 2.6 },
+                _ => Ground::Land(kind),
+            }
+        };
+        if l.street.contains(p) {
+            if l.slab.contains(p) {
+                return Some((Ground::TrackSlab, true));
+            }
+            if base && full && !l.pan.contains(p) && s.street > -GUTTER - 0.1 {
+                return Some((Ground::Gutter, true));
+            }
+            return Some((Ground::Road(l.surface(p)), true));
+        }
+        if !base {
+            if l.slab.contains(p) {
+                return Some((Ground::TrackSlab, true));
+            }
+            return Some((Ground::Sidewalk, false));
+        }
+        if full && l.face.contains(p) {
+            return Some((Ground::CurbFace, false));
+        }
+        for r in &field.ramps {
+            let d = p - r.at;
+            let (u, v) = (d.dot(r.up), d.perp_dot(r.up).abs());
+            if (0.0..RAMP_LENGTH).contains(&u) && v < RAMP_HALF {
+                if (TACTILE.0..TACTILE.1).contains(&u) && v < RAMP_HALF - 0.05 {
+                    return Some((Ground::Tactile, false));
+                }
+                return Some((Ground::CurbRamp, false));
+            }
+        }
+        let drive = l.drive.contains(p);
+        if full && l.back.contains(p) && !drive {
+            return Some((Ground::CurbTop, false));
+        }
+        if l.slab.contains(p) && !l.ballast.contains(p) {
+            return Some((Ground::TrackSlab, false));
+        }
+        if drive {
+            if s.curb > 0.5 && s.street < 2.2 || l.walk.contains(p) && s.street < 8.0 {
+                return Some((Ground::Sidewalk, false));
+            }
+            return Some((Ground::Road(Surface::Asphalt), false));
+        }
+        if l.ballast.contains(p) {
+            return Some((Ground::Ballast, false));
+        }
+        if let Some((d, _)) = s.rail
+            && d < BALLAST_HALF + 0.8
+            && s.street > 0.5
+        {
+            return Some((Ground::Ballast, false));
+        }
+        if l.cycle.contains(p) {
+            return Some((Ground::Path, false));
+        }
+        if l.walk.contains(p) {
+            return Some((
+                if mall {
+                    Ground::Paving
+                } else {
+                    Ground::Sidewalk
+                },
+                false,
+            ));
+        }
+        if l.trail.contains(p) {
+            return Some((Ground::Trail, false));
+        }
+        Some((land(&s), false))
+    }
+}
+
+/// Kind of a triangle in the gutter, on the curb's face, or on top of the curb,
+/// from the samples at the corners.  `None` leaves an opening.
+fn ring(field: &Field, l: &Labels, center: DVec2, near: [(DVec2, &Sample); 3]) -> Option<Ground> {
+    let curb = near.iter().map(|n| n.1.curb).sum::<f64>() / 3.0;
+    if l.street.contains(center) {
+        return Some(if curb > 0.5 {
+            Ground::Gutter
+        } else {
+            Ground::Road(Surface::Asphalt)
+        });
+    }
+    if !l.face.contains(center) {
+        return Some(if curb > 0.3 {
+            Ground::CurbTop
+        } else {
+            Ground::Shoulder
+        });
+    }
+    let caps = || near.iter().filter_map(|n| n.1.cap);
+    if caps().any(|c| c.0 == Cap::Tunnel) {
+        return None;
+    }
+    let height = || {
+        near.iter()
+            .map(|(p, s)| field.curb(*p, s))
+            .fold(0.0, f64::max)
+    };
+    Some(if near.iter().filter(|n| n.1.trench).count() > 1 {
+        Ground::Wall
+    } else if curb <= 0.3 || caps().next().is_some() {
+        Ground::Shoulder
+    } else if height() > 0.05 {
+        Ground::CurbFace
+    } else {
+        Ground::CurbTop
+    })
+}
+
+/// Detectable warning plate, in meters up the ramp.
+const TACTILE: (f64, f64) = (0.2, 0.81);
+
+impl Labels {
+    fn surface(&self, p: DVec2) -> Surface {
+        self.surfaces
+            .iter()
+            .find(|s| s.1.contains(p))
+            .map_or(Surface::Asphalt, |s| s.0)
+    }
+
+    fn water(&self, p: DVec2) -> Option<f32> {
+        self.areas
+            .iter()
+            .rev()
+            .find(|(lo, hi, r, k, _)| {
+                *k == AreaKind::Water && p.cmpge(*lo).all() && p.cmple(*hi).all() && r.contains(p)
+            })
+            .and_then(|a| a.4)
+    }
+}
+
+/// Curb ramp where a ray across the street meets the curb.
+fn curb_hit(pavement: &Region, p: DVec2, d: DVec2, half: f64) -> Option<Ramp> {
+    let start = p + d * (half - 1.5).max(0.0);
+    let mut best: Option<(f64, DVec2)> = None;
+    for c in &pavement.contours {
+        let Some(&last) = c.last() else { continue };
+        let mut a = unsnap(last);
+        for &q in c {
+            let b = unsnap(q);
+            let e = b - a;
+            let clear = (a.min(b) - start).max(start - a.max(b)).max_element();
+            let det = if clear > 9.0 { 0.0 } else { d.perp_dot(e) };
+            // Outlines run counterclockwise, so the outside is to the right.
+            if det > 1e-9 {
+                let t = (a - start).perp_dot(e) / det;
+                let u = (a - start).perp_dot(d) / det;
+                if (0.0..=1.0).contains(&u)
+                    && (0.0..9.0).contains(&t)
+                    && best.is_none_or(|b| t < b.0)
+                {
+                    best = Some((t, -e.perp().normalize()));
+                }
+            }
+            a = b;
+        }
+    }
+    let (t, out) = best?;
+    // Ramps run square to the curb, turned toward the crosswalk.
+    let up = (out + d * 0.6).normalize();
+    Some(Ramp {
+        at: start + d * t,
+        up,
+    })
+}
+
+fn resample(p: &[DVec2], step: f64) -> Vec<DVec2> {
+    let mut out = vec![p[0]];
+    let mut last = p[0];
+    for w in p.windows(2) {
+        let len = w[0].distance(w[1]);
+        let k = (len / step).ceil().max(1.0) as usize;
+        for i in 1..=k {
+            let q = w[0].lerp(w[1], i as f64 / k as f64);
+            if q.distance(last) > step * 0.35 {
+                out.push(q);
+                last = q;
+            }
+        }
+    }
+    out
+}
+
+/// Part of a segment inside the tile square.
+fn clip(a: DVec2, b: DVec2, size: f64) -> Option<(DVec2, DVec2)> {
+    let d = b - a;
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for (p, q) in [
+        (-d.x, a.x),
+        (d.x, size - a.x),
+        (-d.y, a.y),
+        (d.y, size - a.y),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return None;
+            }
+        } else if p < 0.0 {
+            t0 = t0.max(q / p);
+        } else {
+            t1 = t1.min(q / p);
+        }
+    }
+    (t0 < t1).then(|| {
+        let fix = |v: DVec2| v.clamp(DVec2::ZERO, DVec2::splat(size));
+        (
+            if t0 == 0.0 { a } else { fix(a + d * t0) },
+            if t1 == 1.0 { b } else { fix(a + d * t1) },
+        )
+    })
+}
+
+/// Drops unused vertices.
+fn compact(positions: Vec<Vec3>, mut triangles: Vec<Triangle>) -> Sheet {
+    let mut map = vec![u32::MAX; positions.len()];
+    let mut out = Vec::new();
+    for t in &mut triangles {
+        for i in &mut t.v {
+            let m = &mut map[*i as usize];
+            if *m == u32::MAX {
+                *m = out.len() as u32;
+                out.push(positions[*i as usize]);
+            }
+            *i = *m;
+        }
+    }
+    Sheet {
+        positions: out,
+        triangles,
+        ..Default::default()
+    }
+}
+
+const _: () = assert!(CROSSWALK_WIDTH > 2.0 * RAMP_HALF);

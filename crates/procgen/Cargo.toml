@@ -11,3 +11,8 @@ glam.workspace = true
 rtd-core.workspace = true
 rtd-render.workspace = true
 rtd-world.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+clap.workspace = true
+rayon.workspace = true

@@ -3970,8 +3970,11 @@ name = "rtd-procgen"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
+ "anyhow",
+ "clap",
  "earcut",
  "glam",
+ "rayon",
  "rtd-core",
  "rtd-render",
  "rtd-world",
@@ -4036,9 +4039,11 @@ dependencies = [
  "clap",
  "crossbeam-channel",
  "glam",
+ "i_overlay",
  "rstar",
  "rtd-core",
  "rustc-hash 2.1.5",
+ "spade",
  "tracing",
 ]
 

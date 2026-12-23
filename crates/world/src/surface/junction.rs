@@ -1,0 +1,431 @@
+//! Intersections: how far each arm's pavement belongs to the junction, corner
+//! curves, crosswalks, and stop lines.
+
+use std::collections::HashMap;
+
+use glam::DVec2;
+use rtd_core::world::*;
+
+use super::SurfaceBuilder;
+use super::ribbon::{self, Drift, continuation, minor, smooth, street, xy};
+
+/// One street leading away from a junction.  Distances run outward along
+/// `path`, in world meters from the node.
+#[derive(Clone, Debug)]
+pub struct Arm {
+    pub node: NodeIx,
+    /// Edges from the junction outward, and whether each runs outward.
+    pub chain: Vec<(EdgeIx, bool)>,
+    pub path: Path,
+    /// Where the junction's shared pavement ends.
+    pub trim: f64,
+    /// What traffic arriving along the arm obeys.
+    pub control: Control,
+    /// Center of the crosswalk.
+    pub crosswalk: Option<f64>,
+    /// Near edge of the stop line.
+    pub stop: Option<f64>,
+    /// Markings of the arm break at the junction, instead of running through.
+    pub breaks: bool,
+}
+
+pub const CROSSWALK_WIDTH: f64 = 3.0;
+pub const STOP_WIDTH: f64 = 0.6;
+
+/// Polyline with pavement half widths.
+#[derive(Clone, Debug, Default)]
+pub struct Path {
+    pub p: Vec<DVec2>,
+    pub s: Vec<f64>,
+    pub half: Vec<f64>,
+}
+
+impl Path {
+    pub fn len(&self) -> f64 {
+        self.s.last().copied().unwrap_or(0.0)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.p.is_empty()
+    }
+
+    /// Point, unit tangent, and half width at `s`, extrapolating straight.
+    pub fn at(&self, s: f64) -> (DVec2, DVec2, f64) {
+        let i = self
+            .s
+            .partition_point(|&x| x <= s)
+            .clamp(1, self.p.len() - 1);
+        let d = self.p[i] - self.p[i - 1];
+        let len = (self.s[i] - self.s[i - 1]).max(1e-6);
+        let t = (s - self.s[i - 1]) / len;
+        let h = t.clamp(0.0, 1.0);
+        (
+            self.p[i - 1] + d * t,
+            d / len,
+            self.half[i - 1] + (self.half[i] - self.half[i - 1]) * h,
+        )
+    }
+
+    /// Meters beyond the pavement edge; negative inside.
+    fn outside(&self, p: DVec2) -> f64 {
+        let mut best = f64::MAX;
+        for i in 1..self.p.len() {
+            let (a, b) = (self.p[i - 1], self.p[i]);
+            let d = b - a;
+            let t = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+            let half = self.half[i - 1] + (self.half[i] - self.half[i - 1]) * t;
+            best = best.min(p.distance(a + d * t) - half);
+        }
+        best
+    }
+}
+
+/// Curved curb between two neighboring arms, or a driveway's flare.
+#[derive(Clone, Debug)]
+pub struct Corner {
+    pub outline: Vec<DVec2>,
+    /// The arc alone, moved `walk` meters back from the curb.
+    pub center: DVec2,
+    pub radius: f64,
+    pub from: DVec2,
+    pub to: DVec2,
+    /// A driveway or an alley takes part.
+    pub minor: bool,
+}
+
+const REACH: f64 = 60.0;
+
+impl SurfaceBuilder {
+    /// Follows `edge` away from `node` through nodes without other streets.
+    fn walk(&self, node: NodeIx, edge: EdgeIx) -> (Vec<(EdgeIx, bool)>, Path) {
+        let g = &*self.roads;
+        let (mut chain, mut path) = (Vec::new(), Path::default());
+        let (mut at, mut e) = (node, edge);
+        loop {
+            let r = &g.edges[e.ix()];
+            let outward = r.from == at;
+            let drift = Drift::new(g, e);
+            let len = ribbon::length(r);
+            let base = path.len();
+            let mut pts: Vec<(f64, DVec2)> = Vec::with_capacity(r.points.len());
+            let mut s = 0.0;
+            for (i, q) in r.points.iter().enumerate() {
+                if i > 0 {
+                    s += xy(r.points[i - 1]).distance(xy(*q));
+                }
+                pts.push((s, xy(*q)));
+            }
+            if !outward {
+                pts.reverse();
+            }
+            for (k, (s, p)) in pts.into_iter().enumerate() {
+                let along = if outward { s } else { len - s };
+                if k == 0 && !path.p.is_empty() {
+                    let i = path.half.len() - 1;
+                    path.half[i] = path.half[i].max(drift.half(r, s));
+                    continue;
+                }
+                path.p.push(p);
+                path.s.push(base + along);
+                path.half.push(drift.half(r, s));
+            }
+            chain.push((e, outward));
+            at = if outward { r.to } else { r.from };
+            if path.len() > REACH || at == node || chain.len() > 8 {
+                break;
+            }
+            match continuation(g, e, at) {
+                Some(n) => e = n,
+                None => break,
+            }
+        }
+        (chain, path)
+    }
+
+    /// Street arms of a junction.
+    pub fn arms(&self, junction: JunctionIx) -> &[Arm] {
+        self.arms[junction.ix()].get_or_init(|| self.find_arms(junction))
+    }
+
+    fn find_arms(&self, junction: JunctionIx) -> Vec<Arm> {
+        let g = &*self.roads;
+        let j = &g.junctions[junction.ix()];
+        let mut arms: Vec<Arm> = Vec::new();
+        let mut inner: Vec<Path> = Vec::new();
+        for &n in &j.nodes {
+            for &e in &g.nodes[n.ix()].edges {
+                let r = &g.edges[e.ix()];
+                if !street(r.class) || r.points.len() < 2 {
+                    continue;
+                }
+                let (chain, path) = self.walk(n, e);
+                let far = chain.last().map(|&(e, out)| {
+                    let r = &g.edges[e.ix()];
+                    if out { r.to } else { r.from }
+                });
+                if path.len() < REACH && far.is_some_and(|f| f != n && j.nodes.contains(&f)) {
+                    inner.push(path);
+                    continue;
+                }
+                let control = if r.to == n {
+                    r.control_to
+                } else {
+                    r.control_from
+                };
+                arms.push(Arm {
+                    node: n,
+                    chain,
+                    path,
+                    trim: 0.0,
+                    control,
+                    crosswalk: None,
+                    stop: None,
+                    breaks: true,
+                });
+            }
+        }
+        let heads: Vec<DVec2> = arms.iter().map(|a| a.path.at(8.0).1).collect();
+        let merge = heads.iter().all(|d| d.dot(heads[0]).abs() > 0.8)
+            && arms
+                .iter()
+                .all(|a| a.control == Control::None || a.control == Control::Yield);
+        for i in 0..arms.len() {
+            let mut trim: f64 = 0.0;
+            let mut s = 0.0;
+            while s < arms[i].path.len().min(45.0) {
+                let (p, t, half) = arms[i].path.at(s);
+                let n = t.perp() * (half - 0.15).max(0.5);
+                let inside = |q: DVec2| {
+                    inner.iter().any(|o| o.outside(q) < 0.0)
+                        || arms.iter().enumerate().any(|(k, o)| {
+                            k != i && heads[k].dot(heads[i]) < 0.9 && o.path.outside(q) < 0.0
+                        })
+                };
+                if inside(p + n) || inside(p - n) {
+                    trim = s;
+                }
+                s += 0.5;
+            }
+            let lesser = |c: Control| matches!(c, Control::None);
+            let a = &mut arms[i];
+            a.trim = if trim > 0.0 { trim + 0.5 } else { 0.0 };
+            a.breaks = !merge;
+            if merge {
+                a.trim = 0.0;
+                continue;
+            }
+            // Corner curves start a little after the straight edges cross.
+            let edge = &g.edges[a.chain[0].0.ix()];
+            a.trim = (a.trim + corner_radius(edge, edge) * 0.55).min(a.path.len() * 0.8);
+            a.crosswalk = self.find_crosswalk(a, j.control);
+            if !lesser(a.control) && self.arrives(a) {
+                let clear = a.crosswalk.map_or(a.trim, |c| c + CROSSWALK_WIDTH / 2.0);
+                a.stop = Some(clear + 1.2);
+            }
+        }
+        arms
+    }
+
+    fn arrives(&self, a: &Arm) -> bool {
+        let (e, outward) = a.chain[0];
+        self.roads.edges[e.ix()]
+            .lanes
+            .iter()
+            .any(|l| l.forward != outward && l.kind != LaneKind::Parking)
+    }
+
+    fn find_crosswalk(&self, a: &Arm, control: Control) -> Option<f64> {
+        let g = &*self.roads;
+        let mut s = 0.0;
+        for &(e, outward) in &a.chain {
+            let r = &g.edges[e.ix()];
+            s += ribbon::length(r);
+            let n = if outward { r.to } else { r.from };
+            if s > a.trim + 16.0 {
+                break;
+            }
+            if g.nodes[n.ix()].crosswalk {
+                return Some(s.max(a.trim + CROSSWALK_WIDTH / 2.0));
+            }
+        }
+        let r = &g.edges[a.chain[0].0.ix()];
+        let urban = r.class > RoadClass::Trunk && !r.link && r.speed_limit < 20.5;
+        (control == Control::Signal && urban).then_some(a.trim + CROSSWALK_WIDTH / 2.0 + 0.3)
+    }
+
+    /// Curb curves between the drivable edges around `node`.
+    pub(super) fn corners(&self, node: NodeIx, origin: DVec2) -> Vec<Corner> {
+        let g = &*self.roads;
+        let n = &g.nodes[node.ix()];
+        let mut arms: Vec<(f64, DVec2, DVec2, f64, f64, EdgeIx)> = Vec::new();
+        for &ix in &n.edges {
+            let e = &g.edges[ix.ix()];
+            if !ribbon::drivable(e.class) || e.points.len() < 2 || e.tunnel || e.bridge {
+                continue;
+            }
+            let ends: &[bool] = match (e.from == node, e.to == node) {
+                (true, true) => &[true, false],
+                (true, false) => &[true],
+                _ => &[false],
+            };
+            for &start in ends {
+                let path = if street(e.class) {
+                    self.walk(node, ix).1
+                } else {
+                    let mut p: Vec<DVec2> = e.points.iter().map(|&q| xy(q)).collect();
+                    if !start {
+                        p.reverse();
+                    }
+                    Path {
+                        s: ribbon::cumulative(&p),
+                        half: vec![e.width() as f64 / 2.0; p.len()],
+                        p,
+                    }
+                };
+                let far = path.len().min(12.0);
+                let (p, t, half) = path.at(far * 0.8);
+                let q = p - origin;
+                arms.push((t.to_angle(), q, t, half, path.len(), ix));
+            }
+        }
+        arms.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let count = arms.len();
+        let mut out = Vec::new();
+        if count < 2 {
+            return out;
+        }
+        for i in 0..count {
+            let (a, b) = (&arms[i], &arms[(i + 1) % count]);
+            let mut turn = b.0 - a.0;
+            if turn <= 0.0 {
+                turn += std::f64::consts::TAU;
+            }
+            if !(0.3..2.95).contains(&turn) {
+                continue;
+            }
+            let (ea, eb) = (&g.edges[a.5.ix()], &g.edges[b.5.ix()]);
+            let la = a.1 + a.2.perp() * a.3;
+            let lb = b.1 - b.2.perp() * b.3;
+            let det = a.2.perp_dot(b.2);
+            if det.abs() < 1e-3 {
+                continue;
+            }
+            let u = (lb - la).perp_dot(b.2) / det;
+            let c = la + a.2 * u;
+            let here = xy(n.pos) - origin;
+            let room =
+                (a.4.min(28.0) - (c - here).dot(a.2)).min(b.4.min(28.0) - (c - here).dot(b.2));
+            let tan = (turn / 2.0).tan();
+            let radius = corner_radius(ea, eb).min(room * 0.9 * tan);
+            if radius < 0.4 || c.distance(here) > 40.0 {
+                continue;
+            }
+            let (from, to) = (c + a.2 * (radius / tan), c + b.2 * (radius / tan));
+            let bisector = (a.2 + b.2).normalize_or(a.2);
+            let center = c + bisector * (radius / (turn / 2.0).sin());
+            let mut corner = Corner {
+                outline: vec![],
+                center,
+                radius,
+                from,
+                to,
+                minor: minor(ea.class) || minor(eb.class),
+            };
+            let mut outline = vec![c - bisector * 0.8, from - a.2.perp() * 0.04 - a.2 * 0.02];
+            outline.extend(corner.arc(0.0));
+            outline.push(to + b.2.perp() * 0.04 - b.2 * 0.02);
+            corner.outline = outline;
+            out.push(corner);
+        }
+        out
+    }
+
+    /// Crosswalk nodes that no junction arm claims.
+    pub(super) fn midblock(&self, claimed: &HashMap<EdgeIx, f64>, node: NodeIx) -> bool {
+        let n = &self.roads.nodes[node.ix()];
+        n.crosswalk
+            && n.junction.is_none()
+            && !n.edges.iter().any(|e| claimed.contains_key(e))
+            && n.edges
+                .iter()
+                .any(|e| street(self.roads.edges[e.ix()].class))
+    }
+}
+
+impl Corner {
+    /// Curb arc from `from` to `to`, moved back by `back` meters.
+    pub fn arc(&self, back: f64) -> Vec<DVec2> {
+        let r = (self.radius - back).max(0.25);
+        let (a, b) = (self.from - self.center, self.to - self.center);
+        let sweep = a.angle_to(b);
+        let k = (sweep.abs() / 0.2).ceil().max(2.0) as usize;
+        (0..=k)
+            .map(|i| {
+                let t = sweep * i as f64 / k as f64;
+                self.center + DVec2::from_angle(t).rotate(a).normalize() * r
+            })
+            .collect()
+    }
+}
+
+/// Curb return radius in meters.
+fn corner_radius(a: &RoadEdge, b: &RoadEdge) -> f64 {
+    let (big, small) = (a.class.min(b.class), a.class.max(b.class));
+    if minor(small) {
+        return if small == RoadClass::Alley { 1.5 } else { 3.0 };
+    }
+    if a.link || b.link {
+        return 12.0;
+    }
+    let from_downtown = xy(a.points[0]).length();
+    match big {
+        _ if from_downtown < 4500.0 => 4.6,
+        RoadClass::Residential => 4.6,
+        RoadClass::Tertiary => 6.0,
+        _ => 8.5,
+    }
+}
+
+/// Sloped walk from a crosswalk to the sidewalk.
+#[derive(Clone, Copy, Debug)]
+pub struct Ramp {
+    /// On the curb line, at the middle of the ramp.
+    pub at: DVec2,
+    /// Away from the street.
+    pub up: DVec2,
+}
+
+pub const RAMP_LENGTH: f64 = 1.9;
+pub const RAMP_HALF: f64 = 0.8;
+pub const RAMP_FLARE: f64 = 1.1;
+
+impl Ramp {
+    /// Share of the curb height left at `p`, below 1 near the ramp.
+    pub fn height(&self, p: DVec2) -> f64 {
+        let d = p - self.at;
+        let (u, v) = (d.dot(self.up), d.perp_dot(self.up).abs());
+        if !(-1.5..RAMP_LENGTH).contains(&u) || v > RAMP_HALF + RAMP_FLARE {
+            return 1.0;
+        }
+        let floor = 0.06 + 0.94 * (u.max(0.0) / RAMP_LENGTH);
+        let flare = ((v - RAMP_HALF) / RAMP_FLARE).clamp(0.0, 1.0);
+        floor + (1.0 - floor) * flare
+    }
+
+    /// Corners between depths `a` and `b`, `half` to each side.
+    pub fn rect(&self, a: f64, b: f64, half: [f64; 2]) -> [DVec2; 4] {
+        let side = self.up.perp();
+        [
+            self.at + self.up * a - side * half[0],
+            self.at + self.up * a + side * half[0],
+            self.at + self.up * b + side * half[1],
+            self.at + self.up * b - side * half[1],
+        ]
+    }
+}
+
+/// How much a driveway lowers the curb it crosses, from 1 on the driveway to 0
+/// beside its flare.
+pub fn lowered(outside: f64) -> f64 {
+    1.0 - smooth(outside / 1.3)
+}

@@ -1,0 +1,549 @@
+//! What holds roads up, and the walls and ceilings of tunnels.
+
+use std::collections::HashMap;
+
+use glam::{DVec2, Vec2, Vec3};
+use rtd_core::world::{RoadClass, RoadEdge, Surface as Paving};
+use rtd_render::Lod;
+use rtd_world::surface::ribbon::{Drift, Ribbon, drivable};
+use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder};
+
+use crate::Placed;
+use crate::drape::Drape;
+use crate::kit::Builder;
+use crate::paint::GroundMaterials;
+
+const PARAPET: f32 = 0.86;
+/// Deck slab, and the depth of the girders below.
+const SLAB: f32 = 0.3;
+const GIRDER: f32 = 1.35;
+/// Road to ceiling.
+const TUNNEL: f32 = 5.3;
+const SPAN: f64 = 30.0;
+
+/// Line where a deck or a tunnel meets the ground outside.
+#[derive(Clone, Copy)]
+struct Mouth {
+    p: Vec2,
+    /// Away from the structure.
+    out: Vec2,
+    half: f32,
+    z: f32,
+}
+
+pub fn build(
+    b: &SurfaceBuilder,
+    sheets: &[Sheet],
+    drapes: &[(u32, Drape)],
+    origin: DVec2,
+    m: &GroundMaterials,
+) -> Option<Placed> {
+    let mut out = Builder::new();
+    let ground = &drapes.first()?.1;
+    let edges = b.edges_within(origin - 40.0, origin + 552.0);
+    let rails = b.rails_within(origin - 40.0, origin + 552.0);
+    for s in sheets.iter().filter(|s| s.part > 0) {
+        let mut mouths = Vec::new();
+        let mut lines: Vec<(Vec<DVec2>, Vec<f64>, f64, bool)> = Vec::new();
+        for &e in edges.iter().filter(|e| b.part(**e) == s.part) {
+            let r = Ribbon::new(&b.roads, e, origin, &Drift::default(), |_| false);
+            let edge = &b.roads.edges[e.ix()];
+            let n = r.p.len();
+            for (node, i, j) in [(edge.from, 0, 1), (edge.to, n - 1, n - 2)] {
+                let ends = !b.roads.nodes[node.ix()].edges.iter().any(|o| {
+                    *o != e
+                        && b.part(*o) == s.part
+                        && drivable(b.roads.edges[o.ix()].class) == drivable(edge.class)
+                });
+                if ends {
+                    mouths.push(Mouth {
+                        p: r.p[i].as_vec2(),
+                        out: (r.p[i] - r.p[j]).normalize_or(DVec2::X).as_vec2(),
+                        half: r.half[i] as f32 + walk(edge) + 0.5,
+                        z: r.z[i] as f32,
+                    });
+                }
+            }
+            lines.push((r.p, r.z, r.half[0], drivable(edge.class)));
+        }
+        for &e in rails.iter().filter(|e| b.rail_part(**e) == s.part) {
+            let edge = &b.rails.edges[e.ix()];
+            let p: Vec<DVec2> = edge
+                .points
+                .iter()
+                .map(|q| DVec2::new(q[0] as f64, q[1] as f64) - origin)
+                .collect();
+            let z: Vec<f64> = edge.points.iter().map(|q| q[2] as f64 - 0.24).collect();
+            let n = p.len();
+            for (node, i, j) in [(edge.from, 0, 1), (edge.to, n - 1, n - 2)] {
+                let next = &b.rails.nodes[node.ix()].edges;
+                if !next.iter().any(|o| *o != e && b.rail_part(*o) == s.part) {
+                    mouths.push(Mouth {
+                        p: p[i].as_vec2(),
+                        out: (p[i] - p[j]).normalize_or(DVec2::X).as_vec2(),
+                        half: 2.4,
+                        z: z[i] as f32,
+                    });
+                }
+            }
+            lines.push((p, z, 2.2, true));
+        }
+        let rim = rim(s, &mouths);
+        match s.level {
+            Level::Bridge => {
+                bridge(&mut out, s, &rim, m);
+                for l in &lines {
+                    girders(&mut out, l, m);
+                    piers(&mut out, l, ground, m);
+                }
+                for c in &mouths {
+                    abutment(&mut out, c, ground, m);
+                }
+            }
+            Level::Tunnel => {
+                tunnel(&mut out, s, &rim, m);
+                for c in &mouths {
+                    portal(&mut out, c, ground, m);
+                }
+            }
+            Level::Base => {}
+        }
+    }
+    (!out.is_empty()).then(|| Placed {
+        lods: vec![Lod {
+            mesh: out.finish(),
+            screen_size: 0.0,
+        }],
+        origin: origin.extend(0.0),
+        cast_shadows: true,
+    })
+}
+
+fn walk(e: &RoadEdge) -> f32 {
+    if e.sidewalk_left || e.sidewalk_right {
+        2.0
+    } else {
+        0.0
+    }
+}
+
+/// Side of a sheet: both ends, and the inward direction at each.
+struct Side {
+    a: Vec3,
+    b: Vec3,
+    ia: Vec2,
+    ib: Vec2,
+}
+
+/// Outer sides of a sheet, without its mouths and the tile's borders.
+fn rim(s: &Sheet, mouths: &[Mouth]) -> Vec<Side> {
+    let mut count: HashMap<(u32, u32), i32> = HashMap::new();
+    for t in &s.triangles {
+        for k in 0..3 {
+            let (a, b) = (t.v[k], t.v[(k + 1) % 3]);
+            *count.entry((a.min(b), a.max(b))).or_default() += 1;
+        }
+    }
+    let p = |i: u32| s.positions[i as usize];
+    let border = |a: Vec2, b: Vec2| {
+        [(a.x, b.x), (a.y, b.y)]
+            .iter()
+            .any(|&(a, b)| a == b && (a == 0.0 || a == 512.0))
+    };
+    let mut sides = Vec::new();
+    let mut inward: HashMap<u32, Vec2> = HashMap::new();
+    for t in &s.triangles {
+        for k in 0..3 {
+            let (a, b) = (t.v[k], t.v[(k + 1) % 3]);
+            let (pa, pb) = (p(a).truncate(), p(b).truncate());
+            if count[&(a.min(b), a.max(b))] != 1 || border(pa, pb) {
+                continue;
+            }
+            let mid = (pa + pb) / 2.0;
+            let d = (pb - pa).normalize_or(Vec2::X);
+            let mouth = mouths.iter().any(|c| {
+                let q = mid - c.p;
+                q.dot(c.out).abs() < 0.6
+                    && q.perp_dot(c.out).abs() < c.half + 0.4
+                    && d.dot(c.out).abs() < 0.5
+            });
+            if mouth {
+                continue;
+            }
+            *inward.entry(a).or_default() += d.perp();
+            *inward.entry(b).or_default() += d.perp();
+            sides.push((a, b, d.perp()));
+        }
+    }
+    let miter = |i: u32, n: Vec2| {
+        let m = inward[&i].normalize_or(n);
+        m / m.dot(n).max(0.4)
+    };
+    sides
+        .into_iter()
+        .map(|(a, b, n)| Side {
+            a: p(a),
+            b: p(b),
+            ia: miter(a, n),
+            ib: miter(b, n),
+        })
+        .collect()
+}
+
+/// Sweeps a profile of (inward, up) points along a side.  Faces look toward
+/// the profile's left.
+fn sweep(out: &mut Builder, s: &Side, m: impl Into<crate::kit::Skin>, profile: &[(f32, f32)]) {
+    let m = m.into();
+    let at = |p: Vec3, i: Vec2, (x, z): (f32, f32)| p + (i * x).extend(z);
+    for w in profile.windows(2) {
+        out.quad(
+            m,
+            [
+                at(s.a, s.ia, w[0]),
+                at(s.b, s.ib, w[0]),
+                at(s.b, s.ib, w[1]),
+                at(s.a, s.ia, w[1]),
+            ],
+        );
+    }
+}
+
+fn bridge(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
+    for side in rim {
+        // Outer face, top, then the inner face with a sloped foot.
+        sweep(
+            out,
+            side,
+            m.wall,
+            &[
+                (0.0, -SLAB),
+                (0.0, PARAPET),
+                (0.24, PARAPET),
+                (0.28, 0.32),
+                (0.42, -0.02),
+            ],
+        );
+    }
+    out.shaded(70, |out| {
+        for t in &s.triangles {
+            let p = t.v.map(|i| s.positions[i as usize] - Vec3::Z * SLAB);
+            out.tri(m.girder, [p[0], p[2], p[1]]);
+        }
+    });
+}
+
+type Line = (Vec<DVec2>, Vec<f64>, f64, bool);
+
+fn girders(out: &mut Builder, (p, z, half, heavy): &Line, m: &GroundMaterials) {
+    let n = rtd_world::surface::ribbon::normals(p);
+    let reach = half - 0.7;
+    let count = if *heavy {
+        (reach * 2.0 / 2.7).round().max(1.0) as i32
+    } else {
+        1
+    };
+    let depth = if *heavy { GIRDER } else { 0.8 };
+    out.shaded(120, |out| {
+        for i in 1..p.len() {
+            let mid = (p[i - 1] + p[i]) / 2.0;
+            if !inside(mid) {
+                continue;
+            }
+            for g in 0..=count {
+                let o = -reach + 2.0 * reach * g as f64 / count as f64;
+                let at = |k: usize, side: f64, dz: f32| {
+                    (p[k] + n[k] * (o + side * 0.24))
+                        .as_vec2()
+                        .extend(z[k] as f32 + dz)
+                };
+                let (t, b) = (-SLAB + 0.02, -depth);
+                let (i, j) = (i - 1, i);
+                out.quad(
+                    m.girder,
+                    [at(j, 1.0, b), at(i, 1.0, b), at(i, 1.0, t), at(j, 1.0, t)],
+                );
+                out.quad(
+                    m.girder,
+                    [
+                        at(i, -1.0, b),
+                        at(j, -1.0, b),
+                        at(j, -1.0, t),
+                        at(i, -1.0, t),
+                    ],
+                );
+                out.quad(
+                    m.girder,
+                    [at(i, 1.0, b), at(j, 1.0, b), at(j, -1.0, b), at(i, -1.0, b)],
+                );
+            }
+        }
+    });
+}
+
+fn inside(p: DVec2) -> bool {
+    p.cmpge(DVec2::ZERO).all() && p.cmplt(DVec2::splat(512.0)).all()
+}
+
+fn piers(out: &mut Builder, (p, z, half, heavy): &Line, ground: &Drape, m: &GroundMaterials) {
+    let s = rtd_world::surface::ribbon::cumulative(p);
+    let len = s[s.len() - 1];
+    let count = (len / SPAN).floor() as i32;
+    let depth = if *heavy { GIRDER } else { 0.8 };
+    for k in 1..=count {
+        let d = len * k as f64 / (count + 1) as f64;
+        let i = s.partition_point(|&x| x < d).clamp(1, s.len() - 1);
+        let t = (d - s[i - 1]) / (s[i] - s[i - 1]).max(1e-6);
+        let c = p[i - 1].lerp(p[i], t);
+        if !inside(c) {
+            continue;
+        }
+        let top = (z[i - 1] + (z[i] - z[i - 1]) * t) as f32 - depth;
+        let dir = (p[i] - p[i - 1]).normalize_or(DVec2::X).as_vec2();
+        let (c, n, half) = (c.as_vec2(), dir.perp(), *half as f32);
+        let columns = if half < 3.0 {
+            1
+        } else {
+            (half * 2.0 / 5.5).ceil() as i32
+        };
+        let spots: Vec<Vec2> = (0..columns)
+            .map(|q| {
+                let f = (q as f32 + 0.5) / columns as f32 * 2.0 - 1.0;
+                c + n * (f * half * 0.86)
+            })
+            .collect();
+        // Never stand in a road or on a track.
+        let blocked = spots.iter().any(|&q| {
+            [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y]
+                .iter()
+                .any(|o| {
+                    ground.ground(q + *o * 1.4).is_none_or(|(z, g)| {
+                        top - z < 1.2
+                            || matches!(
+                                g,
+                                Ground::Road(_)
+                                    | Ground::Gutter
+                                    | Ground::TrackSlab
+                                    | Ground::Ballast
+                            )
+                    })
+                })
+        });
+        if blocked {
+            continue;
+        }
+        let beam = if columns > 1 { 0.95 } else { 0.7 };
+        let e = half - 0.3;
+        let corner = |x: f32, y: f32, dz: f32| (c + n * x + dir * y).extend(top + dz);
+        let w = 0.55;
+        let box8 = [
+            [
+                corner(-e, -w, -beam),
+                corner(e, -w, -beam),
+                corner(e, -w, 0.0),
+                corner(-e, -w, 0.0),
+            ],
+            [
+                corner(e, w, -beam),
+                corner(-e, w, -beam),
+                corner(-e, w, 0.0),
+                corner(e, w, 0.0),
+            ],
+            [
+                corner(e, -w, -beam),
+                corner(e, w, -beam),
+                corner(e, w, 0.0),
+                corner(e, -w, 0.0),
+            ],
+            [
+                corner(-e, w, -beam),
+                corner(-e, -w, -beam),
+                corner(-e, -w, 0.0),
+                corner(-e, w, 0.0),
+            ],
+            [
+                corner(-e, w, -beam),
+                corner(e, w, -beam),
+                corner(e, -w, -beam),
+                corner(-e, -w, -beam),
+            ],
+        ];
+        out.shaded(150, |out| {
+            for q in box8 {
+                // `n` is to the left of `dir`, so the box is mirrored.
+                out.quad(m.wall, [q[1], q[0], q[3], q[2]]);
+            }
+            for q in &spots {
+                let Some((g, _)) = ground.ground(*q) else {
+                    continue;
+                };
+                let r = if columns > 1 { 0.45 } else { 0.62 };
+                out.tube(
+                    m.wall,
+                    q.extend(g - 0.6),
+                    q.extend(top - beam),
+                    r,
+                    r,
+                    14,
+                    false,
+                );
+            }
+        });
+    }
+}
+
+/// Wall below the end of a deck.
+fn abutment(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
+    if !inside(c.p.as_dvec2()) {
+        return;
+    }
+    let n = c.out.perp();
+    let at = |x: f32, back: f32, z: f32| (c.p + n * x + c.out * back).extend(z);
+    let below = |x: f32| {
+        let q = c.p + n * x - c.out * 2.5;
+        ground.ground(q).map_or(c.z - 5.0, |g| g.0).min(c.z - 1.0) - 0.8
+    };
+    let h = c.half;
+    let (l, r) = (below(-h), below(h));
+    out.shaded(140, |out| {
+        // The seat below the girders, and the wall behind them.
+        let seat = c.z - GIRDER;
+        out.quad(
+            m.wall,
+            [
+                at(-h, -0.7, l),
+                at(h, -0.7, r),
+                at(h, -0.7, seat),
+                at(-h, -0.7, seat),
+            ],
+        );
+        out.quad(
+            m.wall,
+            [
+                at(h, -0.7, r),
+                at(-h, -0.7, l),
+                at(-h, -0.7, seat),
+                at(h, -0.7, seat),
+            ],
+        );
+        out.quad(
+            m.wall,
+            [
+                at(-h, -0.7, seat),
+                at(h, -0.7, seat),
+                at(h, 0.0, seat),
+                at(-h, 0.0, seat),
+            ],
+        );
+        out.quad(
+            m.wall,
+            [
+                at(h, -0.02, seat),
+                at(-h, -0.02, seat),
+                at(-h, -0.02, c.z - 0.1),
+                at(h, -0.02, c.z - 0.1),
+            ],
+        );
+        out.quad(
+            m.wall,
+            [
+                at(-h, -0.02, seat),
+                at(h, -0.02, seat),
+                at(h, -0.02, c.z - 0.1),
+                at(-h, -0.02, c.z - 0.1),
+            ],
+        );
+        // Wing walls hold the approach fill.
+        for (x, z) in [(-h, l), (h, r)] {
+            let back = 5.5;
+            let top = c.z - 0.05;
+            let a = [
+                at(x, -0.7, z),
+                at(x, back, top - 0.6),
+                at(x, back, top),
+                at(x, -0.7, top),
+            ];
+            out.quad(m.wall, a);
+            out.quad(m.wall, [a[1], a[0], a[3], a[2]]);
+        }
+    });
+}
+
+fn tunnel(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
+    out.shaded(18, |out| {
+        for side in rim {
+            sweep(
+                out,
+                side,
+                m.wall,
+                &[(0.0, TUNNEL), (0.0, 0.25), (0.25, 0.0)],
+            );
+        }
+        for t in &s.triangles {
+            let p = t.v.map(|i| s.positions[i as usize] + Vec3::Z * TUNNEL);
+            out.tri(m.wall, [p[0], p[2], p[1]]);
+        }
+    });
+}
+
+/// Face of the hill around a tunnel's opening.
+fn portal(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
+    if !inside(c.p.as_dvec2()) {
+        return;
+    }
+    let n = c.out.perp();
+    let at = |x: f32, back: f32, z: f32| (c.p + n * x + c.out * back).extend(z);
+    let above = |x: f32| {
+        let q = c.p + n * x - c.out * 1.5;
+        ground.ground(q).map_or(c.z + TUNNEL + 1.0, |g| g.0 + 0.4)
+    };
+    let (h, wide) = (c.half, c.half + 1.6);
+    let lintel = c.z + TUNNEL;
+    let top = above(0.0)
+        .max(above(-h))
+        .max(above(h))
+        .clamp(lintel + 0.8, lintel + 4.0);
+    let faces = [
+        (-wide, -h, c.z - 0.5, top),
+        (h, wide, c.z - 0.5, top),
+        (-h, h, lintel, top),
+    ];
+    for (x0, x1, z0, z1) in faces {
+        for back in [0.05f32, -0.55] {
+            let q = [
+                at(x0, back, z0),
+                at(x1, back, z0),
+                at(x1, back, z1),
+                at(x0, back, z1),
+            ];
+            // The front looks along `out`, whose left is `n`.
+            if back > 0.0 {
+                out.quad(m.wall, [q[1], q[0], q[3], q[2]]);
+            } else {
+                out.quad(m.wall, q);
+            }
+        }
+        out.quad(
+            m.wall,
+            [
+                at(x1, 0.05, z1),
+                at(x0, 0.05, z1),
+                at(x0, -0.55, z1),
+                at(x1, -0.55, z1),
+            ],
+        );
+    }
+    out.quad(
+        m.wall,
+        [
+            at(h, -0.55, lintel),
+            at(-h, -0.55, lintel),
+            at(-h, 0.05, lintel),
+            at(h, 0.05, lintel),
+        ],
+    );
+}
+
+/// Roads that a contractor's barrier divides, instead of a curb.
+pub fn divided(e: &RoadEdge) -> bool {
+    e.class == RoadClass::Motorway && e.surface != Paving::Gravel && !e.link
+}

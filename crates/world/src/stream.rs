@@ -91,7 +91,8 @@ fn tile_bytes(t: &Tile) -> usize {
 fn surface_bytes(s: &TileSurface) -> usize {
     let sheet = |s: &crate::surface::Sheet| size_of_val(&*s.positions) + size_of_val(&*s.triangles);
     // The lookup grid is about as large as the triangles.
-    2 * s.sheets.iter().map(sheet).sum::<usize>()
+    let coarse = s.coarse.iter().map(sheet).sum::<usize>();
+    2 * s.sheets.iter().map(sheet).sum::<usize>() + coarse
 }
 
 /// Loaded tiles in a dense array over the district.
@@ -146,6 +147,7 @@ impl TileMap {
 
 /// Loads tiles around focus points on background threads.
 pub(crate) struct Streamer {
+    pub builder: Arc<SurfaceBuilder>,
     config: StreamConfig,
     pub tiles: TileMap,
     available: FxHashSet<TileId>,
@@ -203,6 +205,7 @@ impl Streamer {
                 })?;
         }
         Ok(Self {
+            builder,
             tiles: TileMap::new(&available),
             available,
             pending: FxHashSet::default(),

@@ -8,9 +8,11 @@ publish.workspace = true
 anyhow.workspace = true
 crossbeam-channel.workspace = true
 glam.workspace = true
+i_overlay = "9.4"
 rstar.workspace = true
 rtd-core.workspace = true
 rustc-hash.workspace = true
+spade = "2.15"
 tracing.workspace = true
 
 [dev-dependencies]

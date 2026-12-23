@@ -1,0 +1,506 @@
+//! Road edges as strips of pavement, and lanes that stay continuous where one
+//! edge continues as another.
+
+use glam::DVec2;
+use rtd_core::geo::TILE_SIZE;
+use rtd_core::world::*;
+
+/// Where an edge's end leads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cap {
+    /// Dead end, or a junction on the same sheet.
+    Open,
+    Bridge,
+    Tunnel,
+}
+
+/// Pavement of one edge.  Positions are relative to the tile.
+#[derive(Clone, Debug)]
+pub struct Ribbon {
+    pub edge: u32,
+    pub p: Vec<DVec2>,
+    pub z: Vec<f64>,
+    pub s: Vec<f64>,
+    /// Unit left normals.
+    pub n: Vec<DVec2>,
+    /// Meters from the centerline to the pavement's edges.
+    pub half: Vec<f64>,
+    /// Cross slope in a curve, positive where the left side is higher.
+    pub bank: Vec<f64>,
+    pub trench: Vec<bool>,
+    pub caps: [Cap; 2],
+    pub rank: u8,
+    pub curbed: bool,
+    pub minor: bool,
+    pub one_way: bool,
+    /// Drains to the right instead of to both sides.
+    pub planar: bool,
+}
+
+pub fn drivable(c: RoadClass) -> bool {
+    c <= RoadClass::Busway
+}
+
+/// Driveways, alleys, and parking aisles: these meet a street at its curb.
+pub fn minor(c: RoadClass) -> bool {
+    matches!(
+        c,
+        RoadClass::Service | RoadClass::Alley | RoadClass::ParkingAisle
+    )
+}
+
+pub fn street(c: RoadClass) -> bool {
+    drivable(c) && !minor(c)
+}
+
+pub fn curbed(e: &RoadEdge) -> bool {
+    match e.class {
+        RoadClass::Motorway => false,
+        RoadClass::Busway => true,
+        c if minor(c) => false,
+        _ if matches!(e.surface, Surface::Gravel | Surface::Dirt) => false,
+        // Highways without a walk have shoulders instead of curbs.
+        _ => {
+            e.sidewalk_left
+                || e.sidewalk_right
+                || (e.speed_limit < 22.5 && !e.lanes.iter().any(|l| l.kind == LaneKind::Shoulder))
+        }
+    }
+}
+
+fn rank(e: &RoadEdge) -> u8 {
+    e.class as u8 * 2 + u8::from(e.link)
+}
+
+/// The one street edge that carries on past `node`, when no other street meets
+/// there.
+pub fn continuation(g: &RoadGraph, edge: EdgeIx, node: NodeIx) -> Option<EdgeIx> {
+    let mut other = None;
+    for &e in &g.nodes[node.ix()].edges {
+        if e != edge && street(g.edges[e.ix()].class) {
+            if other.is_some() {
+                return None;
+            }
+            other = Some(e);
+        }
+    }
+    other.filter(|_| street(g.edges[edge.ix()].class))
+}
+
+pub fn length(e: &RoadEdge) -> f64 {
+    e.points
+        .windows(2)
+        .map(|w| xy(w[0]).distance(xy(w[1])))
+        .sum()
+}
+
+pub fn xy(p: [f32; 3]) -> DVec2 {
+    DVec2::new(p[0] as f64, p[1] as f64)
+}
+
+pub fn smooth(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Length over which an edge of length `len` widens by `extra` on a side.
+fn taper(extra: f64, len: f64) -> f64 {
+    (extra * 14.0).clamp(8.0, 45.0).min(len * 0.8)
+}
+
+/// Lateral drift of an edge's lanes toward each end, to meet the lanes of a
+/// wider continuation.
+#[derive(Clone, Debug, Default)]
+pub struct Drift {
+    /// Per end: the taper's length, the half width to reach, and each lane's
+    /// shift at the end.
+    ends: [Option<(f64, f64, Vec<f64>)>; 2],
+    len: f64,
+}
+
+impl Drift {
+    pub fn new(g: &RoadGraph, ix: EdgeIx) -> Self {
+        let e = &g.edges[ix.ix()];
+        let len = length(e);
+        let end = |node: NodeIx, at_start: bool| {
+            let next = &g.edges[continuation(g, ix, node)?.ix()];
+            let (wa, wb) = (e.width() as f64, next.width() as f64);
+            if wb <= wa + 0.02 {
+                return None;
+            }
+            // Both seen along `e`'s direction of travel.
+            let flip = if at_start {
+                next.to != node
+            } else {
+                next.from != node
+            };
+            let shift = matched(e, next, flip);
+            Some((taper((wb - wa) / 2.0, len), wb / 2.0, shift))
+        };
+        if !street(e.class) || e.from == e.to {
+            return Self {
+                ends: [None, None],
+                len,
+            };
+        }
+        Self {
+            ends: [end(e.from, true), end(e.to, false)],
+            len,
+        }
+    }
+
+    /// Greatest half width, when the lanes taper at all.
+    pub fn widest(&self) -> Option<f64> {
+        self.ends.iter().flatten().map(|e| e.1).reduce(f64::max)
+    }
+
+    pub fn half(&self, e: &RoadEdge, s: f64) -> f64 {
+        let own = e.width() as f64 / 2.0;
+        let mut out = own;
+        for (t, (_, half, _)) in self.parts(s) {
+            out = out.max(own + (half - own) * t);
+        }
+        out
+    }
+
+    /// Meters to add to `RoadEdge::lane_offset(lane)` at `s` along the edge.
+    pub fn lane(&self, lane: usize, s: f64) -> f64 {
+        self.parts(s)
+            .map(|(t, (_, _, shift))| shift[lane] * t)
+            .sum()
+    }
+
+    fn parts(&self, s: f64) -> impl Iterator<Item = (f64, &(f64, f64, Vec<f64>))> {
+        [s, self.len - s]
+            .into_iter()
+            .zip(&self.ends)
+            .filter_map(|(d, e)| {
+                let e = e.as_ref()?;
+                (d < e.0).then(|| (smooth(1.0 - d / e.0), e))
+            })
+    }
+}
+
+/// Shift that takes each lane of `a` to the matching lane of `b`.
+fn matched(a: &RoadEdge, b: &RoadEdge, flip: bool) -> Vec<f64> {
+    let travel = |k: LaneKind| matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express);
+    // Lanes of `b` left to right along `a`: offset, direction, and index.
+    let mut other: Vec<(f64, bool, Lane)> = b
+        .lanes
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            let o = b.lane_offset(i) as f64;
+            (if flip { -o } else { o }, l.forward != flip, *l)
+        })
+        .collect();
+    if flip {
+        other.reverse();
+    }
+    let mut shift = vec![f64::NAN; a.lanes.len()];
+    for forward in [true, false] {
+        let mine: Vec<usize> = (0..a.lanes.len())
+            .filter(|&i| travel(a.lanes[i].kind) && a.lanes[i].forward == forward)
+            .collect();
+        let theirs: Vec<&(f64, bool, Lane)> = other
+            .iter()
+            .filter(|l| travel(l.2.kind) && l.1 == forward)
+            .collect();
+        if mine.is_empty() || theirs.is_empty() {
+            continue;
+        }
+        let extra = theirs.len().saturating_sub(mine.len());
+        // Turn pockets open beside the through lanes.  `left` counts the
+        // pockets at the low-offset side.
+        let pocket = |l: &Lane, bit: u8| l.turns & bit != 0 && l.turns & TURN_THROUGH == 0;
+        let near = if forward { TURN_LEFT } else { TURN_RIGHT };
+        let left = theirs
+            .iter()
+            .take_while(|l| pocket(&l.2, near))
+            .count()
+            .min(extra);
+        for (k, &i) in mine.iter().enumerate() {
+            let t = theirs[(k + left).min(theirs.len() - 1)];
+            shift[i] = t.0 - a.lane_offset(i) as f64;
+        }
+    }
+    for (i, l) in a.lanes.iter().enumerate() {
+        if travel(l.kind) {
+            continue;
+        }
+        let same = other
+            .iter()
+            .filter(|o| o.2.kind == l.kind && o.1 == l.forward)
+            .min_by(|x, y| {
+                let d = |o: &(f64, bool, Lane)| (o.0 - a.lane_offset(i) as f64).abs();
+                d(x).total_cmp(&d(y))
+            });
+        if let Some(o) = same {
+            shift[i] = o.0 - a.lane_offset(i) as f64;
+        }
+    }
+    // Lanes that end move with their neighbors.
+    let grow = (b.width() - a.width()) as f64 / 2.0;
+    for i in 0..shift.len() {
+        if shift[i].is_nan() {
+            let near = (0..shift.len())
+                .filter(|&j| !shift[j].is_nan())
+                .min_by_key(|&j| i.abs_diff(j));
+            shift[i] = near.map_or(0.0, |j| shift[j]);
+        }
+        shift[i] = shift[i].clamp(-grow, grow);
+    }
+    shift
+}
+
+impl Ribbon {
+    pub fn new(
+        g: &RoadGraph,
+        ix: EdgeIx,
+        origin: DVec2,
+        drift: &Drift,
+        trench: impl Fn(DVec2) -> bool,
+    ) -> Self {
+        let e = &g.edges[ix.ix()];
+        let mut p: Vec<DVec2> = Vec::with_capacity(e.points.len());
+        let mut z = Vec::with_capacity(e.points.len());
+        for q in &e.points {
+            let v = xy(*q) - origin;
+            if p.last().is_none_or(|l: &DVec2| l.distance(v) > 0.02) {
+                p.push(v);
+                z.push(q[2] as f64);
+            }
+        }
+        if p.len() < 2 {
+            p.push(p[0] + DVec2::new(0.05, 0.0));
+            z.push(z[0]);
+        }
+        let n = normals(&p);
+        let s = cumulative(&p);
+        let len = s[s.len() - 1];
+        // Sample tapers finely enough to look curved.
+        let (mut pp, mut zz, mut ss, mut nn) = (vec![], vec![], vec![], vec![]);
+        for i in 0..p.len() {
+            pp.push(p[i]);
+            zz.push(z[i]);
+            ss.push(s[i]);
+            nn.push(n[i]);
+            if i + 1 == p.len() {
+                break;
+            }
+            let h = [s[i], s[i + 1]].map(|s| drift.half(e, s));
+            let mid = drift.half(e, (s[i] + s[i + 1]) / 2.0);
+            let bend = (h[0] - h[1]).abs().max((mid - h[0]).abs());
+            let k = if bend > 0.02 {
+                ((s[i + 1] - s[i]) / 3.0).ceil()
+            } else {
+                1.0
+            };
+            for j in 1..k as usize {
+                let t = j as f64 / k;
+                pp.push(p[i].lerp(p[i + 1], t));
+                zz.push(z[i] + (z[i + 1] - z[i]) * t);
+                ss.push(s[i] + (s[i + 1] - s[i]) * t);
+                nn.push((p[i + 1] - p[i]).normalize().perp());
+            }
+        }
+        let cap = |node: NodeIx| {
+            let mut c = Cap::Open;
+            for &o in &g.nodes[node.ix()].edges {
+                let o = &g.edges[o.ix()];
+                if drivable(o.class) == drivable(e.class) {
+                    if o.bridge && !e.bridge {
+                        c = Cap::Bridge;
+                    } else if o.tunnel && !e.tunnel {
+                        c = Cap::Tunnel;
+                    }
+                }
+            }
+            c
+        };
+        Self {
+            edge: ix.0,
+            half: ss.iter().map(|&s| drift.half(e, s)).collect(),
+            bank: banking(g, ix, &ss),
+            trench: pp.iter().map(|&q| trench(q)).collect(),
+            p: pp,
+            z: zz,
+            s: ss.iter().map(|s| s.min(len)).collect(),
+            n: nn,
+            caps: [cap(e.from), cap(e.to)],
+            rank: rank(e),
+            curbed: curbed(e),
+            minor: minor(e.class),
+            one_way: e.lanes.iter().all(|l| l.forward) || e.lanes.iter().all(|l| !l.forward),
+            planar: e.class == RoadClass::Motorway,
+        }
+    }
+
+    pub fn len(&self) -> f64 {
+        self.s[self.s.len() - 1]
+    }
+
+    /// Runs of points whose segments come within `margin` meters of the tile.
+    pub fn stretches(&self, margin: f64) -> Vec<std::ops::RangeInclusive<usize>> {
+        let mut out: Vec<std::ops::RangeInclusive<usize>> = Vec::new();
+        for i in 1..self.p.len() {
+            let m = margin + self.half[i - 1].max(self.half[i]);
+            let (lo, hi) = (
+                self.p[i - 1].min(self.p[i]) - m,
+                self.p[i - 1].max(self.p[i]) + m,
+            );
+            if hi.cmplt(DVec2::ZERO).any() || lo.cmpgt(DVec2::splat(TILE_SIZE)).any() {
+                continue;
+            }
+            match out.last_mut() {
+                Some(r) if *r.end() == i - 1 => *r = *r.start()..=i,
+                _ => out.push(i - 1..=i),
+            }
+        }
+        out
+    }
+
+    /// Strip along one side, from `a` to `b` meters beyond the pavement edge.
+    /// `side` is 1 for left, and -1 for right.
+    pub fn strip(
+        &self,
+        r: std::ops::RangeInclusive<usize>,
+        side: f64,
+        a: f64,
+        b: f64,
+    ) -> Vec<DVec2> {
+        let at = |i: usize, o: f64| self.p[i] + self.n[i] * (side * (self.half[i] + o));
+        let inner = r.clone().map(|i| at(i, a));
+        inner.chain(r.rev().map(|i| at(i, b))).collect()
+    }
+
+    /// Pavement widened by `grow` on both sides, running `extend` meters past
+    /// the edge's ends.
+    pub fn outline(
+        &self,
+        r: std::ops::RangeInclusive<usize>,
+        grow: f64,
+        extend: [f64; 2],
+    ) -> Vec<DVec2> {
+        let n = self.p.len();
+        let ends = |i: usize| {
+            if i == 0 {
+                (self.p[0] - self.p[1]).normalize() * extend[0]
+            } else if i + 1 == n {
+                (self.p[n - 1] - self.p[n - 2]).normalize() * extend[1]
+            } else {
+                DVec2::ZERO
+            }
+        };
+        let at =
+            |i: usize, side: f64| self.p[i] + self.n[i] * (side * (self.half[i] + grow)) + ends(i);
+        let right = r.clone().map(|i| at(i, -1.0));
+        right.chain(r.rev().map(|i| at(i, 1.0))).collect()
+    }
+}
+
+/// Greatest cross slope on mountain highways, and elsewhere.
+const BANK: (f64, f64) = (0.08, 0.06);
+
+/// Cross slope at each distance in `at` along an edge.  City streets with curbs
+/// keep the crown in curves.
+fn banking(g: &RoadGraph, ix: EdgeIx, at: &[f64]) -> Vec<f64> {
+    const STEP: f64 = 6.0;
+    let e = &g.edges[ix.ix()];
+    let open = matches!(e.class, RoadClass::Motorway | RoadClass::Trunk) || e.link || !curbed(e);
+    if !open || !street(e.class) || e.class == RoadClass::Busway {
+        return vec![0.0; at.len()];
+    }
+    // Follow the road past both ends, so that neighbors agree at the node.
+    let mut line: Vec<DVec2> = e.points.iter().map(|&p| xy(p)).collect();
+    let mut before = 0.0;
+    for start in [true, false] {
+        let (mut edge, mut node) = (ix, if start { e.from } else { e.to });
+        let mut run = 0.0;
+        if start {
+            line.reverse();
+        }
+        while run < 70.0 {
+            let Some(next) = continuation(g, edge, node) else {
+                break;
+            };
+            let r = &g.edges[next.ix()];
+            let mut p: Vec<DVec2> = r.points.iter().map(|&p| xy(p)).collect();
+            if r.to == node {
+                p.reverse();
+            }
+            line.extend(p.into_iter().skip(1));
+            run += length(r);
+            node = if r.from == node { r.to } else { r.from };
+            edge = next;
+            if edge == ix {
+                break;
+            }
+        }
+        if start {
+            line.reverse();
+            before = run;
+        }
+    }
+    line.dedup_by(|a, b| a.distance(*b) < 0.02);
+    let s = cumulative(&line);
+    let total = s[s.len() - 1];
+    let point = |d: f64| {
+        let d = d.clamp(0.0, total);
+        let i = s.partition_point(|&x| x <= d).clamp(1, s.len() - 1);
+        line[i - 1].lerp(line[i], (d - s[i - 1]) / (s[i] - s[i - 1]))
+    };
+    let (rural, v) = (
+        !e.link && e.class != RoadClass::Motorway,
+        e.speed_limit as f64,
+    );
+    let most = if rural { BANK.0 } else { BANK.1 };
+    let slope = |d: f64| {
+        let (a, b, c) = (point(d - 14.0), point(d), point(d + 14.0));
+        let area = (b - a).perp_dot(c - b);
+        let curve = 2.0 * area / (a.distance(b) * b.distance(c) * a.distance(c)).max(1.0);
+        // Share of the sideways force that a curve at the design limit has.
+        let share = (v * v * curve / 9.81 / (most + 0.15)).clamp(-1.0, 1.0);
+        // A left turn raises the right side.
+        -most * share * (2.0 - share.abs())
+    };
+    let lo = (before / STEP).floor() as i64 - 6;
+    let hi = ((before + at[at.len() - 1]) / STEP).ceil() as i64 + 6;
+    let raw: Vec<f64> = (lo..=hi).map(|k| slope(k as f64 * STEP)).collect();
+    // Run the slope in and out over the length of a real transition.
+    let eased = |k: i64| {
+        (-4..=4)
+            .map(|j: i64| raw[(k + j - lo).clamp(0, hi - lo) as usize] * (5 - j.abs()) as f64)
+            .sum::<f64>()
+            / 25.0
+    };
+    at.iter()
+        .map(|&x| {
+            let q = (before + x) / STEP;
+            let k = q.floor();
+            let (a, b) = (eased(k as i64), eased(k as i64 + 1));
+            a + (b - a) * (q - k)
+        })
+        .collect()
+}
+
+pub fn cumulative(p: &[DVec2]) -> Vec<f64> {
+    let mut s = vec![0.0; p.len()];
+    for i in 1..p.len() {
+        s[i] = s[i - 1] + p[i].distance(p[i - 1]);
+    }
+    s
+}
+
+pub fn normals(p: &[DVec2]) -> Vec<DVec2> {
+    let dir = |i: usize| (p[i + 1] - p[i]).normalize_or_zero();
+    (0..p.len())
+        .map(|i| {
+            let a = if i > 0 { dir(i - 1) } else { DVec2::ZERO };
+            let b = if i + 1 < p.len() { dir(i) } else { DVec2::ZERO };
+            (a + b)
+                .normalize_or(if a == DVec2::ZERO { b } else { a })
+                .perp()
+        })
+        .collect()
+}

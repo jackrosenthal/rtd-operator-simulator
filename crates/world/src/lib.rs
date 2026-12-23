@@ -43,6 +43,7 @@ pub use route::{Driver, Route};
 pub use stops::StopIndex;
 pub use stream::{Focus, LoadedTile, StreamConfig, TileEvent};
 pub use surface::Hit;
+pub use surface::cover::{Conditions, Cover};
 
 /// Highest step a wheel or a foot climbs, in meters.
 const STEP: f64 = 0.6;
@@ -94,13 +95,15 @@ impl World {
         config: StreamConfig,
     ) -> Result<Self> {
         let (roads, rails) = (Arc::new(roads), Arc::new(rails));
-        let builder = surface::SurfaceBuilder::new(roads.clone(), rails.clone());
+        let horizon = Arc::new(horizon);
+        let builder = surface::SurfaceBuilder::new(roads.clone(), rails.clone())
+            .with_horizon(horizon.clone());
         Ok(Self {
             lanes: lanes::LaneIndex::build(&roads, |e| !is_walk(e)),
             walks: lanes::LaneIndex::build(&roads, is_walk),
             lengths: lanes::lengths(&roads),
             stream: stream::Streamer::new(data_dir.to_owned(), builder, config)?,
-            horizon: Arc::new(horizon),
+            horizon,
             roads,
             rails,
         })
@@ -142,6 +145,16 @@ impl World {
     pub fn ground_within(&self, p: DVec2, near: f64, reach: f64) -> Option<Hit> {
         let tile = self.tile(TileId::containing(p))?;
         tile.surface.at(p, near, reach)
+    }
+
+    /// Snow, ice, and water at a point which [`World::ground`] found.
+    pub fn cover(&self, p: DVec2, hit: &Hit, conditions: &Conditions) -> Cover {
+        self.stream.builder.cover(p, hit, conditions)
+    }
+
+    /// Lays out surfaces, and knows junctions, for `rtd-procgen`.
+    pub fn surfaces(&self) -> &Arc<surface::SurfaceBuilder> {
+        &self.stream.builder
     }
 
     /// Coarse terrain elevation, available without tiles.

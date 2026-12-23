@@ -1,0 +1,427 @@
+//! Height of the finished ground at any point, blended from road profiles,
+//! tracks, and terrain.
+
+use glam::DVec2;
+
+use super::junction::{Ramp, lowered};
+use super::ribbon::{Cap, Ribbon, smooth};
+
+pub const CURB: f64 = 0.15;
+/// Horizontal width of the curb's face.
+pub const FACE: f64 = 0.03;
+/// Back of the curb, from the face of the pavement.
+pub const CURB_BACK: f64 = 0.18;
+/// Ballast lies this far below the top of rail.
+pub const BALLAST: f64 = 0.20;
+pub const BALLAST_HALF: f64 = 1.9;
+const CROWN: f64 = 0.02;
+/// Beyond the pavement, ground stays level with the road, then meets the
+/// terrain.
+const LEVEL: f64 = 3.6;
+const BLEND: f64 = 6.5;
+const REACH: f64 = LEVEL + BLEND + 2.0;
+
+const CELL: f64 = 8.0;
+const LOW: f64 = -64.0;
+const CELLS: usize = 80;
+
+pub struct Track {
+    pub p: Vec<DVec2>,
+    pub z: Vec<f64>,
+    pub in_street: bool,
+}
+
+/// Where a point lies relative to the nearest roads and tracks.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sample {
+    /// Road plane, extended past the pavement.
+    pub road: f64,
+    /// 1 beside the road, falling to 0 where the terrain takes over.
+    pub near: f64,
+    /// Meters beyond the closest street's pavement; negative inside.
+    pub street: f64,
+    pub minor: f64,
+    /// Share of a full curb.
+    pub curb: f64,
+    /// The road runs in a cut with walls.
+    pub trench: bool,
+    /// The pavement continues past an end as a bridge or into a tunnel.
+    pub cap: Option<(Cap, f64)>,
+    /// Closest edge that contains the point, else the closest one.
+    pub edge: Option<u32>,
+    /// Between opposing one-way roads this many meters apart.
+    pub median: Option<f64>,
+    pub rail: Option<(f64, f64)>,
+}
+
+#[derive(Clone, Copy)]
+struct Hit {
+    ribbon: u32,
+    /// Meters beyond the pavement.
+    m: f64,
+    z: f64,
+    toward: DVec2,
+    trench: bool,
+    over: f64,
+    cap: Cap,
+}
+
+pub struct Field<'a> {
+    pub ribbons: &'a [Ribbon],
+    pub tracks: &'a [Track],
+    pub ramps: Vec<Ramp>,
+    pub terrain: Option<&'a [f32]>,
+    cells: Vec<Vec<(u32, u32)>>,
+    rail_cells: Vec<Vec<(u32, u32)>>,
+    ramp_cells: Vec<Vec<u32>>,
+}
+
+fn cell(v: f64) -> usize {
+    (((v - LOW) / CELL).max(0.0) as usize).min(CELLS - 1)
+}
+
+fn index(p: DVec2) -> usize {
+    cell(p.y) * CELLS + cell(p.x)
+}
+
+fn fill<T: Copy>(cells: &mut [Vec<T>], a: DVec2, b: DVec2, r: f64, item: T) {
+    let (lo, hi) = (a.min(b) - r, a.max(b) + r);
+    let top = LOW + CELL * CELLS as f64;
+    if hi.x < LOW || hi.y < LOW || lo.x > top || lo.y > top {
+        return;
+    }
+    for y in cell(lo.y)..=cell(hi.y) {
+        for x in cell(lo.x)..=cell(hi.x) {
+            let c = LOW + (DVec2::new(x as f64, y as f64) + 0.5) * CELL;
+            let d = b - a;
+            let t = (c - a).dot(d) / d.length_squared().max(1e-9);
+            if c.distance(a + d * t.clamp(0.0, 1.0)) < r + CELL * 0.71 {
+                cells[y * CELLS + x].push(item);
+            }
+        }
+    }
+}
+
+impl<'a> Field<'a> {
+    pub fn new(
+        ribbons: &'a [Ribbon],
+        tracks: &'a [Track],
+        ramps: Vec<Ramp>,
+        terrain: Option<&'a [f32]>,
+    ) -> Self {
+        let mut cells = vec![Vec::new(); CELLS * CELLS];
+        for (r, b) in ribbons.iter().enumerate() {
+            for i in 1..b.p.len() {
+                let reach = REACH + b.half[i].max(b.half[i - 1]);
+                fill(&mut cells, b.p[i - 1], b.p[i], reach, (r as u32, i as u32));
+            }
+        }
+        let mut rail_cells = vec![Vec::new(); CELLS * CELLS];
+        for (r, t) in tracks.iter().enumerate() {
+            for i in 1..t.p.len() {
+                fill(
+                    &mut rail_cells,
+                    t.p[i - 1],
+                    t.p[i],
+                    8.0,
+                    (r as u32, i as u32),
+                );
+            }
+        }
+        let mut ramp_cells = vec![Vec::new(); CELLS * CELLS];
+        for (i, r) in ramps.iter().enumerate() {
+            fill(&mut ramp_cells, r.at, r.at, 3.0, i as u32);
+        }
+        Self {
+            ribbons,
+            tracks,
+            ramps,
+            terrain,
+            cells,
+            rail_cells,
+            ramp_cells,
+        }
+    }
+
+    pub fn terrain(&self, p: DVec2) -> f64 {
+        use rtd_core::geo::TILE_SIZE;
+        use rtd_core::world::TERRAIN_CELLS;
+        let Some(t) = self.terrain else {
+            return f64::NAN;
+        };
+        let q = (p / (TILE_SIZE / TERRAIN_CELLS as f64))
+            .clamp(DVec2::ZERO, DVec2::splat(TERRAIN_CELLS as f64 - 1e-6));
+        let (i, j) = (q.x as usize, q.y as usize);
+        let f = q.fract();
+        let at = |i: usize, j: usize| t[j * (TERRAIN_CELLS + 1) + i] as f64;
+        let low = at(i, j) + (at(i + 1, j) - at(i, j)) * f.x;
+        let high = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * f.x;
+        low + (high - low) * f.y
+    }
+
+    fn hits(&self, p: DVec2) -> ([Hit; 16], usize) {
+        let none = Hit {
+            ribbon: 0,
+            m: f64::MAX,
+            z: 0.0,
+            toward: DVec2::ZERO,
+            trench: false,
+            over: 0.0,
+            cap: Cap::Open,
+        };
+        let (mut out, mut n) = ([none; 16], 0);
+        let list = &self.cells[index(p)];
+        let mut k = 0;
+        while k < list.len() {
+            let r = list[k].0;
+            let b = &self.ribbons[r as usize];
+            let mut best = (f64::MAX, 0usize, 0.0);
+            while k < list.len() && list[k].0 == r {
+                let i = list[k].1 as usize;
+                let (a, d) = (b.p[i - 1], b.p[i] - b.p[i - 1]);
+                let t = (p - a).dot(d) / d.length_squared().max(1e-9);
+                let q = a + d * t.clamp(0.0, 1.0);
+                let d2 = p.distance_squared(q);
+                if d2 < best.0 {
+                    best = (d2, i, t);
+                }
+                k += 1;
+            }
+            let (_, i, t) = best;
+            let (a, d) = (b.p[i - 1], b.p[i] - b.p[i - 1]);
+            let len = d.length().max(1e-6);
+            let c = t.clamp(0.0, 1.0);
+            let half = b.half[i - 1] + (b.half[i] - b.half[i - 1]) * c;
+            let last = b.p.len() - 1;
+            let (over, cap) = if t < 0.0 && i == 1 {
+                (-t * len, b.caps[0])
+            } else if t > 1.0 && i == last {
+                ((t - 1.0) * len, b.caps[1])
+            } else {
+                (0.0, Cap::Open)
+            };
+            let q = a + d * c;
+            // Past an end, measure sideways from the extended line.
+            let side = d.perp_dot(p - a) / len;
+            let lateral = if over > 0.0 {
+                side.abs()
+            } else {
+                p.distance(q)
+            };
+            let m = (lateral - half).max(over);
+            if m > REACH {
+                continue;
+            }
+            let x = if over > 0.0 {
+                side
+            } else {
+                lateral.copysign(side)
+            };
+            let crown = if b.minor {
+                0.5 * CROWN * x.abs().min(half)
+            } else if b.planar {
+                0.75 * CROWN * (half - x.clamp(-half, half))
+            } else {
+                CROWN * x.abs().min(half)
+            };
+            let bank = b.bank[i - 1] + (b.bank[i] - b.bank[i - 1]) * c;
+            // Banking replaces the crown as the slope grows.
+            let flat = (bank.abs() / CROWN).min(1.0);
+            let drop = crown * (1.0 - flat) - bank * x.clamp(-half - 1.5, half + 1.5);
+            if n == out.len() {
+                break;
+            }
+            out[n] = Hit {
+                ribbon: r,
+                m,
+                z: b.z[i - 1] + (b.z[i] - b.z[i - 1]) * c - drop,
+                toward: q - p,
+                trench: b.trench[i - 1] || b.trench[i],
+                over,
+                cap,
+            };
+            n += 1;
+        }
+        (out, n)
+    }
+
+    /// Distance to the closest track and the rail height there, blending
+    /// parallel tracks.
+    fn rail(&self, p: DVec2) -> Option<(f64, f64)> {
+        let list = &self.rail_cells[index(p)];
+        let (mut near, mut sum, mut total) = (f64::MAX, 0.0, 0.0);
+        let mut k = 0;
+        while k < list.len() {
+            let r = list[k].0;
+            let b = &self.tracks[r as usize];
+            let mut best = (f64::MAX, 0.0);
+            while k < list.len() && list[k].0 == r {
+                let i = list[k].1 as usize;
+                let d = b.p[i] - b.p[i - 1];
+                let t = (p - b.p[i - 1]).dot(d) / d.length_squared().max(1e-9);
+                let c = t.clamp(0.0, 1.0);
+                let dist = p.distance(b.p[i - 1] + d * c);
+                if dist < best.0 {
+                    best = (dist, b.z[i - 1] + (b.z[i] - b.z[i - 1]) * c);
+                }
+                k += 1;
+            }
+            if best.0 < 8.0 {
+                let w = 1.0 / (0.05 + (best.0 - 0.8).max(0.0)).powi(3);
+                sum += best.1 * w;
+                total += w;
+                near = near.min(best.0);
+            }
+        }
+        (total > 0.0).then(|| (near, sum / total))
+    }
+
+    pub fn sample(&self, p: DVec2) -> Sample {
+        let (mut hits, n) = self.hits(p);
+        let hits = &mut hits[..n];
+        hits.sort_by_key(|h| self.ribbons[h.ribbon as usize].rank);
+        let mut s = Sample {
+            street: f64::MAX,
+            minor: f64::MAX,
+            rail: self.rail(p),
+            ..Default::default()
+        };
+        let (mut sum, mut total, mut curb, mut trench) = (0.0, 0.0, 0.0, 0.0);
+        let (mut free, mut best) = (1.0, f64::MAX);
+        let mut k = 0;
+        while k < n {
+            let rank = self.ribbons[hits[k].ribbon as usize].rank;
+            let mut covered: f64 = 0.0;
+            while k < n && self.ribbons[hits[k].ribbon as usize].rank == rank {
+                let h = hits[k];
+                let b = &self.ribbons[h.ribbon as usize];
+                let g = (1.0 - h.m.max(0.0) / REACH).max(0.0).powi(2);
+                let w = free * g * (0.15 + (-h.m).clamp(0.0, 4.0)) + 1e-9;
+                sum += h.z * w;
+                total += w;
+                curb += if b.curbed { w } else { 0.0 };
+                trench += if h.trench { w } else { 0.0 };
+                covered = covered.max(smooth(1.0 - h.m / 6.0));
+                if b.minor {
+                    s.minor = s.minor.min(h.m);
+                } else {
+                    s.street = s.street.min(h.m);
+                }
+                // The most important road that holds the point, else the
+                // closest one.
+                if h.m < best - 1e-3 && best > 0.0 {
+                    best = h.m;
+                    s.edge = Some(b.edge);
+                    s.cap = (h.over > 0.0 && h.cap != Cap::Open).then_some((h.cap, h.over));
+                }
+                k += 1;
+            }
+            free *= 1.0 - covered;
+        }
+        if total > 0.0 {
+            s.road = sum / total;
+            s.curb = curb / total;
+            s.trench = trench / total > 0.5;
+            let m = s.street.min(s.minor);
+            s.near = smooth(1.0 - (m - LEVEL) / BLEND);
+        }
+        if s.street > 0.0 && s.street < 12.0 {
+            for i in 0..n {
+                for j in i + 1..n {
+                    let (a, b) = (&hits[i], &hits[j]);
+                    let (ra, rb) = (
+                        &self.ribbons[a.ribbon as usize],
+                        &self.ribbons[b.ribbon as usize],
+                    );
+                    let gap = a.m + b.m;
+                    let across = a
+                        .toward
+                        .normalize_or_zero()
+                        .dot(b.toward.normalize_or_zero());
+                    if ra.one_way
+                        && rb.one_way
+                        && !ra.minor
+                        && !rb.minor
+                        && gap < 14.0
+                        && a.over == 0.0
+                        && b.over == 0.0
+                        && across < -0.75
+                    {
+                        s.median = Some(s.median.map_or(gap, |g: f64| g.min(gap)));
+                    }
+                }
+            }
+        }
+        // Pavement flattens through a track.  Decks for trains alone lie below
+        // the ties.
+        if let Some((d, z)) = s.rail {
+            if total > 0.0 {
+                let k = smooth(1.0 - (d - 1.7) / 3.5);
+                s.road += (z - s.road) * k;
+            } else {
+                s.road = z - BALLAST - 0.04;
+            }
+        }
+        s
+    }
+
+    /// Finished height off the pavement.
+    pub fn beside(&self, p: DVec2, s: &Sample) -> f64 {
+        let terrain = self.terrain(p);
+        let mut z = terrain;
+        if s.near > 0.0 {
+            if s.trench && !terrain.is_nan() {
+                return terrain.max(s.road);
+            }
+            let mut top = s.road + self.curb(p, s);
+            if s.curb > 0.0 {
+                top += CROWN * s.street.clamp(0.0, 3.0) * s.curb;
+            }
+            if let Some((cap, over)) = s.cap {
+                match cap {
+                    // Ground falls away below the deck.
+                    Cap::Bridge => {
+                        top = s.road - 0.25 - 0.12 * over;
+                        if !terrain.is_nan() {
+                            top = top.min(terrain.max(s.road - 1.0));
+                        }
+                    }
+                    Cap::Tunnel if !terrain.is_nan() => return terrain,
+                    _ => {}
+                }
+            }
+            z = if terrain.is_nan() {
+                top
+            } else {
+                terrain + (top - terrain) * s.near
+            };
+        }
+        if let Some((d, rail)) = s.rail
+            && s.street > 0.3
+            && s.minor > 0.3
+        {
+            let bed = rail - BALLAST - 0.38 * smooth((d - BALLAST_HALF) / 0.75);
+            let w = smooth(1.0 - (d - BALLAST_HALF - 0.75) / 4.0);
+            z = if z.is_nan() { bed } else { z + (bed - z) * w };
+        }
+        z
+    }
+
+    /// Curb height left after driveways and ramps.
+    pub fn curb(&self, p: DVec2, s: &Sample) -> f64 {
+        if s.curb <= 0.0 {
+            return 0.0;
+        }
+        let mut h = CURB * s.curb;
+        // Aprons climb from the gutter, then carry on as the driveway.
+        let drive = lowered(s.minor.max(0.0));
+        if drive > 0.0 {
+            let climb = 0.09 * smooth(s.street / 1.6) * (1.0 - smooth((s.street - 3.0) / 4.0));
+            h += (0.02 + climb - h) * drive;
+        }
+        for &r in &self.ramp_cells[index(p)] {
+            h = h.min(CURB * s.curb * self.ramps[r as usize].height(p));
+        }
+        h
+    }
+}

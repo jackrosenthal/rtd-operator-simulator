@@ -1,0 +1,626 @@
+//! Road markings, following the MUTCD and Denver's practice.
+
+use std::collections::HashMap;
+
+use glam::{DVec2, Vec2};
+use rtd_core::world::*;
+use rtd_render::{MaterialId, MeshData};
+use rtd_world::surface::junction::{Arm, CROSSWALK_WIDTH, STOP_WIDTH};
+use rtd_world::surface::ribbon::{Drift, Ribbon, continuation, length, street, xy};
+use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
+
+use crate::drape::{Corner, Drape};
+use crate::glyphs;
+use crate::paint::GroundMaterials;
+
+const LINE: f64 = 0.12;
+const WIDE: f64 = 0.2;
+const DASH: f64 = 3.0;
+const GAP: f64 = 9.0;
+/// Colored lanes lie below the lines.
+const LIFT_LANE: f32 = 0.003;
+const LIFT_LINE: f32 = 0.006;
+
+/// What a junction asks of one end of an edge, in meters from the end.
+#[derive(Clone, Copy, Debug, Default)]
+struct End {
+    /// Center and edge lines stay out of this stretch.
+    clear: f64,
+    /// Near edge of the stop line, for traffic that arrives here.
+    stop: Option<f64>,
+    signal: bool,
+    /// Lane lines turn solid within this distance.
+    solid: f64,
+}
+
+/// Junction details around a tile, shared by both levels of detail.
+pub struct Plan {
+    ends: HashMap<(EdgeIx, bool), End>,
+    /// Center, travel direction, and half width, in tile coordinates.
+    pub crosswalks: Vec<(DVec2, DVec2, f64)>,
+    pub edges: Vec<EdgeIx>,
+    origin: DVec2,
+}
+
+impl Plan {
+    pub fn new(b: &SurfaceBuilder, origin: DVec2) -> Self {
+        let g = &*b.roads;
+        let edges = b.edges_within(origin - 70.0, origin + 512.0 + 70.0);
+        let mut js: Vec<JunctionIx> = edges
+            .iter()
+            .flat_map(|e| [g.edges[e.ix()].from, g.edges[e.ix()].to])
+            .filter_map(|n| g.nodes[n.ix()].junction)
+            .collect();
+        js.sort();
+        js.dedup();
+        let arms: Vec<&Arm> = js.into_iter().flat_map(|j| b.arms(j)).collect();
+        let mut ends: HashMap<(EdgeIx, bool), End> = HashMap::new();
+        let mut crosswalks = Vec::new();
+        for a in &arms {
+            if !a.breaks {
+                continue;
+            }
+            if let Some(c) = a.crosswalk {
+                let (p, t, half) = a.path.at(c);
+                crosswalks.push((p - origin, t, half));
+            }
+            let clear = a
+                .stop
+                .map(|s| s + STOP_WIDTH)
+                .or(a.crosswalk.map(|c| c + CROSSWALK_WIDTH / 2.0 + 0.6))
+                .unwrap_or(a.trim);
+            let signal = a.control == Control::Signal;
+            let mut base = 0.0;
+            for &(e, outward) in &a.chain {
+                let len = length(&g.edges[e.ix()]);
+                let end = ends.entry((e, outward)).or_default();
+                end.clear = end.clear.max(clear - base);
+                if let Some(s) = a.stop
+                    && s >= base
+                    && s < base + len
+                {
+                    end.stop = Some(s - base);
+                    end.signal = signal;
+                }
+                if a.stop.is_some() {
+                    end.solid = end.solid.max(clear + 28.0 - base);
+                }
+                base += len;
+                if base > clear + 30.0 {
+                    break;
+                }
+            }
+        }
+        // Crosswalks between junctions.
+        for &e in &edges {
+            let r = &g.edges[e.ix()];
+            if !street(r.class) {
+                continue;
+            }
+            for (n, at_from) in [(r.from, true), (r.to, false)] {
+                let node = &g.nodes[n.ix()];
+                if !node.crosswalk || node.junction.is_some() {
+                    continue;
+                }
+                let k = ends.entry((e, at_from)).or_default();
+                if k.clear > 0.0 {
+                    continue;
+                }
+                k.clear = CROSSWALK_WIDTH / 2.0 + 0.6;
+                let first = node
+                    .edges
+                    .iter()
+                    .find(|x| street(g.edges[x.ix()].class))
+                    .is_some_and(|x| *x == e);
+                let p = xy(node.pos) - origin;
+                let claimed = crosswalks
+                    .iter()
+                    .any(|(q, _, _): &(DVec2, DVec2, f64)| q.distance(p) < 6.0);
+                if first && !claimed && r.points.len() > 1 {
+                    let i = if at_from { 0 } else { r.points.len() - 2 };
+                    let t = (xy(r.points[i + 1]) - xy(r.points[i])).normalize_or(DVec2::X);
+                    crosswalks.push((p, t, r.width() as f64 / 2.0));
+                }
+            }
+        }
+        Self {
+            ends,
+            crosswalks,
+            edges,
+            origin,
+        }
+    }
+
+    fn end(&self, e: EdgeIx, at_from: bool) -> End {
+        self.ends.get(&(e, at_from)).copied().unwrap_or_default()
+    }
+}
+
+pub struct Painter<'a> {
+    pub drape: &'a Drape<'a>,
+    pub out: &'a mut MeshData,
+}
+
+pub fn paved(t: &Triangle) -> bool {
+    matches!(
+        t.ground,
+        Ground::Road(_) | Ground::Gutter | Ground::BusPad | Ground::TrackSlab
+    )
+}
+
+impl Painter<'_> {
+    pub fn polygon(&mut self, m: MaterialId, p: &[DVec2], lift: f32) {
+        let mut q: Vec<Vec2> = p.iter().map(|p| p.as_vec2()).collect();
+        glyphs::orient(&mut q);
+        let c: Vec<Corner> = q.iter().map(|&p| Corner::new(p, p, [1.0; 4])).collect();
+        self.drape.polygon(self.out, m, &c, lift, paved);
+    }
+
+    /// Band between two lateral offsets along a ribbon, both to the right of
+    /// the centerline.
+    fn band(
+        &mut self,
+        m: MaterialId,
+        r: &Ribbon,
+        s: (f64, f64),
+        offset: impl Fn(f64) -> (f64, f64),
+        lift: f32,
+    ) {
+        if s.1 - s.0 < 0.05 {
+            return;
+        }
+        let mut cuts = vec![s.0];
+        cuts.extend(
+            r.s.iter()
+                .copied()
+                .filter(|&x| x > s.0 + 0.3 && x < s.1 - 0.3),
+        );
+        cuts.push(s.1);
+        let at = |x: f64| {
+            let i = r.s.partition_point(|&v| v <= x).clamp(1, r.s.len() - 1);
+            let t = (x - r.s[i - 1]) / (r.s[i] - r.s[i - 1]).max(1e-6);
+            let n = r.n[i - 1].lerp(r.n[i], t).normalize_or(r.n[i]);
+            let (a, b) = offset(x);
+            let p = r.p[i - 1].lerp(r.p[i], t);
+            (p - n * a, p - n * b)
+        };
+        let mut prev = at(cuts[0]);
+        for &x in &cuts[1..] {
+            let next = at(x);
+            self.polygon(m, &[prev.0, prev.1, next.1, next.0], lift);
+            prev = next;
+        }
+    }
+
+    /// Shapes from [`glyphs`], placed at `p` facing `forward`.
+    fn stamp(&mut self, m: MaterialId, shapes: &[Vec<Vec2>], p: DVec2, forward: DVec2) {
+        let right = -forward.perp();
+        for s in shapes {
+            let q: Vec<DVec2> = s
+                .iter()
+                .map(|v| p + right * v.x as f64 + forward * v.y as f64)
+                .collect();
+            self.polygon(m, &q, LIFT_LINE);
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Style {
+    None,
+    Solid,
+    Broken,
+    /// Solid near junctions, else broken.
+    Lane,
+    Wide,
+    DoubleSolid,
+    /// Solid to the left, and broken to the right, along the points.
+    SolidBroken,
+    BrokenSolid,
+    /// Ticks between parked cars.
+    Stalls,
+}
+
+fn travel(k: LaneKind) -> bool {
+    matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express)
+}
+
+/// Line between two neighboring lanes, and whether the line is yellow.
+fn between(e: &RoadEdge, l: &Lane, r: &Lane) -> (Style, bool) {
+    use LaneKind::*;
+    let quiet = e.class >= RoadClass::Residential;
+    match (l.kind, r.kind) {
+        (Shoulder, k) | (k, Shoulder) if k != Shoulder => {
+            // The left edge of a one-way roadway is yellow.
+            let left = l.kind == Shoulder;
+            (Style::Solid, left == r.forward && l.forward == r.forward)
+        }
+        (Median, _) | (_, Median) => (Style::Solid, true),
+        (CenterTurn, _) => (Style::BrokenSolid, true),
+        (_, CenterTurn) => (Style::SolidBroken, true),
+        _ if l.forward != r.forward => {
+            if quiet && e.lanes.iter().filter(|l| travel(l.kind)).count() <= 2 {
+                (Style::None, true)
+            } else {
+                (Style::DoubleSolid, true)
+            }
+        }
+        (Bike, Parking) | (Parking, Bike) => (Style::Solid, false),
+        (Bike, _) | (_, Bike) => (Style::Solid, false),
+        (Parking, _) | (_, Parking) => (if quiet { Style::None } else { Style::Stalls }, false),
+        (Bus, Bus) => (Style::Broken, false),
+        (Bus, _) | (_, Bus) => (Style::Wide, false),
+        (Express, Drive) | (Drive, Express) => (Style::DoubleSolid, false),
+        _ => (Style::Lane, false),
+    }
+}
+
+/// Paints the streets on one sheet.  Without `full`, only the marks that show
+/// from afar.
+pub fn paint(
+    painter: &mut Painter,
+    b: &SurfaceBuilder,
+    plan: &Plan,
+    part: u32,
+    full: bool,
+    m: &GroundMaterials,
+) {
+    let g = &*b.roads;
+    for &ix in &plan.edges {
+        let e = &g.edges[ix.ix()];
+        let (from, to) = (&g.nodes[e.from.ix()], &g.nodes[e.to.ix()]);
+        let inner = from.junction.is_some() && from.junction == to.junction;
+        let marked = street(e.class)
+            && !inner
+            && matches!(e.surface, Surface::Asphalt | Surface::Concrete)
+            && b.part(ix) == part;
+        if marked {
+            let drift = Drift::new(g, ix);
+            let r = Ribbon::new(g, ix, plan.origin, &drift, |_| false);
+            edge(painter, g, ix, &r, &drift, plan, full, m);
+        }
+    }
+    if part == 0 {
+        for &(p, t, half) in &plan.crosswalks {
+            crosswalk(painter, p, t, half, m);
+        }
+    }
+}
+
+fn crosswalk(painter: &mut Painter, p: DVec2, t: DVec2, half: f64, m: &GroundMaterials) {
+    let n = t.perp();
+    let (bar, pitch) = (0.6, 1.2);
+    let count = ((half + 0.6) / pitch).floor() as i32;
+    let h = CROSSWALK_WIDTH / 2.0;
+    for i in -count..=count {
+        let c = p + n * (i as f64 * pitch);
+        let (a, b) = (t * h, n * (bar / 2.0));
+        painter.polygon(
+            m.white,
+            &[c - a - b, c + a - b, c + a + b, c - a + b],
+            LIFT_LINE,
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn edge(
+    painter: &mut Painter,
+    g: &RoadGraph,
+    ix: EdgeIx,
+    r: &Ribbon,
+    drift: &Drift,
+    plan: &Plan,
+    full: bool,
+    m: &GroundMaterials,
+) {
+    let e = &g.edges[ix.ix()];
+    let len = r.len();
+    let near = |s: f64| {
+        let i = r.s.partition_point(|&x| x < s).min(r.p.len() - 1);
+        let p = r.p[i];
+        p.cmpge(DVec2::splat(-40.0)).all() && p.cmple(DVec2::splat(552.0)).all()
+    };
+    if !(0..=(len / 60.0) as usize + 1).any(|k| near(k as f64 * 60.0)) {
+        return;
+    }
+    let ends = [plan.end(ix, true), plan.end(ix, false)];
+    let start = ends[0].clear.min(len);
+    let span = (start, (len - ends[1].clear).max(start));
+    let center = |i: usize, s: f64| e.lane_offset(i) as f64 + drift.lane(i, s);
+    // Right edge of lane `i` and left edge of the next, averaged.
+    let line = |i: usize, s: f64| {
+        let (a, b) = (&e.lanes[i], &e.lanes[i + 1]);
+        let l = center(i, s) + a.width as f64 / 2.0;
+        let r = center(i + 1, s) - b.width as f64 / 2.0;
+        (l, r)
+    };
+    let denver = xy(e.points[0]).length() < 13_000.0;
+
+    // Colored lanes first, below the lines.
+    for (i, l) in e.lanes.iter().enumerate() {
+        let w = l.width as f64 / 2.0;
+        match l.kind {
+            LaneKind::Bus if e.class != RoadClass::Busway && denver => {
+                painter.band(
+                    m.red_lane,
+                    r,
+                    span,
+                    |s| (center(i, s) - w, center(i, s) + w),
+                    LIFT_LANE,
+                );
+            }
+            LaneKind::Bike if full => {
+                // Green where turning traffic crosses the lane.
+                let arrive = if l.forward { ends[1] } else { ends[0] };
+                if arrive.signal {
+                    let s = if l.forward {
+                        ((span.1 - 15.0).max(span.0), span.1)
+                    } else {
+                        (span.0, (span.0 + 15.0).min(span.1))
+                    };
+                    painter.band(
+                        m.green_lane,
+                        r,
+                        s,
+                        |s| (center(i, s) - w, center(i, s) + w),
+                        LIFT_LANE,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+
+    for i in 0..e.lanes.len().saturating_sub(1) {
+        let (style, yellow) = between(e, &e.lanes[i], &e.lanes[i + 1]);
+        let paint = if yellow { m.yellow } else { m.white };
+        let mid = |s: f64| {
+            let (a, b) = line(i, s);
+            (a + b) / 2.0
+        };
+        let draw = |painter: &mut Painter, s: (f64, f64), o: f64, w: f64| {
+            painter.band(
+                paint,
+                r,
+                s,
+                |x| (mid(x) + o - w / 2.0, mid(x) + o + w / 2.0),
+                LIFT_LINE,
+            );
+        };
+        let dashes = |s: (f64, f64)| {
+            let first = (s.0 / (DASH + GAP)).floor() as i64;
+            let last = (s.1 / (DASH + GAP)).ceil() as i64;
+            (first..=last)
+                .map(move |k| {
+                    let a = k as f64 * (DASH + GAP) + GAP / 2.0;
+                    (a.max(s.0), (a + DASH).min(s.1))
+                })
+                .filter(|d| d.1 - d.0 > 0.4)
+        };
+        match style {
+            Style::None => {}
+            Style::Solid => draw(painter, span, 0.0, LINE),
+            Style::Wide => draw(painter, span, 0.0, WIDE),
+            Style::Broken => dashes(span).for_each(|d| draw(painter, d, 0.0, LINE)),
+            Style::Lane => {
+                let forward = e.lanes[i].forward;
+                let arrive = if forward { ends[1] } else { ends[0] };
+                let solid = arrive.solid;
+                let split = if forward {
+                    (len - solid).clamp(span.0, span.1)
+                } else {
+                    solid.clamp(span.0, span.1)
+                };
+                let (loose, firm) = if forward {
+                    ((span.0, split), (split, span.1))
+                } else {
+                    ((split, span.1), (span.0, split))
+                };
+                dashes(loose).for_each(|d| draw(painter, d, 0.0, LINE));
+                if solid > 0.0 {
+                    draw(painter, firm, 0.0, LINE);
+                }
+            }
+            Style::DoubleSolid => {
+                // Where a turn pocket is about to open, the lines part.
+                for side in [-1.0, 1.0] {
+                    let o = side * LINE;
+                    painter.band(
+                        paint,
+                        r,
+                        span,
+                        |x| {
+                            let (a, b) = line(i, x);
+                            let c = if side < 0.0 { a.min(b) } else { a.max(b) } + o;
+                            (c - LINE / 2.0, c + LINE / 2.0)
+                        },
+                        LIFT_LINE,
+                    );
+                }
+            }
+            Style::SolidBroken | Style::BrokenSolid => {
+                let (solid, broken) = if style == Style::SolidBroken {
+                    (-LINE, LINE)
+                } else {
+                    (LINE, -LINE)
+                };
+                draw(painter, span, solid, LINE);
+                dashes(span).for_each(|d| draw(painter, d, broken, LINE));
+            }
+            Style::Stalls if full => {
+                // T marks between stalls.
+                let mut s = span.0 + 6.0;
+                let out = if e.lanes[i + 1].kind == LaneKind::Parking {
+                    1.0
+                } else {
+                    -1.0
+                };
+                while s < span.1 - 6.0 {
+                    draw(painter, (s - 0.3, s + 0.3), 0.0, 0.1);
+                    draw(painter, (s - 0.05, s + 0.05), out * 0.45, 0.9);
+                    s += 6.7;
+                }
+            }
+            Style::Stalls => {}
+        }
+    }
+
+    // Edge lines on roads without curbs.
+    let last = e.lanes.len() - 1;
+    if !r.curbed && e.class < RoadClass::Residential {
+        for (i, side) in [(0, -1.0), (last, 1.0)] {
+            if e.lanes[i].kind == LaneKind::Shoulder {
+                continue;
+            }
+            let yellow = r.one_way && (side < 0.0) == e.lanes[i].forward;
+            let w = e.lanes[i].width as f64 / 2.0 - 0.25;
+            painter.band(
+                if yellow { m.yellow } else { m.white },
+                r,
+                span,
+                |s| {
+                    let c = center(i, s) + side * w;
+                    (c - LINE / 2.0, c + LINE / 2.0)
+                },
+                LIFT_LINE,
+            );
+        }
+    }
+
+    for (forward, end) in [(true, ends[1]), (false, ends[0])] {
+        let arriving: Vec<usize> = (0..e.lanes.len())
+            .filter(|&i| {
+                e.lanes[i].forward == forward
+                    && !matches!(
+                        e.lanes[i].kind,
+                        LaneKind::Parking | LaneKind::Shoulder | LaneKind::Median
+                    )
+            })
+            .collect();
+        let (Some(&a), Some(&b)) = (arriving.first(), arriving.last()) else {
+            continue;
+        };
+        // Distance from the junction's end to a position along the edge.
+        let at = |d: f64| if forward { len - d } else { d };
+        if let Some(stop) = end.stop
+            && (end.signal || e.class <= RoadClass::Tertiary)
+        {
+            let (s0, s1) = (at(stop), at(stop + STOP_WIDTH));
+            painter.band(
+                m.white,
+                r,
+                (s0.min(s1), s0.max(s1)),
+                |s| {
+                    (
+                        center(a, s) - e.lanes[a].width as f64 / 2.0 + 0.1,
+                        center(b, s) + e.lanes[b].width as f64 / 2.0 - 0.1,
+                    )
+                },
+                LIFT_LINE,
+            );
+        }
+        if !full {
+            continue;
+        }
+        let place = |i: usize, d: f64| {
+            let s = at(d);
+            let k = r.s.partition_point(|&x| x <= s).clamp(1, r.s.len() - 1);
+            let t = (s - r.s[k - 1]) / (r.s[k] - r.s[k - 1]).max(1e-6);
+            let dir = (r.p[k] - r.p[k - 1]).normalize_or(DVec2::X);
+            let p = r.p[k - 1].lerp(r.p[k], t) - dir.perp() * center(i, s);
+            (p, if forward { dir } else { -dir })
+        };
+        let reach = |d: f64| d < len - 1.0;
+        for &i in &arriving {
+            let l = &e.lanes[i];
+            let first = end.stop.unwrap_or(end.clear) + STOP_WIDTH;
+            if travel(l.kind)
+                && l.turns != 0
+                && end.stop.is_some()
+                && e.class <= RoadClass::Tertiary
+            {
+                let only = l.turns & TURN_THROUGH == 0;
+                for d in [first + 6.0, first + 27.0] {
+                    if reach(d) {
+                        let (p, f) = place(i, d);
+                        painter.stamp(m.white, &glyphs::arrow(l.turns), p, f);
+                    }
+                }
+                if only && reach(first + 17.0) {
+                    let (p, f) = place(i, first + 17.0);
+                    painter.stamp(m.white, &glyphs::word("ONLY", 1.9, 2.4), p, f);
+                }
+            }
+            if l.kind == LaneKind::Bus && e.class != RoadClass::Busway {
+                let count = ((len - first) / 75.0).floor() as i32;
+                for k in 0..=count {
+                    // Traffic reads the nearer word first.
+                    let d = len - 14.0 - k as f64 * 75.0;
+                    if d > first + 40.0 || (k == 0 && d > first + 12.0) {
+                        let (p, f) = place(i, d);
+                        painter.stamp(m.white, &glyphs::word("BUS", 1.8, 2.4), p, f);
+                        painter.stamp(m.white, &glyphs::word("ONLY", 2.0, 2.4), p + f * 5.0, f);
+                    }
+                }
+            }
+            if l.kind == LaneKind::CenterTurn && continuation(g, ix, e.to).is_none() {
+                continue;
+            }
+            if l.kind == LaneKind::Bike {
+                let count = ((len - first) / 60.0).floor() as i32;
+                for k in 0..=count {
+                    let d = len - 9.0 - k as f64 * 60.0;
+                    if d > first + 4.0 {
+                        let (p, f) = place(i, d);
+                        painter.stamp(m.white, &glyphs::bicycle(), p, f);
+                        let head = glyphs::arrow(TURN_THROUGH);
+                        painter.stamp(m.white, &head, p + f * 2.6, f);
+                    }
+                }
+            }
+        }
+    }
+
+    // Railroad crossings.
+    for (at_from, control) in [(true, e.control_from), (false, e.control_to)] {
+        let Control::RailCrossing { .. } = control else {
+            continue;
+        };
+        let forward = !at_from;
+        for (i, l) in e.lanes.iter().enumerate() {
+            if !travel(l.kind) || l.forward != forward {
+                continue;
+            }
+            let w = l.width as f64 / 2.0;
+            let d = 4.6;
+            if len > d + 1.0 {
+                let s = if forward {
+                    (len - d - STOP_WIDTH, len - d)
+                } else {
+                    (d, d + STOP_WIDTH)
+                };
+                painter.band(
+                    m.white,
+                    r,
+                    s,
+                    |s| (center(i, s) - w + 0.05, center(i, s) + w - 0.05),
+                    LIFT_LINE,
+                );
+            }
+            if full && len > 26.0 && e.class <= RoadClass::Residential {
+                let s = if forward { len - 24.0 } else { 24.0 };
+                let k = r.s.partition_point(|&x| x <= s).clamp(1, r.s.len() - 1);
+                let t = (s - r.s[k - 1]) / (r.s[k] - r.s[k - 1]).max(1e-6);
+                let dir = (r.p[k] - r.p[k - 1]).normalize_or(DVec2::X);
+                let p = r.p[k - 1].lerp(r.p[k], t) - dir.perp() * center(i, s);
+                painter.stamp(
+                    m.white,
+                    &glyphs::railroad(),
+                    p,
+                    if forward { dir } else { -dir },
+                );
+            }
+        }
+    }
+}

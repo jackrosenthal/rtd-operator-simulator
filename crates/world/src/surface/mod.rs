@@ -2,13 +2,23 @@
 //! terrain, as one triangle mesh per tile.  `rtd-procgen` draws the triangles,
 //! and ground queries read the same ones, so wheels meet what the player sees.
 
+mod arrange;
+mod build;
+pub mod cover;
+mod field;
+pub mod junction;
+mod plan;
 mod query;
+pub mod ribbon;
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 
 use glam::{DVec2, Vec3};
 use rtd_core::geo::TileId;
-use rtd_core::world::{AreaKind, EdgeIx, RailGraph, RoadGraph, Surface, Tile};
+use rtd_core::world::{AreaKind, EdgeIx, Horizon, RailEdgeIx, RailGraph, RoadGraph, Surface, Tile};
+
+pub use field::{BALLAST, CURB};
 
 pub use query::Hit;
 
@@ -20,7 +30,15 @@ pub enum Ground {
     Gutter,
     CurbFace,
     CurbTop,
+    /// Upright side of a cut, e.g., the approach to a tunnel.
+    Wall,
     Sidewalk,
+    /// Unit pavers where people walk, as along 16th Street.
+    Paving,
+    /// Paved trail or bike path.
+    Path,
+    /// Unpaved footpath.
+    Trail,
     /// Sloped walk from a crosswalk up to the sidewalk.
     CurbRamp,
     Tactile,
@@ -48,6 +66,9 @@ pub struct Sheet {
     pub positions: Vec<Vec3>,
     pub triangles: Vec<Triangle>,
     pub level: Level,
+    /// Bridge or tunnel that the sheet belongs to, and 0 for the base; see
+    /// [`SurfaceBuilder::part`].
+    pub part: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -71,6 +92,9 @@ pub struct Triangle {
 pub struct TileSurface {
     pub id: TileId,
     pub sheets: Vec<Sheet>,
+    /// The same sheets without curbs, gutters, and ramps, to draw in the
+    /// distance.
+    pub coarse: Vec<Sheet>,
     grid: query::Grid,
 }
 
@@ -78,23 +102,199 @@ pub struct TileSurface {
 pub struct SurfaceBuilder {
     pub roads: Arc<RoadGraph>,
     pub rails: Arc<RailGraph>,
+    horizon: Option<Arc<Horizon>>,
+    road_index: Index,
+    rail_index: Index,
+    /// 0 for the base sheet, else the bridge or tunnel that holds the edge.
+    road_group: Vec<u32>,
+    rail_group: Vec<u32>,
+    group_level: Vec<Level>,
+    arms: Vec<OnceLock<Vec<junction::Arm>>>,
 }
 
 impl SurfaceBuilder {
     pub fn new(roads: Arc<RoadGraph>, rails: Arc<RailGraph>) -> Self {
-        Self { roads, rails }
+        let mut group_level = vec![Level::Base];
+        let level = |bridge: bool, tunnel: bool| match (bridge, tunnel) {
+            (true, _) => Level::Bridge,
+            (_, true) => Level::Tunnel,
+            _ => Level::Base,
+        };
+        let road_group = groups(
+            roads.nodes.len(),
+            roads.edges.iter().map(|e| {
+                // Footbridges stand apart from road bridges.
+                let class = u8::from(ribbon::drivable(e.class));
+                (e.from.0, e.to.0, level(e.bridge, e.tunnel), class)
+            }),
+            &mut group_level,
+        );
+        let rail_group = groups(
+            rails.nodes.len(),
+            rails
+                .edges
+                .iter()
+                .map(|e| (e.from.0, e.to.0, level(e.bridge, e.tunnel), 0)),
+            &mut group_level,
+        );
+        Self {
+            road_index: Index::new(roads.edges.iter().map(|e| &e.points[..])),
+            rail_index: Index::new(rails.edges.iter().map(|e| &e.points[..])),
+            road_group,
+            rail_group,
+            group_level,
+            horizon: None,
+            arms: roads.junctions.iter().map(|_| OnceLock::new()).collect(),
+            roads,
+            rails,
+        }
+    }
+
+    /// Knows which roads the hills shade, for [`SurfaceBuilder::cover`].
+    pub fn with_horizon(self, horizon: Arc<Horizon>) -> Self {
+        Self {
+            horizon: Some(horizon),
+            ..self
+        }
     }
 
     /// Runs on any thread.  Deterministic, and seamless with the neighbors.
     pub fn build(&self, tile: &Tile) -> TileSurface {
-        TileSurface::new(tile.id, vec![terrain_only(tile)])
+        let (sheets, coarse) = build::sheets(self, tile);
+        TileSurface::new(tile.id, sheets, coarse)
+    }
+
+    /// The [`Sheet::part`] that carries a road.
+    pub fn part(&self, edge: EdgeIx) -> u32 {
+        self.road_group[edge.ix()]
+    }
+
+    /// The [`Sheet::part`] that carries a track.
+    pub fn rail_part(&self, edge: RailEdgeIx) -> u32 {
+        self.rail_group[edge.ix()]
+    }
+
+    /// Tracks with a point within the box of world coordinates, in order.
+    pub fn rails_within(&self, lo: DVec2, hi: DVec2) -> Vec<RailEdgeIx> {
+        self.rail_index
+            .within(lo, hi)
+            .into_iter()
+            .map(RailEdgeIx)
+            .collect()
+    }
+
+    /// Edges with a point within the box of world coordinates, in order.
+    pub fn edges_within(&self, lo: DVec2, hi: DVec2) -> Vec<EdgeIx> {
+        self.road_index
+            .within(lo, hi)
+            .into_iter()
+            .map(EdgeIx)
+            .collect()
+    }
+}
+
+/// Numbers connected runs of bridge or tunnel edges, from
+/// `(from, to, level, class)`.
+fn groups(
+    nodes: usize,
+    edges: impl Iterator<Item = (u32, u32, Level, u8)> + Clone,
+    levels: &mut Vec<Level>,
+) -> Vec<u32> {
+    fn root(p: &mut [u32], mut i: u32) -> u32 {
+        while p[i as usize] != i {
+            p[i as usize] = p[p[i as usize] as usize];
+            i = p[i as usize];
+        }
+        i
+    }
+    let mut parent: Vec<u32> = (0..edges.clone().count() as u32).collect();
+    let mut seen: HashMap<(u32, bool, u8), u32> = HashMap::new();
+    for (i, (a, b, level, class)) in edges.clone().enumerate() {
+        debug_assert!((a.max(b) as usize) < nodes);
+        if level == Level::Base {
+            continue;
+        }
+        for n in [a, b] {
+            let j = *seen
+                .entry((n, level == Level::Bridge, class))
+                .or_insert(i as u32);
+            let (x, y) = (root(&mut parent, i as u32), root(&mut parent, j));
+            parent[x as usize] = y;
+        }
+    }
+    let mut number: HashMap<u32, u32> = HashMap::new();
+    edges
+        .enumerate()
+        .map(|(i, (_, _, level, _))| {
+            if level == Level::Base {
+                return 0;
+            }
+            let r = root(&mut parent, i as u32);
+            *number.entry(r).or_insert_with(|| {
+                levels.push(level);
+                levels.len() as u32 - 1
+            })
+        })
+        .collect()
+}
+
+/// Polylines by 128 m cell.
+struct Index {
+    cells: HashMap<(i32, i32), Vec<u32>>,
+}
+
+const INDEX_CELL: f64 = 128.0;
+
+impl Index {
+    fn new<'a>(lines: impl Iterator<Item = &'a [[f32; 3]]>) -> Self {
+        let mut cells: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
+        for (i, p) in lines.enumerate() {
+            for w in p.windows(2) {
+                let (a, b) = (ribbon::xy(w[0]), ribbon::xy(w[1]));
+                let (lo, hi) = Self::span(a.min(b), a.max(b));
+                for y in lo.1..=hi.1 {
+                    for x in lo.0..=hi.0 {
+                        let c = cells.entry((x, y)).or_default();
+                        if c.last() != Some(&(i as u32)) {
+                            c.push(i as u32);
+                        }
+                    }
+                }
+            }
+        }
+        Self { cells }
+    }
+
+    fn span(lo: DVec2, hi: DVec2) -> ((i32, i32), (i32, i32)) {
+        let f = |p: DVec2| {
+            let c = (p / INDEX_CELL).floor();
+            (c.x as i32, c.y as i32)
+        };
+        (f(lo), f(hi))
+    }
+
+    fn within(&self, lo: DVec2, hi: DVec2) -> Vec<u32> {
+        let (a, b) = Self::span(lo, hi);
+        let mut out: Vec<u32> = (a.1..=b.1)
+            .flat_map(|y| (a.0..=b.0).filter_map(move |x| self.cells.get(&(x, y))))
+            .flatten()
+            .copied()
+            .collect();
+        out.sort();
+        out.dedup();
+        out
     }
 }
 
 impl TileSurface {
-    pub fn new(id: TileId, sheets: Vec<Sheet>) -> Self {
+    pub fn new(id: TileId, sheets: Vec<Sheet>, coarse: Vec<Sheet>) -> Self {
         let grid = query::Grid::new(&sheets);
-        Self { id, sheets, grid }
+        Self {
+            id,
+            sheets,
+            coarse,
+            grid,
+        }
     }
 
     /// Ground under the world point `p` closest to the height `near`, at most
@@ -107,40 +307,5 @@ impl TileSurface {
             near as f32,
             reach as f32,
         )
-    }
-}
-
-fn terrain_only(tile: &Tile) -> Sheet {
-    use rtd_core::geo::TILE_SIZE;
-    use rtd_core::world::TERRAIN_CELLS;
-    let n = TERRAIN_CELLS + 1;
-    let cell = (TILE_SIZE / TERRAIN_CELLS as f64) as f32;
-    let positions = (0..n * n)
-        .map(|i| {
-            Vec3::new(
-                (i % n) as f32 * cell,
-                (i / n) as f32 * cell,
-                tile.terrain[i],
-            )
-        })
-        .collect();
-    let mut triangles = Vec::new();
-    for j in 0..TERRAIN_CELLS {
-        for i in 0..TERRAIN_CELLS {
-            let a = (j * n + i) as u32;
-            let (b, c, d) = (a + 1, a + n as u32 + 1, a + n as u32);
-            for v in [[a, b, c], [a, c, d]] {
-                triangles.push(Triangle {
-                    v,
-                    ground: Ground::Land(None),
-                    edge: None,
-                });
-            }
-        }
-    }
-    Sheet {
-        positions,
-        triangles,
-        level: Level::Base,
     }
 }

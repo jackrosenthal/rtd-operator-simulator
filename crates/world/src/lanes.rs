@@ -1,7 +1,9 @@
 use glam::{DVec2, DVec3};
 use rtd_core::world::{EdgeIx, LaneKind, RoadEdge, RoadGraph};
+use rustc_hash::FxHashMap;
 
 use crate::grid::Grid;
+use crate::surface::ribbon::Drift;
 
 const CELL: f64 = 32.0;
 /// Height difference at which a road counts as another level, in meters.
@@ -32,7 +34,7 @@ pub struct LaneHit {
 struct Segment {
     a: [f32; 3],
     b: [f32; 3],
-    /// Half of the road's width.
+    /// Half of the road's greatest width.
     half: f32,
     edge: u32,
     /// Meters along the edge at `a`.
@@ -43,6 +45,8 @@ struct Segment {
 pub(crate) struct LaneIndex {
     segments: Vec<Segment>,
     grid: Grid,
+    /// Edges whose lanes taper to meet a wider road.
+    drifts: FxHashMap<u32, Drift>,
 }
 
 /// Meters along each edge's `points`.
@@ -61,16 +65,23 @@ fn xy(p: [f32; 3]) -> DVec2 {
 impl LaneIndex {
     pub fn build(roads: &RoadGraph, include: impl Fn(&RoadEdge) -> bool) -> Self {
         let mut segments = Vec::new();
+        let mut drifts = FxHashMap::default();
         for (e, edge) in roads.edges.iter().enumerate() {
             if !include(edge) {
                 continue;
             }
             let mut start = 0.0;
+            let mut half = edge.width() / 2.0;
+            let drift = Drift::new(roads, EdgeIx(e as u32));
+            if let Some(widest) = drift.widest() {
+                half = half.max(widest as f32);
+                drifts.insert(e as u32, drift);
+            }
             for w in edge.points.windows(2) {
                 segments.push(Segment {
                     a: w[0],
                     b: w[1],
-                    half: edge.width() / 2.0,
+                    half,
                     edge: e as u32,
                     start: start as f32,
                 });
@@ -84,6 +95,7 @@ impl LaneIndex {
         Self {
             grid: Grid::build(CELL, boxes),
             segments,
+            drifts,
         }
     }
 
@@ -129,9 +141,11 @@ impl LaneIndex {
             }
             let agree = facing.map_or(0.0, |f| f.dot(d) / length);
             let edge = &roads.edges[s.edge as usize];
-            let mut before = -half;
+            let mut before = -edge.width() as f64 / 2.0;
+            let drift = self.drifts.get(&s.edge);
             for (n, lane) in edge.lanes.iter().enumerate() {
-                let center = before + lane.width as f64 / 2.0;
+                let shift = drift.map_or(0.0, |d| d.lane(n, s.start as f64 + on));
+                let center = before + lane.width as f64 / 2.0 + shift;
                 before += lane.width as f64;
                 if !keep(EdgeIx(s.edge), lane.kind) {
                     continue;

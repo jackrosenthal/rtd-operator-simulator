@@ -1,10 +1,19 @@
 //! Turns tiles and graph edges into meshes, on worker threads.
 
+mod chunks;
+pub mod drape;
 pub mod facades;
+mod glyphs;
+pub mod ground;
 pub mod kit;
+pub mod markings;
+pub mod noise;
+pub mod paint;
 pub mod palette;
+pub mod rail;
 pub mod roofs;
-pub mod terrain;
+pub mod structures;
+mod wear;
 
 use glam::DVec3;
 use rtd_core::world::{RailGraph, RoadGraph, Tile};
