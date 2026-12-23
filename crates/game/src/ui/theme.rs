@@ -23,6 +23,16 @@ pub const GREEN: Color32 = Color32::from_rgb(0x46, 0xc0, 0x7a);
 const CONDENSED: &str = "condensed";
 const STRONG: &str = "strong";
 
+/// Paints one line of text which begins at `left` and ends inside `rect`, with
+/// an ellipsis when some of the text does not fit.
+pub fn line(ui: &Ui, rect: Rect, left: egui::Pos2, text: &str, font: FontId, color: Color32) {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.right() - 8.0 - left.x);
+    let galley = ui.painter().layout_job(job);
+    let at = left - vec2(0.0, galley.size().y / 2.0);
+    ui.painter().with_clip_rect(rect).galley(at, galley, color);
+}
+
 pub fn condensed(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(CONDENSED.into()))
 }

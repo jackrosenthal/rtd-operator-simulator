@@ -391,9 +391,10 @@ impl WorkScreen {
                             ),
                         );
                         theme::paint_badge(ui, badge, route);
-                        ui.painter().with_clip_rect(rect).text(
+                        theme::line(
+                            ui,
+                            rect,
                             badge.right_center() + vec2(12.0, 0.0),
-                            egui::Align2::LEFT_CENTER,
                             &route.long_name,
                             theme::body(15.0),
                             if on { Color32::WHITE } else { TEXT },
@@ -458,13 +459,8 @@ impl WorkScreen {
                         theme::condensed(24.0),
                         if on { AMBER } else { Color32::WHITE },
                     );
-                    p.text(
-                        rect.left_center() + vec2(112.0, -9.0),
-                        egui::Align2::LEFT_CENTER,
-                        &r.headsign,
-                        theme::body(15.0),
-                        TEXT,
-                    );
+                    let left = rect.left_center() + vec2(112.0, -9.0);
+                    theme::line(ui, rect, left, &r.headsign, theme::body(15.0), TEXT);
                     p.text(
                         rect.left_center() + vec2(112.0, 10.0),
                         egui::Align2::LEFT_CENTER,
