@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 use glam::{DVec2, DVec3};
 use rtd_core::world::{Control, EdgeIx, JunctionIx, RoadGraph};
 use rtd_world::{RoadPath, Turn};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::geom::Line;
 use crate::streets::{Cut, Hub, Link, Next, Road, Street, Streets};
@@ -398,6 +398,8 @@ pub struct Choice<'a> {
     pub bus: bool,
     /// How much of each road slow traffic fills, from 0 to 1.
     pub crowds: &'a FxHashMap<Road, f64>,
+    /// Roads closed at this hour.
+    pub shut: &'a FxHashSet<Road>,
 }
 
 /// How a course goes on.
@@ -490,13 +492,13 @@ impl Course {
                 let hub = streets.hub(j);
                 let mut options: Vec<(usize, usize, f64)> = Vec::new();
                 for (m, mv) in hub.moves.iter().enumerate() {
-                    if mv.from != arm {
+                    let exit = hub.arms[mv.to as usize].exit.as_ref();
+                    if mv.from != arm || exit.is_some_and(|c| choice.shut.contains(&c.road)) {
                         continue;
                     }
                     for (l, link) in mv.links.iter().enumerate() {
                         if link.from == lane {
                             // Drivers avoid a street which is backed up.
-                            let exit = hub.arms[mv.to as usize].exit.as_ref();
                             let full = exit.and_then(|c| choice.crowds.get(&c.road));
                             let room: f64 = 1.0 - full.unwrap_or(&0.0);
                             options.push((m, l, appeal(&hub, m) * room.max(0.1).powi(2)));

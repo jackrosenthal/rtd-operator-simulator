@@ -199,7 +199,7 @@ impl Hub {
 /// How far to look for the ends of an intersection's arms.
 const REACH: f64 = 60.0;
 
-fn travel(k: LaneKind) -> bool {
+pub fn travel(k: LaneKind) -> bool {
     matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express)
 }
 

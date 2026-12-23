@@ -9,7 +9,7 @@ use rand_pcg::Pcg32;
 use rtd_core::assets;
 use rtd_core::geo;
 use rtd_core::network::{Mode, Network, ShapeIx};
-use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadGraph};
+use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, RoadGraph};
 use rtd_world::World;
 use rtd_world::surface::ribbon::street;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -20,7 +20,7 @@ use crate::drive::Temper;
 use crate::fleet::chain;
 use crate::geom::{Line, Rect, xy};
 use crate::space::{Body, Owner};
-use crate::streets::{Link, Next, Road, Street};
+use crate::streets::{Link, Next, Road, Street, travel};
 use crate::traffic::{Cause, Driver, Role, Traffic, hash};
 use crate::vehicle::*;
 
@@ -71,6 +71,9 @@ fn parts(length: f64) -> f64 {
     (length / PART).ceil().max(1.0)
 }
 
+/// A bus shape, and where the shape crosses a cell, in meters.
+type Ride = (ShapeIx, f32, f32);
+
 pub struct Flow {
     segments: Vec<Segment>,
     by_cell: FxHashMap<(i32, i32), Vec<u32>>,
@@ -83,12 +86,16 @@ pub struct Flow {
     reach: f64,
     surveyed: Option<(DVec2, f64)>,
     parked: FxHashSet<u64>,
-    /// Parts of bus shapes on each road, in meters along the shape.
-    rides: FxHashMap<Road, Vec<(ShapeIx, f32, f32)>>,
+    /// Parts of bus shapes in each cell, in meters along the shape.
+    rides: FxHashMap<(i32, i32), Vec<Ride>>,
     /// Curb spaces by road, and whether scheduled buses leave room there.
     stalls: FxHashMap<Road, Arc<[bool]>>,
+    /// Meters before the stop line where drivers stop, by road and lane.
+    setbacks: FxHashMap<(Road, u8), f64>,
     /// How much of each road slow traffic fills, from 0 to 1.
     pub(crate) crowds: FxHashMap<Road, f64>,
+    /// Directions of the reversible express lanes closed at this hour.
+    pub(crate) shut: FxHashSet<Road>,
 }
 
 const CELL: f64 = 200.0;
@@ -162,19 +169,26 @@ fn congestion(flow: f64, free: f64, freeway: bool) -> (f64, f64) {
     (pace, density.min(0.1))
 }
 
+/// Meters between a point and a stretch of a bus's way.
+fn apart(p: DVec2, &(q, d, _): &(DVec2, DVec2, f64)) -> f64 {
+    let f = ((p - q).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+    (q + d * f).distance(p)
+}
+
 impl Flow {
     pub fn new(graph: &RoadGraph, net: &Network) -> Self {
-        let mut rides: FxHashMap<Road, Vec<(ShapeIx, f32, f32)>> = FxHashMap::default();
+        let mut rides: FxHashMap<(i32, i32), Vec<Ride>> = FxHashMap::default();
         let mut seen = FxHashSet::default();
         for p in &net.patterns {
             if net.routes[p.route.ix()].mode != Mode::Bus || !seen.insert(p.shape) {
                 continue;
             }
             for l in &net.shapes[p.shape.ix()].legs {
-                if let Some(e) = l.edge {
-                    let road = Road::new(EdgeIx(e), l.forward);
-                    let part = (p.shape, l.start, l.end);
-                    rides.entry(road).or_default().push(part);
+                let Some(e) = l.edge else { continue };
+                let points = &graph.edges[e as usize].points;
+                let line: Vec<DVec2> = points.iter().map(|p| xy(*p)).collect();
+                for c in touched(&line) {
+                    rides.entry(c).or_default().push((p.shape, l.start, l.end));
                 }
             }
         }
@@ -210,7 +224,9 @@ impl Flow {
             parked: FxHashSet::default(),
             rides,
             stalls: FxHashMap::default(),
+            setbacks: FxHashMap::default(),
             crowds: FxHashMap::default(),
+            shut: FxHashSet::default(),
         }
     }
 
@@ -303,6 +319,27 @@ impl Flow {
         self.loads
             .get(&road)
             .map_or((0.03, 0.001), |l| (l.trucks, l.semis))
+    }
+}
+
+/// Whether the express lanes run toward Denver in the morning, and away later.
+fn reversible(e: &RoadEdge) -> bool {
+    let travel = || e.lanes.iter().filter(|l| travel(l.kind));
+    e.class == RoadClass::Motorway
+        && travel().all(|l| l.kind == LaneKind::Express)
+        && [true, false]
+            .iter()
+            .all(|f| travel().any(|l| l.forward == *f))
+}
+
+/// The hours of the Colorado Department of Transportation.  The map draws the
+/// reversible lanes away from Denver.
+fn open(time: f64, weekday: bool, forward: bool) -> bool {
+    let hour = (time / 3600.0).rem_euclid(24.0);
+    if forward {
+        !(3.0..12.0).contains(&hour)
+    } else {
+        weekday && (5.0..11.0).contains(&hour)
     }
 }
 
@@ -453,6 +490,7 @@ impl Traffic {
         let (time, weekday) = (self.time, self.weekday());
         let quiet = 1.0 - 0.35 * self.weather.snow_cover.max(self.weather.ice).min(1.0);
         let mut found: Vec<(f64, Stretch)> = Vec::new();
+        self.flow.shut.clear();
         for e in near {
             let edge = &graph.edges[e.ix()];
             let reach = match edge.class {
@@ -467,7 +505,12 @@ impl Traffic {
                 continue;
             }
             for forward in [true, false] {
-                let Some(street) = self.streets.street(Road::new(e, forward)) else {
+                let road = Road::new(e, forward);
+                if reversible(edge) && !open(time, weekday, forward) {
+                    self.flow.shut.insert(road);
+                    continue;
+                }
+                let Some(street) = self.streets.street(road) else {
                     continue;
                 };
                 let lanes = street.car_lanes().count() as f64;
@@ -757,43 +800,88 @@ impl Traffic {
         if express { pace.max(0.85) } else { pace }
     }
 
+    /// Where RTD buses go in a box: a point, the way to the next point, and
+    /// the widest which the bus gets there on each side, since the rear cuts
+    /// in on a bend.
+    fn ways(&self, low: DVec2, high: DVec2) -> Vec<(DVec2, DVec2, f64)> {
+        const HALF: f64 = 1.45;
+        let net = &self.day.schedule.net;
+        let (a, b) = (cell(low), cell(high));
+        let mut parts: Vec<Ride> = (a.1..=b.1)
+            .flat_map(|y| (a.0..=b.0).map(move |x| (x, y)))
+            .filter_map(|c| self.flow.rides.get(&c))
+            .flatten()
+            .copied()
+            .collect();
+        parts.sort_by_key(|a| (a.0.0, a.1.to_bits()));
+        parts.dedup();
+        let mut ways = Vec::new();
+        for (shape, start, end) in parts {
+            let s = &net.shapes[shape.ix()];
+            let from = s.dist.partition_point(|d| *d < start - 15.0);
+            let to = s.dist.partition_point(|d| *d < end + 15.0);
+            let range = from.saturating_sub(1)..(to + 1).min(s.path.len());
+            let path: Vec<DVec2> = s.path[range].iter().map(|p| xy(*p)).collect();
+            for (i, w) in path.windows(2).enumerate() {
+                if !(w[0].cmpge(low).all() && w[0].cmple(high).all()) {
+                    continue;
+                }
+                let (a, b) = (i.saturating_sub(3), (i + 4).min(path.len() - 1));
+                let along: f64 = path[a..=b].windows(2).map(|w| w[0].distance(w[1])).sum();
+                let turn = (path[a + 1] - path[a]).angle_to(path[b] - path[b - 1]);
+                let bend = turn.abs() / along.max(5.0);
+                ways.push((w[0], w[1] - w[0], HALF + (22.0 * bend).min(2.0)));
+            }
+        }
+        ways
+    }
+
     /// Where cars may park along a road.  The way of a bus may touch the curb,
     /// e.g., after a ramp or before a turn.
     fn stalls(&mut self, road: Road, curb: &Line) -> Arc<[bool]> {
         if let Some(s) = self.flow.stalls.get(&road) {
             return s.clone();
         }
-        // From the middle of a car to the middle of a bus which just fits by.
-        const ROOM: f64 = 2.65;
-        let net = &self.day.schedule.net;
-        let rides: Vec<Vec<DVec2>> = self
-            .flow
-            .rides
-            .get(&road)
-            .into_iter()
-            .flatten()
-            .map(|&(shape, start, end)| {
-                let s = &net.shapes[shape.ix()];
-                let from = s.dist.partition_point(|d| *d < start - 15.0);
-                let to = s.dist.partition_point(|d| *d < end + 15.0);
-                let from = from.saturating_sub(1);
-                let to = (to + 1).min(s.path.len());
-                s.path[from..to].iter().map(|p| xy(*p)).collect()
-            })
-            .collect();
-        let near = |p: DVec2| {
-            rides.iter().flat_map(|r| r.windows(2)).any(|w| {
-                let d = w[1] - w[0];
-                let f = ((p - w[0]).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
-                (w[0] + d * f).distance_squared(p) < ROOM * ROOM
-            })
-        };
+        /// Half the width of a car, and room to pass.
+        const CAR: f64 = 1.2;
+        let (low, high) = curb.p.iter().fold((DVec2::MAX, DVec2::MIN), |b, p| {
+            (b.0.min(p.truncate() - 15.0), b.1.max(p.truncate() + 15.0))
+        });
+        let ways = self.ways(low, high);
+        let near = |p: DVec2| ways.iter().any(|w| apart(p, w) < w.2 + CAR);
         let count = ((curb.len() - 14.0) / STALL).max(0.0) as usize;
         let free: Arc<[bool]> = (0..count)
             .map(|k| (0..3).all(|n| !near(curb.at(stall(k) - 2.4 * n as f64).0.truncate())))
             .collect();
         self.flow.stalls.insert(road, free.clone());
         free
+    }
+
+    /// Meters before the end of a lane where drivers stop, so that buses can
+    /// turn into the street beside them.
+    pub(crate) fn setback(&mut self, s: &Street, lane: usize) -> f64 {
+        const CAR: f64 = 1.05;
+        const MOST: usize = 10;
+        if let Some(s) = self.flow.setbacks.get(&(s.road, lane as u8)) {
+            return *s;
+        }
+        let line = &s.lanes[lane].line;
+        let end = line.at(line.len()).0.truncate();
+        let ways = self.ways(end - 25.0, end + 25.0);
+        let free = |back: usize| {
+            (0..4).all(|n| {
+                let at = line.len() - 0.3 - back as f64 - 1.5 * n as f64;
+                let (p, t) = line.at(at.max(0.0));
+                // Buses in the lane itself are in the queue.
+                let crosses = |w: &&(DVec2, DVec2, f64)| w.1.normalize_or_zero().dot(t) < 0.8;
+                ways.iter()
+                    .filter(crosses)
+                    .all(|w| apart(p.truncate(), w) > w.2 + CAR)
+            })
+        };
+        let back = (0..=MOST).find(|&k| free(k)).unwrap_or(0) as f64;
+        self.flow.setbacks.insert((s.road, lane as u8), back);
+        back
     }
 
     /// Fills curbs near the player with parked cars, and now and then stops a

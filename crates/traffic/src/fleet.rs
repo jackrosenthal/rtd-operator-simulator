@@ -1041,10 +1041,14 @@ impl Traffic {
             return false;
         };
         let to = v.front().truncate() - (front.center + front.axis * front.half.x);
-        self.player_waits > 25.0
-            && front.axis.dot(v.heading()) > 0.8
+        let ahead = front.axis.dot(v.heading()) > 0.8
             && to.perp_dot(front.axis).abs() < 3.0
-            && (0.0..v.length() + 25.0).contains(&to.dot(front.axis))
+            && (0.0..v.length() + 25.0).contains(&to.dot(front.axis));
+        // On a bend, only the way ahead tells.
+        let leads = self
+            .lead()
+            .is_some_and(|l| l.vehicle == Some(v.id) && l.distance < 25.0);
+        self.player_waits > 25.0 && (ahead || leads)
     }
 
     fn duty(&mut self, i: usize) -> (Goal, Option<Change>) {

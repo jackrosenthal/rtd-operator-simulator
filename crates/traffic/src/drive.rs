@@ -372,6 +372,15 @@ fn time_over(d: f64, v: f64, accel: f64, top: f64) -> f64 {
     }
 }
 
+/// Seconds until someone else has covered `past` meters.
+fn time_out(c: &Claim, past: f64) -> f64 {
+    match c.owner {
+        // Only the player knows whether the bus speeds up.
+        Owner::Player => past / c.speed.max(0.5),
+        _ => time_over(past, c.speed, c.accel.min(1.5), 9.0),
+    }
+}
+
 /// Whether a vehicle may cross everyone else's way through an intersection.
 /// `me` is the vehicle's own claim.
 pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
@@ -422,7 +431,7 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
                 return true;
             }
             // Someone already crossing goes first.
-            return time_over(past, c.speed, 1.5, 9.0) + 0.3 < begin;
+            return time_out(c, past) + 0.3 < begin;
         }
         // Someone at the end of a queue lets others through in front.
         if c.queued && !c.responding {
@@ -454,10 +463,12 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
             return true;
         }
         let end = time_over(me.ahead + zone.end + me.length, me.speed, me.accel, top);
+        // The player's bus is long, and may not slow down for others.
+        let end = end + if c.owner == Owner::Player { 1.5 } else { 0.0 };
         let arrive = time_over(to_zone, c.speed, c.accel.min(1.5), c.speed.max(8.0));
         if joins {
             // Leave room to speed up in front of them.
-            return arrive > end + margin * 0.6 || time_over(past, c.speed, 1.5, 9.0) + 0.5 < begin;
+            return arrive > end + margin * 0.6 || time_out(c, past) + 0.5 < begin;
         }
         arrive > end + margin * 0.4
     })
@@ -518,10 +529,22 @@ pub fn decide(
         // Inside: a waiting left turn finishes once the way is clear.
         if me.rank == Rank::Left
             && let Some(point) = waiting_point(gate, me)
-            && me.ahead + point > -0.5
+            && me.ahead + point > if me.speed < 1.0 { -4.0 } else { -2.0 }
             && !clear(&gate.hub, me, others, temper.margin * 0.7)
         {
             return hold(me.ahead + point);
+        }
+        // Whoever stands just past the line when the light turns red waits for
+        // a gap.
+        let red = matches!(aspect, Some((Aspect::Red, _)));
+        if red && me.speed < 0.5 && me.ahead > -4.0 {
+            let last = Claim {
+                rank: Rank::Minor,
+                ..me.clone()
+            };
+            if !clear(&gate.hub, &last, others, temper.margin) {
+                return hold(0.0);
+            }
         }
         return Decision::Go;
     }
@@ -557,6 +580,10 @@ pub fn decide(
                 Some(p) if !queued && a.go() => hold(me.ahead + p),
                 _ => hold(line),
             };
+        }
+        // Behind a flashing red light, everyone else goes first.
+        if me.rank == Rank::Minor && !clear(&gate.hub, me, others, temper.margin) {
+            return hold(line);
         }
         // Even on green, let someone finish who is still inside.
         if me.ahead < 30.0 && !vacated(&gate.hub, me, others) {
@@ -618,7 +645,7 @@ pub fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
         let past = c.ahead + their.end + if joins { 0.0 } else { c.length };
         past < 0.0
             || (joins || c.speed > 0.5)
-                && time_over(past, c.speed, 1.5, 9.0)
+                && time_out(c, past)
                     < time_over(me.ahead + zone.start, me.speed, me.accel, 14.0) + 0.5
     })
 }
@@ -658,7 +685,7 @@ pub fn waiting_point(gate: &Gate, me: &Claim) -> Option<f64> {
         })
         .map(|z| z.start)
         .fold(f64::INFINITY, f64::min);
-    (first.is_finite() && first > 5.0).then_some(first - 1.2)
+    (first.is_finite() && first > 5.0).then_some(first - 2.0)
 }
 
 pub type Claims = rustc_hash::FxHashMap<JunctionIx, Vec<Claim>>;

@@ -257,6 +257,8 @@ pub(crate) struct Driver {
     pub still: f64,
     /// When the vehicle stopped at an intersection's line.
     pub waiting: Option<(JunctionIx, f64)>,
+    /// Meters before that line where the driver stops.
+    pub setback: f64,
     pub role: Role,
     /// Fades out, and then goes.
     pub leaving: bool,
@@ -318,6 +320,7 @@ impl Driver {
             rng,
             still: 0.0,
             waiting: None,
+            setback: 0.0,
             role,
             leaving: false,
             signal: Turning::Straight,
@@ -927,10 +930,21 @@ impl Traffic {
             v.clear();
         }
         for i in 0..self.vehicles.len() {
-            let d = &mut self.drivers[i];
+            let d = &self.drivers[i];
             if matches!(d.role, Role::Train(_) | Role::Idle { .. }) {
                 continue;
             }
+            let mut near = d.course.lane(d.x).map(|l| (l.0.clone(), l.1));
+            if let (Role::Bus(_), Some(g)) = (&d.role, &d.gate)
+                && let Some(cut) = g.arm.and_then(|a| g.hub.arms[a as usize].entry)
+            {
+                let street = self.streets.street(cut.road);
+                near = street.map(|s| (s.clone(), s.lanes.len() - 1));
+            }
+            let near = near.filter(|n| matches!(n.0.next, Next::Hub(..)));
+            let back = near.map_or(0.0, |(s, lane)| self.setback(&s, lane));
+            self.drivers[i].setback = back;
+            let d = &mut self.drivers[i];
             let length = self.vehicles[i].length();
             // Until the rear is out, too.
             let from = d.x - length;
@@ -1324,8 +1338,10 @@ impl Traffic {
                 }
             }
         }
-        // Whoever looks away does not see the brake lights ahead.
-        if self.time < d.glance && matches!(cause, Cause::Behind(_)) {
+        // Whoever looks away does not see the brake lights ahead, except those
+        // of the player, who could not have helped the crash.
+        let ahead = matches!(cause, Cause::Behind(o) if o != Owner::Player);
+        if self.time < d.glance && ahead {
             accel = accel.max(0.0);
         }
         if let Some(Way { stop, .. }) = yields {
@@ -1339,6 +1355,21 @@ impl Traffic {
             if slow < accel {
                 accel = slow;
                 cause = Cause::Courtesy;
+            }
+        }
+        // Fall back behind a player who drives off while being passed.
+        if d.passing.is_some()
+            && let Some(p) = self.player.as_ref().filter(|p| p.speed > 0.5)
+        {
+            let (front, axis) = (v.front().truncate(), v.heading());
+            let r = p.position.truncate() - front;
+            let beside = r.dot(axis) > -2.0
+                && r.dot(axis) < p.length() + 4.0
+                && axis.perp_dot(r).abs() < 6.0
+                && axis.dot(p.velocity) > 0.7 * p.speed;
+            if beside && accel > -3.0 {
+                accel = -3.0;
+                cause = Cause::Behind(Owner::Player);
             }
         }
         // Let a bus back in.
@@ -1371,8 +1402,14 @@ impl Traffic {
                 let mut decision = decide(g, me, claims, self.aspect(g), &eager, self.time);
                 // Whoever is stuck inside, or on the tracks when a train
                 // comes, gets out as soon as there is room.
-                if self.time < d.pushes || self.rail.endangers(v) {
+                let cut = |c: &Claim| {
+                    c.owner == Owner::Player && !clear(&g.hub, me, std::slice::from_ref(c), 1.0)
+                };
+                let cuts = claims.iter().any(cut);
+                if self.time < d.pushes && !cuts || self.rail.endangers(v) {
                     decision = Decision::Go;
+                } else if cuts && me.ahead < 0.0 && speed < 1.0 {
+                    decision = Decision::Stop(0.0);
                 }
                 let shown = self.aspect(g).map(|a| a.0);
                 if rush && me.ahead > 0.0 {
@@ -1435,11 +1472,12 @@ impl Traffic {
                 let mut held = Cause::Junction(g.hub.ix, me.rank);
                 let mut target = match decision {
                     Decision::Go => None,
-                    Decision::Stop(d) => Some(d),
+                    Decision::Stop(s) if s <= me.ahead => Some((s - d.setback).max(0.0)),
+                    Decision::Stop(s) => Some(s),
                 };
                 // Keep the intersection clear when traffic stands beyond.
                 let wait = if me.ahead > 0.3 {
-                    Some(me.ahead - 0.3)
+                    Some((me.ahead - 0.3 - d.setback).max(0.01))
                 } else {
                     waiting_point(g, me)
                         .filter(|_| me.rank == Rank::Left)
@@ -1971,6 +2009,7 @@ impl Traffic {
                 roll: d.rng.random(),
                 bus: matches!(d.role, Role::Bus(_)),
                 crowds: &self.flow.crowds,
+                shut: &self.flow.shut,
             };
             match d.course.extend(&mut self.streets, &choice) {
                 Extension::Added => {}
@@ -2422,7 +2461,11 @@ impl Vehicle {
                 if d.waiting.is_some_and(|w| w.0 != g.hub.ix) {
                     d.waiting = None;
                 }
-                if d.waiting.is_none() && ahead > -0.5 && ahead < 3.5 && self.speed < 0.3 {
+                if d.waiting.is_none()
+                    && ahead > -0.5
+                    && ahead < 3.5 + d.setback
+                    && self.speed < 0.3
+                {
                     d.waiting = Some((g.hub.ix, time));
                 }
                 let soon = ahead < 15.0 + self.speed * 3.5;
