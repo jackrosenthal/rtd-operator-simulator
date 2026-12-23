@@ -46,6 +46,8 @@ pub struct Pilot {
 pub struct Goal {
     /// Distance along the course where the front must stop.
     pub stop_at: Option<f64>,
+    /// Keeps up the speed, to clear an intersection on yellow.
+    pub clear: bool,
     /// Speed of slower traffic ahead and the gap to it.
     pub lead: Option<(f64, f64)>,
     /// Seconds to keep behind slower traffic at speed.
@@ -137,6 +139,9 @@ impl Pilot {
         let mut target = cruise.min((cruise * goal.pace.unwrap_or(1.0)).max(DAWDLE));
         if let Some(limit) = goal.limit {
             target = target.min(limit);
+        }
+        if goal.clear {
+            target = target.max(speed);
         }
         if let Some(mark) = goal.stop_at {
             // The foot takes time to go from the throttle to the brake.

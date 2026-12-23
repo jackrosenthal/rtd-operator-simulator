@@ -40,6 +40,8 @@ const SETTLE: f64 = 40.0;
 const GAP: f64 = 5.5;
 /// Drivers let a bus go after this long.
 const YIELD: f64 = 60.0;
+/// Seconds of yellow left to somebody who has just seen the light change.
+const YELLOW: f64 = 2.4;
 /// Seconds behind a standing vehicle before going around.
 const QUEUE: f64 = 12.0;
 /// Buses also serve a stop from behind another bus, this far short of the sign.
@@ -210,7 +212,8 @@ impl Autopilot {
             _ => {}
         }
         let secured = self.reported && sim.speed().abs() < 0.05;
-        if self.parked(sim) || sim.porter.busy() || secured {
+        let ramp = self.needs_ramp && matches!(self.task, Task::Serve { .. });
+        if self.parked(sim) || sim.porter.busy() || secured || ramp {
             sim.controls.parking_brake = true;
         }
     }
@@ -835,11 +838,16 @@ impl Autopilot {
         let stop = match light.aspect {
             // A bus too close to stop on yellow clears the intersection.
             Aspect::Red => speed * speed / (2.0 * 3.5) < left + 1.0,
-            Aspect::Yellow | Aspect::YellowArrow => speed * speed / (2.0 * 1.8) < left,
+            Aspect::Yellow | Aspect::YellowArrow => {
+                let need = speed * speed / (2.0 * left.max(0.1));
+                let late = left > speed * YELLOW;
+                need < if late { 2.6 } else { 1.8 }
+            }
             Aspect::FlashingRed => speed > 0.2 || comes(false),
             _ => full || left < 25.0 && must_yield && comes(true),
         };
         if !stop {
+            self.goal.clear = matches!(light.aspect, Aspect::Yellow | Aspect::YellowArrow);
             return;
         }
         if speed < 0.2 && light.aspect != Aspect::Red {

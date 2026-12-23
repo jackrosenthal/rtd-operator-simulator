@@ -876,7 +876,9 @@ impl Sim {
                     .filter(|v| v.front().truncate().distance(hit.point) < v.length() + 1.0)
                     .map(|v| (v.id.0, v.speed, v.activity, street.traffic.explain(v.id)))
                     .collect::<Vec<_>>();
-                tracing::debug!(?hit, ?near, "contact");
+                let at = hit.point.extend(bus.state().position.z) - bus.state().position;
+                let at = bus.state().orientation.inverse() * at;
+                tracing::debug!(?hit, ?at, ?near, "contact");
             }
             // Whoever is pushed into the next vehicle could not help it.
             let pushed = self.time < self.jolted + JOLT;
@@ -1402,7 +1404,9 @@ impl Sim {
                     scene.obstructed = street.stop_taken(course, self.dist, stop.dist);
                 }
                 for r in self.riders.waiting(s.stop) {
-                    if r.journey.vehicle != Some(PLAYER) || r.arriving() {
+                    // Whoever waits for another route waves the bus on.
+                    let ours = r.journey.route == t.trip.route;
+                    if r.journey.vehicle != Some(PLAYER) || r.arriving() || !ours {
                         continue;
                     }
                     scene.waiting += 1;
