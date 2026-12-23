@@ -267,7 +267,7 @@ impl Flow {
             e.class <= RoadClass::Trunk || self.segments[b.1 as usize].daily < 75_000.0
         });
         let central = crate::signals::downtown(p);
-        let load = match best {
+        let mut load = match best {
             Some((_, i)) => {
                 let s = &self.segments[i as usize];
                 Load {
@@ -290,8 +290,37 @@ impl Flow {
                 split: 0.55,
             },
         };
+        // Assumed: tolls keep express lanes at a fifth of a freeway's traffic.
+        const TOLLED: f64 = 0.2;
+        if e.class == RoadClass::Motorway && !e.link {
+            if s.lanes.iter().all(|l| l.kind == LaneKind::Express) {
+                load.daily *= TOLLED;
+            } else if self.has_express(s, graph, p, t) {
+                load.daily *= 1.0 - TOLLED;
+            }
+        }
         self.loads.insert(s.road, load);
         load
+    }
+
+    /// Whether express lanes run on a separate roadway beside a freeway.
+    fn has_express(&self, s: &Street, graph: &RoadGraph, p: DVec2, t: DVec2) -> bool {
+        let c = cell(p);
+        let near = (c.0 - 1..=c.0 + 1).flat_map(|x| (c.1 - 1..=c.1 + 1).map(move |y| (x, y)));
+        near.filter_map(|k| self.edges.get(&k)).flatten().any(|&o| {
+            let e = &graph.edges[o.ix()];
+            let mut lanes = e.lanes.iter().filter(|l| travel(l.kind));
+            o != s.road.edge()
+                && e.class == RoadClass::Motorway
+                && !e.link
+                && lanes.all(|l| l.kind == LaneKind::Express)
+                && e.points.windows(2).any(|w| {
+                    let (a, b) = (xy(w[0]), xy(w[1]));
+                    let along = (b - a).normalize_or_zero().dot(t);
+                    let same = along > 0.9 || reversible(e) && along < -0.9;
+                    same && crate::geom::apart(p, (a, b)) < 30.0
+                })
+        })
     }
 
     /// Fraction of the speed limit which traffic reaches on a road.

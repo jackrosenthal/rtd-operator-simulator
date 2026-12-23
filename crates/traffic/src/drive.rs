@@ -596,6 +596,8 @@ pub fn decide(
     }
     match gate.control {
         Control::AllWayStop | Control::MinorStop if !stopped => hold(line),
+        // Freeway traffic follows whoever joins, and never stops at a line.
+        _ if gate.hub.merge => Decision::Go,
         _ if me.rank >= Rank::Major => {
             if me.ahead < 25.0 && !vacated(&gate.hub, me, others) {
                 hold(line)
@@ -603,7 +605,6 @@ pub fn decide(
                 Decision::Go
             }
         }
-        _ if gate.hub.merge => Decision::Go,
         _ => {
             if me.ahead < 35.0 && !clear(&gate.hub, me, others, temper.margin) {
                 hold(line)
