@@ -45,8 +45,8 @@ kind = "swing-in"
 mobility_aid = "ramp"
 
 [[doors]]
-offset = 4.25
-width = 1.0
+offset = 5.24
+width = 0.98
 right_side = true
 kind = "swing-out"
 

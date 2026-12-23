@@ -20,6 +20,8 @@ use crate::region::Region;
 const WALL: f32 = 1.225;
 const SPLIT: f32 = 1.44;
 const DECK: f32 = 0.80;
+/// Step under the curb-side bench of the 29-foot buses.
+const PLATFORM: f32 = FLOOR + 0.10;
 const CEILING: Ceiling = Ceiling {
     x: [0.0; 2],
     wall: glam::Vec2::new(1.205, 2.515),
@@ -60,26 +62,17 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
     let reg = SeatKind::Regular;
     if p.short {
         // Street side: two benches of three fold for both wheelchairs.
-        st.bench(1.90, 3, 1.0, FLOOR, WALL, style, SeatKind::Flip(0));
-        st.bench(3.34, 3, 1.0, FLOOR, WALL, style, SeatKind::Flip(1));
-        securements = vec![(2.55, 1.0), (3.98, 1.0)];
-        st.bench(1.70, 1, -1.0, FLOOR + 0.12, WALL, style, SeatKind::Priority);
-        st.bench(2.30, 3, -1.0, FLOOR, WALL, style, SeatKind::Priority);
+        st.bench(2.98, 3, 1.0, FLOOR, WALL, style, SeatKind::Flip(0));
+        st.bench(4.40, 3, 1.0, FLOOR, WALL, style, SeatKind::Flip(1));
+        securements = vec![(3.67, 1.0), (5.05, 1.0)];
+        st.bench(2.94, 4, -1.0, PLATFORM, WALL, style, SeatKind::Priority);
         for side in [-1.0, 1.0] {
             for k in 0..2 {
-                st.pair(
-                    deck + 0.62 + 0.74 * k as f32,
-                    side,
-                    DECK,
-                    WALL,
-                    style,
-                    reg,
-                    false,
-                );
+                let s = deck + 0.52 + 0.71 * k as f32;
+                st.pair(s, side, DECK, WALL, style, reg, false);
             }
+            st.bench(deck + 1.58, 1, side, DECK, WALL, style, reg);
         }
-        st.bench(deck + 1.75, 1, 1.0, DECK, WALL, style, reg);
-        st.bench(deck + 1.75, 2, -1.0, DECK, WALL, style, reg);
         st.rear_row(rear - 0.32, 5, DECK + 0.15, WALL, style);
     } else {
         st.bench(3.05, 3, -1.0, FLOOR, WALL, style, SeatKind::Flip(0));
@@ -111,7 +104,7 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
     Room {
         deck,
         rear,
-        wheels: [door[0][1] + 0.05, if p.short { 1.86 } else { 2.93 }],
+        wheels: [door[0][1] + 0.05, 2.93],
         door,
         style,
         seating: st,
@@ -280,34 +273,25 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     // Wheel housings.
     let [w0, w1] = r.wheels;
     if p.short {
-        wheel_box(b, 1.0, [1.62, 1.88], [FLOOR, 1.05], WALL, 0.62, 0x5b6064);
-        wheel_box(
-            b,
-            -1.0,
-            [w0, 2.28],
-            [FLOOR, FLOOR + 0.12],
-            WALL,
-            0.62,
-            0x6b7073,
-        );
-    } else {
-        wheel_box(b, 1.0, [1.88, w1], [FLOOR, 1.10], WALL, 0.64, 0x2a2b2e);
-        wheel_box(b, -1.0, [w0, w1], [FLOOR, 1.10], WALL, 0.64, 0x2a2b2e);
-        if near {
-            for side in [-1.0f32, 1.0] {
-                let y = side * (WALL - 0.60);
-                let a = if side < 0.0 { w0 + 0.12 } else { 2.0 };
-                pole(
-                    b,
-                    &[
-                        v3(-a, y, 1.08),
-                        v3(-a, y, 1.22),
-                        v3(-w1 + 0.12, y, 1.22),
-                        v3(-w1 + 0.12, y, 1.08),
-                    ],
-                    0.06,
-                );
-            }
+        let end = r.door[1][0] - 0.03;
+        wheel_box(b, -1.0, [w1, end], [FLOOR, PLATFORM], WALL, 0.60, 0x6b7073);
+    }
+    wheel_box(b, 1.0, [1.88, w1], [FLOOR, 1.10], WALL, 0.64, 0x2a2b2e);
+    wheel_box(b, -1.0, [w0, w1], [FLOOR, 1.10], WALL, 0.64, 0x2a2b2e);
+    if near {
+        for side in [-1.0f32, 1.0] {
+            let y = side * (WALL - 0.60);
+            let a = if side < 0.0 { w0 + 0.12 } else { 2.0 };
+            pole(
+                b,
+                &[
+                    v3(-a, y, 1.08),
+                    v3(-a, y, 1.22),
+                    v3(-w1 + 0.12, y, 1.22),
+                    v3(-w1 + 0.12, y, 1.08),
+                ],
+                0.06,
+            );
         }
     }
     // Wheelchair floor areas, barriers, and signs.
@@ -368,7 +352,7 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         return;
     }
     let rail_end = r.deck + if p.short { 1.6 } else { 2.9 };
-    let first = if p.short { 1.9 } else { 2.75 };
+    let first = 2.75;
     for side in [-1.0f32, 1.0] {
         overhead_rail(b, [-first, -r.deck + 0.12], side * 0.46, 2.28, 2.74);
         overhead_rail(b, [-r.deck - 0.35, -rail_end], side * 0.46, 2.34, 2.74);
@@ -395,10 +379,8 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
                 v2(0.036, 0.56),
             );
         }
-        if !p.short {
-            let y = side * (WALL - 0.66);
-            pole(b, &[v3(-w1 - 0.02, y, FLOOR), v3(-w1 - 0.02, y, 2.72)], 0.0);
-        }
+        let y = side * (WALL - 0.66);
+        pole(b, &[v3(-w1 - 0.02, y, FLOOR), v3(-w1 - 0.02, y, 2.72)], 0.0);
     }
     // Panels in front of and behind the rear door.
     let [d0, d1] = r.door[1];

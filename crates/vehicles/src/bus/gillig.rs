@@ -85,17 +85,17 @@ fn plan(spec: &VehicleSpec) -> Plan {
     let (right, left) = if short {
         (
             vec![
-                win(d1 + 0.12, d1 + 1.40),
-                win(d1 + 1.49, r0 - 0.08),
-                win(r1 + 0.09, r1 + 1.27),
-                win(r1 + 1.37, r1 + 2.50),
+                win(d1 + 0.12, 3.10),
+                win(3.19, r0 - 0.09),
+                win(r1 + 0.08, 7.12),
+                win(7.21, tail),
             ],
             vec![
-                win(1.86, 2.36),
-                win(2.46, 3.66),
-                win(3.76, 4.96),
-                win(5.06, 6.36),
-                win(6.46, 7.92),
+                win(2.51, 3.08),
+                win(3.18, 4.37),
+                win(4.46, 5.66),
+                win(5.75, 6.95),
+                win(7.04, 8.30),
             ],
         )
     } else {
@@ -390,7 +390,12 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
         round(b, &right, v2(2.98, 1.02), 0.032);
         round(b, &right, v2(3.42, 0.47), 0.05);
         // Camera domes under the roof edge.
-        for (p, s) in [(&right, 0.95), (&left, 0.72), (&left, l - 1.6)] {
+        let short = p.short;
+        for (p, s) in [(&right, 1.36), (&left, l - 1.60)] {
+            // The short bus's telephone number runs over the second place.
+            if short && s > 2.0 {
+                continue;
+            }
             let c = p.above(v2(s, 2.665), 0.0);
             let n = p.normal(v2(s, 2.665));
             b.set(Mat::Satin, 0xd8d8d4);
@@ -745,7 +750,16 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
             marker(
                 b,
                 &shell.side_patch(right),
-                v2(l - 0.62, 2.665),
+                // Beside the fleet number, which sits nearer the end on the
+                // curb side.
+                v2(
+                    l - match (right, p.short) {
+                        (false, _) => 0.32,
+                        (true, true) => 0.59,
+                        (true, false) => 0.97,
+                    },
+                    2.665,
+                ),
                 v2(0.12, 0.045),
                 Mat::LampRed,
                 RED,

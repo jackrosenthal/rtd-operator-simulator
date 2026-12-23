@@ -58,7 +58,7 @@ pub enum Mat {
 pub const COUNT: usize = Mat::Slot as usize + 1;
 
 /// Sides of the repeating textures, in meters.
-const FABRIC: f32 = 0.42;
+const FABRIC: f32 = 0.52;
 const FLOOR: f32 = 0.6;
 
 pub const IMAGE_FABRIC: usize = 0;
@@ -268,6 +268,14 @@ impl Noise {
     }
 }
 
+/// Blends two sRGB colors.
+fn mix(colors: [u32; 2], t: f32) -> u32 {
+    [16, 8, 0].iter().fold(0, |out, &k| {
+        let [a, b] = colors.map(|c| (c >> k & 0xff) as f32);
+        out | ((a + (b - a) * t) as u32) << k
+    })
+}
+
 /// RTD's moquette: black, with blue, green, and purple flecks, and triangles
 /// that fade between yellow, orange, and red.
 pub fn fabric() -> Image {
@@ -275,51 +283,63 @@ pub fn fabric() -> Image {
     let mut a = Atlas::new(N as u32 + 4, 0xff17171c);
     let mut rng = Noise::new(7);
     a.draw(Vec2::ONE, N as f32, |art| {
-        let mut shape = |c: Vec2, turn: f32, size: Vec2, color: u32| {
-            let r = Vec2::from_angle(turn);
-            let tri = [
-                Vec2::new(-size.x, -size.y),
-                Vec2::new(size.x, -size.y),
-                Vec2::new(size.x, size.y),
-            ];
-            for ox in [-1.0, 0.0, 1.0] {
-                for oy in [-1.0, 0.0, 1.0] {
-                    let p = tri.map(|t| c + r.rotate(t) + Vec2::new(ox, oy));
-                    art.polygon(&p, color);
+        // Tapering strip from `at` along `run`, with the ends' widths as
+        // offsets across, repeated at the tile's edges.
+        let mut strip = |at: Vec2, run: Vec2, across: [Vec2; 2], colors: [u32; 2]| {
+            let steps = if colors[0] == colors[1] { 1 } else { 9 };
+            for k in 0..steps {
+                let (t0, t1) = (k as f32 / steps as f32, (k + 1) as f32 / steps as f32);
+                let color = mix(colors, (t0 + t1) * 0.5);
+                let near = across[0].lerp(across[1], t0);
+                let far = across[0].lerp(across[1], t1);
+                for ox in [-1.0, 0.0, 1.0] {
+                    for oy in [-1.0, 0.0, 1.0] {
+                        let c = at + Vec2::new(ox, oy);
+                        let p = [
+                            c + run * t0,
+                            c + run * t1,
+                            c + run * t1 + far,
+                            c + run * t0 + near,
+                        ];
+                        art.polygon(&p, color);
+                    }
                 }
             }
         };
-        // Dark ground of overlapping blue, green, purple, and black wedges.
-        for i in 0..150 {
-            let c = Vec2::new(rng.unit(), rng.unit());
-            let turn = (rng.unit() * 8.0).floor() * std::f32::consts::FRAC_PI_4;
+        // Dark ground of long blue, green, purple, and black bands.
+        for _ in 0..120 {
+            let at = Vec2::new(rng.unit(), rng.unit());
+            let turn = rng.pick(&[1.0f32, 1.25, 1.9, 2.2]);
+            let run = Vec2::from_angle(turn) * (0.18 + 0.22 * rng.unit());
+            let across = Vec2::new(0.05 + 0.06 * rng.unit(), 0.0);
             let color = rng.pick(&[
-                0x2a3558, 0x1f2f4e, 0x233f3c, 0x3a2a4e, 0x141418, 0x101014, 0x18181d, 0x4b2b50,
-                0x24485a,
+                0x23305a, 0x1c2a4c, 0x1d3f3a, 0x36234c, 0x141418, 0x101014, 0x16161b, 0x451f40,
+                0x1f3f56, 0x4a1c26,
             ]);
-            let s = 0.05 + 0.06 * rng.unit();
-            shape(c, turn, Vec2::new(s * 1.5, s), color);
-            if i % 3 == 0 {
-                shape(c, turn, Vec2::new(s, s * 0.7), 0x131317);
-            }
+            strip(at, run, [across, across], [color; 2]);
         }
-        // Bright wedges on a jittered grid, so that none crowd together.
-        for gy in 0..4 {
-            for gx in 0..4 {
-                let jitter = Vec2::new(rng.unit(), rng.unit()) * 0.09;
-                let shift = if gy % 2 == 0 { 0.0 } else { 0.125 };
-                let c = Vec2::new(gx as f32 * 0.25 + shift, gy as f32 * 0.25) + jitter;
-                let turn = rng.pick(&[0.25, 1.25, 0.75, 1.75]) * std::f32::consts::PI;
-                let s = 0.055 + 0.025 * rng.unit();
-                let ramp: &[u32] = rng.pick(&[
-                    &[0xd9462c, 0xe0582c, 0xe7722e, 0xf0963a, 0xf6b84f][..],
-                    &[0xb52a35, 0xcf3630, 0xdf4d2c, 0xe86a2c][..],
-                    &[0xe58b32, 0xf0a840, 0xf4c25c][..],
-                ]);
-                let n = ramp.len();
-                for (k, &color) in ramp.iter().enumerate() {
-                    let t = 1.0 - k as f32 / n as f32;
-                    shape(c, turn, Vec2::new(s * 1.35 * t, s * 0.8 * t), color);
+        const YELLOW: u32 = 0xf8bd4e;
+        const ORANGE: u32 = 0xe8752c;
+        const SCARLET: u32 = 0xc92a2c;
+        for gy in 0..5 {
+            for gx in 0..5 {
+                let jitter = Vec2::new(rng.unit(), rng.unit()) * 0.08;
+                let shift = if gy % 2 == 0 { 0.0 } else { 0.1 };
+                let at = Vec2::new(gx as f32 * 0.2 + shift, gy as f32 * 0.2) + jitter;
+                let up = if rng.unit() < 0.5 { 1.0 } else { -1.0 };
+                if (gx + 2 * gy) % 5 < 2 {
+                    // Long slanted bar.
+                    let run = Vec2::from_angle(if up > 0.0 { 1.15 } else { 2.15 }) * 0.25;
+                    let across = Vec2::new(0.085, 0.02 * up);
+                    strip(at, run, [across; 2], [0xf0923a, SCARLET]);
+                } else {
+                    // A black tile between two triangles.
+                    let run = Vec2::new(0.02, 0.115 * up);
+                    let across = Vec2::new(0.105, 0.035);
+                    strip(at - run * 0.8, run, [across * 1.1; 2], [0x0d0d10; 2]);
+                    strip(at, run, [across, Vec2::ZERO], [YELLOW, ORANGE]);
+                    let c = at - run * 0.85 - across * 0.45;
+                    strip(c, -run * 0.8, [across * 0.75, Vec2::ZERO], [ORANGE, YELLOW]);
                 }
             }
         }
