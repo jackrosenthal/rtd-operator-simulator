@@ -666,9 +666,16 @@ fn front(b: &mut Builder, h: &Hull) {
         frame: 0.05,
         ..window([-0.275, 0.275], [2.17, 3.10])
     };
-    b.set(Mat::Steel, 0xbab7b0);
+    // Bare steel, with the livery's logo behind the chains.
+    let skin = Charted {
+        patch: door,
+        chart: Chart::Front,
+        origin: Vec2::ZERO,
+        along: 1.0,
+    };
+    b.set(Mat::Paint, 0xffffff);
     b.sheet(
-        &door,
+        &skin,
         &Region::rect(v2(-r, z0), v2(r, z1)).minus(&pane.opening(b.segs(6, 1))),
         0.0,
         rim(0.0, 0.0),
@@ -1185,8 +1192,8 @@ fn wipers(m: &mut VehicleModel, end: End, h: &Hull) {
     let mask = h.mask();
     // Both hang from above their windows; the engineer's comes first.
     for (name, y, sweep) in [
-        ("right", -0.92f32, [2.66, 3.62]),
-        ("left", 0.92, [3.62, 2.66]),
+        ("right", -0.92f32, [4.27, 5.15]),
+        ("left", 0.92, [5.15, 4.27]),
     ] {
         let at = v2(y, GLASS[1].y + 0.055);
         let n = mask.normal(v2(y, 2.6));

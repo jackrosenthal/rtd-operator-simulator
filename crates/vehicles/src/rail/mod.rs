@@ -15,6 +15,7 @@ mod coupler;
 pub mod emu;
 mod emu_cab;
 mod emu_cabin;
+mod fuse;
 pub mod hull;
 pub mod lrv;
 mod lrv_cab;
@@ -36,10 +37,12 @@ use crate::palette::Mat;
 /// Builds one car.  `number` is painted nowhere, but selects the seats and
 /// equipment of the car's order, and whether a commuter car has a pantograph.
 pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
-    match spec.class {
+    let mut m = match spec.class {
         VehicleClass::CommuterRail => emu::build(spec, number, detail),
         _ => lrv::build(spec, number, detail),
-    }
+    };
+    fuse::fuse(&mut m);
+    m
 }
 
 /// Lowers the detail of the near level for parts which are small, or show
@@ -48,6 +51,14 @@ fn plain(b: &mut Builder) {
     if b.detail < 0.6 {
         b.detail = b.detail.min(0.34);
     }
+}
+
+/// Draws a floor.  Floors face the sky, but see little more than walls.
+fn floor(b: &mut Builder, color: u32, f: impl FnOnce(&mut Builder)) {
+    let sky = std::mem::replace(&mut b.sky, 34);
+    b.set(Mat::Floor, color);
+    f(b);
+    b.sky = sky;
 }
 
 /// Part of a car around one cab, in coordinates that run back from the cab.

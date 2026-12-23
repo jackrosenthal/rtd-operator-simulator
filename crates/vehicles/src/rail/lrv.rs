@@ -197,7 +197,7 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
             exterior(b, shell, kind)
         });
         front(&mut m, whole, shell, kind);
-        doors(&mut m, whole, shell, spec);
+        doors(&mut m, whole, shell, spec, kind);
         coupler::light(&mut m, whole, v3(-1.75, 0.0, 0.605));
         mirrors(&mut m, end, shell, kind);
         wipers(&mut m, whole);
@@ -614,10 +614,16 @@ fn roof(b: &mut Builder, h: &Hull) {
 fn underframe(b: &mut Builder) {
     b.set(Mat::Matte, 0x151413);
     // Floor pan above the trucks, and boxes between them.
-    b.block(v3(-12.1, -1.29, 0.78), v3(-1.62, 1.29, 0.93), 0.0);
+    let mut from = 1.62;
+    for [a, c] in DOORS.into_iter().chain([[12.1; 2]]) {
+        b.block(v3(-a - 0.1, -1.29, 0.78), v3(-from, 1.29, 0.93), 0.0);
+        from = c - 0.1;
+    }
     b.block(v3(-8.38, -1.27, 0.44), v3(-6.25, 1.27, 0.80), 0.0);
     for [a, c] in DOORS {
-        b.block(v3(-c, -1.29, 0.27), v3(-a, 1.29, 0.36), 0.0);
+        // The step wells leave only the aisle.
+        b.block(v3(-c, -0.48, 0.78), v3(-a, 0.48, 0.93), 0.0);
+        b.block(v3(-c, -1.29, 0.27), v3(-a, 1.29, 0.32), 0.0);
     }
 }
 
@@ -850,7 +856,7 @@ fn front(m: &mut VehicleModel, end: End, shell: &Shell, kind: Type) {
     );
 }
 
-fn doors(m: &mut VehicleModel, end: End, shell: &Shell, spec: &VehicleSpec) {
+fn doors(m: &mut VehicleModel, end: End, shell: &Shell, spec: &VehicleSpec, kind: Type) {
     let h = &shell.hull;
     let height = DOOR_Z[1] - DOOR_Z[0];
     for (k, [s0, s1]) in DOORS.into_iter().enumerate() {
@@ -875,6 +881,12 @@ fn doors(m: &mut VehicleModel, end: End, shell: &Shell, spec: &VehicleSpec) {
                     Some(end.root),
                     shift(-hinge, y - y.signum() * 0.022, DOOR_Z[0]) * turn_z(turn),
                 );
+                let chart = if right { Chart::Right } else { Chart::Left };
+                let at = h.livery(chart, v2(hinge, DOOR_Z[0]));
+                if kind == Type::Sd100 {
+                    fold_leaf(m, end, node, index, width, height, along, at);
+                    continue;
+                }
                 let key = |at: f32, x: f32, out: f32| Key {
                     at,
                     shift: v3(x * along, -out, 0.0),
@@ -889,14 +901,123 @@ fn doors(m: &mut VehicleModel, end: End, shell: &Shell, spec: &VehicleSpec) {
                         key(1.0, -width * 0.9, 0.075),
                     ]),
                 );
-                let chart = if right { Chart::Right } else { Chart::Left };
-                let at = h.livery(chart, v2(hinge, DOOR_Z[0]));
                 for &level in end.detail.levels() {
                     m.mesh(node, level, |b| plug_leaf(b, width, height, along, at));
                 }
             }
         }
     }
+}
+
+/// Door leaf of an SD-100: a panel on the jamb, and another hinged to the
+/// first, which fold out together.
+#[allow(clippy::too_many_arguments)]
+fn fold_leaf(
+    m: &mut VehicleModel,
+    end: End,
+    jamb: usize,
+    door: usize,
+    width: f32,
+    height: f32,
+    along: f32,
+    at: (Chart, Vec2),
+) {
+    const OPEN: f32 = 1.48;
+    let half = width * 0.5;
+    let turn = |gain: f32| Path::Turn {
+        axis: Vec3::Z,
+        gain: gain * along,
+    };
+    m.drive(jamb, Input::Door(door), turn(-OPEN));
+    let name = format!("{}.fold", m.nodes[jamb].name);
+    let fold = m.node(&name, Some(jamb), shift(half * along, 0.0, 0.0));
+    m.drive(fold, Input::Door(door), turn(2.0 * OPEN));
+    // Layout position of the second panel, which runs with the hull's s.
+    let on = if at.0 == Chart::Right { -1.0 } else { 1.0 };
+    let next = (at.0, at.1 + v2(on * along * half, 0.0));
+    for &level in end.detail.levels() {
+        m.mesh(jamb, level, |b| {
+            fold_panel(b, half, height, along, at, true)
+        });
+        m.mesh(fold, level, |b| {
+            fold_panel(b, half, height, along, next, false)
+        });
+    }
+}
+
+/// Panel of a folding leaf, in x from its hinge toward `along`, facing -y.
+/// The fold is at the far edge of the `first` panel, and at the near edge of
+/// the other.
+fn fold_panel(
+    b: &mut Builder,
+    width: f32,
+    height: f32,
+    along: f32,
+    at: (Chart, Vec2),
+    first: bool,
+) {
+    const STRIP: f32 = 0.036;
+    let f = Charted {
+        patch: Flat::new(Vec3::ZERO, Vec3::X, Vec3::Z),
+        chart: at.0,
+        origin: at.1,
+        along: if at.0 == Chart::Right { -1.0 } else { 1.0 },
+    };
+    let back = Flat::new(Vec3::ZERO, Vec3::NEG_X, Vec3::Z);
+    // Distances from the fold.
+    let x = |d: f32| (if first { width - d } else { d }) * along;
+    let segs = b.segs(6, 1);
+    let shape = |d: [f32; 2], z: [f32; 2], r: f32, k: f32| {
+        let (p, q) = (x(d[0]) * k, x(d[1]) * k);
+        let (lo, hi) = (v2(p.min(q), z[0]), v2(p.max(q), z[1]));
+        // Only the corners away from the fold are round.
+        let round = if q < p {
+            [r, 0.0, 0.0, r]
+        } else {
+            [0.0, r, r, 0.0]
+        };
+        Region::polygon(rounded_rect(lo, hi, round, segs))
+    };
+    let glass = |k: f32| shape([0.01, 0.215], [1.06, height - 0.10], 0.085, k);
+    let outer = |k: f32| shape([0.01, width - 0.004], [0.004, height - 0.004], 0.0, k);
+    if b.detail < 0.35 {
+        b.set(Mat::Paint, 0xffffff);
+        b.sheet(&f, &outer(1.0), 0.020, rim(0.0, 0.0));
+        b.set(Mat::Satin, 0x181b1e);
+        b.sheet(&f, &glass(1.0), 0.024, rim(0.0, 0.0));
+        return;
+    }
+    b.set(Mat::Paint, 0xffffff);
+    b.sheet(&f, &outer(1.0).minus(&glass(1.0)), 0.020, rim(0.0, 0.020));
+    b.set(Mat::Satin, 0xe9e9e4);
+    b.sheet(
+        &back,
+        &outer(-1.0).minus(&glass(-1.0)),
+        0.016,
+        rim(0.0, 0.016),
+    );
+    b.set(Mat::Rubber, RUBBER);
+    if b.detail > 0.35 {
+        for (p, k, lift) in [(&f as &dyn Patch, 1.0, 0.020), (&back, -1.0, 0.016)] {
+            b.sheet(
+                p,
+                &glass(k).minus(&shape([0.0, 0.198], [1.077, height - 0.117], 0.07, k)),
+                lift + 0.003,
+                rim(0.002, 0.012),
+            );
+        }
+    }
+    let span = |b: &mut Builder, d: [f32; 2], y: [f32; 2]| {
+        let (p, q) = (x(d[0]), x(d[1]));
+        b.block(v3(p.min(q), y[0], 0.0), v3(p.max(q), y[1], height), 0.006);
+    };
+    // Rubber over the hinge, and along the edge where the leaves meet.
+    span(b, [0.0, STRIP], [-0.034, 0.014]);
+    if !first {
+        span(b, [width - 0.016, width + 0.003], [-0.024, 0.018]);
+    }
+    b.set(Mat::Glass, 0xffffff);
+    b.sheet(&f, &glass(1.0), 0.004, rim(0.0, 0.0));
 }
 
 /// Door leaf of an SD-160, in x from the hinge toward `along`, facing -y.
@@ -918,7 +1039,7 @@ fn plug_leaf(b: &mut Builder, width: f32, height: f32, along: f32, at: (Chart, V
     // From 0.15 to 0.60 m of the leaf's width.
     let glass = |k: f32| rect([0.153, 0.599], [1.26, height - 0.112], 0.11, segs, k);
     let outer = |k: f32| rect([0.002, width - 0.014], [0.0, height], 0.004, 1, k);
-    if b.detail < 0.2 {
+    if b.detail < 0.35 {
         b.set(Mat::Paint, 0xffffff);
         b.sheet(&f, &outer(1.0), 0.022, rim(0.0, 0.0));
         b.set(Mat::Satin, 0x181b1e);

@@ -12,7 +12,7 @@ use glam::{Affine3A, Quat, Vec2, Vec3};
 use super::emu::{FLOOR, GLASS};
 use super::emu_cabin::BULKHEAD;
 use super::panels::Shell;
-use super::{End, plain};
+use super::{End, floor, plain};
 use crate::build::{Builder, fillet, rim};
 use crate::bus::Detail;
 use crate::cab::{Artwork, Cab, Item, Kind, Panel, Place, draw, item, knob, lamp};
@@ -337,13 +337,14 @@ fn walls(b: &mut Builder, shell: &Shell) {
         v3(x1, -0.5, 3.46),
     ]);
     let x2 = -BULKHEAD + 0.03;
-    b.set(Mat::Floor, 0x7d8180);
-    b.quad([
-        v3(x2, -1.51, FLOOR),
-        v3(FRONT, -1.51, FLOOR),
-        v3(FRONT, 1.51, FLOOR),
-        v3(x2, 1.51, FLOOR),
-    ]);
+    floor(b, 0x7d8180, |b| {
+        b.quad([
+            v3(x2, -1.51, FLOOR),
+            v3(FRONT, -1.51, FLOOR),
+            v3(FRONT, 1.51, FLOOR),
+            v3(x2, 1.51, FLOOR),
+        ]);
+    });
     b.set(Mat::Satin, 0xe2e1db);
     b.quad([
         v3(x2, 1.51, CEILING),

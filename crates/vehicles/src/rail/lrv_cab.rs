@@ -14,7 +14,7 @@ use super::controls::CAPS;
 use super::lrv::{FLOOR, GLASS};
 use super::lrv_cabin::BULKHEAD;
 use super::panels::Shell;
-use super::{End, plain};
+use super::{End, floor, plain};
 use crate::build::{Builder, fillet, rim};
 use crate::bus::Detail;
 use crate::bus::common::screen_mesh;
@@ -327,13 +327,10 @@ fn walls(b: &mut Builder, shell: &Shell) {
         let mirror: Vec<Vec2> = half.iter().rev().map(|p| v2(p.x, -p.y)).collect();
         Region::polygon(half.into_iter().chain(mirror))
     };
-    b.set(Mat::Floor, 0x5d5f60);
-    b.sheet(
-        &Flat::new(v3(0.0, 0.0, FLOOR), Vec3::X, Vec3::Y),
-        &outline(1.2, 0.06),
-        0.0,
-        rim(0.0, 0.0),
-    );
+    floor(b, 0x5f5d5a, |b| {
+        let f = Flat::new(v3(0.0, 0.0, FLOOR), Vec3::X, Vec3::Y);
+        b.sheet(&f, &outline(1.2, 0.06), 0.0, rim(0.0, 0.0));
+    });
     b.set(Mat::Satin, 0xcac6bb);
     b.lining(
         &Flat::new(v3(0.0, 0.0, 3.08), Vec3::X, Vec3::Y),

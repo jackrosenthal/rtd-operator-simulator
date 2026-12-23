@@ -157,7 +157,14 @@ fn studio(scene: &mut Scene, up: &Uploader, l: f32) {
 }
 
 /// Fills the car's displays with `rtd-cabui`'s images.
-fn show(placed: &Placed, up: &Uploader, spec: &VehicleSpec, cars: &[u32], night: bool) {
+fn show(
+    placed: &Placed,
+    scene: &mut Scene,
+    up: &Uploader,
+    spec: &VehicleSpec,
+    cars: &[u32],
+    night: bool,
+) {
     let commuter = spec.class == VehicleClass::CommuterRail;
     let (line, headsign, run) = if commuter {
         ("A", "Denver Airport", "104")
@@ -213,6 +220,7 @@ fn show(placed: &Placed, up: &Uploader, spec: &VehicleSpec, cars: &[u32], night:
         for _ in 0..3 {
             device.update(&input, 0.5);
         }
+        placed.set_luminance(scene, name, device.luminance());
         let mut out = device.image();
         device.draw(&mut out);
         let size = (out.width(), out.height());
@@ -312,7 +320,7 @@ fn main() -> Result<()> {
         let pose = Animator::new(&model).update(&model, &state, &controls, &signals, 0.0);
         placed.update(&mut scene, home, &pose);
         let numbers: Vec<u32> = (0..args.cars as u32).map(|k| args.number + k).collect();
-        show(&placed, &up, &spec, &numbers, args.night);
+        show(&placed, &mut scene, &up, &spec, &numbers, args.night);
         lead.get_or_insert(placed);
     }
     let lead = lead.context("no cars")?;

@@ -73,10 +73,17 @@ with the geometry.
   panels use `Mat::Paint` with a white tint, and `Skin::declare` lists the
   panels and windows that art may cover.
 - **Scene**: `Placed` adds a vehicle to a `Scene`, with images for the
-  displays and views for the mirrors.
+  displays and views for the mirrors.  `Placed::set_luminance` sets the
+  brightness which an `rtd-cabui` device reports.
+- **Trains**: `rtd_vehicles::build` models one car, and the car number picks
+  the order's seats and equipment.  Light rail cars have two cabs, and parts
+  of the rear half end in `.b`.  `rail::turned` tells which commuter cars run
+  backward, with left and right doors exchanged, and `rail::end_lamps` lights
+  each car by position in the train.  `rail::build` merges parts that never
+  move, so only moving parts keep separate meshes.
 
 `cargo run --release -p rtd-vehicles --example buses -- <vehicle>` renders a
-bus from several sides.
+bus from several sides, and `--example trains` a train.
 
 ## Time
 

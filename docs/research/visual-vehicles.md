@@ -206,7 +206,8 @@ of 0.1 m.
 ### Interior
 
 - Pairs and threes in navy vinyl with pale gray centers, red piping at the headrest,
-  gray plastic backs, and black grab handles.  All but the ends face one way.  **C**
+  gray plastic backs, and black grab handles.  Between the
+  doors, rows sit back to back.  **C**
   [crv-interior]
 - White walls and ceiling, two light strips, steel overhead racks with a red front
   edge, and an amber text sign above the end door.  **C** [crv-interior]

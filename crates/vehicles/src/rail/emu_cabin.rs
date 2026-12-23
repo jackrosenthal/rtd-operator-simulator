@@ -11,7 +11,7 @@ use rtd_passengers::{
 use super::art::{POSTERS, sign, sign_on};
 use super::emu::{DOORS, FLOOR};
 use super::panels::Shell;
-use super::{End, plain};
+use super::{End, floor, plain};
 use crate::build::{Builder, fillet, rim};
 use crate::bus::common::screen_mesh;
 use crate::cab::Artwork;
@@ -185,12 +185,13 @@ pub fn build(m: &mut VehicleModel, end: End, shell: &Shell, _spec: &VehicleSpec)
 
 fn surfaces(b: &mut Builder, shell: &Shell) {
     let f = Flat::new(v3(0.0, 0.0, FLOOR), Vec3::X, Vec3::Y);
-    b.set(Mat::Floor, 0x9b9f99);
-    let mut floor = Region::rect(v2(-END, -INNER), v2(-BULKHEAD, INNER));
+    let mut area = Region::rect(v2(-END, -INNER), v2(-BULKHEAD, INNER));
     for [a, c] in DOORS {
-        floor = floor.union(&Region::rect(v2(-c, -1.58), v2(-a, 1.58)));
+        area = area.union(&Region::rect(v2(-c, -1.58), v2(-a, 1.58)));
     }
-    b.sheet(&f, &floor, 0.0, rim(0.0, 0.0));
+    floor(b, 0x9b9f99, |b| {
+        b.sheet(&f, &area, 0.0, rim(0.0, 0.0));
+    });
     shell.lining(
         b,
         WALL,

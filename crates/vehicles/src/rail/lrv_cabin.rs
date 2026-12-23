@@ -11,7 +11,7 @@ use rtd_passengers::{
 use super::art::{POSTERS, floor_symbol, sign, sign_on};
 use super::lrv::{DOORS, FLOOR, JOINT};
 use super::panels::Shell;
-use super::{End, art, plain};
+use super::{End, art, floor, plain};
 use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, rim};
 use crate::interior::{STAINLESS, YELLOW, extrude, fitting, pole};
@@ -210,8 +210,9 @@ fn floor_region() -> Region {
 
 fn surfaces(b: &mut Builder, shell: &Shell) {
     let f = Flat::new(v3(0.0, 0.0, FLOOR), Vec3::X, Vec3::Y);
-    b.set(Mat::Floor, 0x6f6e68);
-    b.sheet(&f, &floor_region(), 0.0, rim(0.0, 0.0));
+    floor(b, 0x74716a, |b| {
+        b.sheet(&f, &floor_region(), 0.0, rim(0.0, 0.0));
+    });
     shell.lining(
         b,
         WALL,
@@ -383,12 +384,8 @@ fn stairs(b: &mut Builder) {
             };
             for (i, &(y, z)) in treads.iter().enumerate() {
                 let (inner, above) = treads.get(i + 1).map_or((EDGE, FLOOR), |&(y, z)| (y, z));
-                b.set(Mat::Floor, 0x62615b);
-                quad(
-                    b,
-                    [q(s0, y, z), q(s1, y, z), q(s1, inner, z), q(s0, inner, z)],
-                    Vec3::Z,
-                );
+                let tread = [q(s0, y, z), q(s1, y, z), q(s1, inner, z), q(s0, inner, z)];
+                floor(b, 0x66635c, |b| quad(b, tread, Vec3::Z));
                 b.set(Mat::Matte, 0x3b3c3c);
                 quad(
                     b,
@@ -843,10 +840,11 @@ pub fn passage(m: &mut VehicleModel, end: End) {
             b.sky = 90;
             let f = Flat::new(v3(0.0, 0.0, FLOOR), Vec3::X, Vec3::Y);
             let segs = b.segs(40, 12);
-            b.set(Mat::Floor, 0x7f8180);
             let disc = Region::circle(Vec2::ZERO, 1.06, segs);
             let mid = Region::rect(v2(-1.1, -0.93), v2(1.1, 0.93));
-            b.sheet(&f, &disc.intersect(&mid), 0.003, rim(0.0, 0.0));
+            floor(b, 0x827f78, |b| {
+                b.sheet(&f, &disc.intersect(&mid), 0.003, rim(0.0, 0.0));
+            });
             if b.detail > 0.35 {
                 b.set(Mat::Steel, 0xb5b3ac);
                 let ring = disc.minus(&Region::circle(Vec2::ZERO, 1.045, segs));
