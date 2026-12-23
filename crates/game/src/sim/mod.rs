@@ -14,6 +14,7 @@ pub mod pilot;
 pub mod street;
 pub mod surface;
 pub mod turns;
+pub mod written;
 
 use std::f64::consts::FRAC_PI_2;
 use std::path::PathBuf;

@@ -6,12 +6,13 @@ use glam::{DVec2, DVec3};
 use rtd_core::network::{Network, PatternIx, Shape};
 use rtd_core::world::{RailGraph, RoadGraph};
 use rtd_schedule::Schedule;
-use rtd_schedule::directions::{Routing, WrittenTurn};
+use rtd_schedule::directions::Routing;
 use rtd_world::{Driver, RailPath, RoadPath, World};
 
 use rtd_ops::input::Track as Kind;
 
 use super::course::Course;
+use super::written;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LegKind {
@@ -197,7 +198,11 @@ pub fn between(
     let written = routings
         .iter()
         .filter_map(|r| {
-            let via: Vec<_> = r.turns.iter().filter_map(|t| via(world, t)).collect();
+            let roads = &world.roads;
+            let via: Vec<_> = written::places(roads, &r.turns, from.truncate(), to.truncate())
+                .into_iter()
+                .filter_map(|(p, heading)| Some((written::lift(roads, p)?, heading)))
+                .collect();
             if via.is_empty() {
                 return None;
             }
@@ -213,20 +218,6 @@ pub fn between(
     };
     (path.points.len() > 1 && path.length() > 5.0)
         .then(|| Line::Road(Course::new(Some(&world.roads), path)))
-}
-
-/// The approach to a written turn.  A point in the intersection could lie on
-/// the street beyond.
-fn via(world: &World, turn: &WrittenTurn) -> Option<(DVec3, f64)> {
-    let (p, heading) = turn.place().zip(turn.heading())?;
-    let place = |n: &rtd_core::world::RoadNode| DVec3::from(n.pos.map(f64::from));
-    let away = |n: &DVec3| n.truncate().distance_squared(p);
-    let node = world.roads.nodes.iter().map(place);
-    let node = node.min_by(|a, b| away(a).total_cmp(&away(b)))?;
-    (away(&node) < 40.0 * 40.0).then_some((
-        (p - DVec2::from_angle(heading) * 18.0).extend(node.z),
-        heading,
-    ))
 }
 
 /// Leads from a place beside a path onto the path.
