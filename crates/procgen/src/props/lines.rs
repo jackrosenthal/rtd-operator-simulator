@@ -386,11 +386,7 @@ pub(super) fn mall(s: &mut Site) {
     for &e in &s.input.tile.roads {
         let edge = &roads.edges[e.ix()];
         let name = edge.name.map(|n| roads.names[n as usize].as_str());
-        let first = edge.points.first().map(|p| Vec2::new(p[0], p[1]));
-        if edge.class != RoadClass::Busway
-            || name != Some("16th Street")
-            || !first.is_some_and(|p| district(p) == District::Downtown)
-        {
+        if edge.class != RoadClass::Busway || name != Some("16th Street") {
             continue;
         }
         let points: Vec<Vec3> = edge.points.iter().map(|&p| Vec3::from(p)).collect();

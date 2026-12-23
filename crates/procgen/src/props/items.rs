@@ -663,23 +663,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 }
             }
             b.disc(Surface::Mulch, Vec3::Z * 0.72, Vec3::Z, 0.54, 10);
-            // A mound of leaves and blossoms.
-            let mut r = Rng::new(16);
-            for i in 0..if fine { 130 } else { 24 } {
-                let a = r.range(0.0, TAU);
-                let q = r.unit().sqrt();
-                let up = 0.74 + 0.34 * (1.0 - q * q) + r.range(-0.04, 0.05);
-                let at = Vec3::new(a.cos() * q * 0.62, a.sin() * q * 0.62, up);
-                let n = Vec3::new(at.x, at.y, 0.35).normalize();
-                let bloom = i % 5 > 1;
-                let size = if bloom { 0.045 } else { 0.08 } * if fine { 1.0 } else { 2.2 };
-                let c = if bloom {
-                    r.pick(&[rgb(0xd0429a), rgb(0xe070b4), rgb(0xf4e6ee)])
-                } else {
-                    rgb(0x4c6a30)
-                };
-                b.disc(p.painted(c), at, n, size, 5);
-            }
+            blossoms(b, p, 0.62, fine);
         }
         Item::BoxPlanter => {
             let s = p.painted(rgb(0x1f2224));
@@ -720,6 +704,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 if fine { 20 } else { 8 },
             );
             b.disc(Surface::Mulch, Vec3::Z * 0.67, Vec3::Z, 0.6, 12);
+            blossoms(b, p, 0.6, fine);
         }
         Item::PowerPole { transformer } => power_pole(b, p, transformer, fine),
         Item::Head { left, dark } => head(b, p, left, dark, fine),
@@ -1412,5 +1397,25 @@ fn arm(b: &mut Builder, p: &Palette, fine: bool) {
             true,
         );
         b.tube(brown, at(0.4, high), at(0.68, high), 0.05, 0.05, 8, true);
+    }
+}
+
+/// Mound of leaves and flowers in a pot.
+fn blossoms(b: &mut Builder, p: &Palette, radius: f32, fine: bool) {
+    let mut r = Rng::new(16);
+    for i in 0..if fine { 130 } else { 24 } {
+        let a = r.range(0.0, TAU);
+        let q = r.unit().sqrt();
+        let up = 0.74 + 0.34 * (1.0 - q * q) + r.range(-0.04, 0.05);
+        let at = Vec3::new(a.cos() * q * radius, a.sin() * q * radius, up);
+        let n = Vec3::new(at.x, at.y, 0.35).normalize();
+        let bloom = i % 5 > 1;
+        let size = if bloom { 0.045 } else { 0.08 } * if fine { 1.0 } else { 2.2 };
+        let c = if bloom {
+            r.pick(&[rgb(0xd0429a), rgb(0xe070b4), rgb(0xf4e6ee)])
+        } else {
+            rgb(0x4c6a30)
+        };
+        b.disc(p.painted(c), at, n, size, 5);
     }
 }

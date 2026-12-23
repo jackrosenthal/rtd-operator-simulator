@@ -7,7 +7,7 @@ use rtd_render::Light;
 
 use super::items::{BLACK, BRONZE, DARK_GREEN, Item, LENS, Lens};
 use super::{Movement, SignalHead, Site, signs};
-use crate::buildings::district::{District, district};
+use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Frame, Rng};
 use crate::palette::Font;
 
@@ -142,15 +142,17 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     let place = district(q);
     let downtown = matches!(
         place,
-        District::Downtown | District::LoDo | District::UnionStation | District::BoulderCore
+        District::Downtown | District::LoDo | District::UnionStation
     );
-    let boulder = place == District::BoulderCore;
+    let boulder = in_boulder(q);
+    // Signs are green around the university.
+    let blue = boulder && place != District::Campus;
     let color = match place {
-        District::BoulderCore => BLACK,
+        _ if boulder => BLACK,
         District::LoDo | District::UnionStation => DARK_GREEN,
         _ => BRONZE,
     };
-    let pole = if downtown {
+    let pole = if downtown || boulder {
         s.lib.palette.painted(color)
     } else {
         super::items::galvanized()
@@ -232,9 +234,9 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         if d + w / 2.0 < arm + 0.5 {
             let c = o + out * d + facing * 0.14 + Vec3::Z * (up - 0.32);
             let f = Frame::facing(c, heading);
-            signs::blade(&mut s.near, pal, &f, &name, w, height, 0.24, boulder);
+            signs::blade(&mut s.near, pal, &f, &name, w, height, 0.24, blue);
             s.far.panel(
-                signs::green(pal, boulder),
+                signs::green(pal, blue),
                 &f,
                 [-w / 2.0, 0.0, w / 2.0, height],
                 0.0,

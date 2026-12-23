@@ -146,8 +146,8 @@ fn hall(site: &mut Site) {
         }
         // White capitals stand along the front, large under small.
         for (text, size, up, from) in [
-            ("WADE BLANK", 0.62, 4.28, 10.0f32),
-            ("CIVIC CENTER STATION", 0.95, 3.2, 8.2),
+            ("WADE BLANK", 0.62, 4.28, 9.4f32),
+            ("CIVIC CENTER STATION", 0.95, 3.2, 6.6),
         ] {
             letters(b, p, &front, z(PLAZA) + up, from, text, size);
         }
@@ -250,7 +250,7 @@ fn letters(b: &mut Builder, p: &Palette, line: &[Vec2], z: f32, from: f32, text:
         let glyph = c.to_string();
         let w = p.text_width(Font::Sans, size, &glyph);
         let mut at = pen + w / 2.0;
-        pen += w + 0.02;
+        pen += w + 0.1 * size;
         for s in line.windows(2) {
             let len = s[0].distance(s[1]);
             if at > len {

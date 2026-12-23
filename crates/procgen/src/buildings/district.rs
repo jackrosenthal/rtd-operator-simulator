@@ -25,6 +25,11 @@ pub enum District {
     Foothills,
 }
 
+/// Whether the City of Boulder looks after the signals and signs.
+pub fn in_boulder(p: Vec2) -> bool {
+    p.distance(Vec2::new(-22_800.0, 29_000.0)) < 6500.0
+}
+
 /// Classifies a world position in meters.
 pub fn district(p: Vec2) -> District {
     use District::*;

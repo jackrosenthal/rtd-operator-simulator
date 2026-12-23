@@ -5,7 +5,7 @@ use rtd_core::world::RoadClass;
 
 use super::Site;
 use super::items::{galvanized, post};
-use crate::buildings::district::{District, district};
+use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Frame, Skin, WHITE, rgb};
 use crate::palette::{Align, Font, Ink, Palette, Text};
 
@@ -84,7 +84,7 @@ pub(super) fn blade(
 
 pub(super) fn names(s: &mut Site, at: Vec3, names: &[String]) {
     let q = at.truncate();
-    let boulder = matches!(district(q), District::BoulderCore | District::Campus);
+    let boulder = in_boulder(q) && district(q) != District::Campus;
     let pal = &s.lib.palette;
     let roads = s.input.roads;
     let o = s.local(at);
