@@ -271,6 +271,7 @@ pub fn house(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         porch.door = front.len / 2.0;
     }
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, s.lower, eave) {
             continue;
         }
@@ -548,7 +549,12 @@ impl Porch {
             depth,
             skip::BACK | skip::BOTTOM,
         );
-        let steps = (self.rise / 0.18).ceil() as u32;
+        let near = d == Detail::Near;
+        let steps = if near {
+            (self.rise / 0.18).ceil() as u32
+        } else {
+            0
+        };
         for i in 1..steps {
             let top = v - self.rise * i as f32 / steps as f32;
             let out = depth + 0.3 * i as f32;
@@ -573,9 +579,10 @@ impl Porch {
                 let u = u0 + 0.25 + (self.width - 0.5) * i as f32 / (n - 1) as f32;
                 let post = |b: &mut Builder, s: Skin, r: f32, a: f32, z: f32| {
                     let m = depth - 0.28;
-                    b.bar(s, f, u - r, u + r, a, z, m - r, m + r, skip::CAPS);
+                    let omit = skip::CAPS | if near { 0 } else { skip::BACK };
+                    b.bar(s, f, u - r, u + r, a, z, m - r, m + r, omit);
                 };
-                if self.width > 5.0 {
+                if self.width > 5.0 && near {
                     post(b, brick, 0.24, v, v + 0.95);
                     let m = depth - 0.28;
                     let cap = Skin::from(Surface::ConcretePanel);
@@ -768,6 +775,7 @@ pub fn garage(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|d| d.0);
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, wall, eave) {
             continue;
         }

@@ -351,7 +351,7 @@ fn agx(color: vec3f) -> vec3f {
     let x4 = x2 * x2;
     x = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
     // Contrast and saturation suited to Denver's hard light.
-    x = pow(max(x, vec3f(0.0)), vec3f(1.3));
+    x = pow(max(x, vec3f(0.0)), vec3f(1.2));
     let l = luminance(x);
     x = l + (x - l) * 0.94;
     return saturate(back * x);

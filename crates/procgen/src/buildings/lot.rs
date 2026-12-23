@@ -5,9 +5,14 @@ use glam::{DVec3, Vec2, Vec3};
 use rtd_core::world::{Building, BuildingKind, Polygon, Roof};
 use rtd_render::Surface;
 
+use super::Detail;
 use super::district::{District, district};
 use crate::kit::{Frame, Rng, Skin, area, centroid, contains, edge_distance, local, ring, tidy};
 use crate::streets::{Hit, Streets};
+
+/// Reach in meters, from a street or a track, of detail that only a close look
+/// shows.
+const SEEN: f32 = 60.0;
 
 pub struct Wall {
     /// Origin at the left end of the wall, at the building's base.
@@ -21,9 +26,20 @@ pub struct Wall {
     pub ground: f32,
     /// Lowest ground along the wall, where that is below the base; else 0.
     pub low: f32,
+    /// Whether the wall turns toward a street or a track nearby.
+    pub seen: bool,
 }
 
 impl Wall {
+    /// Walls toward backyards and light wells make do with less detail.
+    pub fn detail(&self, d: Detail) -> Detail {
+        if d == Detail::Near && !self.seen {
+            Detail::Middle
+        } else {
+            d
+        }
+    }
+
     pub fn faces_street(&self) -> bool {
         self.street.is_some() && self.party < 2.0
     }
@@ -72,7 +88,7 @@ impl<'a> Lot<'a> {
         let masonry = [Surface::BrickRed, Surface::BrickTan, Surface::BrickBrown];
         let was_brick = masonry.iter().any(|m| s.mat == (*m).into());
         let (surface, base) = if warmth > 0.45 && r < 190.0 {
-            (Surface::BrickRed, 0x83503f)
+            (Surface::BrickRed, 0x8e5c49)
         } else if warmth > 0.22 && (90.0..215.0).contains(&r) && was_brick {
             (Surface::BrickTan, 0xa88c6d)
         } else if was_brick {
@@ -142,7 +158,7 @@ pub fn lots<'a>(
     // Neighbors on a coarse grid.
     const CELL: f32 = 32.0;
     let key = |p: Vec2| ((p.x / CELL).floor() as i32, (p.y / CELL).floor() as i32);
-    let mut near: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+    let mut near: rustc_hash::FxHashMap<(i32, i32), Vec<usize>> = Default::default();
     for (i, l) in out.iter().enumerate() {
         let lo = key(l.outer.iter().copied().reduce(Vec2::min).unwrap() - 1.0);
         let hi = key(l.outer.iter().copied().reduce(Vec2::max).unwrap() + 1.0);
@@ -185,9 +201,16 @@ pub fn lots<'a>(
                     .fold(f32::MAX, f32::min)
                     .max(0.0);
                 let mid = a.lerp(b, 0.5) + o;
-                let street = (outside && party < 2.0)
-                    .then(|| streets.front(mid, 45.0))
-                    .flatten()
+                let near = outside.then(|| streets.front(mid, SEEN)).flatten();
+                let toward = |to: Vec2| to.dot(n) > -0.2 * to.length();
+                let seen = near.is_some_and(|h| toward(h.point - mid))
+                    || outside
+                        && streets
+                            .tracks(mid, SEEN)
+                            .iter()
+                            .any(|t| toward(t.point.truncate() - mid));
+                let street = near
+                    .filter(|h| party < 2.0 && h.distance < 45.0)
                     .filter(|h| (h.point - mid).normalize_or_zero().dot(n) > 0.6)
                     .filter(|h| {
                         // Something stands between the wall and the street.
@@ -218,6 +241,7 @@ pub fn lots<'a>(
                     street,
                     ground: high,
                     low,
+                    seen,
                 });
             }
         }

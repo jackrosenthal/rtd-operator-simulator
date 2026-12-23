@@ -75,7 +75,8 @@ impl Light {
         }
     }
 
-    /// Downward 4000 K LED street light, as Denver installs.
+    /// Downward 4000 K LED street light, as Denver installs.  The optics throw
+    /// light far along the road.
     pub fn street_light(position: DVec3) -> Self {
         Self {
             radius: 0.2,
@@ -85,8 +86,8 @@ impl Light {
                 kelvin(4000.0),
                 3500.0,
                 45.0,
-                0.6,
-                1.3,
+                1.0,
+                1.42,
             )
         }
     }

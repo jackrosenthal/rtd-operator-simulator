@@ -75,6 +75,14 @@ pub(crate) struct CullView {
 }
 
 impl CullView {
+    /// Picks levels as though everything were `1 / k` times as far, and still
+    /// skips the same instances.
+    pub fn coarser(mut self, k: f32) -> Self {
+        self.lod_scale *= k;
+        self.min_size *= k;
+        self
+    }
+
     pub fn new(
         origin: DVec3,
         planes: &[Vec4],

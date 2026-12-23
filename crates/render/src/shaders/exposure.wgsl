@@ -52,7 +52,7 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
         average = exp2(mix(log2(average), log2(bright), 1.0 - exp(-frame.dt * rate)));
     }
     // Night scenes stay dark rather than gray.
-    let dim = mix(0.42, 1.0, smoothstep(-5.0, 7.0, log2(average)));
+    let dim = mix(0.45, 1.0, smoothstep(-2.0, 8.0, log2(average)));
     out_state.average = average;
     out_state.prev_exposure = state.exposure;
     // Snow should look white, as photographers expose for snow.

@@ -4237,6 +4237,7 @@ dependencies = [
  "rtd-core",
  "rtd-render",
  "rtd-world",
+ "rustc-hash 2.1.5",
  "serde",
  "tiny-skia 0.12.0",
 ]

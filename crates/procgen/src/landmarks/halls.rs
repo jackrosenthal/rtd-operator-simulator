@@ -456,7 +456,7 @@ pub fn livestock_exchange(s: &mut Stage) {
         w.trimmed(s.tint(Surface::ConcretePanel, 0xd8ccb2))
     };
     for (k, (f, w)) in sides(&main, 10.0).into_iter().enumerate() {
-        let g = f.moved(0.0, 0.0, 0.1);
+        let g = f.moved(0.0, 0.0, 0.16);
         let front = k == 1;
         // Ground floor in brown brick, below a buff belt.
         let bays = (w / 4.6).round();
@@ -633,7 +633,7 @@ pub fn norlin(s: &mut Stage) {
         window: [1.5, 2.7],
         frame: "e4dac6".into(),
         lights: 2,
-        ..solid("Stone", "c09a80", "9c5a42")
+        ..solid("Stone", "cfae94", "9c5a42")
     };
     let wing = |a: [f32; 2], z: [f32; 2]| points(&[a, [z[0], a[1]], z, [a[0], z[1]]]);
     // Klauder's library to the west, and the flat addition to the east.

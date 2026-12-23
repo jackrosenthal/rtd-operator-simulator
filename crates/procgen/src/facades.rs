@@ -197,19 +197,11 @@ pub fn grid(
                 continue;
             };
             let (a, z) = (v.min(v + height), v.max(v + height));
+            // Only the fronts of high ones can be made out.
+            let omit = if v < 30.0 { skip::BACK } else { !skip::FRONT };
             for i in 0..bays {
                 let l = left + i as f32 * bay + half;
-                b.bar(
-                    stone,
-                    f,
-                    l - 0.08,
-                    l + open + 0.08,
-                    a,
-                    z,
-                    -0.02,
-                    out,
-                    skip::BACK,
-                );
+                b.bar(stone, f, l - 0.08, l + open + 0.08, a, z, -0.02, out, omit);
             }
         }
     }
@@ -623,12 +615,38 @@ pub fn window(
     if detail == Detail::Far {
         return;
     }
+    if let (Some(t), Detail::Middle) = (w.trim, detail) {
+        // From far away, a panel behind the glass passes for the casing.
+        let [a, z, low, top] = [u0 - 0.1, u1 + 0.1, v0 - 0.07, v1 + 0.13];
+        b.rect(t, f, a, z, low, top, d - 0.014);
+        return;
+    }
     if let Some(t) = w.trim {
         let k = 0.1;
         let omit = skip::BACK;
         let (d0, d1) = (0.0, 0.03);
-        b.bar(t, f, u0 - k, u0, v0, v1, d0, d1, omit);
-        b.bar(t, f, u1, u1 + k, v0, v1, d0, d1, omit);
+        b.bar(
+            t,
+            f,
+            u0 - k,
+            u0,
+            v0,
+            v1,
+            d0,
+            d1,
+            omit | skip::CAPS | skip::RIGHT,
+        );
+        b.bar(
+            t,
+            f,
+            u1,
+            u1 + k,
+            v0,
+            v1,
+            d0,
+            d1,
+            omit | skip::CAPS | skip::LEFT,
+        );
         b.bar(t, f, u0 - k, u1 + k, v1, v1 + k * 1.3, d0, d1 + 0.01, omit);
         b.bar(
             t,
@@ -693,33 +711,14 @@ pub fn window(
         d1,
         omit | skip::ENDS | skip::TOP,
     );
+    // Muntins are too thin to need sides.
     for k in 1..w.across {
         let u = u0 + size.x * k as f32 / w.across as f32;
-        b.bar(
-            s,
-            f,
-            u - m,
-            u + m,
-            v0 + e,
-            v1 - e,
-            d0,
-            d1 - 0.006,
-            omit | skip::CAPS,
-        );
+        b.rect(s, f, u - m, u + m, v0 + e, v1 - e, d1 - 0.006);
     }
     for k in 1..w.down {
         let v = v0 + size.y * k as f32 / w.down as f32;
-        b.bar(
-            s,
-            f,
-            u0 + e,
-            u1 - e,
-            v - m,
-            v + m,
-            d0,
-            d1 - 0.004,
-            omit | skip::ENDS,
-        );
+        b.rect(s, f, u0 + e, u1 - e, v - m, v + m, d1 - 0.004);
     }
 }
 

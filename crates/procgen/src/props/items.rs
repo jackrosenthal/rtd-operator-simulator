@@ -195,7 +195,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             b.tube(s, Vec3::Z * 0.7, Vec3::Z * 7.5, 0.075, 0.06, sides, false);
             b.cuboid(s, Vec3::new(0.0, -0.03, 7.42), Vec3::new(0.45, 0.03, 7.48));
             b.cuboid(s, Vec3::new(0.42, -0.2, 7.41), Vec3::new(1.0, 0.2, 7.52));
-            lamp_panel(b, p.lamp(Lamp::Street), [0.46, 0.96], 0.16, 7.405);
+            lamp_panel(b, p.lamp(Lamp::Street), [0.46, 0.96], 0.16, 7.405, fine);
         }
         Item::Pendant => {
             let s = p.painted(DARK_GREEN);
@@ -442,6 +442,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                     [q.x - 0.19, q.x + 0.19],
                     0.09,
                     q.z - 0.052,
+                    fine,
                 );
             }
         }
@@ -927,6 +928,7 @@ fn cobra(b: &mut Builder, p: &Palette, s: Skin, out: f32, up: f32, sides: u32, f
         [out - 0.2, out + 0.27],
         0.11,
         up - 0.004,
+        fine,
     );
     if fine {
         b.cuboid(
@@ -937,16 +939,15 @@ fn cobra(b: &mut Builder, p: &Palette, s: Skin, out: f32, up: f32, sides: u32, f
     }
 }
 
-/// Lit rectangle facing down.
-fn lamp_panel(b: &mut Builder, m: MaterialId, x: [f32; 2], half: f32, z: f32) {
-    b.quad(
+/// Lens which faces down, and stands proud of the lamp's head so that drivers
+/// see the glare from far along the road.
+fn lamp_panel(b: &mut Builder, m: MaterialId, x: [f32; 2], half: f32, z: f32, fine: bool) {
+    // Deeper from afar, or the lamp would fall between pixels.
+    let drop = if fine { 0.05 } else { 0.15 };
+    b.cuboid(
         m,
-        [
-            Vec3::new(x[0], half, z),
-            Vec3::new(x[1], half, z),
-            Vec3::new(x[1], -half, z),
-            Vec3::new(x[0], -half, z),
-        ],
+        Vec3::new(x[0], -half, z - drop),
+        Vec3::new(x[1], half, z),
     );
 }
 

@@ -5,6 +5,7 @@ use rtd_core::world::Roof;
 use rtd_render::Surface;
 
 use super::Ctx;
+use super::alley;
 use super::commercial::{LIMESTONE, brick, party, top, trade_for};
 use super::district::District;
 use super::lot::Lot;
@@ -46,6 +47,7 @@ pub fn warehouse(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     );
     let h = l.height;
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, wall, h) {
             continue;
         }
@@ -89,6 +91,9 @@ pub fn warehouse(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             continue;
         }
         b.rect(stripe, &w.f, 0.0, w.len, h - 1.5, h - 0.9, 0.006);
+        if d == Detail::Near && !w.faces_street() {
+            alley::fittings(c, b, w, wall, [lift, h], &o, &mut r);
+        }
         if d == Detail::Near && !steel {
             // Joints between panels.
             let n = (w.len / 7.3).round().max(1.0) as u32;
@@ -148,6 +153,7 @@ pub fn big_box(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     ]);
     let h = l.height;
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, block, h) {
             continue;
         }
@@ -265,6 +271,7 @@ pub fn strip_mall(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         trade_for(l)
     };
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, stucco, h) {
             continue;
         }
@@ -381,6 +388,7 @@ pub fn motel(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let floors = (l.height / 2.9).round().clamp(1.0, 3.0) as u32;
     let story = l.height / floors as f32;
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, wall, l.height) {
             continue;
         }
@@ -532,6 +540,7 @@ pub fn church(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let pitch = 0.95f32.min(l.height * 0.55 / half.max(0.1));
     let eave = l.height - half * pitch;
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, wall, eave) {
             continue;
         }

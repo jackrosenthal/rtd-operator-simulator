@@ -1,9 +1,8 @@
 //! Finds the street that a building or a prop stands on.
 
-use std::collections::HashMap;
-
 use glam::{Vec2, Vec3};
 use rtd_core::world::{EdgeIx, RailEdgeIx, RailGraph, RailKind, RoadClass, RoadGraph};
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::kit::segment;
 use crate::props::signals::{Signalized, signalized};
@@ -78,7 +77,7 @@ fn cell(p: Vec2) -> (i32, i32) {
 
 impl Streets {
     pub fn new(roads: &RoadGraph, rails: &RailGraph) -> Self {
-        let mut cells: HashMap<_, Vec<Segment>> = HashMap::new();
+        let mut cells: HashMap<_, Vec<Segment>> = HashMap::default();
         for (i, e) in roads.edges.iter().enumerate() {
             if e.class > RoadClass::Busway || e.tunnel || e.bridge {
                 continue;
@@ -102,11 +101,11 @@ impl Streets {
             }
         }
         let junctions = signalized(roads);
-        let mut corners: HashMap<_, Vec<u32>> = HashMap::new();
+        let mut corners: HashMap<_, Vec<u32>> = HashMap::default();
         for (i, j) in junctions.iter().enumerate() {
             corners.entry(cell(j.center)).or_default().push(i as u32);
         }
-        let mut tracks: HashMap<_, Vec<Rail>> = HashMap::new();
+        let mut tracks: HashMap<_, Vec<Rail>> = HashMap::default();
         for (i, e) in rails.edges.iter().enumerate() {
             for w in e.points.windows(2) {
                 let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));

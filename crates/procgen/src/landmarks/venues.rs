@@ -1891,7 +1891,7 @@ pub fn ball_arena(s: &mut Stage) {
 pub fn coors_field(s: &mut Stage) {
     // Far away, the roofline of the stands is enough.
     if s.far() {
-        s.parts(|p| p.finish != "steel" && p.ring.len() > 8);
+        s.parts(|p| p.finish != "steel" && p.ring.len() > 16);
     } else {
         s.massing();
     }
@@ -1941,7 +1941,8 @@ pub fn coors_field(s: &mut Stage) {
         s.b.bar(stone, &g, -w - 0.1, w + 0.1, 5.6, 6.3, 0.0, 0.8, skip::BACK);
         s.b.bar(stone, &g, -w - 0.1, w + 0.1, 19.4, 20.0, -3.1, 0.8, 0);
     }
-    for a in [-0.47f32, 0.47] {
+    let bays: &[f32] = if s.far() { &[] } else { &[-0.47, 0.47] };
+    for &a in bays {
         let g = f.turned(a).moved(0.0, 0.0, r + 0.02);
         s.b.rect(s.p.void, &g, -3.4, 3.4, 0.0, 4.8, 0.3);
         for (u, v) in [-2.6, 0.0, 2.6]
@@ -1953,10 +1954,8 @@ pub fn coors_field(s: &mut Stage) {
         }
         // Open steel gallery under the letters.
         s.b.bar(green, &g, -4.6, 4.6, 20.0, 20.5, -2.6, 0.6, 0);
-        if !s.far() {
-            for u in [-3.4, 0.0, 3.4] {
-                s.b.bar(green, &g, u - 0.15, u + 0.15, 17.0, 20.0, -0.2, 0.2, 0);
-            }
+        for u in [-3.4, 0.0, 3.4] {
+            s.b.bar(green, &g, u - 0.15, u + 0.15, 17.0, 20.0, -0.2, 0.2, 0);
         }
         let text = if a < 0.0 { "COORS" } else { "FIELD" };
         neon::letters(
@@ -1971,13 +1970,14 @@ pub fn coors_field(s: &mut Stage) {
         );
     }
     let g = f.moved(0.0, 0.0, r + 0.7);
-    s.b.disc(stone, g.at(0.0, 24.6, 0.02), g.n, 2.7, 24);
+    s.b.disc(stone, g.at(0.0, 24.6, 0.02), g.n, 2.7, k);
     clock(s, &g, 0.0, 24.6, 2.4, 0.06, true);
+    let arcs = if s.far() { 4 } else { 10 };
     let hood = |i: u32| {
-        let a = i as f32 / 10.0 * PI;
+        let a = i as f32 / arcs as f32 * PI;
         (3.0 * a.cos(), 24.6 + 3.0 * a.sin())
     };
-    for i in 0..10 {
+    for i in 0..arcs {
         let ((u0, z0), (u1, z1)) = (hood(i), hood(i + 1));
         let q = [
             g.at(u0, z0, 0.6),

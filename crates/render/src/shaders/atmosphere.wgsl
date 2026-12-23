@@ -24,8 +24,10 @@ fn medium(r: f32) -> Medium {
     var m: Medium;
     m.rayleigh = vec3f(5.802, 13.558, 33.1) * 1e-3 * dr;
     m.mie = 3.996e-3 * dm;
-    m.extinction = m.rayleigh + vec3f(4.44e-3 * dm + 3.996e-3 * dm * 0.0)
-        + vec3f(0.65, 1.881, 0.085) * 1e-3 * ozone;
+    m.extinction = m.rayleigh + vec3f(4.44e-3 * dm)
+        // Averaged over each primary's band.  Values at 680 nm miss the peak
+        // near 600 nm, and turn twilight purple.
+        + vec3f(2.4, 1.75, 0.12) * 1e-3 * ozone;
     return m;
 }
 

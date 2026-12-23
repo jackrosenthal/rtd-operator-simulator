@@ -12,6 +12,7 @@ resvg.workspace = true
 rtd-core.workspace = true
 rtd-render.workspace = true
 rtd-world.workspace = true
+rustc-hash.workspace = true
 serde.workspace = true
 tiny-skia.workspace = true
 

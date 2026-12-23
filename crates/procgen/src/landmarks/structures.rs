@@ -259,7 +259,7 @@ pub fn stack(s: &mut Stage, foot: Vec3, h: f32, r: f32, skin: Skin, bands: bool)
 /// White storage tank with a stair and a shallow cone roof.
 fn tank(s: &mut Stage, foot: Vec3, r: f32, h: f32, color: u32) {
     let skin = s.paint(color);
-    let k = if s.far() { 8 } else { s.sides(r) };
+    let k = if s.far() { 6 } else { s.sides(r) };
     s.b.lathe(skin, foot, &[(r, -2.0), (r, h), (0.0, h + r * 0.12)], k);
     if s.near() {
         let steel = s.paint(0x8a8d8f);
@@ -340,7 +340,7 @@ pub fn refinery(s: &mut Stage) {
             let h = rng.range(22.0, if i == 3 { 58.0 } else { 40.0 });
             let g = s.ground(p);
             let r = rng.range(0.9, 2.1);
-            if !s.far() || h > 30.0 {
+            if !s.far() || h > 36.0 {
                 process_column(s, p.extend(g), r, h);
             }
         }
@@ -352,7 +352,7 @@ pub fn refinery(s: &mut Stage) {
             lattice_tower(&mut s.b, steel, p, 24.0, [9.0, 9.0], bays, 0.16);
         }
         let f = Frame::ground((o + Vec2::new(-46.0, -18.0)).extend(g + 6.0), 0.0);
-        let pipes = if s.far() { 2 } else { 9 };
+        let pipes = if s.far() { 1 } else { 9 };
         for k in 0..pipes {
             let y = k as f32 * 0.8;
             let c = [0xb8bab8, 0x9aa0a2, 0xc8b070][k as usize % 3];

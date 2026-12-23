@@ -316,7 +316,7 @@ fn night_glow() -> vec3f {
 
 fn night_sky(d: vec3f) -> vec3f {
     let low = exp(-max(d.z, 0.0) * 3.5);
-    return night_glow() * (0.3 + 2.6 * low) + vec3f(0.35, 0.5, 1.0) * 0.0006 * darkness()
+    return night_glow() * (0.35 + 3.6 * low) + vec3f(0.35, 0.5, 1.0) * 0.0006 * darkness()
         + vec3f(0.5, 0.65, 1.0) * 0.004 * moon_lux() / 0.27;
 }
 

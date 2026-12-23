@@ -1,5 +1,6 @@
 //! Generic buildings, drawn in the manner of the neighborhood and the era.
 
+mod alley;
 mod commercial;
 pub mod district;
 mod homes;

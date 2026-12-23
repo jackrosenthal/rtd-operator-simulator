@@ -5,6 +5,7 @@ use rtd_core::world::BuildingKind;
 use rtd_render::Surface;
 
 use super::Ctx;
+use super::alley;
 use super::district::District;
 use super::lot::{Lot, Wall};
 use super::storefront::shops;
@@ -25,10 +26,10 @@ pub fn brick(rng: &mut Rng, red: f32) -> Skin {
             Surface::BrickRed.into(),
             rng.pick(&[
                 WHITE,
-                rgb(0xffe9dc),
-                rgb(0xeed2c8),
-                rgb(0xffd8c4),
-                rgb(0xe2c4b8),
+                rgb(0xfff0e0),
+                rgb(0xdcc8c0),
+                rgb(0xffdcc0),
+                rgb(0xd0b0a4),
             ]),
         )
     } else if rng.chance(0.6) {
@@ -116,6 +117,7 @@ pub fn block(c: &Ctx, b: &mut Builder, l: &Lot, s: &Block, d: Detail) {
     let h = l.height;
     let front = l.front;
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, s.side, h) {
             continue;
         }
@@ -351,26 +353,8 @@ fn back(
         u += rng.range(5.0, 11.0);
     }
     facades::punched(b, c.palette, &w.f, skin, [0.0, w.len, v0, v1], &o, d);
-    if d == Detail::Near && w.len > 5.0 {
-        let s = Skin::new(Surface::MetalPainted.into(), rgb(0x9a9c98));
-        let u = rng.range(0.6, w.len - 1.4);
-        b.bar(
-            s,
-            &w.f,
-            u,
-            u + 0.7,
-            at + 0.5,
-            at + 1.5,
-            0.0,
-            0.25,
-            skip::BACK,
-        );
-        b.pipe(
-            s,
-            &[w.f.at(u + 0.35, at + 1.5, 0.1), w.f.at(u + 0.35, v1, 0.1)],
-            0.04,
-            6,
-        );
+    if d == Detail::Near && w.len > 3.0 {
+        alley::fittings(c, b, w, skin, [at, v1], &o, rng);
     }
 }
 
@@ -389,7 +373,7 @@ pub fn ghost_sign(c: &Ctx, b: &mut Builder, w: &Wall, v: f32, rng: &mut Rng) {
 /// and main streets everywhere.
 pub fn old_brick(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
-    let wall = l.walled(brick(&mut rng, 0.85));
+    let wall = l.walled(brick(&mut rng, 0.7));
     let stone = Skin::new(
         Surface::Stone.into(),
         rng.pick(&[rgb(0xfff2dc), rgb(0xe8d8c4), rgb(0xffe0d0)]),
@@ -689,6 +673,7 @@ pub fn slab_apartments(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     }
     let metal = rng.pick(&[rgb(0xd8d6cc), rgb(0x5a5d5e), rgb(0x46645e), rgb(0xe8e4d8)]);
     for w in l.walls.iter().filter(|w| w.party < 2.0 && w.len > 10.0) {
+        let d = w.detail(d);
         let n = (w.len / 7.6).floor().max(1.0) as u32;
         for i in 0..n {
             let u = w.len * (i as f32 + 0.5) / n as f32;
@@ -738,6 +723,7 @@ pub fn five_over_one(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     ) || l.on_street("Colfax")
         || rng.chance(0.3);
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, stucco, h) {
             continue;
         }
@@ -952,6 +938,7 @@ pub fn tower(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         frame: metal,
     };
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         let from = if w.party > 2.0 { w.party.min(h) } else { 0.0 };
         if from >= h - 0.5 {
             continue;
@@ -1064,6 +1051,7 @@ pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let story = (l.height - 1.1) / levels as f32;
     let h = l.height;
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, panel, h) {
             continue;
         }
@@ -1343,6 +1331,7 @@ pub fn sandstone(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let rise = (half * pitch).min(l.height * 0.35);
     let eave = l.height - rise;
     for (i, w) in l.walls.iter().enumerate() {
+        let d = w.detail(d);
         if party(b, w, wall, eave) {
             continue;
         }

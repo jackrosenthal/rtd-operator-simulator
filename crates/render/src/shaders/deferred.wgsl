@@ -32,7 +32,10 @@ fn background(d: vec3f) -> vec3f {
     var up = d;
     up.z = max(d.z, 0.0);
     let sky = dome(normalize(up), 0.0);
-    var c = sky.rgb;
+    // Cameras and eyes expose a clear day's sky apart from the street.
+    let day = smoothstep(0.0, 0.3, frame.sun_dir.z) * (1.0 - 0.7 * frame.clouds);
+    let vivid = smoothstep(-0.2, -0.05, frame.sun_dir.z) * (1.0 - 0.7 * frame.clouds);
+    var c = max(mix(vec3f(luminance(sky.rgb)), sky.rgb, 1.0 + 0.4 * vivid), vec3f(0.0)) * (1.0 + 0.7 * day);
     if d.z > -0.01 {
         let sun = dot(d, frame.sun_dir);
         // The disc is 0.53 degrees wide, and darkens toward the limb.

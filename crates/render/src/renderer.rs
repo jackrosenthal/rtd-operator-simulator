@@ -315,7 +315,12 @@ impl Renderer {
         )];
         let mut views = vec![ViewUniform::camera(camera, &previous, aspect, size, jitter)];
         for (i, c) in cascades.iter().enumerate() {
-            culls.push(c.cull(camera, 0.004 + 0.004 * i as f32, lod));
+            // Wide cascades are too coarse to show fine models.
+            let detail = [1.0, 0.75, 0.45, 0.25][i.min(3)];
+            culls.push(
+                c.cull(camera, 0.004 + 0.004 * i as f32, lod)
+                    .coarser(detail),
+            );
             views.push(ViewUniform::light(camera.position, c.render));
         }
         for spot in &lights.shadows {
@@ -323,11 +328,12 @@ impl Renderer {
             let mut cull =
                 CullView::new(c.position, &c.planes(1.0), &CASTERS, camera.position, lod);
             cull.flags |= crate::draws::FLAG_SHADOW;
-            culls.push(cull);
+            cull.min_size = 0.012;
+            culls.push(cull.coarser(0.45));
             views.push(ViewUniform::light(c.position, c.projection(1.0) * c.view()));
         }
         if let Some(c) = &above {
-            culls.push(c.cull(camera, 0.01, lod));
+            culls.push(c.cull(camera, 0.01, lod).coarser(0.3));
             views.push(ViewUniform::light(camera.position, c.render));
         }
         let mut mirrors = Vec::new();
