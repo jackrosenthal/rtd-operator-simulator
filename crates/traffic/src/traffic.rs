@@ -26,7 +26,7 @@ use crate::others;
 use crate::rail;
 use crate::signals::{Aspect, Controller, Demand, Period, Plan, SignalFacts, WalkSign};
 use crate::space::{Body, Owner, Space};
-use crate::streets::{Hub, Next, Streets};
+use crate::streets::{Arm, Hub, Next, Streets};
 use crate::vehicle::*;
 use crate::walkers::Walkers;
 use crate::watch::Watch;
@@ -849,7 +849,37 @@ impl Traffic {
                 }
             }
         }
+        if let Some(p) = &self.player
+            && p.kind == PlayerKind::Bus
+            && self.player_course.is_none()
+            && near
+        {
+            for (m, mv) in s.hub.moves.iter().enumerate() {
+                let phase = s.plan.protected_in[m].or(s.plan.permissive_in[m]);
+                if let Some(phase) = phase
+                    && self.approaches(p, &s.hub.arms[mv.from as usize])
+                {
+                    out.calls[phase as usize] = true;
+                }
+            }
+        }
         out
+    }
+
+    /// Whether the bus drives or waits before the end of a lane of the arm.
+    fn approaches(&self, bus: &Player, arm: &Arm) -> bool {
+        let (Some(section), Some(street)) = (
+            bus.sections.first(),
+            arm.entry.and_then(|c| self.streets.known(c.road)),
+        ) else {
+            return false;
+        };
+        let (front, axis) = (bus.position.truncate(), section.axis);
+        -arm.dir.dot(axis) > 0.7
+            && street.lanes.iter().any(|l| {
+                let to = l.line.at(l.line.len()).0.truncate() - front;
+                (-3.0..45.0).contains(&to.dot(axis)) && axis.perp_dot(to).abs() < 2.5
+            })
     }
 
     /// Whether a bus asks for signal priority.
