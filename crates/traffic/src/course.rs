@@ -5,6 +5,7 @@ use std::sync::{Arc, OnceLock};
 
 use glam::{DVec2, DVec3};
 use rtd_core::world::{Control, EdgeIx, JunctionIx, RoadGraph};
+use rtd_world::surface::ribbon::minor;
 use rtd_world::{RoadPath, Turn};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -133,8 +134,14 @@ impl Track {
             .map(|q| line.project(q, p.exit..p.exit + 60.0).0)
             .unwrap_or(p.exit + 6.0);
         let mv = arm.and_then(|a| hub.find(a, next?)).map(|m| m as u8);
+        // Out of a driveway or a station, buses stop for the street.
+        let g = &streets.graph;
+        let drive = minor(g.edges[p.approach.ix()].class)
+            && p.control == Control::None
+            && g.junctions[p.junction.ix()].control != Control::None;
+        let bare = if drive { Control::MinorStop } else { p.control };
         Gate {
-            control: arm.map_or(p.control, |a| hub.arms[a].control),
+            control: arm.map_or(bare, |a| hub.arms[a].control),
             turn: mv.map_or(p.turn, |m| hub.moves[m as usize].turn),
             hub,
             mv,
