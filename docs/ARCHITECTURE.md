@@ -271,6 +271,10 @@ Whatever `Scene` draws takes part.  Instances with a radius under 14 m stay out
 of the relief, so vehicles do not leave marks as they pass.  Glass and smooth
 surfaces look up the relief for reflections of buildings off the screen.
 
+A map drawn from above tells what a roof covers (`sky_cover` and `open_air` in
+`frame.wgsl`).  The map keeps the sky's light, haze, and reflections out of
+tunnels and stations, so model every roof, and leave no gaps.
+
 `rays.rs` traces the scene's triangles on cards with ray queries.  Every effect
 has a switch in `Settings`, and falls back to the shadow maps, the probes, and
 the screen-space reflections.  `RTD_RENDER_RAYS=0` hides ray queries, to test
@@ -283,6 +287,9 @@ Materials get these for free:
 - Asphalt gets sealed cracks and stains, and every `Mapping::World` surface gets
   broad patches of wear, so do not add another variation to hide the repeat.
 - `Material::weathered` surfaces get wet, hold puddles, and take snow.
+
+Displays and dash lights dim with the exposure, so give `emissive` the
+brightness of a display by day.
 
 To try a shader without a build, point `RTD_RENDER_SHADERS` at a copy of
 `crates/render/src/shaders`.

@@ -89,7 +89,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let to_eye = normalize(-v.position);
     // Seen from inside, glass reflects the dark cabin instead of the sky.
     let inside = dot(n, to_eye) < 0.0;
-    let cabin = select(1.0, 0.12, inside);
+    let lens = v.indoor >= 1.0;
+    let cabin = select(1.0, 0.12, inside || lens);
     if dot(n, to_eye) < 0.0 { n = -n; }
     // A map's alpha gives the share of the pane that is there.
     var cover = 1.0;
@@ -130,8 +131,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
             // A bead is a tiny wide-angle lens that turns the view over.
             let offset = (view.rotation * vec4f(bulge - n, 0.0)).xy;
             let uv = clamp(screen + offset * vec2f(0.16, -0.22), vec2f(0.0), vec2f(1.0));
-            let lens = textureSampleLevel(behind_map, clamp_sampler, uv, 0.0).rgb;
-            behind = lens * mix(0.75, 1.0, saturate(1.0 - dot(d.normal, d.normal)));
+            let through = textureSampleLevel(behind_map, clamp_sampler, uv, 0.0).rgb;
+            behind = through * mix(0.75, 1.0, saturate(1.0 - dot(d.normal, d.normal)));
             replace = d.cover * 0.92;
             s.normal = bulge;
         }
@@ -139,11 +140,13 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
 
     let f = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
     let mirror = reflect(-to_eye, s.normal);
+    // Look past the edge of the vehicle's roof.
+    let open = open_air(s.main + n * select(select(2.5, -2.5, inside), 0.0, lens), noise);
     var around = env_specular(mirror, s.roughness) * mix(0.35, 1.0, smoothstep(-0.02, 0.25, mirror.z));
-    if view.kind == 0u && !inside {
+    if view.kind == 0u && !inside && !lens {
         around = surroundings(s.main + n * 0.01, mirror, s.roughness, noise);
     }
-    var reflected = around * v.sky * f * cabin;
+    var reflected = around * v.sky * f * cabin * mix(1.0, open, state.roof);
     let key = key_light();
     let seen = sun_visibility(s.main, n, noise);
     if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }
@@ -156,13 +159,13 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
 
     // Film of dust that catches the light.
     var dust = (0.004 + 0.03 * saturate(m.grime + inst.dirt)) * tile_noise(vec3f(v.uv * 0.6, 0.2)).g;
-    if rain == 1u { dust += 0.16 * scratches(v.uv); }
-    let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky) * dust;
+    if rain == 1u { dust += 0.05 * scratches(v.uv); }
+    let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky * open) * dust * select(1.0, cabin, lens);
 
     let absorb = saturate(m.params.x + f * 0.8);
     let glow = select(m.emissive * inst.emissive, vec3f(0.0), has_room);
     // Tinted absorption lets the tint's color through.
-    let haze = tint * average_sky() * m.params.x * 0.12 * v.sky * cabin;
+    let haze = tint * average_sky() * m.params.x * 0.12 * v.sky * cabin * open;
     var c = (reflected + film + glow + haze) * state.exposure;
     let alpha = 1.0 - (1.0 - absorb) * (1.0 - replace);
     c += behind * replace * (1.0 - absorb);

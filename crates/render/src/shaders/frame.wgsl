@@ -42,7 +42,8 @@ struct Frame {
     light_count: u32,
     // Bit 0 ambient occlusion, 1 reflections, 2 volumetrics, 3 temporal, 4 precipitation map.
     features: u32,
-    // Discards adaptation and history.
+    // 1 when the last frame tells nothing about this one, then 2 while the eye
+    // adapts at once.
     reset: u32,
 
     exposure_offset: f32,
@@ -106,6 +107,12 @@ struct FrameState {
     moon: vec4f,
     // Irradiance over pi, as spherical harmonics.
     sh: array<vec4f, 9>,
+    // Share of the sky over the camera which a roof hides.
+    roof: f32,
+    // Gains of red, green, and blue which make warm light look nearer white.
+    red: f32,
+    green: f32,
+    blue: f32,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -236,10 +243,11 @@ fn tile_noise(p: vec3f) -> vec4f {
 fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> f32 {
     if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return 1.0; }
     // Step off vertical surfaces, so walls do not cover themselves.
-    let start = p + vec3f(n.xy * 0.75, 0.12 * n.z);
+    // Step below ceilings, which may be thin.
+    let start = p + vec3f(n.xy * 0.75, select(0.12, 0.7, n.z < 0.0) * n.z);
     let c = frame.precipitation * vec4f(start, 1.0);
     let edge = max(abs(c.x - 0.5), abs(c.y - 0.5)) * 2.0;
-    if edge > 0.98 { return 1.0; }
+    if edge > 0.98 { return 1.0 - state.roof * (1.0 - open_air(p, noise)); }
     let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
     var open = 0.0;
     for (var i = 0; i < 8; i++) {
@@ -253,7 +261,41 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> f32 {
         let top = (textureSampleLevel(precipitation_map, point_sampler, far, 0) - c.z) * frame.precipitation_depth;
         open += 1.0 - smoothstep(0.1, 0.4, top);
     }
-    return mix(mix(0.1, 1.0, open / 8.0), 1.0, smoothstep(0.85, 0.98, edge));
+    open /= 8.0;
+    // Little light finds the way around a small roof, and less under a wide one.
+    var around = 0.0;
+    if open < 1.0 { around = 0.12 * saturate(open_ring(c.xyz, 36.0, 8, noise) * 1.4 - 0.2); }
+    return mix(max(open, around + open * 0.9), 1.0, smoothstep(0.85, 0.98, edge) * (1.0 - state.roof));
+}
+
+// Share of a disc of `radius` meters without a roof, for a position in the
+// map from above.
+fn open_ring(c: vec3f, radius: f32, count: i32, noise: f32) -> f32 {
+    let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
+    var open = 0.0;
+    for (var i = 0; i < count; i++) {
+        let a = f32(i) * 2.39996 + noise * TAU;
+        let o = vec2f(cos(a), sin(a)) * radius * sqrt((f32(i) + 0.5) / f32(count)) * per_meter;
+        let q = clamp(c.xy + o, vec2f(0.01), vec2f(0.99));
+        let top = (textureSampleLevel(precipitation_map, point_sampler, q, 0) - c.z) * frame.precipitation_depth;
+        open += 1.0 - smoothstep(0.5, 1.5, top);
+    }
+    return open / f32(count);
+}
+
+fn open_around(c: vec3f, radius: f32, noise: f32) -> f32 {
+    // One gap in a roof is far too bright for eyes used to the dark.
+    return smoothstep(0.55 * state.roof, 1.0, open_ring(c, radius, 4, noise));
+}
+
+// Share of the light from the sky that reaches the air at a
+// main-camera-relative position.
+fn open_air(p: vec3f, noise: f32) -> f32 {
+    if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return 1.0; }
+    let c = frame.precipitation * vec4f(p, 1.0);
+    let open = open_around(c.xyz, 4.0, noise);
+    // Past the edge of the map, a roof goes on when the camera is under one.
+    return select(1.0 - state.roof * (1.0 - open), open, all(abs(c.xy - 0.5) < vec2f(0.49)));
 }
 
 // 1 where rain falls on a main-camera-relative position, 0 under cover.  `n`

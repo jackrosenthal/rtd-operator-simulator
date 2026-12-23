@@ -85,7 +85,7 @@ surfaces! {
     Dirt { size: 2.5, color: 0x7a6350, rough: 0.95, metal: 0.0, normal: 1.0 },
     Rock { size: 4.0, color: 0x82766a, rough: 0.9, metal: 0.0, normal: 1.2 },
     Grass { size: 1.4, color: 0x586b32, rough: 0.9, metal: 0.0, normal: 1.0 },
-    GrassDry { size: 1.4, color: 0x948358, rough: 0.92, metal: 0.0, normal: 1.0 },
+    GrassDry { size: 1.4, color: 0x90835f, rough: 0.92, metal: 0.0, normal: 1.0 },
     Mulch { size: 1.4, color: 0x553c2b, rough: 0.95, metal: 0.0, normal: 1.0 },
     Snow { size: 2.5, color: 0xeef1f5, rough: 0.75, metal: 0.0, normal: 0.8 },
     Bark { size: 1.0, color: 0x6a5b4c, rough: 0.95, metal: 0.0, normal: 1.2 },

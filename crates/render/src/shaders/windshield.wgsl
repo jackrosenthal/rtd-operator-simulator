@@ -14,7 +14,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     water += max(target_level - water, 0.0) * (1.0 - exp(-frame.dt * (0.35 + 1.4 * frame.rain) * patch_rate));
     // Drops dry off after the rain.
     water = max(water - frame.dt * 0.02 * f32(frame.rain <= 0.0), 0.0);
-    if frame.reset != 0u { water = target_level; }
+    if frame.reset == 1u { water = target_level; }
     for (var i = 0; i < 2; i++) {
         let sweep = frame.wiper_sweep[i];
         if sweep.z == 0.0 { continue; }

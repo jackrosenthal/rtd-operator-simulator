@@ -440,13 +440,12 @@ impl Renderer {
         }
         let cascades = &self.cascades;
         let falling = w.rain > 0.0 || w.snow > 0.0 || w.wetness > 0.0 || w.snow_cover > 0.0;
-        // The same depth from above shades the ground under vehicles.
-        let covered = falling || s.ambient_occlusion;
-        let from_above = covered && (redraw || self.above.is_none() || index.is_multiple_of(4));
+        // The same depth from above shades the ground under vehicles, and
+        // keeps the sky's light out of tunnels.
+        let every = if falling || s.ambient_occlusion { 4 } else { 8 };
+        let from_above = redraw || self.above.is_none() || index.is_multiple_of(every);
         if from_above {
             self.above = Some(shadows::precipitation(camera, PRECIPITATION_RESOLUTION));
-        } else if !covered {
-            self.above = None;
         }
         let above = &self.above;
 
@@ -671,7 +670,11 @@ impl Renderer {
             cascade_count: cascades.len() as u32,
             light_count: lights.in_grid as u32,
             features,
-            reset: (self.settled < 1) as u32,
+            reset: match self.settled {
+                0 => 1,
+                1..10 => 2,
+                _ => 0,
+            },
             exposure_offset: env.exposure,
             altitude: (camera.position.z * 0.001) as f32,
             windshield: scene.windshield.size.to_array(),

@@ -40,7 +40,7 @@ fn sky_toward(d: vec3f) -> vec3f {
 fn radiance(o: vec3f, d: vec3f, noise: f32) -> vec3f {
     let hit = trace_relief(o, d, 0.7 + 0.5 * noise, 0.2, 32u);
     if hit.distance < 0.0 { return sky_toward(d); }
-    return relief_light(hit, frame.probe_before, frame.reset != 0u);
+    return relief_light(hit, frame.probe_before, frame.reset == 1u);
 }
 
 @compute @workgroup_size(64)
@@ -50,7 +50,7 @@ fn trace_main(@builtin(global_invocation_id) id: vec3u) {
     let at = vec3u(i % 32u, i / 32u % 32u, i / 1024u);
     let cell = frame.probe_cell[level].xyz + vec3i(at);
     let slot = slot_of(level, cell);
-    let fresh = frame.reset != 0u || any(probes[slot].cell != cell);
+    let fresh = frame.reset == 1u || any(probes[slot].cell != cell);
     if !fresh && probes[slot].age > 8.0 && (i + frame.index) % frame.probe_turns != 0u { return; }
 
     let spacing = frame.probe_origin[level].w;

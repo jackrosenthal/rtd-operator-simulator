@@ -9,6 +9,8 @@
 var<workgroup> bins: array<atomic<u32>, 64>;
 // Count, and sum of the logarithms above LOW in 64ths, of indoor pixels.
 var<workgroup> indoor: array<atomic<u32>, 2>;
+// Weight, and sums of red and blue over luminance in 32nds.
+var<workgroup> hues: array<atomic<u32>, 3>;
 
 const LOW = -12.0;
 const HIGH = 18.0;
@@ -33,6 +35,12 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
         let ground = textureLoad(depth_map, vec2i(uv * vec2f(textureDimensions(depth_map))), 0) > 0.0;
         let w = select(0.1, 1.0, ground) * (40.0 + 280.0 * exp(-dot(q, q) * 3.0));
         atomicAdd(&bins[b], u32(w));
+        if ground {
+            let hue = clamp(c.rb / max(luminance(c), 1e-5), vec2f(0.0), vec2f(4.0)) * 32.0;
+            atomicAdd(&hues[0], u32(w));
+            atomicAdd(&hues[1], u32(w * hue.x));
+            atomicAdd(&hues[2], u32(w * hue.y));
+        }
     }
     workgroupBarrier();
     if index != 0u { return; }
@@ -67,16 +75,32 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     let inside = f32(atomicLoad(&indoor[1])) / 64.0 / max(count, 1.0) + LOW;
     // Only indoors do such surfaces fill much of the view.
     let near = smoothstep(0.08, 0.2, count / 6144.0) * smoothstep(-1.0, 6.0, log2(average));
-    let stops = clamp((log2(average) - inside) * 0.65, 0.0, 3.6) * near;
+    let stops = clamp((log2(average) - inside) * 0.56, 0.0, 3.2) * near;
     let settled = select(1.0 - exp(-frame.dt * 1.5), 1.0, frame.reset != 0u);
     out_state.indoor = exp2(mix(log2(state.indoor), stops, settled));
     // Unlit places stay dark rather than gray, and lit streets do not.
     let dim = mix(0.45, 1.0, smoothstep(-5.0, 5.0, log2(average)));
+    // Vehicles hide only the nearest sky.
+    var roof = 0.0;
+    if (frame.features & FEATURE_PRECIPITATION_MAP) != 0u {
+        let c = frame.precipitation * vec4f(0.0, 0.0, 1.0, 1.0);
+        for (var i = 0u; i < 4u; i++) { roof += 0.25 - 0.25 * open_ring(c.xyz, 8.0 + 10.0 * f32(i), 8, 0.25 * f32(i)); }
+        roof = smoothstep(0.7, 0.95, roof);
+    }
+    out_state.roof = mix(state.roof, roof, settled);
+    // Eyes get used to the color of lamps, though not fully.
+    let hue = vec2f(f32(atomicLoad(&hues[1])), f32(atomicLoad(&hues[2]))) / 32.0 / max(f32(atomicLoad(&hues[0])), 1.0);
+    let warm = saturate((hue.x - hue.y) * 2.0) * smoothstep(120.0, 20.0, average) * 0.45;
+    var gain = pow(clamp(vec3f(hue.x, (1.0 - 0.2126 * hue.x - 0.0722 * hue.y) / 0.7152, hue.y), vec3f(0.3), vec3f(3.0)), vec3f(-warm));
+    gain /= luminance(gain);
+    out_state.red = mix(state.red, gain.r, settled);
+    out_state.green = mix(state.green, gain.g, settled);
+    out_state.blue = mix(state.blue, gain.b, settled);
     out_state.average = average;
     out_state.prev_exposure = state.exposure;
     // Gray days look gray.
     let gloom = 1.0 - 0.28 * smoothstep(0.6, 1.0, frame.clouds);
     // Snow should look white, as photographers expose for snow.
-    let white = 1.0 + 0.9 * frame.snow_cover;
+    let white = 1.0 + 0.9 * frame.snow_cover * (1.0 - state.roof);
     out_state.exposure = clamp(0.34 * dim * gloom * white / max(average, 0.02), 1e-6, 5.0) * exp2(frame.exposure_offset);
 }

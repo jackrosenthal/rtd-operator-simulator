@@ -129,11 +129,13 @@ fn fs(in: Screen) -> @location(0) vec4f {
     s.lamps = select(1.0, g2.b * 2.0, indoor);
     s.model = u32(g2.a * 255.0 + 0.5);
     s.f0 = mix(vec3f(select(0.04, 0.026, s.model == MODEL_SKIN)), s.albedo, s.metallic);
+    // Leaves face every way, so a crown shows no sheen.
+    if s.model == MODEL_FOLIAGE { s.f0 = vec3f(0.012); s.roughness = max(s.roughness, 0.8); }
     let noise = dither(in.position.xy);
     var sky = select(g1.w, max(-0.001 - g1.w, 0.0), indoor);
     s.bounced = select(1.0, sky, indoor);
     s.open = saturate(sky * 1.5);
-    if view.kind == 0u {
+    if view.kind != 2u {
         var at = s.main;
         // The baked share counts the vehicle's roof, so look above the roof.
         if indoor { at.z = clamp(1.6, at.z + 0.5, at.z + 3.4); }
@@ -203,6 +205,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
                 irradiance = mix(irradiance, glow_irradiance(glow, -s.normal), 0.4 * s.param);
             }
             if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
+            // Light that comes in has met floors, seats, and walls.
+            if indoor { irradiance = mix(irradiance, vec3f(luminance(irradiance)), 0.55); }
             reach = saturate(luminance(glow_mean(glow)) / max(luminance(around), 1e-6));
             // The probes already count the buildings that the bake counted.
             if !indoor { sky = mix(sky, 1.0, 0.5 * smoothstep(0.1, 0.5, sky)); }

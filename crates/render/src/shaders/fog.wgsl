@@ -38,7 +38,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         let dt = t1 - t0;
         let p = dir * (t0 + dt * noise);
         t0 = t1;
-        var e = ambient;
+        var e = ambient * open_air(p, noise);
         // Shafts: what the shadows remove from the average haze.
         let seen = sun_visibility(p, vec3f(0.0), noise);
         e += key_light() * phase * beta * (seen - 0.55) * 0.5;

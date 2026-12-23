@@ -494,7 +494,16 @@ fn through_air(color: vec3f, p: vec3f) -> vec3f {
     let fade = saturate(d / 80.0);
     air = mix(vec4f(0.0, 0.0, 0.0, 1.0), air, fade);
     let shade = mix(1.0, 0.22, smoothstep(0.4, 1.0, frame.clouds));
-    var c = color * air.a + air.rgb * shade;
+    // Roofs keep the light off the air.
+    var open = 1.0;
+    if state.roof > 0.0 || frame.visibility < 60000.0 {
+        open = 0.0;
+        let noise = fract(dot(p, vec3f(7.13, 5.77, 9.31)));
+        for (var i = 0; i < 3; i++) {
+            open += open_air(p * (f32(i) + 0.3 + 0.4 * noise) / 3.0, noise) / 3.0;
+        }
+    }
+    var c = color * air.a + air.rgb * shade * open;
     if frame.visibility < 60000.0 {
         let beta = 3.0 / frame.visibility;
         let z0 = max(frame.offset.z, 0.0);
@@ -503,7 +512,7 @@ fn through_air(color: vec3f, p: vec3f) -> vec3f {
         let rise = dir.z * d / scale;
         let path = d * select((1.0 - exp(-rise)) / rise, 1.0, abs(rise) < 1e-3);
         let t = exp(-beta * max(path, 0.0));
-        c = c * t + weather_haze(dir) * (1.0 - t);
+        c = c * t + weather_haze(dir) * open * (1.0 - t);
     }
     return c;
 }

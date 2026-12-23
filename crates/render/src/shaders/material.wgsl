@@ -412,6 +412,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     s.emissive = m.emissive * inst.emissive;
     if m.maps.w != NONE {
         s.emissive *= sample_image(m.maps.w, uv, uv_dx, uv_dy, true).rgb;
+        // Dash lights dim in the dark.
+        if v.indoor >= 1.0 && m.kind != KIND_SCREEN {
+            s.emissive *= min(1.0, 0.3 / max(luminance(m.emissive * inst.emissive) * state.exposure * state.indoor, 1e-6));
+        }
     }
 
     // Dust in the hollows, and streaks below edges.
@@ -510,7 +514,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 s.roughness = 0.4;
             }
             // Displays dim in the dark until people can read them.
-            let white = luminance(m.emissive * inst.emissive) * state.exposure;
+            let white = luminance(m.emissive * inst.emissive) * state.exposure * select(1.0, state.indoor, v.indoor >= 1.0);
             s.emissive *= min(1.0, select(0.4, 5.0, m.params.x > 0.0) / max(white, 1e-6));
         }
         case KIND_MIRROR: {
@@ -632,8 +636,12 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         let cover = frame.snow_cover * exposed;
         let drift = tile_noise(vec3f(v.wrapped.xy / 8.0, 0.7)).r;
         let slope = smoothstep(0.2, 0.8, up);
-        let k = smoothstep(0.0, 0.28, cover * 1.5 * slope - (0.55 * height + 0.45 * drift) * 0.75
+        var k = smoothstep(0.0, 0.28, cover * 1.5 * slope - (0.55 * height + 0.45 * drift) * 0.75
             + 0.1 * (fine.r - 0.5));
+        // Clumps stay on boughs, and the rest falls off.
+        if (*s).model == MODEL_FOLIAGE {
+            k *= smoothstep(0.42, 0.56, tile_noise(v.wrapped / 2.0).r) * 0.85;
+        }
         // Two turned layers, since one shows the repeat under headlights.  Steps of
         // 1/16 keep both seamless where positions wrap.
         let p = v.wrapped.xy / 16.0;

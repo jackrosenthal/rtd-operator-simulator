@@ -112,7 +112,7 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
     let rough = select(g.z, 0.03, model == 1u);
     let depth = textureSampleLevel(depth_map, point_sampler, in.uv, 0);
     let limit = smoothstep(0.55, 0.3, rough);
-    if depth <= 0.0 || limit <= 0.0 || model == 3u || frame.reset != 0u { return vec4f(0.0); }
+    if depth <= 0.0 || limit <= 0.0 || model == 3u || frame.reset == 1u { return vec4f(0.0); }
     let p = view_position(in.uv);
     var n = normalize((view.rotation * vec4f(oct_unpack(g.xy), 0.0)).xyz);
     let noise = dither(in.position.xy);
@@ -247,7 +247,7 @@ fn fs_accumulate(in: Screen) -> @location(0) vec4f {
     let texel = 1.0 / vec2f(textureDimensions(tex1));
     let now = textureSampleLevel(tex1, point_sampler, in.uv, 0.0).rgb;
     let prev = in.uv + textureSampleLevel(tex3, point_sampler, in.uv, 0.0).xy;
-    if frame.reset != 0u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) { return vec4f(now, 1.0); }
+    if frame.reset == 1u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) { return vec4f(now, 1.0); }
     var m1 = vec3f(0.0);
     var m2 = vec3f(0.0);
     for (var i = 0; i < 25; i++) {
@@ -274,7 +274,7 @@ fn fs_settle(in: Screen) -> @location(0) vec4f {
     let now = textureSampleLevel(tex1, point_sampler, in.uv, 0.0);
     let motion = textureSampleLevel(tex3, point_sampler, in.uv, 0.0).xy;
     let prev = in.uv + motion;
-    if frame.reset != 0u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) { return now; }
+    if frame.reset == 1u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) { return now; }
     var m1 = vec4f(0.0);
     var m2 = vec4f(0.0);
     for (var i = 0; i < 9; i++) {
@@ -395,7 +395,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
         let now = view.clean_view_proj * vec4f(normalize(far.xyz / far.w), 0.0);
         prev = in.uv + (c.xy / c.w - now.xy / now.w) * vec2f(0.5, -0.5);
     }
-    if frame.reset != 0u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) {
+    if frame.reset == 1u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) {
         return vec4f(unsquash(from_ycocg(current)), near);
     }
     let mean = m1 / 9.0;
@@ -520,6 +520,7 @@ fn fs_tonemap(in: Screen) -> @location(0) vec4f {
         c /= 8.0;
     }
     c = mix(c, textureSampleLevel(tex1, clamp_sampler, in.uv, 0.0).rgb * (1.0 - BLOOM_FALLOFF), frame.bloom);
+    c *= vec3f(state.red, state.green, state.blue);
     // Rods see little color: desaturate toward blue in the dark.
     let scotopic = smoothstep(0.35, 0.01, state.average) * 0.35;
     c = mix(c, luminance(c) * vec3f(0.75, 0.95, 1.35), scotopic * smoothstep(0.25, 0.0, luminance(c)));
