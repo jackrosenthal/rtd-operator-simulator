@@ -33,6 +33,7 @@ earcut = "0.4.12"
 egui = "0.38"
 egui-wgpu = "0.38"
 egui-winit = "0.38"
+geo = "0.34"
 gilrs = "0.11"
 glam = { version = "0.34", features = ["serde", "bytemuck"] }
 harfrust = "0.16"

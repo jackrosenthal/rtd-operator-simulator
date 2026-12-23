@@ -4089,6 +4089,7 @@ dependencies = [
  "anyhow",
  "clap",
  "crossbeam-channel",
+ "geo",
  "glam",
  "i_overlay",
  "postcard",

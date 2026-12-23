@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use geo::{LineString, SimplifyIdx};
+use geo::{LineString, Simplify};
 use glam::{DVec2, DVec3};
 
 /// A polyline measured in horizontal meters.

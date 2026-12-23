@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use geo::{LineString, Simplify};
 use glam::{DVec2, DVec3};
 use rtd_core::network::{PathLeg, Shape};
 use rtd_core::world::{Control, EdgeIx, JunctionIx, NodeIx, RoadEdge, RoadGraph};
@@ -79,6 +80,7 @@ pub(crate) fn arrival(edge: &RoadEdge, forward: bool) -> (NodeIx, Control) {
 impl RoadPath {
     pub fn new(roads: &RoadGraph, points: Vec<DVec3>, dist: Vec<f64>, legs: Vec<PathLeg>) -> Self {
         let controls = controls(roads, &legs);
+        let (points, dist) = round(&points, &dist);
         Self {
             points,
             dist,
@@ -150,6 +152,78 @@ impl RoadPath {
         let b = self.controls.partition_point(|c| c.dist <= dist + range);
         &self.controls[a..b.max(a)]
     }
+}
+
+/// Turns the slight corners of a line into curves, which stay within half a
+/// meter of the line.  Tight bends stay as they are.
+fn round(points: &[DVec3], dist: &[f64]) -> (Vec<DVec3>, Vec<f64>) {
+    const TOLERANCE: f64 = 0.2;
+    /// Radians.
+    const SLIGHT: f64 = 0.15;
+    /// Meters between the points of a curve.
+    const STEP: f64 = 3.0;
+    if points.len() < 3 {
+        return (points.to_vec(), dist.to_vec());
+    }
+    let flat: LineString = points.iter().map(|p| (p.x, p.y)).collect();
+    let kept = flat.simplify_idx(TOLERANCE);
+    let xy = |n: usize| points[kept[n]].truncate();
+    let length = |n: usize| (dist[kept[n + 1]] - dist[kept[n]]).max(1e-9);
+    let last = kept.len() - 1;
+    let turns: Vec<f64> = (0..=last)
+        .map(|n| match n {
+            0 => 0.0,
+            n if n == last => 0.0,
+            n => (xy(n) - xy(n - 1)).angle_to(xy(n + 1) - xy(n)).abs(),
+        })
+        .collect();
+    let tight = |n: usize| turns[n].max(turns[n + 1]) > SLIGHT;
+    // Meters of the curve at a corner, before and after.
+    let reach = |n: usize| {
+        if n == 0 || n == last || turns[n] < 1e-3 || tight(n - 1) || tight(n) {
+            return 0.0;
+        }
+        (4.0 * TOLERANCE / turns[n]).min(length(n - 1).min(length(n)) / 2.0)
+    };
+    let height = |s: f64| {
+        let i = dist.partition_point(|&d| d <= s).clamp(1, dist.len() - 1);
+        let f = (s - dist[i - 1]) / (dist[i] - dist[i - 1]).max(1e-9);
+        points[i - 1].z + (points[i].z - points[i - 1].z) * f.clamp(0.0, 1.0)
+    };
+    let (mut out, mut along) = (vec![points[0]], vec![dist[0]]);
+    let mut add = |p: DVec2, s: f64| {
+        if s > along[along.len() - 1] + 0.01 {
+            out.push(p.extend(height(s)));
+            along.push(s);
+        }
+    };
+    for n in 0..last {
+        let (a, b) = (kept[n], kept[n + 1]);
+        let (from, to) = (dist[a] + reach(n), dist[b] - reach(n + 1));
+        let straight = |s: f64| xy(n).lerp(xy(n + 1), (s - dist[a]) / length(n));
+        for (p, &s) in points[a + 1..b].iter().zip(&dist[a + 1..b]) {
+            if tight(n) {
+                add(p.truncate(), s);
+            } else if s > from && s < to {
+                add(straight(s), s);
+            }
+        }
+        add(straight(to), to);
+        let curve = reach(n + 1);
+        if curve > 0.0 {
+            let corner = xy(n + 1);
+            let end = corner.lerp(xy(n + 2), curve / length(n + 1));
+            let count = (2.0 * curve / STEP).ceil().max(2.0) as usize;
+            for k in 1..=count {
+                let t = k as f64 / count as f64;
+                let on = straight(to).lerp(corner, t).lerp(corner.lerp(end, t), t);
+                add(on, to + 2.0 * curve * t);
+            }
+        }
+    }
+    let end = out.len() - 1;
+    (out[end], along[end]) = (points[points.len() - 1], dist[dist.len() - 1]);
+    (out, along)
 }
 
 fn controls(roads: &RoadGraph, legs: &[PathLeg]) -> Vec<ControlPoint> {

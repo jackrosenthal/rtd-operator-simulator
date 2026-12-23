@@ -6,7 +6,7 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-geo = "0.34"
+geo.workspace = true
 glam.workspace = true
 jiff.workspace = true
 rand.workspace = true
