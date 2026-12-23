@@ -73,7 +73,7 @@ pub(crate) struct CullView {
     pub min_size: f32,
     pub instance_count: u32,
     pub command_offset: u32,
-    pub visible_offset: u32,
+    pub pad: u32,
     /// Largest size per meter of radius, however close the camera is.
     pub size_cap: f32,
     /// Smaller instances are skipped, in meters.
@@ -117,7 +117,7 @@ impl CullView {
             min_size: 0.0,
             instance_count: 0,
             command_offset: 0,
-            visible_offset: 0,
+            pad: 0,
             size_cap: f32::MAX,
             min_radius: 0.0,
             part_planes: 6,
@@ -548,7 +548,9 @@ impl Draws {
         self.counts.retain(|_, c| c.0 > 0);
         let mut meshes = vec![GpuMesh::default(); geometry.slots as usize];
         let mut lods = Vec::new();
+        // Parts, and the row of the level that draws each.
         let mut parts: Vec<(Part, u32)> = Vec::new();
+        let mut reserves: Vec<u32> = Vec::new();
         let mut sorted: Vec<_> = geometry.meshes.iter().collect();
         sorted.sort_unstable_by_key(|(id, _)| **id);
         for (id, mesh) in sorted {
@@ -566,11 +568,13 @@ impl Draws {
                 pad: 0,
             };
             for l in &mesh.lods {
+                let row = lods.len() as u32;
                 lods.push(GpuLod {
                     first_part: parts.len() as u32,
                     ..l.gpu
                 });
-                parts.extend(l.parts.iter().map(|&p| (p, reserve)));
+                reserves.push(reserve);
+                parts.extend(l.parts.iter().map(|&p| (p, row)));
             }
         }
 
@@ -581,20 +585,32 @@ impl Draws {
         let mut part_commands = vec![0; parts.len()];
         self.template.clear();
         let mut first_instance = 0;
+        // Parts which always draw together share a slice; see `cull.wgsl`.
+        let mut shared = vec![NONE; lods.len()];
         for bucket in Bucket::ALL {
             let start = self.template.len() as u32;
             for &i in &queue {
-                let (p, reserve) = &parts[i];
+                let (p, row) = &parts[i];
                 if p.bucket == bucket {
+                    let row = *row as usize;
+                    let together = p.sphere.is_none();
+                    let mut slice = first_instance;
+                    if together && shared[row] != NONE {
+                        slice = shared[row];
+                    } else {
+                        first_instance += reserves[row];
+                    }
+                    if together {
+                        shared[row] = slice;
+                    }
                     part_commands[i] = self.template.len() as u32 | (bucket as u32) << 28;
                     self.template.push(DrawCommand {
                         index_count: p.index_count,
                         instance_count: 0,
                         first_index: p.first_index,
                         base_vertex: p.base_vertex as i32,
-                        first_instance,
+                        first_instance: slice,
                     });
-                    first_instance += reserve;
                 }
             }
             self.buckets[bucket as usize] = (start, self.template.len() as u32 - start);
@@ -647,7 +663,6 @@ impl Draws {
         for (i, v) in views.iter_mut().enumerate() {
             v.instance_count = self.instance_count();
             v.command_offset = i as u32 * self.commands_per_view;
-            v.visible_offset = i as u32 * self.visible_per_view;
             let at = i * VIEW_STRIDE as usize;
             bytes[at..at + size_of::<CullView>()].copy_from_slice(bytemuck::bytes_of(v));
         }

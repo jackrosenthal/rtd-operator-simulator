@@ -52,7 +52,15 @@ impl Culling {
                     entry(3, &draws.lods),
                     entry(4, &draws.part_commands),
                     entry(5, &draws.commands),
-                    entry(6, &draws.visible),
+                    // All slices together can pass the limit of a binding.
+                    wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                            buffer: &draws.visible,
+                            offset: draws.visible_offset(i as usize).into(),
+                            size: wgpu::BufferSize::new(draws.visible_size()),
+                        }),
+                    },
                     entry(7, &draws.part_spheres),
                 ],
             });
