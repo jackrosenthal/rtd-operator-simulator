@@ -8,6 +8,7 @@ use wgpu::{
 };
 
 use crate::gpu::Gpu;
+use crate::timer::{Pass, Recorder};
 
 macro_rules! shaders {
     ($($name:literal),*) => {
@@ -321,12 +322,12 @@ pub(crate) fn color(
 }
 
 pub(crate) fn begin<'e>(
-    encoder: &'e mut wgpu::CommandEncoder,
+    encoder: &'e mut Recorder,
     label: &str,
     colors: &[Option<wgpu::RenderPassColorAttachment<'_>>],
     depth: Option<wgpu::RenderPassDepthStencilAttachment<'_>>,
-) -> wgpu::RenderPass<'e> {
-    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+) -> Pass<'e> {
+    encoder.begin(&wgpu::RenderPassDescriptor {
         label: Some(label),
         color_attachments: colors,
         depth_stencil_attachment: depth,

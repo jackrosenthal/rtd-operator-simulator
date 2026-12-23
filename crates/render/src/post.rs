@@ -10,6 +10,7 @@ use crate::pass::{
     pipeline_layout, view,
 };
 use crate::targets::{Screen, Surfaces};
+use crate::timer::Recorder;
 
 pub(crate) struct Post {
     layout: wgpu::BindGroupLayout,
@@ -123,7 +124,7 @@ impl Post {
     fn draw(
         &self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut Recorder,
         groups: &Groups<'_>,
         pipeline: &wgpu::RenderPipeline,
         output: &wgpu::TextureView,
@@ -151,7 +152,7 @@ impl Post {
     pub fn occlusion(
         &self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut Recorder,
         groups: &Groups<'_>,
         s: &Surfaces,
         screen: &Screen,
@@ -171,7 +172,7 @@ impl Post {
     pub fn reflections(
         &self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut Recorder,
         groups: &Groups<'_>,
         s: &Surfaces,
         screen: &Screen,
@@ -213,7 +214,7 @@ impl Post {
     pub fn antialias(
         &self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut Recorder,
         groups: &Groups<'_>,
         s: &Surfaces,
         history: &wgpu::TextureView,
@@ -229,7 +230,7 @@ impl Post {
     pub fn finish(
         &mut self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut Recorder,
         groups: &Groups<'_>,
         s: &Surfaces,
         screen: &Screen,
@@ -293,7 +294,7 @@ impl Post {
     pub fn measure(
         &self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut Recorder,
         shared: &Shared,
         frame: &wgpu::BindGroup,
         image: &wgpu::TextureView,

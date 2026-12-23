@@ -1,6 +1,6 @@
 //! Runs without a window: pictures, and the automatic operator.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -238,6 +238,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         // Mirrors and shadows take turns, so one frame does not tell all.
         const FRAMES: u32 = 4;
         let mut costs = Vec::new();
+        view.renderer.set_counting(true);
         for _ in 0..FRAMES {
             view.update(&sim, &devices, 1.0, 0.016, Vec::new());
             let camera = view.camera(&sim, 1.0);
@@ -246,10 +247,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         }
         print_costs(&costs, FRAMES);
         print_memory(&view);
-        println!("\nMilliseconds on the graphics card:");
-        for (name, ms) in view.renderer.timings() {
-            println!("{name:<32}{ms:>8.2}");
-        }
+        print_work(&view, shot.width * shot.height);
     }
     let s = view.renderer.stats();
     println!(
@@ -283,6 +281,25 @@ fn print_memory(view: &View) {
     meshes.sort_by_key(|m| std::cmp::Reverse(m.1));
     for (label, bytes) in meshes {
         println!("{label:<32}{:>8.0}", mb(bytes));
+    }
+}
+
+/// Milliseconds, thousands of vertices and triangles, and pixels shaded per
+/// pixel of the picture, by pass.
+fn print_work(view: &View, pixels: u32) {
+    println!(
+        "\n{:<16}{:>8}{:>10}{:>10}{:>8}",
+        "pass", "ms", "k vertex", "k tri", "shaded"
+    );
+    let work: HashMap<_, _> = view.renderer.work().iter().copied().collect();
+    for (name, ms) in view.renderer.timings() {
+        let w = work.get(name).copied().unwrap_or_default();
+        println!(
+            "{name:<16}{ms:>8.2}{:>10}{:>10}{:>8.2}",
+            w.vertices / 1000,
+            w.triangles / 1000,
+            w.pixels as f64 / f64::from(pixels),
+        );
     }
 }
 

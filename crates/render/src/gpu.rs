@@ -89,7 +89,10 @@ impl Gpu {
             None => fastest.context(NoAdapter)?,
         };
         let available = adapter.features();
-        let wanted = Features::TEXTURE_COMPRESSION_BC | Features::INDIRECT_FIRST_INSTANCE | TIMER;
+        let wanted = Features::TEXTURE_COMPRESSION_BC
+            | Features::INDIRECT_FIRST_INSTANCE
+            | Features::PIPELINE_STATISTICS_QUERY
+            | TIMER;
         let features = available & wanted;
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {

@@ -28,7 +28,7 @@ use crate::sky::{self, Sky};
 use crate::surfaces::Library;
 use crate::target::Target;
 use crate::targets::{ALBEDO, MATERIAL, MOTION, NORMAL, Screen, Surfaces};
-use crate::timer::Timer;
+use crate::timer::{Recorder, Timer, Work};
 use crate::uploader::{Command, Uploader, Vertex};
 use crate::view::{MAX_VIEWS, SecondaryView};
 
@@ -297,21 +297,19 @@ impl Renderer {
         self.time = (self.time + dt) % 1024.0;
 
         let plan = self.plan(scene, camera, dt, size, reset);
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        let mut timer = std::mem::take(&mut self.timer);
-        timer.start(&gpu);
-        self.encode(&gpu, &mut encoder, &mut timer, scene, &plan, target);
+        let mut encoder = std::mem::take(&mut self.timer).start(&gpu);
+        self.encode(&gpu, &mut encoder, scene, &plan, target);
         self.draw_lines(&gpu, &mut encoder, scene, camera, &plan, target);
-        timer.mark(&mut encoder, "interface");
+        encoder.mark("interface");
         ui(&mut Ui {
             device: &gpu.device,
             queue: &gpu.queue,
             encoder: &mut encoder,
             target,
         });
-        timer.finish(&mut encoder);
+        let (commands, timer) = encoder.finish();
         self.timer = timer;
-        gpu.queue.submit([encoder.finish()]);
+        gpu.queue.submit([commands]);
 
         self.stats = Stats {
             draws: self.draws.stats.draws,
@@ -630,17 +628,15 @@ impl Renderer {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn encode(
         &mut self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        timer: &mut Timer,
+        encoder: &mut Recorder,
         scene: &Scene,
         plan: &Plan,
         target: Target<'_>,
     ) {
-        timer.mark(encoder, "culling");
+        encoder.mark("culling");
         let count = plan.culls.len() as u32;
         if gpu.caps.gpu_culling {
             self.culling.run(gpu, encoder, &self.draws, count);
@@ -649,7 +645,7 @@ impl Renderer {
             self.draws
                 .cull_on_cpu(gpu, scene, &self.geometry, &plan.culls);
         }
-        timer.mark(encoder, "sky");
+        encoder.mark("sky");
         self.sky
             .prepare(gpu, &self.shared, encoder, &self.maps.blank_depth);
 
@@ -672,7 +668,7 @@ impl Renderer {
         let tables = self.scene_group(gpu, &self.maps.view_array);
         let mut batches = 0;
         let mut index = 1;
-        let mut shadow = |encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView| {
+        let mut shadow = |encoder: &mut Recorder, target: &wgpu::TextureView| {
             let mut pass = begin(encoder, "shadow", &[], depth(target, true));
             self.geometry_pass(&mut pass, &plain, &views, &tables, index);
             for (pipeline, bucket) in self.pipelines.depth.iter().zip(CASTERS) {
@@ -688,7 +684,7 @@ impl Renderer {
                 Map::Lamp(_) => "lamp shadows",
                 Map::Cascade(_) | Map::Above => "shadows",
             };
-            timer.mark(encoder, name);
+            encoder.mark(name);
             match *map {
                 Map::Cascade(i) => shadow(encoder, &layer(&self.maps.cascades, i)),
                 Map::Lamp(i) => shadow(encoder, &layer(&self.maps.spots, i)),
@@ -698,7 +694,7 @@ impl Renderer {
 
         // Mirrors, each through the same small targets.
         if !plan.mirrors.is_empty() {
-            timer.mark(encoder, "mirrors");
+            encoder.mark("mirrors");
             let m = self.settings.mirror_resolution;
             let targets = self
                 .mirror
@@ -737,7 +733,7 @@ impl Renderer {
         }
 
         let (s, screen) = self.main.as_ref().expect("render sized the targets");
-        timer.mark(encoder, "opaque");
+        encoder.mark("opaque");
         batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, s, 0);
         let groups = Groups {
             frame: &frame,
@@ -753,15 +749,15 @@ impl Renderer {
             }
         };
         if self.settings.ambient_occlusion {
-            timer.mark(encoder, "occlusion");
+            encoder.mark("occlusion");
             self.post.occlusion(gpu, encoder, &groups, s, screen);
         }
         if self.settings.reflections {
-            timer.mark(encoder, "reflections");
+            encoder.mark("reflections");
             self.post.reflections(gpu, encoder, &groups, s, screen, old);
         }
         if plan.foggy {
-            timer.mark(encoder, "fog");
+            encoder.mark("fog");
             let light = self.light_group(gpu, s, Some(screen), &s.emissive, None);
             let out = bind(gpu, &self.layouts.fog_out, &[Res::View(&screen.fog)]);
             let mut pass = encoder.begin_compute_pass(&Default::default());
@@ -773,7 +769,7 @@ impl Renderer {
             let (x, y, _) = screen.fog_size;
             pass.dispatch_workgroups(x.div_ceil(8), y.div_ceil(8), 1);
         }
-        timer.mark(encoder, "lighting");
+        encoder.mark("lighting");
         let fog = plan.foggy.then_some(&screen.fog);
         {
             let light = self.light_group(gpu, s, Some(screen), &s.emissive, fog);
@@ -782,7 +778,7 @@ impl Renderer {
             pass.set_pipeline(&self.pipelines.deferred);
             pass.draw(0..3, 0..1);
         }
-        timer.mark(encoder, "glass");
+        encoder.mark("glass");
         self.clear_windshield(gpu, encoder, &frame);
         let (rain, snow) = plan.drops;
         if rain + snow > 0 {
@@ -817,13 +813,13 @@ impl Renderer {
             batches += 1;
         }
         let image = if self.settings.taa {
-            timer.mark(encoder, "upscaling");
+            encoder.mark("upscaling");
             self.post.antialias(gpu, encoder, &groups, s, old, new);
             new
         } else {
             &s.hdr
         };
-        timer.mark(encoder, "post");
+        encoder.mark("post");
         self.post.measure(gpu, encoder, shared, &frame, image, s);
         self.post
             .finish(gpu, encoder, &groups, s, screen, image, &target);
@@ -863,7 +859,7 @@ impl Renderer {
     fn gbuffer(
         &self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut Recorder,
         frame: &wgpu::BindGroup,
         views: &wgpu::BindGroup,
         tables: &wgpu::BindGroup,
@@ -942,12 +938,7 @@ impl Renderer {
     }
 
     /// Adds rain to the windshield, and wipes along the blades' sweep.
-    fn clear_windshield(
-        &self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        frame: &wgpu::BindGroup,
-    ) {
+    fn clear_windshield(&self, gpu: &Gpu, encoder: &mut Recorder, frame: &wgpu::BindGroup) {
         let now = self.index as usize % 2;
         let group = bind(
             gpu,
@@ -967,7 +958,7 @@ impl Renderer {
     fn draw_lines(
         &mut self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        encoder: &mut Recorder,
         scene: &mut Scene,
         camera: &Camera,
         _plan: &Plan,
@@ -1058,7 +1049,18 @@ impl Renderer {
     /// order.  The parts that ran add up to the frame's GPU time.  Empty when
     /// the adapter cannot measure.
     pub fn timings(&self) -> &[(&'static str, f32)] {
-        self.timer.latest()
+        &self.timer.timings
+    }
+
+    /// Switches [`Renderer::work`], which slows the graphics card down.
+    pub fn set_counting(&mut self, on: bool) {
+        self.timer.set_counting(&self.gpu, on);
+    }
+
+    /// Triangles and shaded pixels by the names of [`Renderer::timings`], for
+    /// a recent frame.
+    pub fn work(&self) -> &[(&'static str, Work)] {
+        &self.timer.work
     }
 
     pub fn stats(&self) -> Stats {
