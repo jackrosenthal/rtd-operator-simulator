@@ -1,0 +1,124 @@
+//! RTD's trains.
+//!
+//! Light rail cars have a cab at each end.  Parts of the rear cab's half
+//! carry the front half's names plus `.b`.  A few readings which
+//! `VehicleState` lacks move the model, by name in `Signals::readings`:
+//!
+//! - `pantograph`: height of the contact wire above the rail in meters, or 0
+//!   to fold the arm.
+//! - `coupler` and `coupler.b`: angle of the coupler from the body's center
+//!   line in radians, positive to the left of that end.
+
+mod art;
+pub mod controls;
+mod coupler;
+pub mod emu;
+mod emu_cab;
+mod emu_cabin;
+pub mod hull;
+pub mod lrv;
+mod lrv_cab;
+mod lrv_cabin;
+mod panels;
+mod pantograph;
+mod truck;
+
+use glam::Affine3A;
+use rtd_core::vehicle::{VehicleClass, VehicleSpec};
+
+pub use controls::{end_lamps, turned};
+
+use crate::build::Builder;
+use crate::bus::Detail;
+use crate::model::{Level, VehicleModel};
+use crate::palette::Mat;
+
+/// Builds one car.  `number` is painted nowhere, but selects the seats and
+/// equipment of the car's order, and whether a commuter car has a pantograph.
+pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
+    match spec.class {
+        VehicleClass::CommuterRail => emu::build(spec, number, detail),
+        _ => lrv::build(spec, number, detail),
+    }
+}
+
+/// Lowers the detail of the near level for parts which are small, or show
+/// only through windows.
+fn plain(b: &mut Builder) {
+    if b.detail < 0.6 {
+        b.detail = b.detail.min(0.34);
+    }
+}
+
+/// Part of a car around one cab, in coordinates that run back from the cab.
+#[derive(Clone, Copy, Debug)]
+pub struct End {
+    pub root: usize,
+    /// The end that leads, with the player's cab.
+    pub lead: bool,
+    pub detail: Detail,
+}
+
+impl End {
+    pub fn name(&self, base: &str) -> String {
+        if self.lead {
+            base.into()
+        } else {
+            format!("{base}.b")
+        }
+    }
+
+    pub fn node(&self, m: &mut VehicleModel, name: &str, local: Affine3A) -> usize {
+        m.node(&self.name(name), Some(self.root), local)
+    }
+
+    /// Adds a part with one mesh per level, up to `last`.
+    pub fn part(
+        &self,
+        m: &mut VehicleModel,
+        name: &str,
+        last: Level,
+        local: Affine3A,
+        f: impl Fn(&mut Builder),
+    ) -> usize {
+        let node = self.node(m, name, local);
+        for &level in self.detail.levels() {
+            if level <= last {
+                m.mesh(node, level, &f);
+            }
+        }
+        node
+    }
+
+    pub fn lamp(
+        &self,
+        m: &mut VehicleModel,
+        name: &str,
+        mat: Mat,
+        color: u32,
+        f: impl Fn(&mut Builder),
+    ) -> usize {
+        self.lamp_named(m, &self.name(name), mat, color, f)
+    }
+
+    /// Lamp whose name does not depend on the end.
+    pub fn lamp_named(
+        &self,
+        m: &mut VehicleModel,
+        name: &str,
+        mat: Mat,
+        color: u32,
+        f: impl Fn(&mut Builder),
+    ) -> usize {
+        let node = m.node(name, Some(self.root), Affine3A::IDENTITY);
+        for &level in self.detail.levels() {
+            if level != Level::Far {
+                m.mesh(node, level, |b| {
+                    b.set(mat, color);
+                    f(b);
+                });
+            }
+        }
+        node
+    }
+}

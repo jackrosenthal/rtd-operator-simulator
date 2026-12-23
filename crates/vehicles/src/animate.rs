@@ -8,6 +8,7 @@ use rtd_core::vehicle::{Blinker, Controls, Gear, VehicleState, Wipers};
 use rtd_render::{ModelId, Scene, Wiper};
 
 use crate::model::{Control, ControlKind, Motion, VehicleModel};
+use crate::rail::controls;
 
 /// What moves a [`Drive`].
 #[derive(Clone, Debug, PartialEq)]
@@ -286,7 +287,7 @@ impl Animator {
             "needle.fuel" => 0.75,
             "needle.oil" if running => 25.0 + state.engine_rpm * 0.018,
             "needle.water" => 185.0,
-            _ => 0.0,
+            _ => controls::reading(name),
         }
     }
 
@@ -318,7 +319,7 @@ impl Animator {
             "lamp.validator" => true,
             _ => match indexed(name) {
                 Some(("lamp.bay", i)) => s.luggage_doors.get(i).is_some_and(|&d| d > 0.0),
-                _ => false,
+                _ => return controls::lamp(name, s, c, flash),
             },
         };
         f32::from(u8::from(on))
@@ -375,7 +376,9 @@ pub fn control_position(name: &str, c: &Controls, signals: &Signals) -> f32 {
         _ => match indexed(name) {
             Some(("door", i)) => on(door(i)),
             Some(("bay", i)) => on(c.luggage_doors_open.get(i).copied().unwrap_or(false)),
-            _ => signals.switches.get(name).copied().unwrap_or(0.0),
+            _ => controls::position(name, c)
+                .or_else(|| signals.switches.get(name).copied())
+                .unwrap_or(0.0),
         },
     }
 }
@@ -444,6 +447,7 @@ pub fn operate(name: &str, position: f32, c: &mut Controls, signals: &mut Signal
             Some(("door", i)) => set(&mut c.doors_open, i, on),
             Some(("bay", i)) => set(&mut c.luggage_doors_open, i, on),
             _ => {
+                controls::operate(name, position, c, signals);
                 signals.switches.insert(name.into(), position);
             }
         },

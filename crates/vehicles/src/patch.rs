@@ -138,6 +138,13 @@ impl Curve {
             + (t3 - t2) * h * tangent(i + 1)
     }
 
+    /// Heights at which to split a surface that follows the curve.
+    pub fn breaks(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        self.knots(&mut out);
+        out
+    }
+
     /// Heights between which linear pieces stay within half a millimeter or
     /// so of the curve.
     fn knots(&self, out: &mut Vec<f32>) {

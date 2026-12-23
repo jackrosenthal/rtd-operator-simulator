@@ -83,7 +83,12 @@ impl Uploaded {
             nodes
         };
         add("film", scheme.film(model), film, 0.02);
-        let marks = add("mark", scheme.markings(model), paint, 0.15);
+        // The base material picks the pass, whatever `Placed` covers it with.
+        let decal = up.add_material(&Material {
+            shading: Shading::Decal { wear: 0.0 },
+            ..Material::default()
+        });
+        let marks = add("mark", scheme.markings(model), decal, 0.15);
         Self {
             model: out,
             materials: self.materials.clone(),
@@ -150,7 +155,9 @@ impl Placed {
                 rgba: [0, 0, 0, 255].repeat((width * height) as usize),
             });
             let nits = if s.led { LED } else { LCD };
-            cover(scene, s.node, &Material::screen(image, nits));
+            for &node in std::iter::once(&s.node).chain(&s.also) {
+                cover(scene, node, &Material::screen(image, nits));
+            }
             displays.insert(s.name.clone(), image);
         }
         for (k, m) in model.mirrors.iter().enumerate() {

@@ -176,6 +176,7 @@ pub fn screen_mesh(
             pixels,
             size,
             led,
+            also: Vec::new(),
         });
     }
 }

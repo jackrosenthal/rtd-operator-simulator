@@ -5079,28 +5079,28 @@ evidence = "269, 275, and 110, 2026; 310"
 [[body]]
 vehicles = ["rotem-silverliner-v"]
 view = "street"
-glass = [[0.79, 2.314, 1.34, 3.146], [2.2, 2.383, 2.89, 3.129], [3.14, 2.383, 4.54, 3.129], [4.79, 2.383, 6.19, 3.129], [9.76, 2.383, 11.16, 3.129], [11.41, 2.383, 12.81, 3.129], [13.06, 2.383, 14.46, 3.129], [14.71, 2.383, 16.11, 3.129], [20.37, 2.383, 21.76, 3.129], [22.02, 2.383, 23.42, 3.129], [23.67, 2.383, 25.07, 3.129]]
-door = [[7.34, 1.299, 8.69, 3.432], [17.3, 1.299, 18.64, 3.432]]
-door_glass = [[7.49, 2.349, 7.88, 3.146], [8.14, 2.349, 8.53, 3.146], [17.44, 2.349, 17.84, 3.146], [18.09, 2.349, 18.49, 3.146]]
-sign = [[4.95, 3.363, 6.03, 3.562], [20.53, 3.363, 21.61, 3.554]]
-evidence = "RTD's 2025 ad guide; door centers fall 0.6 m from those in assets/vehicles"
+glass = [[0.79, 2.194, 1.34, 3.026], [2.2, 2.263, 2.89, 3.009], [3.14, 2.263, 4.54, 3.009], [4.79, 2.263, 6.19, 3.009], [9.76, 2.263, 11.16, 3.009], [11.41, 2.263, 12.81, 3.009], [13.06, 2.263, 14.46, 3.009], [14.71, 2.263, 16.11, 3.009], [20.37, 2.263, 21.76, 3.009], [22.02, 2.263, 23.42, 3.009], [23.67, 2.263, 25.07, 3.009]]
+door = [[7.34, 1.299, 8.69, 3.312], [17.3, 1.299, 18.64, 3.312]]
+door_glass = [[7.49, 2.229, 7.88, 3.026], [8.14, 2.229, 8.53, 3.026], [17.44, 2.229, 17.84, 3.026], [18.09, 2.229, 18.49, 3.026]]
+sign = [[4.95, 3.243, 6.03, 3.442], [20.53, 3.243, 21.61, 3.434]]
+evidence = "RTD's 2025 ad guide, lowered 0.12 m to fit the photo of 4001 and 4004, coupled"
 
 [[body]]
 vehicles = ["rotem-silverliner-v"]
 view = "curb"
-glass = [[0.79, 2.314, 1.34, 3.146], [2.2, 2.383, 2.89, 3.129], [3.14, 2.383, 4.54, 3.129], [4.79, 2.383, 6.19, 3.129], [9.76, 2.383, 11.16, 3.129], [11.41, 2.383, 12.81, 3.129], [13.06, 2.383, 14.46, 3.129], [14.71, 2.383, 16.11, 3.129], [20.37, 2.383, 21.76, 3.129], [22.02, 2.383, 23.42, 3.129], [23.67, 2.383, 25.07, 3.129]]
-door = [[7.34, 1.299, 8.69, 3.432], [17.3, 1.299, 18.64, 3.432]]
-door_glass = [[7.49, 2.349, 7.88, 3.146], [8.14, 2.349, 8.53, 3.146], [17.44, 2.349, 17.84, 3.146], [18.09, 2.349, 18.49, 3.146]]
-sign = [[4.95, 3.363, 6.03, 3.562], [20.53, 3.363, 21.61, 3.554]]
-evidence = "RTD's 2025 ad guide"
+glass = [[0.79, 2.194, 1.34, 3.026], [2.2, 2.263, 2.89, 3.009], [3.14, 2.263, 4.54, 3.009], [4.79, 2.263, 6.19, 3.009], [9.76, 2.263, 11.16, 3.009], [11.41, 2.263, 12.81, 3.009], [13.06, 2.263, 14.46, 3.009], [14.71, 2.263, 16.11, 3.009], [20.37, 2.263, 21.76, 3.009], [22.02, 2.263, 23.42, 3.009], [23.67, 2.263, 25.07, 3.009]]
+door = [[7.34, 1.299, 8.69, 3.312], [17.3, 1.299, 18.64, 3.312]]
+door_glass = [[7.49, 2.229, 7.88, 3.026], [8.14, 2.229, 8.53, 3.026], [17.44, 2.229, 17.84, 3.026], [18.09, 2.229, 18.49, 3.026]]
+sign = [[4.95, 3.243, 6.03, 3.442], [20.53, 3.243, 21.61, 3.434]]
+evidence = "RTD's 2025 ad guide, lowered 0.12 m to fit the photo of 4001 and 4004, coupled"
 
 [[body]]
 vehicles = ["rotem-silverliner-v"]
 view = "front"
-glass = [[-1.26, 2.331, -0.54, 3.181], [-0.21, 2.314, 0.34, 3.216], [0.67, 2.331, 1.39, 3.181]]
-sign = [[-1.32, 3.28, -0.7, 3.52]]
-lamp = [[-1.54, 3.6, -1.34, 3.78], [1.34, 3.6, 1.54, 3.78]]
-evidence = "RTD's 2025 ad guide"
+glass = [[-1.26, 2.211, -0.54, 3.061], [-0.21, 2.194, 0.34, 3.096], [0.67, 2.211, 1.39, 3.061]]
+sign = [[-1.32, 3.16, -0.7, 3.4]]
+lamp = [[-1.54, 3.48, -1.34, 3.66], [1.34, 3.48, 1.54, 3.66]]
+evidence = "RTD's 2025 ad guide, lowered 0.12 m to fit the photo of 4001 and 4004, coupled"
 
 [[body]]
 vehicles = ["rotem-silverliner-v"]
@@ -5117,28 +5117,28 @@ evidence = "4003, 4009, 4016, 4024, 4046, and 4054.  The base is bare stainless 
 [[livery.paint]]
 view = "street"
 color = "#1C3F9E"
-region = [[0.57, 2.19], [7.2, 2.19], [7.2, 1.87], [0.57, 1.87]]
+region = [[0.57, 2.07], [7.2, 2.07], [7.2, 1.75], [0.57, 1.75]]
 layer = 5
 evidence = "4016 and 4054; 4024"
 
 [[livery.paint]]
 view = "street"
 color = "#1C3F9E"
-region = [[8.72, 2.19], [17.24, 2.19], [17.24, 1.87], [8.72, 1.87]]
+region = [[8.72, 2.07], [17.24, 2.07], [17.24, 1.75], [8.72, 1.75]]
 layer = 5
 evidence = "4016 and 4054; 4024"
 
 [[livery.paint]]
 view = "street"
 color = "#1C3F9E"
-region = [[18.7, 2.19], [25.33, 2.19], [25.33, 1.87], [18.7, 1.87]]
+region = [[18.7, 2.07], [25.33, 2.07], [25.33, 1.75], [18.7, 1.75]]
 layer = 5
 evidence = "4016 and 4054; 4024"
 
 [[livery.graphic]]
 view = "street"
 file = "commuter-rail/stripes.svg"
-anchor = [3.955, 2.03]
+anchor = [3.955, 1.91]
 size = [6.49, 0.32]
 layer = 10
 uncertainty = 0.03
@@ -5148,7 +5148,7 @@ evidence = "4016 and 4054; 4024"
 [[livery.graphic]]
 view = "street"
 file = "commuter-rail/stripes.svg"
-anchor = [12.98, 2.03]
+anchor = [12.98, 1.91]
 size = [8.52, 0.32]
 layer = 10
 uncertainty = 0.03
@@ -5158,7 +5158,7 @@ evidence = "4016 and 4054; 4024"
 [[livery.graphic]]
 view = "street"
 file = "commuter-rail/stripes.svg"
-anchor = [21.215, 2.03]
+anchor = [21.215, 1.91]
 size = [5.03, 0.32]
 layer = 10
 uncertainty = 0.03
@@ -5168,7 +5168,7 @@ evidence = "4016 and 4054; 4024"
 [[livery.graphic]]
 view = "street"
 file = "commuter-rail/peaks.svg"
-anchor = [24.18, 2.03]
+anchor = [24.18, 1.91]
 size = [0.9, 0.32]
 mirror = true
 layer = 10
@@ -5179,7 +5179,7 @@ evidence = "4024, at the end without a cab"
 [[livery.graphic]]
 view = "street"
 file = "rtd/logo-white.svg"
-anchor = [2.305, 2.084]
+anchor = [2.305, 1.964]
 size = [0.33, 0.152]
 layer = 20
 uncertainty = 0.03
@@ -5191,7 +5191,7 @@ view = "street"
 text = "{number}"
 glyphs = "lettering/number"
 color = "#2B2C30"
-anchor = [0.92, 3.515]
+anchor = [0.92, 3.395]
 height = 0.114
 layer = 30
 uncertainty = 0.05
@@ -5203,7 +5203,7 @@ view = "street"
 text = "{number}"
 glyphs = "lettering/number"
 color = "#2B2C30"
-anchor = [24.95, 3.515]
+anchor = [24.95, 3.395]
 height = 0.114
 layer = 30
 uncertainty = 0.05
@@ -5213,7 +5213,7 @@ evidence = "4024"
 [[livery.graphic]]
 view = "street"
 file = "decals/no-smoking.svg"
-anchor = [7.025, 3.03]
+anchor = [7.025, 2.91]
 size = [0.25, 0.28]
 layer = 30
 uncertainty = 0.05
@@ -5223,7 +5223,7 @@ evidence = "4016 and 4024"
 [[livery.graphic]]
 view = "street"
 file = "decals/no-smoking.svg"
-anchor = [18.925, 3.03]
+anchor = [18.925, 2.91]
 size = [0.25, 0.28]
 layer = 30
 uncertainty = 0.05
@@ -5233,7 +5233,7 @@ evidence = "4016 and 4024"
 [[livery.graphic]]
 view = "street"
 file = "decals/emergency-access.svg"
-anchor = [3.925, 2.275]
+anchor = [3.925, 2.155]
 size = [0.41, 0.05]
 layer = 30
 uncertainty = 0.05
@@ -5243,7 +5243,7 @@ evidence = "4016 and 4024"
 [[livery.graphic]]
 view = "street"
 file = "decals/emergency-access.svg"
-anchor = [22.745, 2.275]
+anchor = [22.745, 2.155]
 size = [0.41, 0.05]
 layer = 30
 uncertainty = 0.05
@@ -5253,28 +5253,28 @@ evidence = "4016 and 4024"
 [[livery.paint]]
 view = "curb"
 color = "#1C3F9E"
-region = [[7.2, 2.19], [0.57, 2.19], [0.57, 1.87], [7.2, 1.87]]
+region = [[7.2, 2.07], [0.57, 2.07], [0.57, 1.75], [7.2, 1.75]]
 layer = 5
 evidence = "4016 and 4054; 4024"
 
 [[livery.paint]]
 view = "curb"
 color = "#1C3F9E"
-region = [[17.24, 2.19], [8.72, 2.19], [8.72, 1.87], [17.24, 1.87]]
+region = [[17.24, 2.07], [8.72, 2.07], [8.72, 1.75], [17.24, 1.75]]
 layer = 5
 evidence = "4016 and 4054; 4024"
 
 [[livery.paint]]
 view = "curb"
 color = "#1C3F9E"
-region = [[25.33, 2.19], [18.7, 2.19], [18.7, 1.87], [25.33, 1.87]]
+region = [[25.33, 2.07], [18.7, 2.07], [18.7, 1.75], [25.33, 1.75]]
 layer = 5
 evidence = "4016 and 4054; 4024"
 
 [[livery.graphic]]
 view = "curb"
 file = "commuter-rail/stripes.svg"
-anchor = [3.955, 2.03]
+anchor = [3.955, 1.91]
 size = [6.49, 0.32]
 layer = 10
 uncertainty = 0.03
@@ -5284,7 +5284,7 @@ evidence = "4016 and 4054; 4024"
 [[livery.graphic]]
 view = "curb"
 file = "commuter-rail/stripes.svg"
-anchor = [12.98, 2.03]
+anchor = [12.98, 1.91]
 size = [8.52, 0.32]
 layer = 10
 uncertainty = 0.03
@@ -5294,7 +5294,7 @@ evidence = "4016 and 4054; 4024"
 [[livery.graphic]]
 view = "curb"
 file = "commuter-rail/stripes.svg"
-anchor = [21.215, 2.03]
+anchor = [21.215, 1.91]
 size = [5.03, 0.32]
 layer = 10
 uncertainty = 0.03
@@ -5304,7 +5304,7 @@ evidence = "4016 and 4054; 4024"
 [[livery.graphic]]
 view = "curb"
 file = "commuter-rail/peaks.svg"
-anchor = [24.18, 2.03]
+anchor = [24.18, 1.91]
 size = [0.9, 0.32]
 layer = 10
 uncertainty = 0.03
@@ -5314,7 +5314,7 @@ evidence = "4024, at the end without a cab"
 [[livery.graphic]]
 view = "curb"
 file = "rtd/logo-white.svg"
-anchor = [2.305, 2.084]
+anchor = [2.305, 1.964]
 size = [0.33, 0.152]
 layer = 20
 uncertainty = 0.03
@@ -5326,7 +5326,7 @@ view = "curb"
 text = "{number}"
 glyphs = "lettering/number"
 color = "#2B2C30"
-anchor = [0.92, 3.515]
+anchor = [0.92, 3.395]
 height = 0.114
 layer = 30
 uncertainty = 0.05
@@ -5338,7 +5338,7 @@ view = "curb"
 text = "{number}"
 glyphs = "lettering/number"
 color = "#2B2C30"
-anchor = [24.95, 3.515]
+anchor = [24.95, 3.395]
 height = 0.114
 layer = 30
 uncertainty = 0.05
@@ -5348,7 +5348,7 @@ evidence = "4024"
 [[livery.graphic]]
 view = "curb"
 file = "decals/no-smoking.svg"
-anchor = [7.025, 3.03]
+anchor = [7.025, 2.91]
 size = [0.25, 0.28]
 layer = 30
 uncertainty = 0.05
@@ -5358,7 +5358,7 @@ evidence = "4016 and 4024"
 [[livery.graphic]]
 view = "curb"
 file = "decals/no-smoking.svg"
-anchor = [18.925, 3.03]
+anchor = [18.925, 2.91]
 size = [0.25, 0.28]
 layer = 30
 uncertainty = 0.05
@@ -5368,7 +5368,7 @@ evidence = "4016 and 4024"
 [[livery.graphic]]
 view = "curb"
 file = "decals/emergency-access.svg"
-anchor = [3.925, 2.275]
+anchor = [3.925, 2.155]
 size = [0.41, 0.05]
 layer = 30
 uncertainty = 0.05
@@ -5378,7 +5378,7 @@ evidence = "4016 and 4024"
 [[livery.graphic]]
 view = "curb"
 file = "decals/emergency-access.svg"
-anchor = [22.745, 2.275]
+anchor = [22.745, 2.155]
 size = [0.41, 0.05]
 layer = 30
 uncertainty = 0.05
@@ -5388,7 +5388,7 @@ evidence = "4016 and 4024"
 [[livery.graphic]]
 view = "street"
 file = "decals/front-f.svg"
-anchor = [0.495, 1.198]
+anchor = [0.495, 1.078]
 size = [0.13, 0.145]
 layer = 30
 uncertainty = 0.03
@@ -5400,7 +5400,7 @@ view = "street"
 text = "{number}"
 glyphs = "lettering/number"
 color = "#2B2C30"
-anchor = [0.725, 1.198]
+anchor = [0.725, 1.078]
 height = 0.083
 layer = 30
 uncertainty = 0.03
@@ -5410,7 +5410,7 @@ evidence = "4001, 4004, and 4016, on a small plate"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [1.1, 1.195]
+anchor = [1.1, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5420,7 +5420,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [24.85, 1.195]
+anchor = [24.85, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5430,7 +5430,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [2.06, 1.195]
+anchor = [2.06, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5440,7 +5440,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [23.89, 1.195]
+anchor = [23.89, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5450,7 +5450,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [2.81, 1.195]
+anchor = [2.81, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5460,7 +5460,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [23.14, 1.195]
+anchor = [23.14, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5470,7 +5470,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [3.9, 1.195]
+anchor = [3.9, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5480,7 +5480,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [22.05, 1.195]
+anchor = [22.05, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5490,7 +5490,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [5.01, 1.195]
+anchor = [5.01, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5500,7 +5500,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [20.94, 1.195]
+anchor = [20.94, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5510,7 +5510,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [6.13, 1.195]
+anchor = [6.13, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5520,7 +5520,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [19.82, 1.195]
+anchor = [19.82, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5530,7 +5530,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [7.23, 1.195]
+anchor = [7.23, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5540,7 +5540,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "street"
 file = "decals/reflector.svg"
-anchor = [18.72, 1.195]
+anchor = [18.72, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5550,7 +5550,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/front-f.svg"
-anchor = [0.495, 1.198]
+anchor = [0.495, 1.078]
 size = [0.13, 0.145]
 layer = 30
 uncertainty = 0.03
@@ -5562,7 +5562,7 @@ view = "curb"
 text = "{number}"
 glyphs = "lettering/number"
 color = "#2B2C30"
-anchor = [0.725, 1.198]
+anchor = [0.725, 1.078]
 height = 0.083
 layer = 30
 uncertainty = 0.03
@@ -5572,7 +5572,7 @@ evidence = "4001, 4004, and 4016, on a small plate"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [1.1, 1.195]
+anchor = [1.1, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5582,7 +5582,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [24.85, 1.195]
+anchor = [24.85, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5592,7 +5592,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [2.06, 1.195]
+anchor = [2.06, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5602,7 +5602,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [23.89, 1.195]
+anchor = [23.89, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5612,7 +5612,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [2.81, 1.195]
+anchor = [2.81, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5622,7 +5622,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [23.14, 1.195]
+anchor = [23.14, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5632,7 +5632,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [3.9, 1.195]
+anchor = [3.9, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5642,7 +5642,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [22.05, 1.195]
+anchor = [22.05, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5652,7 +5652,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [5.01, 1.195]
+anchor = [5.01, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5662,7 +5662,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [20.94, 1.195]
+anchor = [20.94, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5672,7 +5672,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [6.13, 1.195]
+anchor = [6.13, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5682,7 +5682,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [19.82, 1.195]
+anchor = [19.82, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5692,7 +5692,7 @@ evidence = "the other end of 4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [7.23, 1.195]
+anchor = [7.23, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.06
@@ -5702,7 +5702,7 @@ evidence = "4016"
 [[livery.graphic]]
 view = "curb"
 file = "decals/reflector.svg"
-anchor = [18.72, 1.195]
+anchor = [18.72, 1.075]
 size = [0.32, 0.1]
 layer = 30
 uncertainty = 0.3
@@ -5714,7 +5714,7 @@ view = "front"
 text = "{number}"
 glyphs = "lettering/number"
 color = "#2B2C30"
-anchor = [1.03, 3.37]
+anchor = [1.03, 3.25]
 height = 0.125
 layer = 30
 uncertainty = 0.05
@@ -5724,7 +5724,7 @@ evidence = "4003 and 4046"
 [[livery.graphic]]
 view = "front"
 file = "rtd/logo-red.svg"
-anchor = [0.055, 2.003]
+anchor = [0.055, 1.883]
 size = [0.29, 0.134]
 layer = 20
 uncertainty = 0.05

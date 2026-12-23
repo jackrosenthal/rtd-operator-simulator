@@ -11,6 +11,7 @@ use crate::animate::{Drive, Input, Path};
 use crate::build::Builder;
 use crate::palette::{self, Mat};
 use crate::patch::{Patch, Roof, Shell};
+use crate::rail::hull::Hull;
 use crate::skin::{Area, Chart, Sheet};
 
 /// Detail of one build pass.  The player's bus gets all four, and traffic
@@ -115,6 +116,8 @@ pub struct Screen {
     /// LED matrix.  The image draws the dots; others are LCD panels, which
     /// only the cab view shows.
     pub led: bool,
+    /// More nodes that show parts of the image, e.g., the caps of buttons.
+    pub also: Vec<usize>,
 }
 
 /// Mirror glass whose node takes a `Shading::Mirror` material.  Use with
@@ -178,22 +181,33 @@ impl Beam {
     }
 }
 
+/// Surface of a rigid part of the body.
+#[derive(Clone, Debug)]
+pub enum Body {
+    Bus(Shell),
+    Rail(Hull),
+}
+
 /// Rigid part of the body, for placing livery art.
 #[derive(Clone, Debug)]
 pub struct Section {
     pub node: usize,
-    pub shell: Shell,
+    pub body: Body,
     pub offset: f32,
 }
 
 impl Section {
     /// Runs `f` with the surface of one face.
     pub fn on(&self, chart: Chart, f: impl FnOnce(&dyn Patch)) {
+        let shell = match &self.body {
+            Body::Bus(shell) => shell,
+            Body::Rail(hull) => return hull.on(chart, f),
+        };
         match chart {
-            Chart::Right | Chart::Left => f(&self.shell.side_patch(chart == Chart::Right)),
-            Chart::Front => f(&self.shell.front_patch()),
-            Chart::Rear => f(&self.shell.rear_patch()),
-            Chart::Roof => f(&Roof(&self.shell)),
+            Chart::Right | Chart::Left => f(&shell.side_patch(chart == Chart::Right)),
+            Chart::Front => f(&shell.front_patch()),
+            Chart::Rear => f(&shell.rear_patch()),
+            Chart::Roof => f(&Roof(shell)),
         }
     }
 }

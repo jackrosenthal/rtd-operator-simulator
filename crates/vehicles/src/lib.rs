@@ -1,6 +1,6 @@
 //! Vehicle models, built in code.
 //!
-//! [`bus::build`] turns a `VehicleSpec` into a [`VehicleModel`]: named nodes
+//! [`build`] turns a `VehicleSpec` into a [`VehicleModel`]: named nodes
 //! with meshes at several levels of detail, plus the controls, displays,
 //! mirrors, lamps, and seats that belong to them.  [`Animator`] then moves
 //! the nodes to match a `VehicleState` and the operator's `Controls`.
@@ -17,6 +17,7 @@ pub mod palette;
 pub mod parts;
 pub mod patch;
 pub mod placed;
+pub mod rail;
 pub mod region;
 pub mod skin;
 
@@ -30,3 +31,14 @@ pub use model::{
 };
 pub use placed::{Placed, Uploaded};
 pub use skin::{Area, Chart, Sheet};
+
+use rtd_core::vehicle::{VehicleClass, VehicleSpec};
+
+/// Builds any vehicle in `assets/vehicles`.  `number` matters only to trains;
+/// see [`rail::build`].
+pub fn build(spec: &VehicleSpec, number: u32, detail: bus::Detail) -> VehicleModel {
+    match spec.class {
+        VehicleClass::LightRail | VehicleClass::CommuterRail => rail::build(spec, number, detail),
+        _ => bus::build(spec, detail),
+    }
+}

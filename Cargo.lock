@@ -4308,6 +4308,7 @@ dependencies = [
  "image",
  "meshopt",
  "resvg",
+ "rtd-cabui",
  "rtd-core",
  "rtd-passengers",
  "rtd-render",

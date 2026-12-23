@@ -466,11 +466,15 @@ pub fn images(cab: Option<&crate::cab::Artwork>) -> Vec<Image> {
         dash,
         glow,
         crate::interior::sign_image(),
-        // Plain white, until a livery covers the paint.
-        Image {
-            width: 4,
-            height: 4,
-            rgba: [0xf4, 0xf4, 0xf0, 0xff].repeat(16),
-        },
+        bare(),
     ]
+}
+
+/// Plain white, until a livery covers the paint.
+pub fn bare() -> Image {
+    Image {
+        width: 4,
+        height: 4,
+        rgba: [0xf4, 0xf4, 0xf0, 0xff].repeat(16),
+    }
 }

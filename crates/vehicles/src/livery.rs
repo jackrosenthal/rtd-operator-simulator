@@ -774,7 +774,7 @@ mod tests {
         let sheet = Sheet::new(12.4, &shell, &shell);
         let section = crate::model::Section {
             node: 0,
-            shell: shell.clone(),
+            body: crate::model::Body::Bus(shell.clone()),
             offset: 0.0,
         };
         let at = |chart: Chart, view: Vec2| {

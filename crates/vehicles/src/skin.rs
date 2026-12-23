@@ -3,7 +3,7 @@
 use glam::{Affine3A, Vec2, Vec3};
 
 use crate::build::{Builder, rim};
-use crate::model::{Section, VehicleModel};
+use crate::model::{Body, Section, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::{Arch, BLACK, Behind, Window, v2, v3};
 use crate::patch::{Face, Patch, Roof, Shell, Side};
@@ -203,7 +203,7 @@ pub struct Skin {
 /// Panel gap.
 const GAP: f32 = 0.0022;
 
-fn seam(s: &[Vec2; 2], half: f32) -> Region {
+pub(crate) fn seam(s: &[Vec2; 2], half: f32) -> Region {
     let (a, b) = (s[0].min(s[1]), s[0].max(s[1]));
     let along = if b.x - a.x > b.y - a.y {
         v2(0.0, half)
@@ -292,7 +292,7 @@ impl Skin {
         let shell = m.shells.len();
         m.shells.push(Section {
             node,
-            shell: self.shell.clone(),
+            body: Body::Bus(self.shell.clone()),
             offset: self.offset,
         });
         let mut add = |chart, region: Region, glass| {
