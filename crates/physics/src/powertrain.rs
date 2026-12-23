@@ -602,8 +602,11 @@ impl Automatic {
             // The turbine drives the pump on overrun.
             // The oncoming clutch takes up the overrun slowly after a downshift.
             let grip = smoothstep(0.3, 1.6, self.since_shift);
-            let drag =
-                grip * self.capacity * turbine * turbine * ((speed_ratio - 1.0) * 1.5).min(0.6);
+            // The controls slip that clutch rather than spin the engine up at
+            // the riders' expense.
+            let drag = (self.capacity * turbine * turbine * ((speed_ratio - 1.0) * 1.5).min(0.6))
+                .min(0.12 * self.rated_torque)
+                * grip;
             return (-drag, -drag);
         }
         let ratio = speed_ratio.max(-0.5);
@@ -614,7 +617,10 @@ impl Automatic {
         };
         // The oncoming clutch slips instead of passing on the engine's flare
         // after a shift.
-        let most = lerp(0.6, 1.3, smoothstep(0.5, 1.3, self.since_shift)) * self.rated_torque;
+        let hold = lerp(0.6, 1.3, smoothstep(0.5, 1.3, self.since_shift));
+        // Off the throttle, less pressure lets the engine run down gently.
+        let hold = hold * lerp(0.4, 1.0, (self.throttle / 0.2).min(1.0));
+        let most = hold * self.rated_torque;
         let pump = (self.capacity * capacity * engine * engine).min(most);
         (pump, pump * self.multiplication(ratio))
     }

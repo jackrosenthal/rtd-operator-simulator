@@ -18,8 +18,10 @@ pub const CLEAR: f64 = 1.75;
 /// The same where the ground disagrees with the driving line's elevation.
 const WIDE: f64 = 5.0;
 const MISMATCH: f64 = 0.7;
-/// How far pavement rises or falls beside the driving line.
-const CROSSFALL: f64 = 0.05;
+/// How far pavement rises or falls beside the driving line.  Seams between
+/// mapped surfaces make steps of up to twice as much, which have to stay lower
+/// than what the tires take for a curb.
+const CROSSFALL: f64 = 0.024;
 
 /// The streamed ground, or the driving line's elevation where no ground is
 /// loaded.

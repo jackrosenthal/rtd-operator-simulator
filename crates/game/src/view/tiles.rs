@@ -2,6 +2,8 @@
 //! worker threads.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec2, DVec3};
@@ -125,7 +127,12 @@ pub struct Tiles {
     distance: Option<Distance>,
     /// Whether a worker shapes the horizon.
     shaping: bool,
+    /// Whether workers go on however much waits for the graphics card.
+    rushed: Arc<AtomicBool>,
 }
+
+/// Bytes of finished meshes which may wait for the graphics card.
+const BACKLOG: u64 = 256 << 20;
 
 impl Tiles {
     pub fn new(palette: Arc<Palette>) -> Self {
@@ -151,6 +158,7 @@ impl Tiles {
             horizon: None,
             distance: None,
             shaping: false,
+            rushed: Arc::default(),
         }
     }
 
@@ -217,6 +225,13 @@ impl Tiles {
 
     /// Waits for everything in view, for screenshots and loading screens.
     pub fn finish(&mut self, scene: &mut Scene, eye: DVec2) {
+        // No frame takes meshes to the graphics card meanwhile.
+        self.rushed.store(true, Ordering::Relaxed);
+        self.finish_all(scene, eye);
+        self.rushed.store(false, Ordering::Relaxed);
+    }
+
+    fn finish_all(&mut self, scene: &mut Scene, eye: DVec2) {
         loop {
             self.refine(eye);
             self.survey(scene, eye);
@@ -288,7 +303,13 @@ impl Tiles {
 
     fn order(&self, job: impl FnOnce() -> Product + Send + 'static) {
         let (tx, epoch) = (self.done.0.clone(), self.epoch);
+        let (up, rushed) = (self.palette.uploader().clone(), self.rushed.clone());
         self.pool.spawn_fifo(move || {
+            // Finished meshes fill the memory when the graphics card falls
+            // behind.
+            while up.pending() > BACKLOG && !rushed.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(4));
+            }
             let _ = tx.send((epoch, job()));
         });
     }
