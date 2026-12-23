@@ -1,7 +1,7 @@
 //! Fences, walls, guard rails, hedges, and power lines.
 
 use glam::{Vec2, Vec3};
-use rtd_core::world::{LineKind, PropKind, RoadClass};
+use rtd_core::world::{LaneKind, LineKind, PropKind, RoadClass};
 use rtd_render::Surface;
 
 use super::Site;
@@ -312,13 +312,129 @@ fn power_line(s: &mut Site, points: &[[f32; 3]]) {
         let mapped = s.input.tile.props.iter().any(|m| {
             matches!(m.kind, PropKind::PowerPole) && Vec2::new(m.pos[0], m.pos[1]).distance(q) < 5.0
         });
-        if !mapped {
+        if !mapped && s.streets.tracks(q, 6.0).is_empty() {
             let to = poles[(i + 1).min(poles.len() - 1)] - poles[i.saturating_sub(1)];
             s.add(Item::PowerPole { transformer: false }, p, to.y.atan2(to.x));
         }
     }
     for w in poles.windows(2) {
         span(s, w[0], w[1], &WIRES);
+    }
+}
+
+/// Parking meters beside marked spaces, and planters and news boxes near
+/// downtown corners.
+pub(super) fn curbs(s: &mut Site) {
+    const SPACE: f32 = 6.7;
+    let roads = s.input.roads;
+    for &e in &s.input.tile.roads {
+        let edge = &roads.edges[e.ix()];
+        let Some(first) = edge.points.first() else {
+            continue;
+        };
+        let place = district(Vec2::new(first[0], first[1]));
+        let core = matches!(
+            place,
+            District::Downtown | District::LoDo | District::UnionStation | District::BoulderCore
+        );
+        if !core || edge.class > RoadClass::Residential || edge.bridge || edge.tunnel {
+            continue;
+        }
+        let half = edge.width() / 2.0;
+        let points: Vec<Vec3> = edge.points.iter().map(|&p| Vec3::from(p)).collect();
+        let total: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
+        for side in [-1.0f32, 1.0] {
+            let parked = (0..edge.lanes.len()).any(|i| {
+                edge.lanes[i].kind == LaneKind::Parking && edge.lane_offset(i) * side > 0.0
+            });
+            let mut along = 11.0;
+            let mut r = Rng::at(first[0] + side, first[1]);
+            for (a, z) in points.windows(2).map(|w| (w[0], w[1])) {
+                let len = a.distance(z);
+                let dir = (z - a).truncate().normalize_or(Vec2::X);
+                while along < len {
+                    let right = -dir.perp() * side;
+                    let q = a.lerp(z, along / len).truncate() + right * (half + 0.5);
+                    along += SPACE;
+                    if s.streets.signalized(q, 15.0).is_some() || s.streets.clearance(q, 3.0) < 0.3
+                    {
+                        continue;
+                    }
+                    let heading = (-right.y).atan2(-right.x);
+                    let item = match r.unit() {
+                        _ if parked => Item::ParkingMeter,
+                        x if x < 0.03 && total > 60.0 => Item::NewsBox(r.below(3) as u8),
+                        x if x < 0.1 && place != District::BoulderCore => Item::Planter,
+                        _ => continue,
+                    };
+                    let q = if item == Item::Planter {
+                        q + right * 0.6
+                    } else {
+                        q
+                    };
+                    s.add(item, q.extend(s.ground(q, a.z)), heading);
+                }
+                along -= len;
+            }
+        }
+    }
+}
+
+/// Lamps, tubs, and planters of 16th Street, as rebuilt in 2025.
+pub(super) fn mall(s: &mut Site) {
+    let roads = s.input.roads;
+    for &e in &s.input.tile.roads {
+        let edge = &roads.edges[e.ix()];
+        let name = edge.name.map(|n| roads.names[n as usize].as_str());
+        let first = edge.points.first().map(|p| Vec2::new(p[0], p[1]));
+        if edge.class != RoadClass::Busway
+            || name != Some("16th Street")
+            || !first.is_some_and(|p| district(p) == District::Downtown)
+        {
+            continue;
+        }
+        let points: Vec<Vec3> = edge.points.iter().map(|&p| Vec3::from(p)).collect();
+        let half = edge.width() / 2.0;
+        for w in points.windows(2) {
+            let (a, z) = (w[0].truncate(), w[1].truncate());
+            let len = a.distance(z);
+            let dir = (z - a).normalize_or(Vec2::X);
+            // Count from a fixed line, so that pieces of a street agree.
+            let from = a.dot(dir);
+            let mut k = (from / 7.0).ceil();
+            while k * 7.0 < from + len {
+                let along = a + dir * (k * 7.0 - from);
+                let item = match k.rem_euclid(6.0) as u32 {
+                    0 | 3 => Item::Mall,
+                    1 => Item::Tub,
+                    4 => Item::BoxPlanter,
+                    _ => {
+                        k += 1.0;
+                        continue;
+                    }
+                };
+                k += 1.0;
+                for side in [-1.0, 1.0] {
+                    let q = along + dir.perp() * side * (half + 1.7);
+                    let clear = s.streets.clearance(q, 6.0) > 1.2
+                        && s.streets.signalized(q, 14.0).is_none()
+                        && !s.input.tile.buildings.iter().any(|b| {
+                            let r = ring(&b.footprint.outer);
+                            contains(&r, q) || crate::kit::edge_distance(&r, q) < 1.0
+                        });
+                    if !clear {
+                        continue;
+                    }
+                    let at = q.extend(s.ground(q, w[0].z));
+                    let heading = dir.y.atan2(dir.x) + std::f32::consts::FRAC_PI_2;
+                    if item == Item::Mall {
+                        super::lamp_post(s, item, at, heading);
+                    } else {
+                        s.add(item, at, heading);
+                    }
+                }
+            }
+        }
     }
 }
 

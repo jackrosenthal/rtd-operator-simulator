@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use clap::Parser;
@@ -45,7 +45,7 @@ struct Args {
     #[arg(long, default_value_t = 960)]
     width: u32,
     /// Places from the list in the source, or `lat,lon,heading[,height]` with
-    /// the heading in compass degrees.
+    /// the heading in compass degrees.  `@x,y,...` counts in world meters.
     #[arg(allow_hyphen_values = true)]
     places: Vec<String>,
 }
@@ -180,7 +180,12 @@ fn locate(world: &mut World, place: &str) -> Result<(String, DVec3, f64)> {
     let (name, lat, lon, heading, up) = match PLACES.iter().find(|p| p.0 == place) {
         Some(p) => (p.0.to_owned(), p.1, p.2, p.3, p.4),
         None => {
-            let v: Vec<f64> = place.split(',').filter_map(|s| s.parse().ok()).collect();
+            let world = place.strip_prefix('@');
+            let list = world.unwrap_or(place).split(',');
+            let mut v: Vec<f64> = list.filter_map(|s| s.parse().ok()).collect();
+            if world.is_some() && v.len() > 2 {
+                (v[0], v[1]) = geo::unproject(DVec2::new(v[0], v[1]));
+            }
             let [lat, lon, heading, rest @ ..] = &v[..] else {
                 bail!("unknown place {place}");
             };
@@ -323,7 +328,7 @@ fn build(world: &World, id: TileId, center: DVec2) -> Built {
     let hi = id.origin() + TILE_SIZE + buildings::NEAR as f64;
     let close = center.cmpge(lo).all() && center.cmple(hi).all();
     let finest = if close { Detail::Near } else { Detail::Middle };
-    let start = Instant::now();
+    let start = cpu();
     let mut placed = buildings::build(
         &world.library.palette,
         &world.streets,
@@ -334,7 +339,7 @@ fn build(world: &World, id: TileId, center: DVec2) -> Built {
             stations::replaces(tile, b) || landmarks::replaces(kit::centroid(&ring).as_dvec2())
         },
     );
-    let a = start.elapsed();
+    let a = cpu() - start;
     let furniture = props::build(
         &world.library,
         &world.streets,
@@ -342,9 +347,16 @@ fn build(world: &World, id: TileId, center: DVec2) -> Built {
         &input,
         finest,
     );
-    let b = start.elapsed();
+    let b = cpu() - start;
     placed.extend(ground::build(&input, &world.surfaces, &world.paint));
-    (placed, furniture, [a, b - a, start.elapsed() - b])
+    (placed, furniture, [a, b - a, cpu() - start - b])
+}
+
+/// Time that this thread spent running, which holds up on a busy machine.
+fn cpu() -> Duration {
+    let stat = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
+    let ns = stat.split(' ').next().and_then(|s| s.parse().ok());
+    Duration::from_nanos(ns.unwrap_or(0))
 }
 
 fn height(tile: &Tile, p: Vec2) -> f32 {

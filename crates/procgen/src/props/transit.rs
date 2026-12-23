@@ -708,3 +708,145 @@ pub(super) fn orange(b: &mut Builder, p: &Palette, fine: bool) {
         0.0,
     );
 }
+
+/// Canopy of the US 36 stations: maroon fins that hold a cantilevered roof.
+/// The front of the roof is over the origin.
+pub(super) fn maroon(b: &mut Builder, p: &Palette, fine: bool) {
+    let paint = p.painted(rgb(0x7c2430));
+    let gray = p.painted(rgb(0x8c999b));
+    let roof = Skin::new(p.frosted, rgb(0xe9eeec));
+    // The fins lean out of the plane d = -3.4.
+    const BAYS: i32 = 5;
+    let (bay, back, front) = (3.3f32, -3.4f32, 0.6f32);
+    let half = bay * BAYS as f32 / 2.0;
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    // The roof bows upward toward the front.
+    let height = |t: f32| 3.35 + 0.95 * (t * PI / 2.0).sin();
+    let steps = if fine { 7 } else { 2 };
+    for i in 0..=BAYS {
+        let u = bay * i as f32 - half;
+        b.bar(
+            Surface::ConcreteWall,
+            &f,
+            u - 0.32,
+            u + 0.32,
+            0.0,
+            0.75,
+            back - 0.4,
+            back + 0.4,
+            0,
+        );
+        // Two flanges and a web, which taper toward the top.
+        for (d, lean) in [(back - 0.24, 0.1), (back + 0.24, -0.1)] {
+            let q = |v: f32, e: f32, w: f32| f.at(u + w, v, d + lean * (v - 0.75) / 5.6 + e);
+            for (e, w0, w1) in [(-0.02, 0.13, -0.13), (0.02, -0.13, 0.13)] {
+                b.quad(
+                    paint,
+                    [q(0.75, e, w0), q(0.75, e, w1), q(6.3, e, w1), q(6.3, e, w0)],
+                );
+            }
+        }
+        b.bar(
+            paint,
+            &f,
+            u - 0.02,
+            u + 0.02,
+            0.75,
+            6.3,
+            back - 0.15,
+            back + 0.15,
+            0,
+        );
+        // Rib under the roof, deep at the fin.
+        for k in 0..steps {
+            let at = |k: usize, drop: f32, w: f32| {
+                let t = k as f32 / steps as f32;
+                let deep = 0.42 - 0.27 * t;
+                f.at(
+                    u + w,
+                    height(t) - 0.05 - deep * drop,
+                    back + (front - back) * t,
+                )
+            };
+            for w in [-0.07, 0.07] {
+                let q = [
+                    at(k, 1.0, w),
+                    at(k + 1, 1.0, w),
+                    at(k + 1, 0.0, w),
+                    at(k, 0.0, w),
+                ];
+                b.quad(paint, if w < 0.0 { q } else { [q[1], q[0], q[3], q[2]] });
+            }
+            let q = [
+                at(k, 1.0, -0.07),
+                at(k, 1.0, 0.07),
+                at(k + 1, 1.0, 0.07),
+                at(k + 1, 1.0, -0.07),
+            ];
+            b.quad(paint, q);
+        }
+        if fine {
+            // Tie from the fin's top to the middle of the rib.
+            let hold = f.at(u, height(0.72), back + (front - back) * 0.72);
+            b.tube(p.steel, f.at(u, 6.1, back), hold, 0.014, 0.014, 4, false);
+        }
+    }
+    let rows = if fine { 7 } else { 2 };
+    for k in 0..rows {
+        let at = |k: usize, u: f32, lift: f32| {
+            let t = k as f32 / rows as f32;
+            f.at(u, height(t) + lift, back + (front - back) * t)
+        };
+        let (l, r) = (-half - 0.5, half + 0.5);
+        let q = [
+            at(k + 1, l, 0.05),
+            at(k + 1, r, 0.05),
+            at(k, r, 0.05),
+            at(k, l, 0.05),
+        ];
+        b.quad(roof, q);
+        b.quad(roof, [q[1], q[0], q[3], q[2]]);
+        b.tube(paint, at(k, l, 0.0), at(k, r, 0.0), 0.045, 0.045, 4, true);
+    }
+    let edge = f.at(0.0, height(1.0), front);
+    b.cuboid(
+        paint,
+        edge - Vec3::new(0.05, half + 0.5, 0.08),
+        edge + Vec3::new(0.05, half + 0.5, 0.07),
+    );
+    // Beam between the fins.
+    b.bar(paint, &f, -half, half, 2.75, 3.1, back - 0.1, back + 0.1, 0);
+    // Windscreens in gray frames, and benches between.
+    for i in 0..BAYS {
+        let u = bay * i as f32 - half;
+        let (u0, u1) = (u + 0.4, u + bay - 0.4);
+        let d = back + 0.5;
+        b.rect(p.clear, &f, u0, u1, 0.25, 2.3, d);
+        for v in [0.2, 1.2, 2.3] {
+            b.bar(gray, &f, u0, u1, v, v + 0.06, d - 0.03, d + 0.03, 0);
+        }
+        for u in [u0, u1 - 0.06] {
+            b.bar(gray, &f, u, u + 0.06, 0.0, 2.36, d - 0.03, d + 0.03, 0);
+        }
+        if i % 2 == 0 {
+            seat(
+                b,
+                p.painted(rgb(0x2b2f31)),
+                &f.moved((u0 + u1) / 2.0, 0.0, d + 0.25),
+                0.95,
+                true,
+            );
+        }
+        let lamp = crate::facades::shelf_down(&f, 0.0, height(0.4) - 0.1);
+        let u = (u0 + u1) / 2.0;
+        b.rect(
+            p.lamp(Lamp::Ceiling),
+            &lamp,
+            u - 0.6,
+            u + 0.6,
+            -1.9,
+            -1.8,
+            0.0,
+        );
+    }
+}

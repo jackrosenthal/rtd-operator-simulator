@@ -6,7 +6,7 @@ use glam::{Vec2, Vec3};
 use rtd_render::{MaterialId, Surface};
 
 use super::transit;
-use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb, skip};
+use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -19,6 +19,8 @@ pub enum Item {
     /// Tall dark green post with a lamp hanging from a long arm, in LoDo.
     Pendant,
     Acorn,
+    /// 16th Street's lamp: a clear globe on three posts.
+    Mall,
     /// Downtown Boulder's globes on stone piers.
     Globe,
     PostTop,
@@ -26,7 +28,6 @@ pub enum Item {
     YieldSign,
     SpeedLimit(u8),
     OneWay,
-    Crossbuck,
     Bench,
     TrashCan,
     Hydrant,
@@ -36,7 +37,9 @@ pub enum Item {
     ParkingMeter,
     NewsBox(u8),
     Planter,
-    Delineator,
+    /// Ribbed tub of flowers.
+    Tub,
+    BoxPlanter,
     PowerPole {
         transformer: bool,
     },
@@ -55,7 +58,6 @@ pub enum Item {
     /// 0 is the horizontal bar, 1 the triangle, and 2 the vertical bar.
     Bar(u8),
     CabinetTall,
-    CabinetShort,
     GateMast,
     GateFlashers,
     /// One side's lamp of a flashing pair: 0 or 1.
@@ -78,6 +80,7 @@ pub enum Item {
     ShelterGlass(u8),
     /// West Colfax's.
     ShelterOrange,
+    ShelterMaroon,
     /// Slim double lamp on a rail platform.
     Platform {
         dark: bool,
@@ -118,16 +121,15 @@ impl Item {
                 &[0.16, 0.012]
             }
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
-            Item::Acorn | Item::Globe | Item::PostTop | Item::Platform { .. } => &[0.1, 0.01],
+            Item::Acorn | Item::Mall | Item::Globe | Item::PostTop | Item::Platform { .. } => {
+                &[0.1, 0.01]
+            }
             Item::ShelterVault(_)
             | Item::ShelterBlue
             | Item::ShelterGlass(_)
+            | Item::ShelterMaroon
             | Item::ShelterOrange => &[0.12, 0.012],
-            Item::StopSign
-            | Item::YieldSign
-            | Item::SpeedLimit(_)
-            | Item::OneWay
-            | Item::Crossbuck => &[0.04, 0.008],
+            Item::StopSign | Item::YieldSign | Item::SpeedLimit(_) | Item::OneWay => &[0.04, 0.008],
             Item::GateMast | Item::GateFlashers | Item::GateArm(_) => &[0.05, 0.006],
             _ => &[0.04, 0.012],
         }
@@ -154,6 +156,7 @@ impl Item {
             Item::Shoebox => [0.7, 7.4],
             Item::Pendant => [2.1, 7.55],
             Item::Acorn => [0.0, 3.9],
+            Item::Mall => [0.0, 3.75],
             Item::Globe => [0.0, 4.35],
             Item::PostTop => [0.0, 3.9],
             Item::Platform { .. } => [0.0, 4.6],
@@ -412,10 +415,6 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 p.label(b, &f.moved(-0.08 * u, -0.042, 0.008), "ONE WAY", &t);
             }
         }
-        Item::Crossbuck => {
-            post(b, 3.4, fine);
-            crossbuck(b, p, 2.9, 0.05);
-        }
         Item::Bench => bench(b, p, fine),
         Item::TicketMachine => transit::ticket_machine(b, p, fine),
         Item::Validator => transit::validator(b, p, fine),
@@ -423,6 +422,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::ShelterBlue => transit::blue(b, p, fine),
         Item::ShelterGlass(ad) => transit::glass(b, p, ad, fine),
         Item::ShelterOrange => transit::orange(b, p, fine),
+        Item::ShelterMaroon => transit::maroon(b, p, fine),
         Item::Platform { dark } => {
             let s = p.painted(if dark { DARK_GREEN } else { rgb(0xe8eae8) });
             let sides = if fine { 12 } else { 4 };
@@ -602,6 +602,108 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             b.panel(p.void, &f, [-0.18, 0.42, 0.18, 0.82], 0.0);
             b.bar(p.steel, &f, -0.14, 0.14, 0.86, 0.885, 0.0, 0.03, skip::BACK);
         }
+        Item::Mall => {
+            let s = p.painted(rgb(0x4a4440));
+            let post = |i: i32| {
+                let a = i as f32 / 3.0 * TAU;
+                Vec3::new(a.cos(), a.sin(), 0.0) * 0.23
+            };
+            for i in 0..3 {
+                let at = post(i);
+                b.tube(s, at, at + Vec3::Z * 3.42, 0.03, 0.03, sides.min(8), false);
+                if fine {
+                    b.disc(s, at + Vec3::Z * 0.01, Vec3::Z, 0.06, 8);
+                }
+            }
+            b.cuboid(
+                s,
+                Vec3::new(-0.17, -0.17, 2.55),
+                Vec3::new(0.17, 0.17, 2.85),
+            );
+            let n = if fine { 20 } else { 6 };
+            let ring = [(0.2, 0.0), (0.27, 0.0), (0.27, 0.05), (0.2, 0.05)];
+            b.lathe(s, Vec3::Z * 3.38, &ring, n);
+            let core = Vec3::Z * 3.42;
+            b.tube(
+                p.lamp(Lamp::Warm),
+                core,
+                core + Vec3::Z * 0.3,
+                0.12,
+                0.12,
+                n,
+                true,
+            );
+            b.sphere(p.clear, Vec3::Z * 3.76, 0.36, n);
+        }
+        Item::Tub => {
+            let s = p.painted(rgb(0x3a3b3d));
+            let n = if fine { 24 } else { 8 };
+            b.lathe(
+                s,
+                Vec3::ZERO,
+                &[
+                    (0.44, 0.0),
+                    (0.56, 0.45),
+                    (0.6, 0.8),
+                    (0.55, 0.82),
+                    (0.53, 0.72),
+                ],
+                n,
+            );
+            if fine {
+                for i in 0..24 {
+                    let a = i as f32 / 24.0 * TAU;
+                    let d = Vec3::new(a.cos(), a.sin(), 0.0);
+                    let path = [
+                        d * 0.45,
+                        d * 0.57 + Vec3::Z * 0.45,
+                        d * 0.61 + Vec3::Z * 0.78,
+                    ];
+                    b.pipe(s, &path, 0.012, 3);
+                }
+            }
+            b.disc(Surface::Mulch, Vec3::Z * 0.72, Vec3::Z, 0.54, 10);
+            // A mound of leaves and blossoms.
+            let mut r = Rng::new(16);
+            for i in 0..if fine { 130 } else { 24 } {
+                let a = r.range(0.0, TAU);
+                let q = r.unit().sqrt();
+                let up = 0.74 + 0.34 * (1.0 - q * q) + r.range(-0.04, 0.05);
+                let at = Vec3::new(a.cos() * q * 0.62, a.sin() * q * 0.62, up);
+                let n = Vec3::new(at.x, at.y, 0.35).normalize();
+                let bloom = i % 5 > 1;
+                let size = if bloom { 0.045 } else { 0.08 } * if fine { 1.0 } else { 2.2 };
+                let c = if bloom {
+                    r.pick(&[rgb(0xd0429a), rgb(0xe070b4), rgb(0xf4e6ee)])
+                } else {
+                    rgb(0x4c6a30)
+                };
+                b.disc(p.painted(c), at, n, size, 5);
+            }
+        }
+        Item::BoxPlanter => {
+            let s = p.painted(rgb(0x1f2224));
+            let half = Vec3::new(0.36, 0.95, 0.0);
+            b.cuboid(s, -half + Vec3::Z * 0.05, half + Vec3::Z * 0.78);
+            let f = Frame::ground(Vec3::Z * 0.785, 0.0);
+            b.rect(Surface::Mulch, &f, -0.3, 0.3, -0.88, 0.88, 0.0);
+            let mut r = Rng::new(61);
+            for _ in 0..if fine { 110 } else { 16 } {
+                let at = Vec3::new(r.range(-0.26, 0.26), r.range(-0.84, 0.84), 0.79);
+                let lean = Vec3::new(r.range(-0.12, 0.12), r.range(-0.12, 0.12), 0.0);
+                let tip = at + lean + Vec3::Z * r.range(0.25, 0.6);
+                let c = r.pick(&[rgb(0x7f8a4c), rgb(0x9aa05c), rgb(0x5f7340)]);
+                b.tube(
+                    p.painted(c),
+                    at,
+                    tip,
+                    if fine { 0.012 } else { 0.04 },
+                    0.002,
+                    3,
+                    false,
+                );
+            }
+        }
         Item::Planter => {
             let s = Skin::new(Surface::ConcreteWall.into(), rgb(0xe7ddcc));
             b.lathe(
@@ -618,25 +720,6 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 if fine { 20 } else { 8 },
             );
             b.disc(Surface::Mulch, Vec3::Z * 0.67, Vec3::Z, 0.6, 12);
-        }
-        Item::Delineator => {
-            b.tube(
-                p.painted(rgb(0xf2f2ee)),
-                Vec3::ZERO,
-                Vec3::Z * 0.95,
-                0.04,
-                0.04,
-                sides.min(8),
-                true,
-            );
-            for z in [0.7, 0.82] {
-                b.lathe(
-                    p.sheeted(WHITE),
-                    Vec3::Z * z,
-                    &[(0.042, 0.0), (0.042, 0.07)],
-                    8,
-                );
-            }
         }
         Item::PowerPole { transformer } => power_pole(b, p, transformer, fine),
         Item::Head { left, dark } => head(b, p, left, dark, fine),
@@ -691,8 +774,8 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 _ => b.panel(m, &f, [-0.02, 0.045, 0.02, 0.205], 0.0),
             }
         }
-        Item::CabinetTall | Item::CabinetShort => {
-            let h = if item == Item::CabinetTall { 1.6 } else { 0.95 };
+        Item::CabinetTall => {
+            let h = 1.6;
             let s = p.painted(rgb(0xb9bcb8));
             b.cuboid(
                 Surface::ConcreteWall,

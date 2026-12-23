@@ -137,6 +137,8 @@ pub(crate) struct Site<'a> {
     pub far: Builder,
     pub out: Furniture,
     pub fine: bool,
+    /// Canopies that several gates share.
+    pub canopies: Vec<Vec3>,
 }
 
 impl<'a> Site<'a> {
@@ -156,6 +158,7 @@ impl<'a> Site<'a> {
             far: Builder::new(),
             out: Furniture::default(),
             fine: true,
+            canopies: Vec::new(),
         }
     }
 
@@ -261,6 +264,8 @@ pub fn build(
             PropKind::GuideSign { text, exit } => {
                 signs::guide(&mut s, ground, p.heading, text, exit.as_deref())
             }
+            // Surveys also list the masts of the catenary.
+            PropKind::PowerPole if !s.streets.tracks(at, 6.0).is_empty() => {}
             PropKind::PowerPole => {
                 s.add(Item::PowerPole { transformer: false }, ground, p.heading);
             }
@@ -274,6 +279,8 @@ pub fn build(
     crate::stations::build(&mut s);
     lines::build(&mut s);
     lines::alleys(&mut s);
+    lines::mall(&mut s);
+    lines::curbs(&mut s);
     crossings::catenary(&mut s);
     s.finish()
 }
@@ -379,7 +386,7 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let p = at + Vec3::new(cos * out, sin * out, up);
     let light = Light::street_light(p.as_dvec3());
     s.light(match item {
-        Item::Acorn | Item::Globe | Item::PostTop => Light {
+        Item::Acorn | Item::Mall | Item::Globe | Item::PostTop => Light {
             intensity: 260.0,
             range: 18.0,
             ..Light::point(p.as_dvec3(), rtd_render::kelvin(3000.0), 260.0, 18.0)

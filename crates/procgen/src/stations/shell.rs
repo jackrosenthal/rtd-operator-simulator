@@ -8,6 +8,7 @@ use rtd_render::Surface;
 
 use crate::kit::{Builder, Frame, Skin, area, contains, edge_distance, polygon, skip};
 use crate::palette::{Lamp, Palette};
+use crate::props::Site;
 
 pub(super) struct Shell<'a> {
     /// Counterclockwise footprint, relative to the mesh's origin.
@@ -59,13 +60,13 @@ pub(super) fn shell(
         let holes = cuts(a, (e - a) / len, len);
         for h in &holes {
             if h.start > u {
-                pier(b, s.wall, &f, u..h.start, -1.5..top);
+                pier(b, s.wall, &f, u..h.start, -3.0..top);
             }
             pier(b, s.wall, &f, h.clone(), height..top);
             u = h.end;
         }
         if u < len {
-            pier(b, s.wall, &f, u..len, -1.5..top);
+            pier(b, s.wall, &f, u..len, -3.0..top);
         }
     }
     let sky = b.sky;
@@ -96,11 +97,13 @@ pub(super) fn shell(
             if !contains(s.ring, q) || edge_distance(s.ring, q) < 1.0 || (s.lane)(q) {
                 continue;
             }
-            let (lo, hi) = (q.extend(s.floor), q.extend(s.roof[0]));
+            let lo = q.extend(s.floor);
+            let hi = q.extend(s.roof[0]);
+            let foot = lo - Vec3::Z * 3.0;
             if s.round {
                 b.tube(
                     concrete,
-                    lo,
+                    foot,
                     hi,
                     0.38,
                     0.38,
@@ -109,7 +112,7 @@ pub(super) fn shell(
                 );
             } else {
                 let half = Vec3::new(0.22, 0.22, 0.0);
-                b.cuboid(p.painted(crate::kit::rgb(0xd9d6cc)), lo - half, hi + half);
+                b.cuboid(p.painted(crate::kit::rgb(0xd9d6cc)), foot - half, hi + half);
                 b.cuboid(
                     p.painted(crate::kit::rgb(0xe2b22c)),
                     lo - half * 1.1,
@@ -166,5 +169,43 @@ fn beam(b: &mut Builder, s: &Shell, base: Vec2, [x0, x1]: [f32; 2]) {
             );
         }
         x += step;
+    }
+}
+
+/// Highest ground under a hall, in world elevation.
+pub(super) fn high(site: &Site, ring: &[Vec2], near: f32) -> f32 {
+    let points = ring.iter().chain(std::iter::once(&ring[0]));
+    points
+        .map(|q| site.ground(*q, near))
+        .fold(f32::MIN, f32::max)
+}
+
+/// Concrete that follows the ground under a hall, and a little beyond.
+/// `ring` is in world coordinates.
+pub(super) fn pave(site: &mut Site, ring: &[Vec2], near: f32) {
+    let origin = site.origin.as_vec3();
+    let lo = ring.iter().copied().fold(Vec2::INFINITY, Vec2::min);
+    let hi = ring.iter().copied().fold(Vec2::NEG_INFINITY, Vec2::max);
+    let step = 4.0;
+    let size = ((hi - lo) / step).ceil();
+    let at = |i: u32, j: u32| lo + Vec2::new(i as f32, j as f32) * step;
+    let (w, h) = (size.x as u32, size.y as u32);
+    let mut z = Vec::new();
+    for j in 0..=h {
+        for i in 0..=w {
+            z.push(site.ground(at(i, j), near) + 0.08);
+        }
+    }
+    for j in 0..h {
+        for i in 0..w {
+            let corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+            if !corners.iter().any(|&(i, j)| contains(ring, at(i, j))) {
+                continue;
+            }
+            let q = corners.map(|(i, j)| at(i, j).extend(z[(j * (w + 1) + i) as usize]) - origin);
+            for b in [&mut site.near, &mut site.far] {
+                b.quad(Surface::Sidewalk, q);
+            }
+        }
     }
 }

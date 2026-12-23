@@ -1,4 +1,5 @@
-//! Boulder's two bus halls, which lie below other buildings.
+//! Bus halls below other buildings: Downtown Boulder, Boulder Junction, and
+//! the airport's transit center.
 
 use std::ops::Range;
 
@@ -29,11 +30,14 @@ struct Hall {
     trim: Color,
     /// Wall behind the curb where riders wait, with glass toward the lobby.
     lobby: Option<[[f32; 2]; 2]>,
+    round: bool,
+    /// Strips paved between two corners each, where no street reaches.
+    walks: &'static [[[f32; 2]; 2]],
 }
 
 const ROOF: f32 = 0.9;
 
-const HALLS: [Hall; 2] = [
+const HALLS: [Hall; 3] = [
     Hall {
         outline: &[
             [-23631.0, 29401.0],
@@ -58,6 +62,8 @@ const HALLS: [Hall; 2] = [
         tint: rgb(0xfff0e6),
         trim: rgb(0x3f8f8c),
         lobby: Some([[-23621.3, 29409.5], [-23607.6, 29355.6]]),
+        round: false,
+        walks: &[],
     },
     Hall {
         outline: &[
@@ -110,6 +116,33 @@ const HALLS: [Hall; 2] = [
         tint: rgb(0xd9c7a6),
         trim: rgb(0xb3302c),
         lobby: None,
+        round: false,
+        walks: &[],
+    },
+    Hall {
+        outline: &[
+            [27846.0, 10610.0],
+            [27991.0, 10610.0],
+            [27991.0, 10633.6],
+            [27846.0, 10633.6],
+        ],
+        above: &[],
+        title: "AIRPORT TRANSIT CENTER",
+        lane: &[
+            [27780.0, 10629.0],
+            [27846.0, 10628.0],
+            [27991.0, 10626.5],
+            [28040.0, 10626.5],
+        ],
+        axis: Vec2::X,
+        bays: [12.0, 9.0],
+        height: 4.8,
+        wall: Surface::Stone,
+        tint: rgb(0xe6d8c0),
+        trim: rgb(0x8d9194),
+        lobby: None,
+        round: true,
+        walks: &[[[27846.0, 10610.0], [27991.0, 10622.6]]],
     },
 ];
 
@@ -168,7 +201,7 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
         wall: k,
         axis: h.axis,
         bays: h.bays,
-        round: false,
+        round: h.round,
         post: ring[0],
         lane: &|q| bus(q, 4.6),
     };
@@ -192,6 +225,11 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
         shell(b, p, &body, 4.3, &cuts, fine);
+        for [lo, hi] in h.walks {
+            let [lo, hi] = [lo, hi].map(|q| Vec2::from(*q) - shift);
+            let q = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
+            b.quad(Surface::Sidewalk, q.map(|q| q.extend(base)));
+        }
         for i in 0..n {
             let (a, e) = (ring[i], ring[(i + 1) % n]);
             let len = a.distance(e);

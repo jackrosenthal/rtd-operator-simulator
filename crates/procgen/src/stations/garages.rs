@@ -4,12 +4,14 @@ use glam::Vec2;
 use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
 
-use super::shell::{Shell, outline, shell};
+use super::shell::{Shell, high, outline, pave, shell};
+use crate::facades::Detail;
 use crate::kit::{
-    Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, rgb, ring, skip,
+    Color, Frame, Rng, Skin, WHITE, bounding_box, contains, edge_distance, rgb, ring, skip,
 };
 use crate::palette::{Align, Font, Lamp, Logo, Text};
 use crate::props::Site;
+use crate::roofs;
 
 /// Place for a parked bus.
 #[derive(Clone, Copy, Debug)]
@@ -42,6 +44,7 @@ struct Garage {
     height: f32,
     wall: Surface,
     tint: Color,
+    arched: bool,
 }
 
 const PLATTE: Vec2 = Vec2::new(-0.7252, 0.6885);
@@ -81,7 +84,8 @@ const GARAGES: [Garage; 3] = [
         service: 3,
         height: 7.6,
         wall: Surface::ConcreteBlock,
-        tint: rgb(0xd8c39c),
+        tint: rgb(0xd4b592),
+        arched: true,
     },
     Garage {
         id: "east-metro",
@@ -105,6 +109,7 @@ const GARAGES: [Garage; 3] = [
         height: 8.4,
         wall: Surface::ConcreteWall,
         tint: rgb(0xe3d9c4),
+        arched: false,
     },
     Garage {
         id: "boulder",
@@ -134,6 +139,7 @@ const GARAGES: [Garage; 3] = [
         height: 7.8,
         wall: Surface::BrickTan,
         tint: WHITE,
+        arched: false,
     },
 ];
 
@@ -196,14 +202,17 @@ pub(super) fn build(site: &mut Site) {
 }
 
 fn garage(site: &mut Site, g: &Garage, world: &[Vec2], center: Vec2) {
-    let ground = site
+    let middle = site
         .input
         .surface
         .at(center.as_dvec2(), 1600.0, 200.0)
         .map_or(1600.0, |h| h.z as f32);
+    pave(site, world, middle);
+    let ground = high(site, world, middle);
     let shift = site.origin.truncate().as_vec2();
     let floor = ground + 0.05 - site.origin.z as f32;
     let ring = outline(world, shift);
+    let input = site.input;
     let p = &site.lib.palette;
     let hall = Shell {
         ring: &ring,
@@ -237,8 +246,9 @@ fn garage(site: &mut Site, g: &Garage, world: &[Vec2], center: Vec2) {
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
         shell(b, p, &hall, 4.5, &cuts, fine);
-        let slab = crate::kit::polygon(&ring);
-        b.floor(Surface::Sidewalk, &slab, floor, true);
+        let detail = if fine { Detail::Near } else { Detail::Middle };
+        let rng = &mut Rng::at(center.x, center.y);
+        roofs::equipment(b, p, &ring, floor + g.height, rng, detail);
         let n = ring.len();
         for i in 0..n {
             let (a, e) = (ring[i], ring[(i + 1) % n]);
@@ -271,6 +281,25 @@ fn garage(site: &mut Site, g: &Garage, world: &[Vec2], center: Vec2) {
                     -0.1,
                     0,
                 );
+                if g.arched {
+                    // Fill the corners under the lintel down to an arch.
+                    let half = (h.end - h.start) / 2.0;
+                    let edge = |i: i32| {
+                        let t = i as f32 / 8.0 * 2.0 - 1.0;
+                        let v = 3.6 + 0.9 * (1.0 - t * t).max(0.0).sqrt();
+                        (h.start + half * (1.0 + t), v)
+                    };
+                    for i in 0..8 {
+                        let ((u0, v0), (u1, v1)) = (edge(i), edge(i + 1));
+                        let q = [
+                            f.at(u0, v0, 0.0),
+                            f.at(u1, v1, 0.0),
+                            f.at(u1, 4.5, 0.0),
+                            f.at(u0, 4.5, 0.0),
+                        ];
+                        b.quad(hall.wall, q);
+                    }
+                }
                 if !fine {
                     continue;
                 }
@@ -315,7 +344,11 @@ fn garage(site: &mut Site, g: &Garage, world: &[Vec2], center: Vec2) {
                     continue;
                 }
                 let w = across * 0.05;
-                let q = [c - w, c + w, e + w, e - w].map(|q| (q - shift).extend(floor + 0.012));
+                let level = |q: Vec2| {
+                    let hit = input.surface.at(q.as_dvec2(), middle as f64, 4.0);
+                    hit.map_or(middle, |h| h.z as f32) + 0.095 - site.origin.z as f32
+                };
+                let q = [c - w, c + w, e + w, e - w].map(|q| (q - shift).extend(level(q)));
                 let up = (q[1] - q[0]).cross(q[3] - q[0]).z > 0.0;
                 b.quad(line, if up { q } else { [q[1], q[0], q[3], q[2]] });
             }

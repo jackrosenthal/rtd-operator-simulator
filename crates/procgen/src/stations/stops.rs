@@ -1,7 +1,7 @@
 //! Curbside bus stops and lettered gates.
 
 use glam::{Vec2, Vec3};
-use rtd_core::world::RoadClass;
+use rtd_core::world::{PropKind, RoadClass};
 
 use super::Stop;
 use crate::buildings::district::{District, district};
@@ -83,7 +83,7 @@ pub(super) fn sign(s: &mut Site, at: Vec3, heading: f32, id: &str) {
         }
     }
     let served = s.input.tile.props.iter().any(|p| {
-        matches!(p.kind, rtd_core::world::PropKind::BusShelter)
+        matches!(p.kind, PropKind::BusShelter)
             && Vec2::new(p.pos[0], p.pos[1]).distance(at.truncate()) < 18.0
     });
     if stop.boardings >= 60.0 && !served {
@@ -273,7 +273,28 @@ pub(super) fn title(s: &str) -> String {
 pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
     let q = at.truncate();
     let ad = Rng::at(q.x, q.y).below(4) as u8;
+    let signs = |reach: f32| {
+        let props = &s.input.tile.props;
+        props.iter().filter_map(move |p| match &p.kind {
+            PropKind::BusStopSign { stop } if Vec2::new(p.pos[0], p.pos[1]).distance(q) < reach => {
+                Some(stop)
+            }
+            _ => None,
+        })
+    };
+    let highway = signs(9.0)
+        .filter_map(|id| s.service.stop(id))
+        .any(|stop| stop.name.starts_with("US 36"));
     let item = match district(q) {
+        _ if highway => {
+            // One canopy serves the gates beside one another.
+            let near = |p: &Vec3| p.truncate().distance(q) < 21.0;
+            if s.canopies.iter().any(near) {
+                return;
+            }
+            s.canopies.push(at);
+            Item::ShelterMaroon
+        }
         District::BoulderCore | District::Campus => Item::ShelterBlue,
         District::Downtown | District::UnionStation | District::LoDo => Item::ShelterGlass(ad),
         _ if q.y > 12_000.0 && q.x < -12_000.0 => Item::ShelterBlue,
