@@ -496,7 +496,7 @@ impl Cab<'_> {
             let h = p.size * 0.5;
             let face = self.m.node("lamp.dash", Some(0), Affine3A::IDENTITY);
             let mut faces = Builder::new(1.0);
-            faces.sky = 120;
+            faces.sky = 230;
             faces.set(Mat::Dash, 0xffffff);
             faces.within(frame, |b| {
                 b.picture(
@@ -521,7 +521,7 @@ impl Cab<'_> {
         let body = Some(0);
         let trim = |c: &mut Self, f: &dyn Fn(&mut Builder)| {
             let mut b = Builder::new(1.0);
-            b.sky = 120;
+            b.sky = 200;
             b.within(at, |b| f(b));
             let n = c.m.node("cab.trim", body, Affine3A::IDENTITY);
             c.m.extend(n, Level::Cab, b.mesh);
@@ -553,6 +553,8 @@ impl Cab<'_> {
                         40,
                     );
                     b.set(Mat::Clear, 0xffffff);
+                    // The lens reflects the dark cab.
+                    b.sky = 10;
                     let segs = 28;
                     b.sheet(
                         &Flat::new(Vec3::ZERO, Vec3::X, Vec3::Y),

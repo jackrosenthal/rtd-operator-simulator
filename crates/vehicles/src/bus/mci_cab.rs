@@ -296,7 +296,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     c.seat();
     c.terminal(v3(0.62, -0.44, 0.50), v3(0.86, -0.42, 0.30));
     c.handset(v3(0.62, 0.545, 0.36));
-    c.farebox(v3(-0.72, -0.02, LANDING), 2.33);
+    c.farebox(v3(-0.66, -0.04, CAB_FLOOR), 2.33);
     c.validator(v3(-0.60, -0.62, 1.80), v3(-0.62, -0.55, 0.08), 1.50);
     let eye = PLACE.eye();
     let at = v3(-0.70, -0.12, 2.74);
@@ -404,8 +404,8 @@ fn shell(b: &mut Builder) {
     // Pedestal of the farebox.
     b.set(Mat::Matte, 0x232427);
     b.block(
-        v3(-0.80, -0.14, CAB_FLOOR),
-        v3(-0.44, 0.10, LANDING + 0.02),
+        v3(-0.80, -0.14, CAB_FLOOR - 0.04),
+        v3(-0.44, 0.10, CAB_FLOOR + 0.02),
         0.01,
     );
     // Low panel between the operator and the landing.

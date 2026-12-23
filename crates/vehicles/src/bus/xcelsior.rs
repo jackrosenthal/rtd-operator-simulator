@@ -101,7 +101,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         slant: v2(0.44, 0.50),
         ..high(a, b)
     };
-    let operator = Window::new([0.44, 1.42], [1.42, HEAD], Pane::Sliding);
+    let operator = Window::new([0.41, 1.42], [1.42, HEAD], Pane::Sliding);
     let front_right = if metro {
         let [a, b] = doors[1];
         vec![
@@ -228,6 +228,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
                 (false, false) => vec![radiator.clone()],
                 _ => vec![],
             },
+            panes: vec![],
             seams,
         }
     };
@@ -370,10 +371,14 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     ramp_at(&mut m, detail, sill, 0.82, 1.18);
     signs(&mut m, &p, detail);
     front_rack(&mut m, detail, v3(0.13, 0.0, 0.50), (Mat::Steel, 0xc9c8c4));
-    for (name, side, yaw) in [("right", -1.0f32, -0.36), ("left", 1.0, 0.16)] {
+    for (name, side) in [("right", -1.0f32), ("left", 1.0)] {
         let root = shell.side_patch(side < 0.0).at(v2(0.34, 2.50));
-        let mount = v3(0.0, side * 1.50, 2.46);
-        outside_mirror(&mut m, detail, name, root, mount, yaw);
+        let mount = if side > 0.0 {
+            v3(-0.22, 1.66, 2.46)
+        } else {
+            v3(0.12, -1.50, 2.46)
+        };
+        outside_mirror(&mut m, detail, name, root, mount);
     }
     let front = shell.front_patch();
     for (name, y, sweep) in [("right", -0.30, [1.80, 0.38]), ("left", 0.36, [1.25, 2.62])] {

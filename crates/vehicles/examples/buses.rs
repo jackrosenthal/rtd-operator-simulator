@@ -178,7 +178,7 @@ fn main() -> Result<()> {
             {
                 continue;
             }
-            scene.views = if ["driver", "left", "right"].contains(&name) {
+            scene.views = if camera.position.distance(model.eye.as_dvec3()) < 1.0 {
                 placed.views(&model, &scene, camera.position)
             } else {
                 Vec::new()

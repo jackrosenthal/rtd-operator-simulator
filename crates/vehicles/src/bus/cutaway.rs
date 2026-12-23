@@ -232,6 +232,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
             ],
             arches: vec![rear_arch],
             cuts: vec![],
+            panes: vec![],
             seams: belt(true),
         },
         left: SideLayout {
@@ -239,6 +240,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
             doors: vec![Region::rect(v2(1.0, 0.1), v2(JOIN, CAP))],
             arches: vec![rear_arch],
             cuts: vec![Region::rect(v2(2.68, 0.43), v2(3.86, 0.61))],
+            panes: vec![],
             seams: belt(false),
         },
         front_cuts: vec![
@@ -275,6 +277,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         },
         arches: vec![front_arch],
         cuts: vec![],
+        panes: vec![],
         seams: if right {
             vec![up(1.42, 0.45, 1.38)]
         } else {
@@ -375,14 +378,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     let side = p.cab.shell.side_patch(false);
     for (name, y) in [("right", -1.0f32), ("left", 1.0)] {
         let root = side.at(v2(1.06, 1.33)) * v3(1.0, y, 1.0);
-        outside_mirror(
-            &mut m,
-            detail,
-            name,
-            root,
-            v3(-0.86, y * 1.30, 1.93),
-            if y > 0.0 { -0.20 } else { 0.42 },
-        );
+        outside_mirror(&mut m, detail, name, root, v3(-0.86, y * 1.30, 1.93));
     }
     let front = p.cab.shell.front_patch();
     for (name, y) in [("right", -0.04), ("left", 0.62)] {

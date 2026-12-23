@@ -9,7 +9,7 @@ use rtd_passengers::{
 
 use super::Detail;
 use super::common::cabin_lights;
-use super::mci::{FLOOR, HEAD, Plan, SILL};
+use super::mci::{FLOOR, HEAD, Plan, SILL, operator_window};
 use crate::build::{Builder, rim};
 use crate::interior::*;
 use crate::model::{Level, VehicleModel};
@@ -195,6 +195,17 @@ fn shell(b: &mut Builder, p: &Plan, r: &Room) {
         3.02,
         [(Mat::Satin, 0x8b8e92), (Mat::Satin, 0xd6d7d4)],
     );
+    if b.detail > 0.35 {
+        let (outer, inner) = (operator_window(-0.03), operator_window(0.03));
+        let left = p.skin.shell.side_patch(false);
+        b.set(Mat::Matte, 0x202123);
+        b.sheet(
+            &Behind(&left, 0.055),
+            &outer.minus(&inner),
+            0.006,
+            rim(0.003, 0.055),
+        );
+    }
     let gray = 0x8c9093;
     let f = Region::points(&[
         (-r.rear, -1.25),

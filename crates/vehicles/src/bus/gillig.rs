@@ -128,7 +128,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
     let mut left = left;
     left.insert(
         0,
-        Window::new([0.52, 1.56], [1.30, HEAD - 0.02], Pane::Sliding),
+        Window::new([0.41, 1.56], [1.30, HEAD - 0.02], Pane::Sliding),
     );
     let arch = |c: f32, half: f32| Arch {
         center: c,
@@ -168,6 +168,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         doors: vec![opening(d0, d1), opening(r0, r1)],
         arches: arches.clone(),
         cuts: vec![vent, curb],
+        panes: vec![],
         seams: vec![
             across(d1, r0, BELT),
             across(r1, back, BELT),
@@ -183,6 +184,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         doors: vec![],
         arches,
         cuts: vec![radiator, lower],
+        panes: vec![],
         seams: vec![
             across(0.37, back, BELT),
             vertical(1.32, 0.3, BELT),
@@ -281,11 +283,15 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     ramp_at(&mut m, detail, sill, 0.82, 1.18);
     signs(&mut m, &p, detail);
     front_rack(&mut m, detail, v3(0.13, 0.0, 0.50), (Mat::Steel, 0xc9c8c4));
-    for (name, side, yaw) in [("right", -1.0f32, -0.36), ("left", 1.0, 0.16)] {
+    for (name, side) in [("right", -1.0f32), ("left", 1.0)] {
         // The arm leaves the front corner above the windshield.
         let root = shell.side_patch(side < 0.0).at(v2(0.30, 2.44));
-        let mount = v3(-0.02, side * 1.50, 2.44);
-        outside_mirror(&mut m, detail, name, root, mount, yaw);
+        let mount = if side > 0.0 {
+            v3(-0.22, 1.66, 2.44)
+        } else {
+            v3(0.12, -1.50, 2.44)
+        };
+        outside_mirror(&mut m, detail, name, root, mount);
     }
     let front = shell.front_patch();
     for (name, y, sweep) in [("right", -0.42, [1.80, 0.42]), ("left", 0.62, [1.25, 2.62])] {

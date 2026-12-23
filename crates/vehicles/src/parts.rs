@@ -753,7 +753,7 @@ pub fn mirror_glass(b: &mut Builder, size: Vec2) {
     let start = b.mesh.positions.len();
     b.sheet(&f, &r, 0.0, rim(0.0, 0.0));
     for uv in &mut b.mesh.uvs[start..] {
-        *uv = v2(uv.x / size.x + 0.5, 0.5 - uv.y / size.y);
+        *uv = v2(uv.x, uv.y) / size + 0.5;
     }
 }
 

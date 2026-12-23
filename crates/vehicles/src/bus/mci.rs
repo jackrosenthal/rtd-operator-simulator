@@ -210,6 +210,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         Region::rect(v2(a, BAY[0]), v2(b, BAY[1]))
     };
     let side = |right: bool| {
+        let mut odd = vec![];
         let mut cuts = vec![band.clone(), front.clone(), rear.clone(), access.clone()];
         cuts.extend(louvers.clone());
         let mut doors: Vec<Region> = (0..spec.luggage_doors.len())
@@ -238,7 +239,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
                 vertical(7.15, SKIRT, 1.30),
             ]);
         } else {
-            cuts.push(operator_window(0.0));
+            odd.push(operator_window(0.0));
             cuts.push(Region::rect(v2(5.76, SKIRT + 0.05), v2(6.99, 1.25)));
             seams.extend([
                 vertical(1.19, SKIRT, 1.60),
@@ -251,6 +252,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
             doors,
             arches: arches.clone(),
             cuts,
+            panes: odd,
             seams,
         }
     };
@@ -336,7 +338,7 @@ fn front_opening(a: f32, b: f32) -> Region {
     ])
 }
 
-fn operator_window(inset: f32) -> Region {
+pub(super) fn operator_window(inset: f32) -> Region {
     let d = inset;
     Region::points(&[
         (rake(1.64) + d, 1.64 + d),
@@ -426,10 +428,10 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     wheels(&mut m, spec, detail);
     signs(&mut m, &p, detail);
     front_rack(&mut m, detail, v3(0.13, 0.0, 0.62), (Mat::Steel, 0xc9c8c4));
-    for (name, side, yaw) in [("right", -1.0f32, -0.34), ("left", 1.0, 0.17)] {
+    for (name, side) in [("right", -1.0f32), ("left", 1.0)] {
         let root = shell.side_patch(side < 0.0).at(v2(0.40, 1.80));
         let mount = v3(-0.02, side * 1.50, 2.44);
-        outside_mirror(&mut m, detail, name, root, mount, yaw);
+        outside_mirror(&mut m, detail, name, root, mount);
     }
     let front = shell.front_patch();
     // Parked upright on both sides of the center post.

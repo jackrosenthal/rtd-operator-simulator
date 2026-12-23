@@ -137,6 +137,7 @@ pub fn shell() -> Shell {
         doors,
         arches: vec![],
         cuts: vec![],
+        panes: vec![],
         seams,
     };
     let segs = 6;

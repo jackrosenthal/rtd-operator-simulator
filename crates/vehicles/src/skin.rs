@@ -173,6 +173,8 @@ pub struct SideLayout {
     pub arches: Vec<Arch>,
     /// Other holes, e.g., grilles.
     pub cuts: Vec<Region>,
+    /// Holes which the wall inside shares, e.g., an oddly shaped window.
+    pub panes: Vec<Region>,
     /// Straight gaps between panels.
     pub seams: Vec<[Vec2; 2]>,
 }
@@ -243,7 +245,7 @@ impl Skin {
             };
             holes.shapes.extend(g.opening(segments).shapes);
         }
-        for d in l.doors.iter().chain(&l.cuts) {
+        for d in l.doors.iter().chain(&l.cuts).chain(&l.panes) {
             holes.shapes.extend(d.shapes.clone());
         }
         for a in &l.arches {
@@ -439,7 +441,7 @@ impl Skin {
             for w in &l.windows {
                 holes.shapes.extend(w.glass(segs).shapes);
             }
-            for d in &l.doors {
+            for d in l.doors.iter().chain(&l.panes) {
                 holes.shapes.extend(d.shapes.clone());
             }
             for (z0, z1, (mat, color)) in [(floor, split, colors[0]), (split, top, colors[1])] {

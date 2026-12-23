@@ -111,6 +111,7 @@ fn shell() -> Shell {
         doors,
         arches: vec![],
         cuts: vec![louver],
+        panes: vec![],
         seams: vec![
             across(3.40, 8.42, 0.745),
             across(9.98, 12.0, 0.745),

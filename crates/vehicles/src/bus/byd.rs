@@ -164,6 +164,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
             doors: openings,
             arches: axle.iter().map(|&s| arch(s)).collect(),
             cuts: vec![vents.clone()],
+            panes: vec![],
             seams,
         }
     };
@@ -255,16 +256,14 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     let sill = v3(-spec.doors[0].offset, -1.262, FLOOR);
     ramp_at(&mut m, detail, sill, 0.86, 1.25);
     signs(&mut m, &p, detail);
-    for (name, side, yaw) in [("right", -1.0f32, -0.16), ("left", 1.0, 0.36)] {
+    for (name, side) in [("right", -1.0f32), ("left", 1.0)] {
         let root = shell.side_patch(side < 0.0).at(v2(0.62, 2.52));
-        outside_mirror(
-            &mut m,
-            detail,
-            name,
-            root,
-            v3(-0.10, side * 1.47, 2.46),
-            yaw,
-        );
+        let mount = if side > 0.0 {
+            v3(-0.22, 1.60, 2.46)
+        } else {
+            v3(0.12, -1.47, 2.46)
+        };
+        outside_mirror(&mut m, detail, name, root, mount);
     }
     let front = shell.front_patch();
     for (name, y, sweep) in [("right", -0.62, [1.02, 2.30]), ("left", 0.30, [1.02, 2.30])] {

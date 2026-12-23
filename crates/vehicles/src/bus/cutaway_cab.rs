@@ -262,7 +262,20 @@ fn shell(b: &mut Builder) {
     );
     // Hood over the gauges.
     b.set(Mat::Matte, 0x2d2f31);
-    b.block(v3(-1.415, 0.21, 1.418), v3(-1.18, 0.71, 1.445), 0.012);
+    slab(
+        b,
+        &[
+            (-1.16, 1.385),
+            (-1.16, 1.435),
+            (-1.25, 1.450),
+            (-1.33, 1.440),
+            (-1.368, 1.418),
+            (-1.360, 1.406),
+        ],
+        0.21,
+        0.71,
+        0.012,
+    );
     // Engine cover between the seats.
     b.set(Mat::Matte, 0x5d6062);
     slab(

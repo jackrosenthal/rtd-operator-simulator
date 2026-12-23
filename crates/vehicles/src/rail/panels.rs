@@ -59,7 +59,7 @@ impl Shell {
             };
             holes.shapes.extend(g.opening(segments).shapes);
         }
-        for d in l.doors.iter().chain(&l.cuts) {
+        for d in l.doors.iter().chain(&l.cuts).chain(&l.panes) {
             holes.shapes.extend(d.shapes.clone());
         }
         Region::polygon(p).minus(&holes)

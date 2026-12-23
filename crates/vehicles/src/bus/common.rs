@@ -465,23 +465,22 @@ pub fn ramp_at(m: &mut VehicleModel, detail: Detail, sill: Vec3, width: f32, len
 }
 
 /// Outside mirror on an arm: `mirror.<name>`, with the glasses
-/// `mirror.<name>.flat` and `mirror.<name>.convex`.  `yaw` turns the head
-/// toward the operator.
+/// `mirror.<name>.flat` and `mirror.<name>.convex`.  The glasses show the
+/// operator the lane beside the bus.
 #[allow(clippy::too_many_arguments)]
-pub fn outside_mirror(
-    m: &mut VehicleModel,
-    detail: Detail,
-    name: &str,
-    root: Vec3,
-    mount: Vec3,
-    yaw: f32,
-) {
+pub fn outside_mirror(m: &mut VehicleModel, detail: Detail, name: &str, root: Vec3, mount: Vec3) {
     let side = mount.y.signum();
+    let glass = mount - Vec3::Z * 0.27;
+    let lane = v3(-m.length - 6.0, side * 2.3, 0.6);
+    let n = ((m.eye - glass).normalize() + (lane - glass).normalize()).normalize();
+    let turn = Affine3A::from_quat(
+        Quat::from_rotation_z((-n.y).atan2(-n.x)) * Quat::from_rotation_y(n.z.asin()),
+    );
     let arm = m.node(&format!("mirror.{name}.arm"), Some(0), Affine3A::IDENTITY);
     let head = m.node(
         &format!("mirror.{name}"),
         Some(0),
-        shift(mount.x, mount.y, mount.z - 0.02) * turn_z(yaw),
+        shift(mount.x, mount.y, mount.z - 0.02) * turn,
     );
     for &level in detail.levels() {
         if level == Level::Far {
