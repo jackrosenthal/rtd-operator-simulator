@@ -188,6 +188,13 @@ impl Rect {
     }
 }
 
+/// Meters from a point to a segment.
+pub fn apart(p: DVec2, (a, b): (DVec2, DVec2)) -> f64 {
+    let d = b - a;
+    let f = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+    (a + d * f).distance(p)
+}
+
 pub fn xy(p: [f32; 3]) -> DVec2 {
     DVec2::new(p[0] as f64, p[1] as f64)
 }

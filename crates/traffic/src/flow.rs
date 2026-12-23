@@ -858,20 +858,30 @@ impl Traffic {
     }
 
     /// Meters before the end of a lane where drivers stop, so that buses can
-    /// turn into the street beside them.
+    /// turn into the street beside them, and trains can pass.
     pub(crate) fn setback(&mut self, s: &Street, lane: usize) -> f64 {
         const CAR: f64 = 1.05;
-        const MOST: usize = 10;
+        const MOST: usize = 18;
         if let Some(s) = self.flow.setbacks.get(&(s.road, lane as u8)) {
             return *s;
         }
         let line = &s.lanes[lane].line;
         let end = line.at(line.len()).0.truncate();
         let ways = self.ways(end - 25.0, end + 25.0);
+        // Short lanes go straight on behind their start.
+        let at = |x: f64| {
+            let (p, t) = line.at(x.max(0.0));
+            (p + (t * x.min(0.0)).extend(0.0), t)
+        };
         let free = |back: usize| {
+            if self
+                .rail
+                .beside_tracks(at(line.len() - 0.3 - back as f64).0)
+            {
+                return false;
+            }
             (0..4).all(|n| {
-                let at = line.len() - 0.3 - back as f64 - 1.5 * n as f64;
-                let (p, t) = line.at(at.max(0.0));
+                let (p, t) = at(line.len() - 0.3 - back as f64 - 1.5 * n as f64);
                 // Buses in the lane itself are in the queue.
                 let crosses = |w: &&(DVec2, DVec2, f64)| w.1.normalize_or_zero().dot(t) < 0.8;
                 ways.iter()
@@ -1074,6 +1084,7 @@ impl Traffic {
         // Crews and wrecks stand close together.
         let margin = if until.is_finite() { 0.4 } else { 0.0 };
         if self.time >= until
+            || self.rail.covers(&body)
             || body
                 .iter()
                 .any(|s| self.space.blocked(&s.rect(), p.z, margin, None))

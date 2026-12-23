@@ -280,6 +280,8 @@ pub(crate) struct Driver {
     pub asked: f64,
     /// Goes ahead inside an intersection until this time.
     pub pushes: f64,
+    /// Until when the driver leaves tracks, or lets someone behind leave them.
+    pub escapes: f64,
     /// Seconds of standing at a green light, or with another right of way.
     pub balk: f64,
     /// Seconds spent on letting someone in from a side street.
@@ -334,6 +336,7 @@ impl Driver {
             waits: f64::NEG_INFINITY,
             asked: f64::NEG_INFINITY,
             pushes: f64::NEG_INFINITY,
+            escapes: f64::NEG_INFINITY,
             balk: 0.0,
             favor: 0.0,
             squeeze: 0.0,
@@ -443,15 +446,18 @@ impl Traffic {
             tracing::warn!("no buses of other operators: {e:#}");
             Arc::new(Schedule::new(Network::default(), Curated::default()).day(day.date))
         });
+        let rail = rail::Rail::new(world, &day.schedule);
+        let mut streets = Streets::new(graph.clone());
+        streets.level = rail.level_tracks();
         Self {
-            rail: rail::Rail::new(world, &day.schedule),
+            rail,
             fleets: [&day, &others].map(|d| Fleet::new(config.seed, d.clone())),
             flow: Flow::new(&graph, &day.schedule.net),
             walkers: Walkers::new(&graph),
             incidents: Incidents::default(),
             watch: Watch::default(),
             merging: vec![],
-            streets: Streets::new(graph),
+            streets,
             config,
             day,
             vehicles: vec![],
@@ -643,6 +649,7 @@ impl Traffic {
         self.manage_flow(world);
         self.step_walkers(world);
         self.drive(world);
+        self.clear_tracks();
         self.run_trains();
         self.retire();
         self.ticks += 1;
@@ -827,13 +834,26 @@ impl Traffic {
             transit: None,
             held: self.rail.held(&s.hub),
         };
-        for c in self.claims.get(&j).into_iter().flatten() {
+        let claims = self.claims.get(&j).into_iter().flatten();
+        // Everyone else stops for whoever has to get off the tracks.
+        let caught = claims.clone().find(|c| match c.owner {
+            Owner::Vehicle(i) => {
+                let (d, v) = (self.drivers.get(i as usize), self.vehicles.get(i as usize));
+                d.is_some_and(|d| self.time < d.escapes)
+                    && v.is_some_and(|v| self.rail.endangers(v))
+            }
+            _ => false,
+        });
+        if let Some(arm) = caught.and_then(|c| c.arm) {
+            out.held = s.hub.moves.iter().map(|m| m.from != arm).collect();
+        }
+        for c in claims {
             let Some(m) = s.hub.governing(c.mv, c.arm) else {
                 continue;
             };
             let phase = s.plan.protected_in[m].or(s.plan.permissive_in[m]);
             if let Some(p) = phase
-                && c.ahead < 45.0
+                && c.ahead < if c.stays { 90.0 } else { 45.0 }
                 && c.ahead > -1.0
             {
                 out.calls[p as usize] = true;
@@ -954,6 +974,33 @@ impl Traffic {
         }
     }
 
+    /// Has whoever stands over tracks, and the queue ahead, leave as soon as the
+    /// way is clear.
+    fn clear_tracks(&mut self) {
+        if !self.ticks.is_multiple_of(5) {
+            return;
+        }
+        for i in 0..self.vehicles.len() {
+            let on_road = matches!(self.drivers[i].role, Role::Car | Role::Bus(_));
+            if !on_road || !self.rail.covers(&self.vehicles[i].sections) {
+                continue;
+            }
+            let mut k = i;
+            for _ in 0..6 {
+                self.drivers[k].escapes = self.time + 1.0;
+                let Cause::Behind(Owner::Vehicle(j)) = self.drivers[k].cause else {
+                    break;
+                };
+                // A cause may be from before others left.
+                let here = self.vehicles[k].front();
+                match self.vehicles.get(j as usize) {
+                    Some(v) if v.front().distance(here) < 40.0 => k = j as usize,
+                    _ => break,
+                }
+            }
+        }
+    }
+
     /// Lists who approaches or crosses each intersection.
     fn stake_claims(&mut self) {
         for v in self.claims.values_mut() {
@@ -964,7 +1011,9 @@ impl Traffic {
             if matches!(d.role, Role::Train(_) | Role::Idle { .. }) {
                 continue;
             }
-            let mut near = d.course.lane(d.x).map(|l| (l.0.clone(), l.1));
+            // The lane that ends at the stop line may be short.
+            let at = d.gate.as_ref().map_or(d.x, |g| d.x.max(g.enter - 0.2));
+            let mut near = d.course.lane(at).map(|l| (l.0.clone(), l.1));
             if let (Role::Bus(_), Some(g)) = (&d.role, &d.gate)
                 && let Some(cut) = g.arm.and_then(|a| g.hub.arms[a as usize].entry)
             {
@@ -1024,6 +1073,7 @@ impl Traffic {
                     root: None,
                     queued: false,
                     balks: false,
+                    stays: false,
                 };
                 self.claims.entry(gate.hub.ix).or_default().push(claim);
             }
@@ -1111,7 +1161,9 @@ impl Traffic {
         let mut gate = self.drivers[i].gate.clone();
         while let Some(g) = gate {
             let aspect = self.aspect(&g).map(|a| a.0);
-            if self.vehicles[i].speed < 3.0 || rank(&g, aspect) < Rank::Major {
+            // Whoever waits before tracks needs a green light past them.
+            let waits = self.drivers[i].cause == Cause::Crossing && g.enter < x;
+            if !waits && (self.vehicles[i].speed < 3.0 || rank(&g, aspect) < Rank::Major) {
                 return;
             }
             let from = g.exit + 0.5;
@@ -1169,6 +1221,7 @@ impl Traffic {
                 _ => None,
             },
             balks: d.balk > if d.cause == Cause::LetIn { 0.5 } else { 2.0 },
+            stays: d.cause == Cause::Crossing && v.speed < 0.3,
         }
     }
 
@@ -1288,7 +1341,10 @@ impl Traffic {
             end.max(a.gap + 6.0) + v.length()
         };
         let far = scratch.found.iter().find_map(|a| match a.owner {
-            Owner::Gate(k) if a.gap > 0.0 => Some(past(a, k) + 6.0),
+            Owner::Gate(k) if a.gap > 0.0 => {
+                let end = self.line_after(i, a.gap).and_then(|l| l.2);
+                Some(past(a, k).max(end.map_or(0.0, |e| e + v.length())) + 6.0)
+            }
             _ => None,
         });
         if let Some(far) = far.filter(|f| *f > look) {
@@ -1441,6 +1497,9 @@ impl Traffic {
                 } else if cuts && me.ahead < 0.0 && speed < 1.0 {
                     decision = Decision::Stop(0.0);
                 }
+                if self.time < d.escapes && !cuts && clear(&g.hub, me, claims, 1.0) {
+                    decision = Decision::Go;
+                }
                 let shown = self.aspect(g).map(|a| a.0);
                 if rush && me.ahead > 0.0 {
                     let open = shown.map_or(rank(g, None) >= Rank::Major, |a| a.go());
@@ -1568,13 +1627,29 @@ impl Traffic {
             let mut hold =
                 (c.active || c.gates > 0.05) && speed * speed / (2.0 * a.gap.max(0.1)) < 4.5;
             // Everyone else waits for room on the far side.
-            let beyond = past(a, k) + 2.0;
-            hold |= stop_at.is_some_and(|s| s > a.gap && s < beyond);
-            hold |= scratch.found.iter().any(|o| {
-                let vehicle = matches!(o.owner, Owner::Vehicle(_));
-                let slow = vehicle && o.facing > -0.5 && o.speed < 5.0;
-                o.gap > a.gap && o.gap < beyond && (slow || self.dawdles(o))
-            });
+            let mut beyond = past(a, k) + 2.0;
+            let after = self.line_after(i, a.gap);
+            let goes = after.is_none_or(|l| l.1);
+            let line = goes && matches!(why, Cause::Junction(..));
+            hold |= stop_at.is_some_and(|s| s > a.gap && s < beyond) && !line;
+            // Without room before the stop line, more tracks past the line
+            // belong to the same crossing.
+            if let Some((line, _, Some(end))) = after
+                && line < beyond - 1.0
+            {
+                beyond = beyond.max(end + v.length() + 2.0);
+            }
+            // Whoever is on the way to a stop line takes some of the room.
+            if let Some((line, false, _)) = after
+                && line < beyond + 25.0
+            {
+                let ahead = scratch.found.iter().filter(|o| {
+                    let vehicle = matches!(o.owner, Owner::Vehicle(_) | Owner::Player);
+                    vehicle && o.facing > 0.7 && o.gap > a.gap && o.gap < line
+                });
+                hold |= line - ahead.map(|o| o.depth + 2.5).sum::<f64>() < beyond - 1.0;
+            }
+            hold |= (scratch.found.iter()).any(|o| o.gap > a.gap && self.may_stand(o) < beyond);
             // Buses always stop to look and listen.
             if matches!(v.kind, Kind::Bus | Kind::OtherBus | Kind::SchoolBus) && d.looked != Some(k)
             {
@@ -1590,6 +1665,26 @@ impl Traffic {
                     why = Cause::Crossing;
                 }
                 stop_at = Some(stop_at.map_or(s, |o: f64| o.min(s)));
+            }
+        }
+        // A turn may cross tracks where no gate stands.
+        let line = gate.map_or(0.0, |g| g.enter - d.x);
+        let over = gate.and_then(|g| {
+            let mut tracks = g.hub.moves[g.mv? as usize].tracks.iter();
+            tracks.find(|t| line + t.1 > -1.0)
+        });
+        if let Some(&(k, start, end)) = over {
+            let to = (line + start).max(0.0);
+            // Whoever crept a little past the stop line stays there.
+            let s = if line > -3.0 { line - 0.3 } else { to }.clamp(0.0, to);
+            let c = self.crossing(k);
+            let shut = (c.active || c.gates > 0.05) && speed * speed / (2.0 * s.max(0.1)) < 4.5;
+            let room = line + end + v.length();
+            let full = (scratch.found.iter()).any(|o| o.gap > to && self.may_stand(o) < room);
+            let leaves = self.time < d.escapes;
+            if (shut && !leaves || full) && stop_at.is_none_or(|o| s < o) {
+                why = Cause::Crossing;
+                stop_at = Some(s);
             }
         }
         if self.time < d.waits {
@@ -1646,6 +1741,48 @@ impl Traffic {
         match self.aspect(gate) {
             Some((a, _)) => !a.go(),
             None => rank(gate, None) < Rank::Major && !gate.hub.merge,
+        }
+    }
+
+    /// Meters to the first stop line past a grade crossing, whether the driver
+    /// may go on over that line without a stop, and the meters to the end of
+    /// any tracks which the way through the intersection crosses.
+    fn line_after(&self, i: usize, crossing: f64) -> Option<(f64, bool, Option<f64>)> {
+        let d = &self.drivers[i];
+        let first = d.gate.clone().filter(|g| g.enter - d.x > crossing);
+        let g = first.or_else(|| {
+            let from = d.gate.as_ref().map_or(d.x, |g| (g.exit + 0.1).max(d.x));
+            d.course.gate(from, BLOCK)
+        })?;
+        if g.hub.merge {
+            return None;
+        }
+        let aspect = self.aspect(&g).map(|a| a.0);
+        let goes = match rank(&g, aspect) {
+            Rank::Held => false,
+            Rank::Protected | Rank::Major => aspect.is_none_or(|a| a.go()),
+            _ => {
+                let claims = self.claims.get(&g.hub.ix).map_or(&[][..], |c| c);
+                let me = Owner::Vehicle(i as u32);
+                let me = claims.iter().find(|c| c.owner == me && c.arm == g.arm);
+                me.is_some_and(|me| clear(&g.hub, me, claims, d.temper.margin + 4.0))
+            }
+        };
+        let line = g.enter - d.x;
+        let stop = line - d.setback;
+        let tracks = g.mv.map(|m| &g.hub.moves[m as usize].tracks);
+        let end = tracks.and_then(|t| t.iter().map(|t| line + t.2).reduce(f64::max));
+        Some((stop, goes, end))
+    }
+
+    /// Meters to where someone ahead comes to a stand when braking now.
+    fn may_stand(&self, a: &Ahead) -> f64 {
+        match a.owner {
+            _ if self.dawdles(a) => a.gap,
+            Owner::Vehicle(_) | Owner::Player if a.facing > -0.5 => {
+                a.gap + a.speed.max(0.0).powi(2) / 5.0
+            }
+            _ => f64::INFINITY,
         }
     }
 

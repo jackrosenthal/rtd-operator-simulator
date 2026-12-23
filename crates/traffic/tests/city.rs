@@ -330,6 +330,21 @@ fn gates_close_before_trains() {
 }
 
 #[test]
+fn turns_wait_for_trains_which_cross_an_intersection() {
+    // The R Line at Sable Boulevard and Ellsworth Avenue, where the tracks
+    // cross in a curve, inside the intersection.
+    run(
+        Place {
+            lat: 39.71656,
+            lon: -104.81947,
+            time: 17.0,
+            minutes: 9.0,
+        },
+        |_| {},
+    );
+}
+
+#[test]
 fn trains_lay_over_clear_of_through_tracks() {
     // Lincoln Station, where the first R Line trip starts at 4:52, 17 minutes
     // after the train comes in.

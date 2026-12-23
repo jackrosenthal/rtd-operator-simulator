@@ -102,7 +102,6 @@ pub struct Plan {
     /// Moves which follow the main street in night flash.
     major: Vec<bool>,
     /// Arm by which each move leaves.
-    exits: Vec<u8>,
     /// Phase of each move while protected, and while permissive.
     pub protected_in: Vec<Option<u8>>,
     pub permissive_in: Vec<Option<u8>>,
@@ -185,7 +184,6 @@ impl Plan {
             offset: 0.0,
             recall: central,
             flash: false,
-            exits: hub.moves.iter().map(|m| m.to).collect(),
             major: hub
                 .moves
                 .iter()
@@ -604,7 +602,7 @@ pub struct Controller {
     /// Seconds of priority given in this cycle.
     extended: f64,
     hurried: bool,
-    /// When a train closed each arm.
+    /// When a train closed each move.
     closed: Vec<Option<f64>>,
 }
 
@@ -617,7 +615,7 @@ pub struct Demand {
     pub buttons: Vec<bool>,
     /// Phase wanted by a bus with priority.
     pub transit: Option<u8>,
-    /// Arms which a train closes; empty when open.
+    /// Moves which a train closes; empty when open.
     pub held: Vec<bool>,
 }
 
@@ -821,8 +819,7 @@ impl Controller {
     /// What a move sees, and seconds since the aspect began.
     pub fn aspect(&self, plan: &Plan, mv: usize) -> (Aspect, f64) {
         let (aspect, since) = self.phased(plan, mv);
-        let to = plan.exits[mv] as usize;
-        let Some(closed) = self.closed.get(to).copied().flatten() else {
+        let Some(closed) = self.closed.get(mv).copied().flatten() else {
             return (aspect, since);
         };
         let age = self.now - closed;
@@ -1004,7 +1001,7 @@ mod tests {
                     }
                     if tick % 600 == 0 {
                         let closed = rng.random_bool(0.2);
-                        demand.held = hub.arms.iter().map(|_| closed && rng.random()).collect();
+                        demand.held = hub.moves.iter().map(|_| closed && rng.random()).collect();
                     }
                     c.step(&plan, t, &demand);
                     let rights: Vec<bool> = (0..n)

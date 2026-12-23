@@ -305,6 +305,8 @@ pub struct Claim {
     pub queued: bool,
     /// Has the right of way, but stands and waits for someone else.
     pub balks: bool,
+    /// Stands until a train has passed.
+    pub stays: bool,
 }
 
 /// Whether one vehicle waits for another to move, maybe through others.
@@ -375,6 +377,7 @@ fn time_over(d: f64, v: f64, accel: f64, top: f64) -> f64 {
 /// Seconds until someone else has covered `past` meters.
 fn time_out(c: &Claim, past: f64) -> f64 {
     match c.owner {
+        _ if c.stays => f64::INFINITY,
         // Only the player knows whether the bus speeds up.
         Owner::Player => past / c.speed.max(0.5),
         _ => time_over(past, c.speed, c.accel.min(1.5), 9.0),

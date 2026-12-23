@@ -9,7 +9,7 @@ use rtd_world::surface::junction::{CROSSWALK_WIDTH, STOP_WIDTH};
 use rtd_world::surface::ribbon::{Drift, continuation, minor, street};
 use rustc_hash::FxHashMap;
 
-use crate::geom::{Line, angle, connect, xy};
+use crate::geom::{Line, angle, apart, connect, xy};
 
 /// One direction of a road edge.  Distances run in the travel direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -138,6 +138,58 @@ pub struct Move {
     pub banned: bool,
     /// Links which cars may use; buses may use all.
     pub links: Vec<Link>,
+    /// Gated grade crossings whose tracks the way crosses past the stop line,
+    /// and the meters from the line where the tracks begin and end.
+    pub tracks: Vec<(u32, f64, f64)>,
+}
+
+/// Tracks of a gated crossing.
+pub(crate) struct LevelTracks {
+    pub site: u32,
+    pub center: DVec2,
+    pub z: f64,
+    pub rails: Vec<(DVec2, DVec2)>,
+}
+
+/// Stretches of a line which lie over tracks, each with the crossing.
+fn over_tracks(line: &Line, near: &[&LevelTracks]) -> Vec<(u32, f64, f64)> {
+    /// Stretches closer together than this leave no room between them.
+    const ROOM: f64 = 9.0;
+    /// From the middle of a track to where a vehicle is clear of a train.
+    const SIDE: f64 = 4.0;
+    let n = line.len().ceil().max(1.0) as usize;
+    let step = line.len() / n as f64;
+    let at = |i: usize| line.at(step * i as f64).0;
+    let side = |p: DVec2, q: DVec2, r: DVec2| (q - p).perp_dot(r - p) > 0.0;
+    let mut out: Vec<(u32, f64, f64)> = Vec::new();
+    for i in 0..n {
+        let (a, b) = (at(i).truncate(), at(i + 1).truncate());
+        let level = near.iter().filter(|t| (at(i).z - t.z).abs() < 3.0);
+        let crossed = level.filter(|t| {
+            t.rails
+                .iter()
+                .any(|&(c, d)| side(a, b, c) != side(a, b, d) && side(c, d, a) != side(c, d, b))
+        });
+        let site = crossed.min_by(|x, y| {
+            let far = |t: &LevelTracks| t.center.distance_squared(a);
+            far(x).total_cmp(&far(y))
+        });
+        let Some(t) = site else { continue };
+        // Longer where the way and the tracks meet at a small angle.
+        let clear = |j: &usize| {
+            let p = at(*j).truncate();
+            t.rails.iter().all(|r| apart(p, *r) > SIDE)
+        };
+        let start = (0..=i).rev().find(clear);
+        let end = (i + 1..=n).find(clear);
+        let start = start.map_or(-SIDE, |j| step * j as f64);
+        let end = end.map_or(line.len() + SIDE, |j| step * j as f64);
+        match out.last_mut() {
+            Some(l) if l.0 == t.site && start - l.2 < ROOM => l.2 = end,
+            _ => out.push((t.site, start, end)),
+        }
+    }
+    out
 }
 
 impl Move {
@@ -251,6 +303,8 @@ pub struct Streets {
     streets: FxHashMap<Road, Arc<Street>>,
     pub(crate) hubs: FxHashMap<JunctionIx, Arc<Hub>>,
     arms: FxHashMap<JunctionIx, Arc<Vec<Arm>>>,
+    /// Set before the first use of [`Self::hub`].
+    pub(crate) level: Vec<LevelTracks>,
 }
 
 /// The road which carries on past the end of `road`, or, for `behind`, which
@@ -308,6 +362,7 @@ impl Streets {
             streets: FxHashMap::default(),
             hubs: FxHashMap::default(),
             arms: FxHashMap::default(),
+            level: vec![],
         }
     }
 
@@ -905,6 +960,7 @@ impl Streets {
                         yields: false,
                         banned: !legal.contains(&k),
                         links,
+                        tracks: vec![],
                     });
                 }
             }
@@ -952,6 +1008,11 @@ impl Streets {
                     .map(|m| m.line().p[0].truncate().distance(center)),
             )
             .fold(8.0, f64::max);
+        let near = |t: &&LevelTracks| t.center.distance(center) < radius + 35.0;
+        let near: Vec<&LevelTracks> = self.level.iter().filter(near).collect();
+        for m in &mut moves {
+            m.tracks = over_tracks(m.line(), &near);
+        }
         let hub = Arc::new(Hub {
             ix,
             center,
@@ -1007,7 +1068,23 @@ fn overlap(a: &Move, b: &Move) -> Option<(Zone, Zone)> {
 
 /// Center of a lane along the travel direction, over the whole edge.
 fn lane_line(e: &RoadEdge, lane: usize, drift: &Drift, forward: bool) -> Line {
-    let center = Line::new(e.points.iter().map(|p| DVec3::from(p.map(f64::from))));
+    let mut middle: Vec<_> = e
+        .points
+        .iter()
+        .map(|p| DVec3::from(p.map(f64::from)))
+        .collect();
+    // Lanes beside a short jog would fold.
+    let mut i = 1;
+    while i + 1 < middle.len() {
+        let (a, b) = (middle[i] - middle[i - 1], middle[i + 1] - middle[i]);
+        let (a, b) = (a.truncate(), b.truncate());
+        if a.length().max(b.length()) < 5.0 && a.angle_to(b).abs() > 0.8 {
+            middle.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    let center = Line::new(middle);
     let base = e.lane_offset(lane) as f64;
     let mut stations: Vec<f64> = center.s.clone();
     if drift.widest().is_some() {

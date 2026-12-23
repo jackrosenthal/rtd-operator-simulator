@@ -18,9 +18,9 @@ use crate::DT;
 use crate::course::Course;
 use crate::drive::Temper;
 use crate::fleet::{RTD, chain};
-use crate::geom::{Line, Rect, xy};
+use crate::geom::{Line, Rect, apart, xy};
 use crate::space::{Body, Owner};
-use crate::streets::Hub;
+use crate::streets::{Hub, LevelTracks};
 use crate::traffic::{Driver, Event, PlayerKind, Role, Traffic};
 use crate::vehicle::*;
 
@@ -173,6 +173,8 @@ struct Site {
     gates: Vec<Rect>,
     /// Where tracks meet roads.
     tracks: Vec<DVec2>,
+    /// Pieces of the tracks around.
+    rails: Vec<(DVec2, DVec2)>,
     z: f64,
     radius: f64,
 }
@@ -555,11 +557,7 @@ impl Rail {
                 .flat_map(|x| (c.1 - 1..=c.1 + 1).map(move |y| (x, y)))
                 .filter_map(|c| rails.get(&c))
                 .flatten()
-                .filter(|(a, b, _)| {
-                    let d = *b - *a;
-                    let f = ((p - *a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
-                    (*a + d * f).distance(p) < 3.0
-                })
+                .filter(|(a, b, _)| apart(p, (*a, *b)) < 3.0)
                 .map(|r| r.2)
                 .next()
         };
@@ -616,11 +614,27 @@ impl Rail {
                         },
                         gates: vec![],
                         tracks: vec![p],
+                        rails: vec![],
                         z,
                         radius: 0.0,
                     });
                 }
             }
+        }
+        for s in &mut self.sites {
+            let c = cell(s.center);
+            let mut near: Vec<(DVec2, DVec2)> = (c.0 - 2..=c.0 + 2)
+                .flat_map(|x| (c.1 - 2..=c.1 + 2).map(move |y| (x, y)))
+                .filter_map(|c| rails.get(&c))
+                .flatten()
+                .map(|r| (r.0, r.1))
+                .collect();
+            near.sort_by(|a, b| {
+                let key = |r: &(DVec2, DVec2)| [r.0.x, r.0.y, r.1.x, r.1.y];
+                key(a).partial_cmp(&key(b)).expect("no NaN")
+            });
+            near.dedup();
+            s.rails = near;
         }
         // A gate stands on every road that leads out of the crossing.
         for (&node, &site) in &self.by_node {
@@ -636,14 +650,31 @@ impl Rail {
                 }
                 let line = Line::new(edge.points.iter().map(|p| DVec3::from(p.map(f64::from))));
                 let whole = line.len();
-                let back = 6.5f64.min(whole * 0.9);
-                let (p, t) = line.at(if away { back } else { whole - back });
-                let inward = if away { -t } else { t };
-                self.sites[site as usize].gates.push(Rect {
-                    center: p.truncate(),
-                    axis: -inward.perp(),
-                    half: DVec2::new((edge.width() as f64 / 2.0).max(3.0), 0.15),
-                });
+                let half = DVec2::new((edge.width() as f64 / 2.0).max(3.0), 0.15);
+                let gate = |back: f64| {
+                    let on = back.min(whole);
+                    let (p, t) = line.at(if away { on } else { whole - on });
+                    let inward = if away { -t } else { t };
+                    Rect {
+                        center: p.truncate() - inward * (back - on),
+                        axis: -inward.perp(),
+                        half,
+                    }
+                };
+                // Farther back where the track curves toward the road.
+                let site = &mut self.sites[site as usize];
+                let free = |g: &Rect| {
+                    [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|f| {
+                        let p = g.center + g.axis * half.x * *f;
+                        site.rails.iter().all(|r| apart(p, *r) > 3.0)
+                    })
+                };
+                let near = 6.5f64.min(whole * 0.9);
+                let place = (0..40)
+                    .map(|i| gate(near + f64::from(i) * 0.5))
+                    .find(free)
+                    .unwrap_or_else(|| gate(near));
+                site.gates.push(place);
             }
         }
         for s in &mut self.sites {
@@ -797,27 +828,78 @@ impl Rail {
 
     /// Whether a vehicle stands on the tracks while a train comes.
     pub fn endangers(&self, v: &Vehicle) -> bool {
-        self.sites.iter().any(|s| {
-            s.state.active
-                && s.center.distance_squared(v.front().truncate()) < 3600.0
-                && v.sections.iter().any(|b| {
-                    let r = b.rect();
-                    s.center.distance(r.center) < s.radius + 2.0 + r.half.x
-                })
+        self.on_tracks(&v.sections, |c| c.active)
+    }
+
+    /// Whether part of a vehicle is over the tracks of a gated crossing.
+    pub(crate) fn covers(&self, body: &[Section]) -> bool {
+        self.on_tracks(body, |c| c.gated)
+    }
+
+    /// Whether a train at a gated crossing would touch a bumper here.
+    pub(crate) fn beside_tracks(&self, p: DVec3) -> bool {
+        let q = p.truncate();
+        self.sites.iter().filter(|s| s.state.gated).any(|s| {
+            s.center.distance(q) < 35.0 + s.radius
+                && (p.z - s.z).abs() < 3.0
+                && s.rails.iter().any(|r| apart(q, *r) < 3.2)
         })
+    }
+
+    fn on_tracks(&self, body: &[Section], which: impl Fn(&Crossing) -> bool) -> bool {
+        /// Half of a train's width, and some room.
+        const SIDE: f64 = 2.2;
+        self.crossings.iter().filter(|c| which(c)).any(|c| {
+            let s = &self.sites[c.id as usize];
+            let near = 65.0 + s.radius;
+            body.iter().any(|b| {
+                let r = b.rect();
+                s.center.distance_squared(r.center) < near * near
+                    && (b.pose.position.z - s.z).abs() < 3.0
+                    && s.rails.iter().any(|&(a, b)| {
+                        let n = (a.distance(b) / 1.5).ceil().max(1.0) as usize;
+                        (0..=n).any(|i| r.contains(a.lerp(b, i as f64 / n as f64), SIDE))
+                    })
+            })
+        })
+    }
+
+    /// The gated crossings, for the ways through intersections.
+    pub(crate) fn level_tracks(&self) -> Vec<LevelTracks> {
+        let gated = self.sites.iter().enumerate().filter(|s| s.1.state.gated);
+        gated
+            .map(|(i, s)| LevelTracks {
+                site: i as u32,
+                center: s.center,
+                z: s.z,
+                rails: s.rails.clone(),
+            })
+            .collect()
     }
 
     /// Meters from a point to the far side of a crossing's last track.
     pub(crate) fn crossing_end(&self, k: u32, from: DVec2, heading: DVec2) -> f64 {
-        let tracks = self.sites[k as usize].tracks.iter();
-        tracks
+        let s = &self.sites[k as usize];
+        let nodes = (s.tracks.iter())
             .map(|p| *p - from)
-            .filter(|d| d.perp_dot(heading).abs() < 12.0)
+            .filter(|d| d.perp_dot(heading).abs() < 12.0);
+        // Tracks at an angle reach farther along the lane than along the
+        // middle of the road.
+        let rails = s.rails.iter().flat_map(|&(a, b)| {
+            let n = (a.distance(b) / 1.5).ceil().max(1.0) as usize;
+            (0..=n)
+                .map(move |i| a.lerp(b, i as f64 / n as f64))
+                .filter(|p| p.distance(s.center) < s.radius + 15.0)
+                .map(|p| p - from)
+                .filter(|d| d.perp_dot(heading).abs() < 1.5)
+        });
+        nodes
+            .chain(rails)
             .map(|d| d.dot(heading) + 4.0)
             .fold(0.0, f64::max)
     }
 
-    /// Whether trains keep each arm of an intersection closed.
+    /// Whether trains keep each move through an intersection closed.
     pub fn held(&self, hub: &Hub) -> Vec<bool> {
         let near: Vec<&Site> = self
             .sites
@@ -827,13 +909,16 @@ impl Rail {
         if near.is_empty() {
             return vec![];
         }
-        hub.arms
+        hub.moves
             .iter()
-            .map(|a| {
-                near.iter().any(|s| {
-                    let d = s.center - hub.center;
-                    a.dir.dot(d.normalize_or_zero()) > 0.85
-                })
+            .map(|m| {
+                let a = &hub.arms[m.to as usize];
+                let shut = |t: &(u32, f64, f64)| self.sites[t.0 as usize].state.active;
+                m.tracks.iter().any(shut)
+                    || near.iter().any(|s| {
+                        let d = s.center - hub.center;
+                        a.dir.dot(d.normalize_or_zero()) > 0.85
+                    })
             })
             .collect()
     }
