@@ -218,7 +218,7 @@ fn shelter(tile: &Tile, b: &Building) -> Option<(Vec2, Vec2, Vec2)> {
 
 /// Whether a station's hall opens onto the tunnel road at `p`.
 pub(crate) fn opens(p: Vec2) -> bool {
-    union::opens(p)
+    union::opens(p) || halls::opens(p)
 }
 
 pub(crate) fn build(s: &mut Site) {

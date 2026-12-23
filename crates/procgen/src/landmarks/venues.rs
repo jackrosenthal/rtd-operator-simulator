@@ -1938,7 +1938,9 @@ pub fn coors_field(s: &mut Stage) {
         let g = f.turned(a).moved(0.0, 0.0, r);
         let top = if a == 0.0 { 25.0 } else { 20.6 };
         s.b.bar(brick, &g, -w, w, -2.0, top, -3.0, 0.7, 0);
-        s.b.bar(stone, &g, -w - 0.1, w + 0.1, 5.6, 6.3, 0.0, 0.8, skip::BACK);
+        if !s.far() {
+            s.b.bar(stone, &g, -w - 0.1, w + 0.1, 5.6, 6.3, 0.0, 0.8, skip::BACK);
+        }
         s.b.bar(stone, &g, -w - 0.1, w + 0.1, 19.4, 20.0, -3.1, 0.8, 0);
     }
     let bays: &[f32] = if s.far() { &[] } else { &[-0.47, 0.47] };

@@ -33,6 +33,8 @@ struct Hall {
     round: bool,
     /// Strips paved between two corners each, where no street reaches.
     walks: &'static [[[f32; 2]; 2]],
+    /// Below the street, with the lane in a tunnel.
+    sunk: bool,
 }
 
 const ROOF: f32 = 0.9;
@@ -64,6 +66,7 @@ const HALLS: [Hall; 3] = [
         lobby: Some([[-23621.3, 29409.5], [-23607.6, 29355.6]]),
         round: false,
         walks: &[],
+        sunk: false,
     },
     Hall {
         outline: &[
@@ -111,13 +114,14 @@ const HALLS: [Hall; 3] = [
         ],
         axis: Vec2::Y,
         bays: [9.0, 9.0],
-        height: 4.6,
+        height: 4.3,
         wall: Surface::ConcreteBlock,
         tint: rgb(0xd9c7a6),
         trim: rgb(0xb3302c),
         lobby: None,
         round: false,
         walks: &[],
+        sunk: true,
     },
     Hall {
         outline: &[
@@ -143,16 +147,38 @@ const HALLS: [Hall; 3] = [
         lobby: None,
         round: true,
         walks: &[[[27846.0, 10610.0], [27991.0, 10622.6]]],
+        sunk: false,
     },
 ];
 
 fn floor(site: &Site, h: &Hall) -> f32 {
+    if h.sunk {
+        let sum: f32 = h.lane.iter().map(|p| lane(site, h, Vec2::from(*p))).sum();
+        return sum / h.lane.len() as f32;
+    }
     let high = h
         .outline
         .iter()
         .map(|p| crate::buildings::terrain(site.input.tile, Vec2::from(*p)))
         .fold(f32::MIN, f32::max);
     high + 0.15
+}
+
+/// Elevation of a sunken hall's lane.
+fn lane(site: &Site, h: &Hall, p: Vec2) -> f32 {
+    let street = crate::buildings::terrain(site.input.tile, Vec2::from(h.outline[0]));
+    site.ground(p, street - 6.0)
+}
+
+/// Whether the hall takes the place of the tunnel's walls at `p`.
+pub(super) fn opens(p: Vec2) -> bool {
+    HALLS.iter().filter(|h| h.sunk).any(|h| {
+        let near = (p - Vec2::from(h.outline[0])).length() < 200.0;
+        near && contains(
+            &h.outline.iter().map(|q| Vec2::from(*q)).collect::<Vec<_>>(),
+            p,
+        )
+    })
 }
 
 /// The part of a building above a hall, when one is below.
@@ -162,10 +188,15 @@ pub(crate) fn above(b: &Building) -> Option<Building> {
         .iter()
         .find_map(|h| Some((h, h.above.iter().find(|a| a.0 == name)?)))?;
     let mut b = b.clone();
-    b.base += h.height + ROOF + 1.0;
+    let deck = h.height + ROOF + 1.0;
     b.height = *height;
+    if h.sunk {
+        b.height += deck;
+    } else {
+        b.base += deck;
+    }
     b.kind = *kind;
-    b.levels = (*height / 3.1).round() as u8;
+    b.levels = (b.height / 3.1).round() as u8;
     Some(b)
 }
 
@@ -222,9 +253,15 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
         out
     };
     let n = ring.len();
+    if h.sunk {
+        walk(site, h, &ring);
+    }
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
         shell(b, p, &body, 4.3, &cuts, fine);
+        if h.sunk {
+            continue;
+        }
         for [lo, hi] in h.walks {
             let [lo, hi] = [lo, hi].map(|q| Vec2::from(*q) - shift);
             let q = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
@@ -351,6 +388,90 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
                 site.out
                     .always
                     .push(Light::point(at, kelvin(3800.0), 700.0, 16.0));
+            }
+        }
+    }
+}
+
+/// Tiled walk on both sides of a sunken hall's lane, a curb above the lane.
+fn walk(site: &mut Site, h: &Hall, ring: &[Vec2]) {
+    const CURB: f32 = 3.6;
+    const STEP: f32 = 1.5;
+    let o = site.origin;
+    let path: Vec<(Vec2, f32)> = h
+        .lane
+        .iter()
+        .map(|p| {
+            let p = Vec2::from(*p);
+            (p - o.truncate().as_vec2(), lane(site, h, p) - o.z as f32)
+        })
+        .collect();
+    let height = |q: Vec2| {
+        path.windows(2)
+            .map(|w| {
+                let (d, t) = crate::kit::segment(q, w[0].0, w[1].0);
+                (d, w[0].1 + (w[1].1 - w[0].1) * t)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .unwrap_or_default()
+    };
+    let tile = Skin::new(Surface::Pavers.into(), rgb(0x8a7466));
+    let curb = Skin::from(Surface::Sidewalk);
+    let lo = ring.iter().copied().fold(Vec2::INFINITY, Vec2::min);
+    let hi = ring.iter().copied().fold(Vec2::NEG_INFINITY, Vec2::max);
+    let size = ((hi - lo) / STEP).ceil();
+    let b = &mut site.near;
+    for j in 0..size.y as u32 {
+        for i in 0..size.x as u32 {
+            let at = |x: u32, y: u32| lo + Vec2::new((i + x) as f32, (j + y) as f32) * STEP;
+            let q = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
+            let z = q.map(height);
+            if !contains(ring, at(0, 0) + STEP / 2.0) {
+                continue;
+            }
+            // Concrete also fills in below the lane's edges.
+            let (skin, up) = if z.iter().any(|z| z.0 < CURB) {
+                (Skin::from(Surface::ConcreteWall), -0.4)
+            } else {
+                (tile, 0.13)
+            };
+            b.quad(skin, [0, 1, 2, 3].map(|k| q[k].extend(z[k].1 + up)));
+        }
+    }
+    // The curb follows the lane, and covers the grid's steps.
+    for w in path.windows(2) {
+        let ((a, za), (e, ze)) = (w[0], w[1]);
+        let n = (a.distance(e) / 2.0).ceil() as u32;
+        let left = (e - a).normalize_or_zero().perp();
+        for side in [-1.0, 1.0] {
+            for k in 0..n {
+                let at = |k: u32, d: f32, up: f32| {
+                    let t = k as f32 / n as f32;
+                    (a.lerp(e, t) + left * d * side).extend(za + (ze - za) * t + up)
+                };
+                let mid = at(k, CURB + 0.2, 0.0).lerp(at(k + 1, CURB + 0.2, 0.0), 0.5);
+                if !contains(ring, mid.truncate()) || height(mid.truncate()).0 < CURB {
+                    continue;
+                }
+                let top = [
+                    at(k, CURB, 0.15),
+                    at(k + 1, CURB, 0.15),
+                    at(k + 1, CURB + 2.2, 0.15),
+                    at(k, CURB + 2.2, 0.15),
+                ];
+                let face = [
+                    at(k, CURB, -0.05),
+                    at(k + 1, CURB, -0.05),
+                    at(k + 1, CURB, 0.15),
+                    at(k, CURB, 0.15),
+                ];
+                for [p0, p1, p2, p3] in [top, face] {
+                    if side > 0.0 {
+                        b.quad(curb, [p0, p1, p2, p3]);
+                    } else {
+                        b.quad(curb, [p1, p0, p3, p2]);
+                    }
+                }
             }
         }
     }
