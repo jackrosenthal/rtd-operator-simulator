@@ -63,6 +63,12 @@ fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
     let l = f64::from(m.length);
     let e = m.eye.as_dvec3();
     let seat = |to: [f64; 3], fov| look(e.into(), [e.x + to[0], e.y + to[1], e.z + to[2]], fov);
+    // Between the buildings, with the whole bus in view.
+    let side = |y: f64| {
+        let wide = (l * 0.5 + 0.4) / (y.abs() - 1.3);
+        let fov = 2.0 * (wide * 9.0 / 16.0).atan().to_degrees();
+        look([-l * 0.5, y, 1.7], [-l * 0.5, 0.0, 1.6], fov as f32)
+    };
     vec![
         (
             "front",
@@ -72,14 +78,8 @@ fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
             "rear",
             look([-l - 5.6, -5.4, 2.5], [-l + 2.6, 0.0, 1.45], 40.0),
         ),
-        (
-            "curb",
-            look([-l * 0.5, -40.0, 1.5], [-l * 0.5, 0.0, 1.5], 12.0),
-        ),
-        (
-            "street",
-            look([-l * 0.5, 40.0, 1.5], [-l * 0.5, 0.0, 1.5], 12.0),
-        ),
+        ("curb", side(-9.7)),
+        ("street", side(18.5)),
         ("driver", seat([1.0, -0.05, -0.14], 62.0)),
         ("dash", seat([0.72, -0.06, -0.52], 52.0)),
         ("left", seat([0.8, 0.75, -0.12], 62.0)),

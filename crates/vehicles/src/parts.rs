@@ -663,8 +663,16 @@ pub fn bike_rack(b: &mut Builder, frame: (Mat, u32)) {
     b.set(Mat::Satin, 0xf0c020);
     b.block(v3(0.1, -0.07, -0.105), v3(0.104, 0.07, -0.065), 0.0);
     // Flag that the operator sees over the dash while the rack is folded.
-    b.set(Mat::Satin, 0xe8542a);
-    b.tube(&[v3(0.66, 0.56, 0.02), v3(1.02, 0.56, 0.02)], 0.006, 8);
+    b.set(Mat::Satin, 0xea6426);
+    b.tube(
+        &[
+            v3(0.44, 0.20, 0.02),
+            v3(0.70, 0.245, -0.03),
+            v3(0.97, 0.33, -0.08),
+        ],
+        0.006,
+        8,
+    );
     b.set(Mat::Matte, BLACK);
     b.tube(
         &fillet(

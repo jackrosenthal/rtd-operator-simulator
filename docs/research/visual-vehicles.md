@@ -326,8 +326,10 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
   the windshield.  Lowered, the trays reach about 0.8 m ahead of the bumper.  **C** for
   the parts, **I** for the reach [bike-racks]
 - A spring arm hooks over the front tire, close to the frame.  A single bicycle often
-  rides in the tray nearest the windshield.  An orange rod sticks out near the street-side
-  end.  **C** [bike-racks]
+  rides in the tray nearest the windshield.  An orange rod
+  0.5 m long stands 0.2 m from the center, on the street side.  Folded, the tip reaches
+  0.25 m above the bottom of the windshield, where the operator sees that the rack is
+  up.  **C** (6036, 3601, and 9382) [bike-racks], (project photos)
 - A bicycle covers the logo and one headlight.  The handlebar reaches the bottom of
   the windshield.  **C** (6009, 9382, and 1512) [bike-racks]
 

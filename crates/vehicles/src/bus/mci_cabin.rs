@@ -245,7 +245,7 @@ fn stairs(b: &mut Builder) {
     let tread = |b: &mut Builder, x: [f32; 2], y: [f32; 2], z: f32| {
         b.set(Mat::Floor, 0x35373a);
         b.block(v3(x[0], y[0], z - 0.03), v3(x[1], y[1], z), 0.003);
-        b.set(Mat::Matte, YELLOW);
+        b.set(Mat::Rubber, YELLOW);
         b.block(
             v3(x[0], y[0] - 0.006, z - 0.032),
             v3(x[1], y[0] + 0.045, z + 0.002),

@@ -264,7 +264,7 @@ fn steps(b: &mut Builder, p: &Plan) {
     b.block(v3(x0, -HALF + 0.03, 0.285), v3(x1, -0.60, 0.30), 0.0);
     b.block(v3(x0, -0.90, 0.29), v3(x1, WELL + 0.01, 0.53), 0.0);
     b.block(v3(x0, WELL - 0.005, 0.50), v3(x1, WELL + 0.03, FLOOR), 0.0);
-    b.set(Mat::Matte, YELLOW);
+    b.set(Mat::Rubber, YELLOW);
     for (y, z) in [(-HALF + 0.03, 0.30), (-0.90, 0.53), (WELL - 0.005, FLOOR)] {
         b.block(
             v3(x0 + 0.01, y - 0.004, z - 0.035),
@@ -353,7 +353,7 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
             at(s - 0.12, WALL, 1.42),
             0.02,
         );
-        b.set(Mat::Matte, YELLOW);
+        b.set(Mat::Rubber, YELLOW);
         b.block(
             at(s + 0.06, WALL - 0.075, 1.30),
             at(s - 0.06, WALL - 0.068, 1.34),

@@ -61,6 +61,14 @@ fn plain(b: &mut Builder) {
     }
 }
 
+/// Keeps the last light added out of the operator's cab.
+fn shade(m: &mut VehicleModel, end: End) {
+    if end.lead && end.detail == Detail::Player {
+        let beam = m.beams.pop().map(Beam::shadowed);
+        m.beams.extend(beam);
+    }
+}
+
 fn bounce(lamp: String, node: usize, position: Vec3) -> Beam {
     Beam {
         lamp,
@@ -70,10 +78,14 @@ fn bounce(lamp: String, node: usize, position: Vec3) -> Beam {
 }
 
 /// Draws a floor.  Floors face the sky, but see little more than walls.
-fn floor(b: &mut Builder, color: u32, f: impl FnOnce(&mut Builder)) {
+fn floor(b: &mut Builder, color: u32, f: impl Fn(&mut Builder)) {
     let sky = std::mem::replace(&mut b.sky, 34);
     b.set(Mat::Floor, color);
     f(b);
+    if b.detail > 0.9 {
+        b.set(Mat::Scuffs, 0xffffff);
+        b.within(Affine3A::from_translation(Vec3::Z * 0.002), f);
+    }
     b.sky = sky;
 }
 

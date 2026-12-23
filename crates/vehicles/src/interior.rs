@@ -815,6 +815,10 @@ pub fn floor(b: &mut Builder, region: &Region, z: f32, color: u32) {
     b.set(Mat::Floor, color);
     let f = Flat::new(v3(0.0, 0.0, z), Vec3::X, Vec3::Y);
     b.sheet(&f, region, 0.0, rim(0.0, 0.0));
+    if b.detail > 0.9 {
+        b.set(Mat::Scuffs, 0xffffff);
+        b.sheet(&f, region, 0.002, rim(0.0, 0.0));
+    }
 }
 
 /// Riser and nosing at `s`, between `y` limits, rising toward the rear.
@@ -822,7 +826,8 @@ pub fn step(b: &mut Builder, s: f32, y: [f32; 2], z: [f32; 2], label: bool) {
     b.set(Mat::Floor, 0x8f9496);
     let q = |y: f32, z: f32| v3(-s, y, z);
     b.quad([q(y[0], z[0]), q(y[1], z[0]), q(y[1], z[1]), q(y[0], z[1])]);
-    b.set(Mat::Matte, YELLOW);
+    // Feet scuff the paint.
+    b.set(Mat::Rubber, YELLOW);
     b.block(
         v3(-s - 0.045, y[0], z[1] - 0.035),
         v3(-s + 0.006, y[1], z[1] + 0.003),

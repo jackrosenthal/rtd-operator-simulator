@@ -247,7 +247,7 @@ impl Coat {
             }),
             back: up.add_material(&Material {
                 color_map: map,
-                ..Material::glass([0.01; 3], 0.38)
+                ..Material::glass([0.01; 3], 0.27)
             }),
         }
     }
@@ -307,6 +307,11 @@ impl Placed {
             _ if days > 0.6 => Film::Heavy,
             _ => Film::Light,
         };
+        for node in 0..model.nodes.len() {
+            if let Some(i) = scene.node_instance(id, node) {
+                scene.instance_mut(i).dirt = 0.02 + 0.16 * (days * 3.0).fract();
+            }
+        }
         if let Some(film) = uploaded.film(model, up, film) {
             for &node in &uploaded.grime.nodes {
                 if let Some(i) = scene.node_instance(id, node) {
@@ -328,8 +333,21 @@ impl Placed {
             });
             let nits = if s.led { LED } else { LCD };
             let nodes: Vec<usize> = std::iter::once(s.node).chain(s.also.clone()).collect();
+            let mut material = Material::screen(image, nits);
+            if !s.also.is_empty() {
+                // Caps show their colors by daylight too.
+                material = Material {
+                    color_map: Some(image),
+                    color: [0.7; 3],
+                    roughness: 0.45,
+                    ..material
+                };
+            }
             for &node in &nodes {
-                cover(scene, node, &Material::screen(image, nits));
+                cover(scene, node, &material);
+                if let Some(i) = scene.node_instance(id, node) {
+                    scene.instance_mut(i).dirt = 0.0;
+                }
             }
             glass.insert(s.name.clone(), (nodes, nits));
             displays.insert(s.name.clone(), image);

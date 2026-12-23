@@ -306,7 +306,7 @@ fn rear_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
             q(s0, y0, DECK),
         ]);
     }
-    b.set(Mat::Matte, YELLOW);
+    b.set(Mat::Rubber, YELLOW);
     b.quad([
         q(s0, -aisle, FLOOR),
         q(s0, -aisle, DECK),
@@ -321,7 +321,7 @@ fn rear_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     ]);
     for (s, z0, z1) in [(s0, FLOOR, STEP), (s1, STEP, DECK)] {
         step(b, s, [-aisle, aisle], [z0, z1], false);
-        b.set(Mat::Matte, YELLOW);
+        b.set(Mat::Rubber, YELLOW);
         b.quad([
             q(s - 0.002, -aisle, z0),
             q(s - 0.002, aisle, z0),

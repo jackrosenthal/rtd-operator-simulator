@@ -71,7 +71,14 @@ with the geometry.
   one image, arranged by the model's `Sheet`, and shares the image between
   vehicles.  Fleet numbers and plates are separate small decals.  Painted
   panels use `Mat::Paint` with a white tint, and `Skin::declare` lists the
-  panels and windows that art may cover.
+  panels and windows that art may cover.  With a size above 1024, `dress`
+  also paints sharp pages (`tiles.rs`) which only the cab view shows, at up to
+  85 MB, so use that size for the player's vehicle alone.
+  `Scheme::retired` lists past schemes that a player may pick, and
+  `Scheme::named` makes one.
+- **Wear**: `grime.rs` paints one film of road dirt per model and season,
+  which `Placed::new` picks by fleet number and snow cover.
+  `Mat::Scuffs` marks the floors, and an instance's `dirt` varies the rest.
 - **Scene**: `Placed` adds a vehicle to a `Scene`, with images for the
   displays and views for the mirrors.  `Placed::set_luminance` sets the
   brightness which an `rtd-cabui` device reports.

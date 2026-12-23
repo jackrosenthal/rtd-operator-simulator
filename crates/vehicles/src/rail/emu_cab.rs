@@ -203,19 +203,19 @@ pub fn artwork() -> &'static Artwork {
 
 pub fn build(m: &mut VehicleModel, end: End, shell: &Shell) {
     end.part(m, "cab.shell", Level::Near, Affine3A::IDENTITY, |b| {
-        b.sky = 100;
+        b.sky = 110;
         plain(b);
         walls(b, shell);
         partition(b);
     });
     end.part(m, "cab.desk", Level::Near, Affine3A::IDENTITY, |b| {
-        b.sky = 130;
+        b.sky = 200;
         plain(b);
         desk(b);
         rack(b);
     });
     end.part(m, "cab.seat", Level::Near, Affine3A::IDENTITY, |b| {
-        b.sky = 110;
+        b.sky = 140;
         plain(b);
         seat(b);
     });

@@ -146,6 +146,8 @@ pub struct Beam {
     pub cone: [f32; 2],
     /// See `Light::floor`.
     pub floor: f32,
+    /// Needs a `direction`.
+    pub shadows: bool,
 }
 
 impl Beam {
@@ -166,6 +168,7 @@ impl Beam {
         rtd_render::Light {
             attached: Some((model, self.node)),
             floor: self.floor,
+            shadows: self.shadows,
             ..l
         }
     }
@@ -182,6 +185,17 @@ impl Beam {
             cone: [1.0, 1.5],
             // Keeps the light off the pavement.
             floor: position.z - 0.3,
+            shadows: false,
+        }
+    }
+
+    /// Keeps the light behind the bulkhead or the barrier next to the
+    /// operator.
+    pub fn shadowed(self) -> Self {
+        Self {
+            cone: [0.9, 1.3],
+            shadows: true,
+            ..self
         }
     }
 

@@ -314,7 +314,7 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
             ],
             0.05,
         );
-        b.set(Mat::Matte, YELLOW);
+        b.set(Mat::Rubber, YELLOW);
         let f = Flat::new(v3(0.0, 0.0, FLOOR + 0.0015), Vec3::X, Vec3::Y);
         let c = v2(-s + 0.15, side * 0.66);
         let mark = Region::rounded(c - Vec2::splat(0.15), c + Vec2::splat(0.15), 0.02, 3);
@@ -426,7 +426,7 @@ fn furnish(b: &mut Builder, p: &Plan, cab: bool) {
             sign(b, name, at(s, -WALL + 0.008, 1.75), Vec3::Y, size);
         }
         // Yellow edge at the sill.
-        b.set(Mat::Matte, YELLOW);
+        b.set(Mat::Rubber, YELLOW);
         b.block(
             at(d[1] - 0.04, -1.24, FLOOR),
             at(d[0] + 0.04, -1.17, FLOOR + 0.003),

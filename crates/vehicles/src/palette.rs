@@ -55,14 +55,17 @@ pub enum Mat {
     Slot,
     /// Decal of the holes in a wire mesh, with UVs in meters.
     Holes,
+    /// Decal of heel marks and spills on a floor, with UVs in meters.
+    Scuffs,
 }
 
-pub const COUNT: usize = Mat::Holes as usize + 1;
+pub const COUNT: usize = Mat::Scuffs as usize + 1;
 
 /// Sides of the repeating textures, in meters.
 const FABRIC: f32 = 0.52;
 const FLOOR: f32 = 0.6;
 const MESH: f32 = 0.176;
+const SCUFFS: f32 = 2.2;
 
 pub const IMAGE_FABRIC: usize = 0;
 pub const IMAGE_FLOOR: usize = 1;
@@ -144,6 +147,7 @@ pub fn entries() -> Vec<Entry> {
         Gloss,
         Slot,
         Holes,
+        Scuffs,
     ];
     all.iter()
         .enumerate()
@@ -187,11 +191,15 @@ pub fn entries() -> Vec<Entry> {
                 Windshield => glass(0x9fb0a8, 0.08, GlassRain::Windshield),
                 ShadeBand => glass(0x0d4a8c, 0.72, GlassRain::Windshield),
                 Clear => inside(glass(0xc8d2d2, 0.06, GlassRain::None)),
-                Lens => glass(0xf4f4f0, 0.12, GlassRain::None),
+                // Polycarbonate yellows and hazes in the sun.
+                Lens => Material {
+                    grime: 0.5,
+                    ..glass(0xe9dcae, 0.20, GlassRain::None)
+                },
                 Fabric => {
                     e.color_map = Some(IMAGE_FABRIC);
                     inside(Material {
-                        grime: 0.12,
+                        grime: 0.28,
                         shading: Shading::Cloth { sheen: 0.35 },
                         ..plain(0.95, 0.0)
                     })
@@ -199,7 +207,7 @@ pub fn entries() -> Vec<Entry> {
                 Floor => {
                     e.color_map = Some(IMAGE_FLOOR);
                     inside(Material {
-                        grime: 0.35,
+                        grime: 0.65,
                         ..plain(0.62, 0.0)
                     })
                 }
@@ -230,7 +238,7 @@ pub fn entries() -> Vec<Entry> {
                 LampBlue => lamp([60.0, 260.0, 3000.0]),
                 LampCeiling => inside(lamp([2100.0, 2050.0, 1900.0])),
                 Slot => plain(0.2, 0.0),
-                Holes => Material {
+                Holes | Scuffs => Material {
                     shading: Shading::Decal { wear: 0.0 },
                     ..plain(0.9, 0.0)
                 },
@@ -243,7 +251,7 @@ pub fn entries() -> Vec<Entry> {
 /// Registers the palette; the result is indexed by [`Mat`].
 pub fn register(up: &Uploader, images: &[Image]) -> Vec<rtd_render::MaterialId> {
     let maps: Vec<_> = images.iter().map(|i| up.create_image(i.clone())).collect();
-    let holes = up.create_image(holes());
+    let (holes, scuffs) = (up.create_image(holes()), up.create_image(scuffs()));
     entries()
         .into_iter()
         .enumerate()
@@ -252,6 +260,9 @@ pub fn register(up: &Uploader, images: &[Image]) -> Vec<rtd_render::MaterialId> 
             m.color_map = e.color_map.map(|i| maps[i]);
             if k == Mat::Holes as usize {
                 m.color_map = Some(holes);
+            }
+            if k == Mat::Scuffs as usize {
+                m.color_map = Some(scuffs);
             }
             m.emissive_map = e.emissive_map.map(|i| maps[i]);
             up.add_material(&m)
@@ -266,6 +277,7 @@ pub fn texture_scale(mat: Mat) -> f32 {
         Mat::Floor => 1.0 / FLOOR,
         Mat::Panel => 1.0 / 0.5,
         Mat::Holes => 1.0 / MESH,
+        Mat::Scuffs => 1.0 / SCUFFS,
         _ => 1.0,
     }
 }
@@ -479,6 +491,55 @@ fn holes() -> Image {
         width: N as u32,
         height: N as u32,
         rgba,
+    }
+}
+
+fn scuffs() -> Image {
+    const N: i32 = 512;
+    let mut alpha = vec![0f32; (N * N) as usize];
+    let mut rng = Noise::new(23);
+    let mut dab = |x: f32, y: f32, r: f32, a: f32| {
+        let reach = r.ceil() as i32;
+        for dy in -reach..=reach {
+            for dx in -reach..=reach {
+                let k = 1.0 - (dx as f32).hypot(dy as f32) / r;
+                if k > 0.0 {
+                    let (x, y) = ((x as i32 + dx).rem_euclid(N), (y as i32 + dy).rem_euclid(N));
+                    let i = (y * N + x) as usize;
+                    alpha[i] += a * k * (1.0 - alpha[i]);
+                }
+            }
+        }
+    };
+    let side = N as f32;
+    // Tracked dirt, and a few dried spills.
+    for _ in 0..90 {
+        let r = 16.0 + 50.0 * rng.unit();
+        dab(rng.unit() * side, rng.unit() * side, r, 0.16);
+    }
+    for _ in 0..9 {
+        let r = 4.0 + 9.0 * rng.unit();
+        dab(rng.unit() * side, rng.unit() * side, r, 0.5);
+    }
+    // Heel marks.
+    for _ in 0..80 {
+        let mut p = Vec2::new(rng.unit(), rng.unit()) * side;
+        let mut turn = rng.unit() * std::f32::consts::TAU;
+        let bend = (rng.unit() - 0.5) * 0.12;
+        let a = 0.08 + 0.2 * rng.unit();
+        for _ in 0..(4.0 + 12.0 * rng.unit()) as usize {
+            dab(p.x, p.y, 1.7, a);
+            p += Vec2::from_angle(turn);
+            turn += bend;
+        }
+    }
+    Image {
+        width: N as u32,
+        height: N as u32,
+        rgba: alpha
+            .iter()
+            .flat_map(|a| [46, 41, 35, (a * 255.0) as u8])
+            .collect(),
     }
 }
 

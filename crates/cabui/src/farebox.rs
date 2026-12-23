@@ -319,7 +319,7 @@ impl Device for Farebox {
 
     fn luminance(&self) -> f32 {
         if self.on {
-            15.0 + 285.0 * self.ambient.clamp(0.0, 1.0)
+            10.0 + 590.0 * self.ambient.clamp(0.0, 1.0)
         } else {
             0.0
         }

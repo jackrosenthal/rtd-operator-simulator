@@ -21,13 +21,13 @@ struct Palette {
 }
 
 const DAY: Palette = Palette {
-    ground: rgb(0xb9bfcc),
-    line: rgb(0x949bab),
-    ink: rgb(0x2c3038),
+    ground: rgb(0xcdd2dc),
+    line: rgb(0x7f8799),
+    ink: rgb(0x14171c),
     light: rgb(0xf2f3f6),
     shadow: rgb(0x787f8f),
     logo: rgb(0x7c2430),
-    unit: rgb(0x606776),
+    unit: rgb(0x464d5c),
 };
 const NIGHT: Palette = Palette {
     ground: rgb(0x1c2028),
@@ -346,7 +346,7 @@ impl Device for ConsoleDisplay {
 
     fn luminance(&self) -> f32 {
         if self.on.is_some() {
-            let level = 8.0 + 392.0 * self.ambient.clamp(0.0, 1.0);
+            let level = 4.0 + 1396.0 * self.ambient.clamp(0.0, 1.0);
             level * f32::from(self.brightness) / 5.0
         } else {
             0.0
@@ -468,7 +468,7 @@ impl ConsoleButton {
         let ink = if white { rgb(0xf4f0f0) } else { rgb(0x20241c) };
         s.panel(a, 4.0, rgb(0x101214), Some((rgb(0x2c3034), 1.5)));
         let cap = a.inset(6.0);
-        let glow = if lit { color.shade(0.55) } else { color };
+        let glow = color.shade(if lit { 0.45 } else { -0.15 });
         s.gradient(cap, 3.0, glow.shade(0.12), glow.shade(-0.08), None);
         let ink = if lit && white { WHITE } else { ink };
         let (x, y) = cap.center();
@@ -586,7 +586,7 @@ impl Device for ConsoleButtons {
 
     fn luminance(&self) -> f32 {
         if self.on {
-            5.0 + 115.0 * self.ambient.clamp(0.0, 1.0)
+            6.0 + 294.0 * self.ambient.clamp(0.0, 1.0)
         } else {
             0.0
         }

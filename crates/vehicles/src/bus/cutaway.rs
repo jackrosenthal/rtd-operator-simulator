@@ -1076,7 +1076,7 @@ fn platform(b: &mut Builder, at: Vec3, w: f32) {
             0.005,
         );
     }
-    b.set(Mat::Matte, YELLOW);
+    b.set(Mat::Rubber, YELLOW);
     for x in [-w + 0.03, w - 0.03] {
         b.block(
             at + v3(x - 0.02, -d, 0.0),

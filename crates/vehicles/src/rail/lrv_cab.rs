@@ -216,18 +216,18 @@ pub fn artwork() -> &'static Artwork {
 /// Adds the cab.  Only the leading end gets controls.
 pub fn build(m: &mut VehicleModel, end: End, shell: &Shell) {
     end.part(m, "cab.shell", Level::Near, Affine3A::IDENTITY, |b| {
-        b.sky = 100;
+        b.sky = 150;
         plain(b);
         walls(b, shell);
     });
     end.part(m, "cab.console", Level::Near, Affine3A::IDENTITY, |b| {
-        b.sky = 130;
+        b.sky = 215;
         plain(b);
         console(b);
         desk(b, shell);
     });
     end.part(m, "cab.seat", Level::Near, Affine3A::IDENTITY, |b| {
-        b.sky = 110;
+        b.sky = 150;
         plain(b);
         seat(b);
     });
@@ -679,7 +679,7 @@ fn buttons(c: &mut Cab) {
         // Bezels, with clear guards over the first three.
         let h = CAP * 0.5;
         let mut trim = Builder::new(1.0);
-        trim.sky = 130;
+        trim.sky = 215;
         trim.within(at, |b| {
             b.set(Mat::Matte, 0x101112);
             b.block(

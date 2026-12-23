@@ -11,7 +11,7 @@ use rtd_passengers::{
 use super::art::{POSTERS, sign, sign_on};
 use super::emu::{DOORS, FLOOR};
 use super::panels::Shell;
-use super::{End, bounce, floor, plain};
+use super::{End, bounce, floor, plain, shade};
 use crate::build::{Builder, fillet, rim};
 use crate::bus::common::screen_mesh;
 use crate::cab::Artwork;
@@ -163,6 +163,9 @@ pub fn build(m: &mut VehicleModel, end: End, shell: &Shell, _spec: &VehicleSpec)
                 range: 5.5,
                 ..Beam::ceiling(node, v3(-3.4 - 3.4 * i as f32, 0.0, 3.5))
             });
+            if i == 0 {
+                shade(m, end);
+            }
         }
         for s in [4.5, 10.5, 16.5, 22.5] {
             let at = v3(-s, 0.0, FLOOR + 0.5);

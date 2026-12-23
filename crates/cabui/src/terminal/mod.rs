@@ -996,7 +996,7 @@ impl Device for Terminal {
         if self.on.is_none() {
             return 0.0;
         }
-        let auto = 9.0 + 691.0 * self.ambient.clamp(0.0, 1.0);
+        let auto = 5.0 + 1295.0 * self.ambient.clamp(0.0, 1.0);
         auto * f32::from(self.brightness) / 10.0
     }
 

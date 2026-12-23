@@ -46,6 +46,25 @@ fn rain_on_glass(uv: vec2f, mode: u32) -> Drops {
     return out;
 }
 
+// Hairlines which years of cleaning and carving leave.  `p` in meters.
+fn scratches(p: vec2f) -> f32 {
+    let px = max(length(fwidth(p)), 1e-5);
+    let near = smoothstep(0.004, 0.0015, px);
+    if near == 0.0 { return 0.0; }
+    var sum = 0.0;
+    for (var k = 0.0; k < 3.0; k += 1.0) {
+        let a = 0.25 + k * 1.9;
+        let q = mat2x2f(cos(a), sin(a), -sin(a), cos(a)) * p / vec2f(0.21, 0.035);
+        let h = hash33(vec3f(floor(q), k + 11.0));
+        let d = fract(q) - vec2f(0.5, 0.2 + 0.6 * h.y);
+        let bend = (h.x - 0.5) * (d.x + d.x * d.x);
+        let width = 0.0006 * h.z;
+        let line = saturate((width + px - abs(d.y - bend) * 0.035) / px) * min(width / px, 1.0);
+        sum += line * step(0.55 + 0.4 * h.z, h.x) * smoothstep(0.5, 0.2, abs(d.x));
+    }
+    return sum * near;
+}
+
 @fragment
 fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let m = materials[v.ids.x];
@@ -108,7 +127,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     reflected += all_lights(s, noise).specular;
 
     // Film of dust that catches the light.
-    let dust = (0.004 + 0.03 * saturate(m.grime + inst.dirt)) * tile_noise(vec3f(v.uv * 0.6, 0.2)).g;
+    var dust = (0.004 + 0.03 * saturate(m.grime + inst.dirt)) * tile_noise(vec3f(v.uv * 0.6, 0.2)).g;
+    if rain == 1u { dust += 0.08 * scratches(v.uv); }
     let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky) * dust;
 
     let absorb = saturate(m.params.x + f * 0.8);

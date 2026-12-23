@@ -11,7 +11,7 @@ use rtd_passengers::{
 use super::art::{POSTERS, floor_symbol, sign, sign_on};
 use super::lrv::{DOORS, FLOOR, JOINT};
 use super::panels::Shell;
-use super::{End, art, bounce, floor, plain};
+use super::{End, art, bounce, floor, plain, shade};
 use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, rim};
 use crate::interior::{STAINLESS, YELLOW, extrude, fitting, pole};
@@ -144,6 +144,9 @@ pub fn build(
                 range: 4.5,
                 ..Beam::ceiling(node, v3(-s, 0.0, 3.0))
             });
+            if s == 3.6 {
+                shade(m, end);
+            }
         }
         for s in [4.4, 9.6] {
             let at = v3(-s, 0.0, FLOOR + 0.4);
@@ -402,7 +405,7 @@ fn stairs(b: &mut Builder) {
                     v3(0.0, side, 0.0),
                 );
                 // Yellow nosing.
-                b.set(Mat::Matte, YELLOW);
+                b.set(Mat::Rubber, YELLOW);
                 let (y0, y1) = (side * (inner - 0.045), side * (inner + 0.006));
                 b.block(
                     v3(-s1, y0.min(y1), above - 0.03),
@@ -814,7 +817,7 @@ fn step_cover(m: &mut VehicleModel, end: End) {
                         0.012,
                         10,
                     );
-                    b.set(Mat::Matte, YELLOW);
+                    b.set(Mat::Rubber, YELLOW);
                     b.block(v3(-0.016, w - 0.05, 0.05), v3(-0.0125, w, h - 0.34), 0.0);
                     // Hinge along the floor.
                     b.set(Mat::Steel, 0xb0aea8);

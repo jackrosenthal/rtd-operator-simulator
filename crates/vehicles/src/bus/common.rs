@@ -122,6 +122,7 @@ pub fn headlight(
         range: 90.0,
         cone: [0.10, 0.42],
         floor: 0.0,
+        shadows: false,
     }
 }
 
@@ -694,7 +695,7 @@ pub fn cabin_lights(
     z: f32,
     n: usize,
 ) {
-    let mut row = |n: usize, z: f32, beam: fn(usize, Vec3) -> Beam| {
+    let row = |m: &mut VehicleModel, n: usize, z: f32, beam: fn(usize, Vec3) -> Beam| {
         for i in 0..n {
             let t = (i as f32 + 0.5) / n as f32;
             let s = ends[0] + (ends[1] - ends[0]) * t;
@@ -702,10 +703,14 @@ pub fn cabin_lights(
         }
     };
     if detail == Detail::Player {
-        row(n, z, Beam::ceiling);
-        row(n.div_ceil(2), z - 1.75, Beam::bounce);
+        let first = m.beams.len();
+        row(m, n, z, Beam::ceiling);
+        row(m, n.div_ceil(2), z - 1.75, Beam::bounce);
+        if ends[0] < 3.0 {
+            m.beams[first] = m.beams[first].clone().shadowed();
+        }
     } else {
-        row(n.div_ceil(3), z, Beam::ceiling);
+        row(m, n.div_ceil(3), z, Beam::ceiling);
     }
 }
 
