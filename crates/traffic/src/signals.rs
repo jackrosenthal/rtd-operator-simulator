@@ -202,6 +202,7 @@ impl Plan {
             (0..hub.moves.len())
                 .filter(|&m| {
                     side.contains(&(hub.moves[m].from as usize))
+                        && !hub.moves[m].banned
                         && (hub.moves[m].turn == Turn::Left) == left
                 })
                 .map(|m| m as u8)
@@ -315,6 +316,14 @@ impl Plan {
             }
             if a == 0 {
                 plan.main = plan.stages.len().saturating_sub(1).max(first);
+            }
+        }
+        // Whoever may ignore a ban goes with the rest of the approach.
+        for m in (0..hub.moves.len()).filter(|&m| hub.moves[m].banned) {
+            let own = |&p: &u8| hub.moves[p as usize].from == hub.moves[m].from;
+            if let Some(p) = plan.phases.iter().position(|p| p.protected.iter().any(own)) {
+                plan.phases[p].permissive.push(m as u8);
+                plan.permissive_in[m] = Some(p as u8);
             }
         }
         plan.assign_walks(hub);

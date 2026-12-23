@@ -111,6 +111,8 @@ pub struct Arm {
     /// Outward from the intersection.
     pub dir: DVec2,
     pub edge: EdgeIx,
+    /// The intersection's node at which the arm starts.
+    pub node: NodeIx,
     pub control: Control,
     /// Where arriving traffic stops, and where leaving traffic is clear.
     pub entry: Option<Cut>,
@@ -131,6 +133,9 @@ pub struct Move {
     /// Joins the way of a greater road beside this one, e.g., from a slip
     /// lane, and yields even on green.
     pub yields: bool,
+    /// Signs forbid the turn, or one-way streets leave no way.  RTD's buses may
+    /// have an exemption.
+    pub banned: bool,
     /// Links which cars may use; buses may use all.
     pub links: Vec<Link>,
 }
@@ -169,7 +174,9 @@ impl Hub {
     pub fn governing(&self, mv: Option<u8>, arm: Option<u8>) -> Option<usize> {
         mv.map(usize::from).or_else(|| {
             let arm = arm?;
-            self.moves.iter().position(|m| m.from == arm)
+            let mut own = (0..self.moves.len()).filter(|&m| self.moves[m].from == arm);
+            let first = own.clone().next();
+            own.find(|&m| !self.moves[m].banned).or(first)
         })
     }
 
@@ -473,6 +480,7 @@ impl Streets {
             arms.push(Arm {
                 dir: heads[i],
                 edge: *e,
+                node: *n,
                 control,
                 entry: cut(stop.unwrap_or(trim + 0.8), true),
                 exit: cut(walk.map_or(trim, |w| w + CROSSWALK_WIDTH / 2.0), false),
@@ -720,6 +728,68 @@ impl Streets {
         false
     }
 
+    /// Arms which cars may leave by after they enter by arm `i`.
+    fn ways_out(&self, j: &Junction, arms: &[Arm], i: usize) -> Vec<usize> {
+        let g = &*self.graph;
+        let mut out = Vec::new();
+        let mut seen = vec![(arms[i].edge, arms[i].node)];
+        let mut next = 0;
+        while let Some(&(from, node)) = seen.get(next) {
+            next += 1;
+            for &e in &g.nodes[node.ix()].edges {
+                let r = &g.edges[e.ix()];
+                if e == from || !street(r.class) || g.forbids(from, node, e, false) {
+                    continue;
+                }
+                let forward = r.from == node;
+                let open = r
+                    .lanes
+                    .iter()
+                    .any(|l| travel(l.kind) && l.forward == forward);
+                if !open {
+                    continue;
+                }
+                let arm = arms.iter().position(|a| a.edge == e && a.node == node);
+                if let Some(k) = arm {
+                    out.push(k);
+                    continue;
+                }
+                // Between two nodes of the intersection, maybe past a crosswalk.
+                let end = if forward { r.to } else { r.from };
+                let inner = j.nodes.contains(&end) || continuation(g, e, end).is_some();
+                if inner && !seen.contains(&(e, end)) && seen.len() < 64 {
+                    seen.push((e, end));
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether a link leads from one half of a divided street into the other.
+    fn doubles_back(&self, from: &Arm, to: &Arm) -> bool {
+        let g = &*self.graph;
+        if !from.link || to.name.is_none() {
+            return false;
+        }
+        let mut at = Road::new(from.edge, g.edges[from.edge.ix()].to == from.node);
+        for _ in 0..8 {
+            match carries_on(g, at, true) {
+                Some(b) => at = b,
+                None => break,
+            }
+        }
+        let start = at.start(g);
+        g.nodes[start.ix()].edges.iter().any(|&e| {
+            let r = &g.edges[e.ix()];
+            if r.name != to.name || r.to != start || r.points.len() < 2 {
+                return false;
+            }
+            let n = r.points.len();
+            let along = xy(r.points[n - 1]) - xy(r.points[n - 2]);
+            along.normalize_or_zero().dot(to.dir) < -0.6
+        })
+    }
+
     pub fn hub(&mut self, ix: JunctionIx) -> Arc<Hub> {
         if let Some(h) = self.hubs.get(&ix) {
             return h.clone();
@@ -771,7 +841,7 @@ impl Streets {
                 let bend = angle(-arms[i].dir, arms[k].dir).abs().to_degrees();
                 bend > 120.0 && arms[k].name.is_some() && arms[k].name == arms[i].name
             };
-            let turns: Vec<_> = (0..arms.len())
+            let mut turns: Vec<_> = (0..arms.len())
                 .filter(|&k| k != i && arms[k].edge != arms[i].edge && !returns(k))
                 .filter_map(|k| {
                     let exit = streets[k].1.as_ref()?;
@@ -779,6 +849,32 @@ impl Streets {
                     (turn != Turn::UTurn).then_some((k, turn, exit))
                 })
                 .collect();
+            let mut legal = self.ways_out(j, &arms, i);
+            // Nobody takes a crossover only to drive back.
+            let back = |k: usize| self.doubles_back(&arms[i], &arms[k]);
+            if legal.iter().any(|&k| !back(k)) {
+                legal.retain(|&k| !back(k));
+            }
+            // A street which bends, e.g., where the halves of a divided road
+            // part, still goes on.
+            if !turns.iter().any(|t| t.1 == Turn::Through) {
+                let bend = |k: usize| angle(-arms[i].dir, arms[k].dir).abs().to_degrees();
+                let same = |k: usize| {
+                    arms[k].name.is_some()
+                        && arms[k].name == arms[i].name
+                        && arms[k].link == arms[i].link
+                };
+                let on = turns
+                    .iter_mut()
+                    .filter(|t| same(t.0) && bend(t.0) < 65.0 && legal.contains(&t.0));
+                if let Some(t) = on.min_by(|a, b| bend(a.0).total_cmp(&bend(b.0))) {
+                    t.1 = Turn::Through;
+                }
+            }
+            if !turns.iter().any(|t| legal.contains(&t.0)) {
+                // Rather a mistake in the map than a trap.
+                legal = (0..arms.len()).collect();
+            }
             let through = turns.iter().any(|t| t.1 == Turn::Through);
             for &(k, turn, exit) in &turns {
                 let parts = turn == Turn::Through && {
@@ -799,7 +895,7 @@ impl Streets {
                     let to = window(exit, entry, entries.collect(), side(along, entry, false));
                     parallel(entry, from, exit, to)
                 } else {
-                    links(entry, exit, turn, through)
+                    links(entry, exit, turn, through, arms[i].control == Control::None)
                 };
                 if !links.is_empty() {
                     moves.push(Move {
@@ -807,6 +903,7 @@ impl Streets {
                         to: k as u8,
                         turn,
                         yields: false,
+                        banned: !legal.contains(&k),
                         links,
                     });
                 }
@@ -838,10 +935,11 @@ impl Streets {
                     .map_or(0, |s| s.lanes.len());
                 (arm.link, arm.class, usize::MAX - lanes, m)
             };
-            moves[a].yields = (0..n).any(|b| {
-                let (x, y) = (&arms[moves[a].from as usize], &arms[moves[b].from as usize]);
-                zones[a * n + b].is_some() && x.dir.dot(y.dir) > 0.3 && weigh(b) < weigh(a)
-            });
+            moves[a].yields = moves[a].banned
+                || (0..n).any(|b| {
+                    let (x, y) = (&arms[moves[a].from as usize], &arms[moves[b].from as usize]);
+                    zones[a * n + b].is_some() && x.dir.dot(y.dir) > 0.3 && weigh(b) < weigh(a)
+                });
         }
         let center = DVec2::new(j.center[0] as f64, j.center[1] as f64);
         let radius = arms
@@ -1067,11 +1165,10 @@ fn parallel(
     if from.len() == to.len() {
         add.extend(from.zip(to));
     } else {
-        let (mut used, mut reached) = (vec![], vec![]);
         for (i, k, _) in aligned(entry, exit) {
-            if from.contains(&i) && to.contains(&k) && !used.contains(&i) && !reached.contains(&k) {
-                used.push(i);
-                reached.push(k);
+            // Neither shares a lane with another link, nor crosses one.
+            let fits = |&(a, b): &(usize, usize)| (a < i && b < k) || (a > i && b > k);
+            if from.contains(&i) && to.contains(&k) && add.iter().all(fits) {
                 add.push((i, k));
             }
         }
@@ -1091,7 +1188,7 @@ fn stray(arm: u8, entry: &Street, streets: &[Ends], merge: bool, moves: &mut [Mo
         let near = moves
             .iter()
             .enumerate()
-            .filter(|(_, m)| m.from == arm)
+            .filter(|(_, m)| m.from == arm && !m.banned)
             .flat_map(|(k, m)| {
                 m.links
                     .iter()
@@ -1110,30 +1207,40 @@ fn stray(arm: u8, entry: &Street, streets: &[Ends], merge: bool, moves: &mut [Mo
     }
 }
 
-fn links(entry: &Street, exit: &Street, turn: Turn, through: bool) -> Vec<Link> {
+fn links(entry: &Street, exit: &Street, turn: Turn, through: bool, gentle: bool) -> Vec<Link> {
     let busway = exit.class == RoadClass::Busway;
     if turn == Turn::Through {
+        let asides = aligned(entry, exit);
+        let aside = |i, k| {
+            let pair = asides.iter().find(|p| (p.0, p.1) == (i, k));
+            pair.map_or(f64::MAX, |p| p.2)
+        };
         let mut out = Vec::new();
-        let mut used = vec![false; entry.lanes.len()];
-        let mut reached = vec![false; exit.lanes.len()];
-        for (i, k, aside) in aligned(entry, exit) {
-            let same =
-                (entry.lanes[i].kind == LaneKind::Bus) == (exit.lanes[k].kind == LaneKind::Bus);
-            if used[i]
-                || reached[k]
-                || !same && !busway
-                || aside > 9.0
-                || !permits(entry, i, turn, through)
-            {
-                continue;
-            }
-            (used[i], reached[k]) = (true, true);
-            out.push(link((i, &entry.lanes[i]), (k, &exit.lanes[k]), false));
+        for bus in [false, true] {
+            let kind = |l: &Lane| busway || (l.kind == LaneKind::Bus) == bus;
+            let from: Vec<usize> = (0..entry.lanes.len())
+                .filter(|&i| (entry.lanes[i].kind == LaneKind::Bus) == bus)
+                .filter(|&i| permits(entry, i, turn, through))
+                .collect();
+            let to: Vec<usize> = (0..exit.lanes.len())
+                .filter(|&k| kind(&exit.lanes[k]))
+                .collect();
+            // Lanes keep their order: of the ways to line up as many as
+            // possible, the straightest.
+            let (n, m) = (from.len(), to.len());
+            let line_up = |skip: usize| {
+                let (a, b) = if n > m { (skip, 0) } else { (0, skip) };
+                from.iter().skip(a).copied().zip(to.iter().skip(b).copied())
+            };
+            let total = |skip: usize| line_up(skip).map(|(i, k)| aside(i, k)).sum::<f64>();
+            let best = (0..=n.abs_diff(m)).min_by(|a, b| total(*a).total_cmp(&total(*b)));
+            let pairs = line_up(best.unwrap_or(0)).filter(|&(i, k)| aside(i, k) <= 9.0);
+            out.extend(pairs.map(|(i, k)| link((i, &entry.lanes[i]), (k, &exit.lanes[k]), gentle)));
         }
         if out.is_empty()
-            && let Some(&(i, k, _)) = aligned(entry, exit).first()
+            && let Some(&(i, k, _)) = asides.first()
         {
-            out.push(link((i, &entry.lanes[i]), (k, &exit.lanes[k]), false));
+            out.push(link((i, &entry.lanes[i]), (k, &exit.lanes[k]), gentle));
         }
         out.sort_by_key(|l| l.from);
         return out;

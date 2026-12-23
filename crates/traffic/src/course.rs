@@ -6,6 +6,7 @@ use std::sync::{Arc, OnceLock};
 use glam::{DVec2, DVec3};
 use rtd_core::world::{Control, EdgeIx, JunctionIx, RoadGraph};
 use rtd_world::{RoadPath, Turn};
+use rustc_hash::FxHashMap;
 
 use crate::geom::Line;
 use crate::streets::{Cut, Hub, Link, Next, Road, Street, Streets};
@@ -56,22 +57,30 @@ impl Track {
         let line = Line::new(path.points.iter().copied());
         // Road paths measure in three dimensions.
         let scale = line.len() / path.length().max(1e-6);
-        let points = path
-            .controls
-            .iter()
-            .filter_map(|c| {
-                Some(Point {
-                    at: c.dist * scale,
-                    exit: c.exit * scale,
-                    junction: c.junction?,
-                    approach: c.approach,
-                    next: path.leg_at(c.exit + 0.5).and_then(|l| l.edge).map(EdgeIx),
-                    control: c.control,
-                    turn: c.turn,
-                    gate: OnceLock::new(),
-                })
-            })
-            .collect();
+        let mut points: Vec<Point> = Vec::new();
+        for c in &path.controls {
+            let Some(junction) = c.junction else { continue };
+            let next = path.leg_at(c.exit + 0.5).and_then(|l| l.edge).map(EdgeIx);
+            let (at, exit) = (c.dist * scale, c.exit * scale);
+            // Another node of the same intersection.
+            if let Some(p) = points.last_mut()
+                && p.junction == junction
+                && at - p.exit < WIDEST
+            {
+                (p.exit, p.next) = (exit, next);
+                continue;
+            }
+            points.push(Point {
+                at,
+                exit,
+                junction,
+                approach: c.approach,
+                next,
+                control: c.control,
+                turn: c.turn,
+                gate: OnceLock::new(),
+            });
+        }
         let limits = path
             .legs
             .iter()
@@ -126,7 +135,7 @@ impl Track {
         let mv = arm.and_then(|a| hub.find(a, next?)).map(|m| m as u8);
         Gate {
             control: arm.map_or(p.control, |a| hub.arms[a].control),
-            turn: p.turn,
+            turn: mv.map_or(p.turn, |m| hub.moves[m as usize].turn),
             hub,
             mv,
             arm: arm.map(|a| a as u8),
@@ -140,16 +149,11 @@ impl Track {
     fn gate(&self, x: f64, end: f64) -> Option<Gate> {
         let known = |i: usize| self.points.get(i).and_then(|p| p.gate.get());
         let first = self.points.partition_point(|p| p.exit < x - WIDEST);
-        for i in first..self.points.len() {
-            if self.points[i].at > end + WIDEST {
+        for (i, p) in self.points.iter().enumerate().skip(first) {
+            if p.at > end + WIDEST {
                 break;
             }
             let Some(g) = known(i) else { continue };
-            // Another node of the intersection just passed.
-            let again = i > 0 && self.points[i - 1].junction == self.points[i].junction;
-            if g.arm.is_none() && again {
-                continue;
-            }
             let (mut enter, mut exit) = (g.enter, g.exit);
             // Clusters which touch would otherwise overlap.
             if let Some(b) = i.checked_sub(1).and_then(known)
@@ -387,11 +391,13 @@ impl Course {
 }
 
 /// Picks a way on for a driver without a destination.
-pub struct Choice {
+pub struct Choice<'a> {
     /// From 0 to 1.
     pub roll: f64,
     /// Allows roads only for buses.
     pub bus: bool,
+    /// How much of each road slow traffic fills, from 0 to 1.
+    pub crowds: &'a FxHashMap<Road, f64>,
 }
 
 /// How a course goes on.
@@ -405,6 +411,9 @@ pub enum Extension {
 fn appeal(h: &Hub, m: usize) -> f64 {
     use rtd_core::world::RoadClass::*;
     let mv = &h.moves[m];
+    if mv.banned {
+        return 0.0;
+    }
     let (from, to) = (&h.arms[mv.from as usize], &h.arms[mv.to as usize]);
     let class = match to.class {
         Motorway | Trunk | Primary => 1.0,
@@ -486,7 +495,11 @@ impl Course {
                     }
                     for (l, link) in mv.links.iter().enumerate() {
                         if link.from == lane {
-                            options.push((m, l, appeal(&hub, m)));
+                            // Drivers avoid a street which is backed up.
+                            let exit = hub.arms[mv.to as usize].exit.as_ref();
+                            let full = exit.and_then(|c| choice.crowds.get(&c.road));
+                            let room: f64 = 1.0 - full.unwrap_or(&0.0);
+                            options.push((m, l, appeal(&hub, m) * room.max(0.1).powi(2)));
                         }
                     }
                 }

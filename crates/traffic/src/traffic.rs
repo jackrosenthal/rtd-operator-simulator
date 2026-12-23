@@ -404,6 +404,8 @@ pub struct Work {
     pub signals: usize,
     /// Bodies tested against a vehicle's path.
     pub tests: usize,
+    /// Vehicles taken away because they had no way out of a jam.
+    pub jams: usize,
 }
 
 /// Traffic within this distance of the player gets full attention.
@@ -441,7 +443,7 @@ impl Traffic {
         Self {
             rail: rail::Rail::new(world, &day.schedule),
             fleets: [&day, &others].map(|d| Fleet::new(config.seed, d.clone())),
-            flow: Flow::new(&graph),
+            flow: Flow::new(&graph, &day.schedule.net),
             walkers: Walkers::new(&graph),
             incidents: Incidents::default(),
             watch: Watch::default(),
@@ -568,7 +570,7 @@ impl Traffic {
         let s = self.signals.get(&head.junction)?;
         let mut out = SignalHead::default();
         for (m, mv) in s.hub.moves.iter().enumerate() {
-            if mv.from != head.arm {
+            if mv.from != head.arm || mv.banned {
                 continue;
             }
             let (aspect, since) = s.controller.aspect(&s.plan, m);
@@ -1200,14 +1202,22 @@ impl Traffic {
         let grip = self.weather.grip();
         let gate = d.gate.as_ref();
         let near = gate.map_or(0.0, |g| g.exit - d.x + v.length() + 6.0);
-        // The next intersection may be so close that the queue before it
-        // soon reaches back into this one.
-        let next = gate
-            .filter(|g| g.enter > d.x && near < 60.0)
-            .and_then(|g| d.course.gate(g.exit + 1.0, 45.0))
-            .map(|n| (n.enter - d.x, self.holds(&n)));
-        let near = next.map_or(near, |n| near.max(n.0));
-        let mut look = (speed * 4.0 + 16.0).max(if near < 90.0 { near } else { 0.0 });
+        // The queue before the next intersection, or beyond that one, may soon
+        // reach back into this one.
+        let enters = gate.filter(|g| {
+            let ahead = g.enter - d.x;
+            ahead > 0.0 && ahead < BLOCK && ahead < speed * 4.0 + 12.0 && !g.hub.merge
+        });
+        let next = enters
+            .and_then(|g| d.course.gate(g.exit + 1.0, BLOCK))
+            .map(|n| (n.enter - d.x, self.holds(&n), n.exit - n.enter));
+        let far = match (enters, next) {
+            (Some(_), Some(n)) => near.max(n.0 + n.2),
+            (Some(_), None) => near + 25.0,
+            _ if near < 90.0 => near,
+            _ => 0.0,
+        };
+        let mut look = (speed * 4.0 + 16.0).max(far);
         if grip < 5.0 {
             look = look.max(speed * (speed / (2.0 * t.brake) + t.headway) + 16.0);
         }
@@ -1447,19 +1457,22 @@ impl Traffic {
                         if a.gap <= wait || matches!(a.owner, Owner::Gate(_)) {
                             continue;
                         }
-                        if next.is_some_and(|n| a.gap > n.0) {
+                        // Everyone keeps the next intersection clear, too.
+                        let end = next.map_or(a.gap, |n| a.gap.min(n.0));
+                        if next.is_some_and(|n| n.1 && a.gap > n.0 || a.gap > n.0 + n.2) {
                             break;
                         }
                         if self.dawdles(a) && !(bold && a.speed > 0.8) {
-                            full = (a.gap - taken < beyond).then_some(a.owner);
+                            full = (end - taken < beyond).then_some(a.owner);
                             break;
                         }
                         if a.facing > 0.7 {
                             taken += a.depth + 2.0;
                         }
                     }
-                    let held_up = next
-                        .is_some_and(|(line, holds)| holds && taken > 0.0 && line - taken < beyond);
+                    let held_up = next.is_some_and(|(line, holds, _)| {
+                        holds && taken > 0.0 && line - taken < beyond
+                    });
                     if (full.is_some() || held_up) && target.is_none_or(|t| wait < t) {
                         target = Some(wait);
                         held = Cause::Full(g.hub.ix);
@@ -1630,8 +1643,14 @@ impl Traffic {
         };
         let cause = match d.cause {
             Cause::Behind(Owner::Vehicle(j)) => {
-                let id = self.vehicles.get(j as usize).map(|v| v.id.0);
-                format!("behind {id:?}")
+                let who = self.vehicles.get(j as usize).map(|v| {
+                    let phase = match &self.drivers[j as usize].role {
+                        Role::Bus(r) => format!(" {:?}", r.phase),
+                        _ => String::new(),
+                    };
+                    format!("{:?} {} {:?}{phase}", v.kind, v.id.0, v.activity)
+                });
+                format!("behind {}", who.unwrap_or_default())
             }
             c => format!("{c:?}"),
         };
@@ -1790,7 +1809,12 @@ impl Traffic {
         let works = d.cause == Cause::Behind(Owner::Fixed)
             && matches!(d.role, Role::Bus(_))
             && d.lead < 38.0;
-        if !rider && !works && (d.still < 1.5 || d.lead > 9.0)
+        let near = if matches!(d.role, Role::Bus(_)) {
+            14.0
+        } else {
+            9.0
+        };
+        if !rider && !works && (d.still < 1.5 || d.lead > near)
             || !(self.ticks + i as u64).is_multiple_of(5)
         {
             return;
@@ -1946,6 +1970,7 @@ impl Traffic {
             let choice = Choice {
                 roll: d.rng.random(),
                 bus: matches!(d.role, Role::Bus(_)),
+                crowds: &self.flow.crowds,
             };
             match d.course.extend(&mut self.streets, &choice) {
                 Extension::Added => {}
@@ -2274,6 +2299,7 @@ impl Traffic {
             }
         }
         let Some((_, k)) = worst else { return };
+        self.work.jams += 1;
         if matches!(self.drivers[k].role, Role::Bus(_)) {
             self.vanish(k);
         } else {
@@ -2454,6 +2480,9 @@ struct Motion {
     hit: Option<(Owner, f64)>,
     beyond: Option<Owner>,
 }
+
+/// Meters beyond an intersection within which a queue may reach back.
+const BLOCK: f64 = 90.0;
 
 /// What holds a vehicle back the most.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

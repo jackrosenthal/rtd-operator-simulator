@@ -182,6 +182,16 @@ impl Scratch {
         } else {
             sides
         };
+        let sides = if owner == Owner::Player {
+            // Corners swing out in a turn, and the player's vehicle stays put.
+            let (a, b) = (k.saturating_sub(1), (k + 1).min(self.points.len() - 1));
+            let (a, b) = (&self.points[a], &self.points[b]);
+            let bend = a.2.angle_to(b.2).abs() / (b.0 - a.0).max(1.0);
+            let swing = 0.15 + (8.0 * bend).min(0.7);
+            (sides.0 - swing, sides.1 + swing)
+        } else {
+            sides
+        };
         let speed = velocity.dot(t);
         let drift = velocity.dot(t.perp());
         // Seconds until this vehicle gets there.

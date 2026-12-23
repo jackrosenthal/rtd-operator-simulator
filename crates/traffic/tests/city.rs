@@ -8,9 +8,10 @@ use glam::{DVec2, DVec3};
 use rtd_core::{geo, pack};
 use rtd_schedule::Schedule;
 use rtd_traffic::{
-    Activity, Config, DT, Gait, Kind, Player, Rect, Traffic, Vehicle, VehicleId, Weather,
+    Activity, Config, DT, Gait, Kind, Player, PlayerKind, Rect, Traffic, Vehicle, VehicleId,
+    Weather,
 };
-use rtd_world::{StreamConfig, World};
+use rtd_world::{RoadPath, StreamConfig, World};
 
 struct Place {
     lat: f64,
@@ -326,4 +327,79 @@ fn gates_close_before_trains() {
         assert!(passes >= 2, "only {passes} trains came");
         assert!(late.is_empty(), "gates were late: {late:?}");
     }
+}
+
+#[test]
+fn turning_cars_keep_clear_of_a_standing_bus() {
+    let Some((world, schedule)) = data() else {
+        return;
+    };
+    let day = Arc::new(schedule.day("2026-10-14".parse().unwrap()));
+    let net = &schedule.net;
+    let route = net.routes.iter().position(|r| r.short_name == "15");
+    let route = route.expect("route 15 runs on Colfax");
+    // Westbound stops past Colorado Boulevard and Quebec Street.
+    let corners = [(39.7402, -104.9407), (39.7404, -104.9033)];
+    let mut close = Vec::new();
+    for (k, corner) in corners.into_iter().enumerate() {
+        let corner = geo::project(corner.0, corner.1);
+        let path = net
+            .patterns
+            .iter()
+            .filter(|p| p.route.ix() == route)
+            .map(|p| RoadPath::from_shape(&world.roads, &net.shapes[p.shape.ix()]))
+            .min_by(|a, b| {
+                let gap = |p: &RoadPath| p.at(p.project(corner, 0.0..p.length()).0).0;
+                let gap = |p: &RoadPath| gap(p).truncate().distance(corner);
+                gap(a).total_cmp(&gap(b))
+            })
+            .unwrap();
+        let middle = path.project(corner, 0.0..path.length()).0;
+        for clear in [6.0, 10.0, 15.0] {
+            let (front, _) = path.at(middle + clear + 12.2);
+            let (rear, _) = path.at(middle + clear);
+            let axis = (front - rear).truncate().normalize();
+            let bus = Rect {
+                center: front.truncate() - axis * 6.1,
+                axis,
+                half: DVec2::new(6.1, 1.3),
+            };
+            let player = Player {
+                kind: PlayerKind::Bus,
+                sections: vec![bus],
+                doors_open: true,
+                ..Player::observer(front)
+            };
+            let config = Config {
+                seed: k as u64,
+                ..Config::default()
+            };
+            let mut traffic = Traffic::new(world, day.clone(), config);
+            for tick in 0..(150.0 / DT) as usize {
+                let time = 17.0 * 3600.0 + tick as f64 * DT;
+                traffic.step(world, time, &Weather::default(), &player);
+                for v in traffic.vehicles() {
+                    let depth = v.sections.iter().map(|s| s.rect().overlap(&bus));
+                    let depth = depth.fold(f64::NEG_INFINITY, f64::max);
+                    if depth > -0.1 && v.presence >= 1.0 {
+                        close.push((
+                            v.id,
+                            format!(
+                                "{k} {clear} {:.1} s: {} is {:.2} m from the bus: {}",
+                                tick as f64 * DT,
+                                describe(v),
+                                -depth,
+                                traffic.explain(v.id).unwrap_or_default()
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    close.dedup_by_key(|c| c.0);
+    for c in &close {
+        println!("{}", c.1);
+    }
+    assert!(close.is_empty(), "{} vehicles came too close", close.len());
 }

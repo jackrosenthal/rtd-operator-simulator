@@ -19,7 +19,7 @@ use crate::drive::Temper;
 use crate::others::Visitor;
 use crate::space::{Body, Owner};
 use crate::streets::Streets;
-use crate::traffic::{Driver, Goal, PlayerKind, Role, Traffic, hash, place};
+use crate::traffic::{Cause, Driver, Goal, PlayerKind, Role, Traffic, hash, place};
 use crate::vehicle::*;
 
 /// Buses appear and disappear this far from the player, in meters.
@@ -31,6 +31,8 @@ const FAR: f64 = 1500.0;
 /// Where a layover would block a traffic lane, a bus which has to wait longer
 /// than these seconds drives off, and comes back just before the trip.
 const LONG: f64 = 480.0;
+/// Seconds before a trip when its bus comes back.
+const DUE: f64 = 100.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
@@ -540,7 +542,7 @@ impl Traffic {
                 } else {
                     leg.end.0 as f64 - time
                 };
-                if due > 100.0 && (in_lane || !self.opening()) {
+                if due > DUE && (in_lane || !self.opening()) {
                     return;
                 }
                 let from = if let LegKind::Layover(_) = leg.kind {
@@ -587,7 +589,8 @@ impl Traffic {
                 self.put(f, world, v, trip, track, x, aside, phase, body, late);
                 return;
             }
-            if !self.opening() && !matches!(phase, Phase::Layover) {
+            let standing = matches!(phase, Phase::Layover);
+            if !self.opening() && !standing || standing && self.beside_lane(&track, x) {
                 return;
             }
             // Not with the tail in the street.
@@ -730,6 +733,39 @@ impl Traffic {
         ) && self.curb(&track, x) > -1.5
     }
 
+    /// Whether buses which stand at a place on a track leave the lane open.
+    fn beside_lane(&mut self, track: &Track, x: f64) -> bool {
+        let street = track.limit(x).1.and_then(|r| self.streets.street(r));
+        street.is_some_and(|s| s.parking.is_some())
+    }
+
+    /// Whether another bus stands where a trip starts, beside a lane which must
+    /// stay open.  Drivers then lay over elsewhere, and come back.
+    fn gate_taken(
+        &mut self,
+        f: usize,
+        i: usize,
+        vehicle: &rtd_schedule::Vehicle,
+        trip: usize,
+    ) -> bool {
+        let day = self.fleets[f].day.clone();
+        let net = &day.schedule.net;
+        let pattern = &net.patterns[net.trips[vehicle.trips[trip].ix()].pattern.ix()];
+        let track = self.fleets[f].track(net, pattern.shape, &mut self.streets);
+        let x = pattern.stops[0].dist as f64;
+        if !self.beside_lane(&track, x) {
+            return false;
+        }
+        let gate = track.line.at(x).0;
+        self.vehicles.iter().enumerate().any(|(k, v)| {
+            let away = v.front() - gate;
+            k != i
+                && matches!(v.activity, Activity::Layover | Activity::Boarding)
+                && away.truncate().length() < 12.0
+                && away.z.abs() < 4.0
+        })
+    }
+
     /// A way over the streets to the start of a shape.
     fn approach(
         &mut self,
@@ -838,7 +874,8 @@ impl Traffic {
         let phase;
         let next = vehicle.trips.get(trip).filter(|_| {
             let rest = day.timeline(run_vehicle, trip).start().0 as f64 - self.time;
-            rest < LONG || !self.lays_over_in_lane(f, vehicle, trip as u16)
+            let free = rest < DUE || !self.gate_taken(f, i, vehicle, trip);
+            free && (rest < LONG || !self.lays_over_in_lane(f, vehicle, trip as u16))
         });
         let boarded = if let Some(t) = next {
             let net = &day.schedule.net;
@@ -857,24 +894,8 @@ impl Traffic {
             if let Role::Bus(run) = &mut self.drivers[i].role {
                 run.trip -= 1;
             }
-            phase = Phase::PullIn;
-            let home = vehicle.legs().last().filter(|l| l.kind == LegKind::PullIn);
-            let way = home.and_then(|l| {
-                let to = if l.to.z == 0.0 {
-                    l.to.with_z(front.z)
-                } else {
-                    l.to
-                };
-                let away = to.truncate() - front.truncate();
-                [FAR, FAR * 1.2, FAR * 0.8, FAR * 0.6]
-                    .iter()
-                    .find_map(|&reach| {
-                        let to = front.truncate() + away.clamp_length_max(reach);
-                        let to = to.extend(height(&self.day.schedule.net, to));
-                        self.route(world, front, heading, to)
-                    })
-            });
-            way.is_some_and(|w| self.board(i, w, 60.0))
+            self.pull_in(i, world);
+            return;
         };
         if let Role::Bus(run) = &mut self.drivers[i].role {
             run.phase = phase;
@@ -882,6 +903,58 @@ impl Traffic {
         if !boarded {
             self.vanish(i);
         }
+    }
+
+    /// Drives off toward the garage.
+    fn pull_in(&mut self, i: usize, world: &World) {
+        let Role::Bus(run) = &mut self.drivers[i].role else {
+            return;
+        };
+        run.phase = Phase::PullIn;
+        let (f, v) = (run.fleet, run.vehicle);
+        let day = self.fleets[f].day.clone();
+        let front = self.vehicles[i].front();
+        let heading = Some(self.vehicles[i].sections[0].pose.heading);
+        let legs = day.vehicle(v).legs();
+        let home = legs.last().filter(|l| l.kind == LegKind::PullIn);
+        let way = home.and_then(|l| {
+            let to = if l.to.z == 0.0 {
+                l.to.with_z(front.z)
+            } else {
+                l.to
+            };
+            let away = to.truncate() - front.truncate();
+            [FAR, FAR * 1.2, FAR * 0.8, FAR * 0.6]
+                .iter()
+                .find_map(|&reach| {
+                    let to = front.truncate() + away.clamp_length_max(reach);
+                    let to = to.extend(height(&self.day.schedule.net, to));
+                    self.route(world, front, heading, to)
+                })
+        });
+        if !way.is_some_and(|w| self.board(i, w, 60.0)) {
+            self.vanish(i);
+        }
+    }
+
+    /// Whether a bus lays over long before a trip, while another waits for the
+    /// place.
+    fn should_make_way(&mut self, i: usize) -> bool {
+        let Role::Bus(run) = &self.drivers[i].role else {
+            return false;
+        };
+        if run.phase != Phase::Layover {
+            return false;
+        }
+        let day = &self.fleets[run.fleet].day;
+        let rest = day.timeline(run.vehicle, run.trip).start().0 as f64 - self.time;
+        let behind = Cause::Behind(Owner::Vehicle(i as u32));
+        let waits = |d: &Driver| d.cause == behind && d.still > 10.0 && d.passing.is_none();
+        if rest < DUE + 30.0 || !self.drivers.iter().any(waits) {
+            return false;
+        }
+        let (track, x) = (run.track.clone(), self.drivers[i].x);
+        self.beside_lane(&track, x)
     }
 
     /// Joins the shape of the next trip at the end of a deadhead.
@@ -916,6 +989,9 @@ impl Traffic {
 
     /// Advances the bus's duties, and tells where to stop.
     pub(crate) fn goal(&mut self, i: usize, world: &World) -> Goal {
+        if self.should_make_way(i) {
+            self.pull_in(i, world);
+        }
         self.pull_over(i);
         let (goal, change) = self.duty(i);
         match change {
@@ -1017,7 +1093,7 @@ impl Traffic {
                 }
                 stop = Some(gap);
                 // Riders also board from the second bus in line.
-                let queued = d.still > 4.0 && gap < 26.0 && d.lead < 7.0 && d.passing.is_none();
+                let queued = d.still > 4.0 && gap < 30.0 && d.lead < 12.0 && d.passing.is_none();
                 let queued = queued && (k > 0 || time > line.start().0 as f64 - 60.0);
                 if gap < 1.0 && v.speed < 0.15 || gap < -2.0 || queued {
                     let dwell = if gap < -2.0 {

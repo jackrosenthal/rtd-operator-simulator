@@ -28,6 +28,9 @@ pub struct Body {
 
 const CELL: f64 = 12.0;
 
+/// Meters which traffic keeps from the player's vehicle.
+const ROOM: f64 = 0.3;
+
 /// Bodies by position.
 #[derive(Default)]
 pub struct Space {
@@ -109,7 +112,7 @@ impl Space {
     /// The deepest overlap of a box with a solid body other than `me`, and
     /// where they touch.
     pub fn deepest(&self, rect: &Rect, z: f64, me: Owner) -> Option<(f64, DVec2)> {
-        let extent = DVec2::new(rect.reach(DVec2::X), rect.reach(DVec2::Y));
+        let extent = DVec2::new(rect.reach(DVec2::X), rect.reach(DVec2::Y)) + ROOM;
         let (a, b) = (cell(rect.center - extent), cell(rect.center + extent));
         let mut out: Option<(f64, &Rect)> = None;
         for c in (a.1..=b.1).flat_map(|y| (a.0..=b.0).map(move |x| (x, y))) {
@@ -119,7 +122,8 @@ impl Space {
                 if o.owner == me || (o.z - z).abs() > LEVEL || soft {
                     continue;
                 }
-                let deep = rect.overlap(&o.rect);
+                let room = if o.owner == Owner::Player { ROOM } else { 0.0 };
+                let deep = rect.overlap(&o.rect) + room;
                 if deep > 0.0 && out.is_none_or(|b| deep > b.0) {
                     out = Some((deep, &o.rect));
                 }
