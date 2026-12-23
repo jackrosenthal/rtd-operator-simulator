@@ -620,8 +620,8 @@ impl Tiles {
                     Some(terrain(&t.tile, p))
                 };
                 let palette = &stock.library.palette;
-                let b =
-                    landmarks::build(entry, palette, &stock.landmarks, stock.library.day, height);
+                let (materials, day) = (&stock.landmarks, stock.library.day);
+                let b = landmarks::build(entry, palette, materials, day, &stock.streets, height);
                 let up = palette.uploader();
                 let meshes = b.pieces.iter();
                 let meshes = meshes.map(|p| (up.upload_lods(p), b.origin, true, "landmarks"));
@@ -676,6 +676,7 @@ impl Stock {
         let mut furniture =
             props::build(&self.library, &self.streets, &self.service, &input, detail);
         furniture.lights.extend(built.lights);
+        furniture.always.extend(built.always);
         rtd_procgen::lamplight::fix(&input, &mut furniture.lights);
         let mut meshes = upload(up, &built.meshes, "buildings");
         let fixed = std::mem::take(&mut furniture.meshes);

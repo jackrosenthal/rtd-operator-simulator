@@ -15,6 +15,7 @@ use rtd_procgen::kit::{self, Builder, Skin};
 use rtd_procgen::landmarks::{self, Materials, Status};
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
+use rtd_procgen::streets::Streets;
 use rtd_procgen::{TileInput, ground};
 use rtd_render::*;
 use rtd_world::surface::SurfaceBuilder;
@@ -164,12 +165,13 @@ fn main() -> Result<()> {
     let mut renderer = Renderer::new(gpu, Settings::new(Quality::Medium));
     let palette = Palette::new(renderer.uploader());
     let materials = Materials::new(renderer.uploader(), &palette);
-    if args.budget {
-        return budget(&args, &palette, &materials);
-    }
     let load = |name: &str| args.data.join("pack").join(name);
-    let roads = Arc::new(pack::load(&load("roads.bin"))?);
-    let rails = Arc::new(pack::load(&load("rails.bin"))?);
+    let roads: Arc<RoadGraph> = Arc::new(pack::load(&load("roads.bin"))?);
+    let rails: Arc<RailGraph> = Arc::new(pack::load(&load("rails.bin"))?);
+    let streets = Streets::new(&roads, &rails);
+    if args.budget {
+        return budget(&args, &palette, &materials, &streets);
+    }
     let horizon: Arc<Horizon> = Arc::new(pack::load(&load("horizon.bin"))?);
     let paint = GroundMaterials::new(renderer.uploader());
     let mut world = World {
@@ -213,7 +215,7 @@ fn main() -> Result<()> {
             let (meshes, origin, lamps) = built.entry(e.id.clone()).or_insert_with(|| {
                 let ground = std::cell::RefCell::new(&mut world);
                 let height = |p| ground.borrow_mut().height(p).or_else(|| far(&horizon, p));
-                let b = landmarks::build(e, &palette, &materials, DAY, height);
+                let b = landmarks::build(e, &palette, &materials, DAY, &streets, height);
                 let meshes: Vec<_> = b.pieces.iter().map(|p| up.upload_lods(p)).collect();
                 (meshes, b.origin, b.lights)
             });
@@ -258,13 +260,13 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn budget(args: &Args, palette: &Palette, materials: &Materials) -> Result<()> {
+fn budget(args: &Args, palette: &Palette, materials: &Materials, streets: &Streets) -> Result<()> {
     for e in landmarks::entries() {
         let skip = !args.views.is_empty() && !args.views.contains(&e.id);
         if e.status != Status::Modeled || skip {
             continue;
         }
-        let b = landmarks::build(e, palette, materials, DAY, |_| None);
+        let b = landmarks::build(e, palette, materials, DAY, streets, |_| None);
         for piece in &b.pieces {
             let n: Vec<_> = piece.iter().map(|l| l.mesh.indices.len() / 3).collect();
             println!("{} {n:?} {}", e.id, b.lights.len());

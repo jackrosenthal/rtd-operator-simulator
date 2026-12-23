@@ -16,6 +16,7 @@ pub mod noise;
 pub mod paint;
 pub mod palette;
 mod parking;
+mod passage;
 mod paving;
 pub mod props;
 pub mod rail;

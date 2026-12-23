@@ -1,0 +1,243 @@
+//! Lists the places where a bus on a route would drive through a building or a
+//! station.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use anyhow::Result;
+use clap::Parser;
+use glam::{DVec3, Vec2, Vec3};
+use rayon::prelude::*;
+use rtd_core::geo::{self, TileId};
+use rtd_core::network::{Mode, Network};
+use rtd_core::pack;
+use rtd_core::world::{RailGraph, RoadGraph, Tile};
+use rtd_procgen::facades::Detail;
+use rtd_procgen::kit::{contains, edge_distance, ring};
+use rtd_procgen::palette::Palette;
+use rtd_procgen::props::{self, Library};
+use rtd_procgen::stations::Service;
+use rtd_procgen::streets::Streets;
+use rtd_procgen::{TileInput, buildings, landmarks};
+use rtd_render::{MeshData, Uploader};
+use rtd_world::surface::SurfaceBuilder;
+
+#[derive(Parser)]
+struct Args {
+    /// Data directory that holds `pack/`.
+    #[arg(long, default_value_os_t = pack::data_dir())]
+    data: PathBuf,
+    /// Only within `--radius` meters of `lat,lon`.
+    #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+    at: Vec<f64>,
+    #[arg(long, default_value_t = 250.0)]
+    radius: f64,
+}
+
+/// Half the width of a bus, and heights above the road of the lines tested.
+const HALF: f64 = 1.25;
+const HEIGHTS: [f64; 3] = [0.7, 1.9, 3.1];
+
+struct Sample {
+    from: DVec3,
+    to: DVec3,
+    route: String,
+}
+
+/// Corners, and what the triangle belongs to.
+type Triangle<'a> = ([DVec3; 3], &'a str);
+
+/// Triangles by 4 m cell.
+#[derive(Default)]
+struct Solid<'a>(HashMap<(i32, i32), Vec<Triangle<'a>>>);
+
+fn cell(v: f64) -> i32 {
+    (v / 4.0).floor() as i32
+}
+
+impl<'a> Solid<'a> {
+    fn add(&mut self, name: &'a str, m: &MeshData, origin: DVec3) {
+        for t in m.indices.as_chunks::<3>().0 {
+            let t = t.map(|i| origin + m.positions[i as usize].as_dvec3());
+            let (lo, hi) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2]));
+            for x in cell(lo.x)..=cell(hi.x) {
+                for y in cell(lo.y)..=cell(hi.y) {
+                    self.0.entry((x, y)).or_default().push((t, name));
+                }
+            }
+        }
+    }
+
+    /// Name and place of what a line meets.
+    fn hit(&self, a: DVec3, b: DVec3) -> Option<(&'a str, DVec3)> {
+        let m = (a + b) / 2.0;
+        let near = self.0.get(&(cell(m.x), cell(m.y)))?;
+        near.iter()
+            .find_map(|(t, name)| Some((*name, a.lerp(b, crosses(a, b, t)?))))
+    }
+}
+
+/// How far along a segment passes through a triangle, 0 to 1.
+fn crosses(a: DVec3, b: DVec3, [p, q, r]: &[DVec3; 3]) -> Option<f64> {
+    let (d, u, v) = (b - a, q - p, r - p);
+    let h = d.cross(v);
+    let det = u.dot(h);
+    if det.abs() < 1e-12 {
+        return None;
+    }
+    let s = a - p;
+    let x = s.dot(h) / det;
+    let k = s.cross(u);
+    let y = d.dot(k) / det;
+    let t = v.dot(k) / det;
+    (x >= 0.0 && y >= 0.0 && x + y <= 1.0 && (0.0..=1.0).contains(&t)).then_some(t)
+}
+
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let load = |name: &str| args.data.join("pack").join(name);
+    let roads: Arc<RoadGraph> = Arc::new(pack::load(&load("roads.bin"))?);
+    let rails: Arc<RailGraph> = Arc::new(pack::load(&load("rails.bin"))?);
+    let net: Network = pack::load(&load("network.bin"))?;
+    let center = match args.at[..] {
+        [lat, lon] => Some(geo::project(lat, lon)),
+        _ => None,
+    };
+    let mut tiles: HashMap<TileId, Vec<Sample>> = HashMap::new();
+    let mut seen = BTreeSet::new();
+    for p in &net.patterns {
+        let route = &net.routes[p.route.ix()];
+        if route.mode != Mode::Bus || !seen.insert((p.shape.0, p.route.0)) {
+            continue;
+        }
+        for w in net.shapes[p.shape.ix()].path.windows(2) {
+            let [a, b] = [w[0], w[1]].map(|q| Vec3::from(q).as_dvec3());
+            let n = a.distance(b).ceil().max(1.0);
+            for i in 0..n as usize {
+                let at = |i: usize| a.lerp(b, i as f64 / n);
+                let q = at(i);
+                if center.is_none_or(|c| c.distance(q.truncate()) < args.radius) {
+                    let id = TileId::containing(q.truncate());
+                    tiles.entry(id).or_default().push(Sample {
+                        from: q,
+                        to: at(i + 1),
+                        route: route.short_name.clone(),
+                    });
+                }
+            }
+        }
+    }
+    let up = Uploader::default();
+    let palette = Palette::new(&up);
+    let materials = landmarks::Materials::new(&up, &palette);
+    let library = Library::new(palette, 172);
+    let streets = Streets::new(&roads, &rails);
+    let service = Service::new(&net, None);
+    let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone()).with_stored(&args.data);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build()?;
+    let found: Vec<Vec<String>> = pool.install(|| {
+        tiles
+            .par_iter()
+            .map(|(id, samples)| {
+                let Ok(tile) = pack::load::<Tile>(&pack::tile_path(&args.data, *id)) else {
+                    return vec![];
+                };
+                let surface = surfaces.build(&tile);
+                let input = TileInput {
+                    tile: &tile,
+                    roads: &roads,
+                    rails: &rails,
+                    surface: &surface,
+                };
+                let d = Detail::Middle;
+                let mut solid = Solid::default();
+                let built = buildings::build(&library.palette, &streets, &input, d);
+                let props = props::build(&library, &streets, &service, &input, d);
+                for (name, meshes) in [("building", &built.meshes), ("station", &props.meshes)] {
+                    for m in meshes {
+                        solid.add(name, &m.lods[0].mesh, m.origin);
+                    }
+                }
+                for e in landmarks::entries() {
+                    if e.plan().distance(id.origin() + geo::TILE_SIZE / 2.0) < 700.0
+                        && e.status == landmarks::Status::Modeled
+                    {
+                        let p = &library.palette;
+                        let ground = |q| {
+                            let z = f64::from(e.ground);
+                            let here = TileId::containing(q) == *id;
+                            here.then(|| surface.at(q, z, 9.0).map(|h| h.z as f32))?
+                        };
+                        let b = landmarks::build(e, p, &materials, 172, &streets, ground);
+                        for piece in b.pieces.iter().flat_map(|p| p.first()) {
+                            solid.add(&e.id, &piece.mesh, b.origin);
+                        }
+                    }
+                }
+                report(&tile, samples, &solid)
+            })
+            .collect()
+    });
+    let mut lines: Vec<String> = found.into_iter().flatten().collect();
+    lines.sort();
+    println!("{} places", lines.len());
+    lines.iter().for_each(|l| println!("{l}"));
+    Ok(())
+}
+
+fn report(tile: &Tile, samples: &[Sample], solid: &Solid) -> Vec<String> {
+    #[derive(Default)]
+    struct Place<'a> {
+        at: Vec<DVec3>,
+        routes: BTreeSet<&'a str>,
+        hits: [usize; 3],
+    }
+    let mut places: BTreeMap<String, Place> = BTreeMap::new();
+    let rings: Vec<Vec<Vec2>> = tile
+        .buildings
+        .iter()
+        .map(|b| ring(&b.footprint.outer))
+        .collect();
+    for s in samples {
+        let side = (s.to - s.from).truncate().normalize_or_zero().perp() * HALF;
+        let side = side.extend(0.0);
+        for (k, h) in HEIGHTS.into_iter().enumerate() {
+            let (a, b) = (s.from + DVec3::Z * h, s.to + DVec3::Z * h);
+            let ahead = [-1.0, 0.0, 1.0].map(|u| (a + side * u, b + side * u));
+            let mut lines = ahead.into_iter().chain([(a - side, a + side)]);
+            let Some((name, at)) = lines.find_map(|(a, b)| solid.hit(a, b)) else {
+                continue;
+            };
+            let q = at.truncate().as_vec2();
+            let near = rings
+                .iter()
+                .position(|r| contains(r, q) || edge_distance(r, q) < 0.5)
+                .map(|i| &tile.buildings[i]);
+            let key = match near {
+                Some(b) => {
+                    let name_ = b.name.as_deref().unwrap_or("unnamed");
+                    format!("{name} at {:?} {name_}, {:.0} m tall", b.kind, b.height)
+                }
+                None => format!("{name} at {:.0},{:.0}", q.x / 60.0, q.y / 60.0),
+            };
+            let p = places.entry(key).or_default();
+            p.at.push(at);
+            p.routes.insert(&s.route);
+            p.hits[k] += 1;
+        }
+    }
+    places
+        .into_iter()
+        .map(|(name, p)| {
+            let at = p.at[p.at.len() / 2];
+            let (lat, lon) = geo::unproject(at.truncate());
+            let routes: Vec<&str> = p.routes.into_iter().collect();
+            let (hits, z) = (p.hits, at.z);
+            format!(
+                "{name}: {lat:.6},{lon:.6} z {z:.1}, hits {hits:?}, routes {}",
+                routes.join(" ")
+            )
+        })
+        .collect()
+}

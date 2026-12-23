@@ -15,7 +15,7 @@ use crate::props::Site;
 /// Bus level, plaza, underside of the deck, and top of the deck.
 const BUSES: f32 = 1593.7;
 const PLAZA: f32 = 1596.2;
-const DECK: [f32; 2] = [1599.2, 1600.4];
+const DECK: [f32; 2] = [1599.7, 1600.7];
 
 /// Station below the deck, counterclockwise from the end of the front by
 /// Cheyenne Place.
@@ -172,6 +172,19 @@ fn hall(site: &mut Site) {
             .always
             .push(Light::point(at.as_dvec3(), kelvin(4300.0), 260.0, 14.0));
     }
+    // Gates 1 and 2, under Civic Center Plaza.
+    for q in [
+        [1122.0, -1243.0],
+        [1123.3, -1256.7],
+        [1132.0, -1265.0],
+        [1142.5, -1275.8],
+        [1154.2, -1287.2],
+    ] {
+        let at = Vec2::from(q).extend(DECK[0]);
+        site.out
+            .always
+            .push(Light::point(at.as_dvec3(), kelvin(4300.0), 260.0, 14.0));
+    }
 }
 
 /// Wall with the loop on the outside.
@@ -307,8 +320,6 @@ fn canopy(site: &mut Site) {
     let bay = length / bays as f32;
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
-        let fabric = p.painted(rgb(0xf5f4ef));
-        let under = p.painted(rgb(0xdfddd5));
         let steel = p.painted(rgb(0xeceeed));
         let (n, m) = if fine { (8, 10) } else { (2, 4) };
         // The fabric peaks over each frame, and sags and pulls in between.
@@ -330,8 +341,7 @@ fn canopy(site: &mut Site) {
                     point(i + 1, k + 1),
                     point(i, k + 1),
                 ];
-                b.quad(fabric, q);
-                b.quad(under, [q[1], q[0], q[3], q[2]].map(|v| v - Vec3::Z * 0.03));
+                b.quad(p.fabric, q);
             }
         }
         let sides = if fine { 10 } else { 4 };
@@ -384,11 +394,7 @@ fn disk(b: &mut Builder, p: &Palette, foot: Vec3, fine: bool) {
     for i in 0..around {
         for j in 0..rings {
             let q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
-            b.quad(p.painted(rgb(0xf5f4ef)), q);
-            b.quad(
-                p.painted(rgb(0xdfddd5)),
-                [q[1], q[0], q[3], q[2]].map(|v| v - Vec3::Z * 0.03),
-            );
+            b.quad(p.fabric, q);
         }
     }
     let sides = if fine { 14 } else { 5 };

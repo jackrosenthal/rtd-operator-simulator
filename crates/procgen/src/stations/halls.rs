@@ -200,6 +200,14 @@ pub(crate) fn above(b: &Building) -> Option<Building> {
     Some(b)
 }
 
+/// Whether a building stands on a hall's roof instead of the ground.
+pub(crate) fn raised(b: &Building) -> bool {
+    b.name.as_deref().is_some_and(|name| {
+        let mut street = HALLS.iter().filter(|h| !h.sunk);
+        street.any(|h| h.above.iter().any(|a| a.0 == name))
+    })
+}
+
 pub(super) fn build(site: &mut Site) {
     for h in &HALLS {
         let world: Vec<Vec2> = h.outline.iter().map(|p| Vec2::from(*p)).collect();

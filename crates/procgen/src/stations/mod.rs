@@ -20,7 +20,7 @@ use rtd_core::world::{AreaKind, Building, PropKind, Tile};
 use crate::kit::{bounding_box, contains, edge_distance, ring};
 use crate::props::{Item, Site};
 pub use garages::{Stall, stalls};
-pub(crate) use halls::above;
+pub(crate) use halls::{above, raised};
 
 /// What riders and signs need to know of every stop.
 #[derive(Default)]

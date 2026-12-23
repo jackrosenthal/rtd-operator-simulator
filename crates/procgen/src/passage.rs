@@ -1,0 +1,160 @@
+//! Ways for streets through buildings, e.g., the bus entrance under Civic
+//! Center Plaza.
+
+use glam::{DVec3, Vec2, Vec3};
+use rtd_core::world::RoadClass;
+use rtd_render::Surface;
+
+use crate::kit::{Builder, Cut, Frame, Skin, contains, edge_distance, segment};
+use crate::palette::{Lamp, Palette};
+use crate::streets::{Piece, Streets};
+
+/// Meters from the pavement to the ceiling.
+const CLEAR: f32 = 4.3;
+/// Meters of street inside, below which a building only touches the curb.
+const LEAST: f32 = 3.0;
+const SLANT: f32 = 4.0;
+/// Meters beside the pavement to the walls.
+const SIDE: f32 = 0.7;
+
+pub(crate) struct Passage {
+    lanes: Vec<Piece>,
+    outline: Vec<Vec<Vec2>>,
+    side: f32,
+    clear: f32,
+}
+
+impl Passage {
+    /// The streets through a building.  `outline` is relative to `origin`, and
+    /// so is `base`, the elevation of the ground floor.
+    pub fn find(
+        streets: &Streets,
+        outline: Vec<Vec<Vec2>>,
+        origin: DVec3,
+        base: f32,
+        height: f32,
+    ) -> Option<Self> {
+        let origin = origin.as_vec3();
+        let points = || outline.iter().flatten().map(|p| *p + origin.truncate());
+        let bounds = [
+            points().fold(Vec2::MAX, Vec2::min) - SLANT,
+            points().fold(Vec2::MIN, Vec2::max) + SLANT,
+        ];
+        let mut lanes = streets.within(bounds, origin.z + base, &|p| {
+            let p = p - origin.truncate();
+            // Lanes which leave at a slant pass close by the wall outside.
+            let near = |r: &Vec<Vec2>| contains(r, p) || edge_distance(r, p) < SLANT;
+            outline.iter().any(near)
+        });
+        lanes.retain(|p| p.class != RoadClass::ParkingAisle);
+        let inside = |p: &&Piece| {
+            let p = p.a.midpoint(p.b).truncate() - origin.truncate();
+            outline.iter().any(|r| contains(r, p))
+        };
+        let length: f32 = lanes.iter().filter(inside).map(|p| p.a.distance(p.b)).sum();
+        let bus = lanes.iter().any(|p| p.class == RoadClass::Busway);
+        if length < if bus { 0.5 } else { LEAST } {
+            return None;
+        }
+        for p in &mut lanes {
+            p.a -= origin;
+            p.b -= origin;
+        }
+        Some(Self {
+            lanes,
+            outline,
+            side: SIDE,
+            clear: CLEAR.min(height - 0.4),
+        })
+    }
+
+    /// Walls stand `side` meters from the pavement, with room for riders, and
+    /// the ceiling `clear` meters above.
+    pub fn sized(self, side: f32, clear: f32) -> Self {
+        Self {
+            side,
+            clear,
+            ..self
+        }
+    }
+
+    /// Clears a strip `half` meters to each side of a line, for buses which
+    /// swing wide.
+    pub fn widened(mut self, a: Vec3, b: Vec3, half: f32) -> Self {
+        self.lanes.push(Piece {
+            a,
+            b,
+            half: half - self.side,
+            class: RoadClass::Busway,
+        });
+        self
+    }
+
+    /// Opens the way through what `b` holds since vertex `from`.
+    pub fn open(&self, b: &mut Builder, from: usize) {
+        let cut = |q: &Piece| Cut {
+            a: q.a,
+            b: q.b,
+            half: q.half + self.side - 0.05,
+            low: -1.0,
+            high: self.clear - 0.02,
+        };
+        let cuts: Vec<Cut> = self.lanes.iter().map(cut).collect();
+        b.carve(from, &cuts);
+    }
+
+    /// Draws the walls and the ceiling inside.
+    pub fn line(&self, b: &mut Builder) {
+        let sky = std::mem::replace(&mut b.sky, 90);
+        let concrete = Skin::from(Surface::ConcreteWall);
+        let reach = |q: &Piece| q.half + self.side;
+        for (i, q) in self.lanes.iter().enumerate() {
+            let along = (q.b - q.a).with_z(0.0).normalize_or(Vec3::X);
+            // Meets the next piece on the outside of a bend.
+            let (start, end) = (q.a - along * 0.15, q.b + along * 0.15);
+            for s in [-1.0, 1.0] {
+                let out = along.truncate().perp().extend(0.0) * s * reach(q);
+                let (e, f) = if s > 0.0 { (start, end) } else { (end, start) };
+                let mid = (e.midpoint(f) + out).truncate();
+                let inside = |p: Vec2| self.outline.iter().any(|r| contains(r, p));
+                // Where riders wait, the station's deck goes on outside.
+                if self.side > SIDE || inside(mid) || inside(mid - out.truncate()) {
+                    let ceiling = [e + out, f + out, f, e].map(|v| v + Vec3::Z * self.clear);
+                    b.quad(concrete.shaded(0.8), ceiling);
+                }
+                let open = self.lanes.iter().enumerate().any(|(k, o)| {
+                    let near = segment(mid, o.a.truncate(), o.b.truncate()).0;
+                    k != i && near < reach(o) - 0.05
+                });
+                if !open && inside(mid) {
+                    let wall = Frame::wall(e + out, f + out);
+                    b.rect(concrete, &wall, 0.0, e.distance(f), -0.5, self.clear, 0.0);
+                }
+            }
+        }
+        b.sky = sky;
+    }
+
+    /// Draws lamps on the ceiling, and gives their places.
+    pub fn lamps(&self, b: &mut Builder, p: &Palette) -> Vec<Vec3> {
+        let mut run = 4.0;
+        let mut out = Vec::new();
+        for q in &self.lanes {
+            run += q.a.distance(q.b);
+            if run < 8.0 {
+                continue;
+            }
+            run = 0.0;
+            let along = (q.b - q.a).with_z(0.0).normalize_or(Vec3::X);
+            let f = Frame {
+                o: q.a.midpoint(q.b) + Vec3::Z * (self.clear - 0.06),
+                r: along,
+                up: -along.truncate().perp().extend(0.0),
+                n: -Vec3::Z,
+            };
+            b.rect(p.lamp(Lamp::Ceiling), &f, -0.6, 0.6, -0.1, 0.1, 0.0);
+            out.push(f.o - Vec3::Z * 0.1);
+        }
+        out
+    }
+}

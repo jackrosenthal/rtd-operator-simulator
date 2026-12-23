@@ -72,7 +72,7 @@ fn ramp(w: &mut Work, f: &Frame) {
     let (d0, d1) = (-29.2, -19.6);
     w.b.bar(concrete, f, MOUTH - 0.35, MOUTH, -1.4, 0.45, d0, d1, 0);
     // Hides the slope where the terrain rounds off the ramp's side.
-    w.b.bar(concrete, f, MOUTH - 0.35, END, -6.0, 0.45, -21.2, d1, 0);
+    w.b.bar(concrete, f, MOUTH - 0.35, END, -6.0, 0.45, -20.2, d1, 0);
     if w.far() {
         return;
     }

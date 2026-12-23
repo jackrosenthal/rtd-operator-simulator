@@ -19,6 +19,7 @@ use rtd_render::{Light, Lod, Surface};
 use crate::facades::Detail;
 use crate::kit::Builder;
 use crate::palette::Palette;
+use crate::passage::Passage;
 use crate::streets::{Hit, Streets};
 use crate::{Placed, TileInput};
 
@@ -33,6 +34,7 @@ pub(crate) struct Ctx<'a> {
     /// Finest detail of the tile, which places the lights.
     finest: Detail,
     lights: RefCell<Vec<Light>>,
+    always: RefCell<Vec<Light>>,
 }
 
 impl Ctx<'_> {
@@ -48,6 +50,13 @@ impl Ctx<'_> {
         let l = Light::spot(at, to.normalize(), color, candela, range, 0.5, 1.35);
         self.lights.borrow_mut().push(l);
     }
+
+    /// Lamp on the ceiling of a garage or a passage.
+    pub fn ceiling(&self, at: Vec3) {
+        let at = self.origin + at.as_dvec3();
+        let l = Light::spot(at, -Vec3::Z, [1.0, 0.95, 0.86], 800.0, 16.0, 0.5, 1.35);
+        self.always.borrow_mut().push(l);
+    }
 }
 
 /// A tile's buildings.
@@ -56,6 +65,8 @@ pub struct Built {
     /// Shop, porch, and door lamps, which burn after dark.  Beyond `Near`
     /// detail, only the canopies of gas stations have any.
     pub lights: Vec<Light>,
+    /// Lamps indoors, which burn by day, too.
+    pub always: Vec<Light>,
 }
 
 /// Meshes per tile edge.  Each carries its levels of detail, so that only the
@@ -77,6 +88,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         origin,
         finest,
         lights: RefCell::default(),
+        always: RefCell::default(),
     };
     let names = |h: &Hit| {
         let name = input.roads.edges[h.edge.ix()].name?;
@@ -104,22 +116,27 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         &names,
         &ground,
     );
-    let mut chunks: Vec<Vec<&Lot>> = (0..CHUNKS * CHUNKS).map(|_| Vec::new()).collect();
+    let ways: Vec<_> = lots.iter().map(|l| passage(&c, l)).collect();
+    let mut chunks: Vec<Vec<usize>> = (0..CHUNKS * CHUNKS).map(|_| Vec::new()).collect();
     let size = TILE_SIZE as f32 / CHUNKS as f32;
-    for l in &lots {
+    for (i, l) in lots.iter().enumerate() {
         let k = (l.center / size)
             .floor()
             .clamp(Vec2::ZERO, Vec2::splat(CHUNKS as f32 - 1.0));
-        chunks[k.y as usize * CHUNKS + k.x as usize].push(l);
+        chunks[k.y as usize * CHUNKS + k.x as usize].push(i);
     }
     let mut b = Builder::new();
     let meshes = chunks
         .iter()
         .filter(|l| !l.is_empty())
-        .map(|lots| {
+        .map(|chunk| {
             let mut mesh = |d: Detail| {
-                for l in lots {
-                    draw(&c, &mut b, l, d);
+                for &i in chunk {
+                    let from = b.vertex_count();
+                    draw(&c, &mut b, &lots[i], d);
+                    if let Some(p) = ways[i].as_ref().filter(|_| d != Detail::Far) {
+                        thread(&c, &mut b, &lots[i], p, from, d);
+                    }
                 }
                 b.take()
             };
@@ -132,6 +149,32 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
     Built {
         meshes,
         lights: c.lights.into_inner(),
+        always: c.always.into_inner(),
+    }
+}
+
+/// The streets through a building.
+fn passage(c: &Ctx, l: &Lot) -> Option<Passage> {
+    if l.src.min_height > 3.0 {
+        return None;
+    }
+    Passage::find(c.streets, vec![l.outer.clone()], c.origin, l.base, l.height)
+}
+
+/// Leads streets through the building which `b` holds since vertex `from`.
+fn thread(c: &Ctx, b: &mut Builder, l: &Lot, p: &Passage, from: usize, d: Detail) {
+    // Garages have a ceiling and lamps already.
+    let lined = l.kind() != BuildingKind::Parking;
+    if lined {
+        p.line(b);
+    }
+    p.open(b, from);
+    if lined && d == Detail::Near {
+        for at in p.lamps(b, c.palette).into_iter().take(12) {
+            if d == c.finest {
+                c.ceiling(at);
+            }
+        }
     }
 }
 
@@ -187,7 +230,8 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         return part(c, b, l, d);
     }
     // Foundation, where the ground falls away.
-    for w in l.walls.iter().filter(|w| w.low < -0.05) {
+    let raised = crate::stations::raised(l.src);
+    for w in l.walls.iter().filter(|w| w.low < -0.05 && !raised) {
         let s = Surface::ConcreteWall;
         b.rect(s, &w.f, 0.0, w.len, w.low - 0.3, 0.0, 0.0);
     }

@@ -277,6 +277,8 @@ pub struct Palette {
     pub paint: MaterialId,
     /// White matte finish, tinted per vertex.
     pub matte: MaterialId,
+    /// Stretched white fabric, which daylight shines through.
+    pub fabric: MaterialId,
     /// Pale shingles and roof membrane, tinted per vertex to the color that
     /// photos show.
     pub shingle: MaterialId,
@@ -421,6 +423,14 @@ impl Palette {
             }),
             paint: plain(0.4),
             matte: plain(0.85),
+            fabric: up.add_material(&Material {
+                shading: Shading::Foliage {
+                    translucency: 0.3,
+                    wind: 0.0,
+                },
+                double_sided: true,
+                ..Material::plain(srgb(0xf5f4ef), 0.55)
+            }),
             shingle: up.add_material(&Material::tinted(Surface::RoofShingle, srgb(PALE_ROOF))),
             membrane: up.add_material(&Material::tinted(Surface::RoofMembrane, srgb(PALE_ROOF))),
             steel: up.add_material(&Material {

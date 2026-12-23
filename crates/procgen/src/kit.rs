@@ -237,6 +237,34 @@ pub struct Builder {
     pub sky: u8,
 }
 
+/// Space to clear around a short piece of a street; see [`Builder::carve`].
+pub struct Cut {
+    pub a: Vec3,
+    pub b: Vec3,
+    pub half: f32,
+    /// Lowest and highest points, from the street.
+    pub low: f32,
+    pub high: f32,
+}
+
+impl Cut {
+    /// Outward normals and offsets of the faces.
+    fn planes(&self) -> [(Vec3, f32); 6] {
+        let r = (self.b - self.a).with_z(0.0).normalize_or(Vec3::X);
+        let side = Vec3::new(-r.y, r.x, 0.0);
+        // Cuts overlap at bends, and reach through the outer walls.
+        let over = 0.6;
+        [
+            (side, side.dot(self.a) + self.half),
+            (-side, -side.dot(self.a) + self.half),
+            (r, r.dot(self.b) + over),
+            (-r, -r.dot(self.a) + over),
+            (Vec3::Z, self.a.z.min(self.b.z) + self.high),
+            (-Vec3::Z, -self.a.z.min(self.b.z) - self.low),
+        ]
+    }
+}
+
 impl Default for Builder {
     fn default() -> Self {
         Self::new()
@@ -268,6 +296,93 @@ impl Builder {
 
     pub fn vertex_count(&self) -> usize {
         self.positions.len()
+    }
+
+    /// Removes what lies within `cuts` from the triangles added since vertex
+    /// `from`.
+    pub fn carve(&mut self, from: usize, cuts: &[Cut]) {
+        for g in 0..self.groups.len() {
+            let list = std::mem::take(&mut self.groups[g].1);
+            let mut kept = Vec::with_capacity(list.len());
+            for t in list.as_chunks::<3>().0 {
+                if (t[0] as usize) < from {
+                    kept.extend_from_slice(t);
+                    continue;
+                }
+                let mut pieces = vec![t.to_vec()];
+                for c in cuts {
+                    let mut left = Vec::new();
+                    for poly in pieces {
+                        self.outside(poly, c, &mut left);
+                    }
+                    pieces = left;
+                }
+                for p in pieces {
+                    for k in 2..p.len() {
+                        kept.extend([p[0], p[k - 1], p[k]]);
+                    }
+                }
+            }
+            self.groups[g].1 = kept;
+        }
+    }
+
+    /// Splits a convex polygon at the faces of a cut, and keeps the parts
+    /// outside.
+    fn outside(&mut self, poly: Vec<u32>, c: &Cut, out: &mut Vec<Vec<u32>>) {
+        let planes = c.planes();
+        let positions = &self.positions;
+        let beyond = |(n, d): &(Vec3, f32)| {
+            poly.iter()
+                .all(|i| n.dot(positions[*i as usize]) - d >= -1e-4)
+        };
+        if planes.iter().any(beyond) {
+            out.push(poly);
+            return;
+        }
+        let mut rest = poly;
+        for (n, d) in planes {
+            let (mut inner, mut outer) = (Vec::new(), Vec::new());
+            for k in 0..rest.len() {
+                let (i, j) = (rest[k], rest[(k + 1) % rest.len()]);
+                let [a, b] = [i, j].map(|v| n.dot(self.positions[v as usize]) - d);
+                if a <= 0.0 {
+                    inner.push(i);
+                }
+                if a >= 0.0 {
+                    outer.push(i);
+                }
+                if a * b < 0.0 {
+                    let m = self.between(i, j, a / (a - b));
+                    inner.push(m);
+                    outer.push(m);
+                }
+            }
+            if outer.len() > 2 {
+                out.push(outer);
+            }
+            if inner.len() < 3 {
+                return;
+            }
+            rest = inner;
+        }
+    }
+
+    fn between(&mut self, i: u32, j: u32, t: f32) -> u32 {
+        let (i, j) = (i as usize, j as usize);
+        let sky = self.occlusion[i].max(self.occlusion[j]);
+        let sky = std::mem::replace(&mut self.sky, sky);
+        let v = self.vertex(
+            self.positions[i].lerp(self.positions[j], t),
+            self.normals[i]
+                .lerp(self.normals[j], t)
+                .normalize_or(Vec3::Z),
+            self.tangents[i],
+            self.uvs[i].lerp(self.uvs[j], t),
+            mix(self.colors[i], self.colors[j], t),
+        );
+        self.sky = sky;
+        v
     }
 
     pub fn finish(self) -> MeshData {

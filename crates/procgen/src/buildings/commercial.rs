@@ -1,7 +1,7 @@
 //! Brick blocks, storefronts, towers, apartments, and institutions.
 
 use glam::{Vec2, Vec3};
-use rtd_core::world::{BuildingKind, Roof};
+use rtd_core::world::{BuildingKind, RoadClass, Roof};
 use rtd_render::Surface;
 
 use super::Ctx;
@@ -10,10 +10,13 @@ use super::district::District;
 use super::lot::{Lot, Wall};
 use super::storefront::shops;
 use crate::facades::{self, Curtain, Detail, Fill, Grid, Opening, Window, skip_flat};
-use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, Within, mix, rgb, shade, skip};
+use crate::kit::{
+    Builder, Color, Frame, Rng, Skin, WHITE, Within, contains, edge_distance, mix, rgb, shade, skip,
+};
 use crate::names::{self, Trade};
 use crate::palette::{Align, Font, Glass, Ink, Lamp, Text};
 use crate::roofs::{self, Flat};
+use crate::streets::Piece;
 
 pub const LIMESTONE: Color = rgb(0xe6dcc6);
 pub const BUFF: Color = rgb(0xf2e2c4);
@@ -1041,6 +1044,58 @@ pub fn tower(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     }
 }
 
+/// Meters below the first deck where buses drive, and elsewhere.
+const BUS_FLOOR: f32 = 5.2;
+const CAR_FLOOR: f32 = 3.1;
+
+/// The ground floor of a garage which streets enter: ceiling, columns, and
+/// lamps, for drivers who look around inside.
+fn garage_floor(c: &Ctx, b: &mut Builder, l: &Lot, lanes: &[Piece], ceiling: f32, d: Detail) {
+    let deck = Skin::from(Surface::ConcreteWall);
+    let z = l.base + ceiling;
+    b.shaded(110, |b| b.floor(deck.shaded(0.85), &l.poly, z, false));
+    if d != Detail::Near {
+        return;
+    }
+    let along = l.walls.iter().max_by(|a, b| a.len.total_cmp(&b.len));
+    let Some(r) = along.map(|w| w.f.r.truncate().normalize_or(Vec2::X)) else {
+        return;
+    };
+    let n = r.perp();
+    let size = l.outer.iter().map(|p| p.distance(l.center));
+    let k = (size.fold(0.0, f32::max) / 9.0).ceil() as i32;
+    let clear = |p: Vec2, gap: f32| {
+        let far = |q: &Piece| p.distance(q.a.truncate()) > q.half + gap;
+        lanes.iter().all(far)
+    };
+    let mut lamps = 0;
+    for (i, j) in (-k..=k).flat_map(|i| (-k..=k).map(move |j| (i, j))) {
+        let p = l.center + r * (i as f32 * 9.0) + n * (j as f32 * 9.0);
+        if contains(&l.outer, p) && edge_distance(&l.outer, p) > 2.0 && clear(p, 0.6) {
+            let foot = (p - r * 0.3).extend(l.base);
+            let f = Frame::wall(foot, foot + r.extend(0.0) * 0.6);
+            b.shaded(120, |b| {
+                b.bar(deck, &f, 0.0, 0.6, -1.0, ceiling, -0.3, 0.3, skip::CAPS)
+            });
+        }
+        let q = p + (r + n) * 4.5;
+        if contains(&l.outer, q) && edge_distance(&l.outer, q) > 1.5 {
+            let f = Frame {
+                o: q.extend(z - 0.12),
+                r: r.extend(0.0),
+                up: -n.extend(0.0),
+                n: -Vec3::Z,
+            };
+            b.rect(c.palette.lamp(Lamp::Ceiling), &f, -0.6, 0.6, -0.1, 0.1, 0.0);
+            // Real light falls where buses drive.
+            if !clear(q, 3.0) && (i + j) % 2 == 0 && lamps < 16 && d == c.finest {
+                lamps += 1;
+                c.ceiling(q.extend(z - 0.2));
+            }
+        }
+    }
+}
+
 /// Open parking decks behind spandrel panels.
 pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
@@ -1067,9 +1122,39 @@ pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         },
     );
     let deck = Skin::from(Surface::ConcreteWall);
-    let levels = ((l.height - 1.1) / 3.1).round().max(1.0) as u32;
-    let story = (l.height - 1.1) / levels as f32;
     let h = l.height;
+    let origin = c.origin.as_vec3();
+    let bounds = [
+        l.outer.iter().copied().fold(Vec2::MAX, Vec2::min) + origin.truncate(),
+        l.outer.iter().copied().fold(Vec2::MIN, Vec2::max) + origin.truncate(),
+    ];
+    let inside = |p: Vec2| contains(&l.outer, p - origin.truncate());
+    let mut lanes = c.streets.within(bounds, origin.z + l.base, &inside);
+    lanes.iter_mut().for_each(|s| s.a -= origin);
+    let buses = h > BUS_FLOOR + 3.0 && lanes.iter().any(|s| s.class != RoadClass::ParkingAisle);
+    // The base lies at the lowest ground outside.
+    let rise = lanes.iter().fold(0.0, |z: f32, s| z.max(s.a.z - l.base));
+    // Floors above the first, which stands taller over buses.
+    let first = if buses { rise + BUS_FLOOR } else { CAR_FLOOR };
+    let upper = ((h - 1.1 - first) / CAR_FLOOR).round().max(0.0);
+    let story = if upper > 0.0 && buses {
+        (h - 1.1 - first) / upper
+    } else {
+        (h - 1.1) / (upper + 1.0)
+    };
+    let first = if buses { first } else { story };
+    let levels = upper as u32 + 1;
+    let floor = |k: u32| {
+        if k == 0 {
+            0.0
+        } else {
+            first + story * (k - 1) as f32
+        }
+    };
+    let through = !lanes.is_empty() && d != Detail::Far;
+    if through {
+        garage_floor(c, b, l, &lanes, first - 0.35, d);
+    }
     for (i, w) in l.walls.iter().enumerate() {
         let d = w.detail(d);
         if party(b, w, panel, h) {
@@ -1087,10 +1172,16 @@ pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             0.02
         };
         for k in 0..levels {
-            let v = story * k as f32;
-            let open = [v + if k == 0 { w.ground } else { 1.05 }, v + story - 0.35];
+            let v = floor(k);
+            let open = [
+                v + if k == 0 { w.ground } else { 1.05 },
+                floor(k + 1) - 0.35,
+            ];
             // What shows inside: the far dark, the ceiling, and lamps.
             b.shaded(30, |b| {
+                if k == 0 && through {
+                    return;
+                }
                 b.rect(p.void, f, 0.0, w.len, open[0], open[1], -depth);
                 if near {
                     let s = facades::shelf_down(f, 0.0, open[1]);
@@ -1176,12 +1267,16 @@ pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         let n = (w.len / 8.0).round().max(1.0) as u32;
         for k in 0..=n {
             let u = (w.len * k as f32 / n as f32).within(0.35, w.len - 0.35);
+            let foot = f.at(u, 0.0, 0.0).truncate();
+            let gate = lanes
+                .iter()
+                .any(|q| q.a.truncate().distance(foot) < q.half + 0.8);
             b.bar(
                 panel,
                 f,
                 u - 0.35,
                 u + 0.35,
-                0.0,
+                if gate { first - 0.4 } else { 0.0 },
                 h - 1.0,
                 -0.4,
                 0.03,

@@ -50,6 +50,16 @@ struct Segment {
     name: Option<u32>,
 }
 
+/// A short, straight piece of a street's centerline.
+#[derive(Clone, Copy, Debug)]
+pub struct Piece {
+    pub a: Vec3,
+    pub b: Vec3,
+    /// Half the width between the curbs.
+    pub half: f32,
+    pub class: RoadClass,
+}
+
 /// Point on a street's centerline near a query point.
 #[derive(Clone, Copy, Debug)]
 pub struct Hit {
@@ -183,6 +193,36 @@ impl Streets {
             .map(|&i| &self.junctions[i as usize])
             .filter(|j| j.center.distance(p) < reach)
             .min_by(|a, b| a.center.distance(p).total_cmp(&b.center.distance(p)))
+    }
+
+    /// Streets where `keep` holds, within 3 m of elevation `z`, in pieces up to
+    /// 1 m long.
+    pub fn within(&self, [lo, hi]: [Vec2; 2], z: f32, keep: &dyn Fn(Vec2) -> bool) -> Vec<Piece> {
+        let (lo, hi) = (cell(lo), cell(hi));
+        let mut out = Vec::new();
+        for c in (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y))) {
+            for s in self.cells.get(&c).into_iter().flatten() {
+                if (s.z[0] - z).abs() > 3.0 {
+                    continue;
+                }
+                let n = s.a.distance(s.b).ceil().max(1.0);
+                let (a, b) = (s.a.extend(s.z[0]), s.b.extend(s.z[1]));
+                for i in 0..n as usize {
+                    let (a, b) = (a.lerp(b, i as f32 / n), a.lerp(b, (i + 1) as f32 / n));
+                    let p = a.truncate().midpoint(b.truncate());
+                    // Long segments lie in several cells.
+                    if cell(p) == c && keep(p) {
+                        out.push(Piece {
+                            a,
+                            b,
+                            half: s.half,
+                            class: s.class,
+                        });
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Whether a stop sign at `p` stands at a junction where every approach

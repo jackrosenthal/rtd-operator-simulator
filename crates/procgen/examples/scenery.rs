@@ -476,7 +476,16 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
     let palette = &world.library.palette;
     let models: Vec<_> = pool.install(|| {
         seen.par_iter()
-            .map(|e| landmarks::build(e, palette, &world.landmarks, world.library.day, ground))
+            .map(|e| {
+                landmarks::build(
+                    e,
+                    palette,
+                    &world.landmarks,
+                    world.library.day,
+                    &world.streets,
+                    ground,
+                )
+            })
             .collect()
     });
     for b in models {
@@ -554,6 +563,7 @@ fn build(world: &World, id: TileId, center: DVec2) -> Built {
     );
     let b = cpu() - start;
     furniture.lights.extend(built.lights);
+    furniture.always.extend(built.always);
     lamplight::fix(&input, &mut furniture.lights);
     let mut placed = built.meshes;
     placed.extend(ground::build(&input, &world.surfaces, &world.paint, finest));

@@ -262,9 +262,14 @@ fn main() -> Result<()> {
             if e.status != Status::Modeled || e.plan().distance(at) > e.height as f64 * 200.0 {
                 continue;
             }
-            let b = landmarks::build(e, &library.palette, &monuments, library.day, |p| {
-                Some(surface(p, e.ground as f64)?.z as f32)
-            });
+            let b = landmarks::build(
+                e,
+                &library.palette,
+                &monuments,
+                library.day,
+                &streets,
+                |p| Some(surface(p, e.ground as f64)?.z as f32),
+            );
             for piece in &b.pieces {
                 let mesh = up.upload_lods(piece);
                 meshes.push(mesh);

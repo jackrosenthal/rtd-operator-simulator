@@ -24,7 +24,7 @@ mod venues;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use glam::{DVec2, DVec3, Vec2};
+use glam::{DVec2, DVec3, Vec2, Vec3};
 use rtd_core::{assets, geo};
 use rtd_render::{Light, Lod};
 use serde::Deserialize;
@@ -37,6 +37,8 @@ pub(crate) use union::{PAVING, paving};
 use crate::facades::Detail;
 use crate::kit;
 use crate::palette::Palette;
+use crate::passage::Passage;
+use crate::streets::Streets;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -183,12 +185,13 @@ pub struct Built {
 
 /// Models one landmark as of a day of the year.  `ground` gives the finished
 /// terrain's elevation; the surveyed elevation stands in where `ground` has no
-/// answer.
+/// answer.  Ground floors open for `streets` which lead through.
 pub fn build(
     entry: &Entry,
     palette: &Palette,
     materials: &Materials,
     day: u32,
+    streets: &Streets,
     ground: impl Fn(DVec2) -> Option<f32>,
 ) -> Built {
     let c = catalog();
@@ -206,6 +209,7 @@ pub fn build(
         let trains = entry.id != "union-station";
         return union::build(trains, origin, palette, materials, day, &ground);
     }
+    let way = passage(entry, massing, streets, origin);
     let mut lights = Vec::new();
     let lods = [
         (Detail::Near, 0.42),
@@ -217,6 +221,13 @@ pub fn build(
         let mut stage = Stage::new(entry, massing, palette, materials, detail, &below);
         stage.relief = relief;
         draw(&mut stage);
+        if let Some(p) = way.as_ref().filter(|_| detail != Detail::Far) {
+            p.line(&mut stage.b);
+            p.open(&mut stage.b, 0);
+            if detail == Detail::Near {
+                p.lamps(&mut stage.b, palette);
+            }
+        }
         if detail == Detail::Near {
             lights = std::mem::take(&mut stage.lights);
         }
@@ -233,6 +244,25 @@ pub fn build(
         pieces: vec![lods.into()],
         lights,
     }
+}
+
+fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<Passage> {
+    let outline: Vec<_> = m.site.iter().map(|s| massing::points(&s.ring)).collect();
+    if outline.is_empty() {
+        return None;
+    }
+    let p = Passage::find(streets, outline, origin, 0.0, e.height)?;
+    Some(match e.id.as_str() {
+        // Gates 1 and 2 lie inside, and a sign at the entrance gives the
+        // clearance: 11 feet 10 inches.
+        "civic-center-plaza" => {
+            let west = |x: f32, y: f32| Vec3::new(x, y, 1596.6 - origin.z as f32);
+            p.sized(4.2, 3.7)
+                .widened(west(-24.5, 38.0), west(-15.5, 26.0), 3.4)
+        }
+        "sixteen-chestnut" => p.sized(2.2, 4.3),
+        _ => p,
+    })
 }
 
 fn draw(s: &mut Stage) {
