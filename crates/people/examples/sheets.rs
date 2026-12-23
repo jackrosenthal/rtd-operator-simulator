@@ -59,7 +59,13 @@ struct Shot {
 impl Shot {
     fn new(studio: &Studio) -> Self {
         let mut scene = Scene::new();
-        scene.environment.weather = Weather::overcast();
+        // A bright morning under thin cloud, with the sun behind the camera.
+        scene.environment.unix_time = utc(2026, 5, 12, 15.2);
+        scene.environment.weather = Weather {
+            clouds: 0.45,
+            cirrus: 0.6,
+            ..Weather::clear()
+        };
         let mut floor = MeshData::new();
         floor.cuboid(
             Surface::Sidewalk.into(),
@@ -131,7 +137,9 @@ impl Studio {
         camera.fov_y = fov.to_radians();
         let (w, h) = (self.args.width, self.args.height);
         let capture = Capture::new(self.renderer.gpu(), w, h);
-        for _ in 0..6 {
+        self.renderer.flush_uploads();
+        shot.scene.cut();
+        for _ in 0..8 {
             self.renderer
                 .render(&mut shot.scene, &camera, 0.3, capture.target(), |_| {});
         }

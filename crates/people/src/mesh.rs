@@ -114,15 +114,16 @@ impl Mesh {
         }
     }
 
-    pub fn finish(&self) -> MeshData {
-        self.build(self.groups.iter().map(|g| (g.0, g.1.clone())), true)
+    /// `morph` keeps the blend shapes.
+    pub fn finish(&self, morph: bool) -> MeshData {
+        self.build(self.groups.iter().map(|g| (g.0, g.1.clone())), morph)
     }
 
-    /// At most about `target` triangles.  `morph` keeps the blend shapes.
-    pub fn simplified(&self, target: usize, morph: bool) -> MeshData {
+    /// The same vertices with at most about `target` triangles.
+    pub fn simplified(&self, target: usize) -> Mesh {
         let total = self.triangle_count();
         if total <= target {
-            return self.build(self.groups.iter().map(|g| (g.0, g.1.clone())), morph);
+            return self.clone();
         }
         let ratio = target as f32 / total as f32;
         let positions: Vec<Vec3> = self.vertices.iter().map(|v| v.pos).collect();
@@ -156,7 +157,11 @@ impl Mesh {
             );
             (*material, reduced)
         });
-        self.build(groups, morph)
+        Mesh {
+            vertices: self.vertices.clone(),
+            groups: groups.collect(),
+            morphs: self.morphs.clone(),
+        }
     }
 
     fn build(&self, groups: impl Iterator<Item = (MaterialId, Vec<u32>)>, morph: bool) -> MeshData {

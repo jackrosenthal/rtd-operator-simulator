@@ -37,6 +37,7 @@ mod cloth;
 mod crowd;
 mod data;
 mod face;
+mod fit;
 mod gait;
 mod hair;
 mod head;
@@ -49,6 +50,8 @@ mod plan;
 mod shape;
 mod shoes;
 mod stage;
+mod trim;
+mod wear;
 
 pub use actor::Actor;
 pub use acts::Held;

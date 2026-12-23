@@ -1,12 +1,17 @@
 //! Faces: skin with expressions, eyes, teeth, and lashes.
 
 use glam::{Vec2, Vec3};
+use rand::{RngExt, SeedableRng};
+use rand_pcg::Pcg32;
+use rtd_passengers::{FacialHair, Gender};
 
+use crate::appearance::Appearance;
 use crate::bones::{Bone, Side, Skeleton};
 use crate::cage::Coord;
 use crate::data::{Data, Part};
 use crate::materials::Materials;
 use crate::mesh::{Mesh, Vertex};
+use crate::noise::smoothstep;
 
 /// Blend shapes, in the order of `Figure::morphs`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +55,7 @@ const MORPHS: [&[(&str, f32)]; 8] = [
     &[("eye-left-opened-up", 1.0), ("eye-right-opened-up", 1.0)],
 ];
 
-fn normals(part: &Part, points: &[Vec3], count: usize) -> Vec<Vec3> {
+pub(crate) fn normals(part: &Part, points: &[Vec3], count: usize) -> Vec<Vec3> {
     let mut n = vec![Vec3::ZERO; count];
     for q in &part.quads {
         let v = q.map(|c| part.vertex[c as usize] as usize);
@@ -105,6 +110,7 @@ pub(crate) fn add_part(
     from
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build(
     mesh: &mut Mesh,
     data: &Data,
@@ -112,22 +118,81 @@ pub(crate) fn build(
     points: &[Vec3],
     sk: &Skeleton,
     m: &Materials,
+    a: &Appearance,
     bare: impl Fn(&Coord) -> bool,
 ) {
     assert!(mesh.vertices.is_empty(), "morphs cover the first vertices");
-    let lips = |v: usize| {
-        let k = data.lips[v] as f32 / 255.0;
-        [1.0, 1.0 - 0.25 * k, 1.0 - 0.22 * k].map(|c| (c * 255.0) as u8)
+    let stage = match a.age {
+        0..38 => 0,
+        38..62 => 1,
+        _ => 2,
     };
+    let plain = |_: usize| [255; 3];
+    let part = data.part("head");
     let mut from = add_part(
         mesh,
         data,
-        data.part("head"),
+        part,
         points,
-        m.face,
+        m.face[stage],
         |v| bare(&coords[v]),
-        lips,
+        plain,
     );
+    let normal = normals(part, points, data.vertices);
+    let mut over =
+        |mesh: &mut Mesh, material, lift: f32, tint: [u8; 3], keep: &dyn Fn(Vec3) -> bool| {
+            let start = mesh.vertices.len();
+            let added = add_part(
+                mesh,
+                data,
+                part,
+                points,
+                material,
+                |v| keep(coords[v].base),
+                |_| tint,
+            );
+            for (v, &i) in mesh.vertices[start..].iter_mut().zip(&added) {
+                v.pos += normal[i] * lift;
+            }
+            from.extend(added);
+        };
+    let mut r = Pcg32::seed_from_u64(a.look.seed ^ 0xb409);
+    let full = match a.gender {
+        Gender::Man => r.random_bool(0.85),
+        Gender::Woman => r.random_bool(0.2),
+        Gender::Nonbinary => r.random_bool(0.5),
+    };
+    let on_brow = |b: Vec3| b.x > 0.05 && (0.728..0.768).contains(&b.z) && b.y.abs() < 0.064;
+    over(
+        mesh,
+        m.brows[usize::from(!full)],
+        0.0006,
+        [205; 3],
+        &on_brow,
+    );
+    let on_beard = |b: Vec3| b.z < 0.735 && b.z > 0.605 && b.x > 0.008;
+    let on_lip = |b: Vec3| (0.660..0.692).contains(&b.z) && b.y.abs() < 0.034 && b.x > 0.10;
+    match a.look.facial_hair {
+        FacialHair::None => {}
+        FacialHair::Stubble => over(mesh, m.stubble, 0.0005, [150; 3], &on_beard),
+        FacialHair::Mustache => {
+            for (k, lift) in [0.001, 0.003, 0.005].into_iter().enumerate() {
+                over(mesh, m.beard, lift, [150 + 40 * k as u8; 3], &on_lip);
+            }
+        }
+        FacialHair::Beard => {
+            let long = r.random_range(0.004..0.013);
+            for (k, t) in [0.12, 0.4, 0.7, 1.0].into_iter().enumerate() {
+                over(
+                    mesh,
+                    m.beard,
+                    0.0008 + long * t,
+                    [130 + 34 * k as u8; 3],
+                    &on_beard,
+                );
+            }
+        }
+    }
     let lash = |_: usize| [30, 24, 22];
     from.extend(add_part(
         mesh,
@@ -176,6 +241,7 @@ pub(crate) fn build(
         |_| true,
         |_| [150, 78, 76],
     );
+    let iris = m.eyes[iris(a)];
     for side in Side::BOTH {
         let bone = match side {
             Side::Left => Bone::EyeL,
@@ -189,27 +255,16 @@ pub(crate) fn build(
             .map(|&v| points[v as usize].distance(center))
             .filter(|&r| r < 0.03)
             .fold(0.0, f32::max);
-        eye(mesh, m, bone, center, radius.min(0.0145));
+        eye(mesh, iris, bone, center, radius.min(0.0145));
     }
 }
 
-fn eye(mesh: &mut Mesh, m: &Materials, bone: Bone, center: Vec3, radius: f32) {
-    // Degrees from the axis: pupil, iris, and white.
-    const RINGS: [(f32, [u8; 3]); 10] = [
-        (0.0, [6, 5, 5]),
-        (9.5, [6, 5, 5]),
-        (10.5, [84, 58, 38]),
-        (22.0, [70, 47, 30]),
-        (26.5, [38, 26, 18]),
-        (28.5, [206, 200, 192]),
-        (45.0, [222, 216, 208]),
-        (65.0, [206, 190, 180]),
-        (85.0, [180, 150, 140]),
-        (110.0, [150, 110, 100]),
-    ];
+fn eye(mesh: &mut Mesh, material: rtd_render::MaterialId, bone: Bone, center: Vec3, radius: f32) {
+    // Degrees from the axis; the texture shows the front half.
+    const RINGS: [f32; 9] = [0.0, 9.0, 18.0, 26.5, 33.0, 45.0, 60.0, 78.0, 105.0];
     let sides = 24u32;
     let mut last = None;
-    for (deg, color) in RINGS {
+    for deg in RINGS {
         let (s, c) = deg.to_radians().sin_cos();
         // The cornea bulges.
         let r = radius * (1.0 + 0.045 * (1.0 - (deg / 27.0).min(1.0).powi(2)));
@@ -217,14 +272,27 @@ fn eye(mesh: &mut Mesh, m: &Materials, bone: Bone, center: Vec3, radius: f32) {
         for k in 0..=sides {
             let (y, z) = (k as f32 / sides as f32 * std::f32::consts::TAU).sin_cos();
             let n = Vec3::new(c, s * y, s * z);
-            let uv = Vec2::new(0.5 + s * y * 0.5, 0.5 - s * z * 0.5);
-            mesh.push(Vertex::on(bone, center + n * r, n, uv).tint(color));
+            // Past the rim, hold the edge of the image.
+            let e = if deg > 85.0 { 0.985 } else { s * 0.985 };
+            let uv = Vec2::new(0.5 + e * y * 0.5, 0.5 - e * z * 0.5);
+            mesh.push(Vertex::on(bone, center + n * r, n, uv));
         }
         if let Some(p) = last {
             for k in 0..sides {
-                mesh.quad(m.eye, [p + k, first + k, first + k + 1, p + k + 1]);
+                mesh.quad(material, [p + k, first + k, first + k + 1, p + k + 1]);
             }
         }
         last = Some(first);
     }
+}
+
+/// Index into `Materials::eyes`, by ancestry.
+fn iris(a: &Appearance) -> usize {
+    let mut r = Pcg32::seed_from_u64(a.look.seed ^ 0xe7e5);
+    let light =
+        (a.features[2] - 0.35).clamp(0.0, 0.6) * smoothstep(6.5, 2.5, f32::from(a.look.skin_tone));
+    if !r.random_bool(f64::from(light * 1.1).clamp(0.0, 1.0)) {
+        return usize::from(r.random_bool(f64::from(0.25 + 0.6 * (1.0 - a.features[2]))));
+    }
+    r.random_range(2..6)
 }

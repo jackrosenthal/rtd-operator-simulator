@@ -12,6 +12,7 @@ use crate::bones::{BONES, EXTRA_POINTS};
 #[folder = "../../assets/people"]
 #[include = "*.bin"]
 #[include = "*.png"]
+#[include = "*.jpg"]
 struct Assets;
 
 pub(crate) fn asset(name: &str) -> Result<Vec<u8>> {

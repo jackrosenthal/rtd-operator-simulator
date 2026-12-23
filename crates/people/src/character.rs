@@ -11,12 +11,12 @@ use crate::data::Data;
 use crate::materials::Materials;
 use crate::mesh::Mesh;
 use crate::outfit::{self, Dress};
-use crate::{hair, head, shape, shoes};
+use crate::{hair, head, shape, shoes, wear};
 
 /// Triangles of the nearest, middle, and farthest level of detail, for the
 /// head and the body.
-const HEAD: [usize; 3] = [12_000, 2_400, 340];
-const BODY: [usize; 3] = [13_000, 3_600, 660];
+const HEAD: [usize; 3] = [13_000, 2_400, 340];
+const BODY: [usize; 3] = [12_000, 3_600, 660];
 
 /// A person's meshes and skeleton.  Several people who look alike may share
 /// one; see [`Tailor::pick`].
@@ -87,8 +87,18 @@ impl Tailor {
 
         let mut head = Mesh::default();
         let bare = |c: &Coord| outfit::exposed(&dress, c);
-        head::build(&mut head, &self.data, &self.coords, &points, &sk, m, bare);
-        hair::build(&mut head, &self.data, &self.coords, &points, m, a);
+        head::build(
+            &mut head,
+            &self.data,
+            &self.coords,
+            &points,
+            &sk,
+            m,
+            a,
+            bare,
+        );
+        wear::build(&mut head, &self.data, &self.coords, &points, m, a);
+        let hair = |level| hair::build(&self.data, &self.coords, &points, m, a, level);
 
         let mut body = Mesh::default();
         let glove = |v: usize| {
@@ -107,19 +117,24 @@ impl Tailor {
         outfit::sew(&mut body, &self.cage, &points, &sk, m, a, &dress);
         shoes::build(&mut body, m, &sk, a.shoes, [255; 3]);
 
-        let level = |mesh: &Mesh, target: usize, size: f32, near: bool| Lod {
-            mesh: if near && mesh.triangle_count() <= target {
-                mesh.finish()
-            } else {
-                mesh.simplified(target, near)
-            },
-            screen_size: size,
-        };
         // Shares of the screen's height at 8 m and 25 m, and at the distance
         // where a person covers two pixels.
         let sizes = [[0.075, 0.024, 0.0006], [0.34, 0.11, 0.003]];
-        let lods = [(&head, HEAD, sizes[0]), (&body, BODY, sizes[1])]
-            .map(|(mesh, t, s)| [0, 1, 2].map(|i| level(mesh, t[i], s[i], i == 0)));
+        let head = [0, 1, 2].map(|i| {
+            let hair = hair(i);
+            let skin = HEAD[i].saturating_sub(hair.triangle_count());
+            let mut all = head.simplified(skin.max(HEAD[i] / 2));
+            all.append(&hair);
+            Lod {
+                mesh: all.finish(i == 0),
+                screen_size: sizes[0][i],
+            }
+        });
+        let body = [0, 1, 2].map(|i| Lod {
+            mesh: body.simplified(BODY[i]).finish(false),
+            screen_size: sizes[1][i],
+        });
+        let lods = [head, body];
         let triangles =
             std::array::from_fn(|i| lods.iter().map(|l| l[i].mesh.indices.len() / 3).sum());
         let [head, body] = lods.map(|l| self.uploader.upload_lods(&l));

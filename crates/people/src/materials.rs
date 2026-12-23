@@ -2,7 +2,9 @@
 //! people who differ only in color share meshes.
 
 use anyhow::Result;
-use rtd_render::{Material, MaterialId, Shading, Uploader};
+use rayon::prelude::*;
+use rtd_render::{Image, Material, MaterialId, Shading, TextureId, Uploader};
+use rustc_hash::FxHashMap;
 
 /// Indices into `Figure::colors`, plus one.
 pub(crate) mod slot {
@@ -44,56 +46,185 @@ impl Fabric {
         Fabric::Reflective,
     ];
 
-    fn material(self, slot: u8) -> Material {
-        let (sheen, rough) = match self {
-            Fabric::Jersey => (0.25, 0.85),
-            Fabric::Denim => (0.15, 0.82),
-            Fabric::Knit => (0.5, 0.95),
-            Fabric::Nylon => (0.05, 0.42),
-            Fabric::Fleece => (0.8, 1.0),
-            Fabric::Wool => (0.45, 0.95),
-            Fabric::Leather => {
-                return Material::slot(Shading::Standard, slot, 0.42);
-            }
-            Fabric::Reflective => {
-                return Material {
-                    retroreflection: 0.9,
-                    ..Material::slot(Shading::Standard, slot, 0.35)
-                };
-            }
+    /// Images in assets/people, and roughness and sheen.
+    fn weave(self) -> (&'static str, f32, f32) {
+        match self {
+            Fabric::Jersey => ("jersey", 0.85, 0.25),
+            Fabric::Denim => ("denim", 0.82, 0.15),
+            Fabric::Knit => ("knit", 0.95, 0.5),
+            Fabric::Nylon => ("nylon", 0.45, 0.05),
+            Fabric::Fleece => ("fleece", 1.0, 0.8),
+            Fabric::Wool => ("wool", 0.95, 0.45),
+            Fabric::Leather => ("leather", 0.45, 0.0),
+            Fabric::Reflective => ("nylon", 0.35, 0.0),
+        }
+    }
+
+    fn material(self, slot: u8, images: &Images) -> Material {
+        let (weave, rough, sheen) = self.weave();
+        let shading = match self {
+            Fabric::Leather | Fabric::Reflective => Shading::Standard,
+            _ => Shading::Cloth { sheen },
         };
-        Material::slot(Shading::Cloth { sheen }, slot, rough)
+        Material {
+            color: [1.0 / WEAVE; 3],
+            color_map: Some(images[&*format!("cloth-{weave}.jpg")]),
+            normal_map: Some(images[&*format!("cloth-{weave}-normal.jpg")]),
+            retroreflection: if self == Fabric::Reflective { 0.9 } else { 0.0 },
+            ..Material::slot(shading, slot, rough)
+        }
+    }
+}
+
+/// Mean linear value of the cloth images.
+const WEAVE: f32 = 0.78;
+/// Linear value of the cheeks in the face images.
+const SKIN: f32 = 0.88;
+
+type Images = FxHashMap<String, TextureId>;
+
+fn decode(name: &str) -> Result<image::DynamicImage> {
+    Ok(image::load_from_memory(&crate::data::asset(name)?)?)
+}
+
+/// Uploads every image that needs no taking apart.
+fn images(up: &Uploader) -> Result<Images> {
+    let mut names: Vec<String> = Fabric::ALL
+        .iter()
+        .flat_map(|f| {
+            let weave = f.weave().0;
+            [
+                format!("cloth-{weave}.jpg"),
+                format!("cloth-{weave}-normal.jpg"),
+            ]
+        })
+        .chain(
+            FACES
+                .iter()
+                .flat_map(|f| [format!("{f}.jpg"), format!("{f}-normal.jpg")]),
+        )
+        .chain([String::from("face-orm.jpg")])
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+        .into_par_iter()
+        .map(|name| {
+            let id = up.create_image(rgba(decode(&name)?.to_rgba8()));
+            Ok((name, id))
+        })
+        .collect()
+}
+
+const FACES: [&str; 3] = ["face-young", "face-mature", "face-old"];
+
+fn rgba(i: image::RgbaImage) -> Image {
+    Image {
+        width: i.width(),
+        height: i.height(),
+        rgba: i.into_raw(),
+    }
+}
+
+/// White, cut out by `cover`.
+fn cutout(width: u32, cover: impl Iterator<Item = u8>) -> Image {
+    let rgba: Vec<u8> = cover.flat_map(|a| [255, 255, 255, a]).collect();
+    Image {
+        width,
+        height: rgba.len() as u32 / 4 / width,
+        rgba,
     }
 }
 
 pub(crate) struct Materials {
     /// `[slot - 1][fabric]`
     cloth: Vec<[MaterialId; Fabric::ALL.len()]>,
-    pub face: MaterialId,
+    /// Young, mature, and old.
+    pub face: [MaterialId; 3],
+    /// Full, and shaped.
+    pub brows: [MaterialId; 2],
+    pub beard: MaterialId,
+    pub stubble: MaterialId,
     pub skin: MaterialId,
-    pub eye: MaterialId,
+    /// Brown, dark, hazel, green, blue, and gray.
+    pub eyes: Vec<MaterialId>,
     pub mouth: MaterialId,
     pub hair: MaterialId,
+    /// Cards of long strands, whose image holds four strips; see `hair`.
+    pub strands: MaterialId,
+    /// Layers of short hair, from the scalp out.
+    pub shells: [MaterialId; 4],
     pub rubber: MaterialId,
     pub metal: MaterialId,
     pub plastic: MaterialId,
     pub glass: MaterialId,
+    /// Sunglasses.
+    pub shade: MaterialId,
+    /// Masks, labels, and cards.
+    pub paper: MaterialId,
 }
 
 impl Materials {
     pub fn new(up: &Uploader) -> Result<Self> {
         let add = |m: Material| up.add_material(&m);
+        let images = images(up)?;
+        let hair = |map: Image| Material {
+            color_map: Some(up.create_image(map)),
+            alpha_test: true,
+            double_sided: true,
+            ..Material::slot(Shading::Hair, slot::HAIR, 0.45)
+        };
+        let marks = decode("face-hair.png")?.to_rgba8();
+        let mark = |k: usize| {
+            add(Material {
+                double_sided: false,
+                ..hair(cutout(marks.width(), marks.pixels().map(|p| p.0[k])))
+            })
+        };
+        let short = decode("hair-short.png")?.to_luma8();
+        let shell = |level: f32| {
+            let cover = short.pixels().map(|p| {
+                let h = f32::from(p.0[0]) / 255.0;
+                ((h - level) * 6.0 + 0.5).clamp(0.0, 1.0) * 255.0
+            });
+            add(Material {
+                double_sided: false,
+                ..hair(cutout(short.width(), cover.map(|c| c as u8)))
+            })
+        };
+        let irises = decode("eyes.jpg")?.to_rgba8();
+        let size = irises.height();
+        let eyes = (0..irises.width() / size)
+            .map(|k| {
+                let one = image::imageops::crop_imm(&irises, k * size, 0, size, size);
+                add(Material {
+                    tint_slot: None,
+                    weathered: false,
+                    roughness: 0.06,
+                    ..Material::image(up.create_image(rgba(one.to_image())))
+                })
+            })
+            .collect();
         Ok(Self {
+            eyes,
+            brows: [mark(0), mark(1)],
+            beard: mark(2),
+            stubble: mark(3),
+            strands: add(hair(rgba(decode("hair.png")?.to_rgba8()))),
+            shells: [0.12, 0.35, 0.55, 0.72].map(shell),
             cloth: (1..=7)
-                .map(|slot| Fabric::ALL.map(|f| add(f.material(slot))))
+                .map(|slot| Fabric::ALL.map(|f| add(f.material(slot, &images))))
                 .collect(),
-            face: add(Material::slot(Shading::Skin, slot::SKIN, 0.5)),
-            skin: add(Material::slot(Shading::Skin, slot::SKIN, 0.55)),
-            eye: add(Material {
-                tint_slot: None,
-                weathered: false,
-                ..Material::plain([1.0; 3], 0.08)
+            face: FACES.map(|f| {
+                add(Material {
+                    color: [1.0 / SKIN; 3],
+                    color_map: Some(images[&*format!("{f}.jpg")]),
+                    normal_map: Some(images[&*format!("{f}-normal.jpg")]),
+                    orm_map: Some(images["face-orm.jpg"]),
+                    ..Material::slot(Shading::Skin, slot::SKIN, 1.0)
+                })
             }),
+            skin: add(Material::slot(Shading::Skin, slot::SKIN, 0.55)),
             mouth: add(Material {
                 tint_slot: None,
                 weathered: false,
@@ -112,7 +243,13 @@ impl Materials {
                 tint_slot: None,
                 ..Material::plain([1.0; 3], 0.45)
             }),
-            glass: add(Material::glass([0.9; 3], 0.12)),
+            glass: add(Material::glass([0.9; 3], 0.06)),
+            shade: add(Material::glass([0.05; 3], 0.86)),
+            paper: add(Material {
+                tint_slot: None,
+                double_sided: true,
+                ..Material::plain([1.0; 3], 0.9)
+            }),
         })
     }
 
