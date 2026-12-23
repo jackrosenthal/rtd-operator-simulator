@@ -2,14 +2,16 @@
 
 use std::collections::HashMap;
 
-use glam::{DVec3, Quat};
+use glam::{Affine3A, DVec3, Quat};
 use rtd_render::{
-    Image, LightId, Material, MaterialId, Model, ModelId, Scene, SecondaryView, Shading, TextureId,
-    Transform, Uploader, ViewId, mirror_camera,
+    Image, LightId, Lod, Material, MaterialId, Model, ModelId, Scene, SecondaryView, Shading,
+    TextureId, Transform, Uploader, ViewId, mirror_camera,
 };
 
 use crate::animate::Pose;
+use crate::livery::{Identity, Marking, Scheme};
 use crate::model::VehicleModel;
+use crate::palette;
 
 /// Luminance of a white pixel, in nits.
 const LCD: f32 = 260.0;
@@ -22,6 +24,15 @@ const MIRROR_RANGE: f32 = 180.0;
 pub struct Uploaded {
     pub model: Model,
     pub materials: Vec<MaterialId>,
+    livery: Option<Livery>,
+}
+
+/// GPU copies of a scheme.
+struct Livery {
+    scheme: Scheme,
+    paint: MaterialId,
+    /// Model nodes that show numbers and plates.
+    marks: Vec<usize>,
 }
 
 impl Uploaded {
@@ -30,6 +41,57 @@ impl Uploaded {
         Self {
             model: model.upload(up, &materials),
             materials,
+            livery: None,
+        }
+    }
+
+    /// The same vehicle type in `scheme`, sharing every mesh of the type.
+    /// `width` is the livery image's, in pixels, e.g., 4096 for the player's
+    /// vehicle, and 1024 for traffic.
+    pub fn dress(&self, model: &VehicleModel, up: &Uploader, scheme: Scheme, width: u32) -> Self {
+        let mut out = self.model.clone();
+        let Some(image) = scheme.image(model, width) else {
+            return Self {
+                model: out,
+                materials: self.materials.clone(),
+                livery: None,
+            };
+        };
+        let image = up.create_image(image);
+        let paint = up.add_material(&Material {
+            color_map: Some(image),
+            ..palette::coat()
+        });
+        let film = up.add_material(&Material {
+            color_map: Some(image),
+            alpha_test: true,
+            ..Material::plain([1.0; 3], 0.4)
+        });
+        let mut add = |name: &str, parts: Vec<Marking>, material: MaterialId, size: f32| {
+            let mut nodes = Vec::new();
+            for mut p in parts {
+                for s in &mut p.mesh.sections {
+                    s.material = material;
+                }
+                let mesh = up.upload_lods(&[Lod {
+                    mesh: p.mesh,
+                    screen_size: size,
+                }]);
+                let name = format!("{name}.{}", nodes.len());
+                nodes.push(out.node(name, Some(p.node), Affine3A::IDENTITY, Some(mesh)));
+            }
+            nodes
+        };
+        add("film", scheme.film(model), film, 0.02);
+        let marks = add("mark", scheme.markings(model), paint, 0.15);
+        Self {
+            model: out,
+            materials: self.materials.clone(),
+            livery: Some(Livery {
+                scheme,
+                paint,
+                marks,
+            }),
         }
     }
 }
@@ -47,6 +109,7 @@ pub struct Placed {
 impl Placed {
     /// `first_view` numbers the mirrors' views, one for each of
     /// `VehicleModel::mirrors`.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         model: &VehicleModel,
         uploaded: &Uploaded,
@@ -54,6 +117,7 @@ impl Placed {
         scene: &mut Scene,
         transform: Transform,
         first_view: u32,
+        who: &Identity,
     ) -> Self {
         let id = scene.add_model(&uploaded.model, transform);
         let cover = |scene: &mut Scene, node: usize, m: &Material| {
@@ -61,6 +125,22 @@ impl Placed {
                 scene.instance_mut(i).material = Some(up.add_material(m));
             }
         };
+        if let Some(l) = &uploaded.livery {
+            for &node in &model.painted {
+                if let Some(i) = scene.node_instance(id, node) {
+                    scene.instance_mut(i).material = Some(l.paint);
+                }
+            }
+            if l.scheme.has_marks() {
+                let ink = Material {
+                    shading: Shading::Decal { wear: 0.0 },
+                    ..Material::image(up.create_image(l.scheme.marks(who)))
+                };
+                for &node in &l.marks {
+                    cover(scene, node, &ink);
+                }
+            }
+        }
         let mut displays = HashMap::new();
         for s in &model.screens {
             let [width, height] = s.pixels.map(|p| if s.led { p * LED_PIXELS } else { p });

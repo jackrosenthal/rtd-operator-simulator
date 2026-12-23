@@ -10,9 +10,11 @@ anyhow.workspace = true
 glam.workspace = true
 i_overlay = "9.4"
 i_triangle = "0.53"
+resvg = { version = "0.51.0", default-features = false }
 rtd-core.workspace = true
 rtd-passengers.workspace = true
 rtd-render.workspace = true
+rust-embed.workspace = true
 serde.workspace = true
 tiny-skia.workspace = true
 

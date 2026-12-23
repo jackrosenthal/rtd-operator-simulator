@@ -6,8 +6,9 @@ use glam::{Affine3A, Quat, Vec2, Vec3};
 
 use crate::build::{Builder, fillet, rim};
 use crate::palette::Mat;
-use crate::patch::{Flat, Patch};
+use crate::patch::{Charted, Flat, Patch};
 use crate::region::{Region, arc};
+use crate::skin::Chart;
 
 pub const BLACK: u32 = 0x1a1b1d;
 pub const RUBBER: u32 = 0x161617;
@@ -768,8 +769,14 @@ pub struct Leaf {
 
 impl Leaf {
     /// `flip` mirrors the leaf, so that x runs toward the front of the bus.
-    pub fn build(&self, b: &mut Builder, flip: f32) {
-        let f = Flat::new(Vec3::ZERO, v3(1.0, 0.0, 0.0), Vec3::Z);
+    /// `at` is the body side, and the layout position of the leaf's origin.
+    pub fn build(&self, b: &mut Builder, flip: f32, at: (Chart, Vec2)) {
+        let f = Charted {
+            patch: Flat::new(Vec3::ZERO, v3(1.0, 0.0, 0.0), Vec3::Z),
+            chart: at.0,
+            origin: at.1,
+            along: if at.0 == Chart::Right { -1.0 } else { 1.0 },
+        };
         let (w, h, bd) = (self.width, self.height, self.border);
         let xs = |a: f32, c: f32| {
             if flip < 0.0 { (-c, -a) } else { (a, c) }

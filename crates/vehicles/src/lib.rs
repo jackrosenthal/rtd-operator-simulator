@@ -11,6 +11,7 @@ pub mod bus;
 pub mod cab;
 pub mod canvas;
 pub mod interior;
+pub mod livery;
 pub mod model;
 pub mod palette;
 pub mod parts;
@@ -22,8 +23,9 @@ pub mod skin;
 pub use animate::{
     Animator, Drive, Input, Key, Path, Pose, Signals, control_position, operate, pick,
 };
+pub use livery::{Identity, Scheme};
 pub use model::{
     Beam, Control, ControlKind, Level, Mirror, Motion, Node, Screen, VehicleModel, WiperSpec,
 };
 pub use placed::{Placed, Uploaded};
-pub use skin::{Area, Chart};
+pub use skin::{Area, Chart, Sheet};

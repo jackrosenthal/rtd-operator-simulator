@@ -9,6 +9,7 @@ use rtd_render::{MaterialId, MeshData, facing};
 use crate::palette::{Mat, texture_scale};
 use crate::patch::{Flat, Patch};
 use crate::region::{Contour, Region, area};
+use crate::skin::Sheet;
 
 /// Rounded border that drops from a sheet's edge.
 #[derive(Clone, Copy, Debug, Default)]
@@ -32,6 +33,10 @@ pub struct Builder {
     pub sky: u8,
     /// 1 for the cab view; lower values use fewer segments.
     pub detail: f32,
+    /// Livery image that painted sheets on a charted patch take UVs from.
+    pub sheet: Option<Sheet>,
+    /// Distance from the front bumper to the front of the section.
+    pub offset: f32,
     xf: Affine3A,
 }
 
@@ -43,6 +48,8 @@ impl Builder {
             color: [255; 4],
             sky: 255,
             detail,
+            sheet: None,
+            offset: 0.0,
             xf: Affine3A::IDENTITY,
         }
     }
@@ -77,10 +84,26 @@ impl Builder {
         let p = self.xf.transform_point3(p);
         let m = Mat3::from(self.xf.matrix3);
         let n = (m.inverse().transpose() * n).normalize_or(Vec3::Z);
-        let i = self.mesh.vertex(p, n, uv * texture_scale(self.mat));
+        let uv = if self.mat == Mat::Paint {
+            Sheet::BASE
+        } else {
+            uv * texture_scale(self.mat)
+        };
+        let i = self.mesh.vertex(p, n, uv);
         self.mesh.colors[i as usize] = self.color;
         self.mesh.occlusion[i as usize] = self.sky;
         i
+    }
+
+    /// Moves a painted vertex to layout point `p` of the livery image.
+    fn chart(&mut self, vertex: u32, patch: &dyn Patch, p: Vec2) {
+        if self.mat != Mat::Paint {
+            return;
+        }
+        if let (Some(sheet), Some((chart, q))) = (&self.sheet, patch.chart(p)) {
+            let along = Vec2::new(chart.along(self.offset), 0.0);
+            self.mesh.uvs[vertex as usize] = sheet.uv(chart, q + along);
+        }
     }
 
     pub fn faces(&mut self, indices: &[u32]) {
@@ -154,7 +177,8 @@ impl Builder {
         let base = self.mesh.positions.len() as u32;
         for &p in &points {
             let n = patch.normal(p);
-            self.vertex(patch.at(p) + n * lift, n * sign, p);
+            let i = self.vertex(patch.at(p) + n * lift, n * sign, p);
+            self.chart(i, patch, p);
         }
         let flip = patch.right_handed() == back;
         let idx: Vec<u32> = indices
@@ -284,7 +308,8 @@ impl Builder {
                 let up = patch.normal(p);
                 let away = (patch.at(p + out * 1e-3) - patch.at(p)).normalize_or(up);
                 let normal = away * dir.x + up * dir.y;
-                self.vertex(patch.at(p) + up * q.y, normal, Vec2::new(along, across));
+                let i = self.vertex(patch.at(p) + up * q.y, normal, Vec2::new(along, across));
+                self.chart(i, patch, p);
             }
         }
         let m = profile.len() as u32;

@@ -10,7 +10,7 @@ use crate::canvas::{Atlas, image_of};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u32)]
 pub enum Mat {
-    /// Clearcoated body paint.
+    /// Clearcoated body paint, colored by the livery image; use a white tint.
     Paint,
     /// Smooth molded plastic, powder coat, and laminate.
     Satin,
@@ -49,6 +49,8 @@ pub enum Mat {
     LampBlue,
     /// Ceiling light diffuser.
     LampCeiling,
+    /// Clearcoated paint in the tint's color, whatever the livery.
+    Gloss,
     /// Replaced per instance by a display, mirror, or paint.
     Slot,
 }
@@ -65,6 +67,7 @@ pub const IMAGE_PANEL: usize = 2;
 pub const IMAGE_DASH: usize = 3;
 pub const IMAGE_DASH_GLOW: usize = 4;
 pub const IMAGE_SIGNS: usize = 5;
+pub const IMAGE_LIVERY: usize = 6;
 
 /// A material whose maps are indices into the model's images.
 #[derive(Clone, Debug)]
@@ -97,6 +100,15 @@ fn lamp(color: [f32; 3]) -> Material {
     }
 }
 
+/// Clearcoated body paint.
+pub fn coat() -> Material {
+    Material {
+        shading: Shading::CarPaint { flake: 0.0 },
+        grime: 0.18,
+        ..plain(0.42, 0.0)
+    }
+}
+
 pub fn entries() -> Vec<Entry> {
     use Mat::*;
     let all = [
@@ -124,6 +136,7 @@ pub fn entries() -> Vec<Entry> {
         LampGreen,
         LampBlue,
         LampCeiling,
+        Gloss,
         Slot,
     ];
     all.iter()
@@ -140,11 +153,11 @@ pub fn entries() -> Vec<Entry> {
                 ..m
             };
             e.material = match m {
-                Paint => Material {
-                    shading: Shading::CarPaint { flake: 0.0 },
-                    grime: 0.18,
-                    ..plain(0.42, 0.0)
-                },
+                Paint => {
+                    e.color_map = Some(IMAGE_LIVERY);
+                    coat()
+                }
+                Gloss => coat(),
                 Satin => plain(0.42, 0.0),
                 Matte => plain(0.78, 0.0),
                 Rubber => Material {
@@ -417,5 +430,11 @@ pub fn images(cab: Option<&crate::cab::Artwork>) -> Vec<Image> {
         dash,
         glow,
         crate::interior::sign_image(),
+        // Plain white, until a livery covers the paint.
+        Image {
+            width: 4,
+            height: 4,
+            rgba: [0xf4, 0xf4, 0xf0, 0xff].repeat(16),
+        },
     ]
 }

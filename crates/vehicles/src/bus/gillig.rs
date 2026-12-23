@@ -13,7 +13,7 @@ use crate::palette::Mat;
 use crate::parts::*;
 use crate::patch::{Curve, End, Flat, Patch, Shell};
 use crate::region::{Region, rounded_rect};
-use crate::skin::{SideLayout, Skin, drip_rail, underbody};
+use crate::skin::{Sheet, SideLayout, Skin, drip_rail, underbody};
 
 pub fn shell(length: f32) -> Shell {
     Shell {
@@ -26,6 +26,7 @@ pub fn shell(length: f32) -> Shell {
             bow: 0.045,
             corner: 0.23,
             reach: 0.37,
+            depth: None,
             brow: 0.10,
         },
         rear: End {
@@ -33,6 +34,7 @@ pub fn shell(length: f32) -> Shell {
             bow: 0.02,
             corner: 0.16,
             reach: 0.33,
+            depth: None,
             brow: 0.08,
         },
         edge: Vec2::new(0.10, 0.12),
@@ -215,7 +217,6 @@ fn plan(spec: &VehicleSpec) -> Plan {
             ],
             rear_bottom: 0.60,
             open: [false; 2],
-            paint: 0xf4f4f0,
             roof_cuts: vec![],
         },
         short,
@@ -237,14 +238,17 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     let mut m = VehicleModel {
         id: spec.id.clone(),
         length: spec.length,
+        sheet: Some(Sheet::new(spec.length, &p.skin.shell, &p.skin.shell)),
         ..Default::default()
     };
     let body = m.node("body", None, Affine3A::IDENTITY);
-    let paint = m.node("paint", Some(body), Affine3A::IDENTITY);
-    let trim = m.node("trim", Some(body), Affine3A::IDENTITY);
+    p.skin.declare(&mut m, body);
+    let shell_node = m.node("shell", Some(body), Affine3A::IDENTITY);
     for &level in detail.levels() {
-        m.mesh(paint, level, |b| p.skin.paint(b));
-        m.mesh(trim, level, |b| exterior(b, spec, &p));
+        m.mesh(shell_node, level, |b| {
+            p.skin.paint(b);
+            exterior(b, spec, &p);
+        });
     }
     super::gillig_cabin::build(&mut m, spec, &p, detail);
     super::gillig_cab::build(&mut m, detail);
@@ -257,7 +261,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
             width: 0.0,
             height: 2.05,
             frame: if i == 0 {
-                (Mat::Paint, 0xf0f0ea)
+                (Mat::Paint, 0xffffff)
             } else {
                 (Mat::Satin, 0x232426)
             },
@@ -362,7 +366,7 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
             (&right, l - 0.72, 0.62, 0.24, 0.14),
             (&left, 1.02, 1.02, 0.18, 0.14),
         ] {
-            b.set(Mat::Paint, p_color(p.right));
+            b.set(Mat::Paint, 0xffffff);
             b.sheet(
                 p,
                 &Region::rounded(v2(s, z), v2(s + w, z + h), 0.012, 2),
@@ -415,10 +419,6 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     underbody(b, 1.25, [0.34, l - 0.36], [0.24, 0.34], &wells);
     axles(b, &spec.axles);
     roof(b, shell, spec, p.short);
-}
-
-fn p_color(_right: bool) -> u32 {
-    0xf4f4f0
 }
 
 fn round(b: &mut Builder, p: &dyn Patch, at: Vec2, r: f32) {
@@ -492,7 +492,7 @@ fn rear(b: &mut Builder, shell: &Shell) {
         grille(b, &p, &r, 0.026, mesh);
     }
     // White pods that hold the tail lamps.
-    b.set(Mat::Paint, 0xf4f4f0);
+    b.set(Mat::Paint, 0xffffff);
     for y in [-1.0, 1.0] {
         let r = Region::rounded(
             v2(y * 1.17 - 0.12, 0.66),
@@ -510,7 +510,7 @@ fn rear(b: &mut Builder, shell: &Shell) {
     let outer = Region::rounded(v2(-0.93, 0.68), v2(0.93, 1.19), 0.03, 3);
     let inner = Region::rect(v2(-0.885, 0.72), v2(0.885, 1.15));
     b.sheet(&p, &outer.minus(&inner), 0.014, rim(0.003, 0.014));
-    b.set(Mat::Satin, 0xe9e9e4);
+    b.set(Mat::Paint, 0xffffff);
     b.sheet(&p, &inner, 0.004, rim(0.0, 0.0));
     // Route sign housing.
     b.set(Mat::Satin, BLACK);
@@ -526,20 +526,6 @@ fn rear(b: &mut Builder, shell: &Shell) {
             rim(0.004, 0.014),
         );
     }
-    b.set(Mat::Satin, 0xf2b41c);
-    // "Yield to bus" plate: the livery track supplies the lettering.
-    b.sheet(
-        &p,
-        &Region::points(&[
-            (0.86, 2.06),
-            (0.94, 1.96),
-            (1.02, 2.06),
-            (1.02, 2.52),
-            (0.86, 2.52),
-        ]),
-        0.003,
-        rim(0.001, 0.003),
-    );
 }
 
 fn roof(b: &mut Builder, shell: &Shell, spec: &VehicleSpec, short: bool) {

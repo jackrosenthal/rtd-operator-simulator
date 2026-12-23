@@ -8,7 +8,7 @@ use glam::{DVec3, Quat, Vec3};
 use rtd_core::vehicle::{Blinker, Controls, VehicleSpec, VehicleState};
 use rtd_render::*;
 use rtd_vehicles::bus::{self, Detail};
-use rtd_vehicles::{Animator, Level, Placed, Signals, Uploaded, VehicleModel};
+use rtd_vehicles::{Animator, Identity, Level, Placed, Scheme, Signals, Uploaded, VehicleModel};
 
 #[derive(Parser)]
 struct Args {
@@ -29,6 +29,12 @@ struct Args {
     /// Prints triangle counts, and renders no images.
     #[arg(long)]
     count: bool,
+    /// Fleet number, which selects the livery.
+    #[arg(long)]
+    number: Option<u32>,
+    /// Garage letter of a contractor's bus.
+    #[arg(long, default_value = "")]
+    garage: String,
     #[arg(long, default_value_t = 960)]
     width: u32,
     #[arg(long, default_value_t = 540)]
@@ -130,9 +136,16 @@ fn main() -> Result<()> {
         let mut scene = Scene::new();
         scene.environment.unix_time = utc(2025, 6, 21, if args.night { 4.6 } else { 16.5 });
         studio(&mut scene, &up, spec.length);
-        let uploaded = Uploaded::new(&model, &up);
+        let who = Identity {
+            number: args.number.unwrap_or(Identity::first(spec).number),
+            garage: args.garage.clone(),
+        };
+        let mut uploaded = Uploaded::new(&model, &up);
+        if let Some(scheme) = Scheme::of(&spec.id, &who) {
+            uploaded = uploaded.dress(&model, &up, scheme, 4096);
+        }
         let home = Transform::new(DVec3::ZERO, Quat::IDENTITY);
-        let placed = Placed::new(&model, &uploaded, &up, &mut scene, home, 0);
+        let placed = Placed::new(&model, &uploaded, &up, &mut scene, home, 0, &who);
         let open = if args.open { 1.0 } else { 0.0 };
         let state = VehicleState {
             doors: vec![open; spec.doors.len()],

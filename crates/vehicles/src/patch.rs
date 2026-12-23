@@ -4,6 +4,8 @@ use std::f32::consts::FRAC_PI_2;
 
 use glam::{Affine3A, Mat3, Vec2, Vec3};
 
+use crate::skin::Chart;
+
 /// Maps layout coordinates in meters to a surface.
 pub trait Patch {
     /// The point `d` meters above the surface.
@@ -24,6 +26,43 @@ pub trait Patch {
     /// Whether the layout's x axis, y axis, and the normal are right-handed.
     fn right_handed(&self) -> bool {
         true
+    }
+
+    /// Where `p` lies in the body's layout, for livery art.
+    fn chart(&self, _p: Vec2) -> Option<(Chart, Vec2)> {
+        None
+    }
+}
+
+/// Part that continues the livery of a body side, e.g., a door leaf.
+pub struct Charted<P> {
+    pub patch: P,
+    pub chart: Chart,
+    /// Layout position of the patch's origin.
+    pub origin: Vec2,
+    /// 1 or -1: the way that layout x runs along the patch's x.
+    pub along: f32,
+}
+
+impl<P: Patch> Patch for Charted<P> {
+    fn at(&self, p: Vec2) -> Vec3 {
+        self.patch.at(p)
+    }
+
+    fn normal(&self, p: Vec2) -> Vec3 {
+        self.patch.normal(p)
+    }
+
+    fn knots(&self, min: Vec2, max: Vec2) -> [Vec<f32>; 2] {
+        self.patch.knots(min, max)
+    }
+
+    fn right_handed(&self) -> bool {
+        self.patch.right_handed()
+    }
+
+    fn chart(&self, p: Vec2) -> Option<(Chart, Vec2)> {
+        Some((self.chart, self.origin + p * Vec2::new(self.along, 1.0)))
     }
 }
 
@@ -128,6 +167,10 @@ pub struct End {
     /// Distance from the bumper line at which the straight side begins.
     /// Must exceed the inset plus the bow.
     pub reach: f32,
+    /// Depth of each corner on an end that leans too far for one `reach`; the
+    /// straight side then begins this far behind the edge of the face.  Set
+    /// `reach` to the least of these distances.
+    pub depth: Option<f32>,
     /// Horizontal radius of the edge between the end and the roof.
     pub brow: f32,
 }
@@ -154,9 +197,27 @@ pub struct Shell {
     pub crown: f32,
 }
 
+impl End {
+    /// Where the straight side begins at height `z`.
+    fn side_from(&self, z: f32) -> f32 {
+        match self.depth {
+            Some(d) => self.inset.at(z) + self.bow + d,
+            None => self.reach,
+        }
+    }
+
+    /// Farthest that the corner reaches, over all heights.
+    fn far(&self) -> f32 {
+        let zs = self.inset.0.iter().map(|p| p.0);
+        zs.map(|z| self.side_from(z)).fold(self.reach, f32::max)
+    }
+}
+
 /// Arc length given to a corner, regardless of height.
 fn corner_length(e: &End) -> f32 {
-    let depth = (e.reach - e.inset.at(1.0) - e.bow).max(0.05);
+    let depth = e
+        .depth
+        .unwrap_or_else(|| (e.reach - e.inset.at(1.0) - e.bow).max(0.05));
     let (a, b) = (depth, e.corner);
     // Ramanujan's ellipse perimeter, over four.
     FRAC_PI_2 * 0.5 * (3.0 * (a + b) - ((3.0 * a + b) * (a + 3.0 * b)).sqrt())
@@ -201,13 +262,15 @@ impl Shell {
         };
         let lean = z.min(self.eave());
         let half = self.half_width - self.side.at(lean) - self.edge.y * inward;
-        if x > self.front.reach && x < self.length - self.rear.reach {
+        let ends = [&self.front, &self.rear].map(|e| e.side_from(lean));
+        if x > ends[0] && x < self.length - ends[1] {
             return Vec3::new(-x, -half, z);
         }
-        let (e, u) = if x <= self.front.reach {
-            (&self.front, x - self.front())
+        let front = x <= ends[0];
+        let (e, u, reach) = if front {
+            (&self.front, x - self.front(), ends[0])
         } else {
-            (&self.rear, self.back() - x)
+            (&self.rear, self.back() - x, ends[1])
         };
         let inset = e.inset.at(lean) + e.brow * inward;
         // The face shrinks with the sides, and the corner keeps its width.
@@ -217,21 +280,17 @@ impl Shell {
             let k = u / nominal;
             (inset + e.bow * k * k, face * k)
         } else {
-            let k = ((u - nominal) / corner_length(e)).min(1.0);
+            let k = ((u - nominal) / (corner_length(e) + reach - e.reach)).min(1.0);
             let start = Vec2::new(inset + e.bow, face);
             let slope = 2.0 * e.bow / face;
-            let bend = Vec2::new((start.x + slope * e.corner).min(e.reach), half);
-            let end = Vec2::new(e.reach, half);
+            let bend = Vec2::new((start.x + slope * e.corner).min(reach), half);
+            let end = Vec2::new(reach, half);
             // Quarter ellipse as a rational quadratic, evenly spaced by angle.
             let (s, c) = (k * FRAC_PI_2).sin_cos();
             let p = bend + (start - bend) * (1.0 - s) + (end - bend) * (1.0 - c);
             (p.x, p.y)
         };
-        let x = if x <= self.front.reach {
-            -depth
-        } else {
-            depth - self.length
-        };
+        let x = if front { -depth } else { depth - self.length };
         Vec3::new(x, -y, z)
     }
 
@@ -292,7 +351,9 @@ impl Shell {
     fn knots_x(&self, min: f32, max: f32, out: &mut Vec<f32>) {
         for (e, front) in [(&self.front, true), (&self.rear, false)] {
             let len = corner_length(e);
-            let corner = (0..=10).map(|i| e.reach - len * i as f32 / 10.0);
+            let span = len + e.far() - e.reach;
+            let steps = if e.depth.is_some() { 16 } else { 10 };
+            let corner = (0..=steps).map(|i| e.far() - span * i as f32 / steps as f32);
             let n = if e.bow > 0.004 { 6 } else { 1 };
             let face = self.face(e);
             let start = e.reach - len;
@@ -366,6 +427,15 @@ impl Patch for Side<'_> {
     fn right_handed(&self) -> bool {
         !self.right
     }
+
+    fn chart(&self, p: Vec2) -> Option<(Chart, Vec2)> {
+        let chart = if self.right {
+            Chart::Right
+        } else {
+            Chart::Left
+        };
+        Some((chart, p))
+    }
 }
 
 /// Front or rear of a [`Shell`].  x runs left from the center line, in the
@@ -433,6 +503,15 @@ impl Patch for Face<'_> {
     fn right_handed(&self) -> bool {
         self.front
     }
+
+    fn chart(&self, p: Vec2) -> Option<(Chart, Vec2)> {
+        let chart = if self.front {
+            Chart::Front
+        } else {
+            Chart::Rear
+        };
+        Some((chart, p))
+    }
 }
 
 /// Roof inside the edge, in body x and y.
@@ -461,5 +540,9 @@ impl Patch for Roof<'_> {
                 .filter(|&y| y > min.y && y < max.y)
                 .collect(),
         ]
+    }
+
+    fn chart(&self, p: Vec2) -> Option<(Chart, Vec2)> {
+        Some((Chart::Roof, Vec2::new(-p.x, p.y)))
     }
 }

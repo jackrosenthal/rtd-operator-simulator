@@ -3,29 +3,166 @@
 use glam::{Affine3A, Vec2, Vec3};
 
 use crate::build::{Builder, rim};
+use crate::model::{Section, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::{Arch, BLACK, Behind, Window, v2, v3};
 use crate::patch::{Face, Patch, Roof, Shell, Side};
 use crate::region::Region;
 
-/// Which face of a section a layout belongs to.
+/// Which face of a vehicle a layout belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Chart {
+    /// `s` back from the front bumper, and height.
     Right,
     Left,
+    /// y left of the center line, and height.
     Front,
     Rear,
+    /// `s`, and y.
     Roof,
+}
+
+impl Chart {
+    /// Layout x that a section's `offset` adds.
+    pub fn along(self, offset: f32) -> f32 {
+        match self {
+            Chart::Front | Chart::Rear => 0.0,
+            _ => offset,
+        }
+    }
+
+    /// Layout coordinates as a viewer sees them: to the right, and up.
+    pub fn view(self, p: Vec2) -> Vec2 {
+        match self {
+            Chart::Left | Chart::Front => p,
+            Chart::Right | Chart::Rear => v2(-p.x, p.y),
+            Chart::Roof => v2(p.x, -p.y),
+        }
+    }
 }
 
 /// A painted or glazed area that carries livery art.
 #[derive(Clone, Debug)]
 pub struct Area {
+    /// Index into `VehicleModel::shells`.
+    pub shell: usize,
+    /// Node that moves the area, e.g., a luggage door.
     pub node: usize,
     pub chart: Chart,
-    /// In the chart's layout coordinates.
+    /// In the shell's layout coordinates.
     pub region: Region,
     pub glass: bool,
+}
+
+/// Arrangement of a whole vehicle's faces in one livery image.
+///
+/// Faces keep one scale, and lie as a viewer sees them: the left side on top,
+/// then the right side, the front beside the rear, and the roof.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sheet {
+    pub length: f32,
+    /// Side layout x at the center line of the front, and of the rear.
+    pub centers: [f32; 2],
+    /// Layout height where the sides end and the roof begins.
+    pub rim: f32,
+    /// Half width of the roof at the rim.
+    pub roof: f32,
+}
+
+impl Sheet {
+    /// Extra space around each face, in meters.
+    const MARGIN: f32 = 0.12;
+    const BOTTOM: f32 = 0.12;
+    /// Half width of the front and rear, with the corners.
+    const HALF: f32 = 1.9;
+    /// Height of the strip of plain body color along the bottom.
+    pub const STRIP: f32 = 0.1;
+    /// UV of plain body color.
+    pub const BASE: Vec2 = Vec2::new(0.002, 0.998);
+
+    /// `front` and `rear` are the end sections' shells, or one shell twice.
+    pub fn new(length: f32, front: &Shell, rear: &Shell) -> Self {
+        Self {
+            length,
+            centers: [front.front(), rear.back() + length - rear.length],
+            rim: front.rim(),
+            roof: front.half_width - front.side.at(front.eave()) - front.edge.y,
+        }
+    }
+
+    fn rows(&self) -> f32 {
+        self.rim + Self::MARGIN - Self::BOTTOM
+    }
+
+    /// Size of the image in meters.
+    pub fn size(&self) -> Vec2 {
+        v2(
+            (self.length + 2.0 * Self::MARGIN).max(4.0 * Self::HALF),
+            3.0 * self.rows() + 2.0 * (self.roof + Self::MARGIN) + Self::STRIP,
+        )
+    }
+
+    /// Rectangle of a face in the image, in meters from the top left, and the
+    /// viewer coordinates of the top left corner.
+    pub fn face(&self, chart: Chart) -> ([Vec2; 2], Vec2) {
+        let row = self.rows();
+        let wide = self.length + 2.0 * Self::MARGIN;
+        let top = self.rim + Self::MARGIN;
+        let (at, size, corner) = match chart {
+            Chart::Left => (v2(0.0, 0.0), v2(wide, row), v2(-Self::MARGIN, top)),
+            Chart::Right => (
+                v2(0.0, row),
+                v2(wide, row),
+                v2(-self.length - Self::MARGIN, top),
+            ),
+            Chart::Front | Chart::Rear => {
+                let x = if chart == Chart::Front { 0.0 } else { 2.0 };
+                (
+                    v2(x * Self::HALF, 2.0 * row),
+                    v2(2.0 * Self::HALF, row),
+                    v2(-Self::HALF, top),
+                )
+            }
+            Chart::Roof => {
+                let half = self.roof + Self::MARGIN;
+                (
+                    v2(0.0, 3.0 * row),
+                    v2(wide, 2.0 * half),
+                    v2(-Self::MARGIN, half),
+                )
+            }
+        };
+        ([at, at + size], corner)
+    }
+
+    /// Image point, in meters from the top left, of viewer coordinates.
+    pub fn place(&self, chart: Chart, view: Vec2) -> Vec2 {
+        let ([at, _], corner) = self.face(chart);
+        at + v2(view.x - corner.x, corner.y - view.y)
+    }
+
+    pub fn uv(&self, chart: Chart, p: Vec2) -> Vec2 {
+        self.place(chart, chart.view(p)) / self.size()
+    }
+
+    /// Continues viewer coordinates of `from` around an edge onto `to`: a turn
+    /// of 1 or -1, and then a shift.
+    pub fn wrap(&self, from: Chart, to: Chart) -> Option<(f32, Vec2)> {
+        let [front, back] = self.centers;
+        Some(match (from, to) {
+            (Chart::Left, Chart::Front) => (1.0, v2(-front, 0.0)),
+            (Chart::Right, Chart::Front) => (1.0, v2(front, 0.0)),
+            (Chart::Left, Chart::Rear) => (1.0, v2(-back, 0.0)),
+            (Chart::Right, Chart::Rear) => (1.0, v2(back, 0.0)),
+            (Chart::Front, Chart::Left) => (1.0, v2(front, 0.0)),
+            (Chart::Front, Chart::Right) => (1.0, v2(-front, 0.0)),
+            (Chart::Rear, Chart::Left) => (1.0, v2(back, 0.0)),
+            (Chart::Rear, Chart::Right) => (1.0, v2(-back, 0.0)),
+            (Chart::Left, Chart::Roof) => (1.0, v2(0.0, -self.rim - self.roof)),
+            (Chart::Right, Chart::Roof) => (-1.0, v2(0.0, self.rim + self.roof)),
+            _ => return None,
+        })
+    }
 }
 
 /// One side's openings and panel gaps.
@@ -59,7 +196,6 @@ pub struct Skin {
     pub rear_bottom: f32,
     /// Leaves out the front or rear cap, where an articulation joins.
     pub open: [bool; 2],
-    pub paint: u32,
     /// Extra holes in the roof, in body x and y.
     pub roof_cuts: Vec<Region>,
 }
@@ -151,39 +287,39 @@ impl Skin {
         r
     }
 
-    /// Painted panels of every face, with gaps, on `node`.
-    pub fn areas(&self, node: usize) -> Vec<Area> {
-        let area = |chart, region| Area {
+    /// Tells the livery painter about the panels and windows on `node`.
+    pub fn declare(&self, m: &mut VehicleModel, node: usize) {
+        let shell = m.shells.len();
+        m.shells.push(Section {
             node,
-            chart,
-            region,
-            glass: false,
+            shell: self.shell.clone(),
+            offset: self.offset,
+        });
+        let mut add = |chart, region: Region, glass| {
+            m.areas.push(Area {
+                shell,
+                node,
+                chart,
+                region,
+                glass,
+            });
         };
-        let mut out = vec![
-            area(Chart::Right, self.side_region(true, 6, true)),
-            area(Chart::Left, self.side_region(false, 6, true)),
-        ];
-        if !self.open[0] {
-            out.push(area(Chart::Front, self.end_region(true)));
-        }
-        if !self.open[1] {
-            out.push(area(Chart::Rear, self.end_region(false)));
-        }
         for (right, chart) in [(true, Chart::Right), (false, Chart::Left)] {
+            add(chart, self.side_region(right, 6, true), false);
             for w in &self.layout(right).windows {
-                out.push(Area {
-                    node,
-                    chart,
-                    region: w.glass(4),
-                    glass: true,
-                });
+                add(chart, w.glass(4), true);
             }
         }
-        out
+        for (front, chart) in [(true, Chart::Front), (false, Chart::Rear)] {
+            if !self.open[if front { 0 } else { 1 }] {
+                add(chart, self.end_region(front), false);
+            }
+        }
     }
 
     /// Builds the painted panels.
     pub fn paint(&self, b: &mut Builder) {
+        b.offset = self.offset;
         let segs = b.segs(6, 1);
         let gaps = b.detail > 0.45;
         let bevel = if b.detail > 0.6 {
@@ -192,7 +328,7 @@ impl Skin {
             rim(0.0, if gaps { 0.012 } else { 0.0 })
         };
         let finish = |b: &mut Builder, p: &dyn Patch, r: Region, seams: &[[Vec2; 2]]| {
-            b.set(Mat::Paint, self.paint);
+            b.set(Mat::Paint, 0xffffff);
             if !gaps || seams.is_empty() {
                 b.sheet(p, &r, 0.0, bevel);
                 return;
@@ -236,7 +372,7 @@ impl Skin {
     }
 
     fn roof(&self, b: &mut Builder) {
-        b.set(Mat::Paint, self.paint);
+        b.set(Mat::Paint, 0xffffff);
         let l = self.shell.length;
         let mut outline = self.shell.roof_outline((b.detail * 64.0) as usize);
         for p in &mut outline {

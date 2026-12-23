@@ -1,9 +1,8 @@
 # License plates of RTD's active buses, by fleet number.
 #
-# A bus which is missing here has no known plate.  The game shows a generated
-# plate in the same style for that bus, and never presents the generated plate
-# as real.  Colorado government plates use three forms: 123-ABC, ABC-123, and
-# ABC-A12.  The dash is a raised dot on the plate itself.
+# A bus which is missing here has no known plate.  The game shows a blank
+# plate on that bus.  Colorado government plates use three forms: 123-ABC,
+# ABC-123, and ABC-A12.  The dash is a raised dot on the plate itself.
 # assets/liveries/plate holds the plate artwork, and
 # assets/liveries/placement.toml places a plate on the front and the rear.
 #

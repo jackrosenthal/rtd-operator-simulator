@@ -8,7 +8,9 @@ use rtd_render::{Bounds, Image, Lod, MaterialId, MeshData, MeshHandle, Model, Up
 
 use crate::animate::{Drive, Input, Path};
 use crate::build::Builder;
-use crate::palette;
+use crate::palette::{self, Mat};
+use crate::patch::{Patch, Roof, Shell};
+use crate::skin::{Area, Chart, Sheet};
 
 /// Detail of one build pass.  The player's bus gets all four, and traffic
 /// skips `Cab`.
@@ -165,6 +167,26 @@ impl Beam {
     }
 }
 
+/// Rigid part of the body, for placing livery art.
+#[derive(Clone, Debug)]
+pub struct Section {
+    pub node: usize,
+    pub shell: Shell,
+    pub offset: f32,
+}
+
+impl Section {
+    /// Runs `f` with the surface of one face.
+    pub fn on(&self, chart: Chart, f: impl FnOnce(&dyn Patch)) {
+        match chart {
+            Chart::Right | Chart::Left => f(&self.shell.side_patch(chart == Chart::Right)),
+            Chart::Front => f(&self.shell.front_patch()),
+            Chart::Rear => f(&self.shell.rear_patch()),
+            Chart::Roof => f(&Roof(&self.shell)),
+        }
+    }
+}
+
 /// Everything about a vehicle except the GPU copies.
 #[derive(Clone, Debug, Default)]
 pub struct VehicleModel {
@@ -184,8 +206,13 @@ pub struct VehicleModel {
     /// Wiper pivots and blades in windshield coordinates, as
     /// `rtd_render::Wiper` wants them.
     pub wipers: Vec<WiperSpec>,
-    /// Size of the shell, for placing art.
     pub length: f32,
+    /// Set this before building meshes.
+    pub sheet: Option<Sheet>,
+    pub shells: Vec<Section>,
+    pub areas: Vec<Area>,
+    /// Nodes whose whole mesh is body paint, and takes the livery's material.
+    pub painted: Vec<usize>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -225,9 +252,19 @@ impl VehicleModel {
     /// Gives `node` a mesh at `level`.
     pub fn mesh(&mut self, node: usize, level: Level, f: impl FnOnce(&mut Builder)) {
         let mut b = Builder::new(level.detail());
+        b.sheet = self.sheet;
         f(&mut b);
-        if !b.mesh.is_empty() {
-            self.nodes[node].meshes.push((level, tidy(b.mesh)));
+        let (paint, rest) = split(tidy(b.mesh));
+        if !rest.is_empty() {
+            self.nodes[node].meshes.push((level, rest));
+        }
+        if !paint.is_empty() {
+            let name = format!("{}.paint", self.nodes[node].name);
+            let child = self.node(&name, Some(node), Affine3A::IDENTITY);
+            self.nodes[child].meshes.push((level, paint));
+            if !self.painted.contains(&child) {
+                self.painted.push(child);
+            }
         }
     }
 
@@ -346,4 +383,37 @@ fn tidy(mut m: MeshData) -> MeshData {
         m.triangles(id, &idx);
     }
     m
+}
+
+/// Separates body paint from the other materials.
+fn split(m: MeshData) -> (MeshData, MeshData) {
+    let paint = MaterialId(Mat::Paint as u32);
+    if m.sections.iter().all(|s| s.material != paint) {
+        return (MeshData::new(), m);
+    }
+    let part = |painted: bool| {
+        let mut out = MeshData::new();
+        let mut at = HashMap::new();
+        for s in m
+            .sections
+            .iter()
+            .filter(|s| (s.material == paint) == painted)
+        {
+            let indices: Vec<u32> = m.indices[s.indices.start as usize..s.indices.end as usize]
+                .iter()
+                .map(|&i| {
+                    *at.entry(i).or_insert_with(|| {
+                        let i = i as usize;
+                        let j = out.vertex(m.positions[i], m.normals[i], m.uvs[i]);
+                        out.colors[j as usize] = m.colors[i];
+                        out.occlusion[j as usize] = m.occlusion[i];
+                        j
+                    })
+                })
+                .collect();
+            out.triangles(s.material, &indices);
+        }
+        out
+    };
+    (part(true), part(false))
 }

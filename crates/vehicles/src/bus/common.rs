@@ -14,6 +14,7 @@ use crate::palette::Mat;
 use crate::parts::*;
 use crate::patch::{Flat, Patch, Shell};
 use crate::region::{Region, rounded_rect};
+use crate::skin::Chart;
 
 /// Nodes `hub.N.left` and `hub.N.right` steer and follow the suspension, and
 /// a child `wheel.N.*` of each spins about y.
@@ -390,7 +391,9 @@ pub fn door_pair(
         );
         for &level in detail.levels() {
             m.mesh(node, level, |b| {
-                leaf.build(b, along);
+                let chart = if right { Chart::Right } else { Chart::Left };
+                b.offset = offset;
+                leaf.build(b, along, (chart, v2(s, sill)));
                 if b.detail > 0.35 {
                     b.set(Mat::Steel, 0xe0e0dc);
                     let w = leaf.width * along;

@@ -66,6 +66,12 @@ with the geometry.
   gives the artwork, geometry, and `Control`s together.  `pick` finds the
   control under the pointer, `operate` moves a control, and
   `control_position` reads one back.
+- **Liveries**: `Scheme::of` finds the art that a fleet number wears in
+  `assets/liveries/placement.toml`.  `Uploaded::dress` paints the art into
+  one image, arranged by the model's `Sheet`, and shares the image between
+  vehicles.  Fleet numbers and plates are separate small decals.  Painted
+  panels use `Mat::Paint` with a white tint, and `Skin::declare` lists the
+  panels and windows that art may cover.
 - **Scene**: `Placed` adds a vehicle to a `Scene`, with images for the
   displays and views for the mirrors.
 
