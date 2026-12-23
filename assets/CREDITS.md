@@ -1,0 +1,11 @@
+# Credits
+
+## Ridership
+
+- `passengers/ridership_202409.csv.gz`, `passengers/ridership_202409_stops.csv`:
+  average boardings and alightings by trip and stop for the September 2024
+  schedule, from the Regional Transportation District's public ridership
+  database, version 2.1, April 25, 2025.
+- `passengers/route_boardings.csv`: average boardings per day by route, from
+  the [RTD ridership dashboards](https://www.rtd-denver.com/public-information-dashboards/ridership).
+  The `month` column dates each figure.

@@ -7,20 +7,28 @@ use rtd_core::network::{Mode, Network, TripIx};
 use rtd_core::pack;
 use rtd_core::ridership::{Ridership, StopRidership};
 
-/// Average boardings per day by route, January through September 2025, from
-/// RTD's public ridership dashboard as compiled at
-/// <https://joe-for-rtd.pages.dev/data.html>.
-const ROUTE_BOARDINGS: &str = include_str!("../data/route_boardings.csv");
+/// Average boardings per day by route and kind of day.
+const ROUTE_BOARDINGS: &str = include_str!("../../../assets/passengers/route_boardings.csv");
 
-static ROUTES: LazyLock<Vec<(&str, [f32; 3])>> = LazyLock::new(|| {
+struct Daily {
+    branches: Vec<&'static str>,
+    day: &'static str,
+    boardings: f32,
+}
+
+static DAILY: LazyLock<Vec<Daily>> = LazyLock::new(|| {
     ROUTE_BOARDINGS
         .lines()
-        .skip(1)
         .filter_map(|l| {
-            let mut f = l.split(',');
-            let route = f.next()?;
-            let mut n = || f.next()?.parse().ok();
-            Some((route, [n()?, n()?, n()?]))
+            let f: Vec<&str> = l.split(',').collect();
+            let [_, branches, day, boardings, _] = f[..] else {
+                return None;
+            };
+            Some(Daily {
+                branches: branches.split(' ').collect(),
+                day,
+                boardings: boardings.parse().ok()?,
+            })
         })
         .collect()
 });
@@ -57,7 +65,7 @@ pub fn load(data_dir: &Path, net: &Network) -> Option<Ridership> {
 }
 
 pub(crate) fn fare_free(route: &str) -> bool {
-    matches!(route, "MALL" | "FREE")
+    matches!(route, "FreeRide" | "MetroRide")
 }
 
 /// Seconds between trips of the same route and direction around `trip`.
@@ -91,14 +99,17 @@ pub(crate) fn model(net: &Network, trip: TripIx, headway: f32) -> Vec<StopRiders
     let route = &net.routes[pattern.route.ix()];
     let days = net.services[t.service.ix()].weekdays;
     let kind = match days {
-        [.., true] if !days[0] => 2,
-        [_, _, _, _, _, true, _] if !days[0] => 1,
-        _ => 0,
+        [false, .., true] => "sunday",
+        [false, _, _, _, _, true, _] => "saturday",
+        _ => "weekday",
     };
-    let daily = ROUTES
+    let daily = DAILY
         .iter()
-        .find(|(r, _)| *r == route.short_name)
-        .map_or(700.0, |(_, d)| d[kind]);
+        .find(|d| {
+            let names = [route.id.as_str(), route.short_name.as_str()];
+            d.day == kind && names.iter().any(|n| d.branches.contains(n))
+        })
+        .map_or(700.0, |d| d.boardings);
     let share = HOUR_SHARE[(t.start.0 / 3600 - 3).rem_euclid(24) as usize];
     let seats = if route.mode == Mode::Bus { 45.0 } else { 220.0 };
     let total = (daily / 2.0 * share * headway / 3600.0).min(seats * 1.6);

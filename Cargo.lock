@@ -3278,6 +3278,8 @@ dependencies = [
  "anyhow",
  "clap",
  "csv",
+ "flate2",
+ "glam",
  "rayon",
  "rtd-core",
  "tracing",
