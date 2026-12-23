@@ -78,6 +78,8 @@ pub struct Game {
     trouble: Option<String>,
     pub quit: bool,
     pub want_screenshot: bool,
+    /// Whether frames show the world behind the interface.
+    pub draw_world: bool,
 }
 
 impl Game {
@@ -109,6 +111,7 @@ impl Game {
             trouble: None,
             quit: false,
             want_screenshot: false,
+            draw_world: true,
             dir,
         };
         game.boot();
@@ -412,7 +415,7 @@ impl Game {
         });
         let platform = output.platform_output.clone();
         let mut painter = std::mem::take(&mut self.painter);
-        if let Some(camera) = &camera {
+        if let Some(camera) = camera.as_ref().filter(|_| self.draw_world) {
             self.view.render(camera, dt as f32, target, |ui| {
                 painter.paint(&ctx, ui, output, false);
             });

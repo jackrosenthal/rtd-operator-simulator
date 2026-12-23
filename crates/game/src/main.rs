@@ -19,6 +19,7 @@ mod strip;
 mod tutorial;
 mod ui;
 mod view;
+mod walkthrough;
 mod weather;
 mod window;
 
@@ -70,6 +71,9 @@ struct Cli {
     benchmark_part: Option<PathBuf>,
     #[command(flatten)]
     work: WorkArgs,
+    /// Try every menu and key without a window, and save pictures to a folder.
+    #[arg(long, value_name = "FOLDER")]
+    walkthrough: Option<PathBuf>,
     #[arg(long, value_enum, default_value = "seat")]
     camera: Mode,
     /// Where the operator looks in a picture from the seat: degrees to the left
@@ -114,7 +118,11 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     log::start(if cli.benchmark_part.is_some() {
         log::Copy::Same
-    } else if cli.screenshot.is_none() && cli.strip.is_none() && !cli.autopilot {
+    } else if cli.screenshot.is_none()
+        && cli.strip.is_none()
+        && !cli.autopilot
+        && cli.walkthrough.is_none()
+    {
         log::Copy::New
     } else {
         log::Copy::Off
@@ -128,6 +136,9 @@ fn main() -> Result<()> {
         return headless::screen(
             config, dir, &cli.work, screen, path, cli.size, cli.after, cli.costs,
         );
+    }
+    if let Some(folder) = cli.walkthrough {
+        return walkthrough::run(config, dir, &folder, cli.size);
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);

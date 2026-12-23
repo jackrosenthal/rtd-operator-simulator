@@ -12,7 +12,7 @@ use winit::event::{
     DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent,
 };
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::keyboard::PhysicalKey;
+use winit::keyboard::{KeyCode, PhysicalKey};
 #[cfg(target_os = "linux")]
 use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
@@ -70,6 +70,14 @@ pub fn run(config: Config, dir: PathBuf, benchmark: Option<PathBuf>) -> Result<(
     };
     events.run_app(&mut app)?;
     app.failure.map_or(Ok(()), Err)
+}
+
+/// Passes a key on to the game, unless a menu took the key.
+pub fn key(game: &mut Game, code: KeyCode, pressed: bool, taken: bool) {
+    // Tab moves the focus between widgets only in menus.
+    if !taken || game.playing() {
+        game.input.key(code, pressed);
+    }
 }
 
 impl App {
@@ -300,11 +308,13 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if !event.repeat => {
-                // Tab moves the focus between widgets only in menus.
-                if let PhysicalKey::Code(code) = event.physical_key
-                    && (!taken || o.game.playing())
-                {
-                    o.game.input.key(code, event.state == ElementState::Pressed);
+                if let PhysicalKey::Code(code) = event.physical_key {
+                    key(
+                        &mut o.game,
+                        code,
+                        event.state == ElementState::Pressed,
+                        taken,
+                    );
                 }
             }
             WindowEvent::MouseInput {

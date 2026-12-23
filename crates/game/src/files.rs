@@ -1,6 +1,7 @@
 //! Where the game keeps settings and saved shifts, and how files are written.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result};
@@ -8,6 +9,9 @@ use anyhow::{Context, Result};
 /// `$RTD_SIM_CONFIG`, or `rtd-sim` under the platform's configuration
 /// directory.
 pub fn config_dir() -> PathBuf {
+    if let Some(d) = KEPT_IN.get() {
+        return d.clone();
+    }
     if let Some(d) = std::env::var_os("RTD_SIM_CONFIG") {
         return d.into();
     }
@@ -22,6 +26,13 @@ pub fn config_dir() -> PathBuf {
 /// The career record, which outlives the packs.
 pub fn career() -> PathBuf {
     config_dir().join("career.toml")
+}
+
+static KEPT_IN: OnceLock<PathBuf> = OnceLock::new();
+
+/// Uses another folder instead of the player's.
+pub fn keep_in(dir: PathBuf) {
+    KEPT_IN.get_or_init(|| dir);
 }
 
 static PROTECTED: AtomicBool = AtomicBool::new(false);
