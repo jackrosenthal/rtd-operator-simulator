@@ -157,11 +157,13 @@ impl Settings {
                 ray_bounces: true,
                 probe_rays: 32,
                 probe_turns: 2,
-                mirror_resolution: 512,
-                mirrors_per_frame: 3,
-                lod_bias: 0.7,
+                mirror_resolution: 1024,
+                mirrors_per_frame: crate::view::MAX_VIEWS as u32,
+                lod_bias: 0.5,
                 undergrowth: 1.0,
                 anisotropy: 16,
+                sky_resolution: 4096,
+                upload_budget: 64 << 20,
                 ..high
             },
         }
