@@ -511,11 +511,15 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         let slope = smoothstep(0.2, 0.8, up);
         let k = smoothstep(0.0, 0.28, cover * 1.5 * slope - (0.55 * height + 0.45 * drift) * 0.75
             + 0.1 * (fine.r - 0.5));
-        let grain = tile_noise(v.wrapped * 4.0).rg - 0.5;
+        // Two turned layers, since one shows the repeat under headlights.  Steps of
+        // 1/16 keep both seamless where positions wrap.
+        let p = v.wrapped.xy / 16.0;
+        let grain = tile_noise(vec3f(dot(p, vec2f(21.0, 13.0)), dot(p, vec2f(-13.0, 21.0)), 0.3)).rg
+            + tile_noise(vec3f(dot(p, vec2f(5.0, -11.0)), dot(p, vec2f(11.0, 5.0)), 0.8)).rg - 1.0;
         (*s).albedo = mix((*s).albedo, vec3f(0.84, 0.87, 0.91) * (0.92 + 0.12 * drift), k);
         (*s).roughness = mix((*s).roughness, 0.72, k);
         (*s).metallic *= 1.0 - k;
-        (*s).normal = normalize(mix((*s).normal, normalize((*s).geometric + vec3f(grain * 0.18, 0.0)), k));
+        (*s).normal = normalize(mix((*s).normal, normalize((*s).geometric + vec3f(grain * 0.06, 0.0)), k));
         (*s).ao = mix((*s).ao, 1.0, k * 0.8);
         if (*s).model != MODEL_FOLIAGE { (*s).model = select((*s).model, MODEL_STANDARD, k > 0.5); }
     }
