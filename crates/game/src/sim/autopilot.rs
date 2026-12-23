@@ -1055,7 +1055,7 @@ impl Autopilot {
             let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0;
             let aside = beside(&ahead, &sim.spec);
             // Pass a whole row in one go.
-            if ahead.stands && gap < 40.0 && aside < SWING {
+            if b.right < 0.0 && ahead.stands && gap < 40.0 && aside < SWING {
                 let end = end.max(b.dist);
                 let longer = Bay {
                     dist: end,
@@ -1111,6 +1111,27 @@ impl Autopilot {
             (false, false) => QUEUE,
             (false, true) => 6.0 * QUEUE,
         };
+        // Somebody across the street may leave room on the right.
+        let half = f64::from(sim.spec.width) / 2.0;
+        let over = half + BESIDE + 0.1 - ahead.inner;
+        let reach = (0..=((gap + 8.0) / 4.0) as u32).map(|k| 4.0 * f64::from(k));
+        if (0.0..1.2).contains(&over)
+            && self.queued >= patience
+            && reach
+                .map(|s| sim.room_within(sim.dist + s, 7.0).1)
+                .all(|room| room > over + half + 0.3)
+        {
+            self.queued = 0.0;
+            self.around = Some(Bay {
+                dist: sim.dist + gap + 3.0 + f64::from(sim.spec.length),
+                length: 6.0 + f64::from(sim.spec.length),
+                enter: (gap - 2.0).clamp(6.0, 15.0),
+                leave: 15.0,
+                right: over,
+            });
+            self.goal.around = self.around;
+            return;
+        }
         let aside = beside(&ahead, &sim.spec);
         let side = aside + f64::from(sim.spec.width) / 2.0 + 0.3;
         let steps = ((gap + ahead.length) / 4.0).ceil() as u32;

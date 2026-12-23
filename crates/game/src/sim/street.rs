@@ -505,12 +505,8 @@ impl Street {
                     {
                         best = Some(Ahead {
                             length: v.length(),
-                            edge: v
-                                .sections
-                                .iter()
-                                .flat_map(|s| s.rect().corners())
-                                .map(|c| course.path.project(c, dist - 2.0..dist + reach + 30.0).1)
-                                .fold(left + half, f64::max),
+                            edge: left + half,
+                            inner: left - half,
                             parked: v.activity == Activity::Parked,
                             stands: v.speed < 0.3
                                 && !matches!(v.activity, Activity::Driving | Activity::Responding),
@@ -522,6 +518,15 @@ impl Street {
                         });
                     }
                 }
+            }
+        }
+        if let Some(b) = &mut best
+            && let Some(v) = self.traffic.vehicle(VehicleId(b.lead.id))
+        {
+            for c in v.sections.iter().flat_map(|s| s.rect().corners()) {
+                let left = course.path.project(c, dist - 2.0..dist + reach + 30.0).1;
+                b.edge = b.edge.max(left);
+                b.inner = b.inner.min(left);
             }
         }
         let mut small = |p: DVec3, id: u32, stands: bool| {
@@ -540,6 +545,7 @@ impl Street {
                 best = Some(Ahead {
                     length: 0.6,
                     edge: left + 0.3,
+                    inner: left - 0.3,
                     parked: stands,
                     stands,
                     lead: Lead {
@@ -873,6 +879,8 @@ pub struct Ahead {
     /// How far the vehicle, with any trailer, reaches to the left of the leg's
     /// line, in meters.
     pub edge: f64,
+    /// The same to the right, less than 0.
+    pub inner: f64,
     /// Without a driver.
     pub parked: bool,
     /// Stopped for a while, e.g., at a bus stop or with a breakdown.
