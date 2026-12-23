@@ -59,10 +59,17 @@ struct Args {
     height: u32,
 }
 
-fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
+fn views(id: &str, m: &VehicleModel) -> Vec<(&'static str, Camera)> {
     let l = f64::from(m.length);
     let e = m.eye.as_dvec3();
     let seat = |to: [f64; 3], fov| look(e.into(), [e.x + to[0], e.y + to[1], e.z + to[2]], fov);
+    // Behind the operator.
+    let inside = match id.split('-').next() {
+        Some("mci") => (-2.7, -0.1, e.z + 0.45),
+        Some("byd") => (-3.3, 0.0, 1.95),
+        Some("ford") => (-2.7, 0.0, 2.2),
+        _ => (-1.35, -0.25, 1.95),
+    };
     // Between the buildings, with the whole bus in view.
     let side = |y: f64| {
         let wide = (l * 0.5 + 0.4) / (y.abs() - 1.3);
@@ -86,7 +93,11 @@ fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
         ("right", seat([0.8, -0.85, -0.16], 62.0)),
         (
             "inside",
-            look([-1.35, -0.25, 1.95], [-l * 0.6, 0.0, 1.35], 66.0),
+            look(
+                [inside.0, inside.1, inside.2],
+                [-l * 0.6, 0.0, inside.2 - 0.6],
+                66.0,
+            ),
         ),
     ]
 }
@@ -169,7 +180,7 @@ fn main() -> Result<()> {
             [x, y, z, tx, ty, tz, fov] => {
                 vec![("camera", look([x, y, z], [tx, ty, tz], fov as f32))]
             }
-            _ => views(&model),
+            _ => views(&spec.id, &model),
         };
         for (name, camera) in list {
             if args.camera.is_empty()

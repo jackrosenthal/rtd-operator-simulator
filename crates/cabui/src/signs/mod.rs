@@ -8,7 +8,7 @@ pub use odk::{Odk, SoftKey};
 
 use crate::Device;
 use crate::dots::{DotFont, Dots};
-use crate::gfx::{Image, Painter, Rgb, Scene, rgb};
+use crate::gfx::{BLACK, Image, Painter, Rgb, Scene, rgb};
 use crate::input::DeviceInput;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -215,14 +215,16 @@ impl Device for Sign {
 
     fn draw(&mut self, image: &mut Image) -> bool {
         let color = self.kind.color();
-        let mut scene = Scene::new(rgb(0x040404));
+        // Daylight shows the dots which are off.
+        let day = self.ambient > 0.15;
+        let mut scene = Scene::new(if day { rgb(0x040404) } else { BLACK });
         scene.dots(
             0.0,
             0.0,
             PITCH as f32,
             self.dots(),
             color,
-            Some(rgb(0x0e0d0b)),
+            day.then_some(rgb(0x0e0d0b)),
         );
         let (w, h) = self.kind.matrix();
         if self.lit && self.kind.logo_columns() > 0 {

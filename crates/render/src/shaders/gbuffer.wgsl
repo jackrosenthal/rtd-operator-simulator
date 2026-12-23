@@ -59,7 +59,9 @@ fn cutout(v: Varyings) -> bool {
         return a * (1.0 + 0.3 * far) < mix(0.45, 0.06 + 0.88 * dither(v.clip.xy), far);
     }
     // One-sided cutouts are lettering, whose thin strokes would vanish.
-    if (m.flags & MAT_DOUBLE_SIDED) == 0u && mip > 0.5 { return a < 0.05 + 0.9 * dither(v.clip.xy); }
+    if (m.flags & MAT_DOUBLE_SIDED) == 0u && mip > 0.5 {
+        return a * min(0.7 + 0.6 * mip, 2.2) < 0.05 + 0.9 * dither(v.clip.xy);
+    }
     // Restore the coverage that mips average away.
     return a * (1.0 + mip * 0.2) < 0.45;
 }

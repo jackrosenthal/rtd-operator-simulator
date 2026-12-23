@@ -16,6 +16,8 @@ use crate::model::{Body, Level, VehicleModel, upload_levels};
 use crate::{palette, tiles};
 
 /// Luminance of a white pixel, in nits.
+/// Daylight on the gauges, as a multiple of the panel lamps.
+const DAY_DASH: f32 = 160.0;
 const LCD: f32 = 260.0;
 const LED: f32 = 2600.0;
 
@@ -262,6 +264,8 @@ pub struct Placed {
     glass: HashMap<String, (Vec<usize>, f32)>,
     /// Lights and the lamp node that switches each.
     lights: Vec<(LightId, Option<usize>)>,
+    /// Faces of the cab's panels.
+    dash: Vec<usize>,
     first_view: u32,
 }
 
@@ -370,6 +374,9 @@ impl Placed {
             displays,
             glass,
             lights,
+            dash: (0..model.nodes.len())
+                .filter(|&n| model.nodes[n].name == "lamp.dash")
+                .collect(),
             first_view,
         }
     }
@@ -379,6 +386,15 @@ impl Placed {
         pose.apply(scene, self.id);
         for &(light, lamp) in &self.lights {
             scene.light_mut(light).enabled = lamp.is_none_or(|n| pose.lamp(n) > 0.0);
+        }
+        // An eye adapts to the dark dash below a bright windshield, and a
+        // picture does not, so gauges glow by day.
+        let sun = scene.environment.celestial().sun.z.clamp(0.0, 0.5) * 2.0;
+        let boost = DAY_DASH * sun * (1.0 - 0.7 * scene.environment.weather.clouds);
+        for &node in &self.dash {
+            if let Some(i) = scene.node_instance(self.id, node) {
+                scene.instance_mut(i).emissive += boost;
+            }
         }
     }
 
