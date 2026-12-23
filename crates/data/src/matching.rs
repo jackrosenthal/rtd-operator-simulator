@@ -498,7 +498,38 @@ impl Matcher {
             }
         }
         legs.retain(|l| l.end > l.start + 0.01);
+        self.cut_loops(&mut legs);
         legs
+    }
+
+    /// Drops loops within one intersection, where a shape cuts or overshoots the
+    /// corner between two divided roads.
+    fn cut_loops(&self, legs: &mut Vec<Leg>) {
+        /// Meters.  No bus turns around in less.
+        const LOOP: f64 = 75.0;
+        let mut i = 0;
+        while i + 1 < legs.len() {
+            let mut len = 0.0;
+            let again = legs[i].arc.and_then(|a| {
+                let node = self.head(a);
+                (i + 1..legs.len())
+                    .take_while(|&k| {
+                        let before = len;
+                        len += legs[k].end - legs[k].start;
+                        legs[k].arc.is_some() && before < LOOP
+                    })
+                    .skip(1)
+                    .filter(|&k| {
+                        let b = legs[k].arc.expect("on the graph");
+                        self.head(b ^ 1) == node && self.dir_end(a).dot(self.dir_start(b)) > -0.3
+                    })
+                    .last()
+            });
+            if let Some(k) = again {
+                legs.drain(i + 1..k);
+            }
+            i += 1;
+        }
     }
 
     /// Centerline of a leg on the graph, in travel order.

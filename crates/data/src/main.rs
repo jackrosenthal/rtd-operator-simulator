@@ -8,6 +8,7 @@ mod busways;
 mod canopy;
 mod dem;
 mod ease;
+mod folds;
 mod geom;
 mod ground;
 mod gtfs;

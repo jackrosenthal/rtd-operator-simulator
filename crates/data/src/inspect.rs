@@ -23,6 +23,12 @@ pub enum Inspect {
     Route { name: String },
     /// Show where trains of both directions share a track, or leave the graph.
     Tracks,
+    /// Show where shapes run back over themselves.
+    Folds {
+        /// List the matched roads around each place.
+        #[arg(long)]
+        legs: bool,
+    },
     /// Show a trip's stops, times, and block.
     Trip { id: String },
     /// Draw a map, seen from above.
@@ -93,6 +99,7 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
         Inspect::Stop { query } => stop(&network(data)?, &query),
         Inspect::Route { name } => route(data, &network(data)?, &name),
         Inspect::Tracks => crate::tracks::report(data),
+        Inspect::Folds { legs } => crate::folds::report(data, legs),
         Inspect::Trip { id } => trip(&network(data)?, &id),
         Inspect::Map {
             at,

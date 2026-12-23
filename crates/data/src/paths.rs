@@ -184,8 +184,8 @@ fn curb_offset(e: &RoadEdge) -> f64 {
     e.width() as f64 / 2.0 - CURB_GAP
 }
 
-/// Drops places where a published rail shape runs back a little way and then
-/// forward over the same track again, which no train does.
+/// Drops places where a published shape runs back a little way and then forward
+/// over the same street or track again.
 pub fn unfold(shape: &[DVec2]) -> Vec<DVec2> {
     const LONGEST: f64 = 500.0;
     let mut pts = shape.to_vec();
@@ -213,6 +213,7 @@ pub fn unfold(shape: &[DVec2]) -> Vec<DVec2> {
         match past {
             Some((d, n)) if d < 10.0 => {
                 pts.drain(i + 1..n);
+                pts.dedup_by(|a, b| a.distance(*b) < 0.1);
             }
             _ => i += 1,
         }
@@ -735,9 +736,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unfolding_keeps_a_train_going_forward() {
+    fn unfolding_keeps_a_vehicle_going_forward() {
         let line = |xs: &[f64]| -> Vec<DVec2> { xs.iter().map(|&x| DVec2::new(x, 0.0)).collect() };
-        let folded = line(&[0.0, 500.0, 700.0, 450.0, 710.0, 1500.0]);
+        let folded = line(&[0.0, 500.0, 700.0, 450.0, 700.0, 450.0, 710.0, 1500.0]);
         let out = unfold(&folded);
         assert!(out.windows(2).all(|w| w[0].x < w[1].x), "{out:?}");
         assert_eq!((out[0].x, out[out.len() - 1].x), (0.0, 1500.0));

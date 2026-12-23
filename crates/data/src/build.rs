@@ -15,7 +15,7 @@ use rtd_core::pack;
 use rtd_core::world::*;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::dem::{self, Raster};
 use crate::gtfs::{Feed, RawShape};
@@ -24,7 +24,7 @@ use crate::osm::{Bounds, Osm};
 use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
-use crate::{abutments, busways, geom, ground, layers, paths, ridership, strands, tiles};
+use crate::{abutments, busways, folds, geom, ground, layers, paths, ridership, strands, tiles};
 
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
@@ -599,11 +599,16 @@ struct Detour {
 }
 
 const DETOURS: &[Detour] = &[
-    // Denver Airport Station: in by the bus lanes of 84th Avenue, and out by
-    // the "Shuttle Bus East Terminal Exit", as OpenStreetMap maps them.
+    // Denver Airport Station: in at the west end by the commercial vehicles'
+    // road, and out by the "Shuttle Bus East Terminal Exit", as OpenStreetMap
+    // maps them.
     Detour {
         gate: (39.84794, -104.67400),
-        inbound: &[(39.84038, -104.67177)],
+        inbound: &[
+            (39.84038, -104.67177),
+            (39.84690, -104.67634),
+            (39.84799, -104.67535),
+        ],
         outbound: &[(39.84560, -104.67165), (39.83858, -104.67615)],
     },
 ];
@@ -851,11 +856,11 @@ fn shape_paths(
                 Mode::LightRail => &light,
                 Mode::CommuterRail => &commuter,
             };
-            let fixed = match raw.mode {
-                Mode::Bus => detour(m, &raw.points),
-                _ => Some(paths::unfold(&raw.points)),
-            };
-            let points = fixed.as_deref().unwrap_or(&raw.points);
+            let straight = paths::unfold(&raw.points);
+            let fixed = (raw.mode == Mode::Bus)
+                .then(|| detour(m, &straight))
+                .flatten();
+            let points = fixed.as_deref().unwrap_or(&straight);
             let mut legs = m.matches(points);
             let ramped = (raw.mode == Mode::Bus)
                 .then(|| take_ramps(m, roads, &legs, points))
@@ -939,6 +944,14 @@ fn shape_paths(
 
 fn report(data: &Path, feed: &Feed, quality: &[Quality]) -> Result<()> {
     let net = &feed.network;
+    for s in &net.shapes {
+        for (from, to) in folds::find(s) {
+            warn!(
+                "shape {} runs back over itself from {from:.0} to {to:.0} m",
+                s.id
+            );
+        }
+    }
     let mut by_route: Vec<HashSet<usize>> = vec![HashSet::new(); net.routes.len()];
     for p in &net.patterns {
         by_route[p.route.ix()].insert(p.shape.ix());
