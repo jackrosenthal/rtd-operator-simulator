@@ -29,6 +29,8 @@ pub struct Ribbon {
     pub bank: Vec<f64>,
     pub trench: Vec<bool>,
     pub caps: [Cap; 2],
+    /// Ends where the road enters or leaves a bridge or tunnel.
+    pub mouths: [bool; 2],
     pub rank: u8,
     pub curbed: bool,
     pub minor: bool,
@@ -404,7 +406,16 @@ impl Ribbon {
             }
             c
         };
+        let mouth = |node: NodeIx| {
+            g.nodes[node.ix()].edges.iter().any(|&o| {
+                let o = &g.edges[o.ix()];
+                drivable(o.class)
+                    && drivable(e.class)
+                    && (o.bridge, o.tunnel) != (e.bridge, e.tunnel)
+            })
+        };
         Self {
+            mouths: [mouth(e.from), mouth(e.to)],
             edge: ix.0,
             half: ss.iter().map(|&s| drift.half(e, s)).collect(),
             bank: banking(g, ix, &ss, drift.curbed),

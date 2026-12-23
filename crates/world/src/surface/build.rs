@@ -460,7 +460,10 @@ impl Inputs<'_> {
         let paths: Vec<Ribbon> = self
             .paths
             .iter()
-            .map(|&e| Ribbon::new(g, e, self.origin, &Drift::default(), |_| false))
+            .map(|&e| match base {
+                true => Ribbon::new(g, e, self.origin, &Drift::default(), |_| false),
+                false => self.builder.path(e, self.origin),
+            })
             .collect();
         for r in &paths {
             let edge = &g.edges[r.edge as usize];
@@ -556,13 +559,20 @@ impl Inputs<'_> {
         };
         let union = |p: &[Contour]| Region::union(p).tidy(FINE.0, FINE.1);
         let (walk, cycle, trail) = (union(&walks), union(&cycles), union(&trails));
+        // On the ground, paths follow the terrain; decks follow the paths.
+        let mut drawn = index;
+        let mut ribbons = ribbons;
+        if !base {
+            drawn.extend(ribbons.len()..ribbons.len() + paths.len());
+            ribbons.extend(paths);
+        }
         let tracks = tracks
             .into_iter()
             .zip(panels)
             .map(|(t, panels)| Track { panels, ..t })
             .collect();
         Layout {
-            drawn: index,
+            drawn,
             ribbons,
             tracks,
             pavement,
@@ -734,10 +744,11 @@ impl Inputs<'_> {
             &gravel, &shoulder, &panel, &falls,
         ];
         lines.extend(deck.iter());
-        lines.extend(l.areas.iter().map(|a| &a.0));
         lines.extend(l.surfaces.iter().map(|s| &s.1));
         lines.push(&ramp_region);
-        self.mesh(&field, &labels, &lines, points, step)
+        let shared = lines.len();
+        lines.extend(l.areas.iter().map(|a| &a.0));
+        self.mesh(&field, &labels, &lines, shared, points, step)
     }
 
     /// Meters to run past an end, so that consecutive ribbons at a bend
@@ -982,17 +993,22 @@ impl Inputs<'_> {
         })
     }
 
+    /// Triangulates the tile along `lines`.  Neighboring tiles know the first
+    /// `shared` of the lines, too.
     fn mesh(
         &self,
         field: &Field,
         labels: &Labels,
         lines: &[&Region],
+        shared: usize,
         points: Vec<DVec2>,
         step: f64,
     ) -> Sheet {
         let size = TILE_SIZE;
         let inside = |p: DVec2| p.cmpge(DVec2::ZERO).all() && p.cmple(DVec2::splat(size)).all();
         let mut plan = Arrangement::default();
+        let border = |p: DVec2| p.min_element() == 0.0 || p.max_element() == size;
+        let mut common: HashSet<u32> = HashSet::new();
         for (r, region) in lines.iter().enumerate() {
             for c in &region.contours {
                 let Some(&last) = c.last() else { continue };
@@ -1009,9 +1025,19 @@ impl Inputs<'_> {
                             (p.distance(q) / step).ceil()
                         }
                         .max(1.0) as usize;
-                        let mut prev = plan.add(p);
-                        for i in 1..=k {
-                            let next = plan.add(p.lerp(q, i as f64 / k as f64));
+                        let mut add = |p: DVec2| {
+                            let i = plan.add(p);
+                            if r < shared && border(plan.point(i)) {
+                                common.insert(i);
+                            }
+                            i
+                        };
+                        let first = add(p);
+                        let rest: Vec<u32> = (1..=k)
+                            .map(|i| add(p.lerp(q, i as f64 / k as f64)))
+                            .collect();
+                        let mut prev = first;
+                        for next in rest {
                             if next != prev {
                                 plan.segments.push([prev, next]);
                                 prev = next;
@@ -1129,7 +1155,7 @@ impl Inputs<'_> {
             }
             triangles.push(Triangle { v, ground, edge });
         }
-        let positions = (0..count)
+        let mut positions: Vec<Vec3> = (0..count)
             .map(|i| {
                 let (p, s) = (at[i], &samples[i]);
                 let z = if !used[i] {
@@ -1144,6 +1170,27 @@ impl Inputs<'_> {
                 Vec3::new(p.x as f32, p.y as f32, z as f32)
             })
             .collect();
+        // The neighbor lacks the other points on the border, so they lie on the
+        // lines between the common ones.
+        for (axis, at_side) in [(0, 0.0), (0, size), (1, 0.0), (1, size)] {
+            let mut side: Vec<usize> = (0..count).filter(|&i| at[i][axis] == at_side).collect();
+            side.sort_by(|&a, &b| at[a][1 - axis].total_cmp(&at[b][1 - axis]));
+            let mut last: Option<usize> = None;
+            for (k, &i) in side.iter().enumerate() {
+                if common.contains(&(i as u32)) {
+                    last = Some(i);
+                    continue;
+                }
+                let next = side[k..].iter().find(|&&j| common.contains(&(j as u32)));
+                if let (Some(a), Some(&b)) = (last, next)
+                    && used[a]
+                    && used[b]
+                {
+                    let t = (at[i] - at[a]).length() / (at[b] - at[a]).length();
+                    positions[i].z = positions[a].z + (positions[b].z - positions[a].z) * t as f32;
+                }
+            }
+        }
         Sheet {
             part: self.part,
             level: self.level,

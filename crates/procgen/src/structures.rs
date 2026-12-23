@@ -49,8 +49,12 @@ pub fn build(
         let mut bored = !rails.iter().any(|e| b.rail_part(*e) == s.part);
         for &e in edges.iter().filter(|e| b.part(**e) == s.part) {
             let drift = b.drift(e);
-            let r = Ribbon::new(&b.roads, e, origin, &drift, |_| false);
             let edge = &b.roads.edges[e.ix()];
+            let r = if drivable(edge.class) {
+                Ribbon::new(&b.roads, e, origin, &drift, |_| false)
+            } else {
+                b.path(e, origin)
+            };
             bored &= !drift.curbed && edge.class < RoadClass::Residential && r.half[0] < 8.0;
             let n = r.p.len();
             for (node, i, j) in [(edge.from, 0, 1), (edge.to, n - 1, n - 2)] {
@@ -477,12 +481,21 @@ fn abutment(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
         );
         // Wing walls hold the approach fill.
         for (x, z) in [(-h, l), (h, r)] {
-            let back = 5.5;
+            // They stop short of pavement.
+            let land = |back: f32| {
+                let g = ground.ground(at(x, back, 0.0).truncate());
+                g.filter(|g| !matches!(g.1, Ground::Road(_) | Ground::Gutter | Ground::Sidewalk))
+            };
+            let clear = (1..=11).map(|k| k as f32 * 0.5);
+            let Some(back) = clear.take_while(|&b| land(b).is_some()).last() else {
+                continue;
+            };
             let top = c.z - 0.05;
+            let end = land(back).map_or(top, |g| top.min(g.0 + 0.4));
             let a = [
                 at(x, -0.7, z),
-                at(x, back, top - 0.6),
-                at(x, back, top),
+                at(x, back, end - 1.0),
+                at(x, back, end),
                 at(x, -0.7, top),
             ];
             out.quad(m.wall, a);

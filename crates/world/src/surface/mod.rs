@@ -173,6 +173,78 @@ impl SurfaceBuilder {
         ribbon::Drift::new(&self.roads, edge).with_curbs(&self.roads, edge, &self.curbs)
     }
 
+    /// A path on a bridge or in a tunnel.  Beside a road on the same kind of
+    /// structure, the path lies level with the road's sidewalk.
+    pub fn path(&self, edge: EdgeIx, origin: DVec2) -> ribbon::Ribbon {
+        const STEP: f64 = 4.0;
+        let g = &*self.roads;
+        let r = ribbon::Ribbon::new(g, edge, origin, &ribbon::Drift::default(), |_| false);
+        let e = &g.edges[edge.ix()];
+        let reach = |q: DVec2| (q + origin - 30.0, q + origin + 30.0);
+        let (lo, hi) =
+            r.p.iter()
+                .map(|&q| reach(q))
+                .fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |a, b| {
+                    (a.0.min(b.0), a.1.max(b.1))
+                });
+        let roads: Vec<&rtd_core::world::RoadEdge> = self
+            .road_index
+            .within(lo, hi)
+            .into_iter()
+            .map(|i| &g.edges[i as usize])
+            .filter(|o| ribbon::drivable(o.class) && (o.bridge, o.tunnel) == (e.bridge, e.tunnel))
+            .collect();
+        let level = |q: DVec2, z: f64, dir: DVec2| {
+            let (mut gap, mut top) = (f64::MAX, z);
+            for o in &roads {
+                for w in o.points.windows(2) {
+                    let (a, b) = (ribbon::xy(w[0]) - origin, ribbon::xy(w[1]) - origin);
+                    let d = b - a;
+                    let t = ((q - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                    let past = q.distance(a + d * t) - o.width() as f64 / 2.0;
+                    let road = w[0][2] as f64 + (w[1][2] - w[0][2]) as f64 * t;
+                    let beside = d.normalize_or_zero().dot(dir).abs() > 0.9 && past > -0.5;
+                    if beside && past < gap && (road - z).abs() < 5.0 {
+                        (gap, top) = (past, road + CURB);
+                    }
+                }
+            }
+            let k = (1.0 - (gap - 4.0) / 4.0).clamp(0.0, 1.0);
+            z + (top - z) * k
+        };
+        let mut out = ribbon::Ribbon {
+            p: vec![],
+            z: vec![],
+            s: vec![],
+            n: vec![],
+            half: vec![],
+            bank: vec![],
+            trench: vec![],
+            curbed: false,
+            minor: true,
+            rank: u8::MAX,
+            ..r
+        };
+        for i in 1..r.p.len() {
+            let (a, b) = (r.p[i - 1], r.p[i]);
+            let k = (a.distance(b) / STEP).ceil().max(1.0) as usize;
+            let last = usize::from(i + 1 == r.p.len());
+            for j in 0..k + last {
+                let t = j as f64 / k as f64;
+                let q = a.lerp(b, t);
+                let z = r.z[i - 1] + (r.z[i] - r.z[i - 1]) * t;
+                out.z.push(level(q, z, (b - a).normalize_or_zero()));
+                out.p.push(q);
+                out.s.push(r.s[i - 1] + (r.s[i] - r.s[i - 1]) * t);
+                out.half.push(r.half[i - 1]);
+                out.bank.push(0.0);
+                out.trench.push(false);
+            }
+        }
+        out.n = ribbon::normals(&out.p);
+        out
+    }
+
     /// The [`Sheet::part`] that carries a road.
     pub fn part(&self, edge: EdgeIx) -> u32 {
         self.road_group[edge.ix()]

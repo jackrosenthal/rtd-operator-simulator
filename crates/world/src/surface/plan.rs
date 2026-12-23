@@ -130,22 +130,38 @@ pub fn area(c: &[Pt]) -> f64 {
     sum / 2.0
 }
 
+/// Drops points that lie within `tolerance` meters of the lines that remain.
 fn simplify(c: &mut Contour, tolerance: f64) {
-    let mut out: Contour = Vec::with_capacity(c.len());
-    // Compare against the last kept point, so that slow curves survive.
-    for i in 0..c.len() {
-        let (p, b) = (unsnap(c[i]), unsnap(c[(i + 1) % c.len()]));
-        let a = unsnap(*out.last().unwrap_or(&c[c.len() - 1]));
-        let ab = b - a;
-        let len = ab.length();
-        let off = ab.perp_dot(p - a).abs();
-        let between = (p - a).dot(b - p) >= 0.0;
-        let close = a.distance_squared(p) < 1e-4;
-        if !close && (off >= tolerance * len || !between || len >= 40.0) {
-            out.push(c[i]);
+    let p: Vec<DVec2> = c.iter().map(|&p| unsnap(p)).collect();
+    let n = p.len();
+    if n < 4 {
+        return;
+    }
+    // Start at a corner that surely stays: the point farthest from another.
+    let start = (0..n)
+        .max_by(|&i, &j| {
+            let d = |i: usize| p[i].distance_squared(p[0]);
+            d(i).total_cmp(&d(j))
+        })
+        .unwrap_or(0);
+    let at = |i: usize| p[(start + i) % n];
+    let mut kept = vec![0];
+    let mut a = 0;
+    for i in 1..n {
+        let (from, to) = (at(a), at(i + 1));
+        let ab = to - from;
+        let len2 = ab.length_squared();
+        let near = |k: usize| {
+            let v = at(k) - from;
+            let t = v.dot(ab);
+            (0.0..=len2).contains(&t) && ab.perp_dot(v).powi(2) < tolerance * tolerance * len2
+        };
+        if len2 >= 1600.0 || !(a + 1..=i).all(near) {
+            kept.push(i);
+            a = i;
         }
     }
-    *c = out;
+    *c = kept.iter().map(|&i| c[(start + i) % n]).collect();
 }
 
 /// [`Region`] with edges in rows, for fast point tests.
@@ -190,5 +206,26 @@ impl Lookup {
             }
         }
         winding != 0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn simplify_keeps_a_corner_of_two_close_points() {
+        let p = [
+            (0.0, 0.0),
+            (20.0, 0.0),
+            (20.0, 10.0),
+            (0.0, 10.0),
+            (0.0, 0.005),
+        ];
+        let r = Region {
+            contours: vec![contour(p.map(DVec2::from))],
+        };
+        let whole = area(&r.tidy(0.5, 0.012).contours[0]);
+        assert!((whole - 200.0).abs() < 0.1, "{whole}");
     }
 }

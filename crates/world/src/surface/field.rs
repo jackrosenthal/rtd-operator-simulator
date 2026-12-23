@@ -22,6 +22,9 @@ const LEVEL: (f64, f64) = (1.6, 3.6);
 const BLEND: (f64, f64) = (4.6, 6.5);
 const REACH: f64 = LEVEL.1 + BLEND.1 + 2.0;
 
+/// Meters from a deck within which other roads lose their pull on the height.
+const PIN: f64 = 24.0;
+
 const CELL: f64 = 8.0;
 const LOW: f64 = -64.0;
 const CELLS: usize = 80;
@@ -98,6 +101,10 @@ struct Hit {
     trench: bool,
     over: f64,
     cap: Cap,
+    /// Up to 1 at an end that meets a deck.
+    pin: f64,
+    /// From 0 at the pavement's edge to 1 at the centerline.
+    inner: f64,
 }
 
 pub struct Field<'a> {
@@ -211,6 +218,8 @@ impl<'a> Field<'a> {
             trench: false,
             over: 0.0,
             cap: Cap::Open,
+            pin: 0.0,
+            inner: 0.0,
         };
         let (mut out, mut n) = ([none; 16], 0);
         let list = &self.cells[index(p)];
@@ -278,6 +287,12 @@ impl<'a> Field<'a> {
             if n == out.len() {
                 break;
             }
+            let along = b.s[i - 1] + (b.s[i] - b.s[i - 1]) * c;
+            let left = [along, b.s[b.s.len() - 1] - along];
+            let pin = (0..2)
+                .filter(|&k| b.mouths[k] && !b.minor)
+                .map(|k| smooth(1.0 - (left[k] + over) / PIN) * smooth(1.0 - m.max(0.0)))
+                .fold(0.0, f64::max);
             out[n] = Hit {
                 ribbon: r,
                 m,
@@ -286,6 +301,8 @@ impl<'a> Field<'a> {
                 trench: b.trench[i - 1] || b.trench[i],
                 over,
                 cap,
+                pin,
+                inner: (1.0 - lateral / half).clamp(0.0, 1.0),
             };
             n += 1;
         }
@@ -341,6 +358,7 @@ impl<'a> Field<'a> {
         };
         let (mut sum, mut total, mut curb, mut trench) = (0.0, 0.0, 0.0, 0.0);
         let (mut free, mut best) = (1.0, f64::MAX);
+        let (mut pinned, mut pins, mut pin) = (0.0, 0.0, 0.0f64);
         let mut k = 0;
         while k < n {
             let rank = self.ribbons[hits[k].ribbon as usize].rank;
@@ -352,6 +370,10 @@ impl<'a> Field<'a> {
                 let w = free * g * (0.15 + (-h.m).clamp(0.0, 4.0)) + 1e-9;
                 sum += h.z * w;
                 total += w;
+                let k2 = h.pin * (0.001 + h.inner.powi(3));
+                pinned += h.z * k2;
+                pins += k2;
+                pin = pin.max(h.pin);
                 curb += if b.curbed { w } else { 0.0 };
                 trench += if h.trench { w } else { 0.0 };
                 covered = covered.max(smooth(1.0 - h.m / 6.0));
@@ -373,6 +395,9 @@ impl<'a> Field<'a> {
         }
         if total > 0.0 {
             s.road = sum / total;
+            if pins > 0.0 {
+                s.road += (pinned / pins - s.road) * pin;
+            }
             s.curb = curb / total;
             s.trench = trench / total > 0.5;
             let m = s.street.min(s.minor);
