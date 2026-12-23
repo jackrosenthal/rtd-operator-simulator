@@ -7,4 +7,11 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 glam.workspace = true
+jiff.workspace = true
+rstar.workspace = true
 rtd-core.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+clap.workspace = true
