@@ -12,6 +12,7 @@ use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 use crate::drape::{Corner, Drape};
 use crate::glyphs;
 use crate::paint::GroundMaterials;
+use crate::stations::boulder;
 
 const LINE: f64 = 0.12;
 const WIDE: f64 = 0.2;
@@ -492,10 +493,24 @@ pub fn paint(
     }
     if part == 0 {
         for &(p, t, half) in &plan.crosswalks {
+            if boulder::special_crosswalk(p + plan.origin) {
+                continue;
+            }
             if plan.bricks.iter().any(|b| b.distance(p) < BRICK_REACH) {
                 brick_crosswalk(painter, p, t, half, m);
             } else {
                 crosswalk(painter, p, t, half, m);
+            }
+        }
+        for (paint, q) in boulder::paint() {
+            let material = match paint {
+                boulder::Paint::Brick => m.brick,
+                boulder::Paint::Yellow => m.yellow,
+                boulder::Paint::White => m.white,
+            };
+            let q = q.map(|c| c - plan.origin);
+            if q.iter().any(|c| c.abs().max_element() < 1000.0) {
+                painter.polygon(material, &q, LIFT_LINE);
             }
         }
     }

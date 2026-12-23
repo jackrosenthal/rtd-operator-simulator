@@ -178,6 +178,7 @@ are still missing.
   and JUMP moved there on 2025-08-31.
 - Buildings opposite are brick, with mauve and tan stucco.  Signals are yellow heads
   on black mast arms.
+- Measurements: [downtown-boulder.md](downtown-boulder.md)
 
 ## Boulder Junction at Depot Square
 

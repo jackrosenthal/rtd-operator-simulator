@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use glam::{DVec2, Vec3};
+use rtd_core::curbs::Curb;
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::*;
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
@@ -154,6 +155,7 @@ struct Layout {
     areas: Vec<(Region, AreaKind, Option<f32>)>,
     ramps: Vec<Ramp>,
     creeks: Vec<Creek>,
+    curbs: Vec<Curb>,
     /// Openings in the ground where tunnels enter a hill.
     bores: Region,
 }
@@ -441,6 +443,18 @@ impl Inputs<'_> {
             .tidy(1.0, FINE.1)
             .minus(&islands)
             .tidy(FINE.0, FINE.1);
+        let curbs = if base { self.curbs() } else { vec![] };
+        let strips = |of: &dyn Fn(&Curb) -> Vec<DVec2>| -> Vec<Contour> {
+            curbs.iter().map(|c| shape(of(c))).collect()
+        };
+        let pavement = if curbs.is_empty() {
+            pavement
+        } else {
+            let raised = Region::union(&strips(&Curb::raised));
+            let mut parts = strips(&Curb::paved);
+            parts.extend(pavement.minus(&raised).contours);
+            Region::union(&parts).tidy(FINE.0, FINE.1)
+        };
         // Asphalt runs through the junctions with other pavement.
         let paved = |s: Surface| {
             let parts: Vec<Contour> = drawn
@@ -478,6 +492,16 @@ impl Inputs<'_> {
             if !open.is_empty() {
                 r.contours
                     .extend(Region::union(&open).minus(&asphalt).contours);
+                r = Region::union(&r.contours);
+            }
+            let poured = curbs.iter().filter(|c| c.surface == s);
+            let mut poured: Vec<Contour> = poured.map(|c| shape(c.paved())).collect();
+            if base {
+                let slabs = super::slabs_near(self.origin).filter(|x| x.surface == s);
+                poured.extend(slabs.map(|x| shape(x.ring.iter().map(|&p| p - self.origin))));
+            }
+            if !poured.is_empty() {
+                r.contours.extend(poured);
                 r = Region::union(&r.contours);
             }
             if !r.contours.is_empty() {
@@ -538,6 +562,7 @@ impl Inputs<'_> {
             let raised = raised.filter(|a| a.kind == AreaKind::Platform && a.base.is_none());
             walks.extend(raised.flat_map(|a| poly(&a.shape, self.origin).contours));
         }
+        walks.extend(strips(&Curb::raised));
         for r in &ramps {
             walks.push(shape(r.rect(-0.1, RAMP_LENGTH + 0.6, [RAMP_HALF + 0.3; 2])));
         }
@@ -690,6 +715,7 @@ impl Inputs<'_> {
             areas,
             ramps,
             creeks: if base { creeks(self.tile) } else { vec![] },
+            curbs,
             bores: if base {
                 self.bores()
             } else {
@@ -722,6 +748,16 @@ impl Inputs<'_> {
                     Surface::Asphalt
                 };
                 (s, r)
+            })
+            .collect()
+    }
+
+    /// Measured curbs near the tile, in meters from the corner of the tile.
+    fn curbs(&self) -> Vec<Curb> {
+        super::curbs_near(self.origin)
+            .map(|c| Curb {
+                line: c.line.iter().map(|&p| p - self.origin).collect(),
+                ..c.clone()
             })
             .collect()
     }
@@ -905,6 +941,7 @@ impl Inputs<'_> {
             base.then_some(&self.tile.terrain[..]),
             &l.creeks,
             Apron::new(&l.apron),
+            &l.curbs,
         );
 
         // Points that only shape the height.

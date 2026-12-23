@@ -116,7 +116,7 @@ fn main() -> Result<()> {
     let monuments = landmarks::Materials::new(&up, &palette);
     let library = Library::new(palette, if args.snow.is_some() { 363 } else { 264 });
     let streets = Streets::new(&builder.roads, &builder.rails);
-    let service = Service::new(&pack::load(&dir.join("pack/network.bin"))?, None);
+    let service = Service::new(&pack::load(&dir.join("pack/network.bin"))?);
 
     let winter: Option<Conditions> = args.snow.as_deref().map(|kind| match kind {
         "storm" => Conditions {

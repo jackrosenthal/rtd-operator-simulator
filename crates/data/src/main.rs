@@ -3,6 +3,7 @@
 
 mod abutments;
 mod against;
+mod amenities;
 mod apart;
 mod boarding;
 mod build;

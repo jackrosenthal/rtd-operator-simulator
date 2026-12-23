@@ -1,0 +1,17 @@
+# Ways which OpenStreetMap draws in the wrong place.  Every node of `ways` moves
+# to the closest point of `line`.
+
+[[realigned]]
+place = "Downtown Boulder Station, bus lane through the hall"
+ways = [1428219227, 1428235640, 1428235641, 1428235642, 223084445]
+line = [
+  [40.0174832, -105.2765223],
+  [40.0173733, -105.2764903],
+  [40.0173013, -105.2764782],
+  [40.0172306, -105.2764594],
+  [40.0167858, -105.2763102],
+  [40.0167044, -105.2762986],
+  [40.0165642, -105.2762552],
+]
+confidence = "inferred"
+source = "Middle of the lane between the curbs in network/curbs.toml; the way out onto Canyon Boulevard in DRAPP 2022"

@@ -1,5 +1,5 @@
-//! Bus halls below other buildings: Downtown Boulder, Boulder Junction, and
-//! the airport's transit center.
+//! Bus halls below other buildings: Boulder Junction, and the airport's
+//! transit center.
 
 use std::ops::Range;
 
@@ -7,12 +7,11 @@ use glam::{Vec2, Vec3};
 use rtd_core::geo::TileId;
 use rtd_core::world::{Building, BuildingKind, RoadClass};
 use rtd_render::{Light, Surface, kelvin};
-use rtd_world::surface::halls::{AIRPORT, DOWNTOWN_BOULDER};
+use rtd_world::surface::halls::AIRPORT;
 
 use super::shell::{Shell, outline, shell};
-use crate::clocks::{Shape, Style};
 use crate::kit::{Color, Frame, Skin, WHITE, bounding_box, contains, rgb, skip};
-use crate::palette::{Align, Font, Lamp, Logo, Text};
+use crate::palette::{Align, Font, Logo, Text};
 use crate::props::Site;
 
 struct Hall {
@@ -30,8 +29,6 @@ struct Hall {
     wall: Surface,
     tint: Color,
     trim: Color,
-    /// Wall behind the curb where riders wait, with glass toward the lobby.
-    lobby: Option<[[f32; 2]; 2]>,
     round: bool,
     /// Place of a clock with red digits, and the direction it faces.
     clock: Option<([f32; 2], f32)>,
@@ -46,31 +43,8 @@ const ROOF: f32 = 0.9;
 /// Elevation of the street above the hall at Boulder Junction.
 const BOULDER_JUNCTION_STREET: f32 = 1605.5;
 
-const AIRPORT_HALL: &Hall = &HALLS[2];
-const HALLS: [Hall; 3] = [
-    Hall {
-        outline: DOWNTOWN_BOULDER,
-        above: &[("Downtown Boulder Station", BuildingKind::Parking, 10.4)],
-        title: "DOWNTOWN BOULDER STATION",
-        lane: &[
-            [-23614.9, 29438.6],
-            [-23611.5, 29424.5],
-            [-23606.8, 29410.4],
-            [-23589.1, 29352.2],
-            [-23586.0, 29332.0],
-        ],
-        axis: Vec2::new(0.2467, -0.9691),
-        bays: [9.0, 9.4],
-        height: 4.7,
-        wall: Surface::BrickRed,
-        tint: rgb(0xfff0e6),
-        trim: rgb(0x3f8f8c),
-        lobby: Some([[-23621.3, 29409.5], [-23607.6, 29355.6]]),
-        round: false,
-        clock: None,
-        walks: &[],
-        sunk: false,
-    },
+const AIRPORT_HALL: &Hall = &HALLS[1];
+const HALLS: [Hall; 2] = [
     Hall {
         outline: &[
             [-21456.1, 30149.0],
@@ -121,7 +95,6 @@ const HALLS: [Hall; 3] = [
         wall: Surface::ConcreteBlock,
         tint: rgb(0xd9c7a6),
         trim: rgb(0xb3302c),
-        lobby: None,
         round: false,
         clock: Some(([-21437.35, 30213.5], 0.0)),
         walks: &[],
@@ -143,7 +116,6 @@ const HALLS: [Hall; 3] = [
         wall: Surface::ConcreteWall,
         tint: rgb(0xf2f1ec),
         trim: rgb(0x8d9194),
-        lobby: None,
         round: true,
         clock: None,
         walks: &[[[27846.0, 10610.0], [27991.0, 10622.6]]],
@@ -207,12 +179,7 @@ pub(crate) fn above(b: &Building) -> Option<Building> {
     let mut out = b.clone();
     if let Some((h, (_, kind, height))) = listed {
         let deck = h.height + ROOF + 1.0;
-        out.height = *height;
-        if h.sunk {
-            out.height += deck;
-        } else {
-            out.base += deck;
-        }
+        out.height = *height + deck;
         out.kind = *kind;
         out.levels = (out.height / 3.1).round() as u8;
     } else if up.is_none() {
@@ -242,12 +209,7 @@ fn over_ramp(b: &Building) -> Option<f32> {
 
 /// Whether a building stands on a hall's roof instead of the ground.
 pub(crate) fn raised(b: &Building) -> bool {
-    on_airport(b)
-        || over_ramp(b).is_some()
-        || b.name.as_deref().is_some_and(|name| {
-            let mut street = HALLS.iter().filter(|h| !h.sunk);
-            street.any(|h| h.above.iter().any(|a| a.0 == name))
-        })
+    on_airport(b) || over_ramp(b).is_some()
 }
 
 pub(super) fn build(site: &mut Site) {
@@ -415,37 +377,9 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
                 }
             }
         }
-        if let Some([a, e]) = h.lobby {
-            let [a, e] = [a, e].map(|q| Vec2::from(q) - shift);
-            // Seen from the bus lane, on the left of the line.
-            let f = Frame::wall(a.extend(base), e.extend(base));
-            let len = a.distance(e);
-            b.bar(k, &f, 0.0, len, -0.6, 0.5, -0.2, 0.0, 0);
-            b.bar(k, &f, 0.0, len, 3.1, h.height, -0.2, 0.0, 0);
-            b.rect(p.clear, &f, 0.0, len, 0.5, 3.1, -0.05);
-            let m = (len / 1.8).round() as usize;
-            for i in 0..=m {
-                let u = len * i as f32 / m as f32;
-                b.bar(trim, &f, u - 0.04, u + 0.04, 0.5, 3.1, -0.12, 0.02, 0);
-            }
-            // The lobby's back wall and floor.
-            b.rect(p.painted(rgb(0xe6dcc8)), &f, 0.0, len, -0.1, h.height, -7.0);
-            let tile = Skin::new(Surface::Pavers.into(), rgb(0x6a4a3c));
-            b.rect(tile, &f.shelf(0.0, 0.0, -7.0), 0.0, len, -7.0, 0.0, 0.0);
-            if fine {
-                let s = crate::facades::shelf_down(&f, 0.0, h.height - 0.02);
-                for i in 0..(len / 4.0) as usize {
-                    let u = 2.0 + 4.0 * i as f32;
-                    b.rect(p.lamp(Lamp::Ceiling), &s, u, u + 0.3, -3.2, -2.9, 0.0);
-                }
-            }
-        }
-        if fine {
-            clock(site, h, &ring, base);
-            if let Some((at, heading)) = h.clock {
-                let at = (Vec2::from(at) - shift).extend(base + 3.0);
-                super::red_clock(site, &Frame::facing(at, heading));
-            }
+        if let Some((at, heading)) = h.clock.filter(|_| fine) {
+            let at = (Vec2::from(at) - shift).extend(base + 3.0);
+            super::red_clock(site, &Frame::facing(at, heading));
         }
     }
     let (center, _, half) = bounding_box(world);
@@ -549,53 +483,4 @@ fn walk(site: &mut Site, h: &Hall, ring: &[Vec2]) {
             }
         }
     }
-}
-
-/// Clock over the corner by the first bus lane.
-fn clock(site: &mut Site, h: &Hall, ring: &[Vec2], base: f32) {
-    if h.lobby.is_none() {
-        return;
-    }
-    let p = &site.lib.palette;
-    let n = ring.len();
-    let Some((a, e)) = (0..n).map(|i| (ring[i], ring[(i + 1) % n])).max_by(|x, y| {
-        let north = |s: &(Vec2, Vec2)| (s.0 + s.1).y;
-        north(x).total_cmp(&north(y))
-    }) else {
-        return;
-    };
-    let len = a.distance(e);
-    let f = Frame::wall(a.extend(base), e.extend(base)).moved(len - 4.0, 8.6, 0.0);
-    let b = &mut site.near;
-    let back = f.at(0.0, 0.0, 0.0);
-    b.tube(
-        p.painted(rgb(0x2c6f6c)),
-        back,
-        back + f.n * 0.25,
-        1.05,
-        1.05,
-        32,
-        true,
-    );
-    b.tube(
-        p.painted(rgb(0xf4f1e6)),
-        back,
-        back + f.n * 0.27,
-        0.92,
-        0.92,
-        32,
-        true,
-    );
-    let ink = p.painted(rgb(0x1c1c1c));
-    for i in 0..12 {
-        let (s, c) = (i as f32 * std::f32::consts::TAU / 12.0).sin_cos();
-        let q = f.moved(s * 0.8, c * 0.8, 0.28);
-        b.rect(ink, &q, -0.03, 0.03, -0.03, 0.03, 0.0);
-    }
-    let hands = Style::Hands {
-        reach: 0.72,
-        shape: Shape::Bar,
-        skin: ink,
-    };
-    site.clock(vec![f.moved(0.0, 0.0, 0.285)], hands);
 }

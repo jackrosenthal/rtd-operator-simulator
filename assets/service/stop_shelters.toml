@@ -1,0 +1,43 @@
+# Shelters whose place was measured.  Others stand behind the sign, or where
+# OpenStreetMap has them.  `at` is the middle of the roof, and `faces` the
+# compass heading of the open front.
+
+[[shelter]]
+stop_id = "24591"
+name = "Downtown Boulder Station Gate F"
+at = [40.0169375, -105.2769828]
+faces = 76
+confidence = "confirmed"
+source = "DRAPP 2022; the project owner's photo of August 13, 2025"
+
+[[shelter]]
+stop_id = "26110"
+name = "Downtown Boulder Station Gate H"
+at = [40.0173092, -105.2771885]
+faces = 346
+confidence = "inferred"
+source = "DRAPP 2022, in the shade of the building across Walnut Street"
+
+[[shelter]]
+stop_id = "35518"
+name = "Downtown Boulder Station Gate M"
+at = [40.0162230, -105.2765218]
+faces = 256
+confidence = "inferred"
+source = "City of Boulder, final design schematic of August 2024; seen in Panoramax photos of October 15, 2025"
+
+[[shelter]]
+stop_id = "35519"
+name = "Downtown Boulder Station Gate N"
+at = [40.0156893, -105.2763525]
+faces = 256
+confidence = "inferred"
+source = "City of Boulder, final design schematic of August 2024"
+
+[[shelter]]
+stop_id = "35522"
+name = "Downtown Boulder Station Gate S"
+at = [40.0158088, -105.2766176]
+faces = 76
+confidence = "inferred"
+source = "City of Boulder, final design schematic of August 2024; Esri, October 22, 2025"

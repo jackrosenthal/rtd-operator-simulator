@@ -361,7 +361,7 @@ impl Tiles {
         let horizon = world.horizon.clone();
         let (palette, paint) = (self.palette.clone(), self.paint.clone());
         let landmarks = self.monuments.clone();
-        let (schedule, ridership) = (sim.schedule.clone(), sim.ridership.clone());
+        let schedule = sim.schedule.clone();
         let quality = quality.clone();
         self.order(move || {
             let (library, (streets, service)) = rayon::join(
@@ -369,7 +369,7 @@ impl Tiles {
                 || {
                     rayon::join(
                         || Streets::new(&surfaces.roads, &surfaces.rails),
-                        || Service::new(&schedule.net, ridership.as_deref()),
+                        || Service::new(&schedule.net),
                     )
                 },
             );

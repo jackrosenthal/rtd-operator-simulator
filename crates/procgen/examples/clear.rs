@@ -179,7 +179,7 @@ fn main() -> Result<()> {
     let materials = landmarks::Materials::new(&up, &palette);
     let library = Library::new(palette, 172);
     let streets = Streets::new(&roads, &rails);
-    let service = Service::new(&net, None);
+    let service = Service::new(&net);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone()).with_stored(&args.data);
     let models = Models::default();
     let model = |mesh| {

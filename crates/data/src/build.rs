@@ -10,7 +10,8 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use glam::{DVec2, DVec3};
 use rayon::prelude::*;
-use rtd_core::geo::{self, TILE_SIZE, TileId};
+use rtd_core::curbs::{Bay, measured};
+use rtd_core::geo::{self, TILE_SIZE, TileId, project};
 use rtd_core::network::*;
 use rtd_core::pack;
 use rtd_core::world::*;
@@ -35,7 +36,9 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 29;
+const GRAPH_VERSION: u32 = 30;
+
+pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
 pub struct Options {
     pub bbox: Option<Bounds>,
@@ -960,6 +963,16 @@ fn shape_paths(
     for (i, p) in feed.network.patterns.iter().enumerate() {
         on_shape[p.shape.ix()].push(i);
     }
+    let marks: Vec<DVec2> = feed
+        .network
+        .stops
+        .iter()
+        .zip(&feed.stop_pos)
+        .map(|(s, &p)| {
+            let bay = measured().bays.iter().find(|b| b.stop_id == s.id);
+            bay.map_or(p, Bay::mark)
+        })
+        .collect();
     let stops_of = |p: usize| -> Vec<(DVec2, f64)> {
         let pat = &feed.network.patterns[p];
         let raw = &feed.shapes[pat.shape.ix()];
@@ -967,7 +980,7 @@ fn shape_paths(
         pat.stops
             .iter()
             .zip(&feed.traveled[p])
-            .map(|(s, t)| (feed.stop_pos[s.stop.ix()], t / total))
+            .map(|(s, t)| (marks[s.stop.ix()], t / total))
             .collect()
     };
     struct Out {
@@ -1324,6 +1337,11 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let pbf = sources.join("colorado-latest.osm.pbf");
     let key = fingerprint(&gtfs)?;
     let mut feed: Feed = cached(data, "feed.bin", &key, || Feed::read(&gtfs))?;
+    for (s, p) in feed.network.stops.iter().zip(&mut feed.stop_pos) {
+        if let Some(b) = measured().bays.iter().find(|b| b.stop_id == s.id) {
+            *p = b.sign;
+        }
+    }
     t.lap("GTFS");
 
     let points = || feed.shapes.iter().flat_map(|s| s.points.iter().copied());
@@ -1350,6 +1368,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     );
     let (mut osm, mut dem): (Osm, Raster) = (osm?, dem?);
     dem.restore_dam();
+    realign(&mut osm)?;
     halls::clear(&mut dem, &osm);
     close_dam(&mut osm);
     t.lap("OpenStreetMap and elevation");
@@ -1457,6 +1476,40 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     if opt.bbox.is_none() && pack::load::<Horizon>(&horizon).is_err() {
         pack::save(&horizon, &dem::horizon(&sources)?)?;
         t.lap("horizon");
+    }
+    Ok(())
+}
+
+/// Moves the ways that aerial photos show elsewhere.
+fn realign(osm: &mut Osm) -> Result<()> {
+    #[derive(serde::Deserialize)]
+    struct File {
+        realigned: Vec<Realigned>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Realigned {
+        ways: Vec<i64>,
+        line: Vec<[f64; 2]>,
+    }
+    let file: File = toml::from_str(REALIGNED).context("parsing realigned-ways.toml")?;
+    for r in file.realigned {
+        let line: Vec<DVec2> = r.line.iter().map(|p| project(p[0], p[1])).collect();
+        let nodes: HashSet<u32> = osm
+            .ways
+            .iter()
+            .filter(|w| r.ways.contains(&w.id))
+            .flat_map(|w| w.nodes.iter().copied())
+            .collect();
+        for n in nodes {
+            let p = &mut osm.pos[n as usize];
+            let near = line
+                .windows(2)
+                .map(|w| (geom::seg_dist(*p, w[0], w[1]), w))
+                .min_by(|a, b| a.0.0.total_cmp(&b.0.0));
+            if let Some(((_, t), w)) = near {
+                *p = w[0].lerp(w[1], t);
+            }
+        }
     }
     Ok(())
 }

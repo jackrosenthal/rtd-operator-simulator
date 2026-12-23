@@ -9,8 +9,10 @@ use rstar::RTree;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::network::Mode;
 use rtd_core::world::*;
+use rtd_world::surface::halls::indoors;
 
 use super::{Env, Site};
+use crate::amenities::{self, Amenities, Shelter};
 use crate::geom;
 use crate::landcover::{LandCover, class};
 use crate::layers;
@@ -609,42 +611,55 @@ fn stops(out: &mut Placer) -> Result<()> {
             .map(|(k, (_, s))| rstar::primitives::GeomWithData::new(s.p.to_array(), k))
             .collect(),
     );
-    let (mut shelter, mut bench) = (HashSet::new(), HashSet::new());
-    let nearest = |p: DVec2, r: f64| {
-        index
-            .nearest_neighbor(p.to_array())
-            .filter(|g| DVec2::from(*g.geom()).distance(p) < r)
-            .map(|g| g.data)
+    let inventory = amenities::load()?;
+    let known: Vec<Option<Amenities>> = sites
+        .iter()
+        .map(|(i, _)| inventory.get(&net.stops[*i].id).copied())
+        .collect();
+    let around = |p: DVec2| {
+        let mut near: Vec<(f64, usize)> = index
+            .locate_within_distance(p.to_array(), 25.0 * 25.0)
+            .map(|g| (DVec2::from(*g.geom()).distance(p), g.data))
+            .filter(|&(_, k)| sites[k].1.mode == Mode::Bus)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        near.into_iter().map(|n| n.1)
     };
+    // Volunteers' notes count only at stops which the inventory leaves out.
+    let (mut shelter, mut bench) = (HashSet::new(), HashSet::new());
+    let mut furniture = Vec::new();
     for (&n, t) in &osm.node_tags {
         let p = osm.pos[n as usize];
+        if t.is("amenity", "bench") || t.is("amenity", "waste_basket") {
+            furniture.push((p, t.is("amenity", "bench")));
+        }
         let stop = t.is("highway", "bus_stop") || t.is("public_transport", "platform");
         let hut = t.is("amenity", "shelter") && t.is("shelter_type", "public_transport");
-        if (stop && t.is("shelter", "yes")) || hut {
-            shelter.extend(nearest(p, 25.0));
+        if !stop && !hut {
+            continue;
         }
-        if stop && t.is("bench", "yes") {
-            bench.extend(nearest(p, 25.0));
+        let Some(k) = around(p).next().filter(|&k| known[k].is_none()) else {
+            continue;
+        };
+        // The next stop has a sign for another place.
+        let other = t.get("ref").is_some_and(|r| r != net.stops[sites[k].0].id);
+        if hut || t.is("shelter", "yes") && !other {
+            shelter.insert(k);
+        }
+        if t.is("bench", "yes") && !other {
+            bench.insert(k);
         }
     }
     // Mapped shelters keep their place and face the street.
-    let mut standing = Vec::new();
+    let mut standing = HashMap::new();
     for w in &osm.ways {
-        if w.tags.is("amenity", "shelter") && w.closed() {
+        if w.tags.is("amenity", "shelter") && w.closed() && w.nodes.len() < 12 {
             let p = geom::centroid(&osm.points(w));
-            if let Some(k) = nearest(p, 25.0)
-                && sites[k].1.mode == Mode::Bus
-                && w.nodes.len() < 12
-            {
-                shelter.remove(&k);
-                standing.push((k, p));
+            let k = around(p).find(|&k| known[k].is_none_or(|a| a.shelter != Shelter::Missing));
+            if let Some(k) = k {
+                standing.insert(k, p);
             }
         }
-    }
-    let done: HashSet<usize> = standing.iter().map(|s| s.0).collect();
-    for (k, p) in standing {
-        let s = sites[k].1;
-        out.put(p, s.z, geom::left(s.dir), PropKind::BusShelter);
     }
     for (k, (i, s)) in sites.iter().enumerate() {
         let r = -geom::left(s.dir);
@@ -669,11 +684,34 @@ fn stops(out: &mut Placer) -> Result<()> {
                 stop: stop.id.clone(),
             },
         );
-        let gate = stop.gate.is_some() || stop.parent.is_some();
-        if !done.contains(&k) && (shelter.contains(&k) || (gate && stop.desc.is_empty())) {
-            out.put(s.p - s.dir * 5.0 + r * 1.4, s.z, -r, PropKind::BusShelter);
-        } else if bench.contains(&k) || gate {
+        let here = known[k].unwrap_or_else(|| Amenities {
+            shelter: if standing.contains_key(&k) || shelter.contains(&k) {
+                Shelter::Removable
+            } else {
+                Shelter::Missing
+            },
+            bench: bench.contains(&k),
+            ..Default::default()
+        });
+        let roofed = here.shelter == Shelter::Permanent && indoors(s.p);
+        if here.shelter != Shelter::Missing && !roofed {
+            let (p, facing) = here.place.unwrap_or_else(|| match standing.get(&k) {
+                Some(&p) => (p, -r),
+                None => (s.p - s.dir * 5.0 + r * 1.4, -r),
+            });
+            out.put(p, s.z, facing, PropKind::BusShelter);
+        }
+        let mapped = |seat: bool| {
+            furniture
+                .iter()
+                .any(|&(p, bench)| bench == seat && p.distance_squared(s.p) < 64.0)
+        };
+        // Shelters come with a seat.
+        if here.bench && (here.shelter == Shelter::Missing || roofed) && !mapped(true) {
             out.put(s.p - s.dir * 2.5 + r * 0.8, s.z, -r, PropKind::Bench);
+        }
+        if here.trash && !mapped(false) {
+            out.put(s.p - s.dir * 1.1 + r * 0.7, s.z, -r, PropKind::TrashCan);
         }
     }
     Ok(())

@@ -5,10 +5,12 @@ use glam::{Vec2, Vec3};
 use rtd_core::world::{Control, EdgeIx, LaneKind, RoadClass, RoadGraph, TURN_LEFT, TURN_THROUGH};
 
 use super::items::{BLACK, BRONZE, DARK_GREEN, Item, LENS, Lens};
+use super::regulatory::{self, Regulatory};
 use super::{Movement, SignalHead, Site, road_light, signs, tone};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Frame, Rng};
 use crate::palette::Font;
+use crate::stations::boulder;
 
 /// Traffic that enters a junction on one edge.
 pub struct Approach {
@@ -136,6 +138,10 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     }
     heads.iter_mut().for_each(|h| h.0 = h.0.clamp(1.2, 21.0));
     heads.dedup_by(|a, b| (a.0 - b.0).abs() < 1.4);
+    let special = boulder::arm(q, travel);
+    if let Some(a) = special.filter(|a| !a.heads.is_empty()) {
+        heads = a.heads.iter().map(|&d| (d, false)).collect();
+    }
     let arm = heads.iter().fold(2.5f32, |m, h| m.max(h.0)) + 0.6;
 
     let place = district(q);
@@ -212,6 +218,17 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     let p = at + Vec3::Z * 3.6 + facing * 0.34;
     hang(s, p, heading, false, dark, approach.edge);
 
+    for &(d, sign) in special.map_or(&[][..], |a| a.signs) {
+        // A plate hangs below the sign.
+        let drop = match sign {
+            Regulatory::BikeAndBusExcepted => 0.6,
+            _ => 0.0,
+        };
+        let c = o + out * d + facing * 0.14 + Vec3::Z * (up + 0.2 - drop);
+        let f = Frame::facing(c, heading);
+        regulatory::draw(&mut s.near, &s.lib.palette, &f, sign);
+    }
+
     // Walk signals toward both crosswalks.
     for (dir, edge) in [(-right, approach.edge), (-travel, cross(junction, travel))] {
         let h = dir.y.atan2(dir.x);
@@ -233,7 +250,9 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
 
     // The cross street's name, over the lanes.
     let other = cross(junction, travel);
-    if let Some(name) = s.input.roads.edges[other.ix()].name {
+    if special.is_none_or(|a| a.heads.is_empty())
+        && let Some(name) = s.input.roads.edges[other.ix()].name
+    {
         let name = signs::blade_name(&s.input.roads.names[name as usize]);
         let height = 0.46;
         let pal = &s.lib.palette;

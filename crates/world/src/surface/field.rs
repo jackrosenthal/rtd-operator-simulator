@@ -3,6 +3,8 @@
 
 use glam::DVec2;
 
+use rtd_core::curbs::Curb;
+
 use super::creek::Creek;
 use super::junction::{Ramp, lowered};
 use super::plan::{Contour, Lookup, Region, unsnap};
@@ -159,6 +161,7 @@ pub struct Field<'a> {
     pub terrain: Option<&'a [f32]>,
     creeks: &'a [Creek],
     apron: Apron,
+    curbs: &'a [Curb],
     cells: Vec<Vec<(u32, u32)>>,
     rail_cells: Vec<Vec<(u32, u32)>>,
     ramp_cells: Vec<Vec<u32>>,
@@ -212,6 +215,7 @@ impl<'a> Field<'a> {
         terrain: Option<&'a [f32]>,
         creeks: &'a [Creek],
         apron: Apron,
+        curbs: &'a [Curb],
     ) -> Self {
         let mut cells = vec![Vec::new(); CELLS * CELLS];
         for (r, b) in ribbons.iter().enumerate() {
@@ -243,6 +247,7 @@ impl<'a> Field<'a> {
             terrain,
             creeks,
             apron,
+            curbs,
             cells,
             rail_cells,
             ramp_cells,
@@ -463,6 +468,9 @@ impl<'a> Field<'a> {
             let m = s.street.min(s.minor);
             let pick = |(open, curb): (f64, f64)| open + (curb - open) * s.curb;
             s.near = smooth(1.0 - (m - pick(LEVEL)) / pick(BLEND));
+            if let Some(m) = self.curbs.iter().find_map(|c| c.beyond(p)) {
+                (s.street, s.near) = (m, 1.0);
+            }
         }
         if let Some(m) = self.apron.distance(p)
             && !s.trench

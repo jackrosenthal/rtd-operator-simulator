@@ -21,6 +21,8 @@ const JERK: f64 = 0.7;
 const REST: f64 = 0.12;
 /// Between the wheels and a curb, in meters.
 const CLEARANCE: f64 = 0.3;
+/// The same on the way up to the curb at a stop.
+const BERTHED: f64 = 0.08;
 /// Farthest swing for a corner.
 const WIDEST: f64 = 2.8;
 /// Highest lateral acceleration in m/s², however far off the course.
@@ -367,23 +369,54 @@ impl Pilot {
         let (s, left) = course
             .path
             .project(front, (dist - axle - reach)..(dist - axle + reach));
+        // Where the front axle comes to rest at a stop just ahead.
+        let rest = |b: &Bay| Some(b.dist - axle).filter(|r| (s - 1.0..s + 20.0).contains(r));
+        let rest = goal.bays.iter().flatten().find_map(rest);
         // Swing wide, since the rear wheels cut the corner, until they are
-        // through.
-        let bend = [-6.0, -3.0, 0.0, 3.0, 6.0, 9.0]
-            .map(|ahead| course.curvature(s + ahead))
+        // through.  The way out of a stop has to wait until the bus leaves.
+        let arriving = rest.filter(|r| goal.stop_at.is_some_and(|m| m - axle < r + 1.0));
+        let end = arriving.map_or(f64::INFINITY, |r| r - 3.0);
+        // Straight on over the last meters, although the course may bend there.
+        let left = if s > end {
+            let (p, h) = course.at(end);
+            DVec2::from_angle(h).perp_dot(front - p.truncate())
+        } else {
+            left
+        };
+        let around = [-6.0, -3.0, 0.0, 3.0, 6.0, 9.0].map(|ahead| (s + ahead).min(end));
+        let bend = around
+            .map(|at| course.curvature(at))
             .into_iter()
             .fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
-        let cut = 0.5 * base * base * bend.abs();
-        let half = f64::from(spec.width) / 2.0 + CLEARANCE;
+        // The rear wheels follow a short bend before they cut in all the way.
+        let turned = around.map(|at| angle_between(course.at(at).1, course.at(around[0]).1));
+        let (low, high) = turned
+            .into_iter()
+            .fold((0.0, 0.0), |(l, h): (f64, f64), t| (l.min(t), h.max(t)));
+        let cut = (0.5 * base * base * bend.abs()).min(0.4 * base * (high - low));
+        let clearance = rest.map_or(CLEARANCE, |_| BERTHED);
+        let half = f64::from(spec.width) / 2.0 + clearance;
         // Offsets to the left which keep the wheels off each curb.
         let (left_cut, right_cut) = if bend > 0.0 { (cut, 0.0) } else { (0.0, cut) };
         let most = goal.room.0 - half - left_cut;
         let least = half + right_cut - goal.room.1;
-        let wide = -(0.3 * base * base * bend).clamp(-1.6, 1.6);
+        // The way up to a stop swings only as far as the curbs demand.
+        let wide = match arriving {
+            Some(_) => 0.0,
+            None => -(0.3 * base * base * bend).clamp(-1.6, 1.6),
+        };
         let wide = if least > most {
             (least.min(half) + most.max(-half)) / 2.0
         } else {
             wide.clamp(least, most)
+        };
+        // The front door has to come up to the curb in the end.
+        let wide = match arriving {
+            Some(_) => {
+                let still = 0.2 * (end - 4.0 - s).max(0.0);
+                wide.clamp(-still, still)
+            }
+            None => wide,
         };
         // Swinging out would spoil the room beside a standing vehicle.
         let wide = match goal.around {
@@ -404,7 +437,7 @@ impl Pilot {
             slope += b.slope;
         }
         let wide = wide - aside;
-        let toward = course.at(look).1 - slope.atan();
+        let toward = course.at(look.min(end)).1 - slope.atan();
         let align = angle_between(toward, heading);
         let correct = (-(left - wide) * 0.9 / (speed.abs() + 1.8)).atan();
         // The tires hold only so much of a turn at speed.

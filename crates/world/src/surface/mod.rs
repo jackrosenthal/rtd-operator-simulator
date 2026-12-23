@@ -21,7 +21,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use glam::{DVec2, Vec3};
-use rtd_core::geo::TileId;
+use rtd_core::curbs::{Curb, Slab, measured};
+use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{AreaKind, EdgeIx, Horizon, RailEdgeIx, RailGraph, RoadGraph, Surface, Tile};
 
 pub use creek::{Creek, creeks};
@@ -106,6 +107,25 @@ pub struct TileSurface {
     pub decks: Vec<platform::Deck>,
     raised: Vec<platform::Raised>,
     grid: query::Grid,
+}
+
+/// Whether a measured outline reaches the tile at `origin`.
+fn reaches(origin: DVec2, points: &[DVec2]) -> bool {
+    let (lo, hi) = (origin - build::MARGIN, origin + TILE_SIZE + build::MARGIN);
+    points
+        .iter()
+        .any(|p| p.cmpge(lo).all() && p.cmple(hi).all())
+}
+
+/// Measured curbs which shape the tile at `origin`.
+fn curbs_near(origin: DVec2) -> impl Iterator<Item = &'static Curb> {
+    let curbs = measured().curbs.iter();
+    curbs.filter(move |c| reaches(origin, &c.line))
+}
+
+fn slabs_near(origin: DVec2) -> impl Iterator<Item = &'static Slab> {
+    let slabs = measured().slabs.iter();
+    slabs.filter(move |s| reaches(origin, &s.ring))
 }
 
 /// Lookups shared by every tile's build.

@@ -125,6 +125,14 @@ impl SurfaceBuilder {
         let land = (&tile.terrain, &tile.holes, &tile.areas);
         h = postcard::to_extend(&land, h)?;
         h = postcard::to_extend(&tile.lines, h)?;
+        for c in super::curbs_near(origin) {
+            let line: Vec<[f64; 2]> = c.line.iter().map(|p| p.to_array()).collect();
+            h = postcard::to_extend(&(line, c.road, c.walk, c.surface), h)?;
+        }
+        for s in super::slabs_near(origin) {
+            let ring: Vec<[f64; 2]> = s.ring.iter().map(|p| p.to_array()).collect();
+            h = postcard::to_extend(&(ring, s.surface), h)?;
+        }
         Ok(h.finish())
     }
 }

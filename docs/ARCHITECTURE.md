@@ -200,6 +200,14 @@ OpenStreetMap gives the lanes, and three later sources correct them, in order:
    fit would push roads into each other, both keep the map's lanes.  Wide
    streets without a center turn lane on the map gain one.
 
+Where buses pull in at an angle, the curb does not follow the lanes.
+`assets/network/curbs.toml` holds such curbs, measured from aerial photos, the
+bays along them, and slabs of other pavement which reach into a junction.
+`rtd-core` loads the file: `rtd-data` stops each bus at the bay's angle, and
+`rtd-world` cuts the pavement and the sidewalk to the curb.
+`assets/network/realigned-ways.toml` moves ways which the map draws in the wrong
+place, e.g., a bus lane under a roof.
+
 `RoadGraph::shoulders` holds the shoulders on which buses may drive, traced
 from `assets/network/bus-shoulders.toml`: the bus's path through each gore, and
 the places where the path crosses the lane of an on-ramp.  A path ends before
@@ -238,6 +246,10 @@ What stands beside the road comes from surveys, best first:
 - Corrections: `assets/scenery/buildings.toml` lists what recent aerial photos
   show and the sources miss, with the place, source, date, and confidence of
   each.  Check a corridor with `rtd-data imagery --overlay buildings`.
+- Shelters, benches, and trash cans at stops: `assets/service/stop_amenities.csv`,
+  from RTD's Bus Stop Inventory.  OpenStreetMap decides only at stops which the
+  inventory lacks.  `assets/service/stop_shelters.toml` places shelters measured
+  from photos.
 - Undergrowth: grass and shrubs grow on open land beside streets and tracks,
   as dense as `Settings::undergrowth` asks.  Low and Medium have only the
   textured ground.

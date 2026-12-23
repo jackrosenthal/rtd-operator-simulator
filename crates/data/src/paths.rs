@@ -2,6 +2,7 @@
 //! by default, turn lanes ahead of turns, and the curb at stops.
 
 use glam::{DVec2, DVec3};
+use rtd_core::curbs::{Bay, Curb, measured};
 use rtd_core::world::*;
 
 use crate::busways;
@@ -13,6 +14,11 @@ use crate::roads::Roads;
 const STEP: f64 = 1.5;
 /// Bus centerline to the curb while stopped.
 const CURB_GAP: f64 = 1.45;
+/// Meters over which a bend in the way through a bay rounds off.
+const BAY: f64 = 1.6;
+
+/// Slope of a bay below which a bus stands along the lane.
+const SLIGHT: f64 = 0.06;
 
 pub struct Path {
     pub pts: Vec<DVec3>,
@@ -335,12 +341,77 @@ pub fn locate(pts: &[DVec2], cum: &[f64], stops: &[(DVec2, f64)]) -> Vec<f64> {
     out
 }
 
+#[derive(Clone, Copy)]
 struct Control {
     p: DVec2,
     z: f64,
     leg: usize,
     /// Offset polylines meet at a corner here.
     corner: f64,
+    /// The bus steers hard at walking speed.
+    tight: bool,
+}
+
+/// Meters from the front of a bus to the steered axle, which follows the path.
+/// A bus which stands in a bay steers out from there.
+const AXLE: f64 = 2.4;
+
+/// How a bus gets to a stop beside the lane.
+enum Way {
+    /// Along the curb for this many meters.
+    Curb(f64),
+    /// Straight in along the line of a bay, at an angle with this slope.
+    Bay(f64, Bay),
+}
+
+/// A stop beside the lane, in meters along the road.
+struct Bump {
+    at: f64,
+    /// Where the stop stands along its street.
+    stop: f64,
+    /// Meters right of the lane.
+    shift: f64,
+    /// Meters before the stop where the bus begins to move over.
+    far: f64,
+    way: Way,
+}
+
+fn ease(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+impl Bump {
+    /// Slope of the way out of a bay, past the curb ahead.
+    const OUT: f64 = 0.36;
+
+    fn new(at: f64, stop: f64, shift: f64, far: f64, way: Way) -> Self {
+        Self {
+            at,
+            stop,
+            shift,
+            far,
+            way,
+        }
+    }
+
+    /// Meters right of the lane at `s`, where the lane is at `p` and leads
+    /// toward `dir`.
+    fn offset(&self, s: f64, p: DVec2, dir: DVec2) -> f64 {
+        let d = s - self.at;
+        match &self.way {
+            Way::Curb(near) if d < -near => self.shift * ease((d + self.far) / (self.far - near)),
+            Way::Curb(_) => self.shift * ease(1.0 - (d - 1.0) / 16.0),
+            Way::Bay(slope, bay) => {
+                let across = -geom::left(dir).perp_dot(bay.along);
+                if d < -self.far - 10.0 || across < 0.7 {
+                    return 0.0;
+                }
+                let line = (bay.front - p).perp_dot(bay.along) / across;
+                (line - (Self::OUT + slope) * (d + AXLE).max(0.0)).max(0.0)
+            }
+        }
+    }
 }
 
 /// `stops` lists every pattern's stops as `(position, hint)` sequences.
@@ -427,7 +498,10 @@ pub fn bus_path(
     }
 
     let base: Vec<f64> = (0..n)
-        .map(|i| attr(i).map_or(0.0, |(e, f)| choose_lane(e, f, ahead[i], express[i])))
+        .map(|i| {
+            let lane = attr(i).map_or(0.0, |(e, f)| choose_lane(e, f, ahead[i], express[i]));
+            past_bays(&g[i], lane)
+        })
         .collect();
 
     // Stops along the whole centerline.
@@ -443,8 +517,7 @@ pub fn bus_path(
         k += l.pts.len();
     }
     leg_start.push(center_cum[center_cum.len() - 1]);
-    // Place, shift, and where the bus begins to move over, and is in line.
-    let mut bumps: Vec<(f64, f64, [f64; 2])> = Vec::new();
+    let mut bumps: Vec<Bump> = Vec::new();
     for stops in patterns {
         for (s, &(p, _)) in locate(&center, &center_cum, stops).into_iter().zip(stops) {
             let i = (leg_start.partition_point(|&a| a <= s).max(1) - 1).min(n - 1);
@@ -456,6 +529,20 @@ pub fn bus_path(
             }
             let (q, d) = geom::point_at(&center, &center_cum, s);
             let right = -d.perp_dot(p - q);
+            if let Some(bay) = bay_at(p) {
+                let slope = -d.perp_dot(bay.along) / d.dot(bay.along).max(0.5);
+                let shift = right - base[i];
+                if slope < SLIGHT {
+                    bumps.push(Bump::new(s, s, shift.max(0.0), 36.0, Way::Curb(14.0)));
+                    continue;
+                }
+                if shift > 0.1 {
+                    let far = shift / slope;
+                    let at = s + (p - q).dot(d);
+                    bumps.push(Bump::new(at, s, shift, far, Way::Bay(slope, bay.clone())));
+                    continue;
+                }
+            }
             let half = e.width() as f64 / 2.0;
             let shift = if busways::platform(e) {
                 // Up to the platform at the right of the bus lane.
@@ -469,32 +556,24 @@ pub fn bus_path(
                 // Bays follow closely, and buses pass those which stand there.
                 let bay = e.class == RoadClass::Busway
                     && e.lanes.iter().any(|l| l.kind == LaneKind::Parking);
-                bumps.push((s, shift, if bay { [24.0, 7.0] } else { [36.0, 14.0] }));
+                let (far, near) = if bay { (24.0, 7.0) } else { (36.0, 14.0) };
+                bumps.push(Bump::new(s, s, shift, far, Way::Curb(near)));
             }
         }
     }
-    bumps.sort_by(|a, b| a.0.total_cmp(&b.0));
-    bumps.dedup_by(|a, b| (a.0 - b.0).abs() < 1.0);
-    let ease = |t: f64| {
-        let t = t.clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
+    bumps.sort_by(|a, b| a.at.total_cmp(&b.at));
+    bumps.dedup_by(|a, b| (a.at - b.at).abs() < 1.0);
+    let bumps_near = |s: f64| {
+        let from = bumps.partition_point(|b| b.at < s - 20.0);
+        bumps[from..].iter().take_while(move |b| b.at < s + 45.0)
     };
-    let bump_at = |s: f64| {
-        let from = bumps.partition_point(|b| b.0 < s - 20.0);
-        bumps[from..]
-            .iter()
-            .take_while(|b| b.0 < s + 45.0)
-            .map(|&(at, a, [far, near])| {
-                let d = s - at;
-                a * if d < -near {
-                    ease((d + far) / (far - near))
-                } else if d <= 1.0 {
-                    1.0
-                } else {
-                    ease(1.0 - (d - 1.0) / 16.0)
-                }
-            })
-            .fold(0.0, f64::max)
+    // Only for stops on the same street, between the corners at `s0` and `s1`.
+    let bump_at = |s: f64, p: DVec2, dir: DVec2, (s0, s1): (f64, f64)| {
+        let here = bumps_near(s).filter(|b| (s0..=s1).contains(&b.stop));
+        here.map(|b| b.offset(s, p, dir)).fold(0.0, f64::max)
+    };
+    let in_bay = |s: f64| {
+        bumps_near(s).any(|b| matches!(b.way, Way::Bay(..)) && (-12.0..10.0).contains(&(s - b.at)))
     };
 
     // Runs of legs between corners become offset polylines, joined where
@@ -527,10 +606,10 @@ pub fn bus_path(
             };
             let behind = 0.9 * stays(&mut (i..=k).rev(), base[k]);
             let room = stays(&mut (k + 1..=j), base[k + 1]);
-            let stop = bumps.partition_point(|b| b.0 < at);
+            let stop = bumps.partition_point(|b| b.at < at);
             // The bus leaves a stop, or pulls up to one, in one lane.
-            let left = stop.checked_sub(1).map_or(s0, |s| bumps[s].0 + 2.0);
-            let next = bumps.get(stop).map_or(s1, |b| b.0 - b.2[0]);
+            let left = stop.checked_sub(1).map_or(s0, |s| bumps[s].at + 2.0);
+            let next = bumps.get(stop).map_or(s1, |b| b.at - b.far);
             let (a, b) = if into_turn {
                 let b = at + len.min((0.6 * room).max(8.0));
                 // Several lanes take more room than the last block has.
@@ -566,11 +645,13 @@ pub fn bus_path(
                         .iter()
                         .map(|&(a, b, d)| d * ease((at - a) / (b - a)))
                         .sum::<f64>();
+                let p = p - geom::left(d) * lane;
                 run.push(Control {
-                    p: p - geom::left(d) * (lane + bump_at(at)),
+                    p: p - geom::left(d) * bump_at(at, p, d, (s0, s1)),
                     z: geom::lerp_at(&cum, &zs, s),
                     leg,
                     corner: 0.0,
+                    tight: in_bay(at),
                 });
             }
         }
@@ -581,6 +662,26 @@ pub fn bus_path(
     for run in runs {
         join(&mut ctl, run);
     }
+    let end = |last: bool| {
+        let stops = patterns.first()?;
+        let stop = if last { stops.last() } else { stops.first() };
+        bay_at(stop?.0)
+    };
+    if let Some(bay) = end(false) {
+        back_up(&mut ctl, bay);
+    }
+    if let Some(bay) = end(true) {
+        let ahead = |c: &Control| (c.p - bay.front).dot(bay.along);
+        while ctl.last().is_some_and(|c| ahead(c) > -AXLE) {
+            ctl.pop();
+        }
+        if let Some(last) = ctl.last().copied() {
+            ctl.extend([-1.6, -0.8, 0.0, 0.7, 1.4].map(|s| Control {
+                p: bay.front + bay.along * s,
+                ..last
+            }));
+        }
+    }
     // At speed, even a small shift takes a long way.
     finish(ctl, 13.0, 6.0, |leg| {
         let speed = attr(leg).map_or(0.0, |(e, _)| f64::from(e.speed_limit));
@@ -590,6 +691,63 @@ pub fn bus_path(
             6.0
         }
     })
+}
+
+fn bay_at(stop: DVec2) -> Option<&'static Bay> {
+    let bays = &measured().bays;
+    bays.iter().find(|b| b.mark().distance(stop) < 0.01)
+}
+
+/// Moves a lane, in meters right of the centerline, off to the left of buses
+/// which stand in slanted bays there or a little farther on.
+fn past_bays(leg: &LegGeom, lane: f64) -> f64 {
+    const LENGTH: f64 = 12.2;
+    const HALF: f64 = 1.3;
+    const ROOM: f64 = 0.35;
+    let pts: Vec<DVec2> = leg.pts.iter().map(|p| p.truncate()).collect();
+    let room = |bay: &Bay| {
+        let rear = bay.front - bay.along * LENGTH + geom::left(bay.along) * HALF;
+        let near = pts.windows(2).map(|w| {
+            let (off, t) = geom::seg_dist(rear, w[0], w[1]);
+            (off, w[0].lerp(w[1], t), (w[1] - w[0]).normalize_or_zero())
+        });
+        let (_, q, d) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
+        let right = -d.perp_dot(rear - q);
+        let along = d.dot(rear - q).abs() < 20.0
+            && d.dot(bay.along) > 0.8
+            && -d.perp_dot(bay.along) > SLIGHT;
+        (along && right.abs() < 12.0).then_some(right - HALF - ROOM)
+    };
+    let least = measured().bays.iter().filter_map(room);
+    least.fold(lane, f64::min).max(lane - 3.5)
+}
+
+/// Begins the way at a bay a bus length before the stop, so that the bus stands
+/// at the angle of the bay.
+fn back_up(ctl: &mut Vec<Control>, bay: &Bay) {
+    const LENGTH: f64 = 19.0;
+    let ahead = |c: &Control| (c.p - bay.front).dot(bay.along);
+    let Some(first) = ctl.first().copied().filter(|c| ahead(c) > -LENGTH) else {
+        return;
+    };
+    let from = ctl.iter().position(|c| ahead(c) > -AXLE + 0.8);
+    let from = from.unwrap_or(0);
+    let next = ctl[from];
+    let far = ctl[(from + 8).min(ctl.len() - 1)];
+    let grade = (far.z - next.z) / far.p.distance(next.p).max(5.0);
+    ctl.drain(..from);
+    let count = ((LENGTH - AXLE) / STEP).ceil() as usize;
+    let behind = (0..=count).rev().map(|k| {
+        let back = AXLE + (LENGTH - AXLE) * k as f64 / count as f64;
+        Control {
+            p: bay.front - bay.along * back,
+            z: next.z - grade * back,
+            corner: 0.0,
+            tight: true,
+            ..first
+        }
+    });
+    ctl.splice(0..0, behind);
 }
 
 trait Drivable {
@@ -651,6 +809,7 @@ fn join(a: &mut Vec<Control>, mut b: Vec<Control>) {
             z,
             leg,
             corner,
+            tight: false,
         });
         let to = b.first().map(|c| (c.p, c.z, c.leg));
         if let Some((to, z, leg)) = to {
@@ -674,8 +833,14 @@ fn fill(a: &mut Vec<Control>, from: DVec2, to: DVec2, z: f64, leg: usize) {
             z,
             leg,
             corner: 0.0,
+            tight: false,
         });
     }
+}
+
+fn bends_right(p: &[DVec2], i: usize) -> bool {
+    let (a, b) = (p[i.saturating_sub(4)], p[(i + 4).min(p.len() - 1)]);
+    (p[i] - a).perp_dot(b - p[i]) < 0.0
 }
 
 /// Meters over which the path spreads a change of direction: `stiffness` near
@@ -706,6 +871,22 @@ fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64, cruise: impl Fn(usize)
         .map(|i| (s[(i + 1).min(n - 1)] - s[i.saturating_sub(1)]) / 2.0)
         .collect();
     let corners: Vec<usize> = (0..n).filter(|&i| ctl[i].corner > 0.0).collect();
+    let to_corner = |i: usize| {
+        let k = corners.partition_point(|&c| c < i);
+        let near = [k.checked_sub(1), Some(k)].into_iter().flatten();
+        near.filter_map(|k| corners.get(k))
+            .map(|&c| (s[c] - s[i]).abs())
+            .fold(f64::INFINITY, f64::min)
+    };
+    let mut k4: Vec<f64> = (0..n)
+        .map(|i| {
+            if ctl[i].tight {
+                return BAY.powi(4);
+            }
+            let far = ((to_corner(i) - 30.0) / 60.0).clamp(0.0, 1.0);
+            (stiffness + (cruise(ctl[i].leg) - stiffness) * far).powi(4)
+        })
+        .collect();
     for (c, &i) in corners.iter().enumerate() {
         let room = [
             c.checked_sub(1)
@@ -714,6 +895,14 @@ fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64, cruise: impl Fn(usize)
                 .get(c + 1)
                 .map_or(s[n - 1] - s[i], |&j| (s[j] - s[i]) * 0.55),
         ];
+        // The bus swings wide around a curb which reaches out past the lanes.
+        let curbs = &measured().curbs;
+        let squeezed = |c: &Curb| c.line.iter().any(|q| q.distance(p[i]) < 11.0);
+        let (radius, stiffness) = if bends_right(&p, i) && curbs.iter().any(squeezed) {
+            (radius * 0.7, 3.0)
+        } else {
+            (radius, stiffness)
+        };
         let free = radius * ctl[i].corner;
         for (side, room) in room.into_iter().enumerate() {
             let free = free.min(room).max(0.5);
@@ -729,29 +918,17 @@ fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64, cruise: impl Fn(usize)
                 }
                 let f = ((d / free - 0.8) / 0.5).clamp(0.0, 1.0);
                 w[k] *= 1e-4 + f * f;
+                k4[k] = stiffness.powi(4);
             }
         }
     }
-    let to_corner = |i: usize| {
-        let k = corners.partition_point(|&c| c < i);
-        let near = [k.checked_sub(1), Some(k)].into_iter().flatten();
-        near.filter_map(|k| corners.get(k))
-            .map(|&c| (s[c] - s[i]).abs())
-            .fold(f64::INFINITY, f64::min)
-    };
-    let k: Vec<f64> = (0..n)
-        .map(|i| {
-            let far = ((to_corner(i) - 30.0) / 60.0).clamp(0.0, 1.0);
-            (stiffness + (cruise(ctl[i].leg) - stiffness) * far).powi(4)
-        })
-        .collect();
     let xs: Vec<f64> = p.iter().map(|p| p.x).collect();
     let ys: Vec<f64> = p.iter().map(|p| p.y).collect();
     let zs: Vec<f64> = ctl.iter().map(|c| c.z).collect();
     let flat = vec![1.0; n];
     let (x, y, z) = (
-        geom::smooth(&s, &xs, &w, &k),
-        geom::smooth(&s, &ys, &w, &k),
+        geom::smooth(&s, &xs, &w, &k4),
+        geom::smooth(&s, &ys, &w, &k4),
         geom::smooth(&s, &zs, &flat, &vec![100.0; n]),
     );
     let full: Vec<DVec3> = (0..n).map(|i| DVec3::new(x[i], y[i], z[i])).collect();
@@ -801,6 +978,7 @@ pub fn rail_path(
                 z: geom::lerp_at(&cum, &zs, s),
                 leg,
                 corner: 0.0,
+                tight: false,
             });
         }
     }
@@ -810,6 +988,23 @@ pub fn rail_path(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bus_turns_out_of_a_bay_at_the_front_axle() {
+        let bay = Bay {
+            stop_id: String::new(),
+            front: DVec2::new(3.0, 100.0),
+            along: DVec2::new(0.2, 1.0).normalize(),
+            sign: DVec2::ZERO,
+        };
+        let bay = Bump::new(100.0, 100.0, 3.0, 15.0, Way::Bay(0.2, bay));
+        let offset = |s: f64| bay.offset(s, DVec2::Y * s, DVec2::Y);
+        assert_eq!(offset(80.0), 0.0);
+        let slope = |s: f64| (offset(s + 0.1) - offset(s)) / 0.1;
+        assert!((slope(90.0) - 0.2).abs() < 1e-6);
+        assert!((slope(100.0 - AXLE + 0.1) + Bump::OUT).abs() < 1e-6);
+        assert_eq!(offset(110.0), 0.0);
+    }
 
     #[test]
     fn a_kink_is_no_corner() {

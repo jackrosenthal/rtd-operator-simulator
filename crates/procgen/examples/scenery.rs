@@ -162,7 +162,6 @@ fn main() -> Result<()> {
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.join("pack/roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.join("pack/rails.bin"))?);
     let network: rtd_core::network::Network = pack::load(&args.data.join("pack/network.bin"))?;
-    let ridership = pack::load(&args.data.join("pack/ridership.bin")).ok();
     let horizon = Arc::new(pack::load(&args.data.join("pack/horizon.bin"))?);
     let palette = Palette::new(renderer.uploader());
     let materials = landmarks::Materials::new(renderer.uploader(), &palette);
@@ -172,7 +171,7 @@ fn main() -> Result<()> {
     };
     let mut world = World {
         signs: signs.sign,
-        service: Service::new(&network, ridership.as_ref()),
+        service: Service::new(&network),
         paint: GroundMaterials::new(renderer.uploader()),
         landmarks: materials,
         streets: Streets::new(&roads, &rails),

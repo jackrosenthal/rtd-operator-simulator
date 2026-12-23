@@ -1,5 +1,6 @@
 //! RTD's stops and stations: signs, shelters, platforms, and gates.
 
+pub(crate) mod boulder;
 mod civic;
 mod garages;
 mod halls;
@@ -14,7 +15,6 @@ use std::collections::HashMap;
 
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
-use rtd_core::ridership::Ridership;
 use rtd_core::world::{AreaKind, Building, PropKind, Tile};
 
 use crate::clocks::{Digits, Style};
@@ -46,8 +46,6 @@ pub(crate) struct Stop {
     /// Routes that call here, with a headsign and a color, in the order that
     /// signs list them.
     pub routes: Vec<Call>,
-    /// Riders who board on an average weekday.
-    pub boardings: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -61,7 +59,7 @@ pub(crate) struct Call {
 }
 
 impl Service {
-    pub fn new(net: &Network, ridership: Option<&Ridership>) -> Self {
+    pub fn new(net: &Network) -> Self {
         let mut stops: Vec<Stop> = net
             .stops
             .iter()
@@ -73,7 +71,6 @@ impl Service {
                 pos: Vec3::from(s.pos),
                 mode: Mode::Bus,
                 routes: Vec::new(),
-                boardings: 0.0,
             })
             .collect();
         for p in &net.patterns {
@@ -93,16 +90,6 @@ impl Service {
                         color: route.color,
                         text: route.text_color,
                     });
-                }
-            }
-        }
-        if let Some(r) = ridership.filter(|r| r.feed_version == net.feed_version) {
-            // Trips of every service are in the pack; about a third of them
-            // run on one weekday.
-            for (t, riders) in net.trips.iter().zip(&r.trips) {
-                let calls = &net.patterns[t.pattern.ix()].stops;
-                for (call, count) in calls.iter().zip(&riders.stops) {
-                    stops[call.stop.ix()].boardings += count.boardings / 3.0;
                 }
             }
         }
@@ -178,7 +165,12 @@ pub(crate) fn short_name(name: &str) -> String {
 
 /// Whether a station's model takes the place of a building.
 pub fn replaces(tile: &Tile, b: &Building) -> bool {
-    if union::replaces(b) || civic::replaces(b) || garages::replaces(b) || plaza::covers(b) {
+    if union::replaces(b)
+        || civic::replaces(b)
+        || garages::replaces(b)
+        || plaza::covers(b)
+        || boulder::covers(b)
+    {
         return true;
     }
     if shelter(tile, b).is_some() {
@@ -288,6 +280,7 @@ pub(crate) fn build(s: &mut Site) {
     civic::build(s);
     garages::build(s);
     halls::build(s);
+    boulder::build(s);
 }
 
 /// Stands a machine on the closest platform, clear of the edge.

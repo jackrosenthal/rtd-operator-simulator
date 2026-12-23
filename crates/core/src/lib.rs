@@ -2,6 +2,7 @@
 //! vehicle interfaces.
 
 pub mod assets;
+pub mod curbs;
 pub mod geo;
 pub mod network;
 pub mod pack;

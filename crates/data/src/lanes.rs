@@ -13,6 +13,7 @@ use rtd_core::world::*;
 use serde::Deserialize;
 use tracing::{info, warn};
 
+use crate::build;
 use crate::busways;
 use crate::curbs::{self, Curbs, Way, cells};
 use crate::geom;
@@ -248,7 +249,14 @@ fn reversed(lanes: &[Lane]) -> Vec<Lane> {
 
 /// Identifies the corrections and the pavement.
 pub fn fingerprint(data: &Path) -> Result<String> {
-    let text = [REVIEWED, SURVEYED, shoulders::STRETCHES, paving::REVIEWED].map(|t| {
+    let text = [
+        REVIEWED,
+        SURVEYED,
+        shoulders::STRETCHES,
+        paving::REVIEWED,
+        build::REALIGNED,
+    ]
+    .map(|t| {
         let mut h = std::hash::DefaultHasher::new();
         t.hash(&mut h);
         h.finish()

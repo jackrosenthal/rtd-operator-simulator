@@ -19,8 +19,9 @@ pub(super) fn sign(s: &mut Site, at: Vec3, heading: f32, id: &str) {
     let o = s.local(at);
     let pal = &s.lib.palette;
     if let Some(gate) = &stop.gate {
-        // Union Station's gates are doors, not poles.
-        if !super::union::inside(at.truncate()) {
+        // Union Station's gates are doors, and Boulder's letters hang on lamps.
+        let own = super::union::inside(at.truncate()) || super::boulder::has_sign(at.truncate());
+        if !own {
             gate_sign(&mut s.near, &mut s.far, pal, o, heading, gate, stop);
         }
         return;
@@ -89,39 +90,6 @@ pub(super) fn sign(s: &mut Site, at: Vec3, heading: f32, id: &str) {
             }
             let (u0, u1) = span(side, PLATE[0], reach);
             s.far.rect(pal.sheeted(color), &f, u0, u1, 0.0, tall, 0.0);
-        }
-    }
-
-    // Busy stops without a shelter get a bench and a can.
-    let behind = Vec2::from_angle(heading);
-    let road = (-toward) * 1.0;
-    let side = f.r.truncate() * road;
-    let bench = at.truncate() + behind * 2.6 + side * 0.9;
-    let dry = |s: &Site, p: Vec2| s.streets.clearance(p, 4.0) > 0.7 && !super::union::doorway(p);
-    // Limits that give the shares of real stops with seats, cans, and shelters:
-    // 43%, 24%, and 17%.
-    if (13.0..60.0).contains(&stop.boardings) && dry(s, bench) {
-        let p = bench.extend(s.ground(bench, at.z));
-        let face = -side;
-        s.add(Item::Bench, p, face.y.atan2(face.x));
-    }
-    if stop.boardings > 24.0 {
-        let q = at.truncate() + behind * 1.1 + side * 0.7;
-        if dry(s, q) {
-            let p = q.extend(s.ground(q, at.z));
-            s.add(Item::TrashCan, p, heading);
-        }
-    }
-    let served = s.input.tile.props.iter().any(|p| {
-        matches!(p.kind, PropKind::BusShelter)
-            && Vec2::new(p.pos[0], p.pos[1]).distance(at.truncate()) < 18.0
-    });
-    if stop.boardings >= 60.0 && !served {
-        let q = at.truncate() + behind * 5.0 + side * 1.7;
-        if dry(s, q) {
-            let p = q.extend(s.ground(q, at.z));
-            let face = -side;
-            shelter(s, p, face.y.atan2(face.x));
         }
     }
 }
@@ -492,10 +460,24 @@ fn gate_sign(
             o + Vec3::new(0.03, 0.03, 3.3),
         );
     }
-    let f = Frame::facing(o + Vec3::Z * 2.3, heading);
+    blade(near, far, p, o + Vec3::Z * 2.3, heading, gate, Some(stop));
+}
+
+/// Plate with a gate's letter and routes, on both sides of a post at `o`.
+pub(super) fn blade(
+    near: &mut Builder,
+    far: &mut Builder,
+    p: &Palette,
+    o: Vec3,
+    heading: f32,
+    gate: &str,
+    stop: Option<&Stop>,
+) {
+    let black = p.painted(BLACK);
+    let f = Frame::facing(o, heading);
     let (w, h) = (0.44, 0.98);
     for (f, side) in [(f, 1.0f32), (f.flipped(), -1.0)] {
-        let (u0, u1) = span(side, 0.05, 0.05 + w);
+        let (u0, u1) = span(side, 0.06, 0.06 + w);
         let mid = (u0 + u1) / 2.0;
         for b in [&mut *near, &mut *far] {
             b.rect(p.sheeted(rgb(0x8d9294)), &f, u0, u1, 0.0, h, 0.012);
@@ -513,7 +495,7 @@ fn gate_sign(
         let bold = Text::new(Font::Sans, 0.06, WHITE).align(Align::Center);
         let small = Text::new(Font::Sans, 0.032, WHITE).align(Align::Center);
         let mut v = h - 0.6;
-        for call in stop.routes.iter().take(3) {
+        for call in stop.iter().flat_map(|s| s.routes.iter()).take(3) {
             p.label_within(near, &c.moved(0.0, v, 0.0), &call.route, &bold, w - 0.08);
             let place = title(&call.headsign);
             p.label_within(near, &c.moved(0.0, v - 0.05, 0.0), &place, &small, w - 0.06);
@@ -579,7 +561,7 @@ pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
             Item::ShelterVault(arterial.then_some(ad))
         }
     };
-    place(s, item, at, heading, 2.6);
+    place(s, item, at, heading);
 }
 
 /// Shelters which maps and scans show as small buildings.
@@ -610,19 +592,14 @@ pub(super) fn mapped(s: &mut Site) {
         let heading = n.y.atan2(n.x);
         if half.x > 3.6 {
             let ad = Rng::at(c.x, c.y).below(4) as u8;
-            place(s, Item::ShelterLong(ad), at, heading, 5.6);
+            place(s, Item::ShelterLong(ad), at, heading);
         } else {
             shelter(s, at, heading);
         }
     }
 }
 
-/// A shelter with a trash can `beside` its middle.
-fn place(s: &mut Site, item: Item, at: Vec3, heading: f32, beside: f32) {
+fn place(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let i = s.add(item, at, heading);
     s.out.lamps.push(i);
-    let f = Frame::facing(at, heading);
-    let can = f.at(-beside, 0.0, 0.1);
-    let g = can.truncate();
-    s.add(Item::TrashCan, g.extend(s.ground(g, at.z)), heading);
 }

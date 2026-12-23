@@ -487,3 +487,35 @@ to = [39.753940, -105.001910]
 lanes = ">shoulder 2.0 >drive 3.3 >drive 3.5 >parking 2.5"
 source = "DRAPP"
 place = "17th Street to midblock, southwestbound"
+
+[[lanes]]
+street = "14th Street"
+from = [40.016615, -105.276752]
+to = [40.017269, -105.276972]
+lanes = "<drive 7.2 >drive 6.4"
+source = "DRAPP, Esri"
+place = "Boulder, Canyon Boulevard to Walnut Street: buses and bikes only, and no lane lines"
+
+[[lanes]]
+street = "14th Street"
+from = [40.016231, -105.276621]
+to = [40.015211, -105.276279]
+lanes = "<drive 4.8 >drive 4.5"
+source = "Esri, October 2025"
+place = "Boulder, Canyon Boulevard to Arapahoe Avenue: rebuilt in 2025, without parking"
+
+[[lanes]]
+street = "14th Street"
+from = [40.018170, -105.277253]
+to = [40.017690, -105.277092]
+lanes = ">parking 2.2 >drive 6.2 >parking 5.2"
+source = "DRAPP, Esri"
+place = "Boulder, alley to Walnut Street: one way south, with angled parking on the west side"
+
+[[lanes]]
+street = "14th Street"
+from = [40.017690, -105.277092]
+to = [40.017530, -105.277038]
+lanes = ">drive 6.5"
+source = "DRAPP, Esri"
+place = "Boulder, at Walnut Street: walks reach out to the lane"

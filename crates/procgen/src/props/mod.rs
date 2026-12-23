@@ -4,6 +4,7 @@ mod crossings;
 mod growth;
 mod items;
 mod lines;
+pub(crate) mod regulatory;
 pub(crate) mod signals;
 mod signs;
 mod transit;
@@ -376,7 +377,10 @@ pub fn build(
         .collect();
     for p in &input.tile.props {
         let at = Vec2::new(p.pos[0], p.pos[1]);
-        if crate::stations::plaza::replaces(p) || crate::buildings::fells(p) {
+        if crate::stations::plaza::replaces(p)
+            || crate::stations::boulder::replaces(p)
+            || crate::buildings::fells(p)
+        {
             continue;
         }
         if let PropKind::Tree { height, conifer } = p.kind {

@@ -10,6 +10,13 @@
   the [RTD ridership dashboards](https://www.rtd-denver.com/public-information-dashboards/ridership).
   The `month` column dates each figure.
 
+## Bus stops
+
+- `service/stop_amenities.csv`: shelters, benches, and trash cans from the
+  Regional Transportation District's public
+  [Bus Stop Inventory](https://services3.arcgis.com/KXwuAPdDGpfowjTM/arcgis/rest/services/RTD_Bus_Stop_Inventory_April2026_DashboardShapefile/FeatureServer/97),
+  April 2026.
+
 ## Traffic
 
 - `traffic/volumes.toml`: 2025 traffic counts from the Colorado Department of

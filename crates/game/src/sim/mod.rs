@@ -776,6 +776,7 @@ impl Sim {
         if self.rail() || !at_stop {
             return (p, h);
         }
+        let (p, h) = self.on_axles().unwrap_or((p, h));
         let right = self.bay(self.dist).right;
         let right = if right == 0.0 { 0.0 } else { right + 0.14 };
         let out = DVec2::from_angle(h - FRAC_PI_2);
@@ -789,6 +790,22 @@ impl Sim {
             p -= (out * short.max(0.05)).extend(0.0);
         }
         (p, h)
+    }
+
+    /// Front and heading of a bus with both ends of the wheelbase on the way,
+    /// which may turn out of a bay ahead of the front axle.
+    fn on_axles(&self) -> Option<(DVec3, f64)> {
+        let axles = &self.spec.axles;
+        let ahead = f64::from(axles.iter().find(|a| a.steered)?.offset);
+        let behind = f64::from(axles.iter().find(|a| !a.steered)?.offset);
+        let [a, b] = [ahead, behind].map(|d| self.leg.line.at(self.dist - d).0);
+        let along = (a - b).truncate();
+        if along.length() < 0.8 * (behind - ahead) {
+            return None;
+        }
+        let z = self.leg.line.at(self.dist).0.z;
+        let p = a.truncate() + along.normalize() * ahead;
+        Some((p.extend(z), along.to_angle()))
     }
 
     /// The least room between the tires and the curb at the right, with the
@@ -1779,7 +1796,7 @@ impl Sim {
         }
     }
 
-    /// From the front door and from the rear wheels to the curb.
+    /// From the front door and from the drive wheels to the curb.
     fn curb_gaps(&self) -> (Option<f32>, Option<f32>) {
         let state = self.player.lead();
         let half = f64::from(self.spec.width) / 2.0;
@@ -1795,7 +1812,7 @@ impl Sim {
             .spec
             .axles
             .iter()
-            .rfind(|a| !a.steered)
+            .rfind(|a| a.driven)
             .map_or(self.spec.length * 0.7, |a| a.offset);
         (gap(door), gap(rear))
     }

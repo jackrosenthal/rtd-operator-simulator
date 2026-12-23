@@ -1,0 +1,466 @@
+# Curbs measured from aerial photos, where buses pull in at an angle, or where
+# the lanes do not reach the real curb.  `line` follows the face of the curb
+# with the pavement at the left.  The ground is paved for `road` meters at the
+# left, and raised for `walk` meters at the right.
+#
+# A `slab` is pavement of another kind which reaches past the lanes.
+#
+# At a `bay`, the middle of the front bumper stops at `front`, facing the
+# compass `heading`.  `sign` is the place of the pole.
+
+[[curb]]
+place = "14th Street and Walnut Street, southwest corner"
+line = [
+  [40.0172897, -105.2773228],
+  [40.0173141, -105.2772913],
+  [40.0173186, -105.2772799],
+  [40.0173281, -105.2772364],
+  [40.0173370, -105.2771917],
+  [40.0173396, -105.2771601],
+  [40.0173379, -105.2771344],
+  [40.0173325, -105.2771133],
+  [40.0173254, -105.2770922],
+  [40.0173146, -105.2770757],
+  [40.0172967, -105.2770640],
+  [40.0172688, -105.2770545],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "DRAPP 2022, partly in shade"
+
+[[curb]]
+place = "Walnut Street and 15th Street, southwest corner"
+line = [
+  [40.0175346, -105.2761198],
+  [40.0175986, -105.2758445],
+  [40.0175986, -105.2758153],
+  [40.0175951, -105.2757918],
+  [40.0175879, -105.2757684],
+  [40.0175754, -105.2757449],
+  [40.0175619, -105.2757308],
+  [40.0175421, -105.2757237],
+  [40.0175151, -105.2757130],
+  [40.0174747, -105.2756988],
+]
+road = 4.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "DRAPP 2022, partly in shade"
+
+[[curb]]
+place = "14th Street and Walnut Street, southeast corner"
+line = [
+  [40.0173093, -105.2769067],
+  [40.0173248, -105.2769083],
+  [40.0173427, -105.2769070],
+  [40.0173596, -105.2768970],
+  [40.0173700, -105.2768775],
+  [40.0173789, -105.2768418],
+  [40.0173947, -105.2767624],
+]
+road = 4.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "inferred"
+source = "DRAPP 2022, in the shade of the station; dusk photo of March 6, 2025"
+
+[[curb]]
+place = "14th Street and Canyon Boulevard, northeast corner"
+line = [
+  [40.0165498, -105.2764548],
+  [40.0165349, -105.2765345],
+  [40.0165323, -105.2765759],
+  [40.0165445, -105.2766127],
+  [40.0165671, -105.2766396],
+  [40.0166052, -105.2766585],
+]
+road = 10.5
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "DRAPP 2022, Esri"
+
+[[curb]]
+place = "14th Street and Canyon Boulevard, northwest corner"
+line = [
+  [40.0165990, -105.2768306],
+  [40.0165551, -105.2768171],
+  [40.0165224, -105.2768182],
+  [40.0164906, -105.2768378],
+  [40.0164692, -105.2768753],
+  [40.0164508, -105.2769539],
+]
+road = 12.5
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "DRAPP 2022, Esri"
+
+[[curb]]
+place = "14th Street, east side, Gates D, C, B, and A"
+line = [
+  [40.0166052, -105.2766585],
+  [40.0166139, -105.2766614],
+  [40.0166678, -105.2766710],
+  [40.0167021, -105.2766716],
+  [40.0167108, -105.2766745],
+  [40.0167278, -105.2766875],
+  [40.0167452, -105.2767030],
+  [40.0167576, -105.2767108],
+  [40.0167619, -105.2767122],
+  [40.0167977, -105.2767194],
+  [40.0168342, -105.2767232],
+  [40.0168617, -105.2767251],
+  [40.0168713, -105.2767283],
+  [40.0168948, -105.2767459],
+  [40.0169102, -105.2767620],
+  [40.0169221, -105.2767720],
+  [40.0169350, -105.2767775],
+  [40.0169699, -105.2767892],
+  [40.0169880, -105.2767917],
+  [40.0170293, -105.2767946],
+  [40.0170657, -105.2767984],
+  [40.0170829, -105.2768011],
+  [40.0170915, -105.2768046],
+  [40.0171041, -105.2768161],
+  [40.0171193, -105.2768333],
+  [40.0171314, -105.2768422],
+  [40.0171428, -105.2768460],
+  [40.0171493, -105.2768458],
+  [40.0171906, -105.2768488],
+  [40.0172433, -105.2768549],
+  [40.0172594, -105.2768585],
+  [40.0172654, -105.2768654],
+  [40.0172739, -105.2768791],
+  [40.0172843, -105.2768923],
+  [40.0172965, -105.2769012],
+  [40.0173093, -105.2769067],
+  [40.0173248, -105.2769083],
+]
+road = 3.0
+walk = 4.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[curb]]
+place = "14th Street, east side, Gate M"
+line = [
+  [40.0159976, -105.2764861],
+  [40.0160109, -105.2764894],
+  [40.0160884, -105.2764972],
+  [40.0161570, -105.2765033],
+  [40.0161725, -105.2765049],
+  [40.0161833, -105.2765109],
+  [40.0162075, -105.2765299],
+  [40.0162331, -105.2765554],
+  [40.0162437, -105.2765675],
+  [40.0162592, -105.2765739],
+]
+road = 3.0
+walk = 2.5
+surface = "Concrete"
+confidence = "confirmed"
+source = "Esri, October 22, 2025; City of Boulder, final design schematic of August 2024"
+
+[[curb]]
+place = "14th Street, west side, Gate R"
+line = [
+  [40.0162294, -105.2766776],
+  [40.0162117, -105.2766729],
+  [40.0161388, -105.2766653],
+  [40.0160753, -105.2766573],
+  [40.0160617, -105.2766552],
+  [40.0160493, -105.2766474],
+  [40.0160259, -105.2766250],
+  [40.0160048, -105.2766047],
+  [40.0159939, -105.2765986],
+]
+road = 3.0
+walk = 2.5
+surface = "Concrete"
+confidence = "confirmed"
+source = "Esri, October 22, 2025; City of Boulder, final design schematic of August 2024"
+
+[[curb]]
+place = "14th Street, west side, Gate S"
+line = [
+  [40.0158936, -105.2765650],
+  [40.0158803, -105.2765617],
+  [40.0157849, -105.2765503],
+  [40.0156941, -105.2765392],
+  [40.0156806, -105.2765371],
+  [40.0156701, -105.2765287],
+  [40.0156539, -105.2765027],
+  [40.0156444, -105.2764850],
+  [40.0156320, -105.2764772],
+]
+road = 3.0
+walk = 2.5
+surface = "Concrete"
+confidence = "confirmed"
+source = "Esri, October 22, 2025; City of Boulder, final design schematic of August 2024"
+
+[[curb]]
+place = "Hall, Gates 1 to 4"
+line = [
+  [40.0173843, -105.2765520],
+  [40.0173493, -105.2765407],
+  [40.0172734, -105.2765170],
+  [40.0172131, -105.2765082],
+  [40.0171900, -105.2764996],
+  [40.0171401, -105.2764697],
+  [40.0170591, -105.2764715],
+  [40.0170222, -105.2764697],
+  [40.0170133, -105.2764675],
+  [40.0169725, -105.2764231],
+  [40.0168930, -105.2764175],
+  [40.0168622, -105.2764160],
+  [40.0168534, -105.2764139],
+  [40.0168153, -105.2763712],
+  [40.0167105, -105.2763678],
+  [40.0166732, -105.2763389],
+]
+road = 10.0
+walk = 24.0
+surface = "Concrete"
+confidence = "inferred"
+source = "RTD station diagram, scaled to the walls in DRAPP 2022 and Esri"
+
+[[curb]]
+place = "Hall, east side"
+line = [
+  [40.0166957, -105.2762255],
+  [40.0167624, -105.2762155],
+  [40.0173814, -105.2764257],
+  [40.0174077, -105.2764341],
+]
+road = 4.0
+walk = 2.0
+surface = "Concrete"
+confidence = "inferred"
+source = "RTD station diagram, scaled to the walls in DRAPP 2022 and Esri"
+
+[[curb]]
+place = "Way into the hall from Walnut Street, west side"
+line = [
+  [40.0174250, -105.2766092],
+  [40.0174123, -105.2765747],
+  [40.0173843, -105.2765520],
+  [40.0173494, -105.2765403],
+]
+road = 6.0
+walk = 3.0
+surface = "Concrete"
+confidence = "inferred"
+source = "RTD station diagram; night photo of the entrance"
+
+[[curb]]
+place = "Way into the hall from Walnut Street, east side"
+line = [
+  [40.0173772, -105.2764238],
+  [40.0174120, -105.2764355],
+  [40.0174405, -105.2764330],
+  [40.0174633, -105.2764164],
+]
+road = 6.0
+walk = 2.0
+surface = "Concrete"
+confidence = "inferred"
+source = "RTD station diagram; night photo of the entrance"
+
+[[curb]]
+place = "Way out to Canyon Boulevard, west side"
+line = [
+  [40.0166775, -105.2763404],
+  [40.0166505, -105.2763362],
+  [40.0166312, -105.2763394],
+  [40.0166083, -105.2763474],
+  [40.0165878, -105.2763708],
+  [40.0165677, -105.2764064],
+]
+road = 8.0
+walk = 3.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[curb]]
+place = "Way out to Canyon Boulevard, east side"
+line = [
+  [40.0166112, -105.2761730],
+  [40.0166115, -105.2761949],
+  [40.0166390, -105.2762065],
+  [40.0167000, -105.2762270],
+]
+road = 6.0
+walk = 2.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[slab]]
+place = "14th Street at Canyon Boulevard"
+ring = [
+  [40.0165455, -105.2768187],
+  [40.0165224, -105.2768182],
+  [40.0164906, -105.2768378],
+  [40.0164692, -105.2768753],
+  [40.0165349, -105.2765345],
+  [40.0165323, -105.2765759],
+  [40.0165445, -105.2766127],
+  [40.0165671, -105.2766396],
+  [40.0165790, -105.2766497],
+]
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022, Esri"
+
+[[slab]]
+place = "14th Street at Walnut Street"
+ring = [
+  [40.0172790, -105.2770598],
+  [40.0172967, -105.2770640],
+  [40.0173146, -105.2770757],
+  [40.0173254, -105.2770922],
+  [40.0173325, -105.2771133],
+  [40.0173404, -105.2771159],
+  [40.0173848, -105.2768921],
+  [40.0173700, -105.2768775],
+  [40.0173596, -105.2768970],
+  [40.0173427, -105.2769070],
+  [40.0173248, -105.2769083],
+  [40.0173093, -105.2769067],
+]
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022, Esri"
+
+[[bay]]
+stop_id = "33236"
+place = "Gate A"
+front = [40.0172471, -105.2768723]
+heading = 356.0
+sign = [40.0172381, -105.2768344]
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[bay]]
+stop_id = "10097"
+place = "Gate B"
+front = [40.0170795, -105.2768167]
+heading = 357.7
+sign = [40.0170770, -105.2767792]
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[bay]]
+stop_id = "34280"
+place = "Gate C"
+front = [40.0168584, -105.2767408]
+heading = 357.7
+sign = [40.0168553, -105.2767012]
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[bay]]
+stop_id = "34282"
+place = "Gate D"
+front = [40.0166993, -105.2766921]
+heading = 353.5
+sign = [40.0166998, -105.2766503]
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[bay]]
+stop_id = "35518"
+place = "Gate M"
+front = [40.0161646, -105.2765203]
+heading = 356.2
+sign = [40.0161595, -105.2764860]
+confidence = "confirmed"
+source = "Esri, October 22, 2025; City of Boulder, final design schematic of August 2024"
+
+[[bay]]
+stop_id = "35521"
+place = "Gate R"
+front = [40.0160695, -105.2766401]
+heading = 175.0
+sign = [40.0160747, -105.2766741]
+confidence = "confirmed"
+source = "Esri, October 22, 2025; City of Boulder, final design schematic of August 2024"
+
+[[bay]]
+stop_id = "35522"
+place = "Gate S"
+front = [40.0156893, -105.2765221]
+heading = 174.7
+sign = [40.0156953, -105.2765565]
+confidence = "confirmed"
+source = "Esri, October 22, 2025; City of Boulder, final design schematic of August 2024"
+
+[[bay]]
+stop_id = "18977"
+place = "Gate 1"
+front = [40.0172194, -105.2764932]
+heading = 174.2
+sign = [40.0172296, -105.2765190]
+confidence = "inferred"
+source = "RTD station diagram"
+
+[[bay]]
+stop_id = "26100"
+place = "Gate 2"
+front = [40.0170232, -105.2764537]
+heading = 181.7
+sign = [40.0170385, -105.2764813]
+confidence = "inferred"
+source = "RTD station diagram"
+
+[[bay]]
+stop_id = "26101"
+place = "Gate 3"
+front = [40.0168638, -105.2764002]
+heading = 179.7
+sign = [40.0168760, -105.2764250]
+confidence = "inferred"
+source = "RTD station diagram"
+
+[[bay]]
+stop_id = "26102"
+place = "Gate 4"
+front = [40.0167157, -105.2763521]
+heading = 181.0
+sign = [40.0167229, -105.2763834]
+confidence = "inferred"
+source = "RTD station diagram"
+
+[[bay]]
+stop_id = "26110"
+place = "Gate H"
+front = [40.0173503, -105.2771902]
+heading = 75.7
+sign = [40.0173298, -105.2771930]
+confidence = "inferred"
+source = "DRAPP 2022, by the shelter and the curb"
+
+[[bay]]
+stop_id = "99850"
+place = "Hall, arrivals, behind Gate 1"
+front = [40.0172958, -105.2765060]
+heading = 165.7
+sign = [40.0173047, -105.2765362]
+confidence = "inferred"
+source = "RTD station diagram"
+
+[[bay]]
+stop_id = "99852"
+place = "Hall, staging, behind Gate 1"
+front = [40.0172958, -105.2765060]
+heading = 165.7
+sign = [40.0172785, -105.2765274]
+confidence = "inferred"
+source = "RTD station diagram"
