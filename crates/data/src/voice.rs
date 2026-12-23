@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use anyhow::{Context, Result, ensure};
 use rtd_core::network::{Mode, Network};
 use rtd_core::voice::{
-    self, Part, RiderVoice, VoiceClip, VoiceIndex, announced_stop, template_parts,
+    self, Part, RiderVoice, VoiceClip, VoiceIndex, announced_stop, next_station, template_parts,
 };
 use rtd_core::{assets, pack};
 use serde::Deserialize;
@@ -49,6 +49,7 @@ struct Voice {
 struct Announcements {
     announcements: Vec<Announcement>,
     operator_phrases: Vec<Phrase>,
+    station_names: HashMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -188,15 +189,20 @@ fn scripts<'a>(
             Mode::CommuterRail => "commuter-rail",
         };
         for s in &pattern.stops {
-            add(voice, &announced_stop(&network.stops[s.stop.ix()].name));
+            let name = announced_stop(&network.stops[s.stop.ix()].name);
+            if route.mode == Mode::LightRail {
+                let name = announcements.station_names.get(&name).unwrap_or(&name);
+                add(voice, name);
+                add(voice, next_station(name));
+            } else {
+                add(voice, &name);
+            }
         }
         add(voice, &pattern.headsign);
         if route.mode == Mode::Bus {
             add(voice, &route.short_name);
         } else {
             add(voice, &format!("{} Line", route.short_name));
-            // Buses announce connections to trains.
-            add("bus", &format!("{} Line", route.short_name));
         }
     }
     scripts
