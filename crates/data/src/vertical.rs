@@ -286,6 +286,57 @@ fn crossings(lines: &[Line], index: &SegIndex) -> Vec<Crossing> {
         .collect()
 }
 
+/// Drops crossings between ways which meet so close by that a vehicle could not
+/// climb from one level to the other, e.g., where the lanes of a turn cross
+/// beside an intersection.
+fn drop_level(lines: &[Line], nodes: usize, cross: &mut Vec<Crossing>) {
+    /// Meters needed to climb from under a bridge onto the bridge.
+    const CLIMB: f64 = 55.0;
+    let level = |l: &Line| !l.walk && !l.low;
+    let lens: Vec<f64> = lines.iter().map(|l| geom::length(&l.pts)).collect();
+    let mut at: Vec<Vec<u32>> = vec![vec![]; nodes];
+    for (i, l) in lines.iter().enumerate().filter(|(_, l)| level(l)) {
+        at[l.from as usize].push(i as u32);
+        at[l.to as usize].push(i as u32);
+    }
+    // The nodes at both ends of a line, with the meters from a point there.
+    let ends = |c: &(u32, u32, f64)| {
+        let l = &lines[c.0 as usize];
+        let k = c.1 as usize;
+        let before = geom::length(&l.pts[..=k]) + l.pts[k].distance(l.pts[k + 1]) * c.2;
+        [(l.from, before), (l.to, lens[c.0 as usize] - before)]
+    };
+    let near = |c: &Crossing| {
+        let goal = ends(&c.under);
+        let mut best: HashMap<u32, f64> = HashMap::new();
+        let mut open: Vec<(u32, f64)> = ends(&c.over).to_vec();
+        while let Some((n, d)) = open.pop() {
+            if d > CLIMB || best.get(&n).is_some_and(|b| *b <= d) {
+                continue;
+            }
+            if goal.iter().any(|g| g.0 == n && g.1 + d < CLIMB) {
+                return true;
+            }
+            best.insert(n, d);
+            for &e in &at[n as usize] {
+                let l = &lines[e as usize];
+                let next = if l.from == n { l.to } else { l.from };
+                open.push((next, d + lens[e as usize]));
+            }
+        }
+        false
+    };
+    let keep: Vec<bool> = cross
+        .par_iter()
+        .map(|c| {
+            let both = [c.over.0, c.under.0].map(|l| &lines[l as usize]);
+            !both.into_iter().all(level) || !near(c)
+        })
+        .collect();
+    let mut keep = keep.into_iter();
+    cross.retain(|_| keep.next().expect("one for each crossing"));
+}
+
 /// `follow` ties samples of one line to a point along another, for tracks
 /// laid in a street: `(line, sample) -> (line, segment, parameter)`.
 pub fn solve(
@@ -303,7 +354,8 @@ pub fn solve(
             .map(|(i, l)| (i as u32, &l.pts[..])),
     );
     tracing::debug!("index {:?}", t0.elapsed());
-    let cross = crossings(lines, &index);
+    let mut cross = crossings(lines, &index);
+    drop_level(lines, nodes, &mut cross);
     tracing::debug!("crossings {:?}", t0.elapsed());
     drop(index);
 

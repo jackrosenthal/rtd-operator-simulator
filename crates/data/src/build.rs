@@ -1320,12 +1320,12 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             "{} edges of divided streets moved apart",
             apart::part(&mut roads)
         );
+        let wide = shoulders::needed(&pack_roads(&roads))?;
+        lanes::widen(&mut roads, &wide);
         info!(
             "{} footways moved off the pavement",
             apart::clear_walks(&mut roads)
         );
-        let wide = shoulders::needed(&pack_roads(&roads))?;
-        lanes::widen(&mut roads, &wide);
         let platforms = busways::build(&mut roads, &stations(&feed));
         info!("{platforms} platforms beside center-running bus lanes");
         let road_nodes = roads
