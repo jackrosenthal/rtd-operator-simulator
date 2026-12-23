@@ -77,8 +77,8 @@ const STEPS: &[Step] = &[
     },
     Step {
         text: "Steer along the lane.  The panel at the top names the next stop, and a green disc \
-               on the road marks where your front door belongs.  Brake early, and ease off just \
-               before the bus stops.",
+               on the road marks where your front door belongs.  Brake early.  A held key brakes \
+               smoothly, and two quick taps brake hard.",
         keys: &[Command::SteerLeft, Command::SteerRight, Command::Brake],
         done: |s, _| {
             let near = s

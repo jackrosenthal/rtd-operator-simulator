@@ -48,7 +48,7 @@ steering wheels.
 | --- | --- |
 | Steer | A, D |
 | Accelerator, or more power | W |
-| Brake, or less power | S |
+| Brake, or less power | S: hold to stop smoothly, tap twice to stop hard |
 | Coast (trains) | X |
 | Reverse, Neutral, Drive | 1, 2, 3 |
 | Parking brake | Space |
