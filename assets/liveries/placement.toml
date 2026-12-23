@@ -21,6 +21,9 @@
 #   Door frames count as body panels, and take the paint and artwork; only
 #   door_glass is glass.
 #
+# `livery` names the one scheme whose vehicles have a different body; its view
+# replaces the common one.
+#
 # [[group]]: graphics that several liveries share.  [[livery]]: one paint
 # scheme on one kind of vehicle.
 #
@@ -3897,6 +3900,629 @@ layer = 25
 uncertainty = 0.05
 confidence = "inferred"
 evidence = "RTD's 2025 ad guide"
+
+[[body]]
+vehicles = ["ford-e450-cutaway"]
+view = "street"
+glass = [[1.17, 1.37, 1.96, 1.92], [3.01, 1.62, 3.99, 2.59], [4.02, 1.62, 5.0, 2.59], [5.03, 1.62, 5.98, 2.59], [6.03, 1.62, 7.0, 2.59]]
+grille = [[2.64, 0.42, 3.86, 0.62]]
+evidence = "416V"
+
+[[body]]
+vehicles = ["ford-e450-cutaway"]
+view = "curb"
+glass = [[6.47, 1.67, 6.89, 2.66], [5.71, 1.67, 6.12, 2.66], [4.97, 1.6, 5.31, 2.58], [3.99, 1.6, 4.95, 2.58], [2.99, 1.6, 3.97, 2.58], [1.47, 0.8, 1.71, 1.85]]
+door = [[5.53, 0.82, 7.09, 2.84], [1.81, 0.26, 2.79, 2.49]]
+door_glass = [[2.39, 0.34, 2.7, 2.37], [1.89, 0.34, 2.24, 2.37]]
+evidence = "422V and 417V"
+
+[[body]]
+vehicles = ["ford-e450-cutaway"]
+view = "front"
+glass = [[-1.02, 1.48, 1.02, 2.03]]
+lamp = [[-1.05, 0.85, -0.77, 1.15], [0.77, 0.85, 1.05, 1.15]]
+evidence = "417V and 483V"
+
+[[body]]
+vehicles = ["ford-e450-cutaway"]
+view = "rear"
+glass = [[-0.19, 1.65, 0.21, 2.32], [-0.19, 0.94, 0.21, 1.61]]
+lamp = [[0.97, 2.59, 1.1, 2.73], [-1.05, 2.59, -0.91, 2.73], [0.96, 0.88, 1.09, 1.48], [-1.1, 0.88, -0.97, 1.48]]
+bumper = [[-1.22, 0.32, 1.22, 0.54]]
+evidence = "425M, 2023"
+
+[[body]]
+vehicles = ["ford-e450-cutaway"]
+livery = "access-a-ride"
+view = "curb"
+glass = [[6.16, 1.48, 6.96, 2.58], [5.32, 1.48, 6.12, 2.58], [4.46, 1.48, 5.28, 2.58], [3.92, 1.69, 4.32, 2.66], [3.12, 1.69, 3.52, 2.66], [1.04, 0.83, 1.41, 1.95]]
+door = [[2.95, 0.83, 4.43, 2.86], [1.81, 0.26, 2.79, 2.49]]
+door_glass = [[2.32, 0.34, 2.66, 2.37], [1.87, 0.34, 2.14, 2.37]]
+evidence = "458T, 2026.  The lift door is ahead of the rear axle"
+
+[[body]]
+vehicles = ["ford-e450-cutaway"]
+view = "sides"
+wheel = [[0.95, 0.36, 0.36], [4.96, 0.36, 0.36]]
+
+[[livery]]
+id = "flexride"
+vehicles = ["ford-e450-cutaway"]
+default = true
+base = "#F3F3F1"
+evidence = "416V, 417V, 422V, 425M, and 483V"
+
+[[livery.paint]]
+view = "street"
+color = "#D2313F"
+region = [[2.6, 2.86], [7.22, 2.86], [7.22, 2.62], [2.6, 2.62]]
+layer = 0
+evidence = "416V"
+
+[[livery.paint]]
+view = "curb"
+color = "#D2313F"
+region = [[5.465, 2.86], [2.6, 2.86], [2.6, 2.62], [5.465, 2.62]]
+layer = 0
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "street"
+file = "flexride/chevrons.svg"
+anchor = [6.06, 0.965]
+size = [2.12, 1.15]
+mirror = true
+layer = 10
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V"
+
+[[livery.graphic]]
+view = "curb"
+file = "flexride/chevrons.svg"
+anchor = [6.06, 0.965]
+size = [2.12, 1.15]
+layer = 10
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "street"
+file = "flexride/wordmark.svg"
+anchor = [3.885, 1.107]
+size = [1.75, 0.327]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V"
+
+[[livery.graphic]]
+view = "curb"
+file = "flexride/wordmark.svg"
+anchor = [3.85, 1.096]
+size = [1.7, 0.318]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "street"
+file = "flexride/your-neighborhood-connection.svg"
+anchor = [3.87, 2.728]
+size = [1.82, 0.125]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V"
+
+[[livery.graphic]]
+view = "curb"
+file = "flexride/your-neighborhood-connection.svg"
+anchor = [4.65, 2.714]
+size = [1.4, 0.102]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "street"
+file = "flexride/rtd-denver-com.svg"
+anchor = [6.615, 2.72]
+size = [0.89, 0.1]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V"
+
+[[livery.graphic]]
+view = "curb"
+file = "flexride/rtd-denver-com.svg"
+anchor = [3.357, 2.714]
+size = [0.735, 0.082]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/square.svg"
+anchor = [1.585, 0.995]
+size = [0.21, 0.21]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V and 417V"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/square.svg"
+anchor = [-0.75, 2.44]
+size = [0.3, 0.3]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "417V and 483V"
+
+[[livery.graphic]]
+view = "front"
+file = "flexride/wordmark.svg"
+anchor = [0.155, 2.452]
+size = [1.37, 0.256]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "417V and 483V"
+
+[[livery.graphic]]
+view = "rear"
+file = "rtd/square.svg"
+anchor = [0.705, 2.495]
+size = [0.25, 0.25]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#2B2C30"
+anchor = [1.63, 2.43]
+height = 0.104
+layer = 30
+fleet = ["400-439"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V and 417V"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#2B2C30"
+anchor = [2.38, 2.595]
+height = 0.099
+layer = 30
+fleet = ["400-439"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#2B2C30"
+anchor = [-0.76, 2.67]
+height = 0.109
+layer = 30
+fleet = ["440-499"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "483V; 416V and 417V have the number on the sides of the cap instead"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#2B2C30"
+anchor = [-0.56, 2.59]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-1166745.svg"
+anchor = [2.88, 0.715]
+size = [0.54, 0.06]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "416V"
+garages = ["V"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-1166745.svg"
+anchor = [3.155, 0.73]
+size = [0.66, 0.06]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+garages = ["V"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [6.652, 1.542]
+size = [0.195, 0.195]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/operated-by-via.svg"
+anchor = [3.42, 0.475]
+size = [0.34, 0.15]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "422V and 417V"
+garages = ["V"]
+
+[[livery.graphic]]
+view = "rear"
+file = "decals/ownership.svg"
+anchor = [-0.65, 1.555]
+size = [0.3, 0.27]
+layer = 30
+uncertainty = 0.03
+confidence = "inferred"
+evidence = "425M, 2023; the words cannot be read"
+garages = ["M", "T"]
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [0.432, 0.604]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "416V and 417V; the bicycle rack pushes the plate off center"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.44, 0.599]
+height = 0.069
+layer = 31
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "416V and 417V; the bicycle rack pushes the plate off center"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [0.922, 0.724]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.915, 0.719]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "425M, 2023"
+
+[[livery]]
+id = "access-a-ride"
+vehicles = ["ford-e450-cutaway"]
+base = "#F3F3F1"
+fleet = ["361", "458"]
+evidence = "458T, 2026.  361M, 2023, wears the same curb side.  The service, not the number, decides the scheme"
+
+[[livery.paint]]
+view = "curb"
+color = "#1C45A0"
+region = [[7.3, 2.82], [4.46, 2.82], [4.46, 2.62], [7.3, 2.62]]
+layer = 0
+evidence = "458T, 2026"
+
+[[livery.paint]]
+view = "street"
+color = "#1C45A0"
+region = [[4.46, 2.82], [7.26, 2.82], [7.26, 2.62], [4.46, 2.62]]
+layer = 0
+evidence = "the curb side of 458T"
+confidence = "assumed"
+
+[[livery.graphic]]
+view = "curb"
+file = "access-a-ride/chevrons.svg"
+anchor = [6.345, 1.05]
+size = [1.85, 0.8]
+layer = 10
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "street"
+file = "access-a-ride/chevrons.svg"
+anchor = [6.325, 1.05]
+size = [1.85, 0.8]
+mirror = true
+layer = 10
+uncertainty = 0.2
+confidence = "assumed"
+evidence = "the curb side of 458T"
+
+[[livery.graphic]]
+view = "curb"
+file = "access-a-ride/wordmark.svg"
+anchor = [5.105, 1.33]
+size = [1.27, 0.16]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "street"
+file = "access-a-ride/wordmark.svg"
+anchor = [4.735, 1.33]
+size = [1.27, 0.16]
+layer = 20
+uncertainty = 0.3
+confidence = "assumed"
+evidence = "the curb side of 458T"
+
+[[livery.graphic]]
+view = "curb"
+file = "access-a-ride/rtd-denver-com.svg"
+anchor = [6.575, 2.72]
+size = [1.15, 0.12]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "street"
+file = "access-a-ride/rtd-denver-com.svg"
+anchor = [6.525, 2.72]
+size = [1.15, 0.12]
+layer = 20
+uncertainty = 0.3
+confidence = "assumed"
+evidence = "the curb side of 458T"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/square.svg"
+anchor = [3.35, 1.14]
+size = [0.32, 0.32]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/square.svg"
+anchor = [1.585, 0.995]
+size = [0.21, 0.21]
+layer = 20
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "FlexRide's 416V has the same body"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/square.svg"
+anchor = [-0.76, 2.41]
+size = [0.32, 0.32]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "front"
+file = "access-a-ride/wordmark.svg"
+anchor = [0.14, 2.42]
+size = [1.4, 0.18]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "rtd/square.svg"
+anchor = [0.705, 2.495]
+size = [0.25, 0.25]
+layer = 20
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#2B2C30"
+anchor = [-0.75, 2.65]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#2B2C30"
+anchor = [0.82, 1.36]
+height = 0.125
+layer = 30
+uncertainty = 0.15
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#2B2C30"
+anchor = [0.82, 1.36]
+height = 0.125
+layer = 30
+uncertainty = 0.2
+confidence = "assumed"
+evidence = "the curb side of 458T"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}{suffix}"
+glyphs = "lettering/number"
+color = "#2B2C30"
+anchor = [-0.56, 2.59]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [4.06, 1.49]
+size = [0.28, 0.28]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/safety-first.svg"
+anchor = [4.075, 1.245]
+size = [0.21, 0.21]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+garages = ["T"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [2.717, 2.654]
+size = [0.245, 0.112]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [2.623, 2.645]
+size = [0.245, 0.13]
+layer = 30
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "623, in the older scheme"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-505166-plain.svg"
+anchor = [3.06, 0.74]
+size = [0.48, 0.08]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+garages = ["T"]
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/ownership-cutaway.svg"
+anchor = [3.35, 0.425]
+size = [0.5, 0.25]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "458T, 2026"
+garages = ["T"]
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [0.003, 0.604]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.01, 0.599]
+height = 0.069
+layer = 31
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "458T, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [0.922, 0.724]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "425M, 2023"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.915, 0.719]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "assumed"
+evidence = "425M, 2023"
 
 [[body]]
 vehicles = ["siemens-sd100", "siemens-sd160"]

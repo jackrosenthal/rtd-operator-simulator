@@ -44,6 +44,8 @@ and Libre Franklin (SIL Open Font License), and TeX Gyre Heros (GUST Font Licens
 | Other files in `dash/` | Drawn by us from photos |
 | `flatiron-flyer/` | Traced by us from RTD's 2025 advertising guide; the wave drawn by us from photos |
 | `freeride/` | Traced by us from RTD's 2025 advertising guide; "freeMallRide" set by us to match photos |
+| `flexride/wordmark.svg` | "l" and "x" drawn by us; the other letters from `freeride/` |
+| Other files in `flexride/`, `access-a-ride/` | Drawn by us from photos |
 | `new-rtd/`, `legacy/`, `metroride/`, `light-rail/`, `commuter-rail/` | Drawn by us from photos and RTD's 2025 advertising guide |
 | `rtd/` | RTD's logo, drawn by us from photos |
 | `decals/`, `plate/`, `lettering/` | Drawn by us from photos |
