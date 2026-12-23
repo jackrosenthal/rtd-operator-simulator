@@ -141,6 +141,13 @@ Wheels differ too much for defaults, so assign the parts once:
 Pedals on a separate plug work when the device has a button and two axes.
 The game sends no force feedback.
 
+## Updating
+
+Put a new version in a new folder.  Settings, the career record, and the shift in
+progress stay in `~/.config/rtd-sim`.  The first test build, `215d938`, kept the
+career record in its folder: copy `data/career.toml` from there to
+`~/.config/rtd-sim`.
+
 ## Troubleshooting
 
 | Problem | What to try |

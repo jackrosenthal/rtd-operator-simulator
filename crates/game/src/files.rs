@@ -19,6 +19,11 @@ pub fn config_dir() -> PathBuf {
         .join("rtd-sim")
 }
 
+/// The career record, which outlives the packs.
+pub fn career() -> PathBuf {
+    config_dir().join("career.toml")
+}
+
 static PROTECTED: AtomicBool = AtomicBool::new(false);
 
 /// Leaves the player's files alone from now on, for runs without a player.

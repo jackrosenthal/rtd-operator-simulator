@@ -1,11 +1,10 @@
 //! The operator's record across shifts, saved to disk.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Context, Result};
 use jiff::ToSpan;
 use jiff::civil::Date;
-use rtd_core::pack::data_dir;
 use serde::{Deserialize, Serialize};
 
 use crate::rules::{Discipline, Severity};
@@ -56,10 +55,6 @@ pub enum Standing {
 }
 
 impl Career {
-    pub fn default_path() -> PathBuf {
-        data_dir().join("career.toml")
-    }
-
     /// An empty record when the file does not exist.
     pub fn load(path: &Path) -> Result<Self> {
         match std::fs::read_to_string(path) {

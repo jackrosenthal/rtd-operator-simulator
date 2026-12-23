@@ -14,6 +14,7 @@ use rtd_render::{Gpu, Target};
 
 use crate::config::Config;
 use crate::data::{Catalog, Missing, Pending, load_world};
+use crate::files;
 use crate::headless::today;
 use crate::input::Input;
 use crate::job::Job;
@@ -83,7 +84,7 @@ impl Game {
     pub fn new(gpu: Gpu, config: Config, dir: PathBuf) -> Self {
         let ctx = egui::Context::default();
         theme::install(&ctx);
-        let career = Career::load(&Career::default_path()).unwrap_or_else(|e| {
+        let career = Career::load(&files::career()).unwrap_or_else(|e| {
             tracing::warn!("starting a new career record: {e:#}");
             Career::default()
         });
@@ -253,7 +254,7 @@ impl Game {
         if d.record.departures > 0 || !d.record.charges.is_empty() {
             self.career.shifts.push(d.record.clone());
             if !crate::files::protected()
-                && let Err(e) = self.career.save(&Career::default_path())
+                && let Err(e) = self.career.save(&files::career())
             {
                 tracing::warn!("the career was not saved: {e:#}");
             }
