@@ -1,6 +1,7 @@
 //! Types shared by every crate: coordinates, service time, pack formats, and
 //! vehicle interfaces.
 
+pub mod assets;
 pub mod geo;
 pub mod network;
 pub mod pack;

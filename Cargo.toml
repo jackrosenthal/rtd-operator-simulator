@@ -41,6 +41,9 @@ rand = "0.10"
 rand_distr = "0.6"
 rand_pcg = "0.10"
 rayon = "1.12"
+rstar = "0.14"
+rust-embed = { version = "8.14", features = ["include-exclude"] }
+rustc-hash = "2.1"
 serde = { version = "1", features = ["derive"] }
 tiny-skia = "0.12"
 toml = "1.2"

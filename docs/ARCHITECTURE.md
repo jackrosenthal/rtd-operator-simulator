@@ -62,6 +62,9 @@ the fact), `inferred` (derived from sources), or `assumed` (a plausible
 placeholder), and give the `source`.  The game never presents an assumed fact
 as real.
 
+`rtd_core::assets` reads the files.  Release builds embed them in the binary,
+and debug builds read them from the source tree.
+
 ## Downloaded data
 
 `rtd-data` pins textures, voice models, and other fixed downloads by SHA-256.
