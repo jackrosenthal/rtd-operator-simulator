@@ -138,8 +138,8 @@ impl Ord for Open {
 
 impl World {
     /// Fastest route between two points, or `None` when no road lies within
-    /// 100 m or no route exists.  A cross-town search takes milliseconds, so
-    /// call from a background thread.
+    /// 100 m or no route exists.  Takes about 10 ms across town, and up to a
+    /// second across the district, so call from a background thread.
     pub fn route(&self, from: DVec3, to: DVec3, driver: Driver) -> Option<Route> {
         self.route_from(from, None, to, driver)
     }

@@ -1,11 +1,12 @@
 //! Measures streaming and queries on the built packs.
 
 use std::hint::black_box;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use clap::Parser;
 use glam::{DVec2, DVec3};
+use rtd_core::geo::TileId;
 use rtd_core::network::{Mode, Network};
 use rtd_core::pack;
 use rtd_core::world::*;
@@ -140,7 +141,52 @@ fn main() -> Result<()> {
     }
 
     let net: Network = pack::load(&dir.join("pack/network.bin"))?;
-    shapes(&world, &net)
+    shapes(&world, &net)?;
+    drive(&mut world, &net)
+}
+
+/// Follows the FF1 for 10 km at 500 m/s, far faster than a bus, while tiles
+/// stream.
+fn drive(world: &mut World, net: &Network) -> Result<()> {
+    let pattern = net
+        .patterns
+        .iter()
+        .find(|p| net.routes[p.route.ix()].short_name == "FF1")
+        .context("no FF1")?;
+    let path = RoadPath::from_shape(&world.roads, &net.shapes[pattern.shape.ix()]);
+    let ends = (path.at(0.0).0, path.at(path.length()).0);
+    let t = Instant::now();
+    let route = world
+        .route(ends.0, ends.1, Driver::Bus)
+        .context("no route")?;
+    println!(
+        "FF1 end to end by road: {:.1} km against {:.1} km, {:.0} min, found in {:.1?}",
+        route.length / 1000.0,
+        path.length() / 1000.0,
+        route.time / 60.0,
+        t.elapsed()
+    );
+    let focus = |d| Focus {
+        pos: path.at(d).0.truncate(),
+        radius: 1500.0,
+    };
+    world.finish(&[focus(0.0)]);
+    let (mut updates, mut events, mut missing) = (Vec::new(), 0, 0);
+    for i in 0..5000 {
+        let d = i as f64 * 2.0;
+        let t = Instant::now();
+        events += world.update(&[focus(d)]).len();
+        updates.push(t.elapsed());
+        let p = path.at(d).0;
+        missing += world.tile(TileId::containing(p.truncate())).is_none() as usize;
+        std::thread::sleep(Duration::from_millis(4));
+    }
+    updates.sort();
+    println!(
+        "drive: {events} tile events, tile missing under the bus {missing} times, update {:.0?} median, {:.0?} at 99%",
+        updates[2500], updates[4950]
+    );
+    Ok(())
 }
 
 fn shapes(world: &World, net: &Network) -> Result<()> {
