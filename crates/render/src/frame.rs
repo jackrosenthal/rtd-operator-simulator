@@ -242,6 +242,7 @@ impl Shared {
                     Slot::Filtering,
                     Slot::Tex(Dim::D3),
                     Slot::Depth(Dim::D2),
+                    Slot::Tex(Dim::D2),
                 ],
             ),
             view_layout: layout(gpu, "view", all, &[Slot::UniformAt, Slot::StorageAt]),
@@ -262,7 +263,7 @@ impl Shared {
         &self,
         gpu: &Gpu,
         noise: &wgpu::TextureView,
-        precipitation: &wgpu::TextureView,
+        [precipitation, cover]: [&wgpu::TextureView; 2],
     ) -> wgpu::BindGroup {
         bind(
             gpu,
@@ -277,6 +278,7 @@ impl Shared {
                 Res::Samp(&self.surface),
                 Res::View(noise),
                 Res::View(precipitation),
+                Res::View(cover),
             ],
         )
     }

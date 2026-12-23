@@ -132,6 +132,20 @@ fn fs_depth(v: Depth) {
     if sample_image(m.maps.x, v.uv, dpdx(v.uv), dpdy(v.uv), true).a < 0.4 { discard; }
 }
 
+// Seen from above for shade: the share of light that comes through, or the
+// height of what lets no light through.  Blending keeps the maximum of each.
+@fragment
+fn fs_cover(v: Depth) -> @location(0) vec2f {
+    let m = materials[v.ids.x];
+    if (m.flags & MAT_ALPHA_TEST) != 0u && m.maps.x != NONE
+        && sample_image(m.maps.x, v.uv, dpdx(v.uv), dpdy(v.uv), true).a < 0.4 { discard; }
+    // Crowns of leaves hide the sky, unlike a sheet of glass or fabric.
+    if m.kind != KIND_FOLIAGE || m.maps.x != NONE {
+        return vec2f(0.0, v.clip.z * frame.precipitation_depth);
+    }
+    return vec2f(0.7 * pow(m.params.x, 1.5), 0.0);
+}
+
 // Seen from above for the light probes: average color, and height.
 @fragment
 fn fs_relief(v: Varyings) -> @location(0) vec4f {

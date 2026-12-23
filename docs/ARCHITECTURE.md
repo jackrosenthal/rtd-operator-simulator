@@ -304,6 +304,12 @@ A map drawn from above tells what a roof covers (`sky_cover` and `open_air` in
 `frame.wgsl`).  The map keeps the sky's light, haze, and reflections out of
 tunnels and stations, so model every roof, and leave no gaps.
 
+The map also holds the share of light that fabric or milky glass lets through,
+and the height of the highest opaque cover, below which no light arrives.  For
+fabric or milky glass, use `Shading::Foliage` with a `translucency`, no color
+map, and a roughness below 0.7, e.g., `fabric` in `landmarks/union/skins.rs`.
+Clear glass hides no light.
+
 `rays.rs` traces the scene's triangles on cards with ray queries.  Every effect
 has a switch in `Settings`, and falls back to the shadow maps, the probes, and
 the screen-space reflections.  `RTD_RENDER_RAYS=0` hides ray queries, to test

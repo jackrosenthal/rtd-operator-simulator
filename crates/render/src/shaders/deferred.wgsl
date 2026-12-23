@@ -129,19 +129,27 @@ fn fs(in: Screen) -> @location(0) vec4f {
     s.lamps = select(1.0, g2.b * 2.0, indoor);
     s.model = u32(g2.a * 255.0 + 0.5);
     s.f0 = mix(vec3f(select(0.04, 0.026, s.model == MODEL_SKIN)), s.albedo, s.metallic);
+    // Fabric and milky glass, which are smoother than any leaf.
+    let sheet = s.model == MODEL_FOLIAGE && s.roughness < 0.7;
     // Leaves face every way, so a crown shows no sheen.
-    if s.model == MODEL_FOLIAGE { s.f0 = vec3f(0.012); s.roughness = max(s.roughness, 0.8); }
+    if s.model == MODEL_FOLIAGE && !sheet { s.f0 = vec3f(0.012); s.roughness = max(s.roughness, 0.8); }
     let noise = dither(in.position.xy);
     var sky = select(g1.w, max(-0.001 - g1.w, 0.0), indoor);
     s.bounced = select(1.0, sky, indoor);
     s.open = saturate(sky * 1.5);
+    // Light which shines through milky glass and fabric overhead.
+    var leaked = vec3f(0.0);
     if view.kind != 2u {
         var at = s.main;
         // The baked share counts the vehicle's roof, so look above the roof.
         if indoor { at.z = clamp(1.6, at.z + 0.5, at.z + 3.4); }
         let cover = sky_cover(at, s.normal, noise);
-        sky *= cover;
-        s.open *= smoothstep(0.1, 0.5, cover);
+        if cover.y > 0.0 {
+            let sun = key_light() * max(frame.key_dir.z, 0.0) * cloud_light_at(s.main) / PI;
+            leaked = (average_sky() + sun) * cover.y * sky * (0.6 + 0.4 * s.normal.z);
+        }
+        sky *= cover.x;
+        s.open *= smoothstep(0.1, 0.5, cover.x);
     }
 
     // `ao` occludes the sky, and `crevice` only what is close.
@@ -161,9 +169,11 @@ fn fs(in: Screen) -> @location(0) vec4f {
             if view.kind == 0u && (frame.features & FEATURE_RAY_SUN) != 0u {
                 seen = cloud_light_at(s.main) * textureLoad(ray_shadow_map, pixel, 0).r;
             } else {
-                seen = sun_visibility(s.main, s.normal, noise);
+                // The far side of a sheet glows, and is not in the sheet's shadow.
+                let lit_side = select(s.normal, -s.normal, sheet && dot(s.normal, frame.key_dir) < 0.0);
+                seen = sun_visibility(s.main, lit_side, noise);
             }
-            if (frame.features & (FEATURE_RAY_SUN | FEATURE_FULL)) == FEATURE_FULL && seen > 0.0 && view.kind == 0u && length(p) < 60.0 {
+            if (frame.features & (FEATURE_RAY_SUN | FEATURE_FULL)) == FEATURE_FULL && seen > 0.0 && view.kind == 0u && !sheet && length(p) < 60.0 {
                 seen *= contact(p, s.normal, noise);
             }
             if seen > 0.0 {
@@ -217,7 +227,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             // Rays miss what only a texture shows.
             diffuse += irradiance * tint * mix(1.0, g0.a, 0.7);
         } else {
-            diffuse += irradiance * tint * bounce * sky;
+            diffuse += (irradiance * sky + leaked) * tint * bounce;
         }
 
         let mirror = reflect(-s.to_eye, s.normal);
@@ -246,6 +256,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
                 env = mix(env, c * spec_ao, smoothstep(0.4, 0.25, s.roughness));
             }
         }
+        env += leaked * ao;
         var hit = vec4f(0.0);
         if (frame.features & (FEATURE_SSR | FEATURE_RAY_REFLECTIONS)) != 0u && view.kind == 0u {
             hit = textureSampleLevel(reflection_map, clamp_sampler, in.uv, 0.0);

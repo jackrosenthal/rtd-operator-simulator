@@ -125,6 +125,9 @@ struct FrameState {
 @group(0) @binding(7) var noise_volume: texture_3d<f32>;
 // Depth seen from above, for what rain and snow reach.
 @group(0) @binding(8) var precipitation_map: texture_depth_2d;
+// Share of light that glass or fabric lets through, and the height of the
+// highest cover that lets no light through, in meters from the map's far side.
+@group(0) @binding(9) var cover_map: texture_2d<f32>;
 
 const PI = 3.14159265359;
 const TAU = 6.28318530718;
@@ -244,18 +247,26 @@ fn tile_noise(p: vec3f) -> vec4f {
     return textureSampleLevel(noise_volume, repeat_sampler, p, 0.0);
 }
 
-// Share of the light from above that vehicles, awnings, and trees let
-// through to a main-camera-relative position.
-fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> f32 {
-    if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return 1.0; }
+// Share of light through glass or fabric to a depth in the map from above.
+fn light_through(uv: vec2f, z: f32) -> f32 {
+    let cover = textureSampleLevel(cover_map, point_sampler, uv, 0.0).rg;
+    return cover.r * (1.0 - smoothstep(0.1, 0.4, cover.g - z * frame.precipitation_depth));
+}
+
+// Share of the light from above that passes between vehicles, awnings, and
+// trees to a main-camera-relative position, and the share that shines through
+// milky glass and fabric.
+fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
+    if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return vec2f(1.0, 0.0); }
     // Step off vertical surfaces, so walls do not cover themselves.
     // Step below ceilings, which may be thin.
     let start = p + vec3f(n.xy * 0.75, select(0.12, 0.7, n.z < 0.0) * n.z);
     let c = frame.precipitation * vec4f(start, 1.0);
     let edge = max(abs(c.x - 0.5), abs(c.y - 0.5)) * 2.0;
-    if edge > 0.98 { return 1.0 - state.roof * (1.0 - open_air(p, noise)); }
+    if edge > 0.98 { return vec2f(1.0 - state.roof * (1.0 - open_air(p, noise)), 0.0); }
     let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
     var open = 0.0;
+    var through = 0.0;
     let count = samples(8, 3);
     for (var i = 0; i < count; i++) {
         let a = f32(i) * 2.39996 + noise * TAU;
@@ -266,13 +277,17 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> f32 {
         // High covers hide a smaller share of the sky, so look farther out.
         let far = c.xy + o * (0.7 + max(gap, 0.0) * 0.5) * per_meter;
         let top = (textureSampleLevel(precipitation_map, point_sampler, far, 0) - c.z) * frame.precipitation_depth;
-        open += 1.0 - smoothstep(0.1, 0.4, top);
+        let covered = smoothstep(0.1, 0.4, top);
+        open += 1.0 - covered;
+        if covered > 0.0 { through += covered * light_through(far, c.z); }
     }
     open /= f32(count);
+    through /= f32(count);
     // Little light finds the way around a small roof, and less under a wide one.
     var around = 0.0;
     if open < 1.0 { around = 0.12 * saturate(open_ring(c.xyz, 36.0, samples(8, 3), noise) * 1.4 - 0.2); }
-    return mix(max(open, around + open * 0.9), 1.0, smoothstep(0.85, 0.98, edge) * (1.0 - state.roof));
+    let fade = smoothstep(0.85, 0.98, edge) * (1.0 - state.roof);
+    return vec2f(mix(max(open, around + open * 0.9), 1.0, fade), through * (1.0 - fade));
 }
 
 // Share of a disc of `radius` meters without a roof, for a position in the
@@ -285,7 +300,10 @@ fn open_ring(c: vec3f, radius: f32, count: i32, noise: f32) -> f32 {
         let o = vec2f(cos(a), sin(a)) * radius * sqrt((f32(i) + 0.5) / f32(count)) * per_meter;
         let q = clamp(c.xy + o, vec2f(0.01), vec2f(0.99));
         let top = (textureSampleLevel(precipitation_map, point_sampler, q, 0) - c.z) * frame.precipitation_depth;
-        open += 1.0 - smoothstep(0.5, 1.5, top);
+        let covered = smoothstep(0.5, 1.5, top);
+        open += 1.0 - covered;
+        // Below fabric that glows, the air is as bright as in open shade.
+        if covered > 0.0 { open += covered * min(light_through(q, c.z) * 8.0, 1.0); }
     }
     return open / f32(count);
 }

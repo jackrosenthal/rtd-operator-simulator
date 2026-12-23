@@ -179,7 +179,7 @@ impl Sky {
         gpu: &Gpu,
         shared: &Shared,
         encoder: &mut wgpu::CommandEncoder,
-        depth: &wgpu::TextureView,
+        covers: [&wgpu::TextureView; 2],
     ) {
         if std::mem::replace(&mut self.noise_ready, true) {
             return;
@@ -210,7 +210,7 @@ impl Sky {
             )
         }
         .create(gpu, "blank volume");
-        let frame = shared.frame_group(gpu, &view(&dummy), depth);
+        let frame = shared.frame_group(gpu, &view(&dummy), covers);
         let mut pass = encoder.begin_compute_pass(&Default::default());
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &frame, &[]);

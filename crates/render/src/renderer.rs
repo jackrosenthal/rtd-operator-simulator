@@ -87,6 +87,7 @@ pub struct Ui<'a> {
 
 const SPOT_RESOLUTION: u32 = 1024;
 const PRECIPITATION_RESOLUTION: u32 = 1024;
+const COVER: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 const FOG_RANGE: f32 = 160.0;
 
 struct Pipelines {
@@ -95,6 +96,7 @@ struct Pipelines {
     gbuffer: [wgpu::RenderPipeline; 3],
     depth: [wgpu::RenderPipeline; 2],
     relief: wgpu::RenderPipeline,
+    cover: wgpu::RenderPipeline,
     deferred: wgpu::RenderPipeline,
     glass: wgpu::RenderPipeline,
     weather: wgpu::RenderPipeline,
@@ -117,6 +119,7 @@ struct Maps {
     spots: wgpu::Texture,
     spot_array: wgpu::TextureView,
     precipitation: wgpu::TextureView,
+    cover: wgpu::TextureView,
     views: wgpu::Texture,
     view_array: wgpu::TextureView,
     windshield: [wgpu::TextureView; 2],
@@ -748,12 +751,12 @@ impl Renderer {
         }
         encoder.mark("sky");
         self.sky
-            .prepare(gpu, &self.shared, encoder, &self.maps.blank_depth);
+            .prepare(gpu, &self.shared, encoder, self.maps.no_covers());
 
         let shared = &self.shared;
         // Passes that write the precipitation map must not bind the map.
-        let plain = shared.frame_group(gpu, self.sky.noise(), &self.maps.blank_depth);
-        let frame = shared.frame_group(gpu, self.sky.noise(), &self.maps.precipitation);
+        let plain = shared.frame_group(gpu, self.sky.noise(), self.maps.no_covers());
+        let frame = shared.frame_group(gpu, self.sky.noise(), self.maps.covers());
         let views = shared.view_group(gpu, &self.draws);
         self.sky.update(
             gpu,
@@ -769,11 +772,14 @@ impl Renderer {
         let tables = self.scene_group(gpu, &self.maps.view_array);
         let mut batches = 0;
         let mut index = 1;
-        let mut shadow = |encoder: &mut Recorder, target: &wgpu::TextureView| {
-            let mut pass = begin(encoder, "shadow", &[], depth(target, true));
+        let mut shadow = |encoder: &mut Recorder,
+                          target: &wgpu::TextureView,
+                          cover: Option<&wgpu::TextureView>| {
+            let cover = cover.map(|c| color(c, Some(0.0)));
+            let mut pass = begin(encoder, "shadow", cover.as_slice(), depth(target, true));
             self.geometry_pass(&mut pass, &plain, &views, &tables, index);
             for (pipeline, bucket) in self.pipelines.depth.iter().zip(CASTERS) {
-                pass.set_pipeline(pipeline);
+                pass.set_pipeline(cover.as_ref().map_or(pipeline, |_| &self.pipelines.cover));
                 self.draws.draw(gpu, &mut pass, index, bucket);
                 batches += 1;
             }
@@ -788,9 +794,12 @@ impl Renderer {
             };
             encoder.mark(name);
             match *map {
-                Map::Cascade(i) => shadow(encoder, &layer(&self.maps.cascades, i)),
-                Map::Lamp(i) => shadow(encoder, &layer(&self.maps.spots, i)),
-                Map::Above => shadow(encoder, &self.maps.precipitation),
+                Map::Cascade(i) => shadow(encoder, &layer(&self.maps.cascades, i), None),
+                Map::Lamp(i) => shadow(encoder, &layer(&self.maps.spots, i), None),
+                Map::Above => {
+                    let [map, cover] = self.maps.covers();
+                    shadow(encoder, map, Some(cover));
+                }
                 Map::Relief => {}
             }
         }
@@ -1190,7 +1199,7 @@ impl Renderer {
         }
         let frame = self
             .shared
-            .frame_group(gpu, self.sky.noise(), &self.maps.blank_depth);
+            .frame_group(gpu, self.sky.noise(), self.maps.no_covers());
         let views = self.shared.view_group(gpu, &self.draws);
         let mut pass = begin(encoder, "lines", &[color(target.view, None)], None);
         pass.set_pipeline(&self.pipelines.lines.as_ref().unwrap().1);
@@ -1384,12 +1393,28 @@ impl Maps {
                 attach,
                 "precipitation",
             ),
+            cover: flat(
+                PRECIPITATION_RESOLUTION,
+                PRECIPITATION_RESOLUTION,
+                COVER,
+                attach,
+                "cover",
+            ),
             windshield: [0, 1]
                 .map(|_| flat(512, 256, HDR, TextureUsages::STORAGE_BINDING, "windshield")),
             blank: flat(1, 1, HDR, TextureUsages::empty(), "blank"),
             blank_volume: view(&volume.create(gpu, "blank volume")),
             blank_depth: flat(1, 1, DEPTH, attach, "blank depth"),
         }
+    }
+
+    /// What hides the sky, and how much light comes through.
+    fn covers(&self) -> [&wgpu::TextureView; 2] {
+        [&self.precipitation, &self.cover]
+    }
+
+    fn no_covers(&self) -> [&wgpu::TextureView; 2] {
+        [&self.blank_depth, &self.blank]
     }
 
     fn blank_array(&self, gpu: &Gpu) -> wgpu::TextureView {
@@ -1629,22 +1654,37 @@ impl Pipelines {
             slope_scale: -1.75,
             clamp: 0.0,
         };
-        let depth_only = |fragment, cull, bias| {
+        let seen_by_depth = |fragment, targets, cull, bias| {
             MeshPipeline {
                 module: &code,
                 layout: &geometry,
                 vertex: "vs_depth",
                 fragment,
-                targets: &[],
+                targets,
                 cull,
                 write_depth: true,
                 bias,
             }
             .build(gpu, "depth")
         };
+        let depth_only = |fragment, cull, bias| seen_by_depth(fragment, &[], cull, bias);
         let first = depth_only(None, back, Default::default());
         let depth = [None, Some("fs_depth")].map(|fragment| depth_only(fragment, None, away));
 
+        let max = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Max,
+        };
+        let covers = wgpu::ColorTargetState {
+            format: COVER,
+            blend: Some(wgpu::BlendState {
+                color: max,
+                alpha: max,
+            }),
+            write_mask: wgpu::ColorWrites::ALL,
+        };
+        let cover = seen_by_depth(Some("fs_cover"), &[Some(covers)], None, away);
         let relief = mesh(
             "fs_relief",
             &[Some(HDR.into())],
@@ -1722,6 +1762,7 @@ impl Pipelines {
             gbuffer,
             depth,
             relief,
+            cover,
             deferred,
             glass,
             weather,
