@@ -42,11 +42,12 @@ impl Pool {
         }
     }
 
-    /// Stores `data`, growing the buffer when full.
-    fn store<T: Pod>(&mut self, gpu: &Gpu, data: &[T], moved: &mut bool) -> Range<u32> {
+    /// Stores `data`, growing the buffer when full.  Returns `None` when the
+    /// device allows no larger buffer.
+    fn store<T: Pod>(&mut self, gpu: &Gpu, data: &[T], moved: &mut bool) -> Option<Range<u32>> {
         let len = (size_of_val(data) as u64 / self.stride) as u32;
         if len == 0 {
-            return 0..0;
+            return Some(0..0);
         }
         let range = match self.ranges.allocate_range(len) {
             Ok(r) => r,
@@ -56,6 +57,9 @@ impl Pool {
                 let new = old + old.min((STEP / self.stride) as u32);
                 let new = u64::from(new).min(most) as u32;
                 let new = new.max(old + len);
+                if u64::from(new) > most {
+                    return None;
+                }
                 let buffer = gpu.buffer(self.label, new as u64 * self.stride, self.usage);
                 let mut encoder = gpu.device.create_command_encoder(&Default::default());
                 encoder.copy_buffer_to_buffer(&self.buffer, 0, &buffer, 0, self.buffer.size());
@@ -73,7 +77,7 @@ impl Pool {
             range.start as u64 * self.stride,
             bytemuck::cast_slice(data),
         );
-        range
+        Some(range)
     }
 
     fn free(&mut self, range: Range<u32>) {
@@ -197,17 +201,23 @@ impl Geometry {
         &self.morphs.buffer
     }
 
+    /// Leaves the mesh out when no room is left.
     pub fn insert(&mut self, gpu: &Gpu, id: u32, mesh: PackedMesh) {
         let mut moved = false;
+        let mut full = false;
         let skinned = mesh.lods.iter().any(|l| !l.skin.is_empty());
-        let lods = mesh
+        let lods: Vec<_> = mesh
             .lods
             .into_iter()
             .map(|l| {
-                let vertices = self.vertices.store(gpu, &l.vertices, &mut moved);
-                let indices = self.indices.store(gpu, &l.indices, &mut moved);
-                let skin = self.skin.store(gpu, &l.skin, &mut moved);
-                let morph = self.morphs.store(gpu, &l.morphs, &mut moved);
+                let mut room = |r: Option<Range<u32>>| {
+                    full |= r.is_none();
+                    r.unwrap_or(0..0)
+                };
+                let vertices = room(self.vertices.store(gpu, &l.vertices, &mut moved));
+                let indices = room(self.indices.store(gpu, &l.indices, &mut moved));
+                let skin = room(self.skin.store(gpu, &l.skin, &mut moved));
+                let morph = room(self.morphs.store(gpu, &l.morphs, &mut moved));
                 let offset = |r: &Range<u32>| if r.is_empty() { NONE } else { r.start };
                 MeshLod {
                     gpu: GpuLod {
@@ -239,6 +249,12 @@ impl Geometry {
                 }
             })
             .collect();
+        self.generation += moved as u32;
+        if full {
+            tracing::warn!("a mesh is left out, since the graphics card holds no larger buffer");
+            self.free(lods);
+            return;
+        }
         let slot = self.free_slots.pop().unwrap_or_else(|| {
             self.slots += 1;
             self.slots - 1
@@ -254,7 +270,6 @@ impl Geometry {
             },
         );
         self.changed = true;
-        self.generation += moved as u32;
     }
 
     pub fn remove(&mut self, id: u32) {
@@ -262,13 +277,17 @@ impl Geometry {
             return;
         };
         self.free_slots.push(mesh.slot);
-        for l in mesh.lods {
+        self.free(mesh.lods);
+        self.changed = true;
+    }
+
+    fn free(&mut self, lods: Vec<MeshLod>) {
+        for l in lods {
             self.vertices.free(l.vertices);
             self.indices.free(l.indices);
             self.skin.free(l.skin);
             self.morphs.free(l.morph);
         }
-        self.changed = true;
     }
 
     pub fn bytes(&self) -> u64 {

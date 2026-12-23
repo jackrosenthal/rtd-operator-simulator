@@ -180,9 +180,9 @@ fn main() -> Result<()> {
                         rails: &builder.rails,
                         surface: &surface,
                     };
-                    let mut placed = ground::build(&input, &builder, &materials);
+                    let mut placed = ground::build(&input, &builder, &materials, Detail::Near);
                     if let Some(c) = &winter {
-                        placed.extend(snow::build(&input, &builder, c, &materials));
+                        placed.extend(snow::build(&input, &builder, c, &materials, Detail::Near));
                     }
                     let mut furniture =
                         props::build(&library, &streets, &service, &input, Detail::Near);

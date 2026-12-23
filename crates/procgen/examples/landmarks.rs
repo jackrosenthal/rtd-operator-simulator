@@ -10,6 +10,7 @@ use glam::{DVec2, DVec3, Vec2, Vec3};
 use rtd_core::geo::{self, TILE_SIZE, TileId};
 use rtd_core::pack;
 use rtd_core::world::{Horizon, RailGraph, RoadClass, RoadGraph, TERRAIN_CELLS, Tile};
+use rtd_procgen::facades::Detail;
 use rtd_procgen::kit::{self, Builder, Skin};
 use rtd_procgen::landmarks::{self, Materials, Status};
 use rtd_procgen::paint::GroundMaterials;
@@ -372,7 +373,7 @@ fn populate(
                     rails,
                     surface: &surface,
                 };
-                for p in ground::build(&input, &world.surfaces, paint) {
+                for p in ground::build(&input, &world.surfaces, paint, Detail::Near) {
                     let mesh = up.upload_lods(&p.lods);
                     scene.add(Instance {
                         cast_shadows: p.cast_shadows,

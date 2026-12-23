@@ -32,6 +32,10 @@ use crate::sim::Sim;
 const TINY: f64 = 0.004;
 /// Lamps farther away glow, but cast no light.
 const LIT: f64 = 1000.0;
+/// Radius of the blocks that small detail on the ground comes in.
+const BLOCK: f64 = 90.0;
+/// Head start for finer meshes.
+const EARLY: f64 = 60.0;
 /// Signals and gates farther away keep still.
 const WATCHED: f64 = 450.0;
 
@@ -56,10 +60,10 @@ struct Scenery {
 
 enum Product {
     Stock(Arc<Stock>),
-    Ground(TileId, Vec<Mesh>),
+    Ground(TileId, Detail, Vec<Mesh>),
     Scenery(TileId, Detail, Box<Scenery>),
     /// What lies on a tile's roads since a change of the weather.
-    Snow(TileId, u32, Vec<Mesh>),
+    Snow(TileId, Winter, Vec<Mesh>),
     Horizon(Mesh),
     Landmark(usize, bool, Vec<Mesh>, Vec<Light>),
 }
@@ -67,6 +71,10 @@ enum Product {
 /// What the land in the distance depends on: the camera's tile, the rings of
 /// loaded tiles around, and the fresh snow in tenths.
 type Distance = (TileId, u32, u32);
+
+/// The weather that snow was built for, and the finest level, or `None` where
+/// the snow is too far away to show.
+type Winter = (u32, Option<Detail>);
 
 type Parcel = (u32, Product);
 type Owned = Vec<(InstanceId, MeshHandle)>;
@@ -87,11 +95,12 @@ struct Entry {
     tile: Arc<LoadedTile>,
     ground: Option<Owned>,
     scenery: Option<Dressing>,
-    /// Detail of the scenery that was last asked for.
+    /// Details of the ground and the scenery that were last asked for.
+    paved: Option<Detail>,
     asked: Option<Detail>,
     snow: Option<Owned>,
-    /// The weather for which snow was last asked for.
-    winter: u32,
+    /// What snow was last asked for.
+    winter: Winter,
 }
 
 impl Entry {
@@ -131,10 +140,32 @@ pub struct Tiles {
     shaping: bool,
     /// Whether workers go on however much waits for the graphics card.
     rushed: Arc<AtomicBool>,
+    /// Scales the distances at which detail drops, as `Settings::lod_bias`
+    /// does in the renderer.
+    pub fineness: f64,
 }
 
 /// Bytes of finished meshes which may wait for the graphics card.
 const BACKLOG: u64 = 256 << 20;
+
+/// The detail at `d` meters, given the limits of `Near` and `Middle`.  A tile
+/// which had more detail keeps that for a while.
+fn choose(had: Option<Detail>, d: f64, [near, middle]: [f64; 2]) -> Detail {
+    let slack = |detail| {
+        if had.is_some_and(|h| h <= detail) {
+            1.3
+        } else {
+            1.0
+        }
+    };
+    if d < near * slack(Detail::Near) {
+        Detail::Near
+    } else if d < middle * slack(Detail::Middle) {
+        Detail::Middle
+    } else {
+        Detail::Far
+    }
+}
 
 impl Tiles {
     pub fn new(palette: Arc<Palette>) -> Self {
@@ -160,6 +191,7 @@ impl Tiles {
             horizon: None,
             distance: None,
             shaping: false,
+            fineness: 1.0,
             rushed: Arc::default(),
         }
     }
@@ -189,14 +221,12 @@ impl Tiles {
                         tile,
                         ground: None,
                         scenery: None,
+                        paved: None,
                         asked: None,
                         snow: None,
-                        winter: 0,
+                        winter: (0, None),
                     };
                     self.entries.insert(id, entry);
-                    if self.stock.is_some() {
-                        self.order_ground(id);
-                    }
                 }
                 TileEvent::Unloaded(id) => self.unload(scene, id),
             }
@@ -318,18 +348,6 @@ impl Tiles {
         });
     }
 
-    fn order_ground(&self, id: TileId) {
-        let Some(stock) = self.stock.clone() else {
-            return;
-        };
-        let tile = self.entries[&id].tile.clone();
-        self.order(move || {
-            let up = stock.library.palette.uploader();
-            let placed = ground::build(&stock.input(&tile), &stock.surfaces, &stock.paint);
-            Product::Ground(id, upload(up, &placed, "ground"))
-        });
-    }
-
     /// Notices changes of the weather that show on the ground.
     fn change(&mut self, sim: &Sim) {
         let c = sim.weather.conditions(sim.time);
@@ -381,43 +399,77 @@ impl Tiles {
         });
     }
 
-    /// Asks for finer scenery where the camera comes close.
+    /// Meters within which the ground has the fine pavement, and the levels
+    /// for near by.
+    fn paving(&self) -> [f64; 2] {
+        // The renderer measures size as the radius over the distance, times
+        // 1/tan(fov/2), and stops at the radius.
+        let size = 1.8 * self.fineness;
+        let fine = f64::from(ground::FINE);
+        let radius = TILE_SIZE * std::f64::consts::FRAC_1_SQRT_2;
+        let near = radius * size / fine - TILE_SIZE / 2.0 + EARLY;
+        let near = if size > fine { near } else { 0.0 };
+        [near, self.block(ground::LOCAL).max(near)]
+    }
+
+    /// Meters from a tile at which the renderer changes the level of a block
+    /// which has that level up to `reach`.
+    fn block(&self, reach: f32) -> f64 {
+        (f64::from(reach) + BLOCK) * self.fineness + EARLY
+    }
+
+    /// Asks for finer ground and scenery where the camera comes close.
     fn refine(&mut self, eye: DVec2) {
         let Some(stock) = self.stock.clone() else {
             return;
         };
-        let near = f64::from(buildings::NEAR);
+        let near = f64::from(buildings::NEAR) * self.fineness;
+        let middle = f64::from(buildings::MIDDLE) * self.fineness;
+        let paving = self.paving();
+        let drifts = snow::REACH.map(|r| self.block(r));
+        let mut grounds = Vec::new();
         let mut orders = Vec::new();
         let mut snow = Vec::new();
         for (&id, e) in &mut self.entries {
             let d = away(id, eye);
-            if e.winter != self.winter.1 {
-                e.winter = self.winter.1;
-                snow.push((d, id, e.tile.clone()));
+            let cover = (d < drifts[2]).then(|| choose(e.winter.1, d, [drifts[0], drifts[1]]));
+            if e.winter != (self.winter.1, cover) {
+                e.winter = (self.winter.1, cover);
+                snow.push((d, id, e.winter, e.tile.clone()));
             }
-            let detail = match e.asked {
-                Some(Detail::Near) if d < near * 1.7 => Detail::Near,
-                _ if d < near => Detail::Near,
-                _ => Detail::Middle,
-            };
+            let paved = choose(e.paved, d, paving);
+            if e.paved != Some(paved) {
+                e.paved = Some(paved);
+                grounds.push((d, id, paved, e.tile.clone()));
+            }
+            let detail = choose(e.asked, d, [near, middle]);
             if e.asked != Some(detail) {
                 e.asked = Some(detail);
                 orders.push((d, id, detail, e.tile.clone()));
             }
         }
+        grounds.sort_by(|a, b| a.0.total_cmp(&b.0));
         orders.sort_by(|a, b| a.0.total_cmp(&b.0));
         snow.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, id, tile) in snow {
-            let (stock, (conditions, version)) = (stock.clone(), self.winter);
+        for (_, id, detail, tile) in grounds {
+            let stock = stock.clone();
             self.order(move || {
-                let placed = snow::build(
-                    &stock.input(&tile),
-                    &stock.surfaces,
-                    &conditions,
-                    &stock.paint,
-                );
+                let input = stock.input(&tile);
+                let placed = ground::build(&input, &stock.surfaces, &stock.paint, detail);
                 let up = stock.library.palette.uploader();
-                Product::Snow(id, version, upload(up, &placed, "ground"))
+                Product::Ground(id, detail, upload(up, &placed, "ground"))
+            });
+        }
+        for (_, id, winter, tile) in snow {
+            let (stock, conditions) = (stock.clone(), self.winter.0);
+            self.order(move || {
+                let build = |detail| {
+                    let input = stock.input(&tile);
+                    snow::build(&input, &stock.surfaces, &conditions, &stock.paint, detail)
+                };
+                let placed = winter.1.map(build).unwrap_or_default();
+                let up = stock.library.palette.uploader();
+                Product::Snow(id, winter, upload(up, &placed, "ground"))
             });
         }
         for (_, id, detail, tile) in orders {
@@ -435,7 +487,7 @@ impl Tiles {
             match product {
                 // The next session may want the same day.
                 Product::Stock(s) => self.adopt(s),
-                Product::Ground(_, m) | Product::Snow(_, _, m) => free(&up, &m),
+                Product::Ground(_, _, m) | Product::Snow(_, _, m) => free(&up, &m),
                 Product::Scenery(_, _, s) => free(&up, &s.meshes),
                 Product::Landmark(_, _, m, _) => free(&up, &m),
                 Product::Horizon(m) => up.free_mesh(m.0),
@@ -444,16 +496,16 @@ impl Tiles {
         }
         match product {
             Product::Stock(s) => self.adopt(s),
-            Product::Ground(id, meshes) => match self.entries.get_mut(&id) {
-                Some(e) => {
+            Product::Ground(id, detail, meshes) => match self.entries.get_mut(&id) {
+                Some(e) if e.paved == Some(detail) || e.ground.is_none() => {
                     if let Some(old) = e.ground.replace(place(scene, &meshes)) {
                         remove(scene, &up, old);
                     }
                 }
-                None => free(&up, &meshes),
+                _ => free(&up, &meshes),
             },
-            Product::Snow(id, version, meshes) => match self.entries.get_mut(&id) {
-                Some(e) if e.winter == version => {
+            Product::Snow(id, winter, meshes) => match self.entries.get_mut(&id) {
+                Some(e) if e.winter == winter => {
                     if let Some(old) = e.snow.replace(place(scene, &meshes)) {
                         remove(scene, &up, old);
                     }
@@ -499,11 +551,6 @@ impl Tiles {
             return;
         }
         self.stock = Some(stock);
-        let mut ids: Vec<TileId> = self.entries.keys().copied().collect();
-        ids.retain(|id| self.entries[id].ground.is_none());
-        for id in ids {
-            self.order_ground(id);
-        }
     }
 
     fn unload(&mut self, scene: &mut Scene, id: TileId) {

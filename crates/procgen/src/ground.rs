@@ -12,6 +12,7 @@ use rtd_world::surface::{Ground, Sheet, SurfaceBuilder, Triangle};
 
 use crate::chunks::Chunks;
 use crate::drape::Drape;
+use crate::facades::Detail;
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
@@ -505,8 +506,19 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
     }
 }
 
-/// Everything at ground level for one tile.
-pub fn build(input: &TileInput, builder: &SurfaceBuilder, m: &GroundMaterials) -> Vec<Placed> {
+/// Size at which the fine level of the pavement shows; see `Lod`.
+pub const FINE: f32 = 1.3;
+/// Meters from which the farthest level stands for tracks, rocks, and the like.
+pub const LOCAL: f32 = rocks::REACH[1];
+
+/// Everything at ground level for one tile.  From `Middle` on, the pavement
+/// lacks the fine level, and at `Far` all else lacks the levels for near by.
+pub fn build(
+    input: &TileInput,
+    builder: &SurfaceBuilder,
+    m: &GroundMaterials,
+    finest: Detail,
+) -> Vec<Placed> {
     let origin = input.tile.id.origin();
     let urban = Urban::new(&input.tile.buildings, origin);
     let plan = markings::Plan::new(builder, origin);
@@ -542,7 +554,12 @@ pub fn build(input: &TileInput, builder: &SurfaceBuilder, m: &GroundMaterials) -
         }
     };
     let mut out = Vec::new();
-    let mut chunks = Chunks::default();
+    // Only the pavement differs between near and middle.
+    let local = match finest {
+        Detail::Far => Detail::Far,
+        _ => Detail::Near,
+    };
+    let mut chunks = Chunks::new(local);
     {
         let sheets = &input.surface.sheets;
         let drapes: Vec<(u32, Drape)> = sheets.iter().map(|s| (s.part, Drape::new(s))).collect();
@@ -553,15 +570,16 @@ pub fn build(input: &TileInput, builder: &SurfaceBuilder, m: &GroundMaterials) -
         ));
         if let Some((0, base)) = drapes.first() {
             parking::build(&mut chunks, input, builder, base, m);
-            out.extend(rocks::build(input, builder, base, m));
+            out.extend(rocks::build(input, builder, base, m, local));
         }
     }
     out.extend(chunks.finish(origin, false, [45.0, 160.0, 600.0], m));
+    let mut lods = vec![level(&input.surface.coarse, false, 0.0)];
+    if finest == Detail::Near {
+        lods.insert(0, level(&input.surface.sheets, true, FINE));
+    }
     out.push(Placed {
-        lods: vec![
-            level(&input.surface.sheets, true, 1.3),
-            level(&input.surface.coarse, false, 0.0),
-        ],
+        lods,
         origin: origin.extend(0.0),
         cast_shadows: true,
     });

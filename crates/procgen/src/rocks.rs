@@ -8,12 +8,13 @@ use rtd_world::surface::{Creek, Ground, SurfaceBuilder, creeks};
 
 use crate::chunks::{Chunks, LEVELS};
 use crate::drape::Drape;
+use crate::facades::Detail;
 use crate::kit::{Builder, Color, Skin, rgb};
 use crate::noise::{Dice, hash, unit, value};
 use crate::paint::GroundMaterials;
 use crate::{Placed, TileInput};
 
-const REACH: [f32; LEVELS] = [90.0, 300.0, 1600.0];
+pub const REACH: [f32; LEVELS] = [90.0, 300.0, 1600.0];
 /// From the pavement to the foot of a cut, and to the slope above.
 const FOOT: f64 = 1.9;
 const SLOPE: f64 = 8.0;
@@ -33,9 +34,10 @@ pub fn build(
     b: &SurfaceBuilder,
     ground: &Drape,
     m: &GroundMaterials,
+    finest: Detail,
 ) -> Vec<Placed> {
     let origin = input.tile.id.origin();
-    let mut chunks = Chunks::default();
+    let mut chunks = Chunks::new(finest);
     let rocky = unproject(origin).1 < FOOTHILLS;
     for e in b.edges_within(origin - 8.0, origin + 520.0) {
         if !rocky {

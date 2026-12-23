@@ -184,6 +184,7 @@ impl View {
         self.set_sky(sim);
         let eye = self.camera(sim, 1.0).position.truncate();
         self.scene.environment.city_glow = district::city_glow(eye.as_vec2());
+        self.tiles.fineness = 1.0 / f64::from(self.renderer.settings().lod_bias);
         self.tiles.finish(&mut self.scene, eye);
         self.shop.finish();
         self.road.finish();
@@ -217,6 +218,7 @@ impl View {
         let eye = self.camera(sim, 1.0).position.truncate();
         self.scene.environment.city_glow = district::city_glow(eye.as_vec2());
         let quality = self.renderer.settings();
+        self.tiles.fineness = 1.0 / f64::from(quality.lod_bias);
         self.tiles
             .update(&mut self.scene, sim, quality, eye, dt, tiles);
     }

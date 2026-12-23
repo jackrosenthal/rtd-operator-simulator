@@ -6,6 +6,7 @@ use rtd_core::geo::TILE_SIZE;
 use rtd_render::{Lod, MeshData};
 
 use crate::Placed;
+use crate::facades::Detail;
 use crate::ground::merged;
 use crate::paint::GroundMaterials;
 
@@ -17,17 +18,18 @@ pub const LEVELS: usize = 3;
 
 pub struct Chunks {
     blocks: Vec<[MeshData; LEVELS]>,
-}
-
-impl Default for Chunks {
-    fn default() -> Self {
-        Self {
-            blocks: vec![Default::default(); BLOCKS * BLOCKS],
-        }
-    }
+    /// The finest level to draw.
+    first: usize,
 }
 
 impl Chunks {
+    pub fn new(finest: Detail) -> Self {
+        Self {
+            blocks: vec![Default::default(); BLOCKS * BLOCKS],
+            first: finest as usize,
+        }
+    }
+
     fn block(&mut self, p: Vec2) -> &mut [MeshData; LEVELS] {
         let c = (p / BLOCK).clamp(Vec2::ZERO, Vec2::splat(BLOCKS as f32 - 1.0));
         &mut self.blocks[c.y as usize * BLOCKS + c.x as usize]
@@ -35,14 +37,17 @@ impl Chunks {
 
     /// Draws something at `p` in every level.
     pub fn all(&mut self, p: Vec2, mut f: impl FnMut(&mut MeshData, usize)) {
-        for (i, m) in self.block(p).iter_mut().enumerate() {
+        let first = self.first;
+        for (i, m) in self.block(p).iter_mut().enumerate().skip(first) {
             f(m, i);
         }
     }
 
     /// Like `all`, leaving out the farthest level.
     pub fn near(&mut self, p: Vec2, mut f: impl FnMut(&mut MeshData, usize)) {
-        for (i, m) in self.block(p).iter_mut().enumerate().take(LEVELS - 1) {
+        let first = self.first;
+        let levels = self.block(p).iter_mut().enumerate();
+        for (i, m) in levels.take(LEVELS - 1).skip(first) {
             f(m, i);
         }
     }
@@ -69,6 +74,7 @@ impl Chunks {
             let lods = levels
                 .into_iter()
                 .zip(reach)
+                .skip(self.first)
                 .map(|(mesh, reach)| Lod {
                     mesh: merged(mesh, m),
                     // Distances run from the block's center.

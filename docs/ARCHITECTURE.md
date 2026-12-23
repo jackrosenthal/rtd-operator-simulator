@@ -334,5 +334,10 @@ goes to images and to the meshes of tiles:
 
   ```sh
   RTD_RENDER_BC=1 rtd-sim --screenshot out.png --costs --size 320x180 \
-    --route 15 --date 2026-12-22 --at 1200
+    --route 15 --date 2026-12-22 --at 1200 --distance 2000
   ```
+
+  A screenshot loads streets up to 1,200 m away.  `--distance` loads as much as
+  a player sees.  Measure in snow too, which adds meshes to every road.
+- Build the meshes of a tile only at the levels which can show from where the
+  camera is.  `Tiles::refine` orders finer ones as the camera comes close.

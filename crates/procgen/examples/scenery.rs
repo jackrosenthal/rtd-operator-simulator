@@ -487,7 +487,7 @@ fn build(world: &World, id: TileId, center: DVec2) -> Built {
     furniture.lights.extend(built.lights);
     lamplight::fix(&input, &mut furniture.lights);
     let mut placed = built.meshes;
-    placed.extend(ground::build(&input, &world.surfaces, &world.paint));
+    placed.extend(ground::build(&input, &world.surfaces, &world.paint, finest));
     (placed, furniture, [a, b - a, cpu() - start - b])
 }
 

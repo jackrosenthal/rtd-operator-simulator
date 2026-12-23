@@ -165,6 +165,8 @@ pub struct Shot {
     pub camera: Mode,
     /// Degrees to the left and up from the seat, and the magnification.
     pub look: (f32, f32, f32),
+    /// Meters of streets to load.
+    pub distance: f64,
     /// Seconds to simulate first.
     pub after: f64,
     /// Meters along the trip where the vehicle appears.
@@ -194,7 +196,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     };
     let mut sim = Sim::new(catalog, world, job, realism, true)?;
     let mut view = View::new(Gpu::headless()?, config.graphics.renderer());
-    let radius = config.graphics.view_distance.min(1200.0);
+    let radius = config.graphics.view_distance.min(shot.distance);
     let mut events = sim.stream_all(radius.min(500.0));
     if let Some(at) = shot.at {
         sim.jump(at);
@@ -367,6 +369,7 @@ fn print_costs(costs: &[Cost], frames: u32) {
 
 /// Draws a screen of the game after `after` seconds of play, with the computer
 /// at the wheel.
+#[allow(clippy::too_many_arguments)]
 pub fn screen(
     config: Config,
     dir: PathBuf,
@@ -375,6 +378,7 @@ pub fn screen(
     path: &Path,
     (width, height): (u32, u32),
     after: f64,
+    costs: bool,
 ) -> Result<()> {
     crate::files::protect();
     let catalog = catalog(&dir)?;
@@ -451,6 +455,9 @@ pub fn screen(
     }
     for _ in 0..3 {
         frame(&mut game, 0.02);
+    }
+    if costs {
+        print_memory(game.view_mut());
     }
     capture.save_png(&gpu, path)?;
     println!("{}", path.display());

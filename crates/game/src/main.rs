@@ -82,6 +82,10 @@ struct Cli {
     /// Meters along the trip where the vehicle appears.
     #[arg(long)]
     at: Option<f64>,
+    /// Meters of streets to load for a picture, up to the setting.  The game
+    /// loads all of the setting.
+    #[arg(long, default_value_t = 1200.0)]
+    distance: f64,
     /// Picture size.
     #[arg(long, default_value = "960x540", value_parser = size)]
     size: (u32, u32),
@@ -121,7 +125,9 @@ fn main() -> Result<()> {
     let config = config::Config::load();
     let dir = data::dir();
     if let (Some(path), Some(screen)) = (&cli.screenshot, &cli.screen) {
-        return headless::screen(config, dir, &cli.work, screen, path, cli.size, cli.after);
+        return headless::screen(
+            config, dir, &cli.work, screen, path, cli.size, cli.after, cli.costs,
+        );
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);
@@ -134,6 +140,7 @@ fn main() -> Result<()> {
             height: cli.size.1,
             camera: cli.camera,
             look: cli.look,
+            distance: cli.distance,
             after: cli.after,
             at: cli.at,
             costs: cli.costs,

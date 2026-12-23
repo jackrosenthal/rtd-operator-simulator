@@ -11,11 +11,12 @@ use rtd_world::surface::{Ground, Hit, Level, SurfaceBuilder};
 
 use crate::chunks::{Chunks, LEVELS};
 use crate::drape::Drape;
+use crate::facades::Detail;
 use crate::noise::value;
 use crate::paint::GroundMaterials;
 use crate::{Placed, TileInput};
 
-const REACH: [f32; LEVELS] = [70.0, 220.0, 1500.0];
+pub const REACH: [f32; LEVELS] = [70.0, 220.0, 1500.0];
 /// Along the road, at the finest level.
 const STEP: f64 = 2.0;
 /// Steps that share a block.
@@ -25,18 +26,20 @@ const LIFT: [f32; LEVELS] = [0.008, 0.02, 0.05];
 
 /// Snow on one tile's roads.  Build again when the conditions change, and draw
 /// over the ground from [`crate::ground::build`], which stays as it is.
+/// `finest` leaves out the levels for closer by.
 pub fn build(
     input: &TileInput,
     b: &SurfaceBuilder,
     c: &Conditions,
     m: &GroundMaterials,
+    finest: Detail,
 ) -> Vec<Placed> {
     if c.snow <= 0.0005 && c.sanded <= 0.0 {
         return Vec::new();
     }
     let origin = input.tile.id.origin();
-    let mut flat = Chunks::default();
-    let mut banks = Chunks::default();
+    let mut flat = Chunks::new(finest);
+    let mut banks = Chunks::new(finest);
     let drapes: Vec<(u32, Drape)> = input
         .surface
         .sheets

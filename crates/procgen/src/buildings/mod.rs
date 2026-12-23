@@ -63,7 +63,7 @@ pub struct Built {
 const CHUNKS: usize = 4;
 /// Distances in meters at which the detail drops.
 pub const NEAR: f32 = 190.0;
-const MIDDLE: f32 = 900.0;
+pub const MIDDLE: f32 = 900.0;
 
 /// Builds a tile's buildings, except those which a station or a landmark
 /// replaces.  `finest` caps the detail, and most of the memory: use
