@@ -205,6 +205,18 @@ impl Gi {
         &self.relief_all
     }
 
+    /// Call before drawing the relief.
+    pub fn ready(&self, encoder: &mut wgpu::CommandEncoder) {
+        // Without this, `wgpu` misses the barriers of the smaller sizes, since
+        // the frame first uses each size alone.
+        let whole = wgpu::wgt::TextureTransition {
+            texture: &self.relief,
+            selector: None,
+            state: wgpu::wgt::TextureUses::RESOURCE,
+        };
+        encoder.transition_resources(std::iter::empty(), std::iter::once(whole));
+    }
+
     /// Fills the smaller sizes of a relief just drawn.
     pub fn shrink(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder) {
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {

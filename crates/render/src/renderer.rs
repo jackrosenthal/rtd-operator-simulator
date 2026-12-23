@@ -801,6 +801,7 @@ impl Renderer {
                 },
                 ..color(&self.gi.relief_target, None).unwrap()
             };
+            self.gi.ready(encoder);
             let mut pass = begin(
                 encoder,
                 "relief",
