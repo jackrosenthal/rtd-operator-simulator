@@ -18,7 +18,7 @@ use crate::patch::Flat;
 use crate::region::{Region, rounded_rect};
 
 const WALL: f32 = 1.225;
-const SPLIT: f32 = 1.36;
+const SPLIT: f32 = 1.27;
 const DECK: f32 = 0.82;
 /// Top of the first step behind the rear door.
 const STEP: f32 = (FLOOR + DECK) * 0.5;
@@ -243,14 +243,14 @@ fn front_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
             sign(
                 b,
                 "extra_space",
-                v3(-5.0, wall, 1.31),
+                v3(-5.0, wall, 1.22),
                 Vec3::NEG_Y * side,
                 v2(0.44, 0.082),
             );
             sign(
                 b,
                 "wheelchair",
-                v3(-3.12, wall, 1.31),
+                v3(-3.12, wall, 1.22),
                 Vec3::NEG_Y * side,
                 v2(0.08, 0.08),
             );

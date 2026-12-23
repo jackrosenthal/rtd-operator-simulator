@@ -264,6 +264,8 @@ console.  The barrier runs diagonally, from the column behind the seat to the fa
 - 18.54 x 2.59 x 3.2 m, wheelbases of 5.82 and 7.44 m, a 0.356 m step that
   kneels to 0.254 m, and a 12.8 m turning radius.  Disc brakes, 305/70R22.5
   tires, and a 0.81 m wide 1:6 front ramp.  **C** [New Flyer][nfbro]
+- Side glass from 1.29 to 2.41 m, and from 1.48 m over the engine, measured from
+  9331, 1801, and RTD's advertising guide.  **I**
 - 9300 doors: 0.92 and 13.23 m.  1800 doors: 0.92, 5.49, and 13.23 m.  The joint
   sits at 9.88 m.  **I**
 - Rounded front with a deep one-piece-look windshield, swept headlights, and a
@@ -317,7 +319,25 @@ agency.  Pedals and foot buttons match the Gillig table.
 - 13.84 x 2.59 x 3.48 m, 1.99 m interior height, and a 15.47 m turning radius.
   Tag axle, disc brakes, stability control, and a Braun wheelchair lift.
   **C** [MCI][mci]
-- High floor, about 1.3 m, over luggage bays.  The front door has one leaf on
+- Tires 315/80R22.5, tracks of 2.17, 1.94, and 2.17 m, and an air suspension.
+  **C** [MCI][mci]
+- Heights above the road, measured from side views of 1518, 3622, and 3635 with
+  the wheelbase and the wheels as the scale, to about 0.05 m:  **I**
+
+  | Part | Height (m) |
+  |---|---|
+  | Skirt | 0.32-0.41 |
+  | Lower rail of the luggage doors | 0.54-0.64 |
+  | Top of the luggage doors | 1.22-1.31 |
+  | Side glass | 2.02-2.07 to 3.03-3.13 |
+  | Steps | 0.40, 0.62, 0.84, and 1.06 |
+  | Floor | 1.30 |
+
+  MCI publishes no floor height.  The overall and interior heights leave room for
+  1.30 to 1.37 m.  A Georgia contract holds a commuter coach's first step to
+  0.41 m.  **C** [Georgia][gacoach]  A person 1.75 m tall sees from 1.63 m, below
+  the side glass, even from a curb.
+- High floor over luggage bays.  The front door has one leaf on
   the 1500s, and two on the 3600s, and opens onto a stairway beside the
   operator.  The lift door is at `s` 5.23, above the lift's bay.  **I**
 - Luggage doors, which rise on side arms and stay upright in front of the
@@ -403,7 +423,8 @@ demonstrator][byd-dash].  **I**
 
 - StarTrans Senator II on a Ford chassis, 24 feet, 2.44 m wide, and 2.95 m
   high, with a 0.76 m floor, a 6,577 kg gross rating, and a 7.3 L gasoline V8.
-  **C** for the [model][startrans], **I** for RTD.  The roster says F450, but
+  **C** for the [model][startrans], **I** for RTD.  On 422V, the side glass spans
+  1.62 to 2.58 m, and the lift doors start at 0.85 m.  **I**  The roster says F450, but
   photos show an E-series nose.
 - RTD also lists Goshen and Eldorado bodies.  **C** [asset plan][tam]
 - FlexRide curb side, front to rear: the Ford cab door, a glazed double-leaf
@@ -444,7 +465,7 @@ roster above.
 | | Value | Source |
 |---|---|---|
 | Length over couplers x width x height | 24.8 x 2.654 x 3.786 m | **C** [data sheet][sd160] |
-| Floor above rail | 0.985 m | **C** [data sheet][sd160] |
+| Floor above rail | 0.985 m, and at most 0.991 m | **C** [data sheet][sd160], [criteria][lrt] |
 | Truck centers, wheelbase, wheels | 7.72 m, 1.8 m, 720 mm | **C** [criteria][lrt] |
 | Doors per side | Four, centers at 2.6, 9.2, 15.6, and 22.2 m | **I**, scaled from the [drawing][sd160] |
 | Door opening | 1.24 x 2.01 m | **C** [criteria][lrt] |
@@ -679,7 +700,8 @@ and SD-160s generally do not run in the same train.  **C** [roster][gdt-160]
 - Married pairs, 25.95 m per car, 3.2 m wide, 91 seats, 170 riders, and 620 hp
   per car.  **C** [RTD][crv]
 - 79 mph, 25 kV AC at 60 Hz, 66,500 kg, and a 1.3 m floor level with the
-  platform.  **C** [Wikipedia][silver]
+  platform.  **C** [Wikipedia][silver]  RTD's platforms stand 1.22 m above the rail.
+  **C** [commuter criteria][cr]
 - Odd cars are A cars, at the Union Station end, without a pantograph.  Even
   cars are B cars, with one.  Each car has one cab.  **C** [roster][gdt-crv]
 - Unpainted stainless sides, smooth with seams, while the roof is ribbed.  Two pairs of sliding doors per side,
@@ -966,6 +988,8 @@ signs, screens, and fare equipment.
 [gillig-wiki]: https://en.wikipedia.org/wiki/Gillig_Low_Floor
 [nfbro]: https://www.newflyer.com/site-content/uploads/2025/12/New-Flyer-Xcelsior-Brochure.pdf
 [nfop]: https://longwoodcollective.org/system/files/downloads/1.1-operator_manual.pdf
+[cr]: https://cdn.rtd-denver.com/image/upload/v1694642686/RTD%20Web/Doing%20Business/Construction%20Engineering/RTD-Commuter-Rail-Design-Criteria-Revised-040109_vduzxh.pdf
+[gacoach]: https://doas.ga.gov/sites/default/files/assets/State%20Purchasing/2022%20Mass%20Transit%20Vehicles%20Specifications/Cat%201%20Coach%20Technical%20Specificationns).pdf
 [mci]: https://www.mcicoach.com/site-content/uploads/2023/01/MCI-D-Series-Commuter-Specs.pdf
 [barrier]: https://www.rtd-denver.com/community/news/2024/barrier-to-entry-new-operator-safety-shields-aim-to-keep-bus-operators-out-of-harm-s-way
 [byd-dash]: https://commons.wikimedia.org/wiki/File:091313bydbus01_(9774199824).jpg

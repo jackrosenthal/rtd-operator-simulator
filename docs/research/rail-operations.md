@@ -91,7 +91,8 @@ with Wikipedia's station descriptions, so all are **I** or **A**.
   one center platform, and turns in a tail track beyond.  The A Line uses Track
   1, N uses 2, G uses 7, and B uses 8.  **C** [GTFS][gtfs]
 - **Platforms.**  Light rail platforms stand 6 inches above the rail, with a
-  high block at the front door.  **C** [light rail criteria][lrt]  Commuter rail
+  high block, 35 inches above the rail, at the front door.  **C** [light rail
+  criteria][lrt]  Commuter rail
   platforms stand 48 inches above the rail, level with the floor.  **C**
   [commuter criteria][cr]
 

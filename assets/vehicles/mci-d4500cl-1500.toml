@@ -7,7 +7,7 @@
 # notice about a "power sliding door" (inferred)
 # Luggage doors:  On the curb side, the lift
 # fills the bay between the two doors; on the street side, the condenser sits between the second and third.
-# Floor height: assumed
+# Floor height: the overall and interior heights leave 1.30 to 1.37 m, and photo 291 of 3635 gives 1.28 +-0.05 m (inferred)
 # Seats: 55, the intercity coach figure in the 2026 asset management plan (inferred)
 # Front door: one leaf (photo of 1526)
 id = "mci-d4500cl-1500"

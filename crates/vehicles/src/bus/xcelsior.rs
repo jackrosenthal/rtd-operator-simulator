@@ -21,14 +21,14 @@ use crate::region::{Region, rounded_rect};
 use crate::skin::{Chart, Sheet, SideLayout, Skin, drip_rail, underbody};
 
 pub(super) const FLOOR: f32 = super::gillig::FLOOR;
-pub(super) const HEAD: f32 = 2.51;
-pub(super) const VENT: f32 = 2.20;
-pub(super) const SILL: f32 = 1.38;
+pub(super) const HEAD: f32 = 2.41;
+pub(super) const VENT: f32 = 2.10;
+pub(super) const SILL: f32 = 1.29;
 /// Lower edge of the windows over the engine.
-const HIGH_SILL: f32 = 1.56;
+const HIGH_SILL: f32 = 1.48;
 /// Ends of the rigid sections at the bellows.
 pub(super) const JOINT: [f32; 2] = [9.28, 10.53];
-const RAIL: f32 = 2.565;
+const RAIL: f32 = 2.48;
 const HALF: f32 = 1.295;
 
 pub(super) const GLASS: [Vec2; 2] = [Vec2::new(-1.32, 1.27), Vec2::new(1.32, 2.44)];
@@ -101,7 +101,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         slant: v2(0.44, 0.50),
         ..high(a, b)
     };
-    let operator = Window::new([0.41, 1.42], [1.42, HEAD], Pane::Sliding);
+    let operator = Window::new([0.41, 1.42], [1.36, HEAD], Pane::Sliding);
     let front_right = if metro {
         let [a, b] = doors[1];
         vec![
@@ -151,10 +151,10 @@ fn plan(spec: &VehicleSpec) -> Plan {
         cut: v2(0.27, 0.30),
         white: false,
     };
-    let opening = |d: &[f32; 2]| Region::rect(v2(d[0], 0.30), v2(d[1], 2.50));
+    let opening = |d: &[f32; 2]| Region::rect(v2(d[0], 0.30), v2(d[1], 2.43));
     let vertical = |s: f32, z0: f32, z1: f32| [v2(s, z0), v2(s, z1)];
     let across = |a: f32, b: f32, z: f32| [v2(a, z), v2(b, z)];
-    let belt = 1.30;
+    let belt = 1.21;
     let radiator = Region::rect(v2(17.12, 0.56), v2(18.22, 1.33));
     let skirt = |ends: [f32; 2]| -> Vec<(f32, f32)> {
         [
@@ -184,7 +184,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         } else {
             vec![
                 across(JOINT[1], 16.95, belt),
-                [v2(16.95, 1.30), v2(16.95, 0.3)],
+                [v2(16.95, belt), v2(16.95, 0.3)],
                 vertical(axle[2] - 0.74, 0.3, belt),
                 vertical(17.75, 0.3, 2.56),
                 across(17.75, back, 1.66),
@@ -357,7 +357,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     for (i, d) in spec.doors.iter().enumerate() {
         let leaf = Leaf {
             width: 0.0,
-            height: 2.10,
+            height: 2.03,
             frame: (Mat::Paint, 0xffffff),
             border: if i == 0 { 0.07 } else { 0.095 },
             kick: 0.13,
@@ -416,8 +416,8 @@ fn front_exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     let [d0, d1] = p.doors[0];
     b.set(Mat::Satin, BLACK);
     for r in [
-        Region::rect(v2(d1 - 0.008, 0.33), v2(d1 + 0.04, 2.53)),
-        Region::rect(v2(d0, 2.46), v2(d1, 2.53)),
+        Region::rect(v2(d1 - 0.008, 0.33), v2(d1 + 0.04, 2.46)),
+        Region::rect(v2(d0, 2.39), v2(d1, 2.46)),
     ] {
         b.sheet(&right, &r, 0.004, rim(0.003, 0.02));
     }
@@ -522,9 +522,9 @@ fn door_frame(b: &mut Builder, right: &dyn Patch, d: &[f32; 2]) {
     b.set(Mat::Satin, BLACK);
     let [a, c] = *d;
     for r in [
-        Region::rect(v2(a - 0.035, 0.33), v2(a + 0.008, 2.53)),
-        Region::rect(v2(c - 0.008, 0.33), v2(c + 0.035, 2.53)),
-        Region::rect(v2(a, 2.46), v2(c, 2.53)),
+        Region::rect(v2(a - 0.035, 0.33), v2(a + 0.008, 2.46)),
+        Region::rect(v2(c - 0.008, 0.33), v2(c + 0.035, 2.46)),
+        Region::rect(v2(a, 2.39), v2(c, 2.46)),
     ] {
         b.sheet(right, &r, 0.004, rim(0.003, 0.02));
     }
