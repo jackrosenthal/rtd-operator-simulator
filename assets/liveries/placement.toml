@@ -2972,6 +2972,933 @@ uncertainty = 0.03
 confidence = "confirmed"
 
 [[body]]
+vehicles = ["newflyer-xd60-1800"]
+view = "street"
+glass = [[0.28, 1.41, 1.37, 2.39], [2.93, 1.29, 4.44, 2.4], [4.7, 1.29, 6.22, 2.4], [6.46, 1.29, 7.6, 2.4], [7.82, 1.29, 8.97, 2.4], [10.87, 1.29, 12.01, 2.4], [12.24, 1.29, 13.78, 2.4], [14.02, 1.48, 15.53, 2.4], [15.77, 1.48, 17.33, 2.4]]
+grille = [[17.09, 0.41, 18.18, 1.29]]
+evidence = "RTD's 2025 ad guide; 1809"
+
+[[body]]
+vehicles = ["newflyer-xd60-1800"]
+view = "curb"
+glass = [[15.75, 1.48, 17.27, 2.4], [13.97, 1.48, 15.51, 2.4], [10.86, 1.29, 11.98, 2.4], [7.79, 1.29, 8.94, 2.4], [6.44, 1.29, 7.58, 2.4], [2.9, 1.29, 4.47, 2.4], [1.57, 1.29, 2.74, 2.4]]
+door = [[12.41, 0.36, 13.81, 2.43], [4.88, 0.36, 6.28, 2.43], [0.21, 0.38, 1.47, 2.43]]
+door_glass = [[13.23, 1.35, 13.69, 2.38], [12.52, 1.35, 13.01, 2.38], [5.69, 1.35, 6.15, 2.38], [4.99, 1.35, 5.47, 2.38], [0.97, 0.65, 1.33, 2.28], [0.36, 0.65, 0.71, 2.28]]
+evidence = "RTD's 2025 ad guide; 1801"
+
+[[body]]
+vehicles = ["newflyer-xd60-9300"]
+view = "street"
+glass = [[0.25, 1.38, 1.41, 2.43], [1.59, 1.33, 2.79, 2.43], [2.86, 1.33, 4.54, 2.43], [4.62, 1.33, 5.96, 2.43], [6.38, 1.33, 7.73, 2.43], [7.79, 1.33, 8.99, 2.43], [10.79, 1.33, 12.14, 2.43], [12.21, 1.33, 13.89, 2.43], [13.97, 1.54, 15.65, 2.43], [15.73, 1.54, 17.41, 2.43]]
+grille = [[17.13, 0.41, 18.21, 1.3]]
+evidence = "9305, 9354, and RTD's 2025 ad guide"
+
+[[body]]
+vehicles = ["newflyer-xd60-9300"]
+view = "curb"
+glass = [[15.72, 1.54, 17.4, 2.43], [13.95, 1.54, 15.65, 2.43], [10.78, 1.35, 12.13, 2.43], [7.75, 1.33, 8.97, 2.43], [6.34, 1.33, 7.68, 2.43], [4.58, 1.33, 5.92, 2.43], [2.81, 1.33, 4.5, 2.43], [1.54, 1.33, 2.74, 2.43]]
+door = [[12.41, 0.36, 13.81, 2.45], [0.25, 0.38, 1.49, 2.45]]
+door_glass = [[13.3, 1.54, 13.71, 2.32], [12.6, 1.54, 13.03, 2.32], [0.93, 0.65, 1.34, 2.3], [0.36, 0.65, 0.76, 2.3]]
+evidence = "9331 and RTD's 2025 ad guide"
+
+[[body]]
+vehicles = ["newflyer-xd60-1800"]
+view = "front"
+glass = [[-1.265, 1.48, 1.265, 3.01]]
+sign = [[-1.045, 2.72, 1.045, 3.03]]
+lamp = [[-1.245, 0.86, -0.785, 1.14], [0.785, 0.86, 1.245, 1.14]]
+bumper = [[-1.295, 0.34, 1.295, 0.66]]
+evidence = "RTD's 2025 ad guide"
+
+[[body]]
+vehicles = ["newflyer-xd60-1800"]
+view = "rear"
+grille = [[-0.205, 2.74, 0.835, 3.04]]
+sign = [[-0.835, 2.75, -0.285, 3.11]]
+lamp = [[0.975, 1.94, 1.175, 2.13], [1.045, 0.86, 1.215, 1.7], [-1.215, 0.86, -1.045, 1.7]]
+bumper = [[-1.295, 0.38, 1.295, 0.66]]
+evidence = "RTD's 2025 ad guide; 1802"
+
+[[body]]
+vehicles = ["newflyer-xd60-9300"]
+view = "front"
+glass = [[-1.265, 1.48, 1.265, 3.01]]
+sign = [[-1.045, 2.72, 1.045, 3.03]]
+lamp = [[-1.245, 0.86, -0.785, 1.14], [0.785, 0.86, 1.245, 1.14]]
+bumper = [[-1.295, 0.34, 1.295, 0.66]]
+evidence = "RTD's 2025 ad guide"
+
+[[body]]
+vehicles = ["newflyer-xd60-9300"]
+view = "rear"
+grille = [[-0.205, 2.74, 0.835, 3.04]]
+sign = [[-0.835, 2.75, -0.285, 3.11]]
+lamp = [[0.975, 1.94, 1.175, 2.13], [1.045, 0.86, 1.215, 1.7], [-1.215, 0.86, -1.045, 1.7]]
+bumper = [[-1.295, 0.38, 1.295, 0.66]]
+evidence = "RTD's 2025 ad guide; 1802"
+
+[[body]]
+vehicles = ["newflyer-xd60-1800", "newflyer-xd60-9300"]
+view = "sides"
+wheel = [[2.18, 0.5, 0.5], [8.0, 0.5, 0.5], [15.44, 0.5, 0.5]]
+
+[[livery]]
+id = "metroride"
+vehicles = ["newflyer-xd60-1800"]
+default = true
+base = "#B4B7BA"
+evidence = "1801, 1802, 1803, 1809, 1810, and 1812"
+
+[[livery.paint]]
+view = "street"
+color = "#1A9A98"
+region = [[0.0, 3.6], [9.28, 3.6], [9.28, 2.43], [0.0, 2.43]]
+layer = 0
+evidence = "1809 and 1803"
+
+[[livery.paint]]
+view = "street"
+color = "#F1B23A"
+region = [[0.3, 2.47], [9.28, 2.47], [9.28, 2.42], [0.3, 2.42]]
+layer = 6
+evidence = "1809 and 1803"
+
+[[livery.paint]]
+view = "street"
+color = "#17181A"
+region = [[0.12, 2.42], [9.28, 2.42], [9.28, 1.29], [0.12, 1.29]]
+layer = 4
+evidence = "the black panels between windows"
+
+[[livery.paint]]
+view = "street"
+color = "#17181A"
+region = [[10.43, 2.42], [17.38, 2.42], [17.38, 1.97], [16.65, 1.29], [10.43, 1.29]]
+layer = 4
+evidence = "the black panels between windows"
+
+[[livery.paint]]
+view = "curb"
+color = "#1A9A98"
+region = [[9.28, 3.6], [0.0, 3.6], [0.0, 2.43], [9.28, 2.43]]
+layer = 0
+evidence = "1801"
+
+[[livery.paint]]
+view = "curb"
+color = "#F1B23A"
+region = [[9.28, 2.47], [0.3, 2.47], [0.3, 2.42], [9.28, 2.42]]
+layer = 6
+evidence = "1801"
+
+[[livery.paint]]
+view = "curb"
+color = "#17181A"
+region = [[9.28, 2.42], [0.12, 2.42], [0.12, 1.29], [9.28, 1.29]]
+layer = 4
+evidence = "the black panels between windows"
+
+[[livery.paint]]
+view = "curb"
+color = "#17181A"
+region = [[10.43, 2.42], [17.38, 2.42], [17.38, 1.97], [16.65, 1.29], [10.43, 1.29]]
+layer = 4
+evidence = "the black panels between windows"
+
+[[livery.paint]]
+view = "front"
+color = "#1A9A98"
+region = [[-1.295, 3.6], [1.295, 3.6], [1.295, 3.0], [-1.295, 3.0]]
+layer = 0
+evidence = "1801"
+
+[[livery.paint]]
+view = "rear"
+color = "#1A9A98"
+layer = 0
+evidence = "1802 and 1812"
+
+[[livery.graphic]]
+view = "curb"
+file = "metroride/city-side.svg"
+anchor = [14.485, 2.19]
+size = [8.11, 2.82]
+layer = 10
+wraps = ["roof-edge", "rear-corner"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "street"
+file = "metroride/city-side.svg"
+anchor = [14.485, 2.19]
+size = [8.11, 2.82]
+mirror = true
+layer = 10
+wraps = ["roof-edge", "rear-corner"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809 and 1803"
+
+[[livery.graphic]]
+view = "rear"
+file = "metroride/city-rear.svg"
+anchor = [0.0, 2.05]
+size = [2.59, 2.7]
+layer = 10
+wraps = ["roof-edge"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1802, 2016; 1812, 2026.  The windows are simplified"
+
+[[livery.graphic]]
+view = "curb"
+file = "metroride/wordmark.svg"
+anchor = [4.0, 2.63]
+size = [3.2, 0.31]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "street"
+file = "metroride/wordmark.svg"
+anchor = [4.0, 2.63]
+size = [3.2, 0.31]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809 and 1803"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/logo-white.svg"
+anchor = [6.85, 2.645]
+size = [0.78, 0.36]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/logo-white.svg"
+anchor = [6.67, 2.645]
+size = [0.78, 0.36]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809 and 1803"
+
+[[livery.graphic]]
+view = "curb"
+file = "metroride/18th-19th.svg"
+anchor = [7.755, 1.585]
+size = [2.29, 0.55]
+layer = 20
+glass = "film"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "street"
+file = "metroride/18th-19th.svg"
+anchor = [6.125, 1.585]
+size = [2.29, 0.55]
+layer = 20
+glass = "film"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809 and 1803"
+
+[[livery.graphic]]
+view = "front"
+file = "metroride/wordmark-ends.svg"
+anchor = [0.0, 1.025]
+size = [1.23, 0.15]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 2016; 1812, 2026"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/logo-white.svg"
+color = "#1A9A98"
+anchor = [-0.005, 1.336]
+size = [0.3, 0.138]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 2016; 1812, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "metroride/wordmark-ends.svg"
+anchor = [-0.07, 1.302]
+size = [1.91, 0.235]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1802, 2016; 1812, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "rtd/logo-white.svg"
+anchor = [0.465, 0.849]
+size = [0.48, 0.221]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1802, 2016; 1812, 2026"
+
+[[livery.graphic]]
+view = "rear"
+file = "decals/now-hiring.svg"
+anchor = [-0.715, 0.87]
+size = [0.4, 0.2]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1802, 2016; 1812, 2026"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F1F2F0"
+anchor = [1.285, 2.565]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F1F2F0"
+anchor = [1.31, 2.565]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F1F2F0"
+anchor = [17.98, 2.57]
+height = 0.099
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F1F2F0"
+anchor = [17.71, 2.61]
+height = 0.094
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F1F2F0"
+anchor = [-0.995, 1.39]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F1F2F0"
+anchor = [-0.845, 2.66]
+height = 0.125
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1802"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.71, 2.57]
+size = [0.24, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/atu-1001.svg"
+anchor = [2.105, 2.57]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1809; 1812, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/atu-1001.svg"
+anchor = [2.145, 2.54]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.745, 2.54]
+size = [0.25, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-rtd.svg"
+anchor = [2.12, 1.302]
+size = [0.6, 0.075]
+layer = 30
+glass = "film"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-rtd.svg"
+anchor = [0.51, 1.292]
+size = [0.58, 0.075]
+layer = 30
+glass = "film"
+uncertainty = 0.08
+confidence = "confirmed"
+evidence = "1812, 2026"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [1.575, 1.325]
+size = [0.17, 0.17]
+layer = 30
+glass = "film"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801"
+
+[[livery.graphic]]
+view = "rear"
+file = "decals/yield-to-bus.svg"
+anchor = [1.09, 2.41]
+size = [0.19, 0.56]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [-0.003, 0.804]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.005, 0.799]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [-0.052, 0.904]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [-0.06, 0.899]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "1801, 1802, and 1812"
+
+[[livery]]
+id = "legacy-bus"
+vehicles = ["newflyer-xd60-9300"]
+default = true
+base = "#F1F0EB"
+evidence = "9303, 9305, 9310, 9320, 9331, and 9354"
+
+[[livery.paint]]
+view = "curb"
+color = "#1B57C0"
+region = [[10.43, 2.47], [17.41, 2.47], [17.46, 1.97], [16.54, 1.08], [10.43, 1.1]]
+layer = 0
+evidence = "9331"
+
+[[livery.paint]]
+view = "curb"
+color = "#1B57C0"
+region = [[9.29, 2.47], [1.49, 2.47], [1.49, 1.1], [9.29, 1.1]]
+layer = 0
+evidence = "9331"
+
+[[livery.paint]]
+view = "street"
+color = "#1B57C0"
+region = [[10.43, 2.47], [17.41, 2.47], [17.46, 1.97], [16.54, 1.08], [10.43, 1.1]]
+layer = 0
+evidence = "9354, 2016"
+
+[[livery.paint]]
+view = "street"
+color = "#1B57C0"
+region = [[0.04, 2.47], [9.29, 2.47], [9.29, 1.1], [0.04, 1.1]]
+layer = 0
+evidence = "9305 and 9354"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/peaks.svg"
+anchor = [16.195, 1.195]
+size = [0.69, 0.23]
+layer = 11
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331 and 9310"
+
+[[livery.graphic]]
+view = "street"
+file = "legacy/peaks.svg"
+anchor = [16.195, 1.195]
+size = [0.69, 0.23]
+mirror = true
+layer = 11
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9354, 2016"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/stripes.svg"
+anchor = [13.14, 1.195]
+size = [5.42, 0.23]
+layer = 11
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/stripes.svg"
+anchor = [5.39, 1.195]
+size = [7.8, 0.23]
+layer = 11
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "street"
+file = "legacy/stripes.svg"
+anchor = [13.14, 1.195]
+size = [5.42, 0.23]
+layer = 11
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9354, 2016"
+
+[[livery.graphic]]
+view = "street"
+file = "legacy/stripes.svg"
+anchor = [4.905, 1.195]
+size = [8.77, 0.23]
+layer = 11
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9305 and 9354"
+
+[[livery.graphic]]
+view = "street"
+file = "rtd/logo-white.svg"
+anchor = [0.27, 1.197]
+size = [0.38, 0.175]
+layer = 20
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "9305 and 9354"
+
+[[livery.paint]]
+view = "curb"
+color = "#59606D"
+region = [[2.74, 1.64], [1.99, 1.64], [1.99, 1.4], [2.74, 1.4]]
+layer = 12
+glass = "only"
+evidence = "9331 and 9310; a film inside the window"
+
+[[livery.graphic]]
+view = "curb"
+file = "rtd/logo-white.svg"
+anchor = [2.315, 1.525]
+size = [0.37, 0.171]
+layer = 20
+glass = "only"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331 and 9310"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/accessible.svg"
+anchor = [1.81, 1.52]
+size = [0.18, 0.18]
+layer = 30
+glass = "only"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331 and 9310"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/welcome-aboard.svg"
+anchor = [2.3, 1.288]
+size = [1.02, 0.105]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331 and 9310"
+
+[[livery.graphic]]
+view = "curb"
+file = "legacy/the-ride-phone.svg"
+color = "#2B4C9B"
+anchor = [16.565, 2.605]
+size = [1.51, 0.11]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331 and 9310"
+
+[[livery.graphic]]
+view = "street"
+file = "legacy/the-ride-phone.svg"
+color = "#2B4C9B"
+anchor = [16.565, 2.605]
+size = [1.51, 0.11]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9354, 2016"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#26272B"
+anchor = [1.285, 2.66]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9305"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#26272B"
+anchor = [1.38, 2.655]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#26272B"
+anchor = [17.63, 2.61]
+height = 0.104
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9354, 2016"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#26272B"
+anchor = [17.625, 2.61]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#26272B"
+anchor = [-0.865, 1.335]
+height = 0.135
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#26272B"
+anchor = [-0.745, 2.62]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9354, 2016; RTD's 2025 ad guide"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.71, 2.66]
+size = [0.24, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9305"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/atu-1001.svg"
+anchor = [2.075, 2.66]
+size = [0.23, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9305"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/atu-1001.svg"
+anchor = [2.18, 2.66]
+size = [0.24, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.805, 2.66]
+size = [0.25, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/usdot-rtd.svg"
+anchor = [3.105, 1.038]
+size = [0.57, 0.065]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9331"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/usdot-rtd.svg"
+anchor = [3.075, 1.038]
+size = [0.57, 0.065]
+layer = 30
+uncertainty = 0.06
+confidence = "confirmed"
+evidence = "9305"
+
+[[livery.graphic]]
+view = "front"
+file = "rtd/logo-red.svg"
+anchor = [0.005, 1.226]
+size = [0.58, 0.267]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303"
+
+[[livery.graphic]]
+view = "front"
+file = "legacy/the-ride.svg"
+anchor = [0.005, 0.968]
+size = [0.54, 0.125]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303"
+
+[[livery.graphic]]
+view = "front"
+file = "decals/notice-bicycle.svg"
+anchor = [-0.59, 1.1]
+size = [0.29, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303"
+
+[[livery.graphic]]
+view = "rear"
+file = "rtd/logo-red.svg"
+anchor = [0.815, 2.619]
+size = [0.22, 0.101]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9354, 2016; RTD's 2025 ad guide"
+
+[[livery.graphic]]
+view = "rear"
+file = "decals/yield-to-bus.svg"
+anchor = [1.09, 2.41]
+size = [0.19, 0.56]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "front"
+file = "plate/background.svg"
+anchor = [-0.003, 0.804]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "front"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [0.005, 0.799]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "rear"
+file = "plate/background.svg"
+anchor = [-0.052, 0.904]
+size = [0.305, 0.152]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "rear"
+text = "{plate}"
+glyphs = "plate/glyph"
+color = "#1E5B49"
+anchor = [-0.06, 0.899]
+height = 0.069
+layer = 31
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "9303 and 9354"
+
+[[livery.graphic]]
+view = "curb"
+ad = "king"
+anchor = [5.355, 0.87]
+size = [3.71, 0.8]
+layer = 25
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "9331 and 9310"
+
+[[livery.graphic]]
+view = "street"
+ad = "king"
+anchor = [5.345, 0.87]
+size = [3.71, 0.8]
+layer = 25
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "9305 and 9354"
+
+[[livery.graphic]]
+view = "street"
+ad = "king"
+anchor = [12.785, 0.87]
+size = [3.71, 0.8]
+layer = 25
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "9354, 2016"
+
+[[livery.graphic]]
+view = "rear"
+ad = "tail"
+anchor = [0.0, 2.165]
+size = [1.83, 0.53]
+layer = 25
+uncertainty = 0.05
+confidence = "inferred"
+evidence = "RTD's 2025 ad guide"
+
+[[body]]
 vehicles = ["siemens-sd100", "siemens-sd160"]
 view = "street"
 glass = [[0.867, 1.8, 1.579, 2.875], [3.593, 1.842, 5.018, 2.909], [5.18, 1.842, 6.605, 2.909], [6.766, 1.842, 8.191, 2.909], [10.196, 1.842, 11.621, 2.909], [23.221, 1.8, 23.933, 2.875], [19.782, 1.842, 21.207, 2.909], [18.195, 1.842, 19.62, 2.909], [16.609, 1.842, 18.034, 2.909], [13.179, 1.842, 14.604, 2.909]]
