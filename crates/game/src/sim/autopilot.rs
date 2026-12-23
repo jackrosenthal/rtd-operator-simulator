@@ -54,6 +54,8 @@ const QUEUE: f64 = 12.0;
 const SECOND: f64 = 28.0;
 /// Meters between the bus and a vehicle which the bus passes.
 const BESIDE: f64 = 0.55;
+/// How far to the left of the lane a pass may lead, in meters.
+const SWING: f64 = 4.2;
 /// The same where the bus stays in the lane.
 const CLOSE_BY: f64 = 0.3;
 /// Speed in m/s with chains, below RTD's 25 mph.
@@ -1017,7 +1019,7 @@ impl Autopilot {
             let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0;
             let aside = beside(&ahead, &sim.spec);
             // Pass a whole row in one go.
-            if ahead.stands && gap < 40.0 && aside < 3.6 {
+            if ahead.stands && gap < 40.0 && aside < SWING {
                 let end = end.max(b.dist);
                 let longer = Bay {
                     dist: end,
@@ -1094,7 +1096,12 @@ impl Autopilot {
             );
         }
         // A small shift stays inside the lane.
-        if self.queued >= patience && (clear || aside < 0.8) && gap < 45.0 && narrow() < 2 {
+        if self.queued >= patience
+            && (clear || aside < 0.8)
+            && aside < SWING
+            && gap < 45.0
+            && narrow() < 2
+        {
             self.queued = 0.0;
             self.around = Some(Bay {
                 dist: sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0,
@@ -1255,9 +1262,7 @@ fn beside(ahead: &Ahead, spec: &VehicleSpec) -> f64 {
     if ahead.parked && touching + CLOSE_BY < 0.5 {
         // Stay in the lane, since a bus may come the other way.
         (touching + CLOSE_BY).max(0.0)
-    } else if ahead.parked {
-        touching + BESIDE
     } else {
-        (touching + BESIDE).clamp(0.0, 3.2)
+        (touching + BESIDE).max(0.0)
     }
 }
