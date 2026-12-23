@@ -19,6 +19,8 @@ pub struct VehicleSpec {
     /// Including roof equipment.
     pub height: f32,
     pub floor_height: f32,
+    #[serde(default)]
+    pub right_hand_drive: bool,
     pub curb_mass: f32,
     pub gross_mass: f32,
     pub seats: u16,
@@ -62,7 +64,18 @@ pub struct Door {
     pub width: f32,
     pub right_side: bool,
     pub kind: DoorKind,
-    pub ramp: bool,
+    #[serde(default)]
+    pub mobility_aid: Option<MobilityAid>,
+}
+
+/// How a wheelchair boards through a door.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MobilityAid {
+    /// Folds or slides out to the curb.
+    Ramp,
+    /// Platform that travels between the ground and the floor.
+    Lift,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +172,7 @@ pub struct Controls {
     /// matching door of every car.
     pub doors_open: Vec<bool>,
     pub kneel: bool,
+    /// Deploys the ramp, or lowers the lift.
     pub ramp: bool,
     pub blinker: Blinker,
     pub headlights: bool,

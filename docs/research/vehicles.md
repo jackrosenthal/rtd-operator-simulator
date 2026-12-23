@@ -345,8 +345,6 @@ arrangement.  **A**
 - **Right-hand drive.**  The operator's platform is on the right "for safety
   reasons", like the older mall buses.  **C** (meeting 2340, August 11, 2015,
   page 77)  A separate door serves the operator.  **C** [roster][gdt-1650]
-  `VehicleSpec` has no field for this, so treat class `shuttle-bus` as
-  right-hand drive.
 - Low, flat floor throughout, a full rear window, and up to 111 riders.  **C**
   (meeting 2340, pages 76-77)
 - 13.7 m long, with three wide double doors on the right side at `s` 4.06, 8.6,

@@ -746,19 +746,19 @@ impl Bus {
 
     fn step_equipment(&mut self, controls: &Controls, speed: f64) -> bool {
         let stopped = speed < DOOR_ENABLE_SPEED;
-        let has_ramp = self.spec.doors.iter().any(|d| d.ramp);
+        let has_ramp = self.spec.doors.iter().any(|d| d.mobility_aid.is_some());
         let ramp_door_open = self
             .doors
             .iter()
             .zip(&self.spec.doors)
-            .any(|(leaf, door)| door.ramp && leaf.fully_open());
+            .any(|(leaf, door)| door.mobility_aid.is_some() && leaf.fully_open());
         let ramp_target = f64::from(controls.ramp && has_ramp && ramp_door_open);
         self.ramp = approach(self.ramp, ramp_target, DT / self.config.ramp_time);
 
         let mut air_used = 0.0;
         for (i, (leaf, door)) in self.doors.iter_mut().zip(&self.spec.doors).enumerate() {
             let wanted = controls.doors_open.get(i).copied().unwrap_or(false);
-            let blocked = door.ramp && self.ramp > 0.0;
+            let blocked = door.mobility_aid.is_some() && self.ramp > 0.0;
             let open = blocked || (wanted && (stopped || !leaf.closed()));
             let before = leaf.opening();
             let after = leaf.step(open, DT);
