@@ -163,6 +163,8 @@ pub struct Shot {
     pub width: u32,
     pub height: u32,
     pub camera: Mode,
+    /// Degrees to the left and up from the seat, and the magnification.
+    pub look: (f32, f32, f32),
     /// Seconds to simulate first.
     pub after: f64,
     /// Meters along the trip where the vehicle appears.
@@ -222,6 +224,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     view.rig.field_of_view = config.graphics.field_of_view;
     view.update(&sim, &devices, 1.0, 1.0, events);
     view.rig.select(mode, &crate::view::subject(&sim, 1.0));
+    view.rig.face(shot.look);
     view.finish(&sim);
     view.update(&sim, &devices, 1.0, 0.1, Vec::new());
     view.renderer.flush_uploads();

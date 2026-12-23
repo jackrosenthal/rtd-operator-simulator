@@ -72,6 +72,10 @@ struct Cli {
     work: WorkArgs,
     #[arg(long, value_enum, default_value = "seat")]
     camera: Mode,
+    /// Where the operator looks in a picture from the seat: degrees to the left
+    /// and up, and the magnification.
+    #[arg(long, value_parser = look, allow_hyphen_values = true, default_value = "0,0,1")]
+    look: (f32, f32, f32),
     /// Seconds to simulate before the picture, or before the autopilot stops.
     #[arg(long, default_value_t = 0.0)]
     after: f64,
@@ -87,6 +91,19 @@ fn size(text: &str) -> Result<(u32, u32), String> {
     let (w, h) = text.split_once('x').ok_or("write the size as 960x540")?;
     let side = |s: &str| s.parse().map_err(|_| format!("{s} is not a number"));
     Ok((side(w)?, side(h)?))
+}
+
+fn look(text: &str) -> Result<(f32, f32, f32), String> {
+    let parts: Vec<f32> = text
+        .split(',')
+        .map(|p| p.trim().parse())
+        .collect::<Result<_, _>>()
+        .map_err(|e| format!("{e}"))?;
+    match parts[..] {
+        [yaw, pitch, zoom] => Ok((yaw, pitch, zoom)),
+        [yaw, pitch] => Ok((yaw, pitch, 1.0)),
+        _ => Err("write the angles as 20,-35".into()),
+    }
 }
 
 fn main() -> Result<()> {
@@ -116,6 +133,7 @@ fn main() -> Result<()> {
             width: cli.size.0,
             height: cli.size.1,
             camera: cli.camera,
+            look: cli.look,
             after: cli.after,
             at: cli.at,
             costs: cli.costs,

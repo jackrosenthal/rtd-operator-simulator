@@ -357,10 +357,11 @@ impl Autopilot {
             }
             Phase::Layover { trip } => {
                 self.lay_over(sim);
-                if sim.leg.kind == LegKind::Trip(trip) {
-                    self.serve_trip(sim, trip, speed);
-                } else {
-                    self.drive_empty(sim);
+                match sim.leg.kind {
+                    LegKind::Trip(t) if t == trip => self.serve_trip(sim, trip, speed),
+                    // The last riders still get off.
+                    LegKind::Trip(_) => self.goal.hold = true,
+                    _ => self.drive_empty(sim),
                 }
             }
             Phase::InService { trip } => {

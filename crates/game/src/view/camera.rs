@@ -127,6 +127,14 @@ impl Rig {
         }
     }
 
+    /// Looks from the seat by degrees to the left and up, and a magnification.
+    pub fn face(&mut self, (left, up, zoom): (f32, f32, f32)) {
+        self.center();
+        self.yaw += left.to_radians();
+        self.pitch += up.to_radians();
+        self.zoom = zoom;
+    }
+
     /// Mouse or stick movement in radians.
     pub fn turn(&mut self, left: f32, up: f32) {
         match self.mode {
