@@ -190,6 +190,11 @@ impl View {
         self.people.finish(&mut self.scene);
     }
 
+    /// Whether streets or meshes are on the way to the graphics card.
+    pub fn loading(&self) -> bool {
+        self.tiles.waiting() > 0 || self.renderer.uploader().pending() > 0
+    }
+
     /// Takes streamed tiles, and adds what the worker threads finished.
     pub fn load(&mut self, sim: &Sim, dt: f32, tiles: Vec<TileEvent>) {
         self.set_sky(sim);

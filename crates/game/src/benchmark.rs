@@ -29,6 +29,8 @@ use crate::weather::Choice;
 
 /// Seconds to leave out after a scene appears.
 const WARM_UP: f64 = 5.0;
+/// Seconds without a new street before a scene counts as loaded.
+const QUIET: f64 = 3.0;
 /// Seconds before giving up on a scene which does not load.
 const PATIENCE: f64 = 180.0;
 /// A quality plays smoothly when 95% of the frames take fewer milliseconds.
@@ -421,6 +423,8 @@ enum Stage {
     Loading {
         since: Instant,
         jumped: bool,
+        /// When streets were last on the way.
+        busy: Instant,
     },
     Driving {
         seconds: f64,
@@ -478,28 +482,37 @@ impl Benchmark {
                 self.stage = Stage::Loading {
                     since: Instant::now(),
                     jumped: false,
+                    busy: Instant::now(),
                 };
             }
-            Stage::Loading { since, jumped } => {
+            Stage::Loading {
+                since,
+                jumped,
+                busy,
+            } => {
                 anyhow::ensure!(
                     since.elapsed().as_secs_f64() < PATIENCE && (game.busy() || game.playing()),
                     "the scene did not load"
                 );
-                if !game.playing() {
-                    return Ok(false);
-                }
-                let (Some(p), Some(place)) = (game.play_mut(), place) else {
+                let Some(place) = place.filter(|_| game.playing()) else {
                     return Ok(false);
                 };
-                if *jumped {
+                let loading = game.view_mut().loading();
+                let Some(p) = game.play_mut() else {
+                    return Ok(false);
+                };
+                if !*jumped {
+                    p.sim.jump(place.at);
+                    *jumped = true;
+                    *busy = Instant::now();
+                } else if loading || !p.sim.settled() {
+                    *busy = Instant::now();
+                } else if busy.elapsed().as_secs_f64() > QUIET {
+                    p.sim.autopilot = Some(Box::new(Autopilot::taking_over(&p.sim)));
                     self.stage = Stage::Driving {
                         seconds: 0.0,
                         run: Run::default(),
                     };
-                } else {
-                    p.sim.jump(place.at);
-                    p.sim.autopilot = Some(Box::new(Autopilot::taking_over(&p.sim)));
-                    *jumped = true;
                 }
             }
             Stage::Driving { seconds, run } => {
