@@ -8,6 +8,7 @@
 
 mod art;
 mod civic;
+mod culture;
 mod forms;
 mod halls;
 mod massing;
@@ -293,6 +294,35 @@ fn draw(s: &mut Stage) {
         "lakeside-cyclone" => venues::cyclone(s),
         "golden-arch" => venues::golden_arch(s),
         "larimer-square" => venues::larimer_square(s),
+        "clyfford-still" => culture::clyfford_still(s),
+        "buell-theatre" => culture::buell_theatre(s),
+        "ellie-caulkins" => culture::ellie_caulkins(s),
+        "aquarium" => culture::aquarium(s),
+        "chautauqua" => culture::chautauqua(s),
+        "history-colorado" => culture::history_colorado(s),
+        "brown-palace" => culture::brown_palace(s),
+        "boulderado" => culture::boulderado(s),
+        "oxford-hotel" => {
+            culture::business_block(s, [0x3f5a4e, 0x8a4636], [20.0, 0.5], None);
+        }
+        "kittredge-building" => {
+            culture::business_block(s, [0xa89c8c, 0xb3a898], [32.0, 0.7], Some(21.0));
+        }
+        "masonic-building" => {
+            culture::business_block(s, [0x8c4f3c, 0x94563f], [32.0, 0.7], Some(21.0));
+        }
+        "equitable-building" => {
+            culture::business_block(s, [0x8f6a5a, 0xcfc4b4], [40.0, 1.2], Some(29.0));
+        }
+        "denver-dry" => {
+            culture::business_block(s, [0x6f7f78, 0x73858c], [24.0, 1.4], None);
+        }
+        "university-building" => {
+            culture::business_block(s, [0x9a958c, 0xe6dcc6], [42.0, 1.2], Some(34.0));
+        }
+        "convention-center" => culture::convention_center(s),
+        "stadium-arena" => culture::stadium_arena(s),
+        "governors-residence" => culture::governors_residence(s),
         "mission-ballroom" => halls::mission_ballroom(s),
         "nature-science-museum" => halls::museum(s),
         "norlin" => halls::norlin(s),

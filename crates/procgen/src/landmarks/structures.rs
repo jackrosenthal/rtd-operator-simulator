@@ -910,7 +910,8 @@ pub fn airport_hotel(s: &mut Stage) {
     let f = Frame::facing(Vec3::ZERO, -FRAC_PI_2);
     let (half, d) = (94.0, 10.5);
     let n = if s.far() { 10 } else { 48 };
-    let steel = s.tint(Surface::MetalPanel, 0xd5d9da);
+    let steel = s.tint(Surface::MetalPanel, 0x7f979f);
+    let band = s.paint(0x8fb4cc);
     let white = s.paint(0xf0f2f2);
     let glass = Skin::from(s.p.glass(Glass::Blue));
     let top = |u: f32| 34.0 + 18.0 * (u / half).abs().powf(1.9);
@@ -952,7 +953,7 @@ pub fn airport_hotel(s: &mut Stage) {
                 let floors = (top(mid) / story) as u32;
                 for i in (z0 / story) as u32..=floors {
                     let v = i as f32 * story;
-                    s.b.quad(steel, q([v, v], [v + 0.55, v + 0.55], 0.12));
+                    s.b.quad(band, q([v, v], [v + 0.75, v + 0.75], 0.12));
                 }
             }
         }
@@ -1010,43 +1011,49 @@ pub fn airport_hotel(s: &mut Stage) {
     neon::letters(
         s,
         &f,
-        [-half * 0.72, 38.0, d + 3.6],
+        [-half * 0.74, 38.0, d + 4.4],
         Font::Sans,
         3.2,
         Some(Glow::White),
         0xffffff,
         "WESTIN",
     );
-    // White rib-cage canopy over the tracks to the south.
-    let ribs = if s.far() { 5 } else { 15 };
-    let cloth = Skin::from(s.m.membrane);
+    // Steel diagrid over the tracks to the south, glazed along the crown, with
+    // a mouth that leans out.
+    let (ribs, turns) = if s.far() { (4, 8) } else { (14, 16) };
     let arc = |i: u32, k: u32| {
         let y = i as f32 / ribs as f32;
-        let a = k as f32 / 8.0 * PI;
-        let w = 17.0 - 3.0 * y;
+        let (sin, cos) = (k as f32 / turns as f32 * PI).sin_cos();
+        let w = 19.0 - 2.5 * y;
+        let lean = 10.0 * sin * y;
         f.at(
-            -a.cos() * w,
-            6.0 + a.sin() * (13.0 - 4.0 * y),
-            16.0 + y * 66.0,
+            -cos * w,
+            1.0 + sin * (18.0 - 3.0 * y),
+            12.0 + y * 62.0 + lean,
         )
     };
+    let gray = s.paint(0x868e92);
+    let r = if s.far() { 0.35 } else { 0.17 };
     for i in 0..ribs {
-        for k in 0..8 {
-            if (2..6).contains(&k) {
-                s.b.quad(
-                    cloth,
-                    [arc(i + 1, k), arc(i + 1, k + 1), arc(i, k + 1), arc(i, k)],
-                );
+        for k in 0..turns {
+            let q = [arc(i + 1, k), arc(i + 1, k + 1), arc(i, k + 1), arc(i, k)];
+            if (3..13).contains(&(k * 16 / turns)) {
+                s.b.quad(s.p.clear, q);
+            }
+            let (a, z) = if (i + k) % 2 == 0 {
+                (q[0], q[2])
+            } else {
+                (q[1], q[3])
+            };
+            s.b.tube(gray, a, z, r, r, 4, false);
+            if s.near() {
+                s.b.tube(gray, q[3], q[2], 0.09, 0.09, 4, false);
             }
         }
     }
-    if !s.far() {
-        for i in 0..=ribs {
-            let mut rib: Vec<Vec3> = (0..=8).map(|k| arc(i, k)).collect();
-            rib.insert(0, arc(i, 0).with_z(-2.0));
-            rib.push(arc(i, 8).with_z(-2.0));
-            s.b.pipe(white, &rib, 0.3, 6);
-        }
+    for i in [0, ribs] {
+        let rim: Vec<Vec3> = (0..=turns).map(|k| arc(i, k)).collect();
+        s.b.pipe(gray, &rim, 0.55, if s.near() { 8 } else { 4 });
     }
     if s.near() {
         for i in 0..4 {

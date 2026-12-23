@@ -15,7 +15,7 @@ use crate::facades::{self, Fill, Opening, Window};
 use crate::kit::{Frame, Rng, Skin, ring as points, skip};
 use crate::palette::{Font, Glass};
 
-fn solid(surface: &str, color: &str, roof: &str) -> Finish {
+pub fn solid(surface: &str, color: &str, roof: &str) -> Finish {
     Finish {
         pattern: Pattern::Solid,
         surface: surface.into(),
@@ -26,7 +26,7 @@ fn solid(surface: &str, color: &str, roof: &str) -> Finish {
 }
 
 /// Every wall of a ring that is at least `min` long, with the length.
-fn sides(ring: &[Vec2], min: f32) -> Vec<(Frame, f32)> {
+pub fn sides(ring: &[Vec2], min: f32) -> Vec<(Frame, f32)> {
     (0..ring.len())
         .filter_map(|i| {
             let (a, z) = (ring[i], ring[(i + 1) % ring.len()]);
@@ -636,21 +636,34 @@ pub fn norlin(s: &mut Stage) {
         ..solid("Stone", "cfae94", "9c5a42")
     };
     let wing = |a: [f32; 2], z: [f32; 2]| points(&[a, [z[0], a[1]], z, [a[0], z[1]]]);
-    // Klauder's library to the west, and the flat addition to the east.
-    let north = wing([-46.4, 19.2], [-24.0, 45.0]);
-    let south = wing([-46.5, -45.0], [-24.0, -19.1]);
-    let middle = wing([-41.9, -21.0], [-22.0, 21.0]);
-    let core = wing([-24.0, -44.7], [10.1, 45.0]);
-    let east = wing([10.1, -21.8], [27.7, 45.0]);
-    let end = wing([27.7, 2.8], [46.4, 43.0]);
+    // Klauder's library to the west, with a round reading room behind, and the
+    // addition to the east.
+    let north = wing([-46.4, 19.2], [-33.0, 45.0]);
+    let south = wing([-46.5, -45.0], [-33.0, -19.1]);
+    let middle = wing([-41.9, -21.0], [-14.0, 24.0]);
     s.volume(&stone, &north, [0.0, 18.0], RoofShape::Hipped, 4.0);
     s.volume(&stone, &south, [0.0, 18.0], RoofShape::Hipped, 4.0);
     s.volume(&stone, &middle, [0.0, 22.0], RoofShape::Gabled, 4.5);
+    let sides_of_court = [
+        wing([-33.5, 30.0], [6.0, 45.0]),
+        wing([-33.5, -44.7], [10.0, -21.0]),
+    ];
+    for ring in &sides_of_court {
+        s.volume(&stone, ring, [0.0, 17.6], RoofShape::Hipped, 4.0);
+    }
+    let round: Vec<Vec2> = (0..=12)
+        .map(|i| {
+            let a = (i as f32 / 12.0 - 0.5) * std::f32::consts::PI;
+            Vec2::new(-14.5, 2.0) + Vec2::from_angle(a) * 20.0
+        })
+        .collect();
+    s.volume(&stone, &round, [0.0, 20.5], RoofShape::Pyramidal, 3.5);
     let flat = Finish {
-        roof: Some("8d8a84".into()),
+        roof: Some("9c9284".into()),
         ..stone.clone()
     };
-    s.volume(&flat, &core, [0.0, 15.5], RoofShape::Flat, 0.0);
+    let core = wing([-24.0, -21.5], [28.0, 44.6]);
+    s.volume(&flat, &core, [0.0, 13.0], RoofShape::Flat, 0.0);
     let modern = Finish {
         pattern: Pattern::Grid,
         bay: 5.0,
@@ -658,10 +671,12 @@ pub fn norlin(s: &mut Stage) {
         window: [1.3, 4.0],
         frame: "4a3f36".into(),
         glass: "Bronze".into(),
-        ..flat.clone()
+        ..stone.clone()
     };
-    s.volume(&modern, &east, [0.0, 15.6], RoofShape::Flat, 0.0);
-    s.volume(&modern, &end, [0.0, 10.4], RoofShape::Flat, 0.0);
+    let end = wing([28.0, 3.5], [46.4, 43.0]);
+    let porch = wing([12.0, -23.5], [27.7, 9.0]);
+    s.volume(&modern, &end, [0.0, 14.5], RoofShape::Gabled, 4.0);
+    s.volume(&modern, &porch, [0.0, 16.5], RoofShape::Gabled, 3.8);
     let lime = s.tint(Surface::ConcretePanel, 0xe2d8c2);
     // Portico: seven openings between square piers.
     let f = Frame::wall(Vec3::new(-41.9, 19.1, 0.0), Vec3::new(-41.9, -19.1, 0.0));

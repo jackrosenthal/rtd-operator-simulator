@@ -1398,15 +1398,49 @@ pub fn casa_bonita(s: &mut Stage) {
     // The entrance stands back from the kitchen wing.
     let f = f.moved(0.0, 0.0, -5.6);
     s.volume(
-        &solid("Stucco", "d9b7a4"),
+        &solid("Stucco", "e38d9d"),
         &ring,
         [0.0, 7.0],
         RoofShape::Flat,
         0.0,
     );
-    let pink = solid("Stucco", "e58fa6");
-    let rose = s.tint(Surface::Stucco, 0xe58fa6);
-    let trim = s.tint(Surface::Stucco, 0xf6e3dc);
+    let pink = solid("Stucco", "e38d9d");
+    let rose = s.tint(Surface::Stucco, 0xe38d9d);
+    let trim = s.tint(Surface::Stucco, 0xf6ebe4);
+    for (g, w) in super::halls::sides(&ring, 5.0) {
+        // White coping over a row of beads, and the rear left plain.
+        s.b.bar(trim, &g, 0.0, w, 6.5, 7.15, -0.3, 0.25, 0);
+        if s.far() || g.n.y > 0.5 {
+            continue;
+        }
+        s.b.bar(trim, &g, 0.0, w, 0.0, 0.7, 0.0, 0.12, skip::BACK);
+        if s.near() {
+            crate::facades::dentils(&mut s.b, &g, trim, [0.0, w], 6.2, [0.2, 0.28, 0.2]);
+        }
+        let n = (w / 7.0) as u32;
+        for i in 0..n {
+            let u = w * (i as f32 + 0.5) / n as f32;
+            let dark = s.p.glass(Glass::Dark);
+            s.b.rect(dark, &g, u - 0.6, u + 0.6, 2.4, 4.6, 0.04);
+            for [a, z, v0, v1] in [
+                [-0.8, 0.8, 4.6, 4.85],
+                [-0.8, -0.6, 2.4, 4.6],
+                [0.6, 0.8, 2.4, 4.6],
+            ] {
+                s.b.bar(trim, &g, u + a, u + z, v0, v1, 0.0, 0.15, skip::BACK);
+            }
+            // Balcony with an iron rail.
+            s.b.bar(trim, &g, u - 1.1, u + 1.1, 1.95, 2.35, 0.0, 0.7, skip::BACK);
+            let iron = s.paint(0x242426);
+            s.b.bar(iron, &g, u - 1.05, u + 1.05, 3.1, 3.15, 0.62, 0.67, 0);
+            if s.near() {
+                for k in 0..=10 {
+                    let x = u - 1.05 + 0.21 * k as f32;
+                    s.b.bar(iron, &g, x - 0.012, x + 0.012, 2.35, 3.1, 0.63, 0.66, 0);
+                }
+            }
+        }
+    }
     let red = s.tint(Surface::Stucco, 0xb8404e);
     let w = half.min(17.0);
     s.block(&pink, &f, [-w, w], [0.0, 7.6], [-5.0, 0.4]);
@@ -1421,8 +1455,7 @@ pub fn casa_bonita(s: &mut Stage) {
             super::forms::archivolt(&mut s.b, trim, &g, [u, 0.0], 2.4, 3.2, 0.3, [0.0, 0.2], 10);
         }
     }
-    let tile = s.tint(Surface::RoofTile, 0xa65a40);
-    s.b.bar(tile, &f, -w - 0.3, w + 0.3, 7.4, 7.9, -0.2, 1.0, 0);
+    s.b.bar(trim, &f, -w - 0.2, w + 0.2, 7.2, 7.9, -0.2, 0.45, 0);
     // Porch at the foot of the tower: four piers, with an arch on each side.
     let m = f.moved(-4.0, 0.0, 4.4);
     let b = 5.2;
@@ -1470,20 +1503,11 @@ pub fn casa_bonita(s: &mut Stage) {
         }
     }
     let face = m.moved(0.0, 0.0, b);
-    let ink = 0x6b1d3f;
+    let ink = 0x6e4a1c;
     if !s.far() {
-        for (u, t) in [(-3.3, "Casa"), (3.15, "Bonita")] {
+        for (u, t) in [(-3.45, "Casa"), (3.2, "Bonita")] {
             let h = if t == "Casa" { 1.55 } else { 1.4 };
-            neon::letters(
-                s,
-                &face,
-                [u, 6.2, 0.1],
-                Font::Script,
-                h,
-                Some(Glow::Pink),
-                ink,
-                t,
-            );
+            neon::letters(s, &face, [u, 6.2, 0.1], Font::Script, h, None, ink, t);
         }
     }
     s.b.disc(trim, face.at(-0.35, 7.4, 0.06), face.n, 1.55, 24);

@@ -1787,6 +1787,17 @@ story = 4.0
 window = [2.0, 2.1]
 glass = "Blue"
 
+[landmark.finish.tower]
+pattern = "curtain"
+surface = "MetalPanel"
+color = "c3c6c5"
+bay = 1.8
+story = 3.9
+window = [1.8, 2.1]
+glass = "Blue"
+frame = "cfd3d4"
+fin = [0.08, 0.06]
+
 [[landmark]]
 id = "equitable-building"
 name = "Equitable Building"
@@ -1810,7 +1821,7 @@ source = "https://en.wikipedia.org/wiki/Equitable_Building_(Denver)"
 [landmark.finish.body]
 pattern = "grid"
 surface = "Stone"
-color = "a78f77"
+color = "c9bdac"
 bay = 3.2
 story = 4.0
 window = [1.4, 2.3]
@@ -2476,7 +2487,7 @@ position = [39.746576, -104.994385]
 ground = 1591.6
 height = 42.0
 size = [44.0, 43.6]
-materials = "Buff brick and terra-cotta with a deep cornice, 16th and Champa"
+materials = "Dark brown brick with white terra-cotta between the windows, 16th and Champa"
 seen = [
   { route = "FreeRide", heading = "SE", side = "right", distance = 15.0 },
   { route = "15L", heading = "NW", side = "right", distance = 123.0 },
@@ -2489,8 +2500,8 @@ source = "https://www.openstreetmap.org/way/103456146"
 
 [landmark.finish.body]
 pattern = "grid"
-surface = "BrickTan"
-color = "c4a57c"
+surface = "BrickBrown"
+color = "7d6a5c"
 bay = 3.0
 story = 3.9
 window = [1.6, 2.2]
@@ -2648,8 +2659,9 @@ source = "https://www.openstreetmap.org/way/103456150"
 [landmark.finish.body]
 pattern = "grid"
 surface = "BrickRed"
-color = "9a5a46"
-bay = 3.6
+color = "cf7a50"
+bay = 4.6
+window = [2.9, 2.5]
 story = 4.4
 glass = "Office"
 frame = "e3dac6"
@@ -3252,8 +3264,8 @@ source = "https://en.wikipedia.org/wiki/Oxford_Hotel_(Denver)"
 
 [landmark.finish.body]
 pattern = "grid"
-surface = "BrickBrown"
-color = "8a5a45"
+surface = "BrickRed"
+color = "a3543f"
 bay = 2.8
 story = 3.9
 window = [1.2, 2.2]
