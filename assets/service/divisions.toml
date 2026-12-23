@@ -17,7 +17,7 @@ board-3592 = "RTD board packet, meeting 3592, 2024-01-17: Group 32 contract"
 board-3850 = "RTD board packet, meeting 3850, 2025-10-22: contract end dates"
 gtfs-rt = "https://www.rtd-denver.com/files/gtfs-rt/VehiclePosition.pb"
 osm = "https://www.openstreetmap.org"
-website = "Trailblazer website, test copy, route pages saved 2026-12-23"
+website = "Trailblazer website, test copy, route and diagram pages saved 2026-12-23"
 
 [[division]]
 id = "platte"
@@ -31,9 +31,9 @@ buses = { total = 270, forty_foot = 111, coach = 65, articulated = 58, mall = 36
 capacity = 252
 weekday_blocks = 151
 weekday_routes = 33
-layout = "Buses park inside a long hall and outdoors in two angled rows along the side away from Ringsby Ct.  Wash and fuel lanes stand between the parking hall and the maintenance bays, which are at the 31st St end.  Administration is at the opposite end.  Outdoor rows hold 60-foot buses, including the Free MetroRide."
+layout = "Buses park inside a long hall and outdoors in two angled rows along the side away from Ringsby Ct.  Wash and fuel lanes stand between the parking hall and the maintenance bays, which are at the 31st St end.  Administration is at the opposite end.  Outdoor rows hold 60-foot buses, including the Free MetroRide.  The Employee Lot is at the Administration end, and the Maintenance Lot is at the west corner by 31st St."
 confidence = "confirmed"
-source = ["addresses", "blueprint", "board-3834"]
+source = ["addresses", "blueprint", "board-3834", "website"]
 
 [[division.access]]
 street = "31st Street"
@@ -56,7 +56,7 @@ lat = 39.770298
 lon = -104.982980
 confidence = "assumed"
 source = "osm"
-note = "Leads to the parking lot by Administration, so probably cars only."
+note = "Leads to the parking lot by Administration, so probably cars only.  Two more driveways meet Ringsby Ct near 31st St."
 
 [[division]]
 id = "east-metro"
@@ -70,9 +70,9 @@ buses = { total = 206, forty_foot = 118, coach = 30, articulated = 58, as_of = "
 capacity = 250
 weekday_blocks = 145
 weekday_routes = 24
-layout = "One building between I-225 and the property line.  From the end away from Colfax: articulated lanes 26 to 40, coach lanes 23 to 25, 40-foot lanes 2 to 22, then two wash and fuel lanes, pits, and repair bays at the Colfax end.  Buses line up for pre-trip checks along the side opposite I-225."
+layout = "One building between I-225 and the property line.  From the end away from Colfax: articulated lanes 26 to 40, coach lanes 23 to 25, 40-foot lanes 2 to 22, then two wash and fuel lanes, pits, and repair bays at the Colfax end.  Buses line up for pre-trip checks along the side opposite I-225.  Buses enter by the northwest door, go south on the west aisle and north on the east aisle, and leave by the northeast door.  Layovers are at Row 38, across the south end."
 confidence = "confirmed"
-source = ["addresses", "blueprint", "board-3834"]
+source = ["addresses", "blueprint", "board-3834", "website"]
 
 [[division.access]]
 street = "East Colfax Avenue"
@@ -100,9 +100,9 @@ parking = [40.0168, -105.2492]
 buses = { total = 115, forty_foot = 42, coach = 73, as_of = "2024-08" }
 weekday_blocks = 74
 weekday_routes = 18
-layout = "One building between Fisher Dr and Arnold Dr.  Coaches use lanes 1 to 14 and 40-foot buses use lanes 15 to 22, nearest the administration building.  Wash, service, and inspection pits are toward 33rd St, past the parking lanes; running repair is at the 33rd St end."
+layout = "One building between Fisher Dr and Arnold Dr.  Coaches use lanes 1 to 14 and 40-foot buses use lanes 15 to 22, nearest the administration building.  Wash, service, and inspection pits are toward 33rd St, past the parking lanes; running repair is at the 33rd St end.  Buses enter by the southwest door, go east on the south aisle, north through a lane, and west on the north aisle, and leave by the northwest door."
 confidence = "confirmed"
-source = ["addresses", "blueprint"]
+source = ["addresses", "blueprint", "website"]
 
 [[division.access]]
 street = "Arnold Drive"

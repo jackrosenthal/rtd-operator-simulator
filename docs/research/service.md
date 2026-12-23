@@ -14,6 +14,8 @@ Data files:
 - [route_assignments.toml](../../assets/service/route_assignments.toml): route to
   garage and vehicles
 - [stations.toml](../../assets/service/stations.toml): gates and circulation
+- [station_layouts.toml](../../assets/service/station_layouts.toml): staging,
+  restrooms, and driveways from [RTD's diagrams](station-diagrams.md)
 - [garage_routings.toml](../../assets/service/garage_routings.toml): pull-outs,
   pull-ins, and moves between terminals
 - [route_directions.toml](../../assets/service/route_directions.toml): turns and
@@ -65,7 +67,8 @@ short blocks in a day.  Addresses: [RTD's list][addr].
 
 Platte, East Metro, and Boulder park buses indoors in lanes; the Blueprint's site
 plans show lanes, wash and fuel positions, and repair bays, and divisions.toml
-describes them.  No site plan was found for a Transdev garage.  The
+describes them.  RTD's [diagrams](station-diagrams.md) add the way buses move through
+East Metro and Boulder.  No site plan was found for a Transdev garage.  The
 route pages of the [Trailblazer website](trailblazer-pages.md) name the street each
 garage uses:
 
@@ -244,11 +247,11 @@ Computed from the feed, S26 weekdays:
 | --- | --- | --- |
 | Service provider summary: garage or contractor for each route | J27 | Confirms the garages before positions for J27 exist |
 | Block list: block number, garage, vehicle type, pull-out and pull-in times | J27 | Players sign on to a real block from the first day of the runboard |
-| Trailblazer route pages for 23, 131, AB3, ATA, FMR, and PD, and current pages for the [older routes](trailblazer-pages.md#age) | S26 and J27 | These pages are missing, or show an earlier routing |
+| Turns for 23, 131, AB3, ATA, FMR, and PD, and current pages for the [older routes](trailblazer-pages.md#age) | S26 and J27 | The website has no turns for these routes, or shows an earlier routing |
 | Bus roster by fleet number, status, and assigned garage | Current | Explains the 70 buses which never reported a position |
 | Route and vehicle exhibits of the four Transdev contracts, with the block counts | Contracts in force in December 2026 | The newest public route lists date from 2014 to 2020 |
-| Station diagrams of the Trailblazer website, first Union Station, Civic Center, Downtown Boulder, Table Mesa, and Denver Airport: gate assignments, bus lengths, and layover positions | S26 and J27 | The April 2025 guide already differs from the feed |
-| Yard circulation plans for operators: pull-out, pull-in, fuel, wash, and pre-trip positions, without security details | Current | Players start and end a shift in the yard |
+| Station gate sheets with bus lengths and layover rules, first Union Station, Civic Center, and Downtown Boulder | S26 and J27 | The [diagrams](station-diagrams.md) give no lengths, and their gates are older than the feed |
+| Yard circulation plans for Platte and the four Transdev garages: pull-out, pull-in, fuel, wash, and pre-trip positions, without security details | Current | Players start and end a shift in the yard |
 | Service plan for large events: routes, boarding locations, and staging, once adopted | 2026 and 2027 | Broncos, Rockies, and concert service |
 
 Ask RTD to leave out operator names and security information.

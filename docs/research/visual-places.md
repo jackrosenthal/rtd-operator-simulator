@@ -184,7 +184,7 @@ are still missing.
 [boulder-junction]; photos from April 2016.
 
 - Six gates sit inside the garage, below a hotel.  Buses use a pale concrete portal
-  with two roll-up doors on Pearl Pkwy.
+  with two roll-up doors at the bus ramp from Junction Pl.
 - Entrance: red metal portal, glass wall, and "RTD" in red outline letters.
 - Inside: brown tile walk, gray plank-pattern tile, teal tile, tan ground-face block,
   black deck ceiling, yellow bollards, and a red digital clock.

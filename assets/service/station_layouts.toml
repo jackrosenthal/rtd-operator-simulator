@@ -1,0 +1,444 @@
+# Stations, garages, and express lanes as drawn on RTD's Trailblazer website.
+#
+# A `place` names its `diagrams`; an entry with `diagram` comes from that one.
+# No drawing or gate table prints a date.  `uploaded` in `diagrams` is the day the
+# image reached the website, and a drawing may be years older.
+#
+# `gate_routes` is the page's gate table, in the page's names: FF is every Flatiron
+# Flyer, AB is AB1 and AB2, and NB is NB1 and NB2.  The GTFS feed is newer and wins:
+# docs/research/station-diagrams.md lists the differences.  `gates_not_in_feed`
+# are drawn gates which the feed lacks.
+#
+# Words are `confirmed` by the drawing.  Coordinates are `inferred`: each drawing
+# was fitted to the feed's gates or to building outlines, and `fit_m` is the
+# root mean square error in meters.  Without `fit_m`, two gates set the fit, so
+# expect errors near 10 m.  A pair of points marks the ends of a strip.
+#
+# The drawings give no speed limits, bus lengths, or passing rules.  Those are in
+# stations.toml, from the Operators Guide.  Relief points and restroom hours are
+# in operator_places.toml, and `relief` holds its codes.
+
+[sources]
+website = "Trailblazer website, test copy, diagram pages saved 2026-12-23"
+gtfs = "https://www.rtd-denver.com/files/gtfs/google_transit.zip (feed of 2026-12-22)"
+
+[diagrams]
+auraria-layover-area = { title = "Auraria Layover Area", uploaded = "2024-10-03" }
+boulder-ab-gs = { title = "Boulder Detail (Routes AB and GS)", uploaded = "2024-10-03" }
+boulder-ff = { title = "Boulder Detail (Flatiron Flyer)", uploaded = "2024-10-03" }
+boulder-garage = { title = "Boulder Garage", uploaded = "2024-10-03" }
+boulder-junction-station = { title = "Boulder Junction at Depot Square Station - Surface Level", uploaded = "2024-10-03" }
+boulder-junction-underground = { title = "Boulder Junction at Depot Square Station (Underground Level)", uploaded = "2025-09-24" }
+central-park-access = { title = "Central Park Station Access", uploaded = "2024-10-03" }
+central-park-gates = { title = "Central Park Station Gates", uploaded = "2024-10-03" }
+civic-center-station = { title = "Civic Center Station", uploaded = "2025-09-24" }
+clear-creek-federal = { title = "Clear Creek/Federal Station", uploaded = "2024-10-03" }
+colfax-federal-transfer-center = { title = "Colfax & Federal Transfer Center", uploaded = "2024-10-03" }
+decatur-federal-station = { title = "Decatur/Federal Station", uploaded = "2024-10-03" }
+denver-airport-station-access = { title = "Denver Airport Station - Access", uploaded = "2024-10-03" }
+denver-airport-station-detail = { title = "Denver Airport Station - Detail", uploaded = "2024-10-03" }
+downtown-boulder-station = { title = "Downtown Boulder Station", uploaded = "2025-09-24" }
+downtown-denver-i25-hov = { title = "Downtown Denver: North I-25 Bus/HOV Lane", uploaded = "2025-04-17", note = "Points to Market Street Station, which closed in 2014" }
+east-metro-garage = { title = "East Metro Garage", uploaded = "2024-10-03" }
+englewood-station = { title = "Englewood Station", uploaded = "2024-10-03" }
+hov-lanes = { title = "HOV Lanes", uploaded = "2024-10-03" }
+i25-broadway-access = { title = "I-25 & Broadway Station Access", uploaded = "2024-10-03" }
+i25-broadway-gates = { title = "I-25 & Broadway Station Gates", uploaded = "2024-10-03" }
+nine-mile-station = { title = "Nine Mile Station", uploaded = "2024-10-03" }
+platte-garage = { title = "Platte Garage", uploaded = "2024-10-03" }
+union-station-bus = { title = "Denver Union Station (Underground Bus Concourse)", uploaded = "2024-10-03" }
+union-station-surface = { title = "Denver Union Station -- Surface Level", uploaded = "2024-10-03" }
+us36-table-mesa-station = { title = "US 36 & Table Mesa Station", uploaded = "2024-10-03" }
+
+[[place]]
+id = "union-station"
+station = "33727"
+diagrams = ["union-station-bus", "union-station-surface"]
+direction = "clockwise"
+circulation = "Gates B1 to B11 are on the southwest side, where buses move northwest.  B12 to B22 are on the northeast side, where buses move southeast.  Both ends of the ring have a two-way ramp."
+fit_m = 4.3
+routes = ["0", "9", "10", "15", "19", "20", "32", "120X", "LD1", "FMR", "MALL"]
+gates_not_in_feed = [
+  { gate = "B1", lat = 39.753491, lon = -105.000682 },
+  { gate = "B12", lat = 39.755091, lon = -105.002452 },
+  { gate = "B20", lat = 39.753848, lon = -105.000845 },
+  { gate = "B21", lat = 39.753694, lon = -105.000640 },
+]
+access = [
+  { street = "18th St past Chestnut Pl", use = "both", lat = 39.755562, lon = -105.002476, diagram = "union-station-surface" },
+  { street = "18th St at Wynkoop St, and the I-25 HOV ramp", use = "both", lat = 39.753651, lon = -105.000142, note = "The HOV road also has an exit to 19th St.", diagram = "union-station-surface" },
+]
+staging = [
+  { where = "Northeast wall, from just before B12 to B18", from = [39.755237, -105.002445], to = [39.754228, -105.001141], note = "The April 2025 guide extends the strip to B22.", diagram = "union-station-bus" },
+  { where = "Wewatta St southwest-bound, nearside 19th St", from = [39.755964, -104.998402], to = [39.755802, -104.998627], note = "The April 2025 guide says nearside 21st St.", diagram = "union-station-surface" },
+]
+points = [
+  { kind = "break-room", where = "Chestnut end of the concourse", lat = 39.755096, lon = -105.002668, diagram = "union-station-bus" },
+  { kind = "starter", where = "Wynkoop end of the concourse", lat = 39.753432, lon = -105.000449, diagram = "union-station-bus" },
+]
+notes = [
+  "The mall shuttle uses a separate one-way loop: 17th St, the shuttle loop, and 16th St.",
+]
+relief = ["R202", "R712", "R714", "R800", "R809", "R810", "R815", "R856", "R857", "R873"]
+
+[[place]]
+id = "civic-center"
+station = "33701"
+diagrams = ["civic-center-station"]
+direction = "one-way"
+circulation = "Buses enter from 16th Ave, pass gates 1 to 6 in order, and leave to Broadway and Cheyenne Pl.  The busway, gates 7 to 9, runs one way from Broadway to Lincoln St.  The mall shuttle has a separate counterclockwise loop: drop-off on the west side, and pick-up on the east side."
+fit_m = 5.3
+gate_routes = { 2 = ["32"], 3 = ["19", "48"], 4 = ["8", "PD", "RX"], 5 = ["3L", "83L", "83D"], 6 = ["0L", "116X", "CV", "EV"], 7 = ["1", "44"], 8 = ["FF4"], 9 = ["FMR"] }
+gates_not_in_feed = [
+  { gate = "1", use = "drop-off only", lat = 39.741239, lon = -104.986800 },
+]
+# The buses drawn at gates 5, 6, 7, and 9 scale to 16 m, and the others to 11 to 13 m.
+articulated_drawn_at = ["5", "6", "7", "9"]
+access = [
+  { street = "E 16th Ave", use = "in", lat = 39.741531, lon = -104.986949 },
+  { street = "Broadway and Cheyenne Pl", use = "out", lat = 39.740711, lon = -104.987169 },
+  { street = "Broadway, to the busway", use = "in", lat = 39.740650, lon = -104.987171 },
+  { street = "Lincoln St, from the busway", use = "out", lat = 39.740690, lon = -104.986267 },
+]
+staging = [
+  { where = "Lincoln St, left side, nearside 16th Ave, first bus", at = [39.741374, -104.986320] },
+  { where = "Lincoln St, left side, nearside 16th Ave, second bus", at = [39.741284, -104.986313] },
+]
+points = [
+  { kind = "restroom", where = "Beside gates 4 and 5", lat = 39.740881, lon = -104.986661 },
+  { kind = "starter", where = "By the mall shuttle pick-up", lat = 39.741312, lon = -104.987155 },
+  { kind = "starter", where = "By the busway", lat = 39.740581, lon = -104.986990 },
+]
+relief = ["R699", "R705", "R788"]
+
+[[place]]
+id = "downtown-boulder"
+station = "33700"
+diagrams = ["downtown-boulder-station", "boulder-ab-gs", "boulder-ff"]
+direction = "one-way"
+circulation = "The inside busway, marked \"Buses only\", runs one way from Walnut St to Canyon Blvd past gates 1 to 4.  The parking ramp beside the busway is for cars only.  14th St is two-way: A to D are on the northbound side, and E to G are on the southbound side."
+fit_m = 7.8
+gate_routes = { 1 = ["FF", "GS"], 2 = ["AB1", "FF", "GS"], 3 = ["BOLT"], 4 = ["GS", "NB"], B = ["205"], F = ["DASH"], G = ["DASH"], H = ["HOP"], J = ["204"], K = ["FLEX", "204", "205"], L = ["FLEX", "205"], M = ["JUMP"], N = ["JUMP"], P = ["208"], R = ["225"], S = ["225"] }
+gates_not_in_feed = [
+  { gate = "D", lat = 40.016672, lon = -105.276619 },
+  { gate = "E", lat = 40.016575, lon = -105.276827 },
+]
+access = [
+  { street = "Walnut St", use = "in", lat = 40.017546, lon = -105.276572 },
+  { street = "Canyon Blvd", use = "out", lat = 40.016626, lon = -105.276217 },
+]
+staging = [
+  { where = "Gates A, B, C, E, and H" },
+  { where = "Canyon Blvd, north side, west of 14th St", at = [40.016226, -105.277362] },
+  { where = "Canyon Blvd, north side, east of the busway exit", at = [40.016684, -105.275659] },
+]
+points = [
+  { kind = "break-room", where = "In the station building", lat = 40.017188, lon = -105.276637 },
+]
+notes = [
+  "AB1, GS, FF1, FF2, and FF5 arrive by Broadway.  AB2 and FF4 use 28th St.",
+]
+relief = ["R479", "R499", "R501", "R502", "R517", "R518", "R540", "R542", "R544", "R546", "R555"]
+
+[[place]]
+id = "table-mesa"
+station = "33743"
+diagrams = ["us36-table-mesa-station"]
+direction = "through"
+circulation = "Westbound US 36 buses take a bus-only slip ramp beside the parking garage, pass around the north end to C and then B, and leave to Table Mesa Dr.  Buses on Table Mesa Dr can also turn into the busway.  A is on the ramp to eastbound US 36, D is on eastbound Table Mesa Dr, and E is on the westbound side."
+fit_m = 4.6
+gate_routes = { A = ["FF"], B = ["AB"], C = ["FF"], D = ["206", "DASH"], E = ["206", "DASH"] }
+access = [
+  { street = "Westbound US 36", use = "in", lat = 39.985285, lon = -105.231757, note = "Buses only" },
+  { street = "Table Mesa Dr", use = "both" },
+]
+
+[[place]]
+id = "airport"
+station = "34503"
+diagrams = ["denver-airport-station-access", "denver-airport-station-detail"]
+direction = "clockwise"
+circulation = "Inbound Peña Blvd crosses to the west side of the terminal.  Buses enter at Terminal West, turn onto T-1 Road eastbound, pass gates 6 to 10, turn right after gate 10, and leave by Terminal East to outbound Peña Blvd."
+fit_m = 1.8
+gate_routes = { 6 = ["all arrivals"], 7 = ["all arrivals"], 8 = ["AB"], 9 = ["AT"], 10 = ["104L", "145X", "169L", "bus bridges"] }
+access = [
+  { street = "Terminal West", use = "in", lat = 39.847830, lon = -104.674854, diagram = "denver-airport-station-detail" },
+  { street = "Terminal East", use = "out", lat = 39.847949, lon = -104.672874, diagram = "denver-airport-station-detail" },
+]
+staging = [
+  { where = "Recovery area in the Commercial Vehicle Holding Area, east of inbound Peña Blvd", stop = "22924", note = "Loop ramps join both ends to Peña Blvd.", diagram = "denver-airport-station-access" },
+]
+points = [
+  { kind = "break-room", where = "Beside the west part of T-1 Road", lat = 39.847793, lon = -104.674288, diagram = "denver-airport-station-detail" },
+]
+notes = [
+  "To turn around on Peña Blvd: leave westbound at Jackson Gap Rd, cross over, and return eastbound.",
+]
+
+[[place]]
+id = "boulder-junction-underground"
+station = "34454"
+diagrams = ["boulder-junction-underground"]
+direction = "clockwise"
+circulation = "A two-way bus ramp leads down from Junction Pl.  Buses turn clockwise around an island: B1 on the north side, B2 and B3 on the east, B4 on the south, and B5 and B6 on the west."
+fit_m = 2.6
+gate_routes = { B4 = ["FF4"], B5 = ["AB2"] }
+gate_use = { B1 = "drop-off", B3 = "staging", B6 = "do not use" }
+gates_not_in_feed = [
+  { gate = "B2", lat = 40.024430, lon = -105.250814 },
+]
+access = [
+  { street = "Junction Pl", use = "both", lat = 40.024528, lon = -105.251834, note = "Junction Pl north of the ramp is for bikes and pedestrians only." },
+]
+points = [
+  { kind = "restroom", where = "By gate B6", lat = 40.024568, lon = -105.251077 },
+]
+
+[[place]]
+id = "boulder-junction-surface"
+station = "34454"
+diagrams = ["boulder-junction-station"]
+circulation = "Street stops near 30th St and Pearl St.  S-1 is drawn north of Pearl St, and the feed's S1 is south of Pearl St."
+fit_m = 6.3
+gate_routes = { S1 = ["BOND"], S2 = ["BOND"], S3 = ["BOLT", "FLEX"], S4 = ["BOLT", "FLEX"] }
+
+[[place]]
+id = "central-park"
+station = "34501"
+diagrams = ["central-park-gates", "central-park-access"]
+direction = "counterclockwise"
+circulation = "Rows A to D run from east to west, and buses head north at every gate.  Two-way driveways meet Smith Rd at the north end and 37th Pl at the south end."
+fit_m = 3.8
+gate_routes = { A1 = ["shuttles"], A2 = ["73"], A3 = ["65"], B1 = ["42"], B2 = ["43"], C1 = ["105"], C2 = ["38"], C3 = ["28"], D1 = ["88"], D2 = ["37"], D3 = ["37"] }
+access = [
+  { street = "Smith Rd", use = "both", lat = 39.770355, lon = -104.891690 },
+  { street = "E 37th Pl", use = "both", lat = 39.769180, lon = -104.891696 },
+]
+staging = [
+  { where = "Staging Area 1: east side of the west island, heading north", from = [39.769475, -104.891452], to = [39.770065, -104.891436], note = "The feed puts stop 34550, Staging Area 1, on the west side.", diagram = "central-park-gates" },
+  { where = "Staging Area 2: west side of the same island, heading south", from = [39.770069, -104.891649], to = [39.769478, -104.891664], diagram = "central-park-gates" },
+]
+points = [
+  { kind = "restroom", where = "North end of the staging island", lat = 39.770019, lon = -104.891521, diagram = "central-park-gates" },
+  { kind = "restroom", where = "South end of the staging island", lat = 39.769520, lon = -104.891534, diagram = "central-park-gates" },
+]
+relief = ["R644"]
+
+[[place]]
+id = "clear-creek-federal"
+station = "34507"
+diagrams = ["clear-creek-federal"]
+direction = "counterclockwise"
+circulation = "Enter from W 60th Ave at the west driveway, pass A, B, and C, and leave at the east driveway."
+gate_routes = { A = ["31"], B = ["31"] }
+gates_not_in_feed = [
+  { gate = "C", lat = 39.804106, lon = -105.022759 },
+]
+access = [
+  { street = "W 60th Ave, west driveway", use = "in", lat = 39.804770, lon = -105.023734 },
+  { street = "W 60th Ave, east driveway", use = "out", lat = 39.805237, lon = -105.022357 },
+]
+points = [
+  { kind = "restroom", where = "West side of the loop", lat = 39.804331, lon = -105.023835 },
+]
+
+[[place]]
+id = "colfax-federal"
+station = "34137"
+diagrams = ["colfax-federal-transfer-center"]
+direction = "clockwise"
+circulation = "Enter from Colfax Ave by Eliot St, pass A, B, C, and D, and return to Eliot St."
+gate_routes = { C = ["30", "31"], D = ["TDLX"] }
+gates_not_in_feed = [
+  { gate = "A", lat = 39.741391, lon = -105.024247 },
+  { gate = "B", lat = 39.741500, lon = -105.024123 },
+]
+access = [
+  { street = "Eliot St", use = "both" },
+]
+points = [
+  { kind = "restroom", where = "By gate C", lat = 39.741475, lon = -105.023841 },
+  { kind = "maintenance-vehicle", where = "Opposite gate D", lat = 39.741360, lon = -105.023790 },
+]
+
+[[place]]
+id = "decatur-federal"
+station = "34232"
+diagrams = ["decatur-federal-station"]
+direction = "through"
+circulation = "A to D are on Howard Pl, traveled from Federal Blvd to Decatur St.  E is on northbound Federal Blvd, and F is on southbound Federal Blvd.  G and H are on Howard Pl west of Federal Blvd."
+fit_m = 5.3
+gate_routes = { A = ["16"], B = ["16"], D = ["15L"], E = ["15L", "16", "30", "31"], F = ["30", "31"], H = ["16"] }
+points = [
+  { kind = "restroom", where = "By the light rail platform", lat = 39.737607, lon = -105.023439 },
+]
+relief = ["R084", "R085", "R086", "R087"]
+
+[[place]]
+id = "englewood"
+station = "33712"
+diagrams = ["englewood-station"]
+direction = "counterclockwise"
+circulation = "A two-way roadway from Floyd Ave ends in a turnaround island at the south end.  The gates are on the east side, A at the south to H at the north, and buses face north."
+fit_m = 8.0
+gate_routes = { B = ["35"], C = ["0"], D = ["12"], F = ["35"], G = ["0B"], H = ["51"] }
+gates_not_in_feed = [
+  { gate = "A", use = "arrivals only", lat = 39.655178, lon = -104.999557 },
+]
+access = [
+  { street = "W Floyd Ave", use = "both", lat = 39.656626, lon = -104.999288 },
+]
+points = [
+  { kind = "restroom", where = "Below the stairs of the pedestrian bridge", lat = 39.655433, lon = -104.999399 },
+]
+notes = ["The City of Englewood shuttle has a separate stop."]
+relief = ["R269", "R273", "R287"]
+
+[[place]]
+id = "i25-broadway"
+station = "33686"
+diagrams = ["i25-broadway-gates", "i25-broadway-access"]
+direction = "counterclockwise"
+circulation = "Buses go north on the east side, west along islands B to E, south past A1 to A4, and east past F, A5, and A6."
+fit_m = 4.4
+gate_routes = { A1 = ["0L"], A3 = ["0L"], B1 = ["0"], C1 = ["0"], D1 = ["11"], E1 = ["14"], E2 = ["11"] }
+gates_not_in_feed = [
+  { gate = "A5", lat = 39.701225, lon = -104.989438 },
+  { gate = "A6", lat = 39.701249, lon = -104.989083 },
+  { gate = "B1", lat = 39.702179, lon = -104.989773 },
+  { gate = "C1", lat = 39.701990, lon = -104.989778 },
+  { gate = "D2", lat = 39.701803, lon = -104.989491 },
+  { gate = "E3", lat = 39.701629, lon = -104.989208 },
+  { gate = "F1", lat = 39.701410, lon = -104.989654 },
+  { gate = "F2", lat = 39.701444, lon = -104.989128 },
+]
+access = [
+  { street = "S Bannock St, from Exposition Ave", use = "in", diagram = "i25-broadway-access" },
+  { street = "Kentucky Ave, from Broadway", use = "both", diagram = "i25-broadway-access" },
+]
+staging = [
+  { where = "North curb, 0L northbound", at = [39.702415, -104.989822], diagram = "i25-broadway-gates" },
+  { where = "Gate E3", at = [39.701629, -104.989208], diagram = "i25-broadway-gates" },
+  { where = "South side of the F island", at = [39.701328, -104.989459], diagram = "i25-broadway-gates" },
+  { where = "By gate A6", at = [39.701214, -104.989149], diagram = "i25-broadway-gates" },
+]
+points = [
+  { kind = "restroom", where = "North of gate A1", lat = 39.702281, lon = -104.990104, diagram = "i25-broadway-gates" },
+]
+relief = ["R134", "R136", "R244", "R245"]
+
+[[place]]
+id = "nine-mile"
+station = "33719"
+diagrams = ["nine-mile-station"]
+direction = "counterclockwise"
+circulation = "Buses pass A to D heading northeast, turn left past E, and pass F to J heading southwest under the parking garage."
+fit_m = 4.0
+gate_routes = { A = ["483"], B = ["135", "139"], C = ["133"], D = ["130"], F = ["83D", "83L"], G = ["121"], H = ["131", "AT"], J = ["35"] }
+gates_not_in_feed = [
+  { gate = "E", lat = 39.658065, lon = -104.845620 },
+]
+access = [
+  { street = "S Peoria St extension", use = "both" },
+  { street = "Ramp to southbound I-225", use = "out" },
+]
+points = [
+  { kind = "restroom", where = "Plaza by gate E", lat = 39.658106, lon = -104.845478 },
+  { kind = "restroom", where = "North end of the light rail platform", lat = 39.657878, lon = -104.844655 },
+]
+relief = ["R317", "R326", "R329", "R330", "R334", "R335", "R359", "R375"]
+
+[[place]]
+id = "auraria-layover"
+diagrams = ["auraria-layover-area"]
+circulation = "Larimer St, 11th St, boarding and layover on 11th St nearside Auraria Pkwy, right on Auraria Pkwy, and Speer Blvd."
+routes = ["6", "43"]
+staging = [
+  { where = "11th St nearside Auraria Pkwy", stop = "34970" },
+]
+points = [
+  { kind = "restroom", where = "By the ball courts off Walnut St" },
+]
+
+[[place]]
+id = "platte-garage"
+division = "platte"
+diagrams = ["platte-garage"]
+circulation = "The drawing has no arrows and no lane numbers."
+fit_m = 0.9
+access = [
+  { street = "31st St", lat = 39.769287, lon = -104.987057 },
+  { street = "31st St", lat = 39.769060, lon = -104.986757 },
+  { street = "31st St", lat = 39.768287, lon = -104.985737 },
+  { street = "Ringsby Ct", lat = 39.770402, lon = -104.983100 },
+  { street = "Ringsby Ct", lat = 39.769012, lon = -104.984447 },
+  { street = "Ringsby Ct", lat = 39.768336, lon = -104.984589 },
+]
+staging = [
+  { where = "Angled outdoor row on the northwest side", from = [39.771329, -104.984375], to = [39.770112, -104.985974] },
+]
+points = [
+  { kind = "wash-fuel", where = "Between the parking hall and the maintenance bays", lat = 39.769537, lon = -104.985342 },
+]
+notes = [
+  "The Employee Lot is at the northeast end, and the Maintenance Lot is at the west corner by 31st St.  Both are relief points.",
+]
+relief = ["R283", "R284", "R628"]
+
+[[place]]
+id = "east-metro-garage"
+division = "east-metro"
+diagrams = ["east-metro-garage"]
+direction = "counterclockwise"
+circulation = "From Colfax Ave, go west along the north face and in at the northwest door.  Go south on the west aisle, east across the south end, and north on the east aisle.  Leave by the northeast door to Colfax Ave, or go around again.  The lane along the north face is two-way: \"No Parking, Fire Lane\"."
+fit_m = 0.8
+access = [
+  { street = "E Colfax Ave", use = "both", lat = 39.740239, lon = -104.822741 },
+]
+staging = [
+  { where = "Layover at Row 38", from = [39.736820, -104.823971], to = [39.736793, -104.823400] },
+]
+points = [
+  { kind = "door-in", where = "Northwest door", lat = 39.739356, lon = -104.824039 },
+  { kind = "door-out", where = "Northeast door", lat = 39.739288, lon = -104.822807 },
+]
+
+[[place]]
+id = "boulder-garage"
+division = "boulder"
+diagrams = ["boulder-garage"]
+direction = "counterclockwise"
+circulation = "From 33rd St, take Arnold Dr to the southwest door.  Go east on the south aisle, north through a lane, and west on the north aisle.  Leave by the northwest door to 33rd St, either way."
+fit_m = 0.6
+access = [
+  { street = "33rd St at Arnold Dr", use = "in", lat = 40.016164, lon = -105.250076 },
+  { street = "33rd St", use = "out", lat = 40.016932, lon = -105.250047 },
+]
+points = [
+  { kind = "door-in", where = "Southwest door", lat = 40.016322, lon = -105.249144 },
+  { kind = "door-out", where = "Northwest door", lat = 40.017144, lon = -105.249151 },
+  { kind = "break-room", where = "Door to the drivers' room, at the east end", lat = 40.016468, lon = -105.247711 },
+]
+notes = [
+  "Wash and fuel lanes and inspection pits are in the west part, and repair bays are at the west end.",
+]
+
+# Hours of the reversible lanes, by direction.
+[[express_lane]]
+id = "reversible"
+diagrams = ["hov-lanes"]
+segments = ["US 36 from Pecos St to I-25", "I-25 from US 36 to the 20th St ramp downtown"]
+southbound = "Weekdays 05:00-11:00; on weekends, only when downtown events dictate"
+northbound = "Weekdays 12:00-03:00; all weekend, from Friday 12:00 to Monday 03:00"
+bus_access = [
+  { use = "southbound in", where = "From the left lane of I-25, 3/4 mile south of 58th Ave", diagram = "downtown-denver-i25-hov" },
+  { use = "northbound out", where = "To the left lane of I-25, just south of the southbound entrance", diagram = "downtown-denver-i25-hov" },
+  { use = "both", where = "T ramp at 70th Ave, for the 70th Ave/Broadway lot", diagram = "downtown-denver-i25-hov" },
+  { use = "northbound out", where = "North of 70th Ave, to I-25 and Thornton", diagram = "downtown-denver-i25-hov" },
+]
+
+[[express_lane]]
+id = "always-open"
+diagrams = ["hov-lanes"]
+segments = ["US 36 from Table Mesa Dr to Pecos St", "I-25 from US 36 to 120th Ave"]
+note = "West of Federal Blvd, US 36 is drawn with arrows eastbound only."

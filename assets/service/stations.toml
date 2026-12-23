@@ -17,6 +17,7 @@
 gtfs = "https://www.rtd-denver.com/files/gtfs/google_transit.zip (feed of 2026-12-22)"
 osm = "https://www.openstreetmap.org"
 trailblazer = "https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf (April 2025, pages A59 to A63)"
+diagrams = "Trailblazer website, test copy, diagram pages saved 2026-12-23; see station_layouts.toml"
 directory = "https://cdn.rtd-denver.com/image/upload/v1705080759/Union_Station_Directory_l1pqpi.jpg"
 
 [[station]]
@@ -192,11 +193,11 @@ id = "34454"
 name = "Boulder Junction at Depot Square Station"
 lat = 40.024131
 lon = -105.25162
-direction = "through"
-circulation = "Bus bays off Junction Pl, reached from Pearl St.  S gates are on 30th St and nearby streets."
-circulation_confidence = "inferred"
+direction = "clockwise"
+circulation = "B gates are underground, down a two-way bus ramp from Junction Pl.  Buses turn clockwise around an island.  Leave B6 empty.  S gates are on 30th St and nearby streets."
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "B1", stop_id = "34447", scheduled = false },
   { gate = "B3", stop_id = "34449", entry = ["Junction Place"], exit = ["Junction Place"], layover_min = 14 },
@@ -226,11 +227,15 @@ id = "34501"
 name = "Central Park Station"
 lat = 39.769723
 lon = -104.892912
-direction = "mixed"
-circulation = "Off-street loop on E 37th Pl, reached from N Ulster St or N Uinta St.  Bays are in four groups: A, B, C, and D."
-circulation_confidence = "inferred"
+direction = "counterclockwise"
+circulation = "Off-street loop with two-way driveways on E 37th Pl and Smith Rd.  Rows A to D run from east to west, and buses head north at every gate."
+staging = [
+  "Staging Area 1: east side of the west island, heading north",
+  "Staging Area 2: west side of the same island, heading south",
+]
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "A1", stop_id = "34482", scheduled = false },
   { gate = "A2", stop_id = "34483", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 16 },
@@ -283,9 +288,11 @@ id = "34507"
 name = "Clear Creek / Federal Station"
 lat = 39.804819
 lon = -105.022624
-direction = "through"
+direction = "counterclockwise"
+circulation = "Enter from W 60th Ave at the west driveway, pass the gates, and leave to W 60th Ave at the east driveway."
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "A", stop_id = "34531", entry = ["Federal Boulevard"] },
   { gate = "B", stop_id = "34532", entry = ["Federal Boulevard"] },
@@ -311,8 +318,10 @@ name = "Colfax / Federal"
 lat = 39.741316
 lon = -105.02405
 direction = "clockwise"
+circulation = "Enter from Colfax Ave by Eliot St, pass the gates, and return to Eliot St."
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "C", stop_id = "26044", entry = ["North Eliot Street"], exit = ["North Eliot Street"], layover_min = 12 },
   { gate = "D", stop_id = "26045", scheduled = false },
@@ -368,10 +377,10 @@ name = "Decatur-Federal Station"
 lat = 39.737418
 lon = -105.024806
 direction = "through"
-circulation = "Gates A to D are on W Howard Pl, traveled from Federal Blvd to Decatur St.  Gates E to H are street stops on Federal Blvd and Decatur St."
-circulation_confidence = "inferred"
+circulation = "Gates A to D are on W Howard Pl, traveled from Federal Blvd to Decatur St.  Gates E and F are on Federal Blvd, and G and H are on W Howard Pl west of Federal Blvd."
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "A", stop_id = "33972", entry = ["West Howard Place"], exit = ["West Howard Place"] },
   { gate = "B", stop_id = "33692", entry = ["West Howard Place"], exit = ["West Howard Place"] },
@@ -379,6 +388,8 @@ gates = [
   { gate = "D", stop_id = "33694", entry = ["West Howard Place"], exit = ["West Howard Place"], layover_min = 11 },
   { gate = "E", stop_id = "13703", entry = ["North Federal Boulevard"], exit = ["North Federal Boulevard"] },
   { gate = "F", stop_id = "13702", entry = ["North Federal Boulevard"], exit = ["North Federal Boulevard"] },
+  { gate = "G", stop_id = "21279" },
+  { gate = "H", stop_id = "10224" },
 ]
 
 [[station]]
@@ -387,10 +398,13 @@ name = "Denver Airport Station"
 lat = 39.847913
 lon = -104.673943
 direction = "clockwise"
-circulation = "Commercial-vehicle roadway: buses enter on the Terminal West side and leave on the Terminal East side to the airport exit or the shuttle bus exit."
-circulation_confidence = "inferred"
+circulation = "Commercial-vehicle roadway: buses enter on the Terminal West side, pass gates 6 to 10 eastbound, turn right after gate 10, and leave on the Terminal East side to Peña Blvd."
+staging = [
+  "Commercial Vehicle Holding Area, east of inbound Peña Blvd",
+]
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "6", stop_id = "34650", entry = ["Terminal West (Commercial Vehicles)", "Terminal West Departures", "84th Avenue"], exit = ["Terminal East (Commercial Vehicles)", "Terminal East Departures"] },
   { gate = "7", stop_id = "34651", entry = ["84th Avenue"] },
@@ -460,8 +474,10 @@ name = "Englewood Station"
 lat = 39.655506
 lon = -104.999664
 direction = "counterclockwise"
+circulation = "Two-way roadway from W Floyd Ave, with a turnaround island at the south end.  Buses face north at every gate."
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "B", stop_id = "26174", entry = ["West Floyd Avenue"], exit = ["West Floyd Avenue"] },
   { gate = "C", stop_id = "26175", entry = ["West Floyd Avenue"], exit = ["West Floyd Avenue"], layover_min = 19 },
@@ -542,9 +558,15 @@ id = "33686"
 name = "I-25 / Broadway Station"
 lat = 39.701235
 lon = -104.98886
-direction = "clockwise"
+direction = "counterclockwise"
+circulation = "Buses go north on the east side, west along islands B to E, south past A1 to A4, and east past the F island."
+staging = [
+  "North curb, for 0L northbound",
+  "Gate E3, the south side of the F island, and by gate A6",
+]
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "A1", stop_id = "26272", exit = ["South Bannock Street"], layover_min = 18 },
   { gate = "A2", stop_id = "26273", entry = ["West Kentucky Avenue"], exit = ["South Bannock Street"] },
@@ -670,11 +692,11 @@ id = "33719"
 name = "Nine Mile Station"
 lat = 39.658414
 lon = -104.845517
-direction = "through"
-circulation = "Off-street loop by the parking garage, entered and left by the S Peoria St extension from Parker Rd."
-circulation_confidence = "inferred"
+direction = "counterclockwise"
+circulation = "Off-street loop, entered from the S Peoria St extension.  Buses pass A to D heading northeast, turn left, and pass F to J heading southwest under the parking garage.  A separate ramp leads to southbound I-225."
+circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "A", stop_id = "18672", entry = ["South Parker Road"], layover_min = 42 },
   { gate = "B", stop_id = "26193", entry = ["South Parker Road"], layover_min = 25 },
@@ -805,10 +827,10 @@ name = "Table Mesa"
 lat = 39.986443
 lon = -105.232995
 direction = "through"
-circulation = "Bus stops on the US 36 ramps, on Table Mesa Dr, and on a bus-only roadway.  Eastbound Flatiron Flyer trips use gate A on the ramp toward Denver; westbound trips use gate E on Table Mesa Dr."
+circulation = "Bus stops on the US 36 ramps, on Table Mesa Dr, and on a bus-only roadway.  The bus-only slip ramp from westbound US 36 leads around the parking garage, past C and B, to Table Mesa Dr.  Eastbound Flatiron Flyer trips use gate A on the ramp toward Denver; westbound trips use gate E on Table Mesa Dr."
 circulation_confidence = "inferred"
 confidence = "inferred"
-source = ["gtfs", "osm"]
+source = ["gtfs", "osm", "diagrams"]
 gates = [
   { gate = "A", stop_id = "34195", entry = ["Table Mesa Drive", "Denver–Boulder Turnpike"], exit = ["Denver–Boulder Turnpike"] },
   { gate = "B", stop_id = "33855", scheduled = false },
@@ -1006,11 +1028,12 @@ notes = [
   "Interior lights on.  Go to the gate at the train card's arrive time, or 3 minutes before departure.",
   "The April 2025 guide bars drop-offs at B8, B12, B13, B21, and B22, and reserves B8 for Route 15.  In the September 2026 runboard Route 9 uses B8 and Route 15 uses B14, so treat the reservation as out of date.",
   "Gates marked for 60-foot buses: B1/B2, B9, B10, B11, B12/B13, B14, B15, B16, and B17.",
+  "B1, B12, B20, and B21 are marked gates, and the feed lacks them.  station_layouts.toml gives their places.",
   "B3, B4, B5, B15, and B19 have no RTD trips in this feed.  Greyhound and Bustang also use the concourse.",
 ]
 circulation_confidence = "confirmed"
 confidence = "inferred"
-source = ["trailblazer", "directory", "osm", "gtfs"]
+source = ["trailblazer", "directory", "osm", "gtfs", "diagrams"]
 gates = [
   { gate = "B2", stop_id = "34321" },
   { gate = "B3", stop_id = "34322", scheduled = false },

@@ -16,6 +16,8 @@ Data files:
 - [sign_codes.toml](../../assets/service/sign_codes.toml): destination sign codes
 - [operator_places.toml](../../assets/service/operator_places.toml): 106 relief
   points and 129 restrooms
+- [station_layouts.toml](../../assets/service/station_layouts.toml): the station and
+  garage diagrams, described in [station-diagrams.md](station-diagrams.md)
 
 Door codes, access rules, names, and phone numbers were left out.
 
@@ -89,9 +91,10 @@ onto southbound Colorado Blvd on the 46.  Those turns carry `path_turn`.
 
 - **Empty route pages:** 101D, 101E, 101H, 103W, 107R, 109L, 113B, 113G, 117N, A,
   and the FlexRide pages.
-- **Pages without turns:** ATA and FMR.  Pages for 23, 131, AB3, and PD were not
-  saved.
-- **Station diagrams:** the index lists 137, and the drawings were not saved.
+- **Pages without turns:** ATA, FMR, AB3, and PD.  The AB3 and PD pages say "Route is
+  missing data".
+- **No page:** 23 and 131.  The website answers "Route not found".
+- **Station diagrams:** the index lists 137, and 26 were saved.
 - Bulletins after June 2026, and the detour sheet, which need a login
 - Farebox and terminal codes by route
 
