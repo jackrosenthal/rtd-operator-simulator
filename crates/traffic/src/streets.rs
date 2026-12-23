@@ -165,6 +165,15 @@ pub struct Zone {
 }
 
 impl Hub {
+    /// The move whose signal a vehicle obeys.  Moves the graph lacks follow
+    /// the approach's through traffic.
+    pub fn governing(&self, mv: Option<u8>, arm: Option<u8>) -> Option<usize> {
+        mv.map(usize::from).or_else(|| {
+            let arm = arm?;
+            self.moves.iter().position(|m| m.from == arm)
+        })
+    }
+
     pub fn conflict(&self, a: usize, b: usize) -> bool {
         self.zone(a, b).is_some()
     }

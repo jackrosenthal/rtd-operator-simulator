@@ -37,6 +37,12 @@ const GAP: f64 = 5.5;
 const YIELD: f64 = 60.0;
 /// Seconds behind a standing vehicle before going around.
 const QUEUE: f64 = 12.0;
+/// Buses also serve a stop from behind another bus, this far short of the sign.
+const SECOND: f64 = 28.0;
+/// Meters between the bus and a vehicle which the bus passes.
+const BESIDE: f64 = 0.55;
+/// Speed in m/s past a standing vehicle.
+const PASSING: f64 = 5.5;
 /// No visit to a stop takes longer, apart from a hold.
 const PATIENCE: f64 = 150.0;
 
@@ -225,6 +231,26 @@ impl Autopilot {
                     .and_then(|s| s.light)
                     .map(|l| (l.aspect, l.line - sim.dist)),
             );
+            tracing::debug!(
+                "pedals {:.2} {:.2}, {:?}",
+                sim.controls.throttle,
+                sim.controls.brake,
+                self.pilot
+            );
+        }
+        if self.record.stalled > 60.0
+            && sim.time % 30.0 < TICK_DT
+            && let Some(street) = &sim.street
+        {
+            let at = sim.player.lead().position;
+            for v in street.traffic.vehicles() {
+                if v.activity != rtd_traffic::Activity::Parked && v.front().distance(at) < 200.0 {
+                    let why = street.traffic.explain(v.id);
+                    let to = (v.front() - at).truncate();
+                    let (x, y) = (to.dot(v.heading()), to.perp_dot(v.heading()));
+                    tracing::debug!(id = v.id.0, x, y, activity = ?v.activity, why, "stalled");
+                }
+            }
         }
         self.answer(sim);
         let speed = sim.speed().abs();
@@ -348,7 +374,7 @@ impl Autopilot {
         self.obey(sim);
         let signal = self.turn_signal(sim, None);
         sim.controls.blinker = signal;
-        self.follow_lead(sim);
+        self.follow_lead(sim, None);
         sim.engine_on = true;
     }
 
@@ -406,8 +432,14 @@ impl Autopilot {
                 self.obey(sim);
                 let signal = self.turn_signal(sim, needed.then_some(left));
                 sim.controls.blinker = signal;
-                self.follow_lead(sim);
+                self.follow_lead(sim, needed.then_some(mark));
                 sim.engine_on = true;
+                let behind = sim
+                    .ahead
+                    .is_some_and(|a| a.stands && a.lead.gap < 9.0 && f64::from(a.lead.gap) < left);
+                if needed && behind && speed < 0.12 && (0.0..SECOND).contains(&left) {
+                    self.arrive(sim, next, left);
+                }
             }
             Task::Serve { stop, since, quiet } => {
                 self.goal.hold = true;
@@ -425,7 +457,12 @@ impl Autopilot {
                     && state.doors.iter().all(|&d| d < 0.01)
                     && state.ramp < 0.01
                     && state.kneel < 0.1;
-                if shut && sim.time - since > 2.0 && !state.interlock {
+                let bay = self.bays.iter().find(|b| b.0 == stop);
+                let passed = sim.time - since < YIELD / 2.0
+                    && bay.is_some_and(|b| b.1.right > 0.4)
+                    && matches!((&sim.leg.line, &sim.street), (Line::Road(c), Some(s))
+                        if s.passed(c, sim.dist, sim.spec.length.into()));
+                if shut && sim.time - since > 2.0 && !state.interlock && !passed {
                     if stop == last {
                         self.goal.hold = true;
                         return;
@@ -725,41 +762,60 @@ impl Autopilot {
     }
 
     /// Keeps a distance, and goes around vehicles which stand.
-    fn follow_lead(&mut self, sim: &Sim) {
-        if self.around.is_some_and(|b| sim.dist > b.dist + b.ramp) {
+    /// `mark` is where the next stop is served.
+    fn follow_lead(&mut self, sim: &Sim, mark: Option<f64>) {
+        if self.around.is_some_and(|b| sim.dist > b.dist + b.leave) {
             self.around = None;
         }
+        if self.around.is_some() {
+            self.goal.limit = Some(self.goal.limit.map_or(PASSING, |l| l.min(PASSING)));
+        }
         self.goal.around = self.around;
-        let Some(ahead) = sim.ahead else {
+        let ahead = match (self.around, &sim.street, &sim.leg.line) {
+            (Some(b), Some(street), Line::Road(course)) => {
+                street.lead(course, sim.dist, 60.0, |at| -b.offset(at).0)
+            }
+            _ => sim.ahead,
+        };
+        let Some(ahead) = ahead else {
             self.queued = 0.0;
             return;
         };
         let (speed, gap) = (f64::from(ahead.lead.speed), f64::from(ahead.lead.gap));
         if let Some(b) = self.around {
-            // The vehicle being passed is not in the way.
             let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0;
-            if speed < 0.5 && sim.dist + gap < b.dist {
-                return;
-            }
+            let aside = ahead.edge + f64::from(sim.spec.width) / 2.0 + BESIDE;
             // Pass a whole row in one go.
-            if ahead.stands && gap < 40.0 {
+            if ahead.stands && gap < 40.0 && aside < 3.6 {
+                let end = end.max(b.dist);
                 let longer = Bay {
                     dist: end,
                     length: b.length + end - b.dist,
+                    right: b.right.min(-aside),
                     ..b
                 };
                 self.around = Some(longer);
                 self.goal.around = self.around;
-                return;
+            } else {
+                self.goal.lead = Some((speed, gap));
             }
+            return;
         }
         if !ahead.stands {
             self.queued = 0.0;
             self.goal.lead = Some((speed, gap));
             return;
         }
-        // Leave room to steer out.
-        self.goal.lead = Some((speed, gap - 13.0));
+        // Past the end of the vehicle ahead there is no room to pull in again.
+        let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length);
+        let serves = mark.is_some_and(|m| m < end + 10.0);
+        // Leave room to steer out, unless the stop is right behind.
+        let room = if mark.is_some_and(|m| m < sim.dist + gap + SECOND) {
+            0.0
+        } else {
+            13.0
+        };
+        self.goal.lead = Some((speed, gap - room));
         if sim.speed() < 1.0 && gap < 40.0 {
             self.queued += TICK_DT;
         }
@@ -770,13 +826,27 @@ impl Autopilot {
             .street
             .as_ref()
             .is_some_and(|s| s.lane_free(course, sim.dist, gap + ahead.length + 60.0));
-        if self.queued > QUEUE && clear {
+        // A bus parked close ahead leaves in time; swinging out from right
+        // behind takes a long wait and a sharp turn.
+        let tight = gap < 13.0 || serves;
+        let patience = match (ahead.parked, tight) {
+            (true, _) => 0.0,
+            (false, false) => QUEUE,
+            (false, true) => 6.0 * QUEUE,
+        };
+        let aside = if ahead.parked {
+            (ahead.edge + f64::from(sim.spec.width) / 2.0 + BESIDE).max(0.0)
+        } else {
+            3.2
+        };
+        if self.queued >= patience && clear && gap < 45.0 {
             self.queued = 0.0;
             self.around = Some(Bay {
                 dist: sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0,
                 length: ahead.length + f64::from(sim.spec.length) + 2.0,
-                ramp: 15.0,
-                right: -3.2,
+                enter: (gap + 2.0).clamp(8.0, 15.0),
+                leave: 20.0,
+                right: -aside,
             });
             self.goal.around = self.around;
         }

@@ -89,6 +89,16 @@ fn lamp(ui: &mut Ui, label: &str, on: bool, color: Color32) {
         .show(ui, |ui| ui.label(text));
 }
 
+/// A turn signal, which points left at -1 and right at 1.
+fn arrow(ui: &mut Ui, side: f32, on: bool) {
+    let (rect, _) = ui.allocate_exact_size(vec2(24.0, 20.0), egui::Sense::hover());
+    let (c, x) = (rect.center(), 7.0 * side);
+    let color = if on { GREEN } else { theme::LINE };
+    let tip = vec![c + vec2(x, 0.0), c + vec2(-x, -7.0), c + vec2(-x, 7.0)];
+    let shape = egui::Shape::convex_polygon(tip, color, egui::Stroke::NONE);
+    ui.painter().add(shape);
+}
+
 pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
     let units = config.play.units;
     area(ctx, "speed", Align2::LEFT_BOTTOM, vec2(16.0, -16.0), |ui| {
@@ -117,12 +127,7 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let hazard = c.blinker == Blinker::Hazard;
-            lamp(
-                ui,
-                "◀",
-                blink && (hazard || c.blinker == Blinker::Left),
-                GREEN,
-            );
+            arrow(ui, -1.0, blink && (hazard || c.blinker == Blinker::Left));
             let gear = match c.gear {
                 Gear::Reverse => "R",
                 Gear::Neutral => "N",
@@ -136,12 +141,7 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
                 lamp(ui, "KNEEL", state.kneel > 0.05, AMBER);
                 lamp(ui, "RAMP", state.ramp > 0.02, AMBER);
             }
-            lamp(
-                ui,
-                "▶",
-                blink && (hazard || c.blinker == Blinker::Right),
-                GREEN,
-            );
+            arrow(ui, 1.0, blink && (hazard || c.blinker == Blinker::Right));
         });
         let bar = |ui: &mut Ui, value: f32, color: Color32| {
             let (rect, _) = ui.allocate_exact_size(vec2(210.0, 4.0), egui::Sense::hover());
@@ -160,6 +160,7 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
     });
 
     area(ctx, "clock", Align2::RIGHT_TOP, vec2(-16.0, 16.0), |ui| {
+        ui.set_max_width(170.0);
         ui.with_layout(Layout::top_down(Align::RIGHT), |ui| {
             ui.label(
                 RichText::new(clock(sim.time))

@@ -651,14 +651,8 @@ impl Traffic {
 
     pub(crate) fn aspect(&self, gate: &Gate) -> Option<(Aspect, f64)> {
         let s = self.signals.get(&gate.hub.ix)?;
-        match gate.mv {
-            Some(m) => Some(s.controller.aspect(&s.plan, m as usize)),
-            None => {
-                // Moves the graph lacks follow the approach's through traffic.
-                let m = (0..s.hub.moves.len()).find(|&m| Some(s.hub.moves[m].from) == gate.arm);
-                m.map(|m| s.controller.aspect(&s.plan, m))
-            }
-        }
+        let m = s.hub.governing(gate.mv, gate.arm)?;
+        Some(s.controller.aspect(&s.plan, m))
     }
 
     pub(crate) fn period(&self) -> Period {
@@ -752,7 +746,7 @@ impl Traffic {
             held: self.rail.held(&s.hub),
         };
         for c in self.claims.get(&j).into_iter().flatten() {
-            let Some(m) = c.mv.map(usize::from) else {
+            let Some(m) = s.hub.governing(c.mv, c.arm) else {
                 continue;
             };
             let phase = s.plan.protected_in[m].or(s.plan.permissive_in[m]);

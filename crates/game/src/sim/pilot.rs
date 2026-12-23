@@ -16,6 +16,8 @@ const JERK: f64 = 0.7;
 const CLEARANCE: f64 = 0.3;
 /// Farthest swing for a corner.
 const WIDEST: f64 = 2.8;
+/// Highest lateral acceleration in m/s², however far off the course.
+const SWERVE: f64 = 2.4;
 /// The front rests this close to a mark, in meters.
 pub const CLOSE: f64 = 0.35;
 
@@ -25,6 +27,8 @@ pub struct Pilot {
     wanted: f64,
     /// Corrects for grades, load, and road resistance.
     trim: f64,
+    /// Wanted less felt acceleration, smoothed.
+    error: f64,
     steering: f64,
     /// Meters left of the course, for corners.
     wide: f64,
@@ -60,8 +64,9 @@ pub struct Bay {
     pub dist: f64,
     /// Meters before `dist` where the stretch begins.
     pub length: f64,
-    /// Meters to move over, before and after.
-    pub ramp: f64,
+    /// Meters to move over before the stretch, and to return after.
+    pub enter: f64,
+    pub leave: f64,
     /// Meters right of the course.
     pub right: f64,
 }
@@ -71,23 +76,24 @@ impl Bay {
         Self {
             dist,
             length: 9.0,
-            ramp: 24.0,
+            enter: 24.0,
+            leave: 24.0,
             right,
         }
     }
 
     /// Meters right of the course, and the change per meter.
-    fn offset(&self, dist: f64) -> (f64, f64) {
+    pub fn offset(&self, dist: f64) -> (f64, f64) {
         // The whole bus stands parallel to the curb.
         let past = dist - (self.dist + 0.5);
         let before = (self.dist - self.length) - dist;
-        let (outside, sign) = if before > past {
-            (before, 1.0)
+        let (outside, ramp, sign) = if before > past {
+            (before, self.enter, 1.0)
         } else {
-            (past, -1.0)
+            (past, self.leave, -1.0)
         };
-        let f = (1.0 - outside / self.ramp).clamp(0.0, 1.0);
-        let slope = 6.0 * f * (1.0 - f) / self.ramp * sign;
+        let f = (1.0 - outside / ramp).clamp(0.0, 1.0);
+        let slope = 6.0 * f * (1.0 - f) / ramp * sign;
         (self.right * f * f * (3.0 - 2.0 * f), self.right * slope)
     }
 }
@@ -112,13 +118,12 @@ impl Pilot {
             target = target.min(stopping_speed(mark - dist));
         }
         if let Some((lead, gap)) = goal.lead {
-            // Keep 4 m, and 3 seconds at speed.
+            // Keep 4 m, and 4 seconds at speed.
             let room = (gap - 4.0).max(0.0);
-            target = target.min(
-                (lead * lead + 2.0 * BRAKE * room)
-                    .sqrt()
-                    .min(room / 3.0 + lead),
-            );
+            let seconds = 1.0 + (lead - 0.5).clamp(0.0, 3.0);
+            let follow = (room / seconds).max(lead - 1.5);
+            let close = (lead * lead + 2.0 * BRAKE * room).sqrt();
+            target = target.min(follow.min(close));
         }
         if goal.hold {
             target = 0.0;
@@ -150,6 +155,14 @@ impl Pilot {
                 raw = raw.min(-stop * if speed < 0.8 { 0.8 } else { 1.0 });
             }
         }
+        if let Some((lead, gap)) = goal.lead
+            && speed > lead
+        {
+            let slow = (speed * speed - lead * lead) / (2.0 * (gap - 3.5).max(0.4));
+            if slow > 0.85 * BRAKE {
+                raw = raw.min(-slow);
+            }
+        }
         let raw = raw.clamp(floor, POWER);
         let step = if urgent { 2.5 } else { JERK } * DT;
         self.wanted += (raw - self.wanted).clamp(-2.0 * step, step);
@@ -176,21 +189,31 @@ impl Pilot {
         controls.gear = Gear::Drive;
         controls.parking_brake = false;
         let halted = speed.abs() < 0.15;
-        let stopping = goal.hold || goal.stop_at.is_some_and(|m| m - dist <= CLOSE + 0.1);
+        let stopping = goal.hold
+            || goal.stop_at.is_some_and(|m| m - dist <= CLOSE + 0.1)
+            || goal.lead.is_some_and(|(v, gap)| v < 0.3 && gap < 4.5);
         if halted && stopping {
             controls.throttle = 0.0;
             // Squeezed, and firm enough to release the interlock on an
             // articulated bus.
             controls.brake = (controls.brake + DT as f32).min(0.6);
             self.trim = 0.0;
+            self.error = 0.0;
             self.wanted = 0.0;
             return;
         }
         let performance = &bus.spec().performance;
+        // Slowly, so that the foot stays steady while the gears change.
         let error = wanted - bus.comfort().longitudinal;
+        self.error += (error - self.error) * (DT / 0.6);
+        let error = self.error;
         self.trim = (self.trim + error * 0.25 * DT).clamp(-0.25, 0.5);
+        if wanted < -0.2 && speed < 2.0 {
+            // What helped to pull away must not hold back the brakes.
+            self.trim -= self.trim.max(0.0) * (DT / 0.25);
+        }
         let roll = 0.06 + 0.0004 * speed * speed;
-        let effort = wanted + roll + self.trim + error * 0.35;
+        let effort = wanted + roll + self.trim + error * 0.15;
         if effort >= 0.0 {
             controls.brake = 0.0;
             // Power falls off with speed, so the same pedal gives less.
@@ -264,7 +287,9 @@ impl Pilot {
         let toward = course.at(look).1 - slope.atan();
         let align = angle_between(toward, heading);
         let correct = (-(left - wide) * 0.9 / (speed.abs() + 1.8)).atan();
-        let angle = align + correct;
+        // The tires hold only so much of a turn at speed.
+        let most = (base * SWERVE / speed.powi(2).max(1.0)).atan();
+        let angle = (align + correct).clamp(-most, most);
         let command = -angle / bus.max_steer();
         self.steering += (command - self.steering) * (DT / 0.08);
         controls.steering = self.steering.clamp(-1.0, 1.0) as f32;

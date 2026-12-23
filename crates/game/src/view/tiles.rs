@@ -6,18 +6,19 @@ use std::sync::Arc;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec2, DVec3, Vec2};
 use rtd_core::geo::{TILE_SIZE, TileId};
-use rtd_core::world::{TERRAIN_CELLS, Tile};
+use rtd_core::world::{Horizon, TERRAIN_CELLS, Tile};
 use rtd_procgen::facades::Detail;
+use rtd_procgen::horizon::SnowLine;
 use rtd_procgen::landmarks::{self, Status};
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library};
 use rtd_procgen::stations::{self, Service};
 use rtd_procgen::streets::Streets;
-use rtd_procgen::{Placed, TileInput, buildings, ground, kit};
+use rtd_procgen::{Placed, TileInput, buildings, ground, horizon, kit, snow};
 use rtd_render::{Instance, InstanceId, Light, LightId, MeshHandle, Scene, Transform, Uploader};
 use rtd_world::surface::SurfaceBuilder;
-use rtd_world::{LoadedTile, TileEvent};
+use rtd_world::{Conditions, LoadedTile, TileEvent};
 use rustc_hash::FxHashMap;
 
 use super::signals::Signals;
@@ -36,6 +37,7 @@ struct Stock {
     streets: Streets,
     service: Service,
     surfaces: Arc<SurfaceBuilder>,
+    horizon: Arc<Horizon>,
     paint: Arc<GroundMaterials>,
     landmarks: Arc<landmarks::Materials>,
 }
@@ -51,8 +53,15 @@ enum Product {
     Stock(Arc<Stock>),
     Ground(TileId, Vec<Mesh>),
     Scenery(TileId, Detail, Box<Scenery>),
+    /// What lies on a tile's roads since a change of the weather.
+    Snow(TileId, u32, Vec<Mesh>),
+    Horizon(Mesh),
     Landmark(usize, bool, Mesh, Vec<Light>),
 }
+
+/// What the land in the distance depends on: the camera's tile, the rings of
+/// loaded tiles around, and the fresh snow in tenths.
+type Distance = (TileId, u32, u32);
 
 type Parcel = (u32, Product);
 type Owned = Vec<(InstanceId, MeshHandle)>;
@@ -75,11 +84,14 @@ struct Entry {
     scenery: Option<Dressing>,
     /// Detail of the scenery that was last asked for.
     asked: Option<Detail>,
+    snow: Option<Owned>,
+    /// The weather for which snow was last asked for.
+    winter: u32,
 }
 
 impl Entry {
     fn ready(&self) -> bool {
-        self.ground.is_some() && self.scenery.is_some()
+        self.ground.is_some() && self.scenery.is_some() && self.snow.is_some()
     }
 }
 
@@ -106,6 +118,12 @@ pub struct Tiles {
     entries: FxHashMap<TileId, Entry>,
     landmarks: FxHashMap<usize, Landmark>,
     building_landmarks: usize,
+    /// Conditions on the roads, and a count of their changes.
+    winter: (Conditions, u32),
+    horizon: Option<(InstanceId, MeshHandle)>,
+    distance: Option<Distance>,
+    /// Whether a worker shapes the horizon.
+    shaping: bool,
 }
 
 impl Tiles {
@@ -128,6 +146,10 @@ impl Tiles {
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
             building_landmarks: 0,
+            winter: (Conditions::default(), 0),
+            horizon: None,
+            distance: None,
+            shaping: false,
         }
     }
 
@@ -156,6 +178,8 @@ impl Tiles {
                         ground: None,
                         scenery: None,
                         asked: None,
+                        snow: None,
+                        winter: 0,
                     };
                     self.entries.insert(id, entry);
                     if self.stock.is_some() {
@@ -172,9 +196,11 @@ impl Tiles {
             };
             self.take(scene, product);
         }
+        self.change(sim);
         self.refine(eye);
         self.survey(scene, eye);
         self.light(scene, eye);
+        self.shape(eye);
         if let (Some(stock), Some(street)) = (&self.stock, &sim.street) {
             for (id, e) in &mut self.entries {
                 if let Some(s) = &mut e.scenery
@@ -193,7 +219,10 @@ impl Tiles {
         loop {
             self.refine(eye);
             self.survey(scene, eye);
-            if self.waiting() == 0 && self.building_landmarks == 0 {
+            if self.waiting() == 0 {
+                self.shape(eye);
+            }
+            if self.waiting() == 0 && self.building_landmarks == 0 && !self.shaping {
                 break;
             }
             let Ok(product) = self.done.1.recv() else {
@@ -211,7 +240,12 @@ impl Tiles {
         for (_, l) in self.landmarks.drain() {
             remove_landmark(scene, self.palette.uploader(), l);
         }
+        if let Some(h) = self.horizon.take() {
+            remove(scene, self.palette.uploader(), vec![h]);
+        }
         self.building_landmarks = 0;
+        self.distance = None;
+        self.shaping = false;
         self.epoch += 1;
     }
 
@@ -225,6 +259,7 @@ impl Tiles {
         self.key = Some(key);
         self.stock = None;
         let surfaces = world.surfaces().clone();
+        let horizon = world.horizon.clone();
         let (palette, paint) = (self.palette.clone(), self.paint.clone());
         let landmarks = self.monuments.clone();
         let (schedule, ridership) = (sim.schedule.clone(), sim.ridership.clone());
@@ -243,6 +278,7 @@ impl Tiles {
                 streets,
                 service,
                 surfaces,
+                horizon,
                 paint,
                 landmarks,
             }))
@@ -268,6 +304,57 @@ impl Tiles {
         });
     }
 
+    /// Notices changes of the weather that show on the ground.
+    fn change(&mut self, sim: &Sim) {
+        let c = sim.weather.conditions(sim.time);
+        let step = |v: f32, size: f32| (v / size).round() * size;
+        let c = Conditions {
+            wet: step(c.wet, 0.25),
+            snow: step(c.snow, 0.01),
+            plowed: step(c.plowed, 0.1),
+            sanded: step(c.sanded, 0.1),
+            temperature: step(c.temperature, 3.0),
+        };
+        let bare = |c: &Conditions| c.snow == 0.0;
+        if self.winter.1 == 0 || c != self.winter.0 && !(bare(&c) && bare(&self.winter.0)) {
+            self.winter = (c, self.winter.1 + 1);
+        }
+    }
+
+    /// Asks for the land beyond the loaded tiles.
+    fn shape(&mut self, eye: DVec2) {
+        let (false, Some(stock)) = (self.shaping, self.stock.clone()) else {
+            return;
+        };
+        let center = TileId::containing(eye);
+        let loaded = |dx: i32, dy: i32| {
+            let id = TileId {
+                x: center.x + dx,
+                y: center.y + dy,
+            };
+            self.entries.get(&id).is_some_and(|e| e.ground.is_some())
+        };
+        let ring = |n: i32| (-n..=n).all(|i| [-n, n].iter().all(|&m| loaded(i, m) && loaded(m, i)));
+        let tiles = (0..).take_while(|&n| ring(n)).count().saturating_sub(1) as u32;
+        let fresh = (self.winter.0.snow * 9.0).min(0.9);
+        let distance = (center, tiles, (fresh * 10.0) as u32);
+        if self.distance == Some(distance) {
+            return;
+        }
+        self.distance = Some(distance);
+        self.shaping = true;
+        let day = self.key.map_or(1, |k| k.1);
+        self.order(move || {
+            let line = SnowLine {
+                fresh,
+                ..SnowLine::typical(day)
+            };
+            let far = horizon::build(&stock.horizon, center, tiles, &line, &stock.paint);
+            let mesh = stock.library.palette.uploader().upload_lods(&far.lods);
+            Product::Horizon((mesh, far.origin, false))
+        });
+    }
+
     /// Asks for finer scenery where the camera comes close.
     fn refine(&mut self, eye: DVec2) {
         let Some(stock) = self.stock.clone() else {
@@ -275,8 +362,13 @@ impl Tiles {
         };
         let near = f64::from(buildings::NEAR);
         let mut orders = Vec::new();
+        let mut snow = Vec::new();
         for (&id, e) in &mut self.entries {
             let d = away(id, eye);
+            if e.winter != self.winter.1 {
+                e.winter = self.winter.1;
+                snow.push((d, id, e.tile.clone()));
+            }
             let detail = match e.asked {
                 Some(Detail::Near) if d < near * 1.7 => Detail::Near,
                 _ if d < near => Detail::Near,
@@ -288,6 +380,20 @@ impl Tiles {
             }
         }
         orders.sort_by(|a, b| a.0.total_cmp(&b.0));
+        snow.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, id, tile) in snow {
+            let (stock, (conditions, version)) = (stock.clone(), self.winter);
+            self.order(move || {
+                let placed = snow::build(
+                    &stock.input(&tile),
+                    &stock.surfaces,
+                    &conditions,
+                    &stock.paint,
+                );
+                let up = stock.library.palette.uploader();
+                Product::Snow(id, version, upload(up, &placed))
+            });
+        }
         for (_, id, detail, tile) in orders {
             let stock = stock.clone();
             self.order(move || {
@@ -303,9 +409,9 @@ impl Tiles {
             match product {
                 // The next session may want the same day.
                 Product::Stock(s) => self.adopt(s),
-                Product::Ground(_, m) => free(&up, &m),
+                Product::Ground(_, m) | Product::Snow(_, _, m) => free(&up, &m),
                 Product::Scenery(_, _, s) => free(&up, &s.meshes),
-                Product::Landmark(_, _, m, _) => up.free_mesh(m.0),
+                Product::Landmark(_, _, m, _) | Product::Horizon(m) => up.free_mesh(m.0),
             }
             return;
         }
@@ -319,6 +425,21 @@ impl Tiles {
                 }
                 None => free(&up, &meshes),
             },
+            Product::Snow(id, version, meshes) => match self.entries.get_mut(&id) {
+                Some(e) if e.winter == version => {
+                    if let Some(old) = e.snow.replace(place(scene, &meshes)) {
+                        remove(scene, &up, old);
+                    }
+                }
+                _ => free(&up, &meshes),
+            },
+            Product::Horizon(mesh) => {
+                self.shaping = false;
+                let new = place(scene, &[mesh]).pop();
+                if let Some(old) = std::mem::replace(&mut self.horizon, new) {
+                    remove(scene, &up, vec![old]);
+                }
+            }
             Product::Scenery(id, detail, s) => match self.entries.get_mut(&id) {
                 Some(e) if e.asked == Some(detail) || e.scenery.is_none() => {
                     let old = e.scenery.replace(dress(scene, *s));
@@ -367,6 +488,9 @@ impl Tiles {
         let up = self.palette.uploader();
         if let Some(g) = e.ground {
             remove(scene, up, g);
+        }
+        if let Some(s) = e.snow {
+            remove(scene, up, s);
         }
         if let Some(s) = e.scenery {
             undress(scene, up, s);

@@ -56,6 +56,8 @@ pub struct View {
     pub people: People,
     pub mirrors: bool,
     marker: InstanceId,
+    /// Where the last frame was seen from.
+    last: Option<(Mode, DVec3)>,
 }
 
 impl View {
@@ -98,6 +100,7 @@ impl View {
             own: None,
             fleet: FxHashMap::default(),
             marker,
+            last: None,
         }
     }
 
@@ -174,6 +177,7 @@ impl View {
         let env = &mut self.scene.environment;
         env.unix_time = crate::weather::unix_time(sim.job.date, sim.time);
         env.weather = sim.weather.sky(sim.time);
+        env.weather.snow_cover = (sim.weather.conditions(sim.time).snow * 9.0).min(1.0);
     }
 
     /// Moves everything to the state between the last two physics steps.
@@ -316,6 +320,14 @@ impl View {
         target: Target<'_>,
         ui: impl FnOnce(&mut Ui<'_>),
     ) {
+        let here = (self.rig.mode, camera.position);
+        let jumped = self
+            .last
+            .is_none_or(|l| l.0 != here.0 || l.1.distance(here.1) > 25.0);
+        if jumped {
+            self.scene.cut();
+        }
+        self.last = Some(here);
         self.renderer
             .render(&mut self.scene, camera, dt, target, ui);
     }

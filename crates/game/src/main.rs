@@ -106,7 +106,14 @@ fn main() -> Result<()> {
     }
     if cli.autopilot {
         let catalog = headless::catalog(&dir)?;
-        return headless::autopilot(&catalog, &cli.work, cli.trips, cli.after, cli.verbose);
+        return headless::autopilot(
+            &catalog,
+            &cli.work,
+            cli.trips,
+            cli.at,
+            cli.after,
+            cli.verbose,
+        );
     }
     window::run(config, dir)
 }

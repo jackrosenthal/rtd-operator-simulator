@@ -3,6 +3,7 @@
 
 pub mod autopilot;
 pub mod cab;
+pub mod cost;
 pub mod course;
 pub mod duty;
 pub mod foot;
@@ -13,6 +14,9 @@ pub mod surface;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
+
+use self::cost::{Costs, Part};
 
 use anyhow::{Context, Result};
 use glam::{DQuat, DVec2, DVec3, Vec3};
@@ -47,7 +51,7 @@ use crate::sim::autopilot::Autopilot;
 use crate::sim::foot::{Foot, Porter, Tip};
 use crate::sim::leg::{Leg, LegKind, Line};
 use crate::sim::street::{Here, Street};
-use crate::sim::surface::{Floor, Lift, Rails};
+use crate::sim::surface::{Floor, Grip, Lift, Rails};
 use crate::weather;
 
 /// Physics steps per tick of riders, operations, and other vehicles.
@@ -145,6 +149,7 @@ pub struct Sim {
 
     pub time: f64,
     steps: u64,
+    pub costs: Costs,
     pub world: Option<World>,
     pub player: Player,
     /// Poses one step earlier.
@@ -177,7 +182,10 @@ pub struct Sim {
     /// The vehicle in the way.
     pub ahead: Option<street::Ahead>,
     turning: Option<f64>,
+    /// The next stop, and how many wait there while stopping is possible.
+    awaited: Option<(usize, u16)>,
     lift: Lift,
+    grip: Grip,
     /// The state requires chains on this road.
     chain_law: bool,
     pub chains: bool,
@@ -304,6 +312,7 @@ impl Sim {
             weather,
             time,
             steps: 0,
+            costs: Costs::default(),
             world,
             player,
             before: Vec::new(),
@@ -332,7 +341,9 @@ impl Sim {
             around: Surroundings::default(),
             ahead: None,
             turning: None,
+            awaited: None,
             lift: Lift::default(),
+            grip: Grip::default(),
             chain_law: false,
             chains: false,
             arriving: None,
@@ -399,7 +410,10 @@ impl Sim {
     }
 
     pub fn road(&self) -> RoadCondition {
-        self.weather.road(self.time)
+        match self.leg.line {
+            Line::Road(_) => self.grip.condition(),
+            Line::Rail(_) => self.weather.road(self.time),
+        }
     }
 
     // ---------------------------------------------------- Movement ----
@@ -597,6 +611,8 @@ impl Sim {
     fn feel_road(&mut self, z: f64) {
         if let (Line::Road(c), Some(w)) = (&self.leg.line, &self.world) {
             self.lift = Lift::new(w, c, self.dist, z, &self.lift);
+            let conditions = self.weather.conditions(self.time);
+            self.grip = Grip::new(w, c, self.dist, z, &conditions);
         }
     }
 
@@ -607,7 +623,7 @@ impl Sim {
             self.world.as_ref(),
             &self.leg.line,
             self.dist,
-            self.weather.road(self.time),
+            &self.grip,
             &self.lift,
         );
         match (&mut self.player, &self.leg.line) {
@@ -615,7 +631,7 @@ impl Sim {
             (Player::Train(t), Line::Rail(track)) => {
                 let rails = Rails {
                     path: &track.path,
-                    condition: floor.condition,
+                    condition: self.weather.road(self.time),
                 };
                 t.place(self.dist, 0.0, &rails);
             }
@@ -709,17 +725,19 @@ impl Sim {
         self.steps += 1;
         self.time += DT;
         self.before = self.player.poses();
+        let mut mark = Instant::now();
         let mut autopilot = self.autopilot.take();
         if let Some(a) = &mut autopilot {
             a.drive(self);
         }
         self.autopilot = autopilot;
+        self.costs.charge(Part::Autopilot, &mut mark);
 
         let condition = self.weather.road(self.time);
         match (&mut self.player, &self.leg.line) {
             (Player::Bus(bus), line) => {
                 bus.set_engine_running(self.engine_on);
-                let floor = floor(self.world.as_ref(), line, self.dist, condition, &self.lift);
+                let floor = floor(self.world.as_ref(), line, self.dist, &self.grip, &self.lift);
                 bus.step(&self.controls, &floor);
             }
             (Player::Train(train), Line::Rail(track)) => {
@@ -732,7 +750,9 @@ impl Sim {
             }
             _ => {}
         }
+        self.costs.charge(Part::Vehicle, &mut mark);
         self.collide();
+        self.costs.charge(Part::Contacts, &mut mark);
         if !self.rail() {
             self.project(self.dist - 20.0..self.dist + 40.0);
         }
@@ -752,6 +772,7 @@ impl Sim {
         {
             self.hit(Event::CurbStruck);
         }
+        self.costs.charge(Part::Vehicle, &mut mark);
         if self.steps.is_multiple_of(TICK) {
             self.tick();
         }
@@ -820,10 +841,14 @@ impl Sim {
     // -------------------------------------------------------- Ticks ----
 
     fn tick(&mut self) {
+        let mut mark = Instant::now();
         let front = self.player.lead().position;
         self.feel_road(front.z);
+        self.costs.charge(Part::World, &mut mark);
         self.step_street();
+        self.costs.charge(Part::Traffic, &mut mark);
         self.find_obstacles(front.truncate());
+        self.costs.charge(Part::World, &mut mark);
         if self.free() {
             self.heard.clear();
             self.events.clear();
@@ -838,13 +863,17 @@ impl Sim {
             porter.step(self);
             self.porter = porter;
         }
+        self.costs.charge(Part::Riders, &mut mark);
         self.observe();
+        self.costs.charge(Part::World, &mut mark);
         self.step_ops();
+        self.costs.charge(Part::Rules, &mut mark);
         let mut autopilot = self.autopilot.take();
         if let Some(a) = &mut autopilot {
             a.decide(self);
         }
         self.autopilot = autopilot;
+        self.costs.charge(Part::Autopilot, &mut mark);
         let old = self.time - 12.0;
         self.said.retain(|s| s.time > old);
         self.peak = Motion::default();
@@ -1269,7 +1298,7 @@ impl Sim {
         }
 
         if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
-            self.ahead = street.lead(course, self.dist, 90.0);
+            self.ahead = street.lead(course, self.dist, 90.0, |_| 0.0);
             around.lead = self.ahead.map(|a| a.lead);
         }
         if let (LegKind::Trip(_), Some(t)) = (self.leg.kind, self.ops.tracker())
@@ -1293,6 +1322,14 @@ impl Sim {
                     scene.mobility_aid_waiting |= r.person.wheeled();
                     scene.visually_impaired_waiting |=
                         matches!(r.person.vision, people::Vision::Blind { .. });
+                }
+                // Nobody can stop for a customer who comes at the last moment.
+                let v = f64::from(state.speed);
+                if v * v / 2.0 > 1.5 * left.max(0.1) {
+                    let seen = self.awaited.filter(|a| a.0 == i).map_or(0, |a| a.1);
+                    scene.waiting = scene.waiting.min(seen);
+                } else {
+                    self.awaited = Some((i, scene.waiting));
                 }
                 around.next_stop = Some(scene);
             }
@@ -1529,12 +1566,12 @@ fn floor<'a>(
     world: Option<&'a World>,
     line: &'a Line,
     dist: f64,
-    condition: RoadCondition,
+    grip: &'a Grip,
     lift: &'a Lift,
 ) -> Floor<'a> {
     Floor {
         world,
-        condition,
+        grip,
         course: match line {
             Line::Road(c) => Some(c),
             Line::Rail(_) => None,

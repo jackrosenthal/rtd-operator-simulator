@@ -50,7 +50,9 @@ impl Pool {
             Ok(r) => r,
             Err(_) => {
                 let old = self.ranges.initial_range().end;
-                let new = (old * 2).max(old + len);
+                let most = gpu.device.limits().max_buffer_size / self.stride;
+                let new = (u64::from(old) * 2).min(most) as u32;
+                let new = new.max(old + len);
                 let buffer = gpu.buffer(self.label, new as u64 * self.stride, self.usage);
                 let mut encoder = gpu.device.create_command_encoder(&Default::default());
                 encoder.copy_buffer_to_buffer(&self.buffer, 0, &buffer, 0, self.buffer.size());

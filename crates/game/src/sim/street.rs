@@ -295,7 +295,14 @@ impl Street {
     }
 
     /// The nearest vehicle in the way within `reach` meters along the leg.
-    pub fn lead(&self, course: &Course, dist: f64, reach: f64) -> Option<Ahead> {
+    /// `shift` tells how far left of the course the player drives at a place.
+    pub fn lead(
+        &self,
+        course: &Course,
+        dist: f64,
+        reach: f64,
+        shift: impl Fn(f64) -> f64,
+    ) -> Option<Ahead> {
         let (here, _) = course.at(dist);
         let here = here.truncate();
         let mut best: Option<Ahead> = None;
@@ -322,12 +329,14 @@ impl Street {
                         r.half.x / 4.0 * along.abs()
                     };
                     let gap = at - dist - end;
-                    if left.abs() - half < LANE
+                    if (left - shift(at)).abs() - half < LANE
                         && gap > 0.0
                         && best.is_none_or(|b| gap < f64::from(b.lead.gap))
                     {
                         best = Some(Ahead {
                             length: v.length(),
+                            edge: left + half,
+                            parked: v.activity == Activity::Parked,
                             stands: v.speed < 0.3
                                 && !matches!(v.activity, Activity::Driving | Activity::Responding),
                             lead: Lead {
@@ -348,14 +357,39 @@ impl Street {
     pub fn lane_free(&self, course: &Course, dist: f64, reach: f64) -> bool {
         !self.traffic.vehicles().iter().any(|v| {
             let p = v.front().truncate();
-            if v.speed < 0.5 || p.distance(course.at(dist).0.truncate()) > 2.0 * reach {
+            if p.distance(course.at(dist).0.truncate()) > 2.0 * reach {
                 return false;
             }
             let (at, left) = course.path.project(p, dist - 60.0..dist + 2.0 * reach);
             let along = v.heading().dot(DVec2::from_angle(course.at(at).1));
             let beside = (1.6..6.0).contains(&left);
             // Behind and faster, or ahead and coming closer.
-            beside && if at < dist { along > 0.5 } else { along < 0.5 }
+            beside
+                && if v.speed < 0.5 {
+                    left < 4.8 && (dist - 15.0..dist + reach + 5.0).contains(&at)
+                } else if at < dist {
+                    along > 0.5
+                } else {
+                    along < 0.5
+                }
+        })
+    }
+
+    /// Whether somebody passes, or is about to pass, the vehicle at the curb.
+    pub fn passed(&self, course: &Course, dist: f64, length: f64) -> bool {
+        let here = course.at(dist).0.truncate();
+        self.traffic.vehicles().iter().any(|v| {
+            let p = v.front().truncate();
+            if v.speed < 1.0 || p.distance(here) > 70.0 {
+                return false;
+            }
+            let (at, left) = course.path.project(p, dist - 60.0..dist + 20.0);
+            let along = v.heading().dot(DVec2::from_angle(course.at(at).1));
+            let reach = at + v.speed * 3.0;
+            along > 0.7
+                && (-1.0..4.0).contains(&left)
+                && at - v.length() < dist + 4.0
+                && reach > dist - length
         })
     }
 
@@ -457,6 +491,10 @@ impl Street {
 pub struct Ahead {
     pub lead: Lead,
     pub length: f64,
+    /// How far the vehicle reaches to the left of the leg's line, in meters.
+    pub edge: f64,
+    /// Without a driver.
+    pub parked: bool,
     /// Stopped for a while, e.g., at a bus stop or with a breakdown.
     pub stands: bool,
 }

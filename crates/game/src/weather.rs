@@ -7,6 +7,7 @@ use rand_pcg::Pcg64;
 use rtd_ops::storm::Storm;
 use rtd_physics::RoadCondition;
 use rtd_render::Weather as Sky;
+use rtd_world::Conditions;
 use serde::{Deserialize, Serialize};
 
 /// NOAA monthly normals for 1991 to 2020: high and low in °F and days with
@@ -226,6 +227,46 @@ impl Day {
             }
         } else {
             RoadCondition::Dry
+        }
+    }
+
+    /// Hours since something began to fall, and hours since the end.
+    fn since(&self, time: f64) -> (f32, f32) {
+        let hours = |t: f64| ((time - t) / 3600.0).max(0.0) as f32;
+        // A day-long storm began the evening before.
+        self.spell
+            .map_or((10.0, 0.0), |(from, to)| (hours(from), hours(to)))
+    }
+
+    /// What lies on the ground.
+    pub fn conditions(&self, time: f64) -> Conditions {
+        let temperature = self.temperature(time);
+        let wet = self.sky(time).wetness;
+        let (begun, over) = self.since(time);
+        let falling = begun - over;
+        // Plows keep up with main roads only after the storm.
+        let storm = |rate: f32| Conditions {
+            wet: 0.0,
+            snow: rate * falling,
+            plowed: (0.05 * falling).min(0.35) + (0.2 * over).min(0.55),
+            sanded: (0.04 * falling).min(0.3) + (0.15 * over).min(0.3),
+            temperature,
+        };
+        match self.choice {
+            Choice::Snow => storm(0.008),
+            Choice::Blizzard => storm(0.03),
+            Choice::SnowOnGround => Conditions {
+                wet: 0.1,
+                snow: 0.05,
+                plowed: 0.95,
+                sanded: 0.5,
+                temperature,
+            },
+            _ => Conditions {
+                wet,
+                temperature,
+                ..Conditions::default()
+            },
         }
     }
 

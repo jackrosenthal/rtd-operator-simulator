@@ -1,6 +1,7 @@
 //! RTD's buses on their schedules.
 
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 use glam::{DVec2, DVec3, I64Vec2};
 use rand::{Rng, RngExt, SeedableRng};
@@ -8,8 +9,8 @@ use rand_distr::StandardNormal;
 use rand_pcg::Pcg32;
 use rtd_core::network::{Mode, Network, ShapeIx};
 use rtd_core::time::ServiceTime;
-use rtd_core::world::RoadClass;
-use rtd_schedule::{Day, DayType, LegKind, Placement, VehicleIx};
+use rtd_core::world::{RoadClass, RoadGraph};
+use rtd_schedule::{Day, DayType, LegKind, Placement, Schedule, VehicleIx};
 use rtd_world::{Driver as Router, RoadPath, World};
 use rustc_hash::FxHashMap;
 
@@ -68,8 +69,49 @@ impl Run {
     }
 }
 
+/// Steps between ordering a track and using the track.  Fixed, so that the
+/// speed of the machine does not change what happens.
+const SURVEY: u64 = 40;
+
+/// Lays out the tracks of whole shapes on another thread.
+struct Surveyor {
+    orders: Sender<ShapeIx>,
+    finished: Receiver<(ShapeIx, Arc<Track>)>,
+    /// The step when each ordered track is due.
+    due: FxHashMap<ShapeIx, u64>,
+    /// Finished, but not due yet.
+    early: FxHashMap<ShapeIx, Arc<Track>>,
+}
+
+impl Surveyor {
+    fn new(schedule: Arc<Schedule>, graph: Arc<RoadGraph>) -> Self {
+        let (orders, inbox) = channel::<ShapeIx>();
+        let (out, finished) = channel();
+        std::thread::spawn(move || {
+            for shape in inbox {
+                let track = survey(&schedule.net, shape, &graph);
+                if out.send((shape, track)).is_err() {
+                    return;
+                }
+            }
+        });
+        Self {
+            orders,
+            finished,
+            due: FxHashMap::default(),
+            early: FxHashMap::default(),
+        }
+    }
+}
+
+fn survey(net: &Network, shape: ShapeIx, graph: &RoadGraph) -> Arc<Track> {
+    let path = RoadPath::from_shape(graph, &net.shapes[shape.ix()]);
+    Arc::new(Track::new(graph, &path))
+}
+
 pub struct Fleet {
     seed: u64,
+    surveyor: Option<Surveyor>,
     tracks: FxHashMap<ShapeIx, Arc<Track>>,
     /// Ways between trips and to garages, by their ends in 10 m steps.
     routes: FxHashMap<(I64Vec2, I64Vec2), Option<Arc<Track>>>,
@@ -86,6 +128,7 @@ impl Fleet {
     pub fn new(seed: u64) -> Self {
         Self {
             seed,
+            surveyor: None,
             tracks: FxHashMap::default(),
             routes: FxHashMap::default(),
             delays: FxHashMap::default(),
@@ -101,11 +144,44 @@ impl Fleet {
     pub fn track(&mut self, net: &Network, shape: ShapeIx, streets: &mut Streets) -> Arc<Track> {
         self.tracks
             .entry(shape)
-            .or_insert_with(|| {
-                let path = RoadPath::from_shape(&streets.graph, &net.shapes[shape.ix()]);
-                Arc::new(Track::new(&streets.graph, &path))
-            })
+            .or_insert_with(|| survey(net, shape, &streets.graph))
             .clone()
+    }
+
+    /// Whether the track of a shape is known.  When unknown, orders the track,
+    /// which a later step then finds.
+    fn surveyed(
+        &mut self,
+        schedule: &Arc<Schedule>,
+        shape: ShapeIx,
+        graph: &Arc<RoadGraph>,
+        step: u64,
+    ) -> bool {
+        if self.tracks.contains_key(&shape) {
+            return true;
+        }
+        let surveyor = self
+            .surveyor
+            .get_or_insert_with(|| Surveyor::new(schedule.clone(), graph.clone()));
+        let Some(&due) = surveyor.due.get(&shape) else {
+            surveyor.due.insert(shape, step + SURVEY);
+            return surveyor.orders.send(shape).is_err();
+        };
+        if step < due {
+            return false;
+        }
+        let track = loop {
+            if let Some(t) = surveyor.early.remove(&shape) {
+                break t;
+            }
+            let Ok((s, track)) = surveyor.finished.recv() else {
+                return true;
+            };
+            surveyor.early.insert(s, track);
+        };
+        surveyor.due.remove(&shape);
+        self.tracks.insert(shape, track);
+        true
     }
 
     /// Seconds behind schedule at the start and the end of a trip, drawn from
@@ -320,6 +396,25 @@ impl Traffic {
         }
     }
 
+    /// Whether the track of a trip is known.  Orders that and the next trip's
+    /// tracks, so that neither holds up a step.
+    fn surveyed(&mut self, vehicle: &rtd_schedule::Vehicle, trip: u16) -> bool {
+        if self.opening() {
+            return true;
+        }
+        let (day, graph, step) = (&self.day, &self.streets.graph, self.ticks);
+        let net = &day.schedule.net;
+        let mut known = |k: usize| {
+            vehicle.trips.get(k).is_none_or(|t| {
+                let shape = net.patterns[net.trips[t.ix()].pattern.ix()].shape;
+                self.fleet.surveyed(&day.schedule, shape, graph, step)
+            })
+        };
+        let ready = known(trip.into());
+        known(usize::from(trip) + 1);
+        ready
+    }
+
     fn enter(&mut self, world: &World, ghost: &Placement, late: f64) {
         let day = self.day.clone();
         let net = &day.schedule.net;
@@ -333,7 +428,7 @@ impl Traffic {
         };
         let (trip, track, mut x, phase) = match ghost.leg {
             LegKind::Trip(k) => {
-                if far(ghost.pos) {
+                if far(ghost.pos) || !self.surveyed(vehicle, k) {
                     return;
                 }
                 let track = self.fleet.track(net, shape(k), &mut self.streets);
@@ -346,7 +441,7 @@ impl Traffic {
                 (k as usize, track, ghost.dist, phase)
             }
             LegKind::Unload(k) => {
-                if far(ghost.pos) {
+                if far(ghost.pos) || !self.surveyed(vehicle, k) {
                     return;
                 }
                 let track = self.fleet.track(net, shape(k), &mut self.streets);
@@ -358,7 +453,7 @@ impl Traffic {
                 )
             }
             LegKind::Layover(k) => {
-                if far(ghost.pos) {
+                if far(ghost.pos) || !self.surveyed(vehicle, k) {
                     return;
                 }
                 let track = self.fleet.track(net, shape(k), &mut self.streets);
@@ -378,6 +473,9 @@ impl Traffic {
                     LegKind::Deadhead(k) => k,
                     _ => 0,
                 };
+                if !self.surveyed(vehicle, k) {
+                    return;
+                }
                 let Some(track) = self.approach(world, leg.from, None, shape(k)) else {
                     return;
                 };

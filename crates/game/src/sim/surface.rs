@@ -6,7 +6,7 @@ use rtd_physics::{
     Ground, GroundSample, Overhead, RoadCondition, Track, TrackSample, road_friction,
 };
 use rtd_world::surface::Hit;
-use rtd_world::{RailPath, World};
+use rtd_world::{Conditions, RailPath, World};
 
 use super::course::Course;
 
@@ -23,7 +23,7 @@ const CROSSFALL: f64 = 0.05;
 /// loaded.
 pub struct Floor<'a> {
     pub world: Option<&'a World>,
-    pub condition: RoadCondition,
+    pub grip: &'a Grip,
     pub course: Option<&'a Course>,
     /// Position along the course.
     pub dist: f64,
@@ -107,6 +107,76 @@ impl Lift {
     }
 }
 
+/// Tire friction under and just ahead of the vehicle, as shares of the
+/// friction when dry.
+#[derive(Clone, Debug, Default)]
+pub struct Grip {
+    start: f64,
+    /// Left and right wheel path.
+    values: Vec<[f32; 2]>,
+}
+
+impl Grip {
+    const STEP: f64 = 1.0;
+    const BEHIND: usize = 20;
+    const AHEAD: usize = 6;
+    const DRY: f32 = 0.8;
+
+    pub fn new(world: &World, course: &Course, dist: f64, z: f64, c: &Conditions) -> Self {
+        if c.snow <= 0.0 && c.wet <= 0.0 {
+            return Self::default();
+        }
+        let start = dist - Self::BEHIND as f64 * Self::STEP;
+        let mut near = z;
+        let values = (0..=Self::BEHIND + Self::AHEAD)
+            .rev()
+            .map(|i| {
+                let (p, heading) = course.at(start + i as f64 * Self::STEP);
+                let left = DVec2::from_angle(heading).perp();
+                [1.0, -1.0].map(|side| {
+                    let p = p.truncate() + left * side;
+                    let Some(hit) = world.ground(p, near) else {
+                        return 1.0;
+                    };
+                    near = hit.z;
+                    world.cover(p, &hit, c).friction(Self::DRY) / Self::DRY
+                })
+            })
+            .collect::<Vec<_>>();
+        Self {
+            start,
+            values: values.into_iter().rev().collect(),
+        }
+    }
+
+    /// Share of the dry friction, `left` meters left of the course.
+    pub fn at(&self, s: f64, left: f64) -> f32 {
+        if self.values.is_empty() {
+            return 1.0;
+        }
+        let i = ((s - self.start) / Self::STEP).round().max(0.0) as usize;
+        self.values[i.min(self.values.len() - 1)][usize::from(left < 0.0)]
+    }
+
+    /// What the road under the vehicle resembles most.
+    pub fn condition(&self) -> RoadCondition {
+        if self.values.is_empty() {
+            return RoadCondition::Dry;
+        }
+        let sum: f32 = self.values.iter().flatten().sum();
+        match sum / (2 * self.values.len()) as f32 {
+            m if m < 0.22 => RoadCondition::Ice,
+            m if m < 0.55 => RoadCondition::Snow,
+            m if m < 0.88 => RoadCondition::Wet,
+            _ => RoadCondition::Dry,
+        }
+    }
+}
+
+fn dry(surface: Surface) -> f32 {
+    road_friction(surface, RoadCondition::Dry)
+}
+
 fn paved(ground: rtd_world::surface::Ground) -> bool {
     use rtd_world::surface::Ground as G;
     matches!(ground, G::Road(_) | G::Gutter | G::TrackSlab)
@@ -134,8 +204,8 @@ impl Floor<'_> {
         DVec3::new(-slope(DVec2::X), -slope(DVec2::Y), 1.0).normalize()
     }
 
-    /// The driving line beside `p`, with the distance to the line.
-    fn line(&self, p: DVec2) -> Option<(GroundSample, f64)> {
+    /// The driving line beside `p`, with the distance to the line and the grip.
+    fn line(&self, p: DVec2) -> Option<(GroundSample, f64, f32)> {
         let course = self.course?;
         let within = self.dist - 30.0..self.dist + 12.0;
         let (s, aside) = course.path.project(p, within);
@@ -143,14 +213,16 @@ impl Floor<'_> {
         let height = |s: f64| course.ride(s) + self.lift.at(s);
         let grade = (height(s + 1.0) - height(s - 1.0)) / 2.0;
         let direction = DVec2::from_angle(heading);
+        let grip = self.grip.at(s, aside);
         Some((
             GroundSample {
                 height: height(s),
                 normal: (-direction * grade).extend(1.0).normalize(),
-                friction: road_friction(Surface::Asphalt, self.condition),
+                friction: grip * dry(Surface::Asphalt),
                 surface: Surface::Asphalt,
             },
             aside.abs(),
+            grip,
         ))
     }
 }
@@ -159,7 +231,9 @@ impl Ground for Floor<'_> {
     fn sample(&self, x: f64, y: f64, near_z: f64) -> GroundSample {
         let p = DVec2::new(x, y);
         let hit = self.world.and_then(|w| w.ground(p, near_z));
-        if let Some((mut line, aside)) = self.line(p) {
+        let mut grip = 1.0;
+        if let Some((mut line, aside, g)) = self.line(p) {
+            grip = g;
             let off = hit.as_ref().map(|h| h.z - line.height);
             if aside < CLEAR {
                 let hit = hit.filter(|h| paved(h.ground));
@@ -170,7 +244,7 @@ impl Ground for Floor<'_> {
                 line.height += off.clamp(-CROSSFALL, CROSSFALL);
                 if let rtd_world::surface::Ground::Road(s) = hit.ground {
                     line.surface = s;
-                    line.friction = road_friction(s, self.condition);
+                    line.friction = grip * dry(s);
                 }
                 return line;
             }
@@ -182,7 +256,7 @@ impl Ground for Floor<'_> {
             return GroundSample {
                 height: near_z,
                 normal: DVec3::Z,
-                friction: road_friction(Surface::Asphalt, self.condition),
+                friction: dry(Surface::Asphalt),
                 surface: Surface::Asphalt,
             };
         };
@@ -197,7 +271,7 @@ impl Ground for Floor<'_> {
         GroundSample {
             height: hit.z,
             normal: self.normal(p, &hit),
-            friction: road_friction(surface, self.condition),
+            friction: grip * dry(surface),
             surface,
         }
     }

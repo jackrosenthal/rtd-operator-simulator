@@ -16,6 +16,7 @@ use crate::data::{Catalog, load_world};
 use crate::devices::Devices;
 use crate::job::{Begin, Job, seed_for};
 use crate::sim::autopilot::Autopilot;
+use crate::sim::cost::PARTS;
 use crate::sim::{Realism, Sim};
 use crate::ui::hud::Panel;
 use crate::view::View;
@@ -296,6 +297,7 @@ pub fn autopilot(
     catalog: &Catalog,
     work: &WorkArgs,
     trips: usize,
+    at: Option<f64>,
     limit: f64,
     verbose: bool,
 ) -> Result<()> {
@@ -324,16 +326,29 @@ pub fn autopilot(
     let (mut stepping, mut worst) = (0.0f64, 0.0f64);
     let mut steps = 0u64;
     let clock = |t: f64| ServiceTime(t as i32);
+    if let Some(at) = at {
+        sim.jump(at);
+    }
     sim.stream_all(400.0);
     let began = sim.time;
     let mut departures: Vec<f64> = Vec::new();
     while sim.time < end && !sim.complete() {
         sim.stream_all(400.0);
+        let before = sim.costs;
         let frame = Instant::now();
         for _ in 0..12 {
             sim.step();
         }
         let cost = frame.elapsed().as_secs_f64();
+        if cost > 0.03 {
+            let parts: Vec<_> = PARTS
+                .iter()
+                .zip(sim.costs.0.iter().zip(before.0))
+                .map(|(n, (a, b))| (n, ((a - b) * 1e3).round()))
+                .filter(|p| p.1 > 3.0)
+                .collect();
+            tracing::debug!("{} took {:.0} ms: {parts:?}", clock(sim.time), cost * 1e3);
+        }
         stepping += cost;
         worst = worst.max(cost);
         steps += 12;
@@ -415,6 +430,9 @@ pub fn autopilot(
         stepping / steps.max(1) as f64 * 1e6,
         worst * 1e3
     );
+    let parts = PARTS.iter().zip(sim.costs.0);
+    let parts = parts.map(|(name, s)| format!("{name} {:.0}", s / steps.max(1) as f64 * 1e6));
+    println!("  of which {}", parts.collect::<Vec<_>>().join(", "));
     let d = sim.ops.debrief(&Career::default());
     println!(
         "Boarded {}",
