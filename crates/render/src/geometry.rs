@@ -1,0 +1,249 @@
+//! One vertex and one index buffer for every mesh, so a bucket draws with a
+//! single multi-draw.
+
+use std::collections::HashMap;
+use std::ops::Range;
+
+use bytemuck::{Pod, Zeroable};
+use range_alloc::RangeAllocator;
+use wgpu::BufferUsages;
+
+use crate::gpu::Gpu;
+use crate::material::Bucket;
+use crate::mesh::Bounds;
+use crate::uploader::{PackedMesh, Vertex};
+
+pub(crate) const NONE: u32 = u32::MAX;
+
+struct Pool {
+    buffer: wgpu::Buffer,
+    ranges: RangeAllocator<u32>,
+    stride: u64,
+    label: &'static str,
+    usage: BufferUsages,
+}
+
+impl Pool {
+    fn new(
+        gpu: &Gpu,
+        label: &'static str,
+        stride: u64,
+        capacity: u32,
+        usage: BufferUsages,
+    ) -> Self {
+        Self {
+            buffer: gpu.buffer(label, capacity as u64 * stride, usage),
+            ranges: RangeAllocator::new(0..capacity),
+            stride,
+            label,
+            usage,
+        }
+    }
+
+    /// Stores `data`, growing the buffer when full.
+    fn store<T: Pod>(&mut self, gpu: &Gpu, data: &[T], moved: &mut bool) -> Range<u32> {
+        let len = (size_of_val(data) as u64 / self.stride) as u32;
+        if len == 0 {
+            return 0..0;
+        }
+        let range = match self.ranges.allocate_range(len) {
+            Ok(r) => r,
+            Err(_) => {
+                let old = self.ranges.initial_range().end;
+                let new = (old * 2).max(old + len);
+                let buffer = gpu.buffer(self.label, new as u64 * self.stride, self.usage);
+                let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                encoder.copy_buffer_to_buffer(&self.buffer, 0, &buffer, 0, self.buffer.size());
+                gpu.queue.submit([encoder.finish()]);
+                self.buffer = buffer;
+                self.ranges.grow_to(new);
+                *moved = true;
+                self.ranges
+                    .allocate_range(len)
+                    .expect("the pool just grew by enough")
+            }
+        };
+        gpu.queue.write_buffer(
+            &self.buffer,
+            range.start as u64 * self.stride,
+            bytemuck::cast_slice(data),
+        );
+        range
+    }
+
+    fn free(&mut self, range: Range<u32>) {
+        if !range.is_empty() {
+            self.ranges.free_range(range);
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
+pub(crate) struct GpuMesh {
+    pub center: [f32; 3],
+    pub radius: f32,
+    pub first_lod: u32,
+    pub lod_count: u32,
+    pub pad: [u32; 2],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
+pub(crate) struct GpuLod {
+    pub base_vertex: u32,
+    pub vertex_count: u32,
+    /// Offsets into the skin and morph pools, or `NONE`.
+    pub skin: u32,
+    pub morph: u32,
+    pub morph_count: u32,
+    pub first_part: u32,
+    pub part_count: u32,
+    pub screen_size: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Part {
+    pub bucket: Bucket,
+    pub first_index: u32,
+    pub index_count: u32,
+    pub base_vertex: u32,
+}
+
+pub(crate) struct Mesh {
+    pub bounds: Bounds,
+    pub skinned: bool,
+    pub lods: Vec<MeshLod>,
+    /// Row in the GPU mesh table.
+    pub slot: u32,
+}
+
+pub(crate) struct MeshLod {
+    pub gpu: GpuLod,
+    pub parts: Vec<Part>,
+    indices: Range<u32>,
+    vertices: Range<u32>,
+    skin: Range<u32>,
+    morph: Range<u32>,
+}
+
+pub(crate) struct Geometry {
+    vertices: Pool,
+    indices: Pool,
+    skin: Pool,
+    morphs: Pool,
+    pub meshes: HashMap<u32, Mesh>,
+    free_slots: Vec<u32>,
+    pub slots: u32,
+    /// Changed since the draw layout was last built.
+    pub changed: bool,
+    pub generation: u32,
+}
+
+impl Geometry {
+    pub fn new(gpu: &Gpu) -> Self {
+        let stride = size_of::<Vertex>() as u64;
+        Self {
+            vertices: Pool::new(gpu, "vertices", stride, 1 << 20, BufferUsages::VERTEX),
+            indices: Pool::new(gpu, "indices", 4, 3 << 20, BufferUsages::INDEX),
+            skin: Pool::new(gpu, "skin", 8, 1 << 16, BufferUsages::STORAGE),
+            morphs: Pool::new(gpu, "morphs", 12, 1 << 16, BufferUsages::STORAGE),
+            meshes: HashMap::new(),
+            free_slots: Vec::new(),
+            slots: 0,
+            changed: true,
+            generation: 0,
+        }
+    }
+
+    pub fn vertices(&self) -> &wgpu::Buffer {
+        &self.vertices.buffer
+    }
+    pub fn indices(&self) -> &wgpu::Buffer {
+        &self.indices.buffer
+    }
+    pub fn skin(&self) -> &wgpu::Buffer {
+        &self.skin.buffer
+    }
+    pub fn morphs(&self) -> &wgpu::Buffer {
+        &self.morphs.buffer
+    }
+
+    pub fn insert(&mut self, gpu: &Gpu, id: u32, mesh: PackedMesh) {
+        let mut moved = false;
+        let skinned = mesh.lods.iter().any(|l| !l.skin.is_empty());
+        let lods = mesh
+            .lods
+            .into_iter()
+            .map(|l| {
+                let vertices = self.vertices.store(gpu, &l.vertices, &mut moved);
+                let indices = self.indices.store(gpu, &l.indices, &mut moved);
+                let skin = self.skin.store(gpu, &l.skin, &mut moved);
+                let morph = self.morphs.store(gpu, &l.morphs, &mut moved);
+                let offset = |r: &Range<u32>| if r.is_empty() { NONE } else { r.start };
+                MeshLod {
+                    gpu: GpuLod {
+                        base_vertex: vertices.start,
+                        vertex_count: vertices.len() as u32,
+                        skin: offset(&skin),
+                        morph: offset(&morph),
+                        morph_count: l.morph_count,
+                        first_part: 0,
+                        part_count: l.parts.len() as u32,
+                        screen_size: l.screen_size,
+                    },
+                    parts: l
+                        .parts
+                        .iter()
+                        .map(|&(bucket, first, count)| Part {
+                            bucket,
+                            first_index: indices.start + first,
+                            index_count: count,
+                            base_vertex: vertices.start,
+                        })
+                        .collect(),
+                    indices,
+                    vertices,
+                    skin,
+                    morph,
+                }
+            })
+            .collect();
+        let slot = self.free_slots.pop().unwrap_or_else(|| {
+            self.slots += 1;
+            self.slots - 1
+        });
+        self.meshes.insert(
+            id,
+            Mesh {
+                bounds: mesh.bounds,
+                skinned,
+                lods,
+                slot,
+            },
+        );
+        self.changed = true;
+        self.generation += moved as u32;
+    }
+
+    pub fn remove(&mut self, id: u32) {
+        let Some(mesh) = self.meshes.remove(&id) else {
+            return;
+        };
+        self.free_slots.push(mesh.slot);
+        for l in mesh.lods {
+            self.vertices.free(l.vertices);
+            self.indices.free(l.indices);
+            self.skin.free(l.skin);
+            self.morphs.free(l.morph);
+        }
+        self.changed = true;
+    }
+
+    pub fn bytes(&self) -> u64 {
+        [&self.vertices, &self.indices, &self.skin, &self.morphs]
+            .iter()
+            .map(|p| p.buffer.size())
+            .sum()
+    }
+}

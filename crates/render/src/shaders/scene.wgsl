@@ -1,0 +1,214 @@
+// Scene tables and the vertex fetch shared by every geometry pass.
+
+struct Instance {
+    m0: vec4f, m1: vec4f, m2: vec4f,
+    p0: vec4f, p1: vec4f, p2: vec4f,
+    cell: vec3i,
+    mesh: u32,
+    prev_cell: vec3i,
+    flags: u32,
+    tint: vec3f,
+    seed: f32,
+    emissive: f32,
+    dirt: f32,
+    figure: u32,
+    material: u32,
+}
+
+struct Lod {
+    base_vertex: u32,
+    vertex_count: u32,
+    skin: u32,
+    morph: u32,
+    morph_count: u32,
+    first_part: u32,
+    part_count: u32,
+    screen_size: f32,
+}
+
+struct Material {
+    color: vec3f,
+    kind: u32,
+    emissive: vec3f,
+    flags: u32,
+    surfaces: vec2u,
+    scales: vec2f,
+    maps: vec4u,
+    roughness: f32,
+    metallic: f32,
+    normal_strength: f32,
+    grime: f32,
+    params: vec4f,
+    params2: vec4f,
+}
+
+struct Figure {
+    pose: u32,
+    morphs: array<u32, 2>,
+    colors: array<u32, 7>,
+    pad: array<u32, 2>,
+}
+
+struct Bone { r0: vec4f, r1: vec4f, r2: vec4f }
+
+const NONE = 0xffffffffu;
+const CELL = 256.0;
+
+const KIND_STANDARD = 0u;
+const KIND_CAR_PAINT = 1u;
+const KIND_FOLIAGE = 2u;
+const KIND_GLASS = 3u;
+const KIND_DECAL = 4u;
+const KIND_WINDOW = 5u;
+const KIND_FACADE = 6u;
+const KIND_SCREEN = 7u;
+const KIND_MIRROR = 8u;
+const KIND_WATER = 9u;
+const KIND_SKIN = 10u;
+const KIND_HAIR = 11u;
+const KIND_CLOTH = 12u;
+
+const MAT_WORLD = 1u;
+const MAT_OBJECT = 2u;
+const MAT_WEATHERED = 4u;
+const MAT_ALPHA_TEST = 8u;
+const MAT_DOUBLE_SIDED = 16u;
+
+@group(2) @binding(0) var<storage, read> instances: array<Instance>;
+@group(2) @binding(1) var<storage, read> lods: array<Lod>;
+@group(2) @binding(2) var<storage, read> materials: array<Material>;
+@group(2) @binding(3) var<storage, read> image_table: array<vec4f>;
+@group(2) @binding(4) var<storage, read> skin_data: array<vec2u>;
+@group(2) @binding(5) var<storage, read> morph_data: array<u32>;
+@group(2) @binding(6) var<storage, read> poses: array<vec2u>;
+@group(2) @binding(7) var<storage, read> bones: array<Bone>;
+@group(2) @binding(8) var<storage, read> figures: array<Figure>;
+
+struct Vertex {
+    @location(0) position: vec3f,
+    @location(1) normal: vec2f,
+    @location(2) tangent: vec2f,
+    @location(3) uv: vec2f,
+    @location(4) color: vec4f,
+    @location(5) material: u32,
+}
+
+struct Shape {
+    position: vec3f,
+    normal: vec3f,
+    tangent: vec3f,
+    prev_position: vec3f,
+}
+
+fn oct_decode(e: vec2f) -> vec3f {
+    var v = vec3f(e, 1.0 - abs(e.x) - abs(e.y));
+    if v.z < 0.0 {
+        v = vec3f((1.0 - abs(v.yx)) * select(vec2f(-1.0), vec2f(1.0), v.xy >= vec2f(0.0)), v.z);
+    }
+    return normalize(v);
+}
+
+fn bone_point(b: Bone, p: vec4f) -> vec3f {
+    return vec3f(dot(b.r0, p), dot(b.r1, p), dot(b.r2, p));
+}
+
+fn blend_bones(first: u32, joints: vec4u, weights: vec4f) -> Bone {
+    var out = Bone(vec4f(0.0), vec4f(0.0), vec4f(0.0));
+    for (var i = 0u; i < 4u; i++) {
+        let w = weights[i];
+        if w > 0.0 {
+            let b = bones[first + joints[i]];
+            out.r0 += b.r0 * w;
+            out.r1 += b.r1 * w;
+            out.r2 += b.r2 * w;
+        }
+    }
+    return out;
+}
+
+// Morphs, then skins, in mesh space.
+fn deform(v: Vertex, vertex_index: u32, lod: Lod, inst: Instance) -> Shape {
+    var s: Shape;
+    s.position = v.position;
+    s.normal = oct_decode(v.normal);
+    s.tangent = oct_decode(v.tangent);
+    s.prev_position = s.position;
+    if inst.figure == NONE || lod.skin == NONE {
+        return s;
+    }
+    let local = vertex_index - lod.base_vertex;
+    if lod.morph != NONE {
+        for (var m = 0u; m < lod.morph_count; m++) {
+            let packed = figures[inst.figure].morphs[m / 4u];
+            let w = f32(packed >> (m % 4u * 8u) & 255u) / 255.0;
+            if w > 0.0 {
+                let at = (lod.morph + m * lod.vertex_count + local) * 3u;
+                let a = unpack2x16float(morph_data[at]);
+                let b = unpack2x16float(morph_data[at + 1u]);
+                let c = unpack2x16float(morph_data[at + 2u]);
+                s.position += vec3f(a, b.x) * w;
+                s.normal += vec3f(b.y, c) * w;
+            }
+        }
+    }
+    let sk = skin_data[lod.skin + local];
+    let joints = vec4u(sk.x & 255u, sk.x >> 8u & 255u, sk.x >> 16u & 255u, sk.x >> 24u);
+    let weights = unpack4x8unorm(sk.y);
+    let pose = poses[figures[inst.figure].pose];
+    let rest = vec4f(s.position, 1.0);
+    let b = blend_bones(pose.x, joints, weights);
+    s.position = bone_point(b, rest);
+    s.normal = bone_point(b, vec4f(s.normal, 0.0));
+    s.tangent = bone_point(b, vec4f(s.tangent, 0.0));
+    s.prev_position = s.position;
+    if pose.y != pose.x && view.kind == 0u {
+        s.prev_position = bone_point(blend_bones(pose.y, joints, weights), rest);
+    }
+    return s;
+}
+
+// Mesh space to the space centered on the view.
+fn to_view_space(inst: Instance, p: vec3f) -> vec3f {
+    let h = vec4f(p, 0.0);
+    let local = vec3f(dot(inst.m0, h), dot(inst.m1, h), dot(inst.m2, h));
+    let origin = vec3f(inst.cell - view.cell) * CELL
+        + (vec3f(inst.m0.w, inst.m1.w, inst.m2.w) - view.offset);
+    return origin + local;
+}
+
+fn to_prev_view_space(inst: Instance, p: vec3f) -> vec3f {
+    let h = vec4f(p, 0.0);
+    let local = vec3f(dot(inst.p0, h), dot(inst.p1, h), dot(inst.p2, h));
+    let origin = vec3f(inst.prev_cell - view.prev_cell) * CELL
+        + (vec3f(inst.p0.w, inst.p1.w, inst.p2.w) - view.prev_offset);
+    return origin + local;
+}
+
+fn rotate_direction(inst: Instance, d: vec3f) -> vec3f {
+    return vec3f(dot(inst.m0.xyz, d), dot(inst.m1.xyz, d), dot(inst.m2.xyz, d));
+}
+
+// Normals transform by the cofactor matrix, which handles uneven scale.
+fn rotate_normal(inst: Instance, n: vec3f) -> vec3f {
+    let a = inst.m0.xyz;
+    let b = inst.m1.xyz;
+    let c = inst.m2.xyz;
+    return normalize(vec3f(dot(cross(b, c), n), dot(cross(c, a), n), dot(cross(a, b), n)));
+}
+
+fn figure_color(figure: u32, slot: u32) -> vec3f {
+    let c = figures[figure].colors[slot - 1u];
+    let v = vec3f(f32(c & 2047u) / 2047.0, f32(c >> 11u & 2047u) / 2047.0, f32(c >> 22u) / 1023.0);
+    return v * v;
+}
+
+fn instance_tint(inst: Instance, material_flags: u32) -> vec3f {
+    let slot = material_flags >> 8u & 15u;
+    if slot == 0u {
+        return inst.tint;
+    }
+    if slot == 15u || inst.figure == NONE {
+        return vec3f(1.0);
+    }
+    return figure_color(inst.figure, slot);
+}

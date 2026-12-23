@@ -8,5 +8,13 @@ publish.workspace = true
 anyhow.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
+half = "2"
+image.workspace = true
+pollster = "1"
+range-alloc = "0.1"
 tracing.workspace = true
 wgpu.workspace = true
+
+[dev-dependencies]
+clap.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,58 @@
+//! Scene renderer.
+//!
+//! ```no_run
+//! use rtd_render::*;
+//! # fn main() -> anyhow::Result<()> {
+//! let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
+//! let mut mesh = MeshData::new();
+//! mesh.cuboid(Surface::BrickRed.into(), glam::Vec3::ZERO, glam::Vec3::splat(3.0));
+//! let mesh = renderer.uploader().upload_mesh(&mesh);
+//!
+//! let mut scene = Scene::new();
+//! scene.add(Instance::new(mesh, Transform::at(glam::DVec3::ZERO)));
+//! let camera = Camera::look_at(glam::DVec3::new(-10.0, -4.0, 2.0), glam::DVec3::ZERO);
+//! let capture = Capture::new(renderer.gpu(), 960, 540);
+//! renderer.render(&mut scene, &camera, 1.0 / 60.0, capture.target(), |_ui| {});
+//! capture.save_png(renderer.gpu(), "frame.png".as_ref())?;
+//! # Ok(())
+//! # }
+//! ```
+
+// Until the lighting passes use the rest of the scene.
+#![allow(dead_code)]
+
+mod camera;
+mod cull;
+mod draws;
+mod environment;
+mod geometry;
+mod gpu;
+mod images;
+mod light;
+mod material;
+mod mesh;
+mod mips;
+mod renderer;
+mod scene;
+mod settings;
+mod target;
+mod uploader;
+mod view;
+
+pub use camera::{Camera, mirror_camera};
+pub use environment::{Celestial, Environment, Weather, utc};
+pub use gpu::Gpu;
+pub use light::{Light, LightId, LightKind, kelvin};
+pub use material::{
+    GlassRain, Image, Mapping, Material, MaterialId, Shading, Surface, TextureId, srgb,
+};
+pub use mesh::{Bounds, Lod, MAX_MORPHS, MeshData, Morph, Section, Skin, facing};
+pub use renderer::{MeshHandle, Renderer, Stats, Ui};
+pub use scene::{
+    Figure, Instance, InstanceId, Model, ModelId, ModelNode, PoseId, Scene, Transform, Windshield,
+    Wiper,
+};
+pub use settings::{Quality, Settings};
+pub use target::{Capture, Target, WindowFrame, WindowTarget};
+pub use uploader::Uploader;
+pub use view::{MAX_VIEWS, SecondaryView, ViewId};

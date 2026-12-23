@@ -1,0 +1,344 @@
+use std::collections::{HashSet, VecDeque};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Vec2, Vec3};
+
+use crate::material::{self, Bucket, GpuMaterial, Image, Material, MaterialId, TextureId};
+use crate::mesh::{Bounds, Lod, MAX_MORPHS, MeshData};
+
+/// Mesh owned by the renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MeshHandle(pub(crate) u32);
+
+/// Registers materials, images, and meshes from any thread.  Data reaches
+/// the GPU during later frames, within `Settings::upload_budget`; an instance
+/// appears once the mesh is resident.
+#[derive(Clone)]
+pub struct Uploader(Arc<Shared>);
+
+#[derive(Default)]
+struct Shared {
+    materials: RwLock<Vec<(Bucket, GpuMaterial)>>,
+    next_mesh: AtomicU32,
+    next_image: AtomicU32,
+    queue: Mutex<Queue>,
+}
+
+#[derive(Default)]
+struct Queue {
+    commands: VecDeque<Command>,
+    /// Meshes freed while still queued.
+    canceled: HashSet<u32>,
+}
+
+pub(crate) enum Command {
+    Mesh(u32, PackedMesh),
+    FreeMesh(u32),
+    Image(u32, Image),
+    FreeImage(u32),
+}
+
+impl Command {
+    pub fn bytes(&self) -> u64 {
+        match self {
+            Command::Mesh(_, m) => m.lods.iter().map(PackedLod::bytes).sum(),
+            Command::Image(_, i) => i.rgba.len() as u64,
+            Command::FreeMesh(_) | Command::FreeImage(_) => 0,
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub(crate) struct Vertex {
+    pub position: [f32; 3],
+    /// Octahedral, snorm16.
+    pub normal: [i16; 2],
+    pub tangent: [i16; 2],
+    pub uv: [f32; 2],
+    pub color: [u8; 4],
+    /// Material in the low 16 bits, then occlusion, then the bitangent sign.
+    pub material: u32,
+}
+
+pub(crate) struct PackedMesh {
+    pub lods: Vec<PackedLod>,
+    pub bounds: Bounds,
+}
+
+pub(crate) struct PackedLod {
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+    /// `(bucket, first index, count)`.
+    pub parts: Vec<(Bucket, u32, u32)>,
+    pub screen_size: f32,
+    /// Joints and weights per vertex.
+    pub skin: Vec<[u32; 2]>,
+    /// Morph after morph, one entry per vertex.
+    pub morphs: Vec<[u32; 3]>,
+    pub morph_count: u32,
+}
+
+impl PackedLod {
+    fn bytes(&self) -> u64 {
+        (size_of_val(&*self.vertices)
+            + size_of_val(&*self.indices)
+            + size_of_val(&*self.skin)
+            + size_of_val(&*self.morphs)) as u64
+    }
+}
+
+impl Default for Uploader {
+    fn default() -> Self {
+        let this = Self(Arc::default());
+        for m in material::defaults() {
+            this.add_material(&m);
+        }
+        this
+    }
+}
+
+impl Uploader {
+    pub fn add_material(&self, m: &Material) -> MaterialId {
+        let mut table = self.0.materials.write().unwrap();
+        table.push((m.bucket(), m.pack()));
+        MaterialId(table.len() as u32 - 1)
+    }
+
+    /// Replaces a material in place.  Meshes keep the draw order chosen at
+    /// upload, so do not switch between opaque, decal, and glass shading.
+    pub fn update_material(&self, id: MaterialId, m: &Material) {
+        self.0.materials.write().unwrap()[id.0 as usize] = (m.bucket(), m.pack());
+    }
+
+    pub fn create_image(&self, image: Image) -> TextureId {
+        let id = self.0.next_image.fetch_add(1, Ordering::Relaxed);
+        self.update_image(TextureId(id), image);
+        TextureId(id)
+    }
+
+    /// Replaces an image's pixels.  The size must not change.
+    pub fn update_image(&self, id: TextureId, image: Image) {
+        assert_eq!(image.rgba.len(), (image.width * image.height * 4) as usize);
+        self.push(Command::Image(id.0, image));
+    }
+
+    pub fn free_image(&self, id: TextureId) {
+        self.push(Command::FreeImage(id.0));
+    }
+
+    pub fn upload_mesh(&self, mesh: &MeshData) -> MeshHandle {
+        self.upload(vec![self.pack(mesh, 0.0)], mesh.bounds())
+    }
+
+    /// `lods` run from finest to coarsest, with falling `screen_size`.
+    pub fn upload_lods(&self, lods: &[Lod]) -> MeshHandle {
+        let bounds = lods
+            .iter()
+            .fold(Bounds::EMPTY, |b, l| b.union(l.mesh.bounds()));
+        let packed = lods
+            .iter()
+            .map(|l| self.pack(&l.mesh, l.screen_size))
+            .collect();
+        self.upload(packed, bounds)
+    }
+
+    fn upload(&self, lods: Vec<PackedLod>, bounds: Bounds) -> MeshHandle {
+        let id = self.0.next_mesh.fetch_add(1, Ordering::Relaxed);
+        self.push(Command::Mesh(id, PackedMesh { lods, bounds }));
+        MeshHandle(id)
+    }
+
+    /// Remove instances of the mesh first.
+    pub fn free_mesh(&self, mesh: MeshHandle) {
+        self.push(Command::FreeMesh(mesh.0));
+    }
+
+    /// Bytes waiting to upload.
+    pub fn pending(&self) -> u64 {
+        let q = self.0.queue.lock().unwrap();
+        q.commands.iter().map(Command::bytes).sum()
+    }
+
+    fn push(&self, c: Command) {
+        let mut q = self.0.queue.lock().unwrap();
+        if let Command::FreeMesh(id) = c {
+            q.canceled.insert(id);
+        }
+        q.commands.push_back(c);
+    }
+
+    /// Takes commands until `budget` bytes, and at least one.
+    pub(crate) fn take(&self, budget: u64) -> Vec<Command> {
+        let mut q = self.0.queue.lock().unwrap();
+        let (mut out, mut used) = (Vec::new(), 0);
+        while let Some(next) = q.commands.front() {
+            let canceled = matches!(next, Command::Mesh(id, _) if q.canceled.contains(id));
+            let bytes = if canceled { 0 } else { next.bytes() };
+            if used > 0 && used + bytes > budget {
+                break;
+            }
+            used += bytes;
+            let c = q.commands.pop_front().unwrap();
+            if let Command::FreeMesh(id) = c {
+                q.canceled.remove(&id);
+            }
+            if !canceled {
+                out.push(c);
+            }
+        }
+        out
+    }
+
+    pub(crate) fn materials(&self) -> Vec<GpuMaterial> {
+        self.0
+            .materials
+            .read()
+            .unwrap()
+            .iter()
+            .map(|m| m.1)
+            .collect()
+    }
+
+    fn pack(&self, mesh: &MeshData, screen_size: f32) -> PackedLod {
+        let n = mesh.positions.len();
+        assert_eq!(mesh.normals.len(), n, "one normal per vertex");
+        let derived;
+        let tangents = if mesh.tangents.len() == n {
+            &mesh.tangents
+        } else {
+            derived = mesh.computed_tangents();
+            &derived
+        };
+        let vertex = |i: usize, material: MaterialId| {
+            let t = tangents[i];
+            let occlusion = mesh.occlusion.get(i).copied().unwrap_or(255) as u32;
+            Vertex {
+                position: mesh.positions[i].to_array(),
+                normal: oct(mesh.normals[i]),
+                tangent: oct(t.truncate()),
+                uv: mesh.uvs.get(i).copied().unwrap_or(Vec2::ZERO).to_array(),
+                color: mesh.colors.get(i).copied().unwrap_or([255; 4]),
+                material: material.0 | occlusion << 16 | ((t.w < 0.0) as u32) << 24,
+            }
+        };
+
+        let table = self.0.materials.read().unwrap();
+        let mut order: Vec<_> = mesh
+            .sections
+            .iter()
+            .map(|s| (table[s.material.0 as usize].0, s))
+            .collect();
+        order.sort_by_key(|(b, _)| *b);
+        drop(table);
+
+        // A vertex carries one material, so sections that share vertices
+        // split them.
+        let mut remap = vec![u32::MAX; n];
+        let mut owner = vec![u32::MAX; n];
+        let mut source: Vec<u32> = Vec::with_capacity(n);
+        let mut vertices = Vec::with_capacity(n);
+        let mut indices = Vec::with_capacity(mesh.indices.len());
+        let mut parts: Vec<(Bucket, u32, u32)> = Vec::new();
+        for (bucket, s) in order {
+            let first = indices.len() as u32;
+            for &i in &mesh.indices[s.indices.start as usize..s.indices.end as usize] {
+                let i = i as usize;
+                if owner[i] != s.material.0 {
+                    owner[i] = s.material.0;
+                    remap[i] = vertices.len() as u32;
+                    vertices.push(vertex(i, s.material));
+                    source.push(i as u32);
+                }
+                indices.push(remap[i]);
+            }
+            let count = indices.len() as u32 - first;
+            match parts.last_mut() {
+                Some(p) if p.0 == bucket => p.2 += count,
+                _ if count > 0 => parts.push((bucket, first, count)),
+                _ => {}
+            }
+        }
+
+        let (mut skin, mut morphs, mut morph_count) = (Vec::new(), Vec::new(), 0);
+        if let Some(s) = &mesh.skin {
+            assert!(s.joints.len() == n && s.weights.len() == n);
+            assert!(s.morphs.len() <= MAX_MORPHS);
+            skin = source
+                .iter()
+                .map(|&i| {
+                    [
+                        u32::from_le_bytes(s.joints[i as usize]),
+                        u32::from_le_bytes(s.weights[i as usize]),
+                    ]
+                })
+                .collect();
+            morph_count = s.morphs.len() as u32;
+            for m in &s.morphs {
+                morphs.extend(source.iter().map(|&i| {
+                    let p = m.positions[i as usize];
+                    let d = m.normals.get(i as usize).copied().unwrap_or(Vec3::ZERO);
+                    [half2(p.x, p.y), half2(p.z, d.x), half2(d.y, d.z)]
+                }));
+            }
+        }
+        PackedLod {
+            vertices,
+            indices,
+            parts,
+            screen_size,
+            skin,
+            morphs,
+            morph_count,
+        }
+    }
+}
+
+fn half2(a: f32, b: f32) -> u32 {
+    half::f16::from_f32(a).to_bits() as u32 | (half::f16::from_f32(b).to_bits() as u32) << 16
+}
+
+fn oct(v: Vec3) -> [i16; 2] {
+    let v = v.normalize_or(Vec3::Z);
+    let mut p = Vec2::new(v.x, v.y) / (v.x.abs() + v.y.abs() + v.z.abs());
+    if v.z < 0.0 {
+        let s = Vec2::new(1f32.copysign(p.x), 1f32.copysign(p.y));
+        p = (Vec2::ONE - Vec2::new(p.y.abs(), p.x.abs())) * s;
+    }
+    [p.x, p.y].map(|c| (c * 32767.0).round() as i16)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::material::Surface;
+
+    #[test]
+    fn shared_vertices_split_between_materials() {
+        let up = Uploader::default();
+        let mut m = MeshData::new();
+        let v: Vec<u32> = [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ONE]
+            .map(|p| m.vertex(p, Vec3::Z, Vec2::ZERO))
+            .to_vec();
+        m.triangles(Surface::RoadPaint.into(), &[v[0], v[1], v[2]]);
+        m.triangles(Surface::Asphalt.into(), &[v[1], v[3], v[2]]);
+        let p = up.pack(&m, 0.0);
+        assert_eq!(p.vertices.len(), 6);
+        assert_eq!(p.parts, [(Bucket::Opaque, 0, 3), (Bucket::Decal, 3, 3)]);
+        assert_eq!(p.vertices[0].material & 0xffff, Surface::Asphalt as u32);
+    }
+
+    #[test]
+    fn freeing_a_queued_mesh_cancels_the_upload() {
+        let up = Uploader::default();
+        let mut m = MeshData::new();
+        m.cuboid(Surface::Asphalt.into(), Vec3::ZERO, Vec3::ONE);
+        let (a, _b) = (up.upload_mesh(&m), up.upload_mesh(&m));
+        up.free_mesh(a);
+        let meshes = |c: Vec<Command>| c.iter().filter(|c| matches!(c, Command::Mesh(..))).count();
+        assert_eq!(meshes(up.take(1)), 1);
+        assert_eq!(up.pending(), 0);
+    }
+}

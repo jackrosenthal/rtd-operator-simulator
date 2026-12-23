@@ -1,0 +1,102 @@
+/// Starting point for [`Settings`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quality {
+    Low,
+    Medium,
+    High,
+    Ultra,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    /// Internal resolution over output resolution.
+    pub render_scale: f32,
+    pub shadow_resolution: u32,
+    /// Meters covered by the sun's shadow cascades.
+    pub shadow_distance: f32,
+    /// Lights with shadow maps, at most 4.
+    pub shadowed_lights: u32,
+    pub ambient_occlusion: bool,
+    pub reflections: bool,
+    /// Fog lit by the sun and lamps.
+    pub volumetrics: bool,
+    pub taa: bool,
+    pub bloom: f32,
+    /// 0 disables; 1 is a 180-degree shutter.
+    pub motion_blur: f32,
+    pub sharpen: f32,
+    /// Height in pixels of each secondary view; 0 disables mirrors.
+    pub mirror_resolution: u32,
+    /// Multiplies `Lod::screen_size`; above 1 drops detail sooner.
+    pub lod_bias: f32,
+    /// Texels per edge of the surface library.
+    pub texture_size: u32,
+    pub anisotropy: u16,
+    /// Bytes uploaded per frame for meshes.
+    pub upload_budget: u64,
+}
+
+impl Settings {
+    pub fn new(quality: Quality) -> Self {
+        let high = Self {
+            render_scale: 1.0,
+            shadow_resolution: 2048,
+            shadow_distance: 350.0,
+            shadowed_lights: 4,
+            ambient_occlusion: true,
+            reflections: true,
+            volumetrics: true,
+            taa: true,
+            bloom: 0.04,
+            motion_blur: 0.0,
+            sharpen: 0.3,
+            mirror_resolution: 384,
+            lod_bias: 1.0,
+            texture_size: 1024,
+            anisotropy: 8,
+            upload_budget: 24 << 20,
+        };
+        match quality {
+            Quality::Low => Self {
+                render_scale: 0.67,
+                shadow_resolution: 1024,
+                shadow_distance: 150.0,
+                shadowed_lights: 0,
+                ambient_occlusion: false,
+                reflections: false,
+                volumetrics: false,
+                mirror_resolution: 192,
+                lod_bias: 2.0,
+                texture_size: 512,
+                anisotropy: 2,
+                ..high
+            },
+            Quality::Medium => Self {
+                render_scale: 0.8,
+                shadow_resolution: 1536,
+                shadow_distance: 250.0,
+                shadowed_lights: 2,
+                mirror_resolution: 256,
+                lod_bias: 1.4,
+                anisotropy: 4,
+                ..high
+            },
+            Quality::High => high,
+            Quality::Ultra => Self {
+                shadow_resolution: 4096,
+                shadow_distance: 600.0,
+                mirror_resolution: 512,
+                lod_bias: 0.7,
+                texture_size: 2048,
+                anisotropy: 16,
+                ..high
+            },
+        }
+    }
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self::new(Quality::High)
+    }
+}
