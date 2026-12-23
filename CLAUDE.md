@@ -22,6 +22,9 @@ checked out in the root worktree (the first line of `git worktree list`).
 
   When the fast-forward fails, `main` moved: rebase, rerun the checks, and
   retry.  Never force, reset, or edit files in the root worktree.
+- Before each merge, read `git diff --stat main`: every file listed must be one
+  you meant to change.  Squash with `git rebase`, not `git reset --soft main`,
+  which undoes others' work when `main` has moved.
 - After the final merge, delete your worktree and branch as your last command:
 
   ```sh
