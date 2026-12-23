@@ -7,9 +7,10 @@ use rtd_passengers::{Doorway, Hold, Interior, SeatKind, SecurementArea, Standing
 
 use super::Detail;
 use super::byd::{FLOOR, HEAD, Plan, SILL};
+use super::common::cabin_lights;
 use crate::build::{Builder, rim};
 use crate::interior::*;
-use crate::model::{Beam, Level, VehicleModel};
+use crate::model::{Level, VehicleModel};
 use crate::palette::{self, Mat};
 use crate::parts::*;
 use crate::patch::Flat;
@@ -86,11 +87,7 @@ pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: 
             CEILING.lights(b);
         });
     }
-    let n = if detail == Detail::Player { 5 } else { 2 };
-    for i in 0..n {
-        let s = PARTITION + (BACK - PARTITION) * (i as f32 + 0.5) / n as f32;
-        m.beams.push(Beam::ceiling(lights, v3(-s, 0.0, 2.55)));
-    }
+    cabin_lights(m, lights, detail, [PARTITION, BACK], 2.55, 5);
 }
 
 fn at(s: f32, y: f32, z: f32) -> Vec3 {

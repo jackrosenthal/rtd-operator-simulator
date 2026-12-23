@@ -9,10 +9,11 @@ use rtd_core::vehicle::VehicleSpec;
 use rtd_passengers::{Doorway, Interior, SeatKind, SecurementArea};
 
 use super::Detail;
+use super::common::cabin_lights;
 use super::cutaway::{CAP, FLOOR, HALF, HEAD, Plan, SILL};
 use crate::build::{Builder, rim};
 use crate::interior::*;
-use crate::model::{Beam, Level, VehicleModel};
+use crate::model::{Level, VehicleModel};
 use crate::palette::{self, Mat};
 use crate::parts::*;
 use crate::patch::Flat;
@@ -92,11 +93,7 @@ pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: 
             }
         });
     }
-    let n = if detail == Detail::Player { 3 } else { 1 };
-    for i in 0..n {
-        let s = 2.6 + (BACK - 2.6) * (i as f32 + 0.5) / n as f32;
-        m.beams.push(Beam::ceiling(lights, v3(-s, 0.0, TOP - 0.08)));
-    }
+    cabin_lights(m, lights, detail, [2.6, BACK], TOP - 0.08, 3);
 }
 
 const LIGHTS: [f32; 5] = [2.35, 3.40, 4.45, 5.50, 6.55];

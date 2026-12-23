@@ -147,7 +147,10 @@ impl Placed {
         if let Some(l) = &uploaded.livery {
             for &node in &model.painted {
                 if let Some(i) = scene.node_instance(id, node) {
-                    scene.instance_mut(i).material = Some(l.paint);
+                    let i = scene.instance_mut(i);
+                    i.material = Some(l.paint);
+                    // Some vehicles are due for a wash.
+                    i.dirt = (who.number as f32 * 0.618).fract() * 0.25;
                 }
             }
             if l.scheme.has_marks() {

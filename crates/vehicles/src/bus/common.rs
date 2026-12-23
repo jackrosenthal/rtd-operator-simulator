@@ -684,6 +684,31 @@ pub fn recess(b: &mut Builder, p: &dyn Patch, r: &Region, depth: f32) {
     }
 }
 
+/// `n` lights along the ceiling at `z`, over the stretch `ends`, behind the
+/// front bumper, for the player's bus.  Traffic gets a third as many.
+pub fn cabin_lights(
+    m: &mut VehicleModel,
+    node: usize,
+    detail: Detail,
+    ends: [f32; 2],
+    z: f32,
+    n: usize,
+) {
+    let mut row = |n: usize, z: f32, beam: fn(usize, Vec3) -> Beam| {
+        for i in 0..n {
+            let t = (i as f32 + 0.5) / n as f32;
+            let s = ends[0] + (ends[1] - ends[0]) * t;
+            m.beams.push(beam(node, v3(-s, 0.0, z)));
+        }
+    };
+    if detail == Detail::Player {
+        row(n, z, Beam::ceiling);
+        row(n.div_ceil(2), z - 1.75, Beam::bounce);
+    } else {
+        row(n.div_ceil(3), z, Beam::ceiling);
+    }
+}
+
 /// Black trim inside the body, around the windshield and over its pillars.
 pub fn windshield_trim(b: &mut Builder, shell: &Shell, [lo, hi]: [Vec2; 2]) {
     b.set(Mat::Satin, 0x1c1d1f);

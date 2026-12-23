@@ -446,7 +446,7 @@ impl Skin {
                 w.trim(b, &p, thick);
             }
             // Trim strip on the joint.
-            if b.detail > 0.6 {
+            if b.detail > 0.6 && colors[0] != colors[1] {
                 b.set(Mat::Satin, 0xc9c9c5);
                 let strip = Region::rect(v2(s[0], split - 0.012), v2(s[1], split + 0.012));
                 b.sheet(

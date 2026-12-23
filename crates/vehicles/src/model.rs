@@ -174,9 +174,19 @@ impl Beam {
             position,
             direction: Some(Vec3::NEG_Z),
             color: kelvin(4600.0),
-            intensity: 75.0,
-            range: 5.0,
+            intensity: 90.0,
+            // Ends near the floor, since the light casts no shadows.
+            range: 3.3,
             cone: [1.0, 1.5],
+        }
+    }
+
+    /// Cabin light that floors and seats return to the ceiling.
+    pub fn bounce(node: usize, position: Vec3) -> Self {
+        Self {
+            direction: Some(Vec3::Z),
+            intensity: 14.0,
+            ..Self::ceiling(node, position)
         }
     }
 }

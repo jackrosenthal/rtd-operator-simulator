@@ -8,11 +8,11 @@ use rtd_passengers::{
 };
 
 use super::Detail;
-use super::common::windshield_trim;
+use super::common::{cabin_lights, windshield_trim};
 use super::gillig::{FLOOR, GLASS, Plan, VENT};
 use crate::build::Builder;
 use crate::interior::*;
-use crate::model::{Beam, Level, VehicleModel};
+use crate::model::{Level, VehicleModel};
 use crate::palette::{self, Mat};
 use crate::parts::*;
 use crate::region::Region;
@@ -140,11 +140,7 @@ pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: 
             ceiling.lights(b);
         });
     }
-    let n = if detail == Detail::Player { 6 } else { 2 };
-    for i in 0..n {
-        let s = 1.9 + (r.rear - 2.6) * (i as f32 + 0.5) / n as f32;
-        m.beams.push(Beam::ceiling(lamp, v3(-s, 0.0, 2.68)));
-    }
+    cabin_lights(m, lamp, detail, [1.9, r.rear - 0.7], 2.68, 6);
 }
 
 /// Walls, floor, ceiling, and ends.
@@ -157,7 +153,7 @@ fn shell(b: &mut Builder, p: &Plan, r: &Room, ceiling: &Ceiling) {
     p.skin.lining(
         b,
         0.055,
-        [0.37, r.rear],
+        [1.50, r.rear],
         FLOOR - 0.02,
         SPLIT,
         2.53,

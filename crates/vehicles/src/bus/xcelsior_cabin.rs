@@ -7,11 +7,11 @@ use rtd_passengers::{
 };
 
 use super::Detail;
-use super::common::{REAR, windshield_trim};
+use super::common::{REAR, cabin_lights, windshield_trim};
 use super::xcelsior::{FLOOR, GLASS, JOINT, Plan, VENT};
 use crate::build::{Builder, rim};
 use crate::interior::*;
-use crate::model::{Beam, Level, VehicleModel};
+use crate::model::{Level, VehicleModel};
 use crate::palette::{self, Mat};
 use crate::parts::*;
 use crate::patch::Flat;
@@ -131,12 +131,8 @@ pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: 
             });
         }
     }
-    let n = if detail == Detail::Player { 4 } else { 1 };
-    for (k, [a, c]) in [[1.8, 9.2], [10.6, 17.4]].into_iter().enumerate() {
-        for i in 0..n {
-            let s = a + (c - a) * (i as f32 + 0.5) / n as f32;
-            m.beams.push(Beam::ceiling(lamps[k], v3(-s, 0.0, 2.70)));
-        }
+    for (k, ends) in [[1.8, 9.2], [10.6, 17.4]].into_iter().enumerate() {
+        cabin_lights(m, lamps[k], detail, ends, 2.70, 4);
     }
 }
 

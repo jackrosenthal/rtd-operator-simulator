@@ -8,10 +8,11 @@ use rtd_passengers::{
 };
 
 use super::Detail;
+use super::common::cabin_lights;
 use super::mci::{FLOOR, HEAD, Plan, SILL};
 use crate::build::{Builder, rim};
 use crate::interior::*;
-use crate::model::{Beam, Level, VehicleModel};
+use crate::model::{Level, VehicleModel};
 use crate::palette::{self, IMAGE_FABRIC, Mat};
 use crate::parts::*;
 use crate::patch::Flat;
@@ -145,11 +146,7 @@ pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: 
             });
         }
     }
-    let n = if detail == Detail::Player { 6 } else { 2 };
-    for i in 0..n {
-        let s = 2.3 + (r.rear - 3.0) * (i as f32 + 0.5) / n as f32;
-        m.beams.push(Beam::ceiling(lamp, v3(-s, 0.0, 3.22)));
-    }
+    cabin_lights(m, lamp, detail, [2.3, r.rear - 0.7], 3.22, 6);
 }
 
 /// Rectangle on a plane of constant x, seen from the front (`toward` 1) or the

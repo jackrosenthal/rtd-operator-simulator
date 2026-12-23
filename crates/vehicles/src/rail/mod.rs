@@ -53,13 +53,11 @@ fn plain(b: &mut Builder) {
     }
 }
 
-/// Cabin light that floors and seats return to the ceiling.
 fn bounce(lamp: String, node: usize, position: Vec3) -> Beam {
     Beam {
         lamp,
-        direction: Some(Vec3::Z),
-        intensity: 14.0,
-        ..Beam::ceiling(node, position)
+        range: 5.0,
+        ..Beam::bounce(node, position)
     }
 }
 
