@@ -8,7 +8,7 @@ mod signs;
 mod transit;
 
 use std::collections::HashMap;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use glam::{DVec3, Quat, Vec2, Vec3};
 use rtd_core::world::{EdgeIx, PropKind, RoadClass};
@@ -81,14 +81,15 @@ pub struct CrossingGate {
 
 /// Shared meshes for one day of the year.
 pub struct Library {
-    pub palette: Palette,
+    pub palette: Arc<Palette>,
     pub trees: Trees,
     items: RwLock<HashMap<Item, MeshHandle>>,
 }
 
 impl Library {
     /// `day` of the year, 1 to 366.
-    pub fn new(palette: Palette, day: u32) -> Self {
+    pub fn new(palette: impl Into<Arc<Palette>>, day: u32) -> Self {
+        let palette = palette.into();
         Self {
             trees: Trees::new(palette.uploader(), day),
             palette,

@@ -1,0 +1,269 @@
+//! Where the player looks from.
+
+use glam::{DQuat, DVec2, DVec3, EulerRot, Quat, Vec3};
+use rtd_core::vehicle::VehicleSpec;
+use rtd_render::Camera;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, clap::ValueEnum)]
+pub enum Mode {
+    #[default]
+    Seat,
+    Follow,
+    Free,
+    Passenger,
+    Curb,
+    /// The operator on foot.
+    #[value(skip)]
+    Walk,
+}
+
+impl Mode {
+    pub const ALL: [(Mode, &str); 5] = [
+        (Mode::Seat, "Operator's seat"),
+        (Mode::Follow, "Follow"),
+        (Mode::Free, "Free"),
+        (Mode::Passenger, "Passenger's seat"),
+        (Mode::Curb, "Curbside"),
+    ];
+
+    pub fn next(self) -> Self {
+        let i = Self::ALL.iter().position(|m| m.0 == self).unwrap_or(0);
+        Self::ALL[(i + 1) % Self::ALL.len()].0
+    }
+}
+
+/// A look away from the road, which returns when released.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    LeftMirror,
+    RightMirror,
+    Interior,
+}
+
+#[derive(Clone, Debug)]
+pub struct Rig {
+    pub mode: Mode,
+    pub field_of_view: f32,
+    /// Head angles in the seat; positive to the left and up.
+    yaw: f32,
+    pitch: f32,
+    /// Orbit around the vehicle.
+    orbit: (f32, f32, f32),
+    pub free: (DVec3, f32, f32),
+    curb: Option<DVec3>,
+    pub look: Option<Look>,
+    turn: (f32, f32),
+    /// Filtered motion of the operator's head, in meters.
+    lean: Vec3,
+    heading: Option<f64>,
+    /// The operator's eye in a modeled cab.
+    pub eye: Option<Vec3>,
+}
+
+impl Default for Rig {
+    fn default() -> Self {
+        Self {
+            mode: Mode::Seat,
+            field_of_view: 58.0,
+            yaw: 0.0,
+            pitch: -0.06,
+            orbit: (0.0, 0.13, 15.0),
+            free: (DVec3::ZERO, 0.0, -0.2),
+            curb: None,
+            look: None,
+            turn: (0.0, 0.0),
+            lean: Vec3::ZERO,
+            heading: None,
+            eye: None,
+        }
+    }
+}
+
+/// The part of the vehicle which cameras need.
+#[derive(Clone, Copy)]
+pub struct Subject<'a> {
+    pub spec: &'a VehicleSpec,
+    /// Front of the first section, at the ground.
+    pub position: DVec3,
+    pub orientation: DQuat,
+    pub acceleration: Vec3,
+    pub speed: f32,
+}
+
+impl Subject<'_> {
+    fn heading(&self) -> f64 {
+        let f = self.orientation * DVec3::X;
+        f.y.atan2(f.x)
+    }
+
+    /// The operator's eye in body coordinates.
+    pub fn eye(&self) -> Vec3 {
+        let side = if self.spec.right_hand_drive {
+            -1.0
+        } else {
+            1.0
+        };
+        let rail = crate::sim::is_rail(self.spec.class);
+        let left = if rail { 0.0 } else { self.spec.width * 0.27 };
+        Vec3::new(-1.35, side * left, self.spec.floor_height + 1.55)
+    }
+}
+
+impl Rig {
+    pub fn select(&mut self, mode: Mode, subject: &Subject<'_>) {
+        self.mode = mode;
+        self.curb = None;
+        if mode == Mode::Free {
+            let c = self.camera(subject);
+            let f = c.forward();
+            self.free = (c.position, f.y.atan2(f.x), f.z.asin());
+        }
+    }
+
+    /// Mouse or stick movement in radians.
+    pub fn turn(&mut self, left: f32, up: f32) {
+        match self.mode {
+            Mode::Seat | Mode::Passenger => {
+                self.yaw = (self.yaw + left).clamp(-2.6, 2.6);
+                self.pitch = (self.pitch + up).clamp(-1.2, 1.0);
+            }
+            Mode::Follow => {
+                self.orbit.0 -= left;
+                self.orbit.1 = (self.orbit.1 - up).clamp(-0.05, 1.4);
+            }
+            Mode::Free | Mode::Walk => {
+                self.free.1 += left;
+                self.free.2 = (self.free.2 + up).clamp(-1.5, 1.5);
+            }
+            Mode::Curb => {}
+        }
+    }
+
+    pub fn zoom(&mut self, notches: f32) {
+        match self.mode {
+            Mode::Follow => self.orbit.2 = (self.orbit.2 * 0.9f32.powf(notches)).clamp(5.0, 120.0),
+            _ => self.field_of_view = (self.field_of_view - notches * 2.0).clamp(20.0, 90.0),
+        }
+    }
+
+    /// Moves the free camera; `wish` is forward, left, and up.
+    pub fn fly(&mut self, wish: Vec3, fast: bool, dt: f32) {
+        let (sin, cos) = self.free.1.sin_cos();
+        let forward = Vec3::new(cos, sin, self.free.2.sin());
+        let left = Vec3::new(-sin, cos, 0.0);
+        let speed = if fast { 60.0 } else { 12.0 };
+        let step = (forward * wish.x + left * wish.y + Vec3::Z * wish.z) * speed * dt;
+        self.free.0 += step.as_dvec3();
+    }
+
+    /// Follows the operator on foot, or returns to the seat.
+    pub fn follow_foot(&mut self, feet: Option<DVec3>, subject: &Subject<'_>) {
+        match feet {
+            Some(p) => {
+                if self.mode != Mode::Walk {
+                    self.mode = Mode::Walk;
+                    let heading = subject.heading() + std::f64::consts::PI;
+                    (self.free.1, self.free.2) = (heading as f32, -0.1);
+                }
+                self.free.0 = p + DVec3::Z * 1.68;
+            }
+            None if self.mode == Mode::Walk => {
+                self.mode = Mode::Seat;
+                self.center();
+            }
+            None => {}
+        }
+    }
+
+    pub fn center(&mut self) {
+        (self.yaw, self.pitch) = (0.0, -0.06);
+    }
+
+    pub fn update(&mut self, subject: &Subject<'_>, dt: f32) {
+        let ease = |rate: f32| 1.0 - (-rate * dt).exp();
+        let aim = match self.look {
+            Some(Look::LeftMirror) => (0.95, -0.12),
+            Some(Look::RightMirror) => (-0.85, -0.12),
+            Some(Look::Interior) => (-0.45, 0.28),
+            None => (0.0, 0.0),
+        };
+        self.turn.0 += (aim.0 - self.turn.0) * ease(11.0);
+        self.turn.1 += (aim.1 - self.turn.1) * ease(11.0);
+        // The body leans against the acceleration.
+        let lean = Vec3::new(-0.018, -0.022, 0.0) * subject.acceleration.with_z(0.0);
+        self.lean += (lean.clamp_length_max(0.12) - self.lean) * ease(5.0);
+        let now = subject.heading();
+        let before = *self.heading.get_or_insert(now);
+        let turned = crate::sim::course::angle_between(now, before);
+        self.heading = Some(before + turned * f64::from(ease(2.2)));
+        if self.mode == Mode::Curb {
+            let forward = DVec2::from_angle(now);
+            let far = self
+                .curb
+                .is_none_or(|c| (c - subject.position).truncate().length() > 70.0);
+            if far {
+                let ahead = f64::from(subject.speed).clamp(2.0, 14.0) * 3.0;
+                let spot = forward * ahead - forward.perp() * 5.5;
+                self.curb = Some(subject.position + spot.extend(1.7));
+            }
+        }
+    }
+
+    pub fn camera(&self, subject: &Subject<'_>) -> Camera {
+        let mut c = match self.mode {
+            Mode::Seat | Mode::Passenger => {
+                let (eye, facing) = if self.mode == Mode::Seat {
+                    (self.eye.unwrap_or_else(|| subject.eye()) + self.lean, 0.0)
+                } else {
+                    let x = -subject.spec.length.min(12.0) * 0.45;
+                    let y = subject.spec.width * 0.3;
+                    let z = subject.spec.floor_height + 1.2;
+                    (Vec3::new(x, y, z) + self.lean, 0.5)
+                };
+                let head = Quat::from_euler(
+                    EulerRot::ZYX,
+                    self.yaw + self.turn.0 + facing,
+                    -(self.pitch + self.turn.1),
+                    0.0,
+                );
+                Camera {
+                    position: subject.position + subject.orientation * eye.as_dvec3(),
+                    rotation: (subject.orientation * head.as_dquat()).as_quat(),
+                    near: 0.05,
+                    ..Camera::default()
+                }
+            }
+            Mode::Follow => {
+                let heading = self.heading.unwrap_or_else(|| subject.heading());
+                let around = heading + std::f64::consts::PI + f64::from(self.orbit.0);
+                let (lift, reach) = (f64::from(self.orbit.1), f64::from(self.orbit.2));
+                let length = f64::from(subject.spec.length.min(18.0));
+                let middle = subject.position - subject.orientation * DVec3::X * length * 0.45
+                    + DVec3::Z * 1.9;
+                let out =
+                    DVec2::from_angle(around).extend(0.0) * lift.cos() + DVec3::Z * lift.sin();
+                Camera::look_at(middle + out * (reach + length * 0.3), middle)
+            }
+            Mode::Free | Mode::Walk => {
+                let (p, yaw, pitch) = self.free;
+                Camera {
+                    position: p,
+                    rotation: Quat::from_euler(EulerRot::ZYX, yaw, -pitch, 0.0),
+                    near: 0.05,
+                    ..Camera::default()
+                }
+            }
+            Mode::Curb => {
+                let from = self
+                    .curb
+                    .unwrap_or(subject.position + DVec3::new(0.0, -6.0, 1.7));
+                let length = f64::from(subject.spec.length);
+                let middle =
+                    subject.position - subject.orientation * DVec3::X * length * 0.3 + DVec3::Z;
+                Camera::look_at(from, middle)
+            }
+        };
+        c.fov_y = self.field_of_view.to_radians();
+        c
+    }
+}

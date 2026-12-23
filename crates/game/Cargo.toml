@@ -8,15 +8,23 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+crossbeam-channel.workspace = true
 egui.workspace = true
 egui-wgpu.workspace = true
 egui-winit.workspace = true
-gilrs.workspace = true
+gilrs = { workspace = true, features = ["serde-serialize"] }
 glam.workspace = true
+image.workspace = true
+jiff = { workspace = true, features = ["serde"] }
+rand.workspace = true
+rand_pcg.workspace = true
+rayon.workspace = true
 rtd-audio.workspace = true
 rtd-cabui.workspace = true
 rtd-core.workspace = true
 rtd-ops.workspace = true
+rtd-passengers.workspace = true
+rtd-people.workspace = true
 rtd-physics.workspace = true
 rtd-procgen.workspace = true
 rtd-render.workspace = true
@@ -24,10 +32,13 @@ rtd-schedule.workspace = true
 rtd-traffic.workspace = true
 rtd-vehicles.workspace = true
 rtd-world.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 wgpu.workspace = true
-winit.workspace = true
+winit = { workspace = true, features = ["serde"] }
 
 [[bin]]
 name = "rtd-sim"

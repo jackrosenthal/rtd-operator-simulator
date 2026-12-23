@@ -1649,7 +1649,10 @@ to = "airport"
 source = "geometry"
 confidence = "assumed"
 limits = [
-  { mph = 10, mi = [0.00, 0.66], start = [39.753639, -105.000355], end = [39.759583, -104.990834] },
+  # The timetable's four minutes to 38th & Blake rule out 10 mph beyond the
+  # length of the B and G Lines' zone.
+  { mph = 10, mi = [0.00, 0.35], start = [39.753639, -105.000355], end = [39.757234, -104.995831] },
+  { mph = 30, mi = [0.35, 0.66], start = [39.757234, -104.995831], end = [39.759583, -104.990834] },
   { mph = 79, mi = [0.66, 1.26], start = [39.759583, -104.990834], end = [39.765463, -104.982626] },
   { mph = 65, mi = [1.26, 1.33], start = [39.765463, -104.982626], end = [39.766139, -104.981535] },
   { mph = 79, mi = [1.33, 1.68], start = [39.766139, -104.981535], end = [39.768958, -104.976111] },

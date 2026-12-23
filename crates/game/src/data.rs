@@ -1,0 +1,95 @@
+//! The data packs, and work done on other threads.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use anyhow::Result;
+use crossbeam_channel::{Receiver, TryRecvError, bounded};
+use rtd_core::pack;
+use rtd_core::ridership::Ridership;
+use rtd_schedule::Schedule;
+use rtd_world::{StreamConfig, World};
+
+/// A value which another thread computes.
+pub struct Pending<T>(Receiver<T>);
+
+impl<T: Send + 'static> Pending<T> {
+    pub fn spawn(work: impl FnOnce() -> T + Send + 'static) -> Self {
+        let (tx, rx) = bounded(1);
+        std::thread::spawn(move || {
+            let _ = tx.send(work());
+        });
+        Self(rx)
+    }
+
+    /// `Some(None)` when the thread panicked, or the value was already taken.
+    pub fn poll(&self) -> Option<Option<T>> {
+        match self.0.try_recv() {
+            Ok(v) => Some(Some(v)),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(None),
+        }
+    }
+}
+
+/// Everything which menus need.
+pub struct Catalog {
+    pub dir: PathBuf,
+    pub schedule: Arc<Schedule>,
+    pub ridership: Option<Arc<Ridership>>,
+}
+
+impl Catalog {
+    pub fn load(dir: &Path) -> Result<Self> {
+        let schedule = Schedule::load(dir)?;
+        let ridership = rtd_passengers::demand::load(dir, &schedule.net).map(Arc::new);
+        Ok(Self {
+            dir: dir.to_owned(),
+            schedule,
+            ridership,
+        })
+    }
+}
+
+/// The streets and tracks, or `None` when only the schedule was built: the
+/// game then runs on bare ground.
+pub fn load_world(dir: &Path) -> Option<World> {
+    match World::load(dir, StreamConfig::default()) {
+        Ok(w) => Some(w),
+        Err(e) => {
+            tracing::warn!("no streets or tracks: {e:#}");
+            None
+        }
+    }
+}
+
+/// Shown when the schedule cannot be read.
+#[derive(Clone, Debug)]
+pub struct Missing {
+    pub dir: PathBuf,
+    pub reason: String,
+    /// Whether the packs exist, and only need rebuilding.
+    pub outdated: bool,
+}
+
+impl Missing {
+    pub fn new(dir: &Path, error: &anyhow::Error) -> Self {
+        Self {
+            dir: dir.to_owned(),
+            reason: format!("{error:#}"),
+            outdated: dir.join("pack/network.bin").exists(),
+        }
+    }
+
+    pub fn command(&self) -> &'static str {
+        if self.outdated {
+            "cargo run --release -p rtd-data -- build"
+        } else {
+            "cargo run --release -p rtd-data -- all"
+        }
+    }
+}
+
+pub fn dir() -> PathBuf {
+    pack::data_dir()
+}

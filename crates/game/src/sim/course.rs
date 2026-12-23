@@ -1,0 +1,226 @@
+//! The line to drive on one leg of the work, with how fast the line allows.
+
+use glam::DVec3;
+use rtd_core::world::{Control, RoadClass, RoadEdge, RoadGraph};
+use rtd_world::{ControlPoint, RoadPath, Turn};
+
+/// Spacing of the speed profile, in meters.
+const STEP: f64 = 2.0;
+/// Comfortable sideways acceleration in m/s².
+const LATERAL: f64 = 1.1;
+/// Where no street gives a limit.
+const DEFAULT_LIMIT: f64 = 11.2;
+/// Creep of the tightest turn.
+const SLOWEST: f64 = 2.0;
+/// 5 mph, with a margin, in stations and around corners.
+const CRAWL: f32 = 2.05;
+/// A traffic signal this close to the rails controls the crossing.
+const SIGNALED: f64 = 45.0;
+
+/// Tracks across the street, all of which a driver crosses at once.
+#[derive(Clone, Copy, Debug)]
+pub struct RailCrossing {
+    pub node: u32,
+    /// The nearest track.
+    pub dist: f64,
+    /// The farthest track.
+    pub end: f64,
+    pub gated: bool,
+    /// A traffic signal governs, so buses need not stop.
+    pub exempt: bool,
+}
+
+pub struct Course {
+    pub path: RoadPath,
+    /// Highest speed every `STEP` meters, for curves and speed limits.
+    profile: Vec<f32>,
+    /// Posted limit every `STEP` meters.
+    limits: Vec<Option<f32>>,
+    pub crossings: Vec<RailCrossing>,
+    /// Elevation every `STEP` meters, without cliffs between mapped levels.
+    ride: Vec<f64>,
+}
+
+/// Steeper streets are errors in the map.
+const STEEPEST: f64 = 0.16;
+
+/// The path's elevation, with impossible grades spread out.
+fn ride(path: &RoadPath, n: usize) -> Vec<f64> {
+    let z: Vec<f64> = (0..n).map(|i| path.at(i as f64 * STEP).0.z).collect();
+    let rise = STEEPEST * STEP;
+    let limit = |pick: fn(f64, f64) -> f64, rise: f64| {
+        let mut out = z.clone();
+        for i in 1..n {
+            out[i] = pick(out[i], out[i - 1] + rise);
+        }
+        for i in (1..n).rev() {
+            out[i - 1] = pick(out[i - 1], out[i] + rise);
+        }
+        out
+    };
+    let (low, high) = (limit(f64::min, rise), limit(f64::max, -rise));
+    let mut out: Vec<f64> = low.iter().zip(&high).map(|(a, b)| (a + b) / 2.0).collect();
+    // Vertical curves instead of creases.
+    for _ in 0..4 {
+        for i in 1..n.saturating_sub(1) {
+            out[i] = (out[i - 1] + 2.0 * out[i] + out[i + 1]) / 4.0;
+        }
+    }
+    out
+}
+
+/// The loop of a bus station, as opposed to a street for buses.
+pub fn station(edge: &RoadEdge) -> bool {
+    edge.class == RoadClass::Busway && edge.name.is_none()
+}
+
+fn crossings(path: &RoadPath) -> Vec<RailCrossing> {
+    let mut out: Vec<RailCrossing> = Vec::new();
+    for c in &path.controls {
+        let Control::RailCrossing { gated } = c.control else {
+            continue;
+        };
+        match out.last_mut() {
+            Some(l) if c.dist - l.end < 30.0 => {
+                l.end = c.exit.max(c.dist);
+                l.gated |= gated;
+            }
+            _ => out.push(RailCrossing {
+                node: c.node.0,
+                dist: c.dist,
+                end: c.exit.max(c.dist),
+                gated,
+                exempt: false,
+            }),
+        }
+    }
+    for r in &mut out {
+        r.exempt = path.controls.iter().any(|c| {
+            matches!(c.control, Control::Signal)
+                && c.exit > r.dist - SIGNALED
+                && c.dist < r.end + SIGNALED
+        });
+    }
+    out
+}
+
+impl Course {
+    pub fn new(roads: Option<&RoadGraph>, path: RoadPath) -> Self {
+        let n = (path.length() / STEP) as usize + 2;
+        let mut limits = vec![None; n];
+        let mut crawl = vec![false; n];
+        if let Some(roads) = roads {
+            for leg in &path.legs {
+                let Some(e) = leg.edge else { continue };
+                let edge = &roads.edges[e as usize];
+                let from = (f64::from(leg.start) / STEP).floor() as usize;
+                let to = ((f64::from(leg.end) / STEP).ceil() as usize).min(n);
+                if station(edge) {
+                    crawl[from.min(to)..to].fill(true);
+                }
+                let limit = edge.speed_limit;
+                if limit <= 0.0 {
+                    continue;
+                }
+                limits[from.min(to)..to].fill(Some(limit));
+            }
+        }
+        for c in &path.controls {
+            if matches!(c.turn, Turn::Left | Turn::Right | Turn::UTurn) {
+                let from = ((c.dist - 2.0).max(0.0) / STEP) as usize;
+                let to = ((c.exit + 6.0) / STEP).ceil() as usize;
+                crawl[from.min(n)..to.min(n)].fill(true);
+            }
+        }
+        let profile = (0..n)
+            .map(|i| {
+                let s = i as f64 * STEP;
+                let curve = (LATERAL / curvature(&path, s).abs().max(1e-6)).sqrt();
+                let limit = limits[i].map_or(DEFAULT_LIMIT, f64::from);
+                let v = curve.min(limit).max(SLOWEST) as f32;
+                if crawl[i] { v.min(CRAWL) } else { v }
+            })
+            .collect();
+        Self {
+            crossings: crossings(&path),
+            ride: ride(&path, n),
+            path,
+            profile,
+            limits,
+        }
+    }
+
+    pub fn length(&self) -> f64 {
+        self.path.length()
+    }
+
+    pub fn at(&self, dist: f64) -> (DVec3, f64) {
+        self.path.at(dist)
+    }
+
+    /// Elevation of the driving line.
+    pub fn ride(&self, dist: f64) -> f64 {
+        let x = (dist / STEP).clamp(0.0, (self.ride.len() - 1) as f64);
+        let i = (x as usize).min(self.ride.len().saturating_sub(2));
+        let next = self.ride[(i + 1).min(self.ride.len() - 1)];
+        self.ride[i] + (next - self.ride[i]) * (x - i as f64)
+    }
+
+    pub fn limit(&self, dist: f64) -> Option<f32> {
+        *self.limits.get((dist.max(0.0) / STEP) as usize)?
+    }
+
+    /// Highest speed now which still allows slowing at `brake` for everything
+    /// within `ahead` meters.
+    pub fn speed_ahead(&self, dist: f64, ahead: f64, brake: f64) -> f64 {
+        let first = (dist.max(0.0) / STEP) as usize;
+        let last = ((dist.max(0.0) + ahead) / STEP) as usize;
+        self.profile
+            .iter()
+            .enumerate()
+            .skip(first)
+            .take(last.saturating_sub(first) + 1)
+            .map(|(i, &v)| {
+                let gap = (i as f64 * STEP - dist).max(0.0);
+                let v = f64::from(v);
+                (v * v + 2.0 * brake * gap).sqrt()
+            })
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    pub fn curvature(&self, dist: f64) -> f64 {
+        curvature(&self.path, dist)
+    }
+
+    /// The next tracks across the street, up to `behind` meters past them.
+    pub fn crossing_ahead(&self, dist: f64, behind: f64) -> Option<&RailCrossing> {
+        self.crossings.iter().find(|c| c.end + behind > dist)
+    }
+
+    /// Meters which the rear of a bus cuts to the inside of a bend.
+    pub fn cut(&self, dist: f64, base: f64) -> f64 {
+        (0.5 * base * base * self.curvature(dist).abs()).min(2.5)
+    }
+
+    /// Intersections within `range` which the driver must stop or look for.
+    pub fn controls_ahead(&self, dist: f64, range: f64) -> &[ControlPoint] {
+        self.path.controls_ahead(dist, range)
+    }
+}
+
+/// 1/m, positive to the left, averaged over a wheelbase.
+fn curvature(path: &RoadPath, dist: f64) -> f64 {
+    const HALF: f64 = 5.0;
+    let (a, b) = (path.at(dist - HALF).1, path.at(dist + HALF).1);
+    angle_between(b, a) / (2.0 * HALF)
+}
+
+/// `a - b`, from -π to π.
+pub fn angle_between(a: f64, b: f64) -> f64 {
+    (a - b + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
+}
+
+/// Whether a bus must come to a stop at a control, whatever the traffic.
+pub fn full_stop(control: Control) -> bool {
+    matches!(control, Control::AllWayStop | Control::MinorStop)
+}

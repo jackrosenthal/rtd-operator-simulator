@@ -1,0 +1,179 @@
+//! Keys, buttons, sticks, wheels, and pedals.
+
+mod binding;
+mod pedals;
+
+use rustc_hash::{FxHashMap, FxHashSet};
+use winit::keyboard::KeyCode;
+
+pub use binding::{Axis, Bindings, Button, Command, Source, Travel};
+pub use pedals::Pedals;
+
+use crate::config;
+
+/// A physical input which the settings screen waits for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Captured {
+    Button(Button),
+    Travel(Travel),
+}
+
+#[derive(Default)]
+pub struct Input {
+    pads: Option<gilrs::Gilrs>,
+    held: FxHashSet<Button>,
+    raw: FxHashMap<Source, f32>,
+    pressed: Vec<Button>,
+    /// Axis positions when the settings screen began to wait.
+    listening: Option<FxHashMap<Source, f32>>,
+    captured: Option<Captured>,
+}
+
+impl Input {
+    pub fn new() -> Self {
+        let pads = match gilrs::Gilrs::new() {
+            Ok(g) => Some(g),
+            Err(e) => {
+                tracing::warn!("no gamepads or steering wheels: {e}");
+                None
+            }
+        };
+        Self {
+            pads,
+            ..Self::default()
+        }
+    }
+
+    pub fn controllers(&self) -> Vec<String> {
+        self.pads
+            .iter()
+            .flat_map(|g| g.gamepads().map(|(_, p)| p.name().to_owned()))
+            .collect()
+    }
+
+    pub fn key(&mut self, code: KeyCode, down: bool) {
+        self.button(Button::Key(code), down);
+    }
+
+    fn button(&mut self, button: Button, down: bool) {
+        if !down {
+            self.held.remove(&button);
+        } else if self.held.insert(button) {
+            if self.listening.take().is_some() {
+                self.captured = Some(Captured::Button(button));
+            } else {
+                self.pressed.push(button);
+            }
+        }
+    }
+
+    /// Forgets held keys, e.g., when the window loses focus.
+    pub fn release_all(&mut self) {
+        self.held.clear();
+    }
+
+    /// Reads controllers.  Call once per frame.
+    pub fn poll(&mut self) {
+        let mut events = Vec::new();
+        if let Some(g) = &mut self.pads {
+            while let Some(e) = g.next_event() {
+                events.push(e.event);
+            }
+        }
+        for e in events {
+            use gilrs::EventType::*;
+            match e {
+                ButtonPressed(b, code) => {
+                    self.button(Button::from_pad(b, code.into_u32()), true);
+                }
+                ButtonReleased(b, code) => {
+                    self.button(Button::from_pad(b, code.into_u32()), false);
+                }
+                ButtonChanged(b, value, _) => {
+                    use gilrs::Button::{LeftTrigger2, RightTrigger2};
+                    if matches!(b, LeftTrigger2 | RightTrigger2) {
+                        self.moved(Source::Trigger(b), value);
+                    }
+                }
+                AxisChanged(a, value, code) => {
+                    self.moved(Source::from_pad(a, code.into_u32()), value);
+                }
+                Disconnected => {
+                    self.raw.clear();
+                    self.held.retain(|b| matches!(b, Button::Key(_)));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn moved(&mut self, source: Source, value: f32) {
+        self.raw.insert(source, value);
+        if let Some(before) = &mut self.listening {
+            let rest = *before.entry(source).or_insert(value);
+            if (value - rest).abs() > 0.5 {
+                // A pedal rests at one end; a stick or a wheel rests in the
+                // middle.
+                let full = if rest.abs() > 0.5 {
+                    -rest.signum()
+                } else {
+                    (value - rest).signum()
+                };
+                let rest = if rest.abs() > 0.5 { rest.signum() } else { 0.0 };
+                self.captured = Some(Captured::Travel(Travel::new(source, rest, full)));
+                self.listening = None;
+            }
+        }
+    }
+
+    /// Hands the next key, button, or moved axis to [`Input::take_captured`].
+    pub fn listen(&mut self) {
+        self.captured = None;
+        self.listening = Some(self.raw.clone());
+    }
+
+    pub fn stop_listening(&mut self) {
+        self.listening = None;
+    }
+
+    pub fn take_captured(&mut self) -> Option<Captured> {
+        self.captured.take()
+    }
+
+    /// Commands whose button went down since the last call.
+    pub fn take_pressed(&mut self, bindings: &Bindings) -> Vec<Command> {
+        let pressed = std::mem::take(&mut self.pressed);
+        bindings
+            .buttons
+            .iter()
+            .filter(|(_, list)| list.iter().any(|b| pressed.contains(b)))
+            .map(|(c, _)| *c)
+            .collect()
+    }
+
+    pub fn held(&self, bindings: &Bindings, command: Command) -> bool {
+        bindings
+            .buttons
+            .get(&command)
+            .is_some_and(|list| list.iter().any(|b| self.held.contains(b)))
+    }
+
+    /// The bound input with the greatest deflection, after the dead zone and
+    /// the response curve.
+    pub fn axis(&self, config: &config::Config, axis: Axis) -> f32 {
+        let s = &config.steering;
+        let list = config.bindings.axes.get(&axis);
+        list.into_iter()
+            .flatten()
+            .filter_map(|t| Some(t.value(*self.raw.get(&t.source)?)))
+            .map(|v| {
+                let v = if axis.signed() { v } else { v.max(0.0) };
+                let zone = if axis.signed() { s.deadzone } else { 0.02 };
+                let m = ((v.abs() - zone) / (1.0 - zone)).clamp(0.0, 1.0);
+                let curve = if axis == Axis::Steering { s.curve } else { 1.0 };
+                m.powf(curve).copysign(v)
+            })
+            .max_by(|a, b| a.abs().total_cmp(&b.abs()))
+            .unwrap_or(0.0)
+    }
+}

@@ -1,0 +1,845 @@
+//! What the player sees over the running game.
+
+use egui::{Align, Align2, Color32, Context, Id, Layout, RichText, Ui, vec2};
+use rtd_core::vehicle::{Blinker, Gear};
+use rtd_ops::dispatch::{Canned, Message, Topic};
+use rtd_ops::fares::FareState;
+use rtd_ops::input::{Action, Sign};
+use rtd_ops::output::{NoticeKind, Phase, Status};
+use rtd_passengers::{Listener, Manner, OperatorAction, Question, RiderId, Tone};
+
+use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
+use crate::config::Config;
+use crate::devices::{Devices, Screen};
+use crate::input::{Bindings, Command};
+use crate::sim::leg::LegKind;
+use crate::sim::{PLAYER, Sim};
+
+/// Panels over the picture which take the mouse.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Panel {
+    #[default]
+    None,
+    Terminal,
+    Riders,
+    Duties,
+}
+
+const CHAINS: &str = "Put the chains on";
+
+/// A passing message.
+pub struct Toast {
+    pub text: String,
+    pub color: Color32,
+    pub until: f64,
+}
+
+pub fn toast(kind: &NoticeKind, text: &str, now: f64) -> Option<Toast> {
+    let (color, seconds) = match kind {
+        NoticeKind::Violation(_) => (RED, 8.0),
+        NoticeKind::Warning { .. } | NoticeKind::LeftRoute | NoticeKind::Refused => (AMBER, 6.0),
+        NoticeKind::Commendation => (GREEN, 7.0),
+        NoticeKind::Received(_) => (Color32::from_rgb(0x8f, 0xc4, 0xff), 9.0),
+        NoticeKind::Arrived { .. } | NoticeKind::Departed { .. } | NoticeKind::Sent => return None,
+        _ => (TEXT, 6.0),
+    };
+    Some(Toast {
+        text: text.to_owned(),
+        color,
+        until: now + seconds,
+    })
+}
+
+fn area(ctx: &Context, name: &str, anchor: Align2, offset: egui::Vec2, add: impl FnOnce(&mut Ui)) {
+    egui::Area::new(Id::unique(name))
+        .anchor(anchor, offset)
+        .interactable(false)
+        .show(ctx, |ui| {
+            theme::glass().show(ui, add);
+        });
+}
+
+pub fn clock(t: f64) -> String {
+    let m = (t / 60.0).floor().rem_euclid(1440.0) as i32;
+    let half = if m < 720 { "am" } else { "pm" };
+    let s = t.rem_euclid(60.0) as i32;
+    format!("{}:{:02}:{s:02} {half}", (m / 60 + 11) % 12 + 1, m % 60)
+}
+
+fn deviation(seconds: f64) -> (String, Color32) {
+    let m = (seconds / 60.0).round();
+    match m {
+        _ if seconds < -60.0 => (format!("{:.0} min early", -m), RED),
+        _ if m <= 0.0 => ("On time".into(), GREEN),
+        _ if m <= 5.0 => (format!("{m:.0} min late"), GREEN),
+        _ => (format!("{m:.0} min late"), AMBER),
+    }
+}
+
+fn lamp(ui: &mut Ui, label: &str, on: bool, color: Color32) {
+    let text = RichText::new(label).font(theme::strong(12.5)).color(if on {
+        theme::INK
+    } else {
+        theme::LINE
+    });
+    egui::Frame::new()
+        .fill(if on { color } else { Color32::TRANSPARENT })
+        .corner_radius(3)
+        .inner_margin(egui::Margin::symmetric(6, 2))
+        .show(ui, |ui| ui.label(text));
+}
+
+pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status) {
+    let units = config.play.units;
+    area(ctx, "speed", Align2::LEFT_BOTTOM, vec2(16.0, -16.0), |ui| {
+        ui.horizontal(|ui| {
+            let speed = units.speed(sim.speed().abs());
+            let (number, unit) = speed.split_once(' ').unwrap_or((&speed, ""));
+            ui.label(
+                RichText::new(number)
+                    .font(theme::condensed(46.0))
+                    .color(Color32::WHITE),
+            );
+            ui.vertical(|ui| {
+                ui.add_space(6.0);
+                ui.label(theme::muted(unit).size(14.0));
+                if let Some(l) = sim.leg.line.limit(sim.dist) {
+                    let over = sim.speed() > f64::from(l) + 1.3;
+                    let text = format!("Limit {}", units.speed(f64::from(l)));
+                    let color = if over { RED } else { MUTED };
+                    ui.label(RichText::new(text).size(14.0).color(color));
+                }
+            });
+        });
+        let c = &sim.controls;
+        let state = sim.player.lead();
+        let blink = (sim.time * 1.5).fract() < 0.5;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            let hazard = c.blinker == Blinker::Hazard;
+            lamp(
+                ui,
+                "◀",
+                blink && (hazard || c.blinker == Blinker::Left),
+                GREEN,
+            );
+            let gear = match c.gear {
+                Gear::Reverse => "R",
+                Gear::Neutral => "N",
+                Gear::Drive => "D",
+            };
+            lamp(ui, gear, true, TEXT);
+            lamp(ui, "PARK", c.parking_brake, RED);
+            lamp(ui, "DOORS", state.doors.iter().any(|&d| d > 0.02), AMBER);
+            if !sim.rail() {
+                lamp(ui, "INTERLOCK", state.interlock, AMBER);
+                lamp(ui, "KNEEL", state.kneel > 0.05, AMBER);
+                lamp(ui, "RAMP", state.ramp > 0.02, AMBER);
+            }
+            lamp(
+                ui,
+                "▶",
+                blink && (hazard || c.blinker == Blinker::Right),
+                GREEN,
+            );
+        });
+        let bar = |ui: &mut Ui, value: f32, color: Color32| {
+            let (rect, _) = ui.allocate_exact_size(vec2(210.0, 4.0), egui::Sense::hover());
+            ui.painter().rect_filled(rect, 1.0, theme::RAISED);
+            let mut lit = rect;
+            lit.set_width(rect.width() * value.clamp(0.0, 1.0));
+            ui.painter().rect_filled(lit, 1.0, color);
+        };
+        if sim.rail() {
+            bar(ui, c.master.max(0.0), GREEN);
+            bar(ui, (-c.master).max(0.0), RED);
+        } else {
+            bar(ui, c.throttle, GREEN);
+            bar(ui, c.brake, RED);
+        }
+    });
+
+    area(ctx, "clock", Align2::RIGHT_TOP, vec2(-16.0, 16.0), |ui| {
+        ui.with_layout(Layout::top_down(Align::RIGHT), |ui| {
+            ui.label(
+                RichText::new(clock(sim.time))
+                    .font(theme::condensed(26.0))
+                    .color(Color32::WHITE),
+            );
+            let degrees = units.temperature(sim.weather.temperature(sim.time));
+            let sky = sim.weather.describe(sim.time);
+            ui.label(theme::muted(format!("{degrees}, {}", sky.to_lowercase())).size(13.0));
+            if let Some(t) = &status.trip
+                && !sim.free()
+                && matches!(status.phase, Phase::InService { .. })
+            {
+                let (text, color) = deviation(t.deviation);
+                ui.label(RichText::new(text).font(theme::strong(16.0)).color(color));
+            }
+        });
+    });
+
+    let Some(t) = status.trip.as_ref().filter(|_| !sim.free()) else {
+        return;
+    };
+    let Some(next) = t.next.first() else { return };
+    area(ctx, "next", Align2::CENTER_TOP, vec2(0.0, 16.0), |ui| {
+        ui.horizontal(|ui| {
+            if let Some(r) = sim
+                .schedule
+                .net
+                .routes
+                .iter()
+                .find(|r| r.short_name == t.route)
+            {
+                theme::route_badge(ui, r, 34.0);
+            }
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(
+                    RichText::new(&next.name)
+                        .font(theme::condensed(24.0))
+                        .color(Color32::WHITE),
+                );
+                let mut line = match sim.leg.kind {
+                    LegKind::Trip(_) => units.distance(next.distance),
+                    _ => format!(
+                        "{} to the first stop",
+                        units.distance(sim.leg.line.length() - sim.dist)
+                    ),
+                };
+                if next.timepoint {
+                    line = format!("{line}   timepoint {}", clock(next.scheduled));
+                }
+                ui.horizontal(|ui| {
+                    ui.label(theme::muted(line).size(14.0));
+                    if t.stop_requested {
+                        ui.label(
+                            RichText::new("STOP REQUESTED")
+                                .font(theme::strong(14.0))
+                                .color(RED),
+                        );
+                    }
+                });
+            });
+        });
+    });
+}
+
+fn key(b: &Bindings, c: Command) -> String {
+    b.hint(c).unwrap_or_else(|| c.label().to_owned())
+}
+
+/// The one thing to do next.
+pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
+    if sim.free() {
+        return (sim.speed().abs() < 0.2).then(|| go(sim, b)).flatten();
+    }
+    let state = sim.player.lead();
+    let c = &sim.controls;
+    let open = state.doors.iter().any(|&d| d > 0.02);
+    let k = |c| key(b, c);
+    let duty = status.duties.iter().find(|d| !d.done);
+    let boarding = sim.riders.unsettled(PLAYER) > 0;
+    Some(match status.phase {
+        Phase::Report | Phase::PreTrip | Phase::TakeOver | Phase::PostTrip | Phase::HandOver => {
+            let d = duty?;
+            format!(
+                "{}.  Press {} for your duties, or {} to skip ahead.",
+                d.text,
+                k(Command::Duties),
+                k(Command::Skip)
+            )
+        }
+        Phase::Layover { trip }
+            if matches!(sim.leg.kind, LegKind::Trip(_)) && sim.speed().abs() < 0.2 =>
+        {
+            let start = f64::from(sim.ops.trip_plan(trip).start().0);
+            let left = start - sim.time;
+            if left > 150.0 {
+                format!(
+                    "Layover until {}.  Press {} to skip ahead.",
+                    clock(start),
+                    k(Command::Skip)
+                )
+            } else if left > 8.0 && !open {
+                format!(
+                    "Open the doors with {}, and let people board.",
+                    k(Command::FrontDoor)
+                )
+            } else if left > 8.0 {
+                format!("Leave at {}.", clock(start))
+            } else if open && !boarding {
+                format!(
+                    "Time to go.  Close the doors with {}.",
+                    k(Command::FrontDoor)
+                )
+            } else {
+                go(sim, b)?
+            }
+        }
+        _ => {
+            let stopped = sim.speed().abs() < 0.2;
+            let near = status
+                .trip
+                .as_ref()
+                .and_then(|t| t.next.first())
+                .is_some_and(|n| n.distance.abs() < 12.0);
+            if open && !boarding && stopped {
+                format!("Close the doors with {}.", k(Command::FrontDoor))
+            } else if open {
+                return None;
+            } else if stopped && near && c.brake > 0.05 && !state.interlock {
+                format!("Open the doors with {}.", k(Command::FrontDoor))
+            } else if stopped {
+                go(sim, b)?
+            } else {
+                return None;
+            }
+        }
+    })
+}
+
+/// What keeps the vehicle from moving.
+fn go(sim: &Sim, b: &Bindings) -> Option<String> {
+    let c = &sim.controls;
+    let k = |c| key(b, c);
+    if !sim.engine_on {
+        return Some(format!("Start the engine with {}.", k(Command::Engine)));
+    }
+    if sim.player.lead().interlock {
+        return Some(format!(
+            "Press the brake, {}, to release the interlock.",
+            k(Command::Brake)
+        ));
+    }
+    if c.gear != Gear::Drive {
+        return Some(format!(
+            "Hold the brake, and select Drive with {}.",
+            k(Command::GearDrive)
+        ));
+    }
+    c.parking_brake.then(|| {
+        format!(
+            "Release the parking brake with {}.",
+            k(Command::ParkingBrake)
+        )
+    })
+}
+
+pub fn messages(ctx: &Context, toasts: &[Toast], hint: Option<&str>, now: f64) {
+    if let Some(h) = hint {
+        area(ctx, "hint", Align2::CENTER_BOTTOM, vec2(0.0, -16.0), |ui| {
+            ui.set_max_width(560.0);
+            ui.label(RichText::new(h).size(16.0));
+        });
+    }
+    let live: Vec<&Toast> = toasts.iter().filter(|t| t.until > now).collect();
+    if live.is_empty() {
+        return;
+    }
+    egui::Area::new(Id::unique("toasts"))
+        .anchor(Align2::RIGHT_TOP, vec2(-16.0, 96.0))
+        .interactable(false)
+        .show(ctx, |ui| {
+            ui.set_max_width(330.0);
+            for t in live.iter().rev().take(4).rev() {
+                theme::glass().show(ui, |ui| {
+                    ui.set_width(300.0);
+                    let fade = ((t.until - now) as f32).clamp(0.0, 1.0);
+                    let color = t.color.gamma_multiply(fade);
+                    ui.label(RichText::new(&t.text).size(15.0).color(color));
+                });
+                ui.add_space(4.0);
+            }
+        });
+}
+
+/// A step of the tutorial.
+pub fn lesson(
+    ctx: &Context,
+    (step, steps): (usize, usize),
+    text: &str,
+    keys: Vec<(String, &'static str)>,
+) {
+    area(ctx, "lesson", Align2::LEFT_TOP, vec2(16.0, 16.0), |ui| {
+        ui.set_width(330.0);
+        ui.label(theme::muted(format!("Step {step} of {steps}")).size(13.0));
+        ui.label(RichText::new(text).size(16.0));
+        for (key, label) in keys {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(key).font(theme::strong(15.0)).color(AMBER));
+                ui.label(theme::muted(label));
+            });
+        }
+    });
+}
+
+/// Names a switch under the pointer.
+pub fn switch(ctx: &Context, b: &Bindings, command: Option<Command>, name: &str, at: egui::Pos2) {
+    let painter = ctx.layer_painter(egui::LayerId::background());
+    painter.circle_stroke(at, 13.0, (2.0, AMBER));
+    let text = match command.and_then(|c| b.hint(c)) {
+        Some(k) => format!("{name}  ({k})"),
+        None => name.to_owned(),
+    };
+    bubble(&painter, at - vec2(0.0, 12.0), &text, TEXT);
+}
+
+/// What the key does for the operator on foot, or how far the work is.
+pub fn prompt(ctx: &Context, b: &Bindings, text: &str, done: Option<f32>) {
+    area(
+        ctx,
+        "prompt",
+        Align2::CENTER_CENTER,
+        vec2(0.0, 90.0),
+        |ui| {
+            ui.horizontal(|ui| {
+                if done.is_none() {
+                    ui.label(
+                        RichText::new(key(b, Command::FrontDoor))
+                            .font(theme::strong(16.0))
+                            .color(AMBER),
+                    );
+                }
+                ui.label(RichText::new(text).font(theme::strong(16.0)));
+            });
+            if let Some(d) = done {
+                let (rect, _) = ui.allocate_exact_size(vec2(180.0, 5.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, 2.0, theme::RAISED);
+                let mut lit = rect;
+                lit.set_width(rect.width() * d);
+                ui.painter().rect_filled(lit, 2.0, AMBER);
+            }
+        },
+    );
+}
+
+/// Words spoken aloud, beside the speaker's place in the picture.
+pub fn speech(ctx: &Context, sim: &Sim, place: impl Fn(RiderId) -> Option<egui::Pos2>) {
+    let painter = ctx.layer_painter(egui::LayerId::background());
+    let screen = ctx.content_rect();
+    let mut lines = 0;
+    for s in sim.said.iter().rev() {
+        let age = sim.time - s.time;
+        let long = 2.5 + s.speech.text.len() as f64 * 0.05;
+        let heard = !matches!(s.speech.manner, Manner::Murmur);
+        if age > long || !heard || lines >= 4 {
+            continue;
+        }
+        let to_me = matches!(s.speech.to, Listener::Operator | Listener::Everyone);
+        let text = match &s.speech.gloss {
+            Some(g) => format!("{}\n({g})", s.speech.text),
+            None => s.speech.text.clone(),
+        };
+        let at = place(s.rider)
+            .filter(|p| screen.shrink(60.0).contains(*p))
+            .unwrap_or(egui::pos2(
+                screen.center().x,
+                screen.bottom() - 120.0 - 40.0 * lines as f32,
+            ));
+        lines += 1;
+        bubble(
+            &painter,
+            at,
+            &text,
+            if to_me { Color32::WHITE } else { MUTED },
+        );
+    }
+}
+
+pub fn thoughts(ctx: &Context, sim: &Sim, place: impl Fn(RiderId) -> Option<egui::Pos2>) {
+    let painter = ctx.layer_painter(egui::LayerId::background());
+    for r in sim.riders.riders() {
+        let (Some(t), Some(at)) = (r.mind.thoughts().next_back(), place(r.id)) else {
+            continue;
+        };
+        let text = format!("{}: {}", r.person.given_name, t.text);
+        bubble(&painter, at, &text, Color32::from_rgb(0xc9, 0xd8, 0xe8));
+    }
+}
+
+fn bubble(painter: &egui::Painter, at: egui::Pos2, text: &str, color: Color32) {
+    let galley = painter.layout(text.to_owned(), theme::body(15.0), color, 260.0);
+    let size = galley.size();
+    let min = at - vec2(size.x / 2.0, size.y + 12.0);
+    let rect = egui::Rect::from_min_size(min, size);
+    painter.rect_filled(
+        rect.expand2(vec2(9.0, 6.0)),
+        4.0,
+        Color32::from_rgba_unmultiplied(10, 14, 18, 190),
+    );
+    painter.galley(rect.min, galley, color);
+}
+
+fn side(ctx: &Context, name: &str, title: &str, open: &mut Panel, add: impl FnOnce(&mut Ui)) {
+    egui::Area::new(Id::unique(name))
+        .anchor(Align2::RIGHT_CENTER, vec2(-16.0, 20.0))
+        .show(ctx, |ui| {
+            theme::glass().show(ui, |ui| {
+                ui.set_width(360.0);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(title)
+                            .font(theme::condensed(26.0))
+                            .color(Color32::WHITE),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button("Close").clicked() {
+                            *open = Panel::None;
+                        }
+                    });
+                });
+                let tall = (ctx.content_rect().height() - 190.0).max(160.0);
+                egui::ScrollArea::vertical().max_height(tall).show(ui, add);
+            });
+        });
+}
+
+/// The operator terminal, and below, the switches of the destination sign.
+pub fn terminal(
+    ctx: &Context,
+    sim: &mut Sim,
+    status: &Status,
+    devices: &mut Devices,
+    open: &mut Panel,
+) {
+    let mut act = None;
+    let room = ctx.content_rect().size() - vec2(60.0, 190.0);
+    let wide = room.x.min(room.y * 4.0 / 3.0).clamp(280.0, 560.0);
+    egui::Area::new(Id::unique("terminal"))
+        .anchor(Align2::RIGHT_BOTTOM, vec2(-16.0, -16.0))
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(Color32::from_rgb(24, 26, 28))
+                .stroke(egui::Stroke::new(1.5, Color32::from_rgb(58, 62, 66)))
+                .corner_radius(12.0)
+                .inner_margin(egui::Margin::same(16))
+                .show(ui, |ui| {
+                    ui.set_width(wide);
+                    screen(ui, devices, Screen::Terminal, wide);
+                    ui.add_space(8.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(theme::muted("Sign"));
+                        if let Some(t) = &status.trip
+                            && ui.button("Next trip").clicked()
+                        {
+                            act = Some(Action::SetSign(Sign::Trip {
+                                route: t.route.clone(),
+                                headsign: t.headsign.clone(),
+                            }));
+                        }
+                        for (label, sign) in [
+                            ("Garage", Sign::Garage),
+                            ("Bus full", Sign::BusFull),
+                            ("Drop off only", Sign::DropOffOnly),
+                        ] {
+                            if ui.button(label).clicked() {
+                                act = Some(Action::SetSign(sign));
+                            }
+                        }
+                        if !sim.rail() && !status.farebox_on && ui.button("Set farebox").clicked() {
+                            act = Some(Action::ProgramFarebox);
+                        }
+                        if ui.button("Close").clicked() {
+                            *open = Panel::None;
+                        }
+                    });
+                });
+        });
+    if let Some(a) = act {
+        sim.act(a);
+    }
+}
+
+/// A device's screen, which passes touches and typed digits on.
+fn screen(ui: &mut Ui, devices: &mut Devices, which: Screen, wide: f32) {
+    let Some(picture) = devices.picture(which) else {
+        return;
+    };
+    let (w, h) = (picture.image.width(), picture.image.height());
+    let id = Id::unique(("screen", which));
+    let held: Option<(u64, egui::TextureHandle)> = ui.data(|d| d.get_temp(id));
+    let texture = match held {
+        Some((v, t)) if v == picture.version => t,
+        held => {
+            let image = egui::ColorImage::from_rgba_premultiplied(
+                [w as usize, h as usize],
+                picture.image.data(),
+            );
+            let options = egui::TextureOptions::LINEAR;
+            let texture = match held {
+                Some((_, mut t)) => {
+                    t.set(image, options);
+                    t
+                }
+                None => ui.ctx().load_texture("screen", image, options),
+            };
+            ui.data_mut(|d| d.insert_temp(id, (picture.version, texture.clone())));
+            texture
+        }
+    };
+    let size = vec2(wide, wide * h as f32 / w as f32);
+    let image = egui::Image::new((texture.id(), size)).sense(egui::Sense::drag());
+    let response = ui.add(image);
+    if response.drag_started()
+        && let Some(p) = response.interact_pointer_pos()
+    {
+        let at = (p - response.rect.min) / size;
+        devices.touch(which, at.x * w as f32, at.y * h as f32);
+    }
+    if response.drag_stopped() {
+        devices.release(which);
+    }
+}
+
+/// Quick answers to the people in reach.
+pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
+    let mut say = None;
+    let mut act = None;
+    let name = |sim: &Sim, r: RiderId| {
+        sim.riders
+            .rider(r)
+            .map_or("Rider".to_owned(), |r| describe(&r.person))
+    };
+    side(ctx, "riders", "Riders", open, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for (label, action) in [
+                ("Greet", OperatorAction::Greet { tone: Tone::Warm }),
+                ("“Hold on, please”", OperatorAction::HoldOn),
+                (
+                    "“Please move back”",
+                    OperatorAction::AskToMove {
+                        rider: None,
+                        tone: Tone::Neutral,
+                    },
+                ),
+                ("Apologize", OperatorAction::Apologize),
+            ] {
+                if ui.button(label).clicked() {
+                    say = Some(action);
+                }
+            }
+        });
+        for f in &status.fares {
+            ui.separator();
+            let rider = RiderId(f.rider);
+            ui.label(RichText::new(name(sim, rider)).font(theme::strong(15.0)));
+            ui.label(theme::muted(match f.state {
+                FareState::Paid | FareState::Exempt => "Fare settled",
+                _ => "Fare not paid",
+            }));
+            if let Some(s) = &f.script {
+                ui.label(format!("“{s}”"));
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("State the fare").clicked() {
+                    act = Some(Action::StateFare(f.rider));
+                    say = Some(OperatorAction::InsistOnFare {
+                        rider,
+                        tone: Tone::Neutral,
+                    });
+                }
+                if ui.button("Let it go").clicked() {
+                    act = Some(Action::Send(Message::Canned(Canned::FareUnpaid)));
+                    say = Some(OperatorAction::WaiveFare {
+                        rider,
+                        tone: Tone::Warm,
+                    });
+                }
+            });
+        }
+        let asked: Vec<_> = sim
+            .said
+            .iter()
+            .filter(|s| s.speech.question.is_some())
+            .cloned()
+            .collect();
+        for s in asked.iter().rev() {
+            ui.separator();
+            ui.label(RichText::new(name(sim, s.rider)).font(theme::strong(15.0)));
+            ui.label(format!("“{}”", s.speech.text));
+            ui.horizontal_wrapped(|ui| {
+                for (label, tone) in [("Answer kindly", Tone::Warm), ("Answer", Tone::Neutral)] {
+                    if ui.button(label).clicked() {
+                        say = Some(OperatorAction::Answer {
+                            rider: s.rider,
+                            tone,
+                        });
+                    }
+                }
+                if ui.button("Refuse").clicked() {
+                    say = Some(OperatorAction::Refuse { rider: s.rider });
+                }
+                if s.speech.question == Some(Question::LetMeOffHere)
+                    && ui.button("Let them off here").clicked()
+                {
+                    act = Some(Action::ReleaseCustomer(s.rider.0));
+                }
+            });
+        }
+        let care: Vec<(RiderId, String, bool)> = sim
+            .riders
+            .aboard(PLAYER)
+            .filter(|r| r.person.wheeled() || r.person.condition.distress > 0.6)
+            .map(|r| (r.id, describe(&r.person), r.person.wheeled()))
+            .collect();
+        for (id, who, wheeled) in care {
+            ui.separator();
+            ui.label(RichText::new(who).font(theme::strong(15.0)));
+            ui.horizontal_wrapped(|ui| {
+                if wheeled && ui.button("Offer securement").clicked() {
+                    act = Some(Action::OfferSecurement(id.0));
+                    say = Some(OperatorAction::Secure { rider: id });
+                }
+                if ui.button("“Are you all right?”").clicked() {
+                    say = Some(OperatorAction::CheckOn { rider: id });
+                }
+                if ui.button("Calm them").clicked() {
+                    say = Some(OperatorAction::Deescalate { rider: id });
+                }
+                if ui.button("Call for help").clicked() {
+                    say = Some(OperatorAction::CallForHelp { rider: id });
+                    act = Some(Action::Send(Message::PriorityRequest(Topic::Medical)));
+                }
+            });
+        }
+    });
+    if let Some(a) = act {
+        sim.act(a);
+    }
+    if let Some(s) = say {
+        sim.talk(s);
+    }
+}
+
+/// What an operator would notice, without a name.
+fn describe(p: &rtd_passengers::Person) -> String {
+    use rtd_passengers::Headwear;
+    let age = match p.age {
+        0..13 => "Child",
+        13..20 => "Teenager",
+        20..40 => "Younger adult",
+        40..65 => "Middle-aged adult",
+        _ => "Older adult",
+    };
+    let hat = match p.look.headwear {
+        Headwear::Cap => " in a cap",
+        Headwear::Beanie => " in a beanie",
+        Headwear::SunHat => " in a sun hat",
+        Headwear::CowboyHat => " in a cowboy hat",
+        Headwear::HardHat => " in a hard hat",
+        Headwear::BikeHelmet => " in a bike helmet",
+        _ if p.look.glasses => " with glasses",
+        _ => "",
+    };
+    let aid = if p.wheeled() {
+        ", using a wheelchair"
+    } else {
+        ""
+    };
+    format!("{age}{hat}{aid}")
+}
+
+/// Duties of the phase, each with a button that does the work.
+pub fn duties(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
+    let mut act = Vec::new();
+    let mut skip = false;
+    let mut chains = false;
+    side(ctx, "duties", "Duties", open, |ui| {
+        if status.duties.is_empty() {
+            ui.label(theme::muted(
+                "Drive the route, and take care of the customers.",
+            ));
+        }
+        for d in &status.duties {
+            ui.horizontal(|ui| {
+                let (mark, color) = if d.done {
+                    ("✔", GREEN)
+                } else {
+                    ("•", AMBER)
+                };
+                ui.label(RichText::new(mark).color(color));
+                ui.label(&d.text);
+                if !d.done && d.text == CHAINS {
+                    if ui.button("Do").clicked() {
+                        chains = true;
+                    }
+                } else if !d.done
+                    && let Some(a) = crate::sim::duty::action(sim, &d.text)
+                {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button("Do").clicked() {
+                            act.push(a);
+                        }
+                    });
+                }
+            });
+        }
+        if status.phase == Phase::PreTrip && !sim.rail() {
+            inspection(ui, sim, &mut act);
+        }
+        ui.separator();
+        if theme::secondary(ui, "Skip this part") {
+            skip = true;
+        }
+    });
+    for a in act {
+        sim.act(a);
+    }
+    if chains {
+        sim.put_chains_on();
+    }
+    if skip {
+        sim.skip();
+    }
+}
+
+fn inspection(ui: &mut Ui, sim: &Sim, act: &mut Vec<Action>) {
+    use rtd_ops::pretrip::ItemState;
+    let list = &sim.ops.inspection;
+    for section in &list.list.section {
+        let done = section
+            .item
+            .iter()
+            .filter(|i| list.is_checked(&i.id))
+            .count();
+        let title = format!("{}  {done}/{}", section.title, section.item.len());
+        egui::CollapsingHeader::new(title)
+            .id_salt(&section.id)
+            .show(ui, |ui| {
+                if ui.button("Check everything here").clicked() {
+                    let open = section.item.iter().filter(|i| !list.is_checked(&i.id));
+                    act.extend(open.map(|i| Action::Inspect(i.id.clone())));
+                }
+                for i in &section.item {
+                    ui.horizontal(|ui| match list.state(&i.id) {
+                        ItemState::Unchecked => {
+                            if ui.button("Check").clicked() {
+                                act.push(Action::Inspect(i.id.clone()));
+                            }
+                            let label = ui.label(&i.title);
+                            if let Some(c) = &i.check {
+                                label.on_hover_text(c);
+                            }
+                        }
+                        ItemState::Defective => {
+                            ui.label(RichText::new(&i.title).color(RED));
+                            if ui.button("Write up").clicked() {
+                                act.push(Action::ReportDefect(i.id.clone()));
+                            }
+                            if ui.button("Get it fixed").clicked() {
+                                act.push(Action::ResolveDefect(i.id.clone()));
+                            }
+                        }
+                        ItemState::Good => {
+                            ui.label(RichText::new(&i.title).color(GREEN));
+                        }
+                        ItemState::Reported | ItemState::Resolved => {
+                            ui.label(RichText::new(&i.title).color(AMBER));
+                        }
+                    });
+                }
+            });
+    }
+}

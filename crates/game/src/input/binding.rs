@@ -1,0 +1,526 @@
+//! Names for every control and every physical input, and the default pairing.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::str::FromStr;
+
+use anyhow::{Context, bail};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+use winit::keyboard::KeyCode;
+
+macro_rules! commands {
+    ($($group:literal { $($name:ident $label:literal,)* })*) => {
+        /// Something a button or a key does.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+        #[serde(rename_all = "kebab-case")]
+        pub enum Command { $($($name,)*)* }
+
+        impl Command {
+            /// For the settings screen, by group.
+            pub const GROUPS: &[(&str, &[Command])] =
+                &[$(($group, &[$(Command::$name),*])),*];
+
+            pub fn label(self) -> &'static str {
+                match self { $($(Command::$name => $label,)*)* }
+            }
+        }
+    };
+}
+
+commands! {
+    "Driving" {
+        SteerLeft "Steer left",
+        SteerRight "Steer right",
+        Accelerate "Accelerator, or more power",
+        Brake "Brake, or less power",
+        ParkingBrake "Parking brake",
+        EmergencyBrake "Emergency brake",
+        GearDrive "Drive",
+        GearNeutral "Neutral",
+        GearReverse "Reverse",
+        Engine "Start or stop the engine",
+        MouseSteer "Steer with the mouse",
+        Coast "Master controller to coast",
+    }
+    "Doors and access" {
+        FrontDoor "Front door, or all doors",
+        RearDoor "Rear door",
+        Kneel "Kneel",
+        Ramp "Ramp or lift",
+    }
+    "Lights and signals" {
+        SignalLeft "Left turn signal",
+        SignalRight "Right turn signal",
+        Hazards "Hazard lights",
+        Headlights "Headlights",
+        HighBeams "High beams",
+        InteriorLights "Interior lights",
+        Wipers "Windshield wipers",
+        Horn "Horn",
+        Bell "Bell",
+    }
+    "Riders and radio" {
+        Riders "Talk to riders",
+        Greet "Greet",
+        Announce "Announce the stop",
+        Terminal "Use the operator terminal",
+        Duties "Duties",
+        Walk "Leave the seat, or sit down",
+        Skip "Skip this part",
+    }
+    "Looking around" {
+        GlanceLeft "Check the left mirror",
+        GlanceRight "Check the right mirror",
+        GlanceInterior "Check the interior mirror",
+        Camera "Next camera",
+        CameraSeat "Operator's seat",
+        CameraFollow "Follow camera",
+        CameraFree "Free camera",
+        CameraPassenger "Passenger's seat",
+        CameraCurb "Curbside camera",
+        MoveUp "Free camera up",
+        MoveDown "Free camera down",
+    }
+    "Game" {
+        Pause "Pause",
+        Hud "Show or hide the display",
+        Overlay "Frame time and memory",
+        Autopilot "Let the computer drive",
+        Screenshot "Save a screenshot",
+    }
+}
+
+/// A control with a position instead of two states.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Axis {
+    Steering,
+    Accelerator,
+    BrakePedal,
+    /// Rail master controller.
+    Master,
+    LookX,
+    LookY,
+}
+
+impl Axis {
+    pub const ALL: [Axis; 6] = [
+        Axis::Steering,
+        Axis::Accelerator,
+        Axis::BrakePedal,
+        Axis::Master,
+        Axis::LookX,
+        Axis::LookY,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Axis::Steering => "Steering",
+            Axis::Accelerator => "Accelerator pedal",
+            Axis::BrakePedal => "Brake pedal",
+            Axis::Master => "Master controller",
+            Axis::LookX => "Look left and right",
+            Axis::LookY => "Look up and down",
+        }
+    }
+
+    /// Runs from -1 to 1, instead of 0 to 1.
+    pub fn signed(self) -> bool {
+        !matches!(self, Axis::Accelerator | Axis::BrakePedal)
+    }
+}
+
+/// A key or a button.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Button {
+    Key(KeyCode),
+    /// `gilrs` button code, for pads and for wheels alike.
+    Pad(gilrs::Button),
+    /// A button which `gilrs` cannot name, by code.
+    Raw(u32),
+}
+
+/// One end of an analog input's travel is `rest`, and the other is `full`, in
+/// the device's units.  Pedals often rest at 1 or at -1, and a wheel at 0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Travel {
+    pub source: Source,
+    pub rest: f32,
+    pub full: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Source {
+    Pad(gilrs::Axis),
+    /// A trigger, which `gilrs` reports as a button with a value.
+    Trigger(gilrs::Button),
+    Raw(u32),
+}
+
+impl Travel {
+    pub fn new(source: Source, rest: f32, full: f32) -> Self {
+        Self { source, rest, full }
+    }
+
+    /// 0 at rest, and 1 at full travel; -1 on the far side of the rest.
+    pub fn value(&self, raw: f32) -> f32 {
+        let span = self.full - self.rest;
+        if span.abs() < 1e-3 {
+            0.0
+        } else {
+            ((raw - self.rest) / span).clamp(-1.0, 1.0)
+        }
+    }
+}
+
+const PAD_BUTTONS: &[(&str, &str, gilrs::Button)] = {
+    use gilrs::Button::*;
+    &[
+        ("south", "A", South),
+        ("east", "B", East),
+        ("west", "X", West),
+        ("north", "Y", North),
+        ("lb", "Left bumper", LeftTrigger),
+        ("rb", "Right bumper", RightTrigger),
+        ("lt", "Left trigger", LeftTrigger2),
+        ("rt", "Right trigger", RightTrigger2),
+        ("select", "Select", Select),
+        ("start", "Start", Start),
+        ("mode", "Guide", Mode),
+        ("ls", "Left stick press", LeftThumb),
+        ("rs", "Right stick press", RightThumb),
+        ("up", "D-pad up", DPadUp),
+        ("down", "D-pad down", DPadDown),
+        ("left", "D-pad left", DPadLeft),
+        ("right", "D-pad right", DPadRight),
+    ]
+};
+
+const PAD_AXES: &[(&str, &str, gilrs::Axis)] = {
+    use gilrs::Axis::*;
+    &[
+        ("left-x", "Left stick X", LeftStickX),
+        ("left-y", "Left stick Y", LeftStickY),
+        ("left-z", "Left Z", LeftZ),
+        ("right-x", "Right stick X", RightStickX),
+        ("right-y", "Right stick Y", RightStickY),
+        ("right-z", "Right Z", RightZ),
+        ("dpad-x", "D-pad X", DPadX),
+        ("dpad-y", "D-pad Y", DPadY),
+    ]
+};
+
+impl Button {
+    pub fn from_pad(button: gilrs::Button, code: u32) -> Self {
+        if PAD_BUTTONS.iter().any(|b| b.2 == button) {
+            Self::Pad(button)
+        } else {
+            Self::Raw(code)
+        }
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Self::Key(k) => key_label(k),
+            Self::Pad(b) => PAD_BUTTONS
+                .iter()
+                .find(|x| x.2 == b)
+                .map_or_else(|| format!("{b:?}"), |x| x.1.into()),
+            Self::Raw(code) => format!("Button {code:X}"),
+        }
+    }
+}
+
+impl Source {
+    pub fn from_pad(axis: gilrs::Axis, code: u32) -> Self {
+        if PAD_AXES.iter().any(|a| a.2 == axis) {
+            Self::Pad(axis)
+        } else {
+            Self::Raw(code)
+        }
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Self::Pad(a) => PAD_AXES
+                .iter()
+                .find(|x| x.2 == a)
+                .map_or_else(|| format!("{a:?}"), |x| x.1.into()),
+            Self::Trigger(b) => Button::Pad(b).label(),
+            Self::Raw(code) => format!("Axis {code:X}"),
+        }
+    }
+}
+
+fn key_label(k: KeyCode) -> String {
+    let name = format!("{k:?}");
+    let short = match k {
+        KeyCode::ArrowLeft => "←",
+        KeyCode::ArrowRight => "→",
+        KeyCode::ArrowUp => "↑",
+        KeyCode::ArrowDown => "↓",
+        KeyCode::ControlLeft => "Left Ctrl",
+        KeyCode::ControlRight => "Right Ctrl",
+        KeyCode::ShiftLeft => "Left Shift",
+        KeyCode::ShiftRight => "Right Shift",
+        KeyCode::AltLeft => "Left Alt",
+        KeyCode::Escape => "Esc",
+        KeyCode::Comma => ",",
+        KeyCode::Period => ".",
+        KeyCode::Slash => "/",
+        KeyCode::Semicolon => ";",
+        KeyCode::Quote => "'",
+        KeyCode::BracketLeft => "[",
+        KeyCode::BracketRight => "]",
+        KeyCode::Backslash => "\\",
+        KeyCode::Minus => "-",
+        KeyCode::Equal => "=",
+        KeyCode::Backquote => "`",
+        _ => name
+            .strip_prefix("Key")
+            .or_else(|| name.strip_prefix("Digit"))
+            .unwrap_or(&name),
+    };
+    short.to_owned()
+}
+
+impl fmt::Display for Button {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Key(k) => write!(f, "key:{k:?}"),
+            Self::Pad(b) => {
+                let name = PAD_BUTTONS.iter().find(|x| x.2 == *b).map_or("?", |x| x.0);
+                write!(f, "pad:{name}")
+            }
+            Self::Raw(code) => write!(f, "raw:{code}"),
+        }
+    }
+}
+
+impl FromStr for Button {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> anyhow::Result<Self> {
+        let (kind, name) = s.split_once(':').context("a button needs a kind")?;
+        Ok(match kind {
+            "key" => Self::Key(
+                KeyCode::deserialize(
+                    serde::de::value::StrDeserializer::<serde::de::value::Error>::new(name),
+                )
+                .with_context(|| format!("no key {name}"))?,
+            ),
+            "pad" => Self::Pad(
+                PAD_BUTTONS
+                    .iter()
+                    .find(|x| x.0 == name)
+                    .with_context(|| format!("no pad button {name}"))?
+                    .2,
+            ),
+            "raw" => Self::Raw(name.parse()?),
+            _ => bail!("unknown button kind {kind}"),
+        })
+    }
+}
+
+impl fmt::Display for Travel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.source {
+            Source::Pad(a) => {
+                let name = PAD_AXES.iter().find(|x| x.2 == a).map_or("?", |x| x.0);
+                write!(f, "axis:{name}")?;
+            }
+            Source::Trigger(b) => write!(f, "trigger:{}", {
+                PAD_BUTTONS.iter().find(|x| x.2 == b).map_or("?", |x| x.0)
+            })?,
+            Source::Raw(code) => write!(f, "raw:{code}")?,
+        }
+        write!(f, ":{}:{}", self.rest, self.full)
+    }
+}
+
+impl FromStr for Travel {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> anyhow::Result<Self> {
+        let parts: Vec<&str> = s.split(':').collect();
+        let [kind, name, rest, full] = parts[..] else {
+            bail!("an axis reads kind:name:rest:full");
+        };
+        let source = match kind {
+            "axis" => Source::Pad(
+                PAD_AXES
+                    .iter()
+                    .find(|x| x.0 == name)
+                    .with_context(|| format!("no pad axis {name}"))?
+                    .2,
+            ),
+            "trigger" => match format!("pad:{name}").parse()? {
+                Button::Pad(b) => Source::Trigger(b),
+                _ => unreachable!("the pad kind yields pad buttons"),
+            },
+            "raw" => Source::Raw(name.parse()?),
+            _ => bail!("unknown axis kind {kind}"),
+        };
+        Ok(Self::new(source, rest.parse()?, full.parse()?))
+    }
+}
+
+macro_rules! serde_as_string {
+    ($($t:ty),*) => {$(
+        impl Serialize for $t {
+            fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+                s.collect_str(self)
+            }
+        }
+        impl<'de> Deserialize<'de> for $t {
+            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                String::deserialize(d)?.parse().map_err(D::Error::custom)
+            }
+        }
+    )*};
+}
+serde_as_string!(Button, Travel);
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Bindings {
+    pub buttons: BTreeMap<Command, Vec<Button>>,
+    pub axes: BTreeMap<Axis, Vec<Travel>>,
+}
+
+impl Default for Bindings {
+    fn default() -> Self {
+        use Command::*;
+        use KeyCode as K;
+        use gilrs::Button as P;
+        let key = |c, k| (c, Button::Key(k));
+        let pad = |c, b| (c, Button::Pad(b));
+        let mut buttons: BTreeMap<Command, Vec<Button>> = BTreeMap::new();
+        for (command, button) in [
+            key(SteerLeft, K::KeyA),
+            key(SteerLeft, K::ArrowLeft),
+            key(SteerRight, K::KeyD),
+            key(SteerRight, K::ArrowRight),
+            key(Accelerate, K::KeyW),
+            key(Accelerate, K::ArrowUp),
+            key(Brake, K::KeyS),
+            key(Brake, K::ArrowDown),
+            key(ParkingBrake, K::Space),
+            key(EmergencyBrake, K::Backspace),
+            key(GearDrive, K::Digit3),
+            key(GearNeutral, K::Digit2),
+            key(GearReverse, K::Digit1),
+            key(MouseSteer, K::KeyM),
+            key(Engine, K::KeyV),
+            key(Walk, K::KeyU),
+            key(Coast, K::KeyX),
+            key(FrontDoor, K::KeyF),
+            key(RearDoor, K::KeyG),
+            key(Kneel, K::KeyK),
+            key(Ramp, K::KeyJ),
+            key(SignalLeft, K::KeyQ),
+            key(SignalRight, K::KeyE),
+            key(Hazards, K::KeyZ),
+            key(Headlights, K::KeyL),
+            key(HighBeams, K::KeyB),
+            key(InteriorLights, K::KeyI),
+            key(Wipers, K::KeyP),
+            key(Horn, K::KeyH),
+            key(Bell, K::KeyN),
+            key(Riders, K::KeyR),
+            key(Greet, K::KeyT),
+            key(Announce, K::KeyY),
+            key(Terminal, K::Tab),
+            key(Duties, K::KeyO),
+            key(Skip, K::Enter),
+            key(GlanceLeft, K::Comma),
+            key(GlanceRight, K::Period),
+            key(GlanceInterior, K::Slash),
+            key(Camera, K::KeyC),
+            key(CameraSeat, K::F1),
+            key(CameraFollow, K::F2),
+            key(CameraFree, K::F3),
+            key(CameraPassenger, K::F4),
+            key(CameraCurb, K::F5),
+            key(MoveUp, K::PageUp),
+            key(MoveDown, K::PageDown),
+            key(Pause, K::Escape),
+            key(Hud, K::F8),
+            key(Overlay, K::F9),
+            key(Autopilot, K::F10),
+            key(Screenshot, K::F12),
+            pad(FrontDoor, P::South),
+            pad(RearDoor, P::East),
+            pad(Riders, P::West),
+            pad(Horn, P::North),
+            pad(SignalLeft, P::LeftTrigger),
+            pad(SignalRight, P::RightTrigger),
+            pad(ParkingBrake, P::DPadDown),
+            pad(GearDrive, P::DPadUp),
+            pad(Kneel, P::DPadLeft),
+            pad(Ramp, P::DPadRight),
+            pad(GlanceInterior, P::LeftThumb),
+            pad(Camera, P::RightThumb),
+            pad(Terminal, P::Select),
+            pad(Pause, P::Start),
+        ] {
+            buttons.entry(command).or_default().push(button);
+        }
+        let stick = |a, full| Travel::new(Source::Pad(a), 0.0, full);
+        let trigger = |b| Travel::new(Source::Trigger(b), 0.0, 1.0);
+        let axes = [
+            (Axis::Steering, stick(gilrs::Axis::LeftStickX, 1.0)),
+            (Axis::Accelerator, trigger(P::RightTrigger2)),
+            (Axis::BrakePedal, trigger(P::LeftTrigger2)),
+            (Axis::LookX, stick(gilrs::Axis::RightStickX, 1.0)),
+            (Axis::LookY, stick(gilrs::Axis::RightStickY, 1.0)),
+        ]
+        .into_iter()
+        .map(|(a, t)| (a, vec![t]))
+        .collect();
+        Self { buttons, axes }
+    }
+}
+
+impl Bindings {
+    /// The first key bound to a command, for hints.
+    pub fn hint(&self, command: Command) -> Option<String> {
+        self.buttons
+            .get(&command)?
+            .first()
+            .copied()
+            .map(Button::label)
+    }
+
+    /// Gives a button to a command, and takes the button from every other
+    /// command.
+    pub fn bind(&mut self, command: Command, button: Button) {
+        for list in self.buttons.values_mut() {
+            list.retain(|b| *b != button);
+        }
+        self.buttons.entry(command).or_default().push(button);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_survive_a_round_trip_and_never_clash() {
+        let bindings = Bindings::default();
+        let text = toml::to_string(&bindings).unwrap();
+        assert_eq!(toml::from_str::<Bindings>(&text).unwrap(), bindings);
+        let mut seen = std::collections::HashSet::new();
+        for b in bindings.buttons.values().flatten() {
+            assert!(seen.insert(*b), "{b} has two commands");
+        }
+    }
+
+    #[test]
+    fn pedals_resting_at_full_scale_read_zero() {
+        let pedal: Travel = "raw:5:1:-1".parse().unwrap();
+        assert_eq!((pedal.value(1.0), pedal.value(-1.0)), (0.0, 1.0));
+        assert_eq!(pedal.value(0.0), 0.5);
+    }
+}

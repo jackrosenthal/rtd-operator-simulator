@@ -1,0 +1,127 @@
+//! Switches of the cab, from commands to positions.
+
+use rtd_core::vehicle::{Blinker, Controls, Gear, VehicleSpec, Wipers};
+
+use super::is_rail;
+use crate::input::Command;
+
+/// What a switch did, for the caller to sound or explain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Switched {
+    Yes,
+    /// The switch works only when stopped, or this vehicle lacks the switch.
+    No,
+    /// The command does not belong to a switch.
+    Unrelated,
+}
+
+/// Which doors a command moves.
+fn doors(spec: &VehicleSpec, front: bool) -> impl Iterator<Item = usize> + '_ {
+    let rail = is_rail(spec.class);
+    (0..spec.doors.len()).filter(move |&i| if rail { front } else { (i == 0) == front })
+}
+
+pub fn press(command: Command, c: &mut Controls, spec: &VehicleSpec, speed: f32) -> Switched {
+    let stopped = speed.abs() < 1.3;
+    match command {
+        Command::FrontDoor | Command::RearDoor => {
+            let list: Vec<usize> = doors(spec, command == Command::FrontDoor).collect();
+            let open = !list.iter().any(|&i| c.doors_open[i]);
+            if list.is_empty() || (open && !stopped) {
+                return Switched::No;
+            }
+            for i in list {
+                c.doors_open[i] = open;
+            }
+            if !open {
+                c.ramp = false;
+            }
+        }
+        Command::Kneel if !is_rail(spec.class) && (stopped || c.kneel) => c.kneel = !c.kneel,
+        Command::Ramp if stopped && spec.doors.iter().any(|d| d.mobility_aid.is_some()) => {
+            c.ramp = !c.ramp;
+            if c.ramp {
+                for (open, door) in c.doors_open.iter_mut().zip(&spec.doors) {
+                    *open |= door.mobility_aid.is_some();
+                }
+            }
+        }
+        Command::Kneel | Command::Ramp => return Switched::No,
+        Command::ParkingBrake => c.parking_brake = !c.parking_brake,
+        Command::GearDrive => c.gear = Gear::Drive,
+        Command::GearNeutral => c.gear = Gear::Neutral,
+        Command::GearReverse if speed.abs() < 0.5 => c.gear = Gear::Reverse,
+        Command::GearReverse => return Switched::No,
+        Command::SignalLeft => signal(c, Blinker::Left),
+        Command::SignalRight => signal(c, Blinker::Right),
+        Command::Hazards => signal(c, Blinker::Hazard),
+        Command::Headlights => c.headlights = !c.headlights,
+        Command::HighBeams => c.high_beams = !c.high_beams,
+        Command::InteriorLights => c.interior_lights = !c.interior_lights,
+        Command::Wipers => {
+            c.wipers = match c.wipers {
+                Wipers::Off => Wipers::Intermittent,
+                Wipers::Intermittent => Wipers::Low,
+                Wipers::Low => Wipers::High,
+                Wipers::High => Wipers::Off,
+            }
+        }
+        _ => return Switched::Unrelated,
+    }
+    Switched::Yes
+}
+
+/// What a control of a modeled cab does, by the control's name.
+pub fn command(control: &str) -> Option<Command> {
+    Some(match control {
+        "parking_brake" => Command::ParkingBrake,
+        "gear.r" => Command::GearReverse,
+        "gear.n" => Command::GearNeutral,
+        "gear.d" => Command::GearDrive,
+        "headlights" => Command::Headlights,
+        "high_beams" => Command::HighBeams,
+        "interior_lights" => Command::InteriorLights,
+        "wipers" => Command::Wipers,
+        "hazards" => Command::Hazards,
+        "turn.left" => Command::SignalLeft,
+        "turn.right" => Command::SignalRight,
+        "kneel" => Command::Kneel,
+        "ramp" => Command::Ramp,
+        "terminal" => Command::Terminal,
+        _ => return None,
+    })
+}
+
+/// Moves the door lever: closed, front, both, and closed again.
+pub fn door_lever(c: &mut Controls, speed: f32) -> Switched {
+    let (front, rest) = c.doors_open.split_at_mut(1);
+    match (front[0], rest.iter().any(|&d| d)) {
+        (false, false) if speed.abs() >= 1.3 => return Switched::No,
+        (false, false) => front[0] = true,
+        (true, false) if !rest.is_empty() => rest.fill(true),
+        _ => {
+            front[0] = false;
+            rest.fill(false);
+            c.ramp = false;
+        }
+    }
+    Switched::Yes
+}
+
+fn signal(c: &mut Controls, to: Blinker) {
+    c.blinker = if c.blinker == to { Blinker::Off } else { to };
+}
+
+/// A vehicle ready to drive, with the parking brake set.
+pub fn at_rest(spec: &VehicleSpec) -> Controls {
+    Controls {
+        parking_brake: true,
+        gear: Gear::Neutral,
+        doors_open: vec![false; spec.doors.len()],
+        luggage_doors_open: vec![false; spec.luggage_doors.len()],
+        headlights: true,
+        interior_lights: true,
+        deadman_held: true,
+        ..Controls::default()
+    }
+}

@@ -1,0 +1,168 @@
+//! Vehicles which somebody else drives.
+
+use std::sync::Arc;
+
+use rtd_core::vehicle::{Blinker, Controls, Gear, VehicleSpec, VehicleState};
+use rtd_render::{Instance, InstanceId, MeshHandle, Scene, Transform, Uploader};
+use rtd_traffic::{Turning, Vehicle};
+use rtd_vehicles::{Animator, Identity, Placed, Signals};
+
+use super::displays::Signs;
+use super::shop::Product;
+use crate::sim::street::rotation;
+
+/// Doors, wheels, and lamps of buses farther away stay as they are.
+const LIVELY: f64 = 220.0;
+const SIGNS: f64 = 160.0;
+
+pub enum Drawn {
+    Bus(Box<Bus>),
+    /// One instance per section.
+    Plain(Vec<InstanceId>),
+}
+
+pub struct Bus {
+    product: Arc<Product>,
+    placed: Placed,
+    animator: Animator,
+    signs: Signs,
+    state: VehicleState,
+    controls: Controls,
+    radius: f32,
+}
+
+impl Bus {
+    pub fn new(
+        product: Arc<Product>,
+        who: &Identity,
+        spec: &VehicleSpec,
+        up: &Uploader,
+        scene: &mut Scene,
+    ) -> Self {
+        let model = &product.model;
+        let home = Transform::default();
+        Self {
+            placed: Placed::new(model, &product.uploaded, up, scene, home, 0, who),
+            animator: Animator::new(model),
+            signs: Signs::new(),
+            state: VehicleState {
+                doors: vec![0.0; spec.doors.len()],
+                luggage_doors: vec![0.0; spec.luggage_doors.len()],
+                wheel_rotation: vec![0.0; spec.axles.len()],
+                suspension: vec![0.0; spec.axles.len()],
+                engine_rpm: 700.0,
+                air_pressure: [118.0, 108.0],
+                ..VehicleState::default()
+            },
+            controls: Controls {
+                doors_open: vec![false; spec.doors.len()],
+                gear: Gear::Drive,
+                ..Controls::default()
+            },
+            radius: spec.axles.first().map_or(0.48, |a| a.wheel_radius),
+            product,
+        }
+    }
+
+    fn update(
+        &mut self,
+        scene: &mut Scene,
+        v: &Vehicle,
+        sign: Option<(&str, &str)>,
+        up: &Uploader,
+        at: Moment,
+    ) {
+        let Moment { t, away, dt } = at;
+        let pose = v.sections[0].pose_at(t);
+        let transform = Transform::new(pose.position, rotation(&pose).as_quat());
+        if away > LIVELY {
+            scene.set_model_transform(self.placed.id, transform);
+            return;
+        }
+        let s = &mut self.state;
+        s.doors.fill(v.doors as f32);
+        let turned = v.odometer / f64::from(self.radius);
+        s.wheel_rotation
+            .fill(turned.rem_euclid(std::f64::consts::TAU) as f32);
+        s.speed = v.speed as f32;
+        if let [_, rear, ..] = &v.sections[..] {
+            let bend = rear.pose_at(t).heading - pose.heading;
+            s.articulation = bend.sin().atan2(bend.cos()) as f32;
+        }
+        let c = &mut self.controls;
+        c.headlights = v.lights.head;
+        c.interior_lights = v.lights.interior;
+        c.brake = if v.lights.brake { 0.3 } else { 0.0 };
+        c.blinker = blinker(v);
+        let model = &self.product.model;
+        let pose = self.animator.update(model, s, c, &Signals::default(), dt);
+        self.placed.update(scene, transform, &pose);
+        if away < SIGNS {
+            self.signs.update(sign, &self.placed, up, dt);
+        }
+    }
+}
+
+fn blinker(v: &Vehicle) -> Blinker {
+    match v.lights.turning {
+        _ if v.lights.hazard => Blinker::Hazard,
+        Turning::Left => Blinker::Left,
+        Turning::Right => Blinker::Right,
+        Turning::Straight => Blinker::Off,
+    }
+}
+
+/// When, and from where, a vehicle is seen.
+#[derive(Clone, Copy)]
+pub struct Moment {
+    /// Fraction of the way from the last step of traffic to the next.
+    pub t: f64,
+    /// Meters from the camera.
+    pub away: f64,
+    /// Seconds since the last frame.
+    pub dt: f32,
+}
+
+impl Drawn {
+    pub fn plain(meshes: &[MeshHandle], paint: Option<[f32; 3]>, scene: &mut Scene) -> Self {
+        let add = |&mesh: &MeshHandle| {
+            let mut i = Instance::new(mesh, Transform::default());
+            if let Some(c) = paint {
+                i.tint = c;
+            }
+            scene.add(i)
+        };
+        Self::Plain(meshes.iter().map(add).collect())
+    }
+
+    pub fn update(
+        &mut self,
+        scene: &mut Scene,
+        v: &Vehicle,
+        sign: Option<(&str, &str)>,
+        up: &Uploader,
+        at: Moment,
+    ) {
+        match self {
+            Self::Bus(b) => b.update(scene, v, sign, up, at),
+            Self::Plain(list) => {
+                for (&id, s) in list.iter().zip(&v.sections) {
+                    let pose = s.pose_at(at.t);
+                    let r = rotation(&pose).as_quat();
+                    scene.set_transform(id, Transform::new(pose.position, r));
+                }
+            }
+        }
+    }
+
+    pub fn remove(self, scene: &mut Scene, up: &Uploader) {
+        match self {
+            Self::Bus(b) => b.placed.remove(scene, up),
+            Self::Plain(list) => {
+                for id in list {
+                    scene.remove(id);
+                }
+            }
+        }
+    }
+}

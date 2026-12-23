@@ -611,6 +611,11 @@ impl Bus {
         self.engine_running = running;
     }
 
+    /// Road-wheel angle of `VehicleState::steer_angle` at full lock.
+    pub fn max_steer(&self) -> f64 {
+        self.max_steer
+    }
+
     pub fn section_count(&self) -> usize {
         self.sections.len()
     }

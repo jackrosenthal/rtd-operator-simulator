@@ -1,0 +1,308 @@
+//! The player's vehicle.
+
+use std::sync::Arc;
+
+use glam::{Affine3A, DVec3, Quat, Vec3};
+use rtd_core::vehicle::Blinker;
+use rtd_procgen::palette::Palette;
+use rtd_render::{
+    Camera, Instance, InstanceId, Light, LightId, MeshHandle, Scene, Transform, Uploader,
+};
+use rtd_vehicles::{Animator, Control, Identity, Placed, Pose, Signals};
+
+use super::bodies::{self, Body};
+use super::displays::Shown;
+use super::shop::Product;
+use crate::devices::{Devices, Screen};
+use crate::sim::{PLAYER, Player, Sim};
+
+/// A vehicle with a model, a working cab, and mirrors.
+pub struct Modeled {
+    pub product: Arc<Product>,
+    placed: Placed,
+    animator: Animator,
+    pub signals: Signals,
+    pose: Pose,
+    shown: Shown,
+}
+
+impl Modeled {
+    pub fn new(product: Arc<Product>, who: &Identity, up: &Uploader, scene: &mut Scene) -> Self {
+        let model = &product.model;
+        let placed = Placed::new(
+            model,
+            &product.uploaded,
+            up,
+            scene,
+            Transform::default(),
+            0,
+            who,
+        );
+        Self {
+            animator: Animator::new(model),
+            placed,
+            signals: Signals::default(),
+            pose: Pose::default(),
+            shown: Shown::default(),
+            product,
+        }
+    }
+
+    pub fn update(
+        &mut self,
+        scene: &mut Scene,
+        sim: &Sim,
+        devices: &Devices,
+        up: &Uploader,
+        f: f64,
+        dt: f32,
+    ) {
+        let model = &self.product.model;
+        self.signals.stop_requested = sim.riders.cabin(PLAYER).is_some_and(|c| c.stop_requested);
+        self.pose =
+            self.animator
+                .update(model, sim.player.lead(), &sim.controls, &self.signals, dt);
+        let (p, q) = sim.poses(f)[0];
+        self.placed
+            .update(scene, Transform::new(p, q.as_quat()), &self.pose);
+        scene.windshield = rtd_render::Windshield {
+            size: model.windshield,
+            wipers: self.pose.wipers,
+        };
+        self.shown.update(devices, &self.placed, up);
+    }
+
+    pub fn eye(&self) -> Vec3 {
+        self.product.model.eye
+    }
+
+    /// Draws the mirrors which the camera sees.
+    pub fn mirrors(&self, scene: &mut Scene, camera: &Camera) {
+        let mut views = self
+            .placed
+            .views(&self.product.model, scene, camera.position);
+        views.retain(|v| {
+            let node = self.product.model.mirrors[v.id.0 as usize].node;
+            let to = scene.node_world(self.placed.id, node).0 - camera.position;
+            to.as_vec3().angle_between(camera.forward()) < camera.fov_y * 0.95
+        });
+        scene.views = views;
+    }
+
+    /// The control on a ray in vehicle coordinates, and where the control is.
+    pub fn pick(&self, origin: Vec3, direction: Vec3) -> Option<(&Control, Vec3)> {
+        let model = &self.product.model;
+        let world = self.pose.world(model);
+        if world.is_empty() {
+            return None;
+        }
+        let (_, c) = rtd_vehicles::pick(model, &world, origin, direction)?;
+        Some((c, world[c.node].transform_point3(c.center)))
+    }
+
+    /// The display on a ray in vehicle coordinates, with the pixel.
+    pub fn display(&self, origin: Vec3, direction: Vec3) -> Option<(Screen, [f32; 2])> {
+        let model = &self.product.model;
+        let world = self.pose.world(model);
+        let hits = model.screens.iter().filter(|s| !s.led).filter_map(|s| {
+            let screen = Screen::named(&s.name)?;
+            let back = world.get(s.node)?.inverse();
+            let (o, d) = (
+                back.transform_point3(origin),
+                back.transform_vector3(direction),
+            );
+            let t = -o.x / d.x;
+            let at = o + d * t;
+            let (u, v) = (at.y / s.size.x + 0.5, 0.5 - at.z / s.size.y);
+            let [w, h] = s.pixels.map(|p| p as f32);
+            let inside = (0.0..1.0).contains(&u) && (0.0..1.0).contains(&v);
+            (t > 0.0 && d.x < 0.0 && inside).then_some((t, screen, [u * w, v * h]))
+        });
+        hits.min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, screen, at)| (screen, at))
+    }
+
+    pub fn remove(self, scene: &mut Scene, up: &Uploader) {
+        self.placed.remove(scene, up);
+        scene.views.clear();
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum LampKind {
+    Brake,
+    Left,
+    Right,
+}
+
+/// A box with a dash, for a vehicle without a model.
+pub struct Plain {
+    sections: Vec<InstanceId>,
+    wheels: Vec<InstanceId>,
+    cab: InstanceId,
+    steering: InstanceId,
+    seat: Affine3A,
+    headlights: Vec<LightId>,
+    /// Position behind the front, side, and height of each lamp.
+    lamps: Vec<(InstanceId, Vec3, LampKind)>,
+}
+
+impl Plain {
+    pub fn new(
+        sim: &Sim,
+        body: &Body,
+        palette: &Palette,
+        lamp: [MeshHandle; 2],
+        scene: &mut Scene,
+    ) -> Self {
+        let spec = &sim.spec;
+        let units = if sim.rail() {
+            sim.player.states().len()
+        } else {
+            1
+        };
+        let add = |scene: &mut Scene, mesh| scene.add(Instance::new(mesh, Transform::default()));
+        let mut parts = Vec::new();
+        for _ in 0..units {
+            parts.extend(body.sections.iter().map(|&m| add(scene, m)));
+        }
+        let wheels = (0..units * spec.axles.len() * 2)
+            .map(|_| add(scene, body.wheel))
+            .collect();
+        let eye = super::subject(sim, 1.0).eye();
+        let (cab, rim, seat) = bodies::cab(palette, spec, eye);
+        let half = spec.width / 2.0;
+        let mut lamps = Vec::new();
+        for side in [-1.0f32, 1.0] {
+            let y = side * (half - 0.2);
+            let turn = if side > 0.0 {
+                LampKind::Left
+            } else {
+                LampKind::Right
+            };
+            for (mesh, at, kind) in [
+                (0, Vec3::new(-spec.length - 0.02, y, 1.35), LampKind::Brake),
+                (1, Vec3::new(-spec.length - 0.02, y, 1.65), turn),
+                (1, Vec3::new(0.02, y, 1.0), turn),
+            ] {
+                lamps.push((add(scene, lamp[mesh]), at, kind));
+            }
+        }
+        let headlights = [-1.0, 1.0]
+            .map(|_| {
+                scene.add_light(Light {
+                    shadows: false,
+                    enabled: false,
+                    ..Light::spot(
+                        DVec3::ZERO,
+                        Vec3::X,
+                        [1.0, 0.96, 0.9],
+                        22_000.0,
+                        90.0,
+                        0.12,
+                        0.45,
+                    )
+                })
+            })
+            .to_vec();
+        Self {
+            sections: parts,
+            wheels,
+            cab: add(scene, cab),
+            steering: add(scene, rim),
+            seat,
+            headlights,
+            lamps,
+        }
+    }
+
+    pub fn remove(self, scene: &mut Scene) {
+        let lamps = self.lamps.iter().map(|l| l.0);
+        for id in self.sections.into_iter().chain(self.wheels).chain(lamps) {
+            scene.remove(id);
+        }
+        scene.remove(self.cab);
+        scene.remove(self.steering);
+        for l in self.headlights {
+            scene.remove_light(l);
+        }
+    }
+
+    pub fn update(&self, scene: &mut Scene, sim: &Sim, f: f64, inside: bool) {
+        let poses = sim.poses(f);
+        for (&id, &(p, q)) in self.sections.iter().zip(&poses) {
+            scene.set_transform(id, Transform::new(p, q.as_quat()));
+            scene.instance_mut(id).visible = !inside;
+        }
+        let states = sim.player.states();
+        let joint = bodies::sections(&sim.spec)[0].1;
+        for (i, &id) in self.wheels.iter().enumerate() {
+            let axles = sim.spec.axles.len();
+            let (unit, k) = (i / (axles * 2), i % (axles * 2));
+            let (axle, side) = (&sim.spec.axles[k / 2], if k % 2 == 0 { 1.0 } else { -1.0 });
+            let (section, x) = if !sim.rail() && axle.offset > joint {
+                (1, axle.offset - joint)
+            } else {
+                (unit, axle.offset)
+            };
+            let Some(&(p, q)) = poses.get(section) else {
+                continue;
+            };
+            let state = &states[unit.min(states.len() - 1)];
+            let at = DVec3::new(
+                -f64::from(x),
+                side * f64::from(axle.track) / 2.0,
+                f64::from(axle.wheel_radius),
+            );
+            let steer = if axle.steered { state.steer_angle } else { 0.0 };
+            let roll = state.wheel_rotation.get(k / 2).copied().unwrap_or(0.0);
+            let turn = Quat::from_rotation_z(steer) * Quat::from_rotation_y(roll);
+            scene.set_transform(id, Transform::new(p + q * at, q.as_quat() * turn));
+            scene.instance_mut(id).visible = !inside;
+        }
+        let (p, q) = poses[0];
+        scene.set_transform(self.cab, Transform::new(p, q.as_quat()));
+        scene.instance_mut(self.cab).visible = inside;
+        let wheel = match &sim.player {
+            Player::Bus(b) => b.telemetry().steering_wheel as f32,
+            Player::Train(_) => 0.0,
+        };
+        let (_, tilt, at) = self.seat.to_scale_rotation_translation();
+        let spin = q.as_quat() * tilt * Quat::from_rotation_x(wheel);
+        scene.set_transform(self.steering, Transform::new(p + q * at.as_dvec3(), spin));
+        scene.instance_mut(self.steering).visible = inside && !sim.rail();
+
+        let c = &sim.controls;
+        let blink = (sim.time * 1.5).fract() < 0.5;
+        let last = *poses.last().unwrap_or(&poses[0]);
+        let tail = sim.spec.length
+            - if poses.len() > 1 && !sim.rail() {
+                joint
+            } else {
+                0.0
+            };
+        for &(id, at, kind) in &self.lamps {
+            let rear = at.x < -1.0;
+            let (p, q) = if rear { last } else { poses[0] };
+            let at = if rear { at.with_x(-tail - 0.02) } else { at };
+            scene.set_transform(id, Transform::new(p + q * at.as_dvec3(), q.as_quat()));
+            let on = match kind {
+                LampKind::Brake => c.brake > 0.02 || c.master < -0.02,
+                LampKind::Left => blink && matches!(c.blinker, Blinker::Left | Blinker::Hazard),
+                LampKind::Right => blink && matches!(c.blinker, Blinker::Right | Blinker::Hazard),
+            };
+            scene.instance_mut(id).visible = on && (!inside || !rear);
+        }
+        for (&id, side) in self.headlights.iter().zip([-1.0, 1.0]) {
+            let light = scene.light_mut(id);
+            let y = side * f64::from(sim.spec.width) * 0.36;
+            light.position = p + q * DVec3::new(0.05, y, 0.75);
+            let dip = if c.high_beams { -0.01 } else { -0.045 };
+            let to = (q * DVec3::new(1.0, 0.0, dip)).normalize().as_vec3();
+            if let rtd_render::LightKind::Spot { direction, .. } = &mut light.kind {
+                *direction = to;
+            }
+            light.enabled = c.headlights;
+        }
+    }
+}

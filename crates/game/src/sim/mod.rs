@@ -1,0 +1,1606 @@
+//! One shift: the vehicle, the streets, the riders, the rules, and the rest
+//! of the fleet, advanced in fixed steps.
+
+pub mod autopilot;
+pub mod cab;
+pub mod course;
+pub mod duty;
+pub mod foot;
+pub mod leg;
+pub mod pilot;
+pub mod street;
+pub mod surface;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use anyhow::{Context, Result};
+use glam::{DQuat, DVec2, DVec3, Vec3};
+use jiff::civil::Weekday;
+use rtd_core::geo::TileId;
+use rtd_core::pack;
+use rtd_core::ridership::Ridership;
+use rtd_core::vehicle::{Controls, Gear, VehicleClass, VehicleSpec, VehicleState};
+use rtd_core::world::RoadClass;
+use rtd_ops::fares::FareEvent;
+use rtd_ops::incidents::Incident;
+use rtd_ops::input::{
+    Action, Cabin, Collision, Crossing, Event, Glance, Observation, PlatformSide, RailScene, Ride,
+    RiderEvent, RiderEventKind, RoadSurface, StopScene, Struck, Surroundings, Traction,
+};
+use rtd_ops::output::{Notice, NoticeKind, Phase};
+use rtd_ops::plan::{Planner, TripPlan};
+use rtd_ops::storm::RoadState;
+use rtd_ops::{Operations, Setup, StartAt};
+use rtd_passengers as people;
+use rtd_passengers::{EventKind, Interior, Motion, VehicleId, VehicleInput};
+use rtd_physics::collision::{Collider, Obstacles, Segment};
+use rtd_physics::{Bus, Comfort, DT, RoadCondition, Train};
+use rtd_schedule::curated::Side;
+use rtd_schedule::{Day, Schedule, VehicleIx};
+use rtd_world::surface::Ground;
+use rtd_world::{Focus, ObstacleKind, TileEvent, Turn, World};
+
+use crate::data::Catalog;
+use crate::job::{Begin, Job};
+use crate::sim::autopilot::Autopilot;
+use crate::sim::foot::{Foot, Porter, Tip};
+use crate::sim::leg::{Leg, LegKind, Line};
+use crate::sim::street::{Here, Street};
+use crate::sim::surface::{Floor, Lift, Rails};
+use crate::weather;
+
+/// Physics steps per tick of riders, operations, and other vehicles.
+const TICK: u64 = 12;
+pub const TICK_DT: f64 = DT * TICK as f64;
+/// The player's vehicle, as riders know it.
+pub const PLAYER: VehicleId = VehicleId(0);
+/// Tiles within this distance must load before the vehicle appears.
+const SOLID: f64 = 150.0;
+/// Reporting time before pull-out.
+const REPORT_EARLY: f64 = 17.0 * 60.0;
+/// Time at the first stop before departure, when the player skips ahead.
+const READY_EARLY: f64 = 120.0;
+
+pub fn is_rail(class: VehicleClass) -> bool {
+    matches!(class, VehicleClass::LightRail | VehicleClass::CommuterRail)
+}
+
+pub enum Player {
+    Bus(Box<Bus>),
+    Train(Box<Train>),
+}
+
+impl Player {
+    /// One state per bus or rail car, front first.
+    pub fn states(&self) -> &[VehicleState] {
+        match self {
+            Self::Bus(b) => std::slice::from_ref(b.state()),
+            Self::Train(t) => t.states(),
+        }
+    }
+
+    pub fn lead(&self) -> &VehicleState {
+        &self.states()[0]
+    }
+
+    pub fn speed(&self) -> f64 {
+        f64::from(self.lead().speed)
+    }
+
+    pub fn length(&self, spec: &VehicleSpec) -> f64 {
+        match self {
+            Self::Bus(_) => f64::from(spec.length),
+            Self::Train(t) => t.length(),
+        }
+    }
+
+    /// Rigid parts to draw: sections of a bus, or cars of a train.
+    pub fn poses(&self) -> Vec<(DVec3, DQuat)> {
+        match self {
+            Self::Bus(b) => (0..b.section_count()).map(|i| b.section_pose(i)).collect(),
+            Self::Train(t) => t
+                .states()
+                .iter()
+                .map(|s| (s.position, s.orientation))
+                .collect(),
+        }
+    }
+}
+
+/// Multipliers from the settings.
+#[derive(Clone, Copy, Debug)]
+pub struct Realism {
+    pub incidents: f32,
+    pub ridership: f32,
+    pub traffic: f32,
+}
+
+/// Words spoken near the operator.
+#[derive(Clone, Debug)]
+pub struct Said {
+    pub time: f64,
+    pub rider: people::RiderId,
+    pub speech: people::Speech,
+}
+
+/// A place to appear, once the ground has loaded.
+struct Arriving {
+    /// Position of the front along the leg.
+    dist: f64,
+    since: std::time::Instant,
+}
+
+pub struct Sim {
+    pub schedule: Arc<Schedule>,
+    pub ridership: Option<Arc<Ridership>>,
+    pub day: Arc<Day>,
+    dir: PathBuf,
+    pub job: Job,
+    pub vehicle: VehicleIx,
+    /// The first trip of the shift, in the vehicle's trips.
+    first_trip: usize,
+    pub spec: VehicleSpec,
+    pub weather: weather::Day,
+
+    pub time: f64,
+    steps: u64,
+    pub world: Option<World>,
+    pub player: Player,
+    /// Poses one step earlier.
+    before: Vec<(DVec3, DQuat)>,
+    pub controls: Controls,
+    pub engine_on: bool,
+    pub leg: Leg,
+    /// Front of the vehicle along the leg.
+    pub dist: f64,
+    /// Meters left of the leg.
+    pub aside: f64,
+    pub ops: Operations,
+    pub riders: people::World,
+    /// The trip whose riders exist.
+    riding: Option<usize>,
+    pub street: Option<Street>,
+    pub autopilot: Option<Box<Autopilot>>,
+    pub foot: Option<Foot>,
+    pub tips: Vec<Tip>,
+    /// Loads bags for a player who would rather not.
+    pub porter: Porter,
+    pub automatic_bags: bool,
+
+    collider: Collider,
+    obstacles: Obstacles,
+    last_hit: f64,
+    peak: Motion,
+    events: Vec<Event>,
+    around: Surroundings,
+    /// The vehicle in the way.
+    pub ahead: Option<street::Ahead>,
+    turning: Option<f64>,
+    lift: Lift,
+    /// The state requires chains on this road.
+    chain_law: bool,
+    pub chains: bool,
+    arriving: Option<Arriving>,
+
+    /// For the player, oldest first.  The screen takes the notices.
+    pub notices: Vec<Notice>,
+    pub said: Vec<Said>,
+    /// What riders did in the last tick.
+    pub heard: Vec<people::Event>,
+}
+
+impl Sim {
+    pub fn new(
+        catalog: &Catalog,
+        world: Option<World>,
+        job: Job,
+        realism: Realism,
+        autopilot: bool,
+    ) -> Result<Self> {
+        let schedule = catalog.schedule.clone();
+        let day = Arc::new(schedule.day(job.date));
+        let vehicle = day
+            .find(job.block, job.block_date)
+            .context("the block does not run on this date")?;
+        let piece = day
+            .pieces(vehicle)
+            .into_iter()
+            .find(|p| p.trips.contains(&job.trip))
+            .context("the block has no such trip")?;
+        let equipment = &day.vehicle(vehicle).equipment;
+        let spec = job
+            .spec
+            .or(equipment.spec)
+            .map(|s| schedule.curated.specs[s.0 as usize].clone())
+            .context("the vehicle type is unknown")?;
+
+        let mut assignment = Planner::new(&day)
+            .assignment(vehicle, &piece, "21070")
+            .context("the block has no work")?;
+        if job.spec.is_some() {
+            let car = &mut assignment.pieces[0].vehicle;
+            let (number, cars) = (std::mem::take(&mut car.number), car.cars);
+            *car = rtd_ops::plan::Vehicle::new(number, &spec);
+            car.cars = cars;
+        }
+        let cars = usize::from(assignment.pieces[0].vehicle.cars);
+        let report = f64::from(assignment.pieces[0].starts_at().0) - REPORT_EARLY;
+        let mut rates = rtd_ops::incidents::Rates::default();
+        for r in [
+            &mut rates.detour,
+            &mut rates.connection,
+            &mut rates.headway,
+            &mut rates.equipment,
+            &mut rates.no_relief,
+            &mut rates.defect,
+        ] {
+            *r *= f64::from(realism.incidents);
+        }
+        let weather = weather::Day::new(job.weather, job.date, job.seed);
+        let start = match job.begin {
+            Begin::Report => StartAt::Report,
+            Begin::FirstStop | Begin::Free => StartAt::Trip {
+                trip: job.trip - piece.trips.start,
+                stop: job.stop,
+            },
+        };
+        let ops = Operations::new(
+            Setup {
+                assignment,
+                date: job.date,
+                seed: job.seed,
+                rates,
+                storm: weather.storm(),
+            },
+            start,
+        )?;
+        let riders = people::World::new(
+            people::Settings {
+                seed: job.seed,
+                rates: people::Rates {
+                    demand: realism.ridership,
+                    incidents: realism.incidents,
+                    ..people::Rates::default()
+                },
+                automatic_operator: autopilot,
+            },
+            people::Characters::load()?,
+        );
+
+        let time = match job.begin {
+            Begin::Report => report,
+            Begin::FirstStop | Begin::Free => ops.time() - READY_EARLY,
+        };
+        let first_trip = piece.trips.start;
+        let trip = match ops.phase() {
+            Phase::Layover { trip } | Phase::InService { trip } => trip,
+            _ => 0,
+        };
+        let first = day.timeline(vehicle, first_trip + trip);
+        let pattern =
+            schedule.net.trips[day.vehicle(vehicle).trips[first_trip + trip].ix()].pattern;
+        let dist = f64::from(first.pattern.stops[job.stop.min(first.pattern.stops.len() - 1)].dist);
+        let line = leg::trip(&schedule, world.as_ref(), pattern);
+        let player = if is_rail(spec.class) {
+            Player::Train(Box::new(Train::new(&spec, cars.max(1), dist)))
+        } else {
+            Player::Bus(Box::new(Bus::new(&spec)))
+        };
+        let controls = cab::at_rest(&spec);
+        let density = f64::from(realism.traffic);
+        let street = world
+            .as_ref()
+            .map(|w| Street::new(w, day.clone(), job.seed, density));
+        let mut sim = Self {
+            ridership: catalog.ridership.clone(),
+            dir: catalog.dir.clone(),
+            schedule,
+            day,
+            job,
+            vehicle,
+            first_trip,
+            spec,
+            weather,
+            time,
+            steps: 0,
+            world,
+            player,
+            before: Vec::new(),
+            controls,
+            engine_on: true,
+            leg: Leg {
+                kind: LegKind::Trip(trip),
+                line,
+            },
+            dist,
+            aside: 0.0,
+            ops,
+            riders,
+            riding: None,
+            street,
+            autopilot: autopilot.then(Box::default),
+            foot: None,
+            tips: Vec::new(),
+            porter: Porter::default(),
+            automatic_bags: false,
+            collider: Collider::new(),
+            obstacles: Obstacles::default(),
+            last_hit: f64::NEG_INFINITY,
+            peak: Motion::default(),
+            events: Vec::new(),
+            around: Surroundings::default(),
+            ahead: None,
+            turning: None,
+            lift: Lift::default(),
+            chain_law: false,
+            chains: false,
+            arriving: None,
+            notices: Vec::new(),
+            said: Vec::new(),
+            heard: Vec::new(),
+        };
+        if sim.job.stop > 0 {
+            sim.appear(dist);
+        } else {
+            sim.relocate();
+        }
+        Ok(sim)
+    }
+
+    /// Gives the streets back, to play again without loading them.
+    pub fn into_world(self) -> Option<World> {
+        self.world
+    }
+
+    /// Nobody rides, and nobody keeps a record.
+    pub fn free(&self) -> bool {
+        self.job.begin == Begin::Free
+    }
+
+    pub fn rail(&self) -> bool {
+        is_rail(self.spec.class)
+    }
+
+    fn pattern_of(&self, trip: usize) -> rtd_core::network::PatternIx {
+        let ix = self.day.vehicle(self.vehicle).trips[self.first_trip + trip];
+        self.schedule.net.trips[ix.ix()].pattern
+    }
+
+    /// GTFS id.
+    pub fn trip_id(&self, trip: usize) -> String {
+        let ix = self.day.vehicle(self.vehicle).trips[self.first_trip + trip];
+        self.schedule.net.trips[ix.ix()].id.clone()
+    }
+
+    /// The trip under way or next, as the schedule has it.
+    pub fn trip(&self) -> Option<usize> {
+        match self.ops.phase() {
+            Phase::Layover { trip } | Phase::InService { trip } => Some(trip),
+            Phase::Report | Phase::PreTrip | Phase::PullOut | Phase::TakeOver => Some(0),
+            Phase::HandOver => Some(self.ops.trip_count() - 1),
+            _ => None,
+        }
+    }
+
+    pub fn trip_plan(&self) -> Option<&TripPlan> {
+        Some(self.ops.trip_plan(self.trip()?))
+    }
+
+    pub fn garage(&self) -> Option<DVec3> {
+        let g = self.day.vehicle(self.vehicle).garage?;
+        let p = self.schedule.curated.garages[g.0 as usize].pos;
+        let z = self
+            .world
+            .as_ref()
+            .and_then(|w| w.horizon_height(p.truncate()))
+            .unwrap_or(p.z);
+        Some(p.truncate().extend(z))
+    }
+
+    pub fn road(&self) -> RoadCondition {
+        self.weather.road(self.time)
+    }
+
+    // ---------------------------------------------------- Movement ----
+
+    fn first_stop(&self, trip: usize) -> f64 {
+        self.ops.trip_plan(trip).stops[0].dist
+    }
+
+    /// Selects the leg for the current phase, and whether the vehicle must
+    /// jump there because no road connects.
+    fn choose_leg(&self) -> LegKind {
+        let front = self.player.lead().position;
+        match self.ops.phase() {
+            Phase::Report | Phase::PreTrip | Phase::PullOut if !self.rail() => LegKind::PullOut,
+            Phase::Layover { trip } if !self.rail() => {
+                let near = |line: &Line| {
+                    let (p, h) = line.at(self.first_stop(trip));
+                    let ahead = self.player.lead().orientation * DVec3::X;
+                    let same_way = ahead.truncate().dot(DVec2::from_angle(h)) > 0.5;
+                    p.distance(front) < 30.0 && same_way
+                };
+                match self.leg.kind {
+                    LegKind::Trip(t) if t == trip => LegKind::Trip(trip),
+                    LegKind::Deadhead(t) if t == trip => {
+                        let left = self.leg.line.length() - self.dist;
+                        if left < 12.0 {
+                            LegKind::Trip(trip)
+                        } else {
+                            LegKind::Deadhead(trip)
+                        }
+                    }
+                    _ => {
+                        let pattern = self.pattern_of(trip);
+                        let line = leg::trip(&self.schedule, self.world.as_ref(), pattern);
+                        if near(&line) {
+                            LegKind::Trip(trip)
+                        } else {
+                            LegKind::Deadhead(trip)
+                        }
+                    }
+                }
+            }
+            Phase::Layover { trip } | Phase::InService { trip } => LegKind::Trip(trip),
+            Phase::TakeOver | Phase::Report | Phase::PreTrip | Phase::PullOut => LegKind::Trip(0),
+            Phase::PullIn | Phase::PostTrip if !self.rail() => LegKind::PullIn,
+            _ => self.leg.kind,
+        }
+    }
+
+    fn follow_phase(&mut self) {
+        // Riders who still get off keep the old trip alive.
+        let kind = self.choose_leg();
+        if kind == self.leg.kind {
+            return;
+        }
+        let emptying = matches!(self.leg.kind, LegKind::Trip(_))
+            && !matches!(self.ops.phase(), Phase::InService { .. })
+            && self.riding.is_some()
+            && self.riders.aboard(PLAYER).next().is_some();
+        if emptying {
+            return;
+        }
+        let front = self.player.lead().position;
+        let ahead = self.player.lead().orientation * DVec3::X;
+        let heading = Some(ahead.y.atan2(ahead.x));
+        let line = match kind {
+            LegKind::Trip(t) => Some(leg::trip(
+                &self.schedule,
+                self.world.as_ref(),
+                self.pattern_of(t),
+            )),
+            LegKind::PullOut | LegKind::Deadhead(_) => {
+                let t = if let LegKind::Deadhead(t) = kind {
+                    t
+                } else {
+                    0
+                };
+                let to = self.stop_position(t);
+                self.world
+                    .as_ref()
+                    .and_then(|w| leg::between(w, front, heading, to))
+            }
+            LegKind::PullIn => self.garage().and_then(|to| {
+                self.world
+                    .as_ref()
+                    .and_then(|w| leg::between(w, front, heading, to))
+            }),
+        };
+        self.end_riding();
+        match (line, kind) {
+            (Some(line), _) => {
+                self.leg = Leg { kind, line };
+                if self.rail() {
+                    // The next trip leaves from the other end of the train.
+                    if let LegKind::Trip(t) = kind {
+                        self.appear(self.first_stop(t));
+                    }
+                } else {
+                    let reach = 0.0..self.leg.line.length().min(400.0);
+                    self.project(reach);
+                }
+            }
+            (None, LegKind::Deadhead(_) | LegKind::PullOut) => {
+                let t = if let LegKind::Deadhead(t) = kind {
+                    t
+                } else {
+                    0
+                };
+                self.leg = Leg {
+                    kind: LegKind::Trip(t),
+                    line: leg::trip(&self.schedule, self.world.as_ref(), self.pattern_of(t)),
+                };
+                self.appear(self.first_stop(t));
+            }
+            // Without a route, the pull-in ends where the trip did.
+            (None, _) => self.leg.kind = kind,
+        }
+    }
+
+    fn stop_position(&self, trip: usize) -> DVec3 {
+        let net = &self.schedule.net;
+        let p = &net.patterns[self.pattern_of(trip).ix()];
+        let shape = &net.shapes[p.shape.ix()];
+        let s = p.stops[0].dist;
+        let i = shape
+            .dist
+            .partition_point(|&d| d < s)
+            .min(shape.path.len() - 1);
+        shape.path[i].map(f64::from).into()
+    }
+
+    /// Puts the vehicle where the current phase begins.
+    fn relocate(&mut self) {
+        let garage = self.garage();
+        match self.ops.phase() {
+            Phase::Report | Phase::PreTrip | Phase::PullOut if !self.rail() => {
+                let to = self.stop_position(0);
+                let line = garage
+                    .zip(self.world.as_ref())
+                    .and_then(|(g, w)| leg::between(w, g, None, to));
+                if let Some(line) = line {
+                    self.leg = Leg {
+                        kind: LegKind::PullOut,
+                        line,
+                    };
+                    self.appear(f64::from(self.spec.length) + 1.0);
+                    return;
+                }
+                self.appear(self.first_stop(0));
+            }
+            Phase::PostTrip => {
+                if self.leg.kind == LegKind::PullIn {
+                    self.appear(self.leg.line.length() - 2.0);
+                }
+            }
+            _ => {
+                let Some(trip) = self.trip() else { return };
+                if self.leg.kind != LegKind::Trip(trip) {
+                    self.leg = Leg {
+                        kind: LegKind::Trip(trip),
+                        line: leg::trip(&self.schedule, self.world.as_ref(), self.pattern_of(trip)),
+                    };
+                }
+                self.appear(self.first_stop(trip));
+            }
+        }
+    }
+
+    fn appear(&mut self, dist: f64) {
+        self.dist = dist;
+        self.arriving = Some(Arriving {
+            dist,
+            since: std::time::Instant::now(),
+        });
+        // Something to look at while the ground loads.
+        let (p, h) = self.berth();
+        self.set_down(p, h);
+    }
+
+    /// Where the vehicle appears: on the line, or beside the curb of a stop,
+    /// with the front closer than the rear.
+    fn berth(&self) -> (DVec3, f64) {
+        let (p, h) = self.leg.line.at(self.dist);
+        let at_stop = matches!(self.leg.kind, LegKind::Trip(t)
+            if self.ops.trip_plan(t).stops.iter().any(|s| (s.dist - self.dist).abs() < 5.0));
+        if self.rail() || !at_stop {
+            return (p, h);
+        }
+        let right = self.bay(self.dist);
+        let right = if right == 0.0 { 0.0 } else { right + 0.14 };
+        let out = DVec2::from_angle(h - std::f64::consts::FRAC_PI_2) * right;
+        (p + out.extend(0.0), h - 0.035)
+    }
+
+    fn feel_road(&mut self, z: f64) {
+        if let (Line::Road(c), Some(w)) = (&self.leg.line, &self.world) {
+            self.lift = Lift::new(w, c, self.dist, z, &self.lift);
+        }
+    }
+
+    fn set_down(&mut self, p: DVec3, heading: f64) {
+        self.lift = Lift::default();
+        self.feel_road(p.z);
+        let floor = floor(
+            self.world.as_ref(),
+            &self.leg.line,
+            self.dist,
+            self.weather.road(self.time),
+            &self.lift,
+        );
+        match (&mut self.player, &self.leg.line) {
+            (Player::Bus(b), _) => b.place(p, heading, 0.0, Gear::Neutral, &floor),
+            (Player::Train(t), Line::Rail(track)) => {
+                let rails = Rails {
+                    path: &track.path,
+                    condition: floor.condition,
+                };
+                t.place(self.dist, 0.0, &rails);
+            }
+            _ => {}
+        }
+        self.controls = cab::at_rest(&self.spec);
+        self.foot = None;
+        self.porter = Porter::default();
+        self.turning = None;
+        self.before = self.player.poses();
+        if let Some(a) = &mut self.autopilot {
+            a.reset();
+        }
+    }
+
+    /// Whether the vehicle stands on loaded ground.
+    pub fn settled(&self) -> bool {
+        self.arriving.is_none()
+    }
+
+    /// Streams the world around the vehicle and the camera.  Returns the
+    /// tiles to draw or drop.
+    pub fn stream(&mut self, camera: Option<DVec2>, radius: f64) -> Vec<TileEvent> {
+        let here = self.focus_point();
+        let Some(world) = &mut self.world else {
+            self.land(true);
+            return Vec::new();
+        };
+        let mut focuses = vec![Focus { pos: here, radius }];
+        if let Some(c) = camera
+            && c.distance(here) > 50.0
+        {
+            focuses.push(Focus { pos: c, radius });
+        }
+        let events = world.update(&focuses);
+        self.land(false);
+        events
+    }
+
+    /// Like [`Sim::stream`], but waits for every tile.
+    pub fn stream_all(&mut self, radius: f64) -> Vec<TileEvent> {
+        let here = self.focus_point();
+        let events = self
+            .world
+            .as_mut()
+            .map_or_else(Vec::new, |w| w.finish(&[Focus { pos: here, radius }]));
+        self.land(true);
+        events
+    }
+
+    fn focus_point(&self) -> DVec2 {
+        match &self.arriving {
+            Some(a) => self.leg.line.at(a.dist).0.truncate(),
+            None => self.player.lead().position.truncate(),
+        }
+    }
+
+    fn land(&mut self, now: bool) {
+        let Some(a) = &self.arriving else { return };
+        let dist = a.dist;
+        let (p, _) = self.leg.line.at(dist);
+        let ready = now
+            || a.since.elapsed().as_secs() > 20
+            || self.world.as_ref().is_none_or(|w| {
+                [(-1, -1), (-1, 1), (1, -1), (1, 1)].iter().all(|&(x, y)| {
+                    let corner = p.truncate() + DVec2::new(f64::from(x), f64::from(y)) * SOLID;
+                    let id = TileId::containing(corner);
+                    w.tile(id).is_some() || !pack::tile_path(&self.dir, id).exists()
+                })
+            });
+        if ready {
+            self.arriving = None;
+            self.dist = dist;
+            let (p, h) = self.berth();
+            self.set_down(p, h);
+        }
+    }
+
+    fn project(&mut self, within: std::ops::Range<f64>) {
+        if let Line::Road(course) = &self.leg.line {
+            let front = self.player.lead().position.truncate();
+            (self.dist, self.aside) = course.path.project(front, within);
+        }
+    }
+
+    /// Advances by one physics step.
+    pub fn step(&mut self) {
+        if self.arriving.is_some() {
+            return;
+        }
+        self.steps += 1;
+        self.time += DT;
+        self.before = self.player.poses();
+        let mut autopilot = self.autopilot.take();
+        if let Some(a) = &mut autopilot {
+            a.drive(self);
+        }
+        self.autopilot = autopilot;
+
+        let condition = self.weather.road(self.time);
+        match (&mut self.player, &self.leg.line) {
+            (Player::Bus(bus), line) => {
+                bus.set_engine_running(self.engine_on);
+                let floor = floor(self.world.as_ref(), line, self.dist, condition, &self.lift);
+                bus.step(&self.controls, &floor);
+            }
+            (Player::Train(train), Line::Rail(track)) => {
+                let rails = Rails {
+                    path: &track.path,
+                    condition,
+                };
+                train.step(&self.controls, &rails);
+                self.dist = train.distance();
+            }
+            _ => {}
+        }
+        self.collide();
+        if !self.rail() {
+            self.project(self.dist - 20.0..self.dist + 40.0);
+        }
+        let comfort = self.comfort();
+        let keep = |peak: &mut f32, now: f64| {
+            if now.abs() > f64::from(peak.abs()) {
+                *peak = now as f32;
+            }
+        };
+        keep(&mut self.peak.longitudinal, comfort.longitudinal);
+        keep(&mut self.peak.lateral, comfort.lateral);
+        let jerk = comfort.longitudinal_jerk.hypot(comfort.lateral_jerk) as f32;
+        self.peak.jerk = self.peak.jerk.max(jerk);
+        if let Player::Bus(b) = &self.player
+            && b.telemetry().curb_strike > 0.6
+            && self.beside_curb()
+        {
+            self.hit(Event::CurbStruck);
+        }
+        if self.steps.is_multiple_of(TICK) {
+            self.tick();
+        }
+    }
+
+    /// Whether a wheel is on or next to raised ground, rather than on a crease
+    /// of the pavement.
+    fn beside_curb(&self) -> bool {
+        let Some(world) = &self.world else {
+            return false;
+        };
+        let state = self.player.lead();
+        let half = f64::from(self.spec.width) / 2.0 + 0.1;
+        self.spec.axles.iter().any(|a| {
+            [-half, half].iter().any(|&side| {
+                let p = state.position
+                    + state.orientation * DVec3::new(-f64::from(a.offset), side, 0.0);
+                world
+                    .ground(p.truncate(), p.z)
+                    .is_some_and(|h| raised(h.ground))
+            })
+        })
+    }
+
+    /// Reports a contact, at most once a second.
+    fn hit(&mut self, event: Event) {
+        if self.time - self.last_hit > 1.0 {
+            self.last_hit = self.time;
+            tracing::debug!(
+                dist = self.dist,
+                aside = self.aside,
+                speed = self.speed(),
+                "{event:?}"
+            );
+            self.events.push(event);
+        }
+    }
+
+    fn collide(&mut self) {
+        let (Player::Bus(bus), Some(street)) = (&mut self.player, &mut self.street) else {
+            return;
+        };
+        let Some(hit) = street.collide(bus, &mut self.collider, &self.obstacles) else {
+            return;
+        };
+        if hit.speed > 0.3 {
+            tracing::debug!(?hit, "contact");
+            let state = bus.state();
+            let to = hit.point.extend(state.position.z) - state.position;
+            let ahead = (state.orientation.inverse() * to).x > -0.5;
+            let with = match (hit.vehicle, ahead) {
+                (true, true) => Struck::VehicleAhead,
+                (true, false) => Struck::Vehicle,
+                (false, _) => Struck::Object,
+            };
+            let moving = state.speed.abs() > 0.5;
+            self.hit(Event::Collision(Collision {
+                with,
+                impact_speed: hit.speed as f32,
+                preventable: moving,
+                injury: hit.speed > 8.0,
+            }));
+        }
+    }
+
+    // -------------------------------------------------------- Ticks ----
+
+    fn tick(&mut self) {
+        let front = self.player.lead().position;
+        self.feel_road(front.z);
+        self.step_street();
+        self.find_obstacles(front.truncate());
+        if self.free() {
+            self.heard.clear();
+            self.events.clear();
+            self.peak = Motion::default();
+            return;
+        }
+        self.follow_phase();
+        self.step_riders();
+        self.step_foot();
+        if self.automatic_bags || self.autopilot.is_some() {
+            let mut porter = self.porter;
+            porter.step(self);
+            self.porter = porter;
+        }
+        self.observe();
+        self.step_ops();
+        let mut autopilot = self.autopilot.take();
+        if let Some(a) = &mut autopilot {
+            a.decide(self);
+        }
+        self.autopilot = autopilot;
+        let old = self.time - 12.0;
+        self.said.retain(|s| s.time > old);
+        self.peak = Motion::default();
+    }
+
+    fn step_street(&mut self) {
+        let (Some(street), Some(world)) = (&mut self.street, &self.world) else {
+            return;
+        };
+        let trip = match self.ops.phase() {
+            Phase::Layover { trip } | Phase::InService { trip } => trip,
+            Phase::Report | Phase::PreTrip | Phase::PullOut | Phase::TakeOver => 0,
+            _ => self.ops.trip_count() - 1,
+        };
+        let on_trip = matches!(self.leg.kind, LegKind::Trip(_));
+        let mut player = rtd_traffic::Player::new(
+            &self.spec,
+            self.player.states(),
+            self.controls.blinker,
+            Some((self.vehicle, self.first_trip + trip)),
+            on_trip.then_some(self.dist),
+        );
+        player.horn = self.controls.horn;
+        let here = Here {
+            time: self.time,
+            dist: self.dist,
+            speed: self.player.speed(),
+            length: self.player.length(&self.spec),
+            width: f64::from(self.spec.width),
+        };
+        street.step(
+            world,
+            &street::sky(&self.weather, self.time),
+            &player,
+            &self.leg,
+            here,
+            &mut self.events,
+        );
+        street.meet(&self.day, &mut self.riders);
+    }
+
+    fn find_obstacles(&mut self, front: DVec2) {
+        let Some(world) = &self.world else { return };
+        let base = f64::from(self.spec.length) * 0.6;
+        let line: Vec<(DVec2, f64)> = match &self.leg.line {
+            Line::Road(c) => (-20..=20)
+                .map(|i| {
+                    let s = self.dist + f64::from(i);
+                    (c.at(s).0.truncate(), surface::CLEAR + c.cut(s, base))
+                })
+                .collect(),
+            Line::Rail(_) => return,
+        };
+        // Mapped poles and fences sometimes stand where buses pass.
+        let in_lane = |a: DVec2, b: DVec2, radius: f64| {
+            let d = b - a;
+            line.iter().any(|&(p, reach)| {
+                let f = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                (a + d * f).distance(p) - radius < reach
+            })
+        };
+        let mut segments = Vec::new();
+        let middle = front
+            - (self.player.lead().orientation * DVec3::X).truncate() * f64::from(self.spec.length)
+                / 2.0;
+        world.obstacles_near(middle, f64::from(self.spec.length) / 2.0 + 6.0, |o| {
+            if o.kind != ObstacleKind::Furniture && !in_lane(o.a, o.b, o.radius) {
+                segments.push(Segment {
+                    a: o.a,
+                    b: o.b,
+                    radius: o.radius,
+                    z: o.z,
+                });
+            }
+        });
+        if !(segments.is_empty() && self.obstacles.segments().is_empty()) {
+            self.obstacles = Obstacles::new(segments);
+        }
+    }
+
+    pub fn environment(&self) -> people::Environment {
+        let sky = self.weather.sky(self.time);
+        let weekday = match self.job.date.weekday() {
+            Weekday::Monday => 0,
+            Weekday::Tuesday => 1,
+            Weekday::Wednesday => 2,
+            Weekday::Thursday => 3,
+            Weekday::Friday => 4,
+            Weekday::Saturday => 5,
+            Weekday::Sunday => 6,
+        };
+        let date = self.job.date;
+        let hour = self.time / 3600.0;
+        let mut env = people::Environment {
+            weekday,
+            temperature: self.weather.temperature(self.time),
+            wind: sky.wind.length(),
+            precipitation: sky.rain * 12.0 + sky.snow * 4.0,
+            snowing: sky.snow > 0.05,
+            dark: !(6.5..18.5).contains(&hour),
+            fresh_snow: sky.snow_cover * 15.0,
+            ..people::Environment::default()
+        };
+        env.set_season(date.month() as u8, date.day() as u8);
+        env.school_day &= !self.day.holiday;
+        env
+    }
+
+    fn end_riding(&mut self) {
+        if self.riding.take().is_some() {
+            self.riders.end_trip(PLAYER);
+        }
+    }
+
+    fn begin_riding(&mut self, trip: usize) {
+        let ix = self.day.vehicle(self.vehicle).trips[self.first_trip + trip];
+        let plan = people::TripPlan::from_network(
+            &self.schedule.net,
+            self.ridership.as_deref(),
+            ix,
+            |_| None,
+        );
+        let mut interior = Interior::generic(&self.spec);
+        let half = self.spec.width / 2.0;
+        interior.bays = foot::curb_bays(&self.spec)
+            .map(|door| people::LuggageBay {
+                door,
+                center: Vec3::new(-self.spec.luggage_doors[door].offset, -half, 0.6),
+            })
+            .collect();
+        let cars = vec![interior; self.player.states().len()];
+        // Riders due at the stops behind the vehicle are already on board.
+        let from = plan
+            .stops
+            .iter()
+            .position(|s| f64::from(s.dist) > self.dist - 15.0)
+            .unwrap_or(0);
+        let env = self.environment();
+        self.riders
+            .begin_trip(PLAYER, plan, cars, self.time, &env, from);
+        self.riding = Some(trip);
+    }
+
+    fn step_riders(&mut self) {
+        if let LegKind::Trip(trip) = self.leg.kind
+            && self.riding != Some(trip)
+            && matches!(
+                self.ops.phase(),
+                Phase::Layover { .. } | Phase::InService { .. } | Phase::TakeOver
+            )
+        {
+            self.begin_riding(trip);
+        }
+        let env = self.environment();
+        let states = self.player.states();
+        let input = VehicleInput {
+            id: PLAYER,
+            dist: self.dist as f32,
+            cars: states,
+            motion: self.peak,
+            cabin_temperature: 20.0,
+        };
+        let input = self.riding.map(|_| input);
+        self.riders
+            .step(TICK_DT as f32, self.time, &env, input.as_slice());
+        let mass: f32 = self.riders.aboard(PLAYER).map(|r| r.person.body.mass).sum();
+        match &mut self.player {
+            Player::Bus(b) => b.set_load(f64::from(mass)),
+            Player::Train(t) => {
+                let cars = t.states().len();
+                for c in 0..cars {
+                    t.set_load(c, f64::from(mass) / cars as f64);
+                }
+            }
+        }
+        self.heard = self.riders.drain_events().collect();
+        for e in &self.heard {
+            if let EventKind::Spoke(s) = &e.kind {
+                self.said.push(Said {
+                    time: e.time,
+                    rider: e.rider,
+                    speech: s.clone(),
+                });
+            }
+            if let Some(kind) = self.for_ops(e) {
+                self.events.push(Event::Rider(RiderEvent {
+                    rider: e.rider.0,
+                    kind,
+                }));
+            }
+        }
+    }
+
+    /// What the rules make of a rider's deed.
+    fn for_ops(&self, e: &people::Event) -> Option<RiderEventKind> {
+        use people::{Fault, Injury, LeftBehind, Question};
+        let person = || self.riders.rider(e.rider).map(|r| &r.person);
+        let fare = |f: FareEvent| {
+            if self.airport_ride(e.rider) {
+                RiderEventKind::AirportFare(f)
+            } else {
+                RiderEventKind::Fare(f)
+            }
+        };
+        Some(match &e.kind {
+            EventKind::Boarded { .. } if person().is_some_and(|p| p.wheeled()) => {
+                RiderEventKind::MobilityAidBoarded
+            }
+            EventKind::Boarded { .. } => RiderEventKind::Boarded,
+            EventKind::Alighted { .. } => RiderEventKind::Alighted,
+            EventKind::StopRequest => RiderEventKind::StopRequest,
+            EventKind::TapAttempt { valid, .. } => fare(FareEvent::Tapped { accepted: *valid }),
+            EventKind::CashInserted { cents, product, .. } => fare(FareEvent::Cash {
+                inserted: u32::from(*cents),
+                discount: matches!(
+                    product,
+                    people::FareProduct::ThreeHourDiscount | people::FareProduct::DayDiscount
+                ),
+            }),
+            EventKind::PassShown { .. } => fare(FareEvent::PassShown {
+                valid: person().is_some_and(|p| p.fare.valid),
+            }),
+            EventKind::FareMissing { .. } => fare(FareEvent::Unpaid),
+            &EventKind::BagStowRequested { bags, .. } => RiderEventKind::BagStowRequested { bags },
+            &EventKind::BagStowed { by_operator, .. } => RiderEventKind::BagStowed { by_operator },
+            &EventKind::BagRetrievalRequested { bags, .. } => {
+                RiderEventKind::BagRetrievalRequested { bags }
+            }
+            &EventKind::BagRetrieved { by_operator, .. } => {
+                RiderEventKind::BagRetrieved { by_operator }
+            }
+            EventKind::BagMixUp { .. } => RiderEventKind::BagMixUp { by_operator: false },
+            EventKind::BagForgotten { .. } => RiderEventKind::BagForgotten,
+            &EventKind::TipOffered { cents } => RiderEventKind::TipOffered { cents },
+            EventKind::LeftBehind {
+                reason: LeftBehind::NoRamp,
+                ..
+            } => RiderEventKind::MobilityAidNotBoarded,
+            EventKind::LeftBehind { .. } => RiderEventKind::LeftBehind,
+            EventKind::MissedStop {
+                fault: Fault::Operator,
+                ..
+            } => RiderEventKind::MissedStop,
+            EventKind::Fell { injury } => RiderEventKind::Fell {
+                needs_ambulance: *injury == Injury::NeedsAmbulance,
+            },
+            EventKind::MedicalEmergency => RiderEventKind::MedicalEmergency,
+            EventKind::Disturbance { level, .. } if *level > 0.6 => {
+                RiderEventKind::Disturbance { violent: false }
+            }
+            EventKind::Complaint { topic, severity } if *severity > 0.5 => {
+                RiderEventKind::Comment {
+                    text: complaint(*topic).into(),
+                    favorable: false,
+                }
+            }
+            EventKind::Commendation { topic } => RiderEventKind::Comment {
+                text: praise(*topic).into(),
+                favorable: true,
+            },
+            EventKind::Spoke(s) if s.question == Some(Question::LetMeOffHere) => {
+                RiderEventKind::NightStopRequest {
+                    alone: person().is_some(),
+                }
+            }
+            _ => return None,
+        })
+    }
+
+    /// Rides which begin or end at Denver Airport cost more.
+    fn airport_ride(&self, rider: people::RiderId) -> bool {
+        let Some((r, c)) = self.riders.rider(rider).zip(self.riders.cabin(PLAYER)) else {
+            return false;
+        };
+        let airport = |i: usize| {
+            c.plan.stops.get(i).is_some_and(|s| {
+                let name = &self.schedule.net.stops[s.stop.ix()].name;
+                name.contains("Denver Airport")
+            })
+        };
+        airport(usize::from(r.journey.destination)) || airport(usize::from(r.journey.origin))
+    }
+
+    fn step_ops(&mut self) {
+        let cabin = self.riders.cabin(PLAYER);
+        let load = cabin.map_or(0, |c| c.load);
+        let seats = usize::from(self.spec.seats + self.spec.standees) * self.player.states().len();
+        let unseated = self
+            .riders
+            .aboard(PLAYER)
+            .filter(|r| {
+                r.person.needs_priority_seat()
+                    && r.seat.is_none()
+                    && r.standing.is_none()
+                    && r.securement.is_none()
+            })
+            .count();
+        let cabin = Cabin {
+            aboard: load as u16,
+            full: load >= seats,
+            vulnerable_unseated: unseated as u16,
+            stop_requested: cabin.is_some_and(|c| c.stop_requested),
+            seat_belt: None,
+            in_seat: self.foot.is_none() && !self.porter.busy(),
+            phone_in_use: false,
+        };
+        let events = std::mem::take(&mut self.events);
+        let new = self.ops.step(&Observation {
+            time: self.time,
+            controls: &self.controls,
+            vehicle: self.player.lead(),
+            ride: Ride {
+                longitudinal: self.peak.longitudinal,
+                lateral: self.peak.lateral,
+                jerk: self.peak.jerk,
+            },
+            around: &self.around,
+            cabin: &cabin,
+            events: &events,
+        });
+        for n in &new {
+            if let NoticeKind::Incident(Incident::Road { state, .. }) = &n.kind {
+                self.chain_law = match state {
+                    RoadState::ChainLaw => true,
+                    RoadState::Open => false,
+                    _ => self.chain_law,
+                };
+            }
+        }
+        self.notices.extend(new);
+    }
+
+    /// What stands around the vehicle.
+    fn observe(&mut self) {
+        let state = self.player.lead();
+        let front = state.position;
+        let sky = self.weather.sky(self.time);
+        let mut around = Surroundings {
+            speed_limit: self.leg.line.limit(self.dist),
+            surface: match self.road() {
+                RoadCondition::Dry => RoadSurface::Dry,
+                RoadCondition::Wet => RoadSurface::Wet,
+                RoadCondition::Snow => RoadSurface::PackedSnow,
+                RoadCondition::Ice => RoadSurface::Ice,
+            },
+            chain_law: self.chain_law,
+            traction: if self.chains {
+                Traction::Chains
+            } else {
+                Traction::Tires
+            },
+            air_temperature: Some(self.weather.temperature(self.time)),
+            full_daylight: Some(
+                (8.0..16.5).contains(&(self.time / 3600.0)) && sky.visibility > 2000.0,
+            ),
+            ..Surroundings::default()
+        };
+        let place = &mut around.place;
+        place.division = self.garage().is_some_and(|g| {
+            let out = matches!(self.ops.phase(), Phase::Report | Phase::PreTrip);
+            let reach = if self.leg.kind == LegKind::PullIn {
+                120.0
+            } else {
+                60.0
+            };
+            let on_leg = matches!(self.leg.kind, LegKind::PullOut) && self.dist < 60.0
+                || matches!(self.leg.kind, LegKind::PullIn)
+                    && self.leg.line.length() - self.dist < 60.0;
+            on_leg || (g.truncate().distance(front.truncate()) < reach && (out || on_leg))
+        });
+        if self.rail() && matches!(self.ops.phase(), Phase::Report | Phase::PreTrip) {
+            place.division = true;
+        }
+
+        let mut entered = None;
+        if let (Line::Road(course), Some(world)) = (&self.leg.line, &self.world) {
+            if let Some(e) = course.path.leg_at(self.dist).and_then(|l| l.edge) {
+                let edge = &world.roads.edges[e as usize];
+                place.freeway = matches!(edge.class, RoadClass::Motorway);
+                place.station = course::station(edge);
+            }
+            let near = course.controls_ahead(self.dist - 60.0, 240.0);
+            place.in_intersection = near
+                .iter()
+                .any(|c| c.junction.is_some() && c.dist < self.dist && self.dist < c.exit);
+            around.crossing = course
+                .crossing_ahead(self.dist, 8.0)
+                .filter(|c| c.dist - self.dist < 200.0)
+                .map(|c| Crossing {
+                    id: c.node,
+                    distance: (c.dist - self.dist) as f32,
+                    warning_active: self
+                        .street
+                        .as_ref()
+                        .is_some_and(|s| s.crossing_active(course.at(c.dist).0)),
+                    stop_exempt: c.exempt,
+                    gated: c.gated,
+                    quiet_zone: false,
+                });
+            entered = near
+                .iter()
+                .find(|c| {
+                    matches!(c.turn, Turn::Left | Turn::Right)
+                        && c.dist < self.dist
+                        && self.dist < c.exit + 6.0
+                })
+                .map(|c| (c.exit + 6.0, c.turn == Turn::Left));
+        }
+        match (self.turning, entered) {
+            (None, Some((end, left))) => {
+                self.turning = Some(end);
+                self.events.push(Event::TurnBegan {
+                    left,
+                    fast_road: around.speed_limit.is_some_and(|l| l > 18.0),
+                });
+            }
+            (Some(end), _) if self.dist > end || self.dist < end - 80.0 => {
+                self.turning = None;
+                self.events.push(Event::TurnEnded);
+            }
+            _ => {}
+        }
+
+        if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
+            self.ahead = street.lead(course, self.dist, 90.0);
+            around.lead = self.ahead.map(|a| a.lead);
+        }
+        if let (LegKind::Trip(_), Some(t)) = (self.leg.kind, self.ops.tracker())
+            && let Some(i) = t.next_stop()
+        {
+            let stop = &t.trip.stops[i];
+            let left = stop.dist - self.dist;
+            if left < 250.0
+                && let Some(plan) = self.riders.cabin(PLAYER).map(|c| &c.plan)
+                && let Some(s) = plan.stops.get(i)
+            {
+                let mut scene = StopScene {
+                    stop: i,
+                    ..StopScene::default()
+                };
+                for r in self.riders.waiting(s.stop) {
+                    if r.journey.vehicle != Some(PLAYER) {
+                        continue;
+                    }
+                    scene.waiting += 1;
+                    scene.mobility_aid_waiting |= r.person.wheeled();
+                    scene.visually_impaired_waiting |=
+                        matches!(r.person.vision, people::Vision::Blind { .. });
+                }
+                around.next_stop = Some(scene);
+            }
+            if state.speed.abs() < 2.0 && left.abs() < 40.0 && !self.rail() {
+                (around.curb_gap, around.rear_curb_gap) = self.curb_gaps();
+            }
+            if self.rail() {
+                around.rail = Some(RailScene {
+                    berth_offset: Some(left as f32),
+                    platform: (left.abs() < 10.0).then(|| self.platform_side(i)),
+                    ..self.rail_scene()
+                });
+            }
+        } else if self.rail() {
+            around.rail = Some(self.rail_scene());
+        }
+        self.around = around;
+    }
+
+    fn rail_scene(&self) -> RailScene {
+        let Line::Rail(track) = &self.leg.line else {
+            return RailScene::default();
+        };
+        RailScene {
+            on_curve: track.path.at(self.dist).curvature.abs() > 1.0 / 600.0,
+            signal: self.street.as_ref().and_then(Street::block_signal),
+            ..RailScene::default()
+        }
+    }
+
+    /// From the front door and from the rear wheels to the curb.
+    fn curb_gaps(&self) -> (Option<f32>, Option<f32>) {
+        let state = self.player.lead();
+        let half = f64::from(self.spec.width) / 2.0;
+        let gap = |offset: f32| {
+            let world = self.world.as_ref()?;
+            let from =
+                state.position + state.orientation * DVec3::new(-f64::from(offset), -half, 0.0);
+            let out = (state.orientation * DVec3::NEG_Y).truncate();
+            curb(world, from, out, 3.0).map(|d| d as f32)
+        };
+        let door = self.spec.doors.first().map_or(1.0, |d| d.offset);
+        let rear = self
+            .spec
+            .axles
+            .iter()
+            .rfind(|a| !a.steered)
+            .map_or(self.spec.length * 0.7, |a| a.offset);
+        (gap(door), gap(rear))
+    }
+
+    /// Meters from the course to the curbs at the left and the right.
+    pub fn room(&self, dist: f64) -> (f64, f64) {
+        let (Line::Road(course), Some(world)) = (&self.leg.line, &self.world) else {
+            return (f64::INFINITY, f64::INFINITY);
+        };
+        let (p, h) = course.at(dist);
+        let p = p + DVec3::Z * self.lift.at(dist);
+        let quarter = std::f64::consts::FRAC_PI_2;
+        let side = |a: f64| {
+            let out = DVec2::from_angle(h + a);
+            let mut room = curb(world, p, out, 4.0).unwrap_or(f64::INFINITY);
+            world.obstacles_near(p.truncate(), 4.0, |o| {
+                if o.kind == ObstacleKind::Furniture || o.z.0 > p.z + 3.2 || o.z.1 < p.z + 0.3 {
+                    return;
+                }
+                let d = o.b - o.a;
+                let f = (p.truncate() - o.a).dot(d) / d.length_squared().max(1e-9);
+                let to = o.a + d * f.clamp(0.0, 1.0) - p.truncate();
+                if to.dot(out) > 0.0 && to.perp_dot(out).abs() < 1.5 {
+                    room = room.min(to.dot(out) - o.radius);
+                }
+            });
+            room.max(surface::CLEAR + course.cut(dist, 7.5) * 0.5)
+        };
+        (side(quarter), side(-quarter))
+    }
+
+    /// Meters right of the course where the bus stands beside the curb.
+    pub fn bay(&self, stop_dist: f64) -> f64 {
+        let (Line::Road(course), Some(world)) = (&self.leg.line, &self.world) else {
+            return 0.0;
+        };
+        let half = f64::from(self.spec.width) / 2.0;
+        // The curb must lie straight for the length of the bus.
+        let gaps = [-1.0, -5.0, -9.0].map(|back| {
+            let (p, h) = course.at(stop_dist + back);
+            let out = DVec2::from_angle(h - std::f64::consts::FRAC_PI_2);
+            curb(world, p + (out * half).extend(0.0), out, 5.0)
+        });
+        let nearest = gaps.iter().flatten().copied().reduce(f64::min);
+        nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.2))
+    }
+
+    pub fn platform_side(&self, stop: usize) -> PlatformSide {
+        let Some(plan) = self.trip_plan() else {
+            return PlatformSide::Right;
+        };
+        let known = self
+            .schedule
+            .curated
+            .rail_platforms
+            .get(&plan.stops[stop].id);
+        match known.map(|p| (p.doors, p.also)) {
+            Some((_, Some(_))) => PlatformSide::Both,
+            Some((Side::Left, _)) => PlatformSide::Left,
+            _ => PlatformSide::Right,
+        }
+    }
+
+    // ------------------------------------------------- The operator ----
+
+    pub fn act(&mut self, action: Action) {
+        let new = self.ops.act(action);
+        self.notices.extend(new);
+    }
+
+    /// Chains the drive wheels, which takes a quarter of an hour.
+    pub fn put_chains_on(&mut self) {
+        if !self.chains && self.speed().abs() < 0.1 {
+            self.chains = true;
+            self.time += 900.0;
+        }
+    }
+
+    pub fn talk(&mut self, action: people::OperatorAction) {
+        self.riders.act(PLAYER, action);
+    }
+
+    pub fn glance(&mut self, glance: Glance) {
+        self.events.push(Event::Glance(glance));
+    }
+
+    /// A turn of the head, which sees the mirror, and near rails, the tracks.
+    pub fn look_aside(&mut self, left: bool) {
+        let (mirror, side) = if left {
+            (Glance::LeftMirror, Glance::Left)
+        } else {
+            (Glance::RightMirror, Glance::Right)
+        };
+        self.glance(mirror);
+        if self
+            .around
+            .crossing
+            .is_some_and(|c| (0.0..40.0).contains(&c.distance))
+        {
+            self.glance(side);
+        }
+    }
+
+    /// Jumps past the current phase.
+    pub fn skip(&mut self) {
+        let before = self.ops.phase();
+        if before == Phase::Complete {
+            return;
+        }
+        self.act(Action::SkipPhase);
+        self.end_riding();
+        match self.ops.phase() {
+            Phase::Layover { trip } | Phase::InService { trip } => {
+                let start = f64::from(self.ops.trip_plan(trip).start().0);
+                self.time = self.time.max(start - READY_EARLY);
+            }
+            Phase::PostTrip | Phase::PullIn => {
+                let trips = self.ops.trip_count();
+                let end = f64::from(self.ops.trip_plan(trips - 1).end().0);
+                self.time = self.time.max(end);
+                self.follow_phase();
+            }
+            _ => {}
+        }
+        if self.ops.phase() != Phase::Complete && self.ops.phase() != Phase::PullIn {
+            self.relocate();
+        }
+    }
+
+    /// Moves the vehicle along the current leg.
+    pub fn jump(&mut self, dist: f64) {
+        self.end_riding();
+        self.appear(dist.clamp(0.0, self.leg.line.length()));
+    }
+
+    pub fn complete(&self) -> bool {
+        self.ops.phase() == Phase::Complete
+    }
+
+    /// Meters per second.
+    pub fn speed(&self) -> f64 {
+        self.player.speed()
+    }
+
+    /// Poses between the last two steps.
+    pub fn poses(&self, f: f64) -> Vec<(DVec3, DQuat)> {
+        self.player
+            .poses()
+            .iter()
+            .zip(&self.before)
+            .map(|(now, before)| (before.0.lerp(now.0, f), before.1.slerp(now.1, f)))
+            .collect()
+    }
+
+    /// Position between the last two ticks, `f` of the way between the last two
+    /// physics steps.
+    pub fn tick_fraction(&self, f: f64) -> f64 {
+        ((self.steps % TICK) as f64 + f) / TICK as f64
+    }
+
+    pub fn comfort(&self) -> Comfort {
+        match &self.player {
+            Player::Bus(b) => *b.comfort(),
+            Player::Train(t) => *t.comfort(0),
+        }
+    }
+
+    /// World position of a rider on board or on the ground.
+    pub fn rider_position(&self, rider: &people::Rider) -> DVec3 {
+        match rider.place {
+            people::Place::Ground { pos, .. } => pos,
+            people::Place::Aboard { car, pos, .. } => {
+                let states = self.player.states();
+                let s = &states[usize::from(car).min(states.len() - 1)];
+                s.position + s.orientation * pos.as_dvec3()
+            }
+        }
+    }
+
+    /// The vehicle is in an intersection where the route turns.
+    pub fn turning(&self) -> bool {
+        self.turning.is_some()
+    }
+}
+
+fn floor<'a>(
+    world: Option<&'a World>,
+    line: &'a Line,
+    dist: f64,
+    condition: RoadCondition,
+    lift: &'a Lift,
+) -> Floor<'a> {
+    Floor {
+        world,
+        condition,
+        course: match line {
+            Line::Road(c) => Some(c),
+            Line::Rail(_) => None,
+        },
+        dist,
+        lift,
+    }
+}
+
+fn raised(g: Ground) -> bool {
+    matches!(
+        g,
+        Ground::CurbFace | Ground::CurbTop | Ground::Sidewalk | Ground::Platform
+    )
+}
+
+/// Meters from `from` in direction `out` to the curb face, within `reach`.
+fn curb(world: &World, from: DVec3, out: DVec2, reach: f64) -> Option<f64> {
+    let start = world.ground(from.truncate(), from.z)?;
+    let mut z = start.z;
+    if raised(start.ground) {
+        return Some(0.0);
+    }
+    let steps = (reach / 0.05) as usize;
+    (1..=steps).map(|i| i as f64 * 0.05).find(|d| {
+        let Some(hit) = world.ground(from.truncate() + out * *d, z) else {
+            return false;
+        };
+        let step = hit.z - z;
+        z = hit.z;
+        raised(hit.ground) || step > 0.07
+    })
+}
+
+fn complaint(topic: people::Topic) -> &'static str {
+    use people::Topic::*;
+    match topic {
+        Lateness => "The bus was late again, and I missed what I was going to.",
+        PassedUp => "The operator drove right past me at the stop.",
+        Driving => "The ride was so rough that people nearly fell.",
+        Courtesy => "The operator was rude to me.",
+        Access => "I needed the ramp, and did not get the help I am entitled to.",
+        Fare => "The operator argued with me over the fare.",
+        MissedStop => "I asked for my stop, and the operator kept going.",
+        Crowding => "The bus was packed, and people were left behind.",
+        OtherRiders => "Someone on board made everyone uncomfortable.",
+        Temperature => "The bus was freezing, or boiling; I could not tell anymore.",
+        Helpfulness => "I asked for help, and got no answer.",
+        SmoothRide => "The ride was rough.",
+    }
+}
+
+fn praise(topic: people::Topic) -> &'static str {
+    use people::Topic::*;
+    match topic {
+        Helpfulness | Access => "The operator took the time to help me.  Thank you!",
+        SmoothRide | Driving => "Smoothest ride I have had in years.",
+        Courtesy => "The operator was kind to everyone who boarded.",
+        _ => "Good service today.",
+    }
+}
+
+/// Whether a notice deserves the player's eye during driving.
+pub fn worth_showing(kind: &NoticeKind) -> bool {
+    !matches!(
+        kind,
+        NoticeKind::Arrived { .. } | NoticeKind::Departed { .. } | NoticeKind::Sent
+    )
+}

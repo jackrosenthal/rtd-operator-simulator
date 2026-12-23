@@ -81,7 +81,7 @@ impl Grid {
             }
             let z = a.z + (b.z - a.z) * u + (c.z - a.z) * v;
             let gap = (z - near).abs();
-            if z > near + reach || best.as_ref().is_some_and(|(g, _)| *g <= gap) {
+            if z.is_nan() || z > near + reach || best.as_ref().is_some_and(|(g, _)| *g <= gap) {
                 continue;
             }
             best = Some((

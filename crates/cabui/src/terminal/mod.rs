@@ -271,6 +271,14 @@ impl Terminal {
         }
     }
 
+    /// For an operator who logged on before the game started: skips the
+    /// screens and their events.
+    pub fn sign_on(&mut self, operator: Operator, block: usize, trip: usize) {
+        self.session.operator = Some(operator);
+        self.session.block = Some((block, trip));
+        self.home();
+    }
+
     fn sound(&mut self, sound: Sound) {
         self.events.push(Event::Sound(sound));
     }

@@ -1,0 +1,578 @@
+//! Ground, buildings, furniture, and landmarks around the camera, built on
+//! worker threads.
+
+use std::sync::Arc;
+
+use crossbeam_channel::{Receiver, Sender, unbounded};
+use glam::{DVec2, DVec3, Vec2};
+use rtd_core::geo::{TILE_SIZE, TileId};
+use rtd_core::world::{TERRAIN_CELLS, Tile};
+use rtd_procgen::facades::Detail;
+use rtd_procgen::landmarks::{self, Status};
+use rtd_procgen::paint::GroundMaterials;
+use rtd_procgen::palette::Palette;
+use rtd_procgen::props::{self, Furniture, Library};
+use rtd_procgen::stations::{self, Service};
+use rtd_procgen::streets::Streets;
+use rtd_procgen::{Placed, TileInput, buildings, ground, kit};
+use rtd_render::{Instance, InstanceId, Light, LightId, MeshHandle, Scene, Transform, Uploader};
+use rtd_world::surface::SurfaceBuilder;
+use rtd_world::{LoadedTile, TileEvent};
+use rustc_hash::FxHashMap;
+
+use super::signals::Signals;
+use crate::sim::Sim;
+
+/// Landmarks smaller than this fraction of their distance are left out.
+const TINY: f64 = 0.004;
+/// Lamps farther away glow, but cast no light.
+const LIT: f64 = 700.0;
+/// Signals and gates farther away keep still.
+const WATCHED: f64 = 450.0;
+
+/// What the tiles of one day have in common.
+struct Stock {
+    library: Library,
+    streets: Streets,
+    service: Service,
+    surfaces: Arc<SurfaceBuilder>,
+    paint: Arc<GroundMaterials>,
+    landmarks: Arc<landmarks::Materials>,
+}
+
+type Mesh = (MeshHandle, DVec3, bool);
+
+struct Scenery {
+    meshes: Vec<Mesh>,
+    furniture: Furniture,
+}
+
+enum Product {
+    Stock(Arc<Stock>),
+    Ground(TileId, Vec<Mesh>),
+    Scenery(TileId, Detail, Box<Scenery>),
+    Landmark(usize, bool, Mesh, Vec<Light>),
+}
+
+type Parcel = (u32, Product);
+type Owned = Vec<(InstanceId, MeshHandle)>;
+
+struct Dressing {
+    meshes: Owned,
+    instances: Vec<InstanceId>,
+    always: Vec<LightId>,
+    /// Street lamps, and whether they are on.
+    lamps: Vec<InstanceId>,
+    glowing: bool,
+    lights: Vec<Light>,
+    shining: Vec<LightId>,
+    signals: Signals,
+}
+
+struct Entry {
+    tile: Arc<LoadedTile>,
+    ground: Option<Owned>,
+    scenery: Option<Dressing>,
+    /// Detail of the scenery that was last asked for.
+    asked: Option<Detail>,
+}
+
+impl Entry {
+    fn ready(&self) -> bool {
+        self.ground.is_some() && self.scenery.is_some()
+    }
+}
+
+struct Landmark {
+    /// Whether the model asked for last stands on loaded ground.
+    settled: bool,
+    shown: Option<(InstanceId, MeshHandle)>,
+    lights: Vec<Light>,
+    shining: Vec<LightId>,
+}
+
+pub struct Tiles {
+    palette: Arc<Palette>,
+    paint: Arc<GroundMaterials>,
+    monuments: Arc<landmarks::Materials>,
+    pool: rayon::ThreadPool,
+    stock: Option<Arc<Stock>>,
+    /// Streets and day of the year of the stock.
+    key: Option<(usize, u32)>,
+    /// Counts sessions, so that late products of the last one are dropped.
+    epoch: u32,
+    /// Products, each with the epoch which ordered it.
+    done: (Sender<Parcel>, Receiver<Parcel>),
+    entries: FxHashMap<TileId, Entry>,
+    landmarks: FxHashMap<usize, Landmark>,
+    building_landmarks: usize,
+}
+
+impl Tiles {
+    pub fn new(palette: Arc<Palette>) -> Self {
+        let up = palette.uploader();
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        Self {
+            paint: Arc::new(GroundMaterials::new(up)),
+            monuments: Arc::new(landmarks::Materials::new(up, &palette)),
+            pool: rayon::ThreadPoolBuilder::new()
+                .num_threads((threads / 2).clamp(1, 8))
+                .thread_name(|i| format!("scenery-{i}"))
+                .build()
+                .expect("worker threads"),
+            palette,
+            stock: None,
+            key: None,
+            epoch: 0,
+            done: unbounded(),
+            entries: FxHashMap::default(),
+            landmarks: FxHashMap::default(),
+            building_landmarks: 0,
+        }
+    }
+
+    /// Tiles which still lack a mesh.
+    pub fn waiting(&self) -> usize {
+        self.entries.values().filter(|e| !e.ready()).count()
+    }
+
+    /// Takes loaded tiles, and brings everything up to date for the camera.
+    pub fn update(
+        &mut self,
+        scene: &mut Scene,
+        sim: &Sim,
+        eye: DVec2,
+        dt: f32,
+        events: Vec<TileEvent>,
+    ) {
+        self.prepare(sim);
+        for e in events {
+            match e {
+                TileEvent::Loaded(tile) => {
+                    let id = tile.id();
+                    self.unload(scene, id);
+                    let entry = Entry {
+                        tile,
+                        ground: None,
+                        scenery: None,
+                        asked: None,
+                    };
+                    self.entries.insert(id, entry);
+                    if self.stock.is_some() {
+                        self.order_ground(id);
+                    }
+                }
+                TileEvent::Unloaded(id) => self.unload(scene, id),
+            }
+        }
+        // A few per frame, so that a burst of tiles does not stall a frame.
+        for _ in 0..3 {
+            let Ok(product) = self.done.1.try_recv() else {
+                break;
+            };
+            self.take(scene, product);
+        }
+        self.refine(eye);
+        self.survey(scene, eye);
+        self.light(scene, eye);
+        if let (Some(stock), Some(street)) = (&self.stock, &sim.street) {
+            for (id, e) in &mut self.entries {
+                if let Some(s) = &mut e.scenery
+                    && !s.signals.is_empty()
+                    && away(*id, eye) < WATCHED
+                {
+                    s.signals
+                        .update(scene, &stock.library, &street.traffic, sim.time, dt);
+                }
+            }
+        }
+    }
+
+    /// Waits for everything in view, for screenshots and loading screens.
+    pub fn finish(&mut self, scene: &mut Scene, eye: DVec2) {
+        loop {
+            self.refine(eye);
+            self.survey(scene, eye);
+            if self.waiting() == 0 && self.building_landmarks == 0 {
+                break;
+            }
+            let Ok(product) = self.done.1.recv() else {
+                return;
+            };
+            self.take(scene, product);
+        }
+        self.light(scene, eye);
+    }
+
+    pub fn clear(&mut self, scene: &mut Scene) {
+        for id in self.entries.keys().copied().collect::<Vec<_>>() {
+            self.unload(scene, id);
+        }
+        for (_, l) in self.landmarks.drain() {
+            remove_landmark(scene, self.palette.uploader(), l);
+        }
+        self.building_landmarks = 0;
+        self.epoch += 1;
+    }
+
+    fn prepare(&mut self, sim: &Sim) {
+        let Some(world) = &sim.world else { return };
+        let day = sim.job.date.day_of_year() as u32;
+        let key = (Arc::as_ptr(world.surfaces()) as usize, day);
+        if self.key == Some(key) {
+            return;
+        }
+        self.key = Some(key);
+        self.stock = None;
+        let surfaces = world.surfaces().clone();
+        let (palette, paint) = (self.palette.clone(), self.paint.clone());
+        let landmarks = self.monuments.clone();
+        let (schedule, ridership) = (sim.schedule.clone(), sim.ridership.clone());
+        self.order(move || {
+            let (library, (streets, service)) = rayon::join(
+                || Library::new(palette, day),
+                || {
+                    rayon::join(
+                        || Streets::new(&surfaces.roads, &surfaces.rails),
+                        || Service::new(&schedule.net, ridership.as_deref()),
+                    )
+                },
+            );
+            Product::Stock(Arc::new(Stock {
+                library,
+                streets,
+                service,
+                surfaces,
+                paint,
+                landmarks,
+            }))
+        });
+    }
+
+    fn order(&self, job: impl FnOnce() -> Product + Send + 'static) {
+        let (tx, epoch) = (self.done.0.clone(), self.epoch);
+        self.pool.spawn_fifo(move || {
+            let _ = tx.send((epoch, job()));
+        });
+    }
+
+    fn order_ground(&self, id: TileId) {
+        let Some(stock) = self.stock.clone() else {
+            return;
+        };
+        let tile = self.entries[&id].tile.clone();
+        self.order(move || {
+            let up = stock.library.palette.uploader();
+            let placed = ground::build(&stock.input(&tile), &stock.surfaces, &stock.paint);
+            Product::Ground(id, upload(up, &placed))
+        });
+    }
+
+    /// Asks for finer scenery where the camera comes close.
+    fn refine(&mut self, eye: DVec2) {
+        let Some(stock) = self.stock.clone() else {
+            return;
+        };
+        let near = f64::from(buildings::NEAR);
+        let mut orders = Vec::new();
+        for (&id, e) in &mut self.entries {
+            let d = away(id, eye);
+            let detail = match e.asked {
+                Some(Detail::Near) if d < near * 1.7 => Detail::Near,
+                _ if d < near => Detail::Near,
+                _ => Detail::Middle,
+            };
+            if e.asked != Some(detail) {
+                e.asked = Some(detail);
+                orders.push((d, id, detail, e.tile.clone()));
+            }
+        }
+        orders.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, id, detail, tile) in orders {
+            let stock = stock.clone();
+            self.order(move || {
+                let s = Box::new(stock.scenery(&tile, detail));
+                Product::Scenery(id, detail, s)
+            });
+        }
+    }
+
+    fn take(&mut self, scene: &mut Scene, (epoch, product): (u32, Product)) {
+        let up = self.palette.uploader().clone();
+        if epoch != self.epoch {
+            match product {
+                // The next session may want the same day.
+                Product::Stock(s) => self.adopt(s),
+                Product::Ground(_, m) => free(&up, &m),
+                Product::Scenery(_, _, s) => free(&up, &s.meshes),
+                Product::Landmark(_, _, m, _) => up.free_mesh(m.0),
+            }
+            return;
+        }
+        match product {
+            Product::Stock(s) => self.adopt(s),
+            Product::Ground(id, meshes) => match self.entries.get_mut(&id) {
+                Some(e) => {
+                    if let Some(old) = e.ground.replace(place(scene, &meshes)) {
+                        remove(scene, &up, old);
+                    }
+                }
+                None => free(&up, &meshes),
+            },
+            Product::Scenery(id, detail, s) => match self.entries.get_mut(&id) {
+                Some(e) if e.asked == Some(detail) || e.scenery.is_none() => {
+                    let old = e.scenery.replace(dress(scene, *s));
+                    if let Some(old) = old {
+                        undress(scene, &up, old);
+                    }
+                }
+                _ => free(&up, &s.meshes),
+            },
+            Product::Landmark(i, settled, mesh, lights) => {
+                self.building_landmarks -= 1;
+                match self.landmarks.get_mut(&i) {
+                    Some(l) if l.settled == settled => {
+                        let shown = place(scene, &[mesh]).pop();
+                        if let Some(old) = std::mem::replace(&mut l.shown, shown) {
+                            remove(scene, &up, vec![old]);
+                        }
+                        for id in l.shining.drain(..) {
+                            scene.remove_light(id);
+                        }
+                        l.lights = lights;
+                    }
+                    _ => up.free_mesh(mesh.0),
+                }
+            }
+        }
+    }
+
+    fn adopt(&mut self, stock: Arc<Stock>) {
+        let streets = Arc::as_ptr(&stock.surfaces) as usize;
+        if self.key.is_none_or(|k| k.0 != streets) {
+            return;
+        }
+        self.stock = Some(stock);
+        let mut ids: Vec<TileId> = self.entries.keys().copied().collect();
+        ids.retain(|id| self.entries[id].ground.is_none());
+        for id in ids {
+            self.order_ground(id);
+        }
+    }
+
+    fn unload(&mut self, scene: &mut Scene, id: TileId) {
+        let Some(e) = self.entries.remove(&id) else {
+            return;
+        };
+        let up = self.palette.uploader();
+        if let Some(g) = e.ground {
+            remove(scene, up, g);
+        }
+        if let Some(s) = e.scenery {
+            undress(scene, up, s);
+        }
+    }
+
+    /// Raises the landmarks in sight, and settles each onto the ground once
+    /// that is loaded.
+    fn survey(&mut self, scene: &mut Scene, eye: DVec2) {
+        let Some(stock) = self.stock.clone() else {
+            return;
+        };
+        for (i, entry) in landmarks::entries().iter().enumerate() {
+            if entry.status != Status::Modeled {
+                continue;
+            }
+            let at = entry.plan();
+            let share = f64::from(entry.height) / at.distance(eye).max(1.0);
+            if share < TINY {
+                if share < TINY * 0.8
+                    && let Some(l) = self.landmarks.remove(&i)
+                {
+                    remove_landmark(scene, self.palette.uploader(), l);
+                }
+                continue;
+            }
+            let settled = self.entries.contains_key(&TileId::containing(at));
+            if let Some(l) = self.landmarks.get_mut(&i) {
+                if l.settled || !settled {
+                    continue;
+                }
+                l.settled = true;
+            } else {
+                let l = Landmark {
+                    settled,
+                    shown: None,
+                    lights: Vec::new(),
+                    shining: Vec::new(),
+                };
+                self.landmarks.insert(i, l);
+            }
+            let reach = f64::from(entry.size[0].max(entry.size[1])) * 0.5 + TILE_SIZE;
+            let tiles: Vec<Arc<LoadedTile>> = self
+                .entries
+                .iter()
+                .filter(|(id, _)| settled && away(**id, at) < reach)
+                .map(|(_, e)| e.tile.clone())
+                .collect();
+            self.building_landmarks += 1;
+            let stock = stock.clone();
+            self.order(move || {
+                let height = |p: DVec2| {
+                    let id = TileId::containing(p);
+                    let t = tiles.iter().find(|t| t.id() == id)?;
+                    Some(terrain(&t.tile, p))
+                };
+                let palette = &stock.library.palette;
+                let b = landmarks::build(entry, palette, &stock.landmarks, height);
+                let mesh = palette.uploader().upload_lods(&b.lods);
+                Product::Landmark(i, settled, (mesh, b.origin, true), b.lights)
+            });
+        }
+    }
+
+    /// Switches street lamps by the sun, each tile at a slightly different
+    /// moment.
+    fn light(&mut self, scene: &mut Scene, eye: DVec2) {
+        let sun = scene.environment.celestial().sun.z;
+        for (id, e) in &mut self.entries {
+            let Some(s) = &mut e.scenery else { continue };
+            let when = kit::Rng::at(id.x as f32, id.y as f32).range(-0.035, 0.01);
+            let dark = sun < when;
+            if dark != s.glowing {
+                s.glowing = dark;
+                for &l in &s.lamps {
+                    scene.instance_mut(l).emissive = if dark { 1.0 } else { 0.0 };
+                }
+            }
+            shine(
+                scene,
+                &s.lights,
+                &mut s.shining,
+                dark && away(*id, eye) < LIT,
+            );
+        }
+        for (i, l) in &mut self.landmarks {
+            let near = landmarks::entries()[*i].plan().distance(eye) < LIT * 2.0;
+            shine(scene, &l.lights, &mut l.shining, sun < -0.02 && near);
+        }
+    }
+}
+
+impl Stock {
+    fn input<'a>(&'a self, tile: &'a LoadedTile) -> TileInput<'a> {
+        TileInput {
+            tile: &tile.tile,
+            roads: &self.surfaces.roads,
+            rails: &self.surfaces.rails,
+            surface: &tile.surface,
+        }
+    }
+
+    fn scenery(&self, tile: &LoadedTile, detail: Detail) -> Scenery {
+        let input = self.input(tile);
+        let palette = &self.library.palette;
+        let up = palette.uploader();
+        let placed = buildings::build(palette, &self.streets, &input, detail, &|b| {
+            let ring: Vec<Vec2> = b.footprint.outer.iter().map(|&p| p.into()).collect();
+            stations::replaces(&tile.tile, b)
+                || landmarks::replaces(kit::centroid(&ring).as_dvec2())
+        });
+        let mut furniture =
+            props::build(&self.library, &self.streets, &self.service, &input, detail);
+        let mut meshes = upload(up, &placed);
+        meshes.extend(upload(up, &std::mem::take(&mut furniture.meshes)));
+        Scenery { meshes, furniture }
+    }
+}
+
+fn shine(scene: &mut Scene, lights: &[Light], ids: &mut Vec<LightId>, on: bool) {
+    if on && ids.is_empty() {
+        ids.extend(lights.iter().map(|l| scene.add_light(*l)));
+    } else if !on {
+        for id in ids.drain(..) {
+            scene.remove_light(id);
+        }
+    }
+}
+
+fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
+    let instances = s.furniture.populate(scene);
+    Dressing {
+        meshes: place(scene, &s.meshes),
+        always: s
+            .furniture
+            .always
+            .iter()
+            .map(|l| scene.add_light(*l))
+            .collect(),
+        lamps: s.furniture.lamps.iter().map(|&l| instances[l]).collect(),
+        glowing: false,
+        signals: Signals::new(&s.furniture, &instances),
+        lights: s.furniture.lights,
+        shining: Vec::new(),
+        instances,
+    }
+}
+
+fn undress(scene: &mut Scene, up: &Uploader, s: Dressing) {
+    remove(scene, up, s.meshes);
+    for i in s.instances {
+        scene.remove(i);
+    }
+    for l in s.always.into_iter().chain(s.shining) {
+        scene.remove_light(l);
+    }
+}
+
+fn remove_landmark(scene: &mut Scene, up: &Uploader, l: Landmark) {
+    remove(scene, up, l.shown.into_iter().collect());
+    for id in l.shining {
+        scene.remove_light(id);
+    }
+}
+
+fn upload(up: &Uploader, placed: &[Placed]) -> Vec<Mesh> {
+    placed
+        .iter()
+        .map(|p| (up.upload_lods(&p.lods), p.origin, p.cast_shadows))
+        .collect()
+}
+
+fn place(scene: &mut Scene, meshes: &[Mesh]) -> Owned {
+    meshes
+        .iter()
+        .map(|&(mesh, origin, cast_shadows)| {
+            let instance = Instance {
+                cast_shadows,
+                ..Instance::new(mesh, Transform::at(origin))
+            };
+            (scene.add(instance), mesh)
+        })
+        .collect()
+}
+
+fn remove(scene: &mut Scene, up: &Uploader, owned: Owned) {
+    for (instance, mesh) in owned {
+        scene.remove(instance);
+        up.free_mesh(mesh);
+    }
+}
+
+fn free(up: &Uploader, meshes: &[Mesh]) {
+    for m in meshes {
+        up.free_mesh(m.0);
+    }
+}
+
+/// Meters from a point to the closest part of a tile.
+fn away(id: TileId, p: DVec2) -> f64 {
+    let lo = id.origin();
+    p.distance(p.clamp(lo, lo + TILE_SIZE))
+}
+
+fn terrain(tile: &Tile, p: DVec2) -> f32 {
+    let q = (p - tile.id.origin()) / (TILE_SIZE / TERRAIN_CELLS as f64);
+    let (i, j) = (q.x as usize, q.y as usize);
+    tile.terrain[j.min(TERRAIN_CELLS) * (TERRAIN_CELLS + 1) + i.min(TERRAIN_CELLS)]
+}

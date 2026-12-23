@@ -1,0 +1,344 @@
+//! Draws the simulation.
+
+pub mod bodies;
+pub mod camera;
+mod crowd;
+mod displays;
+mod fleet;
+pub mod own;
+mod shop;
+mod signals;
+pub mod switches;
+pub mod tiles;
+
+use std::sync::Arc;
+
+use glam::{DVec3, Vec3};
+use rtd_core::vehicle::VehicleSpec;
+use rtd_procgen::palette::{Lamp, Palette};
+use rtd_render::{
+    Camera, Gpu, Instance, InstanceId, MeshHandle, Renderer, Scene, Settings, Target, Transform, Ui,
+};
+use rtd_traffic::VehicleId;
+use rtd_vehicles::Identity;
+use rtd_world::TileEvent;
+use rustc_hash::FxHashMap;
+
+use crate::devices::Devices;
+use crate::sim::Sim;
+use bodies::Body;
+use camera::{Mode, Rig, Subject};
+use crowd::People;
+use fleet::Drawn;
+use shop::Shop;
+use tiles::Tiles;
+
+/// Vehicles farther away are not drawn.
+const FLEET_REACH: f64 = 1200.0;
+
+enum Own {
+    Modeled(Box<own::Modeled>),
+    Plain(own::Plain),
+}
+
+pub struct View {
+    pub renderer: Renderer,
+    pub scene: Scene,
+    palette: Arc<Palette>,
+    pub tiles: Tiles,
+    pub rig: Rig,
+    bodies: FxHashMap<String, Body>,
+    cars: FxHashMap<rtd_traffic::Kind, Vec<MeshHandle>>,
+    shop: Shop,
+    lamp: [MeshHandle; 2],
+    own: Option<Own>,
+    fleet: FxHashMap<VehicleId, Drawn>,
+    pub people: People,
+    pub mirrors: bool,
+    marker: InstanceId,
+}
+
+impl View {
+    pub fn new(gpu: Gpu, settings: Settings) -> Self {
+        let renderer = Renderer::new(gpu, settings.clone());
+        let palette = Arc::new(Palette::new(renderer.uploader()));
+        let mut scene = Scene::new();
+        let lamp = [Lamp::SignalRed, Lamp::SignalYellow].map(|l| {
+            let mut b = rtd_procgen::kit::Builder::new();
+            let size = Vec3::new(0.02, 0.09, 0.09);
+            b.cuboid(palette.lamp(l), -size, size);
+            palette.uploader().upload_mesh(&b.finish())
+        });
+        let mut sign = rtd_procgen::kit::Builder::new();
+        sign.disc(
+            palette.lamp(Lamp::PanelGreen),
+            Vec3::Z * 0.03,
+            Vec3::Z,
+            0.45,
+            24,
+        );
+        let marker = scene.add(Instance::new(
+            palette.uploader().upload_mesh(&sign.finish()),
+            Transform::default(),
+        ));
+        scene.instance_mut(marker).visible = false;
+        let up = palette.uploader().clone();
+        Self {
+            tiles: Tiles::new(palette.clone()),
+            renderer,
+            scene,
+            palette,
+            rig: Rig::default(),
+            bodies: FxHashMap::default(),
+            cars: FxHashMap::default(),
+            shop: Shop::new(&up),
+            people: People::new(&up),
+            mirrors: settings.mirror_resolution > 0,
+            lamp,
+            own: None,
+            fleet: FxHashMap::default(),
+            marker,
+        }
+    }
+
+    /// Removes the vehicles and people of the last shift.
+    pub fn clear(&mut self) {
+        for (_, d) in self.fleet.drain() {
+            d.remove(&mut self.scene, self.palette.uploader());
+        }
+        self.people.clear(&mut self.scene);
+        self.drop_own();
+    }
+
+    fn body(&mut self, spec: &VehicleSpec) -> &Body {
+        self.bodies
+            .entry(spec.id.clone())
+            .or_insert_with(|| bodies::body(&self.palette, spec))
+    }
+
+    /// Puts the player's vehicle into the scene.  A plain body stands in until
+    /// the model is ready.
+    fn own(&mut self, sim: &Sim) {
+        if shop::modeled(&sim.spec) && !matches!(self.own, Some(Own::Modeled(_))) {
+            let who = identity(sim);
+            if let Some(product) = self.shop.get(&sim.spec, true, &who) {
+                self.drop_own();
+                let up = self.palette.uploader();
+                let own = own::Modeled::new(product, &who, up, &mut self.scene);
+                self.rig.eye = Some(own.eye());
+                self.own = Some(Own::Modeled(Box::new(own)));
+            }
+        }
+        if self.own.is_none() {
+            self.body(&sim.spec);
+            let body = &self.bodies[&sim.spec.id];
+            let own = own::Plain::new(sim, body, &self.palette, self.lamp, &mut self.scene);
+            self.own = Some(Own::Plain(own));
+        }
+    }
+
+    fn drop_own(&mut self) {
+        self.rig.eye = None;
+        match self.own.take() {
+            Some(Own::Modeled(own)) => own.remove(&mut self.scene, self.palette.uploader()),
+            Some(Own::Plain(own)) => own.remove(&mut self.scene),
+            None => {}
+        }
+    }
+
+    /// The player's vehicle, when the vehicle has a model.
+    pub fn cab(&mut self) -> Option<&mut own::Modeled> {
+        match &mut self.own {
+            Some(Own::Modeled(own)) => Some(own),
+            _ => None,
+        }
+    }
+
+    /// Waits for models and people, for a picture.
+    pub fn finish(&mut self, sim: &Sim) {
+        self.set_sky(sim);
+        let eye = self.camera(sim, 1.0).position.truncate();
+        self.tiles.finish(&mut self.scene, eye);
+        self.shop.finish();
+        self.people.finish(&mut self.scene);
+    }
+
+    /// Takes streamed tiles, and adds what the worker threads finished.
+    pub fn load(&mut self, sim: &Sim, dt: f32, tiles: Vec<TileEvent>) {
+        self.set_sky(sim);
+        let eye = self.camera(sim, 1.0).position.truncate();
+        self.tiles.update(&mut self.scene, sim, eye, dt, tiles);
+    }
+
+    fn set_sky(&mut self, sim: &Sim) {
+        let env = &mut self.scene.environment;
+        env.unix_time = crate::weather::unix_time(sim.job.date, sim.time);
+        env.weather = sim.weather.sky(sim.time);
+    }
+
+    /// Moves everything to the state between the last two physics steps.
+    pub fn update(&mut self, sim: &Sim, devices: &Devices, f: f64, dt: f32, tiles: Vec<TileEvent>) {
+        self.load(sim, dt, tiles);
+        self.own(sim);
+        let s = subject(sim, f);
+        self.rig.update(&s, dt);
+        let camera = self.camera(sim, f);
+        let eye = camera.position;
+        let up = self.palette.uploader().clone();
+        let inside = matches!(self.rig.mode, Mode::Seat | Mode::Passenger);
+        match &mut self.own {
+            Some(Own::Modeled(own)) => {
+                own.update(&mut self.scene, sim, devices, &up, f, dt);
+                if self.rig.mode == Mode::Seat && self.mirrors {
+                    own.mirrors(&mut self.scene, &camera);
+                } else {
+                    self.scene.views.clear();
+                }
+            }
+            Some(Own::Plain(own)) => own.update(&mut self.scene, sim, f, inside),
+            None => {}
+        }
+        self.mark_stop(sim);
+        self.place_fleet(sim, f, eye, dt);
+        self.people.update(&mut self.scene, sim, f, eye, dt);
+    }
+
+    /// Shows where the front belongs at the next stop.
+    fn mark_stop(&mut self, sim: &Sim) {
+        let mark = sim.ops.tracker().filter(|_| !sim.free()).and_then(|t| {
+            let stop = &t.trip.stops[t.next_stop()?];
+            let left = stop.dist - sim.dist;
+            (left < 180.0 && matches!(sim.leg.kind, crate::sim::leg::LegKind::Trip(_)))
+                .then_some(stop.dist)
+        });
+        let marker = self.scene.instance_mut(self.marker);
+        marker.visible = mark.is_some() && sim.autopilot.is_none();
+        if let Some(dist) = mark {
+            let (p, _) = sim.leg.line.at(dist);
+            self.scene.set_transform(self.marker, Transform::at(p));
+        }
+    }
+
+    fn place_fleet(&mut self, sim: &Sim, f: f64, eye: DVec3, dt: f32) {
+        let Some(street) = &sim.street else { return };
+        // Traffic moves ten times a second.
+        let t = sim.tick_fraction(f);
+        let mut gone: Vec<VehicleId> = self.fleet.keys().copied().collect();
+        for v in street.traffic.vehicles() {
+            let away = v.front().distance(eye);
+            if away > FLEET_REACH || v.presence < 0.1 {
+                continue;
+            }
+            gone.retain(|g| *g != v.id);
+            let spec = v
+                .service
+                .as_ref()
+                .and_then(|s| s.spec)
+                .map(|s| &sim.schedule.curated.specs[s.0 as usize]);
+            let drawn = self.fleet.remove(&v.id);
+            let drawn = match (drawn, spec) {
+                (Some(d @ Drawn::Bus(_)), _) => d,
+                (drawn, Some(spec)) if shop::modeled(spec) => {
+                    let who = Identity {
+                        number: v
+                            .service
+                            .as_ref()
+                            .and_then(|s| s.fleet_numbers.first().copied())
+                            .unwrap_or(Identity::first(spec).number),
+                        garage: String::new(),
+                    };
+                    match (self.shop.get(spec, false, &who), drawn) {
+                        (Some(product), old) => {
+                            if let Some(old) = old {
+                                old.remove(&mut self.scene, self.palette.uploader());
+                            }
+                            let up = self.palette.uploader();
+                            Drawn::Bus(Box::new(fleet::Bus::new(
+                                product,
+                                &who,
+                                spec,
+                                up,
+                                &mut self.scene,
+                            )))
+                        }
+                        (None, Some(old)) => old,
+                        (None, None) => self.plain(v, Some(spec)),
+                    }
+                }
+                (Some(d), _) => d,
+                (None, spec) => self.plain(v, spec),
+            };
+            let mut drawn = drawn;
+            let sign = v.service.as_ref().filter(|s| s.on_trip).map(|s| {
+                let net = &sim.schedule.net;
+                let trip = &net.trips[sim.day.vehicle(s.vehicle).trips[s.trip].ix()];
+                let pattern = &net.patterns[trip.pattern.ix()];
+                let route = &net.routes[pattern.route.ix()];
+                (route.short_name.as_str(), pattern.headsign.as_str())
+            });
+            let up = self.palette.uploader();
+            let at = fleet::Moment { t, away, dt };
+            drawn.update(&mut self.scene, v, sign, up, at);
+            self.fleet.insert(v.id, drawn);
+        }
+        for g in gone {
+            if let Some(d) = self.fleet.remove(&g) {
+                d.remove(&mut self.scene, self.palette.uploader());
+            }
+        }
+    }
+
+    /// A stand-in for a vehicle without a model.
+    fn plain(&mut self, v: &rtd_traffic::Vehicle, spec: Option<&VehicleSpec>) -> Drawn {
+        let meshes: Vec<_> = if let Some(spec) = spec {
+            let body = self.body(spec).sections.clone();
+            let n = body.len();
+            (0..v.sections.len()).map(|i| body[i % n]).collect()
+        } else {
+            let palette = &self.palette;
+            self.cars
+                .entry(v.kind)
+                .or_insert_with(|| bodies::traffic(palette, v))
+                .clone()
+        };
+        let paint = spec.is_none().then(|| bodies::car_paint(v));
+        Drawn::plain(&meshes, paint, &mut self.scene)
+    }
+
+    pub fn camera(&self, sim: &Sim, f: f64) -> Camera {
+        self.rig.camera(&subject(sim, f))
+    }
+
+    pub fn render(
+        &mut self,
+        camera: &Camera,
+        dt: f32,
+        target: Target<'_>,
+        ui: impl FnOnce(&mut Ui<'_>),
+    ) {
+        self.renderer
+            .render(&mut self.scene, camera, dt, target, ui);
+    }
+}
+
+/// Number and livery of the player's vehicle.
+fn identity(sim: &Sim) -> Identity {
+    let number = sim.ops.piece().vehicle.number.split('-').next();
+    let digits = number.and_then(|n| n.trim().parse().ok());
+    Identity {
+        number: digits.unwrap_or(Identity::first(&sim.spec).number),
+        garage: String::new(),
+    }
+}
+
+pub fn subject(sim: &Sim, f: f64) -> Subject<'_> {
+    let (position, orientation) = sim.poses(f)[0];
+    let c = sim.comfort();
+    Subject {
+        spec: &sim.spec,
+        position,
+        orientation,
+        acceleration: Vec3::new(c.longitudinal as f32, c.lateral as f32, 0.0),
+        speed: sim.speed() as f32,
+    }
+}

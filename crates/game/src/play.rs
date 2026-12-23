@@ -1,0 +1,575 @@
+//! A shift under the player's hands: controls, cameras, display, and sound.
+
+use std::collections::VecDeque;
+
+use glam::Vec3;
+use rtd_cabui::Key;
+use rtd_core::vehicle::Blinker;
+use rtd_ops::career::ShiftRecord;
+use rtd_ops::input::{Action, Glance};
+use rtd_ops::output::{NoticeKind, Phase, Status};
+use rtd_passengers::{OperatorAction, RiderId, Tone};
+use rtd_physics::DT;
+use rtd_render::Camera;
+use rtd_vehicles::{ControlKind, control_position, operate};
+
+use crate::config::Config;
+use crate::devices::{Devices, Screen};
+use crate::input::{Command, Input, Pedals};
+use crate::save::Saved;
+use crate::sim::autopilot::Autopilot;
+use crate::sim::cab::{self, Switched};
+use crate::sim::{Sim, worth_showing};
+use crate::sound::Sounds;
+use crate::tutorial::Tutorial;
+use crate::ui::hud::{self, Panel, Toast};
+use crate::view::View;
+use crate::view::camera::{Look, Mode};
+use crate::view::own::Modeled;
+use crate::view::switches::switches;
+
+/// Longer frames slow the game down instead of piling up work.
+const LONGEST_FRAME: f64 = 0.1;
+
+/// What a frame asks of the application.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ask {
+    Pause,
+    Overlay,
+    Screenshot,
+}
+
+pub struct Play {
+    pub sim: Sim,
+    pub pedals: Pedals,
+    pub panel: Panel,
+    pub toasts: Vec<Toast>,
+    /// What the player earned before this session.
+    pub earlier: Option<ShiftRecord>,
+    status: Status,
+    pub devices: Devices,
+    /// Seconds not yet simulated.
+    owed: f64,
+    /// Position between the last two physics steps.
+    pub f: f64,
+    saved_at: Option<(usize, usize)>,
+    turning: bool,
+    /// The camera sits in the operator's seat.
+    seated: bool,
+    /// Seconds left to hold the brake for the interlock assist.
+    tap: f32,
+    tutorial: Option<Tutorial>,
+    /// A switch which the player clicked, for the next frame.
+    clicked: Option<Command>,
+    /// A button in the cab which the player holds down.
+    pressing: Option<String>,
+    touching: Option<Screen>,
+    /// Microseconds of simulation per frame, newest last.
+    pub cost: VecDeque<f32>,
+}
+
+impl Play {
+    pub fn new(sim: Sim, earlier: Option<ShiftRecord>) -> Self {
+        let status = sim.ops.status();
+        Self {
+            devices: Devices::new(&sim),
+            sim,
+            pedals: Pedals::default(),
+            panel: Panel::default(),
+            toasts: Vec::new(),
+            earlier,
+            status,
+            owed: 0.0,
+            f: 1.0,
+            saved_at: None,
+            turning: false,
+            seated: true,
+            tap: 0.0,
+            tutorial: None,
+            clicked: None,
+            pressing: None,
+            touching: None,
+            cost: VecDeque::new(),
+        }
+    }
+
+    pub fn say(&mut self, text: impl Into<String>) {
+        self.toasts.push(Toast {
+            text: text.into(),
+            color: crate::ui::theme::TEXT,
+            until: self.sim.time + 5.0,
+        });
+    }
+
+    /// Advances by `dt` seconds of real time.  `mouse` is the pointer's
+    /// motion while the player looks around, in pixels.
+    pub fn update(
+        &mut self,
+        dt: f64,
+        input: &mut Input,
+        config: &mut Config,
+        view: &mut View,
+        sounds: &mut Sounds,
+        mouse: glam::Vec2,
+    ) -> Vec<Ask> {
+        let mut asks = Vec::new();
+        let dt = dt.min(LONGEST_FRAME);
+        let mut pressed = input.take_pressed(&config.bindings);
+        pressed.extend(self.clicked.take());
+        for c in pressed {
+            self.command(c, config, view, sounds, &mut asks);
+        }
+        self.look(input, config, view, mouse, dt as f32);
+        self.seated = view.rig.mode == Mode::Seat;
+        if let Some(t) = &mut self.tutorial
+            && !t.update(&self.sim)
+        {
+            self.tutorial = None;
+            config.play.finished_tutorial = true;
+        }
+        if self.sim.autopilot.is_none() {
+            // The driving keys fly the free camera instead.
+            let driving = view.rig.mode != Mode::Free && self.sim.foot.is_none();
+            self.drive(driving.then_some(input), config, dt as f32);
+        }
+        if let (Some(name), Some(cab)) = (&self.pressing, view.cab()) {
+            operate(name, 1.0, &mut self.sim.controls, &mut cab.signals);
+        }
+
+        self.sim.automatic_bags = config.assists.baggage;
+        self.stride(input, config, view, dt);
+
+        let began = std::time::Instant::now();
+        self.owed += dt;
+        let mut heard = Vec::new();
+        while self.owed >= DT {
+            self.owed -= DT;
+            self.sim.step();
+            heard.append(&mut self.sim.heard);
+        }
+        self.f = self.owed / DT;
+        self.cost.push_back(began.elapsed().as_secs_f32() * 1e6);
+        if self.cost.len() > 240 {
+            self.cost.pop_front();
+        }
+
+        let tones = self.devices.update(&mut self.sim, &self.status, &heard, dt);
+        sounds.devices(&tones);
+
+        let notices = std::mem::take(&mut self.sim.notices);
+        sounds.events(&self.sim, &heard, &notices);
+        for n in &notices {
+            match &n.kind {
+                NoticeKind::Phase(Phase::Complete) => {}
+                k if worth_showing(k) => {
+                    self.toasts.extend(hud::toast(k, &n.text, self.sim.time));
+                }
+                _ => {}
+            }
+        }
+        let now = self.sim.time;
+        self.toasts.retain(|t| t.until > now);
+        self.status = self.sim.ops.status();
+        self.save_progress();
+        asks
+    }
+
+    fn command(
+        &mut self,
+        c: Command,
+        config: &mut Config,
+        view: &mut View,
+        sounds: &mut Sounds,
+        asks: &mut Vec<Ask>,
+    ) {
+        let sim = &mut self.sim;
+        let toggle = |panel: &mut Panel, to: Panel| {
+            *panel = if *panel == to { Panel::None } else { to };
+        };
+        let camera = |view: &mut View, mode: Mode| {
+            let subject = crate::view::subject(sim, 1.0);
+            view.rig.select(mode, &subject);
+        };
+        match c {
+            Command::Pause if self.panel != Panel::None => self.panel = Panel::None,
+            Command::Pause => asks.push(Ask::Pause),
+            Command::Overlay => asks.push(Ask::Overlay),
+            Command::Screenshot => asks.push(Ask::Screenshot),
+            Command::Hud => config.play.hud = !config.play.hud,
+            Command::Camera => camera(view, view.rig.mode.next()),
+            Command::CameraSeat => camera(view, Mode::Seat),
+            Command::CameraFollow => camera(view, Mode::Follow),
+            Command::CameraFree => camera(view, Mode::Free),
+            Command::CameraPassenger => camera(view, Mode::Passenger),
+            Command::CameraCurb => camera(view, Mode::Curb),
+            Command::Riders => toggle(&mut self.panel, Panel::Riders),
+            Command::Terminal => toggle(&mut self.panel, Panel::Terminal),
+            Command::Duties => toggle(&mut self.panel, Panel::Duties),
+            Command::Greet => {
+                sim.talk(OperatorAction::Greet { tone: Tone::Warm });
+                sounds.operator("Good to see you.");
+            }
+            Command::Announce => {
+                let next = sim.ops.tracker().and_then(|t| {
+                    let i = t.next_stop()?;
+                    Some((i, t.trip.stops[i].name.clone()))
+                });
+                if let Some((i, name)) = next {
+                    sim.act(Action::AnnounceStop(i));
+                    sounds.operator(&format!("Next stop, {name}."));
+                }
+            }
+            Command::Walk => {
+                if let Some(why) = sim.walk() {
+                    self.say(why);
+                }
+            }
+            Command::FrontDoor if sim.foot.is_some() => sim.use_target(),
+            Command::Skip if sim.free() => {}
+            Command::Skip => {
+                if matches!(sim.ops.phase(), Phase::InService { .. }) {
+                    self.say("Pause the game to skip the rest of a trip.");
+                } else {
+                    sim.skip();
+                    self.pedals.reset();
+                }
+            }
+            Command::Autopilot => {
+                let on = sim.autopilot.is_none();
+                sim.autopilot = on.then(|| Box::new(Autopilot::taking_over(sim)));
+                self.pedals.reset();
+                self.say(if on {
+                    "The computer drives.  Press again to take over."
+                } else {
+                    "You have the wheel."
+                });
+            }
+            Command::Engine => {
+                if sim.speed().abs() < 0.3 {
+                    sim.engine_on = !sim.engine_on;
+                }
+            }
+            Command::MouseSteer => {
+                self.pedals.mouse_steering = !self.pedals.mouse_steering;
+                self.say(if self.pedals.mouse_steering {
+                    "The mouse steers."
+                } else {
+                    "The mouse looks around."
+                });
+            }
+            Command::GlanceLeft => sim.look_aside(true),
+            Command::GlanceRight => sim.look_aside(false),
+            Command::GlanceInterior => sim.glance(Glance::InteriorMirror),
+            _ => {
+                let speed = sim.speed() as f32;
+                let spec = &sim.spec;
+                match cab::press(c, &mut sim.controls, spec, speed) {
+                    Switched::No => self.say(format!("{}: not now.", c.label())),
+                    Switched::Yes | Switched::Unrelated => {}
+                }
+            }
+        }
+    }
+
+    fn look(
+        &mut self,
+        input: &Input,
+        config: &Config,
+        view: &mut View,
+        mouse: glam::Vec2,
+        dt: f32,
+    ) {
+        let held = |c| input.held(&config.bindings, c);
+        let rig = &mut view.rig;
+        rig.look = if held(Command::GlanceLeft) {
+            Some(Look::LeftMirror)
+        } else if held(Command::GlanceRight) {
+            Some(Look::RightMirror)
+        } else if held(Command::GlanceInterior) {
+            Some(Look::Interior)
+        } else {
+            None
+        };
+        if self.pedals.mouse_steering {
+            self.pedals.mouse_moved(mouse.x, config);
+        } else if mouse != glam::Vec2::ZERO {
+            let gain = 0.0025 * config.steering.look_sensitivity;
+            rig.turn(-mouse.x * gain, -mouse.y * gain);
+        }
+        let stick = |a| input.axis(config, a);
+        use crate::input::Axis;
+        let pan = glam::vec2(stick(Axis::LookX), stick(Axis::LookY));
+        if pan != glam::Vec2::ZERO {
+            let rate = 2.2 * config.steering.look_sensitivity * dt;
+            rig.turn(-pan.x * rate, pan.y * rate);
+        }
+        if rig.mode == Mode::Free {
+            let sign = |a, b| f32::from(i8::from(held(a)) - i8::from(held(b)));
+            let wish = Vec3::new(
+                sign(Command::Accelerate, Command::Brake),
+                sign(Command::SteerLeft, Command::SteerRight),
+                sign(Command::MoveUp, Command::MoveDown),
+            );
+            rig.fly(wish, held(Command::Horn), dt);
+        }
+    }
+
+    /// Walks with the driving keys.
+    fn stride(&mut self, input: &Input, config: &Config, view: &mut View, dt: f64) {
+        if self.sim.foot.is_some() {
+            use crate::input::Axis;
+            let held = |c| input.held(&config.bindings, c);
+            let sign = |a, b| f32::from(i8::from(held(a)) - i8::from(held(b)));
+            let stick = |a| input.axis(config, a);
+            let wish = glam::vec2(
+                sign(Command::Accelerate, Command::Brake) + stick(Axis::Accelerator)
+                    - stick(Axis::BrakePedal),
+                sign(Command::SteerLeft, Command::SteerRight) - stick(Axis::Steering),
+            );
+            let pace = if held(Command::Horn) { 3.2 } else { 1.7 };
+            let heading = f64::from(view.rig.free.1);
+            self.sim
+                .stride(wish.clamp_length_max(1.0) * pace, heading, dt);
+        }
+        let feet = self.sim.foot.as_ref().map(|f| f.pos);
+        view.rig
+            .follow_foot(feet, &crate::view::subject(&self.sim, 1.0));
+    }
+
+    fn drive(&mut self, input: Option<&Input>, config: &Config, dt: f32) {
+        let sim = &mut self.sim;
+        let speed = sim.speed() as f32;
+        let d = input.map_or_else(Default::default, |i| {
+            self.pedals.update(i, config, speed, dt)
+        });
+        let held = |c| input.is_some_and(|i| i.held(&config.bindings, c));
+        let rail = sim.rail();
+        let interlock = sim.player.lead().interlock;
+        let c = &mut sim.controls;
+        c.steering = d.steering;
+        c.throttle = if rail { 0.0 } else { d.throttle };
+        c.brake = if rail { 0.0 } else { d.brake };
+        c.master = if rail { d.master } else { 0.0 };
+        c.horn = held(Command::Horn);
+        c.bell = held(Command::Bell);
+        c.emergency_brake = held(Command::EmergencyBrake);
+        c.deadman_held = config.assists.deadman || d.master != 0.0 || held(Command::Coast);
+
+        // A tap on the brake lets the bus go once the doors have closed.
+        let shut = c.doors_open.iter().all(|&o| !o) && !c.ramp && !c.kneel;
+        if config.assists.interlock && !rail && interlock && shut && speed.abs() < 0.2 {
+            self.tap = 0.25;
+        }
+        if self.tap > 0.0 {
+            self.tap -= dt;
+            c.brake = c.brake.max(0.4);
+        }
+        let turning = sim.turning();
+        if self.turning && !turning && config.assists.signals {
+            let c = &mut sim.controls;
+            if matches!(c.blinker, Blinker::Left | Blinker::Right) {
+                c.blinker = Blinker::Off;
+            }
+        }
+        self.turning = turning;
+    }
+
+    /// Saves after every stop.
+    fn save_progress(&mut self) {
+        let at = self
+            .sim
+            .trip()
+            .zip(self.sim.ops.tracker().and_then(|t| t.next_stop()));
+        if at == self.saved_at {
+            return;
+        }
+        self.saved_at = at;
+        self.save();
+    }
+
+    pub fn tutorial(&mut self) {
+        self.tutorial = Some(Tutorial::new(self.sim.time));
+    }
+
+    /// A switch of the cab under the pointer.
+    fn switches(&mut self, ctx: &egui::Context, config: &Config, camera: &Camera, view: &mut View) {
+        let Some(p) = ctx.pointer_hover_pos() else {
+            return;
+        };
+        if let Some(cab) = view.cab() {
+            self.modeled_switches(ctx, config, camera, cab, p);
+            return;
+        }
+        if self.sim.autopilot.is_some() || ctx.egui_wants_pointer_input() {
+            return;
+        }
+        let subject = crate::view::subject(&self.sim, self.f);
+        let found = switches(&self.sim.spec, subject.eye())
+            .into_iter()
+            .filter_map(|s| {
+                let at = subject.position + subject.orientation * s.at.as_dvec3();
+                let at = project(camera, ctx.content_rect(), at)?;
+                Some((at.distance(p), at, s.command))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .filter(|f| f.0 < 20.0);
+        if let Some((_, at, command)) = found {
+            hud::switch(ctx, &config.bindings, Some(command), command.label(), at);
+            if ctx.input(|i| i.pointer.primary_clicked()) {
+                self.clicked = Some(command);
+            }
+        }
+    }
+
+    fn modeled_switches(
+        &mut self,
+        ctx: &egui::Context,
+        config: &Config,
+        camera: &Camera,
+        cab: &mut Modeled,
+        p: egui::Pos2,
+    ) {
+        let released = ctx.input(|i| !i.pointer.primary_down());
+        if let Some(name) = self.pressing.take_if(|_| released) {
+            operate(&name, 0.0, &mut self.sim.controls, &mut cab.signals);
+        }
+        if let Some(s) = self.touching.take_if(|_| released) {
+            self.devices.release(s);
+        }
+        if self.sim.autopilot.is_some() || ctx.egui_wants_pointer_input() {
+            return;
+        }
+        let screen = ctx.content_rect();
+        let subject = crate::view::subject(&self.sim, self.f);
+        let back = subject.orientation.inverse();
+        let origin = (back * (camera.position - subject.position)).as_vec3();
+        let ray = back.as_quat() * ray(camera, screen, p);
+        if let Some((s, [x, y])) = cab.display(origin, ray) {
+            ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+            if ctx.input(|i| i.pointer.primary_pressed()) {
+                self.devices.touch(s, x, y);
+                self.touching = Some(s);
+            }
+            return;
+        }
+        let Some((control, at)) = cab.pick(origin, ray) else {
+            return;
+        };
+        let (name, kind) = (control.name.clone(), control.kind);
+        let label = control.label.clone();
+        if kind == ControlKind::Analog {
+            return;
+        }
+        let at = subject.position + subject.orientation * at.as_dvec3();
+        let command = cab::command(&name);
+        if let Some(at) = project(camera, screen, at) {
+            let label = command.map_or(label, |c| c.label().to_owned());
+            hud::switch(ctx, &config.bindings, command, &label, at);
+        }
+        if !ctx.input(|i| i.pointer.primary_pressed()) {
+            return;
+        }
+        let controls = &mut self.sim.controls;
+        match (command, kind) {
+            (Some(c), _) => self.clicked = Some(c),
+            _ if name == "doors" => {
+                let speed = self.sim.player.speed() as f32;
+                if let Switched::No = cab::door_lever(controls, speed) {
+                    self.say("Stop before the doors open.");
+                }
+            }
+            (_, ControlKind::Switch { positions }) => {
+                let now = control_position(&name, controls, &cab.signals);
+                let last = f32::from(positions.max(2) - 1);
+                let next = (now * last).round() + 1.0;
+                let to = if next > last { 0.0 } else { next / last };
+                operate(&name, to, controls, &mut cab.signals);
+            }
+            _ => {
+                if let Some(key) = farebox_key(&name) {
+                    self.devices.key(Screen::Farebox, key);
+                }
+                self.pressing = Some(name);
+            }
+        }
+    }
+
+    pub fn save(&self) {
+        if let Some(s) = Saved::new(&self.sim, self.earlier.as_ref())
+            && let Err(e) = s.write()
+        {
+            tracing::warn!("the shift was not saved: {e:#}");
+        }
+    }
+
+    /// Draws the display and the panels.
+    pub fn show(&mut self, ctx: &egui::Context, config: &Config, camera: &Camera, view: &mut View) {
+        let status = &self.status;
+        let sim = &self.sim;
+        let place = |r: RiderId| {
+            let rider = sim.riders.rider(r)?;
+            let head = sim.rider_position(rider) + glam::DVec3::Z * 1.9;
+            project(camera, ctx.content_rect(), head)
+        };
+        if sim.free() && !matches!(self.panel, Panel::None) {
+            self.panel = Panel::None;
+        }
+        hud::speech(ctx, sim, place);
+        if config.play.thoughts {
+            hud::thoughts(ctx, sim, place);
+        }
+        if config.play.hud {
+            hud::overlay(ctx, sim, config, status);
+        }
+        let hint = (config.play.hints && sim.autopilot.is_none() && sim.foot.is_none())
+            .then(|| hud::hint(sim, status, &config.bindings))
+            .flatten();
+        hud::messages(ctx, &self.toasts, hint.as_deref(), sim.time);
+        if let Some((text, done)) = sim.prompt() {
+            hud::prompt(ctx, &config.bindings, &text, done);
+        }
+        if let Some(t) = &self.tutorial {
+            t.show(ctx, &config.bindings);
+        }
+        match self.panel {
+            Panel::None if self.seated => self.switches(ctx, config, camera, view),
+            Panel::None => {}
+            Panel::Terminal => hud::terminal(
+                ctx,
+                &mut self.sim,
+                status,
+                &mut self.devices,
+                &mut self.panel,
+            ),
+            Panel::Riders => hud::riders(ctx, &mut self.sim, status, &mut self.panel),
+            Panel::Duties => hud::duties(ctx, &mut self.sim, status, &mut self.panel),
+        }
+    }
+}
+
+/// The key of the farebox which a control of the cab stands for.
+fn farebox_key(control: &str) -> Option<Key> {
+    Some(match control.strip_prefix("farebox.")? {
+        "*" => Key::Star,
+        "#" => Key::Hash,
+        "dump" => Key::Enter,
+        digit => Key::Digit(digit.parse().ok()?),
+    })
+}
+
+/// Direction from the camera through a point of the screen.
+fn ray(camera: &Camera, screen: egui::Rect, p: egui::Pos2) -> Vec3 {
+    let scale = (camera.fov_y / 2.0).tan() / (screen.height() / 2.0);
+    let d = (p - screen.center()) * scale;
+    camera.rotation * Vec3::new(1.0, -d.x, -d.y)
+}
+
+/// Where a point of the world appears on the screen, in points.
+pub fn project(camera: &Camera, screen: egui::Rect, p: glam::DVec3) -> Option<egui::Pos2> {
+    let v = camera.rotation.inverse() * (p - camera.position).as_vec3();
+    if v.x < 0.4 {
+        return None;
+    }
+    let scale = screen.height() / 2.0 / (camera.fov_y / 2.0).tan();
+    Some(screen.center() - egui::vec2(v.y, v.z) / v.x * scale)
+}

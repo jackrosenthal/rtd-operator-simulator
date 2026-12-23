@@ -1,0 +1,427 @@
+//! Full-screen menus apart from work and settings.
+
+use egui::{Align, Color32, Layout, Rect, RichText, ScrollArea, Ui, pos2, vec2};
+use rtd_ops::career::{Career, Standing};
+use rtd_ops::debrief::Debrief;
+use rtd_ops::rules::Severity;
+
+use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
+use crate::data::Missing;
+use crate::scenario::{self, Scenario};
+
+/// Centers a column of a menu, and draws the backdrop.
+pub fn page<R>(ui: &mut Ui, width: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let full = ui.max_rect();
+    theme::backdrop(ui, full);
+    let width = width.min(full.width() - 32.0);
+    let left = full.center().x - width / 2.0;
+    let rect = Rect::from_min_max(
+        pos2(left, full.top() + 28.0),
+        pos2(left + width, full.bottom() - 28.0),
+    );
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    add(&mut child)
+}
+
+/// The title with a way back.
+pub fn heading(ui: &mut Ui, text: &str) -> bool {
+    let mut back = false;
+    ui.horizontal(|ui| {
+        theme::title(ui, text);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            back = theme::secondary(ui, "Back");
+        });
+    });
+    ui.add_space(10.0);
+    back || ui.input(|i| i.key_pressed(egui::Key::Escape))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleChoice {
+    Resume,
+    Work,
+    Suggested,
+    Tutorial,
+    Career,
+    Settings,
+    Quit,
+}
+
+pub fn title(ui: &mut Ui, saved: Option<&str>, date: &str, ready: bool) -> Option<TitleChoice> {
+    let full = ui.max_rect();
+    theme::backdrop(ui, full);
+    let mut choice = None;
+    let left = (full.width() * 0.09).max(24.0);
+    let rect = Rect::from_min_max(
+        full.min + vec2(left, (full.height() * 0.1).max(16.0)),
+        full.max - vec2(24.0, 24.0),
+    );
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    let ui = &mut ui;
+    ui.label(
+        RichText::new("RTD Bus Driver Simulator")
+            .font(theme::condensed(58.0))
+            .color(Color32::WHITE),
+    );
+    ui.label(theme::muted(date).size(17.0));
+    ui.add_space(18.0);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    if let Some(s) = saved {
+        if theme::menu_entry(ui, "Resume shift", ready) {
+            choice = Some(TitleChoice::Resume);
+        }
+        ui.horizontal(|ui| {
+            ui.add_space(24.0);
+            ui.label(theme::muted(s).size(14.0));
+        });
+    }
+    for (label, c, needs) in [
+        ("Choose work", TitleChoice::Work, true),
+        ("Suggested drives", TitleChoice::Suggested, true),
+        ("Learn to drive", TitleChoice::Tutorial, true),
+        ("Career", TitleChoice::Career, false),
+        ("Settings", TitleChoice::Settings, false),
+        ("Quit", TitleChoice::Quit, false),
+    ] {
+        if theme::menu_entry(ui, label, ready || !needs) {
+            choice = Some(c);
+        }
+    }
+    if !ready {
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(theme::muted("Reading the schedule"));
+        });
+    }
+    choice
+}
+
+/// Explains how to build the packs.  Returns true to look again.
+pub fn missing(ui: &mut Ui, m: &Missing) -> (bool, bool) {
+    page(ui, 760.0, |ui| {
+        ui.add_space(30.0);
+        theme::title(
+            ui,
+            if m.outdated {
+                "The data packs need a rebuild"
+            } else {
+                "The game needs data packs"
+            },
+        );
+        ui.add_space(8.0);
+        ui.label(if m.outdated {
+            "This version of the game cannot read the packs on this computer.  Run this command \
+             in the project directory, and then try again."
+        } else {
+            "RTD's schedule and the map of the region come from public sources.  The pipeline \
+             downloads a few gigabytes, and then compiles the packs.  Run this command in the \
+             project directory:"
+        });
+        ui.add_space(12.0);
+        theme::panel().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(m.command())
+                        .monospace()
+                        .size(16.0)
+                        .color(AMBER),
+                );
+                if ui.button("Copy").clicked() {
+                    ui.ctx().copy_text(m.command().into());
+                }
+            });
+        });
+        ui.add_space(12.0);
+        ui.label(theme::muted(format!(
+            "Packs belong in {}.",
+            m.dir.display()
+        )));
+        ui.label(theme::muted(format!("Details: {}", m.reason)).size(13.0));
+        ui.add_space(18.0);
+        ui.horizontal(|ui| {
+            let again = theme::primary(ui, "Try again", true);
+            (again, theme::secondary(ui, "Quit"))
+        })
+        .inner
+    })
+}
+
+/// Returns true once the player leaves the page.
+pub fn suggested(ui: &mut Ui) -> (bool, Option<&'static Scenario>) {
+    let mut pick = None;
+    let back = page(ui, 980.0, |ui| {
+        let back = heading(ui, "Suggested drives");
+        ScrollArea::vertical().show(ui, |ui| {
+            for s in scenario::ALL {
+                theme::panel().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(ui.available_width() - 150.0);
+                            ui.label(
+                                RichText::new(s.name)
+                                    .font(theme::condensed(28.0))
+                                    .color(Color32::WHITE),
+                            );
+                            ui.label(theme::muted(s.when));
+                            ui.add_space(4.0);
+                            ui.label(s.story);
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if theme::primary(ui, "Drive", true) {
+                                pick = Some(s);
+                            }
+                        });
+                    });
+                });
+                ui.add_space(10.0);
+            }
+        });
+        back
+    });
+    (back, pick)
+}
+
+pub fn loading(ui: &mut Ui, what: &str, detail: &str, progress: Option<f32>) {
+    let full = ui.max_rect();
+    theme::backdrop(ui, full);
+    let p = ui.painter();
+    let c = full.center();
+    p.text(
+        c - vec2(0.0, 46.0),
+        egui::Align2::CENTER_CENTER,
+        what,
+        theme::condensed(40.0),
+        Color32::WHITE,
+    );
+    p.text(
+        c - vec2(0.0, 8.0),
+        egui::Align2::CENTER_CENTER,
+        detail,
+        theme::body(16.0),
+        MUTED,
+    );
+    let bar = Rect::from_center_size(c + vec2(0.0, 26.0), vec2(320.0, 4.0));
+    p.rect_filled(bar, 2.0, theme::RAISED);
+    let (from, to) = match progress {
+        Some(f) => (0.0, f.clamp(0.0, 1.0)),
+        None => {
+            let t = (ui.input(|i| i.time) * 0.7).fract() as f32;
+            ((t * 1.3 - 0.3).max(0.0), (t * 1.3).min(1.0))
+        }
+    };
+    let lit = Rect::from_min_max(
+        pos2(bar.left() + bar.width() * from, bar.top()),
+        pos2(bar.left() + bar.width() * to, bar.bottom()),
+    );
+    p.rect_filled(lit, 2.0, AMBER);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PauseChoice {
+    Continue,
+    Settings,
+    Skip,
+    EndShift,
+}
+
+pub fn pause(ui: &mut Ui, place: &str, skip: &str) -> Option<PauseChoice> {
+    let full = ui.max_rect();
+    ui.painter()
+        .rect_filled(full, 0.0, Color32::from_rgba_unmultiplied(8, 11, 14, 215));
+    let rect = Rect::from_min_max(
+        full.min + vec2(full.width() * 0.09, full.height() * 0.18),
+        full.max,
+    );
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    let ui = &mut ui;
+    theme::title(ui, "Paused");
+    ui.label(theme::muted(place));
+    ui.add_space(16.0);
+    let mut out = None;
+    for (label, c) in [
+        ("Continue", PauseChoice::Continue),
+        (skip, PauseChoice::Skip),
+        ("Settings", PauseChoice::Settings),
+        ("End the shift", PauseChoice::EndShift),
+    ] {
+        if theme::menu_entry(ui, label, true) {
+            out = Some(c);
+        }
+    }
+    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        out = Some(PauseChoice::Continue);
+    }
+    out
+}
+
+fn standing(s: Standing) -> (&'static str, Color32) {
+    match s {
+        Standing::Good => ("In good standing", GREEN),
+        Standing::Jeopardy => ("Job in jeopardy", AMBER),
+        Standing::Termination => ("Facing termination", RED),
+    }
+}
+
+fn percent(a: u32, b: u32) -> String {
+    if b == 0 {
+        "–".into()
+    } else {
+        format!("{:.0}%", f64::from(a) / f64::from(b) * 100.0)
+    }
+}
+
+fn charge(ui: &mut Ui, c: &rtd_ops::career::Charge) {
+    ui.horizontal(|ui| {
+        let color = if c.severity == Severity::Advice {
+            MUTED
+        } else {
+            RED
+        };
+        let points = if c.points == 0 {
+            "Advice".to_owned()
+        } else {
+            format!("{} pt", c.points)
+        };
+        ui.allocate_ui(vec2(64.0, 22.0), |ui| {
+            ui.set_min_width(64.0);
+            ui.label(RichText::new(points).font(theme::strong(14.0)).color(color));
+        });
+        let times = if c.times > 1 {
+            format!("  × {}", c.times)
+        } else {
+            String::new()
+        };
+        ui.label(format!("{}{times}", c.title));
+    });
+}
+
+/// Returns true when the player is done reading.
+pub fn debrief(ui: &mut Ui, d: &Debrief) -> bool {
+    page(ui, 1040.0, |ui| {
+        let r = &d.record;
+        ui.horizontal(|ui| {
+            theme::title(ui, "End of shift");
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let (text, color) = standing(d.standing);
+                ui.label(RichText::new(text).font(theme::strong(17.0)).color(color));
+            });
+        });
+        ui.label(theme::muted(format!(
+            "{}, vehicle {}, route {}",
+            r.date.strftime("%A, %B %-d, %Y"),
+            r.vehicle,
+            r.routes.join(", "),
+        )));
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 34.0;
+            theme::stat(ui, percent(r.on_time, r.departures), "on time");
+            theme::stat(ui, r.departures.to_string(), "timepoint departures");
+            let boarded: u32 = d.trips.iter().map(|t| t.tally.boarded).sum();
+            theme::stat(ui, boarded.to_string(), "customers boarded");
+            let miles: f64 = d.trips.iter().map(|t| t.tally.miles).sum();
+            theme::stat(ui, format!("{miles:.1}"), "miles in service");
+            theme::stat(ui, d.points.to_string(), "points on record");
+        });
+        ui.add_space(14.0);
+        let height = (ui.available_height() - 66.0).max(80.0);
+        ScrollArea::vertical().max_height(height).show(ui, |ui| {
+            for line in &d.narrative {
+                ui.label(RichText::new(line).size(16.0));
+            }
+            ui.columns(2, |c| {
+                let ui = &mut c[0];
+                theme::section(ui, "Against the rules");
+                if r.charges.is_empty() {
+                    ui.label(theme::muted("No points this shift."));
+                }
+                for x in &r.charges {
+                    charge(ui, x);
+                }
+                if !d.advice.is_empty() {
+                    theme::section(ui, "Advice");
+                    for x in &d.advice {
+                        charge(ui, x);
+                    }
+                }
+                let ui = &mut c[1];
+                theme::section(ui, "Done well");
+                if d.commendations.is_empty() {
+                    ui.label(theme::muted("No commendations this shift."));
+                }
+                for x in &d.commendations {
+                    ui.label(RichText::new(&x.title).color(GREEN));
+                }
+                if !d.comments.is_empty() {
+                    theme::section(ui, "Customer comments");
+                    for (text, good) in &d.comments {
+                        let color = if *good { GREEN } else { TEXT };
+                        ui.label(RichText::new(format!("“{text}”")).color(color));
+                    }
+                }
+                theme::section(ui, "Trips");
+                for t in &d.trips {
+                    let worst = t.tally.worst_deviation / 60.0;
+                    ui.label(format!(
+                        "{}  {} to {}, worst {worst:+.0} min",
+                        t.start, t.route, t.headsign
+                    ));
+                }
+            });
+        });
+        ui.add_space(8.0);
+        theme::primary(ui, "Finish", true)
+    })
+}
+
+/// Returns true when the player goes back.
+pub fn career(ui: &mut Ui, career: &Career) -> bool {
+    page(ui, 900.0, |ui| {
+        let back = heading(ui, "Career");
+        if career.shifts.is_empty() {
+            ui.label("Finish a shift, and the record appears here.");
+            return back;
+        }
+        let sum = |f: fn(&rtd_ops::career::ShiftRecord) -> u32| career.shifts.iter().map(f).sum();
+        let (departures, on_time): (u32, u32) = (sum(|s| s.departures), sum(|s| s.on_time));
+        let praise: u32 = sum(|s| s.commendations);
+        let complaints: u32 = sum(|s| s.complaints);
+        let hours: f64 = career.shifts.iter().map(|s| s.hours).sum();
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 34.0;
+            theme::stat(ui, career.shifts.len().to_string(), "shifts");
+            theme::stat(ui, format!("{hours:.1}"), "hours");
+            theme::stat(ui, percent(on_time, departures), "on time");
+            theme::stat(ui, praise.to_string(), "commendations");
+            theme::stat(ui, complaints.to_string(), "complaints");
+        });
+        ui.add_space(14.0);
+        ScrollArea::vertical().show(ui, |ui| {
+            for s in career.shifts.iter().rev() {
+                theme::panel().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(s.date.strftime("%b %-d, %Y").to_string())
+                                .font(theme::strong(16.0)),
+                        );
+                        ui.label(theme::muted(format!(
+                            "route {}, {} trips, {} on time",
+                            s.routes.join(", "),
+                            s.trips,
+                            percent(s.on_time, s.departures)
+                        )));
+                    });
+                    for c in &s.charges {
+                        charge(ui, c);
+                    }
+                });
+                ui.add_space(6.0);
+            }
+        });
+        back
+    })
+}

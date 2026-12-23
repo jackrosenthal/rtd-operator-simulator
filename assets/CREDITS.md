@@ -37,6 +37,16 @@ Files in `crates/cabui/fonts` are under the
 - Liberation Sans and Liberation Mono 2.1.5: Copyright 2010 Google Corporation,
   and copyright 2012 Red Hat, Inc.
 
+## Menus
+
+- Barlow and Barlow Condensed, in `fonts/`: Copyright 2017 The Barlow Project
+  Authors, under the SIL Open Font License in `fonts/Barlow-OFL.txt`.
+
+## Climate
+
+Monthly normals for 1991 to 2020 at Denver International Airport and Central
+Park, from NOAA's National Centers for Environmental Information.
+
 ## Vehicle liveries
 
 Traced files come from the

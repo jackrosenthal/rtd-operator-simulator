@@ -1,0 +1,304 @@
+//! Hands and feet of the automatic operator: follows a course, and stops at a
+//! mark.
+
+use glam::DVec2;
+use rtd_core::vehicle::{Controls, Gear};
+use rtd_physics::{Bus, DT, Train};
+
+use super::course::{Course, angle_between};
+
+/// Planned braking in m/s², well inside what standing riders tolerate.
+const BRAKE: f64 = 0.75;
+const POWER: f64 = 0.95;
+/// m/s³
+const JERK: f64 = 0.7;
+/// Between the wheels and a curb, in meters.
+const CLEARANCE: f64 = 0.3;
+/// Farthest swing for a corner.
+const WIDEST: f64 = 2.8;
+/// The front rests this close to a mark, in meters.
+pub const CLOSE: f64 = 0.35;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pilot {
+    /// Wanted acceleration after jerk limiting.
+    wanted: f64,
+    /// Corrects for grades, load, and road resistance.
+    trim: f64,
+    steering: f64,
+    /// Meters left of the course, for corners.
+    wide: f64,
+}
+
+/// What the pilot must respect besides the course.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Goal {
+    /// Distance along the course where the front must stop.
+    pub stop_at: Option<f64>,
+    /// Speed of slower traffic ahead and the gap to it.
+    pub lead: Option<(f64, f64)>,
+    /// Stay put.
+    pub hold: bool,
+    /// Lowers the course's speed, e.g., on snow.
+    pub care: f64,
+    /// Fraction of the usual speed, to lose time.
+    pub pace: Option<f64>,
+    /// Highest speed for now.
+    pub limit: Option<f64>,
+    /// Meters to the curbs at the left and the right.
+    pub room: (f64, f64),
+    /// Stops at the curb beside the course.
+    pub bays: [Option<Bay>; 2],
+    /// A way around a vehicle which stands in the lane.
+    pub around: Option<Bay>,
+}
+
+/// A stretch beside the course, e.g., the curb at a stop.
+#[derive(Clone, Copy, Debug)]
+pub struct Bay {
+    /// Where the front stops, or where the stretch ends.
+    pub dist: f64,
+    /// Meters before `dist` where the stretch begins.
+    pub length: f64,
+    /// Meters to move over, before and after.
+    pub ramp: f64,
+    /// Meters right of the course.
+    pub right: f64,
+}
+
+impl Bay {
+    pub fn curb(dist: f64, right: f64) -> Self {
+        Self {
+            dist,
+            length: 9.0,
+            ramp: 24.0,
+            right,
+        }
+    }
+
+    /// Meters right of the course, and the change per meter.
+    fn offset(&self, dist: f64) -> (f64, f64) {
+        // The whole bus stands parallel to the curb.
+        let past = dist - (self.dist + 0.5);
+        let before = (self.dist - self.length) - dist;
+        let (outside, sign) = if before > past {
+            (before, 1.0)
+        } else {
+            (past, -1.0)
+        };
+        let f = (1.0 - outside / self.ramp).clamp(0.0, 1.0);
+        let slope = 6.0 * f * (1.0 - f) / self.ramp * sign;
+        (self.right * f * f * (3.0 - 2.0 * f), self.right * slope)
+    }
+}
+
+/// Highest speed which stops in `gap` meters, creeping up to the mark.
+fn stopping_speed(gap: f64) -> f64 {
+    if gap <= CLOSE {
+        0.0
+    } else {
+        (2.0 * BRAKE * (gap - CLOSE)).sqrt().max(0.45)
+    }
+}
+
+impl Pilot {
+    /// Speed to hold now, and the acceleration to hold it.
+    fn plan(&mut self, dist: f64, speed: f64, cruise: f64, goal: &Goal) -> f64 {
+        let mut target = cruise * goal.pace.unwrap_or(1.0);
+        if let Some(limit) = goal.limit {
+            target = target.min(limit);
+        }
+        if let Some(mark) = goal.stop_at {
+            target = target.min(stopping_speed(mark - dist));
+        }
+        if let Some((lead, gap)) = goal.lead {
+            // Keep 4 m, and 3 seconds at speed.
+            let room = (gap - 4.0).max(0.0);
+            target = target.min(
+                (lead * lead + 2.0 * BRAKE * room)
+                    .sqrt()
+                    .min(room / 3.0 + lead),
+            );
+        }
+        if goal.hold {
+            target = 0.0;
+        }
+        // Brake harder only when a stop or the vehicle ahead demands more.
+        let gaps = [
+            goal.stop_at.map(|m| (m - dist, 0.0)),
+            goal.lead.map(|(v, gap)| (gap - 2.0, v)),
+        ];
+        let need = gaps
+            .iter()
+            .flatten()
+            .filter(|g| speed > g.1)
+            .map(|&(gap, v)| (speed * speed - v * v) / (2.0 * gap.max(0.3)))
+            .fold(0.0, f64::max);
+        let urgent = need > 1.3 && speed > 1.0;
+        let floor = if urgent {
+            -(need * 1.15).min(5.0)
+        } else {
+            -1.2
+        };
+        let mut raw = (target - speed) / 0.9;
+        if let Some(mark) = goal.stop_at {
+            // Constant deceleration ends at the mark, and a softer finish
+            // spares standing riders.
+            let gap = mark - dist;
+            let stop = speed * speed / (2.0 * (gap - CLOSE / 2.0).max(0.1));
+            if stop > 0.85 * BRAKE {
+                raw = raw.min(-stop * if speed < 0.8 { 0.8 } else { 1.0 });
+            }
+        }
+        let raw = raw.clamp(floor, POWER);
+        let step = if urgent { 2.5 } else { JERK } * DT;
+        self.wanted += (raw - self.wanted).clamp(-2.0 * step, step);
+        self.wanted
+    }
+
+    pub fn drive_bus(
+        &mut self,
+        bus: &Bus,
+        course: &Course,
+        dist: f64,
+        goal: &Goal,
+        controls: &mut Controls,
+    ) {
+        let state = bus.state();
+        let speed = f64::from(state.speed);
+        self.steer_bus(bus, course, dist, speed, goal, controls);
+
+        let care = if goal.care > 0.0 { goal.care } else { 1.0 };
+        // Anticipate, since the engine and the brakes lag.
+        let cruise =
+            course.speed_ahead(dist + speed * 0.6, 220.0, BRAKE * care) * care.sqrt().max(0.55);
+        let wanted = self.plan(dist, speed, cruise, goal);
+        controls.gear = Gear::Drive;
+        controls.parking_brake = false;
+        let halted = speed.abs() < 0.15;
+        let stopping = goal.hold || goal.stop_at.is_some_and(|m| m - dist <= CLOSE + 0.1);
+        if halted && stopping {
+            controls.throttle = 0.0;
+            controls.brake = 0.45;
+            self.trim = 0.0;
+            self.wanted = 0.0;
+            return;
+        }
+        let performance = &bus.spec().performance;
+        let error = wanted - bus.comfort().longitudinal;
+        self.trim = (self.trim + error * 0.25 * DT).clamp(-0.25, 0.5);
+        let roll = 0.06 + 0.0004 * speed * speed;
+        let effort = wanted + roll + self.trim + error * 0.35;
+        if effort >= 0.0 {
+            controls.brake = 0.0;
+            // Power falls off with speed, so the same pedal gives less.
+            let fade = (1.0 + speed / 9.0).min(3.0);
+            let full = f64::from(performance.acceleration).max(0.8);
+            controls.throttle = (effort * fade / (full * 1.6)).clamp(0.0, 1.0) as f32;
+        } else {
+            controls.throttle = 0.0;
+            // The brakes answer the square of the pedal.
+            let full = f64::from(performance.emergency_brake).max(3.0);
+            controls.brake = (-effort / full).sqrt().clamp(0.0, 1.0) as f32;
+        }
+    }
+
+    /// Points the front wheels along the path under the front axle, plus a
+    /// correction for the offset.
+    fn steer_bus(
+        &mut self,
+        bus: &Bus,
+        course: &Course,
+        dist: f64,
+        speed: f64,
+        goal: &Goal,
+        controls: &mut Controls,
+    ) {
+        let spec = bus.spec();
+        let axle = spec.axles.iter().find(|a| a.steered);
+        let rear = spec.axles.iter().find(|a| !a.steered);
+        let (Some(axle), Some(rear)) = (axle, rear) else {
+            return;
+        };
+        let (axle, base) = (f64::from(axle.offset), f64::from(rear.offset - axle.offset));
+        let (pose, rotation) = bus.section_pose(0);
+        let forward = (rotation * glam::DVec3::X)
+            .truncate()
+            .normalize_or(DVec2::X);
+        let heading = forward.y.atan2(forward.x);
+        let front = pose.truncate() - forward * axle;
+
+        let reach = 25.0 + speed;
+        let (s, left) = course
+            .path
+            .project(front, (dist - axle - reach)..(dist - axle + reach));
+        // Swing wide, since the rear wheels cut the corner.
+        let bend = [0.0, 3.0, 6.0, 9.0]
+            .map(|ahead| course.curvature(s + ahead))
+            .into_iter()
+            .fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
+        let cut = 0.5 * base * base * bend.abs();
+        let half = f64::from(spec.width) / 2.0 + CLEARANCE;
+        // Offsets to the left which keep the wheels off each curb.
+        let (left_cut, right_cut) = if bend > 0.0 { (cut, 0.0) } else { (0.0, cut) };
+        let most = goal.room.0 - half - left_cut;
+        let least = half + right_cut - goal.room.1;
+        let wide = -(0.3 * base * base * bend).clamp(-1.6, 1.6);
+        let wide = if least > most {
+            (least.min(half) + most.max(-half)) / 2.0
+        } else {
+            wide.clamp(least, most)
+        };
+        let rate = 1.1 * DT;
+        self.wide += (wide.clamp(-WIDEST, WIDEST) - self.wide).clamp(-rate, rate);
+        let wide = self.wide;
+        let look = s + 0.35 * speed.max(1.5);
+        let (mut aside, mut slope) = (0.0, 0.0);
+        for bay in goal.bays.iter().chain([&goal.around]).flatten() {
+            aside += bay.offset(s).0;
+            slope += bay.offset(look).1;
+        }
+        let wide = wide - aside;
+        let toward = course.at(look).1 - slope.atan();
+        let align = angle_between(toward, heading);
+        let correct = (-(left - wide) * 0.9 / (speed.abs() + 1.8)).atan();
+        let angle = align + correct;
+        let command = -angle / bus.max_steer();
+        self.steering += (command - self.steering) * (DT / 0.08);
+        controls.steering = self.steering.clamp(-1.0, 1.0) as f32;
+    }
+
+    pub fn drive_train(
+        &mut self,
+        train: &Train,
+        cruise: f64,
+        goal: &Goal,
+        controls: &mut Controls,
+    ) {
+        let speed = train.speed();
+        let wanted = self.plan(train.distance(), speed, cruise, goal);
+        controls.gear = Gear::Drive;
+        controls.parking_brake = false;
+        controls.deadman_held = true;
+        let stopping = goal.hold
+            || goal
+                .stop_at
+                .is_some_and(|m| m - train.distance() <= CLOSE + 0.1);
+        if speed.abs() < 0.12 && stopping {
+            controls.master = -0.6;
+            self.trim = 0.0;
+            self.wanted = 0.0;
+            return;
+        }
+        let performance = &train.spec().performance;
+        let error = wanted - train.comfort(0).longitudinal;
+        self.trim = (self.trim + error * 0.2 * DT).clamp(-0.4, 0.4);
+        let effort = wanted + self.trim + error * 0.2;
+        let full = if effort >= 0.0 {
+            performance.acceleration
+        } else {
+            performance.service_brake
+        };
+        controls.master = (effort / f64::from(full).max(0.5)).clamp(-1.0, 1.0) as f32;
+    }
+}

@@ -1,0 +1,871 @@
+//! The automatic operator: does everything that a careful operator does, for
+//! tests, demonstrations, and tired players.
+
+use rtd_core::vehicle::{Blinker, Gear};
+use rtd_core::world::Control;
+use rtd_ops::dispatch::{Canned, Message};
+use rtd_ops::input::{Action, Glance, PlatformSide, RailAspect, Sign};
+use rtd_ops::output::Phase;
+use rtd_passengers::{Assistance, EventKind, OperatorAction, RiderId};
+use rtd_traffic::Aspect;
+use rtd_world::Turn;
+
+use super::course::full_stop;
+use super::leg::{LegKind, Line};
+use super::pilot::{Bay, Goal, Pilot};
+use super::{PLAYER, Player, Sim, TICK_DT, duty};
+
+/// Stop lines lie about this far before the first node of an intersection.
+const STOP_LINE: f64 = 9.0;
+/// 15 to 50 feet from the nearest rail.
+const CROSSING_LINE: f64 = 8.0;
+/// Leave the first stop with the doors open this long before departure.
+const BOARDING: f64 = 150.0;
+/// Four-way flashers go on this far before the rails.
+const FLASHERS: f64 = 68.0;
+/// Under 25 mph near a crossing.
+const CROSSING_SPEED: f64 = 10.5;
+/// Seconds ahead of the schedule which call for a slower pace.
+const EARLY: f64 = 30.0;
+/// Average speed between stops in m/s.
+const CRUISE: f64 = 8.0;
+/// Riders look for a place at most this long.
+const SETTLE: f64 = 40.0;
+/// Fast enough to clear an intersection before traffic arrives.
+const GAP: f64 = 5.5;
+/// Drivers let a bus go after this long.
+const YIELD: f64 = 60.0;
+/// Seconds behind a standing vehicle before going around.
+const QUEUE: f64 = 12.0;
+/// No visit to a stop takes longer, apart from a hold.
+const PATIENCE: f64 = 150.0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Task {
+    #[default]
+    Drive,
+    /// At a stop with the doors open.
+    Serve {
+        stop: usize,
+        since: f64,
+        /// When nobody was moving anymore.
+        quiet: Option<f64>,
+    },
+    /// The doors close, and the interlock releases.
+    Leave { stop: usize, since: f64 },
+}
+
+/// How well the vehicle was driven.
+#[derive(Clone, Debug, Default)]
+pub struct Record {
+    pub meters: f64,
+    pub hardest_brake: f64,
+    pub hardest_start: f64,
+    pub hardest_turn: f64,
+    pub worst_jerk: f64,
+    jerk_squares: f64,
+    samples: u64,
+    /// Meters off the planned line.
+    pub farthest_aside: f64,
+    pub farthest_at: f64,
+    pub longest_stall: f64,
+    stalled: f64,
+    /// Meters between the front and the stop's mark.
+    pub stop_errors: Vec<f64>,
+    pub curb_gaps: Vec<f64>,
+    pub served: u32,
+}
+
+impl Record {
+    pub fn jerk(&self) -> f64 {
+        (self.jerk_squares / self.samples.max(1) as f64).sqrt()
+    }
+}
+
+pub struct Autopilot {
+    pilot: Pilot,
+    goal: Goal,
+    task: Task,
+    /// The last stop served on the current leg.
+    served: Option<usize>,
+    bays: Vec<(usize, Bay)>,
+    /// Position along the leg of the last control obeyed.
+    obeyed: f64,
+    halted: f64,
+    /// Seconds spent waiting for a gap in traffic.
+    yielded: f64,
+    /// Seconds behind a vehicle which stands.
+    queued: f64,
+    around: Option<Bay>,
+    /// Fraction of the usual speed, less when ahead of schedule.
+    pace: f64,
+    /// Near a crossing where buses must stop.
+    flashers: bool,
+    /// When the next off-road duty is due.
+    next_duty: f64,
+    leg: Option<LegKind>,
+    needs_ramp: bool,
+    late_reported: Option<usize>,
+    glanced: f64,
+    pub record: Record,
+}
+
+impl Default for Autopilot {
+    fn default() -> Self {
+        Self {
+            pilot: Pilot::default(),
+            goal: Goal::default(),
+            task: Task::default(),
+            served: None,
+            bays: Vec::new(),
+            obeyed: f64::NEG_INFINITY,
+            halted: 0.0,
+            yielded: 0.0,
+            queued: 0.0,
+            around: None,
+            pace: 1.0,
+            flashers: false,
+            next_duty: 0.0,
+            leg: None,
+            needs_ramp: false,
+            late_reported: None,
+            glanced: 0.0,
+            record: Record::default(),
+        }
+    }
+}
+
+impl Autopilot {
+    /// For a vehicle which somebody else drove so far.
+    pub fn taking_over(sim: &Sim) -> Self {
+        let served = match sim.leg.kind {
+            LegKind::Trip(t) => sim
+                .ops
+                .trip_plan(t)
+                .stops
+                .iter()
+                .rposition(|s| s.dist < sim.dist - 6.0),
+            _ => None,
+        };
+        Self {
+            leg: Some(sim.leg.kind),
+            served,
+            obeyed: f64::NEG_INFINITY,
+            ..Self::default()
+        }
+    }
+
+    pub fn reset(&mut self) {
+        let record = std::mem::take(&mut self.record);
+        *self = Self {
+            record,
+            late_reported: self.late_reported,
+            ..Self::default()
+        };
+    }
+
+    /// Hands and feet, every physics step.
+    pub fn drive(&mut self, sim: &mut Sim) {
+        match (&sim.player, &sim.leg.line) {
+            (Player::Bus(bus), Line::Road(course)) => {
+                self.pilot
+                    .drive_bus(bus, course, sim.dist, &self.goal, &mut sim.controls);
+            }
+            (Player::Train(train), Line::Rail(track)) => {
+                let brake = 0.75;
+                let cruise = track.speed_ahead(train.distance(), train.length(), brake);
+                self.pilot
+                    .drive_train(train, cruise, &self.goal, &mut sim.controls);
+            }
+            _ => {}
+        }
+        if self.parked(sim) || sim.porter.busy() {
+            sim.controls.parking_brake = true;
+        }
+    }
+
+    fn parked(&self, sim: &Sim) -> bool {
+        self.goal.hold
+            && sim.speed().abs() < 0.05
+            && !matches!(
+                sim.ops.phase(),
+                Phase::InService { .. } | Phase::PullOut | Phase::PullIn
+            )
+            && matches!(self.task, Task::Drive | Task::Serve { .. })
+    }
+
+    /// Decisions, ten times a second.
+    pub fn decide(&mut self, sim: &mut Sim) {
+        if self.leg != Some(sim.leg.kind) {
+            self.leg = Some(sim.leg.kind);
+            self.task = Task::Drive;
+            self.served = None;
+            self.bays.clear();
+            self.obeyed = f64::NEG_INFINITY;
+            self.around = None;
+        }
+        self.watch(sim);
+        if sim.time.fract() < TICK_DT {
+            let g = &self.goal;
+            tracing::debug!(
+                "{:.0} at {:.0} m, {:+.1} aside, {:.1} m/s; stop {:.0?}, lead {:.1?}, {:?}, \
+                 pace {:.2?}, limit {:.1?}, around {:.0?}, light {:?}",
+                sim.time,
+                sim.dist,
+                sim.aside,
+                sim.speed(),
+                g.stop_at,
+                g.lead,
+                self.task,
+                g.pace,
+                g.limit,
+                g.around.map(|b| b.dist),
+                sim.street
+                    .as_ref()
+                    .and_then(|s| s.light)
+                    .map(|l| (l.aspect, l.line - sim.dist)),
+            );
+        }
+        self.answer(sim);
+        let speed = sim.speed().abs();
+        self.goal = Goal {
+            care: match sim.road() {
+                rtd_physics::RoadCondition::Dry => 1.0,
+                rtd_physics::RoadCondition::Wet => 0.8,
+                rtd_physics::RoadCondition::Snow => 0.4,
+                rtd_physics::RoadCondition::Ice => 0.25,
+            },
+            room: (-4..=5)
+                .map(|i| sim.room(sim.dist + 2.0 * f64::from(i)))
+                .fold((f64::INFINITY, f64::INFINITY), |a, b| {
+                    (a.0.min(b.0), a.1.min(b.1))
+                }),
+            ..Goal::default()
+        };
+        match sim.ops.phase() {
+            Phase::Report | Phase::PreTrip => {
+                self.goal.hold = true;
+                self.prepare(sim);
+                let start = f64::from(sim.ops.piece().starts_at().0);
+                let ready = sim.ops.status().duties.iter().all(|d| d.done);
+                if ready && sim.time >= start && sim.leg.kind == LegKind::PullOut {
+                    self.goal.hold = false;
+                    self.drive_empty(sim);
+                } else if ready && sim.rail() {
+                    // No tracks lead out of the yard yet.
+                    sim.skip();
+                }
+            }
+            Phase::TakeOver => {
+                self.prepare(sim);
+                self.serve_trip(sim, 0, speed);
+            }
+            Phase::Layover { trip } => {
+                self.lay_over(sim);
+                if sim.leg.kind == LegKind::Trip(trip) {
+                    self.serve_trip(sim, trip, speed);
+                } else {
+                    self.drive_empty(sim);
+                }
+            }
+            Phase::InService { trip } => self.serve_trip(sim, trip, speed),
+            Phase::PullOut => self.drive_empty(sim),
+            Phase::PullIn => {
+                if let LegKind::Trip(_) = sim.leg.kind {
+                    // Riders still get off.
+                    self.goal.hold = true;
+                    if matches!(sim.player, Player::Train(_)) || sim.world.is_none() {
+                        sim.skip();
+                    }
+                } else {
+                    self.duty(sim, |s| {
+                        (s.ops.status().sign != Sign::Garage)
+                            .then_some(Action::SetSign(Sign::Garage))
+                    });
+                    close_up(sim);
+                    self.drive_empty(sim);
+                    if sim.dist > sim.leg.line.length() - 4.0 && speed < 0.1 {
+                        sim.skip();
+                    }
+                }
+            }
+            Phase::HandOver => {
+                self.goal.hold = true;
+                sim.skip();
+            }
+            Phase::PostTrip => {
+                self.goal.hold = true;
+                sim.engine_on = false;
+                self.duty(sim, |s| {
+                    let duties = s.ops.status().duties;
+                    duty::action(s, &duties.iter().find(|d| !d.done)?.text)
+                });
+            }
+            Phase::Break | Phase::Complete => {
+                self.goal.hold = true;
+                if sim.ops.phase() == Phase::Break {
+                    sim.skip();
+                }
+            }
+        }
+    }
+
+    /// Does one thing which takes a few seconds.
+    fn duty(&mut self, sim: &mut Sim, next: impl FnOnce(&Sim) -> Option<Action>) {
+        if sim.time < self.next_duty {
+            return;
+        }
+        if let Some(action) = next(sim) {
+            sim.act(action);
+            self.next_duty = sim.time + 8.0;
+        }
+    }
+
+    fn prepare(&mut self, sim: &mut Sim) {
+        self.duty(sim, |s| {
+            let duties = s.ops.status().duties;
+            duty::action(s, &duties.iter().find(|d| !d.done)?.text)
+        });
+    }
+
+    fn lay_over(&mut self, sim: &mut Sim) {
+        let empty = sim.riders.aboard(PLAYER).next().is_none();
+        self.duty(sim, |s| {
+            let duties = s.ops.status().duties;
+            let open = duties.iter().find(|d| !d.done)?;
+            let ready = open.text != "Walk through the vehicle" || empty && s.speed().abs() < 0.1;
+            ready.then(|| duty::action(s, &open.text)).flatten()
+        });
+    }
+
+    /// Drives a leg without riders to the end.
+    fn drive_empty(&mut self, sim: &mut Sim) {
+        let Line::Road(course) = &sim.leg.line else {
+            self.goal.hold = true;
+            return;
+        };
+        self.goal.stop_at = Some(course.length() - 1.0);
+        self.obey(sim);
+        let signal = self.turn_signal(sim, None);
+        sim.controls.blinker = signal;
+        self.follow_lead(sim);
+        sim.engine_on = true;
+    }
+
+    fn serve_trip(&mut self, sim: &mut Sim, trip: usize, speed: f64) {
+        if sim.leg.kind != LegKind::Trip(trip) {
+            // The last riders of the trip before still get off.
+            self.goal.hold = true;
+            return;
+        }
+        let plan = sim.ops.trip_plan(trip);
+        let last = plan.stops.len() - 1;
+        match self.task {
+            Task::Drive => {
+                let next = self.served.map_or(0, |s| s + 1);
+                let Some(next) = (next..=last).find(|&i| plan.stops[i].dist > sim.dist - 6.0)
+                else {
+                    self.goal.hold = true;
+                    return;
+                };
+                let stop = &plan.stops[next];
+                let mark = (stop.dist - 0.5).max(0.0);
+                let left = mark - sim.dist;
+                let ahead = f64::from(stop.departure.0) - sim.time;
+                let early = ahead > 5.0;
+                // Seconds in hand on arrival at the usual speed.
+                let spare = ahead - left.max(0.0) / CRUISE;
+                let ride = left.max(0.0) / CRUISE + 20.0;
+                let pace = (ride / (ride + (spare - EARLY).max(0.0))).max(0.65);
+                self.pace += (pace - self.pace).clamp(-0.05 * TICK_DT, 0.05 * TICK_DT);
+                self.goal.pace = Some(self.pace);
+                let needed = next == 0
+                    || next == last
+                    || stop.timepoint && early
+                    || spare > 2.0 * EARLY && left < 150.0
+                    || sim.ops.status().hold.is_some_and(|h| h.stop == next)
+                    || self.wanted(sim, next);
+                // A request too late for a comfortable stop waits for the
+                // next stop.
+                let feasible = speed * speed / (2.0 * 1.3) < left + 2.0;
+                if !self.bays.iter().any(|b| b.0 == next) {
+                    let right = if sim.rail() { 0.0 } else { sim.bay(mark) };
+                    self.bays.push((next, Bay::curb(mark, right)));
+                    if self.bays.len() > 2 {
+                        self.bays.remove(0);
+                    }
+                }
+                if needed && feasible {
+                    self.goal.stop_at = Some(mark);
+                    if speed < 0.12 && left < 2.0 {
+                        self.arrive(sim, next, left);
+                        return;
+                    }
+                }
+                self.set_bays(sim.dist, needed.then_some(next));
+                self.obey(sim);
+                let signal = self.turn_signal(sim, needed.then_some(left));
+                sim.controls.blinker = signal;
+                self.follow_lead(sim);
+                sim.engine_on = true;
+            }
+            Task::Serve { stop, since, quiet } => {
+                self.goal.hold = true;
+                self.set_bays(sim.dist, Some(stop));
+                self.serve(sim, trip, stop, since, quiet);
+            }
+            Task::Leave { stop, since } => {
+                self.goal.hold = true;
+                self.set_bays(sim.dist, Some(stop));
+                close_up(sim);
+                sim.controls.parking_brake = sim.porter.busy();
+                sim.controls.blinker = Blinker::Left;
+                let state = sim.player.lead();
+                let shut = !sim.porter.busy()
+                    && state.doors.iter().all(|&d| d < 0.01)
+                    && state.ramp < 0.01
+                    && state.kneel < 0.1;
+                if shut && sim.time - since > 2.0 && !state.interlock {
+                    if stop == last {
+                        self.goal.hold = true;
+                        return;
+                    }
+                    self.served = Some(stop);
+                    self.task = Task::Drive;
+                    if !sim.rail() {
+                        sim.glance(Glance::RightMirror);
+                        sim.glance(Glance::LeftMirror);
+                        sim.glance(Glance::RightMirror);
+                    }
+                } else if !sim.rail() && sim.time > self.glanced + 0.7 {
+                    self.glanced = sim.time;
+                    sim.glance(Glance::RightMirror);
+                    sim.glance(Glance::LeftMirror);
+                }
+            }
+        }
+    }
+
+    fn arrive(&mut self, sim: &mut Sim, stop: usize, left: f64) {
+        self.goal.hold = true;
+        self.record.stop_errors.push(left);
+        self.record.served += 1;
+        self.needs_ramp = false;
+        self.task = Task::Serve {
+            stop,
+            since: sim.time,
+            quiet: None,
+        };
+        if let Player::Train(_) = sim.player {
+            let side = sim.platform_side(stop);
+            if let Player::Train(t) = &mut sim.player {
+                t.enable_doors(
+                    matches!(side, PlatformSide::Left | PlatformSide::Both),
+                    matches!(side, PlatformSide::Right | PlatformSide::Both),
+                );
+            }
+        }
+        if !sim.ops.announcements_work() {
+            sim.act(Action::AnnounceStop(stop));
+        }
+    }
+
+    /// Whether anybody wants to get on or off.
+    fn wanted(&self, sim: &Sim, stop: usize) -> bool {
+        let Some(cabin) = sim.riders.cabin(PLAYER) else {
+            return false;
+        };
+        let Some(s) = cabin.plan.stops.get(stop) else {
+            return false;
+        };
+        cabin.stop_requested
+            || sim.rail()
+            || sim
+                .riders
+                .waiting(s.stop)
+                .any(|r| r.journey.vehicle == Some(PLAYER))
+    }
+
+    fn serve(&mut self, sim: &mut Sim, trip: usize, stop: usize, since: f64, quiet: Option<f64>) {
+        let now = sim.time;
+        let plan = sim.ops.trip_plan(trip);
+        let last = plan.stops.len() - 1;
+        let departure = f64::from(plan.stops[stop].departure.0);
+        let hold = sim
+            .ops
+            .status()
+            .hold
+            .filter(|h| h.stop == stop)
+            .map_or(0.0, |h| h.until);
+        let timed = plan.stops[stop].timepoint || stop == 0;
+        let release = if stop == last {
+            0.0
+        } else if timed {
+            departure
+        } else {
+            departure - EARLY
+        }
+        .max(hold);
+        // Doors stay shut in the cold until boarding time.
+        let doors = stop != 0 || release - now < BOARDING;
+        if doors {
+            sim.controls.doors_open.fill(true);
+            sim.engine_on = true;
+        }
+        let state = sim.player.lead();
+        let open = state.doors.iter().any(|&d| d > 0.95);
+        if self.needs_ramp && open && !sim.rail() {
+            sim.controls.kneel = false;
+            sim.controls.ramp = true;
+            sim.controls.parking_brake = true;
+            sim.controls.blinker = Blinker::Hazard;
+        } else if !self.needs_ramp {
+            sim.controls.blinker = Blinker::Off;
+        }
+        if self.record.curb_gaps.len() < self.record.stop_errors.len() && open {
+            let gap = sim.curb_gaps().0;
+            self.record.curb_gaps.push(gap.map_or(f64::NAN, f64::from));
+        }
+
+        let leaving = sim
+            .riders
+            .aboard(PLAYER)
+            .any(|r| usize::from(r.journey.destination) <= stop);
+        // Riders find a hold within a few seconds.
+        let settling = sim.riders.unsettled(PLAYER) > 0 && now - since < SETTLE;
+        let busy = sim.riders.at_doors(PLAYER) > 0 || leaving || settling || sim.porter.busy();
+        let quiet = if busy && now - since < PATIENCE + (release - since).max(0.0) {
+            None
+        } else {
+            quiet.or(Some(now))
+        };
+        self.task = Task::Serve { stop, since, quiet };
+        let settled = quiet.is_some_and(|q| now - q > 1.5) && now - since > 4.0;
+        if settled && stop == last {
+            // The next trip, or the pull-in, chooses what follows.
+            sim.controls.doors_open.fill(false);
+            sim.controls.ramp = false;
+            if matches!(sim.ops.phase(), Phase::PullIn) {
+                self.goal.hold = true;
+            }
+        } else if settled && now >= release {
+            self.task = Task::Leave { stop, since: now };
+        }
+    }
+
+    fn set_bays(&mut self, dist: f64, wanted: Option<usize>) {
+        let mut out = [None; 2];
+        for (slot, (stop, bay)) in out.iter_mut().zip(&self.bays) {
+            // Pull out of the last stop's bay, and into a bay only to serve
+            // the stop.
+            if dist > bay.dist - 3.0 && Some(*stop) == self.served || Some(*stop) == wanted {
+                *slot = Some(*bay);
+            }
+        }
+        self.goal.bays = out;
+    }
+
+    /// Stops at stop signs and rail crossings.
+    fn obey(&mut self, sim: &mut Sim) {
+        let (dist, speed) = (sim.dist, sim.speed());
+        let Line::Road(course) = &sim.leg.line else {
+            let signal = sim.around.rail.and_then(|r| r.signal);
+            if let Some(s) = signal.filter(|s| s.aspect == RailAspect::Stop) {
+                let mark = (dist + f64::from(s.distance) - 6.0).max(dist);
+                self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
+            }
+            return;
+        };
+        let sign = course
+            .controls_ahead(dist - 3.0, 160.0)
+            .iter()
+            .filter(|c| full_stop(c.control))
+            .map(|c| {
+                let line = sim
+                    .street
+                    .as_ref()
+                    .and_then(|s| s.sign_line(c, dist))
+                    .map_or(c.dist - STOP_LINE, |l| l - 0.8);
+                (c.dist, line, 1.6, false)
+            });
+        let rails = course
+            .crossing_ahead(dist, 0.0)
+            .filter(|c| !c.exempt && c.dist - dist < 160.0 || self.closed(sim))
+            .map(|c| (c.dist, c.dist - CROSSING_LINE, 3.0, true));
+        let next = sign
+            .chain(rails)
+            .filter(|&(at, line, ..)| {
+                at > self.obeyed + 0.5 && dist <= line.max(self.obeyed + 1.0) + 4.0
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        self.flashers = course
+            .crossing_ahead(dist, 0.0)
+            .is_some_and(|c| !c.exempt && c.dist - dist < FLASHERS);
+        if self.flashers {
+            self.goal.limit = Some(CROSSING_SPEED);
+        }
+        self.obey_light(sim);
+        let Some((at, line, pause, rails)) = next else {
+            return;
+        };
+        let mark = line.max(self.obeyed + 1.0);
+        self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
+        if speed.abs() < 0.12 && mark - dist < 1.5 {
+            if rails && self.halted == 0.0 {
+                sim.glance(Glance::Left);
+                sim.glance(Glance::Right);
+            }
+            self.halted += TICK_DT;
+            let wait = if rails {
+                self.closed(sim)
+            } else {
+                self.halted < YIELD && self.crossed(sim, at)
+            };
+            if self.halted > pause && !wait {
+                self.obeyed = at;
+                self.halted = 0.0;
+            }
+        }
+    }
+
+    /// Whether lights flash at the next crossing.
+    fn closed(&self, sim: &Sim) -> bool {
+        let c = sim.around.crossing;
+        c.is_some_and(|c| c.warning_active && (0.0..160.0).contains(&c.distance))
+    }
+
+    /// Whether cross traffic comes at the stop sign `at` meters along the leg.
+    fn crossed(&self, sim: &Sim, at: f64) -> bool {
+        let (Line::Road(course), Some(street)) = (&sim.leg.line, &sim.street) else {
+            return false;
+        };
+        let point = course.path.controls.iter().find(|c| c.dist == at);
+        point.is_some_and(|c| {
+            let seconds = if c.control == Control::AllWayStop {
+                1.0
+            } else {
+                GAP
+            };
+            street.conflict(course, c, seconds, false)
+        })
+    }
+
+    fn obey_light(&mut self, sim: &Sim) {
+        let (Line::Road(course), Some(street)) = (&sim.leg.line, &sim.street) else {
+            return;
+        };
+        let Some(light) = street.light else {
+            self.yielded = 0.0;
+            return;
+        };
+        let (dist, speed) = (sim.dist, sim.speed());
+        let left = light.line - dist;
+        if left < -1.0 {
+            self.yielded = 0.0;
+            return;
+        }
+        let point = course
+            .path
+            .controls
+            .iter()
+            .find(|c| c.junction == Some(light.junction) && c.exit == light.exit);
+        let turning = matches!(light.turn, Turn::Left | Turn::UTurn);
+        let must_yield = turning && light.aspect != Aspect::GreenArrow;
+        let comes = |oncoming| {
+            self.yielded < YIELD && point.is_some_and(|c| street.conflict(course, c, GAP, oncoming))
+        };
+        // The far side must have room for the whole bus.
+        let full = sim.ahead.is_some_and(|a| {
+            a.lead.speed < 1.5
+                && f64::from(a.lead.gap) < light.exit - dist + f64::from(sim.spec.length) + 2.0
+                && f64::from(a.lead.gap) > left
+        });
+        let stop = match light.aspect {
+            // A bus too close to stop on yellow clears the intersection.
+            Aspect::Red => speed * speed / (2.0 * 3.5) < left + 1.0,
+            Aspect::Yellow | Aspect::YellowArrow => speed * speed / (2.0 * 2.6) < left,
+            Aspect::FlashingRed => speed > 0.2 || comes(false),
+            _ => full || left < 25.0 && must_yield && comes(true),
+        };
+        if !stop {
+            return;
+        }
+        if speed < 0.2 && light.aspect != Aspect::Red {
+            self.yielded += TICK_DT;
+        }
+        let mark = (light.line - 1.0).max(dist);
+        self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
+    }
+
+    fn turn_signal(&self, sim: &Sim, stop: Option<f64>) -> Blinker {
+        if self.flashers {
+            return Blinker::Hazard;
+        }
+        if let Some((_, bay)) = self.bays.iter().find(|b| Some(b.0) == self.served)
+            && (0.0..25.0).contains(&(sim.dist - bay.dist))
+        {
+            return Blinker::Left;
+        }
+        if let Line::Road(course) = &sim.leg.line {
+            for c in course.controls_ahead(sim.dist - 40.0, 90.0) {
+                if c.exit < sim.dist {
+                    continue;
+                }
+                match c.turn {
+                    Turn::Left | Turn::UTurn => return Blinker::Left,
+                    Turn::Right => return Blinker::Right,
+                    Turn::Through => {}
+                }
+            }
+        }
+        if stop.is_some_and(|left| left < 36.0) && !sim.rail() {
+            return Blinker::Right;
+        }
+        Blinker::Off
+    }
+
+    /// Keeps a distance, and goes around vehicles which stand.
+    fn follow_lead(&mut self, sim: &Sim) {
+        if self.around.is_some_and(|b| sim.dist > b.dist + b.ramp) {
+            self.around = None;
+        }
+        self.goal.around = self.around;
+        let Some(ahead) = sim.ahead else {
+            self.queued = 0.0;
+            return;
+        };
+        let (speed, gap) = (f64::from(ahead.lead.speed), f64::from(ahead.lead.gap));
+        if let Some(b) = self.around {
+            // The vehicle being passed is not in the way.
+            let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0;
+            if speed < 0.5 && sim.dist + gap < b.dist {
+                return;
+            }
+            // Pass a whole row in one go.
+            if ahead.stands && gap < 40.0 {
+                let longer = Bay {
+                    dist: end,
+                    length: b.length + end - b.dist,
+                    ..b
+                };
+                self.around = Some(longer);
+                self.goal.around = self.around;
+                return;
+            }
+        }
+        if !ahead.stands {
+            self.queued = 0.0;
+            self.goal.lead = Some((speed, gap));
+            return;
+        }
+        // Leave room to steer out.
+        self.goal.lead = Some((speed, gap - 13.0));
+        if sim.speed() < 1.0 && gap < 40.0 {
+            self.queued += TICK_DT;
+        }
+        let Line::Road(course) = &sim.leg.line else {
+            return;
+        };
+        let clear = sim
+            .street
+            .as_ref()
+            .is_some_and(|s| s.lane_free(course, sim.dist, gap + ahead.length + 60.0));
+        if self.queued > QUEUE && clear {
+            self.queued = 0.0;
+            self.around = Some(Bay {
+                dist: sim.dist + gap + ahead.length + f64::from(sim.spec.length) + 1.0,
+                length: ahead.length + f64::from(sim.spec.length) + 2.0,
+                ramp: 15.0,
+                right: -3.2,
+            });
+            self.goal.around = self.around;
+        }
+    }
+
+    /// Answers riders and the control center.
+    fn answer(&mut self, sim: &mut Sim) {
+        let status = sim.ops.status();
+        if !status.radio.inbox.is_empty() {
+            sim.act(Action::AcknowledgeMessage);
+        }
+        for f in &status.fares {
+            if f.record {
+                sim.act(Action::Send(Message::Canned(Canned::FareUnpaid)));
+            } else if f.script.is_some() {
+                sim.act(Action::StateFare(f.rider));
+            }
+        }
+        if let (Phase::InService { trip }, Some(t)) = (sim.ops.phase(), &status.trip)
+            && t.deviation > 900.0
+            && self.late_reported != Some(trip)
+        {
+            self.late_reported = Some(trip);
+            sim.act(Action::Send(Message::Canned(Canned::LateOver15)));
+        }
+        let wants_ramp: Vec<RiderId> = sim
+            .heard
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e.kind,
+                    EventKind::AssistanceNeeded(Assistance::Ramp | Assistance::Kneel)
+                )
+            })
+            .map(|e| e.rider)
+            .collect();
+        self.needs_ramp |= !wants_ramp.is_empty();
+        let straps: Vec<RiderId> = sim
+            .heard
+            .iter()
+            .filter(|e| e.kind == EventKind::AssistanceNeeded(Assistance::Straps))
+            .map(|e| e.rider)
+            .collect();
+        for r in straps {
+            sim.act(Action::OfferSecurement(r.0));
+            sim.talk(OperatorAction::Secure { rider: r });
+        }
+        if sim
+            .heard
+            .iter()
+            .any(|e| e.kind == EventKind::AssistanceNeeded(Assistance::ClearSecurementArea))
+        {
+            sim.act(Action::ClearSecurementArea);
+        }
+    }
+
+    fn watch(&mut self, sim: &Sim) {
+        let r = &mut self.record;
+        let speed = sim.speed().abs();
+        r.meters += speed * TICK_DT;
+        let m = &sim.peak;
+        r.hardest_brake = r.hardest_brake.max(-f64::from(m.longitudinal));
+        r.hardest_start = r.hardest_start.max(f64::from(m.longitudinal));
+        r.hardest_turn = r.hardest_turn.max(f64::from(m.lateral.abs()));
+        r.worst_jerk = r.worst_jerk.max(f64::from(m.jerk));
+        if speed > 0.5 {
+            r.samples += 1;
+            r.jerk_squares += f64::from(m.jerk).powi(2);
+        }
+        if sim.aside.abs() > r.farthest_aside && speed > 1.0 {
+            r.farthest_aside = sim.aside.abs();
+            r.farthest_at = sim.dist;
+        }
+        if speed > 0.1 || self.goal.hold {
+            self.halted = if speed > 0.5 { 0.0 } else { self.halted };
+            r.stalled = 0.0;
+        } else {
+            r.stalled += TICK_DT;
+            r.longest_stall = r.longest_stall.max(r.stalled);
+        }
+    }
+}
+
+fn close_up(sim: &mut Sim) {
+    let c = &mut sim.controls;
+    c.doors_open.fill(false);
+    c.ramp = false;
+    c.kneel = false;
+    if c.gear == Gear::Neutral {
+        c.gear = Gear::Drive;
+    }
+}

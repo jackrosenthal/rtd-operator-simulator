@@ -124,6 +124,14 @@ pub struct WindowFrame {
     format: wgpu::TextureFormat,
 }
 
+fn present_mode(vsync: bool) -> wgpu::PresentMode {
+    if vsync {
+        wgpu::PresentMode::AutoVsync
+    } else {
+        wgpu::PresentMode::AutoNoVsync
+    }
+}
+
 impl WindowTarget {
     pub fn new(
         gpu: &Gpu,
@@ -147,11 +155,7 @@ impl WindowTarget {
         if !formats.contains(&config.format) {
             bail!("the window offers no 8-bit surface format");
         }
-        config.present_mode = if vsync {
-            wgpu::PresentMode::AutoVsync
-        } else {
-            wgpu::PresentMode::AutoNoVsync
-        };
+        config.present_mode = present_mode(vsync);
         surface.configure(&gpu.device, &config);
         Ok(Self { surface, config })
     }
@@ -159,6 +163,11 @@ impl WindowTarget {
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
+        self.surface.configure(&gpu.device, &self.config);
+    }
+
+    pub fn set_vsync(&mut self, gpu: &Gpu, vsync: bool) {
+        self.config.present_mode = present_mode(vsync);
         self.surface.configure(&gpu.device, &self.config);
     }
 

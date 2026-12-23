@@ -1,0 +1,439 @@
+//! Runs without a window: pictures, and the automatic operator.
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use anyhow::{Context, Result, ensure};
+use jiff::civil::Date;
+use rtd_core::time::ServiceTime;
+use rtd_ops::career::Career;
+use rtd_ops::output::{NoticeKind, Phase};
+use rtd_render::{Capture, Gpu};
+
+use crate::app::Game;
+use crate::config::Config;
+use crate::data::{Catalog, load_world};
+use crate::devices::Devices;
+use crate::job::{Begin, Job, seed_for};
+use crate::sim::autopilot::Autopilot;
+use crate::sim::{Realism, Sim};
+use crate::ui::hud::Panel;
+use crate::view::View;
+use crate::view::camera::Mode;
+use crate::weather;
+
+/// Which work to load from the command line.
+#[derive(Clone, Debug, clap::Args)]
+pub struct WorkArgs {
+    /// Route short name, e.g., 15 or A.
+    #[arg(long, default_value = "15")]
+    pub route: String,
+    /// Service date; today by default.
+    #[arg(long)]
+    pub date: Option<Date>,
+    /// Take the first trip which leaves at or after this time, e.g., 08:30.
+    #[arg(long, default_value = "08:00", value_parser = clock)]
+    pub time: ServiceTime,
+    /// GTFS trip id, instead of a route and a time.
+    #[arg(long)]
+    pub trip: Option<String>,
+    /// Only trips whose sign contains this text.
+    #[arg(long)]
+    pub headsign: Option<String>,
+    #[arg(long, value_enum, default_value = "climate")]
+    pub weather: weather::Choice,
+    /// Report at the garage instead of starting at the first stop.
+    #[arg(long)]
+    pub report: bool,
+    /// Repeats the same riders and incidents.
+    #[arg(long)]
+    pub seed: Option<u64>,
+}
+
+/// `H:MM` or `H:MM:SS`; hours past 24 belong to the day before.
+pub fn clock(text: &str) -> Result<ServiceTime, String> {
+    let parts: Vec<i32> = text
+        .split(':')
+        .map(|p| p.parse().map_err(|_| format!("{text} is not a time")))
+        .collect::<Result<_, _>>()?;
+    match parts[..] {
+        [h, m] => Ok(ServiceTime::hms(h, m, 0)),
+        [h, m, s] => Ok(ServiceTime::hms(h, m, s)),
+        _ => Err(format!("{text} is not a time")),
+    }
+}
+
+pub fn today() -> Date {
+    let now = jiff::Timestamp::now();
+    now.in_tz("America/Denver").map_or_else(
+        |_| jiff::tz::TimeZone::UTC.to_datetime(now).date(),
+        |z| z.date(),
+    )
+}
+
+impl WorkArgs {
+    pub fn job(&self, catalog: &Catalog) -> Result<Job> {
+        let date = self.date.unwrap_or_else(today);
+        let schedule = &catalog.schedule;
+        let day = schedule.day(date);
+        let net = &schedule.net;
+        let mut best: Option<(ServiceTime, rtd_schedule::VehicleIx, usize)> = None;
+        for v in day.ids() {
+            let vehicle = day.vehicle(v);
+            if vehicle.equipment.spec.is_none() {
+                continue;
+            }
+            for (i, t) in vehicle.trips.iter().enumerate() {
+                let trip = &net.trips[t.ix()];
+                let pattern = &net.patterns[trip.pattern.ix()];
+                let route = &net.routes[pattern.route.ix()];
+                let matches = match &self.trip {
+                    Some(id) => trip.id == *id,
+                    None => route.short_name.eq_ignore_ascii_case(&self.route),
+                };
+                let sign = self
+                    .headsign
+                    .as_ref()
+                    .is_none_or(|h| pattern.headsign.to_lowercase().contains(&h.to_lowercase()));
+                let start = day.timeline(v, i).start();
+                let late_enough = self.trip.is_some() || start >= self.time;
+                if matches && sign && late_enough && best.is_none_or(|b| start < b.0) {
+                    best = Some((start, v, i));
+                }
+            }
+        }
+        let (_, v, trip) = best.with_context(|| {
+            format!(
+                "no trip of route {} after {} on {date}",
+                self.route, self.time
+            )
+        })?;
+        let vehicle = day.vehicle(v);
+        Ok(Job {
+            date,
+            block: vehicle.block,
+            block_date: vehicle.date,
+            trip,
+            stop: 0,
+            begin: if self.report {
+                Begin::Report
+            } else {
+                Begin::FirstStop
+            },
+            spec: None,
+            weather: self.weather,
+            seed: self.seed.unwrap_or_else(|| seed_for(date, vehicle.block)),
+        })
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Shot {
+    pub path: PathBuf,
+    pub width: u32,
+    pub height: u32,
+    pub camera: Mode,
+    /// Seconds to simulate first.
+    pub after: f64,
+    /// Meters along the trip where the vehicle appears.
+    pub at: Option<f64>,
+}
+
+pub fn catalog(dir: &Path) -> Result<Catalog> {
+    Catalog::load(dir).with_context(|| {
+        format!(
+            "reading the schedule in {}; build the data packs first with \
+             `cargo run --release -p rtd-data -- all`",
+            dir.display()
+        )
+    })
+}
+
+pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Shot) -> Result<()> {
+    let began = Instant::now();
+    let job = work.job(catalog)?;
+    let world = load_world(&catalog.dir);
+    let realism = Realism {
+        incidents: config.play.incidents,
+        ridership: config.play.ridership,
+        traffic: config.play.traffic,
+    };
+    let mut sim = Sim::new(catalog, world, job, realism, true)?;
+    let mut view = View::new(Gpu::headless()?, config.graphics.renderer());
+    let radius = config.graphics.view_distance.min(1200.0);
+    let mut events = sim.stream_all(radius.min(500.0));
+    if let Some(at) = shot.at {
+        sim.jump(at);
+        events.extend(sim.stream_all(500.0));
+    }
+    let steps = (shot.after / rtd_physics::DT) as u64;
+    for i in 0..steps {
+        sim.step();
+        if i % 60 == 0 {
+            events.extend(sim.stream_all(400.0));
+        }
+    }
+    // One tick fills the streets with the rest of the fleet.
+    for _ in 0..24 {
+        sim.step();
+    }
+    events.extend(sim.stream_all(radius));
+    println!("simulated in {:.1} s", began.elapsed().as_secs_f64());
+    let gpu = view.renderer.gpu().clone();
+    let capture = Capture::new(&gpu, shot.width, shot.height);
+    let mode = shot.camera;
+    let mut devices = Devices::new(&sim);
+    let status = sim.ops.status();
+    for _ in 0..60 {
+        devices.update(&mut sim, &status, &[], 0.1);
+    }
+    view.rig.field_of_view = config.graphics.field_of_view;
+    view.update(&sim, &devices, 1.0, 1.0, events);
+    view.rig.select(mode, &crate::view::subject(&sim, 1.0));
+    view.finish(&sim);
+    view.update(&sim, &devices, 1.0, 0.1, Vec::new());
+    view.renderer.flush_uploads();
+    let mut frame = std::time::Duration::ZERO;
+    for _ in 0..4 {
+        let start = Instant::now();
+        view.update(&sim, &devices, 1.0, 0.1, Vec::new());
+        frame = start.elapsed();
+        let camera = view.camera(&sim, 1.0);
+        view.render(&camera, 0.016, capture.target(), |_| {});
+    }
+    capture.save_png(&gpu, &shot.path)?;
+    let s = view.renderer.stats();
+    println!(
+        "{}: {} instances, {} draws, {} triangles, {:.0} MB, scene update {:.2} ms, {:.1} s",
+        shot.path.display(),
+        s.instances,
+        s.draws,
+        s.triangles,
+        s.scene_bytes as f64 / 1e6,
+        frame.as_secs_f64() * 1e3,
+        began.elapsed().as_secs_f64(),
+    );
+    Ok(())
+}
+
+/// Draws a screen of the game after `after` seconds of play, with the computer
+/// at the wheel.
+pub fn screen(
+    config: Config,
+    dir: PathBuf,
+    work: &WorkArgs,
+    name: &str,
+    path: &Path,
+    (width, height): (u32, u32),
+    after: f64,
+) -> Result<()> {
+    crate::files::protect();
+    let catalog = catalog(&dir)?;
+    let job = work.job(&catalog)?;
+    drop(catalog);
+    let mut game = Game::new(Gpu::headless()?, config, dir);
+    let gpu = game.gpu();
+    let capture = Capture::new(&gpu, width, height);
+    let frame = |game: &mut Game, dt: f64| {
+        let raw = egui::RawInput::default();
+        game.frame(dt, raw, glam::Vec2::ZERO, capture.target());
+    };
+    game.open(name, &work.route, Some(job))?;
+    while game.busy() {
+        frame(&mut game, 0.02);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    if let Some(p) = game.play_mut() {
+        p.sim.autopilot = Some(Box::new(Autopilot::taking_over(&p.sim)));
+        // Drawing every frame would take too long in software.
+        let mut events = Vec::new();
+        for _ in 0..(after / 0.1) as u64 {
+            for _ in 0..12 {
+                p.sim.step();
+            }
+            events.extend(p.sim.stream(None, 800.0));
+        }
+        events.extend(p.sim.stream_all(800.0));
+        p.sim.autopilot = None;
+        p.panel = match name {
+            "terminal" => Panel::Terminal,
+            "riders" => Panel::Riders,
+            "duties" => Panel::Duties,
+            _ => Panel::None,
+        };
+        if name == "walk" {
+            p.sim.controls.parking_brake = true;
+            p.sim.controls.doors_open.fill(true);
+            for _ in 0..360 {
+                p.sim.step();
+            }
+            if let Some(why) = p.sim.walk() {
+                println!("the operator stays seated: {why}");
+            }
+        }
+        game.load(events);
+        game.view_mut().renderer.flush_uploads();
+    }
+    for _ in 0..3 {
+        frame(&mut game, 0.02);
+    }
+    match name {
+        "pause" => game.pause(),
+        "debrief" => game.finish_shift(),
+        _ => {}
+    }
+    for _ in 0..3 {
+        frame(&mut game, 0.02);
+    }
+    capture.save_png(&gpu, path)?;
+    println!("{}", path.display());
+    Ok(())
+}
+
+/// Drives the work without pictures, and reports how the driving went.
+/// Stops early after `limit` seconds, unless 0.
+pub fn autopilot(
+    catalog: &Catalog,
+    work: &WorkArgs,
+    trips: usize,
+    limit: f64,
+    verbose: bool,
+) -> Result<()> {
+    let job = work.job(catalog)?;
+    let world = load_world(&catalog.dir);
+    let realism = Realism {
+        incidents: 0.0,
+        ridership: 1.0,
+        traffic: 1.0,
+    };
+    let mut sim = Sim::new(catalog, world, job, realism, true)?;
+    let plan = sim.trip_plan().context("no trip")?;
+    println!(
+        "{} to {}, {} stops, {:.1} km, {} {}",
+        plan.route,
+        plan.headsign,
+        plan.stops.len(),
+        plan.path_dist.last().copied().unwrap_or(0.0) / 1000.0,
+        sim.ops.piece().vehicle.number,
+        sim.spec.name,
+    );
+    let last = sim.trip().unwrap_or(0) + trips - 1;
+    let last = last.min(sim.ops.trip_count() - 1);
+    let end = f64::from(sim.ops.trip_plan(last).end().0) + 3600.0;
+    let start = Instant::now();
+    let (mut stepping, mut worst) = (0.0f64, 0.0f64);
+    let mut steps = 0u64;
+    let clock = |t: f64| ServiceTime(t as i32);
+    sim.stream_all(400.0);
+    let began = sim.time;
+    let mut departures: Vec<f64> = Vec::new();
+    while sim.time < end && !sim.complete() {
+        sim.stream_all(400.0);
+        let frame = Instant::now();
+        for _ in 0..12 {
+            sim.step();
+        }
+        let cost = frame.elapsed().as_secs_f64();
+        stepping += cost;
+        worst = worst.max(cost);
+        steps += 12;
+        for n in sim.notices.drain(..) {
+            if let NoticeKind::Departed { deviation, .. } = n.kind {
+                departures.push(deviation);
+            }
+            let loud = matches!(
+                n.kind,
+                NoticeKind::Violation(_)
+                    | NoticeKind::Phase(_)
+                    | NoticeKind::LeftRoute
+                    | NoticeKind::Rejoined
+                    | NoticeKind::Passed { .. }
+                    | NoticeKind::Refused
+            );
+            if verbose || loud {
+                println!("{}  {}", clock(n.time), n.text);
+            }
+        }
+        let done = match sim.ops.phase() {
+            Phase::Layover { trip } | Phase::InService { trip } => trip > last,
+            Phase::PullIn | Phase::PostTrip | Phase::HandOver => !work.report,
+            _ => false,
+        };
+        if done || limit > 0.0 && sim.time - began > limit {
+            break;
+        }
+    }
+    let real = start.elapsed().as_secs_f64();
+    sim.ops.close();
+    let r = &sim
+        .autopilot
+        .as_ref()
+        .context("the autopilot is off")?
+        .record;
+    let n = departures.len().max(1) as f64;
+    let on_time = departures
+        .iter()
+        .filter(|d| (-60.0..=300.0).contains(*d))
+        .count();
+    println!(
+        "\nDrove {:.1} km in {}, {:.0} times faster than real time",
+        r.meters / 1000.0,
+        clock(sim.time - began),
+        (sim.time - began) / real
+    );
+    println!(
+        "Adherence: {} departures, {:.0}% on time, mean {:+.0} s, final {:+.0} s",
+        departures.len(),
+        on_time as f64 / n * 100.0,
+        departures.iter().sum::<f64>() / n,
+        departures.last().copied().unwrap_or(0.0)
+    );
+    println!(
+        "Smoothness: brake {:.2}, start {:.2}, side {:.2} m/s²; jerk {:.2} RMS, {:.1} peak m/s³",
+        r.hardest_brake,
+        r.hardest_start,
+        r.hardest_turn,
+        r.jerk(),
+        r.worst_jerk
+    );
+    let mean = |v: &[f64]| {
+        let v: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
+        (v.iter().sum::<f64>() / v.len().max(1) as f64, v.len())
+    };
+    let (error, _) = mean(&r.stop_errors);
+    let (gap, measured) = mean(&r.curb_gaps);
+    println!(
+        "Stops: {} served, {error:.2} m from the mark, {gap:.2} m from the curb ({measured} measured)",
+        r.served
+    );
+    println!(
+        "Line: at most {:.2} m off at {:.0} m; longest stall {:.0} s",
+        r.farthest_aside, r.farthest_at, r.longest_stall
+    );
+    println!(
+        "Cost: {:.1} µs per physics step; worst 0.1 s took {:.2} ms",
+        stepping / steps.max(1) as f64 * 1e6,
+        worst * 1e3
+    );
+    let d = sim.ops.debrief(&Career::default());
+    println!(
+        "Boarded {}",
+        d.trips.iter().map(|t| t.tally.boarded).sum::<u32>()
+    );
+    let findings: Vec<_> = sim
+        .ops
+        .ledger
+        .findings
+        .iter()
+        .filter(|f| f.counts())
+        .collect();
+    println!("Findings: {}", findings.len());
+    for f in findings {
+        println!("  {}  {}", clock(f.start), f.summary());
+    }
+    ensure!(
+        departures.len() > 1 || limit > 0.0,
+        "the bus never got going"
+    );
+    Ok(())
+}

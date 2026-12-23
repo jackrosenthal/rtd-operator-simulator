@@ -1,0 +1,621 @@
+//! Screens, and the way from the menu to a shift and back.  Knows no window:
+//! the caller brings input and a target to draw on.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use anyhow::Result;
+use egui::RawInput;
+use jiff::civil::Date;
+use rtd_ops::career::Career;
+use rtd_ops::debrief::Debrief;
+use rtd_ops::output::Phase;
+use rtd_render::{Gpu, Target};
+
+use crate::config::Config;
+use crate::data::{Catalog, Missing, Pending, load_world};
+use crate::headless::today;
+use crate::input::Input;
+use crate::job::Job;
+use crate::play::{Ask, Play};
+use crate::save::{Saved, merge};
+use crate::scenario;
+use crate::sim::{Realism, Sim};
+use crate::sound::Sounds;
+use crate::ui::paint::Painter;
+use crate::ui::screens::{self, PauseChoice, TitleChoice};
+use crate::ui::settings::SettingsScreen;
+use crate::ui::work::{Outcome, WorkScreen};
+use crate::ui::{overlay, theme};
+use crate::view::camera::Mode;
+use crate::view::{View, subject};
+
+enum Screen {
+    Title,
+    Missing(Missing),
+    Work,
+    Suggested,
+    Career,
+    Settings,
+    Loading(Loading),
+    Play,
+    Pause,
+    PauseSettings,
+    Debrief(Box<Debrief>),
+}
+
+struct Loading {
+    title: String,
+    detail: String,
+    sim: Option<Pending<Result<Sim>>>,
+    earlier: Option<rtd_ops::career::ShiftRecord>,
+    since: std::time::Instant,
+    tutorial: bool,
+}
+
+pub struct Game {
+    pub config: Config,
+    pub input: Input,
+    pub ctx: egui::Context,
+    painter: Painter,
+    dir: PathBuf,
+    booting: Option<Pending<Result<Catalog>>>,
+    catalog: Option<Arc<Catalog>>,
+    screen: Screen,
+    work: Option<WorkScreen>,
+    settings: SettingsScreen,
+    career: Career,
+    saved: Option<Saved>,
+    view: View,
+    play: Option<Play>,
+    sounds: Sounds,
+    today: Date,
+    overlay: overlay::Overlay,
+    /// A failure to show on the title screen.
+    trouble: Option<String>,
+    pub quit: bool,
+    pub want_screenshot: bool,
+}
+
+impl Game {
+    pub fn new(gpu: Gpu, config: Config, dir: PathBuf) -> Self {
+        let ctx = egui::Context::default();
+        theme::install(&ctx);
+        let career = Career::load(&Career::default_path()).unwrap_or_else(|e| {
+            tracing::warn!("starting a new career record: {e:#}");
+            Career::default()
+        });
+        let mut game = Self {
+            view: View::new(gpu, config.graphics.renderer()),
+            sounds: Sounds::new(&dir, &config.sound),
+            input: Input::new(),
+            painter: Painter::default(),
+            ctx,
+            config,
+            booting: None,
+            catalog: None,
+            screen: Screen::Title,
+            work: None,
+            settings: SettingsScreen::default(),
+            career,
+            saved: Saved::load(),
+            play: None,
+            today: today(),
+            overlay: overlay::Overlay::default(),
+            trouble: None,
+            quit: false,
+            want_screenshot: false,
+            dir,
+        };
+        game.boot();
+        game
+    }
+
+    pub fn gpu(&self) -> Gpu {
+        self.view.renderer.gpu().clone()
+    }
+
+    fn boot(&mut self) {
+        let dir = self.dir.clone();
+        self.booting = Some(Pending::spawn(move || Catalog::load(&dir)));
+        self.screen = Screen::Title;
+    }
+
+    /// The pointer should disappear and move the view.
+    pub fn grabs_pointer(&self) -> bool {
+        matches!(self.screen, Screen::Play)
+            && self
+                .play
+                .as_ref()
+                .is_some_and(|p| p.panel == crate::ui::hud::Panel::None)
+    }
+
+    pub fn playing(&self) -> bool {
+        matches!(self.screen, Screen::Play)
+    }
+
+    /// For headless captures: opens a screen by name.
+    pub fn open(&mut self, name: &str, route: &str, job: Option<Job>) -> Result<()> {
+        while self.catalog.is_none() {
+            anyhow::ensure!(!matches!(self.screen, Screen::Missing(_)), "no data packs");
+            self.poll();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        self.screen = match name {
+            "title" => Screen::Title,
+            "work" => {
+                if let Some(c) = self.catalog.clone() {
+                    let mut w = WorkScreen::new(&c, self.today);
+                    w.preselect(&c, route, rtd_core::time::ServiceTime::hms(8, 0, 0));
+                    self.work = Some(w);
+                }
+                Screen::Work
+            }
+            "suggested" => Screen::Suggested,
+            "career" => Screen::Career,
+            "settings" => Screen::Settings,
+            "controls" => {
+                self.settings.tab = crate::ui::settings::Tab::Controls;
+                Screen::Settings
+            }
+            "missing" => Screen::Missing(Missing::new(
+                &self.dir.join("nowhere"),
+                &anyhow::anyhow!("no such file"),
+            )),
+            "play" | "walk" | "pause" | "terminal" | "riders" | "duties" | "debrief" => {
+                let job = job.ok_or_else(|| anyhow::anyhow!("no work"))?;
+                self.start(job, None, false);
+                return Ok(());
+            }
+            _ => anyhow::bail!("no screen is named {name}"),
+        };
+        Ok(())
+    }
+
+    pub fn play_mut(&mut self) -> Option<&mut Play> {
+        self.play.as_mut()
+    }
+
+    /// For headless captures, which stream tiles apart from frames.  Waits
+    /// until everything in view is ready to draw.
+    pub fn load(&mut self, events: Vec<rtd_world::TileEvent>) {
+        if let Some(p) = &self.play {
+            self.view.load(&p.sim, 0.02, events);
+            self.view.finish(&p.sim);
+        }
+    }
+
+    pub fn look_from(&mut self, mode: Mode) {
+        if let Some(p) = &self.play {
+            self.view.rig.select(mode, &subject(&p.sim, 1.0));
+        }
+    }
+
+    pub fn view_mut(&mut self) -> &mut View {
+        &mut self.view
+    }
+
+    pub fn pause(&mut self) {
+        if self.playing() {
+            if let Some(p) = &self.play {
+                p.save();
+            }
+            self.sounds.set_paused(true);
+            self.screen = Screen::Pause;
+        }
+    }
+
+    pub fn finish_shift(&mut self) {
+        self.sounds.set_paused(true);
+        let Some(p) = &mut self.play else {
+            self.screen = Screen::Title;
+            return;
+        };
+        if p.sim.free() {
+            self.screen = Screen::Title;
+            return;
+        }
+        p.sim.ops.close();
+        let mut d = p.sim.ops.debrief(&self.career);
+        d.record = merge(p.earlier.as_ref(), d.record);
+        if d.record.departures > 0 || !d.record.charges.is_empty() {
+            self.career.shifts.push(d.record.clone());
+            if !crate::files::protected()
+                && let Err(e) = self.career.save(&Career::default_path())
+            {
+                tracing::warn!("the career was not saved: {e:#}");
+            }
+        }
+        Saved::delete();
+        self.saved = None;
+        self.screen = Screen::Debrief(Box::new(d));
+    }
+
+    fn start(&mut self, job: Job, earlier: Option<rtd_ops::career::ShiftRecord>, tutorial: bool) {
+        let Some(catalog) = self.catalog.clone() else {
+            return;
+        };
+        let net = &catalog.schedule.net;
+        let trip = catalog.schedule.day(job.date);
+        let detail = trip
+            .find(job.block, job.block_date)
+            .map(|v| {
+                let t = &net.trips[trip.vehicle(v).trips[job.trip].ix()];
+                let p = &net.patterns[t.pattern.ix()];
+                let r = &net.routes[p.route.ix()];
+                format!("Route {} to {}", r.short_name, p.headsign)
+            })
+            .unwrap_or_default();
+        self.view.clear();
+        // The streets of the last shift stay loaded and drawn.
+        let world = self.play.take().and_then(|p| p.sim.into_world());
+        if world.is_none() {
+            self.view.tiles.clear(&mut self.view.scene);
+        }
+        let realism = Realism {
+            incidents: self.config.play.incidents,
+            ridership: self.config.play.ridership,
+            traffic: self.config.play.traffic,
+        };
+        self.screen = Screen::Loading(Loading {
+            title: job.date.strftime("%A, %B %-d, %Y").to_string(),
+            detail,
+            sim: Some(Pending::spawn(move || {
+                let world = world.or_else(|| load_world(&catalog.dir));
+                Sim::new(&catalog, world, job, realism, false)
+            })),
+            earlier,
+            since: std::time::Instant::now(),
+            tutorial,
+        });
+    }
+
+    /// Takes finished work from other threads.
+    fn poll(&mut self) {
+        if let Some(b) = &self.booting
+            && let Some(result) = b.poll()
+        {
+            self.booting = None;
+            match result {
+                Some(Ok(c)) => self.catalog = Some(Arc::new(c)),
+                None => self.trouble = Some("The schedule did not load.  See the log.".into()),
+                Some(Err(e)) => self.screen = Screen::Missing(Missing::new(&self.dir, &e)),
+            }
+        }
+        let Screen::Loading(l) = &mut self.screen else {
+            return;
+        };
+        if let Some(p) = &l.sim {
+            if let Some(result) = p.poll() {
+                l.sim = None;
+                match result {
+                    Some(Ok(sim)) => {
+                        let mut play = Play::new(sim, l.earlier.take());
+                        if l.tutorial {
+                            play.tutorial();
+                        }
+                        self.play = Some(play);
+                    }
+                    Some(Err(e)) => self.failed(&format!("{e:#}")),
+                    None => self.failed("an internal error, which the log describes"),
+                }
+            }
+            return;
+        }
+        let Some(p) = &mut self.play else { return };
+        let events = p.sim.stream(None, self.config.graphics.view_distance);
+        self.view.load(&p.sim, 0.02, events);
+        let ready = p.sim.settled() && self.view.tiles.waiting() == 0;
+        if ready || l.since.elapsed().as_secs() > 60 {
+            self.sounds.set_paused(false);
+            self.view.rig.center();
+            self.screen = Screen::Play;
+        }
+    }
+
+    fn failed(&mut self, why: &str) {
+        self.view.tiles.clear(&mut self.view.scene);
+        self.trouble = Some(format!("The shift did not start: {why}."));
+        self.screen = Screen::Title;
+    }
+
+    /// Whether a load is still under way.
+    pub fn busy(&self) -> bool {
+        self.booting.is_some() || matches!(self.screen, Screen::Loading(_))
+    }
+
+    /// Runs and draws one frame.  `mouse` is the pointer's motion in pixels
+    /// while the game holds the pointer.
+    pub fn frame(
+        &mut self,
+        dt: f64,
+        raw: RawInput,
+        mouse: glam::Vec2,
+        target: Target<'_>,
+    ) -> egui::PlatformOutput {
+        let began = std::time::Instant::now();
+        self.input.poll();
+        self.poll();
+        let mut camera = None;
+        if self.playing() {
+            self.advance(dt, mouse);
+        }
+        if let (Some(p), Screen::Play | Screen::Pause) = (&self.play, &self.screen) {
+            camera = Some(self.view.camera(&p.sim, p.f));
+        }
+        let simulated = began.elapsed();
+
+        let ctx = self.ctx.clone();
+        let zoom = self.config.graphics.ui_scale * (target.height as f32 / 900.0).clamp(0.7, 2.5);
+        if (ctx.zoom_factor() - zoom).abs() > 0.01 {
+            ctx.set_zoom_factor(zoom);
+        }
+        let mut raw = raw;
+        let ppp = ctx.pixels_per_point().max(0.1);
+        raw.screen_rect = Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(target.width as f32, target.height as f32) / ppp,
+        ));
+        let output = ctx.run_ui(raw, |ui| self.show(ui, camera.as_ref()));
+        let platform = output.platform_output.clone();
+        let mut painter = std::mem::take(&mut self.painter);
+        if let Some(camera) = &camera {
+            self.view.render(camera, dt as f32, target, |ui| {
+                painter.paint(&ctx, ui, output, false);
+            });
+        } else {
+            let gpu = self.gpu();
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            painter.paint(
+                &ctx,
+                &mut rtd_render::Ui {
+                    device: &gpu.device,
+                    queue: &gpu.queue,
+                    encoder: &mut encoder,
+                    target,
+                },
+                output,
+                true,
+            );
+            gpu.queue.submit([encoder.finish()]);
+        }
+        self.painter = painter;
+        let sim = self.play.as_ref().and_then(|p| p.cost.back().copied());
+        self.overlay.record(
+            dt as f32 * 1e3,
+            simulated.as_secs_f32() * 1e3,
+            began.elapsed().as_secs_f32() * 1e3,
+            sim.unwrap_or(0.0) / 1e3,
+        );
+        platform
+    }
+
+    fn advance(&mut self, dt: f64, mouse: glam::Vec2) {
+        let Some(p) = &mut self.play else {
+            self.screen = Screen::Title;
+            return;
+        };
+        self.view.rig.field_of_view = self.config.graphics.field_of_view;
+        let asks = p.update(
+            dt,
+            &mut self.input,
+            &mut self.config,
+            &mut self.view,
+            &mut self.sounds,
+            mouse,
+        );
+        let eye = self.view.camera(&p.sim, p.f).position.truncate();
+        let events = p.sim.stream(Some(eye), self.config.graphics.view_distance);
+        self.view.update(&p.sim, &p.devices, p.f, dt as f32, events);
+        let camera = self.view.camera(&p.sim, p.f);
+        self.sounds
+            .update(&p.sim, &camera, self.view.rig.mode, dt as f32);
+        let done = p.sim.ops.phase() == Phase::Complete;
+        if !p.sim.settled() {
+            // The vehicle jumped, and the ground there has yet to load.
+            self.screen = Screen::Loading(Loading {
+                title: "On the way".into(),
+                detail: String::new(),
+                sim: None,
+                earlier: None,
+                since: std::time::Instant::now(),
+                tutorial: false,
+            });
+        }
+        if done {
+            self.finish_shift();
+        }
+        for a in asks {
+            match a {
+                Ask::Pause => self.pause(),
+                Ask::Overlay => self.overlay.on = !self.overlay.on,
+                Ask::Screenshot => self.want_screenshot = true,
+            }
+        }
+    }
+
+    fn show(&mut self, ui: &mut egui::Ui, camera: Option<&rtd_render::Camera>) {
+        // Taken out so that screens may replace the value.
+        let mut screen = std::mem::replace(&mut self.screen, Screen::Title);
+        let next = match &mut screen {
+            Screen::Title => self.title(ui),
+            Screen::Missing(m) => {
+                let (again, quit) = screens::missing(ui, m);
+                self.quit |= quit;
+                if again {
+                    self.boot();
+                    Some(Screen::Title)
+                } else {
+                    None
+                }
+            }
+            Screen::Work => self.work(ui),
+            Screen::Suggested => {
+                let (back, pick) = screens::suggested(ui);
+                match pick {
+                    Some(s) => self.scenario(s, false),
+                    None => back.then_some(Screen::Title),
+                }
+            }
+            Screen::Career => screens::career(ui, &self.career).then_some(Screen::Title),
+            Screen::Settings | Screen::PauseSettings => {
+                let back = self.settings.show(ui, &mut self.config, &mut self.input);
+                back.then(|| {
+                    self.input.stop_listening();
+                    self.apply_settings();
+                    if matches!(screen, Screen::PauseSettings) {
+                        Screen::Pause
+                    } else {
+                        Screen::Title
+                    }
+                })
+            }
+            Screen::Loading(l) => {
+                let progress = self.play.as_ref().filter(|_| l.sim.is_none()).map(|_| {
+                    let left = self.view.tiles.waiting() as f32;
+                    1.0 / (1.0 + left / 12.0)
+                });
+                screens::loading(ui, &l.title, &l.detail, progress);
+                None
+            }
+            Screen::Play => {
+                if let (Some(p), Some(c)) = (&mut self.play, camera) {
+                    p.show(ui.ctx(), &self.config, c, &mut self.view);
+                }
+                None
+            }
+            Screen::Pause => self.paused(ui),
+            Screen::Debrief(d) => screens::debrief(ui, d).then(|| {
+                self.view.clear();
+                Screen::Title
+            }),
+        };
+        // Keep a screen which a handler set directly.
+        self.screen = match next {
+            Some(s) => s,
+            None if matches!(self.screen, Screen::Title) => screen,
+            None => std::mem::replace(&mut self.screen, Screen::Title),
+        };
+        self.overlay.show(ui.ctx(), &self.view);
+    }
+
+    fn title(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
+        let date = self.today.strftime("%A, %B %-d, %Y").to_string();
+        let ready = self.catalog.is_some();
+        let saved = self.saved.as_ref().map(|s| s.title.as_str());
+        let choice = screens::title(ui, saved, &date, ready);
+        if let Some(t) = &self.trouble {
+            let at = ui.max_rect().left_bottom() + egui::vec2(40.0, -40.0);
+            ui.painter().text(
+                at,
+                egui::Align2::LEFT_BOTTOM,
+                t,
+                theme::body(15.0),
+                theme::RED,
+            );
+        }
+        match choice? {
+            TitleChoice::Resume => {
+                let (saved, catalog) = self.saved.clone().zip(self.catalog.clone())?;
+                match saved.job(&catalog) {
+                    Ok(job) => self.start(job, saved.earned, false),
+                    Err(e) => self.trouble = Some(format!("{e:#}.")),
+                }
+                None
+            }
+            TitleChoice::Work => {
+                let catalog = self.catalog.clone()?;
+                if self.work.is_none() {
+                    self.work = Some(WorkScreen::new(&catalog, self.today));
+                }
+                Some(Screen::Work)
+            }
+            TitleChoice::Suggested => Some(Screen::Suggested),
+            TitleChoice::Tutorial => self.scenario(&scenario::TUTORIAL, true),
+            TitleChoice::Career => Some(Screen::Career),
+            TitleChoice::Settings => Some(Screen::Settings),
+            TitleChoice::Quit => {
+                self.quit = true;
+                None
+            }
+        }
+    }
+
+    fn scenario(&mut self, s: &scenario::Scenario, tutorial: bool) -> Option<Screen> {
+        let catalog = self.catalog.clone()?;
+        match s.job(&catalog, self.today) {
+            Ok(job) => {
+                self.start(job, None, tutorial);
+                None
+            }
+            Err(e) => {
+                self.trouble = Some(format!("{e:#}."));
+                Some(Screen::Title)
+            }
+        }
+    }
+
+    fn work(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
+        let (Some(w), Some(c)) = (&mut self.work, self.catalog.clone()) else {
+            return Some(Screen::Title);
+        };
+        match w.show(ui, &c) {
+            Outcome::Stay => None,
+            Outcome::Back => Some(Screen::Title),
+            Outcome::Drive(job) => {
+                self.start(*job, None, false);
+                None
+            }
+        }
+    }
+
+    fn paused(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
+        let Some(p) = &mut self.play else {
+            return Some(Screen::Title);
+        };
+        let place = p
+            .sim
+            .trip_plan()
+            .map(|t| format!("Route {} to {}", t.route, t.headsign))
+            .unwrap_or_default();
+        let skip = match p.sim.ops.phase() {
+            Phase::InService { .. } => "Skip the rest of this trip",
+            Phase::Layover { .. } => "Skip the layover",
+            _ => "Skip this part",
+        };
+        match screens::pause(ui, &place, skip)? {
+            PauseChoice::Continue => {}
+            PauseChoice::Settings => return Some(Screen::PauseSettings),
+            PauseChoice::Skip => {
+                p.sim.skip();
+                p.pedals.reset();
+            }
+            PauseChoice::EndShift => {
+                self.finish_shift();
+                return None;
+            }
+        }
+        self.sounds.set_paused(false);
+        Some(Screen::Play)
+    }
+
+    fn apply_settings(&mut self) {
+        self.sounds.set_volumes(&self.config.sound);
+        self.view
+            .renderer
+            .set_settings(self.config.graphics.renderer());
+        if let Err(e) = self.config.save() {
+            tracing::warn!("the settings were not saved: {e:#}");
+        }
+    }
+
+    /// Saves everything before the window closes.
+    pub fn close(&mut self) {
+        if let (Some(p), Screen::Play | Screen::Pause) = (&self.play, &self.screen) {
+            p.save();
+        }
+        if let Err(e) = self.config.save() {
+            tracing::warn!("the settings were not saved: {e:#}");
+        }
+    }
+}

@@ -1,0 +1,257 @@
+//! Settings which the player changes, saved as TOML.
+
+use std::path::PathBuf;
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+
+use crate::files;
+use crate::input::Bindings;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub graphics: Graphics,
+    pub sound: Sound,
+    pub play: Play,
+    pub assists: Assists,
+    pub steering: Steering,
+    pub bindings: Bindings,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Preset {
+    Low,
+    Medium,
+    #[default]
+    High,
+    Ultra,
+}
+
+impl Preset {
+    pub const ALL: [(Preset, &str); 4] = [
+        (Preset::Low, "Low"),
+        (Preset::Medium, "Medium"),
+        (Preset::High, "High"),
+        (Preset::Ultra, "Ultra"),
+    ];
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Graphics {
+    pub preset: Preset,
+    pub render_scale: Option<f32>,
+    /// Meters.
+    pub view_distance: f64,
+    /// Vertical, in degrees.
+    pub field_of_view: f32,
+    pub mirrors: bool,
+    pub motion_blur: bool,
+    pub vsync: bool,
+    pub fullscreen: bool,
+    pub ui_scale: f32,
+}
+
+impl Default for Graphics {
+    fn default() -> Self {
+        Self {
+            preset: Preset::High,
+            render_scale: None,
+            view_distance: 2000.0,
+            field_of_view: 58.0,
+            mirrors: true,
+            motion_blur: false,
+            vsync: true,
+            fullscreen: false,
+            ui_scale: 1.0,
+        }
+    }
+}
+
+impl Graphics {
+    pub fn renderer(&self) -> rtd_render::Settings {
+        let mut s = rtd_render::Settings::new(match self.preset {
+            Preset::Low => rtd_render::Quality::Low,
+            Preset::Medium => rtd_render::Quality::Medium,
+            Preset::High => rtd_render::Quality::High,
+            Preset::Ultra => rtd_render::Quality::Ultra,
+        });
+        if let Some(scale) = self.render_scale {
+            s.render_scale = scale.clamp(0.4, 1.0);
+        }
+        if !self.mirrors {
+            s.mirror_resolution = 0;
+        }
+        s.motion_blur = if self.motion_blur { 0.5 } else { 0.0 };
+        s
+    }
+}
+
+/// 0 to 1.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Sound {
+    pub master: f32,
+    pub vehicle: f32,
+    pub world: f32,
+    pub voices: f32,
+}
+
+impl Default for Sound {
+    fn default() -> Self {
+        Self {
+            master: 0.8,
+            vehicle: 1.0,
+            world: 1.0,
+            voices: 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Units {
+    #[default]
+    Imperial,
+    Metric,
+}
+
+impl Units {
+    pub fn speed(self, mps: f64) -> String {
+        match self {
+            Self::Imperial => format!("{:.0} mph", mps * 2.236_936),
+            Self::Metric => format!("{:.0} km/h", mps * 3.6),
+        }
+    }
+
+    pub fn distance(self, meters: f64) -> String {
+        let m = meters.max(0.0);
+        match self {
+            Self::Imperial if m < 300.0 => {
+                format!("{:.0} ft", (m * 3.280_84 / 10.0).round() * 10.0)
+            }
+            Self::Imperial => format!("{:.1} mi", m / 1609.344),
+            Self::Metric if m < 1000.0 => format!("{:.0} m", (m / 10.0).round() * 10.0),
+            Self::Metric => format!("{:.1} km", m / 1000.0),
+        }
+    }
+
+    pub fn temperature(self, celsius: f32) -> String {
+        match self {
+            Self::Imperial => format!("{:.0} °F", celsius * 1.8 + 32.0),
+            Self::Metric => format!("{celsius:.0} °C"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Play {
+    pub units: Units,
+    /// Next stop, deviation, speed, and hints over the picture.
+    pub hud: bool,
+    pub hints: bool,
+    /// Shows what riders think beside each rider.
+    pub thoughts: bool,
+    /// Multiplies realistic frequencies of incidents and defects.
+    pub incidents: f32,
+    /// Multiplies realistic ridership.
+    pub ridership: f32,
+    /// Multiplies realistic traffic.
+    pub traffic: f32,
+    pub finished_tutorial: bool,
+}
+
+impl Default for Play {
+    fn default() -> Self {
+        Self {
+            units: Units::Imperial,
+            hud: true,
+            hints: true,
+            thoughts: false,
+            incidents: 1.0,
+            ridership: 1.0,
+            traffic: 1.0,
+            finished_tutorial: false,
+        }
+    }
+}
+
+/// What the game does for the operator.  Everything off is the real job.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Assists {
+    /// Limits keyboard steering at speed.
+    pub steering: bool,
+    /// Taps the brake after the doors close, to release the interlock.
+    pub interlock: bool,
+    /// Presses the deadman pedal of a train.
+    pub deadman: bool,
+    /// Cancels the turn signals after a turn.
+    pub signals: bool,
+    /// Announces stops when the automatic announcements fail.
+    pub announcements: bool,
+    /// Loads and unloads the baggage bays, in the time the work takes.
+    pub baggage: bool,
+}
+
+impl Default for Assists {
+    fn default() -> Self {
+        Self {
+            steering: true,
+            interlock: false,
+            deadman: true,
+            signals: true,
+            announcements: false,
+            baggage: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Steering {
+    /// Exponent of the response of sticks and wheels; 1 is linear.
+    pub curve: f32,
+    pub deadzone: f32,
+    pub mouse_sensitivity: f32,
+    pub look_sensitivity: f32,
+}
+
+impl Default for Steering {
+    fn default() -> Self {
+        Self {
+            curve: 1.6,
+            deadzone: 0.06,
+            mouse_sensitivity: 1.0,
+            look_sensitivity: 1.0,
+        }
+    }
+}
+
+impl Config {
+    pub fn path() -> PathBuf {
+        files::config_dir().join("settings.toml")
+    }
+
+    /// Falls back to the defaults, and keeps an unreadable file as
+    /// `settings.toml.bad`.
+    pub fn load() -> Self {
+        let path = Self::path();
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            return Self::default();
+        };
+        toml::from_str(&text).unwrap_or_else(|e| {
+            tracing::warn!("ignoring {}: {e}", path.display());
+            let _ = std::fs::rename(&path, path.with_extension("toml.bad"));
+            Self::default()
+        })
+    }
+
+    pub fn save(&self) -> Result<()> {
+        let text = toml::to_string_pretty(self).context("encoding the settings")?;
+        files::write_atomic(&Self::path(), text.as_bytes())
+    }
+}
