@@ -60,3 +60,15 @@ hardware, so budget by draw calls, triangles, and texture memory instead.
 Built packs are shared at `~/.local/share/rtd-sim`.  When a change affects the
 pack format or the pipeline's output, build into a scratch directory with
 `RTD_SIM_DATA`, and rebuild the shared packs only after merging.
+
+## Sources
+
+Use only sources open to the public.  When a site refuses automated requests,
+asks for a login, or sets terms you would have to accept, stop, and list what
+you needed in your reply; do not look for a way around through mirrors,
+archives, or other copies.  Two known cases:
+
+- CPTDB refuses automated requests.
+- RTD's Trailblazer website and runboards need an employee login.  Do not open
+  the unprotected test copy of the website.  The Trailblazer PDFs on
+  `cdn.rtd-denver.com` are public.
