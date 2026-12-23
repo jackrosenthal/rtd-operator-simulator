@@ -126,7 +126,7 @@ fn hall(site: &mut Site) {
         ring: &line,
         floor,
         roof: [z(DECK[0]), z(DECK[1])],
-        wall: Skin::new(Surface::ConcreteWall.into(), rgb(0xd2d0c8)),
+        wall: Skin::new(Surface::ConcreteWall.into(), rgb(0xa39c8e)),
         axis: Vec2::Y,
         bays: [9.0, 9.0],
         round: true,
@@ -170,7 +170,7 @@ fn hall(site: &mut Site) {
         let at = Vec2::from(q).extend(DECK[0] - 0.7);
         site.out
             .always
-            .push(Light::point(at.as_dvec3(), kelvin(4000.0), 700.0, 16.0));
+            .push(Light::point(at.as_dvec3(), kelvin(4300.0), 260.0, 14.0));
     }
 }
 

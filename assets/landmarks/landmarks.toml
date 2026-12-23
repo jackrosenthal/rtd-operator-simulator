@@ -2651,7 +2651,6 @@ surface = "BrickRed"
 color = "9a5a46"
 bay = 3.6
 story = 4.4
-window = [2.2, 2.6]
 glass = "Office"
 frame = "e3dac6"
 

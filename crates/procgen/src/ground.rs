@@ -13,6 +13,7 @@ use rtd_world::surface::{Ground, Sheet, SurfaceBuilder, Triangle};
 use crate::chunks::Chunks;
 use crate::drape::Drape;
 use crate::facades::Detail;
+use crate::kit::{contains, ring};
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
@@ -150,6 +151,25 @@ pub fn mesh(
             || t.edge
                 .is_some_and(|e| b.roads.edges[e.ix()].class == RoadClass::Busway)
     };
+    // A hillside beside a platform stops at the deck instead of covering it.
+    let decks: Vec<(Vec<Vec2>, f32)> = input
+        .tile
+        .areas
+        .iter()
+        .filter(|a| a.kind == AreaKind::Platform)
+        .filter_map(|a| {
+            let outline = ring(&a.shape.outer).into_iter();
+            Some((outline.map(|p| p - origin.as_vec2()).collect(), a.base?))
+        })
+        .collect();
+    let lowered = |mut p: Vec3| {
+        for (outline, top) in &decks {
+            if (0.0..4.0).contains(&(p.z - top)) && contains(outline, p.truncate()) {
+                p.z = top - 0.03;
+            }
+        }
+        p
+    };
     let mut groups: Vec<(MaterialId, Vec<u32>)> = Vec::new();
     let mut slot: HashMap<MaterialId, usize> = HashMap::new();
     let mut made: HashMap<(u32, MaterialId, Look), u32> =
@@ -186,7 +206,7 @@ pub fn mesh(
         let class = smooth(t.ground);
         let v = t.v.map(|i| {
             *made.entry((i, material, look)).or_insert_with(|| {
-                let p = positions[i as usize];
+                let p = lowered(positions[i as usize]);
                 let n = normals[&(i, class)].normalize_or(Vec3::Z);
                 let at = origin + p.truncate().as_dvec2();
                 let uv = if material == m.sidewalk || material == m.concrete_road {

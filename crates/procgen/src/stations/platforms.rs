@@ -5,13 +5,15 @@ use std::f32::consts::PI;
 
 use glam::{Vec2, Vec3};
 use rtd_core::network::Mode;
-use rtd_core::world::RailKind;
+use rtd_core::world::{AreaKind, RailKind};
 use rtd_render::{Light, Surface, kelvin};
 
 use super::{Call, Stop, short_name, stops, union};
-use crate::kit::{Builder, Color, Frame, Skin, WHITE, bounding_box, contains, polygon, rgb, skip};
+use crate::kit::{
+    Builder, Color, Frame, Skin, WHITE, bounding_box, contains, polygon, rgb, ring, skip,
+};
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
-use crate::props::{Item, Site, galvanized};
+use crate::props::{Item, PlatformHead, Site, galvanized};
 use crate::streets::Track;
 
 const YELLOW: Color = rgb(0xffd25a);
@@ -29,6 +31,10 @@ enum Roof {
     Vault(Color),
     /// Glass wing that tilts up toward the track.
     Wing,
+    /// Metal butterfly on center posts.
+    Butterfly(Color),
+    /// Thin flat slab, the whole platform long.
+    Flat(Color),
     /// Flat deck with skylights, hung from masts.
     Hung(Color),
     /// Union Station's white strip on round columns, the whole platform long.
@@ -41,6 +47,10 @@ struct Style {
     roof: Roof,
 }
 
+/// Panes of art glass in the wind screens.
+const ART: [u32; 6] = [0x2f7fb8, 0x3fa7a0, 0xe0a030, 0xc8452e, 0x5a4a9a, 0x7fb04a];
+const TEAL: [u32; 3] = [0x2c8c8c, 0x9ed0cc, 0xe8f0ee];
+
 fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
     let on = |list: &[&str]| list.iter().any(|n| name.contains(n));
     let s = |frame, roof| Style { frame, roof };
@@ -48,29 +58,36 @@ fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
         return s(rgb(0xe9ebe9), Roof::Strip);
     }
     let black = rgb(0x23272a);
+    if on(&["Peoria", "Central Park"]) {
+        return s(rgb(0x20332b), Roof::Wing);
+    }
     if commuter {
-        return if on(&["72nd", "48th"]) {
+        return if on(&["72nd"]) {
             s(rgb(0xd8cdb2), Roof::Hung(rgb(0xd8cdb2)))
-        } else if on(&["104th", "112th", "124th"]) {
-            s(rgb(0xb59f7c), Roof::Wing)
+        } else if on(&["104th"]) {
+            s(rgb(0x7d4a38), Roof::Hung(rgb(0xd9d8cc)))
+        } else if on(&["112th"]) {
+            s(rgb(0xa8764a), Roof::Butterfly(rgb(0xd2bd94)))
+        } else if on(&["124th"]) {
+            s(rgb(0xcdbb98), Roof::Gable(rgb(0x8d7a62)))
         } else if on(&["Arvada"]) {
             s(rgb(0x1f2a26), Roof::Gable(rgb(0x2c5a48)))
         } else if on(&["Ward"]) {
             s(rgb(0xb59f7c), Roof::Vault(rgb(0xc4b28e)))
         } else if on(&["88th"]) {
-            s(rgb(0x2a5d86), Roof::Hung(rgb(0xc9cfcd)))
-        } else if on(&["61st", "Airport"]) {
-            s(rgb(0xa9adae), Roof::Wing)
-        } else if on(&["Peoria", "Central Park"]) {
-            s(rgb(0x20332b), Roof::Wing)
+            s(rgb(0x2a5d86), Roof::Hung(rgb(0xdadfd6)))
+        } else if on(&["61st"]) {
+            s(rgb(0xc9cccc), Roof::Butterfly(rgb(0xa3a8aa)))
+        } else if on(&["Denver Airport"]) {
+            s(rgb(0x8d9396), Roof::Flat(rgb(0xc6cacb)))
         } else {
             s(black, Roof::Wing)
         };
     }
-    if on(&["Yale", "Dayton", "Belleview", "Nine Mile"]) {
+    if on(&["Yale", "Dayton", "Belleview", "Nine Mile", "Southmoor"]) {
         return s(rgb(0xe4e6e4), Roof::Hung(rgb(0xdfe2e1)));
     }
-    if on(&["Sky Ridge", "RidgeGate", "Lone Tree", "Lakewood"]) {
+    if on(&["Sky Ridge", "Ridgegate", "Lone Tree", "Wadsworth"]) {
         return s(rgb(0xe4e6e4), Roof::Vault(rgb(0xdfe2e1)));
     }
     if on(&["University of Denver"]) {
@@ -104,7 +121,6 @@ fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
     if on(&[
         "Louisiana",
         "Colorado",
-        "Southmoor",
         "Orchard",
         "Arapahoe",
         "Dry Creek",
@@ -130,9 +146,10 @@ pub(super) fn platform(s: &mut Site, outline: &[Vec2], base: Option<f32>) {
         return;
     }
     let tracks = s.streets.tracks(center, half.x.max(half.y) + 6.0);
+    let Some(track) = tracks.first() else { return };
+    let track = *track;
     let service = s.service;
     let near = service.rail(center, half.x + 40.0);
-    let Some(track) = tracks.first() else { return };
     let ground = s.ground(center, track.point.z);
     let commuter = track.kind == RailKind::CommuterRail;
     let crew = union::crew(center, half);
@@ -150,6 +167,14 @@ pub(super) fn platform(s: &mut Site, outline: &[Vec2], base: Option<f32>) {
     if crew {
         crew_lamps(s, center, axis, half.x, top);
         return;
+    }
+    let joint = joint(s, outline, &tracks);
+    if let Some(q) = joint {
+        let local: Vec<Vec2> = q.iter().map(|p| *p - shift).collect();
+        let flat = polygon(&local);
+        for b in [&mut s.near, &mut s.far] {
+            b.slab(deck, &flat, ground.min(top - 0.3) - oz, top - oz + 0.03);
+        }
     }
     let edges = boarding(s, outline);
     let tactile = Skin::new(Surface::TactilePaving.into(), YELLOW);
@@ -201,12 +226,50 @@ pub(super) fn platform(s: &mut Site, outline: &[Vec2], base: Option<f32>) {
         top,
         both,
     };
-    guard(s, &deck, &edges, style.frame);
+    let rail = if commuter && !matches!(style.roof, Roof::Flat(_)) {
+        BLACK
+    } else {
+        style.frame
+    };
+    guard(s, &deck, &edges, joint.as_ref(), rail);
     canopies(s, &deck, style, &name, &calls);
     furnish(s, &deck, style, &name, &calls, commuter);
     if !commuter {
         blocks(s, &deck, style, &tracks);
     }
+}
+
+/// Deck between two halves of one platform, which the map draws apart when an
+/// elevator or stairs come up between them.  Reaches from the middle of this
+/// half to the middle of the gap.
+fn joint(s: &Site, outline: &[Vec2], tracks: &[Track]) -> Option<[Vec2; 4]> {
+    let (center, axis, half) = bounding_box(outline);
+    let across = axis.perp();
+    s.input.tile.areas.iter().find_map(|a| {
+        if a.kind != AreaKind::Platform {
+            return None;
+        }
+        let (c, x, h) = bounding_box(&ring(&a.shape.outer));
+        let (along, out) = ((c - center).dot(axis), (c - center).dot(across));
+        let gap = out.abs() - half.y - h.y;
+        if x.dot(axis).abs() < 0.998 || !(-1.5..6.0).contains(&gap) {
+            return None;
+        }
+        let (lo, hi) = ((along - h.x).max(-half.x), (along + h.x).min(half.x));
+        let between = |t: &Track| {
+            let p = t.point.truncate() - center;
+            let d = p.dot(across);
+            // Farther along, a track that curves passes the line of the gap.
+            p.dot(axis).abs() < 15.0 && d * out > 0.0 && d.abs() < out.abs()
+        };
+        if hi - lo < 8.0 || tracks.iter().any(between) {
+            return None;
+        }
+        let p = |u: f32, v: f32| center + axis * u + across * v;
+        let seam = (half.y + gap / 2.0).copysign(out);
+        let (v0, v1) = (seam.min(0.0), seam.max(0.0));
+        Some([p(lo, v0), p(hi, v0), p(hi, v1), p(lo, v1)])
+    })
 }
 
 struct Deck<'a> {
@@ -265,7 +328,7 @@ fn boarding(s: &Site, outline: &[Vec2]) -> Vec<Edge> {
 }
 
 /// Railing along the edges without a train.
-fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], color: Color) {
+fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], joint: Option<&[Vec2; 4]>, color: Color) {
     let pal = &s.lib.palette;
     let skin = pal.painted(color);
     let n = d.outline.len();
@@ -278,6 +341,9 @@ fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], color: Color) {
         let dir = (b - a) / len;
         // Riders walk in at the ends and wherever the ground is level.
         let mid = (a + b) / 2.0 - dir.perp() * 1.0;
+        if joint.is_some_and(|q| contains(q, (a + b) / 2.0)) {
+            continue;
+        }
         let drop = d.top - s.ground(mid, d.top);
         if drop < 0.45 || dir.dot(d.axis).abs() < 0.8 {
             continue;
@@ -318,6 +384,10 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
     // Canopies cover the middle of the platform, with gaps for the ramps.
     if style.roof == Roof::Strip {
         strip(s, d, name, calls);
+        return;
+    }
+    if let Roof::Flat(color) = style.roof {
+        slab(s, d, style.frame, color, name, calls);
         return;
     }
     let usable = d.half.x * 2.0 - 24.0;
@@ -361,6 +431,81 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         }
         let can = f.at(4.6, 0.0, 0.2) + s.origin.as_vec3();
         s.add(Item::TrashCan, can, heading);
+    }
+}
+
+/// The airport's flat roof, on a row of closets and posts.
+fn slab(s: &mut Site, d: &Deck, frame: Color, color: Color, name: &str, calls: &[Call]) {
+    let heading = d.toward.y.atan2(d.toward.x);
+    let half = d.half.x - 12.0;
+    let count = (half * 2.0 / 12.0).floor() as i32;
+    if count < 1 {
+        return;
+    }
+    let f = Frame::facing(s.local(d.at(0.0, 0.0)), heading);
+    let wide = (d.half.y - 0.9).clamp(1.6, 3.4);
+    let pal = &s.lib.palette;
+    let (metal, post) = (pal.painted(color), pal.painted(frame));
+    let e = count as f32 * 6.0;
+    let h = 3.6;
+    for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+        b.bar(metal, &f, -e, e, h + 0.12, h + 0.34, -wide, wide, 0);
+        b.bar(
+            post,
+            &f,
+            -e + 0.3,
+            e - 0.3,
+            h - 0.12,
+            h + 0.12,
+            -0.3,
+            0.3,
+            0,
+        );
+        for i in 0..=count {
+            let u = -e + 1.0 + i as f32 * (e * 2.0 - 2.0) / count as f32;
+            b.tube(
+                post,
+                f.at(u, 0.0, 0.0),
+                f.at(u, h, 0.0),
+                0.16,
+                0.16,
+                8,
+                false,
+            );
+            for k in [-1.0f32, 1.0] {
+                let tip = f.at(u, h + 0.12, k * (wide - 0.15));
+                b.tube(post, f.at(u, h - 0.05, 0.0), tip, 0.09, 0.04, 4, true);
+            }
+            if fine && i < count {
+                for k in [-1.0f32, 1.0] {
+                    let g = f.shelf(u + e / count as f32, h + 0.11, k * wide * 0.55);
+                    b.rect(pal.lamp(Lamp::Ceiling), &g, -0.75, 0.75, -0.06, 0.06, 0.0);
+                }
+            }
+        }
+        for u in [-e * 0.62, e * 0.38] {
+            b.bar(metal, &f, u, u + 3.4, 0.0, 2.7, -0.9, 0.9, skip::BOTTOM);
+            if fine {
+                for g in [f, f.flipped()] {
+                    for k in 1..4 {
+                        let x = if g.r.dot(f.r) > 0.0 { u } else { -u - 3.4 };
+                        let x = x + k as f32 * 0.85;
+                        b.rect(post, &g, x - 0.01, x + 0.01, 0.1, 2.6, 0.905);
+                    }
+                }
+            }
+        }
+    }
+    for i in (0..count).step_by(3) {
+        let u = -e + 7.0 + i as f32 * 12.0;
+        let g = f.moved(u, 2.75, 0.0).turned(PI / 2.0);
+        hanging_sign(&mut s.near, &s.lib.palette, &g, name, calls);
+        let screen = f.moved(u - 3.0, 2.75, 0.0).turned(PI / 2.0);
+        led(&mut s.near, &s.lib.palette, &screen, calls);
+        for k in [0.0f32, 0.7] {
+            let p = f.at(u + 3.0 + k, 0.0, 0.0) + s.origin.as_vec3();
+            s.add(Item::TrashCan, p, heading);
+        }
     }
 }
 
@@ -647,7 +792,43 @@ fn canopy(
         }
     };
     match style.roof {
-        Roof::Strip => {}
+        Roof::Strip | Roof::Flat(_) => {}
+        Roof::Butterfly(color) => {
+            let metal = Skin::new(Surface::MetalPanel.into(), color);
+            let (reach, lift) = (3.0, 1.0);
+            for u in posts {
+                footing(b, u, 0.0);
+                b.tube(
+                    frame,
+                    f.at(u, 0.3, 0.0),
+                    f.at(u, 3.2, 0.0),
+                    0.15,
+                    0.13,
+                    sides,
+                    true,
+                );
+                for k in [-1.0f32, 1.0] {
+                    let tip = f.at(u, 3.1 + lift * 0.9, k * reach * 0.9);
+                    b.tube(frame, f.at(u, 2.7, 0.0), tip, 0.09, 0.04, 4, true);
+                }
+            }
+            for k in [-1.0f32, 1.0] {
+                let at = |u: f32, d: f32, v: f32| f.at(u, 3.12 + v + lift * d, k * reach * d);
+                let q = |v: f32, w: f32| {
+                    let q = [at(-w, 0.0, v), at(w, 0.0, v), at(w, 1.0, v), at(-w, 1.0, v)];
+                    if k > 0.0 { [q[1], q[0], q[3], q[2]] } else { q }
+                };
+                b.quad(metal, q(0.12, half));
+                let q = q(0.02, half);
+                b.quad(metal, [q[1], q[0], q[3], q[2]]);
+                b.pipe(frame, &[at(-half, 1.0, 0.07), at(half, 1.0, 0.07)], 0.07, 4);
+                for u in [-half, half] {
+                    b.pipe(frame, &[at(u, 0.0, 0.07), at(u, 1.0, 0.07)], 0.06, 4);
+                }
+            }
+            screens(b, p, f, style, posts, both, None);
+            lights(b, 3.05, 0.4);
+        }
         Roof::Arch => {
             let white = p.painted(rgb(0xd9ddda));
             let red = p.painted(rgb(0xc4283a));
@@ -768,6 +949,9 @@ fn canopy(
                 }
             }
             lights(b, 3.05, mid);
+            if art(name).is_some() {
+                screens(b, p, f, style, posts, both, art(name));
+            }
             // Trusses close the gable ends.
             if !vault && fine {
                 for e in [-half, half] {
@@ -815,11 +999,13 @@ fn canopy(
                     f.at(half, slope(front) + 0.17, front),
                 ],
             );
-            screens(b, p, f, frame, posts, both);
+            screens(b, p, f, style, posts, both, art(name));
             lights(b, 2.9, 0.3);
         }
         Roof::Hung(color) => {
             let slab = Skin::new(Surface::MetalPanel.into(), color);
+            let tall = !name.contains("72nd");
+            let solid = name.contains("88th") || name.contains("104th");
             for u in [-half + 1.0, 0.0, half - 1.0] {
                 footing(b, u, 0.0);
                 b.bar(
@@ -833,33 +1019,91 @@ fn canopy(
                     0.15,
                     skip::CAPS,
                 );
-                let mast = f.at(u, 4.7, 0.0);
-                b.tube(
-                    frame,
-                    f.at(u, 3.3, 0.0),
-                    mast,
-                    0.08,
-                    0.06,
-                    sides.min(8),
-                    true,
-                );
-                for d in [front * 0.8, -back * 0.8] {
-                    b.pipe(p.steel, &[mast, f.at(u, 3.62, d)], 0.012, 3);
+                // Ladders of steel hold the roof up by cables.
+                let top = if solid {
+                    6.2
+                } else if tall {
+                    6.9
+                } else {
+                    4.6
+                };
+                if solid {
+                    b.bar(frame, f, u - 0.15, u + 0.15, 3.3, top, -0.15, 0.15, 0);
+                }
+                for k in [-0.24f32, 0.24] {
+                    if solid {
+                        break;
+                    }
+                    b.bar(
+                        frame,
+                        f,
+                        u + k - 0.04,
+                        u + k + 0.04,
+                        3.3,
+                        top,
+                        -0.06,
+                        0.06,
+                        0,
+                    );
+                }
+                let rungs = if fine && tall { 8 } else { 2 };
+                for i in 0..=rungs {
+                    if solid {
+                        break;
+                    }
+                    let v = 3.75 + (top - 3.8) * i as f32 / rungs as f32;
+                    b.bar(
+                        frame,
+                        f,
+                        u - 0.22,
+                        u + 0.22,
+                        v - 0.1,
+                        v + 0.1,
+                        -0.03,
+                        0.03,
+                        0,
+                    );
+                }
+                for d in [front * 0.85, -back * 0.85] {
+                    for k in [-1.6f32, 1.6] {
+                        b.pipe(
+                            p.steel,
+                            &[f.at(u, top, 0.0), f.at(u + k, 3.62, d)],
+                            0.014,
+                            3,
+                        );
+                    }
                 }
             }
-            b.bar(
-                slab,
-                f,
-                -half - 0.5,
-                half + 0.5,
-                3.35,
-                3.62,
-                -back,
-                front,
-                0,
-            );
+            if solid {
+                // Pale panels at two heights, each with a dark rib around.
+                let w = (half * 2.0 + 1.0) / 4.0;
+                for k in 0..4 {
+                    let u = -half - 0.5 + k as f32 * w;
+                    let v = if k % 2 == 0 { 3.72 } else { 3.36 };
+                    let reach = if k % 2 == 0 { 0.5 } else { 0.0 };
+                    let (d0, d1) = (-back - 0.3, front + reach);
+                    b.bar(slab, f, u - 0.2, u + w + 0.2, v, v + 0.12, d0, d1, 0);
+                    b.bar(frame, f, u, u + w, v - 0.12, v, -0.08, 0.08, 0);
+                }
+            } else {
+                b.bar(
+                    slab,
+                    f,
+                    -half - 0.5,
+                    half + 0.5,
+                    3.35,
+                    3.62,
+                    -back,
+                    front,
+                    0,
+                );
+            }
             for k in 0..4 {
                 let u = -half + 1.0 + k as f32 * (MODULE - 2.0) / 4.0;
+                if solid {
+                    break;
+                }
                 let sky = Skin::new(p.frosted, WHITE);
                 b.quad(
                     sky,
@@ -871,25 +1115,88 @@ fn canopy(
                     ],
                 );
             }
-            screens(b, p, f, frame, posts, both);
+            screens(b, p, f, style, posts, both, art(name));
             lights(b, 3.33, 0.2);
         }
     }
 }
 
 /// Glass wind screens between the posts.
-fn screens(b: &mut Builder, p: &Palette, f: &Frame, frame: Skin, posts: [f32; 2], both: bool) {
+fn screens(
+    b: &mut Builder,
+    p: &Palette,
+    f: &Frame,
+    style: Style,
+    posts: [f32; 2],
+    both: bool,
+    art: Option<&[u32]>,
+) {
+    let frame = p.painted(style.frame);
     let (u0, u1) = (posts[0] + 0.12, posts[1] - 0.12);
     let gap = if both { (u1 - u0) * 0.5 } else { 0.0 };
     for (a, z) in [
         (u0, u0 + (u1 - u0 - gap) / 2.0),
         (u1 - (u1 - u0 - gap) / 2.0, u1),
     ] {
-        b.rect(p.clear, f, a, z, 0.45, 2.3, 0.0);
+        match art {
+            Some(colors) => mosaic(b, p, f, [a, z, 0.45, 2.3], colors),
+            None => b.rect(p.clear, f, a, z, 0.45, 2.3, 0.0),
+        }
         for v in [0.42, 1.35, 2.3] {
             b.bar(frame, f, a, z, v - 0.025, v + 0.025, -0.03, 0.03, 0);
         }
         b.bar(frame, f, z - 0.03, z + 0.03, 0.0, 2.32, -0.03, 0.03, 0);
+    }
+}
+
+/// Colors of a station's art glass.
+fn art(name: &str) -> Option<&'static [u32]> {
+    let on = |list: &[&str]| list.iter().any(|n| name.contains(n));
+    if on(&["38th & Blake", "40th", "41st", "Peoria"]) {
+        return Some(&TEAL);
+    }
+    let bright = [
+        "Belleview",
+        "Yale",
+        "Dayton",
+        "Nine Mile",
+        "University of Denver",
+        "County Line",
+        "Colorado Station",
+        "Dry Creek",
+        "Arapahoe",
+        "Orchard",
+        "Southmoor",
+        "Lincoln Station",
+        "Louisiana",
+        "Fitzsimons",
+    ];
+    on(&bright).then_some(&ART)
+}
+
+/// Diamonds of tinted glass between `[u0, u1, v0, v1]`.
+fn mosaic(b: &mut Builder, p: &Palette, f: &Frame, [u0, u1, v0, v1]: [f32; 4], colors: &[u32]) {
+    let n = ((u1 - u0) / 0.62).ceil().max(1.0) as usize;
+    let (du, dv) = ((u1 - u0) / n as f32, (v1 - v0) / 3.0);
+    for i in 0..n {
+        for k in 0..3 {
+            let (u, v) = (u0 + i as f32 * du, v0 + k as f32 * dv);
+            let rise = (i + k) % 2 == 0;
+            let at = |x: f32, y: f32| f.at(u + x * du, v + y * dv, 0.0);
+            let [a, c, d, e] = [at(0.0, 0.0), at(1.0, 0.0), at(1.0, 1.0), at(0.0, 1.0)];
+            // Bands of color climb across the panes.
+            let tone = |j: usize| {
+                let c = colors[(i * 2 + k * 3 + j) / 2 % colors.len()];
+                Skin::new(p.frosted, rgb(c))
+            };
+            let [x, y] = if rise {
+                [[a, c, d], [a, d, e]]
+            } else {
+                [[a, c, e], [c, d, e]]
+            };
+            b.tri(tone(0), x);
+            b.tri(tone(1), y);
+        }
     }
 }
 
@@ -1074,8 +1381,7 @@ fn furnish(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call], com
         let along = (i as f32 - (n - 1) as f32 / 2.0) * 17.0 + 8.0;
         let p = d.at(along, spine - if d.both { 0.0 } else { 0.4 });
         if d.holds(p) {
-            let dark = style.frame[1] < 0xd0;
-            crate::props::lamp_post(s, Item::Platform { dark }, p, heading + PI / 2.0);
+            crate::props::lamp_post(s, post(name, style, calls), p, heading + PI / 2.0);
         }
     }
     let mut lines: Vec<String> = calls
@@ -1099,6 +1405,20 @@ fn furnish(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call], com
             pylon_far(&mut s.far, &s.lib.palette, &f);
         }
     }
+}
+
+/// Lamp of the station's line.
+fn post(name: &str, style: Style, calls: &[Call]) -> Item {
+    let (color, head) = match style.roof {
+        Roof::Arch => (0x1e3a34, PlatformHead::Cone),
+        Roof::Hung(_) if name.contains("88th") => (0x23272a, PlatformHead::Boxes),
+        Roof::Hung(_) | Roof::Strip => (0xe8eae8, PlatformHead::Boxes),
+        Roof::Flat(_) => (0x6d7376, PlatformHead::Boxes),
+        Roof::Gable(_) if name.contains("University of Denver") => (0x7c1f2c, PlatformHead::Boxes),
+        Roof::Gable(_) if calls.iter().any(|c| c.route == "W") => (0x23272a, PlatformHead::Bells),
+        _ => (0x23272a, PlatformHead::Boxes),
+    };
+    Item::Platform { color, head }
 }
 
 fn pylon_far(b: &mut Builder, p: &Palette, f: &Frame) {

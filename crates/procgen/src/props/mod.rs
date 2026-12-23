@@ -26,8 +26,8 @@ use crate::streets::{Streets, Track};
 use crate::trees::undergrowth::Undergrowth;
 use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
-pub use items::Item;
 pub(crate) use items::galvanized;
+pub use items::{Item, PlatformHead};
 
 /// A tile's furniture.  Indices in the other fields point into `instances`.
 #[derive(Default)]
@@ -313,9 +313,11 @@ pub fn build(
             continue;
         }
         if let PropKind::Tree { height, conifer } = p.kind {
-            let on = |rings: &[Vec<Vec2>]| rings.iter().any(|r| contains(r, at));
-            // Wells in platforms hold small street trees.
-            if !on(&water) && !(conifer && on(&platforms)) {
+            let wet = water.iter().any(|r| contains(r, at));
+            let paved = platforms
+                .iter()
+                .any(|r| contains(r, at) || crate::kit::edge_distance(r, at) < 1.5);
+            if !wet && !paved {
                 tree(&mut s, p.pos, height, conifer);
             }
             continue;
@@ -563,6 +565,7 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
         Item::Cobra { tall: false } => (1200.0, 38.0),
         Item::Pendant => (2200.0, 40.0),
         Item::Shoebox => (2000.0, 40.0),
+        Item::Platform { .. } => (800.0, 26.0),
         // Globes shine all around.
         _ => (380.0, 22.0),
     };

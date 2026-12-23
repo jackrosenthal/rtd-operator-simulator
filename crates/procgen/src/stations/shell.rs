@@ -74,7 +74,7 @@ pub(super) fn shell(
     b.floor(Surface::RoofGravel, &poly, s.roof[1], true);
     b.sky = 40;
     b.floor(
-        Skin::from(Surface::ConcreteWall).shaded(0.8),
+        Skin::from(Surface::ConcreteWall).shaded(0.45),
         &poly,
         s.roof[0],
         false,
@@ -150,7 +150,7 @@ fn beam(b: &mut Builder, s: &Shell, base: Vec2, [x0, x1]: [f32; 2]) {
     let step = 4.0;
     let dir = s.axis.extend(0.0);
     let side = s.axis.perp().extend(0.0) * 0.2;
-    let k = Skin::from(Surface::ConcreteWall).shaded(0.9);
+    let k = Skin::from(Surface::ConcreteWall).shaded(0.5);
     let mut x = x0;
     while x + step < x1 {
         let (a, e) = (base + s.axis * x, base + s.axis * (x + step));

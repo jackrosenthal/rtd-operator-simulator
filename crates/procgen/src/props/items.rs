@@ -83,10 +83,21 @@ pub enum Item {
     /// Nine meters long, from the 15L: a blue pylon, a poster, and a glass roof.
     ShelterLong(u8),
     ShelterMaroon,
-    /// Slim double lamp on a rail platform.
+    /// Slim lamp on a rail platform, with the color of the post.
     Platform {
-        dark: bool,
+        color: u32,
+        head: PlatformHead,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PlatformHead {
+    /// Two flat boxes.
+    Boxes,
+    /// Two bells on crooks: the W Line.
+    Bells,
+    /// An upturned cone: the lines to Mineral.
+    Cone,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -427,12 +438,34 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         Item::ShelterOrange => transit::orange(b, p, fine),
         Item::ShelterLong(ad) => transit::long(b, p, ad, fine),
         Item::ShelterMaroon => transit::maroon(b, p, fine),
-        Item::Platform { dark } => {
-            let s = p.painted(if dark { DARK_GREEN } else { rgb(0xe8eae8) });
+        Item::Platform { color, head } => {
+            let s = p.painted(rgb(color));
             let sides = if fine { 12 } else { 4 };
             b.tube(s, Vec3::ZERO, Vec3::Z * 0.4, 0.13, 0.11, sides, true);
-            b.tube(s, Vec3::Z * 0.4, Vec3::Z * 4.8, 0.065, 0.055, sides, true);
+            b.tube(s, Vec3::Z * 0.4, Vec3::Z * 4.72, 0.065, 0.055, sides, true);
+            let light = p.lamp(Lamp::Street);
+            if head == PlatformHead::Cone {
+                let c = Vec3::Z * 4.5;
+                b.lathe(s, c, &[(0.07, 0.0), (0.24, 0.42), (0.27, 0.46)], sides);
+                b.lathe(light, c, &[(0.23, 0.46), (0.2, 0.53), (0.0, 0.55)], sides);
+                return;
+            }
             for d in [-1.0f32, 1.0] {
+                if head == PlatformHead::Bells {
+                    let at = |x: f32, z: f32| Vec3::new(x * d, 0.0, z);
+                    let crook = [
+                        at(0.0, 4.55),
+                        at(0.06, 4.86),
+                        at(0.24, 5.02),
+                        at(0.44, 4.95),
+                        at(0.52, 4.74),
+                    ];
+                    b.pipe(s, &crook, 0.028, sides.min(6));
+                    let bell = [(0.25, -0.22), (0.2, -0.1), (0.08, 0.04), (0.05, 0.14)];
+                    b.lathe(s, at(0.52, 4.72), &bell, sides);
+                    b.disc(light, at(0.52, 4.52), -Vec3::Z, 0.22, sides);
+                    continue;
+                }
                 let q = Vec3::new(0.62 * d, 0.0, 4.72);
                 b.pipe(s, &[Vec3::new(0.0, 0.0, 4.7), q], 0.03, sides.min(6));
                 b.cuboid(
@@ -440,14 +473,8 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                     q - Vec3::new(0.24, 0.13, 0.05),
                     q + Vec3::new(0.24, 0.13, 0.06),
                 );
-                lamp_panel(
-                    b,
-                    p.lamp(Lamp::Street),
-                    [q.x - 0.19, q.x + 0.19],
-                    0.09,
-                    q.z - 0.052,
-                    fine,
-                );
+                let x = [q.x - 0.19, q.x + 0.19];
+                lamp_panel(b, light, x, 0.09, q.z - 0.052, fine);
             }
         }
         Item::TrashCan => {
