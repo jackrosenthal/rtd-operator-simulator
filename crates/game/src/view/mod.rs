@@ -7,6 +7,7 @@ mod crowd;
 mod displays;
 mod fleet;
 pub mod own;
+mod props;
 mod shop;
 mod signals;
 pub mod switches;
@@ -32,6 +33,7 @@ use bodies::Body;
 use camera::{Mode, Rig, Subject};
 use crowd::People;
 use fleet::Drawn;
+use props::Props;
 use shop::Shop;
 use tiles::Tiles;
 
@@ -56,6 +58,7 @@ pub struct View {
     own: Option<Own>,
     fleet: FxHashMap<VehicleId, Drawn>,
     pub people: People,
+    props: Props,
     pub mirrors: bool,
     marker: InstanceId,
     /// Where the last frame was seen from.
@@ -97,6 +100,7 @@ impl View {
             cars: FxHashMap::default(),
             shop: Shop::new(&up),
             people: People::new(&up),
+            props: Props::default(),
             mirrors: settings.mirror_resolution > 0,
             lamp,
             own: None,
@@ -112,6 +116,7 @@ impl View {
             d.remove(&mut self.scene, self.palette.uploader());
         }
         self.people.clear(&mut self.scene);
+        self.props.clear(&mut self.scene);
         self.drop_own();
     }
 
@@ -126,11 +131,12 @@ impl View {
     fn own(&mut self, sim: &Sim) {
         self.rig.rider = sim.cabins.first().and_then(|c| c.outlook());
         if shop::modeled(&sim.spec) && !matches!(self.own, Some(Own::Modeled(_))) {
+            let livery = sim.job.livery.as_deref();
             // The operator sees only the first car up close.
             let cars: Vec<_> = identities(sim)
                 .into_iter()
                 .enumerate()
-                .map(|(i, who)| Some((self.shop.get(&sim.spec, i == 0, &who)?, who)))
+                .map(|(i, who)| Some((self.shop.get(&sim.spec, i == 0, &who, livery)?, who)))
                 .collect();
             if let Some(cars) = cars.into_iter().collect() {
                 self.drop_own();
@@ -215,6 +221,9 @@ impl View {
         }
         self.mark_stop(sim);
         self.place_fleet(sim, f, eye, dt);
+        let props = sim.street.as_ref().map_or(&[][..], |s| s.traffic.props());
+        self.props
+            .update(&mut self.scene, &self.palette, props, sim.time);
         let outside = self.rig.mode != Mode::Seat;
         self.people
             .update(&mut self.scene, sim, f, eye, outside, dt);
@@ -266,7 +275,7 @@ impl View {
                         .map(|i| {
                             let number = numbers.and_then(|n| n.get(i).copied());
                             let who = numbered(spec, number);
-                            Some((self.shop.get(spec, false, &who)?, who))
+                            Some((self.shop.get(spec, false, &who, None)?, who))
                         })
                         .collect();
                     match (cars.into_iter().collect::<Option<Vec<_>>>(), drawn) {

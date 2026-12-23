@@ -37,6 +37,7 @@ struct Key {
     spec: String,
     player: bool,
     number: u32,
+    livery: Option<String>,
 }
 
 struct Order {
@@ -73,12 +74,13 @@ impl Shop {
         }
     }
 
-    /// The vehicle, once built.
+    /// The vehicle, once built.  `livery` names a retired one to wear.
     pub fn get(
         &mut self,
         spec: &VehicleSpec,
         player: bool,
         who: &Identity,
+        livery: Option<&str>,
     ) -> Option<Arc<Product>> {
         for (key, product) in self.finished.try_iter() {
             self.shelf.insert(key, Some(product));
@@ -87,6 +89,7 @@ impl Shop {
             spec: spec.id.clone(),
             player,
             number: who.number,
+            livery: livery.map(str::to_owned),
         };
         if let Some(product) = self.shelf.get(&key) {
             return product.clone();
@@ -125,7 +128,10 @@ struct Bench {
 
 impl Bench {
     fn build(&mut self, up: &Uploader, o: &Order) -> Arc<Product> {
-        let scheme = Scheme::of(&o.spec.id, &o.who);
+        let retired = o.key.livery.as_ref();
+        let scheme = retired
+            .and_then(|l| Scheme::named(&o.spec.id, l, &o.who))
+            .or_else(|| Scheme::of(&o.spec.id, &o.who));
         let player = o.key.player;
         let kind = (o.spec.id.clone(), variant(&o.spec, o.who.number), player);
         let known = self

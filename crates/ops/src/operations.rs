@@ -458,7 +458,15 @@ impl Operations {
             }),
             fares: self.farebox.prompts(),
             duties: self.duties(),
+            at_accident: self.at_accident(),
         }
+    }
+
+    /// Whether the vehicle still has to stay where an accident happened.
+    fn at_accident(&self) -> bool {
+        self.accident
+            .as_ref()
+            .is_some_and(|a| !a.cleared && !a.left_early)
     }
 
     fn duties(&self) -> Vec<Duty> {
@@ -474,6 +482,11 @@ impl Operations {
             }
         };
         let mut list = Vec::new();
+        if let Some(a) = self.accident.as_ref().filter(|_| self.at_accident()) {
+            list.push(duty("Set the parking brake", a.secured));
+            list.push(duty("Send message 4 or 5 about the accident", a.message));
+            list.push(duty("Wait until the supervisor lets you go", false));
+        }
         match self.phase {
             Phase::Report => list.push(duty("Sign in", self.signed_in.is_some())),
             Phase::PreTrip if rail => {

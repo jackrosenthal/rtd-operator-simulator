@@ -34,6 +34,8 @@ pub struct Job {
     pub begin: Begin,
     /// Replaces the schedule's vehicle type.
     pub spec: Option<SpecIx>,
+    /// Id of a retired livery to wear instead of the current one.
+    pub livery: Option<String>,
     pub weather: weather::Choice,
     pub seed: u64,
 }

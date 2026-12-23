@@ -67,6 +67,9 @@ const REPORT_EARLY: f64 = 17.0 * 60.0;
 /// Time at the first stop before departure, when the player skips ahead.
 const READY_EARLY: f64 = 120.0;
 
+/// Impact in m/s up to which a contact that others cause has no consequences.
+const SCRAPE: f64 = 4.0;
+
 pub fn is_rail(class: VehicleClass) -> bool {
     matches!(class, VehicleClass::LightRail | VehicleClass::CommuterRail)
 }
@@ -786,6 +789,7 @@ impl Sim {
         if let Player::Bus(b) = &self.player
             && b.telemetry().curb_strike > 0.6
             && self.beside_curb()
+            && !self.cramped()
         {
             self.hit(Event::CurbStruck);
         }
@@ -803,15 +807,37 @@ impl Sim {
         };
         let state = self.player.lead();
         let half = f64::from(self.spec.width) / 2.0 + 0.1;
-        self.spec.axles.iter().any(|a| {
-            [-half, half].iter().any(|&side| {
+        let up = self.spec.axles.iter().find_map(|a| {
+            let at = |side: f64| {
                 let p = state.position
                     + state.orientation * DVec3::new(-f64::from(a.offset), side, 0.0);
-                world
-                    .ground(p.truncate(), p.z)
-                    .is_some_and(|h| raised(h.ground))
-            })
-        })
+                let h = world.ground(p.truncate(), p.z)?;
+                raised(h.ground).then_some((a.offset, side, h.ground))
+            };
+            at(-half).or_else(|| at(half))
+        });
+        up.is_some()
+    }
+
+    /// Whether the map leaves too little room between the curbs for the space
+    /// which the vehicle sweeps in a turn, so that nobody could stay clear.
+    fn cramped(&self) -> bool {
+        let Line::Road(course) = &self.leg.line else {
+            return false;
+        };
+        let axle = |steered: bool| self.spec.axles.iter().find(|a| a.steered == steered);
+        let (Some(front), Some(rear)) = (axle(true), axle(false)) else {
+            return false;
+        };
+        let base = f64::from(rear.offset - front.offset);
+        let along = (-9..=2).map(|i| self.dist + 2.0 * f64::from(i));
+        let (mut left, mut right, mut bend) = (f64::INFINITY, f64::INFINITY, 0.0f64);
+        for at in along {
+            let room = self.room(at);
+            (left, right) = (left.min(room.0), right.min(room.1));
+            bend = bend.max(course.curvature(at).abs());
+        }
+        left + right < f64::from(self.spec.width) + base * base * bend + 1.0
     }
 
     /// Reports a contact, at most once a second.
@@ -858,6 +884,15 @@ impl Sim {
                 None => Struck::Object,
             };
             let what = other.map_or("something at the roadside", |v| street::name(v.kind));
+            // A shift should not end over a scrape which someone else caused.
+            if !hit.preventable && hit.speed < SCRAPE {
+                self.notices.push(Notice {
+                    time: self.time,
+                    kind: NoticeKind::Info,
+                    text: format!("Scraped by {what}.  Not your fault: carry on."),
+                });
+                return;
+            }
             self.hit(Event::Collision(Collision {
                 with,
                 impact_speed: hit.speed as f32,
@@ -1320,8 +1355,13 @@ impl Sim {
         }
 
         if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
-            self.ahead = street.lead(course, self.dist, 90.0, |_| 0.0);
-            around.lead = self.ahead.map(|a| a.lead);
+            self.ahead = street.lead(course, self.dist, 130.0, |_| 0.0);
+            around.lead = self
+                .ahead
+                .map(|a| a.lead)
+                .filter(|l| l.id < street::ON_FOOT);
+            around.adjacent_traffic_speed = street.traffic.adjacent_speed().map(|v| v as f32);
+            around.hazard = street.traffic.hazard();
         }
         if let (LegKind::Trip(_), Some(t)) = (self.leg.kind, self.ops.tracker())
             && let Some(i) = t.next_stop()
@@ -1336,6 +1376,9 @@ impl Sim {
                     stop: i,
                     ..StopScene::default()
                 };
+                if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
+                    scene.obstructed = street.stop_taken(course, self.dist, stop.dist);
+                }
                 for r in self.riders.waiting(s.stop) {
                     if r.journey.vehicle != Some(PLAYER) {
                         continue;
@@ -1345,9 +1388,10 @@ impl Sim {
                     scene.visually_impaired_waiting |=
                         matches!(r.person.vision, people::Vision::Blind { .. });
                 }
-                // Nobody can stop for a customer who comes at the last moment.
+                // Nobody can stop for a customer who comes at the last moment,
+                // or while the bus waits for a light beyond the stop.
                 let v = f64::from(state.speed);
-                if v * 1.5 + v * v / 2.6 > left.max(0.1) {
+                if left < -6.0 || v * 1.5 + v * v / 2.6 > left.max(0.1) {
                     let seen = self.awaited.filter(|a| a.0 == i).map_or(0, |a| a.1);
                     scene.waiting = scene.waiting.min(seen);
                 } else {
@@ -1474,12 +1518,29 @@ impl Sim {
         self.notices.extend(new);
     }
 
-    /// Chains the drive wheels, which takes a quarter of an hour.
-    pub fn put_chains_on(&mut self) {
-        if !self.chains && self.speed().abs() < 0.1 {
-            self.chains = true;
+    /// The coach swings chains under the drive wheels at the push of a rocker.
+    pub fn automatic_chains(&self) -> bool {
+        self.spec.id == "mci-d4500ct-3600"
+    }
+
+    /// Puts chains on the drive wheels, or takes them off.  Without automatic
+    /// chains, that takes a quarter of an hour, and the bus has to stand.
+    /// Returns why not.
+    pub fn switch_chains(&mut self) -> Option<&'static str> {
+        if self.rail() {
+            return Some("Trains have no chains.");
+        }
+        if !self.automatic_chains() {
+            if self.speed().abs() > 0.1 {
+                return Some("Stop first to handle the chains.");
+            }
             self.time += 900.0;
         }
+        self.chains = !self.chains;
+        if let Player::Bus(b) = &mut self.player {
+            b.set_chains(self.chains);
+        }
+        None
     }
 
     pub fn talk(&mut self, action: people::OperatorAction) {

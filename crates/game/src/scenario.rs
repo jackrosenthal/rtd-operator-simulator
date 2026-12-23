@@ -120,6 +120,8 @@ impl Scenario {
             time: self.time,
             trip: None,
             headsign: headsign.map(Into::into),
+            vehicle: None,
+            livery: None,
             weather: self.weather,
             report: false,
             seed: None,

@@ -9,6 +9,9 @@ use super::course::{Course, angle_between};
 
 /// Planned braking in m/s², well inside what standing riders tolerate.
 const BRAKE: f64 = 0.75;
+/// Braking over the last `FINISH` meters.
+const GENTLE: f64 = 0.5;
+const FINISH: f64 = 1.5;
 const POWER: f64 = 0.95;
 /// m/s³
 const JERK: f64 = 0.7;
@@ -100,12 +103,26 @@ impl Bay {
     }
 }
 
-/// Highest speed which stops in `gap` meters, creeping up to the mark.
+/// Highest speed which stops in `gap` meters.  The last of the speed goes
+/// gently, since standing riders feel the end of a stop most.
 fn stopping_speed(gap: f64) -> f64 {
-    if gap <= CLOSE {
+    let gap = gap - CLOSE;
+    if gap <= 0.0 {
         0.0
     } else {
-        (2.0 * BRAKE * (gap - CLOSE)).sqrt().max(0.45)
+        let slow = 2.0 * GENTLE * gap.min(FINISH);
+        let fast = 2.0 * BRAKE * (gap - FINISH).max(0.0);
+        (slow + fast).sqrt().max(0.45)
+    }
+}
+
+/// Constant braking which goes over to the gentle finish on time.
+fn braking(speed: f64, gap: f64) -> f64 {
+    let last = 2.0 * GENTLE * FINISH;
+    if gap > FINISH + 0.3 && speed * speed > last {
+        (speed * speed - last) / (2.0 * (gap - FINISH))
+    } else {
+        speed * speed / (2.0 * gap.max(0.1))
     }
 }
 
@@ -120,8 +137,8 @@ impl Pilot {
             target = target.min(stopping_speed(mark - dist));
         }
         if let Some((lead, gap)) = goal.lead {
-            // Keep 4 m, and the headway at speed.
-            let room = (gap - 4.0).max(0.0);
+            // Keep 4.5 m, and the headway at speed.
+            let room = (gap - 4.5).max(0.0);
             let moving = ((lead - 0.5) / 3.0).clamp(0.0, 1.0);
             let seconds = 1.0 + moving * (goal.headway - 1.0).max(0.0);
             let follow = (room / seconds).max(lead - 1.5);
@@ -134,7 +151,7 @@ impl Pilot {
         // Brake harder only when a stop or the vehicle ahead demands more.
         let gaps = [
             goal.stop_at.map(|m| (m - dist, 0.0)),
-            goal.lead.map(|(v, gap)| (gap - 2.0, v)),
+            goal.lead.map(|(v, gap)| (gap - 3.0, v)),
         ];
         let need = gaps
             .iter()
@@ -150,21 +167,35 @@ impl Pilot {
         };
         let mut raw = (target - speed) / 0.9;
         if let Some(mark) = goal.stop_at {
-            // Constant deceleration ends at the mark, and a softer finish
-            // spares standing riders.
-            let gap = mark - dist;
-            let stop = speed * speed / (2.0 * (gap - CLOSE / 2.0).max(0.1));
-            if stop > 0.85 * BRAKE {
-                raw = raw.min(-stop * if speed < 0.8 { 0.8 } else { 1.0 });
+            let stop = braking(speed, mark - dist - CLOSE / 2.0);
+            if stop > 0.85 * GENTLE {
+                raw = raw.min(-stop);
             }
         }
         if let Some((lead, gap)) = goal.lead
             && speed > lead
         {
-            let slow = (speed * speed - lead * lead) / (2.0 * (gap - 3.5).max(0.4));
-            if slow > 0.85 * BRAKE {
+            let (slow, least) = if lead < 0.3 {
+                (braking(speed, (gap - 3.9).max(0.6)), GENTLE)
+            } else {
+                let room = (gap - 3.6).max(0.6);
+                ((speed * speed - lead * lead) / (2.0 * room), BRAKE)
+            };
+            if slow > 0.85 * least {
                 raw = raw.min(-slow);
             }
+        }
+        // Standing riders feel the end of a stop most.
+        let past = |mark: Option<f64>, least: f64| mark.is_none_or(|gap| gap > least);
+        if speed < 0.9
+            && past(goal.stop_at.map(|m| m - dist), -0.5)
+            && past(goal.lead.map(|l| l.1), 2.6)
+        {
+            raw = raw.max(-0.55);
+        }
+        if goal.stop_at.is_some_and(|m| m - dist <= CLOSE) {
+            // An idling engine would creep past the mark.
+            raw = raw.min(-0.5);
         }
         let raw = raw.clamp(floor, POWER);
         let step = if urgent { 2.5 } else { JERK } * DT;
@@ -186,22 +217,40 @@ impl Pilot {
 
         let care = if goal.care > 0.0 { goal.care } else { 1.0 };
         // Anticipate, since the engine and the brakes lag.
-        let cruise =
-            course.speed_ahead(dist + speed * 0.6, 220.0, BRAKE * care) * care.sqrt().max(0.55);
+        // RTD takes a quarter off the speed on wet roads, half on packed snow,
+        // and two thirds on ice.
+        let share = match care {
+            c if c < 0.3 => 0.32,
+            c if c < 0.5 => 0.48,
+            c if c < 1.0 => 0.73,
+            _ => 1.0,
+        };
+        let cruise = course.speed_ahead(dist + speed * 0.6, 220.0, BRAKE * care) * share;
         let wanted = self.plan(dist, speed, cruise, goal);
         controls.gear = Gear::Drive;
         controls.parking_brake = false;
-        let halted = speed.abs() < 0.15;
+        let halted = speed.abs() < 0.3;
         let stopping = goal.hold
             || goal.stop_at.is_some_and(|m| m - dist <= CLOSE + 0.1)
-            || goal.lead.is_some_and(|(v, gap)| v < 0.3 && gap < 4.5);
+            || goal.lead.is_some_and(|(v, gap)| v < 0.3 && gap < 5.2);
         // An idling engine would creep on.
-        let creeping = speed < 0.7 && goal.lead.is_some_and(|(v, gap)| speed > v && gap < 4.0);
+        let creeping =
+            !halted && speed < 0.7 && goal.lead.is_some_and(|(v, gap)| speed > v && gap < 4.6);
         if halted && stopping || creeping {
             controls.throttle = 0.0;
-            // Squeezed, and firm enough to release the interlock on an
+            // Eased while the wheels still turn, so that standing riders feel
+            // no jerk, and then firm enough to release the interlock on an
             // articulated bus.
-            controls.brake = (controls.brake + DT as f32).min(0.6);
+            let close = goal.lead.is_some_and(|l| l.1 < 2.2);
+            let rolling = creeping || speed > 0.04;
+            let gentle = rolling && !close;
+            let step = match controls.brake {
+                b if gentle && b < 0.4 => 2.0,
+                _ if gentle => 0.12,
+                _ => 1.0,
+            } * DT as f32;
+            let firm = 0.6;
+            controls.brake += (firm - controls.brake).clamp(-step, step);
             self.trim = 0.0;
             self.error = 0.0;
             self.wanted = 0.0;
@@ -212,13 +261,24 @@ impl Pilot {
         let error = wanted - bus.comfort().longitudinal;
         self.error += (error - self.error) * (DT / 0.6);
         let error = self.error;
-        self.trim = (self.trim + error * 0.25 * DT).clamp(-0.25, 0.5);
+        let (hold, now) = if wanted < -0.2 {
+            (0.7, 0.35)
+        } else {
+            (0.25, 0.15)
+        };
+        self.trim = (self.trim + error * hold * DT).clamp(-0.5, 1.3);
         if wanted < -0.2 && speed < 2.0 {
             // What helped to pull away must not hold back the brakes.
             self.trim -= self.trim.max(0.0) * (DT / 0.25);
         }
         let roll = 0.06 + 0.0004 * speed * speed;
-        let effort = wanted + roll + self.trim + error * 0.15;
+        // In drive, an idling engine pushes.
+        let idle = if wanted < 0.0 {
+            0.5 * (1.0 - speed / 2.5).max(0.0)
+        } else {
+            0.0
+        };
+        let effort = wanted + roll - idle + self.trim + error * now;
         if effort >= 0.0 {
             controls.brake = 0.0;
             // Low gears pull hard, and power falls off with speed.

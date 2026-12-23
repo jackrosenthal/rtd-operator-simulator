@@ -162,6 +162,11 @@ impl Play {
             match &n.kind {
                 NoticeKind::Phase(Phase::Complete) => {}
                 k if worth_showing(k) => {
+                    // A violation replaces the warning which came first.
+                    if let NoticeKind::Violation(_) = k {
+                        let title = |t: &str| t.split(':').next().map(str::to_owned);
+                        self.toasts.retain(|t| title(&t.text) != title(&n.text));
+                    }
                     self.toasts.extend(hud::toast(k, &n.text, self.sim.time));
                 }
                 _ => {}
@@ -256,6 +261,15 @@ impl Play {
                 } else {
                     "The mouse looks around."
                 });
+            }
+            Command::Chains => {
+                let refused = sim.switch_chains();
+                let now = if sim.chains {
+                    "Chains on.  Stay below 25 mph."
+                } else {
+                    "Chains off."
+                };
+                self.say(refused.unwrap_or(now));
             }
             Command::GlanceLeft => sim.look_aside(true),
             Command::GlanceRight => sim.look_aside(false),

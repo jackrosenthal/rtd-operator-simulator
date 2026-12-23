@@ -11,8 +11,8 @@ use rtd_physics::collision::{Body, Collider, Contact, Obstacles, Other};
 use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
-    Activity, Aspect, Config, Kind, Player, RailAspect, RailSignalAhead, Shape, Traffic, VehicleId,
-    Weather,
+    Activity, Aspect, Config, Kind, Player, RailAspect, RailSignalAhead, Shape, Traffic, Vehicle,
+    VehicleId, Weather,
 };
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -24,6 +24,9 @@ use crate::weather;
 
 /// Half of a bus and half of the space which a driver wants beside the bus.
 const LANE: f64 = 1.55;
+/// `Lead::id` of cones and people, who are no vehicles.
+pub const ROAD_WORK: u32 = u32::MAX;
+pub const ON_FOOT: u32 = u32::MAX - 1;
 /// Braking which riders accept when a signal turns yellow.
 const COMFORT: f64 = 1.6;
 /// Vehicles within this distance can touch the player's.
@@ -52,16 +55,30 @@ pub struct Here {
     pub width: f64,
 }
 
+/// Seconds which an operator needs to hear a siren, look, and stop.
+const NOTICED: f64 = 8.0;
+
+fn siren_behind(v: &Vehicle, gap: DVec2, along: f64, axis: DVec2) -> bool {
+    v.activity == Activity::Responding
+        && gap.length() < 60.0
+        && along < 0.0
+        && gap.perp_dot(axis).abs() < 15.0
+        && v.heading().dot(axis) > 0.7
+}
+
 /// A vehicle which the player overtakes, or which overtakes the player.
 #[derive(Clone, Copy, Debug)]
 struct Near {
     clearance: f64,
     slowest: f64,
+    since: f64,
 }
 
 pub struct Street {
     pub traffic: Traffic,
     pub light: Option<Light>,
+    /// The signal after `light`, which may follow within a bus length.
+    pub next_light: Option<Light>,
     signal: Option<RailSignalAhead>,
     /// The player's last standstill, in meters along the leg.
     halted: f64,
@@ -89,6 +106,7 @@ impl Street {
         Self {
             traffic: Traffic::new(world, day, config),
             light: None,
+            next_light: None,
             signal: None,
             halted: f64::NEG_INFINITY,
             blocking: None,
@@ -171,7 +189,9 @@ impl Street {
     fn preventable(&self, hit: &Contacted, velocity: DVec2) -> bool {
         let ours = velocity.dot(hit.toward);
         let theirs = -hit.velocity.dot(hit.toward);
-        if velocity.length() < 0.5 || theirs > ours {
+        // Whoever goes faster came up from behind, or passed too close.
+        let faster = hit.velocity.dot(velocity.normalize_or_zero()) > velocity.length();
+        if velocity.length() < 0.5 || theirs > ours || faster {
             return false;
         }
         // Whoever never was in front came from the side.
@@ -180,7 +200,10 @@ impl Street {
 
     fn watch_light(&mut self, course: &Course, here: Here, events: &mut Vec<Event>) {
         let before = self.light.take();
-        self.light = self.find_light(course, here.dist);
+        self.light = self.find_light(course, here.dist, here.dist);
+        self.next_light = self
+            .light
+            .and_then(|l| self.find_light(course, here.dist, l.exit));
         let Some(light) = self.light else {
             self.blocking = None;
             return;
@@ -223,12 +246,13 @@ impl Street {
         }
     }
 
-    fn find_light(&self, course: &Course, dist: f64) -> Option<Light> {
+    /// The first signal whose far side lies beyond `after`.
+    fn find_light(&self, course: &Course, dist: f64, after: f64) -> Option<Light> {
         let point = course
             .controls_ahead(dist - 60.0, 260.0)
             .iter()
             .filter(|c| c.control == Control::Signal)
-            .find(|c| c.exit > dist)?;
+            .find(|c| c.exit > after)?;
         let junction = point.junction?;
         if let Some(l) = self.traffic.stop_line()
             && l.junction == junction
@@ -323,11 +347,14 @@ impl Street {
                 });
                 return false;
             }
-            if v.activity == Activity::Responding && gone {
-                events.push(Event::EmergencyVehicle {
-                    yielded: near.slowest < 2.5,
-                });
-                return false;
+            if v.activity == Activity::Responding {
+                let passed = gap.dot(front.axis) > 3.0;
+                if (gone || passed) && here.time - near.since > NOTICED {
+                    events.push(Event::EmergencyVehicle {
+                        yielded: near.slowest < 2.5,
+                    });
+                }
+                return !gone && !passed;
             }
             !gone
         });
@@ -335,7 +362,7 @@ impl Street {
             let gap = v.front().truncate() - nose;
             let along = gap.dot(front.axis);
             let aside = gap.perp_dot(front.axis).abs();
-            let siren = v.activity == Activity::Responding && gap.length() < 60.0;
+            let siren = siren_behind(v, gap, along, front.axis);
             let rider = v.kind == Kind::Bicycle
                 && v.heading().dot(front.axis) > 0.7
                 && here.speed > v.speed
@@ -346,6 +373,7 @@ impl Street {
                 let near = self.beside.entry(v.id).or_insert(Near {
                     clearance,
                     slowest: here.speed,
+                    since: here.time,
                 });
                 near.clearance = near.clearance.min(clearance);
                 near.slowest = near.slowest.min(here.speed);
@@ -353,7 +381,19 @@ impl Street {
         }
     }
 
-    /// The nearest vehicle in the way within `reach` meters along the leg.
+    /// Whether a vehicle with lights and siren has come up behind the player
+    /// within the last `patience` seconds.
+    pub fn siren(&self, time: f64, patience: f64) -> bool {
+        self.beside.iter().any(|(&id, near)| {
+            time - near.since < patience
+                && self
+                    .traffic
+                    .vehicle(id)
+                    .is_some_and(|v| v.activity == Activity::Responding)
+        })
+    }
+
+    /// The nearest vehicle, person, or cone in the way within `reach` meters along the leg.
     /// `shift` tells how far left of the course the player drives at a place.
     pub fn lead(
         &self,
@@ -408,7 +448,66 @@ impl Street {
                 }
             }
         }
+        let mut small = |p: DVec3, id: u32, stands: bool| {
+            if p.truncate().distance(here) > reach {
+                return;
+            }
+            let (at, left) = course.path.project(p.truncate(), dist - 2.0..dist + reach);
+            let (on, _) = course.at(at);
+            let gap = at - dist - 0.3;
+            if (on.z - p.z).abs() < 3.5
+                && p.truncate().distance(on.truncate()) < left.abs() + 1.0
+                && (left - shift(at)).abs() < if stands { LANE + 0.3 } else { 1.5 }
+                && gap > 0.0
+                && best.is_none_or(|b| gap < f64::from(b.lead.gap))
+            {
+                best = Some(Ahead {
+                    length: 0.6,
+                    edge: left + 0.3,
+                    parked: stands,
+                    stands,
+                    lead: Lead {
+                        id,
+                        gap: gap as f32,
+                        speed: 0.0,
+                    },
+                });
+            }
+        };
+        for prop in self.traffic.props() {
+            small(prop.position, ROAD_WORK, true);
+        }
+        for w in self.traffic.walkers().iter().filter(|w| w.presence > 0.5) {
+            small(w.position, ON_FOOT, false);
+        }
         best
+    }
+
+    /// Whether something stands in the stop at `mark`, so that the bus cannot
+    /// come to the sign or to the curb.
+    pub fn stop_taken(&self, course: &Course, dist: f64, mark: f64) -> bool {
+        const LONG: f64 = 26.0;
+        let (sign, heading) = course.at(mark);
+        let ahead = DVec2::from_angle(heading);
+        let taken = |p: DVec3| {
+            let r = (p - sign).truncate();
+            let (along, left) = (r.dot(ahead), ahead.perp_dot(r));
+            (-LONG..2.0).contains(&along)
+                && mark + along > dist
+                && (-4.5..1.5).contains(&left)
+                && (p.z - sign.z).abs() < 3.0
+        };
+        let vehicles = self.traffic.vehicles().iter();
+        vehicles
+            .filter(|v| v.speed < 0.5 && v.presence > 0.5)
+            .flat_map(|v| &v.sections)
+            .any(|s| {
+                let r = s.rect();
+                let end = (r.axis * r.half.x).extend(0.0);
+                let c = r.center.extend(s.pose.position.z);
+                taken(c) || taken(c - end) || taken(c + end)
+            })
+            || self.traffic.props().iter().any(|p| taken(p.position))
     }
 
     /// The speed which lets a vehicle go first whose way joins the player's
@@ -468,9 +567,9 @@ impl Street {
 
     /// Meters to where a vehicle that comes from the side would be hit in the
     /// next seconds.
-    pub fn crossing(&self, course: &Course, dist: f64, speed: f64) -> Option<f64> {
+    pub fn crossing(&self, course: &Course, dist: f64, speed: f64) -> Option<(f64, u32)> {
         let here = course.at(dist).0;
-        let mut nearest: Option<f64> = None;
+        let mut nearest: Option<(f64, u32)> = None;
         for v in self.traffic.vehicles() {
             let p = v.front();
             if v.speed < 1.0 || v.presence < 0.5 || p.distance(here) > 10.0 + 4.0 * speed {
@@ -480,8 +579,10 @@ impl Street {
             let (at, left) = course.path.project(p.truncate(), span.clone());
             let way = DVec2::from_angle(course.at(at).1);
             let across = way.perp_dot(v.heading()) * v.speed;
-            // Whoever is still behind a curb may yet stop.
-            if left.abs() > 6.0 || across * left > 0.0 || across.abs() < 0.7 {
+            // Whoever is still behind a curb may yet stop, and whoever changes
+            // lanes keeps up.
+            let slant = 0.7f64.max(0.4 * v.speed);
+            if left.abs() > 6.0 || across * left > 0.0 || across.abs() < slant {
                 continue;
             }
             for k in 1..=8 {
@@ -491,9 +592,31 @@ impl Street {
                 let bumper = dist + speed * t;
                 let hit = (bumper - 12.0..bumper + 6.0).contains(&at);
                 if left.abs() < 2.4 && hit && at > dist {
-                    nearest = Some(nearest.map_or(at - dist, |n| n.min(at - dist)));
+                    let gap = at - dist;
+                    if nearest.is_none_or(|n| gap < n.0) {
+                        nearest = Some((gap, v.id.0));
+                    }
                     break;
                 }
+            }
+        }
+        // People walk on without a look.
+        for w in self.traffic.walkers() {
+            let p = w.position;
+            if w.speed < 0.4 || w.presence < 0.5 || p.distance(here) > 10.0 + 4.0 * speed {
+                continue;
+            }
+            let span = dist..dist + 5.0 * speed + 20.0;
+            let step = DVec2::from_angle(w.heading) * w.speed;
+            let at = course.path.project(p.truncate(), span.clone()).0;
+            let reached = (at - dist) / speed.max(1.0);
+            let meets = [0.0, 0.7, 1.4].iter().any(|late| {
+                let q = p.truncate() + step * (reached + late).min(4.0);
+                let (there, left) = course.path.project(q, span.clone());
+                left.abs() < 1.9 && there > dist + 0.5
+            });
+            if meets && nearest.is_none_or(|n| at - dist < n.0) {
+                nearest = Some((at - dist, ON_FOOT));
             }
         }
         nearest
@@ -656,7 +779,7 @@ impl Street {
     }
 }
 
-/// A vehicle in the player's way.
+/// Something in the player's way.
 #[derive(Clone, Copy, Debug)]
 pub struct Ahead {
     pub lead: Lead,

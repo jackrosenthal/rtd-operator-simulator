@@ -41,6 +41,12 @@ pub struct WorkArgs {
     /// Only trips whose sign contains this text.
     #[arg(long)]
     pub headsign: Option<String>,
+    /// Drive this vehicle type instead of the schedule's, e.g., gillig-lf40-6300.
+    #[arg(long)]
+    pub vehicle: Option<String>,
+    /// Wear a retired livery, e.g., boulder-bolt on a 40-foot Gillig.
+    #[arg(long)]
+    pub livery: Option<String>,
     #[arg(long, value_enum, default_value = "climate")]
     pub weather: weather::Choice,
     /// Report at the garage instead of starting at the first stop.
@@ -110,6 +116,27 @@ impl WorkArgs {
             )
         })?;
         let vehicle = day.vehicle(v);
+        let specs = &schedule.curated.specs;
+        let spec = self
+            .vehicle
+            .as_ref()
+            .map(|id| {
+                let i = specs.iter().position(|s| s.id == *id);
+                i.map(|i| rtd_schedule::SpecIx(i as u16))
+                    .with_context(|| format!("no vehicle type is called {id}"))
+            })
+            .transpose()?;
+        if let Some(livery) = &self.livery {
+            let worn = spec.or(vehicle.equipment.spec);
+            let choices = worn.map_or_else(Vec::new, |s| {
+                rtd_vehicles::Scheme::retired(&specs[s.0 as usize].id)
+            });
+            anyhow::ensure!(
+                choices.contains(&livery.as_str()),
+                "the vehicle cannot wear {livery}; choices: {}",
+                choices.join(", ")
+            );
+        }
         Ok(Job {
             date,
             block: vehicle.block,
@@ -121,7 +148,8 @@ impl WorkArgs {
             } else {
                 Begin::FirstStop
             },
-            spec: None,
+            spec,
+            livery: self.livery.clone(),
             weather: self.weather,
             seed: self.seed.unwrap_or_else(|| seed_for(date, vehicle.block)),
         })
@@ -366,7 +394,9 @@ pub fn autopilot(
                     | NoticeKind::Passed { .. }
                     | NoticeKind::Refused
             );
-            if verbose || loud {
+            // A violation says the same again once over.
+            let warning = matches!(n.kind, NoticeKind::Warning { .. });
+            if verbose && !warning || loud {
                 println!("{}  {}", clock(n.time), n.text);
             }
         }

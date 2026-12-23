@@ -41,6 +41,7 @@ commands! {
         Engine "Start or stop the engine",
         MouseSteer "Steer with the mouse",
         Coast "Master controller to coast",
+        Chains "Tire chains",
     }
     "Doors and access" {
         FrontDoor "Front door, or all doors",
@@ -414,6 +415,7 @@ impl Default for Bindings {
             key(Engine, K::KeyV),
             key(Walk, K::KeyU),
             key(Coast, K::KeyX),
+            key(Chains, K::Digit4),
             key(FrontDoor, K::KeyF),
             key(RearDoor, K::KeyG),
             key(Kneel, K::KeyK),

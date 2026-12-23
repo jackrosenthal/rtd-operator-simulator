@@ -10,6 +10,7 @@ use rtd_core::time::ServiceTime;
 use rtd_core::vehicle::VehicleClass;
 use rtd_passengers::TripPlan;
 use rtd_schedule::{Confidence, Day, DayType, GarageIx, Piece, SpecIx, TripQuery, VehicleIx};
+use rtd_vehicles::Scheme;
 
 use super::map::RouteMap;
 use super::theme::{self, AMBER, LINE, MUTED, RAISED, TEXT};
@@ -58,6 +59,7 @@ pub struct WorkScreen {
     scroll: bool,
     detail: Option<Detail>,
     spec: Option<SpecIx>,
+    livery: Option<&'static str>,
     begin: Begin,
     weather: weather::Choice,
 }
@@ -106,6 +108,7 @@ impl WorkScreen {
             scroll: false,
             detail: None,
             spec: None,
+            livery: None,
             begin: Begin::FirstStop,
             weather: weather::Choice::Climate,
         };
@@ -570,6 +573,24 @@ impl WorkScreen {
                     };
                     theme::field(ui, "", |ui| theme::note(ui, format!("{class}.  {text}")));
                 }
+                let retired = self
+                    .spec
+                    .map(|s| Scheme::retired(&curated.specs[s.0 as usize].id))
+                    .unwrap_or_default();
+                self.livery = self.livery.filter(|l| retired.contains(l));
+                if !retired.is_empty() {
+                    theme::field(ui, "Livery", |ui| {
+                        egui::ComboBox::from_id_salt("livery")
+                            .width(260.0)
+                            .selected_text(livery_name(self.livery))
+                            .show_ui(ui, |ui| {
+                                for l in std::iter::once(None).chain(retired.into_iter().map(Some))
+                                {
+                                    ui.selectable_value(&mut self.livery, l, livery_name(l));
+                                }
+                            });
+                    });
+                }
                 theme::field(ui, "Weather", |ui| {
                     egui::ComboBox::from_id_salt("weather")
                         .width(260.0)
@@ -625,10 +646,22 @@ impl WorkScreen {
             stop: 0,
             begin: self.begin,
             spec: self.spec,
+            livery: self.livery.map(str::to_owned),
             weather: self.weather,
             seed: crate::job::seed_for(day.date, v.block),
         })
     }
+}
+
+/// Retired liveries belong to Boulder's named routes, e.g., `boulder-bolt`.
+fn livery_name(id: Option<&str>) -> String {
+    id.map_or_else(
+        || "Current".into(),
+        |id| {
+            let name = id.trim_start_matches("boulder-").to_uppercase();
+            format!("{name}, retired")
+        },
+    )
 }
 
 /// A selectable line, painted by `paint`.

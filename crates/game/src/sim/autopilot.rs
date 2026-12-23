@@ -7,13 +7,14 @@ use rtd_ops::dispatch::{Canned, Message};
 use rtd_ops::input::{Action, Glance, PlatformSide, RailAspect, Sign};
 use rtd_ops::output::Phase;
 use rtd_passengers::{Assistance, EventKind, OperatorAction, RiderId};
+use rtd_physics::RoadCondition;
 use rtd_traffic::Aspect;
 use rtd_world::Turn;
 
 use super::course::full_stop;
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
-use super::street::Ahead;
+use super::street::{Ahead, ON_FOOT};
 use super::{PLAYER, Player, Sim, TICK_DT, duty};
 
 /// Stop lines lie about this far before the first node of an intersection.
@@ -44,6 +45,8 @@ const SECOND: f64 = 28.0;
 const BESIDE: f64 = 0.55;
 /// The same where the bus stays in the lane.
 const CLOSE_BY: f64 = 0.3;
+/// Speed in m/s with chains, below RTD's 25 mph.
+const CHAINED: f64 = 10.5;
 /// Speed in m/s past a standing vehicle.
 const PASSING: f64 = 5.5;
 /// No visit to a stop takes longer, apart from a hold.
@@ -108,6 +111,12 @@ pub struct Autopilot {
     around: Option<Bay>,
     /// The vehicle ahead, for the log.
     leader: u32,
+    /// Told the control center about the accident.
+    reported: bool,
+    /// Seconds since the bus last moved.
+    stands: f64,
+    /// The gap to the vehicle ahead when the bus stopped behind it.
+    rest: Option<f64>,
     /// Fraction of the usual speed, less when ahead of schedule.
     pace: f64,
     /// Near a crossing where buses must stop.
@@ -135,6 +144,9 @@ impl Default for Autopilot {
             queued: 0.0,
             around: None,
             leader: 0,
+            reported: false,
+            stands: 0.0,
+            rest: None,
             pace: 1.0,
             flashers: false,
             next_duty: 0.0,
@@ -191,7 +203,8 @@ impl Autopilot {
             }
             _ => {}
         }
-        if self.parked(sim) || sim.porter.busy() {
+        let secured = self.reported && sim.speed().abs() < 0.05;
+        if self.parked(sim) || sim.porter.busy() || secured {
             sim.controls.parking_brake = true;
         }
     }
@@ -245,7 +258,7 @@ impl Autopilot {
                 self.pilot
             );
         }
-        if self.record.stalled > 60.0
+        if self.stands > 60.0
             && sim.time % 30.0 < TICK_DT
             && let Some(street) = &sim.street
         {
@@ -262,23 +275,26 @@ impl Autopilot {
         }
         self.answer(sim);
         let speed = sim.speed().abs();
+        self.stands = if speed < 0.3 {
+            self.stands + TICK_DT
+        } else {
+            0.0
+        };
         self.goal = Goal {
             headway: {
                 let long = sim.spec.class == VehicleClass::ArticulatedBus;
                 let usual = if long { 6.0 } else { 4.0 };
                 let fast = f64::from(u8::from(speed > 17.0));
                 match sim.road() {
-                    rtd_physics::RoadCondition::Dry | rtd_physics::RoadCondition::Wet => {
-                        usual + fast
-                    }
+                    RoadCondition::Dry | RoadCondition::Wet => usual + fast,
                     _ => 8.5,
                 }
             },
             care: match sim.road() {
-                rtd_physics::RoadCondition::Dry => 1.0,
-                rtd_physics::RoadCondition::Wet => 0.8,
-                rtd_physics::RoadCondition::Snow => 0.4,
-                rtd_physics::RoadCondition::Ice => 0.25,
+                RoadCondition::Dry => 1.0,
+                RoadCondition::Wet => 0.8,
+                RoadCondition::Snow => 0.4,
+                RoadCondition::Ice => 0.25,
             },
             room: (-4..=5)
                 .map(|i| sim.room(sim.dist + 2.0 * f64::from(i)))
@@ -287,6 +303,12 @@ impl Autopilot {
                 }),
             ..Goal::default()
         };
+        self.chain_up(sim);
+        if sim.ops.status().at_accident {
+            self.stay(sim);
+            return;
+        }
+        self.reported = false;
         match sim.ops.phase() {
             Phase::Report | Phase::PreTrip => {
                 self.goal.hold = true;
@@ -414,7 +436,8 @@ impl Autopilot {
                     return;
                 };
                 let stop = &plan.stops[next];
-                let mark = (stop.dist - 0.5).max(0.0);
+                // Three feet short of the sign.
+                let mark = (stop.dist - 0.9).max(0.0);
                 let left = mark - sim.dist;
                 let ahead = f64::from(stop.departure.0) - sim.time;
                 let early = ahead > 5.0;
@@ -660,9 +683,21 @@ impl Autopilot {
             .crossing_ahead(dist, 0.0)
             .is_some_and(|c| !c.exempt && c.dist - dist < FLASHERS);
         if self.flashers {
-            self.goal.limit = Some(CROSSING_SPEED);
+            self.goal.limit = Some(
+                self.goal
+                    .limit
+                    .map_or(CROSSING_SPEED, |l| l.min(CROSSING_SPEED)),
+            );
         }
         self.obey_light(sim);
+        if let Some(street) = &sim.street
+            && street.siren(sim.time, YIELD)
+            && !street
+                .light
+                .is_some_and(|l| (l.line - 2.0..l.exit).contains(&dist))
+        {
+            self.goal.limit = Some(0.0);
+        }
         let Some((at, line, pause, rails)) = next else {
             return;
         };
@@ -717,6 +752,14 @@ impl Autopilot {
             return;
         };
         let (dist, speed) = (sim.dist, sim.speed());
+        let after = street.next_light.filter(|n| {
+            matches!(n.aspect, Aspect::Red | Aspect::Yellow | Aspect::YellowArrow)
+                && speed * speed / (2.0 * 1.8) < n.line - dist
+        });
+        if let Some(n) = after {
+            let mark = n.line - 1.0;
+            self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
+        }
         let left = light.line - dist;
         if left < -1.0 {
             self.yielded = 0.0;
@@ -732,16 +775,19 @@ impl Autopilot {
         let comes = |oncoming| {
             self.yielded < YIELD && point.is_some_and(|c| street.conflict(course, c, GAP, oncoming))
         };
-        // The far side must have room for the whole bus.
+        // The far side must have room for the whole bus once whoever is ahead
+        // stops.
         let full = sim.ahead.is_some_and(|a| {
-            a.lead.speed < 1.5
-                && f64::from(a.lead.gap) < light.exit - dist + f64::from(sim.spec.length) + 2.0
-                && f64::from(a.lead.gap) > left
-        });
+            let (gap, v) = (f64::from(a.lead.gap), f64::from(a.lead.speed));
+            v < 3.0
+                && a.lead.id < ON_FOOT
+                && gap + v * v / 2.0 < light.exit - dist + f64::from(sim.spec.length) + 3.0
+                && gap > left
+        }) && speed * speed / (2.0 * 1.8) < left;
         let stop = match light.aspect {
             // A bus too close to stop on yellow clears the intersection.
             Aspect::Red => speed * speed / (2.0 * 3.5) < left + 1.0,
-            Aspect::Yellow | Aspect::YellowArrow => speed * speed / (2.0 * 2.6) < left,
+            Aspect::Yellow | Aspect::YellowArrow => speed * speed / (2.0 * 1.8) < left,
             Aspect::FlashingRed => speed > 0.2 || comes(false),
             _ => full || left < 25.0 && must_yield && comes(true),
         };
@@ -795,7 +841,19 @@ impl Autopilot {
         if let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line)
             && sim.speed() > 1.0
         {
-            if let Some(gap) = street.crossing(course, sim.dist, sim.speed()) {
+            if let Some((gap, id)) = street.crossing(course, sim.dist, sim.speed()) {
+                if self.leader != id && tracing::enabled!(tracing::Level::DEBUG) {
+                    let id = rtd_traffic::VehicleId(id);
+                    let v = street.traffic.vehicle(id);
+                    let to = v.map(|v| (v.front() - sim.player.lead().position).truncate());
+                    let turned = v.map(|v| v.heading().to_angle() - course.at(sim.dist).1);
+                    let why = street.traffic.explain(id);
+                    tracing::debug!(
+                        "crosses: {} in {gap:.1} m, {to:?}, {turned:?}, {why:?}",
+                        id.0
+                    );
+                }
+                self.leader = id;
                 self.goal.lead = Some((0.0, gap));
                 return;
             }
@@ -815,6 +873,7 @@ impl Autopilot {
         self.leader = ahead.map_or(0, |a| a.lead.id);
         let Some(ahead) = ahead else {
             self.queued = 0.0;
+            self.rest = None;
             return;
         };
         let (speed, gap) = (f64::from(ahead.lead.speed), f64::from(ahead.lead.gap));
@@ -840,6 +899,13 @@ impl Autopilot {
         if !ahead.stands {
             self.queued = 0.0;
             self.goal.lead = Some((speed, gap));
+            // Let the queue open up before moving along.
+            if sim.speed() < 0.1 {
+                let rest = *self.rest.get_or_insert(gap);
+                self.goal.hold |= gap < rest + 2.0 && gap < 12.0;
+            } else {
+                self.rest = None;
+            }
             return;
         }
         // Past the end of the vehicle ahead there is no room to pull in again.
@@ -849,7 +915,8 @@ impl Autopilot {
         let room = if mark.is_some_and(|m| m < sim.dist + gap + SECOND) {
             0.0
         } else {
-            13.0
+            let gentle = sim.speed().powi(2) / 1.6 + 4.5;
+            (gap - gentle).clamp(0.0, 13.0)
         };
         self.goal.lead = Some((speed, gap - room));
         if sim.speed() < 1.0 && gap < 40.0 {
@@ -901,6 +968,31 @@ impl Autopilot {
                 right: -aside,
             });
             self.goal.around = self.around;
+        }
+    }
+
+    /// Automatic chains go on for snow, and come off on a clear road.
+    fn chain_up(&mut self, sim: &mut Sim) {
+        let slick = matches!(sim.road(), RoadCondition::Snow | RoadCondition::Ice);
+        if sim.automatic_chains() && slick != sim.chains && sim.speed().abs() < 3.5 {
+            sim.switch_chains();
+        }
+        if sim.chains {
+            self.goal.limit = Some(CHAINED);
+        }
+    }
+
+    /// Secures the vehicle after an accident, and reports.
+    fn stay(&mut self, sim: &mut Sim) {
+        self.goal.hold = true;
+        if sim.speed().abs() > 0.05 {
+            return;
+        }
+        sim.controls.parking_brake = true;
+        sim.controls.blinker = Blinker::Hazard;
+        if !std::mem::replace(&mut self.reported, true) {
+            sim.act(Action::Send(Message::Canned(Canned::AccidentNoInjury)));
+            sim.act(Action::FileAccidentReport);
         }
     }
 

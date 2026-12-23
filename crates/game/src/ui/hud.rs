@@ -814,7 +814,7 @@ pub fn duties(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
         sim.act(a);
     }
     if chains {
-        sim.put_chains_on();
+        sim.switch_chains();
     }
     if skip {
         sim.skip();

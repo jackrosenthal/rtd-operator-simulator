@@ -56,6 +56,7 @@ steering wheels.
 | Front door, or all doors of a train | F |
 | Rear door | G |
 | Kneeler, ramp | K, J |
+| Tire chains | 4 |
 | Turn signals, hazard lights | Q, E, Z |
 | Horn, bell | H, N |
 | Wipers, headlights | P, L |
@@ -90,7 +91,10 @@ cargo run --release -- --screenshot out.png --screen work
 
 # Drive a trip without pictures, and report the driving and the findings
 cargo run --release -- --autopilot --route 15 --time 8:00
+
+# Take pictures along the way
+cargo run --release -- --strip pictures --route 15 --time 9:00
 ```
 
-`--help` lists the remaining options, e.g., the date, the weather, and the
-seed.  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the crates.
+`--help` lists the remaining options, e.g., the date, the weather, the seed, and
+`--at`, which skips ahead to a distance along the trip.  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the crates.

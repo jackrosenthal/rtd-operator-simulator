@@ -20,7 +20,7 @@ use crate::traffic::{Cause, Event, Role, Traffic, hash};
 use crate::vehicle::*;
 
 /// Something which stands on the pavement around a closed lane.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PropKind {
     Cone,
     Barrel,

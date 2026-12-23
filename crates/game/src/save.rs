@@ -28,6 +28,7 @@ pub struct Saved {
     stop: usize,
     /// Curated id of a vehicle type which replaces the schedule's.
     vehicle: Option<String>,
+    livery: Option<String>,
     weather: weather::Choice,
     seed: u64,
     /// The record until the save.
@@ -72,6 +73,7 @@ impl Saved {
             trip: sim.trip_id(trip),
             stop,
             vehicle: sim.job.spec.map(|_| sim.spec.id.clone()),
+            livery: sim.job.livery.clone(),
             weather: sim.job.weather,
             seed: sim.job.seed,
             earned: Some(merge(earlier, record)),
@@ -85,21 +87,16 @@ impl Saved {
             time: ServiceTime(0),
             trip: Some(self.trip.clone()),
             headsign: None,
+            vehicle: self.vehicle.clone(),
+            livery: self.livery.clone(),
             weather: self.weather,
             report: false,
             seed: Some(self.seed),
         }
         .job(catalog)
         .context("the schedule no longer has the saved trip")?;
-        let specs = &catalog.schedule.curated.specs;
-        let spec = self
-            .vehicle
-            .as_ref()
-            .and_then(|id| specs.iter().position(|s| s.id == *id))
-            .map(|i| rtd_schedule::SpecIx(i as u16));
         Ok(Job {
             stop: self.stop,
-            spec,
             ..job
         })
     }

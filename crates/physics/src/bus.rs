@@ -238,6 +238,12 @@ struct Road {
     rolling: f64,
 }
 
+/// Friction of a tire with chains, which bite where the road is slippery: about
+/// 0.40 on snow and 0.34 on ice.
+fn chained(friction: f32) -> f32 {
+    friction + 0.6 * (0.5 - friction).max(0.0)
+}
+
 /// A bus on a [`Ground`].
 ///
 /// Each section moves as a planar rigid body, and heaves, rolls, and pitches
@@ -277,6 +283,7 @@ pub struct Bus {
     traction_limit: f64,
     retard_limit: f64,
     engine_running: bool,
+    chains: bool,
     comfort: Comfort,
     telemetry: BusTelemetry,
     state: VehicleState,
@@ -448,6 +455,7 @@ impl Bus {
             drag_area,
             traction_limit: 1.0,
             retard_limit: 1.0,
+            chains: false,
             engine_running: true,
             comfort: Comfort::default(),
             telemetry: BusTelemetry::default(),
@@ -881,6 +889,11 @@ impl Bus {
         }
     }
 
+    /// Puts chains around the driven tires, or takes them off.
+    pub fn set_chains(&mut self, on: bool) {
+        self.chains = on;
+    }
+
     fn wheel_steer(&self, axle: &AxleModel, side: usize) -> f64 {
         if !axle.steered || self.steer == 0.0 {
             return 0.0;
@@ -913,7 +926,10 @@ impl Bus {
             height_at(along, across) - (center.height - slope.dot(offset))
         };
 
-        let footing = ground.footing(hub.x, hub.y, &center);
+        let mut footing = ground.footing(hub.x, hub.y, &center);
+        if self.chains && axle.driven {
+            footing.friction = chained(footing.friction);
+        }
         let mut road = Road {
             height: center.height,
             slope,

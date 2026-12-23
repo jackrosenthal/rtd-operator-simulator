@@ -55,6 +55,8 @@ pub struct Status {
     pub fares: Vec<FarePrompt>,
     /// What the operator should do now, in order.
     pub duties: Vec<Duty>,
+    /// An accident keeps the vehicle here until the supervisor is done.
+    pub at_accident: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -46,7 +46,7 @@ impl Cabin {
             .filter(|s| !s.window && s.facing.abs() < 0.1)
             .min_by_key(|s| ((front - 6.0 - s.pos.x).abs() * 100.0) as i32)?;
         let inward = -seat.pos.y.signum();
-        let eye = seat.pos + Vec3::new(0.05, 0.12 * inward, 1.24);
+        let eye = seat.pos + Vec3::new(0.05, 0.27 * inward, 1.24);
         Some((eye, 0.08 * inward))
     }
 

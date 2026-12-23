@@ -937,36 +937,41 @@ impl Traffic {
                 self.claims.entry(gate.hub.ix).or_default().push(claim);
             }
         }
-        if let (Some(course), Some(p)) = (&self.player_course, &self.player)
-            && let Some(gate) = course.gate(self.player_x, 160.0)
-        {
-            let ahead = gate.enter - self.player_x;
-            let aspect = self.aspect(&gate).map(|a| a.0);
-            // A bus at a stop with open doors is not coming.
-            let stays = p.doors_open && ahead > 1.0;
-            let claim = Claim {
-                owner: Owner::Player,
-                mv: gate.mv,
-                arm: gate.arm,
-                to: gate.to,
-                ahead,
-                span: gate.exit - gate.enter,
-                length: p.length(),
-                speed: p.speed.max(0.0),
-                accel: 0.9,
-                rank: if stays {
-                    Rank::Held
-                } else {
-                    rank(&gate, aspect)
-                },
-                since: None,
-                responding: false,
-                behind: None,
-                root: None,
-                queued: false,
-                balks: false,
-            };
-            self.claims.entry(gate.hub.ix).or_default().push(claim);
+        if let (Some(course), Some(p)) = (&self.player_course, &self.player) {
+            // Until the rear is out, and through every intersection in reach,
+            // since the player may cross several without a stop.
+            let mut from = self.player_x - p.length();
+            let reach = self.player_x + 160.0;
+            while let Some(gate) = course.gate(from, reach - from) {
+                from = gate.exit + 0.01;
+                let ahead = gate.enter - self.player_x;
+                let aspect = self.aspect(&gate).map(|a| a.0);
+                // A bus at a stop with open doors is not coming.
+                let stays = p.doors_open && ahead > 1.0;
+                let claim = Claim {
+                    owner: Owner::Player,
+                    mv: gate.mv,
+                    arm: gate.arm,
+                    to: gate.to,
+                    ahead,
+                    span: gate.exit - gate.enter,
+                    length: p.length(),
+                    speed: p.speed.max(0.0),
+                    accel: 0.9,
+                    rank: if stays {
+                        Rank::Held
+                    } else {
+                        rank(&gate, aspect)
+                    },
+                    since: None,
+                    responding: false,
+                    behind: None,
+                    root: None,
+                    queued: false,
+                    balks: false,
+                };
+                self.claims.entry(gate.hub.ix).or_default().push(claim);
+            }
         }
         self.claims.retain(|_, v| !v.is_empty());
     }
@@ -2018,7 +2023,23 @@ impl Traffic {
         } else {
             (0.3 * v.speed).min(1.3)
         } * DT;
-        d.aside += (error * DT * 1.6).clamp(-slide, slide);
+        let side = (error * DT * 1.6).clamp(-slide, slide);
+        // Nobody moves over into the player, who may not see it coming.
+        let crowds = self.player.as_ref().is_some_and(|p| {
+            let left = v.heading().perp() * side.signum();
+            p.sections.iter().any(|o| {
+                v.sections.iter().any(|s| {
+                    let mut r = s.rect();
+                    r.half += DVec2::splat(0.45);
+                    (o.center - r.center).dot(left) > 0.5
+                        && (p.position.z - s.pose.position.z).abs() < 3.0
+                        && r.overlap(o) > 0.0
+                })
+            })
+        });
+        if !crowds {
+            d.aside += side;
+        }
         let stood = d.still + DT;
         // Assumed: three hours of driving hold one long look away.
         let odds = DT / 10_800.0 * self.config.mistakes;

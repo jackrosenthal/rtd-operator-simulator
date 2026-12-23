@@ -100,6 +100,7 @@ struct Reverse {
     worst_unchecked: f64,
 }
 
+/// The vehicle ahead when the operator stopped.
 struct Standing {
     lead: u32,
     gap: f64,
@@ -108,6 +109,8 @@ struct Standing {
 
 #[derive(Default)]
 pub(crate) struct Driving {
+    /// When the vehicle last came to a stop in traffic.
+    halted: Option<f64>,
     odometer: f64,
     last_time: Option<f64>,
     blinker: (Blinker, f64),
@@ -426,9 +429,10 @@ impl Driving {
             return;
         }
         if speed.abs() < 0.1 {
+            // Whoever moves in front of a standing vehicle chose the gap.
+            let halted = *self.halted.get_or_insert(o.time);
             match (&self.standing, o.around.lead) {
-                (Some(s), Some(l)) if s.lead == l.id => {}
-                (_, Some(l)) if l.speed.abs() < 0.3 && l.gap < 30.0 => {
+                (None, Some(l)) if o.time - halted < 1.0 && l.speed.abs() < 0.3 && l.gap < 30.0 => {
                     self.standing = Some(Standing {
                         lead: l.id,
                         gap: f64::from(l.gap),
@@ -437,8 +441,13 @@ impl Driving {
                 }
                 _ => {}
             }
-        } else if speed > 0.3
-            && let Some(s) = self.standing.take()
+            return;
+        }
+        if speed <= 0.3 {
+            return;
+        }
+        self.halted = None;
+        if let Some(s) = self.standing.take()
             && o.time - s.since > 2.0
         {
             let growth = o
