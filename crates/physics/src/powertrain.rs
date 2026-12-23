@@ -1,0 +1,646 @@
+//! Engines, transmissions, and traction motors, reduced to torque and
+//! reflected inertia at the driven axles.
+
+use std::f64::consts::TAU;
+
+use rtd_core::vehicle::{Gear, Powertrain, VehicleClass, VehicleSpec};
+
+use crate::{approach, lerp, smoothstep};
+
+pub const RPM: f64 = 60.0 / TAU;
+
+pub struct DriveInput {
+    pub throttle: f64,
+    /// Brake pedal travel; the first part of the stroke commands the retarder
+    /// or regeneration.
+    pub pedal: f64,
+    pub gear: Gear,
+    /// Mean driven-axle speed in rad/s, positive forward.
+    pub axle_speed: f64,
+    /// Fraction of retardation which anti-lock control permits.
+    pub retard_limit: f64,
+    pub engine_running: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DriveOutput {
+    /// Summed over the driven axles, positive forward.
+    pub torque: f64,
+    /// Rotating inertia reflected to the driven axles.
+    pub inertia: f64,
+    /// Magnitude of the torque opposing rotation.
+    pub retard: f64,
+}
+
+#[derive(Clone, Debug)]
+pub enum Drive {
+    Automatic(Automatic),
+    Electric(Electric),
+}
+
+impl Drive {
+    /// `driven_radius` is the driven wheels' rolling radius.
+    pub fn new(spec: &VehicleSpec, altitude: f64, driven_radius: f64) -> Self {
+        match &spec.powertrain {
+            Powertrain::Diesel { .. } => {
+                Self::Automatic(Automatic::new(spec, altitude, driven_radius))
+            }
+            _ => Self::Electric(Electric::new(spec, altitude, driven_radius)),
+        }
+    }
+
+    pub fn step(&mut self, input: &DriveInput, dt: f64) -> DriveOutput {
+        match self {
+            Self::Automatic(a) => a.step(input, dt),
+            Self::Electric(e) => e.step(input, dt),
+        }
+    }
+
+    /// Engine speed, or motor speed on a battery-electric bus.
+    pub fn rpm(&self) -> f64 {
+        match self {
+            Self::Automatic(a) => a.engine_speed * RPM,
+            Self::Electric(e) => e.rpm,
+        }
+    }
+
+    pub fn gear_number(&self) -> i8 {
+        match self {
+            Self::Automatic(a) => match a.range {
+                Gear::Reverse => -1,
+                Gear::Neutral => 0,
+                Gear::Drive => a.gear as i8 + 1,
+            },
+            Self::Electric(e) => match e.range {
+                Gear::Reverse => -1,
+                Gear::Neutral => 0,
+                Gear::Drive => 1,
+            },
+        }
+    }
+
+    /// Retarder or regeneration effort, from 0 to 1.
+    pub fn retarder(&self) -> f64 {
+        match self {
+            Self::Automatic(a) => a.retard,
+            Self::Electric(e) => e.regen,
+        }
+    }
+
+    pub fn converter_locked(&self) -> bool {
+        matches!(self, Self::Automatic(a) if a.lock == Lock::Locked)
+    }
+
+    /// Net traction energy in joules, negative while regenerating.
+    pub fn energy(&self) -> f64 {
+        match self {
+            Self::Automatic(a) => a.energy,
+            Self::Electric(e) => e.energy,
+        }
+    }
+
+    /// Settles the drivetrain at a road speed without a transient.
+    pub fn synchronize(&mut self, gear: Gear, axle_speed: f64) {
+        if let Self::Automatic(a) = self {
+            a.synchronize(gear, axle_speed);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Lock {
+    Open,
+    /// Clutch pressure from 0 to 1.
+    Engaging(f64),
+    Locked,
+}
+
+/// How a make of transmission differs from the others.
+#[derive(Clone, Copy, Debug)]
+struct Behavior {
+    stall_ratio: f64,
+    shift_time: f64,
+    /// Lowest gear index in which the lockup clutch engages.
+    lockup_from: usize,
+    /// Retarder deceleration of an empty bus, in m/s².
+    retarder: f64,
+    /// Share of the retarder which acts when the operator lifts off the
+    /// throttle.
+    coast_retard: f64,
+}
+
+/// A combustion engine, a torque converter, and a planetary transmission.
+#[derive(Clone, Debug)]
+pub struct Automatic {
+    behavior: Behavior,
+    ratios: Vec<f64>,
+    final_drive: f64,
+    power: f64,
+    peak_torque: f64,
+    idle: f64,
+    max: f64,
+    turbocharged: bool,
+    engine_inertia: f64,
+    /// Converter pump torque over the square of engine speed.
+    capacity: f64,
+    accessory_power: f64,
+    retarder_torque: f64,
+
+    /// Axle acceleration which the calibration permits, in rad/s².
+    launch_limit: f64,
+
+    engine_speed: f64,
+    throttle: f64,
+    launch: f64,
+    boost: f64,
+    range: Gear,
+    gear: usize,
+    /// Gear being released, and progress of the shift from 0 to 1.
+    shifting_from: Option<(usize, f64)>,
+    since_shift: f64,
+    lock: Lock,
+    retard: f64,
+    previous_axle_speed: f64,
+    axle_acceleration: f64,
+    energy: f64,
+}
+
+const TURBINE_INERTIA: f64 = 0.35;
+const REVERSE_OVER_FIRST: f64 = 1.44;
+const GEAR_EFFICIENCY: f64 = 0.92;
+const LAUNCH_THROTTLE: f64 = 0.25;
+
+impl Automatic {
+    fn new(spec: &VehicleSpec, altitude: f64, radius: f64) -> Self {
+        let Powertrain::Diesel {
+            power,
+            peak_torque,
+            idle_rpm,
+            max_rpm,
+            transmission,
+            gears,
+            final_drive,
+            ..
+        } = &spec.powertrain
+        else {
+            unreachable!("caller matched a mechanical powertrain")
+        };
+        let light = spec.class == VehicleClass::Cutaway;
+        let gasoline = *max_rpm > 3800.0;
+        let behavior = if light {
+            Behavior {
+                stall_ratio: 2.0,
+                shift_time: 0.40,
+                lockup_from: 2,
+                retarder: 0.0,
+                coast_retard: 0.0,
+            }
+        } else if transmission.contains("Voith") {
+            // First gear is a differential hydrodynamic drive which spans the
+            // range of two gears.
+            Behavior {
+                stall_ratio: 2.6,
+                shift_time: 0.45,
+                lockup_from: 1,
+                retarder: 1.1,
+                coast_retard: 0.12,
+            }
+        } else if transmission.contains("ZF") {
+            Behavior {
+                stall_ratio: 1.9,
+                shift_time: 0.40,
+                lockup_from: 0,
+                retarder: 1.0,
+                coast_retard: 0.12,
+            }
+        } else {
+            Behavior {
+                stall_ratio: 1.9,
+                shift_time: 0.50,
+                lockup_from: 1,
+                retarder: 0.9,
+                coast_retard: 0.12,
+            }
+        };
+        let behavior = if light || transmission.contains("retarder") {
+            behavior
+        } else {
+            // An engine or exhaust brake.
+            Behavior {
+                retarder: 0.5,
+                ..behavior
+            }
+        };
+        // Turbochargers recover most of the thin air's loss.
+        let derate = 1.0 - altitude / 1000.0 * if gasoline { 0.105 } else { 0.035 };
+        let peak_torque = f64::from(*peak_torque) * derate;
+        let idle = f64::from(*idle_rpm) / RPM;
+        let max = f64::from(*max_rpm) / RPM;
+        let mut ratios: Vec<f64> = gears.iter().map(|g| f64::from(*g)).collect();
+        if ratios.is_empty() {
+            ratios.push(1.0);
+        }
+        let mut engine = Self {
+            behavior,
+            ratios,
+            final_drive: f64::from(*final_drive),
+            power: f64::from(*power) * derate,
+            peak_torque,
+            idle,
+            max,
+            turbocharged: !gasoline,
+            engine_inertia: (peak_torque / 1500.0 * 2.2).max(0.35),
+            capacity: 0.0,
+            accessory_power: if light { 4e3 } else { 14e3 },
+            retarder_torque: behavior.retarder * f64::from(spec.curb_mass) * radius,
+            engine_speed: idle,
+            throttle: 0.0,
+            launch_limit: 1.3 * f64::from(spec.performance.acceleration) / radius,
+            launch: LAUNCH_THROTTLE,
+            boost: 0.0,
+            range: Gear::Neutral,
+            gear: 0,
+            shifting_from: None,
+            since_shift: 10.0,
+            lock: Lock::Open,
+            retard: 0.0,
+            previous_axle_speed: 0.0,
+            axle_acceleration: 0.0,
+            energy: 0.0,
+        };
+        let stall = lerp(idle, max, if gasoline { 0.45 } else { 0.70 });
+        engine.capacity = engine.full_torque(stall) / (stall * stall);
+        engine
+    }
+
+    /// Full-load torque with the turbocharger at speed.
+    fn full_torque(&self, speed: f64) -> f64 {
+        let plateau = lerp(self.idle, self.max, 0.35);
+        let rise = 0.55 + 0.45 * smoothstep(self.idle * 0.8, plateau, speed);
+        let governor = ((self.max * 1.05 - speed) / (self.max * 0.05)).clamp(0.0, 1.0);
+        (self.peak_torque * rise).min(self.power / speed.max(1.0)) * governor
+    }
+
+    fn engine_torque(&mut self, input: &DriveInput, cut: f64, dt: f64) -> f64 {
+        if !input.engine_running {
+            return -0.12 * self.peak_torque * (self.engine_speed / 5.0).min(1.0);
+        }
+        self.throttle += (input.throttle - self.throttle) * (1.0 - (-dt / 0.08).exp());
+        let throttle = self.throttle * cut;
+        // Transit calibrations hold back a launch for standing passengers.
+        let headroom = 1.0 - self.axle_acceleration / self.launch_limit;
+        self.launch += (headroom * 1.2).clamp(-2.0, 0.8) * dt;
+        self.launch = if throttle < 0.02 {
+            approach(self.launch, LAUNCH_THROTTLE, dt)
+        } else {
+            self.launch.clamp(0.1, 1.0)
+        };
+        let throttle = throttle.min((self.launch + 0.35 * headroom.min(0.3)).max(0.1));
+        let spool = throttle * smoothstep(self.idle, self.max * 0.6, self.engine_speed);
+        let tau = if spool > self.boost { 0.7 } else { 0.4 };
+        self.boost += (spool - self.boost) * (1.0 - (-dt / tau).exp());
+        let air = if self.turbocharged {
+            0.60 + 0.40 * self.boost
+        } else {
+            1.0
+        };
+        let fraction = self.engine_speed / self.max;
+        let friction = self.peak_torque * (0.05 + 0.07 * fraction);
+        let accessory = self.accessory_power * fraction.min(1.0) / self.engine_speed.max(self.idle);
+        let fueled = lerp(
+            -friction,
+            self.full_torque(self.engine_speed) * air,
+            throttle,
+        );
+        // The idle governor carries friction and accessories, and adds torque
+        // as the converter drags the engine down.
+        let deficit = (self.idle - self.engine_speed) * 40.0;
+        let idle_torque = (deficit + friction + accessory).clamp(0.0, 0.45 * self.peak_torque)
+            * smoothstep(self.idle * 1.25, self.idle * 1.02, self.engine_speed)
+            * (1.0 - throttle);
+        fueled + idle_torque - accessory
+    }
+
+    fn overall(&self, gear: usize) -> f64 {
+        self.ratios[gear] * self.final_drive
+    }
+
+    /// Turbine speed over driven-axle speed.
+    fn ratio(&self) -> f64 {
+        match self.range {
+            Gear::Neutral => 0.0,
+            Gear::Reverse => -self.overall(0) * REVERSE_OVER_FIRST,
+            Gear::Drive => match self.shifting_from {
+                Some((from, progress)) => lerp(
+                    self.overall(from),
+                    self.overall(self.gear),
+                    smoothstep(0.35, 0.9, progress),
+                ),
+                None => self.overall(self.gear),
+            },
+        }
+    }
+
+    fn select_gear(&mut self, input: &DriveInput) {
+        if self.range != Gear::Drive || self.shifting_from.is_some() {
+            return;
+        }
+        let speed = input.axle_speed.max(0.0);
+        let turbine = speed * self.overall(self.gear);
+        let up = self.max * lerp(0.62, 0.95, self.throttle);
+        let down = self.max * lerp(0.42, 0.60, self.throttle);
+        let mut target = self.gear;
+        if self.gear + 1 < self.ratios.len() && turbine > up {
+            // Holding the gear on a grade avoids hunting.
+            let pulling = self.throttle < 0.6 || self.axle_acceleration > 0.05;
+            if pulling && self.since_shift > 0.9 {
+                target += 1;
+            }
+        } else if self.gear > 0 {
+            // Stays below the speed at which the last upshift landed.
+            let step = self.overall(self.gear) / self.overall(self.gear - 1);
+            let down = down.min(up * step * 0.88);
+            let settled = self.since_shift > if self.throttle < 0.1 { 0.6 } else { 1.0 };
+            if turbine < down && settled {
+                target -= 1;
+            }
+        }
+        if target != self.gear {
+            self.shifting_from = Some((self.gear, 0.0));
+            self.gear = target;
+            self.since_shift = 0.0;
+            self.lock = Lock::Open;
+        }
+    }
+
+    fn synchronize(&mut self, gear: Gear, axle_speed: f64) {
+        self.range = gear;
+        self.gear = 0;
+        while self.gear + 1 < self.ratios.len()
+            && axle_speed * self.overall(self.gear) > self.max * 0.75
+        {
+            self.gear += 1;
+        }
+        self.shifting_from = None;
+        let turbine = (axle_speed * self.ratio()).abs();
+        self.engine_speed = turbine.max(self.idle);
+        self.lock = if self.gear >= self.behavior.lockup_from && turbine > self.max * 0.5 {
+            Lock::Locked
+        } else {
+            Lock::Open
+        };
+        self.previous_axle_speed = axle_speed;
+    }
+
+    fn step(&mut self, input: &DriveInput, dt: f64) -> DriveOutput {
+        let acceleration = (input.axle_speed - self.previous_axle_speed) / dt;
+        self.previous_axle_speed = input.axle_speed;
+        self.axle_acceleration +=
+            (acceleration - self.axle_acceleration) * (1.0 - (-dt / 0.2).exp());
+        self.since_shift += dt;
+
+        if input.gear != self.range {
+            // The transmission refuses a direction change while rolling.
+            let opposing = match input.gear {
+                Gear::Drive => input.axle_speed < -3.0,
+                Gear::Reverse => input.axle_speed > 3.0,
+                Gear::Neutral => false,
+            };
+            let range = if opposing { Gear::Neutral } else { input.gear };
+            if range != self.range {
+                self.synchronize_range(range, input.axle_speed);
+            }
+        }
+        if let Some((from, progress)) = self.shifting_from {
+            let progress = progress + dt / self.behavior.shift_time;
+            self.shifting_from = (progress < 1.0).then_some((from, progress));
+        }
+        self.select_gear(input);
+
+        let ratio = self.ratio();
+        let turbine = input.axle_speed * ratio;
+        let cut = match self.shifting_from {
+            Some((_, p)) => 1.0 - 0.65 * smoothstep(0.0, 0.3, p) * (1.0 - smoothstep(0.7, 1.0, p)),
+            None => 1.0,
+        };
+        let engine = self.engine_torque(input, cut, dt);
+        self.update_lockup(turbine, dt);
+
+        let turbine_torque = if ratio == 0.0 {
+            self.engine_speed += engine / self.engine_inertia * dt;
+            0.0
+        } else if self.lock == Lock::Locked {
+            self.engine_speed = turbine;
+            engine
+        } else {
+            let (pump, mut output) = self.converter(turbine);
+            let mut load = pump;
+            if let Lock::Engaging(pressure) = self.lock {
+                let slip = ((self.engine_speed - turbine) / 8.0).clamp(-1.0, 1.0);
+                let clutch = pressure * 1.3 * self.peak_torque * slip;
+                load += clutch;
+                output += clutch;
+            }
+            self.engine_speed += (engine - load) / self.engine_inertia * dt;
+            output
+        };
+        self.engine_speed = self.engine_speed.max(0.0);
+        self.energy += engine.max(0.0) * self.engine_speed * dt;
+
+        let efficiency = if turbine_torque * turbine >= 0.0 {
+            GEAR_EFFICIENCY
+        } else {
+            1.0 / GEAR_EFFICIENCY
+        };
+        let mut inertia = TURBINE_INERTIA;
+        if self.lock == Lock::Locked {
+            inertia += self.engine_inertia;
+        }
+        DriveOutput {
+            torque: turbine_torque * ratio * efficiency,
+            inertia: inertia * ratio * ratio,
+            retard: self.step_retarder(input, dt),
+        }
+    }
+
+    fn synchronize_range(&mut self, range: Gear, axle_speed: f64) {
+        let engine_speed = self.engine_speed;
+        self.synchronize(range, axle_speed);
+        self.engine_speed = engine_speed;
+        self.lock = Lock::Open;
+    }
+
+    fn update_lockup(&mut self, turbine: f64, dt: f64) {
+        let allowed = self.range == Gear::Drive
+            && self.shifting_from.is_none()
+            && self.gear >= self.behavior.lockup_from;
+        self.lock = match self.lock {
+            _ if !allowed || turbine < self.max * 0.40 => Lock::Open,
+            Lock::Open if turbine > self.max * 0.48 => Lock::Engaging(0.0),
+            Lock::Engaging(p)
+                if p >= 1.0 || p > 0.3 && (self.engine_speed - turbine).abs() < 1.5 =>
+            {
+                Lock::Locked
+            }
+            Lock::Engaging(p) => Lock::Engaging((p + dt / 0.4).min(1.0)),
+            lock => lock,
+        };
+    }
+
+    /// Pump and turbine torque of the fluid coupling.
+    fn converter(&self, turbine: f64) -> (f64, f64) {
+        let engine = self.engine_speed.max(1.0);
+        let speed_ratio = turbine / engine;
+        if speed_ratio > 1.0 {
+            // The turbine drives the pump on overrun.
+            let drag = self.capacity * turbine * turbine * ((speed_ratio - 1.0) * 1.5).min(0.6);
+            return (-drag, -drag);
+        }
+        let ratio = speed_ratio.max(-0.5);
+        let capacity = if ratio < 0.65 {
+            1.0
+        } else {
+            1.0 - ((ratio - 0.65) / 0.35).powi(2)
+        };
+        let pump = self.capacity * capacity * engine * engine;
+        let stall = self.behavior.stall_ratio;
+        let multiplication = (stall - (stall - 1.0) * ratio / 0.88).clamp(1.0, stall * 1.1);
+        (pump, pump * multiplication)
+    }
+
+    fn step_retarder(&mut self, input: &DriveInput, dt: f64) -> f64 {
+        let demand = if self.range != Gear::Drive || input.throttle > 0.02 {
+            0.0
+        } else {
+            (input.pedal / 0.35).clamp(self.behavior.coast_retard, 1.0)
+        };
+        self.retard += (demand * input.retard_limit - self.retard) * (1.0 - (-dt / 0.35).exp());
+        // The hydrodynamic rotor loses its grip as the output shaft slows.
+        let output_rpm = input.axle_speed * self.final_drive * RPM;
+        self.retard * self.retarder_torque * smoothstep(120.0, 650.0, output_rpm)
+    }
+}
+
+/// A traction motor geared straight to the axle: battery-electric buses, and
+/// series and parallel hybrids.
+#[derive(Clone, Debug)]
+pub struct Electric {
+    /// Peak torque at the driven axles.
+    peak_torque: f64,
+    /// At the driven axles.
+    power: f64,
+    regen_torque: f64,
+    /// Idle and maximum speed of a hybrid's engine.
+    engine: Option<(f64, f64)>,
+
+    range: Gear,
+    drive: f64,
+    regen: f64,
+    rpm: f64,
+    energy: f64,
+}
+
+/// Motor speed over axle speed: 4.9 differential with a 2:1 reduction.
+const MOTOR_RATIO: f64 = 9.8;
+
+impl Electric {
+    fn new(spec: &VehicleSpec, altitude: f64, radius: f64) -> Self {
+        let derate = 1.0 - altitude / 1000.0 * 0.035;
+        let (power, engine) = match &spec.powertrain {
+            Powertrain::DieselHybrid {
+                power,
+                motor_power,
+                system,
+                ..
+            } => {
+                let engine = f64::from(*power) * derate;
+                let motor = f64::from(*motor_power);
+                let parallel = system.contains("Allison") || system.contains("arallel");
+                let combined = if parallel {
+                    engine + 0.35 * motor
+                } else {
+                    // The battery covers peaks which the generator cannot.
+                    motor.min(engine + 60e3)
+                };
+                (combined * 0.86, Some((750.0, 2100.0)))
+            }
+            Powertrain::BatteryElectric { motor_power, .. } => {
+                (f64::from(*motor_power) * 0.90, None)
+            }
+            _ => (0.0, None),
+        };
+        let curb = f64::from(spec.curb_mass);
+        let gross = f64::from(spec.gross_mass);
+        let reference_mass = lerp(curb, gross, 0.4);
+        Self {
+            peak_torque: f64::from(spec.performance.acceleration) * reference_mass * radius,
+            power,
+            regen_torque: 1.1 * curb * radius,
+            engine,
+            range: Gear::Neutral,
+            drive: 0.0,
+            regen: 0.0,
+            rpm: engine.map_or(0.0, |e| e.0),
+            energy: 0.0,
+        }
+    }
+
+    fn step(&mut self, input: &DriveInput, dt: f64) -> DriveOutput {
+        if input.gear != self.range {
+            let opposing = match input.gear {
+                Gear::Drive => input.axle_speed < -3.0,
+                Gear::Reverse => input.axle_speed > 3.0,
+                Gear::Neutral => false,
+            };
+            self.range = if opposing { Gear::Neutral } else { input.gear };
+        }
+        let direction = match self.range {
+            Gear::Reverse => -1.0,
+            Gear::Neutral => 0.0,
+            Gear::Drive => 1.0,
+        };
+        let speed = input.axle_speed * direction;
+        let powered = input.engine_running && direction != 0.0;
+
+        let demand = if powered { input.throttle } else { 0.0 };
+        self.drive = approach(self.drive, demand, dt / 0.5);
+        if demand < self.drive {
+            self.drive = approach(self.drive, demand, dt / 0.15);
+        }
+        let limit = self.peak_torque.min(self.power / speed.max(0.1));
+        let mut torque = self.drive * limit;
+        if powered {
+            // Controllers imitate a converter's creep, and hold the motor
+            // against rolling backward.
+            let creep = 0.06 * smoothstep(1.6, 0.8, speed) + (-speed).clamp(0.0, 0.5);
+            torque = torque.max(creep.min(1.0) * self.peak_torque * (1.0 - input.pedal * 4.0));
+        }
+
+        let regen = if powered && input.throttle < 0.02 {
+            (0.15 + input.pedal / 0.35).min(1.0) * input.retard_limit
+        } else {
+            0.0
+        };
+        self.regen += (regen - self.regen) * (1.0 - (-dt / 0.15).exp());
+        let retard = self.regen
+            * self.regen_torque.min(self.power / speed.max(0.1))
+            * smoothstep(1.0, 4.0, speed);
+
+        let output = torque * speed;
+        self.energy += (output / 0.90 - retard * speed * 0.80) * dt;
+        self.rpm = match self.engine {
+            Some((idle, max)) if input.engine_running => {
+                let load = (output / self.power.max(1.0)).clamp(0.0, 1.0);
+                let target = lerp(idle, max, load.powf(0.7));
+                self.rpm + (target - self.rpm) * (1.0 - (-dt / 0.8).exp())
+            }
+            Some(_) => self.rpm * (-dt / 0.5).exp(),
+            None => input.axle_speed.abs() * MOTOR_RATIO * RPM,
+        };
+        DriveOutput {
+            torque: torque * direction,
+            inertia: 0.6 * MOTOR_RATIO * MOTOR_RATIO * direction.abs(),
+            retard,
+        }
+    }
+}

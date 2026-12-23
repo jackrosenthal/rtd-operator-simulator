@@ -7,3 +7,6 @@ publish.workspace = true
 [dependencies]
 glam.workspace = true
 rtd-core.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true

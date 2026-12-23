@@ -172,8 +172,9 @@ pub struct Controls {
 /// Simulated state of a bus, or of one car in a train.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct VehicleState {
-    /// Ground point below the center of the front bumper, at tire contact or
-    /// top of rail.
+    /// Body origin: the ground point below the center of the front bumper, at
+    /// tire contact or top of rail, when the suspension sits at ride height.
+    /// Kneeling and body motion move the origin with the body.
     pub position: DVec3,
     /// Rotates body axes (x forward, y left, z up) into the world.
     pub orientation: DQuat,
@@ -188,7 +189,8 @@ pub struct VehicleState {
     pub steer_angle: f32,
     /// Accumulated rotation per axle, in radians.
     pub wheel_rotation: Vec<f32>,
-    /// Vertical suspension travel per axle, in meters.
+    /// Suspension travel per axle in meters, positive in compression: wheel
+    /// centers sit at `wheel_radius + suspension` above the body origin.
     pub suspension: Vec<f32>,
     /// 0 closed to 1 open, one per `VehicleSpec::doors`.
     pub doors: Vec<f32>,
