@@ -102,6 +102,13 @@ impl Shell {
                 add(chart, w.glass(4), true);
             }
         }
+        // Up to the equipment behind the cab.
+        let half = self.hull.half_width - 0.3;
+        add(
+            Chart::Roof,
+            Region::rect(v2(1.0, -half), v2(6.2, half)),
+            false,
+        );
     }
 
     pub fn paint(&self, b: &mut Builder) {

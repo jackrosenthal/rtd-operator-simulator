@@ -529,13 +529,7 @@ fn outside(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
             0.003,
         );
     }
-    grille(
-        b,
-        &left,
-        &p.house.left.cuts[0],
-        0.022,
-        (Mat::Satin, 0x9fa2a4),
-    );
+    grille(b, &left, &p.house.left.cuts[0], (Mat::Satin, 0x9fa2a4));
     if b.detail < 0.35 {
         return;
     }

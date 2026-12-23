@@ -521,7 +521,7 @@ fn windows(b: &mut Builder, p: &Plan, right: bool) {
         return;
     }
     b.sheet(&side, &band.minus(&holes), 0.002, rim(0.002, 0.02));
-    grille(b, &side, &vent, 0.018, (Mat::Satin, 0x3c3e41));
+    grille(b, &side, &vent, (Mat::Satin, 0x3c3e41));
     b.set(Mat::Glass, 0xffffff);
     for w in &l.windows {
         let g = w.glass(1);
@@ -561,7 +561,7 @@ fn side_details(b: &mut Builder, spec: &VehicleSpec, p: &Plan, right: bool) {
         b.sheet(&side, &outer.minus(inner), 0.026, rim(0.012, 0.05));
     }
     for r in &p.louvers {
-        grille(b, &side, r, 0.024, (Mat::Satin, 0x1c1d1f));
+        grille(b, &side, r, (Mat::Satin, 0x1c1d1f));
     }
     // Service doors behind the tag axle.
     b.set(Mat::Paint, 0xffffff);
@@ -630,7 +630,7 @@ fn side_details(b: &mut Builder, spec: &VehicleSpec, p: &Plan, right: bool) {
         );
     } else {
         let r = Region::rect(v2(5.76, SKIRT + 0.05), v2(6.99, 1.25));
-        grille(b, &side, &r, 0.03, mesh);
+        grille(b, &side, &r, mesh);
         b.set(Mat::Satin, 0x1b1c1e);
         for z in [0.72, 0.98] {
             b.sheet(
@@ -820,7 +820,7 @@ fn rear(b: &mut Builder, shell: &Shell) {
     }
     let mesh = (Mat::Satin, 0x34363a);
     for y in [-1.0f32, 1.0] {
-        grille(b, &p, &rear_grille(y), 0.018, mesh);
+        grille(b, &p, &rear_grille(y), mesh);
         b.set(Mat::Paint, 0xffffff);
         recess(b, &p, &tail_recess(y), 0.03);
         // Recessed panels in the engine door: RTD's logo, and the route sign.
@@ -909,7 +909,6 @@ fn roof(b: &mut Builder, shell: &Shell, l: f32) {
             b,
             &side,
             &Region::rounded(v2(l - 0.72, 3.17), v2(l - 0.44, 3.36), 0.02, 2),
-            0.022,
             (Mat::Satin, 0x26282a),
         );
     }

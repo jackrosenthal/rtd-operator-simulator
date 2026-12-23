@@ -4,11 +4,14 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use glam::{DVec3, Quat, Vec3};
+use glam::{DVec3, Quat};
 use rtd_core::vehicle::{Blinker, Controls, VehicleSpec, VehicleState};
 use rtd_render::*;
 use rtd_vehicles::bus::{self, Detail};
 use rtd_vehicles::{Animator, Identity, Level, Placed, Scheme, Signals, Uploaded, VehicleModel};
+
+mod studio;
+use studio::look;
 
 #[derive(Parser)]
 struct Args {
@@ -23,6 +26,21 @@ struct Args {
     /// After dark, with the lamps on.
     #[arg(long)]
     night: bool,
+    /// A thaw after salting.
+    #[arg(long)]
+    winter: bool,
+    /// Route and headsign on the signs.
+    #[arg(long, num_args = 2, default_values = ["SKIP", "Table Mesa"])]
+    trip: Vec<String>,
+    /// Id of a livery, retired or not, in place of the fleet number's.
+    #[arg(long)]
+    livery: Option<String>,
+    /// Camera position and target as `x,y,z,x,y,z,fov`, in place of the views.
+    #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+    camera: Vec<f64>,
+    /// Added to the names of the images.
+    #[arg(long, default_value = "")]
+    tag: String,
     /// Opens the doors, and lowers the ramp or lift.
     #[arg(long)]
     open: bool,
@@ -43,19 +61,16 @@ struct Args {
 
 fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
     let l = f64::from(m.length);
-    let look = |p: [f64; 3], t: [f64; 3], fov: f32| Camera {
-        fov_y: fov.to_radians(),
-        ..Camera::look_at(p.into(), t.into())
-    };
     let e = m.eye.as_dvec3();
+    let seat = |to: [f64; 3], fov| look(e.into(), [e.x + to[0], e.y + to[1], e.z + to[2]], fov);
     vec![
         (
             "front",
-            look([7.5, -7.5, 2.4], [-l * 0.36, 0.0, 1.45], 38.0),
+            look([6.6, -5.6, 1.9], [-l * 0.33, 0.0, 1.45], 40.0),
         ),
         (
             "rear",
-            look([-l - 7.0, 7.5, 2.8], [-l * 0.62, 0.0, 1.45], 38.0),
+            look([-l - 5.6, -5.4, 2.5], [-l + 2.6, 0.0, 1.45], 40.0),
         ),
         (
             "curb",
@@ -65,44 +80,15 @@ fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
             "street",
             look([-l * 0.5, 40.0, 1.5], [-l * 0.5, 0.0, 1.5], 12.0),
         ),
-        (
-            "driver",
-            look(e.into(), [e.x + 1.0, e.y - 0.05, e.z - 0.14], 62.0),
-        ),
-        (
-            "dash",
-            look(e.into(), [e.x + 0.72, e.y - 0.06, e.z - 0.52], 52.0),
-        ),
+        ("driver", seat([1.0, -0.05, -0.14], 62.0)),
+        ("dash", seat([0.72, -0.06, -0.52], 52.0)),
+        ("left", seat([0.8, 0.75, -0.12], 62.0)),
+        ("right", seat([0.8, -0.85, -0.16], 62.0)),
         (
             "inside",
             look([-1.35, -0.25, 1.95], [-l * 0.6, 0.0, 1.35], 66.0),
         ),
     ]
-}
-
-/// Ground, and a wall behind the bus with lines 1 m apart.
-fn studio(scene: &mut Scene, up: &Uploader, l: f32) {
-    let mut m = MeshData::new();
-    m.quad(
-        Surface::Asphalt.into(),
-        [(-60., -60.), (60., -60.), (60., 60.), (-60., 60.)].map(|(x, y)| Vec3::new(x, y, 0.0)),
-    );
-    let line = up.add_material(&Material::plain([0.25; 3], 0.8));
-    for side in [-1.0f32, 1.0] {
-        let y = side * 6.0;
-        for i in 0..=l.ceil() as i32 {
-            let x = -i as f32;
-            m.cuboid(
-                line,
-                Vec3::new(x - 0.01, y - 0.01, 0.0),
-                Vec3::new(x + 0.01, y + 0.01, 0.12),
-            );
-        }
-    }
-    scene.add(Instance::new(
-        up.upload_mesh(&m),
-        Transform::at(DVec3::ZERO),
-    ));
 }
 
 fn main() -> Result<()> {
@@ -134,14 +120,18 @@ fn main() -> Result<()> {
     for spec in &specs {
         let model = bus::build(spec, Detail::Player);
         let mut scene = Scene::new();
-        scene.environment.unix_time = utc(2025, 6, 21, if args.night { 4.6 } else { 16.5 });
-        studio(&mut scene, &up, spec.length);
+        scene.environment = studio::environment(args.night, args.winter);
+        studio::street(&mut scene, &up, args.night);
         let who = Identity {
             number: args.number.unwrap_or(Identity::first(spec).number),
             garage: args.garage.clone(),
         };
         let mut uploaded = Uploaded::new(&model, &up);
-        if let Some(scheme) = Scheme::of(&spec.id, &who) {
+        let scheme = match &args.livery {
+            Some(id) => Scheme::named(&spec.id, id, &who),
+            None => Scheme::of(&spec.id, &who),
+        };
+        if let Some(scheme) = scheme {
             uploaded = uploaded.dress(&model, &up, scheme, 4096);
         }
         let home = Transform::new(DVec3::ZERO, Quat::IDENTITY);
@@ -172,11 +162,23 @@ fn main() -> Result<()> {
         let pose =
             Animator::new(&model).update(&model, &state, &controls, &Signals::default(), 0.0);
         placed.update(&mut scene, home, &pose);
-        for (name, camera) in views(&model) {
-            if !args.views.is_empty() && !args.views.iter().any(|v| v == name) {
+        let trip = (args.trip[0].as_str(), args.trip[1].as_str());
+        let input = studio::input(spec, trip, &[who.number], args.night);
+        studio::show(&placed, &mut scene, &up, spec.class, &input);
+        let list = match args.camera[..] {
+            [x, y, z, tx, ty, tz, fov] => {
+                vec![("camera", look([x, y, z], [tx, ty, tz], fov as f32))]
+            }
+            _ => views(&model),
+        };
+        for (name, camera) in list {
+            if args.camera.is_empty()
+                && !args.views.is_empty()
+                && !args.views.iter().any(|v| v == name)
+            {
                 continue;
             }
-            scene.views = if name == "driver" {
+            scene.views = if ["driver", "left", "right"].contains(&name) {
                 placed.views(&model, &scene, camera.position)
             } else {
                 Vec::new()
@@ -188,7 +190,9 @@ fn main() -> Result<()> {
                 renderer.render(&mut scene, &camera, 1.0 / 60.0, capture.target(), |_| {});
             }
             let night = if args.night { "-night" } else { "" };
-            let path = args.out.join(format!("{}-{name}{night}.png", spec.id));
+            let path = args
+                .out
+                .join(format!("{}-{name}{night}{}.png", spec.id, args.tag));
             capture.save_png(renderer.gpu(), &path)?;
             println!("{}", path.display());
         }

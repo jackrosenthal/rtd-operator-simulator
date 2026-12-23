@@ -10,7 +10,7 @@ use rtd_render::{Bounds, Image, Lod, MaterialId, MeshData, MeshHandle, Model, Up
 use crate::animate::{Drive, Input, Path};
 use crate::build::Builder;
 use crate::palette::{self, Mat};
-use crate::patch::{Patch, Roof, Shell};
+use crate::patch::{Backward, Patch, Roof, Shell};
 use crate::rail::hull::Hull;
 use crate::skin::{Area, Chart, Sheet};
 
@@ -144,6 +144,8 @@ pub struct Beam {
     pub range: f32,
     /// Half angles in radians.
     pub cone: [f32; 2],
+    /// See `Light::floor`.
+    pub floor: f32,
 }
 
 impl Beam {
@@ -163,6 +165,7 @@ impl Beam {
         };
         rtd_render::Light {
             attached: Some((model, self.node)),
+            floor: self.floor,
             ..l
         }
     }
@@ -175,9 +178,10 @@ impl Beam {
             direction: Some(Vec3::NEG_Z),
             color: kelvin(4600.0),
             intensity: 90.0,
-            // Ends near the floor, since the light casts no shadows.
-            range: 3.3,
+            range: 3.8,
             cone: [1.0, 1.5],
+            // Keeps the light off the pavement.
+            floor: position.z - 0.3,
         }
     }
 
@@ -186,6 +190,7 @@ impl Beam {
         Self {
             direction: Some(Vec3::Z),
             intensity: 14.0,
+            floor: 0.0,
             ..Self::ceiling(node, position)
         }
     }
@@ -217,7 +222,7 @@ impl Section {
             Chart::Right | Chart::Left => f(&shell.side_patch(chart == Chart::Right)),
             Chart::Front => f(&shell.front_patch()),
             Chart::Rear => f(&shell.rear_patch()),
-            Chart::Roof => f(&Roof(shell)),
+            Chart::Roof => f(&Backward(Roof(shell))),
         }
     }
 }
@@ -377,6 +382,10 @@ impl VehicleModel {
             .fold(Bounds::EMPTY, Bounds::union)
     }
 
+    pub(crate) fn radius(&self) -> f32 {
+        self.bounds().radius().max(0.1)
+    }
+
     /// Triangles drawn at `level`.  Parts without that level are not drawn.
     pub fn triangles(&self, level: Level) -> usize {
         self.nodes
@@ -389,10 +398,18 @@ impl VehicleModel {
 
     /// Uploads meshes, sharing `materials` from [`palette::register`].
     pub fn upload(&self, up: &Uploader, materials: &[MaterialId]) -> Model {
-        let radius = self.bounds().radius().max(0.1);
+        let radius = self.radius();
         let mut out = Model::default();
         for n in &self.nodes {
-            let mesh = (!n.meshes.is_empty()).then(|| upload_node(n, radius, up, materials));
+            let mesh = (!n.meshes.is_empty()).then(|| {
+                upload_levels(&n.meshes, radius, up, |_, m| {
+                    let mut mesh = m.clone();
+                    for s in &mut mesh.sections {
+                        s.material = materials[s.material.0 as usize];
+                    }
+                    mesh
+                })
+            });
             out.node(n.name.clone(), n.parent, n.local, mesh);
         }
         out
@@ -409,26 +426,25 @@ impl VehicleModel {
     }
 }
 
-fn upload_node(n: &Node, radius: f32, up: &Uploader, materials: &[MaterialId]) -> MeshHandle {
+/// Uploads one part of a vehicle with a bounding sphere of `radius`, after
+/// `finish` gives each level's mesh materials of the renderer.
+pub(crate) fn upload_levels(
+    meshes: &[(Level, MeshData)],
+    radius: f32,
+    up: &Uploader,
+    finish: impl Fn(Level, &MeshData) -> MeshData,
+) -> MeshHandle {
     // Parts switch detail together with the whole vehicle, although each is
     // measured by a smaller sphere.
-    let all = n
-        .meshes
+    let all = meshes
         .iter()
         .fold(Bounds::EMPTY, |b, (_, m)| b.union(m.bounds()));
     let share = (all.radius() / radius).max(1e-4);
-    let lods: Vec<Lod> = n
-        .meshes
+    let lods: Vec<Lod> = meshes
         .iter()
-        .map(|(level, m)| {
-            let mut mesh = m.clone();
-            for s in &mut mesh.sections {
-                s.material = materials[s.material.0 as usize];
-            }
-            Lod {
-                mesh,
-                screen_size: level.screen_size() * share,
-            }
+        .map(|(level, m)| Lod {
+            mesh: finish(*level, m),
+            screen_size: level.screen_size() * share,
         })
         .collect();
     up.upload_lods(&lods)

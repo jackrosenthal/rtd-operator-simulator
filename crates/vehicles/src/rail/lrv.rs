@@ -956,6 +956,12 @@ fn fold_leaf(
     }
 }
 
+/// Paint in place of `mat`, except up close, so that a door leaf takes one
+/// draw besides the glass.
+fn paint(b: &Builder, mat: Mat) -> Mat {
+    if b.detail > 0.6 { mat } else { Mat::Paint }
+}
+
 /// Panel of a folding leaf, in x from its hinge toward `along`, facing -y.
 /// The fold is at the far edge of the `first` panel, and at the near edge of
 /// the other.
@@ -994,20 +1000,20 @@ fn fold_panel(
     if b.detail < 0.35 {
         b.set(Mat::Paint, 0xffffff);
         b.sheet(&f, &outer(1.0), 0.020, rim(0.0, 0.0));
-        b.set(Mat::Satin, 0x181b1e);
+        b.set(paint(b, Mat::Satin), 0x181b1e);
         b.sheet(&f, &glass(1.0), 0.024, rim(0.0, 0.0));
         return;
     }
     b.set(Mat::Paint, 0xffffff);
     b.sheet(&f, &outer(1.0).minus(&glass(1.0)), 0.020, rim(0.0, 0.020));
-    b.set(Mat::Satin, 0xe9e9e4);
+    b.set(paint(b, Mat::Satin), 0xe9e9e4);
     b.sheet(
         &back,
         &outer(-1.0).minus(&glass(-1.0)),
         0.016,
         rim(0.0, 0.016),
     );
-    b.set(Mat::Rubber, RUBBER);
+    b.set(paint(b, Mat::Rubber), RUBBER);
     if b.detail > 0.35 {
         for (p, k, lift) in [(&f as &dyn Patch, 1.0, 0.020), (&back, -1.0, 0.016)] {
             b.sheet(
@@ -1053,21 +1059,21 @@ fn plug_leaf(b: &mut Builder, width: f32, height: f32, along: f32, at: (Chart, V
     if b.detail < 0.35 {
         b.set(Mat::Paint, 0xffffff);
         b.sheet(&f, &outer(1.0), 0.022, rim(0.0, 0.0));
-        b.set(Mat::Satin, 0x181b1e);
+        b.set(paint(b, Mat::Satin), 0x181b1e);
         b.sheet(&f, &glass(1.0), 0.026, rim(0.0, 0.0));
         return;
     }
     let bevel = if b.detail > 0.6 { 0.003 } else { 0.0 };
     b.set(Mat::Paint, 0xffffff);
     b.sheet(&f, &outer(1.0).minus(&glass(1.0)), 0.022, rim(bevel, 0.022));
-    b.set(Mat::Satin, 0xe9e9e4);
+    b.set(paint(b, Mat::Satin), 0xe9e9e4);
     b.sheet(
         &back,
         &outer(-1.0).minus(&glass(-1.0)),
         0.018,
         rim(bevel, 0.018),
     );
-    b.set(Mat::Rubber, RUBBER);
+    b.set(paint(b, Mat::Rubber), RUBBER);
     if b.detail > 0.35 {
         for (p, k, lift) in [(&f as &dyn Patch, 1.0, 0.022), (&back, -1.0, 0.018)] {
             let hole: Vec<Vec2> = glass(k).shapes[0][0].iter().rev().copied().collect();

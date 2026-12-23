@@ -357,14 +357,14 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     }
     drip_rail(b, shell, RAIL, [0.36, l - 0.37], 0.02);
     // Side grilles.
-    let mesh = (Mat::Satin, 0xb9bab6);
+    let mesh = (Mat::Paint, 0xffffff);
     let left = shell.side_patch(false);
     let cuts = &p.skin.left.cuts;
-    grille(b, &left, &cuts[0], 0.022, mesh);
-    grille(b, &left, &cuts[1], 0.022, mesh);
+    grille(b, &left, &cuts[0], mesh);
+    grille(b, &left, &cuts[1], mesh);
     let cuts = &p.skin.right.cuts;
-    grille(b, &right, &cuts[0], 0.022, (Mat::Satin, 0x3a3b3d));
-    grille(b, &right, &cuts[1], 0.022, mesh);
+    grille(b, &right, &cuts[0], (Mat::Satin, 0x3a3b3d));
+    grille(b, &right, &cuts[1], mesh);
     if b.detail > 0.35 {
         // Fuel, coolant, and service doors with latches.
         for (p, s, z, w, h) in [
@@ -494,9 +494,9 @@ fn bumpers(b: &mut Builder, shell: &Shell) {
 
 fn rear(b: &mut Builder, shell: &Shell) {
     let p = shell.rear_patch();
-    let mesh = (Mat::Satin, 0xc4c5c1);
+    let mesh = (Mat::Paint, 0xffffff);
     for r in rear_openings() {
-        grille(b, &p, &r, 0.026, mesh);
+        grille(b, &p, &r, mesh);
     }
     // White pods that hold the tail lamps.
     b.set(Mat::Paint, 0xffffff);
@@ -572,7 +572,6 @@ fn roof(b: &mut Builder, shell: &Shell, spec: &VehicleSpec, short: bool) {
         b,
         &f,
         &Region::rect(v2(-0.48, -0.86), v2(0.48, 0.86)),
-        0.045,
         (Mat::Satin, 0xa9aaa6),
     );
     // Exhaust stack on the street side, turned up and outward.
@@ -830,7 +829,7 @@ fn tail(side: f32, slot: u32) -> Vec2 {
 fn signs(m: &mut VehicleModel, p: &Plan, detail: Detail) {
     let shell = &p.skin.shell;
     let front = shell.front_patch();
-    let size = v2(1.80, 0.20);
+    let size = v2(1.72, 0.19);
     let c = front.above(v2(0.0, (SIGN[0].y + SIGN[1].y) * 0.5), -0.06);
     let n = front.normal(v2(0.0, 2.63));
     screen(m, detail, "sign.front", c, n, size, [160, 16], true);

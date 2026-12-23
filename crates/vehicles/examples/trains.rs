@@ -6,17 +6,14 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Parser;
 use glam::{DVec3, Quat, Vec3};
-use rtd_cabui::light_rail::{
-    AnnouncementPanel, ConsoleButton, ConsoleButtons, ConsoleDisplay, TrainCodePanel,
-};
-use rtd_cabui::rail::{CabSignal, Car, ControlDisplay, RailInput, TrainDisplay};
-use rtd_cabui::signs::{Sign, SignKind};
-use rtd_cabui::{Device, DeviceInput, SignInput};
 use rtd_core::vehicle::{Controls, VehicleClass, VehicleSpec, VehicleState};
 use rtd_render::*;
 use rtd_vehicles::bus::Detail;
 use rtd_vehicles::rail;
 use rtd_vehicles::{Animator, Identity, Level, Placed, Scheme, Signals, Uploaded, VehicleModel};
+
+mod studio;
+use studio::look;
 
 #[derive(Parser)]
 struct Args {
@@ -33,8 +30,14 @@ struct Args {
     /// After dark, with the lamps on.
     #[arg(long)]
     night: bool,
+    /// A thaw after salting.
+    #[arg(long)]
+    winter: bool,
     #[arg(long)]
     open: bool,
+    /// Added to the names of the images.
+    #[arg(long, default_value = "")]
+    tag: String,
     /// Angle of the joint, in degrees, and of the leading truck.
     #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
     bend: f32,
@@ -54,13 +57,6 @@ struct Args {
     width: u32,
     #[arg(long, default_value_t = 540)]
     height: u32,
-}
-
-fn look(p: [f64; 3], t: [f64; 3], fov: f32) -> Camera {
-    Camera {
-        fov_y: fov.to_radians(),
-        ..Camera::look_at(p.into(), t.into())
-    }
 }
 
 fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
@@ -156,85 +152,6 @@ fn studio(scene: &mut Scene, up: &Uploader, l: f32) {
     ));
 }
 
-/// Fills the car's displays with `rtd-cabui`'s images.
-fn show(
-    placed: &Placed,
-    scene: &mut Scene,
-    up: &Uploader,
-    spec: &VehicleSpec,
-    cars: &[u32],
-    night: bool,
-) {
-    let commuter = spec.class == VehicleClass::CommuterRail;
-    let (line, headsign, run) = if commuter {
-        ("A", "Denver Airport", "104")
-    } else {
-        ("E", "Union Station", "17")
-    };
-    let car = |n: &u32| Car {
-        number: n.to_string(),
-        doors_left: false,
-        doors_right: false,
-        fault: false,
-    };
-    let input = DeviceInput {
-        ignition: true,
-        ambient_light: if night { 0.0 } else { 1.0 },
-        vehicle: cars[0].to_string(),
-        speed: 0.0,
-        sign: SignInput {
-            trip: Some((line.into(), headsign.into())),
-            run: Some(run.into()),
-            ..Default::default()
-        },
-        rail: Some(RailInput {
-            line: line.into(),
-            train: run.into(),
-            cars: cars.iter().map(car).collect(),
-            lamps: vec![
-                ConsoleButton::TrainStop,
-                ConsoleButton::PantographUp,
-                ConsoleButton::PassengerLightsOn,
-            ],
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    for (name, &image) in &placed.displays {
-        let sign = |kind| -> Box<dyn Device> { Box::new(Sign::new(kind)) };
-        let mut device: Box<dyn Device> = match name.as_str() {
-            "console.buttons" => Box::new(ConsoleButtons::default()),
-            "console.display" => Box::new(ConsoleDisplay::booted()),
-            "train_code" => Box::new(TrainCodePanel::new(74, 20)),
-            "announcement" => Box::new(AnnouncementPanel::default()),
-            "cab_signal" => Box::new(CabSignal::default()),
-            "train_display" => Box::new(TrainDisplay::default()),
-            "control_display" => Box::new(ControlDisplay::default()),
-            "sign.inside" | "sign.inside.b" => sign(SignKind::TrainInterior),
-            n if n.contains("dash") || n.contains("run") => sign(SignKind::Dash),
-            n if n.contains("front") && commuter => sign(SignKind::CommuterFront),
-            n if n.contains("front") => sign(SignKind::TrainFront),
-            _ if commuter => sign(SignKind::CommuterSide),
-            _ => sign(SignKind::TrainSide),
-        };
-        for _ in 0..3 {
-            device.update(&input, 0.5);
-        }
-        placed.set_luminance(scene, name, device.luminance());
-        let mut out = device.image();
-        device.draw(&mut out);
-        let size = (out.width(), out.height());
-        up.update_image(
-            image,
-            Image {
-                width: size.0,
-                height: size.1,
-                rgba: out.data().to_vec(),
-            },
-        );
-    }
-}
-
 fn main() -> Result<()> {
     let args = Args::parse();
     let spec: VehicleSpec = rtd_core::assets::load(&format!("vehicles/{}.toml", args.vehicle))
@@ -279,7 +196,7 @@ fn main() -> Result<()> {
     let capture = Capture::new(renderer.gpu(), args.width, args.height);
     let model = rail::build(&spec, args.number, Detail::Player);
     let mut scene = Scene::new();
-    scene.environment.unix_time = utc(2025, 6, 21, if args.night { 4.6 } else { 16.5 });
+    scene.environment = studio::environment(args.night, args.winter);
     studio(&mut scene, &up, spec.length);
     let who = Identity {
         number: args.number,
@@ -320,7 +237,13 @@ fn main() -> Result<()> {
         let pose = Animator::new(&model).update(&model, &state, &controls, &signals, 0.0);
         placed.update(&mut scene, home, &pose);
         let numbers: Vec<u32> = (0..args.cars as u32).map(|k| args.number + k).collect();
-        show(&placed, &mut scene, &up, &spec, &numbers, args.night);
+        let trip = if spec.class == VehicleClass::CommuterRail {
+            ("A", "Denver Airport")
+        } else {
+            ("E", "Union Station")
+        };
+        let input = studio::input(&spec, trip, &numbers, args.night);
+        studio::show(&placed, &mut scene, &up, spec.class, &input);
         lead.get_or_insert(placed);
     }
     let lead = lead.context("no cars")?;
@@ -347,7 +270,9 @@ fn main() -> Result<()> {
             renderer.render(&mut scene, &camera, 1.0 / 60.0, capture.target(), |_| {});
         }
         let night = if args.night { "-night" } else { "" };
-        let path = args.out.join(format!("{}-{name}{night}.png", spec.id));
+        let path = args
+            .out
+            .join(format!("{}-{name}{night}{}.png", spec.id, args.tag));
         capture.save_png(renderer.gpu(), &path)?;
         println!("{}", path.display());
     }

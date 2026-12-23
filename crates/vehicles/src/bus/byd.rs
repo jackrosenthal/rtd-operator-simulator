@@ -329,20 +329,8 @@ fn outside(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
         }
     }
     let gray = (Mat::Satin, 0x2a2c2f);
-    grille(
-        b,
-        &left,
-        &p.skin.left.cuts[0],
-        0.040,
-        (Mat::Paint, 0xffffff),
-    );
-    grille(
-        b,
-        &right,
-        &p.skin.right.cuts[0],
-        0.040,
-        (Mat::Paint, 0xffffff),
-    );
+    grille(b, &left, &p.skin.left.cuts[0], (Mat::Paint, 0xffffff));
+    grille(b, &right, &p.skin.right.cuts[0], (Mat::Paint, 0xffffff));
     bumpers(b, shell);
     drip_rail(b, shell, RAIL, [0.90, l - 0.55], 0.012);
     let wells = [spec.axles[0].offset, spec.axles[1].offset].map(|s| (s, 0.57));

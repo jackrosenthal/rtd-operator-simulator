@@ -10,6 +10,7 @@ pub mod build;
 pub mod bus;
 pub mod cab;
 pub mod canvas;
+mod grime;
 pub mod interior;
 pub mod livery;
 pub mod model;
@@ -20,6 +21,7 @@ pub mod placed;
 pub mod rail;
 pub mod region;
 pub mod skin;
+pub mod tiles;
 
 pub use animate::{
     Animator, Drive, Input, Key, Path, Pose, Signals, control_position, operate, pick,

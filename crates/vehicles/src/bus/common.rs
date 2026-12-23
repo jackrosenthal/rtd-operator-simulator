@@ -121,6 +121,7 @@ pub fn headlight(
         intensity,
         range: 90.0,
         cone: [0.10, 0.42],
+        floor: 0.0,
     }
 }
 

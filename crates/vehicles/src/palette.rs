@@ -2,7 +2,7 @@
 //! tint, so a whole vehicle needs only a few.
 
 use glam::Vec2;
-use rtd_render::{GlassRain, Image, Material, Shading, Uploader, srgb};
+use rtd_render::{GlassRain, Image, Mapping, Material, Shading, Uploader, srgb};
 
 use crate::canvas::{Atlas, image_of};
 
@@ -53,13 +53,16 @@ pub enum Mat {
     Gloss,
     /// Replaced per instance by a display, mirror, or paint.
     Slot,
+    /// Decal of the holes in a wire mesh, with UVs in meters.
+    Holes,
 }
 
-pub const COUNT: usize = Mat::Slot as usize + 1;
+pub const COUNT: usize = Mat::Holes as usize + 1;
 
 /// Sides of the repeating textures, in meters.
 const FABRIC: f32 = 0.52;
 const FLOOR: f32 = 0.6;
+const MESH: f32 = 0.176;
 
 pub const IMAGE_FABRIC: usize = 0;
 pub const IMAGE_FLOOR: usize = 1;
@@ -80,6 +83,8 @@ pub struct Entry {
 fn plain(rough: f32, metal: f32) -> Material {
     Material {
         metallic: metal,
+        // Stains move with the vehicle.
+        mapping: Mapping::Object,
         ..Material::plain([1.0; 3], rough)
     }
 }
@@ -104,7 +109,7 @@ fn lamp(color: [f32; 3]) -> Material {
 pub fn coat() -> Material {
     Material {
         shading: Shading::CarPaint { flake: 0.0 },
-        grime: 0.18,
+        grime: 0.05,
         ..plain(0.42, 0.0)
     }
 }
@@ -138,6 +143,7 @@ pub fn entries() -> Vec<Entry> {
         LampCeiling,
         Gloss,
         Slot,
+        Holes,
     ];
     all.iter()
         .enumerate()
@@ -185,17 +191,24 @@ pub fn entries() -> Vec<Entry> {
                 Fabric => {
                     e.color_map = Some(IMAGE_FABRIC);
                     inside(Material {
+                        grime: 0.12,
                         shading: Shading::Cloth { sheen: 0.35 },
                         ..plain(0.95, 0.0)
                     })
                 }
                 Floor => {
                     e.color_map = Some(IMAGE_FLOOR);
-                    inside(plain(0.62, 0.0))
+                    inside(Material {
+                        grime: 0.35,
+                        ..plain(0.62, 0.0)
+                    })
                 }
                 Panel => {
                     e.color_map = Some(IMAGE_PANEL);
-                    inside(plain(0.5, 0.15))
+                    inside(Material {
+                        grime: 0.12,
+                        ..plain(0.5, 0.15)
+                    })
                 }
                 Dash => {
                     e.color_map = Some(IMAGE_DASH);
@@ -217,6 +230,10 @@ pub fn entries() -> Vec<Entry> {
                 LampBlue => lamp([60.0, 260.0, 3000.0]),
                 LampCeiling => inside(lamp([2100.0, 2050.0, 1900.0])),
                 Slot => plain(0.2, 0.0),
+                Holes => Material {
+                    shading: Shading::Decal { wear: 0.0 },
+                    ..plain(0.9, 0.0)
+                },
             };
             e
         })
@@ -226,11 +243,16 @@ pub fn entries() -> Vec<Entry> {
 /// Registers the palette; the result is indexed by [`Mat`].
 pub fn register(up: &Uploader, images: &[Image]) -> Vec<rtd_render::MaterialId> {
     let maps: Vec<_> = images.iter().map(|i| up.create_image(i.clone())).collect();
+    let holes = up.create_image(holes());
     entries()
         .into_iter()
-        .map(|e| {
+        .enumerate()
+        .map(|(k, e)| {
             let mut m = e.material;
             m.color_map = e.color_map.map(|i| maps[i]);
+            if k == Mat::Holes as usize {
+                m.color_map = Some(holes);
+            }
             m.emissive_map = e.emissive_map.map(|i| maps[i]);
             up.add_material(&m)
         })
@@ -243,6 +265,7 @@ pub fn texture_scale(mat: Mat) -> f32 {
         Mat::Fabric => 1.0 / FABRIC,
         Mat::Floor => 1.0 / FLOOR,
         Mat::Panel => 1.0 / 0.5,
+        Mat::Holes => 1.0 / MESH,
         _ => 1.0,
     }
 }
@@ -436,6 +459,26 @@ fn scale_px(img: &mut Image, x: usize, y: usize, k: f32) {
     let i = (y * img.width as usize + x) * 4;
     for c in &mut img.rgba[i..i + 3] {
         *c = (*c as f32 * k).clamp(0.0, 255.0) as u8;
+    }
+}
+
+/// Eight by eight rounded holes.
+fn holes() -> Image {
+    const N: i32 = 256;
+    const HOLE: i32 = 32;
+    let at = |v: i32| (v % HOLE * 2 + 1 - HOLE).abs() as f32 * 0.5;
+    let rgba = (0..N * N)
+        .flat_map(|i| {
+            let p = glam::Vec2::new(at(i % N), at(i / N)) - 8.0;
+            let d = p.max(glam::Vec2::ZERO).length() - 4.0;
+            // Alpha averages to the holes' share of the area with distance.
+            [8, 8, 8, ((0.5 - d).clamp(0.0, 1.0) * 255.0) as u8]
+        })
+        .collect();
+    Image {
+        width: N as u32,
+        height: N as u32,
+        rgba,
     }
 }
 

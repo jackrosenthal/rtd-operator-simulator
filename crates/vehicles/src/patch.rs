@@ -66,6 +66,40 @@ impl<P: Patch> Patch for Charted<P> {
     }
 }
 
+/// Roof patch with x running back from the front, like the layout's.
+pub struct Backward<P>(pub P);
+
+impl<P: Patch> Backward<P> {
+    fn turn(p: Vec2) -> Vec2 {
+        Vec2::new(-p.x, p.y)
+    }
+}
+
+impl<P: Patch> Patch for Backward<P> {
+    fn at(&self, p: Vec2) -> Vec3 {
+        self.0.at(Self::turn(p))
+    }
+
+    fn normal(&self, p: Vec2) -> Vec3 {
+        self.0.normal(Self::turn(p))
+    }
+
+    fn knots(&self, min: Vec2, max: Vec2) -> [Vec<f32>; 2] {
+        let (a, b) = (Vec2::new(-max.x, min.y), Vec2::new(-min.x, max.y));
+        let [mut x, y] = self.0.knots(a, b);
+        x.iter_mut().for_each(|x| *x = -*x);
+        [x, y]
+    }
+
+    fn right_handed(&self) -> bool {
+        !self.0.right_handed()
+    }
+
+    fn chart(&self, p: Vec2) -> Option<(Chart, Vec2)> {
+        self.0.chart(Self::turn(p))
+    }
+}
+
 /// Flat patch: x and y run along the frame's x and y axes, and the normal is
 /// the z axis.
 #[derive(Clone, Copy, Debug)]

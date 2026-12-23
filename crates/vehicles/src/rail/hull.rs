@@ -11,7 +11,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use glam::{Vec2, Vec3};
 
 use crate::parts::{v2, v3};
-use crate::patch::{Curve, Patch};
+use crate::patch::{Backward, Curve, Patch};
 use crate::skin::{Chart, Sheet};
 
 #[derive(Clone, Debug)]
@@ -189,7 +189,7 @@ impl Hull {
         let p: &dyn Patch = match home {
             Chart::Right | Chart::Left => &wall,
             Chart::Front | Chart::Rear => &mask,
-            Chart::Roof => return f(&Top(self)),
+            Chart::Roof => return f(&Backward(Top(self))),
         };
         if self.turned.is_some() {
             let shift = self.livery(chart, Vec2::ZERO).1.x;

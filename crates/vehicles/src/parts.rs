@@ -551,37 +551,12 @@ pub fn round_lamp(
     );
 }
 
-/// Rectangular grid of thin bars in front of a dark cavity.
-pub fn grille(b: &mut Builder, patch: &dyn Patch, region: &Region, pitch: f32, bar: (Mat, u32)) {
-    b.set(Mat::Matte, 0x0a0a0a);
-    b.sheet(patch, region, -0.012, rim(0.0, 0.0));
-    let (min, max) = region.bounds();
-    if b.detail < 0.35 {
-        b.set(bar.0, bar.1);
-        b.sheet(patch, region, 0.0, rim(0.0, 0.0));
-        return;
-    }
+/// Wire mesh in front of a dark cavity.
+pub fn grille(b: &mut Builder, patch: &dyn Patch, region: &Region, bar: (Mat, u32)) {
     b.set(bar.0, bar.1);
-    let pitch = if b.detail > 0.6 { pitch } else { pitch * 2.0 };
-    let w = pitch * 0.17;
-    let mut bars = Region::default();
-    let mut x = min.x + pitch * 0.5;
-    while x < max.x {
-        bars.shapes
-            .extend(Region::rect(v2(x - w, min.y), v2(x + w, max.y)).shapes);
-        x += pitch;
-    }
-    let bars = region.intersect(&bars);
-    b.sheet(patch, &bars, 0.0, rim(0.0, 0.0));
-    let mut bars = Region::default();
-    let mut y = min.y + pitch * 0.5;
-    while y < max.y {
-        bars.shapes
-            .extend(Region::rect(v2(min.x, y - w), v2(max.x, y + w)).shapes);
-        y += pitch;
-    }
-    let bars = region.intersect(&bars);
-    b.sheet(patch, &bars, 0.001, rim(0.0, 0.0));
+    b.sheet(patch, region, 0.0, rim(0.0, 0.004));
+    b.set(Mat::Holes, 0xffffff);
+    b.sheet(patch, region, 0.0016, rim(0.0, 0.0));
 }
 
 /// One pantograph wiper: pivot at the origin, the blade up along +z when the

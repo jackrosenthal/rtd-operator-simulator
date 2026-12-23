@@ -315,6 +315,11 @@ impl Skin {
                 add(chart, self.end_region(front), false);
             }
         }
+        let mut roof = Region::polygon(self.shell.roof_outline(16));
+        for c in &self.roof_cuts {
+            roof = roof.minus(c);
+        }
+        add(Chart::Roof, roof.map(|p| v2(-p.x, p.y)), false);
     }
 
     /// Builds the painted panels.

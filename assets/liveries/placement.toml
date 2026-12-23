@@ -133,6 +133,18 @@ id = "gillig-ends"
 vehicles = ["gillig-lf40-6000", "gillig-lf40-6300", "gillig-lf40-6500", "gillig-lf29-3000"]
 
 [[group.graphic]]
+view = "roof"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [4.9, 0.0]
+height = 0.6
+layer = 30
+uncertainty = 0.3
+confidence = "confirmed"
+evidence = "6137, 2016, from above"
+
+[[group.graphic]]
 view = "front"
 file = "decals/notice-bicycle.svg"
 anchor = [-1.07, 0.99]
@@ -5110,6 +5122,18 @@ default = true
 base = "#CBC9C5"
 bare = true
 evidence = "4003, 4009, 4016, 4024, 4046, and 4054.  The base is bare stainless steel"
+
+[[livery.graphic]]
+view = "roof"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [5.2, 0.0]
+height = 0.58
+layer = 30
+uncertainty = 0.3
+confidence = "confirmed"
+evidence = "4028, 2016, from above"
 
 [[livery.paint]]
 view = "street"

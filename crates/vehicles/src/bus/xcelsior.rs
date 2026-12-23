@@ -670,13 +670,7 @@ fn fairing(b: &mut Builder, shell: &Shell, s: [f32; 2], size: [f32; 2]) {
     let (a, c) = (s[0] + (s[1] - s[0]) * 0.42, s[1] - 0.45);
     let half = size[0] * 0.55;
     let grate = Region::rounded(v2(-c, -half), v2(-a, half), 0.05, 3);
-    grille(
-        b,
-        &Lifted(&cover, 0.05),
-        &grate,
-        0.05,
-        (Mat::Satin, 0x8d8f90),
-    );
+    grille(b, &Lifted(&cover, 0.05), &grate, (Mat::Satin, 0x8d8f90));
     b.set(Mat::Matte, 0x55585a);
     for x in [-a + 0.12, -c - 0.12] {
         let line = Region::rect(v2(x - 0.004, -size[0] * 0.9), v2(x + 0.004, size[0] * 0.9));

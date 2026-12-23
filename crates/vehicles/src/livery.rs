@@ -21,10 +21,11 @@ use tiny_skia::{
 };
 
 use crate::build::{Builder, rim};
-use crate::model::VehicleModel;
+use crate::model::{Body, VehicleModel};
 use crate::palette::{Mat, Noise};
 use crate::region::Region;
 use crate::skin::{Chart, Sheet};
+use crate::tiles::{Drawing, Tiles};
 
 #[derive(RustEmbed)]
 #[folder = "../../assets/liveries"]
@@ -96,6 +97,12 @@ struct Entry {
     paint: Vec<Graphic>,
     #[serde(default)]
     graphic: Vec<Graphic>,
+}
+
+impl Entry {
+    fn wears(&self, vehicle: &str) -> bool {
+        self.vehicles.iter().any(|v| v == vehicle)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -289,14 +296,33 @@ impl Scheme {
     /// Livery that `who` wears, or `None` when no livery lists the vehicle.
     /// Vehicles with equal schemes can share an image.
     pub fn of(vehicle: &str, who: &Identity) -> Option<Self> {
-        let book = &BOOK.placement;
-        let fits = |e: &&Entry| !e.retired && e.vehicles.iter().any(|v| v == vehicle);
-        let entry = book
-            .livery
+        let fits = |e: &&Entry| !e.retired && e.wears(vehicle);
+        let all = &BOOK.placement.livery;
+        let entry = all
             .iter()
             .filter(fits)
             .find(|e| listed(&e.fleet, who.number))
-            .or_else(|| book.livery.iter().filter(fits).find(|e| e.default))?;
+            .or_else(|| all.iter().filter(fits).find(|e| e.default))?;
+        Self::from_entry(entry, who)
+    }
+
+    /// Ids of the historical liveries that a vehicle type can wear, for
+    /// [`Scheme::named`].
+    pub fn retired(vehicle: &str) -> Vec<&'static str> {
+        let all = BOOK.placement.livery.iter();
+        all.filter(|e| e.retired && e.wears(vehicle))
+            .map(|e| e.id.as_str())
+            .collect()
+    }
+
+    /// The livery with an id, whatever the fleet number.
+    pub fn named(vehicle: &str, id: &str, who: &Identity) -> Option<Self> {
+        let mut all = BOOK.placement.livery.iter();
+        Self::from_entry(all.find(|e| e.id == id && e.wears(vehicle))?, who)
+    }
+
+    fn from_entry(entry: &Entry, who: &Identity) -> Option<Self> {
+        let book = &BOOK.placement;
         let groups = entry
             .groups
             .iter()
@@ -341,11 +367,48 @@ impl Scheme {
         let sheet = model.sheet?;
         let scale = width as f32 / sheet.size().x;
         let height = (sheet.size().y * scale).ceil() as u32;
+        let mut image = self.draw(model, sheet, Vec2::ZERO, [width, height], scale)?;
+        // The corner that plain painted parts sample.
+        let [_, r, g, b] = self.base.to_be_bytes();
+        let n = (Sheet::STRIP * 0.9 * scale) as u32;
+        for y in height - n.min(height)..height {
+            let i = (y * width * 4) as usize;
+            for p in image.rgba[i..i + 16 * n as usize].as_chunks_mut::<4>().0 {
+                p.copy_from_slice(&[r, g, b, 255]);
+            }
+        }
+        Some(image)
+    }
+
+    /// Sharp copies of the parts of [`Scheme::image`] with fine art.
+    pub fn tiles(&self, model: &VehicleModel, pages: usize) -> Option<Tiles> {
+        let sheet = model.sheet?;
+        Some(Tiles::new(sheet, pages, |from, size, density| {
+            let n = (size * density).round();
+            let image = self
+                .draw(model, sheet, from, [n.x as u32, n.y as u32], density)
+                .expect("nonzero size");
+            Drawing {
+                width: image.width,
+                rgba: image.rgba,
+            }
+        }))
+    }
+
+    /// Paints a rectangle of the sheet, from the corner `from` in meters.
+    fn draw(
+        &self,
+        model: &VehicleModel,
+        sheet: Sheet,
+        from: Vec2,
+        [width, height]: [u32; 2],
+        scale: f32,
+    ) -> Option<Image> {
         let mut body = Pixmap::new(width, height)?;
         body.fill(color(self.base));
         let mut c = Canvas {
             sheet,
-            base: self.base,
+            from,
             scale,
             body,
             film: Pixmap::new(width, height)?,
@@ -481,7 +544,10 @@ impl Scheme {
                 }
                 let mut b = Builder::new(0.5);
                 b.set(Mat::Slot, 0xffffff);
-                shell.on(a.chart, |p| b.sheet(p, &region, 0.004, rim(0.0, 0.0)));
+                // A train's roof number lies across the ribs.
+                let ribbed = a.chart == Chart::Roof && matches!(shell.body, Body::Rail(_));
+                let lift = if ribbed { 0.019 } else { 0.004 };
+                shell.on(a.chart, |p| b.sheet(p, &region, lift, rim(0.0, 0.0)));
                 let back = place.inverse();
                 for uv in &mut b.mesh.uvs {
                     let q = back.transform_point2(a.chart.view(*uv + shift));
@@ -643,7 +709,8 @@ impl Graphic {
 
 struct Canvas {
     sheet: Sheet,
-    base: u32,
+    /// Top left, in meters of the sheet.
+    from: Vec2,
     /// Pixels per meter.
     scale: f32,
     body: Pixmap,
@@ -674,8 +741,13 @@ impl Canvas {
     fn on(&mut self, g: &Graphic, chart: Chart, wrap: Affine2) {
         let home = g.view.chart().expect("filtered when loaded");
         let k = self.scale;
-        let ([lo, hi], _) = self.sheet.face(chart);
-        let zero = self.sheet.place(chart, Vec2::ZERO);
+        let (face, _) = self.sheet.face(chart);
+        let zero = self.sheet.place(chart, Vec2::ZERO) - self.from;
+        let all = Vec2::new(self.body.width() as f32, self.body.height() as f32) / k;
+        let [lo, hi] = face.map(|p| (p - self.from).clamp(Vec2::ZERO, all));
+        if hi.cmple(lo).any() {
+            return;
+        }
         // Viewer coordinates to pixels.
         let pixels =
             Affine2::from_mat2_translation(Mat2::from_diagonal(Vec2::new(k, -k)), zero * k) * wrap;
@@ -765,14 +837,15 @@ impl Canvas {
             for c in a.region.contours() {
                 let pts = c
                     .iter()
-                    .map(|&q| self.sheet.place(a.chart, a.chart.view(q + shift)) * self.scale);
+                    .map(|&q| self.sheet.place(a.chart, a.chart.view(q + shift)) - self.from)
+                    .map(|q| q * self.scale);
                 let Some(path) = outline(pts) else { continue };
                 glass.stroke_path(&path, &white, &stroke, still, None);
                 glass.fill_path(&path, &white, FillRule::Winding, still, None);
             }
         }
         // Tinted glass shows through the holes in the film.
-        let through = |c: u8| (u32::from(c) * 7 / 10 + 7) as u8;
+        let through = |c: u8| (u32::from(c) * 8 / 10 + 5) as u8;
         let mut rgba = Vec::with_capacity((w * h * 4) as usize);
         for ((p, f), e) in self
             .body
@@ -790,15 +863,6 @@ impl Canvas {
                 let c = f.demultiply();
                 let c = [c.red(), c.green(), c.blue()].map(through);
                 rgba.extend([c[0], c[1], c[2], f.alpha()]);
-            }
-        }
-        // The corner that plain painted parts sample.
-        let [_, r, g, b] = self.base.to_be_bytes();
-        let n = (Sheet::STRIP * 0.9 * self.scale) as u32;
-        for y in h - n.min(h)..h {
-            let i = (y * w * 4) as usize;
-            for p in rgba[i..i + 16 * n as usize].as_chunks_mut::<4>().0 {
-                p.copy_from_slice(&[r, g, b, 255]);
             }
         }
         Image {
@@ -843,13 +907,6 @@ mod tests {
         let at = |chart: Chart, view: Vec2| {
             let mut out = glam::Vec3::ZERO;
             section.on(chart, |p| out = p.at(chart.view(view)));
-            if chart == Chart::Roof {
-                // The roof patch runs along x, against layout s.
-                section.on(chart, |p| {
-                    let q = chart.view(view);
-                    out = p.at(Vec2::new(-q.x, q.y));
-                });
-            }
             out
         };
         for (from, layout) in [
