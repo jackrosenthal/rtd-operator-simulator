@@ -1,0 +1,148 @@
+# Playing RTD Operator Simulator
+
+## Prerequisites
+
+- A 64-bit Linux computer with a Wayland or an X11 desktop
+- A graphics card or integrated graphics with a Vulkan driver, and up-to-date
+  system packages
+- 16 GB of memory
+
+| System | AMD | Intel | NVIDIA |
+| --- | --- | --- | --- |
+| Arch | `vulkan-radeon` | `vulkan-intel` | `nvidia-utils` |
+| Debian, Ubuntu | `mesa-vulkan-drivers` | `mesa-vulkan-drivers` | NVIDIA's driver, e.g., `nvidia-driver` |
+| Fedora | `mesa-vulkan-drivers` | `mesa-vulkan-drivers` | `akmod-nvidia` |
+
+Sound and controllers need `alsa-lib`, `dbus`, and `systemd-libs`, which nearly
+every desktop has.  With PipeWire or PulseAudio, add `pipewire-alsa` or
+`pulseaudio-alsa` when the game is silent.
+
+## Starting
+
+```sh
+./rtd-sim
+```
+
+"Learn to drive" explains a first trip step by step.  "Suggested drives" are
+good second trips, and "Choose work" offers every block of any day in the
+schedule.
+
+The first start prepares textures, which takes up to a minute.
+`./add-to-menu.sh` adds the game to the desktop's list of applications.
+
+## Graphics
+
+The first start chooses the quality: Low for integrated graphics, and High for
+a dedicated card.  With more than one graphics card, the game uses the fastest.
+Settings > Graphics changes the quality, the card, the resolution scale, the
+frame rate limit, and full screen.
+
+F9 shows the frame rate and what each frame costs.
+
+### Benchmark
+
+```sh
+./rtd-sim --benchmark
+```
+
+The computer drives on Colfax, downtown, and in Boulder Canyon at each quality,
+which takes about ten minutes.  Keep the window in front, and a laptop plugged
+in.  The report names the graphics card and the resolution, and recommends a
+quality.  The report includes no names of people or computers.
+
+## Controls
+
+Every control can change under Settings > Controls.
+
+### Keyboard
+
+No control needs a number pad, a mouse wheel, or a middle button.
+
+| Control | Key |
+| --- | --- |
+| Steer | A, D: tap for a small correction |
+| Accelerator, or more power | W: hold for a smooth start, tap twice for full power |
+| Brake, or less power | S: hold to stop smoothly, tap twice to stop hard |
+| Coast (trains) | X |
+| Reverse, Neutral, Drive | 1, 2, 3 |
+| Parking brake | Space |
+| Emergency brake | Backspace |
+| Start or stop the engine | V |
+| Front door, or all doors of a train | F |
+| Rear door | G |
+| Kneeler, ramp | K, J |
+| Tire chains | 4 |
+| Turn signals, hazard lights | Q, E, Z |
+| Horn, bell | H, N |
+| Wipers | P |
+| Headlights, high beams, interior lights | L, B, I |
+| Mirrors: left, right, interior | Comma, period, slash |
+| Look around | Arrow keys, or hold the right mouse button |
+| Look ahead | 0 |
+| Zoom in, zoom out | =, -, or the mouse wheel |
+| Steer with the mouse | M |
+| Cameras | C, or F1 to F5 |
+| Free camera up, down | ], [ |
+| Riders, terminal, duties | R, Tab, O |
+| Greet, announce the stop | T, Y |
+| Leave the seat, or sit down | U |
+| Skip a layover or a duty | Enter |
+| Let time pass quickly while parked | 5 |
+| Let the computer drive | F10 |
+| Display, frame times, screenshot | F8, F9, F12 |
+| Pause | Escape |
+
+After the doors close, a bus stays interlocked until you press the brake.  The
+switches in the cab also work with the pointer.
+
+On foot, the driving keys walk, and F does what the prompt says, e.g., opens a
+luggage bay.
+
+### Controller
+
+| Control | Input |
+| --- | --- |
+| Steer | Left stick |
+| Accelerator, brake | Right trigger, left trigger |
+| Look around | Right stick |
+| Front door, rear door | A, B |
+| Riders | X |
+| Horn | Y |
+| Turn signals | Left bumper, right bumper |
+| Drive | D-pad up |
+| Parking brake | D-pad down |
+| Kneeler, ramp | D-pad left, D-pad right |
+| Interior mirror | Press the left stick |
+| Next camera | Press the right stick |
+| Terminal | Select |
+| Pause | Start |
+
+On a train, the triggers move the master controller.  Menus need the pointer,
+and the remaining controls stay on the keyboard until you assign buttons.
+
+### Wheel and pedals
+
+Wheels differ too much for defaults, so assign the parts once:
+
+1. Connect the wheel, and open Settings > Controls, which names the devices
+   found.
+2. Select "Steering", and turn the wheel to the right as far as it goes.
+3. Select "Accelerator pedal", and press the pedal to the floor.  Repeat for
+   the brake.
+4. Set "Steering curve" to 1 and "Dead zone" to 0.
+5. Select a command, e.g., "Left turn signal", and press a button on the wheel.
+
+Pedals on a separate plug work when the device has a button and two axes.
+The game sends no force feedback.
+
+## Reporting a problem
+
+Send these files from `~/.config/rtd-sim`:
+
+- `rtd-sim.log` describes the last run: the computer, the settings, the frame
+  rate every 30 seconds, and any crash.  `rtd-sim.old.log` is from the run
+  before.
+- `screenshots` has the pictures from F12.
+- `benchmark-*.txt` are the reports of the benchmark.
+
+`RUST_LOG=debug ./rtd-sim` writes a more detailed log.

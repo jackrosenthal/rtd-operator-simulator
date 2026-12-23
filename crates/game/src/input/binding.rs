@@ -74,6 +74,13 @@ commands! {
         GlanceLeft "Check the left mirror",
         GlanceRight "Check the right mirror",
         GlanceInterior "Check the interior mirror",
+        LookLeft "Look left",
+        LookRight "Look right",
+        LookUp "Look up",
+        LookDown "Look down",
+        LookAhead "Look ahead",
+        ZoomIn "Zoom in",
+        ZoomOut "Zoom out",
         Camera "Next camera",
         CameraSeat "Operator's seat",
         CameraFollow "Follow camera",
@@ -144,11 +151,14 @@ pub enum Button {
 
 /// One end of an analog input's travel is `rest`, and the other is `full`, in
 /// the device's units.  Pedals often rest at 1 or at -1, and a wheel at 0.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Travel {
     pub source: Source,
     pub rest: f32,
     pub full: f32,
+    /// Name of the only device to read, since pedals and a wheel on separate
+    /// plugs often number their axes alike.
+    pub device: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -161,7 +171,19 @@ pub enum Source {
 
 impl Travel {
     pub fn new(source: Source, rest: f32, full: f32) -> Self {
-        Self { source, rest, full }
+        Self {
+            source,
+            rest,
+            full,
+            device: None,
+        }
+    }
+
+    pub fn label(&self) -> String {
+        match &self.device {
+            Some(d) => format!("{}, {d}", self.source.label()),
+            None => self.source.label(),
+        }
     }
 
     /// 0 at rest, and 1 at full travel; -1 on the far side of the rest.
@@ -336,7 +358,11 @@ impl fmt::Display for Travel {
             })?,
             Source::Raw(code) => write!(f, "raw:{code}")?,
         }
-        write!(f, ":{}:{}", self.rest, self.full)
+        write!(f, ":{}:{}", self.rest, self.full)?;
+        match &self.device {
+            Some(d) => write!(f, ":{d}"),
+            None => Ok(()),
+        }
     }
 }
 
@@ -344,9 +370,9 @@ impl FromStr for Travel {
     type Err = anyhow::Error;
 
     fn from_str(s: &str) -> anyhow::Result<Self> {
-        let parts: Vec<&str> = s.split(':').collect();
-        let [kind, name, rest, full] = parts[..] else {
-            bail!("an axis reads kind:name:rest:full");
+        let parts: Vec<&str> = s.splitn(5, ':').collect();
+        let [kind, name, rest, full, ref device @ ..] = parts[..] else {
+            bail!("an axis reads kind:name:rest:full, and maybe :device");
         };
         let source = match kind {
             "axis" => Source::Pad(
@@ -363,7 +389,10 @@ impl FromStr for Travel {
             "raw" => Source::Raw(name.parse()?),
             _ => bail!("unknown axis kind {kind}"),
         };
-        Ok(Self::new(source, rest.parse()?, full.parse()?))
+        Ok(Self {
+            device: device.first().map(|d| (*d).to_owned()),
+            ..Self::new(source, rest.parse()?, full.parse()?)
+        })
     }
 }
 
@@ -400,13 +429,9 @@ impl Default for Bindings {
         let mut buttons: BTreeMap<Command, Vec<Button>> = BTreeMap::new();
         for (command, button) in [
             key(SteerLeft, K::KeyA),
-            key(SteerLeft, K::ArrowLeft),
             key(SteerRight, K::KeyD),
-            key(SteerRight, K::ArrowRight),
             key(Accelerate, K::KeyW),
-            key(Accelerate, K::ArrowUp),
             key(Brake, K::KeyS),
-            key(Brake, K::ArrowDown),
             key(ParkingBrake, K::Space),
             key(EmergencyBrake, K::Backspace),
             key(GearDrive, K::Digit3),
@@ -440,14 +465,21 @@ impl Default for Bindings {
             key(GlanceLeft, K::Comma),
             key(GlanceRight, K::Period),
             key(GlanceInterior, K::Slash),
+            key(LookLeft, K::ArrowLeft),
+            key(LookRight, K::ArrowRight),
+            key(LookUp, K::ArrowUp),
+            key(LookDown, K::ArrowDown),
+            key(LookAhead, K::Digit0),
+            key(ZoomIn, K::Equal),
+            key(ZoomOut, K::Minus),
             key(Camera, K::KeyC),
             key(CameraSeat, K::F1),
             key(CameraFollow, K::F2),
             key(CameraFree, K::F3),
             key(CameraPassenger, K::F4),
             key(CameraCurb, K::F5),
-            key(MoveUp, K::PageUp),
-            key(MoveDown, K::PageDown),
+            key(MoveUp, K::BracketRight),
+            key(MoveDown, K::BracketLeft),
             key(Pause, K::Escape),
             key(Hud, K::F8),
             key(Overlay, K::F9),
@@ -487,6 +519,16 @@ impl Default for Bindings {
 }
 
 impl Bindings {
+    /// Gives commands which an older settings file lacks the default keys, as
+    /// long as those are free.  Cleared commands stay in the file, empty.
+    pub fn complete(&mut self) {
+        let taken: Vec<Button> = self.buttons.values().flatten().copied().collect();
+        for (command, mut keys) in Self::default().buttons {
+            keys.retain(|k| !taken.contains(k));
+            self.buttons.entry(command).or_insert(keys);
+        }
+    }
+
     /// The first key bound to a command, for hints.
     pub fn hint(&self, command: Command) -> Option<String> {
         self.buttons
@@ -526,5 +568,8 @@ mod tests {
         let pedal: Travel = "raw:5:1:-1".parse().unwrap();
         assert_eq!((pedal.value(1.0), pedal.value(-1.0)), (0.0, 1.0));
         assert_eq!(pedal.value(0.0), 0.5);
+        let named: Travel = "axis:left-x:0:1:Pedals: USB".parse().unwrap();
+        assert_eq!(named.device.as_deref(), Some("Pedals: USB"));
+        assert_eq!(named.to_string().parse::<Travel>().unwrap(), named);
     }
 }

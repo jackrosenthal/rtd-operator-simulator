@@ -43,7 +43,10 @@ pub enum Look {
 #[derive(Clone, Debug)]
 pub struct Rig {
     pub mode: Mode,
+    /// Vertical, in degrees, without zoom.
     pub field_of_view: f32,
+    /// Magnification.
+    zoom: f32,
     /// Head angles in the seat; positive to the left and up.
     yaw: f32,
     pitch: f32,
@@ -67,6 +70,7 @@ impl Default for Rig {
         Self {
             mode: Mode::Seat,
             field_of_view: 58.0,
+            zoom: 1.0,
             yaw: 0.0,
             pitch: -0.06,
             orbit: (0.0, 0.13, 15.0),
@@ -142,10 +146,14 @@ impl Rig {
         }
     }
 
+    pub fn magnification(&self) -> f32 {
+        self.zoom.max(1.0)
+    }
+
     pub fn zoom(&mut self, notches: f32) {
         match self.mode {
             Mode::Follow => self.orbit.2 = (self.orbit.2 * 0.9f32.powf(notches)).clamp(5.0, 120.0),
-            _ => self.field_of_view = (self.field_of_view - notches * 2.0).clamp(20.0, 90.0),
+            _ => self.zoom = (self.zoom * 1.1f32.powf(notches)).clamp(0.7, 5.0),
         }
     }
 
@@ -178,8 +186,9 @@ impl Rig {
         }
     }
 
+    /// Looks ahead, without zoom.
     pub fn center(&mut self) {
-        (self.yaw, self.pitch) = (0.0, -0.06);
+        (self.yaw, self.pitch, self.zoom) = (0.0, -0.06, 1.0);
     }
 
     pub fn update(&mut self, subject: &Subject<'_>, dt: f32) {
@@ -273,7 +282,8 @@ impl Rig {
                 Camera::look_at(from, middle)
             }
         };
-        c.fov_y = self.field_of_view.to_radians();
+        let half = (self.field_of_view.to_radians() / 2.0).tan() / self.zoom;
+        c.fov_y = 2.0 * half.atan();
         c
     }
 }

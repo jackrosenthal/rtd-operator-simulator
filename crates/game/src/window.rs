@@ -2,19 +2,23 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use rtd_render::{Capture, Gpu, WindowTarget};
+use rtd_render::{Capture, Gpu, NoAdapter, WindowTarget};
+use wgpu::DeviceType;
 use winit::application::ApplicationHandler;
 use winit::event::{
     DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent,
 };
-use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::PhysicalKey;
+#[cfg(target_os = "linux")]
+use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
 use crate::app::Game;
+use crate::benchmark::Benchmark;
 use crate::config::Config;
 use crate::files;
 
@@ -29,6 +33,12 @@ struct Open {
     grabbed: bool,
     fullscreen: bool,
     vsync: bool,
+    /// When to draw the next frame, and whether the system knows.
+    due: Instant,
+    asked: bool,
+    hidden: bool,
+    focused: bool,
+    benchmark: Option<Benchmark>,
 }
 
 struct App {
@@ -36,16 +46,27 @@ struct App {
     dir: PathBuf,
     open: Option<Open>,
     failure: Option<anyhow::Error>,
+    /// Seconds per scene.
+    benchmark: Option<f64>,
 }
 
-/// Runs the game until the player quits.
-pub fn run(config: Config, dir: PathBuf) -> Result<()> {
+const NO_VULKAN: &str = "No Vulkan driver was found.  Install the driver of the graphics card, \
+and start the game again:
+  Arch           vulkan-radeon for AMD, vulkan-intel for Intel, nvidia-utils for NVIDIA
+  Debian, Ubuntu mesa-vulkan-drivers for AMD and Intel, nvidia-driver for NVIDIA
+  Fedora         mesa-vulkan-drivers for AMD and Intel, akmod-nvidia for NVIDIA
+`vulkaninfo --summary` lists the drivers in use.";
+
+/// Runs the game, or the benchmark with so many seconds per scene, until the
+/// player quits.
+pub fn run(config: Config, dir: PathBuf, benchmark: Option<f64>) -> Result<()> {
     let events = EventLoop::new().context("opening a connection to the display")?;
     let mut app = App {
         config: Some(config),
         dir,
         open: None,
         failure: None,
+        benchmark,
     };
     events.run_app(&mut app)?;
     app.failure.map_or(Ok(()), Err)
@@ -53,18 +74,39 @@ pub fn run(config: Config, dir: PathBuf) -> Result<()> {
 
 impl App {
     fn open(&mut self, events: &ActiveEventLoop) -> Result<Open> {
-        let config = self.config.take().unwrap_or_default();
+        let mut config = self.config.take().unwrap_or_default();
+        let benchmark = self.benchmark.map(Benchmark::new);
+        if benchmark.is_some() {
+            config.graphics.fullscreen = true;
+            config.graphics.vsync = false;
+        }
         let fullscreen = config.graphics.fullscreen;
         let vsync = config.graphics.vsync;
         let attributes = Window::default_attributes()
             .with_title("RTD Operator Simulator")
             .with_inner_size(winit::dpi::LogicalSize::new(1280.0, 720.0))
             .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+        // Matches the desktop entry, on X11 too.
+        #[cfg(target_os = "linux")]
+        let attributes = attributes.with_name("rtd-sim", "rtd-sim");
         let window = Arc::new(events.create_window(attributes)?);
-        let (gpu, surface) = Gpu::with_window(window.clone())?;
+        let opened = Gpu::with_window(window.clone(), config.graphics.adapter.as_deref());
+        let (gpu, surface) = opened.map_err(|e| {
+            if cfg!(target_os = "linux") && e.is::<NoAdapter>() {
+                e.context(NO_VULKAN)
+            } else {
+                e
+            }
+        })?;
+        let info = gpu.adapter.get_info();
+        let dedicated = info.device_type == DeviceType::DiscreteGpu;
+        config.graphics.tune(&info.name, dedicated);
         let size = window.inner_size();
         let target = WindowTarget::new(&gpu, surface, size.width, size.height, vsync)?;
-        let game = Game::new(gpu, config, self.dir.clone());
+        let mut game = Game::new(gpu, config, self.dir.clone());
+        if info.device_type == DeviceType::Cpu {
+            game.warn("The graphics card has no Vulkan driver, so the processor draws, slowly.");
+        }
         let egui = egui_winit::State::new(
             game.ctx.clone(),
             egui::ViewportId::ROOT,
@@ -84,23 +126,56 @@ impl App {
             grabbed: false,
             fullscreen,
             vsync,
+            due: Instant::now(),
+            asked: false,
+            hidden: false,
+            focused: true,
+            benchmark,
         })
     }
 }
 
 impl Open {
-    fn draw(&mut self) {
+    /// Frames per second to stop at, or 0 without a limit.
+    fn rate(&self) -> u32 {
+        if self.benchmark.is_some() {
+            return 0;
+        }
+        if !self.focused && !self.game.playing() {
+            return 5;
+        }
+        let limit = self.game.frame_limit();
+        // Two clocks for one rate drift apart, and drop frames.
+        let screen = self.window.current_monitor();
+        let refresh = screen.and_then(|m| m.refresh_rate_millihertz());
+        match refresh {
+            Some(r) if self.vsync && limit * 1000 + 1000 >= r => 0,
+            _ => limit,
+        }
+    }
+
+    fn draw(&mut self) -> Result<()> {
         let gpu = self.game.gpu();
         let now = Instant::now();
         let dt = (now - self.last).as_secs_f64();
+        let rate = self.rate();
+        self.due = if rate == 0 {
+            now
+        } else {
+            (self.due + Duration::from_secs_f64(1.0 / f64::from(rate))).max(now)
+        };
         self.last = now;
         let raw = self.egui.take_egui_input(&self.window);
         let mouse = std::mem::take(&mut self.mouse);
         let Some(frame) = self.target.acquire(&gpu) else {
-            return;
+            return Ok(());
         };
         let output = self.game.frame(dt, raw, mouse, frame.target());
-        self.window.pre_present_notify();
+        // On Wayland, the notice holds the next frame until the display is
+        // ready.
+        if self.vsync {
+            self.window.pre_present_notify();
+        }
         frame.present(&gpu);
         self.egui.handle_platform_output(&self.window, output);
         if std::mem::take(&mut self.game.want_screenshot) {
@@ -108,6 +183,20 @@ impl Open {
         }
         self.follow_settings(&gpu);
         self.hold_pointer();
+        if let Some(b) = &mut self.benchmark {
+            let size = self.window.inner_size();
+            let done = b.update(&mut self.game, dt, (size.width, size.height))?;
+            self.game.quit |= done.is_some();
+        }
+        Ok(())
+    }
+
+    /// Stops the clock and the drawing while nobody can see the window.
+    fn hide(&mut self, hidden: bool) {
+        self.hidden = hidden;
+        if hidden {
+            self.game.pause();
+        }
     }
 
     fn screenshot(&mut self) {
@@ -182,7 +271,6 @@ impl ApplicationHandler for App {
         }
         match self.open(events) {
             Ok(o) => {
-                o.window.request_redraw();
                 self.open = Some(o);
             }
             Err(e) => {
@@ -204,10 +292,14 @@ impl ApplicationHandler for App {
                 let gpu = o.game.gpu();
                 o.target.resize(&gpu, size.width, size.height);
             }
+            WindowEvent::Focused(true) => o.focused = true,
             WindowEvent::Focused(false) => {
+                o.focused = false;
                 o.game.input.release_all();
                 o.looking = false;
-                o.game.pause();
+                if o.benchmark.is_none() {
+                    o.game.pause();
+                }
             }
             WindowEvent::KeyboardInput { event, .. } if !event.repeat => {
                 // Tab moves the focus between widgets only in menus.
@@ -232,16 +324,32 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::RedrawRequested => {
-                o.draw();
-                if o.game.quit {
+                o.asked = false;
+                if let Err(e) = o.draw() {
+                    self.failure = Some(e);
+                    events.exit();
+                } else if o.game.quit {
                     o.game.close();
                     events.exit();
-                } else {
-                    o.window.request_redraw();
                 }
             }
+            WindowEvent::Occluded(hidden) if o.benchmark.is_none() => o.hide(hidden),
             _ => {}
         }
+    }
+
+    fn about_to_wait(&mut self, events: &ActiveEventLoop) {
+        let Some(o) = &mut self.open else { return };
+        let flow = if o.hidden || o.asked {
+            ControlFlow::Wait
+        } else if Instant::now() >= o.due {
+            o.asked = true;
+            o.window.request_redraw();
+            ControlFlow::Wait
+        } else {
+            ControlFlow::WaitUntil(o.due)
+        };
+        events.set_control_flow(flow);
     }
 
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {

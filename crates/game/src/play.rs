@@ -44,6 +44,8 @@ pub enum Ask {
 pub struct Play {
     pub sim: Sim,
     pub pedals: Pedals,
+    /// How far the keys turn the view, from -1 to 1.
+    pan: glam::Vec2,
     pub panel: Panel,
     pub toasts: Vec<Toast>,
     /// What the player earned before this session.
@@ -77,6 +79,7 @@ impl Play {
             devices: Devices::new(&sim),
             sim,
             pedals: Pedals::default(),
+            pan: glam::Vec2::ZERO,
             panel: Panel::default(),
             toasts: Vec::new(),
             earlier,
@@ -278,6 +281,7 @@ impl Play {
             Command::GlanceLeft => sim.look_aside(true),
             Command::GlanceRight => sim.look_aside(false),
             Command::GlanceInterior => sim.glance(Glance::InteriorMirror),
+            Command::LookAhead => view.rig.center(),
             _ => {
                 let speed = sim.speed() as f32;
                 let spec = &sim.spec;
@@ -311,18 +315,25 @@ impl Play {
         if self.pedals.mouse_steering {
             self.pedals.mouse_moved(mouse.x, config);
         } else if mouse != glam::Vec2::ZERO {
-            let gain = 0.0025 * config.steering.look_sensitivity;
+            let gain = 0.0025 * config.steering.look_sensitivity / rig.magnification();
             rig.turn(-mouse.x * gain, -mouse.y * gain);
         }
         let stick = |a| input.axis(config, a);
         use crate::input::Axis;
-        let pan = glam::vec2(stick(Axis::LookX), stick(Axis::LookY));
+        let sign = |a, b| f32::from(i8::from(held(a)) - i8::from(held(b)));
+        let keys = glam::vec2(
+            sign(Command::LookRight, Command::LookLeft),
+            sign(Command::LookUp, Command::LookDown),
+        );
+        self.pan += (keys * 0.6 - self.pan) * (dt * 10.0).min(1.0);
+        let pan = glam::vec2(stick(Axis::LookX), stick(Axis::LookY)) + self.pan;
         if pan != glam::Vec2::ZERO {
-            let rate = 2.2 * config.steering.look_sensitivity * dt;
+            // A close view needs a finer aim.
+            let rate = 2.2 * config.steering.look_sensitivity * dt / rig.magnification();
             rig.turn(-pan.x * rate, pan.y * rate);
         }
+        rig.zoom(sign(Command::ZoomIn, Command::ZoomOut) * 8.0 * dt);
         if rig.mode == Mode::Free {
-            let sign = |a, b| f32::from(i8::from(held(a)) - i8::from(held(b)));
             let wish = Vec3::new(
                 sign(Command::Accelerate, Command::Brake),
                 sign(Command::SteerLeft, Command::SteerRight),

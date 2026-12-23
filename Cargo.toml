@@ -50,6 +50,7 @@ rust-embed = { version = "8.14", features = ["include-exclude"] }
 rustc-hash = "2.1"
 serde = { version = "1", features = ["derive"] }
 skrifa = "0.50"
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 tiny-skia = "0.12"
 toml = "1.2"
 tracing = "0.1"

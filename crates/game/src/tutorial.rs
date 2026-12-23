@@ -24,8 +24,8 @@ fn open(sim: &Sim) -> bool {
 
 const STEPS: &[Step] = &[
     Step {
-        text: "You sit in a 40-foot bus at the first stop of route 24.  Hold the right mouse \
-               button to look around, and check the mirrors with these keys.",
+        text: "You sit in a 40-foot bus at the first stop of route 24.  Look around \
+               with the arrow keys, and check the mirrors with these keys.",
         keys: &[
             Command::GlanceLeft,
             Command::GlanceRight,

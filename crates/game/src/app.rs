@@ -88,6 +88,7 @@ impl Game {
             Career::default()
         });
         let mut game = Self {
+            settings: SettingsScreen::new(gpu.adapters()),
             view: View::new(gpu, config.graphics.renderer()),
             sounds: Sounds::new(&dir, &config.sound),
             input: Input::new(),
@@ -99,7 +100,6 @@ impl Game {
             map: None,
             screen: Screen::Title,
             work: None,
-            settings: SettingsScreen::default(),
             career,
             saved: Saved::load(),
             play: None,
@@ -175,6 +175,35 @@ impl Game {
         Ok(())
     }
 
+    pub fn catalog(&self) -> Option<Arc<Catalog>> {
+        self.catalog.clone()
+    }
+
+    pub fn lacks_packs(&self) -> bool {
+        matches!(self.screen, Screen::Missing(_))
+    }
+
+    /// What the last frame took, in milliseconds.
+    pub fn last_frame(&self) -> overlay::Frame {
+        self.overlay.last()
+    }
+
+    /// Shows a problem on the title screen.
+    pub fn warn(&mut self, text: &str) {
+        tracing::warn!("{text}");
+        self.trouble = Some(text.to_owned());
+    }
+
+    /// Frames per second worth drawing now, or 0 without a limit.
+    pub fn frame_limit(&self) -> u32 {
+        let limit = self.config.graphics.frame_limit;
+        match self.screen {
+            Screen::Play | Screen::Loading(_) => limit,
+            _ if limit == 0 => 30,
+            _ => limit.min(30),
+        }
+    }
+
     pub fn play_mut(&mut self) -> Option<&mut Play> {
         self.play.as_mut()
     }
@@ -234,7 +263,12 @@ impl Game {
         self.screen = Screen::Debrief(Box::new(d));
     }
 
-    fn start(&mut self, job: Job, earlier: Option<rtd_ops::career::ShiftRecord>, tutorial: bool) {
+    pub fn start(
+        &mut self,
+        job: Job,
+        earlier: Option<rtd_ops::career::ShiftRecord>,
+        tutorial: bool,
+    ) {
         let Some(catalog) = self.catalog.clone() else {
             return;
         };
@@ -353,7 +387,10 @@ impl Game {
         let simulated = began.elapsed();
 
         let ctx = self.ctx.clone();
-        let zoom = self.config.graphics.ui_scale * (target.height as f32 / 900.0).clamp(0.7, 2.5);
+        // The interface grows with the window, whatever the display's scale.
+        let native = ctx.native_pixels_per_point().unwrap_or(1.0);
+        let size = (target.height as f32 / 900.0).clamp(0.7, 2.5);
+        let zoom = self.config.graphics.ui_scale * size / native;
         if (ctx.zoom_factor() - zoom).abs() > 0.01 {
             ctx.set_zoom_factor(zoom);
         }
@@ -394,6 +431,9 @@ impl Game {
             began.elapsed().as_secs_f32() * 1e3,
             sim.unwrap_or(0.0) / 1e3,
         );
+        if self.playing() {
+            self.overlay.report(dt as f32 * 1e3, &self.view);
+        }
         platform
     }
 
@@ -605,7 +645,7 @@ impl Game {
         Some(Screen::Play)
     }
 
-    fn apply_settings(&mut self) {
+    pub fn apply_settings(&mut self) {
         self.sounds.set_volumes(&self.config.sound);
         self.view
             .renderer

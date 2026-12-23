@@ -2,28 +2,36 @@
 
 use std::collections::VecDeque;
 
-use egui::{Align2, Color32, Context, Id, RichText, pos2, vec2};
+use egui::{Align2, Color32, Context, Id, pos2, vec2};
 
 use super::theme;
 use crate::view::View;
 
 const FRAMES: usize = 240;
+/// Seconds of driving between two summaries in the log.
+const REPORT: f32 = 30.0;
 
 #[derive(Clone, Copy, Default)]
-struct Frame {
-    total: f32,
-    update: f32,
-    cpu: f32,
-    sim: f32,
+pub struct Frame {
+    pub total: f32,
+    pub update: f32,
+    pub cpu: f32,
+    pub sim: f32,
 }
 
 #[derive(Default)]
 pub struct Overlay {
     pub on: bool,
     frames: VecDeque<Frame>,
+    /// Milliseconds between frames since the last summary in the log.
+    since: Vec<f32>,
 }
 
 impl Overlay {
+    pub fn last(&self) -> Frame {
+        self.frames.back().copied().unwrap_or_default()
+    }
+
     /// Milliseconds: between frames, before drawing, in all, and for physics.
     pub fn record(&mut self, total: f32, update: f32, cpu: f32, sim: f32) {
         self.frames.push_back(Frame {
@@ -35,6 +43,31 @@ impl Overlay {
         if self.frames.len() > FRAMES {
             self.frames.pop_front();
         }
+    }
+
+    /// Writes a summary of the frame times to the log now and then.
+    pub fn report(&mut self, total: f32, view: &View) {
+        self.since.push(total);
+        let sum: f32 = self.since.iter().sum();
+        if sum < REPORT * 1e3 {
+            return;
+        }
+        let mut times = std::mem::take(&mut self.since);
+        times.sort_by(f32::total_cmp);
+        let at = |share: f32| times[(share * (times.len() - 1) as f32) as usize];
+        let s = view.renderer.stats();
+        tracing::info!(
+            "{:.0} fps, median {:.1} ms, 99% within {:.1} ms, worst {:.1} ms, {} draws, \
+             {:.2} M triangles, {:.0} MB on the graphics card, {:.0} MB in memory",
+            times.len() as f32 / sum * 1e3,
+            at(0.5),
+            at(0.99),
+            at(1.0),
+            s.draws,
+            s.triangles as f64 / 1e6,
+            s.scene_bytes as f64 / 1e6,
+            resident().unwrap_or(0.0),
+        );
     }
 
     pub fn show(&self, ctx: &Context, view: &View) {
@@ -69,13 +102,13 @@ impl Overlay {
             lines.push(format!("Memory {mb:.0} MB"));
         }
         egui::Area::new(Id::unique("overlay"))
-            .anchor(Align2::LEFT_TOP, vec2(16.0, 16.0))
+            .anchor(Align2::LEFT_CENTER, vec2(16.0, 0.0))
             .interactable(false)
             .show(ctx, |ui| {
                 theme::glass().show(ui, |ui| {
                     ui.set_width(300.0);
                     for l in lines {
-                        ui.label(RichText::new(l).monospace().size(12.5));
+                        ui.label(theme::muted(&l).size(12.5).color(theme::TEXT));
                     }
                     let (r, _) = ui.allocate_exact_size(vec2(300.0, 48.0), egui::Sense::hover());
                     for (i, f) in self.frames.iter().enumerate() {
@@ -96,9 +129,14 @@ impl Overlay {
     }
 }
 
-/// Megabytes of memory in use, where the system tells.
+/// Megabytes of memory in use.
 fn resident() -> Option<f64> {
-    let text = std::fs::read_to_string("/proc/self/statm").ok()?;
-    let pages: f64 = text.split_whitespace().nth(1)?.parse().ok()?;
-    Some(pages * 4096.0 / 1e6)
+    let pid = sysinfo::get_current_pid().ok()?;
+    let mut system = sysinfo::System::new().ok()?;
+    system.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::Some(&[pid]),
+        false,
+        sysinfo::ProcessRefreshKind::nothing().with_memory(),
+    );
+    Some(system.process(pid)?.memory() as f64 / 1e6)
 }

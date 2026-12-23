@@ -12,7 +12,7 @@ pub use pedals::Pedals;
 use crate::config;
 
 /// A physical input which the settings screen waits for.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Captured {
     Button(Button),
     Travel(Travel),
@@ -22,10 +22,11 @@ pub enum Captured {
 pub struct Input {
     pads: Option<gilrs::Gilrs>,
     held: FxHashSet<Button>,
-    raw: FxHashMap<Source, f32>,
+    /// By device name.
+    raw: FxHashMap<(String, Source), f32>,
     pressed: Vec<Button>,
     /// Axis positions when the settings screen began to wait.
-    listening: Option<FxHashMap<Source, f32>>,
+    listening: Option<FxHashMap<(String, Source), f32>>,
     captured: Option<Captured>,
 }
 
@@ -77,10 +78,10 @@ impl Input {
         let mut events = Vec::new();
         if let Some(g) = &mut self.pads {
             while let Some(e) = g.next_event() {
-                events.push(e.event);
+                events.push((g.gamepad(e.id).name().to_owned(), e.event));
             }
         }
-        for e in events {
+        for (device, e) in events {
             use gilrs::EventType::*;
             match e {
                 ButtonPressed(b, code) => {
@@ -92,14 +93,14 @@ impl Input {
                 ButtonChanged(b, value, _) => {
                     use gilrs::Button::{LeftTrigger2, RightTrigger2};
                     if matches!(b, LeftTrigger2 | RightTrigger2) {
-                        self.moved(Source::Trigger(b), value);
+                        self.moved(device, Source::Trigger(b), value);
                     }
                 }
                 AxisChanged(a, value, code) => {
-                    self.moved(Source::from_pad(a, code.into_u32()), value);
+                    self.moved(device, Source::from_pad(a, code.into_u32()), value);
                 }
                 Disconnected => {
-                    self.raw.clear();
+                    self.raw.retain(|k, _| k.0 != device);
                     self.held.retain(|b| matches!(b, Button::Key(_)));
                 }
                 _ => {}
@@ -107,10 +108,10 @@ impl Input {
         }
     }
 
-    fn moved(&mut self, source: Source, value: f32) {
-        self.raw.insert(source, value);
+    fn moved(&mut self, device: String, source: Source, value: f32) {
+        self.raw.insert((device.clone(), source), value);
         if let Some(before) = &mut self.listening {
-            let rest = *before.entry(source).or_insert(value);
+            let rest = *before.entry((device.clone(), source)).or_insert(value);
             if (value - rest).abs() > 0.5 {
                 // A pedal rests at one end; a stick or a wheel rests in the
                 // middle.
@@ -120,7 +121,10 @@ impl Input {
                     (value - rest).signum()
                 };
                 let rest = if rest.abs() > 0.5 { rest.signum() } else { 0.0 };
-                self.captured = Some(Captured::Travel(Travel::new(source, rest, full)));
+                self.captured = Some(Captured::Travel(Travel {
+                    device: Some(device),
+                    ..Travel::new(source, rest, full)
+                }));
                 self.listening = None;
             }
         }
@@ -165,7 +169,13 @@ impl Input {
         let list = config.bindings.axes.get(&axis);
         list.into_iter()
             .flatten()
-            .filter_map(|t| Some(t.value(*self.raw.get(&t.source)?)))
+            .flat_map(|t| {
+                let bound = |(name, source): &(String, Source)| {
+                    *source == t.source && t.device.as_ref().is_none_or(|d| d == name)
+                };
+                let raw = self.raw.iter().filter(move |(k, _)| bound(k));
+                raw.map(|(_, &v)| t.value(v))
+            })
             .map(|v| {
                 let v = if axis.signed() { v } else { v.max(0.0) };
                 let zone = if axis.signed() { s.deadzone } else { 0.02 };

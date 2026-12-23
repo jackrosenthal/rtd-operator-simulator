@@ -41,6 +41,10 @@ impl Preset {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Graphics {
+    /// Name of the adapter to use, instead of the fastest.
+    pub adapter: Option<String>,
+    /// The adapter which `preset` and `frame_limit` were chosen for.
+    pub tuned_for: String,
     pub preset: Preset,
     pub render_scale: Option<f32>,
     /// Meters.
@@ -50,6 +54,8 @@ pub struct Graphics {
     pub mirrors: bool,
     pub motion_blur: bool,
     pub vsync: bool,
+    /// Frames per second, or 0 without a limit.  A limit saves power.
+    pub frame_limit: u32,
     pub fullscreen: bool,
     pub ui_scale: f32,
 }
@@ -57,6 +63,8 @@ pub struct Graphics {
 impl Default for Graphics {
     fn default() -> Self {
         Self {
+            adapter: None,
+            tuned_for: String::new(),
             preset: Preset::High,
             render_scale: None,
             view_distance: 2000.0,
@@ -64,6 +72,7 @@ impl Default for Graphics {
             mirrors: true,
             motion_blur: false,
             vsync: true,
+            frame_limit: 60,
             fullscreen: false,
             ui_scale: 1.0,
         }
@@ -71,6 +80,22 @@ impl Default for Graphics {
 }
 
 impl Graphics {
+    /// Chooses the preset on the first start with an adapter.  Shared memory
+    /// and power leave integrated graphics about a tenth of the speed of a
+    /// dedicated card.
+    pub fn tune(&mut self, adapter: &str, dedicated: bool) {
+        if self.tuned_for == adapter {
+            return;
+        }
+        self.tuned_for = adapter.to_owned();
+        (self.preset, self.frame_limit, self.view_distance) = if dedicated {
+            (Preset::High, 0, 2000.0)
+        } else {
+            (Preset::Low, 60, 1200.0)
+        };
+        tracing::info!("chose {:?} graphics for {adapter}", self.preset);
+    }
+
     pub fn renderer(&self) -> rtd_render::Settings {
         let mut s = rtd_render::Settings::new(match self.preset {
             Preset::Low => rtd_render::Quality::Low,
@@ -243,11 +268,14 @@ impl Config {
         let Ok(text) = std::fs::read_to_string(&path) else {
             return Self::default();
         };
-        toml::from_str(&text).unwrap_or_else(|e| {
+        let read: Result<Self, _> = toml::from_str(&text);
+        let mut config = read.unwrap_or_else(|e| {
             tracing::warn!("ignoring {}: {e}", path.display());
             let _ = std::fs::rename(&path, path.with_extension("toml.bad"));
             Self::default()
-        })
+        });
+        config.bindings.complete();
+        config
     }
 
     pub fn save(&self) -> Result<()> {

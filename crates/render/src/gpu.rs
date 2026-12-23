@@ -11,6 +11,16 @@ pub struct Gpu {
     pub(crate) caps: Caps,
 }
 
+/// No driver offers an interface which the renderer can use.
+#[derive(Debug)]
+pub struct NoAdapter;
+
+impl std::fmt::Display for NoAdapter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("no graphics adapter supports the renderer")
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Caps {
     pub bc: bool,
@@ -21,30 +31,61 @@ pub(crate) struct Caps {
 impl Gpu {
     /// Without a window, for captures and tests.
     pub fn headless() -> Result<Self> {
-        pollster::block_on(Self::open(new_instance(None), None))
+        pollster::block_on(Self::open(new_instance(None), None, None))
     }
 
     /// Device and surface for a window, e.g., an `Arc<winit::window::Window>`.
-    pub fn with_window<W>(window: W) -> Result<(Self, wgpu::Surface<'static>)>
+    /// Uses the adapter named `preferred`, or else the fastest kind.  Fails
+    /// with [`NoAdapter`] where a driver is missing.
+    pub fn with_window<W>(
+        window: W,
+        preferred: Option<&str>,
+    ) -> Result<(Self, wgpu::Surface<'static>)>
     where
         W: Into<wgpu::SurfaceTarget<'static>> + wgpu::rwh::HasDisplayHandle + Clone,
         W: std::fmt::Debug + Send + Sync + 'static,
     {
         let instance = new_instance(Some(Box::new(window.clone())));
-        let surface = instance.create_surface(window)?;
-        let gpu = pollster::block_on(Self::open(instance, Some(&surface)))?;
+        let surface = instance.create_surface(window).context(NoAdapter)?;
+        let gpu = pollster::block_on(Self::open(instance, Some(&surface), preferred))?;
         Ok((gpu, surface))
     }
 
-    async fn open(instance: wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<Self> {
-        let adapter = instance
+    /// Names of the adapters on this computer.
+    pub fn adapters(&self) -> Vec<String> {
+        let found = pollster::block_on(self.instance.enumerate_adapters(wgpu::Backends::all()));
+        let mut names: Vec<String> = found.iter().map(|a| a.get_info().name).collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    async fn open(
+        instance: wgpu::Instance,
+        surface: Option<&wgpu::Surface<'_>>,
+        preferred: Option<&str>,
+    ) -> Result<Self> {
+        let named = match preferred {
+            Some(name) => instance
+                .enumerate_adapters(wgpu::Backends::all())
+                .await
+                .into_iter()
+                .find(|a| {
+                    a.get_info().name == name && surface.is_none_or(|s| a.is_surface_supported(s))
+                }),
+            None => None,
+        };
+        let fastest = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 compatible_surface: surface,
                 ..Default::default()
             })
-            .await
-            .context("no graphics adapter supports the renderer")?;
+            .await;
+        let adapter = match named {
+            Some(a) => a,
+            None => fastest.context(NoAdapter)?,
+        };
         let available = adapter.features();
         let wanted = Features::TEXTURE_COMPRESSION_BC | Features::INDIRECT_FIRST_INSTANCE;
         let features = available & wanted;
@@ -68,7 +109,14 @@ impl Gpu {
             gpu_culling: features.contains(Features::INDIRECT_FIRST_INSTANCE)
                 && std::env::var_os("RTD_RENDER_CPU_CULLING").is_none(),
         };
-        tracing::info!(adapter = info.name, backend = ?info.backend, ?caps, "opened graphics device");
+        tracing::info!(
+            adapter = info.name,
+            driver = info.driver,
+            driver_version = info.driver_info,
+            backend = ?info.backend,
+            ?caps,
+            "opened graphics device"
+        );
         Ok(Self {
             instance,
             adapter,
@@ -93,8 +141,12 @@ fn new_instance(display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>) -> wg
         Some(d) => wgpu::InstanceDescriptor::new_with_display_handle(d),
         None => wgpu::InstanceDescriptor::new_without_display_handle(),
     };
-    desc.backends = wgpu::Backends::from_env()
-        .unwrap_or(wgpu::Backends::PRIMARY.union(wgpu::Backends::SECONDARY));
+    // OpenGL would hide a missing Vulkan driver, and run much slower.
+    desc.backends = wgpu::Backends::from_env().unwrap_or(if cfg!(target_os = "linux") {
+        wgpu::Backends::VULKAN
+    } else {
+        wgpu::Backends::PRIMARY.union(wgpu::Backends::SECONDARY)
+    });
     // The renderer writes the indirect arguments, so validating them again on
     // the GPU only costs time.
     desc.flags

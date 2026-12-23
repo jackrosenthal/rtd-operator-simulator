@@ -135,7 +135,7 @@ impl Tiles {
             paint: Arc::new(GroundMaterials::new(up)),
             monuments: Arc::new(landmarks::Materials::new(up, &palette)),
             pool: rayon::ThreadPoolBuilder::new()
-                .num_threads((threads / 2).clamp(1, 8))
+                .num_threads((threads / 4).clamp(1, 6))
                 .thread_name(|i| format!("scenery-{i}"))
                 .build()
                 .expect("worker threads"),

@@ -186,6 +186,8 @@ pub struct Automatic {
     since_shift: f64,
     lock: Lock,
     retard: f64,
+    /// Valve timing of the engine brake, from 0 to 1.
+    engine_brake: f64,
     previous_axle_speed: f64,
     axle_acceleration: f64,
     energy: f64,
@@ -284,6 +286,7 @@ impl Automatic {
             since_shift: 10.0,
             lock: Lock::Open,
             retard: 0.0,
+            engine_brake: 0.0,
             previous_axle_speed: 0.0,
             axle_acceleration: 0.0,
             energy: 0.0,
@@ -318,7 +321,10 @@ impl Automatic {
         if !input.engine_running {
             return -0.12 * self.peak_torque * (self.engine_speed / 5.0).min(1.0);
         }
-        let tau = if self.turbocharged { 0.08 } else { 0.25 };
+        // Calibrations build torque slowly at low speed, where riders stand up,
+        // and the driveline has slack.
+        let calm = lerp(0.28, 0.12, smoothstep(4.0, 14.0, input.axle_speed));
+        let tau = if self.turbocharged { calm } else { 0.35 };
         self.throttle += (input.throttle - self.throttle) * (1.0 - (-dt / tau).exp());
         let fraction = self.engine_speed / self.max;
         let friction = self.peak_torque * (0.05 + 0.07 * fraction);
@@ -638,12 +644,16 @@ impl Automatic {
                 self.retard * self.retarder_torque * smoothstep(120.0, 650.0, output_rpm)
             }
             Retarder::Engine => {
-                if self.lock != Lock::Locked || !input.engine_running {
-                    return 0.0;
-                }
+                let braking = self.lock == Lock::Locked && input.engine_running;
+                self.engine_brake = approach(self.engine_brake, f64::from(braking), dt / 0.35);
                 let speed = self.engine_speed / self.max;
                 let torque = self.power / self.max * (0.2 + 0.8 * speed).min(1.1);
-                self.retard * torque * smoothstep(0.30, 0.45, speed) * ratio.abs() / GEAR_EFFICIENCY
+                self.engine_brake
+                    * self.retard
+                    * torque
+                    * smoothstep(0.30, 0.45, speed)
+                    * ratio.abs()
+                    / GEAR_EFFICIENCY
             }
         }
     }

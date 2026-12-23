@@ -208,6 +208,8 @@ pub struct Sim {
     pub chains: bool,
     pub enforcer: Enforcer,
     arriving: Option<Arriving>,
+    /// Where the game set the vehicle down.
+    placed: DVec3,
 
     /// For the player, oldest first.  The screen takes the notices.
     pub notices: Vec<Notice>,
@@ -372,6 +374,7 @@ impl Sim {
             chains: false,
             enforcer: Enforcer::default(),
             arriving: None,
+            placed: DVec3::ZERO,
             notices: Vec::new(),
             said: Vec::new(),
             heard: Vec::new(),
@@ -646,6 +649,7 @@ impl Sim {
     }
 
     fn set_down(&mut self, p: DVec3, heading: f64) {
+        self.placed = p;
         self.lift = Lift::default();
         self.feel_road(p.z);
         let floor = floor(
@@ -1439,7 +1443,9 @@ impl Sim {
                 }
                 around.next_stop = Some(scene);
             }
-            if state.speed.abs() < 2.0 && left.abs() < 40.0 && !self.rail() {
+            // The player answers only for a bus which the player parked.
+            let parked = (state.position - self.placed).length() > 2.0;
+            if state.speed.abs() < 2.0 && left.abs() < 40.0 && !self.rail() && parked {
                 (around.curb_gap, around.rear_curb_gap) = self.curb_gaps();
             }
             if self.rail() {

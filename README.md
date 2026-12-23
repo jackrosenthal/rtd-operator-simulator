@@ -36,50 +36,13 @@ packs only the people.
 cargo run --release
 ```
 
-"Learn to drive" explains a first trip step by step.  "Choose work" offers
-every block of any day in the schedule.
-
-### Default controls
-
-Every control can change under Settings, including those of gamepads and
-steering wheels.
-
-| Control | Key |
-| --- | --- |
-| Steer | A, D |
-| Accelerator, or more power | W |
-| Brake, or less power | S: hold to stop smoothly, tap twice to stop hard |
-| Coast (trains) | X |
-| Reverse, Neutral, Drive | 1, 2, 3 |
-| Parking brake | Space |
-| Emergency brake | Backspace |
-| Front door, or all doors of a train | F |
-| Rear door | G |
-| Kneeler, ramp | K, J |
-| Tire chains | 4 |
-| Turn signals, hazard lights | Q, E, Z |
-| Horn, bell | H, N |
-| Wipers, headlights | P, L |
-| Mirrors: left, right, interior | Comma, period, slash |
-| Look around | Hold the right mouse button |
-| Steer with the mouse | M |
-| Cameras | C, or F1 to F5 |
-| Riders, terminal, duties | R, Tab, O |
-| Leave the seat, or sit down | U |
-| Skip a layover or a duty | Enter |
-| Let time pass quickly while parked | 5 |
-| Let the computer drive | F10 |
-| Pause | Escape |
-
-After the doors close, a bus stays interlocked until you press the brake.
-
-On foot, the driving keys walk, and F does what the prompt says, e.g., opens a
-luggage bay.
+[docs/PLAYING.md](docs/PLAYING.md) lists the controls, and covers graphics
+settings, the benchmark, and problem reports.
 
 ### Files
 
-Settings, the shift in progress, and screenshots are in `~/.config/rtd-sim`,
-or in `$RTD_SIM_CONFIG`.  The career record is with the packs.
+Settings, the shift in progress, the log, and screenshots are in
+`~/.config/rtd-sim`, or in `$RTD_SIM_CONFIG`.  The career record is with the packs.
 
 ## Running without a window
 

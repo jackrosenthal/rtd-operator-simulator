@@ -78,7 +78,7 @@ pub fn install(ctx: &egui::Context) {
             (TextStyle::Body, body(16.0)),
             (TextStyle::Button, strong(16.0)),
             (TextStyle::Heading, condensed(34.0)),
-            (TextStyle::Monospace, FontId::monospace(14.0)),
+            (TextStyle::Monospace, body(14.0)),
         ]
         .into();
         s.spacing.item_spacing = vec2(10.0, 8.0);

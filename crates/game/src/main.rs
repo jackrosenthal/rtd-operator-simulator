@@ -1,6 +1,7 @@
 //! Drive the buses and trains of the Regional Transportation District.
 
 mod app;
+mod benchmark;
 mod config;
 mod data;
 mod devices;
@@ -8,6 +9,7 @@ mod files;
 mod headless;
 mod input;
 mod job;
+mod log;
 mod play;
 mod save;
 mod scenario;
@@ -24,7 +26,6 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use clap::Parser;
-use tracing_subscriber::EnvFilter;
 
 use headless::{Shot, WorkArgs};
 use view::camera::Mode;
@@ -57,6 +58,13 @@ struct Cli {
     /// Print every message.
     #[arg(long)]
     verbose: bool,
+    /// Drive three scenes at every graphics quality, and write a report of the
+    /// frame times.  Takes about ten minutes.
+    #[arg(long)]
+    benchmark: bool,
+    /// Seconds to measure per scene.
+    #[arg(long, default_value_t = 40.0, hide = true)]
+    benchmark_seconds: f64,
     #[command(flatten)]
     work: WorkArgs,
     #[arg(long, value_enum, default_value = "seat")]
@@ -79,14 +87,8 @@ fn size(text: &str) -> Result<(u32, u32), String> {
 }
 
 fn main() -> Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("warn,rtd_sim=info")),
-        )
-        .with_writer(std::io::stderr)
-        .init();
     let cli = Cli::parse();
+    log::start(cli.screenshot.is_none() && cli.strip.is_none() && !cli.autopilot);
     let config = config::Config::load();
     let dir = data::dir();
     if let (Some(path), Some(screen)) = (&cli.screenshot, &cli.screen) {
@@ -119,5 +121,18 @@ fn main() -> Result<()> {
             cli.verbose,
         );
     }
-    window::run(config, dir)
+    limit_threads();
+    tracing::info!(graphics = ?config.graphics, "starting");
+    let benchmark = cli.benchmark.then_some(cli.benchmark_seconds);
+    window::run(config, dir, benchmark).inspect_err(|e| tracing::error!("stopped: {e:#}"))
+}
+
+/// Leaves half of the processor to the graphics, which share the power budget
+/// on a laptop.
+fn limit_threads() {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let pool = rayon::ThreadPoolBuilder::new().num_threads((threads / 2).clamp(2, 8));
+    if let Err(e) = pool.build_global() {
+        tracing::warn!("the worker threads keep their number: {e}");
+    }
 }

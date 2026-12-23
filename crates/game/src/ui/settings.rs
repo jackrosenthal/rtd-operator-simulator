@@ -5,7 +5,7 @@ use egui::{RichText, ScrollArea, Slider, Ui, vec2};
 use super::screens::{heading, page};
 use super::theme::{self, AMBER, RAISED};
 use crate::config::{Config, Preset, Units};
-use crate::input::{Axis, Bindings, Captured, Command, Input};
+use crate::input::{Axis, Bindings, Captured, Command, Input, Travel};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
@@ -18,6 +18,8 @@ pub enum Tab {
 
 #[derive(Default)]
 pub struct SettingsScreen {
+    /// Graphics adapters to choose from.
+    adapters: Vec<String>,
     pub tab: Tab,
     waiting: Option<Waiting>,
 }
@@ -44,6 +46,13 @@ fn slide(ui: &mut Ui, label: &str, value: &mut f32, range: std::ops::RangeInclus
 }
 
 impl SettingsScreen {
+    pub fn new(adapters: Vec<String>) -> Self {
+        Self {
+            adapters,
+            ..Self::default()
+        }
+    }
+
     /// Returns true when the player goes back.
     pub fn show(&mut self, ui: &mut Ui, config: &mut Config, input: &mut Input) -> bool {
         page(ui, 940.0, |ui| {
@@ -64,7 +73,7 @@ impl SettingsScreen {
                 .auto_shrink([false, false])
                 .show(ui, |ui| match self.tab {
                     Tab::Play => play(ui, config),
-                    Tab::Graphics => graphics(ui, config),
+                    Tab::Graphics => graphics(ui, config, &self.adapters),
                     Tab::Controls => self.controls(ui, config, input),
                     Tab::Sound => sound(ui, config),
                 });
@@ -110,7 +119,7 @@ impl SettingsScreen {
                     .axes
                     .get(&axis)
                     .and_then(|l| l.first())
-                    .map_or("Not set".to_owned(), |t| t.source.label());
+                    .map_or("Not set".to_owned(), Travel::label);
                 self.entry(ui, input, Waiting::Axis(axis), &now, "Move it all the way");
                 let value = input.axis(config, axis);
                 let (rect, _) = ui.allocate_exact_size(vec2(140.0, 8.0), egui::Sense::hover());
@@ -154,7 +163,7 @@ impl SettingsScreen {
                         "Press a key or button",
                     );
                     if !names.is_empty() && ui.small_button("Clear").clicked() {
-                        config.bindings.buttons.remove(&c);
+                        config.bindings.buttons.insert(c, Vec::new());
                     }
                 });
             }
@@ -244,8 +253,22 @@ fn play(ui: &mut Ui, config: &mut Config) {
     );
 }
 
-fn graphics(ui: &mut Ui, config: &mut Config) {
+fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
     let g = &mut config.graphics;
+    if adapters.len() > 1 {
+        theme::field(ui, "Graphics card", |ui| {
+            let choices = adapters.iter().map(|a| (Some(a.clone()), a.as_str()));
+            egui::ComboBox::from_id_salt("adapter")
+                .width(320.0)
+                .selected_text(g.adapter.as_deref().unwrap_or("The fastest"))
+                .show_ui(ui, |ui| {
+                    for (value, label) in std::iter::once((None, "The fastest")).chain(choices) {
+                        ui.selectable_value(&mut g.adapter, value, label);
+                    }
+                });
+            ui.label(theme::muted("From the next start").size(14.0));
+        });
+    }
     theme::field(ui, "Quality", |ui| {
         theme::segmented(ui, &mut g.preset, Preset::ALL);
     });
@@ -268,6 +291,13 @@ fn graphics(ui: &mut Ui, config: &mut Config) {
         );
     });
     slide(ui, "Field of view", &mut g.field_of_view, 35.0..=90.0);
+    theme::field(ui, "Frame rate limit", |ui| {
+        theme::segmented(
+            ui,
+            &mut g.frame_limit,
+            [(30, "30"), (60, "60"), (120, "120"), (0, "Unlimited")],
+        );
+    });
     switch(
         ui,
         "Live mirrors",

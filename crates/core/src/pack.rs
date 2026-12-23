@@ -22,10 +22,17 @@ use crate::geo::TileId;
 pub const FORMAT_VERSION: u32 = 3;
 const MAGIC: &[u8; 4] = b"RTDP";
 
-/// `$RTD_SIM_DATA`, or `rtd-sim` under the XDG data directory.
+/// `$RTD_SIM_DATA`, `data` beside the program where a release bundles packs, or
+/// `rtd-sim` under the XDG data directory.
 pub fn data_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("RTD_SIM_DATA") {
         return d.into();
+    }
+    let bundled = std::env::current_exe().map(|p| p.with_file_name("data"));
+    if let Ok(d) = bundled
+        && d.join("pack").is_dir()
+    {
+        return d;
     }
     std::env::var_os("XDG_DATA_HOME")
         .or_else(|| std::env::var_os("LOCALAPPDATA"))

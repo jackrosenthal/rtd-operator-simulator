@@ -19,12 +19,18 @@ pub struct Pedals {
     now: Driving,
     pub mouse_steering: bool,
     mouse: f32,
+    /// How fast the hands turn the wheel, up to 1.
+    turning: f32,
     /// The brake key was down in the last frame.
     braking: bool,
     /// Seconds since somebody last let go of the brake key.
     lifted: f32,
     /// Two quick taps call for full braking.
     hard: bool,
+    /// The same for the accelerator key.
+    going: bool,
+    eased: f32,
+    floored: bool,
     speed: f32,
     /// Deceleration in m/s², smoothed.
     felt: f32,
@@ -33,11 +39,17 @@ pub struct Pedals {
 /// Longest pause between two taps of the brake key, in seconds.
 const TAP: f32 = 0.35;
 
+/// A tap turns the wheel at this share of the full rate, for a fine aim.
+const GENTLE: f32 = 0.35;
+
 /// Deceleration in m/s² which a held key asks for: firm enough for service,
 /// and easing off as the bus stops, so that standing riders keep their feet.
 fn service_braking(speed: f32) -> f32 {
     0.6 + 0.7 * (speed.abs() / 4.0).min(1.0)
 }
+
+/// Acceleration in m/s² which a held key asks for.
+const SERVICE_POWER: f32 = 1.1;
 
 fn approach(value: f32, target: f32, step: f32) -> f32 {
     value + (target - value).clamp(-step, step)
@@ -66,17 +78,21 @@ impl Pedals {
         };
         let turn = sign(Command::SteerLeft, Command::SteerRight);
         let analog = input.axis(config, Axis::Steering);
+        if turn == 0.0 {
+            self.turning = GENTLE;
+        }
         self.now.steering = if turn != 0.0 {
             let toward_center = turn * self.now.steering < 0.0;
             let rate = if toward_center { 1.6 } else { 0.75 } * limit.max(0.12);
-            approach(self.now.steering, turn * limit, rate * dt)
+            self.turning = (self.turning + dt / 0.35).min(1.0);
+            approach(self.now.steering, turn * limit, rate * self.turning * dt)
         } else if analog != 0.0 {
             approach(self.now.steering, analog, 2.5 * dt)
         } else if self.mouse_steering {
             approach(self.now.steering, self.mouse, 2.5 * dt)
         } else {
             // The wheels straighten as the bus rolls.
-            let rate = (0.25 + speed.abs() * 0.12).min(1.4) * limit.max(0.12);
+            let rate = (speed.abs() * 0.15).min(1.4) * limit.max(0.12);
             approach(self.now.steering, 0.0, rate * dt)
         };
 
@@ -95,21 +111,41 @@ impl Pedals {
             Some((to, rate)) => approach(now, to, rate * dt),
             None => approach(now, input.axis(config, axis), dt / release),
         };
-        let gas = held(Command::Accelerate).then_some((1.0, 0.9));
+        let go = held(Command::Accelerate);
+        if go && !self.going {
+            self.floored = self.eased < TAP;
+        }
+        self.eased = if go { 0.0 } else { self.eased + dt };
+        self.going = go;
+        let gas = go.then_some((1.0, 0.9));
+        let gas = gas.map(|full| {
+            let short = SERVICE_POWER + self.felt;
+            match self.floored {
+                true => full,
+                false if self.now.throttle < 0.15 => (0.15, 0.9),
+                false => (
+                    if short > 0.0 { 1.0 } else { 0.15 },
+                    0.7 * short.abs().min(1.0),
+                ),
+            }
+        });
         self.now.throttle = foot(self.now.throttle, gas, Axis::Accelerator, 0.25);
         let brake = press.then(|| match self.hard {
             true => (1.0, 3.0),
             // Firmly, to hold the bus and to release the interlock.
             false if speed.abs() < 0.1 => (0.7, 0.6),
-            false if self.now.brake < 0.2 => (0.2, 0.6),
+            false if self.now.brake < 0.2 => (0.2, 1.0),
             false => {
                 let short = service_braking(speed) - self.felt;
-                (if short > 0.0 { 0.8 } else { 0.15 }, 0.2 * short.abs())
+                (if short > 0.0 { 0.8 } else { 0.15 }, 0.3 * short.abs())
             }
         });
         self.now.brake = foot(self.now.brake, brake, Axis::BrakePedal, 0.35);
 
-        let lever = sign(Command::Brake, Command::Accelerate);
+        // Triggers and pedals push the lever, as the keys do.
+        let lever = sign(Command::Brake, Command::Accelerate)
+            + input.axis(config, Axis::Accelerator)
+            - input.axis(config, Axis::BrakePedal);
         let analog = input.axis(config, Axis::Master);
         self.now.master = if held(Command::Coast) {
             approach(self.now.master, 0.0, 2.0 * dt)
@@ -134,6 +170,7 @@ impl Pedals {
         *self = Self {
             mouse_steering: self.mouse_steering,
             lifted: TAP,
+            eased: TAP,
             ..Self::default()
         };
     }
@@ -190,6 +227,110 @@ mod tests {
             assert!(!harsh && peak <= 2.1, "{}: {peak} m/s²", spec.id);
             assert!(gentle < 100.0, "{} needs {gentle} m", spec.id);
             assert!(hard < 0.6 * gentle, "{} needs {hard} m", spec.id);
+        }
+    }
+
+    struct Arrival {
+        /// Farthest from the path, in meters.
+        off: f64,
+        /// From the mark, in meters.
+        miss: DVec3,
+        /// Degrees.
+        heading: f64,
+        harsh: u32,
+    }
+
+    /// A player with keys alone swerves 3 m to the curb, and stops at a mark.
+    fn pull_in(spec: &VehicleSpec) -> Arrival {
+        const END: f64 = 95.0;
+        let path = |x: f64| {
+            let t = ((x - 35.0) / 40.0).clamp(0.0, 1.0);
+            -3.0 * t * t * (3.0 - 2.0 * t)
+        };
+        let (config, ground) = (Config::default(), Plane::default());
+        let (mut input, mut pedals) = (Input::default(), Pedals::default());
+        let mut bus = Bus::new(spec);
+        bus.place(DVec3::ZERO, 0.0, 11.0, Gear::Drive, &ground);
+        let mut controls = Controls {
+            gear: Gear::Drive,
+            ..Controls::default()
+        };
+        let mut seen = std::collections::VecDeque::new();
+        let (mut off, mut harsh) = (0.0f64, 0);
+        let mut steering = 0.0;
+        let axle = |steered| spec.axles.iter().find(|a| a.steered == steered).unwrap();
+        let base = f64::from((axle(true).offset - axle(false).offset).abs());
+        for i in 0..(60.0 / DT) as u32 {
+            let s = bus.state();
+            let forward = s.orientation * DVec3::X;
+            seen.push_back((s.position, forward, f64::from(s.speed), steering));
+            // Eyes and fingers take 0.2 s, and decide ten times a second.
+            if seen.len() > (0.2 / DT) as usize {
+                seen.pop_front();
+            }
+            if i % (0.1 / DT) as u32 == 0 {
+                let (p, f, v, now) = seen[0];
+                let reach = (v * 1.3).max(7.0);
+                let x = p.x + reach;
+                let local = (path(x) - p.y) * f.x - reach * f.y;
+                let bend = 2.0 * local / (reach * reach);
+                let want = -(bend * base).atan() / bus.max_steer();
+                let left = (END - p.x).max(0.0);
+                let pace = (2.0 * 0.8 * left).sqrt().min(11.0);
+                let slack = 0.03;
+                for (key, down) in [
+                    (KeyCode::KeyD, want - now > slack),
+                    (KeyCode::KeyA, now - want > slack),
+                    (KeyCode::KeyS, v > pace * 1.04 || left < 0.3),
+                    (KeyCode::KeyW, v < pace - 1.0 && left > 1.0),
+                ] {
+                    input.key(key, down);
+                }
+            }
+            let now = pedals.update(&input, &config, s.speed, DT as f32);
+            steering = f64::from(now.steering);
+            controls.steering = now.steering;
+            (controls.throttle, controls.brake) = (now.throttle, now.brake);
+            bus.step(&controls, &ground);
+            harsh += u32::from(bus.comfort().harsh.is_some());
+            let p = bus.state().position;
+            off = off.max((p.y - path(p.x)).abs());
+            if p.x > END - 3.0 && bus.state().speed.abs() < 0.02 {
+                break;
+            }
+        }
+        let s = bus.state();
+        let f = s.orientation * DVec3::X;
+        let miss = s.position - DVec3::new(END, -3.0, s.position.z);
+        Arrival {
+            off,
+            miss,
+            heading: f.y.atan2(f.x).to_degrees(),
+            harsh,
+        }
+    }
+
+    #[test]
+    fn keys_alone_bring_every_bus_to_the_curb() {
+        for spec in vehicle_specs().unwrap() {
+            if matches!(spec.powertrain, Powertrain::ElectricRail { .. }) {
+                continue;
+            }
+            let end = pull_in(&spec);
+            assert!(end.off < 0.5, "{} strays {} m", spec.id, end.off);
+            let DVec3 { x, y, .. } = end.miss;
+            assert!(
+                x.abs() < 3.0 && y.abs() < 0.15,
+                "{} misses by {x}, {y} m",
+                spec.id
+            );
+            assert!(
+                end.heading.abs() < 1.5,
+                "{} ends at {}°",
+                spec.id,
+                end.heading
+            );
+            assert!(end.harsh <= 2, "{} jolts {} times", spec.id, end.harsh);
         }
     }
 }
