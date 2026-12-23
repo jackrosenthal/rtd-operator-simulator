@@ -65,6 +65,21 @@ The front faces southeast, along 17th Street.  All values are meters.
   yellow.  Neon is red-orange, the clock is cream, and "Crawford Hotel" is lit
   (`denver-union-station-at-dawn.jpg`).
 
+## Bus concourse from above
+
+`s` runs along 17th Street toward the river, and `n` northeast, as in
+`stations/union.rs`.  From the 2022 aerial and the 2020 lidar.
+
+| Part | Place | Mark |
+|---|---|---|
+| Wewatta Pavilion | `s` 156 to 189, `n` 21.6 to 35.8, vault 4.5 to 6.2 high | M, P |
+| Chestnut Pavilion | `s` 317 to 351, `n` 22.3 to 35.3, same vault | M, P |
+| Roof behind the headhouse | `s` 71 to 88, widening toward the tracks, about 7 high | M |
+| Skylights | seven glass boxes from `s` 223 to 281, `n` 24.6 to 32.4, 1.1 high | M |
+| Exhaust shafts | `s` 254 and 223, beside the skylights | M |
+
+No other openings lead down to the bus lanes.
+
 ## Plaza
 
 | Part | Place | Mark |
@@ -72,7 +87,7 @@ The front faces southeast, along 17th Street.  All values are meters.
 | Fountain | `u` -78 to -39, `d` 30 to 43, 13 rows of slabs | M |
 | Dark seat walls | `d` 28.4 and 45.3, three pieces each | M |
 | Red seat wall | `u` 39.5 to 80, `d` 45, grooved | M |
-| Flagpole | `u` -1.7, `d` 58.1, 16.4 tall | M, P |
+| Flagpole | `u` 0.15, `d` 57.4, 16.2 tall | M, P |
 | Lamps | 23, square steel masts 5.1 tall with one or two flat heads | M, P |
 | Benches | 15 without backs, of steel slats | M |
 | Curb of Wynkoop Street | `d` 59 | M |
@@ -83,7 +98,8 @@ The front faces southeast, along 17th Street.  All values are meters.
 - **Fountain:** Carnelian, Agate, and Mesabi Black granite in stripes.  Jets rise
   through lit rings flush with the paving, and arc.  [Crystal Fountains][jets]
 - **Seasons:** water from about May to October (**I**).  Umbrellas stay out all
-  year (`denver-colorado-2025-04.jpg`).  December brings a tree, white strings in
+  year (`denver-colorado-2025-04.jpg`), folded in the cold months beside canvas
+  wind screens (`denver-union-station-at-dawn.jpg`).  December brings a tree, white strings in
   the street trees, and colored floodlights.  In December 2025, the outer arches were
   green, and the middle arch and the piers' carvings were red
   (`denver-colorado-2025-52.jpg`).

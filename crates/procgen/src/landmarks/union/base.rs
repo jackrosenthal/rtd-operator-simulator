@@ -192,7 +192,7 @@ pub fn build(w: &mut Work, f: &Frame) {
 
 /// Stone under the canopy, lit by what the paving reflects.
 fn warm(s: Skin) -> Skin {
-    Skin::new(s.mat, rgb(0xfff0dc))
+    Skin::new(s.mat, rgb(0xfff8ea))
 }
 
 /// Short return between two planes of the front.
@@ -616,6 +616,6 @@ fn standards(w: &mut Work, f: &Frame, u: f32) {
                 w.b.pipe(iron, &arm, 0.022, 6);
             }
         }
-        w.glow(g.at(0.0, 2.95, 0.3), 3600.0, 120.0, 11.0);
+        w.glow(g.at(0.0, 2.95, 0.3), 4500.0, 120.0, 11.0);
     }
 }

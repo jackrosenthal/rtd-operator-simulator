@@ -49,6 +49,9 @@ struct Args {
     /// Width of the picture; the height follows.
     #[arg(long, default_value_t = 960)]
     width: u32,
+    /// Wet ground after rain, 0 to 1.
+    #[arg(long, default_value_t = 0.0)]
+    wet: f32,
     /// Settled snow, 0 to 1, under an overcast sky.
     #[arg(long, default_value_t = 0.0)]
     snow: f32,
@@ -193,6 +196,9 @@ fn main() -> Result<()> {
         let (name, eye, heading) = locate(&mut world, place)?;
         let (pitch, fov) = lens(place);
         let mut scene = Scene::new();
+        if args.wet > 0.0 {
+            scene.environment.weather.wetness = args.wet;
+        }
         if args.snow > 0.0 {
             scene.environment.weather = Weather {
                 clouds: 0.9,

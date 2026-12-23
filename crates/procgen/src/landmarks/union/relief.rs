@@ -48,7 +48,7 @@ pub fn carve(
                         })
                         .sum::<f32>()
                         / 4.0;
-                    let hollow = ((around - get(i, j)) / peak * 1.6).clamp(-0.12, 0.5);
+                    let hollow = ((around - get(i, j)) / peak * 2.4).clamp(-0.12, 0.6);
                     let p = at(i, j);
                     let out = if h[k] > 0.0 { d + h[k] } else { d - 0.01 };
                     made[k] = b.vertex(

@@ -178,7 +178,28 @@ pub fn front(w: &mut Work, f: &Frame) {
     for [u, d, _] in GROVE.into_iter().chain(STREET_TREES) {
         grate(w, f, u, d);
     }
-    patio(w, f, [-9.6, 9.4], [42.2, 48.8], Some(0x4a6fb8));
+    patio(w, f, [-9.6, 9.4], [42.2, 48.8], Some(0xb4d8d4));
+    if !w.warm() && !w.far() {
+        // Canvas screens break the wind around the patio's heaters.
+        for u in [-3.6f32, 4.4] {
+            let g = stand(w, f, u, 45.4);
+            let canvas = w.sheet(rgb(0x9a8a6e));
+            w.b.bar(canvas, &g, -1.75, 1.75, 0.25, 2.35, -0.02, 0.02, 0);
+            for x in [-1.75f32, 1.75] {
+                w.b.bar(
+                    w.iron(0x2a2e2d),
+                    &g,
+                    x - 0.04,
+                    x + 0.04,
+                    0.0,
+                    2.4,
+                    -0.04,
+                    0.04,
+                    0,
+                );
+            }
+        }
+    }
     for (u, count) in [
         (-15.9f32, 1),
         (-9.9, 1),
@@ -440,7 +461,8 @@ fn grate(w: &mut Work, f: &Frame, u: f32, d: f32) {
     }
 }
 
-/// Tables, chairs, and umbrellas inside a low rail.
+/// Tables, chairs, and umbrellas inside a low rail.  Umbrellas stay folded in
+/// the cold months.
 fn patio(w: &mut Work, f: &Frame, [a, z]: [f32; 2], [d0, d1]: [f32; 2], umbrella: Option<u32>) {
     let iron = w.iron(0x232627);
     let (n, m) = (
@@ -526,6 +548,21 @@ fn parasol(w: &mut Work, g: &Frame, color: u32, r: f32) {
         6,
         false,
     );
+    if !w.warm() {
+        // Folded and tied under a cover.
+        let cover = w.sheet(rgb(0xb5a68c));
+        let fold = [
+            (0.03, 1.02),
+            (0.17, 1.05),
+            (0.19, 1.3),
+            (0.12, 1.55),
+            (0.15, 1.8),
+            (0.1, 2.35),
+            (0.03, 2.7),
+        ];
+        w.b.lathe(cover, g.o, &fold, if w.near() { 9 } else { 5 });
+        return;
+    }
     for i in 0..8 {
         let at = |k: i32, r: f32, z: f32| {
             let a = k as f32 * PI / 4.0;
@@ -700,9 +737,9 @@ fn lamp(w: &mut Work, f: &Frame, [u, d]: [f32; 2], double: bool) {
 }
 
 fn flagpole(w: &mut Work, f: &Frame) {
-    let g = stand(w, f, -1.7, 58.1);
+    let g = stand(w, f, 0.15, 57.4);
     let steel = w.iron(0xb9bbb9);
-    let high = 16.4;
+    let high = 16.2;
     let sides = if w.near() { 12 } else { 6 };
     w.b.tube(steel, g.o, g.at(0.0, high, 0.0), 0.13, 0.06, sides, false);
     w.b.lathe(steel, g.o, &[(0.32, 0.0), (0.3, 0.1), (0.16, 0.2)], sides);

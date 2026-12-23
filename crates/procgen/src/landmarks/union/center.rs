@@ -11,7 +11,7 @@ use super::masonry::{
 };
 use super::relief::{bar, bell, carve, cord, dome, garland, leaf, numeral, plate, shell, volute};
 use super::{Work, sign};
-use crate::kit::{Frame, Skin, shade, skip};
+use crate::kit::{Builder, Frame, Skin, shade, skip};
 
 /// Centers of the arches.
 pub const ARCHES: [f32; 3] = [-6.03, 0.0, 6.03];
@@ -1296,6 +1296,19 @@ fn face(w: &mut Work, f: &Frame) {
     w.b.disc(dark, f.at(0.0, 0.0, 0.08), f.n, 0.08, 16);
 }
 
+/// Carving that stands farther out, to read from across the street.
+fn engrave(
+    b: &mut Builder,
+    s: Skin,
+    f: &Frame,
+    area: [f32; 4],
+    cell: f32,
+    d: f32,
+    height: impl Fn(Vec2) -> f32,
+) {
+    carve(b, s, f, area, cell, d, |p| height(p) * 1.5);
+}
+
 /// Sunk panel of a pier: urn, garlands, date, drapery, and a shell.
 fn panel(w: &mut Work, f: &Frame, side: f32) {
     let (stone, carved) = (w.k.ashlar, w.k.carved);
@@ -1310,7 +1323,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
         ]
     };
     reveal(&mut w.b, stone, f, &ring(HALF, 8.6, 17.2), [IN, OUT]);
-    flat(&mut w.b, stone, f, &ring(HALF, 8.6, 17.2), IN);
+    flat(&mut w.b, stone.shaded(0.88), f, &ring(HALF, 8.6, 17.2), IN);
     // Pilasters inside the recess.
     for s in [-1.0f32, 1.0] {
         let u = c + s * 1.42;
@@ -1396,7 +1409,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
     .enumerate()
     {
         let (a, b) = (turns[i], turns[i + 1]);
-        carve(&mut w.b, carved, f, area, cell, IN + 0.12, |p| {
+        engrave(&mut w.b, carved, f, area, cell, IN + 0.12, |p| {
             if i == 1 {
                 let x = p.x - c;
                 garland(1.5 - x.abs(), p.y - a.y, 0.17)
@@ -1407,7 +1420,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
         });
     }
     // Shield in scrolls, and the pleated drapery that falls from it.
-    carve(
+    engrave(
         &mut w.b,
         carved,
         f,
@@ -1463,7 +1476,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
         let end = ((t - 0.86).max(0.0) / 0.14 * PI).sin() * 0.09;
         depth * (0.8 + 0.2 * (x * 9.0 * PI / 2.0).cos()) * (1.0 - x.powi(8)) + end
     };
-    carve(
+    engrave(
         &mut w.b,
         carved,
         f,
@@ -1472,7 +1485,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
         OUT,
         |p| pleats(p, 17.12, 18.28, [0.42, 0.6], 0.24),
     );
-    carve(
+    engrave(
         &mut w.b,
         carved,
         f,
@@ -1483,7 +1496,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
     );
     // Date in a frame of scrolls.
     let year = if side < 0.0 { "1880" } else { "1914" };
-    carve(
+    engrave(
         &mut w.b,
         carved,
         f,
@@ -1513,7 +1526,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
         },
     );
     // Drapery between scrolls, over a strip of bellflowers.
-    carve(
+    engrave(
         &mut w.b,
         carved,
         f,
@@ -1569,7 +1582,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
         IN + 0.09,
         skip::BACK,
     );
-    carve(
+    engrave(
         &mut w.b,
         carved,
         f,
@@ -1593,7 +1606,7 @@ fn panel(w: &mut Work, f: &Frame, side: f32) {
         },
     );
     mold(w, 12.02, 0.72, 0.1);
-    carve(
+    engrave(
         &mut w.b,
         carved,
         f,

@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 use glam::Vec3;
 use rtd_render::srgb;
 
-use super::center::{ARCHES, OUTER, PIER};
+use super::center::{ARCHES, OUT, OUTER, PIER};
 use super::sides::{FACE, SIDE, SIDE_WINDOWS, WINDOW};
 use super::{FRONT, Work};
 use crate::kit::{Frame, Rng, skip};
@@ -27,33 +27,62 @@ pub fn build(w: &mut Work, f: &Frame) {
     } else {
         (white, white, white, white, white)
     };
-    let power = if w.december() { 16000.0 } else { 9000.0 };
+    // Colored lamps spread farther.
+    let (power, spread) = if w.december() {
+        (24000.0, 0.25)
+    } else {
+        (9000.0, 0.2)
+    };
     // Narrow beams graze the stone from close by.
     for u in ARCHES {
         for s in [-2.4f32, 2.4] {
             let color = if u == 0.0 { center } else { arch };
             let to = [u + s * 0.85, 17.0, FRONT + 0.1];
-            flood(w, f, [u + s, FRONT + 0.95], to, color, power);
+            flood(w, f, [u + s, FRONT + 0.45], to, color, [power, spread]);
         }
     }
     let middle = (PIER[0] + PIER[1]) / 2.0;
     for s in [-1.0f32, 1.0] {
-        for u in [PIER[0] + 0.45, middle - 0.9, middle + 0.9, PIER[1] - 0.45] {
+        for u in [PIER[0] + 0.45, PIER[1] - 0.45] {
             let to = [s * u, 18.0, FRONT + 1.2];
-            flood(w, f, [s * u, FRONT + 2.0], to, pier, power);
+            flood(w, f, [s * u, FRONT + 1.55], to, pier, [power, spread]);
         }
+        // One lamp on the sill lights the panel's carving from below, and
+        // leaves the sides of the recess dark.
+        let foot = f.at(s * middle, 8.75, FRONT + OUT + 0.12);
+        w.spot(
+            foot,
+            f.at(s * middle, 18.0, FRONT + OUT - 0.3),
+            pier,
+            power * 0.5,
+            0.6,
+        );
         for u in [OUTER + 1.4, WINDOW + 2.0, SIDE - 0.4] {
             let to = [s * u, 15.0, FACE + 0.1];
-            flood(w, f, [s * u, FACE + 0.95], to, side, power * 0.7);
+            flood(w, f, [s * u, FACE + 0.45], to, side, [power * 0.7, spread]);
         }
         for d in SIDE_WINDOWS {
             let to = [s * (SIDE + 0.1), 15.0, d + 1.9];
-            flood(w, f, [s * (SIDE + 1.1), d + 1.9], to, flank, power * 0.7);
+            flood(
+                w,
+                f,
+                [s * (SIDE + 1.1), d + 1.9],
+                to,
+                flank,
+                [power * 0.7, spread],
+            );
         }
     }
 }
 
-fn flood(w: &mut Work, f: &Frame, [u, d]: [f32; 2], to: [f32; 3], color: [f32; 3], candela: f32) {
+fn flood(
+    w: &mut Work,
+    f: &Frame,
+    [u, d]: [f32; 2],
+    to: [f32; 3],
+    color: [f32; 3],
+    [candela, half]: [f32; 2],
+) {
     let at = f.at(u, DECK + 0.12, d);
     if w.near() {
         let g = f.moved(u, DECK, d);
@@ -69,7 +98,7 @@ fn flood(w: &mut Work, f: &Frame, [u, d]: [f32; 2], to: [f32; 3], color: [f32; 3
             skip::BOTTOM,
         );
     }
-    w.spot(at, f.at(to[0], to[1], to[2]), color, candela, 0.3);
+    w.spot(at, f.at(to[0], to[1], to[2]), color, candela, half);
 }
 
 /// Warm white bulbs around a trunk and through the crown.

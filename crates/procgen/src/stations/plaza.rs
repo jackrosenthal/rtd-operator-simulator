@@ -152,7 +152,8 @@ pub(crate) fn replaces(p: &Prop) -> bool {
             | PropKind::Bollard
             | PropKind::StreetLight
     );
-    known && q.x.abs() < 98.0 && (-27.0..59.5).contains(&q.y)
+    let roofed = super::union::roofed(Vec2::new(p.pos[0], p.pos[1]));
+    known && (roofed || q.x.abs() < 98.0 && (-27.0..59.5).contains(&q.y))
 }
 
 /// Whether the plaza's model draws a building: the offices at each end, and

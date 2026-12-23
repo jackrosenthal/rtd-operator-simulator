@@ -331,7 +331,7 @@ impl Skins {
                     ..Material::plain([1.0; 3], 0.85)
                 }
             }),
-            base: image("union-base", 0xdcb5a4, 0.7, carved),
+            base: image("union-base", 0xe2c9b8, 0.7, carved),
             rhyolite: image("union-rhyolite", 0xffffff, 0.92, rhyolite),
             trim: image("union-trim", 0xf4e6d2, 0.9, carved),
             tile: image("union-tile", 0xd2d2da, 0.75, tile),
