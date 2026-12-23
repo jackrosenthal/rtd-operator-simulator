@@ -1,0 +1,253 @@
+//! RTD's stops and stations: signs, shelters, platforms, and gates.
+
+mod civic;
+mod garages;
+mod halls;
+mod lynx;
+mod platforms;
+mod shell;
+mod stops;
+mod union;
+
+use std::collections::HashMap;
+use std::f32::consts::PI;
+
+use glam::{Vec2, Vec3};
+use rtd_core::network::{Mode, Network};
+use rtd_core::ridership::Ridership;
+use rtd_core::world::{AreaKind, Building, PropKind, Tile};
+
+use crate::kit::{bounding_box, contains, edge_distance, ring};
+use crate::props::{Item, Site};
+pub use garages::{Stall, stalls};
+pub(crate) use halls::above;
+
+/// What riders and signs need to know of every stop.
+#[derive(Default)]
+pub struct Service {
+    stops: HashMap<String, Stop>,
+    /// Ids of rail stops, by 256 m cell.
+    rail: HashMap<(i32, i32), Vec<String>>,
+    /// Ids of Union Station's bus gates.
+    gates: HashMap<String, String>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Stop {
+    pub id: String,
+    pub name: String,
+    pub gate: Option<String>,
+    pub pos: Vec3,
+    pub mode: Mode,
+    /// Routes that call here, with a headsign and a color, in the order that
+    /// signs list them.
+    pub routes: Vec<Call>,
+    /// Riders who board on an average weekday.
+    pub boardings: f32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Call {
+    pub route: String,
+    pub headsign: String,
+    pub color: [u8; 3],
+    pub text: [u8; 3],
+}
+
+impl Service {
+    pub fn new(net: &Network, ridership: Option<&Ridership>) -> Self {
+        let mut stops: Vec<Stop> = net
+            .stops
+            .iter()
+            .map(|s| Stop {
+                id: s.id.clone(),
+                name: s.name.clone(),
+                gate: s.gate.clone(),
+                pos: Vec3::from(s.pos),
+                mode: Mode::Bus,
+                routes: Vec::new(),
+                boardings: 0.0,
+            })
+            .collect();
+        for p in &net.patterns {
+            let route = &net.routes[p.route.ix()];
+            for (i, call) in p.stops.iter().enumerate() {
+                let s = &mut stops[call.stop.ix()];
+                s.mode = route.mode;
+                // Riders do not board where the trip ends.
+                if i + 1 == p.stops.len() && p.stops.len() > 1 {
+                    continue;
+                }
+                if !s.routes.iter().any(|c| c.route == route.short_name) {
+                    s.routes.push(Call {
+                        route: route.short_name.clone(),
+                        headsign: p.headsign.clone(),
+                        color: route.color,
+                        text: route.text_color,
+                    });
+                }
+            }
+        }
+        if let Some(r) = ridership.filter(|r| r.feed_version == net.feed_version) {
+            // Trips of every service are in the pack; about a third of them
+            // run on one weekday.
+            for (t, riders) in net.trips.iter().zip(&r.trips) {
+                let calls = &net.patterns[t.pattern.ix()].stops;
+                for (call, count) in calls.iter().zip(&riders.stops) {
+                    stops[call.stop.ix()].boardings += count.boardings / 3.0;
+                }
+            }
+        }
+        let mut out = Self::default();
+        for mut s in stops {
+            s.routes.sort_by_cached_key(|c| order(&c.route));
+            if s.mode != Mode::Bus {
+                out.rail
+                    .entry(cell(s.pos.truncate()))
+                    .or_default()
+                    .push(s.id.clone());
+            }
+            if let Some(g) = s.gate.as_ref().filter(|_| union::inside(s.pos.truncate())) {
+                out.gates.insert(g.clone(), s.id.clone());
+            }
+            out.stops.insert(s.id.clone(), s);
+        }
+        out
+    }
+
+    pub(crate) fn stop(&self, id: &str) -> Option<&Stop> {
+        self.stops.get(id)
+    }
+
+    /// Stop at a gate of Union Station's bus concourse.
+    pub(crate) fn gate(&self, name: &str) -> Option<&Stop> {
+        self.stop(self.gates.get(name)?)
+    }
+
+    /// Rail stops within `reach` meters, at most 256, nearest first.
+    pub(crate) fn rail(&self, p: Vec2, reach: f32) -> Vec<&Stop> {
+        let c = cell(p);
+        let mut out: Vec<&Stop> = (-1..=1)
+            .flat_map(|x| (-1..=1).map(move |y| (c.0 + x, c.1 + y)))
+            .filter_map(|c| self.rail.get(&c))
+            .flatten()
+            .map(|id| &self.stops[id])
+            .filter(|s| s.pos.truncate().distance(p) < reach)
+            .collect();
+        out.sort_by(|a, b| {
+            let d = |s: &Stop| s.pos.truncate().distance(p);
+            d(a).total_cmp(&d(b))
+        });
+        out
+    }
+}
+
+fn cell(p: Vec2) -> (i32, i32) {
+    let c = (p / 256.0).floor();
+    (c.x as i32, c.y as i32)
+}
+
+/// Numbered routes first, in numeric order, and then letters.
+fn order(route: &str) -> (bool, u32, String) {
+    let digits: String = route.chars().take_while(char::is_ascii_digit).collect();
+    (
+        digits.is_empty(),
+        digits.parse().unwrap_or(0),
+        route.to_owned(),
+    )
+}
+
+/// Station name without the direction, gate, or track.
+pub(crate) fn short_name(name: &str) -> String {
+    let mut s = name;
+    for cut in [" Gate ", " Track ", " Station", " ["] {
+        if let Some(i) = s.find(cut) {
+            s = &s[..i];
+        }
+    }
+    s.replace(" / ", " & ").trim().to_owned()
+}
+
+/// Whether a station's model takes the place of a building.
+pub fn replaces(tile: &Tile, b: &Building) -> bool {
+    if union::replaces(b) || civic::replaces(b) || garages::replaces(b) {
+        return true;
+    }
+    // Scans show canopies as low buildings.
+    b.height < 9.0
+        && b.name.is_none()
+        && tile.areas.iter().any(|a| {
+            let (c, _, _) = bounding_box(&ring(&b.footprint.outer));
+            let r = ring(&a.shape.outer);
+            a.kind == AreaKind::Platform && (contains(&r, c) || edge_distance(&r, c) < 2.0)
+        })
+}
+
+/// Whether a station's hall opens onto the tunnel road at `p`.
+pub(crate) fn opens(p: Vec2) -> bool {
+    union::opens(p)
+}
+
+pub(crate) fn build(s: &mut Site) {
+    let tile = s.input.tile;
+    for a in &tile.areas {
+        if a.kind == AreaKind::Platform {
+            platforms::platform(s, &ring(&a.shape.outer), a.base);
+        }
+    }
+    for p in &tile.props {
+        match &p.kind {
+            PropKind::BusStopSign { stop } => {
+                let at = s.stand(p.pos);
+                let service = s.service;
+                match service.stop(stop).filter(|s| lynx::serves(s)) {
+                    // Signs face against traffic.
+                    Some(stop) => lynx::station(s, stop, p.heading + PI),
+                    None => stops::sign(s, at, p.heading, stop),
+                }
+            }
+            PropKind::BusShelter => {
+                let at = s.stand(p.pos);
+                stops::shelter(s, at, p.heading);
+            }
+            PropKind::TicketMachine => {
+                let at = s.stand(p.pos);
+                equipment(s, Item::TicketMachine, at, p.heading);
+            }
+            PropKind::FareValidator => {
+                let at = s.stand(p.pos);
+                equipment(s, Item::Validator, at, p.heading);
+            }
+            _ => {}
+        }
+    }
+    union::build(s);
+    civic::build(s);
+    garages::build(s);
+    halls::build(s);
+}
+
+/// Stands a machine on the closest platform, clear of the edge.
+fn equipment(s: &mut Site, item: Item, at: Vec3, heading: f32) {
+    let q = at.truncate();
+    let tile = s.input.tile;
+    let near = tile
+        .areas
+        .iter()
+        .filter(|a| a.kind == AreaKind::Platform)
+        .map(|a| (ring(&a.shape.outer), a.base))
+        .map(|(r, base)| (edge_distance(&r, q), r, base))
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    let Some((_, r, base)) = near.filter(|n| n.0 < 12.0) else {
+        s.add(item, at, heading);
+        return;
+    };
+    let (center, axis, half) = bounding_box(&r);
+    let along = (q - center)
+        .dot(axis)
+        .clamp(1.5 - half.x, (half.x - 1.5).max(1.5 - half.x));
+    let p = center + axis * along;
+    let z = base.unwrap_or_else(|| s.ground(p, at.z));
+    let h = axis.y.atan2(axis.x);
+    s.add(item, p.extend(z), h);
+}

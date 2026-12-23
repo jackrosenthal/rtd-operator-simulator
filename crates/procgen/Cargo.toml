@@ -8,6 +8,7 @@ publish.workspace = true
 ab_glyph.workspace = true
 earcut.workspace = true
 glam.workspace = true
+resvg.workspace = true
 rtd-core.workspace = true
 rtd-render.workspace = true
 rtd-world.workspace = true

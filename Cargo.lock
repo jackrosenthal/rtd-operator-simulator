@@ -4203,6 +4203,7 @@ dependencies = [
  "earcut",
  "glam",
  "rayon",
+ "resvg",
  "rtd-core",
  "rtd-render",
  "rtd-world",

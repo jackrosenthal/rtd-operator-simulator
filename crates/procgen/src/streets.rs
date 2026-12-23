@@ -1,0 +1,239 @@
+//! Finds the street that a building or a prop stands on.
+
+use std::collections::HashMap;
+
+use glam::{Vec2, Vec3};
+use rtd_core::world::{EdgeIx, RailEdgeIx, RailGraph, RailKind, RoadClass, RoadGraph};
+
+use crate::kit::segment;
+use crate::props::signals::{Signalized, signalized};
+
+const CELL: f32 = 64.0;
+
+/// Drivable streets, signals, and tracks, by location.
+#[derive(Default)]
+pub struct Streets {
+    cells: HashMap<(i32, i32), Vec<Segment>>,
+    junctions: Vec<Signalized>,
+    /// Junctions by cell.
+    corners: HashMap<(i32, i32), Vec<u32>>,
+    rails: HashMap<(i32, i32), Vec<Rail>>,
+}
+
+#[derive(Clone, Copy)]
+struct Rail {
+    a: Vec3,
+    b: Vec3,
+    edge: RailEdgeIx,
+    kind: RailKind,
+}
+
+/// Closest point of a track to a query point.
+#[derive(Clone, Copy, Debug)]
+pub struct Track {
+    pub edge: RailEdgeIx,
+    pub kind: RailKind,
+    pub point: Vec3,
+    pub dir: Vec2,
+    pub distance: f32,
+}
+
+#[derive(Clone, Copy)]
+struct Segment {
+    a: Vec2,
+    b: Vec2,
+    z: [f32; 2],
+    edge: EdgeIx,
+    half: f32,
+    class: RoadClass,
+    name: Option<u32>,
+}
+
+/// Point on a street's centerline near a query point.
+#[derive(Clone, Copy, Debug)]
+pub struct Hit {
+    pub edge: EdgeIx,
+    pub class: RoadClass,
+    pub point: Vec2,
+    pub z: f32,
+    /// Unit direction along the edge's points.
+    pub dir: Vec2,
+    /// From the query point to the centerline.
+    pub distance: f32,
+    /// Half the width between the curbs.
+    pub half: f32,
+}
+
+impl Hit {
+    /// From the query point to the curb; negative on the pavement.
+    pub fn curb(&self) -> f32 {
+        self.distance - self.half
+    }
+}
+
+fn cell(p: Vec2) -> (i32, i32) {
+    let c = (p / CELL).floor();
+    (c.x as i32, c.y as i32)
+}
+
+impl Streets {
+    pub fn new(roads: &RoadGraph, rails: &RailGraph) -> Self {
+        let mut cells: HashMap<_, Vec<Segment>> = HashMap::new();
+        for (i, e) in roads.edges.iter().enumerate() {
+            if e.class > RoadClass::Busway || e.tunnel || e.bridge {
+                continue;
+            }
+            for w in e.points.windows(2) {
+                let s = Segment {
+                    a: Vec2::new(w[0][0], w[0][1]),
+                    b: Vec2::new(w[1][0], w[1][1]),
+                    z: [w[0][2], w[1][2]],
+                    edge: EdgeIx(i as u32),
+                    half: e.width() / 2.0,
+                    class: e.class,
+                    name: e.name,
+                };
+                let (lo, hi) = (cell(s.a.min(s.b)), cell(s.a.max(s.b)));
+                for x in lo.0..=hi.0 {
+                    for y in lo.1..=hi.1 {
+                        cells.entry((x, y)).or_default().push(s);
+                    }
+                }
+            }
+        }
+        let junctions = signalized(roads);
+        let mut corners: HashMap<_, Vec<u32>> = HashMap::new();
+        for (i, j) in junctions.iter().enumerate() {
+            corners.entry(cell(j.center)).or_default().push(i as u32);
+        }
+        let mut tracks: HashMap<_, Vec<Rail>> = HashMap::new();
+        for (i, e) in rails.edges.iter().enumerate() {
+            for w in e.points.windows(2) {
+                let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));
+                let r = Rail {
+                    a,
+                    b,
+                    edge: RailEdgeIx(i as u32),
+                    kind: e.kind,
+                };
+                let (lo, hi) = (cell(a.min(b).truncate()), cell(a.max(b).truncate()));
+                for x in lo.0..=hi.0 {
+                    for y in lo.1..=hi.1 {
+                        tracks.entry((x, y)).or_default().push(r);
+                    }
+                }
+            }
+        }
+        Self {
+            cells,
+            junctions,
+            corners,
+            rails: tracks,
+        }
+    }
+
+    /// Tracks within `reach`, nearest first, each once.
+    pub fn tracks(&self, p: Vec2, reach: f32) -> Vec<Track> {
+        let r = Vec2::splat(reach);
+        let (lo, hi) = (cell(p - r), cell(p + r));
+        let mut out: Vec<Track> = Vec::new();
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                for s in self.rails.get(&(x, y)).into_iter().flatten() {
+                    let (distance, t) = segment(p, s.a.truncate(), s.b.truncate());
+                    if distance >= reach {
+                        continue;
+                    }
+                    let hit = Track {
+                        edge: s.edge,
+                        kind: s.kind,
+                        point: s.a.lerp(s.b, t),
+                        dir: (s.b - s.a).truncate().normalize_or(Vec2::X),
+                        distance,
+                    };
+                    match out.iter_mut().find(|o| o.edge == s.edge) {
+                        Some(o) if o.distance > distance => *o = hit,
+                        Some(_) => {}
+                        None => out.push(hit),
+                    }
+                }
+            }
+        }
+        out.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        out
+    }
+
+    /// The closest signalized junction with a center within `reach`.
+    pub fn signalized(&self, p: Vec2, reach: f32) -> Option<&Signalized> {
+        let r = Vec2::splat(reach);
+        let (lo, hi) = (cell(p - r), cell(p + r));
+        (lo.0..=hi.0)
+            .flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y)))
+            .filter_map(|c| self.corners.get(&c))
+            .flatten()
+            .map(|&i| &self.junctions[i as usize])
+            .filter(|j| j.center.distance(p) < reach)
+            .min_by(|a, b| a.center.distance(p).total_cmp(&b.center.distance(p)))
+    }
+
+    /// Direction of the nearest street with a matching name.
+    pub fn named(&self, p: Vec2, reach: f32, keep: impl Fn(u32) -> bool) -> Option<Vec2> {
+        let r = Vec2::splat(reach);
+        let (lo, hi) = (cell(p - r), cell(p + r));
+        let mut best = (reach, None);
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                for s in self.cells.get(&(x, y)).into_iter().flatten() {
+                    let d = segment(p, s.a, s.b).0;
+                    if d < best.0 && s.name.is_some_and(&keep) {
+                        best = (d, Some((s.b - s.a).normalize_or(Vec2::X)));
+                    }
+                }
+            }
+        }
+        best.1
+    }
+
+    /// The street with the nearest curb within `reach` meters that passes
+    /// `keep`.
+    pub fn nearest(&self, p: Vec2, reach: f32, keep: impl Fn(RoadClass) -> bool) -> Option<Hit> {
+        let r = Vec2::splat(reach);
+        let (lo, hi) = (cell(p - r), cell(p + r));
+        let mut best: Option<Hit> = None;
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                for s in self.cells.get(&(x, y)).into_iter().flatten() {
+                    if !keep(s.class) {
+                        continue;
+                    }
+                    let (distance, t) = segment(p, s.a, s.b);
+                    if distance < reach && best.is_none_or(|b| distance - s.half < b.curb()) {
+                        best = Some(Hit {
+                            edge: s.edge,
+                            class: s.class,
+                            point: s.a.lerp(s.b, t),
+                            z: s.z[0] + (s.z[1] - s.z[0]) * t,
+                            dir: (s.b - s.a).normalize_or(Vec2::X),
+                            distance,
+                            half: s.half,
+                        });
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    /// The nearest street with traffic and an address, not an alley or a
+    /// driveway.
+    pub fn front(&self, p: Vec2, reach: f32) -> Option<Hit> {
+        self.nearest(p, reach, |c| {
+            c <= RoadClass::Residential || c == RoadClass::Busway
+        })
+    }
+
+    /// Distance to any pavement's edge.
+    pub fn clearance(&self, p: Vec2, reach: f32) -> f32 {
+        self.nearest(p, reach, |_| true).map_or(reach, |h| h.curb())
+    }
+}

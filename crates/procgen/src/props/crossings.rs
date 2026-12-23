@@ -1,0 +1,197 @@
+//! Grade crossing gates, and the overhead wires of the electric lines.
+
+use std::f32::consts::FRAC_PI_2;
+
+use glam::{Quat, Vec2, Vec3};
+use rtd_core::world::{PropKind, RailKind, RoadClass};
+use rtd_render::Transform;
+
+use super::items::{CONTACT, Item, REACH};
+use super::{CrossingGate, Site};
+use crate::kit::{Builder, Skin, rgb};
+
+pub(super) fn gate(s: &mut Site, at: Vec3, heading: f32) {
+    let q = at.truncate();
+    let road = s.streets.nearest(q, 25.0, |c| c <= RoadClass::Busway);
+    let toward = road.map_or(Vec2::from_angle(heading + FRAC_PI_2), |r| {
+        (r.point - q).normalize_or(Vec2::X)
+    });
+    // The gate stands to the right of the traffic that it stops.
+    let facing = -Vec2::new(toward.y, -toward.x);
+    let face = facing.y.atan2(facing.x);
+    let reach = road.map_or(5.0, |r| {
+        let oneway = {
+            let lanes = &s.input.roads.edges[r.edge.ix()].lanes;
+            lanes.iter().all(|l| l.forward) || lanes.iter().all(|l| !l.forward)
+        };
+        r.distance + if oneway { r.half - 0.6 } else { -0.4 }
+    });
+    s.add(Item::GateMast, at, face);
+    s.add(Item::GateFlashers, at, face);
+    let flashers = [0, 1].map(|side| {
+        let i = s.add(Item::Flasher(side), at, face);
+        s.out.instances[i].visible = false;
+        vec![i]
+    });
+    let down = Quat::from_rotation_z(toward.y.atan2(toward.x));
+    let up = down * Quat::from_rotation_y(-1.48);
+    let halves = (reach.clamp(3.0, 11.0) * 2.0) as u8;
+    let pivot = at + facing.extend(0.0) * 0.28 + Vec3::Z * 1.15;
+    let arm = s.add_turned(Item::GateArm(halves), pivot, up);
+    s.out.gates.push(CrossingGate {
+        edge: road.map(|r| r.edge),
+        arm,
+        down,
+        up,
+        flashers,
+    });
+}
+
+/// Poles every span along the tile's electrified track, and the wires.
+pub(super) fn catenary(s: &mut Site) {
+    const SPAN: f32 = 42.0;
+    let mapped: Vec<Vec2> = s
+        .input
+        .tile
+        .props
+        .iter()
+        .filter(|p| matches!(p.kind, PropKind::CatenaryPole))
+        .map(|p| Vec2::new(p.pos[0], p.pos[1]))
+        .collect();
+    let mut poles: Vec<(Vec3, bool)> = Vec::new();
+    for &p in &mapped {
+        let track = s.streets.tracks(p, 7.0);
+        let z = track
+            .first()
+            .map_or_else(|| s.input.tile.terrain[0], |t| t.point.z);
+        poles.push((
+            p.extend(s.ground(p, z)),
+            track
+                .first()
+                .is_some_and(|t| t.kind == RailKind::CommuterRail),
+        ));
+    }
+    let rails = s.input.rails;
+    for &r in &s.input.tile.rails {
+        let e = &rails.edges[r.ix()];
+        if !e.electrified || e.tunnel || e.points.len() < 2 {
+            continue;
+        }
+        let points: Vec<Vec3> = e.points.iter().map(|&p| Vec3::from(p)).collect();
+        let mut lengths = vec![0.0];
+        for w in points.windows(2) {
+            lengths.push(lengths[lengths.len() - 1] + w[0].distance(w[1]));
+        }
+        let total = lengths[lengths.len() - 1];
+        let at = |d: f32| {
+            let i = lengths
+                .partition_point(|&l| l <= d)
+                .clamp(1, points.len() - 1);
+            let t = (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1]).max(1e-3);
+            let dir = (points[i] - points[i - 1]).normalize_or(Vec3::X);
+            (points[i - 1].lerp(points[i], t.clamp(0.0, 1.0)), dir)
+        };
+        // Add poles where none are mapped.
+        let n = (total / SPAN).round() as usize;
+        for k in 0..n {
+            let (p, dir) = at((k as f32 + 0.5) * total / n as f32);
+            if poles.iter().any(|q| q.0.distance(p) < SPAN * 0.75) {
+                continue;
+            }
+            let side = dir.truncate().perp().normalize_or(Vec2::Y);
+            let beside = |d: f32| {
+                s.streets
+                    .tracks(p.truncate() + side * d, 1.4)
+                    .iter()
+                    .any(|t| t.edge != r)
+            };
+            // Between the tracks when there are two, or else outside.
+            let shift = if beside(4.5) {
+                2.25
+            } else if beside(-4.5) {
+                -2.25
+            } else {
+                2.9
+            };
+            let q = p.truncate() + side * shift;
+            if s.streets.clearance(q, 4.0) < 0.3 {
+                continue;
+            }
+            let z = s.ground(q, p.z);
+            poles.push((q.extend(z), e.kind == RailKind::CommuterRail));
+        }
+        wires(s, total, at, &poles, e.kind == RailKind::CommuterRail);
+    }
+    for (p, commuter) in poles {
+        let tracks = s.streets.tracks(p.truncate(), 6.5);
+        let heading = tracks.first().map_or(0.0, |t| {
+            let d = t.point.truncate() - p.truncate();
+            d.y.atan2(d.x)
+        });
+        s.add(Item::Mast { commuter }, p, heading);
+        let mut arms: Vec<Vec2> = Vec::new();
+        for t in &tracks {
+            let d = t.point.truncate() - p.truncate();
+            let len = d.length();
+            if !(1.2..5.2).contains(&len) || arms.iter().any(|a| a.dot(d.normalize()) > 0.5) {
+                continue;
+            }
+            arms.push(d.normalize());
+            let mut turn = Transform::heading(p.with_z(t.point.z).as_dvec3(), d.y.atan2(d.x));
+            turn.scale.x = len / REACH;
+            let i = s.add(Item::CatenaryArm, p, 0.0);
+            s.out.instances[i].transform = turn;
+        }
+    }
+}
+
+/// Contact wire, and the messenger that sags between supports.
+fn wires(
+    s: &mut Site,
+    total: f32,
+    at: impl Fn(f32) -> (Vec3, Vec3),
+    poles: &[(Vec3, bool)],
+    commuter: bool,
+) {
+    let steps = (total / 6.0).ceil().max(1.0) as usize;
+    let copper = Skin::new(s.lib.palette.paint, rgb(0x3b3531));
+    let mut path = Vec::with_capacity(steps + 1);
+    for i in 0..=steps {
+        let d = total * i as f32 / steps as f32;
+        let (p, _) = at(d);
+        let near = poles
+            .iter()
+            .map(|q| q.0.truncate().distance(p.truncate()))
+            .fold(28.0, f32::min);
+        // A parabola between supports, about 21 m from each at the middle.
+        let x = (near / 21.0).min(1.0);
+        let sag = 0.75 * (1.0 - (1.0 - x) * (1.0 - x));
+        path.push((s.local(p), sag));
+    }
+    let lift = if commuter { 0.9 } else { 0.0 };
+    let low = CONTACT + lift;
+    let contact: Vec<Vec3> = path.iter().map(|(p, _)| *p + Vec3::Z * low).collect();
+    let messenger: Vec<Vec3> = path
+        .iter()
+        .map(|(p, sag)| *p + Vec3::Z * (low + 1.42 - sag))
+        .collect();
+    for (b, sides) in [(&mut s.near, 4), (&mut s.far, 3)] {
+        b.pipe(copper, &contact, 0.011, sides);
+        b.pipe(copper, &messenger, 0.011, sides);
+    }
+    for i in (1..steps).step_by(2) {
+        s.near
+            .tube(copper, contact[i], messenger[i], 0.005, 0.005, 3, false);
+    }
+}
+
+/// Wire hanging between two supports.
+pub(super) fn hang(b: &mut Builder, s: Skin, a: Vec3, z: Vec3, sag: f32, r: f32, n: usize) {
+    let path: Vec<Vec3> = (0..=n)
+        .map(|i| {
+            let t = i as f32 / n as f32;
+            a.lerp(z, t) - Vec3::Z * sag * 4.0 * t * (1.0 - t)
+        })
+        .collect();
+    b.pipe(s, &path, r, 3);
+}

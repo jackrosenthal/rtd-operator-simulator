@@ -268,6 +268,7 @@ pub struct Palette {
     letters: Letters,
     atlas: TextureId,
     ink: [MaterialId; 3],
+    logos: [MaterialId; 3],
     windows: [MaterialId; 7],
     lamps: [MaterialId; Lamp::ALL.len()],
     /// White gloss paint, tinted per vertex.
@@ -288,6 +289,62 @@ pub struct Palette {
     pub void: MaterialId,
     /// Two-sided and thin: chain-link mesh with holes.
     pub chain_link: MaterialId,
+}
+
+/// RTD's logo, shared with the vehicles' liveries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Logo {
+    Red,
+    White,
+    /// White on a red square.
+    Square,
+}
+
+impl Logo {
+    /// Width over height.
+    pub fn aspect(self) -> f32 {
+        if self == Logo::Square {
+            1.0
+        } else {
+            43.8 / 20.2
+        }
+    }
+
+    fn svg(self) -> &'static str {
+        match self {
+            Logo::Red => include_str!("../../../assets/liveries/rtd/logo-red.svg"),
+            Logo::White => include_str!("../../../assets/liveries/rtd/logo-white.svg"),
+            Logo::Square => include_str!("../../../assets/liveries/rtd/square.svg"),
+        }
+    }
+}
+
+/// Renders vector art `width` pixels wide.
+fn rasterize(svg: &str, width: u32) -> Image {
+    use resvg::{tiny_skia, usvg};
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())
+        .expect("bundled art is valid");
+    let k = width as f32 / tree.size().width();
+    let height = (tree.size().height() * k).ceil() as u32;
+    let mut map = tiny_skia::Pixmap::new(width, height).expect("art has a size");
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(k, k),
+        &mut map.as_mut(),
+    );
+    let rgba = map
+        .pixels()
+        .iter()
+        .flat_map(|p| {
+            let c = p.demultiply();
+            [c.red(), c.green(), c.blue(), c.alpha()]
+        })
+        .collect();
+    Image {
+        width,
+        height,
+        rgba,
+    }
 }
 
 impl Palette {
@@ -349,6 +406,13 @@ impl Palette {
             ink: [ink(0.0, 0.0), ink(0.9, 0.0), ink(0.0, 260.0)],
             windows,
             lamps,
+            logos: [Logo::Red, Logo::White, Logo::Square].map(|l| {
+                up.add_material(&Material {
+                    shading: Shading::Decal { wear: 0.0 },
+                    roughness: 0.4,
+                    ..Material::image(up.create_image(rasterize(l.svg(), 256)))
+                })
+            }),
             paint: plain(0.4),
             matte: plain(0.85),
             steel: up.add_material(&Material {
@@ -452,6 +516,36 @@ impl Palette {
             pen += g.advance * hx;
         }
         width
+    }
+
+    /// RTD's logo `height` meters tall, centered on the frame's origin.
+    pub fn logo(&self, b: &mut Builder, f: &Frame, logo: Logo, height: f32) {
+        let (u, v) = (height * logo.aspect() / 2.0, height / 2.0);
+        let skin = Skin::new(self.logos[logo as usize], WHITE);
+        b.picture(skin, f, [-u, u, -v, v], 0.006, [0.0, 0.0, 1.0, 1.0]);
+    }
+
+    pub fn painted(&self, c: Color) -> Skin {
+        Skin::new(self.paint, c)
+    }
+
+    pub fn flat(&self, c: Color) -> Skin {
+        Skin::new(self.matte, c)
+    }
+
+    pub fn sheeted(&self, c: Color) -> Skin {
+        Skin::new(self.sheeting, c)
+    }
+
+    /// Writes one line on a frame, with the baseline and the alignment point
+    /// at the origin.
+    pub fn label(&self, b: &mut Builder, f: &Frame, s: &str, style: &Text) -> f32 {
+        self.write(b, f, *style, [0.0; 3], s)
+    }
+
+    /// Like [`Palette::label`], condensed to at most `max` meters.
+    pub fn label_within(&self, b: &mut Builder, f: &Frame, s: &str, style: &Text, max: f32) -> f32 {
+        self.write_within(b, f, *style, [0.0; 3], max, s)
     }
 
     /// Registers an image as painted, lit, or both; for logos and posters.

@@ -101,6 +101,13 @@ pub fn build(
                 }
             }
             Level::Tunnel => {
+                let rim: Vec<Side> = rim
+                    .into_iter()
+                    .filter(|side| {
+                        let mid = (side.a + side.b).truncate() / 2.0 + origin.as_vec2();
+                        !crate::stations::opens(mid)
+                    })
+                    .collect();
                 tunnel(&mut out, s, &rim, m);
                 for c in &mouths {
                     portal(&mut out, c, ground, m);

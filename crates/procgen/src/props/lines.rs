@@ -1,0 +1,400 @@
+//! Fences, walls, guard rails, hedges, and power lines.
+
+use glam::{Vec2, Vec3};
+use rtd_core::world::{LineKind, PropKind, RoadClass};
+use rtd_render::Surface;
+
+use super::Site;
+use super::crossings::hang;
+use super::items::{BLACK, Item, POLE_HEIGHT, WIRES, galvanized};
+use crate::buildings::district::{District, district};
+use crate::kit::{Builder, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
+
+#[derive(Clone, Copy, PartialEq)]
+enum Fence {
+    ChainLink,
+    Wood,
+    Iron,
+}
+
+pub(super) fn build(s: &mut Site) {
+    let tile = s.input.tile;
+    for l in &tile.lines {
+        let mut path: Vec<Vec3> = Vec::new();
+        for w in l.points.windows(2) {
+            // Follow the ground between vertices.
+            let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));
+            let n = ((a.truncate().distance(b.truncate()) / 8.0).ceil() as usize).max(1);
+            for i in 0..n {
+                path.push(a.lerp(b, i as f32 / n as f32));
+            }
+        }
+        path.extend(l.points.last().map(|&p| Vec3::from(p)));
+        if path.len() < 2 {
+            continue;
+        }
+        if l.kind == LineKind::PowerLine {
+            power_line(s, &l.points);
+            continue;
+        }
+        let path: Vec<Vec3> = path
+            .into_iter()
+            .map(|p| s.local(s.stand(p.to_array())))
+            .collect();
+        let mid = path[path.len() / 2].truncate() + s.origin.truncate().as_vec2();
+        let mut r = Rng::at(mid.x, mid.y);
+        match l.kind {
+            LineKind::Fence => {
+                let kind = fence_kind(s, mid, &mut r);
+                fence(s, &path, kind, &mut r);
+            }
+            LineKind::Wall => {
+                let skin = r.pick(&[
+                    Skin::from(Surface::Stone),
+                    Skin::from(Surface::BrickRed),
+                    Skin::from(Surface::ConcreteWall),
+                ]);
+                wall(s, &path, skin, r.range(0.8, 1.6), 0.28);
+            }
+            LineKind::RetainingWall => {
+                wall(s, &path, Surface::ConcreteWall.into(), 0.9, 0.35);
+            }
+            LineKind::GuardRail => guard_rail(s, &path),
+            LineKind::Hedge => {
+                let skin = Skin::new(Surface::Grass.into(), rgb(0x9fb088));
+                wall(s, &path, skin, r.range(0.9, 1.5), 0.8);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn fence_kind(s: &Site, p: Vec2, r: &mut Rng) -> Fence {
+    let fast = s
+        .streets
+        .nearest(p, 30.0, |c| c <= RoadClass::Trunk)
+        .is_some();
+    if fast || !s.streets.tracks(p, 25.0).is_empty() {
+        return Fence::ChainLink;
+    }
+    match district(p) {
+        District::Prewar | District::Midcentury | District::Suburb | District::Foothills => {
+            if r.chance(0.55) {
+                Fence::Wood
+            } else {
+                Fence::ChainLink
+            }
+        }
+        District::RiNo => Fence::ChainLink,
+        _ => Fence::Iron,
+    }
+}
+
+fn fence(s: &mut Site, path: &[Vec3], kind: Fence, r: &mut Rng) {
+    let pal = &s.lib.palette;
+    let h = match kind {
+        Fence::ChainLink => 1.8,
+        Fence::Wood => 1.75,
+        Fence::Iron => 1.2,
+    };
+    let wood = shade(rgb(0xe0d0ba), r.range(0.7, 1.0));
+    for w in path.windows(2) {
+        let (a, z) = (w[0], w[1]);
+        let len = a.distance(z);
+        if len < 0.2 {
+            continue;
+        }
+        let f = Frame::wall(a, z);
+        let sheet = |b: &mut Builder, skin: Skin, v0: f32, v1: f32| {
+            let q = [
+                a + Vec3::Z * v0,
+                z + Vec3::Z * v0,
+                z + Vec3::Z * v1,
+                a + Vec3::Z * v1,
+            ];
+            b.quad(skin, q);
+            b.quad(skin, [q[1], q[0], q[3], q[2]]);
+        };
+        let n = (len / 2.6).ceil() as usize;
+        match kind {
+            Fence::ChainLink => {
+                let mesh = Skin::from(pal.chain_link);
+                for b in [&mut s.near, &mut s.far] {
+                    sheet(b, mesh, 0.03, h);
+                }
+                for i in 0..n {
+                    let p = a.lerp(z, i as f32 / n as f32);
+                    s.near
+                        .tube(galvanized(), p, p + Vec3::Z * h, 0.028, 0.028, 5, false);
+                }
+                s.near.tube(
+                    galvanized(),
+                    a + Vec3::Z * h,
+                    z + Vec3::Z * h,
+                    0.02,
+                    0.02,
+                    4,
+                    false,
+                );
+            }
+            Fence::Wood => {
+                let skin = Skin::new(Surface::WoodPlanks.into(), wood);
+                sheet(&mut s.far, skin, 0.04, h);
+                // Pickets of slightly different heights.
+                let count = (len / 0.45).ceil() as usize;
+                for i in 0..count {
+                    let (t0, t1) = (i as f32 / count as f32, (i + 1) as f32 / count as f32);
+                    let top = h + r.range(-0.015, 0.015);
+                    let (p, q) = (a.lerp(z, t0), a.lerp(z, t1));
+                    let tone = skin.shaded(r.range(0.88, 1.05));
+                    let v = [
+                        p + Vec3::Z * 0.04,
+                        q + Vec3::Z * 0.04,
+                        q + Vec3::Z * top,
+                        p + Vec3::Z * top,
+                    ];
+                    s.near.quad(tone, v);
+                    s.near.quad(tone, [v[1], v[0], v[3], v[2]]);
+                }
+                for v in [0.4, 1.4] {
+                    s.near
+                        .bar(skin, &f, 0.0, len, v, v + 0.09, -0.05, -0.005, skip::ENDS);
+                }
+            }
+            Fence::Iron => {
+                let skin = pal.painted(BLACK);
+                for v in [0.15, h - 0.12] {
+                    let (p, q) = (a + Vec3::Z * v, z + Vec3::Z * v);
+                    s.near.tube(skin, p, q, 0.016, 0.016, 4, false);
+                    s.far.tube(skin, p, q, 0.02, 0.02, 3, false);
+                }
+                let count = (len / 0.13) as usize;
+                for i in 0..count {
+                    let u = (i as f32 + 0.5) / count as f32;
+                    let p = a + (z - a) * u;
+                    s.near.tube(
+                        skin,
+                        p + Vec3::Z * 0.06,
+                        p + Vec3::Z * h,
+                        0.009,
+                        0.006,
+                        3,
+                        false,
+                    );
+                }
+                for i in 0..n {
+                    let p = a.lerp(z, i as f32 / n as f32);
+                    for b in [&mut s.near, &mut s.far] {
+                        b.tube(skin, p, p + Vec3::Z * (h + 0.06), 0.03, 0.03, 4, true);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) {
+    let cap = skin.shaded(1.12);
+    for w in path.windows(2) {
+        let side = (w[1] - w[0])
+            .with_z(0.0)
+            .normalize_or(Vec3::X)
+            .cross(Vec3::Z)
+            * thick
+            / 2.0;
+        let (a, z) = (w[0] - Vec3::Z * 0.4, w[1] - Vec3::Z * 0.4);
+        let up = Vec3::Z * (h + 0.4);
+        for b in [&mut s.near, &mut s.far] {
+            b.quad(skin, [a + side, z + side, z + side + up, a + side + up]);
+            b.quad(skin, [z - side, a - side, a - side + up, z - side + up]);
+            b.quad(
+                cap,
+                [a + side + up, z + side + up, z - side + up, a - side + up],
+            );
+        }
+    }
+    for (p, q) in [
+        (path[0], path[1]),
+        (path[path.len() - 1], path[path.len() - 2]),
+    ] {
+        let d = (q - p).with_z(0.0).normalize_or(Vec3::X);
+        let side = d.cross(Vec3::Z) * thick / 2.0;
+        let up = Vec3::Z * h;
+        s.near
+            .quad(skin, [p - side, p + side, p + side + up, p - side + up]);
+    }
+}
+
+fn guard_rail(s: &mut Site, path: &[Vec3]) {
+    let steel = galvanized();
+    let road = |p: Vec3| {
+        let q = p.truncate() + s.origin.truncate().as_vec2();
+        s.streets.nearest(q, 25.0, |_| true).map(|h| h.point - q)
+    };
+    let toward = road(path[path.len() / 2]).unwrap_or(Vec2::Y);
+    for w in path.windows(2) {
+        let (mut a, mut z) = (w[0], w[1]);
+        let out = (z - a).cross(Vec3::Z).truncate();
+        if out.dot(toward) < 0.0 {
+            std::mem::swap(&mut a, &mut z);
+        }
+        let f = Frame::wall(a, z);
+        let len = (z - a).truncate().length();
+        // W-beam.
+        let profile = [
+            (0.45, 0.0),
+            (0.53, 0.08),
+            (0.61, 0.02),
+            (0.69, 0.08),
+            (0.77, 0.0),
+        ];
+        for p in profile.windows(2) {
+            let q = [
+                a + Vec3::Z * p[0].0 + f.n * p[0].1,
+                z + Vec3::Z * p[0].0 + f.n * p[0].1,
+                z + Vec3::Z * p[1].0 + f.n * p[1].1,
+                a + Vec3::Z * p[1].0 + f.n * p[1].1,
+            ];
+            for b in [&mut s.near, &mut s.far] {
+                b.quad(steel, q);
+                b.quad(steel, [q[1], q[0], q[3], q[2]]);
+            }
+        }
+        let n = (len / 1.9).ceil() as usize;
+        for i in 0..n {
+            let p = a.lerp(z, (i as f32 + 0.5) / n as f32) - f.n * 0.12;
+            s.near.cuboid(
+                steel,
+                p - Vec3::new(0.05, 0.05, 0.2),
+                p + Vec3::new(0.05, 0.05, 0.75),
+            );
+        }
+    }
+}
+
+fn span(s: &mut Site, a: Vec3, z: Vec3, wires: &[(f32, f32)]) {
+    let len = a.distance(z);
+    if !(6.0..140.0).contains(&len) {
+        return;
+    }
+    let side = (z - a).with_z(0.0).normalize_or(Vec3::X);
+    let side = Vec3::new(-side.y, side.x, 0.0);
+    let (a, z) = (s.local(a), s.local(z));
+    let pal = &s.lib.palette;
+    for (i, &(d, h)) in wires.iter().enumerate() {
+        // The lowest is a thick bundle of phone and cable lines.
+        let phone = i == wires.len() - 1;
+        let skin = pal.painted(rgb(if phone { 0x18191a } else { 0x4d5052 }));
+        let up = side * d + Vec3::Z * h;
+        let r = if phone { 0.028 } else { 0.009 };
+        let sag = len * if phone { 0.02 } else { 0.014 };
+        hang(&mut s.near, skin, a + up, z + up, sag, r, 8);
+        hang(&mut s.far, skin, a + up, z + up, sag, r, 4);
+    }
+}
+
+fn power_line(s: &mut Site, points: &[[f32; 3]]) {
+    let poles: Vec<Vec3> = points
+        .iter()
+        .filter(|p| {
+            // Lines often end on a building.
+            let q = Vec2::new(p[0], p[1]);
+            !s.input
+                .tile
+                .buildings
+                .iter()
+                .any(|b| contains(&ring(&b.footprint.outer), q))
+        })
+        .map(|&p| s.stand(p))
+        .collect();
+    for (i, &p) in poles.iter().enumerate() {
+        let q = p.truncate();
+        let mapped = s.input.tile.props.iter().any(|m| {
+            matches!(m.kind, PropKind::PowerPole) && Vec2::new(m.pos[0], m.pos[1]).distance(q) < 5.0
+        });
+        if !mapped {
+            let to = poles[(i + 1).min(poles.len() - 1)] - poles[i.saturating_sub(1)];
+            s.add(Item::PowerPole { transformer: false }, p, to.y.atan2(to.x));
+        }
+    }
+    for w in poles.windows(2) {
+        span(s, w[0], w[1], &WIRES);
+    }
+}
+
+/// Denver strings power and phone lines along the alleys of older
+/// neighborhoods.
+pub(super) fn alleys(s: &mut Site) {
+    let blocks: Vec<(Vec2, Vec2, Vec<Vec2>)> = s
+        .input
+        .tile
+        .buildings
+        .iter()
+        .map(|b| {
+            let r = ring(&b.footprint.outer);
+            let lo = r.iter().copied().fold(Vec2::INFINITY, Vec2::min);
+            let hi = r.iter().copied().fold(Vec2::NEG_INFINITY, Vec2::max);
+            (lo - 0.4, hi + 0.4, r)
+        })
+        .collect();
+    let blocked = |p: Vec2| {
+        blocks
+            .iter()
+            .any(|(lo, hi, r)| p.cmpge(*lo).all() && p.cmple(*hi).all() && contains(r, p))
+    };
+    let roads = s.input.roads;
+    for &e in &s.input.tile.roads {
+        let edge = &roads.edges[e.ix()];
+        if edge.class != RoadClass::Alley || edge.points.len() < 2 {
+            continue;
+        }
+        let points: Vec<Vec3> = edge.points.iter().map(|&p| Vec3::from(p)).collect();
+        let total: f32 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
+        let mid = points[points.len() / 2].truncate();
+        let wired = matches!(
+            district(mid),
+            District::Prewar | District::CapitolHill | District::Midcentury | District::RiNo
+        );
+        if !wired || total < 45.0 {
+            continue;
+        }
+        let n = (total / 38.0).round().max(2.0) as usize;
+        // One side for a whole street of alleys.
+        let side = if ((mid.x / 120.0) as i32 ^ (mid.y / 200.0) as i32) & 1 == 0 {
+            1.0
+        } else {
+            -1.0
+        };
+        let mut poles: Vec<Vec3> = Vec::new();
+        for k in 0..=n {
+            let mut d = (total - 8.0) * k as f32 / n as f32 + 4.0;
+            let mut spot = None;
+            for w in points.windows(2) {
+                let len = w[0].distance(w[1]);
+                if d <= len || w[1] == points[points.len() - 1] {
+                    let dir = (w[1] - w[0]).truncate().normalize_or(Vec2::X);
+                    let p = w[0].lerp(w[1], (d / len.max(0.01)).min(1.0));
+                    let q = p.truncate() + dir.perp() * side * (edge.width() / 2.0 + 0.45);
+                    spot = Some((q, p.z));
+                    break;
+                }
+                d -= len;
+            }
+            if let Some((q, z)) = spot
+                && !blocked(q)
+            {
+                poles.push(q.extend(s.ground(q, z)));
+            }
+        }
+        let mut r = Rng::at(mid.x, mid.y);
+        for (i, &p) in poles.iter().enumerate() {
+            let to = poles[(i + 1).min(poles.len() - 1)] - poles[i.saturating_sub(1)];
+            let transformer = r.chance(0.5);
+            s.add(Item::PowerPole { transformer }, p, to.y.atan2(to.x));
+        }
+        for w in poles.windows(2) {
+            span(s, w[0], w[1], &WIRES);
+        }
+    }
+    debug_assert!(WIRES.iter().all(|w| w.1 < POLE_HEIGHT));
+}

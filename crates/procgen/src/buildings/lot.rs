@@ -1,0 +1,212 @@
+//! One building's footprint, walls, and surroundings, ready for a style to
+//! draw.
+
+use glam::{DVec3, Vec2, Vec3};
+use rtd_core::world::{Building, BuildingKind, Polygon, Roof};
+
+use super::district::{District, district};
+use crate::kit::{Frame, Rng, area, centroid, contains, edge_distance, local, ring, tidy};
+use crate::streets::{Hit, Streets};
+
+pub struct Wall {
+    /// Origin at the left end of the wall, at the building's base.
+    pub f: Frame,
+    pub len: f32,
+    /// Height covered by a neighbor that touches the wall.
+    pub party: f32,
+    /// Street in front of the wall, when nothing stands between.
+    pub street: Option<Hit>,
+    /// Highest ground along the wall, above the building's base.
+    pub ground: f32,
+}
+
+impl Wall {
+    pub fn faces_street(&self) -> bool {
+        self.street.is_some() && self.party < 2.0
+    }
+}
+
+pub struct Lot<'a> {
+    pub src: &'a Building,
+    pub poly: Polygon,
+    pub outer: Vec<Vec2>,
+    pub walls: Vec<Wall>,
+    /// Index of the wall with the main entrance.
+    pub front: usize,
+    /// Base elevation in tile space.
+    pub base: f32,
+    pub height: f32,
+    pub area: f32,
+    pub center: Vec2,
+    pub world: Vec2,
+    pub district: District,
+    /// Name of the street in front.
+    pub on: Option<&'a str>,
+}
+
+impl<'a> Lot<'a> {
+    pub fn kind(&self) -> BuildingKind {
+        self.src.kind
+    }
+
+    pub fn roof(&self) -> Roof {
+        self.src.roof
+    }
+
+    pub fn rng(&self, salt: u64) -> Rng {
+        let mut r = Rng::at(self.world.x, self.world.y);
+        Rng::new(r.bits() ^ salt.wrapping_mul(0x9e37_79b9_7f4a_7c15))
+    }
+
+    pub fn front(&self) -> &Wall {
+        &self.walls[self.front]
+    }
+
+    pub fn on_street(&self, name: &str) -> bool {
+        self.on.is_some_and(|s| s.contains(name))
+    }
+}
+
+/// Prepares every building of a tile.  `ground` gives the elevation at a world
+/// position.
+pub fn lots<'a>(
+    buildings: impl Iterator<Item = &'a Building>,
+    origin: DVec3,
+    streets: &Streets,
+    names: &dyn Fn(&Hit) -> Option<&'a str>,
+    ground: &dyn Fn(Vec2) -> f32,
+) -> Vec<Lot<'a>> {
+    let o = origin.truncate().as_vec2();
+    let mut out: Vec<Lot> = buildings
+        .filter_map(|src| {
+            let mut poly = local(&src.footprint, origin);
+            let outer = tidy(&ring(&poly.outer), 0.12);
+            let size = area(&outer);
+            if outer.len() < 3 || size < 3.0 {
+                return None;
+            }
+            poly.outer = outer.iter().map(|p| p.to_array()).collect();
+            for h in &mut poly.holes {
+                *h = tidy(&ring(h), 0.12).iter().map(|p| p.to_array()).collect();
+            }
+            poly.holes.retain(|h| h.len() >= 3);
+            let center = centroid(&outer);
+            Some(Lot {
+                src,
+                poly,
+                walls: Vec::new(),
+                front: 0,
+                base: src.base - origin.z as f32,
+                height: src.height.max(2.4),
+                area: size,
+                center,
+                world: center + o,
+                district: district(center + o),
+                on: None,
+                outer,
+            })
+        })
+        .collect();
+
+    // Neighbors on a coarse grid.
+    const CELL: f32 = 32.0;
+    let key = |p: Vec2| ((p.x / CELL).floor() as i32, (p.y / CELL).floor() as i32);
+    let mut near: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+    for (i, l) in out.iter().enumerate() {
+        let lo = key(l.outer.iter().copied().reduce(Vec2::min).unwrap() - 1.0);
+        let hi = key(l.outer.iter().copied().reduce(Vec2::max).unwrap() + 1.0);
+        for x in lo.0..=hi.0 {
+            for y in lo.1..=hi.1 {
+                near.entry((x, y)).or_default().push(i);
+            }
+        }
+    }
+    let covered = |me: usize, p: Vec2, slack: f32| -> f32 {
+        near.get(&key(p))
+            .into_iter()
+            .flatten()
+            .filter(|&&i| i != me && out[i].src.min_height < 1.0)
+            .map(|&i| &out[i])
+            .filter(|l| contains(&l.outer, p) || edge_distance(&l.outer, p) < slack)
+            .map(|l| l.base + l.height)
+            .fold(f32::MIN, f32::max)
+    };
+
+    let mut walls: Vec<(Vec<Wall>, usize, Option<&str>)> = Vec::with_capacity(out.len());
+    for (i, l) in out.iter().enumerate() {
+        let mut list = Vec::new();
+        let mut best = (f32::MIN, 0, None);
+        let rings = std::iter::once(&l.poly.outer).chain(&l.poly.holes);
+        for (nth, r) in rings.enumerate() {
+            let r = ring(r);
+            let outside = nth == 0;
+            for k in 0..r.len() {
+                let (a, b) = (r[k], r[(k + 1) % r.len()]);
+                let len = a.distance(b);
+                if len < 0.05 {
+                    continue;
+                }
+                let f = Frame::wall(a.extend(l.base), b.extend(l.base));
+                let n = f.n.truncate();
+                let party = [0.25, 0.5, 0.75]
+                    .map(|t| covered(i, a.lerp(b, t) + n * 0.6, 0.4) - l.base)
+                    .into_iter()
+                    .fold(f32::MAX, f32::min)
+                    .max(0.0);
+                let mid = a.lerp(b, 0.5) + o;
+                let street = (outside && party < 2.0)
+                    .then(|| streets.front(mid, 45.0))
+                    .flatten()
+                    .filter(|h| (h.point - mid).normalize_or_zero().dot(n) > 0.6)
+                    .filter(|h| {
+                        // Something stands between the wall and the street.
+                        let to = h.point - mid;
+                        let steps = (h.curb() / 3.0) as i32;
+                        !(1..steps).any(|s| {
+                            covered(i, mid - o + to * (s as f32 * 3.0 / h.distance), 0.0) > l.base
+                        })
+                    });
+                let high = [a + o, mid, b + o]
+                    .map(|p| ground(p + n * 0.5) - src_base(l))
+                    .into_iter()
+                    .fold(0.0, f32::max)
+                    .min(3.0);
+                if outside {
+                    let score = match &street {
+                        Some(h) => {
+                            len.min(25.0) * 2.0 - h.curb() - 6.0 * h.class as u8 as f32 + 60.0
+                        }
+                        None => len.min(20.0) - party * 4.0,
+                    };
+                    if score > best.0 {
+                        best = (score, list.len(), street.as_ref().and_then(names));
+                    }
+                }
+                list.push(Wall {
+                    f,
+                    len,
+                    party,
+                    street,
+                    ground: high,
+                });
+            }
+        }
+        walls.push((list, best.1, best.2));
+    }
+    for (l, (w, front, on)) in out.iter_mut().zip(walls) {
+        l.walls = w;
+        l.front = front;
+        l.on = on;
+    }
+    out
+}
+
+fn src_base(l: &Lot) -> f32 {
+    l.src.base
+}
+
+/// Point on the ground plane of a frame, `u` along and `d` out.
+pub fn plan(f: &Frame, u: f32, d: f32) -> Vec2 {
+    let p: Vec3 = f.at(u, 0.0, d);
+    p.truncate()
+}

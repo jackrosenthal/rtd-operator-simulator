@@ -8,7 +8,7 @@
 use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
-use crate::kit::{Builder, Color, Frame, Skin, rgb, shade, skip};
+use crate::kit::{Builder, Color, Frame, Skin, Within, rgb, shade, skip};
 use crate::palette::{Glass, Lamp, Palette, SHOP_ROOM};
 
 /// Distance bands that builders draw differently.
@@ -176,7 +176,7 @@ pub fn grid(
         let n = g.lights.max(1);
         for k in 0..=n {
             let c = l + open * k as f32 / n as f32;
-            let c = c.clamp(l + t / 2.0, l + open - t / 2.0);
+            let c = c.within(l + t / 2.0, l + open - t / 2.0);
             b.bar(frame, f, c - t / 2.0, c + t / 2.0, v0, top, gd, fd, omit);
         }
     }
@@ -275,12 +275,12 @@ pub fn curtain(
         let omit = skip::BACK | skip::CAPS;
         let w = c.fin_width / 2.0;
         for i in 0..=bays {
-            let u = (u0 + i as f32 * bay).clamp(u0 + w, u1 - w);
+            let u = (u0 + i as f32 * bay).within(u0 + w, u1 - w);
             b.bar(metal, f, u - w, u + w, v0, v1, 0.0, c.fin.max(0.05), omit);
         }
         if c.band <= 0.0 {
             for k in 0..=floors {
-                let v = (v0 + k as f32 * story).clamp(v0 + 0.03, v1 - 0.03);
+                let v = (v0 + k as f32 * story).within(v0 + 0.03, v1 - 0.03);
                 b.rect(metal, f, u0, u1, v - 0.03, v + 0.03, 0.045);
             }
         }
@@ -845,4 +845,9 @@ pub fn shelf_down(f: &Frame, u: f32, v: f32) -> Frame {
         up: f.n,
         n: -f.up,
     }
+}
+
+/// Offset for quads that would share a plane with a wall drawn elsewhere.
+pub fn skip_flat(d: Detail) -> f32 {
+    if d == Detail::Near { 0.002 } else { 0.0 }
 }

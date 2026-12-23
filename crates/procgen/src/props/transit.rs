@@ -1,0 +1,710 @@
+//! RTD's shelters, ticket machines, and validators.
+
+use std::f32::consts::PI;
+
+use glam::Vec3;
+use rtd_render::Surface;
+
+use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb, skip};
+use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
+
+const NAVY: Color = rgb(0x23408f);
+const BRONZE: Color = rgb(0x33292a);
+const BLACK: Color = rgb(0x17181a);
+const GRAY: Color = rgb(0xb3b1aa);
+
+/// Vending machine with "Tickets" above and "Welcome Aboard" below.
+pub(super) fn ticket_machine(b: &mut Builder, p: &Palette, fine: bool) {
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    let u = 0.47;
+    b.bar(
+        Surface::ConcreteWall,
+        &f,
+        -u + 0.02,
+        u - 0.02,
+        0.0,
+        0.24,
+        -0.3,
+        0.3,
+        skip::BOTTOM,
+    );
+    b.bar(p.painted(GRAY), &f, -u, u, 0.24, 1.72, -0.34, 0.34, 0);
+    b.bar(p.painted(NAVY), &f, -u, u, 1.72, 1.86, -0.34, 0.36, 0);
+    b.bar(
+        p.painted(NAVY),
+        &f,
+        -u - 0.02,
+        u + 0.02,
+        1.86,
+        2.06,
+        -0.36,
+        0.4,
+        0,
+    );
+    let g = f.moved(0.0, 0.0, 0.342);
+    b.rect(p.sheeted(NAVY), &g, -u + 0.01, u - 0.01, 1.4, 1.7, 0.0);
+    if !fine {
+        b.rect(p.painted(BLACK), &g, -0.41, -0.06, 1.1, 1.36, 0.002);
+        return;
+    }
+    let t = Text::new(Font::Sans, 0.075, WHITE);
+    p.label(b, &f.moved(-0.05, 1.93, 0.402), "Tickets", &t);
+    b.rect(p.sheeted(rgb(0xf1efe6)), &f, -0.24, 0.42, 1.74, 1.84, 0.362);
+    let t = Text::new(Font::Sans, 0.05, BLACK);
+    p.label_within(b, &f.moved(-0.22, 1.77, 0.364), "CASH & CARDS", &t, 0.6);
+    let t = Text::new(Font::Sans, 0.055, WHITE);
+    p.label(b, &g.moved(-0.09, 1.6, 0.003), "Welcome Aboard", &t);
+    p.logo(b, &g.moved(0.35, 1.455, 0.003), Logo::White, 0.05);
+    // RTD's mountains, and stripes that run to the logo.
+    for (k, c) in [(0.0, 0xd8283c), (0.014, 0xef7d2a), (0.028, 0xf5c93a)] {
+        b.rect(
+            p.sheeted(rgb(c)),
+            &g,
+            -0.12,
+            0.44,
+            1.52 + k,
+            1.53 + k,
+            0.003,
+        );
+        let peaks = [
+            (-0.4, 0.0),
+            (-0.33, 0.07),
+            (-0.28, 0.02),
+            (-0.22, 0.09),
+            (-0.12, 0.0),
+        ];
+        for w in peaks.windows(2) {
+            let q = |(x, y): (f32, f32), lift: f32| g.at(x, 1.52 + k + y + lift, 0.003);
+            b.quad(
+                p.sheeted(rgb(c)),
+                [q(w[0], 0.0), q(w[1], 0.0), q(w[1], 0.012), q(w[0], 0.012)],
+            );
+        }
+    }
+    // Screen, card reader, and keypad.
+    b.bar(
+        p.painted(rgb(0xd9d8d2)),
+        &g,
+        -0.43,
+        -0.04,
+        1.0,
+        1.38,
+        0.0,
+        0.05,
+        0,
+    );
+    b.rect(p.painted(BLACK), &g, -0.41, -0.06, 1.11, 1.36, 0.052);
+    b.rect(p.lamp(Lamp::PanelBlue), &g, -0.39, -0.08, 1.13, 1.34, 0.054);
+    let t = Text::new(Font::Sans, 0.022, WHITE).ink(Ink::Lit);
+    for (i, s) in ["Purchase tickets", "Validate a ticket", "Stored value card"]
+        .iter()
+        .enumerate()
+    {
+        p.label_within(
+            b,
+            &g.moved(-0.37, 1.28 - i as f32 * 0.05, 0.056),
+            s,
+            &t,
+            0.27,
+        );
+    }
+    b.rect(p.sheeted(NAVY), &g, -0.41, -0.06, 1.02, 1.07, 0.052);
+    b.bar(p.painted(BLACK), &g, 0.0, 0.1, 1.24, 1.36, 0.0, 0.03, 0);
+    b.bar(p.steel, &g, 0.0, 0.1, 1.08, 1.2, 0.0, 0.01, 0);
+    for i in 0..12 {
+        let (x, y) = (
+            0.018 + (i % 3) as f32 * 0.024,
+            1.175 - (i / 3) as f32 * 0.024,
+        );
+        b.rect(p.painted(BLACK), &g, x, x + 0.016, y, y + 0.016, 0.012);
+    }
+    b.rect(p.sheeted(rgb(0xf0a92c)), &g, 0.25, 0.44, 1.2, 1.3, 0.002);
+    b.rect(p.sheeted(NAVY), &g, 0.25, 0.44, 1.31, 1.38, 0.002);
+    b.rect(p.sheeted(NAVY), &g, 0.15, 0.21, 0.66, 1.36, 0.002);
+    // Ticket tray and lock.
+    b.bar(
+        p.painted(rgb(0x8d8b85)),
+        &g,
+        -0.4,
+        0.06,
+        0.46,
+        0.7,
+        0.0,
+        0.03,
+        0,
+    );
+    b.rect(p.painted(BLACK), &g, -0.28, -0.06, 0.53, 0.63, 0.032);
+    b.rect(
+        p.painted(rgb(0x5d5b56)),
+        &g,
+        0.118,
+        0.122,
+        0.26,
+        1.38,
+        0.001,
+    );
+    b.sphere(p.painted(BLACK), g.at(0.4, 0.5, 0.02), 0.035, 8);
+}
+
+/// Card reader on a gray pedestal, beside a blue post with a round sign.
+pub(super) fn validator(b: &mut Builder, p: &Palette, fine: bool) {
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    let blue = rgb(0x1f56a8);
+    b.bar(
+        p.painted(rgb(0x8e8a80)),
+        &f,
+        -0.1,
+        0.13,
+        0.0,
+        0.85,
+        -0.09,
+        0.09,
+        0,
+    );
+    b.bar(
+        p.painted(rgb(0xc9cbca)),
+        &f,
+        -0.1,
+        0.13,
+        0.85,
+        1.28,
+        -0.09,
+        0.1,
+        0,
+    );
+    b.bar(
+        p.painted(blue),
+        &f,
+        -0.18,
+        -0.11,
+        0.0,
+        2.2,
+        -0.035,
+        0.035,
+        0,
+    );
+    let sides = if fine { 24 } else { 8 };
+    for (n, d) in [(f.n, 0.045), (-f.n, -0.045)] {
+        b.disc(p.sheeted(WHITE), f.at(-0.145, 2.3, d), n, 0.17, sides);
+        b.disc(
+            p.sheeted(rgb(0x1d4a7e)),
+            f.at(-0.145, 2.3, d * 1.1),
+            n,
+            0.155,
+            sides,
+        );
+    }
+    if !fine {
+        return;
+    }
+    let white = p.sheeted(WHITE);
+    let red = p.sheeted(rgb(0xe0404a));
+    let waves = |b: &mut Builder, c: Vec3, k: f32| {
+        for i in 1..4 {
+            let r = k * 0.022 * i as f32;
+            for j in 0..5 {
+                let a = |j: i32| -0.75 + j as f32 * 0.3;
+                let q = |a: f32, r: f32| c - f.r * a.cos() * r + f.up * a.sin() * r;
+                let (a0, a1) = (a(j), a(j + 1));
+                let w = k * 0.009;
+                b.quad(red, [q(a1, r), q(a1, r + w), q(a0, r + w), q(a0, r)]);
+            }
+        }
+    };
+    waves(b, f.at(-0.14, 2.3, 0.052), 1.2);
+    // Hand with a card.
+    b.rect(white, &f, -0.12, -0.06, 2.29, 2.33, 0.052);
+    b.rect(white, &f, -0.09, -0.03, 2.24, 2.3, 0.053);
+    b.rect(
+        p.sheeted(rgb(0x2362b5)),
+        &f,
+        -0.085,
+        0.115,
+        0.93,
+        1.2,
+        0.102,
+    );
+    b.rect(p.lamp(Lamp::PanelGreen), &f, -0.04, 0.07, 1.13, 1.18, 0.104);
+    b.disc(white, f.at(0.015, 1.02, 0.103), f.n, 0.07, 20);
+    b.disc(
+        p.sheeted(rgb(0x1d4a7e)),
+        f.at(0.015, 1.02, 0.104),
+        f.n,
+        0.063,
+        20,
+    );
+    waves(b, f.at(0.025, 1.02, 0.106), 0.5);
+    b.rect(p.sheeted(rgb(0x1b2c5a)), &f, -0.09, 0.12, 0.78, 0.86, 0.092);
+    let t = Text::new(Font::Sans, 0.026, WHITE);
+    p.label(b, &f.moved(0.02, 0.79, 0.094), "V1012", &t);
+    // Fare notice on the post.
+    b.bar(p.painted(blue), &f, -0.2, 0.1, 1.42, 1.9, 0.036, 0.05, 0);
+    b.rect(
+        p.sheeted(rgb(0xf3f1ea)),
+        &f,
+        -0.185,
+        0.085,
+        1.45,
+        1.8,
+        0.052,
+    );
+    for i in 0..9 {
+        let v = 1.75 - i as f32 * 0.03;
+        let w = [0.2, 0.17, 0.22][i % 3];
+        b.rect(
+            p.sheeted(rgb(0x8a93a3)),
+            &f,
+            -0.17,
+            -0.17 + w,
+            v,
+            v + 0.008,
+            0.053,
+        );
+    }
+}
+
+/// Advertisements for businesses that do not exist: background, accent, and
+/// lines.
+const ADS: [(u32, u32, [&str; 3]); 4] = [
+    (
+        0xf1ede2,
+        0xc3202c,
+        ["PIKA", "MATTRESS", "Sleep a mile higher"],
+    ),
+    (
+        0x123f5c,
+        0xf0b335,
+        ["COLUMBINE", "CREDIT UNION", "Bank where you live"],
+    ),
+    (
+        0x2f5d3a,
+        0xf6efd9,
+        ["HIGH PRAIRIE", "GROCERS", "Peaches are in"],
+    ),
+    (
+        0x3b2350,
+        0xff9d5c,
+        ["ALPENGLOW", "DENTAL", "New smiles daily"],
+    ),
+];
+
+/// Poster, `w` by `h` meters, lit from behind, on the frame's origin.
+fn poster(b: &mut Builder, p: &Palette, f: &Frame, [w, h]: [f32; 2], ad: usize, fine: bool) {
+    let (ground, accent, [a, c, line]) = ADS[ad % ADS.len()];
+    let u = w / 2.0;
+    b.rect(p.sheeted(rgb(ground)), f, -u, u, 0.0, h, 0.0);
+    if !fine {
+        return;
+    }
+    let e = 0.003;
+    b.rect(p.sheeted(rgb(accent)), f, -u, u, 0.0, h * 0.16, e);
+    b.disc(
+        p.sheeted(rgb(accent)),
+        f.at(0.0, h * 0.43, e),
+        f.n,
+        w * 0.33,
+        32,
+    );
+    b.disc(
+        p.sheeted(rgb(ground)),
+        f.at(w * 0.06, h * 0.46, 2.0 * e),
+        f.n,
+        w * 0.22,
+        32,
+    );
+    let t = Text::new(Font::Sans, 0.17, rgb(accent)).align(Align::Center);
+    p.label_within(b, &f.moved(0.0, h * 0.84, e), a, &t, w * 0.88);
+    p.label_within(b, &f.moved(0.0, h * 0.72, e), c, &t, w * 0.88);
+    let t = Text::new(Font::Sans, 0.075, rgb(ground)).align(Align::Center);
+    p.label_within(b, &f.moved(0.0, h * 0.06, 2.0 * e), line, &t, w * 0.9);
+}
+
+/// Bench with a back, along the frame's right axis.
+fn seat(b: &mut Builder, s: Skin, f: &Frame, half: f32, back: bool) {
+    for i in 0..4 {
+        let d = 0.02 + i as f32 * 0.1;
+        b.bar(s, f, -half, half, 0.43, 0.46, d, d + 0.07, 0);
+    }
+    if back {
+        for v in [0.6, 0.72, 0.84] {
+            b.bar(s, f, -half, half, v, v + 0.07, -0.03, 0.0, 0);
+        }
+    }
+    for u in [-half + 0.15, half - 0.15] {
+        b.bar(s, f, u - 0.02, u + 0.02, 0.0, 0.43, 0.15, 0.25, skip::CAPS);
+    }
+}
+
+/// Dark bronze shelter under an arched roof.  With `ad`, a poster closes the
+/// downstream end.
+pub(super) fn vault(b: &mut Builder, p: &Palette, ad: Option<u8>, fine: bool) {
+    let f = Frame::facing(Vec3::new(-0.75, 0.0, 0.0), 0.0);
+    let frame = p.painted(BRONZE);
+    let (half, deep) = (1.85, 1.35);
+    for u in [-half, half] {
+        for d in [0.0, deep] {
+            b.bar(
+                frame,
+                &f,
+                u - 0.05,
+                u + 0.05,
+                0.0,
+                2.3,
+                d - 0.05,
+                d + 0.05,
+                skip::CAPS,
+            );
+            if fine {
+                b.tube(
+                    frame,
+                    f.at(u, 0.0, d),
+                    f.at(u, 0.03, d),
+                    0.12,
+                    0.12,
+                    12,
+                    true,
+                );
+            }
+        }
+    }
+    // Eaves, and the vault from front to back.
+    let (lo, hi) = (-0.2, deep + 0.25);
+    let e = half + 0.2;
+    for d in [lo, hi - 0.08] {
+        b.bar(frame, &f, -e, e, 2.28, 2.42, d, d + 0.08, 0);
+    }
+    for u in [-e, e - 0.08] {
+        b.bar(frame, &f, u, u + 0.08, 2.28, 2.42, lo, hi, 0);
+    }
+    let n = if fine { 12 } else { 4 };
+    let mid = (lo + hi) / 2.0;
+    let r = (hi - lo) / 2.0;
+    let at = |u: f32, i: usize, k: f32| {
+        let t = 1.0 - 2.0 * i as f32 / n as f32;
+        f.at(u, 2.42 + 0.36 * (1.0 - t * t) * k, mid + r * t)
+    };
+    for i in 0..n {
+        let q = [
+            at(-e, i, 1.0),
+            at(e, i, 1.0),
+            at(e, i + 1, 1.0),
+            at(-e, i + 1, 1.0),
+        ];
+        b.quad(frame, q);
+        b.quad(
+            p.painted(rgb(0x6d625c)),
+            [q[1], q[0], q[3], q[2]].map(|v| v - f.up * 0.03),
+        );
+        for u in [-e + 0.03, e - 0.03] {
+            let g = [
+                at(u, i, 0.0),
+                at(u, i + 1, 0.0),
+                at(u, i + 1, 1.0),
+                at(u, i, 1.0),
+            ];
+            b.quad(p.painted(rgb(0x4b3f3c)), g);
+            b.quad(p.painted(rgb(0x4b3f3c)), [g[1], g[0], g[3], g[2]]);
+        }
+    }
+    if fine {
+        for s in [-1.0f32, 1.0] {
+            let c = f.at(s * e, 2.6, mid);
+            b.disc(frame, c, f.r * s, 0.13, 20);
+            b.disc(
+                p.painted(rgb(0x6d625c)),
+                c + f.r * s * 0.004,
+                f.r * s,
+                0.1,
+                20,
+            );
+        }
+    }
+    // Glass behind and at one end.
+    for i in 0..3 {
+        let u = -half + 0.05 + i as f32 * (2.0 * half - 0.1) / 3.0;
+        let w = (2.0 * half - 0.1) / 3.0;
+        b.rect(p.clear, &f, u, u + w, 0.3, 2.15, 0.0);
+        b.bar(
+            frame,
+            &f,
+            u + w - 0.02,
+            u + w + 0.02,
+            0.0,
+            2.28,
+            -0.02,
+            0.02,
+            skip::CAPS,
+        );
+    }
+    for v in [0.28, 2.15] {
+        b.bar(frame, &f, -half, half, v - 0.025, v + 0.025, -0.02, 0.02, 0);
+    }
+    let end = Frame {
+        o: f.at(half, 0.0, deep / 2.0),
+        r: -f.n,
+        up: f.up,
+        n: f.r,
+    };
+    match ad {
+        Some(ad) => {
+            b.bar(frame, &end, -0.66, 0.66, 0.3, 2.2, -0.09, 0.09, 0);
+            poster(
+                b,
+                p,
+                &end.moved(0.0, 0.38, 0.095),
+                [1.18, 1.73],
+                ad as usize,
+                fine,
+            );
+            let back = end.flipped().moved(0.0, 0.38, 0.095);
+            poster(b, p, &back, [1.18, 1.73], ad as usize + 1, fine);
+        }
+        None => b.rect(p.clear, &end, -0.6, 0.6, 0.3, 2.15, 0.0),
+    }
+    let far = end.moved(0.0, 0.0, -2.0 * half);
+    b.rect(p.clear, &far, -0.6, -0.05, 0.3, 2.15, 0.0);
+    b.bar(
+        frame,
+        &far,
+        -0.07,
+        -0.03,
+        0.0,
+        2.28,
+        -0.02,
+        0.02,
+        skip::CAPS,
+    );
+    let place = f.moved(-0.35, 0.0, 0.12);
+    seat(b, frame, &place, 1.15, true);
+    b.rect(
+        p.lamp(Lamp::Ceiling),
+        &f.shelf(0.0, 2.44, mid),
+        -0.6,
+        0.6,
+        -0.05,
+        0.05,
+        0.0,
+    );
+    if fine {
+        // Timetable case.
+        let g = f.moved(half - 0.55, 1.1, 0.03);
+        b.bar(frame, &g, -0.3, 0.3, 0.0, 0.85, 0.0, 0.03, 0);
+        b.rect(p.sheeted(rgb(0xf3f2ec)), &g, -0.27, 0.27, 0.03, 0.82, 0.032);
+        p.logo(b, &g.moved(0.16, 0.74, 0.034), Logo::Red, 0.05);
+        for i in 0..14 {
+            let v = 0.66 - i as f32 * 0.043;
+            b.rect(
+                p.sheeted(rgb(0x9aa1ab)),
+                &g,
+                -0.24,
+                0.24,
+                v,
+                v + 0.012,
+                0.034,
+            );
+        }
+    }
+}
+
+/// Boulder's blue shelter with a roof that curves up toward the street.
+pub(super) fn blue(b: &mut Builder, p: &Palette, fine: bool) {
+    let f = Frame::facing(Vec3::new(-0.7, 0.0, 0.0), 0.0);
+    let frame = p.painted(rgb(0x1d4f86));
+    let half = 2.0;
+    for u in [-half + 0.25, half - 0.25] {
+        b.tube(
+            frame,
+            f.at(u, 0.0, 0.0),
+            f.at(u, 2.35, 0.0),
+            0.05,
+            0.05,
+            10,
+            false,
+        );
+        let arm = [
+            f.at(u, 2.1, 0.0),
+            f.at(u, 2.42, 0.35),
+            f.at(u, 2.62, 0.9),
+            f.at(u, 2.72, 1.6),
+        ];
+        b.pipe(frame, &arm, 0.045, if fine { 8 } else { 4 });
+    }
+    let n = if fine { 10 } else { 3 };
+    let at = |u: f32, i: usize| {
+        let t = i as f32 / n as f32;
+        f.at(u, 2.36 + 0.42 * (t * PI / 2.0).sin(), -0.35 + 2.1 * t)
+    };
+    for i in 0..n {
+        let q = [at(-half, i + 1), at(half, i + 1), at(half, i), at(-half, i)];
+        b.quad(frame, q.map(|v| v + f.up * 0.04));
+        b.quad(
+            Skin::new(Surface::MetalCorrugated.into(), rgb(0xdfe3e6)),
+            [q[1], q[0], q[3], q[2]],
+        );
+    }
+    for i in 0..2 {
+        let u = -half + 0.3 + i as f32 * (half - 0.3);
+        b.rect(p.clear, &f, u, u + half - 0.34, 0.25, 2.1, 0.0);
+    }
+    for v in [0.25, 2.1] {
+        b.bar(
+            frame,
+            &f,
+            -half + 0.25,
+            half - 0.25,
+            v - 0.025,
+            v + 0.025,
+            -0.02,
+            0.02,
+            0,
+        );
+    }
+    b.bar(frame, &f, -0.025, 0.025, 0.0, 2.1, -0.02, 0.02, skip::CAPS);
+    seat(b, p.painted(BLACK), &f.moved(-0.4, 0.0, 0.1), 1.0, true);
+    b.rect(
+        p.lamp(Lamp::Ceiling),
+        &f.shelf(0.0, 2.6, 0.75),
+        -0.6,
+        0.6,
+        -0.04,
+        0.04,
+        0.0,
+    );
+    let g = f.moved(half - 0.9, 1.1, 0.03);
+    b.rect(p.sheeted(rgb(0xf3f2ec)), &g, -0.27, 0.27, 0.0, 0.8, 0.0);
+    if fine {
+        p.logo(b, &g.moved(0.14, 0.7, 0.002), Logo::Red, 0.05);
+        b.rect(p.sheeted(rgb(0x2b6fae)), &g, -0.25, 0.25, 0.05, 0.6, 0.002);
+    }
+}
+
+/// Stainless and glass box with a flat roof, for downtown streets.
+pub(super) fn glass(b: &mut Builder, p: &Palette, ad: u8, fine: bool) {
+    let f = Frame::facing(Vec3::new(-0.7, 0.0, 0.0), 0.0);
+    let frame = p.painted(rgb(0x34383b));
+    let half = 2.1;
+    for u in [-half, 0.0, half] {
+        b.bar(
+            frame,
+            &f,
+            u - 0.04,
+            u + 0.04,
+            0.0,
+            2.45,
+            -0.04,
+            0.04,
+            skip::CAPS,
+        );
+        b.bar(frame, &f, u - 0.03, u + 0.03, 2.38, 2.46, -0.1, 1.45, 0);
+    }
+    b.bar(
+        frame,
+        &f,
+        -half - 0.1,
+        half + 0.1,
+        2.46,
+        2.56,
+        -0.15,
+        1.5,
+        0,
+    );
+    for s in [0.0, 1.0] {
+        let u = -half + s * half;
+        b.rect(p.clear, &f, u + 0.05, u + half - 0.05, 0.2, 2.3, 0.0);
+    }
+    let end = Frame {
+        o: f.at(half, 0.0, 0.62),
+        r: -f.n,
+        up: f.up,
+        n: f.r,
+    };
+    b.bar(frame, &end, -0.64, 0.64, 0.12, 2.25, -0.09, 0.09, 0);
+    poster(
+        b,
+        p,
+        &end.moved(0.0, 0.4, 0.095),
+        [1.16, 1.75],
+        ad as usize,
+        fine,
+    );
+    poster(
+        b,
+        p,
+        &end.flipped().moved(0.0, 0.4, 0.095),
+        [1.16, 1.75],
+        ad as usize + 2,
+        fine,
+    );
+    seat(b, Skin::from(p.steel), &f.moved(-0.5, 0.0, 0.1), 1.0, false);
+    b.rect(
+        p.lamp(Lamp::Ceiling),
+        &f.shelf(0.0, 2.45, 0.7),
+        -1.2,
+        1.2,
+        -0.05,
+        0.05,
+        0.0,
+    );
+}
+
+/// West Colfax's orange shelter between curved steel ribs.
+pub(super) fn orange(b: &mut Builder, p: &Palette, fine: bool) {
+    let f = Frame::facing(Vec3::new(-0.75, 0.0, 0.0), 0.0);
+    let paint = p.painted(rgb(0xdc6a1c));
+    let amber = Skin::new(p.frosted, rgb(0xe8903a));
+    let half = 1.8;
+    b.bar(paint, &f, -half, half, 2.25, 2.5, -0.1, 1.5, 0);
+    for d in [0.0, 1.4] {
+        for u in [-half + 0.06, half - 0.06] {
+            b.bar(
+                paint,
+                &f,
+                u - 0.05,
+                u + 0.05,
+                0.0,
+                2.25,
+                d - 0.05,
+                d + 0.05,
+                skip::CAPS,
+            );
+        }
+    }
+    b.bar(paint, &f, -half, half, 0.12, 0.62, -0.03, 0.03, 0);
+    b.rect(amber, &f, -half + 0.1, half - 0.1, 0.62, 2.2, 0.0);
+    for v in [1.15, 1.7] {
+        b.bar(paint, &f, -half, half, v - 0.03, v + 0.03, -0.03, 0.03, 0);
+    }
+    for s in [-1.0f32, 1.0] {
+        let end = Frame {
+            o: f.at(half * s, 0.0, 0.7),
+            r: -f.n * s,
+            up: f.up,
+            n: f.r * s,
+        };
+        b.rect(amber, &end, -0.62, 0.1, 0.62, 2.2, -0.05);
+        b.bar(paint, &end, -0.62, 0.1, 0.12, 0.62, -0.08, -0.02, 0);
+        // Rib that bows outward.
+        let n = if fine { 10 } else { 4 };
+        for d in [-0.78, 0.78] {
+            let at = |i: usize, w: f32| {
+                let t = i as f32 / n as f32;
+                end.at(d + w, 2.62 * t, 0.02 + 0.24 * (t * PI).sin())
+            };
+            for i in 0..n {
+                let q = [at(i, -0.13), at(i, 0.13), at(i + 1, 0.13), at(i + 1, -0.13)];
+                b.quad(p.steel, q);
+                b.quad(p.steel, [q[1], q[0], q[3], q[2]]);
+            }
+        }
+    }
+    seat(b, paint, &f.moved(0.0, 0.0, 0.1), 1.2, false);
+    b.rect(
+        p.lamp(Lamp::Ceiling),
+        &f.shelf(0.0, 2.24, 0.7),
+        -0.6,
+        0.6,
+        -0.05,
+        0.05,
+        0.0,
+    );
+}

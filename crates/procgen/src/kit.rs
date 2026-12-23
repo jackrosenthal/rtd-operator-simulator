@@ -19,6 +19,22 @@ pub const fn rgb(hex: u32) -> Color {
 }
 
 /// Scales brightness, keeping alpha.
+/// Like `f32::clamp`, but takes the middle of a range that is inside out, which
+/// is where a door on a narrow wall belongs.
+pub trait Within {
+    fn within(self, low: f32, high: f32) -> f32;
+}
+
+impl Within for f32 {
+    fn within(self, low: f32, high: f32) -> f32 {
+        if low > high {
+            (low + high) / 2.0
+        } else {
+            self.clamp(low, high)
+        }
+    }
+}
+
 pub fn shade(c: Color, k: f32) -> Color {
     let f = |v: u8| (v as f32 * k).clamp(0.0, 255.0) as u8;
     [f(c[0]), f(c[1]), f(c[2]), c[3]]
@@ -373,6 +389,12 @@ impl Builder {
             d,
             [Vec2::new(u0, v0), Vec2::new(u1, v1)],
         );
+    }
+
+    /// Like [`Builder::rect`], from the lower-left corner `[r[0], r[1]]` to the
+    /// upper right.
+    pub fn panel(&mut self, s: impl Into<Skin>, f: &Frame, r: [f32; 4], d: f32) {
+        self.rect(s, f, r[0], r[2], r[1], r[3], d);
     }
 
     /// Rectangle `[u0, u1, v0, v1]` with the UVs of the lower-left and

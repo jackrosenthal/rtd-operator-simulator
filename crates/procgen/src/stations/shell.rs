@@ -1,0 +1,170 @@
+//! Halls that buses drive through: walls with openings, a roof on columns,
+//! and lamps.
+
+use std::ops::Range;
+
+use glam::{Vec2, Vec3};
+use rtd_render::Surface;
+
+use crate::kit::{Builder, Frame, Skin, area, contains, edge_distance, polygon, skip};
+use crate::palette::{Lamp, Palette};
+
+pub(super) struct Shell<'a> {
+    /// Counterclockwise footprint, relative to the mesh's origin.
+    pub ring: &'a [Vec2],
+    pub floor: f32,
+    /// Underside and top of the roof.
+    pub roof: [f32; 2],
+    pub wall: Skin,
+    /// Grid of columns: direction, spacing along that direction, and spacing
+    /// across.
+    pub axis: Vec2,
+    pub bays: [f32; 2],
+    pub round: bool,
+    /// A point between lanes, on a line of columns.
+    pub post: Vec2,
+    /// Where buses drive, clear of columns.
+    pub lane: &'a dyn Fn(Vec2) -> bool,
+}
+
+/// Counterclockwise copy of an outline, moved by `-shift`.
+pub(super) fn outline(points: &[Vec2], shift: Vec2) -> Vec<Vec2> {
+    let mut ring: Vec<Vec2> = points.iter().map(|p| *p - shift).collect();
+    if area(&ring) < 0.0 {
+        ring.reverse();
+    }
+    ring
+}
+
+/// Draws the hall.  `cuts` gives the openings of a wall that starts at `a`,
+/// runs along `d`, and is `len` meters long; each reaches to `height`.
+pub(super) fn shell(
+    b: &mut Builder,
+    p: &Palette,
+    s: &Shell,
+    height: f32,
+    cuts: &dyn Fn(Vec2, Vec2, f32) -> Vec<Range<f32>>,
+    fine: bool,
+) {
+    let n = s.ring.len();
+    let top = s.roof[1] - s.floor;
+    for i in 0..n {
+        let (a, e) = (s.ring[i], s.ring[(i + 1) % n]);
+        let len = a.distance(e);
+        if len < 0.2 {
+            continue;
+        }
+        let f = Frame::wall(a.extend(s.floor), e.extend(s.floor));
+        let mut u = 0.0;
+        let holes = cuts(a, (e - a) / len, len);
+        for h in &holes {
+            if h.start > u {
+                pier(b, s.wall, &f, u..h.start, -1.5..top);
+            }
+            pier(b, s.wall, &f, h.clone(), height..top);
+            u = h.end;
+        }
+        if u < len {
+            pier(b, s.wall, &f, u..len, -1.5..top);
+        }
+    }
+    let sky = b.sky;
+    let poly = polygon(s.ring);
+    b.floor(Surface::RoofGravel, &poly, s.roof[1], true);
+    b.sky = 40;
+    b.floor(
+        Skin::from(Surface::ConcreteWall).shaded(0.8),
+        &poly,
+        s.roof[0],
+        false,
+    );
+    let across = s.axis.perp();
+    let reach = |d: Vec2| {
+        s.ring.iter().fold((f32::MAX, f32::MIN), |m, p| {
+            (m.0.min(p.dot(d)), m.1.max(p.dot(d)))
+        })
+    };
+    let ((x0, x1), (y0, y1)) = (reach(s.axis), reach(across));
+    let concrete = Skin::from(Surface::ConcreteWall);
+    let phase = (s.post.dot(across) - y0).rem_euclid(s.bays[1]);
+    let mut y = y0 + phase;
+    while y < y1 {
+        let mut x = x0 + s.bays[0] / 2.0;
+        while x < x1 {
+            let q = s.axis * x + across * y;
+            x += s.bays[0];
+            if !contains(s.ring, q) || edge_distance(s.ring, q) < 1.0 || (s.lane)(q) {
+                continue;
+            }
+            let (lo, hi) = (q.extend(s.floor), q.extend(s.roof[0]));
+            if s.round {
+                b.tube(
+                    concrete,
+                    lo,
+                    hi,
+                    0.38,
+                    0.38,
+                    if fine { 16 } else { 5 },
+                    false,
+                );
+            } else {
+                let half = Vec3::new(0.22, 0.22, 0.0);
+                b.cuboid(p.painted(crate::kit::rgb(0xd9d6cc)), lo - half, hi + half);
+                b.cuboid(
+                    p.painted(crate::kit::rgb(0xe2b22c)),
+                    lo - half * 1.1,
+                    lo + half * 1.1 + Vec3::Z * 1.2,
+                );
+            }
+            if fine {
+                let lamp = q + (s.axis * s.bays[0] + across * s.bays[1]) / 2.0;
+                if contains(s.ring, lamp) {
+                    let g = Frame::ground(lamp.extend(s.roof[0] - 0.12), s.axis.y.atan2(s.axis.x));
+                    let g = Frame {
+                        up: -g.up,
+                        n: -g.n,
+                        ..g
+                    };
+                    b.rect(p.lamp(Lamp::Ceiling), &g, -1.2, 1.2, -0.08, 0.08, 0.0);
+                }
+            }
+        }
+        // Beam over the row.
+        if fine {
+            beam(b, s, across * y, [x0, x1]);
+        }
+        y += s.bays[1];
+    }
+    b.sky = sky;
+}
+
+fn pier(b: &mut Builder, k: Skin, f: &Frame, u: Range<f32>, v: Range<f32>) {
+    b.bar(k, f, u.start, u.end, v.start, v.end, -0.3, 0.0, skip::TOP);
+}
+
+/// Ribs under the roof, cut where the footprint ends.
+fn beam(b: &mut Builder, s: &Shell, base: Vec2, [x0, x1]: [f32; 2]) {
+    let step = 4.0;
+    let dir = s.axis.extend(0.0);
+    let side = s.axis.perp().extend(0.0) * 0.2;
+    let k = Skin::from(Surface::ConcreteWall).shaded(0.9);
+    let mut x = x0;
+    while x + step < x1 {
+        let (a, e) = (base + s.axis * x, base + s.axis * (x + step));
+        if contains(s.ring, a) && contains(s.ring, e) {
+            let lo = a.extend(s.roof[0] - 0.55);
+            let hi = Vec3::Z * 0.55;
+            let d = dir * step;
+            b.quad(k, [lo + side, lo - side, lo - side + d, lo + side + d]);
+            b.quad(
+                k,
+                [lo - side, lo - side + hi, lo - side + hi + d, lo - side + d],
+            );
+            b.quad(
+                k,
+                [lo + side + d, lo + side + hi + d, lo + side + hi, lo + side],
+            );
+        }
+        x += step;
+    }
+}

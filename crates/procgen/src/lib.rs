@@ -1,5 +1,6 @@
 //! Turns tiles and graph edges into meshes, on worker threads.
 
+pub mod buildings;
 mod chunks;
 pub mod drape;
 pub mod facades;
@@ -8,12 +9,18 @@ pub mod ground;
 pub mod kit;
 pub mod landmarks;
 pub mod markings;
+pub mod names;
 pub mod noise;
 pub mod paint;
 pub mod palette;
+pub mod props;
 pub mod rail;
+mod raster;
 pub mod roofs;
+pub mod stations;
+pub mod streets;
 pub mod structures;
+pub mod trees;
 mod wear;
 
 use glam::DVec3;

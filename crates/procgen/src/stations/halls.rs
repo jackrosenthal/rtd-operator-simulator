@@ -1,0 +1,364 @@
+//! Boulder's two bus halls, which lie below other buildings.
+
+use std::ops::Range;
+
+use glam::Vec2;
+use rtd_core::geo::TileId;
+use rtd_core::world::{Building, BuildingKind};
+use rtd_render::{Light, Surface, kelvin};
+
+use super::shell::{Shell, outline, shell};
+use crate::kit::{Color, Frame, Skin, WHITE, bounding_box, contains, rgb, skip};
+use crate::palette::{Align, Font, Lamp, Logo, Text};
+use crate::props::Site;
+
+struct Hall {
+    outline: &'static [[f32; 2]],
+    /// Buildings in the tiles that stand on the hall, with the height that
+    /// they rise above its roof, and their use.
+    above: &'static [(&'static str, BuildingKind, f32)],
+    title: &'static str,
+    /// Way that buses take through the hall.
+    lane: &'static [[f32; 2]],
+    axis: Vec2,
+    bays: [f32; 2],
+    /// Highest floor to the underside of the roof.
+    height: f32,
+    wall: Surface,
+    tint: Color,
+    trim: Color,
+    /// Wall behind the curb where riders wait, with glass toward the lobby.
+    lobby: Option<[[f32; 2]; 2]>,
+}
+
+const ROOF: f32 = 0.9;
+
+const HALLS: [Hall; 2] = [
+    Hall {
+        outline: &[
+            [-23631.0, 29401.0],
+            [-23616.0, 29345.1],
+            [-23580.3, 29354.6],
+            [-23599.0, 29428.1],
+            [-23635.4, 29417.9],
+        ],
+        above: &[("Downtown Boulder Station", BuildingKind::Parking, 10.4)],
+        title: "DOWNTOWN BOULDER STATION",
+        lane: &[
+            [-23614.9, 29438.6],
+            [-23611.5, 29424.5],
+            [-23606.8, 29410.4],
+            [-23589.1, 29352.2],
+            [-23586.0, 29332.0],
+        ],
+        axis: Vec2::new(0.2467, -0.9691),
+        bays: [9.0, 9.4],
+        height: 4.7,
+        wall: Surface::BrickRed,
+        tint: rgb(0xfff0e6),
+        trim: rgb(0x3f8f8c),
+        lobby: Some([[-23621.3, 29409.5], [-23607.6, 29355.6]]),
+    },
+    Hall {
+        outline: &[
+            [-21456.1, 30149.0],
+            [-21417.0, 30149.0],
+            [-21417.0, 30159.4],
+            [-21397.7, 30159.3],
+            [-21397.7, 30165.5],
+            [-21401.2, 30165.5],
+            [-21401.2, 30200.3],
+            [-21402.1, 30207.3],
+            [-21402.8, 30237.8],
+            [-21414.6, 30237.8],
+            [-21414.5, 30227.2],
+            [-21440.2, 30227.1],
+            [-21440.2, 30216.8],
+            [-21437.6, 30216.8],
+            [-21437.4, 30210.2],
+            [-21456.2, 30210.2],
+        ],
+        above: &[
+            (
+                "Boulder Junction at Depot Square Station",
+                BuildingKind::Parking,
+                9.0,
+            ),
+            ("Boulder Junction", BuildingKind::Hotel, 10.0),
+            ("Depot Square Apartments", BuildingKind::Apartments, 10.0),
+        ],
+        title: "BOULDER JUNCTION AT DEPOT SQUARE",
+        lane: &[
+            [-21465.6, 30214.1],
+            [-21453.6, 30217.1],
+            [-21438.4, 30224.3],
+            [-21417.0, 30222.0],
+            [-21411.0, 30205.3],
+            [-21409.2, 30195.6],
+            [-21411.9, 30177.0],
+            [-21421.2, 30172.5],
+            [-21439.7, 30171.1],
+            [-21442.9, 30188.4],
+            [-21446.0, 30204.5],
+            [-21453.0, 30213.0],
+            [-21465.6, 30214.1],
+        ],
+        axis: Vec2::Y,
+        bays: [9.0, 9.0],
+        height: 4.6,
+        wall: Surface::ConcreteBlock,
+        tint: rgb(0xd9c7a6),
+        trim: rgb(0xb3302c),
+        lobby: None,
+    },
+];
+
+fn floor(site: &Site, h: &Hall) -> f32 {
+    let high = h
+        .outline
+        .iter()
+        .map(|p| crate::buildings::terrain(site.input.tile, Vec2::from(*p)))
+        .fold(f32::MIN, f32::max);
+    high + 0.15
+}
+
+/// The part of a building above a hall, when one is below.
+pub(crate) fn above(b: &Building) -> Option<Building> {
+    let name = b.name.as_deref()?;
+    let (h, (_, kind, height)) = HALLS
+        .iter()
+        .find_map(|h| Some((h, h.above.iter().find(|a| a.0 == name)?)))?;
+    let mut b = b.clone();
+    b.base += h.height + ROOF + 1.0;
+    b.height = *height;
+    b.kind = *kind;
+    b.levels = (*height / 3.1).round() as u8;
+    Some(b)
+}
+
+pub(super) fn build(site: &mut Site) {
+    for h in &HALLS {
+        let world: Vec<Vec2> = h.outline.iter().map(|p| Vec2::from(*p)).collect();
+        let (center, _, _) = bounding_box(&world);
+        if TileId::containing(center.as_dvec2()) == site.input.tile.id {
+            hall(site, h, &world);
+        }
+    }
+}
+
+fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
+    let shift = site.origin.truncate().as_vec2();
+    let base = floor(site, h) - site.origin.z as f32;
+    let ring = outline(world, shift);
+    let p = &site.lib.palette;
+    let k = Skin::new(h.wall.into(), h.tint);
+    let trim = p.painted(h.trim);
+    let stone = Skin::new(Surface::Stone.into(), rgb(0xf0d4a8));
+    let bus = |q: Vec2, reach: f32| {
+        let mut path = h.lane.windows(2);
+        path.any(|w| {
+            let [a, e] = [w[0], w[1]].map(|p| Vec2::from(p) - shift);
+            crate::kit::segment(q, a, e).0 < reach
+        })
+    };
+    let body = Shell {
+        ring: &ring,
+        floor: base,
+        roof: [base + h.height, base + h.height + ROOF],
+        wall: k,
+        axis: h.axis,
+        bays: h.bays,
+        round: false,
+        post: ring[0],
+        lane: &|q| bus(q, 4.6),
+    };
+    let cuts = |a: Vec2, d: Vec2, len: f32| {
+        let mut out: Vec<Range<f32>> = Vec::new();
+        let mut u = 0.6;
+        while u < len - 0.6 {
+            let e = (u + 0.4).min(len - 0.6);
+            if bus(a + d * (u + e) / 2.0, 3.9) {
+                match out.last_mut().filter(|r| (r.end - u).abs() < 0.01) {
+                    Some(r) => r.end = e,
+                    None => out.push(u..e),
+                }
+            }
+            u = e;
+        }
+        out.retain(|r| r.end - r.start > 3.0);
+        out
+    };
+    let n = ring.len();
+    for fine in [true, false] {
+        let b = if fine { &mut site.near } else { &mut site.far };
+        shell(b, p, &body, 4.3, &cuts, fine);
+        for i in 0..n {
+            let (a, e) = (ring[i], ring[(i + 1) % n]);
+            let len = a.distance(e);
+            let f = Frame::wall(a.extend(base), e.extend(base));
+            // Curb of the first deck, with a stone band and a railing.
+            let top = h.height + ROOF;
+            b.bar(k, &f, 0.0, len, top, top + 1.0, -0.3, 0.0, 0);
+            b.bar(stone, &f, 0.0, len, top - 0.35, top, 0.0, 0.08, skip::CAPS);
+            let holes = cuts(a, (e - a) / len, len);
+            for r in &holes {
+                // Portal.
+                for u in [r.start - 0.2, r.end] {
+                    b.bar(trim, &f, u, u + 0.2, 0.0, 4.5, -0.35, 0.12, 0);
+                }
+                b.bar(trim, &f, r.start, r.end, 4.3, 4.5, -0.35, 0.12, 0);
+                let mid = (r.start + r.end) / 2.0;
+                let t = Text::new(Font::Sans, 0.34, WHITE).align(Align::Center);
+                let s = f.moved(mid, 4.72, 0.05);
+                b.bar(
+                    p.painted(rgb(0x23272a)),
+                    &s,
+                    -3.4,
+                    3.4,
+                    -0.12,
+                    0.42,
+                    -0.05,
+                    0.0,
+                    0,
+                );
+                p.label_within(b, &s.moved(0.0, 0.02, 0.01), h.title, &t, 6.4);
+                p.logo(b, &f.moved(mid, 5.75, 0.02), Logo::Red, 0.8);
+                if !fine {
+                    continue;
+                }
+                for u in [r.start - 0.5, r.end + 0.5] {
+                    let yellow = p.painted(rgb(0xe2b22c));
+                    b.tube(
+                        yellow,
+                        f.at(u, -0.4, 0.6),
+                        f.at(u, 1.05, 0.6),
+                        0.09,
+                        0.09,
+                        10,
+                        true,
+                    );
+                }
+            }
+            // Shopfront glass between brick piers, where no bus passes.
+            let bays = (len / 5.4).floor() as usize;
+            for i in 0..bays {
+                let w = len / bays as f32;
+                let (u0, u1) = (w * i as f32 + 0.7, w * (i as f32 + 1.0) - 0.7);
+                if holes.iter().any(|r| r.start < u1 + 0.5 && r.end > u0 - 0.5) {
+                    continue;
+                }
+                b.rect(p.void, &f, u0, u1, 0.5, 3.4, 0.012);
+                b.rect(p.clear, &f, u0, u1, 0.5, 3.4, 0.03);
+                b.bar(stone, &f, u0, u1, 0.3, 0.5, 0.0, 0.1, 0);
+                b.bar(stone, &f, u0, u1, 3.4, 3.65, 0.0, 0.08, 0);
+                if fine {
+                    for j in 0..=3 {
+                        let u = u0 + (u1 - u0) * j as f32 / 3.0;
+                        b.bar(
+                            trim,
+                            &f,
+                            u - 0.035,
+                            u + 0.035,
+                            0.5,
+                            3.4,
+                            0.0,
+                            0.07,
+                            skip::CAPS,
+                        );
+                    }
+                    b.bar(trim, &f, u0, u1, 2.5, 2.57, 0.0, 0.07, 0);
+                }
+            }
+        }
+        if let Some([a, e]) = h.lobby {
+            let [a, e] = [a, e].map(|q| Vec2::from(q) - shift);
+            // Seen from the bus lane, on the left of the line.
+            let f = Frame::wall(a.extend(base), e.extend(base));
+            let len = a.distance(e);
+            b.bar(k, &f, 0.0, len, -0.6, 0.5, -0.2, 0.0, 0);
+            b.bar(k, &f, 0.0, len, 3.1, h.height, -0.2, 0.0, 0);
+            b.rect(p.clear, &f, 0.0, len, 0.5, 3.1, -0.05);
+            let m = (len / 1.8).round() as usize;
+            for i in 0..=m {
+                let u = len * i as f32 / m as f32;
+                b.bar(trim, &f, u - 0.04, u + 0.04, 0.5, 3.1, -0.12, 0.02, 0);
+            }
+            // The lobby's back wall and floor.
+            b.rect(p.painted(rgb(0xe6dcc8)), &f, 0.0, len, -0.1, h.height, -7.0);
+            let tile = Skin::new(Surface::Pavers.into(), rgb(0x6a4a3c));
+            b.rect(tile, &f.shelf(0.0, 0.0, -7.0), 0.0, len, -7.0, 0.0, 0.0);
+            if fine {
+                let s = crate::facades::shelf_down(&f, 0.0, h.height - 0.02);
+                for i in 0..(len / 4.0) as usize {
+                    let u = 2.0 + 4.0 * i as f32;
+                    b.rect(p.lamp(Lamp::Ceiling), &s, u, u + 0.3, -3.2, -2.9, 0.0);
+                }
+            }
+        }
+        if fine {
+            clock(site, h, &ring, base);
+        }
+    }
+    let (center, _, half) = bounding_box(world);
+    let across = h.axis.perp();
+    for i in -2..=2 {
+        for j in -1..=1 {
+            let q =
+                center + h.axis * (i as f32 * half.x * 0.4) + across * (j as f32 * half.y * 0.6);
+            if contains(world, q) {
+                let at = q
+                    .extend(base + h.height - 0.6)
+                    .as_dvec3()
+                    .with_z(site.origin.z + (base + h.height - 0.6) as f64);
+                site.out
+                    .always
+                    .push(Light::point(at, kelvin(3800.0), 700.0, 16.0));
+            }
+        }
+    }
+}
+
+/// Clock over the corner by the first bus lane.
+fn clock(site: &mut Site, h: &Hall, ring: &[Vec2], base: f32) {
+    if h.lobby.is_none() {
+        return;
+    }
+    let p = &site.lib.palette;
+    let n = ring.len();
+    let Some((a, e)) = (0..n).map(|i| (ring[i], ring[(i + 1) % n])).max_by(|x, y| {
+        let north = |s: &(Vec2, Vec2)| (s.0 + s.1).y;
+        north(x).total_cmp(&north(y))
+    }) else {
+        return;
+    };
+    let len = a.distance(e);
+    let f = Frame::wall(a.extend(base), e.extend(base)).moved(len - 4.0, 8.6, 0.0);
+    let b = &mut site.near;
+    let back = f.at(0.0, 0.0, 0.0);
+    b.tube(
+        p.painted(rgb(0x2c6f6c)),
+        back,
+        back + f.n * 0.25,
+        1.05,
+        1.05,
+        32,
+        true,
+    );
+    b.tube(
+        p.painted(rgb(0xf4f1e6)),
+        back,
+        back + f.n * 0.27,
+        0.92,
+        0.92,
+        32,
+        true,
+    );
+    let ink = p.painted(rgb(0x1c1c1c));
+    for i in 0..12 {
+        let (s, c) = (i as f32 * std::f32::consts::TAU / 12.0).sin_cos();
+        let q = f.moved(s * 0.8, c * 0.8, 0.28);
+        b.rect(ink, &q, -0.03, 0.03, -0.03, 0.03, 0.0);
+    }
+    b.rect(ink, &f, -0.035, 0.035, -0.1, 0.72, 0.285);
+    b.rect(ink, &f, -0.1, 0.5, -0.04, 0.04, 0.29);
+}

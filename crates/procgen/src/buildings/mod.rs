@@ -1,0 +1,250 @@
+//! Generic buildings, drawn in the manner of the neighborhood and the era.
+
+mod commercial;
+pub mod district;
+mod homes;
+mod industrial;
+mod lot;
+
+use std::borrow::Cow;
+
+use glam::{DVec3, Vec2};
+use rtd_core::geo::TILE_SIZE;
+use rtd_core::world::{Building, BuildingKind};
+use rtd_render::Lod;
+
+use crate::facades::Detail;
+use crate::kit::Builder;
+use crate::palette::Palette;
+use crate::streets::{Hit, Streets};
+use crate::{Placed, TileInput};
+
+use district::District;
+use lot::Lot;
+
+/// What the styles draw with.
+pub(crate) struct Ctx<'a> {
+    pub palette: &'a Palette,
+    pub streets: &'a Streets,
+}
+
+/// Meshes per tile edge.  Each carries its levels of detail, so that only the
+/// nearest blocks show window frames.
+const CHUNKS: usize = 4;
+/// Distances in meters at which the detail drops.
+pub const NEAR: f32 = 190.0;
+const MIDDLE: f32 = 900.0;
+
+/// Builds a tile's buildings, except those `hidden`, e.g., because a landmark
+/// replaces them.  `finest` caps the detail, and most of the memory: use
+/// `Near` only for tiles within [`NEAR`] meters of the camera.
+pub fn build(
+    palette: &Palette,
+    streets: &Streets,
+    input: &TileInput,
+    finest: Detail,
+    hidden: &dyn Fn(&Building) -> bool,
+) -> Vec<Placed> {
+    let c = Ctx { palette, streets };
+    let tile = input.tile;
+    let origin = origin(tile);
+    let names = |h: &Hit| {
+        let name = input.roads.edges[h.edge.ix()].name?;
+        Some(input.roads.names[name as usize].as_str())
+    };
+    let ground = |p: Vec2| {
+        let z = terrain(tile, p);
+        let hit = input.surface.at(p.as_dvec2(), z as f64, 2.0);
+        hit.map_or(z, |h| h.z as f32)
+    };
+    let shown: Vec<Cow<Building>> = tile
+        .buildings
+        .iter()
+        .filter(|b| !hidden(b))
+        .map(|b| crate::stations::above(b).map_or(Cow::Borrowed(b), Cow::Owned))
+        .collect();
+    let lots = lot::lots(
+        shown.iter().map(Cow::as_ref),
+        origin,
+        streets,
+        &names,
+        &ground,
+    );
+    let mut chunks: Vec<Vec<&Lot>> = (0..CHUNKS * CHUNKS).map(|_| Vec::new()).collect();
+    let size = TILE_SIZE as f32 / CHUNKS as f32;
+    for l in &lots {
+        let k = (l.center / size)
+            .floor()
+            .clamp(Vec2::ZERO, Vec2::splat(CHUNKS as f32 - 1.0));
+        chunks[k.y as usize * CHUNKS + k.x as usize].push(l);
+    }
+    chunks
+        .iter()
+        .filter(|l| !l.is_empty())
+        .map(|lots| {
+            let mesh = |d: Detail| {
+                let mut b = Builder::new();
+                for l in lots {
+                    draw(&c, &mut b, l, d);
+                }
+                b.finish()
+            };
+            let levels = [Detail::Near, Detail::Middle, Detail::Far];
+            let skipped = levels.iter().position(|&d| d == finest).unwrap_or(0);
+            let meshes = levels[skipped..].iter().map(|&d| mesh(d)).collect();
+            place(meshes, &[NEAR, MIDDLE][skipped..], origin)
+        })
+        .collect()
+}
+
+/// Origin of a tile's meshes: the southwest corner, at the lowest ground.
+pub(crate) fn origin(tile: &rtd_core::world::Tile) -> DVec3 {
+    let low = tile.terrain.iter().copied().fold(f32::MAX, f32::min);
+    tile.id.origin().extend(low.floor() as f64)
+}
+
+/// Levels that switch at the given distances from the mesh's edge.
+pub(crate) fn place(meshes: Vec<rtd_render::MeshData>, at: &[f32], origin: DVec3) -> Placed {
+    let bounds = meshes
+        .iter()
+        .fold(rtd_render::Bounds::EMPTY, |b, m| b.union(m.bounds()));
+    let r = bounds.radius();
+    // The renderer measures size as radius times 1/tan(fov/2) over distance;
+    // distances count from the mesh's edge.
+    let size = |d: f32| 1.92 * r / (d + r * 0.7);
+    let limits = at.iter().map(|&d| size(d)).chain([0.0]);
+    Placed {
+        lods: meshes
+            .into_iter()
+            .zip(limits)
+            .map(|(mesh, screen_size)| Lod { mesh, screen_size })
+            .collect(),
+        origin,
+        cast_shadows: true,
+    }
+}
+
+/// Bilinear terrain height.
+pub(crate) fn terrain(tile: &rtd_core::world::Tile, p: Vec2) -> f32 {
+    use rtd_core::world::TERRAIN_CELLS as N;
+    let o = tile.id.origin().as_vec2();
+    let q = (p - o) / (TILE_SIZE as f32 / N as f32);
+    let q = q.clamp(Vec2::ZERO, Vec2::splat(N as f32 - 0.001));
+    let (i, j) = (q.x as usize, q.y as usize);
+    let (s, t) = (q.x.fract(), q.y.fract());
+    let z = |i: usize, j: usize| tile.terrain[j * (N + 1) + i];
+    let a = z(i, j) + (z(i + 1, j) - z(i, j)) * s;
+    let b = z(i, j + 1) + (z(i + 1, j + 1) - z(i, j + 1)) * s;
+    a + (b - a) * t
+}
+
+fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
+    use BuildingKind::*;
+    let core = matches!(
+        l.district,
+        District::Downtown | District::UnionStation | District::LoDo
+    );
+    let h = l.height;
+    if l.src.min_height > 0.5 {
+        return part(c, b, l, d);
+    }
+    let mut rng = l.rng(7);
+    match l.kind() {
+        House => homes::house(c, b, l, d),
+        Garage => homes::garage(c, b, l, d),
+        Shelter => commercial::canopy(c, b, l, d),
+        Parking => commercial::parking(c, b, l, d),
+        Church => industrial::church(c, b, l, d),
+        School if l.district == District::Campus => commercial::sandstone(c, b, l, d),
+        _ if l.district == District::Campus && l.area > 250.0 => {
+            commercial::sandstone(c, b, l, d);
+        }
+        _ if h > 32.0 => commercial::tower(c, b, l, d),
+        _ if l.district == District::LoDo && rng.chance(0.85) => commercial::old_brick(c, b, l, d),
+        School => commercial::school(c, b, l, d),
+        Civic | Station => commercial::civic(c, b, l, d),
+        Hospital => commercial::suburban_office(c, b, l, d),
+        Hotel if h < 10.5 && l.on_street("Colfax") => industrial::motel(c, b, l, d),
+        Hotel => commercial::tower(c, b, l, d),
+        Apartments => match l.district {
+            _ if h > 22.0 => commercial::tower(c, b, l, d),
+            District::CapitolHill | District::Prewar => match rng.below(10) {
+                0..=5 => commercial::old_apartments(c, b, l, d),
+                6 | 7 => commercial::slab_apartments(c, b, l, d),
+                _ => commercial::five_over_one(c, b, l, d),
+            },
+            District::Midcentury if h < 13.0 && rng.chance(0.6) => {
+                commercial::slab_apartments(c, b, l, d);
+            }
+            _ if h < 7.5 => commercial::slab_apartments(c, b, l, d),
+            _ => commercial::five_over_one(c, b, l, d),
+        },
+        Industrial => industrial::warehouse(c, b, l, d),
+        Retail | Office | Other => {
+            if l.district == District::RiNo && l.area > 500.0 {
+                return if rng.chance(0.5) && h < 12.0 {
+                    industrial::warehouse(c, b, l, d);
+                } else {
+                    commercial::old_brick(c, b, l, d);
+                };
+            }
+            if l.kind() == Office && (core || h > 13.0) {
+                return if h < 22.0 && rng.chance(0.45) {
+                    commercial::old_brick(c, b, l, d);
+                } else if core {
+                    commercial::tower(c, b, l, d);
+                } else {
+                    commercial::suburban_office(c, b, l, d);
+                };
+            }
+            if l.area > 2600.0 && h < 14.0 {
+                return industrial::big_box(c, b, l, d);
+            }
+            let old = !matches!(l.district, District::Suburb | District::Midcentury);
+            if old && h > 6.8 {
+                commercial::old_brick(c, b, l, d);
+            } else if old && l.area < 700.0 {
+                commercial::small_shop(c, b, l, d);
+            } else if l.kind() == Office {
+                commercial::suburban_office(c, b, l, d);
+            } else if l.front().len > 16.0 && l.area > 300.0 {
+                industrial::strip_mall(c, b, l, d);
+            } else {
+                commercial::small_shop(c, b, l, d);
+            }
+        }
+    }
+}
+
+/// Building parts that start above the ground: crowns, bridges, and
+/// overhangs.
+fn part(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
+    let color = l
+        .src
+        .color
+        .map_or([190, 192, 190, 255], |c| [c[0], c[1], c[2], 255]);
+    let s = crate::kit::Skin::new(c.palette.paint, color);
+    let (z0, z1) = (l.base + l.src.min_height, l.base + l.height);
+    if z1 - z0 > 6.0 {
+        let cur = crate::facades::Curtain {
+            glass: crate::palette::Glass::Office,
+            spandrel: s,
+            metal: color,
+            bay: 1.6,
+            story: 3.7,
+            band: 1.0,
+            fin: 0.08,
+            fin_width: 0.06,
+        };
+        for w in &l.walls {
+            let v = [l.src.min_height, l.height];
+            crate::facades::curtain(b, c.palette, &w.f, [0.0, w.len], v, &cur, d);
+        }
+    } else {
+        for w in &l.walls {
+            b.rect(s, &w.f, 0.0, w.len, l.src.min_height, l.height, 0.0);
+        }
+    }
+    b.floor(s, &l.poly, z1, true);
+    b.floor(s.shaded(0.7), &l.poly, z0, false);
+}

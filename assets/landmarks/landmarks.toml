@@ -10,7 +10,7 @@
 id = "union-station-canopy"
 name = "Union Station Train Hall Canopy"
 rank = 1
-status = "modeled"
+status = "listed"
 position = [39.75365, -105.000718]
 ground = 1581.1
 height = 21.0
