@@ -1,5 +1,8 @@
 //! RTD's buses.
 
+pub mod byd;
+mod byd_cab;
+mod byd_cabin;
 pub mod common;
 pub mod gillig;
 mod gillig_cab;
@@ -38,6 +41,8 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         mci::build(spec, detail)
     } else if spec.id.starts_with("newflyer") {
         xcelsior::build(spec, detail)
+    } else if spec.id.starts_with("byd") {
+        byd::build(spec, detail)
     } else {
         gillig::build(spec, detail)
     }

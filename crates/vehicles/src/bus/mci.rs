@@ -10,7 +10,7 @@ use rtd_core::vehicle::VehicleSpec;
 
 use super::Detail;
 use super::common::*;
-use crate::animate::{Input, Key, Path};
+use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, rim};
 use crate::cab::lettering;
 use crate::model::{Cargo, CargoKind, Control, ControlKind, Level, Motion, VehicleModel};
@@ -80,6 +80,7 @@ pub fn shell(length: f32) -> Shell {
         },
         edge: Vec2::new(0.30, 0.27),
         crown: 0.06,
+        sag: None,
     }
 }
 
@@ -920,43 +921,6 @@ fn roof(b: &mut Builder, shell: &Shell, l: f32) {
             (Mat::Satin, 0x26282a),
         );
     }
-}
-
-/// Adds a node, whose mesh `f` builds in body coordinates.
-fn moving(
-    m: &mut VehicleModel,
-    levels: &[Level],
-    name: &str,
-    parent: usize,
-    pivot: Vec3,
-    f: impl Fn(&mut Builder),
-) -> usize {
-    let home = m.rest(parent).inverse() * Affine3A::from_translation(pivot);
-    let node = m.node(name, Some(parent), home);
-    let back = Affine3A::from_translation(-pivot);
-    for &level in levels {
-        m.mesh(node, level, |b| b.within(back, |b| f(b)));
-    }
-    node
-}
-
-/// Samples a motion at `n` steps.
-fn keys(n: u32, f: impl Fn(f32) -> (Vec3, Quat)) -> Path {
-    Path::Keys(
-        (0..=n)
-            .map(|i| {
-                let at = i as f32 / n as f32;
-                let (shift, turn) = f(at);
-                Key { at, shift, turn }
-            })
-            .collect(),
-    )
-}
-
-/// 0 to 1 while `t` goes from `a` to `c`, with soft ends.
-fn ease(t: f32, a: f32, c: f32) -> f32 {
-    let t = ((t - a) / (c - a)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 fn front_door(m: &mut VehicleModel, p: &Plan, detail: Detail) {

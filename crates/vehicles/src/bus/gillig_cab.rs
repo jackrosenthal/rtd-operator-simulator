@@ -5,15 +5,14 @@ use std::sync::LazyLock;
 use glam::Vec3;
 
 use super::Detail;
+use super::common::slab;
 use super::gillig::FLOOR;
-use crate::build::{Builder, rim};
+use crate::build::Builder;
 use crate::cab::*;
 use crate::interior::{sign, sign_size};
 use crate::model::{Level, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::*;
-use crate::patch::Flat;
-use crate::region::Region;
 
 pub const PLACE: Place = Place {
     seat: Vec3::new(-1.70, 0.62, 1.05),
@@ -361,17 +360,9 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
 const BULKHEAD: f32 = -1.86;
 
 fn shell(b: &mut Builder) {
-    let extrude = |b: &mut Builder, pts: &[(f32, f32)], y0: f32, y1: f32, r: f32| {
-        let f = Flat::new(v3(0.0, y1, 0.0), Vec3::X, Vec3::Z);
-        b.plate(&f, &Region::points(pts), y1 - y0, r);
-        // The street side shows through the operator's window.
-        let f = Flat::new(v3(0.0, y1, 0.0), Vec3::NEG_X, Vec3::Z);
-        let back: Vec<(f32, f32)> = pts.iter().map(|&(x, z)| (-x, z)).collect();
-        b.sheet(&f, &Region::points(&back), 0.0, rim(0.0, 0.0));
-    };
     b.set(Mat::Matte, 0x1e1f21);
     let z0 = PLACE.floor;
-    extrude(
+    slab(
         b,
         &[
             (-0.35, z0),
@@ -387,7 +378,7 @@ fn shell(b: &mut Builder) {
         1.215,
         0.012,
     );
-    extrude(
+    slab(
         b,
         &[
             (-0.33, FLOOR),

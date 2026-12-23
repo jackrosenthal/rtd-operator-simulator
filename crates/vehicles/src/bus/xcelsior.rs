@@ -72,6 +72,7 @@ pub fn shell(length: f32) -> Shell {
         },
         edge: Vec2::new(0.16, 0.18),
         crown: 0.05,
+        sag: None,
     }
 }
 
@@ -348,6 +349,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
             border: if i == 0 { 0.07 } else { 0.095 },
             kick: 0.13,
             midrail: None,
+            panel: false,
         };
         let parent = if d.offset < JOINT[0] { body } else { rear };
         door_pair(&mut m, detail, parent, 0.0, shell, i, d, leaf, FLOOR - 0.02);

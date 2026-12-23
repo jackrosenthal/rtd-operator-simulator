@@ -331,12 +331,30 @@ pub fn axles(b: &mut Builder, axles: &[Axle]) {
     b.set(Mat::Matte, 0x1a1a1b);
     for a in axles {
         let r = a.wheel_radius;
-        b.cylinder(
-            v3(-a.offset, -a.track * 0.5 + 0.1, r),
-            v3(-a.offset, a.track * 0.5 - 0.1, r),
-            if a.driven { 0.09 } else { 0.06 },
-            10,
-        );
+        let y = a.track * 0.5 - 0.1;
+        if a.driven {
+            b.cylinder(v3(-a.offset, -y, r), v3(-a.offset, y, r), 0.09, 10);
+        } else {
+            // Dropped between the wheels, below a low floor.
+            let c = |y: f32, z: f32| v3(-a.offset, y, z);
+            let low = r - 0.26;
+            b.tube(
+                &fillet(
+                    &[
+                        c(-y, r),
+                        c(-0.70, r),
+                        c(-0.66, low),
+                        c(0.66, low),
+                        c(0.70, r),
+                        c(y, r),
+                    ],
+                    0.03,
+                    2,
+                ),
+                0.05,
+                10,
+            );
+        }
         if a.driven {
             b.lathe(
                 v3(-a.offset, -0.15, r),
@@ -607,4 +625,52 @@ pub fn front_rack(m: &mut VehicleModel, detail: Detail, at: Vec3) {
             gain: FRAC_PI_2,
         },
     );
+}
+
+/// Adds a node, whose mesh `f` builds in body coordinates.
+pub fn moving(
+    m: &mut VehicleModel,
+    levels: &[Level],
+    name: &str,
+    parent: usize,
+    pivot: Vec3,
+    f: impl Fn(&mut Builder),
+) -> usize {
+    let home = m.rest(parent).inverse() * Affine3A::from_translation(pivot);
+    let node = m.node(name, Some(parent), home);
+    let back = Affine3A::from_translation(-pivot);
+    for &level in levels {
+        m.mesh(node, level, |b| b.within(back, |b| f(b)));
+    }
+    node
+}
+
+/// Samples a motion at `n` steps.
+pub fn keys(n: u32, f: impl Fn(f32) -> (Vec3, Quat)) -> Path {
+    Path::Keys(
+        (0..=n)
+            .map(|i| {
+                let at = i as f32 / n as f32;
+                let (shift, turn) = f(at);
+                Key { at, shift, turn }
+            })
+            .collect(),
+    )
+}
+
+/// 0 to 1 while `t` goes from `a` to `c`, with soft ends.
+pub fn ease(t: f32, a: f32, c: f32) -> f32 {
+    let t = ((t - a) / (c - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Solid from `y0` to `y1` with the profile `points` in x and z, seen from the
+/// left.
+pub fn slab(b: &mut Builder, points: &[(f32, f32)], y0: f32, y1: f32, bevel: f32) {
+    let f = Flat::new(v3(0.0, y1, 0.0), Vec3::X, Vec3::Z);
+    b.plate(&f, &Region::points(points), y1 - y0, bevel);
+    // The far side of the plate is open.
+    let f = Flat::new(v3(0.0, y1, 0.0), Vec3::NEG_X, Vec3::Z);
+    let back: Vec<(f32, f32)> = points.iter().map(|&(x, z)| (-x, z)).collect();
+    b.sheet(&f, &Region::points(&back), 0.0, rim(0.0, 0.0));
 }

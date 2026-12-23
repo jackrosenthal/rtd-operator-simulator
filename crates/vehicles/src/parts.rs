@@ -788,6 +788,8 @@ pub struct Leaf {
     /// Height of the solid part below the glass.
     pub kick: f32,
     pub midrail: Option<f32>,
+    /// Paints the solid part below the glass, inside the frame.
+    pub panel: bool,
 }
 
 impl Leaf {
@@ -811,9 +813,14 @@ impl Leaf {
         let seg = b.segs(4, 1);
         let outer = rect(0.012, 0.012, w - 0.012, h - 0.01, 0.012, 1);
         let glass = rect(bd, self.kick, w - bd, h - bd * 0.9, 0.03, seg);
+        let low = rect(bd, bd * 0.9, w - bd, self.kick - 0.012, 0.012, 1);
         if b.detail < 0.2 {
             b.set(self.frame.0, self.frame.1);
             b.sheet(&f, &rect(0.0, 0.0, w, h, 0.0, 1), 0.0, rim(0.0, 0.0));
+            if self.panel {
+                b.set(Mat::Paint, 0xffffff);
+                b.sheet(&f, &low, 0.004, rim(0.0, 0.0));
+            }
             b.set(Mat::Satin, 0x181b1e);
             b.sheet(
                 &f,
@@ -826,6 +833,11 @@ impl Leaf {
         b.set(self.frame.0, self.frame.1);
         let t = 0.017;
         b.sheet(&f, &outer.minus(&glass), t, rim(0.003, t));
+        if self.panel {
+            b.set(Mat::Paint, 0xffffff);
+            b.sheet(&f, &low, t + 0.002, rim(0.001, 0.003));
+            b.set(self.frame.0, self.frame.1);
+        }
         b.within(Affine3A::from_rotation_z(PI), |b| {
             let mirror = |r: &Region| Region::polygon(r.shapes[0][0].iter().map(|p| v2(-p.x, p.y)));
             b.sheet(&f, &mirror(&outer).minus(&mirror(&glass)), t, rim(0.003, t));

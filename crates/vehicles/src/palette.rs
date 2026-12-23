@@ -339,6 +339,28 @@ pub fn fabric() -> Image {
     img
 }
 
+/// Slate-blue vinyl with small flecks, on the 16th Street FreeRide.
+pub fn vinyl() -> Image {
+    const N: usize = 512;
+    let mut a = Atlas::new(N as u32 + 4, 0xff17171c);
+    let mut rng = Noise::new(23);
+    a.draw(Vec2::ONE, N as f32, |art| {
+        art.fill(0x4a5674);
+        for i in 0..2600 {
+            let c = Vec2::new(rng.unit(), rng.unit());
+            let color = match i % 13 {
+                0 => 0xb9825a,
+                1 | 2 => 0xa9b7cf,
+                3..=7 => 0x3d4763,
+                _ => 0x5c6a8a,
+            };
+            let r = 0.0016 + 0.0022 * rng.unit();
+            art.circle(c, r, color);
+        }
+    });
+    crop(a.image(), 2, N)
+}
+
 /// Navy plush of the coaches, with rows of pale rectangular flecks.
 pub fn coach_fabric() -> Image {
     const N: usize = 512;

@@ -39,6 +39,7 @@ pub fn shell(length: f32) -> Shell {
         },
         edge: Vec2::new(0.10, 0.12),
         crown: 0.05,
+        sag: None,
     }
 }
 
@@ -268,6 +269,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
             border: 0.085,
             kick: 0.15,
             midrail: Some(0.78),
+            panel: false,
         };
         door_pair(&mut m, detail, body, 0.0, shell, i, d, leaf, FLOOR - 0.02);
     }

@@ -202,6 +202,9 @@ pub struct Shell {
     pub edge: Vec2,
     /// Rise of the roof from the edge to the center line.
     pub crown: f32,
+    /// How far the roof sinks, by `s`, for bodies with raised ends.  Heights
+    /// above the first number shrink to fit.
+    pub sag: Option<(f32, Curve)>,
 }
 
 impl End {
@@ -255,8 +258,20 @@ impl Shell {
         self.length - self.rear.reach + corner_length(&self.rear) + self.face(&self.rear)
     }
 
+    fn sink(&self, s: f32, z: f32) -> f32 {
+        self.sag.as_ref().map_or(z, |(from, sag)| {
+            z - sag.at(s) * ((z - from) / (self.top - from)).clamp(0.0, 1.0)
+        })
+    }
+
     /// Point on the right half, for layout x between the front and back.
     fn right(&self, x: f32, v: f32) -> Vec3 {
+        let p = self.level(x, v);
+        p.with_z(self.sink(-p.x, p.z))
+    }
+
+    /// Like `right`, before the roof sinks.
+    fn level(&self, x: f32, v: f32) -> Vec3 {
         let phi = ((v - self.eave()) / self.edge.x).max(0.0);
         // Continues flat past the rim, so that normals there have two sides.
         let past = (phi - FRAC_PI_2).max(0.0);
@@ -352,10 +367,11 @@ impl Shell {
         let lean = self.eave();
         let front = -p.x - self.front.inset.at(lean) - self.front.brow - self.front.bow;
         let rear = self.length + p.x - self.rear.inset.at(lean) - self.rear.brow - self.rear.bow;
-        self.top + self.crown * across * ramp(front) * ramp(rear)
+        self.sink(-p.x, self.top) + self.crown * across * ramp(front) * ramp(rear)
     }
 
     fn knots_x(&self, min: f32, max: f32, out: &mut Vec<f32>) {
+        self.knots_sag(|s| (s > min && s < max).then_some(s), out);
         for (e, front) in [(&self.front, true), (&self.rear, false)] {
             let len = corner_length(e);
             let span = len + e.far() - e.reach;
@@ -374,12 +390,21 @@ impl Shell {
         }
     }
 
+    fn knots_sag(&self, f: impl Fn(f32) -> Option<f32>, out: &mut Vec<f32>) {
+        let mut at = Vec::new();
+        if let Some((_, sag)) = &self.sag {
+            sag.knots(&mut at);
+        }
+        out.extend(at.into_iter().filter_map(f));
+    }
+
     fn knots_y(&self, min: f32, max: f32) -> Vec<f32> {
         let mut out = Vec::new();
         for c in [&self.side, &self.front.inset, &self.rear.inset] {
             c.knots(&mut out);
         }
         out.retain(|&z| z < self.eave());
+        out.extend(self.sag.as_ref().map(|s| s.0));
         out.extend((0..=8).map(|i| self.eave() + self.edge.x * FRAC_PI_2 * i as f32 / 8.0));
         out.retain(|&z| z > min && z < max);
         out.sort_by(f32::total_cmp);
@@ -540,8 +565,11 @@ impl Patch for Roof<'_> {
             let d = 0.35 * i as f32;
             [-d, d - l]
         });
+        let mut x: Vec<f32> = ends.filter(|&x| x > min.x && x < max.x).collect();
+        self.0
+            .knots_sag(|s| (-s > min.x && -s < max.x).then_some(-s), &mut x);
         [
-            ends.filter(|&x| x > min.x && x < max.x).collect(),
+            x,
             (-4..=4)
                 .map(|i| i as f32 * 0.25)
                 .filter(|&y| y > min.y && y < max.y)
