@@ -8,3 +8,66 @@
 # unzip = true                # extract into the directory `dest`
 # license = "CC0-1.0"
 # attribution = "Author, site"  # repeat in assets/CREDITS.md
+
+[[file]]
+dest = "voice/kokoro-v1.0.onnx"
+url = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx"
+sha256 = "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a"
+license = "Apache-2.0"
+attribution = "Kokoro-82M by hexgrad, converted to ONNX by thewh1teagle"
+
+[[file]]
+dest = "voice/voices-v1.0.bin"
+url = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin"
+sha256 = "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
+license = "Apache-2.0"
+attribution = "Kokoro-82M by hexgrad, converted by thewh1teagle"
+
+[[file]]
+dest = "sounds/magpie.mp3"
+url = "https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLBBMA20160625094526SM3.mp3"
+sha256 = "986b782898829599a715a825ef8319461fd02c81e287180cde6d50c7910c0f4a"
+license = "public domain"
+attribution = "National Park Service"
+
+[[file]]
+dest = "sounds/robin.mp3"
+url = "https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLAMRO20160506SM3.mp3"
+sha256 = "7a2700bbe2233505ccf592e9e06a4b196a0feb4d2d7a4773ed5f2f110696a001"
+license = "public domain"
+attribution = "National Park Service"
+
+[[file]]
+dest = "sounds/goose.mp3"
+url = "https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLCAGE20160914T04ms.mp3"
+sha256 = "bf5411f912aca8096341112c3f5f1ecd35c7d9b51e3dc9eab5433b490fd41a09"
+license = "public domain"
+attribution = "National Park Service"
+
+[[file]]
+dest = "sounds/blackbird.mp3"
+url = "https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLredwingedblackbird20150427.mp3"
+sha256 = "8633d725a7908bcf6e8d7ade2b02aaf2b5b8816bee92f24a1595a91f05c4da24"
+license = "public domain"
+attribution = "National Park Service"
+
+[[file]]
+dest = "sounds/meadowlark.mp3"
+url = "https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLWEME20150425ms.mp3"
+sha256 = "529faf4ab833ecddf7ee820c3fdecc52ff7bbdb20e1be7f7114af3ed0cd09ed6"
+license = "public domain"
+attribution = "National Park Service and MSU Acoustic Atlas, Jennifer Jerrett"
+
+[[file]]
+dest = "sounds/flicker.mp3"
+url = "https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-NorthernFlickerYOSE.mp3"
+sha256 = "4aece65d553b871cd68ebf5f2b27c2fa11fa07a8e0140cfe8aacd92c3c255d09"
+license = "public domain"
+attribution = "National Park Service"
+
+[[file]]
+dest = "sounds/thunder.mp3"
+url = "https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-Thunder.mp3"
+sha256 = "54d6a7fc85b5c7b0c65dd36ff3c5f398d698c37e733bfc98a234a6724c2d0a49"
+license = "public domain"
+attribution = "National Park Service"

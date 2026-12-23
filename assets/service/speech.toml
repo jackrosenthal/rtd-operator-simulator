@@ -1,0 +1,194 @@
+# Voices and spoken lines which `rtd-data` generates.  Announcement wording is
+# in announcements.toml.  Every line here is a game design choice, except the
+# operator phrases quoted from the Trailblazer in announcements.toml.
+#
+# Each voice blends stock synthetic voices of the Kokoro text-to-speech model.
+# The announcement voices are blends so that they match no single speaker, and
+# no attempt was made to resemble RTD's announcers.
+
+[[voices]]
+id = "bus"
+blend = { af_kore = 0.5, af_sarah = 0.3, af_aoede = 0.2 }
+speed = 0.98
+
+[[voices]]
+id = "light-rail"
+blend = { af_alloy = 0.5, af_river = 0.5 }
+speed = 0.95
+
+[[voices]]
+id = "commuter-rail"
+blend = { am_eric = 0.5, am_michael = 0.3, af_nova = 0.2 }
+speed = 0.95
+
+[[voices]]
+id = "operator"
+blend = { am_fenrir = 0.6, am_puck = 0.4 }
+speed = 1.05
+
+[[voices]]
+id = "dispatch"
+blend = { am_michael = 0.5, am_echo = 0.5 }
+speed = 1.1
+
+[[voices]]
+id = "dispatch-2"
+blend = { af_jessica = 0.4, af_nicole = 0.1, af_bella = 0.5 }
+speed = 1.1
+
+# `high` marks the higher-pitched voices.
+[[riders]]
+id = "rider-1"
+blend = { am_adam = 1.0 }
+speed = 0.95
+[[riders]]
+id = "rider-2"
+blend = { af_bella = 0.7, af_sky = 0.3 }
+speed = 1.1
+high = true
+[[riders]]
+id = "rider-3"
+blend = { am_liam = 0.8, am_puck = 0.2 }
+speed = 1.15
+[[riders]]
+id = "rider-4"
+blend = { af_sky = 1.0 }
+speed = 1.05
+high = true
+[[riders]]
+id = "rider-5"
+blend = { am_onyx = 0.7, am_eric = 0.3 }
+speed = 0.95
+[[riders]]
+id = "rider-6"
+blend = { af_nova = 0.6, af_jessica = 0.4 }
+speed = 1.15
+high = true
+[[riders]]
+id = "rider-7"
+blend = { bm_george = 0.5, am_adam = 0.5 }
+speed = 0.85
+[[riders]]
+id = "rider-8"
+blend = { bf_emma = 0.4, af_aoede = 0.6 }
+speed = 0.85
+high = true
+[[riders]]
+id = "rider-9"
+blend = { em_alex = 0.6, am_michael = 0.4 }
+speed = 1.0
+[[riders]]
+id = "rider-10"
+blend = { ef_dora = 0.6, af_heart = 0.4 }
+speed = 1.0
+high = true
+
+[lines]
+rider = [
+    "Good morning.",
+    "Good morning!",
+    "Good afternoon.",
+    "Good evening.",
+    "Hey, how's it going?",
+    "Hi there.",
+    "Thank you!",
+    "Thanks!",
+    "Thank you, driver.",
+    "Thanks, have a good one.",
+    "Have a good night.",
+    "Drive safe.",
+    "Back door!",
+    "Back door, please.",
+    "Rear door!",
+    "Can you open the back door?",
+    "Wait, wait!  This is my stop.",
+    "Next stop, please.",
+    "You missed my stop!",
+    "Can you let me off here?",
+    "Hold on, someone's still coming.",
+    "Can you wait a second?",
+    "Could I get the ramp, please?",
+    "Can you lower the bus?",
+    "I need a minute to sit down.",
+    "How much is the fare?",
+    "Do you take cards?",
+    "Can I get a transfer?",
+    "My phone died.  Can I still ride?",
+    "I don't have any money today.",
+    "Is this seat taken?",
+    "Excuse me.",
+    "Sorry.",
+    "Oh, sorry about that.",
+    "No problem.",
+    "Does this bus go downtown?",
+    "Does this go to Union Station?",
+    "Does this go to the airport?",
+    "Is this the right bus?",
+    "What time do we get there?",
+    "Are we running late?",
+    "Finally.  I've been waiting forever.",
+    "It's freezing out there.",
+    "It's so hot in here.",
+    "Could you turn the heat up?",
+    "Could you turn on the air conditioning?",
+    "Whoa!  Easy on the brakes.",
+    "Hey, watch it!",
+    "Slow down!",
+    "Could you turn your music down, please?",
+    "Knock it off back there.",
+    "Leave me alone.",
+    "Is everything okay back there?",
+    "Somebody call for help!",
+    "Yeah, I'm on the bus.",
+    "I'll be there in ten minutes.",
+    "No, I'm almost there.",
+    "Okay, love you, bye.",
+    "Can you hear me?  Hello?",
+    "Did you see the Broncos game?",
+    "So I told him, no way.",
+    "I know, right?",
+    "Are we there yet?",
+    "Look, the mountains!",
+]
+# Numbers follow "Bus" in pairs, e.g., 6507 is "65", "07".
+dispatch = [
+    "Bus",
+    "Dispatch, go ahead.",
+    "Go ahead with your traffic.",
+    "Copy that.",
+    "Ten four.",
+    "Stand by.",
+    "Say again?  You're breaking up.",
+    "You're running hot.  Hold at the next timepoint.",
+    "You're running late.  Is everything all right?",
+    "A supervisor is on the way.",
+    "Police have been notified.",
+    "Medical is on the way.  Keep the doors open, and stay with the bus.",
+    "Maintenance is on the way with a replacement bus.",
+    "Hold for your connection.",
+    "You're clear to leave.",
+    "Follow the detour on your terminal.",
+    "Return to regular route.",
+    "Stay off the radio unless you have an emergency.",
+    "All operators, roads are slick.  Slow down, and leave extra room.",
+    "All operators, expect delays downtown.",
+    "All trains, hold at the next station.",
+    "What's your location?",
+    "How many passengers do you have on board?",
+    "Is anyone hurt?",
+    "Continue in service.",
+    "Go out of service, and return to the garage.",
+    "Thank you.  Dispatch out.",
+]
+operator = [
+    "Dispatch, bus",
+    "Good morning, welcome aboard.",
+    "Please hold on.",
+    "Watch your step.",
+    "Please take a seat, or hold on.",
+    "Please stand behind the yellow line.",
+    "Thanks for riding.",
+    "I need everyone behind the line before we can move.",
+    "Folks, we'll be moving in just a minute.",
+    "This is the last stop.",
+]

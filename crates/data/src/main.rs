@@ -18,6 +18,7 @@ mod sources;
 mod strands;
 mod tiles;
 mod vertical;
+mod voice;
 
 use std::io::IsTerminal;
 
@@ -57,7 +58,10 @@ enum Command {
     Fetch(FetchArgs),
     /// Compile the packs from downloaded sources.
     Build(BuildArgs),
-    /// Fetch, then build.
+    /// Speak every announcement, stop name, and line of dialogue, using `uv`.
+    /// The first run takes hours, and later runs speak only what changed.
+    Voice,
+    /// Fetch, build, and speak.
     All {
         #[command(flatten)]
         fetch: FetchArgs,
@@ -90,8 +94,10 @@ fn main() -> Result<()> {
         Command::Build(b) => build::build(&data, &options(b)),
         Command::All { fetch, build } => {
             sources::fetch(&data, fetch.refresh)?;
-            build::build(&data, &options(build))
+            build::build(&data, &options(build))?;
+            voice::build(&data)
         }
+        Command::Voice => voice::build(&data),
         Command::Inspect(i) => inspect::run(&data, i),
     }
 }

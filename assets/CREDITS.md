@@ -40,6 +40,21 @@ and Libre Franklin (SIL Open Font License), and TeX Gyre Heros (GUST Font Licens
 
 License plate numbers in `service/fleet_plates.toml` come from the CPTDB wiki
 and photos, as the file states.
+
+## Sounds and voices
+
+Vehicles, traffic, weather, and most other sounds are synthesized.  The rest
+come from these downloads:
+
+| Source | Use | License | Attribution |
+| --- | --- | --- | --- |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), [converted to ONNX](https://github.com/thewh1teagle/kokoro-onnx) | Speech, spoken by blends of the model's stock voices | Apache 2.0 | hexgrad; thewh1teagle |
+| [National Park Service sound library](https://www.nps.gov/subjects/sound/gallery.htm) | Birds and distant thunder | Public domain | National Park Service; meadowlark by the NPS and MSU Acoustic Atlas, Jennifer Jerrett |
+
+The authors of Kokoro trained the model on public domain, permissively
+licensed, and synthetic speech, including two Creative Commons Attribution
+corpora: Koniwa `tnc` (CC BY 3.0) and SIWIS (CC BY 4.0).
+
 ## Downloaded data
 
 Sources of the downloaded data, with their licenses.  `rtd-data fetch`

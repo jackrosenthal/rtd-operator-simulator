@@ -6,5 +6,15 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+glam.workspace = true
 kira.workspace = true
+mint = "0.5"
 rtd-core.workspace = true
+serde.workspace = true
+tracing.workspace = true
+triple_buffer = "9"
+
+[dev-dependencies]
+hound = "3.5"
+rtd-physics.workspace = true
+tracing-subscriber.workspace = true

@@ -8,4 +8,5 @@ pub mod pack;
 pub mod ridership;
 pub mod time;
 pub mod vehicle;
+pub mod voice;
 pub mod world;

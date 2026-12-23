@@ -1,0 +1,222 @@
+//! Short electronic sounds and other one-shots, rendered when played.
+
+use crate::dsp::*;
+use crate::synth::signal::bell_modes;
+
+/// Beeps and chimes.  The tones are design choices: no recording or
+/// specification of RTD's was found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Tone {
+    /// A rider pulled the cord.
+    StopRequested,
+    /// Precedes an automatic announcement on a train.
+    Attention,
+    /// The operator terminal: dispatch received a request to talk.
+    RequestReceived,
+    /// The operator terminal: dispatch is calling.
+    SingleCall,
+    /// The operator terminal: a priority message covers the screen.
+    PriorityMessage,
+    /// Farebox: `#` and then `*`.
+    FareboxWarble,
+    FareboxAccepted,
+    /// More than the fare was deposited.
+    FareboxExcess,
+    ValidatorAccepted,
+    ValidatorRejected,
+    /// A key press on a cab display.
+    Key,
+    /// A coin falling into the farebox.
+    Coin,
+}
+
+impl Tone {
+    /// dB SPL at one meter.
+    pub(crate) fn spl(self) -> f32 {
+        match self {
+            Tone::StopRequested | Tone::Attention => 80.0,
+            Tone::Key => 58.0,
+            Tone::Coin => 66.0,
+            Tone::SingleCall | Tone::PriorityMessage => 82.0,
+            _ => 76.0,
+        }
+    }
+
+    /// Samples with a peak near 1.
+    pub(crate) fn render(self, fs: f32) -> Vec<f32> {
+        // (start, seconds, hz) of plain beeps.
+        let beeps: &[(f32, f32, f32)] = match self {
+            Tone::StopRequested => return ring(&bell_modes(1046.5, 1.4), 1.6, fs),
+            Tone::Attention => {
+                let mut a = ring(&bell_modes(784.0, 1.0), 1.4, fs);
+                let b = ring(&bell_modes(622.3, 1.2), 1.4, fs);
+                let at = (0.42 * fs) as usize;
+                a.resize(at + b.len(), 0.0);
+                for (o, x) in a[at..].iter_mut().zip(&b) {
+                    *o = (*o + x) * 0.8;
+                }
+                return a;
+            }
+            Tone::Coin => {
+                let modes = [
+                    (3150.0, 0.18, 0.5),
+                    (5230.0, 0.14, 0.6),
+                    (7900.0, 0.08, 0.4),
+                ];
+                return ring(&modes, 0.3, fs);
+            }
+            Tone::RequestReceived => &[(0.0, 0.09, 1200.0), (0.13, 0.14, 1600.0)],
+            Tone::SingleCall => &[(0.0, 0.7, 1000.0)],
+            Tone::PriorityMessage => &[
+                (0.0, 0.14, 1450.0),
+                (0.18, 0.14, 1050.0),
+                (0.36, 0.14, 1450.0),
+                (0.54, 0.14, 1050.0),
+            ],
+            Tone::FareboxWarble => &[
+                (0.0, 0.05, 1900.0),
+                (0.05, 0.05, 2300.0),
+                (0.10, 0.05, 1900.0),
+                (0.15, 0.05, 2300.0),
+                (0.20, 0.05, 1900.0),
+                (0.25, 0.05, 2300.0),
+            ],
+            Tone::FareboxAccepted => &[(0.0, 0.16, 2100.0)],
+            Tone::FareboxExcess => &[(0.0, 0.1, 2100.0), (0.2, 0.1, 2100.0), (0.4, 0.1, 2100.0)],
+            // docs/research/onboard-systems.md assumes these two.
+            Tone::ValidatorAccepted => &[(0.0, 0.15, 1000.0)],
+            Tone::ValidatorRejected => &[(0.0, 0.15, 400.0), (0.25, 0.15, 400.0)],
+            Tone::Key => &[(0.0, 0.03, 1800.0)],
+        };
+        let end = beeps.iter().map(|b| b.0 + b.1).fold(0.0, f32::max) + 0.02;
+        let mut out = vec![0.0; (end * fs) as usize];
+        for &(start, seconds, hz) in beeps {
+            let mut phase = Phase::default();
+            let from = (start * fs) as usize;
+            for (i, o) in out[from..].iter_mut().enumerate() {
+                let t = i as f32 / fs;
+                let gate = smoothstep(0.0, 0.004, t) * smoothstep(seconds, seconds - 0.006, t);
+                phase.step(hz, fs);
+                *o += gate * 0.8 * (phase.harmonic(1.0) + 0.2 * phase.harmonic(3.0));
+            }
+        }
+        out
+    }
+}
+
+fn ring(modes: &[(f32, f32, f32)], seconds: f32, fs: f32) -> Vec<f32> {
+    let mut m = Modes::new(modes, fs);
+    let n = (seconds * fs) as usize;
+    let mut out: Vec<f32> = (0..n)
+        .map(|i| m.next(if i == 0 { 1.0 } else { 0.0 }) * smoothstep(1.0, 0.9, i as f32 / n as f32))
+        .collect();
+    normalize(&mut out);
+    out
+}
+
+/// A collision or a curb strike.  `strength` is 0 to 1.
+pub(crate) fn impact(strength: f32, metal: bool, fs: f32) -> Vec<f32> {
+    let mut rng = Rng::new((strength * 1e4) as u32 + 3);
+    let mut body = Modes::new(
+        &[(48.0, 0.25, 1.0), (85.0, 0.2, 0.8), (170.0, 0.12, 0.6)],
+        fs,
+    );
+    // Sheet metal has dozens of short resonances, at no particular pitch.
+    let modes: Vec<_> = (0..24)
+        .map(|_| {
+            let hz = 260.0 * 2f32.powf(rng.range(0.0, 4.6));
+            (hz, rng.range(0.015, 0.07), rng.range(0.1, 0.4))
+        })
+        .collect();
+    let mut panel = Modes::new(&modes, fs);
+    let mut crush = Svf::new(1100.0, 0.5, fs);
+    let mut out: Vec<f32> = (0..(1.4 * fs) as usize)
+        .map(|i| {
+            let t = i as f32 / fs;
+            let hit = if i == 0 { 1.0 } else { 0.0 };
+            let (debris, noise) = if metal {
+                let fold = rng.poisson(420.0 * (-t * 6.0).exp() * strength, fs);
+                let debris = if fold {
+                    rng.white() * (0.3 + 0.7 * (-t * 5.0).exp())
+                } else {
+                    0.0
+                };
+                (hit + debris, crush.band(rng.white()) * (-t * 9.0).exp())
+            } else {
+                (0.0, rng.white() * (-t * 45.0).exp() * 0.15)
+            };
+            body.next(hit) + 0.6 * panel.next(debris) + 0.6 * noise
+        })
+        .collect();
+    normalize(&mut out);
+    out
+}
+
+/// Thunder `distance` meters away: closer strikes crack before the rumble.
+pub(crate) fn thunder(distance: f32, seed: u32, fs: f32) -> Vec<f32> {
+    let mut rng = Rng::new(seed);
+    let near = smoothstep(4000.0, 400.0, distance);
+    let mut rumble = [LowPass::new(lerp(70.0, 160.0, near), fs); 2];
+    let mut body = Svf::new(lerp(110.0, 420.0, near), 0.5, fs);
+    let mut crack = Svf::new(1900.0, 0.5, fs);
+    // Sound from different parts of the channel arrives in claps.
+    let claps: Vec<(f32, f32, f32)> = (0..14)
+        .map(|i| {
+            let at = if i == 0 { 0.02 } else { rng.range(0.0, 7.0) };
+            (
+                at,
+                rng.range(0.25, 1.4),
+                rng.range(0.3, 1.0) * (-at * 0.32).exp(),
+            )
+        })
+        .collect();
+    let seconds = 11.0;
+    let mut out: Vec<f32> = (0..(seconds * fs) as usize)
+        .map(|i| {
+            let t = i as f32 / fs;
+            let env: f32 = claps
+                .iter()
+                .map(|&(at, len, amp)| {
+                    let s = t - at;
+                    if s < 0.0 {
+                        0.0
+                    } else {
+                        amp * (s / 0.03).min(1.0) * (-s / len).exp()
+                    }
+                })
+                .sum();
+            let white = rng.white();
+            let low = rumble[0].next(white);
+            let low = rumble[1].next(low) * 9.0;
+            let snap = crack.band(white) * near * (-t * 5.0).exp() * 2.0;
+            (low * env + body.band(white) * env * 0.5 + snap)
+                * smoothstep(seconds, seconds - 2.0, t)
+        })
+        .collect();
+    normalize(&mut out);
+    out
+}
+
+/// One rise and fall of an emergency vehicle's wail, which loops without a
+/// seam, with an RMS near 1.
+pub(crate) fn siren(fs: f32) -> Vec<f32> {
+    let n = (4.4 * fs) as usize;
+    let hz = |i: usize| {
+        let t = i as f32 / n as f32;
+        // Rises faster than it falls.
+        let up = if t < 0.38 { t / 0.38 } else { (1.0 - t) / 0.62 };
+        650.0 * 2f32.powf(1.2 * smoothstep(0.0, 1.0, up))
+    };
+    // Stretch the pitch slightly to end on a whole cycle.
+    let turns: f64 = (0..n).map(|i| (hz(i) / fs) as f64).sum();
+    let stretch = turns.round() / turns;
+    let mut turn = 0.0f64;
+    (0..n)
+        .map(|i| {
+            turn += (hz(i) / fs) as f64 * stretch;
+            let p = (turn.fract() as f32) * std::f32::consts::TAU;
+            // A horn driver fed a clipped wave.
+            (1.6 * p.sin() + 0.3 * (2.0 * p).sin()).tanh() * 1.1 + 0.25 * (3.0 * p).sin()
+        })
+        .collect()
+}
