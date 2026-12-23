@@ -269,7 +269,14 @@ fn crossings(lines: &[Line], index: &SegIndex) -> Vec<Crossing> {
                     out.push(Crossing {
                         over,
                         under,
-                        need: if o.low && n.low { 3.2 } else { n.headroom },
+                        // Footbridges and garage floors are thinner than road
+                        // bridges.
+                        need: match (o.low, n.low) {
+                            (true, true) => 3.2,
+                            (true, false) => n.headroom - 0.7,
+                            _ if o.walk => n.headroom - 0.6,
+                            _ => n.headroom,
+                        },
                         lift_over,
                     });
                 }

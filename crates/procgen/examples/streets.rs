@@ -49,6 +49,12 @@ struct Args {
     /// Move to a lane in a tunnel.
     #[arg(long)]
     tunnel: bool,
+    /// Move to a track.
+    #[arg(long)]
+    rail: bool,
+    /// Meters to lift the camera.
+    #[arg(long, default_value_t = 0.0)]
+    raise: f64,
     #[arg(long)]
     night: bool,
     #[arg(long)]
@@ -141,8 +147,12 @@ fn main() -> Result<()> {
         let ahead = DVec2::from_angle(turn);
         // Stand back from the junction, in the lane.
         let start = near - ahead * 32.0 + ahead * args.forward;
-        let (at, ahead, z) =
-            lane(&builder, start, ahead, args.tunnel).unwrap_or((start, ahead, 1600.0));
+        let found = if args.rail {
+            track(&builder, start, ahead, args.tunnel)
+        } else {
+            lane(&builder, start, ahead, args.tunnel)
+        };
+        let (at, ahead, z) = found.unwrap_or((start, ahead, 1600.0));
         let at = at - ahead.perp() * args.right;
         let r = (args.radius / TILE_SIZE).ceil() as i32;
         let c = TileId::containing(at);
@@ -272,7 +282,7 @@ fn main() -> Result<()> {
             ..Instance::new(mesh, Transform::at(far.origin))
         });
         renderer.flush_uploads();
-        let eye = at.extend(ground.z);
+        let eye = at.extend(ground.z + args.raise);
         let dir3 = ahead.extend(0.0);
         for view in &args.view {
             let camera = match view.as_str() {
@@ -351,6 +361,20 @@ fn find(place: &str, g: &RoadGraph) -> Result<(String, DVec2, f64)> {
 
 /// Middle of the closest lane that runs roughly along `ahead`, and the lane's
 /// direction there.
+fn track(b: &SurfaceBuilder, p: DVec2, ahead: DVec2, tunnel: bool) -> Option<(DVec2, DVec2, f64)> {
+    let near = b.rails_within(p - 50.0, p + 50.0).into_iter();
+    let edges = near
+        .map(|ix| &b.rails.edges[ix.ix()])
+        .filter(|e| e.tunnel == tunnel);
+    let spots = edges.flat_map(|e| e.points.windows(2)).map(|w| {
+        let (a, c) = (xy(w[0]), xy(w[1]));
+        let d = (c - a).normalize_or_zero();
+        let on = a + d * (p - a).dot(d).clamp(0.0, a.distance(c));
+        (on, d * d.dot(ahead).signum(), w[0][2] as f64)
+    });
+    spots.min_by(|a, b| a.0.distance(p).total_cmp(&b.0.distance(p)))
+}
+
 fn lane(b: &SurfaceBuilder, p: DVec2, ahead: DVec2, tunnel: bool) -> Option<(DVec2, DVec2, f64)> {
     let mut best: Option<(f64, DVec2, DVec2, f64)> = None;
     for ix in b.edges_within(p - 50.0, p + 50.0) {

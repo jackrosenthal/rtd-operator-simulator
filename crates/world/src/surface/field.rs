@@ -24,6 +24,8 @@ const REACH: f64 = LEVEL.1 + BLEND.1 + 2.0;
 
 /// Meters from a deck within which other roads lose their pull on the height.
 const PIN: f64 = 24.0;
+/// Meters from a deck within which the road's height is the deck's.
+const MOUTH: f64 = 8.0;
 
 const CELL: f64 = 8.0;
 const LOW: f64 = -64.0;
@@ -103,6 +105,8 @@ struct Hit {
     cap: Cap,
     /// Up to 1 at an end that meets a deck.
     pin: f64,
+    /// Up to 1 within a few meters of that end.
+    mouth: f64,
     /// From 0 at the pavement's edge to 1 at the centerline.
     inner: f64,
 }
@@ -219,6 +223,7 @@ impl<'a> Field<'a> {
             over: 0.0,
             cap: Cap::Open,
             pin: 0.0,
+            mouth: 0.0,
             inner: 0.0,
         };
         let (mut out, mut n) = ([none; 16], 0);
@@ -294,10 +299,11 @@ impl<'a> Field<'a> {
             }
             let along = b.s[i - 1] + (b.s[i] - b.s[i - 1]) * c;
             let left = [along, b.s[b.s.len() - 1] - along];
-            let pin = (0..2)
+            let past = (0..2)
                 .filter(|&k| b.mouths[k] && !b.minor)
-                .map(|k| smooth(1.0 - (left[k] + over) / PIN) * smooth(1.0 - m.max(0.0)))
-                .fold(0.0, f64::max);
+                .map(|k| left[k] + over)
+                .fold(f64::MAX, f64::min);
+            let pin = smooth(1.0 - past / PIN) * smooth(1.0 - m.max(0.0));
             out[n] = Hit {
                 ribbon: r,
                 m,
@@ -307,6 +313,7 @@ impl<'a> Field<'a> {
                 over,
                 cap,
                 pin,
+                mouth: smooth(1.0 - past / MOUTH),
                 inner: (1.0 - lateral / half).clamp(0.0, 1.0),
             };
             n += 1;
@@ -375,7 +382,11 @@ impl<'a> Field<'a> {
                 let w = free * g * (0.15 + (-h.m).clamp(0.0, 4.0)) + 1e-9;
                 sum += h.z * w;
                 total += w;
-                let k2 = h.pin * (0.001 + h.inner.powi(3));
+                // The road that holds the point wins, and more so at a mouth.
+                let k2 = h.pin
+                    * (0.001 + h.inner.powi(3))
+                    * (-12.0 * h.m.max(0.0)).exp()
+                    * (1.0 + 300.0 * h.mouth);
                 pinned += h.z * k2;
                 pins += k2;
                 pin = pin.max(h.pin);
@@ -440,7 +451,9 @@ impl<'a> Field<'a> {
         // the ties.
         if let Some(r) = s.rail {
             if total > 0.0 {
-                let k = smooth(1.0 - (r.distance - 1.7) / 3.5);
+                // Track beside a bridge's end lies far below the road.
+                let level = smooth((3.0 - (r.z - s.road).abs()) / 1.5);
+                let k = smooth(1.0 - (r.distance - 1.7) / 3.5) * level;
                 s.road += (r.z - s.road) * k;
             } else if r.in_street {
                 s.road = r.z;

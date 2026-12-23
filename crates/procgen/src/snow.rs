@@ -425,7 +425,7 @@ impl Road<'_> {
                                 // Sand and grime come along from the road.
                                 let world = self.origin + row[k].truncate().as_dvec2();
                                 let near = 1.0 - k as f32 / (N - 1) as f32;
-                                let grime = near.sqrt() * (0.15 + 0.6 * value(world, 0.9, 61));
+                                let grime = near.sqrt() * (0.2 + 0.7 * value(world, 0.8, 61));
                                 let tint = Vec3::ONE.lerp(Vec3::new(0.52, 0.47, 0.40), grime);
                                 let x = mesh.vertex(row[k], Vec3::Z, row[k].truncate());
                                 let c = (tint * 255.0).to_array().map(|c| c as u8);

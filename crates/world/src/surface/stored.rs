@@ -12,7 +12,7 @@ use super::build::{self, MARGIN};
 use super::{SurfaceBuilder, TileSurface, code};
 
 /// Bump when [`build`] or [`code`] changes what a tile's surface looks like.
-const VERSION: u32 = 2;
+const VERSION: u32 = 6;
 const MAGIC: &[u8; 4] = b"RTDG";
 
 fn path(data_dir: &Path, id: TileId) -> PathBuf {

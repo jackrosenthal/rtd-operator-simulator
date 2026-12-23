@@ -149,6 +149,8 @@ pub struct Drift {
     ends: [Option<Taper>; 2],
     len: f64,
     pub curbed: bool,
+    /// Ends where the road goes on without banking.
+    level: [bool; 2],
     /// Asphalt beyond the lanes, in the middle and at both ends.
     verge: Option<[f64; 3]>,
 }
@@ -167,6 +169,9 @@ impl Drift {
     pub(super) fn with_curbs(mut self, g: &RoadGraph, ix: EdgeIx, curbs: &[bool]) -> Self {
         let e = &g.edges[ix.ix()];
         self.curbed = curbs[ix.ix()];
+        self.level = [e.from, e.to].map(|node| {
+            continuation(g, ix, node).is_some_and(|n| !banks(&g.edges[n.ix()], curbs[n.ix()]))
+        });
         self.verge = verged(e, self.curbed).then(|| {
             let end = |node| {
                 let lost = continuation(g, ix, node)
@@ -418,7 +423,7 @@ impl Ribbon {
             mouths: [mouth(e.from), mouth(e.to)],
             edge: ix.0,
             half: ss.iter().map(|&s| drift.half(e, s)).collect(),
-            bank: banking(g, ix, &ss, drift.curbed),
+            bank: banking(g, ix, &ss, drift),
             trench: pp.iter().map(|&q| trench(q)).collect(),
             p: pp,
             z: zz,
@@ -499,13 +504,19 @@ impl Ribbon {
 /// Greatest cross slope on mountain highways, and elsewhere.
 const BANK: (f64, f64) = (0.08, 0.06);
 
-/// Cross slope at each distance in `at` along an edge.  City streets with curbs
-/// keep the crown in curves.
-fn banking(g: &RoadGraph, ix: EdgeIx, at: &[f64], curbed: bool) -> Vec<f64> {
-    const STEP: f64 = 6.0;
-    let e = &g.edges[ix.ix()];
+/// City streets with curbs keep the crown in curves.
+fn banks(e: &RoadEdge, curbed: bool) -> bool {
     let open = matches!(e.class, RoadClass::Motorway | RoadClass::Trunk) || e.link || !curbed;
-    if !open || !street(e.class) || e.class == RoadClass::Busway {
+    open && street(e.class) && e.class != RoadClass::Busway
+}
+
+/// Cross slope at each distance in `at` along an edge.
+fn banking(g: &RoadGraph, ix: EdgeIx, at: &[f64], drift: &Drift) -> Vec<f64> {
+    const STEP: f64 = 6.0;
+    /// Meters over which the cross slope runs out.
+    const RUNOUT: f64 = 30.0;
+    let e = &g.edges[ix.ix()];
+    if !banks(e, drift.curbed) {
         return vec![0.0; at.len()];
     }
     // Follow the road past both ends, so that neighbors agree at the node.
@@ -576,7 +587,10 @@ fn banking(g: &RoadGraph, ix: EdgeIx, at: &[f64], curbed: bool) -> Vec<f64> {
             let q = (before + x) / STEP;
             let k = q.floor();
             let (a, b) = (eased(k as i64), eased(k as i64 + 1));
-            a + (b - a) * (q - k)
+            let left = [x, at[at.len() - 1] - x];
+            let ends = drift.level.iter().zip(left);
+            let keep = ends.map(|(l, x)| if *l { smooth(x / RUNOUT) } else { 1.0 });
+            (a + (b - a) * (q - k)) * keep.product::<f64>()
         })
         .collect()
 }

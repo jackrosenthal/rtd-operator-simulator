@@ -1,6 +1,7 @@
 //! Downloads public sources, and compiles them into the packs described in
 //! `rtd_core::pack`.
 
+mod abutments;
 mod build;
 mod buildings;
 mod busways;

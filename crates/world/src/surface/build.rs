@@ -9,7 +9,9 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
-use super::field::{BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track, elevation};
+use super::field::{
+    BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track, elevation,
+};
 use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, shape, unsnap};
 use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
@@ -24,6 +26,9 @@ const PANEL_HALF: f64 = 1.7;
 const GRAVEL: f64 = 0.95;
 /// Floor to the outside of a tunnel's ceiling.
 const CEILING: f64 = 6.6;
+/// Meters by which the coarse sheet may miss the height of open land.  Misses
+/// add up between neighbors.
+const SLACK: f64 = 0.15;
 /// Longest side of a triangle along a road, so that grades stay smooth.
 const STEP: f64 = 8.0;
 pub(super) const MARGIN: f64 = 70.0;
@@ -596,7 +601,11 @@ impl Inputs<'_> {
             areas,
             ramps,
             creeks: if base { creeks(self.tile) } else { vec![] },
-            bores: if base { self.bores() } else { Region::default() },
+            bores: if base {
+                self.bores()
+            } else {
+                Region::default()
+            },
         }
     }
 
@@ -634,7 +643,8 @@ impl Inputs<'_> {
                     // A hillside may cover one side alone.
                     let over = [-0.8, 0.0, 0.8]
                         .map(|o| elevation(&self.tile.terrain, q + across * o) - floor);
-                    let [low, high] = [f64::min, f64::max].map(|f| over.into_iter().fold(over[1], f));
+                    let [low, high] =
+                        [f64::min, f64::max].map(|f| over.into_iter().fold(over[1], f));
                     if high > -1.0 && low < CEILING {
                         run.push(walked + d * t);
                     } else {
@@ -647,7 +657,11 @@ impl Inputs<'_> {
             runs.push(run);
             // A passage through a building has no hill above.
             for r in runs.iter().filter(|r| hill && r.len() > 1) {
-                out.push(shape(along(&line, (r[0] - 0.8, r[r.len() - 1] + 0.8), half)));
+                out.push(shape(along(
+                    &line,
+                    (r[0] - 0.8, r[r.len() - 1] + 0.8),
+                    half,
+                )));
             }
         }
         Region::union(&out).tidy(FINE.0, FINE.1)
@@ -782,12 +796,28 @@ impl Inputs<'_> {
             let cell = TILE_SIZE / TERRAIN_CELLS as f64;
             // Shadows come from the coarse sheet, which must not rise above the
             // fine one.
-            let z = |i, j| self.tile.terrain[j * (TERRAIN_CELLS + 1) + i];
+            let row = TERRAIN_CELLS + 1;
+            let heights: Vec<f64> = (0..row * row)
+                .map(|k| {
+                    let p = DVec2::new((k % row) as f64, (k / row) as f64) * cell;
+                    field.beside(p, &field.sample(p))
+                })
+                .collect();
+            let z = |i, j| heights[j * row + i];
+            // Triangles may run any way past a point left out.
             let bends = |i: usize, j: usize| {
-                let (a, b) = (i % 2, j % 2);
-                let line = (z(i - a, j - b) + z(i + a, j + b)) / 2.0;
-                let across = (z(i - a, j + b) + z(i + a, j - b)) / 2.0;
-                (z(i, j) - line).abs().max((z(i, j) - across).abs()) > 0.12
+                let ways = [(1, 0), (0, 1), (1, 1), (1, -1)];
+                ways.into_iter().any(|(a, b): (isize, isize)| {
+                    let at = |k: isize| {
+                        let (x, y) = (i as isize + a * k, j as isize + b * k);
+                        let on = 0..row as isize;
+                        (on.contains(&x) && on.contains(&y)).then(|| z(x as usize, y as usize))
+                    };
+                    let (Some(p), Some(q)) = (at(-1), at(1)) else {
+                        return false;
+                    };
+                    (z(i, j) - (p + q) / 2.0).abs() > SLACK / 3.0
+                })
             };
             for j in 0..=TERRAIN_CELLS {
                 for i in 0..=TERRAIN_CELLS {
@@ -801,9 +831,26 @@ impl Inputs<'_> {
                     }
                 }
             }
+            // Both sheets must split a twisted cell the same way.
+            for j in 0..TERRAIN_CELLS {
+                for i in 0..TERRAIN_CELLS {
+                    let twist = z(i, j) + z(i + 1, j + 1) - z(i + 1, j) - z(i, j + 1);
+                    let p = (DVec2::new(i as f64, j as f64) + 0.5) * cell;
+                    let open = !labels.back.contains(p) && !labels.street.contains(p);
+                    if twist.abs() / 2.0 > SLACK / 3.0 && open {
+                        points.push(p);
+                    }
+                }
+            }
         }
         for &r in &l.drawn {
-            points.extend(resample(&l.ribbons[r].p, step));
+            let r = &l.ribbons[r];
+            points.extend(resample(&r.p, step));
+            // Pavements that merge leave no outline across a mouth, so pin the
+            // height there.
+            for end in (0..2).filter(|&k| full && !r.minor && r.mouths[k]) {
+                points.extend(mouth(r, end));
+            }
         }
         for t in &l.tracks {
             points.extend(resample(&t.p, step));
@@ -822,7 +869,11 @@ impl Inputs<'_> {
         let shared = lines.len();
         lines.extend(l.areas.iter().map(|a| &a.0));
         lines.push(&l.bores);
-        self.mesh(&field, &labels, &lines, shared, points, step)
+        let mut sheet = self.mesh(&field, &labels, &lines, shared, points, step);
+        if base && !full {
+            sink(&mut sheet);
+        }
+        sheet
     }
 
     /// Meters to run past the mouth of a bridge or a tunnel, to close the
@@ -1561,6 +1612,26 @@ fn clip(a: DVec2, b: DVec2, size: f64) -> Option<(DVec2, DVec2)> {
     })
 }
 
+/// Puts open land below the fine sheet, on which even a slight rise would cast
+/// a shadow.
+fn sink(s: &mut Sheet) {
+    let open = |g| matches!(g, Ground::Land(k) if k != Some(AreaKind::Water));
+    let side = TILE_SIZE as f32;
+    let mut free: Vec<bool> = s
+        .positions
+        .iter()
+        .map(|p| p.x > 0.0 && p.y > 0.0 && p.x < side && p.y < side)
+        .collect();
+    for t in s.triangles.iter().filter(|t| !open(t.ground)) {
+        for i in t.v {
+            free[i as usize] = false;
+        }
+    }
+    for (p, _) in s.positions.iter_mut().zip(free).filter(|(_, f)| *f) {
+        p.z -= SLACK as f32;
+    }
+}
+
 /// Drops unused vertices.
 fn compact(positions: Vec<Vec3>, mut triangles: Vec<Triangle>) -> Sheet {
     let mut map = vec![u32::MAX; positions.len()];
@@ -1583,3 +1654,19 @@ fn compact(positions: Vec<Vec3>, mut triangles: Vec<Triangle>) -> Sheet {
 }
 
 const _: () = assert!(CROSSWALK_WIDTH > 2.0 * RAMP_HALF);
+
+/// Points across the pavement at an end, and a little before.
+fn mouth(r: &Ribbon, end: usize) -> impl Iterator<Item = DVec2> {
+    let n = r.p.len();
+    let (at, next) = [(0, 1), (n - 1, n - 2)][end];
+    let (c, half) = (r.p[at], r.half[at] - 0.02);
+    let along = (r.p[next] - c).normalize_or_zero();
+    let steps = (half / 1.2).ceil() as i32;
+    [0.0, 1.5, 4.0]
+        .into_iter()
+        .filter(move |s| *s < r.p[next].distance(c))
+        .flat_map(move |s| {
+            (-steps..=steps)
+                .map(move |i| c + along * s + along.perp() * half * f64::from(i) / f64::from(steps))
+        })
+}

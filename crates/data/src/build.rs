@@ -24,12 +24,12 @@ use crate::osm::{Bounds, Osm};
 use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
-use crate::{busways, geom, ground, layers, paths, ridership, strands, tiles};
+use crate::{abutments, busways, geom, ground, layers, paths, ridership, strands, tiles};
 
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 17;
+const GRAPH_VERSION: u32 = 21;
 
 pub struct Options {
     pub bbox: Option<Bounds>,
@@ -333,7 +333,8 @@ fn profiles(data: &Path, dem: &Raster, roads: &mut Roads, rails: &mut Rails) -> 
     for (e, p) in rails.edges.iter_mut().zip(pts) {
         e.pts = p;
     }
-    tracing::debug!("aligned");
+    let moved = abutments::retreat(roads, rails);
+    info!("{moved} abutments moved back from the road or track below");
     let follow = street_running(roads, rails, first);
     // Track in a street follows the finished pavement, so the rest of the line
     // solves apart from that track.
@@ -1231,8 +1232,9 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             })
         },
     );
-    let (osm, mut dem): (Osm, Raster) = (osm?, dem?);
+    let (mut osm, mut dem): (Osm, Raster) = (osm?, dem?);
     dem.restore_dam();
+    close_dam(&mut osm);
     t.lap("OpenStreetMap and elevation");
 
     let key = format!(
@@ -1319,6 +1321,24 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         t.lap("horizon");
     }
     Ok(())
+}
+
+/// Drops the gated way along the crest of Barker Dam, which belongs to the
+/// model of the dam.
+fn close_dam(osm: &mut Osm) {
+    let crest = dem::dam_crest();
+    let mid = crest[3];
+    let along = (crest[6] - crest[0]).normalize();
+    for w in &mut osm.ways {
+        let on = |&n: &u32| {
+            let d = osm.pos[n as usize] - mid;
+            d.dot(along).abs() < 90.0 && d.perp_dot(along).abs() < 14.0
+        };
+        if w.tags.get("highway").is_some() && w.nodes.iter().filter(|n| on(n)).count() >= 3 {
+            info!("closed way {} on Barker Dam", w.id);
+            w.tags = Default::default();
+        }
+    }
 }
 
 /// Keeps the part of each shape inside a `--bbox` build.
