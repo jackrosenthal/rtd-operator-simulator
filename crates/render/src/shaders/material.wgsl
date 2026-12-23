@@ -268,8 +268,9 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     s.model = MODEL_STANDARD;
 
     // Broad stains and fine speckle, from tiling noise.
-    let blot = tile_noise(v.wrapped / 32.0 + inst.seed);
-    let fine = tile_noise(v.wrapped / 4.0 + inst.seed * 3.0);
+    let place = select(v.wrapped, v.object, (m.flags & MAT_OBJECT) != 0u);
+    let blot = tile_noise(place / 32.0 + inst.seed);
+    let fine = tile_noise(place / 4.0 + inst.seed * 3.0);
 
     var height = 0.5;
     if m.surfaces.x != NONE {
@@ -329,7 +330,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     let dirt = saturate(m.grime + inst.dirt);
     if dirt > 0.0 {
         let vertical = 1.0 - abs(n.z);
-        let streaks = tile_noise(vec3f(v.wrapped.xy / 2.0, v.wrapped.z / 32.0)).g;
+        let streaks = tile_noise(vec3f(place.xy / 2.0, place.z / 32.0)).g;
         let k = saturate(dirt * (0.25 + 1.2 * mix(blot.g, streaks, vertical * 0.7)) * (1.3 - 0.6 * height));
         s.albedo = mix(s.albedo, s.albedo * 0.45 + vec3f(0.035, 0.03, 0.024), k);
         s.roughness = mix(s.roughness, 0.92, k * 0.8);

@@ -241,7 +241,7 @@ pub struct Material {
     pub metallic: f32,
     pub normal_strength: f32,
     /// sRGB image over 0..1 UVs.  The alpha channel cuts out foliage and
-    /// alpha-tested materials, and blends decals.
+    /// alpha-tested materials, blends decals, and thins glass.
     pub color_map: Option<TextureId>,
     pub normal_map: Option<TextureId>,
     /// Occlusion, roughness, and metallic in red, green, and blue.
@@ -255,6 +255,7 @@ pub struct Material {
     /// 0..1: brightness returned toward headlights, e.g., signs and
     /// reflective vests.
     pub retroreflection: f32,
+    /// Shows back faces, except on glass, which shows both always.
     pub double_sided: bool,
     pub alpha_test: bool,
     /// Decals of a higher order cover those of a lower order.  Within one

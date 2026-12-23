@@ -55,6 +55,12 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     // Seen from inside, glass reflects the dark cabin instead of the sky.
     let cabin = select(1.0, 0.12, dot(n, to_eye) < 0.0);
     if dot(n, to_eye) < 0.0 { n = -n; }
+    // A map's alpha gives the share of the pane that is there.
+    var cover = 1.0;
+    if m.maps.x != NONE {
+        cover = sample_image(m.maps.x, v.uv, dpdx(v.uv), dpdy(v.uv), true).a;
+        if cover < 0.02 { discard; }
+    }
     let screen = v.clip.xy / view.size;
     let t = normalize(v.tangent.xyz);
     let b = cross(normalize(v.normal), t) * v.tangent.w;
@@ -112,5 +118,5 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     var c = (reflected + film + glow + haze) * state.exposure;
     let alpha = 1.0 - (1.0 - absorb) * (1.0 - replace);
     c += behind * replace * (1.0 - absorb);
-    return vec4f(min(c, vec3f(50000.0)), alpha);
+    return vec4f(min(c, vec3f(50000.0)), alpha) * cover;
 }

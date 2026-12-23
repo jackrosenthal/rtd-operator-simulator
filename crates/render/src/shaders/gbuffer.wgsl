@@ -58,12 +58,16 @@ fn cutout(v: Varyings) -> bool {
         let far = saturate(mip - 0.5);
         return a * (1.0 + 0.3 * far) < mix(0.45, 0.06 + 0.88 * dither(v.clip.xy), far);
     }
+    // One-sided cutouts are lettering, whose thin strokes would vanish.
+    if (m.flags & MAT_DOUBLE_SIDED) == 0u && mip > 0.5 { return a < 0.05 + 0.9 * dither(v.clip.xy); }
     // Restore the coverage that mips average away.
     return a * (1.0 + mip * 0.2) < 0.45;
 }
 
 @fragment
 fn fs_cutout(v: Varyings, @builtin(front_facing) front: bool) -> Targets {
+    // Alpha-tested surfaces share the pipeline of two-sided ones.
+    if !front && (materials[v.ids.x].flags & MAT_DOUBLE_SIDED) == 0u { discard; }
     if cutout(v) { discard; }
     return write(v, evaluate(v, front));
 }

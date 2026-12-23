@@ -34,6 +34,9 @@ pub struct Light {
     /// Requests a shadow map.  The renderer shadows the few lights that
     /// matter most.
     pub shadows: bool,
+    /// Meters along a spot's direction at which something solid stops the
+    /// light, e.g., a bus floor below a ceiling lamp; 0 for no limit.
+    pub floor: f32,
     pub enabled: bool,
 }
 
@@ -48,6 +51,7 @@ impl Light {
             range,
             radius: 0.05,
             shadows: false,
+            floor: 0.0,
             enabled: true,
         }
     }

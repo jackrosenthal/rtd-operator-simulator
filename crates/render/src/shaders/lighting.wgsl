@@ -12,7 +12,9 @@ struct Light {
     cos_inner: f32,
     // Shadow map layer, or -1.
     shadow: i32,
-    pad: vec2f,
+    // Distance along the direction at which the light stops, or 0.
+    floor: f32,
+    pad: f32,
 }
 
 @group(3) @binding(0) var dome_map: texture_2d<f32>;
@@ -147,7 +149,8 @@ fn incoming(l: Light, p: vec3f) -> Incoming {
     let x = r2 / (l.range * l.range);
     let window = saturate(1.0 - x * x);
     let cone = smoothstep(l.cos_outer, l.cos_inner, dot(-dir, l.direction));
-    let e = l.color * window * window / max(r2, 0.01) * cone;
+    var e = l.color * window * window / max(r2, 0.01) * cone;
+    if l.floor > 0.0 { e *= saturate((l.floor + dot(d, l.direction)) * 20.0 + 1.0); }
     return Incoming(dir, e, l.radius / sqrt(max(r2, 0.01)));
 }
 
