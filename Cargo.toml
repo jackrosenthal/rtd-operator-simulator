@@ -20,6 +20,8 @@ rtd-traffic = { path = "crates/traffic" }
 rtd-ops = { path = "crates/ops" }
 rtd-cabui = { path = "crates/cabui" }
 rtd-audio = { path = "crates/audio" }
+rtd-passengers = { path = "crates/passengers" }
+rtd-people = { path = "crates/people" }
 
 anyhow = "1"
 bytemuck = { version = "1.25", features = ["derive"] }

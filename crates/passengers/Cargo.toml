@@ -1,0 +1,11 @@
+[package]
+name = "rtd-passengers"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true
+rtd-core.workspace = true
+rtd-schedule.workspace = true
+serde.workspace = true

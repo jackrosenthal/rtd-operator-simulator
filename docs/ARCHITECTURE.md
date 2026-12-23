@@ -17,14 +17,16 @@ simulates service, and renders.
 | `rtd-vehicles` | Vehicle models: exterior, interior, cab, animated parts, liveries |
 | `rtd-physics` | Bus dynamics, train dynamics, collision |
 | `rtd-traffic` | Traffic signals, cars, pedestrians, and other RTD vehicles |
-| `rtd-ops` | Operator duties: sign-on, adherence, passengers, fares, announcements, dispatch, rail signals, evaluation |
+| `rtd-passengers` | Riders as individuals: who they are, where they are going, mood, thoughts, and behavior at stops and on board |
+| `rtd-people` | Human models: bodies, clothing, mobility aids, belongings, and animation |
+| `rtd-ops` | Operator duties: sign-on, adherence, fares, announcements, dispatch, rail signals, evaluation |
 | `rtd-cabui` | Cab displays drawn to RGBA images: INIT operator terminal, Justride validator, farebox, destination signs, train cab screens |
 | `rtd-audio` | Engine, road, door, bell, horn, and announcement sound |
 | `rtd-game` | The `rtd-sim` binary: window, input, menus, game loop, headless capture |
 
 Dependencies point down the table's layers, never up: `core` <- `world`,
 `schedule`, `render` <- `procgen`, `vehicles`, `physics`, `traffic`, `ops`,
-`cabui`, `audio` <- `game`.  Crates in the same layer do not depend on each
+`cabui`, `audio`, `passengers`, `people` <- `game`.  Crates in the same layer do not depend on each
 other unless their `Cargo.toml` already says so.
 
 ## Coordinates

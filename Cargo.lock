@@ -2761,6 +2761,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtd-passengers"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "rtd-core",
+ "rtd-schedule",
+ "serde",
+]
+
+[[package]]
+name = "rtd-people"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "rtd-core",
+ "rtd-render",
+]
+
+[[package]]
 name = "rtd-physics"
 version = "0.1.0"
 dependencies = [

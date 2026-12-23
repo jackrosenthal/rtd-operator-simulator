@@ -1,0 +1,10 @@
+[package]
+name = "rtd-people"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true
+rtd-core.workspace = true
+rtd-render.workspace = true
