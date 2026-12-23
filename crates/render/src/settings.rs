@@ -37,6 +37,8 @@ pub struct Settings {
     pub mirrors_per_frame: u32,
     /// Multiplies `Lod::screen_size`; above 1 drops detail sooner.
     pub lod_bias: f32,
+    /// Density of grass and shrubs for those who fill the scene, 0 to 1.
+    pub undergrowth: f32,
     /// Texels per edge of the surface library.
     pub texture_size: u32,
     pub anisotropy: u16,
@@ -66,6 +68,7 @@ impl Settings {
             mirror_resolution: 384,
             mirrors_per_frame: 2,
             lod_bias: 1.0,
+            undergrowth: 0.35,
             texture_size: 1024,
             anisotropy: 8,
             sky_resolution: 2048,
@@ -86,6 +89,7 @@ impl Settings {
                 mirror_resolution: 192,
                 mirrors_per_frame: 1,
                 lod_bias: 2.0,
+                undergrowth: 0.0,
                 texture_size: 512,
                 anisotropy: 2,
                 sky_resolution: 1024,
@@ -101,6 +105,7 @@ impl Settings {
                 shadowed_lamps: 0,
                 mirror_resolution: 256,
                 lod_bias: 1.4,
+                undergrowth: 0.0,
                 anisotropy: 4,
                 ..high
             },
@@ -112,6 +117,7 @@ impl Settings {
                 mirror_resolution: 512,
                 mirrors_per_frame: 3,
                 lod_bias: 0.7,
+                undergrowth: 1.0,
                 anisotropy: 16,
                 ..high
             },

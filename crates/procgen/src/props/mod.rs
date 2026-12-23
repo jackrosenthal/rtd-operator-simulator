@@ -1,6 +1,7 @@
 //! Street furniture: shared meshes, and where each tile puts them.
 
 mod crossings;
+mod growth;
 mod items;
 mod lines;
 pub(crate) mod signals;
@@ -22,6 +23,7 @@ use crate::kit::{Builder, Rng, contains, ring};
 use crate::palette::Palette;
 use crate::stations::Service;
 use crate::streets::{Streets, Track};
+use crate::trees::undergrowth::Undergrowth;
 use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
 pub use items::Item;
@@ -88,6 +90,9 @@ pub struct Library {
     pub trees: Trees,
     /// Share of the trees away from streets to draw, 0 to 1.
     yard_trees: f32,
+    growth: Undergrowth,
+    /// Density of the grass and shrubs, 0 to 1.
+    undergrowth: f32,
     items: RwLock<HashMap<Item, MeshHandle>>,
 }
 
@@ -98,16 +103,19 @@ impl Library {
         Self {
             trees: Trees::new(palette.uploader(), day),
             yard_trees: 1.0,
+            growth: Undergrowth::new(palette.uploader(), day),
+            undergrowth: 0.0,
             palette,
             items: RwLock::default(),
         }
     }
 
-    /// Thins out the trees away from streets for settings which drop detail
-    /// sooner than High.
+    /// Thins out the trees away from streets, and plants grass and shrubs, as
+    /// the settings ask.
     #[must_use]
     pub fn thinned(mut self, settings: &Settings) -> Self {
         self.yard_trees = settings.lod_bias.max(1.0).powf(-1.5);
+        self.undergrowth = settings.undergrowth;
         self
     }
 
@@ -360,6 +368,7 @@ pub fn build(
     lines::mall(&mut s);
     lines::curbs(&mut s);
     crossings::catenary(&mut s);
+    growth::build(&mut s);
     s.finish()
 }
 

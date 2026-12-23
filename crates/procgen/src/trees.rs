@@ -1,6 +1,8 @@
 //! Denver's street, yard, and foothills trees, as shared meshes that follow
 //! the season.
 
+pub mod undergrowth;
+
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 

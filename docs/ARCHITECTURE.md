@@ -206,6 +206,9 @@ What stands beside the road comes from surveys, best first:
 - Corrections: `assets/scenery/buildings.toml` lists what recent aerial photos
   show and the sources miss, with the place, source, date, and confidence of
   each.  Check a corridor with `rtd-data imagery --overlay buildings`.
+- Undergrowth: grass and shrubs grow on open land beside streets and tracks,
+  as dense as `Settings::undergrowth` asks.  Low and Medium have only the
+  textured ground.
 
 ## People
 

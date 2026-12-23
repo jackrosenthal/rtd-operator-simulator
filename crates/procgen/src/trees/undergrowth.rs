@@ -1,0 +1,247 @@
+//! Grass and shrubs, as shared meshes that follow the season.
+
+use std::f32::consts::TAU;
+
+use glam::{Vec2, Vec3};
+use rtd_render::{Image, Material, MaterialId, MeshHandle, Shading, Uploader};
+
+use super::{Sprig, card, lod, puff, sprig};
+use crate::kit::{Builder, Color, Rng, mix, rgb};
+use crate::raster::Canvas;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Growth {
+    /// Mown grass, a square of `PATCH` meters.
+    Lawn,
+    /// Knee-high prairie grass, a square of `PATCH` meters.
+    Prairie,
+    /// Rabbitbrush and kochia, 1 m tall.
+    Brush,
+    /// Spreading juniper, 0.8 m tall.
+    Juniper,
+    /// Feather reed grass, 1.3 m tall.
+    Reed,
+}
+
+/// Meters across a mesh of grass.
+pub const PATCH: f32 = 4.0;
+pub const SHAPES: usize = 3;
+
+impl Growth {
+    const ALL: [Growth; 5] = [
+        Growth::Lawn,
+        Growth::Prairie,
+        Growth::Brush,
+        Growth::Juniper,
+        Growth::Reed,
+    ];
+
+    /// Colors on a day of the year, 1 to 366.
+    fn colors(self, day: u32) -> [Color; 2] {
+        // Green comes in April, and most of it dries by the end of July.
+        let ramp = |a: f32, b: f32| ((day as f32 - a) / (b - a)).clamp(0.0, 1.0);
+        let fresh = ramp(95.0, 130.0) * (1.0 - ramp(170.0, 215.0));
+        let leafy = ramp(110.0, 140.0) * (1.0 - ramp(262.0, 300.0));
+        let pair = |a: u32, b: u32| [rgb(a), rgb(b)];
+        let blend = |a: [Color; 2], b: [Color; 2], t| [mix(a[0], b[0], t), mix(a[1], b[1], t)];
+        match self {
+            // The ground below keeps the same green all year.
+            Growth::Lawn => pair(0x6c8040, 0x5e7238),
+            Growth::Prairie => blend(
+                pair(0xaa9674, 0x8e7c5a),
+                pair(0x7e7c56, 0x988a64),
+                fresh * 0.5,
+            ),
+            Growth::Brush => blend(pair(0xb09272, 0x9c8468), pair(0x8c9a6c, 0x76885a), leafy),
+            Growth::Juniper => pair(0x54653f, 0x62724c),
+            Growth::Reed => blend(pair(0xc4ac78, 0xb09664), pair(0x8a924e, 0xb0a068), leafy),
+        }
+    }
+}
+
+/// Blades that grow from the bottom edge of a card, `high` pixels tall.  `slim`
+/// is the card's width over the height.
+fn blades(count: usize, high: usize, slim: f32, seed: u64) -> Image {
+    const WIDE: usize = 256;
+    let (w, n) = (WIDE as f32, high as f32);
+    let mut c = Canvas::new(WIDE, high);
+    let mut r = Rng::new(seed);
+    // Wide at the root, so that the grass does not dissolve into dots from afar.
+    let root_width = w / count as f32 * 0.55;
+    for i in 0..count {
+        let x = (i as f32 + r.unit()) / count as f32;
+        let edge = (x * (1.0 - x) * 4.0).powf(0.35);
+        let tall = n * 0.94 * edge * (0.45 + 0.55 * r.unit().sqrt());
+        let lean = r.range(-0.4, 0.4) * tall * w / (n * slim);
+        let v = r.range(0.42, 0.95);
+        let color = [v * r.range(0.95, 1.05), v, v * r.range(0.82, 0.96)];
+        let root = Vec2::new(w * (0.04 + 0.92 * x), n);
+        let bend = root + Vec2::new(lean * 0.3, -tall * 0.6);
+        let tip = root + Vec2::new(lean, -tall);
+        c.stroke(root, bend, root_width, root_width * 0.6, color);
+        c.stroke(bend, tip, root_width * 0.6, 0.8, color);
+    }
+    c.finish()
+}
+
+struct Skins {
+    lawn: MaterialId,
+    prairie: MaterialId,
+    brush: MaterialId,
+    juniper: MaterialId,
+}
+
+/// A square of grass: `count` cards of `size`, width by height.
+fn patch(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u64) -> Builder {
+    let mut b = Builder::new();
+    let mut r = Rng::new(seed);
+    let side = (count as f32).sqrt().ceil() as usize;
+    let cell = PATCH / side as f32;
+    b.sky = 225;
+    for i in 0..side * side {
+        let spot = Vec2::new(
+            (i % side) as f32 + r.range(0.1, 0.9),
+            (i / side) as f32 + r.range(0.1, 0.9),
+        );
+        let at = (spot * cell - PATCH / 2.0).extend(-0.02);
+        let turn = Vec2::from_angle(r.range(0.0, TAU));
+        let tall = size.y * r.range(0.65, 1.15);
+        let grow = Vec3::new(r.range(-0.15, 0.15), r.range(-0.15, 0.15), 1.0) * tall;
+        let across = turn.extend(0.0) * size.x * r.range(0.4, 0.6);
+        // Lit like the ground, or patches would stand out.
+        let n = (Vec3::Z * 2.0 + turn.perp().extend(0.0) * 0.5).normalize();
+        let color = mix(colors[0], colors[1], r.unit());
+        card(&mut b, skin, color, [at, grow, across], n, true);
+    }
+    b
+}
+
+/// A mound of twigs, `size` by width and height.
+fn mound(
+    colors: [Color; 2],
+    skin: MaterialId,
+    count: usize,
+    size: Vec2,
+    sprig: f32,
+    seed: u64,
+) -> Builder {
+    let mut b = Builder::new();
+    let mut r = Rng::new(seed);
+    for i in 0..count {
+        // Sunflower spacing covers the dome evenly.
+        let t = (i as f32 + 0.5) / count as f32;
+        let out = Vec2::from_angle(i as f32 * 2.4 + r.range(-0.3, 0.3)) * t.sqrt();
+        let up = (1.0 - t).sqrt() * r.range(0.75, 1.0);
+        let n = Vec3::new(out.x, out.y, up + 0.35).normalize();
+        let p = (out * size.x * 0.42).extend((up * 0.8 + 0.12) * size.y);
+        b.sky = (130.0 + 110.0 * up) as u8;
+        let color = mix(colors[0], colors[1], r.unit());
+        puff(&mut b, skin, color, p, n, sprig * r.range(0.8, 1.2), &mut r);
+    }
+    b
+}
+
+/// Cards around a center, which lean out.
+fn clump(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u64) -> Builder {
+    let mut b = Builder::new();
+    let mut r = Rng::new(seed);
+    b.sky = 225;
+    for i in 0..count {
+        let a = Vec2::from_angle(i as f32 * 2.4 + r.range(-0.3, 0.3));
+        let out = a.extend(0.0);
+        let at = out * size.x * r.range(0.05, 0.25);
+        let grow = (out * r.range(0.05, 0.4) + Vec3::Z).normalize() * size.y * r.range(0.7, 1.0);
+        let across = a.perp().extend(0.0) * size.x * 0.4;
+        let color = mix(colors[0], colors[1], r.unit());
+        let n = (out + Vec3::Z).normalize();
+        card(&mut b, skin, color, [at, grow, across], n, true);
+    }
+    b
+}
+
+/// Meshes for one day of the year.
+pub struct Undergrowth {
+    meshes: Vec<[MeshHandle; SHAPES]>,
+}
+
+impl Undergrowth {
+    pub fn new(up: &Uploader, day: u32) -> Self {
+        let skin = |image: Image, shading: Shading| {
+            up.add_material(&Material {
+                shading,
+                color_map: Some(up.create_image(image)),
+                double_sided: true,
+                alpha_test: true,
+                roughness: 0.9,
+                ..Material::default()
+            })
+        };
+        let leaves = |translucency, wind| Shading::Foliage { translucency, wind };
+        let skins = Skins {
+            lawn: skin(blades(40, 64, 8.0, 31), leaves(0.1, 0.0)),
+            prairie: skin(blades(30, 256, 1.5, 32), leaves(0.2, 0.1)),
+            brush: skin(sprig(Sprig::Feathery), leaves(0.4, 0.06)),
+            juniper: skin(sprig(Sprig::Tuft), leaves(0.2, 0.03)),
+        };
+        let build = |g: Growth, i: u64| {
+            let (c, seed) = (g.colors(day), g as u64 * 17 + i + 5);
+            let v2 = Vec2::new;
+            let lods = match g {
+                Growth::Lawn => vec![
+                    lod(
+                        patch(c, skins.lawn, 256, v2(0.5, 0.06), seed).finish(),
+                        0.17,
+                    ),
+                    lod(
+                        patch(c, skins.lawn, 81, v2(0.9, 0.06), seed).finish(),
+                        0.075,
+                    ),
+                ],
+                Growth::Prairie => vec![
+                    lod(
+                        patch(c, skins.prairie, 144, v2(0.7, 0.48), seed).finish(),
+                        0.2,
+                    ),
+                    lod(
+                        patch(c, skins.prairie, 49, v2(1.05, 0.46), seed).finish(),
+                        0.085,
+                    ),
+                    lod(
+                        patch(c, skins.prairie, 16, v2(1.7, 0.42), seed).finish(),
+                        0.036,
+                    ),
+                ],
+                Growth::Brush => {
+                    let shrub = |n, k| mound(c, skins.brush, n, v2(1.3, 1.0), k, seed).finish();
+                    vec![
+                        lod(shrub(90, 0.42), 0.1),
+                        lod(shrub(26, 0.68), 0.03),
+                        lod(shrub(8, 1.0), 0.008),
+                    ]
+                }
+                Growth::Juniper => {
+                    let shrub = |n, k| mound(c, skins.juniper, n, v2(2.3, 0.8), k, seed).finish();
+                    vec![
+                        lod(shrub(130, 0.5), 0.13),
+                        lod(shrub(36, 0.85), 0.04),
+                        lod(shrub(10, 1.3), 0.01),
+                    ]
+                }
+                Growth::Reed => {
+                    let tuft = |n, w| clump(c, skins.prairie, n, v2(w, 1.3), seed).finish();
+                    vec![lod(tuft(26, 0.8), 0.09), lod(tuft(7, 1.1), 0.012)]
+                }
+            };
+            up.upload_lods(&lods)
+        };
+        let meshes = Growth::ALL
+            .into_iter()
+            .map(|g| std::array::from_fn(|i| build(g, i as u64)))
+            .collect();
+        Self { meshes }
+    }
+
+    pub fn mesh(&self, g: Growth, shape: usize) -> MeshHandle {
+        self.meshes[g as usize][shape % SHAPES]
+    }
+}
