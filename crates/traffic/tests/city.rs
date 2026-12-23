@@ -330,6 +330,34 @@ fn gates_close_before_trains() {
 }
 
 #[test]
+fn trains_lay_over_clear_of_through_tracks() {
+    // Lincoln Station, where the first R Line trip starts at 4:52, 17 minutes
+    // after the train comes in.
+    let place = Place {
+        lat: 39.545700,
+        lon: -104.869700,
+        time: 4.65,
+        minutes: 6.0,
+    };
+    let mut held = false;
+    run(place, |t| {
+        for v in t.vehicles() {
+            if v.kind == Kind::Train && v.activity == Activity::Layover {
+                let mut sections = v.sections.iter();
+                let south = |p: DVec3| geo::unproject(p.truncate()).0 < 39.5453;
+                assert!(
+                    sections.all(|s| south(s.pose.position)),
+                    "{}",
+                    self::place(v)
+                );
+                held = true;
+            }
+        }
+    });
+    assert!(held || data().is_none());
+}
+
+#[test]
 fn turning_cars_keep_clear_of_a_standing_bus() {
     let Some((world, schedule)) = data() else {
         return;

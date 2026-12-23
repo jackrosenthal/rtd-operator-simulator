@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use glam::{DVec2, DVec3};
 use rand::RngExt;
-use rtd_core::network::{Mode, Network, PatternIx, ShapeIx};
+use rtd_core::network::{Mode, Network, PathLeg, PatternIx, Shape, ShapeIx, StopIx};
 use rtd_core::world::{Control, RailGraph, RailKind, RoadGraph};
 use rtd_schedule::{Day, LegKind, Placement, Schedule, VehicleIx};
 use rtd_world::surface::ribbon::drivable;
@@ -193,7 +193,12 @@ pub enum Phase {
     Ending(f64),
     Gone,
     Layover,
+    /// Waits in a pocket track, out of the way of trains which go through.
+    Holding,
 }
+
+/// Seconds before a trip when a train comes to the platform.
+const READY: f64 = 100.0;
 
 /// The [`VehicleId`] of a train, or [`PLAYER`].
 type Who = u32;
@@ -220,6 +225,10 @@ pub struct Rail {
     on: FxHashMap<u32, Vec<u32>>,
     single: FxHashMap<u32, u32>,
     contested: FxHashSet<u32>,
+    /// Stops where trains go through.
+    passed: FxHashSet<StopIx>,
+    /// Sidings which no scheduled train runs through.
+    pockets: Vec<u32>,
     pub tracks: FxHashMap<ShapeIx, Arc<Track>>,
     sites: Vec<Site>,
     /// Crossing by road node.
@@ -267,6 +276,8 @@ impl Rail {
             on: FxHashMap::default(),
             single: FxHashMap::default(),
             contested: FxHashSet::default(),
+            passed: FxHashSet::default(),
+            pockets: vec![],
             tracks: FxHashMap::default(),
             sites: vec![],
             by_node: FxHashMap::default(),
@@ -320,6 +331,21 @@ impl Rail {
             .filter(|(_, p)| p.len() > 1)
             .map(|(n, _)| n)
             .collect();
+        for p in patterns {
+            let stops = &net.patterns[p.ix()].stops;
+            let inner = stops.iter().skip(1).rev().skip(1);
+            self.passed.extend(inner.map(|s| s.stop));
+        }
+        let idle = |e: &u32| {
+            let edge = &self.graph.edges[*e as usize];
+            let ends = [edge.from, edge.to].map(|n| self.graph.nodes[n.ix()].edges.len());
+            edge.kind == RailKind::LightRail
+                && !edge.yard
+                && ends.iter().all(|n| *n > 1)
+                && !used.contains(&(e * 2))
+                && !used.contains(&(e * 2 + 1))
+        };
+        self.pockets = (0..self.graph.edges.len() as u32).filter(idle).collect();
         // Both directions share an edge on single track, or where the shapes
         // follow one of two tracks.  Only the former needs protection.
         let mut both: Vec<u32> = used
@@ -724,6 +750,51 @@ impl Rail {
         track
     }
 
+    /// The longest pocket track beside a station, if a train fits.
+    fn pocket(&mut self, station: DVec3, train: f64) -> Option<Arc<Track>> {
+        let graph = &self.graph;
+        let near = self.pockets.iter().filter_map(|&e| {
+            let points = &graph.edges[e as usize].points;
+            let gap = |p: &[f32; 3]| xy(*p).distance(station.truncate());
+            let away = points.iter().map(gap).fold(f64::INFINITY, f64::min);
+            let long = length(points);
+            (away < 900.0 && long > train + 10.0).then_some((long, e))
+        });
+        let (_, e) = near.max_by(|a, b| a.0.total_cmp(&b.0))?;
+        // No scheduled shape has such a number.
+        let ix = ShapeIx(u32::MAX - e);
+        if let Some(t) = self.tracks.get(&ix) {
+            return Some(t.clone());
+        }
+        let path = graph.edges[e as usize].points.clone();
+        let mut dist = vec![0.0];
+        for w in path.windows(2) {
+            dist.push(dist[dist.len() - 1] + xy(w[0]).distance(xy(w[1])) as f32);
+        }
+        let end = dist[dist.len() - 1];
+        let shape = Shape {
+            id: String::new(),
+            path,
+            dist,
+            legs: vec![PathLeg {
+                edge: Some(e),
+                forward: true,
+                start: 0.0,
+                end,
+            }],
+        };
+        let track = Arc::new(Track {
+            shape: ix,
+            path: RailPath::from_shape(graph, &shape),
+            pace: vec![0.0],
+            signals: vec![],
+            stretches: vec![],
+            crossings: vec![],
+        });
+        self.tracks.insert(ix, track.clone());
+        Some(track)
+    }
+
     /// Whether a vehicle stands on the tracks while a train comes.
     pub fn endangers(&self, v: &Vehicle) -> bool {
         self.sites.iter().any(|s| {
@@ -918,7 +989,7 @@ impl Traffic {
     fn enter_train(&mut self, day: &Arc<Day>, ghost: &Placement, late: f64) {
         let v = ghost.vehicle;
         let vehicle = day.vehicle(v);
-        let (k, phase) = match ghost.leg {
+        let (k, mut phase) = match ghost.leg {
             LegKind::Trip(k) if ghost.at_stop => (
                 k,
                 Phase::Serving(ghost.next_stop as usize, self.time + 10.0),
@@ -930,7 +1001,7 @@ impl Traffic {
         };
         let net = &day.schedule.net;
         let pattern = net.trips[vehicle.trips[k as usize].ix()].pattern;
-        let track = self.rail.track(&day.schedule, pattern);
+        let mut track = self.rail.track(&day.schedule, pattern);
         let spec = vehicle
             .equipment
             .spec
@@ -940,12 +1011,22 @@ impl Traffic {
         });
         let cars = vehicle.equipment.fleet_numbers.len().clamp(1, 4);
         let whole = car * cars as f64;
-        let x = ghost.dist
+        let mut x = ghost.dist
             + if ghost.at_stop || phase == Phase::Layover {
                 whole / 2.0
             } else {
                 0.0
             };
+        let start = day.timeline(v, k as usize).start().0 as f64;
+        let gate = net.patterns[pattern.ix()].stops[0].stop;
+        if phase == Phase::Layover && start - self.time > READY && self.rail.passed.contains(&gate)
+        {
+            let Some(pocket) = self.rail.pocket(ghost.pos, whole) else {
+                return;
+            };
+            x = (pocket.path.length + whole) / 2.0;
+            (track, phase) = (pocket, Phase::Holding);
+        }
         // Never enter inside another train.
         let clash = self
             .rail
@@ -1051,7 +1132,7 @@ impl Traffic {
                     ((until.max(due) - self.time).max(0.0) + 3.0, k + 1)
                 }
                 Phase::Layover => (line.start().0 as f64 - self.time + 5.0, 1),
-                Phase::Ending(_) | Phase::Gone => (f64::INFINITY, stops.len()),
+                Phase::Ending(_) | Phase::Gone | Phase::Holding => (f64::INFINITY, stops.len()),
             };
             self.rail.trains.push(Presence {
                 who: v.id.0,
@@ -1520,6 +1601,12 @@ impl Traffic {
                 }
             }
             Phase::Gone => {}
+            Phase::Holding => {
+                v.activity = Activity::Layover;
+                if time > line.start().0 as f64 - READY {
+                    run.phase = Phase::Gone;
+                }
+            }
             Phase::Layover => {
                 let start = line.start().0 as f64;
                 v.activity = Activity::Layover;
