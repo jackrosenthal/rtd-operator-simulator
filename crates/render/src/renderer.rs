@@ -28,6 +28,7 @@ use crate::sky::{self, Sky};
 use crate::surfaces::Library;
 use crate::target::Target;
 use crate::targets::{ALBEDO, MATERIAL, MOTION, NORMAL, Screen, Surfaces};
+use crate::timer::Timer;
 use crate::uploader::{Command, Uploader, Vertex};
 use crate::view::{MAX_VIEWS, SecondaryView};
 
@@ -154,6 +155,7 @@ pub struct Renderer {
     time: f32,
     cloud_drift: Vec2,
     stats: Stats,
+    timer: Timer,
     /// Names and volumes of the last frame's views.
     seen: Vec<(&'static str, CullView)>,
 }
@@ -200,6 +202,7 @@ impl Renderer {
             time: 0.0,
             cloud_drift: Vec2::ZERO,
             stats: Stats::default(),
+            timer: Timer::new(&gpu),
             seen: Vec::new(),
             gpu,
             settings,
@@ -295,14 +298,19 @@ impl Renderer {
 
         let plan = self.plan(scene, camera, dt, size, reset);
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        self.encode(&gpu, &mut encoder, scene, &plan, target);
+        let mut timer = std::mem::take(&mut self.timer);
+        timer.start(&gpu);
+        self.encode(&gpu, &mut encoder, &mut timer, scene, &plan, target);
         self.draw_lines(&gpu, &mut encoder, scene, camera, &plan, target);
+        timer.mark(&mut encoder, "interface");
         ui(&mut Ui {
             device: &gpu.device,
             queue: &gpu.queue,
             encoder: &mut encoder,
             target,
         });
+        timer.finish(&mut encoder);
+        self.timer = timer;
         gpu.queue.submit([encoder.finish()]);
 
         self.stats = Stats {
@@ -621,14 +629,17 @@ impl Renderer {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn encode(
         &mut self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
+        timer: &mut Timer,
         scene: &Scene,
         plan: &Plan,
         target: Target<'_>,
     ) {
+        timer.mark(encoder, "culling");
         let count = plan.culls.len() as u32;
         if gpu.caps.gpu_culling {
             self.culling.run(gpu, encoder, &self.draws, count);
@@ -637,6 +648,7 @@ impl Renderer {
             self.draws
                 .cull_on_cpu(gpu, scene, &self.geometry, &plan.culls);
         }
+        timer.mark(encoder, "sky");
         self.sky
             .prepare(gpu, &self.shared, encoder, &self.maps.blank_depth);
 
@@ -671,6 +683,11 @@ impl Renderer {
         };
         let layer = |t: &wgpu::Texture, i: usize| view_of(t, Dim::D2, 0..1, i as u32..i as u32 + 1);
         for map in &plan.maps {
+            let name = match map {
+                Map::Lamp(_) => "lamp shadows",
+                Map::Cascade(_) | Map::Above => "shadows",
+            };
+            timer.mark(encoder, name);
             match *map {
                 Map::Cascade(i) => shadow(encoder, &layer(&self.maps.cascades, i)),
                 Map::Lamp(i) => shadow(encoder, &layer(&self.maps.spots, i)),
@@ -678,10 +695,9 @@ impl Renderer {
             }
         }
 
-        self.clear_windshield(gpu, encoder, &frame);
-
         // Mirrors, each through the same small targets.
         if !plan.mirrors.is_empty() {
+            timer.mark(encoder, "mirrors");
             let m = self.settings.mirror_resolution;
             let targets = self
                 .mirror
@@ -720,6 +736,7 @@ impl Renderer {
         }
 
         let (s, screen) = self.main.as_ref().expect("render sized the targets");
+        timer.mark(encoder, "opaque");
         batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, s, 0);
         let groups = Groups {
             frame: &frame,
@@ -735,12 +752,15 @@ impl Renderer {
             }
         };
         if self.settings.ambient_occlusion {
+            timer.mark(encoder, "occlusion");
             self.post.occlusion(gpu, encoder, &groups, s, screen);
         }
         if self.settings.reflections {
+            timer.mark(encoder, "reflections");
             self.post.reflections(gpu, encoder, &groups, s, screen, old);
         }
         if plan.foggy {
+            timer.mark(encoder, "fog");
             let light = self.light_group(gpu, s, Some(screen), &s.emissive, None);
             let out = bind(gpu, &self.layouts.fog_out, &[Res::View(&screen.fog)]);
             let mut pass = encoder.begin_compute_pass(&Default::default());
@@ -752,6 +772,7 @@ impl Renderer {
             let (x, y, _) = screen.fog_size;
             pass.dispatch_workgroups(x.div_ceil(8), y.div_ceil(8), 1);
         }
+        timer.mark(encoder, "lighting");
         let fog = plan.foggy.then_some(&screen.fog);
         {
             let light = self.light_group(gpu, s, Some(screen), &s.emissive, fog);
@@ -760,6 +781,8 @@ impl Renderer {
             pass.set_pipeline(&self.pipelines.deferred);
             pass.draw(0..3, 0..1);
         }
+        timer.mark(encoder, "glass");
+        self.clear_windshield(gpu, encoder, &frame);
         let (rain, snow) = plan.drops;
         if rain + snow > 0 {
             let light = self.light_group(gpu, s, Some(screen), &s.emissive, fog);
@@ -793,11 +816,13 @@ impl Renderer {
             batches += 1;
         }
         let image = if self.settings.taa {
+            timer.mark(encoder, "upscaling");
             self.post.antialias(gpu, encoder, &groups, s, old, new);
             new
         } else {
             &s.hdr
         };
+        timer.mark(encoder, "post");
         self.post.measure(gpu, encoder, shared, &frame, image, s);
         self.post
             .finish(gpu, encoder, &groups, s, screen, image, &target);
@@ -1026,6 +1051,13 @@ impl Renderer {
             *out.entry(*label).or_default() += self.geometry.size(mesh);
         }
         out
+    }
+
+    /// GPU milliseconds by part of the latest measured frame, in drawing
+    /// order.  The parts that ran add up to the frame's GPU time.  Empty when
+    /// the adapter cannot measure.
+    pub fn timings(&self) -> &[(&'static str, f32)] {
+        self.timer.latest()
     }
 
     pub fn stats(&self) -> Stats {

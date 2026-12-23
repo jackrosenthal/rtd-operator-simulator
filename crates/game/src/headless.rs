@@ -246,6 +246,10 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         }
         print_costs(&costs, FRAMES);
         print_memory(&view);
+        println!("\nMilliseconds on the graphics card:");
+        for (name, ms) in view.renderer.timings() {
+            println!("{name:<32}{ms:>8.2}");
+        }
     }
     let s = view.renderer.stats();
     println!(

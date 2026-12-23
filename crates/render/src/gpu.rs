@@ -1,6 +1,8 @@
 use anyhow::{Context, Result};
 use wgpu::Features;
 
+use crate::timer::TIMER;
+
 /// Device shared by the renderer, egui, and anything else that draws.
 #[derive(Clone)]
 pub struct Gpu {
@@ -87,7 +89,7 @@ impl Gpu {
             None => fastest.context(NoAdapter)?,
         };
         let available = adapter.features();
-        let wanted = Features::TEXTURE_COMPRESSION_BC | Features::INDIRECT_FIRST_INSTANCE;
+        let wanted = Features::TEXTURE_COMPRESSION_BC | Features::INDIRECT_FIRST_INSTANCE | TIMER;
         let features = available & wanted;
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {

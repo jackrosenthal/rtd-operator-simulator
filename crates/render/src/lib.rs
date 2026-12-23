@@ -42,6 +42,7 @@ mod sky;
 mod surfaces;
 mod target;
 mod targets;
+mod timer;
 mod uploader;
 mod view;
 
