@@ -15,7 +15,11 @@ pub(crate) struct Cascade {
     pub sample: Mat4,
     pub texel: f32,
     pub depth: f32,
+    /// Where the camera was.
+    pub eye: DVec3,
     pub planes: Vec<Vec4>,
+    /// Meters from the middle to each side.
+    pub radius: f32,
 }
 
 /// UV from clip space, with v down.
@@ -66,7 +70,9 @@ fn ortho(
         sample: to_uv() * render,
         texel: texel as f32,
         depth: range,
+        eye,
         planes,
+        radius,
     }
 }
 
@@ -108,6 +114,11 @@ pub(crate) fn precipitation(camera: &Camera, resolution: u32) -> Cascade {
 }
 
 impl Cascade {
+    /// `sample` for positions relative to a camera that has moved to `eye`.
+    pub fn sample_from(&self, eye: DVec3) -> Mat4 {
+        self.sample * Mat4::from_translation((eye - self.eye).as_vec3())
+    }
+
     pub fn cull(&self, camera: &Camera, min_size: f32, lod_scale: f32) -> CullView {
         let mut v = CullView::new(
             camera.position,
@@ -118,6 +129,9 @@ impl Cascade {
         );
         v.flags |= FLAG_SHADOW;
         v.min_size = min_size;
+        // Detail finer than the map's texels would go to waste.
+        v.size_cap = 1.0 / self.radius;
+        v.min_radius = self.texel * 1.5;
         v
     }
 }

@@ -173,4 +173,6 @@ arm.
 
 `rtd-sim` runs headless: `--screenshot out.png` with a date, time, route,
 position, and camera renders a frame without a window, and `--autopilot`
-drives a trip and reports adherence.
+drives a trip and reports adherence.  Add `--costs` to a screenshot to list
+the draws and triangles of each source (`Scene::label`) in the main view, the
+shadow maps, and the mirrors.

@@ -11,7 +11,7 @@ use crate::frame::{
 use crate::geometry::Geometry;
 use crate::gpu::Gpu;
 use crate::images::Images;
-use crate::lights::{self, LightSet};
+use crate::lights::{self, Kept, LightSet, SHADOWS};
 use crate::material::{Bucket, Surface};
 use crate::mips::MipGenerator;
 use crate::pass::{
@@ -27,7 +27,7 @@ use crate::surfaces::Library;
 use crate::target::Target;
 use crate::targets::{ALBEDO, MATERIAL, MOTION, NORMAL, Screen, Surfaces};
 use crate::uploader::{Command, Uploader, Vertex};
-use crate::view::MAX_VIEWS;
+use crate::view::{MAX_VIEWS, SecondaryView};
 
 pub use crate::uploader::MeshHandle;
 
@@ -43,6 +43,20 @@ pub struct Stats {
     pub lights: u32,
     /// Buffers and textures of the scene, without screen targets.
     pub scene_bytes: u64,
+}
+
+/// What one level of a mesh costs in one view.
+#[derive(Clone, Copy, Debug)]
+pub struct Cost {
+    /// E.g., "main", "sun 1", "lamp", "above", or "mirror".
+    pub view: &'static str,
+    /// [`Scene::label`] when the first instance was added.
+    pub label: &'static str,
+    pub mesh: MeshHandle,
+    pub level: u32,
+    pub instances: u32,
+    pub draws: u32,
+    pub triangles: u64,
 }
 
 /// Passed to the UI callback, which draws over the finished frame.
@@ -113,6 +127,12 @@ pub struct Renderer {
     line_buffer: wgpu::Buffer,
     main: Option<(Surfaces, Screen)>,
     mirror: Option<Surfaces>,
+    /// Sun cascades and the view from above, kept until their turn.
+    cascades: Vec<Cascade>,
+    above: Option<Cascade>,
+    lamps: [Option<Kept>; SHADOWS],
+    /// Frame that last drew each secondary view.
+    mirrored: [Option<u32>; MAX_VIEWS],
     previous: Option<Camera>,
     windshield: Windshield,
     index: u32,
@@ -123,6 +143,8 @@ pub struct Renderer {
     time: f32,
     cloud_drift: Vec2,
     stats: Stats,
+    /// Names and volumes of the last frame's views.
+    seen: Vec<(&'static str, CullView)>,
 }
 
 impl Renderer {
@@ -155,6 +177,10 @@ impl Renderer {
             pipelines,
             main: None,
             mirror: None,
+            cascades: Vec::new(),
+            above: None,
+            lamps: [None; SHADOWS],
+            mirrored: [None; MAX_VIEWS],
             previous: None,
             windshield: Windshield::default(),
             index: 0,
@@ -163,6 +189,7 @@ impl Renderer {
             time: 0.0,
             cloud_drift: Vec2::ZERO,
             stats: Stats::default(),
+            seen: Vec::new(),
             gpu,
             settings,
         }
@@ -235,6 +262,7 @@ impl Renderer {
         ui: impl FnOnce(&mut Ui<'_>),
     ) {
         self.upload(self.settings.upload_budget);
+        let another = self.draws.scene != Some(scene.id);
         self.draws.update(&self.gpu, scene, &mut self.geometry);
         let gpu = self.gpu.clone();
         let scale = self.settings.render_scale.clamp(0.25, 1.0);
@@ -248,7 +276,8 @@ impl Renderer {
             self.post.resize(&gpu, &screen);
             self.main = Some((Surfaces::new(&gpu, size), screen));
         }
-        let reset = std::mem::take(&mut scene.cut) || resized || self.previous.is_none();
+        let cut = std::mem::take(&mut scene.cut) || another;
+        let reset = cut || resized || self.previous.is_none();
         self.settled = if reset { 0 } else { self.settled + 1 };
         self.index = self.index.wrapping_add(1);
         self.time = (self.time + dt) % 1024.0;
@@ -272,7 +301,16 @@ impl Renderer {
             lights: plan.lights.lights.len() as u32,
             ..self.stats
         };
+        self.seen = plan.names.into_iter().zip(plan.culls).collect();
         self.previous = Some(*camera);
+    }
+
+    /// Lists the costs behind the last frame's [`Stats`]; slow.
+    pub fn costs(&self, scene: &Scene) -> Vec<Cost> {
+        let views = self.seen.iter();
+        views
+            .flat_map(|(name, v)| self.draws.costs(scene, &self.geometry, name, v))
+            .collect()
     }
 
     /// Decides the frame's views, and uploads every uniform.
@@ -295,17 +333,60 @@ impl Renderer {
         key_dir.z = key_dir.z.max(0.035);
         let key_dir = key_dir.normalize();
 
-        let lights = lights::gather(scene, camera.position, s.shadowed_lights.min(4) as usize);
-        let cascades = shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution);
+        let previous = self.previous.filter(|_| !reset).unwrap_or(*camera);
+        let index = self.index;
+        // Maps kept from other frames only suit a camera nearby.
+        let redraw = reset
+            || previous.position.distance(camera.position) > 5.0
+            || previous.forward().dot(camera.forward()) < 0.9;
+        if redraw {
+            self.lamps = [None; SHADOWS];
+            self.mirrored = [None; MAX_VIEWS];
+        }
+        // Daylight drowns most lamps.
+        let dark = sky.sun.z < 0.0;
+        let turns = if dark {
+            2
+        } else {
+            index.is_multiple_of(4).into()
+        };
+        let lights = lights::gather(
+            scene,
+            camera.position,
+            s.shadowed_lights as usize,
+            turns,
+            &mut self.lamps,
+        );
+        let now = shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution);
+        let all = redraw || self.cascades.len() != now.len();
+        // The far cascades alternate.
+        let drawn: Vec<usize> = (0..now.len())
+            .filter(|&i| all || i < 2 || i as u32 % 2 == index % 2)
+            .collect();
+        if all {
+            self.cascades = now;
+        } else {
+            for (i, c) in now.into_iter().enumerate() {
+                if drawn.contains(&i) {
+                    self.cascades[i] = c;
+                }
+            }
+        }
+        let cascades = &self.cascades;
         let falling = w.rain > 0.0 || w.snow > 0.0 || w.wetness > 0.0 || w.snow_cover > 0.0;
         // The same depth from above shades the ground under vehicles.
         let covered = falling || s.ambient_occlusion;
-        let above = covered.then(|| shadows::precipitation(camera, PRECIPITATION_RESOLUTION));
+        let from_above = covered && (redraw || self.above.is_none() || index.is_multiple_of(4));
+        if from_above {
+            self.above = Some(shadows::precipitation(camera, PRECIPITATION_RESOLUTION));
+        } else if !covered {
+            self.above = None;
+        }
+        let above = &self.above;
 
         // View 0 is the main one; the order of the rest matches `encode`.
         let aspect = size.0 as f32 / size.1 as f32;
         let lod = 1.0 / (camera.fov_y * 0.5).tan() / s.lod_bias;
-        let previous = self.previous.filter(|_| !reset).unwrap_or(*camera);
         let jitter = if s.taa {
             let i = self.index % 16 + 1;
             [halton(i, 2) - 0.5, halton(i, 3) - 0.5]
@@ -320,7 +401,11 @@ impl Renderer {
             lod,
         )];
         let mut views = vec![ViewUniform::camera(camera, &previous, aspect, size, jitter)];
-        for (i, c) in cascades.iter().enumerate() {
+        let mut names = vec!["main"];
+        let mut maps = Vec::new();
+        for &i in &drawn {
+            let c = &cascades[i];
+            maps.push(Map::Cascade(i));
             // Wide cascades are too coarse to show fine models.
             let detail = [1.0, 0.75, 0.45, 0.25][i.min(3)];
             culls.push(
@@ -328,29 +413,57 @@ impl Renderer {
                     .coarser(detail),
             );
             views.push(ViewUniform::light(camera.position, c.render));
+            names.push(["sun 1", "sun 2", "sun 3", "sun 4"][i.min(3)]);
         }
         for spot in &lights.shadows {
             let c = &spot.camera;
-            let mut cull =
-                CullView::new(c.position, &c.planes(1.0), &CASTERS, camera.position, lod);
+            maps.push(Map::Lamp(spot.layer));
+            let mut planes = c.planes(1.0).to_vec();
+            planes.push((-c.forward()).extend(spot.range));
+            let mut cull = CullView::new(c.position, &planes, &CASTERS, camera.position, lod);
             cull.flags |= crate::draws::FLAG_SHADOW;
             cull.min_size = 0.012;
+            cull.size_cap = 4.0 / spot.range;
+            cull.min_radius = 0.06;
             culls.push(cull.coarser(0.45));
             views.push(ViewUniform::light(c.position, c.projection(1.0) * c.view()));
+            names.push("lamp");
         }
-        if let Some(c) = &above {
+        if let Some(c) = above.as_ref().filter(|_| from_above) {
+            maps.push(Map::Above);
             culls.push(c.cull(camera, 0.01, lod).coarser(0.3));
             views.push(ViewUniform::light(camera.position, c.render));
+            names.push("above");
         }
         let mut mirrors = Vec::new();
         if s.mirror_resolution > 0 {
-            for v in scene.views.iter().take(MAX_VIEWS) {
+            // Views new to the frame come first, and then the oldest.
+            let slot = |v: &SecondaryView| (v.id.0 as usize).min(MAX_VIEWS - 1);
+            let mut order: Vec<(u32, &SecondaryView)> = scene
+                .views
+                .iter()
+                .take(MAX_VIEWS)
+                .map(|v| {
+                    let last = self.mirrored[slot(v)].map(|last| index.wrapping_sub(last));
+                    let fresh = last.filter(|&age| age <= MAX_VIEWS as u32);
+                    (fresh.unwrap_or(u32::MAX), v)
+                })
+                .collect();
+            order.sort_by_key(|o| std::cmp::Reverse(o.0));
+            let fresh = order.iter().filter(|o| o.0 == u32::MAX).count();
+            let count = fresh.max(s.mirrors_per_frame.max(1) as usize);
+            for (_, v) in order.into_iter().take(count) {
+                self.mirrored[slot(v)] = Some(index);
                 let c = &v.camera;
-                let lod = 0.5 / (c.fov_y * 0.5).tan() / s.lod_bias;
+                // Next to a main view about 1080 pixels high.
+                let detail = s.mirror_resolution as f32 / 1080.0;
+                let lod = detail / (c.fov_y * 0.5).tan() / s.lod_bias;
                 let mut planes = c.planes(v.aspect).to_vec();
                 planes.push((-c.forward()).extend(v.distance));
                 let buckets = [Bucket::Opaque, Bucket::Cutout, Bucket::Decal];
                 let mut cull = CullView::new(c.position, &planes, &buckets, c.position, lod);
+                // The land goes on past the range.
+                cull.part_planes = planes.len() as u32 - 1;
                 cull.min_size = 0.012;
                 culls.push(cull);
                 let m = s.mirror_resolution;
@@ -359,6 +472,7 @@ impl Renderer {
                 u.to_main = (c.position - camera.position).as_vec3().to_array();
                 mirrors.push(v.id.0.min(MAX_VIEWS as u32 - 1));
                 views.push(u);
+                names.push("mirror");
             }
         }
         self.draws.prepare_views(gpu, &mut culls);
@@ -451,11 +565,13 @@ impl Renderer {
             index: self.index,
             offset: offset.to_array(),
             dt,
-            cascades: mats(&mut cascades.iter().map(|c| c.sample)),
+            cascades: mats(&mut cascades.iter().map(|c| c.sample_from(camera.position))),
             cascade_texel: of(|c| c.texel),
             cascade_depth: of(|c| c.depth),
-            spots: mats(&mut lights.shadows.iter().map(|l| l.sample)),
-            precipitation: above.as_ref().map_or(Mat4::IDENTITY, |c| c.sample),
+            spots: lights.samples,
+            precipitation: above
+                .as_ref()
+                .map_or(Mat4::IDENTITY, |c| c.sample_from(camera.position)),
             cascade_count: cascades.len() as u32,
             light_count: lights.lights.len() as u32,
             features,
@@ -483,9 +599,8 @@ impl Renderer {
             .write_buffer(&self.shared.uniform, 0, bytemuck::bytes_of(&uniform));
         Plan {
             culls,
-            cascades: cascades.len(),
-            spots: lights.shadows.len(),
-            above: above.is_some(),
+            names,
+            maps,
             mirrors,
             lights,
             foggy,
@@ -544,14 +659,12 @@ impl Renderer {
             index += 1;
         };
         let layer = |t: &wgpu::Texture, i: usize| view_of(t, Dim::D2, 0..1, i as u32..i as u32 + 1);
-        for i in 0..plan.cascades {
-            shadow(encoder, &layer(&self.maps.cascades, i));
-        }
-        for i in 0..plan.spots {
-            shadow(encoder, &layer(&self.maps.spots, i));
-        }
-        if plan.above {
-            shadow(encoder, &self.maps.precipitation);
+        for map in &plan.maps {
+            match *map {
+                Map::Cascade(i) => shadow(encoder, &layer(&self.maps.cascades, i)),
+                Map::Lamp(i) => shadow(encoder, &layer(&self.maps.spots, i)),
+                Map::Above => shadow(encoder, &self.maps.precipitation),
+            }
         }
 
         self.clear_windshield(gpu, encoder, &frame);
@@ -873,11 +986,17 @@ impl Renderer {
     }
 }
 
+enum Map {
+    Cascade(usize),
+    Lamp(usize),
+    Above,
+}
+
 struct Plan {
     culls: Vec<CullView>,
-    cascades: usize,
-    spots: usize,
-    above: bool,
+    names: Vec<&'static str>,
+    /// Depth maps to draw, in the order of the views after the main one.
+    maps: Vec<Map>,
     /// Array layer of each secondary view.
     mirrors: Vec<u32>,
     lights: LightSet,

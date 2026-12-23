@@ -1,6 +1,6 @@
 //! GPU copies of the scene, and the per-view lists of what to draw.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use bytemuck::{Pod, Zeroable};
@@ -10,6 +10,7 @@ use wgpu::BufferUsages;
 use crate::geometry::{Geometry, GpuLod, GpuMesh, NONE, Part};
 use crate::gpu::Gpu;
 use crate::material::Bucket;
+use crate::renderer::Cost;
 use crate::scene::{Scene, SceneId, Slot};
 
 /// World positions split into an integer cell and an offset, so `f32` math
@@ -73,6 +74,14 @@ pub(crate) struct CullView {
     pub instance_count: u32,
     pub command_offset: u32,
     pub visible_offset: u32,
+    /// Largest size per meter of radius, however close the camera is.
+    pub size_cap: f32,
+    /// Smaller instances are skipped, in meters.
+    pub min_radius: f32,
+    /// How many of the planes cut parts off a mesh; the rest only skip whole
+    /// instances.
+    pub part_planes: u32,
+    pub pad: u32,
 }
 
 impl CullView {
@@ -108,7 +117,18 @@ impl CullView {
             instance_count: 0,
             command_offset: 0,
             visible_offset: 0,
+            size_cap: f32::MAX,
+            min_radius: 0.0,
+            part_planes: 6,
+            pad: 0,
         }
+    }
+
+    /// Whether a sphere, relative to the origin, is out of sight.
+    fn outside(&self, center: Vec3, radius: f32, planes: u32) -> bool {
+        self.planes[..planes as usize]
+            .iter()
+            .any(|p| Vec4::from(*p).dot(center.extend(1.0)) < -radius)
     }
 }
 
@@ -133,6 +153,7 @@ pub(crate) struct Draws {
     pub meshes: wgpu::Buffer,
     pub lods: wgpu::Buffer,
     pub part_commands: wgpu::Buffer,
+    pub part_spheres: wgpu::Buffer,
     pub figures: wgpu::Buffer,
     pub poses: wgpu::Buffer,
     pub bones: wgpu::Buffer,
@@ -143,7 +164,7 @@ pub(crate) struct Draws {
     pub cull_views: wgpu::Buffer,
 
     /// The scene last drawn.
-    scene: Option<SceneId>,
+    pub scene: Option<SceneId>,
     tracked: Vec<Tracked>,
     /// Instances and reserved draws per mesh handle.
     counts: HashMap<u32, (u32, u32)>,
@@ -157,6 +178,7 @@ pub(crate) struct Draws {
     cpu_meshes: Vec<GpuMesh>,
     cpu_lods: Vec<GpuLod>,
     cpu_part_commands: Vec<u32>,
+    cpu_part_spheres: Vec<[f32; 4]>,
     template: Vec<DrawCommand>,
     template_buffer: wgpu::Buffer,
     /// Range of `template` per bucket.
@@ -209,6 +231,7 @@ impl Draws {
             meshes: gpu.buffer("mesh table", 64, s),
             lods: gpu.buffer("lod table", 64, s),
             part_commands: gpu.buffer("part commands", 64, s),
+            part_spheres: gpu.buffer("part spheres", 64, s),
             figures: gpu.buffer("figures", 256 * size_of::<GpuFigure>() as u64, s),
             poses: gpu.buffer("poses", 256 * 8, s),
             bones: gpu.buffer("bones", 4096 * 48, s),
@@ -227,6 +250,7 @@ impl Draws {
             cpu_meshes: Vec::new(),
             cpu_lods: Vec::new(),
             cpu_part_commands: Vec::new(),
+            cpu_part_spheres: Vec::new(),
             template: Vec::new(),
             template_buffer: gpu.buffer("draw template", 64, s),
             buckets: [(0, 0); Bucket::COUNT],
@@ -548,6 +572,8 @@ impl Draws {
             }
         }
 
+        let whole = [0.0, 0.0, 0.0, -1.0];
+        let spheres: Vec<_> = parts.iter().map(|p| p.0.sphere.unwrap_or(whole)).collect();
         let mut queue: Vec<_> = (0..parts.len()).collect();
         queue.sort_by_key(|&i| parts[i].0.order);
         let mut part_commands = vec![0; parts.len()];
@@ -584,6 +610,7 @@ impl Draws {
                 &mut self.part_commands,
                 bytemuck::cast_slice(&part_commands),
             ),
+            (&mut self.part_spheres, bytemuck::cast_slice(&spheres)),
             (
                 &mut self.template_buffer,
                 bytemuck::cast_slice(&self.template),
@@ -595,6 +622,7 @@ impl Draws {
         self.cpu_meshes = meshes;
         self.cpu_lods = lods;
         self.cpu_part_commands = part_commands;
+        self.cpu_part_spheres = spheres;
         self.views = 0;
     }
 
@@ -642,6 +670,96 @@ impl Draws {
         }
     }
 
+    /// Calls `f` with each instance in `view`, the row of the level shown, and
+    /// the commands that the level issues.
+    fn visit<'a>(
+        &self,
+        scene: &'a Scene,
+        geometry: &Geometry,
+        view: &CullView,
+        mut f: impl FnMut(usize, &'a Slot, u32, &[usize]),
+    ) {
+        let origin = IVec3::from(view.cell).as_dvec3() * CELL + Vec3::from(view.offset).as_dvec3();
+        let mut commands = Vec::new();
+        for (i, slot) in scene.slots.iter().enumerate() {
+            let shadow_ok = view.flags & FLAG_SHADOW == 0 || slot.inst.cast_shadows;
+            if !slot.alive || !slot.inst.visible || !shadow_ok {
+                continue;
+            }
+            let Some(mesh) = geometry.meshes.get(&slot.inst.mesh.0) else {
+                continue;
+            };
+            let m = &self.cpu_meshes[mesh.slot as usize];
+            let at = (slot.position - origin).as_vec3();
+            let center = at + slot.matrix * Vec3::from(m.center);
+            let scale = slot
+                .matrix
+                .x_axis
+                .length()
+                .max(slot.matrix.y_axis.length())
+                .max(slot.matrix.z_axis.length());
+            let radius = m.radius * scale;
+            if radius < view.min_radius || view.outside(center, radius, 6) {
+                continue;
+            }
+            let distance = center.distance(Vec3::from(view.lod_origin));
+            let near = radius * view.lod_scale / distance.max(radius);
+            if near < view.min_size {
+                continue;
+            }
+            let size = near.min(radius * view.size_cap);
+            let mut lods = m.first_lod..m.first_lod + m.lod_count;
+            let Some(l) = lods.find(|&l| size >= self.cpu_lods[l as usize].screen_size) else {
+                continue;
+            };
+            let lod = &self.cpu_lods[l as usize];
+            commands.clear();
+            for p in lod.first_part as usize..(lod.first_part + lod.part_count) as usize {
+                let c = self.cpu_part_commands[p];
+                let [x, y, z, r] = self.cpu_part_spheres[p];
+                let part = at + slot.matrix * Vec3::new(x, y, z);
+                if view.buckets >> (c >> 28) & 1 == 1
+                    && (r < 0.0 || !view.outside(part, r * scale, view.part_planes))
+                {
+                    commands.push((c & 0x0fff_ffff) as usize);
+                }
+            }
+            f(i, slot, l, &commands);
+        }
+    }
+
+    /// What each level of each mesh costs in `view`.
+    pub fn costs(
+        &self,
+        scene: &Scene,
+        geometry: &Geometry,
+        name: &'static str,
+        view: &CullView,
+    ) -> Vec<Cost> {
+        let mut rows: HashMap<u32, Cost> = HashMap::new();
+        let mut issued = HashSet::new();
+        self.visit(scene, geometry, view, |_, slot, l, commands| {
+            let row = rows.entry(l).or_insert_with(|| {
+                let mesh = geometry.meshes[&slot.inst.mesh.0].slot;
+                Cost {
+                    view: name,
+                    label: slot.label,
+                    mesh: slot.inst.mesh,
+                    level: l - self.cpu_meshes[mesh as usize].first_lod,
+                    instances: 0,
+                    draws: 0,
+                    triangles: 0,
+                }
+            });
+            row.instances += 1;
+            for &c in commands {
+                row.draws += issued.insert(c) as u32;
+                row.triangles += u64::from(self.template[c].index_count / 3);
+            }
+        });
+        rows.into_values().collect()
+    }
+
     /// Culls on the CPU, for adapters without indirect first instances.
     pub fn cull_on_cpu(
         &mut self,
@@ -655,53 +773,13 @@ impl Draws {
         for (vi, view) in views.iter().enumerate() {
             let mut commands = self.template.clone();
             let mut visible = vec![[0u32; 2]; self.visible_per_view as usize];
-            let origin =
-                IVec3::from(view.cell).as_dvec3() * CELL + Vec3::from(view.offset).as_dvec3();
-            for (i, slot) in scene.slots.iter().enumerate() {
-                let shadow_ok = view.flags & FLAG_SHADOW == 0 || slot.inst.cast_shadows;
-                if !slot.alive || !slot.inst.visible || !shadow_ok {
-                    continue;
-                }
-                let Some(mesh) = geometry.meshes.get(&slot.inst.mesh.0) else {
-                    continue;
-                };
-                let m = &self.cpu_meshes[mesh.slot as usize];
-                let center =
-                    (slot.position - origin).as_vec3() + slot.matrix * Vec3::from(m.center);
-                let scale = slot
-                    .matrix
-                    .x_axis
-                    .length()
-                    .max(slot.matrix.y_axis.length())
-                    .max(slot.matrix.z_axis.length());
-                let radius = m.radius * scale;
-                let out = view
-                    .planes
-                    .iter()
-                    .any(|p| Vec4::from(*p).dot(center.extend(1.0)) < -radius);
-                let distance = center.distance(Vec3::from(view.lod_origin));
-                let size = radius * view.lod_scale / distance.max(radius);
-                if out || size < view.min_size {
-                    continue;
-                }
-                let lods = m.first_lod..m.first_lod + m.lod_count;
-                let Some(l) = lods
-                    .into_iter()
-                    .find(|&l| size >= self.cpu_lods[l as usize].screen_size)
-                else {
-                    continue;
-                };
-                let lod = self.cpu_lods[l as usize];
-                for p in lod.first_part..lod.first_part + lod.part_count {
-                    let c = self.cpu_part_commands[p as usize];
-                    if view.buckets >> (c >> 28) & 1 == 0 {
-                        continue;
-                    }
-                    let c = &mut commands[(c & 0x0fff_ffff) as usize];
+            self.visit(scene, geometry, view, |i, _, l, list| {
+                for &c in list {
+                    let c = &mut commands[c];
                     visible[(c.first_instance + c.instance_count) as usize] = [i as u32, l];
                     c.instance_count += 1;
                 }
-            }
+            });
             gpu.queue.write_buffer(
                 &self.visible,
                 vi as u64 * self.visible_per_view as u64 * 8,

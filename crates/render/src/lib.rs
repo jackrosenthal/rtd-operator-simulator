@@ -53,7 +53,7 @@ pub use material::{
     GlassRain, Image, Mapping, Material, MaterialId, Room, Shading, Surface, TextureId, srgb,
 };
 pub use mesh::{Bounds, Lod, MAX_MORPHS, MeshData, Morph, Section, Skin, facing};
-pub use renderer::{MeshHandle, Renderer, Stats, Ui};
+pub use renderer::{Cost, MeshHandle, Renderer, Stats, Ui};
 pub use scene::{
     Figure, Instance, InstanceId, Model, ModelId, ModelNode, PoseId, Scene, Transform, Windshield,
     Wiper,

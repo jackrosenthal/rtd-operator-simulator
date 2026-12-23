@@ -111,6 +111,7 @@ pub(crate) struct Part {
     pub first_index: u32,
     pub index_count: u32,
     pub base_vertex: u32,
+    pub sphere: Option<[f32; 4]>,
 }
 
 pub(crate) struct Mesh {
@@ -198,12 +199,13 @@ impl Geometry {
                     parts: l
                         .parts
                         .iter()
-                        .map(|&((bucket, order), first, count)| Part {
-                            bucket,
-                            order,
-                            first_index: indices.start + first,
-                            index_count: count,
+                        .map(|p| Part {
+                            bucket: p.queue.0,
+                            order: p.queue.1,
+                            first_index: indices.start + p.first,
+                            index_count: p.count,
                             base_vertex: vertices.start,
+                            sphere: p.sphere,
                         })
                         .collect(),
                     indices,

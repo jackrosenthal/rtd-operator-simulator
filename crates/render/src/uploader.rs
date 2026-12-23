@@ -10,6 +10,9 @@ use crate::material::{self, Bucket, GpuMaterial, Image, Material, MaterialId, Te
 use crate::mesh::{Bounds, Lod, MAX_MORPHS, MeshData};
 use crate::surfaces::compress_mips;
 
+/// Most triangles that cull together.
+const CLUSTER: u32 = 8192;
+
 /// Mesh owned by the renderer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MeshHandle(pub(crate) u32);
@@ -82,11 +85,20 @@ pub(crate) struct PackedMesh {
     pub bounds: Bounds,
 }
 
+/// Triangles in a row that draw together.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PackedPart {
+    pub queue: (Bucket, i8),
+    pub first: u32,
+    pub count: u32,
+    /// Center and radius, when the part culls apart from the mesh.
+    pub sphere: Option<[f32; 4]>,
+}
+
 pub(crate) struct PackedLod {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
-    /// `(queue, first index, count)`.
-    pub parts: Vec<((Bucket, i8), u32, u32)>,
+    pub parts: Vec<PackedPart>,
     pub screen_size: f32,
     /// Joints and weights per vertex.
     pub skin: Vec<[u32; 2]>,
@@ -286,7 +298,7 @@ impl Uploader {
         let mut source: Vec<u32> = Vec::with_capacity(n);
         let mut vertices = Vec::with_capacity(n);
         let mut indices = Vec::with_capacity(mesh.indices.len());
-        let mut parts: Vec<((Bucket, i8), u32, u32)> = Vec::new();
+        let mut parts: Vec<PackedPart> = Vec::new();
         for (queue, s) in order {
             let first = indices.len() as u32;
             for &i in &mesh.indices[s.indices.start as usize..s.indices.end as usize] {
@@ -301,10 +313,29 @@ impl Uploader {
             }
             let count = indices.len() as u32 - first;
             match parts.last_mut() {
-                Some(p) if p.0 == queue => p.2 += count,
-                _ if count > 0 => parts.push((queue, first, count)),
+                // Large runs of blended triangles stay apart, since each is
+                // split below and must still follow the run before.
+                Some(p)
+                    if p.queue == queue
+                        && (queue.0 != Bucket::Decal || p.count.max(count) < 3 * CLUSTER / 2) =>
+                {
+                    p.count += count
+                }
+                _ if count > 0 => parts.push(PackedPart {
+                    queue,
+                    first,
+                    count,
+                    sphere: None,
+                }),
                 _ => {}
             }
+        }
+
+        if mesh.skin.is_none() {
+            parts = parts
+                .into_iter()
+                .flat_map(|p| cluster(p, &vertices, &mut indices))
+                .collect();
         }
 
         let (mut skin, mut morphs, mut morph_count) = (Vec::new(), Vec::new(), 0);
@@ -341,6 +372,54 @@ impl Uploader {
     }
 }
 
+/// Splits a large part into neighborhoods that cull one by one.  Glass blends
+/// in the order given, so stays together.
+fn cluster(part: PackedPart, vertices: &[Vertex], indices: &mut [u32]) -> Vec<PackedPart> {
+    if part.queue.0 == Bucket::Glass || part.count <= 3 * CLUSTER {
+        return vec![part];
+    }
+    let range = part.first as usize..(part.first + part.count) as usize;
+    let at = |i: u32| Vec3::from(vertices[i as usize].position);
+    let list = indices[range].as_chunks_mut::<3>().0;
+    let mut triangles: Vec<(Vec3, usize, [u32; 3])> = list
+        .iter()
+        .enumerate()
+        .map(|(i, &t)| (at(t[0]) + at(t[1]) + at(t[2]), i, t))
+        .collect();
+    let mut out = Vec::new();
+    let mut waiting = vec![(0, triangles.len())];
+    while let Some((start, end)) = waiting.pop() {
+        let list = &mut triangles[start..end];
+        if list.len() > CLUSTER as usize {
+            let centers = Bounds::from_points(&list.iter().map(|t| t.0).collect::<Vec<_>>());
+            let axis = (centers.max - centers.min).max_position();
+            let middle = list.len() / 2;
+            list.select_nth_unstable_by(middle, |a, b| a.0[axis].total_cmp(&b.0[axis]));
+            waiting.push((start + middle, end));
+            waiting.push((start, start + middle));
+            continue;
+        }
+        list.sort_unstable_by_key(|t| t.1);
+        let points: Vec<Vec3> = list.iter().flat_map(|t| t.2.map(at)).collect();
+        let bounds = Bounds::from_points(&points);
+        let reach = points
+            .iter()
+            .map(|p| p.distance_squared(bounds.center()))
+            .fold(0.0, f32::max)
+            .sqrt();
+        out.push(PackedPart {
+            first: part.first + start as u32 * 3,
+            count: (end - start) as u32 * 3,
+            sphere: Some(bounds.center().extend(reach).to_array()),
+            ..part
+        });
+    }
+    for (dst, t) in list.iter_mut().zip(&triangles) {
+        *dst = t.2;
+    }
+    out
+}
+
 fn half2(a: f32, b: f32) -> u32 {
     half::f16::from_f32(a).to_bits() as u32 | (half::f16::from_f32(b).to_bits() as u32) << 16
 }
@@ -371,11 +450,43 @@ mod tests {
         m.triangles(Surface::Asphalt.into(), &[v[1], v[3], v[2]]);
         let p = up.pack(&m, 0.0);
         assert_eq!(p.vertices.len(), 6);
+        let parts: Vec<_> = p
+            .parts
+            .iter()
+            .map(|p| (p.queue, p.first, p.count))
+            .collect();
         assert_eq!(
-            p.parts,
+            parts,
             [((Bucket::Opaque, 0), 0, 3), ((Bucket::Decal, 0), 3, 3)]
         );
         assert_eq!(p.vertices[0].material & 0xffff, Surface::Asphalt as u32);
+    }
+
+    #[test]
+    fn clusters_keep_every_triangle_inside_their_spheres() {
+        let mut m = MeshData::new();
+        for i in 0..CLUSTER {
+            let at = Vec3::new((i % 90) as f32, (i / 90) as f32, 0.0);
+            m.cuboid(Surface::Asphalt.into(), at, at + Vec3::splat(0.5));
+        }
+        let p = Uploader::default().pack(&m, 0.0);
+        let mut next = 0;
+        for part in &p.parts {
+            assert_eq!(part.first, next);
+            next += part.count;
+            let [x, y, z, r] = part.sphere.unwrap();
+            for &i in &p.indices[part.first as usize..next as usize] {
+                let v = Vec3::from(p.vertices[i as usize].position);
+                assert!(v.distance(Vec3::new(x, y, z)) < r + 1e-3);
+            }
+        }
+        assert_eq!(next as usize, m.indices.len());
+        let sorted = |indices: &[u32]| {
+            let mut t: Vec<_> = indices.chunks(3).map(<[u32]>::to_vec).collect();
+            t.sort();
+            t
+        };
+        assert_eq!(sorted(&p.indices), sorted(&m.indices));
     }
 
     #[test]

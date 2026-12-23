@@ -1,5 +1,6 @@
 //! Runs without a window: pictures, and the automatic operator.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -8,7 +9,7 @@ use jiff::civil::Date;
 use rtd_core::time::ServiceTime;
 use rtd_ops::career::Career;
 use rtd_ops::output::{NoticeKind, Phase};
-use rtd_render::{Capture, Gpu};
+use rtd_render::{Capture, Cost, Gpu};
 
 use crate::app::Game;
 use crate::config::Config;
@@ -166,6 +167,8 @@ pub struct Shot {
     pub after: f64,
     /// Meters along the trip where the vehicle appears.
     pub at: Option<f64>,
+    /// Whether to list what each source costs.
+    pub costs: bool,
 }
 
 pub fn catalog(dir: &Path) -> Result<Catalog> {
@@ -231,6 +234,18 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         view.render(&camera, 0.016, capture.target(), |_| {});
     }
     capture.save_png(&gpu, &shot.path)?;
+    if shot.costs {
+        // Mirrors and shadows take turns, so one frame does not tell all.
+        const FRAMES: u32 = 4;
+        let mut costs = Vec::new();
+        for _ in 0..FRAMES {
+            view.update(&sim, &devices, 1.0, 0.016, Vec::new());
+            let camera = view.camera(&sim, 1.0);
+            view.render(&camera, 0.016, capture.target(), |_| {});
+            costs.extend(view.renderer.costs(&view.scene));
+        }
+        print_costs(&costs, FRAMES);
+    }
     let s = view.renderer.stats();
     println!(
         "{}: {} instances, {} draws, {} triangles, {:.0} MB, scene update {:.2} ms, {:.1} s",
@@ -243,6 +258,60 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         began.elapsed().as_secs_f64(),
     );
     Ok(())
+}
+
+/// Draws and thousands of triangles per frame by source and view, and the
+/// largest meshes.
+fn print_costs(costs: &[Cost], frames: u32) {
+    let mut views: Vec<&str> = costs.iter().map(|c| c.view).collect();
+    views.dedup();
+    let mut seen = std::collections::HashSet::new();
+    views.retain(|v| seen.insert(*v));
+    let mut table: BTreeMap<&str, BTreeMap<&str, (u32, u64)>> = BTreeMap::new();
+    for c in costs {
+        for (row, column) in [
+            (c.label, c.view),
+            (c.label, "all"),
+            ("total", c.view),
+            ("total", "all"),
+        ] {
+            let cell = table.entry(row).or_default().entry(column).or_default();
+            cell.0 += c.draws;
+            cell.1 += c.triangles;
+        }
+    }
+    views.push("all");
+    print!("{:<20}", "draws / k triangles");
+    for v in &views {
+        print!("{v:>14}");
+    }
+    println!();
+    let mut rows: Vec<_> = table.iter().collect();
+    rows.sort_by_key(|(_, r)| r["all"].1);
+    for (label, row) in rows.iter().rev() {
+        print!("{label:<20}");
+        for v in &views {
+            let (draws, triangles) = row.get(v).copied().unwrap_or_default();
+            let k = triangles / 1000 / u64::from(frames);
+            print!("{:>14}", format!("{} / {k}", draws / frames));
+        }
+        println!();
+    }
+    let mut costs = costs.to_vec();
+    costs.sort_by_key(|c| std::cmp::Reverse(c.triangles));
+    println!("\nLargest:");
+    for c in costs.iter().take(40) {
+        println!(
+            "{:<20}{:>8}  {:?} level {}: {} times, {} draws, {} k triangles",
+            c.label,
+            c.view,
+            c.mesh,
+            c.level,
+            c.instances,
+            c.draws,
+            c.triangles / 1000
+        );
+    }
 }
 
 /// Draws a screen of the game after `after` seconds of play, with the computer

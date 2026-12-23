@@ -144,6 +144,7 @@ impl View {
                 .collect();
             if let Some(cars) = cars.into_iter().collect() {
                 self.drop_own();
+                self.scene.label = "own vehicle";
                 let up = self.palette.uploader();
                 if let Some(own) = own::Modeled::new(cars, up, &mut self.scene) {
                     self.rig.eye = Some(own.eye());
@@ -153,6 +154,7 @@ impl View {
         }
         if self.own.is_none() {
             self.body(&sim.spec);
+            self.scene.label = "own vehicle";
             let body = &self.bodies[&sim.spec.id];
             let own = own::Plain::new(sim, body, &self.palette, self.lamp, &mut self.scene);
             self.own = Some(Own::Plain(own));
@@ -184,6 +186,7 @@ impl View {
         self.tiles.finish(&mut self.scene, eye);
         self.shop.finish();
         self.road.finish();
+        self.scene.label = "people";
         self.people.finish(&mut self.scene);
     }
 
@@ -227,9 +230,11 @@ impl View {
         self.mark_stop(sim);
         self.place_fleet(sim, f, eye, dt);
         let props = sim.street.as_ref().map_or(&[][..], |s| s.traffic.props());
+        self.scene.label = "road work";
         self.props
             .update(&mut self.scene, &self.palette, props, sim.time);
         let outside = self.rig.mode != Mode::Seat;
+        self.scene.label = "people";
         self.people
             .update(&mut self.scene, sim, f, eye, outside, dt);
     }
@@ -268,6 +273,11 @@ impl View {
                 .and_then(|s| s.spec)
                 .map(|s| &sim.schedule.curated.specs[s.0 as usize]);
             let drawn = self.fleet.remove(&v.id);
+            self.scene.label = if spec.is_some() {
+                "buses and trains"
+            } else {
+                "traffic"
+            };
             let drawn = match (drawn, spec) {
                 (Some(d @ Drawn::Modeled(_)), _) => d,
                 (drawn, Some(spec)) if shop::modeled(spec) => {

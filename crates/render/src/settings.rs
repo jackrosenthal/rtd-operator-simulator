@@ -27,6 +27,8 @@ pub struct Settings {
     pub sharpen: f32,
     /// Height in pixels of each secondary view; 0 disables mirrors.
     pub mirror_resolution: u32,
+    /// Secondary views drawn per frame, in turns.
+    pub mirrors_per_frame: u32,
     /// Multiplies `Lod::screen_size`; above 1 drops detail sooner.
     pub lod_bias: f32,
     /// Texels per edge of the surface library.
@@ -53,6 +55,7 @@ impl Settings {
             motion_blur: 0.0,
             sharpen: 0.3,
             mirror_resolution: 384,
+            mirrors_per_frame: 2,
             lod_bias: 1.0,
             texture_size: 1024,
             anisotropy: 8,
@@ -69,6 +72,7 @@ impl Settings {
                 reflections: false,
                 volumetrics: false,
                 mirror_resolution: 192,
+                mirrors_per_frame: 1,
                 lod_bias: 2.0,
                 texture_size: 512,
                 anisotropy: 2,
@@ -90,6 +94,7 @@ impl Settings {
                 shadow_resolution: 4096,
                 shadow_distance: 600.0,
                 mirror_resolution: 512,
+                mirrors_per_frame: 3,
                 lod_bias: 0.7,
                 anisotropy: 16,
                 ..high

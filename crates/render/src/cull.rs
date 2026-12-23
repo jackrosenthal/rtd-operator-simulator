@@ -53,6 +53,7 @@ impl Culling {
                     entry(4, &draws.part_commands),
                     entry(5, &draws.commands),
                     entry(6, &draws.visible),
+                    entry(7, &draws.part_spheres),
                 ],
             });
             pass.set_bind_group(0, &bind, &[]);

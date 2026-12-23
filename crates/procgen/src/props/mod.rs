@@ -41,6 +41,7 @@ pub struct Furniture {
     pub lamps: Vec<usize>,
     pub signals: Vec<SignalHead>,
     pub gates: Vec<CrossingGate>,
+    pub trees: Vec<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -248,7 +249,12 @@ impl Furniture {
     pub fn populate(&self, scene: &mut Scene) -> Vec<InstanceId> {
         self.instances
             .iter()
-            .map(|i| scene.add(i.clone()))
+            .enumerate()
+            .map(|(i, inst)| {
+                let tree = self.trees.binary_search(&i).is_ok();
+                scene.label = if tree { "trees" } else { "props" };
+                scene.add(inst.clone())
+            })
             .collect()
     }
 }
@@ -421,6 +427,7 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
     i.seed = r.unit();
     let v = r.range(0.84, 1.08);
     i.tint = [v * r.range(0.95, 1.06), v, v * r.range(0.9, 1.04)];
+    s.out.trees.push(s.out.instances.len());
     s.out.instances.push(i);
 }
 

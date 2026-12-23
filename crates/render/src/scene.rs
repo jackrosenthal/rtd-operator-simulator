@@ -200,6 +200,8 @@ pub struct Scene {
     /// Set by [`Scene::cut`].
     pub(crate) cut: bool,
     pub(crate) id: SceneId,
+    /// Names what is added from now on in [`Renderer::costs`](crate::Renderer::costs).
+    pub label: &'static str,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -214,6 +216,7 @@ impl Default for SceneId {
 
 pub(crate) struct Slot {
     pub alive: bool,
+    pub label: &'static str,
     pub inst: Instance,
     pub position: DVec3,
     pub matrix: Mat3,
@@ -277,6 +280,7 @@ impl Scene {
             &mut self.free,
             Slot {
                 alive: true,
+                label: self.label,
                 inst,
                 position,
                 matrix,

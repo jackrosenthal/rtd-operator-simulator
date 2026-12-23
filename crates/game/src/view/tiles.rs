@@ -42,7 +42,8 @@ struct Stock {
     landmarks: Arc<landmarks::Materials>,
 }
 
-type Mesh = (MeshHandle, DVec3, bool);
+/// A mesh, the origin, whether shadows fall, and the label in the scene.
+type Mesh = (MeshHandle, DVec3, bool, &'static str);
 
 struct Scenery {
     meshes: Vec<Mesh>,
@@ -300,7 +301,7 @@ impl Tiles {
         self.order(move || {
             let up = stock.library.palette.uploader();
             let placed = ground::build(&stock.input(&tile), &stock.surfaces, &stock.paint);
-            Product::Ground(id, upload(up, &placed))
+            Product::Ground(id, upload(up, &placed, "ground"))
         });
     }
 
@@ -351,7 +352,7 @@ impl Tiles {
             };
             let far = horizon::build(&stock.horizon, center, tiles, &line, &stock.paint);
             let mesh = stock.library.palette.uploader().upload_lods(&far.lods);
-            Product::Horizon((mesh, far.origin, false))
+            Product::Horizon((mesh, far.origin, false, "horizon"))
         });
     }
 
@@ -391,7 +392,7 @@ impl Tiles {
                     &stock.paint,
                 );
                 let up = stock.library.palette.uploader();
-                Product::Snow(id, version, upload(up, &placed))
+                Product::Snow(id, version, upload(up, &placed, "ground"))
             });
         }
         for (_, id, detail, tile) in orders {
@@ -550,7 +551,8 @@ impl Tiles {
                 let palette = &stock.library.palette;
                 let b = landmarks::build(entry, palette, &stock.landmarks, height);
                 let mesh = palette.uploader().upload_lods(&b.lods);
-                Product::Landmark(i, settled, (mesh, b.origin, true), b.lights)
+                let mesh = (mesh, b.origin, true, "landmarks");
+                Product::Landmark(i, settled, mesh, b.lights)
             });
         }
     }
@@ -601,8 +603,9 @@ impl Stock {
         let mut furniture =
             props::build(&self.library, &self.streets, &self.service, &input, detail);
         furniture.lights.extend(built.lights);
-        let mut meshes = upload(up, &built.meshes);
-        meshes.extend(upload(up, &std::mem::take(&mut furniture.meshes)));
+        let mut meshes = upload(up, &built.meshes, "buildings");
+        let fixed = std::mem::take(&mut furniture.meshes);
+        meshes.extend(upload(up, &fixed, "stations and wires"));
         Scenery { meshes, furniture }
     }
 }
@@ -653,17 +656,18 @@ fn remove_landmark(scene: &mut Scene, up: &Uploader, l: Landmark) {
     }
 }
 
-fn upload(up: &Uploader, placed: &[Placed]) -> Vec<Mesh> {
+fn upload(up: &Uploader, placed: &[Placed], label: &'static str) -> Vec<Mesh> {
     placed
         .iter()
-        .map(|p| (up.upload_lods(&p.lods), p.origin, p.cast_shadows))
+        .map(|p| (up.upload_lods(&p.lods), p.origin, p.cast_shadows, label))
         .collect()
 }
 
 fn place(scene: &mut Scene, meshes: &[Mesh]) -> Owned {
     meshes
         .iter()
-        .map(|&(mesh, origin, cast_shadows)| {
+        .map(|&(mesh, origin, cast_shadows, label)| {
+            scene.label = label;
             let instance = Instance {
                 cast_shadows,
                 ..Instance::new(mesh, Transform::at(origin))

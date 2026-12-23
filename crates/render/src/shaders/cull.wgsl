@@ -48,6 +48,10 @@ struct CullView {
     instance_count: u32,
     command_offset: u32,
     visible_offset: u32,
+    size_cap: f32,
+    min_radius: f32,
+    part_planes: u32,
+    pad: u32,
 }
 
 @group(0) @binding(0) var<uniform> view: CullView;
@@ -57,6 +61,17 @@ struct CullView {
 @group(0) @binding(4) var<storage, read> part_commands: array<u32>;
 @group(0) @binding(5) var<storage, read_write> commands: array<Command>;
 @group(0) @binding(6) var<storage, read_write> visible: array<vec2u>;
+// Center and radius in the mesh; a negative radius is always in sight.
+@group(0) @binding(7) var<storage, read> part_spheres: array<vec4f>;
+
+fn outside(center: vec3f, radius: f32, planes: u32) -> bool {
+    for (var p = 0u; p < planes; p++) {
+        if dot(view.planes[p], vec4f(center, 1.0)) < -radius {
+            return true;
+        }
+    }
+    return false;
+}
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -79,14 +94,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let sx = dot(vec3f(m0.x, m1.x, m2.x), vec3f(m0.x, m1.x, m2.x));
     let sy = dot(vec3f(m0.y, m1.y, m2.y), vec3f(m0.y, m1.y, m2.y));
     let sz = dot(vec3f(m0.z, m1.z, m2.z), vec3f(m0.z, m1.z, m2.z));
-    let radius = mesh.radius * sqrt(max(sx, max(sy, sz)));
-    for (var p = 0u; p < 6u; p++) {
-        if dot(view.planes[p], vec4f(center, 1.0)) < -radius {
-            return;
-        }
+    let scale = sqrt(max(sx, max(sy, sz)));
+    let radius = mesh.radius * scale;
+    if radius < view.min_radius || outside(center, radius, 6u) {
+        return;
     }
-    let size = radius * view.lod_scale / max(distance(center, view.lod_origin), radius);
-    if size < view.min_size {
+    let near = radius * view.lod_scale / max(distance(center, view.lod_origin), radius);
+    let size = min(near, radius * view.size_cap);
+    if near < view.min_size {
         return;
     }
     for (var l = mesh.first_lod; l < mesh.first_lod + mesh.lod_count; l++) {
@@ -98,6 +113,13 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let packed = part_commands[p];
             if (view.buckets >> (packed >> 28u) & 1u) == 0u {
                 continue;
+            }
+            let s = part_spheres[p];
+            if s.w >= 0.0 {
+                let at = origin + vec3f(dot(m0.xyz, s.xyz), dot(m1.xyz, s.xyz), dot(m2.xyz, s.xyz));
+                if outside(at, s.w * scale, view.part_planes) {
+                    continue;
+                }
             }
             let c = view.command_offset + (packed & 0x0fffffffu);
             let n = atomicAdd(&commands[c].instance_count, 1u);

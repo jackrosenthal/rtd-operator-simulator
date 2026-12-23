@@ -36,6 +36,9 @@ struct Cli {
     /// Render one picture to a PNG file, and exit.
     #[arg(long, value_name = "PNG")]
     screenshot: Option<PathBuf>,
+    /// With --screenshot, list what each source of the picture costs.
+    #[arg(long)]
+    costs: bool,
     /// Let the computer drive without pictures, and report the results.
     #[arg(long)]
     autopilot: bool,
@@ -101,6 +104,7 @@ fn main() -> Result<()> {
             camera: cli.camera,
             after: cli.after,
             at: cli.at,
+            costs: cli.costs,
         };
         return headless::screenshot(&catalog, &config, &cli.work, &shot);
     }
