@@ -31,8 +31,8 @@ screenshots date from 2012 to 2023.
 | Fares | All prices and rules | Which taps appear on the terminal |
 | Bus signs | Maker, keypad, P/R messages, 260 codes, layouts, letterforms, and alternating pages in photos | Codes for each route, page time |
 | Train signs | Colors, layouts, and wording in photos | Matrix sizes, codes |
-| Bus announcements | When and where they play, two phrases | Stop wording, voice, chime |
-| Rail announcements | Voice type, door warning | Station wording, chimes |
+| Bus announcements | Wording, order, and triggers | Voice's name, chime, distance before the stop |
+| Rail announcements | Light rail wording and chime on the D Line | Other light rail stations, commuter rail wording |
 | Radio | Procedure, codes, and tones on the terminal | Handset model |
 
 ## INIT operator terminal
@@ -694,8 +694,8 @@ and 77 for rail shuttles, from the [Trailblazer website](trailblazer-pages.md).
 A one-line amber LED sign on the front bulkhead shows the next stop with a plus
 sign between the streets, e.g., `S Parker Rd+Florida Ave`.  Mall buses show the
 same style, e.g., `15th St+Welton St`.  **RTD** ([cabin][pcabin], [mall
-bus][pmall])  Articulated buses have a second sign in the rear section.
-**Inferred**
+bus][pmall])  Articulated buses have a second sign at the joint.  **RTD**
+([route 0 video][floyd], April 28, 2021)
 
 A "Stop Requested" sign lights at the front after a customer pulls the yellow
 cord or presses a strip or button.  **RTD** [How to ride][bushow]
@@ -704,32 +704,73 @@ cord or presses a strip or button.  **RTD** [How to ride][bushow]
 
 ### Buses
 
-The automatic system announces stops and popular transfers inside.  When the
-door opens, an outside speaker gives the route and final destination.  **RTD**
-[Accessibility][access]  The system follows GPS, and started in
-[September 2013][asa].
+The automatic system started in [September 2013][asa].  Inside, the bus speaks
+the name of the next stop.  When the front door opens, an outside speaker gives
+the route, the destination, and the stroller message.
 
-- Keying the PA microphone during an automatic announcement cuts the
-  announcement off.  **RTD** [A34][tb]
-- When the system fails, the operator announces transfer points, major
-  intersections, all downtown stops, and the end of the line.  **RTD**
-  [A33-A34][tb]
-- Every bus carries the announcements for all routes, and signing on selects
-  the route.  The outside announcement plays only when the door opens.  Outside
-  volume drops two steps at night, and rises with street noise.  **RTD**
-  ([meeting 1225, October 15, 2013][m1225])
-- From March 2014, the outside speaker said "Strollers must be collapsed prior
-  to boarding" when the door opened.  Auditors did not hear the message in June
-  2015.  **RTD** ([meeting 2350, September 8, 2015][m2350])
-- A customer quoted "Please use the rear exit unless you need the ramp" after
-  the stop name.  **Inferred** ([meeting 3348, July 13, 2022][m3348])
-- The other words, the voice, and the stop request chime were not found.  Those
-  templates are **Assumed**.
-- On 16th Street, the bus announces that the doors are closing.  The operator
-  first rings the bell.  **RTD** [A59][tb]
+| When | Where | Words | Tag |
+|---|---|---|---|
+| Shortly before the stop | Inside, and on the sign | The stop, e.g., "Prince and Alamo", without "next stop" | **RTD** (the project owner, December 23, 2026; [RTD staff, October 2, 2013][nfb]) |
+| A customer pulls the cord | Inside, and on the sign | "Stop requested" | **RTD** ([a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
+| The door opens | Outside | Route, then destination | **RTD** ([a rider, September 30, 2013][nfb]; [meeting 1225][m1225]) |
+| The door opens | Outside, after the route | "Strollers must be collapsed prior to boarding" | **RTD** (the project owner; [meeting 2350, September 8, 2015][m2350]) |
+| The doors close on 16th Street | Inside | "Doors are closing" | **RTD** [A59][tb] |
+
+- **Transfers**: The bus does not announce connecting routes.  RTD called the
+  feature "still in the development process" in [January 2016][m2428], and was
+  "evaluating the technologies necessary" in [July 2022][m3348].  RTD's
+  undated [accessibility page][access] says that the bus announces "popular
+  transfer locations", which may only mean that the bus names those stops.
+- **Operator's part**: The Operators Guide says that operators must announce
+  transfer points, connecting routes, Park-n-Rides, rail stations, stops
+  downtown, and the end of the line.  Another passage limits the duty to when
+  the equipment does not work.  **RTD** [A33-A34][tb]  The game does not count
+  a missing transfer against the player while the system works.
+- **Voice**: Text-to-speech.  RTD checked "stop text-to-speech generation" in
+  [April 2013][m1157].  A rider heard "a clear voice, a little slow for my
+  taste" ([September 30, 2013][nfb]).  Riders in the National Federation of the
+  Blind helped RTD tune the pronunciation, cadence, and volume.  **RTD**
+  ([meeting 1230, October 2013][m1230])
+- **Length**: RTD shortened the announcements in [August 2013][m1203] to finish
+  before the next stop.
+- **Strollers**: The line started in March 2014.  Auditors did not hear the
+  message on four routes in June 2015 ([meeting 2350][m2350]), but staff
+  confirmed the message in [July 2016][m2499], and a rider mentioned the
+  message in [June 2026][m3955].
+- **Rear exit**: "Please use the rear exit unless you need the ramp" followed
+  the stop name during the pandemic.  **RTD** ([March 2021][m3165], [July
+  2022][m3348])  No later mention was found, so the game leaves the line out.
+- **Volume**: Outside volume drops two steps at night, and rises with street
+  noise.  **RTD** ([meeting 1225][m1225])  Riders still report garbled sound
+  and uneven volume ([September 2023][m3516]).
+- **Spanish**: No Spanish announcement on a bus was found.  RTD staff discussed
+  the idea in [July 2024][m3680].
+- **Pre-emption**: Keying the PA microphone cuts an automatic announcement off.
+  **RTD** [A34][tb]
+- **Routes**: Every bus carries the announcements for all routes, and signing on
+  selects the route.  **RTD** ([meeting 1225][m1225])
 
 ### Light rail
 
+A chime and one announcement play 12 to 17 seconds before the train stops.  The
+order is the station, sometimes a message, and the next stop.  **RTD** ([eight
+videos of a southbound D Line train][dline], April 28, 2021, transcribed by
+machine and measured)
+
+> This is the Alameda Station.  You must have a valid ticket, transfer, or pass.
+> Please remember to tap on your smart card, or validate your ticket.  Next
+> stop, Broadway.
+
+| Station | Message |
+|---|---|
+| Theatre District/Convention Center, Alameda | The ticket message above |
+| Colfax at Auraria | "Please do not block the doors, and kindly move to the center of the train to make room for boarding passengers." |
+| 10th & Osage | "Transfers can be made to other lines at this station.", and "Thank you for riding RTD Light Rail." |
+| I-25 & Broadway, called "Broadway Station" | The transfer line, "Please be sure you have all your personal belongings", and the thanks |
+| 16th & Stout, Evans, Englewood | No message |
+
+- The chime plays C5 (522 Hz), and then F5 (699 Hz) 0.35 seconds later.  The
+  words start 1.1 seconds after the chime.  **RTD** ([videos][dline])
 - Karen Hutton recorded the voice in 2004.  **RTD** ([Denverite][denverite],
   read as a search excerpt)
 - The doors close with "stand clear, the doors are closing".  **Inferred** from
@@ -830,16 +871,21 @@ bus dash and commuter rail screens follow common industry layouts.
 - Validator screens and sounds for a rejected tap
 - A photo of the operator's side of an RTD farebox.  [Commons][gfi] has one of a
   similar GFI farebox in Seattle
-- The bus stop announcement script, voice, and stop request chime
-- Light rail and commuter rail station scripts, and N Line audio
+- The name of the bus voice, the stop request chime, and how far before the stop
+  the bus speaks
+- Whether the bus reads street types, e.g., "Colfax Avenue" or "Colfax"
+- Special bus lines for the first or last stop, express segments, detours,
+  coaches, or Flatiron Flyers
+- Light rail messages away from the D Line's central stations, commuter rail
+  station scripts, and N Line audio
 - Sign codes for 23, 131, AB3, ATA, FMR, and PD, and train destination codes
 - Exact sign matrix sizes, and page times
 - Legends on the SD-160 announcement panel, meanings of N, C, R, and `*`, and ten
   of the twelve warning tiles
 - Commuter rail cab screens
 
-Videos could not be viewed during this research, so sounds in public ride
-videos remain unchecked.
+Only videos on Wikimedia Commons were heard, so ride videos elsewhere remain
+unchecked.
 
 ## Records to request
 
@@ -851,9 +897,12 @@ videos remain unchecked.
 | The CENTSaBILL farebox operator guide | Shape, display text, and beeps |
 | The sign message file or a printout, with codes for 23, 131, AB3, ATA, FMR, and PD | Exact headsigns and page breaks |
 | The specification for front, side, rear, dash, and interior signs by bus series | Matrix size, color, and page time |
-| The stop announcement script for all bus routes, with trigger distances and interior sign text | Exact wording and timing |
-| The recorded bus announcement and chime audio files, with reuse terms | Real voice and stop request sound |
-| The light rail and commuter rail announcement scripts and audio, with reuse terms | Station, transfer, and door announcements |
+| The stop announcement database for all bus routes, inside and outside, with trigger distances, interior sign text, and the rules for first stops, last stops, and detours | Exact wording and timing |
+| The recorded bus announcement and chime audio files, the text-to-speech engine and voice, and reuse terms | Real voice and stop request sound |
+| The bus safety messages, e.g., strollers and the rear exit, with the dates each was on | Which lines play today |
+| The current plan for announcing route transfers | Whether, and when, buses will announce transfers |
+| The outside speaker's volume settings, including the night hours | Loudness at the curb |
+| The light rail and commuter rail announcement scripts by station, and audio, with reuse terms | Station, transfer, and door announcements |
 | The light rail destination sign and route code list | Train signs and cab entry |
 | The light rail and commuter rail operator display guides, without security sections | Accurate cab screens |
 | A list of driver-assist equipment by bus series | Confirms whether to model collision or blind spot warnings |
@@ -893,6 +942,9 @@ videos remain unchecked.
 [bushow]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/bus
 [railhow]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/rail
 [access]: https://rtd-denver.com/how-to-ride/accessibility
+[nfb]: http://nfbnet.org/pipermail/colorado-talk_nfbnet.org/2014-February.txt.gz
+[floyd]: https://commons.wikimedia.org/wiki/File:Broadway_And_Floyd_-_The_only_RTD_stop_w_And_delimiter.webm
+[dline]: https://commons.wikimedia.org/wiki/File:SB_D_Line_announcing_and_ariving_at_10th_and_Osage.webm
 [denverite]: https://denverite.com/2017/05/01/voice-rtd-rides-rtd-train-hear-voice-rtd/
 [gline]: https://www.9news.com/article/news/gline/73-ab9e21c0-c398-45c3-a003-03c3105e1ea3
 [chime]: https://medium.com/@DeniseDSLu/transit-chimes-tk-67d4543a52b5
@@ -901,14 +953,23 @@ videos remain unchecked.
 [cams]: https://www.masstransitmag.com/safety-security/press-release/55127480/regional-transportation-district-rtd-denver-rtd-adds-live-look-in-equipment-in-case-of-an-emergency-situation-to-all-buses
 [cams9]: https://www.9news.com/article/news/local/rtd-installs-live-cameras-buses-rider-driver-safety/73-a4026aec-986d-446b-8af0-6de9f9d2cc17
 [m1148]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1148
+[m1157]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1157
+[m1203]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1203
 [m1225]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1225
+[m1230]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1230
 [m1238]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1238
 [m1712]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1712
 [m2077]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2077
 [m2350]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2350
+[m2428]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2428
+[m2499]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2499
+[m3165]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3165
 [m3339]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3339
 [m3348]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3348
+[m3516]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3516
+[m3680]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3680
 [m3857]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3857
 [m3886]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3886
 [m3890]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3890
+[m3955]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3955
 [shields]: https://www.denvergazette.com/2026/11/18/rtd-files-2027-safety-plan-with-state-regulators/

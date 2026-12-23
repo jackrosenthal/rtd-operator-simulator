@@ -181,6 +181,56 @@ fn drive(c: &mut Controls, t: f32, go: f32, stop: f32) {
 
 const HOME: VehicleId = VehicleId(1);
 
+/// What the outside speaker says when the front door opens.
+fn doors_speak(audio: &mut AudioEngine, route: &str, destination: &str) {
+    for id in ["bus-door-open", "bus-strollers"] {
+        audio.play(Event::Announce {
+            vehicle: HOME,
+            id,
+            variables: &[("route", route), ("destination", destination)],
+        });
+    }
+}
+
+/// Coming to a stop: the bus names the stop, a rider pulls the cord, and the
+/// door opens.
+fn serve(t: f32, s: &mut Shot, audio: &mut AudioEngine, [stop, route, sign]: [&str; 3]) {
+    s.controls.gear = Gear::Drive;
+    s.controls.throttle = if t < 5.0 { 0.35 } else { 0.0 };
+    s.controls.brake = if t > 11.0 { 0.35 } else { 0.0 };
+    s.controls.doors_open = vec![(20.0..32.0).contains(&t), false];
+    s.details.passengers = 8;
+    s.ears = Ears::Cab;
+    if cue(t, 1.0) {
+        audio.play(Event::Announce {
+            vehicle: HOME,
+            id: "bus-stop",
+            variables: &[("stop", stop)],
+        });
+    }
+    if cue(t, 7.0) {
+        audio.play(Event::Announce {
+            vehicle: HOME,
+            id: "bus-stop-requested",
+            variables: &[],
+        });
+    }
+    if cue(t, 20.0) {
+        doors_speak(audio, route, sign);
+    }
+}
+
+/// From the curb: a bus stands at the stop, and opens the front door.
+fn board(t: f32, s: &mut Shot, audio: &mut AudioEngine, route: &str, sign: &str) {
+    s.controls.gear = Gear::Drive;
+    s.controls.brake = 0.45;
+    s.controls.doors_open = vec![(2.0..14.0).contains(&t), false];
+    s.ears = Ears::World(DVec3::new(-1.5, -3.6, 1.6));
+    if cue(t, 2.0) {
+        doors_speak(audio, route, sign);
+    }
+}
+
 const TAKES: &[Take] = &[
     Take {
         name: "bus-cab",
@@ -217,14 +267,39 @@ const TAKES: &[Take] = &[
             };
             s.ears = Ears::World(DVec3::new(-1.5, -4.0, 1.6));
             if cue(t, 4.0) {
-                let variables = &[("route", "15"), ("destination", "Union Station")];
-                audio.play(Event::Announce {
-                    vehicle: HOME,
-                    id: "bus-door-open",
-                    variables,
-                });
+                doors_speak(audio, "15", "Union Station");
             }
         },
+    },
+    Take {
+        name: "15-inside",
+        seconds: 34.0,
+        rides: || vec![Ride::bus("newflyer-xd60-9300").at(0.0, 9.0)],
+        direct: |t, s, audio| {
+            let stop = "Colfax Ave & Quebec St";
+            serve(t, s, audio, [stop, "15", "Union Station Downtown"]);
+        },
+    },
+    Take {
+        name: "15-outside",
+        seconds: 16.0,
+        rides: || vec![Ride::bus("newflyer-xd60-9300")],
+        direct: |t, s, audio| board(t, s, audio, "15", "Union Station Downtown"),
+    },
+    Take {
+        name: "jump-inside",
+        seconds: 34.0,
+        rides: || vec![Ride::bus("gillig-lf40-6500").at(0.0, 9.0)],
+        direct: |t, s, audio| {
+            let stop = "Arapahoe Ave & Folsom St";
+            serve(t, s, audio, [stop, "JUMP", "Erie Community Center"]);
+        },
+    },
+    Take {
+        name: "jump-outside",
+        seconds: 16.0,
+        rides: || vec![Ride::bus("gillig-lf40-6500")],
+        direct: |t, s, audio| board(t, s, audio, "JUMP", "Erie Community Center"),
     },
     Take {
         name: "bus-pass",
@@ -275,12 +350,17 @@ const TAKES: &[Take] = &[
             s.details.embedded_track = true;
             s.details.passengers = 30;
             if cue(t, 8.0) {
-                let variables = &[("station", "Theatre District - Convention Center Station")];
-                audio.play(Event::Announce {
-                    vehicle: HOME,
-                    id: "lrt-next-station",
-                    variables,
-                });
+                let variables = &[
+                    ("station", "Alameda Station"),
+                    ("next", "I-25 & Broadway Station"),
+                ];
+                for id in ["lrt-station", "lrt-fare", "lrt-next-stop"] {
+                    audio.play(Event::Announce {
+                        vehicle: HOME,
+                        id,
+                        variables,
+                    });
+                }
             }
         },
     },
@@ -396,14 +476,10 @@ const TAKES: &[Take] = &[
             s.controls.parking_brake = true;
             s.details.passengers = 6;
             if cue(t, 1.0) {
-                let variables = &[
-                    ("stop", "Kalamath St & W Colfax Ave"),
-                    ("routes", "E Line, 15"),
-                ];
                 audio.play(Event::Announce {
                     vehicle: HOME,
-                    id: "bus-next-stop-transfer",
-                    variables,
+                    id: "bus-stop",
+                    variables: &[("stop", "Kalamath St & W Colfax Ave")],
                 });
             }
             if cue(t, 12.0) {
@@ -480,6 +556,7 @@ const TAKES: &[Take] = &[
             for (i, tone) in [
                 Tone::StopRequested,
                 Tone::Attention,
+                Tone::TrainChime,
                 Tone::RequestReceived,
                 Tone::SingleCall,
                 Tone::PriorityMessage,

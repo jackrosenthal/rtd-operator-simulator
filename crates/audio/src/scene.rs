@@ -9,7 +9,7 @@ use anyhow::Result;
 use glam::{DQuat, DVec3};
 use kira::sound::static_sound::{StaticSoundData, StaticSoundHandle};
 use kira::{Decibels, StartTime};
-use rtd_core::voice::RiderVoice;
+use rtd_core::voice::{RiderVoice, next_station};
 use serde::Deserialize;
 use tracing::{debug, warn};
 
@@ -31,7 +31,7 @@ const VEHICLE_RANGE: f64 = 400.0;
 /// Seconds between the clips of one announcement.
 const GAP: f64 = 0.07;
 /// Seconds an announcement may wait for its turn.
-const PATIENCE: f64 = 15.0;
+const PATIENCE: f64 = 20.0;
 /// Riders and other brief sounds at once.
 const TRANSIENTS: usize = 40;
 
@@ -39,6 +39,7 @@ const TRANSIENTS: usize = 40;
 struct Script {
     announcements: Vec<Announcement>,
     exterior_volume: ExteriorVolume,
+    station_names: HashMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -49,6 +50,9 @@ struct Announcement {
     place: String,
     text: String,
     chime: Option<String>,
+    /// Played only at these stations.
+    #[serde(default)]
+    stations: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -76,6 +80,8 @@ struct Queue {
 struct Line {
     channel: Channel,
     spl: f32,
+    /// Plays before the words.
+    chime: Option<Tone>,
 }
 
 /// Speech waiting for its clips.
@@ -291,7 +297,12 @@ impl Mix {
                     q.until = self.clock;
                 }
                 let spl = if outside { 84.0 } else { 80.0 };
-                self.say("operator", text, variables, Line { channel, spl });
+                let line = Line {
+                    channel,
+                    spl,
+                    chime: None,
+                };
+                self.say("operator", text, variables, line);
             }
             Event::Radio {
                 from,
@@ -306,6 +317,7 @@ impl Mix {
                 let line = Line {
                     channel: Channel::Radio,
                     spl: 77.0,
+                    chime: None,
                 };
                 self.say(voice, text, variables, line);
             }
@@ -316,12 +328,7 @@ impl Mix {
                 manner,
             } => self.speak(spot, voice, text, manner),
             Event::Tone { spot, tone } => {
-                let fs = self.mixer.fs;
-                let data = self
-                    .tones
-                    .entry(tone)
-                    .or_insert_with(|| self.mixer.one_shot(tone.render(fs)))
-                    .clone();
+                let data = self.tone(tone);
                 self.transient(
                     spot,
                     Bus::Vehicle,
@@ -382,13 +389,40 @@ impl Mix {
         }
     }
 
+    fn tone(&mut self, tone: Tone) -> StaticSoundData {
+        self.tones
+            .entry(tone)
+            .or_insert_with(|| self.mixer.one_shot(tone.render(self.mixer.fs)))
+            .clone()
+    }
+
     fn announce(&mut self, vehicle: VehicleId, id: &str, variables: Variables) {
         let Some(a) = self.script.announcements.iter().find(|a| a.id == id) else {
             warn!("no announcement {id:?}");
             return;
         };
-        let (service, text) = (a.service.clone(), a.text.clone());
-        let line = if a.place == "exterior" {
+        let is_here = |(k, v): &(&str, &str)| *k == "station" && a.stations.iter().any(|s| s == v);
+        if !a.stations.is_empty() && !variables.iter().any(is_here) {
+            return;
+        }
+        let (service, text, chime) = (a.service.clone(), a.text.clone(), a.chime.clone());
+        let variables: Vec<(&str, String)> = variables
+            .iter()
+            .map(|&(k, v)| {
+                let name = match service.as_str() {
+                    "light-rail" => self.script.station_names.get(v).map_or(v, String::as_str),
+                    _ => v,
+                };
+                let name = if k == "next" {
+                    next_station(name)
+                } else {
+                    name
+                };
+                (k, name.to_owned())
+            })
+            .collect();
+        let variables: Vec<(&str, &str)> = variables.iter().map(|(k, v)| (*k, &**v)).collect();
+        let mut line = if a.place == "exterior" {
             let e = &self.script.exterior_volume;
             let hour = self.ambience.hour.rem_euclid(24.0);
             let night = hour >= clock_hours(&e.night_from) || hour < clock_hours(&e.night_until);
@@ -397,22 +431,28 @@ impl Mix {
             Line {
                 channel: Channel::Exterior(vehicle),
                 spl: 80.0 + 3.0 * steps,
+                chime: None,
             }
         } else {
             Line {
                 channel: Channel::Interior(vehicle),
                 spl: 79.0,
+                chime: None,
             }
         };
-        if a.chime.is_some() && self.own == Some(vehicle) {
-            // The chime sounds at once, even over another announcement.
-            let ceiling = DVec3::new(-2.0, 0.0, 2.2);
-            self.play(Event::Tone {
-                spot: Spot::Aboard(vehicle, ceiling),
-                tone: Tone::StopRequested,
-            });
+        match chime.as_deref() {
+            Some("two-tone") => line.chime = Some(Tone::TrainChime),
+            Some(_) if self.own == Some(vehicle) => {
+                // The chime sounds at once, even over another announcement.
+                let ceiling = DVec3::new(-2.0, 0.0, 2.2);
+                self.play(Event::Tone {
+                    spot: Spot::Aboard(vehicle, ceiling),
+                    tone: Tone::StopRequested,
+                });
+            }
+            _ => {}
         }
-        self.say(&service, &text, variables, line);
+        self.say(&service, &text, &variables, line);
     }
 
     fn say(&mut self, voice: &str, template: &str, variables: Variables, line: Line) {
@@ -465,9 +505,12 @@ impl Mix {
     }
 
     fn receive_clips(&mut self) {
-        while let Some((ticket, clips)) = self.voices.as_mut().and_then(Voices::ready) {
+        while let Some((ticket, mut clips)) = self.voices.as_mut().and_then(Voices::ready) {
             match self.requests.remove(&ticket) {
                 Some(Request::Line(line)) => {
+                    if let Some(tone) = line.chime {
+                        clips.insert(0, self.tone(tone));
+                    }
                     let queue = self.queues.entry(line.channel).or_default();
                     queue.lines.push_back((self.clock, line, clips));
                 }

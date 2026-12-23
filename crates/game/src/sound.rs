@@ -7,6 +7,7 @@ use rtd_audio::{
     Volumes, Weather,
 };
 use rtd_core::vehicle::{VehicleClass, VehicleSpec, VehicleState};
+use rtd_core::voice::announced_stop;
 use rtd_ops::output::{Notice, NoticeKind};
 use rtd_passengers::{self as people, EventKind, Gender};
 use rtd_physics::RoadCondition;
@@ -20,6 +21,15 @@ const TERMINAL: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.8, 0.3, 1.4));
 const FAREBOX: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-1.6, -0.5, 1.2));
 /// Scheduled vehicles farther away are silent.
 const EARSHOT: f64 = 220.0;
+/// Meters, and seconds at the current speed, before a stop at which the bus
+/// names the stop.
+const STOP_CALL: f64 = 300.0;
+const STOP_CALL_SECONDS: f64 = 20.0;
+/// Meters before a light rail station, about where the platform begins.
+const STATION_CALL: f64 = 120.0;
+
+/// The 16th Street FreeRide, whose doors speak.
+const MALL: &str = "FreeRide";
 
 pub struct Sounds {
     engine: AudioEngine,
@@ -216,15 +226,11 @@ impl Sounds {
                         manner,
                     });
                 }
-                EventKind::StopRequest => {
-                    self.engine.play(Event::Tone {
-                        spot: Spot::Aboard(car(0), DVec3::new(-3.0, 0.0, 2.6)),
-                        tone: Tone::StopRequested,
-                    });
-                    if !sim.rail() {
-                        self.announce(sim, "bus-stop-requested", &[]);
-                    }
-                }
+                EventKind::StopRequest if sim.rail() => self.engine.play(Event::Tone {
+                    spot: Spot::Aboard(car(0), DVec3::new(-3.0, 0.0, 2.6)),
+                    tone: Tone::StopRequested,
+                }),
+                EventKind::StopRequest => self.announce(sim, "bus-stop-requested", &[]),
                 EventKind::BagStowed { .. } | EventKind::BagSetOut { .. } => {
                     let skis = sim.riders.rider(e.rider).is_some_and(|r| {
                         r.person
@@ -327,7 +333,7 @@ impl Sounds {
         }
     }
 
-    /// The automatic voice calls the next stop, and the route at open doors.
+    /// The automatic voice names stops, and calls the route at open doors.
     fn call_stops(&mut self, sim: &Sim) {
         let Some(t) = sim.ops.tracker() else { return };
         if !sim.ops.announcements_work() {
@@ -337,56 +343,69 @@ impl Sounds {
             return;
         };
         let stops = &t.trip.stops;
-        let line = match sim.spec.class {
-            VehicleClass::LightRail => "lrt",
-            VehicleClass::CommuterRail => "crt",
-            _ => "bus",
-        };
+        let class = sim.spec.class;
         let route = t.trip.route.clone();
         let sign = t.trip.headsign.clone();
-        let name = stops[next].name.clone();
+        let name = announced_stop(&stops[next].name);
         let left = stops[next].dist - sim.dist;
-        // A few seconds after the last stop, or well before the next one.
+        let near = match class {
+            VehicleClass::LightRail => left < STATION_CALL,
+            VehicleClass::CommuterRail => true,
+            _ => left < STOP_CALL.max(sim.player.speed() * STOP_CALL_SECONDS),
+        };
         let clear = next == 0 || sim.dist > stops[next - 1].dist + 35.0;
-        if clear && next > 0 && self.called != Some((trip, next)) && left > 20.0 {
+        if clear && near && next > 0 && self.called != Some((trip, next)) && left > 20.0 {
             self.called = Some((trip, next));
-            let connections = stops[next].connections.join(", ");
-            match line {
-                "bus" if next + 1 == stops.len() => {
-                    self.announce(sim, "bus-end-of-line", &[("stop", &name)]);
+            match class {
+                VehicleClass::LightRail => {
+                    for id in [
+                        "lrt-station",
+                        "lrt-fare",
+                        "lrt-make-room",
+                        "lrt-transfer",
+                        "lrt-belongings",
+                        "lrt-thanks",
+                    ] {
+                        self.announce(sim, id, &[("station", &name)]);
+                    }
+                    if let Some(after) = stops.get(next + 1) {
+                        let after = announced_stop(&after.name);
+                        self.announce(sim, "lrt-next-stop", &[("next", &after)]);
+                    }
                 }
-                "bus" if !connections.is_empty() => self.announce(
-                    sim,
-                    "bus-next-stop-transfer",
-                    &[("stop", &name), ("routes", &connections)],
-                ),
-                "bus" => self.announce(sim, "bus-next-stop", &[("stop", &name)]),
-                _ => {
-                    let id = format!("{line}-next-station");
-                    self.announce(sim, &id, &[("station", &name)]);
+                VehicleClass::CommuterRail => {
+                    self.announce(sim, "crt-next-station", &[("station", &name)]);
                 }
+                _ => self.announce(sim, "bus-stop", &[("stop", &name)]),
             }
         }
         let open = sim.controls.doors_open.iter().any(|&d| d);
         if open != self.doors_open {
             self.doors_open = open;
-            match (line, open) {
-                ("bus", true) => self.announce(
-                    sim,
-                    "bus-door-open",
-                    &[("route", &route), ("destination", &sign)],
-                ),
-                ("bus", false) => {}
-                (_, true) => {
-                    let id = format!("{line}-at-station");
-                    let line = format!("the {route} Line");
+            match (class, open) {
+                (VehicleClass::LightRail, true) => {}
+                (VehicleClass::LightRail, false) => self.announce(sim, "lrt-doors-closing", &[]),
+                (VehicleClass::CommuterRail, true) => {
+                    let line = format!("{route} Line");
                     self.announce(
                         sim,
-                        &id,
+                        "crt-at-station",
                         &[("station", &name), ("line", &line), ("destination", &sign)],
                     );
                 }
-                (_, false) => self.announce(sim, &format!("{line}-doors-closing"), &[]),
+                (VehicleClass::CommuterRail, false) => {
+                    self.announce(sim, "crt-doors-closing", &[]);
+                }
+                (_, true) => {
+                    self.announce(
+                        sim,
+                        "bus-door-open",
+                        &[("route", &route), ("destination", &sign)],
+                    );
+                    self.announce(sim, "bus-strollers", &[]);
+                }
+                (_, false) if route == MALL => self.announce(sim, "mall-doors-closing", &[]),
+                (_, false) => {}
             }
         }
     }

@@ -52,7 +52,16 @@ pub fn announced_stop(name: &str) -> String {
     for word in name.split_whitespace() {
         let last = matches!(
             word,
-            "Gate" | "Track" | "Farside" | "Nearside" | "Staging" | "Recov"
+            "Gate"
+                | "Track"
+                | "Farside"
+                | "Nearside"
+                | "Staging"
+                | "Recov"
+                | "N-Bound"
+                | "S-Bound"
+                | "E-Bound"
+                | "W-Bound"
         );
         if last && !words.is_empty() || word.starts_with(['[', '(']) {
             break;
@@ -62,7 +71,18 @@ pub fn announced_stop(name: &str) -> String {
     while words.last().is_some_and(|w| matches!(*w, "-" | "/" | "&")) {
         words.pop();
     }
+    if words.ends_with(&["Station", "Center"]) {
+        words.pop(); // "Center Track"
+    }
     words.join(" ")
+}
+
+/// The name of a station after "Next stop,", e.g., `Alameda`.
+pub fn next_station(name: &str) -> &str {
+    match name {
+        "Union Station" => name,
+        _ => name.strip_suffix(" Station").unwrap_or(name),
+    }
 }
 
 /// Splits an announcement template into literal text and `{names}`.
@@ -104,6 +124,11 @@ mod tests {
                 "40th Ave & Airport Blvd - Gateway Park Station",
             ),
             ("17th St & Champa St [ X Stop ]", "17th St & Champa St"),
+            ("Westminster Station N-Bound", "Westminster Station"),
+            (
+                "I-25 & Broadway Station Center Track",
+                "I-25 & Broadway Station",
+            ),
             ("Nine Mile Station - Staging Area", "Nine Mile Station"),
         ] {
             assert_eq!(announced_stop(name), expect);

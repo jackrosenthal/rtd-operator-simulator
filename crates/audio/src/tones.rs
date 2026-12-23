@@ -3,14 +3,16 @@
 use crate::dsp::*;
 use crate::synth::signal::bell_modes;
 
-/// Beeps and chimes.  The tones are design choices: no recording or
-/// specification of RTD's was found.
+/// Beeps and chimes.  Except for `TrainChime`, the tones are design choices: no
+/// recording or specification of RTD's was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tone {
     /// A rider pulled the cord.
     StopRequested,
-    /// Precedes an automatic announcement on a train.
+    /// A cab display wants a look.
     Attention,
+    /// Precedes an announcement on a light rail train.
+    TrainChime,
     /// The operator terminal: dispatch received a request to talk.
     RequestReceived,
     /// The operator terminal: dispatch is calling.
@@ -46,6 +48,7 @@ impl Tone {
     pub(crate) fn render(self, fs: f32) -> Vec<f32> {
         // (start, seconds, hz) of plain beeps.
         let beeps: &[(f32, f32, f32)] = match self {
+            Tone::TrainChime => return train_chime(fs),
             Tone::StopRequested => return ring(&bell_modes(1046.5, 1.4), 1.6, fs),
             Tone::Attention => {
                 let mut a = ring(&bell_modes(784.0, 1.0), 1.4, fs);
@@ -102,6 +105,40 @@ impl Tone {
         }
         out
     }
+}
+
+/// C5 and then F5, with the harmonics heard in videos of the D Line.
+/// docs/research/onboard-systems.md gives the measurements.
+fn train_chime(fs: f32) -> Vec<f32> {
+    // (start, hz, levels of the harmonics)
+    let notes: [(f32, f32, &[f32]); 2] = [
+        (
+            0.0,
+            522.0,
+            &[0.5, 1.0, 0.1, 0.3, 0.22, 0.14, 0.14, 0.2, 0.1],
+        ),
+        (
+            0.35,
+            699.0,
+            &[1.0, 0.56, 0.9, 0.28, 0.06, 0.4, 0.22, 0.05, 0.14],
+        ),
+    ];
+    let mut out = vec![0.0; (1.0 * fs) as usize];
+    for (start, hz, levels) in notes {
+        let mut phase = Phase::default();
+        for (i, o) in out[(start * fs) as usize..].iter_mut().enumerate() {
+            let t = i as f32 / fs;
+            let gate = smoothstep(0.0, 0.006, t) * smoothstep(0.34, 0.24, t) * (-2.5 * t).exp();
+            phase.step(hz, fs);
+            for (n, level) in levels.iter().enumerate() {
+                *o += gate * level * phase.harmonic(n as f32 + 1.0);
+            }
+        }
+    }
+    normalize(&mut out);
+    // Clips of speech average -20 dBFS, and play at the same gain.
+    out.iter_mut().for_each(|x| *x *= 0.35);
+    out
 }
 
 fn ring(modes: &[(f32, f32, f32)], seconds: f32, fs: f32) -> Vec<f32> {

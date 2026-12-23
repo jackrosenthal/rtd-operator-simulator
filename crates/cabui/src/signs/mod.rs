@@ -6,6 +6,8 @@ mod odk;
 pub use layout::{SignPage, code_text, pages, rail_pages};
 pub use odk::{Odk, SoftKey};
 
+use rtd_core::voice::announced_stop;
+
 use crate::Device;
 use crate::dots::{DotFont, Dots};
 use crate::gfx::{BLACK, Image, Painter, Rgb, Scene, rgb};
@@ -166,7 +168,7 @@ impl Sign {
             SignKind::Interior => {
                 let mut out: Vec<Dots> = input
                     .next_stop_name()
-                    .map(|stop| layout::interior(&stop.replace(" & ", "+")))
+                    .map(|stop| layout::interior(&announced_stop(stop).replace(" & ", "+")))
                     .into_iter()
                     .collect();
                 if input.stop_requested {

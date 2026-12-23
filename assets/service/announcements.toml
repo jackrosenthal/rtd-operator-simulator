@@ -5,8 +5,8 @@
 #   confidence  of the wording: confirmed, inferred, or assumed
 #   source      a key of [sources]; `cite` locates the passage
 #
-# RTD's full recorded scripts were not found, so most wording is assumed.  The
-# events which trigger announcements are better sourced than the words.
+# RTD's full scripts were not found.  The game plays only the entries which
+# crates/game/src/sound.rs names, and the notes say which entries stay silent.
 
 [sources]
 trailblazer = { title = "RTD Trailblazer Operators Guide (April 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf" }
@@ -25,6 +25,12 @@ photo_rear = { title = "Wikimedia Commons: rear of RTD 3925X", url = "https://co
 photo_cabin = { title = "Wikimedia Commons: bus cabin showing route display", url = "https://commons.wikimedia.org/wiki/File:Dim_bus_cabin_showing_route_display_(54931496104).jpg" }
 photo_mall = { title = "Wikimedia Commons: MallRide interior, 2024", url = "https://commons.wikimedia.org/wiki/File:MallRide_Bus_Interior_Denver_Colorado_2024.jpg" }
 photo_metroride = { title = "Wikimedia Commons: Free MetroRide", url = "https://commons.wikimedia.org/wiki/File:FREE_MetroRide_outside_Granite_Tower.jpg" }
+owner = { title = "The project owner, who rides RTD: the automatic voice does not say \"next stop\" or announce transfers, and the stroller line follows the route outside (December 23, 2026)", url = "" }
+nfb_rider = { title = "Colorado-talk mailing list, September 30, 2013: a blind rider describes the bus announcements (quoted in the February 2014 archive)", url = "http://nfbnet.org/pipermail/colorado-talk_nfbnet.org/2014-February.txt.gz" }
+dline_video = { title = "Wikimedia Commons: eight videos on a southbound D Line train by EnokiPPT, April 28, 2021 (CC BY-SA 4.0)", url = "https://commons.wikimedia.org/wiki/File:SB_D_Line_announcing_and_ariving_at_10th_and_Osage.webm" }
+floyd_video = { title = "Wikimedia Commons: interior sign of a northbound route 0 bus by EnokiPPT, April 28, 2021 (CC BY-SA 4.0)", url = "https://commons.wikimedia.org/wiki/File:Broadway_And_Floyd_-_The_only_RTD_stop_w_And_delimiter.webm" }
+meeting_1157 = { title = "RTD Board of Directors packet, April 9, 2013: CAD/AVL status", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1157" }
+meeting_3955 = { title = "RTD Board of Directors transcript, June 23, 2026: public comment", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3955" }
 meeting_1225 = { title = "RTD Operations and Customer Service Committee minutes, October 15, 2013", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1225" }
 meeting_2350 = { title = "RTD Operations and Customer Service Committee packet, September 8, 2015: ADA mid-year report", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2350" }
 meeting_3348 = { title = "RTD Operations, Safety, and Security Committee packet, July 13, 2022: public comment", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3348" }
@@ -33,10 +39,10 @@ game = { title = "Game design choice", url = "" }
 
 [[voices]]
 service = "bus"
-style = "Female, recorded or synthesized"
-note = "RTD's bus voice was not found"
-confidence = "assumed"
-source = "game"
+style = "Synthesized"
+note = "RTD checked \"stop text-to-speech generation\" in April 2013.  A rider called the voice clear and a little slow.  The female voice is assumed."
+confidence = "confirmed"
+source = "meeting_1157"
 
 [[voices]]
 service = "light-rail"
@@ -63,29 +69,17 @@ source = "game"
 # trigger_confidence applies to both.
 
 [[announcements]]
-id = "bus-next-stop"
+id = "bus-stop"
 service = "bus"
 trigger = "approaching-stop"
 where = "interior"
-text = "Next stop, {stop}."
+text = "{stop}."
 sign = "{street}+{cross_street}"
+note = "RTD shortened the announcements in August 2013, because they ran past short blocks.  In July 2022, RTD was still evaluating announcements of transfers (meeting 3348).  The distance before the stop is assumed, and so is reading the street types, e.g., \"Avenue\"."
 trigger_confidence = "confirmed"
 trigger_source = "accessibility"
-confidence = "assumed"
-source = "game"
-
-[[announcements]]
-id = "bus-next-stop-transfer"
-service = "bus"
-trigger = "approaching-stop-with-transfer"
-where = "interior"
-text = "Next stop, {stop}.  Transfer to {routes}."
-sign = "{street}+{cross_street}"
-note = "RTD says the system announces popular transfers.  Transfer wording was still in development in January 2016."
-trigger_confidence = "confirmed"
-trigger_source = "accessibility"
-confidence = "assumed"
-source = "game"
+confidence = "confirmed"
+source = "owner"
 
 [[announcements]]
 id = "bus-door-open"
@@ -93,10 +87,11 @@ service = "bus"
 trigger = "door-opened"
 where = "exterior"
 text = "Route {route}, {destination}."
+note = "The order is confirmed, but not the word \"Route\""
 trigger_confidence = "confirmed"
-trigger_source = "accessibility"
-confidence = "assumed"
-source = "game"
+trigger_source = "meeting_1225"
+confidence = "inferred"
+source = "nfb_rider"
 
 [[announcements]]
 id = "bus-strollers"
@@ -104,9 +99,9 @@ service = "bus"
 trigger = "door-opened"
 where = "exterior"
 text = "Strollers must be collapsed prior to boarding."
-note = "RTD added the announcement in March 2014.  Auditors riding in June 2015 did not hear the message, so current use is unknown."
+note = "Follows bus-door-open.  RTD added the line in March 2014 (meeting 2350), and a rider mentioned the announcement in June 2026 (meeting 3955)."
 trigger_confidence = "confirmed"
-trigger_source = "meeting_2350"
+trigger_source = "owner"
 confidence = "confirmed"
 source = "meeting_2350"
 
@@ -116,7 +111,7 @@ service = "bus"
 trigger = "approaching-stop"
 where = "interior"
 text = "Please use the rear exit unless you need the ramp."
-note = "Follows the stop name, as quoted by a customer in 2022, even on buses without a rear door"
+note = "Silent in the game.  RTD added the line during the pandemic, after the stop name, and a customer objected in 2022.  No later mention was found."
 trigger_confidence = "inferred"
 trigger_source = "meeting_3348"
 confidence = "inferred"
@@ -130,22 +125,11 @@ where = "interior"
 text = "Stop requested."
 chime = "single-ding"
 sign = "Stop Requested"
-note = "RTD confirms the lighted sign, but not a spoken phrase or the chime"
+note = "RTD's October 2013 report lists \"stop requested audio announcements\" too (meeting 1225).  The chime is assumed."
 trigger_confidence = "confirmed"
-trigger_source = "bus_howto"
-confidence = "assumed"
-source = "game"
-
-[[announcements]]
-id = "bus-end-of-line"
-service = "bus"
-trigger = "approaching-last-stop"
-where = "interior"
-text = "{stop}.  End of the line.  All customers must exit the bus."
-trigger_confidence = "assumed"
-trigger_source = "game"
-confidence = "assumed"
-source = "game"
+trigger_source = "meeting_1225"
+confidence = "confirmed"
+source = "nfb_rider"
 
 [[announcements]]
 id = "mall-doors-closing"
@@ -160,40 +144,95 @@ confidence = "confirmed"
 source = "trailblazer"
 cite = "A59"
 
+# These play in order as one announcement, 12 to 17 seconds before the train
+# stops.  `stations` lists where the videos have a message.  At the 16th &
+# Stout, Evans, and Englewood Stations, the videos have none, and the game
+# plays none elsewhere.
 [[announcements]]
-id = "mall-next-stop"
-service = "bus"
-gtfs_route_ids = ["FREE"]
-trigger = "approaching-stop"
-where = "interior"
-text = "Next stop, {stop}."
-sign = "{street}+{cross_street}"
-trigger_confidence = "confirmed"
-trigger_source = "trailblazer"
-confidence = "assumed"
-source = "game"
-
-[[announcements]]
-id = "lrt-next-station"
+id = "lrt-station"
 service = "light-rail"
 trigger = "approaching-station"
 where = "interior"
-text = "The next station is {station}."
+text = "This is the {station}."
+chime = "two-tone"
+note = "The chime plays C5 and then F5, 0.35 s apart"
 trigger_confidence = "confirmed"
-trigger_source = "lrt_criteria"
-confidence = "assumed"
-source = "game"
+trigger_source = "dline_video"
+confidence = "confirmed"
+source = "dline_video"
 
 [[announcements]]
-id = "lrt-at-station"
+id = "lrt-fare"
 service = "light-rail"
-trigger = "doors-opened"
+trigger = "approaching-station"
 where = "interior"
-text = "{station}.  This is {line} to {destination}."
+text = "You must have a valid ticket, transfer, or pass.  Please remember to tap on your smart card, or validate your ticket."
+stations = ["Alameda Station", "Theatre District / Convention Center Station", "Theatre District/Convention Ctr Station"]
 trigger_confidence = "confirmed"
-trigger_source = "lrt_criteria"
-confidence = "assumed"
-source = "game"
+trigger_source = "dline_video"
+confidence = "confirmed"
+source = "dline_video"
+
+[[announcements]]
+id = "lrt-make-room"
+service = "light-rail"
+trigger = "approaching-station"
+where = "interior"
+text = "Please do not block the doors, and kindly move to the center of the train to make room for boarding passengers."
+stations = ["Colfax at Auraria Station"]
+trigger_confidence = "confirmed"
+trigger_source = "dline_video"
+confidence = "confirmed"
+source = "dline_video"
+
+[[announcements]]
+id = "lrt-transfer"
+service = "light-rail"
+trigger = "approaching-station"
+where = "interior"
+text = "Transfers can be made to other lines at this station."
+stations = ["I-25 & Broadway Station", "10th & Osage Station"]
+trigger_confidence = "confirmed"
+trigger_source = "dline_video"
+confidence = "confirmed"
+source = "dline_video"
+
+[[announcements]]
+id = "lrt-belongings"
+service = "light-rail"
+trigger = "approaching-station"
+where = "interior"
+text = "Please be sure you have all your personal belongings."
+stations = ["I-25 & Broadway Station"]
+note = "A few words may follow \"belongings\", which the train noise covers"
+trigger_confidence = "confirmed"
+trigger_source = "dline_video"
+confidence = "confirmed"
+source = "dline_video"
+
+[[announcements]]
+id = "lrt-thanks"
+service = "light-rail"
+trigger = "approaching-station"
+where = "interior"
+text = "Thank you for riding RTD Light Rail."
+stations = ["I-25 & Broadway Station", "10th & Osage Station"]
+trigger_confidence = "confirmed"
+trigger_source = "dline_video"
+confidence = "confirmed"
+source = "dline_video"
+
+[[announcements]]
+id = "lrt-next-stop"
+service = "light-rail"
+trigger = "approaching-station"
+where = "interior"
+text = "Next stop, {next}."
+note = "The next name leaves out \"Station\", e.g., \"Next stop, Alameda.\""
+trigger_confidence = "confirmed"
+trigger_source = "dline_video"
+confidence = "confirmed"
+source = "dline_video"
 
 [[announcements]]
 id = "lrt-doors-closing"
@@ -261,6 +300,12 @@ follows_ambient_noise = true
 night_hours_confidence = "assumed"
 confidence = "confirmed"
 source = "meeting_1225"
+
+# Where light rail trains call a station by another name than the feed's.
+[station_names]
+"I-25 & Broadway Station" = "Broadway Station" # dline_video
+"Littleton / Downtown Station" = "Littleton Downtown Station" # nfb_rider's list, October 2, 2013
+"Littleton / Mineral Ave Station" = "Littleton Mineral Ave Station" # assumed
 
 # What the operator says over the PA.  RTD requires announcements of transfer
 # points, major intersections, connecting routes, the end of the line, Park-n-
@@ -424,7 +469,7 @@ service = "bus"
 color = "amber"
 case = "mixed"
 pages = ["{street}+{cross_street}"]
-note = "One line on the front bulkhead"
+note = "One line on the front bulkhead, and on articulated buses, another at the joint.  The sign abbreviates street types, e.g., \"Broadway and Floyd Ave\" for a stop which the feed spelled with \"And\" (floyd_video)."
 confidence = "confirmed"
 source = "photo_cabin"
 
