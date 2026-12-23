@@ -743,7 +743,8 @@ impl Renderer {
         if let Some(rays) = &mut self.rays {
             encoder.mark("ray scene");
             let eye = plan.eye;
-            rays.update(gpu, encoder, scene, &self.geometry, eye, self.index);
+            let detail = 1.7 / self.settings.lod_bias;
+            rays.update(gpu, encoder, scene, &self.geometry, eye, detail);
         }
         encoder.mark("sky");
         self.sky

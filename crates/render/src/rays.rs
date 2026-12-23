@@ -10,7 +10,7 @@ use wgpu::{
 
 use crate::draws::ensure;
 use crate::frame::HDR;
-use crate::geometry::{Geometry, Mesh, MeshLod};
+use crate::geometry::{Geometry, Mesh, MeshLod, Part};
 use crate::gpu::Gpu;
 use crate::material::Bucket;
 use crate::pass::{Res, Slot, bind, fullscreen, layout, module, pipeline_layout};
@@ -24,6 +24,11 @@ use crate::uploader::Vertex;
 const BUILD_BUDGET: u32 = 600_000;
 /// Meshes with more triangles than this trace their next level.
 const FINE: u32 = 60_000;
+/// Triangles held at once: about 2 GB, at the 160 bytes that a structure
+/// takes for each on the hungriest cards.
+const HELD: u32 = 12_000_000;
+/// How far past its range a level stays, as a factor of the distance.
+const LINGER: f32 = 1.3;
 /// Meters within which rays find geometry.
 const RANGE: f32 = 900.0;
 
@@ -31,6 +36,7 @@ struct Built {
     blas: wgpu::Blas,
     /// Identifies the level's place in the pools.
     first_index: u32,
+    triangles: u32,
     /// Row of the first part in this frame's table.
     row: u32,
     /// Frame that last listed the mesh.
@@ -48,16 +54,31 @@ pub(crate) struct Rays {
     pub shadow: wgpu::RenderPipeline,
     pub gather: wgpu::RenderPipeline,
     pub glass: wgpu::RenderPipeline,
+    updates: u32,
 }
 
 fn casts(bucket: Bucket) -> bool {
     matches!(bucket, Bucket::Opaque | Bucket::Cutout)
 }
 
-fn level(mesh: &Mesh) -> Option<&MeshLod> {
-    let size = |l: &MeshLod| l.parts.iter().map(|p| p.index_count / 3).sum::<u32>();
-    let fine = mesh.lods.iter().find(|l| size(l) <= FINE);
-    fine.or(mesh.lods.last())
+fn casters(l: &MeshLod) -> impl Iterator<Item = &Part> {
+    l.parts.iter().filter(|p| casts(p.bucket))
+}
+
+fn triangles(l: &MeshLod) -> u32 {
+    casters(l).map(|p| p.index_count / 3).sum()
+}
+
+fn first_index(l: &MeshLod) -> Option<u32> {
+    casters(l).next().map(|p| p.first_index)
+}
+
+/// The level that a mesh draws at `size`, or the next one that is small enough.
+fn level(mesh: &Mesh, size: f32) -> usize {
+    let count = |l: &MeshLod| l.parts.iter().map(|p| p.index_count / 3).sum::<u32>();
+    let fits = |l: &MeshLod| l.gpu.screen_size <= size && count(l) <= FINE;
+    let last = mesh.lods.len().saturating_sub(1);
+    mesh.lods.iter().position(fits).unwrap_or(last)
 }
 
 fn new_tlas(gpu: &Gpu, capacity: u32) -> wgpu::Tlas {
@@ -103,6 +124,7 @@ impl Rays {
             built: HashMap::new(),
             tlas: new_tlas(gpu, capacity),
             capacity,
+            updates: 0,
             instances: gpu.buffer("ray instances", 65536, BufferUsages::STORAGE),
             parts: gpu.buffer("ray parts", 65536, BufferUsages::STORAGE),
             reflect: make("fs_reflect", HDR),
@@ -120,6 +142,7 @@ impl Rays {
     }
 
     /// Builds what is new near the camera, and the top level of the frame.
+    /// `detail` is the size on screen of a mesh as far away as its radius.
     pub fn update(
         &mut self,
         gpu: &Gpu,
@@ -127,8 +150,10 @@ impl Rays {
         scene: &Scene,
         geometry: &Geometry,
         eye: DVec3,
-        index: u32,
+        detail: f32,
     ) {
+        self.updates = self.updates.wrapping_add(1);
+        let index = self.updates;
         let mut near = Vec::new();
         for (i, slot) in scene.slots.iter().enumerate() {
             // Posed bodies would need a structure each per frame.
@@ -146,7 +171,8 @@ impl Rays {
             if distance > RANGE || radius < distance * 0.008 {
                 continue;
             }
-            near.push((distance, i, slot, mesh));
+            let size = detail * radius / middle.length().max(radius);
+            near.push((distance, size, i, slot, mesh));
         }
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
 
@@ -156,15 +182,39 @@ impl Rays {
         let mut rows: Vec<[u32; 2]> = Vec::new();
         let mut placed = Vec::new();
         let mut fresh = Vec::new();
-        let mut triangles = 0;
-        for (_, i, slot, mesh) in near {
+        let mut built = 0;
+        let mut held = 0;
+        for (_, size, i, slot, mesh) in near {
             let id = slot.inst.mesh.0;
-            let Some(l) = level(mesh) else { continue };
-            let mut list = l.parts.iter().filter(|p| casts(p.bucket)).peekable();
-            let Some(first) = list.peek().map(|p| p.first_index) else {
+            let kept = self.built.get(&id).and_then(|b| {
+                let at = |l| first_index(l) == Some(b.first_index);
+                Some((b.seen == index, mesh.lods.iter().position(at)?))
+            });
+            let mut chosen = level(mesh, size);
+            if let Some((listed, k)) = kept {
+                let near_enough = level(mesh, size * LINGER)..=level(mesh, size / LINGER);
+                let more = triangles(&mesh.lods[chosen]);
+                let full = built > 0 && built + more > BUILD_BUDGET;
+                // The nearest copy of a mesh picks for all.
+                if listed || near_enough.contains(&k) || full {
+                    chosen = k;
+                }
+            }
+            let Some(l) = mesh.lods.get(chosen) else {
                 continue;
             };
-            let end = list.clone().map(|p| p.first_index + p.index_count).max();
+            let Some(first) = first_index(l) else {
+                continue;
+            };
+            let list = casters(l);
+            let count = triangles(l);
+            if !matches!(kept, Some((true, _))) {
+                if held + count > HELD {
+                    continue;
+                }
+                held += count;
+            }
+            let end = casters(l).map(|p| p.first_index + p.index_count).max();
             let last = l.parts[0].base_vertex + l.vertex_count();
             if end.map(u64::from) > Some(reach / 4)
                 || u64::from(last) > reach / size_of::<Vertex>() as u64
@@ -172,11 +222,10 @@ impl Rays {
                 continue;
             }
             if self.built.get(&id).is_none_or(|b| b.first_index != first) {
-                let count: u32 = list.clone().map(|p| p.index_count / 3).sum();
-                if triangles > 0 && triangles + count > BUILD_BUDGET {
+                if built > 0 && built + count > BUILD_BUDGET {
                     continue;
                 }
-                triangles += count;
+                built += count;
                 let sizes = sizes(l);
                 let blas = gpu.device.create_blas(
                     &wgpu::CreateBlasDescriptor {
@@ -188,12 +237,13 @@ impl Rays {
                         descriptors: sizes.clone(),
                     },
                 );
-                fresh.push((id, sizes));
+                fresh.push((id, chosen, sizes));
                 self.built.insert(
                     id,
                     Built {
                         blas,
                         first_index: first,
+                        triangles: count,
                         row: 0,
                         seen: index.wrapping_sub(1),
                     },
@@ -211,8 +261,10 @@ impl Rays {
             rows.push([i as u32, b.row]);
             placed.push(wgpu::TlasInstance::new(&b.blas, transform, 0, 0xff));
         }
+        let whole = self.built.values().map(|b| b.triangles).sum::<u32>();
+        let idle = if whole > HELD { 1 } else { 900 };
         self.built
-            .retain(|id, b| index.wrapping_sub(b.seen) < 900 && geometry.meshes.contains_key(id));
+            .retain(|id, b| index.wrapping_sub(b.seen) < idle && geometry.meshes.contains_key(id));
 
         let count = placed.len() as u32;
         if count > self.capacity {
@@ -232,10 +284,9 @@ impl Rays {
         }
         let entries: Vec<_> = fresh
             .iter()
-            .map(|(id, sizes)| {
-                let l = level(&geometry.meshes[id]).expect("listed above");
-                let casters = l.parts.iter().filter(|p| casts(p.bucket));
-                let triangles = casters
+            .map(|(id, chosen, sizes)| {
+                let l = &geometry.meshes[id].lods[*chosen];
+                let triangles = casters(l)
                     .zip(sizes)
                     .map(|(p, size)| wgpu::BlasTriangleGeometry {
                         size,
@@ -274,8 +325,7 @@ impl Rays {
 }
 
 fn sizes(l: &MeshLod) -> Vec<wgpu::BlasTriangleGeometrySizeDescriptor> {
-    let casters = l.parts.iter().filter(|p| casts(p.bucket));
-    casters
+    casters(l)
         .map(|p| wgpu::BlasTriangleGeometrySizeDescriptor {
             vertex_format: wgpu::VertexFormat::Float32x3,
             vertex_count: l.vertex_count(),
