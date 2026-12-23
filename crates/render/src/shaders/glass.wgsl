@@ -1,0 +1,116 @@
+// Blended glass, drawn over the lit scene.
+
+@vertex
+fn vs(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_index) draw: u32) -> Varyings {
+    return transform(v, index, draw);
+}
+
+struct Drops { normal: vec2f, cover: f32 }
+
+// Beads that sit on the glass.  `p` in meters, `amount` 0..1.
+fn beads(p: vec2f, cell_size: f32, amount: f32, seed: f32) -> Drops {
+    let q = p / cell_size;
+    let cell = floor(q);
+    let h = hash33(vec3f(cell, seed));
+    if h.z > amount { return Drops(vec2f(0.0), 0.0); }
+    let grow = saturate((amount - h.z) * 5.0);
+    let r = mix(0.16, 0.42, h.x * h.y) * grow;
+    let d = fract(q) - 0.5 - (h.xy - 0.5) * (0.9 - 2.0 * r);
+    let l = length(d * vec2f(1.0, 0.86)) / max(r, 1e-3);
+    return Drops(d / max(r, 1e-3) * step(l, 1.0), smoothstep(1.0, 0.8, l));
+}
+
+fn rain_on_glass(uv: vec2f, mode: u32) -> Drops {
+    var p = uv;
+    var amount = saturate(frame.rain * 1.3 + frame.wetness * 0.2);
+    if mode == 2u {
+        p = uv * frame.windshield;
+        amount = textureSampleLevel(windshield_map, clamp_sampler, vec2f(uv.x, 1.0 - uv.y), 0.0).r;
+    }
+    var out = beads(p, 0.0065, amount * 0.8, 1.0);
+    let big = beads(p + 3.3, 0.016, amount * 0.5, 2.0);
+    if big.cover > out.cover { out = big; }
+    // Rivulets that run down and wander.
+    let col = floor(p.x / 0.035);
+    let h = hash21(vec2f(col, 7.0));
+    if h < amount * 0.45 {
+        let speed = 0.05 + 0.12 * hash21(vec2f(col, 3.0));
+        let y = p.y + frame.time * speed + h * 40.0;
+        let wander = sin(y * 21.0 + h * 50.0) * 0.004;
+        let x = (fract(p.x / 0.035) - 0.5) * 0.035 + wander;
+        let head = fract(y / 0.45) * 0.45;
+        let width = 0.0028 * smoothstep(0.0, 0.02, head) * smoothstep(0.3, 0.0, head);
+        let k = smoothstep(width, width * 0.5, abs(x)) * step(0.0002, width);
+        if k > out.cover { out = Drops(vec2f(x / max(width, 1e-4), 0.3), k); }
+    }
+    return out;
+}
+
+@fragment
+fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    let m = materials[v.ids.x];
+    let inst = instances[v.ids.y];
+    var n = normalize(v.normal);
+    let to_eye = normalize(-v.position);
+    // Seen from inside, glass reflects the dark cabin instead of the sky.
+    let cabin = select(1.0, 0.12, dot(n, to_eye) < 0.0);
+    if dot(n, to_eye) < 0.0 { n = -n; }
+    let screen = v.clip.xy / view.size;
+    let t = normalize(v.tangent.xyz);
+    let b = cross(normalize(v.normal), t) * v.tangent.w;
+    // Behind a lens the glass is tinted by what it absorbs.
+    var tint = m.color * instance_tint(inst, m.flags);
+    let nv = saturate(dot(n, to_eye));
+    var s: Point;
+    s.position = v.position;
+    s.main = v.position + view.to_main;
+    s.to_eye = to_eye;
+    s.normal = n;
+    s.albedo = vec3f(0.0);
+    s.f0 = vec3f(0.04);
+    s.roughness = max(m.roughness, 0.02);
+    s.metallic = 0.0;
+    s.param = 0.0;
+    s.retro = 0.0;
+    s.model = MODEL_STANDARD;
+    s.open = 1.0;
+    let noise = dither(v.clip.xy);
+
+    var behind = vec3f(0.0);
+    var replace = 0.0;
+    let rain = u32(m.params.y);
+    if rain > 0u && (frame.rain > 0.0 || rain == 2u) {
+        let d = rain_on_glass(v.uv, rain);
+        if d.cover > 0.0 {
+            let bulge = normalize(n + (t * d.normal.x + b * d.normal.y) * 0.55);
+            // A bead is a tiny wide-angle lens that turns the view over.
+            let offset = (view.rotation * vec4f(bulge - n, 0.0)).xy;
+            let uv = clamp(screen + offset * vec2f(0.16, -0.22), vec2f(0.0), vec2f(1.0));
+            let lens = textureSampleLevel(behind_map, clamp_sampler, uv, 0.0).rgb;
+            behind = lens * mix(0.75, 1.0, saturate(1.0 - dot(d.normal, d.normal)));
+            replace = d.cover * 0.92;
+            s.normal = bulge;
+        }
+    }
+
+    let f = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+    let mirror = reflect(-to_eye, s.normal);
+    var reflected = env_specular(mirror, s.roughness) * mix(0.35, 1.0, smoothstep(-0.02, 0.25, mirror.z)) * v.sky * f * cabin;
+    let key = key_light();
+    let seen = sun_visibility(s.main, n, noise);
+    if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }
+    reflected += all_lights(s, noise).specular;
+
+    // Film of dust that catches the light.
+    let dust = (0.004 + 0.03 * saturate(m.grime + inst.dirt)) * tile_noise(vec3f(v.uv * 0.6, 0.2)).g;
+    let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky) * dust;
+
+    let absorb = saturate(m.params.x + f * 0.8);
+    let glow = m.emissive * inst.emissive;
+    // Tinted absorption lets the tint's color through.
+    let haze = tint * average_sky() * m.params.x * 0.12 * v.sky * cabin;
+    var c = (reflected + film + glow + haze) * state.exposure;
+    let alpha = 1.0 - (1.0 - absorb) * (1.0 - replace);
+    c += behind * replace * (1.0 - absorb);
+    return vec4f(min(c, vec3f(50000.0)), alpha);
+}

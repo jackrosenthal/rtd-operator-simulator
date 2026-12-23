@@ -1,0 +1,348 @@
+// Light transport shared by the deferred pass, glass, and particles.
+
+struct Light {
+    // Relative to the main camera.
+    position: vec3f,
+    range: f32,
+    // Candela.
+    color: vec3f,
+    radius: f32,
+    direction: vec3f,
+    cos_outer: f32,
+    cos_inner: f32,
+    // Shadow map layer, or -1.
+    shadow: i32,
+    pad: vec2f,
+}
+
+@group(3) @binding(0) var dome_map: texture_2d<f32>;
+@group(3) @binding(1) var aerial_volume: texture_3d<f32>;
+@group(3) @binding(2) var env_map: texture_cube<f32>;
+@group(3) @binding(3) var cloud_shadow: texture_2d<f32>;
+@group(3) @binding(4) var cascade_map: texture_depth_2d_array;
+@group(3) @binding(5) var spot_map: texture_depth_2d_array;
+@group(3) @binding(6) var<storage, read> lights: array<Light>;
+// Two levels of GRID x GRID cells: first index and count.
+@group(3) @binding(7) var<storage, read> light_grid: array<vec2u>;
+@group(3) @binding(8) var<storage, read> light_indices: array<u32>;
+@group(3) @binding(9) var fog_volume: texture_3d<f32>;
+@group(3) @binding(10) var ao_map: texture_2d<f32>;
+@group(3) @binding(11) var reflection_map: texture_2d<f32>;
+@group(3) @binding(12) var gb_albedo: texture_2d<f32>;
+@group(3) @binding(13) var gb_normal: texture_2d<f32>;
+@group(3) @binding(14) var gb_material: texture_2d<f32>;
+@group(3) @binding(15) var gb_depth: texture_depth_2d;
+@group(3) @binding(16) var behind_map: texture_2d<f32>;
+@group(3) @binding(17) var windshield_map: texture_2d<f32>;
+
+const GRID = 48.0;
+const GRID_CELL = 8.0;
+
+// Position relative to the view, from a pixel's UV and depth.
+fn unproject(uv: vec2f, depth: f32) -> vec3f {
+    let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    let p = view.inv_view_proj * ndc;
+    return p.xyz / p.w;
+}
+
+fn dome(d: vec3f, lod: f32) -> vec4f {
+    let half_row = 0.5 / f32(textureDimensions(dome_map).y);
+    var uv = dome_uv(d);
+    uv.y = clamp(uv.y, half_row, 1.0 - half_row);
+    return textureSampleLevel(dome_map, repeat_sampler, uv, lod);
+}
+
+fn sh_irradiance(n: vec3f) -> vec3f {
+    let c = state.sh[0].rgb * 0.282095
+        + 0.488603 * (state.sh[1].rgb * n.y + state.sh[2].rgb * n.z + state.sh[3].rgb * n.x)
+        + 1.092548 * (state.sh[4].rgb * n.x * n.y + state.sh[5].rgb * n.y * n.z + state.sh[7].rgb * n.x * n.z)
+        + 0.315392 * state.sh[6].rgb * (3.0 * n.z * n.z - 1.0)
+        + 0.546274 * state.sh[8].rgb * (n.x * n.x - n.y * n.y);
+    return max(c, vec3f(0.0));
+}
+
+fn key_light() -> vec3f {
+    return select(state.sun.rgb, state.moon.rgb, frame.key_is_moon > 0.5);
+}
+
+fn cloud_light_at(p: vec3f) -> f32 {
+    let uv = p.xy / 24000.0 + 0.5;
+    return textureSampleLevel(cloud_shadow, clamp_sampler, uv, 0.0).r;
+}
+
+// Share of the sun that reaches a main-camera-relative position.
+fn sun_visibility(p: vec3f, n: vec3f, noise: f32) -> f32 {
+    let clouds = cloud_light_at(p);
+    if clouds < 0.002 { return 0.0; }
+    let slope = 1.0 - saturate(dot(n, frame.key_dir));
+    for (var c = 0u; c < frame.cascade_count; c++) {
+        let texel = frame.cascade_texel[c];
+        let q = p + n * texel * (1.2 + 2.0 * slope) + frame.key_dir * texel * 0.6;
+        let s = (frame.cascades[c] * vec4f(q, 1.0)).xyz;
+        let edge = max(abs(s.x - 0.5), abs(s.y - 0.5)) * 2.0;
+        let limit = 0.97 - 0.06 * noise;
+        if edge > limit || s.z < 0.0 || s.z > 1.0 { continue; }
+        var lit = filter_cascade(c, s, noise);
+        if c + 1u == frame.cascade_count { lit = mix(lit, 1.0, smoothstep(0.75, 0.95, edge)); }
+        return lit * clouds;
+    }
+    return clouds;
+}
+
+fn vogel(i: u32, count: u32, phase: f32) -> vec2f {
+    let r = sqrt((f32(i) + 0.5) / f32(count));
+    let a = f32(i) * 2.39996323 + phase * TAU;
+    return vec2f(cos(a), sin(a)) * r;
+}
+
+fn filter_cascade(c: u32, s: vec3f, noise: f32) -> f32 {
+    let texels = 1.0 / f32(textureDimensions(cascade_map).x);
+    let texel = frame.cascade_texel[c];
+    // Penumbra from the sun's angular size and the blocker's distance.
+    var radius = 1.4;
+    if c < 2u {
+        let search = clamp(0.12 / texel, 2.0, 12.0) * texels;
+        var sum = 0.0;
+        var hits = 0.0;
+        for (var i = 0u; i < 6u; i++) {
+            let o = vogel(i, 6u, noise) * search;
+            let d = textureSampleLevel(cascade_map, point_sampler, s.xy + o, c, 0);
+            if d > s.z { sum += d - s.z; hits += 1.0; }
+        }
+        if hits == 0.0 { return 1.0; }
+        let gap = sum / hits * frame.cascade_depth[c];
+        radius = clamp(gap * 0.0093 / texel, 1.0, 14.0);
+    }
+    var lit = 0.0;
+    let count = select(6u, 10u, c < 2u);
+    for (var i = 0u; i < count; i++) {
+        let o = vogel(i, count, noise) * radius * texels;
+        lit += textureSampleCompareLevel(cascade_map, shadow_sampler, s.xy + o, c, s.z);
+    }
+    return lit / f32(count);
+}
+
+fn spot_visibility(layer: i32, p: vec3f, n: vec3f, noise: f32) -> f32 {
+    if layer < 0 { return 1.0; }
+    let q = frame.spots[layer] * vec4f(p + n * 0.03, 1.0);
+    if q.w <= 0.0 { return 1.0; }
+    let s = q.xyz / q.w;
+    let uv = vec2f(s.x * 0.5 + 0.5, 0.5 - s.y * 0.5);
+    let texels = 1.0 / f32(textureDimensions(spot_map).x);
+    var lit = 0.0;
+    for (var i = 0u; i < 6u; i++) {
+        let o = vogel(i, 6u, noise) * 2.2 * texels;
+        lit += textureSampleCompareLevel(spot_map, shadow_sampler, uv + o, layer, s.z * 1.004);
+    }
+    return lit / 6.0;
+}
+
+struct Incoming { direction: vec3f, light: vec3f, spread: f32 }
+
+// Illuminance on a surface facing the light.
+fn incoming(l: Light, p: vec3f) -> Incoming {
+    let d = l.position - p;
+    let r2 = dot(d, d);
+    let dir = d / sqrt(max(r2, 1e-6));
+    let x = r2 / (l.range * l.range);
+    let window = saturate(1.0 - x * x);
+    let cone = smoothstep(l.cos_outer, l.cos_inner, dot(-dir, l.direction));
+    let e = l.color * window * window / max(r2, 0.01) * cone;
+    return Incoming(dir, e, l.radius / sqrt(max(r2, 0.01)));
+}
+
+// Range of `light_indices` for a main-camera-relative position.
+fn light_cell(p: vec3f) -> vec2u {
+    let near = floor(p.xy / GRID_CELL + GRID * 0.5);
+    if all(near >= vec2f(0.0)) && all(near < vec2f(GRID)) {
+        return light_grid[u32(near.y * GRID + near.x)];
+    }
+    let far = floor(p.xy / (GRID_CELL * 4.0) + GRID * 0.5);
+    if all(far >= vec2f(0.0)) && all(far < vec2f(GRID)) {
+        return light_grid[u32(GRID * GRID + far.y * GRID + far.x)];
+    }
+    return vec2u(0u);
+}
+
+struct Lit {
+    diffuse: vec3f,
+    specular: vec3f,
+}
+
+fn ggx(nh: f32, nv: f32, nl: f32, a: f32) -> f32 {
+    let a2 = a * a;
+    let d = (nh * a2 - nh) * nh + 1.0;
+    let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 1e-5);
+    return a2 / (PI * d * d) * vis;
+}
+
+fn schlick(f0: vec3f, c: f32) -> vec3f {
+    let f = pow(1.0 - c, 5.0);
+    return f0 + (saturate(50.0 * f0.g) - f0) * f;
+}
+
+// Split-sum environment BRDF, by Karis.
+fn env_brdf(f0: vec3f, rough: f32, nv: f32) -> vec3f {
+    let r = rough * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04);
+    let a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+    let ab = vec2f(-1.04, 1.04) * a + r.zw;
+    return f0 * ab.x + saturate(50.0 * f0.g) * ab.y;
+}
+
+struct Point {
+    // Relative to the view, and to the main camera.
+    position: vec3f,
+    main: vec3f,
+    to_eye: vec3f,
+    normal: vec3f,
+    albedo: vec3f,
+    f0: vec3f,
+    roughness: f32,
+    metallic: f32,
+    param: f32,
+    retro: f32,
+    model: u32,
+    // Share of the sky, and so of street lamps, that covers let through.
+    open: f32,
+}
+
+fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
+    var out = Lit(vec3f(0.0), vec3f(0.0));
+    let nl = dot(s.normal, l);
+    let nv = max(dot(s.normal, s.to_eye), 1e-3);
+    if s.model == MODEL_FOLIAGE {
+        let back = saturate(-nl) * 0.75 + 0.25 * saturate(dot(-l, s.to_eye));
+        out.diffuse += s.albedo / PI * e * back * s.param * vec3f(1.05, 1.15, 0.55);
+    }
+    if s.model == MODEL_SKIN {
+        // Light bleeds past the terminator, reddest the farthest.
+        let wrap = vec3f(0.32, 0.12, 0.07);
+        let w = saturate((nl + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
+        out.diffuse += s.albedo / PI * e * (w - max(nl, 0.0)) * vec3f(1.0, 0.55, 0.45);
+    }
+    if s.model == MODEL_HAIR {
+        let frame2 = basis(s.normal);
+        let ang = s.param * PI;
+        let strand = frame2[0] * cos(ang) + frame2[1] * sin(ang);
+        let h = normalize(l + s.to_eye);
+        let lit = saturate(nl * 0.7 + 0.3);
+        let t1 = normalize(strand + s.normal * 0.06);
+        let t2 = normalize(strand - s.normal * 0.12);
+        let s1 = pow(max(1.0 - pow(dot(t1, h), 2.0), 0.0), 90.0);
+        let s2 = pow(max(1.0 - pow(dot(t2, h), 2.0), 0.0), 22.0);
+        out.diffuse += s.albedo / PI * e * lit;
+        out.specular += e * lit * (s1 * 0.05 + s2 * 0.18 * s.albedo);
+        return out;
+    }
+    if s.retro > 0.0 {
+        let back = saturate(dot(l, s.to_eye));
+        out.diffuse += s.albedo * e * s.retro * pow(back, 900.0) * 14.0 * saturate(nl * 4.0);
+    }
+    if nl <= 0.0 { return out; }
+    let h = normalize(l + s.to_eye);
+    let nh = saturate(dot(s.normal, h));
+    let vh = saturate(dot(s.to_eye, h));
+    // Widen the lobe by the emitter's size, and keep the energy.
+    let a0 = max(s.roughness * s.roughness, 0.002);
+    let a = saturate(a0 + spread * 0.4);
+    let energy = a0 * a0 / (a * a);
+    let f = schlick(s.f0, vh);
+    var base = 1.0;
+    if s.model == MODEL_CAR_PAINT {
+        let fc = (0.04 + 0.96 * pow(1.0 - vh, 5.0)) * s.param;
+        let ac = saturate(0.003 + spread * 0.4);
+        out.specular += e * nl * fc * min(ggx(nh, nv, nl, ac) * 0.003 * 0.003 / (ac * ac), 4000.0);
+        base = 1.0 - fc;
+    }
+    out.diffuse += s.albedo * (1.0 - s.metallic) * (1.0 - f) / PI * e * nl * base;
+    out.specular += e * nl * f * ggx(nh, nv, nl, a) * energy * base;
+    if s.model == MODEL_CLOTH {
+        let fuzz = pow(1.0 - vh, 3.0) * s.param;
+        out.diffuse += mix(s.albedo, vec3f(luminance(s.albedo)), 0.4) * e * nl * fuzz * 0.5;
+    }
+    return out;
+}
+
+// Light that the street under a lamp throws back up at walls and trees.
+fn bounce(l: Light, p: vec3f, n: vec3f) -> vec3f {
+    if l.range < 25.0 || l.direction.z > -0.7 { return vec3f(0.0); }
+    let d = l.position + l.direction * l.range * 0.2 - p;
+    let r2 = dot(d, d);
+    let dir = d / sqrt(max(r2, 1e-4));
+    let x = r2 / (l.range * l.range);
+    let window = saturate(1.0 - x * x);
+    return l.color * 0.13 * saturate(-dir.z) * (0.3 + 0.7 * saturate(dot(n, dir))) * window * window / (r2 + 12.0);
+}
+
+fn all_lights(s: Point, noise: f32) -> Lit {
+    var out = Lit(vec3f(0.0), vec3f(0.0));
+    let cell = light_cell(s.main);
+    for (var i = cell.x; i < cell.x + cell.y; i++) {
+        let l = lights[light_indices[i]];
+        out.diffuse += s.albedo * (1.0 - s.metallic) / PI * bounce(l, s.main, s.normal);
+        let e = incoming(l, s.main);
+        if max(e.light.r, max(e.light.g, e.light.b)) < 1e-4 { continue; }
+        var seen = spot_visibility(l.shadow, s.main, s.normal, noise);
+        if l.shadow < 0 && l.range > 25.0 && l.direction.z < -0.7 { seen *= s.open; }
+        if seen <= 0.0 { continue; }
+        let r = direct(s, e.direction, e.light * seen, e.spread);
+        out.diffuse += r.diffuse;
+        out.specular += r.specular;
+    }
+    return out;
+}
+
+fn env_specular(d: vec3f, rough: f32) -> vec3f {
+    let top = f32(textureNumLevels(env_map) - 1u);
+    return textureSampleLevel(env_map, clamp_sampler, d, rough * top).rgb;
+}
+
+fn average_sky() -> vec3f { return max(state.sh[0].rgb * 0.282095, vec3f(0.0)); }
+
+// Air between the eye and a point: clear-sky scattering, then weather.
+fn through_air(color: vec3f, p: vec3f) -> vec3f {
+    let d = length(p);
+    let dir = p / max(d, 1e-4);
+    let size = vec3f(textureDimensions(aerial_volume));
+    let uvw = aerial_uvw(dir, d);
+    let edge = (uvw * (size - 1.0) + 0.5) / size;
+    var air = textureSampleLevel(aerial_volume, clamp_sampler, edge, 0.0);
+    // Between the camera and the first slices, fade to clear.
+    let fade = saturate(d / 80.0);
+    air = mix(vec4f(0.0, 0.0, 0.0, 1.0), air, fade);
+    let shade = mix(1.0, 0.22, smoothstep(0.4, 1.0, frame.clouds));
+    var c = color * air.a + air.rgb * shade;
+    if frame.visibility < 60000.0 {
+        let beta = 3.0 / frame.visibility;
+        let z0 = max(frame.offset.z, 0.0);
+        // Fog thins with height.
+        let scale = 350.0;
+        let rise = dir.z * d / scale;
+        let path = d * select((1.0 - exp(-rise)) / rise, 1.0, abs(rise) < 1e-3);
+        let t = exp(-beta * max(path, 0.0));
+        c = c * t + weather_haze(dir) * (1.0 - t);
+    }
+    return c;
+}
+
+fn weather_haze(dir: vec3f) -> vec3f {
+    let c = dot(dir, frame.key_dir);
+    let open = textureSampleLevel(cloud_shadow, clamp_sampler, vec2f(0.5), 0.0).r;
+    let forward = key_light() * open * (hg(c, 0.6) * 0.35 + 0.015);
+    // Match the sky at the horizon, so fog meets the clouds without a line.
+    let horizon = dome(normalize(vec3f(dir.xy, 0.02)), 2.0).rgb;
+    return horizon * 0.75 + average_sky() * 0.25 + forward * 0.3;
+}
+
+// Light scattered by nearby fog, and the share of light passing through.
+fn near_fog(uv: vec2f, depth_meters: f32) -> vec4f {
+    if (frame.features & FEATURE_VOLUMETRICS) == 0u || view.kind != 0u {
+        return vec4f(0.0, 0.0, 0.0, 1.0);
+    }
+    let w = sqrt(saturate(depth_meters / frame.volume_far));
+    return textureSampleLevel(fog_volume, clamp_sampler, vec3f(uv, w), 0.0);
+}
+
+fn view_depth(p: vec3f) -> f32 {
+    return -(view.rotation * vec4f(p, 0.0)).z;
+}

@@ -73,6 +73,7 @@ const MAT_OBJECT = 2u;
 const MAT_WEATHERED = 4u;
 const MAT_ALPHA_TEST = 8u;
 const MAT_DOUBLE_SIDED = 16u;
+const MAT_VARIED = 32u;
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
 @group(2) @binding(1) var<storage, read> lods: array<Lod>;
@@ -83,6 +84,19 @@ const MAT_DOUBLE_SIDED = 16u;
 @group(2) @binding(6) var<storage, read> poses: array<vec2u>;
 @group(2) @binding(7) var<storage, read> bones: array<Bone>;
 @group(2) @binding(8) var<storage, read> figures: array<Figure>;
+@group(2) @binding(9) var srgb_256: texture_2d_array<f32>;
+@group(2) @binding(10) var srgb_512: texture_2d_array<f32>;
+@group(2) @binding(11) var srgb_1024: texture_2d_array<f32>;
+@group(2) @binding(12) var srgb_2048: texture_2d_array<f32>;
+@group(2) @binding(13) var linear_256: texture_2d_array<f32>;
+@group(2) @binding(14) var linear_512: texture_2d_array<f32>;
+@group(2) @binding(15) var linear_1024: texture_2d_array<f32>;
+@group(2) @binding(16) var linear_2048: texture_2d_array<f32>;
+@group(2) @binding(17) var surface_albedo: texture_2d_array<f32>;
+@group(2) @binding(18) var surface_normal: texture_2d_array<f32>;
+// Occlusion, roughness, metallic, height.
+@group(2) @binding(19) var surface_orm: texture_2d_array<f32>;
+@group(2) @binding(20) var view_images: texture_2d_array<f32>;
 
 struct Vertex {
     @location(0) position: vec3f,
@@ -211,4 +225,88 @@ fn instance_tint(inst: Instance, material_flags: u32) -> vec3f {
         return vec3f(1.0);
     }
     return figure_color(inst.figure, slot);
+}
+
+struct Varyings {
+    @builtin(position) clip: vec4f,
+    // Relative to the view.
+    @location(0) position: vec3f,
+    // Equals the world position modulo 256 m.
+    @location(1) wrapped: vec3f,
+    @location(2) object: vec3f,
+    @location(3) normal: vec3f,
+    @location(4) tangent: vec4f,
+    @location(5) uv: vec2f,
+    @location(6) color: vec4f,
+    @location(7) sky: f32,
+    @location(8) now: vec3f,
+    @location(9) before: vec3f,
+    @location(10) @interpolate(flat) ids: vec2u,
+}
+
+// Sway of trees and shrubs at a time; `reach` grows toward the tips.
+fn sway(p: vec3f, amount: f32, reach: f32, time: f32) -> vec3f {
+    let speed = length(frame.wind) + 0.3;
+    let gust = sin(time * 0.9 + dot(p.xy, vec2f(0.07, 0.05))) * 0.5 + 0.7;
+    let phase = dot(p, vec3f(1.7, 1.3, 2.1));
+    let flutter = vec3f(
+        sin(time * 5.1 + phase),
+        sin(time * 4.3 + phase * 1.3),
+        sin(time * 6.0 + phase * 0.7) * 0.5,
+    );
+    let lean = vec3f(frame.wind / speed, 0.0) * gust;
+    return (lean * 0.6 + flutter * 0.4) * amount * reach * min(speed / 10.0, 2.0);
+}
+
+fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
+    let ids = visible[draw];
+    let inst = instances[ids.x];
+    let s = deform(v, index, lods[ids.y], inst);
+    var id = v.material & 0xffffu;
+    if inst.material != NONE { id = inst.material; }
+
+    var out: Varyings;
+    out.position = to_view_space(inst, s.position);
+    out.wrapped = out.position + view.offset;
+    var before = to_prev_view_space(inst, s.prev_position);
+    let kind = materials[id].kind;
+    if kind == KIND_FOLIAGE {
+        let amount = materials[id].params.y;
+        let phase = out.wrapped + inst.seed * 40.0;
+        out.position += sway(phase, amount, v.color.a, frame.time);
+        before += sway(phase, amount, v.color.a, frame.time - frame.dt);
+    }
+    out.clip = view.view_proj * vec4f(out.position, 1.0);
+    out.object = s.position;
+    out.normal = rotate_normal(inst, s.normal);
+    let sign = select(1.0, -1.0, (v.material >> 24u & 1u) != 0u);
+    out.tangent = vec4f(normalize(rotate_direction(inst, s.tangent)), sign);
+    out.uv = v.uv;
+    out.color = v.color;
+    out.sky = f32(v.material >> 16u & 255u) / 255.0;
+    out.now = (view.clean_view_proj * vec4f(out.position, 1.0)).xyw;
+    out.before = (view.prev_view_proj * vec4f(before, 1.0)).xyw;
+    out.ids = vec2u(id, ids.x);
+    return out;
+}
+
+fn sample_image(id: u32, uv: vec2f, dx: vec2f, dy: vec2f, srgb: bool) -> vec4f {
+    let e = image_table[id];
+    let class_ix = bitcast<u32>(e.z) + select(4u, 0u, srgb);
+    let layer = bitcast<u32>(e.w);
+    // Images smaller than the layer do not repeat.
+    var p = uv;
+    if e.x < 1.0 || e.y < 1.0 { p = clamp(uv, vec2f(0.0), vec2f(1.0)) * e.xy; }
+    let a = dx * e.xy;
+    let b = dy * e.xy;
+    switch class_ix {
+        case 0u: { return textureSampleGrad(srgb_256, surface_sampler, p, layer, a, b); }
+        case 1u: { return textureSampleGrad(srgb_512, surface_sampler, p, layer, a, b); }
+        case 2u: { return textureSampleGrad(srgb_1024, surface_sampler, p, layer, a, b); }
+        case 3u: { return textureSampleGrad(srgb_2048, surface_sampler, p, layer, a, b); }
+        case 4u: { return textureSampleGrad(linear_256, surface_sampler, p, layer, a, b); }
+        case 5u: { return textureSampleGrad(linear_512, surface_sampler, p, layer, a, b); }
+        case 6u: { return textureSampleGrad(linear_1024, surface_sampler, p, layer, a, b); }
+        default: { return textureSampleGrad(linear_2048, surface_sampler, p, layer, a, b); }
+    }
 }

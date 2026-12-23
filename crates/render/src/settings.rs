@@ -32,6 +32,8 @@ pub struct Settings {
     /// Texels per edge of the surface library.
     pub texture_size: u32,
     pub anisotropy: u16,
+    /// Width in pixels of the sky dome with clouds.
+    pub sky_resolution: u32,
     /// Bytes uploaded per frame for meshes.
     pub upload_budget: u64,
 }
@@ -47,13 +49,14 @@ impl Settings {
             reflections: true,
             volumetrics: true,
             taa: true,
-            bloom: 0.04,
+            bloom: 0.05,
             motion_blur: 0.0,
             sharpen: 0.3,
             mirror_resolution: 384,
             lod_bias: 1.0,
             texture_size: 1024,
             anisotropy: 8,
+            sky_resolution: 2048,
             upload_budget: 24 << 20,
         };
         match quality {
@@ -69,6 +72,7 @@ impl Settings {
                 lod_bias: 2.0,
                 texture_size: 512,
                 anisotropy: 2,
+                sky_resolution: 1024,
                 ..high
             },
             Quality::Medium => Self {
@@ -87,7 +91,6 @@ impl Settings {
                 shadow_distance: 600.0,
                 mirror_resolution: 512,
                 lod_bias: 0.7,
-                texture_size: 2048,
                 anisotropy: 16,
                 ..high
             },

@@ -18,24 +18,30 @@
 //! # }
 //! ```
 
-// Until the lighting passes use the rest of the scene.
-#![allow(dead_code)]
-
 mod camera;
 mod cull;
 mod draws;
 mod environment;
+mod frame;
 mod geometry;
 mod gpu;
 mod images;
 mod light;
+mod lights;
 mod material;
 mod mesh;
 mod mips;
+mod pass;
+mod post;
+mod procedural;
 mod renderer;
 mod scene;
 mod settings;
+mod shadows;
+mod sky;
+mod surfaces;
 mod target;
+mod targets;
 mod uploader;
 mod view;
 

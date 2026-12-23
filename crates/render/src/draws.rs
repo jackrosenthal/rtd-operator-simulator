@@ -1,6 +1,7 @@
 //! GPU copies of the scene, and the per-view lists of what to draw.
 
 use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, IVec3, Mat3, Vec3, Vec4};
@@ -157,6 +158,7 @@ pub(crate) struct Draws {
     /// CPU culling results: commands per view.
     direct: Vec<Vec<DrawCommand>>,
     pub stats: DrawStats,
+    tally: Option<(wgpu::Buffer, Receiver<bool>)>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -164,6 +166,16 @@ pub(crate) struct DrawStats {
     pub instances: u32,
     pub draws: u32,
     pub triangles: u64,
+}
+
+impl DrawStats {
+    fn add(&mut self, commands: &[DrawCommand]) {
+        for c in commands {
+            self.draws += (c.instance_count > 0) as u32;
+            self.instances += c.instance_count;
+            self.triangles += c.instance_count as u64 * c.index_count as u64 / 3;
+        }
+    }
 }
 
 #[derive(Default)]
@@ -213,6 +225,7 @@ impl Draws {
             generation: 0,
             direct: Vec::new(),
             stats: DrawStats::default(),
+            tally: None,
         }
     }
 
@@ -481,7 +494,9 @@ impl Draws {
         let mut meshes = vec![GpuMesh::default(); geometry.slots as usize];
         let mut lods = Vec::new();
         let mut parts: Vec<(Part, u32)> = Vec::new();
-        for (id, mesh) in &geometry.meshes {
+        let mut sorted: Vec<_> = geometry.meshes.iter().collect();
+        sorted.sort_unstable_by_key(|(id, _)| **id);
+        for (id, mesh) in sorted {
             let Some(&(_, reserve)) = self.counts.get(id) else {
                 continue;
             };
@@ -503,12 +518,15 @@ impl Draws {
             }
         }
 
+        let mut queue: Vec<_> = (0..parts.len()).collect();
+        queue.sort_by_key(|&i| parts[i].0.order);
         let mut part_commands = vec![0; parts.len()];
         self.template.clear();
         let mut first_instance = 0;
         for bucket in Bucket::ALL {
             let start = self.template.len() as u32;
-            for (i, (p, reserve)) in parts.iter().enumerate() {
+            for &i in &queue {
+                let (p, reserve) = &parts[i];
                 if p.bucket == bucket {
                     part_commands[i] = self.template.len() as u32 | (bucket as u32) << 28;
                     self.template.push(DrawCommand {
@@ -659,13 +677,46 @@ impl Draws {
                 vi as u64 * self.visible_per_view as u64 * 8,
                 bytemuck::cast_slice(&visible),
             );
-            for c in &commands {
-                self.stats.draws += (c.instance_count > 0) as u32;
-                self.stats.instances += c.instance_count;
-                self.stats.triangles += (c.instance_count * c.index_count / 3) as u64;
-            }
+            self.stats.add(&commands);
             self.direct.push(commands);
         }
+    }
+
+    /// Copies the culled counts to `stats` a few frames later, without
+    /// waiting for the GPU.
+    pub fn tally(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, views: u32) {
+        let size = views as u64 * self.commands_per_view as u64 * COMMAND_SIZE;
+        if self.tally.is_none() && size > 0 {
+            let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("tally"),
+                size,
+                usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            });
+            encoder.copy_buffer_to_buffer(&self.commands, 0, &buffer, 0, size);
+            let (tx, rx) = channel();
+            encoder.map_buffer_on_submit(&buffer, wgpu::MapMode::Read, .., move |r| {
+                tx.send(r.is_ok()).ok();
+            });
+            self.tally = Some((buffer, rx));
+            return;
+        }
+        gpu.device.poll(wgpu::PollType::Poll).ok();
+        let Some((buffer, rx)) = &self.tally else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(true) => {
+                if let Ok(bytes) = buffer.get_mapped_range(..) {
+                    let commands: &[DrawCommand] = bytemuck::cast_slice(&bytes);
+                    self.stats = DrawStats::default();
+                    self.stats.add(commands);
+                }
+            }
+            Err(TryRecvError::Empty) => return,
+            _ => {}
+        }
+        self.tally = None;
     }
 
     /// Issues the draws of `bucket` in `view`.  The pass has the pipeline,

@@ -1,32 +1,48 @@
-use bytemuck::{Pod, Zeroable};
-use glam::Mat4;
-use wgpu::ShaderStages;
+use glam::{Mat4, Vec2};
+use wgpu::{BufferUsages, ShaderStages, TextureFormat, TextureUsages, TextureViewDimension as Dim};
 
 use crate::camera::Camera;
 use crate::cull::Culling;
-use crate::draws::{CullView, Draws, split};
+use crate::draws::{CullView, Draws, ensure, split};
+use crate::frame::{
+    DEPTH, FEATURE_AO, FEATURE_PRECIPITATION_MAP, FEATURE_REFLECTIONS, FEATURE_TEMPORAL,
+    FEATURE_VOLUMETRICS, FrameUniform, HDR, Shared, VIEW_STRIDE, ViewUniform, offsets,
+};
 use crate::geometry::Geometry;
 use crate::gpu::Gpu;
 use crate::images::Images;
-use crate::material::{Bucket, Surface, srgb};
+use crate::lights::{self, LightSet};
+use crate::material::Bucket;
 use crate::mips::MipGenerator;
-use crate::scene::Scene;
+use crate::pass::{
+    Res, Slot, TextureSpec, begin, bind, color, compute, depth, fullscreen, layout, module,
+    pipeline_layout, view, view_of,
+};
+use crate::post::{Groups, Post};
+use crate::scene::{Scene, Windshield};
 use crate::settings::Settings;
+use crate::shadows::{self, CASTERS, Cascade};
+use crate::sky::{self, Sky};
+use crate::surfaces::Library;
 use crate::target::Target;
+use crate::targets::{ALBEDO, MATERIAL, MOTION, NORMAL, Screen, Surfaces};
 use crate::uploader::{Command, Uploader, Vertex};
+use crate::view::MAX_VIEWS;
 
 pub use crate::uploader::MeshHandle;
 
-const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-
-/// Counts for the last frame.
+/// Counts for a recent frame, over the main view, shadows, and mirrors.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stats {
-    pub instances: u32,
-    /// Draws with at least one visible instance, over every view.
+    /// Draw commands with at least one instance.
     pub draws: u32,
+    /// Multi-draw calls recorded.
+    pub batches: u32,
+    pub instances: u32,
     pub triangles: u64,
-    pub gpu_bytes: u64,
+    pub lights: u32,
+    /// Buffers and textures of the scene, without screen targets.
+    pub scene_bytes: u64,
 }
 
 /// Passed to the UI callback, which draws over the finished frame.
@@ -37,114 +53,111 @@ pub struct Ui<'a> {
     pub target: Target<'a>,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-pub(crate) struct ViewUniform {
-    view_proj: Mat4,
-    inv_view_proj: Mat4,
-    clean_view_proj: Mat4,
-    prev_view_proj: Mat4,
-    rotation: Mat4,
-    cell: [i32; 3],
-    near: f32,
-    offset: [f32; 3],
-    tan_half_fov: f32,
-    prev_cell: [i32; 3],
-    aspect: f32,
-    prev_offset: [f32; 3],
-    kind: u32,
-    size: [f32; 2],
-    jitter: [f32; 2],
-    pad: [f32; 4],
+const SPOT_RESOLUTION: u32 = 1024;
+const PRECIPITATION_RESOLUTION: u32 = 1024;
+const FOG_RANGE: f32 = 160.0;
+
+struct Pipelines {
+    gbuffer: [wgpu::RenderPipeline; 3],
+    depth: [wgpu::RenderPipeline; 2],
+    deferred: wgpu::RenderPipeline,
+    glass: wgpu::RenderPipeline,
+    weather: wgpu::RenderPipeline,
+    fog: wgpu::ComputePipeline,
+    windshield: wgpu::ComputePipeline,
+    lines: Option<(TextureFormat, wgpu::RenderPipeline)>,
+}
+
+struct Layouts {
+    scene: wgpu::BindGroupLayout,
+    light: wgpu::BindGroupLayout,
+    fog_out: wgpu::BindGroupLayout,
+    windshield: wgpu::BindGroupLayout,
+}
+
+/// Textures that every view samples.
+struct Maps {
+    cascades: wgpu::Texture,
+    cascade_array: wgpu::TextureView,
+    spots: wgpu::Texture,
+    spot_array: wgpu::TextureView,
+    precipitation: wgpu::TextureView,
+    views: wgpu::Texture,
+    view_array: wgpu::TextureView,
+    windshield: [wgpu::TextureView; 2],
+    blank: wgpu::TextureView,
+    blank_volume: wgpu::TextureView,
+    blank_depth: wgpu::TextureView,
 }
 
 pub struct Renderer {
     gpu: Gpu,
-    pub settings: Settings,
+    settings: Settings,
     uploader: Uploader,
     images: Images,
     mips: MipGenerator,
+    library: Library,
     geometry: Geometry,
     draws: Draws,
     culling: Culling,
     materials: wgpu::Buffer,
-    pipelines: Option<(wgpu::TextureFormat, [wgpu::RenderPipeline; Bucket::COUNT])>,
-    layouts: [wgpu::BindGroupLayout; 3],
-    view_buffer: wgpu::Buffer,
-    sun: wgpu::Buffer,
-    surface_colors: wgpu::Buffer,
-    depth: Option<wgpu::TextureView>,
-    depth_size: (u32, u32),
+    shared: Shared,
+    sky: Sky,
+    post: Post,
+    layouts: Layouts,
+    pipelines: Pipelines,
+    maps: Maps,
+    lights: wgpu::Buffer,
+    light_grid: wgpu::Buffer,
+    light_indices: wgpu::Buffer,
+    line_buffer: wgpu::Buffer,
+    main: Option<(Surfaces, Screen)>,
+    mirror: Option<Surfaces>,
+    previous: Option<Camera>,
+    windshield: Windshield,
+    index: u32,
+    /// Frames since the history was discarded.
+    settled: u32,
+    time: f32,
+    cloud_drift: Vec2,
+    stats: Stats,
 }
 
 impl Renderer {
     pub fn new(gpu: Gpu, settings: Settings) -> Self {
-        let s = wgpu::BufferUsages::STORAGE;
-        let u = wgpu::BufferUsages::UNIFORM;
-        let storage = |b, vis| {
-            buffer_entry(
-                b,
-                vis,
-                wgpu::BufferBindingType::Storage { read_only: true },
-                false,
-            )
-        };
-        let both = ShaderStages::VERTEX_FRAGMENT;
-        let uniform = wgpu::BufferBindingType::Uniform;
-        let layout = |label, entries: &[wgpu::BindGroupLayoutEntry]| {
-            gpu.device
-                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some(label),
-                    entries,
-                })
-        };
-        let layouts = [
-            layout(
-                "frame",
-                &[buffer_entry(0, both, uniform, false), storage(1, both)],
-            ),
-            layout(
-                "view",
-                &[
-                    buffer_entry(0, both, uniform, false),
-                    buffer_entry(
-                        1,
-                        ShaderStages::VERTEX,
-                        wgpu::BufferBindingType::Storage { read_only: true },
-                        true,
-                    ),
-                ],
-            ),
-            layout(
-                "scene",
-                &(0..9).map(|b| storage(b, both)).collect::<Vec<_>>(),
-            ),
-        ];
-        let colors: Vec<[f32; 4]> = Surface::ALL
-            .iter()
-            .map(|s| {
-                let c = srgb(s.info().color);
-                [c[0], c[1], c[2], 1.0]
-            })
-            .collect();
-        let surface_colors = gpu.buffer("surface colors", colors.len() as u64 * 16, s);
-        gpu.queue
-            .write_buffer(&surface_colors, 0, bytemuck::cast_slice(&colors));
+        let shared = Shared::new(&gpu, settings.anisotropy);
+        let sky = Sky::new(&gpu, &shared, settings.sky_resolution);
+        let layouts = Layouts::new(&gpu);
+        let pipelines = Pipelines::new(&gpu, &shared, &layouts);
+        let storage = BufferUsages::STORAGE;
         Self {
             uploader: Uploader::default(),
             images: Images::new(&gpu),
             mips: MipGenerator::new(&gpu),
+            library: Library::new(&gpu, settings.texture_size),
             geometry: Geometry::new(&gpu),
             draws: Draws::new(&gpu),
             culling: Culling::new(&gpu),
-            materials: gpu.buffer("materials", 65536, s),
-            pipelines: None,
+            materials: gpu.buffer("materials", 65536, storage),
+            post: Post::new(&gpu, &shared),
+            maps: Maps::new(&gpu, &settings),
+            lights: gpu.buffer("lights", 4096, storage),
+            light_grid: gpu.buffer("light grid", 65536, storage),
+            light_indices: gpu.buffer("light indices", 65536, storage),
+            line_buffer: gpu.buffer("lines", 4096, BufferUsages::VERTEX),
+            shared,
+            sky,
             layouts,
-            view_buffer: gpu.buffer("view", size_of::<ViewUniform>() as u64, u),
-            sun: gpu.buffer("sun", 16, u),
-            surface_colors,
-            depth: None,
-            depth_size: (0, 0),
+            pipelines,
+            main: None,
+            mirror: None,
+            previous: None,
+            windshield: Windshield::default(),
+            index: 0,
+            settled: 0,
+            time: 0.0,
+            cloud_drift: Vec2::ZERO,
+            stats: Stats::default(),
             gpu,
             settings,
         }
@@ -152,6 +165,30 @@ impl Renderer {
 
     pub fn gpu(&self) -> &Gpu {
         &self.gpu
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// Applies new settings; rebuilds only the affected textures.
+    pub fn set_settings(&mut self, settings: Settings) {
+        let old = std::mem::replace(&mut self.settings, settings);
+        let new = &self.settings;
+        if old.anisotropy != new.anisotropy || old.sky_resolution != new.sky_resolution {
+            self.shared = Shared::new(&self.gpu, new.anisotropy);
+            self.sky = Sky::new(&self.gpu, &self.shared, new.sky_resolution);
+        }
+        if old.texture_size != new.texture_size {
+            self.library = Library::new(&self.gpu, new.texture_size);
+        }
+        if old.shadow_resolution != new.shadow_resolution
+            || old.mirror_resolution != new.mirror_resolution
+        {
+            self.maps = Maps::new(&self.gpu, new);
+            self.mirror = None;
+        }
+        self.previous = None;
     }
 
     /// Clone to register materials and meshes from other threads.
@@ -174,15 +211,11 @@ impl Renderer {
                 Command::FreeImage(id) => self.images.free(id),
             }
         }
-        let materials = self.uploader.materials();
-        crate::draws::ensure(
-            &self.gpu,
-            &mut self.materials,
-            size_of_val(&*materials) as u64,
-        );
-        self.gpu
-            .queue
-            .write_buffer(&self.materials, 0, bytemuck::cast_slice(&materials));
+        if let Some(materials) = self.uploader.changed_materials() {
+            let bytes: &[u8] = bytemuck::cast_slice(&materials);
+            ensure(&self.gpu, &mut self.materials, bytes.len() as u64);
+            self.gpu.queue.write_buffer(&self.materials, 0, bytes);
+        }
     }
 
     /// Renders one frame.  `dt` is the seconds since the previous frame; `ui`
@@ -195,33 +228,29 @@ impl Renderer {
         target: Target<'_>,
         ui: impl FnOnce(&mut Ui<'_>),
     ) {
-        let _ = dt;
         self.upload(self.settings.upload_budget);
         self.draws.update(&self.gpu, scene, &mut self.geometry);
         let gpu = self.gpu.clone();
-        let aspect = target.width as f32 / target.height as f32;
-        let mut views = [CullView::new(
-            camera.position,
-            &camera.planes(aspect),
-            &Bucket::ALL,
-            camera.position,
-            1.0 / (camera.fov_y * 0.5).tan(),
-        )];
-        self.draws.prepare_views(&gpu, &mut views);
-        let uniform = view_uniform(camera, camera, aspect, [target.width, target.height]);
-        gpu.queue
-            .write_buffer(&self.view_buffer, 0, bytemuck::bytes_of(&uniform));
-        let sun = scene.environment.celestial().sun;
-        gpu.queue
-            .write_buffer(&self.sun, 0, bytemuck::bytes_of(&sun.extend(0.0)));
-
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        if gpu.caps.gpu_culling {
-            self.culling.run(&gpu, &mut encoder, &self.draws, 1, None);
-        } else {
-            self.draws.cull_on_cpu(&gpu, scene, &self.geometry, &views);
+        let scale = self.settings.render_scale.clamp(0.25, 1.0);
+        let size = (
+            ((target.width as f32 * scale) as u32).max(16),
+            ((target.height as f32 * scale) as u32).max(16),
+        );
+        let resized = self.main.as_ref().is_none_or(|m| m.0.size != size);
+        if resized {
+            let screen = Screen::new(&gpu, size);
+            self.post.resize(&gpu, &screen);
+            self.main = Some((Surfaces::new(&gpu, size), screen));
         }
-        self.forward(&gpu, &mut encoder, target);
+        let reset = std::mem::take(&mut scene.cut) || resized || self.previous.is_none();
+        self.settled = if reset { 0 } else { self.settled + 1 };
+        self.index = self.index.wrapping_add(1);
+        self.time = (self.time + dt) % 1024.0;
+
+        let plan = self.plan(scene, camera, dt, size, reset);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        self.encode(&gpu, &mut encoder, scene, &plan, target);
+        self.draw_lines(&gpu, &mut encoder, scene, camera, &plan, target);
         ui(&mut Ui {
             device: &gpu.device,
             queue: &gpu.queue,
@@ -229,192 +258,762 @@ impl Renderer {
             target,
         });
         gpu.queue.submit([encoder.finish()]);
-        scene.lines.clear();
+
+        self.stats = Stats {
+            draws: self.draws.stats.draws,
+            instances: self.draws.stats.instances,
+            triangles: self.draws.stats.triangles,
+            lights: plan.lights.lights.len() as u32,
+            ..self.stats
+        };
+        self.previous = Some(*camera);
     }
 
-    fn forward(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: Target<'_>) {
-        if self.depth.is_none() || self.depth_size != (target.width, target.height) {
-            self.depth_size = (target.width, target.height);
-            let t = gpu.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("depth"),
-                size: wgpu::Extent3d {
-                    width: target.width,
-                    height: target.height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: DEPTH,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            });
-            self.depth = Some(t.create_view(&Default::default()));
-        }
-        if self.pipelines.as_ref().is_none_or(|p| p.0 != target.format) {
-            self.pipelines = Some((target.format, self.build_pipelines(target.format)));
-        }
-        let bind = |layout, entries: &[wgpu::BindGroupEntry<'_>]| {
-            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: None,
-                layout,
-                entries,
-            })
+    /// Decides the frame's views, and uploads every uniform.
+    fn plan(
+        &mut self,
+        scene: &Scene,
+        camera: &Camera,
+        dt: f32,
+        size: (u32, u32),
+        reset: bool,
+    ) -> Plan {
+        let gpu = &self.gpu;
+        let s = &self.settings;
+        let env = &scene.environment;
+        let w = &env.weather;
+        let sky = env.celestial();
+        let key_is_moon = sky.sun.z < -0.05;
+        let mut key_dir = if key_is_moon { sky.moon } else { sky.sun };
+        // Keep the shadows' projection finite at the horizon.
+        key_dir.z = key_dir.z.max(0.035);
+        let key_dir = key_dir.normalize();
+
+        let lights = lights::gather(scene, camera.position, s.shadowed_lights.min(4) as usize);
+        let cascades = shadows::cascades(camera, key_dir, s.shadow_distance, s.shadow_resolution);
+        let falling = w.rain > 0.0 || w.snow > 0.0 || w.wetness > 0.0 || w.snow_cover > 0.0;
+        // The same depth from above shades the ground under vehicles.
+        let covered = falling || s.ambient_occlusion;
+        let above = covered.then(|| shadows::precipitation(camera, PRECIPITATION_RESOLUTION));
+
+        // View 0 is the main one; the order of the rest matches `encode`.
+        let aspect = size.0 as f32 / size.1 as f32;
+        let lod = 1.0 / (camera.fov_y * 0.5).tan() / s.lod_bias;
+        let previous = self.previous.filter(|_| !reset).unwrap_or(*camera);
+        let jitter = if s.taa {
+            let i = self.index % 16 + 1;
+            [halton(i, 2) - 0.5, halton(i, 3) - 0.5]
+        } else {
+            [0.0; 2]
         };
-        let d = &self.draws;
-        let frame = bind(
-            &self.layouts[0],
-            &buffers(&[&self.sun, &self.surface_colors]),
+        let mut culls = vec![CullView::new(
+            camera.position,
+            &camera.planes(aspect),
+            &Bucket::ALL,
+            camera.position,
+            lod,
+        )];
+        let mut views = vec![ViewUniform::camera(camera, &previous, aspect, size, jitter)];
+        for (i, c) in cascades.iter().enumerate() {
+            culls.push(c.cull(camera, 0.004 + 0.004 * i as f32, lod));
+            views.push(ViewUniform::light(camera.position, c.render));
+        }
+        for spot in &lights.shadows {
+            let c = &spot.camera;
+            let mut cull =
+                CullView::new(c.position, &c.planes(1.0), &CASTERS, camera.position, lod);
+            cull.flags |= crate::draws::FLAG_SHADOW;
+            culls.push(cull);
+            views.push(ViewUniform::light(c.position, c.projection(1.0) * c.view()));
+        }
+        if let Some(c) = &above {
+            culls.push(c.cull(camera, 0.01, lod));
+            views.push(ViewUniform::light(camera.position, c.render));
+        }
+        let mut mirrors = Vec::new();
+        if s.mirror_resolution > 0 {
+            for v in scene.views.iter().take(MAX_VIEWS) {
+                let c = &v.camera;
+                let lod = 0.5 / (c.fov_y * 0.5).tan() / s.lod_bias;
+                let mut planes = c.planes(v.aspect).to_vec();
+                planes.push((-c.forward()).extend(v.distance));
+                let buckets = [Bucket::Opaque, Bucket::Cutout, Bucket::Decal];
+                let mut cull = CullView::new(c.position, &planes, &buckets, c.position, lod);
+                cull.min_size = 0.012;
+                culls.push(cull);
+                let m = s.mirror_resolution;
+                let mut u = ViewUniform::camera(c, c, v.aspect, (m, m), [0.0; 2]);
+                u.kind = 1;
+                u.to_main = (c.position - camera.position).as_vec3().to_array();
+                mirrors.push(v.id.0.min(MAX_VIEWS as u32 - 1));
+                views.push(u);
+            }
+        }
+        self.draws.prepare_views(gpu, &mut culls);
+        let mut bytes = vec![0u8; views.len() * VIEW_STRIDE as usize];
+        for (chunk, v) in bytes.chunks_mut(VIEW_STRIDE as usize).zip(&views) {
+            chunk[..size_of::<ViewUniform>()].copy_from_slice(bytemuck::bytes_of(v));
+        }
+        ensure(gpu, &mut self.shared.views, bytes.len() as u64);
+        gpu.queue.write_buffer(&self.shared.views, 0, &bytes);
+
+        for (buffer, bytes) in [
+            (
+                &mut self.lights,
+                bytemuck::cast_slice::<_, u8>(&lights.lights),
+            ),
+            (&mut self.light_grid, bytemuck::cast_slice(&lights.grid)),
+            (
+                &mut self.light_indices,
+                bytemuck::cast_slice(&lights.indices),
+            ),
+        ] {
+            ensure(gpu, buffer, bytes.len() as u64);
+            gpu.queue.write_buffer(buffer, 0, bytes);
+        }
+
+        let foggy = s.volumetrics && (w.visibility < 30_000.0 || w.rain > 0.0 || w.snow > 0.0);
+        let mut features = 0;
+        for (bit, on) in [
+            (FEATURE_AO, s.ambient_occlusion),
+            (FEATURE_REFLECTIONS, s.reflections),
+            (FEATURE_VOLUMETRICS, foggy),
+            (FEATURE_TEMPORAL, s.taa),
+            (FEATURE_PRECIPITATION_MAP, above.is_some()),
+        ] {
+            if on {
+                features |= bit;
+            }
+        }
+        let (cell, offset) = split(camera.position);
+        // Winds aloft run faster than at street level.
+        self.cloud_drift += w.wind * 2.5 * dt;
+        let day = (env.unix_time / 86_400.0).floor();
+        let variety = Vec2::new(
+            (day * 7919.0 % 97_000.0) as f32,
+            (day * 104_729.0 % 89_000.0) as f32,
         );
-        let view = bind(
-            &self.layouts[1],
-            &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: self.view_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: &d.visible,
-                        offset: 0,
-                        size: wgpu::BufferSize::new(d.visible_size()),
-                    }),
-                },
-            ],
+        let drift = self.cloud_drift + variety + camera.position.truncate().as_vec2();
+        let mats = |list: &mut dyn Iterator<Item = Mat4>| {
+            let mut out = [Mat4::ZERO; 4];
+            for (dst, m) in out.iter_mut().zip(list) {
+                *dst = m;
+            }
+            out
+        };
+        let of = |f: fn(&Cascade) -> f32| std::array::from_fn(|i| cascades.get(i).map_or(0.0, f));
+        let stars = sky.stars.transpose().as_mat3().to_cols_array_2d();
+        let mut wiper_shape = [[0.0; 4]; 2];
+        let mut wiper_sweep = [[0.0; 4]; 2];
+        for i in 0..2 {
+            if let Some(now) = scene.windshield.wipers[i] {
+                let before = self.windshield.wipers[i].map_or(now.angle, |b| b.angle);
+                wiper_shape[i] = [now.pivot.x, now.pivot.y, now.blade[0], now.blade[1]];
+                wiper_sweep[i] = [before, now.angle, 1.0, 0.0];
+            }
+        }
+        self.windshield = scene.windshield;
+        let refresh = self.settled < 2;
+        let uniform = FrameUniform {
+            sun_dir: sky.sun.to_array(),
+            time: self.time,
+            moon_dir: sky.moon.to_array(),
+            moon_phase: sky.moon_phase,
+            // Columns of the transpose are rows that map world to equatorial.
+            stars: [0, 1, 2].map(|r| [stars[0][r], stars[1][r], stars[2][r], 0.0]),
+            clouds: w.clouds,
+            cirrus: w.cirrus,
+            visibility: w.visibility.max(20.0),
+            rain: w.rain,
+            snow: w.snow,
+            wetness: w.wetness,
+            snow_cover: w.snow_cover,
+            windows_lit: env.windows_lit,
+            wind: w.wind.to_array(),
+            cloud_offset: drift.to_array(),
+            cell: cell.to_array(),
+            index: self.index,
+            offset: offset.to_array(),
+            dt,
+            cascades: mats(&mut cascades.iter().map(|c| c.sample)),
+            cascade_texel: of(|c| c.texel),
+            cascade_depth: of(|c| c.depth),
+            spots: mats(&mut lights.shadows.iter().map(|l| l.sample)),
+            precipitation: above.as_ref().map_or(Mat4::IDENTITY, |c| c.sample),
+            cascade_count: cascades.len() as u32,
+            light_count: lights.lights.len() as u32,
+            features,
+            reset: (self.settled < 1) as u32,
+            exposure_offset: env.exposure,
+            altitude: (camera.position.z * 0.001) as f32,
+            windshield: scene.windshield.size.to_array(),
+            wiper_shape,
+            wiper_sweep,
+            sky_phase: if refresh { 0 } else { self.index % sky::PHASES },
+            sky_phases: if refresh { 1 } else { sky::PHASES },
+            motion_blur: s.motion_blur,
+            bloom: s.bloom,
+            sharpen: s.sharpen,
+            volume_far: FOG_RANGE,
+            precipitation_depth: above.as_ref().map_or(0.0, |c| c.depth),
+            spare: 0.0,
+            key_dir: key_dir.to_array(),
+            key_is_moon: key_is_moon as u32 as f32,
+        };
+        gpu.queue
+            .write_buffer(&self.shared.uniform, 0, bytemuck::bytes_of(&uniform));
+        Plan {
+            culls,
+            cascades: cascades.len(),
+            spots: lights.shadows.len(),
+            above: above.is_some(),
+            mirrors,
+            lights,
+            foggy,
+            refresh,
+            sky_key: [sky.sun.z, w.visibility, (camera.position.z * 0.001) as f32],
+            drops: ((w.rain * 14_000.0) as u32, (w.snow * 22_000.0) as u32),
+        }
+    }
+
+    fn encode(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        scene: &Scene,
+        plan: &Plan,
+        target: Target<'_>,
+    ) {
+        let count = plan.culls.len() as u32;
+        if gpu.caps.gpu_culling {
+            self.culling.run(gpu, encoder, &self.draws, count);
+            self.draws.tally(gpu, encoder, count);
+        } else {
+            self.draws
+                .cull_on_cpu(gpu, scene, &self.geometry, &plan.culls);
+        }
+        self.sky
+            .prepare(gpu, &self.shared, encoder, &self.maps.blank_depth);
+
+        let shared = &self.shared;
+        // Passes that write the precipitation map must not bind the map.
+        let plain = shared.frame_group(gpu, self.sky.noise(), &self.maps.blank_depth);
+        let frame = shared.frame_group(gpu, self.sky.noise(), &self.maps.precipitation);
+        let views = shared.view_group(gpu, &self.draws);
+        self.sky.update(
+            gpu,
+            shared,
+            encoder,
+            &plain,
+            plan.sky_key,
+            plan.refresh,
+            self.index,
         );
-        let scene = bind(
-            &self.layouts[2],
-            &buffers(&[
-                &d.instances,
-                &d.lods,
+        shared.publish_state(encoder);
+
+        let tables = self.scene_group(gpu, &self.maps.view_array);
+        let mut batches = 0;
+        let mut index = 1;
+        let mut shadow = |encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView| {
+            let mut pass = begin(encoder, "shadow", &[], depth(target, true));
+            self.geometry_pass(&mut pass, &plain, &views, &tables, index);
+            for (pipeline, bucket) in self.pipelines.depth.iter().zip(CASTERS) {
+                pass.set_pipeline(pipeline);
+                self.draws.draw(gpu, &mut pass, index, bucket);
+                batches += 1;
+            }
+            index += 1;
+        };
+        let layer = |t: &wgpu::Texture, i: usize| view_of(t, Dim::D2, 0..1, i as u32..i as u32 + 1);
+        for i in 0..plan.cascades {
+            shadow(encoder, &layer(&self.maps.cascades, i));
+        }
+        for i in 0..plan.spots {
+            shadow(encoder, &layer(&self.maps.spots, i));
+        }
+        if plan.above {
+            shadow(encoder, &self.maps.precipitation);
+        }
+
+        self.clear_windshield(gpu, encoder, &frame);
+
+        // Mirrors, each through the same small targets.
+        if !plan.mirrors.is_empty() {
+            let m = self.settings.mirror_resolution;
+            let targets = self
+                .mirror
+                .take()
+                .unwrap_or_else(|| Surfaces::new(gpu, (m, m)));
+            // Mirrors do not show other mirrors.
+            let tables = scene_group(
+                gpu,
+                &self.layouts.scene,
+                &self.draws,
+                &self.geometry,
                 &self.materials,
-                &self.images.table,
-                self.geometry.skin(),
-                self.geometry.morphs(),
-                &d.poses,
-                &d.bones,
-                &d.figures,
-            ]),
+                &self.images,
+                &self.library,
+                &self.maps.blank_array(gpu),
+            );
+            for (i, id) in plan.mirrors.iter().enumerate() {
+                let view = index + i;
+                batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, &targets, view);
+                let light = self.light_group(gpu, &targets, None, &targets.emissive, None);
+                let mut pass = begin(encoder, "mirror", &[color(&targets.hdr, Some(0.0))], None);
+                self.light_pass(&mut pass, &frame, &views, &light, view);
+                pass.set_pipeline(&self.pipelines.deferred);
+                pass.draw(0..3, 0..1);
+                drop(pass);
+                encoder.copy_texture_to_texture(
+                    targets.hdr_texture.as_image_copy(),
+                    wgpu::TexelCopyTextureInfo {
+                        origin: wgpu::Origin3d { x: 0, y: 0, z: *id },
+                        ..self.maps.views.as_image_copy()
+                    },
+                    targets.hdr_texture.size(),
+                );
+            }
+            self.mirror = Some(targets);
+        }
+
+        let (s, screen) = self.main.as_ref().expect("render sized the targets");
+        batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, s, 0);
+        let groups = Groups {
+            frame: &frame,
+            view: &views,
+            offsets: offsets(&self.draws, 0),
+        };
+        let [new, old] = {
+            let [a, b] = &screen.history;
+            if self.index.is_multiple_of(2) {
+                [a, b]
+            } else {
+                [b, a]
+            }
+        };
+        if self.settings.ambient_occlusion {
+            self.post.occlusion(gpu, encoder, &groups, s, screen);
+        }
+        if self.settings.reflections {
+            self.post.reflections(gpu, encoder, &groups, s, screen, old);
+        }
+        if plan.foggy {
+            let light = self.light_group(gpu, s, Some(screen), &s.emissive, None);
+            let out = bind(gpu, &self.layouts.fog_out, &[Res::View(&screen.fog)]);
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&self.pipelines.fog);
+            pass.set_bind_group(0, &frame, &[]);
+            pass.set_bind_group(1, &views, &groups.offsets);
+            pass.set_bind_group(2, &out, &[]);
+            pass.set_bind_group(3, &light, &[]);
+            let (x, y, _) = screen.fog_size;
+            pass.dispatch_workgroups(x.div_ceil(8), y.div_ceil(8), 1);
+        }
+        let fog = plan.foggy.then_some(&screen.fog);
+        {
+            let light = self.light_group(gpu, s, Some(screen), &s.emissive, fog);
+            let mut pass = begin(encoder, "lighting", &[color(&s.hdr, Some(0.0))], None);
+            self.light_pass(&mut pass, &frame, &views, &light, 0);
+            pass.set_pipeline(&self.pipelines.deferred);
+            pass.draw(0..3, 0..1);
+        }
+        let (rain, snow) = plan.drops;
+        if rain + snow > 0 {
+            let light = self.light_group(gpu, s, Some(screen), &s.emissive, fog);
+            let mut pass = begin(
+                encoder,
+                "precipitation",
+                &[color(&s.hdr, None)],
+                depth(&s.depth, false),
+            );
+            self.light_pass(&mut pass, &frame, &views, &light, 0);
+            pass.set_pipeline(&self.pipelines.weather);
+            pass.draw(0..4, 0..rain + snow);
+        }
+        encoder.copy_texture_to_texture(
+            s.hdr_texture.as_image_copy(),
+            s.behind_texture.as_image_copy(),
+            s.hdr_texture.size(),
         );
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("forward"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: target.view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 0.5,
-                        g: 0.68,
-                        b: 0.9,
-                        a: 1.0,
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: self.depth.as_ref().unwrap(),
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            ..Default::default()
-        });
-        pass.set_bind_group(0, &frame, &[]);
-        pass.set_bind_group(1, &view, &[0]);
-        pass.set_bind_group(2, &scene, &[]);
+        {
+            let light = self.light_group(gpu, s, Some(screen), &s.behind, fog);
+            let mut pass = begin(
+                encoder,
+                "glass",
+                &[color(&s.hdr, None)],
+                depth(&s.depth, false),
+            );
+            self.geometry_pass(&mut pass, &frame, &views, &tables, 0);
+            pass.set_bind_group(3, &light, &[]);
+            pass.set_pipeline(&self.pipelines.glass);
+            self.draws.draw(gpu, &mut pass, 0, Bucket::Glass);
+            batches += 1;
+        }
+        let image = if self.settings.taa {
+            self.post.antialias(gpu, encoder, &groups, s, old, new);
+            new
+        } else {
+            &s.hdr
+        };
+        self.post
+            .measure(gpu, encoder, shared, &frame, image, &s.depth);
+        self.post
+            .finish(gpu, encoder, &groups, s, screen, image, &target);
+        self.stats.batches = batches;
+    }
+
+    /// Binds what every geometry pass needs, for view `index`.
+    fn geometry_pass(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &wgpu::BindGroup,
+        views: &wgpu::BindGroup,
+        tables: &wgpu::BindGroup,
+        index: usize,
+    ) {
+        pass.set_bind_group(0, frame, &[]);
+        pass.set_bind_group(1, views, &offsets(&self.draws, index));
+        pass.set_bind_group(2, tables, &[]);
         pass.set_vertex_buffer(0, self.geometry.vertices().slice(..));
         pass.set_index_buffer(self.geometry.indices().slice(..), wgpu::IndexFormat::Uint32);
-        for b in Bucket::ALL {
-            pass.set_pipeline(&self.pipelines.as_ref().unwrap().1[b as usize]);
-            self.draws.draw(gpu, &mut pass, 0, b);
-        }
     }
 
-    fn build_pipelines(
+    fn light_pass(
         &self,
-        format: wgpu::TextureFormat,
-    ) -> [wgpu::RenderPipeline; Bucket::COUNT] {
-        let source = [
-            include_str!("shaders/view.wgsl"),
-            include_str!("shaders/scene.wgsl"),
-            include_str!("shaders/simple.wgsl"),
-        ]
-        .concat();
-        let module = self
-            .gpu
-            .device
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("simple"),
-                source: wgpu::ShaderSource::Wgsl(source.into()),
-            });
-        let [a, b, c] = &self.layouts;
-        let layout = self
-            .gpu
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("simple"),
-                bind_group_layouts: &[Some(a), Some(b), Some(c)],
-                immediate_size: 0,
-            });
-        Bucket::ALL.map(|bucket| {
-            self.gpu
-                .device
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("simple"),
-                    layout: Some(&layout),
-                    vertex: wgpu::VertexState {
-                        module: &module,
-                        entry_point: Some("vs"),
-                        compilation_options: Default::default(),
-                        buffers: &[Some(VERTEX_LAYOUT)],
-                    },
-                    primitive: wgpu::PrimitiveState {
-                        cull_mode: (bucket != Bucket::Cutout).then_some(wgpu::Face::Back),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(wgpu::DepthStencilState {
-                        format: DEPTH,
-                        depth_write_enabled: Some(matches!(
-                            bucket,
-                            Bucket::Opaque | Bucket::Cutout
-                        )),
-                        depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                        stencil: Default::default(),
-                        bias: Default::default(),
-                    }),
-                    multisample: Default::default(),
-                    fragment: Some(wgpu::FragmentState {
-                        module: &module,
-                        entry_point: Some("fs"),
-                        compilation_options: Default::default(),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format,
-                            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                    }),
-                    multiview_mask: None,
-                    cache: None,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &wgpu::BindGroup,
+        views: &wgpu::BindGroup,
+        light: &wgpu::BindGroup,
+        index: usize,
+    ) {
+        pass.set_bind_group(0, frame, &[]);
+        pass.set_bind_group(1, views, &offsets(&self.draws, index));
+        pass.set_bind_group(3, light, &[]);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn gbuffer(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &wgpu::BindGroup,
+        views: &wgpu::BindGroup,
+        tables: &wgpu::BindGroup,
+        s: &Surfaces,
+        index: usize,
+    ) -> u32 {
+        let mut pass = begin(
+            encoder,
+            "gbuffer",
+            &[
+                color(&s.albedo, Some(0.0)),
+                color(&s.normal, Some(0.0)),
+                color(&s.material, Some(0.0)),
+                color(&s.motion, Some(0.0)),
+                color(&s.emissive, Some(0.0)),
+            ],
+            depth(&s.depth, true),
+        );
+        self.geometry_pass(&mut pass, frame, views, tables, index);
+        let buckets = [Bucket::Opaque, Bucket::Cutout, Bucket::Decal];
+        for (pipeline, bucket) in self.pipelines.gbuffer.iter().zip(buckets) {
+            pass.set_pipeline(pipeline);
+            self.draws.draw(gpu, &mut pass, index, bucket);
+        }
+        buckets.len() as u32
+    }
+
+    fn scene_group(&self, gpu: &Gpu, views: &wgpu::TextureView) -> wgpu::BindGroup {
+        scene_group(
+            gpu,
+            &self.layouts.scene,
+            &self.draws,
+            &self.geometry,
+            &self.materials,
+            &self.images,
+            &self.library,
+            views,
+        )
+    }
+
+    /// `behind` is the emissive target while lighting, and the lit scene
+    /// while drawing glass.
+    fn light_group(
+        &self,
+        gpu: &Gpu,
+        s: &Surfaces,
+        screen: Option<&Screen>,
+        behind: &wgpu::TextureView,
+        fog: Option<&wgpu::TextureView>,
+    ) -> wgpu::BindGroup {
+        let m = &self.maps;
+        bind(
+            gpu,
+            &self.layouts.light,
+            &[
+                Res::View(self.sky.dome()),
+                Res::View(self.sky.aerial()),
+                Res::View(&self.sky.env_cube),
+                Res::View(self.sky.cloud_shadow()),
+                Res::View(&m.cascade_array),
+                Res::View(&m.spot_array),
+                Res::Buf(&self.lights),
+                Res::Buf(&self.light_grid),
+                Res::Buf(&self.light_indices),
+                Res::View(fog.unwrap_or(&m.blank_volume)),
+                Res::View(screen.map_or(&m.blank, |s| &s.ao[0])),
+                Res::View(screen.map_or(&m.blank, |s| &s.reflections[1])),
+                Res::View(&s.albedo),
+                Res::View(&s.normal),
+                Res::View(&s.material),
+                Res::View(&s.depth),
+                Res::View(behind),
+                Res::View(&m.windshield[self.index as usize % 2]),
+            ],
+        )
+    }
+
+    /// Adds rain to the windshield, and wipes along the blades' sweep.
+    fn clear_windshield(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &wgpu::BindGroup,
+    ) {
+        let now = self.index as usize % 2;
+        let group = bind(
+            gpu,
+            &self.layouts.windshield,
+            &[
+                Res::View(&self.maps.windshield[1 - now]),
+                Res::View(&self.maps.windshield[now]),
+            ],
+        );
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&self.pipelines.windshield);
+        pass.set_bind_group(0, frame, &[]);
+        pass.set_bind_group(1, &group, &[]);
+        pass.dispatch_workgroups(64, 32, 1);
+    }
+
+    fn draw_lines(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        scene: &mut Scene,
+        camera: &Camera,
+        _plan: &Plan,
+        target: Target<'_>,
+    ) {
+        if scene.lines.is_empty() {
+            return;
+        }
+        let vertices: Vec<[f32; 7]> = scene
+            .lines
+            .drain(..)
+            .flat_map(|l| {
+                [l.a, l.b].map(|p| {
+                    let p = (p - camera.position).as_vec3();
+                    let c = l.color;
+                    [p.x, p.y, p.z, c[0], c[1], c[2], c[3]]
                 })
-        })
+            })
+            .collect();
+        let bytes = bytemuck::cast_slice(&vertices);
+        ensure(gpu, &mut self.line_buffer, size_of_val(bytes) as u64);
+        gpu.queue.write_buffer(&self.line_buffer, 0, bytes);
+        if self
+            .pipelines
+            .lines
+            .as_ref()
+            .is_none_or(|l| l.0 != target.format)
+        {
+            let p = line_pipeline(gpu, &self.shared, target.format);
+            self.pipelines.lines = Some((target.format, p));
+        }
+        let frame = self
+            .shared
+            .frame_group(gpu, self.sky.noise(), &self.maps.blank_depth);
+        let views = self.shared.view_group(gpu, &self.draws);
+        let mut pass = begin(encoder, "lines", &[color(target.view, None)], None);
+        pass.set_pipeline(&self.pipelines.lines.as_ref().unwrap().1);
+        pass.set_bind_group(0, &frame, &[]);
+        pass.set_bind_group(1, &views, &offsets(&self.draws, 0));
+        pass.set_vertex_buffer(0, self.line_buffer.slice(..));
+        pass.draw(0..vertices.len() as u32, 0..1);
     }
 
     pub fn stats(&self) -> Stats {
-        let d = self.draws.stats;
         Stats {
-            instances: d.instances,
-            draws: d.draws,
-            triangles: d.triangles,
-            gpu_bytes: self.geometry.bytes() + self.draws.bytes() + self.images.bytes(),
+            scene_bytes: self.geometry.bytes()
+                + self.draws.bytes()
+                + self.images.bytes()
+                + self.library.bytes
+                + self.sky.bytes(),
+            ..self.stats
         }
     }
 }
 
-pub(crate) const VERTEX_LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+struct Plan {
+    culls: Vec<CullView>,
+    cascades: usize,
+    spots: usize,
+    above: bool,
+    /// Array layer of each secondary view.
+    mirrors: Vec<u32>,
+    lights: LightSet,
+    foggy: bool,
+    refresh: bool,
+    sky_key: [f32; 3],
+    drops: (u32, u32),
+}
+
+#[allow(clippy::too_many_arguments)]
+fn scene_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    draws: &Draws,
+    geometry: &Geometry,
+    materials: &wgpu::Buffer,
+    images: &Images,
+    library: &Library,
+    views: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    let image_views = images.views();
+    let mut list = vec![
+        Res::Buf(&draws.instances),
+        Res::Buf(&draws.lods),
+        Res::Buf(materials),
+        Res::Buf(&images.table),
+        Res::Buf(geometry.skin()),
+        Res::Buf(geometry.morphs()),
+        Res::Buf(&draws.poses),
+        Res::Buf(&draws.bones),
+        Res::Buf(&draws.figures),
+    ];
+    list.extend(image_views.iter().map(Res::View));
+    list.extend(library.views.iter().map(Res::View));
+    list.push(Res::View(views));
+    bind(gpu, layout, &list)
+}
+
+fn halton(mut i: u32, base: u32) -> f32 {
+    let (mut f, mut r) = (1.0, 0.0);
+    while i > 0 {
+        f /= base as f32;
+        r += f * (i % base) as f32;
+        i /= base;
+    }
+    r
+}
+
+impl Maps {
+    fn new(gpu: &Gpu, s: &Settings) -> Self {
+        let attach = TextureUsages::RENDER_ATTACHMENT;
+        let depth_array = |size, layers, label| {
+            TextureSpec {
+                size: (size, size, layers),
+                ..TextureSpec::new(size, size, DEPTH, attach)
+            }
+            .create(gpu, label)
+        };
+        let array =
+            |t: &wgpu::Texture| view_of(t, Dim::D2Array, 0..1, 0..t.depth_or_array_layers());
+        let cascades = depth_array(s.shadow_resolution, 4, "cascades");
+        let spots = depth_array(SPOT_RESOLUTION, 4, "spot shadows");
+        let m = s.mirror_resolution.max(1);
+        let views = TextureSpec {
+            size: (m, m, MAX_VIEWS as u32),
+            ..TextureSpec::new(m, m, HDR, TextureUsages::COPY_DST)
+        }
+        .create(gpu, "secondary views");
+        let flat = |w, h, format, usage, label| {
+            view(&TextureSpec::new(w, h, format, usage).create(gpu, label))
+        };
+        let volume = TextureSpec {
+            volume: true,
+            ..TextureSpec::new(1, 1, HDR, TextureUsages::empty())
+        };
+        Self {
+            cascade_array: array(&cascades),
+            cascades,
+            spot_array: array(&spots),
+            spots,
+            view_array: array(&views),
+            views,
+            precipitation: flat(
+                PRECIPITATION_RESOLUTION,
+                PRECIPITATION_RESOLUTION,
+                DEPTH,
+                attach,
+                "precipitation",
+            ),
+            windshield: [0, 1]
+                .map(|_| flat(512, 256, HDR, TextureUsages::STORAGE_BINDING, "windshield")),
+            blank: flat(1, 1, HDR, TextureUsages::empty(), "blank"),
+            blank_volume: view(&volume.create(gpu, "blank volume")),
+            blank_depth: flat(1, 1, DEPTH, attach, "blank depth"),
+        }
+    }
+
+    fn blank_array(&self, gpu: &Gpu) -> wgpu::TextureView {
+        let t = TextureSpec::new(1, 1, HDR, TextureUsages::empty()).create(gpu, "blank array");
+        view_of(&t, Dim::D2Array, 0..1, 0..1)
+    }
+}
+
+impl Layouts {
+    fn new(gpu: &Gpu) -> Self {
+        let raster = ShaderStages::VERTEX_FRAGMENT;
+        let array = Slot::Tex(Dim::D2Array);
+        let flat = Slot::Tex(Dim::D2);
+        let mut scene = vec![Slot::Storage; 9];
+        scene.extend([array; 12]);
+        Self {
+            scene: layout(gpu, "scene", raster, &scene),
+            light: layout(
+                gpu,
+                "light",
+                raster | ShaderStages::COMPUTE,
+                &[
+                    flat,
+                    Slot::Tex(Dim::D3),
+                    Slot::Tex(Dim::Cube),
+                    flat,
+                    Slot::Depth(Dim::D2Array),
+                    Slot::Depth(Dim::D2Array),
+                    Slot::Storage,
+                    Slot::Storage,
+                    Slot::Storage,
+                    Slot::Tex(Dim::D3),
+                    flat,
+                    flat,
+                    flat,
+                    flat,
+                    flat,
+                    Slot::Depth(Dim::D2),
+                    flat,
+                    flat,
+                ],
+            ),
+            fog_out: layout(
+                gpu,
+                "fog out",
+                ShaderStages::COMPUTE,
+                &[Slot::Image(HDR, Dim::D3)],
+            ),
+            windshield: layout(
+                gpu,
+                "windshield",
+                ShaderStages::COMPUTE,
+                &[flat, Slot::Image(HDR, Dim::D2)],
+            ),
+        }
+    }
+}
+
+const VERTEX_LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
     array_stride: size_of::<Vertex>() as u64,
     step_mode: wgpu::VertexStepMode::Vertex,
     attributes: &wgpu::vertex_attr_array![
@@ -422,55 +1021,265 @@ pub(crate) const VERTEX_LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::Vertex
     ],
 };
 
-fn buffer_entry(
-    binding: u32,
-    visibility: ShaderStages,
-    ty: wgpu::BufferBindingType,
-    has_dynamic_offset: bool,
-) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility,
-        ty: wgpu::BindingType::Buffer {
-            ty,
-            has_dynamic_offset,
-            min_binding_size: None,
+/// Colors blend premultiplied; the target's alpha gathers how much the
+/// temporal filter should distrust the past.
+const fn over(alpha: wgpu::BlendFactor) -> wgpu::BlendState {
+    wgpu::BlendState {
+        color: wgpu::BlendComponent::OVER,
+        alpha: wgpu::BlendComponent {
+            src_factor: alpha,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Add,
         },
-        count: None,
     }
 }
 
-fn buffers<'a>(list: &[&'a wgpu::Buffer]) -> Vec<wgpu::BindGroupEntry<'a>> {
-    list.iter()
-        .enumerate()
-        .map(|(i, b)| wgpu::BindGroupEntry {
-            binding: i as u32,
-            resource: b.as_entire_binding(),
+/// Raster pipeline over the mesh vertex layout.
+struct MeshPipeline<'a> {
+    module: &'a wgpu::ShaderModule,
+    layout: &'a wgpu::PipelineLayout,
+    vertex: &'a str,
+    fragment: Option<&'a str>,
+    targets: &'a [Option<wgpu::ColorTargetState>],
+    cull: Option<wgpu::Face>,
+    write_depth: bool,
+    bias: wgpu::DepthBiasState,
+}
+
+impl MeshPipeline<'_> {
+    fn build(self, gpu: &Gpu, label: &str) -> wgpu::RenderPipeline {
+        gpu.device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(self.layout),
+                vertex: wgpu::VertexState {
+                    module: self.module,
+                    entry_point: Some(self.vertex),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(VERTEX_LAYOUT)],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: self.cull,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH,
+                    depth_write_enabled: Some(self.write_depth),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: self.bias,
+                }),
+                multisample: Default::default(),
+                fragment: self.fragment.map(|entry| wgpu::FragmentState {
+                    module: self.module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: self.targets,
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+    }
+}
+
+impl Pipelines {
+    fn new(gpu: &Gpu, shared: &Shared, layouts: &Layouts) -> Self {
+        let code = module(
+            gpu,
+            &[
+                "frame",
+                "atmosphere",
+                "view",
+                "scene",
+                "material",
+                "gbuffer",
+            ],
+        );
+        let (f, v) = (Some(&shared.frame_layout), Some(&shared.view_layout));
+        let (scene, light) = (Some(&layouts.scene), Some(&layouts.light));
+        let geometry = pipeline_layout(gpu, &[f, v, scene]);
+        let lit = pipeline_layout(gpu, &[f, v, None, light]);
+        let glass_layout = pipeline_layout(gpu, &[f, v, scene, light]);
+
+        let targets = |blend: Option<wgpu::BlendState>| {
+            let mask = if blend.is_some() {
+                wgpu::ColorWrites::COLOR
+            } else {
+                wgpu::ColorWrites::ALL
+            };
+            [ALBEDO, NORMAL, MATERIAL, MOTION, HDR].map(|format| {
+                Some(wgpu::ColorTargetState {
+                    format,
+                    blend: blend.filter(|_| format != MOTION),
+                    write_mask: if blend.is_some() && format == MOTION {
+                        wgpu::ColorWrites::empty()
+                    } else {
+                        mask
+                    },
+                })
+            })
+        };
+        let solid = targets(None);
+        let decal = targets(Some(wgpu::BlendState::ALPHA_BLENDING));
+        let back = Some(wgpu::Face::Back);
+        let mesh = |fragment, targets, cull, write_depth, bias| MeshPipeline {
+            module: &code,
+            layout: &geometry,
+            vertex: "vs",
+            fragment: Some(fragment),
+            targets,
+            cull,
+            write_depth,
+            bias,
+        };
+        let toward = wgpu::DepthBiasState {
+            constant: 64,
+            slope_scale: 1.5,
+            clamp: 0.0,
+        };
+        let gbuffer = [
+            mesh("fs", &solid, back, true, Default::default()).build(gpu, "opaque"),
+            mesh("fs_cutout", &solid, None, true, Default::default()).build(gpu, "cutout"),
+            mesh("fs_decal", &decal, back, false, toward).build(gpu, "decal"),
+        ];
+        let away = wgpu::DepthBiasState {
+            constant: -2,
+            slope_scale: -1.75,
+            clamp: 0.0,
+        };
+        let depth = [None, Some("fs_depth")].map(|fragment| {
+            MeshPipeline {
+                module: &code,
+                layout: &geometry,
+                vertex: "vs_depth",
+                fragment,
+                targets: &[],
+                cull: None,
+                write_depth: true,
+                bias: away,
+            }
+            .build(gpu, "depth")
+        });
+
+        let lighting = ["frame", "atmosphere", "view", "lighting"];
+        let with = |extra: &str| {
+            let mut files = lighting.to_vec();
+            files.push(extra);
+            module(gpu, &files)
+        };
+        let deferred = fullscreen(gpu, &with("deferred"), "fs", &lit, HDR, None);
+        let glass_code = module(
+            gpu,
+            &["frame", "atmosphere", "view", "scene", "lighting", "glass"],
+        );
+        let blended = |alpha| {
+            [Some(wgpu::ColorTargetState {
+                format: HDR,
+                blend: Some(over(alpha)),
+                write_mask: wgpu::ColorWrites::ALL,
+            })]
+        };
+        let glass = MeshPipeline {
+            module: &glass_code,
+            layout: &glass_layout,
+            vertex: "vs",
+            fragment: Some("fs"),
+            targets: &blended(wgpu::BlendFactor::SrcAlpha),
+            cull: None,
+            write_depth: false,
+            bias: Default::default(),
+        }
+        .build(gpu, "glass");
+        let weather_code = with("weather");
+        let weather = gpu
+            .device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("precipitation"),
+                layout: Some(&lit),
+                vertex: wgpu::VertexState {
+                    module: &weather_code,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleStrip,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &weather_code,
+                    entry_point: Some("fs"),
+                    compilation_options: Default::default(),
+                    targets: &blended(wgpu::BlendFactor::One),
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
+        let fog_layout = pipeline_layout(gpu, &[f, v, Some(&layouts.fog_out), light]);
+        let windshield_layout = pipeline_layout(gpu, &[f, Some(&layouts.windshield)]);
+        Self {
+            gbuffer,
+            depth,
+            deferred,
+            glass,
+            weather,
+            fog: compute(gpu, &with("fog"), "main", &fog_layout),
+            windshield: compute(
+                gpu,
+                &module(gpu, &["frame", "windshield"]),
+                "main",
+                &windshield_layout,
+            ),
+            lines: None,
+        }
+    }
+}
+
+fn line_pipeline(gpu: &Gpu, shared: &Shared, format: TextureFormat) -> wgpu::RenderPipeline {
+    let code = module(gpu, &["frame", "view", "lines"]);
+    let layout = pipeline_layout(
+        gpu,
+        &[Some(&shared.frame_layout), Some(&shared.view_layout)],
+    );
+    gpu.device
+        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("lines"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &code,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: 28,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::LineList,
+                ..Default::default()
+            },
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &code,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
         })
-        .collect()
-}
-
-fn view_uniform(camera: &Camera, prev: &Camera, aspect: f32, size: [u32; 2]) -> ViewUniform {
-    let rotation = camera.view();
-    let view_proj = camera.projection(aspect) * rotation;
-    let (cell, offset) = split(camera.position);
-    let (prev_cell, prev_offset) = split(prev.position);
-    ViewUniform {
-        view_proj,
-        inv_view_proj: view_proj.inverse(),
-        clean_view_proj: view_proj,
-        prev_view_proj: prev.projection(aspect) * prev.view(),
-        rotation,
-        cell: cell.to_array(),
-        near: camera.near,
-        offset: offset.to_array(),
-        tan_half_fov: (camera.fov_y * 0.5).tan(),
-        prev_cell: prev_cell.to_array(),
-        aspect,
-        prev_offset: prev_offset.to_array(),
-        kind: 0,
-        size: size.map(|s| s as f32),
-        jitter: [0.0; 2],
-        pad: [0.0; 4],
-    }
 }

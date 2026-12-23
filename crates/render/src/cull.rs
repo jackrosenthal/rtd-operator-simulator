@@ -27,18 +27,11 @@ impl Culling {
         Self { pipeline }
     }
 
-    pub fn run(
-        &self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        draws: &Draws,
-        views: u32,
-        timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
-    ) {
+    pub fn run(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, draws: &Draws, views: u32) {
         draws.reset_commands(encoder, views);
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("cull"),
-            timestamp_writes: timestamps,
+            timestamp_writes: None,
         });
         pass.set_pipeline(&self.pipeline);
         for i in 0..views {

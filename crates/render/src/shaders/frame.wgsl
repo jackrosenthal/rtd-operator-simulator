@@ -1,0 +1,242 @@
+// Values shared by every pass of a frame.
+
+struct Frame {
+    sun_dir: vec3f,
+    time: f32,
+    moon_dir: vec3f,
+    moon_phase: f32,
+    // Rows that rotate world directions into equatorial ones.
+    stars0: vec4f,
+    stars1: vec4f,
+    stars2: vec4f,
+
+    clouds: f32,
+    cirrus: f32,
+    visibility: f32,
+    rain: f32,
+    snow: f32,
+    wetness: f32,
+    snow_cover: f32,
+    windows_lit: f32,
+
+    wind: vec2f,
+    // Drift of the clouds, in meters.
+    cloud_offset: vec2f,
+
+    // Main camera position.
+    cell: vec3i,
+    index: u32,
+    offset: vec3f,
+    dt: f32,
+
+    // Camera-relative position to shadow UV and depth.
+    cascades: array<mat4x4f, 4>,
+    cascade_texel: vec4f,
+    // Meters of depth per unit of shadow depth.
+    cascade_depth: vec4f,
+    spots: array<mat4x4f, 4>,
+    precipitation: mat4x4f,
+
+    cascade_count: u32,
+    light_count: u32,
+    // Bit 0 ambient occlusion, 1 reflections, 2 volumetrics, 3 temporal, 4 precipitation map.
+    features: u32,
+    // Discards adaptation and history.
+    reset: u32,
+
+    exposure_offset: f32,
+    // Height of the main camera above sea level, in kilometers.
+    altitude: f32,
+    windshield: vec2f,
+
+    // Pivot, then start and end of the blade.
+    wiper_shape: array<vec4f, 2>,
+    // Previous and current angle, then 1 when present.
+    wiper_sweep: array<vec4f, 2>,
+
+    sky_phase: u32,
+    sky_phases: u32,
+    motion_blur: f32,
+    bloom: f32,
+    sharpen: f32,
+    volume_far: f32,
+    // 0 disables the precipitation map.
+    precipitation_depth: f32,
+    spare: f32,
+    // Toward the light that casts the cascades: the sun, or the moon.
+    key_dir: vec3f,
+    key_is_moon: f32,
+}
+
+// Written on the GPU, one frame behind.
+struct FrameState {
+    // Multiplies luminance in cd/m^2 before storing in the HDR target.
+    exposure: f32,
+    prev_exposure: f32,
+    average: f32,
+    pad: f32,
+    // Illuminance in lux on a surface facing the light.
+    sun: vec4f,
+    moon: vec4f,
+    // Irradiance over pi, as spherical harmonics.
+    sh: array<vec4f, 9>,
+}
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var<storage, read> state: FrameState;
+@group(0) @binding(2) var clamp_sampler: sampler;
+@group(0) @binding(3) var repeat_sampler: sampler;
+@group(0) @binding(4) var shadow_sampler: sampler_comparison;
+@group(0) @binding(5) var point_sampler: sampler;
+@group(0) @binding(6) var surface_sampler: sampler;
+@group(0) @binding(7) var noise_volume: texture_3d<f32>;
+// Depth seen from above, for what rain and snow reach.
+@group(0) @binding(8) var precipitation_map: texture_depth_2d;
+
+const PI = 3.14159265359;
+const TAU = 6.28318530718;
+
+const FEATURE_AO = 1u;
+const FEATURE_SSR = 2u;
+const FEATURE_VOLUMETRICS = 4u;
+const FEATURE_TEMPORAL = 8u;
+const FEATURE_PRECIPITATION_MAP = 16u;
+
+const MODEL_STANDARD = 0u;
+const MODEL_CAR_PAINT = 1u;
+const MODEL_FOLIAGE = 2u;
+const MODEL_UNLIT = 3u;
+const MODEL_SKIN = 4u;
+const MODEL_HAIR = 5u;
+const MODEL_CLOTH = 6u;
+
+fn luminance(c: vec3f) -> f32 {
+    return dot(c, vec3f(0.2126, 0.7152, 0.0722));
+}
+
+fn hash11(p: f32) -> f32 {
+    var x = fract(p * 0.1031);
+    x *= x + 33.33;
+    x *= x + x;
+    return fract(x);
+}
+
+fn hash21(p: vec2f) -> f32 {
+    var q = fract(vec3f(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+fn hash22(p: vec2f) -> vec2f {
+    var q = fract(vec3f(p.xyx) * vec3f(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+fn hash33(p: vec3f) -> vec3f {
+    var q = fract(p * vec3f(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yxz + 33.33);
+    return fract((q.xxy + q.yxx) * q.zyx);
+}
+
+fn value_noise(p: vec2f) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash21(i), hash21(i + vec2f(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2f(0.0, 1.0)), hash21(i + vec2f(1.0, 1.0)), u.x),
+        u.y,
+    );
+}
+
+fn fbm(p: vec2f) -> f32 {
+    return value_noise(p) * 0.5 + value_noise(p * 2.03 + 17.1) * 0.3 + value_noise(p * 4.11 + 5.7) * 0.2;
+}
+
+// Interleaved gradient noise, shifted every frame when frames accumulate.
+fn dither(pixel: vec2f) -> f32 {
+    var p = floor(pixel);
+    if (frame.features & FEATURE_TEMPORAL) != 0u {
+        p += 5.588238 * f32(frame.index % 64u);
+    }
+    return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
+}
+
+fn oct_encode(n: vec3f) -> vec2f {
+    let p = n.xy / (abs(n.x) + abs(n.y) + abs(n.z));
+    if n.z >= 0.0 { return p; }
+    return (1.0 - abs(p.yx)) * select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0));
+}
+
+fn oct_unpack(e: vec2f) -> vec3f {
+    var v = vec3f(e, 1.0 - abs(e.x) - abs(e.y));
+    if v.z < 0.0 {
+        v = vec3f((1.0 - abs(v.yx)) * select(vec2f(-1.0), vec2f(1.0), v.xy >= vec2f(0.0)), v.z);
+    }
+    return normalize(v);
+}
+
+// Two tangents of a normal.
+fn basis(n: vec3f) -> mat2x3f {
+    let s = select(-1.0, 1.0, n.z >= 0.0);
+    let a = -1.0 / (s + n.z);
+    let b = n.x * n.y * a;
+    return mat2x3f(
+        vec3f(1.0 + s * n.x * n.x * a, s * b, -s * n.x),
+        vec3f(b, s + n.y * n.y * a, -n.y),
+    );
+}
+
+fn tile_noise(p: vec3f) -> vec4f {
+    return textureSampleLevel(noise_volume, repeat_sampler, p, 0.0);
+}
+
+// Share of the light from above that vehicles, awnings, and trees let
+// through to a main-camera-relative position.
+fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> f32 {
+    if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return 1.0; }
+    // Step off vertical surfaces, so walls do not cover themselves.
+    let start = p + vec3f(n.xy * 0.75, 0.12 * n.z);
+    let c = frame.precipitation * vec4f(start, 1.0);
+    let edge = max(abs(c.x - 0.5), abs(c.y - 0.5)) * 2.0;
+    if edge > 0.98 { return 1.0; }
+    let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
+    var open = 0.0;
+    for (var i = 0; i < 8; i++) {
+        let a = f32(i) * 2.39996 + noise * TAU;
+        let r = sqrt((f32(i) + 0.5) / 8.0);
+        let o = vec2f(cos(a), sin(a)) * r;
+        let near = c.xy + o * 0.7 * per_meter;
+        let gap = (textureSampleLevel(precipitation_map, point_sampler, near, 0) - c.z) * frame.precipitation_depth;
+        // High covers hide a smaller share of the sky, so look farther out.
+        let far = c.xy + o * (0.7 + max(gap, 0.0) * 0.5) * per_meter;
+        let top = (textureSampleLevel(precipitation_map, point_sampler, far, 0) - c.z) * frame.precipitation_depth;
+        open += 1.0 - smoothstep(0.1, 0.4, top);
+    }
+    return mix(mix(0.1, 1.0, open / 8.0), 1.0, smoothstep(0.85, 0.98, edge));
+}
+
+// 1 where rain falls on a main-camera-relative position, 0 under cover.  `n`
+// is the surface's normal, or zero in the air.
+fn open_sky(p: vec3f, n: vec3f) -> f32 {
+    if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return 1.0; }
+    let q = frame.precipitation * vec4f(p, 1.0);
+    if any(q.xy < vec2f(0.0)) || any(q.xy > vec2f(1.0)) { return 1.0; }
+    // Wind carries drops under edges, farther the higher the cover.
+    let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
+    // A slope rises beside the point without covering the point.
+    let rise = -n.xy / max(n.z, 0.3);
+    let bias = 0.0025 + length(rise) * 0.15 / frame.precipitation_depth;
+    var open = 0.0;
+    for (var i = 0; i < 6; i++) {
+        let a = f32(i) * 2.39996 + 0.5;
+        let d = vec2f(cos(a), sin(a)) * sqrt((f32(i) + 0.5) / 6.0);
+        let o = d * vec2f(1.0, -1.0) * per_meter;
+        let up = dot(rise, d) / frame.precipitation_depth;
+        let gap = (textureSampleLevel(precipitation_map, point_sampler, q.xy + o * 0.4, 0) - q.z - up * 0.4) * frame.precipitation_depth;
+        let spread = 0.04 + max(gap, 0.0) * 0.25;
+        open += textureSampleCompareLevel(precipitation_map, shadow_sampler, q.xy + o * spread, q.z + up * spread + bias);
+    }
+    return open / 6.0;
+}

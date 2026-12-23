@@ -1,0 +1,104 @@
+struct Targets {
+    @location(0) albedo: vec4f,
+    @location(1) normal: vec4f,
+    @location(2) material: vec4f,
+    @location(3) motion: vec2f,
+    @location(4) emissive: vec4f,
+}
+
+@vertex
+fn vs(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_index) draw: u32) -> Varyings {
+    return transform(v, index, draw);
+}
+
+fn motion(v: Varyings) -> vec2f {
+    // From this frame's UV to the previous frame's.
+    let d = v.before.xy / v.before.z - v.now.xy / v.now.z;
+    return d * vec2f(0.5, -0.5);
+}
+
+fn write(v: Varyings, s: Surf) -> Targets {
+    var out: Targets;
+    out.albedo = vec4f(s.albedo, s.ao);
+    // Keep the shading normal toward the viewer.
+    let to_eye = normalize(-v.position);
+    var n = s.normal;
+    let d = dot(n, to_eye);
+    if d < 0.02 { n = normalize(n + to_eye * (0.02 - d)); }
+    // Normals that vary within a pixel widen the highlight.
+    let dn = dpdx(n);
+    let dm = dpdy(n);
+    let variance = min(0.5 * (dot(dn, dn) + dot(dm, dm)), 0.18);
+    let a = s.roughness * s.roughness;
+    let rough = sqrt(sqrt(saturate(a * a + variance)));
+    out.normal = vec4f(oct_encode(n), rough, s.sky);
+    out.material = vec4f(s.metallic, s.param, s.retro, f32(s.model) / 255.0);
+    out.motion = motion(v);
+    out.emissive = vec4f(min(s.emissive * state.exposure, vec3f(60000.0)), 1.0);
+    return out;
+}
+
+@fragment
+fn fs(v: Varyings) -> Targets {
+    return write(v, evaluate(v, true));
+}
+
+fn cutout(v: Varyings) -> bool {
+    let m = materials[v.ids.x];
+    if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return false; }
+    let dx = dpdx(v.uv);
+    let dy = dpdy(v.uv);
+    let a = sample_image(m.maps.x, v.uv, dx, dy, true).a;
+    // Mips average alpha away; restore the coverage with distance.
+    let e = image_table[m.maps.x];
+    let texels = f32(256u << bitcast<u32>(e.z));
+    let mip = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) * texels * texels), 0.0);
+    return a * (1.0 + mip * 0.2) < 0.45;
+}
+
+@fragment
+fn fs_cutout(v: Varyings, @builtin(front_facing) front: bool) -> Targets {
+    if cutout(v) { discard; }
+    return write(v, evaluate(v, front));
+}
+
+@fragment
+fn fs_decal(v: Varyings) -> Targets {
+    let s = evaluate(v, true);
+    if s.alpha < 0.004 { discard; }
+    var out = write(v, s);
+    out.albedo.a = s.alpha;
+    out.normal.a = s.alpha;
+    out.material.a = s.alpha;
+    out.emissive.a = s.alpha;
+    return out;
+}
+
+// Depth only.
+
+struct Depth {
+    @builtin(position) clip: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) @interpolate(flat) ids: vec2u,
+}
+
+@vertex
+fn vs_depth(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_index) draw: u32) -> Depth {
+    let ids = visible[draw];
+    let inst = instances[ids.x];
+    let s = deform(v, index, lods[ids.y], inst);
+    var id = v.material & 0xffffu;
+    if inst.material != NONE { id = inst.material; }
+    var p = to_view_space(inst, s.position);
+    if materials[id].kind == KIND_FOLIAGE {
+        p += sway(p + view.offset + inst.seed * 40.0, materials[id].params.y, v.color.a, frame.time);
+    }
+    return Depth(view.view_proj * vec4f(p, 1.0), v.uv, vec2u(id, ids.x));
+}
+
+@fragment
+fn fs_depth(v: Depth) {
+    let m = materials[v.ids.x];
+    if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return; }
+    if sample_image(m.maps.x, v.uv, dpdx(v.uv), dpdy(v.uv), true).a < 0.4 { discard; }
+}

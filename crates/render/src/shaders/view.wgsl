@@ -21,9 +21,10 @@ struct View {
     kind: u32,
     size: vec2f,
     jitter: vec2f,
-    // Camera-relative world position modulo 256 m equals the position plus
-    // `offset`.
-    pad: vec4f,
+    // Add to a position relative to this view for one relative to the main
+    // camera.
+    to_main: vec3f,
+    lod_bias: f32,
 }
 
 @group(1) @binding(0) var<uniform> view: View;

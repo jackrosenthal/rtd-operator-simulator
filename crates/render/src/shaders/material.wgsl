@@ -1,0 +1,463 @@
+// Evaluates a material at a pixel.
+
+struct Surf {
+    albedo: vec3f,
+    alpha: f32,
+    normal: vec3f,
+    roughness: f32,
+    geometric: vec3f,
+    metallic: f32,
+    emissive: vec3f,
+    ao: f32,
+    // Share of the sky seen.
+    sky: f32,
+    param: f32,
+    retro: f32,
+    model: u32,
+}
+
+struct Texel {
+    albedo: vec3f,
+    normal: vec3f,
+    orm: vec3f,
+    height: f32,
+}
+
+struct Mapped {
+    // UVs per axis with derivatives, and blend weights.
+    uv: array<vec2f, 3>,
+    dx: array<vec2f, 3>,
+    dy: array<vec2f, 3>,
+    weight: vec3f,
+    planar: bool,
+}
+
+fn unpack_normal(t: vec4f, strength: f32) -> vec3f {
+    let xy = (t.xy * 2.0 - 1.0) * strength;
+    return vec3f(xy, sqrt(max(1.0 - dot(xy, xy), 0.05)));
+}
+
+fn fetch(layer: u32, uv: vec2f, dx: vec2f, dy: vec2f, strength: f32) -> Texel {
+    var t: Texel;
+    t.albedo = textureSampleGrad(surface_albedo, surface_sampler, uv, layer, dx, dy).rgb;
+    t.normal = unpack_normal(textureSampleGrad(surface_normal, surface_sampler, uv, layer, dx, dy), strength);
+    let orm = textureSampleGrad(surface_orm, surface_sampler, uv, layer, dx, dy);
+    t.orm = orm.rgb;
+    t.height = orm.a;
+    return t;
+}
+
+// Blends two shifted copies, which `vary` picks, to hide the repeat.
+fn fetch_varied(layer: u32, uv: vec2f, dx: vec2f, dy: vec2f, strength: f32, vary: f32) -> Texel {
+    if vary < 0.0 { return fetch(layer, uv, dx, dy, strength); }
+    let cell = floor(vary * 9.0);
+    let f = smoothstep(0.35, 0.65, fract(vary * 9.0));
+    let a = fetch(layer, uv + hash22(vec2f(cell, 3.0)), dx, dy, strength);
+    if f <= 0.0 { return a; }
+    let b = fetch(layer, uv + hash22(vec2f(cell + 1.0, 3.0)), dx, dy, strength);
+    if f >= 1.0 { return b; }
+    return Texel(mix(a.albedo, b.albedo, f), mix(a.normal, b.normal, f), mix(a.orm, b.orm, f), mix(a.height, b.height, f));
+}
+
+// Normal in the returned texel is in world space.
+fn sample_surface(layer: u32, scale: f32, m: Mapped, frame3: mat3x3f, strength: f32, vary: f32) -> Texel {
+    if m.planar {
+        var t = fetch_varied(layer, m.uv[0] * scale, m.dx[0] * scale, m.dy[0] * scale, strength, vary);
+        t.normal = normalize(frame3 * t.normal);
+        return t;
+    }
+    var out = Texel(vec3f(0.0), vec3f(0.0), vec3f(0.0), 0.0);
+    let n = frame3[2];
+    for (var a = 0u; a < 3u; a++) {
+        let w = m.weight[a];
+        if w < 0.01 { continue; }
+        let t = fetch_varied(layer, m.uv[a] * scale, m.dx[a] * scale, m.dy[a] * scale, strength, vary);
+        out.albedo += t.albedo * w;
+        out.orm += t.orm * w;
+        out.height += t.height * w;
+        // Whiteout blend per axis.
+        var tn = vec3f(0.0);
+        if a == 0u { tn = vec3f(0.0, t.normal.x, t.normal.y); }
+        if a == 1u { tn = vec3f(t.normal.x, 0.0, t.normal.y); }
+        if a == 2u { tn = vec3f(t.normal.x, t.normal.y, 0.0); }
+        out.normal += tn * w;
+    }
+    out.normal = normalize(out.normal + n);
+    return out;
+}
+
+fn map_axes(p: vec3f, axis: vec3f) -> Mapped {
+    var m: Mapped;
+    let dx = dpdx(p);
+    let dy = dpdy(p);
+    m.uv = array(p.yz, p.xz, p.xy);
+    m.dx = array(dx.yz, dx.xz, dx.xy);
+    m.dy = array(dy.yz, dy.xz, dy.xy);
+    var w = pow(abs(axis), vec3f(6.0));
+    w /= w.x + w.y + w.z;
+    w = max(w - 0.02, vec3f(0.0));
+    m.weight = w / (w.x + w.y + w.z);
+    m.planar = false;
+    return m;
+}
+
+struct Room { color: vec3f, blind: f32 }
+
+// Light leaving a furnished room behind glass, in cd/m^2.  `p` is in meters
+// on the facade; `ray` points inward along -z.
+fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, daylight: vec3f) -> Room {
+    let cell = floor(p / size.xy);
+    let h = hash33(vec3f(cell + 0.5, seed * 91.7 + 3.1));
+    let h2 = hash33(vec3f(cell * 1.7 + 11.5, seed * 37.1 + 8.2));
+    var ray = ray_in;
+    ray = select(ray, vec3f(1e-4), abs(ray) < vec3f(1e-4));
+    let o = vec3f(p - cell * size.xy, 0.0);
+    let depth = size.z * (0.7 + 0.6 * h2.x);
+    let box = vec3f(size.xy, depth);
+    // Distances to the side, floor or ceiling, and back planes.
+    let tx = select((0.0 - o.x) / ray.x, (box.x - o.x) / ray.x, ray.x > 0.0);
+    let ty = select((0.0 - o.y) / ray.y, (box.y - o.y) / ray.y, ray.y > 0.0);
+    let tz = -box.z / min(ray.z, -1e-4);
+    let t = min(tx, min(ty, tz));
+    let hit = o + ray * t;
+    let into = -hit.z / box.z;
+
+    let walls = mix(vec3f(0.62, 0.58, 0.52), vec3f(0.5, 0.56, 0.6), h.x) * (0.7 + 0.5 * h.y);
+    var albedo = walls;
+    var facing_light = 0.75;
+    var glow = 0.0;
+    if t == ty {
+        if ray.y > 0.0 {
+            albedo = vec3f(0.75);
+            facing_light = 0.35;
+            let g = abs(fract(vec2f(hit.x / 2.4, -hit.z / 2.4)) - 0.5);
+            glow = f32(g.x < 0.26 && g.y < 0.12);
+        } else {
+            albedo = mix(vec3f(0.2, 0.17, 0.14), vec3f(0.3, 0.3, 0.32), h.z);
+            facing_light = 1.0;
+        }
+    } else if t == tz {
+        // Doorway or picture on the back wall.
+        let u = hit.xy / box.xy;
+        let door = f32(abs(u.x - 0.25 - 0.5 * h.z) < 0.12 && u.y < 0.72);
+        albedo *= 1.0 - 0.6 * door;
+        let picture = f32(abs(u.x - 0.75 + 0.5 * h.z) < 0.13 && abs(u.y - 0.58) < 0.14);
+        albedo = mix(albedo, h2 * 0.5, picture);
+    }
+    // Desks and shelves as a plane part way in.
+    let tf = -box.z * (0.35 + 0.3 * h.y) / min(ray.z, -1e-4);
+    if tf < t {
+        let f = o + ray * tf;
+        let u = f.x / box.x;
+        let skyline = 0.75 + 0.55 * step(0.55, hash11(floor(u * 4.0) + h.x * 57.0))
+            * hash11(floor(u * 9.0) + h.z * 31.0);
+        if f.y < skyline && abs(u - 0.5) < 0.42 {
+            albedo = mix(vec3f(0.16, 0.12, 0.09), vec3f(0.3), hash11(floor(u * 4.0) + h.y * 77.0));
+            facing_light = 0.7;
+            glow = 0.0;
+        }
+    }
+    let on = f32(h2.y < lit_share);
+    let lamp = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.95, 0.97, 1.0), step(0.45, h2.z)) * mix(120.0, 420.0, h.z);
+    var c = albedo / PI * facing_light * (lamp * on + daylight * 0.28 * exp(-into * 2.4));
+    c += lamp * on * glow * 6.0;
+    // Blinds, drawn to a random height.
+    let drop = select(0.0, 0.25 + 0.75 * hash11(h.y * 53.0 + cell.x), h.x > 0.45);
+    let v = o.y / size.y;
+    var blind = 0.0;
+    if v > 1.0 - drop {
+        blind = 1.0;
+        let slat = 0.75 + 0.25 * sin(o.y * 125.0);
+        c = vec3f(0.72, 0.7, 0.64) * slat / PI * (daylight * 0.5 + lamp * on * 0.35);
+    }
+    return Room(c, blind);
+}
+
+fn window_share() -> f32 {
+    let dusk = smoothstep(0.1, -0.1, frame.sun_dir.z);
+    return mix(0.35, 1.0, dusk);
+}
+
+fn day_illuminance() -> vec3f {
+    return max(state.sh[0].rgb * 0.282 * PI, vec3f(0.0)) + state.sun.rgb * max(frame.sun_dir.z, 0.0) * 0.25;
+}
+
+fn evaluate(v: Varyings, front: bool) -> Surf {
+    let m = materials[v.ids.x];
+    let inst = instances[v.ids.y];
+    let vertex_tint = pow(v.color.rgb, vec3f(2.2));
+    var s: Surf;
+    var n = normalize(v.normal);
+    if !front && (m.flags & MAT_DOUBLE_SIDED) != 0u { n = -n; }
+    s.geometric = n;
+    let t = normalize(v.tangent.xyz - n * dot(n, v.tangent.xyz) + vec3f(1e-6, 0.0, 0.0));
+    let b = cross(n, t) * v.tangent.w;
+    let frame3 = mat3x3f(t, b, n);
+    let uv = v.uv;
+    let uv_dx = dpdx(uv);
+    let uv_dy = dpdy(uv);
+
+    s.albedo = m.color * vertex_tint * instance_tint(inst, m.flags);
+    s.alpha = 1.0;
+    s.normal = n;
+    s.roughness = m.roughness;
+    s.metallic = m.metallic;
+    s.ao = 1.0;
+    s.sky = v.sky;
+    s.param = 0.0;
+    s.retro = m.params2.z;
+    s.model = MODEL_STANDARD;
+
+    // Broad stains and fine speckle, from tiling noise.
+    let blot = tile_noise(v.wrapped / 32.0 + inst.seed);
+    let fine = tile_noise(v.wrapped / 4.0 + inst.seed * 3.0);
+
+    var height = 0.5;
+    if m.surfaces.x != NONE {
+        var map: Mapped;
+        if (m.flags & MAT_WORLD) != 0u {
+            map = map_axes(v.wrapped, n);
+        } else if (m.flags & MAT_OBJECT) != 0u {
+            let o = v.object;
+            map = map_axes(o, normalize(cross(dpdx(o), dpdy(o)) + vec3f(0.0, 0.0, 1e-9)));
+        } else {
+            map.planar = true;
+            map.uv[0] = uv;
+            map.dx[0] = uv_dx;
+            map.dy[0] = uv_dy;
+        }
+        let vary = select(-1.0, blot.g * 0.7 + blot.b * 0.3, (m.flags & MAT_VARIED) != 0u);
+        var texel = sample_surface(m.surfaces.x, m.scales.x, map, frame3, m.normal_strength, vary);
+        if m.surfaces.y != NONE && v.color.a < 0.999 {
+            let other = sample_surface(m.surfaces.y, m.scales.y, map, frame3, m.normal_strength, vary);
+            let k = saturate((v.color.a - 0.5) * 3.0 + 0.5 + (texel.height - other.height) * 1.5
+                + (fine.r - 0.5) * 0.8);
+            texel.albedo = mix(other.albedo, texel.albedo, k);
+            texel.normal = normalize(mix(other.normal, texel.normal, k));
+            texel.orm = mix(other.orm, texel.orm, k);
+            texel.height = mix(other.height, texel.height, k);
+        }
+        s.albedo *= texel.albedo;
+        s.normal = texel.normal;
+        s.ao = texel.orm.r;
+        s.roughness *= texel.orm.g;
+        s.metallic = max(s.metallic, texel.orm.b);
+        height = texel.height;
+        // Hide the repeat.
+        s.albedo *= 0.82 + 0.36 * blot.r;
+    }
+    if m.maps.y != NONE {
+        let c = sample_image(m.maps.y, uv, uv_dx, uv_dy, false);
+        s.normal = normalize(frame3 * unpack_normal(c, m.normal_strength));
+    }
+    if m.maps.z != NONE {
+        let c = sample_image(m.maps.z, uv, uv_dx, uv_dy, false);
+        s.ao *= c.r;
+        s.roughness *= c.g;
+        s.metallic = c.b;
+    }
+    if m.maps.x != NONE {
+        let c = sample_image(m.maps.x, uv, uv_dx, uv_dy, true);
+        s.albedo *= c.rgb;
+        s.alpha = c.a;
+    }
+    s.emissive = m.emissive * inst.emissive;
+    if m.maps.w != NONE {
+        s.emissive *= sample_image(m.maps.w, uv, uv_dx, uv_dy, true).rgb;
+    }
+
+    // Dust in the hollows, and streaks below edges.
+    let dirt = saturate(m.grime + inst.dirt);
+    if dirt > 0.0 {
+        let vertical = 1.0 - abs(n.z);
+        let streaks = tile_noise(vec3f(v.wrapped.xy / 2.0, v.wrapped.z / 32.0)).g;
+        let k = saturate(dirt * (0.25 + 1.2 * mix(blot.g, streaks, vertical * 0.7)) * (1.3 - 0.6 * height));
+        s.albedo = mix(s.albedo, s.albedo * 0.45 + vec3f(0.035, 0.03, 0.024), k);
+        s.roughness = mix(s.roughness, 0.92, k * 0.8);
+        s.metallic *= 1.0 - 0.7 * k;
+    }
+
+    switch m.kind {
+        case KIND_CAR_PAINT: {
+            s.model = MODEL_CAR_PAINT;
+            s.param = 1.0;
+            if m.params.x > 0.0 {
+                let sparkle = hash33(floor(v.object * 700.0)) - 0.5;
+                let near = saturate(1.5 - length(v.position) * 0.15);
+                s.normal = normalize(s.normal + sparkle * m.params.x * 0.25 * near);
+                s.metallic = m.params.x * 0.8;
+            }
+            // Dirt dulls the clearcoat.
+            s.param = 1.0 - 0.6 * dirt * blot.g;
+        }
+        case KIND_FOLIAGE: {
+            s.model = MODEL_FOLIAGE;
+            s.param = m.params.x;
+            s.albedo *= 0.8 + 0.4 * hash11(floor(inst.seed * 97.0) + 0.5);
+        }
+        case KIND_DECAL: {
+            let wear = m.params.x;
+            let worn = fine.r * 0.6 + fine.a * 0.4 + (height - 0.5) * 0.5;
+            s.alpha *= v.color.a * mix(1.0, smoothstep(wear - 0.18, wear + 0.1, worn), step(0.001, wear));
+        }
+        case KIND_WINDOW, KIND_FACADE: {
+            let to_eye = normalize(-v.position);
+            var p = uv;
+            var size = m.params.xyz;
+            var is_glass = 1.0;
+            if m.kind == KIND_FACADE {
+                let cell_size = m.params.xy;
+                let q = fract(uv / cell_size) * cell_size - cell_size * 0.5;
+                let half_window = m.params2.xy * 0.5;
+                let d = abs(q) - half_window;
+                let edge = max(d.x, d.y);
+                let px = max(length(uv_dx), length(uv_dy)) * 0.7;
+                is_glass = 1.0 - smoothstep(-px, px, edge + 0.06);
+                let framing = (1.0 - smoothstep(-px, px, edge)) * (1.0 - is_glass);
+                let mullion = 1.0 - smoothstep(-px, px, min(abs(q.x), abs(q.y - half_window.y * 0.35)) - 0.025);
+                let frame_color = mix(vec3f(0.06), vec3f(0.6), step(0.5, hash11(inst.seed * 13.0)));
+                let k = saturate(framing + mullion * is_glass);
+                is_glass *= 1.0 - mullion;
+                // Shade under the lintel, and the sill's dust.
+                s.albedo *= 1.0 - 0.35 * smoothstep(0.3, 0.0, edge) * step(0.0, q.y - half_window.y);
+                s.albedo = mix(s.albedo, frame_color, k);
+                s.roughness = mix(s.roughness, 0.5, k);
+                s.normal = normalize(mix(s.normal, n, max(k, is_glass)));
+                size = vec3f(cell_size, m.params.z);
+            }
+            if is_glass > 0.0 {
+                let ray = -vec3f(dot(to_eye, t), dot(to_eye, b), dot(to_eye, n));
+                // Shrink the view into a recess behind the glass.
+                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance());
+                let facing = abs(ray.z);
+                let through = 1.0 - pow(1.0 - facing, 5.0);
+                s.emissive += r.color * is_glass * through * 0.8 * vec3f(0.86, 0.95, 0.93) * inst.emissive;
+                s.albedo = mix(s.albedo, vec3f(0.015), is_glass);
+                s.roughness = mix(s.roughness, 0.04, is_glass);
+                s.metallic = mix(s.metallic, 0.0, is_glass);
+                // Panes sit slightly out of plane, which breaks up reflections.
+                let pane = hash33(vec3f(floor(p / size.xy), inst.seed * 19.0)) - 0.5;
+                s.normal = normalize(mix(s.normal, n + (t * pane.x + b * pane.y) * 0.012, is_glass));
+                s.ao = mix(s.ao, 1.0, is_glass);
+            }
+        }
+        case KIND_SCREEN: {
+            if m.params.x > 0.0 {
+                // Lit dots on a dark board.
+                let grid = uv * m.params.xy;
+                let px = max(length(uv_dx * m.params.xy), length(uv_dy * m.params.xy));
+                let center = (floor(grid) + 0.5) / m.params.xy;
+                var c = sample_image(m.maps.w, center, vec2f(0.0), vec2f(0.0), true).rgb;
+                let d = length(fract(grid) - 0.5);
+                let lens = 1.0 - smoothstep(0.32, 0.46, d);
+                let dot_mask = mix(lens, 0.42, saturate(px * 1.6 - 0.3));
+                s.emissive = m.emissive * inst.emissive * c * dot_mask * 2.0;
+                s.albedo = mix(vec3f(0.012), vec3f(0.03), dot_mask);
+                s.roughness = 0.4;
+            }
+        }
+        case KIND_MIRROR: {
+            let layer = u32(m.params.x);
+            let q = vec2f(1.0 - uv.x, 1.0 - uv.y);
+            let c = textureSampleLevel(view_images, clamp_sampler, q, layer, 0.0).rgb;
+            // The view is exposed already.
+            s.emissive = c * 0.88 / state.exposure;
+            s.albedo = vec3f(0.0);
+            s.model = MODEL_UNLIT;
+        }
+        case KIND_WATER: {
+            let p0 = v.wrapped.xy;
+            let w1 = tile_noise(vec3f(p0 / 8.0 + frame.time * 0.03, frame.time * 0.05)).xy;
+            let w2 = tile_noise(vec3f(p0.yx / 2.0 - frame.time * 0.06, frame.time * 0.08)).xy;
+            s.normal = normalize(n + vec3f((w1 - 0.5) * 0.07 + (w2 - 0.5) * 0.05, 0.0));
+            s.albedo = vec3f(0.018, 0.028, 0.025);
+            s.roughness = 0.05;
+        }
+        case KIND_SKIN: {
+            s.model = MODEL_SKIN;
+            s.param = 0.6;
+        }
+        case KIND_HAIR: {
+            s.model = MODEL_HAIR;
+            // Angle of the strands around the normal.
+            let ref_frame = basis(s.normal);
+            let strand = normalize(b + n * (fine.r - 0.5) * 0.3);
+            let a = atan2(dot(strand, ref_frame[1]), dot(strand, ref_frame[0]));
+            s.param = fract(a / PI + 1.0);
+        }
+        case KIND_CLOTH: {
+            s.model = MODEL_CLOTH;
+            s.param = m.params.x;
+        }
+        default: {}
+    }
+
+    if (m.flags & MAT_WEATHERED) != 0u {
+        weather(&s, v, height, blot, fine, m.surfaces.x, m.kind);
+    }
+    s.roughness = clamp(s.roughness, 0.03, 1.0);
+    return s;
+}
+
+fn is_road(surface: u32) -> bool { return surface < 5u; }
+
+fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: vec4f, surface: u32, kind: u32) {
+    if frame.wetness <= 0.0 && frame.snow_cover <= 0.0 { return; }
+    let open = open_sky(v.position + view.to_main + (*s).geometric * 0.05, (*s).geometric);
+    let exposed = saturate((*s).sky * 1.6 - 0.45) * smoothstep(0.1, 0.75, open);
+    if exposed <= 0.0 { return; }
+    let up = (*s).geometric.z;
+    if frame.wetness > 0.0 {
+        let wet = frame.wetness * exposed * mix(0.55, 1.0, saturate(up * 2.0 + 0.4));
+        let porous = saturate(((*s).roughness - 0.35) * 1.6) * (1.0 - (*s).metallic);
+        (*s).albedo *= mix(1.0, 0.42, wet * porous);
+        (*s).roughness = mix((*s).roughness, 0.14 + 0.18 * (*s).roughness, wet * 0.9);
+        // Water stands in dips of level ground.
+        let dip = tile_noise(vec3f(v.wrapped.xy / 16.0, 0.4)).r * 0.65 + blot.g * 0.25 + (1.0 - height) * 0.18;
+        let level = smoothstep(0.985, 0.9995, up);
+        let pool = level * smoothstep(1.02 - frame.wetness * 0.42, 1.1 - frame.wetness * 0.42, dip) * exposed;
+        if pool > 0.0 {
+            var ripple = vec2f(0.0);
+            if frame.rain > 0.0 {
+                ripple = ripples(v.wrapped.xy) * saturate(1.4 - length(v.position) * 0.03);
+            }
+            let flat = normalize((*s).geometric + vec3f(ripple * frame.rain * 0.35, 0.0));
+            (*s).normal = normalize(mix((*s).normal, flat, pool));
+            (*s).roughness = mix((*s).roughness, 0.03, pool);
+            (*s).albedo *= mix(1.0, 0.6, pool);
+            (*s).ao = mix((*s).ao, 1.0, pool);
+        }
+    }
+    // Callers draw the snow on roads, where plows and tires shape the cover.
+    if frame.snow_cover > 0.0 && !is_road(surface) && kind != KIND_DECAL {
+        let cover = frame.snow_cover * exposed;
+        let drift = tile_noise(vec3f(v.wrapped.xy / 8.0, 0.7)).r;
+        let slope = smoothstep(0.2, 0.8, up);
+        let k = smoothstep(0.0, 0.28, cover * 1.5 * slope - (0.55 * height + 0.45 * drift) * 0.75
+            + 0.1 * (fine.r - 0.5));
+        let grain = tile_noise(v.wrapped * 4.0).rg - 0.5;
+        (*s).albedo = mix((*s).albedo, vec3f(0.84, 0.87, 0.91) * (0.92 + 0.12 * drift), k);
+        (*s).roughness = mix((*s).roughness, 0.72, k);
+        (*s).metallic *= 1.0 - k;
+        (*s).normal = normalize(mix((*s).normal, normalize((*s).geometric + vec3f(grain * 0.18, 0.0)), k));
+        (*s).ao = mix((*s).ao, 1.0, k * 0.8);
+        if (*s).model != MODEL_FOLIAGE { (*s).model = select((*s).model, MODEL_STANDARD, k > 0.5); }
+    }
+}
+
+// Slopes of the rings that raindrops leave.
+fn ripples(p: vec2f) -> vec2f {
+    var out = vec2f(0.0);
+    for (var i = 0; i < 3; i++) {
+        let q = p * 3.0 + vec2f(f32(i) * 3.7, f32(i) * 7.3);
+        let cell = floor(q);
+        let t = frame.time * 1.3 + hash21(cell + f32(i) * 11.0) * 9.0;
+        let age = fract(t);
+        let center = hash22(cell + floor(t) * 1.37) * 0.6 + 0.2;
+        let d = fract(q) - center;
+        let r = length(d);
+        let ring = sin((r - age * 0.45) * 55.0) * exp(-abs(r - age * 0.45) * 22.0) * (1.0 - age);
+        out += d / max(r, 0.01) * ring;
+    }
+    return out;
+}

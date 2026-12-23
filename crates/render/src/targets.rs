@@ -1,0 +1,101 @@
+//! Textures sized to a view.
+
+use wgpu::{TextureFormat, TextureUsages, TextureViewDimension as Dim};
+
+use crate::frame::{DEPTH, HDR};
+use crate::gpu::Gpu;
+use crate::pass::{TextureSpec, view, view_of};
+
+pub(crate) const ALBEDO: TextureFormat = TextureFormat::Rgba8UnormSrgb;
+pub(crate) const NORMAL: TextureFormat = TextureFormat::Rgba16Float;
+pub(crate) const MATERIAL: TextureFormat = TextureFormat::Rgba8Unorm;
+pub(crate) const MOTION: TextureFormat = TextureFormat::Rg16Float;
+
+pub(crate) struct Surfaces {
+    pub size: (u32, u32),
+    pub albedo: wgpu::TextureView,
+    pub normal: wgpu::TextureView,
+    pub material: wgpu::TextureView,
+    pub motion: wgpu::TextureView,
+    pub emissive: wgpu::TextureView,
+    pub depth: wgpu::TextureView,
+    pub hdr_texture: wgpu::Texture,
+    pub hdr: wgpu::TextureView,
+    /// Copy of `hdr` that glass refracts.
+    pub behind_texture: wgpu::Texture,
+    pub behind: wgpu::TextureView,
+}
+
+impl Surfaces {
+    pub fn new(gpu: &Gpu, (w, h): (u32, u32)) -> Self {
+        let target = |format, label| {
+            view(
+                &TextureSpec::new(w, h, format, TextureUsages::RENDER_ATTACHMENT)
+                    .create(gpu, label),
+            )
+        };
+        let copy = |label, usage| {
+            TextureSpec::new(w, h, HDR, TextureUsages::RENDER_ATTACHMENT | usage).create(gpu, label)
+        };
+        let hdr_texture = copy("hdr", TextureUsages::COPY_SRC);
+        let behind_texture = copy("behind", TextureUsages::COPY_DST);
+        Self {
+            size: (w, h),
+            albedo: target(ALBEDO, "albedo"),
+            normal: target(NORMAL, "normal"),
+            material: target(MATERIAL, "material"),
+            motion: target(MOTION, "motion"),
+            emissive: target(HDR, "emissive"),
+            depth: target(DEPTH, "depth"),
+            hdr: view(&hdr_texture),
+            hdr_texture,
+            behind: view(&behind_texture),
+            behind_texture,
+        }
+    }
+}
+
+pub(crate) const BLOOM_LEVELS: u32 = 6;
+
+/// Extra targets of the main view.
+pub(crate) struct Screen {
+    pub ao: [wgpu::TextureView; 2],
+    pub reflections: [wgpu::TextureView; 2],
+    pub history: [wgpu::TextureView; 2],
+    pub bloom: Vec<wgpu::TextureView>,
+    pub bloom_size: (u32, u32),
+    pub fog: wgpu::TextureView,
+    pub fog_size: (u32, u32, u32),
+}
+
+impl Screen {
+    pub fn new(gpu: &Gpu, (w, h): (u32, u32)) -> Self {
+        let attach = TextureUsages::RENDER_ATTACHMENT;
+        let make =
+            |w, h, format, label| view(&TextureSpec::new(w, h, format, attach).create(gpu, label));
+        let half = (w.div_ceil(2), h.div_ceil(2));
+        let bloom = TextureSpec {
+            mips: BLOOM_LEVELS.min(half.0.max(half.1).ilog2()),
+            ..TextureSpec::new(half.0, half.1, HDR, attach)
+        }
+        .create(gpu, "bloom");
+        let fog_size = (w.div_ceil(12), h.div_ceil(12), 48);
+        let fog = TextureSpec {
+            size: fog_size,
+            volume: true,
+            ..TextureSpec::new(1, 1, HDR, TextureUsages::STORAGE_BINDING)
+        }
+        .create(gpu, "fog");
+        Self {
+            ao: ["ao", "ao blur"].map(|l| make(half.0, half.1, TextureFormat::R8Unorm, l)),
+            reflections: ["reflections", "reflections blur"].map(|l| make(half.0, half.1, HDR, l)),
+            history: ["history a", "history b"].map(|l| make(w, h, HDR, l)),
+            bloom: (0..bloom.mip_level_count())
+                .map(|i| view_of(&bloom, Dim::D2, i..i + 1, 0..1))
+                .collect(),
+            bloom_size: half,
+            fog: view(&fog),
+            fog_size,
+        }
+    }
+}

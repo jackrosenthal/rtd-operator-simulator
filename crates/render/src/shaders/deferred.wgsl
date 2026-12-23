@@ -1,0 +1,206 @@
+struct Screen {
+    @builtin(position) position: vec4f,
+    @location(0) uv: vec2f,
+}
+
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> Screen {
+    let p = vec2f(f32(i << 1u & 2u), f32(i & 2u));
+    return Screen(vec4f(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0), p);
+}
+
+fn stars(d: vec3f) -> vec3f {
+    let e = vec3f(dot(frame.stars0.xyz, d), dot(frame.stars1.xyz, d), dot(frame.stars2.xyz, d));
+    // Cells on the faces of a cube.
+    let a = abs(e);
+    var uv = e.yz / a.x;
+    var face = select(0.0, 1.0, e.x > 0.0);
+    if a.y > a.x && a.y > a.z { uv = e.xz / a.y; face = select(2.0, 3.0, e.y > 0.0); }
+    if a.z > a.x && a.z > a.y { uv = e.xy / a.z; face = select(4.0, 5.0, e.z > 0.0); }
+    let grid = uv * 70.0;
+    let cell = floor(grid);
+    let h = hash33(vec3f(cell, face * 17.0 + 0.5));
+    let q = length(fract(grid) - 0.2 - 0.6 * h.xy);
+    // Star counts rise about threefold per magnitude.
+    let bright = pow(h.z, 22.0);
+    let warm = hash21(cell + face * 5.0);
+    let tint = mix(vec3f(1.0, 0.8, 0.6), vec3f(0.75, 0.86, 1.0), warm);
+    return tint * bright * smoothstep(0.075, 0.0, q) * 1.2 * smoothstep(0.02, 0.35, d.z);
+}
+
+fn background(d: vec3f) -> vec3f {
+    var up = d;
+    up.z = max(d.z, 0.0);
+    let sky = dome(normalize(up), 0.0);
+    var c = sky.rgb;
+    if d.z > -0.01 {
+        let sun = dot(d, frame.sun_dir);
+        // The disc is 0.53 degrees wide, and darkens toward the limb.
+        let disc = smoothstep(0.999988, 0.999992, sun);
+        if disc > 0.0 {
+            let x = saturate((1.0 - sun) / 1.08e-5);
+            let limb = 0.45 + 0.55 * sqrt(1.0 - x);
+            c += state.sun.rgb / 6.8e-5 * disc * limb * sky.a * sky.a;
+        }
+        if frame.sun_dir.z < 0.1 {
+            c += stars(d) * sky.a * 0.02 * smoothstep(0.0, -0.2, frame.sun_dir.z);
+        }
+        c += moon(d) * sky.a;
+    }
+    // Ground beyond the loaded terrain fades to haze.
+    if d.z < 0.0 {
+        let ground = average_sky() * vec3f(0.24, 0.22, 0.19);
+        c = mix(c, ground, saturate(-d.z * 12.0) * 0.6);
+    }
+    return c;
+}
+
+fn moon(d: vec3f) -> vec3f {
+    let m = frame.moon_dir;
+    let c = dot(d, m);
+    let size = 0.0046;
+    if c < cos(size * 1.05) || m.z < -0.02 { return vec3f(0.0); }
+    let b = basis(m);
+    let p = vec2f(dot(d, b[0]), dot(d, b[1])) / size;
+    let r2 = dot(p, p);
+    if r2 > 1.0 { return vec3f(0.0); }
+    let n = b[0] * p.x + b[1] * p.y - m * sqrt(1.0 - r2);
+    let lit = smoothstep(-0.02, 0.08, dot(n, frame.sun_dir));
+    let maria = 0.65 + 0.35 * smoothstep(0.35, 0.65, fbm(p * 1.7 + 4.0));
+    let haze = saturate(m.z * 6.0);
+    return vec3f(1.0, 0.95, 0.86) * 2600.0 * lit * maria * smoothstep(1.0, 0.93, r2) * mix(0.2, 1.0, haze);
+}
+
+// Marches toward the sun in screen space, for contact shadows that the
+// shadow maps are too coarse to hold.
+fn contact(p: vec3f, n: vec3f, noise: f32) -> f32 {
+    let reach = clamp(length(p) * 0.03, 0.04, 0.6);
+    let start = p + n * 0.004 * (1.0 + length(p));
+    // Depth that one row of pixels spans on this surface.
+    let c0 = max(dot(n, normalize(-p)), 0.02);
+    let row = 2.0 * view.tan_half_fov / view.size.y * sqrt(1.0 - min(c0 * c0, 1.0)) / c0;
+    let steps = 8;
+    for (var i = 0; i < steps; i++) {
+        let q = start + frame.key_dir * reach * (f32(i) + noise) / f32(steps);
+        let c = view.view_proj * vec4f(q, 1.0);
+        if c.w <= view.near { return 1.0; }
+        let uv = c.xy / c.w * vec2f(0.5, -0.5) + 0.5;
+        if any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) { return 1.0; }
+        let d = textureLoad(gb_depth, vec2i(uv * view.size), 0);
+        let behind = c.w - view.near / max(d, 1e-9);
+        let bias = 0.01 * reach + c.w * (0.001 + row);
+        if behind > bias && behind < max(reach * 0.4, bias * 2.0) { return 0.0; }
+    }
+    return 1.0;
+}
+
+@fragment
+fn fs(in: Screen) -> @location(0) vec4f {
+    let pixel = vec2i(in.position.xy);
+    let depth = textureLoad(gb_depth, pixel, 0);
+    if depth <= 0.0 {
+        let far = unproject(in.uv, 1e-7);
+        let dir = normalize(far);
+        var c = background(dir);
+        let fog = near_fog(in.uv, 1e6);
+        return vec4f(min(c * state.exposure, vec3f(50000.0)) * fog.a + fog.rgb * state.exposure, 0.0);
+    }
+    let p = unproject(in.uv, depth);
+    let g0 = textureLoad(gb_albedo, pixel, 0);
+    let g1 = textureLoad(gb_normal, pixel, 0);
+    let g2 = textureLoad(gb_material, pixel, 0);
+    var s: Point;
+    s.position = p;
+    s.main = p + view.to_main;
+    s.to_eye = normalize(-p);
+    s.normal = oct_unpack(g1.xy);
+    s.albedo = g0.rgb;
+    s.roughness = g1.z;
+    s.metallic = g2.r;
+    s.param = g2.g;
+    s.retro = g2.b;
+    s.model = u32(g2.a * 255.0 + 0.5);
+    s.f0 = mix(vec3f(0.04), s.albedo, s.metallic);
+    let noise = dither(in.position.xy);
+    var sky = g1.w;
+    s.open = saturate(sky * 1.5);
+    if view.kind == 0u {
+        let cover = sky_cover(s.main, s.normal, noise);
+        sky *= cover;
+        s.open *= smoothstep(0.1, 0.5, cover);
+    }
+
+    // `ao` occludes the sky, and `crevice` only what is close.
+    var ao = g0.a;
+    if (frame.features & FEATURE_AO) != 0u && view.kind == 0u {
+        ao = min(ao, textureSampleLevel(ao_map, clamp_sampler, in.uv, 0.0).r);
+    }
+
+    var diffuse = vec3f(0.0);
+    var specular = vec3f(0.0);
+    if s.model != MODEL_UNLIT {
+        let key = key_light();
+        var facing = dot(s.normal, frame.key_dir);
+        if s.model == MODEL_FOLIAGE || s.model == MODEL_SKIN || s.model == MODEL_HAIR { facing = 1.0; }
+        if facing > 0.0 && max(key.r, key.b) > 1e-5 {
+            var seen = sun_visibility(s.main, s.normal, noise);
+            if seen > 0.0 && view.kind == 0u && length(p) < 60.0 {
+                seen *= contact(p, s.normal, noise);
+            }
+            if seen > 0.0 {
+                let r = direct(s, frame.key_dir, key * seen, 0.0046);
+                diffuse += r.diffuse;
+                specular += r.specular;
+            }
+        }
+        let r = all_lights(s, noise);
+        diffuse += r.diffuse;
+        specular += r.specular;
+
+        // Ambient.
+        let nv = max(dot(s.normal, s.to_eye), 1e-3);
+        let tint = s.albedo * (1.0 - s.metallic);
+        // Light bounces between bright surfaces, by Jimenez et al.
+        let a3 = 2.0404 * tint - 0.3324;
+        let b3 = -4.7951 * tint + 0.6417;
+        let c3 = 2.7552 * tint + 0.6903;
+        let bounce = max(vec3f(ao), ((ao * a3 + b3) * ao + c3) * ao);
+        var irradiance = sh_irradiance(s.normal);
+        if s.model == MODEL_FOLIAGE { irradiance = mix(irradiance, sh_irradiance(-s.normal), 0.4 * s.param); }
+        if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
+        diffuse += irradiance * tint * bounce * sky;
+
+        let mirror = reflect(-s.to_eye, s.normal);
+        // Rough surfaces reflect nearer the normal.
+        let look = normalize(mix(mirror, s.normal, s.roughness * s.roughness * 0.5));
+        var spec_ao = saturate(pow(nv + ao, exp2(-16.0 * s.roughness - 1.0)) - 1.0 + ao) * sky;
+        // Street-level surroundings hide the lowest sky.
+        let skyline = mix(smoothstep(-0.05, 0.25, look.z + 0.06), 1.0, s.roughness * 0.7);
+        let env = env_specular(look, s.roughness) * mix(0.45, 1.0, skyline) * spec_ao;
+        var hit = vec4f(0.0);
+        if (frame.features & FEATURE_SSR) != 0u && view.kind == 0u {
+            hit = textureSampleLevel(reflection_map, clamp_sampler, in.uv, 0.0);
+        }
+        let reflected = env * (1.0 - hit.a) + hit.rgb / state.exposure;
+        if s.model == MODEL_CAR_PAINT {
+            let fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * s.param;
+            let coat = env_specular(mirror, 0.03) * mix(0.45, 1.0, smoothstep(-0.02, 0.2, mirror.z)) * sky
+                * (1.0 - hit.a) + hit.rgb / state.exposure;
+            specular += coat * fc + env * env_brdf(s.f0, s.roughness, nv) * (1.0 - fc);
+            diffuse *= 1.0 - fc;
+        } else {
+            specular += reflected * env_brdf(s.f0, s.roughness, nv);
+        }
+        if s.model == MODEL_CLOTH {
+            diffuse += irradiance * mix(tint, vec3f(luminance(tint)), 0.4) * pow(1.0 - nv, 3.0) * s.param * ao * sky;
+        }
+    }
+    var color = diffuse + specular;
+    // Emitted light is in the target already; attenuate the total by adding
+    // only the difference that the air makes.
+    let emitted = textureLoad(behind_map, pixel, 0).rgb / state.exposure;
+    color = through_air(color + emitted, p);
+    let fog = near_fog(in.uv, view_depth(p));
+    color = color * fog.a + fog.rgb;
+    return vec4f(min(color * state.exposure, vec3f(50000.0)), 0.0);
+}

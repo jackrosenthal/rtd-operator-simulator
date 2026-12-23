@@ -55,17 +55,17 @@ surfaces! {
     Sidewalk { size: 3.0, color: 0xa39e94, rough: 0.88, metal: 0.0, normal: 0.8 },
     ConcreteWall { size: 3.0, color: 0x98948c, rough: 0.82, metal: 0.0, normal: 0.8 },
     ConcretePanel { size: 4.0, color: 0xa8a49b, rough: 0.8, metal: 0.0, normal: 0.8 },
-    ConcreteBlock { size: 2.0, color: 0x97928a, rough: 0.9, metal: 0.0, normal: 1.0 },
-    Pavers { size: 2.0, color: 0x8b8075, rough: 0.85, metal: 0.0, normal: 1.0 },
-    GranitePavers { size: 2.4, color: 0x85807c, rough: 0.7, metal: 0.0, normal: 0.8 },
-    TactilePaving { size: 0.6, color: 0xc9a227, rough: 0.7, metal: 0.0, normal: 1.0 },
-    BrickRed { size: 2.0, color: 0x83503f, rough: 0.88, metal: 0.0, normal: 1.0 },
-    BrickBrown { size: 2.0, color: 0x6e5142, rough: 0.88, metal: 0.0, normal: 1.0 },
-    BrickTan { size: 2.0, color: 0xa88c6d, rough: 0.88, metal: 0.0, normal: 1.0 },
-    BrickPainted { size: 2.0, color: 0xc9c4ba, rough: 0.7, metal: 0.0, normal: 0.8 },
+    ConcreteBlock { size: 2.4, color: 0x97928a, rough: 0.9, metal: 0.0, normal: 1.0 },
+    Pavers { size: 1.6, color: 0x8b8075, rough: 0.85, metal: 0.0, normal: 1.0 },
+    GranitePavers { size: 3.5, color: 0x85807c, rough: 0.7, metal: 0.0, normal: 0.8 },
+    TactilePaving { size: 1.2, color: 0xc9a227, rough: 0.7, metal: 0.0, normal: 1.0 },
+    BrickRed { size: 2.4, color: 0x83503f, rough: 0.88, metal: 0.0, normal: 1.0 },
+    BrickBrown { size: 2.4, color: 0x6e5142, rough: 0.88, metal: 0.0, normal: 1.0 },
+    BrickTan { size: 2.1, color: 0xa88c6d, rough: 0.88, metal: 0.0, normal: 1.0 },
+    BrickPainted { size: 1.05, color: 0xc9c4ba, rough: 0.7, metal: 0.0, normal: 0.8 },
     Stucco { size: 2.0, color: 0xc0b299, rough: 0.92, metal: 0.0, normal: 0.8 },
     SidingPainted { size: 2.0, color: 0xc4c6c4, rough: 0.6, metal: 0.0, normal: 1.0 },
-    SidingWood { size: 2.0, color: 0x80634a, rough: 0.8, metal: 0.0, normal: 1.0 },
+    SidingWood { size: 1.4, color: 0x80634a, rough: 0.8, metal: 0.0, normal: 1.0 },
     Stone { size: 2.0, color: 0x9b8d7a, rough: 0.85, metal: 0.0, normal: 1.0 },
     Granite { size: 2.0, color: 0x77726d, rough: 0.35, metal: 0.0, normal: 0.4 },
     MetalCorrugated { size: 2.0, color: 0x9a9d9e, rough: 0.45, metal: 0.8, normal: 1.0 },
@@ -75,26 +75,55 @@ surfaces! {
     MetalGalvanized { size: 1.0, color: 0xa3a7a9, rough: 0.5, metal: 0.9, normal: 0.5 },
     MetalRusty { size: 1.5, color: 0x6b4431, rough: 0.85, metal: 0.2, normal: 1.0 },
     MetalTread { size: 1.0, color: 0x8f9193, rough: 0.45, metal: 0.9, normal: 1.0 },
-    RoofShingle { size: 3.0, color: 0x57524c, rough: 0.92, metal: 0.0, normal: 1.0 },
-    RoofTile { size: 2.0, color: 0x8a4f39, rough: 0.8, metal: 0.0, normal: 1.0 },
+    RoofShingle { size: 2.0, color: 0x57524c, rough: 0.92, metal: 0.0, normal: 1.0 },
+    RoofTile { size: 2.9, color: 0x8a4f39, rough: 0.8, metal: 0.0, normal: 1.0 },
     RoofMembrane { size: 4.0, color: 0xb4b1aa, rough: 0.8, metal: 0.0, normal: 0.6 },
     RoofGravel { size: 2.0, color: 0x8d877d, rough: 0.95, metal: 0.0, normal: 1.0 },
     Gravel { size: 2.0, color: 0x857c70, rough: 0.95, metal: 0.0, normal: 1.0 },
-    Ballast { size: 1.6, color: 0x726c66, rough: 0.93, metal: 0.0, normal: 1.2 },
+    Ballast { size: 1.5, color: 0x726c66, rough: 0.93, metal: 0.0, normal: 1.2 },
     Dirt { size: 2.5, color: 0x7a6350, rough: 0.95, metal: 0.0, normal: 1.0 },
     Rock { size: 4.0, color: 0x82766a, rough: 0.9, metal: 0.0, normal: 1.2 },
-    Grass { size: 2.0, color: 0x586b32, rough: 0.9, metal: 0.0, normal: 1.0 },
-    GrassDry { size: 2.0, color: 0x948358, rough: 0.92, metal: 0.0, normal: 1.0 },
-    Mulch { size: 1.5, color: 0x553c2b, rough: 0.95, metal: 0.0, normal: 1.0 },
-    Snow { size: 3.0, color: 0xeef1f5, rough: 0.75, metal: 0.0, normal: 0.8 },
+    Grass { size: 1.4, color: 0x586b32, rough: 0.9, metal: 0.0, normal: 1.0 },
+    GrassDry { size: 1.4, color: 0x948358, rough: 0.92, metal: 0.0, normal: 1.0 },
+    Mulch { size: 1.4, color: 0x553c2b, rough: 0.95, metal: 0.0, normal: 1.0 },
+    Snow { size: 2.5, color: 0xeef1f5, rough: 0.75, metal: 0.0, normal: 0.8 },
     Bark { size: 1.0, color: 0x6a5b4c, rough: 0.95, metal: 0.0, normal: 1.2 },
     WoodPlanks { size: 2.0, color: 0x8a6d50, rough: 0.75, metal: 0.0, normal: 1.0 },
-    Rubber { size: 1.0, color: 0x262627, rough: 0.8, metal: 0.0, normal: 0.6 },
+    Rubber { size: 0.75, color: 0x262627, rough: 0.8, metal: 0.0, normal: 0.6 },
     Plastic { size: 0.6, color: 0x4a4b4d, rough: 0.55, metal: 0.0, normal: 0.5 },
     Fabric { size: 0.5, color: 0x33415c, rough: 0.95, metal: 0.0, normal: 0.8 },
     FloorVinyl { size: 1.0, color: 0x55585b, rough: 0.6, metal: 0.0, normal: 0.4 },
     Plaster { size: 2.0, color: 0xd6d2c8, rough: 0.9, metal: 0.0, normal: 0.4 },
     RoadPaint { size: 1.5, color: 0xd9d8d2, rough: 0.6, metal: 0.0, normal: 0.6 },
+}
+
+impl Surface {
+    /// Without a pattern, so the shader may shift copies to hide the repeat.
+    fn is_loose(self) -> bool {
+        use Surface::*;
+        matches!(
+            self,
+            AsphaltNew
+                | Asphalt
+                | AsphaltWorn
+                | AsphaltCracked
+                | ConcreteWall
+                | Stucco
+                | Granite
+                | MetalRusty
+                | RoofMembrane
+                | RoofGravel
+                | Gravel
+                | Ballast
+                | Dirt
+                | Rock
+                | Grass
+                | GrassDry
+                | Mulch
+                | Snow
+                | Plaster
+        )
+    }
 }
 
 impl From<Surface> for MaterialId {
@@ -121,7 +150,8 @@ pub enum GlassRain {
     None,
     /// Drops spread evenly, e.g., on side windows.
     Drops,
-    /// UVs span 0 to 1 across the glass, and the wipers in
+    /// Front faces point outside, UVs span 0 to 1 across the glass from the
+    /// driver's lower left, and the wipers in
     /// `Scene::windshield` clear the drops.
     Windshield,
 }
@@ -227,6 +257,9 @@ pub struct Material {
     pub retroreflection: f32,
     pub double_sided: bool,
     pub alpha_test: bool,
+    /// Decals of a higher order cover those of a lower order.  Within one
+    /// mesh and order, later sections cover earlier ones.
+    pub order: i8,
     /// Whether rain wets, and snow covers, the material.
     pub weathered: bool,
 }
@@ -253,6 +286,7 @@ impl Default for Material {
             retroreflection: 0.0,
             double_sided: false,
             alpha_test: false,
+            order: 0,
             weathered: true,
         }
     }
@@ -380,7 +414,15 @@ impl Bucket {
 }
 
 impl Material {
-    pub(crate) fn bucket(&self) -> Bucket {
+    /// Sorts draws: the bucket, then the order among decals.
+    pub(crate) fn queue(&self) -> (Bucket, i8) {
+        match self.bucket() {
+            Bucket::Decal => (Bucket::Decal, self.order),
+            bucket => (bucket, 0),
+        }
+    }
+
+    fn bucket(&self) -> Bucket {
         match self.shading {
             Shading::Glass { .. } => Bucket::Glass,
             Shading::Decal { .. } => Bucket::Decal,
@@ -444,6 +486,7 @@ impl Material {
                 16,
                 self.double_sided || matches!(self.shading, Shading::Foliage { .. }),
             ),
+            (32, self.surface.is_some_and(Surface::is_loose)),
         ] {
             if on {
                 flags |= bit;

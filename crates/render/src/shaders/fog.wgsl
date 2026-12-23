@@ -1,0 +1,41 @@
+// Fog near the camera, lit by the sun and lamps, integrated front to back.
+
+@group(2) @binding(0) var out_fog: texture_storage_3d<rgba16float, write>;
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    let size = textureDimensions(out_fog);
+    let uv = (vec2f(id.xy) + 0.5) / vec2f(size.xy);
+    let far = unproject(uv, 1e-5);
+    let dir = normalize(far);
+    let along = view_depth(dir);
+    let beta = 3.0 / min(frame.visibility, 30000.0) + frame.rain * 0.0006 + frame.snow * 0.0015;
+    let noise = dither(vec2f(id.xy));
+    var light = vec3f(0.0);
+    var left = 1.0;
+    var t0 = 0.0;
+    let ambient = weather_haze(dir) * beta;
+    let c = dot(dir, frame.key_dir);
+    let phase = hg(c, 0.55) * 0.7 + 0.024;
+    for (var i = 0u; i < size.z; i++) {
+        let f = f32(i + 1u) / f32(size.z);
+        let t1 = f * f * frame.volume_far / along;
+        let dt = t1 - t0;
+        let p = dir * (t0 + dt * noise);
+        t0 = t1;
+        var e = ambient;
+        // Shafts: what the shadows remove from the average haze.
+        let seen = sun_visibility(p, vec3f(0.0), noise);
+        e += key_light() * phase * beta * (seen - 0.55) * 0.5;
+        let cell = light_cell(p);
+        for (var k = cell.x; k < cell.x + min(cell.y, 24u); k++) {
+            let l = lights[light_indices[k]];
+            let g = incoming(l, p);
+            e += g.light * beta * (hg(dot(dir, -g.direction) * -1.0, 0.5) + 0.02) * 1.4;
+        }
+        let through = exp(-beta * dt);
+        light += left * max(e, vec3f(0.0)) / beta * (1.0 - through);
+        left *= through;
+        textureStore(out_fog, vec3u(id.xy, i), vec4f(light, left));
+    }
+}

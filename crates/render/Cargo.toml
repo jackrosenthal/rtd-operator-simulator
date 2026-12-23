@@ -6,12 +6,15 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+block_compression = { version = "0.11", default-features = false, features = ["bc15", "bc7"] }
 bytemuck.workspace = true
 glam.workspace = true
 half = "2"
 image.workspace = true
 pollster = "1"
 range-alloc = "0.1"
+rayon.workspace = true
+rtd-core.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 

@@ -1,0 +1,272 @@
+//! Texture arrays of the tiling surface library.
+
+use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
+
+use anyhow::Result;
+use block_compression::{BC7Settings, CompressionVariant, encode::compress_rgba8};
+use rayon::prelude::*;
+use rtd_core::pack::data_dir;
+use wgpu::{TextureFormat, TextureUsages, TextureViewDimension as Dim};
+
+use crate::gpu::Gpu;
+use crate::material::{Surface, srgb};
+use crate::pass::view_of;
+use crate::procedural;
+
+/// Bump when the cooked bytes change for the same source.
+const VERSION: u32 = 1;
+
+/// One surface as square RGBA8 images: sRGB albedo, normal, and occlusion,
+/// roughness, metallic, and height.
+pub(crate) struct SurfaceImages {
+    pub maps: [Vec<u8>; 3],
+}
+
+pub(crate) struct Library {
+    pub views: [wgpu::TextureView; 3],
+    pub bytes: u64,
+}
+
+impl Library {
+    pub fn new(gpu: &Gpu, size: u32) -> Self {
+        let size = size.next_power_of_two().max(4);
+        let bc = gpu.caps.bc;
+        let dir = data_dir();
+        let cooked: Vec<Vec<u8>> = Surface::ALL
+            .par_iter()
+            .map(|&s| load(&dir, s, size, bc))
+            .collect();
+        let mips = size.ilog2() + 1;
+        let layers = Surface::ALL.len() as u32;
+        let textures = [0, 1, 2].map(|map| {
+            gpu.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("surface library"),
+                size: wgpu::Extent3d {
+                    width: size,
+                    height: size,
+                    depth_or_array_layers: layers,
+                },
+                mip_level_count: mips,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: match (map, bc) {
+                    (0, true) => TextureFormat::Bc7RgbaUnormSrgb,
+                    (0, false) => TextureFormat::Rgba8UnormSrgb,
+                    (1, true) => TextureFormat::Bc5RgUnorm,
+                    (_, true) => TextureFormat::Bc7RgbaUnorm,
+                    (_, false) => TextureFormat::Rgba8Unorm,
+                },
+                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                view_formats: &[],
+            })
+        });
+        let mut bytes = 0;
+        for (layer, data) in cooked.iter().enumerate() {
+            let mut rest = data.as_slice();
+            for texture in &textures {
+                for mip in 0..mips {
+                    let (side, row, len) = level(size >> mip, bc);
+                    let (now, later) = rest.split_at(len);
+                    rest = later;
+                    gpu.queue.write_texture(
+                        wgpu::TexelCopyTextureInfo {
+                            texture,
+                            mip_level: mip,
+                            origin: wgpu::Origin3d {
+                                x: 0,
+                                y: 0,
+                                z: layer as u32,
+                            },
+                            aspect: wgpu::TextureAspect::All,
+                        },
+                        now,
+                        wgpu::TexelCopyBufferLayout {
+                            offset: 0,
+                            bytes_per_row: Some(row),
+                            rows_per_image: None,
+                        },
+                        wgpu::Extent3d {
+                            width: side,
+                            height: side,
+                            depth_or_array_layers: 1,
+                        },
+                    );
+                }
+            }
+            bytes += data.len() as u64;
+        }
+        let views = textures.map(|t| view_of(&t, Dim::D2Array, 0..mips, 0..layers));
+        Self { views, bytes }
+    }
+}
+
+/// Side in texels, bytes per row, and bytes of a mip level.
+fn level(size: u32, bc: bool) -> (u32, u32, usize) {
+    if bc {
+        let blocks = size.div_ceil(4);
+        (blocks * 4, blocks * 16, (blocks * blocks * 16) as usize)
+    } else {
+        (size, size * 4, (size * size * 4) as usize)
+    }
+}
+
+/// Every mip level of the three maps in turn, from the cache when current.
+fn load(data: &Path, s: Surface, size: u32, bc: bool) -> Vec<u8> {
+    let source = data.join("assets/textures").join(s.name());
+    let mut key = DefaultHasher::new();
+    (VERSION, format!("{:?}", s.info())).hash(&mut key);
+    for name in ["color", "normal", "orm"] {
+        let meta = fs::metadata(source.join(format!("{name}.png"))).ok();
+        meta.map(|m| (m.len(), m.modified().ok())).hash(&mut key);
+    }
+    let prefix = format!("{}-{size}-{}-", s.name(), if bc { "bc" } else { "rgba" });
+    let dir = data.join("cache/textures");
+    let path = dir.join(format!("{prefix}{:016x}.bin", key.finish()));
+    let mips = size.ilog2() + 1;
+    let len: usize = (0..mips).map(|m| level(size >> m, bc).2).sum::<usize>() * 3;
+    if let Ok(bytes) = fs::read(&path)
+        && bytes.len() == len
+    {
+        return bytes;
+    }
+    let images = photographed(&source, s, size).unwrap_or_else(|e| {
+        tracing::debug!("{} is procedural: {e}", s.name());
+        procedural::generate(s, size)
+    });
+    let bytes = cook(images, size, bc);
+    if let Err(e) = store(&dir, &prefix, &path, &bytes) {
+        tracing::warn!("caching {}: {e}", s.name());
+    }
+    bytes
+}
+
+fn store(dir: &Path, prefix: &str, path: &PathBuf, bytes: &[u8]) -> Result<()> {
+    fs::create_dir_all(dir)?;
+    for old in fs::read_dir(dir)?.flatten() {
+        if old.file_name().to_string_lossy().starts_with(prefix) {
+            fs::remove_file(old.path())?;
+        }
+    }
+    let part = path.with_extension(format!("{}.part", std::process::id()));
+    fs::write(&part, bytes)?;
+    Ok(fs::rename(part, path)?)
+}
+
+/// Reads the images that `rtd-data` writes, and shifts the averages to the
+/// surface's color and roughness.
+fn photographed(dir: &Path, s: Surface, size: u32) -> Result<SurfaceImages> {
+    let read = |name: &str| -> Result<Vec<u8>> {
+        let mut image = image::open(dir.join(format!("{name}.png")))?.into_rgba8();
+        if image.dimensions() != (size, size) {
+            image = image::imageops::thumbnail(&image, size, size);
+        }
+        Ok(image.into_raw())
+    };
+    let info = s.info();
+    let (mut color, normal, mut orm) = (read("color")?, read("normal")?, read("orm")?);
+    let count = (size * size) as f32;
+    let linear: Vec<f32> = (0..256).map(|v| srgb(v)[2]).collect();
+    let goal = srgb(info.color);
+    for (c, goal) in goal.iter().enumerate() {
+        let texels = || color.iter().skip(c).step_by(4);
+        let mean = texels().map(|&v| linear[v as usize]).sum::<f32>() / count;
+        let table: Vec<u8> = linear
+            .iter()
+            .map(|v| encode(v * goal / mean.max(1e-3)))
+            .collect();
+        for v in color.iter_mut().skip(c).step_by(4) {
+            *v = table[*v as usize];
+        }
+    }
+    let texels = orm.as_chunks_mut::<4>().0;
+    let rough = texels.iter().map(|t| f32::from(t[1])).sum::<f32>() / count / 255.0;
+    let (lo, hi) = texels
+        .iter()
+        .fold((255, 0), |(lo, hi), t| (t[3].min(lo), t[3].max(hi)));
+    let span = f32::from(hi - lo.min(hi)).max(1.0);
+    for t in texels {
+        t[1] = (f32::from(t[1]) * info.rough / rough.max(0.05)).min(255.0) as u8;
+        if info.metal == 0.0 {
+            t[2] = 0;
+        }
+        t[3] = (f32::from(t[3] - lo) / span * 255.0) as u8;
+    }
+    Ok(SurfaceImages {
+        maps: [color, normal, orm],
+    })
+}
+
+/// Linear light to an sRGB byte.
+pub(crate) fn encode(c: f32) -> u8 {
+    let c = c.clamp(0.0, 1.0);
+    let v = if c < 0.003_130_8 {
+        c * 12.92
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    };
+    (v * 255.0 + 0.5) as u8
+}
+
+fn cook(images: SurfaceImages, size: u32, bc: bool) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (map, mut image) in images.maps.into_iter().enumerate() {
+        let mut side = size;
+        loop {
+            if bc {
+                out.extend(compress(&image, side, map));
+            } else {
+                out.extend(&image);
+            }
+            if side == 1 {
+                break;
+            }
+            image = halve(&image, side as usize, map == 0);
+            side /= 2;
+        }
+    }
+    out
+}
+
+fn compress(rgba: &[u8], size: u32, map: usize) -> Vec<u8> {
+    // Levels below one block repeat to fill the block.
+    let side = size.max(4);
+    let texel = |i: u32| {
+        let (x, y) = (i % side % size, i / side % size);
+        let at = ((y * size + x) * 4) as usize;
+        [rgba[at], rgba[at + 1], rgba[at + 2], rgba[at + 3]]
+    };
+    let data: Vec<u8> = (0..side * side).flat_map(texel).collect();
+    let variant = match map {
+        0 => CompressionVariant::BC7(BC7Settings::opaque_ultra_fast()),
+        1 => CompressionVariant::BC5,
+        _ => CompressionVariant::BC7(BC7Settings::alpha_ultrafast()),
+    };
+    let mut blocks = vec![0; variant.blocks_byte_size(side, side)];
+    compress_rgba8(variant, &data, &mut blocks, side, side, side * 4);
+    blocks
+}
+
+/// Averages 2 x 2 texels, in linear light when `srgb`.
+fn halve(src: &[u8], size: usize, srgb: bool) -> Vec<u8> {
+    let half = size / 2;
+    let mut out = Vec::with_capacity(half * half * 4);
+    for y in 0..half {
+        for x in 0..half {
+            for c in 0..4 {
+                let at =
+                    |dx: usize, dy: usize| src[((y * 2 + dy) * size + x * 2 + dx) * 4 + c] as f32;
+                let four = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+                // A gamma of 2 is close enough to sRGB for averaging.
+                let v = if srgb && c < 3 {
+                    (four.iter().map(|v| v * v).sum::<f32>() / 4.0).sqrt()
+                } else {
+                    four.iter().sum::<f32>() / 4.0
+                };
+                out.push((v + 0.5) as u8);
+            }
+        }
+    }
+    out
+}

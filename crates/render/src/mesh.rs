@@ -21,6 +21,7 @@ pub struct MeshData {
     /// a vehicle or a building.  Scales ambient light, rain, and snow.
     pub occlusion: Vec<u8>,
     pub indices: Vec<u32>,
+    /// Decals blend in this order.
     pub sections: Vec<Section>,
     pub skin: Option<Skin>,
 }

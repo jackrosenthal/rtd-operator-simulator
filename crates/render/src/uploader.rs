@@ -1,5 +1,5 @@
 use std::collections::{HashSet, VecDeque};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use bytemuck::{Pod, Zeroable};
@@ -20,7 +20,8 @@ pub struct Uploader(Arc<Shared>);
 
 #[derive(Default)]
 struct Shared {
-    materials: RwLock<Vec<(Bucket, GpuMaterial)>>,
+    materials: RwLock<Vec<((Bucket, i8), GpuMaterial)>>,
+    materials_changed: AtomicBool,
     next_mesh: AtomicU32,
     next_image: AtomicU32,
     queue: Mutex<Queue>,
@@ -71,8 +72,8 @@ pub(crate) struct PackedMesh {
 pub(crate) struct PackedLod {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
-    /// `(bucket, first index, count)`.
-    pub parts: Vec<(Bucket, u32, u32)>,
+    /// `(queue, first index, count)`.
+    pub parts: Vec<((Bucket, i8), u32, u32)>,
     pub screen_size: f32,
     /// Joints and weights per vertex.
     pub skin: Vec<[u32; 2]>,
@@ -103,14 +104,17 @@ impl Default for Uploader {
 impl Uploader {
     pub fn add_material(&self, m: &Material) -> MaterialId {
         let mut table = self.0.materials.write().unwrap();
-        table.push((m.bucket(), m.pack()));
+        table.push((m.queue(), m.pack()));
+        self.0.materials_changed.store(true, Ordering::Release);
         MaterialId(table.len() as u32 - 1)
     }
 
     /// Replaces a material in place.  Meshes keep the draw order chosen at
-    /// upload, so do not switch between opaque, decal, and glass shading.
+    /// upload, so do not switch between opaque, decal, and glass shading, or
+    /// change `order`.
     pub fn update_material(&self, id: MaterialId, m: &Material) {
-        self.0.materials.write().unwrap()[id.0 as usize] = (m.bucket(), m.pack());
+        self.0.materials.write().unwrap()[id.0 as usize] = (m.queue(), m.pack());
+        self.0.materials_changed.store(true, Ordering::Release);
     }
 
     pub fn create_image(&self, image: Image) -> TextureId {
@@ -192,14 +196,13 @@ impl Uploader {
         out
     }
 
-    pub(crate) fn materials(&self) -> Vec<GpuMaterial> {
-        self.0
-            .materials
-            .read()
-            .unwrap()
-            .iter()
-            .map(|m| m.1)
-            .collect()
+    /// The material table, when changed since the last call.
+    pub(crate) fn changed_materials(&self) -> Option<Vec<GpuMaterial>> {
+        if !self.0.materials_changed.swap(false, Ordering::AcqRel) {
+            return None;
+        }
+        let table = self.0.materials.read().unwrap();
+        Some(table.iter().map(|m| m.1).collect())
     }
 
     fn pack(&self, mesh: &MeshData, screen_size: f32) -> PackedLod {
@@ -231,7 +234,7 @@ impl Uploader {
             .iter()
             .map(|s| (table[s.material.0 as usize].0, s))
             .collect();
-        order.sort_by_key(|(b, _)| *b);
+        order.sort_by_key(|(queue, _)| *queue);
         drop(table);
 
         // A vertex carries one material, so sections that share vertices
@@ -241,8 +244,8 @@ impl Uploader {
         let mut source: Vec<u32> = Vec::with_capacity(n);
         let mut vertices = Vec::with_capacity(n);
         let mut indices = Vec::with_capacity(mesh.indices.len());
-        let mut parts: Vec<(Bucket, u32, u32)> = Vec::new();
-        for (bucket, s) in order {
+        let mut parts: Vec<((Bucket, i8), u32, u32)> = Vec::new();
+        for (queue, s) in order {
             let first = indices.len() as u32;
             for &i in &mesh.indices[s.indices.start as usize..s.indices.end as usize] {
                 let i = i as usize;
@@ -256,8 +259,8 @@ impl Uploader {
             }
             let count = indices.len() as u32 - first;
             match parts.last_mut() {
-                Some(p) if p.0 == bucket => p.2 += count,
-                _ if count > 0 => parts.push((bucket, first, count)),
+                Some(p) if p.0 == queue => p.2 += count,
+                _ if count > 0 => parts.push((queue, first, count)),
                 _ => {}
             }
         }
@@ -326,7 +329,10 @@ mod tests {
         m.triangles(Surface::Asphalt.into(), &[v[1], v[3], v[2]]);
         let p = up.pack(&m, 0.0);
         assert_eq!(p.vertices.len(), 6);
-        assert_eq!(p.parts, [(Bucket::Opaque, 0, 3), (Bucket::Decal, 3, 3)]);
+        assert_eq!(
+            p.parts,
+            [((Bucket::Opaque, 0), 0, 3), ((Bucket::Decal, 0), 3, 3)]
+        );
         assert_eq!(p.vertices[0].material & 0xffff, Surface::Asphalt as u32);
     }
 

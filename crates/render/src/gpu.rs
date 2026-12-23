@@ -16,7 +16,6 @@ pub(crate) struct Caps {
     pub bc: bool,
     /// Compute culling with indirect draws.
     pub gpu_culling: bool,
-    pub timestamps: bool,
 }
 
 impl Gpu {
@@ -47,9 +46,7 @@ impl Gpu {
             .await
             .context("no graphics adapter supports the renderer")?;
         let available = adapter.features();
-        let wanted = Features::TEXTURE_COMPRESSION_BC
-            | Features::INDIRECT_FIRST_INSTANCE
-            | Features::TIMESTAMP_QUERY;
+        let wanted = Features::TEXTURE_COMPRESSION_BC | Features::INDIRECT_FIRST_INSTANCE;
         let features = available & wanted;
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
@@ -62,10 +59,11 @@ impl Gpu {
             .await?;
         let info = adapter.get_info();
         let caps = Caps {
-            bc: features.contains(Features::TEXTURE_COMPRESSION_BC),
+            // Software adapters decode blocks slowly.
+            bc: features.contains(Features::TEXTURE_COMPRESSION_BC)
+                && info.device_type != wgpu::DeviceType::Cpu,
             gpu_culling: features.contains(Features::INDIRECT_FIRST_INSTANCE)
                 && std::env::var_os("RTD_RENDER_CPU_CULLING").is_none(),
-            timestamps: features.contains(Features::TIMESTAMP_QUERY),
         };
         tracing::info!(adapter = info.name, backend = ?info.backend, ?caps, "opened graphics device");
         Ok(Self {

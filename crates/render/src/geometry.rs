@@ -105,6 +105,7 @@ pub(crate) struct GpuLod {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Part {
     pub bucket: Bucket,
+    pub order: i8,
     pub first_index: u32,
     pub index_count: u32,
     pub base_vertex: u32,
@@ -195,8 +196,9 @@ impl Geometry {
                     parts: l
                         .parts
                         .iter()
-                        .map(|&(bucket, first, count)| Part {
+                        .map(|&((bucket, order), first, count)| Part {
                             bucket,
+                            order,
                             first_index: indices.start + first,
                             index_count: count,
                             base_vertex: vertices.start,
