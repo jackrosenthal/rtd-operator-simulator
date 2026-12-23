@@ -235,7 +235,23 @@ lights.
 position, and camera renders a frame without a window, and `--autopilot`
 drives a trip and reports adherence.  Add `--costs` to a screenshot to list
 the draws and triangles of each source (`Scene::label`) in the main view, the
-shadow maps, and the mirrors, and then the graphics memory by kind.
+shadow maps, and the mirrors, and then the graphics memory by kind.  Last come
+the time, vertices, triangles, and shaded pixels of each part of the frame.
+
+## Frame time
+
+`Renderer::timings` gives the milliseconds that the graphics card spent on each
+part of a recent frame.  The parts add up to the whole frame.  To time new work,
+call `encoder.mark("name")` before the first pass, outside of any pass.
+
+At Low and Medium, the picture is drawn smaller than the window, and
+`fs_taa` builds the full size over many frames.  The camera moves by a part of a
+pixel each frame, so thin wires and small letters fill in within half a second.
+The interface is drawn afterwards at full size.  When `Settings::frame_budget`
+is set, the drawn size follows the measured time, down to `min_scale`.
+
+Close levels of a vehicle model (`Uploader::upload_close_lods`) show only in the
+main view.  Mirrors and shadows start at the level after them.
 
 ## Graphics memory
 

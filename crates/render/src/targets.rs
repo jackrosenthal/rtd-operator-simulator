@@ -55,13 +55,29 @@ impl Surfaces {
     }
 }
 
+/// The last two finished pictures, at the size of the output.
+pub(crate) struct History {
+    pub size: (u32, u32),
+    pub images: [wgpu::TextureView; 2],
+}
+
+impl History {
+    pub fn new(gpu: &Gpu, size: (u32, u32)) -> Self {
+        let attach = TextureUsages::RENDER_ATTACHMENT;
+        Self {
+            size,
+            images: ["history a", "history b"]
+                .map(|l| view(&TextureSpec::new(size.0, size.1, HDR, attach).create(gpu, l))),
+        }
+    }
+}
+
 pub(crate) const BLOOM_LEVELS: u32 = 6;
 
 /// Extra targets of the main view.
 pub(crate) struct Screen {
     pub ao: [wgpu::TextureView; 2],
     pub reflections: [wgpu::TextureView; 2],
-    pub history: [wgpu::TextureView; 2],
     pub bloom: Vec<wgpu::TextureView>,
     pub bloom_size: (u32, u32),
     pub fog: wgpu::TextureView,
@@ -89,7 +105,6 @@ impl Screen {
         Self {
             ao: ["ao", "ao blur"].map(|l| make(half.0, half.1, TextureFormat::R8Unorm, l)),
             reflections: ["reflections", "reflections blur"].map(|l| make(half.0, half.1, HDR, l)),
-            history: ["history a", "history b"].map(|l| make(w, h, HDR, l)),
             bloom: (0..bloom.mip_level_count())
                 .map(|i| view_of(&bloom, Dim::D2, i..i + 1, 0..1))
                 .collect(),

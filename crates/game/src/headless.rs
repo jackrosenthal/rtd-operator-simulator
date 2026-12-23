@@ -226,7 +226,12 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     view.update(&sim, &devices, 1.0, 0.1, Vec::new());
     view.renderer.flush_uploads();
     let mut frame = std::time::Duration::ZERO;
-    for _ in 0..4 {
+    // Upscaling gathers detail over many frames, all at one resolution.
+    let mut settings = view.renderer.settings().clone();
+    settings.frame_budget = 0.0;
+    let frames = if settings.render_scale < 1.0 { 32 } else { 4 };
+    view.renderer.set_settings(settings);
+    for _ in 0..frames {
         let start = Instant::now();
         view.update(&sim, &devices, 1.0, 0.1, Vec::new());
         frame = start.elapsed();

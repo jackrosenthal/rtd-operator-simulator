@@ -11,6 +11,10 @@ pub enum Quality {
 pub struct Settings {
     /// Internal resolution over output resolution.
     pub render_scale: f32,
+    /// Milliseconds of GPU time per frame, above which the internal
+    /// resolution falls as far as `min_scale`; 0 keeps `render_scale`.
+    pub frame_budget: f32,
+    pub min_scale: f32,
     pub shadow_resolution: u32,
     /// Meters covered by the sun's shadow cascades.
     pub shadow_distance: f32,
@@ -46,6 +50,8 @@ impl Settings {
     pub fn new(quality: Quality) -> Self {
         let high = Self {
             render_scale: 1.0,
+            frame_budget: 0.0,
+            min_scale: 0.5,
             shadow_resolution: 2048,
             shadow_distance: 350.0,
             shadowed_lights: 4,
@@ -68,6 +74,8 @@ impl Settings {
         match quality {
             Quality::Low => Self {
                 render_scale: 0.67,
+                frame_budget: 14.0,
+                min_scale: 0.5,
                 shadow_resolution: 1024,
                 shadow_distance: 150.0,
                 shadowed_lights: 0,
@@ -85,6 +93,8 @@ impl Settings {
             },
             Quality::Medium => Self {
                 render_scale: 0.8,
+                frame_budget: 28.0,
+                min_scale: 0.6,
                 shadow_resolution: 1536,
                 shadow_distance: 250.0,
                 shadowed_lights: 2,

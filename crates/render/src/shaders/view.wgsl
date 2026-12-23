@@ -24,7 +24,8 @@ struct View {
     // Add to a position relative to this view for one relative to the main
     // camera.
     to_main: vec3f,
-    lod_bias: f32,
+    // Size of a pixel for sampling textures; smaller when upscaling.
+    footprint: f32,
 }
 
 @group(1) @binding(0) var<uniform> view: View;

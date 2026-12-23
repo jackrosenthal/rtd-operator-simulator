@@ -227,11 +227,15 @@ fn catmull(uv: vec2f) -> vec3f {
     return max(sum / total, vec3f(0.0));
 }
 
-// Temporal antialiasing.  tex0 current, tex1 history, tex3 motion.
+// Temporal antialiasing, and upscaling to the size of the history.
+// tex0 current, tex1 history, tex3 motion.
 @fragment
 fn fs_taa(in: Screen) -> @location(0) vec4f {
-    let pixel = vec2i(in.position.xy);
     let size = vec2i(textureDimensions(tex0));
+    let ratio = f32(textureDimensions(tex1).y) / f32(size.y);
+    // Where the jitter moved this point.
+    let at = in.uv * vec2f(size) + view.jitter;
+    let pixel = clamp(vec2i(at), vec2i(0), size - 1);
     // Follow the nearest surface, so edges move with the foreground.
     var nearest = pixel;
     var best = -1.0;
@@ -252,14 +256,16 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
             m2 += c * c;
             lo = min(lo, c);
             hi = max(hi, c);
-            // Resolve at the unjittered pixel center.
-            let o = vec2f(f32(x), f32(y)) - view.jitter;
-            let w = exp(-2.3 * dot(o, o));
+            // Distance to the sample in output pixels.
+            let o = (vec2f(pixel + vec2i(x, y)) + 0.5 - at) * ratio;
+            let w = exp(-2.3 * dot(o, o)) + 1e-6;
             sharp += c * w;
             weight += w;
         }
     }
     let current = sharp / weight;
+    // An output pixel far from every sample of the frame learns little.
+    let near = min(weight / 1.3, 1.0);
     // Glass and falling drops move apart from the surface behind.
     let reactive = smoothstep(0.08, 0.9, textureLoad(tex0, pixel, 0).a);
     let velocity = textureLoad(tex3, nearest, 0).xy;
@@ -272,7 +278,7 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
         prev = in.uv + (c.xy / c.w - now.xy / now.w) * vec2f(0.5, -0.5);
     }
     if frame.reset != 0u || any(prev < vec2f(0.0)) || any(prev > vec2f(1.0)) {
-        return vec4f(unsquash(from_ycocg(current)), 1.0);
+        return vec4f(unsquash(from_ycocg(current)), near);
     }
     let mean = m1 / 9.0;
     let dev = sqrt(max(m2 / 9.0 - mean * mean, vec3f(0.0)));
@@ -288,8 +294,12 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let unit = abs(off / extent);
     let most = max(unit.x, max(unit.y, unit.z));
     if most > 1.0 { past = center + off / most; }
-    let blend = max(mix(0.07, 0.16, saturate(speed * 0.05)), reactive * 0.85);
-    return vec4f(unsquash(from_ycocg(mix(past, current, blend))), 1.0);
+    // Alpha counts the samples so far, up to a limit which lets the picture
+    // follow changes in light.
+    let most_seen = mix(14.0, 6.0, saturate(speed * 0.05));
+    let seen = min(textureSampleLevel(tex1, clamp_sampler, prev, 0.0).a, most_seen) + near;
+    let blend = max(near / max(seen, 1e-3), reactive * 0.85);
+    return vec4f(unsquash(from_ycocg(mix(past, current, blend))), seen);
 }
 
 // Bloom: 13 taps down, then a tent up.  `arg.xy` is one source texel, and

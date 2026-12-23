@@ -329,8 +329,8 @@ fn sample_image(id: u32, uv: vec2f, dx: vec2f, dy: vec2f, srgb: bool) -> vec4f {
     // Images smaller than the layer do not repeat.
     var p = uv;
     if e.x < 1.0 || e.y < 1.0 { p = clamp(uv, vec2f(0.0), vec2f(1.0)) * e.xy; }
-    var a = dx * e.xy;
-    var b = dy * e.xy;
+    var a = dx * e.xy * view.footprint;
+    var b = dy * e.xy * view.footprint;
     let split = bits >> 8u & 255u;
     if split > 0u {
         // Keep the filter inside the image's strip of the layer.  Levels

@@ -39,8 +39,10 @@ fn unpack_normal(t: vec4f, strength: f32) -> vec3f {
     return vec3f(xy, sqrt(max(1.0 - dot(xy, xy), 0.05)));
 }
 
-fn fetch(layer: u32, uv: vec2f, dx: vec2f, dy: vec2f, strength: f32) -> Texel {
+fn fetch(layer: u32, uv: vec2f, dx_in: vec2f, dy_in: vec2f, strength: f32) -> Texel {
     var t: Texel;
+    let dx = dx_in * view.footprint;
+    let dy = dy_in * view.footprint;
     t.albedo = textureSampleGrad(surface_albedo, surface_sampler, uv, layer, dx, dy).rgb;
     // Bumps much smaller than a pixel turn into moire under lamps; let the
     // roughness stand for them instead.

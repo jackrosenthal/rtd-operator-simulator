@@ -24,6 +24,7 @@ mod draws;
 mod environment;
 mod frame;
 mod geometry;
+mod governor;
 mod gpu;
 mod images;
 mod lamps;

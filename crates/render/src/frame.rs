@@ -92,7 +92,7 @@ pub(crate) struct ViewUniform {
     pub size: [f32; 2],
     pub jitter: [f32; 2],
     pub to_main: [f32; 3],
-    pub lod_bias: f32,
+    pub footprint: f32,
 }
 
 impl ViewUniform {
@@ -131,7 +131,7 @@ impl ViewUniform {
             size: [size.0 as f32, size.1 as f32],
             jitter,
             to_main: [0.0; 3],
-            lod_bias: 0.0,
+            footprint: 1.0,
         }
     }
 

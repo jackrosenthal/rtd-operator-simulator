@@ -23,7 +23,7 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
         let at = vec2i(uv * size);
         let c = textureLoad(color, at, 0).rgb / state.exposure;
         let l = log2(max(luminance(c), 1e-5));
-        if textureLoad(normal_map, at, 0).a < 0.0 {
+        if textureLoad(normal_map, vec2i(uv * vec2f(textureDimensions(normal_map))), 0).a < 0.0 {
             atomicAdd(&indoor[0], 1u);
             atomicAdd(&indoor[1], u32(clamp(l - log2(state.indoor) - LOW, 0.0, HIGH - LOW) * 64.0));
         }

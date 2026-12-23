@@ -11,6 +11,7 @@ use crate::frame::{
     FEATURE_VOLUMETRICS, FrameUniform, HDR, Shared, VIEW_STRIDE, ViewUniform, offsets,
 };
 use crate::geometry::Geometry;
+use crate::governor::Governor;
 use crate::gpu::Gpu;
 use crate::images::Images;
 use crate::lamps::LampMap;
@@ -28,7 +29,7 @@ use crate::shadows::{self, CASTERS, Cascade};
 use crate::sky::{self, Sky};
 use crate::surfaces::Library;
 use crate::target::Target;
-use crate::targets::{ALBEDO, MATERIAL, MOTION, NORMAL, Screen, Surfaces};
+use crate::targets::{ALBEDO, History, MATERIAL, MOTION, NORMAL, Screen, Surfaces};
 use crate::timer::{Recorder, Timer, Work};
 use crate::uploader::{Command, Uploader, Vertex};
 use crate::view::{MAX_VIEWS, SecondaryView};
@@ -138,7 +139,10 @@ pub struct Renderer {
     light_grid: wgpu::Buffer,
     light_indices: wgpu::Buffer,
     line_buffer: wgpu::Buffer,
-    main: Option<(Surfaces, Screen)>,
+    /// The current internal size first, and then the one before.
+    main: Vec<(Surfaces, Screen)>,
+    history: Option<History>,
+    governor: Governor,
     mirror: Option<Surfaces>,
     /// Sun cascades and the view from above, kept until their turn.
     cascades: Vec<Cascade>,
@@ -190,7 +194,9 @@ impl Renderer {
             sky,
             layouts,
             pipelines,
-            main: None,
+            main: Vec::new(),
+            history: None,
+            governor: Governor::default(),
             mirror: None,
             cascades: Vec::new(),
             above: None,
@@ -283,16 +289,27 @@ impl Renderer {
         let another = self.draws.scene != Some(scene.id);
         self.draws.update(&self.gpu, scene, &mut self.geometry);
         let gpu = self.gpu.clone();
-        let scale = self.settings.render_scale.clamp(0.25, 1.0);
-        let size = (
-            ((target.width as f32 * scale) as u32).max(16),
-            ((target.height as f32 * scale) as u32).max(16),
-        );
-        let resized = self.main.as_ref().is_none_or(|m| m.0.size != size);
+        let output = (target.width, target.height);
+        let resized = self.history.as_ref().is_none_or(|h| h.size != output);
         if resized {
-            let screen = Screen::new(&gpu, size);
-            self.post.resize(&gpu, &screen);
-            self.main = Some((Surfaces::new(&gpu, size), screen));
+            self.history = Some(History::new(&gpu, output));
+            self.main.clear();
+        }
+        let spent = self.timer.timings.iter().map(|t| t.1).sum();
+        let scale = self.governor.scale(&self.settings, spent);
+        let size = [output.0, output.1].map(|n| ((n as f32 * scale) as u32).max(16));
+        let size = (size[0], size[1]);
+        if self.main.first().is_none_or(|m| m.0.size != size) {
+            // The sizes to either side of a limit take turns.
+            match self.main.iter().position(|m| m.0.size == size) {
+                Some(i) => self.main.swap(0, i),
+                None => {
+                    self.main.truncate(1);
+                    let new = (Surfaces::new(&gpu, size), Screen::new(&gpu, size));
+                    self.main.insert(0, new);
+                }
+            }
+            self.post.resize(&gpu, &self.main[0].1);
         }
         let cut = std::mem::take(&mut scene.cut) || another;
         let reset = cut || resized || self.previous.is_none();
@@ -413,13 +430,22 @@ impl Renderer {
 
         // View 0 is the main one; the order of the rest matches `encode`.
         let aspect = size.0 as f32 / size.1 as f32;
+        let output = self.history.as_ref().map_or(size, |h| h.size);
+        let scale = size.1 as f32 / output.1 as f32;
         let lod = 1.0 / (camera.fov_y * 0.5).tan() / s.lod_bias;
         let jitter = if s.taa {
-            let i = self.index % 16 + 1;
+            // Enough samples to give each output pixel about eight.
+            let cycle = (8.0 / (scale * scale)).round().max(16.0) as u32;
+            let i = self.index % cycle + 1;
             [halton(i, 2) - 0.5, halton(i, 3) - 0.5]
         } else {
             [0.0; 2]
         };
+        let mut main = ViewUniform::camera(camera, &previous, aspect, size, jitter);
+        if s.taa {
+            // Upscaling recovers the texture detail of the output's size.
+            main.footprint = scale;
+        }
         let mut culls = vec![CullView::new(
             camera.position,
             &camera.planes(aspect),
@@ -428,7 +454,7 @@ impl Renderer {
             lod,
         )];
         culls[0].secondary = 0;
-        let mut views = vec![ViewUniform::camera(camera, &previous, aspect, size, jitter)];
+        let mut views = vec![main];
         let mut names = vec!["main"];
         let mut maps = Vec::new();
         for &i in &drawn {
@@ -743,7 +769,8 @@ impl Renderer {
             self.mirror = Some(targets);
         }
 
-        let (s, screen) = self.main.as_ref().expect("render sized the targets");
+        let (s, screen) = &self.main[0];
+        let history = self.history.as_ref().expect("render sized the targets");
         encoder.mark("opaque");
         batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, s, 0);
         let groups = Groups {
@@ -752,7 +779,7 @@ impl Renderer {
             offsets: offsets(&self.draws, 0),
         };
         let [new, old] = {
-            let [a, b] = &screen.history;
+            let [a, b] = &history.images;
             if self.index.is_multiple_of(2) {
                 [a, b]
             } else {
@@ -1055,6 +1082,11 @@ impl Renderer {
             *out.entry(*label).or_default() += self.geometry.size(mesh);
         }
         out
+    }
+
+    /// Width and height that the scene is drawn at, before upscaling.
+    pub fn resolution(&self) -> (u32, u32) {
+        self.main.first().map_or((0, 0), |m| m.0.size)
     }
 
     /// GPU milliseconds by part of the latest measured frame, in drawing
