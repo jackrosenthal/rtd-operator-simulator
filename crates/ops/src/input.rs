@@ -1,0 +1,424 @@
+//! What the game tells operations, every tick and on operator commands.
+//!
+//! Units are SI, and times are seconds since the service day began.  Leave an
+//! `Option` as `None` when the game cannot measure the value: rules which need
+//! the value are then skipped, and never counted against the operator.
+
+use rtd_core::vehicle::{Controls, VehicleState};
+use serde::{Deserialize, Serialize};
+
+use crate::dispatch::Message;
+use crate::fares::FareEvent;
+
+/// One tick, at about 10 Hz.
+#[derive(Clone, Copy, Debug)]
+pub struct Observation<'a> {
+    pub time: f64,
+    pub controls: &'a Controls,
+    /// The bus, or the lead car of a train.
+    pub vehicle: &'a VehicleState,
+    pub ride: Ride,
+    pub around: &'a Surroundings,
+    pub cabin: &'a Cabin,
+    /// What happened since the previous tick.
+    pub events: &'a [Event],
+}
+
+/// Filtered motion at the passenger cabin.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Ride {
+    /// Positive when speeding up.
+    pub longitudinal: f32,
+    pub lateral: f32,
+    pub jerk: f32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Surroundings {
+    pub speed_limit: Option<f32>,
+    pub surface: RoadSurface,
+    pub traction: Traction,
+    pub place: Place,
+    /// The vehicle ahead in the lane.
+    pub lead: Option<Lead>,
+    /// From the front door sill to the curb or platform edge.
+    pub curb_gap: Option<f32>,
+    /// From the rear wheels to the curb.
+    pub rear_curb_gap: Option<f32>,
+    /// The next highway-rail crossing for a bus, or road crossing for a train.
+    pub crossing: Option<Crossing>,
+    /// Speed of general traffic in the next lane.
+    pub adjacent_traffic_speed: Option<f32>,
+    /// Degrees Celsius.
+    pub air_temperature: Option<f32>,
+    /// Below 20 °F for the last 24 hours.
+    pub cold_spell: bool,
+    pub full_daylight: Option<bool>,
+    /// Someone or something suddenly entered the path: hard braking is the
+    /// right response.
+    pub hazard: bool,
+    pub next_stop: Option<StopScene>,
+    /// A vehicle with transferring customers is in sight, and has yet to
+    /// arrive.
+    pub connection_in_sight: Option<bool>,
+    /// Seconds until the next vehicle of the route.
+    pub follower_headway: Option<f32>,
+    /// Trains only.
+    pub rail: Option<RailScene>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RoadSurface {
+    #[default]
+    Dry,
+    Wet,
+    PackedSnow,
+    Ice,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Traction {
+    #[default]
+    Tires,
+    Chains,
+    AutoSock,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Place {
+    /// Inside a division's gates, or a rail yard.
+    pub division: bool,
+    /// Inside a bus station or its loop.
+    pub station: bool,
+    pub sixteenth_street: bool,
+    pub freeway: bool,
+    pub express_lane: bool,
+    /// The express lane has a physical barrier.
+    pub barrier_separated: bool,
+    /// The signed US 36 bus shoulder.
+    pub bus_shoulder: bool,
+    pub in_intersection: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lead {
+    pub id: u32,
+    /// Bumper to bumper.
+    pub gap: f32,
+    pub speed: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Crossing {
+    pub id: u32,
+    /// From the front of the vehicle to the nearest rail, or to the nearest
+    /// edge of the road for a train.  Negative once past.
+    pub distance: f32,
+    /// Lights flash, or a gate is not fully up.
+    pub warning_active: bool,
+    /// A traffic signal, an exempt sign, an officer, or a street railway in a
+    /// business district removes the duty to stop.
+    pub stop_exempt: bool,
+    pub gated: bool,
+    /// Trains do not sound the horn.
+    pub quiet_zone: bool,
+}
+
+/// The scene at a stop of the current trip.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StopScene {
+    /// Index into `TripPlan::stops`.
+    pub stop: usize,
+    /// Customers who want this trip.
+    pub waiting: u16,
+    pub mobility_aid_waiting: bool,
+    pub visually_impaired_waiting: bool,
+    /// A parked car, a snowbank, or another bus keeps the bus off the curb.
+    pub obstructed: bool,
+    /// Construction or a detour closed the stop.
+    pub closed: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RailScene {
+    pub track: Track,
+    pub on_curve: bool,
+    /// Restricted speed is in effect.
+    pub restricted: bool,
+    /// The next signal which governs the track.
+    pub signal: Option<SignalAhead>,
+    /// From the front of the train to the high block, or to the platform's
+    /// stopping mark.  Positive when short.
+    pub berth_offset: Option<f32>,
+    /// The platform beside the train.
+    pub platform: Option<PlatformSide>,
+    /// The train protection system is cut in and working.
+    pub train_control_active: Option<bool>,
+    /// Positive train control warns of a speed limit ahead, and brakes unless
+    /// the operator slows down.
+    pub train_control_warning: bool,
+    /// The train protection system is braking the train.
+    pub penalty_braking: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Track {
+    #[default]
+    Main,
+    /// In a downtown street.
+    Downtown,
+    Crossover,
+    Auxiliary,
+    Yard,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SignalAhead {
+    pub id: u32,
+    pub distance: f32,
+    pub aspect: RailAspect,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PlatformSide {
+    Left,
+    Right,
+    Both,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cabin {
+    pub aboard: u16,
+    /// Nobody else fits.
+    pub full: bool,
+    /// Customers who need care and have yet to sit or hold on.
+    pub vulnerable_unseated: u16,
+    pub stop_requested: bool,
+    pub seat_belt: Option<bool>,
+    pub in_seat: bool,
+    pub phone_in_use: bool,
+}
+
+impl Default for Cabin {
+    fn default() -> Self {
+        Self {
+            aboard: 0,
+            full: false,
+            vulnerable_unseated: 0,
+            stop_requested: false,
+            seat_belt: None,
+            in_seat: true,
+            phone_in_use: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Event {
+    /// The operator looked at a mirror, or checked a direction.
+    Glance(Glance),
+    /// The front of the vehicle entered a signalized intersection.
+    SignalEntered {
+        aspect: Aspect,
+        /// The vehicle could have stopped comfortably when yellow began.
+        could_stop: bool,
+    },
+    /// A signal turned against the vehicle, which stands in the intersection.
+    BlockedIntersection,
+    TurnBegan {
+        left: bool,
+        /// A four-lane highway, or a limit over 40 mph.
+        fast_road: bool,
+    },
+    TurnEnded,
+    /// Clearance from the mirror.
+    PassedBicyclist {
+        clearance: f32,
+    },
+    PassedFlashingVehicle {
+        lanes_between: u8,
+        lane_change_possible: bool,
+    },
+    EmergencyVehicle {
+        yielded: bool,
+    },
+    Pedestrian {
+        yielded: bool,
+    },
+    LaneChanged {
+        crossed_double_white: bool,
+    },
+    CurbStruck,
+    Collision(Collision),
+    /// The vehicle which a hold waited for has arrived.
+    ConnectionMade,
+    /// The front of the train passed a wayside signal.
+    RailSignal(RailSignal),
+    Rider(RiderEvent),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Glance {
+    LeftMirror,
+    RightMirror,
+    InteriorMirror,
+    /// Along a railroad track or a cross street.
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Aspect {
+    Green,
+    Yellow,
+    Red,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Collision {
+    pub with: Struck,
+    pub impact_speed: f32,
+    pub preventable: bool,
+    pub injury: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Struck {
+    Person,
+    /// The front of the bus struck the rear of the vehicle.
+    VehicleAhead,
+    Vehicle,
+    Object,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RailSignal {
+    pub aspect: RailAspect,
+    /// A bar signal at a street intersection, instead of a block signal.
+    pub street: bool,
+    /// The controller authorized passing a stop signal.
+    pub authorized: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RailAspect {
+    Clear,
+    Approach,
+    Stop,
+    /// Unlit, or contradictory: treated as the most restrictive.
+    Dark,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RiderEvent {
+    pub rider: u64,
+    pub kind: RiderEventKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum RiderEventKind {
+    Boarded,
+    Alighted,
+    StopRequest,
+    Fare(FareEvent),
+    /// Boarded with a wheelchair or another mobility aid.
+    MobilityAidBoarded,
+    /// The securement area or the ramp kept the customer off.
+    MobilityAidNotBoarded,
+    /// Someone sits in the securement area which a boarding customer needs.
+    SecurementAreaOccupied,
+    /// Running toward the stop, in view of the operator.
+    Running,
+    /// The runner boarded, or gave up.
+    RunnerDone {
+        boarded: bool,
+        /// Stopping would have been unsafe.
+        unsafe_to_wait: bool,
+    },
+    /// Asked to get off between stops.
+    NightStopRequest {
+        alone: bool,
+    },
+    /// Wanted the stop which the vehicle passed.
+    MissedStop,
+    LeftBehind,
+    Fell {
+        needs_ambulance: bool,
+    },
+    MedicalEmergency,
+    Disturbance {
+        violent: bool,
+    },
+    LeftArticle,
+    /// A complaint or commendation which reaches RTD's customer care.
+    Comment {
+        text: String,
+        favorable: bool,
+    },
+}
+
+/// What the operator does apart from driving.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Action {
+    SignIn,
+    /// Checks an item of `pretrip.toml` by its id.
+    Inspect(String),
+    /// Writes a defect up, during any inspection or in service.
+    ReportDefect(String),
+    /// Takes the vehicle to the mechanic, or gets the missing supply.
+    ResolveDefect(String),
+    LogOn {
+        employee: String,
+        block: String,
+    },
+    ProgramFarebox,
+    LogOff,
+    SetSign(Sign),
+    /// Calls a stop of the current trip by voice.
+    AnnounceStop(usize),
+    /// Calls the route and destination to customers outside.
+    AnnounceRoute,
+    ClearSecurementArea,
+    OfferSecurement(u64),
+    GivePassUpForm(u64),
+    StateFare(u64),
+    /// Refuses to continue, or blocks the door, over a fare.
+    DetainCustomer(u64),
+    /// Apologizes, and lets a customer off at a safe place between stops.
+    ReleaseCustomer(u64),
+    /// Reads train orders and special instructions (rail).
+    ReadOrders,
+    Send(Message),
+    /// Reads the oldest unread message from the control center.
+    AcknowledgeMessage,
+    WalkAround,
+    SweepInterior,
+    /// Tells the relief operator about detours, defects, and stop requests.
+    BriefRelief,
+    /// Hands the vehicle to the relief operator, or takes over from one.
+    ChangeOperator,
+    /// Ends the current trip before the last stop.
+    TurnShort,
+    SubmitInspectionReport,
+    FileAccidentReport,
+    SignOut,
+    /// Jumps past the current phase.  The game treats the phase's duties as
+    /// done, and grades none of them.
+    SkipPhase,
+}
+
+/// What the destination signs show.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Sign {
+    #[default]
+    Blank,
+    Trip {
+        route: String,
+        headsign: String,
+    },
+    /// Moving between terminals to start another route.
+    Interline,
+    Garage,
+    BusFull,
+    DropOffOnly,
+}

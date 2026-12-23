@@ -78,48 +78,56 @@ offset = 2.6
 width = 1.24
 right_side = true
 kind = "folding"
+ramp = false
 
 [[doors]]
 offset = 2.6
 width = 1.24
 right_side = false
 kind = "folding"
+ramp = false
 
 [[doors]]
 offset = 9.2
 width = 1.24
 right_side = true
 kind = "folding"
+ramp = false
 
 [[doors]]
 offset = 9.2
 width = 1.24
 right_side = false
 kind = "folding"
+ramp = false
 
 [[doors]]
 offset = 15.6
 width = 1.24
 right_side = true
 kind = "folding"
+ramp = false
 
 [[doors]]
 offset = 15.6
 width = 1.24
 right_side = false
 kind = "folding"
+ramp = false
 
 [[doors]]
 offset = 22.2
 width = 1.24
 right_side = true
 kind = "folding"
+ramp = false
 
 [[doors]]
 offset = 22.2
 width = 1.24
 right_side = false
 kind = "folding"
+ramp = false
 
 [powertrain]
 type = "electric-rail"

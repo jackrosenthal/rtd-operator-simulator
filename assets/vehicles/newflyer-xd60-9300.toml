@@ -51,13 +51,14 @@ offset = 0.92
 width = 1.05
 right_side = true
 kind = "swing-in"
-mobility_aid = "ramp"
+ramp = true
 
 [[doors]]
 offset = 13.23
 width = 1.25
 right_side = true
 kind = "swing-out"
+ramp = false
 
 [powertrain]
 type = "diesel"

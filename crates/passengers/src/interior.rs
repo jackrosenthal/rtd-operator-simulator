@@ -27,7 +27,6 @@ pub struct Interior {
 pub struct Doorway {
     /// Center of the sill.
     pub sill: Vec3,
-    /// A ramp or a lift serves wheelchairs here.
     pub ramp: bool,
     /// The sill meets the platform, so wheels board without a ramp.
     pub level: bool,
@@ -101,7 +100,7 @@ impl Interior {
             .enumerate()
             .map(|(i, d)| Doorway {
                 sill: Vec3::new(-d.offset, if d.right_side { -half } else { half }, floor),
-                ramp: d.mobility_aid.is_some(),
+                ramp: d.ramp,
                 level: spec.class == VehicleClass::CommuterRail,
                 entrance: rail || i == 0,
             })

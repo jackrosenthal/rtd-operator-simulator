@@ -1,0 +1,58 @@
+# Rules which the operator's guide states and operating_rules.toml omits.  The
+# format and sources are those of assets/service/operating_rules.toml.
+
+[[rule]]
+id = "destination-sign"
+title = "Show the right destination"
+category = "duty"
+trigger = "trip_departure"
+require = [{ metric = "sign_matches_trip", op = "==", value = true, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A36, 21"
+explanation = "Change the sign for the next trip before customers board, and never run with a blank sign."
+
+[[rule]]
+id = "defect-before-pull-out"
+title = "Fix safety defects before pull-out"
+category = "duty"
+trigger = "pull_out"
+require = [{ metric = "known_safety_defects", op = "==", value = 0, unit = "count" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53"
+explanation = "Take a bus with a safety defect to the back door mechanic for a repair or a trade."
+
+[[rule]]
+id = "emergency-help"
+title = "Call for help"
+category = "duty"
+trigger = "emergency_aboard"
+require = [{ metric = "help_requested", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A36 and A39, as docs/research/bus-operations.md summarizes"
+explanation = "Stop, and send a priority request for a violent customer or a medical emergency."
+
+[[rule]]
+id = "hold-instruction"
+title = "Follow the dispatcher's hold"
+category = "schedule"
+trigger = "hold_departure"
+require = [{ metric = "hold_completed", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "RTD's published guide does not cover headway holds"
+explanation = "Hold until the time the dispatcher gives, or until the dispatcher releases the bus."

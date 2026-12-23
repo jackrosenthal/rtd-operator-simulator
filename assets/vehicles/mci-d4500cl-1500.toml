@@ -1,7 +1,7 @@
 # Fleet numbers, curb mass, engine: https://www.greaterdenvertransit.com/rtdbuses/1500series/ (confirmed)
 # Length, wheelbase, overhangs, tracks, gross mass, 50.75 ft turning radius: https://www.mcicoach.com/site-content/uploads/2023/01/MCI-D-Series-Commuter-Specs.pdf (confirmed for the D4500)
 # Tag axle: 1.16 m behind the drive axle, from the length left over (inferred)
-# The second door serves the wheelchair lift.  Position measured from a photo of 1526 (inferred, +-0.2 m)
+# The second door serves the wheelchair lift; `ramp` marks the lift.  Position measured from a photo of 1526 (inferred, +-0.2 m)
 # Floor height: assumed
 # Seats: 55, the intercity coach figure in the 2026 asset management plan (inferred)
 # Front door: one leaf (photo of 1526)
@@ -51,13 +51,14 @@ offset = 0.85
 width = 0.8
 right_side = true
 kind = "swing-out"
+ramp = false
 
 [[doors]]
 offset = 5.55
 width = 1.2
 right_side = true
 kind = "swing-out"
-mobility_aid = "lift"
+ramp = true
 
 [powertrain]
 type = "diesel"

@@ -59,24 +59,28 @@ offset = 7.4
 width = 1.27
 right_side = true
 kind = "slide"
+ramp = false
 
 [[doors]]
 offset = 7.4
 width = 1.27
 right_side = false
 kind = "slide"
+ramp = false
 
 [[doors]]
 offset = 18.55
 width = 1.27
 right_side = true
 kind = "slide"
+ramp = false
 
 [[doors]]
 offset = 18.55
 width = 1.27
 right_side = false
 kind = "slide"
+ramp = false
 
 [powertrain]
 type = "electric-rail"

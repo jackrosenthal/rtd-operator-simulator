@@ -12,7 +12,6 @@ model_years = "2016"
 class = "shuttle-bus"
 fleet_numbers = ["1651-1686"]
 length = 13.7
-right_hand_drive = true
 width = 2.59
 height = 3.4
 floor_height = 0.36
@@ -43,19 +42,21 @@ offset = 4.06
 width = 1.42
 right_side = true
 kind = "plug"
-mobility_aid = "ramp"
+ramp = true
 
 [[doors]]
 offset = 8.6
 width = 1.4
 right_side = true
 kind = "plug"
+ramp = false
 
 [[doors]]
 offset = 12.19
 width = 1.37
 right_side = true
 kind = "plug"
+ramp = false
 
 [powertrain]
 type = "battery-electric"
