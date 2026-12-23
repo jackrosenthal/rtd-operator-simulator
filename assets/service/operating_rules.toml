@@ -1106,7 +1106,7 @@ basis = "rtd"
 confidence = "confirmed"
 source = "trailblazer"
 cite = "A40, 48"
-explanation = "Use the signed shoulder only when traffic runs at 35 mph or less, and stay within 15 mph of that traffic."
+explanation = "Use the signed shoulder only when traffic runs at 35 mph or less, with the four-way flashers on.  Stay within 15 mph of that traffic, and below 15 mph when traffic is stopped.  You do not have the right of way: yield to drivers at the ramps, and to stalled and emergency vehicles."
 
 [[rule]]
 id = "express-lane-speed"

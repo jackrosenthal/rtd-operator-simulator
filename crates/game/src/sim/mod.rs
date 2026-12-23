@@ -27,7 +27,7 @@ use rtd_core::geo::TileId;
 use rtd_core::pack;
 use rtd_core::ridership::Ridership;
 use rtd_core::vehicle::{Controls, Gear, VehicleClass, VehicleSpec, VehicleState};
-use rtd_core::world::RoadClass;
+use rtd_core::world::{EdgeIx, LaneKind, RoadClass};
 use rtd_ops::fares::FareEvent;
 use rtd_ops::incidents::Incident;
 use rtd_ops::input::{
@@ -66,6 +66,9 @@ pub const TICK_DT: f64 = DT * TICK as f64;
 pub const PLAYER: VehicleId = VehicleId(0);
 /// Tiles within this distance must load before the vehicle appears.
 const SOLID: f64 = 150.0;
+/// Meters between an express lane and the lane beside, up to which only paint
+/// separates them, as on US 36.
+const PAINTED: f64 = 2.5;
 /// Reporting time before pull-out.
 const REPORT_EARLY: f64 = 17.0 * 60.0;
 /// Time at the first stop before departure, when the player skips ahead.
@@ -1349,6 +1352,25 @@ impl Sim {
                 let edge = &world.roads.edges[e as usize];
                 place.freeway = matches!(edge.class, RoadClass::Motorway);
                 place.station = course.in_station(self.dist);
+                if edge.lanes.iter().any(|l| l.kind == LaneKind::Express) {
+                    let ahead = state.orientation * DVec3::X;
+                    let heading = ahead.y.atan2(ahead.x);
+                    let same = |i: EdgeIx, _| i.ix() == e as usize;
+                    let hit = world.nearest_lane(front, Some(heading), 1.0, same);
+                    if let Some(hit) = hit
+                        && edge.lanes[hit.lane].kind == LaneKind::Express
+                    {
+                        let half = f64::from(edge.lanes[hit.lane].width) / 2.0;
+                        let right = DVec3::new(heading.sin(), -heading.cos(), 0.0);
+                        let line = front + right * (half + hit.offset);
+                        let general = |_, k| k == LaneKind::Drive;
+                        let beside = world
+                            .nearest_lane(line, Some(heading), PAINTED, general)
+                            .is_some_and(|l| (l.heading - heading).cos() > 0.9);
+                        place.express_lane = true;
+                        place.barrier_separated = !beside;
+                    }
+                }
             }
             let near = course.controls_ahead(self.dist - 60.0, 240.0);
             place.in_intersection = near
@@ -1394,9 +1416,12 @@ impl Sim {
 
         if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
             // Swinging wide for a right turn puts the front into the next lane.
-            let (dist, wide) = (self.dist, self.aside.max(0.0));
+            // On the right, only what stands at the front corner is in the way,
+            // since the bus returns from the curb.
+            let (dist, aside) = (self.dist, self.aside);
+            let fade = if aside > 0.0 { 12.0 } else { 4.0 };
             self.ahead = street.lead(course, dist, 130.0, |at| {
-                wide * (1.0 - (at - dist) / 12.0).clamp(0.0, 1.0)
+                aside * (1.0 - (at - dist) / fade).clamp(0.0, 1.0)
             });
             around.lead = self
                 .ahead

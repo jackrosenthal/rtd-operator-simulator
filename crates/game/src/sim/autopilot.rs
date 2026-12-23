@@ -58,6 +58,8 @@ const BESIDE: f64 = 0.55;
 const CLOSE_BY: f64 = 0.3;
 /// Speed in m/s with chains, below RTD's 25 mph.
 const CHAINED: f64 = 10.5;
+/// Speed in m/s over the lane beside an express lane, below RTD's 15 mph.
+const EXPRESS: f64 = 6.0;
 /// Speed in m/s past a standing vehicle.
 const PASSING: f64 = 5.5;
 /// No visit to a stop takes longer, apart from a hold.
@@ -962,6 +964,14 @@ impl Autopilot {
         }
         if self.around.is_some() {
             self.goal.limit = Some(self.goal.limit.map_or(PASSING, |l| l.min(PASSING)));
+        }
+        let place = &sim.around.place;
+        if place.express_lane
+            && !place.barrier_separated
+            && let Some(beside) = sim.around.adjacent_traffic_speed
+        {
+            let v = f64::from(beside) + EXPRESS;
+            self.goal.limit = Some(self.goal.limit.map_or(v, |l| l.min(v)));
         }
         self.goal.around = self.around;
         if let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line)
