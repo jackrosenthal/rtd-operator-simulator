@@ -134,7 +134,9 @@ fn main() -> Result<()> {
         );
     }
     limit_threads();
-    tracing::info!(graphics = ?config.graphics, "starting");
+    // Folders can name a person.
+    let packaged = dir.parent() == std::env::current_exe()?.parent();
+    tracing::info!(packaged, graphics = ?config.graphics, "starting");
     window::run(config, dir, cli.benchmark_part).inspect_err(|e| tracing::error!("stopped: {e:#}"))
 }
 

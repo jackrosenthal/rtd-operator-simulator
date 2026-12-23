@@ -118,6 +118,8 @@ struct Figures {
     triangles: f64,
     card_mb: f64,
     memory_mb: f64,
+    /// Height drawn on average, before upscaling.
+    height: f64,
     /// Times on the graphics card.
     passes: Vec<(String, f64)>,
 }
@@ -165,7 +167,7 @@ impl Progress {
         writeln!(t, "{:<13}{:.0} s\n", "Per scene", self.seconds)?;
         writeln!(
             t,
-            "{:<12}{:<24}{:>6}{:>9}{:>8}{:>8}{:>8}{:>8}{:>9}{:>7}{:>8}{:>9}{:>8}",
+            "{:<12}{:<24}{:>6}{:>9}{:>8}{:>8}{:>8}{:>8}{:>9}{:>7}{:>8}{:>9}{:>8}{:>8}",
             "quality",
             "scene",
             "fps",
@@ -178,7 +180,8 @@ impl Progress {
             "draws",
             "M tris",
             "card MB",
-            "RAM MB"
+            "RAM MB",
+            "height"
         )?;
         let mut rows: Vec<&Row> = self.rows.iter().collect();
         let mut qualities: Vec<&str> = Vec::new();
@@ -197,7 +200,7 @@ impl Progress {
             };
             writeln!(
                 t,
-                "{:>6.0}{:>9.1}{:>8.1}{:>8.1}{:>8.1}{:>8.1}{:>9.2}{:>7.0}{:>8.2}{:>9.0}{:>8.0}",
+                "{:>6.0}{:>9.1}{:>8.1}{:>8.1}{:>8.1}{:>8.1}{:>9.2}{:>7.0}{:>8.2}{:>9.0}{:>8.0}{:>8.0}",
                 1e3 / f.mean.max(0.01),
                 f.mean,
                 f.within_95,
@@ -209,6 +212,7 @@ impl Progress {
                 f.triangles / 1e6,
                 f.card_mb,
                 f.memory_mb,
+                f.height,
             )?;
         }
         if self.done {
@@ -348,6 +352,7 @@ struct Run {
     draws: u64,
     triangles: u64,
     bytes: u64,
+    height: u64,
     passes: Vec<(&'static str, f64)>,
     /// Frames with timings from the graphics card.
     timed: u32,
@@ -364,6 +369,7 @@ impl Run {
         self.draws += u64::from(s.draws);
         self.triangles += s.triangles;
         self.bytes = self.bytes.max(s.scene_bytes);
+        self.height += u64::from(renderer.resolution().1);
         let timings = renderer.timings();
         self.timed += u32::from(!timings.is_empty());
         for &(name, ms) in timings {
@@ -392,36 +398,19 @@ impl Run {
             draws: self.draws as f64 / n,
             triangles: self.triangles as f64 / n,
             card_mb: self.bytes as f64 / 1e6,
+            height: self.height as f64 / n,
             memory_mb: resident().unwrap_or(0.0),
             passes: passes.map(|&(p, ms)| (p.to_owned(), ms / timed)).collect(),
         }
     }
 }
 
-/// The qualities to compare.  The first start on integrated graphics chooses
-/// one between Low and Medium, and Ultra would only show a slide show.
-fn qualities(gpu: &Gpu) -> Vec<(String, Graphics)> {
-    let mut all: Vec<_> = Preset::ALL
-        .iter()
-        .map(|&(preset, name)| {
-            let graphics = Graphics {
-                preset,
-                ..Graphics::default()
-            };
-            (name.to_owned(), graphics)
-        })
-        .collect();
-    let info = gpu.adapter.get_info();
-    if info.device_type != DeviceType::DiscreteGpu {
-        all.pop();
-        let mut first = Graphics::default();
-        first.tune(&info.name, DeviceType::IntegratedGpu);
-        if let Some(scale) = first.render_scale {
-            let name = format!("{:?} {:.0}%", first.preset, scale * 100.0);
-            all.insert(1, (name, first));
-        }
+/// Integrated graphics skip Ultra, which would only show a slide show.
+fn qualities(gpu: &Gpu) -> &'static [(Preset, &'static str)] {
+    match gpu.adapter.get_info().device_type {
+        DeviceType::DiscreteGpu => &Preset::ALL,
+        _ => &Preset::ALL[..3],
     }
-    all
 }
 
 enum Stage {
@@ -442,7 +431,6 @@ enum Stage {
 pub struct Benchmark {
     path: PathBuf,
     progress: Progress,
-    qualities: Vec<(String, Graphics)>,
     stage: Stage,
 }
 
@@ -453,7 +441,6 @@ impl Benchmark {
         Ok(Self {
             progress: Progress::load(&path)?,
             path,
-            qualities: Vec::new(),
             stage: Stage::Next,
         })
     }
@@ -461,10 +448,7 @@ impl Benchmark {
     /// Call after each frame.  Returns whether all scenes are done.
     pub fn update(&mut self, game: &mut Game, dt: f64, size: (u32, u32)) -> Result<bool> {
         let gpu = game.gpu();
-        if self.qualities.is_empty() {
-            self.qualities = qualities(&gpu);
-        }
-        let qualities = &self.qualities;
+        let qualities = qualities(&gpu);
         let place = SCENES.get(self.progress.next / qualities.len());
         match &mut self.stage {
             Stage::Next => {
@@ -478,16 +462,17 @@ impl Benchmark {
                     anyhow::ensure!(!game.lacks_packs(), "the data packs are missing");
                     return Ok(false);
                 };
-                let (name, graphics) = &qualities[self.progress.next % qualities.len()];
+                let (preset, name) = qualities[self.progress.next % qualities.len()];
                 tracing::info!("benchmark: {}, {name}", place.name);
                 self.progress.about = about(&gpu, size);
-                self.progress.now = (name.clone(), place.name.to_owned());
+                self.progress.now = (name.to_owned(), place.name.to_owned());
                 self.progress.driving = true;
                 self.progress.save(&self.path)?;
                 game.config.graphics = Graphics {
                     fullscreen: game.config.graphics.fullscreen,
                     vsync: game.config.graphics.vsync,
-                    ..graphics.clone()
+                    preset,
+                    ..Graphics::default()
                 };
                 game.apply_settings();
                 game.start(place.job(&catalog)?, None, false);

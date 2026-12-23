@@ -89,11 +89,10 @@ impl Graphics {
             return;
         }
         self.tuned_for = adapter.to_owned();
-        (self.preset, self.render_scale, self.frame_limit) = match kind {
-            DeviceType::DiscreteGpu => (Preset::High, None, 0),
-            // Fewer pixels cost less than the street names, which Low drops.
-            DeviceType::IntegratedGpu => (Preset::Medium, Some(0.6), 60),
-            _ => (Preset::Low, None, 60),
+        (self.preset, self.frame_limit) = match kind {
+            DeviceType::DiscreteGpu => (Preset::High, 0),
+            DeviceType::IntegratedGpu => (Preset::Medium, 60),
+            _ => (Preset::Low, 60),
         };
         self.view_distance = if kind == DeviceType::DiscreteGpu {
             2000.0
@@ -112,6 +111,7 @@ impl Graphics {
         });
         if let Some(scale) = self.render_scale {
             s.render_scale = scale.clamp(0.4, 1.0);
+            s.frame_budget = 0.0;
         }
         if !self.mirrors {
             s.mirror_resolution = 0;

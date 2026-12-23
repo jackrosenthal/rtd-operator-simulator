@@ -32,10 +32,13 @@ The first start prepares textures, which takes up to a minute.
 
 ## Graphics
 
-The first start chooses the quality: Medium with a resolution scale of 60% for
-integrated graphics, and High for a dedicated card.  With more than one graphics
-card, the game uses the fastest.  Settings > Graphics changes the quality, the
-card, the resolution scale, the frame rate limit, and full screen.
+The first start chooses the quality: Medium for integrated graphics, and High
+for a dedicated card.  With more than one graphics card, the game uses the
+fastest.  Settings > Graphics changes the quality, the card, the resolution
+scale, the frame rate limit, and full screen.
+
+At Low and Medium, the resolution falls while the card is behind.  A resolution
+scale in the settings stays fixed.
 
 F9 shows the frame rate and what each frame costs.
 
@@ -45,10 +48,11 @@ F9 shows the frame rate and what each frame costs.
 ./rtd-sim --benchmark
 ```
 
-The computer drives on Colfax, downtown, and in Boulder Canyon at four
-qualities, which takes about ten minutes.  Keep the window in front, and a
-laptop plugged in.  The report names the graphics card and the resolution, and
-recommends a quality.  The report includes no names of people or computers.
+The computer drives on Colfax, downtown, and in Boulder Canyon at each quality,
+which takes about ten minutes.  Keep the window in front, and a laptop plugged
+in.  Integrated graphics skip Ultra.  The report names the graphics card and
+the resolution, and recommends a quality.  The report includes no names of
+people or computers.
 
 When a scene stops the game, the window opens again with the next scene.
 
@@ -145,13 +149,12 @@ The game sends no force feedback.
 | The window stays black, flickers, or has the wrong size on Wayland | `WAYLAND_DISPLAY= ./rtd-sim` uses X11, which needs `xorg-xwayland` |
 | The wrong graphics card | Settings > Graphics, or `DRI_PRIME=1 ./rtd-sim` |
 | Text and buttons are too small or too large | "Text size" in Settings |
-| Low frame rate | A lower quality, or a resolution scale of 70% |
+| Low frame rate | A lower quality, or a resolution scale of 50% |
 | No sound | Add `pipewire-alsa` or `pulseaudio-alsa` |
 | Settings which stop the game from starting | Rename `~/.config/rtd-sim` |
 
 ## Known problems
 
-- Low drops the street names and some shop signs.
 - Boulder Canyon in snow can stop the game on a card with small limits, which
   the benchmark reports.
 - At some junctions, cars block each other, and a trip runs late.
