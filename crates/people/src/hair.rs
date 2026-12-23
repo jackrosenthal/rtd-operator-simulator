@@ -482,43 +482,70 @@ pub(crate) fn build(
         growth(style, &mut r.clone(), man).map_or(0.0, |g| g.lift * 0.75)
     };
     for (height, material, shade) in layers {
-        let mut ids = vec![u32::MAX; data.vertices];
+        // Strands start behind the stubble at the hairline.
+        let line = if material == m.strands { 0.006 } else { 0.0 };
+        let place = |mesh: &mut Mesh, a: usize, b: usize, t: f32| {
+            let base = coords[a].base.lerp(coords[b].base, t);
+            let normal = normal[a].lerp(normal[b], t).normalize_or(Vec3::Z);
+            let d = outward(base);
+            let polar = base.distance(CROWN) / 0.30;
+            let around = (base.y).atan2(base.x - CROWN.x) / TAU + 0.5;
+            let uv = if material == m.strands {
+                let k = (around * 14.0).rem_euclid(2.0);
+                let k = if k > 1.0 { 2.0 - k } else { k };
+                Vec2::new(0.015 + 0.22 * k, polar.clamp(0.10, 0.98))
+            } else {
+                Vec2::new(d.x + d.y, d.z - d.y * 0.5) * 2.6
+            };
+            let k = keeps(base);
+            let lift = 0.0006 + height * puff(base) + bulk * smoothstep(0.0, 0.03, k);
+            let near = if t < 0.5 { a } else { b };
+            mesh.push(
+                Vertex {
+                    pos: points[a].lerp(points[b], t) + normal * lift,
+                    normal,
+                    uv,
+                    color: [255; 4],
+                    sky: (shade * 255.0) as u8,
+                    joints: data.joints[near],
+                    weights: data.weights[near],
+                }
+                .tint([(shade * 255.0) as u8; 3]),
+            )
+        };
+        let mut made = rustc_hash::FxHashMap::<(usize, usize), u32>::default();
         for q in &part.quads {
             let v = q.map(|c| part.vertex[c as usize] as usize);
-            let inside = v.iter().filter(|&&i| keeps(coords[i].base) > 0.0).count();
-            if inside < 3 {
-                continue;
-            }
-            let ids = v.map(|i| {
-                if ids[i] == u32::MAX {
-                    let b = coords[i].base;
-                    let d = outward(b);
-                    let polar = b.distance(CROWN) / 0.30;
-                    let around = (b.y).atan2(b.x - CROWN.x) / TAU + 0.5;
-                    let uv = if material == m.strands {
-                        let k = (around * 14.0).rem_euclid(2.0);
-                        let k = if k > 1.0 { 2.0 - k } else { k };
-                        Vec2::new(0.015 + 0.22 * k, polar.clamp(0.02, 0.98))
-                    } else {
-                        Vec2::new(d.x + d.y, d.z - d.y * 0.5) * 2.6
-                    };
-                    let lift = 0.0006 + height * puff(b) + bulk * smoothstep(0.0, 0.03, keeps(b));
-                    ids[i] = mesh.push(
-                        Vertex {
-                            pos: points[i] + normal[i] * lift,
-                            normal: normal[i],
-                            uv,
-                            color: [255; 4],
-                            sky: (shade * 255.0) as u8,
-                            joints: data.joints[i],
-                            weights: data.weights[i],
-                        }
-                        .tint([(shade * 255.0) as u8; 3]),
-                    );
+            for t in [[v[0], v[1], v[2]], [v[0], v[2], v[3]]] {
+                let f = t.map(|i| keeps(coords[i].base) - line);
+                // The part of the triangle inside the hairline.
+                let mut ring = Vec::with_capacity(4);
+                for k in 0..3 {
+                    let n = (k + 1) % 3;
+                    if f[k] > 0.0 {
+                        ring.push((t[k], t[k], 0.0));
+                    }
+                    if (f[k] > 0.0) != (f[n] > 0.0) {
+                        let (a, b, fa, fb) = if t[k] < t[n] {
+                            (t[k], t[n], f[k], f[n])
+                        } else {
+                            (t[n], t[k], f[n], f[k])
+                        };
+                        ring.push((a, b, fa / (fa - fb)));
+                    }
                 }
-                ids[i]
-            });
-            mesh.quad(material, ids);
+                let ids: Vec<u32> = ring
+                    .into_iter()
+                    .map(|(a, b, t)| {
+                        *made
+                            .entry((a, b))
+                            .or_insert_with(|| place(&mut mesh, a, b, t))
+                    })
+                    .collect();
+                for k in 2..ids.len() {
+                    mesh.triangles(material, [ids[0], ids[k - 1], ids[k]]);
+                }
+            }
         }
     }
 

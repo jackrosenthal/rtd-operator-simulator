@@ -146,6 +146,7 @@ impl Tailor {
             }
         }
         let pack = outfit::sew(&mut body, &self.cage, &points, &sk, m, a, &dress);
+        body.compact();
         shoes::build(&mut body, m, &sk, a.shoes, [255; 3]);
 
         // Shares of the screen's height at 8 m and 25 m, and at the distance

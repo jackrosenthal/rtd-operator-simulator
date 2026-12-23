@@ -27,9 +27,7 @@ pub(crate) fn bent(points: &[Vec3], radius: f32) -> Vec<Vec3> {
     let mut out = vec![points[0]];
     for w in points.windows(3) {
         let (a, b, c) = (w[0], w[1], w[2]);
-        let r = radius
-            .min(a.distance(b) * 0.45)
-            .min(b.distance(c) * 0.45);
+        let r = radius.min(a.distance(b) * 0.45).min(b.distance(c) * 0.45);
         let (p, q) = (b + (a - b).normalize() * r, b + (c - b).normalize() * r);
         for k in 0..=4 {
             let t = k as f32 / 4.0;
@@ -64,7 +62,14 @@ impl Kit<'_> {
         self.rod(material, tint, line, radius, true);
     }
 
-    fn rod(&mut self, material: MaterialId, tint: [u8; 3], line: &[Vec3], radius: f32, close: bool) {
+    fn rod(
+        &mut self,
+        material: MaterialId,
+        tint: [u8; 3],
+        line: &[Vec3],
+        radius: f32,
+        close: bool,
+    ) {
         let start = self.mesh.vertices.len();
         Loft {
             mesh: self.mesh,
@@ -197,7 +202,11 @@ impl Kit<'_> {
             if i > 0 {
                 length += p.distance(rows[i - 1].0);
             }
-            let side = if d.z.abs() > 0.98 { Y } else { Vec3::Z.cross(d).normalize() };
+            let side = if d.z.abs() > 0.98 {
+                Y
+            } else {
+                Vec3::Z.cross(d).normalize()
+            };
             let up = d.cross(side);
             for k in 0..=sides {
                 let u = k as f32 / sides as f32;
@@ -229,7 +238,6 @@ impl Kit<'_> {
         profile: &[(f32, f32)],
         sides: u32,
     ) {
-        let start = self.mesh.vertices.len();
         let (a, b) = axis.any_orthonormal_pair();
         for w in profile.windows(2) {
             let first = self.mesh.vertices.len() as u32;
@@ -250,7 +258,6 @@ impl Kit<'_> {
                 self.mesh.quad(material, [p, p + 1, q + 1, q]);
             }
         }
-        let _ = start;
     }
 
     /// Tire, rim, hub, and spokes, with the axle along y.
@@ -278,7 +285,14 @@ impl Kit<'_> {
                 rim,
                 center,
                 Y,
-                &[(0.0, -w * 0.7), (r * 0.4, -w), (r, -w * 0.6), (r, w * 0.6), (r * 0.4, w), (0.0, w * 0.7)],
+                &[
+                    (0.0, -w * 0.7),
+                    (r * 0.4, -w),
+                    (r, -w * 0.6),
+                    (r, w * 0.6),
+                    (r * 0.4, w),
+                    (0.0, w * 0.7),
+                ],
                 14,
             );
             return;

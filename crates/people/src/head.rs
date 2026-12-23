@@ -193,20 +193,35 @@ pub(crate) fn build(
             }
         }
     }
-    let lash = |_: usize| [30, 24, 22];
-    from.extend(add_part(
+    let first = mesh.vertices.len();
+    let lashes = add_part(
         mesh,
         data,
         data.part("lashes"),
         points,
-        m.mouth,
+        m.lashes,
         |_| true,
-        lash,
-    ));
+        |_| [255; 3],
+    );
+    for (v, &i) in mesh.vertices[first..].iter_mut().zip(&lashes) {
+        // Cards of short strands: rooted at the lid, longer above.
+        let side = if points[i].y > 0.0 {
+            Bone::EyeL
+        } else {
+            Bone::EyeR
+        };
+        let center = sk.rest[side as usize];
+        let d = v.pos - center;
+        let out = ((d.length() - 0.0135) / 0.010).clamp(0.0, 1.0);
+        let keep = if d.z > 0.0 { 0.62 } else { 0.22 };
+        v.pos -= d.normalize_or_zero() * out * 0.010 * (1.0 - keep);
+        let along = (d.y.atan2(d.z.abs()) * 1.1 + 1.6).rem_euclid(0.44);
+        let along = if along > 0.22 { 0.44 - along } else { along };
+        v.uv = Vec2::new(0.262 + along, 0.45 + 0.54 * out);
+    }
+    from.extend(lashes);
 
     // The same faces under each expression.
-    let scale = sk.height / data.points[data.vertices + crate::bones::BONES].z;
-    let _ = scale;
     let base = normals(data.part("head"), points, data.vertices);
     mesh.morphs = MORPHS
         .iter()
@@ -279,7 +294,7 @@ fn eye(mesh: &mut Mesh, material: rtd_render::MaterialId, bone: Bone, center: Ve
         }
         if let Some(p) = last {
             for k in 0..sides {
-                mesh.quad(material, [p + k, first + k, first + k + 1, p + k + 1]);
+                mesh.quad(material, [p + k, p + k + 1, first + k + 1, first + k]);
             }
         }
         last = Some(first);

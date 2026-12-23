@@ -52,6 +52,8 @@ pub(crate) fn quantize(w: [f32; 4]) -> [u8; 4] {
 pub(crate) struct Mesh {
     pub vertices: Vec<Vertex>,
     groups: Vec<(MaterialId, Vec<u32>)>,
+    /// Vertices which stay put up close, where a print's edge lies on cloth.
+    pub locked: rustc_hash::FxHashSet<u32>,
     /// Per morph, an offset and a normal offset for the first vertices; the
     /// rest do not move.
     pub morphs: Vec<Vec<(Vec3, Vec3)>>,
@@ -72,6 +74,39 @@ impl Mesh {
             }
         };
         self.groups[group].1.extend(indices);
+    }
+
+    /// Triangles of `material` so far.
+    pub fn count_of(&self, material: MaterialId) -> usize {
+        let group = self.groups.iter().find(|g| g.0 == material);
+        group.map_or(0, |g| g.1.len() / 3)
+    }
+
+    pub fn corners(&self, material: MaterialId, triangle: usize) -> Vec<u32> {
+        let group = self.groups.iter().find(|g| g.0 == material);
+        group.map_or(Vec::new(), |g| g.1[triangle * 3..triangle * 3 + 3].to_vec())
+    }
+
+    pub fn lock(&mut self, material: MaterialId, triangle: usize) {
+        let corners = self.corners(material, triangle);
+        self.locked.extend(corners);
+    }
+
+    /// Hides a triangle without moving the others.
+    pub fn erase(&mut self, material: MaterialId, triangle: usize) {
+        if let Some(g) = self.groups.iter_mut().find(|g| g.0 == material) {
+            let first = g.1[triangle * 3];
+            g.1[triangle * 3 + 1] = first;
+            g.1[triangle * 3 + 2] = first;
+        }
+    }
+
+    /// Drops what `erase` hid.
+    pub fn compact(&mut self) {
+        for (_, idx) in &mut self.groups {
+            let kept = idx.as_chunks::<3>().0.iter().filter(|t| t[1] != t[2]);
+            *idx = kept.flatten().copied().collect();
+        }
     }
 
     pub fn quad(&mut self, material: MaterialId, q: [u32; 4]) {
@@ -138,9 +173,25 @@ impl Mesh {
                 [v.normal.x, v.normal.y, v.normal.z, c[0], c[1], c[2]]
             })
             .collect();
-        let free = vec![false; self.vertices.len()];
+        let mut locked = vec![false; self.vertices.len()];
+        if target > 10_000 {
+            for &i in &self.locked {
+                locked[i as usize] = true;
+            }
+        }
         let groups = self.groups.iter().map(|(material, idx)| {
-            let goal = ((idx.len() as f32 * ratio) as usize / 3 * 3)
+            let kept = idx.as_chunks::<3>().0.iter();
+            let kept = kept
+                .filter(|t| t.iter().all(|&i| locked[i as usize]))
+                .count();
+            // Pruning toward a goal which locks put out of reach would drop
+            // whole garments.
+            let options = if kept > 0 {
+                SimplifyOptions::empty()
+            } else {
+                SimplifyOptions::Prune
+            };
+            let goal = (((idx.len() - kept * 3) as f32 * ratio) as usize / 3 * 3 + kept * 3)
                 .max(36)
                 .min(idx.len());
             let reduced = simplify_with_attributes_and_locks(
@@ -149,10 +200,10 @@ impl Mesh {
                 bytemuck::cast_slice(&attributes),
                 &[0.3, 0.3, 0.3, 0.2, 0.2, 0.2],
                 24,
-                &free,
+                &locked,
                 goal,
-                1.0,
-                SimplifyOptions::Prune,
+                if kept > 0 { 0.05 } else { 1.0 },
+                options,
                 None,
             );
             (*material, reduced)
@@ -160,6 +211,7 @@ impl Mesh {
         Mesh {
             vertices: self.vertices.clone(),
             groups: groups.collect(),
+            locked: self.locked.clone(),
             morphs: self.morphs.clone(),
         }
     }

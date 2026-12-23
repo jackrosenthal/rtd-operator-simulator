@@ -40,6 +40,8 @@ enum Sheet {
     Faces,
     /// One person's head from three sides.
     Head,
+    /// One face, close.
+    Portrait,
     Feelings,
     /// Frames of motion, left to right.
     Walk,
@@ -259,9 +261,15 @@ impl Studio {
                     let mut s = at(0.0, y, [0.0, 0.7, 1.5][i]);
                     s.frame.position.z = f64::from(1.75 - c.skeleton.height);
                     let q = glam::Quat::from_rotation_z(s.facing);
-                    s.gaze = Some(s.position + q * Vec3::X * 3.0 + Vec3::Z * (c.skeleton.height - 0.11));
+                    s.gaze =
+                        Some(s.position + q * Vec3::X * 3.0 + Vec3::Z * (c.skeleton.height - 0.11));
                     shot.place(&c, s);
-                    println!("{:?}", shot.crowd.actor(40 + i as u64).map(|a| (a.eyes(), a.morphs())));
+                    println!(
+                        "{:?}",
+                        shot.crowd
+                            .actor(40 + i as u64)
+                            .map(|a| (a.eyes(), a.morphs()))
+                    );
                 }
                 self.shoot(
                     "head",
@@ -269,6 +277,27 @@ impl Studio {
                     Vec3::new(2.4, 0.0, 1.62),
                     Vec3::new(0.0, 0.0, 1.61),
                     16.5,
+                )
+            }
+            Sheet::Portrait => {
+                let c = self.cast(count.unwrap_or(1)).pop().unwrap();
+                for i in 0..2 {
+                    let y = (i as f32 - 0.5) * 0.30;
+                    let mut s = at(0.0, y, [0.1, -0.9][i]);
+                    s.frame.position.z = f64::from(1.75 - c.skeleton.height);
+                    s.gaze = Some(if i == 0 {
+                        Vec3::new(1.4, 0.0, c.skeleton.height - 0.12)
+                    } else {
+                        Vec3::new(1.4, y - 1.6, c.skeleton.height - 0.12)
+                    });
+                    shot.place(&c, s);
+                }
+                self.shoot(
+                    "portrait",
+                    shot,
+                    Vec3::new(1.4, 0.0, 1.65),
+                    Vec3::new(0.0, 0.0, 1.635),
+                    13.5,
                 )
             }
             Sheet::Feelings => {
@@ -414,9 +443,16 @@ impl Studio {
                 let set = [Beanie, Cap, SunHat, CowboyHat, HardHat]
                     .into_iter()
                     .chain([BikeHelmet, Hijab, Turban, Headwrap, None]);
-                let set: Vec<_> = set.skip(if count == Some(2) { 5 } else { 0 }).take(5).collect();
+                let set: Vec<_> = set
+                    .skip(if count == Some(2) { 5 } else { 0 })
+                    .take(5)
+                    .collect();
                 for (i, h) in set.into_iter().enumerate() {
-                    let kind = if h == HardHat { Kind::ConstructionWorker } else { Kind::Pedestrian };
+                    let kind = if h == HardHat {
+                        Kind::ConstructionWorker
+                    } else {
+                        Kind::Pedestrian
+                    };
                     let mut seed = self.args.seed * 100 + i as u64;
                     let woman = matches!(h, SunHat | Hijab | Headwrap);
                     let mut a = Appearance::seeded(seed, kind, 0.4);
@@ -449,23 +485,44 @@ impl Studio {
             Sheet::Outfits => {
                 use Outfit::*;
                 let set = [
-                    Casual, Office, Suit, Scrubs, HighVisibility, Kitchen, Retail, Security,
-                    SchoolClothes, Athletic, Outdoor, TeamJersey, Dressy, Layered,
+                    Casual,
+                    Office,
+                    Suit,
+                    Scrubs,
+                    HighVisibility,
+                    Kitchen,
+                    Retail,
+                    Security,
+                    SchoolClothes,
+                    Athletic,
+                    Outdoor,
+                    TeamJersey,
+                    Dressy,
+                    Layered,
                 ];
                 let looks: Vec<Appearance> = set
                     .into_iter()
                     .enumerate()
                     .map(|(i, o)| {
-                        let warmth = if o == Outdoor || o == Layered { 0.9 } else { 0.3 };
-                        let mut a =
-                            Appearance::seeded(self.args.seed * 50 + i as u64, Kind::Pedestrian, warmth);
+                        let warmth = if o == Outdoor || o == Layered {
+                            0.9
+                        } else {
+                            0.3
+                        };
+                        let mut a = Appearance::seeded(
+                            self.args.seed * 50 + i as u64,
+                            Kind::Pedestrian,
+                            warmth,
+                        );
                         a.look.outfit = o;
                         a.backpack = false;
                         a
                     })
-                    .chain([Kind::Operator, Kind::Skier].into_iter().map(|k| {
-                        Appearance::seeded(self.args.seed * 50, k, 0.3)
-                    }))
+                    .chain(
+                        [Kind::Operator, Kind::Skier]
+                            .into_iter()
+                            .map(|k| Appearance::seeded(self.args.seed * 50, k, 0.3)),
+                    )
                     .collect();
                 let part = count.unwrap_or(1) as usize - 1;
                 for (i, a) in looks.iter().skip(part * 8).take(8).enumerate() {
@@ -509,7 +566,12 @@ impl Studio {
                     vec![Prop::PetCarrier { color: blue }],
                     vec![Prop::FoldingCart],
                     vec![Prop::GuitarCase, Prop::Skateboard],
-                    vec![Prop::Sack { color: [52, 54, 58] }, Prop::Bedroll],
+                    vec![
+                        Prop::Sack {
+                            color: [52, 54, 58],
+                        },
+                        Prop::Bedroll,
+                    ],
                     vec![Prop::Flag { color: red }, Prop::ToolBag],
                 ];
                 let people = self.cast(list.len() as u64);

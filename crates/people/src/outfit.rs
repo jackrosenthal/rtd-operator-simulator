@@ -266,9 +266,9 @@ impl Dress {
             ],
             seed: r.random(),
             loose: match outfit {
-                Outfit::Layered => 1.35,
+                Outfit::Layered => 1.25,
                 Outfit::Athletic | Outfit::Suit => 0.9,
-                _ => r.random_range(0.85..1.35),
+                _ => r.random_range(0.80..1.25),
             },
         }
     }
@@ -341,8 +341,8 @@ pub(crate) fn sew(
     let scale = sk.height / 1.70;
     let loose = d.loose * scale;
     let mut add = |cut: Cut| {
-        let done = cut.drape(cage, &drape, sk);
-        cut.sew(cage, &done, sk, mesh);
+        let mut done = cut.drape(cage, &drape, sk);
+        cut.sew(cage, &mut done, sk, mesh);
         done
     };
 
@@ -383,14 +383,14 @@ pub(crate) fn sew(
     // Room for the waistband below whatever hangs over the trousers.
     let waist = match d.bottom {
         Bottom::Leggings => 0.004,
-        Bottom::SnowPants => 0.034,
+        Bottom::SnowPants => 0.026,
         _ => 0.020,
     };
     let over = move |c: &Coord| waist * loose.max(1.0) * smoothstep(0.12, 0.02, c.base.z);
     let trousers = match d.bottom {
-        Bottom::Jeans => add(bottom(Fabric::Denim, 0.010, 0.10)),
-        Bottom::Slacks => add(bottom(Fabric::Wool, 0.013, 0.05)),
-        Bottom::Joggers => add(bottom(Fabric::Fleece, 0.016, 0.08)),
+        Bottom::Jeans => add(bottom(Fabric::Denim, 0.007, 0.14)),
+        Bottom::Slacks => add(bottom(Fabric::Wool, 0.009, 0.09)),
+        Bottom::Joggers => add(bottom(Fabric::Fleece, 0.012, 0.12)),
         Bottom::Leggings => add(Cut {
             folds: 0.001,
             smooth: 4,
@@ -398,12 +398,12 @@ pub(crate) fn sew(
             ..bottom(Fabric::Jersey, 0.001, 1.0)
         }),
         Bottom::Shorts => add(bottom(Fabric::Jersey, 0.016, 0.02)),
-        Bottom::SnowPants => add(bottom(Fabric::Nylon, 0.030, 0.03)),
+        Bottom::SnowPants => add(bottom(Fabric::Nylon, 0.012, 0.16)),
         Bottom::KneeSkirt | Bottom::LongSkirt => {
             let long = d.bottom == Bottom::LongSkirt;
             add(Cut {
                 skirt: Some(skirt(
-                    if long { 0.74 } else { 0.50 },
+                    if long { 0.66 } else { 0.50 },
                     if long { 0.16 } else { 0.05 },
                 )),
                 smooth: 10,
@@ -549,6 +549,7 @@ pub(crate) fn sew(
     }
 
     let trim = |garment: Draped| Trim {
+        layers: vec![(garment.material, garment.sewn.clone())].into(),
         cage,
         garment,
         sk,
@@ -575,7 +576,11 @@ fn belt(mesh: &mut Mesh, t: &Trim, m: &Materials) {
     t.patch(mesh, leather, [200; 3], 0.003, |c| {
         (c.base.z - 0.108)
             .min(0.142 - c.base.z)
-            .min(if c.side == 0.0 && c.arm < 0.0 { 1.0 } else { -1.0 })
+            .min(if c.side == 0.0 && c.arm < 0.0 {
+                1.0
+            } else {
+                -1.0
+            })
     });
     t.patch(mesh, m.metal, [190, 186, 176], 0.006, |c| {
         rect(c, true, [-0.021, 0.021], [0.106, 0.144])
@@ -609,7 +614,14 @@ fn name_tag(mesh: &mut Mesh, t: &Trim, m: &Materials, a: &Appearance) {
             });
         }
         (_, Outfit::Security) => {
-            t.stud(mesh, m.metal, [214, 180, 92], Vec2::new(0.078, 0.415), 0.022, 0.004);
+            t.stud(
+                mesh,
+                m.metal,
+                [214, 180, 92],
+                Vec2::new(0.078, 0.415),
+                0.022,
+                0.004,
+            );
             t.patch(mesh, m.paper, [30, 34, 60], 0.0016, |c| {
                 badge(c, [0.22, 0.44], 0.60)
             });
@@ -679,7 +691,8 @@ fn shirt_trims(
                 let tie = m.cloth(slot::ACCENT, Fabric::Nylon);
                 t.patch(mesh, tie, [235; 3], 0.0045, |c| {
                     let k = smoothstep(0.52, 0.16, c.base.z);
-                    lerp(0.011, 0.034, k) - c.base.y.abs() + rect(c, true, [-1.0, 1.0], [0.13, 0.53]).min(0.0)
+                    lerp(0.011, 0.034, k) - c.base.y.abs()
+                        + rect(c, true, [-1.0, 1.0], [0.13, 0.53]).min(0.0)
                 });
                 t.patch(mesh, tie, [205; 3], 0.0085, |c| {
                     let half = 0.013 + (c.base.z - 0.505) * 0.20;
@@ -717,7 +730,9 @@ fn shirt_trims(
                 _ => (Fabric::Jersey, 0.016),
             };
             t.patch(mesh, m.cloth(slot, fabric), [226; 3], 0.0014, |c| {
-                band(c).min(width - band(c)).min(if c.arm > 0.1 { -1.0 } else { 1.0 })
+                band(c)
+                    .min(width - band(c))
+                    .min(if c.arm > 0.1 { -1.0 } else { 1.0 })
             });
             if d.top == Top::Scrubs && bare {
                 t.patch(mesh, jersey, [240; 3], 0.0018, |c| {
@@ -755,8 +770,13 @@ fn shirt_trims(
                     if n < 10 {
                         Trim::digit(c, n, front, at(0.0), size)
                     } else {
-                        Trim::digit(c, n / 10, front, at(-1.0), size)
-                            .max(Trim::digit(c, n % 10, front, at(1.0), size))
+                        Trim::digit(c, n / 10, front, at(-1.0), size).max(Trim::digit(
+                            c,
+                            n % 10,
+                            front,
+                            at(1.0),
+                            size,
+                        ))
                     }
                 });
             }
@@ -764,10 +784,16 @@ fn shirt_trims(
                 badge(c, [0.44, 0.50], 9.0).max(badge(c, [0.53, 0.56], 9.0))
             });
         }
-        Outfit::Kitchen => t.patch(mesh, m.cloth(slot::ACCENT, Fabric::Denim), [255; 3], 0.005, |c| {
-            let wide = lerp(0.135, 0.075, smoothstep(0.20, 0.40, c.base.z));
-            (wide - c.base.y.abs()).min(rect(c, true, [-1.0, 1.0], [-0.04, 0.44]))
-        }),
+        Outfit::Kitchen => t.patch(
+            mesh,
+            m.cloth(slot::ACCENT, Fabric::Denim),
+            [255; 3],
+            0.005,
+            |c| {
+                let wide = lerp(0.135, 0.075, smoothstep(0.20, 0.40, c.base.z));
+                (wide - c.base.y.abs()).min(rect(c, true, [-1.0, 1.0], [-0.04, 0.44]))
+            },
+        ),
         Outfit::Casual | Outfit::SchoolClothes | Outfit::Layered | Outfit::Outdoor
             if matches!(d.top, Top::Tee | Top::LongTee | Top::Hoodie | Top::Sweater) =>
         {
@@ -815,14 +841,7 @@ fn shirt_trims(
     }
 }
 
-fn coat_trims(
-    mesh: &mut Mesh,
-    t: &Trim,
-    m: &Materials,
-    a: &Appearance,
-    d: &Dress,
-    coat: Coat,
-) {
+fn coat_trims(mesh: &mut Mesh, t: &Trim, m: &Materials, a: &Appearance, d: &Dress, coat: Coat) {
     let (fabric, line, stand) = match coat {
         Coat::Blazer | Coat::Overcoat => (Fabric::Wool, (0.545, 0.590), None),
         Coat::Vest => (Fabric::Jersey, (0.50, 0.585), None),
@@ -850,8 +869,13 @@ fn coat_trims(
             t.patch(mesh, cloth, [236; 3], 0.004, |c| {
                 let z = c.base.z;
                 let wide = 0.058 * smoothstep(0.20, 0.44, z) * smoothstep(0.56, 0.47, z);
-                let edge = if d.open { edge(c) } else { c.base.y.abs() - 0.004 };
-                edge.min(wide - edge).min(rect(c, true, [-1.0, 1.0], [0.19, 0.545]))
+                let edge = if d.open {
+                    edge(c)
+                } else {
+                    c.base.y.abs() - 0.004
+                };
+                edge.min(wide - edge)
+                    .min(rect(c, true, [-1.0, 1.0], [0.19, 0.545]))
             });
             t.shirt_collar(mesh, cloth, [232; 3], (0.515, 0.592), 0.75, 0.016);
             for s in [1.0, -1.0f32] {
@@ -861,7 +885,14 @@ fn coat_trims(
                 });
             }
             for z in [0.185, 0.115] {
-                t.stud(mesh, m.plastic, [34, 30, 28], Vec2::new(0.030, z), 0.009, 0.004);
+                t.stud(
+                    mesh,
+                    m.plastic,
+                    [34, 30, 28],
+                    Vec2::new(0.030, z),
+                    0.009,
+                    0.004,
+                );
             }
         }
         Coat::Vest => {
@@ -873,12 +904,19 @@ fn coat_trims(
                 ] {
                     t.patch(mesh, material, tint, lift, |c| {
                         let y = c.base.y.abs();
-                        let waist = (0.026 + grow - (c.base.z - 0.135).abs())
-                            .min(if c.arm > 0.0 { -1.0 } else { 1.0 });
+                        let waist = (0.026 + grow - (c.base.z - 0.135).abs()).min(if c.arm > 0.0 {
+                            -1.0
+                        } else {
+                            1.0
+                        });
                         let brace = (0.024 + grow - (y - 0.086).abs())
                             .min(c.base.z - 0.14)
                             .min(if c.arm > 0.2 { -1.0 } else { 1.0 });
-                        let free = if d.open && c.base.x > 0.0 { edge(c) } else { 1.0 };
+                        let free = if d.open && c.base.x > 0.0 {
+                            edge(c)
+                        } else {
+                            1.0
+                        };
                         waist.max(brace).min(free)
                     });
                 }
@@ -903,7 +941,8 @@ fn coat_trims(
             } else {
                 t.patch(mesh, m.plastic, [44, 44, 48], 0.0015, |c| {
                     let e = edge(c);
-                    e.min(0.006 - e).min(rect(c, true, [-1.0, 1.0], [-0.01, 0.55]))
+                    e.min(0.006 - e)
+                        .min(rect(c, true, [-1.0, 1.0], [-0.01, 0.55]))
                 });
             }
             for s in [1.0, -1.0f32] {
@@ -920,20 +959,34 @@ fn coat_trims(
                         let trunk = (0.026 - (c.base.z - 0.135).abs())
                             .max((0.026 - (c.base.z - 0.300).abs()).min(0.2))
                             .min(if c.arm > 0.0 { -1.0 } else { 1.0 });
-                        let free = if d.open && c.base.x > 0.0 { edge(c) } else { 1.0 };
+                        let free = if d.open && c.base.x > 0.0 {
+                            edge(c)
+                        } else {
+                            1.0
+                        };
                         limb.max(trunk).min(free)
                     });
                 } else if a.clothes == Clothes::Ski {
                     // A yoke in a second color, and a lift ticket.
-                    t.patch(mesh, m.cloth(slot::ACCENT, Fabric::Nylon), [255; 3], 0.002, |c| {
-                        let free = if d.open && c.base.x > 0.0 { edge(c) } else { 1.0 };
-                        let yoke = if c.side != 0.0 {
-                            (0.36 - c.arm) * 0.26
-                        } else {
-                            c.base.z - 0.40 - 0.10 * c.base.y.abs()
-                        };
-                        yoke.min(collar(c, 0.550, 0.598, 0.15)).min(free)
-                    });
+                    t.patch(
+                        mesh,
+                        m.cloth(slot::ACCENT, Fabric::Nylon),
+                        [255; 3],
+                        0.002,
+                        |c| {
+                            let free = if d.open && c.base.x > 0.0 {
+                                edge(c)
+                            } else {
+                                1.0
+                            };
+                            let yoke = if c.side != 0.0 {
+                                (0.36 - c.arm) * 0.26
+                            } else {
+                                c.base.z - 0.40 - 0.10 * c.base.y.abs()
+                            };
+                            yoke.min(collar(c, 0.550, 0.598, 0.15)).min(free)
+                        },
+                    );
                     t.patch(mesh, m.paper, [244, 240, 226], 0.012, |c| {
                         rect(c, true, [0.088, 0.128], [-0.005, 0.055])
                     });
@@ -964,7 +1017,10 @@ fn backpack(t: &Trim, m: &Materials, sk: &Skeleton, seed: u32) -> Mesh {
         .iter()
         .zip(&t.garment.pos)
         .filter(|(c, _)| {
-            c.arm < 0.0 && c.base.x < 0.0 && c.base.y.abs() < 0.10 && (0.18..0.50).contains(&c.base.z)
+            c.arm < 0.0
+                && c.base.x < 0.0
+                && c.base.y.abs() < 0.10
+                && (0.18..0.50).contains(&c.base.z)
         })
         .map(|(_, p)| *p)
         .collect();
@@ -973,6 +1029,14 @@ fn backpack(t: &Trim, m: &Materials, sk: &Skeleton, seed: u32) -> Mesh {
     let scale = lerp(1.0, sk.height / 1.7, 0.6);
     let half = Vec3::new(0.070, 0.148, 0.225) * scale;
     let center = Vec3::new(deep - half.x * 0.78, 0.0, mid - 0.02);
-    crate::props::pack(&mut mesh, nylon, m, center, half, seed, Some(crate::bones::Bone::Chest));
+    crate::props::pack(
+        &mut mesh,
+        nylon,
+        m,
+        center,
+        half,
+        seed,
+        Some(crate::bones::Bone::Chest),
+    );
     mesh
 }

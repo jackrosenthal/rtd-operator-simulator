@@ -156,6 +156,7 @@ pub(crate) struct Materials {
     pub hair: MaterialId,
     /// Cards of long strands, whose image holds four strips; see `hair`.
     pub strands: MaterialId,
+    pub lashes: MaterialId,
     /// Layers of short hair, from the scalp out.
     pub shells: [MaterialId; 4],
     pub rubber: MaterialId,
@@ -189,6 +190,7 @@ impl Materials {
                 ..hair(cutout(marks.width(), marks.pixels().map(|p| p.0[k])))
             })
         };
+        let strands = hair(rgba(decode("hair.png")?.to_rgba8()));
         let short = decode("hair-short.png")?.to_luma8();
         let shell = |level: f32| {
             let cover = short.pixels().map(|p| {
@@ -218,7 +220,14 @@ impl Materials {
             brows: [mark(0), mark(1)],
             beard: mark(2),
             stubble: mark(3),
-            strands: add(hair(rgba(decode("hair.png")?.to_rgba8()))),
+            lashes: add(Material {
+                color: [0.012, 0.009, 0.008],
+                color_map: strands.color_map,
+                alpha_test: true,
+                double_sided: true,
+                ..Material::plain([1.0; 3], 0.6)
+            }),
+            strands: add(strands),
             shells: [0.12, 0.35, 0.55, 0.72].map(shell),
             cloth: (1..=7)
                 .map(|slot| Fabric::ALL.map(|f| add(f.material(slot, &images))))

@@ -7,8 +7,6 @@ use glam::{Mat3, Quat, Vec3};
 pub struct Reach {
     /// Middle joint: the knee or the elbow.
     pub middle: Vec3,
-    /// End joint, which falls short of a target out of reach.
-    pub end: Vec3,
     /// Rotations of both bones from the neutral stance, where the limb hangs
     /// along -z and bends about y.
     pub upper: Quat,
@@ -39,7 +37,6 @@ pub fn reach(root: Vec3, target: Vec3, a: f32, b: f32, bend: Vec3, sign: f32) ->
     };
     Reach {
         middle,
-        end,
         upper: turn(middle - root),
         lower: turn(end - middle),
     }
@@ -58,9 +55,7 @@ mod tests {
             Vec3::new(0.35, -0.2, 0.75),
         ] {
             let r = reach(root, target, 0.42, 0.41, Vec3::X, 1.0);
-            assert!(r.end.distance(target) < 1e-4);
             assert!((r.middle.distance(root) - 0.42).abs() < 1e-4);
-            assert!((r.middle.distance(r.end) - 0.41).abs() < 1e-4);
             // The rotations carry the hanging limb to the same joints.
             let knee = root + r.upper * Vec3::new(0.0, 0.0, -0.42);
             let foot = knee + r.lower * Vec3::new(0.0, 0.0, -0.41);
@@ -75,6 +70,7 @@ mod tests {
     #[test]
     fn falls_short_of_a_target_out_of_reach() {
         let r = reach(Vec3::ZERO, Vec3::X * 5.0, 0.3, 0.25, Vec3::NEG_Z, -1.0);
-        assert!((r.end.length() - 0.55).abs() < 0.01);
+        let hand = r.middle + r.lower * Vec3::new(0.0, 0.0, -0.25);
+        assert!((hand.length() - 0.55).abs() < 0.01);
     }
 }

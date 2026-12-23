@@ -56,7 +56,7 @@ const FEATURES: &[(&str, &str, f32)] = &[
     ("forehead-temple-decr", "forehead-temple-incr", 0.35),
     ("forehead-trans-backward", "forehead-trans-forward", 0.3),
     ("forehead-nubian-decr", "forehead-nubian-incr", 0.2),
-    ("eyebrows-angle-down", "eyebrows-angle-up", 0.35),
+    ("eyebrows-angle-down", "eyebrows-angle-up", 0.15),
     ("eyebrows-trans-down", "eyebrows-trans-up", 0.35),
     ("eyebrows-trans-backward", "eyebrows-trans-forward", 0.3),
     ("head-scale-depth-decr", "head-scale-depth-incr", 0.2),

@@ -274,7 +274,9 @@ def main():
     q[:, 0] += 255 - q.sum(1)
     out += top.astype("u1").tobytes() + q.astype("u1").tobytes()
 
-    for _, share in masks(used, around):
+    for name, share in masks(used, around):
+        if name != "lips":
+            continue
         out += bytes(share)
 
     warped = head_warp(uv)

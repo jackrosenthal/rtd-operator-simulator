@@ -114,7 +114,6 @@ impl Actor {
         let boots = c.shoes.stiff();
         let manner = Manner {
             frail: smoothstep(66.0, 92.0, age) * rng.random_range(0.6..1.0),
-            child: 1.0 - smoothstep(4.0, 13.0, age),
             hand: if rng.random_bool(0.88) {
                 Side::Right
             } else {

@@ -16,7 +16,7 @@ fn expression(e: Expression) -> ([f32; MORPHS], f32) {
     let mut w = [0.0; MORPHS];
     let mut jaw = 0.0;
     let list: &[(Morph, f32)] = match e {
-        Expression::Neutral => &[],
+        Expression::Neutral => &[(BrowsUp, 0.12), (Worry, 0.10), (Smile, 0.09)],
         Expression::Smile => &[(Smile, 0.62), (BrowsUp, 0.12), (Blink, 0.08)],
         Expression::Laugh => {
             jaw = 0.13;

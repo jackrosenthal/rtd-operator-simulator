@@ -1,5 +1,6 @@
 //! Collars, closures, pockets, and other trims, laid on a draped garment.
 
+use std::cell::RefCell;
 use std::f32::consts::TAU;
 
 use glam::{Vec2, Vec3};
@@ -18,7 +19,11 @@ pub(crate) struct Trim<'a> {
     pub garment: Draped,
     pub sk: &'a Skeleton,
     pub m: &'a Materials,
+    /// Layers below the next patch, as `Draped::sewn`.
+    pub layers: RefCell<Vec<Layer>>,
 }
+
+pub(crate) type Layer = (MaterialId, Vec<(usize, [u32; 3])>);
 
 /// A rectangle on the front of the trunk, or on the back.
 pub(crate) fn rect(c: &Coord, front: bool, y: [f32; 2], z: [f32; 2]) -> f32 {
@@ -72,7 +77,26 @@ impl Trim<'_> {
         region: impl Fn(&Coord) -> f32,
     ) {
         let g = &self.garment;
-        let raised = Draped {
+        // The cloth below goes, or simplification would poke it through.
+        let mut layers = self.layers.borrow_mut();
+        let depth = |v: u32| region(&self.cage.coords[v as usize]);
+        for (below, sewn) in layers.iter() {
+            for (at, v) in sewn {
+                let d = v.map(depth);
+                if d.iter().all(|&d| d > 0.003) {
+                    mesh.erase(*below, *at);
+                } else if d.iter().any(|&d| d > -0.006) {
+                    mesh.lock(*below, *at);
+                }
+            }
+        }
+        let edge: Vec<bool> = (0..self.cage.coords.len() as u32)
+            .map(|v| depth(v) < 0.010)
+            .collect();
+        let first = mesh.vertices.len();
+        let mut raised = Draped {
+            sewn: Vec::new(),
+            material,
             pos: g
                 .pos
                 .iter()
@@ -86,7 +110,20 @@ impl Trim<'_> {
             tint: Box::new(move |_| tint),
             ..Cut::new(material, region)
         };
-        cut.sew(self.cage, &raised, self.sk, mesh);
+        cut.sew(self.cage, &mut raised, self.sk, mesh);
+        // Corners which the cut made are in no whole triangle.
+        let mut inner = rustc_hash::FxHashSet::default();
+        for (at, v) in &raised.sewn {
+            if v.iter().any(|&v| edge[v as usize]) {
+                mesh.lock(material, *at);
+            } else {
+                inner.extend(mesh.corners(material, *at));
+            }
+        }
+        let made = first as u32..mesh.vertices.len() as u32;
+        let rest: Vec<u32> = made.filter(|i| !inner.contains(i)).collect();
+        mesh.locked.extend(rest);
+        layers.push((material, raised.sewn));
     }
 
     fn loft<'a>(&self, mesh: &'a mut Mesh) -> Loft<'a> {
@@ -124,14 +161,18 @@ impl Trim<'_> {
             let ahead = 0.5 + 0.5 * a.cos();
             let corner = bump(a.min(TAU - a), open, 0.42);
             let tall = lerp(0.032, 0.017, ahead);
-            let out = along(v, [-0.002, -0.001, 0.001, 0.005, 0.008, 0.011, 0.012, 0.010]);
+            let out = along(
+                v,
+                [-0.002, -0.001, 0.001, 0.005, 0.008, 0.011, 0.012, 0.010],
+            );
             let up = along(v, [-0.008, 0.45, 0.97, 1.0, 0.6, 0.2, 0.0, 0.0]) * tall;
             // The leaf reaches past the seam, and to a point in front.
-            let fall = along(v, [0.0, 0.0, 0.0, 0.0, 0.2, 0.55, 1.0, 1.0])
-                * (0.012 + point * corner);
+            let fall =
+                along(v, [0.0, 0.0, 0.0, 0.0, 0.2, 0.55, 1.0, 1.0]) * (0.012 + point * corner);
             let dir = Vec3::new(a.cos(), a.sin(), 0.0);
             let spread = 0.010 * corner * fall / 0.03;
-            base + dir * (out + 0.004 * ahead + 0.25 * fall * ahead) + Vec3::Z * (up - fall)
+            base + dir * (out + 0.004 * ahead + 0.25 * fall * ahead)
+                + Vec3::Z * (up - fall)
                 + Vec3::Y * a.sin().signum() * spread
         });
     }

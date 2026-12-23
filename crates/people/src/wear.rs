@@ -16,11 +16,51 @@ use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::{Mesh, Vertex, quantize};
 use crate::noise::{bump, lerp, noise, smoothstep};
 
-/// Point `gap` outside the skull, at azimuth `a` from the front toward the
-/// left, and elevation `e`.
-fn skull(a: f32, e: f32, gap: f32) -> Vec3 {
-    let d = Vec3::new(a.cos() * e.cos(), a.sin() * e.cos(), e.sin());
-    CENTER + d * (RADII + gap)
+/// Distance of the head's surface from the middle of the skull, by azimuth
+/// and elevation, without the ears.
+struct Dome(Vec<f32>);
+
+impl Dome {
+    const AROUND: usize = 36;
+    const UP: usize = 19;
+
+    fn new(points: impl Iterator<Item = Vec3>) -> Self {
+        let mut r = vec![0.05f32; Self::AROUND * Self::UP];
+        let points: Vec<(Vec3, f32)> = points
+            .filter(|p| p.z > 0.66 && !(p.y.abs() > 0.076 && p.z < 0.765 && p.x > -0.012))
+            .map(|p| ((p - CENTER).normalize(), p.distance(CENTER)))
+            .collect();
+        for (i, r) in r.iter_mut().enumerate() {
+            let d = Self::direction((i % Self::AROUND) as f32, (i / Self::AROUND) as f32);
+            // A hat bridges hollows narrower than this cone.
+            *r = points
+                .iter()
+                .map(|(n, l)| (n.dot(d), l))
+                .filter(|(c, _)| *c > 0.93)
+                .map(|(c, l)| l * c)
+                .fold(*r, f32::max);
+        }
+        Self(r)
+    }
+
+    fn direction(k: f32, i: f32) -> Vec3 {
+        let a = k / Self::AROUND as f32 * TAU;
+        let e = i / (Self::UP - 1) as f32 * PI - PI / 2.0;
+        Vec3::new(a.cos() * e.cos(), a.sin() * e.cos(), e.sin())
+    }
+
+    /// Point `gap` outside the head, at azimuth `a` from the front toward the
+    /// left, and elevation `e`.
+    fn at(&self, a: f32, e: f32, gap: f32) -> Vec3 {
+        let x = (a / TAU).rem_euclid(1.0) * Self::AROUND as f32;
+        let y = ((e / PI + 0.5) * (Self::UP - 1) as f32).clamp(0.0, Self::UP as f32 - 1.001);
+        let (k, i) = (x as usize, y as usize);
+        let get = |i: usize, k: usize| self.0[i * Self::AROUND + k % Self::AROUND];
+        let row = |i| lerp(get(i, k), get(i, k + 1), x - k as f32);
+        let r = lerp(row(i), row(i + 1), y - i as f32);
+        let d = Vec3::new(a.cos() * e.cos(), a.sin() * e.cos(), e.sin());
+        CENTER + d * (r + gap)
+    }
 }
 
 fn follow(p: Vec3) -> ([u8; 4], [u8; 4]) {
@@ -65,33 +105,35 @@ pub(crate) fn build(
         follow,
     };
     let mut r = Pcg32::seed_from_u64(a.look.seed ^ 0x3a7);
+    let dome = Dome::new(used.iter().map(|&i| coords[i].base));
+    let skull = &|a: f32, e: f32, gap: f32| dome.at(a, e, gap);
     let full = [255; 3];
     let hat = |f: Fabric| m.cloth(slot::ACCENT, f);
     match a.look.headwear {
         Headwear::None => {}
         Headwear::Beanie => {
             let slouch = r.random_range(0.0..0.028);
-            let edge = move |a: f32| rim(a, 0.30, -0.02, -0.38);
+            let edge = move |a: f32| rim(a, 0.15, -0.14, -0.46);
             let dome = move |u: f32, v: f32| {
                 let a = u * TAU;
                 let e = lerp(PI / 2.0, edge(a), v);
-                let p = skull(a, e, 0.0085 + 0.004 * smoothstep(0.0, 0.5, v));
+                let p = skull(a, e, 0.0075 - 0.0045 * smoothstep(0.80, 1.0, v));
                 let s = slouch * smoothstep(0.55, 0.0, v);
-                p + Vec3::new(-s * 0.7, 0.0, s)
+                p + Vec3::new(-s, 0.0, s * 0.35)
             };
             w.loft(hat(Fabric::Knit), full, (12, 28), dome);
             if r.random_bool(0.8) {
                 // The cuff, folded up over the rim.
                 w.loft(hat(Fabric::Knit), [228; 3], (5, 28), move |u, v| {
                     let a = u * TAU;
-                    let gap =
-                        [0.0125, 0.0165, 0.0165, 0.0165, 0.013, 0.006][(v * 5.0).round() as usize];
-                    let up = [0.62, 0.55, 0.30, 0.06, -0.03, 0.0][(v * 5.0).round() as usize];
+                    let gap = [0.0070, 0.0105, 0.0110, 0.0100, 0.0075, 0.0010]
+                        [(v * 5.0).round() as usize];
+                    let up = [0.50, 0.46, 0.25, 0.04, -0.02, 0.0][(v * 5.0).round() as usize];
                     skull(a, edge(a) + up, gap)
                 });
             }
             if r.random_bool(0.2) {
-                let top = skull(0.0, PI / 2.0, 0.012 + slouch) - Vec3::X * slouch * 0.7;
+                let top = skull(0.0, PI / 2.0, 0.012 + slouch * 0.35) - Vec3::X * slouch;
                 w.loft(hat(Fabric::Fleece), full, (7, 12), move |u, v| {
                     let (s, c) = (v * PI).sin_cos();
                     let a = u * TAU;
@@ -101,22 +143,22 @@ pub(crate) fn build(
             }
         }
         Headwear::Cap => {
-            let edge = |a: f32| rim(a, 0.36, 0.06, -0.16);
+            let edge = |a: f32| rim(a, 0.27, 0.03, -0.20);
             w.loft(hat(Fabric::Wool), full, (12, 28), move |u, v| {
                 let a = u * TAU;
                 let front = bump(a.cos(), 1.0, 0.5) * smoothstep(0.0, 0.5, v);
-                skull(a, lerp(PI / 2.0, edge(a), v), 0.008 + 0.008 * front)
+                skull(a, lerp(PI / 2.0, edge(a), v), 0.0055 + 0.010 * front)
             });
             w.loft(hat(Fabric::Wool), [215; 3], (2, 28), move |u, v| {
                 let a = u * TAU;
-                skull(a, edge(a), 0.008 - 0.004 * v) - Vec3::Z * 0.001
+                skull(a, edge(a), 0.0055 - 0.0045 * v) - Vec3::Z * 0.001
             });
             // The bill, over and under.
             let backward = r.random_bool(0.07);
             let bend = r.random_range(0.010..0.024);
             let bill = move |s: f32, t: f32, up: f32| {
                 let a = s * 1.12;
-                let at = skull(a, edge(a) + 0.015, 0.011);
+                let at = skull(a, edge(a) + 0.05, 0.0095);
                 let reach = 0.074 * (1.0 - s.powi(4)).max(0.0).powf(0.6);
                 let p = at
                     + Vec3::new(1.0, s * 0.18, -0.10).normalize() * reach * t
@@ -218,7 +260,7 @@ pub(crate) fn build(
             ]
             .get(r.random_range(0..5usize))
             .unwrap();
-            let edge = |a: f32| rim(a, 0.40, 0.22, 0.02);
+            let edge = |a: f32| rim(a, 0.27, 0.08, -0.22);
             let shell = move |a: f32, t: f32, gap: f32| {
                 let p = skull(a, lerp(PI / 2.0, edge(a), t), gap);
                 p - Vec3::X * 0.016 * smoothstep(0.2, -1.0, a.cos()) * t
@@ -244,8 +286,8 @@ pub(crate) fn build(
         Headwear::Hijab => hijab(&mut w, m, &mut r),
         Headwear::Turban | Headwear::Headwrap => {
             let turban = a.look.headwear == Headwear::Turban;
-            let edge = move |a: f32| rim(a, 0.40, if turban { -0.12 } else { 0.0 }, -0.42);
-            let bulk = if turban { 0.040 } else { 0.022 };
+            let edge = move |a: f32| rim(a, 0.24, -0.14, -0.45);
+            let bulk = if turban { 0.040 } else { 0.028 };
             w.loft(hat(Fabric::Jersey), full, (22, 44), move |u, v| {
                 let a = u * TAU;
                 let e = lerp(PI / 2.0, edge(a), v);
@@ -253,8 +295,8 @@ pub(crate) fn build(
                 let slant =
                     v * 7.0 - 2.4 * a.sin().abs() * smoothstep(-0.4, 1.0, a.cos()) - 0.4 * a.sin();
                 let band = (slant * PI).sin().abs().powf(0.6);
-                let body = (v * PI * 0.92).sin().max(0.0).powf(0.6);
-                skull(a, e, 0.006 + bulk * body * (0.80 + 0.22 * band))
+                let body = (v * PI * 0.985).sin().max(0.0).powf(0.6);
+                skull(a, e, 0.0025 + bulk * body * (0.80 + 0.22 * band))
                     + Vec3::Z * bulk * 0.35 * smoothstep(0.4, 0.0, v)
             });
             if !turban {
@@ -272,7 +314,7 @@ pub(crate) fn build(
         glasses(&mut w, m, a, &mut r);
     }
     if a.look.face_mask {
-        mask(&mut w, m, data, coords, points, &mut r);
+        mask(&mut w, m, &mut r);
     }
     if a.look.headphones && a.look.headwear == Headwear::None {
         headphones(&mut w, m, &mut r);
@@ -322,7 +364,7 @@ fn hijab(w: &mut Loft, m: &Materials, r: &mut Pcg32) {
         let t = u * TAU;
         // The opening is an oval about the face's axis.
         let up = t.cos();
-        let open = lerp(0.92, 0.80, up * 0.5 + 0.5) - 0.17 * t.sin().powi(2);
+        let open = lerp(1.02, 0.50, up * 0.5 + 0.5) - 0.12 * t.sin().powi(2);
         let phi = lerp(open, PI * 0.985, v.powf(0.9));
         let d = Vec3::new(phi.cos(), phi.sin() * t.sin(), phi.sin() * up);
         let fold = noise(Vec3::new(t.sin() * 3.0, t.cos() * 3.0, v * 9.0), seed);
@@ -382,7 +424,7 @@ fn glasses(w: &mut Loft, m: &Materials, a: &Appearance, r: &mut Pcg32) {
                 let e = |x: f32| x.signum() * x.abs().powf(2.0 / round);
                 let y = center.x + half.x * e(cs);
                 let z = center.y + half.y * e(sn);
-                Vec3::new(bow(y) - 0.004 * e(sn) * -1.0, y, z)
+                Vec3::new(bow(y) + 0.004 * e(sn), y, z)
             })
             .collect();
         w.rod(material, tint, &ring, radius, true);
@@ -404,13 +446,7 @@ fn glasses(w: &mut Loft, m: &Materials, a: &Appearance, r: &mut Pcg32) {
         let lens = if sun { m.shade } else { m.glass };
         for k in 0..20 {
             let (p, q) = (start + 1 + k, start + 1 + (k + 1) % 20);
-            // Seen from the front, +y lies to the right.
-            let t = if s > 0.0 {
-                [start, p, q]
-            } else {
-                [start, p, q]
-            };
-            w.mesh.triangles(lens, t);
+            w.mesh.triangles(lens, [start, p, q]);
         }
         // Temples, over the ear.
         let y = 0.0322 + half.x;
@@ -435,15 +471,7 @@ fn glasses(w: &mut Loft, m: &Materials, a: &Appearance, r: &mut Pcg32) {
     w.rod(material, tint, &bridge, radius, false);
 }
 
-fn mask(
-    w: &mut Loft,
-    m: &Materials,
-    data: &Data,
-    coords: &[Coord],
-    points: &[Vec3],
-    r: &mut Pcg32,
-) {
-    let _ = (data, coords, points);
+fn mask(w: &mut Loft, m: &Materials, r: &mut Pcg32) {
     let tint = *[[170, 200, 222], [236, 238, 238], [40, 42, 46]]
         .get(r.random_range(0..3usize))
         .unwrap();
@@ -490,7 +518,7 @@ fn headphones(w: &mut Loft, m: &Materials, r: &mut Pcg32) {
     let band: Vec<Vec3> = (0..=18)
         .map(|k| {
             let a = lerp(-0.12, PI + 0.12, k as f32 / 18.0);
-            CENTER + Vec3::new(-0.012, a.cos() * 0.094, a.sin() * 0.097 - 0.002)
+            CENTER + Vec3::new(-0.012, a.cos() * 0.098, a.sin() * 0.106 - 0.002)
         })
         .collect();
     w.rod(m.plastic, tint, &band, 0.0062, false);

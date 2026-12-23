@@ -27,9 +27,7 @@ pub(crate) struct Data {
     pub joints: Vec<[u8; 4]>,
     pub weights: Vec<[u8; 4]>,
     /// 0 to 255 per vertex: how far inside the region the vertex lies.
-    pub scalp: Vec<u8>,
     pub lips: Vec<u8>,
-    pub eyelids: Vec<u8>,
     parts: FxHashMap<String, Part>,
     targets: FxHashMap<String, Target>,
 }
@@ -98,9 +96,7 @@ impl Data {
         let points = r.array(vertices + points)?;
         let joints = r.array(vertices)?;
         let weights = r.array(vertices)?;
-        let scalp = r.array(vertices)?;
         let lips = r.array(vertices)?;
-        let eyelids = r.array(vertices)?;
         let mut parts = FxHashMap::default();
         for _ in 0..r.u32()? {
             let name = r.name()?;
@@ -129,9 +125,7 @@ impl Data {
             vertices,
             joints,
             weights,
-            scalp,
             lips,
-            eyelids,
             parts,
             targets,
         })

@@ -4,7 +4,7 @@
 use std::f32::consts::{PI, TAU};
 
 use glam::{Quat, Vec3};
-use rtd_passengers::{ActivityKind as A, BagKind, Mobility};
+use rtd_passengers::{BagKind, Mobility};
 use rtd_render::Transform;
 
 use crate::acts::{FIST, Manner, PINCH, index, put};
@@ -59,7 +59,10 @@ pub(crate) fn cane(m: &Manner, side: Side, step: Step, crutch: bool) -> (Vec3, V
         (lerp(0.30, -0.16, u / plant), 0.0)
     } else {
         let t = (u - plant) / (1.0 - plant);
-        (lerp(-0.16, 0.30, smoothstep(0.0, 1.0, t)), 0.07 * (t * PI).sin())
+        (
+            lerp(-0.16, 0.30, smoothstep(0.0, 1.0, t)),
+            0.07 * (t * PI).sin(),
+        )
     };
     let wide = if crutch { 0.30 } else { 0.25 };
     let tip = Vec3::new(lerp(0.16, x, step.going), s * wide, lift * step.going);
@@ -129,7 +132,13 @@ pub(crate) fn carry(
     let mut floor = 0;
     let mut beside = |sits: bool, wide: f32| {
         let spots: [(f32, f32); 5] = if sits {
-            [(0.44, -0.02), (0.40, 0.20), (0.66, 0.05), (0.40, -0.24), (0.68, -0.2)]
+            [
+                (0.44, -0.02),
+                (0.40, 0.20),
+                (0.66, 0.05),
+                (0.40, -0.24),
+                (0.68, -0.2),
+            ]
         } else {
             let y = 0.26 + wide * 0.5;
             [(0.05, y), (0.05, -y), (-0.30, y), (-0.30, -y), (0.38, y)]
@@ -139,7 +148,10 @@ pub(crate) fn carry(
         Spot::Floor(x, y)
     };
     // A backpack comes off to sit.
-    let pack = m.pack.filter(|_| sits).map(|color| Prop::Backpack { color });
+    let pack = m
+        .pack
+        .filter(|_| sits)
+        .map(|color| Prop::Backpack { color });
     for prop in pack.into_iter().chain(stage.props.iter().copied()) {
         let size = prop.size();
         // The off hand first, so that the main hand can pay.
@@ -170,12 +182,8 @@ pub(crate) fn carry(
                     let y = if sits { 0.06 } else { m.hand.sign() * 0.26 };
                     Spot::Stand(main, if sits { 0.40 } else { 0.16 }, y)
                 } else {
-                    let s = m.hand;
-                    let (reach_x, y) = (hand.x, hand.y);
-                    let at = Vec3::new(reach_x, y, hand.z);
-                    grip(p, main, stage, at, Vec3::new(0.35, 0.0, -0.8), PINCH);
+                    grip(p, main, stage, hand, Vec3::new(0.35, 0.0, -0.8), PINCH);
                     p.arms[main].flare = 0.1;
-                    let _ = s;
                     busy_now[main] = true;
                     Spot::Hand(main, 0)
                 }
@@ -184,7 +192,10 @@ pub(crate) fn carry(
                 Prop::Bicycle { .. } if !sits => {
                     // On the right, away from the curb's traffic.
                     let y = -0.46;
-                    for (k, at) in [(0, Vec3::new(0.30, y + 0.27, 1.01)), (1, Vec3::new(-0.24, y, 0.98))] {
+                    for (k, at) in [
+                        (0, Vec3::new(0.30, y + 0.27, 1.01)),
+                        (1, Vec3::new(-0.24, y, 0.98)),
+                    ] {
                         if !busy_now[k] {
                             let bar = if k == 0 { Vec3::Y } else { Vec3::X };
                             reach(p, k, stage, at, bar);
@@ -195,11 +206,11 @@ pub(crate) fn carry(
                     Spot::Roll(0.0, y)
                 }
                 Prop::Stroller { .. } if !sits => {
-                    for k in 0..2 {
-                        if !busy_now[k] {
+                    for (k, busy) in busy_now.iter_mut().enumerate() {
+                        if !*busy {
                             let y = if k == 0 { 0.13 } else { -0.13 };
                             reach(p, k, stage, Vec3::new(0.40, y, 1.03), Vec3::Y);
-                            busy_now[k] = true;
+                            *busy = true;
                         }
                     }
                     Spot::Roll(0.0, 0.0)
@@ -221,7 +232,10 @@ pub(crate) fn carry(
             Hold::Stand => {
                 let long = matches!(
                     prop,
-                    Prop::Bag { kind: BagKind::Skis | BagKind::SkiPoles | BagKind::Snowboard, .. }
+                    Prop::Bag {
+                        kind: BagKind::Skis | BagKind::SkiPoles | BagKind::Snowboard,
+                        ..
+                    }
                 );
                 // Skis, poles, and boards share a hand.
                 let shared = long
@@ -252,7 +266,13 @@ pub(crate) fn carry(
                             Spot::Stand(k, x, y)
                         } else if sits {
                             let y = s * 0.0;
-                            reach(p, k, stage, Vec3::new(0.46, y + s * 0.10, size.z + 0.01), Vec3::Y);
+                            reach(
+                                p,
+                                k,
+                                stage,
+                                Vec3::new(0.46, y + s * 0.10, size.z + 0.01),
+                                Vec3::Y,
+                            );
                             p.arms[k].curl = [0.2, 0.3, 0.35, 0.4, 0.45];
                             p.arms[k].grip *= 0.9;
                             Spot::Floor(0.50, y)
@@ -277,8 +297,13 @@ pub(crate) fn carry(
             }
             Hold::Hand | Hold::Hang => {
                 let cup = matches!(prop, Prop::Cup | Prop::Snack);
-                let up = matches!(prop, Prop::Umbrella { open: true, .. } | Prop::Flag { .. } | Prop::Flowers);
-                if sits && small(prop) && lap < 2 || wheeled && lap < 2 && !up && !cup && size.z < 0.5 {
+                let up = matches!(
+                    prop,
+                    Prop::Umbrella { open: true, .. } | Prop::Flag { .. } | Prop::Flowers
+                );
+                if sits && small(prop) && lap < 2
+                    || wheeled && lap < 2 && !up && !cup && size.z < 0.5
+                {
                     lap += 1;
                     let side = if lap == 1 { off } else { main };
                     if !busy_now[side] && !wheeled {
@@ -343,7 +368,11 @@ fn aid(
             for &side in sides {
                 let k = index(side);
                 if sits || busy[k] {
-                    let y = if sits { side.sign() * 0.03 } else { side.sign() * 0.28 };
+                    let y = if sits {
+                        side.sign() * 0.03
+                    } else {
+                        side.sign() * 0.28
+                    };
                     out.push((prop, Spot::Stand(k, if sits { 0.38 } else { 0.14 }, y)));
                     if sits && !crutch && !busy[k] {
                         let at = Vec3::new(0.36, y, 0.90 * m.scale);
@@ -353,7 +382,11 @@ fn aid(
                     continue;
                 }
                 let (_, hand) = cane(m, side, step, crutch);
-                let bar = if crutch { Vec3::X } else { Vec3::new(1.0, 0.0, 0.1) };
+                let bar = if crutch {
+                    Vec3::X
+                } else {
+                    Vec3::new(1.0, 0.0, 0.1)
+                };
                 reach(p, k, stage, hand, bar);
                 // The hand must keep time with the tip.
                 busy[k] = true;
@@ -439,7 +472,13 @@ fn infant(p: &mut Plan, k: usize) {
             continue;
         }
         a.rest = 0.0;
-        put(a, Side::BOTH[j], [x, 0.30, z], [0.15, 0.95, 0.25], [-1.0, 0.1, 0.2]);
+        put(
+            a,
+            Side::BOTH[j],
+            [x, 0.30, z],
+            [0.15, 0.95, 0.25],
+            [-1.0, 0.1, 0.2],
+        );
         a.curl = [0.25, 0.3, 0.32, 0.35, 0.38];
         a.flare = 0.25;
     }
@@ -473,15 +512,25 @@ pub(crate) fn place(
                         Prop::WhiteCane => white_cane(m, step).0,
                         _ => cane(m, side, step, prop == Prop::Crutch).0,
                     } + Vec3::Z * floor;
-                    scale = if prop == Prop::WhiteCane { 1.0 } else { m.scale };
+                    scale = if prop == Prop::WhiteCane {
+                        1.0
+                    } else {
+                        m.scale
+                    };
                     let away = palm(k) - tip;
-                    (palm(k), Quat::from_rotation_arc(Vec3::Z, away.normalize_or(Vec3::Z)))
+                    (
+                        palm(k),
+                        Quat::from_rotation_arc(Vec3::Z, away.normalize_or(Vec3::Z)),
+                    )
                 }
                 Hold::Hand => {
                     let q = s.turn(side.of(Bone::HandL));
                     let flip = if sign < 0.0 { PI } else { 0.0 };
                     // On the inside of the curled fingers.
-                    let at = s.point(side.of(Bone::HandL), sk.grip(side) + Vec3::Y * -sign * 0.006);
+                    let at = s.point(
+                        side.of(Bone::HandL),
+                        sk.grip(side) + Vec3::Y * -sign * 0.006,
+                    );
                     (at, q * Quat::from_rotation_z(flip))
                 }
                 _ => {
@@ -495,10 +544,18 @@ pub(crate) fn place(
                     } else {
                         yaw
                     };
-                    let shift = yaw * Vec3::new(0.0, sign * 0.055 * f32::from(nth), -0.01 * f32::from(nth));
+                    let shift =
+                        yaw * Vec3::new(0.0, sign * 0.055 * f32::from(nth), -0.01 * f32::from(nth));
                     let hand = s.turn(side.of(Bone::HandL));
-                    let out = if up { hand * (Vec3::Y * -sign * 0.012) } else { Vec3::ZERO };
-                    (palm(k) + shift + out, q * Quat::from_rotation_z(0.25 * f32::from(nth)))
+                    let out = if up {
+                        hand * (Vec3::Y * -sign * 0.012)
+                    } else {
+                        Vec3::ZERO
+                    };
+                    (
+                        palm(k) + shift + out,
+                        q * Quat::from_rotation_z(0.25 * f32::from(nth)),
+                    )
                 }
             }
         }
@@ -515,20 +572,30 @@ pub(crate) fn place(
             let hips = s.joint(Bone::ThighL).lerp(s.joint(Bone::ThighR), 0.5);
             let knees = s.joint(Bone::CalfL).lerp(s.joint(Bone::CalfR), 0.5);
             let deep = size.y.min(size.x) * 0.5;
-            let top = hips.lerp(knees, 0.42 + 0.30 * f32::from(nth)) + Vec3::Z * (sk.seat * 0.55 + 0.045);
+            let top =
+                hips.lerp(knees, 0.42 + 0.30 * f32::from(nth)) + Vec3::Z * (sk.seat * 0.55 + 0.045);
             // Props hang below their handles, so raise the bottom to the lap.
-            (top + Vec3::new(deep * 0.4, 0.0, bottom(prop)), Quat::from_rotation_z(PI / 2.0))
+            (
+                top + Vec3::new(deep * 0.4, 0.0, bottom(prop)),
+                Quat::from_rotation_z(PI / 2.0),
+            )
         }
         Spot::Floor(x, y) => {
             let lying = matches!(prop, Prop::GuitarCase);
-            let q = if lying { Quat::from_rotation_z(0.1) } else { Quat::from_rotation_z(0.25 * (x * 37.0 + y * 11.0).sin()) };
+            let q = if lying {
+                Quat::from_rotation_z(0.1)
+            } else {
+                Quat::from_rotation_z(0.25 * (x * 37.0 + y * 11.0).sin())
+            };
             (ground(x, y) + Vec3::Z * bottom(prop), q)
         }
         Spot::Stand(k, x, y) => {
             let foot = ground(x, y);
-            let _ = k;
             match prop {
-                Prop::Bag { kind: BagKind::CarryOn | BagKind::Checked, .. } => (foot, Quat::IDENTITY),
+                Prop::Bag {
+                    kind: BagKind::CarryOn | BagKind::Checked,
+                    ..
+                } => (foot, Quat::IDENTITY),
                 Prop::Bag { .. } => {
                     let lift = palm(k).z - floor;
                     // Lifted while walking, as `carry` asks of the hand.
@@ -536,7 +603,11 @@ pub(crate) fn place(
                     (foot + Vec3::Z * up, Quat::from_rotation_y(-0.05))
                 }
                 _ => {
-                    scale = if prop == Prop::WhiteCane { 1.0 } else { m.scale };
+                    scale = if prop == Prop::WhiteCane {
+                        1.0
+                    } else {
+                        m.scale
+                    };
                     let long = stick(prop) * scale;
                     let q = Quat::from_rotation_y(-0.05);
                     (foot + q * Vec3::Z * long, q)
@@ -545,14 +616,13 @@ pub(crate) fn place(
         }
         Spot::Trail(k) => {
             let hand = palm(k);
-            let (handle, drop) = match prop {
-                Prop::FoldingCart => (Vec3::new(-0.37, 0.0, 0.985), 0.12),
-                _ => (Vec3::new(-size.y * 0.30, 0.0, 0.98f32.max(size.z + 0.28)), 0.03),
+            let handle = match prop {
+                Prop::FoldingCart => Vec3::new(-0.37, 0.0, 0.985),
+                _ => Vec3::new(-size.y * 0.30, 0.0, 0.98f32.max(size.z + 0.28)),
             };
             // Tip until the wheels touch the floor.
             let up = ((hand.z - floor) / handle.z).clamp(0.2, 1.0);
             let q = Quat::from_rotation_y(up.acos());
-            let _ = drop;
             (hand - q * handle, q)
         }
         Spot::Roll(x, y) => {
@@ -562,7 +632,10 @@ pub(crate) fn place(
             (ground(x, y), Quat::IDENTITY)
         }
         Spot::Arms => {
-            let shoulder = s.point(Bone::Chest, Vec3::new(0.165, 0.055 * m.hand.other().sign(), 0.10));
+            let shoulder = s.point(
+                Bone::Chest,
+                Vec3::new(0.165, 0.055 * m.hand.other().sign(), 0.10),
+            );
             let chest = s.turn(Bone::Chest);
             (shoulder, chest * Quat::from_rotation_y(-0.18))
         }
@@ -599,16 +672,14 @@ fn bottom(p: Prop) -> f32 {
         Prop::Skateboard => 0.19,
         Prop::Flowers => 0.12,
         Prop::Umbrella { .. } => 0.02,
-        Prop::Bag { kind: BagKind::Duffel, .. } => h + 0.10,
-        Prop::Bag { kind: BagKind::BootBag, .. } => h + 0.08,
+        Prop::Bag {
+            kind: BagKind::Duffel,
+            ..
+        } => h + 0.10,
+        Prop::Bag {
+            kind: BagKind::BootBag,
+            ..
+        } => h + 0.08,
         _ => 0.0,
     }
-}
-
-/// Whether the activity leaves carried things in the hands alone.
-pub(crate) fn hauls(kind: A) -> bool {
-    matches!(
-        kind,
-        A::LoadBike | A::UnloadBike | A::FoldStroller | A::StowItem | A::StowBag | A::RetrieveBag
-    )
 }

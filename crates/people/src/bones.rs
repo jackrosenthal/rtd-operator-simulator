@@ -125,7 +125,6 @@ const FINGER_TIPS: usize = BONES + 3;
 pub struct Skeleton {
     /// Joints as modeled, arms held out.
     pub(crate) rest: [Vec3; BONES],
-    pub(crate) tips: [[Vec3; 5]; 2],
     /// Rotates each bone from the modeled shape to the neutral stance.
     align: [Quat; BONES],
     /// Joint relative to the parent joint in the neutral stance.
@@ -237,7 +236,6 @@ impl Skeleton {
             height: points[CROWN].z + sole,
             seat: drop + thigh * 0.17,
             rest,
-            tips,
             align,
             offset,
         }

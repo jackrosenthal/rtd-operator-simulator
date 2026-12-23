@@ -75,6 +75,10 @@ impl<'a> Cut<'a> {
 pub(crate) struct Draped {
     pub pos: Vec<Vec3>,
     pub normal: Vec<Vec3>,
+    /// Where the mesh holds the surface: a triangle's place among those of
+    /// the material, and the cage's vertices.
+    pub sewn: Vec<(usize, [u32; 3])>,
+    pub material: MaterialId,
 }
 
 /// Pushes points outward so that cloth hangs from whatever is above.
@@ -154,7 +158,12 @@ impl Cut<'_> {
             p[v] += n[v] * (self.crease(c) + self.channel(c));
         }
         let normal = cage.normals(&p);
-        Draped { pos: p, normal }
+        Draped {
+            pos: p,
+            normal,
+            sewn: Vec::new(),
+            material: self.material,
+        }
     }
 
     fn hang(&self, cage: &Cage, p: &mut [Vec3], sk: &Skeleton) {
@@ -296,7 +305,9 @@ impl Cut<'_> {
     }
 
     /// Trims the draped surface, and adds the result to `mesh`.
-    pub fn sew(&self, cage: &Cage, d: &Draped, sk: &Skeleton, mesh: &mut Mesh) {
+    pub fn sew(&self, cage: &Cage, d: &mut Draped, sk: &Skeleton, mesh: &mut Mesh) {
+        let mut sewn = Vec::new();
+        let base = mesh.count_of(self.material);
         let field: Vec<f32> = cage.coords.iter().map(&self.keep).collect();
         let mut out: Vec<u32> = Vec::new();
         // Corners used whole, and corners cut into edges.
@@ -332,6 +343,7 @@ impl Cut<'_> {
             };
             if inside == 3 {
                 let v = t.map(|k| keep(mesh, k));
+                sewn.push((base + out.len() / 3, t.map(|k| cage.corners[k as usize].0)));
                 out.extend(v);
                 continue;
             }
@@ -375,6 +387,7 @@ impl Cut<'_> {
             }
         }
         mesh.triangles(self.material, out);
+        d.sewn = sewn;
         self.lengthen(mesh, sk, &place, &mut rim);
         self.turn_in(mesh, &rim);
     }

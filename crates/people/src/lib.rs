@@ -25,7 +25,6 @@
 //! ```
 
 // Until belongings and gloves use the rest.
-#![allow(dead_code)]
 
 mod actor;
 mod acts;

@@ -17,7 +17,6 @@ use crate::stage::{Grip, Stage};
 pub(crate) struct Manner {
     /// 0 spry to 1 frail.
     pub frail: f32,
-    pub child: f32,
     /// The hand that taps, points, and holds the phone.
     pub hand: Side,
     pub stance: f32,
@@ -994,7 +993,7 @@ fn aids(p: &mut Plan, stage: &Stage, m: &Manner, busy: &mut [bool; 2]) {
                 let a = &mut p.arms[k];
                 a.rest = 0.0;
                 a.grip = 1.0;
-                a.at = place(-0.02 + r * angle.sin(), s * 0.318, 0.305 + r * angle.cos());
+                a.at = place(-0.02 + r * angle.sin(), s * 0.32, 0.305 + r * angle.cos());
                 a.bar = [ahead.x * angle.cos(), ahead.y * angle.cos(), -angle.sin()];
                 a.curl = [0.4, 0.7, 0.7, 0.7, 0.7];
                 a.flare = 0.4;

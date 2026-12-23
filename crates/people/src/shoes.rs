@@ -120,12 +120,6 @@ pub(crate) fn sole(f: Shoes) -> f32 {
     s.sole
 }
 
-/// Top of the shaft above the sole's inside, where trousers must not reach
-/// inside.
-pub(crate) fn shaft(f: Shoes) -> f32 {
-    style(f).shaft
-}
-
 const RING: usize = 20;
 
 pub(crate) fn build(mesh: &mut Mesh, m: &Materials, sk: &Skeleton, f: Shoes, accent: [u8; 3]) {
