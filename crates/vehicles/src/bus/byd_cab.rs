@@ -240,7 +240,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     );
     c.seat();
     c.terminal(v3(0.62, -0.56, 0.54), v3(0.86, -0.50, 0.32));
-    c.handset(v3(0.62, 0.545, 0.36));
+    c.handset(v3(0.62, 0.545, 0.36), 0.5);
     let eye = PLACE.eye();
     let at = v3(-0.86, -0.12, 2.28);
     let look = (eye - at).normalize() + (v3(-8.0, 0.0, 1.4) - at).normalize();

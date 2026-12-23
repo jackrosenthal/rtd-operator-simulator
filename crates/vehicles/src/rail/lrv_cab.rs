@@ -1452,7 +1452,7 @@ fn radio(c: &mut Cab) {
         b.set(Mat::LampGreen, 0x1c4a2a);
         b.block(v3(-0.040, 0.004, 0.001), v3(0.010, 0.014, 0.0013), 0.0);
     });
-    c.handset(v3(0.62, -0.92, 0.32));
+    c.handset(v3(0.62, -0.92, 0.32), 0.5);
 }
 
 /// Shades, the sash across the side window, and what sits on the shelf.

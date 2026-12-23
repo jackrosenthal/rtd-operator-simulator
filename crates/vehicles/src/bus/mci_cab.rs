@@ -295,7 +295,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     );
     c.seat();
     c.terminal(v3(0.62, -0.44, 0.50), v3(0.86, -0.42, 0.30));
-    c.handset(v3(0.62, 0.545, 0.36));
+    c.handset(v3(0.62, 0.545, 0.36), 0.5);
     c.farebox(v3(-0.66, -0.04, CAB_FLOOR), 2.33);
     c.validator(v3(-0.60, -0.62, 1.80), v3(-0.62, -0.55, 0.08), 1.50);
     let eye = PLACE.eye();
