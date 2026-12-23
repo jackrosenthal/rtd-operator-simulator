@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use glam::{Affine3A, DVec3, Quat, Vec2, Vec3};
+use meshopt::{SimplifyOptions, VertexDataAdapter, simplify_with_attributes_and_locks};
 use rtd_passengers::Interior;
 use rtd_render::{Bounds, Image, Lod, MaterialId, MeshData, MeshHandle, Model, Uploader, kelvin};
 
@@ -32,6 +33,16 @@ impl Level {
             Level::Near => 0.32,
             Level::Mid => 0.085,
             Level::Far => 0.006,
+        }
+    }
+
+    /// How far simplification may move a surface, in meters.
+    fn tolerance(self) -> f32 {
+        match self {
+            Level::Cab => 0.0,
+            Level::Near => 0.0025,
+            Level::Mid => 0.012,
+            Level::Far => 0.05,
         }
     }
 
@@ -187,6 +198,26 @@ impl Section {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CargoKind {
+    Suitcase,
+    /// A bag of skis, or skis alone, lying on the side.
+    Skis,
+    /// Snowboard, or another flat and wide item.
+    Board,
+}
+
+/// Space for one item in a luggage bay.
+#[derive(Clone, Copy, Debug)]
+pub struct Cargo {
+    /// Index into `VehicleSpec::luggage_doors`.
+    pub door: usize,
+    /// Middle of the bottom face, in body coordinates.
+    pub position: Vec3,
+    pub size: Vec3,
+    pub kind: CargoKind,
+}
+
 /// Everything about a vehicle except the GPU copies.
 #[derive(Clone, Debug, Default)]
 pub struct VehicleModel {
@@ -199,6 +230,7 @@ pub struct VehicleModel {
     pub beams: Vec<Beam>,
     pub drives: Vec<Drive>,
     pub interior: Interior,
+    pub cargo: Vec<Cargo>,
     /// The operator's eye, in body coordinates.
     pub eye: Vec3,
     /// Width and height of the windshield's UV rectangle, in meters.
@@ -254,7 +286,7 @@ impl VehicleModel {
         let mut b = Builder::new(level.detail());
         b.sheet = self.sheet;
         f(&mut b);
-        let (paint, rest) = split(tidy(b.mesh));
+        let (paint, rest) = split(simplify(tidy(b.mesh), level.tolerance()));
         if !rest.is_empty() {
             self.nodes[node].meshes.push((level, rest));
         }
@@ -385,6 +417,70 @@ fn tidy(mut m: MeshData) -> MeshData {
     m
 }
 
+/// Drops triangles while the surface stays within `tolerance` meters.
+fn simplify(m: MeshData, tolerance: f32) -> MeshData {
+    let bounds = Bounds::from_points(&m.positions);
+    let size = (bounds.max - bounds.min).max_element();
+    if tolerance <= 0.0 || m.indices.is_empty() {
+        return m;
+    }
+    let adapter = VertexDataAdapter::new(bytemuck::cast_slice(&m.positions), 12, 0)
+        .expect("positions are tightly packed");
+    let tint = |c: [u8; 4]| Vec3::from_slice(&c.map(|c| c as f32 / 255.0));
+    let attributes: Vec<[f32; 8]> = (0..m.positions.len())
+        .map(|i| {
+            let (n, uv, c) = (m.normals[i], m.uvs[i], tint(m.colors[i]));
+            [n.x, n.y, n.z, uv.x, uv.y, c.x, c.y, c.z]
+        })
+        .collect();
+    // Attribute errors count as a share of the mesh's size.
+    let (n, c) = (tolerance / 0.35 / size, tolerance / 0.08 / size);
+    let weights = [n, n, n, 0.3 / size, 0.3 / size, c, c, c];
+    let free = vec![false; m.positions.len()];
+    let mut out = MeshData::new();
+    let mut at = HashMap::new();
+    for s in &m.sections {
+        let part = &m.indices[s.indices.start as usize..s.indices.end as usize];
+        let kept = simplify_with_attributes_and_locks(
+            part,
+            &adapter,
+            bytemuck::cast_slice(&attributes),
+            &weights,
+            32,
+            &free,
+            0,
+            tolerance,
+            SimplifyOptions::Prune | SimplifyOptions::ErrorAbsolute | SimplifyOptions::Permissive,
+            None,
+        );
+        take(&mut out, &mut at, &m, s.material, &kept);
+    }
+    out
+}
+
+/// Copies triangles of `m`, and the vertices they need.
+fn take(
+    out: &mut MeshData,
+    at: &mut HashMap<u32, u32>,
+    m: &MeshData,
+    material: MaterialId,
+    indices: &[u32],
+) {
+    let indices: Vec<u32> = indices
+        .iter()
+        .map(|&i| {
+            *at.entry(i).or_insert_with(|| {
+                let i = i as usize;
+                let j = out.vertex(m.positions[i], m.normals[i], m.uvs[i]);
+                out.colors[j as usize] = m.colors[i];
+                out.occlusion[j as usize] = m.occlusion[i];
+                j
+            })
+        })
+        .collect();
+    out.triangles(material, &indices);
+}
+
 /// Separates body paint from the other materials.
 fn split(m: MeshData) -> (MeshData, MeshData) {
     let paint = MaterialId(Mat::Paint as u32);
@@ -399,19 +495,8 @@ fn split(m: MeshData) -> (MeshData, MeshData) {
             .iter()
             .filter(|s| (s.material == paint) == painted)
         {
-            let indices: Vec<u32> = m.indices[s.indices.start as usize..s.indices.end as usize]
-                .iter()
-                .map(|&i| {
-                    *at.entry(i).or_insert_with(|| {
-                        let i = i as usize;
-                        let j = out.vertex(m.positions[i], m.normals[i], m.uvs[i]);
-                        out.colors[j as usize] = m.colors[i];
-                        out.occlusion[j as usize] = m.occlusion[i];
-                        j
-                    })
-                })
-                .collect();
-            out.triangles(s.material, &indices);
+            let part = &m.indices[s.indices.start as usize..s.indices.end as usize];
+            take(&mut out, &mut at, &m, s.material, part);
         }
         out
     };

@@ -122,6 +122,53 @@ pub fn knob(
     )
 }
 
+pub fn gauge(
+    name: &'static str,
+    label: &'static str,
+    at: (f32, f32),
+    radius: f32,
+    scale: (f32, f32, u32),
+    red: [f32; 2],
+    needles: &'static [&'static str],
+) -> Item {
+    item(
+        name,
+        label,
+        at.0,
+        at.1,
+        Kind::Gauge {
+            radius,
+            max: scale.0,
+            step: scale.1,
+            ticks: scale.2,
+            red,
+            needles,
+            ends: None,
+        },
+    )
+}
+
+pub fn key(
+    name: &'static str,
+    label: &'static str,
+    x: f32,
+    y: f32,
+    color: u32,
+    text: &'static str,
+) -> Item {
+    item(
+        name,
+        label,
+        x,
+        y,
+        Kind::Push {
+            size: Vec2::new(0.024, 0.024),
+            color,
+            text,
+        },
+    )
+}
+
 pub fn lamp(name: &'static str, label: &'static str, x: f32, y: f32, mat: Mat) -> Item {
     item(name, label, x, y, Kind::Lamp { mat })
 }
@@ -1140,23 +1187,43 @@ impl Cab<'_> {
         let xf = Affine3A::from_rotation_translation(Quat::from_rotation_z(turn), at);
         self.fixed("cab.farebox", Level::Near, |b| {
             b.within(xf, |b| {
-                b.set(Mat::Steel, 0xc2c0b9);
-                b.block(v3(-0.13, -0.12, 0.0), v3(0.13, 0.12, 0.62), 0.012);
-                b.set(Mat::Satin, 0x54585c);
-                b.block(v3(-0.14, -0.13, 0.60), v3(0.14, 0.13, 0.86), 0.014);
-                b.set(Mat::Satin, 0x1d1f22);
-                b.block(v3(-0.145, -0.135, 0.85), v3(0.10, 0.135, 0.97), 0.02);
-                // Coin cup and bill slot on top.
-                b.set(Mat::Chrome, 0xc8c8c8);
-                b.block(v3(-0.10, -0.095, 0.966), v3(-0.01, -0.02, 0.976), 0.004);
-                b.block(v3(-0.11, 0.02, 0.966), v3(-0.03, 0.105, 0.976), 0.004);
-                b.set(Mat::Matte, 0x050505);
-                b.block(v3(-0.085, -0.08, 0.974), v3(-0.025, -0.035, 0.9765), 0.0);
-                b.block(v3(-0.10, 0.03, 0.974), v3(-0.085, 0.095, 0.9765), 0.0);
-                b.set(Mat::Clear, 0xffffff);
-                b.block(v3(-0.143, -0.10, 0.64), v3(-0.139, 0.10, 0.82), 0.002);
+                b.set(Mat::Steel, 0x8f8a84);
+                b.block(v3(-0.13, -0.125, 0.0), v3(0.12, 0.125, 0.86), 0.008);
+                b.set(Mat::Matte, 0x17181a);
+                b.block(v3(-0.10, -0.14, -0.005), v3(0.14, 0.14, 0.10), 0.02);
+                // Molded top, with a raised coin hopper.
+                b.set(Mat::Satin, 0x17181b);
+                b.block(v3(-0.145, -0.14, 0.845), v3(0.09, 0.14, 0.965), 0.018);
+                b.block(v3(-0.115, -0.115, 0.955), v3(0.02, 0.005, 0.992), 0.010);
+                b.block(v3(-0.125, 0.045, 0.955), v3(0.05, 0.125, 0.985), 0.010);
+                if b.detail < 0.35 {
+                    return;
+                }
+                b.set(Mat::Matte, 0x050506);
+                b.block(v3(-0.095, -0.095, 0.988), v3(0.0, -0.015, 0.9925), 0.0);
+                b.block(v3(-0.1275, 0.060, 0.962), v3(-0.120, 0.112, 0.968), 0.0);
+                // Seam, lock, and peephole on the riders' side.
+                b.block(v3(-0.1305, -0.125, 0.555), v3(-0.128, 0.125, 0.558), 0.0);
+                b.block(v3(-0.045, -0.1265, 0.38), v3(0.0, -0.124, 0.45), 0.0);
                 b.set(Mat::Chrome, 0xb0b0ac);
-                b.block(v3(0.128, -0.03, 0.32), v3(0.138, 0.03, 0.38), 0.004);
+                b.lathe(
+                    v3(-0.128, 0.085, 0.80),
+                    Vec3::NEG_X,
+                    &[(0.014, 0.0), (0.012, 0.012), (0.0, 0.014)],
+                    14,
+                );
+                // Windows through which the operator sees coins and bills.
+                b.set(Mat::Matte, 0x0c0d0e);
+                for y in [-0.062, 0.062] {
+                    b.block(v3(0.119, y - 0.034, 0.36), v3(0.123, y + 0.034, 0.74), 0.0);
+                }
+                crate::interior::sign(
+                    b,
+                    "cash_fares",
+                    v3(-0.1305, -0.012, 0.60),
+                    Vec3::NEG_X,
+                    crate::interior::sign_size("cash_fares"),
+                );
             });
         });
         // Sloped operator's side.
@@ -1616,11 +1683,11 @@ impl Cab<'_> {
         );
     }
 
-    /// Door controller lever on a round plate.  Positions follow `marks`.
-    pub fn door_lever(&mut self, at: Vec3, marks: u8) {
+    /// Door controller lever on a round plate, with `marks` positions.
+    pub fn door_lever(&mut self, name: &str, label: &str, at: Vec3, marks: u8) {
         let c = self.place.at(at.x, at.y, at.z);
         self.part(
-            "cab.door_lever.seat",
+            &format!("cab.{name}.seat"),
             Some(0),
             Affine3A::from_translation(c),
             |b| {
@@ -1634,7 +1701,7 @@ impl Cab<'_> {
             },
         );
         let node = self.part(
-            "control.doors",
+            &format!("control.{name}"),
             Some(0),
             Affine3A::from_translation(c),
             |b| {
@@ -1666,8 +1733,8 @@ impl Cab<'_> {
         );
         let t = 0.42 * (marks - 1) as f32;
         self.control(
-            "doors",
-            "Door controller",
+            name,
+            label,
             node,
             v3(0.05, 0.0, 0.05),
             v3(0.05, 0.03, 0.04),
@@ -1677,6 +1744,59 @@ impl Cab<'_> {
                 from: t,
                 to: -t,
             },
+        );
+    }
+
+    /// Turn-signal stalk on the steering column, with a button at the end for
+    /// the high beams.
+    pub fn stalk(&mut self, root: Vec3, tip: Vec3) {
+        let c = self.place.at(root.x, root.y, root.z);
+        let reach = self.place.at(tip.x, tip.y, tip.z) - c;
+        let node = self.part(
+            "control.stalk",
+            Some(0),
+            Affine3A::from_translation(c),
+            |b| {
+                b.set(Mat::Satin, 0x17181a);
+                b.tube(&[Vec3::ZERO, reach * 0.7], 0.007, 10);
+                b.tube(&[reach * 0.6, reach], 0.012, 12);
+            },
+        );
+        self.control(
+            "stalk",
+            "Turn signals: down for left, up for right",
+            node,
+            reach * 0.6,
+            (reach * 0.4).abs().max(Vec3::splat(0.018)),
+            ControlKind::Switch { positions: 3 },
+            Motion::Turn {
+                axis: Vec3::X,
+                from: 0.22 * self.place.side,
+                to: -0.22 * self.place.side,
+            },
+        );
+        let button = self.part(
+            "control.high_beams",
+            Some(node),
+            Affine3A::from_translation(reach),
+            |b| {
+                b.set(Mat::Satin, 0x35373b);
+                b.lathe(
+                    Vec3::ZERO,
+                    reach,
+                    &[(0.009, 0.0), (0.009, 0.007), (0.0, 0.009)],
+                    12,
+                );
+            },
+        );
+        self.control(
+            "high_beams",
+            "High beams",
+            button,
+            Vec3::ZERO,
+            Vec3::splat(0.014),
+            ControlKind::Button,
+            Motion::Slide(-reach.normalize() * 0.004),
         );
     }
 

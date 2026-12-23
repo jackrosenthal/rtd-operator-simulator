@@ -4281,11 +4281,13 @@ version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "anyhow",
+ "bytemuck",
  "clap",
  "glam",
  "i_overlay",
  "i_triangle",
  "image",
+ "meshopt",
  "resvg",
  "rtd-core",
  "rtd-passengers",

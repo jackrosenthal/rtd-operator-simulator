@@ -156,6 +156,21 @@ impl Region {
         Self::from_raw(raw.simplify_shape(FillRule::NonZero))
     }
 
+    /// Moves every point.  `f` may mirror the region.
+    pub fn map(&self, f: impl Fn(Vec2) -> Vec2) -> Self {
+        let mut out = self.clone();
+        for c in out.shapes.iter_mut().flatten() {
+            let before = area(c);
+            for p in c.iter_mut() {
+                *p = f(*p);
+            }
+            if area(c) * before < 0.0 {
+                c.reverse();
+            }
+        }
+        out
+    }
+
     pub fn triangulate(&self) -> (Vec<Vec2>, Vec<u32>) {
         if self.is_empty() {
             return Default::default();

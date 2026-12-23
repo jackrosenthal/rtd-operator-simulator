@@ -1,6 +1,6 @@
 //! Parts that every bus carries.
 
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use rtd_core::vehicle::{Axle, Door, DoorKind, VehicleClass, VehicleSpec};
@@ -15,6 +15,9 @@ use crate::parts::*;
 use crate::patch::{Flat, Patch, Shell};
 use crate::region::{Region, rounded_rect};
 use crate::skin::Chart;
+
+/// Node of everything behind an articulation joint.
+pub const REAR: &str = "section.rear";
 
 /// Nodes `hub.N.left` and `hub.N.right` steer and follow the suspension, and
 /// a child `wheel.N.*` of each spins about y.
@@ -34,9 +37,13 @@ pub fn wheels(m: &mut VehicleModel, spec: &VehicleSpec, detail: Detail) {
                 a.track * 0.5
             };
             let y = y.min(spec.width * 0.5 - wide * 0.5 - 0.02);
+            let parent = spec
+                .articulation
+                .filter(|&joint| a.offset > joint)
+                .and_then(|_| m.find(REAR));
             let hub = m.node(
                 &format!("hub.{i}.{name}"),
-                None,
+                parent,
                 shift(-a.offset, side * y, a.wheel_radius),
             );
             let node = m.node(&format!("wheel.{i}.{name}"), Some(hub), Affine3A::IDENTITY);
@@ -73,7 +80,8 @@ pub fn wheels(m: &mut VehicleModel, spec: &VehicleSpec, detail: Detail) {
     }
 }
 
-/// Adds a lamp node.  `f` runs with the lamp's material selected.
+/// Adds a lamp node.  `f` runs with the lamp's material selected.  Lamps with
+/// the suffix `.rear` belong to the section behind the joint.
 pub fn lamp(
     m: &mut VehicleModel,
     detail: Detail,
@@ -82,7 +90,8 @@ pub fn lamp(
     color: u32,
     f: impl Fn(&mut Builder),
 ) -> usize {
-    let node = m.node(name, Some(0), Affine3A::IDENTITY);
+    let parent = name.ends_with(".rear").then(|| m.find(REAR)).flatten();
+    let node = m.node(name, parent.or(Some(0)), Affine3A::IDENTITY);
     for &level in detail.levels() {
         if level == Level::Far {
             continue;
@@ -576,5 +585,25 @@ pub fn tail_ring(b: &mut Builder, rear: &dyn Patch, at: Vec2, lift: f32, radius:
             (r, 0.004),
         ],
         24,
+    );
+}
+
+/// Folded bike rack, mounted on the bumper at `at`.  The reading `bike_rack`
+/// lowers the rack from 0 to 1.
+pub fn front_rack(m: &mut VehicleModel, detail: Detail, at: Vec3) {
+    let folded = Affine3A::from_rotation_translation(Quat::from_rotation_y(-FRAC_PI_2), at);
+    let node = m.node("bike_rack", Some(0), folded);
+    for &level in detail.levels() {
+        if level <= Level::Near {
+            m.mesh(node, level, bike_rack);
+        }
+    }
+    m.drive(
+        node,
+        Input::Reading("bike_rack".into()),
+        Path::Turn {
+            axis: Vec3::Y,
+            gain: FRAC_PI_2,
+        },
     );
 }

@@ -274,6 +274,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     let sill = v3(-spec.doors[0].offset, -1.262, FLOOR);
     ramp_at(&mut m, detail, sill, 0.82, 1.18);
     signs(&mut m, &p, detail);
+    front_rack(&mut m, detail, v3(0.13, 0.0, 0.50));
     for (name, side, yaw) in [("right", -1.0f32, -0.36), ("left", 1.0, 0.16)] {
         // The arm leaves the front corner above the windshield.
         let root = shell.side_patch(side < 0.0).at(v2(0.30, 2.44));

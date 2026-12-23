@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 
 use super::Detail;
 use super::gillig::FLOOR;
@@ -23,53 +23,6 @@ pub const PLACE: Place = Place {
 };
 
 const SMALL: f32 = 0.025;
-
-fn gauge(
-    name: &'static str,
-    label: &'static str,
-    at: (f32, f32),
-    radius: f32,
-    scale: (f32, f32, u32),
-    red: [f32; 2],
-    needles: &'static [&'static str],
-) -> Item {
-    item(
-        name,
-        label,
-        at.0,
-        at.1,
-        Kind::Gauge {
-            radius,
-            max: scale.0,
-            step: scale.1,
-            ticks: scale.2,
-            red,
-            needles,
-            ends: None,
-        },
-    )
-}
-
-fn key(
-    name: &'static str,
-    label: &'static str,
-    x: f32,
-    y: f32,
-    color: u32,
-    text: &'static str,
-) -> Item {
-    item(
-        name,
-        label,
-        x,
-        y,
-        Kind::Push {
-            size: Vec2::new(0.024, 0.024),
-            color,
-            text,
-        },
-    )
-}
 
 /// Panels in the order that they are drawn.  Coordinates follow the table in
 /// `docs/research/vehicles.md`.
@@ -330,7 +283,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
         0.02,
         0x2b2d30,
     );
-    c.door_lever(v3(0.33, 0.47, 0.155), 4);
+    c.door_lever("doors", "Door controller", v3(0.33, 0.47, 0.155), 4);
     c.parking_brake(v3(0.11, 0.48, 0.150), Vec3::Z);
     c.steering(v3(0.42, 0.0, 0.27), 0.235, 0.52);
     c.pedals(

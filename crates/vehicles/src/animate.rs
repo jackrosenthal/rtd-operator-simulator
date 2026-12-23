@@ -279,6 +279,7 @@ impl Animator {
         let running = state.engine_rpm > 300.0;
         match name {
             "needle.speed" => state.speed.abs() * MPH,
+            "needle.tach" => state.engine_rpm / 100.0,
             "needle.air.0" => state.air_pressure[0],
             "needle.air.1" => state.air_pressure[1],
             "needle.volts" => 24.6 + if running { 3.0 } else { 0.0 },
@@ -298,7 +299,7 @@ impl Animator {
         let right = matches!(c.blinker, Blinker::Right | Blinker::Hazard) && flash;
         let low_air = s.air_pressure[0].min(s.air_pressure[1]) < 65.0;
         let doors = s.doors.iter().any(|&d| d > 0.0);
-        let on = match name {
+        let on = match name.strip_suffix(".rear").unwrap_or(name) {
             "lamp.low_beam" | "lamp.tail" | "lamp.marker" | "lamp.dash" => c.headlights,
             "lamp.high_beam" | "lamp.tell.high_beams" => c.headlights && c.high_beams,
             "lamp.turn_left" | "lamp.tell.turn.left" => left,
@@ -315,10 +316,19 @@ impl Animator {
             "lamp.tell.low_air" => low_air,
             "lamp.tell.abs" => s.wheel_slip,
             "lamp.validator" => true,
-            _ => false,
+            _ => match indexed(name) {
+                Some(("lamp.bay", i)) => s.luggage_doors.get(i).is_some_and(|&d| d > 0.0),
+                _ => false,
+            },
         };
         f32::from(u8::from(on))
     }
+}
+
+/// Splits a name such as `bay.2`.
+fn indexed(name: &str) -> Option<(&str, usize)> {
+    let (kind, i) = name.rsplit_once('.')?;
+    Some((kind, i.parse().ok()?))
 }
 
 /// Where the operator holds a control, from 0 to 1.  Steering runs from full
@@ -347,6 +357,11 @@ pub fn control_position(name: &str, c: &Controls, signals: &Signals) -> f32 {
         "hazards" => on(c.blinker == Blinker::Hazard),
         "turn.left" => on(c.blinker == Blinker::Left),
         "turn.right" => on(c.blinker == Blinker::Right),
+        "stalk" => match c.blinker {
+            Blinker::Left => 0.0,
+            Blinker::Right => 1.0,
+            _ => 0.5,
+        },
         "horn" => on(c.horn),
         "bell" => on(c.bell),
         "kneel" => on(c.kneel),
@@ -357,7 +372,11 @@ pub fn control_position(name: &str, c: &Controls, signals: &Signals) -> f32 {
             (false, false) => 2.0 / 3.0,
             (false, true) => 1.0,
         },
-        _ => signals.switches.get(name).copied().unwrap_or(0.0),
+        _ => match indexed(name) {
+            Some(("door", i)) => on(door(i)),
+            Some(("bay", i)) => on(c.luggage_doors_open.get(i).copied().unwrap_or(false)),
+            _ => signals.switches.get(name).copied().unwrap_or(0.0),
+        },
     }
 }
 
@@ -365,6 +384,12 @@ pub fn control_position(name: &str, c: &Controls, signals: &Signals) -> f32 {
 /// Controls that the simulation does not read change `signals`.
 pub fn operate(name: &str, position: f32, c: &mut Controls, signals: &mut Signals) {
     let on = position > 0.5;
+    let set = |list: &mut Vec<bool>, i: usize, open: bool| {
+        if list.len() <= i {
+            list.resize(i + 1, false);
+        }
+        list[i] = open;
+    };
     let set_gear = |c: &mut Controls, g| {
         if on {
             c.gear = g;
@@ -398,6 +423,13 @@ pub fn operate(name: &str, position: f32, c: &mut Controls, signals: &mut Signal
         "hazards" => blink(c, Blinker::Hazard),
         "turn.left" => blink(c, Blinker::Left),
         "turn.right" => blink(c, Blinker::Right),
+        "stalk" => {
+            c.blinker = match position {
+                p if p < 0.25 => Blinker::Left,
+                p if p > 0.75 => Blinker::Right,
+                _ => Blinker::Off,
+            };
+        }
         "horn" => c.horn = on,
         "bell" => c.bell = on,
         "kneel" => c.kneel = on,
@@ -405,14 +437,16 @@ pub fn operate(name: &str, position: f32, c: &mut Controls, signals: &mut Signal
         "doors" => {
             let open = [[true, true], [true, false], [false, false], [false, true]]
                 [(position.clamp(0.0, 1.0) * 3.0).round() as usize];
-            if c.doors_open.len() < 2 {
-                c.doors_open.resize(2, false);
+            set(&mut c.doors_open, 0, open[0]);
+            set(&mut c.doors_open, 1, open[1]);
+        }
+        _ => match indexed(name) {
+            Some(("door", i)) => set(&mut c.doors_open, i, on),
+            Some(("bay", i)) => set(&mut c.luggage_doors_open, i, on),
+            _ => {
+                signals.switches.insert(name.into(), position);
             }
-            c.doors_open[..2].copy_from_slice(&open);
-        }
-        _ => {
-            signals.switches.insert(name.into(), position);
-        }
+        },
     }
 }
 

@@ -45,6 +45,8 @@ pub struct Window {
     pub pane: Pane,
     /// Width of the black frame; 0 for frameless glass.
     pub frame: f32,
+    /// Size of a corner cut off at the bottom rear, or zero.
+    pub slant: Vec2,
 }
 
 impl Window {
@@ -55,21 +57,39 @@ impl Window {
             radius: 0.09,
             pane,
             frame: 0.045,
+            slant: Vec2::ZERO,
         }
     }
 
     pub fn opening(&self, segments: u32) -> Region {
-        Region::rounded(self.min, self.max, self.radius, segments)
+        self.outline(0.0, segments)
     }
 
     pub fn glass(&self, segments: u32) -> Region {
-        let f = Vec2::splat(self.frame);
-        Region::rounded(
-            self.min + f,
-            self.max - f,
-            (self.radius - self.frame).max(0.01),
-            segments,
-        )
+        self.outline(self.frame, segments)
+    }
+
+    /// Outline `inset` inside the opening.
+    fn outline(&self, inset: f32, segments: u32) -> Region {
+        let (lo, hi) = (self.min + Vec2::splat(inset), self.max - Vec2::splat(inset));
+        let radius = (self.radius - inset).max(0.01);
+        if self.slant == Vec2::ZERO {
+            return Region::rounded(lo, hi, radius, segments);
+        }
+        // Moving the slanted edge inward changes the size of the cut.
+        let k = 1.0 + inset * (self.slant.recip().length() - self.slant.recip().element_sum());
+        let cut = self.slant * k;
+        let ring = [
+            v2((lo.x + hi.x) * 0.5, hi.y),
+            v2(lo.x, hi.y),
+            lo,
+            v2(hi.x - cut.x, lo.y),
+            v2(hi.x, lo.y + cut.y),
+            hi,
+            v2((lo.x + hi.x) * 0.5, hi.y),
+        ];
+        let ring = fillet(&ring.map(|p| p.extend(0.0)), radius, segments);
+        Region::polygon(ring[..ring.len() - 1].iter().map(|p| p.truncate()))
     }
 
     /// Frame, gasket, and vent bar, with the glass set back.
@@ -603,7 +623,7 @@ pub fn wiper(b: &mut Builder, reach: f32, blade: f32) {
 pub fn bike_rack(b: &mut Builder) {
     let r = 0.0125;
     b.set(Mat::Steel, 0xc9c8c4);
-    for x in [0.27, 0.58] {
+    for x in [0.29, 0.64] {
         for z in [-0.02, 0.05] {
             // Trays: pairs of rails with a rounded nose.
             b.tube(
@@ -653,7 +673,7 @@ pub fn bike_rack(b: &mut Builder) {
     for y in [-0.24, 0.24] {
         b.block(
             v3(0.02, y - 0.02, -0.055),
-            v3(0.62, y + 0.02, -0.025),
+            v3(0.68, y + 0.02, -0.025),
             0.005,
         );
     }
@@ -661,14 +681,17 @@ pub fn bike_rack(b: &mut Builder) {
     b.block(v3(-0.04, -0.3, -0.12), v3(0.1, 0.3, -0.05), 0.012);
     b.set(Mat::Satin, 0xf0c020);
     b.block(v3(0.1, -0.07, -0.105), v3(0.104, 0.07, -0.065), 0.0);
+    // Flag that the operator sees over the dash while the rack is folded.
+    b.set(Mat::Satin, 0xe8542a);
+    b.tube(&[v3(0.66, 0.56, 0.02), v3(1.02, 0.56, 0.02)], 0.006, 8);
     b.set(Mat::Matte, BLACK);
     b.tube(
         &fillet(
             &[
-                v3(0.62, -0.06, 0.0),
-                v3(0.68, -0.05, 0.10),
-                v3(0.68, 0.05, 0.10),
-                v3(0.62, 0.06, 0.0),
+                v3(0.68, -0.06, 0.0),
+                v3(0.74, -0.05, 0.06),
+                v3(0.74, 0.05, 0.06),
+                v3(0.68, 0.06, 0.0),
             ],
             0.03,
             4,

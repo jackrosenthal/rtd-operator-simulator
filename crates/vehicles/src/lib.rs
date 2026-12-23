@@ -25,7 +25,8 @@ pub use animate::{
 };
 pub use livery::{Identity, Scheme};
 pub use model::{
-    Beam, Control, ControlKind, Level, Mirror, Motion, Node, Screen, VehicleModel, WiperSpec,
+    Beam, Cargo, CargoKind, Control, ControlKind, Level, Mirror, Motion, Node, Screen,
+    VehicleModel, WiperSpec,
 };
 pub use placed::{Placed, Uploaded};
 pub use skin::{Area, Chart, Sheet};

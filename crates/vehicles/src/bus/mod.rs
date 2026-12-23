@@ -4,6 +4,11 @@ pub mod common;
 pub mod gillig;
 mod gillig_cab;
 mod gillig_cabin;
+pub mod mci;
+mod mci_cab;
+mod mci_cabin;
+pub mod xcelsior;
+mod xcelsior_cabin;
 
 use rtd_core::vehicle::VehicleSpec;
 
@@ -29,5 +34,11 @@ impl Detail {
 
 /// Builds the model for a spec from `assets/vehicles`.
 pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
-    gillig::build(spec, detail)
+    if spec.id.starts_with("mci") {
+        mci::build(spec, detail)
+    } else if spec.id.starts_with("newflyer") {
+        xcelsior::build(spec, detail)
+    } else {
+        gillig::build(spec, detail)
+    }
 }

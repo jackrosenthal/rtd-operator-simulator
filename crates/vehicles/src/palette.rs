@@ -339,6 +339,42 @@ pub fn fabric() -> Image {
     img
 }
 
+/// Navy plush of the coaches, with rows of pale rectangular flecks.
+pub fn coach_fabric() -> Image {
+    const N: usize = 512;
+    let mut a = Atlas::new(N as u32 + 4, 0xff17171c);
+    let mut rng = Noise::new(19);
+    a.draw(Vec2::ONE, N as f32, |art| {
+        art.fill(0x16265a);
+        const CELLS: usize = 52;
+        let cell = 1.0 / CELLS as f32;
+        for y in 0..CELLS {
+            for x in 0..CELLS {
+                let t = rng.unit();
+                let color = match t {
+                    _ if t < 0.34 => 0x111e4a,
+                    _ if t < 0.58 => 0x1d3676,
+                    _ if t < 0.72 => 0x3560ac,
+                    _ if t < 0.82 => 0x7fa0d8,
+                    _ if t < 0.88 => 0xc9d6ee,
+                    _ => continue,
+                };
+                let at = Vec2::new(x as f32, y as f32) * cell;
+                let size = Vec2::new(0.35 + 0.45 * rng.unit(), 0.35 + 0.5 * rng.unit()) * cell;
+                let at = at + (Vec2::splat(cell) - size) * Vec2::new(rng.unit(), rng.unit());
+                art.rect(at, at + size, color);
+            }
+        }
+    });
+    let mut img = crop(a.image(), 2, N);
+    for y in 0..N {
+        for x in 0..N {
+            scale_px(&mut img, x, y, 0.82 + 0.3 * rng.unit());
+        }
+    }
+    img
+}
+
 fn crop(img: Image, at: usize, n: usize) -> Image {
     let w = img.width as usize;
     let rgba = (0..n)

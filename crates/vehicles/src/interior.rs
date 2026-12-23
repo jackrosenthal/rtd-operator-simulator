@@ -100,7 +100,11 @@ impl Seating {
         kind: SeatKind,
         back: bool,
     ) {
-        let w = 0.445;
+        let w = if style == SeatStyle::Coach {
+            0.475
+        } else {
+            0.445
+        };
         let at = self.places.len() as u16;
         for k in 0..2u16 {
             self.places.push(Place {
@@ -160,7 +164,7 @@ impl Seating {
                 },
                 style,
                 loop_grip: false,
-                width: w.min(0.46),
+                width: w.min(0.475),
             });
         }
     }
@@ -180,7 +184,7 @@ impl Seating {
             let detail = b.detail;
             b.detail = if detail < 0.6 { 0.3 } else { detail };
             b.within(xf, |b| match p.style {
-                SeatStyle::Coach => coach_seat(b, i, p.width),
+                SeatStyle::Coach => coach_seat(b, i, p),
                 SeatStyle::Van => van_seat(b, i, p.width),
                 _ => hopper_seat(b, i, p),
             });
@@ -331,85 +335,134 @@ fn mirror_x(r: &Region) -> Region {
     Region::polygon(r.shapes[0][0].iter().map(|p| v2(-p.x, p.y)))
 }
 
-fn coach_seat(b: &mut Builder, seed: usize, w: f32) {
-    let h = w * 0.5;
+/// High-back seat, covered in fabric on both sides, with a swing-up armrest
+/// and a handle at the aisle.
+fn coach_seat(b: &mut Builder, seed: usize, p: &Place) {
+    let h = p.width * 0.5;
     let segs = b.segs(4, 1);
-    let frame = Flat::new(v3(0.0, 0.0, 0.41), Vec3::NEG_Y, Vec3::X);
-    let d = v2(h - 0.005, 0.23);
-    let pan = Region::rounded(-d, d, 0.05, segs);
-    b.set(Mat::Fabric, 0xffffff);
+    let fine = b.detail > 0.35;
+    let d = v2(h - 0.004, 0.235);
     let start = b.mesh.uvs.len();
+    b.set(Mat::Fabric, 0xffffff);
     b.sheet(
         &Pad {
-            frame,
+            frame: Flat::new(v3(0.01, 0.0, 0.40), Vec3::NEG_Y, Vec3::X),
             half: d,
             bulge: 0.03,
-            curl: 0.05,
+            curl: 0.06,
         },
-        &pan,
-        0.04,
-        rim(0.02, 0.12),
+        &Region::rounded(-d, d, 0.05, segs),
+        0.05,
+        rim(0.025, 0.13),
     );
     vary(b, start, seed);
     let lean =
-        Affine3A::from_rotation_translation(Quat::from_rotation_y(-0.24), v3(-0.23, 0.0, 0.40));
+        Affine3A::from_rotation_translation(Quat::from_rotation_y(-0.20), v3(-0.22, 0.0, 0.40));
+    let height = 0.74;
     b.within(lean, |b| {
-        let half = v2(h - 0.005, 0.38);
+        let half = v2(h - 0.004, height * 0.5);
+        // The sides narrow above the cushion, and widen at the shoulders.
+        let waist = |t: f32| half.x * (1.0 - 0.07 * (1.0 - (t * 2.2).abs().min(1.0)).powi(2));
+        let mut right: Vec<Vec2> = (0..=4)
+            .map(|i| i as f32 / 4.0 * 1.4 - 0.8)
+            .map(|t| v2(waist(t), t * half.y))
+            .collect();
+        right.extend([
+            v2(half.x * 0.97, half.y * 0.82),
+            v2(half.x * 0.86, half.y * 0.965),
+            v2(half.x * 0.55, half.y),
+        ]);
+        let mut ring = vec![v2(half.x * 0.96, -half.y)];
+        ring.extend(&right);
+        ring.extend(right.iter().rev().map(|q| v2(-q.x, q.y)));
+        ring.push(v2(-half.x * 0.96, -half.y));
+        let shape = Region::polygon(ring);
         let front = Pad {
-            frame: Flat::new(v3(0.0, 0.0, 0.38), Vec3::Y, Vec3::Z),
+            frame: Flat::new(v3(0.0, 0.0, half.y), Vec3::Y, Vec3::Z),
             half,
-            bulge: 0.028,
+            bulge: 0.030,
             curl: 0.0,
         };
-        let shape = Region::polygon(rounded_rect(-half, half, [0.03, 0.03, 0.09, 0.09], segs));
         let start = b.mesh.uvs.len();
         b.set(Mat::Fabric, 0xffffff);
-        b.sheet(&front, &shape, 0.045, rim(0.018, 0.05));
-        vary(b, start, seed + 17);
-        // Head rest in dark vinyl, and the hard shell behind.
-        b.set(Mat::Satin, 0x24262b);
-        let rest = Region::rounded(v2(-h * 0.80, 0.17), v2(h * 0.80, 0.345), 0.05, segs);
-        b.sheet(&front, &rest, 0.062, rim(0.012, 0.03));
-        b.set(Mat::Satin, 0x3b3e44);
+        b.sheet(&front, &shape, 0.050, rim(0.022, 0.06));
         let back = Pad {
-            frame: Flat::new(v3(-0.05, 0.0, 0.38), Vec3::NEG_Y, Vec3::Z),
+            frame: Flat::new(v3(-0.055, 0.0, half.y), Vec3::NEG_Y, Vec3::Z),
             half,
             bulge: 0.012,
             curl: 0.0,
         };
-        b.sheet(&back, &shape, 0.0, rim(0.012, 0.06));
-        if b.detail > 0.35 {
-            // Handle on the aisle shoulder, and a magazine net.
-            b.set(Mat::Matte, 0x17181a);
+        b.sheet(&back, &shape, 0.0, rim(0.022, 0.06));
+        vary(b, start, seed + 17);
+        if p.loop_grip && !p.seat.window {
+            // The aisle lies on the side away from the wall.
+            let side = -p.seat.pos.y.signum();
+            b.set(Mat::Satin, 0x8b8782);
+            let z = height - 0.03;
             b.tube(
                 &fillet(
                     &[
-                        v3(-0.03, -h * 0.75, 0.74),
-                        v3(-0.05, -h * 0.75, 0.80),
-                        v3(-0.05, -h * 0.25, 0.80),
-                        v3(-0.03, -h * 0.25, 0.74),
+                        v3(-0.02, side * h * 0.92, z - 0.03),
+                        v3(-0.03, side * h * 0.86, z + 0.085),
+                        v3(-0.03, side * h * 0.05, z + 0.095),
+                        v3(-0.02, side * h * 0.0, z),
                     ],
-                    0.03,
-                    4,
+                    0.055,
+                    segs + 1,
                 ),
-                0.011,
+                0.0135,
                 8,
             );
-            b.block(v3(-0.072, -h * 0.8, 0.12), v3(-0.055, h * 0.8, 0.34), 0.008);
         }
     });
-    if b.detail > 0.35 {
-        b.set(Mat::Satin, 0x2a2c30);
-        for y in [-h + 0.012, h - 0.012] {
-            b.block(
-                v3(-0.20, y - 0.016, 0.60),
-                v3(0.12, y + 0.016, 0.645),
-                0.014,
-            );
-        }
-        b.set(Mat::Matte, 0x3a3c3f);
-        b.block(v3(-0.16, -0.03, 0.0), v3(-0.08, 0.03, 0.36), 0.01);
-        b.block(v3(-0.20, -h * 0.9, 0.30), v3(0.18, h * 0.9, 0.38), 0.01);
+    if !fine {
+        return;
+    }
+    if p.loop_grip && !p.seat.window {
+        let side = -p.seat.pos.y.signum();
+        let y = side * (h + 0.012);
+        b.set(Mat::Satin, 0x47494d);
+        // Stowed armrest, upright beside the back, on a round pivot.
+        b.cylinder(
+            v3(-0.13, y - 0.02, 0.60),
+            v3(-0.13, y + 0.02, 0.60),
+            0.038,
+            14,
+        );
+        b.pipe(
+            &[
+                v3(-0.13, y, 0.60),
+                v3(-0.17, y, 0.72),
+                v3(-0.215, y, 0.86),
+                v3(-0.235, y, 0.98),
+            ],
+            &[
+                v2(-0.019, -0.026),
+                v2(0.019, -0.026),
+                v2(0.019, 0.026),
+                v2(-0.019, 0.026),
+            ],
+            false,
+        );
+        b.set(Mat::Satin, 0xa9abac);
+        b.block(
+            v3(-0.262, y - 0.022, 0.955),
+            v3(-0.205, y + 0.022, 1.055),
+            0.014,
+        );
+        b.set(Mat::Satin, 0x47494d);
+        b.block(
+            v3(-0.18, y - 0.014, 0.31),
+            v3(-0.08, y + 0.014, 0.60),
+            0.012,
+        );
+    }
+    b.set(Mat::Satin, 0x2c2d30);
+    b.block(v3(-0.22, -h * 0.94, 0.28), v3(0.18, h * 0.94, 0.34), 0.01);
+    if p.loop_grip && !p.seat.window {
+        // One pedestal carries the pair, on a track in the floor.
+        b.block(v3(-0.10, -0.03, 0.02), v3(0.04, 0.03, 0.30), 0.012);
+        b.block(v3(-0.24, -0.035, 0.0), v3(0.18, 0.035, 0.025), 0.008);
     }
 }
 
@@ -658,11 +711,23 @@ pub fn wheel_box(
 ) {
     let (y0, y1) = (side * wall, side * (wall - deep));
     b.set(Mat::Satin, color);
-    b.block(
-        v3(-s[1], y0.min(y1), z[0]),
-        v3(-s[0], y0.max(y1), z[1]),
-        0.05,
-    );
+    // Open toward the wheel, which reaches into the cover.
+    let r = 0.05_f32.min((z[1] - z[0]) * 0.4);
+    let segs = b.segs(4, 1);
+    let mut section = vec![v2(y1, z[0])];
+    section.extend((0..=segs).map(|i| {
+        let a = FRAC_PI_2 * i as f32 / segs as f32;
+        v2(y1 + side * r * (1.0 - a.cos()), z[1] - r * (1.0 - a.sin()))
+    }));
+    section.push(v2(y0, z[1]));
+    extrude(b, &section, [-s[1], -s[0]], v2(0.0, z[1] + 1.0));
+    section.push(v2(y0, z[0]));
+    let end = Region::polygon(section);
+    for (x, n) in [(-s[0], Vec3::X), (-s[1], Vec3::NEG_X)] {
+        let f = Flat::new(v3(x, 0.0, 0.0), n, Vec3::Z);
+        let flip = f.at(v2(1.0, 0.0)).y;
+        b.sheet(&f, &end.map(|q| v2(q.x * flip, q.y)), 0.0, rim(0.0, 0.0));
+    }
     b.set(Mat::Steel, 0xb9b7b0);
     let y = y1 - side * 0.002;
     b.block(
@@ -1274,6 +1339,120 @@ fn draw_signs() -> Signs {
             ],
             0x141414,
         );
+    });
+    add("cash_fares", 0.20, 0.42, 420.0, &|a| {
+        a.fill(0xf4f4f1);
+        a.rect(v2(0.012, 0.014), v2(0.045, 0.056), 0xd9432c);
+        a.label(v2(0.0285, 0.035), 0.029, 0.013, 0xffffff, "RTD");
+        a.text(
+            Face::Regular,
+            v2(0.053, 0.034),
+            Align::Left,
+            0.022,
+            0xd9432c,
+            "CASH FARES",
+        );
+        a.text(
+            Face::Condensed,
+            v2(0.053, 0.052),
+            Align::Left,
+            0.013,
+            0xd9432c,
+            "TARIFAS EN EFECTIVO",
+        );
+        for (k, (name, fare)) in [
+            ("3-Hour Pass", "$2.75"),
+            ("Day Pass", "$5.50"),
+            ("Discount 3-Hour", "$1.35"),
+            ("Discount Day", "$2.70"),
+            ("Airport Day Pass", "$10.00"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let y = 0.088 + 0.026 * k as f32;
+            a.text(
+                Face::Condensed,
+                v2(0.014, y),
+                Align::Left,
+                0.012,
+                0x232428,
+                name,
+            );
+            a.text(
+                Face::Condensed,
+                v2(0.186, y),
+                Align::Right,
+                0.012,
+                0x232428,
+                fare,
+            );
+        }
+        a.rect(v2(0.012, 0.222), v2(0.188, 0.244), 0x2a4a9c);
+        a.label(v2(0.10, 0.233), 0.16, 0.011, 0xffffff, "NO CHANGE GIVEN");
+        for k in 0..13 {
+            let y = 0.256 + 0.012 * k as f32;
+            a.rect(
+                v2(0.014, y),
+                v2(0.182 - 0.02 * (k % 4) as f32, y + 0.004),
+                0x9a9da2,
+            );
+        }
+    });
+    add("kneeling_bus", 0.60, 0.13, 420.0, &|a| {
+        a.fill(0xf0b61e);
+        a.label(v2(0.30, 0.066), 0.52, 0.080, 0x151515, "Kneeling Bus");
+    });
+    add("welcome", 0.40, 0.13, 420.0, &|a| {
+        a.fill(0xe8872a);
+        a.rect(v2(0.006, 0.006), v2(0.394, 0.064), 0x17181a);
+        a.label(v2(0.20, 0.036), 0.36, 0.040, 0xf0b61e, "WATCH YOUR STEP");
+        a.label(v2(0.20, 0.098), 0.36, 0.044, 0x17181a, "WELCOME ABOARD");
+    });
+    add("refrain", 0.22, 0.32, 420.0, &|a| {
+        a.fill(0x17181a);
+        let y = 0xf0b61e;
+        a.label(v2(0.11, 0.030), 0.18, 0.030, y, "FOR YOUR");
+        a.label(v2(0.11, 0.064), 0.18, 0.030, y, "SAFETY");
+        a.rect(v2(0.008, 0.088), v2(0.212, 0.312), y);
+        for (k, line) in [
+            "PLEASE",
+            "REFRAIN",
+            "FROM SPEAKING",
+            "TO THE OPERATOR",
+            "WHILE THE BUS",
+            "IS MOVING",
+        ]
+        .iter()
+        .enumerate()
+        {
+            a.label(
+                v2(0.11, 0.110 + 0.035 * k as f32),
+                0.19,
+                0.027,
+                0x17181a,
+                line,
+            );
+        }
+    });
+    add("federal_law", 0.66, 0.12, 420.0, &|a| {
+        a.fill(0xf4f4f1);
+        for (k, line) in [
+            "LA LEY FEDERAL PROHÍBE LA OPERACIÓN DE",
+            "ESTE AUTOBÚS MIENTRAS HAYA ALGUIEN",
+            "SITUADO DELANTE DE LA LÍNEA BLANCA.",
+        ]
+        .iter()
+        .enumerate()
+        {
+            a.label(
+                v2(0.33, 0.024 + 0.036 * k as f32),
+                0.62,
+                0.026,
+                0x17181a,
+                line,
+            );
+        }
     });
     // Invented advertisers.
     let ad = |a: &mut Art, bg: u32, fg: u32, accent: u32, head: &str, body: &str, foot: &str| {
