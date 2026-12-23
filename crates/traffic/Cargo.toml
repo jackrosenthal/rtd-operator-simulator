@@ -6,6 +6,17 @@ publish.workspace = true
 
 [dependencies]
 glam.workspace = true
+jiff.workspace = true
+rand.workspace = true
+rand_pcg.workspace = true
 rtd-core.workspace = true
 rtd-schedule.workspace = true
 rtd-world.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+clap = { workspace = true }
+tiny-skia.workspace = true

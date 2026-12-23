@@ -10,6 +10,15 @@
   the [RTD ridership dashboards](https://www.rtd-denver.com/public-information-dashboards/ridership).
   The `month` column dates each figure.
 
+## Traffic
+
+- `traffic/volumes.toml`: 2025 traffic counts from the Colorado Department of
+  Transportation's [Highways: Traffic Counts](https://dtdapps.codot.gov/server/rest/services/Webapps/open_data_sde/FeatureServer/13),
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).  Cut to
+  RTD's area, simplified, and converted to TOML.
+- `traffic/signals.toml`: from RTD's [Transit Signal Priority](https://www.rtd-denver.com/about-rtd/projects/transit-signal-priority)
+  page.
+
 ## Lettering on signs and buildings
 
 Subsets of these typefaces are in `crates/procgen/fonts`, under the

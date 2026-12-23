@@ -1,0 +1,525 @@
+//! How a driver moves along a course: following, stopping, and right of way.
+
+use glam::DVec2;
+use rtd_core::world::{Control, JunctionIx};
+use rtd_world::Turn;
+
+use crate::course::{Course, Gate};
+use crate::geom::Rect;
+use crate::signals::Aspect;
+use crate::space::{LEVEL, Owner, Space};
+use crate::streets::Hub;
+
+/// Fixed habits of one driver.
+#[derive(Clone, Copy, Debug)]
+pub struct Temper {
+    /// Fraction of the speed limit.
+    pub pace: f64,
+    /// Seconds behind the vehicle ahead.
+    pub headway: f64,
+    /// Meters behind a stopped vehicle.
+    pub standoff: f64,
+    pub accel: f64,
+    pub brake: f64,
+    pub lateral: f64,
+    /// Seconds to spare when crossing in front of someone.
+    pub margin: f64,
+    /// Blocks intersections, and runs late yellows.
+    pub careless: bool,
+}
+
+/// Something in the way.
+#[derive(Clone, Copy, Debug)]
+pub struct Ahead {
+    pub owner: Owner,
+    /// Meters from the front bumper; 0 when touching.
+    pub gap: f64,
+    /// Length along the course.
+    pub depth: f64,
+    /// Meters left of the course, for the left and the right side.
+    pub left: f64,
+    pub right: f64,
+    /// Speed along the course.
+    pub speed: f64,
+}
+
+/// What a driver looks for.
+#[derive(Clone, Copy, Debug)]
+pub struct Sweep {
+    pub x: f64,
+    /// Meters left of the course, now and wanted.
+    pub aside: (f64, f64),
+    /// Half of the width of the vehicle's path.
+    pub half: f64,
+    pub look: f64,
+    pub speed: f64,
+    pub length: f64,
+    pub me: Owner,
+}
+
+/// Meters which a passing vehicle moves aside per meter forward.
+pub const SWING: f64 = 0.8;
+
+impl Sweep {
+    /// Right and left side of the path at a distance ahead.
+    fn sides(&self, ahead: f64) -> (f64, f64) {
+        let reach = SWING * ahead.max(0.0);
+        let to = self.aside.0 + (self.aside.1 - self.aside.0).clamp(-reach, reach);
+        (to - self.half, to + self.half)
+    }
+}
+
+/// Points along a course, dense nearby.
+#[derive(Default)]
+pub struct Scratch {
+    points: Vec<(f64, DVec2, DVec2)>,
+    near: Vec<u32>,
+    pub found: Vec<Ahead>,
+}
+
+impl Scratch {
+    /// Finds everything in the way, nearest first.  Returns how many bodies
+    /// were tested.
+    pub fn sweep(&mut self, space: &Space, course: &Course, s: &Sweep) -> usize {
+        self.found.clear();
+        self.points.clear();
+        let mut d = 0.0;
+        let mut height = 0.0;
+        while d < s.look + 4.0 {
+            let (p, t) = course.at(s.x + d);
+            if d == 0.0 {
+                height = p.z;
+            }
+            self.points.push((d, p.truncate(), t));
+            d += if d < 24.0 { 4.0 } else { 8.0 };
+        }
+        let wide = s.aside.0.abs().max(s.aside.1.abs()) + s.half + 1.0;
+        space.near(self.points.iter().map(|p| p.1), wide, &mut self.near);
+        for &i in &self.near {
+            let b = &space.bodies[i as usize];
+            if b.owner == s.me || (b.z - height).abs() > LEVEL + s.look * 0.04 {
+                continue;
+            }
+            if let Some(a) = self.test(&b.rect, b.velocity, b.owner, s) {
+                self.found.push(a);
+            }
+        }
+        self.found.sort_by(|a, b| a.gap.total_cmp(&b.gap));
+        self.near.len()
+    }
+
+    fn test(&self, rect: &Rect, velocity: DVec2, owner: Owner, s: &Sweep) -> Option<Ahead> {
+        let k = self
+            .points
+            .iter()
+            .enumerate()
+            .map(|(k, p)| (p.1.distance_squared(rect.center), k))
+            .min_by(|a, b| a.0.total_cmp(&b.0))?
+            .1;
+        // Refine on the two neighboring stretches.
+        let mut best = (f64::MAX, 0.0, 0.0, DVec2::X);
+        for j in [k.saturating_sub(1), k] {
+            let Some(&(d1, p1, t1)) = self.points.get(j + 1) else {
+                continue;
+            };
+            let (d0, p0, _) = self.points[j];
+            let step = p1 - p0;
+            let length = step.length();
+            if length < 1e-6 {
+                continue;
+            }
+            let t = step / length;
+            let mut along = (rect.center - p0).dot(t);
+            // The course goes on behind the first point.
+            if j > 0 {
+                along = along.max(0.0);
+            }
+            let along = along.min(length);
+            let q = p0 + t * along;
+            let gap = q.distance_squared(rect.center);
+            if gap < best.0 {
+                let left = t.perp_dot(rect.center - q);
+                let mean = if along > length / 2.0 {
+                    (t + t1).normalize_or(t)
+                } else {
+                    t
+                };
+                best = (gap, d0 + (d1 - d0) * along / length, left, mean);
+            }
+        }
+        let (_, along, left, t) = best;
+        let (reach, half) = (rect.reach(t), rect.reach(t.perp()));
+        let gap = along - reach;
+        if gap > s.look || along + reach < -s.length {
+            return None;
+        }
+        if matches!(owner, Owner::Gate(_)) && t.dot(rect.axis.perp()) < 0.3 {
+            return None;
+        }
+        let sides = s.sides(gap);
+        let speed = velocity.dot(t);
+        let drift = velocity.dot(t.perp());
+        // Seconds until this vehicle gets there.
+        let arrive = (gap / s.speed.max(3.0)).clamp(0.0, 4.0);
+        let soft = matches!(owner, Owner::Walker(_));
+        let mut span = (left - half, left + half);
+        if drift.abs() > 0.2 && gap > 0.0 {
+            let later = drift * arrive;
+            if soft {
+                span = (span.0.min(span.0 + later), span.1.max(span.1 + later));
+            }
+            // Gone before this vehicle arrives.
+            let clear = if drift > 0.0 {
+                (sides.1 - (left - half)) / drift
+            } else {
+                (sides.0 - (left + half)) / drift
+            };
+            let slow = s.speed < 1.0;
+            if !slow && clear + 0.8 < arrive {
+                return None;
+            }
+        }
+        if span.0 > sides.1 || span.1 < sides.0 {
+            return None;
+        }
+        if gap < 0.0 {
+            // Beside this vehicle: only what is ahead of the bumper counts,
+            // and one of the two gives way.
+            let front = along + reach;
+            const MARGIN: f64 = 0.3;
+            let touching = left - half < sides.1 - MARGIN && left + half > sides.0 + MARGIN;
+            let behind = match (owner, s.me) {
+                (Owner::Vehicle(a), Owner::Vehicle(b)) if front.abs() < 0.5 => a > b,
+                _ => front < 0.3,
+            };
+            if behind || !touching {
+                return None;
+            }
+        }
+        Some(Ahead {
+            owner,
+            gap: gap.max(0.0),
+            depth: 2.0 * reach,
+            left: left + half,
+            right: left - half,
+            speed,
+        })
+    }
+}
+
+impl Temper {
+    /// The intelligent driver model.
+    pub fn follow(&self, v: f64, wanted: f64, gap: f64, lead: f64) -> f64 {
+        let free = 1.0 - (v / wanted.max(0.1)).powi(4);
+        let close = v * (v - lead) / (2.0 * (self.accel * self.brake).sqrt());
+        let desired = self.standoff + (v * self.headway + close).max(0.0);
+        self.accel * (free - (desired / gap.max(0.1)).powi(2))
+    }
+
+    pub fn cruise(&self, v: f64, wanted: f64) -> f64 {
+        if v > wanted {
+            // Coast or brake lightly down to a lower speed.
+            return ((wanted - v) * 0.8).max(-self.brake);
+        }
+        self.accel * (1.0 - (v / wanted.max(0.1)).powi(4))
+    }
+
+    /// Acceleration to stop `gap` meters ahead.
+    pub fn stop(&self, v: f64, wanted: f64, gap: f64) -> f64 {
+        if gap <= 0.1 {
+            return if v > 0.0 { -(v / 0.4).min(6.0) } else { 0.0 };
+        }
+        let need = v * v / (2.0 * gap);
+        // Hold a steady rate once braking begins, and creep up to the point.
+        if need > self.brake * 0.7 {
+            return -(need * 1.05);
+        }
+        let creep = (2.0 * self.brake * 0.6 * gap).sqrt();
+        self.cruise(v, wanted.min(creep.max(0.4)))
+    }
+}
+
+/// A vehicle on the way through an intersection.
+#[derive(Clone, Debug)]
+pub struct Claim {
+    pub owner: Owner,
+    pub mv: Option<u8>,
+    pub arm: Option<u8>,
+    /// Meters from the front bumper to the stop line; negative once past.
+    pub ahead: f64,
+    /// Length of the stretch between the stop line and the exit.
+    pub span: f64,
+    pub length: f64,
+    pub speed: f64,
+    pub accel: f64,
+    pub rank: Rank,
+    /// When the vehicle came to a stop at the line.
+    pub since: Option<f64>,
+    pub responding: bool,
+}
+
+/// Right of way, lowest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rank {
+    /// Faces a red signal.
+    Held,
+    /// Turns right on red.
+    RightOnRed,
+    /// Leaves a driveway, or waits at a stop or yield sign.
+    Minor,
+    MinorRight,
+    /// Turns left across oncoming traffic.
+    Left,
+    /// Takes turns.
+    Equal,
+    Major,
+    /// Has a green arrow, or a green light and no turn to make.
+    Protected,
+}
+
+pub fn rank(gate: &Gate, aspect: Option<Aspect>) -> Rank {
+    let hub = &gate.hub;
+    let (control, turn) = (gate.control, gate.turn);
+    let link = hub.merge && gate.arm.is_some_and(|a| hub.arms[a as usize].link);
+    let joins = gate.mv.is_some_and(|m| hub.moves[m as usize].yields);
+    if let Some(a) = aspect {
+        return match a {
+            Aspect::GreenArrow | Aspect::YellowArrow => Rank::Protected,
+            Aspect::Green | Aspect::Yellow if turn != Turn::Left && !joins => Rank::Protected,
+            Aspect::Green | Aspect::Yellow | Aspect::FlashingYellowArrow => Rank::Left,
+            Aspect::FlashingYellow if turn == Turn::Left => Rank::Left,
+            Aspect::FlashingYellow => Rank::Major,
+            Aspect::FlashingRed => Rank::Minor,
+            Aspect::Red if turn == Turn::Right => Rank::RightOnRed,
+            Aspect::Red => Rank::Held,
+        };
+    }
+    match control {
+        Control::AllWayStop => Rank::Equal,
+        Control::MinorStop | Control::Yield if turn == Turn::Right => Rank::MinorRight,
+        Control::MinorStop | Control::Yield => Rank::Minor,
+        _ if link => Rank::Minor,
+        _ if turn == Turn::Left => Rank::Left,
+        _ => Rank::Major,
+    }
+}
+
+/// Seconds to cover a distance from a speed, up to a street's usual speed.
+fn time_over(d: f64, v: f64, accel: f64, top: f64) -> f64 {
+    if d <= 0.0 {
+        return 0.0;
+    }
+    let top = top.max(v).max(2.0);
+    let ramp = (top * top - v * v) / (2.0 * accel);
+    if d < ramp {
+        ((v * v + 2.0 * accel * d).sqrt() - v) / accel
+    } else {
+        (top - v) / accel + (d - ramp) / top
+    }
+}
+
+/// Whether a vehicle may cross everyone else's way through an intersection.
+/// `me` is the vehicle's own claim.
+pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
+    let Some(mine) = me.mv else {
+        // A way the graph lacks, e.g., out of a bus station: wait for an
+        // empty intersection.
+        return others.iter().all(|c| {
+            c.owner == me.owner || c.ahead > 25.0 || c.rank <= Rank::RightOnRed && c.ahead > 0.0
+        });
+    };
+    let top = match hub.moves[mine as usize].turn {
+        Turn::Through => 13.0,
+        Turn::Left => 7.0,
+        _ => 5.0,
+    };
+    others.iter().all(|c| {
+        if c.owner == me.owner {
+            return true;
+        }
+        let inside = c.ahead < 0.0;
+        let (Some(theirs), Some(zone)) =
+            (c.mv, c.mv.and_then(|m| hub.zone(mine as usize, m as usize)))
+        else {
+            return c.mv.is_some() || !inside;
+        };
+        let their_zone = hub.zone(theirs as usize, mine as usize).unwrap_or(zone);
+        let to_zone = c.ahead + their_zone.start;
+        let joins = hub.moves[mine as usize].to == hub.moves[theirs as usize].to;
+        let past = c.ahead + their_zone.end + if joins { 2.0 } else { c.length };
+        if past < 0.0 {
+            return true;
+        }
+        let begin = time_over(me.ahead + zone.start, me.speed, me.accel, top);
+        if inside {
+            // Someone already crossing goes first.
+            return time_over(past, c.speed, 1.5, 9.0) + 0.3 < begin;
+        }
+        let first = match c.rank.cmp(&me.rank) {
+            std::cmp::Ordering::Greater => true,
+            std::cmp::Ordering::Less => false,
+            std::cmp::Ordering::Equal => match (c.since, me.since) {
+                (Some(a), Some(b)) => (a, order(c.owner)) < (b, order(me.owner)),
+                (Some(_), None) => true,
+                (None, Some(_)) => false,
+                (None, None) => (c.ahead, order(c.owner)) < (me.ahead, order(me.owner)),
+            },
+        };
+        if !first && !c.responding {
+            return true;
+        }
+        if c.rank <= Rank::RightOnRed {
+            return true;
+        }
+        // Waiting vehicles of equal rank go one at a time.
+        if c.rank == Rank::Equal && c.since.is_none() && c.ahead > 12.0 {
+            return true;
+        }
+        let end = time_over(me.ahead + zone.end + me.length, me.speed, me.accel, top);
+        let arrive = time_over(to_zone, c.speed, c.accel.min(1.5), c.speed.max(8.0));
+        if joins {
+            // Leave room to speed up in front of them.
+            return arrive > end + margin * 0.6 || time_over(past, c.speed, 1.5, 9.0) + 0.5 < begin;
+        }
+        arrive > end + margin * 0.4
+    })
+}
+
+fn order(o: Owner) -> u32 {
+    match o {
+        Owner::Vehicle(i) => i,
+        _ => u32::MAX,
+    }
+}
+
+/// What a driver decides at an intersection.
+pub enum Decision {
+    Go,
+    /// Stop this many meters ahead.
+    Stop(f64),
+}
+
+/// `limit` is the hardest braking the driver accepts for a yellow light.
+pub fn decide(
+    gate: &Gate,
+    me: &Claim,
+    others: &[Claim],
+    aspect: Option<(Aspect, f64)>,
+    temper: &Temper,
+    now: f64,
+) -> Decision {
+    let line = me.ahead - 0.3;
+    let hold = |d: f64| Decision::Stop(d.max(0.0));
+    if me.ahead < -0.5 {
+        // Inside: a waiting left turn finishes once the way is clear.
+        if me.rank == Rank::Left
+            && let Some(point) = waiting_point(gate, me)
+            && me.ahead + point > -0.5
+            && !clear(&gate.hub, me, others, temper.margin * 0.7)
+        {
+            return hold(me.ahead + point);
+        }
+        return Decision::Go;
+    }
+    let braking = me.speed * me.speed / (2.0 * me.ahead.max(0.1));
+    let stopped = me.since.is_some_and(|t| now - t > 0.8);
+    if let Some((a, since)) = aspect {
+        let late = temper.careless && since < 1.2 && me.speed > 6.0;
+        match a {
+            Aspect::Yellow | Aspect::YellowArrow if braking < 2.8 && !late => return hold(line),
+            Aspect::Red if me.rank == Rank::RightOnRed => {
+                if !stopped || !clear(&gate.hub, me, others, temper.margin + 1.0) {
+                    return hold(line);
+                }
+                return Decision::Go;
+            }
+            // Too late to stop: the all-red interval covers the rest.
+            Aspect::Red if since < 1.0 && braking > 4.5 => return Decision::Go,
+            Aspect::Red => return hold(line),
+            Aspect::FlashingRed if !stopped => return hold(line),
+            _ => {}
+        }
+        if me.rank == Rank::Left && me.ahead < 40.0 {
+            if clear(&gate.hub, me, others, temper.margin * 0.7) {
+                return Decision::Go;
+            }
+            // Pull into the intersection to wait, one car at a time.
+            let queued = others.iter().any(|c| {
+                c.owner != me.owner && c.mv == me.mv && c.ahead < 0.0 && -c.ahead < c.span * 0.6
+            });
+            return match waiting_point(gate, me) {
+                Some(p) if !queued && me.length < 9.0 && a.go() => hold(me.ahead + p),
+                _ => hold(line),
+            };
+        }
+        // Even on green, let someone finish who is still inside.
+        if me.ahead < 30.0 && !vacated(&gate.hub, me, others) {
+            return hold(line);
+        }
+        return Decision::Go;
+    }
+    match gate.control {
+        Control::AllWayStop | Control::MinorStop if !stopped => hold(line),
+        _ if me.rank >= Rank::Major => {
+            if me.ahead < 25.0 && !vacated(&gate.hub, me, others) {
+                hold(line)
+            } else {
+                Decision::Go
+            }
+        }
+        _ if gate.hub.merge => Decision::Go,
+        _ => {
+            if me.ahead < 35.0 && !clear(&gate.hub, me, others, temper.margin) {
+                hold(line)
+            } else {
+                Decision::Go
+            }
+        }
+    }
+}
+
+/// Whether everyone inside will be gone in time.
+fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
+    let Some(mine) = me.mv else {
+        return others.iter().all(|c| c.owner == me.owner || c.ahead > 0.0);
+    };
+    others.iter().all(|c| {
+        if c.owner == me.owner || c.ahead >= 0.0 {
+            return true;
+        }
+        let Some(theirs) = c.mv else { return true };
+        let (Some(zone), Some(their)) = (
+            hub.zone(mine as usize, theirs as usize),
+            hub.zone(theirs as usize, mine as usize),
+        ) else {
+            return true;
+        };
+        // A left turn which waits for a gap stays short of the zone.
+        if c.rank == Rank::Left && c.speed < 0.5 && c.ahead + their.start > 0.3 {
+            return true;
+        }
+        let joins = hub.moves[mine as usize].to == hub.moves[theirs as usize].to;
+        let past = c.ahead + their.end + if joins { 0.0 } else { c.length };
+        past < 0.0
+            || time_over(past, c.speed, 1.5, 9.0)
+                < time_over(me.ahead + zone.start, me.speed, me.accel, 14.0) + 0.5
+    })
+}
+
+/// Meters past the stop line where a left turn waits for oncoming traffic.
+fn waiting_point(gate: &Gate, me: &Claim) -> Option<f64> {
+    let mine = me.mv? as usize;
+    let hub = &gate.hub;
+    let first = (0..hub.moves.len())
+        .filter(|&m| hub.moves[m].turn != Turn::Left)
+        .filter_map(|m| {
+            let opposing = hub.arms[hub.moves[m].from as usize].dir;
+            let own = hub.arms[hub.moves[mine].from as usize].dir;
+            (own.dot(opposing) < -0.5).then(|| hub.zone(mine, m))?
+        })
+        .map(|z| z.start)
+        .fold(f64::INFINITY, f64::min);
+    (first.is_finite() && first > 5.0).then_some(first - 1.2)
+}
+
+pub type Claims = rustc_hash::FxHashMap<JunctionIx, Vec<Claim>>;

@@ -1,0 +1,263 @@
+//! Long runs in real places.  Each needs the built packs, and passes without
+//! them.
+
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
+
+use glam::DVec3;
+use rtd_core::{geo, pack};
+use rtd_schedule::Schedule;
+use rtd_traffic::{Activity, Config, DT, Kind, Player, Rect, Traffic, Vehicle, VehicleId, Weather};
+use rtd_world::{StreamConfig, World};
+
+struct Place {
+    lat: f64,
+    lon: f64,
+    /// Hours.
+    time: f64,
+    minutes: f64,
+}
+
+fn data() -> Option<&'static (World, Arc<Schedule>)> {
+    static DATA: OnceLock<Option<(World, Arc<Schedule>)>> = OnceLock::new();
+    DATA.get_or_init(|| {
+        let dir = pack::data_dir();
+        if !dir.join("pack/roads.bin").exists() {
+            eprintln!("skipped: no packs in {}", dir.display());
+            return None;
+        }
+        let world = World::load(&dir, StreamConfig::default()).unwrap();
+        Some((world, Schedule::load(&dir).unwrap()))
+    })
+    .as_ref()
+}
+
+fn overlap(a: &Vehicle, b: &Vehicle) -> f64 {
+    let pairs = a
+        .sections
+        .iter()
+        .flat_map(|x| b.sections.iter().map(move |y| (x, y)));
+    pairs
+        .filter(|(x, y)| (x.pose.position.z - y.pose.position.z).abs() < 3.0)
+        .map(|(x, y)| x.rect().overlap(&y.rect()))
+        .fold(f64::NEG_INFINITY, f64::max)
+}
+
+/// Runs a place, and checks what must always hold.
+fn run(p: Place, mut check: impl FnMut(&Traffic)) {
+    let Some((world, schedule)) = data() else {
+        return;
+    };
+    let day = Arc::new(schedule.day("2026-10-14".parse().unwrap()));
+    let mut traffic = Traffic::new(world, day, Config::default());
+    let player = Player::observer(geo::project(p.lat, p.lon).extend(1600.0));
+    let mut touching: HashMap<(VehicleId, VehicleId), f64> = HashMap::new();
+    let mut still: HashMap<VehicleId, f64> = HashMap::new();
+    let mut worst: Vec<String> = Vec::new();
+    let start = p.time * 3600.0;
+    for tick in 0..(p.minutes * 60.0 / DT) as usize {
+        let time = start + tick as f64 * DT;
+        traffic.step(world, time, &Weather::default(), &player);
+        check(&traffic);
+        let all = traffic.vehicles();
+        if tick % 10 != 0 {
+            continue;
+        }
+        for (i, a) in all.iter().enumerate() {
+            if a.presence < 1.0 {
+                continue;
+            }
+            let idle = matches!(a.activity, Activity::Driving) && a.speed < 0.1;
+            let s = still.entry(a.id).or_default();
+            *s = if idle { *s + 1.0 } else { 0.0 };
+            if *s == 240.0 {
+                worst.push(format!(
+                    "{} at {} stands since 4 minutes: {}",
+                    describe(a),
+                    place(a),
+                    traffic.explain(a.id).unwrap_or_default()
+                ));
+            }
+            for b in &all[..i] {
+                if b.presence < 1.0 || a.front().distance(b.front()) > 60.0 {
+                    continue;
+                }
+                // The packs put both directions of commuter rail on one track.
+                let trains = a.kind == Kind::Train && b.kind == Kind::Train;
+                if trains && a.heading().dot(b.heading()) < 0.0 {
+                    continue;
+                }
+                let depth = overlap(a, b);
+                if depth > 0.25 {
+                    let seen = touching.entry((a.id, b.id)).or_default();
+                    if *seen == 0.0 {
+                        worst.push(format!(
+                            "{:.0} s: {} and {} overlap by {depth:.2} m at {}",
+                            time - start,
+                            describe(a),
+                            describe(b),
+                            place(a)
+                        ));
+                    }
+                    *seen += 1.0;
+                }
+            }
+        }
+    }
+    for w in &worst {
+        println!("{w}");
+    }
+    println!(
+        "{} pairs touched; {} vehicles at the end",
+        touching.len(),
+        traffic.vehicles().len()
+    );
+    assert!(worst.is_empty(), "{} problems", worst.len());
+}
+
+fn place(v: &Vehicle) -> String {
+    let (lat, lon) = geo::unproject(v.front().truncate());
+    format!("{lat:.5},{lon:.5}")
+}
+
+fn describe(v: &Vehicle) -> String {
+    format!(
+        "{:?} {} ({:?}, {:.1} m/s{})",
+        v.kind,
+        v.id.0,
+        v.activity,
+        v.speed,
+        v.service.as_ref().map_or(String::new(), |s| format!(
+            ", trip {} stop {}",
+            s.trip, s.next_stop
+        ))
+    )
+}
+
+#[test]
+fn colfax_and_broadway() {
+    run(
+        Place {
+            lat: 39.74013,
+            lon: -104.98754,
+            time: 17.0,
+            minutes: 12.0,
+        },
+        |_| {},
+    );
+}
+
+#[test]
+fn union_station() {
+    run(
+        Place {
+            lat: 39.7535,
+            lon: -105.0008,
+            time: 17.0,
+            minutes: 12.0,
+        },
+        |_| {},
+    );
+}
+
+#[test]
+fn boulder() {
+    run(
+        Place {
+            lat: 40.0168,
+            lon: -105.2767,
+            time: 8.0,
+            minutes: 12.0,
+        },
+        |_| {},
+    );
+}
+
+/// Buses leave timepoints on time or a little late, and never early.
+#[test]
+fn buses_keep_their_schedule() {
+    let mut serving: HashMap<VehicleId, (f64, usize)> = HashMap::new();
+    let mut late = Vec::new();
+    run(
+        Place {
+            lat: 39.7401,
+            lon: -104.9630,
+            time: 12.0,
+            minutes: 25.0,
+        },
+        |t| {
+            for v in t.vehicles() {
+                let Some(s) = v.service.as_ref().filter(|s| s.on_trip) else {
+                    continue;
+                };
+                if v.kind != Kind::Bus {
+                    continue;
+                }
+                if v.activity == Activity::Boarding {
+                    serving.insert(v.id, (s.late, s.next_stop));
+                } else if let Some((l, _)) = serving.remove(&v.id) {
+                    late.push(l);
+                }
+            }
+        },
+    );
+    if data().is_some() {
+        late.sort_unstable_by(f64::total_cmp);
+        let at = |q: f64| late[((late.len() - 1) as f64 * q) as usize];
+        println!(
+            "{} stops: 10% {:.0} s, half {:.0} s, 90% {:.0} s",
+            late.len(),
+            at(0.1),
+            at(0.5),
+            at(0.9)
+        );
+        assert!(late.len() > 25);
+        assert!(at(0.1) > -90.0 && at(0.5) < 240.0 && at(0.9) < 600.0);
+    }
+}
+
+/// Gates are down, and have been for a while, before a train arrives.
+#[test]
+fn gates_close_before_trains() {
+    let near = |r: &Rect, p: DVec3| r.contains(p.truncate(), 3.0);
+    let mut passes = 0;
+    let mut late = Vec::new();
+    let mut inside = false;
+    // Dahlia Street on the A Line.
+    run(
+        Place {
+            lat: 39.776008,
+            lon: -104.931718,
+            time: 8.0,
+            minutes: 25.0,
+        },
+        |t| {
+            let Some(c) = t.crossings().iter().min_by(|a, b| {
+                let gap = |c: &rtd_traffic::Crossing| {
+                    let (lat, lon) = geo::unproject(c.position.truncate());
+                    (lat - 39.776008).abs() + (lon + 104.931718).abs()
+                };
+                gap(a).total_cmp(&gap(b))
+            }) else {
+                return;
+            };
+            let there = t
+                .vehicles()
+                .iter()
+                .filter(|v| v.kind == Kind::Train)
+                .flat_map(|v| &v.sections)
+                .any(|s| near(&s.rect(), c.position));
+            if there && !inside {
+                passes += 1;
+                if c.gates < 1.0 || c.since < 20.0 {
+                    late.push((c.gates, c.since));
+                }
+            }
+            inside = there;
+        },
+    );
+    if data().is_some() {
+        assert!(passes >= 2, "only {passes} trains came");
+        assert!(late.is_empty(), "gates were late: {late:?}");
+    }
+}

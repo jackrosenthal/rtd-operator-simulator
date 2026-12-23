@@ -1,0 +1,761 @@
+//! RTD's buses on their schedules.
+
+use std::sync::Arc;
+
+use glam::{DVec2, DVec3, I64Vec2};
+use rand::{Rng, RngExt};
+use rtd_core::network::{Mode, Network, ShapeIx};
+use rtd_schedule::{Day, LegKind, Placement, VehicleIx};
+use rtd_world::{Driver as Router, RoadPath, World};
+use rustc_hash::FxHashMap;
+
+use crate::course::{Course, Place, Track};
+use crate::drive::Temper;
+use crate::streets::Streets;
+use crate::traffic::{Driver, Goal, PlayerKind, Role, Traffic, hash, place};
+use crate::vehicle::*;
+
+/// Buses appear and disappear this far from the player, in meters.
+const ENTER: f64 = 700.0;
+const LEAVE: f64 = 800.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Phase {
+    /// Drives to the stop at a position in the pattern.
+    Toward(usize),
+    /// Stands at a stop until a time.
+    Serving(usize, f64),
+    /// Lets everyone off at the last stop until a time.
+    Unloading(f64),
+    /// Drives to the first stop of the next trip.
+    Repositioning,
+    /// Waits for the trip to start.
+    Layover,
+    PullIn,
+}
+
+/// A bus at work.
+pub struct Run {
+    pub vehicle: VehicleIx,
+    pub trip: usize,
+    pub phase: Phase,
+    pub track: Arc<Track>,
+    /// The stop which the driver has decided to serve.
+    skip: Option<usize>,
+}
+
+pub struct Fleet {
+    seed: u64,
+    tracks: FxHashMap<ShapeIx, Arc<Track>>,
+    /// Ways between trips and to garages, by their ends in 10 m steps.
+    routes: FxHashMap<(I64Vec2, I64Vec2), Option<Arc<Track>>>,
+    /// Delay at the start and the end of each trip.
+    delays: FxHashMap<(VehicleIx, u16), (f64, f64)>,
+    /// Difference between the simulated and the modeled delay when a vehicle
+    /// left the simulated area, and when.
+    drift: FxHashMap<VehicleIx, (f64, f64)>,
+    /// Vehicles simulated now.
+    pub active: FxHashMap<VehicleIx, VehicleId>,
+}
+
+impl Fleet {
+    pub fn new(seed: u64) -> Self {
+        Self {
+            seed,
+            tracks: FxHashMap::default(),
+            routes: FxHashMap::default(),
+            delays: FxHashMap::default(),
+            drift: FxHashMap::default(),
+            active: FxHashMap::default(),
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.active.clear();
+    }
+
+    pub fn track(&mut self, net: &Network, shape: ShapeIx, streets: &mut Streets) -> Arc<Track> {
+        self.tracks
+            .entry(shape)
+            .or_insert_with(|| {
+                let path = RoadPath::from_shape(&streets.graph, &net.shapes[shape.ix()]);
+                Arc::new(Track::new(streets, &path))
+            })
+            .clone()
+    }
+
+    /// Seconds behind schedule at the start and the end of a trip.  Assumed
+    /// until observed punctuality is available.
+    fn trip_delay(&mut self, day: &Day, v: VehicleIx, trip: usize) -> (f64, f64) {
+        if let Some(d) = self.delays.get(&(v, trip as u16)) {
+            return *d;
+        }
+        let line = day.timeline(v, trip);
+        let start = if trip == 0 {
+            0.0
+        } else {
+            let before = self.trip_delay(day, v, trip - 1).1;
+            let rest = (line.start() - day.timeline(v, trip - 1).end()) as f64;
+            (before - (rest - 60.0).max(0.0)).max(0.0)
+        };
+        let vehicle = day.vehicle(v);
+        let hours = (line.end() - line.start()) as f64 / 3600.0;
+        let hour = (line.start().0 as f64 / 3600.0).rem_euclid(24.0);
+        let busy = if (6.5..9.0).contains(&hour) || (15.0..18.5).contains(&hour) {
+            1.0
+        } else if (9.0..20.0).contains(&hour) {
+            0.6
+        } else {
+            0.25
+        };
+        let roll = |k: u32| {
+            let h = hash((self.seed, vehicle.block.0, vehicle.shift, trip as u32, k));
+            (h >> 11) as f64 / (1u64 << 53) as f64
+        };
+        // A sum of uniforms, with a long tail for the odd bad trip.
+        let bell = roll(0) + roll(1) + roll(2) - 1.5;
+        let tail = if roll(3) > 0.94 { roll(4) * 600.0 } else { 0.0 };
+        let gain = match vehicle.mode {
+            Mode::Bus => (150.0 + 240.0 * bell) * busy * hours.max(0.3) + tail * busy,
+            _ => 30.0 + 50.0 * bell + tail * 0.3,
+        };
+        let end = (start + gain).max(-20.0);
+        self.delays.insert((v, trip as u16), (start, end));
+        (start, end)
+    }
+
+    pub fn delay(&mut self, day: &Day, v: VehicleIx, t: f64) -> f64 {
+        let legs = day.vehicle(v).legs();
+        let i = legs
+            .partition_point(|l| (l.end.0 as f64) <= t)
+            .min(legs.len() - 1);
+        let leg = &legs[i];
+        let into = (t - leg.start.0 as f64).max(0.0);
+        let modeled = match leg.kind {
+            LegKind::Trip(k) => {
+                let (a, b) = self.trip_delay(day, v, k as usize);
+                a + (b - a) * into / ((leg.end - leg.start) as f64).max(1.0)
+            }
+            LegKind::PullOut => 0.0,
+            LegKind::Layover(k) | LegKind::Deadhead(k) => {
+                let (start, _) = self.trip_delay(day, v, k as usize);
+                let before = k
+                    .checked_sub(1)
+                    .map_or(0.0, |k| self.trip_delay(day, v, k as usize).1);
+                (before - into).max(start)
+            }
+            LegKind::Unload(k) => self.trip_delay(day, v, k as usize).1,
+            LegKind::PullIn => {
+                let k = day.vehicle(v).trips.len() - 1;
+                self.trip_delay(day, v, k).1
+            }
+        };
+        let drift = self
+            .drift
+            .get(&v)
+            .map_or(0.0, |(at, d)| d * (-(t - at).abs() / 900.0).exp());
+        modeled + drift
+    }
+
+    /// Where a vehicle outside the simulated area is.
+    pub fn ghost(&mut self, day: &Day, v: VehicleIx, t: f64) -> Option<(Placement, f64)> {
+        let late = self.delay(day, v, t);
+        Some((day.place(v, t - late)?, late))
+    }
+
+    pub fn left(&mut self, day: &Day, v: VehicleIx, t: f64, late: f64) {
+        self.active.remove(&v);
+        self.drift.remove(&v);
+        let modeled = self.delay(day, v, t);
+        self.drift.insert(v, (t, late - modeled));
+    }
+}
+
+/// Outline of an equipment type: length, joint, width, and height.
+pub(crate) fn sections(day: &Day, v: VehicleIx, front: DVec3, heading: f64) -> Vec<Section> {
+    let e = &day.vehicle(v).equipment;
+    let spec = e.spec.map(|s| &day.schedule.curated.specs[s.0 as usize]);
+    let traits = Kind::Bus.traits();
+    let (length, width, height, joint) =
+        spec.map_or((traits.length, traits.width, traits.height, None), |s| {
+            (
+                s.length as f64,
+                s.width as f64,
+                s.height as f64,
+                s.articulation.map(f64::from),
+            )
+        });
+    let parts = match joint {
+        Some(j) => vec![j, length - j],
+        None => vec![length],
+    };
+    chain(&parts, width, height, front, heading)
+}
+
+/// Sections in a straight line behind a point.
+pub(crate) fn chain(
+    lengths: &[f64],
+    width: f64,
+    height: f64,
+    front: DVec3,
+    heading: f64,
+) -> Vec<Section> {
+    let back = DVec2::from_angle(heading);
+    let mut at = front;
+    lengths
+        .iter()
+        .map(|&length| {
+            let pose = Pose {
+                position: at,
+                heading,
+                pitch: 0.0,
+            };
+            at -= (back * length).extend(0.0);
+            Section {
+                pose,
+                previous: pose,
+                length,
+                width,
+                height,
+            }
+        })
+        .collect()
+}
+
+impl Traffic {
+    /// Whether the player drives the vehicle now.
+    pub(crate) fn players(&self, v: VehicleIx) -> bool {
+        self.player
+            .as_ref()
+            .is_some_and(|p| p.kind != PlayerKind::Observer && p.trip.is_some_and(|t| t.0 == v))
+    }
+
+    pub(crate) fn manage_fleet(&mut self, world: &World) {
+        let day = self.day.clone();
+        // Look at a tenth of the vehicles in each step.
+        let (part, parts) = if self.opening() {
+            (0, 1)
+        } else {
+            ((self.time / crate::DT).round() as i64 as u32 % 10, 10)
+        };
+        for v in (part..day.vehicles.len() as u32).step_by(parts as usize) {
+            let v = VehicleIx(v);
+            let vehicle = day.vehicle(v);
+            if vehicle.mode != Mode::Bus
+                || self.fleet.active.contains_key(&v)
+                || self.players(v)
+                || (vehicle.pull_out().0 as f64) > self.time
+                || (vehicle.pull_in().0 as f64) < self.time - 1800.0
+            {
+                continue;
+            }
+            let Some((ghost, late)) = self.fleet.ghost(&day, v, self.time) else {
+                continue;
+            };
+            self.enter(world, &ghost, late);
+        }
+        let center = self.focus.truncate();
+        for i in 0..self.vehicles.len() {
+            let Role::Bus(run) = &self.drivers[i].role else {
+                continue;
+            };
+            let v = run.vehicle;
+            let far = self.vehicles[i].front().truncate().distance(center) > LEAVE;
+            if (far || self.players(v)) && !self.drivers[i].leaving {
+                self.drivers[i].leaving = true;
+                if self.players(v) {
+                    self.vehicles[i].presence = 0.0;
+                }
+                let late = self.vehicles[i].service.as_ref().map_or(0.0, |s| s.late);
+                self.fleet.left(&day, v, self.time, late);
+            }
+        }
+    }
+
+    fn enter(&mut self, world: &World, ghost: &Placement, late: f64) {
+        let day = self.day.clone();
+        let net = &day.schedule.net;
+        let center = self.focus.truncate();
+        let far = |p: DVec3| p.truncate().distance(center) > ENTER;
+        let v = ghost.vehicle;
+        let vehicle = day.vehicle(v);
+        let shape = |trip: u16| {
+            let t = &net.trips[vehicle.trips[trip as usize].ix()];
+            net.patterns[t.pattern.ix()].shape
+        };
+        let (trip, track, mut x, phase) = match ghost.leg {
+            LegKind::Trip(k) => {
+                if far(ghost.pos) {
+                    return;
+                }
+                let track = self.fleet.track(net, shape(k), &mut self.streets);
+                let next = ghost.next_stop as usize;
+                let phase = if ghost.at_stop {
+                    Phase::Serving(next, self.time + 4.0)
+                } else {
+                    Phase::Toward(next)
+                };
+                (k as usize, track, ghost.dist, phase)
+            }
+            LegKind::Unload(k) => {
+                if far(ghost.pos) {
+                    return;
+                }
+                let track = self.fleet.track(net, shape(k), &mut self.streets);
+                (
+                    k as usize,
+                    track,
+                    ghost.dist,
+                    Phase::Unloading(self.time + 30.0),
+                )
+            }
+            LegKind::Layover(k) => {
+                if far(ghost.pos) {
+                    return;
+                }
+                let track = self.fleet.track(net, shape(k), &mut self.streets);
+                (k as usize, track, ghost.dist, Phase::Layover)
+            }
+            LegKind::PullOut | LegKind::Deadhead(_) => {
+                // Drives in from the street when nearly due.
+                let legs = vehicle.legs();
+                let time = self.time - late;
+                let i = legs.partition_point(|l| l.end.0 as f64 <= time);
+                let Some(leg) = legs.get(i) else { return };
+                let due = leg.end.0 as f64 - time;
+                if far(leg.to) || due > 100.0 && !self.opening() {
+                    return;
+                }
+                let k = match leg.kind {
+                    LegKind::Deadhead(k) => k,
+                    _ => 0,
+                };
+                let Some(track) = self.approach(world, leg.from, None, shape(k)) else {
+                    return;
+                };
+                let mut x = (track.line.len() - due * 7.0).max(1.0);
+                while !self.opening()
+                    && x > 1.0
+                    && track.line.at(x).0.truncate().distance(center) < 300.0
+                {
+                    x = (x - 40.0).max(1.0);
+                }
+                (k as usize, track, x, Phase::Repositioning)
+            }
+            LegKind::PullIn => return,
+        };
+        // Wait in line behind whatever stands at the place.
+        for _ in 0..6 {
+            let (p, t) = track.line.at(x);
+            let body = sections(&day, v, p, t.to_angle());
+            let hit = body.iter().any(|s| {
+                self.space
+                    .blocked(&s.rect(), p.z, if self.opening() { 1.0 } else { 4.0 }, None)
+                    || self.vehicles.iter().any(|o| {
+                        o.sections
+                            .iter()
+                            .any(|b| b.rect().overlap(&s.rect()) > -1.0)
+                    })
+            });
+            if !hit {
+                self.put(world, v, trip, track, x, phase, body, late);
+                return;
+            }
+            if !self.opening() && !matches!(phase, Phase::Layover) {
+                return;
+            }
+            x -= 8.0;
+            if x < 0.0 {
+                return;
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn put(
+        &mut self,
+        world: &World,
+        v: VehicleIx,
+        trip: usize,
+        track: Arc<Track>,
+        x: f64,
+        phase: Phase,
+        body: Vec<Section>,
+        late: f64,
+    ) {
+        let day = self.day.clone();
+        let vehicle = day.vehicle(v);
+        let mut rng = self.rng((1u8, vehicle.block.0, vehicle.shift));
+        let mut course = Course::default();
+        let whole = track.line.len();
+        course.push(Place::Track(track.clone()), 0.0, whole);
+        let id = self.fresh_id();
+        let front = body[0].pose.position;
+        let mut out = Vehicle {
+            id,
+            kind: Kind::Bus,
+            look: rng.next_u32(),
+            sections: body,
+            speed: if matches!(phase, Phase::Toward(_) | Phase::Repositioning) {
+                6.0
+            } else {
+                0.0
+            },
+            acceleration: 0.0,
+            odometer: 0.0,
+            lights: Lights::default(),
+            doors: 0.0,
+            activity: Activity::Driving,
+            horn: false,
+            presence: if self.opening() { 1.0 } else { 0.0 },
+            service: Some(Service {
+                vehicle: v,
+                trip,
+                on_trip: matches!(phase, Phase::Toward(_) | Phase::Serving(..)),
+                spec: vehicle.equipment.spec,
+                fleet_numbers: vehicle.equipment.fleet_numbers.clone(),
+                next_stop: 0,
+                dist: 0.0,
+                late,
+            }),
+        };
+        // Lay the rest of the vehicle along the path.
+        for s in 0..out.sections.len() {
+            let before: f64 = out.sections[..s].iter().map(|s| s.length).sum();
+            let length = out.sections[s].length;
+            let (p, _) = track.line.at(x - before);
+            let (q, _) = track.line.at(x - before - length * 0.78);
+            out.sections[s].pose.position = p;
+            out.sections[s].pose.heading = (p - q).truncate().to_angle();
+        }
+        place(&mut out, front, self.focus, world);
+        for s in &mut out.sections {
+            s.previous = s.pose;
+        }
+        let traits = Kind::Bus.traits();
+        self.fleet.active.insert(v, id);
+        self.vehicles.push(out);
+        self.drivers.push(Driver {
+            course,
+            x,
+            aside: 0.0,
+            wanted_aside: 0.0,
+            temper: Temper {
+                pace: rng.random_range(0.94..1.03),
+                headway: rng.random_range(1.8..2.6),
+                standoff: 2.5,
+                accel: traits.accel,
+                brake: 1.5,
+                lateral: traits.lateral,
+                margin: rng.random_range(2.0..3.2),
+                careless: false,
+            },
+            rng,
+            still: 0.0,
+            waiting: None,
+            role: Role::Bus(Box::new(Run {
+                vehicle: v,
+                trip,
+                phase,
+                track,
+                skip: None,
+            })),
+            leaving: false,
+            signal: Turning::Straight,
+            gate: None,
+            lead: f64::INFINITY,
+            passing: None,
+            looked: None,
+            cause: Default::default(),
+            squeeze: 0.0,
+        });
+    }
+
+    /// A way over the streets to the start of a shape.
+    fn approach(
+        &mut self,
+        world: &World,
+        from: DVec3,
+        heading: Option<f64>,
+        shape: ShapeIx,
+    ) -> Option<Arc<Track>> {
+        let net = &self.day.schedule.net;
+        let track = self.fleet.track(net, shape, &mut self.streets);
+        let to = track.line.at(1.0).0;
+        let from = if from.z == 0.0 {
+            from.with_z(to.z)
+        } else {
+            from
+        };
+        self.route(world, from, heading, to)
+    }
+
+    fn route(
+        &mut self,
+        world: &World,
+        from: DVec3,
+        heading: Option<f64>,
+        to: DVec3,
+    ) -> Option<Arc<Track>> {
+        let near = |p: DVec3| (p.truncate() / 10.0).round().as_i64vec2();
+        let key = (near(from), near(to));
+        if let Some(t) = self.fleet.routes.get(&key) {
+            return t.clone();
+        }
+        let track = world
+            .route_from(from, heading, to, Router::Bus)
+            .and_then(|r| {
+                let path = world.route_path(&r, Router::Bus);
+                (path.length() > 5.0).then(|| Arc::new(Track::new(&mut self.streets, &path)))
+            });
+        self.fleet.routes.insert(key, track.clone());
+        track
+    }
+
+    /// Puts a bus on another track, and lets the bus drift onto the line.
+    /// Fails when the track lies elsewhere.
+    fn board(&mut self, i: usize, track: Arc<Track>, reach: f64) -> bool {
+        let (v, d) = (&self.vehicles[i], &mut self.drivers[i]);
+        let whole = track.line.len();
+        let (x, left) = track
+            .line
+            .project(v.front().truncate(), 0.0..reach.min(whole));
+        let along = track.line.at(x).1.dot(v.heading());
+        if left.abs() > 6.0 || along < 0.5 {
+            return false;
+        }
+        let mut course = Course::default();
+        course.push(Place::Track(track.clone()), 0.0, whole);
+        d.course = course;
+        d.x = x;
+        d.aside = left;
+        d.wanted_aside = 0.0;
+        d.passing = None;
+        d.gate = None;
+        if let Role::Bus(run) = &mut d.role {
+            run.track = track;
+            run.skip = None;
+        }
+        true
+    }
+
+    /// Hands a bus back to the schedule, out of sight.
+    pub(crate) fn vanish(&mut self, i: usize) {
+        let day = self.day.clone();
+        let Role::Bus(run) = &self.drivers[i].role else {
+            return;
+        };
+        let v = run.vehicle;
+        let late = self.vehicles[i].service.as_ref().map_or(0.0, |s| s.late);
+        self.drivers[i].leaving = true;
+        self.fleet.left(&day, v, self.time, late);
+    }
+
+    /// Leaves the last stop of a trip for whatever comes next.
+    fn turn_around(&mut self, i: usize, world: &World) {
+        let day = self.day.clone();
+        let Role::Bus(run) = &mut self.drivers[i].role else {
+            return;
+        };
+        let vehicle = day.vehicle(run.vehicle);
+        run.trip += 1;
+        let trip = run.trip;
+        let front = self.vehicles[i].front();
+        let heading = Some(self.vehicles[i].sections[0].pose.heading);
+        let phase;
+        let boarded = if let Some(t) = vehicle.trips.get(trip) {
+            let net = &day.schedule.net;
+            let shape = net.patterns[net.trips[t.ix()].pattern.ix()].shape;
+            let track = self.fleet.track(net, shape, &mut self.streets);
+            if self.board(i, track, 60.0) {
+                phase = Phase::Toward(0);
+                true
+            } else {
+                phase = Phase::Repositioning;
+                let way = self.approach(world, front, heading, shape);
+                way.is_some_and(|w| self.board(i, w, 60.0))
+            }
+        } else {
+            // The current trip stays the last one.
+            if let Role::Bus(run) = &mut self.drivers[i].role {
+                run.trip -= 1;
+            }
+            phase = Phase::PullIn;
+            let home = vehicle.legs().last().filter(|l| l.kind == LegKind::PullIn);
+            let way = home.and_then(|l| {
+                let to = if l.to.z == 0.0 {
+                    l.to.with_z(front.z)
+                } else {
+                    l.to
+                };
+                self.route(world, front, heading, to)
+            });
+            way.is_some_and(|w| self.board(i, w, 60.0))
+        };
+        if let Role::Bus(run) = &mut self.drivers[i].role {
+            run.phase = phase;
+        }
+        if !boarded {
+            self.vanish(i);
+        }
+    }
+
+    /// Joins the shape of the next trip at the end of a deadhead.
+    fn join_trip(&mut self, i: usize) {
+        let day = self.day.clone();
+        let Role::Bus(run) = &mut self.drivers[i].role else {
+            return;
+        };
+        run.phase = Phase::Toward(0);
+        let net = &day.schedule.net;
+        let trip = day.vehicle(run.vehicle).trips[run.trip];
+        let shape = net.patterns[net.trips[trip.ix()].pattern.ix()].shape;
+        let track = self.fleet.track(net, shape, &mut self.streets);
+        if !self.board(i, track, 80.0) {
+            self.vanish(i);
+        }
+    }
+
+    /// Advances the bus's duties, and tells where to stop.
+    pub(crate) fn goal(&mut self, i: usize, world: &World) -> Goal {
+        let (goal, change) = self.duty(i);
+        match change {
+            Some(Change::TurnAround) => self.turn_around(i, world),
+            Some(Change::JoinTrip) => self.join_trip(i),
+            Some(Change::Vanish) => self.vanish(i),
+            None => {}
+        }
+        goal
+    }
+
+    fn duty(&mut self, i: usize) -> (Goal, Option<Change>) {
+        let time = self.time;
+        let day = self.day.clone();
+        let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
+        let free = Goal {
+            stop: None,
+            pace: 1.0,
+        };
+        let (Role::Bus(run), Some(service)) = (&mut d.role, &mut v.service) else {
+            return (free, None);
+        };
+        if d.leaving {
+            return (free, None);
+        }
+        let line = day.timeline(run.vehicle, run.trip);
+        let stops = &line.pattern.stops;
+        let stop_at = |k: usize| stops[k].dist as f64;
+        service.trip = run.trip;
+        service.on_trip = matches!(run.phase, Phase::Toward(_) | Phase::Serving(..));
+        let mut pace = 1.0;
+        let mut stop;
+        let mut open = false;
+        let mut change = None;
+        v.activity = Activity::Driving;
+        match run.phase {
+            Phase::Toward(k) => {
+                service.dist = d.x;
+                service.next_stop = k;
+                let gap = stop_at(k) - d.x;
+                service.late = time - line.scheduled(d.x);
+                if service.late < -30.0 {
+                    pace = 0.85;
+                }
+                let last = k + 1 == stops.len();
+                if gap < 80.0 && run.skip != Some(k) {
+                    // Most stops have nobody waiting on most trips.
+                    let quiet = d.rng.random::<f64>() < 0.45;
+                    if quiet && !stops[k].timepoint && !last && k > 0 {
+                        run.phase = Phase::Toward(k + 1);
+                        run.skip = None;
+                        return (Goal { stop: None, pace }, None);
+                    }
+                    run.skip = Some(k);
+                }
+                stop = Some(gap);
+                // Riders also board from the second bus in line.
+                let queued = d.still > 4.0 && gap < 26.0 && d.lead < 7.0 && d.passing.is_none();
+                if gap < 1.0 && v.speed < 0.15 || gap < -2.0 || queued {
+                    let dwell = if gap < -2.0 {
+                        0.0
+                    } else {
+                        6.0 + d.rng.random::<f64>().powi(2) * 32.0
+                    };
+                    run.phase = if last {
+                        Phase::Unloading(time + 20.0 + dwell)
+                    } else if k == 0 {
+                        Phase::Layover
+                    } else {
+                        Phase::Serving(k, time + dwell)
+                    };
+                }
+            }
+            Phase::Serving(k, until) => {
+                service.dist = d.x;
+                service.next_stop = k;
+                stop = Some(0.0);
+                open = true;
+                v.activity = Activity::Boarding;
+                service.late = line.deviation(stop_at(k), time);
+                let due = if stops[k].timepoint || k == 0 {
+                    line.departure(k).0 as f64
+                } else {
+                    f64::MIN
+                };
+                if k + 1 == stops.len() {
+                    run.phase = Phase::Unloading(time + 20.0);
+                } else if time >= until && time >= due {
+                    run.phase = Phase::Toward(k + 1);
+                    run.skip = None;
+                }
+            }
+            Phase::Unloading(until) => {
+                stop = Some(0.0);
+                open = time < until - 2.0;
+                v.activity = Activity::Boarding;
+                if time >= until && v.doors <= 0.0 {
+                    change = Some(Change::TurnAround);
+                }
+            }
+            Phase::Repositioning => {
+                let left = d.course.end() - d.x;
+                stop = Some(left - 0.5);
+                if left < 3.0 && v.speed < 1.0 {
+                    change = Some(Change::JoinTrip);
+                }
+            }
+            Phase::Layover => {
+                stop = Some(0.0);
+                v.activity = Activity::Layover;
+                service.next_stop = 0;
+                let start = line.start().0 as f64;
+                service.late = (time - start).max(0.0);
+                open = time > start - 90.0;
+                if time >= start {
+                    run.phase = Phase::Serving(0, time + 2.0);
+                }
+            }
+            Phase::PullIn => {
+                let left = d.course.end() - d.x;
+                stop = Some(left - 0.5);
+                if left < 3.0 {
+                    change = Some(Change::Vanish);
+                }
+            }
+        }
+        let step = crate::DT / 2.0;
+        let still = v.speed < 0.05;
+        v.doors = (v.doors + if open && still { step } else { -step }).clamp(0.0, 1.0);
+        if v.doors > 0.0 {
+            stop = Some(0.0);
+        }
+        (Goal { stop, pace }, change)
+    }
+}
+
+/// What a bus does after its current course.
+enum Change {
+    TurnAround,
+    JoinTrip,
+    Vanish,
+}
