@@ -1,0 +1,821 @@
+# On-board systems
+
+The screens, sounds, fares, signs, and announcements on RTD vehicles, for
+whoever draws the cab displays or plays the cab sounds.  Prices and validator
+messages are in `assets/service/fares.toml`.  Announcement wording, sign
+formats, and sign codes are in `assets/service/announcements.toml`.  Operating
+procedure is in [bus-operations.md](bus-operations.md).
+
+Each claim carries a tag:
+
+- **RTD**: an RTD document or a photo of RTD equipment states or shows the fact.
+- **Maker**: the manufacturer describes the product, and RTD's unit should
+  match.
+- **Elsewhere**: another agency's equipment or practice.
+- **Inferred**: derived from the sources given.
+- **Assumed**: a placeholder.  The game must not present the detail as real.
+
+Bracketed page numbers, e.g., [A64][tb], refer to RTD's Trailblazer Operators
+Guide of April 2025.  Meeting numbers are the IDs of RTD board and committee
+meetings.  The guide prints in grayscale, and the terminal
+screenshots date from 2012 to 2023.
+
+## Confidence at a glance
+
+| Device | Known for RTD | Open |
+|---|---|---|
+| INIT terminal | Layout, labels, and flows of the main screens | Screen colors, detour, navigation, and Settings screens |
+| Validator | Model, mounting, placement, message list | Screens other than idle and valid, sounds |
+| Farebox | Maker, parts, keys, beeps, sign-on | Model |
+| Fares | All prices and rules | Which taps appear on the terminal |
+| Bus signs | Maker, keypad, P/R messages, 260 codes, layouts in photos | Codes for each route |
+| Bus announcements | When and where they play, two phrases | Stop wording, voice, chime |
+| Rail announcements | Voice type, door warning | Station wording, chimes |
+| Radio | Procedure, codes, and tones on the terminal | Handset model |
+
+## INIT operator terminal
+
+The terminal is a touch screen by the operator's seat for sign-on, schedule
+deviation, dispatch messages, fares, and pass printing.  RTD runs INIT's
+COPILOTpc2 on-board computer with a TOUCHmon display.  **RTD** [A65][tb]  The
+computer also drives the destination signs and stop announcements.  **RTD**
+[A65][tb]
+
+INIT won the contract in [2011][init2011] for about 1,000 buses and 170 light
+rail vehicles.  A software support contract signed in 2022 runs 5 years, with 5
+option years.  **RTD** ([meeting 3339, June 15, 2022][m3339])  RTD's 2026
+capital plan sets aside $2.43 million to replace 300 CAD/AVL units.  **RTD**
+([meeting 3857, November 11, 2025][m3857])  No contract award or new model was
+found, so the game uses the TOUCHmon.
+
+### Hardware
+
+| Property | Value | Tag |
+|---|---|---|
+| Display | 8.4 in color TFT, 640x480 | Maker [TOUCHmon2][tm2] |
+| Active area | 170.9 x 128.2 mm | Maker [TOUCHmon2][tm2] |
+| Housing | 240 x 170 x 30 mm | Maker [TOUCHmon2][tm2] |
+| Brightness | 700 cd/m2, automatic dimming | Maker [TOUCHmon2][tm2] |
+| Speaker | 2 W amplifier | Maker [TOUCHmon2][tm2] |
+
+RTD's guide says TOUCHmon.  Whether some buses have the newer TOUCHmon2 was
+not established.
+
+### Shared frame
+
+Coordinates are in a 640x480 frame, scaled from the 2023 print screen on
+[A72][tb].  Expect an error of about 4 px.  **Inferred**
+
+```text
+0          129   212    318   422    520      640
++----------+--+--+--+--+------+-----+------+--------+ 0
+| 03/15/12 | 7| D| V| W| M12  | 101 |O13186|  L3¾   |
+|  09:37a  |  |  |  |  |      |     |      |        |
++----------+--+--+--+--+------+-----+------+--------+ 30
+|                                          |[Login ]|
+|                                          |[ Home ]|
+|             application area             |[Messag]|
+|                 x 0-520                  |[SmartM]|
+|                                          |[Settin]|
+|  ------------- action row -------------  |[ PRTT ]|
++------------------------------------------+--------+ 480
+```
+
+Status bar, left to right.  **RTD** [A64][tb]
+
+| Cell | x | Shows |
+|---|---|---|
+| Date and time | 0-129 | `03/15/12 09:37a` |
+| Satellites | 132-151 | GPS satellite count, e.g., `7` |
+| `D` | 153-172 | Data link: green when good, red in fallback |
+| `V` | 174-193 | Voice radio: green when available, red when not |
+| `W` | 195-214 | Present only in wireless LAN coverage |
+| Message status | 217-321 | `M12`, `RTT`, `PRTT`, or `Single Call`: red when sent, green when dispatch receives the request |
+| Route/block | 321-423 | `101` is route 1, block 01.  Also `120X 71` |
+| Operator | 423-520 | `O13186`, or `O0` when logged off |
+| Deviation | 520-640 | `L3¾` is 3¾ minutes late, and `E26¼` is 26¼ minutes early |
+
+The deviation counts in quarter minutes, and the color of the box changes.
+**RTD** [A64][tb]  The colors and thresholds were not found.
+
+Navigation buttons span x 526-634, with a corner radius of about 10 px.
+**Inferred** [A72][tb]
+
+| Button | y | Note |
+|---|---|---|
+| Login | 50-111 | |
+| Home | 120-181 | |
+| Messages | 190-252 | Reads `4 New Messages!` with unread messages |
+| SmartMedia | 262-321 | |
+| Settings | 331-391 | |
+| PRTT | 401-462 | Priority request to talk |
+
+The action row holds up to four buttons at y 415-476: x 16-125, 142-251,
+268-377, and 394-503.  Numeric keys are 59x58 px on a pitch of 66x65 px, with
+centers at x 344, 410, and 476, and y 130, 194, 259, and 324.  **Inferred**
+[A65-A66][tb]
+
+Text is a bold sans serif, close to Arial Bold: about 28 px for titles, 24 px
+for keys, and 17 px for buttons.  **Inferred** [A65-A72][tb]
+
+### Colors
+
+The guide confirms a color only where the text names one.  The rest comes from
+gray levels in the screenshots.
+
+| Element | Use | Tag |
+|---|---|---|
+| Application background | `#D0D0D0` | Inferred, gray 191-238 |
+| Navigation bar | `#484848` | Inferred, gray 62-81 |
+| Current screen's button | `#6E6E6E`, dark gray text | Inferred, gray 101-119 |
+| Normal button | `#F0F0F0`, black text | Inferred, gray 225-242 |
+| OK, Login, Accept, Send, RTT | `#4CB050` | Assumed green, gray 142-163 |
+| PRTT, Logoff | `#D03030` | Assumed red, gray 104-124 |
+| `<` and `<<` | `#D03030` | RTD says red [A65][tb]; shade assumed |
+| PRINTER | `#4CB050` | RTD says green [A70][tb]; shade assumed |
+| Stop requested | `#D03030` | RTD says red [A64][tb]; shade assumed |
+| Status cells | `#40C040` or `#E03030` | RTD says green or red [A64][tb]; shade assumed |
+| Deviation | Green within 1 minute late, yellow later, red early | Assumed |
+
+Disabled buttons turn dark gray with gray text.  **RTD** [A65-A72][tb]
+
+### Operator ID
+
+```text
++-----------------------------------------+--------+
+| Operator ID              Vehicle No. 34 |[Login*]|
+| Number: [________]        [1] [2] [3]   |[ Home ]|
+| +---------------------+   [4] [5] [6]   |[Messag]|
+| | WARNING - The navi- |   [7] [8] [9]   |[SmartM]|
+| | gation system is... |   [<] [0] [<<]  |[Settin]|
+| +---------------------+                 |        |
+| [ RTT ] [ Login ] (Logoff) (Block Login)|[ PRTT ]|
++-----------------------------------------+--------+
+   (x) = disabled     * = current screen
+```
+
+The warning reads: "WARNING - The navigation system is for operator assistance
+only.  Operators should use directions found in the current Trailblazer and use
+their best judgment with regard to conflicting navigation instructions."
+**RTD** [A65][tb]
+
+### Block Number and Block Login
+
+```text
++--------------------------------+  +--------------------------------+
+| Block Number                   |  |          Block Login           |
+| Route: [______]   [1] [2] [3]  |  |                                |
+| Block: [______]   [4] [5] [6]  |  | Is this route/block correct ?  |
+| +---------------+ [7] [8] [9]  |  |                                |
+| |Please wait for| [<] [0] [<<] |  |             1401               |
+| |automatic ...  |              |  |                                |
+| +---------------+              |  |                                |
+| [OK] (Logoff) [Back]           |  | [Accept][Block Login][Operator |
+|                                |  |                       Login]   |
++--------------------------------+  +--------------------------------+
+```
+
+The waiting text reads "Please wait for automatic route/block assignment!"
+**RTD** [A65-A66][tb]
+
+Log on.  **RTD** [A65-A66][tb]
+
+1. Touch Login, enter the employee number, and touch Login.  RTD describes no
+   PIN.
+2. Confirm the name and number with Yes or No.
+3. On Status Check, touch OK.  With errors, a System Log screen appears.
+4. Wait for Block Login, and touch Accept when the route and block match.
+   Otherwise touch Block Login, and type the route and block from the train
+   card.
+5. Choose the trip.  The trip closest to the current time is already selected.
+6. The Home screen opens, and the destination sign follows the trip.
+
+To log off, touch Login, and then Logoff.  The block usually logs off at the
+end of the run.  **RTD** [A65-A66][tb]
+
+### Home
+
+```text
++-----------------------------------------+--------+
+| 1 Lkwd Commons  1 via W 1st Ave         |        |
+| +---------------------------+ +-------+ |[Login ]|
+| |   Santa Fe Dr & 13th Ave  | | Stop  | |[Home *]|
+| +---------------------------+ |request| |        |
+| | o 09:38a Kalamath & 14th    +-------+ |[Messag]|
+| |   Stout St & W Colfax Ave   (Alternate|        |
+| |   09:40a Stout St & 16th     Route)   |[SmartM]|
+| v   18th St & Champa St       (No Foot- |        |
+| [Out Of]  +------+  643 ft =   notes)   |[Settin]|
+| [ Bus  ]  |  /|  | [Audible Messages]   |        |
+| [ RTT ]   | / |  | In 30 yd keep left   |[ PRTT ]|
+|           +------+ then approaching ... |        |
++-----------------------------------------+--------+
+```
+
+| Element | x, y | Behavior |
+|---|---|---|
+| Route banner | 9-508, 35-94 | Route with destination, then route with `via` |
+| Next stop | 27-395, 106-182 | Large colored text |
+| Stop requested | 403-504, 108-179 | Red, present only after a request |
+| Stop list | 27-395, 193-352 | Up to 4 stops, with a time only at timepoints |
+| Dot | Left of a stop | Marks a connecting route.  Touch for details |
+| Alternate Route | 403-508, 191-251 | Function not described |
+| No Footnotes | 403-508, 258-320 | Function not described |
+| Audible Messages | 403-508, 326-388 | Function not described |
+| Distance | Right edge 399, 373 | Distance to the stop, with a minus sign after passing |
+| Out Of Bus | 40-95, 359-409 | Tells dispatch the operator left the seat.  Touch again on return |
+| Arrow | 135-253, 357-478 | White road, black arrow.  Touch for the navigation screen |
+| Directions | 258-514, 390-475 | E.g., `In 30 yd keep left then approaching destination` |
+
+Contents and behavior are **RTD** [A64][tb], and positions are **Inferred**
+from the same picture.  The full stop names are `Kalamath St & W 14th Ave` and
+`Stout St & 16th St`.
+
+### Messages
+
+```text
++-----------------------------------------+--------+
+| [Read Messages]          [___________]  |[Login ]|
+| +-------------------+ [^^] [1] [2] [3]  |[ Home ]|
+| |>Emergencies ######|                   |[Messa*]|
+| |>Mechanics         | [ ^] [4] [5] [6]  |        |
+| |>Passengers        | [ v] [7] [8] [9]  |[SmartM]|
+| |>Service           |                   |[Settin]|
+| |>Driver            | [vv] [<] [0] [<<] |        |
+| +-------------------+                   |        |
+| [ RTT ]  [ OK ]  [ Send ]  [ Back ]     |[ PRTT ]|
++-----------------------------------------+--------+
+```
+
+The list has 8 rows.  The selected row is dark with white text, and sits on
+the fourth row when the list opens.  **RTD** [A66-A67][tb]
+
+| Menu | Messages |
+|---|---|
+| Emergencies | Supervisor Needed, 2 Stuck/Weather, Red Signal, 4 Accident w/Injury, 5 Accident w/out Injury, 28 Aggressive Pet, 99 Fare Dispute |
+| Mechanics | 7 Mech Prob: Veh in Serv, 8 Mech Prob: Veh Out of Serv, 9 WC Lift Stuck Out |
+| Passengers | 10 Full Bus (PAX Passed), 11 ADA PAX boarding, 12 ADA PAX passup, 13 PAX overload, 14 securement declined, 27 Securement Area Conflict |
+| Service | In Service, Out of Service, 17 Detour/Traffic, 18 Late Over 15 Min, Exiting Yard, Entering Yard |
+| Driver | 21 Fare Question, 22 No Relief Operator, 23 Driver Relief Made, 24 Hold Connecting Bus, Ack Receipt of Info, 26 Route/Schedule Info, 100 Fare Unpaid |
+
+Choose a category and touch OK, choose a message and touch Send.  Typing the
+code and touching Send works from any menu.  The Home screen returns, and `M12`
+turns from red to green when dispatch receives message 12.  Codes 2, 7, 10, and
+100 need no wait for a reply.  **RTD** [A66-A67][tb]
+
+### Request to talk
+
+- **RTT** asks for a routine call.  Touch RTT, and then Yes.  `RTT` shows red,
+  and then green with an audible sound.
+- **PRTT** asks for an urgent call.  Touch PRTT, and then Fire, Police, Medical,
+  or Other Emergency.  The indicator and sound work the same way.
+- When dispatch calls, the terminal makes one loud beep and shows `Single Call`
+  in green.  Pick up the handset, hold the transmit button for 2 seconds, and
+  give the bus number.
+
+**RTD** [A67-A68][tb]  The PRTT screen's layout is not pictured, so four large
+buttons in a 2x2 grid are **Assumed**.
+
+The guide also describes a silent alarm.  This document leaves out how the
+alarm works on purpose, and the game should too.
+
+### Incoming messages
+
+```text
++-----------------------------------------+--------+
+|            Service Message              |(Login) |
+| +-------------------------------------+ |(Home)  |
+| |                                     | |(Messag)|
+| |  06:16a Running hot, hold at next   | |(SmartM)|
+| |  zone                               | |(Settin)|
+| +-------------------------------------+ |        |
+|                 [ OK ]                  |(Emerg.)|
++-----------------------------------------+--------+
+```
+
+A priority message sounds an alert, covers the screen, and blocks every other
+control until the operator touches OK.  Other messages only change the Messages
+button, and open with OK and Cancel, e.g., `07:07a Contact Base`.  Logging off
+deletes the messages.  **RTD** [A69][tb]
+
+### SmartMedia
+
+```text
++-----------------------------------------+--------+
+| +-------------------------------------+ |[Login ]|
+| | Regional 07:38AM    FARE $ 4.50 120X| |        |
+| +-------------------------------------+ |[ Home ]|
+| Time   Transaction   Paid               |        |
+| +------------------------------+  [^^]  |[Messag]|
+| |07:15a STORED VALUE $4.25     |        |        |
+| |07:05a COLLEGE      06/01/2015|  [ ^]  |[Smart*]|
+| |07:04a FAILED       $0.00     |  [ v]  |        |
+| |07:04a ECOPASS      01/01/2016|  [vv]  |[Settin]|
+| +------------------------------+        |        |
+| Status: connected                       |        |
+| [ Fares ]     [ Printer ]               |[ PRTT ]|
++-----------------------------------------+--------+
+```
+
+The header spans x 11-520, y 34-106.  The table spans x 11-441, y 152-394, in 6
+rows of 40 px.  **Inferred** [A70][tb]
+
+The screen opens when the door opens near a stop.  Home returns after the door
+closes and the bus pulls away.  **RTD** [A70][tb]  Rows carry a ribbon color:
+green for valid, yellow for valid with possible operator action, and red for
+not valid.  **RTD** [A100][tb]
+
+These screenshots predate the Masabi validators of 2022.  The guide still says
+the terminal tells the operator about a Discount, Youth, or LiVE card
+([A101][tb]), so the game keeps the screen with 2026 fares.  **Inferred**
+
+Fares opens the downgrade screen:
+
+```text
++------------------------------------------+
+| To Dispatch: [PRTT: Fare Dispute]        |
+|              [Fare Unpaid]               |
+|     +------------+-----------------+     |
+| [^] |Change Fare |Local       LOC #| [^] |
+| [v] |            |Regional    REG  | [v] |
+|     |            |Airport     ARP  |     |
+|     +------------+-----------------+     |
+| [ OK ]     [ Back ]     [ Lock Fare ]    |
++------------------------------------------+
+```
+
+A chosen fare applies to the next tap.  Lock Fare keeps the fare until Unlock
+Fare, e.g., after an airport bus leaves the airport.  **RTD** [A70, A85][tb]
+RTD merged Local and Regional fares in 2024, so the game shows Local and
+Airport.  **Inferred**
+
+### Print screen
+
+```text
++-----------------------------------------+--------+
+| Route 1 Alameda Station  Day code       |[Login ]|
+|                          (Nov-08-23): PM|[ Home ]|
+|          Quantity: [1] [ + ] [ - ]      |        |
+| [_____________________________________] |[Messag]|
+| [3 3-hr ] [D3 3-hr] (       ) [Local/  ]|        |
+| [ $2.75 ] [ $1.35 ]           [Regional]|(Smart*)|
+| [D Day  ] [DD Day ] (       ) [Airport ]|        |
+| [ $5.50 ] [ $2.70 ]           [Screen  ]|[Settin]|
+| [Free Ride] (       ) (       )         |        |
+| [Coupon   ]                             |[ PRTT ]|
+| [Back] (Cancel    ) [Fare  ] [Fare   ]  |        |
+|        (Ticket(s) ) [Unpaid] [Dispute]  |        |
++-----------------------------------------+--------+
+```
+
+| Element | x | y |
+|---|---|---|
+| Quantity value, `+`, `-` | 234-270, 280-338, 350-409 | 72-130 |
+| Message field | 42-476 | 135-175 |
+| Pass columns | 11-120, 140-249, 270-379 | |
+| Pass rows | | 181-239, 251-310, 320-380 |
+| Tabs | 399-499 | 181-231, 231-281 |
+
+The Airport tab offers `A Day $10.00`, `3 -> A $7.25`, `D -> A $4.50`, and
+`Free Ride Coupon`.  The two-letter day code changes at midnight, and reads
+`XX` when the bus has lost contact.  **RTD** [A71-A72][tb]
+
+### Pass and printer
+
+The printer is a cream box with an INIT logo, rounded top edges, and a button
+on top.  **RTD** [A74][tb]
+
+```text
++-----------------------------+--+
+| 11:36AM    /\   Dec-31-24   |R |   R = wavy foil strip
+|          EXPIRES            |T |       with RTD logos
+| 3-HOUR PASS      ( 3  )     |D |
+| NO AIRPORT       (HOUR)     |  |   8805  = bus
+| Route 1               OT    |R |   21070 = operator
+| 8805   21070                |T |   OT    = day code
++-----------------------------+--+
+```
+
+The printer screen, under Settings, has Unlock Paper Box (press and hold),
+Realign Paper, Test Print, `Connection to printer: OK`, `Current status: Paper
+Jam`, and Back.  The lid must open within 30 seconds.  A `Paper Running Low`
+warning means the roll is near the end.  Operators print a test ticket during
+the pre-trip, and hand the ticket to a customer who paid before a printer
+failure.  **RTD** [A74-A75][tb]
+
+### Schedule rules that use the terminal
+
+- Send message 18 when 15 minutes late and unable to recover.  **RTD**
+  [A67][tb]
+- Send RTT when leaving the next terminal more than 5 minutes late.  **RTD**
+  [A66][tb]
+
+## Validator
+
+A validator reads bank cards, phones, MyRide cards, and barcodes.  RTD uses
+Masabi's Justride Validator on [all fixed-route buses][discover] and at rail
+stations.  **RTD**
+
+```text
+    .---------.
+   /           \      black pill with a silver outline
+  |  +-------+  |
+  |  | color |  |     portrait screen
+  |  | screen|  |
+  |  +-------+  |
+  |  +-------+  |
+  |  |barcode|  |     square window, lit white, with a camera
+  |  +-------+  |
+  |  +-------+  |
+  |  |  )))  |  |     contactless reader
+  |  +-------+  |
+  |   justride  |
+   \           /
+    '---------'
+```
+
+- **Shape and order of parts**: Masabi's [product photo][jrv] and
+  [RTD's photo][tapphoto] agree.  **RTD**
+- **Mount**: vertical, on a pole of 1¼ to 1½ in.  The pole needs 324 mm of
+  straight length.  **Elsewhere** ([Duluth installation draft][jrvinst])
+- **Volume**: 6 steps, set to 6 by default.  **Elsewhere** [Duluth][jrvinst]
+- **At stations**: the validator sits on a slanted pedestal head, with a silver
+  Select Fare button below.  The button switches between Local and Airport with
+  an audible message.  **RTD** [Tap-n-Ride][tap]
+- **On buses**: near the front door.  Customers ask the operator for the
+  airport fare before tapping.  **RTD** [Tap-n-Ride][tap]
+
+### Validator screens
+
+```text
+     idle              valid            invalid
+ +-----------+     +-----------+     +-----------+
+ | Scan your |     |   green   |     |    red    |
+ | ticket    |     |   ( / )   |     |   ( X )   |
+ | below     |     |   Valid   |     | Not valid |
+ |     v     |     |           |     |  <reason> |
+ +-----------+     +-----------+     +-----------+
+```
+
+| Screen | Look | Tag |
+|---|---|---|
+| Idle | Text close to "Scan your ticket below", down arrow | Inferred from a small photo in an [RTD presentation][abt] |
+| Valid | Full green screen, check in a white circle, `Valid` | Maker [photo][jrv] |
+| Invalid | Full red screen, cross, reason | Assumed |
+| Show ID | Yellow screen | Assumed |
+
+RTD says the validators give an [audio and visual response][abt] to each tap.
+**RTD**  Masabi's help pages mention an audible beep with "Valid".  **Maker**
+The pitch and length are **Assumed**: one 1 kHz beep of 150 ms for valid, and
+two 400 Hz beeps for invalid.
+
+`fares.toml` lists the 17 messages from [A101][tb].  RTD wrote the list for the
+previous smart card readers, and repeats the list in the 2025 guide.
+
+After a red light, ask the customer to tap again, and then to pay cash.  Never
+force payment.  **RTD** [A100][tb]
+
+## Farebox
+
+The farebox takes coins and bills.  The board awarded the contract to GFI, now
+Genfare, on [January 18, 2011][m2077] (meeting 2077), and the installation was
+complete by [February 7, 2012][m1712] (meeting 1712).  **RTD**  The picture on
+[A76][tb] resembles a [Genfare Odyssey][odyssey].  **Inferred**
+
+RTD's capital plan lists $13.3 million to replace the fareboxes.  **RTD**
+([meeting 3857][m3857])  No award was found.
+
+```text
+      ____________
+     /  bills coins \     entry slots on top
+    |  clear | clear |
+    |  coin  | bill  |    inspection areas
+    |  area  | area  |
+    |________|_______|
+   / [keypad] [Dump]  \   LED display above the keys
+  /____________________\
+    |                |
+    |   stainless    |
+    |    pedestal    |
+    |________________|
+```
+
+Keypad.  **RTD** [A77][tb]
+
+```text
+  [1 Full fare   ] [2 Day Pass  ] [3 Discount        ]
+  [4 Wheelchairs ] [5 Bicycle   ] [6 Partial/Upgrade ]
+  [7 Access-a-R. ] [8 N/A       ] [9 N/A             ]
+  [* Output      ] [0 Hold/coin ] [# Input           ]
+```
+
+Other parts are the coin slot cover, card reader, bypass lever, coin dejam
+button, fare display, and green Dump button.  **RTD** [A76][tb]
+
+Sign on, with the bus running.  **RTD** [A76][tb]
+
+1. Press `#`, and then `*`.  The farebox warbles.
+2. Press `#`.  The display flashes for 1 second, and shows the last fare set.
+   Enter 1 for the $2.75 local fare, or 3 for the $10 airport fare.
+3. Press `#`, and enter the employee number.
+4. Press `#`, and enter the route.
+5. Press `#`, and enter the run.
+6. Press `#`, and enter trip 1.
+7. Press Dump.
+
+Press `#` and `*` again at the end of each trip, at a relief, and before
+leaving the bus.  **RTD** [A76-A77][tb]
+
+| Event | Sound |
+|---|---|
+| `#` then `*` | Warble |
+| Full fare recognized | Beep |
+| More than the fare | 3 beeps, with the excess on the display |
+| Day Pass key | Beep |
+
+**RTD** [A76-A77][tb]  The display shows the amount deposited, and the
+operator presses a key only for fares the farebox does not recognize.  When a
+coin or bill receiver fails, call dispatch, and never collect fares by hand.
+**RTD** [A75-A77][tb]
+
+## Fares on December 22, 2026
+
+| Product | Standard | Discount |
+|---|---|---|
+| 3-Hour Pass | $2.75 | $1.35 |
+| Day Pass | $5.50 | $2.70 |
+| Airport Day Pass | $10.00 | Included |
+| Monthly Pass, with airport | $88.00 | $27.00 |
+| 10-ride ticket book | $27.50 | $13.50 |
+| Airport upgrade from 3-Hour | $7.25 | Included |
+| Airport upgrade from Day | $4.50 | Included |
+
+**RTD** [Fares][fares], [ticket books][books].  Prices took effect on January 1,
+2024, and the board [voted against an increase for 2027][vote].
+
+- **Discount**: age 65 and over, people with disabilities, Medicare, and LiVE.
+  LiVE covers age 20 and over up to 250% of the federal poverty level.  **RTD**
+  [Discounts][disc]
+- **Free**: age 19 and under, active-duty military, police and firefighters,
+  aides, and Access-a-Ride customers.  **RTD** [Discounts][disc],
+  [A78, A89-A90][tb]
+- **Capping**: tapping the same card, device, or MyRide account stops charging
+  at the Day, Airport Day, or Monthly price.  A MyRide card and barcode cap
+  separately.  **RTD** [Fares][fares]
+- **Tap-n-Ride**: Visa and Mastercard since [November 25, 2025][taplaunch], and
+  Discover since [October 12, 2026][discover].  One card or device per
+  customer.  **RTD**
+- **Passes**: a day pass ends at 2:59 a.m. the next morning.  A 3-Hour Pass
+  cannot be upgraded to a Day Pass.  **RTD** [A83][tb]
+- **Cash**: exact change.  **RTD** [Brochure][brochure]
+- **Free buses**: the 16th Street FreeRide ([renamed in 2025][freeride]) and
+  the Free MetroRide.
+- **New Year's Eve**: rides are [free][nye] from 7 p.m. on December 31, 2026, to
+  7 a.m. on January 1, 2027.
+
+## Signs
+
+### Destination signs
+
+RTD uses Luminator signs.  **RTD** ([A108][tb], [2023 purchase][board])
+
+| Sign | Look | Tag |
+|---|---|---|
+| Front | Amber LED, route at left, small capitals: `6  VIA E 6TH`, `27  S.W. PLAZA`, `0  UNION STATION` | RTD, photos of [6671][p6671], [3932][p3932], [6020][p6020] |
+| Curb side | Amber, mixed case: `6 via E 6th`, `0 Union Station` | RTD, [6671][p6671], [6020][p6020] |
+| Rear | Red-orange, route only: `27` | RTD, [3925][prear] |
+| Dash | Amber number in the lower curb-side corner of the windshield: `3`, `7`.  Probably the block | Inferred, [6671][p6671] |
+
+The photos show a destination on some buses and `VIA` on others, and the
+terminal's banner carries both.  The game therefore alternates two pages.
+**Inferred**  GTFS headsigns with " via " split into the same two pages, e.g.,
+"Lakewood Commons via Mosier Pl".
+
+Luminator's [Horizon manual][horizon] lists 14x112 for front signs, 14x112 or
+8x96 for side signs, 16x48 for rear signs, and 12x40 for dash signs.
+**Maker**  RTD's sizes were not found.
+
+### Sign keypad
+
+The keypad overrides the sign.  RTD's guide pictures two models.  **RTD**
+[A108][tb]
+
+```text
+ older                                  ODK4
+ +----------------------------------+   +--------------------------+
+ | 16x128 blue-green text display   |   | !  [amber sign preview]  |
+ +----------------------------------+   |  [Menu]  [Run]  [Route]  |
+ | [MENU] [SELECT] [MESSAGE TEXT]   |   |  [P/R]  [DestA]  [DestB] |
+ | [ROUTE] [P/R] [DEST A] [DEST B]  |   +--------------------------+
+ | [A][B][C][D][E][F]  [1][2][3] [E]|   | [] [] []  [] [] []       |
+ |        [^]          [4][5][6] [N]|   | [1][2][3]  [^]           |
+ |      [<] [>]        [7][8][9] [T]|   | [4][5][6] [<][>] [Enter] |
+ |        [v]             [0]    [R]|   | [7][8][9]  [v]    [0]    |
+ +----------------------------------+   +--------------------------+
+```
+
+The ODK4 has a 4.3 in touch screen of 480x272 with a blue background.
+**Maker** [ODK4 guide][odk4]
+
+- **Destination**: press DEST A, type a 4-character code, and press ENTER.  The
+  sign changes after about 5 seconds.  **RTD** [A105-A108][tb]
+- **P/R message**: press P/R, a number, and ENTER.  The message alternates with
+  the route, and 0 clears the message.  **RTD** [A108][tb]
+
+| Code | Reading | Use |
+|---|---|---|
+| 0991 | Interline | |
+| 0103 | Drop Off Only | Needs the dispatcher's permission |
+| 0728 | Not In Service | |
+| 098B, 098C, 0990, 098D | Platte, East Metro, Boulder, and Commerce City garages | Pull-in |
+| 03DB | Sorry Bus Full | |
+
+**RTD** [A105-A107][tb]  `announcements.toml` has all 260 codes.  Codes for each
+route are on the Trailblazer site, which requires an RTD account.
+
+### Interior signs
+
+A one-line amber LED sign on the front bulkhead shows the next stop with a plus
+sign between the streets, e.g., `S Parker Rd+Florida Ave`.  Mall buses show the
+same style, e.g., `15th St+Welton St`.  **RTD** ([cabin][pcabin], [mall
+bus][pmall])  Articulated buses have a second sign in the rear section.
+**Inferred**
+
+A "Stop Requested" sign lights at the front after a customer pulls the yellow
+cord or presses a strip or button.  **RTD** [How to ride][bushow]
+
+## Announcements
+
+### Buses
+
+The automatic system announces stops and popular transfers inside.  When the
+door opens, an outside speaker gives the route and final destination.  **RTD**
+[Accessibility][access]  The system follows GPS, and started in
+[September 2013][asa].
+
+- Keying the PA microphone during an automatic announcement cuts the
+  announcement off.  **RTD** [A34][tb]
+- When the system fails, the operator announces transfer points, major
+  intersections, all downtown stops, and the end of the line.  **RTD**
+  [A33-A34][tb]
+- Every bus carries the announcements for all routes, and signing on selects
+  the route.  The outside announcement plays only when the door opens.  Outside
+  volume drops two steps at night, and rises with street noise.  **RTD**
+  ([meeting 1225, October 15, 2013][m1225])
+- From March 2014, the outside speaker said "Strollers must be collapsed prior
+  to boarding" when the door opened.  Auditors did not hear the message in June
+  2015.  **RTD** ([meeting 2350, September 8, 2015][m2350])
+- A customer quoted "Please use the rear exit unless you need the ramp" after
+  the stop name.  **Inferred** ([meeting 3348, July 13, 2022][m3348])
+- The other words, the voice, and the stop request chime were not found.  Those
+  templates are **Assumed**.
+- On 16th Street, the bus announces that the doors are closing.  The operator
+  first rings the bell.  **RTD** [A59][tb]
+
+### Light rail
+
+- Karen Hutton recorded the voice in 2004.  **RTD** ([Denverite][denverite],
+  read as a search excerpt)
+- The doors close with "stand clear, the doors are closing".  **Inferred** from
+  a [blog][chime] excerpt.
+- The system starts by location, before and at each station, and plays through
+  every car.  The train PA is separate.  **RTD** [Design criteria][lrt]
+- Each car has 2 passenger intercoms.  **RTD** [Design criteria][lrt]
+- The operator enters a route number on a control head to set the end and side
+  signs.  **RTD** [Design criteria][lrt]
+
+- On special trains, the signs read "Spec'l Service", and the train says "This
+  train is in special service.  This is not a regular service train."
+  Operators announce the stops, because only Siemens can change the messages.
+  **Inferred** from a customer's account ([meeting 3890, January 6,
+  2026][m3890])
+
+The design criteria describe what RTD orders, so older cars may differ.
+
+### Commuter rail
+
+The A, B, and G Lines use a computer-generated voice.  RTD writes the script,
+and the contractor builds the recording.  **RTD** ([9News, 2019][gline])  The
+N Line's voice was not found.
+
+Train doors open automatically, or with a green lighted button.  **RTD**
+[Rail how-to][railhow]
+
+## Radio
+
+RTD's data messages and calls run through the INIT terminal, with a handset for
+voice.  **RTD** [A65-A69][tb]  The radios are digital.  **RTD**
+([INIT contract][init2011])
+
+- Lifting the handset at a random time sends an RTT.  **RTD** [A64-A69][tb]
+- In fallback, `D` turns red.  Pick up the handset, wait for clear air, hold the
+  button for 2 seconds, and say "Bus 2101 in fallback".  Wait 5 seconds, and
+  repeat.  **RTD** [A68][tb]
+- Dispatchers can text one bus, a route, or a garage.  About four work at once
+  during the day, with about 750 buses out.  A routine call took 2:28 to answer,
+  and a priority call 0:53.  **RTD** [Dispatch article][dispatch]
+- Start the engine at least every 20 minutes on layover to keep the radio on.
+  **RTD** [A40][tb]
+
+## Other cab devices
+
+| Device | Finding | Tag |
+|---|---|---|
+| Cameras | All buses have cameras with [live view for security staff][cams].  Buses carry [8 to 10][cams9].  No operator action | RTD |
+| Operator shield | On [all buses][shields] | RTD |
+| Signal priority | [Central system][tsp] at 22 intersections, for late buses.  No operator action or cab indicator found | RTD |
+| Rail routing | Light rail operators set train and route numbers on thumbwheels, and press buttons to call a switch or signal | RTD [Design criteria][lrt] |
+| Event recorder | SmartDrive, on RTD-operated buses.  A unit on the windshield has cameras facing out and in.  A hard maneuver or a driver's button saves 15 seconds before and after.  [Meeting 1238, November 21, 2013][m1238] | RTD |
+| Event recorder, contractors | DriveCam or SmartDrive.  [Meeting 1148, March 19, 2013][m1148] | RTD |
+| Collision warning, blind spot warning | No evidence found | Leave out of the game |
+| Headway display | No evidence found | Leave out of the game |
+
+RTD still used SmartDrive video for safety reviews in [October 2025][m3886]
+(meeting 3886).  Sounds and lights on the recorder were not found.
+
+## Not found
+
+- An RTD photo or video of the terminal in color
+- The terminal's detour, off-route, navigation, passenger count, and Settings
+  screens
+- How a Masabi tap appears on the terminal
+- Validator screens and sounds for a rejected tap
+- The farebox model
+- The bus stop announcement script, voice, and stop request chime
+- Light rail and commuter rail station scripts, and N Line audio
+- Sign codes for each route, and train destination codes
+- Sign matrix sizes and page times
+
+Videos could not be viewed during this research, so sounds in public ride
+videos remain unchecked.
+
+## Records to request
+
+| Record | Why the game needs the record |
+|---|---|
+| The COPILOTpc2 Operator's Guide, which [A69][tb] says the Training Department provides, in color | Screen colors, deviation thresholds, and the Settings, detour, navigation, and Alternate Route screens |
+| Current screenshots or training slides for the SmartMedia and Print screens | Shows how Masabi taps appear, and the 2026 layout |
+| The Justride Validator operator guide, with the list of screens, messages, and sounds | Rejected, Show ID, and airport fare screens and tones |
+| The farebox operator guide, with the model | Shape, display text, and beeps |
+| The current destination sign code list for all routes, and the sign message file or a printout | Exact headsigns, page breaks, and codes to type |
+| The specification for front, side, rear, dash, and interior signs by bus series | Matrix size, color, and page time |
+| The stop announcement script for all bus routes, with trigger distances and interior sign text | Exact wording and timing |
+| The recorded bus announcement and chime audio files, with reuse terms | Real voice and stop request sound |
+| The light rail and commuter rail announcement scripts and audio, with reuse terms | Station, transfer, and door announcements |
+| The light rail destination sign and route code list | Train signs and cab entry |
+| The light rail and commuter rail operator display guides, without security sections | Accurate cab screens |
+| A list of driver-assist equipment by bus series | Confirms whether to model collision or blind spot warnings |
+| The scope of work and schedule for the CAD/AVL unit and farebox replacements in the 2026 capital plan | Shows whether, and when, the current devices change |
+| The SmartDrive driver guide, limited to lights, sounds, and the manual button | Accurate recorder on the windshield |
+
+[tb]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
+[tm2]: https://www.initse.com/fileadmin/user_upload/Content/PDFs_not_linked/TOUCHmon2_en.pdf
+[init2011]: https://www.metro-magazine.com/news/denver-rtd-chooses-init-its
+[asa]: https://www.metro-magazine.com/news/denver-to-debut-init-vehicle-tracking-stop-announcements
+[board]: https://cdn.rtd-denver.com/image/upload/v1706215236/Board_Briefing_Documents_-_January_2024_tjxvb0.pdf
+[tsp]: https://www.initse.com/ende/news-resources/knowledge-database/press-releases/2024/init-and-denver-rtd-launch-central-traffic-signal-priority-tsp-project/
+[abt]: https://cdn.rtd-denver.com/image/upload/v1697648961/Account_Based_Ticketing_MyRide_Presentation_Oct_2022_snxc3p.pdf
+[jrv]: https://www.metro-magazine.com/news/masabi-launches-multi-format-transit-ticket-validator
+[jrvinst]: https://www.duluthtransit.com/wp-content/uploads/2021/01/JRV-Installation-Work-Instruction-v0E-1.pdf
+[tapphoto]: https://cdn.rtd-denver.com/image/upload/v1770918045/Tap-n-Ride_pdgbdg.jpg
+[tap]: https://www.rtd-denver.com/fares-passes/tap-n-ride
+[taplaunch]: https://www.rtd-denver.com/community/news/2025/rtd-introduces-tap-n-ride-for-convenient-fare-payment-on-the-go
+[discover]: https://www.rtd-denver.com/community/news/2026/rtd-adds-discover-card-to-tap-n-ride-for-convenient-fare-payment
+[odyssey]: https://genfare.com/wp-content/uploads/2017/09/Genfare_Sell-Sheet_Odyssey-v2.pdf
+[fares]: https://www.rtd-denver.com/fares-passes/fares
+[disc]: https://www.rtd-denver.com/fares-passes/fares/discounted-fares
+[books]: https://www.rtd-denver.com/fares-passes/passes-and-ticket-books/ticket-books
+[brochure]: https://cdn.rtd-denver.com/image/upload/v1758730715/How_to_Ride_Brochure_ozne1z.pdf
+[vote]: https://www.denvergazette.com/?p=568567
+[freeride]: https://www.9news.com/article/life/style/colorado-guide/rtd-free-bus-ride-16th-street-mall-renamed/73-eb6e951f-cbdd-41e4-8b49-69870a6c6c29
+[nye]: https://www.yahoo.com/news/us/articles/denver-offers-free-rtd-rides-133117846.html
+[horizon]: http://shop.pwt.ca/MANUALS/904057_Rev_U.pdf
+[odk4]: https://www.manualslib.com/manual/1532687/Luminator-Odk4.html
+[p6671]: https://commons.wikimedia.org/wiki/File:RTD_6671.jpg
+[p3932]: https://commons.wikimedia.org/wiki/File:RTD_TheRide_bus_3932X,_route_27,_Englewood_Station.jpg
+[p6020]: https://commons.wikimedia.org/wiki/File:RTD_TheRide_bus_6020,_route_0,_Englewood_Station.jpg
+[prear]: https://commons.wikimedia.org/wiki/File:RTD_bus_3925X_rear,_Wadsworth_%26_Hampden_PNR.jpg
+[pcabin]: https://commons.wikimedia.org/wiki/File:Dim_bus_cabin_showing_route_display_(54931496104).jpg
+[pmall]: https://commons.wikimedia.org/wiki/File:MallRide_Bus_Interior_Denver_Colorado_2024.jpg
+[bushow]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/bus
+[railhow]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/rail
+[access]: https://rtd-denver.com/how-to-ride/accessibility
+[denverite]: https://denverite.com/2017/05/01/voice-rtd-rides-rtd-train-hear-voice-rtd/
+[gline]: https://www.9news.com/article/news/gline/73-ab9e21c0-c398-45c3-a003-03c3105e1ea3
+[chime]: https://medium.com/@DeniseDSLu/transit-chimes-tk-67d4543a52b5
+[lrt]: https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf
+[dispatch]: https://www.rtd-denver.com/community/news/2021/current-bus-refresher-training-provides-operators-view-of-dispatch
+[cams]: https://www.masstransitmag.com/safety-security/press-release/55127480/regional-transportation-district-rtd-denver-rtd-adds-live-look-in-equipment-in-case-of-an-emergency-situation-to-all-buses
+[cams9]: https://www.9news.com/article/news/local/rtd-installs-live-cameras-buses-rider-driver-safety/73-a4026aec-986d-446b-8af0-6de9f9d2cc17
+[m1148]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1148
+[m1225]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1225
+[m1238]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1238
+[m1712]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1712
+[m2077]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2077
+[m2350]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2350
+[m3339]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3339
+[m3348]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3348
+[m3857]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3857
+[m3886]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3886
+[m3890]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3890
+[shields]: https://www.denvergazette.com/2026/11/18/rtd-files-2027-safety-plan-with-state-regulators/

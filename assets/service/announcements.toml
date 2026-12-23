@@ -1,0 +1,813 @@
+# Announcements and destination signs.  docs/research/onboard-systems.md
+# explains the devices.
+#
+#   {name}      filled in at run time
+#   confidence  of the wording: confirmed, inferred, or assumed
+#   source      a key of [sources]; `cite` locates the passage
+#
+# RTD's full recorded scripts were not found, so most wording is assumed.  The
+# events which trigger announcements are better sourced than the words.
+
+[sources]
+trailblazer = { title = "RTD Trailblazer Operators Guide (April 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf" }
+accessibility = { title = "RTD accessibility", url = "https://rtd-denver.com/how-to-ride/accessibility" }
+bus_howto = { title = "RTD how to ride the bus", url = "https://www.rtd-denver.com/how-to-ride/bus-rail-system/bus" }
+lrt_criteria = { title = "RTD Light Rail Design Criteria (2024)", url = "https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf" }
+denverite = { title = "Denverite: the voice of RTD light rail (2017), read as a search excerpt", url = "https://denverite.com/2017/05/01/voice-rtd-rides-rtd-train-hear-voice-rtd/" }
+gline_voice = { title = "9News: G Line announcements (2019)", url = "https://www.9news.com/article/news/gline/73-ab9e21c0-c398-45c3-a003-03c3105e1ea3" }
+chime_blog = { title = "Transit chimes, read as a search excerpt", url = "https://medium.com/@DeniseDSLu/transit-chimes-tk-67d4543a52b5" }
+gtfs = { title = "RTD GTFS, version Sep26-37508-26-27-20261222-123606", url = "https://www.rtd-denver.com/files/gtfs/google_transit.zip" }
+photo_6671 = { title = "Wikimedia Commons: RTD 6671", url = "https://commons.wikimedia.org/wiki/File:RTD_6671.jpg" }
+photo_3932 = { title = "Wikimedia Commons: RTD 3932X, route 27", url = "https://commons.wikimedia.org/wiki/File:RTD_TheRide_bus_3932X,_route_27,_Englewood_Station.jpg" }
+photo_6020 = { title = "Wikimedia Commons: RTD 6020, route 0", url = "https://commons.wikimedia.org/wiki/File:RTD_TheRide_bus_6020,_route_0,_Englewood_Station.jpg" }
+photo_1518 = { title = "Wikimedia Commons: RTD coach 1518", url = "https://commons.wikimedia.org/wiki/File:RTD_coach_no.1518,_Greenwood_Village,_CO.jpg" }
+photo_rear = { title = "Wikimedia Commons: rear of RTD 3925X", url = "https://commons.wikimedia.org/wiki/File:RTD_bus_3925X_rear,_Wadsworth_%26_Hampden_PNR.jpg" }
+photo_cabin = { title = "Wikimedia Commons: bus cabin showing route display", url = "https://commons.wikimedia.org/wiki/File:Dim_bus_cabin_showing_route_display_(54931496104).jpg" }
+photo_mall = { title = "Wikimedia Commons: MallRide interior, 2024", url = "https://commons.wikimedia.org/wiki/File:MallRide_Bus_Interior_Denver_Colorado_2024.jpg" }
+photo_metroride = { title = "Wikimedia Commons: Free MetroRide", url = "https://commons.wikimedia.org/wiki/File:FREE_MetroRide_outside_Granite_Tower.jpg" }
+meeting_1225 = { title = "RTD Operations and Customer Service Committee minutes, October 15, 2013", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=1225" }
+meeting_2350 = { title = "RTD Operations and Customer Service Committee packet, September 8, 2015: ADA mid-year report", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2350" }
+meeting_3348 = { title = "RTD Operations, Safety, and Security Committee packet, July 13, 2022: public comment", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3348" }
+meeting_3890 = { title = "RTD Special Board Meeting transcript, January 6, 2026: public comment", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3890" }
+game = { title = "Game design choice", url = "" }
+
+[[voices]]
+service = "bus"
+style = "Female, recorded or synthesized"
+note = "RTD's bus voice was not found"
+confidence = "assumed"
+source = "game"
+
+[[voices]]
+service = "light-rail"
+style = "Female, recorded by a voice actor in 2004"
+confidence = "confirmed"
+source = "denverite"
+
+[[voices]]
+service = "commuter-rail"
+gtfs_route_ids = ["A", "113B", "113G"]
+style = "Computer generated"
+note = "RTD writes the script, and the A, B, and G Line operator builds the recording"
+confidence = "confirmed"
+source = "gline_voice"
+
+[[voices]]
+service = "commuter-rail"
+gtfs_route_ids = ["117N"]
+style = "Computer generated"
+confidence = "assumed"
+source = "game"
+
+# `trigger` is when the announcement plays, and `where` is the speaker.
+# trigger_confidence applies to both.
+
+[[announcements]]
+id = "bus-next-stop"
+service = "bus"
+trigger = "approaching-stop"
+where = "interior"
+text = "Next stop, {stop}."
+sign = "{street}+{cross_street}"
+trigger_confidence = "confirmed"
+trigger_source = "accessibility"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "bus-next-stop-transfer"
+service = "bus"
+trigger = "approaching-stop-with-transfer"
+where = "interior"
+text = "Next stop, {stop}.  Transfer to {routes}."
+sign = "{street}+{cross_street}"
+note = "RTD says the system announces popular transfers.  Transfer wording was still in development in January 2016."
+trigger_confidence = "confirmed"
+trigger_source = "accessibility"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "bus-door-open"
+service = "bus"
+trigger = "door-opened"
+where = "exterior"
+text = "Route {route}, {destination}."
+trigger_confidence = "confirmed"
+trigger_source = "accessibility"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "bus-strollers"
+service = "bus"
+trigger = "door-opened"
+where = "exterior"
+text = "Strollers must be collapsed prior to boarding."
+note = "RTD added the announcement in March 2014.  Auditors riding in June 2015 did not hear the message, so current use is unknown."
+trigger_confidence = "confirmed"
+trigger_source = "meeting_2350"
+confidence = "confirmed"
+source = "meeting_2350"
+
+[[announcements]]
+id = "bus-rear-exit"
+service = "bus"
+trigger = "approaching-stop"
+where = "interior"
+text = "Please use the rear exit unless you need the ramp."
+note = "Follows the stop name, as quoted by a customer in 2022, even on buses without a rear door"
+trigger_confidence = "inferred"
+trigger_source = "meeting_3348"
+confidence = "inferred"
+source = "meeting_3348"
+
+[[announcements]]
+id = "bus-stop-requested"
+service = "bus"
+trigger = "stop-requested"
+where = "interior"
+text = "Stop requested."
+chime = "single-ding"
+sign = "Stop Requested"
+note = "RTD confirms the lighted sign, but not a spoken phrase or the chime"
+trigger_confidence = "confirmed"
+trigger_source = "bus_howto"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "bus-end-of-line"
+service = "bus"
+trigger = "approaching-last-stop"
+where = "interior"
+text = "{stop}.  End of the line.  All customers must exit the bus."
+trigger_confidence = "assumed"
+trigger_source = "game"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "mall-doors-closing"
+service = "bus"
+gtfs_route_ids = ["FREE"]
+trigger = "doors-closing"
+where = "interior"
+text = "Doors are closing."
+trigger_confidence = "confirmed"
+trigger_source = "trailblazer"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A59"
+
+[[announcements]]
+id = "mall-next-stop"
+service = "bus"
+gtfs_route_ids = ["FREE"]
+trigger = "approaching-stop"
+where = "interior"
+text = "Next stop, {stop}."
+sign = "{street}+{cross_street}"
+trigger_confidence = "confirmed"
+trigger_source = "trailblazer"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "lrt-next-station"
+service = "light-rail"
+trigger = "approaching-station"
+where = "interior"
+text = "The next station is {station}."
+trigger_confidence = "confirmed"
+trigger_source = "lrt_criteria"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "lrt-at-station"
+service = "light-rail"
+trigger = "doors-opened"
+where = "interior"
+text = "{station}.  This is {line} to {destination}."
+trigger_confidence = "confirmed"
+trigger_source = "lrt_criteria"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "lrt-doors-closing"
+service = "light-rail"
+trigger = "doors-closing"
+where = "interior"
+text = "Stand clear, the doors are closing."
+trigger_confidence = "inferred"
+trigger_source = "chime_blog"
+confidence = "inferred"
+source = "chime_blog"
+
+[[announcements]]
+id = "lrt-special-service"
+service = "light-rail"
+trigger = "special-service"
+where = "interior"
+text = "This train is in special service.  This is not a regular service train."
+note = "As quoted by a customer on a December 2025 holiday train"
+trigger_confidence = "inferred"
+trigger_source = "meeting_3890"
+confidence = "inferred"
+source = "meeting_3890"
+
+[[announcements]]
+id = "crt-next-station"
+service = "commuter-rail"
+trigger = "approaching-station"
+where = "interior"
+text = "The next station is {station}."
+trigger_confidence = "confirmed"
+trigger_source = "gline_voice"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "crt-at-station"
+service = "commuter-rail"
+trigger = "doors-opened"
+where = "interior"
+text = "This is {station}.  This is {line} to {destination}."
+trigger_confidence = "assumed"
+trigger_source = "game"
+confidence = "assumed"
+source = "game"
+
+[[announcements]]
+id = "crt-doors-closing"
+service = "commuter-rail"
+trigger = "doors-closing"
+where = "interior"
+text = "The doors are closing."
+trigger_confidence = "assumed"
+trigger_source = "game"
+confidence = "assumed"
+source = "game"
+
+# Outside announcements play two volume steps lower at night, and louder in a
+# noisy place.  The night hours are assumed.
+[exterior_volume]
+night_steps = -2
+night_from = "20:00"
+night_until = "07:00"
+follows_ambient_noise = true
+night_hours_confidence = "assumed"
+confidence = "confirmed"
+source = "meeting_1225"
+
+# What the operator says over the PA.  RTD requires announcements of transfer
+# points, major intersections, connecting routes, the end of the line, Park-n-
+# Rides, transfer centers, rail stations, every stop downtown, and any stop on
+# request, when the automatic system does not make them (A33-A34).
+[[operator_phrases]]
+id = "far-side"
+text = "{stop}, far-side.  Mind your step!"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A59-A60"
+
+[[operator_phrases]]
+id = "blockage"
+text = "We need to go around a blockage ahead.  Please hold on."
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A59-A60"
+
+[[operator_phrases]]
+id = "unsafe-stop"
+text = "This is not a safe location to open the doors.  We will be dropping off across the intersection."
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A59-A60"
+
+[[operator_phrases]]
+id = "ramp-offer"
+text = "Would you like the ramp deployed?"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A59"
+
+[[operator_phrases]]
+id = "fallback-call"
+text = "Bus {vehicle} in fallback."
+where = "radio"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A65-A69"
+
+[[operator_phrases]]
+id = "clear-front"
+text = "Please move to the back to make room for more customers."
+note = "RTD requires the request, but gives no wording"
+confidence = "assumed"
+source = "game"
+
+# Messages the terminal sends and receives (A64-A69).
+[[device_sounds]]
+id = "mdt-request-received"
+trigger = "Dispatch receives a talk request"
+sound = "Audible sound on the terminal"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A67-A68"
+
+[[device_sounds]]
+id = "mdt-single-call"
+trigger = "Dispatch calls the bus"
+sound = "One loud beep"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A68"
+
+[[device_sounds]]
+id = "mdt-priority-message"
+trigger = "A priority message arrives"
+sound = "Alert sound on the terminal"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A68-A69"
+
+[[device_sounds]]
+id = "farebox-segment"
+trigger = "The operator presses # then *"
+sound = "Warble"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A76"
+
+[[device_sounds]]
+id = "farebox-full-fare"
+trigger = "The deposit reaches the full fare"
+sound = "Beep"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A77"
+
+[[device_sounds]]
+id = "farebox-excess"
+trigger = "The deposit exceeds the full fare"
+sound = "Three beeps"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A77"
+
+[[device_sounds]]
+id = "farebox-day-pass"
+trigger = "The operator presses the Day Pass key"
+sound = "Beep"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A77"
+
+[[device_sounds]]
+id = "mall-bell"
+trigger = "Before closing the doors to depart"
+sound = "Bell"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A59"
+
+# How each sign shows a trip.  `pages` alternate.  {destination} and {via}
+# come from the GTFS headsign, split at " via "; drop the {via} page without
+# one.  `case` is upper, mixed, or small-caps (small capitals after the first
+# letter of a word).
+[[sign_formats]]
+sign = "front"
+service = "bus"
+color = "amber"
+case = "small-caps"
+pages = ["{route}  {destination}", "{route}  VIA {via}"]
+page_seconds = 3.0
+note = "Photos confirm both layouts.  The terminal's route banner shows the two in turn (Trailblazer A64).  The page time is assumed."
+confidence = "inferred"
+source = "photo_6671"
+
+[[sign_formats]]
+sign = "side"
+service = "bus"
+color = "amber"
+case = "mixed"
+pages = ["{route} {destination}", "{route} via {via}"]
+page_seconds = 3.0
+confidence = "inferred"
+source = "photo_6020"
+
+[[sign_formats]]
+sign = "rear"
+service = "bus"
+color = "red-orange"
+case = "upper"
+pages = ["{route}"]
+confidence = "confirmed"
+source = "photo_rear"
+
+[[sign_formats]]
+sign = "dash"
+service = "bus"
+color = "amber"
+case = "upper"
+pages = ["{block}"]
+note = "Lower curb-side corner of the windshield.  The Trailblazer calls the number the train or block number."
+confidence = "inferred"
+source = "photo_6671"
+
+[[sign_formats]]
+sign = "interior"
+service = "bus"
+color = "amber"
+case = "mixed"
+pages = ["{street}+{cross_street}"]
+note = "One line on the front bulkhead"
+confidence = "confirmed"
+source = "photo_cabin"
+
+[[sign_formats]]
+sign = "front"
+service = "light-rail"
+color = "amber"
+case = "mixed"
+pages = ["{line} {destination}"]
+note = "GTFS headsigns name the line first, e.g., \"E-Line Union Station\""
+confidence = "assumed"
+source = "gtfs"
+
+[[sign_formats]]
+sign = "front"
+service = "commuter-rail"
+color = "amber"
+case = "mixed"
+pages = ["{line} Line {destination}"]
+confidence = "assumed"
+source = "game"
+
+# Exact readings seen in photos, by route.  Use these over the format above
+# when the trip matches.
+[[observed_signs]]
+route = "0"
+sign = "front"
+text = "0  UNION STATION"
+confidence = "confirmed"
+source = "photo_6020"
+
+[[observed_signs]]
+route = "0"
+sign = "side"
+text = "0 Union Station"
+confidence = "confirmed"
+source = "photo_6020"
+
+[[observed_signs]]
+route = "1"
+sign = "terminal"
+text = "1 Lkwd Commons  1 via W 1st Ave"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A64"
+
+[[observed_signs]]
+route = "6"
+sign = "front"
+text = "6  VIA E 6TH"
+confidence = "confirmed"
+source = "photo_6671"
+
+[[observed_signs]]
+route = "6"
+sign = "side"
+text = "6 via E 6th"
+confidence = "confirmed"
+source = "photo_6671"
+
+[[observed_signs]]
+route = "27"
+sign = "front"
+text = "27  S.W. PLAZA"
+confidence = "confirmed"
+source = "photo_3932"
+
+[[observed_signs]]
+route = "27"
+sign = "rear"
+text = "27"
+confidence = "confirmed"
+source = "photo_rear"
+
+[[observed_signs]]
+route = "AT"
+sign = "front"
+text = "AT DENVER AIRPORT"
+confidence = "confirmed"
+source = "photo_1518"
+
+[[observed_signs]]
+route = "FMR"
+sign = "side"
+text = "18th 19th"
+confidence = "confirmed"
+source = "photo_metroride"
+
+[[observed_signs]]
+route = "FREE"
+sign = "interior"
+text = "15th St+Welton St"
+confidence = "confirmed"
+source = "photo_mall"
+
+[[observed_signs]]
+route = "special"
+service = "light-rail"
+sign = "front"
+text = "Spec'l Service"
+note = "As quoted by a customer"
+confidence = "inferred"
+source = "meeting_3890"
+
+# The operator presses P/R, a number, and ENTER.  The message alternates with
+# the route, and 0 clears the message.
+[public_relations]
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A108"
+messages = [
+    { number = 1, text = "SORRY BUS FULL" },
+    { number = 2, text = "USE REAR DOOR" },
+    { number = 3, text = "MASKS REQUIRED", retired = true },
+    { number = 4, text = "Now Hiring" },
+    { number = 5, text = "Free Fares Today" },
+]
+
+# Codes the operator types after DEST A.  The guide prints one name per code;
+# where the name joins several places, the sign's page breaks are unknown.
+[sign_codes]
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A105-A107"
+codes = [
+    { code = "0EE8", text = "Boulder Garage RTD IS HIRING Bus Operators Diesel Mechanics" },
+    { code = "0132", text = "Commerce City Garage NOW HIRING Bus Operators Diesel Mechanics" },
+    { code = "0EEC", text = "East Metro Garage RTD IS HIRING Bus Operators Diesel Mechanics" },
+    { code = "0133", text = "First Transit Garage NOW HIRING Bus Operators Diesel Mechanics" },
+    { code = "00D2", text = "Garage NOW HIRING Bus Operators Diesel Mechanics" },
+    { code = "00D3", text = "Garage RTD IS HIRING Bus Operators Diesel Mechanics" },
+    { code = "00E4", text = "Instruction Bus NOW HIRING Bus Operators Diesel Mechanics" },
+    { code = "0EF0", text = "Instruction Bus RTD IS HIRING Bus Operators Diesel Mechanics" },
+    { code = "00D4", text = "Interline NOW HIRING Bus Operators Diesel Mechanics" },
+    { code = "0EE4", text = "Interline RTD IS HIRING Bus Operators Diesel Mechanics" },
+    { code = "0EF4", text = "Platte Garage RTD IS HIRING Bus Operators Diesel Mechanics" },
+    { code = "0134", text = "Transdev Garage NOW HIRING Bus Operators Diesel Mechanics" },
+    { code = "0C69", text = "ABX Boulder ABX Transit Center" },
+    { code = "0B7C", text = "ABX Boulder Express" },
+    { code = "0C67", text = "ABX Denver Airport" },
+    { code = "0ED4", text = "ABX Denver Airport ABX Express" },
+    { code = "0F39", text = "ABX Downtown Boulder" },
+    { code = "0F99", text = "104th & Revere PnR" },
+    { code = "0F98", text = "104th & Washington" },
+    { code = "0F9A", text = "106th & Melody Transfer Center" },
+    { code = "0CAE", text = "10th & Osage Station" },
+    { code = "00D6", text = "13th Ave Station" },
+    { code = "0F9B", text = "14th & Walnut" },
+    { code = "0F9C", text = "16th St & California Station" },
+    { code = "0F9D", text = "16th St & Stout Station" },
+    { code = "0CA4", text = "18th & California Station 18th & Stout Station" },
+    { code = "0F9E", text = "19th St & Stout" },
+    { code = "0F9F", text = "20th St & Welton Station" },
+    { code = "0FAE", text = "25th and Welton Station" },
+    { code = "0FAF", text = "27th St & Welton Station" },
+    { code = "0FC6", text = "27th Way & Broadway PnR" },
+    { code = "00D0", text = "2nd & Abilene Station" },
+    { code = "0FC7", text = "30th & Downing Station" },
+    { code = "0FC8", text = "38th & Blake Station" },
+    { code = "0FC9", text = "39th St & Table Mesa" },
+    { code = "0856", text = "40th & Airport Station" },
+    { code = "0281", text = "48th & Brighton National Western Center Station" },
+    { code = "0FCC", text = "41st & Fox Station" },
+    { code = "0FCE", text = "60th & Dahlia" },
+    { code = "0FCD", text = "60th & Sheridan-Arvada Station" },
+    { code = "0FCF", text = "61st & Pena Station" },
+    { code = "0CB0", text = "6th Ave Freeway" },
+    { code = "0FD0", text = "8th & Coffman PnR Longmont" },
+    { code = "00BA", text = "Airport Express" },
+    { code = "0959", text = "Alameda Havana PnR" },
+    { code = "0CB1", text = "Alameda Station" },
+    { code = "0FD1", text = "Anschutz Medical Campus CU Aurora" },
+    { code = "0303", text = "Applewood" },
+    { code = "0FD2", text = "Arapahoe Crossing" },
+    { code = "0A7F", text = "Arapahoe Station" },
+    { code = "0FD3", text = "Arvada Ridge Station" },
+    { code = "0FD4", text = "Aspen Park PnR" },
+    { code = "0CA7", text = "Auraria West Station" },
+    { code = "002E", text = "Aurora" },
+    { code = "0183", text = "Aurora Metro Center Station" },
+    { code = "0CA1", text = "Ball Arena" },
+    { code = "05A9", text = "Ball Arena Station Elitch Gardens Station" },
+    { code = "0FD5", text = "Bear Valley" },
+    { code = "0A8E", text = "Belleview Station" },
+    { code = "0FD6", text = "Bergen Park PnR" },
+    { code = "051A", text = "Boulder" },
+    { code = "0FD7", text = "Boulder Church of The Nazarene" },
+    { code = "051B", text = "Boulder via Broomfield" },
+    { code = "0990", text = "Boulder Garage" },
+    { code = "0FD8", text = "Boulder Junction Station" },
+    { code = "0FD9", text = "Broadway Marketplace" },
+    { code = "052D", text = "Broomfield" },
+    { code = "024C", text = "Bus Bridge" },
+    { code = "0FDA", text = "C470 & University Blvd PnR" },
+    { code = "0FDB", text = "Central Park Station" },
+    { code = "0A83", text = "Centrepoint Transfer Center" },
+    { code = "03B8", text = "Charter" },
+    { code = "0FDC", text = "Cherry Creek" },
+    { code = "0531", text = "Children's Museum" },
+    { code = "03BA", text = "Circulator" },
+    { code = "03BB", text = "Civic Center" },
+    { code = "0FDD", text = "Clear Creek-Federal Station" },
+    { code = "03BD", text = "Colfax" },
+    { code = "0FDE", text = "Colfax & Federal" },
+    { code = "0CAC", text = "Colfax at Auraria Station" },
+    { code = "00DC", text = "Colfax Station" },
+    { code = "0A89", text = "Colorado Station" },
+    { code = "098D", text = "Commerce City Garage" },
+    { code = "0283", text = "Commerce City/72nd Station" },
+    { code = "03BE", text = "Coors" },
+    { code = "0A86", text = "County Line Station" },
+    { code = "03BF", text = "Crosstown" },
+    { code = "0A8C", text = "Dayton Station" },
+    { code = "0FDF", text = "Decatur-Federal Station" },
+    { code = "0FE0", text = "Denver Airport" },
+    { code = "0FE1", text = "Denver Airport Station" },
+    { code = "0FE2", text = "Denver Bus Center" },
+    { code = "03C0", text = "Denver Tech Center" },
+    { code = "03C1", text = "Denver West" },
+    { code = "0FE3", text = "Denver West Marriott" },
+    { code = "0E11", text = "District Shops" },
+    { code = "03C2", text = "Downtown" },
+    { code = "0FE4", text = "Downtown Boulder Station" },
+    { code = "0547", text = "Downtown Boulder Station US36 & McCaslin Station" },
+    { code = "0579", text = "Downtown Boulder Station US36 & Table Mesa Station US36 & McCaslin US36 & Broomfield Station" },
+    { code = "058C", text = "Downtown Boulder Station US36 & Table Mesa Station US36 & McCaslin Station" },
+    { code = "0FE5", text = "Downtown Boulder Station US36 & Broomfield Station" },
+    { code = "0103", text = "Drop Off Only" },
+    { code = "0A87", text = "Dry Creek Station" },
+    { code = "0A8A", text = "DU Station" },
+    { code = "036B", text = "East High School" },
+    { code = "0284", text = "Eastlake/124th Station" },
+    { code = "098C", text = "East Metro Garage" },
+    { code = "0FE6", text = "El Rancho" },
+    { code = "0538", text = "Elitch Gardens" },
+    { code = "0023", text = "Empower Field at Mile High" },
+    { code = "0024", text = "Empower Field at Mile High Station" },
+    { code = "03C3", text = "Englewood" },
+    { code = "0FE7", text = "Englewood Station" },
+    { code = "0FE8", text = "Euclid & 18th CU Boulder" },
+    { code = "0CB4", text = "Evans Station" },
+    { code = "0E12", text = "Event Extra" },
+    { code = "0FE9", text = "Evergreen PnR" },
+    { code = "0FEA", text = "Federal & Evans" },
+    { code = "03C5", text = "Federal Center" },
+    { code = "0C38", text = "Federal Center Littleton Station" },
+    { code = "0FEB", text = "Federal Center Station" },
+    { code = "0E13", text = "Federal Center Station Mineral Station" },
+    { code = "0392", text = "Federal Shuttle" },
+    { code = "098E", text = "First Transit Garage" },
+    { code = "00D8", text = "Fitzsimons Station" },
+    { code = "00DA", text = "Florida Station" },
+    { code = "00E1", text = "Free MallRide Civic Center" },
+    { code = "00E2", text = "Free MallRide Union Station" },
+    { code = "0FEC", text = "Front Range CC" },
+    { code = "03C6", text = "Garage" },
+    { code = "0FED", text = "Garrison Station" },
+    { code = "0FEE", text = "Genesee Park PnR" },
+    { code = "03C7", text = "Golden" },
+    { code = "03C8", text = "Green Mountain" },
+    { code = "03C9", text = "Greenwood Plaza" },
+    { code = "0FEF", text = "Highlands Ranch Town Center PnR" },
+    { code = "0FF0", text = "Hwy 119 & Niwot PnR" },
+    { code = "0CB2", text = "I-25 & Broadway Station" },
+    { code = "0E15", text = "I-25 & Broadway Station Arapahoe Station Nine Mile Station" },
+    { code = "03CB", text = "IBM" },
+    { code = "00DE", text = "Iliff Station" },
+    { code = "074A", text = "Info Ride Welcome Aboard" },
+    { code = "03CC", text = "Instruction Bus" },
+    { code = "0991", text = "Interline" },
+    { code = "03CD", text = "Inverness" },
+    { code = "0FF1", text = "Jeffco Govt-Golden Station" },
+    { code = "0FF2", text = "Ken Caryl & C-470 PnR" },
+    { code = "0FF3", text = "Knox Station" },
+    { code = "0FF4", text = "Lafayette PnR" },
+    { code = "03CE", text = "Lake Arbor" },
+    { code = "0FF5", text = "Lakewood Commons" },
+    { code = "0FF6", text = "Lakewood-Wadsworth Station" },
+    { code = "0FF7", text = "Lamar Station" },
+    { code = "0C3D", text = "Light Rail Shuttle" },
+    { code = "0FF8", text = "Lincoln & Jordan PnR" },
+    { code = "0A8F", text = "Lincoln Station" },
+    { code = "03CF", text = "Littleton" },
+    { code = "0CB8", text = "Littleton Downtown Station" },
+    { code = "03D0", text = "Local" },
+    { code = "051C", text = "Longmont" },
+    { code = "0A8B", text = "Louisiana Station" },
+    { code = "0FF9", text = "Lutheran Church PnR" },
+    { code = "0FFA", text = "Lyons PnR" },
+    { code = "0D66", text = "Maintenance Bus" },
+    { code = "0508", text = "Mall Shuttle" },
+    { code = "0802", text = "Mineral Station" },
+    { code = "0FFB", text = "Morrison PnR" },
+    { code = "0FFC", text = "Nederland PnR" },
+    { code = "0A80", text = "Nine Mile Station" },
+    { code = "0A81", text = "Nine Mile Station Arapahoe Station" },
+    { code = "0D8C", text = "Nine Mile Station Araphoe Station I-25 & Broadway Station" },
+    { code = "0355", text = "Niwot Longmont" },
+    { code = "0E1B", text = "North Local North Broadway Iris" },
+    { code = "0285", text = "Northglenn/112th Station" },
+    { code = "0286", text = "North Thornton/Hwy 7 Station" },
+    { code = "0728", text = "Not In Service" },
+    { code = "0005", text = "Oak Station" },
+    { code = "059E", text = "Olde Town Arvada PnR" },
+    { code = "0007", text = "Olde Town Arvada Station" },
+    { code = "000B", text = "Olympic Park PnR" },
+    { code = "0A88", text = "Orchard Station" },
+    { code = "0287", text = "Original Thornton/88th Station" },
+    { code = "0CB5", text = "Oxford Station City of Sheridan" },
+    { code = "000D", text = "Paradise Hills PnR" },
+    { code = "07C6", text = "Parker PnR" },
+    { code = "03D7", text = "Park-n-Ride" },
+    { code = "0014", text = "Pecos Junction Station" },
+    { code = "0017", text = "Pena Blvd & 61st Avenue Station" },
+    { code = "0019", text = "Peoria Station" },
+    { code = "05A8", text = "Pepsi Center" },
+    { code = "0CA0", text = "Pepsi Center Station Elitch Gardens" },
+    { code = "001A", text = "Perry Station" },
+    { code = "001B", text = "Pine Junction PnR" },
+    { code = "001C", text = "Pinery PnR" },
+    { code = "0596", text = "Pinery PnR Parker PnR" },
+    { code = "098B", text = "Platte Garage" },
+    { code = "00CC", text = "Public Hearing" },
+    { code = "00CE", text = "Public Meeting" },
+    { code = "001D", text = "Race & Davies" },
+    { code = "03D8", text = "Race Track" },
+    { code = "001F", text = "Red Rocks College Station" },
+    { code = "03FC", text = "Road Test" },
+    { code = "0C3C", text = "Rockies Baseball" },
+    { code = "08AD", text = "RTD Bus Roadeo" },
+    { code = "0345", text = "RunRide" },
+    { code = "0559", text = "Senior Ride" },
+    { code = "0020", text = "SH 72 & SH 93 PnR" },
+    { code = "055A", text = "Shopper Special" },
+    { code = "03D9", text = "Shuttle" },
+    { code = "0021", text = "Smoky Hill & Picadilly PnR" },
+    { code = "03DB", text = "Sorry Bus Full" },
+    { code = "051D", text = "South High" },
+    { code = "0E18", text = "South Local Table Mesa Baseline" },
+    { code = "03DC", text = "Southglenn" },
+    { code = "0A85", text = "Southmoor Station" },
+    { code = "03DE", text = "Southwest Plaza" },
+    { code = "03DF", text = "Special" },
+    { code = "0E84", text = "Special B" },
+    { code = "0E85", text = "Special E" },
+    { code = "0E86", text = "Special P" },
+    { code = "03E0", text = "Stadium" },
+    { code = "03E1", text = "Stadium Shuttle" },
+    { code = "0025", text = "Stapleton" },
+    { code = "052E", text = "Table Mesa" },
+    { code = "0994", text = "Table Mesa Baseline" },
+    { code = "0027", text = "Tantra Dr & Table Mesa PnR" },
+    { code = "0CA9", text = "Theater District Convention Center Station" },
+    { code = "0028", text = "Thornton PnR" },
+    { code = "0288", text = "Thornton Crossroads/104th Station" },
+    { code = "00A1", text = "Transdev Garage" },
+    { code = "0029", text = "Ulster & Tufts" },
+    { code = "0CA3", text = "Union Station" },
+    { code = "0E68", text = "Union Station I-25 & Broadway" },
+    { code = "0E66", text = "Union Station Shuttle" },
+    { code = "0CBE", text = "University Station" },
+    { code = "002B", text = "US285 & Mountain View PnR" },
+    { code = "002D", text = "US285 & Twin Forks PnR" },
+    { code = "0030", text = "US287 & 21st Ave PnR Longmont" },
+    { code = "0031", text = "US287 & Niwot PnR" },
+    { code = "0033", text = "US36 & Broomfield Station" },
+    { code = "0996", text = "US36 & Broomfield Station US36 & Sheridan Station" },
+    { code = "0E52", text = "US36 & Broomfield Station US36 & Sheridan Station Union Station" },
+    { code = "0035", text = "US36 & Church Ranch Station" },
+    { code = "081A", text = "US36 & Flatiron Station" },
+    { code = "0F33", text = "US36 & McCaslin Station" },
+    { code = "0039", text = "US36 & Sheridan Station" },
+    { code = "003F", text = "US36 & Table Mesa" },
+    { code = "003B", text = "US36 & Table Mesa Station" },
+    { code = "003D", text = "US36 & Table Mesa Station Baseline Rd" },
+    { code = "0042", text = "US85 & 72nd St PnR" },
+    { code = "09B0", text = "US85 & Bridge St PnR" },
+    { code = "0957", text = "Wadsworth Hampden PnR" },
+    { code = "03E3", text = "Wagon Road PnR" },
+    { code = "0390", text = "Wagon Road PnR Thornton PnR" },
+    { code = "0746", text = "Ward Road PnR" },
+    { code = "0126", text = "Westminster Station" },
+    { code = "00BC", text = "Wheat Ridge Ward Station" },
+    { code = "0A8D", text = "Yale Station" },
+    { code = "0289", text = "York / 144th" },
+]

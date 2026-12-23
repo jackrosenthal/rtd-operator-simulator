@@ -1,0 +1,663 @@
+# RTD fares on December 22, 2026.  docs/research/onboard-systems.md gives the
+# device screens and flows.
+#
+#   prices      whole cents
+#   airport     true when the product covers trips to and from Denver Airport
+#   confidence  confirmed, inferred, or assumed (docs/ARCHITECTURE.md)
+#   source      a key of [sources]; `cite` locates the passage
+
+[sources]
+fares = { title = "RTD fares", url = "https://www.rtd-denver.com/fares-passes/fares" }
+discounts = { title = "RTD discounted fares", url = "https://www.rtd-denver.com/fares-passes/fares/discounted-fares" }
+monthly = { title = "RTD monthly pass", url = "https://www.rtd-denver.com/fares-passes/passes-and-ticket-books/monthly-pass" }
+ticket_books = { title = "RTD ticket books", url = "https://www.rtd-denver.com/fares-passes/passes-and-ticket-books/ticket-books" }
+tap_discover = { title = "RTD adds Discover to Tap-n-Ride (October 2026)", url = "https://www.rtd-denver.com/community/news/2026/rtd-adds-discover-card-to-tap-n-ride-for-convenient-fare-payment" }
+myride = { title = "RTD MyRide", url = "https://www.rtd-denver.com/fares-passes/myride" }
+brochure = { title = "RTD How to Ride brochure (2025)", url = "https://cdn.rtd-denver.com/image/upload/v1758730715/How_to_Ride_Brochure_ozne1z.pdf" }
+flexride = { title = "RTD FlexRide", url = "https://www.rtd-denver.com/services/flexride" }
+trailblazer = { title = "RTD Trailblazer Operators Guide (April 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf" }
+abt = { title = "RTD account-based ticketing presentation (October 2022)", url = "https://cdn.rtd-denver.com/image/upload/v1697648961/Account_Based_Ticketing_MyRide_Presentation_Oct_2022_snxc3p.pdf" }
+masabi = { title = "Masabi multi-format validator launch", url = "https://www.metro-magazine.com/news/masabi-launches-multi-format-transit-ticket-validator" }
+vote_2027 = { title = "Denver Gazette: RTD directors vote against a fare increase for 2027", url = "https://www.denvergazette.com/?p=568567" }
+freeride = { title = "9News: 16th Street FreeRide", url = "https://www.9news.com/article/life/style/colorado-guide/rtd-free-bus-ride-16th-street-mall-renamed/73-eb6e951f-cbdd-41e4-8b49-69870a6c6c29" }
+nye = { title = "Denver offers free RTD rides on New Year's Eve", url = "https://www.yahoo.com/news/us/articles/denver-offers-free-rtd-rides-133117846.html" }
+game = { title = "Game design choice", url = "" }
+
+[schedule]
+effective = 2024-01-01
+next_change = "The board voted against a fare increase for 2027"
+confidence = "confirmed"
+source = "vote_2027"
+
+# `expires` is the rule for the end of validity:
+#   duration     `hours` after purchase or first tap
+#   service_day  2:59 a.m. the next day
+#   month        2:59 a.m. on the first of the next month
+#   uses         `uses` separate 3-hour passes
+
+[[products]]
+id = "standard-3-hour"
+name = "3-Hour Pass"
+rider = "standard"
+price_cents = 275
+airport = false
+expires = "duration"
+hours = 3
+sold_on_bus = true
+printer_button = "3 3-hr"
+ticket_mark = "3 HOUR"
+ticket_text = "3-HOUR PASS NO AIRPORT"
+confidence = "confirmed"
+source = "fares"
+cite = "price; ticket layout in trailblazer A70-A74"
+
+[[products]]
+id = "standard-day"
+name = "Day Pass"
+rider = "standard"
+price_cents = 550
+airport = false
+expires = "service_day"
+sold_on_bus = true
+printer_button = "D Day"
+ticket_mark = "D DAY"
+ticket_text = "DAY PASS NO AIRPORT"
+confidence = "confirmed"
+source = "fares"
+cite = "price; ticket layout in trailblazer A70-A74"
+
+[[products]]
+id = "airport-day"
+name = "Airport Day Pass"
+rider = "standard"
+price_cents = 1000
+airport = true
+expires = "service_day"
+sold_on_bus = true
+printer_button = "A Day"
+ticket_mark = "A AIRPORT"
+ticket_text = "AIRPORT DAY PASS"
+confidence = "confirmed"
+source = "fares"
+cite = "price; ticket layout in trailblazer A70-A74"
+
+[[products]]
+id = "standard-monthly"
+name = "Monthly Pass"
+rider = "standard"
+price_cents = 8800
+airport = true
+expires = "month"
+sold_on_bus = false
+confidence = "confirmed"
+source = "monthly"
+
+[[products]]
+id = "standard-10-ride"
+name = "3-Hour 10-Ride Ticket Book"
+rider = "standard"
+price_cents = 2750
+airport = false
+expires = "uses"
+uses = 10
+sold_on_bus = false
+confidence = "confirmed"
+source = "ticket_books"
+
+[[products]]
+id = "discount-3-hour"
+name = "Discount 3-Hour Pass"
+rider = "discount"
+price_cents = 135
+airport = true
+expires = "duration"
+hours = 3
+sold_on_bus = true
+printer_button = "D3 3-hr"
+ticket_mark = "D3 HOUR"
+ticket_text = "DISCOUNT 3-HOUR PASS INCL. AIRPORT"
+confidence = "confirmed"
+source = "discounts"
+cite = "price; ticket layout in trailblazer A70-A74"
+
+[[products]]
+id = "discount-day"
+name = "Discount Day Pass"
+rider = "discount"
+price_cents = 270
+airport = true
+expires = "service_day"
+sold_on_bus = true
+printer_button = "DD Day"
+ticket_mark = "DD DAY"
+ticket_text = "DISCOUNT DAY PASS INCL. AIRPORT"
+confidence = "confirmed"
+source = "discounts"
+cite = "price; ticket layout in trailblazer A70-A74"
+
+[[products]]
+id = "discount-monthly"
+name = "Discount Monthly Pass"
+rider = "discount"
+price_cents = 2700
+airport = true
+expires = "month"
+sold_on_bus = false
+confidence = "confirmed"
+source = "monthly"
+
+[[products]]
+id = "discount-10-ride"
+name = "Discount 3-Hour 10-Ride Ticket Book"
+rider = "discount"
+price_cents = 1350
+airport = true
+expires = "uses"
+uses = 10
+sold_on_bus = false
+confidence = "confirmed"
+source = "ticket_books"
+
+[[products]]
+id = "free-ride-coupon"
+name = "Free Ride Coupon"
+rider = "any"
+price_cents = 0
+airport = true
+expires = "duration"
+hours = 3
+sold_on_bus = false
+printer_button = "Free Ride Coupon"
+note = "The operator puts the coupon in the farebox and prints an airport pass valid for 3 hours"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A72-A73"
+
+[[upgrades]]
+from = "standard-3-hour"
+to = "airport-day"
+price_cents = 725
+printer_button = "3 -> A"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A73, A85"
+
+[[upgrades]]
+from = "standard-day"
+to = "airport-day"
+price_cents = 450
+printer_button = "D -> A"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A73, A85"
+
+[[separate_services]]
+id = "access-a-ride"
+name = "Access-a-Ride"
+price_cents = 450
+live_price_cents = 225
+airport_price_cents = 1900
+airport_live_price_cents = 950
+confidence = "confirmed"
+source = "fares"
+
+[[separate_services]]
+id = "flexride"
+name = "FlexRide"
+price_cents = 275
+discount_price_cents = 135
+note = "Tap-n-Ride and MyRide cards are not accepted"
+confidence = "confirmed"
+source = "flexride"
+
+# `proof` is what the operator may ask to see.
+[[eligibility]]
+rider = "standard"
+who = "Age 20 to 64 without a discount"
+confidence = "confirmed"
+source = "fares"
+
+[[eligibility]]
+rider = "discount"
+who = "Age 65 and over"
+proof = "Photo ID with a birth date, Medicare card, or RTD Special Discount Card"
+confidence = "confirmed"
+source = "discounts"
+
+[[eligibility]]
+rider = "discount"
+who = "People with disabilities"
+proof = "RTD Special Discount Card or Medicare card.  Never question a disability; allow the discount."
+confidence = "confirmed"
+source = "discounts"
+
+[[eligibility]]
+rider = "discount"
+who = "Medicare recipients"
+proof = "Medicare card"
+confidence = "confirmed"
+source = "discounts"
+
+[[eligibility]]
+rider = "discount"
+who = "LiVE members: age 20 and over, household income up to 250% of the federal poverty level"
+proof = "LiVE card"
+confidence = "confirmed"
+source = "discounts"
+
+[[eligibility]]
+rider = "free"
+who = "Youth age 19 and under"
+proof = "Student or government ID, or a youth card"
+confidence = "confirmed"
+source = "discounts"
+
+[[eligibility]]
+rider = "free"
+who = "Active-duty military"
+proof = "Military ID"
+confidence = "confirmed"
+source = "discounts"
+
+[[eligibility]]
+rider = "free"
+who = "Police officers and firefighters"
+proof = "Uniform, or a government photo ID and badge"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A90"
+
+[[eligibility]]
+rider = "free"
+who = "Access-a-Ride customers, on fixed routes and FlexRide"
+proof = "Access-a-Ride ID"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A78, A89"
+
+[[eligibility]]
+rider = "free"
+who = "An aide, attendant, or trainer with a customer who has a disability"
+proof = "Never ask for proof"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A78, A89"
+
+[[eligibility]]
+rider = "free"
+who = "EcoPass, Neighborhood EcoPass, and CollegePass holders, including airport trips"
+proof = "Tap or scan; no photo ID needed with a MyRide card or mobile barcode"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A85, A100"
+
+[[free_service]]
+id = "16th-street-freeride"
+name = "16th Street FreeRide"
+gtfs_route_id = "FREE"
+confidence = "confirmed"
+source = "freeride"
+
+[[free_service]]
+id = "free-metroride"
+name = "Free MetroRide"
+gtfs_route_id = "FMR"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A59"
+
+[[free_service]]
+id = "new-years-eve-2026"
+name = "New Year's Eve"
+from = 2026-12-31T19:00:00
+until = 2027-01-01T07:00:00
+confidence = "confirmed"
+source = "nye"
+
+[transfers]
+rule = "A 3-hour pass covers any number of boardings, in any direction, until the pass expires"
+grace = "A pass may be honored past the printed time when the next bus came late, or after a delay, detour, or bad weather"
+paper_transfer = false
+day_pass_from_3_hour = false
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A81-A83"
+
+[airport_zone]
+rule = "Standard riders need an Airport Day Pass when the trip begins or ends at Denver Airport"
+gtfs_route_ids = ["A", "AB1", "AB2", "AB3", "AL", "AT", "ATA", "104L", "145X", "169L"]
+note = "Trailblazer A85 names the A Line, AB, and AT.  The other ids come from headsigns in GTFS."
+confidence = "inferred"
+source = "trailblazer"
+cite = "A85"
+
+# Capping: the reader stops charging a card, device, or MyRide account when the
+# total for the period reaches the price of the pass.
+[[capping]]
+period = "service_day"
+rider = "standard"
+airport = false
+cap_cents = 550
+confidence = "confirmed"
+source = "fares"
+
+[[capping]]
+period = "service_day"
+rider = "standard"
+airport = true
+cap_cents = 1000
+confidence = "confirmed"
+source = "fares"
+
+[[capping]]
+period = "month"
+rider = "standard"
+airport = true
+cap_cents = 8800
+confidence = "confirmed"
+source = "fares"
+
+[[capping]]
+period = "service_day"
+rider = "discount"
+airport = true
+cap_cents = 270
+confidence = "confirmed"
+source = "fares"
+
+[[capping]]
+period = "month"
+rider = "discount"
+airport = true
+cap_cents = 2700
+confidence = "confirmed"
+source = "fares"
+
+# `service` lists where RTD accepts the medium.
+[[media]]
+id = "cash"
+name = "Cash"
+service = ["bus", "flexride", "access-a-ride", "ticket-machine"]
+note = "Exact change on vehicles"
+confidence = "confirmed"
+source = "brochure"
+
+[[media]]
+id = "tap-n-ride"
+name = "Tap-n-Ride"
+accepts = ["Visa", "Mastercard", "Discover", "Apple Pay", "Google Pay", "Samsung Pay"]
+service = ["bus", "rail"]
+since = 2025-11-25
+note = "One card or device per customer.  Standard fare unless the card is linked to a discount account.  RTD added Discover on October 12, 2026."
+confidence = "confirmed"
+source = "tap_discover"
+
+[[media]]
+id = "myride-card"
+name = "MyRide card"
+service = ["bus", "rail"]
+confidence = "confirmed"
+source = "myride"
+
+[[media]]
+id = "myride-barcode"
+name = "MyRide barcode"
+service = ["bus", "rail"]
+note = "The card and the barcode cap separately"
+confidence = "confirmed"
+source = "myride"
+
+[[media]]
+id = "mobile-ticket"
+name = "Mobile ticket"
+service = ["bus", "rail"]
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A102"
+
+[[media]]
+id = "paper-pass"
+name = "Printed pass or ticket book"
+service = ["bus", "rail"]
+note = "The customer shows the pass to the operator"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A70-A77"
+
+[enforcement]
+script = "I am not authorized to grant a free ride, the fare is [fare].  For safety reasons, please have a seat or exit the bus."
+record_message = 100
+rule = "State the fare once, and never force payment"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A95"
+
+# What the validator shows after a tap.  RTD wrote the list for the smart card
+# readers that preceded the Masabi validators, and kept the list in the 2025
+# guide.  `ribbon` is the color on the operator terminal:
+#   green   valid
+#   yellow  valid, but the operator may need to act
+#   red     not valid
+# RTD defines the three colors (A100) without assigning messages to them, so
+# ribbon_confidence covers the assignment.  Text in braces is filled in.
+
+[[validator_messages]]
+id = "fare"
+text = "FARE ${amount}"
+meaning = "Fare deducted"
+ribbon = "green"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "stored-value"
+text = "STORED VALUE ${balance}"
+meaning = "Remaining balance"
+ribbon = "green"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "discount-stored-value"
+text = "SV DISC SHOW ID ${balance}"
+meaning = "Discount card and remaining balance"
+operator_action = "Ask for proof of eligibility"
+ribbon = "yellow"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "show-id"
+text = "SHOW ID"
+meaning = "Proof of eligibility is required"
+operator_action = "Ask for proof of eligibility"
+ribbon = "yellow"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "transfer"
+text = "TRANSFER {service} {expires} ${balance}"
+meaning = "Transfer within the 3 hours; shows the expiration time and balance"
+ribbon = "green"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "low"
+text = "LOW"
+meaning = "Balance of $2 or less after the tap"
+ribbon = "green"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "local"
+text = "LOCAL"
+short = "LOC"
+meaning = "Local service level"
+ribbon = "green"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "regional"
+text = "REGIONAL"
+short = "REG"
+meaning = "Regional service level, which RTD merged with Local in January 2024"
+ribbon = "green"
+ribbon_confidence = "inferred"
+confidence = "inferred"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "airport"
+text = "AIRPORT"
+short = "AIR"
+meaning = "Airport service level"
+ribbon = "green"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "read-error"
+text = "READ ERROR PLEASE TRY AGAIN"
+meaning = "The card moved away too quickly"
+operator_action = "Ask the customer to tap and hold"
+ribbon = "red"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "already-tapped"
+text = "CARD ALREADY TAPPED"
+meaning = "One person may board per card, per ride"
+operator_action = "Ask for another form of payment"
+ribbon = "red"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "insufficient"
+text = "INSUFFICIENT VALUE ${balance}"
+meaning = "The balance does not cover the fare"
+operator_action = "Ask for another form of payment"
+ribbon = "red"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "suspended"
+text = "CARD SUSPENDED"
+meaning = "RTD suspended the card"
+operator_action = "Ask for another form of payment, and do not keep the card"
+ribbon = "red"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "deactivated"
+text = "CARD DEACTIVATED"
+meaning = "RTD permanently deactivated the card"
+operator_action = "Ask for another form of payment"
+ribbon = "red"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "expired"
+text = "CARD EXPIRED"
+meaning = "The card expired"
+operator_action = "Ask for another form of payment"
+ribbon = "red"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "dormant"
+text = "CARD DORMANT"
+meaning = "Unused for five years"
+operator_action = "Ask for another form of payment"
+ribbon = "red"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+[[validator_messages]]
+id = "no-contract"
+text = "NO CONTRACT ON CARD"
+meaning = "No pass or stored value on the card"
+operator_action = "Ask for another form of payment"
+ribbon = "red"
+ribbon_confidence = "inferred"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A101"
+
+# What the Masabi validator's screen looks like.
+[[validator_screens]]
+id = "idle"
+text = "Scan your ticket below"
+background = "#101418"
+icon = "down-arrow"
+note = "Text read from a small photo of an RTD unit; the background color is assumed"
+confidence = "inferred"
+source = "abt"
+
+[[validator_screens]]
+id = "valid"
+text = "Valid"
+background = "#2E9E44"
+icon = "check"
+sound = "Short beep"
+note = "Masabi's product photo.  RTD promises an audio and visual response to each tap, but not which."
+confidence = "inferred"
+source = "masabi"
+
+[[validator_screens]]
+id = "invalid"
+text = "Not valid"
+background = "#C62828"
+icon = "cross"
+sound = "Two low beeps"
+confidence = "assumed"
+source = "game"
+
+[[validator_screens]]
+id = "attention"
+text = "Show ID"
+background = "#F2B01E"
+icon = "person"
+sound = "Short beep"
+confidence = "assumed"
+source = "game"
