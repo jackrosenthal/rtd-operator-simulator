@@ -2,7 +2,8 @@
 # RIGHT-HAND DRIVE.  The operator sits on the curb side behind a separate operator's door, which is not listed below.
 # All three passenger doors are on the right: https://www.apta.com/wp-content/uploads/Resources/mc/sustainability/presentations/Presentations/Langdon,%20Cooper%20R.pdf (confirmed)
 # Axle and door positions: measured from a side photo of 1679 (inferred, +-0.15 m)
-# Height, floor height, torque, standees, gross mass: assumed
+# Capacity of 111 riders: RTD board packet 2340, August 11, 2015, page 76 (confirmed), less 18 seats
+# Height, floor height, torque, gross mass: assumed
 id = "byd-k10mr-1650"
 name = "BYD K10MR (16th Street FreeRide)"
 manufacturer = "BYD"
@@ -17,7 +18,7 @@ floor_height = 0.36
 curb_mass = 13608.0
 gross_mass = 21500.0
 seats = 18
-standees = 80
+standees = 93
 wheelchair_positions = 2
 
 [[axles]]

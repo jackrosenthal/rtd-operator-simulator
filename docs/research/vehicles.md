@@ -1,0 +1,849 @@
+# Vehicles
+
+Every vehicle type RTD runs, described so that a modeler can build the
+exterior, interior, and cab without photos.  Researched in December 2026.
+[assets/vehicles](../../assets/vehicles) holds the dimensions and performance
+data, and [liveries.toml](../../assets/service/liveries.toml) holds the paint
+schemes.  [onboard-systems.md](onboard-systems.md) covers the vehicle computer,
+farebox, validator, signs, and announcements, and
+[fleet_garages.toml](../../assets/service/fleet_garages.toml) assigns buses to
+garages.
+
+Each fact carries a label:
+
+- **C**, confirmed: RTD, the manufacturer, or a fleet roster states the fact,
+  or a photo shows the fact.
+- **I**, inferred: derived from sources, e.g., scaled from a photo, or taken
+  from the same model at another agency.
+- **A**, assumed: a plausible placeholder.  Do not present these as real.
+
+Rosters and most photo observations come from [Greater Denver Transit][gdt], a
+rider group.  [CPTDB][cptdb] refuses automated readers, so facts cited to CPTDB
+come from search summaries of the page.
+
+RTD board documents are cited by meeting number, date, and packet page, from the
+local scrape in `~/.local/share/rtd-sim/sources/board-meetings`.
+
+## Fleet
+
+| Id | Fleet numbers | Built | In service | Work |
+|---|---|---|---|---|
+| `gillig-lf40-6000` | 6001-6299 | 2014-15 | 297 or 298 | Local, limited |
+| `gillig-lf40-6300` | 6301-6348, 6349-6415 | 2017, 2018 | 115 | Local, limited |
+| `gillig-lf40-6500` | 6501-6697 | 2020, 2021, 2023 | 197 | Local, limited |
+| `gillig-lf29-3000` | 3001-3025 | 2022 | 25 | 46, 228A, 323-327, 402L, 483 |
+| `newflyer-xd60-9300` | 9301-9406 | 2014-16 | 106 | 0, 0L, 15L, 83L, 120X |
+| `newflyer-xd60-1800` | 1801-1812 | 2014 | Stored | Free MetroRide (suspended) |
+| `mci-d4500cl-1500` | 1501-1554 | 2013 | 54 | AB, AT, CV, EV, LD1, NB, P, RX, 104L, 116X |
+| `mci-d4500ct-3600` | 3601-3659, 3661-3674, 3701-3742 | 2016, 2019 | 115 | Flatiron Flyer, and as above |
+| `byd-k10mr-1650` | 1651-1686 | 2016 | 36 | 16th Street FreeRide |
+| `ford-e450-cutaway` | e.g., 422V, 519M | Various | 353 | FlexRide, Access-a-Ride |
+| `siemens-sd100` | 101-149 | 1993-2002 | 38 to 49 | D, E, H, L, R, W |
+| `siemens-sd160` | 201-352 | 2008-19 | 152 | D, E, H, L, R, W |
+| `rotem-silverliner-v` | 4001-4066 | 2014-16 | 66 | A, B, G, N |
+
+Numbers, years, and routes: **C** [rosters][gdt], and the [CPTDB route
+table][cptdb-routes] for the January 2026 runboard.  RTD counts 671 transit,
+116 articulated, and 168 intercity buses, 353 cutaways, 201 light rail
+vehicles, and 66 commuter rail cars.  **C** [2026 asset plan][tam]
+
+- RTD planned to retire the eleven 1993 light rail cars, 101-111, by the end of
+  2025 ([asset plan][tam]), and in October 2025 "in the coming year" (meeting
+  3886, October 28, 2025).  **C**  Whether the cars left service was not found.
+- 6046 is retired, and 6012 was damaged in a crash.  **C** [roster][gdt]
+- No bus delivered in 2025 or 2026 was found.  RTD ordered 47 New Flyer
+  60-foot diesels for East Colfax BRT, due in early 2028, to replace 47 of the
+  9300s one for one.  Each has a third door, a bridge plate at the middle door,
+  and bicycle racks inside.  **C** [RTD][nf-order], meeting 3945 (May 27, 2026,
+  pages 99-100)
+- Contractors run 374 buses.  A letter after the number, e.g., 6569F, marks a
+  contractor bus.  The letters seen are C, D, E, F, L, and X.  **C** [roster][gdt]
+  C, D, E, and L probably mean Commerce City, Denver, Englewood, and
+  Longmont.  **I**
+- RTD itself operates every intercity coach.  Transdev, MTM Transit, and Via
+  Mobility operate the cutaways.  **C** [asset plan][tam]
+
+## Conventions
+
+Vehicle positions count meters behind the front bumper (`s`).  Cab positions
+are `(x, y, z)` in meters from the **seat point**, the top center of the
+operator's seat cushion: x forward, y left, z up.
+
+Published cab drawings show arrangement but no dimensions, so **every cab
+coordinate here is A**, good to about 0.1 m, unless a note says otherwise.  The
+arrangement carries the label given with each cab.
+
+| | Seat point, `s` | Left of center line | Seat point above ground | Eye above seat point |
+|---|---|---|---|---|
+| Gillig, New Flyer | 1.70 | 0.62 | 1.05 | 0.75 |
+| MCI | 1.35 | 0.65 | 1.35 | 0.75 |
+| BYD | 1.10 | -0.62 (right side) | 1.10 | 0.75 |
+| Cutaway | 2.00 | 0.50 | 1.15 | 0.70 |
+| SD-100, SD-160 | 1.60 (**I**, [drawing][sd160]) | 0.55 (**I**) | 1.45 | 0.75 |
+| Silverliner V | 1.50 | -0.95 (right side, **I**) | 1.80 | 0.75 |
+
+## Shared bus equipment
+
+RTD fits the same operator equipment across the fleet.  **C** [Trailblazer][tb]
+
+| Item | Description | Position (**A**) |
+|---|---|---|
+| Operator barrier | Clear plexiglass door with a latch, on the aisle side | (0.0, -0.45), from z -0.1 to 1.1 |
+| Vehicle computer | INIT COPILOTpc2 with a TOUCHmon touch screen | (0.55, -0.42, 0.40) |
+| Handset | In a cradle, with a transmit button | (0.45, -0.50, 0.20) |
+| Farebox | Keypad and ticket printer facing the operator | (0.75, -0.75, 0.10) |
+| Card validator | Reader facing the door | (0.80, -1.10, 0.35) |
+| Interior mirror | Wide, above the windshield | (0.85, -0.35, 1.05) |
+| Exit door mirrors | Right front corner, and above the rear door | (1.00, -1.60, 1.00) |
+| Outside mirrors | Flat glass plus a round convex spot mirror, each side | (1.10, 0.95, 0.35) and (1.20, -2.20, 0.45) |
+| Yield light switch | Left foot | (0.45, 0.30, -0.42) |
+| Sign keypad | Overhead console, with a P/R button | (0.60, 0.25, 1.00) |
+
+**Retarder.**  Most buses slow with a transmission retarder when the operator
+lifts off the throttle or touches the brake.  The 1500s use an engine brake,
+and some buses use an exhaust brake.  Wheel slip disables the retarder.  **C**
+[Trailblazer][tb]
+
+**Yield light.**  A sign on the left rear flashes until the bus passes about
+12 mph.  **C** [Trailblazer][tb]
+
+**Automatic chains.**  Fitted to the 3600s and 3700s.  **C** [Trailblazer][tb]
+
+**Loads.**  RTD plans events with 38 seats and a maximum of 55 riders on a
+40-foot bus, and 74 seats and 116 riders on an articulated bus.  **C** (meeting
+3844, October 7, 2025, page 60)  Seats differ from the rosters' 37 and 57.
+
+**Interiors.**  Shell seats with gray frames and black fabric scattered with
+orange, yellow, and red triangles and blue, green, and purple flecks.  Stainless
+poles, a yellow pull cord along the windows, gray speckled floor with ribbed
+aisles in the older buses, blue floor in the wheelchair areas, and yellow step
+edges lettered "WATCH YOUR STEP / PISE CON CUIDADO".  Red securement belts hang
+from gray barriers, below red signs reading "EXTRA SPACE AREA / Espacio
+adicional".  **C** [photos][gdt]
+
+### Destination signs
+
+[onboard-systems.md](onboard-systems.md#signs) covers sign makers, matrix
+sizes, codes, and the keypad.
+
+| Sign | Place | Style |
+|---|---|---|
+| Front | Above the windshield, full width | One line, large route, then the name in capitals with a taller first letter |
+| Side | Top of the first curb-side window behind the front door | Two short lines or one, mixed case, e.g., "120X Wagon Rd PnR" |
+| Block number | Lower curb-side corner of the windshield | Two or three digits, e.g., "73" |
+
+All three show amber LEDs on black.  **C** [photos][gdt]
+
+Front signs seen: `15 EAST COLFAX`, `15L DECATUR STATION`, `43 VIA MLK BLVD`,
+`104L AIRPORT`, `120X THORNTON PNR`, `NOW HIRING`, and `UNION STATION`.  **C**
+[photos][gdt]
+
+## Gillig Low Floor: 6000, 6300, 6500, and 3000 series
+
+### Body
+
+| | 40-foot | 29-foot |
+|---|---|---|
+| Length x width x height | 12.4 x 2.59 x 2.95 | 9.45 x 2.59 x 2.92 |
+| Wheelbase | 7.09 (279 in) **C** [spec][mpta] | 4.14 (163 in) **C** [Wikipedia][gillig-wiki] |
+| Front overhang, with bike rack | 2.90 **C** [spec][mpta] | Same **I** |
+| Rear overhang | 3.07 **C** [spec][mpta] | 3.07 **I** |
+| Doors, center `s` | 0.95 and 7.2 **I** | 0.95 and 4.25 **I** |
+| Curb mass | 12,900 kg **C** [spec][mpta] | 9,700 kg **C** [roster][gdt] |
+| Seats | 37 **C** [roster][gdt] | 26 **C** [roster][gdt] |
+| Outside turning radius, m | 13.4 **C** [spec][mpta] | 9.5 **A** |
+
+- Boxy sides with a slight inward lean, a flat two-pane windshield with rounded
+  lower corners, and a separate sign box above.  Black lower bumper, two-lamp
+  headlights inside amber turn lamps, and a stainless bike rack.  **C**
+  [photos][gdt]
+- Front doors: two glazed leaves with white frames.  Rear doors: two glazed
+  leaves with dark frames.  **C** [photos][gdt]
+- Street side, front to rear: the operator's sliding window, a solid panel, one
+  narrow window, and four or five wide windows with vent panes on top.  **C**
+  [photos][gdt]
+- The floor is flat to the rear door, then two steps climb to the rear seats.
+  **C** [photos][gdt]
+- Engine at the rear.  6000s: Cummins ISL9.  Others: Cummins L9.  ZF EcoLife
+  6-speed automatic with a retarder.  **C** [CPTDB][cptdb]  209 kW and
+  1,220 N·m.  **I**
+
+The 40-foot figures come from a 2021 bus sold in Minnesota, so they are
+inferred for RTD.  The roster gives a lighter curb mass, 26,000 lb.
+
+### Seats
+
+- **40-foot.**  Behind each front wheel box, a three-seat bench faces the aisle,
+  and folds up for a wheelchair.  Forward-facing pairs follow on both sides.
+  The rear platform holds pairs on both sides and a five-seat rear row.  **C**
+  [photos][gdt]
+- **29-foot.**  The street side has a row of folding aisle-facing seats and an
+  automated wheelchair restraint.  The curb side has pairs.  The rear platform
+  holds pairs and the rear row.  **C** [photos][gdt]
+
+### Cab
+
+Arrangement: **I**, from the [2019 Gillig operator's manual][gillig] for
+Miami-Dade.  RTD's manual was not found.
+
+```text
+                          windshield
+      [ indicator lamp strip: two rows across the top, z 0.95 ]
+
+  mirror                                                       mirror
+  +--------+---------------+------------------+-------------+
+  | shift  | LEFT PANEL    | CENTER PANEL     | RIGHT PANEL |  INIT
+  | R N D  | climate, fans | (air) (speed)    | kneel       |  screen
+  |        | wiper, washer |     (fuel)       | ramp        |
+  +--------+---------------+--( wheel )-------+-------------+ handset
+  | ignition panel |
+  | door handle    |   left foot       brake  throttle        farebox
+  | rear console   |   turn L, turn R,
+  | (park brake)   |   dimmer, PA
+  +----------------+        SEAT          | barrier |          DOOR
+   y +0.45                  y 0           y -0.45              y -1.9
+```
+
+| Control | Position | Behavior |
+|---|---|---|
+| Steering wheel | (0.42, 0, 0.28), 0.50 across | Lever on the left of the column releases tilt and telescope |
+| Speedometer | (0.75, -0.08, 0.30) | 0-85 mph, with an odometer display |
+| Air gauge | (0.75, 0.08, 0.30) | Two needles, primary and secondary |
+| Fuel gauge | (0.73, 0, 0.20) | Small, below the two dials |
+| Panel dimmer | (0.72, 0.13, 0.20) | Knob |
+| Climate, fan, and heater knobs | (0.70, 0.28, 0.28) | Vent, cool, or heat, each high or low |
+| Wiper and washer knob | (0.70, 0.24, 0.20) | Intermittent, low, or high; push to wash |
+| Kneel switch | (0.70, -0.25, 0.28) | Guarded; raise, off, or kneel; lowers the front 3 in |
+| Ramp power, and deploy or stow | (0.70, -0.30, 0.22) | Two switches with lamps |
+| Shift buttons | (0.62, 0.42, 0.22) | R, N, and D |
+| Ignition knob | (0.48, 0.46, 0.18) | Off, day run, night run, or marker |
+| Start button | (0.44, 0.42, 0.18) | |
+| Hazard, interior lamps, chime reset | (0.42, 0.50, 0.18) | Toggles |
+| Fast idle, stop-engine override | (0.38, 0.46, 0.18) | The override has a guard |
+| Door handle | (0.25, 0.45, 0.20) | Front and rear, front, closed, or rear |
+| Parking brake | (0.05, 0.45, 0.12) | Yellow knob; pull to apply, and push to release |
+| Mirror joystick, retarder toggle | (-0.05, 0.45, 0.12) | |
+| Turn signal buttons | (0.55, 0.28, -0.40) and (0.55, 0.16, -0.40) | Flash only while held |
+| Dimmer and PA buttons | (0.62, 0.34, -0.38) and (0.62, 0.10, -0.38) | |
+| Brake, throttle | (0.62, -0.05, -0.35) and (0.62, -0.20, -0.35) | |
+
+- Opening a door sets the brake interlock.  A service brake application
+  releases the interlock after the doors close.  Doors and interlocks do not
+  work above 3 mph.  **C** for the manual's bus
+- Warnings light at about 65 psi brake air and 50 psi door air.  **C** for the
+  manual's bus
+- Lamps on the strip: ABS, air low, check engine, check transmission, stop
+  engine, coolant, door alarm, exit door, seat belt, fast idle, fire, high beam,
+  kneel, low fuel, low oil, no charge, park brake, ramp, retarder, starter, stop
+  request, traction, volts, and turn arrows.  **C** for the manual's bus
+- The driver's window has two sliding halves, and shades pull down.  **C** for
+  the manual's bus
+
+## New Flyer Xcelsior XD60: 9300 and 1800 series
+
+### Body
+
+- 18.54 x 2.59 x 3.2 m, wheelbases of 5.82 and 7.44 m, a 0.356 m step that
+  kneels to 0.254 m, and a 12.8 m turning radius.  Disc brakes, 305/70R22.5
+  tires, and a 0.81 m wide 1:6 front ramp.  **C** [New Flyer][nfbro]
+- 9300 doors: 0.92 and 13.23 m.  1800 doors: 0.92, 5.49, and 13.23 m.  The joint
+  sits at 9.88 m.  **I**
+- Rounded front with a deep one-piece-look windshield, swept headlights, and a
+  tall roof fairing along the front section.  The black bellows have about 20
+  folds.  **C** [photos][gdt]
+- Cummins ISL9 and ZF EcoLife 6AP1700B.  **C** [CPTDB][cptdb]  The rear axle
+  drives, so the trailer pushes the front section.
+- 9300s seat 57, and 1800s seat 45.  **C** [roster][gdt]  Seats in the joint face
+  inward.  Pairs and aisle-facing benches fill the front, and the rear steps up
+  over the engine.  **C** [photos][gdt]
+
+### Cab
+
+Arrangement: **I**, from a [2014 New Flyer operator guide][nfop] for another
+agency.  Pedals and foot buttons match the Gillig table.
+
+```text
+                            windshield
+  +-----------+--------------------------------+---------------+
+  | defrost,  |  <  (front air) [LCD] (rear    | kneel | ramp  |  INIT
+  | fan,      |      0-150 psi        air)     |               |  screen
+  | wiper     |          (speed 0-80 mph)   >  | shift R N D   |
+  +-----------+----------( wheel )-------------+---------------+
+  | climate, aisle lights, hazard  |
+  | master run switch              |                          farebox
+  | door controller (5 positions)  |
+  | mirror sticks, mirror heat     |
+  | (red) emergency release        |
+  | <yellow> parking brake         |     SEAT                   DOOR
+  +--------------------------------+
+```
+
+| Control | Position | Behavior |
+|---|---|---|
+| Gauge cluster | (0.75, 0, 0.30), 0.40 wide | Two air dials, a screen between them, then the speedometer; red, amber, and green lamps around the edge |
+| Defrost, fan, and wiper knobs | (0.70, 0.30, 0.25) | |
+| Kneel switch | (0.70, -0.24, 0.30) | Red, guarded; raise, hold, or lower |
+| Ramp switch | (0.70, -0.30, 0.30) | Stow, float, or deploy |
+| Shift buttons | (0.66, -0.36, 0.25) | R, N, D, mode, and arrows |
+| Hazard switch | (0.40, 0.46, 0.18) | |
+| Master run switch | (0.32, 0.46, 0.18) | Stop, day run, night run, or night park |
+| Door controller | (0.20, 0.46, 0.20) | 1 closed, 2 front, 3 both, 4 rear, 5 both |
+| Mirror joysticks | (0.08, 0.46, 0.18) | Left and right |
+| Emergency brake release | (-0.02, 0.44, 0.15) | Red, round |
+| Parking brake | (-0.08, 0.46, 0.15) | Yellow diamond; pops out below 40 psi |
+
+## MCI D4500CL and D4500CT: 1500, 3600, and 3700 series
+
+### Body
+
+- 13.84 x 2.59 x 3.48 m, 1.99 m interior height, and a 15.47 m turning radius.
+  Tag axle, disc brakes, stability control, and a Braun wheelchair lift.
+  **C** [MCI][mci]
+- High floor, about 1.3 m, over luggage bays.  The front door has one leaf on
+  the 1500s, and two on the 3600s, and opens onto a stairway beside the
+  operator.  The lift door sits behind the bays'
+  center, at `s` 5.55.  **I**
+- Cummins ISX12 or X12, with an Allison 6-speed: B500R in the 1500s, and B500
+  in the others.  **C** [CPTDB][cptdb]
+- White roof, frameless black windows, twin windshields with a center post, two
+  pantograph wipers, a black sign box flush above the glass, and a black
+  bumper.  **C** [photos][gdt]
+- 1500s seat 55 (**I**), and the 3600s and 3700s seat 49.  Reclining high-back
+  pairs face forward on both sides of one aisle, below parcel racks.  **C**
+  [rosters][gdt]  The board approved the Flatiron Flyer coaches with 57 seats
+  (meeting 1861, January 14, 2014, page 6), so the count varies by layout.
+
+### Cab
+
+Not found.  [MCI][mci] confirms Parker Vansco multiplex switches.  Use this
+arrangement.  **A**
+
+```text
+             twin windshield, center post
+  +-----------+--------------------------+-----------+
+  | lights,   | (volts)(speed)(tach)(air)| rockers:  | INIT screen
+  | dimmer    |     lamps, screen        | kneel, HVAC|
+  +-----------+--------( wheel )---------+-----------+ door switch
+  | parking brake (yellow) |                           farebox
+  | shift pad R N D        |     SEAT                  STAIRS, DOOR
+```
+
+| Control | Position |
+|---|---|
+| Speedometer and tachometer | (0.78, 0.08, 0.28) and (0.78, -0.08, 0.28) |
+| Air, fuel, and temperature gauges | (0.77, +/-0.24, 0.28) |
+| Parking brake | (0.35, 0.45, 0.05) |
+| Shift pad | (0.45, 0.45, 0.10) |
+| Engine brake, kneel, and chains rockers | (0.70, -0.32, 0.22) |
+| Door switch | (0.65, 0.35, 0.22) |
+| Turn signal, high beam | Stalk on the left of the column, (0.45, 0.20, 0.25) |
+
+## BYD K10MR: 16th Street FreeRide
+
+### Body
+
+- **Right-hand drive.**  The operator's platform is on the right "for safety
+  reasons", like the older mall buses.  **C** (meeting 2340, August 11, 2015,
+  page 77)  A separate door serves the operator.  **C** [roster][gdt-1650]
+  `VehicleSpec` has no field for this, so treat class `shuttle-bus` as
+  right-hand drive.
+- Low, flat floor throughout, a full rear window, and up to 111 riders.  **C**
+  (meeting 2340, pages 76-77)
+- 13.7 m long, with three wide double doors on the right side at `s` 4.06, 8.6,
+  and 12.19.  No left-side door was seen.  **I** [photo][gdt-1650]
+- Two-leaf doors push outward and slide along the body.  A manual ramp folds
+  out at the first passenger door, black with yellow and black edges.  **C**
+  [photos][gdt-1650]
+- White equipment covers on the roof.  Rounded front.  **C** [photos][gdt-1650]
+- Two 90 kW wheel motors, a 292 kWh battery, and one speed.  **C**
+  [roster][gdt-1650]
+- 18 seats of blue and gray speckled vinyl, mostly facing the aisle, with a
+  large standing area, gray poles, and hanging straps.  **C** [photos][gdt-1650]
+- Speeds on the mall stay low, and the operator rings a bell before departure.
+  **C** [Trailblazer][tb]
+
+### Cab
+
+Not found.  Mirror the shared bus layout across x, without a farebox, and use
+the controls below.  **A**
+
+| Control | Position |
+|---|---|
+| Digital cluster: speed, state of charge, power, air | (0.75, 0, 0.28) |
+| Shift buttons D, N, and R | (0.60, -0.40, 0.18) |
+| Parking brake | (0.10, -0.42, 0.10) |
+| Three door buttons, with lamps | (0.65, 0.28, 0.24) |
+| Bell button | (0.60, 0.24, 0.20) |
+| Operator's door | (0.05, -0.70) |
+
+## Cutaways: FlexRide and Access-a-Ride
+
+- StarTrans Senator II on a Ford chassis, 24 feet, 2.44 m wide, and 2.95 m
+  high, with a 0.76 m floor, a 6,577 kg gross rating, and a 7.3 L gasoline V8.
+  **C** for the [model][startrans], **I** for RTD.  The roster says F450, but
+  photos show an E-series nose.
+- RTD also lists Goshen and Eldorado bodies.  **C** [asset plan][tam]
+- Curb side, front to rear: the Ford cab door, a glazed double-leaf passenger
+  door, a row of three windows, the rear wheel, and a pair of tall lift doors
+  with windows.  **C** [photo][gdt-cut]
+- Steel wheels, a white Ford nose, and a front bike rack.  **C** [photo][gdt-cut]
+- Seats: 12, in pairs, with two wheelchair positions at the rear.  **A**
+- Cab: the standard Ford E-series dash.  Column shifter, stalk turn signal and
+  wipers, headlight knob at (0.55, 0.30, 0.20), and a pedal parking brake.  Add
+  a passenger door switch at (0.45, -0.30, 0.15) and a dispatch tablet at
+  (0.55, -0.25, 0.30).  **A**
+
+## Siemens SD-100 and SD-160
+
+### Body
+
+| | Value | Source |
+|---|---|---|
+| Length over couplers x width x height | 24.8 x 2.654 x 3.786 m | **C** [data sheet][sd160] |
+| Floor above rail | 0.985 m | **C** [data sheet][sd160] |
+| Truck centers, wheelbase, wheels | 7.72 m, 1.8 m, 720 mm | **C** [criteria][lrt] |
+| Doors per side | Four, centers at 2.6, 9.2, 15.6, and 22.2 m | **I**, scaled from the [drawing][sd160] |
+| Door opening | 1.24 x 2.01 m | **C** [criteria][lrt] |
+| Coupler center above rail | 0.605 m | **C** [criteria][lrt] |
+| Pantograph | Over the center truck, 1.98 m wide, reaches 4.2-7.0 m | **C** [criteria][lrt] |
+| Aisle, double seat width | 0.66 m, 0.89 m | **C** [criteria][lrt] |
+| Minimum curve radius | 25 m | **C** [data sheet][sd160] |
+
+The car is two half-bodies joined over an unpowered center truck, with a cab at
+each end.  Scaled from the drawing (**I**), each half has, from the cab end:
+
+1. Cab with a tapered nose, 1.4 m deep.  The side window is 0.7 x 1.1 m.
+2. First door, 1.5 m overall, with a tall window in each leaf.
+3. Three windows, 1.4 x 1.1 m with rounded corners, spaced 1.6 m apart.  The
+   sills sit 1.8 m above the rail.
+4. Second door.
+5. One window of the same size, then the bellows.  One of the four windows
+   beside the bellows holds the side sign.
+
+- **Front.**  One large windshield, the sign above, square red and amber lamps
+  at the upper corners, two pairs of square headlights and tail lamps low on the
+  face, and a round roof headlight in the center.  An amber skirt or plow shows
+  below some cars.  White mirrors stand at each cab side.  **C** [photos][gdt-160]
+- **Roof.**  A faired air conditioner and a resistor box on each half, and the
+  pantograph beside the joint.  **C** [drawing][sd160]
+- **Doors.**  Two folding leaves on the SD-100, and sliding plug doors on the
+  SD-160.  **C** (meeting 3886, October 28, 2025, page 249)  Each opens above
+  internal steps.  At the front door, the operator folds out a ramp that covers
+  the step well, and a bridge plate that rests on the platform's high block.
+  **C** [criteria][lrt], [RTD][lrv-access]
+- **Signs.**  Amber, e.g., `H LINE`, `UNION STATION`, or `30TH & DOWNING`.  A run
+  number, e.g., "53", shows in a lower corner of the windshield.  **C**
+  [photos][gdt-160]
+
+### Seats
+
+Each half, from the cab: one single seat per side, five rows of double seats,
+the second door, one row of double seats, and one single seat beside the joint.
+Rows face each other in pairs.  The whole car seats 56 in this drawing.  **C**
+[drawing][sd160]
+
+- 201-323 seat 48, and 324-352 seat 56, with rows facing one way and eight
+  folding seats.  **C** [roster][gdt-160]
+- Bench pairs in gray, purple-gray, and black, with vertical red, orange, and
+  gold stripes.  Maroon end panels, dark speckled floor, two continuous light
+  strips, poster panels above the windows, and gray walls.  **C** [data
+  sheet photo][sd160]
+
+### Performance
+
+- SD-160: 55 mph service and 65 mph design speed, 3.0 mph/s acceleration and
+  service braking, 6.2 mph/s emergency braking, 4 x 145 kW, and 750 V DC.  **C**
+  [data sheet][sd160]
+- The SD-100 has DC motors, and the SD-160 has AC motors.  **C** (meeting
+  3886, page 249)
+- Reach 56 mph within 35 s.  Service braking of 1.56 m/s², while emergency
+  braking averages 2.5 - 0.006v m/s², with v in km/h.  **C** [criteria][lrt]
+- Electric braking fades out at 8 km/h, and disc brakes finish the stop.  Each
+  truck has two track brakes, and the motor trucks have sanders.  A change
+  between power and braking takes 0.3 s.  **C** [criteria][lrt]
+- Wash mode holds 3 mph.  **C** [criteria][lrt]
+- The data sheet gives the mass as both 89,500 lb and 42,417 kg, which
+  disagree.
+
+### Cab
+
+Arrangement: **C**, from the Denver SD-160 cab photo in the [data sheet][sd160]
+and three photos of RTD's [training simulator][sim], a full-size copy of the
+cab.  Legends the photos do not resolve are marked "?".
+
+```text
+                            windshield, one wiper from the lower right
+ gooseneck mic         +-------- hood ------------------------+
+ announcement    clock | A grid   <   +------------+  >   PA  heater |  radio
+ panel                 |          B   | 1        6 |  C   D lamps    |  mic
+                       | wiper turn   | 2 Siemens C|                 |  radio
+ reverser              | E    gong  F | 3 screen up|  G  (STOP) bell | screen
+ key switch            |              | 4       dn |         wigwag  |
+ WASHMODE key          |              | 5  0    OK |            beam |
+ master controller     +--------------+------------+-----------------+
+ (red mushroom)            PASSENGER    CLOSE   INTERCOM        grab bar
+ train number panel        INTERCOM             REQUEST
+    left desk                        SEAT                     right desk
+    y +0.55                pedal L         pedal R            y -0.65
+```
+
+Console: a black sloped panel 1.0 m wide and 0.35 m deep, centered at
+(0.70, -0.05, 0.25), below a full-width hood.  Square buttons light from behind.
+
+| Group | Contents, top to bottom and left to right |
+|---|---|
+| A, 3 x 4 | Red: "?CB OFF", BATTERY OFF, and PANTOGRAPH DOWN, each under a flip guard.  Green: the matching ON, ON, and UP.  White: blank, CAB LIGHT, and blank.  DASH BOARD LIGHT, PASSENGER LIGHTS OFF, and a green button, probably PASSENGER LIGHTS ON |
+| B | Left turn arrow lamp, blank, TEST LAMP, and red HAZARD |
+| E | Wiper and washer knob, TURN SIGNAL knob (L, 0, R), a lit yellow button (?), and white GONG |
+| F, red | RELEASE LEFT, OPEN LEFT, and CAB ACCESS LEFT |
+| Screen | Siemens display.  Keys 1 to 5 on the left, 6 to 0 and C, up, down, and OK on the right.  Shows speed, a consist picture, faults, and the car number |
+| Below screen | White PASSENGER INTERCOM, green CLOSE (doors), and yellow INTERCOM REQUEST |
+| C | Right turn arrow lamp, blank, TRANSMIT 1, and TRANSMIT 2 |
+| G, red | RELEASE RIGHT, OPEN RIGHT, and CAB ACCESS RIGHT |
+| Knobs | PA (inside, both, or outside) and HEATER (off, fan, low, or high) |
+| D | Red DOOR STATUS, red MAJOR FAULT, yellow BYPASS ACTIVE, red PASSENGER EMERGENCY, blue ATS, and yellow NO ATS |
+| Right edge | Large red mushroom button (emergency brake), yellow BELL, a white button, probably WIGWAG, and blue HI/LOW BEAM |
+
+| Control | Position | Notes |
+|---|---|---|
+| Master controller | (0.25, 0.48, 0.15) | Fore-and-aft lever in a slot: DRIVE forward, 0, and BRAKE back, with detents.  A lock takes the key |
+| Reverser | (0.55, 0.50, 0.12) | Four-position lever, legends unreadable; assume wash, forward, neutral, and reverse |
+| Key switch | (0.42, 0.55, 0.12) | OFF and ON |
+| Wash mode key | (0.32, 0.58, 0.12) | WASHMODE |
+| Second mushroom button | (0.05, 0.50, 0.15) | Red, on a black bracket |
+| Train number panel | (-0.10, 0.60, 0.15) | Four thumbwheels for the train and route numbers, e.g., 17 and 53, and four yellow buttons that request switches and signals |
+| Announcement panel | (0.75, 0.58, 0.30) | "Automatic Announcement Control Panel", with a green text screen and ten keys |
+| Clock | (0.78, 0.58, 0.42) | Digital, above the announcement panel |
+| Radio and microphone | (0.60, -0.70, 0.20) and (0.65, -0.55, 0.20) | Channels seen: RTD LRC 01, RTD LRC 02, and RTD YRD |
+| Foot pedals | (0.60, 0.25, -0.42) and (0.60, -0.25, -0.42) | Two red-topped pedals.  Labels unreadable |
+| Mirrors | (0.60, 1.10, 0.55) and (0.60, -1.65, 0.55) | Outside each side window; two glasses, heated |
+
+- **Deadman.**  "Foot-pedal or hand-button" that the operator must hold in
+  place.  Letting go applies the emergency brake.  **C** [rulebook][rules]
+  RTD has also said the operator must keep contact at two points.  **C** [CBS
+  News][cbs]  Which pedal, and any delay, were not found.
+- **Emergency brake.**  The red mushroom button applies sand, the track brakes,
+  and full disc brakes, without electric braking, and sounds the horn.  The
+  brake stays on until the train stops.  **C** [rulebook][rules]
+- **Maximum service brake.**  Pull the lever past the last brake detent for
+  sand, track brakes, electric braking, and disc brakes.  The operator can
+  release this brake while moving.  **C** [rulebook][rules]
+- **Lights.**  From sunset to sunrise, two headlights and two yellow markers in
+  front, and two red lights and two red markers at the rear.  Low beam within
+  200 feet of an oncoming train, and on streets.  The headlights "wigwag"
+  (flash in turn) on downtown streets.  **C** [rulebook][rules]
+- **Horn at crossings.**  Two longs, a short, and a long, ending as the cab
+  passes through.  **C** [rulebook][rules]
+- **Car ends.**  Each end is A or B, e.g., cab 3341 A.  **C** [rulebook][rules]
+- **Alarms.**  Riders have an emergency button at four places.  Each lights a
+  lamp and sounds an alarm in the cab.  **C** (meeting 3886, page 345)
+- **Finishes.**  Reddish wood-grain panels below the desks, blue-gray desk tops,
+  a high-back black cloth seat with armrests, and a dark speckled floor.  **C**
+  [data sheet photo][sd160]
+- **ATS.**  Magnets beside the track stop a train that passes a red signal.
+  **C** [criteria][lrt]
+- **SD-100.**  No cab photo was found.  Use the SD-160 cab with a round
+  speedometer and a small text display in place of the screen.  **A**
+
+### Trains
+
+RTD runs one to four cars.  **C** (meeting 3834, September 10, 2025)  SD-100s
+and SD-160s generally do not run in the same train.  **C** [roster][gdt-160]
+
+| Line | Longest train | Usual train |
+|---|---|---|
+| L | 1 **C** | 1 **C** |
+| W, D | 3 **I** | W: 2 or 3 **I**.  D: 3 **I** |
+| E, H, R | 4 **I** | E and H: 3 **A**.  R: 2 **A** |
+
+- Longest train: a slide groups the lines under one-, three-, and four-car
+  trains.  The text scrape keeps the order, but loses the columns.  (Meeting
+  3844, October 7, 2025, page 61)
+- W: 2- and 3-car trains (meeting 2633, October 17, 2017).  D: a rider's comment
+  (meeting 3964, July 15, 2026).
+- During the 2026 downtown reconstruction, riders reported two-car trains on
+  the E Line and a temporary C Line.  (Meeting 3964)
+- A full four-car train carries about 800 riders.  **C** (meeting 3844)
+
+[Rail Operations Rulebook][rules]: meeting 3707, October 22, 2024, packet pages
+577-643.  The rulebook also covers signals, speeds, and hand signals.
+
+## Hyundai Rotem Silverliner V
+
+### Body
+
+- Married pairs, 25.95 m per car, 3.2 m wide, 91 seats, 170 riders, and 620 hp
+  per car.  **C** [RTD][crv]
+- 79 mph, 25 kV AC at 60 Hz, 66,500 kg, and a 1.3 m floor level with the
+  platform.  **C** [Wikipedia][silver]
+- Odd cars are A cars, at the Union Station end, without a pantograph.  Even
+  cars are B cars, with one.  Each car has one cab.  **C** [roster][gdt-crv]
+- Unpainted ribbed stainless sides.  Two pairs of sliding doors per side,
+  about a quarter of the way from each end.  Windows are wide with rounded
+  corners.  **C** [photos][gdt-crv]
+- Front: flat steel, with a windshield on each side of a center gangway door,
+  two headlights at the top center, red marker lamps, a sign above the left
+  windshield as seen from outside, and a short step and coupler below.  **C**
+  [photos][gdt-crv]
+- WABCO N-2 coupler, acceleration of 3 mph/s up to 30 mph, and braking of 0.4,
+  1.6, 2.5, and 3 mph/s for minimum, suppression, full, and emergency.  **C**
+  for SEPTA's cars [Wikipedia][silver], **I** for RTD's
+- Interior: high-back pairs in navy and gray vinyl with red piping, two on each
+  side, all but the ends facing one way.  Overhead racks with a red edge, steel
+  luggage and bike stands near the doors, a pale floor, and amber text signs.
+  **C** [photos][gdt-crv]
+
+### Cab
+
+The cab fills only the right front corner of the car.  Folding passenger seats
+face forward on the left.  The cab door has a panic bar.  **C** for SEPTA's cars
+[BLET][blet], **I** for RTD's.  RTD's cars run under positive train control.
+No photo or manual of the console was found.  Use this arrangement.  **A**
+
+```text
+        windshield (right half of the car front)
+  +-----------------------------------------------+
+  |  ADU: speed,      train screen:      radio    |
+  |  signal, target   doors, faults      handset  |
+  |                                               |
+  | reverser   power/brake handle    door buttons |
+  | (left hand)                      horn, bell   |
+  +-----------------------------------------------+
+  door to            SEAT                 side window
+  gangway         foot pedal              y -0.60
+```
+
+| Control | Position |
+|---|---|
+| Combined power and brake handle, pull back for power | (0.45, 0.25, 0.15) |
+| Reverser | (0.50, 0.38, 0.15) |
+| Speed and signal display | (0.75, 0.15, 0.32) |
+| Train screen | (0.75, -0.15, 0.32) |
+| Horn and bell | (0.50, -0.20, 0.15) |
+| Alerter button and lamp | (0.55, 0.05, 0.15) |
+| Emergency brake mushroom | (0.55, -0.35, 0.15) |
+| Door buttons, on the side wall for each side | (0.20, -0.50, 0.40) |
+| Pantograph, headlight, and wiper switches | (0.70, -0.38, 0.25) |
+| Deadman pedal | (0.55, 0, -0.42) |
+
+### Trains
+
+Trains run as one or two married pairs.  **C** (meeting 3844, October 7, 2025,
+page 62)  Riders describe both two- and four-car trains on the A Line (meeting
+3618, March 26, 2024), and two-car trains on the G Line (meeting 3920, March
+24, 2026).  Use A: 4; B, G, and N: 2.  **I** for A and G, **A** for B and N.
+RTD runs the N Line, and Denver Transit Operators runs the others.  **C**
+[asset plan][tam]
+
+## Paint schemes
+
+[liveries.toml](../../assets/service/liveries.toml) lists each scheme's colors,
+vehicles, and routes.  Exact graphic placement belongs to
+`assets/liveries/placement.toml`, and the measurements below support that
+work.  RTD publishes the [brand colors][brand]: red
+#CE0E2D, blue #002F87, orange #F6871F, gold #FDBA2F, and Flatiron blue #003595.
+The brand typeface is Proxima Nova, a commercial font, with Tahoma as the
+fallback, so pick a free lookalike.
+
+| Scheme | Look | Vehicles |
+|---|---|---|
+| Legacy bus and coach | White, with a blue window band and red, orange, and gold pinstripes.  "Welcome Aboard" and "TheRide" | 6000s except as below, 6300s, 9300s, 1500s, 3700s |
+| New RTD | White, with a red peak inside an orange and blue chevron over the rear axle, and a gold band ahead | 6500s, 3000s, 6229-6231 |
+| Flatiron Flyer | Dark blue, with an orange and gold wave | 3600s |
+| 16th Street | Red front, blue rear, and a gold ribbon between | 1651-1686 |
+| MetroRide | Teal roof, black windows, and silver below | 1801-1812 |
+| SKIP | Teal wrap, with "Sk!p" in white | 6222-6228 |
+| DASH | Sky, hills, a one-way sign, and a running fox | 6217-6221 |
+| FlexRide | White, with a red roof band and small chevrons | Cutaways |
+| Light rail | White, with a blue belt and pinstripes | 101-352 |
+| Commuter rail | Bare steel, with a blue belt | 4001-4066 |
+
+- Contracts from January 1, 2026 may not cover windows.  **C** (meeting 3852
+  minutes)  Older wraps stay until their contracts end.
+- The 16th Street buses were lettered "freeMallRide" in photos, and "16th Street
+  FreeRide" in RTD's 2025 templates.  **C** (meeting 3852, page 147)
+- No current SkyRide scheme was found.  SkyRide trips use the legacy coach
+  scheme, e.g., 1526 on the 104L.  **C** [photo][gdt]
+
+### Measured geometry
+
+Scaled from photos, with an error of about 0.15 m.  **I**  Points are `(s, z)`:
+meters behind the front bumper, and meters above the ground.  For rail cars, `s`
+starts at the body corner, 0.6 m behind the coupler face.  Both sides mirror
+each other.
+
+**New RTD.**  Here `s` counts from the rear axle, positive to the rear, so the
+design fits both bus lengths.  Shapes continue over the rear door and window
+pillars, and stop at glass.
+
+| Shape | Points |
+|---|---|
+| Gold band | (-3.30, 0.32), (-2.28, 0.32), (-1.84, 0.80), (-2.11, 0.80), (-1.54, 1.37), (-2.00, 1.72) |
+| Orange leg | (-2.28, 0.32), (-1.54, 0.32), (0.16, 2.10), (0.16, 2.70) |
+| Red mountain | (-1.18, 0.32), (0.16, 1.65), (1.54, 0.32) |
+| Blue leg | (0.16, 2.70), (0.16, 2.10), (1.80, 0.32), (2.60, 0.32) |
+
+- Red logo square, 0.5 m: 1.75 m behind the front bumper at z 1.9 on the street
+  side, behind the rear axle at z 1.75 on the curb side, and at the center of
+  the front.
+- Blue roof-edge text, 0.14 m high at z 2.6, front to rear: fleet number, flag
+  (Colorado on the street side, and United States on the curb side), "Regional
+  Transportation District", "rtd-denver.com" ahead of the peak, and
+  "303.299.6000" behind.
+
+**16th Street.**  The gold ribbon is 0.12 m wide, and follows (11.0, 3.10),
+(10.1, 2.50), (9.4, 1.90), (8.8, 1.29), (7.95, 0.76), and (6.4, 0.27).  Blue lies
+behind, and red ahead.  "16th" in white, 0.6 m high, sits on the window at
+(10.6, 1.95).  The logo sits on the operator's door at (0.8, 0.8).
+
+**Legacy bus.**  The blue covers z 1.0 to 2.4 from s 2.9 to the rear, with
+pinstripes at z 1.08, 1.16, and 1.23 from s 4.6.  The logo at s 3.3 and "Welcome
+Aboard" at s 4.1 sit on the blue at z 1.22.
+
+**Legacy coach.**  The blue covers z 1.2 to 2.0 from s 1.5 to the rear.  The
+pinstripes run at z 1.36, 1.44, and 1.52, and rise 0.3 m into two peaks at s 12.4
+and 12.75.  Logo at (1.85, 1.78), "Welcome Aboard" at (2.8, 1.78), and "TheRide
+303.299.6000" at (13.35, 1.85).
+
+**Flatiron Flyer.**  The wave is 0.12 m of orange over 0.05 m of gold, along
+(13.0, 2.3), (11.0, 1.7), (9.0, 1.0), (7.5, 0.85), (5.5, 1.25), (3.8, 1.55),
+(2.0, 1.3), and (0, 0.95).  The lettering, 0.4 m high, sits on glass from s 9
+to 12.5 at z 2.5.
+
+**MetroRide.**  Black from z 1.2 to 2.45, a gold line at z 2.48, and teal above.
+The cityscape starts behind the joint.
+
+**Light rail.**  Logo panel from s 0.05 to 1.15, z 1.33 to 1.75.  Blue belt from
+the first door to the joint, z 1.62 to 1.80, with pinstripes at z 1.58, 1.52, and
+1.47.  The red and orange lines peak 0.2 m high at s 10.9 and 11.4.  The other
+half mirrors.
+
+**Commuter rail.**  Blue at z 1.75 to 2.05 for the full length, then white, red,
+and orange lines, each 0.05 m, below.  Logo at (2.6, 1.9).
+
+### Advertising
+
+Sizes are length x height in meters.  **C** (meeting 3852, October 28, 2025,
+pages 133-157, July 2025 *Ad Installation Guide*)
+
+| Vehicle | Full side | Large panel ("kong") | Framed panels: street, curb, rear | Roof edge |
+|---|---|---|---|---|
+| 40-foot Gillig | 12.32 x 2.74 | 6.50 x 1.12 | 3.66 x 0.76, 2.24 x 0.76, 1.83 x 0.51 | 12.32 x 0.41 |
+| XD60 | 8.99 x 2.81 and 7.79 x 2.81 | | 4.60 x 0.94, 4.17 x 0.94, 1.83 x 0.53 | |
+| MetroRide | | | 4.60 x 0.94 front section, 4.17 x 0.94 rear section, 1.78 x 0.61 rear | |
+| MCI | 13.56 x 3.05 | 6.73 x 1.73 | | 6.73 x 0.30 |
+| 16th Street | 13.28 x 2.53 | 6.73 x 1.05 | 5.49 x 0.64, 5.49 x 1.14 | 13.28 x 0.37 |
+| Light rail | 23.42 x 3.18 | 5.08 x 3.04 | 5.08 x 1.33 mural | 5.08 x 0.25 |
+| Commuter rail | | 8.65 x 2.16 | | |
+
+Advertisements stay off the operator's window, the front door, the first
+curb-side window, and the first window at each end of a light rail car.
+Numbers, logos, flags, the phone number, and the yield decal stay visible.
+**C** (same guide)  Use invented advertisements.
+
+### Boulder's named routes
+
+Boulder County and the City of Boulder pay for full vinyl wraps on RTD buses
+that serve the city's named routes.  A 2016 agreement covered 20 buses from the
+6000 series: BOUND 4, DASH 5, SKIP 7, and STAMPEDE 4.  **C** (meeting 3841,
+September 30, 2025, pages 357-362)
+
+- **Still in use:** DASH on 6217-6221, and SKIP on 6222-6228.  **C**
+  [README][bbg]
+- **Gone:** JUMP, BOUND, and STAMPEDE.  **C** [README][bbg]  Those routes use
+  ordinary buses.
+- **Rules for every wrap:** RTD logo on all sides, a phone number or web address
+  on both sides, and the fleet number on the front, rear, roof, and sides.
+  Clear glass at the windshield, the operator's window, the front door, and the
+  first curb-side window, and at most half of the other glass covered.  Three
+  framed advertisements: 144 x 30 in on the street side, 88 x 30 in on the curb
+  side, and 72 x 21 in at the rear.  **C** (meeting 3841, pages 358-360)
+
+Traced artwork comes from the [source repository][bbg], and the livery artwork
+track bundles the files in `assets/liveries`.  Reference photos stay
+out of git, in `~/.local/share/rtd-sim/sources/boulder-bus-graphics`.
+
+| Route | Files | On the bus |
+|---|---|---|
+| SKIP | `skip/emoji.svg`, `skip/sticker.svg` | Slanted white letters with black shadows, a red dash under the "!", and teal behind (#007BA0).  An older sticker is green.  Placement **A** |
+| DASH | `dash/dash-tag.svg` (one-way sign), `dash/dash-emoji.svg` (fox), `dash/dash-sticker.svg` | See below |
+| JUMP | `jump/jump.svg`, `jump/jump-cow-and-moon.svg`, `jump/jump-sun.svg` | Red bus.  Logo and snowflake on the engine door, right of center.  A blue and white cow 1.2 m high on the lower side panels, over the words of the nursery rhyme.  A gold moon face on the front corner beside the sign.  **C**, from the photos in `jump/sources` |
+| BOUND | `bound/bound-to-go-your-way.svg`, `bound/vrooom.svg`, `bound/bolt.svg`, `bound/30th-street-in-a-single-bound-stacked.svg` | Yellow comic-book letters with black depth on blue (#0039DD).  Placement not shown |
+| STAMPEDE | `stampede/sources/boulder-stampede-mono.svg` | White block letters outlined in black on pale gold, with a pink dancer and a turquoise skater.  Placement not shown |
+| BOLT | `bolt/sources/boulder-bolt-mono.svg` | White letters over an orange bolt on blue and purple.  Known from a sticker only |
+
+**DASH.**  A [2010 photo][dash-photo] shows an earlier bus, 2195, with a mural
+along the whole side.  **C**  Whether 6217-6221 repeat the mural was not found.
+
+- Roof edge: blue sky and white clouds, turning to purple night with yellow
+  stars over the last quarter.  White roof with a large black number.
+- Below the windows, front to rear: BOULDER and a black dog ahead of the front
+  wheel, houses, a sun, red flatirons, the one-way sign, a winding road, purple
+  peaks, LOUISVILLE by the rear wheel, and LAFAYETTE behind.
+- The sign is 2.3 m long, between the wheels, tilted up toward the rear, and
+  points forward on the street side.
+
+## Not found
+
+- An RTD manual or cab photo for any bus series, the SD-100, or the
+  Silverliner V
+- A photo of the current SKIP or DASH buses
+- Measured acceleration and braking for any bus.  The federal bus test reports
+  exist, but the download service failed.
+- Livery drawings and paint codes
+- A cutaway roster, and the bodies in use
+- The scheduled cars per train on most lines
+- Which RTD garage holds each bus without a letter
+
+## Records to request
+
+A public records request could reasonably answer these.  Requests should
+exclude security features, e.g., alarms, cameras, and access controls.
+[onboard-systems.md](onboard-systems.md#records-to-request) lists requests for
+signs, screens, and fare equipment.
+
+| Record | Why the game needs the record |
+|---|---|
+| Operator's manuals, or familiarization guides, for the Gillig 6000, 6300, 6500, and 3000 series, New Flyer 9300s, MCI 1500s and 3600s, and BYD 1650s | Place and label every switch, gauge, and lamp.  All bus cab layouts here come from other agencies' manuals, or are assumed |
+| Dashboard and side console arrangement drawings from the same purchase contracts | Replace assumed cab coordinates with measured ones |
+| Light rail operator's manual sections on the SD-100 and SD-160 cab controls and indicators | Read the few legends the photos do not resolve, learn which pedal is the deadman and the reverser positions, and model the SD-100 cab |
+| Silverliner V operator's manual sections on cab controls and displays, with a cab arrangement drawing | The whole commuter rail cab is assumed |
+| General arrangement and seating plan drawings for each bus and rail series | Fix door, window, wheel, and seat positions, now scaled from photos |
+| Conformed technical specifications from the Gillig, New Flyer, MCI, BYD, and cutaway contracts | Engine ratings, axle ratios, curb mass, retarder, and turning radius |
+| Federal bus testing (Altoona) reports RTD holds for each model | Measured acceleration, braking, noise, and fuel use, to tune the physics and sound |
+| Livery drawings and paint or film codes for each scheme, including FlexRide, Access-a-Ride, FreeRide, and the SKIP and DASH wraps (Exhibit A of the 2016 agreement) | Exact stripe geometry, artwork, and colors |
+| The July 2025 *Ad Installation Guide* as a PDF.  Only the text is at hand | Side, front, and rear drawings of every vehicle type |
+| Active fleet inventory: number, year, model, status, and assigned division or contractor, for buses, cutaways, and light rail | Send the right bus from the right garage, and learn whether cars 101-111 still run |
+| Current runboard summary with vehicle type per block | Assign the right vehicle to each trip |
+| Rail consist plan: scheduled cars per train, by line and time of day | Set train lengths |
+| Interior specification: seat model, fabric pattern, and floor color | Match the upholstery and flooring |
+
+[gdt]: https://www.greaterdenvertransit.com/rtdbuses/
+[gdt-1650]: https://www.greaterdenvertransit.com/rtdbuses/1650series/
+[gdt-cut]: https://www.greaterdenvertransit.com/rtdcutawaybuses/
+[gdt-160]: https://www.greaterdenvertransit.com/sd160/
+[gdt-crv]: https://www.greaterdenvertransit.com/rtdcomrailvehicles/
+[cptdb]: https://cptdb.ca/wiki/index.php/Regional_Transportation_District
+[cptdb-routes]: https://cptdb.ca/wiki/index.php?title=Denver_Regional_Transit_District_Bus_routes_and_Divisions
+[tam]: https://cdn.rtd-denver.com/image/upload/v1767655613/TAM_Plan_2026_-_FINAL_poxtb1.pdf
+[nf-order]: https://www.rtd-denver.com/community/news/2026/rtd-awards-new-flyer-bus-order-in-support-of-east-colfax-brt
+[tb]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
+[mpta]: https://www.mpta-transit.org/sites/mpta/files/uploads/documents/events/2024-05/Specs_Large%20Bus%202024.pdf
+[gillig]: https://www.miamidade.gov/resources/transportation_publicworks/documents/cng-gillig-operator-manual.pdf
+[gillig-wiki]: https://en.wikipedia.org/wiki/Gillig_Low_Floor
+[nfbro]: https://www.newflyer.com/site-content/uploads/2025/12/New-Flyer-Xcelsior-Brochure.pdf
+[nfop]: https://longwoodcollective.org/system/files/downloads/1.1-operator_manual.pdf
+[mci]: https://www.mcicoach.com/site-content/uploads/2023/01/MCI-D-Series-Commuter-Specs.pdf
+[startrans]: https://www.forestriverbus.com/brochures/StarTrans-Senator-II-Brochure.pdf
+[sd160]: https://assets.new.siemens.com/siemens/assets/api/uuid:12aff7bd-650a-482f-b805-6f770b815add/Denver-SD160-Data-Sheet_original.pdf
+[lrv-access]: https://rtd-denver.com/how-to-ride/accessibility/accessible-light-rail-vehicles
+[lrt]: https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf
+[sim]: https://www.rtd-denver.com/community/news/2024/more-than-a-game-light-rail-simulator-provides-opportunities-for-operators-to-hone-skills
+[cbs]: https://cbsnews.com/colorado/news/rtd-says-operator-error-to-blame-for-light-rail-train-crash
+[crv]: https://rtd-denver.com/reports-and-policies/facts-figures/commuter-rail-vehicle
+[silver]: https://en.wikipedia.org/wiki/Silverliner_V
+[blet]: https://ble-t.org/news/septa-engineers-dislike-new-cars-cabs
+[rules]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3707
+[bbg]: https://github.com/jackrosenthal/boulder-bus-graphics
+[dash-photo]: https://www.flickr.com/photos/beyonddc/4286455382
+[brand]: https://www.rtd-denver.com/about-rtd/media-resources/brand-elements

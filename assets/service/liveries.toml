@@ -1,0 +1,255 @@
+# Paint schemes: which exist, their colors, and which vehicles wear each.
+#
+# docs/research/vehicles.md describes each scheme, and gives the stripe
+# coordinates measured from photos.  assets/liveries/ holds the artwork, and
+# assets/liveries/placement.toml places the artwork on each vehicle.
+#
+#   base        color of most of the body
+#   colors      the other colors, most visible first
+#   use         vehicle ids; `only` and `except` limit the fleet numbers
+#   confidence  of the assignment and the arrangement of colors
+#
+# RTD publishes brand colors but not paint codes, so matching a brand color to
+# paint is inferred.
+
+[sources]
+brand = { title = "RTD brand elements", url = "https://www.rtd-denver.com/about-rtd/media-resources/brand-elements" }
+gdt_buses = { title = "Greater Denver Transit bus rosters and photos", url = "https://www.greaterdenvertransit.com/rtdbuses/" }
+gdt_1650 = { title = "Greater Denver Transit, 1650 series", url = "https://www.greaterdenvertransit.com/rtdbuses/1650series/" }
+gdt_1800 = { title = "Greater Denver Transit, 1800 series", url = "https://www.greaterdenvertransit.com/rtdbuses/1800series/" }
+gdt_3600 = { title = "Greater Denver Transit, 3600 series", url = "https://www.greaterdenvertransit.com/rtdbuses/3600series/" }
+gdt_cutaway = { title = "Greater Denver Transit, cutaway buses", url = "https://www.greaterdenvertransit.com/rtdcutawaybuses/" }
+gdt_sd100 = { title = "Greater Denver Transit, SD-100", url = "https://www.greaterdenvertransit.com/sd100/" }
+gdt_sd160 = { title = "Greater Denver Transit, SD-160", url = "https://www.greaterdenvertransit.com/sd160/" }
+gdt_crv = { title = "Greater Denver Transit, commuter rail vehicles", url = "https://www.greaterdenvertransit.com/rtdcomrailvehicles/" }
+boulder_graphics = { title = "Boulder Bus Graphics Vectorization Project, README", url = "https://github.com/jackrosenthal/boulder-bus-graphics" }
+
+# Brand colors are confirmed (source: brand).  The rest are estimates.
+[colors]
+red = "#CE0E2D"
+blue = "#002F87"
+orange = "#F6871F"
+gold = "#FDBA2F"
+mid_blue = "#41C1EF"
+dark_red = "#852E2C"
+teal = "#009483"
+flatiron_blue = "#003595"
+white = "#F4F4F0"         # assumed
+black = "#151517"         # assumed
+silver = "#A9ADAF"        # assumed: MetroRide lower body
+stainless = "#B4B5B1"     # assumed: unpainted steel; use a brushed metal material
+metro_teal = "#1F8A8C"    # assumed: photos look bluer than the brand teal
+metro_green = "#7DBE6A"   # assumed
+skip_teal = "#007BA0"     # inferred: the traced SKIP artwork; an older sticker is green
+dash_sky = "#1A8BBB"      # inferred: the traced DASH artwork
+dash_sky_light = "#7DCDF2" # inferred: same
+dash_grass = "#71C306"    # inferred: same
+jump_red = "#B5312D"      # inferred: the traced JUMP artwork
+bound_blue = "#0039DD"    # inferred: the traced BOUND artwork
+
+[line_colors]
+confidence = "confirmed"
+source = "brand"
+A = "#54C0E8"
+B = "#4C9C2E"
+D = "#047835"
+E = "#691F74"
+G = "#F4B223"
+H = "#0055B8"
+L = "#FFCD00"
+N = "#904199"
+R = "#C1D32F"
+W = "#0091B3"
+FF = "#003595"
+
+[[livery]]
+id = "legacy-bus"
+name = "TheRide (legacy bus)"
+look = "Blue window band with red, orange, and gold pinstripes.  \"Welcome Aboard\" on the sides, and \"TheRide\" on the front."
+base = "white"
+colors = ["blue", "red", "orange", "gold"]
+routes = "any local or limited route"
+use = [
+  { vehicle = "gillig-lf40-6000", except = ["6217-6228", "6229-6231"] },
+  { vehicle = "gillig-lf40-6300" },
+  { vehicle = "newflyer-xd60-9300" },
+]
+confidence = "confirmed"
+source = "gdt_buses"
+
+[[livery]]
+id = "legacy-coach"
+name = "TheRide (legacy coach)"
+look = "Blue band below black windows.  The pinstripes rise into two peaks near the rear."
+base = "white"
+colors = ["blue", "red", "orange", "gold"]
+routes = "regional and SkyRide routes, e.g., AB, AT, CV, EV, LD1, NB, P, RX, 104L, and 116X"
+use = [
+  { vehicle = "mci-d4500cl-1500" },
+  { vehicle = "mci-d4500ct-3600", only = ["3701-3742"] },
+]
+confidence = "confirmed"
+source = "gdt_buses"
+
+[[livery]]
+id = "new-rtd"
+name = "Regional Transportation District (mountain chevrons)"
+look = "A red mountain inside an orange and blue chevron over the rear axle, with a gold band ahead."
+base = "white"
+colors = ["red", "blue", "orange", "gold"]
+routes = "any local or limited route; the 3000 series works short and low-ridership routes"
+use = [
+  { vehicle = "gillig-lf40-6500" },
+  { vehicle = "gillig-lf29-3000" },
+  { vehicle = "gillig-lf40-6000", only = ["6229-6231"] },
+]
+confidence = "confirmed"
+source = "gdt_buses"
+
+[[livery]]
+id = "flatiron-flyer"
+name = "Flatiron Flyer"
+look = "An orange and gold wave along each side, and \"flatironflyer\" on the rear windows."
+base = "flatiron_blue"
+colors = ["orange", "gold", "white"]
+routes = "FF lines first; the coaches also appear on other regional routes, and legacy coaches also work FF lines"
+use = [{ vehicle = "mci-d4500ct-3600", only = ["3601-3659", "3661-3674"] }]
+confidence = "confirmed"
+source = "gdt_3600"
+
+[[livery]]
+id = "free-mall-ride"
+name = "16th Street FreeRide"
+look = "Red front and blue rear, divided by a curved gold ribbon.  Photos show \"freeMallRide\" on the roof edge; RTD's 2025 advertising templates show \"16th Street FreeRide\"."
+base = "red"
+colors = ["blue", "gold", "white"]
+routes = "FREE RIDE (16th Street)"
+use = [{ vehicle = "byd-k10mr-1650" }]
+confidence = "confirmed"
+source = "gdt_1650"
+
+[[livery]]
+id = "free-metro-ride"
+name = "Free MetroRide"
+look = "Teal roof, black window belt, and a cityscape in greens on the rear section's roof edge."
+base = "silver"
+colors = ["metro_teal", "black", "metro_green", "gold", "white"]
+routes = "Free MetroRide, which RTD has suspended"
+use = [{ vehicle = "newflyer-xd60-1800" }]
+confidence = "confirmed"
+source = "gdt_1800"
+
+[[livery]]
+id = "flexride"
+name = "FlexRide"
+look = "Red roof band, and small mountain chevrons at the rear."
+base = "white"
+colors = ["red", "blue", "orange", "gold"]
+routes = "FlexRide zones"
+use = [{ vehicle = "ford-e450-cutaway", service = "FlexRide" }]
+confidence = "confirmed"
+source = "gdt_cutaway"
+
+[[livery]]
+id = "access-a-ride"
+name = "Access-a-Ride"
+look = "No photo was examined.  Paint the vehicle white, with the logo alone."
+base = "white"
+colors = ["red"]
+routes = "Access-a-Ride paratransit"
+use = [{ vehicle = "ford-e450-cutaway", service = "Access-a-Ride" }]
+confidence = "assumed"
+source = "gdt_cutaway"
+
+[[livery]]
+id = "light-rail"
+name = "TheRide (light rail)"
+look = "Blue belt with pinstripes, and a blue panel with the logo under each cab window."
+base = "white"
+colors = ["blue", "red", "orange", "gold"]
+routes = "D, E, H, L, R, and W lines"
+use = [
+  { vehicle = "siemens-sd100" },
+  { vehicle = "siemens-sd160" },
+]
+confidence = "confirmed"
+source = "gdt_sd100"
+
+[[livery]]
+id = "commuter-rail"
+name = "Commuter rail"
+look = "Unpainted stainless steel with a blue belt over a white, a red, and an orange line."
+base = "stainless"
+colors = ["blue", "red", "orange", "white"]
+routes = "A, B, G, and N lines"
+use = [{ vehicle = "rotem-silverliner-v" }]
+confidence = "confirmed"
+source = "gdt_crv"
+
+[[livery]]
+id = "boulder-skip"
+name = "SKIP"
+look = "Full vinyl wrap with a slanted \"Sk!p\".  No photo of the current buses was found."
+base = "skip_teal"
+colors = ["white", "black", "red"]
+routes = "SKIP first; the bus may appear on any Boulder route"
+use = [{ vehicle = "gillig-lf40-6000", only = ["6222-6228"] }]
+confidence = "confirmed"
+source = "boulder_graphics"
+
+[[livery]]
+id = "boulder-dash"
+name = "DASH"
+look = "Full vinyl wrap with a one-way sign, a running fox, green hills, and sky.  No photo of the current buses was found."
+base = "dash_sky_light"
+colors = ["dash_sky", "dash_grass", "black", "white"]
+routes = "DASH first; the bus may appear on any Boulder route"
+use = [{ vehicle = "gillig-lf40-6000", only = ["6217-6221"] }]
+confidence = "confirmed"
+source = "boulder_graphics"
+
+# Retired wraps.  No bus wears these today.
+
+[[retired]]
+id = "boulder-jump"
+name = "JUMP"
+base = "jump_red"
+confidence = "confirmed"
+source = "boulder_graphics"
+
+[[retired]]
+id = "boulder-bound"
+name = "BOUND"
+base = "bound_blue"
+confidence = "confirmed"
+source = "boulder_graphics"
+
+[[retired]]
+id = "boulder-stampede"
+name = "STAMPEDE"
+base = "gold"
+confidence = "confirmed"
+source = "boulder_graphics"
+
+[[retired]]
+id = "boulder-bolt"
+name = "BOLT"
+base = "orange"
+look = "Known from a sticker only.  Whether a bus wore the design was not found."
+confidence = "assumed"
+source = "boulder_graphics"
+
+# Advertising covers a scheme in part or in full.  docs/research/vehicles.md
+# has the panel sizes.  Use invented advertisements.
+[advertising]
+wrapped_seen = ["6030", "6251", "6401"]
+often_wrapped = ["siemens-sd160", "rotem-silverliner-v"]
+confidence = "confirmed"
+source = "gdt_sd160"
+
+[[commemorative]]
+confidence = "confirmed"
+source = "gdt_buses"
+vehicle = "gillig-lf40-6000"
+fleet_numbers = ["6009", "6012", "6014", "6027"]
+note = "Whole-bus wraps: 6009 #SpotRTD, 6012 60 Years of Civil Rights (crash-damaged), 6014 Hispanic Heritage, and 6027 AANHPI."
