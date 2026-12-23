@@ -26,6 +26,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let along = view_depth(dir);
     let beta = 3.0 / min(frame.visibility, 30000.0) + frame.rain * 0.0006 + frame.snow * 0.0015;
     let noise = dither(vec2f(id.xy));
+    let sky = average_sky();
     var light = vec3f(0.0);
     var left = 1.0;
     var t0 = 0.0;
@@ -38,7 +39,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         let dt = t1 - t0;
         let p = dir * (t0 + dt * noise);
         t0 = t1;
-        var e = ambient * open_air(p, noise);
+        let open = open_air(p, noise);
+        var e = ambient * open;
         // Shafts: what the shadows remove from the average haze.
         let seen = sun_visibility(p, vec3f(0.0), noise);
         e += key_light() * phase * beta * (seen - 0.55) * 0.5;
@@ -49,8 +51,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let g = incoming(l, p);
             e += g.light * beta * (hg(dot(dir, -g.direction) * -1.0, 0.5) + 0.02) * 1.4;
         }
-        let through = exp(-(beta + mist(p)) * dt);
-        light += left * max(e, vec3f(0.0)) / beta * (1.0 - through);
+        let spray = mist(p);
+        let through = exp(-(beta + spray) * dt);
+        // Spray is thick enough to look white, by the light from all around.
+        let white = (sky + key_light() * phase * seen) * open;
+        light += left * (max(e, vec3f(0.0)) + white * spray) / (beta + spray) * (1.0 - through);
         left *= through;
         textureStore(out_fog, vec3u(id.xy, i), vec4f(light, left));
     }
