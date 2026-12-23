@@ -44,6 +44,9 @@ struct Args {
     seed: u64,
     #[arg(long, default_value_t = 0.0)]
     snow: f64,
+    /// Lists vehicles that have stood for a while, and why.
+    #[arg(long)]
+    explain: bool,
     #[arg(long, default_value = "map.png")]
     out: PathBuf,
 }
@@ -324,6 +327,37 @@ fn main() -> Result<()> {
         };
         draw(&world, &traffic, center, args.width).save_png(&out)?;
         println!("{}: {:?}", out.display(), traffic.work());
+        if args.explain {
+            println!("{}", traffic.census());
+            for c in traffic.crossings() {
+                if c.position.truncate().distance(center) < 150.0 {
+                    println!(
+                        "  crossing {} active {} gates {:.1} occupied {} since {:.0}",
+                        c.id, c.active, c.gates, c.occupied, c.since
+                    );
+                }
+            }
+            for h in traffic.heads_near(center, 60.0) {
+                println!("  head {:?} {:?}", h.id, traffic.signal(h.id));
+            }
+            for v in traffic.vehicles() {
+                let gap = v.front().truncate().distance(center);
+                let bus = v.kind == Kind::Bus;
+                if (bus || v.speed < 0.1) && gap < args.width / 2.0 {
+                    let d = (v.front().truncate() - center) * W as f64 / args.width;
+                    println!(
+                        "  {} {:?} at {:.0},{:.0} px, {:.1} m/s, {:?}: {}",
+                        v.id.0,
+                        v.kind,
+                        W as f64 / 2.0 + d.x,
+                        H as f64 / 2.0 - d.y,
+                        v.speed,
+                        v.activity,
+                        traffic.explain(v.id).unwrap_or_default()
+                    );
+                }
+            }
+        }
     }
     println!("first step {:.0?}", spent.remove(0));
     spent.sort_unstable();

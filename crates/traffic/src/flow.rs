@@ -1,0 +1,1108 @@
+//! General traffic: how much, what kinds, and where vehicles come and go.
+
+use std::sync::Arc;
+
+use anyhow::Result;
+use glam::{DVec2, DVec3};
+use rand::{Rng, RngExt};
+use rand_pcg::Pcg32;
+use rtd_core::assets;
+use rtd_core::geo;
+use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadGraph};
+use rtd_world::World;
+use rtd_world::surface::ribbon::street;
+use rustc_hash::{FxHashMap, FxHashSet};
+use serde::Deserialize;
+
+use crate::course::{Course, Place};
+use crate::drive::Temper;
+use crate::fleet::chain;
+use crate::geom::{Line, Rect, xy};
+use crate::space::{Body, Owner};
+use crate::streets::{Next, Road, Street};
+use crate::traffic::{Cause, Driver, Role, Traffic, hash};
+use crate::vehicle::*;
+
+/// `assets/traffic/volumes.toml`.
+#[derive(Deserialize)]
+struct VolumeFile {
+    segments: Vec<Row>,
+}
+
+/// Name, vehicles per day, shares, and points; see the file's header.
+type Row = (String, f64, f64, f64, f64, f64, Vec<[f64; 2]>);
+
+struct Segment {
+    line: Vec<DVec2>,
+    /// Vehicles per average day in both directions.
+    daily: f64,
+    /// Share of trucks, and of semis.
+    trucks: f64,
+    semis: f64,
+    /// Share of the busier direction.
+    split: f64,
+}
+
+/// Traffic on one road.
+#[derive(Clone, Copy, Debug)]
+struct Load {
+    /// Vehicles per average day in this direction.
+    daily: f64,
+    trucks: f64,
+    semis: f64,
+    split: f64,
+}
+
+/// Part of a road near the player.
+struct Stretch {
+    street: Arc<Street>,
+    part: u16,
+    /// Meters from the player.
+    gap: f64,
+    /// Vehicles at the hour's density.
+    wanted: f64,
+}
+
+/// Streets divide into parts of about this many meters.
+const PART: f64 = 90.0;
+
+fn parts(length: f64) -> f64 {
+    (length / PART).ceil().max(1.0)
+}
+
+pub struct Flow {
+    segments: Vec<Segment>,
+    by_cell: FxHashMap<(i32, i32), Vec<u32>>,
+    /// Streets by cell.
+    edges: FxHashMap<(i32, i32), Vec<EdgeIx>>,
+    loads: FxHashMap<Road, Load>,
+    region: Vec<Stretch>,
+    inside: FxHashSet<(Road, u16)>,
+    /// How far the region reaches, from 0 to 1.
+    reach: f64,
+    surveyed: Option<(DVec2, f64)>,
+    parked: FxHashSet<u64>,
+}
+
+const CELL: f64 = 200.0;
+/// Room for each parked car, in meters.
+const STALL: f64 = 6.7;
+const PARKED: usize = 130;
+/// Meters within which every street has traffic.
+const CORE: f64 = 330.0;
+
+fn cell(p: DVec2) -> (i32, i32) {
+    let c = (p / CELL).floor();
+    (c.x as i32, c.y as i32)
+}
+
+/// Percent of a day's traffic in each hour, typical of urban streets.
+const WEEKDAY: [f64; 24] = [
+    0.7, 0.5, 0.4, 0.5, 0.9, 2.3, 5.2, 7.2, 6.9, 5.4, 5.1, 5.4, 5.8, 5.9, 6.4, 7.3, 8.0, 8.2, 6.3,
+    4.5, 3.5, 2.9, 2.0, 1.2,
+];
+const WEEKEND: [f64; 24] = [
+    1.5, 1.0, 0.7, 0.5, 0.5, 0.9, 1.8, 2.9, 4.2, 5.6, 6.6, 7.3, 7.6, 7.6, 7.5, 7.4, 7.2, 6.8, 5.9,
+    4.9, 4.1, 3.3, 2.5, 1.7,
+];
+
+fn share(time: f64, weekday: bool) -> f64 {
+    let h = (time / 3600.0 - 0.5).rem_euclid(24.0);
+    let table = if weekday { &WEEKDAY } else { &WEEKEND };
+    let (i, f) = (h as usize % 24, h.fract());
+    (table[i] + (table[(i + 1) % 24] - table[i]) * f) / 100.0
+}
+
+/// Vehicles per day in both directions where no count exists.  Assumed.
+fn usual(e: &rtd_core::world::RoadEdge, central: bool) -> f64 {
+    let base = match e.class {
+        RoadClass::Motorway if e.link => 9000.0,
+        RoadClass::Motorway => 110_000.0,
+        RoadClass::Trunk if e.link => 7000.0,
+        RoadClass::Trunk => 42_000.0,
+        _ if e.link => 5000.0,
+        RoadClass::Primary => 26_000.0,
+        RoadClass::Secondary => 14_000.0,
+        RoadClass::Tertiary => 5500.0,
+        RoadClass::Residential => 700.0,
+        RoadClass::Busway | RoadClass::Pedestrian => 0.0,
+        _ => 900.0,
+    };
+    // Downtown spreads its traffic over a tight grid.
+    match e.class {
+        RoadClass::Residential | RoadClass::Tertiary if central => base * 1.6,
+        RoadClass::Primary | RoadClass::Secondary if central => base * 0.75,
+        _ => base,
+    }
+}
+
+/// Fraction of the free speed at a flow per lane, and vehicles per meter of
+/// lane.
+fn congestion(flow: f64, free: f64, freeway: bool) -> (f64, f64) {
+    let capacity = if freeway { 1950.0 } else { 720.0 };
+    let r = flow / capacity;
+    let floor = if freeway { 0.3 } else { 0.55 };
+    let pace = (1.0 - ((r - 0.6) / 0.6).clamp(0.0, 1.0) * (1.0 - floor)).max(floor);
+    // Queues at signals hold more vehicles than moving traffic does.
+    let queue = if freeway { 1.0 } else { 1.5 };
+    let density = flow.min(capacity * 1.1) / 3600.0 / (free * pace).max(2.0) * queue;
+    (pace, density.min(0.1))
+}
+
+impl Flow {
+    pub fn new(graph: &RoadGraph) -> Self {
+        let segments = segments().unwrap_or_else(|e| {
+            tracing::warn!("no traffic counts: {e:#}");
+            vec![]
+        });
+        let mut by_cell: FxHashMap<(i32, i32), Vec<u32>> = FxHashMap::default();
+        for (i, s) in segments.iter().enumerate() {
+            for c in touched(&s.line) {
+                by_cell.entry(c).or_default().push(i as u32);
+            }
+        }
+        let mut edges: FxHashMap<(i32, i32), Vec<EdgeIx>> = FxHashMap::default();
+        for (i, e) in graph.edges.iter().enumerate() {
+            if !street(e.class) || matches!(e.class, RoadClass::Busway | RoadClass::Pedestrian) {
+                continue;
+            }
+            let line: Vec<DVec2> = e.points.iter().map(|p| xy(*p)).collect();
+            for c in touched(&line) {
+                edges.entry(c).or_default().push(EdgeIx(i as u32));
+            }
+        }
+        Self {
+            segments,
+            by_cell,
+            edges,
+            loads: FxHashMap::default(),
+            region: vec![],
+            inside: FxHashSet::default(),
+            reach: 0.0,
+            surveyed: None,
+            parked: FxHashSet::default(),
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.region.clear();
+        self.inside.clear();
+        self.parked.clear();
+        self.surveyed = None;
+    }
+
+    fn load(&mut self, s: &Street, graph: &RoadGraph) -> Load {
+        if let Some(l) = self.loads.get(&s.road) {
+            return *l;
+        }
+        let e = &graph.edges[s.road.edge().ix()];
+        let line = &s.lanes[0].line;
+        let (p, t) = line.at(line.len() / 2.0);
+        let p = p.truncate();
+        let c = cell(p);
+        let mut best: Option<(f64, u32)> = None;
+        if !e.link && e.class <= RoadClass::Tertiary {
+            for k in (c.0 - 1..=c.0 + 1).flat_map(|x| (c.1 - 1..=c.1 + 1).map(move |y| (x, y))) {
+                for &i in self.by_cell.get(&k).into_iter().flatten() {
+                    for w in self.segments[i as usize].line.windows(2) {
+                        let d = w[1] - w[0];
+                        let f = ((p - w[0]).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                        let gap = (w[0] + d * f).distance(p);
+                        let along = d.normalize_or_zero().dot(t).abs() > 0.85;
+                        if along && gap < 45.0 && best.is_none_or(|b| gap < b.0) {
+                            best = Some((gap, i));
+                        }
+                    }
+                }
+            }
+        }
+        // Frontage roads run beside freeways, and carry far less.
+        let best = best.filter(|b| {
+            e.class <= RoadClass::Trunk || self.segments[b.1 as usize].daily < 75_000.0
+        });
+        let central = crate::signals::downtown(p);
+        let load = match best {
+            Some((_, i)) => {
+                let s = &self.segments[i as usize];
+                Load {
+                    daily: s.daily / 2.0,
+                    trucks: s.trucks,
+                    semis: s.semis,
+                    split: s.split,
+                }
+            }
+            None => Load {
+                daily: usual(e, central)
+                    * if s.one_way && !e.link { 0.6 } else { 0.5 }
+                    * if s.one_way && e.link { 2.0 } else { 1.0 },
+                trucks: 0.03,
+                semis: if e.class <= RoadClass::Primary {
+                    0.012
+                } else {
+                    0.001
+                },
+                split: 0.55,
+            },
+        };
+        self.loads.insert(s.road, load);
+        load
+    }
+
+    /// Fraction of the speed limit which traffic reaches on a road.
+    fn demand(&mut self, s: &Street, graph: &RoadGraph, time: f64, weekday: bool) -> (f64, f64) {
+        let load = self.load(s, graph);
+        let lanes = s.car_lanes().count().max(1) as f64;
+        let hour = share(time, weekday);
+        // Commuters head downtown in the morning, and leave in the evening.
+        let (p, t) = s.lanes[0].line.at(0.0);
+        let toward = (-p.truncate()).normalize_or_zero().dot(t);
+        let h = (time / 3600.0).rem_euclid(24.0);
+        let tide = match h {
+            _ if !weekday => 0.0,
+            h if (5.5..10.0).contains(&h) => 1.0,
+            h if (14.5..19.0).contains(&h) => -1.0,
+            _ => 0.0,
+        };
+        let split = 1.0 + (load.split - 0.5) * 2.0 * tide * toward;
+        let flow = load.daily * hour * split / lanes;
+        let freeway = s.speed > 22.0 && s.class <= RoadClass::Trunk;
+        congestion(flow, s.speed, freeway)
+    }
+
+    fn trucks(&self, road: Road) -> (f64, f64) {
+        self.loads
+            .get(&road)
+            .map_or((0.03, 0.001), |l| (l.trucks, l.semis))
+    }
+}
+
+/// The part of a street where a course is.
+fn place(course: &Course, x: f64) -> Option<(Road, u16)> {
+    let s = course.seg(x);
+    let (street, at) = match &s.place {
+        Place::Lane(street, _) => (street, (s.from + x - s.start) / s.place.line().len()),
+        Place::Onward(street, _) => (street, 1.0),
+        _ => return None,
+    };
+    let n = parts(street.lanes[0].line.len());
+    Some((street.road, (at * n).clamp(0.0, n - 1.0) as u16))
+}
+
+fn touched(line: &[DVec2]) -> Vec<(i32, i32)> {
+    let mut out = Vec::new();
+    for w in line.windows(2) {
+        let n = (w[0].distance(w[1]) / 90.0).ceil().max(1.0) as usize;
+        for k in 0..=n {
+            let c = cell(w[0].lerp(w[1], k as f64 / n as f64));
+            if !out.contains(&c) {
+                out.push(c);
+            }
+        }
+    }
+    out
+}
+
+fn segments() -> Result<Vec<Segment>> {
+    let file: VolumeFile = assets::load("traffic/volumes.toml")?;
+    Ok(file
+        .segments
+        .into_iter()
+        .map(|(_, daily, single, combo, _, split, line)| Segment {
+            line: line.iter().map(|p| geo::project(p[1], p[0])).collect(),
+            daily,
+            trucks: single / daily.max(1.0),
+            semis: combo / daily.max(1.0),
+            split: split / 100.0,
+        })
+        .collect())
+}
+
+/// Kinds of vehicles on Front Range streets.  Assumed, apart from the truck
+/// shares, which come from the counts.
+fn pick(
+    rng: &mut Pcg32,
+    s: &Street,
+    trucks: (f64, f64),
+    hour: f64,
+    weekday: bool,
+    cold: bool,
+) -> Kind {
+    let x = rng.random::<f64>();
+    if x < trucks.1 {
+        return Kind::Semi;
+    }
+    if x < trucks.0 + trucks.1 {
+        let day = (7.0..18.0).contains(&hour);
+        return match rng.random::<f64>() {
+            r if r < 0.62 => Kind::DeliveryTruck,
+            r if r < 0.78 => Kind::DumpTruck,
+            r if r < 0.9 && day => Kind::GarbageTruck,
+            _ => Kind::CargoVan,
+        };
+    }
+    let slow = s.speed < 17.0 && s.class > RoadClass::Trunk;
+    let school = weekday && ((6.5..8.75).contains(&hour) || (14.25..16.5).contains(&hour));
+    if slow && school && rng.random_bool(0.012) {
+        return Kind::SchoolBus;
+    }
+    if !cold && rng.random_bool(0.012) {
+        return Kind::Motorcycle;
+    }
+    if slow && rng.random_bool(if cold { 0.006 } else { 0.03 }) {
+        return if rng.random_bool(0.75) {
+            Kind::Bicycle
+        } else {
+            Kind::Scooter
+        };
+    }
+    match rng.random::<f64>() {
+        r if r < 0.27 => Kind::Sedan,
+        r if r < 0.38 => Kind::Hatchback,
+        r if r < 0.72 => Kind::Suv,
+        r if r < 0.90 => Kind::Pickup,
+        r if r < 0.955 => Kind::Minivan,
+        _ => Kind::CargoVan,
+    }
+}
+
+impl Kind {
+    pub(crate) fn small(self) -> bool {
+        matches!(self, Self::Bicycle | Self::Scooter)
+    }
+
+    fn parts(self) -> Vec<f64> {
+        let t = self.traits();
+        if t.trailer > 0.0 {
+            vec![t.length - t.trailer, t.trailer]
+        } else {
+            vec![t.length]
+        }
+    }
+}
+
+impl Traffic {
+    pub(crate) fn weekday(&self) -> bool {
+        !self.day.holiday && self.day.date.weekday().to_monday_zero_offset() < 5
+    }
+
+    /// Chooses the streets where traffic runs.
+    fn survey(&mut self) {
+        let center = self.focus.truncate();
+        if let Some((p, t)) = self.flow.surveyed
+            && p.distance(center) < 40.0
+            && (self.time - t).abs() < 60.0
+        {
+            return;
+        }
+        self.flow.surveyed = Some((center, self.time));
+        let mut near: Vec<EdgeIx> = Vec::new();
+        let mut seen: FxHashSet<EdgeIx> = FxHashSet::default();
+        let c = cell(center);
+        let r = (850.0 / CELL).ceil() as i32;
+        for k in (c.0 - r..=c.0 + r).flat_map(|x| (c.1 - r..=c.1 + r).map(move |y| (x, y))) {
+            for &e in self.flow.edges.get(&k).into_iter().flatten() {
+                if seen.insert(e) {
+                    near.push(e);
+                }
+            }
+        }
+        near.sort_unstable();
+        let graph = self.streets.graph.clone();
+        let (time, weekday) = (self.time, self.weekday());
+        let quiet = 1.0 - 0.35 * self.weather.snow_cover.max(self.weather.ice).min(1.0);
+        let mut found: Vec<(f64, Stretch)> = Vec::new();
+        for e in near {
+            let edge = &graph.edges[e.ix()];
+            let reach = match edge.class {
+                RoadClass::Motorway | RoadClass::Trunk => 850.0,
+                RoadClass::Primary | RoadClass::Secondary => 600.0,
+                RoadClass::Tertiary => 420.0,
+                _ => 260.0,
+            };
+            let line = Line::new(edge.points.iter().map(|p| DVec3::from(p.map(f64::from))));
+            let nearest = line.project(center, 0.0..line.len()).0;
+            if line.at(nearest).0.truncate().distance(center) > reach {
+                continue;
+            }
+            for forward in [true, false] {
+                let Some(street) = self.streets.street(Road::new(e, forward)) else {
+                    continue;
+                };
+                let lanes = street.car_lanes().count() as f64;
+                if lanes == 0.0 {
+                    continue;
+                }
+                let (_, density) = self.flow.demand(&street, &graph, time, weekday);
+                let line = &street.lanes[0].line;
+                let n = parts(line.len());
+                let wanted = density * lanes * line.len() / n * self.config.density * quiet;
+                for part in 0..n as u16 {
+                    let (p, _) = line.at(line.len() * (part as f64 + 0.5) / n);
+                    let gap = p.truncate().distance(center);
+                    // Every street close by comes before any far one.
+                    let rank = if gap < CORE {
+                        gap / CORE * 0.3
+                    } else {
+                        0.3 + 0.7 * (gap - CORE) / (reach - CORE).max(1.0)
+                    };
+                    if gap < reach {
+                        let street = street.clone();
+                        found.push((
+                            rank,
+                            Stretch {
+                                street,
+                                part,
+                                gap,
+                                wanted,
+                            },
+                        ));
+                    }
+                }
+            }
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        self.flow.region.clear();
+        self.flow.inside.clear();
+        let mut total = 0.0;
+        for (rank, s) in found {
+            total += s.wanted;
+            if total > self.config.vehicles as f64 {
+                break;
+            }
+            self.flow.reach = rank;
+            self.flow.inside.insert((s.street.road, s.part));
+            self.flow.region.push(s);
+        }
+    }
+
+    /// Lets vehicles in at the edge of the region, and out beyond.
+    pub(crate) fn manage_flow(&mut self, world: &World) {
+        self.survey();
+        let center = self.focus.truncate();
+        let mut have: FxHashMap<(Road, u16), f64> = FxHashMap::default();
+        let mut count = 0;
+        for (v, d) in self.vehicles.iter().zip(&mut self.drivers) {
+            let Role::Car = d.role else { continue };
+            count += 1;
+            let gap = v.front().truncate().distance(center);
+            let Some(place) = place(&d.course, d.x) else {
+                continue;
+            };
+            *have.entry(place).or_default() += 1.0;
+            // Out of the region, and out of sight.
+            if gap > CORE - 40.0 && !self.flow.inside.contains(&place) || gap > 950.0 {
+                d.leaving = true;
+            }
+        }
+        let opening = self.opening();
+        let total: f64 = self.flow.region.iter().map(|s| s.wanted).sum();
+        let target = (total as usize).min(self.config.vehicles);
+        // Vehicles come in at the far streets.
+        let far = |s: &Stretch| opening || s.gap > CORE || s.gap > 230.0 && s.street.speed < 22.0;
+        let mut options: Vec<(usize, f64)> = self
+            .flow
+            .region
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| far(s))
+            .map(|(i, s)| {
+                let have = have.get(&(s.street.road, s.part)).copied();
+                (i, (s.wanted - have.unwrap_or(0.0)).max(0.0))
+            })
+            .filter(|s| s.1 > 0.0)
+            .collect();
+        let mut sum: f64 = options.iter().map(|o| o.1).sum();
+        let mut tries = if opening { target * 4 } else { 3 };
+        let mut rng = self.rng((3u8, self.time.to_bits()));
+        while count < target && tries > 0 && sum > 0.01 {
+            tries -= 1;
+            let mut roll = rng.random::<f64>() * sum;
+            let Some(k) = options.iter().position(|o| {
+                roll -= o.1;
+                roll <= 0.0
+            }) else {
+                break;
+            };
+            let s = &self.flow.region[options[k].0];
+            let (street, part) = (s.street.clone(), s.part);
+            if self.spawn(world, &street, part, &mut rng) {
+                count += 1;
+                let less = options[k].1.min(1.0);
+                options[k].1 -= less;
+                sum -= less;
+            }
+        }
+        if opening || self.ticks % 20 == 3 {
+            self.park(world);
+        }
+    }
+
+    fn spawn(&mut self, world: &World, street: &Arc<Street>, part: u16, rng: &mut Pcg32) -> bool {
+        let hour = (self.time / 3600.0).rem_euclid(24.0);
+        let cold = self.weather.temperature < 5.0 || self.weather.snow_cover > 0.05;
+        let trucks = self.flow.trucks(street.road);
+        let kind = pick(rng, street, trucks, hour, self.weekday(), cold);
+        let lanes: Vec<usize> = if kind.small() || matches!(kind, Kind::Semi | Kind::GarbageTruck) {
+            street.car_lanes().next_back().into_iter().collect()
+        } else {
+            street
+                .car_lanes()
+                .filter(|&l| street.lanes[l].kind != LaneKind::Express || rng.random_bool(0.5))
+                .collect()
+        };
+        if lanes.is_empty() {
+            return false;
+        }
+        let lane = lanes[rng.random_range(0..lanes.len())];
+        let line = &street.lanes[lane].line;
+        let x = (part as f64 + rng.random::<f64>()) / parts(line.len()) * line.len();
+        let (p, t) = line.at(x);
+        let temper = self.temper(kind, rng);
+        let mut speed = street.speed * temper.pace * self.flow_pace(street.road);
+        if kind.small() {
+            speed = 5.0;
+        }
+        // Whoever starts near a signal may have to stop.
+        if matches!(street.next, Next::Hub(..)) {
+            speed = speed.min((2.0 * 1.6 * (line.len() - x)).sqrt());
+        }
+        let parts = kind.parts();
+        let traits = kind.traits();
+        let room = 3.0 + speed * 1.1;
+        let spot = Rect {
+            center: p.truncate() - t * (traits.length / 2.0),
+            axis: t,
+            half: DVec2::new(traits.length / 2.0 + room, 1.2),
+        };
+        if self.space.blocked(&spot, p.z, 0.0, None) {
+            return false;
+        }
+        let mut course = Course::default();
+        course.push(Place::Lane(street.clone(), lane as u8), x, line.len());
+        let body = chain(&parts, traits.width, traits.height, p, t.to_angle());
+        let aside = if kind.small() {
+            0.7 - street.lanes[lane].width / 2.0
+        } else {
+            0.0
+        };
+        self.add(world, kind, body, course, speed, aside, temper, rng);
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn add(
+        &mut self,
+        world: &World,
+        kind: Kind,
+        sections: Vec<Section>,
+        course: Course,
+        speed: f64,
+        aside: f64,
+        temper: Temper,
+        rng: &mut Pcg32,
+    ) {
+        let id = self.fresh_id();
+        let mut v = Vehicle {
+            id,
+            kind,
+            look: rng.next_u32(),
+            sections,
+            speed,
+            acceleration: 0.0,
+            odometer: 0.0,
+            lights: Lights::default(),
+            doors: 0.0,
+            activity: Activity::Driving,
+            horn: false,
+            presence: if self.opening() { 1.0 } else { 0.0 },
+            service: None,
+        };
+        let front = v.front() + (v.heading().perp() * aside).extend(0.0);
+        for s in &mut v.sections {
+            s.pose.position += (DVec2::from_angle(s.pose.heading).perp() * aside).extend(0.0);
+        }
+        crate::traffic::place(&mut v, front, self.focus, world);
+        for s in &mut v.sections {
+            s.previous = s.pose;
+        }
+        // Later arrivals in the same step keep clear.
+        for s in &v.sections {
+            self.space.add(Body {
+                rect: s.rect(),
+                z: s.pose.position.z,
+                velocity: v.velocity(),
+                owner: Owner::Vehicle(self.vehicles.len() as u32),
+            });
+        }
+        self.vehicles.push(v);
+        let rng = Pcg32::new(rng.next_u64(), rng.next_u64());
+        self.drivers
+            .push(Driver::new(course, 0.0, aside, temper, rng, Role::Car));
+    }
+
+    /// Habits of a driver.
+    pub(crate) fn temper(&self, kind: Kind, rng: &mut Pcg32) -> Temper {
+        let traits = kind.traits();
+        let heavy = traits.mass > 5000.0;
+        // Two uniforms make a rough bell.
+        let bell = rng.random::<f64>() + rng.random::<f64>() - 1.0;
+        let careless = rng.random::<f64>() < 0.05 * self.config.mistakes;
+        Temper {
+            pace: if heavy {
+                0.95 + 0.06 * bell
+            } else {
+                1.03 + 0.12 * bell
+            },
+            headway: if careless { 0.7 } else { 1.35 + 0.45 * bell }
+                + if heavy { 0.5 } else { 0.0 },
+            standoff: if kind.small() {
+                1.2
+            } else {
+                2.0 + rng.random::<f64>() * 0.9
+            },
+            accel: traits.accel * (1.0 + 0.2 * bell),
+            brake: if heavy { 1.6 } else { 2.0 },
+            lateral: traits.lateral,
+            margin: if careless {
+                1.0
+            } else {
+                2.0 + rng.random::<f64>() * 1.5
+            },
+            careless,
+            react: if careless {
+                3.0 * rng.random::<f64>()
+            } else {
+                0.7 + rng.random::<f64>() * 1.0
+            },
+            courteous: rng.random::<f64>() < 0.7,
+        }
+    }
+
+    /// Fraction of the speed limit which the road's traffic allows.
+    pub(crate) fn flow_pace(&mut self, road: Road) -> f64 {
+        let Some(s) = self.streets.known(road).cloned() else {
+            return 1.0;
+        };
+        // Signals already slow city streets down.
+        if s.speed < 22.0 || s.class > RoadClass::Trunk {
+            return 1.0;
+        }
+        let graph = self.streets.graph.clone();
+        let (time, weekday) = (self.time, self.weekday());
+        let express = s.lanes.iter().all(|l| l.kind == LaneKind::Express);
+        let (pace, _) = self.flow.demand(&s, &graph, time, weekday);
+        if express { pace.max(0.85) } else { pace }
+    }
+
+    /// Fills curbs near the player with parked cars, and now and then stops a
+    /// vehicle where none belongs.
+    fn park(&mut self, world: &World) {
+        let center = self.focus.truncate();
+        let opening = self.opening();
+        let mut count = 0;
+        for (v, d) in self.vehicles.iter().zip(&mut self.drivers) {
+            let Role::Idle { slot, until } = d.role else {
+                continue;
+            };
+            count += 1;
+            if v.front().truncate().distance(center) > 190.0 || self.time > until {
+                d.leaving = true;
+                self.flow.parked.remove(&slot);
+            }
+        }
+        let hour = (self.time / 3600.0).rem_euclid(24.0);
+        let work = self.weekday() && (7.0..17.0).contains(&hour);
+        let streets: Vec<Arc<Street>> = self
+            .flow
+            .region
+            .iter()
+            .filter(|s| s.part == 0 || s.gap < 200.0)
+            .map(|s| s.street.clone())
+            .filter(|s| s.class > RoadClass::Trunk && !s.link)
+            .collect::<Vec<_>>();
+        let mut seen = FxHashSet::default();
+        let streets = streets.into_iter().filter(|s| seen.insert(s.road));
+        let streets: Vec<_> = streets.collect();
+        let stops: Vec<DVec2> = {
+            let net = &self.day.schedule.net;
+            net.stops
+                .iter()
+                .map(|s| DVec2::new(s.pos[0] as f64, s.pos[1] as f64))
+                .filter(|p| p.distance(center) < 220.0)
+                .collect()
+        };
+        for s in streets {
+            let (p, _) = s.lanes[0].line.at(s.lanes[0].line.len() / 2.0);
+            if p.truncate().distance(center) > 160.0 + s.lanes[0].line.len() / 2.0 {
+                continue;
+            }
+            let home = s.class >= RoadClass::Residential && !crate::signals::downtown(p.truncate());
+            let full = match (home, work) {
+                (true, true) => 0.32,
+                (true, false) => 0.5,
+                (false, true) => 0.78,
+                (false, false) if (17.0..22.5).contains(&hour) => 0.7,
+                _ => 0.35,
+            };
+            if let Some(curb) = &s.parking {
+                let stalls = ((curb.len() - 14.0) / STALL).max(0.0) as usize;
+                for k in 0..stalls {
+                    // The same car stays for about an hour.
+                    let slot = hash((self.config.seed, s.road, k));
+                    let roll = (slot >> 40) as f64 / (1u64 << 24) as f64;
+                    let mut rng = self.rng((slot, ((self.time / 4000.0) + roll) as i64));
+                    if count >= PARKED || self.flow.parked.contains(&slot) || !rng.random_bool(full)
+                    {
+                        continue;
+                    }
+                    let (p, t) = curb.at(7.0 + (k as f64 + 0.9) * STALL);
+                    let gap = p.truncate().distance(center);
+                    let hidden = opening || gap > 95.0;
+                    if gap > 150.0
+                        || !hidden
+                        || stops.iter().any(|q| q.distance(p.truncate()) < 24.0)
+                    {
+                        continue;
+                    }
+                    let kind = match rng.random::<f64>() {
+                        r if r < 0.36 => Kind::Sedan,
+                        r if r < 0.5 => Kind::Hatchback,
+                        r if r < 0.82 => Kind::Suv,
+                        r if r < 0.95 => Kind::Pickup,
+                        _ => Kind::Minivan,
+                    };
+                    let until = (((self.time / 4000.0) + roll).floor() + 1.0 - roll) * 4000.0;
+                    let off = (rng.random::<f64>() - 0.4) * 0.3;
+                    if self.stand(
+                        world,
+                        kind,
+                        p,
+                        t,
+                        off,
+                        slot,
+                        until,
+                        Activity::Parked,
+                        &mut rng,
+                    ) {
+                        count += 1;
+                    }
+                }
+            }
+            self.double_park(world, &s, &stops, work, &mut count);
+        }
+    }
+
+    /// Couriers and ride hailing stop in the right lane, sometimes at a bus
+    /// stop.
+    fn double_park(
+        &mut self,
+        world: &World,
+        s: &Arc<Street>,
+        stops: &[DVec2],
+        work: bool,
+        count: &mut usize,
+    ) {
+        let turn = (self.time / 420.0).floor();
+        let slot = hash((self.config.seed, s.road, turn as i64, 9u8));
+        let mut rng = self.rng(slot);
+        let line = &s.lanes[s.lanes.len() - 1].line;
+        let (p, _) = line.at(line.len() / 2.0);
+        let central = crate::signals::downtown(p.truncate());
+        let rate = match (central, work) {
+            (true, true) => 0.03,
+            (true, false) => 0.02,
+            _ => 0.002,
+        };
+        let odds = (rate * line.len() / 100.0 * self.config.mistakes).min(1.0);
+        if line.len() < 45.0
+            || s.speed > 16.0
+            || !rng.random_bool(odds)
+            || self.flow.parked.contains(&slot)
+        {
+            return;
+        }
+        let mut x = 20.0 + rng.random::<f64>() * (line.len() - 40.0);
+        // A bus stop looks like a free curb.
+        for q in stops {
+            let (at, left) = line.project(*q, 0.0..line.len());
+            if left.abs() < 8.0 && left < 0.0 && at > 12.0 && rng.random_bool(0.4) {
+                x = at;
+            }
+        }
+        let (p, t) = line.at(x);
+        let gap = p.truncate().distance(self.focus.truncate());
+        if gap > 170.0 || !self.opening() && gap < 90.0 {
+            return;
+        }
+        let kind = match rng.random::<f64>() {
+            r if r < 0.4 && work => Kind::DeliveryTruck,
+            r if r < 0.65 && work => Kind::CargoVan,
+            r if r < 0.8 => Kind::Sedan,
+            _ => Kind::Suv,
+        };
+        let until = (turn + 1.0) * 420.0 - rng.random::<f64>() * 200.0;
+        let off = -(s.lanes[s.lanes.len() - 1].width - kind.traits().width) / 2.0 - 0.2;
+        if self.stand(
+            world,
+            kind,
+            p,
+            t,
+            off,
+            slot,
+            until,
+            Activity::Standing,
+            &mut rng,
+        ) {
+            *count += 1;
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn stand(
+        &mut self,
+        world: &World,
+        kind: Kind,
+        p: DVec3,
+        t: DVec2,
+        aside: f64,
+        slot: u64,
+        until: f64,
+        activity: Activity,
+        rng: &mut Pcg32,
+    ) -> bool {
+        let traits = kind.traits();
+        let front = p + (t.perp() * aside).extend(0.0);
+        let wobble = (rng.random::<f64>() - 0.5) * 0.02;
+        let body = chain(
+            &kind.parts(),
+            traits.width,
+            traits.height,
+            front,
+            t.to_angle() + wobble,
+        );
+        if self.time >= until
+            || body
+                .iter()
+                .any(|s| self.space.blocked(&s.rect(), p.z, 0.4, None))
+        {
+            return false;
+        }
+        let temper = self.temper(kind, rng);
+        let mut course = Course::default();
+        course.push(
+            Place::Fixed(Arc::new(Line::new([p, p + t.extend(0.0) * 5.0]))),
+            0.0,
+            5.0,
+        );
+        self.add(world, kind, body, course, 0.0, 0.0, temper, rng);
+        let (v, d) = (
+            self.vehicles.last_mut().expect("just added"),
+            self.drivers.last_mut().expect("just added"),
+        );
+        v.activity = activity;
+        v.lights.hazard = activity == Activity::Standing;
+        d.role = Role::Idle { slot, until };
+        self.flow.parked.insert(slot);
+        true
+    }
+
+    /// Wanted and present vehicles by class of road, for debugging.
+    pub fn census(&self) -> String {
+        let mut rows: std::collections::BTreeMap<RoadClass, (f64, f64, f64)> = Default::default();
+        for s in &self.flow.region {
+            let r = rows.entry(s.street.class).or_default();
+            r.0 += s.wanted;
+            r.1 += s.street.lanes[0].line.len() / parts(s.street.lanes[0].line.len());
+        }
+        for (v, d) in self.vehicles.iter().zip(&self.drivers) {
+            if let Role::Car = d.role
+                && let Some(r) = d.course.limit(d.x).1
+            {
+                let class = self.streets.edge(r).class;
+                let row = rows.entry(class).or_default();
+                row.2 += v.presence;
+            }
+        }
+        format!(
+            "reach {:.2}, wanted, meters, and present: {rows:.0?}",
+            self.flow.reach
+        )
+    }
+
+    /// Changes lanes to get ahead, or because the lane ends.
+    pub(crate) fn weave(&mut self, i: usize) {
+        let turn = self.ticks + i as u64;
+        if !turn.is_multiple_of(3) {
+            return;
+        }
+        let at = self.drivers[i].course.lane(self.drivers[i].x);
+        let at = at.map(|(s, l, _)| (s.clone(), l));
+        self.drivers[i].trapped = at.is_some_and(|(s, l)| !self.goes_on(&s, l));
+        let d = &self.drivers[i];
+        let v = &self.vehicles[i];
+        if !d.trapped && !turn.is_multiple_of(5)
+            || d.passing.is_some()
+            || (d.aside - d.wanted_aside).abs() > 0.3
+            || v.kind.small()
+            || self.time - d.changed < if d.trapped { 1.0 } else { 7.0 }
+        {
+            return;
+        }
+        let Some((street, lane, left)) = d.course.lane(d.x) else {
+            return;
+        };
+        let street = street.clone();
+        if street.lanes.len() < 2 {
+            return;
+        }
+        let mut options: Vec<usize> = Vec::new();
+        if d.trapped {
+            let goes: Vec<usize> = street
+                .car_lanes()
+                .filter(|&l| self.goes_on(&street, l))
+                .collect();
+            let Some(&to) = goes.iter().min_by_key(|l| l.abs_diff(lane)) else {
+                return;
+            };
+            if to == lane {
+                return;
+            }
+            options.push(if to < lane { lane - 1 } else { lane + 1 });
+            let veer = if to < lane {
+                Turning::Left
+            } else {
+                Turning::Right
+            };
+            self.drivers[i].veer = veer;
+        } else {
+            let wanted = street.speed * d.temper.pace;
+            let held = matches!(d.cause, Cause::Behind(_)) && d.lead < 45.0;
+            let near = d.gate.as_ref().is_some_and(|g| g.enter - d.x < 25.0);
+            if !held || v.speed > wanted * 0.8 || near || left < 6.0 {
+                return;
+            }
+            options.extend(lane.checked_sub(1));
+            options.push(lane + 1);
+            options.retain(|&l| {
+                l < street.lanes.len()
+                    && street.lanes[l].kind == street.lanes[lane].kind
+                    && self.goes_on(&street, l)
+            });
+        }
+        let d = &self.drivers[i];
+        let v = &self.vehicles[i];
+        let (speed, lead) = (v.speed, d.lead);
+        let urgent = d.trapped && (left < 60.0 || d.still > 3.0);
+        for l in options {
+            if street.lanes[l].kind == LaneKind::Bus {
+                continue;
+            }
+            let line = &street.lanes[l].line;
+            let (at, aside) = line.project(v.front().truncate(), 0.0..line.len());
+            if at > line.len() - 2.0 || aside.abs() > 6.0 {
+                continue;
+            }
+            let (ahead, behind) = self.neighbors(i, line, at);
+            let brave = if d.temper.careless || urgent {
+                0.5
+            } else {
+                1.0
+            };
+            // From a standstill, steering over takes some length.
+            let room = if speed < 3.0 { 6.0 } else { 1.5 };
+            let front_ok = ahead.as_ref().is_none_or(|n| {
+                n.gap > room + (speed * 0.6 + (speed - n.speed).max(0.0) * 1.5) * brave
+            });
+            let rear_ok = behind.is_none_or(|n| {
+                n.gap > 1.5 + (n.speed * 0.7 + (n.speed - speed).max(0.0) * 2.0) * brave
+            });
+            let gain = d.trapped
+                || ahead.is_none_or(|n| n.gap > lead * 1.4 + 6.0 && n.speed > speed - 1.0);
+            if !front_ok || !rear_ok || !gain {
+                continue;
+            }
+            let now = self.time;
+            let d = &mut self.drivers[i];
+            d.course.switch(d.x, street.clone(), l, at);
+            d.aside = aside;
+            d.wanted_aside = 0.0;
+            d.changed = now;
+            d.trapped = false;
+            d.veer = if l < lane {
+                Turning::Left
+            } else {
+                Turning::Right
+            };
+            return;
+        }
+    }
+
+    fn goes_on(&mut self, s: &Street, lane: usize) -> bool {
+        match s.next {
+            Next::End => true,
+            Next::Road(_) => s.onward.iter().any(|l| l.from as usize == lane && !l.ends),
+            Next::Hub(j, arm) => {
+                let hub = self.streets.hub(j);
+                let mut links = hub
+                    .moves
+                    .iter()
+                    .filter(|m| m.from == arm)
+                    .flat_map(|m| &m.links)
+                    .peekable();
+                links.peek().is_none() || links.any(|l| l.from as usize == lane && !l.ends)
+            }
+        }
+    }
+
+    /// Whoever is next ahead and behind on a line.
+    pub(crate) fn neighbors(
+        &self,
+        i: usize,
+        line: &Line,
+        at: f64,
+    ) -> (Option<Neighbor>, Option<Neighbor>) {
+        let (p, t) = line.at(at);
+        let length = self.vehicles[i].length();
+        let spots = (-5..=4).map(|k| p.truncate() + t * (k as f64 * 11.0));
+        let mut near = Vec::new();
+        self.space.near(spots, 3.0, &mut near);
+        let (mut ahead, mut behind): (Option<Neighbor>, Option<Neighbor>) = (None, None);
+        for k in near {
+            let b = &self.space.bodies[k as usize];
+            if b.owner == Owner::Vehicle(i as u32)
+                || matches!(b.owner, Owner::Gate(_))
+                || (b.z - p.z).abs() > crate::space::LEVEL
+            {
+                continue;
+            }
+            let d = b.rect.center - p.truncate();
+            let (along, side) = (d.dot(t), t.perp_dot(d));
+            if side.abs() > b.rect.reach(t.perp()) + 1.3 {
+                continue;
+            }
+            let reach = b.rect.reach(t);
+            let (speed, front) = (b.velocity.dot(t), along + reach);
+            if along + reach > -length / 2.0 {
+                let gap = along - reach;
+                if ahead.as_ref().is_none_or(|a| gap < a.gap) {
+                    ahead = Some(Neighbor { gap, speed, front });
+                }
+            } else {
+                let gap = -length - (along + reach);
+                if behind.as_ref().is_none_or(|a| gap < a.gap) {
+                    behind = Some(Neighbor { gap, speed, front });
+                }
+            }
+        }
+        (ahead, behind)
+    }
+}
+
+/// A vehicle in the next lane.
+pub(crate) struct Neighbor {
+    /// Meters between bumpers; negative when side by side.
+    pub gap: f64,
+    pub speed: f64,
+    /// Meters from this vehicle's front to the other's.
+    pub front: f64,
+}

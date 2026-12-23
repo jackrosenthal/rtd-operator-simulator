@@ -45,8 +45,6 @@ impl Road {
 
 #[derive(Clone, Debug)]
 pub struct Lane {
-    /// Position in [`RoadEdge::lanes`].
-    pub index: u8,
     pub kind: LaneKind,
     pub turns: u8,
     pub width: f64,
@@ -74,9 +72,6 @@ pub enum Next {
 #[derive(Clone, Debug)]
 pub struct Street {
     pub road: Road,
-    /// Kept part of the edge, in meters along the travel direction.
-    pub start: f64,
-    pub end: f64,
     /// Travel lanes, left to right.
     pub lanes: Vec<Lane>,
     pub class: RoadClass,
@@ -85,18 +80,12 @@ pub struct Street {
     pub next: Next,
     /// Lane links to the next road; empty before an intersection.
     pub onward: Vec<Link>,
-    /// Width of the parking lane at the right curb.
-    pub parking: Option<f64>,
-    /// From the road's centerline to the right pavement edge.
-    pub half: f64,
+    /// Center of the parking lane at the right curb.
+    pub parking: Option<Line>,
     pub one_way: bool,
 }
 
 impl Street {
-    pub fn len(&self) -> f64 {
-        self.end - self.start
-    }
-
     pub fn car_lanes(&self) -> impl DoubleEndedIterator<Item = usize> + '_ {
         (0..self.lanes.len()).filter(|&i| self.lanes[i].kind != LaneKind::Bus)
     }
@@ -113,6 +102,8 @@ pub struct Link {
     pub leave: f64,
     pub enter: f64,
     pub line: Line,
+    /// The first lane ends here, and squeezes into the next.
+    pub ends: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -129,7 +120,6 @@ pub struct Arm {
     pub class: RoadClass,
     pub link: bool,
     pub name: Option<u32>,
-    pub half: f64,
     pub speed: f64,
     pub height: f64,
 }
@@ -156,9 +146,7 @@ impl Move {
 #[derive(Clone, Debug)]
 pub struct Hub {
     pub ix: JunctionIx,
-    pub control: Control,
     pub center: DVec2,
-    pub height: f64,
     pub radius: f64,
     pub arms: Vec<Arm>,
     pub moves: Vec<Move>,
@@ -246,7 +234,7 @@ impl Outline {
 pub struct Streets {
     pub graph: Arc<RoadGraph>,
     streets: FxHashMap<Road, Arc<Street>>,
-    hubs: FxHashMap<JunctionIx, Arc<Hub>>,
+    pub(crate) hubs: FxHashMap<JunctionIx, Arc<Hub>>,
     arms: FxHashMap<JunctionIx, Arc<Vec<Arm>>>,
 }
 
@@ -394,8 +382,11 @@ impl Streets {
                     stop = Some(clear + 1.2 + STOP_WIDTH);
                 }
             }
+            // Between close intersections, both share the road.
+            let between = self.to_junction(*n, *e);
             // Meters outward to a cut on one road of the chain.
             let cut = |out: f64, arriving: bool| {
+                let out = out.min(between * if arriving { 0.62 } else { 0.32 });
                 let mut base = 0.0;
                 let mut last = None;
                 for &r in &o.chain {
@@ -411,7 +402,7 @@ impl Streets {
                         Cut { road: r, at }
                     });
                     base += whole;
-                    if out < base - 1.0 {
+                    if out < base - 1.0f64.min(whole * 0.05) {
                         break;
                     }
                 }
@@ -437,7 +428,6 @@ impl Streets {
                 class: edge.class,
                 link: edge.link,
                 name: edge.name,
-                half: edge.width() as f64 / 2.0,
                 speed: edge.speed_limit as f64,
                 height,
             });
@@ -445,6 +435,25 @@ impl Streets {
         let arms = Arc::new(arms);
         self.arms.insert(ix, arms.clone());
         arms
+    }
+
+    /// Meters from a node along an edge to the next intersection.
+    fn to_junction(&self, node: NodeIx, edge: EdgeIx) -> f64 {
+        let g = &*self.graph;
+        let (mut at, mut e, mut len) = (node, edge, 0.0);
+        for _ in 0..8 {
+            let r = &g.edges[e.ix()];
+            len += self.length(e);
+            at = if r.from == at { r.to } else { r.from };
+            if g.nodes[at.ix()].junction.is_some() {
+                return len;
+            }
+            match continuation(g, e, at) {
+                Some(n) if len < 2.0 * REACH => e = n,
+                _ => break,
+            }
+        }
+        f64::INFINITY
     }
 
     fn crosswalk(&self, o: &Outline, trim: f64, control: Control, r: &RoadEdge) -> Option<f64> {
@@ -535,7 +544,6 @@ impl Streets {
         let mut lanes: Vec<Lane> = (0..e.lanes.len())
             .filter(|&i| travel(e.lanes[i].kind) && e.lanes[i].forward == road.forward())
             .map(|i| Lane {
-                index: i as u8,
                 kind: e.lanes[i].kind,
                 turns: e.lanes[i].turns,
                 width: e.lanes[i].width as f64,
@@ -548,25 +556,17 @@ impl Streets {
         if !road.forward() {
             lanes.reverse();
         }
-        let curb = if road.forward() {
-            e.lanes.last()
-        } else {
-            e.lanes.first()
-        };
+        let curb = if road.forward() { e.lanes.len() - 1 } else { 0 };
         let mut s = Street {
             road,
-            start,
-            end,
             lanes,
             class: e.class,
             link: e.link,
             speed: e.speed_limit as f64,
             next,
             onward: vec![],
-            parking: curb
-                .filter(|l| l.kind == LaneKind::Parking)
-                .map(|l| l.width as f64),
-            half: e.width() as f64 / 2.0,
+            parking: (e.lanes[curb].kind == LaneKind::Parking)
+                .then(|| lane_line(e, curb, &drift, road.forward()).cut(start, end)),
             one_way: e
                 .lanes
                 .iter()
@@ -602,7 +602,6 @@ impl Streets {
         let mut lanes: Vec<Lane> = (0..e.lanes.len())
             .filter(|&i| travel(e.lanes[i].kind) && e.lanes[i].forward == road.forward())
             .map(|i| Lane {
-                index: i as u8,
                 kind: e.lanes[i].kind,
                 turns: e.lanes[i].turns,
                 width: e.lanes[i].width as f64,
@@ -617,8 +616,6 @@ impl Streets {
         }
         Some(Arc::new(Street {
             road,
-            start: 0.0,
-            end,
             lanes,
             class: e.class,
             link: e.link,
@@ -626,7 +623,6 @@ impl Streets {
             next: Next::End,
             onward: vec![],
             parking: None,
-            half: e.width() as f64 / 2.0,
             one_way: false,
         }))
     }
@@ -677,11 +673,40 @@ impl Streets {
             && arms
                 .iter()
                 .all(|a| matches!(a.control, Control::None | Control::Yield));
-        let mut moves = Vec::new();
+        let mut moves: Vec<Move> = Vec::new();
+        // Which lanes a way takes where ways part or join: the first lane of
+        // `whole`, for a way of `part` lanes among others.
+        let window = |whole: &Street, part: &Street, others: Vec<(f64, usize)>, side: f64| {
+            let (n, own) = (whole.lanes.len(), part.lanes.len().min(whole.lanes.len()));
+            let total: usize = others.iter().map(|o| o.1).sum();
+            let before: usize = others.iter().filter(|o| o.0 > side).map(|o| o.1).sum();
+            let first = if total > own {
+                (before * (n - own)).div_ceil(total - own).min(n - own)
+            } else {
+                0
+            };
+            if others.len() < 2 {
+                0..n
+            } else {
+                first..first + own
+            }
+        };
+        // How far left a way lies, some way out.
+        let side = |along: DVec2, s: &Street, exit: bool| {
+            let l = &s.lanes[s.lanes.len() / 2].line;
+            let out = l.len().min(35.0);
+            let p = l.at(if exit { out } else { l.len() - out }).0.truncate();
+            along.perp_dot(p)
+        };
         for (i, (entry, _)) in streets.iter().enumerate() {
             let Some(entry) = entry else { continue };
+            // Around the nose of a median, back onto the same street.
+            let returns = |k: usize| {
+                let bend = angle(-arms[i].dir, arms[k].dir).abs().to_degrees();
+                bend > 120.0 && arms[k].name.is_some() && arms[k].name == arms[i].name
+            };
             let turns: Vec<_> = (0..arms.len())
-                .filter(|&k| k != i && arms[k].edge != arms[i].edge)
+                .filter(|&k| k != i && arms[k].edge != arms[i].edge && !returns(k))
                 .filter_map(|k| {
                     let exit = streets[k].1.as_ref()?;
                     let turn = Turn::from_angle(angle(-arms[i].dir, arms[k].dir));
@@ -690,7 +715,26 @@ impl Streets {
                 .collect();
             let through = turns.iter().any(|t| t.1 == Turn::Through);
             for &(k, turn, exit) in &turns {
-                let links = links(entry, exit, turn, through, merge, &turns);
+                let parts = turn == Turn::Through && {
+                    let same = |t: &&(usize, Turn, &Arc<Street>)| t.1 == Turn::Through;
+                    merge || turns.iter().filter(same).count() > 1
+                };
+                let links = if parts {
+                    let along = -arms[i].dir;
+                    let exits = turns.iter().filter(|t| t.1 == Turn::Through);
+                    let exits = exits.map(|t| (side(along, t.2, true), t.2.lanes.len()));
+                    let from = window(entry, exit, exits.collect(), side(along, exit, true));
+                    let entries = streets.iter().enumerate().filter_map(|(m, s)| {
+                        let s = s.0.as_ref()?;
+                        let joins =
+                            (-arms[m].dir).dot(arms[k].dir) > 0.7 && arms[m].edge != arms[k].edge;
+                        joins.then(|| (side(along, s, false), s.lanes.len()))
+                    });
+                    let to = window(exit, entry, entries.collect(), side(along, entry, false));
+                    parallel(entry, from, exit, to)
+                } else {
+                    links(entry, exit, turn, through)
+                };
                 if !links.is_empty() {
                     moves.push(Move {
                         from: i as u8,
@@ -701,6 +745,10 @@ impl Streets {
                     });
                 }
             }
+        }
+        for (i, (entry, _)) in streets.iter().enumerate() {
+            let Some(entry) = entry else { continue };
+            stray(i as u8, entry, &streets, merge, &mut moves);
         }
         let n = moves.len();
         let mut zones = vec![None; n * n];
@@ -742,9 +790,7 @@ impl Streets {
             .fold(8.0, f64::max);
         let hub = Arc::new(Hub {
             ix,
-            control: j.control,
             center,
-            height: arms.first().map_or(0.0, |a| a.height),
             radius,
             arms: (*arms).clone(),
             moves,
@@ -759,24 +805,30 @@ impl Streets {
 /// Stretches where vehicles on two moves would touch.
 fn overlap(a: &Move, b: &Move) -> Option<(Zone, Zone)> {
     const CLEAR: f64 = 2.4;
+    // Oncoming traffic passes closely in narrow places.
+    const ONCOMING: f64 = 2.1;
     let mut out: Option<(Zone, Zone)> = None;
     let grow = |z: &mut Zone, s: f64| {
         z.start = z.start.min(s);
         z.end = z.end.max(s);
     };
-    let sample = |l: &Line| -> Vec<(f64, DVec2)> {
+    let sample = |l: &Line| -> Vec<(f64, DVec2, DVec2)> {
         let n = (l.len() / 1.5).ceil().max(1.0);
         (0..=n as usize)
             .map(|i| l.len() * i as f64 / n)
-            .map(|s| (s, l.at(s).0.truncate()))
+            .map(|s| {
+                let (p, t) = l.at(s);
+                (s, p.truncate(), t)
+            })
             .collect()
     };
     for l in &a.links {
         let p = sample(&l.line);
         for m in &b.links {
-            for (t, q) in sample(&m.line) {
-                for &(s, p) in &p {
-                    if p.distance_squared(q) < CLEAR * CLEAR {
+            for (t, q, e) in sample(&m.line) {
+                for &(s, p, d) in &p {
+                    let clear = if d.dot(e) < -0.8 { ONCOMING } else { CLEAR };
+                    if p.distance_squared(q) < clear * clear {
                         let (x, y) = out
                             .get_or_insert((Zone { start: s, end: s }, Zone { start: t, end: t }));
                         grow(x, s);
@@ -839,7 +891,7 @@ fn link(from: (usize, &Lane), to: (usize, &Lane), gentle: bool) -> Link {
     } else if aside < 0.15 && bend < 0.03 {
         0.05
     } else {
-        (aside * 6.0 + bend * 12.0).clamp(2.0, 28.0)
+        (aside * 6.0 + bend * 12.0).clamp(2.0, 55.0)
     };
     let (leave, enter) = (reach.min(a.len() * 0.45), reach.min(b.len() * 0.45));
     let ((p, t), (q, u)) = (a.at(a.len() - leave), b.at(enter));
@@ -849,6 +901,7 @@ fn link(from: (usize, &Lane), to: (usize, &Lane), gentle: bool) -> Link {
         leave,
         enter,
         line: connect(p, t, q, u),
+        ends: false,
     }
 }
 
@@ -887,7 +940,19 @@ fn onward(from: &Street, to: &Street) -> Vec<Link> {
             add(i, k);
         }
     }
+    dropped(from, to, &pairs, &mut out);
     out
+}
+
+/// Leads lanes which end into the nearest lane that goes on.
+fn dropped(from: &Street, to: &Street, pairs: &[(usize, usize, f64)], out: &mut Vec<Link>) {
+    for (i, lane) in from.lanes.iter().enumerate() {
+        let near = pairs.iter().find(|p| p.0 == i && p.2 < 8.0);
+        if let Some(&(_, k, _)) = near.filter(|_| out.iter().all(|l| l.from as usize != i)) {
+            let l = link((i, lane), (k, &to.lanes[k]), true);
+            out.push(Link { ends: true, ..l });
+        }
+    }
 }
 
 fn permits(entry: &Street, lane: usize, turn: Turn, through: bool) -> bool {
@@ -910,39 +975,84 @@ fn permits(entry: &Street, lane: usize, turn: Turn, through: bool) -> bool {
     edge || !through && cars.len() > 2
 }
 
-fn links(
+/// Links between lanes which run side by side.
+fn parallel(
     entry: &Street,
+    from: std::ops::Range<usize>,
     exit: &Street,
-    turn: Turn,
-    through: bool,
-    merge: bool,
-    turns: &[(usize, Turn, &Arc<Street>)],
+    to: std::ops::Range<usize>,
 ) -> Vec<Link> {
+    let mut add = Vec::new();
+    if from.len() == to.len() {
+        add.extend(from.zip(to));
+    } else {
+        let (mut used, mut reached) = (vec![], vec![]);
+        for (i, k, _) in aligned(entry, exit) {
+            if from.contains(&i) && to.contains(&k) && !used.contains(&i) && !reached.contains(&k) {
+                used.push(i);
+                reached.push(k);
+                add.push((i, k));
+            }
+        }
+        add.sort_unstable();
+    }
+    add.into_iter()
+        .map(|(i, k)| link((i, &entry.lanes[i]), (k, &exit.lanes[k]), true))
+        .collect()
+}
+
+/// The streets which lead in and out along an arm.
+type Ends = (Option<Arc<Street>>, Option<Arc<Street>>);
+
+/// Gives lanes without a way on the way of the lane beside them.
+fn stray(arm: u8, entry: &Street, streets: &[Ends], merge: bool, moves: &mut [Move]) {
+    for i in entry.car_lanes() {
+        let near = moves
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.from == arm)
+            .flat_map(|(k, m)| {
+                m.links
+                    .iter()
+                    .map(move |l| (l.from.abs_diff(i as u8), k, l.to))
+            })
+            .min();
+        let Some((_, k, to)) = near.filter(|n| n.0 > 0) else {
+            continue;
+        };
+        if let Some(exit) = &streets[moves[k].to as usize].1 {
+            let to = to as usize;
+            let l = link((i, &entry.lanes[i]), (to, &exit.lanes[to]), merge);
+            moves[k].links.push(Link { ends: true, ..l });
+            moves[k].links.sort_by_key(|l| l.from);
+        }
+    }
+}
+
+fn links(entry: &Street, exit: &Street, turn: Turn, through: bool) -> Vec<Link> {
     let busway = exit.class == RoadClass::Busway;
-    if merge || turn == Turn::Through {
+    if turn == Turn::Through {
         let mut out = Vec::new();
         let mut used = vec![false; entry.lanes.len()];
         let mut reached = vec![false; exit.lanes.len()];
-        let split = turns.iter().filter(|t| t.1 == Turn::Through).count() > 1;
         for (i, k, aside) in aligned(entry, exit) {
             let same =
                 (entry.lanes[i].kind == LaneKind::Bus) == (exit.lanes[k].kind == LaneKind::Bus);
-            let far = if merge { 4.0 } else { 9.0 };
             if used[i]
                 || reached[k]
                 || !same && !busway
-                || aside > far
-                || !merge && !split && !permits(entry, i, turn, through)
+                || aside > 9.0
+                || !permits(entry, i, turn, through)
             {
                 continue;
             }
             (used[i], reached[k]) = (true, true);
-            out.push(link((i, &entry.lanes[i]), (k, &exit.lanes[k]), merge));
+            out.push(link((i, &entry.lanes[i]), (k, &exit.lanes[k]), false));
         }
         if out.is_empty()
             && let Some(&(i, k, _)) = aligned(entry, exit).first()
         {
-            out.push(link((i, &entry.lanes[i]), (k, &exit.lanes[k]), merge));
+            out.push(link((i, &entry.lanes[i]), (k, &exit.lanes[k]), false));
         }
         out.sort_by_key(|l| l.from);
         return out;

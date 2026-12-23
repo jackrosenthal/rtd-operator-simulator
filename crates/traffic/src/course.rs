@@ -1,14 +1,14 @@
 //! The line a vehicle follows, and what the line passes.
 
 use std::collections::VecDeque;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use glam::{DVec2, DVec3};
-use rtd_core::world::{Control, EdgeIx, JunctionIx};
+use rtd_core::world::{Control, EdgeIx, JunctionIx, RoadGraph};
 use rtd_world::{RoadPath, Turn};
 
 use crate::geom::Line;
-use crate::streets::{Hub, Next, Road, Street, Streets};
+use crate::streets::{Cut, Hub, Link, Next, Road, Street, Streets};
 
 /// An intersection on a course.  Distances are course meters.
 #[derive(Clone, Debug)]
@@ -17,6 +17,8 @@ pub struct Gate {
     /// Position in [`Hub::moves`], when the graph has the move.
     pub mv: Option<u8>,
     pub arm: Option<u8>,
+    /// Lane on the way out, when known.
+    pub to: Option<u8>,
     pub control: Control,
     pub turn: Turn,
     /// Stop line, and the end of the intersection.
@@ -25,80 +27,151 @@ pub struct Gate {
 }
 
 /// A fixed line: a scheduled shape, or a computed route.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Track {
     pub line: Line,
-    pub gates: Vec<Gate>,
     /// Start of each stretch, its speed limit, and its road.
-    pub limits: Vec<(f64, f64, Option<Road>)>,
+    limits: Vec<(f64, f64, Option<Road>)>,
+    points: Vec<Point>,
 }
 
+/// An intersection on a track, worked out when someone comes near.
+#[derive(Debug)]
+struct Point {
+    at: f64,
+    exit: f64,
+    junction: JunctionIx,
+    approach: EdgeIx,
+    next: Option<EdgeIx>,
+    control: Control,
+    turn: Turn,
+    gate: OnceLock<Gate>,
+}
+
+/// Intersections reach at most this far from their nodes.
+const WIDEST: f64 = 65.0;
+
 impl Track {
-    pub fn new(streets: &mut Streets, path: &RoadPath) -> Self {
+    pub fn new(graph: &RoadGraph, path: &RoadPath) -> Self {
         let line = Line::new(path.points.iter().copied());
         // Road paths measure in three dimensions.
         let scale = line.len() / path.length().max(1e-6);
-        let mut gates = Vec::new();
-        for c in &path.controls {
-            let Some(j) = c.junction else { continue };
-            let hub = streets.hub(j);
-            let arm = hub
-                .arms
-                .iter()
-                .position(|a| a.edge == c.approach && a.entry.is_some());
-            let (at, exit) = (c.dist * scale, c.exit * scale);
-            let place = |cut: Option<crate::streets::Cut>, streets: &mut Streets, last: bool| {
-                let s = streets.street(cut?.road)?;
-                let l = &s.lanes[s.lanes.len() - 1].line;
-                Some(l.at(if last { l.len() } else { 0.0 }).0.truncate())
-            };
-            let enter = arm
-                .and_then(|a| place(hub.arms[a].entry, streets, true))
-                .map(|p| line.project(p, (at - 60.0).max(0.0)..at).0)
-                .unwrap_or((at - 6.0).max(0.0));
-            let next = path
-                .leg_at(c.exit + 0.5)
-                .and_then(|l| l.edge)
-                .and_then(|e| hub.arms.iter().position(|a| a.edge == EdgeIx(e)));
-            let exit = next
-                .and_then(|a| place(hub.arms[a].exit, streets, false))
-                .map(|p| line.project(p, exit..exit + 60.0).0)
-                .unwrap_or(exit + 6.0);
-            let mv = arm.and_then(|a| hub.find(a, next?)).map(|m| m as u8);
-            gates.push(Gate {
-                control: arm.map_or(c.control, |a| hub.arms[a].control),
-                turn: c.turn,
-                hub,
-                mv,
-                arm: arm.map(|a| a as u8),
-                enter,
-                exit: exit.max(enter + 1.0),
-            });
-        }
-        // Clusters which touch would otherwise overlap.
-        for i in 1..gates.len() {
-            let before = gates[i - 1].exit;
-            if gates[i].enter < before {
-                let mid = (gates[i].enter + before) / 2.0;
-                gates[i - 1].exit = mid.max(gates[i - 1].enter + 1.0);
-                gates[i].enter = mid;
-                gates[i].exit = gates[i].exit.max(mid + 1.0);
-            }
-        }
+        let points = path
+            .controls
+            .iter()
+            .filter_map(|c| {
+                Some(Point {
+                    at: c.dist * scale,
+                    exit: c.exit * scale,
+                    junction: c.junction?,
+                    approach: c.approach,
+                    next: path.leg_at(c.exit + 0.5).and_then(|l| l.edge).map(EdgeIx),
+                    control: c.control,
+                    turn: c.turn,
+                    gate: OnceLock::new(),
+                })
+            })
+            .collect();
         let limits = path
             .legs
             .iter()
             .map(|l| {
                 let road = l.edge.map(|e| Road::new(EdgeIx(e), l.forward));
-                let speed = road.map_or(6.7, |r| streets.edge(r).speed_limit as f64);
+                let speed = road.map_or(6.7, |r| graph.edges[r.edge().ix()].speed_limit as f64);
                 (l.start as f64 * scale, speed, road)
             })
             .collect();
         Self {
             line,
-            gates,
             limits,
+            points,
         }
+    }
+
+    /// Works out the intersections on a stretch.  [`Self::gate`] knows only
+    /// those.
+    pub fn prepare(&self, streets: &mut Streets, from: f64, to: f64) {
+        let first = self.points.partition_point(|p| p.exit < from - WIDEST);
+        for p in &self.points[first..] {
+            if p.at > to + WIDEST {
+                break;
+            }
+            p.gate.get_or_init(|| self.cross(p, streets));
+        }
+    }
+
+    fn cross(&self, p: &Point, streets: &mut Streets) -> Gate {
+        let hub = streets.hub(p.junction);
+        let arm = hub
+            .arms
+            .iter()
+            .position(|a| a.edge == p.approach && a.entry.is_some());
+        let place = |cut: Option<Cut>, streets: &mut Streets, last: bool| {
+            let s = streets.street(cut?.road)?;
+            let l = &s.lanes[s.lanes.len() - 1].line;
+            Some(l.at(if last { l.len() } else { 0.0 }).0.truncate())
+        };
+        let line = &self.line;
+        let enter = arm
+            .and_then(|a| place(hub.arms[a].entry, streets, true))
+            .map(|q| line.project(q, (p.at - 60.0).max(0.0)..p.at).0)
+            .unwrap_or((p.at - 6.0).max(0.0));
+        let next = p
+            .next
+            .and_then(|e| hub.arms.iter().position(|a| a.edge == e));
+        let exit = next
+            .and_then(|a| place(hub.arms[a].exit, streets, false))
+            .map(|q| line.project(q, p.exit..p.exit + 60.0).0)
+            .unwrap_or(p.exit + 6.0);
+        let mv = arm.and_then(|a| hub.find(a, next?)).map(|m| m as u8);
+        Gate {
+            control: arm.map_or(p.control, |a| hub.arms[a].control),
+            turn: p.turn,
+            hub,
+            mv,
+            arm: arm.map(|a| a as u8),
+            to: None,
+            enter,
+            exit: exit.max(enter + 1.0),
+        }
+    }
+
+    /// The first intersection which ends beyond `x` and starts before `end`.
+    fn gate(&self, x: f64, end: f64) -> Option<Gate> {
+        let known = |i: usize| self.points.get(i).and_then(|p| p.gate.get());
+        let first = self.points.partition_point(|p| p.exit < x - WIDEST);
+        for i in first..self.points.len() {
+            if self.points[i].at > end + WIDEST {
+                break;
+            }
+            let Some(g) = known(i) else { continue };
+            // Another node of the intersection just passed.
+            let again = i > 0 && self.points[i - 1].junction == self.points[i].junction;
+            if g.arm.is_none() && again {
+                continue;
+            }
+            let (mut enter, mut exit) = (g.enter, g.exit);
+            // Clusters which touch would otherwise overlap.
+            if let Some(b) = i.checked_sub(1).and_then(known)
+                && b.exit > enter
+            {
+                enter = (enter + b.exit) / 2.0;
+            }
+            if let Some(n) = known(i + 1)
+                && n.enter < exit
+            {
+                exit = (n.enter + exit) / 2.0;
+            }
+            exit = exit.max(enter + 0.5);
+            if exit > x && enter < end {
+                return Some(Gate {
+                    enter,
+                    exit,
+                    ..g.clone()
+                });
+            }
+        }
+        None
     }
 
     pub fn limit(&self, s: f64) -> (f64, Option<Road>) {
@@ -116,6 +189,8 @@ pub enum Place {
     /// A link through an intersection: positions of the move and the link.
     Cross(Arc<Hub>, u8, u8),
     Track(Arc<Track>),
+    /// A place to stand.
+    Fixed(Arc<Line>),
 }
 
 impl Place {
@@ -125,6 +200,7 @@ impl Place {
             Self::Onward(s, l) => &s.onward[*l as usize].line,
             Self::Cross(h, m, l) => &h.moves[*m as usize].links[*l as usize].line,
             Self::Track(t) => &t.line,
+            Self::Fixed(l) => l,
         }
     }
 }
@@ -176,6 +252,20 @@ impl Course {
         s.place.line().at(s.from + x - s.start)
     }
 
+    /// Works out the intersections ahead on a fixed track.
+    pub fn prepare(&self, streets: &mut Streets, x: f64) {
+        if let Some(Seg {
+            place: Place::Track(t),
+            from,
+            start,
+            ..
+        }) = self.segs.back()
+        {
+            let at = from + x - start;
+            t.prepare(streets, at - 40.0, at + 260.0);
+        }
+    }
+
     /// Forgets what lies behind.
     pub fn trim(&mut self, x: f64) {
         while self.segs.len() > 1 && self.segs[0].end < x {
@@ -210,13 +300,14 @@ impl Course {
                 break;
             }
             match &s.place {
-                Place::Cross(h, m, _) => {
+                Place::Cross(h, m, l) => {
                     let mv = &h.moves[*m as usize];
                     let arm = &h.arms[mv.from as usize];
                     return Some(Gate {
                         hub: h.clone(),
                         mv: Some(*m),
                         arm: Some(mv.from),
+                        to: Some(mv.links[*l as usize].to),
                         control: arm.control,
                         turn: mv.turn,
                         enter: s.start - s.from,
@@ -225,14 +316,11 @@ impl Course {
                 }
                 Place::Track(t) => {
                     let shift = s.start - s.from;
-                    let i = t.gates.partition_point(|g| g.exit + shift <= x);
-                    if let Some(g) = t.gates.get(i)
-                        && g.enter + shift < (x + range).min(s.end)
-                    {
+                    if let Some(g) = t.gate(x - shift, (x + range).min(s.end) - shift) {
                         return Some(Gate {
                             enter: g.enter + shift,
                             exit: g.exit + shift,
-                            ..g.clone()
+                            ..g
                         });
                     }
                 }
@@ -253,6 +341,38 @@ impl Course {
                 (speed(mv.from).min(speed(mv.to)), None)
             }
             Place::Track(t) => t.limit(s.from + x - s.start),
+            Place::Fixed(_) => (0.0, None),
+        }
+    }
+
+    /// The way beside the current one which the current one squeezes into
+    /// within `range` meters.
+    pub fn squeeze(&self, x: f64, range: f64) -> Option<&Line> {
+        let i = self.index(x);
+        let beside = |links: &'_ [Link], l: u8| {
+            let link = &links[l as usize];
+            let k = links.iter().position(|o| o.to == link.to && !o.ends);
+            k.filter(|_| link.ends)
+        };
+        let joins = |p: &Place| match p {
+            Place::Onward(s, l) => beside(&s.onward, *l),
+            Place::Cross(h, m, l) => beside(&h.moves[*m as usize].links, *l),
+            _ => None,
+        };
+        match &self.segs[i].place {
+            Place::Lane(street, _) => {
+                let next = self.segs.get(i + 1).filter(|n| n.start < x + range)?;
+                let k = joins(&next.place)?;
+                let from = match &next.place {
+                    Place::Onward(s, _) => s.onward[k].from,
+                    Place::Cross(h, m, _) => h.moves[*m as usize].links[k].from,
+                    _ => return None,
+                };
+                Some(&street.lanes[from as usize].line)
+            }
+            p @ Place::Onward(s, _) => joins(p).map(|k| &s.onward[k].line),
+            p @ Place::Cross(h, m, _) => joins(p).map(|k| &h.moves[*m as usize].links[k].line),
+            _ => None,
         }
     }
 
@@ -277,8 +397,6 @@ pub struct Choice {
 /// How a course goes on.
 pub enum Extension {
     Added,
-    /// The lane ends, but the street goes on: change lanes.
-    LaneEnds,
     /// The road ends.
     End,
 }
@@ -317,7 +435,7 @@ impl Course {
             return Extension::End;
         };
         let (street, lane) = match &last.place {
-            Place::Track(_) => return Extension::End,
+            Place::Track(_) | Place::Fixed(_) => return Extension::End,
             Place::Lane(s, l) => (s.clone(), *l),
             Place::Onward(s, l) => {
                 let link = &s.onward[*l as usize];
@@ -344,7 +462,7 @@ impl Course {
                     .filter(|&i| street.onward[i].from == lane)
                     .collect();
                 if options.is_empty() {
-                    return Extension::LaneEnds;
+                    return Extension::End;
                 }
                 // Most traffic keeps to the first lane; the rest opens a turn
                 // lane.
@@ -373,10 +491,7 @@ impl Course {
                     }
                 }
                 let total: f64 = options.iter().map(|o| o.2).sum();
-                if options.is_empty() {
-                    return Extension::LaneEnds;
-                }
-                if total <= 0.0 && !choice.bus {
+                if options.is_empty() || total <= 0.0 && !choice.bus {
                     return Extension::End;
                 }
                 let mut left = choice.roll * total;
@@ -423,9 +538,5 @@ impl Course {
             start: x,
             end: x + (length - at).max(0.01),
         });
-    }
-
-    pub fn passes(&self, x: f64, hub: JunctionIx) -> bool {
-        self.gate(x, 200.0).is_some_and(|g| g.hub.ix == hub)
     }
 }

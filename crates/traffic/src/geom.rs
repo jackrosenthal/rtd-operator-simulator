@@ -152,6 +152,25 @@ impl Rect {
             .fold(f64::INFINITY, f64::min)
     }
 
+    fn holds(&self, p: DVec2) -> bool {
+        let d = p - self.center;
+        d.dot(self.axis).abs() <= self.half.x && self.axis.perp_dot(d).abs() <= self.half.y
+    }
+
+    /// About where two overlapping boxes touch.
+    pub fn contact(&self, o: &Rect) -> DVec2 {
+        let (a, b) = (self.corners(), o.corners());
+        let inside = a.iter().filter(|p| o.holds(**p));
+        let inside: Vec<DVec2> = inside
+            .chain(b.iter().filter(|p| self.holds(**p)))
+            .copied()
+            .collect();
+        if inside.is_empty() {
+            return o.center;
+        }
+        inside.iter().sum::<DVec2>() / inside.len() as f64
+    }
+
     pub fn corners(&self) -> [DVec2; 4] {
         let (x, y) = (self.axis * self.half.x, self.axis.perp() * self.half.y);
         [

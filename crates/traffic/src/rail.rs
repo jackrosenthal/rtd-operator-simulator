@@ -171,6 +171,8 @@ struct Site {
     warning: f64,
     /// Where cars wait: one body for each road that leads in.
     gates: Vec<Rect>,
+    /// Where tracks meet roads.
+    tracks: Vec<DVec2>,
     z: f64,
     radius: f64,
 }
@@ -560,6 +562,7 @@ impl Rail {
                     let s = &mut self.sites[k];
                     s.state.gated |= gated;
                     s.radius = s.radius.max(s.center.distance(p));
+                    s.tracks.push(p);
                 }
                 // Freight tracks alone never see a train here.
                 (None, None) => {}
@@ -586,6 +589,7 @@ impl Rail {
                             COMMUTER_WARNING
                         },
                         gates: vec![],
+                        tracks: vec![p],
                         z,
                         radius: 0.0,
                     });
@@ -718,6 +722,28 @@ impl Rail {
         });
         self.tracks.insert(ix, track.clone());
         track
+    }
+
+    /// Whether a vehicle stands on the tracks while a train comes.
+    pub fn endangers(&self, v: &Vehicle) -> bool {
+        self.sites.iter().any(|s| {
+            s.state.active
+                && s.center.distance_squared(v.front().truncate()) < 3600.0
+                && v.sections.iter().any(|b| {
+                    let r = b.rect();
+                    s.center.distance(r.center) < s.radius + 2.0 + r.half.x
+                })
+        })
+    }
+
+    /// Meters from a point to the far side of a crossing's last track.
+    pub(crate) fn crossing_end(&self, k: u32, from: DVec2, heading: DVec2) -> f64 {
+        let tracks = self.sites[k as usize].tracks.iter();
+        tracks
+            .map(|p| *p - from)
+            .filter(|d| d.perp_dot(heading).abs() < 12.0)
+            .map(|d| d.dot(heading) + 4.0)
+            .fold(0.0, f64::max)
     }
 
     /// Whether trains keep each arm of an intersection closed.
@@ -940,39 +966,26 @@ impl Traffic {
             s.previous = s.pose;
         }
         self.vehicles.push(out);
-        self.drivers.push(Driver {
-            course: Course::default(),
-            x,
-            aside: 0.0,
-            wanted_aside: 0.0,
-            temper: Temper {
-                pace: rng.random_range(0.93..1.0),
-                headway: 3.0,
-                standoff: 8.0,
-                accel: 1.0,
-                brake: 1.0,
-                lateral: 1.0,
-                margin: 0.0,
-                careless: false,
-            },
-            rng,
-            still: 0.0,
-            waiting: None,
-            role: Role::Train(Box::new(Run {
-                vehicle: v,
-                trip: k as usize,
-                phase,
-                track,
-            })),
-            leaving: false,
-            signal: Turning::Straight,
-            gate: None,
-            lead: f64::INFINITY,
-            passing: None,
-            looked: None,
-            cause: Default::default(),
-            squeeze: 0.0,
-        });
+        let temper = Temper {
+            pace: rng.random_range(0.93..1.0),
+            headway: 3.0,
+            standoff: 8.0,
+            accel: 1.0,
+            brake: 1.0,
+            lateral: 1.0,
+            margin: 0.0,
+            careless: false,
+            react: 0.0,
+            courteous: true,
+        };
+        let role = Role::Train(Box::new(Run {
+            vehicle: v,
+            trip: k as usize,
+            phase,
+            track,
+        }));
+        self.drivers
+            .push(Driver::new(Course::default(), x, 0.0, temper, rng, role));
     }
 
     fn list_trains(&mut self) {
@@ -1204,11 +1217,6 @@ impl Traffic {
     /// How a crossing looks to someone on the road.
     pub(crate) fn crossing(&self, k: u32) -> &Crossing {
         &self.rail.sites[k as usize].state
-    }
-
-    /// Meters of road which a crossing covers past its gate.
-    pub(crate) fn crossing_depth(&self, k: u32) -> f64 {
-        self.rail.sites[k as usize].radius * 2.0 + 13.0
     }
 
     fn show_signals(&mut self) {

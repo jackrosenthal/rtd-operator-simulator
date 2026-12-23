@@ -8,11 +8,11 @@
 //!
 //! Times are seconds on the clock of an [`rtd_schedule::Day`].
 
-#[allow(dead_code)]
 mod course;
 mod demand;
 mod drive;
 mod fleet;
+mod flow;
 mod geom;
 mod rail;
 mod signals;
@@ -21,7 +21,6 @@ mod space;
 #[allow(dead_code)]
 mod streets;
 mod traffic;
-#[allow(dead_code)]
 mod vehicle;
 
 pub use demand::Weather;

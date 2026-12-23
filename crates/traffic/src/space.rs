@@ -90,12 +90,12 @@ impl Space {
         out.dedup();
     }
 
-    /// The deepest overlap of a box with a solid body other than `me`, and the
-    /// body's center.
+    /// The deepest overlap of a box with a solid body other than `me`, and
+    /// where they touch.
     pub fn deepest(&self, rect: &Rect, z: f64, me: Owner) -> Option<(f64, DVec2)> {
         let extent = DVec2::new(rect.reach(DVec2::X), rect.reach(DVec2::Y));
         let (a, b) = (cell(rect.center - extent), cell(rect.center + extent));
-        let mut out: Option<(f64, DVec2)> = None;
+        let mut out: Option<(f64, &Rect)> = None;
         for c in (a.1..=b.1).flat_map(|y| (a.0..=b.0).map(move |x| (x, y))) {
             for &i in self.cells.get(&c).into_iter().flatten() {
                 let o = &self.bodies[i as usize];
@@ -104,11 +104,11 @@ impl Space {
                 }
                 let deep = rect.overlap(&o.rect);
                 if deep > 0.0 && out.is_none_or(|b| deep > b.0) {
-                    out = Some((deep, o.rect.center));
+                    out = Some((deep, &o.rect));
                 }
             }
         }
-        out
+        out.map(|(deep, o)| (deep, rect.contact(o)))
     }
 
     /// Whether anything but `skip` overlaps a box grown by `margin`.

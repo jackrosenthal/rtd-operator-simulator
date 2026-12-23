@@ -5,12 +5,14 @@ use std::sync::Arc;
 use glam::{DVec2, DVec3, I64Vec2};
 use rand::{Rng, RngExt};
 use rtd_core::network::{Mode, Network, ShapeIx};
+use rtd_core::world::RoadClass;
 use rtd_schedule::{Day, LegKind, Placement, VehicleIx};
 use rtd_world::{Driver as Router, RoadPath, World};
 use rustc_hash::FxHashMap;
 
 use crate::course::{Course, Place, Track};
 use crate::drive::Temper;
+use crate::space::{Body, Owner};
 use crate::streets::Streets;
 use crate::traffic::{Driver, Goal, PlayerKind, Role, Traffic, hash, place};
 use crate::vehicle::*;
@@ -18,6 +20,8 @@ use crate::vehicle::*;
 /// Buses appear and disappear this far from the player, in meters.
 const ENTER: f64 = 700.0;
 const LEAVE: f64 = 800.0;
+/// Buses to and from garages follow a planned way for about this long.
+const FAR: f64 = 1500.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
@@ -42,6 +46,23 @@ pub struct Run {
     pub track: Arc<Track>,
     /// The stop which the driver has decided to serve.
     skip: Option<usize>,
+    /// Course meters of the stop which the bus last served.
+    left: f64,
+    /// Course meters of the stop which the driver heads for.
+    next: f64,
+    /// Where to stand for the stop at a distance.
+    curb: Option<(f64, f64)>,
+}
+
+impl Run {
+    /// Signals into and out of stops.
+    pub fn signal(&self, x: f64) -> Option<Turning> {
+        match self.phase {
+            Phase::Toward(_) if x - self.left < 18.0 && x >= self.left - 2.0 => Some(Turning::Left),
+            Phase::Toward(_) if self.next > x && self.next - x < 45.0 => Some(Turning::Right),
+            _ => None,
+        }
+    }
 }
 
 pub struct Fleet {
@@ -79,7 +100,7 @@ impl Fleet {
             .entry(shape)
             .or_insert_with(|| {
                 let path = RoadPath::from_shape(&streets.graph, &net.shapes[shape.ix()]);
-                Arc::new(Track::new(streets, &path))
+                Arc::new(Track::new(&streets.graph, &path))
             })
             .clone()
     }
@@ -346,19 +367,24 @@ impl Traffic {
         };
         // Wait in line behind whatever stands at the place.
         for _ in 0..6 {
+            let stands = !matches!(phase, Phase::Toward(_) | Phase::Repositioning);
+            let aside = if stands { self.curb(&track, x) } else { 0.0 };
             let (p, t) = track.line.at(x);
+            let p = p + (t.perp() * aside).extend(0.0);
             let body = sections(&day, v, p, t.to_angle());
             let hit = body.iter().any(|s| {
+                // Leave room to pull out.
+                let mut long = s.rect();
+                long.half.x += 5.0;
                 self.space
                     .blocked(&s.rect(), p.z, if self.opening() { 1.0 } else { 4.0 }, None)
-                    || self.vehicles.iter().any(|o| {
-                        o.sections
-                            .iter()
-                            .any(|b| b.rect().overlap(&s.rect()) > -1.0)
-                    })
+                    || self
+                        .vehicles
+                        .iter()
+                        .any(|o| o.sections.iter().any(|b| b.rect().overlap(&long) > -0.5))
             });
             if !hit {
-                self.put(world, v, trip, track, x, phase, body, late);
+                self.put(world, v, trip, track, x, aside, phase, body, late);
                 return;
             }
             if !self.opening() && !matches!(phase, Phase::Layover) {
@@ -379,6 +405,7 @@ impl Traffic {
         trip: usize,
         track: Arc<Track>,
         x: f64,
+        aside: f64,
         phase: Phase,
         body: Vec<Section>,
         late: f64,
@@ -423,8 +450,11 @@ impl Traffic {
         for s in 0..out.sections.len() {
             let before: f64 = out.sections[..s].iter().map(|s| s.length).sum();
             let length = out.sections[s].length;
-            let (p, _) = track.line.at(x - before);
-            let (q, _) = track.line.at(x - before - length * 0.78);
+            let at = |x: f64| {
+                let (p, t) = track.line.at(x);
+                p + (t.perp() * aside).extend(0.0)
+            };
+            let (p, q) = (at(x - before), at(x - before - length * 0.78));
             out.sections[s].pose.position = p;
             out.sections[s].pose.heading = (p - q).truncate().to_angle();
         }
@@ -433,42 +463,62 @@ impl Traffic {
             s.previous = s.pose;
         }
         let traits = Kind::Bus.traits();
+        for s in &out.sections {
+            self.space.add(Body {
+                rect: s.rect(),
+                z: s.pose.position.z,
+                velocity: out.velocity(),
+                owner: Owner::Vehicle(self.vehicles.len() as u32),
+            });
+        }
         self.fleet.active.insert(v, id);
         self.vehicles.push(out);
-        self.drivers.push(Driver {
-            course,
-            x,
-            aside: 0.0,
-            wanted_aside: 0.0,
-            temper: Temper {
-                pace: rng.random_range(0.94..1.03),
-                headway: rng.random_range(1.8..2.6),
-                standoff: 2.5,
-                accel: traits.accel,
-                brake: 1.5,
-                lateral: traits.lateral,
-                margin: rng.random_range(2.0..3.2),
-                careless: false,
-            },
-            rng,
-            still: 0.0,
-            waiting: None,
-            role: Role::Bus(Box::new(Run {
-                vehicle: v,
-                trip,
-                phase,
-                track,
-                skip: None,
-            })),
-            leaving: false,
-            signal: Turning::Straight,
-            gate: None,
-            lead: f64::INFINITY,
-            passing: None,
-            looked: None,
-            cause: Default::default(),
-            squeeze: 0.0,
-        });
+        let temper = Temper {
+            pace: rng.random_range(0.94..1.03),
+            headway: rng.random_range(1.8..2.6),
+            standoff: 2.5,
+            accel: traits.accel,
+            brake: 1.5,
+            lateral: traits.lateral,
+            margin: rng.random_range(2.0..3.2),
+            careless: false,
+            react: 0.8,
+            courteous: true,
+        };
+        let role = Role::Bus(Box::new(Run {
+            vehicle: v,
+            trip,
+            phase,
+            track,
+            skip: None,
+            left: f64::NEG_INFINITY,
+            next: f64::NEG_INFINITY,
+            curb: None,
+        }));
+        self.drivers
+            .push(Driver::new(course, x, aside, temper, rng, role));
+    }
+
+    /// Meters left of a track where a bus stands at the curb, usually
+    /// negative.
+    fn curb(&mut self, track: &Track, x: f64) -> f64 {
+        let Some(street) = track.limit(x).1.and_then(|r| self.streets.street(r)) else {
+            return 0.0;
+        };
+        if street.class == RoadClass::Busway {
+            return 0.0;
+        }
+        let p = track.line.at(x).0.truncate();
+        let last = &street.lanes[street.lanes.len() - 1];
+        let (lane, edge) = match &street.parking {
+            Some(l) => (l, 0.3),
+            None => (&last.line, 0.0),
+        };
+        let (at, left) = lane.project(p, 0.0..lane.len());
+        if at <= 0.0 || at >= lane.len() {
+            return 0.0;
+        }
+        (edge - left).clamp(-5.0, 0.0)
     }
 
     /// A way over the streets to the start of a shape.
@@ -487,6 +537,16 @@ impl Traffic {
         } else {
             from
         };
+        // Of a long way in from a garage, only the end matters.
+        let away = from.truncate() - to.truncate();
+        if heading.is_none() && away.length() > FAR {
+            for reach in [FAR, FAR * 0.8, FAR * 1.2, FAR * 0.6] {
+                let near = to.truncate() + away.normalize() * reach;
+                if let Some(t) = self.route(world, near.extend(to.z), None, to) {
+                    return Some(t);
+                }
+            }
+        }
         self.route(world, from, heading, to)
     }
 
@@ -506,7 +566,7 @@ impl Traffic {
             .route_from(from, heading, to, Router::Bus)
             .and_then(|r| {
                 let path = world.route_path(&r, Router::Bus);
-                (path.length() > 5.0).then(|| Arc::new(Track::new(&mut self.streets, &path)))
+                (path.length() > 5.0).then(|| Arc::new(Track::new(&self.streets.graph, &path)))
             });
         self.fleet.routes.insert(key, track.clone());
         track
@@ -535,6 +595,8 @@ impl Traffic {
         if let Role::Bus(run) = &mut d.role {
             run.track = track;
             run.skip = None;
+            run.left = f64::NEG_INFINITY;
+            run.next = f64::NEG_INFINITY;
         }
         true
     }
@@ -588,7 +650,13 @@ impl Traffic {
                 } else {
                     l.to
                 };
-                self.route(world, front, heading, to)
+                let away = to.truncate() - front.truncate();
+                [FAR, FAR * 1.2, FAR * 0.8, f64::INFINITY]
+                    .iter()
+                    .find_map(|&reach| {
+                        let to = front.truncate() + away.clamp_length_max(reach);
+                        self.route(world, front, heading, to.extend(front.z))
+                    })
             });
             way.is_some_and(|w| self.board(i, w, 60.0))
         };
@@ -606,11 +674,24 @@ impl Traffic {
         let Role::Bus(run) = &mut self.drivers[i].role else {
             return;
         };
-        run.phase = Phase::Toward(0);
         let net = &day.schedule.net;
         let trip = day.vehicle(run.vehicle).trips[run.trip];
         let shape = net.patterns[net.trips[trip.ix()].pattern.ix()].shape;
         let track = self.fleet.track(net, shape, &mut self.streets);
+        // The shape may start a few meters ahead: wait until there is room.
+        let front = self.vehicles[i].front();
+        let (x, _) = track.line.project(front.truncate(), 0.0..80.0);
+        let (p, t) = track.line.at(x);
+        let jump = (p - front).truncate().dot(t);
+        let mut there = self.vehicles[i].sections[0].rect();
+        there.center += t * jump;
+        let me = Some(Owner::Vehicle(i as u32));
+        if jump > 0.5 && self.space.blocked(&there, p.z, 0.5, me) {
+            return;
+        }
+        if let Role::Bus(run) = &mut self.drivers[i].role {
+            run.phase = Phase::Toward(0);
+        }
         if !self.board(i, track, 80.0) {
             self.vanish(i);
         }
@@ -618,6 +699,7 @@ impl Traffic {
 
     /// Advances the bus's duties, and tells where to stop.
     pub(crate) fn goal(&mut self, i: usize, world: &World) -> Goal {
+        self.pull_over(i);
         let (goal, change) = self.duty(i);
         match change {
             Some(Change::TurnAround) => self.turn_around(i, world),
@@ -626,6 +708,37 @@ impl Traffic {
             None => {}
         }
         goal
+    }
+
+    /// Steers to the curb at a stop, and back out.
+    fn pull_over(&mut self, i: usize) {
+        let d = &self.drivers[i];
+        let Role::Bus(run) = &d.role else { return };
+        let stands = !matches!(
+            run.phase,
+            Phase::Toward(_) | Phase::Repositioning | Phase::PullIn
+        );
+        if stands {
+            return;
+        }
+        let near = run.next > d.x && run.next - d.x < 38.0;
+        let base = match (near, run.curb) {
+            (false, _) => 0.0,
+            (true, Some((x, c))) if x == run.next => c,
+            _ => {
+                let (track, x) = (run.track.clone(), run.next);
+                let c = self.curb(&track, x);
+                if let Role::Bus(run) = &mut self.drivers[i].role {
+                    run.curb = Some((x, c));
+                }
+                c
+            }
+        };
+        let d = &mut self.drivers[i];
+        if d.passing.is_none() && base != d.base {
+            d.wanted_aside = base;
+            d.base = base;
+        }
     }
 
     fn duty(&mut self, i: usize) -> (Goal, Option<Change>) {
@@ -671,6 +784,7 @@ impl Traffic {
                         return (Goal { stop: None, pace }, None);
                     }
                     run.skip = Some(k);
+                    run.next = stop_at(k);
                 }
                 stop = Some(gap);
                 // Riders also board from the second bus in line.
@@ -695,6 +809,7 @@ impl Traffic {
                 service.next_stop = k;
                 stop = Some(0.0);
                 open = true;
+                run.left = d.x;
                 v.activity = Activity::Boarding;
                 service.late = line.deviation(stop_at(k), time);
                 let due = if stops[k].timepoint || k == 0 {

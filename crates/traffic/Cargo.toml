@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+anyhow.workspace = true
 glam.workspace = true
 jiff.workspace = true
 rand.workspace = true
@@ -17,6 +18,5 @@ serde.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-anyhow.workspace = true
 clap = { workspace = true }
 tiny-skia.workspace = true

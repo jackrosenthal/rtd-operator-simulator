@@ -24,8 +24,12 @@ pub struct Temper {
     pub lateral: f64,
     /// Seconds to spare when crossing in front of someone.
     pub margin: f64,
-    /// Blocks intersections, and runs late yellows.
+    /// Blocks intersections, runs late yellows, and rolls through stop signs.
     pub careless: bool,
+    /// Seconds before setting off on green.
+    pub react: f64,
+    /// Lets buses back into traffic.
+    pub courteous: bool,
 }
 
 /// Something in the way.
@@ -41,6 +45,8 @@ pub struct Ahead {
     pub right: f64,
     /// Speed along the course.
     pub speed: f64,
+    /// Cosine of the angle between the course and where the obstacle faces.
+    pub facing: f64,
 }
 
 /// What a driver looks for.
@@ -156,7 +162,13 @@ impl Scratch {
         if matches!(owner, Owner::Gate(_)) && t.dot(rect.axis.perp()) < 0.3 {
             return None;
         }
+        let facing = rect.axis.dot(t);
         let sides = s.sides(gap);
+        let sides = if facing < -0.8 && matches!(owner, Owner::Vehicle(_)) {
+            (sides.0 + 0.2, sides.1 - 0.2)
+        } else {
+            sides
+        };
         let speed = velocity.dot(t);
         let drift = velocity.dot(t.perp());
         // Seconds until this vehicle gets there.
@@ -203,6 +215,7 @@ impl Scratch {
             left: left + half,
             right: left - half,
             speed,
+            facing,
         })
     }
 }
@@ -239,12 +252,17 @@ impl Temper {
     }
 }
 
+/// A bumper this far past the stop line, in meters, is in the intersection.
+const OVER: f64 = -0.5;
+
 /// A vehicle on the way through an intersection.
 #[derive(Clone, Debug)]
 pub struct Claim {
     pub owner: Owner,
     pub mv: Option<u8>,
     pub arm: Option<u8>,
+    /// Lane on the way out, when known.
+    pub to: Option<u8>,
     /// Meters from the front bumper to the stop line; negative once past.
     pub ahead: f64,
     /// Length of the stretch between the stop line and the exit.
@@ -256,6 +274,26 @@ pub struct Claim {
     /// When the vehicle came to a stop at the line.
     pub since: Option<f64>,
     pub responding: bool,
+    /// Whoever the vehicle stands behind.
+    pub behind: Option<Owner>,
+    /// Has the right of way, but stands and waits for someone else.
+    pub balks: bool,
+}
+
+/// Whether one vehicle waits for another to move, maybe through others.
+fn follows(c: &Claim, me: Owner, others: &[Claim]) -> bool {
+    let mut at = c;
+    for _ in 0..12 {
+        match at.behind {
+            Some(o) if o == me => return true,
+            Some(o) => match others.iter().find(|c| c.owner == o) {
+                Some(n) => at = n,
+                None => return false,
+            },
+            None => return false,
+        }
+    }
+    false
 }
 
 /// Right of way, lowest first.
@@ -325,7 +363,10 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
         // A way the graph lacks, e.g., out of a bus station: wait for an
         // empty intersection.
         return others.iter().all(|c| {
-            c.owner == me.owner || c.ahead > 25.0 || c.rank <= Rank::RightOnRed && c.ahead > 0.0
+            c.owner == me.owner
+                || c.arm.is_some() && c.arm == me.arm
+                || c.ahead > 25.0
+                || c.rank <= Rank::RightOnRed && c.ahead > OVER
         });
     };
     let top = match hub.moves[mine as usize].turn {
@@ -337,7 +378,7 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
         if c.owner == me.owner {
             return true;
         }
-        let inside = c.ahead < 0.0;
+        let inside = c.ahead < OVER;
         let (Some(theirs), Some(zone)) =
             (c.mv, c.mv.and_then(|m| hub.zone(mine as usize, m as usize)))
         else {
@@ -352,12 +393,25 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
         }
         let begin = time_over(me.ahead + zone.start, me.speed, me.accel, top);
         if inside {
+            if follows(c, me.owner, others) {
+                return true;
+            }
+            // Two who wait for each other inside: one of them goes.
+            let waits = c.speed < 0.3 && c.ahead + their_zone.start > 0.3;
+            if waits && me.ahead < OVER && me.speed < 0.3 && order(me.owner) < order(c.owner) {
+                return true;
+            }
             // Someone already crossing goes first.
             return time_over(past, c.speed, 1.5, 9.0) + 0.3 < begin;
+        }
+        if c.balks && (!me.balks || order(me.owner) < order(c.owner)) {
+            return true;
         }
         let first = match c.rank.cmp(&me.rank) {
             std::cmp::Ordering::Greater => true,
             std::cmp::Ordering::Less => false,
+            // Whoever is inside already goes first.
+            std::cmp::Ordering::Equal if me.ahead < OVER => false,
             std::cmp::Ordering::Equal => match (c.since, me.since) {
                 (Some(a), Some(b)) => (a, order(c.owner)) < (b, order(me.owner)),
                 (Some(_), None) => true,
@@ -392,6 +446,32 @@ fn order(o: Owner) -> u32 {
     }
 }
 
+/// Where two ways join without a stop, whoever yields keeps behind the others
+/// ahead of the point where they meet.  Lists gaps and speeds.
+pub fn ahead_of_merge<'a>(
+    hub: &'a Hub,
+    me: &'a Claim,
+    others: &'a [Claim],
+) -> impl Iterator<Item = (f64, f64)> + 'a {
+    let mine = me.mv.map(usize::from);
+    let yields = hub.merge && me.ahead < 60.0 && mine.is_some_and(|m| hub.moves[m].yields);
+    others
+        .iter()
+        .filter(move |c| yields && c.owner != me.owner)
+        .filter_map(move |c| {
+            let (a, b) = (mine?, c.mv? as usize);
+            let same = c.to.is_none() || me.to.is_none() || c.to == me.to;
+            if !same || hub.moves[a].to != hub.moves[b].to {
+                return None;
+            }
+            let (x, y) = (hub.zone(a, b)?, hub.zone(b, a)?);
+            let front = (me.ahead + x.end) - (c.ahead + y.end);
+            // Behind both the other's front and, with some room, the rear.
+            let closing = (c.speed - me.speed).max(0.0) * 1.5;
+            (front > -me.length - 1.0 - closing).then_some((front - c.length, c.speed))
+        })
+}
+
 /// What a driver decides at an intersection.
 pub enum Decision {
     Go,
@@ -410,7 +490,7 @@ pub fn decide(
 ) -> Decision {
     let line = me.ahead - 0.3;
     let hold = |d: f64| Decision::Stop(d.max(0.0));
-    if me.ahead < -0.5 {
+    if me.ahead < OVER {
         // Inside: a waiting left turn finishes once the way is clear.
         if me.rank == Rank::Left
             && let Some(point) = waiting_point(gate, me)
@@ -422,7 +502,8 @@ pub fn decide(
         return Decision::Go;
     }
     let braking = me.speed * me.speed / (2.0 * me.ahead.max(0.1));
-    let stopped = me.since.is_some_and(|t| now - t > 0.8);
+    let pause = if temper.careless { 0.0 } else { 0.8 };
+    let stopped = me.since.is_some_and(|t| now - t > pause);
     if let Some((a, since)) = aspect {
         let late = temper.careless && since < 1.2 && me.speed > 6.0;
         match a {
@@ -437,6 +518,7 @@ pub fn decide(
             Aspect::Red if since < 1.0 && braking > 4.5 => return Decision::Go,
             Aspect::Red => return hold(line),
             Aspect::FlashingRed if !stopped => return hold(line),
+            _ if a.go() && me.speed < 0.3 && since < temper.react => return hold(line),
             _ => {}
         }
         if me.rank == Rank::Left && me.ahead < 40.0 {
@@ -445,10 +527,10 @@ pub fn decide(
             }
             // Pull into the intersection to wait, one car at a time.
             let queued = others.iter().any(|c| {
-                c.owner != me.owner && c.mv == me.mv && c.ahead < 0.0 && -c.ahead < c.span * 0.6
+                c.owner != me.owner && c.mv == me.mv && c.ahead < OVER && -c.ahead < c.span * 0.6
             });
             return match waiting_point(gate, me) {
-                Some(p) if !queued && me.length < 9.0 && a.go() => hold(me.ahead + p),
+                Some(p) if !queued && a.go() => hold(me.ahead + p),
                 _ => hold(line),
             };
         }
@@ -481,37 +563,46 @@ pub fn decide(
 /// Whether everyone inside will be gone in time.
 fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
     let Some(mine) = me.mv else {
-        return others.iter().all(|c| c.owner == me.owner || c.ahead > 0.0);
+        return others
+            .iter()
+            .all(|c| c.owner == me.owner || c.ahead > OVER || c.arm.is_some() && c.arm == me.arm);
     };
     others.iter().all(|c| {
-        if c.owner == me.owner || c.ahead >= 0.0 {
+        if c.owner == me.owner || c.ahead >= OVER {
             return true;
         }
         let Some(theirs) = c.mv else { return true };
+        if follows(c, me.owner, others) {
+            return true;
+        }
         let (Some(zone), Some(their)) = (
             hub.zone(mine as usize, theirs as usize),
             hub.zone(theirs as usize, mine as usize),
         ) else {
             return true;
         };
-        // A left turn which waits for a gap stays short of the zone.
-        if c.rank == Rank::Left && c.speed < 0.5 && c.ahead + their.start > 0.3 {
+        // An oncoming left turn which waits for a gap stays short of the
+        // zone.  One from the cross street has yet to finish.
+        let from = |m: u8| hub.arms[hub.moves[m as usize].from as usize].dir;
+        let oncoming = from(mine).dot(from(theirs)) < -0.5;
+        let waits = c.rank == Rank::Left && c.speed < 0.5 && c.ahead + their.start > 0.3;
+        if oncoming && waits {
             return true;
         }
         let joins = hub.moves[mine as usize].to == hub.moves[theirs as usize].to;
         let past = c.ahead + their.end + if joins { 0.0 } else { c.length };
         past < 0.0
-            || time_over(past, c.speed, 1.5, 9.0)
-                < time_over(me.ahead + zone.start, me.speed, me.accel, 14.0) + 0.5
+            || (joins || c.speed > 0.5)
+                && time_over(past, c.speed, 1.5, 9.0)
+                    < time_over(me.ahead + zone.start, me.speed, me.accel, 14.0) + 0.5
     })
 }
 
 /// Meters past the stop line where a left turn waits for oncoming traffic.
-fn waiting_point(gate: &Gate, me: &Claim) -> Option<f64> {
+pub fn waiting_point(gate: &Gate, me: &Claim) -> Option<f64> {
     let mine = me.mv? as usize;
     let hub = &gate.hub;
     let first = (0..hub.moves.len())
-        .filter(|&m| hub.moves[m].turn != Turn::Left)
         .filter_map(|m| {
             let opposing = hub.arms[hub.moves[m].from as usize].dir;
             let own = hub.arms[hub.moves[mine].from as usize].dir;
