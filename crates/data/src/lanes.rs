@@ -430,6 +430,10 @@ pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
             }
             let width = typical.width();
             let sum: f64 = a.lanes.iter().map(|l| f64::from(l.width)).sum();
+            // Where roads share the pavement, the line between them is a guess.
+            if typical.shared && (a.class == RoadClass::Motorway || width < sum - 0.5) {
+                return None;
+            }
             let lanes = if a.class == RoadClass::Busway {
                 let ratio = width / sum;
                 (0.75..1.7)

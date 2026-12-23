@@ -34,7 +34,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 24;
+const GRAPH_VERSION: u32 = 25;
 
 pub struct Options {
     pub bbox: Option<Bounds>,
