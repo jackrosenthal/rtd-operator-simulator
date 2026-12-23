@@ -15,7 +15,6 @@ mod coupler;
 pub mod emu;
 mod emu_cab;
 mod emu_cabin;
-mod fuse;
 pub mod hull;
 pub mod lrv;
 mod lrv_cab;
@@ -42,7 +41,7 @@ pub fn build(spec: &VehicleSpec, number: u32, detail: Detail) -> VehicleModel {
         VehicleClass::CommuterRail => emu::build(spec, number, detail),
         _ => lrv::build(spec, number, detail),
     };
-    fuse::fuse(&mut m);
+    crate::fuse::fuse(&mut m);
     if detail == Detail::Player {
         crate::bake::bake(&mut m);
     }

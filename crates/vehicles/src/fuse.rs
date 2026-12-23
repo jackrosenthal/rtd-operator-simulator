@@ -75,8 +75,11 @@ pub fn fuse(m: &mut VehicleModel) {
             let mut whole = MeshData::new();
             for i in parts {
                 // Seen from closer than the finest level, a part keeps that
-                // level.
-                let finest = old[i].first().filter(|(l, _)| *l > level).map(|(_, m)| m);
+                // level, except for stand-ins that only show from afar.
+                let finest = old[i]
+                    .first()
+                    .filter(|(l, _)| *l > level && *l <= Level::Near)
+                    .map(|(_, m)| m);
                 if let Some(mesh) = has(i).or(finest) {
                     whole.append(mesh, rest[target].inverse() * rest[i]);
                 }

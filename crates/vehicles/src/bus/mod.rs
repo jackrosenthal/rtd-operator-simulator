@@ -54,6 +54,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     } else {
         gillig::build(spec, detail)
     };
+    crate::fuse::fuse(&mut m);
     if detail == Detail::Player {
         front_light(&mut m);
         crate::bake::bake(&mut m);

@@ -11,6 +11,7 @@ pub mod build;
 pub mod bus;
 pub mod cab;
 pub mod canvas;
+mod fuse;
 mod grime;
 pub mod interior;
 mod leaves;
