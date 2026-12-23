@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use glam::DVec2;
+use glam::{DVec2, DVec3};
 use rtd_core::world::*;
 use rtd_world::Turn;
 use rtd_world::surface::junction::{CROSSWALK_WIDTH, STOP_WIDTH};
@@ -277,7 +277,7 @@ impl Streets {
             let mut p: Vec<_> = r
                 .points
                 .iter()
-                .map(|p| glam::DVec3::from(p.map(f64::from)))
+                .map(|p| DVec3::from(p.map(f64::from)))
                 .collect();
             if !outward {
                 p.reverse();
@@ -843,7 +843,7 @@ fn overlap(a: &Move, b: &Move) -> Option<(Zone, Zone)> {
 
 /// Center of a lane along the travel direction, over the whole edge.
 fn lane_line(e: &RoadEdge, lane: usize, drift: &Drift, forward: bool) -> Line {
-    let center = Line::new(e.points.iter().map(|p| glam::DVec3::from(p.map(f64::from))));
+    let center = Line::new(e.points.iter().map(|p| DVec3::from(p.map(f64::from))));
     let base = e.lane_offset(lane) as f64;
     let mut stations: Vec<f64> = center.s.clone();
     if drift.widest().is_some() {
@@ -870,13 +870,28 @@ fn lane_line(e: &RoadEdge, lane: usize, drift: &Drift, forward: bool) -> Line {
                 (t, 1.0)
             };
             let right = (base + drift.lane(lane, s)) * stretch;
-            p - (side.perp() * right).extend(0.0)
+            (p - (side.perp() * right).extend(0.0), side)
         })
         .collect();
     if !forward {
         points.reverse();
     }
-    Line::new(points)
+    // Inside a sharp bend, short segments would lead backward.
+    let sign = if forward { 1.0 } else { -1.0 };
+    let mut out: Vec<(DVec3, DVec2)> = Vec::with_capacity(points.len());
+    let count = points.len();
+    for (i, (p, side)) in points.into_iter().enumerate() {
+        let back = |o: &(DVec3, DVec2)| (p - o.0).truncate().dot(o.1 + side) * sign <= 0.0;
+        if i + 1 == count {
+            while out.len() > 1 && out.last().is_some_and(back) {
+                out.pop();
+            }
+        } else if out.last().is_some_and(back) {
+            continue;
+        }
+        out.push((p, side));
+    }
+    Line::new(out.into_iter().map(|p| p.0))
 }
 
 /// Joins two lanes with a curve that starts early enough to be gentle.

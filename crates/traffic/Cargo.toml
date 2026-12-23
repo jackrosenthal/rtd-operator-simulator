@@ -9,6 +9,7 @@ anyhow.workspace = true
 glam.workspace = true
 jiff.workspace = true
 rand.workspace = true
+rand_distr.workspace = true
 rand_pcg.workspace = true
 rtd-core.workspace = true
 rtd-schedule.workspace = true

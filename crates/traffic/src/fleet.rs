@@ -3,10 +3,13 @@
 use std::sync::Arc;
 
 use glam::{DVec2, DVec3, I64Vec2};
-use rand::{Rng, RngExt};
+use rand::{Rng, RngExt, SeedableRng};
+use rand_distr::StandardNormal;
+use rand_pcg::Pcg32;
 use rtd_core::network::{Mode, Network, ShapeIx};
+use rtd_core::time::ServiceTime;
 use rtd_core::world::RoadClass;
-use rtd_schedule::{Day, LegKind, Placement, VehicleIx};
+use rtd_schedule::{Day, DayType, LegKind, Placement, VehicleIx};
 use rtd_world::{Driver as Router, RoadPath, World};
 use rustc_hash::FxHashMap;
 
@@ -105,42 +108,43 @@ impl Fleet {
             .clone()
     }
 
-    /// Seconds behind schedule at the start and the end of a trip.  Assumed
-    /// until observed punctuality is available.
+    /// Seconds behind schedule at the start and the end of a trip, drawn from
+    /// observed delays.  A late block tends to stay late.
     fn trip_delay(&mut self, day: &Day, v: VehicleIx, trip: usize) -> (f64, f64) {
         if let Some(d) = self.delays.get(&(v, trip as u16)) {
             return *d;
         }
         let line = day.timeline(v, trip);
+        let vehicle = day.vehicle(v);
+        // Each trip shares some of the luck of the ones before.
+        let luck = |k: usize| -> f64 {
+            let key = (self.seed, vehicle.block.0, vehicle.shift, k as u32);
+            Pcg32::seed_from_u64(hash(key)).sample(StandardNormal)
+        };
+        let first = trip.saturating_sub(4);
+        let z = (first + 1..=trip).fold(luck(first), |z, k| 0.6 * z + 0.8 * luck(k));
+        // The first stop is a timepoint, so buses leave a little late, or much
+        // later when the trip before ran late.
+        let ready = 8.0 + 12.0 * z.max(0.0);
         let start = if trip == 0 {
-            0.0
+            ready
         } else {
             let before = self.trip_delay(day, v, trip - 1).1;
             let rest = (line.start() - day.timeline(v, trip - 1).end()) as f64;
-            (before - (rest - 60.0).max(0.0)).max(0.0)
+            // Dispatch steps in when a block falls far behind.
+            (before - (rest - 60.0).max(0.0)).min(1200.0).max(ready)
         };
-        let vehicle = day.vehicle(v);
-        let hours = (line.end() - line.start()) as f64 / 3600.0;
-        let hour = (line.start().0 as f64 / 3600.0).rem_euclid(24.0);
-        let busy = if (6.5..9.0).contains(&hour) || (15.0..18.5).contains(&hour) {
-            1.0
-        } else if (9.0..20.0).contains(&hour) {
-            0.6
-        } else {
-            0.25
-        };
-        let roll = |k: u32| {
-            let h = hash((self.seed, vehicle.block.0, vehicle.shift, trip as u32, k));
-            (h >> 11) as f64 / (1u64 << 53) as f64
-        };
-        // A sum of uniforms, with a long tail for the odd bad trip.
-        let bell = roll(0) + roll(1) + roll(2) - 1.5;
-        let tail = if roll(3) > 0.94 { roll(4) * 600.0 } else { 0.0 };
-        let gain = match vehicle.mode {
-            Mode::Bus => (150.0 + 240.0 * bell) * busy * hours.max(0.3) + tail * busy,
-            _ => 30.0 + 50.0 * bell + tail * 0.3,
-        };
-        let end = (start + gain).max(-20.0);
+        let observed = day.schedule.typical_delay(
+            line.pattern.route,
+            line.pattern.direction,
+            day.day_type.unwrap_or(DayType::Weekday),
+            ServiceTime(line.start().0 - vehicle.shift),
+        );
+        // The observed delays are averages over the whole trip.
+        let typical = percentile(&observed.percentiles, z);
+        let length = (line.end() - line.start()) as f64;
+        let end = (2.0 * typical - start).min(1.7 * typical.max(0.0));
+        let end = end.max(start - 0.1 * length).max(-30.0);
         self.delays.insert((v, trip as u16), (start, end));
         (start, end)
     }
@@ -190,6 +194,29 @@ impl Fleet {
         let modeled = self.delay(day, v, t);
         self.drift.insert(v, (t, late - modeled));
     }
+}
+
+/// Lays a vehicle along a track, with the front at a distance.
+fn lay(body: &mut [Section], track: &Track, mut x: f64, aside: f64) {
+    let at = |x: f64| {
+        let (p, t) = track.line.at(x);
+        p + (t.perp() * aside).extend(0.0)
+    };
+    for s in body {
+        let (p, q) = (at(x), at(x - s.length * 0.78));
+        s.pose.position = p;
+        s.pose.heading = (p - q).truncate().to_angle();
+        x -= s.length;
+    }
+}
+
+/// Reads the 10th, 25th, 50th, 75th, and 90th percentiles at `z` standard
+/// deviations from the median.
+fn percentile(p: &[f32; 5], z: f64) -> f64 {
+    const Z: [f64; 5] = [-1.2816, -0.6745, 0.0, 0.6745, 1.2816];
+    let i = Z[1..4].partition_point(|&k| k < z);
+    let (a, b) = (p[i] as f64, p[i + 1] as f64);
+    a + (b - a) * (z.clamp(-2.0, 2.2) - Z[i]) / (Z[i + 1] - Z[i])
 }
 
 /// Outline of an equipment type: length, joint, width, and height.
@@ -371,7 +398,8 @@ impl Traffic {
             let aside = if stands { self.curb(&track, x) } else { 0.0 };
             let (p, t) = track.line.at(x);
             let p = p + (t.perp() * aside).extend(0.0);
-            let body = sections(&day, v, p, t.to_angle());
+            let mut body = sections(&day, v, p, t.to_angle());
+            lay(&mut body, &track, x, aside);
             let hit = body.iter().any(|s| {
                 // Leave room to pull out.
                 let mut long = s.rect();
@@ -446,18 +474,6 @@ impl Traffic {
                 late,
             }),
         };
-        // Lay the rest of the vehicle along the path.
-        for s in 0..out.sections.len() {
-            let before: f64 = out.sections[..s].iter().map(|s| s.length).sum();
-            let length = out.sections[s].length;
-            let at = |x: f64| {
-                let (p, t) = track.line.at(x);
-                p + (t.perp() * aside).extend(0.0)
-            };
-            let (p, q) = (at(x - before), at(x - before - length * 0.78));
-            out.sections[s].pose.position = p;
-            out.sections[s].pose.heading = (p - q).truncate().to_angle();
-        }
         place(&mut out, front, self.focus, world);
         for s in &mut out.sections {
             s.previous = s.pose;
@@ -873,4 +889,40 @@ enum Change {
     TurnAround,
     JoinTrip,
     Vanish,
+}
+
+#[cfg(test)]
+mod tests {
+    use rtd_core::pack;
+    use rtd_schedule::Schedule;
+
+    use super::*;
+
+    /// Simulated delays follow the observed ones, and carry over.
+    #[test]
+    fn delays_resemble_observed_ones() {
+        let dir = pack::data_dir();
+        if !dir.join("pack/network.bin").exists() {
+            return;
+        }
+        let schedule = Arc::new(Schedule::load(&dir).unwrap());
+        let day = schedule.day("2026-10-14".parse().unwrap());
+        let mut fleet = Fleet::new(1);
+        let mut late = Vec::new();
+        for (i, v) in day.vehicles.iter().enumerate() {
+            for k in 0..v.trips.len() {
+                let ix = VehicleIx(i as u32);
+                let route = day.timeline(ix, k).pattern.route;
+                if schedule.net.routes[route.ix()].short_name != "15" {
+                    continue;
+                }
+                let (a, b) = fleet.trip_delay(&day, ix, k);
+                late.push((a + b) / 2.0);
+            }
+        }
+        late.sort_unstable_by(f64::total_cmp);
+        let on_time = late.iter().filter(|l| **l < 300.0).count() as f64 / late.len() as f64;
+        println!("{} trips, median {:.0} s", late.len(), late[late.len() / 2]);
+        assert!((0.4..0.65).contains(&on_time), "{on_time}");
+    }
 }

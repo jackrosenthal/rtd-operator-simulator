@@ -598,6 +598,16 @@ fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
     })
 }
 
+/// Whether everyone in the intersection who conflicts with a move stands.
+pub fn stalled(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
+    others.iter().all(|c| {
+        c.owner == me.owner
+            || c.ahead > OVER
+            || c.speed < 0.3
+            || matches!((me.mv, c.mv), (Some(a), Some(b)) if !hub.conflict(a as usize, b as usize))
+    })
+}
+
 /// Meters past the stop line where a left turn waits for oncoming traffic.
 pub fn waiting_point(gate: &Gate, me: &Claim) -> Option<f64> {
     let mine = me.mv? as usize;

@@ -19,7 +19,7 @@ use crate::drive::Temper;
 use crate::fleet::chain;
 use crate::geom::{Line, Rect, xy};
 use crate::space::{Body, Owner};
-use crate::streets::{Next, Road, Street};
+use crate::streets::{Link, Next, Road, Street};
 use crate::traffic::{Cause, Driver, Role, Traffic, hash};
 use crate::vehicle::*;
 
@@ -556,6 +556,7 @@ impl Traffic {
         let lane = lanes[rng.random_range(0..lanes.len())];
         let line = &street.lanes[lane].line;
         let x = (part as f64 + rng.random::<f64>()) / parts(line.len()) * line.len();
+        let x = x.min(line.len() - self.lead_out(street, lane) - 0.5);
         let (p, t) = line.at(x);
         let temper = self.temper(kind, rng);
         let mut speed = street.speed * temper.pace * self.flow_pace(street.road);
@@ -989,17 +990,18 @@ impl Traffic {
                     && self.goes_on(&street, l)
             });
         }
-        let d = &self.drivers[i];
-        let v = &self.vehicles[i];
+        let (d, v) = (&self.drivers[i], &self.vehicles[i]);
         let (speed, lead) = (v.speed, d.lead);
         let urgent = d.trapped && (left < 60.0 || d.still > 3.0);
         for l in options {
             if street.lanes[l].kind == LaneKind::Bus {
                 continue;
             }
+            let lead_out = self.lead_out(&street, l);
+            let (d, v) = (&self.drivers[i], &self.vehicles[i]);
             let line = &street.lanes[l].line;
             let (at, aside) = line.project(v.front().truncate(), 0.0..line.len());
-            if at > line.len() - 2.0 || aside.abs() > 6.0 {
+            if at > line.len() - lead_out - 1.0 || aside.abs() > 6.0 {
                 continue;
             }
             let (ahead, behind) = self.neighbors(i, line, at);
@@ -1034,6 +1036,23 @@ impl Traffic {
                 Turning::Right
             };
             return;
+        }
+    }
+
+    /// Meters before the end of a lane where ways into the next begin.
+    fn lead_out(&mut self, s: &Street, lane: usize) -> f64 {
+        let most = |links: &[Link]| {
+            let mine = links.iter().filter(|l| l.from as usize == lane);
+            mine.map(|l| l.leave).fold(0.0, f64::max)
+        };
+        match s.next {
+            Next::End => 0.0,
+            Next::Road(_) => most(&s.onward),
+            Next::Hub(j, arm) => {
+                let hub = self.streets.hub(j);
+                let moves = hub.moves.iter().filter(|m| m.from == arm);
+                moves.map(|m| most(&m.links)).fold(0.0, f64::max)
+            }
         }
     }
 

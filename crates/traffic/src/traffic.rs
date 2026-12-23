@@ -15,7 +15,7 @@ use crate::course::{Choice, Course, Extension, Gate, Place};
 use crate::demand::Weather;
 use crate::drive::{
     Ahead, Claim, Claims, Decision, Rank, SWING, Scratch, Sweep, Temper, ahead_of_merge, decide,
-    rank, waiting_point,
+    rank, stalled, waiting_point,
 };
 use crate::fleet::{Fleet, Run};
 use crate::flow::Flow;
@@ -257,6 +257,9 @@ pub(crate) struct Driver {
     pub cause: Cause,
     /// The last decision.
     motion: Option<Motion>,
+    /// Meters left to back up, and until when to wait after that.
+    pub backing: f64,
+    pub waits: f64,
     /// Goes ahead inside an intersection until this time.
     pub pushes: f64,
     /// Seconds of standing at a green light, or with another right of way.
@@ -292,6 +295,8 @@ impl Driver {
             looked: None,
             cause: Cause::Road,
             motion: None,
+            backing: 0.0,
+            waits: f64::NEG_INFINITY,
             pushes: f64::NEG_INFINITY,
             balk: 0.0,
             squeeze: 0.0,
@@ -1051,9 +1056,9 @@ impl Traffic {
             let at = line.project(v.front().truncate(), 0.0..line.len()).0;
             if let (Some(n), _) = self.neighbors(i, line, at)
                 && n.front > 0.0
-                && (n.speed > 0.5 || d.still < 5.0)
+                && (n.speed > 0.5 || speed > 3.0)
             {
-                let behind = t.follow(speed, wanted, n.gap.max(1.0), n.speed).max(-3.5);
+                let behind = t.follow(speed, wanted, n.gap.max(1.0), n.speed).max(-5.5);
                 if behind < accel {
                     accel = behind;
                     cause = Cause::Courtesy;
@@ -1088,6 +1093,17 @@ impl Traffic {
                 // Whoever is stuck inside, or on the tracks when a train
                 // comes, gets out as soon as there is room.
                 if self.time < d.pushes || self.rail.endangers(v) {
+                    decision = Decision::Go;
+                }
+                // Drivers go around whoever is stuck beside their way.
+                let through = g.exit - d.x + v.length();
+                if d.still > 4.0
+                    && me.ahead > 0.0
+                    && me.rank >= Rank::Major
+                    && self.aspect(g).is_none_or(|a| a.0.go())
+                    && stalled(&g.hub, me, claims)
+                    && scratch.found.iter().all(|a| a.gap > through)
+                {
                     decision = Decision::Go;
                 }
                 for (gap, lead) in ahead_of_merge(&g.hub, me, claims) {
@@ -1161,6 +1177,10 @@ impl Traffic {
                 }
                 stop_at = Some(stop_at.map_or(s, |o: f64| o.min(s)));
             }
+        }
+        if self.time < d.waits {
+            stop_at = Some(0.0);
+            why = Cause::Courtesy;
         }
         // The lane ends ahead.
         let end = d.course.end() - d.x - 0.5;
@@ -1461,8 +1481,86 @@ impl Traffic {
         }
     }
 
+    /// Whether the driver of vehicle `i` and someone else block each other.
+    fn deadlocked(&self, i: usize) -> bool {
+        let d = &self.drivers[i];
+        match d.cause {
+            Cause::Behind(Owner::Vehicle(j)) => {
+                let other = self.drivers.get(j as usize);
+                d.lead < 3.5
+                    && other.is_some_and(|o| o.cause == Cause::Behind(Owner::Vehicle(i as u32)))
+            }
+            Cause::Touching => true,
+            _ => false,
+        }
+    }
+
+    /// Backs up a little, so that someone else gets through.  Returns whether
+    /// the vehicle still does.
+    fn back_up(&mut self, i: usize, world: &World) -> bool {
+        let patience = match self.vehicles[i].kind {
+            Kind::Bus | Kind::OtherBus | Kind::Semi => 40.0,
+            _ => 12.0,
+        };
+        if self.drivers[i].backing <= 0.0
+            && self.drivers[i].still > patience
+            && self.deadlocked(i)
+            && self.drivers[i].rng.random_bool(0.02)
+        {
+            self.drivers[i].backing = 3.5;
+        }
+        let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
+        if d.backing <= 0.0 {
+            return false;
+        }
+        let step = 0.9 * DT;
+        let last = v.sections.last().expect("every vehicle has a section");
+        let body = last.rect();
+        let behind = Rect {
+            center: body.center - body.axis * (body.half.x + 0.6),
+            axis: body.axis,
+            half: DVec2::new(0.5, body.half.y),
+        };
+        let me = Some(Owner::Vehicle(i as u32));
+        let z = last.pose.position.z;
+        d.backing -= step;
+        if d.x < step || self.space.blocked(&behind, z, 0.0, me) {
+            d.backing = 0.0;
+        }
+        if d.backing <= 0.0 {
+            d.waits = self.time + 8.0;
+            return false;
+        }
+        let deep = |v: &Vehicle| {
+            let rects = v.sections.iter().map(|s| (s.rect(), s.pose.position.z));
+            let hits =
+                rects.filter_map(|(r, z)| self.space.deepest(&r, z, Owner::Vehicle(i as u32)));
+            hits.map(|h| h.0).fold(0.0, f64::max)
+        };
+        let before = deep(v);
+        let old: Vec<Pose> = v.sections.iter().map(|s| s.pose).collect();
+        let (p, t) = d.course.at(d.x - step);
+        let front = p + (t.perp() * d.aside).extend(0.0);
+        place(v, front, self.focus, world);
+        if deep(v) > before + 0.02 {
+            for (s, old) in v.sections.iter_mut().zip(old) {
+                s.pose = old;
+            }
+            d.backing = 0.0;
+            return false;
+        }
+        d.x -= step;
+        v.speed = 0.0;
+        let dark = self.weather.dark();
+        v.show(d, dark, self.time);
+        true
+    }
+
     /// Moves one vehicle, and poses its sections.
     fn advance(&mut self, i: usize, m: &Motion, world: &World) {
+        if self.back_up(i, world) {
+            return;
+        }
         let grip = self.weather.grip();
         let dark = self.weather.dark();
         let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
@@ -1576,17 +1674,8 @@ impl Traffic {
                 v.presence = (v.presence + step / 1.5).min(1.0);
                 continue;
             }
-            let jammed = match d.cause {
-                Cause::Behind(Owner::Vehicle(j)) => {
-                    d.lead < 1.0
-                        && self
-                            .drivers
-                            .get(j as usize)
-                            .is_some_and(|o| o.cause == Cause::Behind(Owner::Vehicle(i as u32)))
-                }
-                Cause::Touching => true,
-                _ => false,
-            };
+            let jammed = self.deadlocked(i);
+            let (v, d) = (&self.vehicles[i], &self.drivers[i]);
             if (d.still > 150.0 || jammed && d.still > 25.0)
                 && !d.leaving
                 && v.activity == Activity::Driving

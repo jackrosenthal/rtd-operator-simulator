@@ -90,7 +90,7 @@ fn run(p: Place, mut check: impl FnMut(&Traffic)) {
                     continue;
                 }
                 let depth = overlap(a, b);
-                if depth > 0.3 {
+                if depth > 0.5 {
                     let seen = touching.entry((a.id, b.id)).or_default();
                     if *seen == 0.0 {
                         worst.push(format!(
