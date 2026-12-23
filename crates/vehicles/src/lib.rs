@@ -20,6 +20,7 @@ pub mod patch;
 pub mod placed;
 pub mod rail;
 pub mod region;
+pub mod road;
 pub mod skin;
 pub mod tiles;
 

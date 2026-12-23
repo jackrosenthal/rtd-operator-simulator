@@ -90,8 +90,15 @@ with the geometry.
   each car by position in the train.  `rail::build` merges parts that never
   move, so only moving parts keep separate meshes.
 
+- **Other traffic**: `road::Fleet` holds four levels of detail of every
+  `road::Variant`, and `road::pick` chooses the variant for a traffic kind and
+  look number.  To add a design, describe its outline in `road/cars.rs` or
+  `road/heavy.rs`, and list it in `VARIANTS`.  Drivers, wheels, lamps, and
+  plates are separate instances, so most vehicles share their meshes.
+
 `cargo run --release -p rtd-vehicles --example buses -- <vehicle>` renders a
-bus from several sides, and `--example trains` a train.
+bus from several sides, `--example trains` a train, and `--example road` the
+other traffic.
 
 ## Time
 
