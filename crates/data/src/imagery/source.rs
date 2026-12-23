@@ -248,7 +248,9 @@ fn load(path: &Path) -> Option<RgbaImage> {
 /// Runs downloads side by side.
 fn pooled<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     static POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(48);
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(32)
+            .stack_size(1 << 20);
         pool.build().expect("a thread pool")
     });
     POOL.install(f)
@@ -359,7 +361,7 @@ fn drapp(dir: &Path, lo: IVec2, hi: IVec2) -> Result<Vec<Piece>> {
                     let left = (first * DRAPP_BLOCK) as u64 * 4;
                     let span = ((last - first + 1) * DRAPP_BLOCK) as u64 * 4;
                     let top = (r * DRAPP_BLOCK) as u64;
-                    info!("{short}: reading blocks {first} to {last} of row {r}");
+                    tracing::debug!("{short}: reading blocks {first} to {last} of row {r}");
                     let strip: Vec<Vec<u8>> = if span * 4 > stride {
                         let all = get(
                             &url,

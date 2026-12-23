@@ -1,0 +1,628 @@
+//! Corrects lanes from `assets/network`, and fits roads between the curbs that
+//! DRCOG traced.
+
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::path::Path;
+
+use anyhow::{Context, Result, bail, ensure};
+use glam::{DMat2, DVec2};
+use rayon::prelude::*;
+use rtd_core::geo;
+use rtd_core::world::*;
+use serde::Deserialize;
+use tracing::{info, warn};
+
+use crate::busways;
+use crate::curbs::{self, Curbs, Way, cells};
+use crate::geom;
+use crate::layout::{self, Street};
+use crate::osm::Osm;
+use crate::pavement::{self, Shapes};
+use crate::roads::{Roads, RoadsExt};
+
+const REVIEWED: &str = include_str!("../../../assets/network/lane-corrections.toml");
+const SURVEYED: &str = include_str!("../../../assets/network/lanes-surveyed.tsv");
+
+/// Meters from the end of an edge within which a correction covers the rest.
+const SNAP: f64 = 9.0;
+/// Farthest that a road moves sideways to the middle of the pavement.
+const MOST: f64 = 5.0;
+
+#[derive(Deserialize)]
+struct File {
+    #[serde(default)]
+    lanes: Vec<Entry>,
+}
+
+/// Lanes along part of one street.  Entries also give their `source` and
+/// `place` for reviewers.
+#[derive(Clone, Debug, Deserialize)]
+struct Entry {
+    /// Empty for streets without a name.
+    street: String,
+    /// Latitude and longitude, on the street.
+    from: [f64; 2],
+    to: [f64; 2],
+    /// Left to right as seen on the way from `from` to `to`; see `parse`.
+    lanes: String,
+}
+
+/// Reads lanes such as `<parking <drive:through+right center >drive >bus 3.6`.
+/// `<` marks lanes toward the reader, and `>` lanes ahead.  A number gives the
+/// width of the lane before the number, in meters.
+fn parse(text: &str) -> Result<Vec<Lane>> {
+    let mut out: Vec<Lane> = Vec::new();
+    for word in text.split_whitespace() {
+        if let Ok(width) = word.parse() {
+            out.last_mut().context("a width before any lane")?.width = width;
+            continue;
+        }
+        let (forward, rest) = match word.split_at(1) {
+            ("<", r) => (false, r),
+            (">", r) => (true, r),
+            _ => (true, word),
+        };
+        let (kind, turns) = rest.split_once(':').unwrap_or((rest, ""));
+        let kind = match kind {
+            "drive" => LaneKind::Drive,
+            "bus" => LaneKind::Bus,
+            "bike" => LaneKind::Bike,
+            "parking" => LaneKind::Parking,
+            "center" => LaneKind::CenterTurn,
+            "express" => LaneKind::Express,
+            "shoulder" => LaneKind::Shoulder,
+            "median" => LaneKind::Median,
+            _ => bail!("no lane kind {kind}"),
+        };
+        let mut lane = Lane {
+            kind,
+            forward,
+            width: layout::usual_width(kind),
+            turns: if kind == LaneKind::CenterTurn {
+                TURN_LEFT
+            } else {
+                0
+            },
+        };
+        for t in turns.split('+').filter(|t| !t.is_empty()) {
+            let (_, bit) = TURNS
+                .iter()
+                .find(|x| x.0 == t)
+                .with_context(|| format!("no turn {t}"))?;
+            lane.turns |= bit;
+        }
+        out.push(lane);
+    }
+    ensure!(!out.is_empty(), "no lanes");
+    // An island on a one-way street must not make the street two-way.
+    if out.iter().all(|l| !l.forward || l.kind == LaneKind::Median) {
+        out.iter_mut().for_each(|l| l.forward = false);
+    }
+    Ok(out)
+}
+
+/// Writes lanes the way `parse` reads them.
+pub fn spell(lanes: &[Lane]) -> String {
+    let word = |l: &Lane| {
+        let kind = match l.kind {
+            LaneKind::Drive => "drive",
+            LaneKind::Bus => "bus",
+            LaneKind::Bike => "bike",
+            LaneKind::Parking => "parking",
+            LaneKind::CenterTurn => "center",
+            LaneKind::Express => "express",
+            LaneKind::Shoulder => "shoulder",
+            LaneKind::Median => "median",
+        };
+        let turns: Vec<&str> = TURNS
+            .iter()
+            .filter(|(_, bit)| l.kind != LaneKind::CenterTurn && l.turns & bit != 0)
+            .map(|t| t.0)
+            .collect();
+        let way = match l.kind {
+            LaneKind::CenterTurn | LaneKind::Median => "",
+            _ if l.forward => ">",
+            _ => "<",
+        };
+        let colon = if turns.is_empty() { "" } else { ":" };
+        format!("{way}{kind}{colon}{} {:.1}", turns.join("+"), l.width)
+    };
+    lanes.iter().map(word).collect::<Vec<_>>().join(" ")
+}
+
+const TURNS: [(&str, u8); 4] = [
+    ("left", TURN_LEFT),
+    ("through", TURN_THROUGH),
+    ("right", TURN_RIGHT),
+    ("uturn", TURN_UTURN),
+];
+
+fn entries() -> Result<Vec<Entry>> {
+    let surveyed = SURVEYED.lines().skip(1).map(|l| {
+        let c: Vec<&str> = l.split('\t').collect();
+        ensure!(c.len() >= 6, "short line {l}");
+        Ok(Entry {
+            street: c[0].to_owned(),
+            from: [c[1].parse()?, c[2].parse()?],
+            to: [c[3].parse()?, c[4].parse()?],
+            lanes: c[5].to_owned(),
+        })
+    });
+    let mut all: Vec<Entry> = surveyed
+        .collect::<Result<_>>()
+        .context("lanes-surveyed.tsv")?;
+    // Reviewed entries replace what the survey says.
+    let reviewed: File = toml::from_str(REVIEWED).context("lane-corrections.toml")?;
+    all.extend(reviewed.lanes);
+    Ok(all)
+}
+
+/// Finds an edge of a street at a point, by the direction of travel: edge,
+/// whether the edge runs along, and the meters along the edge.
+struct Finder {
+    index: geom::SegIndex,
+}
+
+impl Finder {
+    fn new(roads: &Roads) -> Self {
+        Self {
+            index: geom::index(
+                roads
+                    .edges
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| e.attr.class.drivable())
+                    .map(|(i, e)| (i as u32, &e.pts[..])),
+            ),
+        }
+    }
+
+    /// `renewed` maps an edge to the edges split from its end.
+    fn at(
+        &self,
+        roads: &Roads,
+        renewed: &HashMap<u32, Vec<u32>>,
+        p: DVec2,
+        along: DVec2,
+        street: &str,
+    ) -> Option<(u32, bool, f64)> {
+        let mut ids: Vec<u32> = self
+            .index
+            .locate(geom::around(p, 12.0))
+            .map(|s| s.id)
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let mut k = 0;
+        while let Some(&i) = ids.get(k) {
+            ids.extend(renewed.get(&i).into_iter().flatten());
+            k += 1;
+        }
+        ids.into_iter()
+            .filter_map(|i| {
+                let e = &roads.edges[i as usize];
+                let name = e.attr.name.map_or("", |n| &roads.names[n as usize]);
+                if name != street {
+                    return None;
+                }
+                let cum = geom::cumulative(&e.pts);
+                let (d, s, dir) = e
+                    .pts
+                    .windows(2)
+                    .zip(&cum)
+                    .map(|(w, c)| {
+                        let (d, t) = geom::seg_dist(p, w[0], w[1]);
+                        let v = w[1] - w[0];
+                        (d, c + t * v.length(), v.normalize_or_zero())
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))?;
+                let one_way = e.attr.lanes.iter().all(|l| l.forward);
+                let turn = dir.dot(along);
+                if d > 12.0 || turn.abs() < 0.5 || one_way && turn < 0.0 {
+                    return None;
+                }
+                Some((d, (i, turn > 0.0, s)))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
+    }
+}
+
+fn reversed(lanes: &[Lane]) -> Vec<Lane> {
+    let turned = |l: &Lane| Lane {
+        // A center lane has no direction.
+        forward: l.kind == LaneKind::CenterTurn || !l.forward,
+        ..*l
+    };
+    lanes.iter().rev().map(turned).collect()
+}
+
+/// Identifies the corrections and the pavement.
+pub fn fingerprint(data: &Path) -> Result<String> {
+    let text = [REVIEWED, SURVEYED].map(|t| {
+        let mut h = std::hash::DefaultHasher::new();
+        t.hash(&mut h);
+        h.finish()
+    });
+    Ok(format!("{text:x?} {}", pavement::key(data)?))
+}
+
+/// Applies the corrections, and returns the edges that they cover.
+pub fn correct(roads: &mut Roads) -> Result<Vec<bool>> {
+    let all = entries()?;
+    let finder = Finder::new(roads);
+    let mut renewed: HashMap<u32, Vec<u32>> = HashMap::new();
+    let mut done = vec![false; roads.edges.len()];
+    let (mut used, mut lost) = (0, 0);
+    for x in &all {
+        let mut lanes = parse(&x.lanes).with_context(|| format!("{} at {:?}", x.street, x.from))?;
+        let [mut a, mut b] = [x.from, x.to].map(|p| geo::project(p[0], p[1]));
+        if lanes.iter().all(|l| !l.forward) {
+            lanes = reversed(&lanes);
+            (a, b) = (b, a);
+        }
+        let along = (b - a).normalize_or_zero();
+        let find = |roads: &Roads, renewed: &HashMap<u32, Vec<u32>>, p| {
+            finder.at(roads, renewed, p, along, &x.street)
+        };
+        let Some(chain) = cover(roads, &mut renewed, find, a, b) else {
+            lost += 1;
+            warn!("no {} from {:?} to {:?}", x.street, x.from, x.to);
+            continue;
+        };
+        done.resize(roads.edges.len(), false);
+        for (e, ahead) in chain {
+            let attr = &mut roads.edges[e as usize].attr;
+            if busways::center_running(attr) {
+                continue;
+            }
+            attr.lanes = if ahead {
+                lanes.clone()
+            } else {
+                reversed(&lanes)
+            };
+            done[e as usize] = true;
+        }
+        used += 1;
+    }
+    info!("lane corrections: {used} applied, and {lost} without a street");
+    Ok(done)
+}
+
+/// Edges from `a` to `b`, split where a correction starts or ends midway.
+fn cover(
+    roads: &mut Roads,
+    renewed: &mut HashMap<u32, Vec<u32>>,
+    find: impl Fn(&Roads, &HashMap<u32, Vec<u32>>, DVec2) -> Option<(u32, bool, f64)>,
+    a: DVec2,
+    b: DVec2,
+) -> Option<Vec<(u32, bool)>> {
+    let mut cut = |roads: &mut Roads, p: DVec2, start: bool| -> Option<(u32, bool)> {
+        let (e, ahead, s) = find(roads, renewed, p)?;
+        let total = geom::length(&roads.edges[e as usize].pts);
+        // The part to keep runs from `p` onward, or up to `p`.
+        let later = start == ahead;
+        let left = if later { s } else { total - s };
+        if left < SNAP || total - left < SNAP {
+            return Some((e, ahead));
+        }
+        let new = busways::split(roads, e, s);
+        renewed.entry(e).or_default().push(new);
+        Some((if later { new } else { e }, ahead))
+    };
+    let first = cut(roads, a, true)?;
+    let last = cut(roads, b, false)?;
+    // Splitting the end may have cut the start's edge.
+    let first = match renewed.get(&first.0) {
+        Some(list) if first.0 == last.0 || !list.is_empty() => find(roads, renewed, a)
+            .map(|f| (f.0, f.1))
+            .filter(|f| touches(roads, f.0, a, b))
+            .unwrap_or(first),
+        _ => first,
+    };
+    let limit = a.distance(b) * 1.8 + 60.0;
+    let name = roads.edges[first.0 as usize].attr.name;
+    let mut chain = vec![first];
+    let mut run = 0.0;
+    while chain[chain.len() - 1].0 != last.0 {
+        let (e, ahead) = chain[chain.len() - 1];
+        let edge = &roads.edges[e as usize];
+        run += geom::length(&edge.pts);
+        if run > limit || chain.len() > 60 {
+            return None;
+        }
+        let node = if ahead { edge.attr.to } else { edge.attr.from };
+        let dir = -crate::roads::heading_from(edge, node.0);
+        let next = roads.nodes[node.ix()]
+            .edges
+            .iter()
+            .filter(|&&j| j != e)
+            .filter_map(|&j| {
+                let o = &roads.edges[j as usize];
+                let on = o.attr.from == node;
+                let one_way = o.attr.lanes.iter().all(|l| l.forward);
+                let ok = o.attr.name == name && o.attr.class.drivable() && (on || !one_way);
+                let turn = crate::roads::heading_from(o, node.0).dot(dir);
+                (ok && turn > 0.5).then_some((turn, (j, on)))
+            })
+            .max_by(|x, y| x.0.total_cmp(&y.0))?;
+        chain.push(next.1);
+    }
+    Some(chain)
+}
+
+/// Whether an edge lies on the way from `a` to `b`, not behind `a`.
+fn touches(roads: &Roads, e: u32, a: DVec2, b: DVec2) -> bool {
+    let p = &roads.edges[e as usize].pts;
+    let middle = geom::point_at(p, &geom::cumulative(p), geom::length(p) / 2.0).0;
+    (middle - a).dot(b - a) > 0.0
+}
+
+/// Fits roads between the curbs: lanes fill the pavement, and the centerline
+/// moves to the middle.  Lanes in `known` keep their kinds.
+pub fn fit(roads: &mut Roads, shapes: &Shapes, known: &[bool], osm: &Osm) {
+    let wanted = |a: &RoadEdge| {
+        (a.class.street() || a.class == RoadClass::Busway)
+            && !a.tunnel
+            && !busways::center_running(a)
+    };
+    let near = cells(
+        roads
+            .edges
+            .iter()
+            .filter(|e| wanted(&e.attr))
+            .map(|e| &e.pts[..]),
+    );
+    let curbs = Curbs::new(shapes, &near);
+    let ways: Vec<Way> = roads
+        .edges
+        .iter()
+        .map(|e| Way {
+            pts: &e.pts,
+            attr: &e.attr,
+            ends: [e.attr.from, e.attr.to].map(|n| roads.nodes[n.ix()].junction.is_some()),
+        })
+        .collect();
+    let index = curbs::index(&ways);
+    let tracks: Vec<Vec<DVec2>> = osm
+        .ways
+        .iter()
+        .filter(|w| matches!(w.tags.get("railway"), Some("light_rail" | "tram")))
+        .map(|w| w.nodes.iter().map(|&n| osm.pos[n as usize]).collect())
+        .collect();
+    let rails = geom::index(tracks.iter().enumerate().map(|(i, t)| (i as u32, &t[..])));
+    // Lanes, and the middle of the pavement along the edge.
+    type Fitted = (Option<Vec<Lane>>, Vec<(f64, f64)>);
+    let fitted: Vec<Option<Fitted>> = (0..ways.len())
+        .into_par_iter()
+        .map(|i| {
+            let a = ways[i].attr;
+            if !wanted(a) {
+                return None;
+            }
+            let all = curbs::sections(&curbs, &ways, &index, i);
+            let typical = curbs::typical(&all)?;
+            let steady = |s: &curbs::Section| (s.width() - typical.width()).abs() < 1.5;
+            let agree = all.iter().filter(|s| steady(&s.1)).count();
+            if all.len() < 2 || agree * 5 < all.len() * 3 {
+                return None;
+            }
+            // Tracks in the pavement take up room beside the lanes.
+            let (p, d) = geom::point_at(
+                ways[i].pts,
+                &geom::cumulative(ways[i].pts),
+                all[all.len() / 2].0,
+            );
+            let side = geom::left(d);
+            let (u, v) = (p + side * typical.left, p + side * typical.right);
+            let crossed = rails
+                .locate(rstar::AABB::from_corners(
+                    u.min(v).to_array(),
+                    u.max(v).to_array(),
+                ))
+                .any(|s| {
+                    (s.b - s.a).normalize_or_zero().dot(d).abs() > 0.9
+                        && geom::seg_cross(u, v, s.a, s.b).is_some()
+                });
+            if crossed {
+                return None;
+            }
+            let width = typical.width();
+            let sum: f64 = a.lanes.iter().map(|l| f64::from(l.width)).sum();
+            let lanes = if a.class == RoadClass::Busway {
+                let ratio = width / sum;
+                (0.75..1.7)
+                    .contains(&ratio)
+                    .then(|| scaled(&a.lanes, ratio))?
+            } else if known[i] {
+                // The survey measured these, so only a little is left to fit.
+                let ratio = width / sum;
+                (0.8..1.25)
+                    .contains(&ratio)
+                    .then(|| scaled(&a.lanes, ratio))?
+            } else {
+                let mut street = Street::of(a);
+                street.shared = typical.shared;
+                layout::choose(&a.lanes, width, street, None)?.0.lanes
+            };
+            let steady: Vec<(f64, f64)> = all
+                .iter()
+                .filter(|s| steady(&s.1))
+                .map(|(s, x)| (*s, ((x.left + x.right) / 2.0).clamp(-MOST, MOST)))
+                .collect();
+            Some((Some(lanes), smoothed(&steady)))
+        })
+        .collect();
+    drop(ways);
+    let mut middles: Vec<Vec<(f64, f64)>> = vec![vec![]; roads.edges.len()];
+    let mut n = 0;
+    for (i, f) in fitted.into_iter().enumerate() {
+        if let Some((lanes, middle)) = f {
+            if let Some(lanes) = lanes {
+                roads.edges[i].attr.lanes = lanes;
+            }
+            middles[i] = middle;
+            n += 1;
+        }
+    }
+    slide(roads, &middles);
+    info!("{n} roads fitted between their curbs");
+}
+
+fn scaled(lanes: &[Lane], by: f64) -> Vec<Lane> {
+    lanes
+        .iter()
+        .map(|l| Lane {
+            width: l.width * by as f32,
+            ..*l
+        })
+        .collect()
+}
+
+/// Averages over about 40 m.
+fn smoothed(v: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    v.iter()
+        .map(|&(s, _)| {
+            let (sum, weight) = v
+                .iter()
+                .map(|&(t, m)| (m, (1.0 - (t - s).abs() / 40.0).max(0.0)))
+                .fold((0.0, 0.0), |a, (m, w)| (a.0 + m * w, a.1 + w));
+            (s, sum / weight)
+        })
+        .collect()
+}
+
+/// Moves each road to the given middles, in meters left of the centerline, and
+/// keeps the ends of roads together.
+fn slide(roads: &mut Roads, middles: &[Vec<(f64, f64)>]) {
+    let at = |i: usize, start: bool| -> Option<f64> {
+        let m = &middles[i];
+        (if start { m.first() } else { m.last() }).map(|x| x.1)
+    };
+    let end = |e: &crate::roads::Edge, start: bool| -> DVec2 {
+        let p = &e.pts;
+        let d = if start {
+            p[1] - p[0]
+        } else {
+            p[p.len() - 1] - p[p.len() - 2]
+        };
+        geom::left(d.normalize_or(DVec2::X))
+    };
+    let moves: Vec<DVec2> = (0..roads.nodes.len())
+        .into_par_iter()
+        .map(|n| {
+            let mut pulls: Vec<(f64, DVec2, f64)> = Vec::new();
+            for &e in &roads.nodes[n].edges {
+                let edge = &roads.edges[e as usize];
+                let start = edge.attr.from.0 == n as u32;
+                if let Some(m) = at(e as usize, start) {
+                    pulls.push((f64::from(edge.attr.width()), end(edge, start), m));
+                }
+            }
+            // Where a road widens, the narrow part runs over to the wide part.
+            if let [a, b] = pulls[..]
+                && a.1.dot(b.1).abs() > 0.8
+            {
+                if a.0 > b.0 + 0.5 {
+                    pulls.truncate(1);
+                } else if b.0 > a.0 + 0.5 {
+                    pulls.remove(0);
+                }
+            }
+            let (mut m, mut v) = (DMat2::from_diagonal(DVec2::splat(0.03)), DVec2::ZERO);
+            for (_, side, by) in pulls {
+                m += DMat2::from_cols(side * side.x, side * side.y);
+                v += side * by;
+            }
+            (m.inverse() * v).clamp_length_max(MOST)
+        })
+        .collect();
+    let widths: Vec<f64> = roads
+        .edges
+        .iter()
+        .map(|e| f64::from(e.attr.width()))
+        .collect();
+    let nodes = &roads.nodes;
+    roads.edges.par_iter_mut().enumerate().for_each(|(i, e)| {
+        let (a, b) = (moves[e.attr.from.ix()], moves[e.attr.to.ix()]);
+        let m = &middles[i];
+        if m.is_empty() && a == DVec2::ZERO && b == DVec2::ZERO {
+            return;
+        }
+        let cum = geom::cumulative(&e.pts);
+        let total = cum[cum.len() - 1];
+        // Meters over which the road leaves the node's position.
+        let reach = |n: NodeIx| {
+            let node = &nodes[n.ix()];
+            let grows = node
+                .edges
+                .iter()
+                .filter(|&&j| j as usize != i)
+                .map(|&j| widths[j as usize] - widths[i])
+                .fold(0.0, f64::max);
+            let far = if node.junction.is_some() {
+                15.0
+            } else {
+                (grows * 7.0).clamp(10.0, 45.0)
+            };
+            far.min(total * 0.5)
+        };
+        let (ra, rb) = (reach(e.attr.from), reach(e.attr.to));
+        let (xs, ys): (Vec<f64>, Vec<f64>) = m.iter().copied().unzip();
+        let n = (total / 4.0).ceil().max(1.0) as usize;
+        let fade = |d: f64, r: f64| {
+            let t = (1.0 - d / r.max(0.1)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        // Keep the way's vertices, and add some for the curves.
+        let mut stops: Vec<f64> = cum.clone();
+        stops.extend((1..n).map(|k| total * k as f64 / n as f64));
+        stops.retain(|&s| s > 0.5 && s < total - 0.5);
+        stops.sort_by(f64::total_cmp);
+        stops.dedup_by(|x, y| (*x - *y).abs() < 0.5);
+        stops.insert(0, 0.0);
+        stops.push(total);
+        e.pts = stops
+            .iter()
+            .map(|&s| {
+                let (p, d) = geom::point_at(&e.pts, &cum, s);
+                let own = match xs.len() {
+                    0 => 0.0,
+                    1 => ys[0],
+                    _ => geom::lerp_at(&xs, &ys, s),
+                };
+                let (wa, wb) = (fade(s, ra), fade(total - s, rb));
+                p + geom::left(d) * own * (1.0 - wa - wb).max(0.0) + a * wa + b * wb
+            })
+            .collect();
+    });
+    for (n, d) in roads.nodes.iter_mut().zip(moves) {
+        n.p += d;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lanes_parse_and_turn_around() {
+        let l = parse("<parking 2.2 <drive:through+right center >drive >bus").unwrap();
+        assert_eq!(l.len(), 5);
+        assert_eq!((l[0].kind, l[0].width), (LaneKind::Parking, 2.2));
+        assert_eq!(l[1].turns, TURN_THROUGH | TURN_RIGHT);
+        let r = reversed(&l);
+        assert_eq!((r[0].kind, r[0].forward), (LaneKind::Bus, false));
+        assert!(r[2].forward && r[4].forward);
+        assert_eq!(spell(&parse(&spell(&r)).unwrap()), spell(&r));
+        assert!(parse("<tram").is_err());
+    }
+
+    #[test]
+    fn every_entry_parses() {
+        for x in entries().unwrap() {
+            parse(&x.lanes).unwrap();
+        }
+    }
+}

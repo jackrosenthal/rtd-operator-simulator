@@ -78,6 +78,29 @@ pub enum Inspect {
         #[arg(long, default_value_t = 60.0)]
         radius: f64,
     },
+    /// Compare the width of every road that buses use with DRCOG's pavement
+    /// outlines, in a table with the worst first.
+    Curbs {
+        #[arg(long, default_value = "curbs.tsv")]
+        out: PathBuf,
+    },
+    /// Read the lanes of bus streets from aerial photos into a table.
+    Survey {
+        #[arg(long, value_enum, default_value = "drapp")]
+        source: crate::imagery::Source,
+        /// Only streets with this many bus trips on a weekday.
+        #[arg(long, default_value_t = 200)]
+        trips: u32,
+        /// Only streets with these names, whatever the number of trips.
+        #[arg(long)]
+        street: Vec<String>,
+        /// Keep only rows which beat the map by this much, in the format of
+        /// `assets/network/lanes-surveyed.tsv`.
+        #[arg(long)]
+        gain: Option<f64>,
+        #[arg(long, default_value = "survey.tsv")]
+        out: PathBuf,
+    },
     /// Print elevations along a shape, given a route's public name.
     Profile {
         route: String,
@@ -203,6 +226,14 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
             }
             Ok(())
         }
+        Inspect::Curbs { out } => crate::curbs::report(data, &out),
+        Inspect::Survey {
+            source,
+            trips,
+            street,
+            gain,
+            out,
+        } => crate::survey::run(data, source, trips, &street, gain, &out),
         Inspect::Profile { route, step, at } => {
             profile(&network(data)?, &route, step, at.as_deref())
         }

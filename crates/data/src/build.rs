@@ -24,12 +24,15 @@ use crate::osm::{Bounds, Osm};
 use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
-use crate::{abutments, busways, folds, geom, ground, layers, paths, ridership, strands, tiles};
+use crate::{
+    abutments, busways, folds, geom, ground, lanes, layers, paths, pavement, ridership, strands,
+    tiles,
+};
 
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 22;
+const GRAPH_VERSION: u32 = 23;
 
 pub struct Options {
     pub bbox: Option<Bounds>,
@@ -1196,9 +1199,10 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     t.lap("OpenStreetMap and elevation");
 
     let key = format!(
-        "{GRAPH_VERSION} {key} {} {} {:?}",
+        "{GRAPH_VERSION} {key} {} {} {} {:?}",
         fingerprint(&gtfs)?,
         layers::fingerprint(&sources, &["denver-signals", "denver-transit-lanes"]),
+        lanes::fingerprint(data)?,
         opt.bbox,
     );
     let (mut roads, rails): (Roads, Rails) = cached(data, "graph.bin", &key, || {
@@ -1209,6 +1213,8 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             .collect();
         let mut roads = roads::build(&osm, &mask, &near, &signals);
         city_bus_lanes(&mut roads, &layers::read(&sources, "denver-transit-lanes")?);
+        let known = lanes::correct(&mut roads)?;
+        lanes::fit(&mut roads, &pavement::load(data)?, &known, &osm);
         let platforms = busways::build(&mut roads, &stations(&feed));
         info!("{platforms} platforms beside center-running bus lanes");
         let road_nodes = roads

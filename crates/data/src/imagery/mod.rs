@@ -5,6 +5,7 @@ mod align;
 mod draw;
 pub mod project;
 pub mod source;
+pub mod stripes;
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,7 @@ use tiny_skia::{Pixmap, PixmapPaint, Transform};
 use tracing::info;
 
 use crate::{geom, inspect, pavement};
+pub use align::local_shift;
 use align::{Scores, Texture};
 use draw::{Map, Pavement, Sheet, View};
 pub use source::Source;

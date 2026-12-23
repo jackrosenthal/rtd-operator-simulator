@@ -1,0 +1,416 @@
+# Lanes read by eye from aerial imagery.  `lanes` lists the lanes from left to
+# right as seen on the way from `from` to `to`: `<` marks lanes against that
+# way, `>` lanes along the way, and a number the width in meters.  Turns follow
+# a colon, e.g., `>drive:through+right 3.3`.  A `median` is raised, and a
+# `shoulder` between lanes is a painted buffer.
+#
+# DRAPP dates from 2022, NAIP from 2023-09-25, and Esri from 2025-09-06 in
+# Denver.
+
+[[lanes]]
+street = "Wynkoop Street"
+from = [39.752000, -105.000772]
+to = [39.752254, -105.000443]
+lanes = "<bike 1.7 median 3.3 <drive 3.1 >drive 3.5 >bike 1.7 >parking 2.4"
+source = "DRAPP, Esri"
+place = "16th Street to midblock: seat wall between bike lane and street"
+
+[[lanes]]
+street = "Wynkoop Street"
+from = [39.752254, -105.000443]
+to = [39.752700, -104.999860]
+lanes = "<bike 1.7 median 0.8 <parking 2.6 <drive 3.0 >drive 3.5 >bike 1.7 >parking 2.4"
+source = "DRAPP, Esri"
+place = "Midblock to 17th Street"
+
+[[lanes]]
+street = "Wynkoop Street"
+from = [39.752850, -104.999690]
+to = [39.753600, -104.998720]
+lanes = "<bike 1.7 median 0.9 <parking 2.5 <drive 3.1 >drive 3.2 >bike 1.4 >parking 2.2"
+source = "DRAPP, Esri"
+place = "17th Street to 18th Street"
+
+[[lanes]]
+street = "17th Street"
+from = [39.752660, -104.999480]
+to = [39.752190, -104.998860]
+lanes = "<parking 2.4 <drive 3.6 >drive 3.3 >bike 1.8 >shoulder 1.2 >parking 2.1"
+source = "NAIP, Esri; the bike lane came after DRAPP"
+place = "Wynkoop Street to Wazee Street"
+
+[[lanes]]
+street = "17th Street"
+from = [39.752010, -104.998640]
+to = [39.751560, -104.998050]
+lanes = "<parking 2.5 <drive 3.8 >drive 3.2 >parking 2.6 >shoulder 0.7 >bike 1.8"
+source = "NAIP, Esri; the bike lane came after DRAPP"
+place = "Wazee Street to Blake Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.753080, -104.997620]
+to = [39.753320, -104.997935]
+lanes = "<drive 3.3 >drive 3.2 >bus 2.9 median 3.2 >bike 1.6"
+source = "DRAPP, Esri"
+place = "Boarding island at Wazee Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.753320, -104.997935]
+to = [39.753570, -104.998280]
+lanes = "<drive 3.0 >drive:left+through 3.3 >bus:right+through 3.3 >shoulder 2.3 >bike 2.2"
+source = "DRAPP, Esri"
+place = "Midblock to Wynkoop Street"
+
+[[lanes]]
+street = "Wazee Street"
+from = [39.751380, -104.999850]
+to = [39.752060, -104.998950]
+lanes = "<parking 2.4 <drive 3.6 >drive 3.1 >parking 2.4"
+source = "DRAPP"
+place = "16th Street to 17th Street"
+
+[[lanes]]
+street = "Wazee Street"
+from = [39.752240, -104.998740]
+to = [39.752900, -104.997840]
+lanes = "<parking 4.7 <drive 4.4 >drive 3.4 >parking 2.4"
+source = "DRAPP"
+place = "17th Street to 18th Street, with angled parking on the northwest side"
+
+[[lanes]]
+street = "17th Street"
+from = [39.751277, -104.997684]
+to = [39.750906, -104.997207]
+lanes = ">parking 2.3 >drive 3.3 >drive 3.4 >drive 3.4 >parking 2.4"
+source = "DRAPP"
+place = "Blake Street to Market Street, before the bus lanes"
+
+[[lanes]]
+street = "17th Street"
+from = [39.750746, -104.997002]
+to = [39.748223, -104.993707]
+lanes = ">parking 2.6 >drive 3.8 >drive 3.2 >drive 3.2 >bus 2.8 >bus:through+right 2.8"
+source = "DRAPP"
+place = "Market Street to Curtis Street, with two bus lanes"
+
+[[lanes]]
+street = "17th Street"
+from = [39.748070, -104.993509]
+to = [39.744158, -104.988425]
+lanes = ">drive 3.3 >drive 3.0 >drive 3.0 >bus 2.7 >bus:through+right 2.6"
+source = "DRAPP"
+place = "Curtis Street to Glenarm Place, with two bus lanes"
+
+[[lanes]]
+street = "17th Street"
+from = [39.744050, -104.988285]
+to = [39.743596, -104.987701]
+lanes = ">drive 3.0 >drive 3.1 >drive 3.0 >drive 3.0 >bus 3.1"
+source = "DRAPP"
+place = "Tremont Place to Broadway"
+
+[[lanes]]
+street = "18th Street"
+from = [39.753009, -104.997567]
+to = [39.752527, -104.996937]
+lanes = "<bike 2.7 <parking 2.3 <bus:right+through 3.4 <drive 2.9 >drive:right 3.1"
+source = "DRAPP"
+place = "Wazee Street to Blake Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.752323, -104.996671]
+to = [39.751826, -104.996027]
+lanes = "<bike 1.7 median 2.6 <bus 3.4 <drive 3.0 <drive:left+through 2.9"
+source = "DRAPP"
+place = "Blake Street to Market Street, with boarding islands"
+
+[[lanes]]
+street = "18th Street"
+from = [39.751646, -104.995762]
+to = [39.751403, -104.995449]
+lanes = "<bike 3.1 <drive:right 2.9 <bus 2.9 <drive 3.5 <drive 3.5"
+source = "DRAPP"
+place = "Market Street, right-turn pocket"
+
+[[lanes]]
+street = "18th Street"
+from = [39.751390, -104.995433]
+to = [39.751147, -104.995121]
+lanes = "<bike 2.6 <shoulder 3.4 <bus 2.9 <drive 3.3 <drive 3.1 <parking 2.5"
+source = "DRAPP"
+place = "Midblock to Larimer Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.750973, -104.994881]
+to = [39.750641, -104.994452]
+lanes = "<bike 3.2 <shoulder 3.2 <bus 3.0 <drive 3.5 <drive 3.5 <parking 3.0"
+source = "DRAPP"
+place = "Larimer Street to midblock"
+
+[[lanes]]
+street = "18th Street"
+from = [39.750628, -104.994435]
+to = [39.750488, -104.994254]
+lanes = "<bike 1.8 median 3.5 <bus 3.9 <drive 3.5 <drive 2.8 <parking 2.5"
+source = "DRAPP"
+place = "Boarding island at Lawrence Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.750296, -104.994005]
+to = [39.750004, -104.993625]
+lanes = "<bike 2.9 <drive:right 3.2 <bus 3.3 <drive 3.2 <drive 2.8 <parking 2.8"
+source = "DRAPP"
+place = "Lawrence Street, right-turn pocket"
+
+[[lanes]]
+street = "18th Street"
+from = [39.749991, -104.993609]
+to = [39.749800, -104.993361]
+lanes = "<bike 2.6 median 3.4 <bus 3.4 <drive 3.4 <drive 2.9 <parking 2.9"
+source = "DRAPP"
+place = "Boarding island at Arapahoe Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.749641, -104.993155]
+to = [39.749291, -104.992699]
+lanes = "<bike 2.5 <parking 3.2 <bus 3.7 <drive 3.4 <drive 3.1 <parking 2.8"
+source = "DRAPP"
+place = "Arapahoe Street to midblock"
+
+[[lanes]]
+street = "18th Street"
+from = [39.749279, -104.992682]
+to = [39.749135, -104.992488]
+lanes = "<bike 1.5 median 3.3 <bus 3.7 <drive 3.2 <drive 3.0 <parking 2.6"
+source = "DRAPP"
+place = "Boarding island at Curtis Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.748980, -104.992277]
+to = [39.748671, -104.991879]
+lanes = "<bike 3.4 <drive:right 3.0 <bus 3.4 <drive 3.3 <drive 3.1 <parking 2.6"
+source = "DRAPP"
+place = "Curtis Street, right-turn pocket"
+
+[[lanes]]
+street = "18th Street"
+from = [39.748658, -104.991862]
+to = [39.748452, -104.991586]
+lanes = "<bike 2.5 <shoulder 3.8 <bus 3.3 <drive 3.2 <drive 2.9 <parking 2.5"
+source = "DRAPP"
+place = "Midblock to Champa Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.748333, -104.991426]
+to = [39.748009, -104.991001]
+lanes = "<bike 2.3 <bus:right 2.9 <bus 2.9 <drive 3.3 <drive 3.3"
+source = "DRAPP"
+place = "Champa Street to midblock"
+
+[[lanes]]
+street = "18th Street"
+from = [39.747996, -104.990985]
+to = [39.747787, -104.990712]
+lanes = "<bike 1.9 median 2.7 <bus 3.3 <drive 3.3 <drive 3.3"
+source = "DRAPP"
+place = "Boarding island at Stout Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.747647, -104.990530]
+to = [39.747123, -104.989851]
+lanes = "<bike 2.4 <shoulder 2.6 <bus:right+through 2.9 <drive 3.2 <drive 3.1"
+source = "DRAPP"
+place = "Stout Street to California Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.746983, -104.989669]
+to = [39.746455, -104.988982]
+lanes = "<bike 2.5 <shoulder 1.7 <bus 3.3 <drive 3.4 <drive:left+through 3.4"
+source = "DRAPP"
+place = "California Street to Welton Street"
+
+[[lanes]]
+street = "18th Street"
+from = [39.746296, -104.988775]
+to = [39.745768, -104.988103]
+lanes = "<bike 2.6 <bus:right+through 3.1 <drive 3.0 <drive 3.0 <parking 2.7"
+source = "DRAPP"
+place = "Welton Street to Glenarm Place"
+
+[[lanes]]
+street = "North Lincoln Street"
+from = [39.716700, -104.986259]
+to = [39.724120, -104.986258]
+lanes = ">parking 3.3 >drive 3.1 >drive 3.3 >bus 3.0"
+source = "DRAPP, NAIP, Esri; the bus lane allows parking outside the peaks"
+place = "Alameda Avenue to 4th Avenue"
+
+[[lanes]]
+street = "North Lincoln Street"
+from = [39.724200, -104.986256]
+to = [39.725000, -104.986241]
+lanes = ">parking 2.3 >drive 3.2 >drive 3.2 >drive 3.2 >bus 5.0"
+source = "DRAPP"
+place = "4th Avenue to Speer Boulevard"
+
+[[lanes]]
+street = "North Lincoln Street"
+from = [39.726680, -104.986150]
+to = [39.727280, -104.986149]
+lanes = ">parking 2.3 >drive 3.1 >drive 3.1 >drive 3.1 >bus 2.7 >drive:right 3.2"
+source = "DRAPP"
+place = "Speer Boulevard to 7th Avenue"
+
+[[lanes]]
+street = "North Lincoln Street"
+from = [39.727400, -104.986148]
+to = [39.735300, -104.986131]
+lanes = ">parking 2.1 >drive 3.2 >drive 3.2 >drive 3.2 >bus 3.1 >parking 2.6"
+source = "DRAPP"
+place = "7th Avenue to 13th Avenue"
+
+[[lanes]]
+street = "North Lincoln Street"
+from = [39.735950, -104.986130]
+to = [39.736750, -104.986128]
+lanes = ">parking 2.2 >drive 3.1 >drive 3.1 >drive 3.1 >shoulder 1.5 >bus 3.7"
+source = "DRAPP"
+place = "13th Avenue to 14th Avenue"
+
+[[lanes]]
+street = "North Lincoln Street"
+from = [39.737700, -104.986126]
+to = [39.738300, -104.986125]
+lanes = ">parking 2.3 >drive 3.3 >drive 3.3 >drive 3.3 >drive 3.3 >parking 2.4"
+source = "DRAPP"
+place = "14th Avenue to Colfax Avenue"
+
+[[lanes]]
+street = "North Lincoln Street"
+from = [39.740700, -104.986119]
+to = [39.741550, -104.986117]
+lanes = ">parking 2.6 >drive 3.2 >drive 3.2 >drive 3.2 >bus 4.2"
+source = "DRAPP; buses lay over at the left curb"
+place = "16th Avenue to 17th Avenue"
+
+[[lanes]]
+street = "North Broadway"
+from = [39.716680, -104.987509]
+to = [39.725600, -104.987465]
+lanes = "<parking 2.2 <bus 2.7 <drive 3.0 <drive 3.0 <drive 3.0 <parking 2.7 median 0.9 <bike 3.0"
+source = "Esri; the bikeway came after DRAPP"
+place = "Alameda Avenue to 4th Avenue"
+
+[[lanes]]
+street = "North Broadway"
+from = [39.727350, -104.987429]
+to = [39.728600, -104.987426]
+lanes = "<bus 4.3 <drive 2.9 <drive 3.0 <drive 3.0 <drive 2.8 <drive:left+through 2.9 median 0.6 <bike 2.4"
+source = "Esri; the bikeway came after DRAPP"
+place = "6th Avenue to 7th Avenue"
+
+[[lanes]]
+street = "North Broadway"
+from = [39.729200, -104.987425]
+to = [39.738400, -104.987403]
+lanes = "<parking 2.3 <bus 3.4 <drive 3.1 <drive 3.1 <drive 3.1 <drive 3.1 <parking 2.4"
+source = "DRAPP, Esri"
+place = "8th Avenue to 14th Avenue"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.708200, -104.987570]
+to = [39.714750, -104.987540]
+lanes = "<parking 2.2 <bus 2.7 <drive 3.0 <drive 3.0 <drive 3.0 <parking 2.7 median 0.9 <bike 3.0"
+source = "Esri; the bikeway came after DRAPP"
+place = "Center Avenue to Alameda Avenue"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.714850, -104.987540]
+to = [39.716400, -104.987512]
+lanes = "<bus 3.2 <drive 3.0 <drive 3.0 <drive 3.0 <drive:left 3.0 median 0.9 <bike 3.0"
+source = "Esri; the bikeway came after DRAPP"
+place = "Turn pocket at Alameda Avenue"
+
+[[lanes]]
+street = "15th Street"
+from = [39.741700, -104.990080]
+to = [39.747350, -104.997420]
+lanes = ">bike 2.2 >shoulder 0.8 >drive 3.3 >drive 3.3 >bus 3.4 >parking 2.8"
+source = "DRAPP, NAIP; posts guard the bike lane"
+place = "Cleveland Place to Arapahoe Street"
+
+[[lanes]]
+street = "19th Street"
+from = [39.754600, -104.997210]
+to = [39.754150, -104.996617]
+lanes = "<bike 1.9 <shoulder 0.7 <parking 2.4 <drive 3.1 >drive 3.2 >drive 3.3"
+source = "DRAPP; bikes ride southeast behind the parking"
+place = "Wazee Street to Blake Street"
+
+[[lanes]]
+street = "19th Street"
+from = [39.753850, -104.996218]
+to = [39.753420, -104.995641]
+lanes = "<bike 2.2 <shoulder 0.8 <drive 2.9 >drive 3.1 >drive 2.6 >bus:right+through 3.0"
+source = "DRAPP; bikes ride southeast"
+place = "Blake Street to Market Street"
+
+[[lanes]]
+street = "19th Street"
+from = [39.753220, -104.995382]
+to = [39.752320, -104.994205]
+lanes = ">bike 2.2 >shoulder 0.6 >parking 2.5 >drive 3.1 >drive 3.2 >bus 3.0"
+source = "DRAPP"
+place = "Market Street to midblock past Larimer Street"
+
+[[lanes]]
+street = "19th Street"
+from = [39.752220, -104.994070]
+to = [39.750720, -104.992130]
+lanes = ">bike 2.2 >shoulder 0.7 >parking 2.5 >drive 3.2 >drive 3.1 >bus 3.3 >parking 2.9"
+source = "DRAPP"
+place = "Midblock before Lawrence Street to Curtis Street"
+
+[[lanes]]
+street = "19th Street"
+from = [39.750500, -104.991844]
+to = [39.750120, -104.991350]
+lanes = ">bike 1.7 >shoulder 0.7 >drive:left 3.1 >drive 3.3 >drive 3.2 >bus 3.1 >parking 2.8"
+source = "DRAPP"
+place = "Left turns at Champa Street"
+
+[[lanes]]
+street = "19th Street"
+from = [39.749900, -104.991063]
+to = [39.749500, -104.990543]
+lanes = ">bike 2.2 >shoulder 0.7 >parking 2.5 >drive 3.2 >drive 3.1 >bus 3.3 >parking 2.9"
+source = "DRAPP"
+place = "Champa Street to Stout Street"
+
+[[lanes]]
+street = "19th Street"
+from = [39.749300, -104.990291]
+to = [39.748800, -104.989639]
+lanes = ">bike 1.9 >shoulder 0.6 >drive:left 3.0 >drive 3.0 >drive 2.9 >bus 3.3"
+source = "DRAPP"
+place = "Stout Street to California Street"
+
+[[lanes]]
+street = "South Broadway"
+from = [39.706980, -104.987580]
+to = [39.707400, -104.987580]
+lanes = "<bus 3.7 <drive 2.8 <drive 3.0 <drive 3.0 <parking 2.7 median 0.6 <bike 2.4"
+source = "Esri; the bikeway came after DRAPP"
+place = "South of Center Avenue"

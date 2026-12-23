@@ -239,24 +239,37 @@ fn travel(k: LaneKind) -> bool {
 /// its right.
 pub fn middle_bus(e: &RoadEdge, i: usize) -> bool {
     let l = &e.lanes[i];
-    let right = if l.forward {
-        e.lanes.get(i + 1)
-    } else {
-        i.checked_sub(1).map(|k| &e.lanes[k])
+    let right = |by: usize| {
+        let k = if l.forward {
+            i.checked_add(by)
+        } else {
+            i.checked_sub(by)
+        };
+        k.and_then(|k| e.lanes.get(k)).map(|r| r.kind)
     };
     l.kind == LaneKind::Bus
         && e.class != RoadClass::Busway
-        && right.is_some_and(|r| {
-            matches!(
-                r.kind,
-                LaneKind::Drive | LaneKind::CenterTurn | LaneKind::Median
-            )
-        })
+        && match right(1) {
+            Some(LaneKind::Drive | LaneKind::CenterTurn) => true,
+            // A platform, unless a bike lane passes behind.
+            Some(LaneKind::Median) => right(2) != Some(LaneKind::Bike),
+            _ => false,
+        }
 }
 
 /// Whether the street was repaved for center bus lanes in 2026.
 pub fn rebuilt(e: &RoadEdge) -> bool {
     (0..e.lanes.len()).any(|i| middle_bus(e, i))
+}
+
+/// Whether lane `i` or the next is an island that parts a bike lane from
+/// traffic.
+fn beside_bikes(e: &RoadEdge, i: usize) -> bool {
+    [i, i + 1].into_iter().any(|k| {
+        let near = [k.wrapping_sub(1), k + 1].map(|j| e.lanes.get(j));
+        e.lanes[k].kind == LaneKind::Median
+            && near.into_iter().flatten().any(|l| l.kind == LaneKind::Bike)
+    })
 }
 
 /// Line between two neighboring lanes, and whether the line is yellow.
@@ -265,6 +278,9 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
     let (l, r) = (&e.lanes[i], &e.lanes[i + 1]);
     let quiet = e.class >= RoadClass::Residential;
     match (l.kind, r.kind) {
+        // A painted buffer, not the edge of the road.
+        (Shoulder, _) if i > 0 => (Style::Solid, false),
+        (_, Shoulder) if i + 2 < e.lanes.len() => (Style::Solid, false),
         (Shoulder, k) | (k, Shoulder) if k != Shoulder => {
             // The left edge of a one-way roadway is yellow.
             let left = l.kind == Shoulder;
@@ -273,6 +289,7 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
         (Bus, Median) | (Median, Bus) if middle_bus(e, i) || middle_bus(e, i + 1) => {
             (Style::Solid, false)
         }
+        (Median, _) | (_, Median) if beside_bikes(e, i) => (Style::None, false),
         (Median, _) | (_, Median) => (Style::Solid, true),
         (CenterTurn, _) => (Style::BrokenSolid, true),
         (_, CenterTurn) => (Style::SolidBroken, true),

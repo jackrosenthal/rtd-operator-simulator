@@ -101,7 +101,7 @@ fn join(roads: &mut Roads) {
 }
 
 /// Splits edge `i` at `s` meters, and returns the later part.
-fn split(roads: &mut Roads, i: u32, s: f64) -> u32 {
+pub fn split(roads: &mut Roads, i: u32, s: f64) -> u32 {
     let (n, new) = (roads.nodes.len() as u32, roads.edges.len() as u32);
     let e = &mut roads.edges[i as usize];
     let cum = geom::cumulative(&e.pts);

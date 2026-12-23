@@ -1,0 +1,394 @@
+//! Compares roads with DRCOG's pavement outlines.
+
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::fmt::Write;
+use std::path::Path;
+
+use anyhow::Result;
+use glam::DVec2;
+use rayon::prelude::*;
+use rstar::AABB;
+use rtd_core::geo;
+use rtd_core::network::{Mode, Network};
+use rtd_core::pack;
+use rtd_core::world::*;
+
+use crate::geom::{self, SegIndex};
+use crate::pavement::{self, Shapes};
+use crate::roads::RoadsExt;
+
+/// Meters between cross sections.
+const STEP: f64 = 4.0;
+/// Widest half of a carriageway that a cross section looks for.
+const REACH: f64 = 40.0;
+/// Meters from a junction within which corners widen the pavement.
+const CORNER: f64 = 18.0;
+/// Widest island that the lanes of one road may surround.
+const ISLAND: f64 = 5.0;
+
+/// Pavement edges near some roads.
+pub struct Curbs(SegIndex);
+
+impl Curbs {
+    /// `near` holds the 64 m cells to keep.
+    pub fn new(shapes: &Shapes, near: &HashSet<(i32, i32)>) -> Self {
+        let keep = |w: &[DVec2]| {
+            let c = cell((w[0] + w[1]) / 2.0);
+            near.contains(&c)
+        };
+        let lines: Vec<Vec<&[DVec2]>> = shapes
+            .par_iter()
+            // A median repeats a hole of the pavement around the median.
+            .filter(|(_, median)| !median)
+            .map(|(rings, _)| {
+                rings
+                    .iter()
+                    .flat_map(|r| r.windows(2))
+                    .filter(|w| keep(w))
+                    .collect()
+            })
+            .collect();
+        Self(geom::index(lines.iter().flatten().map(|l| (0, *l))))
+    }
+
+    /// Pavement across a road at `p`: meters left of `p` where the pavement
+    /// begins and ends.  Gaps up to `island` meters count as pavement.
+    fn across(&self, p: DVec2, d: DVec2, island: f64) -> Option<(f64, f64)> {
+        let left = geom::left(d);
+        let (a, b) = (p - left * REACH, p + left * REACH);
+        let (lo, hi) = (a.min(b), a.max(b));
+        // Outer rings run clockwise, and holes the other way, so pavement lies
+        // to the right of each segment.
+        let mut hits: Vec<(f64, bool)> = self
+            .0
+            .locate(AABB::from_corners(lo.to_array(), hi.to_array()))
+            .filter_map(|s| {
+                let (t, _) = geom::seg_cross(a, b, s.a, s.b)?;
+                Some((t * 2.0 * REACH - REACH, (s.b - s.a).dot(d) < 0.0))
+            })
+            .collect();
+        hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut spans: Vec<(f64, f64)> = Vec::new();
+        for w in hits.windows(2) {
+            let ((from, true), (to, false)) = (w[0], w[1]) else {
+                continue;
+            };
+            match spans.last_mut() {
+                Some(last) if from - last.1 < island => last.1 = to,
+                _ => spans.push((from, to)),
+            }
+        }
+        spans
+            .into_iter()
+            .map(|s| (s.0.max(-s.1).max(0.0), s))
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .filter(|s| s.0 < 4.0)
+            .map(|s| s.1)
+    }
+}
+
+/// Pavement that belongs to a road, as meters left of the centerline.
+#[derive(Clone, Copy, Debug)]
+pub struct Section {
+    pub right: f64,
+    pub left: f64,
+    /// Paint alone parts the road from another one beside it.
+    pub shared: bool,
+}
+
+impl Section {
+    pub fn width(&self) -> f64 {
+        self.left - self.right
+    }
+}
+
+/// A road as the measurement sees it.
+pub struct Way<'a> {
+    pub pts: &'a [DVec2],
+    pub attr: &'a RoadEdge,
+    /// Whether the ends meet a junction.
+    pub ends: [bool; 2],
+}
+
+/// Cross sections along a road, as `(meters, section)`.
+pub fn sections(curbs: &Curbs, ways: &[Way], index: &SegIndex, i: usize) -> Vec<(f64, Section)> {
+    let way = &ways[i];
+    let cum = geom::cumulative(way.pts);
+    let total = cum[cum.len() - 1];
+    let (from, to) = (
+        if way.ends[0] {
+            CORNER.min(total * 0.4)
+        } else {
+            0.5
+        },
+        total
+            - if way.ends[1] {
+                CORNER.min(total * 0.4)
+            } else {
+                0.5
+            },
+    );
+    if to <= from {
+        return vec![];
+    }
+    let n = ((to - from) / STEP).ceil().max(1.0) as usize;
+    let half = f64::from(way.attr.width()) / 2.0;
+    let islands = way.attr.lanes.iter().any(|l| l.kind == LaneKind::Median);
+    // The outlines are cut into pieces that touch.
+    let island = if islands { ISLAND } else { 0.3 };
+    (0..=n)
+        .filter_map(|k| {
+            let s = from + (to - from) * k as f64 / n as f64;
+            let (p, d) = geom::point_at(way.pts, &cum, s);
+            let (mut right, mut left) = curbs.across(p, d, island)?;
+            // Other roads on the same pavement, e.g., past a painted median.
+            let side = geom::left(d);
+            let (a, b) = (p + side * right, p + side * left);
+            let mut shared = false;
+            let (lo, hi) = (a.min(b), a.max(b));
+            for o in index.locate(AABB::from_corners(lo.to_array(), hi.to_array())) {
+                let other = &ways[o.id as usize].attr;
+                if o.id as usize == i || other.layer != way.attr.layer {
+                    continue;
+                }
+                let Some((t, _)) = geom::seg_cross(a, b, o.a, o.b) else {
+                    continue;
+                };
+                if (o.b - o.a).normalize_or_zero().dot(d).abs() < 0.9 {
+                    return None;
+                }
+                let at = right + (left - right) * t;
+                let theirs = f64::from(other.width()) / 2.0;
+                if at.abs() < 0.5 {
+                    continue;
+                }
+                shared = true;
+                if at > 0.0 {
+                    left = left.min((half + at - theirs) / 2.0);
+                } else {
+                    right = right.max((at + theirs - half) / 2.0);
+                }
+            }
+            Some((
+                s,
+                Section {
+                    right,
+                    left,
+                    shared,
+                },
+            ))
+        })
+        .collect()
+}
+
+/// The section typical of a road.
+pub fn typical(all: &[(f64, Section)]) -> Option<Section> {
+    let median = |f: &dyn Fn(&Section) -> f64| {
+        let mut v: Vec<f64> = all.iter().map(|s| f(&s.1)).collect();
+        v.sort_by(f64::total_cmp);
+        v.get(v.len() / 2).copied()
+    };
+    Some(Section {
+        right: median(&|s| s.right)?,
+        left: median(&|s| s.left)?,
+        shared: all.iter().filter(|s| s.1.shared).count() * 2 > all.len(),
+    })
+}
+
+fn cell(p: DVec2) -> (i32, i32) {
+    let c = (p / 64.0).floor();
+    (c.x as i32, c.y as i32)
+}
+
+/// Cells around the given lines.
+pub fn cells<'a>(lines: impl Iterator<Item = &'a [DVec2]>) -> HashSet<(i32, i32)> {
+    let mut out = HashSet::new();
+    for w in lines.flat_map(|l| l.windows(2)) {
+        let n = (w[0].distance(w[1]) / 32.0).ceil().max(1.0);
+        for k in 0..=n as usize {
+            let (x, y) = cell(w[0].lerp(w[1], k as f64 / n));
+            out.extend((-1..=1).flat_map(|i| (-1..=1).map(move |j| (x + i, y + j))));
+        }
+    }
+    out
+}
+
+/// Weekday trips over each road, by route.
+fn traffic(net: &Network, roads: usize) -> Vec<BTreeMap<u32, u32>> {
+    let mut trips = vec![0u32; net.patterns.len()];
+    for t in &net.trips {
+        // Tuesday, for the services in force the longest.
+        let s = &net.services[t.service.ix()];
+        if s.weekdays[1] {
+            trips[t.pattern.ix()] += 1;
+        }
+    }
+    let mut out = vec![BTreeMap::new(); roads];
+    for (p, n) in net.patterns.iter().zip(trips) {
+        if n == 0 || net.routes[p.route.ix()].mode != Mode::Bus {
+            continue;
+        }
+        let mut seen = HashSet::new();
+        for e in net.shapes[p.shape.ix()].legs.iter().filter_map(|l| l.edge) {
+            if seen.insert(e) {
+                *out[e as usize].entry(p.route.0).or_default() += n;
+            }
+        }
+    }
+    out
+}
+
+pub fn describe(lanes: &[Lane]) -> String {
+    lanes
+        .iter()
+        .map(|l| {
+            let kind = match l.kind {
+                LaneKind::Drive => "D",
+                LaneKind::Bus => "B",
+                LaneKind::Bike => "k",
+                LaneKind::Parking => "p",
+                LaneKind::CenterTurn => "C",
+                LaneKind::Express => "X",
+                LaneKind::Shoulder => "s",
+                LaneKind::Median => "m",
+            };
+            let turn: String = [(TURN_LEFT, 'l'), (TURN_THROUGH, 't'), (TURN_RIGHT, 'r')]
+                .iter()
+                .filter(|(bit, _)| l.turns & bit != 0)
+                .map(|x| x.1)
+                .collect();
+            format!(
+                "{}{kind}{turn}{:.1}",
+                if l.forward { '>' } else { '<' },
+                l.width
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The pack's roads, ready to measure.
+pub struct Survey {
+    pub net: Network,
+    pub graph: RoadGraph,
+    pub traffic: Vec<BTreeMap<u32, u32>>,
+    pub lines: Vec<Vec<DVec2>>,
+}
+
+impl Survey {
+    pub fn load(data: &Path) -> Result<Self> {
+        let net: Network = pack::load(&data.join("pack/network.bin"))?;
+        let graph: RoadGraph = pack::load(&data.join("pack/roads.bin"))?;
+        let xy = |p: &[f32; 3]| DVec2::new(p[0].into(), p[1].into());
+        Ok(Self {
+            traffic: traffic(&net, graph.edges.len()),
+            lines: graph
+                .edges
+                .iter()
+                .map(|e| e.points.iter().map(xy).collect())
+                .collect(),
+            net,
+            graph,
+        })
+    }
+
+    pub fn ways(&self) -> Vec<Way<'_>> {
+        let nodes = &self.graph.nodes;
+        self.graph
+            .edges
+            .iter()
+            .zip(&self.lines)
+            .map(|(attr, pts)| Way {
+                pts,
+                attr,
+                ends: [attr.from, attr.to].map(|n| nodes[n.ix()].junction.is_some()),
+            })
+            .collect()
+    }
+}
+
+/// Writes every road under a bus path, with the width that the pack gives and
+/// the width that DRCOG traced, worst first.
+pub fn report(data: &Path, out: &Path) -> Result<()> {
+    let survey = Survey::load(data)?;
+    let Survey {
+        net,
+        graph,
+        traffic,
+        lines,
+    } = &survey;
+    let used: Vec<usize> = (0..lines.len())
+        .filter(|&i| !traffic[i].is_empty())
+        .collect();
+    let curbs = Curbs::new(
+        &pavement::load(data)?,
+        &cells(used.iter().map(|&i| &lines[i][..])),
+    );
+    let ways = survey.ways();
+    let index = index(&ways);
+    let mut rows: Vec<(f64, usize, Option<Section>, usize)> = used
+        .par_iter()
+        .map(|&i| {
+            let all = sections(&curbs, &ways, &index, i);
+            let s = typical(&all);
+            let off = s.map_or(0.0, |s| {
+                let half = f64::from(ways[i].attr.width()) / 2.0;
+                (s.left - half).abs() + (s.right + half).abs()
+            });
+            let trips: u32 = traffic[i].values().sum();
+            (
+                off * f64::from(trips) * geom::length(&lines[i]).min(200.0),
+                i,
+                s,
+                all.len(),
+            )
+        })
+        .collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut text = String::from(
+        "edge\tlat\tlon\tmeters\ttrips\troutes\tclass\tname\twidth\ttraced\tleft\tright\tshared\tsamples\tlanes\n",
+    );
+    for (_, i, s, n) in rows {
+        let e = &graph.edges[i];
+        let cum = geom::cumulative(&lines[i]);
+        let total = cum[cum.len() - 1];
+        let (lat, lon) = geo::unproject(geom::point_at(&lines[i], &cum, total / 2.0).0);
+        let routes: BTreeSet<&str> = traffic[i]
+            .keys()
+            .map(|r| &net.routes[*r as usize].short_name[..])
+            .collect();
+        let routes = routes.into_iter().collect::<Vec<_>>().join(",");
+        let half = f64::from(e.width()) / 2.0;
+        let measured = s.map_or("\t\t\t".to_owned(), |s| {
+            format!(
+                "{:.1}\t{:+.1}\t{:+.1}\t{}",
+                s.width(),
+                s.left - half,
+                -s.right - half,
+                u8::from(s.shared)
+            )
+        });
+        writeln!(
+            text,
+            "{i}\t{lat:.5}\t{lon:.5}\t{total:.0}\t{}\t{routes}\t{:?}{}\t{}\t{:.1}\t{measured}\t{n}\t{}",
+            traffic[i].values().sum::<u32>(),
+            e.class,
+            if e.link { "+" } else { "" },
+            e.name.map_or("", |n| &graph.names[n as usize]),
+            e.width(),
+            describe(&e.lanes)
+        )?;
+    }
+    std::fs::write(out, text)?;
+    Ok(())
+}
+
+/// Streets which may share pavement.
+pub fn index(ways: &[Way]) -> SegIndex {
+    geom::index(
+        ways.iter()
+            .enumerate()
+            .filter(|(_, w)| w.attr.class.street() || w.attr.class == RoadClass::Busway)
+            .map(|(i, w)| (i as u32, w.pts)),
+    )
+}

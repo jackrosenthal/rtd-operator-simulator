@@ -172,6 +172,23 @@ In code, `imagery::source::Source::read` returns a `Photo` which covers a box
 in world meters, and `Photo::sample` gives red, green, blue, and infrared.
 `imagery::project` has the state plane and UTM projections.
 
+## Lanes
+
+OpenStreetMap gives the lanes, and three later sources correct them, in order:
+
+1. `assets/network/lanes-surveyed.tsv`: paint that `rtd-data inspect survey`
+   found in aerial photos, where paint and curbs disagree with the map.
+2. `assets/network/lane-corrections.toml`: lanes read by eye.  Each entry names
+   the street, both ends, the photos, and the place.
+3. DRCOG's pavement outlines: `lanes::fit` widens or narrows the lanes to fill
+   the pavement, and moves the centerline to the middle.  Where the lanes do
+   not fit, parking or a shoulder comes or goes.
+
+To correct a street, look at `rtd-data imagery --overlay lanes`, and add an
+entry.  An entry for a street which the map does not have prints a warning
+during the build.  To compare the packed widths with the outlines, run
+`rtd-data inspect curbs`.
+
 ## People
 
 `rtd-data people` packs the avatars and motion of Microsoft's Rocketbox library

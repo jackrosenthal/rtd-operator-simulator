@@ -59,9 +59,13 @@ enum Vertex {
     },
 }
 
+pub fn key(data: &Path) -> Result<String> {
+    fingerprint(&data.join("sources").join(FILE))
+}
+
 pub fn load(data: &Path) -> Result<Shapes> {
     let path = data.join("sources").join(FILE);
-    let key = fingerprint(&path)?;
+    let key = key(data)?;
     cached(data, "pavement.bin", &key, || {
         let all: Collection = serde_json::from_reader(BufReader::new(File::open(&path)?))
             .with_context(|| format!("reading {}", path.display()))?;
