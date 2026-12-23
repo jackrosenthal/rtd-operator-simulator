@@ -1,9 +1,10 @@
-# FlexRide and Access-a-Ride.  StarTrans body: https://cdn.rtd-denver.com/image/upload/v1767655613/TAM_Plan_2026_-_FINAL_poxtb1.pdf (confirmed)
+# FlexRide.  StarTrans body: https://cdn.rtd-denver.com/image/upload/v1767655613/TAM_Plan_2026_-_FINAL_poxtb1.pdf (confirmed)
 # Dimensions, engine, gross mass: 24-foot Senator II, https://www.forestriverbus.com/brochures/StarTrans-Senator-II-Brochure.pdf (inferred to be RTD's floor plan)
 # Greater Denver Transit calls the chassis an F450; the photos show an E-series nose (inferred E-450)
 # The engine burns gasoline.  `diesel` is the schema's only combustion powertrain.
 # Fleet numbers carry a letter, e.g., 422V and 519M; the full list was not found
-# Axles, doors, curb mass, power, ratios: assumed.  The second door serves the wheelchair lift.
+# Doors: measured from photos of 417V and 422V.  The second door serves the wheelchair lift.
+# Axles, curb mass, power, ratios: assumed
 id = "ford-e450-cutaway"
 name = "Ford E-450 cutaway, StarTrans Senator II"
 manufacturer = "StarTrans (Forest River)"
@@ -38,14 +39,14 @@ driven = true
 dual = true
 
 [[doors]]
-offset = 2.35
-width = 0.79
+offset = 2.30
+width = 0.98
 right_side = true
-kind = "folding"
+kind = "swing-out"
 
 [[doors]]
-offset = 6.3
-width = 1.1
+offset = 6.31
+width = 1.56
 right_side = true
 kind = "swing-out"
 mobility_aid = "lift"

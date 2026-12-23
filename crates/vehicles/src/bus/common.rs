@@ -609,12 +609,12 @@ pub fn tail_ring(b: &mut Builder, rear: &dyn Patch, at: Vec2, lift: f32, radius:
 
 /// Folded bike rack, mounted on the bumper at `at`.  The reading `bike_rack`
 /// lowers the rack from 0 to 1.
-pub fn front_rack(m: &mut VehicleModel, detail: Detail, at: Vec3) {
+pub fn front_rack(m: &mut VehicleModel, detail: Detail, at: Vec3, frame: (Mat, u32)) {
     let folded = Affine3A::from_rotation_translation(Quat::from_rotation_y(-FRAC_PI_2), at);
     let node = m.node("bike_rack", Some(0), folded);
     for &level in detail.levels() {
         if level <= Level::Near {
-            m.mesh(node, level, bike_rack);
+            m.mesh(node, level, |b| bike_rack(b, frame));
         }
     }
     m.drive(
@@ -673,4 +673,13 @@ pub fn slab(b: &mut Builder, points: &[(f32, f32)], y0: f32, y1: f32, bevel: f32
     let f = Flat::new(v3(0.0, y1, 0.0), Vec3::NEG_X, Vec3::Z);
     let back: Vec<(f32, f32)> = points.iter().map(|&(x, z)| (-x, z)).collect();
     b.sheet(&f, &Region::points(&back), 0.0, rim(0.0, 0.0));
+}
+
+/// Pocket `depth` deep behind a hole in a panel, in the current material.
+pub fn recess(b: &mut Builder, p: &dyn Patch, r: &Region, depth: f32) {
+    b.sheet(p, r, -depth, rim(0.0, 0.0));
+    for c in r.contours() {
+        let hole: Vec<Vec2> = c.iter().rev().copied().collect();
+        b.bead(p, &hole, true, &[v2(0.0, 0.0), v2(0.002, -depth)]);
+    }
 }

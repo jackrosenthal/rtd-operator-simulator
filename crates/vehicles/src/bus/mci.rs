@@ -169,6 +169,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         top: 1.085,
         bottom: SKIRT,
         cut: v2(0.15, 0.17),
+        white: false,
     };
     let axle: Vec<f32> = spec.axles.iter().map(|a| a.offset).collect();
     let arches: Vec<Arch> = axle.iter().map(|&c| arch(c)).collect();
@@ -424,7 +425,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     lamps(&mut m, spec, &p, detail);
     wheels(&mut m, spec, detail);
     signs(&mut m, &p, detail);
-    front_rack(&mut m, detail, v3(0.13, 0.0, 0.62));
+    front_rack(&mut m, detail, v3(0.13, 0.0, 0.62), (Mat::Steel, 0xc9c8c4));
     for (name, side, yaw) in [("right", -1.0f32, -0.34), ("left", 1.0, 0.17)] {
         let root = shell.side_patch(side < 0.0).at(v2(0.40, 1.80));
         let mount = v3(-0.02, side * 1.50, 2.44);
@@ -741,15 +742,6 @@ fn nose(b: &mut Builder, p: &Plan) {
             0.004,
             rim(0.002, 0.004),
         );
-    }
-}
-
-/// Pocket `depth` deep behind a hole in a panel, in the current material.
-fn recess(b: &mut Builder, p: &dyn Patch, r: &Region, depth: f32) {
-    b.sheet(p, r, -depth, rim(0.0, 0.0));
-    for c in r.contours() {
-        let hole: Vec<Vec2> = c.iter().rev().copied().collect();
-        b.bead(p, &hole, true, &[v2(0.0, 0.0), v2(0.002, -depth)]);
     }
 }
 

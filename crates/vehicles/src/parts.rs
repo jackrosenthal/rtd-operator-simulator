@@ -218,6 +218,8 @@ pub struct Arch {
     pub bottom: f32,
     /// Horizontal and vertical size of the corner cuts; 0 for a round arch.
     pub cut: Vec2,
+    /// White lip, as on fiberglass fenders, instead of black rubber.
+    pub white: bool,
 }
 
 impl Arch {
@@ -257,12 +259,16 @@ impl Arch {
         Region::polygon(p)
     }
 
-    /// Black fender lip, `width` wide and `proud` of the panel.
+    /// Fender lip, `width` wide and `proud` of the panel.
     pub fn lip(&self, b: &mut Builder, patch: &dyn Patch, width: f32, proud: f32) {
         let segs = b.segs(20, 6);
         // The panel lies outside the arch: on the left walking front to rear.
         let path = self.path(segs);
-        b.set(Mat::Matte, BLACK);
+        if self.white {
+            b.set(Mat::Gloss, 0xf0f0ee);
+        } else {
+            b.set(Mat::Matte, BLACK);
+        }
         let w = width;
         let p = [
             v2(-w, 0.0),
@@ -620,9 +626,9 @@ pub fn wiper(b: &mut Builder, reach: f32, blade: f32) {
 
 /// Folding rack for two bikes.  The origin is the mount on the bumper, x
 /// points away from the bus, and the rack is deployed; fold about y.
-pub fn bike_rack(b: &mut Builder) {
+pub fn bike_rack(b: &mut Builder, frame: (Mat, u32)) {
     let r = 0.0125;
-    b.set(Mat::Steel, 0xc9c8c4);
+    b.set(frame.0, frame.1);
     for x in [0.29, 0.64] {
         for z in [-0.02, 0.05] {
             // Trays: pairs of rails with a rounded nose.

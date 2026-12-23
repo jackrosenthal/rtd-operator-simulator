@@ -312,7 +312,7 @@ impl Animator {
             "lamp.kneel" | "lamp.tell.kneel" => s.kneel > 0.01,
             "lamp.entry" | "lamp.tell.doors" => doors,
             "lamp.stop_requested" | "lamp.tell.stop_request" => signals.stop_requested,
-            "lamp.tell.ramp" => s.ramp > 0.0,
+            "lamp.ramp" | "lamp.tell.ramp" => s.ramp > 0.0,
             "lamp.tell.parking_brake" => c.parking_brake,
             "lamp.tell.low_air" => low_air,
             "lamp.tell.abs" => s.wheel_slip,

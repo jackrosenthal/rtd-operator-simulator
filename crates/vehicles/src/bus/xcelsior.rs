@@ -149,6 +149,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         top: 1.14,
         bottom: 0.34,
         cut: v2(0.27, 0.30),
+        white: false,
     };
     let opening = |d: &[f32; 2]| Region::rect(v2(d[0], 0.30), v2(d[1], 2.50));
     let vertical = |s: f32, z0: f32, z1: f32| [v2(s, z0), v2(s, z1)];
@@ -357,7 +358,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     let sill = v3(-spec.doors[0].offset, -1.262, FLOOR);
     ramp_at(&mut m, detail, sill, 0.82, 1.18);
     signs(&mut m, &p, detail);
-    front_rack(&mut m, detail, v3(0.13, 0.0, 0.50));
+    front_rack(&mut m, detail, v3(0.13, 0.0, 0.50), (Mat::Steel, 0xc9c8c4));
     for (name, side, yaw) in [("right", -1.0f32, -0.36), ("left", 1.0, 0.16)] {
         let root = shell.side_patch(side < 0.0).at(v2(0.34, 2.50));
         let mount = v3(0.0, side * 1.50, 2.46);

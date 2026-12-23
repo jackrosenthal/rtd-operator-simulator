@@ -130,6 +130,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         top: 1.09,
         bottom: 0.275,
         cut: Vec2::ZERO,
+        white: false,
     };
     let vertical = |s: f32, z0: f32, z1: f32| [v2(s, z0), v2(s, z1)];
     let across = |a: f32, b: f32, z: f32| [v2(a, z), v2(b, z)];

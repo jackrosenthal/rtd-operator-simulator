@@ -135,6 +135,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
         } else {
             Vec2::new(0.23, 0.26)
         },
+        white: false,
     };
     let arches = vec![arch(front_axle, 0.585), arch(rear_axle, 0.585)];
     let opening = |a: f32, b: f32| Region::rect(v2(a, 0.30), v2(b, 2.47));
@@ -276,7 +277,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     let sill = v3(-spec.doors[0].offset, -1.262, FLOOR);
     ramp_at(&mut m, detail, sill, 0.82, 1.18);
     signs(&mut m, &p, detail);
-    front_rack(&mut m, detail, v3(0.13, 0.0, 0.50));
+    front_rack(&mut m, detail, v3(0.13, 0.0, 0.50), (Mat::Steel, 0xc9c8c4));
     for (name, side, yaw) in [("right", -1.0f32, -0.36), ("left", 1.0, 0.16)] {
         // The arm leaves the front corner above the windshield.
         let root = shell.side_patch(side < 0.0).at(v2(0.30, 2.44));

@@ -158,7 +158,7 @@ look = "White, with the red, orange, blue, and yellow mountain mark behind the r
 base = "white"
 colors = ["red", "blue", "orange", "gold"]
 routes = "Access-a-Ride paratransit"
-use = [{ vehicle = "ford-e450-cutaway", service = "Access-a-Ride" }]
+use = [{ vehicle = "ford-e450-access-a-ride", service = "Access-a-Ride" }]
 confidence = "confirmed"
 source = "gdt_cutaway"
 

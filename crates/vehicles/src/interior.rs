@@ -185,7 +185,7 @@ impl Seating {
             b.detail = if detail < 0.6 { 0.3 } else { detail };
             b.within(xf, |b| match p.style {
                 SeatStyle::Coach => coach_seat(b, i, p),
-                SeatStyle::Van => van_seat(b, i, p.width),
+                SeatStyle::Van => van_seat(b, p.width),
                 _ => hopper_seat(b, i, p),
             });
             b.detail = detail;
@@ -210,7 +210,10 @@ fn seat_block(b: &mut Builder, p: &Place) {
     } else {
         0.92
     };
-    b.set(Mat::Fabric, 0xffffff);
+    match p.style {
+        SeatStyle::Van => b.set(Mat::Satin, 0x2c4f4c),
+        _ => b.set(Mat::Fabric, 0xffffff),
+    };
     b.block(v3(-0.20, -h, 0.36), v3(0.22, h, 0.45), 0.0);
     b.block(v3(-0.27, -h, 0.42), v3(-0.19, h, top), 0.0);
 }
@@ -466,31 +469,48 @@ fn coach_seat(b: &mut Builder, seed: usize, p: &Place) {
     }
 }
 
-fn van_seat(b: &mut Builder, seed: usize, w: f32) {
+fn van_seat(b: &mut Builder, w: f32) {
     let h = w * 0.5;
     let segs = b.segs(4, 1);
-    for (lean, z, half, hide) in [
-        (-FRAC_PI_2, 0.40, v2(h - 0.004, 0.21), 0x3c4a63),
-        (-0.18, 0.46, v2(h - 0.004, 0.31), 0x3c4a63),
+    let (front, back) = (0x34383b, 0x2c4f4c);
+    for (lean, z, half) in [
+        (-FRAC_PI_2, 0.40, v2(h - 0.004, 0.21)),
+        (-0.18, 0.46, v2(h - 0.004, 0.33)),
     ] {
         let xf =
             Affine3A::from_rotation_translation(Quat::from_rotation_y(lean), v3(-0.21, 0.0, z));
         b.within(xf, |b| {
-            let front = Pad {
+            let pad = |k: f32, bulge: f32| Pad {
                 frame: Flat::new(v3(0.0, 0.0, half.y), Vec3::Y, Vec3::Z),
-                half,
-                bulge: 0.02,
+                half: half * k,
+                bulge,
                 curl: 0.0,
             };
-            let shape = Region::rounded(-half, half, 0.05, segs);
-            let start = b.mesh.uvs.len();
-            b.set(Mat::Fabric, hide);
-            b.sheet(&front, &shape, 0.05, rim(0.015, 0.10));
-            vary(b, start, seed);
-            b.set(Mat::Matte, 0x4a4d52);
+            let shape = |d: f32| {
+                let e = half - Vec2::splat(d);
+                Region::rounded(-e, e, 0.07 - d * 0.5, segs)
+            };
+            // Side bolsters around a softer middle.
+            b.set(Mat::Satin, back);
+            b.sheet(&pad(1.0, 0.012), &shape(0.0), 0.05, rim(0.018, 0.10));
+            b.set(Mat::Satin, front);
+            b.sheet(&pad(1.0, 0.022), &shape(0.045), 0.058, rim(0.010, 0.012));
+            if b.detail > 0.6 {
+                b.set(Mat::Matte, 0x1f2224);
+                for y in [-0.35, 0.10] {
+                    let y = y * half.y;
+                    b.sheet(
+                        &pad(1.0, 0.022),
+                        &Region::rect(v2(-h + 0.06, y - 0.002), v2(h - 0.06, y + 0.002)),
+                        0.0695,
+                        rim(0.0, 0.0),
+                    );
+                }
+            }
+            b.set(Mat::Satin, back);
             b.sheet(
                 &Flat::new(v3(-0.05, 0.0, half.y), Vec3::NEG_Y, Vec3::Z),
-                &shape,
+                &shape(0.0),
                 0.0,
                 rim(0.0, 0.0),
             );

@@ -4,6 +4,9 @@ pub mod byd;
 mod byd_cab;
 mod byd_cabin;
 pub mod common;
+pub mod cutaway;
+mod cutaway_cab;
+mod cutaway_cabin;
 pub mod gillig;
 mod gillig_cab;
 mod gillig_cabin;
@@ -43,6 +46,8 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         xcelsior::build(spec, detail)
     } else if spec.id.starts_with("byd") {
         byd::build(spec, detail)
+    } else if spec.id.starts_with("ford") {
+        cutaway::build(spec, detail)
     } else {
         gillig::build(spec, detail)
     }
