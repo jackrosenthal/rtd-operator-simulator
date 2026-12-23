@@ -409,6 +409,8 @@ pub enum PropKind {
     BikeRack,
     /// Lattice tower or steel monopole of a transmission line.
     PowerTower,
+    /// Warns drivers on a freeway where buses use the shoulder.
+    BusShoulderSign,
 }
 
 /// Coarse terrain out to the Continental Divide, for the skyline.

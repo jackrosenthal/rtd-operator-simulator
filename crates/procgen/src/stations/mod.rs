@@ -51,6 +51,8 @@ pub(crate) struct Stop {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Call {
     pub route: String,
+    /// Places that the route joins, e.g., `Lafayette / Boulder`.
+    pub places: String,
     pub headsign: String,
     pub color: [u8; 3],
     pub text: [u8; 3],
@@ -84,6 +86,7 @@ impl Service {
                 if !s.routes.iter().any(|c| c.route == route.short_name) {
                     s.routes.push(Call {
                         route: route.short_name.clone(),
+                        places: route.long_name.clone(),
                         headsign: p.headsign.clone(),
                         color: route.color,
                         text: route.text_color,

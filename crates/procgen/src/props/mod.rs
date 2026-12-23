@@ -7,6 +7,7 @@ mod lines;
 pub(crate) mod signals;
 mod signs;
 mod transit;
+mod turns;
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -26,8 +27,9 @@ use crate::streets::{Streets, Track};
 use crate::trees::undergrowth::Undergrowth;
 use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
-pub(crate) use items::galvanized;
 pub use items::{Item, PlatformHead};
+pub(crate) use items::{face, galvanized, rounded};
+pub use turns::{Mount, Panel, Purpose, Turn, TurnSign, turn_sign};
 
 /// A tile's furniture.  Indices in the other fields point into `instances`.
 #[derive(Default)]
@@ -356,6 +358,10 @@ pub fn build(
                 signs::guide(&mut s, ground, p.heading, text, exit.as_deref())
             }
             // Surveys also list the masts of the catenary.
+            PropKind::StopSign => {
+                let all_way = s.streets.all_way(at);
+                s.add(Item::StopSign { all_way }, ground, p.heading);
+            }
             PropKind::PowerPole if !s.streets.tracks(at, 6.0).is_empty() => {}
             PropKind::PowerPole => {
                 s.add(Item::PowerPole { transformer: false }, ground, p.heading);
@@ -381,10 +387,10 @@ pub fn build(
 
 fn simple(kind: &PropKind) -> Option<Item> {
     Some(match kind {
-        PropKind::StopSign => Item::StopSign,
         PropKind::YieldSign => Item::YieldSign,
         PropKind::SpeedLimit { mph } => Item::SpeedLimit(*mph),
         PropKind::OneWaySign => Item::OneWay,
+        PropKind::BusShoulderSign => Item::BusShoulder,
         PropKind::Bench => Item::Bench,
         PropKind::TrashCan => Item::TrashCan,
         PropKind::Hydrant => Item::Hydrant,

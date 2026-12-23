@@ -1,7 +1,7 @@
 //! Finds the street that a building or a prop stands on.
 
 use glam::{Vec2, Vec3};
-use rtd_core::world::{EdgeIx, RailEdgeIx, RailGraph, RailKind, RoadClass, RoadGraph};
+use rtd_core::world::{Control, EdgeIx, RailEdgeIx, RailGraph, RailKind, RoadClass, RoadGraph};
 use rustc_hash::FxHashMap as HashMap;
 
 use crate::kit::segment;
@@ -14,6 +14,8 @@ const CELL: f32 = 64.0;
 pub struct Streets {
     cells: HashMap<(i32, i32), Vec<Segment>>,
     junctions: Vec<Signalized>,
+    /// Centers of junctions where every approach stops.
+    all_way: HashMap<(i32, i32), Vec<Vec2>>,
     /// Junctions by cell.
     corners: HashMap<(i32, i32), Vec<u32>>,
     rails: HashMap<(i32, i32), Vec<Rail>>,
@@ -105,6 +107,13 @@ impl Streets {
         for (i, j) in junctions.iter().enumerate() {
             corners.entry(cell(j.center)).or_default().push(i as u32);
         }
+        let mut all_way: HashMap<_, Vec<Vec2>> = HashMap::default();
+        for j in &roads.junctions {
+            if j.control == Control::AllWayStop {
+                let center = Vec3::from(j.center).truncate();
+                all_way.entry(cell(center)).or_default().push(center);
+            }
+        }
         let mut tracks: HashMap<_, Vec<Rail>> = HashMap::default();
         for (i, e) in rails.edges.iter().enumerate() {
             for w in e.points.windows(2) {
@@ -126,6 +135,7 @@ impl Streets {
         Self {
             cells,
             junctions,
+            all_way,
             corners,
             rails: tracks,
         }
@@ -173,6 +183,18 @@ impl Streets {
             .map(|&i| &self.junctions[i as usize])
             .filter(|j| j.center.distance(p) < reach)
             .min_by(|a, b| a.center.distance(p).total_cmp(&b.center.distance(p)))
+    }
+
+    /// Whether a stop sign at `p` stands at a junction where every approach
+    /// stops.
+    pub fn all_way(&self, p: Vec2) -> bool {
+        let reach = 22.0;
+        let (lo, hi) = (cell(p - reach), cell(p + reach));
+        (lo.0..=hi.0)
+            .flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y)))
+            .filter_map(|c| self.all_way.get(&c))
+            .flatten()
+            .any(|c| c.distance(p) < reach)
     }
 
     /// Direction of the nearest street with a matching name.

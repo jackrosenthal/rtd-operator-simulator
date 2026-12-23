@@ -20,3 +20,4 @@ tiny-skia.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 rayon.workspace = true
+toml.workspace = true

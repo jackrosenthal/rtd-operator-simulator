@@ -24,10 +24,13 @@ pub enum Item {
     /// Downtown Boulder's globes on stone piers.
     Globe,
     PostTop,
-    StopSign,
+    StopSign {
+        all_way: bool,
+    },
     YieldSign,
     SpeedLimit(u8),
     OneWay,
+    BusShoulder,
     Bench,
     TrashCan,
     Hydrant,
@@ -143,7 +146,11 @@ impl Item {
             | Item::ShelterLong(_)
             | Item::ShelterMaroon
             | Item::ShelterOrange => &[0.12, 0.012],
-            Item::StopSign | Item::YieldSign | Item::SpeedLimit(_) | Item::OneWay => &[0.04, 0.008],
+            Item::StopSign { .. }
+            | Item::YieldSign
+            | Item::SpeedLimit(_)
+            | Item::OneWay
+            | Item::BusShoulder => &[0.04, 0.008],
             Item::GateMast | Item::GateFlashers | Item::GateArm(_) => &[0.05, 0.006],
             _ => &[0.04, 0.012],
         }
@@ -369,7 +376,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 sides.max(8),
             );
         }
-        Item::StopSign => {
+        Item::StopSign { all_way } => {
             post(b, 3.0, fine);
             let f = Frame::facing(Vec3::new(0.045, 0.0, 2.55), 0.0);
             plate(b, p, &f, &polygon(8, 0.38, PI / 8.0), WHITE);
@@ -383,7 +390,16 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             let t = Text::new(Font::Highway, 0.25, WHITE)
                 .align(Align::Center)
                 .ink(Ink::Reflective);
-            p.label(b, &front.moved(0.0, -0.125, 0.004), "STOP", &t);
+            p.label_within(b, &front.moved(0.0, -0.125, 0.004), "STOP", &t, 0.6);
+            if all_way {
+                let f = f.moved(0.0, -0.52, 0.0);
+                let shape = |e: f32| rounded([-0.229 + e, e, 0.229 - e, 0.152 - e], [0.02; 4]);
+                plate(b, p, &f, &shape(0.0), WHITE);
+                let front = f.moved(0.0, 0.0, 0.003);
+                face(b, p.sheeted(rgb(0xb5121b)), &front, &shape(0.008));
+                let t = Text { height: 0.1, ..t };
+                p.label_within(b, &front.moved(0.0, 0.026, 0.0), "ALL WAY", &t, 0.38);
+            }
         }
         Item::YieldSign => {
             post(b, 3.0, fine);
@@ -404,6 +420,36 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             p.label(b, &f.moved(0.0, 0.45, 0.004), "LIMIT", &t);
             let big = Text::new(Font::Highway, 0.27, BLACK).align(Align::Center);
             p.label(b, &f.moved(0.0, 0.08, 0.004), &mph.to_string(), &big);
+        }
+        Item::BusShoulder => {
+            post(b, 3.3, fine);
+            let f = Frame::facing(Vec3::new(0.045, 0.0, 2.1), 0.0);
+            let shape = |e: f32| rounded([-0.457 + e, e, 0.457 - e, 1.22 - e], [0.06 - e; 4]);
+            let yellow = rgb(0xf9ac1c);
+            plate(b, p, &f, &shape(0.0), yellow);
+            face(
+                b,
+                p.sheeted(BLACK),
+                &f.moved(0.0, 0.0, 0.002),
+                &shape(0.014),
+            );
+            face(
+                b,
+                p.sheeted(yellow),
+                &f.moved(0.0, 0.0, 0.004),
+                &shape(0.032),
+            );
+            let t = Text::new(Font::Highway, 0.178, BLACK).align(Align::Center);
+            let rows = [
+                ("WATCH", 0.56),
+                ("FOR", 0.34),
+                ("BUSES ON", 0.77),
+                ("SHOULDER", 0.74),
+            ];
+            for (i, (row, width)) in rows.into_iter().enumerate() {
+                let v = 0.89 - 0.26 * i as f32;
+                p.label_within(b, &f.moved(0.0, v, 0.001), row, &t, width);
+            }
         }
         Item::OneWay => {
             post(b, 2.75, fine);
@@ -1006,8 +1052,29 @@ fn polygon(n: usize, r: f32, start: f32) -> Vec<Vec2> {
         .collect()
 }
 
+/// Rectangle from `[r[0], r[1]]` to `[r[2], r[3]]`, counterclockwise from the
+/// lower left, with the radius of each corner.
+pub(crate) fn rounded(r: [f32; 4], corners: [f32; 4]) -> Vec<Vec2> {
+    let [u0, v0, u1, v1] = r;
+    let square = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)];
+    let mut out = Vec::new();
+    for (i, ((u, v), c)) in square.into_iter().zip(corners).enumerate() {
+        if c <= 0.0 {
+            out.push(Vec2::new(u, v));
+            continue;
+        }
+        let toward = Vec2::from_angle(FRAC_PI_2 * i as f32 + PI / 4.0).signum();
+        let center = Vec2::new(u, v) + toward * c;
+        out.extend((0..=4).map(|k| {
+            let a = PI + FRAC_PI_2 * (i as f32 + k as f32 / 4.0);
+            center + Vec2::from_angle(a) * c
+        }));
+    }
+    out
+}
+
 /// Flat shape on a frame, as a fan about the average point.
-pub(super) fn face(b: &mut Builder, s: Skin, f: &Frame, shape: &[Vec2]) {
+pub(crate) fn face(b: &mut Builder, s: Skin, f: &Frame, shape: &[Vec2]) {
     let poly = crate::kit::polygon(shape);
     let (points, idx) = crate::kit::triangulate(&poly);
     for t in idx.as_chunks::<3>().0 {
@@ -1019,7 +1086,7 @@ pub(super) fn face(b: &mut Builder, s: Skin, f: &Frame, shape: &[Vec2]) {
 }
 
 /// Sign blank with an aluminum back.
-fn plate(b: &mut Builder, p: &Palette, f: &Frame, shape: &[Vec2], color: Color) {
+pub(super) fn plate(b: &mut Builder, p: &Palette, f: &Frame, shape: &[Vec2], color: Color) {
     face(b, p.sheeted(color), f, shape);
     let back = f.moved(0.0, 0.0, -0.004).flipped();
     let mirrored: Vec<Vec2> = shape.iter().rev().map(|q| Vec2::new(-q.x, q.y)).collect();

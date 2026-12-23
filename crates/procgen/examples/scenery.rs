@@ -8,20 +8,24 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use clap::Parser;
-use glam::{DVec2, DVec3, Vec2};
+use glam::{DVec2, DVec3, Vec2, Vec3};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TILE_SIZE, TileId};
 use rtd_core::pack;
-use rtd_core::world::{LaneKind, RailGraph, RoadClass, RoadGraph, TERRAIN_CELLS, Tile};
+use rtd_core::world::{
+    LaneKind, Prop, PropKind, RailGraph, RoadClass, RoadGraph, TERRAIN_CELLS, Tile,
+};
 use rtd_procgen::facades::Detail;
+use rtd_procgen::kit::Builder;
 use rtd_procgen::landmarks::{self, Status};
 use rtd_procgen::palette::Palette;
-use rtd_procgen::props::{self, Furniture, Library};
+use rtd_procgen::props::{self, Furniture, Library, Mount, TurnSign, turn_sign};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, lamplight, paint::GroundMaterials};
 use rtd_render::*;
 use rtd_world::surface::SurfaceBuilder;
+use serde::Deserialize;
 
 #[derive(Parser)]
 struct Args {
@@ -60,6 +64,10 @@ struct Args {
     /// low, medium, high, or ultra.
     #[arg(long, default_value = "high", value_parser = quality)]
     quality: Quality,
+    /// TOML file with operator turn signs to fasten to the closest stop signs:
+    /// `[[sign]]` tables with `at` in world meters, `mount`, and `panels`.
+    #[arg(long)]
+    signs: Option<PathBuf>,
     /// Appended to file names.
     #[arg(long, default_value = "")]
     tag: String,
@@ -105,7 +113,21 @@ const PLACES: &[(&str, f64, f64, f64, f64)] = &[
 ];
 const VIEWS: usize = 16;
 
+#[derive(Default, Deserialize)]
+struct Signs {
+    sign: Vec<Placement>,
+}
+
+#[derive(Deserialize)]
+struct Placement {
+    at: Vec2,
+    mount: Mount,
+    #[serde(flatten)]
+    sign: TurnSign,
+}
+
 struct World {
+    signs: Vec<Placement>,
     data: PathBuf,
     roads: Arc<RoadGraph>,
     rails: Arc<RailGraph>,
@@ -140,7 +162,12 @@ fn main() -> Result<()> {
     let horizon = Arc::new(pack::load(&args.data.join("pack/horizon.bin"))?);
     let palette = Palette::new(renderer.uploader());
     let materials = landmarks::Materials::new(renderer.uploader(), &palette);
+    let signs: Signs = match &args.signs {
+        Some(path) => toml::from_str(&std::fs::read_to_string(path)?)?,
+        None => Signs::default(),
+    };
     let mut world = World {
+        signs: signs.sign,
         service: Service::new(&network, ridership.as_ref()),
         paint: GroundMaterials::new(renderer.uploader()),
         landmarks: materials,
@@ -411,6 +438,24 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
             });
         }
     }
+    for s in &world.signs {
+        let Some((at, heading)) = post(world, s) else {
+            continue;
+        };
+        println!("turn sign at {:.1},{:.1}, faces {heading:.2}", at.x, at.y);
+        let detail = [(true, 0.03), (false, 0.0)].map(|(fine, screen_size)| {
+            let mut b = Builder::new();
+            let palette = &world.library.palette;
+            turn_sign(&mut b, palette, Vec3::ZERO, heading, s.mount, &s.sign, fine);
+            Lod {
+                mesh: b.finish(),
+                screen_size,
+            }
+        });
+        let mesh = up.upload_lods(&detail);
+        handles.push(mesh);
+        scene.add(Instance::new(mesh, Transform::at(at)));
+    }
     let seen: Vec<_> = landmarks::entries()
         .iter()
         .filter(|e| {
@@ -455,6 +500,24 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
         lamps,
         lights,
     })
+}
+
+/// Foot and heading of the post closest to a turn sign.
+fn post(world: &World, s: &Placement) -> Option<(DVec3, f32)> {
+    let tile = world.tiles.get(&TileId::containing(s.at.as_dvec2()))?;
+    let at = |p: &Prop| Vec2::new(p.pos[0], p.pos[1]);
+    let p = tile
+        .props
+        .iter()
+        .filter(|p| match s.mount {
+            Mount::Stop => matches!(p.kind, PropKind::BusStopSign { .. }),
+            Mount::Traffic => p.kind == PropKind::StopSign,
+        })
+        .min_by(|a, b| at(a).distance(s.at).total_cmp(&at(b).distance(s.at)))?;
+    let q = at(p).as_dvec2();
+    let near = p.pos[2] as f64;
+    let ground = world.surfaces.build(tile).at(q, near, 2.5);
+    Some((q.extend(ground.map_or(near, |h| h.z)), p.heading))
 }
 
 type Built = (Vec<Placed>, Furniture, [Duration; 3]);

@@ -190,6 +190,7 @@ fn prop_size(kind: &PropKind) -> Option<(f64, f64, ObstacleKind)> {
         | PropKind::SpeedLimit { .. }
         | PropKind::StreetNameSign { .. }
         | PropKind::BusStopSign { .. }
-        | PropKind::OneWaySign => (0.04, 2.5, Furniture),
+        | PropKind::OneWaySign
+        | PropKind::BusShoulderSign => (0.04, 2.5, Furniture),
     })
 }

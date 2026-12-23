@@ -3,14 +3,13 @@
 use glam::{Vec2, Vec3};
 use rtd_core::world::{PropKind, RoadClass};
 
-use super::Stop;
+use super::{Call, Stop};
 use crate::buildings::district::{District, district};
 use crate::kit::{Builder, Color, Frame, Rng, WHITE, rgb};
 use crate::palette::{Align, Font, Logo, Palette, Text};
-use crate::props::{Item, Site, galvanized};
+use crate::props::{Item, Site, face, galvanized, rounded};
 
-/// Red of RTD's stop signs.
-const MAROON: Color = rgb(0xa81c38);
+const MAROON: Color = rgb(0x9a1b33);
 const BLACK: Color = rgb(0x17181a);
 const ROUTE_BLUE: Color = rgb(0x2f8fd0);
 
@@ -28,21 +27,19 @@ pub(super) fn sign(s: &mut Site, at: Vec3, heading: f32, id: &str) {
     }
     let mut r = Rng::at(at.x, at.y);
     let h = 2.95;
-    s.near
-        .tube(galvanized(), o, o + Vec3::Z * h, 0.03, 0.03, 10, false);
+    let top = o + Vec3::Z * h;
+    s.near.tube(galvanized(), o, top, 0.028, 0.028, 8, false);
     s.near.tube(
         pal.painted(BLACK),
-        o + Vec3::Z * (h - 0.01),
-        o + Vec3::Z * (h + 0.04),
-        0.034,
+        top - Vec3::Z * 0.03,
+        top + Vec3::Z * 0.025,
+        0.031,
         0.03,
-        10,
+        8,
         true,
     );
-    s.far
-        .tube(galvanized(), o, o + Vec3::Z * h, 0.035, 0.035, 4, false);
-    // The flag hangs over the curb.
-    let f = Frame::facing(o + Vec3::Z * (h - 0.55), heading);
+    s.far.tube(galvanized(), o, top, 0.035, 0.035, 4, false);
+    let f = Frame::facing(top, heading);
     let toward = s
         .streets
         .nearest(at.truncate(), 20.0, |_| true)
@@ -50,16 +47,49 @@ pub(super) fn sign(s: &mut Site, at: Vec3, heading: f32, id: &str) {
             let d = (r.point - at.truncate()).extend(0.0);
             if d.dot(f.r) < 0.0 { -1.0 } else { 1.0 }
         });
-    let older = r.chance(0.45);
-    for (f, side) in [(f, toward), (f.flipped(), -toward)] {
-        let f = f.moved(0.0, 0.0, 0.004);
-        if older {
-            the_ride(&mut s.near, pal, &f, side, stop);
-        } else {
-            my_stop(&mut s.near, pal, &f, side, stop);
+    let many = stop.routes.len() > 4;
+    let center = matches!(
+        district(at.truncate()),
+        District::Downtown | District::LoDo | District::UnionStation
+    );
+    let older = many || r.chance(0.45);
+    if center && stop.routes.len() > 2 {
+        let [w, tall] = DOWNTOWN;
+        let f = f.moved(0.0, -tall - 0.02, 0.034);
+        downtown(&mut s.near, pal, &f, stop);
+        let back = f.moved(0.0, 0.0, -0.003).flipped();
+        for b in [&mut s.near, &mut s.far] {
+            b.panel(pal.steel, &back, [-w / 2.0, 0.0, w / 2.0, tall], 0.0);
         }
-        let (u0, u1) = span(side, 0.035, 0.36);
-        s.far.rect(pal.sheeted(MAROON), &f, u0, u1, 0.0, 0.48, 0.0);
+        let r = [-w / 2.0, 0.0, w / 2.0, tall];
+        s.far.panel(pal.sheeted(rgb(0xb3a9a6)), &f, r, 0.0);
+    } else {
+        // The flag hangs over the curb.
+        let (tall, reach) = if many {
+            (list_height(stop), PLATE[0] + LIST)
+        } else {
+            (HEIGHT, PLATE[1])
+        };
+        let f = f.moved(0.0, -tall - 0.07, 0.0);
+        let at = if many {
+            [tall * 0.2, tall * 0.8]
+        } else {
+            BOLTS
+        };
+        straps(&mut s.near, &f, toward, at);
+        for (f, side) in [(f, toward), (f.flipped(), -toward)] {
+            let f = f.moved(0.0, 0.0, 0.005);
+            let color = if many { BLACK } else { MAROON };
+            if many {
+                list(&mut s.near, pal, &f, side, stop);
+            } else if older {
+                the_ride(&mut s.near, pal, &f, side, stop);
+            } else {
+                my_stop(&mut s.near, pal, &f, side, stop);
+            }
+            let (u0, u1) = span(side, PLATE[0], reach);
+            s.far.rect(pal.sheeted(color), &f, u0, u1, 0.0, tall, 0.0);
+        }
     }
 
     // Busy stops without a shelter get a bench and a can.
@@ -101,101 +131,341 @@ fn span(side: f32, a: f32, b: f32) -> (f32, f32) {
     if side > 0.0 { (a, b) } else { (-b, -a) }
 }
 
-/// "The Ride" sign: maroon panel, and the stop's number on a white strip
-/// against the pole.
-fn the_ride(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
-    let (u0, u1) = span(side, 0.035, 0.4);
-    b.rect(p.sheeted(WHITE), f, u0, u1, 0.0, 0.5, 0.0);
-    let (r0, r1) = span(side, 0.105, 0.39);
-    b.rect(p.sheeted(MAROON), f, r0, r1, 0.012, 0.488, 0.003);
-    let vertical = |u: f32, v: f32| Frame {
-        o: f.at(u, v, 0.005),
+/// Outline of a plate that reaches from `a` to `b` on one side of the pole and
+/// has round corners away from the pole.
+fn flag(side: f32, a: f32, b: f32, v: [f32; 2], corner: f32) -> Vec<Vec2> {
+    let (u0, u1) = span(side, a, b);
+    let c = if side > 0.0 {
+        [0.0, corner, corner, 0.0]
+    } else {
+        [corner, 0.0, 0.0, corner]
+    };
+    rounded([u0, v[0], u1, v[1]], c)
+}
+
+/// Straps around the pole that hold a plate at the heights `at`.
+fn straps(b: &mut Builder, f: &Frame, side: f32, at: [f32; 2]) {
+    for v in at {
+        let c = f.at(0.0, v, 0.0);
+        b.tube(
+            galvanized(),
+            c - Vec3::Z * 0.011,
+            c + Vec3::Z * 0.011,
+            0.0325,
+            0.0325,
+            8,
+            false,
+        );
+        let (u0, u1) = span(side, 0.03, 0.078);
+        b.bar(
+            galvanized(),
+            f,
+            u0,
+            u1,
+            v - 0.011,
+            v + 0.011,
+            -0.004,
+            0.004,
+            0,
+        );
+    }
+}
+
+fn bolts(b: &mut Builder, p: &Palette, f: &Frame, side: f32, at: [f32; 2]) {
+    for v in at {
+        let c = f.at(0.064 * side, v, 0.0);
+        b.tube(p.steel, c, c + f.n * 0.007, 0.008, 0.007, 6, true);
+    }
+}
+
+/// Plate heights of the bolts on both of the common signs.
+const BOLTS: [f32; 2] = [0.115, 0.34];
+/// Plate edges, measured from the pole.
+const PLATE: [f32; 2] = [0.042, 0.347];
+const HEIGHT: f32 = 0.457;
+
+/// Reads upward from `(u, v)`.
+fn upward(f: &Frame, u: f32, v: f32) -> Frame {
+    Frame {
+        o: f.at(u, v, 0.0),
         r: f.up,
         up: -f.r,
         n: f.n,
-    };
-    let t = Text::new(Font::Sans, 0.075, WHITE);
-    p.label_within(b, &vertical(r0 + 0.095, 0.03), "The Ride", &t, 0.43);
-    // Bus, and the routes on blue stickers.
-    let c = r1 - 0.075;
-    bus(b, p, &f.moved(c, 0.385, 0.005), 0.1);
-    let t = Text::new(Font::Sans, 0.034, WHITE).align(Align::Center);
-    for (i, call) in stop.routes.iter().take(5).enumerate() {
-        let v = 0.31 - i as f32 * 0.05;
-        b.rect(
-            p.sheeted(ROUTE_BLUE),
-            f,
-            c - 0.058,
-            c + 0.058,
-            v,
-            v + 0.045,
-            0.006,
-        );
-        p.label_within(b, &f.moved(c, v + 0.01, 0.007), &call.route, &t, 0.1);
     }
-    let strip = if side > 0.0 { 0.085 } else { -0.055 };
-    let t = Text::new(Font::Sans, 0.036, BLACK);
-    p.label(b, &vertical(strip, 0.24), &stop.id, &t);
 }
 
-/// "My Stop" sign, with the number in a white box.
-fn my_stop(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
-    let (u0, u1) = span(side, 0.04, 0.34);
-    b.rect(p.sheeted(WHITE), f, u0, u1, 0.0, 0.48, 0.0);
-    b.rect(
-        p.sheeted(MAROON),
-        f,
-        u0 + 0.01,
-        u1 - 0.01,
-        0.01,
-        0.47,
-        0.003,
-    );
-    let t = Text::new(Font::Sans, 0.05, WHITE);
-    p.label(b, &f.moved(u0 + 0.02, 0.41, 0.005), "MY", &t);
-    b.rect(
-        p.sheeted(WHITE),
-        f,
-        u0 + 0.12,
-        u1 - 0.02,
-        0.405,
-        0.455,
-        0.005,
-    );
-    let n = Text::new(Font::Sans, 0.036, BLACK).align(Align::Center);
-    let mid = (u0 + 0.12 + u1 - 0.02) / 2.0;
-    p.label_within(b, &f.moved(mid, 0.417, 0.007), &stop.id, &n, 0.14);
-    let vertical = Frame {
-        o: f.at(u0 + 0.03, 0.39, 0.005),
+/// Reads downward from `(u, v)`.
+fn downward(f: &Frame, u: f32, v: f32) -> Frame {
+    Frame {
+        o: f.at(u, v, 0.0),
         r: -f.up,
         up: f.r,
         n: f.n,
-    };
-    let big = Text::new(Font::Sans, 0.085, rgb(0xd8a9b0));
-    p.label_within(b, &vertical, "STOP", &big, 0.24);
-    bus(b, p, &f.moved(u0 + 0.07, 0.05, 0.005), 0.085);
-    p.logo(b, &f.moved(u0 + 0.07, 0.1, 0.006), Logo::Red, 0.022);
-    let t = Text::new(Font::Sans, 0.017, WHITE).align(Align::Right);
-    p.label(b, &f.moved(u1 - 0.02, 0.05, 0.005), "303.299.6000", &t);
-    p.label(b, &f.moved(u1 - 0.02, 0.028, 0.005), "rtd-denver.com", &t);
-    let t = Text::new(Font::Sans, 0.032, WHITE).align(Align::Right);
-    for (i, call) in stop.routes.iter().take(6).enumerate() {
-        let v = 0.355 - i as f32 * 0.044;
-        p.label_within(b, &f.moved(u1 - 0.02, v, 0.005), &call.route, &t, 0.13);
     }
 }
 
-/// Front of a bus in white, `w` meters wide, standing on the frame's origin.
-fn bus(b: &mut Builder, p: &Palette, f: &Frame, w: f32) {
+/// Name as painted on signs, e.g., `Dash`.
+fn painted(route: &str) -> String {
+    match route {
+        "BOLT" | "DASH" | "HOP" | "JUMP" | "SKIP" => title(route),
+        _ => route.to_owned(),
+    }
+}
+
+/// Decal `w` meters wide and `h` tall, centered over the frame's origin: the
+/// route in the color of the service, and the places in small print.
+fn decal(b: &mut Builder, p: &Palette, f: &Frame, w: f32, h: f32, call: &Call) {
+    let color = match call.color {
+        [0x00, 0x76, 0xce] => ROUTE_BLUE,
+        // Airport routes.
+        [0x57, 0xc1, 0xe9] => rgb(0x1f4488),
+        [r, g, b] => rgb(u32::from_be_bytes([0, r, g, b])),
+    };
+    b.panel(p.sheeted(WHITE), f, [-w / 2.0, 0.0, w / 2.0, h], 0.0);
+    let e = h * 0.04;
+    b.panel(
+        p.sheeted(color),
+        f,
+        [-w / 2.0 + e, e, w / 2.0 - e, h - e],
+        0.001,
+    );
+    let t = Text::new(Font::Sans, h * 0.4, WHITE);
+    let name = painted(&call.route);
+    p.label_within(b, &f.moved(0.0, h * 0.52, -0.003), &name, &t, w * 0.92);
+    let t = Text::new(Font::Sans, h * 0.13, WHITE);
+    let rows = halves(&call.places);
+    for (row, v) in rows.iter().zip([0.31, 0.11]) {
+        p.label_within(b, &f.moved(0.0, h * v, -0.003), row, &t, w * 0.92);
+    }
+}
+
+/// Splits a route's places at the space or slash closest to the middle.
+fn halves(s: &str) -> [&str; 2] {
+    let mid = s.len() / 2;
+    let cut = s
+        .char_indices()
+        .filter(|c| c.1 == ' ')
+        .map(|c| c.0)
+        .min_by_key(|i| i.abs_diff(mid))
+        .filter(|_| s.len() > 16);
+    match cut {
+        Some(i) => [&s[..i], &s[i + 1..]],
+        None => [s, ""],
+    }
+}
+
+/// "The Ride": an aluminum plate with a maroon panel, and the stop's number
+/// along the pole.
+fn the_ride(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
+    let [near, far] = PLATE;
+    let outline = flag(side, near, far, [0.0, HEIGHT], 0.036);
+    face(b, p.sheeted(rgb(0xd9d6cf)), f, &outline);
+    let (r0, r1) = span(side, near + 0.066, far - 0.007);
+    let panel = rounded([r0, 0.008, r1, HEIGHT - 0.008], [0.03; 4]);
+    face(b, p.sheeted(MAROON), &f.moved(0.0, 0.0, 0.001), &panel);
+    let t = Text::new(Font::Sans, 0.062, WHITE).align(Align::Left);
+    let print = f.moved(0.0, 0.0, -0.003);
+    p.label_within(b, &upward(&print, r0 + 0.081, 0.018), "The Ride", &t, 0.42);
+    let c = r1 - 0.071;
+    bus(b, p, &f.moved(c, 0.317, 0.002), 0.1, false);
+    // Decals shrink when a stop has many.
+    let routes = &stop.routes[..stop.routes.len().min(6)];
+    let step = (0.3 / routes.len().max(1) as f32).min(0.054);
+    for (i, call) in routes.iter().enumerate() {
+        let v = 0.314 - (i + 1) as f32 * step;
+        decal(b, p, &f.moved(c, v, 0.003), 0.118, step - 0.004, call);
+    }
+    let u = 0.075 * side;
+    b.panel(
+        p.sheeted(WHITE),
+        f,
+        [u - 0.019, 0.142, u + 0.019, 0.305],
+        0.002,
+    );
+    let t = Text::new(Font::Sans, 0.027, BLACK);
+    p.label_within(b, &downward(&print, u - 0.0135, 0.2235), &stop.id, &t, 0.14);
+    bolts(b, p, f, side, BOLTS);
+}
+
+/// "My Stop", with the number in a white box and without routes.
+fn my_stop(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
+    let [near, far] = PLATE;
+    let outline = flag(side, near, far, [0.0, HEIGHT], 0.036);
+    face(b, p.sheeted(WHITE), f, &outline);
+    let (r0, r1) = span(side, near + 0.036, far - 0.008);
+    let panel = rounded([r0, 0.009, r1, HEIGHT - 0.009], [0.03; 4]);
+    face(b, p.sheeted(MAROON), &f.moved(0.0, 0.0, 0.001), &panel);
+    let print = f.moved(0.0, 0.0, -0.003);
+    let t = Text::new(Font::Sans, 0.052, WHITE).align(Align::Left);
+    p.label_within(b, &print.moved(r0 + 0.018, 0.372, 0.0), "MY", &t, 0.074);
+    b.panel(
+        p.sheeted(WHITE),
+        f,
+        [r1 - 0.142, 0.374, r1 - 0.018, 0.422],
+        0.002,
+    );
+    let n = Text::new(Font::Sans, 0.031, BLACK);
+    p.label_within(b, &print.moved(r1 - 0.08, 0.383, 0.0), &stop.id, &n, 0.112);
+    let big = Text::new(Font::Sans, 0.07, WHITE).align(Align::Left);
+    p.label_within(b, &downward(&print, r0 + 0.02, 0.362), "STOP", &big, 0.222);
+    bus(b, p, &f.moved(r0 + 0.055, 0.03, 0.002), 0.074, true);
+    let small = Text::new(Font::Sans, 0.011, WHITE).align(Align::Right);
+    let large = Text::new(Font::Sans, 0.0155, WHITE).align(Align::Right);
+    for (row, v, t) in [
+        ("For next arrival call:", 0.066, small),
+        ("303.299.6000", 0.045, large),
+        ("RTD-Denver.com", 0.026, large),
+    ] {
+        p.label_within(b, &print.moved(r1 - 0.017, v, 0.0), row, &t, 0.125);
+    }
+    bolts(b, p, f, side, BOLTS);
+}
+
+/// Width of the list that stands in for "The Ride" where many routes call.
+const LIST: f32 = 0.36;
+
+fn list_height(stop: &Stop) -> f32 {
+    0.15 + 0.078 * stop.routes.len().min(11) as f32
+}
+
+/// "ROUTES": white names on black, from top to bottom.
+fn list(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
+    let h = list_height(stop);
+    let [near, _] = PLATE;
+    let outline = flag(side, near, near + LIST, [0.0, h], 0.03);
+    face(b, p.sheeted(rgb(0xb9bdbf)), f, &outline);
+    let (r0, r1) = span(side, near + 0.012, near + LIST - 0.012);
+    b.panel(p.sheeted(BLACK), f, [r0, 0.012, r1, h - 0.05], 0.001);
+    p.logo(b, &f.moved(r1 - 0.05, h - 0.028, -0.003), Logo::Red, 0.026);
+    let print = f.moved((r0 + r1) / 2.0, 0.0, -0.003);
+    let t = Text::new(Font::Sans, 0.044, WHITE);
+    p.label_within(b, &print.moved(0.0, h - 0.108, 0.0), "ROUTES", &t, 0.29);
+    let name = Text::new(Font::Sans, 0.029, WHITE);
+    let small = Text::new(Font::Sans, 0.0135, WHITE);
+    for (i, call) in stop.routes.iter().take(11).enumerate() {
+        let v = h - 0.12 - i as f32 * 0.078;
+        b.panel(p.sheeted(WHITE), f, [r0, v - 0.001, r1, v + 0.001], 0.002);
+        p.label_within(
+            b,
+            &print.moved(0.0, v - 0.036, 0.0),
+            &call.route,
+            &name,
+            0.3,
+        );
+        for (row, d) in halves(&call.places).iter().zip([0.053, 0.0705]) {
+            p.label_within(b, &print.moved(0.0, v - d, 0.0), row, &small, 0.3);
+        }
+    }
+    b.panel(p.sheeted(WHITE), f, [r1 - 0.12, 0.002, r1, 0.03], 0.003);
+    let n = Text::new(Font::Sans, 0.019, BLACK);
+    let at = f.moved(r1 - 0.06, 0.0065, -0.002);
+    p.label_within(b, &at, &stop.id, &n, 0.1);
+}
+
+/// Size of downtown Denver's signs.
+const DOWNTOWN: [f32; 2] = [0.46, 0.92];
+
+/// Downtown Denver's sign, centered on the pole: the stop's name, the routes,
+/// and where the first of several buses pulls up.
+fn downtown(b: &mut Builder, p: &Palette, f: &Frame, stop: &Stop) {
+    let [w, h] = DOWNTOWN;
     let u = w / 2.0;
-    let white = p.sheeted(WHITE);
-    let dark = p.sheeted(MAROON);
-    b.rect(white, f, -u, u, 0.012, w, 0.0);
-    b.rect(dark, f, -u * 0.82, u * 0.82, w * 0.45, w * 0.88, 0.002);
-    b.rect(dark, f, -u * 0.7, -u * 0.3, w * 0.24, w * 0.32, 0.002);
-    b.rect(dark, f, u * 0.3, u * 0.7, w * 0.24, w * 0.32, 0.002);
-    for k in [-0.7f32, 0.45] {
-        b.rect(white, f, u * k, u * (k + 0.25), 0.0, 0.012, 0.0);
+    face(
+        b,
+        p.sheeted(rgb(0xd9d6cf)),
+        f,
+        &rounded([-u, 0.0, u, h], [0.03; 4]),
+    );
+    let print = f.moved(0.0, 0.0, -0.003);
+    let t = Text::new(Font::Sans, 0.036, BLACK);
+    let name = stop.name.to_uppercase();
+    let name = name.replace(" ST ", " ").replace(" AVE ", " ");
+    let rows = halves(&name);
+    let first = if rows[1].is_empty() { 0.83 } else { 0.855 };
+    for (row, v) in rows.iter().zip([first, 0.81]) {
+        p.label_within(b, &print.moved(0.0, v, 0.0), row, &t, w - 0.07);
+    }
+    face(
+        b,
+        p.sheeted(MAROON),
+        &f.moved(0.0, 0.0, 0.001),
+        &rounded([-u + 0.012, 0.4, -0.012, 0.785], [0.012; 4]),
+    );
+    let ride = Text::new(Font::Sans, 0.066, WHITE).align(Align::Left);
+    p.label_within(
+        b,
+        &upward(&print, -u + 0.092, 0.415),
+        "The Ride",
+        &ride,
+        0.355,
+    );
+    bus(b, p, &f.moved(-0.068, 0.6, 0.002), 0.092, false);
+    if stop.routes.len() >= 5 {
+        let r = [-u + 0.012, 0.245, -0.012, 0.392];
+        b.panel(p.sheeted(BLACK), f, r, 0.001);
+        let e = 0.0025;
+        b.panel(
+            p.sheeted(WHITE),
+            f,
+            [r[0] + e, r[1] + e, r[2] - e, r[3] - e],
+            0.002,
+        );
+        let t = Text::new(Font::Sans, 0.0185, BLACK);
+        let rows = ["FIRST BUS", "PULL FORWARD", "40 FEET BEYOND", "THIS SIGN"];
+        for (i, row) in rows.iter().enumerate() {
+            let at = print.moved((r[0] + r[2]) / 2.0, 0.358 - i as f32 * 0.034, 0.0);
+            p.label_within(b, &at, row, &t, 0.185);
+        }
+    }
+    let routes = &stop.routes[..stop.routes.len().min(12)];
+    let step = (0.72 / routes.len().max(1) as f32).min(0.062);
+    for (i, call) in routes.iter().enumerate() {
+        let v = 0.785 - (i + 1) as f32 * step;
+        decal(
+            b,
+            p,
+            &f.moved(u / 2.0 + 0.004, v, 0.002),
+            0.185,
+            step - 0.006,
+            call,
+        );
+    }
+    p.logo(b, &f.moved(-u + 0.055, 0.03, -0.003), Logo::Red, 0.03);
+    let t = Text::new(Font::Sans, 0.023, BLACK).align(Align::Right);
+    p.label(b, &print.moved(u - 0.02, 0.018, 0.0), "303.299.6000", &t);
+}
+
+/// Front of a bus in white, `w` meters wide, standing on the frame's origin.
+/// RTD's logo can take the place of the windshield.
+fn bus(b: &mut Builder, p: &Palette, f: &Frame, w: f32, logo: bool) {
+    let u = w / 2.0;
+    let (white, dark) = (p.sheeted(WHITE), p.sheeted(MAROON));
+    let body = rounded(
+        [-u, w * 0.14, u, w * 1.27],
+        [w * 0.05, w * 0.05, w * 0.1, w * 0.1],
+    );
+    face(b, white, f, &body);
+    for k in [-0.72f32, 0.44] {
+        b.panel(white, f, [u * k, 0.0, u * (k + 0.28), w * 0.15], 0.0);
+    }
+    let shield = [-u * 0.86, w * 0.5, u * 0.86, w * 1.05];
+    b.panel(dark, f, shield, 0.001);
+    if logo {
+        p.logo(b, &f.moved(0.0, w * 0.78, -0.004), Logo::White, w * 0.36);
+    } else {
+        b.panel(dark, f, [-u * 0.7, w * 1.12, u * 0.7, w * 1.18], 0.001);
+        b.panel(
+            white,
+            f,
+            [-w * 0.012, shield[1], w * 0.012, shield[3]],
+            0.002,
+        );
+        b.panel(white, f, [-u * 0.86, w * 0.58, u * 0.86, w * 0.6], 0.002);
+    }
+    b.panel(dark, f, [-u * 0.86, w * 0.28, u * 0.86, w * 0.42], 0.001);
+    for k in [-0.68f32, -0.4, 0.4, 0.68] {
+        let c = f.at(u * k, w * 0.35, 0.002);
+        b.disc(white, c, f.n, w * 0.05, 8);
     }
 }
 
