@@ -745,7 +745,10 @@ impl Traffic {
     pub(crate) fn aspect(&self, gate: &Gate) -> Option<(Aspect, f64)> {
         let s = self.signals.get(&gate.hub.ix)?;
         let m = s.hub.governing(gate.mv, gate.arm)?;
-        Some(s.controller.aspect(&s.plan, m))
+        let (a, since) = s.controller.aspect(&s.plan, m);
+        // The arrow is for a turn which the graph knows.
+        let bare = gate.mv.is_none() && gate.turn == Turn::Left && a == Aspect::GreenArrow;
+        Some((if bare { Aspect::Green } else { a }, since))
     }
 
     pub(crate) fn period(&self) -> Period {

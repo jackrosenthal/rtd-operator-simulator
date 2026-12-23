@@ -640,10 +640,13 @@ pub fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
         if c.owner == me.owner || c.ahead >= OVER {
             return true;
         }
-        let Some(theirs) = c.mv else { return true };
         if follows(c, me.owner) {
             return true;
         }
+        let Some(theirs) = c.mv else {
+            // Where the bus goes from here, only the player knows.
+            return c.owner != Owner::Player || c.arm == me.arm || c.ahead < -c.span;
+        };
         let (Some(zone), Some(their)) = (
             hub.zone(mine as usize, theirs as usize),
             hub.zone(theirs as usize, mine as usize),
@@ -659,7 +662,13 @@ pub fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
             return true;
         }
         let joins = hub.moves[mine as usize].to == hub.moves[theirs as usize].to;
-        let past = c.ahead + their.end + if joins { 0.0 } else { c.length };
+        // A long vehicle stands across the way until the rear is in line.
+        let past = c.ahead
+            + if joins {
+                their.end.max(their.start + c.length)
+            } else {
+                their.end + c.length
+            };
         past < 0.0
             || (joins || c.speed > 0.5)
                 && time_out(c, past)
