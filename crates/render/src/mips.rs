@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use crate::gpu::Gpu;
 
 /// Fills the mip chain of an RGBA8 array layer by repeated halving.
@@ -48,12 +50,14 @@ impl MipGenerator {
         Self { pipeline, sampler }
     }
 
+    /// Halves `rows` of a layer again and again.
     pub fn generate(
         &self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         texture: &wgpu::Texture,
         layer: u32,
+        rows: Range<u32>,
     ) {
         let view = |mip| {
             texture.create_view(&wgpu::TextureViewDescriptor {
@@ -88,12 +92,15 @@ impl MipGenerator {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        load: wgpu::LoadOp::Load,
                         store: wgpu::StoreOp::Store,
                     },
                 })],
                 ..Default::default()
             });
+            let height = (rows.len() as u32 >> mip).max(1);
+            let width = (texture.width() >> mip).max(1);
+            pass.set_scissor_rect(0, rows.start >> mip, width, height);
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &bind, &[]);
             pass.draw(0..3, 0..1);

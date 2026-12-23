@@ -58,8 +58,7 @@ fn cutout(v: Varyings) -> bool {
     let dy = dpdy(v.uv);
     let a = sample_image(m.maps.x, v.uv, dx, dy, true).a;
     let e = image_table[m.maps.x];
-    var widths = array(256.0, 512.0, 1024.0, 2048.0, 2048.0, 512.0, 1024.0);
-    let texels = widths[bitcast<u32>(e.z)];
+    let texels = image_width(e);
     let mip = max(0.5 * log2(max(dot(dx, dx), dot(dy, dy)) * texels * texels), 0.0);
     if m.kind == KIND_FOLIAGE && m.params.x == 0.0 {
         // Mips average thin twigs away; from afar, cover a share of the

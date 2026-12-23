@@ -119,7 +119,11 @@ fn images(up: &Uploader) -> Result<Images> {
     names
         .into_par_iter()
         .map(|name| {
-            let id = up.create_image(rgba(decode(&name)?.to_rgba8()));
+            let image = rgba(decode(&name)?.to_rgba8());
+            let id = match name.ends_with("-orm.jpg") {
+                true => up.create_image(image),
+                false => up.create_compressed_image(image, name.ends_with("-normal.jpg")),
+            };
             Ok((name, id))
         })
         .collect()
@@ -219,7 +223,7 @@ impl Materials {
         let add = |m: Material| up.add_material(&m);
         let images = images(up)?;
         let hair = |map: Image| Material {
-            color_map: Some(up.create_image(map)),
+            color_map: Some(up.create_compressed_image(map, false)),
             alpha_test: true,
             double_sided: true,
             ..Material::slot(Shading::Hair, slot::HAIR, 0.45)
@@ -252,7 +256,7 @@ impl Materials {
                     tint_slot: None,
                     weathered: false,
                     roughness: 0.06,
-                    ..Material::image(up.create_image(rgba(one.to_image())))
+                    ..Material::image(up.create_compressed_image(rgba(one.to_image()), false))
                 })
             })
             .collect();

@@ -188,4 +188,23 @@ Whoever the vehicle leaves for lack of room, or on purpose, is counted in a
 position, and camera renders a frame without a window, and `--autopilot`
 drives a trip and reports adherence.  Add `--costs` to a screenshot to list
 the draws and triangles of each source (`Scene::label`) in the main view, the
-shadow maps, and the mirrors.
+shadow maps, and the mirrors, and then the graphics memory by kind.
+
+## Graphics memory
+
+At high settings, the densest scene must fit in 3 GB, so that a card with 6 GB
+keeps room for the desktop and for buffers that grow by a copy.  Most memory
+goes to images and to the meshes of tiles:
+
+- Every image takes a square layer of 256, 512, 1024, or 2048 pixels, or a
+  strip of one: a sign of 1056 by 96 pixels takes a sixteenth of the largest.
+  Heights just above a power of two waste half of the strip.
+- Create an image that stays the same with `Uploader::create_compressed_image`,
+  which takes a quarter of the memory.
+- Software adapters skip block compression, and so need more.  To measure what
+  a real card needs, set `RTD_RENDER_BC=1`, and take a small `--size`:
+
+  ```sh
+  RTD_RENDER_BC=1 rtd-sim --screenshot out.png --costs --size 320x180 \
+    --route 15 --date 2026-12-22 --at 1200
+  ```

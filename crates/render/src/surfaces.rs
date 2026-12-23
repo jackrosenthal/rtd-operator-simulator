@@ -236,7 +236,7 @@ fn cook(images: SurfaceImages, size: u32, bc: bool) -> Vec<u8> {
         }
         loop {
             if bc {
-                out.extend(compress(&image, side, variant));
+                out.extend(compress(&image, [side; 2], variant));
             } else if map == 1 {
                 out.extend(image.as_chunks::<4>().0.iter().flat_map(|t| [t[0], t[1]]));
             } else {
@@ -252,44 +252,52 @@ fn cook(images: SurfaceImages, size: u32, bc: bool) -> Vec<u8> {
     out
 }
 
-/// A mip chain of BC5 blocks for normals, or BC3 blocks for colors.
-pub(crate) fn compress_mips(mut rgba: Vec<u8>, size: u32, normal: bool) -> Vec<u8> {
+/// A mip chain of BC5 blocks for normals, or BC3 blocks for colors.  Strips
+/// end at one row of blocks.
+pub(crate) fn compress_mips(mut rgba: Vec<u8>, size: [u32; 2], normal: bool) -> Vec<u8> {
+    let [mut width, mut height] = size;
     let variant = match normal {
         true => CompressionVariant::BC5,
         false => CompressionVariant::BC3,
     };
-    let mut out = Vec::with_capacity((size * size) as usize * 4 / 3 + 64);
-    let mut side = size;
+    let last = if width == height { 1 } else { 4 };
+    let mut out = Vec::with_capacity((width * height) as usize * 4 / 3 + 64);
     loop {
-        out.extend(compress(&rgba, side, variant));
-        if side == 1 {
+        out.extend(compress(&rgba, [width, height], variant));
+        if height == last {
             return out;
         }
-        rgba = halve(&rgba, side as usize, false);
-        side /= 2;
+        rgba = halve(&rgba, width as usize, !normal);
+        width /= 2;
+        height /= 2;
     }
 }
 
-fn compress(rgba: &[u8], size: u32, variant: CompressionVariant) -> Vec<u8> {
+fn compress(rgba: &[u8], [w, h]: [u32; 2], variant: CompressionVariant) -> Vec<u8> {
     // Levels below one block repeat to fill the block.
-    let side = size.max(4);
-    let texel = |i: u32| {
-        let (x, y) = (i % side % size, i / side % size);
-        let at = ((y * size + x) * 4) as usize;
-        [rgba[at], rgba[at + 1], rgba[at + 2], rgba[at + 3]]
+    let (width, height) = (w.max(4), h.max(4));
+    let mut blocks = vec![0; variant.blocks_byte_size(width, height)];
+    let mut run = |data: &[u8]| {
+        compress_rgba8(variant, data, &mut blocks, width, height, width * 4);
     };
-    let data: Vec<u8> = (0..side * side).flat_map(texel).collect();
-    let mut blocks = vec![0; variant.blocks_byte_size(side, side)];
-    compress_rgba8(variant, &data, &mut blocks, side, side, side * 4);
+    if (w, h) == (width, height) {
+        run(rgba);
+    } else {
+        let texel = |i: u32| {
+            let (x, y) = (i % width % w, i / width % h);
+            let at = ((y * w + x) * 4) as usize;
+            [rgba[at], rgba[at + 1], rgba[at + 2], rgba[at + 3]]
+        };
+        run(&(0..width * height).flat_map(texel).collect::<Vec<u8>>());
+    }
     blocks
 }
 
-/// Averages 2 x 2 texels, in linear light when `srgb`.
+/// Averages 2 x 2 texels of an image `size` wide, in linear light when `srgb`.
 fn halve(src: &[u8], size: usize, srgb: bool) -> Vec<u8> {
-    let half = size / 2;
-    let mut out = Vec::with_capacity(half * half * 4);
-    for y in 0..half {
-        for x in 0..half {
+    let mut out = Vec::with_capacity(src.len() / 4);
+    for y in 0..src.len() / size / 8 {
+        for x in 0..size / 2 {
             for c in 0..4 {
                 let at =
                     |dx: usize, dy: usize| src[((y * 2 + dy) * size + x * 2 + dx) * 4 + c] as f32;

@@ -250,7 +250,15 @@ pub fn entries() -> Vec<Entry> {
 
 /// Registers the palette; the result is indexed by [`Mat`].
 pub fn register(up: &Uploader, images: &[Image]) -> Vec<rtd_render::MaterialId> {
-    let maps: Vec<_> = images.iter().map(|i| up.create_image(i.clone())).collect();
+    let maps: Vec<_> = images
+        .iter()
+        .enumerate()
+        .map(|(k, i)| match k {
+            // Block artifacts would show on small letters of the dash.
+            IMAGE_DASH | IMAGE_DASH_GLOW if i.width <= 1024 => up.create_image(i.clone()),
+            _ => up.create_compressed_image(i.clone(), false),
+        })
+        .collect();
     let (holes, scuffs) = (up.create_image(holes()), up.create_image(scuffs()));
     entries()
         .into_iter()

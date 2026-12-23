@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use glam::{Mat4, Vec2};
 use wgpu::{BufferUsages, ShaderStages, TextureFormat, TextureUsages, TextureViewDimension as Dim};
 
@@ -43,6 +45,15 @@ pub struct Stats {
     pub lights: u32,
     /// Buffers and textures of the scene, without screen targets.
     pub scene_bytes: u64,
+}
+
+/// Graphics memory that the resources of one name take.
+#[derive(Clone, Debug)]
+pub struct Memory {
+    pub name: String,
+    pub bytes: u64,
+    /// Room kept for images or meshes to come.
+    pub spare: u64,
 }
 
 /// What one level of a mesh costs in one view.
@@ -972,6 +983,49 @@ impl Renderer {
         pass.set_bind_group(1, &views, &offsets(&self.draws, 0));
         pass.set_vertex_buffer(0, self.line_buffer.slice(..));
         pass.draw(0..vertices.len() as u32, 0..1);
+    }
+
+    /// Everything on the graphics card, largest first, or an empty list when
+    /// the driver manages the memory.
+    pub fn memory(&self) -> Vec<Memory> {
+        let mut out: HashMap<String, Memory> = HashMap::new();
+        let Some(report) = self.gpu.device.generate_allocator_report() else {
+            return Vec::new();
+        };
+        let mut add = |name: String, bytes, spare| {
+            let m = out.entry(name.clone()).or_insert(Memory {
+                name,
+                bytes: 0,
+                spare: 0,
+            });
+            m.bytes += bytes;
+            m.spare += spare;
+        };
+        for a in report.allocations {
+            add(a.name, a.size, 0);
+        }
+        for (name, spare) in self.images.spare().chain(self.geometry.spare()) {
+            add(name, 0, spare);
+        }
+        let gaps = report.total_reserved_bytes - report.total_allocated_bytes;
+        add("gaps between allocations".into(), gaps, 0);
+        let mut out: Vec<_> = out.into_values().collect();
+        out.sort_by_key(|m| std::cmp::Reverse(m.bytes));
+        out
+    }
+
+    /// Bytes of the scene's meshes by [`Scene::label`]; slow.
+    pub fn mesh_memory(&self, scene: &Scene) -> HashMap<&'static str, u64> {
+        let mut labels: HashMap<u32, &'static str> = HashMap::new();
+        for s in scene.slots.iter().filter(|s| s.alive) {
+            labels.entry(s.inst.mesh.0).or_insert(s.label);
+        }
+        let mut out = HashMap::new();
+        for (id, mesh) in &self.geometry.meshes {
+            let label = labels.get(id).unwrap_or(&"not in the scene");
+            *out.entry(*label).or_default() += self.geometry.size(mesh);
+        }
+        out
     }
 
     pub fn stats(&self) -> Stats {

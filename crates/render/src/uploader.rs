@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
 
-use crate::images::PACKED;
+use crate::images::{self, PACKED};
 use crate::material::{self, Bucket, GpuMaterial, Image, Material, MaterialId, TextureId};
 use crate::mesh::{Bounds, Lod, MAX_MORPHS, MeshData};
 use crate::surfaces::compress_mips;
@@ -59,9 +59,14 @@ impl Command {
     }
 }
 
-/// Square image as BC7 blocks, largest level first.
+/// Image as blocks, largest level first.
 pub(crate) struct Blocks {
+    /// Width of a layer.
     pub size: u32,
+    /// Height of a strip.
+    pub height: u32,
+    /// Pixels that hold the image, from the top left.
+    pub used: [u32; 2],
     pub normal: bool,
     pub levels: Vec<u8>,
 }
@@ -149,20 +154,25 @@ impl Uploader {
         TextureId(id)
     }
 
-    /// Like `create_image`, at a quarter of the memory for square images 512
-    /// or 1024 pixels wide.  `normal` says that the image is a normal map.
-    /// Takes tens of milliseconds, so call from a worker.  Do not update the
-    /// image later.
+    /// Like `create_image`, at a quarter of the memory for images larger than
+    /// 256 pixels.  Pass colors, or a normal map when `normal`.  Takes up to
+    /// 0.3 s, so call from a worker, and do not update the image often.
     pub fn create_compressed_image(&self, image: Image, normal: bool) -> TextureId {
-        let square = image.width == image.height && PACKED.contains(&image.width);
-        if !square || !self.compresses() {
+        let need = image.width.max(image.height);
+        if need <= PACKED[0] / 2 || !self.compresses() {
             return self.create_image(image);
         }
         let id = self.0.next_image.fetch_add(1, Ordering::Relaxed);
+        let image = images::fit(image);
+        let size = PACKED.into_iter().find(|&s| s >= need);
+        let size = size.unwrap_or(PACKED[2]);
+        let height = size >> images::split(size, image.height);
         let blocks = Blocks {
-            size: image.width,
+            size,
+            height,
+            used: [image.width, image.height],
             normal,
-            levels: compress_mips(image.rgba, image.width, normal),
+            levels: compress_mips(images::pad(&image, [size, height]), [size, height], normal),
         };
         self.push(Command::Blocks(id, blocks));
         TextureId(id)

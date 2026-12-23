@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use rtd_render::{
     GlassRain, Instance, InstanceId, Light, LightId, LightKind, Lod, Material, MaterialId,
-    MeshData, MeshHandle, Scene, Shading, Transform, Uploader, kelvin, srgb,
+    MeshData, MeshHandle, Pattern, Scene, Shading, Transform, Uploader, kelvin, srgb,
 };
 
 use super::figure::{self, LOOKS};
@@ -573,7 +573,11 @@ impl Placed {
                 };
                 let id = *piece.lights[k].get_or_insert_with(|| {
                     scene.add_light(if k == 0 {
-                        Light::spot(at, Vec3::X, kelvin(4600.0), 9_000.0, 55.0, 0.08, 0.32)
+                        // One light stands for both lamps.
+                        Light {
+                            pattern: Pattern::LowBeam,
+                            ..Light::spot(at, Vec3::X, kelvin(4600.0), 24_000.0, 70.0, 0.1, 0.4)
+                        }
                     } else {
                         Light::spot(at, Vec3::NEG_X, [1.0, 0.05, 0.02], 1.0, 9.0, 0.3, 1.2)
                     })
@@ -581,7 +585,7 @@ impl Placed {
                 let light = scene.light_mut(id);
                 light.position = at + facing * p.as_dvec3();
                 let aim = if k == 0 {
-                    Vec3::new(1.0, -0.02, -0.03)
+                    Vec3::new(1.0, -0.02, 0.0)
                 } else {
                     light.intensity = 60.0 * red;
                     Vec3::new(-1.0, 0.0, -0.4)

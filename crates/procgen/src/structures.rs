@@ -116,7 +116,12 @@ pub fn build(
                     let steps = (4..16).map(|k| k as f32 * 0.25);
                     let open = |x: &f32| base.ground(p + side * *x).is_some();
                     let last = steps.clone().take_while(open).last()?;
-                    (last < 3.6).then_some(last + 0.12)
+                    let (mut floor, mut wall) = (last, last + 0.25);
+                    for _ in 0..4 {
+                        let mid = (floor + wall) / 2.0;
+                        *if open(&mid) { &mut floor } else { &mut wall } = mid;
+                    }
+                    (last < 3.6).then_some(floor)
                 };
                 let e = &b.rails.edges[e.ix()];
                 tunnels::rail_fixtures(&mut out, e, origin, m, wall, covered);

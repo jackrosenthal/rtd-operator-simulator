@@ -14,6 +14,8 @@ use crate::mesh::Bounds;
 use crate::uploader::{PackedMesh, Vertex};
 
 pub(crate) const NONE: u32 = u32::MAX;
+/// Most bytes that a pool grows by at once, unless a mesh needs more.
+const STEP: u64 = 128 << 20;
 
 struct Pool {
     buffer: wgpu::Buffer,
@@ -51,7 +53,8 @@ impl Pool {
             Err(_) => {
                 let old = self.ranges.initial_range().end;
                 let most = gpu.device.limits().max_buffer_size / self.stride;
-                let new = (u64::from(old) * 2).min(most) as u32;
+                let new = old + old.min((STEP / self.stride) as u32);
+                let new = u64::from(new).min(most) as u32;
                 let new = new.max(old + len);
                 let buffer = gpu.buffer(self.label, new as u64 * self.stride, self.usage);
                 let mut encoder = gpu.device.create_command_encoder(&Default::default());
@@ -248,9 +251,30 @@ impl Geometry {
     }
 
     pub fn bytes(&self) -> u64 {
-        [&self.vertices, &self.indices, &self.skin, &self.morphs]
-            .iter()
-            .map(|p| p.buffer.size())
-            .sum()
+        self.pools().map(|p| p.buffer.size()).sum()
+    }
+
+    /// Bytes of vertices, indices, joints, and morphs of a mesh.
+    pub fn size(&self, mesh: &Mesh) -> u64 {
+        let ranges = |l: &MeshLod| {
+            let of = |p: &Pool, r: &Range<u32>| p.stride * r.len() as u64;
+            of(&self.vertices, &l.vertices)
+                + of(&self.indices, &l.indices)
+                + of(&self.skin, &l.skin)
+                + of(&self.morphs, &l.morph)
+        };
+        mesh.lods.iter().map(ranges).sum()
+    }
+
+    /// Bytes that hold no mesh.
+    pub fn spare(&self) -> impl Iterator<Item = (String, u64)> {
+        self.pools().map(|p| {
+            let free = u64::from(p.ranges.total_available()) * p.stride;
+            (p.label.to_string(), free)
+        })
+    }
+
+    fn pools(&self) -> impl Iterator<Item = &Pool> {
+        [&self.vertices, &self.indices, &self.skin, &self.morphs].into_iter()
     }
 }

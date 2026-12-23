@@ -350,7 +350,7 @@ fn rasterize(svg: &str, width: u32) -> Image {
 impl Palette {
     pub fn new(up: &Uploader) -> Self {
         let (letters, image) = Letters::new();
-        let atlas = up.create_image(image);
+        let atlas = up.create_compressed_image(image, false);
         let ink = |retro: f32, nits: f32| {
             up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
@@ -550,7 +550,7 @@ impl Palette {
 
     /// Registers an image as painted, lit, or both; for logos and posters.
     pub fn picture(&self, image: Image, nits: f32, cutout: bool) -> MaterialId {
-        let t = self.uploader.create_image(image);
+        let t = self.uploader.create_compressed_image(image, false);
         self.uploader.add_material(&Material {
             alpha_test: cutout,
             emissive_map: (nits > 0.0).then_some(t),

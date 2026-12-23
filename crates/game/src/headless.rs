@@ -9,7 +9,7 @@ use jiff::civil::Date;
 use rtd_core::time::ServiceTime;
 use rtd_ops::career::Career;
 use rtd_ops::output::{NoticeKind, Phase};
-use rtd_render::{Capture, Cost, Gpu};
+use rtd_render::{Capture, Cost, Gpu, Memory};
 
 use crate::app::Game;
 use crate::config::Config;
@@ -245,6 +245,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
             costs.extend(view.renderer.costs(&view.scene));
         }
         print_costs(&costs, FRAMES);
+        print_memory(&view);
     }
     let s = view.renderer.stats();
     println!(
@@ -258,6 +259,27 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         began.elapsed().as_secs_f64(),
     );
     Ok(())
+}
+
+/// Megabytes on the graphics card by name, and those in main memory.
+fn print_memory(view: &View) {
+    let card = view.renderer.memory();
+    let mb = |bytes: u64| bytes as f64 / 1e6;
+    println!("\n{:<32}{:>8}{:>8}", "megabytes", "held", "spare");
+    let total = Memory {
+        name: "total".into(),
+        bytes: card.iter().map(|m| m.bytes).sum(),
+        spare: card.iter().map(|m| m.spare).sum(),
+    };
+    for m in card.iter().chain([&total]) {
+        println!("{:<32}{:>8.0}{:>8.0}", m.name, mb(m.bytes), mb(m.spare));
+    }
+    println!("\nMegabytes of meshes:");
+    let mut meshes: Vec<_> = view.renderer.mesh_memory(&view.scene).into_iter().collect();
+    meshes.sort_by_key(|m| std::cmp::Reverse(m.1));
+    for (label, bytes) in meshes {
+        println!("{label:<32}{:>8.0}", mb(bytes));
+    }
 }
 
 /// Draws and thousands of triangles per frame by source and view, and the

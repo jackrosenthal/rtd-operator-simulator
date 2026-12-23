@@ -91,16 +91,16 @@ const MAT_ROOM = 128u;
 @group(2) @binding(10) var srgb_512: texture_2d_array<f32>;
 @group(2) @binding(11) var srgb_1024: texture_2d_array<f32>;
 @group(2) @binding(12) var srgb_2048: texture_2d_array<f32>;
-@group(2) @binding(13) var srgb_strip: texture_2d_array<f32>;
-@group(2) @binding(14) var srgb_packed_512: texture_2d_array<f32>;
-@group(2) @binding(15) var srgb_packed_1024: texture_2d_array<f32>;
+@group(2) @binding(13) var srgb_packed_512: texture_2d_array<f32>;
+@group(2) @binding(14) var srgb_packed_1024: texture_2d_array<f32>;
+@group(2) @binding(15) var srgb_packed_2048: texture_2d_array<f32>;
 @group(2) @binding(16) var linear_256: texture_2d_array<f32>;
 @group(2) @binding(17) var linear_512: texture_2d_array<f32>;
 @group(2) @binding(18) var linear_1024: texture_2d_array<f32>;
 @group(2) @binding(19) var linear_2048: texture_2d_array<f32>;
-@group(2) @binding(20) var linear_strip: texture_2d_array<f32>;
-@group(2) @binding(21) var linear_packed_512: texture_2d_array<f32>;
-@group(2) @binding(22) var linear_packed_1024: texture_2d_array<f32>;
+@group(2) @binding(20) var linear_packed_512: texture_2d_array<f32>;
+@group(2) @binding(21) var linear_packed_1024: texture_2d_array<f32>;
+@group(2) @binding(22) var linear_packed_2048: texture_2d_array<f32>;
 @group(2) @binding(23) var surface_albedo: texture_2d_array<f32>;
 @group(2) @binding(24) var surface_normal: texture_2d_array<f32>;
 // Occlusion, roughness, metallic, height.
@@ -316,29 +316,51 @@ fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
     return out;
 }
 
+// Width in texels of the layer that holds an image.
+fn image_width(e: vec4f) -> f32 {
+    let view = bitcast<u32>(e.z) & 255u;
+    return f32(select(512u << (view - 4u), 256u << view, view < 4u));
+}
+
 fn sample_image(id: u32, uv: vec2f, dx: vec2f, dy: vec2f, srgb: bool) -> vec4f {
     let e = image_table[id];
-    let class_ix = bitcast<u32>(e.z) + select(7u, 0u, srgb);
+    let bits = bitcast<u32>(e.z);
     let layer = bitcast<u32>(e.w);
     // Images smaller than the layer do not repeat.
     var p = uv;
     if e.x < 1.0 || e.y < 1.0 { p = clamp(uv, vec2f(0.0), vec2f(1.0)) * e.xy; }
-    let a = dx * e.xy;
-    let b = dy * e.xy;
-    switch class_ix {
+    var a = dx * e.xy;
+    var b = dy * e.xy;
+    let split = bits >> 8u & 255u;
+    if split > 0u {
+        // Keep the filter inside the image's strip of the layer.  Levels
+        // with less than four rows of the strip mix with the neighbors.
+        let width = image_width(e);
+        let strip = 1.0 / f32(1u << split);
+        let spans = vec2f(length(a), length(b)) * width;
+        let most = max(max(spans.x, spans.y), 1.0);
+        let shrink = min(1.0, width * strip * 0.25 / most);
+        a *= shrink;
+        b *= shrink;
+        let level = ceil(log2(max(min(spans.x, spans.y), most / 16.0) * shrink));
+        let margin = 0.5 * (max(abs(a.y), abs(b.y)) + exp2(max(level, 0.0)) / width);
+        p.y = clamp(p.y, min(margin, strip * 0.5), max(strip - margin, strip * 0.5));
+        p.y += f32(bits >> 16u) * strip;
+    }
+    switch (bits & 255u) + select(7u, 0u, srgb) {
         case 0u: { return textureSampleGrad(srgb_256, surface_sampler, p, layer, a, b); }
         case 1u: { return textureSampleGrad(srgb_512, surface_sampler, p, layer, a, b); }
         case 2u: { return textureSampleGrad(srgb_1024, surface_sampler, p, layer, a, b); }
         case 3u: { return textureSampleGrad(srgb_2048, surface_sampler, p, layer, a, b); }
-        case 4u: { return textureSampleGrad(srgb_strip, surface_sampler, p, layer, a, b); }
-        case 5u: { return textureSampleGrad(srgb_packed_512, surface_sampler, p, layer, a, b); }
-        case 6u: { return textureSampleGrad(srgb_packed_1024, surface_sampler, p, layer, a, b); }
+        case 4u: { return textureSampleGrad(srgb_packed_512, surface_sampler, p, layer, a, b); }
+        case 5u: { return textureSampleGrad(srgb_packed_1024, surface_sampler, p, layer, a, b); }
+        case 6u: { return textureSampleGrad(srgb_packed_2048, surface_sampler, p, layer, a, b); }
         case 7u: { return textureSampleGrad(linear_256, surface_sampler, p, layer, a, b); }
         case 8u: { return textureSampleGrad(linear_512, surface_sampler, p, layer, a, b); }
         case 9u: { return textureSampleGrad(linear_1024, surface_sampler, p, layer, a, b); }
         case 10u: { return textureSampleGrad(linear_2048, surface_sampler, p, layer, a, b); }
-        case 11u: { return textureSampleGrad(linear_strip, surface_sampler, p, layer, a, b); }
-        case 12u: { return textureSampleGrad(linear_packed_512, surface_sampler, p, layer, a, b); }
-        default: { return textureSampleGrad(linear_packed_1024, surface_sampler, p, layer, a, b); }
+        case 11u: { return textureSampleGrad(linear_packed_512, surface_sampler, p, layer, a, b); }
+        case 12u: { return textureSampleGrad(linear_packed_1024, surface_sampler, p, layer, a, b); }
+        default: { return textureSampleGrad(linear_packed_2048, surface_sampler, p, layer, a, b); }
     }
 }

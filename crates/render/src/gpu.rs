@@ -53,7 +53,9 @@ impl Gpu {
                 label: Some("rtd-render"),
                 required_features: features,
                 required_limits: adapter.limits(),
-                memory_hints: wgpu::MemoryHints::Performance,
+                // The renderer keeps a few large arrays, and hardly allocates
+                // while driving.
+                memory_hints: wgpu::MemoryHints::MemoryUsage,
                 ..Default::default()
             })
             .await?;
@@ -61,7 +63,8 @@ impl Gpu {
         let caps = Caps {
             // Software adapters decode blocks slowly.
             bc: features.contains(Features::TEXTURE_COMPRESSION_BC)
-                && info.device_type != wgpu::DeviceType::Cpu,
+                && (info.device_type != wgpu::DeviceType::Cpu
+                    || std::env::var_os("RTD_RENDER_BC").is_some()),
             gpu_culling: features.contains(Features::INDIRECT_FIRST_INSTANCE)
                 && std::env::var_os("RTD_RENDER_CPU_CULLING").is_none(),
         };

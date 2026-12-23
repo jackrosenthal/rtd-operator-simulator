@@ -273,7 +273,7 @@ impl Materials {
     pub fn picture(&self, name: &str, image: impl FnOnce() -> Image) -> MaterialId {
         self.cached(Key::Picture(name.into()), || Material {
             roughness: 0.8,
-            ..Material::image(self.uploader.create_image(image()))
+            ..Material::image(self.uploader.create_compressed_image(image(), false))
         })
     }
 

@@ -21,7 +21,7 @@ use crate::facades::Detail;
 use crate::kit::{Builder, Rng, contains, ring};
 use crate::palette::Palette;
 use crate::stations::Service;
-use crate::streets::Streets;
+use crate::streets::{Streets, Track};
 use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
 pub use items::Item;
@@ -372,6 +372,17 @@ fn mountain(input: &TileInput, pos: [f32; 3], k: usize) -> Species {
 
 fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
     let at = Vec2::new(pos[0], pos[1]);
+    // Branches would reach through the walls of a tunnel's shallow end.
+    let ground = s.stand(pos);
+    let rails = &s.input.rails.edges;
+    let blocked = |t: &Track| rails[t.edge.ix()].tunnel && ground.z < t.point.z + 5.5;
+    if s.streets
+        .tracks(at, 2.5 + 0.35 * height)
+        .iter()
+        .any(blocked)
+    {
+        return;
+    }
     let mut r = Rng::at(at.x, at.y);
     let street = s.streets.front(at, 16.0);
     let species = if conifer {
@@ -412,7 +423,6 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
             _ => r.pick(&mix),
         }
     };
-    let ground = s.stand(pos);
     let shape = r.below(crate::trees::SHAPES);
     let (mesh, natural) = s.lib.trees.mesh(species, shape);
     let k = height.clamp(2.5, 32.0) / natural;
