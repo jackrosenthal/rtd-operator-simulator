@@ -115,6 +115,9 @@ pub struct Autopilot {
     /// Position along the leg of the last control obeyed.
     obeyed: f64,
     halted: f64,
+    /// Meters along an empty leg, and the seconds since without progress or
+    /// anyone ahead.
+    wedged: (f64, f64),
     /// Seconds spent waiting for a gap in traffic.
     yielded: f64,
     /// Seconds behind a vehicle which stands.
@@ -159,6 +162,7 @@ impl Default for Autopilot {
             bays: Vec::new(),
             obeyed: f64::NEG_INFINITY,
             halted: 0.0,
+            wedged: (0.0, 0.0),
             yielded: 0.0,
             queued: 0.0,
             around: None,
@@ -467,8 +471,14 @@ impl Autopilot {
         self.obey(sim);
         // Nobody waits for an empty bus which cannot get out of a corner.
         let free = self.goal.stop_at.is_none_or(|m| m - sim.dist > 5.0);
-        if self.record.stalled > WEDGED && self.goal.lead.is_none() && free {
-            self.record.stalled = 0.0;
+        let (from, seconds) = &mut self.wedged;
+        if !free || !(*from..*from + 2.0).contains(&sim.dist) {
+            self.wedged = (sim.dist, 0.0);
+        } else if self.goal.lead.is_none() {
+            *seconds += TICK_DT;
+        }
+        if self.wedged.1 > WEDGED {
+            self.wedged.1 = 0.0;
             sim.skip();
             return;
         }
