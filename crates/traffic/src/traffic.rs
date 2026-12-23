@@ -15,7 +15,7 @@ use crate::course::{Choice, Course, Extension, Gate, Place};
 use crate::demand::Weather;
 use crate::drive::{
     Ahead, Claim, Claims, Decision, Rank, SWING, Scratch, Sweep, Temper, ahead_of_merge, decide,
-    rank, stalled, waiting_point,
+    pleads, rank, stalled, waiting_point,
 };
 use crate::fleet::{Fleet, Run};
 use crate::flow::Flow;
@@ -260,10 +260,14 @@ pub(crate) struct Driver {
     /// Meters left to back up, and until when to wait after that.
     pub backing: f64,
     pub waits: f64,
+    /// When a vehicle ahead last wanted to back up.
+    pub asked: f64,
     /// Goes ahead inside an intersection until this time.
     pub pushes: f64,
     /// Seconds of standing at a green light, or with another right of way.
     pub balk: f64,
+    /// Seconds spent on letting someone in from a side street.
+    pub favor: f64,
     /// Rises while the vehicle scrapes against another.
     pub squeeze: f64,
     /// The lane ends or turns off, and the street goes on beside it.
@@ -297,8 +301,10 @@ impl Driver {
             motion: None,
             backing: 0.0,
             waits: f64::NEG_INFINITY,
+            asked: f64::NEG_INFINITY,
             pushes: f64::NEG_INFINITY,
             balk: 0.0,
+            favor: 0.0,
             squeeze: 0.0,
             trapped: false,
             changed: f64::NEG_INFINITY,
@@ -924,7 +930,7 @@ impl Traffic {
                 Cause::Behind(o) if v.speed < 0.3 && d.lead < 6.0 => Some(o),
                 _ => None,
             },
-            balks: d.balk > 2.0,
+            balks: d.balk > if d.cause == Cause::LetIn { 0.5 } else { 2.0 },
         }
     }
 
@@ -976,6 +982,13 @@ impl Traffic {
         let grip = self.weather.grip();
         let gate = d.gate.as_ref();
         let near = gate.map_or(0.0, |g| g.exit - d.x + v.length() + 6.0);
+        // The next intersection may be so close that the queue before it
+        // soon reaches back into this one.
+        let next = gate
+            .filter(|g| g.enter > d.x && near < 60.0)
+            .and_then(|g| d.course.gate(g.exit + 1.0, 45.0))
+            .map(|n| (n.enter - d.x, self.holds(&n)));
+        let near = next.map_or(near, |n| near.max(n.0));
         let mut look = (speed * 4.0 + 16.0).max(if near < 90.0 { near } else { 0.0 });
         look = look.min(160.0);
         let half = v.sections[0].width / 2.0 + 0.25;
@@ -1021,6 +1034,7 @@ impl Traffic {
         let mut why = Cause::Duty;
         let mut cause = Cause::Road;
         let mut looked = None;
+        let mut lets_in = false;
         let mut lead_gap = f64::INFINITY;
         for a in &scratch.found {
             if matches!(a.owner, Owner::Gate(_)) || self.wedged(i, a) {
@@ -1083,7 +1097,10 @@ impl Traffic {
                 .iter()
                 .find(|c| c.owner == Owner::Vehicle(i as u32) && c.arm == g.arm);
             if let Some(me) = me {
-                let mut decision = decide(g, me, claims, self.aspect(g), t, self.time);
+                // Smaller gaps will do after a long wait.
+                let mut eager = *t;
+                eager.margin *= 1.0 - ((d.still - 20.0) / 60.0).clamp(0.0, 0.7);
+                let mut decision = decide(g, me, claims, self.aspect(g), &eager, self.time);
                 // Whoever is stuck inside, or on the tracks when a train
                 // comes, gets out as soon as there is room.
                 if self.time < d.pushes || self.rail.endangers(v) {
@@ -1099,6 +1116,16 @@ impl Traffic {
                     && scratch.found.iter().all(|a| a.gap > through)
                 {
                     decision = Decision::Go;
+                }
+                if d.favor < 5.0
+                    && t.courteous
+                    && matches!(decision, Decision::Go)
+                    && speed < 1.0
+                    && (0.0..8.0).contains(&me.ahead)
+                    && me.rank >= Rank::Major
+                    && pleads(&g.hub, me, claims, self.time)
+                {
+                    lets_in = true;
                 }
                 for (gap, lead) in ahead_of_merge(&g.hub, me, claims) {
                     let behind = t.follow(speed, wanted, gap.max(1.0), lead).max(-3.5);
@@ -1122,14 +1149,34 @@ impl Traffic {
                 };
                 if let Some(wait) = wait.filter(|w| *w > 0.0 && !t.careless && !g.hub.merge) {
                     let beyond = g.exit - d.x + v.length() + 1.0;
-                    let full = scratch
-                        .found
-                        .iter()
-                        .any(|a| a.gap > wait && a.gap < beyond && self.dawdles(a));
-                    if full && target.is_none_or(|t| wait < t) {
+                    let mut full = false;
+                    // Whoever is still on the way takes some of the room.
+                    let mut taken = 0.0;
+                    for a in &scratch.found {
+                        if a.gap <= wait || matches!(a.owner, Owner::Gate(_)) {
+                            continue;
+                        }
+                        if next.is_some_and(|n| a.gap > n.0) {
+                            break;
+                        }
+                        if self.dawdles(a) {
+                            full = a.gap - taken < beyond;
+                            break;
+                        }
+                        if a.facing > 0.7 {
+                            taken += a.depth + 2.0;
+                        }
+                    }
+                    let held_up = next
+                        .is_some_and(|(line, holds)| holds && taken > 0.0 && line - taken < beyond);
+                    if (full || held_up) && target.is_none_or(|t| wait < t) {
                         target = Some(wait);
                         held = Cause::Full(g.hub.ix);
                     }
+                }
+                if lets_in && target.is_none() {
+                    target = Some(me.ahead - 0.3);
+                    held = Cause::LetIn;
                 }
                 if let Some(d) = target {
                     if stop_at.is_none_or(|o| d < o) {
@@ -1199,6 +1246,14 @@ impl Traffic {
             looked,
             cause,
         })
+    }
+
+    /// Whether whoever comes to an intersection probably has to stop.
+    fn holds(&self, gate: &Gate) -> bool {
+        match self.aspect(gate) {
+            Some((a, _)) => !a.go(),
+            None => rank(gate, None) < Rank::Major && !gate.hub.merge,
+        }
     }
 
     /// Whether something ahead may keep the space it takes for a while.
@@ -1484,25 +1539,58 @@ impl Traffic {
                 d.lead < 3.5
                     && other.is_some_and(|o| o.cause == Cause::Behind(Owner::Vehicle(i as u32)))
             }
+            Cause::Behind(Owner::Player) => d.lead < 3.5 && self.facing_player(i),
             Cause::Touching => true,
             _ => false,
+        }
+    }
+
+    /// Whether the player's vehicle stands nose to nose with vehicle `i`,
+    /// e.g., in a turn which needs all of a narrow street.
+    fn facing_player(&self, i: usize) -> bool {
+        self.player.as_ref().is_some_and(|p| {
+            let axis = p.sections.first().map_or(DVec2::ZERO, |s| s.axis);
+            p.speed < 0.5 && !p.doors_open && axis.dot(self.vehicles[i].heading()) < 0.3
+        })
+    }
+
+    /// Whoever stands behind a vehicle which has to back up does so first.
+    fn ask_for_room(&mut self, i: usize) {
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        let wants = d.still > 3.0 && self.deadlocked(i) || self.time - d.asked < 1.0;
+        if !wants || !(self.ticks + i as u64).is_multiple_of(5) {
+            return;
+        }
+        let rear = v.sections.last().expect("every vehicle has a section");
+        let (tail, axis) = (rear.rect(), v.heading());
+        let tail = tail.center - tail.axis * tail.half.x;
+        let time = self.time;
+        for (o, d) in self.vehicles.iter().zip(&mut self.drivers) {
+            let r = tail - o.front().truncate();
+            let (gap, side) = (r.dot(axis), axis.perp_dot(r));
+            if (-0.5..4.5).contains(&gap) && side.abs() < 1.5 && o.heading().dot(axis) > 0.7 {
+                d.asked = time;
+            }
         }
     }
 
     /// Backs up a little, so that someone else gets through.  Returns whether
     /// the vehicle still does.
     fn back_up(&mut self, i: usize, world: &World) -> bool {
+        let d = &self.drivers[i];
         let patience = match self.vehicles[i].kind {
+            _ if d.cause == Cause::Behind(Owner::Player) => 3.0,
             Kind::Bus | Kind::OtherBus | Kind::Semi => 40.0,
             _ => 12.0,
         };
-        if self.drivers[i].backing <= 0.0
-            && self.drivers[i].still > patience
-            && self.deadlocked(i)
-            && self.drivers[i].rng.random_bool(0.02)
+        let asked = self.time - d.asked < 1.0 && d.still > 1.0;
+        if d.backing <= 0.0
+            && (asked || d.still > patience && self.deadlocked(i))
+            && self.drivers[i].rng.random_bool(0.03)
         {
             self.drivers[i].backing = 3.5;
         }
+        self.ask_for_room(i);
         let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
         if d.backing <= 0.0 {
             return false;
@@ -1598,9 +1686,14 @@ impl Traffic {
         d.still = if v.speed < 0.1 { d.still + DT } else { 0.0 };
         let free = match m.cause {
             Cause::Junction(_, rank) => rank > Rank::RightOnRed,
-            Cause::Full(_) => true,
+            Cause::Full(_) | Cause::LetIn => true,
             _ => false,
         };
+        if m.cause == Cause::LetIn {
+            d.favor += DT;
+        } else if v.speed > 2.0 {
+            d.favor = 0.0;
+        }
         // Drivers who block each other inside an intersection take turns.
         let inside = d.gate.as_ref().is_some_and(|g| g.enter - d.x < -1.0);
         if inside && d.still > 12.0 && self.ticks / 40 % 8 == v.id.0 as u64 % 8 {
@@ -1782,6 +1875,8 @@ pub(crate) enum Cause {
     LaneEnd,
     /// Lets a bus in.
     Courtesy,
+    /// Lets someone in from a side street.
+    LetIn,
     Touching,
 }
 

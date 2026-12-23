@@ -1016,7 +1016,13 @@ impl Traffic {
                 n.gap > room + (speed * 0.6 + (speed - n.speed).max(0.0) * 1.5) * brave
             });
             let rear_ok = behind.is_none_or(|n| {
-                n.gap > 1.5 + (n.speed * 0.7 + (n.speed - speed).max(0.0) * 2.0) * brave
+                let closing = (n.speed - speed).max(0.0);
+                if n.player && n.speed > 2.0 {
+                    // Most people respect how long a bus takes to stop.
+                    let brave = if d.temper.careless { 0.6 } else { 1.0 };
+                    return n.gap > 3.0 + (n.speed * 1.1 + closing * 3.0) * brave;
+                }
+                n.gap > 1.5 + (n.speed * 0.7 + closing * 2.0) * brave
             });
             let gain = d.trapped
                 || ahead.is_none_or(|n| n.gap > lead * 1.4 + 6.0 && n.speed > speed - 1.0);
@@ -1101,15 +1107,26 @@ impl Traffic {
             }
             let reach = b.rect.reach(t);
             let (speed, front) = (b.velocity.dot(t), along + reach);
+            let player = b.owner == Owner::Player;
             if along + reach > -length / 2.0 {
                 let gap = along - reach;
                 if ahead.as_ref().is_none_or(|a| gap < a.gap) {
-                    ahead = Some(Neighbor { gap, speed, front });
+                    ahead = Some(Neighbor {
+                        gap,
+                        speed,
+                        front,
+                        player,
+                    });
                 }
             } else {
                 let gap = -length - (along + reach);
                 if behind.as_ref().is_none_or(|a| gap < a.gap) {
-                    behind = Some(Neighbor { gap, speed, front });
+                    behind = Some(Neighbor {
+                        gap,
+                        speed,
+                        front,
+                        player,
+                    });
                 }
             }
         }
@@ -1124,4 +1141,5 @@ pub(crate) struct Neighbor {
     pub speed: f64,
     /// Meters from this vehicle's front to the other's.
     pub front: f64,
+    pub player: bool,
 }

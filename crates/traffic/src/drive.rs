@@ -598,6 +598,19 @@ fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
     })
 }
 
+/// Whether someone has waited long at a side street to join the same way out.
+pub fn pleads(hub: &Hub, me: &Claim, others: &[Claim], now: f64) -> bool {
+    let out = |c: &Claim| c.mv.map(|m| hub.moves[m as usize].to);
+    others.iter().any(|c| {
+        matches!(c.rank, Rank::Minor | Rank::MinorRight | Rank::Left)
+            && c.owner != me.owner
+            && c.arm != me.arm
+            && (-0.5..2.0).contains(&c.ahead)
+            && c.since.is_some_and(|t| now - t > 15.0)
+            && out(c) == out(me)
+    })
+}
+
 /// Whether everyone in the intersection who conflicts with a move stands.
 pub fn stalled(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
     others.iter().all(|c| {
