@@ -1,7 +1,7 @@
 # Truck spacing 7.72 m, 720 mm wheels, door width: RTD Light Rail Design Criteria 2024, section 13,
 # https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf (confirmed)
 # Offsets run from the front coupler face.  The car is bidirectional, with a cab at each end.
-# Axle track is the rail gauge.  Door positions: assumed from photos, four doors per side.
+# Axle track is the rail gauge.  Door positions: scaled from the plan and side drawings in the Denver SD-160 data sheet, four doors per side.
 # Doors open onto internal steps; accessible boarding uses the front door, a high block, and a manual bridge plate.
 # Fleet numbers, mass, folding doors: https://www.greaterdenvertransit.com/sd100/ (confirmed)
 # Seats: 64 as built, less 16 removed for accessibility (inferred)
@@ -74,56 +74,56 @@ driven = true
 dual = false
 
 [[doors]]
-offset = 2.75
+offset = 2.6
 width = 1.24
 right_side = true
 kind = "folding"
 ramp = false
 
 [[doors]]
-offset = 2.75
+offset = 2.6
 width = 1.24
 right_side = false
 kind = "folding"
 ramp = false
 
 [[doors]]
-offset = 8.55
+offset = 9.2
 width = 1.24
 right_side = true
 kind = "folding"
 ramp = false
 
 [[doors]]
-offset = 8.55
+offset = 9.2
 width = 1.24
 right_side = false
 kind = "folding"
 ramp = false
 
 [[doors]]
-offset = 16.25
+offset = 15.6
 width = 1.24
 right_side = true
 kind = "folding"
 ramp = false
 
 [[doors]]
-offset = 16.25
+offset = 15.6
 width = 1.24
 right_side = false
 kind = "folding"
 ramp = false
 
 [[doors]]
-offset = 22.05
+offset = 22.2
 width = 1.24
 right_side = true
 kind = "folding"
 ramp = false
 
 [[doors]]
-offset = 22.05
+offset = 22.2
 width = 1.24
 right_side = false
 kind = "folding"

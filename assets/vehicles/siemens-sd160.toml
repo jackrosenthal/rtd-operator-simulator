@@ -1,7 +1,7 @@
 # Truck spacing 7.72 m, 720 mm wheels, door width: RTD Light Rail Design Criteria 2024, section 13,
 # https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf (confirmed)
 # Offsets run from the front coupler face.  The car is bidirectional, with a cab at each end.
-# Axle track is the rail gauge.  Door positions: assumed from photos, four doors per side.
+# Axle track is the rail gauge.  Door positions: scaled from the plan and side drawings in the Denver SD-160 data sheet, four doors per side.
 # Doors open onto internal steps; accessible boarding uses the front door, a high block, and a manual bridge plate.
 # Dimensions, rates, power: https://assets.new.siemens.com/siemens/assets/api/uuid:12aff7bd-650a-482f-b805-6f770b815add/Denver-SD160-Data-Sheet_original.pdf (confirmed)
 # Mass: 89500 lb from that sheet, which also prints 42417 kg; the two disagree
@@ -73,56 +73,56 @@ driven = true
 dual = false
 
 [[doors]]
-offset = 2.75
+offset = 2.6
 width = 1.24
 right_side = true
 kind = "plug"
 ramp = false
 
 [[doors]]
-offset = 2.75
+offset = 2.6
 width = 1.24
 right_side = false
 kind = "plug"
 ramp = false
 
 [[doors]]
-offset = 8.55
+offset = 9.2
 width = 1.24
 right_side = true
 kind = "plug"
 ramp = false
 
 [[doors]]
-offset = 8.55
+offset = 9.2
 width = 1.24
 right_side = false
 kind = "plug"
 ramp = false
 
 [[doors]]
-offset = 16.25
+offset = 15.6
 width = 1.24
 right_side = true
 kind = "plug"
 ramp = false
 
 [[doors]]
-offset = 16.25
+offset = 15.6
 width = 1.24
 right_side = false
 kind = "plug"
 ramp = false
 
 [[doors]]
-offset = 22.05
+offset = 22.2
 width = 1.24
 right_side = true
 kind = "plug"
 ramp = false
 
 [[doors]]
-offset = 22.05
+offset = 22.2
 width = 1.24
 right_side = false
 kind = "plug"
