@@ -28,7 +28,6 @@ sha256 = "38509fbde9ad6b9010759dca27b9c5206855fcc111bd2852f32bd4b6e4c120e4"
 surface = "ConcreteRoad"
 asset = "Concrete024"
 sha256 = "e96ed0862999ac3d9fb83228dcab35793112d3517fa5aa316cd5a2db1fd8b763"
-joints = [1, 1]
 
 [[texture]]
 surface = "Sidewalk"

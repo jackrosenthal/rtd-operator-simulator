@@ -1,0 +1,478 @@
+//! Snow, slush, sand, and ice on roads, from the state that tires feel.
+
+use std::collections::HashMap;
+
+use glam::{Affine3A, DVec2, Vec2, Vec3};
+use rtd_core::world::{RoadEdge, Surface};
+use rtd_render::{MaterialId, MeshData};
+use rtd_world::surface::cover::{Conditions, Cover, OnRoad, TRACK, WINDROW, traffic};
+use rtd_world::surface::ribbon::{Drift, Ribbon, drivable, street};
+use rtd_world::surface::{Ground, Hit, Level, SurfaceBuilder};
+
+use crate::chunks::{Chunks, LEVELS};
+use crate::drape::Drape;
+use crate::paint::GroundMaterials;
+use crate::{Placed, TileInput};
+
+const REACH: [f32; LEVELS] = [70.0, 220.0, 1500.0];
+/// Along the road, at the finest level.
+const STEP: f64 = 2.0;
+/// Steps that share a block.
+const BLOCK: usize = 16;
+/// Above the pavement, by level.
+const LIFT: [f32; LEVELS] = [0.008, 0.02, 0.05];
+
+/// Snow on one tile's roads.  Build again when the conditions change, and draw
+/// over the ground from [`crate::ground::build`], which stays as it is.
+pub fn build(
+    input: &TileInput,
+    b: &SurfaceBuilder,
+    c: &Conditions,
+    m: &GroundMaterials,
+) -> Vec<Placed> {
+    if c.snow <= 0.0005 && c.sanded <= 0.0 {
+        return Vec::new();
+    }
+    let origin = input.tile.id.origin();
+    let mut flat = Chunks::default();
+    let mut banks = Chunks::default();
+    let drapes: Vec<(u32, Drape)> = input
+        .surface
+        .sheets
+        .iter()
+        .map(|s| (s.part, Drape::new(s)))
+        .collect();
+    let mut roads = Vec::new();
+    for ix in b.edges_within(origin - 8.0, origin + 520.0) {
+        let e = &b.roads.edges[ix.ix()];
+        if !drivable(e.class) || e.tunnel {
+            continue;
+        }
+        let drift = b.drift(ix);
+        roads.push(Road {
+            part: b.part(ix),
+            e,
+            r: Ribbon::new(&b.roads, ix, origin, &drift, |_| false),
+            drift,
+            origin,
+        });
+    }
+    // Where roads overlap, the more important one covers the ground.
+    roads.sort_by_key(|r| (r.part, r.e.class));
+    let strips = Strips::new(&roads);
+    for (i, road) in roads.iter().enumerate() {
+        let Some((_, drape)) = drapes.iter().find(|d| d.0 == road.part) else {
+            continue;
+        };
+        road.pavement(&mut flat, b, drape, c, m, |p| {
+            strips.owner(road.part, p).is_none_or(|o| o == i)
+        });
+        if street(road.e.class) && road.part == 0 {
+            for side in [1.0, -1.0] {
+                road.bank(&mut banks, drape, side, c, m);
+            }
+        }
+    }
+    corners(&mut flat, input, b, c, m, &strips);
+    let mut out = flat.finish(origin, false, REACH, m);
+    out.extend(banks.finish(origin, true, REACH, m));
+    out
+}
+
+fn paved(g: Ground) -> bool {
+    matches!(
+        g,
+        Ground::Road(_) | Ground::Gutter | Ground::BusPad | Ground::TrackSlab
+    )
+}
+
+/// Pavement beyond the ends and edges of the roads' strips, as in junctions.
+fn corners(
+    chunks: &mut Chunks,
+    input: &TileInput,
+    b: &SurfaceBuilder,
+    c: &Conditions,
+    m: &GroundMaterials,
+    strips: &Strips,
+) {
+    let origin = input.tile.id.origin();
+    for sheet in &input.surface.sheets {
+        if sheet.level == Level::Tunnel {
+            continue;
+        }
+        let mut known: HashMap<u32, Spot> = HashMap::new();
+        for t in sheet.triangles.iter().filter(|t| paved(t.ground)) {
+            let Some(ix) = t.edge else { continue };
+            let v = t.v.map(|i| sheet.positions[i as usize]);
+            let mid = (v[0] + v[1] + v[2]) / 3.0;
+            if strips
+                .owner(sheet.part, mid.truncate().as_dvec2())
+                .is_some()
+            {
+                continue;
+            }
+            let class = b.roads.edges[ix.ix()].class;
+            let spot = |p: Vec3| {
+                let hit = Hit {
+                    z: p.z as f64,
+                    normal: Vec3::Z,
+                    ground: t.ground,
+                    edge: t.edge,
+                    level: sheet.level,
+                };
+                Spot {
+                    p,
+                    cover: b.cover(origin + p.truncate().as_dvec2(), &hit, c),
+                    traffic: traffic(class),
+                }
+            };
+            let [i, j, k] = t.v.map(|i| {
+                *known
+                    .entry(i)
+                    .or_insert_with(|| spot(sheet.positions[i as usize]))
+            });
+            let long = (0..3)
+                .map(|e| v[e].distance(v[(e + 1) % 3]))
+                .fold(0.0, f32::max);
+            chunks.all(mid.truncate(), |out, level| {
+                if level > 0 || long < 4.0 {
+                    cell(out, &[Some(i), Some(j), Some(k)], LIFT[level], m);
+                    return;
+                }
+                let center = spot(mid);
+                for (a, b) in [(i, j), (j, k), (k, i)] {
+                    cell(out, &[Some(a), Some(b), Some(center)], LIFT[level], m);
+                }
+            });
+        }
+    }
+}
+
+/// Finds the road whose strip covers a point.
+struct Strips<'a> {
+    roads: &'a [Road<'a>],
+    /// Roads and their segments, by cell.
+    cells: Vec<Vec<(u32, u32)>>,
+}
+
+const CELL: f64 = 16.0;
+const CELLS: usize = 34;
+
+impl<'a> Strips<'a> {
+    fn new(roads: &'a [Road<'a>]) -> Self {
+        let mut cells = vec![Vec::new(); CELLS * CELLS];
+        for (i, r) in roads.iter().enumerate() {
+            for (k, w) in r.r.p.windows(2).enumerate() {
+                let reach = r.r.half[k].max(r.r.half[k + 1]) + 0.2;
+                let lo = Self::cell(w[0].min(w[1]) - reach);
+                let hi = Self::cell(w[0].max(w[1]) + reach);
+                for y in lo.1..=hi.1 {
+                    for x in lo.0..=hi.0 {
+                        cells[y * CELLS + x].push((i as u32, k as u32));
+                    }
+                }
+            }
+        }
+        Self { roads, cells }
+    }
+
+    fn cell(p: DVec2) -> (usize, usize) {
+        let q = (p / CELL + 1.0).clamp(DVec2::ZERO, DVec2::splat(CELLS as f64 - 1.0));
+        (q.x as usize, q.y as usize)
+    }
+
+    fn owner(&self, part: u32, p: DVec2) -> Option<usize> {
+        let (x, y) = Self::cell(p);
+        self.cells[y * CELLS + x]
+            .iter()
+            .find(|&&(i, k)| {
+                let (road, k) = (&self.roads[i as usize], k as usize);
+                let (a, d) = (road.r.p[k], road.r.p[k + 1] - road.r.p[k]);
+                let t = (p - a).dot(d) / d.length_squared().max(1e-9);
+                road.part == part
+                    && (0.0..=1.0).contains(&t)
+                    && p.distance(a + d * t) < road.r.half[k] + 0.2
+            })
+            .map(|c| c.0 as usize)
+    }
+}
+
+struct Road<'a> {
+    part: u32,
+    e: &'a RoadEdge,
+    r: Ribbon,
+    drift: Drift,
+    origin: DVec2,
+}
+
+/// Point of the grid over the pavement.
+#[derive(Clone, Copy)]
+struct Spot {
+    p: Vec3,
+    cover: Cover,
+    traffic: f32,
+}
+
+/// Decal colors with alpha, from the bottom up.
+fn layers(s: &Spot, m: &GroundMaterials) -> [(MaterialId, [f32; 4]); 4] {
+    let c = &s.cover;
+    let white = c.white();
+    // Tires and exhaust gray the snow.
+    let clean = 1.0 - 0.09 * s.traffic - 0.14 * c.sand;
+    let warm = 1.0 - 0.12 * c.sand;
+    [
+        (m.sand, [1.0, 1.0, 1.0, 0.2 * c.sand * (1.0 - white)]),
+        (m.slush, [0.47, 0.44, 0.40, 0.88 * c.slush]),
+        (
+            m.snow,
+            [clean, clean * (1.0 + warm) / 2.0, clean * warm, white],
+        ),
+        (m.ice, [0.17, 0.19, 0.21, 0.72 * c.ice]),
+    ]
+}
+
+impl Road<'_> {
+    fn section(&self, s: f64) -> (DVec2, DVec2, f64) {
+        let r = &self.r;
+        let k = r.s.partition_point(|&x| x <= s).clamp(1, r.s.len() - 1);
+        let t = ((s - r.s[k - 1]) / (r.s[k] - r.s[k - 1]).max(1e-6)).clamp(0.0, 1.0);
+        (
+            r.p[k - 1].lerp(r.p[k], t),
+            r.n[k - 1].lerp(r.n[k], t).normalize_or(r.n[k]),
+            r.half[k - 1] + (r.half[k] - r.half[k - 1]) * t,
+        )
+    }
+
+    /// Offsets to the right that catch every wheel path, and their count per
+    /// lane.
+    fn offsets(&self, s: f64, half: f64) -> Vec<f64> {
+        let mut out = vec![-half + 0.02];
+        for (i, l) in self.e.lanes.iter().enumerate() {
+            let c = self.e.lane_offset(i) as f64 + self.drift.lane(i, s);
+            let w = l.width as f64 / 2.0;
+            for o in [-w, -TRACK - 0.32, -TRACK, -TRACK + 0.32] {
+                out.push(c + o.max(-w));
+            }
+            for o in [0.0, TRACK - 0.32, TRACK, TRACK + 0.32] {
+                out.push(c + o.min(w));
+            }
+        }
+        out.push(half - 0.02);
+        for i in 1..out.len() {
+            out[i] = out[i].max(out[i - 1]).min(half - 0.02);
+        }
+        if !self.drift.curbed {
+            // Reach over the ragged edge of the asphalt.
+            out[0] = -half - 0.15;
+            *out.last_mut().unwrap() = half + 0.15;
+        }
+        out
+    }
+
+    fn pavement(
+        &self,
+        chunks: &mut Chunks,
+        b: &SurfaceBuilder,
+        drape: &Drape,
+        c: &Conditions,
+        m: &GroundMaterials,
+        owns: impl Fn(DVec2) -> bool,
+    ) {
+        let len = self.r.len();
+        let count = (len / STEP).round().max(1.0) as usize;
+        let traffic = traffic(self.e.class);
+        let near =
+            |p: DVec2| p.cmpge(DVec2::splat(-3.0)).all() && p.cmple(DVec2::splat(515.0)).all();
+        let rows: Vec<Vec<Option<Spot>>> = (0..=count)
+            .map(|i| {
+                let s = len * i as f64 / count as f64;
+                let (p, n, half) = self.section(s);
+                let offsets = self.offsets(s, half);
+                if !near(p) {
+                    return vec![None; offsets.len()];
+                }
+                let shade = b.shade(self.origin + p, self.z(s));
+                offsets
+                    .iter()
+                    .map(|&o| {
+                        let q = p - n * o;
+                        let at = q.as_vec2().clamp(Vec2::splat(0.001), Vec2::splat(511.999));
+                        let (z, t) = drape.triangle(at)?;
+                        if !paved(t.ground) && t.ground != Ground::Shoulder {
+                            return None;
+                        }
+                        let road = OnRoad {
+                            class: self.e.class,
+                            track: b.track(self.e, &self.drift, s, o),
+                            edge: half - o.abs(),
+                            bridge: self.e.bridge,
+                            shade,
+                        };
+                        Some(Spot {
+                            p: at.extend(z),
+                            cover: c.road(self.origin + q, z as f64, &road),
+                            traffic,
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
+        let wide = rows[0].len();
+        let mut i = 0;
+        while i < count {
+            let j = (i + BLOCK).min(count);
+            let mid = self
+                .section(len * (i + j) as f64 / 2.0 / count as f64)
+                .0
+                .as_vec2();
+            chunks.all(mid, |out, level| {
+                let (along, across) = [(1, 1), (2, 2), (4, 4)][level];
+                let mut u = i;
+                while u < j {
+                    let v = (u + along).min(j);
+                    let mut k = 0;
+                    while k + 1 < wide {
+                        let h = (k + across).min(wide - 1);
+                        let quad = [rows[u][h], rows[v][h], rows[v][k], rows[u][k]];
+                        let middle = quad.iter().flatten().map(|s| s.p).sum::<Vec3>() / 4.0;
+                        if owns(middle.truncate().as_dvec2()) {
+                            cell(out, &quad, LIFT[level], m);
+                        }
+                        k = h;
+                    }
+                    u = v;
+                }
+            });
+            i = j;
+        }
+    }
+
+    fn z(&self, s: f64) -> f64 {
+        let k = self
+            .r
+            .s
+            .partition_point(|&x| x <= s)
+            .clamp(1, self.r.s.len() - 1);
+        self.r.z[k]
+    }
+
+    /// Snow that plows pushed off the pavement.
+    fn bank(
+        &self,
+        chunks: &mut Chunks,
+        drape: &Drape,
+        side: f64,
+        c: &Conditions,
+        m: &GroundMaterials,
+    ) {
+        if matches!(self.e.surface, Surface::Pavers) {
+            return;
+        }
+        const OUT: [f64; 7] = [-0.18, 0.05, 0.3, 0.6, 0.95, 1.3, WINDROW];
+        let len = self.r.len();
+        let count = (len / 1.5).round().max(1.0) as usize;
+        let rows: Vec<Option<[Vec3; 7]>> = (0..=count)
+            .map(|i| {
+                let (p, n, half) = self.section(len * i as f64 / count as f64);
+                let at = |o: f64| p + n * (side * (half + o));
+                let mut row = [Vec3::ZERO; 7];
+                let mut high: f32 = 0.0;
+                for (r, o) in row.iter_mut().zip(OUT) {
+                    let q = at(o).as_vec2();
+                    if q.min_element() < 0.0 || q.max_element() > 512.0 {
+                        return None;
+                    }
+                    let (z, g) = drape.ground(q)?;
+                    let open = matches!(
+                        g,
+                        Ground::Land(_)
+                            | Ground::Shoulder
+                            | Ground::CurbTop
+                            | Ground::CurbFace
+                            | Ground::Sidewalk
+                    );
+                    if o > 0.0 && !open {
+                        return None;
+                    }
+                    let h = c.windrow(self.origin + at(o), z as f64, self.e.class, o);
+                    high = high.max(h);
+                    *r = q.extend(z + h - 0.02);
+                }
+                (high > 0.03).then_some(row)
+            })
+            .collect();
+        let mut i = 0;
+        while i < count {
+            let j = (i + BLOCK).min(count);
+            let Some(mid) = rows[i..=j].iter().flatten().next() else {
+                i = j;
+                continue;
+            };
+            chunks.all(mid[3].truncate(), |out, level| {
+                let (along, across) = [(1, 1), (2, 1), (4, 2)][level];
+                let mut mesh = MeshData::new();
+                let mut u = i;
+                while u < j {
+                    let v = (u + along).min(j);
+                    if let (Some(a), Some(b)) = (&rows[u], &rows[v]) {
+                        let base = mesh.positions.len() as u32;
+                        let picks: Vec<usize> = (0..7).step_by(across).collect();
+                        for row in [a, b] {
+                            for &k in &picks {
+                                let g = [0.62, 0.72, 0.84, 0.92, 0.96, 1.0, 1.0][k];
+                                let x = mesh.vertex(row[k], Vec3::Z, row[k].truncate());
+                                let v = (g * 255.0) as u8;
+                                mesh.colors[x as usize] = [v, v, (g * 250.0) as u8, 255];
+                            }
+                        }
+                        let w = picks.len() as u32;
+                        for k in 0..w - 1 {
+                            let q = [base + k, base + w + k, base + w + k + 1, base + k + 1];
+                            // `OUT` runs to the left on the left side.
+                            let q = if side > 0.0 {
+                                q
+                            } else {
+                                [q[1], q[0], q[3], q[2]]
+                            };
+                            mesh.triangles(m.bank, &[q[0], q[1], q[2], q[0], q[2], q[3]]);
+                        }
+                    }
+                    u = v;
+                }
+                if !mesh.is_empty() {
+                    mesh.smooth_normals();
+                    out.append(&mesh, Affine3A::IDENTITY);
+                }
+            });
+            i = j;
+        }
+    }
+}
+
+/// One convex, counterclockwise cell, in each layer that shows.
+fn cell<const N: usize>(
+    out: &mut MeshData,
+    corners: &[Option<Spot>; N],
+    lift: f32,
+    m: &GroundMaterials,
+) {
+    if corners.iter().any(Option::is_none) {
+        return;
+    }
+    let corners = corners.map(Option::unwrap);
+    let colors = corners.map(|s| layers(&s, m));
+    for l in 0..colors[0].len() {
+        if colors.iter().all(|c| c[l].1[3] < 0.03) {
+            continue;
+        }
+        let v: [u32; N] = std::array::from_fn(|i| {
+            let p = corners[i].p + Vec3::Z * lift;
+            let v = out.vertex(p, Vec3::Z, p.truncate());
+            out.colors[v as usize] = colors[i][l].1.map(|x| (x.clamp(0.0, 1.0) * 255.0) as u8);
+            v
+        });
+        for i in 2..N {
+            out.triangles(colors[0][l].0, &[v[0], v[i - 1], v[i]]);
+        }
+    }
+}

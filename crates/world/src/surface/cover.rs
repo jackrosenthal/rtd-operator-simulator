@@ -100,6 +100,11 @@ fn use_of(class: RoadClass) -> (f32, f32) {
     }
 }
 
+/// Traffic on a class of road, relative to the busiest roads.
+pub fn traffic(class: RoadClass) -> f32 {
+    use_of(class).0
+}
+
 fn ramp(lo: f32, hi: f32, x: f32) -> f32 {
     smooth(((x - lo) / (hi - lo)) as f64) as f32
 }
@@ -128,6 +133,10 @@ impl Conditions {
         let wear = traffic * (0.012 + 0.046 * path) * (0.4 + 0.6 * sun);
         let warm = ramp(-7.0, 2.0, ground + 5.0 * self.sanded * plow);
         left = (left - wear * (0.7 + 0.5 * warm)).max(0.0);
+        // Hardpack stays below the blade until sun or salt loosens the bond.
+        let cold = ramp(1.0, -4.0, ground);
+        let bond = cold * (0.12 + 0.88 * r.shade) * (1.0 - 0.45 * path) * ramp(0.32, 0.62, broad);
+        left = left.max(snow.min(0.03) * 0.75 * bond);
         let curbside = ramp(0.9, 0.1, r.edge as f32) * self.plowed * plow;
         left += snow * 0.35 * curbside;
 
@@ -140,7 +149,6 @@ impl Conditions {
 
         // Tires polish packed snow, and meltwater from the banks freezes again
         // in the shade.
-        let cold = ramp(1.0, -4.0, ground);
         let melt = (self.wet + ramp(0.0, 0.03, snow) * 0.8).min(1.0);
         let shaded = (r.shade * r.shade * 0.9).max(if r.bridge { 0.75 } else { 0.0 });
         let glaze = ramp(0.62, 0.30, noise(p, 17.0, 3) + 0.35 * (1.0 - shaded));
@@ -229,7 +237,7 @@ impl SurfaceBuilder {
             run += len;
         }
         let (_, s, side) = best;
-        let drift = Drift::new(&self.roads, ix);
+        let drift = self.drift(ix);
         let road = OnRoad {
             class: e.class,
             track: self.track(e, &drift, s, side),

@@ -79,6 +79,11 @@ impl<'a> Drape<'a> {
 
     /// Height and kind of the sheet at `p`.
     pub fn ground(&self, p: Vec2) -> Option<(f32, Ground)> {
+        self.triangle(p).map(|(z, t)| (z, t.ground))
+    }
+
+    /// Height of the sheet at `p`, and the triangle there.
+    pub fn triangle(&self, p: Vec2) -> Option<(f32, &'a rtd_world::surface::Triangle)> {
         let c = cell(p.y) * CELLS + cell(p.x);
         self.items[self.start[c] as usize..self.start[c + 1] as usize]
             .iter()
@@ -89,7 +94,7 @@ impl<'a> Drape<'a> {
                 let det = e1.perp_dot(e2);
                 let (u, v) = (q.perp_dot(e2) / det, e1.perp_dot(q) / det);
                 (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001)
-                    .then_some((a.z + (b.z - a.z) * u + (c.z - a.z) * v, t.ground))
+                    .then_some((a.z + (b.z - a.z) * u + (c.z - a.z) * v, t))
             })
     }
 

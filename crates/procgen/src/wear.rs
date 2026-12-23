@@ -4,15 +4,15 @@
 use std::f64::consts::TAU;
 
 use glam::{DVec2, Vec2};
-use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, Surface};
+use rtd_core::world::{EdgeIx, LaneKind, Prop, PropKind, RoadClass, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::ribbon::{Drift, Ribbon, street};
 use rtd_world::surface::{Ground, SurfaceBuilder};
 
 use crate::drape::{Corner, Drape};
-use crate::glyphs;
 use crate::noise::{Dice, hash, value};
 use crate::paint::GroundMaterials;
+use crate::{glyphs, markings};
 
 const LIFT: f32 = 0.0015;
 
@@ -72,22 +72,29 @@ impl Brush<'_> {
 
 /// Adds wear on one sheet.  Decals blend in order, so call this before the
 /// markings.
+#[allow(clippy::too_many_arguments)]
 pub fn build(
     out: &mut MeshData,
     b: &SurfaceBuilder,
+    props: &[Prop],
     drape: &Drape,
     part: u32,
     edges: &[EdgeIx],
     origin: DVec2,
     m: &GroundMaterials,
 ) {
+    let stops: Vec<DVec2> = props
+        .iter()
+        .filter(|p| matches!(p.kind, PropKind::BusStopSign { .. }))
+        .map(|p| DVec2::new(p.pos[0] as f64, p.pos[1] as f64) - origin)
+        .collect();
     for &ix in edges {
         let e = &b.roads.edges[ix.ix()];
         let bare = matches!(e.surface, Surface::Gravel | Surface::Dirt);
         if b.part(ix) != part || !street(e.class) || bare {
             continue;
         }
-        let drift = Drift::new(&b.roads, ix);
+        let drift = b.drift(ix);
         let road = Road {
             e,
             r: Ribbon::new(&b.roads, ix, origin, &drift, |_| false),
@@ -101,8 +108,13 @@ pub fn build(
             _ => {}
         }
         oil(&mut brush, &road, m);
-        if !e.bridge && !e.tunnel && e.class != RoadClass::Motorway {
+        if e.surface == Surface::Asphalt && e.class <= RoadClass::Tertiary && !markings::rebuilt(e)
+        {
+            pads(&mut brush, &road, &stops, m);
+        }
+        if !e.bridge && !e.tunnel && road.drift.curbed {
             covers(&mut brush, &road, &mut dice, m);
+            grates(&mut brush, &road, &mut dice, m);
         }
     }
 }
@@ -167,6 +179,9 @@ fn along(
 }
 
 fn asphalt(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials) {
+    if markings::rebuilt(road.e) {
+        return;
+    }
     let len = road.r.len();
     let half = road.r.half[0];
     let (mid, _) = road.at(len / 2.0, 0.0);
@@ -310,6 +325,103 @@ fn oil(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
                     .drape
                     .polygon(brush.out, m.stain, &quad, LIFT * 0.7, on_road);
             }
+        }
+    }
+}
+
+/// Concrete slabs in the curb lane, where stopping buses would rut asphalt.
+fn pads(brush: &mut Brush, road: &Road, stops: &[DVec2], m: &GroundMaterials) {
+    const LENGTH: f64 = 24.0;
+    let len = road.r.len();
+    let r = &road.r;
+    for &p in stops {
+        let mut best = (f64::MAX, 0.0, 0.0);
+        for i in 1..r.p.len() {
+            let d = r.p[i] - r.p[i - 1];
+            let t = ((p - r.p[i - 1]).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+            let q = r.p[i - 1] + d * t;
+            let far = p.distance(q);
+            if far < best.0 {
+                let side = -d.perp_dot(p - r.p[i - 1]);
+                best = (far, r.s[i - 1] + d.length() * t, side.signum());
+            }
+        }
+        let (far, s, side) = best;
+        let half = road.drift.half(road.e, s);
+        if !(half..half + 3.5).contains(&far) {
+            continue;
+        }
+        let world = brush.world(p).round().as_i64vec2();
+        // About half of the busy streets' stops have one.
+        if hash(world.x, world.y, 51).is_multiple_of(2) {
+            continue;
+        }
+        let i = if side > 0.0 {
+            road.e.lanes.len() - 1
+        } else {
+            0
+        };
+        let forward = road.e.lanes[i].forward;
+        let (a, b) = if forward {
+            (s - LENGTH + 2.5, s + 2.5)
+        } else {
+            (s - 2.5, s + LENGTH - 2.5)
+        };
+        let (a, b) = (a.max(1.0), b.min(len - 1.0));
+        if b - a < 9.0 {
+            continue;
+        }
+        let wide = (road.e.lanes[i].width as f64).max(3.0);
+        let n = ((b - a) / 4.0).round().max(1.0) as usize;
+        let at = |k: usize, o: f64| {
+            let s = a + (b - a) * k as f64 / n as f64;
+            let half = road.drift.half(road.e, s);
+            road.at(s, side * (half - o)).0
+        };
+        let sealed = [1.0, 1.0, 1.0, 0.85];
+        for k in 0..n {
+            let shade = 0.84 + 0.12 * value(brush.world(at(k, 0.0)), 3.0, 52);
+            brush.polygon(
+                m.pad,
+                &[at(k, 0.0), at(k + 1, 0.0), at(k + 1, wide), at(k, wide)],
+                [shade, shade, shade, 1.0],
+                LIFT,
+            );
+        }
+        for k in 0..=n {
+            brush.stroke(m.sealant, &[at(k, 0.05), at(k, wide)], 0.03, sealed);
+        }
+        for k in 0..n {
+            brush.stroke(m.sealant, &[at(k, wide), at(k + 1, wide)], 0.03, sealed);
+        }
+    }
+}
+
+/// Storm drains in the gutters.
+fn grates(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials) {
+    let len = road.r.len();
+    for side in [-1.0, 1.0] {
+        let mut s = dice.range(6.0, 40.0) as f64;
+        while s < len - 5.0 {
+            let half = road.drift.half(road.e, s);
+            let (p, d) = road.at(s, side * (half - 0.24));
+            s += dice.range(55.0, 130.0) as f64;
+            if !near(p) {
+                continue;
+            }
+            let (e, n) = (d * 0.42, d.perp() * 0.2);
+            let q = [
+                (p - e - n, -0.42, -0.2),
+                (p + e - n, 0.42, -0.2),
+                (p + e + n, 0.42, 0.2),
+                (p - e + n, -0.42, 0.2),
+            ]
+            .map(|(p, u, v)| Corner::new(p.as_vec2(), Vec2::new(u, v), [0.55, 0.55, 0.55, 1.0]));
+            brush
+                .drape
+                .polygon(brush.out, m.cover, &q, LIFT + 0.002, |t| {
+                    on_road(t) || t.ground == Ground::Gutter
+                });
         }
     }
 }

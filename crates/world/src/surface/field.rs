@@ -3,6 +3,7 @@
 
 use glam::DVec2;
 
+use super::creek::Creek;
 use super::junction::{Ramp, lowered};
 use super::ribbon::{Cap, Ribbon, smooth};
 
@@ -16,10 +17,10 @@ pub const BALLAST: f64 = 0.20;
 pub const BALLAST_HALF: f64 = 1.9;
 const CROWN: f64 = 0.02;
 /// Beyond the pavement, ground stays level with the road, then meets the
-/// terrain.
-const LEVEL: f64 = 3.6;
-const BLEND: f64 = 6.5;
-const REACH: f64 = LEVEL + BLEND + 2.0;
+/// terrain.  Meters for roads without curbs, and with curbs.
+const LEVEL: (f64, f64) = (1.6, 3.6);
+const BLEND: (f64, f64) = (4.6, 6.5);
+const REACH: f64 = LEVEL.1 + BLEND.1 + 2.0;
 
 const CELL: f64 = 8.0;
 const LOW: f64 = -64.0;
@@ -28,6 +29,18 @@ const CELLS: usize = 80;
 pub struct Track {
     pub p: Vec<DVec2>,
     pub z: Vec<f64>,
+    pub in_street: bool,
+}
+
+/// Paved width beside the middle of a track in a street.
+pub const TRACKWAY: f64 = 1.9;
+
+/// The closest track.
+#[derive(Clone, Copy, Debug)]
+pub struct Rail {
+    pub distance: f64,
+    /// Top of the rails.
+    pub z: f64,
     pub in_street: bool,
 }
 
@@ -51,7 +64,7 @@ pub struct Sample {
     pub edge: Option<u32>,
     /// Between opposing one-way roads this many meters apart.
     pub median: Option<f64>,
-    pub rail: Option<(f64, f64)>,
+    pub rail: Option<Rail>,
 }
 
 #[derive(Clone, Copy)]
@@ -71,6 +84,7 @@ pub struct Field<'a> {
     pub tracks: &'a [Track],
     pub ramps: Vec<Ramp>,
     pub terrain: Option<&'a [f32]>,
+    creeks: &'a [Creek],
     cells: Vec<Vec<(u32, u32)>>,
     rail_cells: Vec<Vec<(u32, u32)>>,
     ramp_cells: Vec<Vec<u32>>,
@@ -102,12 +116,27 @@ fn fill<T: Copy>(cells: &mut [Vec<T>], a: DVec2, b: DVec2, r: f64, item: T) {
     }
 }
 
+/// Terrain before roads and streams.
+pub fn elevation(t: &[f32], p: DVec2) -> f64 {
+    use rtd_core::geo::TILE_SIZE;
+    use rtd_core::world::TERRAIN_CELLS;
+    let q = (p / (TILE_SIZE / TERRAIN_CELLS as f64))
+        .clamp(DVec2::ZERO, DVec2::splat(TERRAIN_CELLS as f64 - 1e-6));
+    let (i, j) = (q.x as usize, q.y as usize);
+    let f = q.fract();
+    let at = |i: usize, j: usize| t[j * (TERRAIN_CELLS + 1) + i] as f64;
+    let low = at(i, j) + (at(i + 1, j) - at(i, j)) * f.x;
+    let high = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * f.x;
+    low + (high - low) * f.y
+}
+
 impl<'a> Field<'a> {
     pub fn new(
         ribbons: &'a [Ribbon],
         tracks: &'a [Track],
         ramps: Vec<Ramp>,
         terrain: Option<&'a [f32]>,
+        creeks: &'a [Creek],
     ) -> Self {
         let mut cells = vec![Vec::new(); CELLS * CELLS];
         for (r, b) in ribbons.iter().enumerate() {
@@ -137,6 +166,7 @@ impl<'a> Field<'a> {
             tracks,
             ramps,
             terrain,
+            creeks,
             cells,
             rail_cells,
             ramp_cells,
@@ -144,19 +174,11 @@ impl<'a> Field<'a> {
     }
 
     pub fn terrain(&self, p: DVec2) -> f64 {
-        use rtd_core::geo::TILE_SIZE;
-        use rtd_core::world::TERRAIN_CELLS;
         let Some(t) = self.terrain else {
             return f64::NAN;
         };
-        let q = (p / (TILE_SIZE / TERRAIN_CELLS as f64))
-            .clamp(DVec2::ZERO, DVec2::splat(TERRAIN_CELLS as f64 - 1e-6));
-        let (i, j) = (q.x as usize, q.y as usize);
-        let f = q.fract();
-        let at = |i: usize, j: usize| t[j * (TERRAIN_CELLS + 1) + i] as f64;
-        let low = at(i, j) + (at(i + 1, j) - at(i, j)) * f.x;
-        let high = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * f.x;
-        low + (high - low) * f.y
+        let z = elevation(t, p);
+        self.creeks.iter().fold(z, |z, c| c.carve(p, z))
     }
 
     fn hits(&self, p: DVec2) -> ([Hit; 16], usize) {
@@ -245,11 +267,10 @@ impl<'a> Field<'a> {
         (out, n)
     }
 
-    /// Distance to the closest track and the rail height there, blending
-    /// parallel tracks.
-    fn rail(&self, p: DVec2) -> Option<(f64, f64)> {
+    /// Blends the heights of parallel tracks.
+    fn rail(&self, p: DVec2) -> Option<Rail> {
         let list = &self.rail_cells[index(p)];
-        let (mut near, mut sum, mut total) = (f64::MAX, 0.0, 0.0);
+        let (mut near, mut sum, mut total) = ((f64::MAX, false), 0.0, 0.0);
         let mut k = 0;
         while k < list.len() {
             let r = list[k].0;
@@ -270,10 +291,16 @@ impl<'a> Field<'a> {
                 let w = 1.0 / (0.05 + (best.0 - 0.8).max(0.0)).powi(3);
                 sum += best.1 * w;
                 total += w;
-                near = near.min(best.0);
+                if best.0 < near.0 {
+                    near = (best.0, b.in_street);
+                }
             }
         }
-        (total > 0.0).then(|| (near, sum / total))
+        (total > 0.0).then(|| Rail {
+            distance: near.0,
+            z: sum / total,
+            in_street: near.1,
+        })
     }
 
     pub fn sample(&self, p: DVec2) -> Sample {
@@ -323,7 +350,8 @@ impl<'a> Field<'a> {
             s.curb = curb / total;
             s.trench = trench / total > 0.5;
             let m = s.street.min(s.minor);
-            s.near = smooth(1.0 - (m - LEVEL) / BLEND);
+            let pick = |(open, curb): (f64, f64)| open + (curb - open) * s.curb;
+            s.near = smooth(1.0 - (m - pick(LEVEL)) / pick(BLEND));
         }
         if s.street > 0.0 && s.street < 12.0 {
             for i in 0..n {
@@ -354,12 +382,20 @@ impl<'a> Field<'a> {
         }
         // Pavement flattens through a track.  Decks for trains alone lie below
         // the ties.
-        if let Some((d, z)) = s.rail {
+        if let Some(r) = s.rail {
             if total > 0.0 {
-                let k = smooth(1.0 - (d - 1.7) / 3.5);
-                s.road += (z - s.road) * k;
+                let k = smooth(1.0 - (r.distance - 1.7) / 3.5);
+                s.road += (r.z - s.road) * k;
+            } else if r.in_street {
+                s.road = r.z;
+                s.curb = 1.0;
             } else {
-                s.road = z - BALLAST - 0.04;
+                s.road = r.z - BALLAST - 0.04;
+            }
+            if r.in_street {
+                let m = r.distance - TRACKWAY;
+                s.street = s.street.min(m);
+                s.near = s.near.max(smooth(1.0 - (m - LEVEL.1) / BLEND.1));
             }
         }
         s
@@ -396,11 +432,13 @@ impl<'a> Field<'a> {
                 terrain + (top - terrain) * s.near
             };
         }
-        if let Some((d, rail)) = s.rail
+        if let Some(r) = s.rail
+            && !r.in_street
             && s.street > 0.3
             && s.minor > 0.3
         {
-            let bed = rail - BALLAST - 0.38 * smooth((d - BALLAST_HALF) / 0.75);
+            let d = r.distance;
+            let bed = r.z - BALLAST - 0.38 * smooth((d - BALLAST_HALF) / 0.75);
             let w = smooth(1.0 - (d - BALLAST_HALF - 0.75) / 4.0);
             z = if z.is_nan() { bed } else { z + (bed - z) * w };
         }

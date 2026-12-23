@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::world::{RoadClass, RoadEdge, Surface as Paving};
 use rtd_render::Lod;
-use rtd_world::surface::ribbon::{Drift, Ribbon, drivable};
+use rtd_world::surface::ribbon::{Ribbon, drivable};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder};
 
 use crate::Placed;
@@ -45,9 +45,13 @@ pub fn build(
     for s in sheets.iter().filter(|s| s.part > 0) {
         let mut mouths = Vec::new();
         let mut lines: Vec<(Vec<DVec2>, Vec<f64>, f64, bool)> = Vec::new();
+        // Bored through rock, instead of built below a street.
+        let mut bored = !rails.iter().any(|e| b.rail_part(*e) == s.part);
         for &e in edges.iter().filter(|e| b.part(**e) == s.part) {
-            let r = Ribbon::new(&b.roads, e, origin, &Drift::default(), |_| false);
+            let drift = b.drift(e);
+            let r = Ribbon::new(&b.roads, e, origin, &drift, |_| false);
             let edge = &b.roads.edges[e.ix()];
+            bored &= !drift.curbed && edge.class < RoadClass::Residential && r.half[0] < 8.0;
             let n = r.p.len();
             for (node, i, j) in [(edge.from, 0, 1), (edge.to, n - 1, n - 2)] {
                 let ends = !b.roads.nodes[node.ix()].edges.iter().any(|o| {
@@ -98,6 +102,14 @@ pub fn build(
                 }
                 for c in &mouths {
                     abutment(&mut out, c, ground, m);
+                }
+            }
+            Level::Tunnel if bored => {
+                for l in &lines {
+                    bore(&mut out, l, m);
+                }
+                for c in &mouths {
+                    arch_portal(&mut out, c, ground, m);
                 }
             }
             Level::Tunnel => {
@@ -490,6 +502,95 @@ fn tunnel(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
             out.tri(m.wall, [p[0], p[2], p[1]]);
         }
     });
+}
+
+/// Points of an arched lining from one foot to the other: across, and up.
+fn arch(half: f32) -> impl DoubleEndedIterator<Item = (f32, f32)> + Clone {
+    const SPRING: f32 = 1.9;
+    const RISE: f32 = 4.4;
+    let half = half + 0.55;
+    std::iter::once((-half, -0.3))
+        .chain((0..=16).map(move |k| {
+            let a = std::f32::consts::PI * (1.0 - k as f32 / 16.0);
+            (half * a.cos(), SPRING + RISE * a.sin())
+        }))
+        .chain([(half, -0.3)])
+}
+
+/// Concrete lining along a road, seen from the inside.
+fn bore(out: &mut Builder, (p, z, half, _): &Line, m: &GroundMaterials) {
+    let n = rtd_world::surface::ribbon::normals(p);
+    let section: Vec<(f32, f32)> = arch(*half as f32).collect();
+    out.shaded(30, |out| {
+        for i in 1..p.len() {
+            if !inside((p[i - 1] + p[i]) / 2.0) {
+                continue;
+            }
+            let at = |k: usize, (x, y): (f32, f32)| {
+                (p[k].as_vec2() + n[k].as_vec2() * x).extend(z[k] as f32 + y)
+            };
+            for w in section.windows(2) {
+                // From the right foot over to the left one.
+                let q = [at(i - 1, w[0]), at(i, w[0]), at(i, w[1]), at(i - 1, w[1])];
+                out.quad(m.wall, [q[1], q[0], q[3], q[2]]);
+            }
+        }
+    });
+}
+
+/// Concrete face with an arched opening.
+fn arch_portal(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
+    if !inside(c.p.as_dvec2()) {
+        return;
+    }
+    let n = c.out.perp();
+    let half = c.half - 0.5;
+    let at = |x: f32, y: f32, back: f32| (c.p + n * x + c.out * back).extend(c.z + y);
+    let wide = half + 2.6;
+    let hill = ground
+        .ground(c.p - c.out * 2.0)
+        .map_or(8.5, |g| g.0 - c.z + 0.6);
+    let top = hill.clamp(7.6, 10.0);
+    // Straight up from each foot, then spread along the top.
+    let outer = |(x, y): (f32, f32)| {
+        if y < 2.0 {
+            Vec2::new(wide.copysign(x), y)
+        } else {
+            let t = (y - 1.9) / 4.4;
+            let up = 1.9 + (top - 1.9) * (t * 1.6).min(1.0);
+            let side = 1.0 - ((t - 0.62) / 0.38).clamp(0.0, 1.0);
+            Vec2::new(wide.copysign(x) * side.max(x.abs() / half * 0.9), up)
+        }
+    };
+    let section: Vec<(f32, f32)> = arch(half).collect();
+    for w in section.windows(2) {
+        let (o0, o1) = (outer(w[0]), outer(w[1]));
+        let ring = [
+            at(w[0].0, w[0].1, 0.35),
+            at(w[1].0, w[1].1, 0.35),
+            at(o1.x, o1.y, 0.35),
+            at(o0.x, o0.y, 0.35),
+        ];
+        out.quad(m.wall, [ring[1], ring[0], ring[3], ring[2]]);
+        out.quad(m.wall, ring);
+        // Depth of the ring.
+        let lip = [
+            at(w[0].0, w[0].1, 0.35),
+            at(w[0].0, w[0].1, -0.1),
+            at(w[1].0, w[1].1, -0.1),
+            at(w[1].0, w[1].1, 0.35),
+        ];
+        out.quad(m.wall, lip);
+        out.quad(m.wall, [lip[1], lip[0], lip[3], lip[2]]);
+        let cap = [
+            at(o0.x, o0.y, 0.35),
+            at(o1.x, o1.y, 0.35),
+            at(o1.x, o1.y, -2.5),
+            at(o0.x, o0.y, -2.5),
+        ];
+        out.quad(m.wall, cap);
+        out.quad(m.wall, [cap[1], cap[0], cap[3], cap[2]]);
+    }
 }
 
 /// Face of the hill around a tunnel's opening.

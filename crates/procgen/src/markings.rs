@@ -6,7 +6,7 @@ use glam::{DVec2, Vec2};
 use rtd_core::world::*;
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::junction::{Arm, CROSSWALK_WIDTH, STOP_WIDTH};
-use rtd_world::surface::ribbon::{Drift, Ribbon, continuation, length, street, xy};
+use rtd_world::surface::ribbon::{Drift, Ribbon, VERGE, continuation, length, street, xy};
 use rtd_world::surface::{Ground, SurfaceBuilder, Triangle};
 
 use crate::drape::{Corner, Drape};
@@ -33,6 +33,10 @@ struct End {
     solid: f64,
 }
 
+/// Length of a red panel, and between panels' centers.
+const PANEL: f64 = 3.0;
+const PANEL_PITCH: f64 = 5.2;
+
 /// Junction details around a tile, shared by both levels of detail.
 pub struct Plan {
     ends: HashMap<(EdgeIx, bool), End>,
@@ -53,10 +57,15 @@ impl Plan {
             .collect();
         js.sort();
         js.dedup();
-        let arms: Vec<&Arm> = js.into_iter().flat_map(|j| b.arms(j)).collect();
+        let signalized = |arms: &[Arm]| arms.iter().any(|a| a.control == Control::Signal);
+        let arms: Vec<(&Arm, bool)> = js
+            .into_iter()
+            .map(|j| b.arms(j))
+            .flat_map(|a| a.iter().map(|x| (x, signalized(a))))
+            .collect();
         let mut ends: HashMap<(EdgeIx, bool), End> = HashMap::new();
         let mut crosswalks = Vec::new();
-        for a in &arms {
+        for (a, signal) in arms {
             if !a.breaks {
                 continue;
             }
@@ -69,18 +78,17 @@ impl Plan {
                 .map(|s| s + STOP_WIDTH)
                 .or(a.crosswalk.map(|c| c + CROSSWALK_WIDTH / 2.0 + 0.6))
                 .unwrap_or(a.trim);
-            let signal = a.control == Control::Signal;
             let mut base = 0.0;
             for &(e, outward) in &a.chain {
                 let len = length(&g.edges[e.ix()]);
                 let end = ends.entry((e, outward)).or_default();
                 end.clear = end.clear.max(clear - base);
+                end.signal |= signal && base == 0.0;
                 if let Some(s) = a.stop
                     && s >= base
                     && s < base + len
                 {
                     end.stop = Some(s - base);
-                    end.signal = signal;
                 }
                 if a.stop.is_some() {
                     end.solid = end.solid.max(clear + 28.0 - base);
@@ -213,6 +221,8 @@ enum Style {
     /// Solid near junctions, else broken.
     Lane,
     Wide,
+    /// Two wide lines beside a bus lane in the middle of the street.
+    DoubleWide,
     DoubleSolid,
     /// Solid to the left, and broken to the right, along the points.
     SolidBroken,
@@ -225,15 +235,43 @@ fn travel(k: LaneKind) -> bool {
     matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express)
 }
 
+/// Whether a bus lane runs in the middle of the street, with other traffic to
+/// its right.
+pub fn middle_bus(e: &RoadEdge, i: usize) -> bool {
+    let l = &e.lanes[i];
+    let right = if l.forward {
+        e.lanes.get(i + 1)
+    } else {
+        i.checked_sub(1).map(|k| &e.lanes[k])
+    };
+    l.kind == LaneKind::Bus
+        && e.class != RoadClass::Busway
+        && right.is_some_and(|r| {
+            matches!(
+                r.kind,
+                LaneKind::Drive | LaneKind::CenterTurn | LaneKind::Median
+            )
+        })
+}
+
+/// Whether the street was repaved for center bus lanes in 2026.
+pub fn rebuilt(e: &RoadEdge) -> bool {
+    (0..e.lanes.len()).any(|i| middle_bus(e, i))
+}
+
 /// Line between two neighboring lanes, and whether the line is yellow.
-fn between(e: &RoadEdge, l: &Lane, r: &Lane) -> (Style, bool) {
+fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
     use LaneKind::*;
+    let (l, r) = (&e.lanes[i], &e.lanes[i + 1]);
     let quiet = e.class >= RoadClass::Residential;
     match (l.kind, r.kind) {
         (Shoulder, k) | (k, Shoulder) if k != Shoulder => {
             // The left edge of a one-way roadway is yellow.
             let left = l.kind == Shoulder;
             (Style::Solid, left == r.forward && l.forward == r.forward)
+        }
+        (Bus, Median) | (Median, Bus) if middle_bus(e, i) || middle_bus(e, i + 1) => {
+            (Style::Solid, false)
         }
         (Median, _) | (_, Median) => (Style::Solid, true),
         (CenterTurn, _) => (Style::BrokenSolid, true),
@@ -249,6 +287,9 @@ fn between(e: &RoadEdge, l: &Lane, r: &Lane) -> (Style, bool) {
         (Bike, _) | (_, Bike) => (Style::Solid, false),
         (Parking, _) | (_, Parking) => (if quiet { Style::None } else { Style::Stalls }, false),
         (Bus, Bus) => (Style::Broken, false),
+        (Bus, _) | (_, Bus) if middle_bus(e, i) || middle_bus(e, i + 1) => {
+            (Style::DoubleWide, false)
+        }
         (Bus, _) | (_, Bus) => (Style::Wide, false),
         (Express, Drive) | (Drive, Express) => (Style::DoubleSolid, false),
         _ => (Style::Lane, false),
@@ -275,7 +316,7 @@ pub fn paint(
             && matches!(e.surface, Surface::Asphalt | Surface::Concrete)
             && b.part(ix) == part;
         if marked {
-            let drift = Drift::new(g, ix);
+            let drift = b.drift(ix);
             let r = Ribbon::new(g, ix, plan.origin, &drift, |_| false);
             edge(painter, g, ix, &r, &drift, plan, full, m);
         }
@@ -301,6 +342,25 @@ fn crosswalk(painter: &mut Painter, p: DVec2, t: DVec2, half: f64, m: &GroundMat
             LIFT_LINE,
         );
     }
+}
+
+/// Centers of the red "BUS" and "ONLY" panels along a bus lane in the middle:
+/// after one signal, and before the next.
+fn panels(len: f64, ends: [End; 2], forward: bool) -> Vec<[f64; 2]> {
+    let [enter, leave] = if forward { ends } else { [ends[1], ends[0]] };
+    let first = enter.clear + 3.5;
+    let last = len - leave.stop.map_or(leave.clear, |s| s + STOP_WIDTH) - 1.0 - PANEL / 2.0;
+    let mut out = Vec::new();
+    if enter.signal && last - 2.0 * PANEL_PITCH > first {
+        out.push([first, first + PANEL_PITCH]);
+    }
+    if leave.signal && last - PANEL_PITCH > enter.clear {
+        out.push([last - PANEL_PITCH, last]);
+    }
+    if !forward {
+        out.iter_mut().flatten().for_each(|s| *s = len - *s);
+    }
+    out
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -337,10 +397,26 @@ fn edge(
     };
     let denver = xy(e.points[0]).length() < 13_000.0;
 
+    if rebuilt(e) {
+        let half = |s: f64| drift.half(e, s);
+        painter.band(m.fresh, r, span, |s| (-half(s), half(s)), LIFT_LANE / 2.0);
+    }
     // Colored lanes first, below the lines.
     for (i, l) in e.lanes.iter().enumerate() {
         let w = l.width as f64 / 2.0;
         match l.kind {
+            LaneKind::Bus if middle_bus(e, i) => {
+                // Panels only at junctions, under the words.
+                for s in panels(len, ends, l.forward).into_iter().flatten() {
+                    painter.band(
+                        m.red_lane,
+                        r,
+                        (s - PANEL / 2.0, s + PANEL / 2.0),
+                        |s| (center(i, s) - w + 0.12, center(i, s) + w - 0.12),
+                        LIFT_LANE,
+                    );
+                }
+            }
             LaneKind::Bus if e.class != RoadClass::Busway && denver => {
                 painter.band(
                     m.red_lane,
@@ -373,7 +449,7 @@ fn edge(
     }
 
     for i in 0..e.lanes.len().saturating_sub(1) {
-        let (style, yellow) = between(e, &e.lanes[i], &e.lanes[i + 1]);
+        let (style, yellow) = between(e, i);
         let paint = if yellow { m.yellow } else { m.white };
         let mid = |s: f64| {
             let (a, b) = line(i, s);
@@ -402,6 +478,11 @@ fn edge(
             Style::None => {}
             Style::Solid => draw(painter, span, 0.0, LINE),
             Style::Wide => draw(painter, span, 0.0, WIDE),
+            Style::DoubleWide => {
+                for side in [-1.0, 1.0] {
+                    draw(painter, span, side * (WIDE / 2.0 + 0.04), WIDE);
+                }
+            }
             Style::Broken => dashes(span).for_each(|d| draw(painter, d, 0.0, LINE)),
             Style::Lane => {
                 let forward = e.lanes[i].forward;
@@ -466,6 +547,27 @@ fn edge(
         }
     }
 
+    // Half of the double yellow line between bus lanes in the middle.
+    if r.one_way && rebuilt(e) {
+        let i = if e.lanes[0].forward {
+            0
+        } else {
+            e.lanes.len() - 1
+        };
+        let side = if i == 0 { -1.0 } else { 1.0 };
+        let w = e.lanes[i].width as f64 / 2.0 - LINE;
+        painter.band(
+            m.yellow,
+            r,
+            span,
+            |s| {
+                let c = center(i, s) + side * w;
+                (c - LINE / 2.0, c + LINE / 2.0)
+            },
+            LIFT_LINE,
+        );
+    }
+
     // Edge lines on roads without curbs.
     let last = e.lanes.len() - 1;
     if !r.curbed && e.class < RoadClass::Residential {
@@ -475,12 +577,13 @@ fn edge(
             }
             let yellow = r.one_way && (side < 0.0) == e.lanes[i].forward;
             let w = e.lanes[i].width as f64 / 2.0 - 0.25;
+            let w = |s: f64| w + 0.22 * drift.verge(s) / VERGE;
             painter.band(
                 if yellow { m.yellow } else { m.white },
                 r,
                 span,
                 |s| {
-                    let c = center(i, s) + side * w;
+                    let c = center(i, s) + side * w(s);
                     (c - LINE / 2.0, c + LINE / 2.0)
                 },
                 LIFT_LINE,
@@ -552,7 +655,15 @@ fn edge(
                     painter.stamp(m.white, &glyphs::word("ONLY", 1.9, 2.4), p, f);
                 }
             }
-            if l.kind == LaneKind::Bus && e.class != RoadClass::Busway {
+            if middle_bus(e, i) {
+                for words in panels(len, ends, forward) {
+                    for (s, word) in words.into_iter().zip(["BUS", "ONLY"]) {
+                        let (p, f) = place(i, if forward { len - s } else { s });
+                        let word = glyphs::word(word, 2.3, PANEL as f32 - 0.5);
+                        painter.stamp(m.white, &word, p - f * (PANEL / 2.0 - 0.25), f);
+                    }
+                }
+            } else if l.kind == LaneKind::Bus && e.class != RoadClass::Busway {
                 let count = ((len - first) / 75.0).floor() as i32;
                 for k in 0..=count {
                     // Traffic reads the nearer word first.

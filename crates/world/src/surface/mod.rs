@@ -5,6 +5,7 @@
 mod arrange;
 mod build;
 pub mod cover;
+mod creek;
 mod field;
 pub mod junction;
 mod plan;
@@ -18,6 +19,7 @@ use glam::{DVec2, Vec3};
 use rtd_core::geo::TileId;
 use rtd_core::world::{AreaKind, EdgeIx, Horizon, RailEdgeIx, RailGraph, RoadGraph, Surface, Tile};
 
+pub use creek::{Creek, creeks};
 pub use field::{BALLAST, CURB};
 
 pub use query::Hit;
@@ -110,6 +112,7 @@ pub struct SurfaceBuilder {
     rail_group: Vec<u32>,
     group_level: Vec<Level>,
     arms: Vec<OnceLock<Vec<junction::Arm>>>,
+    curbs: Vec<bool>,
 }
 
 impl SurfaceBuilder {
@@ -144,6 +147,7 @@ impl SurfaceBuilder {
             rail_group,
             group_level,
             horizon: None,
+            curbs: curbs(&roads),
             arms: roads.junctions.iter().map(|_| OnceLock::new()).collect(),
             roads,
             rails,
@@ -162,6 +166,11 @@ impl SurfaceBuilder {
     pub fn build(&self, tile: &Tile) -> TileSurface {
         let (sheets, coarse) = build::sheets(self, tile);
         TileSurface::new(tile.id, sheets, coarse)
+    }
+
+    /// How the edge's lanes and pavement change along the way.
+    pub fn drift(&self, edge: EdgeIx) -> ribbon::Drift {
+        ribbon::Drift::new(&self.roads, edge).with_curbs(&self.roads, edge, &self.curbs)
     }
 
     /// The [`Sheet::part`] that carries a road.
@@ -191,6 +200,27 @@ impl SurfaceBuilder {
             .map(EdgeIx)
             .collect()
     }
+}
+
+/// Which edges have curbs.
+fn curbs(g: &RoadGraph) -> Vec<bool> {
+    let cell = |p: [f32; 3]| (ribbon::xy(p) / INDEX_CELL).floor().as_ivec2();
+    let mut meets: HashMap<glam::IVec2, u32> = HashMap::new();
+    for n in &g.nodes {
+        let streets = |e: &&EdgeIx| ribbon::street(g.edges[e.ix()].class);
+        if n.edges.iter().filter(streets).count() > 2 {
+            *meets.entry(cell(n.pos)).or_default() += 1;
+        }
+    }
+    let built_up = |e: &rtd_core::world::RoadEdge| {
+        let c = cell(e.points[e.points.len() / 2]);
+        let around = (-2..=2).flat_map(|y| (-2..=2).map(move |x| glam::IVec2::new(x, y)));
+        around.filter_map(|d| meets.get(&(c + d))).sum::<u32>() >= 8
+    };
+    g.edges
+        .iter()
+        .map(|e| ribbon::curbed(e, built_up(e)))
+        .collect()
 }
 
 /// Numbers connected runs of bridge or tunnel edges, from

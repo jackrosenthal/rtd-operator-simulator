@@ -8,10 +8,11 @@ use rtd_core::world::*;
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::arrange::Arrangement;
-use super::field::{BALLAST_HALF, CURB_BACK, FACE, Field, Sample, Track};
+use super::creek::{Creek, creeks};
+use super::field::{BALLAST_HALF, CURB_BACK, FACE, Field, Sample, TRACKWAY, Track};
 use super::junction::{CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, shape, unsnap};
-use super::ribbon::{Cap, Drift, Ribbon, drivable, minor, street, xy};
+use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
 use super::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
 
 const GUTTER: f64 = 0.45;
@@ -19,6 +20,7 @@ const WALK: f64 = 1.7;
 /// Beyond the deck's pavement or walk, for the parapet to stand on.
 const PARAPET: f64 = 0.45;
 const SLAB_HALF: f64 = 1.45;
+const GRAVEL: f64 = 0.95;
 /// Longest side of a triangle along a road, so that grades stay smooth.
 const STEP: f64 = 8.0;
 const MARGIN: f64 = 70.0;
@@ -127,9 +129,12 @@ struct Layout {
     trail: Region,
     slab: Region,
     ballast: Region,
+    /// Gravel beside roads without curbs.
+    gravel: Region,
     deck: Option<Region>,
     areas: Vec<(Region, AreaKind, Option<f32>)>,
     ramps: Vec<Ramp>,
+    creeks: Vec<Creek>,
 }
 
 /// Smallest contour in square meters, and the greatest error in meters.
@@ -146,6 +151,7 @@ struct Labels {
     face: Lookup,
     back: Lookup,
     ballast: Lookup,
+    gravel: Lookup,
     slab: Lookup,
     drive: Lookup,
     walk: Lookup,
@@ -188,7 +194,7 @@ impl Inputs<'_> {
             .edges
             .iter()
             .map(|&(e, _)| {
-                let drift = Drift::new(g, e);
+                let drift = self.builder.drift(e);
                 Ribbon::new(g, e, self.origin, &drift, |p| {
                     holes.iter().any(|h| h.contains(p))
                 })
@@ -266,7 +272,30 @@ impl Inputs<'_> {
                 .tidy(0.2, 0.008)
                 .offset(-0.4);
         }
-        let islands = Region::union(&self.islands(&drawn));
+        let rail_strip = |half: f64, pick: &dyn Fn(&Track) -> bool| -> Vec<Contour> {
+            tracks
+                .iter()
+                .filter(|t| pick(t) && t.p.len() > 1)
+                .map(|t| {
+                    let n = super::ribbon::normals(&t.p);
+                    let l = (0..t.p.len()).map(|i| t.p[i] - n[i] * half);
+                    shape(l.chain((0..t.p.len()).rev().map(|i| t.p[i] + n[i] * half)))
+                })
+                .collect()
+        };
+        let mut trackway = rail_strip(TRACKWAY, &|t| t.in_street);
+        if base && !trackway.is_empty() {
+            // Pave the gap between the tracks and the lanes, too.
+            let near = Region::union(&rail_strip(TRACKWAY + 3.5, &|t| t.in_street));
+            let mut parts = trackway.clone();
+            parts.extend(pavement.contours.iter().cloned());
+            let closed = Region::union(&parts).offset(1.6).offset(-1.6);
+            let near = closed.minus(&closed.minus(&near));
+            trackway.extend(near.minus(&pavement).tidy(0.1, 0.0).contours);
+            parts.extend(near.contours);
+            pavement = Region::union(&parts);
+        }
+        let islands = Region::union(&self.islands(&drawn, &nodes));
         let pavement = pavement
             .tidy(1.0, FINE.1)
             .minus(&islands)
@@ -363,24 +392,34 @@ impl Inputs<'_> {
             }
         }
 
-        let rail_strip = |half: f64, pick: &dyn Fn(&Track) -> bool| -> Vec<Contour> {
-            tracks
-                .iter()
-                .filter(|t| pick(t) && t.p.len() > 1)
-                .map(|t| {
-                    let n = super::ribbon::normals(&t.p);
-                    let l = (0..t.p.len()).map(|i| t.p[i] - n[i] * half);
-                    shape(l.chain((0..t.p.len()).rev().map(|i| t.p[i] + n[i] * half)))
-                })
-                .collect()
-        };
-        let slab = Region::union(&rail_strip(SLAB_HALF, &|_| true)).tidy(FINE.0, FINE.1);
+        let mut parts = rail_strip(SLAB_HALF, &|_| true);
+        parts.extend(trackway);
+        let slab = Region::union(&parts).tidy(FINE.0, FINE.1);
         let mut ballast = Region::default();
         if base {
             ballast = Region::union(&rail_strip(BALLAST_HALF, &|t| !t.in_street))
                 .offset(1.0)
                 .offset(-1.0)
                 .tidy(1.0, FINE.1);
+        }
+
+        let mut gravel = Region::default();
+        if base {
+            let open = drawn.iter().filter(|r| {
+                let e = &self.builder.roads.edges[r.edge as usize];
+                !r.minor && !r.curbed && e.class != RoadClass::Busway
+            });
+            let parts: Vec<Contour> = open
+                .flat_map(|r| {
+                    r.stretches(CLIP)
+                        .into_iter()
+                        .map(|k| shape(r.outline(k, GRAVEL, [0.3; 2])))
+                })
+                .collect();
+            gravel = Region::union(&parts)
+                .offset(0.6)
+                .offset(-0.6)
+                .tidy(1.0, 0.05);
         }
 
         // Decks and tunnels end at their edges.
@@ -428,9 +467,11 @@ impl Inputs<'_> {
             trail,
             slab,
             ballast,
+            gravel,
             deck,
             areas,
             ramps,
+            creeks: if base { creeks(self.tile) } else { vec![] },
         }
     }
 
@@ -446,7 +487,7 @@ impl Inputs<'_> {
                 r.clone().tidy(ROUGH.0, ROUGH.1)
             }
         };
-        let [pavement, drive, walk, cycle, trail, slab, ballast] = [
+        let [pavement, drive, walk, cycle, trail, slab, ballast, gravel] = [
             &l.pavement,
             &l.drive,
             &l.walk,
@@ -454,6 +495,7 @@ impl Inputs<'_> {
             &l.trail,
             &l.slab,
             &l.ballast,
+            &l.gravel,
         ]
         .map(loose);
         let deck = l.deck.as_ref().map(loose);
@@ -502,6 +544,7 @@ impl Inputs<'_> {
             face: Lookup::new(&face),
             back: Lookup::new(&back),
             ballast: Lookup::new(&ballast),
+            gravel: Lookup::new(&gravel),
             slab: Lookup::new(&slab),
             drive: Lookup::new(&drive),
             walk: Lookup::new(&walk),
@@ -528,6 +571,7 @@ impl Inputs<'_> {
             &l.tracks,
             ramps,
             base.then_some(&self.tile.terrain[..]),
+            &l.creeks,
         );
 
         // Points that only shape the height.
@@ -552,9 +596,13 @@ impl Inputs<'_> {
         for t in &l.tracks {
             points.extend(resample(&t.p, step));
         }
+        if full {
+            let dry = |p: &DVec2| !labels.gravel.contains(*p) && !labels.back.contains(*p);
+            points.extend(l.creeks.iter().flat_map(|c| c.points()).filter(dry));
+        }
         let mut lines: Vec<&Region> = vec![
             &frame, &pavement, &pan, &face, &back, &walk, &cycle, &trail, &drive, &slab, &ballast,
-            &shoulder,
+            &gravel, &shoulder,
         ];
         lines.extend(deck.iter());
         lines.extend(l.areas.iter().map(|a| &a.0));
@@ -638,23 +686,72 @@ impl Inputs<'_> {
     }
 
     /// Raised medians that the lane list carries inside one roadway.
-    fn islands(&self, drawn: &[&Ribbon]) -> Vec<Contour> {
+    fn islands(&self, drawn: &[&Ribbon], nodes: &[NodeIx]) -> Vec<Contour> {
         let g = &*self.builder.roads;
+        // Meters to leave open at the ends of edges, and whether the end is
+        // the start of the edge.
+        let mut open: HashMap<(EdgeIx, bool), f64> = HashMap::new();
+        let mut js: Vec<JunctionIx> = nodes
+            .iter()
+            .filter_map(|n| g.nodes[n.ix()].junction)
+            .collect();
+        js.sort();
+        js.dedup();
+        for arm in js.iter().flat_map(|&j| self.builder.arms(j)) {
+            let walk = arm.crosswalk.map(|c| c + CROSSWALK_WIDTH / 2.0 + 0.5);
+            let mut clear = walk.unwrap_or(arm.trim);
+            for &(e, outward) in &arm.chain {
+                if clear <= 0.0 {
+                    break;
+                }
+                let d = open.entry((e, outward)).or_default();
+                *d = d.max(clear);
+                clear -= super::ribbon::length(&g.edges[e.ix()]);
+            }
+        }
         let mut out = Vec::new();
         for r in drawn {
-            let e = &g.edges[r.edge as usize];
+            let ix = EdgeIx(r.edge);
+            let e = &g.edges[ix.ix()];
+            let drift = self.builder.drift(ix);
+            let runs_on = |node| {
+                let next = continuation(g, ix, node);
+                next.is_some_and(|n| has_median(&g.edges[n.ix()]))
+            };
+            let junction = |n: NodeIx| g.nodes[n.ix()].junction;
+            if junction(e.from).is_some() && junction(e.from) == junction(e.to) {
+                continue;
+            }
+            let clear = |node, start| {
+                let least = if runs_on(node) { -1.0 } else { ISLAND_CLEAR };
+                open.get(&(ix, start)).map_or(least, |d| d.max(least))
+            };
+            let (from, to) = (clear(e.from, true), clear(e.to, false));
             for (i, l) in e.lanes.iter().enumerate() {
-                if l.kind != LaneKind::Median || r.len() < 12.0 {
+                if l.kind != LaneKind::Median {
                     continue;
                 }
-                let (o, h) = (e.lane_offset(i) as f64, l.width as f64 / 2.0 - 0.3);
-                let keep: Vec<usize> = (0..r.p.len())
-                    .filter(|&k| r.s[k] > 5.0 && r.s[k] < r.len() - 5.0)
+                // The lanes on both sides leave the room.
+                let side = |j: Option<usize>, sign: f64, s: f64| {
+                    let (j, sign) = match j.filter(|&j| j < e.lanes.len()) {
+                        Some(j) => (j, sign),
+                        None => (i, -sign),
+                    };
+                    e.lane_offset(j) as f64
+                        + drift.lane(j, s)
+                        + sign * e.lanes[j].width as f64 / 2.0
+                };
+                let sides: Vec<(DVec2, DVec2)> = (0..r.p.len())
+                    .filter(|&k| r.s[k] > from && r.s[k] < r.len() - to)
+                    .filter_map(|k| {
+                        let a = side(i.checked_sub(1), 1.0, r.s[k]) + 0.3;
+                        let b = side(Some(i + 1), -1.0, r.s[k]) - 0.3;
+                        (b - a > 0.6).then(|| (r.p[k] - r.n[k] * a, r.p[k] - r.n[k] * b))
+                    })
                     .collect();
-                if h > 0.3 && keep.len() > 1 {
-                    let at = |k: usize, o: f64| r.p[k] - r.n[k] * o;
-                    let a = keep.iter().map(|&k| at(k, o - h));
-                    out.push(shape(a.chain(keep.iter().rev().map(|&k| at(k, o + h)))));
+                if sides.len() > 1 {
+                    let left = sides.iter().map(|p| p.0);
+                    out.push(shape(left.chain(sides.iter().rev().map(|p| p.1))));
                 }
             }
         }
@@ -833,6 +930,7 @@ impl Inputs<'_> {
             ) {
                 let near = v.map(|i| (at[i as usize], &samples[i as usize]));
                 match ring(field, labels, c, near) {
+                    Some(Ground::Shoulder) if self.mall(near[0].1) => ground = Ground::Paving,
                     Some(k) => ground = k,
                     None => continue,
                 }
@@ -879,6 +977,15 @@ impl Inputs<'_> {
         }
     }
 
+    /// Whether buses and people share granite pavers here, as on 16th Street.
+    fn mall(&self, s: &Sample) -> bool {
+        s.street < 9.0
+            && s.edge.is_some_and(|e| {
+                let e = &self.builder.roads.edges[e as usize];
+                e.class == RoadClass::Busway && e.surface == Surface::Pavers
+            })
+    }
+
     /// Kind of the patch around `p`, and whether the patch is pavement at the
     /// road's height.  `None` leaves an opening.
     fn label(&self, field: &Field, l: &Labels, p: DVec2) -> Option<(Ground, bool)> {
@@ -888,11 +995,7 @@ impl Inputs<'_> {
         let s = field.sample(p);
         let base = self.level == Level::Base;
         let full = l.full;
-        let mall = s.street < 9.0
-            && s.edge.is_some_and(|e| {
-                let e = &self.builder.roads.edges[e as usize];
-                e.class == RoadClass::Busway && e.surface == Surface::Pavers
-            });
+        let mall = self.mall(&s);
         let land = |s: &Sample| {
             let mut kind = None;
             for (lo, hi, r, k, _) in &l.areas {
@@ -902,6 +1005,8 @@ impl Inputs<'_> {
             }
             match s.median {
                 _ if mall => Ground::Paving,
+                // Platforms and islands between the lanes of one roadway.
+                _ if s.street < -0.25 => Ground::Median { planted: false },
                 Some(gap) if s.curb > 0.5 => Ground::Median { planted: gap > 2.6 },
                 _ => Ground::Land(kind),
             }
@@ -950,8 +1055,9 @@ impl Inputs<'_> {
         if l.ballast.contains(p) {
             return Some((Ground::Ballast, false));
         }
-        if let Some((d, _)) = s.rail
-            && d < BALLAST_HALF + 0.8
+        if let Some(r) = s.rail
+            && !r.in_street
+            && r.distance < BALLAST_HALF + 0.8
             && s.street > 0.5
         {
             return Some((Ground::Ballast, false));
@@ -972,6 +1078,9 @@ impl Inputs<'_> {
         if l.trail.contains(p) {
             return Some((Ground::Trail, false));
         }
+        if s.curb < 0.5 && l.gravel.contains(p) {
+            return Some((Ground::Shoulder, false));
+        }
         Some((land(&s), false))
     }
 }
@@ -984,7 +1093,7 @@ fn ring(field: &Field, l: &Labels, center: DVec2, near: [(DVec2, &Sample); 3]) -
         return Some(if curb > 0.5 {
             Ground::Gutter
         } else {
-            Ground::Road(Surface::Asphalt)
+            Ground::Road(l.surface(center))
         });
     }
     if !l.face.contains(center) {
@@ -1016,6 +1125,13 @@ fn ring(field: &Field, l: &Labels, center: DVec2, near: [(DVec2, &Sample); 3]) -
 
 /// Detectable warning plate, in meters up the ramp.
 const TACTILE: (f64, f64) = (0.2, 0.81);
+
+/// Meters between the end of a raised median and the end of the road.
+const ISLAND_CLEAR: f64 = 2.0;
+
+fn has_median(e: &RoadEdge) -> bool {
+    e.lanes.iter().any(|l| l.kind == LaneKind::Median)
+}
 
 impl Labels {
     fn surface(&self, p: DVec2) -> Surface {

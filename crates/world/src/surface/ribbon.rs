@@ -53,17 +53,24 @@ pub fn street(c: RoadClass) -> bool {
     drivable(c) && !minor(c)
 }
 
-pub fn curbed(e: &RoadEdge) -> bool {
+/// Asphalt outside the edge line where a road has neither curb nor shoulder.
+pub const VERGE: f64 = 0.45;
+
+/// `built_up` is true where streets meet often.
+pub(super) fn curbed(e: &RoadEdge, built_up: bool) -> bool {
     match e.class {
         RoadClass::Motorway => false,
-        RoadClass::Busway => true,
+        // 16th Street's buses share a flush pavement with people on foot.
+        RoadClass::Busway => e.surface != Surface::Pavers,
         c if minor(c) => false,
         _ if matches!(e.surface, Surface::Gravel | Surface::Dirt) => false,
         // Highways without a walk have shoulders instead of curbs.
         _ => {
             e.sidewalk_left
                 || e.sidewalk_right
-                || (e.speed_limit < 22.5 && !e.lanes.iter().any(|l| l.kind == LaneKind::Shoulder))
+                || built_up
+                    && e.speed_limit < 22.5
+                    && !e.lanes.iter().any(|l| l.kind == LaneKind::Shoulder)
         }
     }
 }
@@ -108,22 +115,87 @@ fn taper(extra: f64, len: f64) -> f64 {
     (extra * 14.0).clamp(8.0, 45.0).min(len * 0.8)
 }
 
+#[derive(Clone, Debug)]
+struct Taper {
+    len: f64,
+    /// Half width of the lanes at the end of the edge.
+    half: f64,
+    /// Of each lane, at the end of the edge.
+    shift: Vec<f64>,
+    straight: bool,
+}
+
+/// Meters over which the lanes beside a platform swing out, as `rtd-data` lays
+/// out the edge.
+const PLATFORM_TAPER: f64 = 10.0;
+
+/// Width of a platform between the bus lane at the left edge and the lanes for
+/// cars.
+pub fn platform(e: &RoadEdge) -> Option<f64> {
+    match &e.lanes[..] {
+        [bus, p, ..] if bus.kind == LaneKind::Bus && p.kind == LaneKind::Median => {
+            Some(p.width as f64)
+        }
+        _ => None,
+    }
+}
+
 /// Lateral drift of an edge's lanes toward each end, to meet the lanes of a
-/// wider continuation.
+/// wider continuation, or to close around the ends of a platform.
 #[derive(Clone, Debug, Default)]
 pub struct Drift {
-    /// Per end: the taper's length, the half width to reach, and each lane's
-    /// shift at the end.
-    ends: [Option<(f64, f64, Vec<f64>)>; 2],
+    ends: [Option<Taper>; 2],
     len: f64,
+    pub curbed: bool,
+    /// Asphalt beyond the lanes, in the middle and at both ends.
+    verge: Option<[f64; 3]>,
+}
+
+/// Roads that end at the outer lanes, but for a strip of asphalt.
+fn verged(e: &RoadEdge, curbed: bool) -> bool {
+    !curbed
+        && street(e.class)
+        && !matches!(e.class, RoadClass::Motorway | RoadClass::Busway)
+        && !matches!(e.surface, Surface::Gravel | Surface::Dirt)
+        && !e.lanes.iter().any(|l| l.kind == LaneKind::Shoulder)
 }
 
 impl Drift {
+    /// Adds the curbs, or the asphalt beside the lanes.
+    pub(super) fn with_curbs(mut self, g: &RoadGraph, ix: EdgeIx, curbs: &[bool]) -> Self {
+        let e = &g.edges[ix.ix()];
+        self.curbed = curbs[ix.ix()];
+        self.verge = verged(e, self.curbed).then(|| {
+            let end = |node| {
+                let lost = continuation(g, ix, node)
+                    .is_some_and(|n| !verged(&g.edges[n.ix()], curbs[n.ix()]));
+                if lost { 0.0 } else { VERGE }
+            };
+            [VERGE, end(e.from), end(e.to)]
+        });
+        self
+    }
+
+    /// Lanes alone; see [`SurfaceBuilder::drift`] for the pavement.
+    ///
+    /// [`SurfaceBuilder::drift`]: super::SurfaceBuilder::drift
     pub fn new(g: &RoadGraph, ix: EdgeIx) -> Self {
         let e = &g.edges[ix.ix()];
         let len = length(e);
+
         let end = |node: NodeIx, at_start: bool| {
-            let next = &g.edges[continuation(g, ix, node)?.ix()];
+            let next = continuation(g, ix, node).map(|n| &g.edges[n.ix()]);
+            let beyond = next.and_then(platform);
+            if let Some(w) = platform(e) {
+                let side = |i: usize| [w / 2.0, 0.0].get(i).copied().unwrap_or(-w / 2.0);
+                return beyond.is_none().then(|| Taper {
+                    len: PLATFORM_TAPER.min(len),
+                    half: (e.width() as f64 - w) / 2.0,
+                    shift: (0..e.lanes.len()).map(side).collect(),
+                    straight: true,
+                });
+            }
+            let next = next.filter(|_| beyond.is_none())?;
             let (wa, wb) = (e.width() as f64, next.width() as f64);
             if wb <= wa + 0.02 {
                 return None;
@@ -134,49 +206,63 @@ impl Drift {
             } else {
                 next.from != node
             };
-            let shift = matched(e, next, flip);
-            Some((taper((wb - wa) / 2.0, len), wb / 2.0, shift))
+            Some(Taper {
+                len: taper((wb - wa) / 2.0, len),
+                half: wb / 2.0,
+                shift: matched(e, next, flip),
+                straight: false,
+            })
         };
         if !street(e.class) || e.from == e.to {
             return Self {
                 ends: [None, None],
                 len,
+                ..Self::default()
             };
         }
         Self {
             ends: [end(e.from, true), end(e.to, false)],
             len,
+            ..Self::default()
         }
     }
 
-    /// Greatest half width, when the lanes taper at all.
+    /// Greatest half width at the ends, when the lanes taper at all.
     pub fn widest(&self) -> Option<f64> {
-        self.ends.iter().flatten().map(|e| e.1).reduce(f64::max)
+        self.ends.iter().flatten().map(|e| e.half).reduce(f64::max)
     }
 
     pub fn half(&self, e: &RoadEdge, s: f64) -> f64 {
         let own = e.width() as f64 / 2.0;
-        let mut out = own;
-        for (t, (_, half, _)) in self.parts(s) {
-            out = out.max(own + (half - own) * t);
-        }
-        out
+        let most = self
+            .parts(s)
+            .map(|(t, e)| (e.half - own) * t)
+            .max_by(|a, b| a.abs().total_cmp(&b.abs()));
+        own + most.unwrap_or(0.0) + self.verge(s)
+    }
+
+    /// Asphalt between the outer lane and the pavement's edge.
+    pub fn verge(&self, s: f64) -> f64 {
+        let Some([middle, from, to]) = self.verge else {
+            return 0.0;
+        };
+        let toward = |end: f64, d: f64| middle + (end - middle) * smooth(1.0 - d / 20.0);
+        toward(from, s).min(toward(to, self.len - s))
     }
 
     /// Meters to add to `RoadEdge::lane_offset(lane)` at `s` along the edge.
     pub fn lane(&self, lane: usize, s: f64) -> f64 {
-        self.parts(s)
-            .map(|(t, (_, _, shift))| shift[lane] * t)
-            .sum()
+        self.parts(s).map(|(t, e)| e.shift[lane] * t).sum()
     }
 
-    fn parts(&self, s: f64) -> impl Iterator<Item = (f64, &(f64, f64, Vec<f64>))> {
+    fn parts(&self, s: f64) -> impl Iterator<Item = (f64, &Taper)> {
         [s, self.len - s]
             .into_iter()
             .zip(&self.ends)
             .filter_map(|(d, e)| {
                 let e = e.as_ref()?;
-                (d < e.0).then(|| (smooth(1.0 - d / e.0), e))
+                let t = 1.0 - d / e.len;
+                (t > 0.0).then(|| (if e.straight { t } else { smooth(t) }, e))
             })
     }
 }
@@ -321,7 +407,7 @@ impl Ribbon {
         Self {
             edge: ix.0,
             half: ss.iter().map(|&s| drift.half(e, s)).collect(),
-            bank: banking(g, ix, &ss),
+            bank: banking(g, ix, &ss, drift.curbed),
             trench: pp.iter().map(|&q| trench(q)).collect(),
             p: pp,
             z: zz,
@@ -329,7 +415,7 @@ impl Ribbon {
             n: nn,
             caps: [cap(e.from), cap(e.to)],
             rank: rank(e),
-            curbed: curbed(e),
+            curbed: drift.curbed,
             minor: minor(e.class),
             one_way: e.lanes.iter().all(|l| l.forward) || e.lanes.iter().all(|l| !l.forward),
             planar: e.class == RoadClass::Motorway,
@@ -404,10 +490,10 @@ const BANK: (f64, f64) = (0.08, 0.06);
 
 /// Cross slope at each distance in `at` along an edge.  City streets with curbs
 /// keep the crown in curves.
-fn banking(g: &RoadGraph, ix: EdgeIx, at: &[f64]) -> Vec<f64> {
+fn banking(g: &RoadGraph, ix: EdgeIx, at: &[f64], curbed: bool) -> Vec<f64> {
     const STEP: f64 = 6.0;
     let e = &g.edges[ix.ix()];
-    let open = matches!(e.class, RoadClass::Motorway | RoadClass::Trunk) || e.link || !curbed(e);
+    let open = matches!(e.class, RoadClass::Motorway | RoadClass::Trunk) || e.link || !curbed;
     if !open || !street(e.class) || e.class == RoadClass::Busway {
         return vec![0.0; at.len()];
     }

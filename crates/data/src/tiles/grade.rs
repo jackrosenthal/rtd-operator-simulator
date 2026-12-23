@@ -16,8 +16,8 @@ use crate::roads::{Mask, Roads, RoadsExt};
 const ROAD_DROP: f64 = 0.15;
 const RAIL_DROP: f64 = 0.55;
 /// Terrain within this distance of the pavement edge stays level with the
-/// road: a little more than a terrain cell's diagonal.
-const LEVEL: f64 = 12.0;
+/// road.  `rtd_world::surface` meets the pavement inside this strip.
+const LEVEL: f64 = 3.0;
 
 struct Corridor {
     z: Vec<f64>,
@@ -133,7 +133,12 @@ impl<'a> Grader<'a> {
             let c = &self.corridors[id as usize];
             let e = e.max(0.0);
             let z = z - c.drop;
-            let fade = (3.0 * (z - base).abs()).clamp(8.0, 30.0);
+            // Fill spreads out, and cuts through hills stand steep.
+            let fade = if z > base {
+                (2.0 * (z - base)).clamp(8.0, 30.0)
+            } else {
+                (0.6 * (base - z)).clamp(6.0, 14.0)
+            };
             let t = (1.0 - (e - LEVEL) / fade).clamp(0.0, 1.0);
             let w = t * t * (3.0 - 2.0 * t);
             if w <= 0.0 {
@@ -284,7 +289,16 @@ fn trenches(dem: &Raster, roads: &Roads) -> Vec<bool> {
             if e.attr.tunnel || e.attr.bridge || !e.attr.class.drivable() {
                 continue;
             }
-            let below = e.pts.iter().zip(&e.z).any(|(p, z)| dem.at(*p) - z > 0.8);
+            // A road along a mountainside has high ground on one side alone.
+            let half = e.attr.width() as f64 / 2.0;
+            let below = |i: usize| {
+                let (j, k) = (i.saturating_sub(1), (i + 1).min(e.pts.len() - 1));
+                let side = geom::left((e.pts[k] - e.pts[j]).normalize_or(DVec2::X)) * (half + 9.0);
+                [DVec2::ZERO, side, -side, side * 2.0, -side * 2.0]
+                    .iter()
+                    .all(|o| dem.at(e.pts[i] + *o) - e.z[i] > 0.8)
+            };
+            let below = (0..e.pts.len()).filter(|&i| below(i)).count() * 3 > e.pts.len();
             if !below {
                 continue;
             }

@@ -7,7 +7,7 @@ use glam::DVec2;
 use rtd_core::world::*;
 
 use super::SurfaceBuilder;
-use super::ribbon::{self, Drift, continuation, minor, smooth, street, xy};
+use super::ribbon::{self, continuation, minor, smooth, street, xy};
 
 /// One street leading away from a junction.  Distances run outward along
 /// `path`, in world meters from the node.
@@ -104,7 +104,7 @@ impl SurfaceBuilder {
         loop {
             let r = &g.edges[e.ix()];
             let outward = r.from == at;
-            let drift = Drift::new(g, e);
+            let drift = self.drift(e);
             let len = ribbon::length(r);
             let base = path.len();
             let mut pts: Vec<(f64, DVec2)> = Vec::with_capacity(r.points.len());

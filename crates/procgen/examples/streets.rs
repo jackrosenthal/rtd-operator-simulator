@@ -12,10 +12,12 @@ use glam::{DVec2, DVec3};
 use rayon::prelude::*;
 use rtd_core::geo::{TILE_SIZE, TileId, project};
 use rtd_core::pack;
-use rtd_core::world::{EdgeIx, LaneKind, RoadGraph, Tile};
-use rtd_procgen::{Placed, TileInput, ground, paint::GroundMaterials};
+use rtd_core::world::{EdgeIx, Horizon, LaneKind, RoadGraph, Tile};
+use rtd_procgen::horizon::SnowLine;
+use rtd_procgen::{Placed, TileInput, ground, horizon, paint::GroundMaterials, snow};
 use rtd_render::*;
 use rtd_world::surface::SurfaceBuilder;
+use rtd_world::surface::cover::Conditions;
 use rtd_world::surface::ribbon::{street, xy};
 
 #[derive(Parser)]
@@ -24,7 +26,7 @@ struct Args {
     /// clockwise from north, and the camera moves to the closest lane.
     #[arg(long, required = true, allow_hyphen_values = true)]
     place: Vec<String>,
-    /// `driver`, `above`, `plan`, or `low`.
+    /// `driver`, `above`, `plan`, `low`, or `west`.
     #[arg(long, default_value = "driver")]
     view: Vec<String>,
     /// Meters to load around the camera.
@@ -42,8 +44,9 @@ struct Args {
     night: bool,
     #[arg(long)]
     wet: bool,
+    /// `storm` for falling snow, `plowed` for the cold morning after, or `melt`.
     #[arg(long)]
-    snow: bool,
+    snow: Option<String>,
     #[arg(long, default_value = ".")]
     out: PathBuf,
     #[arg(long, default_value_t = 960)]
@@ -75,17 +78,52 @@ const PLACES: &[(&str, &str, &str, f64)] = &[
     ("stout-18th", "Stout Street", "18th Street", 45.0),
 ];
 
+/// Name, latitude, longitude, and heading.
+const SPOTS: &[(&str, f64, f64, f64)] = &[
+    ("lynx-madison", 39.74009, -104.94620, 270.0),
+    ("lynx-downing", 39.74000, -104.97340, 90.0),
+    ("canyon-tunnel", 40.0071, -105.3331, 215.0),
+    ("canyon-wall", 40.0053, -105.3372, 297.0),
+    ("canyon-elephant", 40.0057, -105.3507, 267.0),
+    ("canyon-narrows", 40.0054, -105.3448, 300.0),
+    ("canyon-falls", 40.0040, -105.4080, 230.0),
+    ("canyon-dam", 39.9723, -105.4770, 250.0),
+];
+
 fn main() -> Result<()> {
     let args = Args::parse();
     let dir = pack::data_dir();
     let roads = Arc::new(pack::load(&dir.join("pack/roads.bin"))?);
     let rails = Arc::new(pack::load(&dir.join("pack/rails.bin"))?);
-    let horizon = Arc::new(pack::load(&dir.join("pack/horizon.bin"))?);
-    let builder = SurfaceBuilder::new(roads, rails).with_horizon(horizon);
+    let horizon: Arc<Horizon> = Arc::new(pack::load(&dir.join("pack/horizon.bin"))?);
+    let builder = SurfaceBuilder::new(roads, rails).with_horizon(horizon.clone());
     let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
     let up = renderer.uploader().clone();
     let materials = GroundMaterials::new(&up);
 
+    let winter: Option<Conditions> = args.snow.as_deref().map(|kind| match kind {
+        "storm" => Conditions {
+            snow: 0.07,
+            plowed: 0.15,
+            sanded: 0.1,
+            temperature: -5.0,
+            wet: 0.0,
+        },
+        "melt" => Conditions {
+            snow: 0.06,
+            plowed: 0.95,
+            sanded: 0.5,
+            temperature: 3.0,
+            wet: 0.35,
+        },
+        _ => Conditions {
+            snow: 0.12,
+            plowed: 0.85,
+            sanded: 0.6,
+            temperature: -4.0,
+            wet: 0.05,
+        },
+    });
     for place in &args.place {
         let (name, near, heading) = find(place, &builder.roads)?;
         let turn = (90.0 - heading).to_radians();
@@ -120,7 +158,10 @@ fn main() -> Result<()> {
                         rails: &builder.rails,
                         surface: &surface,
                     };
-                    let placed = ground::build(&input, &builder, &materials);
+                    let mut placed = ground::build(&input, &builder, &materials);
+                    if let Some(c) = &winter {
+                        placed.extend(snow::build(&input, &builder, c, &materials));
+                    }
                     Some((tile, surface, placed))
                 })
                 .collect()
@@ -141,13 +182,37 @@ fn main() -> Result<()> {
         let ground = surface(at, built.first().map_or(1600.0, |b| b.0.terrain[0] as f64))
             .with_context(|| format!("{name} has no ground; is the tile in the pack?"))?;
 
+        if let Some(c) = &winter {
+            for k in 0..6 {
+                let p = at + ahead * (k as f64 * 25.0) - ahead.perp() * 0.9;
+                let Some(hit) = surface(p, ground.z) else {
+                    continue;
+                };
+                let cover = builder.cover(p, &hit, c);
+                let shade = builder.shade(p, hit.z);
+                println!(
+                    "  +{} m: shade {shade:.2} friction {:.2} {cover:.2?}",
+                    k * 25,
+                    cover.friction(0.75)
+                );
+            }
+        }
+
         let mut scene = Scene::new();
         scene.environment.unix_time = utc(2026, 9, 21, if args.night { 28.0 } else { 16.5 });
         if args.wet {
             scene.environment.weather = Weather::raining(0.5);
         }
-        if args.snow {
-            scene.environment.weather = Weather::snowing(0.2);
+        if let Some(c) = &winter {
+            scene.environment.unix_time = utc(2026, 12, 29, if args.night { 25.5 } else { 17.5 });
+            scene.environment.weather = match args.snow.as_deref() {
+                Some("storm") => Weather::snowing(0.35),
+                _ => Weather {
+                    snow_cover: (c.snow * 8.0).min(1.0),
+                    wetness: c.wet,
+                    ..Weather::clear()
+                },
+            };
         }
         let mut meshes = Vec::new();
         for p in built.iter().flat_map(|b| &b.2) {
@@ -158,6 +223,18 @@ fn main() -> Result<()> {
                 ..Instance::new(mesh, Transform::at(p.origin))
             });
         }
+        let line = SnowLine {
+            fresh: winter.map_or(0.0, |c| (c.snow * 9.0).min(0.9)),
+            ..SnowLine::typical(if winter.is_some() { 363 } else { 264 })
+        };
+        let loaded = (args.radius * 0.7 / TILE_SIZE) as u32;
+        let far = horizon::build(&horizon, c, loaded, &line, &materials);
+        let mesh = up.upload_lods(&far.lods);
+        meshes.push(mesh);
+        scene.add(Instance {
+            cast_shadows: false,
+            ..Instance::new(mesh, Transform::at(far.origin))
+        });
         renderer.flush_uploads();
         let eye = at.extend(ground.z);
         let dir3 = ahead.extend(0.0);
@@ -172,6 +249,10 @@ fn main() -> Result<()> {
                     Camera::look_at(e, e + dir3 * 7.0 - DVec3::Z * 1.6)
                 }
                 "above" => Camera::look_at(eye - dir3 * 35.0 + DVec3::Z * 38.0, eye + dir3 * 22.0),
+                "west" => {
+                    let e = eye + DVec3::Z * 60.0;
+                    Camera::look_at(e, e - DVec3::X * 100.0 + DVec3::Z * 1.0)
+                }
                 "plan" => {
                     let h = args.span / 2.0 / 27.5f64.to_radians().tan();
                     Camera::look_at(eye + DVec3::Z * h - dir3 * 0.05, eye)
@@ -218,6 +299,9 @@ fn find(place: &str, g: &RoadGraph) -> Result<(String, DVec2, f64)> {
             .junction
             .map_or(node.pos, |j| g.junctions[j.ix()].center);
         return Ok((p.0.to_owned(), xy(at), p.3));
+    }
+    if let Some(p) = SPOTS.iter().find(|p| p.0 == place) {
+        return Ok((p.0.to_owned(), project(p.1, p.2), p.3));
     }
     let v: Vec<f64> = place
         .split(',')

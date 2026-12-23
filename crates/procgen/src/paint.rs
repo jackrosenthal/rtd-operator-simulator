@@ -2,6 +2,8 @@
 
 use rtd_render::{Mapping, Material, MaterialId, Shading, Surface, Uploader, srgb};
 
+use crate::paving;
+
 /// Registered once, and shared by every tile.
 #[derive(Clone, Debug)]
 pub struct GroundMaterials {
@@ -9,9 +11,12 @@ pub struct GroundMaterials {
     pub asphalt: MaterialId,
     pub concrete_road: MaterialId,
     pub pavers: MaterialId,
+    /// Granite of 16th Street; see [`crate::paving::uv`].
+    pub mall: MaterialId,
     pub gravel: MaterialId,
     pub dirt: MaterialId,
     pub curb: MaterialId,
+    /// Scored in squares along the texture coordinates, in meters.
     pub sidewalk: MaterialId,
     pub tactile: MaterialId,
     pub slab: MaterialId,
@@ -20,6 +25,10 @@ pub struct GroundMaterials {
     pub grass: MaterialId,
     /// Prairie grass over bare soil.
     pub prairie: MaterialId,
+    /// Pine needles over dry grass.
+    pub forest: MaterialId,
+    /// Dry grass that gives way to rock as the vertex alpha falls.
+    pub slope: MaterialId,
     pub mulch: MaterialId,
     pub rock: MaterialId,
     pub water: MaterialId,
@@ -40,14 +49,28 @@ pub struct GroundMaterials {
     /// Darkens or lightens the pavement by the vertex color and alpha.
     pub stain: MaterialId,
     pub sealant: MaterialId,
+    /// Asphalt laid this year.
+    pub fresh: MaterialId,
     pub patch: MaterialId,
+    /// Slabs at bus stops.
+    pub pad: MaterialId,
+
+    /// Decals of loose and packed snow, slush, clear ice, and road sand.
+    pub snow: MaterialId,
+    pub slush: MaterialId,
+    pub ice: MaterialId,
+    pub sand: MaterialId,
+    /// Banks of plowed snow.
+    pub bank: MaterialId,
 }
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 8] {
+    pub fn decals(&self) -> [MaterialId; 14] {
         [
+            self.fresh,
             self.patch,
+            self.pad,
             self.red_lane,
             self.green_lane,
             self.stain,
@@ -55,6 +78,10 @@ impl GroundMaterials {
             self.cover,
             self.white,
             self.yellow,
+            self.sand,
+            self.slush,
+            self.snow,
+            self.ice,
         ]
     }
 
@@ -80,19 +107,29 @@ impl GroundMaterials {
         };
         Self {
             asphalt: world(Surface::Asphalt, Some(Surface::AsphaltWorn)),
-            concrete_road: world(Surface::ConcreteRoad, None),
+            concrete_road: up.add_material(&Material::surface(Surface::ConcreteRoad)),
             pavers: world(Surface::GranitePavers, None),
+            mall: up.add_material(&Material {
+                roughness: 0.72,
+                ..Material::image(up.create_image(paving::granite()))
+            }),
             gravel: world(Surface::Gravel, None),
             dirt: world(Surface::Dirt, Some(Surface::Gravel)),
             curb: tinted(Surface::ConcreteWall, 0xa19c92, 1.0),
-            sidewalk: world(Surface::Sidewalk, None),
+            sidewalk: up.add_material(&Material::surface(Surface::Sidewalk)),
             tactile: tinted(Surface::TactilePaving, 0x6e3829, 1.0),
             slab: tinted(Surface::ConcreteRoad, 0x8f8a81, 1.0),
             ballast: world(Surface::Ballast, None),
             grass: world(Surface::Grass, Some(Surface::GrassDry)),
             prairie: world(Surface::GrassDry, Some(Surface::Dirt)),
+            forest: world(Surface::GrassDry, Some(Surface::Mulch)),
+            slope: world(Surface::GrassDry, Some(Surface::Rock)),
             mulch: world(Surface::Mulch, None),
-            rock: world(Surface::Rock, None),
+            // Boulder Creek granite is paler than the texture.
+            rock: up.add_material(&Material {
+                color: [1.5, 1.8, 2.3],
+                ..Material::surface(Surface::Rock).mapped(Mapping::World)
+            }),
             water: up.add_material(&Material {
                 shading: Shading::Water,
                 weathered: false,
@@ -128,6 +165,39 @@ impl GroundMaterials {
             sealant: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.1 },
                 ..Material::plain(srgb(0x1c1c1d), 0.45)
+            }),
+            snow: up.add_material(&Material {
+                order: 3,
+                shading: Shading::Decal { wear: 0.0 },
+                ..Material::surface(Surface::Snow).mapped(Mapping::World)
+            }),
+            slush: up.add_material(&Material {
+                order: 2,
+                shading: Shading::Decal { wear: 0.12 },
+                ..Material::plain([1.0; 3], 0.38)
+            }),
+            ice: up.add_material(&Material {
+                order: 4,
+                shading: Shading::Decal { wear: 0.0 },
+                ..Material::plain([1.0; 3], 0.06)
+            }),
+            sand: up.add_material(&Material {
+                order: 1,
+                shading: Shading::Decal { wear: 0.45 },
+                ..Material::tinted(Surface::Dirt, srgb(0xb59a7c)).mapped(Mapping::World)
+            }),
+            bank: up.add_material(&Material {
+                weathered: false,
+                ..Material::surface(Surface::Snow).mapped(Mapping::World)
+            }),
+            pad: up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                ..Material::surface(Surface::ConcreteRoad).mapped(Mapping::World)
+            }),
+            fresh: up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                color: [0.62; 3],
+                ..Material::surface(Surface::AsphaltNew).mapped(Mapping::World)
             }),
             patch: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },

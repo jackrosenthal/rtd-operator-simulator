@@ -15,9 +15,6 @@ const BLOCK: f32 = TILE_SIZE as f32 / BLOCKS as f32;
 /// Levels of detail, finest first.
 pub const LEVELS: usize = 3;
 
-/// Meters at which each level gives way to the next, for a 60 degree view.
-const REACH: [f32; LEVELS] = [45.0, 160.0, 600.0];
-
 pub struct Chunks {
     blocks: Vec<[MeshData; LEVELS]>,
 }
@@ -50,7 +47,15 @@ impl Chunks {
         }
     }
 
-    pub fn finish(self, origin: DVec2, cast_shadows: bool, m: &GroundMaterials) -> Vec<Placed> {
+    /// `reach` holds the meters at which each level gives way to the next, for
+    /// a 60 degree view.
+    pub fn finish(
+        self,
+        origin: DVec2,
+        cast_shadows: bool,
+        reach: [f32; LEVELS],
+        m: &GroundMaterials,
+    ) -> Vec<Placed> {
         let mut out = Vec::new();
         for levels in self.blocks {
             if levels.iter().all(|m| m.is_empty()) {
@@ -63,7 +68,7 @@ impl Chunks {
                 .fold(1.0, f32::max);
             let lods = levels
                 .into_iter()
-                .zip(REACH)
+                .zip(reach)
                 .map(|(mesh, reach)| Lod {
                     mesh: merged(mesh, m),
                     // Distances run from the block's center.
