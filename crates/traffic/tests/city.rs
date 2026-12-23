@@ -210,8 +210,10 @@ fn union_station() {
     );
 }
 
+/// The HOP serves stops near the station, too.
 #[test]
 fn boulder() {
+    let mut served = HashSet::new();
     run(
         Place {
             lat: 40.0168,
@@ -219,8 +221,19 @@ fn boulder() {
             time: 8.0,
             minutes: 12.0,
         },
-        |_| {},
+        |t| {
+            let boarding = |v: &&Vehicle| v.activity == Activity::Boarding;
+            for v in t.vehicles().iter().filter(boarding) {
+                if let Some(o) = v.visitor.as_ref().filter(|o| o.operator == "hop") {
+                    served.insert((v.id, o.next_stop.clone()));
+                }
+            }
+        },
     );
+    if data().is_some() {
+        println!("{served:?}");
+        assert!(served.len() >= 6, "the HOP missed stops: {served:?}");
+    }
 }
 
 /// Buses leave timepoints on time or a little late, and never early.

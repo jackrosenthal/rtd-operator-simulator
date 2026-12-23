@@ -121,7 +121,6 @@ pub struct Arm {
     pub link: bool,
     pub name: Option<u32>,
     pub speed: f64,
-    pub height: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -470,7 +469,7 @@ impl Streets {
                         .any(|l| travel(l.kind) && l.forward == c.road.forward())
                 })
             };
-            let height = o.line.p[0].z;
+
             arms.push(Arm {
                 dir: heads[i],
                 edge: *e,
@@ -486,7 +485,6 @@ impl Streets {
                 link: edge.link,
                 name: edge.name,
                 speed: edge.speed_limit as f64,
-                height,
             });
         }
         let arms = Arc::new(arms);

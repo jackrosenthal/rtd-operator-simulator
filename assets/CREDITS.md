@@ -22,6 +22,10 @@
   registrar's [Standard Meeting Patterns](https://www.colorado.edu/registrar/media/877).
 - `traffic/activity.csv`: average weekday boardings and alightings by cell of
   about 250 m, summed from the September 2024 ridership above.
+- `traffic/others.toml`: HOP stops and times from Via Mobility Services' public
+  GTFS feed, for the [City of Boulder](https://bouldercolorado.gov/services/hop-bus),
+  and FLEX times from Transfort's
+  [timetable](https://ridetransfort.com/wp-content/uploads/FLEX.pdf).
 
 ## Lettering on signs and buildings
 

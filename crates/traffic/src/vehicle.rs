@@ -2,6 +2,7 @@ use glam::{DVec2, DVec3};
 use rtd_schedule::{SpecIx, VehicleIx};
 
 use crate::geom::Rect;
+use crate::others::Visitor;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct VehicleId(pub u32);
@@ -228,7 +229,10 @@ pub struct Vehicle {
     /// Rises from 0 when a vehicle enters the simulated area, and falls to 0
     /// before leaving.
     pub presence: f64,
+    /// For RTD's buses and trains.
     pub service: Option<Service>,
+    /// For buses of other operators.
+    pub visitor: Option<Visitor>,
 }
 
 impl Vehicle {

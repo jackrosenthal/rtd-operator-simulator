@@ -252,20 +252,30 @@ impl Plan {
                 || clash(&lefts[0], &rest[1])
                 || clash(&lefts[1], &rest[0]);
             let first = plan.stages.len();
-            if clash(&lefts[0], &lefts[1]) || clash(&rest[0], &rest[1]) {
-                // Neither side can run beside the other: one after the other.
-                for k in 0..2 {
-                    if sides[k].is_empty() {
-                        continue;
+            // Approaches on one side which cannot run together.
+            let all = |k: usize| [&rest[k][..], &lefts[k][..]].concat();
+            let split = (0..2).any(|k| clash(&all(k), &all(k)));
+            if split || clash(&lefts[0], &lefts[1]) || clash(&rest[0], &rest[1]) {
+                // One after the other.
+                let mut turns: Vec<Vec<u8>> = vec![];
+                for side in sides {
+                    let before = turns.len();
+                    for &i in side {
+                        let own = [moves(&[i], false), moves(&[i], true)].concat();
+                        if own.is_empty() {
+                            continue;
+                        }
+                        match turns[before..].iter_mut().find(|t| !clash(t, &own)) {
+                            Some(t) => t.extend(own),
+                            None => turns.push(own),
+                        }
                     }
-                    let mut p = rest[k].clone();
-                    p.extend(&lefts[k]);
-                    if clash(&p, &p) {
-                        tracing::debug!("signal {} has arms which conflict", hub.ix.0);
-                    }
+                }
+                let share = busy / turns.len().max(1) as f64;
+                for p in turns {
                     let ix = plan.add(p, vec![]);
                     plan.stages.push(Stage([Some(ix), None]));
-                    weights.push(busy / 2.0);
+                    weights.push(share);
                 }
             } else {
                 let mut kinds = [(false, false); 2];

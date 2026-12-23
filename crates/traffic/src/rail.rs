@@ -17,7 +17,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::DT;
 use crate::course::Course;
 use crate::drive::Temper;
-use crate::fleet::chain;
+use crate::fleet::{RTD, chain};
 use crate::geom::{Line, Rect, xy};
 use crate::space::{Body, Owner};
 use crate::streets::Hub;
@@ -845,7 +845,7 @@ impl Traffic {
                     self.vehicles[i].presence = 0.0;
                 }
                 let late = self.vehicles[i].service.as_ref().map_or(0.0, |s| s.late);
-                self.fleet.left(&day, v, self.time, late);
+                self.fleets[RTD].left(&day, v, self.time, late);
             }
         }
         let (part, parts) = if self.opening() {
@@ -857,14 +857,14 @@ impl Traffic {
             let v = VehicleIx(v);
             let vehicle = day.vehicle(v);
             if vehicle.mode == Mode::Bus
-                || self.fleet.active.contains_key(&v)
+                || self.fleets[RTD].active.contains_key(&v)
                 || self.players(v)
                 || (vehicle.pull_out().0 as f64) > self.time
                 || (vehicle.pull_in().0 as f64) < self.time - 1800.0
             {
                 continue;
             }
-            if let Some((ghost, late)) = self.fleet.ghost(&day, v, self.time)
+            if let Some((ghost, late)) = self.fleets[RTD].ghost(&day, v, self.time)
                 && ghost.pos.truncate().distance(center) < ENTER
             {
                 self.enter_train(&day, &ghost, late);
@@ -949,6 +949,7 @@ impl Traffic {
             activity: Activity::Driving,
             horn: false,
             presence: if self.opening() { 1.0 } else { 0.0 },
+            visitor: None,
             service: Some(Service {
                 vehicle: v,
                 trip: k as usize,
@@ -960,7 +961,7 @@ impl Traffic {
                 late,
             }),
         };
-        self.fleet.active.insert(v, id);
+        self.fleets[RTD].active.insert(v, id);
         pose(&mut out, &track, x);
         for s in &mut out.sections {
             s.previous = s.pose;

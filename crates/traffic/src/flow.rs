@@ -632,6 +632,7 @@ impl Traffic {
             horn: false,
             presence: if self.opening() { 1.0 } else { 0.0 },
             service: None,
+            visitor: None,
         };
         let front = v.front() + (v.heading().perp() * aside).extend(0.0);
         for s in &mut v.sections {

@@ -1186,15 +1186,17 @@ impl Traffic {
         if m.wait > 9.0 && m.crosses.iter().any(|c| c.from <= m.s && c.to > m.s) {
             m.slips = self.time + 5.0;
         }
-        if self.time < m.slips {
-            return false;
-        }
         let (p, t) = m.at(m.s);
         let ahead = |shift: f64, far: f64| Rect {
             center: p.truncate() + t * (0.35 + far / 2.0) + t.perp() * (m.aside + shift),
             axis: t,
             half: DVec2::new(far / 2.0, 0.35),
         };
+        if self.time < m.slips {
+            // Never into a vehicle which moves.
+            let moving = self.space.vehicle_at(&ahead(m.shift, 1.5), p.z);
+            return moving.is_some_and(|v| v.length() > 0.2);
+        }
         let look = (self.ticks + w.id.0 as u64).is_multiple_of(3);
         if look && m.detour != 0.0 && self.space.vehicle_at(&ahead(0.0, 4.0), p.z).is_none() {
             m.detour = 0.0;

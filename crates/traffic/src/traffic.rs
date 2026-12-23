@@ -4,9 +4,10 @@ use std::sync::Arc;
 use glam::{DVec2, DVec3};
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg32;
+use rtd_core::network::Network;
 use rtd_core::vehicle::{Blinker, VehicleSpec, VehicleState};
 use rtd_core::world::{Control, JunctionIx, RoadGraph};
-use rtd_schedule::{Day, VehicleIx};
+use rtd_schedule::{Curated, Day, Schedule, VehicleIx};
 use rtd_world::{Turn, World};
 use rustc_hash::FxHashMap;
 
@@ -17,10 +18,11 @@ use crate::drive::{
     Ahead, Claim, Claims, Decision, Rank, SWING, Scratch, Sweep, Temper, ahead_of_merge, clear,
     decide, pleads, rank, stalled, vacated, waiting_point,
 };
-use crate::fleet::{Fleet, Run};
+use crate::fleet::{Fleet, RTD, Run};
 use crate::flow::Flow;
 use crate::geom::Rect;
 use crate::incidents::{Call, Incidents, Way};
+use crate::others;
 use crate::rail;
 use crate::signals::{Aspect, Controller, Demand, Period, Plan, SignalFacts, WalkSign};
 use crate::space::{Body, Owner, Space};
@@ -367,7 +369,7 @@ pub struct Traffic {
     pub(crate) space: Space,
     pub(crate) signals: FxHashMap<JunctionIx, Signal>,
     pub(crate) claims: Claims,
-    pub(crate) fleet: Fleet,
+    pub(crate) fleets: [Fleet; 2],
     pub(crate) rail: rail::Rail,
     pub(crate) flow: Flow,
     pub(crate) walkers: Walkers,
@@ -432,9 +434,13 @@ impl Traffic {
             tracing::warn!("no signal facts: {e:#}");
             SignalFacts { priority: vec![] }
         });
+        let others = others::day(world, &day).unwrap_or_else(|e| {
+            tracing::warn!("no buses of other operators: {e:#}");
+            Arc::new(Schedule::new(Network::default(), Curated::default()).day(day.date))
+        });
         Self {
             rail: rail::Rail::new(world, &day.schedule),
-            fleet: Fleet::new(config.seed),
+            fleets: [&day, &others].map(|d| Fleet::new(config.seed, d.clone())),
             flow: Flow::new(&graph),
             walkers: Walkers::new(&graph),
             incidents: Incidents::default(),
@@ -643,7 +649,9 @@ impl Traffic {
         self.drivers.clear();
         self.signals.clear();
         self.claims.clear();
-        self.fleet.clear();
+        for f in &mut self.fleets {
+            f.clear();
+        }
         self.rail.clear();
         self.flow.clear();
         self.walkers.clear();
@@ -670,7 +678,7 @@ impl Traffic {
             let trip = self.day.vehicle(v).trips[trip];
             let net = &self.day.schedule.net;
             let shape = net.patterns[net.trips[trip.ix()].pattern.ix()].shape;
-            let track = self.fleet.track(net, shape, &mut self.streets);
+            let track = self.fleets[RTD].track(net, shape, &mut self.streets);
             let whole = track.line.len();
             let (x, left) = track.line.project(
                 player.position.truncate(),
@@ -1032,9 +1040,12 @@ impl Traffic {
                 let (v, d) = (&self.vehicles[i], &self.drivers[i]);
                 // Drivers who stand, or are far away, think less often.
                 let rests = d.still > 1.0 || v.front().truncate().distance(focus) > CLOSE;
-                let turn = (self.ticks + v.id.0 as u64).is_multiple_of(3);
+                let away = v.front().truncate().distance(focus) > 80.0;
+                let steady = away && d.motion.is_some_and(|m| m.accel > -1.0 && m.lead > 25.0);
+                let phase = self.ticks + v.id.0 as u64;
+                let idles = rests && !phase.is_multiple_of(3) || steady && !phase.is_multiple_of(2);
                 match &d.motion {
-                    Some(m) if rests && !turn && matches!(d.role, Role::Car) => Some(Motion {
+                    Some(m) if idles && matches!(d.role, Role::Car) => Some(Motion {
                         room: m.room - v.speed * DT,
                         looked: None,
                         ..*m
