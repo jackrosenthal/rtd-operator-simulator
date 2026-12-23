@@ -299,6 +299,9 @@ pub(crate) struct Driver {
     pub yields: bool,
     /// Until when a crash keeps the vehicle in place.
     pub trouble: Option<f64>,
+    /// When a crashed vehicle pulls onto the shoulder, and how far left of the
+    /// lane's center.
+    pub shoulder: Option<(f64, f64)>,
     /// Where a school bus stops next, and until when.
     pub halt: Option<(f64, f64)>,
     /// When the driver last used the horn.
@@ -346,6 +349,7 @@ impl Driver {
             base: aside,
             yields: false,
             trouble: None,
+            shoulder: None,
             halt: None,
             honked: f64::NEG_INFINITY,
             glance: f64::NEG_INFINITY,
@@ -1275,7 +1279,7 @@ impl Traffic {
         let rush = self.vehicles[i].activity == Activity::Responding;
         if rush {
             self.squeeze_by(i, scratch);
-        } else {
+        } else if self.drivers[i].trouble.is_none() {
             self.pass(i, scratch);
         }
         let yields = self.give_way(i);
@@ -1692,8 +1696,13 @@ impl Traffic {
             why = Cause::Courtesy;
         }
         if d.trouble.is_some() {
-            stop_at = Some(0.0);
-            why = Cause::Duty;
+            let pulls = |s: (f64, f64)| self.time > s.0 && (d.aside - s.1).abs() > 0.2;
+            if d.shoulder.is_some_and(pulls) {
+                accel = accel.min(t.cruise(speed, 4.0));
+            } else {
+                stop_at = Some(0.0);
+                why = Cause::Duty;
+            }
         }
         let children = match d.halt {
             Some((x, _)) => Some((x - d.x).max(0.0)),
@@ -2399,8 +2408,9 @@ impl Traffic {
             d.aside += side;
         }
         let stood = d.still + DT;
-        // Assumed: three hours of driving hold one long look away.
-        let odds = DT / 10_800.0 * self.config.mistakes;
+        // Assumed: sixty hours of driving hold one long look away, so that an
+        // operator seldom meets a crash.
+        let odds = DT / 216_000.0 * self.config.mistakes;
         if d.temper.careless && v.speed > 4.0 && d.rng.random::<f64>() < odds {
             d.glance = self.time + d.rng.random_range(1.5..3.5);
         }

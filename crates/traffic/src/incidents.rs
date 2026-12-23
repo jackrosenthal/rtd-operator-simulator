@@ -287,13 +287,13 @@ impl Traffic {
         } else {
             0.3
         };
-        // Rates per kilometer are assumed.  Denver has some 50 crashes a day
-        // on about 3000 km of streets.
+        // Rates per kilometer are assumed, so that most shifts meet no crash.
+        // Denver has some 50 crashes a day on about 3000 km of streets.
         let kinds = [
             (SceneKind::RoadWork, if works { 0.02 } else { 0.0 }, 0),
             (
                 SceneKind::Crash,
-                0.0008 * busy * (1.0 + 4.0 * slick) * if freeway { 5.0 } else { 1.0 },
+                0.0008 * busy * (1.0 + 4.0 * slick) * if freeway { 2.0 } else { 1.0 },
                 window,
             ),
             (
@@ -710,7 +710,11 @@ impl Traffic {
         let time = self.time;
         for (v, d) in self.vehicles.iter_mut().zip(&mut self.drivers) {
             let Some(until) = d.trouble else { continue };
-            if time > until {
+            if let Some((_, side)) = d.shoulder.filter(|s| time > s.0) {
+                d.base = side;
+                // A tow truck comes when nobody looks.
+                d.leaving |= time > until && v.front().distance(self.focus) > HIDDEN;
+            } else if time > until {
                 d.trouble = None;
                 v.activity = Activity::Driving;
                 v.lights.hazard = false;
@@ -756,18 +760,47 @@ impl Traffic {
         } else {
             rng.random_range(150.0..420.0)
         };
+        let wait = self.time + rng.random_range(10.0..30.0);
         for k in involved {
+            let shoulder = self.shoulder(k);
             let (v, d) = (&mut self.vehicles[k], &mut self.drivers[k]);
             if matches!(d.role, Role::Car) {
                 v.activity = Activity::Disabled;
                 v.lights.hazard = true;
                 d.trouble = Some(self.time + stay);
+                d.shoulder = shoulder.map(|s| (wait, s));
             }
         }
         if self.incidents.calls.len() < 2 && (hurt || rng.random_bool(0.3)) {
             let at = self.vehicles[i].front();
             let wait = rng.random_range(90.0..260.0);
             self.incidents.calls.push((at, self.time + wait, hurt));
+        }
+    }
+
+    /// Meters left of the lane's center to where a vehicle stands on the
+    /// shoulder of a freeway.
+    fn shoulder(&self, i: usize) -> Option<f64> {
+        let d = &self.drivers[i];
+        let (s, lane, _) = d.course.lane(d.x)?;
+        if s.class > RoadClass::Trunk || s.speed < 22.0 {
+            return None;
+        }
+        let e = &self.streets.graph.edges[s.road.edge().ix()];
+        let paved = |l: &&rtd_core::world::Lane| !crate::streets::travel(l.kind);
+        let width = |lanes: &mut dyn Iterator<Item = &rtd_core::world::Lane>| -> f32 {
+            lanes.take_while(paved).map(|l| l.width).sum()
+        };
+        let (mut left, mut right) = (width(&mut e.lanes.iter()), width(&mut e.lanes.iter().rev()));
+        if !s.road.forward() {
+            (left, right) = (right, left);
+        }
+        let aside = s.lanes[lane].width / 2.0 + 1.2;
+        match (lane == 0, lane + 1 == s.lanes.len()) {
+            (true, true) => Some(if left > right { aside } else { -aside }),
+            (true, false) => Some(aside),
+            (false, true) => Some(-aside),
+            _ => None,
         }
     }
 
