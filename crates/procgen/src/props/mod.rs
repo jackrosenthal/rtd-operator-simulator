@@ -13,6 +13,7 @@ use std::sync::{Arc, RwLock};
 use glam::{DVec3, Quat, Vec2, Vec3};
 use rtd_core::world::{EdgeIx, PropKind, RoadClass};
 use rtd_render::{Instance, InstanceId, Light, Lod, MeshHandle, Scene, Transform};
+use rtd_world::surface::Ground;
 
 use crate::buildings::district::{District, district};
 use crate::facades::Detail;
@@ -180,6 +181,28 @@ impl<'a> Site<'a> {
         q.extend(self.ground(q, p[2]))
     }
 
+    /// Nearest place beside the street, for a post that would stand on the
+    /// pavement.
+    fn beside(&self, p: [f32; 3]) -> Option<Vec3> {
+        const REACH: f32 = 6.0;
+        let clear = |q: Vec2| {
+            let hit = self.input.surface.at(q.as_dvec2(), p[2].into(), 2.5)?;
+            let road = matches!(
+                hit.ground,
+                Ground::Road(_) | Ground::Gutter | Ground::CurbFace | Ground::TrackSlab
+            );
+            (!road).then(|| q.extend(hit.z as f32))
+        };
+        let c = Vec2::new(p[0], p[1]);
+        let rings = (1..=8).flat_map(|r| {
+            (0..16).map(move |k| {
+                let a = k as f32 * std::f32::consts::TAU / 16.0;
+                c + Vec2::from_angle(a) * (r as f32 / 8.0 * REACH)
+            })
+        });
+        std::iter::once(c).chain(rings).find_map(clear)
+    }
+
     pub fn add(&mut self, item: Item, at: Vec3, heading: f32) -> usize {
         self.add_turned(item, at, Quat::from_rotation_z(heading))
     }
@@ -255,7 +278,22 @@ pub fn build(
             }
             continue;
         }
-        let ground = s.stand(p.pos);
+        let sign = matches!(
+            p.kind,
+            PropKind::StopSign
+                | PropKind::YieldSign
+                | PropKind::SpeedLimit { .. }
+                | PropKind::OneWaySign
+                | PropKind::StreetNameSign { .. }
+        );
+        let ground = if sign {
+            let Some(q) = s.beside(p.pos) else {
+                continue;
+            };
+            q
+        } else {
+            s.stand(p.pos)
+        };
         match &p.kind {
             PropKind::StreetLight => street_light(&mut s, ground, p.heading),
             PropKind::TrafficSignal => signals::signal(&mut s, ground, p.heading),
