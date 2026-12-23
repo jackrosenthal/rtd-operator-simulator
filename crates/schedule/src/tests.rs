@@ -181,6 +181,21 @@ fn garages_fall_back_from_the_block_to_the_route() {
 }
 
 #[test]
+fn a_route_is_listed_at_every_garage_with_a_block() {
+    let s = schedule(&[
+        ("1 1", ROUTE_1, WEEKDAY, 8),
+        ("1 2", ROUTE_1, WEEKDAY, 8),
+        ("2 1", ROUTE_2, WEEKDAY, 8),
+    ]);
+    let day = s.day(date(2026, 12, 16));
+    let routes = |id| day.routes(s.curated.garage(id));
+    let route_1 = RouteIx(ROUTE_1 as _);
+    assert_eq!(routes("boulder"), [route_1]);
+    assert_eq!(routes("platte"), [route_1]);
+    assert_eq!(routes("longmont"), [RouteIx(ROUTE_2 as _)]);
+}
+
+#[test]
 fn train_lengths_come_from_the_latest_period() {
     let s = schedule(&[
         ("E 1", E_LINE, WEEKDAY, 10),

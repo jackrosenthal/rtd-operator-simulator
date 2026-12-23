@@ -63,11 +63,14 @@ impl Day {
         out
     }
 
-    /// Routes with at least one trip, in feed order.
-    pub fn routes(&self) -> Vec<RouteIx> {
+    /// Routes with at least one trip by a vehicle from `garage`, or from any, in
+    /// feed order.
+    pub fn routes(&self, garage: Option<GarageIx>) -> Vec<RouteIx> {
         let net = &self.schedule.net;
         let mut runs = vec![false; net.routes.len()];
-        for t in self.vehicles.iter().flat_map(|v| &v.trips) {
+        let vehicles = self.vehicles.iter();
+        let from = vehicles.filter(|v| garage.is_none() || v.garage == garage);
+        for t in from.flat_map(|v| &v.trips) {
             runs[net.patterns[net.trips[t.ix()].pattern.ix()].route.ix()] = true;
         }
         (0..net.routes.len() as u32)

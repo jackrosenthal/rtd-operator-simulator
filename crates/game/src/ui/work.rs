@@ -13,7 +13,8 @@ use rtd_schedule::{Confidence, Day, DayType, GarageIx, Piece, SpecIx, TripQuery,
 use rtd_vehicles::Scheme;
 
 use super::map::RouteMap;
-use super::theme::{self, AMBER, LINE, MUTED, RAISED, TEXT};
+use super::theme::{AMBER, LINE, MUTED, RAISED, TEXT};
+use super::{screens, theme};
 use crate::data::{Catalog, Pending};
 use crate::job::{Begin, Job};
 use crate::weather;
@@ -150,7 +151,7 @@ impl WorkScreen {
     fn refresh(&mut self, catalog: &Catalog) {
         let Some(day) = &self.day else { return };
         let net = &catalog.schedule.net;
-        let running = day.routes();
+        let running = day.routes(self.garage);
         let mode = |r: RouteIx| net.routes[r.ix()].mode;
         let mut routes = if self.search.trim().is_empty() {
             running.clone()
@@ -164,15 +165,6 @@ impl WorkScreen {
                     Shown::Bus => mode(*r) == Mode::Bus,
                     Shown::Rail => mode(*r) != Mode::Bus,
                 }
-                && self.garage.is_none_or(|g| {
-                    let id = &net.routes[r.ix()].id;
-                    catalog
-                        .schedule
-                        .curated
-                        .routes
-                        .get(id)
-                        .is_some_and(|a| a.garage == Some(g))
-                })
         });
         if self.search.trim().is_empty() {
             routes.sort_by_key(|r| {
@@ -266,7 +258,8 @@ impl WorkScreen {
                     ui.add_space(24.0);
                     self.date_picker(ui, catalog);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Back").clicked() {
+                        let escape = screens::escape(ui) && !egui::Popup::is_any_open(ui.ctx());
+                        if ui.button("Back").clicked() || escape {
                             outcome = Outcome::Back;
                         }
                     });
