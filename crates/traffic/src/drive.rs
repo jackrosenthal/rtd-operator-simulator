@@ -284,7 +284,7 @@ impl Temper {
 }
 
 /// A bumper this far past the stop line, in meters, is in the intersection.
-const OVER: f64 = -0.5;
+pub const OVER: f64 = -0.5;
 
 /// A vehicle on the way through an intersection.
 #[derive(Clone, Debug)]
@@ -485,6 +485,17 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
     })
 }
 
+/// Whether a vehicle already stands in the player's way.
+pub fn obstructs(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
+    others.iter().any(|c| {
+        let zone = c.owner == Owner::Player && c.ahead + c.span > 0.0;
+        let zone = zone
+            .then(|| hub.zone(me.mv? as usize, c.mv? as usize))
+            .flatten();
+        zone.is_some_and(|z| me.ahead + z.start < 0.3 && me.ahead + z.end + me.length > 0.0)
+    })
+}
+
 fn order(o: Owner) -> u32 {
     match o {
         Owner::Vehicle(i) => i,
@@ -553,7 +564,8 @@ pub fn decide(
         // Whoever stands just past the line when the light turns red waits for
         // a gap.
         let red = matches!(aspect, Some((Aspect::Red, _)));
-        if red && me.speed < 0.5 && me.ahead > -4.0 {
+        let short = me.ahead > -4.0 && !obstructs(&gate.hub, me, others);
+        if red && me.speed < 0.5 && short {
             let last = Claim {
                 rank: Rank::Minor,
                 ..me.clone()

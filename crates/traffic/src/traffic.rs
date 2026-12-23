@@ -15,8 +15,8 @@ use crate::DT;
 use crate::course::{Choice, Course, Extension, Gate, Place};
 use crate::demand::Weather;
 use crate::drive::{
-    Ahead, Claim, Claims, Decision, Rank, SWING, Scratch, Sweep, Temper, ahead_of_merge, clear,
-    decide, drift, pleads, rank, stalled, vacated, waiting_point,
+    Ahead, Claim, Claims, Decision, OVER, Rank, SWING, Scratch, Sweep, Temper, ahead_of_merge,
+    clear, decide, drift, obstructs, pleads, rank, stalled, vacated, waiting_point,
 };
 use crate::fleet::{Fleet, RTD, Run};
 use crate::flow::Flow;
@@ -1494,14 +1494,17 @@ impl Traffic {
                 eager.margin *= 1.0 - ((d.still - 20.0) / 60.0).clamp(0.0, 0.7);
                 let mut decision = decide(g, me, claims, self.aspect(g), &eager, self.time);
                 // Whoever is stuck inside, or on the tracks when a train
-                // comes, gets out as soon as there is room.
+                // comes, gets out as soon as there is room, also in front of a
+                // player who stands and waits for that.
                 let cut = |c: &Claim| {
-                    c.owner == Owner::Player && !clear(&g.hub, me, std::slice::from_ref(c), 1.0)
+                    c.owner == Owner::Player
+                        && (c.speed > 0.3 || c.ahead < OVER)
+                        && !clear(&g.hub, me, std::slice::from_ref(c), 1.0)
                 };
                 let cuts = claims.iter().any(cut);
                 if self.time < d.pushes && !cuts || self.rail.endangers(v) {
                     decision = Decision::Go;
-                } else if cuts && me.ahead < 0.0 && speed < 1.0 {
+                } else if cuts && me.ahead < 0.0 && speed < 1.0 && !obstructs(&g.hub, me, claims) {
                     decision = Decision::Stop(0.0);
                 }
                 if self.time < d.escapes && !cuts && clear(&g.hub, me, claims, 1.0) {

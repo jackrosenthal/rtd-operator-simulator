@@ -468,12 +468,16 @@ impl Streets {
             && outer
                 .iter()
                 .all(|&(n, e, _)| matches!(control(n, e), Control::None | Control::Yield));
+        let ends: Vec<_> = outer.iter().map(|&(n, e, _)| (n, e)).collect();
+        let reach: Vec<f64> = (0..outer.len())
+            .map(|i| self.crossed(j, &outer, &heads, &ends, i))
+            .collect();
         let mut arms = Vec::new();
         for (i, (n, e, o)) in outer.iter().enumerate() {
             let edge = &g.edges[e.ix()];
             let control = control(*n, *e);
             let len = o.line.len();
-            let mut trim = 0.0;
+            let mut trim = reach[i];
             let mut s = 0.0;
             while !merge && s < len.min(45.0) {
                 let (p, t) = o.line.at(s);
@@ -485,7 +489,7 @@ impl Streets {
                         })
                 };
                 if inside(p.truncate() + side) || inside(p.truncate() - side) {
-                    trim = s;
+                    trim = s.max(trim);
                 }
                 s += 0.5;
             }
@@ -553,6 +557,57 @@ impl Streets {
         let arms = Arc::new(arms);
         self.arms.insert(ix, arms.clone());
         arms
+    }
+
+    /// How far out traffic crosses arm `i`, one half of a divided street, on
+    /// the way between side streets which do not face each other.
+    fn crossed(
+        &self,
+        j: &Junction,
+        outer: &[(NodeIx, EdgeIx, Outline)],
+        heads: &[DVec2],
+        ends: &[(NodeIx, EdgeIx)],
+        i: usize,
+    ) -> f64 {
+        let g = &*self.graph;
+        let line = &outer[i].2.line;
+        let far = line.len().min(45.0);
+        // Meters out and to the left.
+        let from = |p: DVec2| {
+            let (q, t) = line.at(0.0);
+            let r = p - q.truncate();
+            (r.dot(t), t.perp_dot(r))
+        };
+        let left = |k: usize| from(outer[k].2.line.at(12.0).0.truncate()).1;
+        let sides: Vec<usize> = (0..outer.len())
+            .filter(|&k| k != i && heads[k].dot(heads[i]).abs() < 0.9)
+            .collect();
+        let mut out: f64 = 0.0;
+        for &a in &sides {
+            let (node, edge) = ends[a];
+            let r = &g.edges[edge.ix()];
+            let arrives = |l: &rtd_core::world::Lane| travel(l.kind) && l.forward == (r.to == node);
+            if !r.lanes.iter().any(arrives) {
+                continue;
+            }
+            for (b, way) in self.ways_out(j, ends, a) {
+                if !sides.contains(&b) || left(a) * left(b) > 0.0 {
+                    continue;
+                }
+                // The way runs along the other half for a while, so drivers
+                // cut across.  A wide median leaves room to turn twice.
+                for e in way {
+                    let p = &g.edges[e.ix()].points;
+                    let (p, q) = (xy(p[0]), xy(p[p.len() - 1]));
+                    let ((s, x), (t, y)) = (from(p), from(q));
+                    let along = (t - s).abs() > 0.9 * p.distance(q) && x.abs().max(y.abs()) < 15.0;
+                    if along && s.min(t) > -10.0 && s.max(t) > 6.0 && s.max(t) < far {
+                        out = out.max((s.max(t) + outer[b].2.half_at(0.0)).min(far));
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Meters from a node along an edge to the next intersection.
@@ -783,13 +838,21 @@ impl Streets {
         false
     }
 
-    /// Arms which cars may leave by after they enter by arm `i`.
-    fn ways_out(&self, j: &Junction, arms: &[Arm], i: usize) -> Vec<usize> {
+    /// Arms which cars may leave by after they enter by arm `i`, and the edges
+    /// in between.
+    fn ways_out(
+        &self,
+        j: &Junction,
+        arms: &[(NodeIx, EdgeIx)],
+        i: usize,
+    ) -> Vec<(usize, Vec<EdgeIx>)> {
         let g = &*self.graph;
         let mut out = Vec::new();
-        let mut seen = vec![(arms[i].edge, arms[i].node)];
+        // Edges with the node at their end, and the step before.
+        let mut seen = vec![(arms[i].1, arms[i].0, 0)];
         let mut next = 0;
-        while let Some(&(from, node)) = seen.get(next) {
+        while let Some(&(from, node, _)) = seen.get(next) {
+            let here = next;
             next += 1;
             for &e in &g.nodes[node.ix()].edges {
                 let r = &g.edges[e.ix()];
@@ -804,16 +867,23 @@ impl Streets {
                 if !open {
                     continue;
                 }
-                let arm = arms.iter().position(|a| a.edge == e && a.node == node);
+                let arm = arms.iter().position(|&a| a == (node, e));
                 if let Some(k) = arm {
-                    out.push(k);
+                    let mut way = Vec::new();
+                    let mut at = here;
+                    while at > 0 {
+                        way.push(seen[at].0);
+                        at = seen[at].2;
+                    }
+                    out.push((k, way));
                     continue;
                 }
                 // Between two nodes of the intersection, maybe past a crosswalk.
                 let end = if forward { r.to } else { r.from };
                 let inner = j.nodes.contains(&end) || continuation(g, e, end).is_some();
-                if inner && !seen.contains(&(e, end)) && seen.len() < 64 {
-                    seen.push((e, end));
+                let new = !seen.iter().any(|s| (s.0, s.1) == (e, end));
+                if inner && new && seen.len() < 64 {
+                    seen.push((e, end, here));
                 }
             }
         }
@@ -889,6 +959,7 @@ impl Streets {
             let p = l.at(if exit { out } else { l.len() - out }).0.truncate();
             along.perp_dot(p)
         };
+        let ends: Vec<_> = arms.iter().map(|a| (a.node, a.edge)).collect();
         for (i, (entry, _)) in streets.iter().enumerate() {
             let Some(entry) = entry else { continue };
             // Around the nose of a median, back onto the same street.
@@ -904,7 +975,8 @@ impl Streets {
                     (turn != Turn::UTurn).then_some((k, turn, exit))
                 })
                 .collect();
-            let mut legal = self.ways_out(j, &arms, i);
+            let ways = self.ways_out(j, &ends, i);
+            let mut legal: Vec<usize> = ways.into_iter().map(|w| w.0).collect();
             // Nobody takes a crossover only to drive back.
             let back = |k: usize| self.doubles_back(&arms[i], &arms[k]);
             if legal.iter().any(|&k| !back(k)) {
