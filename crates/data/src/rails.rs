@@ -3,12 +3,15 @@
 use std::collections::HashMap;
 
 use glam::DVec2;
+use rayon::prelude::*;
 use rtd_core::geo::TileId;
 use rtd_core::world::*;
 use serde::{Deserialize, Serialize};
 
+use crate::geom::{self, SegIndex};
 use crate::osm::Osm;
 use crate::roads::{Mask, level, speed_limit};
+use crate::strands::Strand;
 
 #[derive(Serialize, Deserialize)]
 pub struct Rail {
@@ -19,6 +22,8 @@ pub struct Rail {
     /// Preferred running along `pts` (1), against (-1), or either (0).
     pub direction: i8,
     pub service: bool,
+    /// The way's name, e.g., `RTD A Line`, interned.
+    pub name: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -54,6 +59,7 @@ pub fn build(osm: &Osm, mask: &Mask, road_nodes: &HashMap<u32, u32>) -> Rails {
     }
     let mut out = Rails::default();
     let mut ix: HashMap<u32, u32> = HashMap::new();
+    let mut names: HashMap<&str, u32> = HashMap::new();
     for w in ways {
         let t = &w.tags;
         let rtd = |k| {
@@ -76,6 +82,11 @@ pub fn build(osm: &Osm, mask: &Mask, road_nodes: &HashMap<u32, u32>) -> Rails {
             Some("rail") => RailKind::Freight,
             _ => RailKind::LightRail,
         };
+        let next = names.len() as u32;
+        let name = t.get("name").map(|n| *names.entry(n).or_insert(next));
+        // The second track of a station may be tagged as a siding of the line.
+        let line = t.get("name").is_some_and(|n| n.ends_with("Line"));
+        let service = t.has("service") && !(line && t.is("service", "siding"));
         let lv = level(t);
         let mut start = 0;
         for i in 1..w.nodes.len() {
@@ -129,9 +140,124 @@ pub fn build(osm: &Osm, mask: &Mask, road_nodes: &HashMap<u32, u32>) -> Rails {
                     Some("backward") => -1,
                     _ => 0,
                 },
-                service: t.has("service"),
+                service,
+                name,
             });
         }
     }
     out
+}
+
+/// Meters between the two tracks of one line, which spread around a platform.
+pub const APART: std::ops::Range<f64> = 2.5..18.0;
+/// Meters of unclear track, e.g., at a crossover, between two stretches with
+/// one direction.
+const UNCLEAR: f64 = 500.0;
+
+/// Meters left of a point on a track to a segment of the line's other track.
+/// Leaves out the track's continuation, which lies ahead or behind.
+pub fn beside(p: DVec2, dir: DVec2, a: DVec2, b: DVec2) -> Option<f64> {
+    let (d, t) = geom::seg_dist(p, a, b);
+    let to = a.lerp(b, t) - p;
+    let square = to.dot(dir).abs() < 0.3 * d;
+    (APART.contains(&d) && square).then(|| to.dot(geom::left(dir)))
+}
+
+/// Which way trains usually run on an edge, judging by which side the line's
+/// other track is on, since trains keep to the right.
+fn side_of_pair(rails: &Rails, index: &SegIndex, e: &Rail) -> i8 {
+    let cum = geom::cumulative(&e.pts);
+    let total = cum[cum.len() - 1];
+    let n = (total / 20.0).ceil().max(2.0) as usize;
+    let (mut left, mut right) = (0, 0);
+    for k in 0..n {
+        let (p, dir) = geom::point_at(&e.pts, &cum, total * (k as f64 + 0.5) / n as f64);
+        let nearest = index
+            .locate(geom::around(p, APART.end))
+            .filter(|h| {
+                let o = &rails.edges[h.id as usize];
+                let same = o.name == e.name || o.name.is_none() || e.name.is_none();
+                let along = (h.b - h.a).normalize_or_zero().dot(dir).abs() > 0.97;
+                o.attr.kind == e.attr.kind && same && along
+            })
+            .filter_map(|h| beside(p, dir, h.a, h.b))
+            .min_by(|a, b| a.abs().total_cmp(&b.abs()));
+        match nearest {
+            Some(side) if side > 0.0 => left += 1,
+            Some(_) => right += 1,
+            None => {}
+        }
+    }
+    match () {
+        _ if left * 2 > n && left > 4 * right => 1,
+        _ if right * 2 > n && right > 4 * left => -1,
+        _ => 0,
+    }
+}
+
+/// Sets the usual direction of untagged double track.
+pub fn directions(rails: &mut Rails, strands: &[Strand]) {
+    let main = |e: &Rail| !e.service && !e.attr.yard && e.attr.kind != RailKind::Freight;
+    let index = geom::index(
+        rails
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| main(e))
+            .map(|(i, e)| (i as u32, &e.pts[..])),
+    );
+    let mut found: Vec<i8> = rails
+        .edges
+        .par_iter()
+        .map(|e| {
+            if e.direction != 0 || !main(e) {
+                e.direction
+            } else {
+                side_of_pair(rails, &index, e)
+            }
+        })
+        .collect();
+    for s in strands {
+        // Direction along the strand of the last edge that has one, and the
+        // edges since then.
+        let mut last = 0;
+        let mut since: Vec<(u32, i8)> = Vec::new();
+        let mut gap = 0.0;
+        for &(e, forward) in s {
+            let way = if forward { 1 } else { -1 };
+            let d = found[e as usize] * way;
+            if d == 0 {
+                since.push((e, way));
+                gap += geom::length(&rails.edges[e as usize].pts);
+                continue;
+            }
+            if d == last && gap < UNCLEAR {
+                for &(e, way) in &since {
+                    if main(&rails.edges[e as usize]) {
+                        found[e as usize] = d * way;
+                    }
+                }
+            }
+            last = d;
+            since.clear();
+            gap = 0.0;
+        }
+    }
+    for (e, d) in rails.edges.iter_mut().zip(found) {
+        e.direction = d;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_track_ahead_is_not_the_other_track() {
+        let (p, east) = (DVec2::ZERO, DVec2::X);
+        let ahead = beside(p, east, DVec2::new(4.0, 0.0), DVec2::new(14.0, 0.5));
+        assert_eq!(ahead, None);
+        let north = beside(p, east, DVec2::new(20.0, 5.0), DVec2::new(-20.0, 5.0));
+        assert_eq!(north, Some(5.0));
+    }
 }

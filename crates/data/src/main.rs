@@ -25,6 +25,7 @@ mod sources;
 mod strands;
 mod textures;
 mod tiles;
+mod tracks;
 mod vertical;
 mod voice;
 

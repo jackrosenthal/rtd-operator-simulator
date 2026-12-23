@@ -21,6 +21,8 @@ pub enum Inspect {
     Stop { query: String },
     /// Show a route's patterns and match quality, given its public name.
     Route { name: String },
+    /// Show where trains of both directions share a track, or leave the graph.
+    Tracks,
     /// Show a trip's stops, times, and block.
     Trip { id: String },
     /// Draw a map, seen from above.
@@ -90,6 +92,7 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
         Inspect::Stats => stats(data),
         Inspect::Stop { query } => stop(&network(data)?, &query),
         Inspect::Route { name } => route(data, &network(data)?, &name),
+        Inspect::Tracks => crate::tracks::report(data),
         Inspect::Trip { id } => trip(&network(data)?, &id),
         Inspect::Map {
             at,

@@ -184,6 +184,42 @@ fn curb_offset(e: &RoadEdge) -> f64 {
     e.width() as f64 / 2.0 - CURB_GAP
 }
 
+/// Drops places where a published rail shape runs back a little way and then
+/// forward over the same track again, which no train does.
+pub fn unfold(shape: &[DVec2]) -> Vec<DVec2> {
+    const LONGEST: f64 = 500.0;
+    let mut pts = shape.to_vec();
+    pts.dedup_by(|a, b| a.distance(*b) < 0.1);
+    let turns_back = |pts: &[DVec2], i: usize| {
+        let (a, b) = (pts[i] - pts[i - 1], pts[i + 1] - pts[i]);
+        a.normalize_or_zero().dot(b.normalize_or_zero()) < -0.85
+    };
+    let mut i = 1;
+    while i + 1 < pts.len() {
+        let cum = geom::cumulative(&pts);
+        let again = (i + 1..pts.len() - 1)
+            .take_while(|&k| cum[k] - cum[i] < LONGEST)
+            .find(|&k| turns_back(&pts, k));
+        let (true, Some(k)) = (turns_back(&pts, i), again) else {
+            i += 1;
+            continue;
+        };
+        // Where the shape comes past the first turn again.
+        let reach = cum[k] + 1.5 * (cum[k] - cum[i]) + 10.0;
+        let past = (k..pts.len() - 1)
+            .take_while(|&n| cum[n] < reach)
+            .map(|n| (geom::seg_dist(pts[i], pts[n], pts[n + 1]).0, n + 1))
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        match past {
+            Some((d, n)) if d < 10.0 => {
+                pts.drain(i + 1..n);
+            }
+            _ => i += 1,
+        }
+    }
+    pts
+}
+
 /// Stop positions along a polyline: near each stop, in order, and close to
 /// the schedule's hint (a fraction of the total length).
 pub fn locate(pts: &[DVec2], cum: &[f64], stops: &[(DVec2, f64)]) -> Vec<f64> {
@@ -692,4 +728,21 @@ pub fn rail_path(
         }
     }
     finish(ctl, 25.0, 5.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unfolding_keeps_a_train_going_forward() {
+        let line = |xs: &[f64]| -> Vec<DVec2> { xs.iter().map(|&x| DVec2::new(x, 0.0)).collect() };
+        let folded = line(&[0.0, 500.0, 700.0, 450.0, 710.0, 1500.0]);
+        let out = unfold(&folded);
+        assert!(out.windows(2).all(|w| w[0].x < w[1].x), "{out:?}");
+        assert_eq!((out[0].x, out[out.len() - 1].x), (0.0, 1500.0));
+        // A line may end where it turns back.
+        let end = line(&[0.0, 5000.0, 3000.0]);
+        assert_eq!(unfold(&end), end);
+    }
 }

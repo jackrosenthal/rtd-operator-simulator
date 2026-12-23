@@ -29,7 +29,7 @@ use crate::{abutments, busways, geom, ground, layers, paths, ridership, strands,
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 21;
+const GRAPH_VERSION: u32 = 22;
 
 pub struct Options {
     pub bbox: Option<Bounds>,
@@ -333,6 +333,7 @@ fn profiles(data: &Path, dem: &Raster, roads: &mut Roads, rails: &mut Rails) -> 
     for (e, p) in rails.edges.iter_mut().zip(pts) {
         e.pts = p;
     }
+    rails::directions(rails, &rail_strands);
     let moved = abutments::retreat(roads, rails);
     info!("{moved} abutments moved back from the road or track below");
     let follow = street_running(roads, rails, first);
@@ -544,63 +545,6 @@ fn road_matcher(roads: &Roads) -> Matcher {
             min_turn_cos: -0.96,
         },
     )
-}
-
-/// Sets the usual direction of untagged double track from its position, since
-/// trains keep to the right.
-fn rail_directions(rails: &mut Rails) {
-    let index = geom::index(
-        rails
-            .edges
-            .iter()
-            .enumerate()
-            .filter(|(_, e)| !e.service && !e.attr.yard)
-            .map(|(i, e)| (i as u32, &e.pts[..])),
-    );
-    let found: Vec<i8> = rails
-        .edges
-        .par_iter()
-        .map(|e| {
-            if e.direction != 0 || e.service || e.attr.kind == RailKind::Freight {
-                return e.direction;
-            }
-            let cum = geom::cumulative(&e.pts);
-            let total = cum[cum.len() - 1];
-            let n = (total / 20.0).ceil().max(2.0) as usize;
-            let (mut left, mut right) = (0, 0);
-            for k in 0..n {
-                let s = total * (k as f64 + 0.5) / n as f64;
-                let p = geom::point_at(&e.pts, &cum, s).0;
-                let ahead = geom::point_at(&e.pts, &cum, (s + 1.0).min(total)).0;
-                let behind = geom::point_at(&e.pts, &cum, (s - 1.0).max(0.0)).0;
-                let dir = (ahead - behind).normalize_or_zero();
-                for h in index.locate(geom::around(p, 9.0)) {
-                    let o = &rails.edges[h.id as usize];
-                    let along = (h.b - h.a).normalize_or_zero();
-                    if o.attr.kind != e.attr.kind || along.dot(dir).abs() < 0.98 {
-                        continue;
-                    }
-                    let (d, t) = geom::seg_dist(p, h.a, h.b);
-                    if (3.0..9.0).contains(&d) {
-                        if (h.a.lerp(h.b, t) - p).dot(geom::left(dir)) > 0.0 {
-                            left += 1;
-                        } else {
-                            right += 1;
-                        }
-                        break;
-                    }
-                }
-            }
-            match (left * 2 > n && right == 0, right * 2 > n && left == 0) {
-                (true, _) => 1,
-                (_, true) => -1,
-                _ => 0,
-            }
-        })
-        .collect();
-    for (e, d) in rails.edges.iter_mut().zip(found) {
-        e.direction = d;
-    }
 }
 
 fn rail_matcher(rails: &Rails, mode: Mode) -> Matcher {
@@ -907,9 +851,10 @@ fn shape_paths(
                 Mode::LightRail => &light,
                 Mode::CommuterRail => &commuter,
             };
-            let fixed = (raw.mode == Mode::Bus)
-                .then(|| detour(m, &raw.points))
-                .flatten();
+            let fixed = match raw.mode {
+                Mode::Bus => detour(m, &raw.points),
+                _ => Some(paths::unfold(&raw.points)),
+            };
             let points = fixed.as_deref().unwrap_or(&raw.points);
             let mut legs = m.matches(points);
             let ramped = (raw.mode == Mode::Bus)
@@ -1268,7 +1213,6 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             mask.len()
         );
         profiles(data, &dem, &mut roads, &mut rails)?;
-        rail_directions(&mut rails);
         Ok((roads, rails))
     })?;
     t.lap("graphs and vertical profiles");
