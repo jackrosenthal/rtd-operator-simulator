@@ -8,6 +8,8 @@ use rtd_render::Surface;
 use super::Detail;
 use super::district::{District, district};
 use crate::kit::{Frame, Rng, Skin, area, centroid, contains, edge_distance, local, ring, tidy};
+use crate::palette::PALE_ROOF;
+use crate::roofs::cover;
 use crate::streets::{Hit, Streets};
 
 /// Reach in meters, from a street or a track, of detail that only a close look
@@ -54,7 +56,11 @@ pub struct Lot<'a> {
     pub front: usize,
     /// Base elevation in tile space.
     pub base: f32,
+    /// Meters from the base to the top of the walls.
     pub height: f32,
+    /// Height of a pitched roof above the walls of a building that would
+    /// otherwise have a flat one, or 0.
+    pub rise: f32,
     pub area: f32,
     pub center: Vec2,
     pub world: Vec2,
@@ -105,6 +111,17 @@ impl<'a> Lot<'a> {
         Skin::new(surface.into(), tints)
     }
 
+    /// The roof color that photos show, or `s` where nobody measured one.
+    /// `pale` is a palette material for roofs.
+    pub fn roofed(&self, pale: rtd_render::MaterialId, s: Skin) -> Skin {
+        let Some(c) = self.src.roof_color else {
+            return s;
+        };
+        let k = 255.0 / f32::from((PALE_ROOF & 0xff) as u8);
+        let [r, g, b] = c.map(|v| (f32::from(v) * k).clamp(24.0, 255.0) as u8);
+        Skin::new(pale, [r, g, b, 255])
+    }
+
     pub fn front(&self) -> &Wall {
         &self.walls[self.front]
     }
@@ -150,13 +167,16 @@ pub fn lots<'a>(
             }
             poly.holes.retain(|h| h.len() >= 3);
             let center = centroid(&outer);
+            let height = src.height.max(2.4);
+            let rise = rise(src, &outer, height);
             Some(Lot {
                 src,
                 poly,
                 walls: Vec::new(),
                 front: 0,
                 base: src.base - origin.z as f32,
-                height: src.height.max(2.4),
+                height: height - rise,
+                rise,
                 area: size,
                 center,
                 world: center + o,
@@ -265,6 +285,24 @@ pub fn lots<'a>(
         l.on = on;
     }
     out
+}
+
+/// Rise of the roof over garden apartments, motels, and small offices.
+fn rise(b: &Building, outer: &[Vec2], height: f32) -> f32 {
+    use BuildingKind::{Apartments, Civic, Hospital, Hotel, Office, Other, Retail};
+    let pitched = matches!(b.roof, Roof::Gabled | Roof::Hipped)
+        && matches!(
+            b.kind,
+            Apartments | Civic | Hospital | Hotel | Office | Other | Retail
+        )
+        && height < 16.0;
+    if !pitched {
+        return 0.0;
+    }
+    let half = cover(outer).map_or(0.0, |r| {
+        r.iter().map(|r| r.half.min_element()).fold(0.0, f32::max)
+    });
+    (half * 0.4).min(height * 0.35)
 }
 
 /// Point on the ground plane of a frame, `u` along and `d` out.

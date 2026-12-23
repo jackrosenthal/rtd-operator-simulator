@@ -5,7 +5,8 @@ use rtd_core::geo;
 
 const A: f64 = 6_378_137.0;
 const E2: f64 = 0.006_694_380_022_9;
-const US_FOOT: f64 = 1200.0 / 3937.0;
+/// Meters.
+pub const US_FOOT: f64 = 1200.0 / 3937.0;
 
 /// NAD83 State Plane, Colorado Central, in US survey feet (EPSG 6428).
 pub fn state_plane(lat: f64, lon: f64) -> DVec2 {

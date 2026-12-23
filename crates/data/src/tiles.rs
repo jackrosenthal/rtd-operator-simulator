@@ -24,9 +24,11 @@ use crate::busways;
 use crate::canopy::Canopy;
 use crate::geom::{self, SegIndex};
 use crate::gtfs::Feed;
+use crate::landcover::{LandCover, Window, class};
 use crate::osm::Osm;
 use crate::rails::Rails;
 use crate::roads::{Mask, Roads, RoadsExt};
+use crate::roofs::Roofs;
 
 pub use grade::Grader;
 
@@ -65,6 +67,10 @@ struct Env<'a> {
     spans: SegIndex,
     zones: areas::Zones,
     canopy: Canopy,
+    landcover: Option<LandCover>,
+    roofs: Roofs,
+    /// Paths that buses and trains drive.
+    driven: SegIndex,
 }
 
 impl Env<'_> {
@@ -75,6 +81,31 @@ impl Env<'_> {
                 let half = self.input.roads.edges[s.id as usize].attr.width() as f64 / 2.0;
                 geom::seg_dist(p, s.a, s.b).0 < half + margin
             })
+    }
+
+    /// Leaves streets out of a window of the land cover, so that they do not
+    /// pave the narrow lawns beside them.
+    fn hide_streets(&self, w: &mut Window) {
+        let half = w.side as f64 * w.cell / 2.0;
+        for s in self
+            .streets
+            .locate(geom::around(w.origin + half, half + 16.0))
+        {
+            let edge = &self.input.roads.edges[s.id as usize];
+            let r = f64::from(edge.attr.width()) / 2.0 + 0.4;
+            let pixel = |p: DVec2| (p - w.origin) / w.cell;
+            let lo = pixel(s.a.min(s.b) - r).max(DVec2::ZERO).as_uvec2();
+            let hi = pixel(s.a.max(s.b) + r).clamp(DVec2::ZERO, DVec2::splat(w.side as f64));
+            let hi = hi.as_uvec2();
+            for y in lo.y..hi.y {
+                for x in lo.x..hi.x {
+                    let p = w.origin + (DVec2::new(x.into(), y.into()) + 0.5) * w.cell;
+                    if geom::seg_dist(p, s.a, s.b).0 < r {
+                        w.classes[y as usize * w.side + x as usize] = class::NONE;
+                    }
+                }
+            }
+        }
     }
 
     /// Whether a tree at `p`, on ground at `z`, would stand in a tunnel or
@@ -88,6 +119,11 @@ impl Env<'_> {
             let floor = e.z[i] + (e.z[i + 1] - e.z[i]) * t;
             d < e.attr.width() as f64 / 2.0 + 3.0 && (e.attr.bridge || z < floor + CEILING)
         })
+    }
+
+    /// Whether an operator passes within `r` of `p`.
+    fn in_view(&self, p: DVec2, r: f64) -> bool {
+        within(&self.driven, p, r)
     }
 
     fn in_building(&self, p: DVec2, margin: f64) -> bool {
@@ -217,6 +253,29 @@ pub fn place_stops(
     sites
 }
 
+fn within(lines: &SegIndex, p: DVec2, r: f64) -> bool {
+    lines
+        .locate(geom::around(p, r))
+        .any(|s| geom::seg_dist(p, s.a, s.b).0 < r)
+}
+
+/// Samples across a tile for the ground cover.
+const COVER_SIDE: usize = COVER_CELLS * 4;
+
+/// Index of the paths which vehicles in service follow.
+fn driven(feed: &Feed) -> SegIndex {
+    let paths: Vec<Vec<DVec2>> = feed
+        .network
+        .shapes
+        .iter()
+        .map(|s| {
+            let p = s.path.iter();
+            p.map(|p| DVec2::new(p[0] as f64, p[1] as f64)).collect()
+        })
+        .collect();
+    geom::index(paths.iter().enumerate().map(|(i, p)| (i as u32, &p[..])))
+}
+
 fn f2(p: DVec2) -> [f32; 2] {
     [p.x as f32, p.y as f32]
 }
@@ -241,10 +300,11 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             .map(|(i, e)| (i as u32, &e.pts[..])),
     );
     let half = |id: u32| input.roads.edges[id as usize].attr.width() as f64 / 2.0;
-    let footprints = buildings::merge(input.osm, input.sources, input.mask, |p| {
-        streets
-            .locate(geom::around(p, 1.0))
-            .any(|s| geom::seg_dist(p, s.a, s.b).0 < half(s.id).min(3.0))
+    let footprints = buildings::merge(input.osm, input.sources, input.mask, |p, class| {
+        streets.locate(geom::around(p, 1.0)).any(|s| {
+            geom::seg_dist(p, s.a, s.b).0 < half(s.id).min(3.0)
+                && class(input.roads.edges[s.id as usize].attr.class)
+        })
     })?;
     let footprint_ix = RTree::bulk_load(
         footprints
@@ -256,6 +316,9 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             })
             .collect(),
     );
+    let driven = driven(input.feed);
+    let in_view = |p: DVec2, r: f64| within(&driven, p, r);
+    let zones = areas::Zones::new(input, grader, in_view)?;
     let env = Env {
         input,
         grader,
@@ -263,8 +326,11 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         footprint_ix,
         streets,
         spans,
-        zones: areas::Zones::new(input, grader),
+        zones,
         canopy: Canopy::open(input.sources)?,
+        landcover: LandCover::open(input.sources)?,
+        roofs: Roofs::load(input.sources)?,
+        driven,
     };
     info!("{} areas", env.zones.len());
 
@@ -291,7 +357,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             .or_default()
             .push(RailEdgeIx(i as u32));
     }
-    let mut lines_of = areas::lines(input, grader);
+    let mut lines_of = areas::lines(input, grader)?;
     let mut props_of = props::collect(&env)?;
     let mut holes_of: HashMap<TileId, Vec<Polygon>> = HashMap::new();
     for h in grader.holes() {
@@ -344,6 +410,11 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
                 })
                 .collect();
             props::scatter(&env, id, &terrain, &lines, &mut props);
+            let cover = env.landcover.as_ref().map_or(vec![], |l| {
+                let mut w = l.window(id.origin(), TILE_SIZE / COVER_SIDE as f64, COVER_SIDE);
+                env.hide_streets(&mut w);
+                w.cover()
+            });
             let buildings = buildings
                 .into_iter()
                 .map(|i| pack_building(&env, &env.footprints[i]))
@@ -358,13 +429,20 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
                 areas: env.zones.clip(id),
                 lines,
                 props,
+                cover,
             };
             pack::save(&pack::tile_path(data_dir, id), &tile)
         })
 }
 
 fn pack_building(env: &Env, f: &Footprint) -> Building {
-    let (kind, height, levels, roof) = buildings::finish(f, env.zones.at(f.center));
+    let (kind, height, levels, mut roof) = buildings::finish(f, env.zones.at(f.center));
+    let seen = env.roofs.at(f.center);
+    if let Some(r) = seen
+        && f.roof.is_none()
+    {
+        roof = r.shape(kind, roof);
+    }
     // The ground as drawn, from the corners of the terrain cell.
     let cell = TILE_SIZE / TERRAIN_CELLS as f64;
     let ground: Vec<f64> = f
@@ -402,6 +480,7 @@ fn pack_building(env: &Env, f: &Footprint) -> Building {
         kind,
         roof,
         color: f.color,
+        roof_color: f.roof_color.or(seen.map(|r| r.color)),
         name: f.name.clone(),
     }
 }

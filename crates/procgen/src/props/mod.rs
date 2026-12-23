@@ -13,7 +13,7 @@ use std::sync::{Arc, RwLock};
 use glam::{DVec2, DVec3, Quat, UVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
-use rtd_render::{Fixed, Instance, InstanceId, Light, Lod, MeshHandle, Scene, Transform};
+use rtd_render::{Fixed, Instance, InstanceId, Light, Lod, MeshHandle, Scene, Settings, Transform};
 use rtd_world::surface::Ground;
 
 use crate::buildings::district::{District, district};
@@ -86,6 +86,8 @@ pub struct CrossingGate {
 pub struct Library {
     pub palette: Arc<Palette>,
     pub trees: Trees,
+    /// Share of the trees away from streets to draw, 0 to 1.
+    yard_trees: f32,
     items: RwLock<HashMap<Item, MeshHandle>>,
 }
 
@@ -95,9 +97,18 @@ impl Library {
         let palette = palette.into();
         Self {
             trees: Trees::new(palette.uploader(), day),
+            yard_trees: 1.0,
             palette,
             items: RwLock::default(),
         }
+    }
+
+    /// Thins out the trees away from streets for settings which drop detail
+    /// sooner than High.
+    #[must_use]
+    pub fn thinned(mut self, settings: &Settings) -> Self {
+        self.yard_trees = settings.lod_bias.max(1.0).powf(-1.5);
+        self
     }
 
     pub fn mesh(&self, item: Item) -> MeshHandle {
@@ -405,6 +416,9 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
     }
     let mut r = Rng::at(at.x, at.y);
     let street = s.streets.front(at, 16.0);
+    if street.is_none() && r.unit() > s.lib.yard_trees {
+        return;
+    }
     let species = if conifer {
         match r.below(10) {
             k if district(at) == District::Foothills => mountain(s.input, pos, k),

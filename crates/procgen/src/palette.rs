@@ -16,6 +16,8 @@ use crate::kit::{Builder, Color, Frame, Skin, WHITE};
 /// one room spans a window bay and one story.
 pub const ROOM: Vec2 = Vec2::new(4.0, 3.2);
 pub const SHOP_ROOM: Vec2 = Vec2::new(9.0, 4.2);
+/// Color of the palest roofs, a neutral gray.
+pub const PALE_ROOF: u32 = 0xf0f0f0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Glass {
@@ -275,6 +277,10 @@ pub struct Palette {
     pub paint: MaterialId,
     /// White matte finish, tinted per vertex.
     pub matte: MaterialId,
+    /// Pale shingles and roof membrane, tinted per vertex to the color that
+    /// photos show.
+    pub shingle: MaterialId,
+    pub membrane: MaterialId,
     /// Bare aluminum or stainless steel.
     pub steel: MaterialId,
     pub gold: MaterialId,
@@ -415,6 +421,8 @@ impl Palette {
             }),
             paint: plain(0.4),
             matte: plain(0.85),
+            shingle: up.add_material(&Material::tinted(Surface::RoofShingle, srgb(PALE_ROOF))),
+            membrane: up.add_material(&Material::tinted(Surface::RoofMembrane, srgb(PALE_ROOF))),
             steel: up.add_material(&Material {
                 surface: Some(Surface::MetalBrushed),
                 ..Material::metal([1.0; 3], 1.0)

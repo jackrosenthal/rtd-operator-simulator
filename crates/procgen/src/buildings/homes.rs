@@ -224,7 +224,7 @@ fn style(c: &Ctx, l: &Lot, era: Era, rng: &mut Rng) -> Style {
         roof: if era == Era::Mountain && rng.chance(0.4) {
             Skin::new(Surface::MetalCorrugated.into(), rgb(0x6a7a6c))
         } else {
-            shingle
+            l.roofed(c.palette.shingle, shingle)
         },
         pitch,
         overhang,
@@ -798,6 +798,7 @@ pub fn garage(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         facades::punched(b, c.palette, &w.f, wall, [0.0, w.len, 0.0, eave], &o, d);
     }
     let shingle = Skin::from(Surface::RoofShingle).shaded(rng.range(0.7, 1.0));
+    let shingle = l.roofed(c.palette.shingle, shingle);
     match cover {
         Some(rects) if !flat => {
             let s = Pitched {
@@ -814,7 +815,7 @@ pub fn garage(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         }
         _ => {
             b.floor(
-                Skin::from(Surface::RoofMembrane),
+                l.roofed(c.palette.membrane, Skin::from(Surface::RoofMembrane)),
                 &l.poly,
                 l.base + l.height,
                 true,

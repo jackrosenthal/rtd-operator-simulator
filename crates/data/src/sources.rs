@@ -12,7 +12,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tracing::{info, warn};
 
-use crate::{canopy, pavement, textures};
+use crate::{canopy, drcog, landcover, pavement, textures};
 
 const USER_AGENT: &str = "asset-fetch/1.0";
 const USGS: &str = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation";
@@ -49,12 +49,6 @@ pub fn layers() -> Vec<Layer> {
     };
     vec![
         denver(
-            "denver-buildings",
-            "ODC_PROP_BUILDINGOUTLINES_A",
-            111,
-            "BLDG_HEIGH,BLDG_TYPE",
-        ),
-        denver(
             "denver-trees",
             "ODC_PARK_TREEINVENTORY_P",
             241,
@@ -72,6 +66,12 @@ pub fn layers() -> Vec<Layer> {
             349,
             "CORRIDOR,TL_BEGIN,TL_END,TRAVEL_DIRECTION,LANE_TYPE",
         ),
+        Layer {
+            name: "cdot-sound-walls",
+            url: "https://dtdapps.codot.gov/server/rest/services/Webapps/open_data_sde/FeatureServer/35".into(),
+            // Height in feet, and material.
+            fields: "item_53,item_43a",
+        },
         Layer {
             name: "boulder-trees",
             url: "https://gis.bouldercolorado.gov/ags_svr2/rest/services/parks/TreesOpenData/MapServer/0".into(),
@@ -311,6 +311,8 @@ pub fn fetch(data: &Path, refresh: bool) -> Result<()> {
         ),
     ];
     files.push((canopy::url(), dir.join(canopy::FILE)));
+    files.extend(drcog::downloads().map(|(url, file)| (url, dir.join(file))));
+    files.push((landcover::URL.to_owned(), dir.join(landcover::ARCHIVE)));
     files.push((pavement::URL.to_owned(), dir.join(pavement::FILE)));
     for (res, tiles) in [("13", &DEM_FINE[..]), ("1", &DEM_COARSE[..])] {
         files.extend(tiles.iter().map(|t| {
@@ -327,6 +329,7 @@ pub fn fetch(data: &Path, refresh: bool) -> Result<()> {
             .par_iter()
             .filter(|(_, p)| !p.exists())
             .try_for_each(|(u, p)| download(&agent, u, p))?;
+        landcover::unpack(&dir)?;
         fetch_ms_buildings(&agent, &dir.join("ms-buildings"))?;
         layers()
             .iter()

@@ -578,7 +578,10 @@ pub fn church(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         return;
     };
     let s = Pitched {
-        roof: Skin::from(Surface::RoofShingle).shaded(0.8),
+        roof: l.roofed(
+            c.palette.shingle,
+            Skin::from(Surface::RoofShingle).shaded(0.8),
+        ),
         gable: wall,
         trim,
         pitch,

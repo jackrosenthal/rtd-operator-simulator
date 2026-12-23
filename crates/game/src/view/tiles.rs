@@ -18,7 +18,9 @@ use rtd_procgen::props::{self, Furniture, Library};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, horizon, kit, snow};
-use rtd_render::{Instance, InstanceId, Light, LightId, MeshHandle, Scene, Transform, Uploader};
+use rtd_render::{
+    Instance, InstanceId, Light, LightId, MeshHandle, Scene, Settings, Transform, Uploader,
+};
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Conditions, LoadedTile, TileEvent};
 use rustc_hash::FxHashMap;
@@ -172,11 +174,12 @@ impl Tiles {
         &mut self,
         scene: &mut Scene,
         sim: &Sim,
+        quality: &Settings,
         eye: DVec2,
         dt: f32,
         events: Vec<TileEvent>,
     ) {
-        self.prepare(sim);
+        self.prepare(sim, quality);
         for e in events {
             match e {
                 TileEvent::Loaded(tile) => {
@@ -265,7 +268,7 @@ impl Tiles {
         self.epoch += 1;
     }
 
-    fn prepare(&mut self, sim: &Sim) {
+    fn prepare(&mut self, sim: &Sim, quality: &Settings) {
         let Some(world) = &sim.world else { return };
         let day = sim.job.date.day_of_year() as u32;
         let key = (Arc::as_ptr(world.surfaces()) as usize, day);
@@ -279,9 +282,10 @@ impl Tiles {
         let (palette, paint) = (self.palette.clone(), self.paint.clone());
         let landmarks = self.monuments.clone();
         let (schedule, ridership) = (sim.schedule.clone(), sim.ridership.clone());
+        let quality = quality.clone();
         self.order(move || {
             let (library, (streets, service)) = rayon::join(
-                || Library::new(palette, day),
+                || Library::new(palette, day).thinned(&quality),
                 || {
                     rayon::join(
                         || Streets::new(&surfaces.roads, &surfaces.rails),

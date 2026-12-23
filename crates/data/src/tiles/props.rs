@@ -12,6 +12,7 @@ use rtd_core::world::*;
 
 use super::{Env, Site};
 use crate::geom;
+use crate::landcover::{LandCover, class};
 use crate::layers;
 use crate::roads::{Edge, RoadsExt};
 
@@ -626,6 +627,11 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &m
     if mean > 1900.0 || high - low > 120.0 {
         return forest(env, id, terrain, lines, props);
     }
+    if let Some(cover) = &env.landcover
+        && canopy(env, id, cover, props)
+    {
+        return;
+    }
     let o = id.origin();
     let mapped: Vec<DVec2> = trees_of(props).collect();
     let index: RTree<[f64; 2]> = RTree::bulk_load(mapped.iter().map(|p| p.to_array()).collect());
@@ -674,6 +680,57 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &m
             }
         }
     }
+}
+
+/// Plants a tree under every crown that the land cover shows and no inventory
+/// lists.  Returns false outside the survey.
+fn canopy(env: &Env, id: TileId, cover: &LandCover, props: &mut Vec<Prop>) -> bool {
+    /// Meters around the tile, so that crowns across a border come out whole.
+    const MARGIN: f64 = 12.0;
+    const CELL: f64 = 0.6;
+    /// Beyond this distance from traffic, small trees vanish behind houses.
+    const SEEN: f64 = 220.0;
+    let side = ((TILE_SIZE + 2.0 * MARGIN) / CELL).ceil() as usize;
+    let w = cover.window(id.origin() - MARGIN, CELL, side);
+    if w.classes.iter().filter(|c| **c == class::NONE).count() > side * side / 10 {
+        return false;
+    }
+    let listed: RTree<[f64; 2]> = RTree::bulk_load(trees_of(props).map(|p| p.to_array()).collect());
+    for (c, radius) in w.crowns() {
+        if TileId::containing(c) != id
+            || listed
+                .locate_within_distance(c.to_array(), (0.8 * radius).max(2.5).powi(2))
+                .next()
+                .is_some()
+            || radius < 2.0 && !env.in_view(c, SEEN)
+        {
+            continue;
+        }
+        // Crowns hang over streets and roofs, but trunks stand beside them.
+        let blocked = |p: DVec2| env.on_street(p, 0.8) || env.in_building(p, 0.8);
+        let step = |k: u32| {
+            let around = DVec2::from_angle(f64::from(k % 8) * std::f64::consts::FRAC_PI_4);
+            c + around * (radius * 0.45 * f64::from(k / 8))
+        };
+        let Some(p) = (7..24).map(step).find(|p| !blocked(*p)) else {
+            continue;
+        };
+        if TileId::containing(p) != id {
+            continue;
+        }
+        let r = |s| geom::hash01((p.x * 8.0) as i64, (p.y * 8.0) as i64, s);
+        // Evergreens grow narrow, and rarely spread past 4 m.
+        let evergreen = radius < 3.6 && r(5) < 0.24;
+        let slim = if evergreen { 3.6 } else { 2.35 };
+        let height = (radius * slim * (0.9 + 0.2 * r(4))).clamp(2.5, 24.0);
+        let p = (p * 16.0).round() / 16.0;
+        let z = (env.grader.surface(p) * 32.0).round() / 32.0;
+        if !env.on_span(p, z) {
+            let height = (height * 4.0).round() / 4.0;
+            props.push(prop(p, z, DVec2::X, tree(height, evergreen)));
+        }
+    }
+    true
 }
 
 fn trees_of(props: &[Prop]) -> impl Iterator<Item = DVec2> {

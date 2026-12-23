@@ -1,10 +1,11 @@
 //! Meshes of the finished ground, from the same triangles that ground queries
 //! read.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::world::{AreaKind, Building, BuildingKind, RoadClass, Surface};
+use rtd_core::geo::TILE_SIZE;
+use rtd_core::world::{AreaKind, Building, BuildingKind, COVER_CELLS, RoadClass, Surface, Tile};
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::ribbon::{street, xy};
 use rtd_world::surface::{Ground, Sheet, SurfaceBuilder, Triangle};
@@ -14,7 +15,7 @@ use crate::drape::Drape;
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
-use crate::{Placed, TileInput, paving, rail, rocks, structures, wear};
+use crate::{Placed, TileInput, parking, paving, rail, rocks, structures, wear};
 
 /// Surfaces that shade smoothly into each other.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -33,6 +34,9 @@ pub struct Urban {
 }
 
 const URBAN: usize = 32;
+
+/// Lushness, 0 to 1, where the survey shows only pavement.
+const SPARSE: f32 = 0.4;
 
 impl Urban {
     pub fn new(buildings: &[Building], origin: DVec2) -> Self {
@@ -132,11 +136,13 @@ pub fn mesh(
             *normals.entry((i, smooth(t.ground))).or_default() += n;
         }
     }
+    let (positions, pieces) = cut(input.tile, sheet, &mut normals);
     let rockiness = |i: u32, normals: &HashMap<(u32, Smooth), Vec3>| {
         let n = normals.get(&(i, Smooth::Top)).copied().unwrap_or(Vec3::Z);
         ((0.9 - n.normalize_or(Vec3::Z).z) / 0.16).clamp(0.0, 1.0)
     };
     let grid = grid(input);
+    let tile = input.tile;
     let mall = |t: &Triangle| {
         t.ground == Ground::Paving
             || t.edge
@@ -146,17 +152,26 @@ pub fn mesh(
     let mut slot: HashMap<MaterialId, usize> = HashMap::new();
     let mut made: HashMap<(u32, MaterialId, Look), u32> =
         HashMap::with_capacity(sheet.positions.len() * 2);
-    for t in &sheet.triangles {
+    for (t, cover) in &pieces {
         if t.ground == Ground::Platform {
             continue;
         }
         let center =
             t.v.iter()
-                .map(|&i| sheet.positions[i as usize].truncate())
+                .map(|&i| positions[i as usize].truncate())
                 .sum::<Vec2>()
                 / 3.0;
         let (mut material, mut look) = style(t.ground, center, urban, m);
-        let wild = matches!(look, Look::Prairie);
+        if let Ground::Land(kind) = t.ground
+            && let Some(share) = tile.cover_at(center.x, center.y)
+        {
+            let thin = share < 0.2;
+            let built = (urban.at(center), urban.settled(center));
+            if let Some(s) = grown(kind, thin, *cover, built, m) {
+                (material, look) = s;
+            }
+        }
+        let wild = matches!(look, Look::Prairie | Look::Dry);
         if wild && t.v.iter().any(|&i| rockiness(i, &normals) > 0.0) {
             (material, look) = (m.slope, Look::Slope);
         }
@@ -166,7 +181,7 @@ pub fn mesh(
         let class = smooth(t.ground);
         let v = t.v.map(|i| {
             *made.entry((i, material, look)).or_insert_with(|| {
-                let p = sheet.positions[i as usize];
+                let p = positions[i as usize];
                 let n = normals[&(i, class)].normalize_or(Vec3::Z);
                 let at = origin + p.truncate().as_dvec2();
                 let uv = if material == m.sidewalk || material == m.concrete_road {
@@ -187,6 +202,17 @@ pub fn mesh(
                         let [r, g, b, a] = tint(look, at);
                         let keep = ((n.z - 0.9) / 0.06).clamp(0.0, 1.0);
                         [r, g, b, 255 - ((255 - a) as f32 * keep) as u8]
+                    }
+                    Look::Turf | Look::Dry => {
+                        let [r, g, b, a] = tint(look, at);
+                        let v = around(tile, p.truncate()).1.unwrap_or(SPARSE);
+                        // Both looks meet in dry grass.
+                        let keep = match look {
+                            Look::Turf => v * 2.0 - 1.0,
+                            // Soil here is tan, much lighter than the dirt texture.
+                            _ => 0.8 + v * 0.4,
+                        };
+                        [r, g, b, (a as f32 * keep.clamp(0.0, 1.0)) as u8]
                     }
                     _ => tint(look, at),
                 };
@@ -215,8 +241,181 @@ enum Look {
     Gutter,
     Lawn,
     Prairie,
+    /// Lawn as watered as the survey shows.
+    Turf,
+    /// Dry grass as thin as the survey shows.
+    Dry,
     /// Wild land that turns to rock where steep.
     Slope,
+}
+
+/// Share of pavement around a spot, by the survey, and how lush the rest is.
+fn around(tile: &Tile, p: Vec2) -> (f32, Option<f32>) {
+    let cell = TILE_SIZE as f32 / COVER_CELLS as f32;
+    let q = p / cell - 0.5;
+    let (c, f) = (q.floor(), q - q.floor());
+    let (mut paved, mut open, mut lush) = (0.0, 0.0, 0.0);
+    for (x, y) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+        let at = (c + Vec2::new(x + 0.5, y + 0.5)) * cell;
+        let share = (1.0 - (f.x - x).abs()) * (1.0 - (f.y - y).abs());
+        match tile.cover_at(at.x, at.y) {
+            Some(0.0) => paved += share,
+            Some(v) => {
+                open += share;
+                lush += share * v;
+            }
+            None => {}
+        }
+    }
+    (paved, (open > 0.0).then(|| lush / open))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cover {
+    Paved,
+    Lush,
+    Dry,
+}
+
+/// Corners made where open land changes from one cover to another.
+struct Cutter<'a> {
+    positions: Vec<Vec3>,
+    normals: &'a mut HashMap<(u32, Smooth), Vec3>,
+    made: HashMap<(u32, u32), u32>,
+}
+
+impl Cutter<'_> {
+    /// Cuts a triangle where the level between the corners passes 0.  Returns
+    /// the pieces, with whether each lies above.
+    fn cut(&mut self, t: &Triangle, level: [f32; 3], out: &mut Vec<(Triangle, bool)>) {
+        let above = level.map(|l| l > 0.0);
+        let odd = |&k: &usize| above[k] != above[(k + 1) % 3] && above[k] != above[(k + 2) % 3];
+        let Some(k) = (0..3).find(odd) else {
+            out.push((*t, above[0]));
+            return;
+        };
+        let (l, r) = ((k + 1) % 3, (k + 2) % 3);
+        let [p, q] = [l, r].map(|o| {
+            let (a, b) = if t.v[k] < t.v[o] { (k, o) } else { (o, k) };
+            self.between(t.v[a], t.v[b], level[a] / (level[a] - level[b]))
+        });
+        for (v, side) in [
+            ([t.v[k], p, q], k),
+            ([p, t.v[l], t.v[r]], l),
+            ([p, t.v[r], q], l),
+        ] {
+            out.push((Triangle { v, ..*t }, above[side]));
+        }
+    }
+
+    fn between(&mut self, i: u32, j: u32, s: f32) -> u32 {
+        *self.made.entry((i, j)).or_insert_with(|| {
+            let n = |i| self.normals[&(i, Smooth::Top)].normalize_or(Vec3::Z);
+            let n = n(i).lerp(n(j), s);
+            let new = self.positions.len() as u32;
+            let p = self.positions[i as usize].lerp(self.positions[j as usize], s);
+            self.positions.push(p);
+            self.normals.insert((new, Smooth::Top), n);
+            new
+        })
+    }
+}
+
+/// Cuts open land where the survey's cover changes.  Returns the positions,
+/// with the new corners at the end, and the triangles.
+fn cut(
+    tile: &Tile,
+    sheet: &Sheet,
+    normals: &mut HashMap<(u32, Smooth), Vec3>,
+) -> (Vec<Vec3>, Vec<(Triangle, Cover)>) {
+    // The survey's cells straddle the edges of roads without curbs.
+    let verge: HashSet<u32> = sheet
+        .triangles
+        .iter()
+        .filter(|t| t.ground == Ground::Shoulder)
+        .flat_map(|t| t.v)
+        .collect();
+    let mut cutter = Cutter {
+        positions: sheet.positions.clone(),
+        normals,
+        made: HashMap::new(),
+    };
+    let mut out = Vec::with_capacity(sheet.triangles.len());
+    let mut open = Vec::new();
+    let mut pieces = Vec::new();
+    for t in &sheet.triangles {
+        if !matches!(t.ground, Ground::Land(k) if surveyed(k)) {
+            out.push((*t, Cover::Dry));
+            continue;
+        }
+        let level = t.v.map(|i| {
+            if verge.contains(&i) {
+                return -0.5;
+            }
+            around(tile, sheet.positions[i as usize].truncate()).0 - 0.5
+        });
+        cutter.cut(t, level, &mut pieces);
+        for (t, paved) in pieces.drain(..) {
+            if paved {
+                out.push((t, Cover::Paved));
+            } else {
+                open.push(t);
+            }
+        }
+    }
+    cutter.made.clear();
+    for t in open {
+        let level = t.v.map(|i| {
+            let p = cutter.positions[i as usize].truncate();
+            around(tile, p).1.unwrap_or(SPARSE) - 0.5
+        });
+        cutter.cut(&t, level, &mut pieces);
+        out.extend(pieces.drain(..).map(|(t, lush)| {
+            let cover = if lush { Cover::Lush } else { Cover::Dry };
+            (t, cover)
+        }));
+    }
+    (cutter.positions, out)
+}
+
+/// Whether the survey says more about the ground than the kind of area does.
+fn surveyed(kind: Option<AreaKind>) -> bool {
+    use AreaKind::*;
+    !matches!(
+        kind,
+        Some(Water | Parking | Plaza | Platform | Driveway | Forest | Sport)
+    )
+}
+
+/// Look of open ground where a survey tells what covers the spot.  `built`
+/// tells whether the spot is urban, and whether buildings are near.
+fn grown(
+    kind: Option<AreaKind>,
+    thin: bool,
+    cover: Cover,
+    (urban, settled): (bool, bool),
+    m: &GroundMaterials,
+) -> Option<(MaterialId, Look)> {
+    use AreaKind::*;
+    if !surveyed(kind) {
+        return None;
+    }
+    if cover == Cover::Paved {
+        return Some(match kind {
+            _ if urban => (m.sidewalk, Look::Concrete),
+            Some(Commercial | Industrial | Railway | Airfield) => (m.asphalt, Look::Lot),
+            Some(Residential) => (m.concrete_road, Look::Concrete),
+            None if settled => (m.concrete_road, Look::Concrete),
+            // Mostly riprap and gutters beside highways.
+            None => (m.prairie, Look::Dry),
+            _ => return None,
+        });
+    }
+    Some(match kind {
+        _ if cover == Cover::Lush => (m.grass, Look::Turf),
+        Some(Railway | Industrial) if thin => (m.gravel, Look::Plain),
+        _ => (m.prairie, Look::Dry),
+    })
 }
 
 fn style(g: Ground, p: Vec2, urban: &Urban, m: &GroundMaterials) -> (MaterialId, Look) {
@@ -247,6 +446,7 @@ fn style(g: Ground, p: Vec2, urban: &Urban, m: &GroundMaterials) -> (MaterialId,
             Some(Parking) if urban.settled(p) || urban.at(p) => (m.asphalt, Look::Lot),
             Some(Parking) => (m.gravel, Look::Plain),
             Some(Plaza) => (m.sidewalk, Look::Concrete),
+            Some(Driveway) => (m.concrete_road, Look::Concrete),
             Some(Cemetery | Sport) => (m.grass, Look::Lawn),
             Some(Grass | Park) if urban.settled(p) => (m.grass, Look::Lawn),
             Some(Grass | Park) => (m.prairie, Look::Prairie),
@@ -287,11 +487,11 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
         }
         Look::Concrete => grey(shade(0.86, 1.0, value(p, 11.0, 7)), 255),
         Look::Gutter => grey(shade(0.7, 0.92, value(p, 6.0, 8)), 255),
-        Look::Lawn => {
+        Look::Lawn | Look::Turf => {
             let dry = 0.55 * value(p, 38.0, 9) + 0.45 * value(p, 7.0, 10);
             grey(shade(0.85, 1.0, value(p, 13.0, 11)), shade(1.0, 0.25, dry))
         }
-        Look::Prairie => {
+        Look::Prairie | Look::Dry => {
             let bare = 0.5 * value(p, 24.0, 12) + 0.5 * value(p, 5.0, 13);
             grey(shade(0.86, 1.0, value(p, 60.0, 14)), shade(1.0, 0.3, bare))
         }
@@ -345,6 +545,7 @@ pub fn build(input: &TileInput, builder: &SurfaceBuilder, m: &GroundMaterials) -
             builder, sheets, &drapes, areas, origin, m,
         ));
         if let Some((0, base)) = drapes.first() {
+            parking::build(&mut chunks, input, builder, base, m);
             out.extend(rocks::build(input, builder, base, m));
         }
     }

@@ -215,7 +215,9 @@ impl View {
         self.set_sky(sim);
         let eye = self.camera(sim, 1.0).position.truncate();
         self.scene.environment.city_glow = district::city_glow(eye.as_vec2());
-        self.tiles.update(&mut self.scene, sim, eye, dt, tiles);
+        let quality = self.renderer.settings();
+        self.tiles
+            .update(&mut self.scene, sim, quality, eye, dt, tiles);
     }
 
     fn set_sky(&mut self, sim: &Sim) {

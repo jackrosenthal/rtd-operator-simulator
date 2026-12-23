@@ -54,6 +54,9 @@ struct Args {
     /// Degrees to turn the view to the right, e.g., to face the shops.
     #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
     turn: f64,
+    /// low, medium, high, or ultra.
+    #[arg(long, default_value = "high", value_parser = quality)]
+    quality: Quality,
     /// Appended to file names.
     #[arg(long, default_value = "")]
     tag: String,
@@ -111,10 +114,21 @@ struct World {
     tiles: HashMap<TileId, Tile>,
 }
 
+fn quality(text: &str) -> Result<Quality, String> {
+    Ok(match text {
+        "low" => Quality::Low,
+        "medium" => Quality::Medium,
+        "high" => Quality::High,
+        "ultra" => Quality::Ultra,
+        _ => return Err("expected low, medium, high, or ultra".to_owned()),
+    })
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     let start = Instant::now();
-    let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
+    let settings = Settings::new(args.quality);
+    let mut renderer = Renderer::new(Gpu::headless()?, settings.clone());
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.join("pack/roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.join("pack/rails.bin"))?);
     let network: rtd_core::network::Network = pack::load(&args.data.join("pack/network.bin"))?;
@@ -127,7 +141,7 @@ fn main() -> Result<()> {
         paint: GroundMaterials::new(renderer.uploader()),
         landmarks: materials,
         streets: Streets::new(&roads, &rails),
-        library: Library::new(palette, day_of_year(&args.date)?),
+        library: Library::new(palette, day_of_year(&args.date)?).thinned(&settings),
         surfaces: SurfaceBuilder::new(roads.clone(), rails.clone())
             .with_horizon(horizon)
             .with_stored(&args.data),

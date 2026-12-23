@@ -1,17 +1,22 @@
 //! Land cover, station platforms, and barrier lines.
 
 use std::collections::HashMap;
+use std::path::Path;
 
-use geo::{BooleanOps, Coord, LineString, MultiPolygon};
+use anyhow::Result;
+use geo::{BooleanOps, Coord, LineString, MultiPolygon, Simplify};
 use glam::DVec2;
+use rayon::prelude::*;
 use rstar::RTree;
 use rstar::primitives::Rectangle;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::*;
+use tracing::info;
 
 use super::{BoxIx, Grader, Inputs, f2, grade};
-use crate::geom;
+use crate::geom::{self, SegIndex};
 use crate::osm::Tags;
+use crate::{drcog, layers};
 
 struct Zone {
     outer: Vec<DVec2>,
@@ -86,12 +91,37 @@ fn kind(t: &Tags) -> Option<AreaKind> {
 }
 
 impl Zones {
-    pub fn new(input: &Inputs, grader: &Grader) -> Self {
+    /// `in_view` tells whether an operator passes within a distance.
+    pub fn new(
+        input: &Inputs,
+        grader: &Grader,
+        in_view: impl Fn(DVec2, f64) -> bool + Sync,
+    ) -> Result<Self> {
         let osm = input.osm;
         let mut list: Vec<Zone> = Vec::new();
+        let paved = paved(input, in_view)?;
+        let surveyed = RTree::bulk_load(
+            paved
+                .iter()
+                .filter(|z| z.kind == AreaKind::Parking)
+                .map(|z| Rectangle::from_corners(z.bounds.0.to_array(), z.bounds.1.to_array()))
+                .collect(),
+        );
+        // DRCOG's photos are newer, and show the islands.
+        let retraced = |p: &[DVec2]| {
+            let c = geom::centroid(p);
+            surveyed
+                .locate_in_envelope_intersecting(geom::around(c, 12.0))
+                .next()
+                .is_some()
+        };
         let mut push = |outer: Vec<DVec2>, holes: Vec<Vec<DVec2>>, kind: AreaKind, t: &Tags| {
             let size = geom::signed_area(&outer).abs();
-            if outer.len() < 3 || size < 6.0 || !touches(input, &outer) {
+            if outer.len() < 3
+                || size < 6.0
+                || !touches(input, &outer)
+                || kind == AreaKind::Parking && retraced(&outer)
+            {
                 return;
             }
             let base = match kind {
@@ -136,6 +166,13 @@ impl Zones {
                 push(o, holes, k, &r.tags);
             }
         }
+        list.extend(paved.into_iter().map(|z| Zone {
+            size: geom::signed_area(&z.outer).abs(),
+            outer: z.outer,
+            holes: z.holes,
+            kind: z.kind,
+            base: None,
+        }));
         // Painted in order, so that small areas cover large ones.
         list.sort_by(|a, b| b.size.total_cmp(&a.size));
         let index = RTree::bulk_load(
@@ -148,7 +185,7 @@ impl Zones {
                 })
                 .collect(),
         );
-        Self { list, index }
+        Ok(Self { list, index })
     }
 
     pub fn len(&self) -> usize {
@@ -273,6 +310,66 @@ impl Zones {
     }
 }
 
+struct Paved {
+    outer: Vec<DVec2>,
+    holes: Vec<Vec<DVec2>>,
+    kind: AreaKind,
+    bounds: (DVec2, DVec2),
+}
+
+/// Lots and driveways from DRCOG's survey.
+fn paved(input: &Inputs, in_view: impl Fn(DVec2, f64) -> bool + Sync) -> Result<Vec<Paved>> {
+    /// Beyond this distance, houses hide the driveways.
+    const SEEN: f64 = 90.0;
+    let near = |p: DVec2| input.mask.contains(&TileId::containing(p));
+    let (lots, drives) = rayon::join(
+        || drcog::read(input.sources, drcog::PARKING, near),
+        || {
+            drcog::read(input.sources, drcog::DRIVEWAYS, |p| {
+                near(p) && in_view(p, SEEN)
+            })
+        },
+    );
+    let shapes = |list: Vec<drcog::Shape>, kind: AreaKind, slack: f64| {
+        list.into_par_iter()
+            // Islands, which show as holes in the lots, too.
+            .filter(|s| s.attributes.surface.as_deref() != Some("Pervious"))
+            .filter_map(move |mut s| {
+                s.rings.retain_mut(|r| {
+                    *r = thin(r, slack);
+                    r.len() >= 3 && geom::signed_area(r).abs() > 4.0
+                });
+                let holes = s.rings.split_off(1.min(s.rings.len()));
+                let outer = s.rings.pop()?;
+                Some(Paved {
+                    bounds: geom::bounds(outer.iter().copied()),
+                    outer,
+                    holes,
+                    kind,
+                })
+            })
+    };
+    let lots = shapes(lots?, AreaKind::Parking, 0.3);
+    Ok(lots
+        .chain(shapes(drives?, AreaKind::Driveway, 0.2))
+        .collect())
+}
+
+/// Drops the points of a closed ring which lie within `slack` of the rest.
+fn thin(ring: &[DVec2], slack: f64) -> Vec<DVec2> {
+    let line = LineString::new(ring.iter().map(|p| Coord { x: p.x, y: p.y }).collect());
+    let mut out: Vec<DVec2> = line
+        .simplify(slack)
+        .0
+        .iter()
+        .map(|c| DVec2::new(c.x, c.y))
+        .collect();
+    if out.len() > 1 && out[0].distance(out[out.len() - 1]) < 0.05 {
+        out.pop();
+    }
+    out
+}
+
 fn touches(input: &Inputs, ring: &[DVec2]) -> bool {
     let lo = TileId::containing(ring.iter().copied().reduce(DVec2::min).unwrap());
     let hi = TileId::containing(ring.iter().copied().reduce(DVec2::max).unwrap());
@@ -349,13 +446,40 @@ fn platform_level(input: &Inputs, ring: &[DVec2], t: &Tags) -> Option<f64> {
         .map(|(_, z)| z + 0.15)
 }
 
-pub fn lines(input: &Inputs, grader: &Grader) -> HashMap<TileId, Vec<Line>> {
-    let mut out: HashMap<TileId, Vec<Line>> = HashMap::new();
+/// Feet of a sound wall of unknown height.
+const SOUND_WALL: u8 = 12;
+
+/// Sound walls beside state highways which OpenStreetMap lacks.
+fn sound_walls(sources: &Path, known: &SegIndex) -> Result<Vec<(Vec<DVec2>, LineKind)>> {
+    let mut out = Vec::new();
+    for f in layers::read(sources, "cdot-sound-walls")? {
+        let feet = f.text("item_53").trim().parse::<f64>().ok();
+        let kind = LineKind::SoundWall {
+            feet: feet.map_or(SOUND_WALL, |h| h.clamp(5.0, 30.0) as u8),
+            wood: f.text("item_43a") == "Wood",
+        };
+        let fresh = |l: &Vec<DVec2>| {
+            let doubled = l.iter().filter(|p| super::within(known, **p, 20.0)).count();
+            l.len() > 1 && doubled * 2 < l.len()
+        };
+        out.extend(f.parts.into_iter().filter(fresh).map(|l| (l, kind)));
+    }
+    Ok(out)
+}
+
+pub fn lines(input: &Inputs, grader: &Grader) -> Result<HashMap<TileId, Vec<Line>>> {
+    let mut found: Vec<(Vec<DVec2>, LineKind)> = Vec::new();
     for w in &input.osm.ways {
         let t = &w.tags;
         let kind = match t.get("barrier") {
             Some("fence") => LineKind::Fence,
-            Some("wall") if t.is("wall", "noise_barrier") => LineKind::SoundWall,
+            Some("wall") if t.is("wall", "noise_barrier") => {
+                let height = t.get("height").and_then(|h| h.parse::<f64>().ok());
+                LineKind::SoundWall {
+                    feet: height.map_or(SOUND_WALL, |h| (h / 0.3048) as u8),
+                    wood: t.is("material", "wood"),
+                }
+            }
             Some("wall" | "jersey_barrier" | "city_wall") => LineKind::Wall,
             Some("retaining_wall") => LineKind::RetainingWall,
             Some("guard_rail") => LineKind::GuardRail,
@@ -368,7 +492,17 @@ pub fn lines(input: &Inputs, grader: &Grader) -> HashMap<TileId, Vec<Line>> {
                 _ => continue,
             },
         };
-        let p = input.osm.points(w);
+        found.push((input.osm.points(w), kind));
+    }
+    let known = found
+        .iter()
+        .filter(|(_, k)| matches!(k, LineKind::SoundWall { .. }));
+    let known = geom::index(known.map(|(l, _)| (0, &l[..])));
+    let walls = sound_walls(input.sources, &known)?;
+    info!("{} sound walls added", walls.len());
+    found.extend(walls);
+    let mut out: HashMap<TileId, Vec<Line>> = HashMap::new();
+    for (p, kind) in found {
         let mut run: Vec<[f32; 3]> = Vec::new();
         let mut at: Option<TileId> = None;
         let mut flush = |at: Option<TileId>, run: &mut Vec<[f32; 3]>| {
@@ -413,5 +547,5 @@ pub fn lines(input: &Inputs, grader: &Grader) -> HashMap<TileId, Vec<Line>> {
         }
         flush(at, &mut run);
     }
-    out
+    Ok(out)
 }

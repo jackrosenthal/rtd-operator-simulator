@@ -189,6 +189,24 @@ entry.  An entry for a street which the map does not have prints a warning
 during the build.  To compare the packed widths with the outlines, run
 `rtd-data inspect curbs`.
 
+## Scenery
+
+What stands beside the road comes from surveys, best first:
+
+- Buildings: DRCOG's outlines of spring 2024 settle what stands, the shape, and
+  the height.  OpenStreetMap adds names, uses, modeled parts, and buildings
+  drawn since.  Microsoft's outlines serve only where DRCOG did not survey.
+- Roofs: `rtd-data roofs` measures the color and pitch of each packed roof from
+  NAIP, and writes `sources/roofs.bin` for the next `build`.  Run the command
+  again after a change to the building sources.
+- Ground: `Tile::cover` holds DRCOG's land cover of 2020 in 4 m cells, from
+  pavement through bare dirt and dry grass to watered lawn.  Parking lots and
+  driveways are polygons.
+- Trees: city inventories, and then every other crown in the land cover.
+- Corrections: `assets/scenery/buildings.toml` lists what recent aerial photos
+  show and the sources miss, with the place, source, date, and confidence of
+  each.  Check a corridor with `rtd-data imagery --overlay buildings`.
+
 ## People
 
 `rtd-data people` packs the avatars and motion of Microsoft's Rocketbox library

@@ -64,9 +64,15 @@ pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
         path.display()
     );
     let version = u32::from_le_bytes(raw[4..8].try_into()?);
+    let remedy = if version < FORMAT_VERSION {
+        "rebuild the packs with `rtd-data build`"
+    } else {
+        "update this checkout, e.g., with `git rebase main`, and compile again"
+    };
     ensure!(
         version == FORMAT_VERSION,
-        "{} has format {version}, expected {FORMAT_VERSION}; rebuild with `rtd-data build`",
+        "{} has format {version}, but this program reads format {FORMAT_VERSION}: {remedy}, \
+         or set RTD_SIM_DATA to a directory with packs of format {FORMAT_VERSION}",
         path.display()
     );
     Ok(postcard::from_bytes(&zstd::decode_all(&raw[8..])?)?)

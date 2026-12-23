@@ -1,25 +1,43 @@
-//! Merges building footprints: OpenStreetMap first, then Denver's outlines,
-//! then Microsoft's, with heights from whichever source has one.
+//! Merges building footprints.  DRCOG's survey of spring 2024 settles what
+//! stands, how tall, and in what shape.  OpenStreetMap adds names, uses, colors,
+//! towers modeled in parts, and what was built since.  Microsoft's outlines
+//! fill the edges that DRCOG did not survey.
 
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
+use geo::{Area, BooleanOps};
 use glam::DVec2;
 use rayon::prelude::*;
-use rstar::primitives::GeomWithData;
+use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{AABB, RTree, RTreeObject};
 use rtd_core::geo::TileId;
-use rtd_core::world::{AreaKind, BuildingKind, Roof};
+use rtd_core::world::{AreaKind, BuildingKind, RoadClass, Roof};
+use serde::Deserialize;
 
-use crate::geom;
-use crate::layers;
+use crate::imagery::project::US_FOOT;
 use crate::osm::{Osm, Tags};
 use crate::roads::Mask;
+use crate::{drcog, geom, layers};
 
-const FEET: f64 = 0.3048;
+/// Ways and relations with higher numbers were drawn after DRCOG's photos.
+const NEW_WAY: i64 = 1_265_000_000;
+const NEW_RELATION: i64 = 17_400_000;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Source {
+    /// Drawn since DRCOG's photos.
+    OsmNew,
+    Osm,
+    Drcog,
+    Microsoft,
+    /// Drawn by hand.
+    Photo,
+}
 
 #[derive(Clone)]
 pub struct Footprint {
+    pub source: Source,
     pub outer: Vec<DVec2>,
     pub holes: Vec<Vec<DVec2>>,
     pub center: DVec2,
@@ -30,6 +48,7 @@ pub struct Footprint {
     pub kind: Option<BuildingKind>,
     pub roof: Option<Roof>,
     pub color: Option<[u8; 3]>,
+    pub roof_color: Option<[u8; 3]>,
     pub name: Option<String>,
 }
 
@@ -63,6 +82,7 @@ fn footprint(mut outer: Vec<DVec2>, mut holes: Vec<Vec<DVec2>>) -> Option<Footpr
         return None;
     }
     Some(Footprint {
+        source: Source::Osm,
         center: geom::centroid(&outer),
         area,
         outer,
@@ -73,6 +93,7 @@ fn footprint(mut outer: Vec<DVec2>, mut holes: Vec<Vec<DVec2>>) -> Option<Footpr
         kind: None,
         roof: None,
         color: None,
+        roof_color: None,
         name: None,
     })
 }
@@ -84,9 +105,9 @@ pub fn osm_kind(t: &Tags) -> Option<BuildingKind> {
         "house" | "detached" | "semidetached_house" | "terrace" | "bungalow" | "static_caravan"
         | "cabin" | "farm" | "townhouse" => House,
         "garage" | "garages" | "carport" | "shed" => Garage,
-        "apartments" | "residential" | "dormitory" => Apartments,
-        "retail" | "supermarket" | "kiosk" | "restaurant" => Retail,
-        "commercial" | "office" => Office,
+        "apartments" | "dormitory" => Apartments,
+        "retail" | "supermarket" | "kiosk" | "restaurant" | "commercial" => Retail,
+        "office" => Office,
         "industrial" | "warehouse" | "manufacture" | "hangar" | "service" | "barn"
         | "greenhouse" => Industrial,
         "civic" | "public" | "government" | "museum" | "library" | "fire_station" | "stadium" => {
@@ -150,16 +171,17 @@ fn color(t: &Tags) -> Option<[u8; 3]> {
     })
 }
 
-fn from_osm(osm: &Osm, mask: &Mask) -> Vec<Footprint> {
+/// Whole buildings, and buildings modeled in parts.
+fn from_osm(osm: &Osm, mask: &Mask) -> (Vec<Footprint>, Vec<Footprint>) {
     let near = |p: DVec2| mask.contains(&TileId::containing(p));
-    type Tagged<'a> = (Vec<DVec2>, Vec<Vec<DVec2>>, &'a Tags);
+    type Tagged<'a> = (Vec<DVec2>, Vec<Vec<DVec2>>, &'a Tags, bool);
     let mut shapes: Vec<Tagged> = Vec::new();
     for w in &osm.ways {
         let building = w.tags.get("building").is_some_and(|v| v != "no");
         if (building || w.tags.has("building:part")) && w.closed() {
             let p = osm.points(w);
             if near(p[0]) {
-                shapes.push((p, vec![], &w.tags));
+                shapes.push((p, vec![], &w.tags, w.id > NEW_WAY));
             }
         }
     }
@@ -173,16 +195,19 @@ fn from_osm(osm: &Osm, mask: &Mask) -> Vec<Footprint> {
                         .filter(|h| geom::contains(&o, h[0]))
                         .cloned()
                         .collect();
-                    shapes.push((o, holes, &r.tags));
+                    shapes.push((o, holes, &r.tags, r.id > NEW_RELATION));
                 }
             }
         }
     }
     let (mut whole, mut parts) = (Vec::new(), Vec::new());
-    for (outer, holes, t) in shapes {
+    for (outer, holes, t, new) in shapes {
         let Some(mut f) = footprint(outer, holes) else {
             continue;
         };
+        if new {
+            f.source = Source::OsmNew;
+        }
         f.levels = t.num("building:levels").map(|l| l.clamp(1.0, 80.0) as u8);
         f.height = t
             .num("height")
@@ -265,79 +290,60 @@ fn from_osm(osm: &Osm, mask: &Mask) -> Vec<Footprint> {
         "{} buildings under roofs mapped in parts",
         out.len() - bodies
     );
-    out.extend(index.into_iter().filter(|w| !replaced(w)));
-    out
+    let whole = index.into_iter().filter(|w| !replaced(w)).collect();
+    (whole, out)
 }
 
-/// Adds footprints absent from `base`, and fills in missing heights.
-fn overlay(base: Vec<Footprint>, extra: Vec<Footprint>) -> Vec<Footprint> {
-    let centers: RTree<GeomWithData<[f64; 2], usize>> = RTree::bulk_load(
-        extra
-            .iter()
-            .enumerate()
-            .map(|(i, f)| GeomWithData::new(f.center.to_array(), i))
-            .collect(),
-    );
-    let mut base = base;
-    base.par_iter_mut().for_each(|b| {
-        if b.height.is_some() {
-            return;
-        }
-        let best = centers
-            .locate_in_envelope(b.envelope())
-            .map(|g| &extra[g.data])
-            .filter(|e| e.height.is_some() && geom::contains(&b.outer, e.center))
-            .max_by(|x, y| x.area.total_cmp(&y.area));
-        if let Some(e) = best {
-            b.height = e.height;
-            b.kind = b.kind.or(e.kind);
-        }
+fn shape(f: &Footprint, o: DVec2) -> geo::Polygon {
+    let ring = |r: &[DVec2]| {
+        let p = r.iter().chain(r.first()).map(|p| *p - o);
+        geo::LineString::new(p.map(|p| geo::Coord { x: p.x, y: p.y }).collect())
+    };
+    geo::Polygon::new(ring(&f.outer), f.holes.iter().map(|h| ring(h)).collect())
+}
+
+/// Square meters under both.
+fn shared(a: &Footprint, b: &Footprint) -> f64 {
+    let o = a.center;
+    shape(a, o).intersection(&shape(b, o)).unsigned_area()
+}
+
+type Index = RTree<GeomWithData<Rectangle<[f64; 2]>, usize>>;
+
+fn index(list: &[Footprint]) -> Index {
+    let boxes = list.iter().enumerate().map(|(i, f)| {
+        let e = f.envelope();
+        GeomWithData::new(Rectangle::from_corners(e.lower(), e.upper()), i)
     });
-    let index = RTree::bulk_load(base);
-    let new: Vec<bool> = extra
-        .par_iter()
-        .map(|e| {
-            !index
-                .locate_in_envelope_intersecting(e.envelope())
-                .any(|b| geom::contains(&b.outer, e.center) || geom::contains(&e.outer, b.center))
-        })
-        .collect();
-    let mut out: Vec<Footprint> = index.into_iter().collect();
-    out.extend(
-        extra
-            .into_iter()
-            .zip(new)
-            .filter(|(_, n)| *n)
-            .map(|(e, _)| e),
-    );
-    out
+    RTree::bulk_load(boxes.collect())
 }
 
-pub fn merge(
-    osm: &Osm,
-    sources: &Path,
-    mask: &Mask,
-    on_road: impl Fn(DVec2) -> bool + Sync,
-) -> Result<Vec<Footprint>> {
-    let near = |p: DVec2| mask.contains(&TileId::containing(p));
-    let (base, (denver, ms)) = rayon::join(
-        || from_osm(osm, mask),
-        || {
-            rayon::join(
-                || layers::read(sources, "denver-buildings"),
-                || layers::ms_buildings(sources, near),
-            )
-        },
-    );
-    let denver: Vec<Footprint> = denver?
+/// Which of `list` each of `of` overlaps, and by how much.
+fn overlaps(of: &[Footprint], list: &[Footprint], index: &Index) -> Vec<Vec<(usize, f64)>> {
+    of.par_iter()
+        .map(|f| {
+            index
+                .locate_in_envelope_intersecting(f.envelope())
+                .map(|b| (b.data, shared(f, &list[b.data])))
+                .filter(|(_, a)| *a > 1.0)
+                .collect()
+        })
+        .collect()
+}
+
+/// Structures of DRCOG's survey.
+fn from_drcog(sources: &Path, near: impl Fn(DVec2) -> bool + Sync) -> Result<Vec<Footprint>> {
+    use BuildingKind::*;
+    let shapes = drcog::read(sources, drcog::BUILDINGS, near)?;
+    Ok(shapes
         .into_par_iter()
-        .filter(|f| near(f.parts[0][0]))
-        .filter_map(|mut f| {
-            let holes = f.parts.split_off(1);
-            let mut b = footprint(f.parts.pop()?, holes)?;
-            b.height = f.num("BLDG_HEIGH").map(|h| h * FEET).filter(|h| *h > 1.5);
-            use BuildingKind::*;
-            b.kind = match f.text("BLDG_TYPE") {
+        .filter_map(|mut s| {
+            let holes = s.rings.split_off(1);
+            let mut b = footprint(s.rings.pop()?, holes)?;
+            b.source = Source::Drcog;
+            let height = s.attributes.height.map(|h| h * US_FOOT);
+            b.height = height.filter(|h| *h > 1.5);
+            b.kind = match s.attributes.building.as_deref().unwrap_or("") {
                 "Residential" if b.area > 450.0 => Some(Apartments),
                 "Residential" => Some(House),
                 "Garage/Shed" => Some(Garage),
@@ -345,28 +351,265 @@ pub fn merge(
                 "Public" => Some(Civic),
                 "Medical" => Some(Hospital),
                 "Parking Structure" => Some(Parking),
+                "Commercial" if b.height.is_some_and(|h| h > 14.0) => Some(Office),
+                "Tank" => Some(Tank),
                 "Foundation/Ruin" => return None,
                 _ => None,
             };
-            Some(b)
+            // Playhouses and bins cost as much to draw as houses.
+            (b.area > 12.0).then_some(b)
         })
+        .collect())
+}
+
+/// Counts for the log.
+#[derive(Default)]
+struct Tally {
+    replaced: usize,
+    kept: usize,
+    new: usize,
+    gone: usize,
+}
+
+/// Gives DRCOG's shapes the tags of OpenStreetMap, and keeps what each knows
+/// better.
+fn join(
+    whole: Vec<Footprint>,
+    parts: Vec<Footprint>,
+    mut survey: Vec<Footprint>,
+    standing: &[DVec2],
+) -> (Vec<Footprint>, Tally) {
+    let mut tally = Tally::default();
+    let ix = index(&survey);
+    let surveyed = |p: DVec2| {
+        ix.locate_in_envelope_intersecting(geom::around(p, 150.0))
+            .next()
+            .is_some()
+    };
+    // Square meters of each surveyed shape under a building kept from
+    // OpenStreetMap.
+    let mut taken = vec![0.0; survey.len()];
+    let mut out = Vec::new();
+    for (mut p, over) in std::iter::zip(parts.clone(), overlaps(&parts, &survey, &ix)) {
+        for &(j, a) in &over {
+            taken[j] += a;
+        }
+        let best = over.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((j, _)) = best {
+            p.height = p.height.or(survey[*j].height);
+        }
+        out.push(p);
+    }
+    let over = overlaps(&whole, &survey, &ix);
+    let mut largest = vec![0.0; survey.len()];
+    let mut tags: Vec<Option<usize>> = vec![None; survey.len()];
+    for (i, (w, over)) in whole.iter().zip(&over).enumerate() {
+        let covered: f64 = over.iter().map(|o| o.1).sum();
+        if covered < 0.15 * w.area {
+            let small = w.area < 40.0 || w.kind == Some(BuildingKind::Shelter);
+            if w.source == Source::OsmNew {
+                tally.new += 1;
+            } else if surveyed(w.center)
+                && !small
+                && !standing.iter().any(|p| p.distance(w.center) < 5.0)
+            {
+                tally.gone += 1;
+                let (lat, lon) = rtd_core::geo::unproject(w.center);
+                tracing::debug!(
+                    "gone by 2024: {lat:.5},{lon:.5} {:.0} m² {:?}",
+                    w.area,
+                    w.name
+                );
+                continue;
+            } else {
+                tally.kept += 1;
+            }
+            out.push(w.clone());
+            continue;
+        }
+        // One of several units under a roof traced as one.
+        let unit = over
+            .iter()
+            .find(|(j, a)| *a > 0.6 * w.area && survey[*j].area > 1.8 * w.area);
+        if let Some(&(j, a)) = unit
+            && w.min_height < 1.0
+        {
+            taken[j] += a;
+            let mut w = w.clone();
+            w.height = survey[j].height;
+            out.push(w);
+            tally.kept += 1;
+            continue;
+        }
+        if w.min_height > 1.0 {
+            out.push(w.clone());
+            tally.kept += 1;
+            continue;
+        }
+        tally.replaced += 1;
+        for &(j, a) in over {
+            if a > largest[j] && a > 0.3 * survey[j].area {
+                largest[j] = a;
+                tags[j] = Some(i);
+            }
+        }
+    }
+    for (j, tag) in tags.into_iter().enumerate() {
+        let Some(i) = tag else {
+            continue;
+        };
+        let w = &whole[i];
+        let main = over[i].iter().all(|o| o.1 <= largest[j]);
+        let alone = over[i].iter().filter(|o| o.1 > 0.05 * w.area).count() == 1;
+        let s = &mut survey[j];
+        s.kind = w.kind.or(s.kind);
+        s.color = w.color;
+        s.roof = w.roof.filter(|_| alone);
+        s.levels = w.levels.filter(|_| alone);
+        if main {
+            s.name.clone_from(&w.name);
+        }
+    }
+    let free = survey
+        .into_iter()
+        .zip(taken)
+        .filter(|(s, t)| *t < 0.5 * s.area);
+    out.extend(free.map(|(s, _)| s));
+    (out, tally)
+}
+
+#[derive(Deserialize)]
+struct Standing {
+    at: Vec<[f64; 2]>,
+}
+
+#[derive(Deserialize)]
+struct Gone {
+    outline: Vec<[f64; 2]>,
+    place: String,
+}
+
+#[derive(Deserialize)]
+struct Added {
+    place: String,
+    outlines: Vec<Vec<[f64; 2]>>,
+    kind: BuildingKind,
+    height: f64,
+    name: Option<String>,
+}
+
+/// What newer photos show, from `assets/scenery/buildings.toml`.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Corrections {
+    standing: Vec<Standing>,
+    gone: Vec<Gone>,
+    building: Vec<Added>,
+}
+
+fn world(p: &[f64; 2]) -> DVec2 {
+    rtd_core::geo::project(p[0], p[1])
+}
+
+impl Corrections {
+    fn read() -> Result<Self> {
+        toml::from_str(include_str!("../../../assets/scenery/buildings.toml"))
+            .context("assets/scenery/buildings.toml")
+    }
+
+    fn apply(self, all: &mut Vec<Footprint>) {
+        for g in &self.gone {
+            let area: Vec<DVec2> = g.outline.iter().map(world).collect();
+            let n = all.len();
+            all.retain(|f| !geom::contains(&area, f.center));
+            if all.len() == n {
+                tracing::warn!("no building to remove at {}", g.place);
+            }
+        }
+        for a in &self.building {
+            for o in &a.outlines {
+                let Some(mut f) = footprint(o.iter().map(world).collect(), vec![]) else {
+                    tracing::warn!("bad outline of {}", a.place);
+                    continue;
+                };
+                f.source = Source::Photo;
+                f.kind = Some(a.kind);
+                f.height = Some(a.height);
+                f.name.clone_from(&a.name);
+                all.retain(|o| {
+                    o.center.distance(f.center) > 400.0 || shared(o, &f) < 0.3 * o.area.min(f.area)
+                });
+                all.push(f);
+            }
+        }
+    }
+}
+
+/// `on_road` tells whether a point lies in a way of a class for which the
+/// function returns true.
+pub fn merge(
+    osm: &Osm,
+    sources: &Path,
+    mask: &Mask,
+    on_road: impl Fn(DVec2, fn(RoadClass) -> bool) -> bool + Sync,
+) -> Result<Vec<Footprint>> {
+    let near = |p: DVec2| mask.contains(&TileId::containing(p));
+    let ((whole, parts), (survey, ms)) = rayon::join(
+        || from_osm(osm, mask),
+        || {
+            rayon::join(
+                || from_drcog(sources, near),
+                || layers::ms_buildings(sources, near),
+            )
+        },
+    );
+    let mut survey = survey?;
+    let n = survey.len();
+    // Footbridges, gantries, and canopies.
+    survey.retain(|s| s.area > 1500.0 || !on_road(s.center, |c| c < RoadClass::Service));
+    let over = n - survey.len();
+    let counts = (whole.len() + parts.len(), survey.len());
+    let fixes = Corrections::read()?;
+    let standing: Vec<DVec2> = fixes
+        .standing
+        .iter()
+        .flat_map(|s| &s.at)
+        .map(world)
         .collect();
+    let (mut all, tally) = join(whole, parts, survey, &standing);
+    let ix = index(&all);
     let ms: Vec<Footprint> = ms?
         .into_par_iter()
         .filter_map(|(mut parts, h)| {
             let holes = parts.split_off(1);
             let mut b = footprint(parts.pop()?, holes)?;
+            b.source = Source::Microsoft;
             b.height = h;
-            (!on_road(b.center)).then_some(b)
+            let clear = ix
+                .locate_in_envelope_intersecting(geom::around(b.center, 150.0))
+                .all(|o| all[o.data].source != Source::Drcog)
+                && !ix
+                    .locate_in_envelope_intersecting(b.envelope())
+                    .any(|o| shared(&b, &all[o.data]) > 1.0);
+            (clear && !on_road(b.center, |_| true)).then_some(b)
         })
         .collect();
-    let counts = (base.len(), denver.len(), ms.len());
-    let all = overlay(overlay(base, denver), ms);
+    let microsoft = ms.len();
+    all.extend(ms);
+    let fixed = (fixes.building.len(), fixes.gone.len());
+    fixes.apply(&mut all);
     tracing::info!(
-        "buildings: {} from OpenStreetMap, {} from Denver, {} from Microsoft, {} merged",
+        "buildings: {} from OpenStreetMap, {} from DRCOG; {} took DRCOG's shape, {} new and {} \
+         others kept, {} gone by 2024; {microsoft} from Microsoft, {over} over streets left out, {} added and \
+         {} removed by hand, {} in all",
         counts.0,
         counts.1,
-        counts.2,
+        tally.replaced,
+        tally.new,
+        tally.kept,
+        tally.gone,
+        fixed.0,
+        fixed.1,
         all.len()
     );
     Ok(all)
@@ -388,10 +631,10 @@ pub fn finish(f: &Footprint, zone: Option<AreaKind>) -> (BuildingKind, f64, u8, 
         _ => Retail,
     });
     // Mapped as houses, but too big for one.
-    let kind = if kind == House && f.area > 900.0 {
-        Apartments
-    } else {
-        kind
+    let kind = match kind {
+        House if f.area > 900.0 => Apartments,
+        Retail if f.height.is_some_and(|h| h > 12.0) => Office,
+        _ => kind,
     };
     let height = f
         .height
@@ -410,6 +653,7 @@ pub fn finish(f: &Footprint, zone: Option<AreaKind>) -> (BuildingKind, f64, u8, 
             Church => 10.0,
             Hotel => 13.0,
             Parking => 10.0,
+            Tank => 9.0,
             Shelter => 4.2,
             _ => 5.5,
         })

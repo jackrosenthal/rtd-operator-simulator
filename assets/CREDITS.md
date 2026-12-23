@@ -128,16 +128,19 @@ downloads the sources, and `rtd-data build` compiles derived packs.
 | [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program), 1/3 and 1 arc-second | Terrain | Public domain | U.S. Geological Survey |
 | [NLCD Tree Canopy Cover 2021](https://www.mrlc.gov/data/type/tree-canopy) | Density of the foothills forest | Public domain | USDA Forest Service, MRLC |
 | [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) | Footprints and heights where the other sources lack a building | ODbL 1.0 | Microsoft |
-| [Denver Open Data Catalog](https://opendata-geospatialdenver.hub.arcgis.com): building outlines, tree inventory, traffic signals, and transit lanes | Building heights, trees, signals, and bus lanes | Public, "as is"; the city disclaims liability | City and County of Denver |
+| [Denver Open Data Catalog](https://opendata-geospatialdenver.hub.arcgis.com): tree inventory, traffic signals, and transit lanes | Trees, signals, and bus lanes | Public, "as is"; the city disclaims liability | City and County of Denver |
 | [DRCOG Regional Data Catalog](https://data.drcog.org): "Edge of Pavement Polygons 2024" | Pavement outlines and medians | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | DRCOG Regional Data Catalog |
 | Denver's [Colfax BRT project](https://denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/Colfax-BRT) page | Layout of the center bus lanes on East Colfax Avenue | Facts only | City and County of Denver |
 | Denver's [16th Street Mall project](https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/16th-Street-Mall) page | Center-running bus lanes on 16th Street | Facts only | City and County of Denver |
 | CDOT's [Central 70 fact sheet](https://codot.gov/projects/archived-project-sites/i70east/assets/collateral/fact-sheets/design/english-current/lowered-section-fact-sheet_1-2022_eng.pdf) | Depth of I-70 between York Street and Colorado Boulevard | Facts only | Colorado Department of Transportation |
+| "Building Roofprints 2024", "Parking 2024", "Driveways 2024", and "Land Cover 2020", [Regional Data Catalog](https://data.drcog.org). DRCOG, 2024. Web. 23 Dec. 2026 | Shapes, heights, and uses of buildings; parking lots; driveways; lawns; and trees which no inventory covers | CC BY 3.0 | Denver Regional Council of Governments (DRCOG) |
+| [NAIP](https://planetarycomputer.microsoft.com/dataset/naip) aerial photos, September 2023 | Colors and pitches of roofs, measured; the photos are not bundled | Public domain | USDA Farm Service Agency |
+| CDOT's [Noise Barriers](https://dtdapps.codot.gov/server/rest/services/Webapps/open_data_sde/FeatureServer/35) | Places, heights, and materials of sound walls, which stay under this license in the packs | CC BY-SA 4.0 | Colorado Department of Transportation |
 | [Boulder tree inventory](https://open-data.bouldercolorado.gov) | Trees | CC0 1.0 | City of Boulder |
 
 Files in `landmarks/massing/` derive from OpenStreetMap buildings and heights,
 and fall under the ODbL.  Files in `landmarks/relief/` derive from the USGS 3D
 Elevation Program.  The murals drawn in code are original artwork.
 
-The road, rail, and tile packs derive from OpenStreetMap and Microsoft data.
-Anyone who distributes those packs must do so under the ODbL.
+The road, rail, and tile packs derive from OpenStreetMap, DRCOG, and Microsoft
+data.  Anyone who distributes those packs must do so under the ODbL.

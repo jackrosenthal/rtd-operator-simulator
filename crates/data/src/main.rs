@@ -9,6 +9,7 @@ mod canopy;
 mod crossings;
 mod curbs;
 mod dem;
+mod drcog;
 mod ease;
 mod folds;
 mod geom;
@@ -16,6 +17,7 @@ mod ground;
 mod gtfs;
 mod imagery;
 mod inspect;
+mod landcover;
 mod lanes;
 mod layers;
 mod layout;
@@ -28,6 +30,7 @@ mod people;
 mod rails;
 mod ridership;
 mod roads;
+mod roofs;
 mod sources;
 mod strands;
 mod survey;
@@ -96,6 +99,9 @@ enum Command {
     },
     /// Draw the packed map over aerial imagery.
     Imagery(imagery::Imagery),
+    /// Measure the colors of the packed roofs from aerial photos, for the next
+    /// `build`.
+    Roofs,
     /// Look inside the packs.
     #[command(subcommand)]
     Inspect(inspect::Inspect),
@@ -132,6 +138,7 @@ fn main() -> Result<()> {
         }
         Command::People { keep } => people::build(&data, keep),
         Command::Voice => voice::build(&data),
+        Command::Roofs => roofs::run(&data),
         Command::Imagery(i) => imagery::run(&data, &i),
         Command::Inspect(i) => inspect::run(&data, i),
         Command::Observations(o) => observations::run(o),

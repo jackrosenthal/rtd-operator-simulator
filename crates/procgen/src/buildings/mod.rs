@@ -199,6 +199,7 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         House => homes::house(c, b, l, d),
         Garage => homes::garage(c, b, l, d),
         Shelter => commercial::canopy(c, b, l, d),
+        Tank => tank(c, b, l, d),
         Parking => commercial::parking(c, b, l, d),
         Church => industrial::church(c, b, l, d),
         School if l.district == District::Campus => commercial::sandstone(c, b, l, d),
@@ -271,6 +272,25 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 commercial::small_shop(c, b, l, d);
             }
         }
+    }
+}
+
+/// Water and fuel tanks: painted steel under a shallow lid.
+fn tank(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
+    let mut rng = l.rng(1);
+    let paint = rng.pick(&[
+        [226, 224, 214, 255],
+        [206, 196, 172, 255],
+        [168, 178, 164, 255],
+    ]);
+    let s = crate::kit::Skin::new(c.palette.matte, paint);
+    let top = l.base + l.height;
+    b.band(s, &l.outer, l.base - 0.3, top);
+    b.floor(s.shaded(0.94), &l.poly, top, true);
+    if d == Detail::Near {
+        // Rail around the lid.
+        let rail = crate::kit::inset(&l.outer, 0.15);
+        b.band(s.shaded(0.8), &rail, top + 0.95, top + 1.05);
     }
 }
 

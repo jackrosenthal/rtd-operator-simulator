@@ -35,6 +35,7 @@ fn tile(x: i32, y: i32) -> Tile {
         areas: vec![],
         lines: vec![],
         props: vec![],
+        cover: vec![],
     }
 }
 
@@ -269,6 +270,7 @@ fn each_obstacle_is_visited_once() {
         kind: BuildingKind::Station,
         roof: Roof::Flat,
         color: None,
+        roof_color: None,
         name: None,
     });
     pack::save(&pack::tile_path(&dir.0, t.id), &t).unwrap();

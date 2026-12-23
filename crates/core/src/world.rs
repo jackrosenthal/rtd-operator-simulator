@@ -210,6 +210,8 @@ pub struct RailEdge {
 }
 
 pub const TERRAIN_CELLS: usize = 64;
+/// Cells of [`Tile::cover`] along a side.
+pub const COVER_CELLS: usize = 128;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Tile {
@@ -228,6 +230,23 @@ pub struct Tile {
     pub areas: Vec<Area>,
     pub lines: Vec<Line>,
     pub props: Vec<Prop>,
+    /// What grows on open ground, in `COVER_CELLS^2` cells, row-major from the
+    /// southwest corner: from 1 for bare soil, over 128 for dry prairie, to 255
+    /// for watered lawn, and 0 for pavement.  Empty where nothing is known.
+    pub cover: Vec<u8>,
+}
+
+impl Tile {
+    /// Ground cover at meters from the southwest corner: `None` where nothing
+    /// is known, and `Some(0.0)` on pavement.
+    pub fn cover_at(&self, x: f32, y: f32) -> Option<f32> {
+        let cell = |v: f32| {
+            let n = COVER_CELLS as f32;
+            (v / crate::geo::TILE_SIZE as f32 * n).clamp(0.0, n - 1.0) as usize
+        };
+        let v = self.cover.get(cell(y) * COVER_CELLS + cell(x))?;
+        Some(f32::from(*v) / 255.0)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -248,7 +267,10 @@ pub struct Building {
     pub levels: u8,
     pub kind: BuildingKind,
     pub roof: Roof,
+    /// Walls.
     pub color: Option<[u8; 3]>,
+    /// Average color of the roof from above, in sRGB.
+    pub roof_color: Option<[u8; 3]>,
     pub name: Option<String>,
 }
 
@@ -269,6 +291,8 @@ pub enum BuildingKind {
     Station,
     Shelter,
     Other,
+    /// Water or fuel tank, usually round.
+    Tank,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -308,6 +332,8 @@ pub enum AreaKind {
     Sport,
     Cemetery,
     Airfield,
+    /// Paved way from the street to a garage or a yard.
+    Driveway,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -321,7 +347,7 @@ pub enum LineKind {
     Fence,
     Wall,
     RetainingWall,
-    SoundWall,
+    SoundWall { feet: u8, wood: bool },
     GuardRail,
     Hedge,
     PowerLine,

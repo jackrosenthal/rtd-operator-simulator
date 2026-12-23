@@ -1,7 +1,7 @@
 //! Brick blocks, storefronts, towers, apartments, and institutions.
 
 use glam::{Vec2, Vec3};
-use rtd_core::world::BuildingKind;
+use rtd_core::world::{BuildingKind, Roof};
 use rtd_render::Surface;
 
 use super::Ctx;
@@ -76,6 +76,23 @@ pub struct Block {
 pub fn top(c: &Ctx, b: &mut Builder, l: &Lot, wall: Skin, cap: Skin, rise: f32, d: Detail) {
     let z = l.base + l.height;
     let mut rng = l.rng(9);
+    if l.rise > 0.0
+        && let Some(rects) = roofs::cover(&l.outer)
+    {
+        let shingle = Skin::from(Surface::RoofShingle).shaded(rng.range(0.7, 1.0));
+        for r in rects {
+            let s = roofs::Pitched {
+                roof: l.roofed(c.palette.shingle, shingle),
+                gable: wall,
+                trim: cap,
+                pitch: l.rise / r.half.min_element().max(l.rise / 0.4),
+                overhang: 0.5,
+                hip: l.roof() == Roof::Hipped,
+            };
+            roofs::pitched(b, &r.along(), z, &s, d);
+        }
+        return;
+    }
     let deck = if rng.chance(0.6) {
         Surface::RoofMembrane
     } else {
@@ -87,7 +104,10 @@ pub fn top(c: &Ctx, b: &mut Builder, l: &Lot, wall: Skin, cap: Skin, rise: f32, 
         &l.poly,
         z,
         &Flat {
-            deck: Skin::from(deck).shaded(rng.range(0.7, 1.0)),
+            deck: l.roofed(
+                c.palette.membrane,
+                Skin::from(deck).shaded(rng.range(0.7, 1.0)),
+            ),
             parapet: wall.shaded(0.9),
             cap,
             rise,
