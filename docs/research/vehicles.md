@@ -99,7 +99,7 @@ RTD fits the same operator equipment across the fleet.  **C** [Trailblazer][tb]
 |---|---|---|
 | Operator barrier | Clear plexiglass door with a latch, on the aisle side | (0.0, -0.45), from z -0.1 to 1.1 |
 | Vehicle computer | INIT COPILOTpc2 with a TOUCHmon touch screen | (0.55, -0.42, 0.40) |
-| Handset | In a cradle, with a transmit button | (0.45, -0.50, 0.20) |
+| Handset | In a cradle, with a transmit button.  On the 40-foot Gillig, on the left pillar between the side window and the windshield: **C**, photo of 6095 in `bus-driver-area` | (1.14, 0.53, 0.50) |
 | Farebox | Keypad and ticket printer facing the operator | (0.75, -0.75, 0.10) |
 | Card validator | Reader facing the door | (0.80, -1.10, 0.35) |
 | Interior mirror | Wide, above the windshield | (0.85, -0.35, 1.05) |
@@ -209,11 +209,12 @@ console.  The barrier runs diagonally, from the column behind the seat to the fa
       [ indicator lamp strip: two rows across the top, z 0.95 ]
 
   mirror                                                       mirror
+  handset, on the pillar
   +--------+---------------+------------------+-------------+
   | shift  | LEFT PANEL    | CENTER PANEL     | RIGHT PANEL |  INIT
   | R N D  | climate, fans | (air) (speed)    | kneel       |  screen
   |        | wiper, washer |     (fuel)       | ramp        |
-  +--------+---------------+--( wheel )-------+-------------+ handset
+  +--------+---------------+--( wheel )-------+-------------+
   | ignition panel |
   | door handle    |   left foot       brake  throttle        farebox
   | rear console   |   turn L, turn R,

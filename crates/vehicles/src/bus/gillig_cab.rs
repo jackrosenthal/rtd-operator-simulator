@@ -355,7 +355,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
     );
     c.seat();
     c.terminal(v3(0.62, -0.47, 0.50), v3(0.86, -0.47, 0.30));
-    c.handset(v3(0.60, -0.60, 0.16));
+    c.handset(v3(1.14, 0.533, 0.50), 1.35);
     c.farebox(v3(-0.95, -0.24, FLOOR), 2.4);
     c.validator(v3(-0.76, -0.62, 1.44), v3(-0.62, -0.78, 0.08), RAIL.z);
     c.fixed("cab.rail", Level::Near, rail);
@@ -616,6 +616,9 @@ fn room(b: &mut Builder) {
             sign_size("extinguisher"),
         );
     }
+    // Pillar between the operator's window and the windshield.
+    b.set(Mat::Satin, 0x1c1d1f);
+    b.block(v3(-0.42, 1.185, 1.24), v3(-0.20, 1.225, 2.46), 0.012);
     // Panel above the operator's window, with papers and small lamps.
     b.set(Mat::Matte, 0x1b1c1e);
     b.block(v3(-2.10, 1.09, 2.42), v3(-0.50, 1.21, 2.74), 0.015);

@@ -1135,11 +1135,12 @@ impl Cab<'_> {
         crate::bus::common::screen(self.m, self.detail, name, center, normal, size, pixels, led)
     }
 
-    /// Radio handset in a cradle, with a coiled cord.
-    pub fn handset(&mut self, at: Vec3) {
+    /// Radio handset in a cradle, with a coiled cord.  `turn` is the angle
+    /// from straight back toward the middle of the bus.
+    pub fn handset(&mut self, at: Vec3, turn: f32) {
         let c = self.place.at(at.x, at.y, at.z);
         let xf = Affine3A::from_rotation_translation(
-            Quat::from_rotation_z(PI + 0.5 * self.place.side),
+            Quat::from_rotation_z(PI + turn * self.place.side),
             c,
         );
         self.part("cab.cradle", Some(0), xf, |b| {

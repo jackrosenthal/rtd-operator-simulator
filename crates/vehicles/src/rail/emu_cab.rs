@@ -231,7 +231,7 @@ pub fn build(m: &mut VehicleModel, end: End, shell: &Shell) {
     c.panels(&panels(), &ART);
     displays(&mut c);
     handles(&mut c);
-    c.handset(v3(0.42, -0.50, 0.62));
+    c.handset(v3(0.42, -0.50, 0.62), 0.5);
     c.visor(
         "sun_shade",
         "Sun shade",
