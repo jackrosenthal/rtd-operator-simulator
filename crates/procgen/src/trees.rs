@@ -259,9 +259,10 @@ impl Sprig {
 
 /// Leaves or twigs on a card.  Bright, since vertex colors tint the result.
 fn sprig(kind: Sprig) -> Image {
-    const N: usize = 256;
-    let n = N as f32;
-    let mut c = Canvas::new(N, N);
+    // Twigs are much finer than leaves.
+    let size = if kind == Sprig::Bare { 512 } else { 256 };
+    let n = size as f32;
+    let mut c = Canvas::new(size, size);
     let mut r = Rng::new(kind as u64 + 11);
     let gray = |r: &mut Rng, lo: f32, hi: f32| {
         let v = r.range(lo, hi);
@@ -388,19 +389,19 @@ fn sprig(kind: Sprig) -> Image {
             }
         }
         Sprig::Bare => {
-            let mut stack = vec![(Vec2::new(n / 2.0, n), -PI / 2.0, n * 0.3, 5.5f32, 0)];
+            let mut stack = vec![(Vec2::new(n / 2.0, n), -PI / 2.0, n * 0.27, 8.0f32, 0)];
             while let Some((p, a, len, w, level)) = stack.pop() {
                 let bend = a + r.range(-0.15, 0.15);
                 let q = p + turn(bend) * len;
-                let v = r.range(0.75, 1.0);
+                let v = r.range(0.7, 1.0);
                 c.stroke(p, q, w, w * 0.7, [v; 3]);
-                if level < 4 {
+                if level < 5 {
                     let kids = if r.chance(0.55) { 3 } else { 2 };
                     for k in 0..kids {
                         let spread = (k as f32 - (kids - 1) as f32 / 2.0) * 0.62;
                         let next = len * r.range(0.66, 0.9);
                         let b = bend + spread + r.range(-0.2, 0.2);
-                        stack.push((q, b, next, (w * 0.7).max(2.1), level + 1));
+                        stack.push((q, b, next, (w * 0.7).max(2.4), level + 1));
                     }
                 }
             }
@@ -724,7 +725,7 @@ fn deciduous(
     }
     if bare {
         b.sky = 170;
-        let twig = mix(h.bark, rgb(0x4a4038), 0.6);
+        let twig = mix(h.bark, rgb(0x54483e), 0.85);
         for (i, a) in k.anchors.iter().enumerate() {
             if coarse && i % 2 == 1 {
                 continue;
@@ -836,7 +837,8 @@ impl Trees {
                 [false, true].map(|coarse| deciduous(s, &h, &k, r, coarse, day, &skins))
             };
             let (near, middle) = (near.finish(), middle.finish());
-            let far = impostor(up, &near, &sprigs);
+            let bare = !s.evergreen() && s.foliage(day).share < 0.35;
+            let far = impostor(up, &near, &sprigs, bare);
             up.upload_lods(&[lod(near, 0.24), lod(middle, 0.075), lod(far, 0.006)])
         };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
@@ -878,8 +880,9 @@ fn impostor(
     up: &Uploader,
     mesh: &MeshData,
     sprigs: &HashMap<Sprig, (Image, MaterialId)>,
+    bare: bool,
 ) -> MeshData {
-    const SIZE: [usize; 2] = [128, 160];
+    const SIZE: [usize; 2] = [256, 256];
     let bounds = mesh
         .positions
         .iter()
@@ -917,7 +920,7 @@ fn impostor(
     }
     let mat = up.add_material(&Material {
         shading: Shading::Foliage {
-            translucency: 0.4,
+            translucency: if bare { 0.0 } else { 0.4 },
             wind: 0.03,
         },
         color_map: Some(up.create_image(canvas.finish())),
@@ -934,7 +937,8 @@ fn impostor(
         let up = Vec3::Z * span.y;
         let mut vertex = |p: Vec3, uv: Vec2| {
             let n = (p.with_z(p.z * 0.4) / span.x + Vec3::Z * 0.6).normalize();
-            let shade = rgb(0xf4f4f4);
+            // Twigs shade each other, which a flat picture cannot.
+            let shade = rgb(if bare { 0x9a9a9a } else { 0xf4f4f4 });
             b.vertex(p, n, right.normalize().extend(1.0), uv, shade)
         };
         let v = [

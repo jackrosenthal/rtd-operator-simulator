@@ -64,7 +64,9 @@ fn cutout(v: Varyings) -> bool {
         // Mips average thin twigs away; from afar, cover a share of the
         // pixels, which the temporal filter blends.
         let far = saturate(mip - 0.5);
-        return a * (1.0 + 0.3 * far) < mix(0.45, 0.06 + 0.88 * dither(v.clip.xy), far);
+        // Pictures of whole trees are dense enough.
+        let more = select(1.1, 0.2, m.params.y < 0.04);
+        return a * (1.0 + more * far) < mix(0.45, 0.06 + 0.88 * dither(v.clip.xy), far);
     }
     if m.kind == KIND_FOLIAGE {
         // Single leaves and gaps, finer than the picture of a branch.
