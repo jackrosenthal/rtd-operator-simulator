@@ -1,0 +1,1977 @@
+# Rail service facts.  docs/research/rail-operations.md explains the sources.
+#
+#   confidence  confirmed: RTD, or RTD's operator, states the fact.
+#               inferred: derived from a source, such as a map.
+#               assumed: a placeholder.  Never present the value as real.
+#   source      a key of [sources]; `cite` locates the passage
+#   doors       side of the train, facing the direction of travel.  `also` marks
+#               a second platform on the far side of the same track.
+#
+# Stop IDs come from the September 27, 2026, GTFS feed, and change over time.
+# Skip any stop, line, or station which the loaded feed lacks.
+# Coordinates derived from OpenStreetMap: © OpenStreetMap contributors, ODbL.
+
+[sources]
+gtfs = { title = "RTD GTFS, version Sep26-37508-26-27-20261222-123606", url = "https://www.rtd-denver.com/files/gtfs/google_transit.zip" }
+track_access = { title = "RTD Rail Operations Track Access Guide (December 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1765912972/Track_Access_Guide_vbgadg.pdf" }
+rulebook = { title = "RTD Rail Operations Rulebook, in the packet of board meeting 3707 (October 22, 2024), p. 577-643", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3707" }
+eop = { title = "RTD Emergency Operations Plan, commuter rail annex, in the packet of board meeting 3886 (October 28, 2025), p. 333-335", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3886" }
+events = { title = "RTD High-Volume Events Plan, in the packet of board meeting 3955 (June 23, 2026), p. 116-147", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3955" }
+events_slides = { title = "High-volume events slides, board meeting 3844 (October 7, 2025), packet p. 61-62", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3844" }
+lrt_criteria = { title = "RTD Light Rail Design Criteria (2024)", url = "https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf" }
+cr_criteria = { title = "RTD Commuter Rail Design Criteria (April 2009)", url = "https://cdn.rtd-denver.com/image/upload/v1694642686/RTD%20Web/Doing%20Business/Construction%20Engineering/RTD-Commuter-Rail-Design-Criteria-Revised-040109_vduzxh.pdf" }
+warning_plan = { title = "Crossing Warning Time Action Plan (December 2018)", url = "https://ewscripps.brightspotcdn.com/5e/fa/acbb2b034c0c8cedc4229080c843/rtdc-crossing-warning-time-action-plan-cora-release.pdf" }
+board_2017 = { title = "RTD board packet, October 24, 2017", url = "http://rtd.iqm2.com/Citizens/FileOpen.aspx?Type=1&ID=2613&Inline=True" }
+changes_sep = { title = "RTD September 2026 service changes", url = "https://www.rtd-denver.com/service-changes/final-september-2026-service-changes" }
+railproject = { title = "RTD Downtown Rail Reconstruction Project", url = "https://www.rtd-denver.com/railproject" }
+cr_vehicle = { title = "RTD commuter rail vehicle facts", url = "https://rtd-denver.com/reports-and-policies/facts-figures/commuter-rail-vehicle" }
+tight_curve = { title = "CBS Colorado, the new train to DIA will never go too fast on a tight curve", url = "https://www.cbsnews.com/colorado/news/the-new-train-to-dia-will-never-go-too-fast-on-a-tight-curve/" }
+quiet_a = { title = "CBS Colorado, A Line quiet zones", url = "https://www.cbsnews.com/colorado/news/a-line-quiet-zones-rtd-train-dia" }
+quiet_g = { title = "CBS Colorado, G Line quiet zones", url = "https://www.cbsnews.com/colorado/news/rtd-g-line-quiet-zones-wheat-ridge-arvada-commuter-rail" }
+longer_a = { title = "Streetsblog Denver, longer airport trains (February 28, 2019)", url = "https://denver.streetsblog.org/2019/02/28/longer-airport-trains-rolling-after-ridership-increased-6-percent/" }
+osm = { title = "OpenStreetMap", url = "https://www.openstreetmap.org/copyright" }
+geometry = { title = "Estimate from OpenStreetMap curves and the 2009 commuter rail superelevation formula", url = "" }
+game = { title = "Game assumption", url = "" }
+
+[mode.light-rail]
+power = "750 V DC overhead"
+signals = "Automatic block signals with train stops off the street; bar signals and line of sight on the street"
+max_mph = 55
+# Exceeding 57 mph brings an irretrievable stop.
+overspeed_mph = 57
+max_cars = 4
+car_length_ft = 80.5
+platform_height_in = 6
+high_block = true
+source = "lrt_criteria"
+overspeed_source = "rulebook"
+confidence = "confirmed"
+
+[mode.commuter-rail]
+power = "25 kV AC, 60 Hz overhead"
+signals = "Cab signals with a Wabtec I-ETMS positive train control overlay; wayside signals only at interlockings"
+max_mph = 79
+max_cars = 4
+car_length_ft = 85
+platform_height_in = 48
+high_block = false
+source = "eop"
+speed_source = "cr_vehicle"
+platform_source = "cr_criteria"
+confidence = "confirmed"
+
+# OpenStreetMap tags 15 mph beside nearly every light rail platform, and 10 mph
+# at these stations.  The Track Access Guide shows such zones at only some.
+[mode.light-rail.station_zone]
+mph = 15
+mph_10 = ["union-lr", "mile", "colorado", "lincoln", "federal"]
+length_ft = 700
+source = "osm"
+confidence = "inferred"
+
+# The front door stops at the high block, at the leading end of the platform.
+[mode.light-rail.berth]
+align = "front door with high block"
+source = "rulebook"
+cite = "Rule 3.13.3"
+confidence = "confirmed"
+
+[mode.commuter-rail.berth]
+align = "unknown; stop at the leading end of the platform"
+source = "game"
+confidence = "assumed"
+
+# -------------------------------------------------------------- Lines ----
+
+[[line]]
+id = "C"
+mode = "light-rail"
+status = "operating"
+route = "Union Station to Littleton / Mineral"
+corridors = ["CPV", "CC", "SW"]
+cars = { usual = [2, 3], usual_confidence = "inferred", max = 4, source = "board_2017", confidence = "inferred" }
+stations = ["mineral", "littleton-downtown", "oxford", "englewood", "evans", "i25", "alameda", "10th", "auraria-west", "mile", "ball", "union-lr"]
+
+[[line]]
+id = "D"
+mode = "light-rail"
+status = "partial"
+route = "Englewood to Littleton / Mineral"
+note = "A few Saturday trips remain.  RTD plans to end the line after the downtown rebuild and keep the C Line."
+corridors = ["SW"]
+cars = { usual = [3, 4], usual_confidence = "inferred", max = 4, source = "events_slides", confidence = "confirmed" }
+stations = ["mineral", "littleton-downtown", "oxford", "englewood"]
+
+[[line]]
+id = "E"
+mode = "light-rail"
+status = "operating"
+route = "Union Station to RidgeGate Parkway"
+corridors = ["CPV", "CC", "SE"]
+cars = { usual = [2, 3], usual_confidence = "assumed", max = 4, source = "events_slides", confidence = "confirmed" }
+stations = ["ridgegate", "lone", "sky", "lincoln", "county", "dry", "arapahoe", "orchard", "belleview", "southmoor", "yale", "colorado", "university", "louisiana", "i25", "alameda", "10th", "auraria-west", "mile", "ball", "union-lr"]
+
+[[line]]
+id = "H"
+mode = "light-rail"
+status = "suspended"
+route = "18th & California to Florida"
+note = "Trains cannot run through Colfax at Auraria and the downtown loop during reconstruction."
+corridors = ["CC", "SE", "PR"]
+cars = { usual = [2, 3], usual_confidence = "assumed", max = 4, source = "events_slides", confidence = "confirmed" }
+
+[[line]]
+id = "L"
+mode = "light-rail"
+status = "suspended"
+route = "30th & Downing to the downtown loop"
+note = "Planned to return when the downtown rebuild ends in 2027, extended to at least I-25 & Broadway."
+corridors = ["CC"]
+cars = { usual = [1], usual_confidence = "assumed", max = 3, source = "events_slides", confidence = "confirmed" }
+
+[[line]]
+id = "R"
+mode = "light-rail"
+status = "operating"
+route = "Peoria to RidgeGate Parkway"
+note = "RidgeGate Parkway is a temporary extension from Lincoln."
+corridors = ["PR", "SE"]
+cars = { usual = [2], usual_confidence = "assumed", max = 4, source = "events_slides", confidence = "confirmed" }
+stations = ["ridgegate", "lone", "sky", "lincoln", "county", "dry", "arapahoe", "orchard", "belleview", "dayton", "nine", "iliff", "florida", "aurora", "2nd", "13th", "colfax-lr", "fitzsimons", "peoria-lr"]
+
+[[line]]
+id = "T"
+mode = "light-rail"
+status = "operating"
+route = "Alameda to Lincoln"
+note = "A temporary line that covers for the H Line.  The feed has no T Line trips after January 2, 2027."
+corridors = ["CC", "SE"]
+cars = { usual = [2, 3], usual_confidence = "assumed", max = 4, source = "game", confidence = "assumed" }
+stations = ["lincoln", "county", "dry", "arapahoe", "orchard", "belleview", "southmoor", "yale", "colorado", "university", "louisiana", "i25", "alameda"]
+
+[[line]]
+id = "W"
+mode = "light-rail"
+status = "operating"
+route = "Union Station to Jeffco Government Center"
+note = "Some trips turn back at Federal Center."
+corridors = ["CPV", "WC"]
+cars = { usual = [2, 3], usual_confidence = "inferred", max = 3, source = "events_slides", confidence = "confirmed" }
+stations = ["jeffco", "red", "federal", "oak", "garrison", "wadsworth", "lamar", "sheridan", "perry", "knox", "decatur", "auraria-west", "mile", "ball", "union-lr"]
+
+[[line]]
+id = "A"
+mode = "commuter-rail"
+status = "operating"
+route = "Union Station to Denver Airport"
+operator = "Denver Transit Operators"
+cars = { usual = [2, 4], usual_confidence = "inferred", max = 4, source = "longer_a", confidence = "inferred" }
+stations = ["union-cr", "38th", "40th-c", "central", "peoria-cr", "40th-a", "61st", "airport"]
+
+[[line]]
+id = "B"
+mode = "commuter-rail"
+status = "operating"
+route = "Union Station to Westminster"
+operator = "Denver Transit Operators"
+cars = { usual = [2], usual_confidence = "inferred", max = 2, source = "events", confidence = "confirmed" }
+stations = ["westminster", "pecos", "41st", "union-cr"]
+
+[[line]]
+id = "G"
+mode = "commuter-rail"
+status = "operating"
+route = "Union Station to Wheat Ridge / Ward"
+operator = "Denver Transit Operators"
+cars = { usual = [2], usual_confidence = "inferred", max = 2, source = "events", confidence = "confirmed" }
+stations = ["ward", "arvada", "olde", "60th", "clear", "pecos", "41st", "union-cr"]
+
+[[line]]
+id = "N"
+mode = "commuter-rail"
+status = "operating"
+route = "Union Station to Eastlake / 124th"
+operator = "RTD"
+cars = { usual = [2], usual_confidence = "assumed", max = 4, source = "events", confidence = "inferred" }
+stations = ["union-cr", "48th", "72nd", "88th", "104th", "112th", "124th"]
+
+# ----------------------------------------------------------- Stations ----
+
+[[station]]
+key = "mineral"
+name = "Littleton / Mineral"
+mode = "light-rail"
+parent_station = "33716"
+platform = "two side"
+berths = [
+  { stop_id = "24896", lines = ["C"], travel = "north", lat = 39.580413, lon = -105.024812, doors = "right", confidence = "inferred" },
+  { stop_id = "25439", lines = ["C", "D"], travel = "south", lat = 39.579865, lon = -105.025202, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "littleton-downtown"
+name = "Littleton / Downtown"
+mode = "light-rail"
+parent_station = "33715"
+platform = "island and side"
+berths = [
+  { stop_id = "24894", lines = ["C"], travel = "north", lat = 39.612258, lon = -105.014684, doors = "left", confidence = "inferred" },
+  { stop_id = "25438", lines = ["C", "D"], travel = "south", lat = 39.611761, lon = -105.015065, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "oxford"
+name = "Oxford - City of Sheridan"
+mode = "light-rail"
+parent_station = "33726"
+platform = "island"
+berths = [
+  { stop_id = "24892", lines = ["C"], travel = "north", lat = 39.64339, lon = -105.00457, doors = "left", confidence = "inferred" },
+  { stop_id = "25437", lines = ["C", "D"], travel = "south", lat = 39.642554, lon = -105.004967, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "englewood"
+name = "Englewood"
+mode = "light-rail"
+parent_station = "33712"
+platform = "island and side"
+berths = [
+  { stop_id = "24890", lines = ["C"], travel = "north", lat = 39.655904, lon = -104.999736, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "25436", lines = ["C", "D"], travel = "south", lat = 39.655291, lon = -105.000065, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "evans"
+name = "Evans"
+mode = "light-rail"
+parent_station = "33713"
+platform = "island"
+berths = [
+  { stop_id = "24882", lines = ["C"], travel = "north", lat = 39.678143, lon = -104.992653, doors = "left", confidence = "inferred" },
+  { stop_id = "25435", lines = ["C"], travel = "south", lat = 39.677331, lon = -104.992946, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "i25"
+name = "I-25 & Broadway"
+mode = "light-rail"
+parent_station = "33686"
+platform = "two island and one side"
+berths = [
+  { stop_id = "23041", lines = ["C", "E", "T"], travel = "north", lat = 39.701958, lon = -104.990075, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "35383", lines = ["C"], travel = "south", lat = 39.701779, lon = -104.990332, doors = "left", confidence = "inferred" },
+  { stop_id = "23061", lines = ["E", "T"], travel = "south", track = "center", lat = 39.701418, lon = -104.990111, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "alameda"
+name = "Alameda"
+mode = "light-rail"
+parent_station = "33704"
+platform = "island and side"
+berths = [
+  { stop_id = "23042", lines = ["C", "E", "T"], travel = "north", lat = 39.708706, lon = -104.993143, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "23060", lines = ["C", "E", "T"], travel = "south", lat = 39.708196, lon = -104.992785, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "10th"
+name = "10th & Osage"
+mode = "light-rail"
+parent_station = "34109"
+platform = "island and side"
+berths = [
+  { stop_id = "23043", lines = ["C", "E"], travel = "north", lat = 39.732222, lon = -105.005654, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "23059", lines = ["C", "E"], travel = "south", lat = 39.731664, lon = -105.005549, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "auraria-west"
+name = "Auraria West"
+mode = "light-rail"
+parent_station = "34112"
+platform = "island and two side"
+berths = [
+  { stop_id = "25427", lines = ["C", "E", "W"], travel = "north", lat = 39.742027, lon = -105.010937, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "25431", lines = ["C", "E", "W"], travel = "south", lat = 39.741316, lon = -105.010685, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "mile"
+name = "Empower Field at Mile High"
+mode = "light-rail"
+parent_station = "34111"
+platform = "island and side"
+berths = [
+  { stop_id = "25428", lines = ["C", "E", "W"], travel = "north", lat = 39.743543, lon = -105.013526, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "25432", lines = ["C", "E", "W"], travel = "south", lat = 39.743342, lon = -105.012761, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "ball"
+name = "Ball Arena / Elitch Gardens"
+mode = "light-rail"
+parent_station = "34110"
+platform = "island and side"
+berths = [
+  { stop_id = "25429", lines = ["C", "E", "W"], travel = "north", lat = 39.748736, lon = -105.00943, doors = "left", confidence = "inferred" },
+  { stop_id = "25433", lines = ["C", "E", "W"], travel = "south", lat = 39.748568, lon = -105.009966, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "union-lr"
+name = "Union Station (light rail)"
+mode = "light-rail"
+parent_station = "33727"
+platform = "island"
+berths = [
+  { stop_id = "25430", lines = ["C", "E", "W"], travel = "north", track = "11", lat = 39.755422, lon = -105.00297, doors = "left", confidence = "inferred" },
+  { stop_id = "25434", lines = ["C", "E", "W"], travel = "south", track = "12", lat = 39.755125, lon = -105.003351, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "ridgegate"
+name = "RidgeGate Parkway"
+mode = "light-rail"
+parent_station = "35245"
+platform = "two side"
+berths = [
+  { stop_id = "35212", lines = ["E", "R"], travel = "north", lat = 39.520791, lon = -104.86521, doors = "right", confidence = "inferred" },
+  { stop_id = "35211", lines = ["E", "R"], travel = "south", lat = 39.520244, lon = -104.865725, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "lone"
+name = "Lone Tree City Center"
+mode = "light-rail"
+parent_station = "35244"
+platform = "two side"
+berths = [
+  { stop_id = "35209", lines = ["E", "R"], travel = "north", lat = 39.528023, lon = -104.863143, doors = "right", confidence = "inferred" },
+  { stop_id = "35207", lines = ["E", "R"], travel = "south", lat = 39.527318, lon = -104.863268, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "sky"
+name = "Sky Ridge"
+mode = "light-rail"
+parent_station = "35243"
+platform = "two side"
+berths = [
+  { stop_id = "35205", lines = ["E", "R"], travel = "north", lat = 39.532536, lon = -104.870481, doors = "right", confidence = "inferred" },
+  { stop_id = "35204", lines = ["E", "R"], travel = "south", lat = 39.532059, lon = -104.870263, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "lincoln"
+name = "Lincoln"
+mode = "light-rail"
+parent_station = "33714"
+platform = "island and side"
+berths = [
+  { stop_id = "34005", lines = ["E", "R", "T"], travel = "north", lat = 39.546353, lon = -104.869622, doors = "left", confidence = "inferred" },
+  { stop_id = "25973", lines = ["E", "R", "T"], travel = "south", lat = 39.54579, lon = -104.86963, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "county"
+name = "County Line"
+mode = "light-rail"
+parent_station = "33709"
+platform = "island"
+berths = [
+  { stop_id = "34006", lines = ["E", "R", "T"], travel = "north", lat = 39.562189, lon = -104.872231, doors = "left", confidence = "inferred" },
+  { stop_id = "25988", lines = ["E", "R", "T"], travel = "south", lat = 39.561818, lon = -104.872282, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "dry"
+name = "Dry Creek"
+mode = "light-rail"
+parent_station = "33711"
+platform = "island"
+berths = [
+  { stop_id = "34007", lines = ["E", "R", "T"], travel = "north", lat = 39.579326, lon = -104.876957, doors = "left", confidence = "inferred" },
+  { stop_id = "25989", lines = ["E", "R", "T"], travel = "south", lat = 39.579064, lon = -104.876783, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "arapahoe"
+name = "Arapahoe at Village Center"
+mode = "light-rail"
+parent_station = "33705"
+platform = "island"
+berths = [
+  { stop_id = "34008", lines = ["E", "R", "T"], travel = "north", lat = 39.600442, lon = -104.888539, doors = "left", confidence = "inferred" },
+  { stop_id = "25990", lines = ["E", "R", "T"], travel = "south", lat = 39.600301, lon = -104.888555, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "orchard"
+name = "Orchard"
+mode = "light-rail"
+parent_station = "33720"
+platform = "island"
+berths = [
+  { stop_id = "34009", lines = ["E", "R", "T"], travel = "north", lat = 39.613872, lon = -104.896351, doors = "left", confidence = "inferred" },
+  { stop_id = "25983", lines = ["E", "R", "T"], travel = "south", lat = 39.613379, lon = -104.896079, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "belleview"
+name = "Belleview"
+mode = "light-rail"
+parent_station = "33706"
+platform = "island and side"
+berths = [
+  { stop_id = "34010", lines = ["E", "R", "T"], travel = "north", lat = 39.628012, lon = -104.904639, doors = "left", confidence = "inferred" },
+  { stop_id = "25991", lines = ["E", "R", "T"], travel = "south", lat = 39.627686, lon = -104.904568, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "southmoor"
+name = "Southmoor"
+mode = "light-rail"
+parent_station = "33721"
+platform = "island"
+berths = [
+  { stop_id = "34011", lines = ["E", "T"], travel = "north", lat = 39.648971, lon = -104.916439, doors = "left", confidence = "inferred" },
+  { stop_id = "25978", lines = ["E", "T"], travel = "south", lat = 39.648226, lon = -104.9161, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "yale"
+name = "Yale"
+mode = "light-rail"
+parent_station = "33723"
+platform = "island and side"
+berths = [
+  { stop_id = "34012", lines = ["E", "T"], travel = "north", lat = 39.669084, lon = -104.927293, doors = "left", confidence = "inferred" },
+  { stop_id = "25979", lines = ["E", "T"], travel = "south", lat = 39.668627, lon = -104.927157, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "colorado"
+name = "Colorado"
+mode = "light-rail"
+parent_station = "33708"
+platform = "two side"
+berths = [
+  { stop_id = "34013", lines = ["E", "T"], travel = "north", lat = 39.679757, lon = -104.938313, doors = "right", confidence = "inferred" },
+  { stop_id = "25980", lines = ["E", "T"], travel = "south", lat = 39.679672, lon = -104.937714, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "university"
+name = "University of Denver"
+mode = "light-rail"
+parent_station = "33722"
+platform = "island and side"
+berths = [
+  { stop_id = "34014", lines = ["E", "T"], travel = "north", lat = 39.685437, lon = -104.965175, doors = "left", confidence = "inferred" },
+  { stop_id = "25981", lines = ["E", "T"], travel = "south", lat = 39.685254, lon = -104.964706, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "louisiana"
+name = "Louisiana & Pearl"
+mode = "light-rail"
+parent_station = "33725"
+platform = "island"
+berths = [
+  { stop_id = "34015", lines = ["E", "T"], travel = "north", lat = 39.693283, lon = -104.978684, doors = "left", confidence = "inferred" },
+  { stop_id = "25982", lines = ["E", "T"], travel = "south", lat = 39.692825, lon = -104.978216, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "dayton"
+name = "Dayton"
+mode = "light-rail"
+parent_station = "33710"
+platform = "island"
+berths = [
+  { stop_id = "25974", lines = ["R"], travel = "north", lat = 39.643119, lon = -104.87767, doors = "left", confidence = "inferred" },
+  { stop_id = "34004", lines = ["R"], travel = "south", lat = 39.642743, lon = -104.878433, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "nine"
+name = "Nine Mile"
+mode = "light-rail"
+parent_station = "33719"
+platform = "island"
+berths = [
+  { stop_id = "25987", lines = ["R"], travel = "north", lat = 39.657552, lon = -104.845102, doors = "left", confidence = "inferred" },
+  { stop_id = "34003", lines = ["R"], travel = "south", lat = 39.657344, lon = -104.845575, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "iliff"
+name = "Iliff"
+mode = "light-rail"
+parent_station = "34677"
+platform = "island and side"
+berths = [
+  { stop_id = "34574", lines = ["R"], travel = "north", lat = 39.673649, lon = -104.826472, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "34575", lines = ["R"], travel = "south", lat = 39.672974, lon = -104.827232, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "florida"
+name = "Florida"
+mode = "light-rail"
+parent_station = "34679"
+platform = "island"
+berths = [
+  { stop_id = "34577", lines = ["R"], travel = "north", lat = 39.690358, lon = -104.82847, doors = "left", confidence = "inferred" },
+  { stop_id = "34578", lines = ["R"], travel = "south", lat = 39.689534, lon = -104.828474, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "aurora"
+name = "Aurora Metro Center"
+mode = "light-rail"
+parent_station = "34678"
+platform = "two side"
+berths = [
+  { stop_id = "34579", lines = ["R"], travel = "north", lat = 39.708951, lon = -104.818993, doors = "right", confidence = "inferred" },
+  { stop_id = "34580", lines = ["R"], travel = "south", lat = 39.70843, lon = -104.819136, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "2nd"
+name = "2nd & Abilene"
+mode = "light-rail"
+parent_station = "34680"
+platform = "two side"
+berths = [
+  { stop_id = "34581", lines = ["R"], travel = "north", lat = 39.719781, lon = -104.825491, doors = "right", confidence = "inferred" },
+  { stop_id = "34582", lines = ["R"], travel = "south", lat = 39.71895, lon = -104.825879, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "13th"
+name = "13th Avenue"
+mode = "light-rail"
+parent_station = "34681"
+platform = "two side"
+berths = [
+  { stop_id = "34583", lines = ["R"], travel = "north", lat = 39.735376, lon = -104.823497, doors = "right", confidence = "inferred" },
+  { stop_id = "34584", lines = ["R"], travel = "south", lat = 39.73446, lon = -104.82369, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "colfax-lr"
+name = "Colfax"
+mode = "light-rail"
+parent_station = "34682"
+platform = "island"
+berths = [
+  { stop_id = "34585", lines = ["R"], travel = "north", lat = 39.740689, lon = -104.826999, doors = "left", confidence = "inferred" },
+  { stop_id = "34586", lines = ["R"], travel = "south", lat = 39.739748, lon = -104.826916, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "fitzsimons"
+name = "Fitzsimons"
+mode = "light-rail"
+parent_station = "34683"
+platform = "two side"
+berths = [
+  { stop_id = "34587", lines = ["R"], travel = "north", lat = 39.755008, lon = -104.840933, doors = "right", confidence = "inferred" },
+  { stop_id = "34588", lines = ["R"], travel = "south", lat = 39.754789, lon = -104.839819, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "peoria-lr"
+name = "Peoria (light rail)"
+mode = "light-rail"
+parent_station = "34502"
+platform = "two side"
+berths = [
+  { stop_id = "34745", lines = ["R"], travel = "north", lat = 39.767391, lon = -104.851022, doors = "right", confidence = "inferred" },
+  { stop_id = "34744", lines = ["R"], travel = "south", lat = 39.767176, lon = -104.849977, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "jeffco"
+name = "Jeffco Government Center"
+mode = "light-rail"
+parent_station = "34241"
+platform = "island and side"
+berths = [
+  { stop_id = "33948", lines = ["W"], travel = "east", lat = 39.726318, lon = -105.201046, doors = "left", confidence = "assumed" },
+  { stop_id = "33568", lines = ["W"], travel = "west", lat = 39.726394, lon = -105.200985, doors = "left", confidence = "assumed" },
+]
+
+[[station]]
+key = "red"
+name = "Red Rocks Community College"
+mode = "light-rail"
+parent_station = "34240"
+platform = "island"
+berths = [
+  { stop_id = "33966", lines = ["W"], travel = "east", lat = 39.725014, lon = -105.151782, doors = "left", confidence = "inferred" },
+  { stop_id = "33567", lines = ["W"], travel = "west", lat = 39.725078, lon = -105.152812, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "federal"
+name = "Federal Center"
+mode = "light-rail"
+parent_station = "33741"
+platform = "island and side"
+berths = [
+  { stop_id = "33955", lines = ["W"], travel = "east", lat = 39.719895, lon = -105.128448, doors = "left", confidence = "inferred" },
+  { stop_id = "33566", lines = ["W"], travel = "west", lat = 39.720037, lon = -105.12964, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "oak"
+name = "Oak"
+mode = "light-rail"
+parent_station = "34239"
+platform = "two side"
+berths = [
+  { stop_id = "33960", lines = ["W"], travel = "east", lat = 39.73717, lon = -105.119452, doors = "right", confidence = "inferred" },
+  { stop_id = "33565", lines = ["W"], travel = "west", lat = 39.7374, lon = -105.120463, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "garrison"
+name = "Garrison"
+mode = "light-rail"
+parent_station = "34238"
+platform = "two side"
+berths = [
+  { stop_id = "33957", lines = ["W"], travel = "east", lat = 39.736524, lon = -105.099125, doors = "right", confidence = "inferred" },
+  { stop_id = "33564", lines = ["W"], travel = "west", lat = 39.736608, lon = -105.099811, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "wadsworth"
+name = "Wadsworth"
+mode = "light-rail"
+parent_station = "34237"
+platform = "island"
+berths = [
+  { stop_id = "33970", lines = ["W"], travel = "east", lat = 39.736607, lon = -105.080761, doors = "left", confidence = "inferred" },
+  { stop_id = "33563", lines = ["W"], travel = "west", lat = 39.736664, lon = -105.082063, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "lamar"
+name = "Lamar"
+mode = "light-rail"
+parent_station = "34236"
+platform = "island"
+berths = [
+  { stop_id = "33959", lines = ["W"], travel = "east", lat = 39.736662, lon = -105.06591, doors = "left", confidence = "inferred" },
+  { stop_id = "33562", lines = ["W"], travel = "west", lat = 39.736683, lon = -105.066872, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "sheridan"
+name = "Sheridan"
+mode = "light-rail"
+parent_station = "34235"
+platform = "island and side"
+berths = [
+  { stop_id = "33967", lines = ["W"], travel = "east", lat = 39.735114, lon = -105.052794, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "33561", lines = ["W"], travel = "west", lat = 39.735147, lon = -105.053616, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "perry"
+name = "Perry"
+mode = "light-rail"
+parent_station = "34234"
+platform = "two side"
+berths = [
+  { stop_id = "33965", lines = ["W"], travel = "east", lat = 39.734688, lon = -105.039597, doors = "right", confidence = "inferred" },
+  { stop_id = "33560", lines = ["W"], travel = "west", lat = 39.73479, lon = -105.040409, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "knox"
+name = "Knox"
+mode = "light-rail"
+parent_station = "34233"
+platform = "island"
+berths = [
+  { stop_id = "33941", lines = ["W"], travel = "east", lat = 39.735353, lon = -105.032364, doors = "left", confidence = "inferred" },
+  { stop_id = "33559", lines = ["W"], travel = "west", lat = 39.735687, lon = -105.033303, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "decatur"
+name = "Decatur / Federal"
+mode = "light-rail"
+parent_station = "34232"
+platform = "two side"
+berths = [
+  { stop_id = "33958", lines = ["W"], travel = "east", lat = 39.737394, lon = -105.023633, doors = "right", confidence = "inferred" },
+  { stop_id = "33558", lines = ["W"], travel = "west", lat = 39.737129, lon = -105.024452, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "union-cr"
+name = "Union Station (commuter rail)"
+mode = "commuter-rail"
+parent_station = "33727"
+platform = "train hall islands"
+berths = [
+  { stop_id = "34782", lines = ["B"], travel = "south", track = "8", lat = 39.753838, lon = -105.000962, doors = "right", confidence = "inferred" },
+  { stop_id = "34782", lines = ["B"], travel = "north", track = "8", lat = 39.753838, lon = -105.000962, doors = "left", confidence = "inferred" },
+  { stop_id = "34781", lines = ["G"], travel = "east", track = "7", lat = 39.753772, lon = -105.000812, doors = "left", confidence = "inferred" },
+  { stop_id = "34781", lines = ["G"], travel = "west", track = "7", lat = 39.753772, lon = -105.000812, doors = "right", confidence = "inferred" },
+  { stop_id = "34668", lines = ["N"], travel = "north", track = "2", lat = 39.753269, lon = -105.00108, doors = "left", confidence = "inferred" },
+  { stop_id = "34668", lines = ["N"], travel = "south", track = "2", lat = 39.753269, lon = -105.00108, doors = "right", confidence = "inferred" },
+  { stop_id = "34667", lines = ["A"], travel = "east", track = "1", lat = 39.753698, lon = -105.0002, doors = "right", confidence = "inferred" },
+  { stop_id = "34667", lines = ["A"], travel = "west", track = "1", lat = 39.753698, lon = -105.0002, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "38th"
+name = "38th & Blake"
+mode = "commuter-rail"
+parent_station = "34684"
+platform = "two side"
+berths = [
+  { stop_id = "34465", lines = ["A"], travel = "east", track = "1", lat = 39.770931, lon = -104.973337, doors = "right", confidence = "inferred" },
+  { stop_id = "34466", lines = ["A"], travel = "west", track = "2", lat = 39.770355, lon = -104.974267, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "40th-c"
+name = "40th & Colorado"
+mode = "commuter-rail"
+parent_station = "34500"
+platform = "two side"
+berths = [
+  { stop_id = "34467", lines = ["A"], travel = "east", track = "1", lat = 39.776071, lon = -104.942045, doors = "right", confidence = "inferred" },
+  { stop_id = "34468", lines = ["A"], travel = "west", track = "2", lat = 39.776143, lon = -104.943434, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "central"
+name = "Central Park"
+mode = "commuter-rail"
+parent_station = "34501"
+platform = "two side"
+berths = [
+  { stop_id = "34469", lines = ["A"], travel = "east", track = "1", lat = 39.770555, lon = -104.891099, doors = "right", confidence = "inferred" },
+  { stop_id = "34470", lines = ["A"], travel = "west", track = "2", lat = 39.770753, lon = -104.892193, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "peoria-cr"
+name = "Peoria (commuter rail)"
+mode = "commuter-rail"
+parent_station = "34502"
+platform = "two side"
+berths = [
+  { stop_id = "34471", lines = ["A"], travel = "east", track = "1", lat = 39.767483, lon = -104.849974, doors = "right", confidence = "inferred" },
+  { stop_id = "34472", lines = ["A"], travel = "west", track = "2", lat = 39.767654, lon = -104.850903, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "40th-a"
+name = "40th Ave & Airport Blvd - Gateway Park"
+mode = "commuter-rail"
+parent_station = "33740"
+platform = "two side"
+berths = [
+  { stop_id = "34473", lines = ["A"], travel = "east", track = "1", lat = 39.770316, lon = -104.787626, doors = "right", confidence = "inferred" },
+  { stop_id = "34474", lines = ["A"], travel = "west", track = "2", lat = 39.769435, lon = -104.787769, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "61st"
+name = "61st & Peña"
+mode = "commuter-rail"
+parent_station = "34685"
+platform = "two side"
+berths = [
+  { stop_id = "34605", lines = ["A"], travel = "east", track = "1", lat = 39.807307, lon = -104.783939, doors = "right", confidence = "inferred" },
+  { stop_id = "34606", lines = ["A"], travel = "west", track = "2", lat = 39.806553, lon = -104.784076, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "airport"
+name = "Denver Airport"
+mode = "commuter-rail"
+parent_station = "34503"
+platform = "island"
+berths = [
+  { stop_id = "34475", lines = ["A"], travel = "east", lat = 39.846725, lon = -104.673986, doors = "left", also = "right", confidence = "assumed" },
+  { stop_id = "34476", lines = ["A"], travel = "west", lat = 39.84657, lon = -104.673988, doors = "left", also = "right", confidence = "assumed" },
+]
+
+[[station]]
+key = "westminster"
+name = "Westminster"
+mode = "commuter-rail"
+parent_station = "34549"
+platform = "one side"
+berths = [
+  { stop_id = "34560", lines = ["B"], travel = "south", lat = 39.82239, lon = -105.028733, doors = "right", confidence = "inferred" },
+  { stop_id = "34561", lines = ["B"], travel = "north", lat = 39.823078, lon = -105.029428, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "pecos"
+name = "Pecos Junction"
+mode = "commuter-rail"
+parent_station = "34508"
+platform = "island"
+berths = [
+  { stop_id = "34543", lines = ["B", "G"], travel = "south", track = "2", lat = 39.805, lon = -105.004814, doors = "left", confidence = "inferred" },
+  { stop_id = "34544", lines = ["B", "G"], travel = "north", track = "1", lat = 39.805346, lon = -105.005393, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "41st"
+name = "41st & Fox"
+mode = "commuter-rail"
+parent_station = "34548"
+platform = "island"
+berths = [
+  { stop_id = "34559", lines = ["B", "G"], travel = "south", track = "2", lat = 39.773021, lon = -104.996992, doors = "left", confidence = "inferred" },
+  { stop_id = "34558", lines = ["B", "G"], travel = "north", track = "1", lat = 39.773673, lon = -104.996885, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "ward"
+name = "Wheat Ridge / Ward"
+mode = "commuter-rail"
+parent_station = "34504"
+platform = "island"
+berths = [
+  { stop_id = "34511", lines = ["G"], travel = "east", track = "2", lat = 39.787986, lon = -105.133345, doors = "left", confidence = "inferred" },
+  { stop_id = "34510", lines = ["G"], travel = "west", track = "1", lat = 39.788077, lon = -105.132658, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "arvada"
+name = "Arvada Ridge"
+mode = "commuter-rail"
+parent_station = "34505"
+platform = "island"
+berths = [
+  { stop_id = "34519", lines = ["G"], travel = "east", track = "2", lat = 39.792694, lon = -105.110879, doors = "left", confidence = "inferred" },
+  { stop_id = "34520", lines = ["G"], travel = "west", track = "1", lat = 39.792562, lon = -105.111727, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "olde"
+name = "Olde Town Arvada"
+mode = "commuter-rail"
+parent_station = "33833"
+platform = "two staggered, one track"
+berths = [
+  { stop_id = "34541", lines = ["G"], travel = "east", lat = 39.799041, lon = -105.079948, doors = "left", confidence = "inferred" },
+  { stop_id = "34542", lines = ["G"], travel = "west", lat = 39.798843, lon = -105.080742, doors = "unknown", confidence = "assumed" },
+]
+
+[[station]]
+key = "60th"
+name = "60th & Sheridan - Arvada Gold Strike"
+mode = "commuter-rail"
+parent_station = "34506"
+platform = "two side"
+berths = [
+  { stop_id = "34525", lines = ["G"], travel = "east", track = "2", lat = 39.803714, lon = -105.048802, doors = "right", confidence = "inferred" },
+  { stop_id = "34526", lines = ["G"], travel = "west", track = "1", lat = 39.80364, lon = -105.049564, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "clear"
+name = "Clear Creek / Federal"
+mode = "commuter-rail"
+parent_station = "34507"
+platform = "two side"
+berths = [
+  { stop_id = "34529", lines = ["G"], travel = "east", track = "2", lat = 39.803879, lon = -105.022902, doors = "right", confidence = "inferred" },
+  { stop_id = "34530", lines = ["G"], travel = "west", track = "1", lat = 39.804019, lon = -105.023739, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "48th"
+name = "48th & Brighton - National Western"
+mode = "commuter-rail"
+parent_station = "35362"
+platform = "two side"
+berths = [
+  { stop_id = "35247", lines = ["N"], travel = "north", track = "1", lat = 39.785151, lon = -104.96781, doors = "right", confidence = "inferred" },
+  { stop_id = "35246", lines = ["N"], travel = "south", track = "2", lat = 39.784458, lon = -104.968958, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "72nd"
+name = "Commerce City / 72nd"
+mode = "commuter-rail"
+parent_station = "35363"
+platform = "two side"
+berths = [
+  { stop_id = "35249", lines = ["N"], travel = "north", track = "2", lat = 39.826773, lon = -104.943129, doors = "right", confidence = "inferred" },
+  { stop_id = "35248", lines = ["N"], travel = "south", track = "1", lat = 39.825899, lon = -104.942995, doors = "right", confidence = "inferred" },
+]
+
+[[station]]
+key = "88th"
+name = "Original Thornton / 88th"
+mode = "commuter-rail"
+parent_station = "35364"
+platform = "one side"
+berths = [
+  { stop_id = "35251", lines = ["N"], travel = "north", track = "2", lat = 39.859205, lon = -104.952835, doors = "right", confidence = "inferred" },
+  { stop_id = "35250", lines = ["N"], travel = "south", track = "1", lat = 39.858431, lon = -104.953371, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "104th"
+name = "Thornton Crossroads / 104th"
+mode = "commuter-rail"
+parent_station = "35365"
+platform = "island"
+berths = [
+  { stop_id = "35253", lines = ["N"], travel = "north", track = "2", lat = 39.882482, lon = -104.942763, doors = "left", confidence = "inferred" },
+  { stop_id = "35252", lines = ["N"], travel = "south", track = "1", lat = 39.881832, lon = -104.942045, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "112th"
+name = "Northglenn / 112th"
+mode = "commuter-rail"
+parent_station = "35366"
+platform = "one side"
+berths = [
+  { stop_id = "35255", lines = ["N"], travel = "north", track = "2", lat = 39.903194, lon = -104.960028, doors = "right", confidence = "inferred" },
+  { stop_id = "35254", lines = ["N"], travel = "south", track = "1", lat = 39.902133, lon = -104.960231, doors = "left", confidence = "inferred" },
+]
+
+[[station]]
+key = "124th"
+name = "Eastlake / 124th"
+mode = "commuter-rail"
+parent_station = "35367"
+platform = "one side"
+berths = [
+  { stop_id = "35257", lines = ["N"], travel = "north", track = "2", lat = 39.923443, lon = -104.962282, doors = "right", confidence = "inferred" },
+  { stop_id = "35257", lines = ["N"], travel = "south", track = "2", lat = 39.923443, lon = -104.962282, doors = "left", confidence = "inferred" },
+]
+
+# Stations without rail service in the current feed.  The stops remain listed.
+[[closed_station]]
+name = "Colfax at Auraria"
+lines = ["D", "H", "L"]
+platform = "two side"
+stop_ids = ["23044", "23058"]
+
+[[closed_station]]
+name = "Theatre District / Convention Center"
+lines = ["D", "H", "L"]
+platform = "island and side"
+stop_ids = ["25884", "29104"]
+
+[[closed_station]]
+name = "16th & California"
+lines = ["D", "H", "L"]
+platform = "one side"
+stop_ids = ["23046"]
+
+[[closed_station]]
+name = "18th & California"
+lines = ["D", "H", "L"]
+platform = "one side"
+stop_ids = ["23047"]
+
+[[closed_station]]
+name = "18th & Stout"
+lines = ["D", "H", "L"]
+platform = "one side"
+stop_ids = ["23055"]
+
+[[closed_station]]
+name = "16th & Stout"
+lines = ["D", "H", "L"]
+platform = "one side"
+stop_ids = ["23056", "35266"]
+
+[[closed_station]]
+name = "20th & Welton"
+lines = ["L"]
+stop_ids = ["23048", "23054"]
+
+[[closed_station]]
+name = "25th & Welton"
+lines = ["L"]
+stop_ids = ["23049", "23053"]
+
+[[closed_station]]
+name = "27th & Welton"
+lines = ["L"]
+stop_ids = ["23708", "23709"]
+
+[[closed_station]]
+name = "30th & Downing"
+lines = ["L"]
+stop_ids = ["23051", "23205"]
+
+# ------------------------------------------------- Light rail speeds ----
+# Maximum authorized speeds, from the maps in the Track Access Guide.  Limits
+# apply in both directions.  `mp` gives RTD mileposts for the corridor: CC, SW,
+# and SE start at I-25 & Broadway, CPV at the Colfax junction, WC at Auraria
+# West, and PR at the junction with SE.  The speeds are confirmed.  The extents
+# were read off maps, so expect errors up to about 0.1 mile.
+[speed_extents]
+source = "track_access"
+confidence = "inferred"
+
+[[segment]]
+id = "01CC"
+corridor = "CC"
+from = "i25"
+to = "alameda"
+source = "track_access"
+cite = "p. 10"
+confidence = "confirmed"
+limits = [
+  { mph = 30, mp = [0.0, 0.2], start = [39.701778, -104.990338], end = [39.704649, -104.99082] },
+  { mph = 45, mp = [0.2, 0.42], start = [39.704649, -104.99082], end = [39.707606, -104.992294] },
+  { mph = 20, mp = [0.42, 0.5], start = [39.707606, -104.992294], end = [39.70854, -104.993183] },
+]
+
+[[segment]]
+id = "02CC-03CC"
+corridor = "CC"
+from = "alameda"
+to = "Mariposa Yard junction"
+source = "track_access"
+cite = "p. 11-12"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [0.5, 1.5], start = [39.70854, -104.993183], end = [39.721683, -105.000991] },
+]
+
+[[segment]]
+id = "04CC"
+corridor = "CC"
+from = "Mariposa Yard junction"
+to = "10th"
+source = "track_access"
+cite = "p. 13"
+confidence = "confirmed"
+limits = [
+  { mph = 50, mp = [1.5, 2.24], start = [39.721683, -105.000991], end = [39.731731, -105.00561] },
+]
+
+[[segment]]
+id = "05CC"
+corridor = "CC"
+from = "10th"
+to = "Colfax at Auraria"
+source = "track_access"
+cite = "p. 14"
+confidence = "confirmed"
+limits = [
+  { mph = 45, mp = [2.24, 2.7], start = [39.731731, -105.00561], end = [39.738387, -105.00627] },
+  { mph = 30, mp = [2.7, 2.85], start = [39.738387, -105.00627], end = [39.740368, -105.006742] },
+  { mph = 15, mp = [2.85, 3.0], start = [39.740368, -105.006742], end = [39.740254, -105.003951] },
+  { mph = 20, mp = [3.0, 3.07], start = [39.740254, -105.003951], end = [39.740259, -105.002635] },
+]
+
+[[segment]]
+id = "06CC"
+corridor = "CC"
+from = "Colfax at Auraria"
+to = "Theatre District / Convention Center"
+source = "track_access"
+cite = "p. 15"
+confidence = "confirmed"
+limits = [
+  { mph = 15, mp = [3.07, 3.51], start = [39.740259, -105.002635], end = [39.743796, -104.996614] },
+]
+
+[[segment]]
+id = "07CC"
+corridor = "CC"
+from = "Theatre District / Convention Center"
+to = "19th & California"
+source = "track_access"
+cite = "p. 16"
+confidence = "confirmed"
+limits = [
+  { mph = 10, mp = [3.51, 3.63], start = [39.743796, -104.996614], end = [39.743541, -104.994609] },
+  { mph = 20, mp = [3.63, 4.02], start = [39.743541, -104.994609], end = [39.747317, -104.989357] },
+  { mph = 10, mp = [4.02, 4.12], start = [39.747317, -104.989357], end = [39.747521, -104.98793] },
+]
+
+[[segment]]
+id = "08CC"
+corridor = "CC"
+from = "19th & California"
+to = "30th & Downing"
+source = "track_access"
+cite = "p. 17"
+confidence = "confirmed"
+limits = [
+  { mph = 20, mp = [4.12, 5.17], start = [39.747521, -104.98793], end = [39.757892, -104.973921] },
+]
+
+[[segment]]
+id = "01CP"
+corridor = "CPV"
+from = "Colfax junction"
+to = "auraria-west"
+source = "track_access"
+cite = "p. 18"
+confidence = "confirmed"
+limits = [
+  { mph = 30, mp = [0.0, 0.35], start = [39.738351, -105.00634], end = [39.741302, -105.010655] },
+]
+
+[[segment]]
+id = "02CP"
+corridor = "CPV"
+from = "auraria-west"
+to = "mile"
+source = "track_access"
+cite = "p. 19"
+confidence = "confirmed"
+limits = [
+  { mph = 20, mp = [0.35, 0.55], start = [39.741302, -105.010655], end = [39.743383, -105.012846] },
+]
+
+[[segment]]
+id = "03CP"
+corridor = "CPV"
+from = "mile"
+to = "ball"
+source = "track_access"
+cite = "p. 20"
+confidence = "confirmed"
+limits = [
+  { mph = 10, mp = [0.55, 0.7], start = [39.743383, -105.012846], end = [39.744727, -105.01436] },
+  { mph = 35, mp = [0.7, 1.07], start = [39.744727, -105.01436], end = [39.748519, -105.010037] },
+]
+
+[[segment]]
+id = "04CP"
+corridor = "CPV"
+from = "ball"
+to = "union-lr"
+source = "track_access"
+cite = "p. 21"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [1.07, 1.66], start = [39.748519, -105.010037], end = [39.755139, -105.003335] },
+]
+
+[[segment]]
+id = "05CP"
+corridor = "CPV"
+from = "union-lr"
+to = "Union Station tail track"
+source = "track_access"
+cite = "p. 22"
+confidence = "confirmed"
+limits = [
+  { mph = 15, mp = [1.66, 1.86], start = [39.755139, -105.003335], end = [39.757427, -105.001049] },
+]
+
+[[segment]]
+id = "01SW"
+corridor = "SW"
+from = "i25"
+to = "evans"
+source = "track_access"
+cite = "p. 23"
+confidence = "confirmed"
+limits = [
+  { mph = 30, mp = [0.0, 0.15], start = [39.701778, -104.990338], end = [39.699616, -104.990083] },
+  { mph = 40, mp = [0.15, 0.35], start = [39.699616, -104.990083], end = [39.696753, -104.989509] },
+  { mph = 55, mp = [0.35, 1.5], start = [39.696753, -104.989509], end = [39.680361, -104.992197] },
+  { mph = 40, mp = [1.5, 1.71], start = [39.680361, -104.992197], end = [39.677381, -104.992969] },
+]
+
+[[segment]]
+id = "02SW-05SW"
+corridor = "SW"
+from = "evans"
+to = "mineral"
+source = "track_access"
+cite = "p. 25-28"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [1.71, 8.69], start = [39.677381, -104.992969], end = [39.579787, -105.025159] },
+]
+
+[[segment]]
+id = "01SE"
+corridor = "SE"
+from = "i25"
+to = "louisiana"
+source = "track_access"
+cite = "p. 46"
+confidence = "confirmed"
+limits = [
+  { mph = 15, mp = [0.0, 0.25], start = [39.701413, -104.990171], end = [39.7003, -104.987045] },
+  { mph = 35, mp = [0.25, 0.5], start = [39.7003, -104.987045], end = [39.697684, -104.983844] },
+  { mph = 55, mp = [0.5, 0.95], start = [39.697684, -104.983844], end = [39.692818, -104.978248] },
+]
+
+[[segment]]
+id = "02SE"
+corridor = "SE"
+from = "louisiana"
+to = "university"
+source = "track_access"
+cite = "p. 47"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [0.95, 1.6], start = [39.692818, -104.978248], end = [39.687075, -104.968705] },
+  { mph = 45, mp = [1.6, 1.85], start = [39.687075, -104.968705], end = [39.685191, -104.964708] },
+]
+
+[[segment]]
+id = "03SE"
+corridor = "SE"
+from = "university"
+to = "colorado"
+source = "track_access"
+cite = "p. 48"
+confidence = "confirmed"
+limits = [
+  { mph = 40, mp = [1.85, 2.05], start = [39.685191, -104.964708], end = [39.684211, -104.961178] },
+  { mph = 55, mp = [2.05, 3.0], start = [39.684211, -104.961178], end = [39.68338, -104.943617] },
+  { mph = 40, mp = [3.0, 3.43], start = [39.68338, -104.943617], end = [39.679602, -104.937743] },
+]
+
+[[segment]]
+id = "04SE"
+corridor = "SE"
+from = "colorado"
+to = "yale"
+source = "track_access"
+cite = "p. 49"
+confidence = "confirmed"
+limits = [
+  { mph = 35, mp = [3.43, 3.65], start = [39.679602, -104.937743], end = [39.678346, -104.934174] },
+  { mph = 55, mp = [3.65, 4.42], start = [39.678346, -104.934174], end = [39.66865, -104.927127] },
+]
+
+[[segment]]
+id = "05SE"
+corridor = "SE"
+from = "yale"
+to = "southmoor"
+source = "track_access"
+cite = "p. 50"
+confidence = "confirmed"
+limits = [
+  { mph = 45, mp = [4.42, 4.8], start = [39.66865, -104.927127], end = [39.663875, -104.923636] },
+  { mph = 55, mp = [4.8, 5.96], start = [39.663875, -104.923636], end = [39.648182, -104.9161] },
+]
+
+[[segment]]
+id = "06SE"
+corridor = "SE"
+from = "southmoor"
+to = "I-225 junction"
+source = "track_access"
+cite = "p. 51"
+confidence = "confirmed"
+limits = [
+  { mph = 35, mp = [5.96, 6.15], start = [39.648182, -104.9161], end = [39.645671, -104.914638] },
+  { mph = 55, mp = [6.15, 6.7], start = [39.645671, -104.914638], end = [39.638395, -104.91044] },
+  { mph = 30, mp = [6.7, 7.0], start = [39.638395, -104.91044], end = [39.634378, -104.908319] },
+]
+
+[[segment]]
+id = "07SE"
+corridor = "SE"
+from = "I-225 junction"
+to = "belleview"
+source = "track_access"
+cite = "p. 52"
+confidence = "confirmed"
+limits = [
+  { mph = 50, mp = [7.0, 7.4], start = [39.634378, -104.908319], end = [39.62907, -104.905335] },
+  { mph = 35, mp = [7.4, 7.5], start = [39.62907, -104.905335], end = [39.627749, -104.904564] },
+]
+
+[[segment]]
+id = "08SE-09SE"
+corridor = "SE"
+from = "belleview"
+to = "arapahoe"
+source = "track_access"
+cite = "p. 53-54"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [7.5, 9.58], start = [39.627749, -104.904564], end = [39.600317, -104.888583] },
+]
+
+[[segment]]
+id = "10SE"
+corridor = "SE"
+from = "arapahoe"
+to = "dry"
+source = "track_access"
+cite = "p. 55"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [9.58, 11.0], start = [39.600317, -104.888583], end = [39.581481, -104.878083] },
+  { mph = 45, mp = [11.0, 11.18], start = [39.581481, -104.878083], end = [39.579093, -104.876838] },
+]
+
+[[segment]]
+id = "11SE"
+corridor = "SE"
+from = "dry"
+to = "county"
+source = "track_access"
+cite = "p. 56"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [11.18, 11.5], start = [39.579093, -104.876838], end = [39.57481, -104.874697] },
+  { mph = 45, mp = [11.5, 12.41], start = [39.57481, -104.874697], end = [39.561825, -104.872317] },
+]
+
+[[segment]]
+id = "12SE"
+corridor = "SE"
+from = "county"
+to = "lincoln"
+source = "track_access"
+cite = "p. 57"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [12.41, 13.54], start = [39.561825, -104.872317], end = [39.54575, -104.869611] },
+]
+
+[[segment]]
+id = "13SE"
+corridor = "SE"
+from = "lincoln"
+to = "sky"
+source = "track_access"
+cite = "p. 58"
+confidence = "confirmed"
+limits = [
+  { mph = 35, mp = [13.54, 14.52], start = [39.54575, -104.869611], end = [39.53205, -104.870105] },
+]
+
+[[segment]]
+id = "14SE-15SE"
+corridor = "SE"
+from = "sky"
+to = "ridgegate"
+source = "track_access"
+cite = "p. 59-60"
+confidence = "confirmed"
+limits = [
+  { mph = 25, mp = [14.52, 15.55], start = [39.53205, -104.870105], end = [39.52027, -104.86572] },
+]
+
+[[segment]]
+id = "01PR-03PR"
+corridor = "PR"
+from = "I-225 junction"
+to = "iliff"
+source = "track_access"
+cite = "p. 62-64"
+confidence = "confirmed"
+limits = [
+  { mph = 55, mp = [0.0, 5.48], start = [39.630301, -104.906138], end = [39.673033, -104.827212] },
+]
+
+[[segment]]
+id = "04PR"
+corridor = "PR"
+from = "iliff"
+to = "florida"
+source = "track_access"
+cite = "p. 65"
+confidence = "confirmed"
+limits = [
+  { mph = 45, mp = [5.48, 6.72], start = [39.673033, -104.827212], end = [39.690358, -104.828545] },
+]
+
+[[segment]]
+id = "05PR"
+corridor = "PR"
+from = "florida"
+to = "Sable and Exposition"
+source = "track_access"
+cite = "p. 66"
+confidence = "confirmed"
+limits = [
+  { mph = 45, mp = [6.72, 7.45], start = [39.690358, -104.828545], end = [39.700923, -104.82857] },
+  { mph = 35, mp = [7.45, 7.55], start = [39.700923, -104.82857], end = [39.702371, -104.828539] },
+  { mph = 10, mp = [7.55, 7.75], start = [39.702371, -104.828539], end = [39.703923, -104.826452] },
+  { mph = 30, mp = [7.75, 8.05], start = [39.703923, -104.826452], end = [39.703914, -104.820811] },
+  { mph = 10, mp = [8.05, 8.2], start = [39.703914, -104.820811], end = [39.704838, -104.819057] },
+]
+
+[[segment]]
+id = "06PR"
+corridor = "PR"
+from = "Sable and Exposition"
+to = "2nd"
+source = "track_access"
+cite = "p. 67"
+confidence = "confirmed"
+limits = [
+  { mph = 35, mp = [8.2, 8.35], start = [39.704838, -104.819057], end = [39.70701, -104.819092] },
+  { mph = 15, mp = [8.35, 8.5], start = [39.70701, -104.819092], end = [39.709182, -104.819118] },
+  { mph = 25, mp = [8.5, 8.95], start = [39.709182, -104.819118], end = [39.715677, -104.819375] },
+  { mph = 10, mp = [8.95, 9.1], start = [39.715677, -104.819375], end = [39.716517, -104.821258] },
+  { mph = 25, mp = [9.1, 9.33], start = [39.716517, -104.821258], end = [39.716644, -104.825559] },
+  { mph = 10, mp = [9.33, 9.45], start = [39.716644, -104.825559], end = [39.718037, -104.826109] },
+  { mph = 15, mp = [9.45, 9.57], start = [39.718037, -104.826109], end = [39.71973, -104.825605] },
+]
+
+[[segment]]
+id = "07PR"
+corridor = "PR"
+from = "2nd"
+to = "13th"
+source = "track_access"
+cite = "p. 68"
+confidence = "confirmed"
+limits = [
+  { mph = 15, mp = [9.57, 10.1], start = [39.71973, -104.825605], end = [39.726991, -104.823573] },
+  { mph = 30, mp = [10.1, 10.25], start = [39.726991, -104.823573], end = [39.729045, -104.824441] },
+  { mph = 35, mp = [10.25, 10.45], start = [39.729045, -104.824441], end = [39.731935, -104.824519] },
+  { mph = 15, mp = [10.45, 10.7], start = [39.731935, -104.824519], end = [39.73538, -104.823583] },
+]
+
+[[segment]]
+id = "08PR"
+corridor = "PR"
+from = "13th"
+to = "colfax-lr"
+source = "track_access"
+cite = "p. 69"
+confidence = "confirmed"
+limits = [
+  { mph = 10, mp = [10.7, 10.9], start = [39.73538, -104.823583], end = [39.736715, -104.826484] },
+  { mph = 15, mp = [10.9, 11.0], start = [39.736715, -104.826484], end = [39.738161, -104.826562] },
+  { mph = 25, mp = [11.0, 11.45], start = [39.738161, -104.826562], end = [39.744435, -104.828292] },
+]
+
+[[segment]]
+id = "09PR"
+corridor = "PR"
+from = "colfax-lr"
+to = "fitzsimons"
+source = "track_access"
+cite = "p. 70"
+confidence = "confirmed"
+limits = [
+  { mph = 45, mp = [11.45, 12.2], start = [39.744435, -104.828292], end = [39.754122, -104.833548] },
+  { mph = 30, mp = [12.2, 12.6], start = [39.754122, -104.833548], end = [39.754833, -104.840819] },
+]
+
+[[segment]]
+id = "10PR"
+corridor = "PR"
+from = "fitzsimons"
+to = "30th Avenue"
+source = "track_access"
+cite = "p. 71"
+confidence = "confirmed"
+limits = [
+  { mph = 35, mp = [12.6, 13.3], start = [39.754833, -104.840819], end = [39.760279, -104.847215] },
+]
+
+[[segment]]
+id = "11PR"
+corridor = "PR"
+from = "30th Avenue"
+to = "peoria-lr"
+source = "track_access"
+cite = "p. 72"
+confidence = "confirmed"
+limits = [
+  { mph = 30, mp = [13.3, 13.65], start = [39.760279, -104.847215], end = [39.76534, -104.847507] },
+  { mph = 15, mp = [13.65, 13.95], start = [39.76534, -104.847507], end = [39.767404, -104.851224] },
+]
+
+[[segment]]
+id = "01WC"
+corridor = "WC"
+from = "auraria-west"
+to = "decatur"
+source = "track_access"
+cite = "p. 30"
+confidence = "confirmed"
+limits = [
+  { mph = 15, mp = [0.0, 0.1], start = [39.741322, -105.010666], end = [39.739935, -105.010299] },
+  { mph = 30, mp = [0.1, 0.25], start = [39.739935, -105.010299], end = [39.737838, -105.0109] },
+  { mph = 15, mp = [0.25, 0.45], start = [39.737838, -105.0109], end = [39.737568, -105.014565] },
+  { mph = 10, mp = [0.45, 0.55], start = [39.737568, -105.014565], end = [39.737956, -105.016349] },
+  { mph = 30, mp = [0.55, 0.9], start = [39.737956, -105.016349], end = [39.73786, -105.022774] },
+  { mph = 15, mp = [0.9, 1.0], start = [39.73786, -105.022774], end = [39.737131, -105.02438] },
+]
+
+[[segment]]
+id = "02WC"
+corridor = "WC"
+from = "decatur"
+to = "knox"
+source = "track_access"
+cite = "p. 31"
+confidence = "confirmed"
+limits = [
+  { mph = 35, mp = [1.0, 1.49], start = [39.737131, -105.02438], end = [39.735709, -105.033242] },
+]
+
+[[segment]]
+id = "03WC"
+corridor = "WC"
+from = "knox"
+to = "perry"
+source = "track_access"
+cite = "p. 32"
+confidence = "confirmed"
+limits = [
+  { mph = 25, mp = [1.49, 1.89], start = [39.735709, -105.033242], end = [39.734761, -105.040414] },
+]
+
+[[segment]]
+id = "04WC"
+corridor = "WC"
+from = "perry"
+to = "sheridan"
+source = "track_access"
+cite = "p. 33"
+confidence = "confirmed"
+limits = [
+  { mph = 35, mp = [1.89, 2.15], start = [39.734761, -105.040414], end = [39.734684, -105.045298] },
+  { mph = 25, mp = [2.15, 2.37], start = [39.734684, -105.045298], end = [39.735073, -105.049397] },
+  { mph = 35, mp = [2.37, 2.59], start = [39.735073, -105.049397], end = [39.735172, -105.053531] },
+]
+
+[[segment]]
+id = "05WC"
+corridor = "WC"
+from = "sheridan"
+to = "lamar"
+source = "track_access"
+cite = "p. 34"
+confidence = "confirmed"
+limits = [
+  { mph = 30, mp = [2.59, 2.95], start = [39.735172, -105.053531], end = [39.736669, -105.059749] },
+  { mph = 35, mp = [2.95, 3.33], start = [39.736669, -105.059749], end = [39.736704, -105.066893] },
+]
+
+[[segment]]
+id = "06WC-10WC"
+corridor = "WC"
+from = "lamar"
+to = "federal"
+source = "track_access"
+cite = "p. 35-39"
+confidence = "confirmed"
+limits = [
+  { mph = 35, mp = [3.33, 7.65], start = [39.736704, -105.066893], end = [39.721174, -105.127434] },
+]
+
+[[segment]]
+id = "11WC"
+corridor = "WC"
+from = "oak"
+to = "federal"
+source = "track_access"
+cite = "p. 40"
+confidence = "confirmed"
+limits = [
+  { mph = 10, mp = [7.65, 7.9], start = [39.721174, -105.127434], end = [39.72058, -105.130541] },
+  { mph = 15, mp = [7.9, 8.05], start = [39.72058, -105.130541], end = [39.722748, -105.130632] },
+  { mph = 35, mp = [8.05, 8.1], start = [39.722748, -105.130632], end = [39.723471, -105.130669] },
+]
+
+[[segment]]
+id = "12WC-14WC"
+corridor = "WC"
+from = "federal"
+to = "Indiana Street flyover"
+source = "track_access"
+cite = "p. 41-43"
+confidence = "confirmed"
+limits = [
+  { mph = 25, mp = [8.1, 8.25], start = [39.723471, -105.130669], end = [39.724768, -105.132711] },
+  { mph = 30, mp = [8.25, 8.37], start = [39.724768, -105.132711], end = [39.725056, -105.134923] },
+  { mph = 45, mp = [8.37, 9.87], start = [39.725056, -105.134923], end = [39.72478, -105.163104] },
+  { mph = 30, mp = [9.87, 10.25], start = [39.72478, -105.163104], end = [39.725619, -105.169841] },
+]
+
+[[segment]]
+id = "15WC-16WC"
+corridor = "WC"
+from = "Indiana Street flyover"
+to = "jeffco"
+source = "track_access"
+cite = "p. 44-45"
+confidence = "confirmed"
+limits = [
+  { mph = 45, mp = [10.25, 11.78], start = [39.725619, -105.169841], end = [39.725372, -105.198537] },
+  { mph = 15, mp = [11.78, 11.85], start = [39.725372, -105.198537], end = [39.725766, -105.199738] },
+  { mph = 10, mp = [11.85, 11.93], start = [39.725766, -105.199738], end = [39.726377, -105.201015] },
+]
+
+# ----------------------------------------------- Commuter rail speeds ----
+# RTD publishes one commuter rail limit, 79 mph, and says that one curve on the
+# A Line is limited to 20 mph.  Every other number here is an estimate: the
+# speed which a curve allows with 5.5 inches of total superelevation, the
+# preferred maximum in RTD's 2009 criteria, rounded down to 5 mph.  Positive
+# train control enforces the real limits, so replace these when RTD's arrive.
+# `mi` counts miles from the first station named.
+[commuter_speed]
+line_max_mph = 79
+line_max_source = "cr_vehicle"
+line_max_confidence = "confirmed"
+union_station_mph = 10
+union_station_source = "osm"
+union_station_confidence = "inferred"
+tight_curve = { mph = 20, lat = 39.775137, lon = -104.956424, source = "tight_curve", confidence = "confirmed", location_confidence = "assumed" }
+
+[[estimate]]
+line = "A"
+from = "union-cr"
+to = "airport"
+source = "geometry"
+confidence = "assumed"
+limits = [
+  { mph = 10, mi = [0.00, 0.66], start = [39.753639, -105.000355], end = [39.759583, -104.990834] },
+  { mph = 79, mi = [0.66, 1.26], start = [39.759583, -104.990834], end = [39.765463, -104.982626] },
+  { mph = 65, mi = [1.26, 1.33], start = [39.765463, -104.982626], end = [39.766139, -104.981535] },
+  { mph = 79, mi = [1.33, 1.68], start = [39.766139, -104.981535], end = [39.768958, -104.976111] },
+  { mph = 55, mi = [1.68, 1.75], start = [39.768958, -104.976111], end = [39.769661, -104.975051] },
+  { mph = 79, mi = [1.75, 1.99], start = [39.769661, -104.975051], end = [39.77208, -104.971913] },
+  { mph = 30, mi = [1.99, 2.16], start = [39.77208, -104.971913], end = [39.772967, -104.968987] },
+  { mph = 79, mi = [2.16, 2.67], start = [39.772967, -104.968987], end = [39.772959, -104.959407] },
+  { mph = 25, mi = [2.67, 3.01], start = [39.772959, -104.959407], end = [39.77543, -104.954744] },
+  { mph = 79, mi = [3.01, 11.63], start = [39.77543, -104.954744], end = [39.75624, -104.795673] },
+  { mph = 35, mi = [11.63, 11.91], start = [39.75624, -104.795673], end = [39.758109, -104.791666] },
+  { mph = 79, mi = [11.91, 12.32], start = [39.758109, -104.791666], end = [39.763531, -104.788521] },
+  { mph = 70, mi = [12.32, 12.50], start = [39.763531, -104.788521], end = [39.766149, -104.787703] },
+  { mph = 65, mi = [12.50, 12.55], start = [39.766149, -104.787703], end = [39.766867, -104.787639] },
+  { mph = 79, mi = [12.55, 13.83], start = [39.766867, -104.787639], end = [39.785401, -104.787771] },
+  { mph = 70, mi = [13.83, 13.89], start = [39.785401, -104.787771], end = [39.786292, -104.787615] },
+  { mph = 79, mi = [13.89, 16.19], start = [39.786292, -104.787615], end = [39.819243, -104.784334] },
+  { mph = 60, mi = [16.19, 16.55], start = [39.819243, -104.784334], end = [39.824097, -104.782121] },
+  { mph = 65, mi = [16.55, 16.74], start = [39.824097, -104.782121], end = [39.826002, -104.779657] },
+  { mph = 60, mi = [16.74, 16.80], start = [39.826002, -104.779657], end = [39.826493, -104.778678] },
+  { mph = 65, mi = [16.80, 16.95], start = [39.826493, -104.778678], end = [39.827364, -104.77612] },
+  { mph = 60, mi = [16.95, 17.10], start = [39.827364, -104.77612], end = [39.827731, -104.773364] },
+  { mph = 79, mi = [17.10, 18.60], start = [39.827731, -104.773364], end = [39.827719, -104.745089] },
+  { mph = 50, mi = [18.60, 18.77], start = [39.827719, -104.745089], end = [39.828219, -104.742139] },
+  { mph = 55, mi = [18.77, 18.99], start = [39.828219, -104.742139], end = [39.830195, -104.738865] },
+  { mph = 79, mi = [18.99, 19.47], start = [39.830195, -104.738865], end = [39.83573, -104.733261] },
+  { mph = 60, mi = [19.47, 19.72], start = [39.83573, -104.733261], end = [39.83788, -104.729562] },
+  { mph = 55, mi = [19.72, 19.77], start = [39.83788, -104.729562], end = [39.838147, -104.728695] },
+  { mph = 60, mi = [19.77, 19.93], start = [39.838147, -104.728695], end = [39.838557, -104.725716] },
+  { mph = 79, mi = [19.93, 22.53], start = [39.838557, -104.725716], end = [39.838231, -104.676879] },
+  { mph = 30, mi = [22.53, 22.80], start = [39.838231, -104.676879], end = [39.840749, -104.673875] },
+  { mph = 79, mi = [22.80, 23.21], start = [39.840749, -104.673875], end = [39.846681, -104.673913] },
+]
+
+[[estimate]]
+line = "B"
+from = "westminster"
+to = "union-cr"
+source = "geometry"
+confidence = "assumed"
+limits = [
+  { mph = 79, mi = [0.00, 0.76], start = [39.822596, -105.028779], end = [39.816606, -105.016835] },
+  { mph = 45, mi = [0.76, 0.94], start = [39.816606, -105.016835], end = [39.814575, -105.014611] },
+  { mph = 79, mi = [0.94, 1.39], start = [39.814575, -105.014611], end = [39.80882, -105.010749] },
+  { mph = 50, mi = [1.39, 1.62], start = [39.80882, -105.010749], end = [39.806504, -105.00788] },
+  { mph = 79, mi = [1.62, 1.98], start = [39.806504, -105.00788], end = [39.803628, -105.002233] },
+  { mph = 65, mi = [1.98, 2.04], start = [39.803628, -105.002233], end = [39.803024, -105.001367] },
+  { mph = 79, mi = [2.04, 2.29], start = [39.803024, -105.001367], end = [39.80039, -104.998182] },
+  { mph = 45, mi = [2.29, 2.54], start = [39.80039, -104.998182], end = [39.797101, -104.996566] },
+  { mph = 79, mi = [2.54, 3.37], start = [39.797101, -104.996566], end = [39.785043, -104.996518] },
+  { mph = 50, mi = [3.37, 3.58], start = [39.785043, -104.996518], end = [39.782015, -104.99699] },
+  { mph = 79, mi = [3.58, 4.62], start = [39.782015, -104.99699], end = [39.766904, -104.997034] },
+  { mph = 60, mi = [4.62, 4.67], start = [39.766904, -104.997034], end = [39.766188, -104.996947] },
+  { mph = 79, mi = [4.67, 4.85], start = [39.766188, -104.996947], end = [39.763699, -104.996442] },
+  { mph = 60, mi = [4.85, 4.92], start = [39.763699, -104.996442], end = [39.762662, -104.996054] },
+  { mph = 79, mi = [4.92, 5.12], start = [39.762662, -104.996054], end = [39.75995, -104.994806] },
+  { mph = 30, mi = [5.12, 5.33], start = [39.75995, -104.994806], end = [39.757234, -104.995831] },
+  { mph = 10, mi = [5.33, 5.68], start = [39.757234, -104.995831], end = [39.75389, -105.000695] },
+]
+
+[[estimate]]
+line = "G"
+from = "ward"
+to = "union-cr"
+source = "geometry"
+confidence = "assumed"
+limits = [
+  { mph = 79, mi = [0.00, 1.28], start = [39.787982, -105.133339], end = [39.792881, -105.110128] },
+  { mph = 60, mi = [1.28, 1.34], start = [39.792881, -105.110128], end = [39.793036, -105.108978] },
+  { mph = 79, mi = [1.34, 2.80], start = [39.793036, -105.108978], end = [39.798298, -105.082583] },
+  { mph = 60, mi = [2.80, 2.97], start = [39.798298, -105.082583], end = [39.799227, -105.079545] },
+  { mph = 50, mi = [2.97, 3.04], start = [39.799227, -105.079545], end = [39.799498, -105.078191] },
+  { mph = 79, mi = [3.04, 3.93], start = [39.799498, -105.078191], end = [39.800826, -105.061713] },
+  { mph = 65, mi = [3.93, 4.08], start = [39.800826, -105.061713], end = [39.801357, -105.058997] },
+  { mph = 40, mi = [4.08, 4.28], start = [39.801357, -105.058997], end = [39.802431, -105.055556] },
+  { mph = 79, mi = [4.28, 4.93], start = [39.802431, -105.055556], end = [39.804816, -105.04357] },
+  { mph = 70, mi = [4.93, 5.08], start = [39.804816, -105.04357], end = [39.804956, -105.040777] },
+  { mph = 79, mi = [5.08, 6.28], start = [39.804956, -105.040777], end = [39.803589, -105.018418] },
+  { mph = 25, mi = [6.28, 6.55], start = [39.803589, -105.018418], end = [39.805403, -105.014115] },
+  { mph = 79, mi = [6.55, 6.74], start = [39.805403, -105.014115], end = [39.80678, -105.0111] },
+  { mph = 25, mi = [6.74, 6.91], start = [39.80678, -105.0111], end = [39.806605, -105.008092] },
+  { mph = 79, mi = [6.91, 7.29], start = [39.806605, -105.008092], end = [39.803521, -105.002065] },
+  { mph = 65, mi = [7.29, 7.34], start = [39.803521, -105.002065], end = [39.803033, -105.001378] },
+  { mph = 79, mi = [7.34, 7.59], start = [39.803033, -105.001378], end = [39.800399, -104.998193] },
+  { mph = 45, mi = [7.59, 7.85], start = [39.800399, -104.998193], end = [39.796933, -104.996565] },
+  { mph = 79, mi = [7.85, 8.67], start = [39.796933, -104.996565], end = [39.785055, -104.996518] },
+  { mph = 50, mi = [8.67, 8.89], start = [39.785055, -104.996518], end = [39.782027, -104.99699] },
+  { mph = 79, mi = [8.89, 9.93], start = [39.782027, -104.99699], end = [39.766916, -104.997035] },
+  { mph = 60, mi = [9.93, 9.98], start = [39.766916, -104.997035], end = [39.7662, -104.996949] },
+  { mph = 79, mi = [9.98, 10.15], start = [39.7662, -104.996949], end = [39.763711, -104.996445] },
+  { mph = 60, mi = [10.15, 10.23], start = [39.763711, -104.996445], end = [39.762674, -104.996059] },
+  { mph = 79, mi = [10.23, 10.43], start = [39.762674, -104.996059], end = [39.759962, -104.99481] },
+  { mph = 30, mi = [10.43, 10.64], start = [39.759962, -104.99481], end = [39.757243, -104.99582] },
+  { mph = 10, mi = [10.64, 10.99], start = [39.757243, -104.99582], end = [39.75389, -105.000695] },
+]
+
+[[estimate]]
+line = "N"
+from = "union-cr"
+to = "124th"
+source = "geometry"
+confidence = "assumed"
+limits = [
+  { mph = 10, mi = [0.00, 0.52], start = [39.753173, -105.001045], end = [39.758574, -104.994206] },
+  { mph = 45, mi = [0.52, 0.67], start = [39.758574, -104.994206], end = [39.760488, -104.992933] },
+  { mph = 40, mi = [0.67, 0.75], start = [39.760488, -104.992933], end = [39.761554, -104.992761] },
+  { mph = 65, mi = [0.75, 0.89], start = [39.761554, -104.992761], end = [39.763713, -104.992678] },
+  { mph = 50, mi = [0.89, 1.04], start = [39.763713, -104.992678], end = [39.765817, -104.992069] },
+  { mph = 40, mi = [1.04, 1.16], start = [39.765817, -104.992069], end = [39.767199, -104.991011] },
+  { mph = 79, mi = [1.16, 3.79], start = [39.767199, -104.991011], end = [39.794225, -104.956059] },
+  { mph = 45, mi = [3.79, 4.05], start = [39.794225, -104.956059], end = [39.797647, -104.954327] },
+  { mph = 79, mi = [4.05, 4.30], start = [39.797647, -104.954327], end = [39.801246, -104.954396] },
+  { mph = 45, mi = [4.30, 4.46], start = [39.801246, -104.954396], end = [39.803496, -104.953692] },
+  { mph = 79, mi = [4.46, 4.61], start = [39.803496, -104.953692], end = [39.805409, -104.952393] },
+  { mph = 50, mi = [4.61, 4.95], start = [39.805409, -104.952393], end = [39.810004, -104.950464] },
+  { mph = 79, mi = [4.95, 5.95], start = [39.810004, -104.950464], end = [39.823335, -104.942913] },
+  { mph = 30, mi = [5.95, 6.10], start = [39.823335, -104.942913], end = [39.825436, -104.942796] },
+  { mph = 79, mi = [6.10, 7.93], start = [39.825436, -104.942796], end = [39.850332, -104.954239] },
+  { mph = 65, mi = [7.93, 8.10], start = [39.850332, -104.954239], end = [39.852798, -104.95487] },
+  { mph = 70, mi = [8.10, 8.36], start = [39.852798, -104.95487], end = [39.856544, -104.954407] },
+  { mph = 50, mi = [8.36, 8.46], start = [39.856544, -104.954407], end = [39.85789, -104.953765] },
+  { mph = 79, mi = [8.46, 9.87], start = [39.85789, -104.953765], end = [39.875909, -104.941527] },
+  { mph = 50, mi = [9.87, 10.03], start = [39.875909, -104.941527], end = [39.878142, -104.940668] },
+  { mph = 45, mi = [10.03, 10.18], start = [39.878142, -104.940668], end = [39.880285, -104.940841] },
+  { mph = 30, mi = [10.18, 10.30], start = [39.880285, -104.940841], end = [39.88178, -104.942052] },
+  { mph = 70, mi = [10.30, 10.46], start = [39.88178, -104.942052], end = [39.883442, -104.944188] },
+  { mph = 79, mi = [10.46, 11.47], start = [39.883442, -104.944188], end = [39.892773, -104.95873] },
+  { mph = 50, mi = [11.47, 11.84], start = [39.892773, -104.95873], end = [39.897609, -104.961089] },
+  { mph = 79, mi = [11.84, 12.94], start = [39.897609, -104.961089], end = [39.913307, -104.958377] },
+  { mph = 55, mi = [12.94, 13.20], start = [39.913307, -104.958377], end = [39.917039, -104.958922] },
+  { mph = 79, mi = [13.20, 13.68], start = [39.917039, -104.958922], end = [39.923514, -104.962382] },
+]
+
+# ------------------------------------------------------- Single track ----
+# Extents come from OpenStreetMap.  RTD confirms long single track segments on
+# the N Line (events, p. 117), and single track west of Federal Center.
+[single_track]
+source = "osm"
+confidence = "inferred"
+segments = [
+  { line = "W", miles = 1.14, start = [39.72272, -105.13065], end = [39.72512, -105.15022] },
+  { line = "W", miles = 2.72, start = [39.72504, -105.15435], end = [39.72671, -105.20198] },
+  { line = "L", miles = 0.79, start = [39.75221, -104.98125], end = [39.75935, -104.97354] },
+  { line = "A", miles = 1.61, start = [39.75884, -104.807], end = [39.76769, -104.78763] },
+  { line = "A", miles = 3.47, start = [39.81005, -104.78409], end = [39.83064, -104.73842] },
+  { line = "B", miles = 1.5, start = [39.807144, -105.009008], end = [39.822305, -105.028189] },
+  { line = "G", miles = 1.54, start = [39.800981, -105.060801], end = [39.796882, -105.089105] },
+  { line = "N", miles = 0.8, start = [39.775827, -104.980084], end = [39.783958, -104.969492] },
+  { line = "N", miles = 2.93, start = [39.785862, -104.967008], end = [39.822677, -104.943291] },
+  { line = "N", miles = 3.34, start = [39.828574, -104.94384], end = [39.873344, -104.943224] },
+  { line = "N", miles = 1.33, start = [39.900994, -104.960459], end = [39.919878, -104.960396] },
+]
+
+# ------------------------------------------------ Yards and side tracks ----
+[[yard]]
+name = "Mariposa"
+mode = "light-rail"
+lat = 39.727146
+lon = -105.003752
+role = "Storage and operations.  Trains join the Central Corridor south of 10th & Osage."
+source = "track_access"
+position_source = "osm"
+confidence = "confirmed"
+
+[[yard]]
+name = "Elati"
+mode = "light-rail"
+lat = 39.667755
+lon = -104.994721
+role = "Storage and maintenance.  Trains join the Southwest Corridor south of Evans."
+source = "track_access"
+position_source = "osm"
+confidence = "confirmed"
+
+[[yard]]
+name = "Commuter Rail Maintenance Facility"
+mode = "commuter-rail"
+address = "5151 Fox Street, Denver"
+lat = 39.787622
+lon = -104.996178
+role = "Maintains the whole fleet, and stores A, B, and G trains."
+source = "eop"
+position_source = "osm"
+confidence = "confirmed"
+
+[[yard]]
+name = "N Line facility"
+mode = "commuter-rail"
+address = "8215 Steele Street, Commerce City"
+role = "Stores and repairs N Line trains."
+source = "eop"
+confidence = "confirmed"
+
+[side_tracks]
+source = "track_access"
+position_source = "osm"
+confidence = "confirmed"
+tracks = [
+  { name = "Union Station tail", kind = "tail" },
+  { name = "Mineral tail", kind = "tail" },
+  { name = "RidgeGate tail", kind = "tail" },
+  { name = "Peoria tail", kind = "tail" },
+  { name = "Southmoor pocket", kind = "pocket", lat = 39.646401, lon = -104.915007 },
+  { name = "Lincoln pocket", kind = "pocket", lat = 39.543533, lon = -104.86942 },
+  { name = "Florida pocket", kind = "pocket", lat = 39.691757, lon = -104.828504 },
+]
+
+# ---------------------------------------------------------- Crossings ----
+# Positions and streets come from OpenStreetMap.  `protection` is "gates",
+# "traffic-signal" (trains obey bar signals), or "unverified".
+# `quiet_zone` appears where a source speaks to one.  Light rail has gated quiet
+# zone crossings too (rulebook, 5.20), but no list of them was found.
+[crossings]
+source = "osm"
+gates_source = "warning_plan"
+quiet_a_source = "quiet_a"
+quiet_g_source = "quiet_g"
+# RTD counts 36 highway crossings on commuter rail (eop, p. 334).
+min_warning_s = 20
+min_warning_source = "cr_criteria"
+light_rail_min_warning_s = 25
+light_rail_min_warning_source = "lrt_criteria"
+list = [
+  { corridor = "A", street = "York and Josephine Streets", lat = 39.772979, lon = -104.959461, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "Clayton Street", lat = 39.775485, lon = -104.954149, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "North Steele Street", lat = 39.775715, lon = -104.949808, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "North Dahlia Street", lat = 39.776008, lon = -104.931718, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "North Holly Street", lat = 39.774713, lon = -104.92231, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "North Monaco Street", lat = 39.773346, lon = -104.91277, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "North Quebec Street", lat = 39.771985, lon = -104.902913, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "North Ulster Street", lat = 39.770832, lon = -104.89418, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "North Havana Street", lat = 39.768702, lon = -104.86575, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "A", street = "North Sable Boulevard", lat = 39.762157, lon = -104.819333, protection = "gates", quiet_zone = "unverified", confidence = "confirmed" },
+  { corridor = "A", street = "North Chambers Road", lat = 39.759677, lon = -104.810037, protection = "gates", quiet_zone = "unverified", confidence = "confirmed" },
+  { corridor = "G", street = "Tabor Street", lat = 39.788494, lon = -105.130913, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Robb Street", lat = 39.789587, lon = -105.125735, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Parfet Street", lat = 39.790552, lon = -105.121128, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Miller Street", lat = 39.791971, lon = -105.11435, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Independence Street", lat = 39.793401, lon = -105.104935, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Garrison Street", lat = 39.794125, lon = -105.100175, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Carr Street", lat = 39.796508, lon = -105.090888, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Balsam Street", lat = 39.797019, lon = -105.088488, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Allison Street", lat = 39.797677, lon = -105.085543, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Olde Wadsworth Boulevard", lat = 39.798604, lon = -105.081477, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Vance Street", lat = 39.799345, lon = -105.079119, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Saulsbury Street", lat = 39.799855, lon = -105.075595, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Lamar Street", lat = 39.800429, lon = -105.067351, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Tennyson Street", lat = 39.804726, lon = -105.04405, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "Lowell Boulevard", lat = 39.804572, lon = -105.034693, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "G", street = "West 60th Avenue", lat = 39.80535, lon = -105.014181, protection = "gates", quiet_zone = true, confidence = "confirmed" },
+  { corridor = "N", street = "East 68th Avenue", lat = 39.819556, lon = -104.945031, protection = "gates", quiet_zone = "unverified", confidence = "inferred" },
+  { corridor = "N", street = "East 72nd Avenue", lat = 39.827201, lon = -104.943355, protection = "gates", quiet_zone = "unverified", confidence = "inferred" },
+  { corridor = "N", street = "Steele Street", lat = 39.84215, lon = -104.950004, protection = "gates", quiet_zone = "unverified", confidence = "inferred" },
+  { corridor = "N", street = "Thornton Parkway", lat = 39.870434, lon = -104.945209, protection = "gates", quiet_zone = "unverified", confidence = "inferred" },
+  { corridor = "N", street = "East 100th Avenue", lat = 39.877431, lon = -104.940824, protection = "gates", quiet_zone = "unverified", confidence = "inferred" },
+  { corridor = "N", street = "East 112th Avenue", lat = 39.899469, lon = -104.960749, protection = "gates", quiet_zone = "unverified", confidence = "inferred" },
+  { corridor = "N", street = "East 124th Avenue", lat = 39.921159, lon = -104.961093, protection = "gates", quiet_zone = "unverified", confidence = "inferred" },
+  { corridor = "CPV", street = "5th Street", lat = 39.740531, lon = -105.009106, protection = "unverified", confidence = "assumed" },
+  { corridor = "CPV", street = "Walnut Street", lat = 39.743233, lon = -105.011925, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Johnson Road", lat = 39.725374, lon = -105.198554, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Ulysses Street", lat = 39.725407, lon = -105.194238, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "West 4th Avenue", lat = 39.722894, lon = -105.130645, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "West Collins Avenue", lat = 39.73446, lon = -105.127581, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "West 4th Avenue", lat = 39.722918, lon = -105.126806, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "West 8th Avenue", lat = 39.729132, lon = -105.125014, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Quail Street", lat = 39.736818, lon = -105.123717, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Oak Street", lat = 39.737161, lon = -105.119014, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Independence Street", lat = 39.736545, lon = -105.104919, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "Garrison Street", lat = 39.736564, lon = -105.100212, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "Estes Street", lat = 39.736579, lon = -105.095514, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "Carr Street", lat = 39.736595, lon = -105.090799, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "Teller Street", lat = 39.736632, lon = -105.076685, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "Pierce Street", lat = 39.736649, lon = -105.071972, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Lamar Street", lat = 39.736677, lon = -105.067271, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Harlan Street", lat = 39.736678, lon = -105.062646, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Perry Street", lat = 39.734738, lon = -105.039311, protection = "unverified", confidence = "assumed" },
+  { corridor = "W", street = "Knox Court", lat = 39.735679, lon = -105.032174, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Decatur Street", lat = 39.738158, lon = -105.021787, protection = "gates", confidence = "inferred" },
+  { corridor = "W", street = "Zuni Street", lat = 39.73781, lon = -105.015981, protection = "gates", confidence = "inferred" },
+  { corridor = "R", street = "South Abilene Street", lat = 39.703812, lon = -104.828179, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "South Blackhawk Street", lat = 39.703888, lon = -104.825031, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "South Sable Boulevard", lat = 39.703888, lon = -104.819306, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "East Exposition Avenue", lat = 39.703957, lon = -104.819148, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "East Centrepoint Drive", lat = 39.707807, lon = -104.819076, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "East Alameda Avenue", lat = 39.711123, lon = -104.819072, protection = "gates", confidence = "inferred" },
+  { corridor = "R", street = "North Sable Boulevard", lat = 39.716548, lon = -104.81944, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "East Ellsworth Avenue", lat = 39.716601, lon = -104.824587, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "Blackhawk Street", lat = 39.718756, lon = -104.825874, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "North Abilene Street", lat = 39.721803, lon = -104.825001, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "East 17th Avenue", lat = 39.743275, lon = -104.827899, protection = "unverified", confidence = "assumed" },
+  { corridor = "R", street = "East 17th Place", lat = 39.744632, lon = -104.828285, protection = "gates", confidence = "inferred" },
+  { corridor = "R", street = "East 30th Avenue", lat = 39.759194, lon = -104.847226, protection = "gates", confidence = "inferred" },
+  { corridor = "R", street = "East 31st Place", lat = 39.761326, lon = -104.847249, protection = "gates", confidence = "inferred" },
+  { corridor = "R", street = "East 33rd Avenue", lat = 39.763873, lon = -104.847333, protection = "gates", confidence = "inferred" },
+  { corridor = "southeast", street = "Train Station Circle", lat = 39.531666, lon = -104.869781, protection = "unverified", confidence = "assumed" },
+  { corridor = "central", street = "West Bayaud Avenue", lat = 39.714799, lon = -104.996815, protection = "gates", confidence = "inferred" },
+  { corridor = "central", street = "West 13th Avenue", lat = 39.736891, lon = -105.006234, protection = "gates", confidence = "inferred" },
+  { corridor = "central", street = "9th Street", lat = 39.740272, lon = -105.002863, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "7th Street", lat = 39.740417, lon = -105.005235, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "North Kalamath Street", lat = 39.74084, lon = -105.000147, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "North Speer Boulevard", lat = 39.741464, lon = -104.999234, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "California Street", lat = 39.743479, lon = -104.994431, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "14th Street", lat = 39.744012, lon = -104.995552, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "Stout Street", lat = 39.744083, lon = -104.995351, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "15th Street", lat = 39.744589, lon = -104.993833, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "16th Street", lat = 39.745509, lon = -104.992642, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "17th Street", lat = 39.74646, lon = -104.991414, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "North Broadway", lat = 39.747475, lon = -104.987383, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "18th Street", lat = 39.747527, lon = -104.990363, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "California Street", lat = 39.747981, lon = -104.988594, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "19th Street", lat = 39.748154, lon = -104.988837, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "20th Street", lat = 39.748262, lon = -104.986522, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "Welton Street", lat = 39.748375, lon = -104.986321, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "Stout Street", lat = 39.748608, lon = -104.989471, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "East 21st Street", lat = 39.749155, lon = -104.985234, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "East 22nd Street", lat = 39.750087, lon = -104.984031, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "Park Avenue West", lat = 39.751016, lon = -104.982833, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "24th Street", lat = 39.751952, lon = -104.981627, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "25th Street", lat = 39.75288, lon = -104.980392, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "26th Street", lat = 39.753814, lon = -104.979187, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "Washington Street", lat = 39.754607, lon = -104.978159, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "27th Street", lat = 39.75475, lon = -104.977977, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "28th Street", lat = 39.755686, lon = -104.97677, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "29th Street", lat = 39.756622, lon = -104.975562, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "30th Street", lat = 39.757551, lon = -104.974361, protection = "traffic-signal", confidence = "inferred" },
+  { corridor = "central", street = "Welton Street", lat = 39.758226, lon = -104.973553, protection = "traffic-signal", confidence = "inferred" },
+]

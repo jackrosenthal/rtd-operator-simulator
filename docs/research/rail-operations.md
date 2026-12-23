@@ -1,0 +1,414 @@
+# Rail operations
+
+How RTD runs light rail and commuter rail, and what a train operator does.
+Researched in December 2026.  [rail.toml](../../assets/service/rail.toml) holds
+stations, doors, speeds, and crossings, and
+[rail_rules.toml](../../assets/service/rail_rules.toml) holds the rules in a
+form the game can score.  [vehicles.md](vehicles.md) covers the cabs.
+
+Each fact carries a label:
+
+- **C**, confirmed: RTD or RTD's operator states the fact, or a law does.
+- **I**, inferred: derived from a source, such as a map or the schedule.
+- **A**, assumed: a placeholder.  Do not present these as real.
+
+[Rule 3.4][rules] and similar links name a rule in RTD's *Rail Operations
+Rulebook*, which RTD published in the packet of board meeting 3707 (October 22,
+2024, pages 577-643).  That rulebook governs light rail only.  Other board
+documents are cited by meeting number, date, and packet page.  Schedule
+measurements come from [GTFS version `Sep26-37508`][gtfs], in effect from
+September 27, 2026.
+
+## Lines
+
+| Line | Route | Status | Longest train | Usual train |
+|---|---|---|---|---|
+| C | Union Station - Mineral | Operating | 4 **I** | 2 or 3 **I** |
+| D | Englewood - Mineral | 20 Saturday trips | 4 **C** | 3 or 4 **I** |
+| E | Union Station - RidgeGate Parkway | Operating | 4 **C** | 2 or 3 **A** |
+| H | 18th & California - Florida | Suspended | 4 **C** | 2 or 3 **A** |
+| L | 30th & Downing - downtown loop | Suspended | 3 **C** | 1 **A** |
+| R | Peoria - RidgeGate Parkway | Operating | 4 **C** | 2 **A** |
+| T | Alameda - Lincoln | Temporary | 4 **A** | 2 or 3 **A** |
+| W | Union Station - Jeffco | Operating | 3 **C** | 2 or 3 **I** |
+| A | Union Station - Denver Airport | Operating | 4 **I** | 2 or 4 **I** |
+| B | Union Station - Westminster | Operating | 2 **C** | 2 **I** |
+| G | Union Station - Wheat Ridge / Ward | Operating | 2 **C** | 2 **I** |
+| N | Union Station - Eastlake / 124th | Operating | 4 **I** | 2 **A** |
+
+- Light rail maximums come from a slide shown at meeting 3844 (October 7, 2025,
+  page 61).
+- B and G trains cannot exceed one married pair, because of platform length.  N
+  trains could grow to two.  (Meeting 3955, June 23, 2026, page 117)  The slide
+  on page 62 of meeting 3844 puts all four lines beside two pairs, so the two
+  documents disagree.
+- C, D, and W car counts come from a [2017 board packet][b2017].  A Line trains
+  [grew to four cars in 2019][longa], and riders still report two-car trains
+  (meeting 3968, July 28, 2026).
+- RTD runs light rail and the N Line.  Denver Transit Operators runs the A, B,
+  and G lines.  **C** (meeting 3886, October 28, 2025, page 333)
+
+**Why the H and L lines are missing.**  The [Downtown Rail Reconstruction
+Project][proj] has closed Colfax at Auraria and the downtown loop since June 7,
+2026.  The H Line could not move to Union Station, which lacks track capacity.
+The T Line and more frequent service replace the H Line.  **C** [changes][sep]
+
+- The L Line returns when the project ends in 2027, extended to at least I-25 &
+  Broadway.  The D Line ends for good, and the C Line stays.  **C**
+  [changes][sep]
+- The R Line runs past Lincoln to RidgeGate Parkway for now.  **C**
+  [changes][sep]
+- The feed has no T or D trips after January 2, 2027.  **I** [GTFS][gtfs]
+
+**Turn times.**  Blocks in the feed show how long trains wait at each end on
+weekdays.  **I** [GTFS][gtfs]
+
+| Line | Typical minutes at each end |
+|---|---|
+| C | Union Station 10, Mineral 18 |
+| E | Union Station 10, RidgeGate 21 |
+| R | Peoria 12, RidgeGate 16 |
+| T | Alameda 25, Lincoln 14 |
+| W | Union Station 18, Jeffco 19 |
+| A | Union Station 11, Denver Airport 20 |
+| B | Union Station 11, Westminster 19 |
+| G | Union Station 13, Ward 8 |
+| N | Union Station 14, Eastlake 16 |
+
+Light rail blocks mix lines, e.g., a train alternates between the E and W lines.
+
+## Stations
+
+rail.toml lists every station by stop ID, with the platform type and the door
+side for each direction.  Door sides come from comparing OpenStreetMap platforms
+with Wikipedia's station descriptions, so all are **I** or **A**.
+
+- **Two-sided stations.**  Some tracks have a platform on both sides, e.g.,
+  Auraria West.  The game opens the center platform side.  **A**
+- **Olde Town Arvada.**  One track serves two staggered platforms.  The
+  westbound door side is unknown.
+- **Union Station.**  Light rail arrives on Track 11 and leaves from Track 12, on
+  one center platform, and turns in a tail track beyond.  The A Line uses Track
+  1, N uses 2, G uses 7, and B uses 8.  **C** [GTFS][gtfs]
+- **Platforms.**  Light rail platforms stand 6 inches above the rail, with a
+  high block at the front door.  **C** [light rail criteria][lrt]  Commuter rail
+  platforms stand 48 inches above the rail, level with the floor.  **C**
+  [commuter criteria][cr]
+
+## Track
+
+### Light rail speeds
+
+The [Track Access Guide][tag] (December 2025) maps the maximum speed for every
+segment.  **C** for the speeds, and **I** for the extents, which were read off
+the maps and may be off by 0.1 mile.
+
+| Track | mph |
+|---|---|
+| Most of the Southwest, Southeast, and I-225 corridors | 55 |
+| Lakewood, Decatur to Federal Center | 25-35 |
+| Federal Center to Jeffco | 45, with 30 near Indiana Street |
+| Downtown streets, and curves there | 20, 10 |
+| Curves at Mile High, Federal Center, and Jeffco | 10 |
+| Four street curves in Aurora | 10 |
+| Tail tracks | 15 |
+
+- OpenStreetMap tags 15 mph beside nearly every platform, and 10 mph at five
+  stations.  The guide shows such zones at only a few stations.  **I**
+- **Sable and Exposition.**  Trains derailed in this 10 mph curve in January 2019
+  and September 2022.  The second train entered at 38.8 mph.  RTD then cut the
+  approach from 35 to 25 mph, and required a full stop before the curve.  **C**
+  [Denver7][curve]  The 2025 guide still shows 35 mph on the approach, so the
+  current rule is uncertain.
+- **Slow zones.**  RTD imposed 31 temporary restrictions from June 2024, mostly
+  at 10 mph, and lifted the last in May 2025.  **C** [RTD][slow]  They make a
+  good scenario.
+
+### Commuter rail speeds
+
+The top speed is 79 mph.  **C** [RTD][crv]  One tight curve on the A Line is
+limited to 20 mph.  **C** [CBS][tight]  The curve is probably near York Street,
+where the A Line turns most sharply.  **A**  RTD publishes no other limits, so
+rail.toml estimates one for each curve from RTD's superelevation formula.  **A**
+
+### Single track
+
+**I** from OpenStreetMap.  The N Line is also **C** (meeting 3955, page 117).
+
+| Line | Where | Miles |
+|---|---|---|
+| W | West of Federal Center to Jeffco, passing at Red Rocks | 1.1 and 2.7 |
+| A | East of Peoria to 40th & Airport | 1.6 |
+| A | 61st & Peña toward the airport | 3.5 |
+| B | Pecos Junction to Westminster | 1.5 |
+| G | 60th & Sheridan to Olde Town Arvada | 1.5 |
+| N | Four stretches between Union Station and 124th | 8.4 |
+| L | Welton Street | 0.8 |
+
+### Yards
+
+| Yard | Use | Position |
+|---|---|---|
+| Mariposa | Light rail storage and operations | 39.7271, -105.0038 |
+| Elati | Light rail storage and maintenance | 39.6678, -104.9947 |
+| Commuter Rail Maintenance Facility, 5151 Fox Street | All commuter cars | 39.7876, -104.9962 |
+| 8215 Steele Street, Commerce City | N Line storage and repair | Not mapped |
+
+Names and uses are **C** ([guide][tag], and meeting 3886, page 333).  Positions
+are **I**.  Pocket tracks sit at Southmoor, Lincoln, and Florida.  **C**
+[guide][tag]  Some E Line trips start or end at Evans, beside Elati.  **I**
+[GTFS][gtfs]
+
+### Power
+
+Light rail uses 750 V DC from 64 substations.  **C** [asset plan][tam]
+Commuter rail uses 25 kV AC.  **C** (meeting 3886, page 334)  Between commuter
+substations, trains cross short dead sections, and cut power automatically.
+**C** [commuter criteria][cr]  The positions of those sections were not found.
+
+The power supply allows at most four-car light rail trains every 5 minutes each
+way.  **C** (meeting 3955, page 117)
+
+## Light rail signals
+
+Off the street, block signals protect trains.  On the street, operators drive by
+sight, and obey bar signals at intersections.
+
+| Block signal | Meaning |
+|---|---|
+| Green | Proceed at the permitted speed |
+| Flashing green | Proceed on the diverging route |
+| Yellow | Proceed, prepared to stop short of the next signal |
+| Flashing yellow | The same, on the diverging route |
+| Red over yellow | Proceed out of signaled territory, e.g., into a yard |
+| Red, or dark | Stop |
+
+| Street signal | Meaning |
+|---|---|
+| Vertical bar, bottom lens | Proceed |
+| Triangle, middle lens | Be prepared to stop |
+| Horizontal bar, top lens | Stop |
+
+**C** [Rules 5.14 to 5.16][rules]  The [2024 design criteria][lrt] give a flashing
+triangle another meaning: the diverging track is clear.
+
+- **Red signals.**  Stop, and call Control after 30 seconds.  With permission,
+  pass at restricted speed.  **C** [Rule 5.2][rules]
+- **Automatic train stop.**  A train that passes a red signal brakes to a stop,
+  and an alarm sounds at Control.  **C** [light rail criteria][lrt]  Light rail
+  has no other automatic speed control, except a trip above 57 mph.  **C**
+  [glossary][rules]
+- **Yellow signals.**  RTD now requires operators to slow down when passing a
+  yellow.  The speed was not given.  **C** (meeting 3926, April 8, 2026)
+- **Violations.**  Trains ran 24 red signals in 2023, and 30 in 2024.  Most of
+  the operators were new.  **C** (meeting 3778, April 9, 2025)  Many of the
+  signals stand just past a station.  **C** (meeting 3926)
+- **Switches.**  Operators request routes on a train to wayside panel, before
+  leaving a terminal.  **C** [Rule 3.3.5][rules]
+
+## Commuter rail signals
+
+Cab signals show the state of the track ahead, and wayside signals stand only at
+interlockings.  Positive train control, Wabtec's I-ETMS, runs on top.  **C**
+(meeting 3886, page 334)
+
+- The system enforces train separation, speed limits, work zones, and switch
+  position.  **C** (same page)
+- The system warns first, and brakes the train after 8 seconds without a
+  response.  **C** [RTD][qz]  A full stop and a restart take about 2 minutes.
+  **C** [2018 action plan][warn]
+- A crossing may also show a countdown in the cab, which is advisory.  **C**
+  [action plan][warn]
+- When the system fails, trains run on cab signals alone, and sound the horn in
+  quiet zones.  **C** (meeting 3733, December 3, 2024)
+
+## The operator's day
+
+Light rail, except where noted.
+
+### Before leaving the yard
+
+1. Report 15 minutes before pull-out for one car, or 40 minutes for more.  **C**
+   [labor agreement][cba]
+2. Match your watch to the master clock within 20 seconds.  **C** [Rule
+   1.14][rules]
+3. Read the train orders and special instructions.  **C** [Rules 1.2, 3.21, and
+   3.22][rules]
+4. Inspect the train, inside and out.  Report safety defects to Control.  **C**
+   [Rules 3.2 and 3.28][rules]  The checklist, SOP 102.3, was not found.
+5. Leave when Control allows, at 15 mph or less, and 5 mph over switches.  **C**
+   [Rules 3.24.11, 3.24.12, and 8.9][rules]
+
+N Line engineers get 15 minutes to report, and 40 for the pre-trip inspection.
+**C** [labor agreement][cba]
+
+### Driving
+
+- Slow to a lower limit before the cab reaches the sign.  Speed up only once the
+  cab reaches a higher one.  **C** [Rule 3.24.1][rules]
+- Hold the deadman control yourself.  **C** [Rule 3.17][rules]
+- **Restricted speed** means a speed at which you can stop within sight of a
+  train, signal, bad switch, or obstruction, up to 30 mph.  Use this speed on the
+  first train after a gap of more than 60 minutes, which is called a sweep.
+  **C** [Rules 3.24.4 to 3.24.6][rules]
+- Take crossovers at 10 mph or less.  **C** [Rule 3.24.7][rules]
+- Stay out of a city block that holds another train on your track.  **C** [Rule
+  3.8.1][rules]
+
+### Station stop
+
+1. Announce the station.  The automatic system usually does so.  **C** [Rule
+   3.16][rules]
+2. Stop with the front door at the high block, whatever the train length.  **C**
+   [Rule 3.13.3][rules]
+3. Open the doors on the platform side.  Riders may also press a lighted green
+   button.  **C** [RTD][rail]
+4. Help riders who use wheelchairs over the bridge plate, at the front door.
+   Wait for riders heading to the high block, unless other trains would be
+   delayed.  **C** [Rules 2.5 and 2.5.1][rules]
+5. If the signal ahead is red, stay at the platform.  **C** [Rule 5.2.2][rules]
+6. Leave no earlier than scheduled.  Close the doors, and ring the bell twice.
+   **C** [Rules 3.4 and 5.11.3][rules]
+
+[onboard-systems.md](onboard-systems.md) covers announcements, including the door
+warning.  Light rail design assumes a 20-second dwell, and the commuter crossing
+system assumes at least 35 seconds.
+**C** [light rail criteria][lrt], [action plan][warn]
+
+On commuter rail, every door is level with the platform, and the engineer stays
+in the cab.  **C** [RTD][crada]
+
+### Schedule
+
+- Never leave a station early, or reach a timepoint more than 30 seconds early.
+- Call Control as soon as the train is 2 minutes late.
+- Tell riders the reason for a delay of 2 minutes or more.
+- At terminals, wait at the high block with the doors on release, and not in the
+  tail track.
+
+**C** [Rules 3.4, 3.5, and 3.16][rules]
+
+### Bell and horn
+
+Use the bell unless conditions call for the horn.  "o" is short, and "-" is long.
+**C** [Rule 5.11][rules]
+
+| Signal | Meaning |
+|---|---|
+| o | Stop hand signal understood |
+| oo | About to move forward, or proceed signal understood |
+| ooo | About to back up |
+| oooo | Call for signal |
+| ooooo... | Warning to people near the track or on a platform |
+| Horn, - - | Stronger warning |
+| Horn, - - o - | Crossing ahead; the last blast sounds in the crossing |
+
+### Crossings
+
+- **Light rail.**  Check that the gates are down before entering.  If the warning
+  has failed, stop, sound the horn, and go at restricted speed.  **C** [Rules
+  3.10 and 3.10.1][rules]
+- **Commuter rail.**  Sound the horn 15 to 20 seconds ahead, but within a quarter
+  mile.  **C** [49 CFR 222.21][c222]  If the warning has failed, cross at 15 mph
+  or less, unless flagged.  **C** [49 CFR 234.107][c234]
+- **Quiet zones.**  Engineers skip the routine horn, and still sound the horn for
+  hazards, workers, and faults.  **C** [RTD][horn]
+- Nine Denver crossings on the A Line became quiet zones on March 1, 2019.  **C**
+  [CBS][qa]  The G Line followed.  **C** [CBS][qg]  Nearly all commuter rail
+  crossings should be in quiet zones, but the status of Sable, Chambers, and each
+  N Line crossing was not confirmed.  (Meeting 3886, page 334)
+- Commuter rail has 36 highway crossings.  **C** (same page)  rail.toml lists
+  34, because the B Line crossing and one other were not identified.
+
+### Relief and end of line
+
+- Brief your relief on train orders and defects.  The new operator makes a brake
+  test within 50 feet.  **C** [Rules 3.3 to 3.3.2][rules]
+- Call Control if your relief is 20 seconds late, and stay with the train.  **C**
+  [Rules 3.3.3 and 3.3.4][rules]
+- Before storing a train, walk through each car at the last station.  Leave the
+  pantograph up, auxiliaries off, brakes on, and cab locked.  **C** [Rules 3.27
+  and 3.27.1][rules]
+
+### Radio
+
+Give your name, route, train number, location, and direction.  Speak plain
+English, and wait for a clear channel.  If the radio fails, keep to the schedule,
+and call from a terminal.  **C** [Rules 4.4 to 4.6][rules]
+
+### Snow and ice
+
+RTD runs trains overnight to keep ice off the wires, and heats switches.  Trains
+run slower in heavy snow, and stop when operators cannot see far enough.  **C**
+[winter prep][winter], [severe weather][storm]
+
+### Discipline
+
+Points work as described in [bus-operations.md](bus-operations.md#how-the-job-is-judged).
+RTD gives these rail examples.  **C** [Operators Guide, Rule 16][tbf]
+
+| Class | Examples |
+|---|---|
+| C | Speeding, entering a crossing before the gates are down, skipping the ground inspection, a poor sweep, or a poor relief briefing |
+| B | Throwing a mainline switch without permission, or breaking manual block rules |
+| Severe B or A | Passing a red signal |
+
+## Not found
+
+- Train orders, special instructions, and standard operating procedures
+- A commuter rail rulebook, timetable, or speed chart
+- Current car counts by trip
+- Which foot pedal is the deadman, and any delay
+- Stop markers on commuter rail platforms
+
+RTD's runboards and Trailblazer website need an employee login, so no fact here
+comes from either.  While searching, an unprotected test copy of the website
+turned up.  One index page was opened before the login was noticed.  The copy was
+deleted, and no fact here comes from that page.
+
+## Records to request
+
+Requests should exclude security features, e.g., alarms, cameras, and access
+controls.
+
+| Record | Why the game needs the record |
+|---|---|
+| Light rail special instructions now in effect, with sample train orders | Current speed changes, e.g., the rule at Sable and Exposition |
+| Light rail track charts: milepost, speed sign, signal, grade, and curve lists | Replaces speed extents read off maps |
+| Commuter rail timetable and special instructions, with the speed chart for each line | Every commuter rail limit below 79 mph is now an estimate |
+| Commuter rail operating rulebook, for the N Line and for Denver Transit Operators | Signal aspects, restricted speed, horn use, and station stops |
+| Light rail SOP 102.3, Ground Inspection, and the vehicle safety inspection form | Real steps for the pre-departure inspection |
+| Light rail operator training guide: station stops, door operation, braking technique, and the yellow signal speed | Scores technique by RTD's standard |
+| The rail runboard: blocks, cars per train, yard, pull-out times, and relief points | Real shifts and train lengths |
+| Platform drawings with stop markers and door sides, for each station | Confirms door sides and berths, including Olde Town Arvada westbound |
+| The crossing inventory: location, warning devices, and quiet zone status, for each line | Correct horn scoring at each crossing |
+| The rail snow and ice plan | When sweep trains run, and how speeds drop |
+| Commuter rail phase break locations and signs | Correct power loss at each gap |
+
+[rules]: https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3707
+[gtfs]: https://www.rtd-denver.com/files/gtfs/google_transit.zip
+[tag]: https://cdn.rtd-denver.com/image/upload/v1765912972/Track_Access_Guide_vbgadg.pdf
+[lrt]: https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf
+[cr]: https://cdn.rtd-denver.com/image/upload/v1694642686/RTD%20Web/Doing%20Business/Construction%20Engineering/RTD-Commuter-Rail-Design-Criteria-Revised-040109_vduzxh.pdf
+[cba]: https://cdn.rtd-denver.com/image/upload/v1769634316/ATU_CBA_vastjt.pdf
+[tbf]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
+[tam]: https://cdn.rtd-denver.com/image/upload/v1767655613/TAM_Plan_2026_-_FINAL_poxtb1.pdf
+[b2017]: http://rtd.iqm2.com/Citizens/FileOpen.aspx?Type=1&ID=2613&Inline=True
+[longa]: https://denver.streetsblog.org/2019/02/28/longer-airport-trains-rolling-after-ridership-increased-6-percent/
+[proj]: https://www.rtd-denver.com/railproject
+[sep]: https://www.rtd-denver.com/service-changes/final-september-2026-service-changes
+[slow]: https://www.rtd-denver.com/light-rail-speed-restrictions
+[curve]: https://www.denver7.com/news/local-news/documents-rtd-r-line-train-was-traveling-nearly-39-mph-into-10-mph-curve-before-derailment
+[crv]: https://rtd-denver.com/reports-and-policies/facts-figures/commuter-rail-vehicle
+[tight]: https://www.cbsnews.com/colorado/news/the-new-train-to-dia-will-never-go-too-fast-on-a-tight-curve/
+[qz]: https://www.rtd-denver.com/about-rtd/projects/quiet-zones
+[warn]: https://ewscripps.brightspotcdn.com/5e/fa/acbb2b034c0c8cedc4229080c843/rtdc-crossing-warning-time-action-plan-cora-release.pdf
+[horn]: https://www.rtd-denver.com/trainhorns
+[qa]: https://www.cbsnews.com/colorado/news/a-line-quiet-zones-rtd-train-dia
+[qg]: https://www.cbsnews.com/colorado/news/rtd-g-line-quiet-zones-wheat-ridge-arvada-commuter-rail
+[rail]: https://www.rtd-denver.com/how-to-ride/bus-rail-system/rail
+[crada]: https://rtd-denver.com/how-to-ride/accessibility/accessible-commuter-rail-vehicles
+[c222]: https://www.ecfr.gov/current/title-49/section-222.21
+[c234]: https://www.ecfr.gov/current/title-49/section-234.107
+[winter]: https://www.rtd-denver.com/community/news/take-a-peek-inside-rtd-s-winter-prep-for-rail
+[storm]: https://www.rtd-denver.com/community/news/weathering-the-storm-how-rtd-responds-to-different-severe-weather-events

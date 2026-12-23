@@ -1,0 +1,1135 @@
+# Rail operating rules.  docs/research/rail-operations.md gives the procedures.
+#
+# Fields match operating_rules.toml, which defines [severity] and [discipline]:
+# a rule applies when `trigger` occurs, and the operator complies when every
+# entry in `require` holds.  Skip an entry unless all of its `when` tags hold.
+#
+#   modes       light-rail, commuter-rail, or both
+#   op          "<=", ">=", "<", ">", "==", or "between" (inclusive [low, high])
+#   unit        s, min, h, ft, in, mph, m/s2, m/s3, count, or bool
+#   basis       rtd, law, practice, or game
+#   confidence  of the measurable condition: confirmed, inferred, or assumed
+#   severity_stated
+#               true when RTD's performance code gives the class as an example
+#
+# `posted_limit` and `quiet_zone` come from rail.toml.  RTD's light rail rulebook
+# does not govern commuter rail, so commuter rules rest on weaker sources.
+
+[sources]
+rulebook = { title = "RTD Rail Operations Rulebook, in the packet of board meeting 3707 (October 22, 2024), p. 577-643", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3707" }
+trailblazer_full = { title = "RTD Trailblazer Operators Guide (April 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf" }
+cba = { title = "RTD and ATU Local 1001 agreement, 2025-2027", url = "https://cdn.rtd-denver.com/image/upload/v1769634316/ATU_CBA_vastjt.pdf" }
+safety_2026 = { title = "RTD Operations, Safety, and Security Committee, meeting 3926 (April 8, 2026), transcript", url = "https://rtd.iqm2.com/Citizens/Detail_Meeting.aspx?ID=3926" }
+curve = { title = "Denver7, R Line derailment documents", url = "https://www.denver7.com/news/local-news/documents-rtd-r-line-train-was-traveling-nearly-39-mph-into-10-mph-curve-before-derailment" }
+quiet_zones = { title = "RTD quiet zones", url = "https://www.rtd-denver.com/about-rtd/projects/quiet-zones" }
+horns = { title = "RTD train horns", url = "https://www.rtd-denver.com/trainhorns" }
+access_cr = { title = "RTD accessible commuter rail vehicles", url = "https://rtd-denver.com/how-to-ride/accessibility/accessible-commuter-rail-vehicles" }
+cfr_222 = { title = "49 CFR part 222, train horns", url = "https://www.ecfr.gov/current/title-49/part-222" }
+cfr_234 = { title = "49 CFR 234.107, false activation of a crossing warning", url = "https://www.ecfr.gov/current/title-49/section-234.107" }
+cfr_236 = { title = "49 CFR part 236, subpart I, positive train control", url = "https://www.ecfr.gov/current/title-49/part-236/subpart-I" }
+warning_plan = { title = "Crossing Warning Time Action Plan (December 2018)", url = "https://ewscripps.brightspotcdn.com/5e/fa/acbb2b034c0c8cedc4229080c843/rtdc-crossing-warning-time-action-plan-cora-release.pdf" }
+game = { title = "Game design choice", url = "" }
+
+# Speeds which apply where no lower limit is posted.
+[speeds.light-rail]
+maximum = 55
+overspeed_trip = 57
+downtown = 20
+downtown_curve = 10
+crossover = 10
+auxiliary_track = 10
+yard = 15
+yard_congested = 5
+restricted = 30
+against_traffic = 30
+disabled_vehicle_in_train = 25
+broken_rail = 3
+express_through_station = 5
+source = "rulebook"
+cite = "Rules 3.13.4, 3.24, 3.26.1, and glossary"
+confidence = "confirmed"
+
+[speeds.commuter-rail]
+maximum = 79
+# Railroads commonly use 20 mph.  DTO's and RTD's commuter rules were not found.
+restricted = 20
+source = "game"
+confidence = "assumed"
+
+# Rule 5.11.  Use the bell unless conditions call for the horn.  "o" is short,
+# and "-" is long.
+[[audible]]
+rule = "5.11.1"
+bell = "o"
+horn = "o"
+meaning = "Acknowledge a stop hand signal"
+
+[[audible]]
+rule = "5.11.2"
+bell = "oo"
+horn = "oo"
+meaning = "Acknowledge a proceed or reduce speed hand signal"
+
+[[audible]]
+rule = "5.11.3"
+bell = "oo"
+horn = "oo"
+meaning = "Before moving forward; use the bell"
+
+[[audible]]
+rule = "5.11.4"
+bell = "ooo"
+horn = "ooo"
+meaning = "Before backing up; use the horn"
+
+[[audible]]
+rule = "5.11.5"
+bell = "oooo"
+horn = "oooo"
+meaning = "Call for signal"
+
+[[audible]]
+rule = "5.11.6"
+bell = "ooooo..."
+meaning = "Warn people near the tracks and on platforms, and while passing standing cars"
+
+[[audible]]
+rule = "5.11.7"
+horn = "--"
+meaning = "Warn people or vehicles when the bell is not enough"
+
+[[audible]]
+rule = "5.11.8"
+horn = "--o-"
+meaning = "Approach a crossing; the last blast sounds as the cab passes through"
+
+# Light rail aspects.  Each block signal stacks red, yellow, and green, from the
+# top down.  At street junctions, the 2024 design criteria also use a flashing
+# triangle to show that the diverging track is clear.
+[aspects]
+source = "rulebook"
+cite = "Rules 5.15, 5.16, and 5.18"
+confidence = "confirmed"
+list = [
+  { kind = "block", aspect = "red", meaning = "Stop" },
+  { kind = "block", aspect = "yellow", meaning = "Proceed, prepared to stop short of the next block signal" },
+  { kind = "block", aspect = "green", meaning = "Proceed at the permitted speed" },
+  { kind = "block", aspect = "flashing yellow", meaning = "Proceed on the diverging route, prepared to stop short of the next block signal" },
+  { kind = "block", aspect = "flashing green", meaning = "Proceed on the diverging route" },
+  { kind = "block", aspect = "red over yellow", meaning = "Proceed on the route, out of signaled territory" },
+  { kind = "block", aspect = "red board", meaning = "Fixed stop sign for trains running against traffic" },
+  { kind = "block", aspect = "dark or imperfect", meaning = "Stop, and report to Control" },
+  { kind = "street", aspect = "horizontal bar, top lens", meaning = "Stop" },
+  { kind = "street", aspect = "triangle, middle lens", meaning = "Be prepared to stop" },
+  { kind = "street", aspect = "vertical bar, bottom lens", meaning = "Proceed" },
+  { kind = "switch", aspect = "green", meaning = "Aligned for straight movement" },
+  { kind = "switch", aspect = "yellow", meaning = "Aligned for diverging movement" },
+  { kind = "switch", aspect = "dark", meaning = "Points open or power out: stop short, and call Control" },
+]
+
+
+
+[[rule]]
+id = "lr-report-time"
+title = "Report on time"
+modes = ["light-rail"]
+category = "duty"
+trigger = "sign_up"
+require = [
+  { metric = "time_before_pull_out", op = ">=", value = 15, unit = "min", when = ["one_car_train"] },
+  { metric = "time_before_pull_out", op = ">=", value = 40, unit = "min", when = ["multiple_car_train"] },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "cba"
+cite = "Light rail operators, 1.2"
+explanation = "Report 15 minutes before pull-out for one car, and 40 minutes for two or more."
+
+[[rule]]
+id = "cr-report-time"
+title = "Report on time"
+modes = ["commuter-rail"]
+category = "duty"
+trigger = "sign_up"
+require = [{ metric = "time_before_pull_out", op = ">=", value = 55, unit = "min" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "cba"
+cite = "Commuter rail, Section 9"
+explanation = "The agreement pays engineers 15 minutes to report, and 40 for the pre-trip inspection.  The sum assumes that both come before pull-out.  The agreement covers the N Line."
+
+[[rule]]
+id = "lr-watch"
+title = "Carry an accurate watch"
+modes = ["light-rail"]
+category = "duty"
+trigger = "sign_up"
+require = [{ metric = "watch_error", op = "<=", value = 20, unit = "s" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 1.14.1"
+explanation = "Set your watch by the master clock if the two differ by more than 20 seconds."
+
+[[rule]]
+id = "lr-train-orders"
+title = "Read the train orders"
+modes = ["light-rail"]
+category = "duty"
+trigger = "train_takeover"
+require = [
+  { metric = "train_orders_read", op = "==", value = true, unit = "bool" },
+  { metric = "special_instructions_read", op = "==", value = true, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 1.2 and 3.3"
+explanation = "Train orders and special instructions change speeds and track use.  Read and sign them before you take a train."
+
+[[rule]]
+id = "lr-ground-inspection"
+title = "Inspect the train"
+modes = ["light-rail"]
+category = "duty"
+trigger = "yard_departure"
+require = [
+  { metric = "ground_inspection_complete", op = "==", value = true, unit = "bool" },
+  { metric = "defects_recorded", op = "==", value = true, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Rule 16; rulebook 3.2"
+explanation = "Walk around and through the train before moving.  Report any safety defect to Control."
+
+[[rule]]
+id = "lr-relief-brake-test"
+title = "Test the brakes after taking over"
+modes = ["light-rail"]
+category = "duty"
+trigger = "train_takeover"
+require = [{ metric = "coast_and_brake_test_distance", op = "<=", value = 50, unit = "ft", when = ["relief_or_cars_changed"] }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.3.2"
+explanation = "Make a coast and brake test within 50 feet after relief, or after adding or cutting cars."
+
+[[rule]]
+id = "lr-relief-briefing"
+title = "Brief your relief"
+modes = ["light-rail"]
+category = "duty"
+trigger = "train_handover"
+require = [{ metric = "relief_briefed", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Rule 16; rulebook 3.3.1"
+explanation = "Pass on train orders, defects, and odd sounds."
+
+[[rule]]
+id = "lr-relief-late"
+title = "Report a missing relief"
+modes = ["light-rail"]
+category = "duty"
+trigger = "relief_operator_absent"
+require = [{ metric = "time_to_call_control", op = "<=", value = 20, unit = "s" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.3.4"
+explanation = "Call Control if your relief is not there within 20 seconds of the scheduled time, and stay with the train."
+
+[[rule]]
+id = "lr-deadman"
+title = "Hold the deadman control"
+modes = ["light-rail"]
+category = "duty"
+trigger = "train_moving"
+require = [{ metric = "deadman_held", op = "==", value = true, unit = "bool" }]
+severity = "class_a"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.17 and glossary"
+explanation = "Hold the pedal or hand button yourself.  Letting go applies the brakes."
+
+[[rule]]
+id = "lr-cab-door"
+title = "Close the cab door"
+modes = ["light-rail"]
+category = "duty"
+trigger = "train_moving"
+require = [{ metric = "cab_door_closed", op = "==", value = true, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.11"
+explanation = "Keep the cab door closed while the train moves on the mainline."
+
+[[rule]]
+id = "lr-leave-cab"
+title = "Secure the train before leaving the cab"
+modes = ["light-rail"]
+category = "duty"
+trigger = "cab_exit"
+require = [
+  { metric = "train_secured", op = "==", value = true, unit = "bool" },
+  { metric = "train_key_removed", op = "==", value = true, unit = "bool" },
+  { metric = "cab_door_locked", op = "==", value = true, unit = "bool" },
+  { metric = "portable_radio_carried", op = "==", value = true, unit = "bool" },
+  { metric = "control_permission", op = "==", value = true, unit = "bool", when = ["not_terminal", "not_high_block_assistance"] },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 3.13 to 3.13.2"
+explanation = "Secure the brakes, take the keys, lock the cab, and carry the radio.  Ask Control first, except at a terminal or to help a rider at the high block."
+
+[[rule]]
+id = "lr-posted-speed"
+title = "Obey the posted speed"
+modes = ["light-rail"]
+category = "speed"
+trigger = "continuous"
+require = [{ metric = "speed_over_limit", op = "<=", value = 0, unit = "mph" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.24.1"
+explanation = "Slow to the lower limit before the cab reaches the sign.  Speed up only once the cab reaches a higher sign."
+
+[[rule]]
+id = "lr-overspeed-trip"
+title = "Stay under the overspeed trip"
+modes = ["light-rail"]
+category = "speed"
+trigger = "continuous"
+require = [{ metric = "speed", op = "<=", value = 57, unit = "mph" }]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Glossary: overspeed"
+explanation = "Above 57 mph, the train brakes to a stop, and you cannot release the brakes."
+
+[[rule]]
+id = "lr-downtown-speed"
+title = "Run on sight downtown"
+modes = ["light-rail"]
+category = "speed"
+trigger = "downtown_track"
+require = [
+  { metric = "speed", op = "<=", value = 20, unit = "mph" },
+  { metric = "speed", op = "<=", value = 10, unit = "mph", when = ["on_curve"] },
+]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.24.8"
+explanation = "Downtown, stop within the distance you can see, up to 20 mph, and 10 mph through curves."
+
+[[rule]]
+id = "lr-crossover-speed"
+title = "Slow for crossovers"
+modes = ["light-rail"]
+category = "speed"
+trigger = "crossover"
+require = [{ metric = "speed", op = "<=", value = 10, unit = "mph" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.24.7"
+explanation = "Take crossovers at 10 mph or less."
+
+[[rule]]
+id = "lr-auxiliary-speed"
+title = "Slow on tail and pocket tracks"
+modes = ["light-rail"]
+category = "speed"
+trigger = "auxiliary_track"
+require = [{ metric = "speed", op = "<=", value = 10, unit = "mph", when = ["no_other_limit_posted"] }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.24.10"
+explanation = "Run on sight at 10 mph or less.  RTD's maps give 15 mph for most tail tracks."
+
+[[rule]]
+id = "lr-yard-speed"
+title = "Obey the yard speed"
+modes = ["light-rail"]
+category = "speed"
+trigger = "yard_track"
+require = [
+  { metric = "speed", op = "<=", value = 15, unit = "mph" },
+  { metric = "speed", op = "<=", value = 5, unit = "mph", when = ["on_switch_or_apron_or_beside_train"] },
+]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 3.24.11 and 3.24.12"
+explanation = "Run on sight at 15 mph or less, and at 5 mph over switches, on aprons, and beside other trains."
+
+[[rule]]
+id = "lr-restricted-speed"
+title = "Obey restricted speed"
+modes = ["light-rail"]
+category = "speed"
+trigger = "restricted_speed_in_effect"
+require = [
+  { metric = "speed", op = "<=", value = 30, unit = "mph" },
+  { metric = "can_stop_within_sight", op = "==", value = true, unit = "bool" },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.24.5"
+explanation = "Be ready to stop short of a train, signal, bad switch, or obstruction, and never exceed 30 mph."
+
+[[rule]]
+id = "lr-sweep-speed"
+title = "Sweep after a service gap"
+modes = ["light-rail"]
+category = "speed"
+trigger = "first_train_after_gap"
+require = [{ metric = "speed", op = "<=", value = 30, unit = "mph", when = ["service_gap_over_60_min"] }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.24.6"
+explanation = "The first train after a gap of more than 60 minutes runs at restricted speed."
+
+[[rule]]
+id = "lr-exposition-curve"
+title = "Stop before the Exposition curve"
+modes = ["light-rail"]
+category = "speed"
+trigger = "sable_exposition_curve_approach"
+require = [
+  { metric = "stopped_before_curve", op = "==", value = true, unit = "bool" },
+  { metric = "speed", op = "<=", value = 10, unit = "mph", when = ["on_curve"] },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "curve"
+cite = "Actions after the September 21, 2022, derailment"
+explanation = "Trains derailed here in 2019 and 2022.  Afterward, RTD required a full stop before the curve.  Whether the rule still stands is unknown."
+
+[[rule]]
+id = "lr-red-signal"
+title = "Stop at a red signal"
+modes = ["light-rail"]
+category = "signals"
+trigger = "red_signal"
+require = [{ metric = "stopped_before_signal", op = "==", value = true, unit = "bool" }]
+severity = "class_b"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Rule 16; rulebook 5.2"
+explanation = "Stop before the signal.  A train that passes a red signal trips to a stop and alarms at Control.  RTD treats a violation as a severe Class B or a Class A."
+
+[[rule]]
+id = "lr-red-signal-call"
+title = "Call about a long red"
+modes = ["light-rail"]
+category = "signals"
+trigger = "held_at_red_signal"
+require = [{ metric = "time_to_call_control", op = "between", value = [30, 60], unit = "s", when = ["cause_unknown"] }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "rulebook"
+cite = "Rules 5.2.1 and 5.2.2"
+explanation = "Call Control when a signal stays red longer than 30 seconds.  The 60-second end of the window is the game's."
+
+[[rule]]
+id = "lr-red-signal-bypass"
+title = "Pass a red signal only with permission"
+modes = ["light-rail"]
+category = "signals"
+trigger = "red_signal_passed"
+require = [
+  { metric = "control_permission", op = "==", value = true, unit = "bool" },
+  { metric = "speed", op = "<=", value = 30, unit = "mph", when = ["before_next_favorable_signal"] },
+]
+severity = "class_a"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 5.2.3"
+explanation = "With permission, run at restricted speed until the cab passes the next favorable signal."
+
+[[rule]]
+id = "lr-yellow-signal"
+title = "Slow at a yellow signal"
+modes = ["light-rail"]
+category = "signals"
+trigger = "yellow_signal_passed"
+require = [{ metric = "speed_reduced", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "safety_2026"
+cite = "Transcript, Dave Jensen"
+explanation = "A yellow signal means that the next one is red.  RTD now requires a speed reduction here, but the speed was not published."
+
+[[rule]]
+id = "lr-dark-signal"
+title = "Treat a dark signal as red"
+modes = ["light-rail"]
+category = "signals"
+trigger = "signal_dark"
+require = [
+  { metric = "stopped_before_signal", op = "==", value = true, unit = "bool" },
+  { metric = "reported_to_control", op = "==", value = true, unit = "bool" },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 5.14"
+explanation = "A dark or unclear signal means stop.  Report the signal to Control."
+
+[[rule]]
+id = "lr-red-at-platform"
+title = "Wait at the platform"
+modes = ["light-rail"]
+category = "signals"
+trigger = "red_signal_visible_from_station"
+require = [
+  { metric = "held_at_platform", op = "==", value = true, unit = "bool" },
+  { metric = "doors_on_release", op = "==", value = true, unit = "bool" },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 5.2.2"
+explanation = "When a red signal is visible from the station, stay there and let riders board."
+
+[[rule]]
+id = "lr-street-signal"
+title = "Obey the bar signals"
+modes = ["light-rail"]
+category = "signals"
+trigger = "street_intersection"
+require = [{ metric = "vertical_bar_shown", op = "==", value = true, unit = "bool" }]
+severity = "class_b"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 5.16 and 5.17.1"
+explanation = "Cross on a vertical bar.  When traffic signals are dark or flash red, stop, sound the horn, and take turns with traffic."
+
+[[rule]]
+id = "lr-switch-points"
+title = "Check the switch points"
+modes = ["light-rail"]
+category = "signals"
+trigger = "switch_approach"
+require = [{ metric = "points_aligned", op = "==", value = true, unit = "bool" }]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 5.18 and 6.1"
+explanation = "Look at both points.  When a switch indicator is dark, stop short and call Control."
+
+[[rule]]
+id = "lr-switch-permission"
+title = "Leave mainline switches alone"
+modes = ["light-rail"]
+category = "signals"
+trigger = "mainline_switch_thrown"
+require = [{ metric = "control_permission", op = "==", value = true, unit = "bool" }]
+severity = "class_b"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Rule 16; rulebook 6.1.2"
+explanation = "Ask Control before you unlock or throw a mainline switch."
+
+[[rule]]
+id = "lr-twc-route"
+title = "Set the route before leaving"
+modes = ["light-rail"]
+category = "signals"
+trigger = "terminal_departure"
+require = [{ metric = "twc_route_matches_schedule", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.3.5"
+explanation = "Enter the scheduled route on the train to wayside panel before you leave a terminal."
+
+[[rule]]
+id = "lr-block-spacing"
+title = "Keep one train per block"
+modes = ["light-rail"]
+category = "signals"
+trigger = "street_running"
+require = [
+  { metric = "trains_ahead_in_city_block", op = "==", value = 0, unit = "count" },
+  { metric = "intersection_blocked", op = "==", value = false, unit = "bool" },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 3.8 and 3.8.1"
+explanation = "On the street, keep out of a block that another train occupies on your track."
+
+[[rule]]
+id = "lr-reverse"
+title = "Run in reverse only with permission"
+modes = ["light-rail"]
+category = "signals"
+trigger = "reverse_or_against_traffic"
+require = [
+  { metric = "control_permission", op = "==", value = true, unit = "bool" },
+  { metric = "flagger_present", op = "==", value = true, unit = "bool", when = ["backing"] },
+  { metric = "speed", op = "<=", value = 30, unit = "mph", when = ["against_traffic"] },
+]
+severity = "class_a"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 3.18 and 3.26"
+explanation = "Block signals do not protect a train running against traffic.  Stop short of each crossing until the gates are down."
+
+[[rule]]
+id = "lr-gates-down"
+title = "Check that the gates are down"
+modes = ["light-rail"]
+category = "crossings"
+trigger = "gated_crossing"
+require = [{ metric = "gates_down_before_entry", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "Rule 16; rulebook 3.10"
+explanation = "Do not enter a gated crossing until the gates are fully down."
+
+[[rule]]
+id = "lr-crossing-horn"
+title = "Sound the horn at crossings"
+modes = ["light-rail"]
+category = "crossings"
+trigger = "gated_crossing"
+require = [
+  { metric = "horn_long_long_short_long", op = "==", value = true, unit = "bool", when = ["not_quiet_zone"] },
+  { metric = "last_blast_in_crossing", op = "==", value = true, unit = "bool", when = ["not_quiet_zone"] },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 5.11.8 and 5.20"
+explanation = "Sound two longs, a short, and a long.  Hold the last blast as the cab goes through.  A quiet zone sign lifts the rule."
+
+[[rule]]
+id = "lr-crossing-failed"
+title = "Protect a failed crossing"
+modes = ["light-rail"]
+category = "crossings"
+trigger = "crossing_warning_failed"
+require = [
+  { metric = "stopped_before_crossing", op = "==", value = true, unit = "bool" },
+  { metric = "horn_long_long_short_long", op = "==", value = true, unit = "bool" },
+  { metric = "speed", op = "<=", value = 30, unit = "mph" },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.10.1"
+explanation = "Make a safety stop, sound the horn, and go at restricted speed."
+
+[[rule]]
+id = "lr-emergency-vehicles"
+title = "Yield to emergency vehicles"
+modes = ["light-rail"]
+category = "crossings"
+trigger = "emergency_vehicle_near"
+require = [{ metric = "stopped_clear_of_intersection", op = "==", value = true, unit = "bool", when = ["not_gated_crossing"] }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.7"
+explanation = "Stop clear of the intersection.  Keep going at a gated crossing whose gates are already moving."
+
+[[rule]]
+id = "lr-highblock"
+title = "Stop at the high block"
+modes = ["light-rail"]
+category = "station"
+trigger = "station_stop"
+require = [
+  { metric = "front_door_to_high_block_offset", op = "<=", value = 2, unit = "ft" },
+  { metric = "stopped_at_station", op = "==", value = true, unit = "bool" },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "rulebook"
+cite = "Rule 3.13.3"
+explanation = "Line up the front door with the high block at every station.  The 2-foot tolerance is the game's."
+
+[[rule]]
+id = "lr-highblock-wait"
+title = "Wait for riders at the high block"
+modes = ["light-rail"]
+category = "station"
+trigger = "rider_approaching_high_block"
+require = [
+  { metric = "waited_for_rider", op = "==", value = true, unit = "bool", when = ["no_delay_to_other_trains"] },
+  { metric = "boarding_assistance_given", op = "==", value = true, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 2.5 and 2.5.1"
+explanation = "Wait as long as you can without delaying other trains, and help riders who use wheelchairs to board and leave."
+
+[[rule]]
+id = "doors-platform-side"
+title = "Open doors on the platform side"
+modes = ["light-rail", "commuter-rail"]
+category = "station"
+trigger = "doors_opened"
+require = [
+  { metric = "train_stopped", op = "==", value = true, unit = "bool" },
+  { metric = "platform_on_door_side", op = "==", value = true, unit = "bool" },
+]
+severity = "class_b"
+severity_stated = false
+basis = "practice"
+confidence = "inferred"
+source = "game"
+cite = "Industry practice"
+explanation = "Open the doors only when stopped, and only beside a platform.  RTD's wording was not found."
+
+[[rule]]
+id = "lr-bell-before-moving"
+title = "Ring the bell before moving"
+modes = ["light-rail"]
+category = "station"
+trigger = "train_start"
+require = [{ metric = "bell_short_short", op = "==", value = true, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 5.11.3"
+explanation = "Ring twice before you move forward."
+
+[[rule]]
+id = "lr-bell-platform"
+title = "Warn people on the platform"
+modes = ["light-rail"]
+category = "station"
+trigger = "people_near_track"
+require = [{ metric = "bell_repeated", op = "==", value = true, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 5.11.6 and 5.12"
+explanation = "Ring the bell repeatedly.  Use the horn if the bell is not enough, but not without cause."
+
+[[rule]]
+id = "lr-announce"
+title = "Announce the next station"
+modes = ["light-rail"]
+category = "station"
+trigger = "station_approach"
+require = [{ metric = "station_announced", op = "==", value = true, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.16"
+explanation = "Announce each station and transfer point.  The automatic system usually does so."
+
+[[rule]]
+id = "lr-announce-delay"
+title = "Explain delays"
+modes = ["light-rail"]
+category = "station"
+trigger = "train_delayed"
+require = [{ metric = "delay_before_announcement", op = "<=", value = 2, unit = "min" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.16"
+explanation = "Tell riders the reason for any delay of 2 minutes or more."
+
+[[rule]]
+id = "lr-express"
+title = "Express a station at 5 mph"
+modes = ["light-rail"]
+category = "station"
+trigger = "station_expressed"
+require = [
+  { metric = "speed", op = "<=", value = 5, unit = "mph", when = ["near_far_high_block"] },
+  { metric = "bell_repeated", op = "==", value = true, unit = "bool" },
+  { metric = "exterior_announcement_made", op = "==", value = true, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.13.4"
+explanation = "Slow to 5 mph by the far high block, ring the bell, and announce that the train is out of service."
+
+[[rule]]
+id = "lr-no-early-departure"
+title = "Never leave early"
+modes = ["light-rail"]
+category = "schedule"
+trigger = "station_departure"
+require = [{ metric = "schedule_deviation", op = ">=", value = 0, unit = "s" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.4"
+explanation = "Do not leave any station ahead of schedule."
+
+[[rule]]
+id = "lr-no-early-arrival"
+title = "Pace the train"
+modes = ["light-rail"]
+category = "schedule"
+trigger = "timepoint_arrival"
+require = [{ metric = "schedule_deviation", op = ">=", value = -30, unit = "s" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.4.1"
+explanation = "Do not reach a timepoint more than 30 seconds early."
+
+[[rule]]
+id = "lr-report-late"
+title = "Report when 2 minutes late"
+modes = ["light-rail"]
+category = "schedule"
+trigger = "running_late"
+require = [{ metric = "reported_to_control", op = "==", value = true, unit = "bool", when = ["late_2_min_or_more"] }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.4.3"
+explanation = "Call Control as soon as the train runs 2 minutes late."
+
+[[rule]]
+id = "lr-terminal-recovery"
+title = "Recover at the platform"
+modes = ["light-rail"]
+category = "schedule"
+trigger = "terminal_layover"
+require = [
+  { metric = "at_high_block", op = "==", value = true, unit = "bool" },
+  { metric = "doors_on_release", op = "==", value = true, unit = "bool" },
+  { metric = "waiting_in_tail_track", op = "==", value = false, unit = "bool" },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 3.5 and 3.5.1"
+explanation = "Wait at the high block with the doors on release, not in the tail track."
+
+[[rule]]
+id = "lr-work-zone"
+title = "Obey work zone flags"
+modes = ["light-rail"]
+category = "work_zones"
+trigger = "work_zone"
+require = [
+  { metric = "stopped_at_red_flag", op = "==", value = true, unit = "bool" },
+  { metric = "proceed_signal_received", op = "==", value = true, unit = "bool", when = ["flagger_present"] },
+  { metric = "speed", op = "<=", value = 30, unit = "mph" },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 5.6.1 and 7.5"
+explanation = "Stop at a red flag.  Call for a signal with four bells, and pass workers only after a proceed signal."
+
+[[rule]]
+id = "lr-trespasser"
+title = "Slow for people on the track"
+modes = ["light-rail"]
+category = "work_zones"
+trigger = "person_on_track"
+require = [
+  { metric = "speed_reduced", op = "==", value = true, unit = "bool" },
+  { metric = "horn_sounded", op = "==", value = true, unit = "bool" },
+  { metric = "reported_to_control", op = "==", value = true, unit = "bool", when = ["not_downtown"] },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rule 3.15"
+explanation = "Slow down, prepare to stop, and sound the horn in time for the person to move."
+
+[[rule]]
+id = "lr-headlights"
+title = "Set the lights"
+modes = ["light-rail"]
+category = "equipment"
+trigger = "train_moving"
+require = [
+  { metric = "headlights_on", op = "==", value = true, unit = "bool", when = ["night"] },
+  { metric = "low_beams_on", op = "==", value = true, unit = "bool", when = ["within_200_ft_of_oncoming_train"] },
+  { metric = "low_beams_on", op = "==", value = true, unit = "bool", when = ["on_street"] },
+  { metric = "interior_lights_on", op = "==", value = true, unit = "bool" },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "rulebook"
+cite = "Rules 3.19 and 3.20"
+explanation = "Dim the headlights 200 feet before meeting a train, and on streets.  Keep the interior lights on."
+
+[[rule]]
+id = "smooth-ride"
+title = "Drive smoothly"
+modes = ["light-rail", "commuter-rail"]
+category = "comfort"
+trigger = "continuous"
+require = [
+  { metric = "longitudinal_accel", op = "<=", value = 1.34, unit = "m/s2" },
+  { metric = "jerk", op = "<=", value = 1.3, unit = "m/s3", when = ["not_emergency"] },
+]
+severity = "advice"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "Limits: normal vehicle rate and a common transit jerk limit"
+explanation = "RTD requires smooth acceleration and braking (rule 3.14), but gives no numbers."
+
+[[rule]]
+id = "cr-line-speed"
+title = "Obey the speed limit"
+modes = ["commuter-rail"]
+category = "speed"
+trigger = "continuous"
+require = [
+  { metric = "speed_over_limit", op = "<=", value = 0, unit = "mph" },
+  { metric = "speed", op = "<=", value = 79, unit = "mph" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "cfr_236"
+cite = "236.1005"
+explanation = "Positive train control enforces every limit.  No commuter train may exceed 79 mph."
+
+[[rule]]
+id = "cr-ptc-warning"
+title = "Answer a train control warning"
+modes = ["commuter-rail"]
+category = "speed"
+trigger = "ptc_warning"
+require = [{ metric = "time_to_reduce_speed", op = "<=", value = 8, unit = "s" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "quiet_zones"
+cite = "Positive train control"
+explanation = "Slow down within 8 seconds.  Otherwise, the system brakes the train to a stop, and you lose about 2 minutes restarting."
+
+[[rule]]
+id = "cr-red-signal"
+title = "Stop at a stop signal"
+modes = ["commuter-rail"]
+category = "signals"
+trigger = "red_signal"
+require = [{ metric = "stopped_before_signal", op = "==", value = true, unit = "bool" }]
+severity = "class_a"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "cfr_236"
+cite = "236.1005"
+explanation = "Wayside signals stand only at interlockings.  Elsewhere, follow the cab signal."
+
+[[rule]]
+id = "cr-crossing-horn"
+title = "Sound the horn at crossings"
+modes = ["commuter-rail"]
+category = "crossings"
+trigger = "gated_crossing"
+require = [
+  { metric = "horn_long_long_short_long", op = "==", value = true, unit = "bool", when = ["not_quiet_zone"] },
+  { metric = "horn_lead_time", op = "between", value = [15, 20], unit = "s", when = ["not_quiet_zone", "speed_60_or_less"] },
+  { metric = "horn_lead_distance", op = "<=", value = 1320, unit = "ft", when = ["not_quiet_zone", "speed_over_60"] },
+]
+severity = "class_c"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "cfr_222"
+cite = "222.21"
+explanation = "Start 15 to 20 seconds before the crossing, but never more than a quarter mile away.  End as the train occupies the crossing."
+
+[[rule]]
+id = "cr-quiet-zone"
+title = "Keep the horn quiet"
+modes = ["commuter-rail"]
+category = "crossings"
+trigger = "quiet_zone_crossing"
+require = [{ metric = "horn_sounded", op = "==", value = false, unit = "bool", when = ["no_hazard", "train_control_working"] }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "horns"
+cite = "Train horns page"
+explanation = "In a quiet zone, sound the horn only for a hazard, workers, backing, or a gate or train control fault."
+
+[[rule]]
+id = "cr-crossing-failed"
+title = "Protect a failed crossing"
+modes = ["commuter-rail"]
+category = "crossings"
+trigger = "crossing_warning_failed"
+require = [{ metric = "speed", op = "<=", value = 15, unit = "mph", when = ["not_flagged"] }]
+severity = "class_b"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "cfr_234"
+cite = "234.107"
+explanation = "Without a flagger, cross at 15 mph or less until the train occupies the crossing."
+
+[[rule]]
+id = "cr-dwell"
+title = "Dwell long enough"
+modes = ["commuter-rail"]
+category = "station"
+trigger = "station_stop"
+require = [{ metric = "dwell", op = ">=", value = 35, unit = "s" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "warning_plan"
+cite = "Dwell assumption"
+explanation = "The crossing system assumes that trains stay at least 35 seconds.  Leaving sooner can open a gate late."
+
+[[rule]]
+id = "cr-boarding"
+title = "Leave boarding to riders"
+modes = ["commuter-rail"]
+category = "station"
+trigger = "station_stop"
+require = [{ metric = "all_platform_doors_released", op = "==", value = true, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "access_cr"
+cite = "Boarding"
+explanation = "Every door meets the platform, so riders who use wheelchairs may board anywhere.  The engineer stays in the cab."
+
+[[rule]]
+id = "cr-turnback"
+title = "Do not move early"
+modes = ["commuter-rail"]
+category = "schedule"
+trigger = "station_departure"
+require = [{ metric = "schedule_deviation", op = ">=", value = 0, unit = "s" }]
+severity = "class_c"
+severity_stated = false
+basis = "practice"
+confidence = "inferred"
+source = "game"
+cite = "Matches the light rail rule"
+explanation = "Leave on time, not early."
