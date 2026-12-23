@@ -7,6 +7,7 @@ use glam::DVec2;
 use rayon::prelude::*;
 
 use crate::dem::Raster;
+use crate::ease;
 use crate::geom::{self, Seg, SegIndex};
 use crate::strands::Strand;
 
@@ -48,11 +49,11 @@ const PIN: f64 = 5e3;
 const FIXED: f64 = 1e7;
 
 /// Two lines crossing in plan, `over` above `under`.
-struct Crossing {
-    over: (u32, u32, f64),
-    under: (u32, u32, f64),
-    need: f64,
-    lift_over: f64,
+pub struct Crossing {
+    pub over: (u32, u32, f64),
+    pub under: (u32, u32, f64),
+    pub need: f64,
+    pub lift_over: f64,
 }
 
 pub struct Report {
@@ -572,6 +573,16 @@ pub fn solve(
         }
         relax_steep(lines, &mut weight);
     }
+
+    let mut held = vec![false; lines.len()];
+    for (line, _, _) in follow.values() {
+        held[*line as usize] = true;
+    }
+    for (line, _) in follow.keys() {
+        held[*line as usize] = true;
+    }
+    ease::ease(lines, strands, nodes, &cross, &ground, &held);
+    tracing::debug!("eased {:?}", t0.elapsed());
 
     let steep = lines
         .iter()

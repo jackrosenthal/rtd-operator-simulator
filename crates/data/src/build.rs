@@ -29,7 +29,7 @@ use crate::{busways, geom, layers, paths, ridership, strands, tiles};
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 16;
+const GRAPH_VERSION: u32 = 17;
 
 pub struct Options {
     pub bbox: Option<Bounds>,

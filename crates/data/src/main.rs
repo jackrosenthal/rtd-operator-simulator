@@ -5,6 +5,7 @@ mod build;
 mod buildings;
 mod busways;
 mod dem;
+mod ease;
 mod geom;
 mod gtfs;
 mod inspect;
