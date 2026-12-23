@@ -96,6 +96,62 @@ pub fn continuation(g: &RoadGraph, edge: EdgeIx, node: NodeIx) -> Option<EdgeIx>
     other.filter(|_| street(g.edges[edge.ix()].class))
 }
 
+/// Meters to the right of travel at which a half of a divided street joins an
+/// undivided part of the same street.
+fn parting(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<f64> {
+    let e = &g.edges[ix.ix()];
+    let travels = |e: &RoadEdge, forward: bool| {
+        let travel = |k: LaneKind| matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express);
+        e.lanes
+            .iter()
+            .any(|l| travel(l.kind) && l.forward == forward)
+    };
+    // Whether traffic arrives at the node, and leaves the node.
+    let flows = |e: &RoadEdge| {
+        let ends = e.to == node;
+        (travels(e, ends), travels(e, !ends))
+    };
+    let along = |e: &RoadEdge| {
+        let n = e.points.len();
+        let (a, b) = if e.from == node {
+            (0, 1)
+        } else {
+            (n - 1, n - 2)
+        };
+        (xy(e.points[b]) - xy(e.points[a])).normalize_or_zero()
+    };
+    let mine = flows(e);
+    if e.name.is_none() || e.link || mine.0 == mine.1 {
+        return None;
+    }
+    let (mut whole, mut half) = (None, None);
+    for &o in g.nodes[node.ix()].edges.iter().filter(|&&o| o != ix) {
+        let o = &g.edges[o.ix()];
+        if !street(o.class) || o.name != e.name || o.link || o.from == o.to {
+            continue;
+        }
+        let slot = match flows(o) {
+            (true, true) => &mut whole,
+            f if f == (mine.1, mine.0) => &mut half,
+            _ => return None,
+        };
+        if slot.replace(o).is_some() {
+            return None;
+        }
+    }
+    let (whole, half) = (whole?, half?);
+    if along(whole).dot(along(e)) > -0.5 || along(half).dot(along(e)) < 0.5 {
+        return None;
+    }
+    // Lanes of the undivided part which carry the same traffic.
+    let forward = (whole.to == node) == mine.1;
+    let lanes = (0..whole.lanes.len()).filter(|&i| whole.lanes[i].forward == forward);
+    let (sum, n) = lanes.fold((0.0, 0), |s, i| {
+        (s.0 + whole.lane_offset(i) as f64, s.1 + 1)
+    });
+    Some((sum / n as f64).abs())
+}
+
 pub fn length(e: &RoadEdge) -> f64 {
     e.points
         .windows(2)
@@ -191,6 +247,15 @@ impl Drift {
         let len = length(e);
 
         let end = |node: NodeIx, at_start: bool| {
+            if let Some(aside) = parting(g, ix, node) {
+                let forward = e.lanes.iter().any(|l| l.forward);
+                return Some(Taper {
+                    len: (aside * 10.0).clamp(8.0, 45.0).min(len),
+                    half: e.width() as f64 / 2.0 + aside,
+                    shift: vec![if forward { aside } else { -aside }; e.lanes.len()],
+                    straight: false,
+                });
+            }
             let next = continuation(g, ix, node).map(|n| &g.edges[n.ix()]);
             let beyond = next.and_then(platform);
             if let Some(w) = platform(e) {

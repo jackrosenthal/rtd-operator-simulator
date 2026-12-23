@@ -31,8 +31,10 @@ use crate::{
 
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
+/// Bump when the extract from OpenStreetMap changes.
+const OSM_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 23;
+const GRAPH_VERSION: u32 = 24;
 
 pub struct Options {
     pub bbox: Option<Bounds>,
@@ -315,6 +317,7 @@ fn profiles(data: &Path, dem: &Raster, roads: &mut Roads, rails: &mut Rails) -> 
     for (e, p) in roads.edges.iter_mut().zip(pts) {
         e.pts = p;
     }
+    roads::round_forks(roads);
     let ends = rails
         .edges
         .iter()
@@ -510,6 +513,7 @@ fn road_matcher(roads: &Roads) -> Matcher {
             let a = &e.attr;
             let base = match a.class {
                 c if !c.drivable() => f64::INFINITY,
+                Busway => 0.9,
                 Service => 1.6,
                 Alley => 3.0,
                 ParkingAisle => 3.0,
@@ -533,6 +537,8 @@ fn road_matcher(roads: &Roads) -> Matcher {
                 cum: geom::cumulative(&e.pts),
                 aloft: e.attr.bridge || e.attr.tunnel,
                 cost: [one(true), one(false)],
+                // Shapes often follow the street beside a busway.
+                slack: if e.attr.class == Busway { 10.0 } else { 0.0 },
             }
         })
         .collect();
@@ -574,6 +580,7 @@ fn rail_matcher(rails: &Rails, mode: Mode) -> Matcher {
                 cum: geom::cumulative(&e.pts),
                 aloft: e.attr.bridge || e.attr.tunnel,
                 cost: [way(1), way(-1)],
+                slack: 0.0,
             }
         })
         .collect();
@@ -1061,6 +1068,7 @@ fn pack_roads(roads: &Roads) -> RoadGraph {
             })
             .collect(),
         names: roads.names.clone(),
+        bans: roads.bans(),
         junctions: roads
             .junctions
             .iter()
@@ -1185,7 +1193,10 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let near = mask_around(&feed.shapes, 500.0, opt.bbox);
     let key = format!("{} {} {}", fingerprint(&pbf)?, bounds.0, bounds.1);
     let (osm, dem) = rayon::join(
-        || cached(data, "osm.bin", &key, || Osm::extract(&pbf, bounds)),
+        || {
+            let key = format!("{OSM_VERSION} {key}");
+            cached(data, "osm.bin", &key, || Osm::extract(&pbf, bounds))
+        },
         || {
             let key = format!("{} {}", bounds.0, bounds.1);
             cached(data, "dem.bin", &key, || {

@@ -21,6 +21,8 @@ pub struct MatchEdge {
     pub cost: [f64; 2],
     /// On a bridge or in a tunnel, with no way off except along the edge.
     pub aloft: bool,
+    /// Meters a shape may stray from the edge at no cost.
+    pub slack: f64,
 }
 
 impl MatchEdge {
@@ -165,7 +167,7 @@ impl Matcher {
                 }
                 let t = if back == 0 { tan } else { -tan };
                 // Linear far away, since shapes hold gross errors.
-                let x = d / self.params.sigma;
+                let x = (d - e.slack).max(0.0) / self.params.sigma;
                 let near = if x < 2.0 { 0.5 * x * x } else { 2.0 * x - 2.0 };
                 let turn = 1.0 - t.dot(dir);
                 v.push(Cand {

@@ -15,6 +15,28 @@ pub struct RoadGraph {
     /// Interned street names and refs.
     pub names: Vec<String>,
     pub junctions: Vec<Junction>,
+    /// Sorted.
+    pub bans: Vec<TurnBan>,
+}
+
+/// A turn which signs forbid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct TurnBan {
+    pub from: EdgeIx,
+    pub via: NodeIx,
+    pub to: EdgeIx,
+    pub buses_exempt: bool,
+}
+
+impl RoadGraph {
+    /// Whether signs forbid the turn from one edge into another at a node.
+    pub fn forbids(&self, from: EdgeIx, via: NodeIx, to: EdgeIx, bus: bool) -> bool {
+        let key = (from, via, to);
+        let i = self.bans.partition_point(|b| (b.from, b.via, b.to) < key);
+        self.bans
+            .get(i)
+            .is_some_and(|b| (b.from, b.via, b.to) == key && !(bus && b.buses_exempt))
+    }
 }
 
 /// One intersection as a driver sees it.  A crossing of two divided roads has

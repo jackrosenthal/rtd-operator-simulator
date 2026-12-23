@@ -10,7 +10,7 @@ use rtd_core::world::*;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::{self, SegIndex};
-use crate::osm::{Osm, Tags, Way};
+use crate::osm::{Osm, Restriction, Tags, Way};
 
 pub type Mask = HashSet<TileId>;
 
@@ -42,6 +42,52 @@ pub struct Roads {
     pub edges: Vec<Edge>,
     pub names: Vec<String>,
     pub junctions: Vec<Junction>,
+    /// Turn restrictions, each `via` one of `nodes`.
+    pub restrictions: Vec<Restriction>,
+}
+
+impl Roads {
+    /// The turns between edges which the restrictions forbid.
+    pub fn bans(&self) -> Vec<TurnBan> {
+        let mut out = Vec::new();
+        for r in &self.restrictions {
+            let node = NodeIx(r.via);
+            let at = |way: Option<i64>, leaves: bool| -> Vec<u32> {
+                let mut found = self.nodes[node.ix()].edges.clone();
+                found.retain(|&e| {
+                    let e = &self.edges[e as usize];
+                    let open = |forward| e.attr.lanes.iter().any(|l| l.forward == forward);
+                    e.attr.class.drivable()
+                        && way.is_none_or(|w| e.way == w)
+                        && (if leaves { e.attr.from } else { e.attr.to } == node && open(true)
+                            || if leaves { e.attr.to } else { e.attr.from } == node && open(false))
+                });
+                found.dedup();
+                found
+            };
+            // Where a way passes straight through the node, the way does not
+            // tell which side the restriction means.
+            let (&[from], &[to]) = (&at(Some(r.from), false)[..], &at(Some(r.to), true)[..]) else {
+                continue;
+            };
+            let to = if r.only {
+                let mut others = at(None, true);
+                others.retain(|&e| e != to && e != from);
+                others
+            } else {
+                vec![to]
+            };
+            out.extend(to.into_iter().map(|to| TurnBan {
+                from: EdgeIx(from),
+                via: node,
+                to: EdgeIx(to),
+                buses_exempt: r.buses_exempt,
+            }));
+        }
+        out.sort_unstable();
+        out.dedup_by_key(|b| (b.from, b.via, b.to));
+        out
+    }
 }
 
 impl RoadsExt for RoadClass {
@@ -259,6 +305,10 @@ pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> 
         if class == Motorway || (class == Trunk && t.is("expressway", "yes")) {
             out.insert(0, flat(LaneKind::Shoulder, true, 1.2));
             out.push(flat(LaneKind::Shoulder, true, if link { 2.0 } else { 3.0 }));
+        } else if class == Busway && t.is("indoor", "highway") {
+            // The gates of Union Station's bus concourse stand beside the way
+            // through.
+            out.push(flat(LaneKind::Parking, true, 3.4));
         } else if class <= Residential {
             if let Some(w) = side_parking(t, "left", quiet) {
                 out.insert(0, flat(LaneKind::Parking, true, w));
@@ -622,6 +672,14 @@ pub fn build(osm: &Osm, mask: &Mask, near: &Mask, signals: &[DVec2]) -> Roads {
         }
     }
     r.names = names.list;
+    r.restrictions = osm
+        .restrictions
+        .iter()
+        .filter_map(|t| {
+            let via = *node_ix.get(&t.via)?;
+            Some(Restriction { via, ..t.clone() })
+        })
+        .collect();
     resolve_sidewalks(&mut r, osm);
     junctions(&mut r, osm, approach, signals);
     r
@@ -674,6 +732,94 @@ fn resolve_sidewalks(r: &mut Roads, osm: &Osm) {
         e.attr.sidewalk_left &= urban && !mapped(1.0);
         e.attr.sidewalk_right &= urban && !mapped(-1.0);
     });
+}
+
+/// Halves of a divided street leave the undivided part in line with that part,
+/// instead of at the angle at which mappers draw the fork.
+pub fn round_forks(r: &mut Roads) {
+    /// Meters over which a half finds the way.
+    const REACH: f64 = 28.0;
+    let same = |r: &Roads, n: usize, e: u32| -> Vec<u32> {
+        let name = r.edges[e as usize].attr.name;
+        let others = r.nodes[n].edges.iter().copied();
+        let on = |&o: &u32| {
+            let a = &r.edges[o as usize].attr;
+            o != e && a.class.street() && !a.link && a.name == name && a.from != a.to
+        };
+        others.filter(on).collect()
+    };
+    let one_way = |r: &Roads, e: u32| {
+        let lanes = &r.edges[e as usize].attr.lanes;
+        lanes.iter().all(|l| l.forward == lanes[0].forward)
+    };
+    let mut new: Vec<(u32, Vec<DVec2>)> = Vec::new();
+    for n in 0..r.nodes.len() {
+        for &e in &r.nodes[n].edges {
+            let a = &r.edges[e as usize].attr;
+            let named = a.name.is_some() && a.class.street() && !a.link && a.from != a.to;
+            if !named || !one_way(r, e) {
+                continue;
+            }
+            let around = same(r, n, e);
+            let [x, y] = around[..] else { continue };
+            let (whole, half) = if one_way(r, y) { (x, y) } else { (y, x) };
+            if one_way(r, whole) || !one_way(r, half) {
+                continue;
+            }
+            let node = n as u32;
+            let start = -heading_from(&r.edges[whole as usize], node);
+            let mine = heading_from(&r.edges[e as usize], node);
+            let other = heading_from(&r.edges[half as usize], node);
+            // Straight on already, or a square instead of a fork.
+            if start.dot(mine) > 0.996 || start.dot(mine) < 0.5 || start.dot(other) < 0.5 {
+                continue;
+            }
+            let mut pts = r.edges[e as usize].pts.clone();
+            let flip = a.from.0 != node;
+            if flip {
+                pts.reverse();
+            }
+            let cum = geom::cumulative(&pts);
+            let total = cum[cum.len() - 1];
+            let (reach, (to, end)) = if total > REACH + 2.0 {
+                (REACH, geom::point_at(&pts, &cum, REACH))
+            } else {
+                let far = if flip { a.from.0 } else { a.to.0 };
+                let on = same(r, far as usize, e);
+                let last = pts[pts.len() - 1];
+                let end = match on[..] {
+                    [o] => heading_from(&r.edges[o as usize], far),
+                    _ => geom::point_at(&pts, &cum, total).1,
+                };
+                (total, (last, end))
+            };
+            let chord = pts[0].distance(to);
+            let steps = (chord / 2.0).ceil().max(3.0);
+            let mut line: Vec<DVec2> = (0..=steps as usize)
+                .map(|k| {
+                    let s = k as f64 / steps;
+                    let (s2, s3) = (s * s, s * s * s);
+                    pts[0] * (2.0 * s3 - 3.0 * s2 + 1.0)
+                        + start * chord * (s3 - 2.0 * s2 + s)
+                        + to * (3.0 * s2 - 2.0 * s3)
+                        + end * chord * (s3 - s2)
+                })
+                .collect();
+            line.extend(
+                pts.iter()
+                    .zip(&cum)
+                    .filter(|p| *p.1 > reach + 0.5)
+                    .map(|p| *p.0),
+            );
+            if flip {
+                line.reverse();
+            }
+            new.push((e, line));
+        }
+    }
+    for (e, line) in new {
+        r.edges[e as usize].pts = line;
+    }
 }
 
 /// Unit vector leaving `node` along the edge.
@@ -729,40 +875,37 @@ fn junctions(
             .filter(|n| Some(*n) != skip)
             .collect()
     };
-    // Follow short street edges through degree-two nodes, e.g., crossings.
+    // Follows short street edges through degree-two nodes, e.g., crossings, to
+    // the next junction.
+    let neighbor = |r: &Roads, start: usize, e0: u32, limit: f64| -> Option<usize> {
+        let (mut n, mut e, mut len) = (start, e0, 0.0);
+        loop {
+            let edge = &r.edges[e as usize];
+            len += geom::length(&edge.pts);
+            n = if edge.attr.from.ix() == n {
+                edge.attr.to.ix()
+            } else {
+                edge.attr.from.ix()
+            };
+            if len > limit || n == start {
+                return None;
+            }
+            if is_junction[n] {
+                return Some(n);
+            }
+            e = *arms(r, n).iter().find(|&&x| x != e)?;
+        }
+    };
     for start in (0..r.nodes.len()).filter(|&n| is_junction[n]) {
         for e0 in arms(r, start) {
-            let (mut n, mut e, mut len) = (start, e0, 0.0);
-            let limit = if r.edges[e0 as usize].attr.link {
-                25.0
-            } else {
-                45.0
-            };
-            loop {
-                let edge = &r.edges[e as usize];
-                len += geom::length(&edge.pts);
-                n = if edge.attr.from.ix() == n {
-                    edge.attr.to.ix()
-                } else {
-                    edge.attr.from.ix()
-                };
-                if len > limit || n == start || is_junction[n] {
-                    break;
-                }
-                match arms(r, n).iter().find(|&&x| x != e) {
-                    Some(&x) => e = x,
-                    None => break,
-                }
-            }
-            if len > limit || !is_junction[n] || n == start {
+            let link = r.edges[e0 as usize].attr.link;
+            let Some(n) = neighbor(r, start, e0, if link { 25.0 } else { 45.0 }) else {
                 continue;
-            }
+            };
             let own = r.edges[e0 as usize].attr.name;
             let (a, b) = (cross_names(r, start, own), cross_names(r, n, own));
-            let link = r.edges[e0 as usize].attr.link;
             // A shared cross street, split into two carriageways.
-            let divided = a.intersection(&b).next().is_some() && len < limit;
-            if divided || (link && len < 25.0) {
+            if link || a.intersection(&b).next().is_some() {
                 let (x, y) = (root(&mut parent, start as u32), root(&mut parent, n as u32));
                 parent[x as usize] = y;
             }
@@ -864,6 +1007,26 @@ fn junctions(
         }
     }
 
+    // Signals this close together run as one: no queue fits between them.
+    const ONE: f64 = 36.0;
+    let mut joined: Vec<u32> = (0..groups.len() as u32).collect();
+    for (&n, &g) in group_of.iter().filter(|(_, g)| signal[**g]) {
+        for e in arms(r, n as usize) {
+            let next = neighbor(r, n as usize, e, ONE).map(|k| group_of[&(k as u32)]);
+            if let Some(h) = next.filter(|&h| h != g && signal[h]) {
+                let (x, y) = (root(&mut joined, g as u32), root(&mut joined, h as u32));
+                joined[x.max(y) as usize] = x.min(y);
+            }
+        }
+    }
+    for g in (0..groups.len()).rev() {
+        let whole = root(&mut joined, g as u32) as usize;
+        if whole != g {
+            let nodes = std::mem::take(&mut groups[g]);
+            groups[whole].extend(nodes);
+        }
+    }
+
     // Stop and yield signs belong to the edge end they face.
     let mut signed: HashMap<(u32, bool), Control> = HashMap::new();
     for (e, forward, control, left) in approach {
@@ -880,7 +1043,7 @@ fn junctions(
             a.control_from = c;
         }
     };
-    for (g, nodes) in groups.iter().enumerate() {
+    for (g, nodes) in groups.iter().enumerate().filter(|g| !g.1.is_empty()) {
         let inside = |e: &RoadEdge| nodes.contains(&e.from.0) && nodes.contains(&e.to.0);
         let mut arrivals: Vec<(u32, u32)> = Vec::new();
         for &n in nodes {

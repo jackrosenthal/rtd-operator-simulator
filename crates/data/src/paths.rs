@@ -404,7 +404,8 @@ pub fn bus_path(
         k += l.pts.len();
     }
     leg_start.push(center_cum[center_cum.len() - 1]);
-    let mut bumps: Vec<(f64, f64)> = Vec::new();
+    // Place, shift, and where the bus begins to move over, and is in line.
+    let mut bumps: Vec<(f64, f64, [f64; 2])> = Vec::new();
     for stops in patterns {
         for (s, &(p, _)) in locate(&center, &center_cum, stops).into_iter().zip(stops) {
             let i = (leg_start.partition_point(|&a| a <= s).max(1) - 1).min(n - 1);
@@ -426,7 +427,10 @@ pub fn bus_path(
                 curb_offset(e) - base[i]
             };
             if (right > 0.5 || busways::platform(e)) && (0.1..7.0).contains(&shift) {
-                bumps.push((s, shift));
+                // Bays follow closely, and buses pass those which stand there.
+                let bay = e.class == RoadClass::Busway
+                    && e.lanes.iter().any(|l| l.kind == LaneKind::Parking);
+                bumps.push((s, shift, if bay { [24.0, 7.0] } else { [36.0, 14.0] }));
             }
         }
     }
@@ -441,10 +445,10 @@ pub fn bus_path(
         bumps[from..]
             .iter()
             .take_while(|b| b.0 < s + 45.0)
-            .map(|&(at, a)| {
+            .map(|&(at, a, [far, near])| {
                 let d = s - at;
-                a * if d < -14.0 {
-                    ease((d + 36.0) / 22.0)
+                a * if d < -near {
+                    ease((d + far) / (far - near))
                 } else if d <= 1.0 {
                     1.0
                 } else {

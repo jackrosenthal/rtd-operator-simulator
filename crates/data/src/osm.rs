@@ -73,12 +73,25 @@ pub struct Relation {
     pub tags: Tags,
 }
 
+/// A turn which signs forbid, or, for `only`, the one turn which signs allow.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Restriction {
+    pub from: i64,
+    /// Index into `Osm::pos`, or into `Roads::nodes`.
+    pub via: u32,
+    pub to: i64,
+    pub only: bool,
+    pub buses_exempt: bool,
+}
+
 #[derive(Default, Serialize, Deserialize)]
 pub struct Osm {
     pub pos: Vec<DVec2>,
     pub node_tags: HashMap<u32, Tags>,
     pub ways: Vec<Way>,
     pub relations: Vec<Relation>,
+    /// Restrictions at a single node, at all hours.
+    pub restrictions: Vec<Restriction>,
 }
 
 /// `(min, max)` in world meters.
@@ -113,6 +126,31 @@ fn merge<T>(mut a: Vec<T>, mut b: Vec<T>) -> Vec<T> {
     a
 }
 
+/// Reads a turn restriction, with the ID of the node where it applies.
+fn restriction(r: &osmpbf::Relation) -> Option<(i64, Restriction)> {
+    let tag = |key: &str| r.tags().find(|(k, _)| *k == key).map(|(_, v)| v);
+    let kind = tag("restriction").filter(|_| tag("type") == Some("restriction"))?;
+    let only = kind.starts_with("only_");
+    if !only && !kind.starts_with("no_") || kind == "no_right_turn_on_red" {
+        return None;
+    }
+    let member = |role: &str, kind: RelMemberType| {
+        let mut all = r.members().filter(|m| m.role().is_ok_and(|x| x == role));
+        let first = all.next().filter(|m| m.member_type == kind)?;
+        all.next().is_none().then_some(first.member_id)
+    };
+    let via = member("via", RelMemberType::Node)?;
+    let r = Restriction {
+        from: member("from", RelMemberType::Way)?,
+        via: 0,
+        to: member("to", RelMemberType::Way)?,
+        only,
+        buses_exempt: tag("except")
+            .is_some_and(|v| v.split(';').any(|v| matches!(v.trim(), "psv" | "bus"))),
+    };
+    Some((via, r))
+}
+
 impl Osm {
     pub fn extract(path: &Path, bounds: Bounds) -> Result<Self> {
         type RawRel = (i64, Vec<(i64, Box<str>)>, Tags);
@@ -121,6 +159,7 @@ impl Osm {
             Vec<(i64, Tags)>,
             Vec<(i64, Vec<i64>, Tags)>,
             Vec<RawRel>,
+            Vec<(i64, Restriction)>,
         );
         let node = |out: &mut Raw, id: i64, lat: f64, lon: f64, tags: &mut dyn FnMut() -> Tags| {
             let p = geo::project(lat, lon);
@@ -132,45 +171,50 @@ impl Osm {
                 }
             }
         };
-        let (mut nodes, tagged, ways, rels) = ElementReader::from_path(path)?.par_map_reduce(
-            |e| {
-                let mut out = Raw::default();
-                match e {
-                    Element::Node(n) => node(&mut out, n.id(), n.lat(), n.lon(), &mut || {
-                        Tags::collect(n.tags())
-                    }),
-                    Element::DenseNode(n) => node(&mut out, n.id(), n.lat(), n.lon(), &mut || {
-                        Tags::collect(n.tags())
-                    }),
-                    Element::Way(w) => {
-                        if w.tags().any(|(k, _)| WAY_KEYS.contains(&k)) || w.tags().len() == 0 {
-                            out.2
-                                .push((w.id(), w.refs().collect(), Tags::collect(w.tags())));
+        let (mut nodes, tagged, ways, rels, mut turns) = ElementReader::from_path(path)?
+            .par_map_reduce(
+                |e| {
+                    let mut out = Raw::default();
+                    match e {
+                        Element::Node(n) => node(&mut out, n.id(), n.lat(), n.lon(), &mut || {
+                            Tags::collect(n.tags())
+                        }),
+                        Element::DenseNode(n) => {
+                            node(&mut out, n.id(), n.lat(), n.lon(), &mut || {
+                                Tags::collect(n.tags())
+                            })
+                        }
+                        Element::Way(w) => {
+                            if w.tags().any(|(k, _)| WAY_KEYS.contains(&k)) || w.tags().len() == 0 {
+                                out.2
+                                    .push((w.id(), w.refs().collect(), Tags::collect(w.tags())));
+                            }
+                        }
+                        Element::Relation(r) => {
+                            if r.tags().any(|(k, v)| k == "type" && v == "multipolygon") {
+                                let m = r
+                                    .members()
+                                    .filter(|m| m.member_type == RelMemberType::Way)
+                                    .map(|m| (m.member_id, m.role().unwrap_or("").into()))
+                                    .collect();
+                                out.3.push((r.id(), m, Tags::collect(r.tags())));
+                            }
+                            out.4.extend(restriction(&r));
                         }
                     }
-                    Element::Relation(r) => {
-                        if r.tags().any(|(k, v)| k == "type" && v == "multipolygon") {
-                            let m = r
-                                .members()
-                                .filter(|m| m.member_type == RelMemberType::Way)
-                                .map(|m| (m.member_id, m.role().unwrap_or("").into()))
-                                .collect();
-                            out.3.push((r.id(), m, Tags::collect(r.tags())));
-                        }
-                    }
-                }
-                out
-            },
-            Raw::default,
-            |a, b| {
-                (
-                    merge(a.0, b.0),
-                    merge(a.1, b.1),
-                    merge(a.2, b.2),
-                    merge(a.3, b.3),
-                )
-            },
-        )?;
+                    out
+                },
+                Raw::default,
+                |a, b| {
+                    (
+                        merge(a.0, b.0),
+                        merge(a.1, b.1),
+                        merge(a.2, b.2),
+                        merge(a.3, b.3),
+                        merge(a.4, b.4),
+                    )
+                },
+            )?;
         nodes.par_sort_unstable_by_key(|n| n.0);
         let find = |id: i64| nodes.binary_search_by_key(&id, |n| n.0).ok();
 
@@ -233,11 +277,20 @@ impl Osm {
                 (!ways.is_empty()).then_some(Relation { id, ways, tags })
             })
             .collect();
+        turns.sort_by_key(|t| (t.0, t.1.from, t.1.to));
+        let restrictions = turns
+            .into_iter()
+            .filter_map(|(via, r)| {
+                let via = used[find(via)?];
+                (via != u32::MAX).then_some(Restriction { via, ..r })
+            })
+            .collect();
         Ok(Self {
             pos,
             node_tags: tagged.into_iter().map(|(i, t)| (used[i], t)).collect(),
             ways,
             relations,
+            restrictions,
         })
     }
 

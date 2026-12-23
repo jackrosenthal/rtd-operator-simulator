@@ -29,6 +29,14 @@ pub enum Inspect {
         #[arg(long)]
         legs: bool,
     },
+    /// Count junctions which lie close together, and list those near a point.
+    Junctions {
+        /// Center, as `lat,lon` or a stop ID.
+        #[arg(long, allow_hyphen_values = true)]
+        at: Option<String>,
+        #[arg(long, default_value_t = 150.0)]
+        radius: f64,
+    },
     /// Show a trip's stops, times, and block.
     Trip { id: String },
     /// Draw a map, seen from above.
@@ -123,6 +131,10 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
         Inspect::Route { name } => route(data, &network(data)?, &name),
         Inspect::Tracks => crate::tracks::report(data),
         Inspect::Folds { legs } => crate::folds::report(data, legs),
+        Inspect::Junctions { at, radius } => {
+            let at = at.map(|a| center(&network(data)?, &a)).transpose()?;
+            crate::crossings::report(data, at.map(|p| (p, radius)))
+        }
         Inspect::Trip { id } => trip(&network(data)?, &id),
         Inspect::Map {
             at,

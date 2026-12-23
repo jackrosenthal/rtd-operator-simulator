@@ -6,6 +6,7 @@ mod build;
 mod buildings;
 mod busways;
 mod canopy;
+mod crossings;
 mod curbs;
 mod dem;
 mod ease;

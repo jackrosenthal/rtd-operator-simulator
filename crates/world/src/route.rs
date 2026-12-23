@@ -13,6 +13,9 @@ use crate::{LaneHit, World, angle_between};
 
 /// Faster than any speed limit in the district, in m/s.
 const TOP_SPEED: f64 = 36.0;
+/// Seconds that a forbidden turn costs, which leaves a way out of places where
+/// the map is wrong.
+const FORBIDDEN: f64 = 240.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Driver {
@@ -109,7 +112,8 @@ fn turn_cost(
         Control::AllWayStop | Control::MinorStop => 6.0,
         _ => 0.0,
     };
-    Some(base + wait + if banned { 240.0 } else { 0.0 } + if sharp { 60.0 } else { 0.0 })
+    let sign = if banned { FORBIDDEN } else { 0.0 };
+    Some(base + wait + sign + if sharp { 60.0 } else { 0.0 })
 }
 
 struct Open {
@@ -238,9 +242,13 @@ impl World {
                     continue;
                 }
                 let next = &roads.edges[n.ix()];
-                let Some(turn) = turn_cost(driver, (edge, forward), (next, f), dead_end) else {
+                let Some(mut turn) = turn_cost(driver, (edge, forward), (next, f), dead_end) else {
                     continue;
                 };
+                let via = arrival(edge, forward).0;
+                if roads.forbids(EdgeIx(e), via, n, driver == Driver::Bus) {
+                    turn += FORBIDDEN;
+                }
                 let whole = lengths[n.ix()] as f64;
                 if n == goal.edge {
                     let part = if f { goal.dist } else { whole - goal.dist };
