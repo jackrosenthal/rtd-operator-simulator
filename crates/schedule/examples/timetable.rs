@@ -285,22 +285,19 @@ fn stats(day: &Day) {
     }
     let mut out = Vec::new();
     for radius in [500.0, 2000.0, 1e6] {
-        let n = 2000;
-        let mut found = 0;
-        let t = Instant::now();
-        for i in 0..n {
-            day.near(
-                glam::DVec3::ZERO,
-                radius,
-                61_200.0 + i as f64 * 0.1,
-                &mut out,
-            );
-            found += out.len();
-        }
+        // The fastest of ten batches, since other programs share the machine.
+        let batch = |i: i32| {
+            let t = Instant::now();
+            for j in 0..100 {
+                let now = 61_200.0 + (i * 100 + j) as f64 * 0.1;
+                day.near(glam::DVec3::ZERO, radius, now, &mut out);
+            }
+            t.elapsed() / 100
+        };
+        let best = (0..10).map(batch).min().unwrap_or_default();
         println!(
-            "near {radius} m: {:.1?} per query, {} vehicles",
-            t.elapsed() / n,
-            found / n as usize
+            "near {radius} m: {best:.1?} per query, {} vehicles",
+            out.len()
         );
     }
 }

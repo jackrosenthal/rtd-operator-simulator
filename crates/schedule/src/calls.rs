@@ -6,7 +6,8 @@ use rtd_core::time::ServiceTime;
 use crate::Day;
 use crate::day::{Call, VehicleIx};
 
-/// Longest walk between stops for a connection, in meters.
+/// Longest walk between stops for a connection, in meters, except inside a
+/// station.
 const WALK: f64 = 250.0;
 /// Walking speed over straight-line distance, in m/s.
 const WALK_SPEED: f64 = 1.0;
@@ -98,6 +99,12 @@ impl Day {
                 continue;
             }
             self.schedule.stops_near(stop.stop, WALK, &mut near);
+            // Every gate and platform of the station, however far.
+            for &gate in self.schedule.stops_in(self.schedule.place_of(stop.stop)) {
+                if !near.iter().any(|n| n.0 == gate) {
+                    near.push((gate, self.schedule.stop_distance(stop.stop, gate)));
+                }
+            }
             let first = out.len();
             for &(other, walk) in &near {
                 let ready = line.arrival(seq) + (walk as f64 / WALK_SPEED) as i32;

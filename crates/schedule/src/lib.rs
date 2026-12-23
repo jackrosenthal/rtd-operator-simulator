@@ -108,6 +108,12 @@ impl Schedule {
         self.place_of(a) == self.place_of(b)
     }
 
+    /// Straight-line meters between two stops.
+    pub fn stop_distance(&self, a: StopIx, b: StopIx) -> f32 {
+        let p = |s: StopIx| glam::Vec3::from(self.net.stops[s.ix()].pos).truncate();
+        p(a).distance(p(b))
+    }
+
     /// Replaces `out` with the stops within `radius` meters of a stop, itself
     /// included, and their distances, nearest first.
     pub fn stops_near(&self, stop: StopIx, radius: f64, out: &mut Vec<(StopIx, f32)>) {
