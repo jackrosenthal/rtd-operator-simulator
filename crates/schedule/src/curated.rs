@@ -141,6 +141,8 @@ pub struct Curated {
     pub rail_speeds: Vec<SpeedLimit>,
     /// Fleet numbers kept at a garage.
     pub(crate) rosters: FxHashMap<(GarageIx, SpecIx), Vec<u32>>,
+    /// Rail cars which never enter service.
+    pub(crate) idle_cars: Vec<u32>,
     pub(crate) observed: Observed,
     pub(crate) punctuality: Punctuality,
 }
@@ -198,11 +200,18 @@ struct AssignmentRow {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct RailFile {
+    #[serde(default)]
+    idle: IdleRow,
     line: Vec<LineRow>,
     station: Vec<RailStationRow>,
     segment: Vec<SpeedRow>,
     estimate: Vec<SpeedRow>,
     yard: Vec<YardRow>,
+}
+
+#[derive(Default, Deserialize)]
+struct IdleRow {
+    cars: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -354,6 +363,7 @@ impl Curated {
     }
 
     fn read_rail(&mut self, file: RailFile) {
+        self.idle_cars = fleet_numbers(&file.idle.cars).collect();
         for l in file.line {
             let line = Line {
                 cars: l.cars.usual,

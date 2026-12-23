@@ -141,7 +141,8 @@ impl Lot<'_> {
             };
             // No file lists rail cars by yard.
             if all.is_empty() && garage.is_none() {
-                all.extend(fleet_numbers(&curated.specs[spec.0 as usize].fleet_numbers));
+                let numbers = fleet_numbers(&curated.specs[spec.0 as usize].fleet_numbers);
+                all.extend(numbers.filter(|n| !curated.idle_cars.contains(n)));
             }
             all.sort_by_key(|&n| seeded::hash((n, day)));
             all

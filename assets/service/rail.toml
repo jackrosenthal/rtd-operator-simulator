@@ -34,6 +34,13 @@ osm = { title = "OpenStreetMap", url = "https://www.openstreetmap.org/copyright"
 geometry = { title = "Estimate from OpenStreetMap curves and the 2009 commuter rail superelevation formula", url = "" }
 game = { title = "Game assumption", url = "" }
 
+# Cars which never enter service.  Cars 102, 103, and 107 were last seen in
+# 2025, and cars 108 and 109 never.
+[idle]
+cars = ["102-103", "107-109"]
+confidence = "inferred"
+source = ["train_lengths"]
+
 [mode.light-rail]
 power = "750 V DC overhead"
 signals = "Automatic block signals with train stops off the street; bar signals and line of sight on the street"
