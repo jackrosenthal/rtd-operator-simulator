@@ -36,6 +36,34 @@ date = "2025-04-11"
 confidence = "confirmed"
 note = "The wiki lists 283-XQJ."
 
+[[photo]]
+number = 3727
+plate = "AIS-606"
+date = "2026-06-14"
+confidence = "inferred"
+note = "The bike rack hides part of the first digit, which could be 0.  The wiki lists CQG-592."
+
+[[photo]]
+number = 416
+plate = "AIL-907"
+date = "2023-10"
+confidence = "confirmed"
+note = "A cutaway, in a photo which RTD posted that month."
+
+[[photo]]
+number = 417
+plate = "AIL-908"
+date = "2026-02"
+confidence = "confirmed"
+note = "A cutaway, in a photo which RTD posted that month."
+
+[[photo]]
+number = 458
+plate = "BSK-628"
+date = "2026-06-13"
+confidence = "confirmed"
+note = "A cutaway."
+
 # Photos which agree with the wiki.
 [[verified]]
 number = 6220

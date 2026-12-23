@@ -44,6 +44,7 @@ skip_teal = "#007BA0"     # inferred: the traced SKIP artwork; an older sticker 
 dash_sky = "#1A8BBB"      # inferred: the traced DASH artwork
 dash_sky_light = "#7DCDF2" # inferred: same
 dash_grass = "#71C306"    # inferred: same
+stampede_gold = "#B69D5C" # inferred: a 2019 photo of 5212
 jump_red = "#B5312D"      # inferred: the traced JUMP artwork
 bound_blue = "#0039DD"    # inferred: the traced BOUND artwork
 
@@ -70,7 +71,7 @@ base = "white"
 colors = ["blue", "red", "orange", "gold"]
 routes = "any local or limited route"
 use = [
-  { vehicle = "gillig-lf40-6000", except = ["6217-6228", "6229-6231"] },
+  { vehicle = "gillig-lf40-6000", except = ["6217-6228", "6229-6231", "6235"] },
   { vehicle = "gillig-lf40-6300" },
   { vehicle = "newflyer-xd60-9300" },
 ]
@@ -101,7 +102,7 @@ routes = "any local or limited route; the 3000 series works short and low-riders
 use = [
   { vehicle = "gillig-lf40-6500" },
   { vehicle = "gillig-lf29-3000" },
-  { vehicle = "gillig-lf40-6000", only = ["6229-6231"] },
+  { vehicle = "gillig-lf40-6000", only = ["6229-6231", "6235"] },
 ]
 confidence = "confirmed"
 source = "gdt_buses"
@@ -153,12 +154,12 @@ source = "gdt_cutaway"
 [[livery]]
 id = "access-a-ride"
 name = "Access-a-Ride"
-look = "No photo was examined.  Paint the vehicle white, with the logo alone."
+look = "White, with the red, orange, blue, and yellow mountain mark behind the rear axle, and a blue roof band on the curb side."
 base = "white"
-colors = ["red"]
+colors = ["red", "blue", "orange", "gold"]
 routes = "Access-a-Ride paratransit"
 use = [{ vehicle = "ford-e450-cutaway", service = "Access-a-Ride" }]
-confidence = "assumed"
+confidence = "confirmed"
 source = "gdt_cutaway"
 
 [[livery]]
@@ -189,7 +190,7 @@ source = "gdt_crv"
 [[livery]]
 id = "boulder-skip"
 name = "SKIP"
-look = "Full vinyl wrap with a slanted \"Sk!p\".  No photo of the current buses was found."
+look = "Full vinyl wrap with a slanted \"Sk!p\"."
 base = "skip_teal"
 colors = ["white", "black", "red"]
 routes = "SKIP first; the bus may appear on any Boulder route"
@@ -200,7 +201,7 @@ source = "boulder_graphics"
 [[livery]]
 id = "boulder-dash"
 name = "DASH"
-look = "Full vinyl wrap with a one-way sign, a running fox, green hills, and sky.  No photo of the current buses was found."
+look = "Full vinyl wrap with a one-way sign, a running fox, green hills, and sky."
 base = "dash_sky_light"
 colors = ["dash_sky", "dash_grass", "black", "white"]
 routes = "DASH first; the bus may appear on any Boulder route"
@@ -227,7 +228,8 @@ source = "boulder_graphics"
 [[retired]]
 id = "boulder-stampede"
 name = "STAMPEDE"
-base = "gold"
+base = "stampede_gold"
+look = "Gold, with charcoal buffalo and white collegiate letters."
 confidence = "confirmed"
 source = "boulder_graphics"
 

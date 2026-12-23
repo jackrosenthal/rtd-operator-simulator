@@ -42,7 +42,8 @@ Files in `crates/cabui/fonts` are under the
 Traced files come from the
 [Boulder Bus Graphics Vectorization Project](https://github.com/jackrosenthal/boulder-bus-graphics)
 by Jack Rosenthal.  Lettering is stored as outlines: McLaren, Montserrat,
-and Libre Franklin (SIL Open Font License), and TeX Gyre Heros (GUST Font License).
+Libre Franklin, Graduate, Bevan, Bebas Neue, Kaushan Script, and Share Tech
+Mono (SIL Open Font License), and TeX Gyre Heros (GUST Font License).
 
 | Files in `liveries/` | Origin |
 |---|---|
@@ -56,6 +57,14 @@ and Libre Franklin (SIL Open Font License), and TeX Gyre Heros (GUST Font Licens
 | `flexride/wordmark.svg` | "l" and "x" drawn by us; the other letters from `freeride/` |
 | Other files in `flexride/`, `access-a-ride/` | Drawn by us from photos |
 | `new-rtd/`, `legacy/`, `metroride/`, `light-rail/`, `commuter-rail/` | Drawn by us from photos and RTD's 2025 advertising guide |
+| `stampede/wordmark.svg` | Letters from a file in the traced archive; steps, slant, and outline set by us |
+| Other files in `stampede/` | Drawn by us from a photo |
+| `jump/logo.svg`, `jump/cow.svg`, `jump/moon.svg` | Traced; corrected by us: stripe and cow colors, and the background removed |
+| `jump/rtd-denver.svg`, `jump/stripes.svg`, `jump/hey-diddle.svg`, `jump/cat-and-fiddle.svg` | Drawn by us from photos |
+| `bound/` | Traced; corrected by us: shadows and gradients that did not render |
+| `bolt/wordmark.svg` | From a file in the traced archive |
+| Other files in `bolt/` | Drawn by us after a sticker |
+| `hop/` | Drawn by us from photos |
 | `rtd/` | RTD's logo, drawn by us from photos |
 | `decals/`, `plate/`, `lettering/` | Drawn by us from photos |
 | `ads/` | Invented by us; the businesses are fictional |
