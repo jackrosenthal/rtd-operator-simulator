@@ -11,6 +11,8 @@ photos in `vehicle-photos` beside that folder.  `s` is meters behind the coupler
 for light rail, or behind the body's cab end for commuter rail, and `z` is meters
 above the rail.
 
+Modelers should start with [Buses in general](#buses-in-general) for any bus.
+
 ## Light rail: SD-100 and SD-160
 
 ### Telling the models apart
@@ -218,6 +220,293 @@ Brown dust on the lower third, dark streaks under roof seams, dull patches where
 panels were cleaned, and scuffed white bars at the coupler.  Cars looked almost
 mirror bright in 2014.  **C** [crv-exterior]
 
+## Buses in general
+
+`s` below counts meters behind the front bumper.
+
+### Driver's area
+
+From bus 6095, a Gillig, in February 2024.  **C** [bus-driver-area]
+
+- **Seat.**  Black cloth Recaro on a pedestal, with ribs across the shoulders, a thick
+  padded headrest, and the maker's name on the side of the base.
+- **Wheel.**  Large, thin, black rim, tilted nearly flat.  Bare metal spokes meet at a
+  tall round black hub, topped by a silver button.
+- **Dash.**  One black sloping panel, angled toward the operator.  To the right of the
+  column: rows of small black knobs and toggles, a round black grille, a red button, and
+  a red-guarded switch.  The gauges hide behind the wheel in every photo.
+- **INIT terminal.**  A thin tablet in a pale gray case at the right end of the dash,
+  tilted back and turned toward the seat.
+- **Side console.**  A narrow black shelf below the side window, with a row of toggles,
+  a silver door lever, and a yellow square parking brake knob.
+- **Overhead.**  Black panel above the side window with paper notices, a strip of four
+  small angled lamps and speakers, and a sliding shade.
+- **Side window.**  Two panes with a thick black bar between.
+- **Mirrors.**  A black boxy mirror and a round one hang above the windshield.  Two thin
+  wiper arms rest upright on the glass.
+
+No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
+
+- **New Flyer show bus, 2022.**  Small round gauges above a color screen, edged by red,
+  yellow, and green tiles, with toggles below.  A side console holds a yellow parking brake
+  knob, a rotary door control, and a red-guarded toggle.  **C** [bus-driver-area]
+- **New Flyer, Albuquerque.**  A kneel toggle marked RECOVER, HOLD, and LOWER, a ramp toggle
+  marked STOW, FLOAT, and DEPLOY, and an R, N, D shift pad with green digits.  **C**
+  [bus-driver-area]
+- **BYD demonstrator, New York, 2013.**  A tachometer at the left and a 0 to 80 mph
+  speedometer at the right, each with a small air gauge above.  Between them, an upright
+  screen shows battery percentage, voltage, gear, and odometer.  A round blue-lit POWER
+  button sits in the left block of black rockers, and a red hazard switch in the right.
+  A camera screen stands above.  **C** [bus-driver-area]
+
+### Operator barrier
+
+- Black steel frame from the wall behind the seat to the farebox.  The solid lower panel
+  slopes down toward the front, with a recessed black pocket.
+- A clear panel fills the upper half.  A second clear pane with a large rounded front
+  corner slides forward to cover the gap above the farebox.
+- Decals on the lower panel: red "WATCH YOUR STEP / PISÉ CON CUIDADO", and an orange
+  triangle.  A yellow step edge runs below.  **C** (6095) [bus-driver-area]
+- A black partition closes the back of the seat, with a yellow notice about recording
+  and a blue "PLEASE EXIT THROUGH BACK DOOR".  Beside the partition, a gray post holds
+  blue route brochures and the bus number.  **C** (6095) [bus-driver-area]
+
+### Farebox and door area
+
+- **Farebox.**  A brushed steel box with a black molded top, on a steel pedestal, about
+  waist high.  The top has a square metal coin hopper on the operator's side and a bill
+  slot with a green dollar picture and an orange glow on the door side.  Coin pictures
+  and two pink arrows sit above the hopper.  **C** [fare-equipment]
+- White "CASH FARES (TARIFAS EN EFECTIVO)" card with a red RTD logo on the riders' face.
+  A small "SPX" badge, and a white "GFI Genfare CENTSaBILL" label on the pedestal.
+  **C** (6095) [bus-driver-area]
+- The operator's side of the same model has two tall clear windows, for coins and bills,
+  above a sloping keypad with one green key.  **C** for a Seattle van
+  [fare-equipment], **I** for RTD
+- **Between the farebox and the door**, left to right: a black fan in a wire cage, a pale
+  gray box with a black lid, a black two-slot paper tray, the validator on a steel post,
+  and a long black bin.  A bent steel rail wraps the group.  White plastic bags often hang
+  from the rail as trash bags.  **C** (6009, 6095, and project photos 217-219 and 245,
+  April to June 2026) [fare-equipment]
+- **Validator.**  Black pill, silver outline, bright screen, white-lit square, and a
+  small justride mark.  Faces riders as they board.  **C** [fare-equipment]
+
+### Seats, floor, and securement
+
+- **Fabric.**  Black ground with large orange-to-red triangles, thin rainbow stripes, and
+  green and violet specks.  Each shell has a gray plastic or steel edge and a steel grab
+  loop on top.  Backs are gray plastic.  **C** [bus-gillig-interior]
+- **Wheelchair area.**  A three-seat bench flips up against the wall to show a flat gray
+  or steel panel with a white instruction card, a yellow button box, and a yellow
+  release knob.  Red and black belts hang from gray barriers with one rounded corner.
+  Floor rails run along the wall.  **C** [bus-gillig-interior]
+- **Decals.**  Red "EXTRA SPACE AREA / Espacio adicional" on the wall.  Gray window
+  strips read "Wheelchair securement area" in blue or "Priority seating area" in red.
+  **C** [bus-gillig-interior], (project photos 207 to 209, February 21, 2026)
+- **Pull cord.**  Bright yellow, slung in shallow curves below the vent panes, and tied
+  down each window post.  Red emergency latches sit at the left edge of each window.
+  **C** [bus-gillig-interior], (project photos 207 to 209)
+- **Poles.**  Bare steel, with gray plastic joints on the seat tops.  Red tape lettered
+  "WATCH YOUR STEP" and "PISE CON CUIDADO" wraps the two poles at the rear steps.
+  **C** [bus-gillig-interior], (project photo 234, May 23, 2026)
+- **Wheel boxes.**  Black, faceted, about hip high, behind the door and behind the seat,
+  topped by steel rails where riders leave bags.  **C** (project photo 220, April 14, 2026)
+- **Light.**  Two white strips along the ceiling edges, with curved ad cards above the
+  windows.  The front third stays dark so that the windshield does not glare.  **C**
+  [bus-gillig-interior]
+- **Stop sign.**  Black panel in the ceiling behind the windshield, amber text, with the
+  bus number beside.  **C** (6009) [bus-gillig-interior]
+
+### Bicycle racks
+
+- Steel tube, two trays, by Sportworks.  Folded, the rack stands against the front below
+  the windshield.  Lowered, the trays reach about 0.8 m ahead of the bumper.  **C** for
+  the parts, **I** for the reach [bike-racks]
+- A spring arm hooks over the front tire, close to the frame.  A single bicycle often
+  rides in the tray nearest the windshield.  An orange rod sticks out near the street-side
+  end.  **C** [bike-racks]
+- A bicycle covers the logo and one headlight.  The handlebar reaches the bottom of
+  the windshield.  **C** (6009, 9382, and 1512) [bike-racks]
+
+### Night, snow, and dirt
+
+- Front signs look yellow-amber at night, and light the roof edge above.  Five amber
+  lamps shine on the roof edge.  The inside glows cool white through the side windows,
+  and brighter blue-white at the open door.  **C** (6088, 6247, and 6412)
+  [bus-gillig-exterior]
+- In snow: a gray film covers the lower body to the bottom of the windows, thickest
+  behind each wheel.  Snow packs the wheel arches, the bumper top, and the folded rack.
+  Roofs hold a thin white layer.  **C** (6412) [bus-gillig-exterior]
+- In dry weather: tan dust on the skirt, gray streaks under the rear grilles, and brown
+  rust on the wheel hubs.  **C** [bus-gillig-exterior]
+
+## Gillig Low Floor
+
+- **Rear, top to bottom.**  Red lamps along the roof edge, one at each corner and three in
+  the center, with the bus number to the right of center.  Two large square-hole grilles
+  with a camera dome between.  A small grille, two round red lamps, and the route sign at
+  the right.  A pair of long thin grilles, with the plate at the right.  A wide ad frame
+  between two columns of four round lamps: amber, red, red, and clear.  Black bumper.
+  **C** (6542) [bus-gillig-exterior], (project photos 239, 294, and 295)
+- **Yield sign.**  A yellow pentagon, point down, in the upper left corner: "YIELD TO BUS
+  WHEN LIGHT IS FLASHING IT'S THE LAW".  A round dark red lamp lettered "YIELD" hangs just
+  below.  **C** [bus-gillig-exterior]
+- **Exhaust.**  A gray stack rises at the rear left corner, and bends back.  **C**
+  [bus-gillig-exterior]
+- **Roof.**  Plain white, with a large black number lying across, forward of the middle.
+  **C** (6137) [bus-gillig-exterior]
+- **Curb side at the front wheel.**  An amber lamp, a red "KNEELING" lamp, and a red
+  "RAMP" lamp, between the wheel and the door.  **C** [bus-gillig-exterior]
+- **Wheels.**  Polished, with ten round holes.  Front hubs stand proud, and rear wheels
+  are deeply dished.  Many lug nuts carry bright green pointers.  **C**
+  [bus-gillig-exterior]
+- **Ramp.**  Folds out of the front door floor.  Dark grit with yellow edges.  **C** for
+  an Oregon bus [bus-gillig-interior], **I** for RTD
+
+| Interior | 6000s | 6300s | 3000s |
+|---|---|---|---|
+| Floor | Gray, ribbed aisle on some | Gray, some ribbed, with blue at the wheelchair areas | Dark gray speckle, with navy at the wheelchair area |
+| Seat edges | Steel | Gray plastic or steel | Gray plastic |
+| Restraint | Belts, both sides | Belts, both sides | A motorized arm on a floor rail, street side |
+| Side walls | Brushed gray panel | Brushed gray panel | Dark speckle, and white panels at the rear steps |
+
+**C** [bus-gillig-interior]
+
+## New Flyer XD60
+
+- **Roof.**  A tall white fairing covers the front quarter, and slopes down behind.  A
+  second box sits just behind the joint.  **C** (9310 and 9331) [bus-articulated]
+- **Sides.**  Legacy blue fills the window band and ends in a slope at the rear.
+  The last window follows the slope.  **C** [bus-articulated]
+- **Joint, outside.**  Gray to black bellows with about 20 deep folds, dustier near the
+  bottom.  **C** [bus-articulated]
+- **Joint, inside.**  Gray folds line the walls and ceiling between two white arches.  A
+  dark steel turntable fills the floor, with a curved edge.  Four inward-facing seats sit on each
+  side, with steel end panels.  **C** (9349 and 1812) [bus-articulated]
+- **Behind the joint.**  Pairs, the rear door, then a bright yellow box step lettered
+  "WATCH YOUR STEP".  The bus number is on the ceiling bulkhead.  **C** (9349)
+  [bus-articulated]
+- **1800s.**  Teal roof fading to a green building pattern, gold trim line, black window
+  band, and silver-gray below, with large "18th 19th" lettering.  The front lower panel
+  is gray.  Rear: green building pattern, route sign at the upper right, and
+  "free MetroRide".  **C** [bus-articulated]
+- **On the road again.**  1812 ran in Boulder on March 12, 2026, and on the FF1 on May 25,
+  2026, in Free MetroRide colors.  **C** (project photos 211, 236, and 237)
+
+## MCI coaches
+
+### Outside
+
+- **Front.**  Tall flat face, twin windshields, and wipers that park upright beside the
+  center post.  Five amber lamps on the roof edge.  A cluster of small round lamps low at
+  each side.  Black bumper.  **C** (project photos 285 to 290, September 28, 2026)
+- **Rear, top to bottom.**  A wide red lamp bar between two mesh vents, a logo panel and
+  the route sign on two engine doors, a yellow yield arrow pointing left to a round red
+  lamp, and four round lamps in a dark recess at each side.  Mesh strips
+  run down both corners.  Heavy black bumper.  **C** (3635 and 3608, project photos 277
+  and 293)
+- **Rear wheels.**  Two axles under one wide fender.  The drive wheels are dished, and
+  the tag wheels show a flat face.  Rust stains ring the hubs.  **C** [bus-mci]
+- **Bay doors.**  A door lifts up and out on side arms, and stays upright in front of the
+  body, with the lower edge at chest height.  Black rubber runs along the bottom.  Inside: a flat
+  gray floor and white walls, about 1 m high.  **C** for the parts, **I** for the height
+  [bus-mci]
+
+### Front door and steps
+
+- Two leaves on the 3600s, each with one tall window and a small dark window near the
+  ground.  The leaves swing out and stand square to the side.  **C** (project
+  photo 291)
+- Four treads, black, with yellow edges and steel risers.  Bottom riser: yellow "Kneeling
+  Bus".  Next: a black mesh grille.  Next: an orange and yellow "WATCH YOUR STEP" decal.
+  White lamps light the well.  **C** (project photo 291)
+- A steel grab bar crosses a gray folding panel behind the door, and gray rollers mark the
+  door posts.  The operator sits about 0.6 m to the left of the top step, with a low steel
+  rail between.  **C** for the parts, **I** for the distance (project photo 291)
+
+### Inside
+
+- High-back seats in navy with pale blue and white flecks, black backs, dark swing-up
+  armrests, and a curved gray handle at the aisle corner.  **C** [bus-mci]
+- Gray floor.  White slatted racks above the windows, some with closed bins.  Two bright strips.
+  Yellow cord along the windows.  A pale purple rear wall.  **C** [bus-mci]
+
+### Wheelchair lift
+
+- The deck swings out of the bay behind the front wheel on two black arms.  Gray steel with
+  yellow stripes, yellow flaps at both ends, and two yellow V-shaped handrails joined by
+  a black belt.  **C** [bus-mci]
+- The coach has a separate door above, between the windows and the bay.  The seats beside
+  the door slide or fold away.  **C** for the door, **I** for the seats [bus-mci]
+- The operator walks beside the lift with a hand control on a coiled cord.  **C**
+  [bus-mci]
+
+## 16th Street FreeRide: BYD K10MR
+
+- **Lettering.**  "freeMallRide" on older buses and "16th Street FreeRide" on newer wraps,
+  white with gold, on the roof edge and front sign glass.  Large thin "16th" over the rear
+  window.  **C** [bus-freeride]
+- **Colors.**  Red front, blue rear, gold ribbon between, and a gold stripe across the red
+  front bumper.  White roof covers.  **C** [bus-freeride]
+- **Doors.**  Black frames with dark glass above a red or blue lower panel.  Both leaves
+  slide flat along the outside.  A gray sticker warns that the doors close when the bell
+  rings.  **C** (1680) [bus-freeride]
+- **Operator's door.**  Hinged, with a sliding window and a round logo panel below, ahead
+  of the front wheel on the right side.  **C** (1680) [bus-freeride]
+- **Rear.**  One full-width dark window, three round lamps at each side below, and a black
+  bumper.  **C** (1656) [bus-freeride]
+- **Ramp.**  At the first door, two panels, black grit, with yellow edges and black
+  dashes.  Wide enough for a power chair, with a hand's width to spare.  **C** [bus-freeride]
+- **Interior.**  White walls and ceiling, steel poles, and gray rubber loops.
+  A row of seats along the street side faces the aisle.  Raised platforms with seats flank a narrow aisle at the rear.
+  Seats are being changed from the bus fabric to gray-blue flecked vinyl.  **C** [bus-freeride]
+- **Operator's wall.**  A black wall closes off the front, with a glazed door in the
+  center, the bus number and an amber stop sign above.  Riders look through the door
+  to the windshield.  **C** (1670) [bus-freeride]
+- **Wheelchair area.**  Yellow floor mark, belts on a white panel, and a yellow button box.
+  **C** [bus-freeride]
+
+## Cutaways
+
+| | FlexRide | Access-a-Ride |
+|---|---|---|
+| Lift door, curb side | Behind the rear wheel | Between the entry door and the windows, ahead of the rear wheel |
+| Roof band | Red: "Your neighborhood connection  rtd-denver.com" | Blue: "rtd-denver.com" |
+| Side | Large blue "FlexRide", with the peaks at the rear | Small blue "Access-a-Ride", with the peaks at the rear |
+| Front rack | Black folding bicycle rack with an orange rod | None |
+
+**C** (416V, 417V, 422V, 361M, and project photo 240, June 13, 2026) [cutaway]
+
+- **Peaks.**  Blue, red, orange, and gold chevrons that overlap.  Older Access-a-Ride vans
+  have a blue belt with thin orange and red lines.  **C** (519M and 623) [cutaway]
+- **Entry.**  Two narrow leaves of clear glass in gray frames, which fold out.  Steps have
+  yellow edges.  A tall black window fills the gap to the cab door.  **C** [cutaway]
+- **Lift.**  BraunAbility.  Black posts, a yellow back plate with four black pads, a mesh
+  deck, a yellow front flap, and yellow hand grips.  Two tall doors open flat.  **C** (416V)
+  [cutaway]
+- **Rear.**  A narrow door with two stacked windows, three round lamps down each side, and a
+  black bumper.  **C** [cutaway]
+- **Seats.**  High backs in dark gray and teal vinyl.  **C** through the lift door of 416V
+  [cutaway]
+- **Sizes.**  First step 0.30 m above the ground, risers 0.23 m, step width 0.91 m, inside
+  width 2.36 m, and inside height 2.03 m.  **C** for the [StarTrans model][star], **I** for RTD's
+
+## Mobility aids and gear
+
+- **Power chair.**  Two large drive wheels in the middle, small casters front and rear, a
+  footplate, and a joystick on one armrest.  **C** [mobility-luggage, bus-freeride]
+- **Scooter.**  Three or four small wheels, a flat deck, a swivel seat, and a tiller with a
+  basket.  **C** [mobility-luggage]
+- **Rollator.**  Four wheels, brake levers with looped cables, and a bag or seat.  Folds
+  flat side to side.  **C** [mobility-luggage]
+- **Securement.**  Yellow-hooked straps or belts at four corners, at an angle down to the
+  floor.  **C** for another agency's bus [mobility-luggage]
+- **Skis.**  RTD asks for a ski bag inside the bus, but lets bare skis ride in a coach's
+  bays.  **C** [RTD][ski]  Boots have stiff shells, four buckles, and flat soles, so model
+  a slow, heel-first step.  **A** for the gait
+- **Eldora in spring.**  Flatiron Flyer coaches load on wet, dirty pavement between gray
+  snowbanks.  **C** [bus-mci]
+
 ## Still missing
 
 - The SD-100 cab
@@ -226,10 +515,18 @@ mirror bright in 2014.  **C** [crv-exterior]
   2014 ([photo 509839][rp-cab]), under terms that bar copying.
 - The bridge plate resting on a high block, seen from the platform
 - Silverliner V trucks and underfloor boxes, close up
+- Bus gauges and dash labels, in every series
+- The driver's area of an RTD New Flyer, MCI, BYD, or cutaway bus
+- The operator's side of an RTD farebox
+- A cutaway's inside
+- Loaded luggage bays, and skis or boots on the steps
+- Bus engine bays
 - A dimensioned drawing of Denver VIII cars is on page 98 of the packet for meeting
   3886 (October 28, 2025).  Siemens's notice on the sheet forbids use without
   permission, so this file takes no dimensions from the drawing.
 
 [sd160]: https://assets.new.siemens.com/siemens/assets/api/uuid:12aff7bd-650a-482f-b805-6f770b815add/Denver-SD160-Data-Sheet_original.pdf
 [seats]: https://www.rtd-denver.com/community/news/2023/a-new-era-of-comfort-new-light-rail-seat-covers-being-installed
+[star]: https://www.forestriverbus.com/brochures/StarTrans-Senator-II-Brochure.pdf
+[ski]: https://www.rtd-denver.com/routes-services/other-services/ski-n-ride
 [rp-cab]: https://www.railpictures.net/photo/509839/

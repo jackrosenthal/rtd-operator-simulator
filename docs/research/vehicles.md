@@ -36,7 +36,7 @@ part, from the reference images.
 | `gillig-lf40-6500` | 6501-6697 | 2020, 2021, 2023 | 197 | Local, limited |
 | `gillig-lf29-3000` | 3001-3025 | 2022 | 25 | 46, 228A, 323-327, 402L, 483 |
 | `newflyer-xd60-9300` | 9301-9406 | 2014-16 | 106 | 0, 0L, 15L, 83L, 120X |
-| `newflyer-xd60-1800` | 1801-1812 | 2014 | Stored | Free MetroRide (suspended) |
+| `newflyer-xd60-1800` | 1801-1812 | 2014 | At least 1812 | FF1; built for the Free MetroRide (suspended) |
 | `mci-d4500cl-1500` | 1501-1554 | 2013 | 54 | AB, AT, CV, EV, LD1, NB, P, RX, 104L, 116X |
 | `mci-d4500ct-3600` | 3601-3659, 3661-3674, 3701-3742 | 2016, 2019 | 115 | Flatiron Flyer, and as above |
 | `byd-k10mr-1650` | 1651-1686 | 2016 | 36 | 16th Street FreeRide |
@@ -55,6 +55,8 @@ vehicles, and 66 commuter rail cars.  **C** [2026 asset plan][tam]
   3886, October 28, 2025).  **C**  Cars 101 and 110 were still at an RTD shop and
   yard on August 8, 2026.  **C** (project photos 254, 255, and 274)  Whether they
   still carried riders is unknown.
+- 1812 ran in Boulder on March 12, 2026, and on the FF1 on May 25, 2026.  **C** (project
+  photos 211, 236, and 237)  Whether all 12 of the 1800s run is unknown.
 - 6046 is retired, and 6012 was damaged in a crash.  **C** [roster][gdt]
 - No bus delivered in 2025 or 2026 was found.  RTD ordered 47 New Flyer
   60-foot diesels for East Colfax BRT, due in early 2028, to replace 47 of the
@@ -307,7 +309,8 @@ agency.  Pedals and foot buttons match the Gillig table.
 - High floor, about 1.3 m, over luggage bays.  The front door has one leaf on
   the 1500s, and two on the 3600s, and opens onto a stairway beside the
   operator.  The lift door is at `s` 5.23, above the lift's bay.  **I**
-- Luggage doors, hinged at the top, with a recessed vertical handle: at `s`
+- Luggage doors, which rise on side arms and stay upright in front of the
+  windows **C** [visual](visual-vehicles.md#outside), with a recessed vertical handle: at `s`
   3.6 and 7.9 on the curb side, and 3.6, 5.08, and 7.9 on the street side.
   The lift fills the curb side of the middle bay, and the batteries and
   condenser sit behind the lift, at `s` 5.9 to 7.2.  **I** from photos of 1526, 3640,
@@ -371,12 +374,13 @@ arrangement.  **A**
 
 ### Cab
 
-Not found.  Mirror the shared bus layout across x, without a farebox, and use
-the controls below.  **A**
+No RTD cab photo was found.  Mirror the shared bus layout across x, without a
+farebox, and use the controls below.  **A**  The cluster follows a [2013
+demonstrator][byd-dash].  **I**
 
 | Control | Position |
 |---|---|
-| Digital cluster: speed, state of charge, power, air | (0.75, 0, 0.28) |
+| Cluster: tachometer, upright screen, and speedometer, with an air gauge above each dial | (0.75, 0, 0.28) |
 | Shift buttons D, N, and R | (0.60, -0.40, 0.18) |
 | Parking brake | (0.10, -0.42, 0.10) |
 | Three door buttons, with lamps | (0.65, 0.28, 0.24) |
@@ -390,10 +394,14 @@ the controls below.  **A**
   **C** for the [model][startrans], **I** for RTD.  The roster says F450, but
   photos show an E-series nose.
 - RTD also lists Goshen and Eldorado bodies.  **C** [asset plan][tam]
-- Curb side, front to rear: the Ford cab door, a glazed double-leaf passenger
-  door, a row of three windows, the rear wheel, and a pair of tall lift doors
-  with windows.  **C** [photo][gdt-cut]
-- Steel wheels, a white Ford nose, and a front bike rack.  **C** [photo][gdt-cut]
+- FlexRide curb side, front to rear: the Ford cab door, a glazed double-leaf
+  passenger door, a row of three windows, the rear wheel, and a pair of tall lift
+  doors with windows.  **C** (416V, 417V, and 422V) [photo][gdt-cut]
+- Access-a-Ride curb side: the lift doors sit between the passenger door and the
+  windows, ahead of the rear wheel.  **C** (361M, 519M, and 458T in project photos
+  240 and 241, June 13, 2026)  The model in `assets/vehicles` has the FlexRide layout.
+- Steel wheels and a white Ford nose.  FlexRide buses have a front bike rack.  **C**
+  [photo][gdt-cut]
 - Seats: 12, in pairs, with two wheelchair positions at the rear.  **A**
 - Cab: the standard Ford E-series dash.  Column shifter, stalk turn signal and
   wipers, headlight knob at (0.55, 0.30, 0.20), and a pedal parking brake.  Add
@@ -899,7 +907,8 @@ along the whole side.  **C**  Whether 6217-6221 repeat the mural was not found.
 
 ## Not found
 
-- An RTD manual or cab photo for any bus series or the SD-100.  One [photo][rp-cab] of
+- An RTD manual for any bus series or the SD-100, or a cab photo beyond [bus
+  6095][barrier], whose gauges are hidden.  One [photo][rp-cab] of
   an RTD Silverliner V cab exists, under terms that bar copying
 - A photo of the current SKIP or DASH buses
 - Measured acceleration and braking for any bus.  The federal bus test reports
@@ -947,6 +956,8 @@ signs, screens, and fare equipment.
 [nfbro]: https://www.newflyer.com/site-content/uploads/2025/12/New-Flyer-Xcelsior-Brochure.pdf
 [nfop]: https://longwoodcollective.org/system/files/downloads/1.1-operator_manual.pdf
 [mci]: https://www.mcicoach.com/site-content/uploads/2023/01/MCI-D-Series-Commuter-Specs.pdf
+[barrier]: https://www.rtd-denver.com/community/news/2024/barrier-to-entry-new-operator-safety-shields-aim-to-keep-bus-operators-out-of-harm-s-way
+[byd-dash]: https://commons.wikimedia.org/wiki/File:091313bydbus01_(9774199824).jpg
 [startrans]: https://www.forestriverbus.com/brochures/StarTrans-Senator-II-Brochure.pdf
 [sd160]: https://assets.new.siemens.com/siemens/assets/api/uuid:12aff7bd-650a-482f-b805-6f770b815add/Denver-SD160-Data-Sheet_original.pdf
 [sd160-2007a]: https://commons.wikimedia.org/wiki/File:29th-Welton-2007-06.jpg

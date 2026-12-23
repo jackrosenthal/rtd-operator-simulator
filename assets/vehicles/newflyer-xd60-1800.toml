@@ -3,7 +3,7 @@
 # Overhang split, joint, and door positions: measured from a side photo of bus 1801 (inferred, +-0.15 m)
 # The rear engine drives the third axle; the center axle is unpowered (confirmed for diesel Xcelsiors)
 # Track, wheel radius, standees, gross mass, Gillig floor height: assumed from typical figures
-# Free MetroRide buses.  Stored while the route is suspended.  Three doors (confirmed)
+# Free MetroRide buses, seen on the FF1 in May 2026.  Three doors (confirmed)
 id = "newflyer-xd60-1800"
 name = "New Flyer Xcelsior XD60 (1800 series)"
 manufacturer = "New Flyer"

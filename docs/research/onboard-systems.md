@@ -27,7 +27,7 @@ screenshots date from 2012 to 2023.
 |---|---|---|
 | INIT terminal | Layout, labels, flows, and Home screen colors | Detour, navigation, and Settings screens |
 | Validator | Model, mounting, placement, message list, idle and startup screens | Screens for a rejected tap, sounds |
-| Farebox | Maker, parts, keys, beeps, sign-on | Model |
+| Farebox | Maker, model, parts, keys, beeps, sign-on | Display text |
 | Fares | All prices and rules | Which taps appear on the terminal |
 | Bus signs | Maker, keypad, P/R messages, 260 codes, layouts, letterforms, and alternating pages in photos | Codes for each route, page time |
 | Train signs | Colors, layouts, and wording in photos | Matrix sizes, codes |
@@ -496,8 +496,10 @@ force payment.  **RTD** [A100][tb]
 
 The farebox takes coins and bills.  The board awarded the contract to GFI, now
 Genfare, on [January 18, 2011][m2077] (meeting 2077), and the installation was
-complete by [February 7, 2012][m1712] (meeting 1712).  **RTD**  The picture on
-[A76][tb] resembles a [Genfare Odyssey][odyssey].  **Inferred**
+complete by [February 7, 2012][m1712] (meeting 1712).  **RTD**  The model is
+the CENTSaBILL, by the label on bus 6095's farebox in [February 2024][barrier].
+**RTD**  [visual-vehicles.md](visual-vehicles.md#farebox-and-door-area) describes
+the shape and colors.
 
 RTD's capital plan lists $13.3 million to replace the fareboxes.  **RTD**
 ([meeting 3857][m3857])  No award was found.
@@ -825,8 +827,8 @@ bus dash and commuter rail screens follow common industry layouts.
   screens
 - How a Masabi tap appears on the terminal
 - Validator screens and sounds for a rejected tap
-- The farebox model, and a photo of the operator's side.  Wikimedia Commons has
-  one of a GFI farebox, but refused the automated download
+- A photo of the operator's side of an RTD farebox.  [Commons][gfi] has one of a
+  similar GFI farebox in Seattle
 - The bus stop announcement script, voice, and stop request chime
 - Light rail and commuter rail station scripts, and N Line audio
 - Sign codes for each route, and train destination codes
@@ -845,7 +847,7 @@ videos remain unchecked.
 | The COPILOTpc2 Operator's Guide, which [A69][tb] says the Training Department provides, in color | Deviation thresholds and colors, and the Settings, detour, navigation, and Alternate Route screens |
 | Current screenshots or training slides for the SmartMedia and Print screens | Shows how Masabi taps appear, and the 2026 layout |
 | The Justride Validator operator guide, with the list of screens, messages, and sounds | Rejected, Show ID, and airport fare screens and tones |
-| The farebox operator guide, with the model | Shape, display text, and beeps |
+| The CENTSaBILL farebox operator guide | Shape, display text, and beeps |
 | The current destination sign code list for all routes, and the sign message file or a printout | Exact headsigns, page breaks, and codes to type |
 | The specification for front, side, rear, dash, and interior signs by bus series | Matrix size, color, and page time |
 | The stop announcement script for all bus routes, with trigger distances and interior sign text | Exact wording and timing |
@@ -870,7 +872,8 @@ videos remain unchecked.
 [tap]: https://www.rtd-denver.com/fares-passes/tap-n-ride
 [taplaunch]: https://www.rtd-denver.com/community/news/2025/rtd-introduces-tap-n-ride-for-convenient-fare-payment-on-the-go
 [discover]: https://www.rtd-denver.com/community/news/2026/rtd-adds-discover-card-to-tap-n-ride-for-convenient-fare-payment
-[odyssey]: https://genfare.com/wp-content/uploads/2017/09/Genfare_Sell-Sheet_Odyssey-v2.pdf
+[barrier]: https://www.rtd-denver.com/community/news/2024/barrier-to-entry-new-operator-safety-shields-aim-to-keep-bus-operators-out-of-harm-s-way
+[gfi]: https://commons.wikimedia.org/wiki/File:GFI_farebox_-_driver%27s_side.jpg
 [fares]: https://www.rtd-denver.com/fares-passes/fares
 [disc]: https://www.rtd-denver.com/fares-passes/fares/discounted-fares
 [books]: https://www.rtd-denver.com/fares-passes/passes-and-ticket-books/ticket-books
