@@ -1,0 +1,530 @@
+# Pre-trip inspection in walk-around order.
+#
+# RTD publishes the items, but neither the order nor an air brake procedure.
+# The order here is a common walk-around, so `item_confidence` covers whether
+# RTD or federal rules require the item, and [meta] covers the order.
+#
+#   required    the operator must check the item before pull-out
+#   certify     RTD has the operator certify the test on the inspection report
+#   on_defect   repair: take the bus to the back door mechanic before pull-out
+#               supply: get a replacement before pull-out
+#               report: write up the defect
+#
+# The keys of `source` are in operating_rules.toml, plus those below.
+
+[sources]
+cdl = { title = "AAMVA model CDL manual, 2025 (South Carolina printing)", url = "https://www.dmv.sc.gov/sites/scdmv/files/2026-08/CDL%20Manual.pdf" }
+
+[meta]
+order_confidence = "assumed"
+supplies_time_min = 5
+inspection_time_min = 10
+time_source = "trailblazer"
+time_cite = "A41, 53"
+time_confidence = "confirmed"
+
+[[section]]
+id = "office"
+title = "Division office"
+
+[[section.item]]
+id = "bulletins"
+title = "Read the bulletins and detour sheet"
+required = true
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A6, 1C"
+
+[[section.item]]
+id = "supplies"
+title = "Pick up the train card, schedules, printer paper, and inspection report book"
+check = "Bus number, block number, first route, and pull-out time match the assignment."
+required = true
+on_defect = "supply"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A37, 26; A41, 53"
+
+[[section.item]]
+id = "personal-items"
+title = "Carry the required personal items"
+check = "Watch with seconds, commercial license with passenger endorsement, medical certificate, Trailblazer, and two accident packets."
+required = true
+on_defect = "supply"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A38, 40"
+
+[[section.item]]
+id = "last-report"
+title = "Review the last inspection report"
+check = "Reported defects are certified as repaired."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "cdl"
+cite = "4.1; 49 CFR 396.13"
+
+[[section]]
+id = "approach"
+title = "Approach and front"
+
+[[section.item]]
+id = "surroundings"
+title = "Check around and under the bus"
+check = "Nobody is working on the bus, the bus sits level, and no fluid is on the ground."
+required = true
+on_defect = "repair"
+item_confidence = "inferred"
+source = "trailblazer"
+cite = "A36, 26"
+
+[[section.item]]
+id = "body-damage"
+title = "Body damage"
+required = true
+on_defect = "report"
+item_confidence = "inferred"
+source = "trailblazer"
+cite = "A41, 53B asks for fresh damage at the post-trip"
+
+[[section.item]]
+id = "windshield-wipers"
+title = "Windshield and wipers"
+check = "Glass is clean, and blades are whole."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A; A47, Winter 16"
+
+[[section.item]]
+id = "mirrors-outside"
+title = "Outside mirrors"
+check = "Secure, clean, and unbroken."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "front-lights"
+title = "Headlights, turn signals, four-ways, and marker lights"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "front-sign"
+title = "Front destination sign"
+check = "Shows the first route on the train card."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A36, 21; A41, 53A"
+
+[[section.item]]
+id = "bike-rack"
+title = "Bike rack"
+check = "Stowed and latched.  Skip on buses without a rack."
+required = true
+on_defect = "report"
+item_confidence = "inferred"
+source = "trailblazer"
+cite = "A33, 8"
+
+[[section]]
+id = "curb_side"
+title = "Curb side, front to rear"
+
+[[section.item]]
+id = "tires-curb"
+title = "Curb-side tires, wheels, and lug nuts"
+check = "Tread, inflation, sidewalls, and both duals."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A; A44, 70; 49 CFR 392.7 adds wheels and rims"
+
+[[section.item]]
+id = "side-sign"
+title = "Side destination sign"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A36, 21"
+
+[[section.item]]
+id = "panels-curb"
+title = "Curb-side access panels and lights"
+check = "Panels are closed and secure, and marker lights work."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A46, Winter 5"
+
+[[section.item]]
+id = "articulation-joint"
+title = "Articulation joint"
+check = "The bellows are untorn.  Articulated buses only."
+required = true
+on_defect = "repair"
+item_confidence = "assumed"
+source = "cdl"
+cite = "11; the item is adapted from the coupling checks"
+
+[[section]]
+id = "rear"
+title = "Rear"
+
+[[section.item]]
+id = "rear-lights"
+title = "Tail, brake, turn, and reverse lights"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "yield-sign"
+title = "Yield to bus sign"
+check = "Lights with the left signal after a door opens and closes."
+required = false
+on_defect = "report"
+item_confidence = "inferred"
+source = "trailblazer"
+cite = "A45, 79"
+
+[[section.item]]
+id = "rear-sign"
+title = "Rear route sign"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A36, 21"
+
+[[section.item]]
+id = "engine-area"
+title = "Engine compartment, from outside"
+check = "Door closed, no leaks, and no hanging belts.  Do not open the compartment."
+required = true
+on_defect = "repair"
+item_confidence = "inferred"
+source = "trailblazer"
+cite = "A37, 30"
+
+[[section]]
+id = "street_side"
+title = "Street side, rear to front"
+
+[[section.item]]
+id = "tires-street"
+title = "Street-side tires, wheels, and lug nuts"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "panels-street"
+title = "Street-side access panels, fuel or charge door, and lights"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A46, Winter 5"
+
+[[section]]
+id = "interior"
+title = "Interior"
+
+[[section.item]]
+id = "doors"
+title = "Front and rear doors"
+check = "Open and close fully.  The rear door interlock holds the bus."
+required = true
+on_defect = "repair"
+item_confidence = "inferred"
+source = "cdl"
+cite = "4.4, 4.6"
+
+[[section.item]]
+id = "ramp-cycle"
+title = "Cycle the ramp or lift, and kneel the bus"
+required = true
+certify = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A; A14, Rule 15"
+
+[[section.item]]
+id = "securement"
+title = "Wheelchair securements"
+check = "All belts are present and undamaged in both positions."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "seats-handrails"
+title = "Seats, stanchions, handrails, and cleanliness"
+required = true
+on_defect = "report"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "stop-request"
+title = "Stop request signal"
+check = "Cords and buttons work, including those at the securement positions."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "emergency-exits"
+title = "Emergency windows and roof hatches"
+check = "Closed, with handles in place."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "cdl"
+cite = "4.1.3, 4.1.4"
+
+[[section.item]]
+id = "safety-equipment"
+title = "Reflective triangles and fire extinguisher"
+check = "Three triangles are present, and the extinguisher is charged."
+required = true
+on_defect = "supply"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "customer-forms"
+title = "Bus number slips and pass-up forms"
+required = true
+on_defect = "supply"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A28, 3; A30, 4B (12)"
+
+[[section.item]]
+id = "interior-lights"
+title = "Interior lights"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A38, 38"
+
+[[section]]
+id = "cab"
+title = "Operator's seat"
+
+[[section.item]]
+id = "seat-belt"
+title = "Seat, seat belt, and barrier"
+check = "The barrier door is closed and locked."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A10, 12; A34, 12"
+
+[[section.item]]
+id = "mirrors-adjust"
+title = "Adjust all mirrors"
+check = "Side, spot, exit door, and interior mirrors."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A39, 44"
+
+[[section.item]]
+id = "gauges"
+title = "Warning lights and gauges"
+required = true
+on_defect = "repair"
+item_confidence = "inferred"
+source = "cdl"
+cite = "2, Step 3"
+
+[[section.item]]
+id = "steering-horn"
+title = "Steering and horn"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "climate"
+title = "Heater, defroster, and step well heater"
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A47, Winter 15"
+
+[[section.item]]
+id = "pa-system"
+title = "PA system"
+required = true
+certify = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+[[section.item]]
+id = "log-on"
+title = "Log on to the operator terminal and farebox"
+check = "Route, block, run, and employee number are correct, and the status check shows no errors."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer_full"
+cite = "A65-A66, A76"
+
+[[section.item]]
+id = "test-ticket"
+title = "Print a test ticket"
+check = "After the inspection, and before leaving the lift cycling area."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A"
+
+# RTD requires working service and parking brakes, but publishes no test.  The
+# steps and limits are from the CDL manual, for a single vehicle.
+[[section]]
+id = "air_brakes"
+title = "Air brake test"
+
+[[section.item]]
+id = "governor-cut-out"
+title = "Air compressor cut-out and cut-in"
+required = true
+on_defect = "repair"
+limits = { cut_in_psi = 100, cut_out_psi_min = 120, cut_out_psi_max = 140 }
+item_confidence = "inferred"
+source = "cdl"
+cite = "5.3.3, Step 7"
+
+[[section.item]]
+id = "static-leak"
+title = "Leak test, brakes released"
+check = "Engine off, parking brake released, wheels chocked."
+required = true
+on_defect = "repair"
+limits = { max_drop_psi = 2, duration_s = 60 }
+item_confidence = "inferred"
+source = "cdl"
+cite = "5.3.3, Step 7"
+
+[[section.item]]
+id = "applied-leak"
+title = "Leak test, brakes applied"
+check = "Hold full pedal pressure after the first drop."
+required = true
+on_defect = "repair"
+limits = { max_drop_psi = 3, duration_s = 60 }
+item_confidence = "inferred"
+source = "cdl"
+cite = "5.3.3, Step 7"
+
+[[section.item]]
+id = "low-air-warning"
+title = "Low air warning"
+check = "Pump the pedal with the ignition on."
+required = true
+on_defect = "repair"
+limits = { warning_on_by_psi = 60 }
+item_confidence = "inferred"
+source = "cdl"
+cite = "5.3.3, Step 7"
+
+[[section.item]]
+id = "spring-brake"
+title = "Spring brakes set"
+check = "Keep pumping until the parking brake knob pops out."
+required = true
+on_defect = "repair"
+limits = { pop_out_psi_min = 20, pop_out_psi_max = 45 }
+item_confidence = "inferred"
+source = "cdl"
+cite = "5.3.3, Step 7"
+
+[[section.item]]
+id = "pressure-build"
+title = "Air pressure build-up"
+required = true
+on_defect = "repair"
+limits = { from_psi = 85, to_psi = 100, max_time_s = 45 }
+item_confidence = "inferred"
+source = "cdl"
+cite = "5.3.3, Step 7"
+
+[[section.item]]
+id = "parking-brake"
+title = "Parking brake holds"
+check = "Pull gently against the brake in a low gear."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A; the test is from the CDL manual"
+
+[[section.item]]
+id = "service-brake"
+title = "Service brakes stop the bus"
+check = "Roll at about 5 mph, and brake firmly.  The bus stops straight."
+required = true
+on_defect = "repair"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53A; the test is from the CDL manual"
+
+[[section]]
+id = "winter"
+title = "Winter additions"
+
+[[section.item]]
+id = "chains"
+title = "Strap chains, cable chains, and shovel"
+check = "Regional coaches carry a full cable set.  Inspect the chains when the seal is broken."
+required = true
+on_defect = "supply"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A46, Winter 5-6"
+
+[[section.item]]
+id = "washer-fluid"
+title = "Washer fluid, defogger, and paper towels"
+required = true
+on_defect = "supply"
+item_confidence = "confirmed"
+source = "trailblazer"
+cite = "A46, Winter 5; A47, Winter 16"

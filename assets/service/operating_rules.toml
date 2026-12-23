@@ -1,0 +1,1315 @@
+# Bus operating rules.  docs/research/bus-operations.md gives the procedures.
+#
+# A rule applies when `trigger` occurs.  The operator complies when every entry
+# in `require` holds.  Skip an entry unless all of its `when` tags are true.
+#
+#   op          "<=", ">=", "<", ">", "==", or "between" (inclusive [low, high])
+#   unit        s, min, h, ft, in, mph, m/s2, m/s3, ratio, count, or bool
+#   basis       rtd: RTD publishes the rule.  law: Colorado or federal law.
+#               practice: other agencies or studies.  game: a design choice.
+#   confidence  of the measurable condition: confirmed, inferred, or assumed
+#   severity    a key of [severity]
+#   severity_stated
+#               true when RTD's performance code gives the class as an example
+#   source      a key of [sources]; `cite` locates the passage
+#
+# Schedule deviation is actual minus scheduled time: negative is early.
+
+[sources]
+trailblazer = { title = "RTD Trailblazer, Section A (August 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1755792005/_Trailblazer_Aug25_SectionA_SectionA_part_1_nrdnrj.pdf" }
+trailblazer_full = { title = "RTD Trailblazer Operators Guide (April 2025)", url = "https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf" }
+cba = { title = "RTD and ATU Local 1001 agreement, 2025-2027", url = "https://cdn.rtd-denver.com/image/upload/v1769634316/ATU_CBA_vastjt.pdf" }
+bulletin_2632 = { title = "RTD Transportation Bulletin TR-26-32 (June 17, 2026)", url = "https://cdn.rtd-denver.com/image/upload/v1782330617/Transportation_Bulletins_BUS_TR-26-32_t7eeul.pdf" }
+standards = { title = "RTD Service Development Policies and Standards (July 2016)", url = "https://cdn.rtd-denver.com/image/upload/v1707247621/service-standards-7-2016_rg0fun.pdf" }
+otp_dashboard = { title = "RTD on-time performance dashboard", url = "https://www.rtd-denver.com/public-information-dashboards/on-time-performance" }
+ops_report = { title = "RTD Bus Operations report, September 2026", url = "https://cdn.rtd-denver.com/image/upload/v1795043358/Bus_Operations_September_2026_k0kflr.pdf" }
+gtfs = { title = "RTD GTFS, version Sep26-37508-26-27-20261222-123606", url = "https://www.rtd-denver.com/files/gtfs/google_transit.zip" }
+crs_106 = { title = "C.R.S. 42-4-106", url = "https://colorado.public.law/statutes/crs_42-4-106" }
+crs_705 = { title = "C.R.S. 42-4-705", url = "https://colorado.public.law/statutes/crs_42-4-705" }
+crs_707 = { title = "C.R.S. 42-4-707", url = "https://colorado.public.law/statutes/crs_42-4-707" }
+crs_903 = { title = "C.R.S. 42-4-903", url = "https://colorado.public.law/statutes/crs_42-4-903" }
+crs_1003 = { title = "C.R.S. 42-4-1003", url = "https://colorado.public.law/statutes/crs_42-4-1003" }
+crs_1101 = { title = "C.R.S. 42-4-1101", url = "https://colorado.public.law/statutes/crs_42-4-1101" }
+cfr_37 = { title = "49 CFR part 37", url = "https://www.ecfr.gov/current/title-49/part-37" }
+cfr_395 = { title = "49 CFR part 395", url = "https://www.ecfr.gov/current/title-49/part-395" }
+cdot_express = { title = "CDOT Express Lanes enforcement", url = "https://www.codot.gov/programs/expresslanes/enforcementprogram" }
+krasna = { title = "Krasna et al. 2021, standing passengers' response to perturbations", url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC8343014" }
+karekla = { title = "Karekla and Fang 2021, bus acceleration limits", url = "https://discovery.ucl.ac.uk/10120841/1/Karekla_OperationalBusCharacteristics_Accepted.pdf" }
+game = { title = "Game design choice", url = "" }
+
+# RTD totals minus points over a rolling 12 months: 10 puts the job in jeopardy,
+# and 11 may end employment.  `unsafe_points` replaces `points` for rules in the
+# "driving" category.  Source: trailblazer A11, A15-A16.
+[severity]
+advice = { points = 0, unsafe_points = 0, rtd_term = "none" }
+counseling = { points = 0, unsafe_points = 0, rtd_term = "Counseling memo" }
+class_c = { points = 2, unsafe_points = 2, rtd_term = "Class C infraction" }
+class_b = { points = 4, unsafe_points = 5, rtd_term = "Class B infraction" }
+class_a = { points = 6, unsafe_points = 8, rtd_term = "Class A infraction" }
+
+[discipline]
+window_months = 12
+jeopardy_points = 10
+termination_points = 11
+# A second violation of the same rule within the window moves up one class.
+repeat_escalates = true
+source = "trailblazer"
+cite = "A11, A16"
+confidence = "confirmed"
+
+# How RTD scores service, as opposed to how RTD judges an operator.  See the
+# rule "timepoint-early" for the operator's obligation.
+[on_time]
+early_tolerance_s = 60
+late_tolerance_s = 300
+measured_at = "timepoints"
+source = "standards"
+cite = "2.5; the dashboard states the same range"
+confidence = "confirmed"
+
+[on_time.benchmark]
+period = "2026-09"
+local = 0.8211
+regional = 0.8378
+regional_brt = 0.8218
+all = 0.8215
+service_availability = 0.9965
+preventable_accidents_per_100k_mi = 1.46
+source = "ops_report"
+confidence = "confirmed"
+
+# Scheduled gap between consecutive trips of a block, Monday to Thursday.
+# Schedule in effect September 27, 2026.
+[observed_recovery]
+same_route_min = { p05 = 2.5, p10 = 4.0, p25 = 10.0, p50 = 15.0, p75 = 22.0, p90 = 31.0 }
+interline_min = { p05 = 1.0, p10 = 1.0, p25 = 3.0, p50 = 19.0, p75 = 31.0, p90 = 45.0 }
+source = "gtfs"
+confidence = "inferred"
+
+# ---------------------------------------------------------------- Duty ----
+
+[[rule]]
+id = "report-on-time"
+title = "Report on time"
+category = "duty"
+trigger = "sign_up"
+require = [{ metric = "time_before_pull_out", op = ">=", value = 15, unit = "min" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "cba"
+cite = "Art. III, Sec. 9, 1.1.1"
+explanation = "Report 15 minutes before pull-out: about 5 minutes for supplies and bulletins, and 10 for the pre-trip inspection."
+
+[[rule]]
+id = "pretrip-complete"
+title = "Complete the pre-trip inspection"
+category = "duty"
+trigger = "pull_out"
+require = [{ metric = "pretrip_required_items_checked", op = "==", value = 1.0, unit = "ratio" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53; Rule 13"
+explanation = "Check every required item before leaving the division.  Take defects to the back door mechanic."
+
+[[rule]]
+id = "ramp-cycled"
+title = "Cycle the ramp or lift"
+category = "duty"
+trigger = "pull_out"
+require = [{ metric = "ramp_cycled", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A14, Rule 15; A41, 53"
+explanation = "Cycle the ramp or lift before service, and certify the test on the inspection report."
+
+[[rule]]
+id = "log-on"
+title = "Log on to the radio and farebox"
+category = "duty"
+trigger = "vehicle_takeover"
+require = [
+    { metric = "radio_logged_on", op = "==", value = true, unit = "bool" },
+    { metric = "farebox_programmed", op = "==", value = true, unit = "bool" },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "A65, A76; Rule 13"
+explanation = "Log on after every pull-out, relief, or bus trade."
+
+[[rule]]
+id = "pull-out-on-time"
+title = "Pull out on time"
+category = "schedule"
+trigger = "pull_out"
+require = [{ metric = "schedule_deviation", op = "<=", value = 0, unit = "s" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A43, 62"
+explanation = "Pull out at the scheduled time, and call the dispatcher about any delay."
+
+[[rule]]
+id = "relief-on-time"
+title = "Be at the relief point on time"
+category = "duty"
+trigger = "relief_due"
+require = [{ metric = "arrival_deviation", op = "<=", value = 0, unit = "s" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A43, 67"
+explanation = "An operator who is not at the relief point at the appointed time is late.  RTD allows no courtesy wait."
+
+[[rule]]
+id = "relief-walkaround"
+title = "Walk around the bus at a relief"
+category = "duty"
+trigger = "vehicle_takeover"
+require = [{ metric = "walkaround_complete", op = "==", value = true, unit = "bool", when = ["relief"] }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "bulletin_2632"
+cite = "All Relief Situations"
+explanation = "Inspect the whole bus when operators change."
+
+[[rule]]
+id = "relief-briefing"
+title = "Brief the relief operator"
+category = "driving"
+trigger = "vehicle_handover"
+require = [{ metric = "known_conditions_unbriefed", op = "==", value = 0, unit = "count" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A15, Rule 16; A44, 67"
+explanation = "Pass on detours, defects, and stop requests."
+
+[[rule]]
+id = "no-relief-operator"
+title = "Continue when the relief operator is absent"
+category = "duty"
+trigger = "relief_operator_absent"
+require = [
+    { metric = "message_22_sent", op = "==", value = true, unit = "bool" },
+    { metric = "wait_time", op = "between", value = [180, 240], unit = "s" },
+]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer"
+cite = "A43, 67; the upper bound is a game tolerance"
+explanation = "Send message 22, wait three minutes, and then continue the route."
+
+[[rule]]
+id = "hours-of-service"
+title = "Stay within hours of service"
+category = "duty"
+trigger = "continuous"
+require = [
+    { metric = "driving_time_since_rest", op = "<=", value = 10, unit = "h" },
+    { metric = "on_duty_time_since_rest", op = "<=", value = 15, unit = "h" },
+    { metric = "spread_time", op = "<=", value = 13, unit = "h", when = ["regular_run"] },
+    { metric = "off_duty_before_report", op = ">=", value = 9, unit = "h" },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "cba"
+cite = "Art. III, Sec. 1 (6-7), Sec. 8; 49 CFR 395.5"
+explanation = "Drive at most 10 hours after a rest.  Tell the dispatcher when the limit is near."
+
+[[rule]]
+id = "phone-stowed"
+title = "Keep phones off and stowed"
+category = "driving"
+trigger = "continuous"
+require = [{ metric = "phone_in_use", op = "==", value = false, unit = "bool", when = ["in_driver_seat"] }]
+severity = "class_a"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A16, Rule 18; A34-A35, 14"
+explanation = "Any personal device at the wheel, even with the bus stopped, costs 8 points and a suspension of at least 20 days."
+
+[[rule]]
+id = "seat-belt"
+title = "Wear the seat belt"
+category = "driving"
+trigger = "vehicle_moving"
+require = [{ metric = "seat_belt_fastened", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A10, 12"
+explanation = "Wear the seat belt whenever the bus moves."
+
+[[rule]]
+id = "lost-and-found-sweep"
+title = "Walk through the bus at the last terminal"
+category = "duty"
+trigger = "last_terminal"
+require = [{ metric = "interior_sweep_complete", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 53B; A39, 42"
+explanation = "Look for lost articles, damage, graffiti, and sleeping customers."
+
+[[rule]]
+id = "defects-reported"
+title = "Write up every defect"
+category = "duty"
+trigger = "pull_in"
+require = [
+    { metric = "inspection_report_submitted", op = "==", value = true, unit = "bool" },
+    { metric = "known_defects_unreported", op = "==", value = 0, unit = "count" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A37, 26; A41, 53B; Rule 13"
+explanation = "Record all mechanical defects on the inspection report."
+
+[[rule]]
+id = "yard-parking-gap"
+title = "Leave a gap when parking in the row"
+category = "duty"
+trigger = "yard_parked"
+require = [{ metric = "gap_to_coach_ahead", op = ">=", value = 1, unit = "ft" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A37, 26"
+explanation = "Leave at least one foot behind the next coach in the row."
+
+# ------------------------------------------------------------ Schedule ----
+
+[[rule]]
+id = "timepoint-early"
+title = "Never leave a timepoint early"
+category = "schedule"
+trigger = "timepoint_departure"
+require = [{ metric = "schedule_deviation", op = ">=", value = 0, unit = "s", when = ["not_free_running"] }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer"
+cite = "A13, Rule 12; A38, 34; \"Hot\" on A110 of the full guide"
+explanation = "Running hot leaves customers behind.  Hold at the timepoint until the scheduled time."
+
+[[rule]]
+id = "timepoint-late"
+title = "Stay on time"
+category = "schedule"
+trigger = "timepoint_departure"
+require = [{ metric = "schedule_deviation", op = "<=", value = 300, unit = "s" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "standards"
+cite = "2.5"
+explanation = "A bus more than five minutes late counts against on-time performance.  Never trade safety for the schedule."
+
+[[rule]]
+id = "report-late-15"
+title = "Report when 15 minutes late"
+category = "schedule"
+trigger = "running_late"
+# Applies when the next recovery cannot absorb the delay.  Weather delays and
+# system-wide events are exempt.
+threshold = { metric = "schedule_deviation", op = ">=", value = 15, unit = "min" }
+require = [{ metric = "message_18_sent", op = "==", value = true, unit = "bool", when = ["recovery_insufficient", "not_systemwide_delay"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A43, 62"
+explanation = "Send Late Over 15 Min when the next recovery will not absorb the delay."
+
+[[rule]]
+id = "report-late-terminal-departure"
+title = "Report a late terminal departure"
+category = "schedule"
+trigger = "running_late"
+threshold = { metric = "predicted_terminal_departure_deviation", op = ">", value = 5, unit = "min" }
+require = [{ metric = "rtt_sent", op = "==", value = true, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "A66, 3 (4)"
+explanation = "Request to talk when the bus may leave the next terminal more than five minutes late."
+
+[[rule]]
+id = "drop-off-only-permission"
+title = "Ask before running drop-off only"
+category = "schedule"
+trigger = "drop_off_only_sign_set"
+require = [{ metric = "dispatcher_permission", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 49C"
+explanation = "Only a dispatcher or supervisor may allow drop-off only."
+
+[[rule]]
+id = "short-turn-permission"
+title = "Do not turn short without permission"
+category = "schedule"
+trigger = "short_turn"
+require = [{ metric = "dispatcher_permission", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "A112, Turn Short"
+explanation = "Run to the end of the line unless the dispatcher shortens the trip."
+
+[[rule]]
+id = "connection-in-sight"
+title = "Wait for connecting buses in sight"
+category = "schedule"
+trigger = "transfer_point_departure"
+require = [{ metric = "connecting_vehicle_in_sight_unserved", op = "==", value = false, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A44, 73"
+explanation = "Wait for transferring customers when a connecting bus is in sight, even when running late."
+
+[[rule]]
+id = "connection-hold"
+title = "Honor a requested hold"
+category = "schedule"
+trigger = "hold_requested"
+require = [{ metric = "hold_time", op = ">=", value = 180, unit = "s", when = ["connection_not_made"] }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A44, 73"
+explanation = "Hold up to three minutes on request."
+
+[[rule]]
+id = "night-meet"
+title = "Make the downtown night meet"
+category = "schedule"
+trigger = "timepoint_departure"
+# Night meets fall at :15 and :45 after 7:00 PM.
+require = [{ metric = "wait_past_schedule", op = ">=", value = 180, unit = "s", when = ["night_meet", "connection_not_made"] }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A44, 73"
+explanation = "Downtown after 7 PM, wait up to three minutes for late buses at the :15 and :45 meets."
+
+[[rule]]
+id = "recovery-minimum"
+title = "Scheduled recovery"
+category = "schedule"
+trigger = "layover_scheduled"
+# The agreement binds the scheduler, not the operator.  The other permitted
+# form is the time for required duties, plus a 5-minute respite and the walk to
+# a restroom at each end, or 10 minutes at one end.
+require = [{ metric = "recovery_over_round_trip_time", op = ">=", value = 0.10, unit = "ratio", when = ["regular_run", "multiple_round_trips"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "cba"
+cite = "Art. III, Sec. 16"
+explanation = "Schedules give at least 10 percent of the round trip as recovery.  Late buses use up the break first."
+
+[[rule]]
+id = "idle-shutdown"
+title = "Shut the engine down at layovers"
+category = "duty"
+trigger = "layover_arrival"
+# Does not apply below 10 F, or after 24 hours below 20 F.
+require = [
+    { metric = "time_to_engine_off", op = "<=", value = 30, unit = "s", when = ["idling_restricted"] },
+    { metric = "continuous_idle_time", op = "<=", value = 3, unit = "min", when = ["idling_restricted"] },
+]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A37, 29; Rule 14"
+explanation = "Shut down within 30 seconds of arrival, and never idle more than three minutes."
+
+# ------------------------------------------------------------ Stopping ----
+
+[[rule]]
+id = "stop-signal-approach"
+title = "Signal the approach to a stop"
+category = "stop"
+trigger = "stop_approach"
+require = [{ metric = "right_signal_distance", op = "between", value = [80, 150], unit = "ft", when = ["near_side_stop"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer"
+cite = "A44, 76 says about 100 feet; the range is a game tolerance"
+explanation = "Signal right about 100 feet before a near-side stop, or just after the intersection for a far-side stop."
+
+[[rule]]
+id = "stop-curb-distance"
+title = "Stop close to the curb"
+category = "stop"
+trigger = "doors_open_at_stop"
+require = [{ metric = "curb_gap", op = "<=", value = 6, unit = "in", when = ["stop_unobstructed"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A35, 16"
+explanation = "Stop within 6 inches of the curb, without touching the curb."
+
+[[rule]]
+id = "stop-curb-obstructed"
+title = "Stop clear of the curb when blocked"
+category = "stop"
+trigger = "doors_open_at_stop"
+require = [{ metric = "curb_gap", op = ">=", value = 4, unit = "ft", when = ["stop_obstructed"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A35, 16"
+explanation = "When the bus cannot reach the curb, stop at least 4 feet away so customers step down instead of leaping."
+
+[[rule]]
+id = "stop-position"
+title = "Stop short of the sign"
+category = "stop"
+trigger = "doors_open_at_stop"
+# Distance from the front of the bus to the sign, positive when short.
+require = [{ metric = "distance_short_of_sign", op = "between", value = [1, 6], unit = "ft", when = ["stop_unobstructed"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer"
+cite = "A35, 16 says 3 feet; the range is a game tolerance"
+explanation = "Stop 3 feet short of the sign, so the ramp clears.  Stop 3 feet past when something blocks the normal spot."
+
+[[rule]]
+id = "curb-strike"
+title = "Do not hit the curb"
+category = "stop"
+trigger = "tire_curb_contact"
+require = [{ metric = "curb_contact", op = "==", value = false, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A35, 16; A44, 70"
+explanation = "Curb contact damages tire sidewalls."
+
+[[rule]]
+id = "gate-position"
+title = "Spot the bus at a station gate"
+category = "stop"
+trigger = "doors_open_at_gate"
+require = [
+    { metric = "front_door_curb_gap", op = "<=", value = 6, unit = "in" },
+    { metric = "rear_wheel_curb_gap", op = "between", value = [12, 24], unit = "in", when = ["articulated_or_regional"] },
+    { metric = "rear_wheel_curb_gap", op = "<=", value = 6, unit = "in", when = ["not_articulated_or_regional"] },
+]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer_full"
+cite = "A60, 2A; A63, 4B; RTD gives 18 inches for the rear wheels, and the range is a game tolerance"
+explanation = "Articulated and regional coaches keep the rear wheels 18 inches out, for tail swing."
+
+[[rule]]
+id = "doors-stopped"
+title = "Open doors only when stopped"
+category = "driving"
+trigger = "continuous"
+require = [{ metric = "speed_with_door_open", op = "==", value = 0, unit = "mph" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A15, Rule 16; A36, 25"
+explanation = "Stop completely before opening a door, and close both doors before moving."
+
+[[rule]]
+id = "customers-seated"
+title = "Wait for customers who need care"
+category = "stop"
+trigger = "stop_departure"
+require = [{ metric = "vulnerable_customers_unseated", op = "==", value = 0, unit = "count" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A35, 16"
+explanation = "Wait until customers with disabilities, pregnant customers, and anyone carrying babies or packages are seated."
+
+[[rule]]
+id = "running-customer"
+title = "Board late-arriving customers"
+category = "stop"
+trigger = "customer_running_for_bus"
+require = [{ metric = "customer_boarded_or_unsafe", op = "==", value = true, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A35, 16"
+explanation = "Stop for a running customer.  When stopping is unsafe, wait at the nearest safe place."
+
+[[rule]]
+id = "departure-checks"
+title = "Check mirrors before pulling out"
+category = "stop"
+trigger = "stop_departure"
+require = [
+    { metric = "left_signal_on", op = "==", value = true, unit = "bool" },
+    { metric = "right_mirror_checks", op = ">=", value = 2, unit = "count" },
+    { metric = "left_mirror_checks", op = ">=", value = 1, unit = "count" },
+]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A44, 76"
+explanation = "Signal left, check the right mirror, check traffic on the left, and check the right mirror again."
+
+[[rule]]
+id = "four-way-at-stops"
+title = "Keep four-way flashers off at normal stops"
+category = "stop"
+trigger = "doors_open_at_stop"
+require = [
+    { metric = "hazards_on", op = "==", value = false, unit = "bool", when = ["routine_stop"] },
+    { metric = "hazards_on", op = "==", value = true, unit = "bool", when = ["ramp_or_lift_in_use", "not_16th_street"] },
+]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A38, 36; A44, 76"
+explanation = "Use turn signals at stops.  Save the four-ways for lift use, railroad crossings, backing, reliefs in traffic, and breakdowns."
+
+[[rule]]
+id = "pass-up"
+title = "Do not pass up customers"
+category = "stop"
+trigger = "stop_passed_with_customers_waiting"
+require = [{ metric = "pass_up_authorized", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A13, Rule 9; A40-A41, 49"
+explanation = "Pass a stop only when the bus is full, or when leapfrogging with a follower in sight and dispatch has agreed."
+
+[[rule]]
+id = "pass-up-full-report"
+title = "Report full-bus pass-ups"
+category = "stop"
+trigger = "full_bus_pass_up"
+require = [{ metric = "message_10_sent", op = "==", value = true, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 49C"
+explanation = "Send Full Bus (Pax Passed), and then report how many customers were passed and where."
+
+[[rule]]
+id = "missed-stop"
+title = "Let a missed customer off at the next safe place"
+category = "stop"
+trigger = "requested_stop_missed"
+require = [{ metric = "customer_released_at_next_safe_location", op = "==", value = true, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A40, 45"
+explanation = "Apologize, and let the customer off at the next safe place, whether or not the place is a stop."
+
+[[rule]]
+id = "night-stop"
+title = "Honor night stops"
+category = "stop"
+trigger = "night_stop_requested"
+# 7:00 PM to 5:00 AM, local routes outside downtown, never on a freeway.
+require = [{ metric = "night_stop_honored", op = "==", value = true, unit = "bool", when = ["night_stop_hours", "outside_downtown_core", "customer_alone"] }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A40, 47"
+explanation = "After 7 PM, a customer riding alone may get off at any safe place, by the front door."
+
+# ------------------------------------------------------- Accessibility ----
+
+[[rule]]
+id = "mobility-aid-first"
+title = "Board mobility aids first"
+category = "accessibility"
+trigger = "mobility_aid_waiting"
+require = [
+    { metric = "securement_area_cleared", op = "==", value = true, unit = "bool" },
+    { metric = "mobility_aid_boarded_first", op = "==", value = true, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A27, 2E; A13, Rule 9"
+explanation = "Clear the securement area, and board customers using mobility aids before others."
+
+[[rule]]
+id = "mobility-aid-pass-up"
+title = "Never leave a mobility aid user without dispatch"
+category = "accessibility"
+trigger = "mobility_aid_not_boarded"
+require = [
+    { metric = "message_12_sent", op = "==", value = true, unit = "bool" },
+    { metric = "dispatcher_cleared_departure", op = "==", value = true, unit = "bool" },
+    { metric = "pass_up_form_given", op = "==", value = true, unit = "bool" },
+]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A28, 2F-2H and 3"
+explanation = "Send ADA Pax Pass-Up, wait for instructions, and give the customer the form.  RTD arranges a ride when the next bus is 30 minutes or more away."
+
+[[rule]]
+id = "ramp-kneel"
+title = "Kneel the bus for the ramp"
+category = "accessibility"
+trigger = "ramp_deployed"
+require = [
+    { metric = "bus_kneeled", op = "==", value = true, unit = "bool", when = ["street_level_boarding"] },
+    { metric = "parking_brake_set", op = "==", value = true, unit = "bool" },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A29, 4A (3); A34, 11"
+explanation = "Always kneel when deploying the ramp at street level, to flatten the slope."
+
+[[rule]]
+id = "securement-offered"
+title = "Offer securement every time"
+category = "accessibility"
+trigger = "mobility_aid_boarded"
+require = [{ metric = "securement_offered", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A29, 4A (1)"
+explanation = "Ask each time.  The customer decides, and a refusal is never a reason to deny the ride."
+
+[[rule]]
+id = "stop-announcements"
+title = "Announce stops"
+category = "accessibility"
+trigger = "announcement_point"
+require = [{ metric = "stop_announced", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "cfr_37"
+cite = "37.167(b); trailblazer A32, 5"
+explanation = "Announce transfer points, major intersections, every downtown stop, and any stop a customer asks for.  Do so by voice when the automatic system fails."
+
+[[rule]]
+id = "identify-route"
+title = "Call the route for customers who cannot see the sign"
+category = "accessibility"
+trigger = "visually_impaired_customer_waiting"
+require = [{ metric = "route_and_destination_announced_outside", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A30, 4B; 49 CFR 37.167(c)"
+explanation = "Stop in front of the customer, and call the route and destination.  Stop a second time when another bus was in the way."
+
+# --------------------------------------------------------------- Fares ----
+
+[[rule]]
+id = "fare-ask-once"
+title = "State the fare once"
+category = "fare"
+trigger = "fare_unpaid"
+require = [
+    { metric = "fare_requests", op = "==", value = 1, unit = "count" },
+    { metric = "message_100_sent", op = "==", value = true, unit = "bool" },
+    { metric = "customer_detained", op = "==", value = false, unit = "bool" },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "A95"
+explanation = "Educate, ask once, record Fare Unpaid, and drive on.  Fare inspectors enforce."
+
+# ------------------------------------------------------------- Driving ----
+
+[[rule]]
+id = "speed-limit"
+title = "Obey the speed limit"
+category = "driving"
+trigger = "continuous"
+require = [{ metric = "speed_over_limit", op = "<=", value = 0, unit = "mph" }]
+severity = "class_c"
+severity_stated = true
+basis = "law"
+confidence = "confirmed"
+source = "crs_1101"
+cite = "42-4-1101; trailblazer A15, Rule 16"
+explanation = "Posted limits apply in every lane, including bus and express lanes."
+
+[[rule]]
+id = "speed-weather"
+title = "Slow down for the road surface"
+category = "driving"
+trigger = "continuous"
+# Ratio of speed to the speed suited to a dry road.
+require = [
+    { metric = "speed_over_dry_speed", op = "<=", value = 0.75, unit = "ratio", when = ["road_wet"] },
+    { metric = "speed_over_dry_speed", op = "<=", value = 0.50, unit = "ratio", when = ["road_packed_snow"] },
+    { metric = "speed_over_dry_speed", op = "<=", value = 0.34, unit = "ratio", when = ["road_icy"] },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A45, Winter 1"
+explanation = "Cut speed by a quarter on wet roads, half on packed snow, and two thirds on ice."
+
+[[rule]]
+id = "speed-turn"
+title = "Turn slowly"
+category = "driving"
+trigger = "intersection_turn"
+require = [{ metric = "turn_speed", op = "<=", value = 5, unit = "mph" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A44, 75"
+explanation = "Take normal street corners at no more than 5 mph."
+
+[[rule]]
+id = "speed-station"
+title = "Crawl through stations"
+category = "driving"
+trigger = "in_station"
+# RTD states the limit for Civic Center, Downtown Boulder, and the 16th Street
+# loops, but gives no figure for the Union Station bus concourse.
+require = [{ metric = "speed", op = "<=", value = 5, unit = "mph" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "A59, 1C; A60, 2A; A63, 4A"
+explanation = "Keep to 5 mph inside bus stations, with the interior lights on."
+
+[[rule]]
+id = "speed-16th-street"
+title = "16th Street speed"
+category = "driving"
+trigger = "on_16th_street"
+# The April 2025 guide predates the rebuilt street, which reopened in October
+# 2025.  The slow order covers Glenarm to Welton on weekdays, 11:00-13:30 and
+# 15:30-18:30.
+require = [
+    { metric = "speed", op = "<=", value = 15, unit = "mph" },
+    { metric = "speed", op = "<=", value = 10, unit = "mph", when = ["glenarm_welton_slow_order"] },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer_full"
+cite = "A59, 1C"
+explanation = "Hold 15 mph on 16th Street, and yield to every pedestrian."
+
+[[rule]]
+id = "following-distance"
+title = "Keep a safe following distance"
+category = "driving"
+trigger = "following_vehicle"
+require = [
+    { metric = "headway", op = ">=", value = 4, unit = "s", when = ["not_articulated", "speed_40_or_less"] },
+    { metric = "headway", op = ">=", value = 5, unit = "s", when = ["not_articulated", "speed_over_40"] },
+    { metric = "headway", op = ">=", value = 6, unit = "s", when = ["articulated", "speed_40_or_less"] },
+    { metric = "headway", op = ">=", value = 7, unit = "s", when = ["articulated", "speed_over_40"] },
+]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A38, 33; A15, Rule 16"
+explanation = "Four seconds for a standard bus and six for an articulated bus, plus one second above 40 mph, and more in bad weather."
+
+[[rule]]
+id = "stopped-gap"
+title = "Leave room behind a stopped vehicle"
+category = "driving"
+trigger = "stopped_behind_vehicle"
+require = [
+    { metric = "gap_when_stopped", op = ">=", value = 10, unit = "ft" },
+    { metric = "gap_growth_before_moving", op = ">=", value = 5, unit = "ft" },
+]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A38, 33"
+explanation = "Stop 10 feet back, and let the vehicle ahead move 5 feet before starting."
+
+[[rule]]
+id = "red-light"
+title = "Stop for red and steady yellow lights"
+category = "driving"
+trigger = "signal_entry"
+require = [
+    { metric = "entered_on_red", op = "==", value = false, unit = "bool" },
+    { metric = "entered_on_yellow_when_able_to_stop", op = "==", value = false, unit = "bool" },
+]
+severity = "class_b"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A15, Rule 16; A43, 61; A44, 72"
+explanation = "Running a red light is a severe Class B or Class A infraction, even without a crash."
+
+[[rule]]
+id = "block-intersection"
+title = "Do not block an intersection"
+category = "driving"
+trigger = "signal_change"
+require = [{ metric = "stopped_in_intersection", op = "==", value = false, unit = "bool" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A15, Rule 16; A44, 72"
+explanation = "Enter only with room to clear the far side."
+
+[[rule]]
+id = "turn-signal-distance"
+title = "Signal before turning"
+category = "driving"
+trigger = "intersection_turn"
+require = [
+    { metric = "signal_distance", op = ">=", value = 100, unit = "ft" },
+    { metric = "signal_distance", op = ">=", value = 200, unit = "ft", when = ["speed_limit_over_40_or_four_lane_highway"] },
+]
+severity = "advice"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "crs_903"
+cite = "42-4-903(2)"
+explanation = "Signal for at least 100 feet in town, and 200 feet on faster roads."
+
+[[rule]]
+id = "pass-bicyclist"
+title = "Give bicyclists three feet"
+category = "driving"
+trigger = "passing_bicyclist"
+require = [{ metric = "lateral_clearance", op = ">=", value = 3, unit = "ft" }]
+severity = "class_b"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "crs_1003"
+cite = "42-4-1003(1)(b)"
+explanation = "Leave at least three feet, measured from the mirror."
+
+[[rule]]
+id = "yield-pedestrian"
+title = "Yield to pedestrians"
+category = "driving"
+trigger = "pedestrian_crossing"
+require = [{ metric = "yielded", op = "==", value = true, unit = "bool" }]
+severity = "class_b"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A41, 51"
+explanation = "Yield to anyone crossing, in a marked crosswalk or not."
+
+[[rule]]
+id = "emergency-vehicle"
+title = "Stop for emergency vehicles"
+category = "driving"
+trigger = "emergency_vehicle_approaching"
+require = [{ metric = "pulled_right_and_stopped", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "crs_705"
+cite = "42-4-705(1); trailblazer A37, 28"
+explanation = "Pull right, clear of any intersection, and stop until every emergency vehicle has passed."
+
+[[rule]]
+id = "move-over"
+title = "Move over for stopped vehicles with flashing lights"
+category = "driving"
+trigger = "passing_stationary_flashing_vehicle"
+require = [
+    { metric = "lanes_between", op = ">=", value = 1, unit = "count", when = ["lane_change_possible"] },
+    { metric = "speed", op = "<=", value = 25, unit = "mph", when = ["lane_change_impossible", "speed_limit_under_45"] },
+    { metric = "speed_under_limit", op = ">=", value = 20, unit = "mph", when = ["lane_change_impossible", "speed_limit_45_or_more"] },
+]
+severity = "class_c"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "crs_705"
+cite = "42-4-705(2)"
+explanation = "Leave an empty lane, or slow down when no lane is free."
+
+[[rule]]
+id = "railroad-stop"
+title = "Stop at railroad crossings"
+category = "driving"
+trigger = "railroad_crossing"
+# Not required at a crossing controlled by a traffic signal, marked exempt, or
+# directed by police or railroad staff, or at a street railway crossing in a
+# business district.
+require = [
+    { metric = "hazards_on_distance", op = ">=", value = 200, unit = "ft", when = ["railroad_stop_required"] },
+    { metric = "approach_speed", op = "<=", value = 25, unit = "mph", when = ["railroad_stop_required"] },
+    { metric = "stop_distance_to_nearest_rail", op = "between", value = [15, 50], unit = "ft", when = ["railroad_stop_required"] },
+    { metric = "looked_both_ways", op = "==", value = true, unit = "bool", when = ["railroad_stop_required"] },
+]
+severity = "class_c"
+severity_stated = true
+basis = "law"
+confidence = "confirmed"
+source = "crs_707"
+cite = "42-4-707; trailblazer A41-A42, 55, adds the flashers and the 25 mph limit"
+explanation = "Turn on the four-ways 200 feet out, stop 15 to 50 feet from the rail, look, listen, and then cross."
+
+[[rule]]
+id = "railroad-active"
+title = "Never cross against gates or signals"
+category = "driving"
+trigger = "railroad_crossing"
+require = [{ metric = "entered_while_warning_active", op = "==", value = false, unit = "bool" }]
+severity = "class_a"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A42, 55; A15, Rule 16 gives severe Class B or Class A"
+explanation = "Wait until the gates are up and the lights stop, unless a police officer or flagger directs the bus across."
+
+[[rule]]
+id = "bus-on-shoulder"
+title = "US 36 bus on shoulder"
+category = "driving"
+trigger = "on_us36_shoulder"
+require = [
+    { metric = "general_traffic_speed", op = "<=", value = 35, unit = "mph" },
+    { metric = "speed", op = "<=", value = 35, unit = "mph" },
+    { metric = "speed_over_general_traffic", op = "<=", value = 15, unit = "mph" },
+    { metric = "speed", op = "<", value = 15, unit = "mph", when = ["general_traffic_stopped"] },
+    { metric = "hazards_on", op = "==", value = true, unit = "bool" },
+    { metric = "shoulder_snow_or_ice", op = "==", value = false, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A40, 48"
+explanation = "Use the signed shoulder only when traffic runs at 35 mph or less, and stay within 15 mph of that traffic."
+
+[[rule]]
+id = "express-lane-speed"
+title = "Limit the speed difference in express lanes"
+category = "driving"
+trigger = "in_express_lane"
+require = [{ metric = "speed_over_adjacent_lane", op = "<=", value = 15, unit = "mph", when = ["not_barrier_separated"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A40, 48 (10-15 mph)"
+explanation = "Drive no more than 10 to 15 mph faster than the next lane, because cars dodge in."
+
+[[rule]]
+id = "express-lane-line"
+title = "Do not cross the double white line"
+category = "driving"
+trigger = "lane_change"
+require = [{ metric = "crossed_double_white", op = "==", value = false, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A40, 48; CDOT fines $75"
+explanation = "Enter and leave express lanes only at marked openings."
+
+[[rule]]
+id = "chains-speed"
+title = "Slow down with traction devices"
+category = "driving"
+trigger = "continuous"
+require = [
+    { metric = "speed", op = "<=", value = 25, unit = "mph", when = ["tire_chains_on"] },
+    { metric = "speed", op = "<=", value = 20, unit = "mph", when = ["autosock_on"] },
+    { metric = "speed", op = "<=", value = 5, unit = "mph", when = ["autosock_on", "road_dry"] },
+    { metric = "speed_when_switching", op = "<=", value = 10, unit = "mph", when = ["automatic_chains_switched"] },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A46-A47, Winter 6, 18-19"
+explanation = "25 mph with chains, and 20 mph with AutoSocks."
+
+[[rule]]
+id = "chain-law"
+title = "Obey the chain law"
+category = "driving"
+trigger = "chain_law_active"
+require = [{ metric = "drive_tires_chained", op = ">=", value = 2, unit = "count" }]
+severity = "class_b"
+severity_stated = false
+basis = "law"
+confidence = "confirmed"
+source = "crs_106"
+cite = "42-4-106(5)(a)(I)(E); trailblazer A46, Winter 5-6"
+explanation = "A bus chains at least two drive tires.  The operator pays the fine."
+
+[[rule]]
+id = "backing"
+title = "Back only when necessary"
+category = "driving"
+trigger = "reverse"
+require = [
+    { metric = "hazards_on", op = "==", value = true, unit = "bool" },
+    { metric = "horn_taps_before_moving", op = ">=", value = 2, unit = "count" },
+    { metric = "distance_since_walk_check", op = "<=", value = 1, unit = "count" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A33, 6; the last entry counts bus lengths"
+explanation = "Use the four-ways, tap the horn twice, and get out to check again after each bus length."
+
+[[rule]]
+id = "park-brake"
+title = "Set the parking brake before leaving the seat"
+category = "driving"
+trigger = "leave_driver_seat"
+require = [{ metric = "parking_brake_set", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A14, Rule 14; A34, 11"
+explanation = "The rear door interlock is not a parking brake."
+
+[[rule]]
+id = "preventable-collision"
+title = "Avoid preventable collisions"
+category = "driving"
+trigger = "collision"
+require = [{ metric = "preventable", op = "==", value = false, unit = "bool" }]
+severity = "class_c"
+severity_stated = true
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A15, Rule 16"
+explanation = "Class C for minor contact.  Hitting a person, a rear-end crash, or disobeying a signal can be Class A."
+
+[[rule]]
+id = "collision-response"
+title = "Stay, help, and call"
+category = "duty"
+trigger = "collision"
+require = [
+    { metric = "bus_secured_at_scene", op = "==", value = true, unit = "bool" },
+    { metric = "accident_message_sent", op = "==", value = true, unit = "bool" },
+    { metric = "departed_without_clearance", op = "==", value = false, unit = "bool" },
+    { metric = "report_filed_after_shift", op = "<=", value = 24, unit = "h" },
+]
+severity = "class_a"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A7-A8; A26-A27, 1"
+explanation = "Secure the bus, care for the injured, send message 4 or 5, collect witness names, and wait for clearance."
+
+[[rule]]
+id = "interior-lights"
+title = "Light the interior after dark"
+category = "duty"
+trigger = "continuous"
+require = [{ metric = "interior_lights_on", op = "==", value = true, unit = "bool", when = ["not_full_daylight", "not_regional_service", "not_freeway_deadhead"] }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A38, 38; Rule 15"
+explanation = "Keep the interior lights on whenever daylight is less than full."
+
+# ---------------------------------------------------------- Smoothness ----
+#
+# RTD asks for comfortable starts and stops without giving a figure, so the
+# limits come from research on standing passengers.  Measure at the center of
+# the passenger area, low-pass filtered at about 2 Hz.
+
+[[rule]]
+id = "smooth-acceleration"
+title = "Accelerate smoothly"
+category = "comfort"
+trigger = "continuous"
+require = [{ metric = "forward_acceleration", op = "<=", value = 1.5, unit = "m/s2" }]
+bands = { good = 1.0, fair = 1.5, harsh = 2.0 }
+severity = "advice"
+severity_stated = false
+basis = "practice"
+confidence = "inferred"
+source = "krasna"
+cite = "Peak below 1.5; Karekla and Fang recommend 1.0, and call more than 2.0 extremely dangerous"
+explanation = "Standing customers start to stumble above about 1.5 m/s2."
+
+[[rule]]
+id = "smooth-braking"
+title = "Brake smoothly"
+category = "comfort"
+trigger = "continuous"
+# In-service braking commonly runs 1.2 to 3.0, so `good` is a demanding target.
+require = [{ metric = "deceleration", op = "<=", value = 2.0, unit = "m/s2", when = ["not_emergency"] }]
+bands = { good = 1.0, fair = 1.5, harsh = 2.5 }
+severity = "advice"
+severity_stated = false
+basis = "practice"
+confidence = "assumed"
+source = "krasna"
+cite = "Suggests below 1.0; reports 1.2-3.0 in service.  The 2.0 limit is a game choice"
+explanation = "Brake early, and ease off as the bus stops."
+
+[[rule]]
+id = "smooth-jerk"
+title = "Avoid sudden changes"
+category = "comfort"
+trigger = "continuous"
+require = [{ metric = "longitudinal_jerk", op = "<=", value = 5.0, unit = "m/s3", when = ["not_emergency"] }]
+bands = { good = 1.5, fair = 3.0, harsh = 5.0 }
+severity = "advice"
+severity_stated = false
+basis = "practice"
+confidence = "assumed"
+source = "krasna"
+cite = "Calls jerk over 5 higher than recommended for comfort; the lower bands are game choices"
+explanation = "Squeeze the pedals.  Standing customers cannot brace for a sudden change."
+
+[[rule]]
+id = "smooth-cornering"
+title = "Corner gently"
+category = "comfort"
+trigger = "continuous"
+require = [{ metric = "lateral_acceleration", op = "<=", value = 1.5, unit = "m/s2" }]
+bands = { good = 1.0, fair = 1.5, harsh = 2.0 }
+severity = "advice"
+severity_stated = false
+basis = "game"
+confidence = "assumed"
+source = "game"
+cite = "Copies the longitudinal bands"
+explanation = "Slow down before the curve, not in the curve."
