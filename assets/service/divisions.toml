@@ -1,0 +1,247 @@
+# Garages which run RTD's fixed-route buses, and the shop which repairs them.
+#
+# `parking` is the center of the parked buses seen in the GTFS-realtime feed on
+# 2026-12-22.  `buses` counts come from the source's date, not from today.
+# `access` lists driveways which meet a public street; RTD publishes no pull-out
+# or pull-in path, so the bus use of each driveway is inferred or assumed.
+
+[sources]
+addresses = "https://cdn.rtd-denver.com/image/upload/v1767820185/_OperatorMiscFile_RTDRelatedInfo_Division_Address_List_gp4jia.pdf"
+blueprint = "https://cdn.rtd-denver.com/image/upload/v1734383632/FFTP-Facilities-Transition-Blueprint_2024-12-16_l5nnff.pdf (site plans; Tables 4, 11, 18, 33, and 38)"
+fftp = "https://cdn.rtd-denver.com/image/upload/v1734383703/FFTP-FTA-Transition-Plan_2024-12-16_hbflpy.pdf"
+board-3704 = "RTD board packet, meeting 3704, 2024-10-09: four private divisions operated by Transdev as of July 2023"
+board-3834 = "RTD board packet, meeting 3834, 2025-09-10: facility descriptions"
+board-3841 = "RTD board packet, meeting 3841, 2025-09-30: Longmont and Boulder service contract"
+board-3635 = "RTD board packet, meeting 3635, 2024-05-15: Group 33 contract"
+board-3592 = "RTD board packet, meeting 3592, 2024-01-17: Group 32 contract"
+board-3850 = "RTD board packet, meeting 3850, 2025-10-22: contract end dates"
+gtfs-rt = "https://www.rtd-denver.com/files/gtfs-rt/VehiclePosition.pb"
+osm = "https://www.openstreetmap.org"
+
+[[division]]
+id = "platte"
+name = "Platte Division"
+operator = "rtd"
+address = "3333 Ringsby Ct, Denver, CO 80216"
+lat = 39.770418
+lon = -104.982941
+parking = [39.7702, -104.9850]
+buses = { total = 270, forty_foot = 111, coach = 65, articulated = 58, mall = 36, as_of = "2024-08" }
+capacity = 252
+weekday_blocks = 151
+weekday_routes = 33
+layout = "Buses park inside a long hall and outdoors in two angled rows along the side away from Ringsby Ct.  Wash and fuel lanes stand between the parking hall and the maintenance bays, which are at the 31st St end.  Administration is at the opposite end.  Outdoor rows hold 60-foot buses, including the Free MetroRide."
+confidence = "confirmed"
+source = ["addresses", "blueprint", "board-3834"]
+
+[[division.access]]
+street = "31st Street"
+lat = 39.769268
+lon = -104.987153
+confidence = "assumed"
+source = "osm"
+
+[[division.access]]
+street = "Perkins Street"
+lat = 39.770161
+lon = -104.986549
+confidence = "assumed"
+source = "osm"
+
+[[division.access]]
+street = "Ringsby Court"
+lat = 39.770298
+lon = -104.982980
+confidence = "assumed"
+source = "osm"
+note = "Leads to the parking lot by Administration, so probably cars only."
+
+[[division]]
+id = "east-metro"
+name = "East Metro Division"
+operator = "rtd"
+address = "14100 E Colfax Ave, Aurora, CO 80011"
+lat = 39.740058
+lon = -104.824337
+parking = [39.7384, -104.8233]
+buses = { total = 206, forty_foot = 118, coach = 30, articulated = 58, as_of = "2024-08" }
+capacity = 250
+weekday_blocks = 145
+weekday_routes = 24
+layout = "One building between I-225 and the property line.  From the end away from Colfax: articulated lanes 26 to 40, coach lanes 23 to 25, 40-foot lanes 2 to 22, then two wash and fuel lanes, pits, and repair bays at the Colfax end.  Buses line up for pre-trip checks along the side opposite I-225."
+confidence = "confirmed"
+source = ["addresses", "blueprint", "board-3834"]
+
+[[division.access]]
+street = "East Colfax Avenue"
+lat = 39.740142
+lon = -104.822753
+confidence = "inferred"
+source = "osm"
+
+[[division.access]]
+street = "East Colfax Avenue"
+lat = 39.740131
+lon = -104.823642
+confidence = "assumed"
+source = "osm"
+
+[[division]]
+id = "boulder"
+name = "Boulder Division"
+operator = "rtd"
+address = "1707 Exposition Dr, Boulder, CO 80301"
+lat = 40.016179
+lon = -105.247120
+parking = [40.0168, -105.2492]
+buses = { total = 115, forty_foot = 42, coach = 73, as_of = "2024-08" }
+weekday_blocks = 74
+weekday_routes = 18
+layout = "One building between Fisher Dr and Arnold Dr.  Coaches use lanes 1 to 14 and 40-foot buses use lanes 15 to 22, nearest the administration building.  Wash, service, and inspection pits are toward 33rd St, past the parking lanes; running repair is at the 33rd St end."
+confidence = "confirmed"
+source = ["addresses", "blueprint"]
+
+[[division.access]]
+street = "Arnold Drive"
+lat = 40.016190
+lon = -105.249391
+confidence = "assumed"
+source = "osm"
+
+[[division.access]]
+street = "Fisher Drive"
+lat = 40.017261
+lon = -105.249674
+confidence = "assumed"
+source = "osm"
+
+[[division.access]]
+street = "33rd Street"
+lat = 40.016947
+lon = -105.250115
+confidence = "assumed"
+source = "osm"
+
+[[division]]
+id = "district-shops"
+name = "District Shops"
+operator = "rtd"
+address = "1900 31st St, Denver, CO 80216"
+lat = 39.767693
+lon = -104.985230
+layout = "Heavy repair, body, paint, unit rebuild, and fueling lanes.  Runs no scheduled service."
+confidence = "confirmed"
+source = ["addresses", "board-3834"]
+
+[[division]]
+id = "commerce-city"
+name = "Transdev Commerce City"
+operator = "transdev"
+address = "6345 N Colorado Blvd, Commerce City, CO 80022"
+lat = 39.812015
+lon = -104.940509
+parking = [39.8110, -104.9418]
+buses = { total = 92, forty_foot = 92, as_of = "2024-12" }
+weekday_blocks = 54
+weekday_routes = 17
+contract = "Group 32, effective 2024-08-25, for up to five years; 116 buses and 20 routes"
+layout = "Outdoor yard west of Colorado Blvd and south of E 64th Ave.  No site plan found."
+confidence = "confirmed"
+source = ["addresses", "blueprint", "board-3592", "board-3704"]
+
+[[division.access]]
+street = "Colorado Boulevard"
+lat = 39.811410
+lon = -104.940464
+confidence = "assumed"
+source = "osm"
+
+[[division.access]]
+street = "East 64th Avenue"
+lat = 39.812695
+lon = -104.942380
+confidence = "assumed"
+source = "osm"
+
+[[division]]
+id = "denver-north"
+name = "Transdev Denver North"
+operator = "transdev"
+address = "100 W 64th Ave, Denver, CO 80221"
+lat = 39.812685
+lon = -104.988249
+parking = [39.8118, -104.9898]
+buses = { total = 115, forty_foot = 115, as_of = "2024-12" }
+weekday_blocks = 62
+weekday_routes = 17
+contract = "Group 31, ends 2027-05-12; the replacement award is not in the sources read"
+layout = "Outdoor yard south of W 64th Ave and west of Broadway.  RTD documents also call the garage Denver, Metro, or Broadway.  No site plan found."
+confidence = "confirmed"
+source = ["addresses", "blueprint", "board-3704", "board-3850"]
+
+[[division.access]]
+street = "West 64th Avenue"
+lat = 39.812744
+lon = -104.989284
+confidence = "inferred"
+source = "osm"
+
+[[division.access]]
+street = "West 64th Avenue"
+lat = 39.812738
+lon = -104.990037
+confidence = "inferred"
+source = "osm"
+
+[[division]]
+id = "englewood"
+name = "Transdev Englewood"
+operator = "transdev"
+address = "2775 S Vallejo St, Englewood, CO 80110"
+lat = 39.666416
+lon = -105.013469
+parking = [39.6660, -105.0145]
+buses = { total = 107, as_of = "2024-12" }
+weekday_blocks = 59
+weekday_routes = 15
+contract = "Group 33, 2025-01-12 to 2028-01-11, plus two option years; 109 buses"
+layout = "Outdoor yard between S Zuni St and S Vallejo St.  About 22 of the buses were 30-foot in the December 2024 fleet chart.  No site plan found."
+confidence = "confirmed"
+source = ["addresses", "blueprint", "fftp", "board-3635", "board-3704"]
+
+[[division.access]]
+street = "South Vallejo Street"
+lat = 39.666217
+lon = -105.013405
+confidence = "inferred"
+source = "osm"
+
+[[division.access]]
+street = "South Zuni Street"
+lat = 39.666503
+lon = -105.015736
+confidence = "assumed"
+source = "osm"
+
+[[division]]
+id = "longmont"
+name = "Transdev Longmont"
+operator = "transdev"
+address = "811 S Sherman St, Unit C, Longmont, CO 80501"
+lat = 40.150122
+lon = -105.115627
+parking = [40.1489, -105.1174]
+buses = { total = 75, as_of = "2024-12" }
+weekday_blocks = 49
+weekday_routes = 18
+contract = "Longmont and Boulder service (formerly Group 34), 2026-01-10 to 2029-01-09, plus two option years; 61 buses"
+layout = "Outdoor yard west of S Sherman St.  RTD's older garage at 815 S Main St is closed.  No site plan found."
+confidence = "confirmed"
+source = ["addresses", "blueprint", "board-3834", "board-3841"]
+
+[[division.access]]
+street = "South Sherman Street"
+lat = 40.150763
+lon = -105.115547
+confidence = "assumed"
+source = "osm"

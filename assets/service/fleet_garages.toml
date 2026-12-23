@@ -250,6 +250,6 @@ source = "gtfs-rt"
 [[sighting]]
 garage = "longmont"
 date = "2026-12-22"
-numbers = ["3014", "3021", "6056", "6626", "6629"]
+numbers = ["3014", "3015", "3021", "6056", "6626", "6629"]
 confidence = "confirmed"
 source = "gtfs-rt"

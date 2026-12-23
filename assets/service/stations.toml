@@ -1,0 +1,1104 @@
+# Stations with numbered or lettered bus gates.
+#
+# `direction` is the turning direction of trips through the station: clockwise,
+# counterclockwise, through (no loop), one-way, or mixed.  For each gate,
+# `entry` and `exit` are the first named public streets before and after the
+# gate, and `layover_min` is the median weekday layover between trips which end
+# and start at the gate.  A gate with `scheduled = false` has no bus trip in the
+# feed, and may serve drop-offs or layovers.
+#
+# Gates, streets, directions, and layovers are derived from the feed's trips in
+# the September 2026 runboard (2026-09-27 to 2027-01-02) and OpenStreetMap road
+# names, so they are `inferred`.  Read gate-to-route assignments from the feed:
+# they change with every runboard.  `circulation_confidence` covers
+# `circulation`, `staging`, `max_speed_mph`, and `notes`.
+
+[sources]
+gtfs = "https://www.rtd-denver.com/files/gtfs/google_transit.zip (feed of 2026-12-22)"
+osm = "https://www.openstreetmap.org"
+trailblazer = "https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf (April 2025, pages A59 to A63)"
+directory = "https://cdn.rtd-denver.com/image/upload/v1705080759/Union_Station_Directory_l1pqpi.jpg"
+
+[[station]]
+id = "34129"
+name = "106th / Melody"
+lat = 39.888698
+lon = -104.995115
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "33423", scheduled = false, starts = "2027-01-03" },
+  { gate = "C", stop_id = "10028", entry = ["West 106th Avenue"], exit = ["West 106th Avenue"], layover_min = 42 },
+]
+
+[[station]]
+id = "33740"
+name = "40th / Airport - Gateway Park Station"
+lat = 39.76983
+lon = -104.785452
+direction = "counterclockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "25497", scheduled = false },
+  { gate = "B", stop_id = "26155", entry = ["North Salida Street"], exit = ["North Salida Street"], layover_min = 15 },
+  { gate = "C", stop_id = "26156", entry = ["North Salida Street"], exit = ["North Salida Street"] },
+  { gate = "D", stop_id = "26157", entry = ["North Salida Street"], exit = ["North Salida Street"], layover_min = 15 },
+  { gate = "E", stop_id = "26158", entry = ["North Salida Street"], exit = ["North Salida Street"] },
+  { gate = "F", stop_id = "26159", entry = ["North Salida Street"], exit = ["North Salida Street"] },
+  { gate = "G", stop_id = "26160", entry = ["North Salida Street"], exit = ["North Salida Street"], layover_min = 29 },
+  { gate = "H", stop_id = "26161", scheduled = false },
+  { gate = "J", stop_id = "26163", entry = ["North Salida Street"], exit = ["North Salida Street"], layover_min = 25 },
+  { gate = "K", stop_id = "26164", entry = ["North Salida Street"], exit = ["North Salida Street"] },
+]
+
+[[station]]
+id = "34500"
+name = "40th / Colorado Station"
+lat = 39.775841
+lon = -104.944754
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "34477", entry = ["North Jackson Street"], exit = ["East 42nd Avenue"], layover_min = 18 },
+  { gate = "B", stop_id = "34478", entry = ["North Jackson Street"], exit = ["East 42nd Avenue"], layover_min = 31 },
+  { gate = "C", stop_id = "34479", entry = ["North Jackson Street"], exit = ["East 42nd Avenue"], layover_min = 9 },
+  { gate = "D", stop_id = "34480", entry = ["North Jackson Street"], exit = ["East 42nd Avenue"], layover_min = 16 },
+  { gate = "E", stop_id = "34481", entry = ["North Jackson Street"], exit = ["East 42nd Avenue"], layover_min = 28 },
+]
+
+[[station]]
+id = "35362"
+name = "48th Ave/Brighton Blvd @ NatL Western Ctr"
+lat = 39.784667
+lon = -104.967472
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "25678", entry = ["North Brighton Boulevard"], exit = ["North Brighton Boulevard"] },
+  { gate = "B", stop_id = "25147", entry = ["North Brighton Boulevard"], exit = ["North Brighton Boulevard"] },
+]
+
+[[station]]
+id = "34506"
+name = "60th / Sheridan - Arvada Gold Strike Station"
+lat = 39.804374
+lon = -105.049081
+direction = "counterclockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "34527", entry = ["West 60th Avenue"], exit = ["West 60th Avenue"] },
+  { gate = "B", stop_id = "34528", entry = ["West 60th Avenue"], exit = ["West 60th Avenue"] },
+]
+
+[[station]]
+id = "33840"
+name = "8th / Coffman"
+lat = 40.17211
+lon = -105.104345
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "C", stop_id = "17798", entry = ["Coffman Street"], exit = ["Coffman Street"], layover_min = 2 },
+  { gate = "D", stop_id = "33676", scheduled = false },
+  { gate = "F", stop_id = "35567", entry = ["Coffman Street"], exit = ["Coffman Street"], layover_min = 1 },
+]
+
+[[station]]
+id = "33704"
+name = "Alameda Station"
+lat = 39.70892
+lon = -104.992883
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "26256", entry = ["South Cherokee Street"], exit = ["South Cherokee Street"], layover_min = 16 },
+  { gate = "C", stop_id = "26257", entry = ["South Cherokee Street"], exit = ["South Cherokee Street"], layover_min = 9 },
+  { gate = "D", stop_id = "26258", entry = ["South Cherokee Street"], exit = ["South Cherokee Street"] },
+  { gate = "E", stop_id = "35011", entry = ["South Cherokee Street"], exit = ["South Cherokee Street"], layover_min = 12 },
+  { gate = "F", stop_id = "35012", entry = ["South Cherokee Street"], exit = ["South Cherokee Street"], layover_min = 10 },
+]
+
+[[station]]
+id = "33705"
+name = "Arapahoe at Village Center Station"
+lat = 39.601315
+lon = -104.887494
+direction = "clockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "19074", entry = ["East Caley Avenue"], exit = ["East Caley Avenue"], layover_min = 9 },
+  { gate = "B", stop_id = "26292", entry = ["East Caley Avenue"], exit = ["East Caley Avenue"], layover_min = 14 },
+  { gate = "C", stop_id = "26187", entry = ["East Caley Avenue"], exit = ["East Caley Avenue"], layover_min = 17 },
+  { gate = "E", stop_id = "26189", entry = ["East Caley Avenue"], exit = ["East Caley Avenue"], layover_min = 30 },
+  { gate = "F", stop_id = "26190", scheduled = false },
+]
+
+[[station]]
+id = "34505"
+name = "Arvada Ridge Station"
+lat = 39.791993
+lon = -105.110976
+direction = "counterclockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "C", stop_id = "34523", entry = ["Kipling Court"], exit = ["West 53rd Avenue"] },
+  { gate = "D", stop_id = "34524", entry = ["Kipling Court"], exit = ["West 53rd Avenue"], layover_min = 20 },
+]
+
+[[station]]
+id = "34678"
+name = "Aurora Metro Center Station"
+lat = 39.709069
+lon = -104.818422
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "26330", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"] },
+  { gate = "B", stop_id = "26331", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"], layover_min = 33 },
+  { gate = "C", stop_id = "26332", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"], layover_min = 17 },
+  { gate = "D", stop_id = "26333", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"] },
+  { gate = "E", stop_id = "26334", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"], layover_min = 25 },
+  { gate = "F", stop_id = "26335", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"], layover_min = 19 },
+  { gate = "G", stop_id = "26336", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"] },
+  { gate = "H", stop_id = "26337", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"] },
+  { gate = "J", stop_id = "26338", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"], layover_min = 28 },
+  { gate = "K", stop_id = "26339", entry = ["East Centrepoint Drive"], exit = ["East Centrepoint Drive"], layover_min = 12 },
+]
+
+[[station]]
+id = "33706"
+name = "Belleview Station"
+lat = 39.627524
+lon = -104.904746
+direction = "unknown"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "26293", entry = ["South Quebec Street"], exit = ["Layton Avenue"], layover_min = 17 },
+]
+
+[[station]]
+id = "34454"
+name = "Boulder Junction at Depot Square Station"
+lat = 40.024131
+lon = -105.25162
+direction = "through"
+circulation = "Bus bays off Junction Pl, reached from Pearl St.  S gates are on 30th St and nearby streets."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B1", stop_id = "34447", scheduled = false },
+  { gate = "B3", stop_id = "34449", entry = ["Junction Place"], exit = ["Junction Place"], layover_min = 14 },
+  { gate = "B4", stop_id = "34450", scheduled = false },
+  { gate = "B5", stop_id = "34451", entry = ["Junction Place"], exit = ["Junction Place"] },
+  { gate = "B6", stop_id = "34452", scheduled = false },
+  { gate = "S1", stop_id = "33664", scheduled = false },
+  { gate = "S2", stop_id = "25116", entry = ["30th Street"], exit = ["30th Street"] },
+  { gate = "S3", stop_id = "23025", scheduled = false },
+  { gate = "S4", stop_id = "23022", scheduled = false },
+]
+
+[[station]]
+id = "33807"
+name = "C470 / University Blvd"
+lat = 39.561203
+lon = -104.96119
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "21326", entry = ["Burnley Court"], exit = ["Burnley Court"], layover_min = 21 },
+]
+
+[[station]]
+id = "34501"
+name = "Central Park Station"
+lat = 39.769723
+lon = -104.892912
+direction = "mixed"
+circulation = "Off-street loop on E 37th Pl, reached from N Ulster St or N Uinta St.  Bays are in four groups: A, B, C, and D."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A1", stop_id = "34482", scheduled = false },
+  { gate = "A2", stop_id = "34483", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 16 },
+  { gate = "A3", stop_id = "34484", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 10 },
+  { gate = "B1", stop_id = "34485", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 21 },
+  { gate = "B2", stop_id = "34486", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 8 },
+  { gate = "B3", stop_id = "34487", scheduled = false },
+  { gate = "C1", stop_id = "34488", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 10 },
+  { gate = "C2", stop_id = "34489", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 29 },
+  { gate = "C3", stop_id = "34490", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 18 },
+  { gate = "D1", stop_id = "34491", entry = ["East 37th Place"], exit = ["East 37th Place"], layover_min = 19 },
+  { gate = "D2", stop_id = "34492", entry = ["East 37th Place"], exit = ["East 37th Place"] },
+  { gate = "D3", stop_id = "34493", entry = ["East 37th Place"], exit = ["East 37th Place"] },
+]
+
+[[station]]
+id = "33701"
+name = "Civic Center Station"
+lat = 39.740986
+lon = -104.986849
+direction = "one-way"
+max_speed_mph = 5
+circulation = "Two separate roadways.  Gates 1 to 6: enter from E 16th Ave, at the last vehicle entrance on the left before Broadway; stop at the starter window; keep left until the gate; leave on green to Broadway or Cheyenne Pl after two horn taps.  Busway gates 7 to 9: enter from Broadway; stop fully before the sidewalk, tap the horn twice, and leave to Lincoln St.  To circle back to gates 1 to 6: left on Broadway, 14th Ave, Lincoln St, and 16th Ave.  To circle back to the busway: left on Lincoln St, 18th Ave, Broadway, and into the busway."
+staging = [
+  "Lincoln St northbound, nearside 16th Ave, left side: up to 7 minutes in peak hours",
+  "Broadway southbound, nearside 14th Ave, left side: more than 7 minutes",
+  "21st St between Curtis St and Champa St: routes using gates 8 and 9",
+]
+notes = [
+  "Gate 1 is tight: put both front and rear wheels six inches from the curb.",
+  "Gate 3: pull out until both headlights are left of the mark on the wall.",
+  "Never turn left on red when leaving gates 1 to 6.",
+]
+circulation_confidence = "confirmed"
+confidence = "inferred"
+source = ["trailblazer", "gtfs"]
+gates = [
+  { gate = "2", stop_id = "35032", exit = ["Cheyenne Place", "North Broadway"], layover_min = 11 },
+  { gate = "3", stop_id = "35033", entry = ["East 16th Avenue"], exit = ["Cheyenne Place"], layover_min = 27 },
+  { gate = "4", stop_id = "35034", entry = ["East 16th Avenue"], exit = ["Cheyenne Place", "North Broadway"], layover_min = 38 },
+  { gate = "5", stop_id = "35035", entry = ["East 16th Avenue"], exit = ["North Broadway"], layover_min = 42 },
+  { gate = "6", stop_id = "35036", entry = ["East 16th Avenue"], exit = ["North Broadway"], layover_min = 3 },
+  { gate = "7", stop_id = "35037", entry = ["North Broadway"], exit = ["North Lincoln Street"], layover_min = 19 },
+  { gate = "8", stop_id = "35038", entry = ["North Broadway"], exit = ["North Lincoln Street"], layover_min = 15 },
+  { gate = "9", stop_id = "35039", entry = ["North Broadway"], exit = ["North Lincoln Street"], layover_min = 3 },
+]
+
+[[station]]
+id = "34507"
+name = "Clear Creek / Federal Station"
+lat = 39.804819
+lon = -105.022624
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "34531", entry = ["Federal Boulevard"] },
+  { gate = "B", stop_id = "34532", entry = ["Federal Boulevard"] },
+]
+
+[[station]]
+id = "clear-creek-crossing"
+name = "Clear Creek Crossing Transfer Center"
+lat = 39.768298
+lon = -105.146695
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "35578", entry = ["Clear Creek Drive"], exit = ["Clear Creek Drive", "West 40th Avenue"], layover_min = 22 },
+  { gate = "B", stop_id = "35579", entry = ["West 40th Avenue", "Clear Creek Drive"], exit = ["West 40th Avenue"], layover_min = 12 },
+  { gate = "C", stop_id = "35580", entry = ["Clear Creek Drive"], exit = ["Clear Creek Drive"], layover_min = 19 },
+]
+
+[[station]]
+id = "34137"
+name = "Colfax / Federal"
+lat = 39.741316
+lon = -105.02405
+direction = "clockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "C", stop_id = "26044", entry = ["North Eliot Street"], exit = ["North Eliot Street"], layover_min = 12 },
+  { gate = "D", stop_id = "26045", scheduled = false },
+]
+
+[[station]]
+id = "33708"
+name = "Colorado Station"
+lat = 39.679398
+lon = -104.937673
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "26121", entry = ["East Colorado Center Drive"], exit = ["East Colorado Center Drive"] },
+  { gate = "B", stop_id = "26149", entry = ["East Colorado Center Drive"], exit = ["East Colorado Center Drive"] },
+  { gate = "C", stop_id = "26150", entry = ["East Colorado Center Drive"], exit = ["East Colorado Center Drive"] },
+  { gate = "D", stop_id = "26151", entry = ["East Colorado Center Drive"], exit = ["East Colorado Center Drive"] },
+  { gate = "E", stop_id = "26122", scheduled = false },
+  { gate = "F", stop_id = "26152", entry = ["East Colorado Center Drive"], exit = ["East Colorado Center Drive"] },
+]
+
+[[station]]
+id = "35363"
+name = "Commerce City / 72nd Ave Station"
+lat = 39.826497
+lon = -104.942292
+direction = "counterclockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "25145", entry = ["East 72nd Avenue"], exit = ["East 70th Avenue"], layover_min = 25 },
+  { gate = "B", stop_id = "25065", entry = ["East 72nd Avenue"], exit = ["East 70th Avenue"], layover_min = 33 },
+  { gate = "C", stop_id = "24788", entry = ["East 70th Avenue"], exit = ["East 72nd Avenue", "East 70th Avenue"], layover_min = 21 },
+  { gate = "D", stop_id = "24438", entry = ["East 70th Avenue"], exit = ["East 70th Avenue", "East 72nd Avenue"], layover_min = 13 },
+]
+
+[[station]]
+id = "33709"
+name = "County Line Station"
+lat = 39.561964
+lon = -104.870532
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "C", stop_id = "33373", entry = ["South Park Meadows Center Drive"], exit = ["South Park Meadows Center Drive"], layover_min = 20 },
+]
+
+[[station]]
+id = "34232"
+name = "Decatur-Federal Station"
+lat = 39.737418
+lon = -105.024806
+direction = "through"
+circulation = "Gates A to D are on W Howard Pl, traveled from Federal Blvd to Decatur St.  Gates E to H are street stops on Federal Blvd and Decatur St."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "33972", entry = ["West Howard Place"], exit = ["West Howard Place"] },
+  { gate = "B", stop_id = "33692", entry = ["West Howard Place"], exit = ["West Howard Place"] },
+  { gate = "C", stop_id = "33693", entry = ["West Howard Place"], exit = ["West Howard Place"], layover_min = 22 },
+  { gate = "D", stop_id = "33694", entry = ["West Howard Place"], exit = ["West Howard Place"], layover_min = 11 },
+  { gate = "E", stop_id = "13703", entry = ["North Federal Boulevard"], exit = ["North Federal Boulevard"] },
+  { gate = "F", stop_id = "13702", entry = ["North Federal Boulevard"], exit = ["North Federal Boulevard"] },
+]
+
+[[station]]
+id = "34503"
+name = "Denver Airport Station"
+lat = 39.847913
+lon = -104.673943
+direction = "clockwise"
+circulation = "Commercial-vehicle roadway: buses enter on the Terminal West side and leave on the Terminal East side to the airport exit or the shuttle bus exit."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "6", stop_id = "34650", entry = ["Terminal West (Commercial Vehicles)", "Terminal West Departures", "84th Avenue"], exit = ["Terminal East (Commercial Vehicles)", "Terminal East Departures"] },
+  { gate = "7", stop_id = "34651", entry = ["84th Avenue"] },
+  { gate = "8", stop_id = "34652", entry = ["Terminal West (Commercial Vehicles)"], exit = ["Terminal East (Commercial Vehicles)"], layover_min = 44 },
+  { gate = "9", stop_id = "34653", entry = ["84th Avenue", "Terminal West (Commercial Vehicles)"], exit = ["Terminal East (Commercial Vehicles)", "Terminal West (Commercial Vehicles)"], layover_min = 32 },
+  { gate = "10", stop_id = "34654", entry = ["Terminal West Departures", "84th Avenue"], exit = ["Terminal East Departures", "Terminal East (Commercial Vehicles)"], layover_min = 33 },
+]
+
+[[station]]
+id = "33700"
+name = "Downtown Boulder Station"
+lat = 40.016966
+lon = -105.27665
+direction = "clockwise"
+max_speed_mph = 5
+circulation = "Gates 1 to 4 are on the inside busway: enter from Walnut St and leave to Canyon Blvd, stopping for the sidewalk.  The lettered gates are on the streets around the block: 14th St, Walnut St, and Canyon Blvd.  Buses leaving a gate have the right of way.  To reach the busway again, circle the block."
+staging = [
+  "East wall of the inside busway.  Do not back up along the wall; circle until space opens.",
+]
+notes = [
+  "Regional buses drop off at gates 1 to 4 or, when those are full, at gate C on 14th St.",
+  "No passenger discharge along the east wall without permission from dispatch or a supervisor.",
+  "Regional buses: front door within 6 inches of the curb, rear wheels 18 inches out for tail swing.  Other buses: both within 6 inches.",
+  "Gate E: pull past the sign so that a follower fits and the alley stays clear.",
+  "Gate assignments change with the January 2027 runboard.",
+]
+circulation_confidence = "confirmed"
+confidence = "inferred"
+source = ["trailblazer", "gtfs"]
+gates = [
+  { gate = "1", stop_id = "18977", entry = ["Walnut Street"], exit = ["Canyon Boulevard"], layover_min = 24 },
+  { gate = "2", stop_id = "26100", exit = ["Canyon Boulevard"], layover_min = 45 },
+  { gate = "3", stop_id = "26101", entry = ["Walnut Street"], exit = ["Canyon Boulevard"], layover_min = 19 },
+  { gate = "4", stop_id = "26102", entry = ["Walnut Street"], exit = ["Canyon Boulevard"], layover_min = 24 },
+  { gate = "A", stop_id = "33236", entry = ["14th Street"], exit = ["Walnut Street"], layover_min = 20 },
+  { gate = "B", stop_id = "10097", scheduled = false, starts = "2027-01-03" },
+  { gate = "C", stop_id = "34280", scheduled = false, starts = "2027-01-03" },
+  { gate = "F", stop_id = "24591", entry = ["Walnut Street"], exit = ["14th Street"], layover_min = 12 },
+  { gate = "G", stop_id = "34279", scheduled = false, starts = "2027-01-03" },
+  { gate = "H", stop_id = "26110", entry = ["Walnut Street"], exit = ["14th Street", "Walnut Street"] },
+  { gate = "J", stop_id = "19825", entry = ["Walnut Street"], exit = ["Walnut Street"] },
+  { gate = "K", stop_id = "33557", entry = ["Canyon Boulevard"], exit = ["Canyon Boulevard"] },
+  { gate = "L", stop_id = "17985", entry = ["15th Street"], exit = ["Canyon Boulevard"] },
+  { gate = "M", stop_id = "35518", entry = ["14th Street"], exit = ["14th Street"], layover_min = 8 },
+  { gate = "N", stop_id = "35519", entry = ["14th Street"], exit = ["14th Street"] },
+  { gate = "P", stop_id = "35520", entry = ["14th Street"], exit = ["14th Street"], layover_min = 20 },
+  { gate = "R", stop_id = "35521", scheduled = false, starts = "2027-01-03" },
+  { gate = "S", stop_id = "35522", entry = ["14th Street"], exit = ["14th Street"], layover_min = 12 },
+]
+
+[[station]]
+id = "35367"
+name = "Eastlake /124th Ave"
+lat = 39.922525
+lon = -104.962657
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "26015", entry = ["Claude Court"], exit = ["Claude Court"], layover_min = 22 },
+  { gate = "B", stop_id = "25969", entry = ["Claude Court"], exit = ["Claude Court"], layover_min = 27 },
+]
+
+[[station]]
+id = "33712"
+name = "Englewood Station"
+lat = 39.655506
+lon = -104.999664
+direction = "counterclockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "26174", entry = ["West Floyd Avenue"], exit = ["West Floyd Avenue"] },
+  { gate = "C", stop_id = "26175", entry = ["West Floyd Avenue"], exit = ["West Floyd Avenue"], layover_min = 19 },
+  { gate = "D", stop_id = "26176", entry = ["West Floyd Avenue"], exit = ["West Floyd Avenue"], layover_min = 17 },
+  { gate = "E", stop_id = "26177", scheduled = false },
+  { gate = "F", stop_id = "26178", entry = ["West Floyd Avenue"], exit = ["West Floyd Avenue"] },
+  { gate = "G", stop_id = "26179", entry = ["West Floyd Avenue"], exit = ["West Floyd Avenue"], layover_min = 10 },
+  { gate = "H", stop_id = "26180", entry = ["West Floyd Avenue"], exit = ["West Floyd Avenue"], layover_min = 12 },
+]
+
+[[station]]
+id = "33713"
+name = "Evans Station"
+lat = 39.677962
+lon = -104.992465
+direction = "unknown"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "24987", entry = ["South Delaware Street"], exit = ["South Delaware Street"], layover_min = 12 },
+  { gate = "C", stop_id = "26300", entry = ["West Evans Avenue"], exit = ["West Evans Avenue"], layover_min = 15 },
+]
+
+[[station]]
+id = "34140"
+name = "Federal / Evans"
+lat = 39.678787
+lon = -105.025263
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "26184", entry = ["South Federal Boulevard"], exit = ["South Federal Boulevard"], layover_min = 12 },
+  { gate = "D", stop_id = "26186", entry = ["South Federal Boulevard"], exit = ["South Federal Boulevard"], layover_min = 15 },
+  { gate = "E", stop_id = "33290", entry = ["South Federal Boulevard"], exit = ["South Federal Boulevard"] },
+  { gate = "G", stop_id = "13809", entry = ["South Federal Boulevard"], exit = ["South Federal Boulevard"] },
+]
+
+[[station]]
+id = "33741"
+name = "Federal Center Station"
+lat = 39.719005
+lon = -105.129257
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "33648", scheduled = false },
+  { gate = "B", stop_id = "33649", scheduled = false },
+  { gate = "D", stop_id = "33651", entry = ["North Routt Way"], exit = ["West 2nd Place"], layover_min = 9 },
+  { gate = "E", stop_id = "33652", entry = ["North Routt Way"], exit = ["West 2nd Place"], layover_min = 17 },
+  { gate = "H", stop_id = "33655", entry = ["North Routt Way"], exit = ["West 2nd Place"] },
+  { gate = "J", stop_id = "33656", entry = ["West 2nd Place"], exit = ["North Routt Way"] },
+  { gate = "K", stop_id = "33657", scheduled = false },
+  { gate = "L", stop_id = "33658", scheduled = false },
+  { gate = "M", stop_id = "33659", entry = ["West 2nd Place"], exit = ["North Routt Way"], layover_min = 19 },
+  { gate = "N", stop_id = "33660", entry = ["West 2nd Place"], exit = ["North Routt Way"], layover_min = 17 },
+  { gate = "P", stop_id = "33661", entry = ["West 2nd Place"], exit = ["North Routt Way"] },
+  { gate = "Q", stop_id = "33662", scheduled = false },
+]
+
+[[station]]
+id = "33811"
+name = "Highlands Ranch Town Center"
+lat = 39.547521
+lon = -104.997432
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "24919", entry = ["Blake Drive"], exit = ["Blake Drive"] },
+  { gate = "B", stop_id = "26262", entry = ["Blake Drive"], exit = ["Blake Drive"], layover_min = 16 },
+  { gate = "C", stop_id = "26263", entry = ["Blake Drive"], exit = ["Blake Drive"] },
+]
+
+[[station]]
+id = "33686"
+name = "I-25 / Broadway Station"
+lat = 39.701235
+lon = -104.98886
+direction = "clockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A1", stop_id = "26272", exit = ["South Bannock Street"], layover_min = 18 },
+  { gate = "A2", stop_id = "26273", entry = ["West Kentucky Avenue"], exit = ["South Bannock Street"] },
+  { gate = "A3", stop_id = "26274", entry = ["South Bannock Street"] },
+  { gate = "A4", stop_id = "26275", entry = ["South Bannock Street"], exit = ["West Kentucky Avenue"] },
+  { gate = "B2", stop_id = "26279", scheduled = false },
+  { gate = "D1", stop_id = "26282", entry = ["West Kentucky Avenue"], exit = ["West Kentucky Avenue"] },
+  { gate = "E1", stop_id = "26285", entry = ["West Kentucky Avenue"], exit = ["West Kentucky Avenue"], layover_min = 12 },
+  { gate = "E2", stop_id = "26286", entry = ["West Kentucky Avenue"], exit = ["West Kentucky Avenue"] },
+]
+
+[[station]]
+id = "34677"
+name = "Iliff Station"
+lat = 39.673511
+lon = -104.826044
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "34576", scheduled = false, starts = "2027-01-03" },
+]
+
+[[station]]
+id = "33817"
+name = "Ken Caryl / C-470"
+lat = 39.581332
+lon = -105.136671
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "24886", entry = ["Shaffer Parkway"], exit = ["West Indore Place"] },
+  { gate = "C", stop_id = "26265", scheduled = false },
+]
+
+[[station]]
+id = "33818"
+name = "Lafayette"
+lat = 39.988933
+lon = -105.089872
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "17962", entry = ["City Center Circle"], exit = ["City Center Circle"], layover_min = 9 },
+  { gate = "B", stop_id = "25903", entry = ["City Center Circle"], exit = ["City Center Circle"], layover_min = 16 },
+]
+
+[[station]]
+id = "34144"
+name = "Lakewood Commons"
+lat = 39.708029
+lon = -105.085237
+direction = "unknown"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "24858", entry = ["West Virginia Avenue"], exit = ["South Allison Parkway"], layover_min = 12 },
+  { gate = "B", stop_id = "24857", entry = ["South Allison Parkway"], exit = ["South Allison Parkway"], layover_min = 25 },
+]
+
+[[station]]
+id = "33714"
+name = "Lincoln Station"
+lat = 39.546147
+lon = -104.869738
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "26294", entry = ["Park Meadows Drive"], layover_min = 11 },
+]
+
+[[station]]
+id = "33715"
+name = "Littleton / Downtown Station"
+lat = 39.611904
+lon = -105.01521
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "24884", scheduled = false },
+  { gate = "B", stop_id = "26266", entry = ["South Prince Street"], exit = ["South Prince Street"], layover_min = 10 },
+  { gate = "C", stop_id = "33235", entry = ["South Prince Street"], exit = ["South Prince Street"], layover_min = 58 },
+  { gate = "D", stop_id = "26268", entry = ["South Prince Street"], exit = ["South Prince Street"], layover_min = 42 },
+  { gate = "E", stop_id = "16081", entry = ["South Prince Street"], exit = ["South Prince Street"] },
+  { gate = "F", stop_id = "24430", entry = ["South Prince Street"], exit = ["South Prince Street"] },
+]
+
+[[station]]
+id = "33716"
+name = "Littleton / Mineral Station"
+lat = 39.58039
+lon = -105.02611
+direction = "unknown"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "26269", scheduled = false },
+  { gate = "B", stop_id = "24940", scheduled = false },
+  { gate = "C", stop_id = "26181", scheduled = false },
+  { gate = "D", stop_id = "26182", entry = ["South Platte River Parkway"], exit = ["South Platte River Parkway"], layover_min = 13 },
+  { gate = "E", stop_id = "26183", scheduled = false },
+]
+
+[[station]]
+id = "33725"
+name = "Louisiana / Pearl Station"
+lat = 39.692708
+lon = -104.97812
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "15056", entry = ["East Louisiana Avenue"], exit = ["East Louisiana Avenue"] },
+  { gate = "B", stop_id = "21467", entry = ["East Louisiana Avenue"], exit = ["East Louisiana Avenue"] },
+]
+
+[[station]]
+id = "33719"
+name = "Nine Mile Station"
+lat = 39.658414
+lon = -104.845517
+direction = "through"
+circulation = "Off-street loop by the parking garage, entered and left by the S Peoria St extension from Parker Rd."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "18672", entry = ["South Parker Road"], layover_min = 42 },
+  { gate = "B", stop_id = "26193", entry = ["South Parker Road"], layover_min = 25 },
+  { gate = "C", stop_id = "26194", exit = ["South Peoria Street"], layover_min = 10 },
+  { gate = "D", stop_id = "26195", entry = ["South Peoria Street"], exit = ["South Peoria Street"], layover_min = 14 },
+  { gate = "F", stop_id = "26196", exit = ["South Peoria Street"], layover_min = 18 },
+  { gate = "G", stop_id = "26197", exit = ["South Peoria Street"], layover_min = 18 },
+  { gate = "H", stop_id = "26198", entry = ["South Parker Road"], exit = ["South Peoria Street"] },
+  { gate = "J", stop_id = "26199", entry = ["South Parker Road"], layover_min = 15 },
+]
+
+[[station]]
+id = "35366"
+name = "Northglenn / 112th Ave Station"
+lat = 39.902677
+lon = -104.959583
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "23700", entry = ["York Street"], exit = ["York Street"], layover_min = 22 },
+  { gate = "B", stop_id = "23446", entry = ["York Street"], exit = ["York Street"] },
+  { gate = "C", stop_id = "35388", entry = ["York Street"], exit = ["York Street"], layover_min = 26 },
+]
+
+[[station]]
+id = "34239"
+name = "Oak Station"
+lat = 39.737381
+lon = -105.119365
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "33961", scheduled = false },
+  { gate = "B", stop_id = "33962", scheduled = false },
+  { gate = "C", stop_id = "33963", entry = ["West Rail Road"], exit = ["West Rail Road"], layover_min = 10 },
+  { gate = "D", stop_id = "33964", entry = ["West Rail Road"], exit = ["West Rail Road"] },
+]
+
+[[station]]
+id = "33833"
+name = "Olde Town Arvada"
+lat = 39.798974
+lon = -105.078976
+direction = "clockwise"
+circulation = "Off-street bus lanes.  Buses enter from Olde Wadsworth Blvd and leave to W 56th Pl or Vance St."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "34534", entry = ["Olde Wadsworth Boulevard"], exit = ["West 56th Place"] },
+  { gate = "B", stop_id = "34535", entry = ["Olde Wadsworth Boulevard"], exit = ["West 56th Place"], layover_min = 5 },
+  { gate = "C", stop_id = "25759", scheduled = false },
+  { gate = "C", stop_id = "34536", entry = ["Olde Wadsworth Boulevard"], exit = ["Vance Street"] },
+  { gate = "D", stop_id = "34537", entry = ["Olde Wadsworth Boulevard"], exit = ["West 56th Place"], layover_min = 47 },
+  { gate = "E", stop_id = "34538", entry = ["Olde Wadsworth Boulevard"], exit = ["West 56th Place"] },
+  { gate = "F", stop_id = "34539", entry = ["Olde Wadsworth Boulevard"], exit = ["Vance Street"] },
+  { gate = "G", stop_id = "34540", entry = ["Olde Wadsworth Boulevard"], exit = ["Vance Street"] },
+]
+
+[[station]]
+id = "35364"
+name = "Original Thornton / 88th Ave Station"
+lat = 39.858851
+lon = -104.952449
+direction = "clockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "21936", entry = ["Welby Road"], exit = ["Welby Road"], layover_min = 33 },
+  { gate = "B", stop_id = "20829", entry = ["Welby Road"], exit = ["Welby Road"], layover_min = 5 },
+  { gate = "C", stop_id = "20517", entry = ["Welby Road"], layover_min = 9 },
+]
+
+[[station]]
+id = "34508"
+name = "Pecos Junction Station"
+lat = 39.805421
+lon = -105.003505
+direction = "counterclockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "34546", entry = ["West 62nd Parkway"], exit = ["West 62nd Parkway"] },
+]
+
+[[station]]
+id = "34502"
+name = "Peoria Station"
+lat = 39.766094
+lon = -104.852057
+direction = "counterclockwise"
+circulation = "Off-street loop entered and left by N Newark St."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "34751", scheduled = false },
+  { gate = "B", stop_id = "34495", entry = ["North Newark Street"], exit = ["North Newark Street"] },
+  { gate = "C", stop_id = "34496", entry = ["North Newark Street"], exit = ["North Newark Street"], layover_min = 23 },
+  { gate = "D", stop_id = "34497", entry = ["North Newark Street"], exit = ["North Newark Street"] },
+  { gate = "F", stop_id = "34499", entry = ["North Newark Street"], exit = ["North Newark Street"], layover_min = 17 },
+  { gate = "G", stop_id = "34738", entry = ["North Newark Street"], exit = ["North Newark Street"], layover_min = 28 },
+  { gate = "H", stop_id = "34739", exit = ["North Newark Street"] },
+]
+
+[[station]]
+id = "33721"
+name = "Southmoor Station"
+lat = 39.648898
+lon = -104.915046
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "26317", entry = ["South Monaco Street Parkway"], exit = ["South Monaco Street Parkway"], layover_min = 12 },
+  { gate = "B", stop_id = "18673", entry = ["South Monaco Street Parkway"], exit = ["South Monaco Street Parkway"] },
+  { gate = "C", stop_id = "26302", entry = ["South Monaco Street Parkway"], exit = ["South Monaco Street Parkway"] },
+  { gate = "D", stop_id = "26303", entry = ["South Monaco Street Parkway"], exit = ["South Monaco Street Parkway"], layover_min = 20 },
+  { gate = "E", stop_id = "26304", entry = ["South Monaco Street Parkway"], exit = ["South Monaco Street Parkway"] },
+  { gate = "F", stop_id = "26312", entry = ["South Monaco Street Parkway"], exit = ["South Monaco Street Parkway"], layover_min = 15 },
+]
+
+[[station]]
+id = "33743"
+name = "Table Mesa"
+lat = 39.986443
+lon = -105.232995
+direction = "through"
+circulation = "Bus stops on the US 36 ramps, on Table Mesa Dr, and on a bus-only roadway.  Eastbound Flatiron Flyer trips use gate A on the ramp toward Denver; westbound trips use gate E on Table Mesa Dr."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "34195", entry = ["Table Mesa Drive", "Denver–Boulder Turnpike"], exit = ["Denver–Boulder Turnpike"] },
+  { gate = "B", stop_id = "33855", scheduled = false },
+  { gate = "C", stop_id = "17891", scheduled = false },
+  { gate = "D", stop_id = "22566", entry = ["Table Mesa Drive"], exit = ["Table Mesa Drive"] },
+  { gate = "E", stop_id = "16342", entry = ["Table Mesa Drive"], exit = ["Table Mesa Drive"] },
+]
+
+[[station]]
+id = "35365"
+name = "Thornton Crossroads / 104th Ave Station"
+lat = 39.881986
+lon = -104.940968
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "D", stop_id = "15292", entry = ["Colorado Boulevard"], exit = ["Colorado Boulevard"] },
+  { gate = "E", stop_id = "15013", entry = ["Colorado Boulevard"], exit = ["Colorado Boulevard"] },
+  { gate = "F", stop_id = "13960", entry = ["Colorado Boulevard"], exit = ["Colorado Boulevard", "Arrowhead Pass Road"] },
+]
+
+[[station]]
+id = "33732"
+name = "Thornton East Side"
+lat = 39.855342
+lon = -104.985899
+direction = "mixed"
+circulation = "East side of I-25.  Gate A is in the Park-n-Ride off Grant St; gate B is on the I-25 bus ramp."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "23103", entry = ["Grant Street"], exit = ["Grant Street"], layover_min = 17 },
+  { gate = "B", stop_id = "21994", entry = ["Interstate 25"], exit = ["Interstate 25"] },
+]
+
+[[station]]
+id = "33733"
+name = "Thornton West Side"
+lat = 39.8553
+lon = -104.987905
+direction = "through"
+circulation = "West side of I-25, on the bus ramp, opposite the east side platform."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "C", stop_id = "18681", entry = ["Interstate 25"], exit = ["Interstate 25"] },
+]
+
+[[station]]
+id = "33745"
+name = "US 36 / Broomfield Station"
+lat = 39.906436
+lon = -105.086374
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "C", stop_id = "33527", entry = ["Transit Way"], exit = ["Transit Way"], layover_min = 32 },
+  { gate = "D", stop_id = "33528", entry = ["Transit Way"], exit = ["Transit Way"], layover_min = 25 },
+  { gate = "E", stop_id = "33529", entry = ["Transit Way"], exit = ["Transit Way"], layover_min = 10 },
+  { gate = "F", stop_id = "33530", scheduled = false },
+  { gate = "F", stop_id = "33531", scheduled = false },
+  { gate = "G", stop_id = "33532", scheduled = false },
+  { gate = "H", stop_id = "33533", entry = ["Transit Way"], exit = ["Transit Way"], layover_min = 31 },
+  { gate = "J", stop_id = "33534", entry = ["Transit Way"] },
+  { gate = "K", stop_id = "33535", entry = ["Denver–Boulder Turnpike"], exit = ["Denver–Boulder Turnpike"] },
+  { gate = "L", stop_id = "33536", entry = ["Denver–Boulder Turnpike"], exit = ["Denver–Boulder Turnpike"] },
+  { gate = "M", stop_id = "33537", scheduled = false },
+  { gate = "P", stop_id = "34658", entry = ["Denver–Boulder Turnpike"], exit = ["Denver–Boulder Turnpike"] },
+  { gate = "R", stop_id = "34659", entry = ["Denver–Boulder Turnpike"], exit = ["Denver–Boulder Turnpike"] },
+]
+
+[[station]]
+id = "33737"
+name = "US 36 / Church Ranch Station East Side"
+lat = 39.89013
+lon = -105.07321
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "26567", exit = ["Denver–Boulder Turnpike"] },
+]
+
+[[station]]
+id = "33736"
+name = "US 36 / Church Ranch Station West Side"
+lat = 39.890279
+lon = -105.075173
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "26566", entry = ["Denver–Boulder Turnpike"] },
+]
+
+[[station]]
+id = "33744"
+name = "US 36 / Flatiron Station East Side"
+lat = 39.933697
+lon = -105.123056
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "34657", entry = ["West Midway Boulevard"], exit = ["West Midway Boulevard"] },
+  { gate = "B", stop_id = "25332", entry = ["Denver–Boulder Turnpike"] },
+  { gate = "C", stop_id = "25440", entry = ["West Midway Boulevard"], exit = ["West Midway Boulevard"] },
+]
+
+[[station]]
+id = "34259"
+name = "US 36 / Flatiron Station West Side"
+lat = 39.93249
+lon = -105.123607
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "D", stop_id = "25331", exit = ["Denver–Boulder Turnpike"] },
+  { gate = "F", stop_id = "35242", entry = ["East Flatiron Crossing Drive"], exit = ["East Flatiron Crossing Drive"], layover_min = 9 },
+]
+
+[[station]]
+id = "33739"
+name = "US 36 / McCaslin Station East Side"
+lat = 39.959154
+lon = -105.167602
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "D", stop_id = "19732", entry = ["Denver–Boulder Turnpike"] },
+  { gate = "E", stop_id = "34656", entry = ["Denver–Boulder Turnpike"] },
+  { gate = "G", stop_id = "25046", entry = ["South McCaslin Boulevard"], exit = ["South McCaslin Boulevard"] },
+]
+
+[[station]]
+id = "34706"
+name = "US 36 / McCaslin Station West Side"
+lat = 39.957994
+lon = -105.168557
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "19775", entry = ["Denver–Boulder Turnpike"], exit = ["Denver–Boulder Turnpike"] },
+  { gate = "B", stop_id = "34655", entry = ["Denver–Boulder Turnpike"], exit = ["Denver–Boulder Turnpike"] },
+  { gate = "C", stop_id = "33738", entry = ["Center Drive"], exit = ["Marshall Road"] },
+  { gate = "F", stop_id = "25052", entry = ["South McCaslin Boulevard"], exit = ["South McCaslin Boulevard"] },
+]
+
+[[station]]
+id = "33734"
+name = "US 36 / Sheridan Station East Side"
+lat = 39.857837
+lon = -105.052841
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "D", stop_id = "22903", entry = ["Denver–Boulder Turnpike"] },
+]
+
+[[station]]
+id = "33735"
+name = "US 36 / Sheridan Station West Side"
+lat = 39.856981
+lon = -105.054209
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "18685", entry = ["North Sheridan Boulevard"], exit = ["West 88th Avenue"], layover_min = 23 },
+  { gate = "C", stop_id = "34660", exit = ["Denver–Boulder Turnpike"] },
+  { gate = "F", stop_id = "35577", scheduled = false },
+]
+
+[[station]]
+id = "33727"
+name = "Union Station"
+lat = 39.754338
+lon = -105.00214
+direction = "clockwise"
+circulation = "Underground concourse with a one-way ring around a center island.  Gates B1 to B11 are on the southwest side, where buses move northwest; gates B12 to B22 are on the northeast side, where buses move southeast.  Two two-way ramps meet the ring: the southeast ramp to 18th St on the train hall side and to the I-25 express-lane bus ramp, and the northwest ramp to 18th St past Chestnut Pl.  Use the right side of the entrance ramp, stop fully at the bottom, read the message board, and obey the signal.  Keep left until the gate.  If the gate is occupied, circle.  Buses leaving a gate have the right of way."
+staging = [
+  "Inside: north wall, just inside the Chestnut ramp, across from B12 to B22",
+  "On street: Wewatta St, nearside 21st St",
+]
+notes = [
+  "Signal: red, stop and wait; yellow, stop, then proceed when clear; green, proceed when safe, yielding to circling and exiting buses.",
+  "Interior lights on.  Go to the gate at the train card's arrive time, or 3 minutes before departure.",
+  "The April 2025 guide bars drop-offs at B8, B12, B13, B21, and B22, and reserves B8 for Route 15.  In the September 2026 runboard Route 9 uses B8 and Route 15 uses B14, so treat the reservation as out of date.",
+  "Gates marked for 60-foot buses: B1/B2, B9, B10, B11, B12/B13, B14, B15, B16, and B17.",
+  "B3, B4, B5, B15, and B19 have no RTD trips in this feed.  Greyhound and Bustang also use the concourse.",
+]
+circulation_confidence = "confirmed"
+confidence = "inferred"
+source = ["trailblazer", "directory", "osm", "gtfs"]
+gates = [
+  { gate = "B2", stop_id = "34321" },
+  { gate = "B3", stop_id = "34322", scheduled = false },
+  { gate = "B4", stop_id = "34323", scheduled = false },
+  { gate = "B5", stop_id = "34324", scheduled = false },
+  { gate = "B6", stop_id = "34325", layover_min = 13 },
+  { gate = "B7", stop_id = "34326", layover_min = 19 },
+  { gate = "B8", stop_id = "34327", layover_min = 8 },
+  { gate = "B9", stop_id = "34328", layover_min = 20 },
+  { gate = "B10", stop_id = "34329", layover_min = 18 },
+  { gate = "B11", stop_id = "34330" },
+  { gate = "B13", stop_id = "34310", layover_min = 18 },
+  { gate = "B14", stop_id = "34311", layover_min = 22 },
+  { gate = "B15", stop_id = "34313", scheduled = false },
+  { gate = "B16", stop_id = "34314", layover_min = 23 },
+  { gate = "B17", stop_id = "34312", layover_min = 19 },
+  { gate = "B18", stop_id = "34315", layover_min = 22 },
+  { gate = "B19", stop_id = "34316", scheduled = false },
+  { gate = "B22", stop_id = "34319" },
+]
+
+[[station]]
+id = "33722"
+name = "University of Denver Station"
+lat = 39.684914
+lon = -104.964677
+direction = "clockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "C", stop_id = "26299", entry = ["East Buchtel South Boulevard"], exit = ["South High Street"] },
+  { gate = "D", stop_id = "26307", entry = ["East Buchtel South Boulevard"], exit = ["South High Street"] },
+]
+
+[[station]]
+id = "33746"
+name = "Wagon Road"
+lat = 39.912353
+lon = -104.994181
+direction = "clockwise"
+circulation = "Loop entered from the I-25 bus ramp, W 120th Ave, or N Huron St."
+circulation_confidence = "inferred"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "26109", exit = ["West 120th Avenue"], layover_min = 11 },
+  { gate = "C", stop_id = "26103", scheduled = false },
+  { gate = "D", stop_id = "26104", exit = ["West 120th Avenue"], layover_min = 12 },
+  { gate = "F", stop_id = "26106", entry = ["North Huron Street"], exit = ["North Huron Street"], layover_min = 16 },
+  { gate = "H", stop_id = "26108", entry = ["West 120th Avenue", "North Melody Drive"], exit = ["North Melody Drive", "West 120th Avenue"] },
+]
+
+[[station]]
+id = "34549"
+name = "Westminster Station"
+lat = 39.823124
+lon = -105.027939
+direction = "clockwise"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "B", stop_id = "34701", entry = ["North Grove Street"], exit = ["West 70th Avenue"], layover_min = 15 },
+  { gate = "C", stop_id = "34702", entry = ["North Grove Street"], exit = ["West 70th Avenue"] },
+  { gate = "D", stop_id = "34703", entry = ["North Grove Street"], exit = ["West 70th Avenue"] },
+]
+
+[[station]]
+id = "34504"
+name = "Wheat Ridge / Ward Road Station"
+lat = 39.789544
+lon = -105.13327
+direction = "through"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "E", stop_id = "34515", entry = ["Ridge Road"], exit = ["Taft Court"], layover_min = 12 },
+  { gate = "G", stop_id = "34517", entry = ["Ridge Road"], exit = ["Taft Court"] },
+  { gate = "H", stop_id = "34518", entry = ["Ridge Road"], exit = ["Taft Court"] },
+]
+
+[[station]]
+id = "33723"
+name = "Yale Station"
+lat = 39.668779
+lon = -104.927566
+direction = "mixed"
+confidence = "inferred"
+source = ["gtfs", "osm"]
+gates = [
+  { gate = "A", stop_id = "26132", entry = ["East Yale Circle"], exit = ["East Yale Circle"] },
+]
