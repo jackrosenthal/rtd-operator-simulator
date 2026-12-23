@@ -309,6 +309,8 @@ struct Plan {
     /// Share of the first.
     mix: Vec<f32>,
     means: Vec<Vec3>,
+    /// Prints, which take the dye of skin beside them but are not skin.
+    print: Vec<bool>,
 }
 
 pub fn dye(
@@ -333,6 +335,7 @@ pub fn dye(
                 second: vec![0; N],
                 mix: vec![1.0; N],
                 means: vec![hair],
+                print: vec![false; N],
             }
         }
         Sheet::Gear(_) => Plan {
@@ -340,6 +343,7 @@ pub fn dye(
             second: vec![NONE; N],
             mix: vec![1.0; N],
             means: Vec::new(),
+            print: vec![false; N],
         },
     };
     let floor = |m: Vec3| m.max(Vec3::splat(luminance(m) * 0.25 + 0.003));
@@ -348,22 +352,29 @@ pub fn dye(
         Some(&m) => floor(m),
         None => Vec3::ONE,
     };
-    let color = (0..N)
-        .flat_map(|p| {
+    let mut color: Vec<Vec3> = (0..N)
+        .map(|p| {
             // The game multiplies by the same mix of the new colors, so that
             // edges between two of them stay clean.
             let c = image.rgb[p];
-            let c = if gear {
+            if gear {
                 c
             } else {
                 let m = mean(plan.second[p]).lerp(mean(plan.first[p]), plan.mix[p]);
                 // Undertones of the old dye would spoil the new one.
                 let dyed = plan.first[p] != NONE && sheet == Sheet::Body && plan.first[p] != 0;
                 let keep = if dyed { 1.0 - 0.75 * plan.mix[p] } else { 1.0 };
-                Vec3::splat(luminance(c) / luminance(m)).lerp(c / m, keep) * MEAN
-            };
-            c.to_array().map(encode)
+                Vec3::splat(luminance(c) / luminance(m)).lerp(c / m, keep)
+            }
         })
+        .collect();
+    if matches!(sheet, Sheet::Head | Sheet::Body) {
+        even(body, sheet, &list, &plan, &mut color);
+    }
+    let k = if gear { 1.0 } else { MEAN };
+    let color = color
+        .into_iter()
+        .flat_map(|c| (c * k).to_array().map(encode))
         .collect();
     let mask = match image.alpha {
         Some(a) if sheet == Sheet::Cards => {
@@ -390,10 +401,10 @@ pub fn dye(
             .count();
         let skin = sheet == Sheet::Head || bare * 200 > i.pixels.len();
         let color = floor(mean.unwrap_or(i.color)).to_array();
-        let same = |p: &&mut Part| p.sheet == sheet && p.region == i.region && p.color == color;
+        let same =
+            |p: &&mut Part| (p.sheet, p.region, p.color, p.skin) == (sheet, i.region, color, skin);
         let indices = i.triangles.into_iter().flatten();
         if let Some(p) = parts.iter_mut().find(same) {
-            p.skin |= skin;
             p.indices.extend(indices);
         } else {
             parts.push(Part {
@@ -407,6 +418,57 @@ pub fn dye(
         }
     }
     Dyed { color, mask }
+}
+
+/// Makes skin agree where any head meets any body.
+fn even(body: &Body, sheet: Sheet, list: &[Island], plan: &Plan, color: &mut [Vec3]) {
+    let bare: Vec<f32> = (0..N)
+        .map(|p| {
+            if plan.print[p] {
+                return 0.0;
+            }
+            let share = |k: u16, m: f32| if k == 0 { m } else { 0.0 };
+            share(plan.first[p], plan.mix[p]) + share(plan.second[p], 1.0 - plan.mix[p])
+        })
+        .collect();
+    let neck = body.joints[JOINTS.iter().position(|j| *j == "Neck").unwrap()].z;
+    let mut near = vec![0.0f32; N];
+    for t in list.iter().flat_map(|i| &i.triangles) {
+        let z = t.map(|i| body.mesh.positions[i as usize][2]);
+        let z = z.iter().sum::<f32>() / 3.0 - neck;
+        let k = match sheet {
+            Sheet::Head => smoothstep(0.10, 0.03, z),
+            _ => smoothstep(-0.24, -0.10, z),
+        };
+        raster(t.map(|i| body.mesh.uvs[i as usize].into()), |p| near[p] = k);
+    }
+    blur(&mut near, 4);
+    let soften = |v: Vec<f32>| {
+        let mut v = v;
+        blur(&mut v, 14);
+        v
+    };
+    let weight = soften(bare.clone());
+    let low = [0, 1, 2].map(|k| soften((0..N).map(|p| color[p][k] * bare[p]).collect()));
+    for p in 0..N {
+        let c = &mut color[p];
+        if sheet == Sheet::Head && plan.first[p] != NONE {
+            // Shaved hair looks blue beside skin, which shows on other tones.
+            let l = luminance(*c);
+            let blue = (c.z - c.x) / l.max(0.01);
+            let cool = smoothstep(0.0, 0.25, blue) * smoothstep(2.5, 1.5, blue);
+            *c = c.lerp(Vec3::splat(l), (0.8 * cool).max(0.7 * (1.0 - bare[p])));
+        }
+        if bare[p] < 0.01 || weight[p] < 0.01 {
+            continue;
+        }
+        let low = Vec3::from([0, 1, 2].map(|k| low[k][p] / weight[p])).max(Vec3::splat(0.05));
+        let l = luminance(low);
+        let hue = if sheet == Sheet::Body { 0.65 } else { 0.0 };
+        let hue = Vec3::ONE.lerp(low / l, near[p].max(hue));
+        let shade = 1.0 + (l / 0.95 - 1.0) * near[p];
+        *c *= Vec3::ONE.lerp((hue * shade).recip(), bare[p]);
+    }
 }
 
 /// Grows labels past the edges of islands, for filtering.
@@ -501,6 +563,8 @@ fn head(list: &mut [Island], image: &Pixels, about: &About, dyes: &mut Dyes) -> 
         .collect();
     blur(&mut mix, 2);
     let sharp = if gap > 0.7 { 1.0 } else { 0.7 };
+    // Skin shows through shaved hair.
+    let shaved = gap > 0.7 && matches!(&*about.hair, "Short" | "Buzzed" | "Bald");
     for (p, m) in mix.iter_mut().enumerate() {
         let uv = Vec2::new((p % SIZE) as f32, (p / SIZE) as f32) / SIZE as f32;
         *m = 1.0 / (1.0 + (-*m * sharp).exp());
@@ -512,6 +576,11 @@ fn head(list: &mut [Island], image: &Pixels, about: &About, dyes: &mut Dyes) -> 
         let nose = ((uv - Vec2::new(0.5, 0.35)) / Vec2::new(0.035, 0.05)).length();
         let bare = lips.min(eyes).min(nose);
         *m *= smoothstep(0.9, 1.25, bare);
+        if shaved {
+            let through =
+                (luminance(rgb[p]) - luminance(hair)) / (luminance(skin) - luminance(hair));
+            *m = m.min(smoothstep(0.90, 0.20, through));
+        }
         if !haired {
             *m = 0.0;
         }
@@ -520,6 +589,22 @@ fn head(list: &mut [Island], image: &Pixels, about: &About, dyes: &mut Dyes) -> 
     // 0 is skin, and 1 is hair.
     let mut first = vec![1u16; N];
     let mut second = vec![0u16; N];
+    // Scarves and ribbons in the hair are not dyed.
+    let mut ribbon: Vec<f32> = rgb
+        .iter()
+        .map(|&c| {
+            let off = chroma(c).distance(chroma(skin));
+            let off = off.min(chroma(c).distance(chroma(hair)));
+            f32::from(u8::from(off > 0.09 && luminance(c) > 0.012))
+        })
+        .collect();
+    blur(&mut ribbon, 3);
+    for p in 0..N {
+        let y = (p / SIZE) as f32 / SIZE as f32;
+        if haired && (y < 0.2 || mix[p] > 0.5) {
+            mix[p] *= smoothstep(0.7, 0.3, ribbon[p]);
+        }
+    }
     let mut covered = vec![false; N];
     for i in list.iter() {
         let fixed = matches!(i.region, Region::Eyes | Region::Mouth | Region::Gear);
@@ -551,6 +636,7 @@ fn head(list: &mut [Island], image: &Pixels, about: &About, dyes: &mut Dyes) -> 
         second,
         mix,
         means: vec![skin, hair, gear],
+        print: vec![false; N],
     }
 }
 
@@ -659,13 +745,25 @@ fn torso(list: &mut [Island], image: &Pixels, about: &About, dyes: &Dyes) -> Pla
         let mean = kind.map_or(skin, |k| means[k]);
         // Skin at the neckline, unless the cloth has the color of skin.
         let may_bare = !like(mean, skin) && i.region != Region::Gloves;
+        let close = |c: Vec3, hue: f32, light: f32| {
+            chroma(c).distance(chroma(skin)) < hue
+                && (luminance(c) / luminance(skin)).ln().abs() < light
+        };
+        // Shaded skin counts beside skin which is sure.
+        let mut sure = vec![0.0f32; if may_bare { N } else { 0 }];
+        if may_bare {
+            for &p in &i.pixels {
+                sure[p as usize] = f32::from(u8::from(close(rgb[p as usize], 0.032, 0.8)));
+            }
+            blur(&mut sure, 12);
+        }
         for &p in &i.pixels {
             let p = p as usize;
             covered[p] = true;
             let c = rgb[p];
             let bare = may_bare
-                && chroma(c).distance(chroma(skin)) < 0.032
-                && (luminance(c) / luminance(skin)).ln().abs() < 0.8;
+                && (close(c, 0.032, 0.8)
+                    || sure[p] > 0.2 && close(c, 0.085, 1.3) && !like(c, mean));
             first[p] = kind.map_or(0, |k| k as u16);
             second[p] = if bare { 0 } else { NONE };
             mix[p] = match (i.region, style) {
@@ -684,6 +782,18 @@ fn torso(list: &mut [Island], image: &Pixels, about: &About, dyes: &Dyes) -> Pla
             };
         }
     }
+    let mut print = vec![false; N];
+    // One pair of dyes colors all of a part, prints beside skin included.
+    for i in list.iter() {
+        let bare = |&&p: &&u32| second[p as usize] == 0;
+        if i.pixels.iter().filter(bare).count() * 200 > i.pixels.len() {
+            for &p in &i.pixels {
+                let p = p as usize;
+                print[p] = second[p] != 0;
+                second[p] = 0;
+            }
+        }
+    }
     let shares = mix.iter().map(|m| (m * 60_000.0) as u16).collect();
     let mut labels = [first, second, shares];
     grow(&mut labels, &mut covered, 24);
@@ -698,6 +808,7 @@ fn torso(list: &mut [Island], image: &Pixels, about: &About, dyes: &Dyes) -> Pla
         second,
         mix,
         means,
+        print,
     }
 }
 
