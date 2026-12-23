@@ -116,13 +116,17 @@ pub fn build(
                 let rim: Vec<Side> = rim
                     .into_iter()
                     .filter(|side| {
-                        let mid = (side.a + side.b).truncate() / 2.0 + origin.as_vec2();
-                        !crate::stations::opens(mid)
+                        let mid = (side.a + side.b) / 2.0;
+                        !crate::stations::opens(mid.truncate() + origin.as_vec2())
+                            && buried(mid, ground)
                     })
                     .collect();
-                tunnel(&mut out, s, &rim, m);
+                tunnel(&mut out, s, &rim, ground, m);
                 for c in &mouths {
-                    portal(&mut out, c, ground, m);
+                    let inside = c.p - c.out * 3.0;
+                    if buried(inside.extend(c.z), ground) {
+                        portal(&mut out, c, ground, m);
+                    }
                 }
             }
             Level::Base => {}
@@ -487,7 +491,15 @@ fn abutment(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
     });
 }
 
-fn tunnel(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
+/// Whether the ground covers a tunnel at a point of the floor.  A passage
+/// through a building has none above.
+fn buried(p: Vec3, ground: &Drape) -> bool {
+    ground
+        .ground(p.truncate())
+        .is_none_or(|(z, _)| z > p.z + 1.5)
+}
+
+fn tunnel(out: &mut Builder, s: &Sheet, rim: &[Side], ground: &Drape, m: &GroundMaterials) {
     out.shaded(18, |out| {
         for side in rim {
             sweep(
@@ -498,7 +510,11 @@ fn tunnel(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
             );
         }
         for t in &s.triangles {
-            let p = t.v.map(|i| s.positions[i as usize] + Vec3::Z * TUNNEL);
+            let p = t.v.map(|i| s.positions[i as usize]);
+            if !buried((p[0] + p[1] + p[2]) / 3.0, ground) {
+                continue;
+            }
+            let p = p.map(|p| p + Vec3::Z * TUNNEL);
             out.tri(m.wall, [p[0], p[2], p[1]]);
         }
     });

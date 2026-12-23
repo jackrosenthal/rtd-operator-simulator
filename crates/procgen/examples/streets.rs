@@ -40,6 +40,9 @@ struct Args {
     /// Meters covered by the `plan` view.
     #[arg(long, default_value_t = 80.0)]
     span: f64,
+    /// Move to a lane in a tunnel.
+    #[arg(long)]
+    tunnel: bool,
     #[arg(long)]
     night: bool,
     #[arg(long)]
@@ -69,17 +72,12 @@ const PLACES: &[(&str, &str, &str, f64)] = &[
         90.0,
     ),
     ("broadway-27th-way", "Broadway", "27th Way", 330.0),
-    (
-        "hampden-parker",
-        "East Hampden Avenue",
-        "South Parker Road",
-        90.0,
-    ),
     ("stout-18th", "Stout Street", "18th Street", 45.0),
 ];
 
 /// Name, latitude, longitude, and heading.
 const SPOTS: &[(&str, f64, f64, f64)] = &[
+    ("hampden-parker", 39.65250, -104.83190, 90.0),
     ("lynx-madison", 39.74009, -104.94620, 270.0),
     ("lynx-downing", 39.74000, -104.97340, 90.0),
     ("canyon-tunnel", 40.0071, -105.3331, 215.0),
@@ -130,7 +128,8 @@ fn main() -> Result<()> {
         let ahead = DVec2::from_angle(turn);
         // Stand back from the junction, in the lane.
         let start = near - ahead * 32.0 + ahead * args.forward;
-        let (at, ahead) = lane(&builder, start, ahead).unwrap_or((start, ahead));
+        let (at, ahead, z) =
+            lane(&builder, start, ahead, args.tunnel).unwrap_or((start, ahead, 1600.0));
         let at = at - ahead.perp() * args.right;
         let r = (args.radius / TILE_SIZE).ceil() as i32;
         let c = TileId::containing(at);
@@ -179,7 +178,7 @@ fn main() -> Result<()> {
             let s = built.iter().find(|b| b.0.id == id)?;
             s.1.at(p, near, 1e4)
         };
-        let ground = surface(at, built.first().map_or(1600.0, |b| b.0.terrain[0] as f64))
+        let ground = surface(at, z)
             .with_context(|| format!("{name} has no ground; is the tile in the pack?"))?;
 
         if let Some(c) = &winter {
@@ -309,16 +308,16 @@ fn find(place: &str, g: &RoadGraph) -> Result<(String, DVec2, f64)> {
         .collect::<Result<_, _>>()
         .with_context(|| format!("no place called {place}"))?;
     anyhow::ensure!(v.len() == 3, "expected lat,lon,heading");
-    Ok(("custom".into(), project(v[0], v[1]), v[2]))
+    Ok((place.replace(',', "_"), project(v[0], v[1]), v[2]))
 }
 
 /// Middle of the closest lane that runs roughly along `ahead`, and the lane's
 /// direction there.
-fn lane(b: &SurfaceBuilder, p: DVec2, ahead: DVec2) -> Option<(DVec2, DVec2)> {
-    let mut best: Option<(f64, DVec2, DVec2)> = None;
+fn lane(b: &SurfaceBuilder, p: DVec2, ahead: DVec2, tunnel: bool) -> Option<(DVec2, DVec2, f64)> {
+    let mut best: Option<(f64, DVec2, DVec2, f64)> = None;
     for ix in b.edges_within(p - 50.0, p + 50.0) {
         let e = &b.roads.edges[ix.ix()];
-        if !street(e.class) || e.tunnel {
+        if !street(e.class) || e.tunnel != tunnel {
             continue;
         }
         for w in e.points.windows(2) {
@@ -333,10 +332,10 @@ fn lane(b: &SurfaceBuilder, p: DVec2, ahead: DVec2) -> Option<(DVec2, DVec2)> {
                 let q = on - d.perp() * e.lane_offset(i) as f64;
                 let far = q.distance(p) + 40.0 * (1.0 - dir.dot(ahead));
                 if best.is_none_or(|b| far < b.0) {
-                    best = Some((far, q, dir));
+                    best = Some((far, q, dir, w[0][2] as f64));
                 }
             }
         }
     }
-    best.map(|b| (b.1, b.2))
+    best.map(|b| (b.1, b.2, b.3))
 }

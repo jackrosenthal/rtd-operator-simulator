@@ -34,14 +34,18 @@ fn kind(t: &Tags) -> Option<AreaKind> {
     if t.has("building") {
         return None;
     }
-    if t.is("natural", "water") || t.has("water") || t.is("waterway", "riverbank") {
-        return Some(Water);
+    let basin = t.is("water", "basin") || t.is("landuse", "basin");
+    if basin || t.is("natural", "water") || t.has("water") || t.is("waterway", "riverbank") {
+        // Detention basins and seasonal ponds are dry grass most of the year.
+        let dry = basin && !t.is("basin", "retention") || t.is("intermittent", "yes");
+        return Some(if dry { Grass } else { Water });
     }
     match t.get("leisure") {
         Some("park" | "garden" | "dog_park" | "playground" | "common") => return Some(Park),
         Some("golf_course") => return Some(Grass),
         Some("pitch" | "track") => return Some(Sport),
-        Some("swimming_pool") => return Some(Water),
+        // Covered for the season, and mostly behind fences.
+        Some("swimming_pool") => return Some(Plaza),
         Some("nature_reserve") => return Some(Scrub),
         _ => {}
     }
@@ -70,7 +74,7 @@ fn kind(t: &Tags) -> Option<AreaKind> {
         Some("recreation_ground") => Some(Park),
         Some("forest") => Some(Forest),
         Some("farmland" | "farmyard" | "orchard") => Some(Farmland),
-        Some("reservoir" | "basin") => Some(Water),
+        Some("reservoir") => Some(Water),
         Some("residential") => Some(Residential),
         Some("commercial" | "retail") => Some(Commercial),
         Some("industrial" | "quarry" | "landfill") => Some(Industrial),

@@ -694,10 +694,12 @@ fn edge(
     }
 
     // Railroad crossings.
+    let rail = |c: Control| matches!(c, Control::RailCrossing { .. });
+    let between = rail(e.control_from) && rail(e.control_to) && len < 40.0;
     for (at_from, control) in [(true, e.control_from), (false, e.control_to)] {
-        let Control::RailCrossing { .. } = control else {
+        if !rail(control) || between {
             continue;
-        };
+        }
         let forward = !at_from;
         for (i, l) in e.lanes.iter().enumerate() {
             if !travel(l.kind) || l.forward != forward {

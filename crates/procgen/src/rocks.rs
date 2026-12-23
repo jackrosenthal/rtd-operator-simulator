@@ -1,6 +1,7 @@
 //! Rock cuts beside mountain roads, and creeks with boulders.
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
+use rtd_core::geo::unproject;
 use rtd_core::world::EdgeIx;
 use rtd_world::surface::ribbon::{self, Ribbon, street};
 use rtd_world::surface::{Creek, Ground, SurfaceBuilder, creeks};
@@ -21,6 +22,8 @@ const FAR: f64 = 9.0;
 /// Along the road, at the finest level.
 const STEP: f64 = 0.95;
 const TALLEST: f32 = 13.0;
+/// Longitude of the foothills' edge.  Roads farther east cut through soil.
+const FOOTHILLS: f64 = -105.24;
 
 const GRANITE: [Color; 4] = [rgb(0xf2efec), rgb(0xe0dfde), rgb(0xf6e6dc), rgb(0xc9c9ca)];
 
@@ -32,7 +35,11 @@ pub fn build(
 ) -> Vec<Placed> {
     let origin = input.tile.id.origin();
     let mut chunks = Chunks::default();
+    let rocky = unproject(origin).1 < FOOTHILLS;
     for e in b.edges_within(origin - 8.0, origin + 520.0) {
+        if !rocky {
+            break;
+        }
         let edge = &b.roads.edges[e.ix()];
         if b.part(e) != 0 || !street(edge.class) {
             continue;

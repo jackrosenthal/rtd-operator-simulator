@@ -30,6 +30,25 @@ pub struct Track {
     pub p: Vec<DVec2>,
     pub z: Vec<f64>,
     pub in_street: bool,
+    /// Stretches paved for a crossing, in meters along the track.
+    pub panels: Vec<(f64, f64)>,
+}
+
+/// Meters over which the ballast falls away from the end of a panel.
+pub const PANEL_END: f64 = 0.6;
+
+impl Track {
+    /// Paving at fraction `t` of the segment that ends at point `i`.
+    fn panel(&self, i: usize, t: f64) -> f64 {
+        if self.panels.is_empty() {
+            return 0.0;
+        }
+        let len = |w: &[DVec2]| w[0].distance(w[1]);
+        let s = self.p[..i].windows(2).map(len).sum::<f64>() + len(&self.p[i - 1..=i]) * t;
+        let past = |&(a, b): &(f64, f64)| (a - s).max(s - b).max(0.0);
+        let near = self.panels.iter().map(past).fold(f64::MAX, f64::min);
+        smooth(1.0 - near / PANEL_END)
+    }
 }
 
 /// Paved width beside the middle of a track in a street.
@@ -42,6 +61,8 @@ pub struct Rail {
     /// Top of the rails.
     pub z: f64,
     pub in_street: bool,
+    /// From 0 in ballast to 1 on the paving of a crossing.
+    pub panel: f64,
 }
 
 /// Where a point lies relative to the nearest roads and tracks.
@@ -230,7 +251,11 @@ impl<'a> Field<'a> {
             } else {
                 p.distance(q)
             };
-            let m = (lateral - half).max(over);
+            let m = if over > 0.0 {
+                (lateral - half).max(over)
+            } else {
+                lateral - half
+            };
             if m > REACH {
                 continue;
             }
@@ -270,12 +295,12 @@ impl<'a> Field<'a> {
     /// Blends the heights of parallel tracks.
     fn rail(&self, p: DVec2) -> Option<Rail> {
         let list = &self.rail_cells[index(p)];
-        let (mut near, mut sum, mut total) = ((f64::MAX, false), 0.0, 0.0);
+        let (mut near, mut sum, mut total) = ((f64::MAX, false, 0.0), 0.0, 0.0);
         let mut k = 0;
         while k < list.len() {
             let r = list[k].0;
             let b = &self.tracks[r as usize];
-            let mut best = (f64::MAX, 0.0);
+            let mut best = (f64::MAX, 0.0, 0, 0.0);
             while k < list.len() && list[k].0 == r {
                 let i = list[k].1 as usize;
                 let d = b.p[i] - b.p[i - 1];
@@ -283,7 +308,7 @@ impl<'a> Field<'a> {
                 let c = t.clamp(0.0, 1.0);
                 let dist = p.distance(b.p[i - 1] + d * c);
                 if dist < best.0 {
-                    best = (dist, b.z[i - 1] + (b.z[i] - b.z[i - 1]) * c);
+                    best = (dist, b.z[i - 1] + (b.z[i] - b.z[i - 1]) * c, i, c);
                 }
                 k += 1;
             }
@@ -292,7 +317,7 @@ impl<'a> Field<'a> {
                 sum += best.1 * w;
                 total += w;
                 if best.0 < near.0 {
-                    near = (best.0, b.in_street);
+                    near = (best.0, b.in_street, b.panel(best.2, best.3));
                 }
             }
         }
@@ -300,6 +325,7 @@ impl<'a> Field<'a> {
             distance: near.0,
             z: sum / total,
             in_street: near.1,
+            panel: near.2,
         })
     }
 
@@ -438,7 +464,8 @@ impl<'a> Field<'a> {
             && s.minor > 0.3
         {
             let d = r.distance;
-            let bed = r.z - BALLAST - 0.38 * smooth((d - BALLAST_HALF) / 0.75);
+            let sunk = BALLAST + 0.38 * smooth((d - BALLAST_HALF) / 0.75);
+            let bed = r.z - sunk * (1.0 - r.panel);
             let w = smooth(1.0 - (d - BALLAST_HALF - 0.75) / 4.0);
             z = if z.is_nan() { bed } else { z + (bed - z) * w };
         }
@@ -450,12 +477,15 @@ impl<'a> Field<'a> {
         if s.curb <= 0.0 {
             return 0.0;
         }
-        let mut h = CURB * s.curb;
+        let flat = s.rail.map_or(0.0, |r| {
+            r.panel * smooth(1.0 - (r.distance - BALLAST_HALF) / 1.2)
+        });
+        let mut h = CURB * s.curb * (1.0 - flat);
         // Aprons climb from the gutter, then carry on as the driveway.
         let drive = lowered(s.minor.max(0.0));
         if drive > 0.0 {
             let climb = 0.09 * smooth(s.street / 1.6) * (1.0 - smooth((s.street - 3.0) / 4.0));
-            h += (0.02 + climb - h) * drive;
+            h += ((0.02 + climb) * (1.0 - flat) - h) * drive;
         }
         for &r in &self.ramp_cells[index(p)] {
             h = h.min(CURB * s.curb * self.ramps[r as usize].height(p));

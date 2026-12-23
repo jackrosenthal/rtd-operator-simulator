@@ -9,8 +9,8 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
-use super::field::{BALLAST_HALF, CURB_BACK, FACE, Field, Sample, TRACKWAY, Track};
-use super::junction::{CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
+use super::field::{BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track};
+use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, shape, unsnap};
 use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
 use super::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
@@ -20,6 +20,7 @@ const WALK: f64 = 1.7;
 /// Beyond the deck's pavement or walk, for the parapet to stand on.
 const PARAPET: f64 = 0.45;
 const SLAB_HALF: f64 = 1.45;
+const PANEL_HALF: f64 = 1.7;
 const GRAVEL: f64 = 0.95;
 /// Longest side of a triangle along a road, so that grades stay smooth.
 const STEP: f64 = 8.0;
@@ -128,6 +129,8 @@ struct Layout {
     cycle: Region,
     trail: Region,
     slab: Region,
+    /// Paving where streets and paths cross ballasted track.
+    panel: Region,
     ballast: Region,
     /// Gravel beside roads without curbs.
     gravel: Region,
@@ -153,6 +156,7 @@ struct Labels {
     ballast: Lookup,
     gravel: Lookup,
     slab: Lookup,
+    panel: Lookup,
     drive: Lookup,
     walk: Lookup,
     cycle: Lookup,
@@ -175,6 +179,69 @@ fn poly(p: &Polygon, origin: DVec2) -> Region {
         c
     }));
     Region { contours }
+}
+
+/// Stretches of a track that `crossed` covers, in meters along the track, with
+/// room for a skewed crossing's corners.
+fn crossed_stretches(p: &[DVec2], crossed: impl Fn(DVec2) -> bool) -> Vec<(f64, f64)> {
+    const STEP: f64 = 0.4;
+    const ROOM: f64 = 2.2;
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    let mut start = 0.0;
+    for w in p.windows(2) {
+        let len = w[0].distance(w[1]);
+        let n = (len / STEP).ceil().max(1.0);
+        for i in 0..n as usize {
+            let t = i as f64 / n;
+            if crossed(w[0].lerp(w[1], t)) {
+                let s = start + len * t;
+                match out.last_mut() {
+                    Some(l) if s - ROOM < l.1 + 1.5 => l.1 = s + ROOM,
+                    _ => out.push((s - ROOM, s + ROOM)),
+                }
+            }
+        }
+        start += len;
+    }
+    out.iter()
+        .map(|&(a, b)| (a.max(0.0), b.min(start)))
+        .collect()
+}
+
+fn distance(line: &[DVec2], p: DVec2) -> f64 {
+    line.windows(2)
+        .map(|w| {
+            let d = w[1] - w[0];
+            let t = (p - w[0]).dot(d) / d.length_squared().max(1e-9);
+            p.distance(w[0] + d * t.clamp(0.0, 1.0))
+        })
+        .fold(f64::MAX, f64::min)
+}
+
+/// Outline of the stretch `s` of a track, `half` wide on each side.
+fn along(p: &[DVec2], s: (f64, f64), half: f64) -> Vec<DVec2> {
+    let mut mid: Vec<DVec2> = Vec::new();
+    let mut start = 0.0;
+    for w in p.windows(2) {
+        let len = w[0].distance(w[1]).max(1e-9);
+        let (a, b) = (s.0.max(start), s.1.min(start + len));
+        if a < b {
+            for t in [a, b] {
+                let q = w[0].lerp(w[1], (t - start) / len);
+                if mid.last().is_none_or(|l| l.distance(q) > 0.02) {
+                    mid.push(q);
+                }
+            }
+        }
+        start += len;
+    }
+    let n = super::ribbon::normals(&mid);
+    let side = |k: f64| mid.iter().zip(&n).map(move |(&q, &n)| q + n * k);
+    let mut out: Vec<DVec2> = side(-half).collect();
+    let mut far: Vec<DVec2> = side(half).collect();
+    far.reverse();
+    out.extend(far);
+    out
 }
 
 impl Inputs<'_> {
@@ -211,6 +278,7 @@ impl Inputs<'_> {
                     p: e.points.iter().map(|&q| xy(q) - self.origin).collect(),
                     z: e.points.iter().map(|q| q[2] as f64).collect(),
                     in_street: e.in_street,
+                    panels: vec![],
                 }
             })
             .collect();
@@ -315,16 +383,25 @@ impl Inputs<'_> {
             Region::union(&parts)
         };
         let mut surfaces = Vec::new();
-        let asphalt = paved(Surface::Asphalt);
+        let [poured, rolled] = if base {
+            self.mixed_junctions(&nodes)
+        } else {
+            Default::default()
+        };
+        let asphalt = paved(Surface::Asphalt).minus(&poured);
         for s in [
             Surface::Concrete,
             Surface::Pavers,
             Surface::Gravel,
             Surface::Dirt,
         ] {
-            let r = paved(s);
+            let mut r = paved(s).minus(&asphalt).minus(&rolled).minus(&poured);
+            if s == Surface::Concrete && !poured.contours.is_empty() {
+                r.contours.extend(poured.contours.iter().cloned());
+                r = Region::union(&r.contours);
+            }
             if !r.contours.is_empty() {
-                surfaces.push((s, r.minus(&asphalt).tidy(1.0, 0.03)));
+                surfaces.push((s, r.tidy(1.0, 0.03)));
             }
         }
         let mut parts = outlines(true);
@@ -338,6 +415,11 @@ impl Inputs<'_> {
             .filter(|c| near(c.0, 20.0))
             .flat_map(|&(p, t, half)| [1.0, -1.0].map(|s| (p, t.perp() * s, half)))
             .filter_map(|(p, d, half)| curb_hit(&pavement, p, d, half))
+            .filter(|r| {
+                tracks
+                    .iter()
+                    .all(|t| distance(&t.p, r.at) > SLAB_HALF + RAMP_HALF)
+            })
             .collect();
 
         let mut walks: Vec<Contour> = Vec::new();
@@ -396,8 +478,27 @@ impl Inputs<'_> {
         parts.extend(trackway);
         let slab = Region::union(&parts).tidy(FINE.0, FINE.1);
         let mut ballast = Region::default();
+        let mut panel = Region::default();
+        let mut panels = vec![vec![]; tracks.len()];
         if base {
             ballast = Region::union(&rail_strip(BALLAST_HALF, &|t| !t.in_street))
+                .offset(1.0)
+                .offset(-1.0)
+                .tidy(1.0, FINE.1);
+            let mut parts = pavement.contours.clone();
+            for p in [&walks, &cycles, &trails, &drive.contours] {
+                parts.extend(p.iter().cloned());
+            }
+            let crossed = Lookup::new(&Region::union(&parts));
+            let mut parts = Vec::new();
+            for (t, list) in tracks.iter().zip(&mut panels) {
+                if !t.in_street {
+                    *list = crossed_stretches(&t.p, |p| near(p, CLIP) && crossed.contains(p));
+                    parts.extend(list.iter().map(|&s| shape(along(&t.p, s, PANEL_HALF))));
+                }
+            }
+            // Pave between the tracks, too.
+            panel = Region::union(&parts)
                 .offset(1.0)
                 .offset(-1.0)
                 .tidy(1.0, FINE.1);
@@ -455,6 +556,11 @@ impl Inputs<'_> {
         };
         let union = |p: &[Contour]| Region::union(p).tidy(FINE.0, FINE.1);
         let (walk, cycle, trail) = (union(&walks), union(&cycles), union(&trails));
+        let tracks = tracks
+            .into_iter()
+            .zip(panels)
+            .map(|(t, panels)| Track { panels, ..t })
+            .collect();
         Layout {
             drawn: index,
             ribbons,
@@ -466,6 +572,7 @@ impl Inputs<'_> {
             cycle,
             trail,
             slab,
+            panel,
             ballast,
             gravel,
             deck,
@@ -487,13 +594,24 @@ impl Inputs<'_> {
                 r.clone().tidy(ROUGH.0, ROUGH.1)
             }
         };
-        let [pavement, drive, walk, cycle, trail, slab, ballast, gravel] = [
+        let [
+            pavement,
+            drive,
+            walk,
+            cycle,
+            trail,
+            slab,
+            panel,
+            ballast,
+            gravel,
+        ] = [
             &l.pavement,
             &l.drive,
             &l.walk,
             &l.cycle,
             &l.trail,
             &l.slab,
+            &l.panel,
             &l.ballast,
             &l.gravel,
         ]
@@ -532,6 +650,16 @@ impl Inputs<'_> {
                 })
                 .collect(),
         };
+        // Where the ballast falls away from the ends of the panels.
+        let falls = Region {
+            contours: l
+                .tracks
+                .iter()
+                .filter(|_| full)
+                .flat_map(|t| t.panels.iter().map(move |&(a, b)| (t, a, b)))
+                .map(|(t, a, b)| shape(along(&t.p, (a - PANEL_END, b + PANEL_END), BALLAST_HALF)))
+                .collect(),
+        };
         let labels = Labels {
             full,
             surfaces: l
@@ -546,6 +674,7 @@ impl Inputs<'_> {
             ballast: Lookup::new(&ballast),
             gravel: Lookup::new(&gravel),
             slab: Lookup::new(&slab),
+            panel: Lookup::new(&panel),
             drive: Lookup::new(&drive),
             walk: Lookup::new(&walk),
             cycle: Lookup::new(&cycle),
@@ -602,7 +731,7 @@ impl Inputs<'_> {
         }
         let mut lines: Vec<&Region> = vec![
             &frame, &pavement, &pan, &face, &back, &walk, &cycle, &trail, &drive, &slab, &ballast,
-            &gravel, &shoulder,
+            &gravel, &shoulder, &panel, &falls,
         ];
         lines.extend(deck.iter());
         lines.extend(l.areas.iter().map(|a| &a.0));
@@ -683,6 +812,51 @@ impl Inputs<'_> {
             }
         }
         out
+    }
+
+    /// Middles of the junctions where pavements meet: those of concrete, and
+    /// those of asphalt.  The most important street decides.
+    fn mixed_junctions(&self, nodes: &[NodeIx]) -> [Region; 2] {
+        let g = &*self.builder.roads;
+        let mut js: Vec<JunctionIx> = nodes
+            .iter()
+            .filter_map(|n| g.nodes[n.ix()].junction)
+            .collect();
+        js.sort();
+        js.dedup();
+        let mut out: [Vec<Contour>; 2] = Default::default();
+        for j in js {
+            let arms = self.builder.arms(j);
+            let edge = |a: &Arm| a.chain.first().map(|c| &g.edges[c.0.ix()]);
+            let mut kinds = arms.iter().filter_map(edge).map(|e| e.surface);
+            let first = kinds.next();
+            if kinds.all(|k| Some(k) == first) {
+                continue;
+            }
+            let Some(best) = arms.iter().filter_map(edge).map(|e| e.class as u8).min() else {
+                continue;
+            };
+            let concrete = arms
+                .iter()
+                .filter_map(edge)
+                .filter(|e| e.class as u8 == best)
+                .all(|e| e.surface == Surface::Concrete);
+            let quads: Vec<Contour> = arms
+                .iter()
+                .filter(|a| !a.path.is_empty())
+                .map(|a| {
+                    let ends = [a.path.at(0.0), a.path.at(a.trim)];
+                    let [a, b] = ends.map(|(p, t, half)| {
+                        let n = t.perp() * (half + 0.4);
+                        (p - self.origin - n, p - self.origin + n)
+                    });
+                    shape([a.0, b.0, b.1, a.1])
+                })
+                .collect();
+            let middle = Region::union(&quads).offset(13.0).offset(-13.0);
+            out[usize::from(!concrete)].extend(middle.contours);
+        }
+        out.map(|c| Region::union(&c))
     }
 
     /// Raised medians that the lane list carries inside one roadway.
@@ -1007,12 +1181,12 @@ impl Inputs<'_> {
                 _ if mall => Ground::Paving,
                 // Platforms and islands between the lanes of one roadway.
                 _ if s.street < -0.25 => Ground::Median { planted: false },
-                Some(gap) if s.curb > 0.5 => Ground::Median { planted: gap > 2.6 },
+                Some(gap) if s.curb > 0.5 && gap < 9.0 => Ground::Median { planted: gap > 2.6 },
                 _ => Ground::Land(kind),
             }
         };
         if l.street.contains(p) {
-            if l.slab.contains(p) {
+            if l.slab.contains(p) || l.panel.contains(p) {
                 return Some((Ground::TrackSlab, true));
             }
             if base && full && !l.pan.contains(p) && s.street > -GUTTER - 0.1 {
@@ -1025,6 +1199,9 @@ impl Inputs<'_> {
                 return Some((Ground::TrackSlab, true));
             }
             return Some((Ground::Sidewalk, false));
+        }
+        if l.panel.contains(p) {
+            return Some((Ground::TrackSlab, false));
         }
         if full && l.face.contains(p) {
             return Some((Ground::CurbFace, false));

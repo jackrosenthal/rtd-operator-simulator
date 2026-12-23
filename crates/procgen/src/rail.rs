@@ -58,6 +58,53 @@ impl Line {
         }
     }
 
+    fn open(&self, drape: &Drape, i: usize, t: f32) -> bool {
+        let q = self.p[i - 1].lerp(self.p[i], t) + self.n[i] * 0.3;
+        let z = self.z[i - 1] + (self.z[i] - self.z[i - 1]) * t;
+        drape.ground(q).is_none_or(|(g, _)| z - g > EMBEDDED)
+    }
+
+    /// Adds points where the track enters and leaves pavement, and lays the
+    /// rails on the pavement in between.
+    fn split(&mut self, drape: &Drape) {
+        const STEP: f32 = 0.4;
+        let mut i = 1;
+        while i < self.p.len() {
+            let (a, b) = (self.p[i - 1], self.p[i]);
+            let n = (a.distance(b) / STEP).ceil() as usize;
+            if n > 1 && inside((a + b) / 2.0) {
+                let at = |k: usize| (k as f32 + 0.5) / n as f32;
+                let first = self.open(drape, i, at(0));
+                let change = (1..n).find(|&k| self.open(drape, i, at(k)) != first);
+                let end = change.unwrap_or(n);
+                let end = if first { end } else { end.min(4) };
+                if end < n {
+                    let t = end as f32 / n as f32;
+                    self.p.insert(i, a.lerp(b, t));
+                    self.z
+                        .insert(i, self.z[i - 1] + (self.z[i] - self.z[i - 1]) * t);
+                    let normal = self.n[i - 1].lerp(self.n[i], t).normalize_or(self.n[i]);
+                    self.n.insert(i, normal);
+                }
+            }
+            i += 1;
+        }
+        let paved: Vec<bool> = (1..self.p.len())
+            .map(|i| inside((self.p[i - 1] + self.p[i]) / 2.0) && !self.open(drape, i, 0.5))
+            .collect();
+        for i in 0..self.p.len() {
+            if paved.get(i) == Some(&true) || i > 0 && paved[i - 1] {
+                for side in [RAIL, -RAIL] {
+                    if let Some((g, _)) = drape.ground(self.p[i] + self.n[i] * side)
+                        && g - self.z[i] < EMBEDDED
+                    {
+                        self.z[i] = self.z[i].max(g);
+                    }
+                }
+            }
+        }
+    }
+
     /// Signed distance to the left of the track, when `q` lies beside it.
     fn beside(&self, q: Vec2) -> Option<f32> {
         let mut best: Option<f32> = None;
@@ -92,12 +139,17 @@ pub fn build(
     origin: DVec2,
     m: &GroundMaterials,
 ) {
-    let lines: Vec<Line> = b
+    let mut lines: Vec<Line> = b
         .rails_within(origin - 8.0, origin + 520.0)
         .into_iter()
         .map(|r| Line::new(&b.rails.edges[r.ix()], origin, b.rail_part(r)))
         .filter(|l| l.p.len() > 1)
         .collect();
+    for l in &mut lines {
+        if let Some((_, drape)) = drapes.iter().find(|d| d.0 == l.part) {
+            l.split(drape);
+        }
+    }
     for (k, l) in lines.iter().enumerate() {
         let Some((_, drape)) = drapes.iter().find(|d| d.0 == l.part) else {
             continue;
@@ -108,10 +160,7 @@ pub fn build(
             let len = a.distance(c);
             let mid = (a + c) / 2.0;
             if inside(mid) {
-                let z = (l.z[i - 1] + l.z[i]) / 2.0;
-                let open = drape
-                    .ground(mid + l.n[i] * 0.3)
-                    .is_none_or(|(g, _)| z - g > EMBEDDED);
+                let open = l.open(drape, i, 0.5);
                 rails(chunks, l, i, s, open, m);
                 if open {
                     ties(chunks, &lines, k, i, s, drape, m);
@@ -130,7 +179,7 @@ fn rails(chunks: &mut Chunks, l: &Line, i: usize, s: f32, open: bool, m: &Ground
     let side_mat = if open { m.rail_side } else { m.rubber };
     for rail in [RAIL, -RAIL] {
         // Slightly proud of the slab where the track is embedded.
-        let lift = if open { 0.0 } else { 0.004 };
+        let lift = if open { 0.0 } else { 0.007 };
         // Traffic polishes the running band; the rest of the head stays dull.
         let top = |out: &mut MeshData, half: f32| {
             let (a, b) = (rail + half, rail - half);
@@ -201,10 +250,10 @@ fn rails(chunks: &mut Chunks, l: &Line, i: usize, s: f32, open: bool, m: &Ground
                         out,
                         m.sealant,
                         [
-                            at(i - 1, lo, 0.003),
-                            at(i, lo, 0.003),
-                            at(i, hi, 0.003),
-                            at(i - 1, hi, 0.003),
+                            at(i - 1, lo, 0.005),
+                            at(i, lo, 0.005),
+                            at(i, hi, 0.005),
+                            at(i - 1, hi, 0.005),
                         ],
                         [Vec3::Z; 4],
                         [Vec2::ZERO; 4],

@@ -164,7 +164,7 @@ impl GroundMaterials {
             }),
             sealant: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.1 },
-                ..Material::plain(srgb(0x1c1c1d), 0.45)
+                ..Material::plain(srgb(0x1c1c1d), 0.8)
             }),
             snow: up.add_material(&Material {
                 order: 3,
