@@ -112,6 +112,44 @@ fn leg_geometry(
     out
 }
 
+/// The angle between leg `i` and the next, or 0 at the end, and where only a
+/// kink in the map bends a street which goes straight on.
+fn corner(g: &[LegGeom], i: usize) -> f64 {
+    const AROUND: f64 = 25.0;
+    let Some(next) = g.get(i + 1) else {
+        return 0.0;
+    };
+    let node = next.pts[0].truncate();
+    // The way to a place `AROUND` meters off, and the heading there.
+    let far = |pts: &mut dyn Iterator<Item = DVec2>| {
+        let (mut at, mut left, mut heading) = (node, AROUND, DVec2::ZERO);
+        for p in pts {
+            let step = at.distance(p);
+            if step > 0.01 {
+                heading = p - at;
+            }
+            if step >= left {
+                at = at.lerp(p, left / step);
+                break;
+            }
+            left -= step;
+            at = p;
+        }
+        (at - node, heading)
+    };
+    let back = g[..=i].iter().rev().flat_map(|l| l.pts.iter().rev());
+    let on = g[i + 1..].iter().flat_map(|l| &l.pts);
+    let (from, before) = far(&mut back.map(|p| p.truncate()));
+    let (to, after) = far(&mut on.map(|p| p.truncate()));
+    let straight = |a: DVec2, b: DVec2| angle(-a, b).abs() < CORNER / 2.0;
+    let a = angle(g[i].end_dir, next.start_dir);
+    if straight(from, to) && straight(before, after) {
+        0.0
+    } else {
+        a
+    }
+}
+
 /// Lanes usable by a bus in the direction of travel, left to right, with
 /// their offsets to the right of the centerline.
 fn bus_lanes(e: &RoadEdge, forward: bool) -> Vec<(f64, Lane)> {
@@ -318,11 +356,12 @@ pub fn bus_path(
     let n = g.len();
     let attr = |i: usize| g[i].edge.map(|(e, f)| (&roads.edges[e].attr, f));
 
+    let corners: Vec<f64> = (0..n).map(|i| corner(&g, i)).collect();
     // The maneuver at the end of each leg.
     let moves: Vec<Option<Move>> = (0..n)
         .map(|i| {
             let next = g.get(i + 1)?;
-            let a = angle(g[i].end_dir, next.start_dir);
+            let a = corners[i];
             if a.abs() > CORNER {
                 return Some(if a > 0.0 { Move::Left } else { Move::Right });
             }
@@ -464,7 +503,7 @@ pub fn bus_path(
     let mut i = 0;
     while i < n {
         let mut j = i;
-        while j + 1 < n && angle(g[j].end_dir, g[j + 1].start_dir).abs() <= CORNER {
+        while j + 1 < n && corners[j].abs() <= CORNER {
             j += 1;
         }
         let (s0, s1) = (leg_start[i], leg_start[j + 1]);
@@ -479,15 +518,26 @@ pub fn bus_path(
             let want = d.abs() * if fast { 24.0 } else { 10.0 };
             let at = leg_start[k + 1];
             let into_turn = matches!(ahead[k + 1], Some((_, d)) if d < 45.0);
-            let room = g[k + 1].len * if into_turn { 0.6 } else { 0.9 };
             let len = want.clamp(12.0, 110.0);
+            // Meters for which the bus keeps about the same lane.
+            let stays = |legs: &mut dyn Iterator<Item = usize>, lane: f64| {
+                legs.take_while(|&l| (base[l] - lane).abs() < 2.0)
+                    .map(|l| g[l].len)
+                    .sum::<f64>()
+            };
+            let behind = 0.9 * stays(&mut (i..=k).rev(), base[k]);
+            let room = stays(&mut (k + 1..=j), base[k + 1]);
+            let stop = bumps.partition_point(|b| b.0 < at);
+            // The bus leaves a stop, or pulls up to one, in one lane.
+            let left = stop.checked_sub(1).map_or(s0, |s| bumps[s].0 + 2.0);
+            let next = bumps.get(stop).map_or(s1, |b| b.0 - b.2[0]);
             let (a, b) = if into_turn {
-                (at - 6.0, at + len.min(room.max(8.0)))
+                let b = at + len.min((0.6 * room).max(8.0));
+                // Several lanes take more room than the last block has.
+                ((at - 6.0).min((b - 6.0 * d.abs()).max(at - behind)), b)
             } else {
-                (
-                    at - (len / 2.0).min(g[k].len * 0.9),
-                    at + (len / 2.0).min(room),
-                )
+                let a = (at - (len / 2.0).min(behind)).max(left.min(at - 2.0));
+                (a, (a + len).min(at + 0.9 * room).min(next.max(at + 6.0)))
             };
             steps.push((a, b.max(a + 4.0), d));
         }
@@ -738,6 +788,43 @@ pub fn rail_path(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kink_is_no_corner() {
+        let legs = |points: &[(f64, f64)]| -> Vec<LegGeom> {
+            let points = points.windows(2).map(|w| {
+                let [a, b] = [w[0], w[1]].map(|(x, y)| DVec2::new(x, y));
+                let dir = (b - a).normalize();
+                LegGeom {
+                    pts: vec![a.extend(0.0), b.extend(0.0)],
+                    len: a.distance(b),
+                    start_dir: dir,
+                    end_dir: dir,
+                    edge: None,
+                }
+            });
+            points.collect()
+        };
+        // The street jogs by two meters at a crossing.
+        let jog = legs(&[
+            (0.0, 0.0),
+            (60.0, 0.0),
+            (66.0, 2.0),
+            (72.0, -1.5),
+            (130.0, 0.0),
+        ]);
+        assert!(angle(jog[1].end_dir, jog[2].start_dir).abs() > CORNER);
+        assert_eq!(corner(&jog, 1), 0.0);
+        // A turn whose corner is cut by a short leg.
+        let turn = legs(&[(0.0, 0.0), (60.0, 0.0), (66.0, 6.0), (66.0, 70.0)]);
+        assert!(corner(&turn, 0) > CORNER && corner(&turn, 1) > CORNER);
+        // A turn over a gap which the map leaves in the new street.
+        let mut gap = legs(&[(0.0, 0.0), (60.0, 0.0), (62.0, 0.0), (60.0, 90.0)]);
+        gap.remove(1);
+        gap[1].pts[0].x = 60.0;
+        gap[1].pts[0].y = 22.0;
+        assert!(corner(&gap, 0) > CORNER);
+    }
 
     #[test]
     fn unfolding_keeps_a_vehicle_going_forward() {
