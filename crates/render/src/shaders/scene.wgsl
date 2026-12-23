@@ -246,7 +246,8 @@ fn second_tint(inst: Instance, material_flags: u32) -> vec3f {
 }
 
 struct Varyings {
-    @builtin(position) clip: vec4f,
+    // Equal to the depth that `vs_depth` leaves.
+    @builtin(position) @invariant clip: vec4f,
     // Relative to the view.
     @location(0) position: vec3f,
     // Equals the world position modulo 256 m.

@@ -315,6 +315,11 @@ pixel each frame, so thin wires and small letters fill in within half a second.
 The interface is drawn afterwards at full size.  When `Settings::frame_budget`
 is set, the drawn size follows the measured time, down to `min_scale`.
 
+The main view draws the depth of all solid surfaces before their materials, so
+hidden pixels cost little.  `vs` and `vs_depth` must place a vertex at exactly the
+same position.  In light shaders, `samples(full, few)` gives the number of
+samples to take; Low takes the few.
+
 Close levels of a vehicle model (`Uploader::upload_close_lods`) show only in the
 main view.  Mirrors and shadows start at the level after them.
 

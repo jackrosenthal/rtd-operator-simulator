@@ -106,7 +106,7 @@ fn fs_decal(v: Varyings) -> Targets {
 // Depth only.
 
 struct Depth {
-    @builtin(position) clip: vec4f,
+    @builtin(position) @invariant clip: vec4f,
     @location(0) uv: vec2f,
     @location(1) @interpolate(flat) ids: vec2u,
 }

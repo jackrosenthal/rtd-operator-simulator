@@ -350,6 +350,20 @@ pub(crate) fn begin<'e>(
     })
 }
 
+/// Goes on with the depth of an earlier pass.
+pub(crate) fn depth_again(
+    view: &wgpu::TextureView,
+) -> Option<wgpu::RenderPassDepthStencilAttachment<'_>> {
+    Some(wgpu::RenderPassDepthStencilAttachment {
+        view,
+        depth_ops: Some(wgpu::Operations {
+            load: wgpu::LoadOp::Load,
+            store: wgpu::StoreOp::Store,
+        }),
+        stencil_ops: None,
+    })
+}
+
 /// Clears to the far plane, or attaches read-only.
 pub(crate) fn depth(
     view: &wgpu::TextureView,

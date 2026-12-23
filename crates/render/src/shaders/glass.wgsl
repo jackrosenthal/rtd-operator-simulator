@@ -150,7 +150,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let key = key_light();
     let seen = sun_visibility(s.main, n, noise);
     if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }
-    reflected += all_lights(s, noise).specular;
+    if !inside || (frame.features & FEATURE_FULL) != 0u { reflected += all_lights(s, noise).specular; }
     let has_room = (m.flags & MAT_ROOM) != 0u;
     if has_room && inside && view.kind == 0u {
         // Both faces of the pane reflect.

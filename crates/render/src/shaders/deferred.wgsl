@@ -163,7 +163,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             } else {
                 seen = sun_visibility(s.main, s.normal, noise);
             }
-            if (frame.features & FEATURE_RAY_SUN) == 0u && seen > 0.0 && view.kind == 0u && length(p) < 60.0 {
+            if (frame.features & (FEATURE_RAY_SUN | FEATURE_FULL)) == FEATURE_FULL && seen > 0.0 && view.kind == 0u && length(p) < 60.0 {
                 seen *= contact(p, s.normal, noise);
             }
             if seen > 0.0 {
@@ -227,13 +227,14 @@ fn fs(in: Screen) -> @location(0) vec4f {
         let skyline = mix(smoothstep(-0.05, 0.25, look.z + 0.06), 1.0, s.roughness * 0.7);
         var env = env_specular(look, s.roughness) * mix(0.45, 1.0, skyline) * spec_ao;
         env = mix(env, vec3f(luminance(env)), 0.7 * covered);
-        var coat_env = env_specular(mirror, 0.03) * mix(0.45, 1.0, smoothstep(-0.02, 0.2, mirror.z)) * sky;
+        let coated = s.model == MODEL_CAR_PAINT;
+        var coat_env = vec3f(0.0);
+        if coated { coat_env = env_specular(mirror, 0.03) * mix(0.45, 1.0, smoothstep(-0.02, 0.2, mirror.z)) * sky; }
         if probed {
             // Rough lobes see what the probes see, and sharp ones the relief.
             let open_env = env_specular(look, s.roughness);
             let lobe = glow_radiance(glow, look);
             env = mix(open_env * reach, lobe, smoothstep(0.35, 0.75, s.roughness)) * spec_ao;
-            let coated = s.model == MODEL_CAR_PAINT;
             let traced = view.kind == 0u && (frame.features & FEATURE_RAY_REFLECTIONS) != 0u;
             if (s.roughness < 0.4 || coated) && !indoor && !traced {
                 let start = s.main + s.normal * 0.3;
@@ -249,7 +250,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             hit = textureSampleLevel(reflection_map, clamp_sampler, in.uv, 0.0);
         }
         let reflected = env * (1.0 - hit.a) + hit.rgb / state.exposure;
-        if s.model == MODEL_CAR_PAINT {
+        if coated {
             let fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * s.param;
             let coat = coat_env * (1.0 - hit.a) + hit.rgb / state.exposure;
             specular += coat * fc + env * env_brdf(s.f0, s.roughness, nv) * (1.0 - fc);

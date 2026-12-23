@@ -128,6 +128,14 @@ fn blockers(c: u32, s: vec3f, reach: f32, count: u32, noise: f32) -> f32 {
 fn filter_cascade(first: u32, at: vec3f, p: vec3f, noise: f32) -> f32 {
     var c = first;
     var s = at;
+    if (frame.features & FEATURE_FULL) == 0u {
+        let edge = 1.5 / f32(textureDimensions(cascade_map).x);
+        var few = 0.0;
+        for (var i = 0u; i < 4u; i++) {
+            few += textureSampleCompareLevel(cascade_map, shadow_sampler, s.xy + vogel(i, 4u, noise) * edge, c, s.z);
+        }
+        return few / 4.0;
+    }
     // Search as wide as the penumbra of a tall building.
     let wide = blockers(c, s, clamp(frame.cascade_texel[c] * 40.0, 0.25, 1.2), 8u, noise);
     if wide < 0.0 { return 1.0; }
@@ -499,8 +507,9 @@ fn through_air(color: vec3f, p: vec3f) -> vec3f {
     if state.roof > 0.0 || frame.visibility < 60000.0 {
         open = 0.0;
         let noise = fract(dot(p, vec3f(7.13, 5.77, 9.31)));
-        for (var i = 0; i < 3; i++) {
-            open += open_air(p * (f32(i) + 0.3 + 0.4 * noise) / 3.0, noise) / 3.0;
+        let count = samples(3, 1);
+        for (var i = 0; i < count; i++) {
+            open += open_air(p * (f32(i) + 0.3 + 0.4 * noise) / f32(count), noise) / f32(count);
         }
     }
     var c = color * air.a + air.rgb * shade * open;

@@ -142,6 +142,7 @@ const FEATURE_RAY_SUN = 128u;
 const FEATURE_RAY_LAMPS = 256u;
 const FEATURE_RAY_REFLECTIONS = 512u;
 const FEATURE_RAY_BOUNCES = 1024u;
+const FEATURE_FULL = 2048u;
 
 const MODEL_STANDARD = 0u;
 const MODEL_CAR_PAINT = 1u;
@@ -200,6 +201,11 @@ fn fbm(p: vec2f) -> f32 {
     return value_noise(p) * 0.5 + value_noise(p * 2.03 + 17.1) * 0.3 + value_noise(p * 4.11 + 5.7) * 0.2;
 }
 
+// How many samples to take.  Fewer lean on the temporal filter.
+fn samples(full: i32, few: i32) -> i32 {
+    return select(few, full, (frame.features & FEATURE_FULL) != 0u);
+}
+
 // Interleaved gradient noise, shifted every frame when frames accumulate.
 fn dither(pixel: vec2f) -> f32 {
     var p = floor(pixel);
@@ -250,9 +256,10 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> f32 {
     if edge > 0.98 { return 1.0 - state.roof * (1.0 - open_air(p, noise)); }
     let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
     var open = 0.0;
-    for (var i = 0; i < 8; i++) {
+    let count = samples(8, 3);
+    for (var i = 0; i < count; i++) {
         let a = f32(i) * 2.39996 + noise * TAU;
-        let r = sqrt((f32(i) + 0.5) / 8.0);
+        let r = sqrt((f32(i) + 0.5) / f32(count));
         let o = vec2f(cos(a), sin(a)) * r;
         let near = c.xy + o * 0.7 * per_meter;
         let gap = (textureSampleLevel(precipitation_map, point_sampler, near, 0) - c.z) * frame.precipitation_depth;
@@ -261,10 +268,10 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> f32 {
         let top = (textureSampleLevel(precipitation_map, point_sampler, far, 0) - c.z) * frame.precipitation_depth;
         open += 1.0 - smoothstep(0.1, 0.4, top);
     }
-    open /= 8.0;
+    open /= f32(count);
     // Little light finds the way around a small roof, and less under a wide one.
     var around = 0.0;
-    if open < 1.0 { around = 0.12 * saturate(open_ring(c.xyz, 36.0, 8, noise) * 1.4 - 0.2); }
+    if open < 1.0 { around = 0.12 * saturate(open_ring(c.xyz, 36.0, samples(8, 3), noise) * 1.4 - 0.2); }
     return mix(max(open, around + open * 0.9), 1.0, smoothstep(0.85, 0.98, edge) * (1.0 - state.roof));
 }
 
@@ -310,16 +317,17 @@ fn open_sky(p: vec3f, n: vec3f) -> f32 {
     let rise = -n.xy / max(n.z, 0.3);
     let bias = 0.0025 + length(rise) * 0.15 / frame.precipitation_depth;
     var open = 0.0;
-    for (var i = 0; i < 6; i++) {
+    let count = samples(6, 3);
+    for (var i = 0; i < count; i++) {
         let a = f32(i) * 2.39996 + 0.5;
-        let d = vec2f(cos(a), sin(a)) * sqrt((f32(i) + 0.5) / 6.0);
+        let d = vec2f(cos(a), sin(a)) * sqrt((f32(i) + 0.5) / f32(count));
         let o = d * vec2f(1.0, -1.0) * per_meter;
         let up = dot(rise, d) / frame.precipitation_depth;
         let gap = (textureSampleLevel(precipitation_map, point_sampler, q.xy + o * 0.4, 0) - q.z - up * 0.4) * frame.precipitation_depth;
         let spread = 0.04 + max(gap, 0.0) * 0.25;
         open += textureSampleCompareLevel(precipitation_map, shadow_sampler, q.xy + o * spread, q.z + up * spread + bias);
     }
-    return open / 6.0;
+    return open / f32(count);
 }
 
 // Candela over the candela straight down, of optics that spread light along

@@ -24,6 +24,9 @@ pub struct Settings {
     pub shadowed_lamps: u32,
     /// Street lamps that each leave a highlight on wet pavement.
     pub glints: u32,
+    /// Soft shadows, shadows at points of contact, and more samples per pixel
+    /// for all light.
+    pub fine_shading: bool,
     pub ambient_occlusion: bool,
     pub reflections: bool,
     /// Ray tracing, on cards with ray queries; each falls back to the effects
@@ -75,6 +78,7 @@ impl Settings {
             shadowed_lights: 4,
             shadowed_lamps: 2,
             glints: 24,
+            fine_shading: true,
             ambient_occlusion: true,
             reflections: true,
             ray_reflections: false,
@@ -108,6 +112,7 @@ impl Settings {
                 shadowed_lights: 0,
                 shadowed_lamps: 0,
                 glints: 0,
+                fine_shading: false,
                 ambient_occlusion: false,
                 reflections: false,
                 surface_relief: false,

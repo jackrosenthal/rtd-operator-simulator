@@ -7,10 +7,10 @@ use crate::camera::Camera;
 use crate::cull::Culling;
 use crate::draws::{CullView, Draws, ensure, split};
 use crate::frame::{
-    DEPTH, FEATURE_AO, FEATURE_PRECIPITATION_MAP, FEATURE_PROBES, FEATURE_RAY_BOUNCES,
-    FEATURE_RAY_LAMPS, FEATURE_RAY_REFLECTIONS, FEATURE_RAY_SUN, FEATURE_REFLECTIONS,
-    FEATURE_RELIEF, FEATURE_TEMPORAL, FEATURE_VOLUMETRICS, FrameUniform, HDR, SPRAYS, Shared,
-    VIEW_STRIDE, ViewUniform, offsets,
+    DEPTH, FEATURE_AO, FEATURE_FULL, FEATURE_PRECIPITATION_MAP, FEATURE_PROBES,
+    FEATURE_RAY_BOUNCES, FEATURE_RAY_LAMPS, FEATURE_RAY_REFLECTIONS, FEATURE_RAY_SUN,
+    FEATURE_REFLECTIONS, FEATURE_RELIEF, FEATURE_TEMPORAL, FEATURE_VOLUMETRICS, FrameUniform, HDR,
+    SPRAYS, Shared, VIEW_STRIDE, ViewUniform, offsets,
 };
 use crate::geometry::Geometry;
 use crate::gi::{self, Gi, Grids};
@@ -22,8 +22,8 @@ use crate::lights::{self, Kept, LightSet, SHADOWS};
 use crate::material::{Bucket, Surface};
 use crate::mips::MipGenerator;
 use crate::pass::{
-    Res, Slot, TextureSpec, begin, bind, color, compute, depth, fullscreen, layout, module,
-    pipeline_layout, view, view_of,
+    Res, Slot, TextureSpec, begin, bind, color, compute, depth, depth_again, fullscreen, layout,
+    module, pipeline_layout, view, view_of,
 };
 use crate::post::{Groups, Post};
 use crate::rays::Rays;
@@ -90,6 +90,8 @@ const PRECIPITATION_RESOLUTION: u32 = 1024;
 const FOG_RANGE: f32 = 160.0;
 
 struct Pipelines {
+    /// Depth of the solid surfaces, before `gbuffer`.
+    first: wgpu::RenderPipeline,
     gbuffer: [wgpu::RenderPipeline; 3],
     depth: [wgpu::RenderPipeline; 2],
     relief: wgpu::RenderPipeline,
@@ -590,6 +592,7 @@ impl Renderer {
             && (w.visibility < 30_000.0 || w.rain > 0.0 || w.snow > 0.0 || !scene.spray.is_empty());
         let mut features = 0;
         for (bit, on) in [
+            (FEATURE_FULL, s.fine_shading),
             (FEATURE_AO, s.ambient_occlusion),
             (FEATURE_REFLECTIONS, s.reflections),
             (FEATURE_VOLUMETRICS, foggy),
@@ -1038,6 +1041,15 @@ impl Renderer {
         s: &Surfaces,
         index: usize,
     ) -> u32 {
+        // Materials cost far more than triangles, so hidden pixels go first.
+        // Mirrors are too small for that to pay.
+        let main = index == 0;
+        if main {
+            let mut pass = begin(encoder, "depth", &[], depth(&s.depth, true));
+            self.geometry_pass(&mut pass, frame, views, tables, index);
+            pass.set_pipeline(&self.pipelines.first);
+            self.draws.draw(gpu, &mut pass, index, Bucket::Opaque);
+        }
         let mut pass = begin(
             encoder,
             "gbuffer",
@@ -1048,7 +1060,11 @@ impl Renderer {
                 color(&s.motion, Some(0.0)),
                 color(&s.emissive, Some(0.0)),
             ],
-            depth(&s.depth, true),
+            if main {
+                depth_again(&s.depth)
+            } else {
+                depth(&s.depth, true)
+            },
         );
         self.geometry_pass(&mut pass, frame, views, tables, index);
         let buckets = [Bucket::Opaque, Bucket::Cutout, Bucket::Decal];
@@ -1056,7 +1072,7 @@ impl Renderer {
             pass.set_pipeline(pipeline);
             self.draws.draw(gpu, &mut pass, index, bucket);
         }
-        buckets.len() as u32
+        buckets.len() as u32 + u32::from(main)
     }
 
     fn scene_group(&self, gpu: &Gpu, views: &wgpu::TextureView) -> wgpu::BindGroup {
@@ -1612,19 +1628,21 @@ impl Pipelines {
             slope_scale: -1.75,
             clamp: 0.0,
         };
-        let depth = [None, Some("fs_depth")].map(|fragment| {
+        let depth_only = |fragment, cull, bias| {
             MeshPipeline {
                 module: &code,
                 layout: &geometry,
                 vertex: "vs_depth",
                 fragment,
                 targets: &[],
-                cull: None,
+                cull,
                 write_depth: true,
-                bias: away,
+                bias,
             }
             .build(gpu, "depth")
-        });
+        };
+        let first = depth_only(None, back, Default::default());
+        let depth = [None, Some("fs_depth")].map(|fragment| depth_only(fragment, None, away));
 
         let relief = mesh(
             "fs_relief",
@@ -1699,6 +1717,7 @@ impl Pipelines {
         let fog_layout = pipeline_layout(gpu, &[f, v, Some(&layouts.fog_out), light]);
         let windshield_layout = pipeline_layout(gpu, &[f, Some(&layouts.windshield)]);
         Self {
+            first,
             gbuffer,
             depth,
             relief,

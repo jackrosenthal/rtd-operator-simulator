@@ -23,6 +23,7 @@ pub(crate) const FEATURE_RAY_SUN: u32 = 128;
 pub(crate) const FEATURE_RAY_LAMPS: u32 = 256;
 pub(crate) const FEATURE_RAY_REFLECTIONS: u32 = 512;
 pub(crate) const FEATURE_RAY_BOUNCES: u32 = 1024;
+pub(crate) const FEATURE_FULL: u32 = 2048;
 
 /// Clouds of mist per frame; matches `frame.wgsl`.
 pub(crate) const SPRAYS: usize = 16;
