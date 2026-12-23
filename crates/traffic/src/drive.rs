@@ -252,6 +252,14 @@ impl Temper {
         self.accel * (free - (desired / gap.max(0.1)).powi(2))
     }
 
+    /// Acceleration to be behind the rear of someone in the lane beside, now
+    /// `gap` meters ahead, when both lanes become one after `left` meters.
+    pub fn fall_back(&self, v: f64, gap: f64, lead: f64, left: f64) -> f64 {
+        let time = (left / v.max(1.0)).max(0.7);
+        let short = self.standoff + v * self.headway * 0.5 - gap - (lead - v) * time;
+        (-2.0 * short / (time * time)).clamp(-4.5, self.accel)
+    }
+
     pub fn cruise(&self, v: f64, wanted: f64) -> f64 {
         if v > wanted {
             // Coast or brake lightly down to a lower speed.
@@ -485,17 +493,20 @@ fn order(o: Owner) -> u32 {
 }
 
 /// Where two ways join without a stop, whoever yields keeps behind the others
-/// ahead of the point where they meet.  Lists gaps and speeds.
+/// who come first, and everyone keeps behind the player's bus.  Lists gaps,
+/// speeds, and meters left to where they meet.
 pub fn ahead_of_merge<'a>(
     hub: &'a Hub,
     me: &'a Claim,
     others: &'a [Claim],
-) -> impl Iterator<Item = (f64, f64)> + 'a {
+) -> impl Iterator<Item = (f64, f64, f64)> + 'a {
     let mine = me.mv.map(usize::from);
-    let yields = hub.merge && me.ahead < 60.0 && mine.is_some_and(|m| hub.moves[m].yields);
+    let near = me.ahead < 60.0_f64.max(me.speed * 5.0);
+    let yields = mine.is_some_and(|m| hub.moves[m].yields);
     others
         .iter()
-        .filter(move |c| yields && c.owner != me.owner)
+        .filter(move |c| hub.merge && near && c.owner != me.owner && c.mv != me.mv)
+        .filter(move |c| yields || c.owner == Owner::Player)
         .filter_map(move |c| {
             let (a, b) = (mine?, c.mv? as usize);
             let same = c.to.is_none() || me.to.is_none() || c.to == me.to;
@@ -504,9 +515,11 @@ pub fn ahead_of_merge<'a>(
             }
             let (x, y) = (hub.zone(a, b)?, hub.zone(b, a)?);
             let front = (me.ahead + x.end) - (c.ahead + y.end);
-            // Behind both the other's front and, with some room, the rear.
-            let closing = (c.speed - me.speed).max(0.0) * 1.5;
-            (front > -me.length - 1.0 - closing).then_some((front - c.length, c.speed))
+            let left = (me.ahead + x.start).max(0.0);
+            // Meters which they gain on the way there.
+            let time = (left / me.speed.max(3.0)).clamp(1.5, 4.0);
+            let closing = (c.speed - me.speed).max(0.0) * time;
+            (front > -1.0 - closing).then_some((front - c.length, c.speed, left))
         })
 }
 

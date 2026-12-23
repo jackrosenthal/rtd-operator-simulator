@@ -1421,7 +1421,7 @@ impl Traffic {
                 && n.front > 0.0
                 && (n.speed > 0.5 || speed > 3.0)
             {
-                let behind = t.follow(speed, wanted, n.gap.max(1.0), n.speed).max(-5.5);
+                let behind = t.fall_back(speed, n.gap, n.speed, line.len() - at);
                 if behind < accel {
                     accel = behind;
                     cause = Cause::Courtesy;
@@ -1555,8 +1555,8 @@ impl Traffic {
                 {
                     lets_in = true;
                 }
-                for (gap, lead) in ahead_of_merge(&g.hub, me, claims) {
-                    let behind = t.follow(speed, wanted, gap.max(1.0), lead).max(-3.5);
+                for (gap, lead, left) in ahead_of_merge(&g.hub, me, claims) {
+                    let behind = t.fall_back(speed, gap, lead, left);
                     if behind < accel {
                         accel = behind;
                         cause = Cause::Courtesy;
