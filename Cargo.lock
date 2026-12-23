@@ -4042,6 +4042,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "geo",
  "glam",
  "jiff",
  "rand",

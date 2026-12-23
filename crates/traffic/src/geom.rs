@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use geo::{LineString, SimplifyIdx};
 use glam::{DVec2, DVec3};
 
 /// A polyline measured in horizontal meters.
@@ -13,6 +14,8 @@ pub struct Line {
 
 /// Curves with a greater radius slow nobody down.
 const GENTLE: f64 = 400.0;
+/// Meters by which drivers round off the corners of a line.
+const CUT: f64 = 0.4;
 
 impl Line {
     /// Drops repeated points.  A line always has at least two points.
@@ -32,12 +35,19 @@ impl Line {
             line.p.push(line.p[0] + DVec3::X * 0.02);
             line.s.push(0.02);
         }
-        for i in 1..line.p.len() - 1 {
-            let s = line.s[i];
+        // Stray points of a wide curve are no corners.
+        let flat: LineString = line.p.iter().map(|p| (p.x, p.y)).collect();
+        for k in flat.simplify_idx(CUT).windows(3) {
+            let (a, s, b) = (line.s[k[0]], line.s[k[1]], line.s[k[2]]);
+            let [p, q, r] = [k[0], k[1], k[2]].map(|i| line.p[i].truncate());
+            let half = (angle(q - p, r - q).abs() / 2.0).min(1.5);
+            let room = (s - a).min(b - s) / 2.0;
+            let round = (CUT / (1.0 / half.cos() - 1.0)).min(room / half.tan());
             let w = 4.0;
             let turn = angle(line.at(s - w).1, line.at(s + w).1).abs();
-            if turn * GENTLE > 2.0 * w {
-                line.bends.push((s, 2.0 * w / turn));
+            let radius = round.max(2.0 * w / turn);
+            if radius < GENTLE {
+                line.bends.push((s, radius));
             }
         }
         line
