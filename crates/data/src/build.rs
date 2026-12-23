@@ -1231,7 +1231,8 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             })
         },
     );
-    let (osm, dem): (Osm, Raster) = (osm?, dem?);
+    let (osm, mut dem): (Osm, Raster) = (osm?, dem?);
+    dem.restore_dam();
     t.lap("OpenStreetMap and elevation");
 
     let key = format!(

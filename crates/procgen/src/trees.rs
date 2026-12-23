@@ -23,10 +23,11 @@ pub enum Species {
     Spruce,
     AustrianPine,
     Ponderosa,
+    DouglasFir,
 }
 
 impl Species {
-    pub const ALL: [Species; 9] = [
+    pub const ALL: [Species; 10] = [
         Species::Honeylocust,
         Species::Ash,
         Species::Elm,
@@ -36,8 +37,14 @@ impl Species {
         Species::Spruce,
         Species::AustrianPine,
         Species::Ponderosa,
+        Species::DouglasFir,
     ];
-    pub const CONIFERS: [Species; 3] = [Species::Spruce, Species::AustrianPine, Species::Ponderosa];
+    pub const CONIFERS: [Species; 4] = [
+        Species::Spruce,
+        Species::AustrianPine,
+        Species::Ponderosa,
+        Species::DouglasFir,
+    ];
 
     pub fn evergreen(self) -> bool {
         Self::CONIFERS.contains(&self)
@@ -135,6 +142,16 @@ impl Species {
                 bark: rgb(0xc88a62),
                 ..base
             },
+            DouglasFir => Habit {
+                height: 17.0,
+                fork: 0.07,
+                spread: 0.165,
+                profile: |t| ((1.0 - t) * 1.12).min(1.0).powf(0.75) * (0.72 + 1.6 * t).min(1.0),
+                girth: 0.014,
+                rise: -0.04,
+                bark: rgb(0x7d6f64),
+                ..base
+            },
         }
     }
 
@@ -153,6 +170,7 @@ impl Species {
             Spruce => return f(1.0, 0x5d7468, 0x49604e),
             AustrianPine => return f(1.0, 0x4a5c36, 0x5a6b40),
             Ponderosa => return f(1.0, 0x687a44, 0x7d8a50),
+            DouglasFir => return f(1.0, 0x42563a, 0x536544),
             Crabapple if (108..132).contains(&day) => return f(1.0, 0xf2b9cc, 0xe58aac),
             _ => {}
         }
@@ -184,7 +202,7 @@ impl Species {
     fn sprig(self) -> Sprig {
         match self {
             Species::Honeylocust => Sprig::Feathery,
-            Species::Spruce => Sprig::Spray,
+            Species::Spruce | Species::DouglasFir => Sprig::Spray,
             Species::AustrianPine | Species::Ponderosa => Sprig::Tuft,
             _ => Sprig::Broad,
         }
@@ -506,7 +524,7 @@ fn conifer(
         sides,
         false,
     );
-    let spruce = s == Species::Spruce;
+    let spruce = s.sprig() == Sprig::Spray;
     let whorls = match (spruce, coarse) {
         (true, false) => 27,
         (true, true) => 14,

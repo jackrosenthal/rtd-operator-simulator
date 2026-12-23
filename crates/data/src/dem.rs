@@ -112,6 +112,20 @@ pub struct Raster {
     pub z: Vec<f32>,
 }
 
+/// Barker Dam's crest from the north, along the water.
+pub fn dam_crest() -> [DVec2; 7] {
+    [
+        (39.967189, -105.482613),
+        (39.966925, -105.482538),
+        (39.966581, -105.482455),
+        (39.966212, -105.482381),
+        (39.965866, -105.482312),
+        (39.965566, -105.482284),
+        (39.965277, -105.482247),
+    ]
+    .map(|(lat, lon)| geo::project(lat, lon))
+}
+
 impl Raster {
     fn build(files: &[GeoTiff], bounds: Bounds, cell: f64) -> Self {
         let min = (bounds.0 / cell).floor().as_ivec2();
@@ -159,6 +173,45 @@ impl Raster {
     pub fn district(sources: &Path, bounds: Bounds, cell: f64) -> Result<Self> {
         let files = load(sources, "13", &DEM_FINE)?;
         Ok(Self::build(&files, bounds, cell))
+    }
+
+    /// Barker Dam, which the survey left out and smeared into a slope: brings
+    /// the reservoir up to the crest, and clears the valley below.
+    pub fn restore_dam(&mut self) {
+        /// Meters from the crest to land that the survey shows as built.
+        const ABOVE: f64 = 45.0;
+        const BELOW: f64 = 46.0;
+        let line = dam_crest();
+        let (first, last) = (line[0], line[6]);
+        let out = (last - first).perp().normalize();
+        let (lo, hi) = (first.min(last) - 60.0, first.max(last) + 60.0);
+        let old = |p: DVec2| self.at(p) as f32;
+        let mut fixed = Vec::new();
+        for j in (lo.y / self.cell) as i32..=(hi.y / self.cell) as i32 {
+            for i in (lo.x / self.cell) as i32 - 1..=(hi.x / self.cell) as i32 {
+                let p = DVec2::new(i as f64, j as f64) * self.cell;
+                let near = line.windows(2).find_map(|w| {
+                    let t = (p - w[0]).dot(w[1] - w[0]) / w[0].distance_squared(w[1]);
+                    (0.0..1.0).contains(&t).then(|| w[0].lerp(w[1], t))
+                });
+                let Some(crest) = near else { continue };
+                let z = self.at(p) as f32;
+                let d = (p - crest).dot(out);
+                if (-ABOVE..-6.0).contains(&d) {
+                    fixed.push((i, j, z.max(old(crest - out * ABOVE))));
+                } else if (-6.0..BELOW).contains(&d) {
+                    let slope = 0.2 * (BELOW - d) as f32;
+                    fixed.push((i, j, z.min(old(crest + out * BELOW) + slope)));
+                }
+            }
+        }
+        for (i, j, z) in fixed {
+            let (x, y) = (i - self.min.x, j - self.min.y);
+            let inside = 0..self.width as i32;
+            if inside.contains(&x) && (0..self.height as i32).contains(&y) {
+                self.z[y as usize * self.width + x as usize] = z;
+            }
+        }
     }
 
     pub fn get(&self, i: i32, j: i32) -> f32 {

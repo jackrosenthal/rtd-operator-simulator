@@ -618,13 +618,16 @@ fn stops(out: &mut Placer) -> Result<()> {
 }
 
 /// Plants trees where no inventory reaches: yards, woods, and foothills.
-pub fn scatter(env: &Env, id: TileId, terrain: &[f32], props: &mut Vec<Prop>) {
-    let o = id.origin();
-    let mapped: Vec<DVec2> = props
+pub fn scatter(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &mut Vec<Prop>) {
+    let mean = terrain.iter().sum::<f32>() / terrain.len() as f32;
+    let (low, high) = terrain
         .iter()
-        .filter(|p| matches!(p.kind, PropKind::Tree { .. }))
-        .map(|p| DVec2::new(p.pos[0] as f64, p.pos[1] as f64))
-        .collect();
+        .fold((f32::MAX, f32::MIN), |(l, h), z| (l.min(*z), h.max(*z)));
+    if mean > 1900.0 || high - low > 120.0 {
+        return forest(env, id, terrain, lines, props);
+    }
+    let o = id.origin();
+    let mapped: Vec<DVec2> = trees_of(props).collect();
     let index: RTree<[f64; 2]> = RTree::bulk_load(mapped.iter().map(|p| p.to_array()).collect());
     let crowd = |p: DVec2, r: f64| index.locate_within_distance(p.to_array(), r * r).count();
     let mut add = |p: DVec2, h: f64, c: bool| {
@@ -633,12 +636,6 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], props: &mut Vec<Prop>) {
         }
     };
     let box_ = rstar::AABB::from_corners(o.to_array(), (o + TILE_SIZE).to_array());
-    let mean = terrain.iter().sum::<f32>() / terrain.len() as f32;
-    let (low, high) = terrain
-        .iter()
-        .fold((f32::MAX, f32::MIN), |(l, h), z| (l.min(*z), h.max(*z)));
-    let steep = high - low > 120.0;
-    let hills = mean > 1900.0 || steep;
     for b in env.footprint_ix.locate_in_envelope(box_) {
         let f = &env.footprints[b.data];
         if !(80.0..500.0).contains(&f.area) || crowd(f.center, 22.0) > 1 {
@@ -649,56 +646,122 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], props: &mut Vec<Prop>) {
         for k in 0..count as u64 {
             let a = r(31 + k) * std::f64::consts::TAU;
             let d = f.area.sqrt() * 0.75 + 2.0 + 6.0 * r(41 + k);
-            let c = r(51 + k) < if hills { 0.8 } else { 0.22 };
             add(
                 f.center + DVec2::from_angle(a) * d,
                 4.0 + 7.5 * r(61 + k),
-                c,
+                r(51 + k) < 0.22,
             );
         }
     }
-    if !hills && !env.zones.planted(id) {
+    if !env.zones.planted(id) {
         return;
     }
-    // Jittered grid over woods, parks, and wild slopes.
+    // Jittered grid over woods and parks.
     const CELL: f64 = 9.0;
     let n = (TILE_SIZE / CELL) as i64;
-    let side = terrain.len().isqrt();
-    // Rise toward the south, per meter: north slopes hold snow, and grow trees.
-    let shade = |p: DVec2| {
-        let step = TILE_SIZE / (side - 1) as f64;
-        let q = ((p - o) / step)
-            .as_uvec2()
-            .min(glam::UVec2::splat(side as u32 - 2));
-        let at = |y: usize| terrain[y * side + q.x as usize] as f64;
-        (at(q.y as usize) - at(q.y as usize + 1)) / step
-    };
     for i in 0..n {
         for j in 0..n {
             let (gx, gy) = (id.x as i64 * n + i, id.y as i64 * n + j);
             let r = |s| geom::hash01(gx, gy, s);
             let p = o + DVec2::new(i as f64 + r(1), j as f64 + r(2)) * CELL;
-            let pick = r(3);
-            // Clumps a few hundred meters across.
-            let clump = geom::hash01(gx.div_euclid(5), gy.div_euclid(5), 9);
             let (density, evergreen) = match env.zones.cover(p) {
-                Some(AreaKind::Forest) => (0.75, if hills { 0.95 } else { 0.25 }),
+                Some(AreaKind::Forest) => (0.75, 0.25),
                 Some(AreaKind::Park | AreaKind::Cemetery) if crowd(p, 25.0) == 0 => (0.09, 0.3),
-                None | Some(AreaKind::Scrub | AreaKind::Residential) if mean > 2050.0 => {
-                    (0.12 + 0.6 * clump * clump, 0.95)
-                }
-                None | Some(AreaKind::Scrub) if hills => {
-                    let shade = (shade(p) * 1.8).clamp(-0.1, 0.65);
-                    (
-                        0.1 * (0.4 + shade.min(0.0)) + 0.18 * clump * clump + shade.max(0.0),
-                        0.9,
-                    )
-                }
                 _ => continue,
             };
-            if pick < density {
+            if r(3) < density {
                 add(p, 5.0 + 10.0 * r(4), r(5) < evergreen);
             }
+        }
+    }
+}
+
+fn trees_of(props: &[Prop]) -> impl Iterator<Item = DVec2> {
+    props
+        .iter()
+        .filter(|p| matches!(p.kind, PropKind::Tree { .. }))
+        .map(|p| DVec2::new(p.pos[0] as f64, p.pos[1] as f64))
+}
+
+/// Covers the hills with as many trees as the canopy survey shows.
+fn forest(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &mut Vec<Prop>) {
+    const CELL: f64 = 5.0;
+    /// Roads cut into slopes at least this steep, and keep the trees back.
+    const STEEP: f64 = 0.45;
+    let o = id.origin();
+    let side = terrain.len().isqrt();
+    let step = TILE_SIZE / (side - 1) as f64;
+    let slope = |p: DVec2| {
+        let q = ((p - o) / step)
+            .as_uvec2()
+            .min(glam::UVec2::splat(side as u32 - 2));
+        let at = |x: u32, y: u32| terrain[(q.y + y) as usize * side + (q.x + x) as usize] as f64;
+        DVec2::new(at(1, 0) - at(0, 0), at(0, 1) - at(0, 0)) / step
+    };
+    let creeks = geom::index(
+        lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.kind == LineKind::Stream)
+            .map(|(i, l)| {
+                let p = l.points.iter();
+                let p: Vec<DVec2> = p.map(|p| DVec2::new(p[0] as f64, p[1] as f64)).collect();
+                (i as u32, p)
+            })
+            .collect::<Vec<_>>()
+            .iter()
+            .map(|(i, p)| (*i, &p[..])),
+    );
+    let to_creek = |p: DVec2| {
+        creeks
+            .locate(geom::around(p, 16.0))
+            .map(|s| geom::seg_dist(p, s.a, s.b).0)
+            .fold(f64::MAX, f64::min)
+    };
+    let mapped: Vec<DVec2> = trees_of(props).collect();
+    let n = (TILE_SIZE / CELL).round() as i64;
+    let cell = TILE_SIZE / n as f64;
+    for i in 0..n {
+        for j in 0..n {
+            let (gx, gy) = (id.x as i64 * n + i, id.y as i64 * n + j);
+            let r = |s| geom::hash01(gx, gy, s);
+            let p = o + DVec2::new(i as f64 + r(1), j as f64 + r(2)) * cell;
+            let creek = to_creek(p);
+            // Willows, cottonwoods, and spruces line the creeks.
+            let bank = (4.0..13.0).contains(&creek);
+            let shade = env.canopy.at(p).min(0.9);
+            let shade = if bank { shade.max(0.25) } else { shade };
+            // Crowns overlap, and each covers about half a cell.
+            if creek < 4.0 || r(3) > -1.25 * (1.0 - shade).ln() {
+                continue;
+            }
+            let open = !matches!(
+                env.zones.cover(p),
+                Some(AreaKind::Water | AreaKind::Parking | AreaKind::Sport)
+            );
+            let cut = slope(p).length() > STEEP;
+            if !open
+                || env.on_street(p, if cut { 8.5 } else { 3.0 })
+                || env.in_building(p, 2.5)
+                || mapped.iter().any(|q| q.distance(p) < 3.0)
+            {
+                continue;
+            }
+            let leafy = r(5) < if bank { 0.6 } else { 0.02 };
+            let height = if leafy {
+                4.0 + 7.0 * r(4)
+            } else {
+                // Trees grow taller where they stand close.
+                4.5 + (6.5 + 8.0 * shade) * r(4).powf(0.8)
+            };
+            // Round numbers compress well.
+            let p = (p * 16.0).round() / 16.0;
+            let z = (env.grader.surface(p) * 32.0).round() / 32.0;
+            if env.on_span(p, z) {
+                continue;
+            }
+            let height = (height * 4.0).round() / 4.0;
+            props.push(prop(p, z, DVec2::X, tree(height, !leafy)));
         }
     }
 }

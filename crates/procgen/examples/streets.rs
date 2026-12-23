@@ -13,7 +13,13 @@ use rayon::prelude::*;
 use rtd_core::geo::{TILE_SIZE, TileId, project};
 use rtd_core::pack;
 use rtd_core::world::{EdgeIx, Horizon, LaneKind, RoadGraph, Tile};
+use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::SnowLine;
+use rtd_procgen::landmarks::{self, Status};
+use rtd_procgen::palette::Palette;
+use rtd_procgen::props::{self, Furniture, Library};
+use rtd_procgen::stations::Service;
+use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, ground, horizon, paint::GroundMaterials, snow};
 use rtd_render::*;
 use rtd_world::surface::SurfaceBuilder;
@@ -100,6 +106,11 @@ fn main() -> Result<()> {
     let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
     let up = renderer.uploader().clone();
     let materials = GroundMaterials::new(&up);
+    let palette = Palette::new(&up);
+    let monuments = landmarks::Materials::new(&up, &palette);
+    let library = Library::new(palette, if args.snow.is_some() { 363 } else { 264 });
+    let streets = Streets::new(&builder.roads, &builder.rails);
+    let service = Service::new(&pack::load(&dir.join("pack/network.bin"))?, None);
 
     let winter: Option<Conditions> = args.snow.as_deref().map(|kind| match kind {
         "storm" => Conditions {
@@ -148,7 +159,7 @@ fn main() -> Result<()> {
             .collect();
         let t = Instant::now();
         let pool = rayon::ThreadPoolBuilder::new().num_threads(8).build()?;
-        let built: Vec<(Tile, _, Vec<Placed>)> = pool.install(|| {
+        let built: Vec<(Tile, _, Vec<Placed>, Furniture)> = pool.install(|| {
             ids.par_iter()
                 .filter_map(|&id| {
                     let tile: Tile = pack::load(&pack::tile_path(&dir, id)).ok()?;
@@ -163,7 +174,10 @@ fn main() -> Result<()> {
                     if let Some(c) = &winter {
                         placed.extend(snow::build(&input, &builder, c, &materials));
                     }
-                    Some((tile, surface, placed))
+                    let mut furniture =
+                        props::build(&library, &streets, &service, &input, Detail::Near);
+                    placed.append(&mut furniture.meshes);
+                    Some((tile, surface, placed, furniture))
                 })
                 .collect()
         });
@@ -224,6 +238,27 @@ fn main() -> Result<()> {
                 ..Instance::new(mesh, Transform::at(p.origin))
             });
         }
+        for f in built.iter().map(|b| &b.3) {
+            let ids = f.populate(&mut scene);
+            for &l in &f.lamps {
+                scene.instance_mut(ids[l]).emissive = f32::from(args.night);
+            }
+            let lit = f.lights.iter().filter(|_| args.night);
+            for l in f.always.iter().chain(lit) {
+                scene.add_light(*l);
+            }
+        }
+        for e in landmarks::entries() {
+            if e.status != Status::Modeled || e.plan().distance(at) > e.height as f64 * 200.0 {
+                continue;
+            }
+            let b = landmarks::build(e, &library.palette, &monuments, |p| {
+                Some(surface(p, e.ground as f64)?.z as f32)
+            });
+            let mesh = up.upload_lods(&b.lods);
+            meshes.push(mesh);
+            scene.add(Instance::new(mesh, Transform::at(b.origin)));
+        }
         let line = SnowLine {
             fresh: winter.map_or(0.0, |c| (c.snow * 9.0).min(0.9)),
             ..SnowLine::typical(if winter.is_some() { 363 } else { 264 })
@@ -269,8 +304,9 @@ fn main() -> Result<()> {
             capture.save_png(renderer.gpu(), &path)?;
             let s = renderer.stats();
             println!(
-                "{}: {} draws, {} triangles",
+                "{}: {} instances, {} draws, {} triangles",
                 path.display(),
+                s.instances,
                 s.draws,
                 s.triangles
             );

@@ -1,6 +1,6 @@
 //! Materials for ground surfaces and road markings.
 
-use rtd_render::{Mapping, Material, MaterialId, Shading, Surface, Uploader, srgb};
+use rtd_render::{Mapping, Material, MaterialId, Shading, Surface, Uploader, kelvin, srgb};
 
 use crate::paving;
 
@@ -60,6 +60,8 @@ pub struct GroundMaterials {
     pub slush: MaterialId,
     pub ice: MaterialId,
     pub sand: MaterialId,
+    /// Lens of a lamp in a tunnel.
+    pub lamp: MaterialId,
     /// Banks of plowed snow.
     pub bank: MaterialId,
 }
@@ -127,7 +129,7 @@ impl GroundMaterials {
             mulch: world(Surface::Mulch, None),
             // Boulder Creek granite is paler than the texture.
             rock: up.add_material(&Material {
-                color: [1.5, 1.8, 2.3],
+                color: [3.0, 3.5, 4.4],
                 ..Material::surface(Surface::Rock).mapped(Mapping::World)
             }),
             water: up.add_material(&Material {
@@ -185,6 +187,11 @@ impl GroundMaterials {
                 order: 1,
                 shading: Shading::Decal { wear: 0.45 },
                 ..Material::tinted(Surface::Dirt, srgb(0xb59a7c)).mapped(Mapping::World)
+            }),
+            lamp: up.add_material(&Material {
+                emissive: kelvin(4000.0).map(|c| c * 6000.0),
+                weathered: false,
+                ..Material::plain([0.8; 3], 0.4)
             }),
             bank: up.add_material(&Material {
                 weathered: false,

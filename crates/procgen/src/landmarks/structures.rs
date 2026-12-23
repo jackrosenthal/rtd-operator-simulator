@@ -1234,6 +1234,123 @@ pub fn sugar_mill(s: &mut Stage) {
     );
 }
 
+/// Gravity dam: a crest over the reservoir, and a face that flares down to the
+/// creek.
+pub fn barker_dam(s: &mut Stage) {
+    const CREST: f32 = 4.6;
+    let line = s.trace(0);
+    let [first, .., last] = line[..] else { return };
+    let mid = first.midpoint(last);
+    let out = (last - first).perp().normalize();
+    // The model stands level with the water, not with the ground below.
+    let water = s.ground(mid - out * 70.0);
+    let top = water + 2.1;
+    // Depth below the crest, and how far the face reaches out.
+    let rows: &[f32] = match s.detail {
+        Detail::Near => &[
+            0.0, 0.7, 0.71, 4.0, 8.0, 12.0, 17.0, 23.0, 30.0, 38.0, 46.0, 54.0,
+        ],
+        Detail::Middle => &[0.0, 0.7, 0.71, 6.0, 12.0, 20.0, 32.0, 54.0],
+        Detail::Far => &[0.0, 7.0, 25.0, 54.0],
+    };
+    let reach = |d: f32| {
+        // A lip runs along the crest.
+        let lip = if d < 0.705 { 0.35 } else { 0.0 };
+        let t = (d - 4.0).max(0.0);
+        CREST + lip + 0.46 * t * (t / (t + 7.0))
+    };
+    let pitch = [3.4, 10.0, 40.0][s.detail as usize];
+    let mut points: Vec<Vec2> = Vec::new();
+    for w in line.windows(2) {
+        let n = (w[0].distance(w[1]) / pitch).ceil().max(1.0) as usize;
+        points.extend((0..n).map(|k| w[0].lerp(w[1], k as f32 / n as f32)));
+    }
+    points.push(last);
+    let conc = s.m.tint(Surface::ConcreteWall, kit::rgb(0xffffff)).mat;
+    // Lifts of the formwork, and streaks where water ran down.
+    let color = |i: usize, d: f32| {
+        let mut r = Rng::new(i as u64 / 2 * 31 + 5);
+        let streak = r.range(0.0, 1.0).powi(2) * (1.0 - d / 80.0);
+        let lift = 0.94 + 0.06 * ((d / 1.5).floor() * 2.4).sin();
+        let k = (0.80 - 0.26 * streak) * lift;
+        let warm = 0.02 + 0.03 * streak;
+        [k + warm, k, k - warm, 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8)
+    };
+    let at = |p: Vec2, w: f32, z: f32| (p + out * w).extend(z);
+    for (i, w) in points.windows(2).enumerate() {
+        let (a, b) = (w[1], w[0]);
+        // The spillway is a lower stretch near the south end.
+        let along = (a - first).length() / first.distance(last);
+        let notch = (0.80..0.93).contains(&along);
+        let top = if notch { water + 0.35 } else { top };
+        for r in rows.windows(2) {
+            let (d0, d1) = (r[0], r[1]);
+            s.b.quad(
+                Skin::new(conc, color(i, d1)),
+                [
+                    at(a, reach(d1), top - d1),
+                    at(b, reach(d1), top - d1),
+                    at(b, reach(d0), top - d0),
+                    at(a, reach(d0), top - d0),
+                ],
+            );
+        }
+        let walk = Skin::new(conc, [205, 201, 193, 255]);
+        let lip = reach(0.0);
+        s.b.quad(
+            walk,
+            [
+                at(a, 0.0, top),
+                at(a, lip, top),
+                at(b, lip, top),
+                at(b, 0.0, top),
+            ],
+        );
+        s.b.quad(
+            Skin::new(conc, color(i, 1.0)),
+            [
+                at(b, 0.0, top - 9.0),
+                at(a, 0.0, top - 9.0),
+                at(a, 0.0, top),
+                at(b, 0.0, top),
+            ],
+        );
+        if s.far() {
+            continue;
+        }
+        if notch {
+            // Footbridge over the spilling water.
+            let z = water + 2.1;
+            let deck = s.tint(Surface::MetalGalvanized, 0x9aa09e);
+            s.b.quad(
+                deck,
+                [at(a, 0.6, z), at(a, 2.0, z), at(b, 2.0, z), at(b, 0.6, z)],
+            );
+            s.b.quad(
+                deck,
+                [
+                    at(b, 0.6, z - 0.2),
+                    at(b, 2.0, z - 0.2),
+                    at(a, 2.0, z - 0.2),
+                    at(a, 0.6, z - 0.2),
+                ],
+            );
+            for o in [0.6, 2.0] {
+                railing(s, at(a, o, z), at(b, o, z));
+            }
+        } else {
+            for o in [0.15, CREST + 0.2] {
+                railing(s, at(a, o, top), at(b, o, top));
+            }
+        }
+    }
+    // Gatehouse over the intake.
+    let house = solid("ConcretePanel", "b9b2a2");
+    let c = first.lerp(last, 0.70) + out * 0.4;
+    let f = Frame::facing(c.extend(top), out.to_angle());
+    s.block(&house, &f, [-2.3, 2.3], [0.0, 3.1], [-1.7, 1.7]);
+}
+
 /// Brewhouse blocks and silos that fill the canyon mouth.
 pub fn brewery(s: &mut Stage) {
     let white = Finish {

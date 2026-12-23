@@ -25,6 +25,7 @@ pub mod stations;
 pub mod streets;
 pub mod structures;
 pub mod trees;
+mod tunnels;
 mod wear;
 
 use glam::DVec3;

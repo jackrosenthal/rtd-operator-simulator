@@ -9,7 +9,7 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
-use super::field::{BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track};
+use super::field::{BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track, elevation};
 use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, shape, unsnap};
 use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
@@ -22,6 +22,8 @@ const PARAPET: f64 = 0.45;
 const SLAB_HALF: f64 = 1.45;
 const PANEL_HALF: f64 = 1.7;
 const GRAVEL: f64 = 0.95;
+/// Floor to the outside of a tunnel's ceiling.
+const CEILING: f64 = 6.6;
 /// Longest side of a triangle along a road, so that grades stay smooth.
 const STEP: f64 = 8.0;
 pub(super) const MARGIN: f64 = 70.0;
@@ -138,6 +140,8 @@ struct Layout {
     areas: Vec<(Region, AreaKind, Option<f32>)>,
     ramps: Vec<Ramp>,
     creeks: Vec<Creek>,
+    /// Openings in the ground where tunnels enter a hill.
+    bores: Region,
 }
 
 /// Smallest contour in square meters, and the greatest error in meters.
@@ -162,6 +166,7 @@ struct Labels {
     cycle: Lookup,
     trail: Lookup,
     deck: Option<Lookup>,
+    bores: Lookup,
     areas: Vec<(DVec2, DVec2, Lookup, AreaKind, Option<f32>)>,
 }
 
@@ -307,7 +312,7 @@ impl Inputs<'_> {
         let lap = |r: &Ribbon| {
             [0, 1].map(|k| match r.caps[k] {
                 Cap::Open => self.lap(r, k),
-                _ => 0.0,
+                _ => self.wedge(r, k),
             })
         };
         let outlines = |minor: bool| {
@@ -591,7 +596,61 @@ impl Inputs<'_> {
             areas,
             ramps,
             creeks: if base { creeks(self.tile) } else { vec![] },
+            bores: if base { self.bores() } else { Region::default() },
         }
+    }
+
+    /// Stretches of tunnels between the mouth and the point where the hill
+    /// covers the ceiling.
+    fn bores(&self) -> Region {
+        let (lo, hi) = (self.origin - 9.0, self.origin + TILE_SIZE + 9.0);
+        let (graph, tracks) = (&self.builder.roads, &self.builder.rails);
+        let roads = self.builder.edges_within(lo, hi).into_iter();
+        let roads = roads
+            .map(|e| &graph.edges[e.ix()])
+            .filter(|e| e.tunnel)
+            .map(|e| (&e.points, e.width() as f64 / 2.0 + 1.4));
+        let rails = self.builder.rails_within(lo, hi).into_iter();
+        let rails = rails
+            .map(|e| &tracks.edges[e.ix()])
+            .filter(|e| e.tunnel)
+            .map(|e| (&e.points, 2.9));
+        let mut out = Vec::new();
+        for (points, half) in roads.chain(rails) {
+            let line: Vec<DVec2> = points.iter().map(|&q| xy(q) - self.origin).collect();
+            let (mut run, mut hill) = (Vec::new(), false);
+            let (mut runs, mut walked) = (Vec::new(), 0.0);
+            for (w, z) in line.windows(2).zip(points.windows(2)) {
+                let d = w[0].distance(w[1]);
+                let k = d.ceil().max(1.0);
+                let across = (w[1] - w[0]).normalize_or_zero().perp() * half;
+                for i in 0..=k as usize {
+                    let t = i as f64 / k;
+                    let q = w[0].lerp(w[1], t);
+                    if q.min_element() < 0.0 || q.max_element() > TILE_SIZE {
+                        continue;
+                    }
+                    let floor = z[0][2] as f64 + (z[1][2] - z[0][2]) as f64 * t;
+                    // A hillside may cover one side alone.
+                    let over = [-0.8, 0.0, 0.8]
+                        .map(|o| elevation(&self.tile.terrain, q + across * o) - floor);
+                    let [low, high] = [f64::min, f64::max].map(|f| over.into_iter().fold(over[1], f));
+                    if high > -1.0 && low < CEILING {
+                        run.push(walked + d * t);
+                    } else {
+                        hill |= low >= CEILING;
+                        runs.push(std::mem::take(&mut run));
+                    }
+                }
+                walked += d;
+            }
+            runs.push(run);
+            // A passage through a building has no hill above.
+            for r in runs.iter().filter(|r| hill && r.len() > 1) {
+                out.push(shape(along(&line, (r[0] - 0.8, r[r.len() - 1] + 0.8), half)));
+            }
+        }
+        Region::union(&out).tidy(FINE.0, FINE.1)
     }
 
     fn build(&self, l: &Layout, full: bool) -> Sheet {
@@ -692,6 +751,7 @@ impl Inputs<'_> {
             cycle: Lookup::new(&cycle),
             trail: Lookup::new(&trail),
             deck: deck.as_ref().map(Lookup::new),
+            bores: Lookup::new(&l.bores),
             areas: l
                 .areas
                 .iter()
@@ -719,10 +779,21 @@ impl Inputs<'_> {
         let mut points: Vec<DVec2> = Vec::new();
         let step = if full { STEP } else { STEP * 2.0 };
         if base {
-            let k = if full { 1 } else { 2 };
             let cell = TILE_SIZE / TERRAIN_CELLS as f64;
-            for j in (0..=TERRAIN_CELLS).step_by(k) {
-                for i in (0..=TERRAIN_CELLS).step_by(k) {
+            // Shadows come from the coarse sheet, which must not rise above the
+            // fine one.
+            let z = |i, j| self.tile.terrain[j * (TERRAIN_CELLS + 1) + i];
+            let bends = |i: usize, j: usize| {
+                let (a, b) = (i % 2, j % 2);
+                let line = (z(i - a, j - b) + z(i + a, j + b)) / 2.0;
+                let across = (z(i - a, j + b) + z(i + a, j - b)) / 2.0;
+                (z(i, j) - line).abs().max((z(i, j) - across).abs()) > 0.12
+            };
+            for j in 0..=TERRAIN_CELLS {
+                for i in 0..=TERRAIN_CELLS {
+                    if !full && (i % 2 > 0 || j % 2 > 0) && !bends(i, j) {
+                        continue;
+                    }
                     let p = DVec2::new(i as f64, j as f64) * cell;
                     let edge = i % TERRAIN_CELLS == 0 || j % TERRAIN_CELLS == 0;
                     if edge || !labels.back.contains(p) && !labels.street.contains(p) {
@@ -750,7 +821,35 @@ impl Inputs<'_> {
         lines.push(&ramp_region);
         let shared = lines.len();
         lines.extend(l.areas.iter().map(|a| &a.0));
+        lines.push(&l.bores);
         self.mesh(&field, &labels, &lines, shared, points, step)
+    }
+
+    /// Meters to run past the mouth of a bridge or a tunnel, to close the
+    /// outside of a bend there.
+    fn wedge(&self, r: &Ribbon, end: usize) -> f64 {
+        let g = &*self.builder.roads;
+        let e = &g.edges[r.edge as usize];
+        let node = if end == 0 { e.from } else { e.to };
+        let away = |e: &RoadEdge| {
+            let p = &e.points;
+            let (a, b) = if e.from == node {
+                (p[0], p[1])
+            } else {
+                (p[p.len() - 1], p[p.len() - 2])
+            };
+            (xy(b) - xy(a)).normalize_or_zero()
+        };
+        let here = away(e);
+        let half = r.half[if end == 0 { 0 } else { r.half.len() - 1 }];
+        let bend = g.nodes[node.ix()]
+            .edges
+            .iter()
+            .map(|x| &g.edges[x.ix()])
+            .filter(|x| (x.bridge || x.tunnel) && drivable(x.class))
+            .map(|x| away(x).perp_dot(here).abs().min(0.3))
+            .fold(0.0, f64::max);
+        0.15 + half * bend
     }
 
     /// Meters to run past an end, so that consecutive ribbons at a bend
@@ -1217,6 +1316,9 @@ impl Inputs<'_> {
         }
         let s = field.sample(p);
         let base = self.level == Level::Base;
+        if base && !l.street.contains(p) && l.bores.contains(p) {
+            return None;
+        }
         let full = l.full;
         let mall = self.mall(&s);
         let land = |s: &Sample| {

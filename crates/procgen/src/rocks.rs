@@ -8,7 +8,7 @@ use rtd_world::surface::{Creek, Ground, SurfaceBuilder, creeks};
 
 use crate::chunks::{Chunks, LEVELS};
 use crate::drape::Drape;
-use crate::kit::{Builder, Color, Skin, rgb, shade};
+use crate::kit::{Builder, Color, Skin, rgb};
 use crate::noise::{Dice, hash, unit, value};
 use crate::paint::GroundMaterials;
 use crate::{Placed, TileInput};
@@ -20,11 +20,12 @@ const SLOPE: f64 = 8.0;
 /// Beyond this, slopes keep the terrain's shape.
 const FAR: f64 = 9.0;
 /// Along the road, at the finest level.
-const STEP: f64 = 0.95;
+const STEP: f64 = 0.8;
 const TALLEST: f32 = 13.0;
 /// Longitude of the foothills' edge.  Roads farther east cut through soil.
 const FOOTHILLS: f64 = -105.24;
 
+/// Boulders worn by water.
 const GRANITE: [Color; 4] = [rgb(0xf2efec), rgb(0xe0dfde), rgb(0xf6e6dc), rgb(0xc9c9ca)];
 
 pub fn build(
@@ -52,6 +53,9 @@ pub fn build(
         for side in [1.0, -1.0] {
             cut(&mut chunks, b, &r, side, ground, m);
         }
+    }
+    if rocky {
+        crags(&mut chunks, origin, ground, m);
     }
     for (i, c) in creeks(input.tile).iter().enumerate() {
         let seed = hash(origin.x as i64, origin.y as i64, i as u64);
@@ -108,7 +112,9 @@ fn column(r: &Ribbon, s: f64, side: f64, ground: &Drape) -> Option<Column> {
     let world = p + n * 40.0;
     let bare = step((value(world, 55.0, 31) - 0.22) / 0.2 + (rise - 5.0).max(0.0) / 3.0);
     let rough = 0.7 + 0.6 * value(world, 7.0, 32);
-    let height = (rise * step((rise - 1.6) / 2.2) * bare * rough).min(TALLEST);
+    // Rock above the slope behind would cast a shadow uphill.
+    let height = rise * step((rise - 1.6) / 2.2) * bare * rough.min(1.0);
+    let height = height.min(TALLEST);
     let top = foot + height;
     let mut back = at(toe + SLOPE);
     let mut o = toe + 0.8;
@@ -199,24 +205,41 @@ fn cut(
         }
     }
     let salt = r.edge as u64 * 2 + u64::from(side > 0.0);
-    // Joints in granite part the face into blocks.
-    let point = |c: &Column, i: usize, v: f32| {
-        let s = i as f32 * pitch as f32;
-        let z = v * c.height;
-        let block = |w: f32, h: f32, k: u64| {
-            let row = (z / h + s * 0.06).floor();
-            unit(
-                (s / w + row * 0.37).floor() as i64,
-                row as i64,
-                salt ^ k << 40,
+    let points: Vec<Option<Vec<Rock>>> = columns
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let c = c.as_ref().filter(|c| c.height > 0.3)?;
+            let s = (i as f64 * pitch) as f32;
+            let lean = 0.16 + 0.42 * value(DVec2::new(s as f64, 7.0), 19.0, salt);
+            let mut deepest = f32::MIN;
+            Some(
+                (0..=ROWS)
+                    .map(|v| {
+                        let v = v as f32 / ROWS as f32;
+                        let z = v * c.height;
+                        let (push, tint) = granite(Vec2::new(s, z), salt);
+                        let give = (c.height / 2.5).min(1.0) * (0.35 + v.min(0.65));
+                        // Little stands out over the rock below.
+                        let o = (push * give + lean * z).max(-0.35).max(deepest - 0.3);
+                        deepest = deepest.max(o);
+                        Rock {
+                            p: c.foot + (c.out * o).extend(z),
+                            tint,
+                        }
+                    })
+                    .collect(),
             )
-        };
-        let big = value(DVec2::new(s as f64, z as f64 * 1.4 + 90.0), 4.5, salt);
-        let push =
-            (big - 0.5) * 1.5 + (block(2.6, 1.9, 1) - 0.5) * 0.9 + (block(1.3, 1.1, 2) - 0.5) * 0.4;
-        let give = (c.height / 2.5).min(1.0) * (0.35 + v.min(0.65));
-        let o = (push * give + v * c.height * 0.2).max(-0.35);
-        c.foot + (c.out * o).extend(z)
+        })
+        .collect();
+    let normal = |a: usize, v: usize| {
+        let near = |a: usize, v: usize| points[a].as_ref().map(|c| c[v].p);
+        let here = near(a, v).unwrap_or_default();
+        let left = near(a.saturating_sub(1), v).unwrap_or(here);
+        let right = near((a + 1).min(count), v).unwrap_or(here);
+        let low = near(a, v.saturating_sub(1)).unwrap_or(here);
+        let high = near(a, (v + 1).min(ROWS)).unwrap_or(here);
+        ((right - left).cross(high - low) * side as f32).normalize_or_zero()
     };
     let mut i = 0;
     while i < count {
@@ -234,55 +257,49 @@ fn cut(
         };
         let mid = first.foot.truncate();
         chunks.all(mid, |out, level| {
-            let (step, row) = [(1, 0.72), (2, 1.5), (4, 3.3)][level];
-            let rows = (TALLEST / row).ceil() as usize;
+            let step = 1 << level;
             let mut b = Builder::new();
             let mut a = i;
             while a < j {
                 let c = (a + step).min(j);
-                if let (Some(p), Some(q)) = (&columns[a], &columns[c])
-                    && p.height.max(q.height) > 0.3
-                {
-                    for v in 0..rows {
-                        let (v0, v1) = (v as f32 / rows as f32, (v + 1) as f32 / rows as f32);
-                        let quad = [
-                            point(p, a, v0),
-                            point(q, c, v0),
-                            point(q, c, v1),
-                            point(p, a, v1),
-                        ];
-                        face(&mut b, quad, side, tone(salt, a, v), m);
+                if let (Some(p), Some(q)) = (&points[a], &points[c]) {
+                    for v in (0..ROWS).step_by(step) {
+                        let w = v + step;
+                        let quad = [(p, a, v), (q, c, v), (q, c, w), (p, a, w)]
+                            .map(|(col, a, v)| (col[v].p, normal(a, v), col[v].tint));
+                        face(&mut b, quad, side, m);
                     }
-                    let quad = [point(p, a, 1.0), point(q, c, 1.0), q.back, p.back];
-                    face(&mut b, quad, side, tone(salt, a, 99), m);
+                    let (Some(near), Some(far)) = (&columns[a], &columns[c]) else {
+                        unreachable!()
+                    };
+                    let (p, q) = (&p[ROWS], &q[ROWS]);
+                    let quad = [(p.p, p), (q.p, q), (far.back, q), (near.back, p)]
+                        .map(|(at, r)| (at, Vec3::ZERO, r.tint));
+                    face(&mut b, quad, side, m);
                 }
                 a = c;
             }
             // The next edge may lack a cut, so close both ends of this one.
             for (k, flip) in [(0, -side), (count, side)] {
-                let Some(p) = columns[k].as_ref().filter(|p| p.height > 0.3) else {
+                let (Some(p), Some(c)) = (&points[k], &columns[k]) else {
                     continue;
                 };
                 if k != i && k != j {
                     continue;
                 }
-                let heel = p.back.truncate().extend(p.foot.z);
-                for v in 0..rows {
-                    let at = |v: usize| point(p, k, v as f32 / rows as f32);
+                let heel = c.back.truncate().extend(c.foot.z);
+                let mut tri = |low: Vec3, high: Vec3, c: Color| {
                     let t = if flip > 0.0 {
-                        [at(v), heel, at(v + 1)]
+                        [low, heel, high]
                     } else {
-                        [heel, at(v), at(v + 1)]
+                        [heel, low, high]
                     };
-                    b.tri(Skin::new(m.rock, tone(salt, k, v)), t);
-                }
-                let top = point(p, k, 1.0);
-                let t = if flip > 0.0 {
-                    [top, heel, p.back]
-                } else {
-                    [heel, top, p.back]
+                    b.tri(Skin::new(m.rock, c), t);
                 };
-                b.tri(Skin::new(m.rock, tone(salt, k, 0)), t);
+                for v in (0..ROWS).step_by(step) {
+                    tri(p[v].p, p[v + step].p, p[v].tint);
+                }
+                tri(p[ROWS].p, c.back, p[ROWS].tint);
             }
             out.append(&b.finish(), Affine3A::IDENTITY);
         });
@@ -290,27 +307,202 @@ fn cut(
     }
 }
 
-fn tone(salt: u64, i: usize, v: usize) -> Color {
-    let k = unit(i as i64 / 5, v as i64 / 4, salt ^ 7);
-    let c = GRANITE[(k * 3.99) as usize];
-    shade(c, 0.93 + 0.1 * unit(i as i64, v as i64, salt ^ 9))
+/// Points up a cut, at the finest level.
+const ROWS: usize = 24;
+
+struct Rock {
+    p: Vec3,
+    tint: Color,
 }
 
-/// Two triangles that face the road, split along the shorter diagonal.
-fn face(b: &mut Builder, q: [Vec3; 4], side: f64, c: Color, m: &GroundMaterials) {
+/// Nearest of the irregular blocks which joints cut from the rock: a number for
+/// the block, the way from the block's middle, and the distance to its edge.
+fn joint(q: Vec2, size: f32, salt: u64) -> (u64, Vec2, f32) {
+    let g = q / size;
+    let cell = g.floor();
+    let mut best = (f32::MAX, 0, Vec2::ZERO);
+    let mut second = f32::MAX;
+    for y in -1..=1 {
+        for x in -1..=1 {
+            let c = cell + Vec2::new(x as f32, y as f32);
+            let h = hash(c.x as i64, c.y as i64, salt);
+            let at = c
+                + Vec2::new((h & 0xFFFF) as f32, (h >> 16 & 0xFFFF) as f32) / 65535.0 * 0.9
+                + 0.05;
+            let d = g.distance(at);
+            if d < best.0 {
+                second = best.0;
+                best = (d, h, (g - at) * size);
+            } else {
+                second = second.min(d);
+            }
+        }
+    }
+    (best.1, best.2, (second - best.0) * size)
+}
+
+/// How far fractured granite stands out at a spot on a face, in meters, and the
+/// color.  Joints dip, and each block has a face at an angle of its own.
+fn granite(q: Vec2, salt: u64) -> (f32, Color) {
+    let wide = |size: f64, k: u64| value(q.as_dvec2() + DVec2::new(0.0, 90.0), size, salt ^ k);
+    let part = |h: u64, k: u32| (h >> k & 0xFF) as f32 / 255.0 - 0.5;
+    let dip = Vec2::new(q.x + 0.45 * q.y, (q.y - 0.22 * q.x) * 0.72);
+    let (h, to, edge) = joint(dip, 3.3, salt ^ 11);
+    // Blocks seldom overhang.
+    let big = part(h, 32) * 1.1 + to.x * part(h, 40) * 1.1 + to.y * (part(h, 48) + 0.25) * 0.4;
+    let (h2, to, edge2) = joint(Vec2::new(dip.x * 0.8, dip.y * 1.1), 1.25, salt ^ 12);
+    let small = part(h2, 32) * 0.3 + to.x * part(h2, 40) * 0.6 + to.y * (part(h2, 48) + 0.2) * 0.5;
+    let crack = 1.0 - (edge / 0.3).min(1.0);
+    let push = (wide(8.0, 13) - 0.5) * 1.4 + big + small - 0.3 * crack;
+
+    let gray = Vec3::new(0.90, 0.88, 0.85);
+    let tan = Vec3::new(1.0, 0.91, 0.78);
+    let rose = Vec3::new(0.97, 0.85, 0.80);
+    let warm = ((wide(7.0, 14) - 0.4) * 2.6 + part(h, 24) * 0.8).clamp(0.0, 1.0);
+    let c = gray.lerp(if h >> 60 < 5 { rose } else { tan }, warm);
+    // Water leaves dark streaks, and lichen dark spots.
+    let streak = value(
+        DVec2::new(q.x as f64, q.y as f64 * 0.09 + 40.0),
+        0.8,
+        salt ^ 15,
+    );
+    let stain = ((streak - 0.58) * 3.5).clamp(0.0, 1.0) * wide(11.0, 16)
+        + ((wide(1.4, 17) - 0.7) * 2.0).clamp(0.0, 0.4);
+    let k = (0.9 + 0.2 * part(h2, 24) + 0.12 * small)
+        * (1.0 - 0.42 * crack)
+        * (1.0 - 0.25 * (1.0 - (edge2 / 0.16).min(1.0)))
+        * (1.0 - 0.5 * stain);
+    let c = (c * k).clamp(Vec3::ZERO, Vec3::ONE) * 255.0;
+    (push, [c.x as u8, c.y as u8, c.z as u8, 255])
+}
+
+/// Two triangles that face the road, split along the shorter diagonal.  Corners
+/// hold a position, the rounded normal or zero, and a color.
+fn face(b: &mut Builder, q: [(Vec3, Vec3, Color); 4], side: f64, m: &GroundMaterials) {
     let q = if side > 0.0 {
         q
     } else {
         [q[1], q[0], q[3], q[2]]
     };
-    let skin = Skin::new(m.rock, c);
-    let split = if q[0].distance_squared(q[2]) < q[1].distance_squared(q[3]) {
+    let split = if q[0].0.distance_squared(q[2].0) < q[1].0.distance_squared(q[3].0) {
         [[0, 1, 2], [0, 2, 3]]
     } else {
         [[0, 1, 3], [1, 2, 3]]
     };
     for t in split {
-        b.tri(skin, t.map(|i| q[i]));
+        let t = t.map(|i| q[i]);
+        let flat = (t[1].0 - t[0].0).cross(t[2].0 - t[0].0);
+        if flat.length_squared() < 1e-8 {
+            continue;
+        }
+        let flat = flat.normalize();
+        let along = (t[1].0 - t[0].0).normalize_or(Vec3::X).extend(1.0);
+        let i = t.map(|(p, n, c)| {
+            // Between faceted and rounded.
+            let n = if n.dot(flat) > 0.2 { flat + n } else { flat };
+            b.vertex(p, n.normalize(), along, p.truncate(), c)
+        });
+        b.indices(m.rock, &i);
+    }
+}
+
+/// Outcrops on the slopes away from the road.
+fn crags(chunks: &mut Chunks, origin: DVec2, ground: &Drape, m: &GroundMaterials) {
+    const CELL: f64 = 11.0;
+    let n = (512.0 / CELL) as i64;
+    for j in 0..n {
+        for i in 0..n {
+            let r = |k| unit(i, j, hash(origin.x as i64, origin.y as i64, k));
+            let p = DVec2::new(i as f64 + r(1) as f64, j as f64 + r(2) as f64) * CELL;
+            let at = origin + p;
+            // Rock breaks through along ribs.
+            let rib = 0.6 * value(at, 90.0, 41) + 0.4 * value(at, 27.0, 42);
+            let z = |x: f64, y: f64| land(ground, p + DVec2::new(x, y));
+            let (Some(c), Some(e), Some(w), Some(no), Some(so)) = (
+                z(0.0, 0.0),
+                z(3.0, 0.0),
+                z(-3.0, 0.0),
+                z(0.0, 3.0),
+                z(0.0, -3.0),
+            ) else {
+                continue;
+            };
+            let up = Vec2::new(e - w, no - so) / 6.0;
+            let steep = up.length();
+            if steep < 0.3 || r(3) > (rib - 0.5) * 3.0 + (steep - 0.6).min(0.6) {
+                continue;
+            }
+            let size = 0.9 + 2.6 * r(4) * r(5) + 1.2 * (rib - 0.5).max(0.0);
+            // Keep pieces away from the road.
+            let clear = size as f64 * 1.6;
+            if [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
+                .iter()
+                .any(|(x, y)| z(x * clear, y * clear).is_none())
+            {
+                continue;
+            }
+            let salt = hash(i, j, hash(origin.x as i64, origin.y as i64, 6));
+            let foot = p.as_vec2().extend(c);
+            chunks.all(foot.truncate(), |out, level| {
+                if level < 2 || size > 1.4 {
+                    let mut b = Builder::new();
+                    crag(&mut b, foot, up, size, salt, [2, 1, 1][level], m);
+                    out.append(&b.finish(), Affine3A::IDENTITY);
+                }
+            });
+        }
+    }
+}
+
+/// Block of granite with a steep face downhill.
+fn crag(
+    b: &mut Builder,
+    foot: Vec3,
+    up: Vec2,
+    size: f32,
+    salt: u64,
+    detail: usize,
+    m: &GroundMaterials,
+) {
+    let (around, rings) = (7 * detail, 2 * detail);
+    let back = up.normalize_or(Vec2::X);
+    let steep = up.length().min(1.2);
+    let mut grid = Vec::new();
+    for j in 0..=rings {
+        // From the skirt below the ground to the top.
+        let v = j as f32 / rings as f32;
+        for i in 0..=around {
+            let a = (i % around) as f32 / around as f32 * std::f32::consts::TAU;
+            let d = Vec2::from_angle(a);
+            let q = Vec2::new(a * size, v * size * 1.3);
+            let (push, tint) = granite(q + Vec2::new((salt % 997) as f32, 0.0), salt);
+            let wide = size * (1.15 - 0.95 * v * v) * (1.0 + 0.22 * push);
+            // Uphill the block runs into the slope.
+            let along = d.dot(back);
+            let flat = d * wide * if along > 0.0 { 1.3 } else { 0.85 };
+            let ground = flat.dot(back) * steep;
+            let z = ground * (1.0 - 0.45 * v) - 0.5 * size * (1.0 - v)
+                + v * size * (0.75 + 0.12 * push);
+            grid.push((foot + flat.extend(z), Vec3::ZERO, tint));
+        }
+    }
+    let w = around + 1;
+    for j in 0..rings {
+        for i in 0..around {
+            let k = j * w + i;
+            face(
+                b,
+                [grid[k], grid[k + 1], grid[k + w + 1], grid[k + w]],
+                1.0,
+                m,
+            );
+        }
+    }
+    let top = foot + (back * steep * 0.2 * size).extend(size * 0.85);
+    for i in 0..around {
+        let k = rings * w + i;
+        let tip = (top, Vec3::ZERO, grid[k].2);
+        face(b, [grid[k], grid[k + 1], tip, tip], 1.0, m);
     }
 }
 

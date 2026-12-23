@@ -5286,12 +5286,12 @@ roof = "5c6e5e"
 id = "barker-dam"
 name = "Barker Dam"
 rank = 196
-status = "listed"
-position = [39.96624, -105.482367]
-ground = 2486.2
+status = "modeled"
+position = [39.966318, -105.482337]
+ground = 2494.0
 height = 53.0
-size = [41.0, 214.0]
-materials = "Gray concrete gravity dam, 175 ft high with a 720 ft crest, above Boulder Canyon at Nederland"
+size = [42.0, 215.0]
+materials = "Concrete gravity dam of 1910, vertical at the crest and flaring to the toe, streaked gray, with a railing and a small gatehouse"
 seen = [
   { route = "NB1", heading = "E", side = "right", distance = 132.0 },
   { route = "NB2", heading = "E", side = "right", distance = 132.0 },

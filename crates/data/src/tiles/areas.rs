@@ -95,7 +95,7 @@ impl Zones {
                 return;
             }
             let base = match kind {
-                AreaKind::Water => water_level(grader, &outer),
+                AreaKind::Water => water_level(grader, &outer, t),
                 AreaKind::Platform => platform_level(input, &outer, t),
                 _ => None,
             };
@@ -281,7 +281,21 @@ fn touches(input: &Inputs, ring: &[DVec2]) -> bool {
 }
 
 /// Flat level for a lake or a pool; rivers follow the terrain.
-fn water_level(grader: &Grader, ring: &[DVec2]) -> Option<f64> {
+fn water_level(grader: &Grader, ring: &[DVec2], t: &Tags) -> Option<f64> {
+    if t.is("water", "reservoir") || t.is("landuse", "reservoir") {
+        // The shore falls away at the dam, so look at the water instead.
+        let c = geom::centroid(ring);
+        let inside = [0.2, 0.4, 0.6].into_iter().flat_map(|k| {
+            ring.iter()
+                .map(move |p| c.lerp(*p, k))
+                .filter(|p| geom::contains(ring, *p))
+        });
+        let mut z: Vec<f64> = inside.map(|p| grader.graded(p)).collect();
+        z.sort_by(f64::total_cmp);
+        if let Some(z) = z.get(z.len() / 2) {
+            return Some(z - 0.1);
+        }
+    }
     let z: Vec<f64> = ring.iter().map(|p| grader.graded(*p)).collect();
     let lo = z.iter().copied().fold(f64::MAX, f64::min);
     let mean = z.iter().sum::<f64>() / z.len() as f64;

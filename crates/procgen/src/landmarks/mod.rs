@@ -309,6 +309,7 @@ fn draw(s: &mut Stage) {
         "longmont-sugar-mill" => structures::sugar_mill(s),
         "coors-brewery" => structures::brewery(s),
         "antenna-farm" => structures::antenna_farm(s),
+        "barker-dam" => structures::barker_dam(s),
         "blue-bear" => art::blue_bear(s),
         "dancers" => art::dancers(s),
         "blue-mustang" => art::blue_mustang(s),

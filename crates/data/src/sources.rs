@@ -12,7 +12,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tracing::{info, warn};
 
-use crate::textures;
+use crate::{canopy, textures};
 
 const USER_AGENT: &str = "asset-fetch/1.0";
 const USGS: &str = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation";
@@ -308,6 +308,7 @@ pub fn fetch(data: &Path, refresh: bool) -> Result<()> {
             dir.join("colorado-latest.osm.pbf"),
         ),
     ];
+    files.push((canopy::url(), dir.join(canopy::FILE)));
     for (res, tiles) in [("13", &DEM_FINE[..]), ("1", &DEM_COARSE[..])] {
         files.extend(tiles.iter().map(|t| {
             let name = format!("USGS_{res}_{t}.tif");

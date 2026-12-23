@@ -12,6 +12,7 @@ use crate::Placed;
 use crate::drape::Drape;
 use crate::kit::Builder;
 use crate::paint::GroundMaterials;
+use crate::tunnels;
 
 const PARAPET: f32 = 0.86;
 /// Deck slab, and the depth of the girders below.
@@ -95,6 +96,31 @@ pub fn build(
                 }
             }
             lines.push((p, z, 2.2, true));
+        }
+        if s.level == Level::Tunnel {
+            let covered = |p: Vec3| inside(p.truncate().as_dvec2()) && buried(p, ground);
+            for &e in edges.iter().filter(|e| b.part(**e) == s.part) {
+                let e = &b.roads.edges[e.ix()];
+                let half = e.width() / 2.0;
+                let ceiling = |x: f32| if bored { lining(half, x) } else { TUNNEL };
+                tunnels::road_fixtures(&mut out, e, origin, m, ceiling, covered);
+            }
+            let tracks: Vec<_> = rails
+                .iter()
+                .filter(|e| b.rail_part(**e) == s.part)
+                .collect();
+            let base = Drape::new(s);
+            for &&e in &tracks {
+                // The floor ends at the wall.
+                let wall = |p: Vec2, side: Vec2| {
+                    let steps = (4..16).map(|k| k as f32 * 0.25);
+                    let open = |x: &f32| base.ground(p + side * *x).is_some();
+                    let last = steps.clone().take_while(open).last()?;
+                    (last < 3.6).then_some(last + 0.12)
+                };
+                let e = &b.rails.edges[e.ix()];
+                tunnels::rail_fixtures(&mut out, e, origin, m, wall, covered);
+            }
         }
         let rim = rim(s, &mouths);
         match s.level {
@@ -533,10 +559,17 @@ fn tunnel(out: &mut Builder, s: &Sheet, rim: &[Side], ground: &Drape, m: &Ground
     });
 }
 
+const SPRING: f32 = 1.9;
+const RISE: f32 = 4.4;
+
+/// Height of an arched lining, `x` meters from the middle.
+fn lining(half: f32, x: f32) -> f32 {
+    let k = (x / (half + 0.55)).clamp(-1.0, 1.0);
+    SPRING + RISE * (1.0 - k * k).sqrt()
+}
+
 /// Points of an arched lining from one foot to the other: across, and up.
 fn arch(half: f32) -> impl DoubleEndedIterator<Item = (f32, f32)> + Clone {
-    const SPRING: f32 = 1.9;
-    const RISE: f32 = 4.4;
     let half = half + 0.55;
     std::iter::once((-half, -0.3))
         .chain((0..=16).map(move |k| {

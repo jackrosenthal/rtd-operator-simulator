@@ -11,6 +11,7 @@ use rtd_world::surface::{Ground, Hit, Level, SurfaceBuilder};
 
 use crate::chunks::{Chunks, LEVELS};
 use crate::drape::Drape;
+use crate::noise::value;
 use crate::paint::GroundMaterials;
 use crate::{Placed, TileInput};
 
@@ -368,14 +369,16 @@ impl Road<'_> {
         if matches!(self.e.surface, Surface::Pavers) {
             return;
         }
-        const OUT: [f64; 7] = [-0.18, 0.05, 0.3, 0.6, 0.95, 1.3, WINDROW];
+        const N: usize = 9;
+        const OUT: [f64; N] = [-0.18, 0.02, 0.2, 0.4, 0.62, 0.85, 1.1, 1.3, WINDROW];
+        const BLOCK: usize = 48;
         let len = self.r.len();
-        let count = (len / 1.5).round().max(1.0) as usize;
-        let rows: Vec<Option<[Vec3; 7]>> = (0..=count)
+        let count = (len / 0.5).round().max(1.0) as usize;
+        let rows: Vec<Option<[Vec3; N]>> = (0..=count)
             .map(|i| {
                 let (p, n, half) = self.section(len * i as f64 / count as f64);
                 let at = |o: f64| p + n * (side * (half + o));
-                let mut row = [Vec3::ZERO; 7];
+                let mut row = [Vec3::ZERO; N];
                 let mut high: f32 = 0.0;
                 for (r, o) in row.iter_mut().zip(OUT) {
                     let q = at(o).as_vec2();
@@ -409,20 +412,24 @@ impl Road<'_> {
                 continue;
             };
             chunks.all(mid[3].truncate(), |out, level| {
-                let (along, across) = [(1, 1), (2, 1), (4, 2)][level];
+                let (along, across) = [(1, 1), (4, 2), (12, 4)][level];
                 let mut mesh = MeshData::new();
                 let mut u = i;
                 while u < j {
                     let v = (u + along).min(j);
                     if let (Some(a), Some(b)) = (&rows[u], &rows[v]) {
                         let base = mesh.positions.len() as u32;
-                        let picks: Vec<usize> = (0..7).step_by(across).collect();
+                        let picks: Vec<usize> = (0..N).step_by(across).collect();
                         for row in [a, b] {
                             for &k in &picks {
-                                let g = [0.62, 0.72, 0.84, 0.92, 0.96, 1.0, 1.0][k];
+                                // Sand and grime come along from the road.
+                                let world = self.origin + row[k].truncate().as_dvec2();
+                                let near = 1.0 - k as f32 / (N - 1) as f32;
+                                let grime = near.sqrt() * (0.15 + 0.6 * value(world, 0.9, 61));
+                                let tint = Vec3::ONE.lerp(Vec3::new(0.52, 0.47, 0.40), grime);
                                 let x = mesh.vertex(row[k], Vec3::Z, row[k].truncate());
-                                let v = (g * 255.0) as u8;
-                                mesh.colors[x as usize] = [v, v, (g * 250.0) as u8, 255];
+                                let c = (tint * 255.0).to_array().map(|c| c as u8);
+                                mesh.colors[x as usize] = [c[0], c[1], c[2], 255];
                             }
                         }
                         let w = picks.len() as u32;

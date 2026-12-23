@@ -10,8 +10,9 @@ mod transit;
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use glam::{DVec3, Quat, Vec2, Vec3};
-use rtd_core::world::{EdgeIx, PropKind, RoadClass};
+use glam::{DVec2, DVec3, Quat, UVec2, Vec2, Vec3};
+use rtd_core::geo::TILE_SIZE;
+use rtd_core::world::{EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
 use rtd_render::{Instance, InstanceId, Light, Lod, MeshHandle, Scene, Transform};
 use rtd_world::surface::Ground;
 
@@ -316,6 +317,7 @@ pub fn build(
         }
     }
     crate::stations::build(&mut s);
+    crate::tunnels::light(&mut s);
     lines::build(&mut s);
     lines::alleys(&mut s);
     lines::mall(&mut s);
@@ -340,18 +342,41 @@ fn simple(kind: &PropKind) -> Option<Item> {
     })
 }
 
+/// Douglas fir keeps to the shade, and ponderosa pine to the sun.  Spruce joins
+/// the two near Nederland.  `k` is random, 0 to 9.
+fn mountain(input: &TileInput, pos: [f32; 3], k: usize) -> Species {
+    const CELLS: usize = TERRAIN_CELLS + 1;
+    let origin = input.tile.id.origin();
+    let q = (DVec2::new(pos[0] as f64, pos[1] as f64) - origin) / TILE_SIZE;
+    let q = (q * TERRAIN_CELLS as f64)
+        .as_uvec2()
+        .min(UVec2::splat(TERRAIN_CELLS as u32 - 2));
+    let at = |dy: u32| input.tile.terrain[(q.y + dy) as usize * CELLS + q.x as usize];
+    // Slopes that face north fall toward the north.
+    let north = (at(0) - at(2)) / (2.0 * TILE_SIZE as f32 / TERRAIN_CELLS as f32);
+    let shade = 4.5 + 14.0 * north + (pos[2] - 2200.0) / 250.0;
+    if (k as f32) > shade {
+        Species::Ponderosa
+    } else if pos[2] > 2350.0 && k.is_multiple_of(3) {
+        Species::Spruce
+    } else {
+        Species::DouglasFir
+    }
+}
+
 fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
     let at = Vec2::new(pos[0], pos[1]);
     let mut r = Rng::at(at.x, at.y);
     let street = s.streets.front(at, 16.0);
     let species = if conifer {
-        let foothills = district(at) == District::Foothills;
         match r.below(10) {
-            _ if foothills => Species::Ponderosa,
+            k if district(at) == District::Foothills => mountain(s.input, pos, k),
             0..5 => Species::Spruce,
             5..8 => Species::AustrianPine,
             _ => Species::Ponderosa,
         }
+    } else if district(at) == District::Foothills {
+        Species::Cottonwood
     } else if height < 5.5 {
         r.pick(&[
             Species::Crabapple,

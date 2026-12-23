@@ -280,6 +280,11 @@ impl<'a> Field<'a> {
             } else {
                 CROWN * x.abs().min(half)
             };
+            // Pavement that laps under a deck stays out of sight.
+            let crown = match cap {
+                Cap::Open => crown,
+                _ => crown + 0.008 * (over / 0.05).min(1.0),
+            };
             let bank = b.bank[i - 1] + (b.bank[i] - b.bank[i - 1]) * c;
             // Banking replaces the crown as the slope grows.
             let flat = (bank.abs() / CROWN).min(1.0);

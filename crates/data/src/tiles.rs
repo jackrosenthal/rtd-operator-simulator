@@ -21,6 +21,7 @@ use tracing::info;
 
 use crate::buildings::{self, Footprint};
 use crate::busways;
+use crate::canopy::Canopy;
 use crate::geom::{self, SegIndex};
 use crate::gtfs::Feed;
 use crate::osm::Osm;
@@ -60,7 +61,10 @@ struct Env<'a> {
     footprints: Vec<Footprint>,
     footprint_ix: RTree<BoxIx>,
     streets: SegIndex,
+    /// Bridges and tunnels, by their place in the graph.
+    spans: SegIndex,
     zones: areas::Zones,
+    canopy: Canopy,
 }
 
 impl Env<'_> {
@@ -71,6 +75,19 @@ impl Env<'_> {
                 let half = self.input.roads.edges[s.id as usize].attr.width() as f64 / 2.0;
                 geom::seg_dist(p, s.a, s.b).0 < half + margin
             })
+    }
+
+    /// Whether a tree at `p`, on ground at `z`, would stand in a tunnel or
+    /// reach a bridge.
+    fn on_span(&self, p: DVec2, z: f64) -> bool {
+        const CEILING: f64 = 7.0;
+        self.spans.locate(geom::around(p, 16.0)).any(|s| {
+            let e = &self.input.roads.edges[s.id as usize];
+            let (d, t) = geom::seg_dist(p, s.a, s.b);
+            let i = s.i as usize;
+            let floor = e.z[i] + (e.z[i + 1] - e.z[i]) * t;
+            d < e.attr.width() as f64 / 2.0 + 3.0 && (e.attr.bridge || z < floor + CEILING)
+        })
     }
 
     fn in_building(&self, p: DVec2, margin: f64) -> bool {
@@ -214,6 +231,15 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             .filter(|(_, e)| e.attr.class.drivable() && !e.attr.tunnel && !e.attr.bridge)
             .map(|(i, e)| (i as u32, &e.pts[..])),
     );
+    let spans = geom::index(
+        input
+            .roads
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.attr.tunnel || e.attr.bridge)
+            .map(|(i, e)| (i as u32, &e.pts[..])),
+    );
     let half = |id: u32| input.roads.edges[id as usize].attr.width() as f64 / 2.0;
     let footprints = buildings::merge(input.osm, input.sources, input.mask, |p| {
         streets
@@ -236,7 +262,9 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         footprints,
         footprint_ix,
         streets,
+        spans,
         zones: areas::Zones::new(input, grader),
+        canopy: Canopy::open(input.sources)?,
     };
     info!("{} areas", env.zones.len());
 
@@ -315,7 +343,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
                     ((z * 64.0).round() / 64.0) as f32
                 })
                 .collect();
-            props::scatter(&env, id, &terrain, &mut props);
+            props::scatter(&env, id, &terrain, &lines, &mut props);
             let buildings = buildings
                 .into_iter()
                 .map(|i| pack_building(&env, &env.footprints[i]))

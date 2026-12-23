@@ -4,6 +4,7 @@
 mod build;
 mod buildings;
 mod busways;
+mod canopy;
 mod dem;
 mod ease;
 mod geom;

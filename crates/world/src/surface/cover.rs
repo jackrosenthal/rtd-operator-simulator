@@ -172,7 +172,9 @@ impl Conditions {
         let snow = self.at(z).0;
         let most = (snow * 2.6 * use_of(class).1 * self.plowed).min(0.9);
         let shape = smooth(out / 0.35 + 0.4) * smooth((WINDROW - out) / 0.9);
-        most * shape as f32 * (0.55 + 0.8 * noise(p, 1.7, 4) * noise(p, 9.0, 5).sqrt())
+        let heap = 0.5 + 0.7 * noise(p, 1.9, 4) * noise(p, 9.0, 5).sqrt();
+        // Blades leave clods.
+        most * shape as f32 * (heap + 0.45 * noise(p, 0.55, 8).powi(2))
     }
 
     /// State of ground beside the road.
