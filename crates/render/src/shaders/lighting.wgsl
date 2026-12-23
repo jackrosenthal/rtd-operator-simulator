@@ -444,12 +444,13 @@ fn glints(s: Point) -> vec3f {
         let d = l.position - s.main;
         let r2 = max(dot(d, d), 1.0);
         let dir = d / sqrt(r2);
-        if dot(s.normal, normalize(dir + s.to_eye)) < 0.93 || dir.z < 0.01 { continue; }
+        let near = smoothstep(0.92, 0.98, dot(s.normal, normalize(dir + s.to_eye)));
+        if near <= 0.0 || dir.z < 0.01 { continue; }
         // Lenses glow even toward an eye far down the street.
-        let k = max(road_optics(-d.xy, l.direction.xy, dir.z), 0.12) / r2;
+        let k = max(road_optics(-d.xy, l.direction.xy, dir.z), 0.12) / r2 * near;
         out += direct(s, dir, l.color * k, l.radius / sqrt(r2)).specular;
     }
-    return out * s.open;
+    return out * s.open * smoothstep(0.5, 0.4, s.roughness);
 }
 
 fn all_lights(s: Point, noise: f32) -> Lit {

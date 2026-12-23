@@ -93,8 +93,10 @@ fn fs_shadow(in: Screen) -> @location(0) vec4f {
             let b = basis(l.direction);
             let to = l.position + (b[0] * disc.x + b[1] * disc.y) * l.radius - o;
             let len = length(to);
-            // Lamps hang inside the model of a housing.
-            let gap = blocker(o, to / len, 0.0, len - max(l.radius * 1.5, 0.35));
+            // Lamps hang inside the model of a housing, or behind a shop's glass.
+            var housing = max(l.radius * 1.5, 0.35);
+            if l.cos_outer > 0.0 { housing /= max(dot(to, -l.direction) / len, 0.2); }
+            let gap = blocker(o, to / len, 0.0, max(len - housing, 0.0));
             out.g = f32(gap < 0.0);
             out.a = saturate(l.radius * gap / max(len - gap, 0.1) / WIDEST_PENUMBRA);
         }
