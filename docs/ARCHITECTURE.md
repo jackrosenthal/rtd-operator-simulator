@@ -1,0 +1,74 @@
+# Architecture
+
+`rtd-data` runs offline: the program downloads public sources, and compiles
+them into data packs.  `rtd-sim` is the game: the program loads the packs,
+simulates service, and renders.
+
+## Crates
+
+| Crate | Responsibility |
+| --- | --- |
+| `rtd-core` | Shared types: coordinates, time, pack formats, vehicle interfaces |
+| `rtd-data` | GTFS, OpenStreetMap, elevation, texture, and voice downloads; pack builder |
+| `rtd-world` | Loads packs, streams tiles, answers spatial queries (ground height, nearest edge, routing) |
+| `rtd-schedule` | Service calendar, blocks, and where every scheduled vehicle should be at a given time; loads `assets/service` |
+| `rtd-render` | wgpu renderer: scene, materials, lighting, sky, weather, post-processing |
+| `rtd-procgen` | Turns tiles and graph edges into meshes: terrain, roads, markings, buildings, stations, props |
+| `rtd-vehicles` | Vehicle models: exterior, interior, cab, animated parts, liveries |
+| `rtd-physics` | Bus dynamics, train dynamics, collision |
+| `rtd-traffic` | Traffic signals, cars, pedestrians, and other RTD vehicles |
+| `rtd-ops` | Operator duties: sign-on, adherence, passengers, fares, announcements, dispatch, rail signals, evaluation |
+| `rtd-cabui` | Cab displays drawn to RGBA images: INIT operator terminal, Justride validator, farebox, destination signs, train cab screens |
+| `rtd-audio` | Engine, road, door, bell, horn, and announcement sound |
+| `rtd-game` | The `rtd-sim` binary: window, input, menus, game loop, headless capture |
+
+Dependencies point down the table's layers, never up: `core` <- `world`,
+`schedule`, `render` <- `procgen`, `vehicles`, `physics`, `traffic`, `ops`,
+`cabui`, `audio` <- `game`.  Crates in the same layer do not depend on each
+other unless their `Cargo.toml` already says so.
+
+## Coordinates
+
+The world is a flat plane of meters: x east, y north, z up, with the origin at
+Denver Union Station.  `rtd_core::geo` projects latitude and longitude.
+Vehicle bodies use x forward, y left, z up, with the origin on the ground
+below the center of the front bumper.  Angles are radians, counterclockwise
+from east.
+
+Simulation uses `f64` positions.  The renderer draws relative to the camera:
+each mesh instance carries an `f64` translation, which is reduced to `f32`
+after subtracting the camera position.
+
+## Time
+
+`ServiceTime` counts seconds since the service day began, and passes 24:00:00
+for trips after midnight.  The simulation steps at a fixed 120 Hz for physics
+and 10 Hz for traffic and operations, and rendering interpolates.  Given the
+same seed, date, and inputs, the simulation repeats exactly.
+
+## Curated data
+
+Facts missing from public feeds live in version control as TOML, compiled from
+research:
+
+- `assets/service/`: divisions, route-to-division and route-to-vehicle
+  assignments, station layouts, fares, and rail operating limits
+- `assets/vehicles/<id>.toml`: one `VehicleSpec` per vehicle type
+
+Mark each entry's `confidence` as `confirmed` (an authoritative source states
+the fact), `inferred` (derived from sources), or `assumed` (a plausible
+placeholder), and give the `source`.  The game never presents an assumed fact
+as real.
+
+## Downloaded data
+
+`rtd-data` pins textures, voice models, and other fixed downloads by SHA-256.
+Every source must allow redistribution of derived works; record the license and
+attribution in `assets/CREDITS.md`.  RTD replaces the GTFS feed several times a
+year, so nothing may depend on a particular route or trip being present.
+
+## Testing the game
+
+`rtd-sim` runs headless: `--screenshot out.png` with a date, time, route,
+position, and camera renders a frame without a window, and `--autopilot`
+drives a trip and reports adherence.

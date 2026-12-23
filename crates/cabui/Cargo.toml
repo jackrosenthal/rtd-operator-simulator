@@ -1,0 +1,9 @@
+[package]
+name = "rtd-cabui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rtd-core.workspace = true
+tiny-skia.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "rtd-traffic"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true
+rtd-core.workspace = true
+rtd-schedule.workspace = true
+rtd-world.workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "rtd-render"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+bytemuck.workspace = true
+glam.workspace = true
+tracing.workspace = true
+wgpu.workspace = true

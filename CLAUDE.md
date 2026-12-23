@@ -1,0 +1,61 @@
+# RTD Bus Driver Simulator
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing code.
+Research on RTD's service, vehicles, equipment, and procedures is in
+[docs/research](docs/research).
+
+## Working in parallel
+
+Several agents work at once, each in a git worktree with a branch.  `main` is
+checked out in the root worktree (the first line of `git worktree list`).
+
+- Stay inside the crates and files your task names.  When a shared type in
+  `rtd-core` must change, make the smallest change, and merge that change
+  early.
+- Merge often.  Commit, `git rebase main`, run the checks below, and then
+  fast-forward `main` under the lock:
+
+  ```sh
+  ROOT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+  flock "$ROOT/.git/merge.lock" git -C "$ROOT" merge --ff-only "$(git branch --show-current)"
+  ```
+
+  When the fast-forward fails, `main` moved: rebase, rerun the checks, and
+  retry.  Never force, reset, or edit files in the root worktree.
+- After the final merge, delete your worktree and branch as your last command:
+
+  ```sh
+  WT=$(git rev-parse --show-toplevel); B=$(git branch --show-current)
+  cd "$ROOT" && git worktree remove --force "$WT" && git branch -d "$B"
+  ```
+
+- Do not push.
+
+## Checks
+
+```sh
+cargo fmt --check
+cargo clippy -p <crate> --all-targets -- -D warnings
+cargo test -p <crate>
+```
+
+Check every crate you changed, plus the crates which depend on a changed
+interface.
+
+Keep commands quick.  Build only the packages you need, and run commands
+which do not share a target directory lock side by side.  Write measurement
+and rendering scripts to finish in about a minute.  The machine is shared, so
+do not raise the job limit in `.cargo/config.toml`.
+
+## Rendering without a GPU
+
+The development machine has only Mesa's software Vulkan driver.  Render
+offscreen to a PNG at a modest size (960x540 or less), and look at the image
+before calling visual work finished.  Frame times there say little about real
+hardware, so budget by draw calls, triangles, and texture memory instead.
+
+## Data
+
+Built packs are shared at `~/.local/share/rtd-sim`.  When a change affects the
+pack format or the pipeline's output, build into a scratch directory with
+`RTD_SIM_DATA`, and rebuild the shared packs only after merging.

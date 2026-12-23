@@ -1,0 +1,54 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/game"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+rtd-core = { path = "crates/core" }
+rtd-world = { path = "crates/world" }
+rtd-schedule = { path = "crates/schedule" }
+rtd-render = { path = "crates/render" }
+rtd-procgen = { path = "crates/procgen" }
+rtd-vehicles = { path = "crates/vehicles" }
+rtd-physics = { path = "crates/physics" }
+rtd-traffic = { path = "crates/traffic" }
+rtd-ops = { path = "crates/ops" }
+rtd-cabui = { path = "crates/cabui" }
+rtd-audio = { path = "crates/audio" }
+
+anyhow = "1"
+bytemuck = { version = "1.25", features = ["derive"] }
+clap = { version = "4.6", features = ["derive"] }
+crossbeam-channel = "0.5"
+csv = "1.4"
+egui = "0.38"
+egui-wgpu = "0.38"
+egui-winit = "0.38"
+gilrs = "0.11"
+glam = { version = "0.34", features = ["serde", "bytemuck"] }
+image = "0.25"
+jiff = "1"
+kira = "0.12"
+postcard = { version = "1.1", features = ["use-std"] }
+rayon = "1.12"
+serde = { version = "1", features = ["derive"] }
+tiny-skia = "0.12"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+wgpu = "30"
+winit = "0.30"
+zstd = "0.14"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+debug = "line-tables-only"

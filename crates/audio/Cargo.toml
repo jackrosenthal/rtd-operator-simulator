@@ -1,0 +1,10 @@
+[package]
+name = "rtd-audio"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+kira.workspace = true
+rtd-core.workspace = true
