@@ -355,11 +355,24 @@ fn texel(s: Surface, uv: Vec2) -> Texel {
             t.rough += (line - 0.5) * 0.3;
             t
         }
-        MetalPainted | Plastic => {
+        MetalPainted => {
             let f = fbm(uv, 90, 2, seed);
             let mut t = metal(uv, seed);
             t.height = f * 0.4;
             t
+        }
+        Plastic => {
+            // Leather grain of molded panels: flat pebbles between creases.
+            let (d1, d2, id) = cells(uv, 280, seed);
+            let crease = smooth(0.0, 0.32, d2 - d1);
+            let wide = fbm(uv, 6, 4, seed + 9);
+            Texel {
+                rough: 0.8 + 0.4 * wide + 0.12 * (1.0 - crease),
+                ..Texel::new(
+                    0.35 * crease + 0.1 * id,
+                    0.86 + 0.12 * crease + 0.12 * (wide - 0.5),
+                )
+            }
         }
         MetalGalvanized => {
             let (d1, d2, id) = cells(uv, 22, seed);
@@ -493,7 +506,8 @@ fn relief(s: Surface) -> f32 {
         TactilePaving | MetalTread => 0.004,
         AsphaltNew | Asphalt | AsphaltWorn => 0.005,
         AsphaltCracked | WoodPlanks | BrickPainted => 0.007,
-        MetalPainted | Plastic | Plaster | FloorVinyl | Granite => 0.0006,
+        MetalPainted | Plaster | FloorVinyl | Granite => 0.0006,
+        Plastic => 0.0005,
         MetalBrushed | Fabric | Rubber => 0.0008,
         _ => 0.004,
     }

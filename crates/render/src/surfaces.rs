@@ -16,7 +16,7 @@ use crate::pass::view_of;
 use crate::procedural;
 
 /// Bump when the cooked bytes change for the same source.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// One surface as square RGBA8 images: sRGB albedo, normal, and occlusion,
 /// roughness, metallic, and height.

@@ -47,7 +47,10 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     if index != 0u { return; }
     // Operators watch the track, even through the small window of a cab.
     let count = f32(atomicLoad(&indoor[0]));
-    let cab = mix(1.0, 0.12, smoothstep(0.55, 0.75, count / 6144.0));
+    let watch = mix(1.0, 0.12, smoothstep(0.55, 0.75, count / 6144.0));
+    // By day, a glance at the dash does not wash out the street.
+    let dash = mix(1.0, 0.3, smoothstep(5.0, 9.0, log2(max(state.average, 1e-3))));
+    let cab = min(watch, dash);
     var total = 0.0;
     for (var i = 0u; i < 64u; i++) { total += f32(atomicLoad(&bins[i])) + cab * f32(atomicLoad(&bins[i + 64u])); }
     // Ignore the darkest half and the brightest few percent.
@@ -103,7 +106,10 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     out_state.prev_exposure = state.exposure;
     // Gray days look gray.
     let gloom = 1.0 - 0.28 * smoothstep(0.6, 1.0, frame.clouds);
+    // Streets in the shade look shaded, beside what the sun would light there.
+    let sunny = luminance(state.sun.rgb) * max(frame.sun_dir.z, 0.0) * 0.14 / 3.14159;
+    let shade = mix(clamp(pow(average / max(sunny, 1e-3), 0.35), 0.6, 1.0), 1.0, max(state.roof, smoothstep(0.4, 0.8, frame.clouds)));
     // Snow should look white, as photographers expose for snow.
-    let white = 1.0 + 0.9 * frame.snow_cover * (1.0 - state.roof);
-    out_state.exposure = clamp(0.34 * dim * gloom * white / max(average, 0.02), 1e-6, 5.0) * exp2(frame.exposure_offset);
+    let white = 1.0 + 1.25 * frame.snow_cover * (1.0 - state.roof);
+    out_state.exposure = clamp(0.30 * dim * gloom * shade * white / max(average, 0.02), 1e-6, 5.0) * exp2(frame.exposure_offset);
 }

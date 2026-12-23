@@ -160,6 +160,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
 
     var diffuse = vec3f(0.0);
     var specular = vec3f(0.0);
+    var sunlit = vec3f(0.0);
     if s.model != MODEL_UNLIT {
         let key = key_light();
         var facing = dot(s.normal, frame.key_dir);
@@ -177,9 +178,13 @@ fn fs(in: Screen) -> @location(0) vec4f {
                 seen *= contact(p, s.normal, noise);
             }
             if seen > 0.0 {
-                let r = direct(s, frame.key_dir, key * seen, 0.0046);
+                var r = direct(s, frame.key_dir, key * seen, 0.0046);
+                // Leaves and twigs hide each other from a low sun, but the
+                // cards which stand for them do not.
+                if s.model == MODEL_FOLIAGE { r.specular *= 0.25; }
                 diffuse += r.diffuse;
                 specular += r.specular;
+                sunlit = r.diffuse + r.specular;
             }
         }
         if view.kind == 0u && (frame.features & FEATURE_RAY_LAMPS) != 0u {
@@ -279,10 +284,13 @@ fn fs(in: Screen) -> @location(0) vec4f {
     // only the difference that the air makes.
     let emitted = textureLoad(behind_map, pixel, 0).rgb / state.exposure;
     if indoor {
-        // Surfaces in the sun need no help.
-        let bright = luminance(color) / max(state.average, 1e-3);
-        color *= 1.0 + (state.indoor - 1.0) / (1.0 + 16.0 * bright);
+        // Surfaces in the sun need no help, or black plastic turns gray.
+        let shaded = color - sunlit;
+        let gain = 1.0 + (state.indoor - 1.0) / (1.0 + 16.0 * luminance(shaded) / max(state.average, 1e-3));
+        // Tinted glass takes much of the light which slants through.
+        color = shaded * gain + sunlit * 0.55;
         // Eyes adapt to a patch of sun on the dash as well.
+        let bright = luminance(color) / max(state.average, 1e-3);
         let day = smoothstep(4.0, 8.0, log2(state.average));
         color *= pow(max(bright * 0.7, 1.0), -0.45 * day);
     }

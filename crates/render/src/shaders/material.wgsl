@@ -243,7 +243,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     let pool = 2.6 / (1.0 + dot(away, away) * 0.45);
     let into = -hit.z / box.z;
     let spread = select(pool, 0.75 + 0.5 * into, shop || office);
-    var c = albedo / PI * (lamp * spread + daylight * 0.28 * exp(-into * 2.4));
+    var c = albedo / PI * (lamp * spread + daylight * 0.2 * exp(-into * 2.4));
     c += lamp * glow * 1.6;
     if !shop && !office {
         // The lampshade.
@@ -256,17 +256,17 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
     let v = o.y / size.y;
     let u = o.x / size.x;
     if !shop {
-        let drop = select(0.0, 0.3 + 0.8 * h3.y, h.x > select(0.55, 0.4, office));
+        let drop = select(0.0, 0.3 + 0.8 * h3.y, h.x > select(0.55, 0.6, office));
         let cloth = select(0.0, 0.17 + 0.2 * h3.z, !office && h.x < 0.38);
         let fabric = mix(vec3f(0.7, 0.66, 0.58), h3 * 0.5 + 0.25, 0.4 * h2.x);
         if v > 1.0 - drop {
             blind = 1.0;
             let slat = 0.75 + 0.25 * sin(o.y * 125.0);
-            c = fabric * slat / PI * (daylight * 0.5 + lamp * 0.42);
+            c = fabric * slat / PI * (daylight * 0.3 + lamp * 0.42);
         } else if min(u, 1.0 - u) < cloth {
             blind = 1.0;
             let fold = 0.7 + 0.3 * sin(o.x * 42.0 + sin(o.x * 17.0) * 1.5);
-            c = fabric * fold / PI * (daylight * 0.45 + lamp * 0.55);
+            c = fabric * fold / PI * (daylight * 0.27 + lamp * 0.55);
         }
     }
     return Room(c, blind);
@@ -277,8 +277,11 @@ fn window_share() -> f32 {
     return mix(0.35, 1.0, dusk);
 }
 
-fn day_illuminance() -> vec3f {
-    return max(state.sh[0].rgb * 0.282 * PI, vec3f(0.0)) + state.sun.rgb * max(frame.sun_dir.z, 0.0) * 0.25;
+// On a pane which faces `n`.  Half the sun, since the caller does not know
+// what stands in the way.
+fn day_illuminance(n: vec3f) -> vec3f {
+    let sky = max(state.sh[0].rgb * 0.282 * PI, vec3f(0.0)) * 0.6;
+    return sky + state.sun.rgb * max(dot(n, frame.sun_dir), 0.0) * step(0.0, frame.sun_dir.z) * 0.5;
 }
 
 fn evaluate(v: Varyings, front: bool) -> Surf {
@@ -362,11 +365,11 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         }
         if m.surfaces.x == frame.grass && frame.dormant > 0.0 {
             // Straw, with some green left at the roots.
-            let straw = dot(texel.albedo, vec3f(0.35, 0.6, 0.05)) * vec3f(2.15, 1.62, 0.8);
+            let straw = dot(texel.albedo, vec3f(0.35, 0.6, 0.05)) * vec3f(1.5, 1.3, 0.84);
             let k = frame.dormant * mix(0.7, 1.0, smoothstep(0.35, 0.65, blot.g));
             texel.albedo = mix(texel.albedo, straw, k);
         }
-        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, blot, distance); }
+        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance); }
         if m.surfaces.x == frame.grass {
             // Clumps, thin spots, and clover.
             let clump = tile_noise(place / 8.0 + 0.61);
@@ -379,6 +382,15 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         s.roughness *= texel.orm.g;
         s.metallic = max(s.metallic, texel.orm.b);
         height = texel.height;
+        if (m.flags & MAT_OBJECT) != 0u {
+            // Hands polish molded parts in some spots, and dust dulls others.
+            let worn = tile_noise(place / 0.9 + 0.17);
+            s.roughness *= 0.8 + 0.4 * worn.r;
+            s.albedo *= 0.88 + 0.24 * worn.g;
+            if v.indoor >= 1.0 {
+                s.albedo += vec3f(0.008, 0.0075, 0.0065) * smoothstep(0.45, 0.75, worn.b) * smoothstep(0.3, 0.9, n.z);
+            }
+        }
         // Hide the repeat, near and far.
         s.albedo *= 0.82 + 0.36 * blot.r;
         if (m.flags & MAT_OBJECT) == 0u {
@@ -459,6 +471,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let wear = m.params.x;
             let worn = fine.r * 0.6 + fine.a * 0.4 + (height - 0.5) * 0.5;
             s.alpha *= v.color.a * mix(1.0, smoothstep(wear - 0.18, wear + 0.1, worn), step(0.001, wear));
+            // Loose dirt lies under the snow.
+            if m.surfaces.x == NONE && wear > 0.3 { s.alpha *= 1.0 - frame.snow_cover; }
         }
         case KIND_WINDOW, KIND_FACADE: {
             let to_eye = normalize(-v.position);
@@ -488,7 +502,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             if is_glass > 0.0 {
                 let ray = -vec3f(dot(to_eye, t), dot(to_eye, b), dot(to_eye, n));
                 // Shrink the view into a recess behind the glass.
-                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance());
+                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance(n));
                 let facing = abs(ray.z);
                 let through = 1.0 - pow(1.0 - facing, 5.0);
                 s.emissive += r.color * is_glass * through * 0.8 * vec3f(0.86, 0.95, 0.93) * inst.emissive;
@@ -570,10 +584,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
 fn is_road(surface: u32) -> bool { return surface < 5u; }
 
 // Winter cracks, most of them sealed with tar, and the stains between.
-fn mend(t: ptr<function, Texel>, p: vec2f, blot: vec4f, distance: f32) {
+fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32) {
     let stain = tile_noise(vec3f(p / 4.0, 0.27));
     (*t).albedo *= 0.8 + 0.4 * stain.r;
-    if (frame.features & FEATURE_RELIEF) == 0u || distance > 60.0 { return; }
+    if (frame.features & FEATURE_FULL) == 0u || distance > 60.0 { return; }
     // Cracks part the pavement into slabs, and follow edges between cells.
     let bend = tile_noise(vec3f(p / 8.0, 0.13)).rg - 0.5;
     let q = p / 8.0 + bend * 0.2;
@@ -596,13 +610,16 @@ fn mend(t: ptr<function, Texel>, p: vec2f, blot: vec4f, distance: f32) {
             second = d; b = c; to_b = to;
         }
     }
-    let line = dot((to_a + to_b) * 0.5, normalize(to_b - to_a)) * 8.0;
+    let across = normalize(to_b - to_a);
+    let line = dot((to_a + to_b) * 0.5, across) * 8.0;
     let pair = a + b;
     let kept = step(0.66, hash21(pair - floor(pair / 64.0) * 64.0));
-    let soft = 0.02 + distance * 0.0012;
-    let tar = kept * (1.0 - smoothstep(0.03, 0.03 + soft, line)) * smoothstep(60.0, 40.0, distance);
+    // A line thinner than a pixel covers a share of the pixel.
+    let pixel = length(vec2f(dot(dx, across), dot(dy, across)));
+    let soft = max(0.02, pixel);
+    let tar = kept * (1.0 - smoothstep(0.014, 0.014 + soft, line)) * min(0.05 / soft, 1.0) * smoothstep(60.0, 40.0, distance);
     (*t).albedo = mix((*t).albedo, vec3f(0.026), tar * 0.8);
-    (*t).orm.g = mix((*t).orm.g, 0.6, tar);
+    (*t).orm.g = mix((*t).orm.g, 0.72, tar);
     (*t).height = mix((*t).height, 1.0, tar);
 }
 

@@ -175,10 +175,12 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     if rain == 1u { dust += 0.05 * scratches(v.uv); }
     let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky * open) * dust * select(1.0, cabin, lens);
 
-    let absorb = saturate(m.params.x + f * 0.8);
+    // The tint of a band fades out over its lower part.
+    let tinted = m.params.x * smoothstep(0.0, 0.45, v.color.a);
+    let absorb = saturate(tinted + f * 0.8);
     let glow = select(m.emissive * inst.emissive, vec3f(0.0), has_room);
     // Tinted absorption lets the tint's color through.
-    let haze = tint * average_sky() * m.params.x * 0.12 * v.sky * cabin * open;
+    let haze = tint * average_sky() * tinted * 0.12 * v.sky * cabin * open;
     var c = (reflected + film + glow + haze) * state.exposure;
     let alpha = 1.0 - (1.0 - absorb) * (1.0 - replace);
     c += behind * replace * (1.0 - absorb);

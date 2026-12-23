@@ -2,7 +2,7 @@
 //! tint, so a whole vehicle needs only a few.
 
 use glam::Vec2;
-use rtd_render::{GlassRain, Image, Mapping, Material, Shading, Uploader, srgb};
+use rtd_render::{GlassRain, Image, Mapping, Material, Shading, Surface, Uploader, srgb};
 
 use crate::canvas::{Atlas, image_of};
 
@@ -108,6 +108,16 @@ fn lamp(color: [f32; 3]) -> Material {
     }
 }
 
+/// Molded with a fine grain, whose bumps have `depth`.
+fn grained(rough: f32, depth: f32) -> Material {
+    Material {
+        roughness: rough / 0.55,
+        normal_strength: depth,
+        mapping: Mapping::Object,
+        ..Material::tinted(Surface::Plastic, [1.0; 3])
+    }
+}
+
 /// Clearcoated body paint.
 pub fn coat() -> Material {
     Material {
@@ -168,8 +178,8 @@ pub fn entries() -> Vec<Entry> {
                     coat()
                 }
                 Gloss => coat(),
-                Satin => plain(0.42, 0.0),
-                Matte => plain(0.78, 0.0),
+                Satin => grained(0.42, 0.35),
+                Matte => grained(0.72, 1.0),
                 Rubber => Material {
                     grime: 0.3,
                     ..plain(0.9, 0.0)

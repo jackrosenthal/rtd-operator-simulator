@@ -79,7 +79,9 @@ fn fs_ao(in: Screen) -> @location(0) vec4f {
         let b = 0.25 * (-cos(2.0 * h1 - gamma) + cos(gamma) + 2.0 * h1 * sin(gamma));
         total += len * (a + b);
     }
-    return vec4f(saturate(pow(total / f32(slices), 1.15)));
+    // Bumps in the normal map hide a little of the sky from flat ground, which
+    // looks like noise.
+    return vec4f(pow(saturate(total / f32(slices) * 1.2), 1.7));
 }
 
 // Edge-aware blur; `arg.xy` is one texel along the blur's axis.
@@ -384,8 +386,9 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let current = sharp / weight;
     // An output pixel far from every sample of the frame learns little.
     let near = min(weight / 1.3, 1.0);
-    // Glass and falling drops move apart from the surface behind.
-    let reactive = smoothstep(0.08, 0.9, textureLoad(tex0, pixel, 0).a);
+    // Falling drops move apart from the surface behind.  Tinted glass mostly
+    // shows that surface.
+    let reactive = select(0.0, smoothstep(0.88, 0.94, textureLoad(tex0, pixel, 0).a), frame.rain > 0.0);
     let velocity = textureLoad(tex3, nearest, 0).xy;
     var prev = in.uv + velocity;
     if best <= 0.0 {
@@ -466,7 +469,7 @@ fn fs_bloom_up(in: Screen) -> @location(0) vec4f {
 fn film(x: vec3f) -> vec3f {
     let start = 0.22;
     let slope = 1.04;
-    let straight = 0.4;
+    let straight = 0.2;
     let dark = 1.28;
     let l0 = (1.0 - start) * straight / slope;
     let s0 = start + l0;

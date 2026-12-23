@@ -321,7 +321,13 @@ impl Glazing {
             b.set(mat, 0xffffff);
             let start = b.mesh.positions.len();
             b.sheet(front, &r, -0.006, rim(0.0, 0.0));
-            for uv in &mut b.mesh.uvs[start..] {
+            for k in start..b.mesh.positions.len() {
+                let uv = &mut b.mesh.uvs[k];
+                if mat == Mat::ShadeBand {
+                    // The tint fades out toward the clear glass.
+                    let up = (uv.y - (hi.y - self.shade)) / self.shade;
+                    b.mesh.colors[k][3] = (up.clamp(0.0, 1.0) * 255.0) as u8;
+                }
                 *uv = v2(hi.x - uv.x, uv.y - lo.y) / (hi - lo);
             }
         }

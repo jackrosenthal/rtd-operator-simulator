@@ -292,6 +292,9 @@ in cd/m².  Give a surface the real thing's reflectance and brightness, and let
 from a photo of a sunlit object is about right; do not darken colors to make
 room for shadows.
 
+The cab gets extra exposure where the sun does not reach, so black plastic stays
+black in the sun and the dash stays readable in the shade.
+
 Bounced light comes from probes (`gi.rs`, `gi.wgsl`, `probes.wgsl`).  The scene
 is drawn from above into a map of heights and colors, the relief, and rays
 from three grids of probes around the camera follow the relief, light what they
@@ -321,6 +324,7 @@ Materials get these for free:
   have depth near the camera (`relief_depth` in `material.wgsl`).
 - Asphalt gets sealed cracks and stains, and every `Mapping::World` surface gets
   broad patches of wear, so do not add another variation to hide the repeat.
+- Ground gets dirt where two kinds meet, e.g., along a curb (`seams.rs`).
 - `Material::weathered` surfaces get wet, hold puddles, and take snow.
 
 Displays and dash lights dim with the exposure, so give `emissive` the
