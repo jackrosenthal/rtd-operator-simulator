@@ -459,7 +459,9 @@ impl Actor {
             });
             let sunk = sunk.fold(0.0, f32::max).min(0.16);
             pose.root.x += sunk * p.sit;
-            self.posed = sk.solve(&pose);
+            for j in &mut self.posed.joints {
+                j.x += sunk * p.sit;
+            }
         }
 
         self.aim_head(stage, goal, p, &mut pose, (bow, turn), dt);
