@@ -823,10 +823,24 @@ fn f3(p: DVec3) -> [f32; 3] {
     [p.x as f32, p.y as f32, p.z as f32]
 }
 
+/// Widens driveways which buses use, since the map seldom says how wide a
+/// driveway is, and two buses have to pass each other.
+fn make_room(roads: &mut Roads, ridden: HashSet<usize>) {
+    for e in ridden {
+        let attr = &mut roads.edges[e].attr;
+        if matches!(attr.class, RoadClass::Service | RoadClass::Busway) {
+            let travel = |l: &&mut Lane| matches!(l.kind, LaneKind::Drive | LaneKind::Bus);
+            for l in attr.lanes.iter_mut().filter(travel) {
+                l.width = l.width.max(3.3);
+            }
+        }
+    }
+}
+
 fn shape_paths(
     data: &Path,
     feed: &mut Feed,
-    roads: &Roads,
+    roads: &mut Roads,
     rails: &Rails,
     dem: &Raster,
 ) -> Result<Vec<Vec<DVec2>>> {
@@ -854,18 +868,16 @@ fn shape_paths(
         stops: Vec<(usize, Vec<f64>)>,
         quality: Quality,
     }
-    let done: Vec<Out> = feed
+    let matcher = |mode| match mode {
+        Mode::Bus => &bus,
+        Mode::LightRail => &light,
+        Mode::CommuterRail => &commuter,
+    };
+    let matched: Vec<(Vec<Leg>, Vec<DVec2>)> = feed
         .shapes
         .par_iter()
-        .enumerate()
-        .map(|(i, raw)| {
-            let patterns: Vec<Vec<(DVec2, f64)>> =
-                on_shape[i].iter().map(|&p| stops_of(p)).collect();
-            let m = match raw.mode {
-                Mode::Bus => &bus,
-                Mode::LightRail => &light,
-                Mode::CommuterRail => &commuter,
-            };
+        .map(|raw| {
+            let m = matcher(raw.mode);
             let straight = paths::unfold(&raw.points);
             let fixed = (raw.mode == Mode::Bus)
                 .then(|| detour(m, &straight))
@@ -886,14 +898,33 @@ fn shape_paths(
                     end: geom::length(points),
                 }];
             }
+            (legs, points.to_vec())
+        })
+        .collect();
+    let buses = feed.shapes.iter().zip(&matched);
+    let ridden = buses
+        .filter(|(s, _)| s.mode == Mode::Bus)
+        .flat_map(|(_, (legs, _))| legs.iter().filter_map(|l| l.arc))
+        .map(|a| a as usize / 2);
+    make_room(roads, ridden.collect());
+    let roads = &*roads;
+    let done: Vec<Out> = feed
+        .shapes
+        .par_iter()
+        .zip(&matched)
+        .enumerate()
+        .map(|(i, (raw, (legs, points)))| {
+            let patterns: Vec<Vec<(DVec2, f64)>> =
+                on_shape[i].iter().map(|&p| stops_of(p)).collect();
+            let m = matcher(raw.mode);
             let path = if raw.mode == Mode::Bus {
-                paths::bus_path(m, roads, &legs, points, dem, &patterns)
+                paths::bus_path(m, roads, legs, points, dem, &patterns)
             } else {
                 let z = |e: usize| rails.edges[e].z.clone();
-                paths::rail_path(m, &z, &legs, points, dem)
+                paths::rail_path(m, &z, legs, points, dem)
             };
             let flat: Vec<DVec2> = path.pts.iter().map(|p| p.truncate()).collect();
-            let mut q = quality(m, &legs, points, &flat);
+            let mut q = quality(m, legs, points, &flat);
             for (k, a) in path.pts.iter().enumerate() {
                 let j = path.dist.partition_point(|d| *d < path.dist[k] + 20.0);
                 let Some(b) = path.pts.get(j) else { break };
@@ -1250,7 +1281,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     if let Some((a, b)) = opt.bbox {
         clip_shapes(&mut feed, a, b);
     }
-    let flats = shape_paths(data, &mut feed, &roads, &rails, &dem)?;
+    let flats = shape_paths(data, &mut feed, &mut roads, &rails, &dem)?;
     t.lap("map matching");
 
     let pack_dir = data.join("pack");
