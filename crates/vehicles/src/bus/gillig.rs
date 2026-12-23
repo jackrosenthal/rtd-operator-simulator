@@ -51,8 +51,13 @@ pub(super) const VENT: f32 = 2.17;
 const BELT: f32 = 1.20;
 const RAIL: f32 = 2.545;
 
+/// Whether the bus came with the 6500 or 3000 series.
+fn newer(spec: &VehicleSpec) -> bool {
+    spec.id.contains("6500") || spec.id.contains("3000")
+}
+
 /// Windshield in the front face's layout.
-const GLASS: [Vec2; 2] = [Vec2::new(-1.30, 1.30), Vec2::new(1.30, 2.41)];
+pub(super) const GLASS: [Vec2; 2] = [Vec2::new(-1.30, 1.30), Vec2::new(1.30, 2.41)];
 const GLAZING: Glazing = Glazing {
     glass: GLASS,
     radii: [0.17, 0.17, 0.10, 0.10],
@@ -110,9 +115,9 @@ fn plan(spec: &VehicleSpec) -> Plan {
                 win(10.18, tail),
             ],
             vec![
-                win(2.33, 3.86),
-                win(3.95, 5.14),
-                win(5.23, 6.49),
+                win(2.58, 4.04),
+                win(4.13, 5.28),
+                win(5.37, 6.49),
                 win(6.58, 7.50),
                 win(7.59, 8.75),
                 win(8.84, 9.99),
@@ -123,7 +128,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
     let mut left = left;
     left.insert(
         0,
-        Window::new([0.42, 1.24], [1.30, HEAD - 0.02], Pane::Sliding),
+        Window::new([0.52, 1.56], [1.30, HEAD - 0.02], Pane::Sliding),
     );
     let arch = |c: f32, half: f32| Arch {
         center: c,
@@ -258,18 +263,16 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     lamps(&mut m, spec, &p, detail);
     wheels(&mut m, spec, detail);
     let shell = &p.skin.shell;
+    let newer = newer(spec);
     for (i, d) in spec.doors.iter().enumerate() {
         let leaf = Leaf {
             width: 0.0,
             height: 2.05,
-            frame: if i == 0 {
-                (Mat::Paint, 0xffffff)
-            } else {
-                (Mat::Satin, 0x232426)
-            },
-            border: 0.085,
-            kick: 0.15,
-            midrail: Some(0.78),
+            frame: (Mat::Paint, 0xffffff),
+            border: if i == 0 { 0.085 } else { 0.135 },
+            // Newer buses have windows only in the upper half of the rear door.
+            kick: if i == 0 || !newer { 0.14 } else { 1.02 },
+            midrail: None,
             panel: false,
         };
         door_pair(&mut m, detail, body, 0.0, shell, i, d, leaf, FLOOR - 0.02);
@@ -391,11 +394,7 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
         round(b, &right, v2(3.42, 0.47), 0.05);
         // Camera domes under the roof edge.
         let short = p.short;
-        for (p, s) in [(&right, 1.36), (&left, l - 1.60)] {
-            // The short bus's telephone number runs over the second place.
-            if short && s > 2.0 {
-                continue;
-            }
+        for (p, s) in [(&right, if short { 1.36 } else { 0.90 }), (&left, 1.20)] {
             let c = p.above(v2(s, 2.665), 0.0);
             let n = p.normal(v2(s, 2.665));
             b.set(Mat::Satin, 0xd8d8d4);
@@ -750,16 +749,13 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
             marker(
                 b,
                 &shell.side_patch(right),
-                // Beside the fleet number, which sits nearer the end on the
-                // curb side.
-                v2(
-                    l - match (right, p.short) {
-                        (false, _) => 0.32,
-                        (true, true) => 0.59,
-                        (true, false) => 0.97,
-                    },
-                    2.665,
-                ),
+                // Behind the fleet number, or below the number on the newer
+                // buses, which sits higher.
+                match (newer(spec), right, p.short) {
+                    (true, _, false) => v2(l - 0.60, 2.635),
+                    (true, true, true) => v2(l - 0.59, 2.665),
+                    _ => v2(l - 0.32, 2.665),
+                },
                 v2(0.12, 0.045),
                 Mat::LampRed,
                 RED,

@@ -286,7 +286,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     );
     c.door_lever("door.0", "Front door", v3(0.33, 0.46, 0.125), 2);
     c.parking_brake(v3(0.10, 0.46, 0.120), Vec3::Z);
-    c.steering(v3(0.42, 0.0, 0.25), 0.235, 0.48);
+    c.steering(v3(0.42, 0.0, 0.25), 0.235, 0.48, (Mat::Satin, 0x141517));
     c.stalk(v3(0.50, 0.03, 0.17), v3(0.45, 0.21, 0.22));
     c.pedals(
         v3(0.56, -0.05, 0.0),
@@ -312,7 +312,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
         v3(-1.0, 0.0, -0.25),
     );
     c.fan(v3(0.98, 0.42, 0.62));
-    c.barrier(v3(-0.02, -0.46, 0.0), 0.62, [0.10, 0.95]);
+    c.barrier(v3(-0.02, -0.46, 0.0), 0.0, 0.62, [0.10, 0.95]);
     let (at, n) = header(0.70, 0.52);
     let at = at + n * 0.05;
     let look = (n + (eye - at).normalize()).normalize();

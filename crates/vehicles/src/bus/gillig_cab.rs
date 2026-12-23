@@ -1,21 +1,23 @@
 //! Operator's cab of the Gillig Low Floor.
 
+use std::f32::consts::TAU;
 use std::sync::LazyLock;
 
-use glam::Vec3;
+use glam::{Affine3A, Mat3, Quat, Vec3};
 
 use super::Detail;
 use super::common::slab;
 use super::gillig::FLOOR;
-use crate::build::Builder;
+use crate::build::{Builder, fillet};
 use crate::cab::*;
-use crate::interior::{sign, sign_size};
-use crate::model::{Level, VehicleModel};
+use crate::interior::{floor, sign, sign_size};
+use crate::model::{Level, Tag, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::*;
+use crate::region::Region;
 
 pub const PLACE: Place = Place {
-    seat: Vec3::new(-1.70, 0.62, 1.05),
+    seat: Vec3::new(-1.45, 0.62, 1.05),
     eye: 0.75,
     floor: 0.55,
     side: 1.0,
@@ -284,7 +286,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     );
     c.door_lever("doors", "Door controller", v3(0.33, 0.47, 0.155), 4);
     c.parking_brake(v3(0.11, 0.48, 0.150), Vec3::Z);
-    c.steering(v3(0.42, 0.0, 0.27), 0.235, 0.52);
+    c.steering(v3(0.42, 0.0, 0.25), 0.235, 0.42, (Mat::Steel, 0x8d8f90));
     c.pedals(
         v3(0.56, -0.05, 0.0),
         v3(0.56, -0.20, 0.0),
@@ -298,12 +300,13 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     c.seat();
     c.terminal(v3(0.62, -0.47, 0.50), v3(0.86, -0.47, 0.30));
     c.handset(v3(0.60, -0.60, 0.16));
-    c.farebox(v3(-1.02, -0.27, FLOOR), 2.4);
-    c.validator(v3(-0.62, -0.50, 1.46), v3(-0.62, -0.78, 0.08), FLOOR);
+    c.farebox(v3(-0.95, -0.24, FLOOR), 2.4);
+    c.validator(v3(-0.76, -0.62, 1.44), v3(-0.62, -0.78, 0.08), RAIL.z);
+    c.fixed("cab.rail", Level::Near, rail);
     let eye = PLACE.eye();
     for (name, at, size) in [
         ("cabin", v3(-0.66, 0.16, 2.27), v2(0.30, 0.17)),
-        ("rear_door", v3(-0.62, -0.72, 2.27), v2(0.20, 0.20)),
+        ("rear_door", v3(-0.62, -0.42, 2.25), v2(0.20, 0.20)),
     ] {
         let target = v3(-7.0, -0.2, 1.5);
         let look = (eye - at).normalize() + (target - at).normalize();
@@ -312,14 +315,14 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     c.visor(
         "visor",
         "Sun visor",
-        v3(-0.47, 0.60, 2.39),
+        v3(-0.40, 0.60, 2.39),
         0.95,
         0.10,
         0.42,
         Vec3::NEG_X,
     );
-    c.fan(v3(1.10, 0.36, 0.62));
-    c.barrier(v3(-0.02, -0.46, 0.0), 0.78, [0.10, 0.92]);
+    c.fan(v3(0.98, -0.96, 0.42));
+    c.barrier(v3(-0.60, -0.12, 0.0), 0.49, 0.84, [0.13, 1.27]);
     let at = v3(-0.545, 0.72, 2.57);
     c.fixed("cab.odk", Level::Cab, |b| {
         b.within(aim(at, (eye - at).normalize()), |b| {
@@ -346,6 +349,18 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
         [480, 272],
         false,
     );
+    for (at, height, white) in [
+        (v3(BULKHEAD - 0.055, -0.72, 2.61), 0.085, false),
+        (v3(-0.56, 0.14, 2.49), 0.075, true),
+    ] {
+        c.m.tags.push(Tag {
+            node: 0,
+            at,
+            normal: Vec3::NEG_X,
+            height,
+            white,
+        });
+    }
     c.screen(
         "sign.interior",
         v3(BULKHEAD - 0.0615, -0.12, 2.60),
@@ -359,14 +374,65 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
 /// Center of the bulkhead over the aisle.
 const BULKHEAD: f32 = -1.86;
 
+/// Point on the riders' rail that carries the validator.
+const RAIL: Vec3 = Vec3::new(-0.73, -0.58, 1.10);
+
+/// Rail around the farebox, with a trash bag.
+fn rail(b: &mut Builder) {
+    b.set(Mat::Steel, 0xc9c7c1);
+    let path = [
+        v3(-1.22, -0.03, PLACE.floor),
+        v3(-1.22, -0.03, 1.23),
+        v3(-1.14, -0.44, 1.18),
+        RAIL,
+        v3(-0.56, -0.58, 1.08),
+    ];
+    b.tube(&fillet(&path, 0.09, 6), 0.019, 14);
+    b.set(Mat::Satin, 0xe6e7e6);
+    let sides = 18;
+    let rows = [
+        (0.012, 0.0),
+        (0.030, -0.05),
+        (0.075, -0.12),
+        (0.088, -0.24),
+        (0.070, -0.33),
+        (0.0, -0.35),
+    ];
+    let grid: Vec<Vec<Vec3>> = rows
+        .iter()
+        .map(|&(r, z)| {
+            (0..=sides)
+                .map(|k| {
+                    let a = k as f32 / sides as f32 * TAU;
+                    let fold = 1.0 + 0.10 * (a * 5.0).sin() + 0.05 * (a * 3.0 + z * 20.0).cos();
+                    v3(
+                        -0.86 + a.cos() * r * fold,
+                        -0.545 + a.sin() * r * fold * 0.8,
+                        1.12 + z,
+                    )
+                })
+                .collect()
+        })
+        .collect();
+    b.grid(&grid, |i, j| v2(j as f32 * 0.03, i as f32 * 0.07));
+}
+
 fn shell(b: &mut Builder) {
+    b.within(Affine3A::from_translation(v3(DASH, 0.0, 0.0)), dash);
+    room(b);
+}
+
+/// How far the dash moves with the seat.
+const DASH: f32 = 0.25;
+
+fn dash(b: &mut Builder) {
     b.set(Mat::Matte, 0x1e1f21);
     let z0 = PLACE.floor;
     slab(
         b,
         &[
-            (-0.35, z0),
-            (-0.35, 1.325),
+            (-0.42, z0),
+            (-0.42, 1.327),
             (-0.80, 1.455),
             (-0.885, 1.455),
             (-0.90, 1.44),
@@ -375,14 +441,16 @@ fn shell(b: &mut Builder) {
             (-0.60, z0),
         ],
         0.06,
-        1.215,
+        1.02,
         0.012,
     );
+    // Beside the operator, clear of the curved corner of the body.
+    b.block(v3(-0.80, 1.00, z0), v3(-0.56, 1.21, 1.40), 0.03);
     slab(
         b,
         &[
-            (-0.33, FLOOR),
-            (-0.33, 1.305),
+            (-0.42, FLOOR),
+            (-0.42, 1.310),
             (-0.66, 1.33),
             (-0.72, 1.28),
             (-0.72, FLOOR),
@@ -395,7 +463,7 @@ fn shell(b: &mut Builder) {
     b.set(Mat::Matte, 0x08090a);
     for k in 0..6 {
         let y = -0.45 + 0.28 * k as f32;
-        let x = -0.42;
+        let x = -0.50;
         let z = if y > 0.06 { 1.3465 } else { 1.3125 };
         b.block(
             v3(x - 0.012, y - 0.10, z - 0.02),
@@ -403,36 +471,114 @@ fn shell(b: &mut Builder) {
             0.0,
         );
     }
+}
+
+fn room(b: &mut Builder) {
+    let z0 = PLACE.floor;
     // Raised floor, with a yellow edge.
-    b.set(Mat::Floor, 0x6a6e70);
-    b.block(v3(-2.02, 0.12, FLOOR - 0.01), v3(-0.40, 1.22, z0), 0.0);
+    let edge = [(-0.40, 0.10), (-1.24, 0.10), (-2.06, 0.55)];
+    let mut plan = vec![v2(-0.40, 1.22), v2(-2.06, 1.22)];
+    plan.extend(edge.iter().rev().map(|&(x, y)| v2(x, y)));
+    floor(b, &Region::polygon(plan), z0, 0x4a4e51);
+    for w in edge.windows(2) {
+        let (p, q) = (v3(w[0].0, w[0].1, 0.0), v3(w[1].0, w[1].1, 0.0));
+        let up = |p: Vec3, z: f32| p.with_z(z);
+        b.set(Mat::Satin, 0x232427);
+        b.quad([up(q, FLOOR), up(p, FLOOR), up(p, z0), up(q, z0)]);
+        b.set(Mat::Matte, 0xe0b020);
+        let out = (q - p).cross(Vec3::Z).normalize();
+        let lip = Affine3A::from_mat3_translation(
+            Mat3::from_cols((p - q).normalize(), -out, Vec3::Z),
+            q.with_z(z0),
+        );
+        b.within(lip, |b| {
+            b.block(
+                v3(0.0, -0.004, -0.030),
+                v3(p.distance(q), 0.028, 0.003),
+                0.002,
+            );
+        });
+        if b.detail > 0.6 && w[1].0 < -2.0 {
+            let at = p.lerp(q, 0.55).with_z((FLOOR + z0) * 0.5 - 0.015);
+            sign(b, "step", at, out, v2(0.52, 0.078));
+        }
+    }
     b.set(Mat::Matte, 0xe0b020);
     b.block(
-        v3(-2.02, 0.112, z0 - 0.035),
-        v3(-0.72, 0.135, z0 + 0.002),
-        0.002,
-    );
-    b.block(
         v3(-1.995, -0.74, FLOOR),
-        v3(-1.945, 0.11, FLOOR + 0.003),
+        v3(-1.945, 0.30, FLOOR + 0.003),
         0.0,
     );
-    // Equipment cabinet behind the operator, with paper notices.
+    // Partition behind the operator, and the column at its corner.
     b.set(Mat::Matte, 0x1c1d1f);
-    b.block(v3(-2.44, 0.58, 1.09), v3(-2.14, 1.215, 2.73), 0.01);
+    b.block(v3(-2.44, 0.66, 0.84), v3(-2.12, 1.215, 2.52), 0.01);
+    b.set(Mat::Satin, 0x2a2b2e);
+    b.lathe(
+        v3(-2.14, 0.64, z0),
+        Vec3::Z,
+        &[(0.075, 0.0), (0.075, 2.74 - z0)],
+        20,
+    );
     if b.detail > 0.6 {
-        for (k, name) in ["notice", "fares", "instructions", "security"]
-            .iter()
-            .enumerate()
-        {
-            let at = v3(
-                -2.443,
-                0.76 + 0.29 * (k % 2) as f32,
-                2.18 - 0.40 * (k / 2) as f32,
+        let mut z = 2.42;
+        for name in ["warning", "attention", "notice", "dont_touch"] {
+            let mut s = sign_size(name);
+            if name == "notice" {
+                s *= 0.8;
+            }
+            z -= s.y * 0.5;
+            sign(b, name, v3(-2.442, 0.855, z), Vec3::NEG_X, s);
+            z -= s.y * 0.5 + 0.02;
+        }
+        let y = Vec3::NEG_Y;
+        sign(
+            b,
+            "video",
+            v3(-2.32, 0.658, 2.22),
+            y,
+            sign_size("video") * 0.85,
+        );
+        sign(
+            b,
+            "back_door",
+            v3(-2.32, 0.658, 2.07),
+            y,
+            sign_size("back_door") * 0.9,
+        );
+        sign(
+            b,
+            "schedules",
+            v3(-2.14, 0.562, 1.78),
+            y,
+            sign_size("schedules"),
+        );
+        sign(
+            b,
+            "extinguisher",
+            v3(-2.14, 0.562, 1.36),
+            y,
+            sign_size("extinguisher"),
+        );
+    }
+    // Panel above the operator's window, with papers and small lamps.
+    b.set(Mat::Matte, 0x1b1c1e);
+    b.block(v3(-2.10, 1.09, 2.42), v3(-0.50, 1.21, 2.74), 0.015);
+    if b.detail > 0.6 {
+        for (k, name) in ["attention", "notice", "attention"].iter().enumerate() {
+            let at = v3(-1.02 - 0.30 * k as f32, 1.088, 2.64);
+            sign(b, name, at, Vec3::NEG_Y, sign_size(name) * 0.55);
+        }
+        for k in 0..4 {
+            let tilt = Affine3A::from_rotation_translation(
+                Quat::from_rotation_y(0.35 - 0.25 * k as f32),
+                v3(-1.05 - 0.13 * k as f32, 1.12, 2.46),
             );
-            let s = sign_size(name);
-            let fit = (0.25 / s.x).min(0.36 / s.y);
-            sign(b, name, at, Vec3::NEG_X, s * fit);
+            b.within(tilt, |b| {
+                b.set(Mat::Satin, 0x141517);
+                b.block(v3(-0.045, -0.055, -0.045), v3(0.045, 0.02, 0.03), 0.008);
+                b.set(Mat::Chrome, 0xc4c6c8);
+                b.block(v3(-0.034, -0.057, -0.034), v3(0.034, -0.052, 0.018), 0.002);
+            });
         }
     }
     // Bulkhead with the interior sign, over the front of the aisle.
@@ -460,7 +606,7 @@ fn shell(b: &mut Builder) {
     if b.detail > 0.35 {
         b.set(Mat::Glass, 0xffffff);
         b.lathe(
-            v3(-0.561, -0.25, 2.62),
+            v3(-0.561, 0.14, 2.62),
             Vec3::NEG_X,
             &[(0.045, 0.0), (0.040, 0.018), (0.024, 0.034), (0.0, 0.040)],
             16,

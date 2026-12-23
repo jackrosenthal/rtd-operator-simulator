@@ -8,7 +8,8 @@ use rtd_passengers::{
 };
 
 use super::Detail;
-use super::gillig::{FLOOR, Plan, VENT};
+use super::common::windshield_trim;
+use super::gillig::{FLOOR, GLASS, Plan, VENT};
 use crate::build::Builder;
 use crate::interior::*;
 use crate::model::{Beam, Level, VehicleModel};
@@ -162,6 +163,10 @@ fn shell(b: &mut Builder, p: &Plan, r: &Room, ceiling: &Ceiling) {
         2.53,
         [(Mat::Panel, panel), (Mat::Satin, 0xeeeeea)],
     );
+    let black = [(Mat::Satin, 0x1f2022); 2];
+    p.skin
+        .lining(b, 0.060, [0.37, 1.50], FLOOR, SPLIT, 2.53, black);
+    windshield_trim(b, &p.skin.shell, GLASS);
     ceiling.build(b, 0);
     let flat = |s0: f32, s1: f32, y: f32| Region::rect(v2(-s1, -y), v2(-s0, y));
     let gray = 0x9a9e9f;
@@ -276,19 +281,22 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         let end = r.door[1][0] - 0.03;
         wheel_box(b, -1.0, [w1, end], [FLOOR, PLATFORM], WALL, 0.60, 0x6b7073);
     }
-    wheel_box(b, 1.0, [1.88, w1], [FLOOR, 1.10], WALL, 0.64, 0x2a2b2e);
-    wheel_box(b, -1.0, [w0, w1], [FLOOR, 1.10], WALL, 0.64, 0x2a2b2e);
-    if near {
-        for side in [-1.0f32, 1.0] {
-            let y = side * (WALL - 0.60);
-            let a = if side < 0.0 { w0 + 0.12 } else { 2.0 };
+    for side in [-1.0f32, 1.0] {
+        let s = if side < 0.0 { [w0, w1] } else { [1.88, w1] };
+        let (at, normal) = front_housing(b, side, s, [FLOOR, 1.10], WALL);
+        if cab && side < 0.0 {
+            sign(b, "housing", at, normal, sign_size("housing"));
+        }
+        if near {
+            let y = side * (WALL - 0.49);
+            let a = if side < 0.0 { w0 + 0.12 } else { 2.52 };
             pole(
                 b,
                 &[
                     v3(-a, y, 1.08),
-                    v3(-a, y, 1.22),
-                    v3(-w1 + 0.12, y, 1.22),
-                    v3(-w1 + 0.12, y, 1.08),
+                    v3(-a, y, 1.24),
+                    v3(-w1 + 0.10, y, 1.24),
+                    v3(-w1 + 0.10, y, 0.92),
                 ],
                 0.06,
             );

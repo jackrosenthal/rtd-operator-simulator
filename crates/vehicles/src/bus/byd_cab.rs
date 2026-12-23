@@ -231,7 +231,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     );
     c.door_lever("doors", "Door controller", v3(0.38, 0.47, 0.125), 4);
     c.parking_brake(v3(0.14, 0.47, 0.120), Vec3::Z);
-    c.steering(v3(0.42, 0.0, 0.25), 0.225, 0.50);
+    c.steering(v3(0.42, 0.0, 0.25), 0.225, 0.50, (Mat::Satin, 0x141517));
     c.stalk(v3(0.50, 0.03, 0.17), v3(0.45, 0.21, 0.22));
     c.pedals(
         v3(0.56, -0.05, 0.0),

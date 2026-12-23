@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex};
 
 use anyhow::{Context, Result};
-use glam::{Affine2, Affine3A, Mat2, Vec2};
+use glam::{Affine2, Affine3A, Mat2, Vec2, Vec3};
 use resvg::usvg::{Options, Resolvers, Tree};
 use rtd_core::vehicle::VehicleSpec;
 use rtd_render::{Image, MeshData};
@@ -98,9 +98,10 @@ struct Entry {
     graphic: Vec<Graphic>,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum View {
+    #[default]
     Street,
     Curb,
     Front,
@@ -134,7 +135,7 @@ enum OnGlass {
 }
 
 /// One `graphic` or `paint` entry.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 struct Graphic {
     view: View,
     file: Option<String>,
@@ -256,6 +257,9 @@ fn sample(text: &str, dir: &str) -> usize {
         + plate
 }
 
+/// Colors of the fleet numbers inside.
+const TAG_INKS: [&str; 2] = ["#141416", "#e9e9e6"];
+
 /// Livery of one vehicle, without the parts that only that vehicle has.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scheme {
@@ -312,7 +316,16 @@ impl Scheme {
             }
         }
         graphics.sort_by_key(|g| g.layer);
-        let (marks, graphics) = graphics.into_iter().partition(|g| g.text.is_some());
+        let (mut marks, graphics): (Vec<_>, Vec<_>) =
+            graphics.into_iter().partition(|g| g.text.is_some());
+        marks.extend(TAG_INKS.map(|ink| Graphic {
+            view: View::Interior,
+            text: Some("{number}{suffix}".into()),
+            color: Some(ink.into()),
+            height: 0.10,
+            spacing: 0.012,
+            ..Default::default()
+        }));
         Some(Self {
             id: entry.id.clone(),
             base: entry.base.as_deref().map_or(0xf4f4f0, hex),
@@ -423,7 +436,22 @@ impl Scheme {
         for (i, g) in self.marks.iter().enumerate() {
             let cell = &cells.iter().find(|c| self.shares(c.mark, i)).expect("cell");
             let half = Vec2::new(g.height * cell.size.x / cell.size.y, g.height) * 0.5;
-            let home = g.view.chart().expect("filtered when loaded");
+            let Some(home) = g.view.chart() else {
+                let white = g.color.as_deref() == Some(TAG_INKS[1]);
+                for t in model.tags.iter().filter(|t| t.white == white) {
+                    let up = Vec3::Z;
+                    let right = up.cross(t.normal).normalize();
+                    let half = half * t.height / g.height;
+                    let (x, y) = (right * half.x, up * half.y);
+                    let o = t.at + t.normal * 0.002;
+                    let mut b = Builder::new(0.5);
+                    b.set(Mat::Slot, 0xffffff);
+                    let uv = [cell.min / size, (cell.min + cell.size) / size];
+                    b.picture([o - x - y, o + x - y, o + x + y, o - x + y], uv);
+                    merge(&mut out, t.node, &b.mesh);
+                }
+                continue;
+            };
             // From the mark's center to the viewer's coordinates.
             let place =
                 Affine2::from_angle_translation(g.rotation.to_radians(), home.view(g.anchor));

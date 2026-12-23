@@ -16,7 +16,7 @@ use crate::canvas::{Align, Art, Atlas, Face, Uv};
 use crate::model::{Control, ControlKind, Level, Mirror, Motion, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::*;
-use crate::patch::Flat;
+use crate::patch::{Flat, Patch};
 use crate::region::Region;
 
 const TRIM: u32 = 0x2b2d30;
@@ -831,7 +831,7 @@ pub fn lettering(text: &str, height: f32) -> (Region, f32) {
 impl Cab<'_> {
     /// Steering wheel, column, and horn button.  `tilt` is the angle between
     /// the column and vertical.
-    pub fn steering(&mut self, at: Vec3, radius: f32, tilt: f32) {
+    pub fn steering(&mut self, at: Vec3, radius: f32, tilt: f32, spokes: (Mat, u32)) {
         let c = self.place.at(at.x, at.y, at.z);
         let frame = Affine3A::from_rotation_translation(Quat::from_rotation_y(-tilt), c);
         let foot = self
@@ -863,6 +863,7 @@ impl Cab<'_> {
                 .map(|k| (Vec2::from_angle(k as f32 / sides as f32 * TAU) * r).extend(0.0))
                 .collect();
             b.tube(&ring, 0.0155, 14);
+            b.set(spokes.0, spokes.1);
             for a in [FRAC_PI_2, FRAC_PI_2 + 2.15, FRAC_PI_2 - 2.15] {
                 let d = Vec2::from_angle(a);
                 b.pipe(
@@ -880,6 +881,7 @@ impl Cab<'_> {
                     false,
                 );
             }
+            b.set(Mat::Satin, 0x141517);
             b.lathe(
                 v3(0.0, 0.0, -0.045),
                 Vec3::Z,
@@ -920,7 +922,7 @@ impl Cab<'_> {
             Some(node),
             Affine3A::from_translation(v3(0.0, 0.0, -0.004)),
             |b| {
-                b.set(Mat::Satin, 0x1f2023);
+                b.set(Mat::Satin, 0xa4a5a5);
                 b.lathe(
                     Vec3::ZERO,
                     Vec3::Z,
@@ -1040,7 +1042,7 @@ impl Cab<'_> {
         self.fixed("cab.seat", Level::Near, |b| {
             let o = Affine3A::from_translation(place.seat);
             b.within(o, |b| {
-                b.set(Mat::Fabric, 0x4c4e55);
+                b.set(Mat::Matte, 0x2c2e32);
                 b.block(v3(-0.25, -0.255, -0.115), v3(0.25, 0.255, 0.0), 0.05);
                 b.set(Mat::Satin, 0x25262a);
                 b.block(v3(-0.24, 0.20, -0.10), v3(0.245, 0.262, 0.012), 0.03);
@@ -1050,7 +1052,7 @@ impl Cab<'_> {
                     v3(-0.24, 0.0, -0.04),
                 );
                 b.within(lean, |b| {
-                    b.set(Mat::Fabric, 0x4c4e55);
+                    b.set(Mat::Matte, 0x2c2e32);
                     b.block(v3(-0.10, -0.20, 0.0), v3(0.02, 0.20, 0.58), 0.045);
                     b.set(Mat::Satin, 0x25262a);
                     b.block(v3(-0.115, -0.25, 0.02), v3(0.045, -0.17, 0.52), 0.035);
@@ -1064,8 +1066,6 @@ impl Cab<'_> {
                     b.set(Mat::Matte, 0xc8622a);
                     b.block(v3(0.046, 0.12, 0.05), v3(0.049, 0.168, 0.60), 0.0);
                 });
-                b.set(Mat::Satin, 0x1d1e20);
-                b.block(v3(-0.22, -0.32, 0.19), v3(0.10, -0.265, 0.235), 0.02);
                 // Bellows and base.
                 b.set(Mat::Rubber, 0x1b1b1d);
                 let z0 = place.floor - place.seat.z;
@@ -1089,7 +1089,7 @@ impl Cab<'_> {
         let xf = aim(c, n);
         let foot = self.place.at(foot.x, foot.y, foot.z);
         self.fixed("cab.terminal", Level::Near, |b| {
-            b.set(Mat::Satin, 0x1b1c1f);
+            b.set(Mat::Satin, 0xa9acad);
             b.within(xf, |b| {
                 b.block(v3(-0.034, -0.120, -0.085), v3(-0.001, 0.120, 0.085), 0.010);
                 b.set(Mat::Matte, 0x0a0b0c);
@@ -1563,13 +1563,15 @@ impl Cab<'_> {
         });
     }
 
-    /// Clear security door beside the operator, hinged at the rear.
-    /// `points` run around the door from the hinge's foot, in x and z.
-    pub fn barrier(&mut self, hinge: Vec3, length: f32, z: [f32; 2]) {
+    /// Clear security door beside the operator, hinged at the rear, and
+    /// turned toward the aisle by `turn`.  `z` holds the bottom of the glass
+    /// at the front, and the top.
+    pub fn barrier(&mut self, hinge: Vec3, turn: f32, length: f32, z: [f32; 2]) {
         let h = self.place.at(hinge.x, hinge.y, hinge.z);
-        let node = self
-            .m
-            .node("control.barrier", Some(0), Affine3A::from_translation(h));
+        let frame =
+            Affine3A::from_rotation_translation(Quat::from_rotation_z(-turn * self.place.side), h);
+        let floor = self.place.floor - h.z + 0.04;
+        let node = self.m.node("control.barrier", Some(0), frame);
         for &level in self.detail.levels() {
             if level > Level::Near {
                 continue;
@@ -1579,37 +1581,75 @@ impl Cab<'_> {
                 let side = -self.place.side;
                 let f = Flat::new(Vec3::ZERO, v3(-side, 0.0, 0.0), Vec3::Z);
                 let sx = -side;
-                let flip = |p: [(f32, f32); 5]| {
+                let flip = |p: &[(f32, f32)]| {
                     let mut q: Vec<Vec2> = p.iter().map(|&(x, z)| v2(x * sx, z)).collect();
                     if sx < 0.0 {
                         q.reverse();
                     }
                     Region::polygon(q)
                 };
-                let glass = flip([
-                    (0.02, z[0]),
-                    (length, z[0]),
-                    (length, z[1] - 0.42),
-                    (length * 0.62, z[1]),
-                    (0.02, z[1]),
-                ]);
+                // The solid panel falls toward the front.
+                let back = z[0] + 0.24;
+                let edge = |x: f32| back + (z[0] - back) * x / length;
+                let split = length * 0.44;
                 b.set(Mat::Clear, 0xffffff);
-                b.sheet(&f, &glass, 0.0, rim(0.0, 0.0));
+                let mut pane = vec![
+                    (split - 0.03, edge(split - 0.03)),
+                    (length + 0.02, edge(length + 0.02)),
+                ];
+                let r = 0.14;
+                pane.extend((0..=5).map(|k| {
+                    let d = Vec2::from_angle(k as f32 / 5.0 * FRAC_PI_2) * r;
+                    (length + 0.02 - r + d.x, z[1] - r + d.y)
+                }));
+                pane.push((split - 0.03, z[1]));
+                b.sheet(&f, &flip(&pane), 0.012, rim(0.0, 0.0));
+                b.sheet(
+                    &f,
+                    &flip(&[
+                        (0.02, edge(0.02)),
+                        (split, edge(split)),
+                        (split, z[1]),
+                        (0.02, z[1]),
+                    ]),
+                    -0.004,
+                    rim(0.0, 0.0),
+                );
                 b.set(Mat::Satin, DARK);
+                let panel = [
+                    (0.0, back),
+                    (length, z[0]),
+                    (length, floor),
+                    (length * 0.82, floor),
+                    (length * 0.45, floor + 0.12),
+                    (length * 0.18, floor + 0.32),
+                    (0.0, floor + 0.42),
+                ];
+                for flat in [
+                    Flat::new(Vec3::ZERO, v3(-side, 0.0, 0.0), Vec3::Z),
+                    Flat::new(Vec3::ZERO, v3(side, 0.0, 0.0), Vec3::Z),
+                ] {
+                    let turned = flat.at(v2(1.0, 0.0)).x;
+                    let mut q: Vec<Vec2> = panel.iter().map(|&(x, z)| v2(x * turned, z)).collect();
+                    if turned > 0.0 {
+                        q.reverse();
+                    }
+                    b.sheet(&flat, &Region::polygon(q), 0.013, rim(0.003, 0.013));
+                }
                 b.block(
-                    v3(0.0, -0.012, z[0] - 0.36),
-                    v3(length, 0.012, z[0] + 0.012),
+                    v3(-0.016, -0.016, floor + 0.42),
+                    v3(0.024, 0.016, z[1]),
                     0.006,
                 );
                 b.block(
-                    v3(-0.014, -0.014, z[0] - 0.36),
-                    v3(0.022, 0.014, z[1]),
+                    v3(-0.016, -0.018, z[1] - 0.02),
+                    v3(split + 0.06, 0.018, z[1] + 0.03),
                     0.006,
                 );
                 b.set(Mat::Steel, 0xb8b6b0);
                 b.block(
-                    v3(length - 0.09, -0.02, z[0] + 0.02),
-                    v3(length - 0.02, 0.02, z[0] + 0.07),
+                    v3(length * 0.80, -0.03, z[0] + 0.05),
+                    v3(length * 0.92, 0.03, z[0] + 0.075),
                     0.005,
                 );
             });

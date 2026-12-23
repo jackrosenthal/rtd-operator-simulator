@@ -757,6 +757,60 @@ pub fn wheel_box(
     );
 }
 
+/// Housing over a front wheel: vinyl over steel, with the top set back from
+/// the aisle, and a slope to the rear.  Returns the slope's center and
+/// normal.
+pub fn front_housing(
+    b: &mut Builder,
+    side: f32,
+    s: [f32; 2],
+    z: [f32; 2],
+    wall: f32,
+) -> (Vec3, Vec3) {
+    let knee = z[1] - 0.25;
+    let (y0, y1) = (side * (wall - 0.64), side * wall);
+    let low = |z: f32| {
+        [
+            v3(-s[0], y0, z),
+            v3(-s[1], y0, z),
+            v3(-s[1], y1, z),
+            v3(-s[0], y1, z),
+        ]
+    };
+    let top = [
+        v3(-s[0] - 0.05, y0 + side * 0.11, z[1]),
+        v3(-s[1] + 0.27, y0 + side * 0.11, z[1]),
+        v3(-s[1] + 0.27, y1, z[1]),
+        v3(-s[0] - 0.05, y1, z[1]),
+    ];
+    let split = z[0] + 0.33;
+    b.set(Mat::Steel, 0x9c9a94);
+    ring(b, side, &low(z[0]), &low(split));
+    b.set(Mat::Satin, 0x232427);
+    ring(b, side, &low(split), &low(knee));
+    ring(b, side, &low(knee), &top);
+    b.quad(if side > 0.0 {
+        [top[1], top[0], top[3], top[2]]
+    } else {
+        top
+    });
+    let (l, u) = (low(knee), top);
+    let n = (u[1] - l[1]).cross(l[2] - l[1]).normalize() * -side;
+    ((l[1] + l[2] + u[1] + u[2]) * 0.25, n)
+}
+
+fn ring(b: &mut Builder, side: f32, lower: &[Vec3; 4], upper: &[Vec3; 4]) {
+    // Aisle, rear, and front.
+    for (i, k) in [(0, 1), (1, 2), (3, 0)] {
+        let q = [lower[i], lower[k], upper[k], upper[i]];
+        b.quad(if side > 0.0 {
+            [q[1], q[0], q[3], q[2]]
+        } else {
+            q
+        });
+    }
+}
+
 /// Floor covering.  `z` is the top.
 pub fn floor(b: &mut Builder, region: &Region, z: f32, color: u32) {
     b.set(Mat::Floor, color);
@@ -1286,6 +1340,117 @@ fn draw_signs() -> Signs {
                 v2(0.21 - 0.03 * (i % 2) as f32, y + 0.005),
                 0x84888c,
             );
+        }
+    });
+    let page = |a: &mut Art, y: f32, rows: usize| {
+        let (w, h) = (a.size.x, a.size.y);
+        let gap = (h - y - 0.012) / rows as f32;
+        for i in 0..rows {
+            let x = w * (0.93 - 0.11 * (i * 7 % 4) as f32);
+            let y = y + gap * i as f32;
+            a.rect(v2(w * 0.07, y), v2(x, y + gap * 0.36), 0x74787d);
+        }
+    };
+    add("warning", 0.28, 0.30, 420.0, &|a| {
+        a.fill(0xf4f4f1);
+        a.label(v2(0.14, 0.022), 0.24, 0.022, 0x4a4c50, "WARNING");
+        page(a, 0.042, 7);
+        a.rect(v2(0.02, 0.148), v2(0.26, 0.166), 0xf4f4f1);
+        a.label(v2(0.14, 0.166), 0.24, 0.022, 0x4a4c50, "AVISO");
+        a.rect(v2(0.02, 0.182), v2(0.26, 0.298), 0xf4f4f1);
+        page(a, 0.186, 7);
+    });
+    add("attention", 0.28, 0.15, 420.0, &|a| {
+        a.fill(0xf4f4f1);
+        a.label(
+            v2(0.14, 0.022),
+            0.25,
+            0.020,
+            0x26272a,
+            "Attention Passengers",
+        );
+        page(a, 0.044, 7);
+    });
+    add("dont_touch", 0.28, 0.20, 420.0, &|a| {
+        a.fill(0xf6f6f3);
+        for (y, line) in [(0.028, "Don't touch"), (0.062, "the driver.")] {
+            a.text(
+                Face::Regular,
+                v2(0.016, y + 0.010),
+                Align::Left,
+                0.032,
+                0xb4242a,
+                line,
+            );
+        }
+        a.circle(v2(0.236, 0.050), 0.030, 0xc2a13c);
+        a.circle(v2(0.236, 0.050), 0.020, 0xf6f6f3);
+        a.circle(v2(0.236, 0.050), 0.013, 0x3f5d92);
+        page(a, 0.098, 6);
+        a.rect(v2(0.0, 0.192), v2(0.28, 0.20), 0xb4242a);
+    });
+    add("back_door", 0.17, 0.13, 420.0, &|a| {
+        a.fill(0x24407c);
+        for (k, line) in ["PLEASE EXIT", "THROUGH", "BACK DOOR"].iter().enumerate() {
+            a.label(
+                v2(0.085, 0.024 + 0.030 * k as f32),
+                0.15,
+                0.020,
+                0xffffff,
+                line,
+            );
+        }
+        a.rect(v2(0.0, 0.100), v2(0.17, 0.13), 0xf4f4f1);
+    });
+    add("housing", 0.36, 0.13, 420.0, &|a| {
+        a.fill(0xe9c81f);
+        a.label(
+            v2(0.18, 0.022),
+            0.33,
+            0.018,
+            0x17181a,
+            "DO NOT SIT OR PLACE ITEMS HERE",
+        );
+        a.label(
+            v2(0.18, 0.048),
+            0.33,
+            0.018,
+            0x17181a,
+            "KEEP THE OPERATOR'S VIEW CLEAR",
+        );
+        a.label(
+            v2(0.18, 0.082),
+            0.33,
+            0.016,
+            0x17181a,
+            "NO SE SIENTE NI COLOQUE OBJETOS",
+        );
+        a.label(v2(0.18, 0.106), 0.33, 0.016, 0x17181a, "AQUÍ");
+    });
+    add("extinguisher", 0.10, 0.09, 420.0, &|a| {
+        a.fill(0xbf2229);
+        for (k, line) in ["FIRE", "EXTINGUISHER", "EXTINGUIDOR", "AQUÍ"]
+            .iter()
+            .enumerate()
+        {
+            a.label(
+                v2(0.05, 0.015 + 0.020 * k as f32),
+                0.09,
+                0.014,
+                0xffffff,
+                line,
+            );
+        }
+    });
+    add("schedules", 0.085, 0.62, 420.0, &|a| {
+        a.fill(0x232427);
+        for k in 0..4 {
+            let y = 0.020 + 0.155 * k as f32;
+            a.rect(v2(0.010, y), v2(0.075, y + 0.115), 0x0b0b0c);
+            if k != 1 {
+                a.rect(v2(0.013, y + 0.028), v2(0.072, y + 0.112), 0x3352a4);
+                a.rect(v2(0.013, y + 0.086), v2(0.072, y + 0.112), 0xe8e8e6);
+            }
         }
     });
     add("notice", 0.216, 0.28, 420.0, &|a| {

@@ -31,7 +31,7 @@ pub(super) const JOINT: [f32; 2] = [9.28, 10.53];
 const RAIL: f32 = 2.565;
 const HALF: f32 = 1.295;
 
-const GLASS: [Vec2; 2] = [Vec2::new(-1.32, 1.27), Vec2::new(1.32, 2.44)];
+pub(super) const GLASS: [Vec2; 2] = [Vec2::new(-1.32, 1.27), Vec2::new(1.32, 2.44)];
 const GLAZING: Glazing = Glazing {
     glass: GLASS,
     radii: [0.16, 0.16, 0.03, 0.03],

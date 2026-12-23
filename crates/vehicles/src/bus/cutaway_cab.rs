@@ -217,7 +217,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     if detail == Detail::Player {
         c.panels(&list, &ART);
     }
-    c.steering(v3(0.36, 0.0, 0.225), 0.195, 0.62);
+    c.steering(v3(0.36, 0.0, 0.225), 0.195, 0.62, (Mat::Satin, 0x141517));
     c.stalk(v3(0.45, 0.03, 0.17), v3(0.40, 0.19, 0.22));
     c.parking_brake(v3(0.50, 0.30, 0.05), v3(-1.0, 0.0, 0.3));
     c.pedals(v3(0.62, -0.04, 0.0), v3(0.62, -0.19, 0.0), &[]);

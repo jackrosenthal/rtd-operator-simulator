@@ -245,6 +245,8 @@ pub struct VehicleModel {
     pub drives: Vec<Drive>,
     pub interior: Interior,
     pub cargo: Vec<Cargo>,
+    /// Fleet numbers shown inside.
+    pub tags: Vec<Tag>,
     /// The operator's eye, in body coordinates.
     pub eye: Vec3,
     /// Width and height of the windshield's UV rectangle, in meters.
@@ -259,6 +261,18 @@ pub struct VehicleModel {
     pub areas: Vec<Area>,
     /// Nodes whose whole mesh is body paint, and takes the livery's material.
     pub painted: Vec<usize>,
+}
+
+/// Fleet number on a wall inside.
+#[derive(Clone, Copy, Debug)]
+pub struct Tag {
+    pub node: usize,
+    /// Center, in the node's coordinates.
+    pub at: Vec3,
+    pub normal: Vec3,
+    pub height: f32,
+    /// White digits instead of black ones.
+    pub white: bool,
 }
 
 #[derive(Clone, Copy, Debug)]

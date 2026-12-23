@@ -7,8 +7,8 @@ use rtd_passengers::{
 };
 
 use super::Detail;
-use super::common::REAR;
-use super::xcelsior::{FLOOR, JOINT, Plan, VENT};
+use super::common::{REAR, windshield_trim};
+use super::xcelsior::{FLOOR, GLASS, JOINT, Plan, VENT};
 use crate::build::{Builder, rim};
 use crate::interior::*;
 use crate::model::{Beam, Level, VehicleModel};
@@ -192,6 +192,9 @@ fn front_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         2.55,
         [(Mat::Panel, 0xa3a3a0), (Mat::Satin, 0xd9dad8)],
     );
+    let black = [(Mat::Satin, 0x1f2022); 2];
+    p.skins[0].lining(b, 0.060, [0.41, 1.60], FLOOR, SPLIT, 2.55, black);
+    windshield_trim(b, &p.skins[0].shell, GLASS);
     floor(b, &flat(0.30, JOINT[0], 1.265), FLOOR, GRAY);
     arch(b, JOINT[0], -1.0);
     let cab = level == Level::Cab;
@@ -199,9 +202,12 @@ fn front_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         return;
     }
     let [w0, w1] = r.front;
-    wheel_box(b, 1.0, [1.88, w1], [FLOOR, 1.10], WALL, 0.64, 0x2a2b2e);
-    wheel_box(b, -1.0, [w0, w1], [FLOOR, 1.10], WALL, 0.64, 0x2a2b2e);
     for side in [-1.0f32, 1.0] {
+        let s = if side < 0.0 { [w0, w1] } else { [1.88, w1] };
+        let (at, normal) = front_housing(b, side, s, [FLOOR, 1.10], WALL);
+        if cab && side < 0.0 {
+            sign(b, "housing", at, normal, sign_size("housing"));
+        }
         // Pedestals under the seats over the middle wheels.
         wheel_box(
             b,
@@ -212,15 +218,15 @@ fn front_room(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
             0.72,
             0x6f7376,
         );
-        let y = side * (WALL - 0.62);
-        let a = if side < 0.0 { w0 + 0.12 } else { 2.0 };
+        let y = side * (WALL - 0.49);
+        let a = if side < 0.0 { w0 + 0.12 } else { 2.52 };
         pole(
             b,
             &[
                 v3(-a, y, 1.08),
-                v3(-a, y, 1.22),
-                v3(-w1 + 0.12, y, 1.22),
-                v3(-w1 + 0.12, y, 1.08),
+                v3(-a, y, 1.24),
+                v3(-w1 + 0.10, y, 1.24),
+                v3(-w1 + 0.10, y, 0.92),
             ],
             0.06,
         );
