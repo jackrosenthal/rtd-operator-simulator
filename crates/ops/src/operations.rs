@@ -1817,11 +1817,15 @@ impl Operations {
             }
             K::Alighted | K::StopRequest | K::LeftBehind => {}
             K::Fare(f) => {
-                let class = self
-                    .tracker
-                    .as_ref()
-                    .map_or(ServiceClass::Local, |t| t.trip.class);
+                let class = match self.tracker.as_ref().map(|t| t.trip.class) {
+                    // Rides which stay off the airport cost the usual fare.
+                    None | Some(ServiceClass::Airport) => ServiceClass::Local,
+                    Some(class) => class,
+                };
                 self.farebox.apply(time, class, e.rider, f);
+            }
+            K::AirportFare(f) => {
+                self.farebox.apply(time, ServiceClass::Airport, e.rider, f);
             }
             K::MobilityAidBoarded => {
                 self.tally().boarded += 1;

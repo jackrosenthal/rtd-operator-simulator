@@ -326,6 +326,8 @@ pub enum RiderEventKind {
     Alighted,
     StopRequest,
     Fare(FareEvent),
+    /// The same, for a ride to or from Denver Airport.
+    AirportFare(FareEvent),
     /// Stands at a luggage bay with bags to load.
     BagStowRequested {
         bags: u8,

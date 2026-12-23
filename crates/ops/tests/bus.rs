@@ -810,3 +810,18 @@ fn a_closed_canyon_ends_the_trip_early() {
         }
     }
 }
+
+#[test]
+fn only_airport_rides_cost_the_airport_fare() {
+    for (kind, fare) in [
+        (RiderEventKind::Fare(FareEvent::Unpaid), "$2.75"),
+        (RiderEventKind::AirportFare(FareEvent::Unpaid), "$10"),
+    ] {
+        let mut r = airport_trip();
+        r.begin(0);
+        r.rider(3, kind);
+        r.tick();
+        let script = r.ops.status().fares[0].script.clone().unwrap();
+        assert!(script.contains(fare), "{script}");
+    }
+}

@@ -61,6 +61,8 @@ const OFF_ROUTE_DELAY: f64 = 6.0;
 const OVERRUN: f64 = 40.0;
 const REJOIN_DELAY: f64 = 3.0;
 const STOPPED: f64 = 0.3;
+/// Meters between two entries for one stop.
+const SAME_STOP: f64 = 5.0;
 /// Creeping less than this at a stop is not a departure.
 const DEPARTURE_MOVE: f64 = 5.0;
 
@@ -209,6 +211,22 @@ impl Tracker {
                     r.doors_opened = Some(m.time);
                     r.short_of_sign = Some(-offset);
                     out.push(TrackEvent::DoorsOpened(i));
+                    // The schedule lists some terminals twice, as a stop and
+                    // as the loop which begins the next trip.
+                    let here = self.trip.stops[i].dist;
+                    if self
+                        .trip
+                        .stops
+                        .get(i + 1)
+                        .is_some_and(|n| n.dist - here < SAME_STOP)
+                    {
+                        let r = &mut self.records[i];
+                        r.status = StopStatus::Served;
+                        r.departed = Some(m.time);
+                        self.begun = true;
+                        out.push(TrackEvent::Departed(i));
+                        continue;
+                    }
                 }
                 break;
             }

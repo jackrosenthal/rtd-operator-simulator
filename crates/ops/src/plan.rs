@@ -374,38 +374,43 @@ impl<'a> Planner<'a> {
     }
 }
 
-/// Average grade between two stops of a mountain road.
-const MOUNTAIN_GRADE: f32 = 0.03;
+/// Grade which makes a road a mountain road.
+const MOUNTAIN_GRADE: f64 = 0.025;
 /// Climb, or descent, over the whole road, in meters.
-const MOUNTAIN_CLIMB: f32 = 250.0;
+const MOUNTAIN_CLIMB: f64 = 250.0;
 
-/// Finds the longest run of steep stretches between stops.
+/// Finds the stops around the longest steady climb or descent.
 fn mountain_road(
     route: &str,
     path: &[[f32; 3]],
     dist: &[f32],
     stops: &[StopPlan],
 ) -> Option<MountainRoad> {
-    let height = |d: f64| {
-        let i = dist.partition_point(|&p| f64::from(p) < d);
-        path[i.min(path.len() - 1)][2]
+    let height = |stop: &StopPlan| {
+        let i = dist.partition_point(|&p| f64::from(p) < stop.dist);
+        f64::from(path[i.min(path.len() - 1)][2])
     };
-    let climb = |a: usize, b: usize| (height(stops[b].dist) - height(stops[a].dist)).abs();
-    let mut best: Option<(usize, usize)> = None;
-    let mut from = None;
-    for i in 0..stops.len().saturating_sub(1) {
-        let run = (stops[i + 1].dist - stops[i].dist).max(1.0) as f32;
-        if climb(i, i + 1) / run < MOUNTAIN_GRADE {
-            from = None;
-            continue;
-        }
-        let start = *from.get_or_insert(i);
-        if best.is_none_or(|(a, b)| climb(start, i + 1) > climb(a, b)) {
-            best = Some((start, i + 1));
+    let heights: Vec<f64> = stops.iter().map(height).collect();
+    let mut best = (0.0, 0, 0);
+    for sign in [1.0, -1.0] {
+        // A gentle stretch may interrupt the climb, but costs as much as the
+        // climb falls short of the grade.
+        let (mut sum, mut from) = (0.0, 0);
+        for i in 1..stops.len() {
+            let run = stops[i].dist - stops[i - 1].dist;
+            sum += sign * (heights[i] - heights[i - 1]) - MOUNTAIN_GRADE * run;
+            if sum <= 0.0 {
+                (sum, from) = (0.0, i);
+            } else if sum > best.0 {
+                best = (sum, from, i);
+            }
         }
     }
-    let (from, to) = best.filter(|&(a, b)| climb(a, b) >= MOUNTAIN_CLIMB)?;
-    let name = if route == "NB" {
+    let (_, from, to) = best;
+    if (heights[to] - heights[from]).abs() < MOUNTAIN_CLIMB {
+        return None;
+    }
+    let name = if route.starts_with("NB") {
         "Boulder Canyon"
     } else {
         "the mountain road"
@@ -438,7 +443,10 @@ fn service_class(mode: Mode, route: &str) -> ServiceClass {
         Mode::LightRail => ServiceClass::LightRail,
         Mode::CommuterRail => ServiceClass::CommuterRail,
         Mode::Bus => match route {
-            "AB1" | "AB2" | "AB3" | "AT" | "ATA" => ServiceClass::Airport,
+            // The bus routes on RTD's airport page.
+            "104L" | "145X" | "169L" | "AB1" | "AB2" | "AB3" | "AL" | "AT" | "ATA" => {
+                ServiceClass::Airport
+            }
             "FreeRide" | "MetroRide" => ServiceClass::Free,
             r if REGIONAL.iter().any(|p| r.starts_with(p)) => ServiceClass::Regional,
             _ => ServiceClass::Local,
