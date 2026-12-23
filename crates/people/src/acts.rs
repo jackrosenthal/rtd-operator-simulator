@@ -6,8 +6,10 @@ use glam::{Quat, Vec3};
 use rtd_passengers::{ActivityKind as A, Expression, FareMedia, Gaze, Gesture, Mobility, Posture};
 
 use crate::bones::Side;
+use crate::carry::{Spot, Step, carry};
 use crate::noise::{bump, lerp, noise, smoothstep};
 use crate::plan::{Arm, Plan};
+use crate::props::Prop;
 use crate::stage::{Grip, Stage};
 
 /// How a person moves, whatever they do.
@@ -29,27 +31,19 @@ pub(crate) struct Manner {
     pub thigh: f32,
     /// Standing height, relative to 1.7 m.
     pub scale: f32,
+    /// Color of the backpack, for those who have one.
+    pub pack: Option<[u8; 3]>,
 }
 
 /// Hips relative to the center of the seat, in meters.
 pub(crate) const SEATED: f32 = -0.08;
-
-/// Small things in the hands, which come and go with the activity.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Held {
-    Phone,
-    Card,
-    Cash,
-    Book,
-    Snack,
-}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Act {
     pub plan: Plan,
     /// Stiffness of the move toward the plan, in 1/s.
     pub rate: f32,
-    pub held: [Option<Held>; 2],
+    pub held: [Option<Prop>; 2],
     /// Eyes shut, from 0 to 1.
     pub shut: f32,
     /// Direction for the eyes in the person's axes, or a point.
@@ -57,6 +51,8 @@ pub(crate) struct Act {
     pub speaking: bool,
     /// Arms keep out of the walk's swing.
     pub busy: [bool; 2],
+    /// Where everything the person has goes.
+    pub props: Vec<(Prop, Spot)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -88,14 +84,14 @@ fn arm(m: &Manner) -> Arm {
     }
 }
 
-const FIST: [f32; 5] = [0.75, 0.95, 0.95, 0.95, 0.95];
+pub(crate) const FIST: [f32; 5] = [0.75, 0.95, 0.95, 0.95, 0.95];
 const FLAT: [f32; 5] = [0.1, 0.05, 0.05, 0.07, 0.1];
-const PINCH: [f32; 5] = [0.42, 0.52, 0.62, 0.75, 0.85];
+pub(crate) const PINCH: [f32; 5] = [0.42, 0.52, 0.62, 0.75, 0.85];
 const PHONE: [f32; 5] = [0.35, 0.42, 0.48, 0.52, 0.60];
 
 /// Puts the hand at `reach`, with y pointing inward, across the body.
 /// `palm` is where the palm faces.
-fn put(a: &mut Arm, side: Side, reach: [f32; 3], fingers: [f32; 3], palm: [f32; 3]) {
+pub(crate) fn put(a: &mut Arm, side: Side, reach: [f32; 3], fingers: [f32; 3], palm: [f32; 3]) {
     let inward = -side.sign();
     let f = Vec3::from(fingers).normalize();
     let n = Vec3::from(palm);
@@ -107,7 +103,7 @@ fn put(a: &mut Arm, side: Side, reach: [f32; 3], fingers: [f32; 3], palm: [f32; 
     a.thumb = flip(f.cross(n));
 }
 
-fn index(side: Side) -> usize {
+pub(crate) fn index(side: Side) -> usize {
     match side {
         Side::Left => 0,
         Side::Right => 1,
@@ -132,7 +128,7 @@ fn hash(x: f32) -> f32 {
     ((x * 12.9898).sin() * 43_758.547).fract().abs()
 }
 
-pub(crate) fn act(stage: &Stage, m: &Manner, time: f32) -> Act {
+pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
     let main = index(m.hand);
     let off = 1 - main;
     let (main_side, off_side) = (m.hand, m.hand.other());
@@ -165,6 +161,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, time: f32) -> Act {
         gaze: Look::Direction(Vec3::X),
         speaking: stage.speaking,
         busy: [false; 2],
+        props: Vec::new(),
     };
     let p = &mut act.plan;
     let kind = stage.activity;
@@ -482,9 +479,9 @@ pub(crate) fn act(stage: &Stage, m: &Manner, time: f32) -> Act {
             p.turn += -main_side.sign() * -0.12 * reach;
             p.nod += 0.16;
             act.held[main] = Some(match media {
-                Some(FareMedia::MyRideApp | FareMedia::PhoneWallet) => Held::Phone,
-                None if kind == A::PayCash => Held::Cash,
-                _ => Held::Card,
+                Some(FareMedia::MyRideApp | FareMedia::PhoneWallet) => Prop::Phone,
+                None if kind == A::PayCash => Prop::Cash,
+                _ => Prop::Card,
             });
             act.busy[main] = true;
             act.rate = 9.0;
@@ -625,7 +622,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, time: f32) -> Act {
         }
         A::UsePhone => {
             phone_hand(p, 0.0);
-            act.held[main] = Some(Held::Phone);
+            act.held[main] = Some(Prop::Phone);
         }
         A::Read => {
             for (k, side) in Side::BOTH.into_iter().enumerate() {
@@ -641,7 +638,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, time: f32) -> Act {
                 a.curl = PHONE;
                 a.flare = 0.12;
             }
-            act.held[off] = Some(Held::Book);
+            act.held[off] = Some(Prop::Book);
             p.nod += 0.42;
             p.hunch += 0.08;
         }
@@ -685,7 +682,7 @@ pub(crate) fn act(stage: &Stage, m: &Manner, time: f32) -> Act {
                 [-0.9, 0.1, 0.4],
             );
             a.curl = PINCH;
-            act.held[main] = Some(Held::Snack);
+            act.held[main] = Some(Prop::Snack);
             p.nod += 0.10 + 0.06 * bite;
         }
         A::Rock => {
@@ -728,6 +725,8 @@ pub(crate) fn act(stage: &Stage, m: &Manner, time: f32) -> Act {
     }
 
     gesture(p, stage, main, main_side, time, m);
+
+    act.props = carry(p, stage, m, step, &act.held, &mut act.busy);
 
     // A hand on the pole: the nearer hand which has no other work.
     if let Some(g) = &stage.hold
@@ -995,7 +994,7 @@ fn aids(p: &mut Plan, stage: &Stage, m: &Manner, busy: &mut [bool; 2]) {
                 let a = &mut p.arms[k];
                 a.rest = 0.0;
                 a.grip = 1.0;
-                a.at = place(-0.02 + r * angle.sin(), s * 0.315, 0.30 + r * angle.cos());
+                a.at = place(-0.02 + r * angle.sin(), s * 0.318, 0.305 + r * angle.cos());
                 a.bar = [ahead.x * angle.cos(), ahead.y * angle.cos(), -angle.sin()];
                 a.curl = [0.4, 0.7, 0.7, 0.7, 0.7];
                 a.flare = 0.4;
@@ -1004,12 +1003,13 @@ fn aids(p: &mut Plan, stage: &Stage, m: &Manner, busy: &mut [bool; 2]) {
             p.nod -= 0.08;
         }
         Mobility::PowerWheelchair => {
-            let k = index(m.hand);
+            // The joystick is on the right.
+            let k = 1;
             if !busy[k] {
                 let a = &mut p.arms[k];
                 a.rest = 0.0;
                 a.grip = 1.0;
-                a.at = place(0.30, m.hand.sign() * 0.27, 0.76);
+                a.at = place(0.30, -0.275, 0.78);
                 a.bar = [0.0, 0.0, 1.0];
                 a.curl = [0.4, 0.55, 0.7, 0.75, 0.8];
             }

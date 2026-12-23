@@ -1,11 +1,13 @@
+use std::f32::consts::TAU;
 use std::sync::Arc;
 
-use glam::Vec3;
-use rtd_render::{Figure, Instance, InstanceId, PoseId, Scene};
+use glam::{Quat, Vec3};
+use rtd_render::{Figure, Instance, InstanceId, PoseId, Scene, Transform};
 use rustc_hash::FxHashMap;
 
 use crate::actor::Actor;
 use crate::character::Character;
+use crate::props::{Joint, Model, Prop};
 use crate::stage::Stage;
 
 /// People drawn in a scene, by a number of the caller's choice, e.g.,
@@ -22,6 +24,15 @@ struct Member {
     /// Seconds since the last update, for those far away.
     waited: f32,
     phase: u32,
+    pack: Option<InstanceId>,
+    things: Vec<Thing>,
+}
+
+/// A prop in the scene.
+struct Thing {
+    prop: Prop,
+    model: Arc<Model>,
+    pieces: Vec<InstanceId>,
 }
 
 /// One person this frame.
@@ -55,19 +66,23 @@ impl Crowd {
             morphs: [0.0; 8],
             colors: c.colors,
         };
-        let parts = [c.head, c.body].map(|mesh| {
+        let mut skinned = |mesh| {
             let mut i = Instance::new(mesh, actor.transform());
             i.visible = false;
             i.seed = (id % 1024) as f32 / 1024.0;
             i.figure = Some(figure);
             scene.add(i)
-        });
+        };
+        let parts = [c.head, c.body].map(&mut skinned);
+        let pack = c.pack.map(skinned);
         let member = Member {
             actor,
             pose,
             parts,
             waited: f32::INFINITY,
             phase: id as u32,
+            pack,
+            things: Vec::new(),
         };
         self.people.insert(id, member);
     }
@@ -120,15 +135,78 @@ impl Crowd {
                     f.morphs = m.actor.morphs();
                 }
             }
+            if let Some(pack) = m.pack {
+                scene.set_transform(pack, transform);
+                scene.instance_mut(pack).visible = m.actor.wears_pack();
+            }
+            m.draw_things(scene, transform);
         }
     }
 }
 
 impl Member {
+    fn draw_things(&mut self, scene: &mut Scene, body: Transform) {
+        let mut old = std::mem::take(&mut self.things);
+        let (rolled, phase, going) = self.actor.motion();
+        for (prop, local) in self.actor.props() {
+            let thing = match old.iter().position(|t| t.prop == prop) {
+                Some(i) => old.swap_remove(i),
+                None => {
+                    let model = self.actor.character.shop.model(prop);
+                    let pieces = model
+                        .pieces
+                        .iter()
+                        .map(|p| scene.add(Instance::new(p.mesh, body)))
+                        .collect();
+                    Thing {
+                        prop,
+                        model,
+                        pieces,
+                    }
+                }
+            };
+            for (piece, &id) in thing.model.pieces.iter().zip(&thing.pieces) {
+                let swing = (phase * TAU).sin() * going;
+                let turn = match piece.joint {
+                    Joint::Fixed => Quat::IDENTITY,
+                    Joint::Wheel(r) => Quat::from_rotation_y(rolled / r % TAU),
+                    // Dogs trot at twice the pace of their owners.
+                    Joint::Leg(at) => {
+                        Quat::from_rotation_y(-0.42 * going * ((phase * 2.0 + at) * TAU).sin())
+                    }
+                    Joint::Head => Quat::from_rotation_y(0.05 * swing),
+                    Joint::Tail => Quat::from_rotation_z(0.25 * (phase * 2.0 * TAU).sin()),
+                };
+                let joint = Transform {
+                    position: piece.pivot.as_dvec3(),
+                    rotation: turn,
+                    scale: Vec3::ONE,
+                };
+                scene.set_transform(id, chain(body, chain(local, joint)));
+            }
+            self.things.push(thing);
+        }
+        for t in old {
+            for id in t.pieces {
+                scene.remove(id);
+            }
+        }
+    }
+
     fn leave(&self, scene: &mut Scene) {
-        for part in self.parts {
+        let things = self.things.iter().flat_map(|t| &t.pieces);
+        for &part in self.parts.iter().chain(&self.pack).chain(things) {
             scene.remove(part);
         }
         scene.remove_pose(self.pose);
+    }
+}
+
+fn chain(a: Transform, b: Transform) -> Transform {
+    let shift = a.rotation * (b.position.as_vec3() * a.scale);
+    Transform {
+        position: a.position + shift.as_dvec3(),
+        rotation: a.rotation * b.rotation,
+        scale: a.scale * b.scale,
     }
 }

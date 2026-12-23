@@ -76,6 +76,8 @@ impl Fabric {
     }
 }
 
+/// Glow of a phone at medium brightness.
+const SCREEN: f32 = 90.0;
 /// Mean linear value of the cloth images.
 const WEAVE: f32 = 0.78;
 /// Linear value of the cheeks in the face images.
@@ -139,6 +141,8 @@ fn cutout(width: u32, cover: impl Iterator<Item = u8>) -> Image {
 pub(crate) struct Materials {
     /// `[slot - 1][fabric]`
     cloth: Vec<[MaterialId; Fabric::ALL.len()]>,
+    /// Tinted by the vertices alone.
+    fabric: [MaterialId; Fabric::ALL.len()],
     /// Young, mature, and old.
     pub face: [MaterialId; 3],
     /// Full, and shaped.
@@ -158,8 +162,12 @@ pub(crate) struct Materials {
     pub metal: MaterialId,
     pub plastic: MaterialId,
     pub glass: MaterialId,
+    /// A phone's screen.
+    pub screen: MaterialId,
     /// Sunglasses.
     pub shade: MaterialId,
+    /// Silver bands which shine in headlights.
+    pub band: MaterialId,
     /// Masks, labels, and cards.
     pub paper: MaterialId,
 }
@@ -215,6 +223,12 @@ impl Materials {
             cloth: (1..=7)
                 .map(|slot| Fabric::ALL.map(|f| add(f.material(slot, &images))))
                 .collect(),
+            fabric: Fabric::ALL.map(|f| {
+                add(Material {
+                    tint_slot: None,
+                    ..f.material(1, &images)
+                })
+            }),
             face: FACES.map(|f| {
                 add(Material {
                     color: [1.0 / SKIN; 3],
@@ -244,13 +258,27 @@ impl Materials {
                 ..Material::plain([1.0; 3], 0.45)
             }),
             glass: add(Material::glass([0.9; 3], 0.06)),
+            screen: add(Material {
+                tint_slot: None,
+                emissive: [0.9, 1.0, 1.2].map(|c| c * SCREEN),
+                ..Material::plain([0.2; 3], 0.1)
+            }),
             shade: add(Material::glass([0.05; 3], 0.86)),
+            band: add(Material {
+                tint_slot: None,
+                retroreflection: 0.9,
+                ..Material::plain([0.62, 0.63, 0.64], 0.4)
+            }),
             paper: add(Material {
                 tint_slot: None,
                 double_sided: true,
                 ..Material::plain([1.0; 3], 0.9)
             }),
         })
+    }
+
+    pub fn fabric(&self, fabric: Fabric) -> MaterialId {
+        self.fabric[fabric as usize]
     }
 
     pub fn cloth(&self, slot: u8, fabric: Fabric) -> MaterialId {

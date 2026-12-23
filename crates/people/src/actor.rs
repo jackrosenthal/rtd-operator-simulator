@@ -9,14 +9,16 @@ use rand_pcg::Pcg32;
 use rtd_passengers::ActivityKind;
 use rtd_render::Transform;
 
-use crate::acts::{Act, Held, Look, Manner, SEATED, act};
+use crate::acts::{Act, Look, Manner, SEATED, act};
 use crate::bones::{BONES, Bone, Pose, Side, Skeleton, Solved, shrug};
+use crate::carry::{self, Spot, Step};
 use crate::character::Character;
 use crate::face::Face;
 use crate::gait::{Footing, Gait, Walk};
 use crate::ik;
 use crate::noise::{lerp, smoothstep};
 use crate::plan::{Arm, Eased, Plan};
+use crate::props::Prop;
 use crate::stage::Stage;
 
 /// A character with a memory of motion: feet stay where they came down, and
@@ -34,12 +36,25 @@ pub struct Actor {
     sway: [Pendulum; 2],
     /// Height of the floor below the body, in the frame.
     base: f32,
+    /// The same, relative to the person's position.
+    level: f32,
     anchor: u64,
     frame: Transform,
-    held: [Option<Held>; 2],
+    props: Vec<Carried>,
+    /// Meters rolled, for wheels.
+    rolled: f32,
     posed: Solved,
     palette: [Affine3A; BONES],
     transform: Transform,
+}
+
+struct Carried {
+    prop: Prop,
+    spot: Spot,
+    now: Transform,
+    /// What is left of the way from the last spot.
+    shift: Vec3,
+    turn: Quat,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -112,6 +127,7 @@ impl Actor {
             habit: rng.random(),
             thigh: sk.thigh,
             scale: sk.height / 1.7,
+            pack: c.pack.map(|_| c.accent),
         };
         let pose = Pose::neutral(sk);
         let posed = sk.solve(&pose);
@@ -124,9 +140,11 @@ impl Actor {
             head: Default::default(),
             sway: Default::default(),
             base: 0.0,
+            level: 0.0,
             anchor: 0,
             frame: Transform::default(),
-            held: [None; 2],
+            props: Vec::new(),
+            rolled: 0.0,
             palette: sk.palette(&posed),
             posed,
             transform: Transform::default(),
@@ -154,9 +172,24 @@ impl Actor {
         &self.posed
     }
 
-    /// What the activity puts into each hand.
-    pub fn held(&self) -> [Option<Held>; 2] {
-        self.held
+    /// Things held, pushed, or set down, with places relative to
+    /// [`Actor::transform`].
+    pub fn props(&self) -> impl Iterator<Item = (Prop, Transform)> {
+        self.props.iter().map(|c| (c.prop, c.now))
+    }
+
+    /// Whether a backpack is on the back, and not on the lap.
+    pub fn wears_pack(&self) -> bool {
+        !self
+            .props
+            .iter()
+            .any(|c| matches!(c.prop, Prop::Backpack { .. }))
+    }
+
+    /// Meters rolled, and the phase of the walk and its strength, for the
+    /// joints of props.
+    pub(crate) fn motion(&self) -> (f32, f32, f32) {
+        (self.rolled, self.gait.phase(), self.gait.walking())
     }
 
     /// Eye position in the world's axes, relative to the frame's origin.
@@ -171,7 +204,12 @@ impl Actor {
         let sk = &character.skeleton;
         let m = self.manner;
         self.time += dt;
-        let goal = act(stage, &m, self.time);
+        let step = Step {
+            phase: self.gait.phase(),
+            going: self.gait.walking(),
+        };
+        self.rolled += stage.speed * dt;
+        let goal = act(stage, &m, step, self.time);
 
         let fresh = self.eased.is_none();
         if self.anchor != stage.anchor && !fresh {
@@ -225,10 +263,49 @@ impl Actor {
         self.sway[0].swing(-pull.x * give, dt);
         self.sway[1].swing(-pull.y * give, dt);
 
-        self.held = goal.held;
+        self.level = self.base - stage.position.z;
         self.solve(stage, sk, &goal, &plan, &still, dt);
+        self.carry(sk, &goal, step, dt);
         self.palette = sk.palette(&self.posed);
         self.place(stage);
+    }
+
+    /// Moves props along, easing between the hand, the lap, and the floor.
+    fn carry(&mut self, sk: &Skeleton, goal: &Act, step: Step, dt: f32) {
+        let before = std::mem::take(&mut self.props);
+        let mut used = vec![false; before.len()];
+        for &(prop, spot) in &goal.props {
+            let to = carry::place(prop, spot, &self.posed, sk, &self.manner, step, self.level);
+            let old = before
+                .iter()
+                .enumerate()
+                .find(|(i, c)| c.prop == prop && !used[*i]);
+            let (mut shift, mut turn) = (Vec3::ZERO, Quat::IDENTITY);
+            if let Some((i, c)) = old {
+                used[i] = true;
+                (shift, turn) = if c.spot == spot {
+                    (c.shift, c.turn)
+                } else {
+                    let from = (c.now.position - to.position).as_vec3();
+                    (from, c.now.rotation * to.rotation.inverse())
+                };
+                let left = (-7.0 * dt).exp();
+                shift *= left;
+                turn = Quat::IDENTITY.slerp(turn, left);
+            }
+            let now = Transform {
+                position: to.position + shift.as_dvec3(),
+                rotation: turn * to.rotation,
+                scale: to.scale,
+            };
+            self.props.push(Carried {
+                prop,
+                spot,
+                now,
+                shift,
+                turn,
+            });
+        }
     }
 
     /// Follows the frame without moving a limb, between updates.
@@ -274,7 +351,7 @@ impl Actor {
             0.0,
         );
         let tall = sk.hip_height - p.crouch - 0.012 * go - 0.055 * run;
-        let seat = stage.seat.unwrap_or_default();
+        let seat = stage.seat();
         let sat = Vec3::new(SEATED, 0.0, seat.height + sk.seat);
         let base = self.base - stage.position.z;
         let mut root = (stand + Vec3::Z * tall).lerp(sat, p.sit);

@@ -7,7 +7,10 @@ use anyhow::Result;
 use clap::{Parser, ValueEnum};
 use glam::{DVec3, Vec3};
 use rayon::prelude::*;
-use rtd_passengers::{ActivityKind, Cues, Expression, FareMedia, Gaze, Mobility, RiderId};
+use rtd_passengers::{
+    ActivityKind, BagKind, Cues, Expression, FacialHair, FareMedia, Gaze, Gender, Headwear,
+    Mobility, Outfit, RiderId,
+};
 use rtd_people::*;
 use rtd_render::*;
 
@@ -35,6 +38,8 @@ enum Sheet {
     /// One person from several sides.
     Turn,
     Faces,
+    /// One person's head from three sides.
+    Head,
     Feelings,
     /// Frames of motion, left to right.
     Walk,
@@ -42,6 +47,14 @@ enum Sheet {
     Sit,
     Tap,
     Acts,
+    /// Mobility aids, standing or seated, and moving.
+    Aids,
+    /// Belongings.
+    Things,
+    /// Headwear and eyewear.
+    Hats,
+    /// One person in each outfit.
+    Outfits,
 }
 
 struct Studio {
@@ -77,7 +90,7 @@ impl Shot {
         Self {
             scene,
             crowd: Crowd::new(),
-            next: 0,
+            next: 40,
         }
     }
 
@@ -239,6 +252,25 @@ impl Studio {
                     fov,
                 )
             }
+            Sheet::Head => {
+                let c = self.cast(count.unwrap_or(1)).pop().unwrap();
+                for i in 0..3 {
+                    let y = (i as f32 - 1.0) * 0.42;
+                    let mut s = at(0.0, y, [0.0, 0.7, 1.5][i]);
+                    s.frame.position.z = f64::from(1.75 - c.skeleton.height);
+                    let q = glam::Quat::from_rotation_z(s.facing);
+                    s.gaze = Some(s.position + q * Vec3::X * 3.0 + Vec3::Z * (c.skeleton.height - 0.11));
+                    shot.place(&c, s);
+                    println!("{:?}", shot.crowd.actor(40 + i as u64).map(|a| (a.eyes(), a.morphs())));
+                }
+                self.shoot(
+                    "head",
+                    shot,
+                    Vec3::new(2.4, 0.0, 1.62),
+                    Vec3::new(0.0, 0.0, 1.61),
+                    16.5,
+                )
+            }
             Sheet::Feelings => {
                 let c = self.cast(2).remove(1);
                 let list = [
@@ -340,6 +372,165 @@ impl Studio {
                     Vec3::new(0.0, -9.0, 1.1),
                     Vec3::new(0.0, 0.0, 0.9),
                     24.0,
+                )
+            }
+            Sheet::Aids => {
+                use Mobility::*;
+                let list = [
+                    (ManualWheelchair, vec![]),
+                    (PowerWheelchair, vec![]),
+                    (Scooter, vec![]),
+                    (Walker, vec![]),
+                    (Cane, vec![]),
+                    (Crutches, vec![]),
+                    (Unaided, vec![Prop::WhiteCane]),
+                    (Unaided, vec![Prop::ServiceDog]),
+                ];
+                let people = self.cast(list.len() as u64);
+                let moving = count == Some(2);
+                for (i, ((mobility, props), c)) in list.into_iter().zip(&people).enumerate() {
+                    let mut s = at(0.0, (i as f32 - 3.5) * 1.05, 0.65);
+                    s.mobility = mobility;
+                    s.props = props;
+                    let v = if moving { 0.9 } else { 0.0 };
+                    s.speed = v;
+                    let ahead = glam::Quat::from_rotation_z(s.facing) * Vec3::X;
+                    if moving {
+                        s.activity = ActivityKind::Walk;
+                    }
+                    shot.play(c, s, 2.3, |s, left| s.position -= ahead * v * left);
+                }
+                let name = if moving { "aids-moving" } else { "aids" };
+                self.shoot(
+                    name,
+                    shot,
+                    Vec3::new(8.0, 0.0, 1.5),
+                    Vec3::new(0.0, 0.0, 0.78),
+                    34.0,
+                )
+            }
+            Sheet::Hats => {
+                use Headwear::*;
+                let set = [Beanie, Cap, SunHat, CowboyHat, HardHat]
+                    .into_iter()
+                    .chain([BikeHelmet, Hijab, Turban, Headwrap, None]);
+                let set: Vec<_> = set.skip(if count == Some(2) { 5 } else { 0 }).take(5).collect();
+                for (i, h) in set.into_iter().enumerate() {
+                    let kind = if h == HardHat { Kind::ConstructionWorker } else { Kind::Pedestrian };
+                    let mut seed = self.args.seed * 100 + i as u64;
+                    let woman = matches!(h, SunHat | Hijab | Headwrap);
+                    let mut a = Appearance::seeded(seed, kind, 0.4);
+                    while (a.gender == Gender::Woman) != woman {
+                        seed += 10;
+                        a = Appearance::seeded(seed, kind, 0.4);
+                    }
+                    a.look.headwear = h;
+                    a.look.glasses = i % 2 == 0;
+                    a.look.face_mask = h == None;
+                    if h == Turban {
+                        a.look.facial_hair = FacialHair::Beard;
+                    }
+                    let c = Arc::new(self.tailor.make(&a));
+                    let y = (i as f32 - 2.0) * 0.42;
+                    let mut s = at(0.0, y, 0.45);
+                    s.frame.position.z = f64::from(1.75 - c.skeleton.height);
+                    s.gaze = Some(Vec3::new(2.4, y + 0.4, c.skeleton.height - 0.12));
+                    shot.place(&c, s);
+                }
+                let name = if count == Some(2) { "hats-2" } else { "hats" };
+                self.shoot(
+                    name,
+                    shot,
+                    Vec3::new(2.4, 0.0, 1.62),
+                    Vec3::new(0.0, 0.0, 1.58),
+                    25.0,
+                )
+            }
+            Sheet::Outfits => {
+                use Outfit::*;
+                let set = [
+                    Casual, Office, Suit, Scrubs, HighVisibility, Kitchen, Retail, Security,
+                    SchoolClothes, Athletic, Outdoor, TeamJersey, Dressy, Layered,
+                ];
+                let looks: Vec<Appearance> = set
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, o)| {
+                        let warmth = if o == Outdoor || o == Layered { 0.9 } else { 0.3 };
+                        let mut a =
+                            Appearance::seeded(self.args.seed * 50 + i as u64, Kind::Pedestrian, warmth);
+                        a.look.outfit = o;
+                        a.backpack = false;
+                        a
+                    })
+                    .chain([Kind::Operator, Kind::Skier].into_iter().map(|k| {
+                        Appearance::seeded(self.args.seed * 50, k, 0.3)
+                    }))
+                    .collect();
+                let part = count.unwrap_or(1) as usize - 1;
+                for (i, a) in looks.iter().skip(part * 8).take(8).enumerate() {
+                    let c = Arc::new(self.tailor.make(a));
+                    shot.place(&c, at(0.0, (i as f32 - 3.5) * 0.72, 0.3));
+                }
+                self.shoot(
+                    &format!("outfits-{}", part + 1),
+                    shot,
+                    Vec3::new(7.0, 0.0, 1.35),
+                    Vec3::new(0.0, 0.0, 0.92),
+                    26.0,
+                )
+            }
+            Sheet::Things => {
+                let bag = |kind, color, size| Prop::Bag { kind, color, size };
+                let blue = [38, 66, 118];
+                let red = [150, 34, 36];
+                let list = [
+                    vec![bag(BagKind::Checked, red, [500, 300, 740]), Prop::Cup],
+                    vec![
+                        bag(BagKind::Skis, blue, [1720, 140, 120]),
+                        bag(BagKind::SkiPoles, red, [1200, 100, 60]),
+                        bag(BagKind::BootBag, [38, 38, 42], [450, 350, 400]),
+                    ],
+                    vec![bag(BagKind::Snowboard, blue, [1550, 300, 120])],
+                    vec![Prop::Stroller { color: blue }],
+                    vec![Prop::Bicycle {
+                        color: red,
+                        electric: false,
+                    }],
+                    vec![Prop::Groceries, Prop::Groceries],
+                    vec![Prop::Umbrella {
+                        color: red,
+                        open: true,
+                    }],
+                    vec![Prop::Tote { color: blue }, Prop::Flowers],
+                    vec![bag(BagKind::Duffel, blue, [750, 350, 350])],
+                    vec![Prop::Infant { color: blue }],
+                    vec![Prop::Handbag { color: red }],
+                    vec![Prop::PetCarrier { color: blue }],
+                    vec![Prop::FoldingCart],
+                    vec![Prop::GuitarCase, Prop::Skateboard],
+                    vec![Prop::Sack { color: [52, 54, 58] }, Prop::Bedroll],
+                    vec![Prop::Flag { color: red }, Prop::ToolBag],
+                ];
+                let people = self.cast(list.len() as u64);
+                let seated = count == Some(2);
+                for (i, (props, c)) in list.into_iter().zip(&people).enumerate() {
+                    let row = i / 8;
+                    let mut s = at(-2.0 * row as f32, ((i % 8) as f32 - 3.5) * 1.12, 0.5);
+                    s.props = props;
+                    if seated {
+                        s.seat = Some(SeatShape::default());
+                        s.activity = ActivityKind::Sit;
+                    }
+                    shot.place(c, s);
+                }
+                let name = if seated { "things-seated" } else { "things" };
+                self.shoot(
+                    name,
+                    shot,
+                    Vec3::new(9.0, 0.0, 3.4),
+                    Vec3::new(-0.9, 0.0, 0.62),
+                    32.0,
                 )
             }
             Sheet::Acts => {

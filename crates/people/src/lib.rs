@@ -32,6 +32,7 @@ mod acts;
 mod appearance;
 mod bones;
 mod cage;
+mod carry;
 mod character;
 mod cloth;
 mod crowd;
@@ -42,11 +43,13 @@ mod gait;
 mod hair;
 mod head;
 mod ik;
+mod kit;
 mod materials;
 mod mesh;
 mod noise;
 mod outfit;
 mod plan;
+mod props;
 mod shape;
 mod shoes;
 mod stage;
@@ -54,11 +57,11 @@ mod trim;
 mod wear;
 
 pub use actor::Actor;
-pub use acts::Held;
 pub use appearance::*;
 pub use bones::{BONES, Bone, Side, Skeleton, Solved};
 pub use character::{Character, Tailor};
 pub use crowd::{Cast, Crowd};
+pub use props::{Joint, Model, Piece, Prop};
 pub use stage::{Grip, SeatShape, Stage};
 
 #[cfg(test)]

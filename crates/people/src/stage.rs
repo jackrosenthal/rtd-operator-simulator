@@ -2,6 +2,8 @@ use glam::{Quat, Vec3};
 use rtd_passengers::{ActivityKind, Cues, Mobility, Place, Rider};
 use rtd_render::Transform;
 
+use crate::props::Prop;
+
 /// What a person does this frame, as the game knows it.  Positions are in
 /// `frame`: the vehicle's body for those aboard, or a point on the ground
 /// near the person.
@@ -36,6 +38,9 @@ pub struct Stage {
     pub acceleration: Vec3,
     /// Moves the mouth.
     pub speaking: bool,
+    /// Belongings, besides a worn backpack and the mobility aid; see
+    /// [`Prop::of`].
+    pub props: Vec<Prop>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -67,6 +72,15 @@ pub struct Grip {
     pub bar: Vec3,
 }
 
+impl SeatShape {
+    /// The seat of a wheelchair or a scooter.
+    pub(crate) const CHAIR: Self = Self {
+        height: 0.485,
+        footrest: 0.115,
+        window: 1.0,
+    };
+}
+
 impl Stage {
     /// Standing still, facing along the frame's x axis.
     pub fn standing(frame: Transform) -> Self {
@@ -87,6 +101,7 @@ impl Stage {
             gaze: None,
             acceleration: Vec3::ZERO,
             speaking: false,
+            props: Vec::new(),
         }
     }
 
@@ -115,7 +130,16 @@ impl Stage {
             cues: rider.cues,
             mobility: rider.person.mobility,
             seat: rider.seat.map(|_| SeatShape::default()),
+            props: Prop::of(rider),
             ..Self::standing(frame)
+        }
+    }
+
+    pub(crate) fn seat(&self) -> SeatShape {
+        if self.wheeled() {
+            SeatShape::CHAIR
+        } else {
+            self.seat.unwrap_or_default()
         }
     }
 

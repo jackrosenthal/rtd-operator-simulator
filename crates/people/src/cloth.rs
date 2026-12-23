@@ -201,7 +201,9 @@ impl Cut<'_> {
             ] {
                 let (a, b, c) = (get(a), get(b), get(c));
                 let t = |k: &Coord| if leg { k.leg } else { k.arm };
-                let mine = |k: &Coord| k.side == side.sign() && t(k) > 0.1;
+                // Above, the shoulder or the hip would puff the cloth out.
+                let first = if leg { 0.1 } else { 0.32 };
+                let mine = |k: &Coord| k.side == side.sign() && t(k) > first;
                 let total = a.distance(b) + b.distance(c);
                 let front = if leg { Vec3::X } else { Vec3::Z };
                 let polar = |k: &Coord, q: Vec3| {
@@ -237,7 +239,7 @@ impl Cut<'_> {
                     let (d, a, r) = polar(k, *q);
                     let len = r.length().max(1e-4);
                     let more = (hang.at(d / total, a) - len).max(0.0);
-                    *q += r / len * more * smoothstep(0.1, 0.35, t(k));
+                    *q += r / len * more * smoothstep(first, first + 0.25, t(k));
                 }
             }
         }
@@ -548,7 +550,7 @@ impl Cut<'_> {
             );
             let back = mesh.push(
                 Vertex {
-                    pos: inner - v.normal * 0.004 + dir * 0.035,
+                    pos: inner - v.normal * 0.006 + dir * 0.016,
                     normal: -v.normal,
                     sky: 40,
                     ..v

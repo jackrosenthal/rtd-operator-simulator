@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::Result;
+use rayon::prelude::*;
 use rtd_render::{Lod, MeshHandle, Uploader};
 use rustc_hash::FxHashMap;
 
@@ -8,9 +9,10 @@ use crate::appearance::{Appearance, Shoes};
 use crate::bones::{Bone, Skeleton};
 use crate::cage::{Cage, Coord, coord};
 use crate::data::Data;
-use crate::materials::Materials;
+use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::Mesh;
 use crate::outfit::{self, Dress};
+use crate::props::{Model, Prop, Shop};
 use crate::{hair, head, shape, shoes, wear};
 
 /// Triangles of the nearest, middle, and farthest level of detail, for the
@@ -24,7 +26,12 @@ pub struct Character {
     pub skeleton: Skeleton,
     pub(crate) head: MeshHandle,
     pub(crate) body: MeshHandle,
+    /// A backpack, worn on the back.
+    pub(crate) pack: Option<MeshHandle>,
+    pub(crate) shop: Arc<Shop>,
     pub(crate) colors: [[f32; 3]; 7],
+    /// sRGB.
+    pub(crate) accent: [u8; 3],
     pub age: u8,
     pub shoes: Shoes,
     /// Between the ankles when standing, in meters.
@@ -40,6 +47,9 @@ impl Drop for Character {
     fn drop(&mut self) {
         self.uploader.free_mesh(self.head);
         self.uploader.free_mesh(self.body);
+        if let Some(pack) = self.pack {
+            self.uploader.free_mesh(pack);
+        }
     }
 }
 
@@ -49,7 +59,7 @@ pub struct Tailor {
     data: Data,
     cage: Cage,
     coords: Vec<Coord>,
-    materials: Materials,
+    shop: Arc<Shop>,
     uploader: Uploader,
     made: Mutex<FxHashMap<(crate::Kind, u64, bool), Weak<Character>>>,
 }
@@ -68,8 +78,15 @@ impl Tailor {
                 coord(joints, data.points[v], &w)
             })
             .collect();
+        let shop = Shop::new(uploader, Materials::new(uploader)?);
+        // What hands take out on a whim.
+        [Prop::Phone, Prop::Card, Prop::Cash, Prop::Book, Prop::Snack]
+            .into_par_iter()
+            .for_each(|p| {
+                shop.model(p);
+            });
         Ok(Self {
-            materials: Materials::new(uploader)?,
+            shop: Arc::new(shop),
             data,
             cage,
             coords,
@@ -83,7 +100,7 @@ impl Tailor {
         let points = shape::shape(&self.data, a);
         let dress = Dress::choose(a);
         let sk = Skeleton::new(&points[self.data.vertices..], shoes::sole(a.shoes));
-        let m = &self.materials;
+        let m = self.shop.materials();
 
         let mut head = Mesh::default();
         let bare = |c: &Coord| outfit::exposed(&dress, c);
@@ -101,20 +118,34 @@ impl Tailor {
         let hair = |level| hair::build(&self.data, &self.coords, &points, m, a, level);
 
         let mut body = Mesh::default();
-        let glove = |v: usize| {
-            let _ = v;
-            [255; 3]
-        };
+        let limbs = self.data.part("limbs");
+        let gloved = |c: &Coord| dress.gloves && c.side != 0.0 && c.arm > 1.90 && c.arm > c.leg;
+        let plain = |_: usize| [255; 3];
         head::add_part(
             &mut body,
             &self.data,
-            self.data.part("limbs"),
+            limbs,
             &points,
             m.skin,
-            |v| bare(&self.coords[v]),
-            glove,
+            |v| bare(&self.coords[v]) && !gloved(&self.coords[v]),
+            plain,
         );
-        outfit::sew(&mut body, &self.cage, &points, &sk, m, a, &dress);
+        if dress.gloves {
+            let start = body.vertices.len();
+            head::add_part(
+                &mut body,
+                &self.data,
+                limbs,
+                &points,
+                m.cloth(slot::ACCENT, Fabric::Fleece),
+                |v| gloved(&self.coords[v]),
+                plain,
+            );
+            for v in &mut body.vertices[start..] {
+                v.pos += v.normal * 0.0035;
+            }
+        }
+        let pack = outfit::sew(&mut body, &self.cage, &points, &sk, m, a, &dress);
         shoes::build(&mut body, m, &sk, a.shoes, [255; 3]);
 
         // Shares of the screen's height at 8 m and 25 m, and at the distance
@@ -141,7 +172,16 @@ impl Tailor {
         let hips = 2.0 * sk.offset(Bone::ThighL).y;
         let bmi = a.body.mass / a.body.height.powi(2);
         let girth = ((bmi - 24.0) * 0.011).clamp(0.0, 0.22) + 0.10 * a.look.warmth;
+        let pack = pack.map(|p| {
+            let lods = [(2_600, 0.10), (700, 0.03), (150, 0.003)].map(|(n, screen_size)| Lod {
+                mesh: p.simplified(n).finish(false),
+                screen_size,
+            });
+            self.uploader.upload_lods(&lods)
+        });
         Character {
+            pack,
+            shop: self.shop.clone(),
             hips,
             girth,
             warmth: a.look.warmth,
@@ -149,11 +189,17 @@ impl Tailor {
             head,
             body,
             colors: dress.colors,
+            accent: a.look.colors[2],
             age: a.age,
             shoes: a.shoes,
             triangles,
             uploader: self.uploader.clone(),
         }
+    }
+
+    /// The meshes of a prop, for drawing props which nobody holds.
+    pub fn prop(&self, prop: Prop) -> Arc<Model> {
+        self.shop.model(prop)
     }
 
     /// A character for a passerby: one of `variety` people of `kind`, shared

@@ -6,13 +6,12 @@ use glam::{Vec2, Vec3};
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg32;
 use rtd_passengers::{Gender, Headwear};
-use rtd_render::MaterialId;
 
 use crate::appearance::Appearance;
 use crate::bones::Bone;
 use crate::cage::Coord;
 use crate::data::Data;
-use crate::fit::{CENTER, Fit, RADII};
+use crate::fit::{CENTER, Fit, Loft, RADII};
 use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::{Mesh, Vertex, quantize};
 use crate::noise::{bump, lerp, noise, smoothstep};
@@ -30,103 +29,6 @@ fn follow(p: Vec3) -> ([u8; 4], [u8; 4]) {
         [Bone::Head as u8, Bone::Neck1 as u8, Bone::Chest as u8, 0],
         quantize([1.0 - down, down * (1.0 - down) * 1.4, down * down, 0.0]),
     )
-}
-
-struct Maker<'a> {
-    mesh: &'a mut Mesh,
-    fit: Fit,
-}
-
-impl Maker<'_> {
-    /// A surface of `rows` from top to bottom around the vertical axis, or
-    /// part of one, facing out.
-    fn loft(
-        &mut self,
-        material: MaterialId,
-        tint: [u8; 3],
-        (rows, cols): (u32, u32),
-        point: impl Fn(f32, f32) -> Vec3,
-    ) {
-        let start = self.mesh.vertices.len();
-        for i in 0..=rows {
-            for k in 0..=cols {
-                let (u, v) = (k as f32 / cols as f32, i as f32 / rows as f32);
-                let p = point(u, v);
-                let (joints, weights) = follow(p);
-                self.mesh.push(
-                    Vertex {
-                        pos: self.fit.apply(p),
-                        normal: Vec3::Z,
-                        uv: Vec2::new(u * 1.3, v * rows as f32 * 0.03),
-                        color: [255; 4],
-                        sky: 255,
-                        joints,
-                        weights,
-                    }
-                    .tint(tint),
-                );
-            }
-        }
-        for i in 0..rows {
-            for k in 0..cols {
-                let q = start as u32 + i * (cols + 1) + k;
-                self.mesh
-                    .quad(material, [q, q + cols + 1, q + cols + 2, q + 1]);
-            }
-        }
-        self.mesh.smooth(start);
-    }
-
-    /// A rod through `line`.
-    fn rod(
-        &mut self,
-        material: MaterialId,
-        tint: [u8; 3],
-        line: &[Vec3],
-        radius: f32,
-        close: bool,
-    ) {
-        const SIDES: u32 = 6;
-        let start = self.mesh.vertices.len();
-        let n = line.len();
-        let rows = if close { n + 1 } else { n };
-        for i in 0..rows {
-            let p = line[i % n];
-            let (before, after) = if close {
-                (line[(i + n - 1) % n], line[(i + 1) % n])
-            } else {
-                (line[i.saturating_sub(1)], line[(i + 1).min(n - 1)])
-            };
-            let along = (after - before).normalize_or(Vec3::X);
-            let a = along.cross(Vec3::Z).normalize_or(Vec3::Y);
-            let b = a.cross(along);
-            let (joints, weights) = follow(p);
-            let center = self.fit.apply(p);
-            for k in 0..=SIDES {
-                let (s, c) = (k as f32 / SIDES as f32 * TAU).sin_cos();
-                let normal = a * c + b * s;
-                self.mesh.push(
-                    Vertex {
-                        pos: center + normal * radius,
-                        normal,
-                        uv: Vec2::new(k as f32 / SIDES as f32 * 0.05, i as f32 * 0.02),
-                        color: [255; 4],
-                        sky: 255,
-                        joints,
-                        weights,
-                    }
-                    .tint(tint),
-                );
-            }
-        }
-        for i in 0..rows as u32 - 1 {
-            for k in 0..SIDES {
-                let q = start as u32 + i * (SIDES + 1) + k;
-                self.mesh
-                    .quad(material, [q + SIDES + 1, q, q + 1, q + SIDES + 2]);
-            }
-        }
-    }
 }
 
 /// Elevation of a hat's rim, lower behind.
@@ -157,9 +59,10 @@ pub(crate) fn build(
         .filter(|&&i| data.lips[i] == 0 && coords[i].base.z > 0.58)
         .map(|&i| (coords[i].base, points[i]))
         .collect();
-    let mut w = Maker {
+    let mut w = Loft {
         mesh,
         fit: Fit::new(pairs),
+        follow,
     };
     let mut r = Pcg32::seed_from_u64(a.look.seed ^ 0x3a7);
     let full = [255; 3];
@@ -213,11 +116,11 @@ pub(crate) fn build(
             let bend = r.random_range(0.010..0.024);
             let bill = move |s: f32, t: f32, up: f32| {
                 let a = s * 1.12;
-                let at = skull(a, edge(a) + 0.02, 0.009);
+                let at = skull(a, edge(a) + 0.015, 0.011);
                 let reach = 0.074 * (1.0 - s.powi(4)).max(0.0).powf(0.6);
                 let p = at
                     + Vec3::new(1.0, s * 0.18, -0.10).normalize() * reach * t
-                    + Vec3::Z * (up - bend * s * s * (0.3 + 0.7 * t) + 0.004 * t * (1.0 - t));
+                    + Vec3::Z * (up - bend * s * s * t + 0.004 * t * (1.0 - t));
                 if backward {
                     Vec3::new(2.0 * CENTER.x - p.x, -p.y, p.z - 0.018)
                 } else {
@@ -376,7 +279,7 @@ pub(crate) fn build(
     }
 }
 
-fn strap(w: &mut Maker, m: &Materials) {
+fn strap(w: &mut Loft, m: &Materials) {
     let line: Vec<Vec3> = (0..=14)
         .map(|k| {
             let a = k as f32 / 14.0 * PI;
@@ -392,7 +295,7 @@ fn strap(w: &mut Maker, m: &Materials) {
 }
 
 /// A scarf over the hair, ears, and neck, draped over the shoulders.
-fn hijab(w: &mut Maker, m: &Materials, r: &mut Pcg32) {
+fn hijab(w: &mut Loft, m: &Materials, r: &mut Pcg32) {
     let cloth = m.cloth(slot::ACCENT, Fabric::Jersey);
     let seed = r.random_range(0..999u32);
     let o = Vec3::new(0.045, 0.0, 0.728);
@@ -445,7 +348,7 @@ fn hijab(w: &mut Maker, m: &Materials, r: &mut Pcg32) {
     });
 }
 
-fn glasses(w: &mut Maker, m: &Materials, a: &Appearance, r: &mut Pcg32) {
+fn glasses(w: &mut Loft, m: &Materials, a: &Appearance, r: &mut Pcg32) {
     let sun = r.random_bool(0.12);
     let metal = r.random_bool(0.35);
     let (material, tint, radius) = if metal {
@@ -485,7 +388,7 @@ fn glasses(w: &mut Maker, m: &Materials, a: &Appearance, r: &mut Pcg32) {
         w.rod(material, tint, &ring, radius, true);
         // The lens, which catches the light.
         let start = w.mesh.vertices.len() as u32;
-        let push = |w: &mut Maker, p: Vec3| {
+        let push = |w: &mut Loft, p: Vec3| {
             let v = Vertex::on(
                 Bone::Head,
                 w.fit.apply(p),
@@ -533,7 +436,7 @@ fn glasses(w: &mut Maker, m: &Materials, a: &Appearance, r: &mut Pcg32) {
 }
 
 fn mask(
-    w: &mut Maker,
+    w: &mut Loft,
     m: &Materials,
     data: &Data,
     coords: &[Coord],
@@ -568,7 +471,7 @@ fn mask(
     }
 }
 
-fn headphones(w: &mut Maker, m: &Materials, r: &mut Pcg32) {
+fn headphones(w: &mut Loft, m: &Materials, r: &mut Pcg32) {
     let tint = *[[30, 30, 33], [226, 226, 224], [60, 84, 120], [150, 60, 60]]
         .get(r.random_range(0..4usize))
         .unwrap();
@@ -593,7 +496,7 @@ fn headphones(w: &mut Maker, m: &Materials, r: &mut Pcg32) {
     w.rod(m.plastic, tint, &band, 0.0062, false);
     for s in [1.0, -1.0f32] {
         w.loft(m.plastic, tint, (5, 18), move |u, v| {
-            let a = -s * u * TAU;
+            let a = s * u * TAU;
             let out = [0.081, 0.084, 0.098, 0.104, 0.104, 0.104][(v * 5.0).round() as usize];
             let size = [0.030, 0.034, 0.034, 0.028, 0.015, 0.0][(v * 5.0).round() as usize];
             Vec3::new(

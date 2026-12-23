@@ -338,7 +338,7 @@ def face_hair():
     x, y, z = p[..., 0], np.abs(p[..., 1]), p[..., 2]
     # The brow's center line rises, and falls past the arch.
     t = (y - 0.012) / 0.040
-    line = 0.7435 + 0.0085 * np.sin(np.clip(t, 0, 1.15) * 2.2) - 0.0005
+    line = 0.7450 + 0.0042 * np.sin(np.clip(t, 0, 1.2) * 2.3)
     off = z - line
     # Hairs stand up near the nose, and lie along the brow farther out.
     lean = 1.1 - 1.0 * smooth(0.0, 0.35, t) + 0.35 * smooth(0.6, 1.0, t) * -1
@@ -354,19 +354,19 @@ def face_hair():
         body = np.minimum(body, 1) * smooth(end + 0.004, end - 0.006, y) * smooth(start - 0.004, start + 0.002, y)
         return smooth(-0.12, 0.22, strands * 0.75 + body * 1.5 - 1 + dense) * (body > 0) * (x > 0.05)
 
-    full = brow(0.0062, 0.0095, 0.053, 0.42)
-    thin = brow(0.0042, 0.0125, 0.052, 0.36)
+    full = brow(0.0052, 0.0095, 0.053, 0.24)
+    thin = brow(0.0036, 0.0115, 0.052, 0.20)
 
     # Beards grow down the jaw, and stop at the lips and the cheeks.
     lipless = 1 - smooth(-0.0022, 0.0002, np.minimum(
         0.6728 - 10 * y**2 - z, z - 0.6485 - 11 * y**2))
-    cheek = 0.678 + 0.9 * np.maximum(y - 0.030, 0) + 0.55 * np.maximum(0.10 - x, 0)
-    grows = smooth(0.002, -0.006, z - cheek) * lipless
+    cheek = 0.672 + 0.40 * np.maximum(y - 0.030, 0) + 0.38 * np.maximum(0.10 - x, 0)
+    grows = smooth(0.006, -0.012, z - cheek) * lipless
     nose = smooth(0.0105, 0.0125, np.hypot((y - 0.0) * 0.55, z - 0.690))
-    grows = grows * nose * smooth(0.612, 0.628, z + 0.12 * (0.13 - x)) * (y < 0.088) * smooth(0.012, 0.030, x)
+    grows = grows * nose * smooth(0.598, 0.616, z - 0.42 * np.maximum(0.125 - x, 0)) * (y < 0.088) * smooth(0.012, 0.030, x)
     down = np.stack([p[..., 1] * 900, x * 900, z * 90], -1)
     hairs = noise3(down, 63) + 0.5 * noise3(down * 1.9, 64)
-    beard = smooth(-0.15, 0.25, hairs + 2.4 * grows - 1.35)
+    beard = smooth(-0.15, 0.25, hairs + 2.5 * grows - 1.6)
     dots = cells(p * 700, 66)
     stubble = smooth(0.40, 0.18, dots) * grows
     save("face-hair.png", np.stack([full, thin, beard, stubble], -1))
