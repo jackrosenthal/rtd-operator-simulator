@@ -232,7 +232,7 @@ impl Device for Validator {
 
     fn luminance(&self) -> f32 {
         if self.on.is_some() {
-            80.0 + 420.0 * self.ambient.clamp(0.0, 1.0)
+            15.0 + 485.0 * self.ambient.clamp(0.0, 1.0)
         } else {
             0.0
         }

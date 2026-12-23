@@ -276,7 +276,7 @@ impl Device for Cluster {
 
     fn luminance(&self) -> f32 {
         if self.scene.is_some() {
-            40.0 + 560.0 * self.ambient.clamp(0.0, 1.0)
+            10.0 + 590.0 * self.ambient.clamp(0.0, 1.0)
         } else {
             0.0
         }
