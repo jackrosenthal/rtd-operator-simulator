@@ -1,7 +1,9 @@
 # Fleet numbers, curb mass, engine: https://www.greaterdenvertransit.com/rtdbuses/3600series/ (confirmed)
 # Length, wheelbase, overhangs, tracks, gross mass, 50.75 ft turning radius: https://www.mcicoach.com/site-content/uploads/2023/01/MCI-D-Series-Commuter-Specs.pdf (confirmed for the D4500)
 # Tag axle: 1.16 m behind the drive axle, from the length left over (inferred)
-# The second door serves the wheelchair lift.  Position measured from a photo of 1526 (inferred, +-0.2 m)
+# The second door serves the wheelchair lift.  Position measured from photos of 1526 and 3640 (inferred, +-0.1 m)
+# Luggage doors: measured from photos of 1526, 3640, and 3706 (inferred, +-0.1 m).  On the curb side, the lift
+# fills the bay between the two doors; on the street side, the condenser sits between the second and third.
 # Floor height: assumed
 # Seats: 49; two slide forward for one wheelchair position (confirmed)
 # 36xx wear the Flatiron Flyer livery; 37xx wear the legacy RTD livery (confirmed)
@@ -54,11 +56,36 @@ right_side = true
 kind = "swing-in"
 
 [[doors]]
-offset = 5.55
-width = 1.2
+offset = 5.23
+width = 1.15
 right_side = true
 kind = "swing-out"
 mobility_aid = "lift"
+
+[[luggage_doors]]
+offset = 3.6
+width = 1.4
+right_side = true
+
+[[luggage_doors]]
+offset = 7.9
+width = 1.4
+right_side = true
+
+[[luggage_doors]]
+offset = 3.6
+width = 1.4
+right_side = false
+
+[[luggage_doors]]
+offset = 5.08
+width = 1.5
+right_side = false
+
+[[luggage_doors]]
+offset = 7.9
+width = 1.4
+right_side = false
 
 [powertrain]
 type = "diesel"

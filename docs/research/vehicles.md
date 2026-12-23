@@ -301,8 +301,12 @@ agency.  Pedals and foot buttons match the Gillig table.
   **C** [MCI][mci]
 - High floor, about 1.3 m, over luggage bays.  The front door has one leaf on
   the 1500s, and two on the 3600s, and opens onto a stairway beside the
-  operator.  The lift door sits behind the bays'
-  center, at `s` 5.55.  **I**
+  operator.  The lift door is at `s` 5.23, above the lift's bay.  **I**
+- Luggage doors, hinged at the top, with a recessed vertical handle: at `s`
+  3.6 and 7.9 on the curb side, and 3.6, 5.08, and 7.9 on the street side.
+  The lift fills the curb side of the middle bay, and the batteries and
+  condenser sit behind the lift, at `s` 5.9 to 7.2.  **I** from photos of 1526, 3640,
+  and 3706
 - Cummins ISX12 or X12, with an Allison 6-speed: B500R in the 1500s, and B500
   in the others.  **C** [CPTDB][cptdb]
 - White roof, frameless black windows, twin windshields with a center post, two

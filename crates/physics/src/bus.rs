@@ -64,6 +64,9 @@ impl BusConfig {
     }
 }
 
+/// Lifting a luggage door by hand.
+const LUGGAGE_DOOR_TIME: f64 = 1.6;
+
 /// Values for cab displays, audio, and evaluation which `VehicleState` lacks.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BusTelemetry {
@@ -446,6 +449,7 @@ impl Bus {
                 wheel_rotation: vec![0.0; axle_count],
                 suspension: vec![0.0; axle_count],
                 doors: vec![0.0; spec.doors.len()],
+                luggage_doors: vec![0.0; spec.luggage_doors.len()],
                 kneel: 0.0,
                 ramp: 0.0,
                 engine_rpm: 0.0,
@@ -765,6 +769,12 @@ impl Bus {
             if door.kind != DoorKind::Folding {
                 air_used += f64::from((after - before).abs()) * 0.4;
             }
+        }
+
+        for (i, opening) in self.state.luggage_doors.iter_mut().enumerate() {
+            let open = controls.luggage_doors_open.get(i).copied().unwrap_or(false);
+            let target = f64::from(u8::from(open));
+            *opening = approach(f64::from(*opening), target, DT / LUGGAGE_DOOR_TIME) as f32;
         }
 
         let kneel = controls.kneel && (stopped || self.kneel > 0.0);

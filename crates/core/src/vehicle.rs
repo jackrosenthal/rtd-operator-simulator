@@ -31,6 +31,9 @@ pub struct VehicleSpec {
     /// Distance of the articulation joint behind the front bumper.
     pub articulation: Option<f32>,
     pub doors: Vec<Door>,
+    /// Doors to the luggage bays under a coach's floor.
+    #[serde(default)]
+    pub luggage_doors: Vec<LuggageDoor>,
     pub powertrain: Powertrain,
     pub performance: Performance,
 }
@@ -66,6 +69,15 @@ pub struct Door {
     pub kind: DoorKind,
     #[serde(default)]
     pub mobility_aid: Option<MobilityAid>,
+}
+
+/// Opened by hand from outside, and hinged at the top.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct LuggageDoor {
+    /// Center of the opening behind the front bumper.
+    pub offset: f32,
+    pub width: f32,
+    pub right_side: bool,
 }
 
 /// How a wheelchair boards through a door.
@@ -171,6 +183,9 @@ pub struct Controls {
     /// One entry per `VehicleSpec::doors`; a train applies the entry to the
     /// matching door of every car.
     pub doors_open: Vec<bool>,
+    /// One entry per `VehicleSpec::luggage_doors`.
+    #[serde(default)]
+    pub luggage_doors_open: Vec<bool>,
     pub kneel: bool,
     /// Deploys the ramp, or lowers the lift.
     pub ramp: bool,
@@ -208,6 +223,9 @@ pub struct VehicleState {
     pub suspension: Vec<f32>,
     /// 0 closed to 1 open, one per `VehicleSpec::doors`.
     pub doors: Vec<f32>,
+    /// 0 latched to 1 open, one per `VehicleSpec::luggage_doors`.
+    #[serde(default)]
+    pub luggage_doors: Vec<f32>,
     pub kneel: f32,
     pub ramp: f32,
     pub engine_rpm: f32,

@@ -222,6 +222,7 @@ impl Train {
             wheel_rotation: vec![0.0; spec.axles.len()],
             suspension: vec![0.0; spec.axles.len()],
             doors: vec![0.0; spec.doors.len()],
+            luggage_doors: Vec::new(),
             kneel: 0.0,
             ramp: 0.0,
             engine_rpm: 0.0,
