@@ -6,11 +6,16 @@ use std::collections::HashMap;
 use crate::gpu::Gpu;
 use crate::material::Image;
 use crate::mips::MipGenerator;
+use crate::uploader::Blocks;
+use wgpu::TextureFormat::{Bc3RgbaUnorm, Bc5RgUnorm, Rgba8Unorm};
 
 const SIZES: [u32; 4] = [256, 512, 1024, 2048];
+/// Sizes of the block-compressed classes: colors, then normals, after the
+/// plain ones.
+pub(crate) const PACKED: [u32; 2] = [512, 1024];
 
 pub(crate) struct Images {
-    classes: [Class; SIZES.len()],
+    classes: Vec<Class>,
     /// Texture id to `(class, layer)`.
     placed: HashMap<u32, (usize, u32)>,
     pub table: wgpu::Buffer,
@@ -29,7 +34,13 @@ fn mip_count(size: u32) -> u32 {
 }
 
 impl Class {
-    fn new(gpu: &Gpu, size: u32, layers: u32) -> Self {
+    fn new(gpu: &Gpu, size: u32, layers: u32, format: wgpu::TextureFormat) -> Self {
+        let mut usage = wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::COPY_SRC;
+        if !format.is_compressed() {
+            usage |= wgpu::TextureUsages::RENDER_ATTACHMENT;
+        }
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("images"),
             size: wgpu::Extent3d {
@@ -40,17 +51,18 @@ impl Class {
             mip_level_count: mip_count(size),
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_DST
-                | wgpu::TextureUsages::COPY_SRC
-                | wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[wgpu::TextureFormat::Rgba8UnormSrgb],
+            format,
+            usage,
+            view_formats: &[format.add_srgb_suffix()],
         });
         Self {
             texture,
             free: (0..layers).rev().collect(),
         }
+    }
+
+    fn packed(&self) -> bool {
+        self.texture.format().is_compressed()
     }
 
     fn grow(&mut self, gpu: &Gpu) {
@@ -59,7 +71,8 @@ impl Class {
         let old = self.texture.depth_or_array_layers();
         let max = gpu.device.limits().max_texture_array_layers;
         assert!(old < max, "out of {size}-pixel image layers");
-        let mut new = Self::new(gpu, size, (old * 2).min(max));
+        let mut new = Self::new(gpu, size, (old * 2).min(max), self.texture.format());
+        let block = self.texture.format().block_dimensions().0;
         for mip in 0..mip_count(size) {
             let copy = |texture| wgpu::TexelCopyTextureInfo {
                 texture,
@@ -71,8 +84,8 @@ impl Class {
                 copy(&self.texture),
                 copy(&new.texture),
                 wgpu::Extent3d {
-                    width: size >> mip,
-                    height: size >> mip,
+                    width: (size >> mip).max(block),
+                    height: (size >> mip).max(block),
                     depth_or_array_layers: old,
                 },
             );
@@ -85,8 +98,21 @@ impl Class {
 
 impl Images {
     pub fn new(gpu: &Gpu) -> Self {
+        // Without block compression, tiny stand-ins fill the unused bindings.
+        let bc = gpu.caps.bc;
+        let packed = |format| {
+            PACKED.map(|s| match bc {
+                true => Class::new(gpu, s, 1, format),
+                false => Class::new(gpu, 4, 1, Rgba8Unorm),
+            })
+        };
+        let plain = SIZES.map(|s| Class::new(gpu, s, 2, Rgba8Unorm));
+        let packed = [packed(Bc3RgbaUnorm), packed(Bc5RgUnorm)];
         Self {
-            classes: SIZES.map(|s| Class::new(gpu, s, 2)),
+            classes: plain
+                .into_iter()
+                .chain(packed.into_iter().flatten())
+                .collect(),
             placed: HashMap::new(),
             table: gpu.buffer("image table", 16 * 256, wgpu::BufferUsages::STORAGE),
             entries: Vec::new(),
@@ -96,40 +122,35 @@ impl Images {
 
     /// sRGB views, then linear views.
     pub fn views(&self) -> Vec<wgpu::TextureView> {
-        [
-            wgpu::TextureFormat::Rgba8UnormSrgb,
-            wgpu::TextureFormat::Rgba8Unorm,
-        ]
-        .iter()
-        .flat_map(|&format| {
-            self.classes.iter().map(move |c| {
-                c.texture.create_view(&wgpu::TextureViewDescriptor {
-                    format: Some(format),
-                    usage: Some(wgpu::TextureUsages::TEXTURE_BINDING),
-                    dimension: Some(wgpu::TextureViewDimension::D2Array),
-                    ..Default::default()
+        [true, false]
+            .iter()
+            .flat_map(|&srgb| {
+                let (plain, packed) = self.classes.split_at(SIZES.len());
+                let (colors, normals) = packed.split_at(PACKED.len());
+                let packed = if srgb { colors } else { normals };
+                plain.iter().chain(packed).map(move |c| {
+                    let mut format = c.texture.format();
+                    if srgb {
+                        format = format.add_srgb_suffix();
+                    }
+                    c.texture.create_view(&wgpu::TextureViewDescriptor {
+                        format: Some(format),
+                        usage: Some(wgpu::TextureUsages::TEXTURE_BINDING),
+                        dimension: Some(wgpu::TextureViewDimension::D2Array),
+                        ..Default::default()
+                    })
                 })
             })
-        })
-        .collect()
+            .collect()
     }
 
     pub fn write(&mut self, gpu: &Gpu, mips: &MipGenerator, id: u32, image: Image) {
         let image = fit(image);
+        let need = image.width.max(image.height);
+        let class = SIZES.iter().position(|&s| s >= need).unwrap();
         let (class, layer) = match self.placed.get(&id) {
             Some(&p) => p,
-            None => {
-                let need = image.width.max(image.height);
-                let class = SIZES.iter().position(|&s| s >= need).unwrap();
-                if self.classes[class].free.is_empty() {
-                    self.classes[class].grow(gpu);
-                    self.generation += 1;
-                }
-                let layer = self.classes[class].free.pop().unwrap();
-                self.placed.insert(id, (class, layer));
-                self.set_entry(gpu, id, class, layer, &image);
-                (class, layer)
-            }
+            None => self.place(gpu, id, class, [image.width, image.height]),
         };
         let size = SIZES[class];
         let texture = &self.classes[class].texture;
@@ -162,16 +183,70 @@ impl Images {
         gpu.queue.submit([encoder.finish()]);
     }
 
-    fn set_entry(&mut self, gpu: &Gpu, id: u32, class: usize, layer: u32, image: &Image) {
+    pub fn write_blocks(&mut self, gpu: &Gpu, id: u32, blocks: &Blocks) {
+        let class = PACKED.iter().position(|&s| s == blocks.size).unwrap();
+        let kind = if blocks.normal { PACKED.len() } else { 0 };
+        let class = SIZES.len() + kind + class;
+        let (class, layer) = self.place(gpu, id, class, [blocks.size; 2]);
+        let mut rest = blocks.levels.as_slice();
+        for mip in 0..mip_count(blocks.size) {
+            let side = (blocks.size >> mip).max(4);
+            let (now, later) = rest.split_at((side * side) as usize);
+            rest = later;
+            gpu.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.classes[class].texture,
+                    mip_level: mip,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: 0,
+                        z: layer,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                now,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(side * 4),
+                    rows_per_image: None,
+                },
+                wgpu::Extent3d {
+                    width: side,
+                    height: side,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+    }
+
+    /// Reserves a layer for a new image.
+    fn place(&mut self, gpu: &Gpu, id: u32, class: usize, used: [u32; 2]) -> (usize, u32) {
+        if self.classes[class].free.is_empty() {
+            self.classes[class].grow(gpu);
+            self.generation += 1;
+        }
+        let layer = self.classes[class].free.pop().unwrap();
+        self.placed.insert(id, (class, layer));
+        self.set_entry(gpu, id, class, layer, used);
+        (class, layer)
+    }
+
+    fn set_entry(&mut self, gpu: &Gpu, id: u32, class: usize, layer: u32, used: [u32; 2]) {
         let ix = id as usize;
         if self.entries.len() <= ix {
             self.entries.resize(ix + 1, [0.0; 4]);
         }
-        let size = SIZES[class] as f32;
+        let size = self.classes[class].texture.width() as f32;
+        // Colors and normals share numbers, since the shader knows which.
+        let views = SIZES.len() + PACKED.len();
         self.entries[ix] = [
-            image.width as f32 / size,
-            image.height as f32 / size,
-            f32::from_bits(class as u32),
+            used[0] as f32 / size,
+            used[1] as f32 / size,
+            f32::from_bits(if class < views {
+                class
+            } else {
+                class - PACKED.len()
+            } as u32),
             f32::from_bits(layer),
         ];
         let bytes = bytemuck::cast_slice(&self.entries);
@@ -197,7 +272,8 @@ impl Images {
             .iter()
             .map(|c| {
                 let s = c.texture.width() as u64;
-                s * s * 4 * c.texture.depth_or_array_layers() as u64 * 4 / 3
+                let texel = if c.packed() { 1 } else { 4 };
+                s * s * texel * c.texture.depth_or_array_layers() as u64 * 4 / 3
             })
             .sum()
     }

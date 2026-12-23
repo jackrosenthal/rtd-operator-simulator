@@ -5,8 +5,10 @@ use std::sync::{Arc, Mutex, RwLock};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
 
+use crate::images::PACKED;
 use crate::material::{self, Bucket, GpuMaterial, Image, Material, MaterialId, TextureId};
 use crate::mesh::{Bounds, Lod, MAX_MORPHS, MeshData};
+use crate::surfaces::compress_mips;
 
 /// Mesh owned by the renderer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -24,6 +26,7 @@ struct Shared {
     materials_changed: AtomicBool,
     next_mesh: AtomicU32,
     next_image: AtomicU32,
+    compresses: AtomicBool,
     queue: Mutex<Queue>,
 }
 
@@ -38,6 +41,7 @@ pub(crate) enum Command {
     Mesh(u32, PackedMesh),
     FreeMesh(u32),
     Image(u32, Image),
+    Blocks(u32, Blocks),
     FreeImage(u32),
 }
 
@@ -46,9 +50,17 @@ impl Command {
         match self {
             Command::Mesh(_, m) => m.lods.iter().map(PackedLod::bytes).sum(),
             Command::Image(_, i) => i.rgba.len() as u64,
+            Command::Blocks(_, b) => b.levels.len() as u64,
             Command::FreeMesh(_) | Command::FreeImage(_) => 0,
         }
     }
+}
+
+/// Square image as BC7 blocks, largest level first.
+pub(crate) struct Blocks {
+    pub size: u32,
+    pub normal: bool,
+    pub levels: Vec<u8>,
 }
 
 #[repr(C)]
@@ -121,6 +133,29 @@ impl Uploader {
         let id = self.0.next_image.fetch_add(1, Ordering::Relaxed);
         self.update_image(TextureId(id), image);
         TextureId(id)
+    }
+
+    /// Like `create_image`, at a quarter of the memory for square images 512
+    /// or 1024 pixels wide.  `normal` says that the image is a normal map.
+    /// Takes tens of milliseconds, so call from a worker.  Do not update the
+    /// image later.
+    pub fn create_compressed_image(&self, image: Image, normal: bool) -> TextureId {
+        let square = image.width == image.height && PACKED.contains(&image.width);
+        if !square || !self.0.compresses.load(Ordering::Relaxed) {
+            return self.create_image(image);
+        }
+        let id = self.0.next_image.fetch_add(1, Ordering::Relaxed);
+        let blocks = Blocks {
+            size: image.width,
+            normal,
+            levels: compress_mips(image.rgba, image.width, normal),
+        };
+        self.push(Command::Blocks(id, blocks));
+        TextureId(id)
+    }
+
+    pub(crate) fn set_compresses(&self, on: bool) {
+        self.0.compresses.store(on, Ordering::Relaxed);
     }
 
     /// Replaces an image's pixels.  The size must not change.

@@ -132,8 +132,10 @@ impl Renderer {
         let layouts = Layouts::new(&gpu);
         let pipelines = Pipelines::new(&gpu, &shared, &layouts);
         let storage = BufferUsages::STORAGE;
+        let uploader = Uploader::default();
+        uploader.set_compresses(gpu.caps.bc);
         Self {
-            uploader: Uploader::default(),
+            uploader,
             images: Images::new(&gpu),
             mips: MipGenerator::new(&gpu),
             library: Library::new(&gpu, settings.texture_size),
@@ -211,6 +213,7 @@ impl Renderer {
                 Command::Mesh(id, mesh) => self.geometry.insert(&self.gpu, id, mesh),
                 Command::FreeMesh(id) => self.geometry.remove(id),
                 Command::Image(id, image) => self.images.write(&self.gpu, &self.mips, id, image),
+                Command::Blocks(id, blocks) => self.images.write_blocks(&self.gpu, id, &blocks),
                 Command::FreeImage(id) => self.images.free(id),
             }
         }
@@ -985,7 +988,7 @@ impl Layouts {
         let array = Slot::Tex(Dim::D2Array);
         let flat = Slot::Tex(Dim::D2);
         let mut scene = vec![Slot::Storage; 9];
-        scene.extend([array; 12]);
+        scene.extend([array; 16]);
         Self {
             scene: layout(gpu, "scene", raster, &scene),
             light: layout(

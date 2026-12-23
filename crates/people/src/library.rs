@@ -186,8 +186,8 @@ impl Library {
         let mut thumbs = FxHashMap::default();
         for (sheet, color, normal) in images {
             thumbs.insert(sheet, Thumb::new(&color));
-            let color = self.uploader.create_image(rgba(color));
-            let normal = normal.map(|n| self.uploader.create_image(rgba(n)));
+            let color = self.uploader.create_compressed_image(rgba(color), false);
+            let normal = normal.map(|n| self.uploader.create_compressed_image(rgba(n), true));
             ids.extend([Some(color), normal].into_iter().flatten());
             maps.insert(sheet, (color, normal));
         }

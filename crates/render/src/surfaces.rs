@@ -225,13 +225,18 @@ fn cook(images: SurfaceImages, size: u32, bc: bool) -> Vec<u8> {
     let mut out = Vec::new();
     for (map, mut image) in images.maps.into_iter().enumerate() {
         let mut side = size;
+        let variant = match map {
+            0 => CompressionVariant::BC7(BC7Settings::opaque_ultra_fast()),
+            1 => CompressionVariant::BC5,
+            _ => CompressionVariant::BC7(BC7Settings::alpha_ultrafast()),
+        };
         if map_size(map, size, bc) < size {
             image = halve(&image, side as usize, false);
             side /= 2;
         }
         loop {
             if bc {
-                out.extend(compress(&image, side, map));
+                out.extend(compress(&image, side, variant));
             } else if map == 1 {
                 out.extend(image.as_chunks::<4>().0.iter().flat_map(|t| [t[0], t[1]]));
             } else {
@@ -247,7 +252,25 @@ fn cook(images: SurfaceImages, size: u32, bc: bool) -> Vec<u8> {
     out
 }
 
-fn compress(rgba: &[u8], size: u32, map: usize) -> Vec<u8> {
+/// A mip chain of BC5 blocks for normals, or BC3 blocks for colors.
+pub(crate) fn compress_mips(mut rgba: Vec<u8>, size: u32, normal: bool) -> Vec<u8> {
+    let variant = match normal {
+        true => CompressionVariant::BC5,
+        false => CompressionVariant::BC3,
+    };
+    let mut out = Vec::with_capacity((size * size) as usize * 4 / 3 + 64);
+    let mut side = size;
+    loop {
+        out.extend(compress(&rgba, side, variant));
+        if side == 1 {
+            return out;
+        }
+        rgba = halve(&rgba, side as usize, false);
+        side /= 2;
+    }
+}
+
+fn compress(rgba: &[u8], size: u32, variant: CompressionVariant) -> Vec<u8> {
     // Levels below one block repeat to fill the block.
     let side = size.max(4);
     let texel = |i: u32| {
@@ -256,11 +279,6 @@ fn compress(rgba: &[u8], size: u32, map: usize) -> Vec<u8> {
         [rgba[at], rgba[at + 1], rgba[at + 2], rgba[at + 3]]
     };
     let data: Vec<u8> = (0..side * side).flat_map(texel).collect();
-    let variant = match map {
-        0 => CompressionVariant::BC7(BC7Settings::opaque_ultra_fast()),
-        1 => CompressionVariant::BC5,
-        _ => CompressionVariant::BC7(BC7Settings::alpha_ultrafast()),
-    };
     let mut blocks = vec![0; variant.blocks_byte_size(side, side)];
     compress_rgba8(variant, &data, &mut blocks, side, side, side * 4);
     blocks
