@@ -202,6 +202,16 @@ Whoever the vehicle leaves for lack of room, or on purpose, is counted in a
 `PassUp`, whose `verdict` tells a justified pass-up from the rest.
 `World::may_pass` tells whether a full bus may drive past a stop.
 
+## Street lamps
+
+A `Light` with `fixed` set stands still and shines down, e.g., a street lamp or
+a shop front.  `lamps.rs` draws such lights into a map seen from above, which
+surfaces read once instead of looping over lamps.  On High and Ultra, the
+nearest lamps over a road also cast shadows.  `lamplight::fix` in
+`rtd-procgen` decides which lights qualify, and how far each reaches before a
+wall stops the light.  Lamps that move, blink, or stand indoors stay ordinary
+lights.
+
 ## Testing the game
 
 `rtd-sim` runs headless: `--screenshot out.png` with a date, time, route,

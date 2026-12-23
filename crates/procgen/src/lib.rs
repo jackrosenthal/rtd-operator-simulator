@@ -8,6 +8,7 @@ mod glyphs;
 pub mod ground;
 pub mod horizon;
 pub mod kit;
+pub mod lamplight;
 pub mod landmarks;
 pub mod markings;
 pub mod names;

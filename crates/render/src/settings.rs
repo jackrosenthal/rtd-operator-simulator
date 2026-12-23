@@ -16,6 +16,8 @@ pub struct Settings {
     pub shadow_distance: f32,
     /// Lights with shadow maps, at most 4.
     pub shadowed_lights: u32,
+    /// Nearby street lamps with shadow maps, at most 4.
+    pub shadowed_lamps: u32,
     pub ambient_occlusion: bool,
     pub reflections: bool,
     /// Fog lit by the sun and lamps.
@@ -47,6 +49,7 @@ impl Settings {
             shadow_resolution: 2048,
             shadow_distance: 350.0,
             shadowed_lights: 4,
+            shadowed_lamps: 2,
             ambient_occlusion: true,
             reflections: true,
             volumetrics: true,
@@ -68,6 +71,7 @@ impl Settings {
                 shadow_resolution: 1024,
                 shadow_distance: 150.0,
                 shadowed_lights: 0,
+                shadowed_lamps: 0,
                 ambient_occlusion: false,
                 reflections: false,
                 volumetrics: false,
@@ -84,6 +88,7 @@ impl Settings {
                 shadow_resolution: 1536,
                 shadow_distance: 250.0,
                 shadowed_lights: 2,
+                shadowed_lamps: 0,
                 mirror_resolution: 256,
                 lod_bias: 1.4,
                 anisotropy: 4,
@@ -93,6 +98,7 @@ impl Settings {
             Quality::Ultra => Self {
                 shadow_resolution: 4096,
                 shadow_distance: 600.0,
+                shadowed_lamps: 4,
                 mirror_resolution: 512,
                 mirrors_per_frame: 3,
                 lod_bias: 0.7,

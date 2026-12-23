@@ -13,6 +13,7 @@ use crate::frame::{
 use crate::geometry::Geometry;
 use crate::gpu::Gpu;
 use crate::images::Images;
+use crate::lamps::LampMap;
 use crate::lights::{self, Kept, LightSet, SHADOWS};
 use crate::material::{Bucket, Surface};
 use crate::mips::MipGenerator;
@@ -143,6 +144,7 @@ pub struct Renderer {
     cascades: Vec<Cascade>,
     above: Option<Cascade>,
     lamps: [Option<Kept>; SHADOWS],
+    lamp_map: LampMap,
     /// Frame that last drew each secondary view.
     mirrored: [Option<u32>; MAX_VIEWS],
     previous: Option<Camera>,
@@ -193,6 +195,7 @@ impl Renderer {
             cascades: Vec::new(),
             above: None,
             lamps: [None; SHADOWS],
+            lamp_map: LampMap::new(&gpu),
             mirrored: [None; MAX_VIEWS],
             previous: None,
             windshield: Windshield::default(),
@@ -246,6 +249,7 @@ impl Renderer {
     /// loading screens.
     pub fn flush_uploads(&mut self) {
         self.upload(u64::MAX);
+        self.lamp_map.hurry = true;
     }
 
     fn upload(&mut self, budget: u64) {
@@ -298,6 +302,12 @@ impl Renderer {
 
         let plan = self.plan(scene, camera, dt, size, reset);
         let mut encoder = std::mem::take(&mut self.timer).start(&gpu);
+        if another {
+            self.lamp_map.forget();
+        }
+        self.lamp_map.hurry |= reset;
+        let eye = camera.position.truncate();
+        self.lamp_map.update(&gpu, &mut encoder, scene, eye);
         self.encode(&gpu, &mut encoder, scene, &plan, target);
         self.draw_lines(&gpu, &mut encoder, scene, camera, &plan, target);
         encoder.mark("interface");
@@ -363,14 +373,14 @@ impl Renderer {
         // Daylight drowns most lamps.
         let dark = sky.sun.z < 0.0;
         let turns = if dark {
-            2
+            2 + (s.shadowed_lamps > 0) as usize
         } else {
             index.is_multiple_of(4).into()
         };
         let lights = lights::gather(
             scene,
             camera.position,
-            s.shadowed_lights as usize,
+            [s.shadowed_lights as usize, s.shadowed_lamps as usize],
             turns,
             &mut self.lamps,
         );
@@ -611,7 +621,8 @@ impl Renderer {
             key_is_moon: key_is_moon as u32 as f32,
             dormant: env.dormant(),
             grass: Surface::Grass as u32,
-            pad: [0; 2],
+            lamps: scene.lights.iter().flatten().any(|l| l.fixed.is_some()) as u32,
+            pad: 0,
         };
         gpu.queue
             .write_buffer(&self.shared.uniform, 0, bytemuck::bytes_of(&uniform));
@@ -933,6 +944,7 @@ impl Renderer {
                 Res::View(&s.depth),
                 Res::View(behind),
                 Res::View(&m.windshield[self.index as usize % 2]),
+                Res::View(&self.lamp_map.view),
             ],
         )
     }
@@ -1147,7 +1159,11 @@ impl Maps {
         let array =
             |t: &wgpu::Texture| view_of(t, Dim::D2Array, 0..1, 0..t.depth_or_array_layers());
         let cascades = depth_array(s.shadow_resolution, 4, "cascades");
-        let spots = depth_array(SPOT_RESOLUTION, 4, "spot shadows");
+        let spots = depth_array(
+            SPOT_RESOLUTION,
+            (s.shadowed_lights + s.shadowed_lamps).clamp(1, SHADOWS as u32),
+            "spot shadows",
+        );
         let m = s.mirror_resolution.max(1);
         let views = TextureSpec {
             size: (m, m, MAX_VIEWS as u32),
@@ -1221,6 +1237,7 @@ impl Layouts {
                     Slot::Depth(Dim::D2),
                     flat,
                     flat,
+                    array,
                 ],
             ),
             fog_out: layout(

@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use glam::{Affine3A, DVec3, Mat3, Quat, Vec2, Vec3};
+use glam::{Affine3A, DVec2, DVec3, Mat3, Quat, Vec2, Vec3};
 
 use crate::environment::Environment;
 use crate::light::{Light, LightId};
@@ -193,6 +193,8 @@ pub struct Scene {
     free_models: Vec<u32>,
     dirty_models: Vec<u32>,
     pub(crate) lights: Vec<Option<Light>>,
+    /// Positions and ranges of fixed lamps that came or went.
+    pub(crate) relit: Vec<(DVec2, f32)>,
     free_lights: Vec<u32>,
     pub(crate) poses: Vec<Pose>,
     free_poses: Vec<u32>,
@@ -444,7 +446,14 @@ impl Scene {
     }
 
     pub fn add_light(&mut self, light: Light) -> LightId {
+        self.relight(&light);
         LightId(claim(&mut self.lights, &mut self.free_lights, Some(light)))
+    }
+
+    fn relight(&mut self, light: &Light) {
+        if light.fixed.is_some() {
+            self.relit.push((light.position.truncate(), light.range));
+        }
     }
 
     pub fn light_mut(&mut self, id: LightId) -> &mut Light {
@@ -454,7 +463,8 @@ impl Scene {
     }
 
     pub fn remove_light(&mut self, id: LightId) {
-        if self.lights[id.0 as usize].take().is_some() {
+        if let Some(light) = self.lights[id.0 as usize].take() {
+            self.relight(&light);
             self.free_lights.push(id.0);
         }
     }

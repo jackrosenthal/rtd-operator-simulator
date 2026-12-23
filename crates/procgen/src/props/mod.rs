@@ -13,7 +13,7 @@ use std::sync::{Arc, RwLock};
 use glam::{DVec2, DVec3, Quat, UVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
-use rtd_render::{Instance, InstanceId, Light, Lod, MeshHandle, Scene, Transform};
+use rtd_render::{Fixed, Instance, InstanceId, Light, Lod, MeshHandle, Scene, Transform};
 use rtd_world::surface::Ground;
 
 use crate::buildings::district::{District, district};
@@ -277,10 +277,19 @@ pub fn build(
         .filter(|a| a.kind == rtd_core::world::AreaKind::Water)
         .map(|a| ring(&a.shape.outer))
         .collect();
+    let platforms: Vec<Vec<Vec2>> = input
+        .tile
+        .areas
+        .iter()
+        .filter(|a| a.kind == rtd_core::world::AreaKind::Platform)
+        .map(|a| ring(&a.shape.outer))
+        .collect();
     for p in &input.tile.props {
         let at = Vec2::new(p.pos[0], p.pos[1]);
         if let PropKind::Tree { height, conifer } = p.kind {
-            if !water.iter().any(|w| contains(w, at)) {
+            let on = |rings: &[Vec<Vec2>]| rings.iter().any(|r| contains(r, at));
+            // Wells in platforms hold small street trees.
+            if !on(&water) && !(conifer && on(&platforms)) {
                 tree(&mut s, p.pos, height, conifer);
             }
             continue;
@@ -302,6 +311,14 @@ pub fn build(
             s.stand(p.pos)
         };
         match &p.kind {
+            // Platforms come with lamps.
+            PropKind::StreetLight
+                if platforms
+                    .iter()
+                    .any(|r| contains(r, at) || crate::kit::edge_distance(r, at) < 9.0)
+                    && s.streets
+                        .nearest(at, 6.0, |c| c <= RoadClass::Residential)
+                        .is_none() => {}
             PropKind::StreetLight => street_light(&mut s, ground, p.heading),
             PropKind::TrafficSignal => signals::signal(&mut s, ground, p.heading),
             PropKind::CrossingGate => crossings::gate(&mut s, ground, p.heading),
@@ -322,6 +339,7 @@ pub fn build(
             }
         }
     }
+    parking_lots(&mut s);
     crate::stations::build(&mut s);
     crate::tunnels::light(&mut s);
     lines::build(&mut s);
@@ -458,6 +476,46 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
     lamp_post(s, item, at, heading);
 }
 
+/// Lamps on poles over large parking lots near buildings.
+fn parking_lots(s: &mut Site) {
+    const SPACING: f32 = 34.0;
+    let input = s.input;
+    let buildings: Vec<Vec<Vec2>> = input
+        .tile
+        .buildings
+        .iter()
+        .map(|b| ring(&b.footprint.outer))
+        .collect();
+    for a in &input.tile.areas {
+        let lot = ring(&a.shape.outer);
+        if a.kind != rtd_core::world::AreaKind::Parking
+            || crate::kit::area(&lot).abs() < 900.0
+            || !buildings
+                .iter()
+                .any(|b| crate::kit::edge_distance(b, crate::kit::centroid(&lot)) < 110.0)
+        {
+            continue;
+        }
+        let (c, axis, half) = crate::kit::bounding_box(&lot);
+        let n = (half * 2.0 / SPACING).round().max(Vec2::ONE).as_ivec2();
+        for i in 0..n.x {
+            for k in 0..n.y {
+                let q = (Vec2::new(i as f32, k as f32) + 0.5) / n.as_vec2() * 2.0 - 1.0;
+                let at = c + axis * (q.x * half.x) + axis.perp() * (q.y * half.y);
+                let open = contains(&lot, at)
+                    && crate::kit::edge_distance(&lot, at) > 2.0
+                    && !buildings.iter().any(|b| contains(b, at));
+                if open
+                    && let Some(foot) =
+                        s.beside(at.extend(crate::buildings::terrain(input.tile, at)).into())
+                {
+                    lamp_post(s, Item::Shoebox, foot, axis.y.atan2(axis.x));
+                }
+            }
+        }
+    }
+}
+
 /// A light and the light that shines from the lamp.
 pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let i = s.add(item, at, heading);
@@ -465,18 +523,61 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let (sin, cos) = heading.sin_cos();
     let Some([out, up]) = item.lamp() else { return };
     let p = at + Vec3::new(cos * out, sin * out, up);
-    let light = Light::street_light(p.as_dvec3());
-    s.light(match item {
-        Item::Acorn | Item::Mall | Item::Globe | Item::PostTop => Light {
-            intensity: 260.0,
-            range: 18.0,
-            ..Light::point(p.as_dvec3(), rtd_render::kelvin(3000.0), 260.0, 18.0)
-        },
-        Item::HighwayLight => Light {
-            intensity: 6500.0,
-            range: 60.0,
-            ..light
-        },
-        _ => light,
+    let (candela, range) = match item {
+        Item::HighwayLight => (5200.0, 64.0),
+        Item::Cobra { tall: true } => (3400.0, 50.0),
+        Item::Cobra { tall: false } => (1200.0, 38.0),
+        Item::Pendant => (2200.0, 40.0),
+        Item::Shoebox => (2000.0, 40.0),
+        // Globes shine all around.
+        _ => (380.0, 22.0),
+    };
+    s.light(if candela < 300.0 {
+        Light {
+            fixed: Some(Fixed::new(up)),
+            ..Light::point(p.as_dvec3(), tone(at.truncate(), item), candela, range)
+        }
+    } else {
+        road_light(p, up, heading, tone(at.truncate(), item), candela, range)
     });
+}
+
+/// Lamp whose optics spread light along the road.  `toward` is the angle from
+/// the pole to the road, and `candela` counts straight down.
+pub(crate) fn road_light(
+    at: Vec3,
+    mount: f32,
+    toward: f32,
+    color: [f32; 3],
+    candela: f32,
+    range: f32,
+) -> Light {
+    Light {
+        fixed: Some(Fixed {
+            road: Some(toward),
+            ..Fixed::new(mount)
+        }),
+        ..Light::point(at.as_dvec3(), color, candela, range)
+    }
+}
+
+/// Boulder picked 2700 K after a survey.  Denver mixes warm and neutral white
+/// from block to block, and some sodium lamps are left.
+pub(crate) fn tone(at: Vec2, item: Item) -> [f32; 3] {
+    // Eyes and cameras at night take much of the warmth for white.
+    let kelvin = |k: f32| rtd_render::kelvin(k * 1.4);
+    if matches!(item, Item::Acorn | Item::Mall | Item::Globe | Item::PostTop) {
+        return kelvin(3000.0);
+    }
+    if crate::buildings::district::in_boulder(at) {
+        return kelvin(2700.0);
+    }
+    let block = (at / 400.0).floor();
+    let mut r = Rng::at(block.x, block.y);
+    match item {
+        Item::HighwayLight => kelvin(4000.0),
+        _ if r.chance(0.05) => kelvin(2000.0),
+        Item::Cobra { tall: false } => kelvin(3000.0),
+        _ => r.pick(&[kelvin(3000.0), kelvin(3500.0), kelvin(4000.0)]),
+    }
 }

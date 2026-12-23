@@ -29,7 +29,7 @@ use crate::sim::Sim;
 /// Landmarks smaller than this fraction of their distance are left out.
 const TINY: f64 = 0.004;
 /// Lamps farther away glow, but cast no light.
-const LIT: f64 = 700.0;
+const LIT: f64 = 1000.0;
 /// Signals and gates farther away keep still.
 const WATCHED: f64 = 450.0;
 
@@ -624,6 +624,7 @@ impl Stock {
         let mut furniture =
             props::build(&self.library, &self.streets, &self.service, &input, detail);
         furniture.lights.extend(built.lights);
+        rtd_procgen::lamplight::fix(&input, &mut furniture.lights);
         let mut meshes = upload(up, &built.meshes, "buildings");
         let fixed = std::mem::take(&mut furniture.meshes);
         meshes.extend(upload(up, &fixed, "stations and wires"));

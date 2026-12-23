@@ -70,8 +70,8 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     let stops = clamp((log2(average) - inside) * 0.65, 0.0, 3.6) * near;
     let settled = select(1.0 - exp(-frame.dt * 1.5), 1.0, frame.reset != 0u);
     out_state.indoor = exp2(mix(log2(state.indoor), stops, settled));
-    // Night scenes stay dark rather than gray.
-    let dim = mix(0.45, 1.0, smoothstep(-2.0, 8.0, log2(average)));
+    // Unlit places stay dark rather than gray, and lit streets do not.
+    let dim = mix(0.45, 1.0, smoothstep(-5.0, 2.0, log2(average)));
     out_state.average = average;
     out_state.prev_exposure = state.exposure;
     // Snow should look white, as photographers expose for snow.

@@ -28,6 +28,7 @@ shaders!(
     "frame",
     "gbuffer",
     "glass",
+    "lamps",
     "lighting",
     "lines",
     "material",

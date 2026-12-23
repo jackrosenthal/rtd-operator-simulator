@@ -30,6 +30,8 @@ pub(crate) struct Ctx<'a> {
     pub palette: &'a Palette,
     pub streets: &'a Streets,
     origin: DVec3,
+    /// Finest detail of the tile, which places the lights.
+    finest: Detail,
     lights: RefCell<Vec<Light>>,
 }
 
@@ -51,8 +53,8 @@ impl Ctx<'_> {
 /// A tile's buildings.
 pub struct Built {
     pub meshes: Vec<Placed>,
-    /// Shop, porch, and door lamps, which burn after dark.  Only `Near` detail
-    /// has any, so that distant tiles cost none.
+    /// Shop, porch, and door lamps, which burn after dark.  Beyond `Near`
+    /// detail, only the canopies of gas stations have any.
     pub lights: Vec<Light>,
 }
 
@@ -73,6 +75,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         palette,
         streets,
         origin,
+        finest,
         lights: RefCell::default(),
     };
     let names = |h: &Hit| {

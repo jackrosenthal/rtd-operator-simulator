@@ -50,6 +50,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) i: u32) -> Dr
     out.clip = view.view_proj * vec4f(q, 1.0);
     out.uv = corner;
     var light = average_sky() * 0.9 + key_light() * cloud_light_at(main) * hg(dot(-to_eye, frame.key_dir), 0.6) * 0.5;
+    light += street_lamps(main).light * 0.12;
     let cell = light_cell(main);
     for (var k = cell.x; k < cell.x + min(cell.y, 12u); k++) {
         let g = incoming(lights[light_indices[k]], main);

@@ -54,6 +54,35 @@ pub struct Light {
     pub floor: f32,
     pub enabled: bool,
     pub pattern: Pattern,
+    /// Set for lamps that never move or change.  Such lamps cost next to
+    /// nothing, light what stands on the ground around, and give no sharp
+    /// highlights.
+    pub fixed: Option<Fixed>,
+}
+
+/// Where the light of a lamp outdoors falls.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fixed {
+    /// Meters from the ground up to the lamp.
+    pub mount: f32,
+    /// Street lamps spread light along the road: the angle from the pole
+    /// toward the road, in radians counterclockwise from east.  Replaces the
+    /// cone, and `intensity` becomes the candela straight down.
+    pub road: Option<f32>,
+    /// Quarter meters to the nearest wall in 32 directions, counterclockwise
+    /// from east.
+    pub reach: [u8; 32],
+}
+
+impl Fixed {
+    /// Without walls around.
+    pub fn new(mount: f32) -> Self {
+        Self {
+            mount,
+            road: None,
+            reach: [u8::MAX; 32],
+        }
+    }
 }
 
 impl Light {
@@ -70,6 +99,7 @@ impl Light {
             floor: 0.0,
             enabled: true,
             pattern: Pattern::Spread,
+            fixed: None,
         }
     }
 

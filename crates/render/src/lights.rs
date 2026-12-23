@@ -33,7 +33,12 @@ pub(crate) struct GpuLight {
 }
 
 /// Lights with shadow maps, at most.
-pub(crate) const SHADOWS: usize = 4;
+pub(crate) const SHADOWS: usize = 8;
+/// Meters from the eye at which the shadows of a street lamp start and end
+/// fading out.
+const LAMP_SHADOWS: [f32; 2] = [34.0, 48.0];
+/// `Light::pattern` of a street lamp that is also in the lamp map.
+const LAMP: u32 = 4;
 
 /// A light's shadow map, kept until the light's turn comes to draw another.
 #[derive(Clone, Copy)]
@@ -64,10 +69,11 @@ pub(crate) struct LightSet {
 }
 
 /// Draws shadow maps for lights new to `kept`, and for the `turns` oldest.
+/// `max_shadows` counts lights that move, and street lamps.
 pub(crate) fn gather(
     scene: &Scene,
     eye: DVec3,
-    max_shadows: usize,
+    max_shadows: [usize; 2],
     turns: usize,
     kept: &mut [Option<Kept>; SHADOWS],
 ) -> LightSet {
@@ -75,7 +81,7 @@ pub(crate) fn gather(
     let mut found = Vec::new();
     for (index, light) in scene.lights.iter().enumerate() {
         let Some(light) = light else { continue };
-        if !light.enabled || light.intensity <= 0.0 {
+        if !light.enabled || light.intensity <= 0.0 || light.fixed.is_some() {
             continue;
         }
         let (world, basis) = scene.light_world(light);
@@ -135,7 +141,12 @@ pub(crate) fn gather(
         .enumerate()
         .filter_map(|(i, f)| f.2.map(|(light, camera)| (i, light, camera)))
         .collect();
-    wanted.truncate(max_shadows.min(SHADOWS));
+    wanted.truncate(max_shadows[0]);
+    for (index, gpu, camera) in street_lamps(scene, eye, max_shadows[1]) {
+        wanted.push((found.len(), index, camera));
+        found.push((0.0, gpu, None));
+    }
+    wanted.truncate(SHADOWS);
     for k in kept.iter_mut() {
         *k = k.filter(|k| wanted.iter().any(|w| w.1 == k.light));
         if let Some(k) = k {
@@ -187,6 +198,57 @@ pub(crate) fn gather(
     set.lights = found.into_iter().map(|f| f.1).collect();
     build_grid(&mut set);
     set
+}
+
+/// The street lamps nearest to the eye, for their shadows.
+fn street_lamps(scene: &Scene, eye: DVec3, count: usize) -> Vec<(usize, GpuLight, Camera)> {
+    if count == 0 {
+        return Vec::new();
+    }
+    let mut near: Vec<(f32, usize, GpuLight)> = scene
+        .lights
+        .iter()
+        .enumerate()
+        .filter_map(|(index, light)| {
+            let light = light.as_ref().filter(|l| l.enabled)?;
+            let toward = light.fixed.as_ref()?.road?;
+            let p = (light.position - eye).as_vec3();
+            let distance = p.length();
+            let fade = (LAMP_SHADOWS[1] - distance) / (LAMP_SHADOWS[1] - LAMP_SHADOWS[0]);
+            let gpu = GpuLight {
+                position: p.to_array(),
+                range: light.range,
+                color: light.color.map(|c| c * light.intensity),
+                radius: light.radius,
+                direction: [toward.cos(), toward.sin(), 0.0],
+                cos_outer: -2.0,
+                cos_inner: -1.5,
+                shadow: -1,
+                floor: fade.min(1.0),
+                pattern: LAMP,
+            };
+            (fade > 0.0).then_some((distance, index, gpu))
+        })
+        .collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // Fade as the next lamp comes as close, since that lamp takes over.
+    let next = near.get(count).map_or(f32::MAX, |n| n.0);
+    near.truncate(count);
+    for (distance, _, gpu) in &mut near {
+        gpu.floor *= ((next - *distance) / 5.0).min(1.0);
+    }
+    near.into_iter()
+        .map(|(_, index, gpu)| {
+            let camera = Camera {
+                position: eye + Vec3::from(gpu.position).as_dvec3(),
+                rotation: spot_rotation(Vec3::NEG_Z),
+                fov_y: 2.45,
+                near: 0.7,
+                shift: [0.0; 2],
+            };
+            (index, gpu, camera)
+        })
+        .collect()
 }
 
 fn spot_rotation(direction: Vec3) -> Quat {
@@ -242,7 +304,7 @@ mod tests {
         let at = |x: f64, y: f64| DVec3::new(5000.0 + x, y, 5.0);
         scene.add_light(Light::point(at(20.0, 0.0), [1.0; 3], 100.0, 10.0));
         scene.add_light(Light::point(at(3000.0, 0.0), [1.0; 3], 100.0, 10.0));
-        let set = gather(&scene, at(0.0, 0.0), 0, 0, &mut [None; SHADOWS]);
+        let set = gather(&scene, at(0.0, 0.0), [0, 0], 0, &mut [None; SHADOWS]);
         assert_eq!(set.lights.len(), 1);
         let fine = |x: usize, y: usize| set.grid[y * GRID + x][1];
         // The light's cell is 20 / 8 = 2 past the center.
@@ -265,7 +327,7 @@ mod tests {
             .collect();
         let mut kept = [None; SHADOWS];
         let mut frame = |scene: &Scene| {
-            let set = gather(scene, DVec3::ZERO, 4, 1, &mut kept);
+            let set = gather(scene, DVec3::ZERO, [4, 0], 1, &mut kept);
             let mut layers: Vec<_> = set.shadows.iter().map(|s| s.layer).collect();
             layers.sort_unstable();
             layers

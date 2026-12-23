@@ -26,6 +26,7 @@ mod frame;
 mod geometry;
 mod gpu;
 mod images;
+mod lamps;
 mod light;
 mod lights;
 mod material;
@@ -49,7 +50,7 @@ mod view;
 pub use camera::{Camera, mirror_camera};
 pub use environment::{Celestial, Environment, Weather, utc};
 pub use gpu::{Gpu, NoAdapter};
-pub use light::{Light, LightId, LightKind, Pattern, kelvin};
+pub use light::{Fixed, Light, LightId, LightKind, Pattern, kelvin};
 pub use material::{
     GlassRain, Image, Mapping, Material, MaterialId, Room, Shading, Surface, TextureId, srgb,
 };

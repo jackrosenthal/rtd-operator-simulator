@@ -268,16 +268,16 @@ fn shop(
             let m = (u0 + u1) / 2.0;
             let dir = s.f.n * 0.55 - s.f.up * 0.83;
             let (cd, color) = if style == Style::Aluminum {
-                (110.0, [1.0, 0.9, 0.76])
+                (240.0, [1.0, 0.9, 0.76])
             } else {
-                (90.0, [1.0, 0.78, 0.52])
+                (200.0, [1.0, 0.82, 0.6])
             };
             let k = if style == Style::Barred {
                 0.4
             } else {
                 rng.range(0.4, 1.3)
             };
-            c.spot(s.f.at(m, s.head - 0.4, -0.2), dir, color, cd * k, 9.0);
+            c.spot(s.f.at(m, s.head - 0.4, -0.2), dir, color, cd * k, 13.0);
         }
     }
 }

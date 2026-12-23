@@ -3,10 +3,9 @@
 
 use glam::{Vec2, Vec3};
 use rtd_core::world::{Control, EdgeIx, LaneKind, RoadClass, RoadGraph, TURN_LEFT, TURN_THROUGH};
-use rtd_render::Light;
 
 use super::items::{BLACK, BRONZE, DARK_GREEN, Item, LENS, Lens};
-use super::{Movement, SignalHead, Site, signs};
+use super::{Movement, SignalHead, Site, road_light, signs, tone};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Frame, Rng};
 use crate::palette::Font;
@@ -189,7 +188,16 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         for b in [&mut s.near, &mut s.far] {
             b.bar(shell, &f, -0.13, 0.13, 0.0, 0.09, -0.3, 0.35, 0);
         }
-        s.light(Light::street_light((lamp - Vec3::Z * 0.05).as_dvec3()));
+        let inward = Vec2::new(junction.center[0], junction.center[1]) - lamp.truncate();
+        let color = tone(at.truncate(), Item::Cobra { tall: true });
+        s.light(road_light(
+            lamp - Vec3::Z * 0.05,
+            top + 0.07,
+            inward.to_angle(),
+            color,
+            2300.0,
+            45.0,
+        ));
     }
 
     let dark = !boulder;

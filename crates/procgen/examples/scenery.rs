@@ -19,7 +19,7 @@ use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
-use rtd_procgen::{Placed, TileInput, buildings, ground, paint::GroundMaterials};
+use rtd_procgen::{Placed, TileInput, buildings, ground, lamplight, paint::GroundMaterials};
 use rtd_render::*;
 use rtd_world::surface::SurfaceBuilder;
 
@@ -447,6 +447,7 @@ fn build(world: &World, id: TileId, center: DVec2) -> Built {
     );
     let b = cpu() - start;
     furniture.lights.extend(built.lights);
+    lamplight::fix(&input, &mut furniture.lights);
     let mut placed = built.meshes;
     placed.extend(ground::build(&input, &world.surfaces, &world.paint));
     (placed, furniture, [a, b - a, cpu() - start - b])

@@ -1,6 +1,6 @@
 //! Brick blocks, storefronts, towers, apartments, and institutions.
 
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use rtd_core::world::BuildingKind;
 use rtd_render::Surface;
 
@@ -1416,6 +1416,10 @@ pub fn canopy(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let n = (half.x * 2.0 / 7.0).ceil().max(1.0) as u32;
     for i in 0..=n {
         let x = -(half.x - inset.x) + 2.0 * (half.x - inset.x) * i as f32 / n as f32;
+        if gas && d == c.finest && d <= Detail::Middle {
+            let at = (o + axis * x).extend(z - thick - 0.1);
+            c.spot(at, Vec3::NEG_Z, rtd_render::kelvin(5600.0), 1500.0, 30.0);
+        }
         for y in [-(half.y - inset.y), half.y - inset.y] {
             let q = o + axis * x + axis.perp() * y;
             let a = q.extend(l.base);

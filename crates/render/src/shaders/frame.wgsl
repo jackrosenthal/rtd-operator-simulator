@@ -34,7 +34,7 @@ struct Frame {
     cascade_texel: vec4f,
     // Meters of depth per unit of shadow depth.
     cascade_depth: vec4f,
-    spots: array<mat4x4f, 4>,
+    spots: array<mat4x4f, 8>,
     precipitation: mat4x4f,
 
     cascade_count: u32,
@@ -71,8 +71,9 @@ struct Frame {
     dormant: f32,
     // Layer of the surface textures with lawn.
     grass: u32,
-    pad0: u32,
-    pad1: u32,
+    // 0 when no lamp shines in the lamp map.
+    lamps: u32,
+    pad: u32,
 }
 
 // Written on the GPU, one frame behind.
@@ -247,4 +248,14 @@ fn open_sky(p: vec3f, n: vec3f) -> f32 {
         open += textureSampleCompareLevel(precipitation_map, shadow_sampler, q.xy + o * spread, q.z + up * spread + bias);
     }
     return open / 6.0;
+}
+
+// Candela over the candela straight down, of optics that spread light along
+// the road and little behind the pole.  `ahead` points from pole to road.
+fn road_optics(d: vec2f, ahead: vec2f, down: f32) -> f32 {
+    let l = max(length(d), 1e-3);
+    let across = dot(d, ahead) / l;
+    let along = sqrt(saturate(1.0 - across * across));
+    let most = select(mix(0.6, 2.4, along * along), mix(1.6, 2.8, along), across > 0.0);
+    return min(1.0 / (down * down * down), most) * smoothstep(0.15, 0.36, down);
 }

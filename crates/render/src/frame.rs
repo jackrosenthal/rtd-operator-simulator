@@ -44,7 +44,7 @@ pub(crate) struct FrameUniform {
     pub cascades: [Mat4; 4],
     pub cascade_texel: [f32; 4],
     pub cascade_depth: [f32; 4],
-    pub spots: [Mat4; 4],
+    pub spots: [Mat4; 8],
     pub precipitation: Mat4,
     pub cascade_count: u32,
     pub light_count: u32,
@@ -67,7 +67,9 @@ pub(crate) struct FrameUniform {
     pub key_is_moon: f32,
     pub dormant: f32,
     pub grass: u32,
-    pub pad: [u32; 2],
+    /// Whether the lamp map holds any light.
+    pub lamps: u32,
+    pub pad: u32,
 }
 
 /// Mirrors `View` in `view.wgsl`.

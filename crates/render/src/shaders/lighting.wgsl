@@ -21,6 +21,8 @@ struct Light {
 const PATTERN_INDOOR = 1u;
 const PATTERN_LOW_BEAM = 2u;
 const PATTERN_HIGH_BEAM = 3u;
+// A street lamp in the lamp map, listed again for the shadows.
+const PATTERN_LAMP = 4u;
 
 @group(3) @binding(0) var dome_map: texture_2d<f32>;
 @group(3) @binding(1) var aerial_volume: texture_3d<f32>;
@@ -41,6 +43,8 @@ const PATTERN_HIGH_BEAM = 3u;
 @group(3) @binding(15) var gb_depth: texture_depth_2d;
 @group(3) @binding(16) var behind_map: texture_2d<f32>;
 @group(3) @binding(17) var windshield_map: texture_2d<f32>;
+// Two layers for each of two maps; see `lamps.rs`.
+@group(3) @binding(18) var lamp_map: texture_2d_array<f32>;
 
 const GRID = 48.0;
 const GRID_CELL = 8.0;
@@ -175,6 +179,7 @@ struct Incoming { direction: vec3f, light: vec3f, spread: f32 }
 
 // Illuminance on a surface facing the light.
 fn incoming(l: Light, p: vec3f) -> Incoming {
+    if l.pattern == PATTERN_LAMP { return Incoming(vec3f(0.0, 0.0, 1.0), vec3f(0.0), 0.0); }
     let d = l.position - p;
     let r2 = dot(d, d);
     let dir = d / sqrt(max(r2, 1e-6));
@@ -189,6 +194,47 @@ fn incoming(l: Light, p: vec3f) -> Incoming {
     var e = l.color * window * window / max(r2, 0.01) * cone;
     if l.floor > 0.0 { e *= saturate((l.floor + dot(d, l.direction)) * 20.0 + 1.0); }
     return Incoming(dir, e, l.radius / sqrt(max(r2, 0.01)));
+}
+
+struct Lamps {
+    // Illuminance facing each lamp, summed.
+    light: vec3f,
+    // Mean direction to the lamps, shorter when they stand all around.
+    toward: vec3f,
+    // Share of the light that the street throws back this high up.
+    rise: f32,
+}
+
+fn lamp_level(world: vec2f, level: i32) -> array<vec4f, 2> {
+    let uv = world / select(2048.0, 512.0, level == 0);
+    return array(
+        textureSampleLevel(lamp_map, repeat_sampler, uv, level * 2, 0.0),
+        textureSampleLevel(lamp_map, repeat_sampler, uv, level * 2 + 1, 0.0),
+    );
+}
+
+// Light of fixed lamps at a main-camera-relative position.
+fn street_lamps(p: vec3f) -> Lamps {
+    var out = Lamps(vec3f(0.0), vec3f(0.0), 0.0);
+    let away = max(abs(p.x), abs(p.y));
+    if frame.lamps == 0u || away > 760.0 { return out; }
+    // Both maps repeat after a multiple of the cell.
+    let world = vec2f(frame.cell.xy & vec2i(7)) * 256.0 + frame.offset.xy + p.xy;
+    let near = smoothstep(188.0, 176.0, away);
+    var m: array<vec4f, 2>;
+    if near < 1.0 { m = lamp_level(world, 1); }
+    if near > 0.0 {
+        let n = lamp_level(world, 0);
+        m = array(mix(m[0], n[0], near), mix(m[1], n[1], near));
+    }
+    if m[1].w < 1e-4 { return out; }
+    // Lamps throw no light up, and little on a street far below.
+    let over = f32(frame.cell.z) * 256.0 - 1600.0 + frame.offset.z + p.z - m[0].w / m[1].w;
+    let deep = smoothstep(-24.0, -16.0, over);
+    out.light = m[0].rgb * deep * smoothstep(0.5, -2.0, over);
+    out.toward = m[1].xyz / m[1].w;
+    out.rise = deep * smoothstep(24.0, -4.0, over) * luminance(m[0].rgb) * out.toward.z;
+    return out;
 }
 
 // Range of `light_indices` for a main-camera-relative position.
@@ -318,11 +364,59 @@ fn bounce(l: Light, p: vec3f, n: vec3f) -> vec3f {
     return l.color * 0.13 * saturate(-dir.z) * (0.3 + 0.7 * saturate(dot(n, dir))) * window * window / (r2 + 12.0);
 }
 
-fn all_lights(s: Point, noise: f32) -> Lit {
+fn toward_eye(s: Point) -> f32 {
+    let low = saturate(1.0 - dot(s.normal, s.to_eye));
+    return 1.0 + 1.3 * smoothstep(0.8, 0.95, s.normal.z) * low * low;
+}
+
+// Light of the lamp map that something keeps from a surface.
+fn blocked(l: Light, s: Point, noise: f32) -> Lit {
+    let d = l.position - s.main;
+    let r2 = max(dot(d, d), 0.04);
+    let x = r2 / (l.range * l.range);
+    if x >= 1.0 || l.shadow < 0 || s.open <= 0.0 { return Lit(vec3f(0.0), vec3f(0.0)); }
+    let dir = d / sqrt(r2);
+    let hidden = (1.0 - spot_visibility(l.shadow, s.main, s.normal, noise)) * l.floor * s.open;
+    if hidden <= 0.0 { return Lit(vec3f(0.0), vec3f(0.0)); }
+    let k = road_optics(-d.xy, l.direction.xy, dir.z) * (1.0 - x * x) * (1.0 - x * x) / r2;
+    var out = direct(s, dir, l.color * k * hidden, 0.02);
+    out.diffuse *= toward_eye(s);
+    return out;
+}
+
+// Light of the lamp map on a surface.
+fn mapped_lights(s: Point) -> Lit {
     var out = Lit(vec3f(0.0), vec3f(0.0));
+    // The map holds the street in front of a wall.
+    let m = street_lamps(s.main + vec3f(s.normal.xy * 0.8, 0.0));
+    if m.rise <= 0.0 { return out; }
+    let tint = s.albedo * (1.0 - s.metallic) / PI;
+    let same = length(m.toward);
+    let l = m.toward / max(same, 1e-3);
+    if s.open > 0.0 {
+        out = direct(s, l, m.light * same * s.open, 0.02 + 0.5 * (1.0 - same));
+        // Pavement throws more light on toward a low eye than back at a lamp,
+        // which is why lamps outshine headlights on a street.
+        out.diffuse *= toward_eye(s);
+        // Lamps on both sides light a wall more than their mean does.
+        out.diffuse += tint * m.light * s.open * (1.0 - same) * 0.35 * (1.0 - s.normal.z * s.normal.z);
+    }
+    let ground = mix(0.12, 0.6, frame.snow_cover);
+    out.diffuse += tint * m.rise * vec3f(1.0, 0.94, 0.86) * ground * (0.55 - 0.45 * s.normal.z) * s.bounced;
+    return out;
+}
+
+fn all_lights(s: Point, noise: f32) -> Lit {
+    var out = mapped_lights(s);
     let cell = light_cell(s.main);
     for (var i = cell.x; i < cell.x + cell.y; i++) {
         let l = lights[light_indices[i]];
+        if l.pattern == PATTERN_LAMP {
+            let r = blocked(l, s, noise);
+            out.diffuse = max(out.diffuse - r.diffuse, vec3f(0.0));
+            out.specular = max(out.specular - r.specular, vec3f(0.0));
+            continue;
+        }
         out.diffuse += s.albedo * (1.0 - s.metallic) / PI * bounce(l, s.main, s.normal) * s.bounced;
         let e = incoming(l, s.main);
         if max(e.light.r, max(e.light.g, e.light.b)) < 1e-4 { continue; }
