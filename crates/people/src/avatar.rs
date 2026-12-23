@@ -17,7 +17,7 @@ use rustc_hash::FxHashMap;
 use crate::appearance::{Appearance, Clothes, Shoes};
 use crate::bones::{BONES, Bone, Side, Skeleton};
 use crate::coat::{COLD, Cloth, Coat};
-use crate::library::{Library, Loaded, slot_of};
+use crate::library::{Library, Loaded, Years, slot_of};
 use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::{Mesh, Vertex};
 use crate::noise::{lerp, smoothstep};
@@ -74,6 +74,7 @@ fn wanted(a: &Appearance, coat: Option<Coat>) -> Vec<&'static str> {
         _ => {}
     }
     match a.look.outfit {
+        _ if (14..18).contains(&a.age) && warm < COLD => vec!["SchoolClothes", "Athletic"],
         Outfit::Casual => vec!["Casual"],
         Outfit::Office => vec!["Office", "Dressy", "Casual"],
         Outfit::Suit => vec!["Suit", "Office"],
@@ -114,6 +115,9 @@ fn body(list: &[Avatar], a: &Appearance, coat: Option<Coat>, r: &mut Pcg32) -> O
         if t.whole && !covers(v, a) || a.look.headwear == Headwear::Hijab && t.wears != "Hijab" {
             continue;
         }
+        if (14..18).contains(&a.age) && t.whole && !t.beard.is_empty() {
+            continue;
+        }
         if t.whole && f32::from(t.tone.abs_diff(a.look.skin_tone)) > 4.0 {
             continue;
         }
@@ -125,7 +129,7 @@ fn body(list: &[Avatar], a: &Appearance, coat: Option<Coat>, r: &mut Pcg32) -> O
         let score = rank.map_or(if child { 1.0 } else { 6.0 }, |r| {
             r as f32 * if sewn { 0.25 } else { 0.9 }
         }) + off * if sewn { 30.0 } else { 7.0 }
-            + age * 0.7
+            + age * 1.1
             + if t.whole { 0.5 } else { 0.0 }
             + luck;
         if score < best.0 {
@@ -189,7 +193,15 @@ fn head(list: &[Avatar], a: &Appearance, r: &mut Pcg32, body: usize) -> usize {
             _ => continue,
         };
         let tone = f32::from(t.tone.abs_diff(a.look.skin_tone));
-        let age = f32::from(a.age) - f32::from(t.age);
+        // Creases and gray hair make a head older.
+        let mut age = f32::from(a.age.min(54)) - f32::from(t.age.min(54));
+        let teen = (14..18).contains(&a.age);
+        if teen && matches!(&*t.beard, "Beard" | "Mustache" | "Stubble") {
+            continue;
+        }
+        if teen {
+            age *= 1.8;
+        }
         let east = match (t.east_asian, a.features[1]) {
             (true, f) => (0.75 - f).max(0.0) * 4.0,
             (false, f) => (f - 0.55).max(0.0) * 5.0,
@@ -262,7 +274,8 @@ impl Build {
             let rest = tall - legs - top;
             (a.body.height - legs * leg - top * head) / rest
         };
-        let wide = z() * 0.018;
+        let young = youth(a);
+        let wide = z() * 0.018 - 0.055 * young;
         let radial = |power: f32| m.powf(power) * size;
         let mut scale = [Mat3::IDENTITY; BONES];
         let mut set = |b: Bone, q: Mat3| scale[b as usize] = q;
@@ -291,7 +304,7 @@ impl Build {
                 torso(radial(0.18) * (1.0 + wide), radial(0.45)),
             );
             let arm = at(Bone::ForearmL) - at(Bone::UpperArmL);
-            let q = stretch(arm, size, radial(0.50));
+            let q = stretch(arm, size, radial(0.50) * (1.0 - 0.08 * young));
             set(Bone::UpperArmTwistL, q);
             set(Bone::UpperArmL, q);
             let arm = at(Bone::HandL) - at(Bone::ForearmL);
@@ -392,6 +405,15 @@ struct Features {
     lips: f32,
     skull: f32,
     old: f32,
+    young: f32,
+}
+
+/// From 0 for adults to 1 at 13.
+fn youth(a: &Appearance) -> f32 {
+    if a.age < 14 {
+        return 0.0;
+    }
+    smoothstep(19.5, 13.0, f32::from(a.age))
 }
 
 impl Features {
@@ -409,6 +431,7 @@ impl Features {
             brow: 0.0016 * z() * k,
             lips: 0.10 * z() * k,
             skull: 0.02 * z(),
+            young: youth(a),
             old: smoothstep(
                 0.0,
                 30.0,
@@ -431,14 +454,16 @@ impl Features {
         let mut d = Vec3::ZERO;
         let low = smoothstep(-0.02, -0.085, q.z);
         let front = smoothstep(-0.12, -0.03, q.x);
-        d.y += q.y * (self.jaw * low * front + self.skull);
+        d.y += q.y * ((self.jaw - 0.07 * self.young) * low * front + self.skull);
+        // The lower face grows last.
+        d.z -= q.z * 0.07 * self.young * smoothstep(-0.015, -0.06, q.z) * front;
         d.z += q.z * self.long * smoothstep(-0.015, -0.06, q.z) * front;
         let nose = bump(
             Vec3::new(0.024, 0.0, -0.040),
             Vec3::new(0.030, 0.021, 0.022),
         );
         d.y += q.y * self.nose[0] * nose * 1.6;
-        d.x += self.nose[1] * nose;
+        d.x += (self.nose[1] - 0.0035 * self.young) * nose;
         d.z += (self.nose[2] - 0.0035 * self.old) * nose;
         for s in [1.0, -1.0] {
             let c = Vec3::new(-0.008, 0.044 * s, -0.052);
@@ -452,7 +477,8 @@ impl Features {
             d += Vec3::new(0.1, 0.5 * s, -0.8) * jowl * 0.005 * self.old;
         }
         d.x += self.chin * bump(Vec3::new(0.012, 0.0, -0.105), Vec3::new(0.03, 0.025, 0.020));
-        d.x += self.brow * bump(Vec3::new(0.02, 0.0, 0.022), Vec3::new(0.03, 0.06, 0.014));
+        d.x += (self.brow - 0.0025 * self.young)
+            * bump(Vec3::new(0.02, 0.0, 0.022), Vec3::new(0.03, 0.06, 0.014));
         let mouth = bump(Vec3::new(0.015, 0.0, -0.070), Vec3::new(0.03, 0.03, 0.012));
         d.z += (q.z + 0.070) * self.lips * mouth;
         p + d * free * head
@@ -825,7 +851,14 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
     let b = body(list, a, coat, &mut r).context("no body suits")?;
     let h = head(list, a, &mut r, b);
     tracing::debug!("body {b}, head {h}, for {}", a.look.seed);
-    let (one, two) = rayon::join(|| lib.load(b), || lib.load(h));
+    let years = match a.age.saturating_sub(list[h].about.age.max(38)) {
+        _ if a.age < 54 => Years::Same,
+        0..8 => Years::Same,
+        8..24 => Years::Older,
+        _ => Years::Oldest,
+    };
+    let same = Years::Same;
+    let (one, two) = rayon::join(|| lib.load((b, same)), || lib.load((h, years)));
     let (torso, face) = (one?, two?);
     let colors = dye(a, (&list[b], &torso), &list[h], coat, &mut r);
 

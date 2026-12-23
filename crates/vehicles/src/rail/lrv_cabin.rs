@@ -669,6 +669,7 @@ fn rails(b: &mut Builder, list: &[Bench]) {
 
 /// Gray loop that slides on a rail.
 fn loop_strap(b: &mut Builder, at: Vec3) {
+    b.rail(&[at + v3(-0.03, 0.0, -0.215), at + v3(0.03, 0.0, -0.215)]);
     if b.detail < 0.6 {
         return;
     }

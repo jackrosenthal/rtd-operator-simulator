@@ -37,6 +37,8 @@ pub struct Builder {
     pub sheet: Option<Sheet>,
     /// Distance from the front bumper to the front of the section.
     pub offset: f32,
+    /// See `Interior::rails`.
+    pub rails: Vec<[Vec3; 2]>,
     xf: Affine3A,
 }
 
@@ -50,6 +52,7 @@ impl Builder {
             detail,
             sheet: None,
             offset: 0.0,
+            rails: Vec::new(),
             xf: Affine3A::IDENTITY,
         }
     }
@@ -70,6 +73,13 @@ impl Builder {
         self.xf = old * xf;
         f(self);
         self.xf = old;
+    }
+
+    /// Marks a path for hands to hold.
+    pub fn rail(&mut self, points: &[Vec3]) {
+        let at = |p: Vec3| self.xf.transform_point3(p);
+        let ends = points.windows(2).map(|w| [at(w[0]), at(w[1])]);
+        self.rails.extend(ends);
     }
 
     /// Adds the same geometry on the left and on the right.

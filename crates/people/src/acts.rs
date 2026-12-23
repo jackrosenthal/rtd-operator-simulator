@@ -98,7 +98,7 @@ fn arm(m: &Manner) -> Arm {
     }
 }
 
-pub(crate) const FIST: [f32; 5] = [0.75, 0.95, 0.95, 0.95, 0.95];
+pub(crate) const FIST: [f32; 5] = [1.0, 0.95, 0.95, 0.95, 0.95];
 const FLAT: [f32; 5] = [0.1, 0.05, 0.05, 0.07, 0.1];
 pub(crate) const PINCH: [f32; 5] = [0.42, 0.52, 0.62, 0.75, 0.85];
 const PHONE: [f32; 5] = [0.35, 0.42, 0.48, 0.52, 0.60];
@@ -819,6 +819,11 @@ fn finish(mut act: Act, stage: &Stage, m: &Manner, step: Step, time: f32) -> Act
             }
             grab(&mut p.arms[k], g);
             act.busy[k] = true;
+            // Recorded gestures look odd beside a hand that holds on.
+            let other = &mut p.arms[1 - k];
+            if p.sit < 0.5 && !act.busy[1 - k] {
+                other.free = 0.15;
+            }
         }
     }
     for k in 0..2 {

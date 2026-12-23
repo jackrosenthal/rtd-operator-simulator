@@ -2,25 +2,48 @@
 //! them.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use anyhow::{Context, Result, ensure};
 use rtd_core::people::{self as pack, Avatar, ImageRef, Pack, Region, Sheet};
 use rtd_render::{Image, Material, MaterialId, Shading, TextureId, Uploader};
 use rustc_hash::FxHashMap;
 
+use crate::age::Wrinkles;
 use crate::bones::{BONES, EXTRA_POINTS};
 use crate::materials::slot;
 
 /// Avatars kept in memory after the last person who wears them has left.
 const SPARE: usize = 12;
 
+/// An avatar, and how much older than photographed.
+type Key = (usize, Years);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) enum Years {
+    #[default]
+    Same,
+    Older,
+    Oldest,
+}
+
+impl Years {
+    fn depth(self) -> f32 {
+        match self {
+            Years::Same => 0.0,
+            Years::Older => 0.8,
+            Years::Oldest => 1.4,
+        }
+    }
+}
+
 pub(crate) struct Library {
     pack: Pack,
     /// Materials by avatar.  They outlive the images, which come and go.
-    materials: Mutex<FxHashMap<usize, Arc<Vec<Dyed>>>>,
-    loaded: Mutex<FxHashMap<usize, Arc<Mutex<Weak<Loaded>>>>>,
+    materials: Mutex<FxHashMap<Key, Arc<Vec<Dyed>>>>,
+    loaded: Mutex<FxHashMap<Key, Arc<Mutex<Weak<Loaded>>>>>,
     recent: Mutex<VecDeque<Arc<Loaded>>>,
+    wrinkles: OnceLock<Option<Wrinkles>>,
     uploader: Uploader,
 }
 
@@ -146,6 +169,7 @@ impl Library {
             materials: Mutex::default(),
             loaded: Mutex::default(),
             recent: Mutex::default(),
+            wrinkles: OnceLock::new(),
             uploader: uploader.clone(),
         })
     }
@@ -158,7 +182,8 @@ impl Library {
         &self.pack.index.clips
     }
 
-    pub fn load(&self, k: usize) -> Result<Arc<Loaded>> {
+    /// Older avatars have only the images of the head.
+    pub fn load(&self, k: Key) -> Result<Arc<Loaded>> {
         let place = self.loaded.lock().unwrap().entry(k).or_default().clone();
         // Held while reading, so that a second reader waits.  Nothing below
         // may wait for rayon, whose threads might come back here.
@@ -182,12 +207,36 @@ impl Library {
         self.recent.lock().unwrap().len() >= SPARE
     }
 
-    fn read(&self, k: usize) -> Result<Loaded> {
-        let avatar = &self.avatars()[k];
+    /// Creases of the library's old men, whose images match every head's.
+    fn wrinkles(&self) -> Option<&Wrinkles> {
+        let find = |name: &str| {
+            let a = self.avatars().iter().find(|a| a.name == name)?;
+            let head = a.images.iter().find(|i| i.sheet == Sheet::Head)?;
+            self.decode(head).ok()
+        };
+        let make = || {
+            let (_, lines, _) = find("Business_Male_07")?;
+            let (_, _, folds) = find("Male_Adult_03")?;
+            Some(Wrinkles::new(&lines, folds?))
+        };
+        self.wrinkles.get_or_init(make).as_ref()
+    }
+
+    fn read(&self, k: Key) -> Result<Loaded> {
+        let years = k.1;
+        let avatar = &self.avatars()[k.0];
         let mesh = self.pack.unpack::<pack::Mesh>(avatar.mesh);
         let mesh = mesh.with_context(|| avatar.name.clone())?;
-        let images = avatar.images.iter().map(|i| self.decode(i));
+        let wanted = |i: &&ImageRef| years == Years::Same || i.sheet != Sheet::Body;
+        let images = avatar.images.iter().filter(wanted).map(|i| self.decode(i));
         let mut images = images.collect::<Result<Vec<_>>>()?;
+        if years != Years::Same
+            && let Some(w) = self.wrinkles()
+        {
+            for (_, color, normal) in images.iter_mut().filter(|i| i.0 == Sheet::Head) {
+                w.add(color, normal.as_mut(), years.depth());
+            }
+        }
         if !self.uploader.compresses() && self.crowded() {
             for (_, color, normal) in &mut images {
                 for i in [Some(color), normal.as_mut()].into_iter().flatten() {

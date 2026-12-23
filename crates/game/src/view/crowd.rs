@@ -352,25 +352,10 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
         });
     }
     if r.seat.is_none() && matches!(r.activity.kind, ActivityKind::HoldOn | ActivityKind::Stand) {
-        let hand = stage.position + Vec3::Z * 1.05;
-        let spot = r.standing.map(usize::from);
-        let spot = spot.and_then(|s| cabin.interior.standing.get(s));
-        stage.hold = cabin
-            .interior
-            .seats
-            .iter()
-            .map(|s| {
-                let back = Quat::from_rotation_z(s.facing) * Vec3::X;
-                Grip {
-                    at: s.pos - back * 0.24 + Vec3::Z * 1.02,
-                    bar: back.cross(Vec3::Z),
-                }
-            })
-            .map(|g| (g.at.distance(hand), g))
-            .filter(|g| (0.2..0.8).contains(&g.0))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|g| g.1)
-            .or_else(|| Grip::near(spot?));
+        let taste = (r.id.0 as f32 * 0.618).fract();
+        let height = r.person.body.height;
+        let rails = &cabin.interior.rails;
+        stage.hold = Grip::near(rails, stage.position, stage.facing, height, taste);
     }
     stage.target = match r.activity.kind {
         ActivityKind::Tap { .. } => cabin.validator,

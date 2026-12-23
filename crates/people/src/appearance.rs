@@ -63,7 +63,7 @@ impl Shoes {
 pub enum Kind {
     /// Anybody on a sidewalk.
     Pedestrian,
-    /// A college-age student.
+    /// In high school or college.
     Student,
     OfficeWorker,
     ConstructionWorker,
@@ -169,14 +169,14 @@ impl Appearance {
         let r = &mut r;
         let age: f32 = match kind {
             Kind::Child => r.random_range(6.0..13.0),
-            Kind::Student => r.random_range(18.0..25.0),
+            Kind::Student => r.random_range(14.0..24.0),
             Kind::ConstructionWorker | Kind::Operator => r.random_range(23.0..64.0),
             Kind::Jogger | Kind::Cyclist | Kind::Skier => r.random_range(18.0..62.0),
             Kind::OfficeWorker => r.random_range(23.0..66.0),
             Kind::Pedestrian | Kind::Traveler => {
                 let a: f32 = r.random_range(0.0..1.0);
-                if r.random_bool(0.12) {
-                    r.random_range(65.0..86.0)
+                if r.random_bool(0.16) {
+                    r.random_range(65.0..88.0)
                 } else {
                     16.0 + 48.0 * a.powf(1.25)
                 }

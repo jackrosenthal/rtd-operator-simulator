@@ -1,5 +1,5 @@
 use glam::{Quat, Vec3};
-use rtd_passengers::{ActivityKind, Cues, Hold, Mobility, Place, Rider, StandingSpot};
+use rtd_passengers::{ActivityKind, Cues, Mobility, Place, Rider};
 use rtd_render::Transform;
 
 use crate::props::Prop;
@@ -98,19 +98,57 @@ pub struct Grip {
 }
 
 impl Grip {
-    /// What a standee at `spot` likely holds.
-    pub fn near(spot: &StandingSpot) -> Option<Self> {
-        let side = if spot.pos.y < 0.0 { -1.0 } else { 1.0 };
-        let (offset, bar) = match spot.hold {
-            Hold::Pole => (Vec3::new(0.14, side * 0.30, 1.32), Vec3::Z),
-            Hold::Strap => (Vec3::new(0.12, side * 0.28, 1.86), Vec3::X),
-            Hold::SeatBack => (Vec3::new(0.10, side * 0.34, 1.06), Vec3::Y),
-            Hold::Nothing => return None,
-        };
-        Some(Self {
-            at: spot.pos + offset,
-            bar,
-        })
+    /// What a person who stands at `at` can hold with an arm bent at ease:
+    /// one of `rails`, from `Interior::rails`.  `taste`, from 0 to 1, spreads
+    /// the hands of several people along one pole.
+    pub fn near(
+        rails: &[[Vec3; 2]],
+        at: Vec3,
+        facing: f32,
+        height: f32,
+        taste: f32,
+    ) -> Option<Self> {
+        const STEP: f32 = 0.06;
+        let scale = height / 1.72;
+        let turn = Quat::from_rotation_z(-facing);
+        let mut best = (0.0, None);
+        for &[a, b] in rails {
+            let along = b - a;
+            // Rails far from the whole body are most of them.
+            let t = (at.truncate() - a.truncate()).dot(along.truncate())
+                / along.truncate().length_squared().max(1e-6);
+            let flat = a.truncate() + along.truncate() * t.clamp(0.0, 1.0);
+            if flat.distance_squared(at.truncate()) > 0.72 {
+                continue;
+            }
+            let n = (along.length() / STEP).ceil().max(1.0) as usize;
+            // Hands stay clear of the fittings at the ends.
+            let ends = if n > 6 { 1..n } else { 0..n + 1 };
+            for i in ends {
+                let p = a + along * (i as f32 / n as f32);
+                let q = turn * (p - at) / scale;
+                if !(0.88..2.0).contains(&q.z) {
+                    continue;
+                }
+                let side = if q.y < 0.0 { -1.0 } else { 1.0 };
+                let arm = q - Vec3::new(0.0, 0.18 * side, 1.41);
+                let reach = arm.length();
+                let close = q.truncate().length();
+                if !(0.24..0.62).contains(&reach) || close < 0.2 || q.x < -0.12 {
+                    continue;
+                }
+                let steep = along.z.abs() > 0.7 * along.length();
+                let level = if steep { 1.12 + 0.36 * taste } else { 1.35 };
+                let score = 1.0
+                    - (reach - 0.42).abs()
+                    - (q.z - level).abs() * if steep { 0.8 } else { 0.25 }
+                    + 0.3 * q.x.min(0.3);
+                if score > best.0 {
+                    best = (score, Some(Self { at: p, bar: along }));
+                }
+            }
+        }
+        best.1
     }
 }
 

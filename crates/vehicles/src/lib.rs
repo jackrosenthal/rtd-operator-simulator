@@ -43,8 +43,9 @@ use rtd_core::vehicle::{VehicleClass, VehicleSpec};
 /// Builds any vehicle in `assets/vehicles`.  `number` matters only to trains;
 /// see [`rail::build`].
 pub fn build(spec: &VehicleSpec, number: u32, detail: bus::Detail) -> VehicleModel {
-    match spec.class {
+    let model = match spec.class {
         VehicleClass::LightRail | VehicleClass::CommuterRail => rail::build(spec, number, detail),
         _ => bus::build(spec, detail),
-    }
+    };
+    model.finish()
 }

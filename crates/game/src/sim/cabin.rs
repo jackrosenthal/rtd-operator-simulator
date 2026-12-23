@@ -108,6 +108,7 @@ impl Cabin {
         i.standing.iter_mut().for_each(|s| turn(&mut s.pos));
         i.securements.iter_mut().for_each(|s| turn(&mut s.pos));
         i.stowage.iter_mut().for_each(turn);
+        i.rails.iter_mut().flatten().for_each(turn);
         i.farebox.iter_mut().for_each(turn);
         i.bays.iter_mut().for_each(|b| turn(&mut b.center));
         i.doors.iter_mut().for_each(|d| turn(&mut d.sill));

@@ -37,6 +37,9 @@ struct Args {
     /// How warmly everybody dresses, from 0 to 1.
     #[arg(long)]
     warmth: Option<f32>,
+    /// Shows only people within four years of this age.
+    #[arg(long)]
+    age: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -209,11 +212,18 @@ impl Studio {
         (0..n)
             .into_par_iter()
             .map(|i| {
-                let kind = kinds[(i % kinds.len() as u64) as usize];
+                let kind = match args.age {
+                    Some(0..14) => Kind::Child,
+                    Some(14..18) => Kind::Student,
+                    Some(_) => Kind::Pedestrian,
+                    None => kinds[(i % kinds.len() as u64) as usize],
+                };
                 let warmth = [0.2, 0.75, 0.45][(i % 3) as usize];
                 let warmth = args.warmth.unwrap_or(warmth);
-                let a = Appearance::seeded(seed * 1000 + i, kind, warmth);
-                Arc::new(tailor.make(&a))
+                let make = |n: u64| Appearance::seeded(seed * 1000 + i + n * 97, kind, warmth);
+                let suits = |a: &Appearance| args.age.is_none_or(|age| a.age.abs_diff(age) < 5);
+                let a = (0..200).map(make).find(suits);
+                Arc::new(tailor.make(&a.unwrap_or_else(|| make(0))))
             })
             .collect()
     }

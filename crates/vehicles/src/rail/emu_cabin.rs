@@ -669,6 +669,10 @@ fn bench(b: &mut Builder, x: &Bench) {
             );
         }
         let edge = aisle * half;
+        b.rail(&[
+            top(edge + aisle * 0.045, 1.05, 0.03),
+            top(edge + aisle * 0.045, 0.91, 0.03),
+        ]);
         b.tube(
             &fillet(
                 &[
@@ -796,6 +800,7 @@ fn windscreen(b: &mut Builder, s: f32, side: f32, k: f32) {
     };
     b.set(Mat::Steel, STAINLESS);
     b.tube(&fillet(&path(s, 0.74), 0.45, 6), 0.019, 12);
+    b.rail(&path(s, 0.74)[..2]);
     fitting(b, q(s, 0.76, FLOOR), q(s, 0.76, FLOOR + 0.03), 0.032);
     b.set(Mat::Alloy, 0xc3c5c5);
     b.tube(&fillet(&path(s + k * 0.09, 0.80), 0.40, 6), 0.012, 8);

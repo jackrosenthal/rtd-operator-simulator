@@ -14,7 +14,7 @@ use rtd_passengers::{
 };
 use rtd_people::*;
 use rtd_render::*;
-use rtd_vehicles::bus::{self, Detail};
+use rtd_vehicles::bus::Detail;
 use rtd_vehicles::{Animator, Identity, Placed, Scheme, Signals, Uploaded, VehicleModel};
 
 #[allow(dead_code)]
@@ -65,7 +65,7 @@ impl Bus {
     /// A bus in service, parked on a street.
     fn park(scene: &mut Scene, up: &Uploader, night: bool) -> Result<Self> {
         let spec: VehicleSpec = rtd_core::assets::load(&format!("vehicles/{BUS}.toml"))?;
-        let model = bus::build(&spec, Detail::Player);
+        let model = rtd_vehicles::build(&spec, 0, Detail::Player);
         scene.environment = studio::environment(night, false);
         studio::street(scene, up, night);
         let who = Identity {
@@ -332,7 +332,8 @@ impl Studio {
                 Gaze::Around
             };
             s.elapsed = 30.0;
-            s.hold = Grip::near(spot);
+            let taste = (n as f32 * 0.618).fract();
+            s.hold = Grip::near(&inside.rails, s.position, s.facing, 1.72, taste);
             if n == 2 {
                 s.props = vec![Prop::Bag {
                     kind: BagKind::CarryOn,

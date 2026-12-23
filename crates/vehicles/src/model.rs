@@ -302,6 +302,8 @@ pub struct VehicleModel {
     pub leaves: Option<Leaves>,
     /// What windows reflect while the cabin lights are on.
     pub cabin: Option<Cabin>,
+    /// Rails of the finest level which has them.
+    pub(crate) rails: Option<(Level, Vec<[Vec3; 2]>)>,
 }
 
 /// The lit cabin, as seen from a point near the operator.
@@ -340,6 +342,11 @@ pub struct WiperSpec {
 }
 
 impl VehicleModel {
+    pub(crate) fn finish(mut self) -> Self {
+        self.interior.rails = self.rails.take().map_or(Vec::new(), |r| r.1);
+        self
+    }
+
     pub fn find(&self, name: &str) -> Option<usize> {
         self.nodes.iter().position(|n| n.name == name)
     }
@@ -368,6 +375,15 @@ impl VehicleModel {
         let mut b = Builder::new(level.detail());
         b.sheet = self.sheet;
         f(&mut b);
+        if !b.rails.is_empty() {
+            let rest = self.rest(node);
+            let all = b.rails.iter();
+            let all = all.map(|r| r.map(|p| rest.transform_point3(p)));
+            let (first, rails) = self.rails.get_or_insert((level, Vec::new()));
+            if *first == level {
+                rails.extend(all);
+            }
+        }
         let (paint, rest) = split(simplify(tidy(b.mesh), level.tolerance()));
         if !rest.is_empty() {
             self.nodes[node].meshes.push((level, rest));

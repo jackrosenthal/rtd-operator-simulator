@@ -334,6 +334,7 @@ fn hopper_seat(b: &mut Builder, seed: usize, p: &Place) {
                 5,
             );
             b.tube(&path, 0.0125, 10);
+            b.rail(&[v3(-0.03, -y * 0.75, 0.625), v3(-0.03, y * 0.75, 0.625)]);
         }
     });
     // Arm below the shell.
@@ -414,6 +415,10 @@ fn coach_seat(b: &mut Builder, seed: usize, p: &Place) {
             let side = -p.seat.pos.y.signum();
             b.set(Mat::Satin, 0x8b8782);
             let z = height - 0.03;
+            b.rail(&[
+                v3(-0.03, side * h * 0.75, z + 0.087),
+                v3(-0.03, side * h * 0.15, z + 0.094),
+            ]);
             b.tube(
                 &fillet(
                     &[
@@ -553,6 +558,7 @@ pub fn pole(b: &mut Builder, points: &[Vec3], bend: f32) {
         points.to_vec()
     };
     b.tube(&path, 0.0175, 12);
+    b.rail(points);
 }
 
 /// Gray sleeve that joins a pole to a rail, a loop, or the ceiling.
@@ -579,6 +585,7 @@ pub fn fitting(b: &mut Builder, a: Vec3, c: Vec3, radius: f32) {
 
 /// Loop strap below a rail at `at`.
 pub fn strap(b: &mut Builder, at: Vec3) {
+    b.rail(&[at + v3(-0.03, 0.0, -0.24), at + v3(0.03, 0.0, -0.24)]);
     if b.detail < 0.35 {
         return;
     }

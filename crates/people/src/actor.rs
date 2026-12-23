@@ -325,7 +325,7 @@ impl Actor {
             {
                 // Where the hands are, less where they were asked to be.
                 let off = Side::BOTH.into_iter().enumerate().map(|(k, side)| {
-                    let palm = self.posed.point(side.of(Bone::HandL), sk.grip(side));
+                    let palm = self.posed.point(side.of(Bone::HandL), sk.grip(side) - PALM);
                     palm - stage.local(goal.plan.arms[k].at.into())
                 });
                 to.position += (off.sum::<Vec3>() * 0.5 * h.borne).as_dvec3();
@@ -710,7 +710,7 @@ impl Actor {
             let knee = self.posed.joint(side.of(Bone::CalfL));
             let along = (knee - hip).normalize_or(Vec3::X);
             let up = Vec3::Z;
-            let top = hip.lerp(knee, 0.66) + up * (sk.seat * 0.55 + 0.035);
+            let top = hip.lerp(knee, 0.66) + up * (sk.seat * 0.55 + 0.050);
             let spot = top + Vec3::Y * -s * lerp(0.0, 0.055 + 0.25 * p.splay, a.lap);
             let q = hand_turn(
                 along + Vec3::new(0.0, -s * lerp(0.35, 0.9, a.lap), 0.10),
@@ -742,7 +742,7 @@ impl Actor {
                 let inward = Vec3::new(0.25, -s, 0.6);
                 let thumb = if bar.dot(inward) < 0.0 { -bar } else { bar };
                 let q = hand_turn(ahead, thumb);
-                at = at.lerp(spot, a.grip);
+                at = at.lerp(spot + q * PALM, a.grip);
                 turn = turn.slerp(q, a.grip);
             }
         }
@@ -795,6 +795,10 @@ impl Actor {
         }
     }
 }
+
+/// From a bar against the palm, inside the bent fingers, to where the empty
+/// fist closes.
+const PALM: Vec3 = Vec3::new(0.0, 0.0, -0.022);
 
 /// The upper arm's plan is relative to the chest, so take the collarbone's
 /// turn back out.

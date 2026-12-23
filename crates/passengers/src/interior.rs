@@ -23,6 +23,10 @@ pub struct Interior {
     pub bikes: BikeStorage,
     /// Luggage bays that open on the curb side.
     pub bays: Vec<LuggageBay>,
+    /// Ends of the bars, handles, and loops of straps which a hand closes
+    /// around.
+    #[serde(default)]
+    pub rails: Vec<[Vec3; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -218,6 +222,7 @@ impl Interior {
             seats,
             standing,
             securements,
+            rails: Vec::new(),
         }
     }
 }

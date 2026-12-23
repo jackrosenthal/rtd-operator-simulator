@@ -1499,6 +1499,16 @@ impl World {
             r.facing = interior.seats[usize::from(s)].facing;
             ActivityKind::Sit
         } else {
+            if r.standing.is_some() {
+                // Toward the windows, or ahead.
+                let k = r.person.look.seed % 5;
+                let y = match r.place {
+                    Place::Aboard { pos, .. } => pos.y,
+                    Place::Ground { .. } => 0.0,
+                };
+                let side = if y < 0.0 { -1.0 } else { 1.0 };
+                r.facing = side * [1.3, 1.7, 0.5, -1.2, 1.1][k as usize];
+            }
             ActivityKind::HoldOn
         };
         r.activity = Activity::new(kind, None);
