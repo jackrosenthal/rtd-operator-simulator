@@ -1,0 +1,314 @@
+//! Whole trips with the scripted driver.
+
+use std::collections::BTreeMap;
+
+use rtd_core::assets;
+use rtd_core::network::Network;
+use rtd_core::pack;
+use rtd_passengers::scripted::{ScriptedDriver, Style, sample_plan};
+use rtd_passengers::*;
+
+const START: i32 = 9 * 3600;
+const BUS: VehicleId = VehicleId(1);
+
+struct Run {
+    plan: TripPlan,
+    settings: Settings,
+    env: Environment,
+    spec: &'static str,
+    style: Style,
+    lateness: f64,
+    skips: Option<usize>,
+    deploys_ramp: bool,
+}
+
+impl Default for Run {
+    fn default() -> Self {
+        Self {
+            plan: sample_plan(START),
+            settings: Settings {
+                automatic_operator: true,
+                ..Default::default()
+            },
+            env: Environment::default(),
+            spec: "gillig-lf40-6500",
+            style: Style::Careful,
+            lateness: 0.0,
+            skips: None,
+            deploys_ramp: true,
+        }
+    }
+}
+
+impl Run {
+    fn seed(mut self, seed: u64) -> Self {
+        self.settings.seed = seed;
+        self
+    }
+
+    /// Calls `watch` after every step, and returns the events.
+    fn go(self, mut watch: impl FnMut(&World)) -> Vec<Event> {
+        let specs = assets::vehicle_specs().unwrap();
+        let spec = specs.iter().find(|s| s.id == self.spec).unwrap();
+        let mut world = World::new(self.settings, Characters::load().unwrap());
+        let first = f64::from(self.plan.stops[0].departure.0);
+        let mut clock = first - 900.0;
+        let cars = vec![Interior::generic(spec)];
+        world.begin_trip(BUS, self.plan.clone(), cars, clock, &self.env, 0);
+        let mut driver = ScriptedDriver::new(BUS, spec, 1, &self.plan, 0);
+        driver.style = self.style;
+        driver.lateness = self.lateness;
+        driver.skips = self.skips;
+        driver.deploys_ramp = self.deploys_ramp;
+        let mut events = Vec::new();
+        let mut after = 600;
+        while after > 0 && clock < first + 7200.0 {
+            clock += 0.1;
+            let cars = driver.step(&world, clock, 0.1);
+            world.step(0.1, clock, &self.env, &[driver.input(&cars)]);
+            events.extend(world.drain_events());
+            watch(&world);
+            after -= i32::from(driver.finished());
+        }
+        events
+    }
+}
+
+fn valence(run: Run) -> f32 {
+    let mut last = BTreeMap::new();
+    run.go(|w| {
+        for r in w.aboard(BUS) {
+            last.insert(r.id, r.mind.valence());
+        }
+    });
+    last.values().sum::<f32>() / last.len() as f32
+}
+
+#[test]
+fn seeds_decide_everything() {
+    let log = |seed| format!("{:?}", Run::default().seed(seed).go(|_| ()));
+    let first = log(5);
+    assert_eq!(first, log(5));
+    assert_ne!(first, log(6));
+}
+
+#[test]
+fn boardings_and_alightings_average_the_counts() {
+    let plan = sample_plan(START);
+    let expected: f32 = plan.stops.iter().map(|s| s.boardings).sum();
+    let days = 40;
+    let (mut on, mut off_midway) = (0, 0);
+    for seed in 0..days {
+        for e in Run::default().seed(seed).go(|_| ()) {
+            match e.kind {
+                EventKind::Boarded { .. } => on += 1,
+                EventKind::Alighted { stop: Some(s), .. } if s.0 < 6 => off_midway += 1,
+                _ => {}
+            }
+        }
+    }
+    let on = on as f32 / days as f32;
+    let off = off_midway as f32 / days as f32;
+    let expected_off: f32 = plan.stops[..6].iter().map(|s| s.alightings).sum();
+    assert!((on / expected - 1.0).abs() < 0.15, "{on} of {expected}");
+    assert!(
+        (off / expected_off - 1.0).abs() < 0.2,
+        "{off} of {expected_off}"
+    );
+}
+
+/// Seconds between boardings through one door, while the line lasts.
+#[test]
+fn boarding_takes_a_few_seconds_each() {
+    let mut gaps = Vec::new();
+    for seed in 0..8 {
+        let mut run = Run::default().seed(seed);
+        run.settings.rates.mobility_aids = 0.0;
+        // A line forms when the bus is late.
+        run.lateness = 400.0;
+        let times: Vec<f64> = run
+            .go(|_| ())
+            .iter()
+            .filter(|e| matches!(e.kind, EventKind::Boarded { .. }))
+            .map(|e| e.time)
+            .collect();
+        gaps.extend(times.windows(2).map(|w| w[1] - w[0]).filter(|g| *g < 15.0));
+    }
+    let mean = gaps.iter().sum::<f64>() / gaps.len() as f64;
+    // Published times run from 1.6 seconds without a fare to 4.6 with cash.
+    assert!((1.6..4.6).contains(&mean), "{mean}");
+}
+
+fn wheelchair_trip(deploys_ramp: bool) -> Vec<Event> {
+    let mut run = Run::default().seed(3);
+    run.settings.rates.mobility_aids = 40.0;
+    run.deploys_ramp = deploys_ramp;
+    run.go(|_| ())
+}
+
+#[test]
+fn a_wheelchair_user_boards_by_ramp() {
+    let events = wheelchair_trip(true);
+    let asked = events
+        .iter()
+        .find(|e| matches!(e.kind, EventKind::AssistanceNeeded(Assistance::Ramp)))
+        .expect("somebody needs the ramp");
+    let boarded = events
+        .iter()
+        .find(|e| e.rider == asked.rider && matches!(e.kind, EventKind::Boarded { .. }))
+        .expect("boards");
+    assert!((5.0..60.0).contains(&(boarded.time - asked.time)));
+}
+
+#[test]
+fn a_refused_ramp_leaves_the_rider_behind() {
+    let events = wheelchair_trip(false);
+    assert!(events.iter().any(|e| matches!(
+        e.kind,
+        EventKind::LeftBehind {
+            reason: LeftBehind::NoRamp,
+            ..
+        }
+    )));
+}
+
+#[test]
+fn a_skipped_stop_carries_riders_past_and_leaves_others() {
+    let mut run = Run::default().seed(2);
+    run.skips = Some(3);
+    let events = run.go(|_| ());
+    let missed = events
+        .iter()
+        .find(|e| matches!(e.kind, EventKind::MissedStop { .. }))
+        .expect("somebody wanted the stop");
+    assert!(events.iter().any(|e| {
+        e.rider == missed.rider
+            && e.time > missed.time
+            && matches!(e.kind, EventKind::Alighted { .. })
+    }));
+    assert!(events.iter().any(|e| matches!(
+        e.kind,
+        EventKind::LeftBehind {
+            reason: LeftBehind::PassedUp,
+            ..
+        }
+    )));
+}
+
+#[test]
+fn harsh_late_trips_sour_moods() {
+    for seed in 0..3 {
+        let good = valence(Run::default().seed(seed));
+        let bad = valence(Run {
+            style: Style::Harsh,
+            lateness: 540.0,
+            ..Run::default().seed(seed)
+        });
+        assert!(good > bad + 0.3, "{good} against {bad}");
+    }
+}
+
+/// A coach to the airport, with every stop's riders flying out.
+fn airport_run(automatic_operator: bool, seed: u64, demand: f32) -> Vec<Event> {
+    let mut run = Run::default().seed(seed);
+    run.settings.rates.demand = demand;
+    run.spec = "mci-d4500cl-1500";
+    run.settings.automatic_operator = automatic_operator;
+    run.plan.route = "AB1".to_owned();
+    let last = run.plan.stops.len() - 1;
+    run.plan.stops[last].name = "Denver Airport Station Gate 6".to_owned();
+    for s in &mut run.plan.stops[1..last] {
+        s.alightings = 0.0;
+    }
+    run.go(|_| ())
+}
+
+#[test]
+fn bags_ride_below_and_come_back() {
+    let events = airport_run(true, 1, 1.0);
+    let mut stowed: Vec<RiderId> = Vec::new();
+    let mut back = 0;
+    for e in &events {
+        match e.kind {
+            EventKind::BagStowed { .. } => stowed.push(e.rider),
+            EventKind::BagRetrieved { .. } => {
+                assert!(stowed.contains(&e.rider));
+                back += 1;
+            }
+            EventKind::BagForgotten { .. } => back += 1,
+            _ => {}
+        }
+    }
+    assert!(!stowed.is_empty());
+    assert_eq!(stowed.len(), back);
+}
+
+#[test]
+fn a_full_coach_leaves_without_strangers_bags() {
+    let events = airport_run(true, 1, 8.0);
+    let left: Vec<RiderId> = events
+        .iter()
+        .filter(|e| matches!(e.kind, EventKind::LeftBehind { .. }))
+        .map(|e| e.rider)
+        .collect();
+    assert!(!left.is_empty());
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e.kind, EventKind::BagStowed { .. }) && left.contains(&e.rider))
+    );
+}
+
+#[test]
+fn tips_follow_help() {
+    let tips = |helps| {
+        (0..6)
+            .flat_map(|s| airport_run(helps, s, 1.0))
+            .filter(|e| matches!(e.kind, EventKind::TipOffered { .. }))
+            .count()
+    };
+    assert!(tips(true) > 0);
+    assert_eq!(tips(false), 0);
+}
+
+/// Each trip's boardings in the shared packs, when this machine has them.
+#[test]
+fn trips_average_the_ridership_pack() {
+    let data = pack::data_dir();
+    let Ok(net) = pack::load::<Network>(&data.join("pack/network.bin")) else {
+        return;
+    };
+    let Some(counts) = demand::load(&data, &net) else {
+        return;
+    };
+    let specs = assets::vehicle_specs().unwrap();
+    let spec = specs.iter().find(|s| s.id == "gillig-lf40-6500").unwrap();
+    let (mut simulated, mut expected) = (0.0, 0.0);
+    let trips = net.trips.len();
+    for t in (0..trips).step_by(trips / 40) {
+        let trip = rtd_core::network::TripIx(t as u32);
+        let plan = TripPlan::from_network(&net, Some(&counts), trip, |_| None);
+        expected += counts
+            .trip(&net, trip)
+            .map_or(0.0, |r| r.stops.iter().map(|s| s.boardings).sum::<f32>());
+        let days = 25;
+        let mut world = World::new(Settings::default(), Characters::default());
+        for _ in 0..days {
+            let start = f64::from(plan.stops[0].departure.0);
+            let cars = vec![Interior::generic(spec)];
+            world.begin_trip(
+                BUS,
+                plan.clone(),
+                cars,
+                start - 900.0,
+                &Environment::default(),
+                0,
+            );
+            simulated += world.cabin(BUS).unwrap().still_to_come() as f32 / days as f32;
+        }
+    }
+    assert!(
+        (simulated / expected - 1.0).abs() < 0.08,
+        "{simulated} of {expected}"
+    );
+}

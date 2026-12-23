@@ -29,6 +29,31 @@ pub struct Person {
     pub securement: SecurementPreference,
 }
 
+impl Item {
+    /// Key in `route_character.toml`.
+    pub(crate) fn key(&self) -> &'static str {
+        match self {
+            Self::Backpack => "backpack",
+            Self::Handbag => "handbag",
+            Self::ToteBag => "tote-bag",
+            Self::GroceryBags { .. } => "grocery-bags",
+            Self::FoldingCart => "folding-cart",
+            Self::Suitcase { .. } => "suitcase",
+            Self::Bicycle { .. } => "bicycle",
+            Self::Stroller { .. } => "stroller",
+            Self::LargeBags { .. } => "large-bags",
+            Self::Bedroll => "bedroll",
+            Self::ToolBag => "tool-bag",
+            Self::Laptop => "laptop",
+            Self::CoffeeCup => "coffee-cup",
+            Self::Book => "book",
+            Self::Skateboard => "skateboard",
+            Self::Skis | Self::Snowboard => "skis",
+            _ => "",
+        }
+    }
+}
+
 impl Person {
     pub fn is_child(&self) -> bool {
         self.age < 13
@@ -87,6 +112,16 @@ pub struct Body {
     pub pace: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Footwear {
+    Shoes,
+    WorkBoots,
+    WinterBoots,
+    /// Rigid, so the wearer clunks up steps and walks heel first.
+    SkiBoots,
+    SnowboardBoots,
+}
+
 /// What the character models draw.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Look {
@@ -98,6 +133,7 @@ pub struct Look {
     pub glasses: bool,
     pub headwear: Headwear,
     pub outfit: Outfit,
+    pub footwear: Footwear,
     /// 0 (T-shirt and shorts) to 1 (parka, gloves, and scarf).
     pub warmth: f32,
     /// sRGB: top or coat, bottoms, accent.
@@ -350,6 +386,7 @@ pub enum Item {
     Bedroll,
     ToolBag,
     Skis,
+    Snowboard,
     Skateboard,
     Umbrella,
     CoffeeCup,

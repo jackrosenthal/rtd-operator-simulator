@@ -2,27 +2,40 @@
 //! what they think, and what they do at stops and on board.
 
 mod activity;
+mod arrivals;
+mod baggage;
+mod behavior;
 mod character;
+mod conversation;
 pub mod demand;
+mod env;
 mod event;
+mod feelings;
+mod generate;
 mod interior;
-#[allow(dead_code)]
 mod mind;
+mod names;
 mod person;
 mod rider;
-#[allow(dead_code)]
+pub mod scripted;
+mod speech;
+mod thoughts;
 mod trip;
+mod world;
 
 use serde::{Deserialize, Serialize};
 
 pub use activity::*;
+pub use baggage::{Bag, BagColor, BagKind, BagPlace};
 pub use character::*;
+pub use env::*;
 pub use event::*;
 pub use interior::*;
 pub use mind::*;
 pub use person::*;
 pub use rider::*;
 pub use trip::*;
+pub use world::{Motion, VehicleCabin, VehicleInput, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct RiderId(pub u64);

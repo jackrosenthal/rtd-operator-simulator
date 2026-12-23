@@ -73,6 +73,10 @@ pub enum ActivityKind {
     LoadBike,
     UnloadBike,
     FoldStroller,
+    /// Stands by an open luggage bay.
+    WaitAtBay,
+    StowBag,
+    RetrieveBag,
     Tap {
         media: FareMedia,
     },

@@ -21,6 +21,15 @@ pub struct Interior {
     /// Where a rider stands to pay, or to talk to the operator.
     pub farebox: Option<Vec3>,
     pub bikes: BikeStorage,
+    /// Luggage bays that open on the curb side.
+    pub bays: Vec<LuggageBay>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct LuggageBay {
+    /// Index into `VehicleSpec::luggage_doors`.
+    pub door: usize,
+    pub center: Vec3,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -195,6 +204,16 @@ impl Interior {
             } else {
                 BikeStorage::FrontRack { slots: 2 }
             },
+            bays: spec
+                .luggage_doors
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| d.right_side)
+                .map(|(door, d)| LuggageBay {
+                    door,
+                    center: Vec3::new(-d.offset, -half, 0.6),
+                })
+                .collect(),
             doors,
             seats,
             standing,

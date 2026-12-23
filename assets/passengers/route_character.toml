@@ -1,9 +1,11 @@
 # Route character: who rides each route, where they go, what the ride is like,
 # and what they say.  docs/research/route-culture.md gives the findings.
 #
-# `rtd_passengers::Characters` reads these fields of each [[route]]: route,
-# confidence, source, regulars, chattiness, crowd_noise, purposes, languages,
-# and remarks.  The rest extend that schema, and the parser skips them.
+# `rtd_passengers::Characters` reads [baseline] and these fields of each
+# [[route]]: route, summary, confidence, source, regulars, chattiness,
+# crowd_noise, purposes, ages, belongings, mobility, languages, destinations,
+# moods, situations, topics, events, remarks, and mountain_road.  The rest are
+# for people.
 #
 # Mix.  Weight of a purpose, age, item, or mobility aid on a route in a band:
 # [baseline.<band>] times the route's multiplier (1 when absent).  Purposes and
@@ -38,6 +40,9 @@
 #                   rate is an estimate.
 # topics      what riders talk about
 # events      `boardings` multiplies ordinary boardings; estimated
+# mountain_road
+#             text in the names of stops along a winding mountain road, where
+#             riders grow nervous on ice
 # remarks     invented lines in a rider's voice, not quotations
 #
 # Situations describe behavior and circumstances.  Never pick a rider for a
@@ -75,6 +80,10 @@ situation_kinds = [
   { kind = "connecting-riders", meaning = "Riders arrive together from a train or another bus, some running", per = "trips", per_1000 = 60.0, confidence = "assumed", source = "judgment" },
   { kind = "rider-at-end-of-line", meaning = "A rider does not leave at the last stop", per = "trips", per_1000 = 15.0, confidence = "assumed", source = "judgment" },
   { kind = "air-out", meaning = "The operator stops to air out the vehicle after drug use", per = "trips", per_1000 = 0.5, confidence = "assumed", source = "judgment" },
+  { kind = "bay-luggage", meaning = "Puts a carry-on in the bay under a coach.  Larger bags always go below", per = "carry-ons", per_1000 = 350.0, confidence = "assumed", source = "judgment" },
+  { kind = "baggage-tip", meaning = "Offers the operator a cash tip for help with bags in the bay", per = "riders helped", per_1000 = 80.0, confidence = "assumed", source = "judgment" },
+  { kind = "ski-gear", meaning = "Brings skis or a snowboard, which ride in the bay", per = "skiers", per_1000 = 880.0, confidence = "assumed", source = "judgment" },
+  { kind = "canyon-nerves", meaning = "Grows nervous on icy curves, and relieved after them", per = "riders on an icy mountain road", per_1000 = 400.0, confidence = "assumed", source = "judgment" },
   { kind = "quiet-trip", meaning = "Five or fewer riders, and little noise", per = "trips", per_1000 = 100.0, confidence = "assumed", source = "judgment" },
 ]
 
@@ -84,6 +93,7 @@ ridership_2025 = { title = "RTD monthly boardings by route, January-September 20
 gtfs = { title = "RTD GTFS, version Sep26-37508-26-27-20261222-123606", url = "https://www.rtd-denver.com/files/gtfs/google_transit.zip" }
 acs = { title = "American Community Survey 2019-2023, tables C16001 and B16001", url = "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/" }
 osm = { title = "OpenStreetMap places within 260 m of the stop", url = "https://www.openstreetmap.org/copyright" }
+owner_account = { title = "Project owner's account" }
 judgment = { title = "Researcher's estimate, without a direct source" }
 wapo_2022 = { title = "Washington Post, June 2022, reprinted by the Anchorage Daily News", url = "https://www.adn.com/nation-world/2022/06/06/anger-and-heartbreak-on-no-15/" }
 streetsblog_15 = { title = "Streetsblog Denver, Riding the very real Colfax bus, December 30, 2019", url = "https://denver.streetsblog.org/2019/12/30/riding-the-very-real-colfax-bus/" }
@@ -4098,6 +4108,8 @@ situations = [
   { kind = "luggage", rate = 6.0, evidence = "Two riders in three leave at the airport in the morning.", confidence = "confirmed", source = "ridership_2024" },
   { kind = "asks-directions", rate = 2.0, evidence = "Visitors ask about the fare and the stop.", confidence = "assumed", source = "judgment" },
   { kind = "pass-up", bands = ["early", "am-peak"], rate = 3.0, evidence = "Full buses reach the later stops.", confidence = "inferred", source = "ab_full_2024" },
+  { kind = "bay-luggage", rate = 1.5, evidence = "Operators frequently handle bags in the bays under the coach.", confidence = "confirmed", source = "owner_account" },
+  { kind = "baggage-tip", rate = 1.0, evidence = "Riders sometimes tip the operator in cash for help with bags.", confidence = "confirmed", source = "owner_account" },
 ]
 topics = [
   { text = "Whether there will be a seat", confidence = "inferred", source = "ab_full_2024" },
@@ -4136,6 +4148,8 @@ destinations = [
 situations = [
   { kind = "luggage", rate = 6.0, evidence = "The route exists for airport trips.", confidence = "inferred", source = "gtfs" },
   { kind = "asks-directions", rate = 2.0, evidence = "Riders ask how the AB1 differs.", confidence = "assumed", source = "judgment" },
+  { kind = "bay-luggage", rate = 1.5, evidence = "Operators frequently handle bags in the bays under the coach.", confidence = "confirmed", source = "owner_account" },
+  { kind = "baggage-tip", rate = 1.0, evidence = "Riders sometimes tip the operator in cash for help with bags.", confidence = "confirmed", source = "owner_account" },
 ]
 topics = [
   { text = "AB1 or AB2", confidence = "assumed", source = "gtfs" },
@@ -4171,6 +4185,8 @@ destinations = [
 situations = [
   { kind = "luggage", rate = 6.0, evidence = "The route exists for airport trips.", confidence = "inferred", source = "gtfs" },
   { kind = "quiet-trip", rate = 0.8, evidence = "Nine trips a week.", confidence = "confirmed", source = "gtfs" },
+  { kind = "bay-luggage", rate = 1.5, evidence = "Operators frequently handle bags in the bays under the coach.", confidence = "confirmed", source = "owner_account" },
+  { kind = "baggage-tip", rate = 1.0, evidence = "Riders sometimes tip the operator in cash for help with bags.", confidence = "confirmed", source = "owner_account" },
 ]
 topics = [
   { text = "Saturday flights", confidence = "assumed", source = "judgment" },
@@ -4202,6 +4218,8 @@ destinations = [
 situations = [
   { kind = "luggage", rate = 6.0, evidence = "The route exists for airport trips.", confidence = "confirmed", source = "changes_sep26" },
   { kind = "asks-directions", rate = 2.5, evidence = "Riders are learning a new route.", confidence = "assumed", source = "judgment" },
+  { kind = "bay-luggage", rate = 1.5, evidence = "Operators frequently handle bags in the bays under the coach.", confidence = "confirmed", source = "owner_account" },
+  { kind = "baggage-tip", rate = 1.0, evidence = "Riders sometimes tip the operator in cash for help with bags.", confidence = "confirmed", source = "owner_account" },
 ]
 topics = [
   { text = "Earlier and later trips", confidence = "confirmed", source = "changes_2026_comments" },
@@ -4277,6 +4295,8 @@ situations = [
   { kind = "work-gear", rate = 3.0, evidence = "Canceled trips stranded workers with 10- to 12-hour shifts in 2022.", confidence = "inferred", source = "airport_workers" },
   { kind = "luggage", rate = 4.0, evidence = "Almost half of riders leave at the airport.", confidence = "confirmed", source = "ridership_2024" },
   { kind = "standing-load", bands = ["early", "late"], rate = 1.5, evidence = "The heaviest 2024 trips passed 46 riders.", confidence = "confirmed", source = "ridership_2024" },
+  { kind = "bay-luggage", rate = 1.5, evidence = "Operators frequently handle bags in the bays under the coach.", confidence = "confirmed", source = "owner_account" },
+  { kind = "baggage-tip", rate = 1.0, evidence = "Riders sometimes tip the operator in cash for help with bags.", confidence = "confirmed", source = "owner_account" },
 ]
 topics = [
   { text = "The time the AT didn't come", confidence = "inferred", source = "airport_workers" },
@@ -4311,6 +4331,8 @@ destinations = [
 situations = [
   { kind = "work-gear", bands = ["early"], rate = 5.0, evidence = "Trips leave Nine Mile between about 2:30 and 3 am.", confidence = "inferred", source = "gtfs" },
   { kind = "sleeping-rider", bands = ["early"], rate = 3.0, evidence = "The hour speaks for itself.", confidence = "assumed", source = "judgment" },
+  { kind = "bay-luggage", rate = 1.5, evidence = "Operators frequently handle bags in the bays under the coach.", confidence = "confirmed", source = "owner_account" },
+  { kind = "baggage-tip", rate = 1.0, evidence = "Riders sometimes tip the operator in cash for help with bags.", confidence = "confirmed", source = "owner_account" },
 ]
 topics = [
   { text = "Sleep", confidence = "assumed", source = "judgment" },
@@ -4910,6 +4932,7 @@ band_share = { early = 0.051, am-peak = 0.161, midday = 0.529, pm-peak = 0.259, 
 home_languages = { spanish = 0.015, russian = 0.003, french = 0.016 }
 purposes = { work-commute = 0.7, school = 0.6, college = 1.5, groceries = 0.7, shopping = 0.5, leisure = 7.0, airport-departure = 0.0, airport-arrival = 0.0, airport-work = 0.0, sightseeing = 8.0 }
 languages = { spanish = 0.003 }
+mountain_road = ["CO 119", "Boulder Canyon Dr"]
 destinations = [
   { stop = "26102", name = "Downtown Boulder Station Gate 4", share = 0.385, am_share = 0.214, places = ["Boulder High School", "Pearl Street Mall"], draws = ["transfer", "school", "shopping"], confidence = "confirmed", source = "ridership_2024, osm" },
   { stop = "18032", name = "Eldora Mountain Resort", share = 0.227, am_share = 0.58, places = ["Eldora Mountain Resort"], draws = ["leisure", "work-commute"], confidence = "confirmed", source = "ridership_2024, eldora" },
@@ -4928,11 +4951,14 @@ situations = [
   { kind = "bike-on-rack", bands = ["am-peak", "midday"], rate = 4.0, evidence = "Summer riders take the bus up and ride down.", confidence = "inferred", source = "nb_bikes" },
   { kind = "asks-directions", bands = ["am-peak"], rate = 2.5, evidence = "First-time visitors ask if this bus goes to Eldora.", confidence = "assumed", source = "judgment" },
   { kind = "chat-with-operator", rate = 1.6, evidence = "Mountain operators know the townspeople.", confidence = "inferred", source = "op_2024_12" },
+  { kind = "ski-gear", bands = ["early", "am-peak", "midday", "pm-peak"], rate = 1.0, evidence = "Skis go under the bus, and skiers clunk up the steps in ski boots.", confidence = "confirmed", source = "owner_account" },
+  { kind = "canyon-nerves", rate = 1.0, evidence = "Riders grow nervous on the curves of Boulder Canyon in snow, and praise a careful operator.", confidence = "confirmed", source = "owner_account" },
 ]
 topics = [
   { text = "Snow totals", confidence = "assumed", source = "judgment" },
   { text = "The line for the return bus", confidence = "inferred", source = "gdt_nb" },
   { text = "Parking in Nederland", confidence = "assumed", source = "judgment" },
+  { text = "How the canyon looks this morning", confidence = "confirmed", source = "owner_account" },
 ]
 events = [
   { event = "ski-day", boardings = 2.2, note = "More than half of morning riders left at Eldora in September-schedule data, which spans the ski season.", confidence = "assumed", source = "ridership_2024" },
@@ -4943,6 +4969,7 @@ remarks = [
   { text = "Eight inches.  I called in sick.", near = "Eldora", confidence = "assumed", source = "judgment" },
   { text = "Please, please let there be room going down.", near = "Eldora Mountain", confidence = "assumed", source = "gdt_nb" },
   { text = "Ears just popped.", near = "Boulder Canyon", confidence = "assumed", source = "judgment" },
+  { text = "Everybody clunks up the steps like a robot in these boots.", near = "Boulder", confidence = "confirmed", source = "owner_account" },
 ]
 
 [[route]]
@@ -4959,6 +4986,7 @@ band_share = { early = 0.04, am-peak = 0.133, midday = 0.0, pm-peak = 0.0, eveni
 home_languages = { spanish = 0.02, chinese = 0.002, russian = 0.004, french = 0.013 }
 purposes = { work-commute = 0.91, school = 1.5, groceries = 0.7, shopping = 0.5, leisure = 3.5, airport-departure = 0.0, airport-arrival = 0.0, airport-work = 0.0, sightseeing = 2.4 }
 languages = { spanish = 0.004, russian = 0.002 }
+mountain_road = ["CO 119", "Boulder Canyon Dr"]
 destinations = [
   { stop = "21899", name = "Nederland PnR", share = 0.29, am_share = 0.111, places = ["Nederland Community Library"], draws = ["transfer", "errand"], confidence = "confirmed", source = "ridership_2024, osm" },
   { stop = "26102", name = "Downtown Boulder Station Gate 4", share = 0.222, am_share = 0.535, places = ["Boulder High School", "Pearl Street Mall"], draws = ["transfer", "school", "shopping"], confidence = "confirmed", source = "ridership_2024, osm" },
@@ -4970,6 +4998,7 @@ destinations = [
 situations = [
   { kind = "chat-with-operator", rate = 2.5, evidence = "About five riders a trip, nearly all neighbors.", confidence = "inferred", source = "ridership_2024" },
   { kind = "quiet-trip", rate = 1.5, evidence = "About five riders a trip.", confidence = "confirmed", source = "ridership_2024" },
+  { kind = "canyon-nerves", rate = 1.0, evidence = "Riders grow nervous on the curves of Boulder Canyon in snow, and praise a careful operator.", confidence = "confirmed", source = "owner_account" },
 ]
 topics = [
   { text = "Bears in the trash", confidence = "assumed", source = "judgment" },

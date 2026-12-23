@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::LazyLock;
 
-use rtd_core::network::{Mode, Network, TripIx};
+use rtd_core::network::{Mode, Network, Service, TripIx};
 use rtd_core::pack;
 use rtd_core::ridership::{Ridership, StopRidership};
 
@@ -72,23 +72,32 @@ pub(crate) fn fare_free(route: &str) -> bool {
 pub(crate) fn headway(net: &Network, trip: TripIx) -> f32 {
     let t = &net.trips[trip.ix()];
     let p = &net.patterns[t.pattern.ix()];
-    let days = net.services[t.service.ix()].weekdays;
-    let starts: Vec<i32> = net
-        .trips
-        .iter()
-        .filter(|o| {
-            let q = &net.patterns[o.pattern.ix()];
-            let shares_day = net.services[o.service.ix()]
-                .weekdays
+    let service = &net.services[t.service.ix()];
+    let Some(first) = p.stops.first().map(|s| s.stop) else {
+        return 3600.0;
+    };
+    // The feed holds this season's schedule and the next one.
+    let same_days = |o: &Service| {
+        o.start_date <= service.end_date
+            && service.start_date <= o.end_date
+            && o.weekdays
                 .iter()
-                .zip(days)
-                .any(|(a, b)| *a && b);
-            q.route == p.route && q.direction == p.direction && shares_day
+                .zip(service.weekdays)
+                .any(|(a, b)| *a && b)
+    };
+    net.trips
+        .iter()
+        .filter_map(|o| {
+            let q = &net.patterns[o.pattern.ix()];
+            if q.route != p.route || q.direction != p.direction {
+                return None;
+            }
+            let k = q.stops.iter().position(|s| s.stop == first)?;
+            let gap = (o.start.0 + net.timings[o.timing.ix()].0[k].1 - t.start.0).abs();
+            ((180..=7200).contains(&gap) && same_days(&net.services[o.service.ix()])).then_some(gap)
         })
-        .map(|o| (o.start - t.start).abs())
-        .filter(|gap| (60..=7200).contains(gap))
-        .collect();
-    starts.into_iter().min().unwrap_or(3600) as f32
+        .min()
+        .unwrap_or(3600) as f32
 }
 
 /// Spreads the route's daily boardings over the day, the hour's trips, and the

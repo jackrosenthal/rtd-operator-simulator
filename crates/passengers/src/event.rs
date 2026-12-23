@@ -52,6 +52,38 @@ pub enum EventKind {
     AssistanceNeeded(Assistance),
     BikeLoaded,
     BikeUnloaded,
+    /// The rider stands at a luggage bay with bags for the operator.
+    BagStowRequested {
+        bags: u8,
+        bay: u8,
+    },
+    /// `bag` indexes `Rider::bags`.
+    BagStowed {
+        bag: u8,
+        bay: u8,
+        by_operator: bool,
+    },
+    BagRetrievalRequested {
+        bags: u8,
+        bay: u8,
+    },
+    BagRetrieved {
+        bag: u8,
+        bay: u8,
+        by_operator: bool,
+    },
+    /// The rider took a bag that looks like the rider's, and belongs to
+    /// `owner`.
+    BagMixUp {
+        owner: RiderId,
+    },
+    BagForgotten {
+        bag: u8,
+    },
+    /// Cash for help with bags.
+    TipOffered {
+        cents: u32,
+    },
     Complaint {
         topic: Topic,
         severity: f32,
@@ -108,6 +140,8 @@ pub enum Listener {
     Rider(RiderId),
     Everyone,
     Phone,
+    /// A small child in the speaker's arms or stroller.
+    Child,
     Self_,
 }
 
@@ -172,6 +206,8 @@ pub enum Disturbance {
     Argument,
     Distress,
     Intoxication,
+    /// Smoke or fumes from drug use.
+    DrugUse,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,6 +221,8 @@ pub enum Fault {
 pub enum LeftBehind {
     PassedUp,
     Full,
+    /// The vehicle left ahead of schedule.
+    LeftEarly,
     ArrivedLate,
     NoRamp,
     BikeRackFull,
@@ -248,6 +286,15 @@ pub enum OperatorAction {
     /// Asks a rider to stop a behavior, e.g., loud music.
     Remind {
         rider: RiderId,
+        tone: Tone,
+    },
+    /// Lifts a rider's bags into or out of the bay.
+    HandleBags {
+        rider: RiderId,
+    },
+    ReplyToTip {
+        rider: RiderId,
+        accepted: bool,
         tone: Tone,
     },
     /// Calls dispatch for medical or police help.

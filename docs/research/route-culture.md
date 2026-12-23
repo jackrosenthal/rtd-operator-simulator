@@ -10,6 +10,8 @@ Every claim has a label:
 - **Data**: measured or published by an agency.  `confirmed` in the TOML.
 - **Said**: reported by riders, operators, or journalists, or derived from
   data.  `inferred` in the TOML.
+- **Confirmed**: the project owner's first-hand account.  `confirmed` in the
+  TOML.
 - **Guess**: a plausible placeholder.  `assumed` in the TOML.
 
 Ridership figures without a link come from RTD's stop-level counts for
@@ -227,6 +229,10 @@ A Line riders complain of music without headphones.  **Said**
 [Respect the Ride][respect]  Workers worry about a 5:15 am start when an early
 train runs late.  **Said** [July 2026][m3964]
 
+**SkyRide coaches: AB1, AB2, AB3, AL, AT, and ATA.**  Large bags ride in the bays
+under the coach, and the operator frequently handles them at both ends.  Most
+riders say thanks, and some offer a cash tip.  **Confirmed**  Airport workers carry little.  **Guess**
+
 ## Boulder, Longmont, and US 36
 
 - **SKIP.**  Every ten minutes on Broadway.  Fairview students ride in the south,
@@ -254,6 +260,10 @@ train runs late.  **Said** [July 2026][m3964]
   [About Boulder][eldora]  Visitors and staff worry about fitting on the bus
   home.  **Said** [Greater Denver Transit][gdtnb]  In summer, cyclists ride up by
   bus and coast down.  **Said** [2017 minutes][nep]
+  In winter, skis and boards go under the bus, and skiers clunk up the steps in
+  ski boots.  Snow makes riders nervous on the curves of Boulder Canyon.  After a
+  careful trip, the riders are relieved, and praise the operator.  Riders are
+  patient about a late bus in a storm.  **Confirmed**
 - **CV and EV.**  About 11 riders a trip.  When a road-rage driver followed a CV
   operator into a park-n-ride, riders praised the operator in a neighborhood
   group.  **Said** [January 2020][m2968]
@@ -314,6 +324,7 @@ train runs late.  **Said** [July 2026][m3964]
 | Ski season | NB1 | Data [About Boulder][eldora] |
 | School year | Every route in the school table | Data |
 | Snow | All.  Trips slow, and more people shelter on the 15. | Guess |
+| Snow in Boulder Canyon | NB1, NB2.  Nervous on the way, and grateful after. | Confirmed |
 
 BroncosRide buses did not run in 2026.  **Data** [RTD][bride]
 

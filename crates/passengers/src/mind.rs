@@ -90,12 +90,20 @@ pub struct Needs {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Cause {
     // Waiting.
-    Waiting { minutes: u16 },
-    BusLate { minutes: u16 },
+    Waiting {
+        minutes: u16,
+    },
+    BusLate {
+        minutes: u16,
+    },
     BusOnTime,
-    BusLeftEarly { minutes: u16 },
+    BusLeftEarly {
+        minutes: u16,
+    },
     BusInSight,
-    PassedUp { full: bool },
+    PassedUp {
+        full: bool,
+    },
     JustMissed,
     OperatorWaited,
     DarkStop,
@@ -121,12 +129,16 @@ pub enum Cause {
     DoorsClosedOnMe,
     LongStop,
     // Service on board.
-    RunningLate { minutes: u16 },
+    RunningLate {
+        minutes: u16,
+    },
     MayMissConnection,
     MissedConnection,
     MadeConnection,
     ArrivingOnTime,
-    ArrivingLate { minutes: u16 },
+    ArrivingLate {
+        minutes: u16,
+    },
     StopSkipped,
     MissedStopAsleep,
     MissedStopDistracted,
@@ -142,7 +154,9 @@ pub enum Cause {
     QuestionAnswered,
     QuestionIgnored,
     OperatorApologized,
-    AskedToMove { curtly: bool },
+    AskedToMove {
+        curtly: bool,
+    },
     HelpCalled,
     CalmedByOperator,
     // Fares.
@@ -165,12 +179,39 @@ pub enum Cause {
     SeatOffered,
     GaveSeat,
     Crowded,
-    LoudRider { who: RiderId },
-    RiderInDistress { who: RiderId },
+    LoudRider {
+        who: RiderId,
+    },
+    RiderInDistress {
+        who: RiderId,
+    },
     Argument,
-    MedicalEmergency { who: RiderId },
+    MedicalEmergency {
+        who: RiderId,
+    },
     ChildRestless,
     PleasantChat,
+    // Bags and gear.
+    BagBelow,
+    BagsLifted,
+    WaitingForBag,
+    /// Nobody opened the luggage bay.
+    BayShut,
+    GotBagBack,
+    BagDrivenOff,
+    SkiDay,
+    SkiBoots,
+    // Mountain roads.
+    IcyRoad,
+    CarefulDriver,
+    Storm {
+        minutes: u16,
+    },
+    // The mood on board.
+    QuietCabin,
+    LivelyCabin,
+    Overheard,
+    Fumes,
     // The rider's circumstances.
     Trip,
     Fatigue,

@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::activity::{Activity, Cues, Place};
+use crate::baggage::Bag;
 use crate::mind::Mind;
 use crate::person::Person;
+use crate::world::Plan;
 use crate::{RiderId, VehicleId};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -27,6 +29,9 @@ pub struct Rider {
     pub securement: Option<u8>,
     pub mind: Mind,
     pub journey: Journey,
+    /// Luggage and ski gear, in hand or stowed.
+    pub bags: Vec<Bag>,
+    pub(crate) plan: Plan,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
