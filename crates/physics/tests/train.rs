@@ -201,8 +201,11 @@ fn cars_overhang_curves_and_stay_coupled() {
             "{}",
             state.articulation
         );
+        // On a steady curve, the trucks share the joint's angle.
+        let steer = state.steer_angle + state.articulation / 2.0;
+        assert!(steer.abs() < 0.02, "{} at the truck", state.steer_angle);
     }
-    assert!((train.length() - (4.0 * length + 3.0 * 0.45)).abs() < 0.05);
+    assert!((train.length() - 4.0 * length).abs() < 0.05);
 }
 
 #[test]

@@ -28,8 +28,6 @@ pub struct TrainConfig {
     pub auxiliary_power: f64,
     /// Ohms between the substation and the train.
     pub line_resistance: f64,
-    /// Distance between coupled cars' end faces.
-    pub coupler_gap: f64,
     /// Free play in each coupler.
     pub coupler_slack: f64,
     /// Drag coefficient of the leading end, and the increment per trailing
@@ -55,7 +53,6 @@ impl TrainConfig {
             power_restore: if light { 0.6 } else { 2.5 },
             auxiliary_power: if light { 45e3 } else { 110e3 },
             line_resistance: if light { 0.025 } else { 1.0 },
-            coupler_gap: if light { 0.45 } else { 0.60 },
             coupler_slack: 0.006,
             drag: if light { (0.75, 0.20) } else { (0.80, 0.18) },
         }
@@ -193,7 +190,8 @@ impl Train {
                 })
                 .unwrap_or(1)
         });
-        let pitch = f64::from(spec.length) + config.coupler_gap;
+        // Length runs over the couplers.
+        let pitch = f64::from(spec.length);
         let car = |i: usize| Car {
             distance: distance - i as f64 * pitch,
             velocity: 0.0,
@@ -296,7 +294,7 @@ impl Train {
 
     /// Moves the train along the track, rolling at `speed`.
     pub fn place<T: Track + ?Sized>(&mut self, distance: f64, speed: f64, track: &T) {
-        let pitch = f64::from(self.spec.length) + self.config.coupler_gap;
+        let pitch = f64::from(self.spec.length);
         for (i, car) in self.cars.iter_mut().enumerate() {
             car.distance = distance - i as f64 * pitch;
             car.velocity = speed;
@@ -433,7 +431,7 @@ impl Train {
         let curb = f64::from(self.spec.curb_mass);
         let rotating = curb * ROTATING_MASS;
         let length = f64::from(self.spec.length);
-        let pitch = length + self.config.coupler_gap;
+        let pitch = length;
         let density = 1.225 * (-self.config.altitude / 8500.0).exp();
         let area = f64::from(self.spec.width) * f64::from(self.spec.height) * 0.9;
 
@@ -678,6 +676,7 @@ impl Train {
             state.position = ahead.position + direction * car.bogies[first].offset;
             state.orientation = body_rotation(direction, car.sway - cant);
             state.velocity = track.sample(car.distance).tangent * car.velocity;
+            state.steer_angle = direction.truncate().angle_to(ahead.tangent.truncate()) as f32;
             state.speed = car.velocity as f32;
             state.acceleration = car.comfort.longitudinal as f32;
             state.lateral_acceleration = car.comfort.lateral as f32;

@@ -4,7 +4,8 @@
 # One car of a married pair.  Odd cars are A cars, without a pantograph; even cars are B cars, with one.
 # Each car has a cab at one end only.
 # Wheel size: assumed from similar 85-foot cars
-# Truck and door positions: scaled from a broadside photo of 4031 and the elevation in the 2025 Ad Installation Guide, within 0.2 m (inferred)
+# Length runs over the couplers: the bodies of a coupled pair stand about 0.7 m apart (inferred)
+# Truck and door positions: scaled from a broadside photo of 4031, the elevation in the 2025 Ad Installation Guide, and the guide's 340.5-inch panel between the doors, within 0.1 m (inferred)
 # Boarding is level with the 1.3 m platform.
 id = "rotem-silverliner-v"
 name = "Hyundai Rotem Silverliner V"
@@ -56,25 +57,25 @@ driven = true
 dual = false
 
 [[doors]]
-offset = 7.8
+offset = 8.0
 width = 1.27
 right_side = true
 kind = "slide"
 
 [[doors]]
-offset = 7.8
+offset = 8.0
 width = 1.27
 right_side = false
 kind = "slide"
 
 [[doors]]
-offset = 18.15
+offset = 17.97
 width = 1.27
 right_side = true
 kind = "slide"
 
 [[doors]]
-offset = 18.15
+offset = 17.97
 width = 1.27
 right_side = false
 kind = "slide"

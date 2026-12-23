@@ -141,14 +141,16 @@ castings show bare metal and grease, and snow packs onto the coupler and plow.
 ### Proportions
 
 **I**.  Windows come from the elevation in RTD's 2025 *Ad Installation Guide*
-[elevations], scaled by the 8.65 m panel.  The guide is "not to scale", so doors and
-trucks average the guide and a broadside photo of 4031.  Expect errors of 0.2 m.
+[elevations], scaled by the 8.65 m panel.  The guide is "not to scale", so
+doors and trucks are checked against a broadside photo of 4031.  `s` starts at the
+coupler face: the bodies of a coupled pair stand about 0.7 m apart.  Expect errors
+of 0.1 m.
 
 | Part | s | z |
 |---|---|---|
 | Cab side window | 0.67-1.19 | |
 | Windows, cab third | 2.08-2.76, 3.02-4.41, 4.69-6.09 | 2.37-3.07 |
-| Doors, centers | 7.8, 18.15 | Frame 1.40 wide |
+| Doors, centers | 8.0, 17.97 | Frame 1.40 wide |
 | Windows, middle | 9.70-11.1, 11.36-12.76, 13.02-14.42, 14.69-16.08 | 2.37-3.07 |
 | Windows, far third | 20.39-21.79, 22.05-23.45, 23.72-25.11 | 2.37-3.07 |
 | Side signs, above a window | 4.84-5.93, 20.56-21.64 | |
