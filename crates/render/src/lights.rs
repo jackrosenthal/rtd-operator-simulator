@@ -29,7 +29,7 @@ pub(crate) struct GpuLight {
     pub cos_inner: f32,
     pub shadow: i32,
     pub floor: f32,
-    pub pad: f32,
+    pub pattern: u32,
 }
 
 pub(crate) struct SpotShadow {
@@ -87,7 +87,7 @@ pub(crate) fn gather(scene: &Scene, eye: DVec3, max_shadows: usize) -> LightSet 
             },
             shadow: -1,
             floor: light.floor,
-            pad: 0.0,
+            pattern: light.pattern as u32,
         };
         let camera =
             (light.shadows && !is_point && distance < light.range + 40.0).then(|| Camera {

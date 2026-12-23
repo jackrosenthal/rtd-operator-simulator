@@ -14,8 +14,13 @@ struct Light {
     shadow: i32,
     // Distance along the direction at which the light stops, or 0.
     floor: f32,
-    pad: f32,
+    // A `PATTERN` constant.
+    pattern: u32,
 }
+
+const PATTERN_INDOOR = 1u;
+const PATTERN_LOW_BEAM = 2u;
+const PATTERN_HIGH_BEAM = 3u;
 
 @group(3) @binding(0) var dome_map: texture_2d<f32>;
 @group(3) @binding(1) var aerial_volume: texture_3d<f32>;
@@ -142,6 +147,30 @@ fn spot_visibility(layer: i32, p: vec3f, n: vec3f, noise: f32) -> f32 {
     return lit / 6.0;
 }
 
+fn bell(x: f32, width: f32) -> f32 { return exp(-x * x / (width * width)); }
+
+// Share of the peak that a headlamp sends along `d`.  Follows the test points
+// of FMVSS 108 for lamps aimed by the cutoff's right side: the low beam peaks
+// 1.5 degrees down and 2 right, and sends little above the horizon.
+fn headlamp(l: Light, d: vec3f) -> f32 {
+    let right = normalize(cross(l.direction, vec3f(0.0, 0.0, 1.0)));
+    let up = cross(right, l.direction);
+    let ahead = dot(d, l.direction);
+    if ahead <= 0.0 { return 0.0; }
+    let x = dot(d, right);
+    let h = degrees(atan2(x, ahead));
+    let v = degrees(atan2(dot(d, up), sqrt(ahead * ahead + x * x)));
+    if l.pattern == PATTERN_HIGH_BEAM {
+        return 0.85 * bell(h, 4.5) * bell(v, 2.4) + 0.15 * bell(h, 16.0) * bell(v + 1.5, 4.5);
+    }
+    // The left side drops lower, out of the eyes of oncoming drivers.
+    let cutoff = mix(-0.7, 0.1, smoothstep(-4.0, 3.0, h));
+    let below = 1.0 - smoothstep(cutoff - 1.1, cutoff + 0.9, v);
+    let hot = 0.84 * bell(h - 2.0, 6.5) * bell(v + 1.5, 1.9);
+    let spread = 0.16 * bell(h, 27.0) * exp(min(v, 0.0) * 0.16) * smoothstep(-26.0, -8.0, v);
+    return (hot + spread) * below + 0.012 * bell(h, 20.0) * bell(v, 9.0);
+}
+
 struct Incoming { direction: vec3f, light: vec3f, spread: f32 }
 
 // Illuminance on a surface facing the light.
@@ -151,7 +180,12 @@ fn incoming(l: Light, p: vec3f) -> Incoming {
     let dir = d / sqrt(max(r2, 1e-6));
     let x = r2 / (l.range * l.range);
     let window = saturate(1.0 - x * x);
-    let cone = smoothstep(l.cos_outer, l.cos_inner, dot(-dir, l.direction));
+    var cone = 0.0;
+    if l.pattern >= PATTERN_LOW_BEAM {
+        cone = headlamp(l, -dir);
+    } else {
+        cone = smoothstep(l.cos_outer, l.cos_inner, dot(-dir, l.direction));
+    }
     var e = l.color * window * window / max(r2, 0.01) * cone;
     if l.floor > 0.0 { e *= saturate((l.floor + dot(d, l.direction)) * 20.0 + 1.0); }
     return Incoming(dir, e, l.radius / sqrt(max(r2, 0.01)));
@@ -210,6 +244,10 @@ struct Point {
     model: u32,
     // Share of the sky, and so of street lamps, that covers let through.
     open: f32,
+    // Share of the light of indoor lamps that gets past seats and walls.
+    lamps: f32,
+    // Share of the light from the street that comes in.
+    bounced: f32,
 }
 
 fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
@@ -285,11 +323,12 @@ fn all_lights(s: Point, noise: f32) -> Lit {
     let cell = light_cell(s.main);
     for (var i = cell.x; i < cell.x + cell.y; i++) {
         let l = lights[light_indices[i]];
-        out.diffuse += s.albedo * (1.0 - s.metallic) / PI * bounce(l, s.main, s.normal);
+        out.diffuse += s.albedo * (1.0 - s.metallic) / PI * bounce(l, s.main, s.normal) * s.bounced;
         let e = incoming(l, s.main);
         if max(e.light.r, max(e.light.g, e.light.b)) < 1e-4 { continue; }
         var seen = spot_visibility(l.shadow, s.main, s.normal, noise);
         if l.shadow < 0 && l.range > 25.0 && l.direction.z < -0.7 { seen *= s.open; }
+        if l.shadow < 0 && l.pattern == PATTERN_INDOOR { seen *= s.lamps; }
         if seen <= 0.0 { continue; }
         let r = direct(s, e.direction, e.light * seen, e.spread);
         out.diffuse += r.diffuse;

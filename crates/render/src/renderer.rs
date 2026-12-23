@@ -674,8 +674,7 @@ impl Renderer {
         } else {
             &s.hdr
         };
-        self.post
-            .measure(gpu, encoder, shared, &frame, image, &s.depth);
+        self.post.measure(gpu, encoder, shared, &frame, image, s);
         self.post
             .finish(gpu, encoder, &groups, s, screen, image, &target);
         self.stats.batches = batches;

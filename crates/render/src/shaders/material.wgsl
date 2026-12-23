@@ -14,6 +14,8 @@ struct Surf {
     param: f32,
     retro: f32,
     model: u32,
+    // 1 and up indoors; see `MeshData::indoor`.
+    indoor: f32,
 }
 
 struct Texel {
@@ -267,6 +269,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     s.param = 0.0;
     s.retro = m.params2.z;
     s.model = MODEL_STANDARD;
+    s.indoor = v.indoor;
 
     // Broad stains and fine speckle, from tiling noise.
     let place = select(v.wrapped, v.object, (m.flags & MAT_OBJECT) != 0u);

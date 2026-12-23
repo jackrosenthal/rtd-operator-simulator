@@ -5,8 +5,8 @@ use glam::{Affine3A, Mat3, Quat, Vec2, Vec3, Vec4};
 use crate::material::MaterialId;
 
 /// Triangle mesh built on any thread.  Triangles wind counterclockwise seen
-/// from the front.  `uvs`, `colors`, `tangents`, and `occlusion` are either
-/// empty or as long as `positions`; UVs are in meters for surfaces that tile.
+/// from the front.  `uvs`, `colors`, `tangents`, `occlusion`, and `indoor` are
+/// either empty or as long as `positions`; UVs are in meters for surfaces that tile.
 #[derive(Clone, Debug, Default)]
 pub struct MeshData {
     pub positions: Vec<Vec3>,
@@ -20,6 +20,12 @@ pub struct MeshData {
     /// How much of the sky the vertex sees: 255 outdoors, near 0 deep inside
     /// a vehicle or a building.  Scales ambient light, rain, and snow.
     pub occlusion: Vec<u8>,
+    /// Light inside a vehicle, worked out ahead of time.  0 marks a vertex
+    /// outdoors.  Above 0, `occlusion` already counts the roof and the
+    /// windows, and `(indoor - 1) / 63` is the share of the light of
+    /// [`Pattern::Indoor`](crate::Pattern::Indoor) lamps that reaches the vertex;
+    /// above 1, walls and seats return light.  At most 127.
+    pub indoor: Vec<u8>,
     pub indices: Vec<u32>,
     /// Decals blend in this order.
     pub sections: Vec<Section>,
@@ -119,6 +125,7 @@ impl MeshData {
         self.uvs.push(uv);
         self.colors.push([255; 4]);
         self.occlusion.push(255);
+        self.indoor.push(0);
         self.positions.len() as u32 - 1
     }
 
@@ -276,6 +283,7 @@ impl MeshData {
         extend_or(&mut self.uvs, &other.uvs, count, Vec2::ZERO);
         extend_or(&mut self.colors, &other.colors, count, [255; 4]);
         extend_or(&mut self.occlusion, &other.occlusion, count, 255);
+        extend_or(&mut self.indoor, &other.indoor, count, 0);
         for s in &other.sections {
             let mut idx: Vec<u32> = other.indices[s.indices.start as usize..s.indices.end as usize]
                 .iter()
@@ -312,6 +320,7 @@ impl MeshData {
         self.uvs.resize(n, Vec2::ZERO);
         self.colors.resize(n, [255; 4]);
         self.occlusion.resize(n, 255);
+        self.indoor.resize(n, 0);
         // Appending invalidates partial tangents; upload derives them again.
         self.tangents.clear();
     }

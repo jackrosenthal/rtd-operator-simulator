@@ -86,7 +86,7 @@ impl Default for SeatShape {
 }
 
 /// [`Stage::sky`] in a vehicle.
-pub const ABOARD: f32 = 0.65;
+pub const ABOARD: f32 = 0.3;
 
 /// Something to hold on to.
 #[derive(Clone, Copy, Debug)]

@@ -73,7 +73,7 @@ impl Post {
             gpu,
             "exposure",
             ShaderStages::COMPUTE,
-            &[t2, Slot::Depth(Dim::D2), Slot::StorageRw],
+            &[t2, Slot::Depth(Dim::D2), Slot::StorageRw, t2],
         );
         let epl = pipeline_layout(gpu, &[Some(&shared.frame_layout), Some(&exposure_layout)]);
         Self {
@@ -297,15 +297,16 @@ impl Post {
         shared: &Shared,
         frame: &wgpu::BindGroup,
         image: &wgpu::TextureView,
-        depth: &wgpu::TextureView,
+        surfaces: &Surfaces,
     ) {
         let group = bind(
             gpu,
             &self.exposure_layout,
             &[
                 Res::View(image),
-                Res::View(depth),
+                Res::View(&surfaces.depth),
                 Res::Buf(&shared.state_out),
+                Res::View(&surfaces.normal),
             ],
         );
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {

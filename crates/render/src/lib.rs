@@ -48,9 +48,9 @@ mod view;
 pub use camera::{Camera, mirror_camera};
 pub use environment::{Celestial, Environment, Weather, utc};
 pub use gpu::Gpu;
-pub use light::{Light, LightId, LightKind, kelvin};
+pub use light::{Light, LightId, LightKind, Pattern, kelvin};
 pub use material::{
-    GlassRain, Image, Mapping, Material, MaterialId, Shading, Surface, TextureId, srgb,
+    GlassRain, Image, Mapping, Material, MaterialId, Room, Shading, Surface, TextureId, srgb,
 };
 pub use mesh::{Bounds, Lod, MAX_MORPHS, MeshData, Morph, Section, Skin, facing};
 pub use renderer::{MeshHandle, Renderer, Stats, Ui};

@@ -76,6 +76,7 @@ const MAT_ALPHA_TEST = 8u;
 const MAT_DOUBLE_SIDED = 16u;
 const MAT_VARIED = 32u;
 const MAT_SECOND_TINT = 64u;
+const MAT_ROOM = 128u;
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
 @group(2) @binding(1) var<storage, read> lods: array<Lod>;
@@ -257,6 +258,8 @@ struct Varyings {
     @location(8) now: vec3f,
     @location(9) before: vec3f,
     @location(10) @interpolate(flat) ids: vec2u,
+    // `MeshData::indoor`.
+    @location(11) indoor: f32,
 }
 
 // Sway of trees and shrubs at a time; `reach` grows toward the tips.
@@ -299,7 +302,12 @@ fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
     out.uv = v.uv;
     out.color = v.color;
     out.sky = f32(v.material >> 16u & 255u) / 255.0;
-    if inst.figure != NONE { out.sky *= figures[inst.figure].sky; }
+    out.indoor = f32(v.material >> 25u);
+    if inst.figure != NONE && figures[inst.figure].sky < 1.0 {
+        out.sky *= figures[inst.figure].sky;
+        // The whole of every lamp, as nobody bakes a moving figure.
+        out.indoor = 64.0;
+    }
     out.now = (view.clean_view_proj * vec4f(out.position, 1.0)).xyw;
     out.before = (view.prev_view_proj * vec4f(before, 1.0)).xyw;
     out.ids = vec2u(id, ids.x);

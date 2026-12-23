@@ -1,4 +1,5 @@
 use bytemuck::{Pod, Zeroable};
+use glam::Vec3;
 
 use crate::view::ViewId;
 
@@ -217,6 +218,21 @@ pub enum Shading {
     },
 }
 
+/// Box that stands for a room, or for the cabin of a vehicle, in mesh space.
+/// The image wraps all directions around `center`: the middle column faces +x,
+/// the top row faces up, and pixels hold square roots of linear light.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Room {
+    /// Lies halfway between the sides.
+    pub center: Vec3,
+    /// Lowest x.
+    pub back: f32,
+    /// Half of the width along y.
+    pub half_width: f32,
+    pub floor: f32,
+    pub ceiling: f32,
+}
+
 /// Physically based material.  Constructed on any thread; register with
 /// `Renderer::add_material`.
 #[derive(Clone, Debug)]
@@ -251,6 +267,10 @@ pub struct Material {
     /// Occlusion, roughness, and metallic in red, green, and blue.
     pub orm_map: Option<TextureId>,
     pub emissive_map: Option<TextureId>,
+    /// Set for glass that reflects a lit room to viewers inside.  The room
+    /// shows in `emissive_map`, as `Room` describes, and `emissive` is the
+    /// luminance of a white pixel.
+    pub room: Option<Room>,
     /// Luminance in cd/m^2.  A lit window is about 200, a phone screen 500,
     /// a traffic signal 5000, and a headlight lens 100000.
     pub emissive: [f32; 3],
@@ -287,6 +307,7 @@ impl Default for Material {
             normal_map: None,
             orm_map: None,
             emissive_map: None,
+            room: None,
             emissive: [0.0; 3],
             grime: 0.0,
             retroreflection: 0.0,
@@ -502,6 +523,13 @@ impl Material {
         if let Some(s) = self.second_tint {
             flags |= 64 | (s.min(7) as u32) << 12;
         }
+        let (mut params, mut params2) =
+            (params, [params2[0], params2[1], self.retroreflection, 0.0]);
+        if let Some(r) = self.room {
+            (params[2], params[3]) = (r.center.x, r.center.z);
+            params2 = [r.back, r.half_width, r.floor, r.ceiling];
+            flags |= 128;
+        }
         GpuMaterial {
             color: self.color,
             kind,
@@ -520,7 +548,7 @@ impl Material {
             normal_strength: self.normal_strength * self.surface.map_or(1.0, |s| s.info().normal),
             grime: self.grime,
             params,
-            params2: [params2[0], params2[1], self.retroreflection, 0.0],
+            params2,
         }
     }
 }

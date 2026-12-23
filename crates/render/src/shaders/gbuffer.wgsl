@@ -33,8 +33,16 @@ fn write(v: Varyings, s: Surf) -> Targets {
     let rough = sqrt(sqrt(saturate(a * a + variance)));
     out.normal = vec4f(oct_encode(n), rough, s.sky);
     out.material = vec4f(s.metallic, s.param, s.retro, f32(s.model) / 255.0);
+    var exposure = state.exposure;
+    if s.indoor >= 1.0 {
+        // `deferred.wgsl` tells indoor surfaces by the sign.  The offset is
+        // small because half floats are finest near 0.
+        out.normal.a = -0.001 - s.sky;
+        out.material.b = (s.indoor - 1.0) / 126.0;
+        if s.model != MODEL_UNLIT { exposure *= state.indoor; }
+    }
     out.motion = motion(v);
-    out.emissive = vec4f(min(s.emissive * state.exposure, vec3f(60000.0)), 1.0);
+    out.emissive = vec4f(min(s.emissive * exposure, vec3f(60000.0)), 1.0);
     return out;
 }
 

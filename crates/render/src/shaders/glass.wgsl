@@ -65,6 +65,22 @@ fn scratches(p: vec2f) -> f32 {
     return sum * near;
 }
 
+// Luminance that the glass mirrors of the room behind the viewer, before the
+// glass's own reflectance.  `Room` in `material.rs` describes the image.
+fn mirrored_room(m: Material, inst: Instance, p: vec3f, d: vec3f) -> vec3f {
+    let center = vec3f(m.params.z, 0.0, m.params.w);
+    let low = vec3f(m.params2.x, -m.params2.y, m.params2.z);
+    let high = vec3f(center.x + 2.0, m.params2.y, m.params2.w);
+    let ray = inst.m0.xyz * d.x + inst.m1.xyz * d.y + inst.m2.xyz * d.z;
+    let safe = select(ray, vec3f(1e-4), abs(ray) < vec3f(1e-4));
+    let walls = select(low, high, ray > vec3f(0.0)) - p;
+    let reach = max(walls / safe, vec3f(0.0));
+    let look = normalize(p + ray * min(reach.x, min(reach.y, reach.z)) - center);
+    let uv = vec2f(0.5 - atan2(look.y, look.x) / TAU, acos(look.z) / PI);
+    let c = sample_image(m.maps.w, uv, vec2f(0.002, 0.0), vec2f(0.0, 0.004), true).rgb;
+    return c * c * m.emissive;
+}
+
 @fragment
 fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let m = materials[v.ids.x];
@@ -72,7 +88,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     var n = normalize(v.normal);
     let to_eye = normalize(-v.position);
     // Seen from inside, glass reflects the dark cabin instead of the sky.
-    let cabin = select(1.0, 0.12, dot(n, to_eye) < 0.0);
+    let inside = dot(n, to_eye) < 0.0;
+    let cabin = select(1.0, 0.12, inside);
     if dot(n, to_eye) < 0.0 { n = -n; }
     // A map's alpha gives the share of the pane that is there.
     var cover = 1.0;
@@ -99,6 +116,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     s.retro = 0.0;
     s.model = MODEL_STANDARD;
     s.open = 1.0;
+    s.lamps = 1.0;
+    s.bounced = 1.0;
     let noise = dither(v.clip.xy);
 
     var behind = vec3f(0.0);
@@ -125,14 +144,19 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let seen = sun_visibility(s.main, n, noise);
     if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }
     reflected += all_lights(s, noise).specular;
+    let has_room = (m.flags & MAT_ROOM) != 0u;
+    if has_room && inside && view.kind == 0u {
+        // Both faces of the pane reflect.
+        reflected += mirrored_room(m, inst, v.object, mirror) * inst.emissive * 2.0 * f / (1.0 + f);
+    }
 
     // Film of dust that catches the light.
     var dust = (0.004 + 0.03 * saturate(m.grime + inst.dirt)) * tile_noise(vec3f(v.uv * 0.6, 0.2)).g;
-    if rain == 1u { dust += 0.08 * scratches(v.uv); }
+    if rain == 1u { dust += 0.16 * scratches(v.uv); }
     let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky) * dust;
 
     let absorb = saturate(m.params.x + f * 0.8);
-    let glow = m.emissive * inst.emissive;
+    let glow = select(m.emissive * inst.emissive, vec3f(0.0), has_room);
     // Tinted absorption lets the tint's color through.
     let haze = tint * average_sky() * m.params.x * 0.12 * v.sky * cabin;
     var c = (reflected + film + glow + haze) * state.exposure;

@@ -194,6 +194,7 @@ impl Shared {
             let mut init = [0f32; 48];
             init[0] = 1e-3;
             init[1] = 1e-3;
+            init[3] = 1.0;
             gpu.queue.write_buffer(&b, 0, bytemuck::cast_slice(&init));
             b
         };

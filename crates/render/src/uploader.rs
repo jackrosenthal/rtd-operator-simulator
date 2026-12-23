@@ -72,7 +72,8 @@ pub(crate) struct Vertex {
     pub tangent: [i16; 2],
     pub uv: [f32; 2],
     pub color: [u8; 4],
-    /// Material in the low 16 bits, then occlusion, then the bitangent sign.
+    /// Material in the low 16 bits, then occlusion, then the bitangent sign,
+    /// and then 7 bits of indoor light.
     pub material: u32,
 }
 
@@ -258,13 +259,14 @@ impl Uploader {
         let vertex = |i: usize, material: MaterialId| {
             let t = tangents[i];
             let occlusion = mesh.occlusion.get(i).copied().unwrap_or(255) as u32;
+            let indoor = mesh.indoor.get(i).copied().unwrap_or(0).min(127) as u32;
             Vertex {
                 position: mesh.positions[i].to_array(),
                 normal: oct(mesh.normals[i]),
                 tangent: oct(t.truncate()),
                 uv: mesh.uvs.get(i).copied().unwrap_or(Vec2::ZERO).to_array(),
                 color: mesh.colors.get(i).copied().unwrap_or([255; 4]),
-                material: material.0 | occlusion << 16 | ((t.w < 0.0) as u32) << 24,
+                material: material.0 | occlusion << 16 | ((t.w < 0.0) as u32) << 24 | indoor << 25,
             }
         };
 

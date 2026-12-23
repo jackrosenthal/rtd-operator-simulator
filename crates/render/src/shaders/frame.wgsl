@@ -81,7 +81,8 @@ struct FrameState {
     exposure: f32,
     prev_exposure: f32,
     average: f32,
-    pad: f32,
+    // Extra exposure of surfaces indoors, seen from indoors.
+    indoor: f32,
     // Illuminance in lux on a surface facing the light.
     sun: vec4f,
     moon: vec4f,

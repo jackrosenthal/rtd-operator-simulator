@@ -16,6 +16,21 @@ pub enum LightKind {
     },
 }
 
+/// How the light spreads, and what stops the light.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Pattern {
+    /// As `LightKind` says.
+    #[default]
+    Spread,
+    /// As `LightKind` says, but inside a vehicle: without a shadow map,
+    /// surfaces get the share in `MeshData::indoor`.
+    Indoor,
+    /// Headlamp of a spot aimed level.  The pattern replaces the cone.
+    LowBeam,
+    HighBeam,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Light {
     pub kind: LightKind,
@@ -38,6 +53,7 @@ pub struct Light {
     /// light, e.g., a bus floor below a ceiling lamp; 0 for no limit.
     pub floor: f32,
     pub enabled: bool,
+    pub pattern: Pattern,
 }
 
 impl Light {
@@ -53,6 +69,7 @@ impl Light {
             shadows: false,
             floor: 0.0,
             enabled: true,
+            pattern: Pattern::Spread,
         }
     }
 

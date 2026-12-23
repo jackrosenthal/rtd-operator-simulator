@@ -281,7 +281,7 @@ impl Builder {
             occlusion: self.occlusion,
             indices,
             sections,
-            skin: None,
+            ..Default::default()
         }
     }
 
@@ -298,7 +298,7 @@ impl Builder {
             occlusion: self.occlusion.clone(),
             indices,
             sections,
-            skin: None,
+            ..Default::default()
         };
         self.positions.clear();
         self.normals.clear();

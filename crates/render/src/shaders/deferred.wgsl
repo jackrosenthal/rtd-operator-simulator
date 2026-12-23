@@ -121,14 +121,20 @@ fn fs(in: Screen) -> @location(0) vec4f {
     s.roughness = g1.z;
     s.metallic = g2.r;
     s.param = g2.g;
-    s.retro = g2.b;
+    let indoor = g1.w < 0.0;
+    s.retro = select(g2.b, 0.0, indoor);
+    s.lamps = select(1.0, g2.b * 2.0, indoor);
     s.model = u32(g2.a * 255.0 + 0.5);
     s.f0 = mix(vec3f(0.04), s.albedo, s.metallic);
     let noise = dither(in.position.xy);
-    var sky = g1.w;
+    var sky = select(g1.w, max(-0.001 - g1.w, 0.0), indoor);
+    s.bounced = select(1.0, sky, indoor);
     s.open = saturate(sky * 1.5);
     if view.kind == 0u {
-        let cover = sky_cover(s.main, s.normal, noise);
+        var at = s.main;
+        // The baked share counts the vehicle's roof, so look above the roof.
+        if indoor { at.z = clamp(1.6, at.z + 0.5, at.z + 3.4); }
+        let cover = sky_cover(at, s.normal, noise);
         sky *= cover;
         s.open *= smoothstep(0.1, 0.5, cover);
     }
@@ -207,6 +213,14 @@ fn fs(in: Screen) -> @location(0) vec4f {
     // Emitted light is in the target already; attenuate the total by adding
     // only the difference that the air makes.
     let emitted = textureLoad(behind_map, pixel, 0).rgb / state.exposure;
+    if indoor {
+        // Surfaces in the sun need no help.
+        let bright = luminance(color) / max(state.average, 1e-3);
+        color *= 1.0 + (state.indoor - 1.0) / (1.0 + 16.0 * bright);
+        // Eyes adapt to a patch of sun on the dash as well.
+        let day = smoothstep(4.0, 8.0, log2(state.average));
+        color *= pow(max(bright * 0.7, 1.0), -0.45 * day);
+    }
     color = through_air(color + emitted, p);
     let fog = near_fog(in.uv, view_depth(p));
     color = color * fog.a + fog.rgb;
