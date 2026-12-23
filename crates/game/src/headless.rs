@@ -487,7 +487,9 @@ pub fn autopilot(
     );
     let last = sim.trip().unwrap_or(0) + trips - 1;
     let last = last.min(sim.ops.trip_count() - 1);
-    let end = f64::from(sim.ops.trip_plan(last).end().0) + 3600.0;
+    // A whole shift also drives a late bus back to the garage.
+    let spare = if work.report { 4.0 } else { 1.0 } * 3600.0;
+    let end = f64::from(sim.ops.trip_plan(last).end().0) + spare;
     let start = Instant::now();
     let (mut stepping, mut worst) = (0.0f64, 0.0f64);
     let mut steps = 0u64;
