@@ -263,6 +263,14 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     let open = state.doors.iter().any(|&d| d > 0.02);
     let k = |c| key(b, c);
     let duty = status.duties.iter().find(|d| !d.done);
+    if status.at_accident {
+        let d = duty?;
+        let hurry = k(Command::Hurry);
+        return Some(match d.text.starts_with("Wait") {
+            true => format!("{}.  Hold {hurry} to let time pass quickly.", d.text),
+            false => format!("{}.", d.text),
+        });
+    }
     let boarding = sim.riders.unsettled(PLAYER) > 0;
     Some(match status.phase {
         Phase::Report | Phase::PreTrip | Phase::TakeOver | Phase::PostTrip | Phase::HandOver => {

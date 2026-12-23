@@ -67,6 +67,7 @@ steering wheels.
 | Riders, terminal, duties | R, Tab, O |
 | Leave the seat, or sit down | U |
 | Skip a layover or a duty | Enter |
+| Let time pass quickly while parked | 5 |
 | Let the computer drive | F10 |
 | Pause | Escape |
 

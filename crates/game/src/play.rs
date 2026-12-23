@@ -30,6 +30,8 @@ use crate::view::switches::switches;
 
 /// Longer frames slow the game down instead of piling up work.
 const LONGEST_FRAME: f64 = 0.1;
+/// How many times faster time passes on demand.
+const HURRY: f64 = 15.0;
 
 /// What a frame asks of the application.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +142,9 @@ impl Play {
         self.stride(input, config, view, dt);
 
         let began = std::time::Instant::now();
-        self.owed += dt;
+        let parked = self.sim.controls.parking_brake && self.sim.speed().abs() < 0.05;
+        let hurry = parked && input.held(&config.bindings, Command::Hurry);
+        self.owed += if hurry { dt * HURRY } else { dt };
         let mut heard = Vec::new();
         while self.owed >= DT {
             self.owed -= DT;

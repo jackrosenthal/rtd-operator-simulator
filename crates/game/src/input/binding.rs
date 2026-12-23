@@ -68,6 +68,7 @@ commands! {
         Duties "Duties",
         Walk "Leave the seat, or sit down",
         Skip "Skip this part",
+        Hurry "Let time pass quickly while parked",
     }
     "Looking around" {
         GlanceLeft "Check the left mirror",
@@ -435,6 +436,7 @@ impl Default for Bindings {
             key(Terminal, K::Tab),
             key(Duties, K::KeyO),
             key(Skip, K::Enter),
+            key(Hurry, K::Digit5),
             key(GlanceLeft, K::Comma),
             key(GlanceRight, K::Period),
             key(GlanceInterior, K::Slash),
