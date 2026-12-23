@@ -23,6 +23,7 @@ pub mod rail;
 mod raster;
 mod rocks;
 pub mod roofs;
+mod seams;
 pub mod snow;
 pub mod stations;
 pub mod streets;

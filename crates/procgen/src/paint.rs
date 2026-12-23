@@ -51,6 +51,8 @@ pub struct GroundMaterials {
     pub brick: MaterialId,
     /// Darkens or lightens the pavement by the vertex color and alpha.
     pub stain: MaterialId,
+    /// Dirt that gathers where two kinds of ground meet, in the vertex color.
+    pub seam: MaterialId,
     pub sealant: MaterialId,
     pub black: MaterialId,
     /// Asphalt laid this year.
@@ -72,7 +74,7 @@ pub struct GroundMaterials {
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 16] {
+    pub fn decals(&self) -> [MaterialId; 17] {
         [
             self.fresh,
             self.patch,
@@ -81,6 +83,7 @@ impl GroundMaterials {
             self.green_lane,
             self.brick,
             self.stain,
+            self.seam,
             self.sealant,
             self.cover,
             self.black,
@@ -179,6 +182,10 @@ impl GroundMaterials {
             stain: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
                 ..Material::plain([1.0; 3], 0.8)
+            }),
+            seam: up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.38 },
+                ..Material::plain([1.0; 3], 0.95)
             }),
             sealant: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.1 },

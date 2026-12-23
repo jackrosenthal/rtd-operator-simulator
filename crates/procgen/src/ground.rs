@@ -18,7 +18,7 @@ use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
 use crate::stations::plaza;
-use crate::{Placed, TileInput, parking, paving, rail, rocks, structures, wear};
+use crate::{Placed, TileInput, parking, paving, rail, rocks, seams, structures, wear};
 
 /// Surfaces that shade smoothly into each other.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -551,6 +551,7 @@ pub fn build(
         for s in sheets {
             let drape = Drape::new(s);
             if full {
+                seams::build(&mut out, s, m);
                 wear::build(
                     &mut out,
                     builder,
