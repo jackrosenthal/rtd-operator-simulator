@@ -1177,7 +1177,7 @@ impl Sim {
             EventKind::BagForgotten { .. } => RiderEventKind::BagForgotten,
             &EventKind::TipOffered { cents } => RiderEventKind::TipOffered { cents },
             EventKind::LeftBehind {
-                reason: LeftBehind::NoRamp,
+                reason: LeftBehind::NoRamp | LeftBehind::NoSecurement,
                 ..
             } => RiderEventKind::MobilityAidNotBoarded,
             EventKind::LeftBehind { .. } => RiderEventKind::LeftBehind,
@@ -1228,7 +1228,6 @@ impl Sim {
     fn step_ops(&mut self) {
         let cabin = self.riders.cabin(PLAYER);
         let load = cabin.map_or(0, |c| c.load);
-        let seats = usize::from(self.spec.seats + self.spec.standees) * self.player.states().len();
         let unseated = self
             .riders
             .aboard(PLAYER)
@@ -1241,7 +1240,7 @@ impl Sim {
             .count();
         let cabin = Cabin {
             aboard: load as u16,
-            full: load >= seats,
+            full: self.riders.fullness(PLAYER) == Some(people::Fullness::Full),
             vulnerable_unseated: unseated as u16,
             stop_requested: cabin.is_some_and(|c| c.stop_requested),
             seat_belt: None,

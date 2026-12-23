@@ -174,6 +174,9 @@ pub enum Assistance {
     ReleaseStraps,
     StopAnnouncements,
     AfterFall,
+    /// Standees block the front, and places behind them are free; see
+    /// `OperatorAction::AskToMove`.
+    MoveBack,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -221,10 +224,15 @@ pub enum Fault {
 pub enum LeftBehind {
     PassedUp,
     Full,
+    /// Places were free, behind standees who blocked the front.
+    AisleBlocked,
     /// The vehicle left ahead of schedule.
     LeftEarly,
     ArrivedLate,
     NoRamp,
+    /// The securement areas are taken, or those who sit there have nowhere
+    /// else to go.
+    NoSecurement,
     BikeRackFull,
 }
 
@@ -257,7 +265,7 @@ pub enum OperatorAction {
     },
     Apologize,
     /// Asks riders to clear the securement area, or to move back when `rider`
-    /// is `None`.
+    /// is `None`.  Standees then go to the rear of the bus.
     AskToMove {
         rider: Option<RiderId>,
         tone: Tone,

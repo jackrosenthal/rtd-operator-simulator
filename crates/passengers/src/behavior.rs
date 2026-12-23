@@ -8,6 +8,7 @@ use rand::RngExt;
 use crate::activity::{Activity, ActivityKind, Place};
 use crate::baggage::{Bag, BagPlace};
 use crate::character::SituationKind;
+use crate::crowding::{Fullness, PassUp, protected};
 use crate::event::*;
 use crate::interior::{BikeStorage, SeatKind};
 use crate::mind::{Cause, Emotion};
@@ -37,7 +38,7 @@ const SHOCK_WINDOW: f64 = 0.7;
 const CROWDED: f32 = 0.85;
 
 impl World {
-    fn roll(&mut self, i: usize, p: f32) -> bool {
+    pub(crate) fn roll(&mut self, i: usize, p: f32) -> bool {
         self.riders[i].plan.rng.random::<f32>() < p
     }
 
@@ -297,11 +298,12 @@ impl World {
         cabin.berthed = None;
         cabin.served = false;
         cabin.stop_requested = false;
+        cabin.crowd_noted = None;
         let id = cabin.id;
         let last = cabin.plan.stops.len() - 1;
         let site = cabin.plan.stops[stop].stop;
-        let full = cabin.load as f32 >= 0.93 * cabin.capacity() as f32;
         let early = f64::from(cabin.plan.stops[stop].departure.0) - clock;
+        let mut left = Vec::new();
         for i in 0..self.riders.len() {
             let r = &self.riders[i];
             if r.journey.vehicle != Some(id) {
@@ -317,7 +319,7 @@ impl World {
                         && usize::from(r.journey.origin) == stop
                         && r.journey.boarded.is_none() =>
                 {
-                    self.left_behind(i, c, stop, served, full, early);
+                    left.push((i, self.reason_left(i, c, served, early)));
                 }
                 Place::Aboard { .. }
                     if usize::from(r.journey.destination) <= stop
@@ -362,44 +364,68 @@ impl World {
                 _ => {}
             }
         }
+        let fullness = self.fullness(id).unwrap_or(Fullness::Seats);
+        let mut pass_up = PassUp {
+            stop: site,
+            riders: 0,
+            protected: 0,
+            served,
+            fullness,
+        };
+        for (i, reason) in left {
+            use LeftBehind::*;
+            if !matches!(reason, LeftEarly | ArrivedLate | BikeRackFull) {
+                pass_up.riders += 1;
+                pass_up.protected += u16::from(protected(&self.riders[i]));
+                if matches!(reason, Full | NoSecurement) {
+                    // A party may need more places than are left.
+                    pass_up.fullness = Fullness::Full;
+                }
+            }
+            self.left_behind(i, c, stop, reason, early);
+        }
+        if pass_up.riders > 0 {
+            self.pass_ups.push((id, pass_up));
+        }
     }
 
-    fn left_behind(
-        &mut self,
-        i: usize,
-        c: usize,
-        stop: usize,
-        served: bool,
-        full: bool,
-        early: f64,
-    ) {
+    /// Why the vehicle leaves without somebody at the stop.
+    fn reason_left(&self, i: usize, c: usize, served: bool, early: f64) -> LeftBehind {
+        let r = &self.riders[i];
+        let car = r.plan.car;
+        if r.plan.phase == Phase::Arriving {
+            return if early > 60.0 {
+                LeftBehind::LeftEarly
+            } else {
+                LeftBehind::ArrivedLate
+            };
+        }
+        if r.person.bike() && r.plan.left_behind {
+            return LeftBehind::BikeRackFull;
+        }
+        match self.fits(i, c, car) {
+            false if r.person.wheeled() => LeftBehind::NoSecurement,
+            false => LeftBehind::Full,
+            true if r.person.wheeled() && served => LeftBehind::NoRamp,
+            true if self.blocked(c, car) => LeftBehind::AisleBlocked,
+            true => LeftBehind::PassedUp,
+        }
+    }
+
+    fn left_behind(&mut self, i: usize, c: usize, stop: usize, reason: LeftBehind, early: f64) {
         self.leave_bay_line(i, c);
         let site = self.cabins[c].plan.stops[stop].stop;
         let wheeled = self.riders[i].person.wheeled();
-        let here = !matches!(self.riders[i].plan.phase, Phase::Arriving);
         let minutes = (early / 60.0).round().max(1.0) as u16;
-        let (reason, cause, anger, frustration) = if !here && early > 60.0 {
-            (
-                LeftBehind::LeftEarly,
-                Cause::BusLeftEarly { minutes },
-                0.3,
-                0.5,
-            )
-        } else if !here {
-            (LeftBehind::ArrivedLate, Cause::JustMissed, 0.0, 0.45)
-        } else if self.riders[i].person.bike() && self.riders[i].plan.left_behind {
-            (LeftBehind::BikeRackFull, Cause::BikeRackFull, 0.0, 0.4)
-        } else if wheeled && served {
-            (LeftBehind::NoRamp, Cause::RampRefused, 0.6, 0.5)
-        } else if full {
-            (LeftBehind::Full, Cause::PassedUp { full: true }, 0.1, 0.45)
-        } else {
-            (
-                LeftBehind::PassedUp,
-                Cause::PassedUp { full: false },
-                0.5,
-                0.5,
-            )
+        let (cause, anger, frustration) = match reason {
+            LeftBehind::LeftEarly => (Cause::BusLeftEarly { minutes }, 0.3, 0.5),
+            LeftBehind::ArrivedLate => (Cause::JustMissed, 0.0, 0.45),
+            LeftBehind::BikeRackFull => (Cause::BikeRackFull, 0.0, 0.4),
+            LeftBehind::NoRamp => (Cause::RampRefused, 0.6, 0.5),
+            LeftBehind::NoSecurement => (Cause::SecurementAreaTaken, 0.15, 0.5),
+            LeftBehind::Full => (Cause::PassedUp { full: true }, 0.1, 0.45),
+            LeftBehind::AisleBlocked => (Cause::PassedUp { full: true }, 0.3, 0.5),
+            LeftBehind::PassedUp => (Cause::PassedUp { full: false }, 0.5, 0.5),
         };
         self.emit(i, EventKind::LeftBehind { stop: site, reason });
         self.lose_bags(i, c);
@@ -711,7 +737,8 @@ impl World {
             let early = f64::from(cabin.plan.stops[origin].departure.0)
                 - cabin.departed[origin].unwrap_or(self.clock);
             self.riders[i].plan.phase = Phase::Arriving;
-            self.left_behind(i, c, origin, true, false, early);
+            let reason = self.reason_left(i, c, true, early);
+            self.left_behind(i, c, origin, reason, early);
             self.riders[i].plan.phase = Phase::Waiting;
             return;
         }
@@ -884,8 +911,14 @@ impl World {
             }
         }
 
-        let cabin = &self.cabins[c];
-        let room = cabin.load < cabin.capacity();
+        let clear = q.off.is_empty() && !self.alighting(c, car, door);
+        if open && clear && away < 4.0 {
+            let fits = self.fits(i, c, car);
+            if !fits && wheeled && !self.riders[i].plan.turned_away {
+                self.feel(i, Cause::SecurementAreaTaken, Emotion::Frustrated, 0.4);
+            }
+            self.riders[i].plan.turned_away = !fits;
+        }
         // Somebody waiting for the ramp does not hold up the rest.
         let ahead = q.on[..k].iter().any(|w| {
             self.index(w.1).is_some_and(|j| {
@@ -896,32 +929,19 @@ impl World {
                     && (self.position(j) - self.position(i)).length() < 6.0
             })
         });
-        let clear = q.off.is_empty() && !self.alighting(c, car, door);
+        let cabin = &self.cabins[c];
         if away < 0.5
             && open
-            && room
             && clear
             && !ahead
+            && !self.riders[i].plan.turned_away
             && (ready || stowed)
             && cabin.door_free[car][door] <= clock
         {
-            // Whoever has a bag below already has a place.
-            let cabin = &self.cabins[c];
-            if !cabin.cars[0].bays.is_empty()
-                && !self.below(i)
-                && cabin.load + self.bags_ahead(c) >= cabin.capacity()
-            {
-                self.riders[i].plan.turned_away = true;
+            if self.blocked(c, car) {
+                self.meet_crowd(i, c);
                 return;
             }
-            if wheeled && self.free_area(c, car).is_none() {
-                if !self.riders[i].plan.turned_away {
-                    self.riders[i].plan.turned_away = true;
-                    self.feel(i, Cause::SecurementAreaTaken, Emotion::Frustrated, 0.4);
-                }
-                return;
-            }
-            self.riders[i].plan.turned_away = false;
             self.board(i, c);
         }
     }
@@ -1256,7 +1276,7 @@ impl World {
         self.moving(i);
     }
 
-    fn in_area(&self, c: usize, car: usize, area: usize) -> Vec<usize> {
+    pub(crate) fn in_area(&self, c: usize, car: usize, area: usize) -> Vec<usize> {
         let cabin = &self.cabins[c];
         cabin.cars[car]
             .seats
@@ -1322,7 +1342,7 @@ impl World {
         }
     }
 
-    fn route_inside(&mut self, i: usize, c: usize, to: Vec3) {
+    pub(crate) fn route_inside(&mut self, i: usize, c: usize, to: Vec3) {
         let car = self.riders[i].plan.car;
         let aisle = &self.cabins[c].cars[car].aisle;
         let at = |x: f32| -> DVec3 {

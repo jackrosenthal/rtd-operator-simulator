@@ -179,20 +179,6 @@ impl World {
             .any(|b| matches!(b.place, BagPlace::Bay(_)))
     }
 
-    /// Riders on the ground whose bags are, or are about to be, in a bay.
-    pub(crate) fn bags_ahead(&self, c: usize) -> usize {
-        let id = self.cabins[c].id;
-        self.riders
-            .iter()
-            .filter(|r| {
-                let stowed = r.bags.iter().any(|b| matches!(b.place, BagPlace::Bay(_)));
-                r.journey.vehicle == Some(id)
-                    && r.journey.boarded.is_none()
-                    && (stowed || r.plan.phase == Phase::Stowing)
-            })
-            .count()
-    }
-
     /// Sends a rider with big bags to a bay.  Returns whether there is
     /// something to stow and room for the bags.
     pub(crate) fn head_for_bay(&mut self, i: usize, c: usize) -> bool {
@@ -202,7 +188,7 @@ impl World {
         }
         let bays = bays.len();
         // A bag below needs its rider aboard.
-        if self.cabins[c].load + self.bags_ahead(c) >= self.cabins[c].capacity() {
+        if !self.fits(i, c, 0) {
             return false;
         }
         let below = 0.35 * self.rate(i, SituationKind::BayLuggage);

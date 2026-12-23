@@ -228,6 +228,9 @@ impl ScriptedDriver {
             return false;
         }
         let last = stop + 1 == self.plan.stops.len();
+        if !last && world.may_pass(self.id, stop) {
+            return false;
+        }
         let Some(cabin) = world.cabin(self.id) else {
             return last;
         };

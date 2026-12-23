@@ -1463,17 +1463,10 @@ impl World {
     }
 
     fn ask_to_move(&mut self, c: usize, rider: Option<RiderId>, tone: Tone) {
-        let vehicle = self.cabins[c].id;
         let curtly = tone == Tone::Curt;
         let targets: Vec<usize> = match rider {
             Some(id) => self.index(id).into_iter().collect(),
-            None => (0..self.riders.len())
-                .filter(|i| {
-                    let r = &self.riders[*i];
-                    let front = matches!(r.place, Place::Aboard { vehicle: v, pos, .. } if v == vehicle && pos.x > -6.0);
-                    front && r.standing.is_some() && r.plan.phase == Phase::Riding
-                })
-                .collect(),
+            None => self.front_standees(c),
         };
         for i in targets {
             if self.riders[i].plan.phase != Phase::Riding || self.riders[i].person.wheeled() {
@@ -1484,7 +1477,10 @@ impl World {
                 self.feel(i, Cause::AskedToMove { curtly }, Emotion::Frustrated, 0.2);
             }
             if self.chance(i, if curtly { 0.85 } else { 0.94 }) {
-                self.give_way(i, c);
+                match rider {
+                    Some(_) => self.give_way(i, c),
+                    None => drop(self.move_back(i, c)),
+                }
             }
         }
     }
@@ -1557,6 +1553,9 @@ impl World {
                 }
                 EventKind::AssistanceNeeded(Assistance::Straps | Assistance::ReleaseStraps) => {
                     (3.0, OperatorAction::Secure { rider })
+                }
+                EventKind::AssistanceNeeded(Assistance::MoveBack) => {
+                    (1.5, OperatorAction::AskToMove { rider: None, tone })
                 }
                 EventKind::AssistanceNeeded(Assistance::AfterFall) => {
                     (5.0, OperatorAction::CheckOn { rider })

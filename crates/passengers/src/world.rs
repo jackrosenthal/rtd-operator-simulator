@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 
 use glam::{DVec3, Vec3};
+use rand::seq::IndexedRandom;
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg32;
 use rtd_core::network::{Mode, StopIx};
@@ -15,6 +16,7 @@ use crate::arrivals::{self, Arrival};
 use crate::baggage::{self, Bag, BagPlace, BayLine};
 use crate::character::{Band, CabinTone, Characters, SituationKind};
 use crate::conversation::Talk;
+use crate::crowding::PassUp;
 use crate::env::{Environment, Settings};
 use crate::event::*;
 use crate::generate::{self, Party};
@@ -57,6 +59,8 @@ pub struct VehicleCabin {
     pub cars: Vec<Interior>,
     /// Somebody has rung for the next stop.
     pub stop_requested: bool,
+    /// When somebody at this stop last failed to get past the standees.
+    pub(crate) crowd_noted: Option<f64>,
     /// Riders on board.
     pub load: usize,
     /// Index into `plan.stops` of the next stop to serve.
@@ -306,6 +310,7 @@ pub struct World {
     pub(crate) riders: Vec<Rider>,
     pub(crate) cabins: Vec<VehicleCabin>,
     pub(crate) events: Vec<Event>,
+    pub(crate) pass_ups: Vec<(VehicleId, PassUp)>,
     pub(crate) shared: Recent,
     pub(crate) talks: Vec<Talk>,
     /// Conversations heard lately.
@@ -328,6 +333,7 @@ impl World {
             riders: Vec::new(),
             cabins: Vec::new(),
             events: Vec::new(),
+            pass_ups: Vec::new(),
             shared: Recent::default(),
             talks: Vec::new(),
             said: VecDeque::new(),
@@ -387,7 +393,7 @@ impl World {
                 r.journey.vehicle == Some(vehicle) && r.plan.other_route.is_none()
             })
             .filter(|(r, cabin)| match r.plan.phase {
-                Phase::ToVehicle => cabin.load < cabin.capacity() && !r.plan.turned_away,
+                Phase::ToVehicle => !r.plan.turned_away,
                 Phase::Stowing | Phase::Retrieving | Phase::LoadingBike => true,
                 Phase::ToDoor | Phase::AtDoor | Phase::ReleasingStraps => cabin
                     .berthed
@@ -471,6 +477,7 @@ impl World {
         self.cabins.push(VehicleCabin {
             id,
             stop_requested: false,
+            crowd_noted: None,
             load: 0,
             next_stop: from,
             berthed: None,
@@ -524,8 +531,15 @@ impl World {
                     self.riders.truncate(range.start);
                     continue;
                 }
+                // Those without a place took another bus.
+                let cars = 0..self.cabins[c].cars.len();
+                let roomy: Vec<usize> = cars.filter(|k| self.fits(range.start, c, *k)).collect();
+                let Some(&car) = roomy.choose(&mut self.rng) else {
+                    self.riders.truncate(range.start);
+                    continue;
+                };
                 for i in range {
-                    self.place_aboard(i, c);
+                    self.place_aboard(i, c, car);
                     self.riders[i].journey.boarded = Some(boarded);
                 }
             }
@@ -593,6 +607,7 @@ impl World {
         self.ticks += 1;
         if self.ticks.is_multiple_of(10) {
             self.survey_cabins();
+            self.shuffle_back();
             self.carry_on_talks();
         }
         for v in vehicles {
@@ -1023,9 +1038,8 @@ impl World {
     }
 
     /// Puts a rider straight into a seat or a standing spot.
-    fn place_aboard(&mut self, i: usize, c: usize) {
+    fn place_aboard(&mut self, i: usize, c: usize, car: usize) {
         let vehicle = self.cabins[c].id;
-        let car = self.rng.random_range(0..self.cabins[c].cars.len());
         let r = &mut self.riders[i];
         r.plan.car = car;
         r.plan.phase = Phase::Riding;
@@ -1053,6 +1067,9 @@ impl World {
                     pos: area.pos,
                 };
                 self.settle(i, c);
+                for j in self.in_area(c, car, k) {
+                    self.claim_place(j, c, true);
+                }
                 return;
             }
         }
@@ -1071,16 +1088,26 @@ impl World {
             .take()
             .filter(|(k, s)| *k == car && self.cabins[c].seats[car][usize::from(*s)].is_none())
             .map(|(_, s)| usize::from(s))
-            .or_else(|| self.choose_seat(i, c));
+            .or_else(|| self.choose_seat(i, c, true));
+        let stand = if seat.is_none() {
+            self.choose_stand(i, c)
+        } else {
+            None
+        };
+        let seat = match stand {
+            Some(_) => None,
+            None => seat.or_else(|| self.choose_seat(i, c, false)),
+        };
         let pos = if let Some(s) = seat {
             self.cabins[c].seats[car][s] = Some(id);
             self.riders[i].seat = Some(s as u16);
             self.cabins[c].cars[car].seats[s].pos
-        } else if let Some(s) = self.choose_stand(i, c) {
+        } else if let Some(s) = stand {
             self.cabins[c].stands[car][s] = Some(id);
             self.riders[i].standing = Some(s as u16);
             self.cabins[c].cars[car].standing[s].pos
         } else {
+            // Carried past the stop, after somebody else took the place.
             let Place::Aboard { pos, .. } = self.riders[i].place else {
                 return Vec3::ZERO;
             };
@@ -1107,7 +1134,8 @@ impl World {
         }
     }
 
-    fn choose_seat(&mut self, i: usize, c: usize) -> Option<usize> {
+    /// `picky` riders may prefer to stand.
+    fn choose_seat(&mut self, i: usize, c: usize, picky: bool) -> Option<usize> {
         let car = self.riders[i].plan.car;
         let cabin = &self.cabins[c];
         let interior = &cabin.cars[car];
@@ -1124,7 +1152,7 @@ impl World {
         let free = taken.iter().filter(|s| s.is_none()).count();
         let stops_left = usize::from(r.journey.destination).saturating_sub(cabin.next_stop);
         let mut rng = r.plan.rng.clone();
-        let restless = !needs && !r.person.is_child() && r.person.condition.fatigue < 0.5;
+        let restless = picky && !needs && !r.person.is_child() && r.person.condition.fatigue < 0.5;
         if restless && (rng.random::<f32>() < if stops_left <= 2 { 0.25 } else { 0.03 }) {
             self.riders[i].plan.rng = rng;
             return None;

@@ -117,6 +117,86 @@ fn boardings_and_alightings_average_the_counts() {
     );
 }
 
+/// Many more riders than places.
+fn crush() -> Run {
+    let mut run = Run::default().seed(3);
+    let last = run.plan.stops.len() - 1;
+    for s in &mut run.plan.stops[..last] {
+        s.boardings = 25.0;
+        s.alightings = 0.0;
+    }
+    run.settings.rates.variation = 0.0;
+    run.settings.rates.mobility_aids = 4.0;
+    run
+}
+
+#[test]
+fn everybody_aboard_a_full_bus_has_a_place() {
+    let mut fullest = Fullness::Seats;
+    let mut unplaced = BTreeMap::new();
+    let events = crush().go(|w| {
+        let Some(cabin) = w.cabin(BUS) else { return };
+        fullest = fullest.max(w.fullness(BUS).unwrap());
+        for r in w.aboard(BUS) {
+            let placed = r.seat.is_some() || r.standing.is_some() || r.securement.is_some();
+            let leaving = usize::from(r.journey.destination) <= cabin.next_stop;
+            let steps = unplaced.entry(r.id).or_insert(0);
+            *steps = if placed || leaving { 0 } else { *steps + 1 };
+            // Paying and folding a stroller take well below a minute.
+            assert!(*steps < 600, "{:?} {:?}", r.id, r.activity.kind);
+        }
+    });
+    assert_eq!(fullest, Fullness::Full);
+    let full = |e: &Event| {
+        matches!(
+            e.kind,
+            EventKind::LeftBehind {
+                reason: LeftBehind::Full,
+                ..
+            }
+        )
+    };
+    assert!(events.iter().any(full));
+}
+
+#[test]
+fn standees_move_back_when_asked() {
+    let asked = |automatic_operator| {
+        let mut run = crush();
+        run.settings.automatic_operator = automatic_operator;
+        let mut blocked = 0;
+        let events = run.go(|w| {
+            blocked += u32::from(w.fullness(BUS) == Some(Fullness::Blocked));
+        });
+        let calls = events
+            .iter()
+            .any(|e| e.kind == EventKind::AssistanceNeeded(Assistance::MoveBack));
+        assert!(calls);
+        blocked
+    };
+    assert!(2 * asked(true) < asked(false));
+}
+
+#[test]
+fn a_pass_up_needs_a_full_bus_and_nobody_whom_rtd_protects() {
+    let p = |riders, protected, served, fullness| {
+        let stop = rtd_core::network::StopIx(0);
+        PassUp {
+            stop,
+            riders,
+            protected,
+            served,
+            fullness,
+        }
+        .verdict()
+    };
+    assert_eq!(p(2, 0, false, Fullness::Full), PassUpVerdict::Justified);
+    assert_eq!(p(2, 1, false, Fullness::Full), PassUpVerdict::MustServe);
+    assert_eq!(p(1, 1, true, Fullness::Full), PassUpVerdict::Justified);
+    assert_eq!(p(2, 0, true, Fullness::Blocked), PassUpVerdict::AskFirst);
+    assert_eq!(p(2, 0, false, Fullness::Seats), PassUpVerdict::Unjustified);
+}
+
 /// Seconds between boardings through one door, while the line lasts.
 #[test]
 fn boarding_takes_a_few_seconds_each() {

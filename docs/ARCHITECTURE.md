@@ -160,14 +160,27 @@ joints of `rtd_people::Bone`.  Images hold color relative to the mean of each
 garment, skin, and hair, so that `Figure::colors` can dye them.
 
 `rtd-people` picks a body and a head for each `Appearance`, joins them, and
-changes build, height, features, and colors.  Images load on demand, and are
-freed when nobody wears them.  Without the pack, the crate generates simpler
+changes build, height, features, and colors.  One mesh holds the head, the
+body, and everything worn, so a person costs one draw for each kind of surface:
+opaque, cut out, and clear glass.  Images load on demand, and are freed when
+nobody wears them.  Without the pack, the crate generates simpler
 people.
 
 Motion comes in two layers.  Recorded clips stand, sit, walk, and gesture, and
 a plan for the current `ActivityKind` moves hands to rails, cards, bags, and
 wheels with inverse kinematics.  `Arm::free` tells how far the clips drive an
 arm.
+
+## Full vehicles
+
+`World::fullness` tells how much room a vehicle has.  A rider boards only when
+a seat, a standing spot, or a securement area is left for the whole party.  In
+`Fullness::Blocked`, standees fill the front of a bus while places behind them
+are free, and `OperatorAction::AskToMove` sends them back.
+
+Whoever the vehicle leaves for lack of room, or on purpose, is counted in a
+`PassUp`, whose `verdict` tells a justified pass-up from the rest.
+`World::may_pass` tells whether a full bus may drive past a stop.
 
 ## Testing the game
 
