@@ -10,12 +10,13 @@ use rtd_passengers::{
 use super::Detail;
 use super::common::{cabin_lights, windshield_trim};
 use super::gillig::{FLOOR, GLASS, Plan, VENT};
-use crate::build::Builder;
+use crate::build::{Builder, rim};
 use crate::interior::*;
 use crate::model::{Level, VehicleModel};
 use crate::palette::{self, Mat};
 use crate::parts::*;
-use crate::region::Region;
+use crate::patch::Flat;
+use crate::region::{Region, rounded_rect};
 
 /// Inner face of the walls, and the height at which the panels change color.
 const WALL: f32 = 1.225;
@@ -23,6 +24,8 @@ const SPLIT: f32 = 1.44;
 const DECK: f32 = 0.80;
 /// Step under the curb-side bench of the 29-foot buses.
 const PLATFORM: f32 = FLOOR + 0.10;
+/// Top of the curb-side wheel housing of the 29-foot buses, which holds seats.
+const HOUSING: f32 = 0.98;
 const CEILING: Ceiling = Ceiling {
     x: [0.0; 2],
     wall: glam::Vec2::new(1.205, 2.515),
@@ -67,13 +70,14 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
         st.bench(4.40, 3, 1.0, FLOOR, WALL, style, SeatKind::Flip(1));
         securements = vec![(3.67, 1.0), (5.05, 1.0)];
         st.bench(2.94, 4, -1.0, PLATFORM, WALL, style, SeatKind::Priority);
+        st.bench(1.99, 2, -1.0, HOUSING - 0.42, WALL, style, reg);
         for side in [-1.0, 1.0] {
             for k in 0..2 {
                 let s = deck + 0.52 + 0.71 * k as f32;
                 st.pair(s, side, DECK, WALL, style, reg, false);
             }
-            st.bench(deck + 1.58, 1, side, DECK, WALL, style, reg);
         }
+        st.bench(deck + 1.58, 1, -1.0, DECK, WALL, style, reg);
         st.rear_row(rear - 0.32, 5, DECK + 0.15, WALL, style);
     } else {
         st.bench(3.05, 3, -1.0, FLOOR, WALL, style, SeatKind::Flip(0));
@@ -276,8 +280,17 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
     if p.short {
         let end = r.door[1][0] - 0.03;
         wheel_box(b, -1.0, [w1, end], [FLOOR, PLATFORM], WALL, 0.60, 0x6b7073);
+        wheel_box(b, -1.0, [w0, w1], [FLOOR, HOUSING], WALL, 0.60, 0x3d4550);
+        if near {
+            for (s, z) in [(w1 + 0.005, HOUSING), (end - 0.02, PLATFORM + 0.36)] {
+                divider(b, v3(-s, -WALL, z));
+            }
+        }
     }
     for side in [-1.0f32, 1.0] {
+        if p.short && side < 0.0 {
+            continue;
+        }
         let s = if side < 0.0 { [w0, w1] } else { [1.88, w1] };
         let (at, normal) = front_housing(b, side, s, [FLOOR, 1.10], WALL);
         if cab && side < 0.0 {
@@ -527,4 +540,19 @@ fn layout(spec: &VehicleSpec, r: &Room) -> Interior {
         v3(-r.wheels[1] - 0.3, 0.75, FLOOR),
     ];
     out
+}
+
+/// Steel hoop around a perforated panel, from the curb-side wall at `at`.
+fn divider(b: &mut Builder, at: Vec3) {
+    let hoop =
+        [(0.10, 0.0), (0.10, 0.36), (0.56, 0.36), (0.56, 0.0)].map(|(y, z)| at + v3(0.0, y, z));
+    pole(b, &hoop, 0.09);
+    let segs = b.segs(5, 1);
+    let panel = rounded_rect(v2(0.11, 0.04), v2(0.55, 0.35), [0.07; 4], segs);
+    b.set(Mat::Steel, 0x8f8e8a);
+    for y in [1.0, -1.0] {
+        let f = Flat::new(at, Vec3::Y * y, Vec3::Z);
+        let r = Region::polygon(panel.iter().map(|q| v2(q.x * y, q.y)));
+        b.sheet(&f, &r, 0.002, rim(0.0, 0.0));
+    }
 }

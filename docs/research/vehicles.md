@@ -191,8 +191,10 @@ inferred for RTD.  The roster gives a lighter curb mass, 26,000 lb.
   The rear platform holds pairs on both sides and a five-seat rear row.  **C**
   [photos][gdt]
 - **29-foot.**  The street side has a row of folding aisle-facing seats and an
-  automated wheelchair restraint.  The curb side has pairs.  The rear platform
-  holds pairs and the rear row.  **C** [photos][gdt]
+  automated wheelchair restraint.  On the curb side, two aisle-facing seats sit
+  on the wheel box, and four more on a low platform behind them, with a
+  perforated steel divider after each group.  The rear platform holds pairs and
+  the rear row.  **C** [photos of 3006][gdt]
 
 ### Cab
 

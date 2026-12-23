@@ -743,9 +743,8 @@ pub fn wheel_box(
     extrude(b, &section, [-s[1], -s[0]], v2(0.0, z[1] + 1.0));
     section.push(v2(y0, z[0]));
     let end = Region::polygon(section);
-    for (x, n) in [(-s[0], Vec3::X), (-s[1], Vec3::NEG_X)] {
-        let f = Flat::new(v3(x, 0.0, 0.0), n, Vec3::Z);
-        let flip = f.at(v2(1.0, 0.0)).y;
+    for (x, flip) in [(-s[0], 1.0), (-s[1], -1.0)] {
+        let f = Flat::new(v3(x, 0.0, 0.0), Vec3::Y * flip, Vec3::Z);
         b.sheet(&f, &end.map(|q| v2(q.x * flip, q.y)), 0.0, rim(0.0, 0.0));
     }
     b.set(Mat::Steel, 0xb9b7b0);
