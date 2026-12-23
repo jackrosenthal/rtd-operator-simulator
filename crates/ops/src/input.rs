@@ -68,6 +68,9 @@ pub struct Surroundings {
     pub connection_in_sight: Option<bool>,
     /// Seconds until the next vehicle of the route.
     pub follower_headway: Option<f32>,
+    /// Meters left of the drive to the first stop, while the vehicle keeps to
+    /// the planned way there.
+    pub to_first_stop: Option<f32>,
     /// Trains only.
     pub rail: Option<RailScene>,
 }

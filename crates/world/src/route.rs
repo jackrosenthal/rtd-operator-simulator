@@ -156,6 +156,18 @@ impl World {
         to: DVec3,
         driver: Driver,
     ) -> Option<Route> {
+        self.route_between(from, heading, to, None, driver)
+    }
+
+    /// Like [`World::route_from`], arriving in the direction of `facing`.
+    pub fn route_between(
+        &self,
+        from: DVec3,
+        heading: Option<f64>,
+        to: DVec3,
+        facing: Option<f64>,
+        driver: Driver,
+    ) -> Option<Route> {
         let roads = &*self.roads;
         let near = |p: DVec3, heading| -> Option<LaneHit> {
             self.lanes.nearest(roads, p, heading, 100.0, |e, kind| {
@@ -165,7 +177,10 @@ impl World {
                         || kind == LaneKind::Bus && driver == Driver::Bus)
             })
         };
-        let (start, goal) = (near(from, heading)?, near(to, None)?);
+        let (start, goal) = (near(from, heading)?, near(to, facing)?);
+        let arriving = roads.edges[goal.edge.ix()].lanes[goal.lane].forward;
+        let ends = |forward: bool| facing.is_none() || forward == arriving;
+
         let lengths = &self.lengths;
         let travel = |e: u32, meters: f64| {
             let edge = &roads.edges[e as usize];
@@ -192,7 +207,7 @@ impl World {
             let state = start.edge.0 * 2 + forward as u32;
             let whole = lengths[start.edge.ix()] as f64;
             let ahead = goal.dist - start.dist;
-            if goal.edge == start.edge && (ahead >= 0.0) == forward {
+            if goal.edge == start.edge && (ahead >= 0.0) == forward && ends(forward) {
                 let time = travel(start.edge.0, ahead.abs());
                 if found.is_none_or(|f| time < f.0) {
                     found = Some((time, state));
@@ -250,7 +265,7 @@ impl World {
                     turn += FORBIDDEN;
                 }
                 let whole = lengths[n.ix()] as f64;
-                if n == goal.edge {
+                if n == goal.edge && ends(f) {
                     let part = if f { goal.dist } else { whole - goal.dist };
                     let time = cost + turn + travel(n.0, part);
                     if found.is_none_or(|b| time < b.0) {

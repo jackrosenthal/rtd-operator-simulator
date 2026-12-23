@@ -522,15 +522,15 @@ impl Sim {
                 } else {
                     0
                 };
-                let to = self.stop_position(t);
+                let (to, facing) = self.first_place(t);
                 self.world
                     .as_ref()
-                    .and_then(|w| leg::between(w, front, heading, to))
+                    .and_then(|w| leg::between(w, front, heading, to, Some(facing)))
             }
             LegKind::PullIn => self.garage().and_then(|to| {
                 self.world
                     .as_ref()
-                    .and_then(|w| leg::between(w, front, heading, to))
+                    .and_then(|w| leg::between(w, front, heading, to, None))
             }),
         };
         self.end_riding();
@@ -564,16 +564,19 @@ impl Sim {
         }
     }
 
-    fn stop_position(&self, trip: usize) -> DVec3 {
+    /// Where a trip's first stop is, and which way the bus faces there.
+    fn first_place(&self, trip: usize) -> (DVec3, f64) {
         let net = &self.schedule.net;
         let p = &net.patterns[self.pattern_of(trip).ix()];
         let shape = &net.shapes[p.shape.ix()];
         let s = p.stops[0].dist;
-        let i = shape
-            .dist
-            .partition_point(|&d| d < s)
-            .min(shape.path.len() - 1);
-        shape.path[i].map(f64::from).into()
+        let end = shape.path.len() - 1;
+        let i = shape.dist.partition_point(|&d| d <= s).clamp(1, end);
+        let at = |i: usize| DVec3::from(shape.path[i].map(f64::from));
+        let (from, along) = (at(i - 1), at(i) - at(i - 1));
+        let share = (s - shape.dist[i - 1]) / (shape.dist[i] - shape.dist[i - 1]).max(0.01);
+        let place = from + along * f64::from(share.clamp(0.0, 1.0));
+        (place, along.y.atan2(along.x))
     }
 
     /// Puts the vehicle where the current phase begins.
@@ -581,10 +584,10 @@ impl Sim {
         let garage = self.garage();
         match self.ops.phase() {
             Phase::Report | Phase::PreTrip | Phase::PullOut if !self.rail() => {
-                let to = self.stop_position(0);
+                let (to, facing) = self.first_place(0);
                 let line = garage
                     .zip(self.world.as_ref())
-                    .and_then(|(g, w)| leg::between(w, g, None, to));
+                    .and_then(|(g, w)| leg::between(w, g, None, to, Some(facing)));
                 if let Some(line) = line {
                     self.leg = Leg {
                         kind: LegKind::PullOut,
@@ -1346,6 +1349,11 @@ impl Sim {
             place.division = true;
         }
 
+        if matches!(self.leg.kind, LegKind::PullOut | LegKind::Deadhead(_))
+            && self.aside.abs() < 30.0
+        {
+            around.to_first_stop = Some((self.leg.line.length() - self.dist) as f32);
+        }
         let mut entered = None;
         if let (Line::Road(course), Some(world)) = (&self.leg.line, &self.world) {
             if let Some(e) = course.path.leg_at(self.dist).and_then(|l| l.edge) {

@@ -178,11 +178,18 @@ fn road_path(roads: Option<&RoadGraph>, shape: &Shape) -> RoadPath {
     }
 }
 
-/// A drive over the streets, or `None` where no route exists.
-pub fn between(world: &World, from: DVec3, heading: Option<f64>, to: DVec3) -> Option<Line> {
-    let route = world
-        .route_from(from, heading, to, Driver::Bus)
-        .or_else(|| world.route_from(from, None, to, Driver::Bus))?;
+/// A drive over the streets, or `None` where no route exists.  Arrives in the
+/// direction of `facing` where possible.
+pub fn between(
+    world: &World,
+    from: DVec3,
+    heading: Option<f64>,
+    to: DVec3,
+    facing: Option<f64>,
+) -> Option<Line> {
+    let route = [(heading, facing), (heading, None), (None, None)]
+        .into_iter()
+        .find_map(|(h, f)| world.route_between(from, h, to, f, Driver::Bus))?;
     let path = world.route_path(&route, Driver::Bus);
     let path = match heading {
         Some(h) => join(&world.roads, path, from, h),

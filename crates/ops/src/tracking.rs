@@ -51,6 +51,9 @@ pub struct Motion {
     pub heading: DVec2,
     pub speed: f64,
     pub doors_open: bool,
+    /// Still on the way to the first stop, which can use the trip's path, or
+    /// pass the stop itself.  Only stopping there counts.
+    pub approaching: bool,
 }
 
 /// How far before and after the sign a vehicle still serves the stop.
@@ -166,6 +169,9 @@ impl Tracker {
         let mut out = Vec::new();
         let dt = self.last_time.map_or(0.0, |t| m.time - t);
         self.last_time = Some(m.time);
+        if m.approaching && !self.begun && m.speed.abs() >= STOPPED {
+            return out;
+        }
         self.locate(m, dt, &mut out);
         if m.speed.abs() < STOPPED {
             self.rest = Some((self.dist, m.time));

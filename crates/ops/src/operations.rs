@@ -38,6 +38,8 @@ const REPORT_GRACE: f64 = 180.0;
 const HELP_GRACE: f64 = 120.0;
 /// Distance which counts as leaving a place.
 const MOVED_OFF: f64 = 30.0;
+/// Meters left where the drive to the first stop is over.
+const GATE: f32 = 5.0;
 
 /// How to run a shift.
 #[derive(Clone, Debug)]
@@ -916,6 +918,7 @@ impl Operations {
             heading: heading.normalize_or_zero(),
             speed: f64::from(o.vehicle.speed),
             doors_open: o.vehicle.doors.iter().any(|&d| d > 0.1),
+            approaching: o.around.to_first_stop.is_some_and(|d| d > GATE),
         });
         for e in events {
             match e {

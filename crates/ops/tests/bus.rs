@@ -851,3 +851,28 @@ fn only_airport_rides_cost_the_airport_fare() {
         assert!(script.contains(fare), "{script}");
     }
 }
+
+#[test]
+fn the_way_to_the_first_stop_can_use_the_route() {
+    let t = trip("15", "Union Station", 200.0, noon(), &NAMES);
+    let mut r = Rig::new(setup(assignment(vec![t])), StartAt::Report);
+    r.time = f64::from(noon().0 - 600 - 960);
+    r.around.place.division = true;
+    r.tick();
+    r.act(Action::SignIn);
+    r.act(Action::LogOn {
+        employee: "21070".into(),
+        block: "15 1".into(),
+    });
+    r.act(Action::ProgramFarebox);
+    r.wait_until(f64::from(noon().0 - 600));
+    r.around.place.division = false;
+    r.around.to_first_stop = Some(900.0);
+    r.drive(r.stop_x(0, 0) + 250.0, 28.0, false);
+    assert_eq!(r.ops.phase(), Phase::PullOut);
+    // Around the block, and back.
+    r.x = r.stop_x(0, 0) - 120.0;
+    r.around.to_first_stop = Some(4.0);
+    r.pull_up(0, 0);
+    assert_eq!(r.ops.phase(), Phase::Layover { trip: 0 });
+}
