@@ -3,7 +3,7 @@
 
 pub mod autopilot;
 pub mod cab;
-mod cabin;
+pub mod cabin;
 pub mod cost;
 pub mod course;
 pub mod duty;
@@ -1324,7 +1324,7 @@ impl Sim {
             if let Some(e) = course.path.leg_at(self.dist).and_then(|l| l.edge) {
                 let edge = &world.roads.edges[e as usize];
                 place.freeway = matches!(edge.class, RoadClass::Motorway);
-                place.station = course::station(edge);
+                place.station = course.in_station(self.dist);
             }
             let near = course.controls_ahead(self.dist - 60.0, 240.0);
             place.in_intersection = near
@@ -1369,13 +1369,17 @@ impl Sim {
         }
 
         if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
-            self.ahead = street.lead(course, self.dist, 130.0, |_| 0.0);
+            // Swinging wide for a right turn puts the front into the next lane.
+            let (dist, wide) = (self.dist, self.aside.max(0.0));
+            self.ahead = street.lead(course, dist, 130.0, |at| {
+                wide * (1.0 - (at - dist) / 12.0).clamp(0.0, 1.0)
+            });
             around.lead = self
                 .ahead
                 .map(|a| a.lead)
                 .filter(|l| l.id < street::ON_FOOT);
             around.adjacent_traffic_speed = street.traffic.adjacent_speed().map(|v| v as f32);
-            around.hazard = street.traffic.hazard();
+            around.hazard = street.traffic.hazard() || street.sudden;
         }
         if let (LegKind::Trip(_), Some(t)) = (self.leg.kind, self.ops.tracker())
             && let Some(i) = t.next_stop()
@@ -1434,7 +1438,8 @@ impl Sim {
             return RailScene::default();
         };
         RailScene {
-            on_curve: track.path.at(self.dist).curvature.abs() > 1.0 / 600.0,
+            track: track.kind(self.dist),
+            on_curve: track.curves(self.dist),
             signal: self.street.as_ref().and_then(Street::block_signal),
             ..RailScene::default()
         }

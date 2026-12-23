@@ -1106,7 +1106,7 @@ impl Layouts {
         let array = Slot::Tex(Dim::D2Array);
         let flat = Slot::Tex(Dim::D2);
         let mut scene = vec![Slot::Storage; 9];
-        scene.extend([array; 16]);
+        scene.extend([array; 18]);
         Self {
             scene: layout(gpu, "scene", raster, &scene),
             light: layout(

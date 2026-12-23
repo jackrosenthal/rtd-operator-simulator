@@ -377,14 +377,15 @@ impl World {
 
     /// Riders in line at the doors, or running for them.  Leaves out those for
     /// whom the vehicle has no room.
-    pub fn at_doors(&self, vehicle: VehicleId) -> usize {
-        let Some(cabin) = self.cabin(vehicle) else {
-            return 0;
-        };
+    pub fn at_doors(&self, vehicle: VehicleId) -> impl Iterator<Item = &Rider> {
+        let cabin = self.cabin(vehicle);
         self.riders
             .iter()
-            .filter(|r| r.journey.vehicle == Some(vehicle) && r.plan.other_route.is_none())
-            .filter(|r| match r.plan.phase {
+            .filter_map(move |r| Some((r, cabin?)))
+            .filter(move |(r, _)| {
+                r.journey.vehicle == Some(vehicle) && r.plan.other_route.is_none()
+            })
+            .filter(|(r, cabin)| match r.plan.phase {
                 Phase::ToVehicle => cabin.load < cabin.capacity() && !r.plan.turned_away,
                 Phase::Stowing | Phase::Retrieving | Phase::LoadingBike => true,
                 Phase::ToDoor | Phase::AtDoor | Phase::ReleasingStraps => cabin
@@ -397,7 +398,7 @@ impl World {
                 }
                 _ => false,
             })
-            .count()
+            .map(|(r, _)| r)
     }
 
     /// Somebody who boards or leaves needs the ramp.

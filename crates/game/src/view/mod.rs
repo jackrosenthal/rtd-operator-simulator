@@ -228,15 +228,17 @@ impl View {
             None => {}
         }
         self.mark_stop(sim);
-        self.place_fleet(sim, f, eye, dt);
+        let mut drivers = self.place_fleet(sim, f, eye, dt);
         let props = sim.street.as_ref().map_or(&[][..], |s| s.traffic.props());
         self.scene.label = "road work";
         self.props
             .update(&mut self.scene, &self.palette, props, sim.time);
-        let outside = self.rig.mode != Mode::Seat;
+        if self.rig.mode != Mode::Seat {
+            drivers.extend(fleet::Driver::player(sim, f));
+        }
         self.scene.label = "people";
         self.people
-            .update(&mut self.scene, sim, f, eye, outside, dt);
+            .update(&mut self.scene, sim, f, eye, &drivers, dt);
     }
 
     /// Shows where the front belongs at the next stop.
@@ -255,8 +257,12 @@ impl View {
         }
     }
 
-    fn place_fleet(&mut self, sim: &Sim, f: f64, eye: DVec3, dt: f32) {
-        let Some(street) = &sim.street else { return };
+    /// Moves the other vehicles, and tells who drives those close by.
+    fn place_fleet(&mut self, sim: &Sim, f: f64, eye: DVec3, dt: f32) -> Vec<fleet::Driver> {
+        let mut drivers = Vec::new();
+        let Some(street) = &sim.street else {
+            return drivers;
+        };
         // Traffic moves ten times a second.
         let t = sim.tick_fraction(f);
         let grime = road_film(&sim.weather, sim.time);
@@ -344,6 +350,7 @@ impl View {
                 dt,
                 ambient: crate::devices::daylight(sim),
             };
+            drivers.extend(drawn.driver(v, at));
             drawn.update(&mut self.scene, v, sign, up, at);
             self.fleet.insert(v.id, drawn);
         }
@@ -352,6 +359,7 @@ impl View {
                 d.remove(&mut self.scene, self.palette.uploader());
             }
         }
+        drivers
     }
 
     /// A stand-in for a vehicle without a model.

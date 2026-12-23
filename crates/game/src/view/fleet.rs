@@ -2,7 +2,10 @@
 
 use std::sync::Arc;
 
+use glam::Vec3;
 use rtd_core::vehicle::{Blinker, Controls, Gear, VehicleSpec, VehicleState};
+use rtd_passengers::{ActivityKind, Place};
+use rtd_people::Wheel;
 use rtd_render::{Instance, InstanceId, MeshHandle, Scene, Transform, Uploader};
 use rtd_traffic::{Activity, Turning, Vehicle};
 use rtd_vehicles::{Animator, Identity, Placed, Signals, road};
@@ -10,7 +13,9 @@ use rtd_vehicles::{Animator, Identity, Placed, Signals, road};
 use super::consist::Car;
 use super::displays::{Lapse, Signs};
 use super::shop::Product;
+use crate::sim::cabin::steering;
 use crate::sim::street::rotation;
+use crate::sim::{PLAYER, Sim};
 
 /// Doors, wheels, and lamps of buses farther away stay as they are.
 const LIVELY: f64 = 220.0;
@@ -24,6 +29,60 @@ pub enum Drawn {
     /// One instance per section.
     Plain(Vec<InstanceId>),
 }
+
+/// Whoever drives a bus.
+pub struct Driver {
+    pub id: u64,
+    pub frame: Transform,
+    pub post: Post,
+}
+
+/// What a driver is busy with, in the vehicle's coordinates.
+#[derive(Clone, Copy)]
+pub enum Post {
+    Wheel(Wheel),
+    /// Straps a wheelchair to the floor.
+    Chair {
+        at: Vec3,
+        facing: f32,
+    },
+}
+
+/// Radians from the middle to the end of the steering.
+const LOCK: f32 = 8.0;
+
+impl Driver {
+    /// The player's operator, unless out of the seat.
+    pub fn player(sim: &Sim, f: f64) -> Option<Self> {
+        let mut wheel = sim.cabins.first()?.wheel?;
+        if sim.foot.is_some() {
+            return None;
+        }
+        wheel.turn = -sim.controls.steering * LOCK;
+        let chair = sim.riders.riders().iter().find_map(|r| match r.place {
+            Place::Aboard { vehicle, pos, .. }
+                if vehicle == PLAYER
+                    && matches!(r.activity.kind, ActivityKind::Securement { .. }) =>
+            {
+                Some(Post::Chair {
+                    at: pos,
+                    facing: r.facing,
+                })
+            }
+            _ => None,
+        });
+        let (p, q) = sim.poses(f)[0];
+        Some(Self {
+            id: PLAYER_SEAT,
+            frame: Transform::new(p, q.as_quat()),
+            post: chair.unwrap_or(Post::Wheel(wheel)),
+        })
+    }
+}
+
+const PLAYER_SEAT: u64 = 1 << 33;
+/// Meters from which operators show behind the glass.
+const PEEK: f64 = 45.0;
 
 pub struct Unit {
     car: Car,
@@ -39,6 +98,20 @@ pub struct Unit {
 }
 
 impl Unit {
+    /// Where the operator sits, in a bus which is close enough to look into.
+    pub fn driver(&self, v: &Vehicle, at: Moment) -> Option<Driver> {
+        let driven = v.kind == rtd_traffic::Kind::Bus && self.car.index == 0;
+        if at.away > PEEK || !driven || v.service.is_none() {
+            return None;
+        }
+        let pose = v.sections.first()?.pose_at(at.t);
+        Some(Driver {
+            id: u64::from(v.id.0),
+            frame: self.car.place(&self.spec, pose.position, rotation(&pose)),
+            post: Post::Wheel(steering(&self.product.model)?),
+        })
+    }
+
     pub fn new(
         product: Arc<Product>,
         who: &Identity,
@@ -154,6 +227,13 @@ pub struct Moment {
 }
 
 impl Drawn {
+    pub fn driver(&self, v: &Vehicle, at: Moment) -> Option<Driver> {
+        let Self::Modeled(units) = self else {
+            return None;
+        };
+        units.first()?.driver(v, at)
+    }
+
     pub fn plain(meshes: &[MeshHandle], scene: &mut Scene) -> Self {
         let add = |&mesh: &MeshHandle| scene.add(Instance::new(mesh, Transform::default()));
         Self::Plain(meshes.iter().map(add).collect())

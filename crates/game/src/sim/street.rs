@@ -12,7 +12,7 @@ use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
     Activity, Aspect, Config, Kind, Player, RailAspect, RailSignalAhead, Shape, Traffic, Vehicle,
-    VehicleId, Weather,
+    VehicleId, WalkerId, Weather,
 };
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -74,6 +74,21 @@ struct Near {
     since: f64,
 }
 
+#[derive(Clone, Copy)]
+struct Seen {
+    /// A careful operator could stop, now or earlier.
+    avoidable: bool,
+    /// When somebody moved into the way right in front.
+    cut_in: Option<f64>,
+    last: f64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Threat {
+    Vehicle(VehicleId),
+    Walker(WalkerId),
+}
+
 pub struct Street {
     pub traffic: Traffic,
     pub light: Option<Light>,
@@ -89,7 +104,9 @@ pub struct Street {
     bodies: Vec<Body>,
     /// Vehicles ahead of the bumper, and whether the player had the time to
     /// stop behind each.
-    threats: FxHashMap<VehicleId, bool>,
+    threats: FxHashMap<Threat, Seen>,
+    /// Somebody just came into the way, too close for a smooth stop.
+    pub sudden: bool,
     /// When the player last touched each vehicle.
     touched: FxHashMap<VehicleId, f64>,
     /// Trips and stops of vehicles which opened their doors already.
@@ -114,6 +131,7 @@ impl Street {
             shapes: Vec::new(),
             bodies: Vec::new(),
             threats: FxHashMap::default(),
+            sudden: false,
             touched: FxHashMap::default(),
             met: FxHashSet::default(),
         }
@@ -151,14 +169,39 @@ impl Street {
         const REACTION: f64 = 1.5;
         /// A firm stop which keeps standing riders on their feet, in m/s².
         const FIRM: f64 = 2.5;
+        /// Seconds to remember whoever a curve hides.
+        const MEMORY: f64 = 5.0;
+        let time = here.time;
         let Some(front) = player.sections.first() else {
             return;
         };
         let nose = player.position.truncate();
         let half = here.width / 2.0 + 0.2;
-        let mut seen = FxHashMap::default();
+        let ours = here.speed.max(0.0);
+        let reach = 90.0 + 4.0 * ours;
+        let mut seen = self.threats.clone();
+        seen.retain(|_, s| time - s.last < MEMORY);
+        let mut sudden = false;
+        let mut note = |who, gap: f64, theirs: f64, moving: bool| {
+            let stop = REACTION * (ours - theirs).max(0.0)
+                + (ours * ours - theirs * theirs).max(0.0) / (2.0 * FIRM);
+            let avoidable = stop < gap.max(0.1);
+            let before = self.threats.get(&who).copied();
+            sudden |= !avoidable && before.is_none_or(|b| !b.avoidable) && ours > theirs + 0.5;
+            let cut_in = match before {
+                Some(b) => b.cut_in,
+                None => (moving && gap < 15.0).then_some(time),
+            };
+            let avoidable = avoidable || before.is_some_and(|b| b.avoidable);
+            let now = Seen {
+                avoidable,
+                cut_in,
+                last: time,
+            };
+            seen.insert(who, now);
+        };
         for v in self.traffic.vehicles() {
-            if v.front().truncate().distance(nose) > 90.0 + v.length() {
+            if v.front().truncate().distance(nose) > reach + v.length() {
                 continue;
             }
             let along = v.heading().dot(front.axis);
@@ -175,18 +218,31 @@ impl Street {
             if gap.is_infinite() {
                 continue;
             }
-            let theirs = (v.speed * along).max(0.0);
-            let ours = here.speed.max(0.0);
-            let stop = REACTION * (ours - theirs).max(0.0)
-                + (ours * ours - theirs * theirs).max(0.0) / (2.0 * FIRM);
-            let before = self.threats.get(&v.id).copied().unwrap_or(false);
-            seen.insert(v.id, before || stop < gap.max(0.1));
+            note(
+                Threat::Vehicle(v.id),
+                gap,
+                (v.speed * along).max(0.0),
+                v.speed > 0.5,
+            );
+        }
+        for w in self.traffic.walkers().iter().filter(|w| w.presence > 0.5) {
+            let to = w.position.truncate() - nose;
+            let gap = to.dot(front.axis);
+            // Whoever steps toward the way counts already.
+            let aside = front.axis.perp_dot(to);
+            let step = front.axis.perp_dot(DVec2::from_angle(w.heading)) * w.speed;
+            let least = aside.abs().min((aside + step).abs());
+            if (0.0..reach).contains(&gap) && least < half {
+                note(Threat::Walker(w.id), gap, 0.0, true);
+            }
         }
         self.threats = seen;
+        self.sudden = sudden;
     }
 
     /// Whether the player could have avoided the contact.
-    fn preventable(&self, hit: &Contacted, velocity: DVec2) -> bool {
+    fn preventable(&self, hit: &Contacted, velocity: DVec2, time: f64) -> bool {
+        const CUT_IN: f64 = 3.0;
         let ours = velocity.dot(hit.toward);
         let theirs = -hit.velocity.dot(hit.toward);
         // Whoever goes faster came up from behind, or passed too close.
@@ -195,7 +251,10 @@ impl Street {
             return false;
         }
         // Whoever never was in front came from the side.
-        self.threats.get(&hit.vehicle).copied().unwrap_or(false)
+        let threat = Threat::Vehicle(hit.vehicle);
+        let seen = self.threats.get(&threat);
+        // Nobody can make room for a vehicle which just cut in.
+        seen.is_some_and(|s| s.avoidable && s.cut_in.is_none_or(|from| time - from > CUT_IN))
     }
 
     fn watch_light(&mut self, course: &Course, here: Here, events: &mut Vec<Event>) {
@@ -554,11 +613,12 @@ impl Street {
                     })
                     .fold(f64::INFINITY, f64::min)
             };
-            if [0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
-                .iter()
-                .any(|&t| beside(t) < BODY)
-            {
-                let give = (v.speed * along - 1.5).max(0.0);
+            let soon = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0]
+                .into_iter()
+                .find(|&t| beside(t) < BODY);
+            if let Some(soon) = soon {
+                let less = if soon > 1.0 { 1.5 } else { 4.5 };
+                let give = (v.speed * along - less).max(0.0);
                 slowest = Some(slowest.map_or(give, |s| s.min(give)));
             }
         }
@@ -780,7 +840,7 @@ impl Street {
                 velocity: shape.velocity,
             };
             out.vehicle = Some(shape.vehicle);
-            out.preventable = self.preventable(&contacted, velocity);
+            out.preventable = self.preventable(&contacted, velocity, time);
             let last = self.touched.insert(shape.vehicle, time);
             out.again = last.is_some_and(|t| time - t < 30.0);
         }

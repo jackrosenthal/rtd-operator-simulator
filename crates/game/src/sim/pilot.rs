@@ -13,8 +13,12 @@ const BRAKE: f64 = 0.75;
 const GENTLE: f64 = 0.5;
 const FINISH: f64 = 1.5;
 const POWER: f64 = 0.95;
+/// Slowest pace in m/s for the sake of the schedule.
+const DAWDLE: f64 = 5.0;
 /// m/s³
 const JERK: f64 = 0.7;
+/// Effort in m/s² below which neither pedal moves while slowing down.
+const REST: f64 = 0.12;
 /// Between the wheels and a curb, in meters.
 const CLEARANCE: f64 = 0.3;
 /// Farthest swing for a corner.
@@ -129,7 +133,8 @@ fn braking(speed: f64, gap: f64) -> f64 {
 impl Pilot {
     /// Speed to hold now, and the acceleration to hold it.
     fn plan(&mut self, dist: f64, speed: f64, cruise: f64, goal: &Goal) -> f64 {
-        let mut target = cruise * goal.pace.unwrap_or(1.0);
+        // Whoever runs early dawdles on the street, and not where all are slow.
+        let mut target = cruise.min((cruise * goal.pace.unwrap_or(1.0)).max(DAWDLE));
         if let Some(limit) = goal.limit {
             target = target.min(limit);
         }
@@ -141,7 +146,9 @@ impl Pilot {
             let room = (gap - 4.5).max(0.0);
             let moving = ((lead - 0.5) / 3.0).clamp(0.0, 1.0);
             let seconds = 1.0 + moving * (goal.headway - 1.0).max(0.0);
-            let follow = (room / seconds).max(lead - 1.5);
+            // Whoever cuts in this close may still brake.
+            let least = if gap < 3.0 { 2.5 } else { 1.5 };
+            let follow = (room / seconds).max(lead - least);
             let close = (lead * lead + 2.0 * BRAKE * room).sqrt();
             target = target.min(follow.min(close));
         }
@@ -199,7 +206,8 @@ impl Pilot {
             _ if urgent => 1.4,
             _ => JERK,
         } * DT;
-        self.wanted += (raw - self.wanted).clamp(-2.0 * step, step);
+        let quick = if urgent && need > 2.0 { 2.0 } else { 1.4 };
+        self.wanted += (raw - self.wanted).clamp(-quick * step, step);
         self.wanted
     }
 
@@ -291,6 +299,13 @@ impl Pilot {
             0.0
         };
         let effort = wanted + roll - idle + self.trim + error * now + excess;
+        // The foot rests rather than hop between the pedals, since the
+        // retarder comes and goes with them.
+        let effort = if wanted < -0.2 {
+            effort - effort.clamp(-REST, REST)
+        } else {
+            effort
+        };
         if effort >= 0.0 {
             controls.brake = 0.0;
             // Low gears pull hard, and power falls off with speed.
@@ -350,6 +365,11 @@ impl Pilot {
             (least.min(half) + most.max(-half)) / 2.0
         } else {
             wide.clamp(least, most)
+        };
+        // Swinging out would spoil the room beside a standing vehicle.
+        let wide = match goal.around {
+            Some(b) if b.right < 0.0 => wide.max(0.0),
+            _ => wide,
         };
         let rate = 1.1 * DT;
         self.wide += (wide.clamp(-WIDEST, WIDEST) - self.wide).clamp(-rate, rate);

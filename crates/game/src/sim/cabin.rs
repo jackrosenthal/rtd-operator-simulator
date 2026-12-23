@@ -55,18 +55,8 @@ impl Cabin {
             let screen = model.screens.iter().find(|s| s.name == name)?;
             Some(model.rest(screen.node).translation.into())
         };
-        let wheel = model.controls.iter().find(|c| c.name == "steering");
-        let wheel = wheel.map(|c| {
-            let at = model.rest(c.node);
-            Wheel {
-                center: at.translation.into(),
-                normal: at.transform_vector3(Vec3::Z),
-                radius: c.half.x,
-                turn: 0.0,
-            }
-        });
         Self {
-            wheel,
+            wheel: steering(&model),
             validator: place("validator"),
             farebox: place("farebox"),
             operator: model.eye,
@@ -112,4 +102,16 @@ impl Cabin {
         turn(&mut self.operator);
         self
     }
+}
+
+/// The steering wheel, centered.
+pub fn steering(model: &VehicleModel) -> Option<Wheel> {
+    let c = model.controls.iter().find(|c| c.name == "steering")?;
+    let at = model.rest(c.node);
+    Some(Wheel {
+        center: at.translation.into(),
+        normal: at.transform_vector3(Vec3::Z),
+        radius: c.half.x,
+        turn: 0.0,
+    })
 }

@@ -1699,6 +1699,9 @@ impl World {
             {
                 self.alight(i, c);
             }
+        } else if !cabin.bus() && cabin.any_door_open() {
+            // The platform is at the other side.
+            self.head_for_door(i, c);
         } else if cabin.bus() && self.riders[i].plan.timer <= 0.0 && cabin.any_door_open() {
             if !self.riders[i].plan.shouted {
                 self.riders[i].plan.shouted = true;

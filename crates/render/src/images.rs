@@ -9,10 +9,16 @@ use crate::mips::MipGenerator;
 use crate::uploader::Blocks;
 use wgpu::TextureFormat::{Bc3RgbaUnorm, Bc5RgUnorm, Rgba8Unorm};
 
-const SIZES: [u32; 4] = [256, 512, 1024, 2048];
+/// Largest last, except for the strips which hold wide signs.
+const SIZES: [[u32; 2]; 5] = [[256; 2], [512; 2], [1024; 2], [LARGEST; 2], STRIP];
+const LARGEST: u32 = 2048;
+const STRIP: [u32; 2] = [2048, 512];
 /// Sizes of the block-compressed classes: colors, then normals, after the
 /// plain ones.
 pub(crate) const PACKED: [u32; 2] = [512, 1024];
+
+/// Bytes in one texture array.  Software Vulkan refuses more.
+const MOST: u64 = 1 << 31;
 
 pub(crate) struct Images {
     classes: Vec<Class>,
@@ -29,12 +35,12 @@ struct Class {
     free: Vec<u32>,
 }
 
-fn mip_count(size: u32) -> u32 {
-    size.ilog2() + 1
+fn mip_count(width: u32) -> u32 {
+    width.ilog2() + 1
 }
 
 impl Class {
-    fn new(gpu: &Gpu, size: u32, layers: u32, format: wgpu::TextureFormat) -> Self {
+    fn new(gpu: &Gpu, [width, height]: [u32; 2], layers: u32, format: wgpu::TextureFormat) -> Self {
         let mut usage = wgpu::TextureUsages::TEXTURE_BINDING
             | wgpu::TextureUsages::COPY_DST
             | wgpu::TextureUsages::COPY_SRC;
@@ -44,11 +50,11 @@ impl Class {
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("images"),
             size: wgpu::Extent3d {
-                width: size,
-                height: size,
+                width,
+                height,
                 depth_or_array_layers: layers,
             },
-            mip_level_count: mip_count(size),
+            mip_level_count: mip_count(width),
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
@@ -61,24 +67,46 @@ impl Class {
         }
     }
 
+    fn size(&self) -> [u32; 2] {
+        [self.texture.width(), self.texture.height()]
+    }
+
     fn packed(&self) -> bool {
         self.texture.format().is_compressed()
     }
 
+    /// Bytes of each layer, with the smaller levels.
+    fn layer_bytes(&self) -> u64 {
+        let [w, h] = self.size().map(u64::from);
+        let texel = if self.packed() { 1 } else { 4 };
+        w * h * texel * 4 / 3 + 1
+    }
+
+    /// Layers which the class can grow to.
+    fn most(&self, gpu: &Gpu) -> u32 {
+        let fit = (MOST - 1) / self.layer_bytes();
+        (fit as u32).min(gpu.device.limits().max_texture_array_layers)
+    }
+
+    fn full(&self, gpu: &Gpu) -> bool {
+        self.free.is_empty() && self.texture.depth_or_array_layers() >= self.most(gpu)
+    }
+
     fn grow(&mut self, gpu: &Gpu) {
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
-        let size = self.texture.width();
+        let [width, height] = self.size();
         let old = self.texture.depth_or_array_layers();
-        let max = gpu.device.limits().max_texture_array_layers;
-        assert!(old < max, "out of {size}-pixel image layers");
+        let max = self.most(gpu);
+        assert!(old < max, "out of {width}-pixel image layers");
+        tracing::debug!(width, height, layers = old, format = ?self.texture.format(), "images grow");
         let mut new = Self::new(
             gpu,
-            size,
+            [width, height],
             (old + old.min(32)).min(max),
             self.texture.format(),
         );
         let block = self.texture.format().block_dimensions().0;
-        for mip in 0..mip_count(size) {
+        for mip in 0..mip_count(width) {
             let copy = |texture| wgpu::TexelCopyTextureInfo {
                 texture,
                 mip_level: mip,
@@ -89,8 +117,8 @@ impl Class {
                 copy(&self.texture),
                 copy(&new.texture),
                 wgpu::Extent3d {
-                    width: (size >> mip).max(block),
-                    height: (size >> mip).max(block),
+                    width: (width >> mip).max(block),
+                    height: (height >> mip).max(block),
                     depth_or_array_layers: old,
                 },
             );
@@ -107,8 +135,8 @@ impl Images {
         let bc = gpu.caps.bc;
         let packed = |format| {
             PACKED.map(|s| match bc {
-                true => Class::new(gpu, s, 1, format),
-                false => Class::new(gpu, 4, 1, Rgba8Unorm),
+                true => Class::new(gpu, [s; 2], 1, format),
+                false => Class::new(gpu, [4; 2], 1, Rgba8Unorm),
             })
         };
         let plain = SIZES.map(|s| Class::new(gpu, s, 2, Rgba8Unorm));
@@ -150,16 +178,26 @@ impl Images {
     }
 
     pub fn write(&mut self, gpu: &Gpu, mips: &MipGenerator, id: u32, image: Image) {
-        let image = fit(image);
-        let need = image.width.max(image.height);
-        let class = SIZES.iter().position(|&s| s >= need).unwrap();
+        let mut image = fit(image);
         let (class, layer) = match self.placed.get(&id) {
-            Some(&p) => p,
-            None => self.place(gpu, id, class, [image.width, image.height]),
+            Some(&(class, layer)) => {
+                while !holds(class, &image) {
+                    image = halve(image);
+                }
+                (class, layer)
+            }
+            None => {
+                let mut class = class_of(&image);
+                while class > 0 && self.classes[class].full(gpu) {
+                    image = halve(image);
+                    class = class_of(&image);
+                }
+                self.place(gpu, id, class, [image.width, image.height])
+            }
         };
-        let size = SIZES[class];
+        let [width, height] = SIZES[class];
         let texture = &self.classes[class].texture;
-        let padded = pad(&image, size);
+        let padded = pad(&image, SIZES[class]);
         gpu.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture,
@@ -174,12 +212,12 @@ impl Images {
             &padded,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(size * 4),
+                bytes_per_row: Some(width * 4),
                 rows_per_image: None,
             },
             wgpu::Extent3d {
-                width: size,
-                height: size,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
         );
@@ -241,12 +279,12 @@ impl Images {
         if self.entries.len() <= ix {
             self.entries.resize(ix + 1, [0.0; 4]);
         }
-        let size = self.classes[class].texture.width() as f32;
+        let [width, height] = self.classes[class].size();
         // Colors and normals share numbers, since the shader knows which.
         let views = SIZES.len() + PACKED.len();
         self.entries[ix] = [
-            used[0] as f32 / size,
-            used[1] as f32 / size,
+            used[0] as f32 / width as f32,
+            used[1] as f32 / height as f32,
             f32::from_bits(if class < views {
                 class
             } else {
@@ -275,26 +313,26 @@ impl Images {
     pub fn bytes(&self) -> u64 {
         self.classes
             .iter()
-            .map(|c| {
-                let s = c.texture.width() as u64;
-                let texel = if c.packed() { 1 } else { 4 };
-                s * s * texel * c.texture.depth_or_array_layers() as u64 * 4 / 3
-            })
+            .map(|c| c.layer_bytes() * u64::from(c.texture.depth_or_array_layers()))
             .sum()
     }
 }
 
 /// Shrinks images larger than the largest class.
 fn fit(image: Image) -> Image {
-    let max = SIZES[SIZES.len() - 1];
-    if image.width.max(image.height) <= max {
+    let long = image.width.max(image.height);
+    if long <= LARGEST {
         return image;
     }
-    let scale = max as f32 / image.width.max(image.height) as f32;
-    let (w, h) = (
-        ((image.width as f32 * scale) as u32).max(1),
-        ((image.height as f32 * scale) as u32).max(1),
-    );
+    shrink(image, LARGEST as f32 / long as f32)
+}
+
+fn halve(image: Image) -> Image {
+    shrink(image, 0.5)
+}
+
+fn shrink(image: Image, scale: f32) -> Image {
+    let [w, h] = [image.width, image.height].map(|s| ((s as f32 * scale) as u32).max(1));
     let src = image::RgbaImage::from_raw(image.width, image.height, image.rgba).unwrap();
     let out = image::imageops::resize(&src, w, h, image::imageops::FilterType::Triangle);
     Image {
@@ -304,17 +342,30 @@ fn fit(image: Image) -> Image {
     }
 }
 
-/// Extends edge pixels to fill a square layer, so filtering does not bleed.
-fn pad(image: &Image, size: u32) -> Vec<u8> {
-    let (w, h, size) = (image.width as usize, image.height as usize, size as usize);
-    if w == size && h == size {
+fn holds(class: usize, image: &Image) -> bool {
+    SIZES[class][0] >= image.width && SIZES[class][1] >= image.height
+}
+
+/// The smallest class which holds an image.
+fn class_of(image: &Image) -> usize {
+    (0..SIZES.len())
+        .filter(|&c| holds(c, image))
+        .min_by_key(|&c| SIZES[c][0] * SIZES[c][1])
+        .unwrap()
+}
+
+/// Extends edge pixels to fill a layer, so filtering does not bleed.
+fn pad(image: &Image, size: [u32; 2]) -> Vec<u8> {
+    let (w, h) = (image.width as usize, image.height as usize);
+    let [width, height] = size.map(|s| s as usize);
+    if w == width && h == height {
         return image.rgba.clone();
     }
-    let mut out = Vec::with_capacity(size * size * 4);
-    for y in 0..size {
+    let mut out = Vec::with_capacity(width * height * 4);
+    for y in 0..height {
         let row = &image.rgba[y.min(h - 1) * w * 4..][..w * 4];
         out.extend_from_slice(row);
-        for _ in w..size {
+        for _ in w..width {
             out.extend_from_slice(&row[(w - 1) * 4..]);
         }
     }

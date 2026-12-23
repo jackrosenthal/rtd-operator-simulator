@@ -208,8 +208,8 @@ impl ScriptedDriver {
         }
         let dwell = clock - since;
         let busy = match self.style {
-            Style::Careful => world.at_doors(self.id) + world.unsettled(self.id),
-            Style::Harsh => world.at_doors(self.id),
+            Style::Careful => world.at_doors(self.id).count() + world.unsettled(self.id),
+            Style::Harsh => world.at_doors(self.id).count(),
         };
         let blocked = needs_ramp
             || world.person_at_bay(self.id)

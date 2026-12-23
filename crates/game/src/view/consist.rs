@@ -1,12 +1,12 @@
 //! Cars in a train: which way each faces, and what follows from that.
 
 use glam::{DQuat, DVec3};
-use rtd_core::vehicle::{VehicleClass, VehicleSpec, VehicleState};
+use rtd_core::vehicle::{VehicleSpec, VehicleState};
 use rtd_render::Transform;
 use rtd_vehicles::{Signals, rail};
 
 /// Contact wire above the rail in meters, as `rtd-procgen` strings the wires.
-const WIRE: [f32; 2] = [5.8, 6.9];
+const WIRE: f32 = 5.6;
 
 /// Place of a car in a train.
 #[derive(Clone, Copy, Debug)]
@@ -57,7 +57,6 @@ impl Car {
             return;
         }
         rail::end_lamps(signals, spec.class, self.index, self.count);
-        let wire = WIRE[usize::from(spec.class == VehicleClass::CommuterRail)];
-        signals.readings.insert("pantograph".into(), wire);
+        signals.readings.insert("pantograph".into(), WIRE);
     }
 }

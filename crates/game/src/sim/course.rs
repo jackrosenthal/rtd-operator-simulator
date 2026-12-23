@@ -36,11 +36,17 @@ pub struct Course {
     profile: Vec<f32>,
     /// Posted limit every `STEP` meters.
     limits: Vec<Option<f32>>,
+    /// Inside a bus station, every `STEP` meters.
+    station: Vec<bool>,
     pub crossings: Vec<RailCrossing>,
     /// Elevation every `STEP` meters, without cliffs between mapped levels.
     ride: Vec<f64>,
 }
 
+/// Grade from which a way out of a station counts as a ramp, over twice
+/// `RUN` steps.
+const RAMP: f64 = 0.03;
+const RUN: usize = 5;
 /// Steeper streets are errors in the map.
 const STEEPEST: f64 = 0.16;
 
@@ -70,7 +76,7 @@ fn ride(path: &RoadPath, n: usize) -> Vec<f64> {
 }
 
 /// The loop of a bus station, as opposed to a street for buses.
-pub fn station(edge: &RoadEdge) -> bool {
+fn station(edge: &RoadEdge) -> bool {
     edge.class == RoadClass::Busway && edge.name.is_none()
 }
 
@@ -108,7 +114,13 @@ impl Course {
     pub fn new(roads: Option<&RoadGraph>, path: RoadPath) -> Self {
         let n = (path.length() / STEP) as usize + 2;
         let mut limits = vec![None; n];
-        let mut crawl = vec![false; n];
+        let mut inside = vec![false; n];
+        let ride = ride(&path, n);
+        // The ramps to an underground station are open road.
+        let level = |i: usize| {
+            let (a, b) = (i.saturating_sub(RUN), (i + RUN).min(n - 1));
+            (ride[b] - ride[a]).abs() < RAMP * (b - a) as f64 * STEP
+        };
         if let Some(roads) = roads {
             for leg in &path.legs {
                 let Some(e) = leg.edge else { continue };
@@ -116,7 +128,10 @@ impl Course {
                 let from = (f64::from(leg.start) / STEP).floor() as usize;
                 let to = ((f64::from(leg.end) / STEP).ceil() as usize).min(n);
                 if station(edge) {
-                    crawl[from.min(to)..to].fill(true);
+                    let from = from.min(to);
+                    for (k, inside) in inside[from..to].iter_mut().enumerate() {
+                        *inside = level(from + k);
+                    }
                 }
                 let limit = edge.speed_limit;
                 if limit <= 0.0 {
@@ -125,6 +140,7 @@ impl Course {
                 limits[from.min(to)..to].fill(Some(limit));
             }
         }
+        let mut crawl = inside.clone();
         for c in &path.controls {
             if matches!(c.turn, Turn::Left | Turn::Right | Turn::UTurn) {
                 let from = ((c.dist - 2.0).max(0.0) / STEP) as usize;
@@ -143,7 +159,8 @@ impl Course {
             .collect();
         Self {
             crossings: crossings(&path),
-            ride: ride(&path, n),
+            ride,
+            station: inside,
             path,
             profile,
             limits,
@@ -152,6 +169,12 @@ impl Course {
 
     pub fn length(&self) -> f64 {
         self.path.length()
+    }
+
+    /// Whether the place is inside a bus station, where 5 mph is the limit.
+    pub fn in_station(&self, dist: f64) -> bool {
+        let i = (dist.max(0.0) / STEP) as usize;
+        self.station.get(i).copied().unwrap_or(false)
     }
 
     pub fn at(&self, dist: f64) -> (DVec3, f64) {

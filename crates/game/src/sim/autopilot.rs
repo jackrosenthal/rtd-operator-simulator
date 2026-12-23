@@ -1,6 +1,7 @@
 //! The automatic operator: does everything that a careful operator does, for
 //! tests, demonstrations, and tired players.
 
+use rtd_core::geo;
 use rtd_core::vehicle::{Blinker, Gear, VehicleClass, VehicleSpec};
 use rtd_core::world::Control;
 use rtd_ops::dispatch::{Canned, Message};
@@ -237,9 +238,10 @@ impl Autopilot {
         self.watch(sim);
         if sim.time.fract() < TICK_DT {
             let g = &self.goal;
+            let (lat, lon) = geo::unproject(sim.player.lead().position.truncate());
             tracing::debug!(
                 "{:.0} at {:.0} m, {:+.1} aside, {:.1} m/s; stop {:.0?}, lead {:.1?} {}, {:?}, \
-                 pace {:.2?}, limit {:.1?}, around {:.0?}, light {:?}",
+                 pace {:.2?}, limit {:.1?}, around {:.0?}, light {:?}, near {lat:.5}, {lon:.5}",
                 sim.time,
                 sim.dist,
                 sim.aside,
@@ -630,15 +632,33 @@ impl Autopilot {
             .any(|r| usize::from(r.journey.destination) <= stop);
         // Riders find a hold within a few seconds.
         let settling = sim.riders.unsettled(PLAYER) > 0 && now - since < SETTLE;
-        let busy = sim.riders.at_doors(PLAYER) > 0 || leaving || settling || sim.porter.busy();
+        let busy = sim.riders.at_doors(PLAYER).next().is_some()
+            || leaving
+            || settling
+            || sim.porter.busy();
         let quiet = if busy && now - since < PATIENCE + (release - since).max(0.0) {
             None
         } else {
             quiet.or(Some(now))
         };
         self.task = Task::Serve { stop, since, quiet };
-        // Trains dwell for at least 35 seconds.
-        let least = if sim.rail() { 37.0 } else { 4.0 };
+        if busy && now - since > 60.0 && now % 30.0 < TICK_DT {
+            let slow: Vec<_> = sim
+                .riders
+                .at_doors(PLAYER)
+                .chain(
+                    sim.riders
+                        .aboard(PLAYER)
+                        .filter(|r| usize::from(r.journey.destination) <= stop),
+                )
+                .collect();
+            tracing::debug!(leaving, settling, ?slow, "waits for riders");
+        }
+        let least = match sim.spec.class {
+            VehicleClass::CommuterRail => 37.0,
+            VehicleClass::LightRail => 20.0,
+            _ => 4.0,
+        };
         let settled = quiet.is_some_and(|q| now - q > 1.5) && now - since > least;
         if settled && stop == last {
             // The next trip, or the pull-in, chooses what follows.
@@ -824,7 +844,7 @@ impl Autopilot {
             return Blinker::Hazard;
         }
         if let Some((_, bay)) = self.bays.iter().find(|b| Some(b.0) == self.served)
-            && (0.0..25.0).contains(&(sim.dist - bay.dist))
+            && (-SECOND - 1.0..25.0).contains(&(sim.dist - bay.dist))
         {
             return Blinker::Left;
         }

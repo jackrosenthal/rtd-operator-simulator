@@ -440,7 +440,11 @@ impl Automatic {
                 && self.gear > LOWEST_BRAKING_GEAR
                 && turbine < 0.80 * self.max * step
                 && self.since_shift > 2.5;
-            if turbine < down * self.max && settled || runaway {
+            // Off the throttle, first gear would drag on the engine and jolt.
+            let ready = self.gear > 1
+                || input.throttle > 0.02
+                || speed * self.overall(0) < 1.15 * self.idle;
+            if turbine < down * self.max && settled && ready || runaway {
                 target -= 1;
             }
         }

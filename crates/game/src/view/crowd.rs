@@ -1,5 +1,6 @@
 //! Riders on board and at stops, and people who pass by.
 
+use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
@@ -12,6 +13,7 @@ use rtd_render::{Scene, Transform, Uploader};
 use rtd_traffic::{Walker, WalkerKind, With};
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use super::fleet::{Driver, Post};
 use crate::sim::{PLAYER, Sim};
 
 const REACH: f64 = 250.0;
@@ -22,9 +24,8 @@ const PASSERSBY: usize = 90;
 const VARIETY: u64 = 24;
 /// Sets passersby apart from riders.
 const WALKER: u64 = 1 << 40;
+/// Sets operators apart from riders and passersby.
 const OPERATOR: u64 = 1 << 41;
-/// Radians from the middle to the end of the steering.
-const LOCK: f32 = 8.0;
 /// Characters made at once.
 const MAKERS: usize = 3;
 
@@ -127,7 +128,7 @@ impl People {
         sim: &Sim,
         f: f64,
         eye: DVec3,
-        outside: bool,
+        drivers: &[Driver],
         dt: f32,
     ) {
         while let Ok((id, c)) = self.finished.try_recv() {
@@ -179,12 +180,13 @@ impl People {
             near.push((r.id.0, stage, floor));
         }
         self.pass_by(sim, f, eye, &mut near);
-        if outside {
-            let (p, q) = poses[0];
-            self.operate(sim, Transform::new(p, q.as_quat()), &mut near);
+        for d in drivers {
+            self.drive(d, &mut near);
         }
         let ids: FxHashSet<u64> = near.iter().map(|n| n.0).collect();
         self.known.retain(|id, _| ids.contains(&id.0));
+        self.walkers
+            .retain(|id, _| *id < OPERATOR || ids.contains(id));
         self.crowd.retain(scene, |id| ids.contains(&id));
         self.order();
         let floors: Vec<_> = near.iter().map(|n| (n.2, move |_: Vec3| n.2)).collect();
@@ -229,7 +231,7 @@ impl People {
             .iter()
             .map(|w| WALKER + u64::from(w.1.id.0))
             .collect();
-        known.retain(|id, _| *id == OPERATOR || ids.contains(id));
+        known.retain(|id, _| *id >= OPERATOR || ids.contains(id));
         for (_, w) in walkers {
             let id = WALKER + u64::from(w.id.0);
             let ground = known[&id];
@@ -262,30 +264,39 @@ impl People {
         }
     }
 
-    /// Seats the operator, whom the cameras outside the seat see.
-    fn operate(&mut self, sim: &Sim, frame: Transform, near: &mut Vec<(u64, Stage, f32)>) {
-        let wheel = sim.cabins.first().and_then(|c| c.wheel);
-        let Some(mut wheel) = wheel.filter(|_| sim.foot.is_none()) else {
-            return;
-        };
-        self.walkers.entry(OPERATOR).or_insert_with(|| {
+    /// Shows an operator at work.
+    fn drive(&mut self, driver: &Driver, near: &mut Vec<(u64, Stage, f32)>) {
+        let id = OPERATOR + driver.id;
+        self.walkers.entry(id).or_insert_with(|| {
             self.waiting
-                .push(Order::Shared(OPERATOR, Kind::Operator, 7, 0.3));
+                .push(Order::Shared(id, Kind::Operator, driver.id, 0.3));
             DVec3::ZERO
         });
-        wheel.turn = -sim.controls.steering * LOCK;
-        let mut stage = Stage::standing(frame);
-        stage.anchor = OPERATOR;
+        let mut stage = Stage::standing(driver.frame);
+        stage.anchor = id;
         stage.sky = ABOARD;
-        stage.position = wheel.center - Vec3::new(0.44, 0.0, 0.86);
-        stage.activity = ActivityKind::Sit;
-        stage.seat = Some(SeatShape {
-            height: 0.48,
-            ..SeatShape::default()
-        });
-        stage.task = Some(Task::Drive(wheel));
+        match driver.post {
+            Post::Wheel(wheel) => {
+                stage.position = wheel.center - Vec3::new(0.44, 0.0, 0.86);
+                stage.activity = ActivityKind::Sit;
+                stage.seat = Some(SeatShape {
+                    height: 0.48,
+                    ..SeatShape::default()
+                });
+                stage.task = Some(Task::Drive(wheel));
+            }
+            Post::Chair { at, facing } => {
+                // From the aisle, which runs down the middle.
+                let aisle = -at.y.signum();
+                let strap = Quat::from_rotation_z(facing) * Vec3::X * -0.45;
+                stage.position = at + strap + Vec3::Y * aisle * 0.75;
+                stage.facing = -aisle * FRAC_PI_2;
+                stage.target = Some(at + strap + Vec3::new(0.0, aisle * 0.3, 0.12));
+                stage.task = Some(Task::Strap);
+            }
+        }
         let floor = stage.position.z;
-        near.push((OPERATOR, stage, floor));
+        near.push((id, stage, floor));
     }
 }
 

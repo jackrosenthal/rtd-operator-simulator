@@ -136,7 +136,7 @@ pub fn play(
             _ => false,
         };
         let open = sim.player.lead().doors.iter().any(|&d| d > 0.95);
-        let boarding = open && sim.riders.at_doors(crate::sim::PLAYER) > 0;
+        let boarding = open && sim.riders.at_doors(crate::sim::PLAYER).next().is_some();
         let shot = if over {
             None
         } else if on_trip && boarding && sim.dist >= standing {
