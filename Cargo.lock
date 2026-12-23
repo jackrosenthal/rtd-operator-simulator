@@ -4220,6 +4220,7 @@ dependencies = [
  "anyhow",
  "glam",
  "rtd-core",
+ "toml",
 ]
 
 [[package]]

@@ -5,7 +5,7 @@ use glam::{DVec2, DVec3};
 use rtd_core::vehicle::{Controls, Gear, Powertrain};
 use rtd_core::world::Surface;
 use rtd_physics::collision::{Collider, Obstacles, Segment};
-use rtd_physics::{Bus, DT, Ground, GroundSample, Plane, RoadCondition};
+use rtd_physics::{Bus, DT, Ground, GroundSample, HarshEvent, Plane, RoadCondition};
 
 const FORTY_FOOT: &str = "gillig-lf40-6500";
 const ARTICULATED: &str = "newflyer-xd60-9300";
@@ -40,8 +40,8 @@ fn cruise(bus: &Bus, target: f64) -> Controls {
 fn launch_times_match_transit_buses() {
     let bus = spec(FORTY_FOOT);
     let launch = bus_launch(&bus, seated(&bus), 0.0, 60.0);
-    // The APTA design guidelines allow 20 s and 60 s; road tests of 280 hp
-    // buses at sea level take about 11 s and 30 s.
+    // Purchase specifications after APTA's allow 18 s and 60 s at gross
+    // weight.
     assert!((9.0..16.0).contains(&launch.to_30), "{launch:?}");
     assert!((24.0..45.0).contains(&launch.to_50), "{launch:?}");
     assert!(launch.peak < 2.2, "{launch:?}");
@@ -274,6 +274,102 @@ fn open_doors_and_kneeling_hold_the_bus() {
     controls.doors_open = vec![true, true];
     run(&mut bus, &controls, &ground, 2.0);
     assert_eq!(bus.state().doors, [0.0, 0.0], "doors stay shut in motion");
+}
+
+#[test]
+fn interlock_holds_a_full_bus_on_a_hill_and_lets_go_gently() {
+    // Georgia's purchase specifications, after APTA's, ask for a 6% grade.
+    let hill = Plane {
+        grade: 0.06,
+        ..Plane::default()
+    };
+    for (id, too_light, enough) in [(FORTY_FOOT, 0.15, 0.35), (ARTICULATED, 0.45, 0.62)] {
+        let spec = spec(id);
+        let payload = f64::from(spec.gross_mass - spec.curb_mass);
+        let mut bus = bus_at(&spec, payload, 0.0, &hill);
+        let mut controls = drive_controls();
+        controls.doors_open = vec![true; spec.doors.len()];
+        run(&mut bus, &controls, &hill, 3.0);
+        let start = bus.state().position;
+        run(&mut bus, &controls, &hill, 10.0);
+        let rolled = bus.state().position.distance(start);
+        assert!(rolled < 0.02, "{id} rolled {rolled} m");
+
+        controls.doors_open.fill(false);
+        controls.brake = too_light;
+        run(&mut bus, &controls, &hill, 5.0);
+        assert!(bus.state().interlock, "{id}");
+        controls.brake = enough;
+        run(&mut bus, &controls, &hill, 0.5);
+        assert!(!bus.state().interlock, "{id}");
+
+        // The foot moves to the throttle.
+        let start = bus.state().position.x;
+        let (mut back, mut jolt) = (0.0_f64, 0.0_f64);
+        for i in 0..(4.0 / DT) as usize {
+            let time = i as f32 * DT as f32;
+            controls.brake = (enough - 3.0 * time).max(0.0);
+            controls.throttle = ((time - 0.3) * 0.8).clamp(0.0, 0.7);
+            bus.step(&controls, &hill);
+            back = back.max(start - bus.state().position.x);
+            jolt = jolt.max(bus.comfort().longitudinal_jerk.abs());
+        }
+        assert!(back < 0.05, "{id} rolled back {back} m");
+        assert!(jolt < HarshEvent::Jerk.limit(), "{id} jolts at {jolt}");
+        assert!(speed(&bus) > 1.0, "{id} {}", speed(&bus));
+    }
+}
+
+#[test]
+fn harsh_events_follow_the_scored_limits() {
+    let rules: toml::Table = rtd_core::assets::load("service/operating_rules.toml").unwrap();
+    let rules = rules["rule"].as_array().unwrap();
+    for (id, event) in [
+        ("smooth-acceleration", HarshEvent::Acceleration),
+        ("smooth-braking", HarshEvent::Braking),
+        ("smooth-cornering", HarshEvent::Cornering),
+        ("smooth-jerk", HarshEvent::Jerk),
+    ] {
+        let rule = rules.iter().find(|r| r["id"].as_str() == Some(id)).unwrap();
+        assert_eq!(rule["bands"]["harsh"].as_float(), Some(event.limit()));
+    }
+
+    let ground = Plane::default();
+    let spec = spec(FORTY_FOOT);
+    let events = |pedal: f32| {
+        let mut bus = bus_at(&spec, seated(&spec), 13.0, &ground);
+        let mut seen = Vec::new();
+        for i in 0..(8.0 / DT) as usize {
+            // Half a second from the first touch, and easing off to stop.
+            let rise = pedal * (i as f32 * DT as f32 / 0.5).min(1.0);
+            let controls = Controls {
+                brake: if speed(&bus) < 1.5 {
+                    rise.min(0.2)
+                } else {
+                    rise
+                },
+                ..drive_controls()
+            };
+            bus.step(&controls, &ground);
+            seen.extend(bus.comfort().harsh);
+        }
+        seen
+    };
+    assert_eq!(events(0.3), []);
+    let hard = events(1.0);
+    assert!(hard.len() <= 4, "each event counts once: {hard:?}");
+    assert!(
+        hard.contains(&HarshEvent::Braking) || hard.contains(&HarshEvent::Jerk),
+        "{hard:?}"
+    );
+}
+
+#[test]
+fn rear_corners_swing_out_of_a_tight_turn() {
+    for spec in vehicle_specs().unwrap().iter().filter(|s| !is_rail(s)) {
+        let swing = tail_swing(spec);
+        assert!((0.1..0.9).contains(&swing), "{} {swing}", spec.id);
+    }
 }
 
 #[test]

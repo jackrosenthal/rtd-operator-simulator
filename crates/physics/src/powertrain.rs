@@ -329,9 +329,13 @@ impl Automatic {
             1.0
         };
         let full = self.full_torque(self.engine_speed) * air;
+        // Pedal maps ask for more torque at low engine speed, so that half of
+        // the pedal starts a full bus on a hill.
+        let eager = 1.0 + smoothstep(0.7 * self.max, self.idle, self.engine_speed);
+        let pedal = 1.0 - (1.0 - self.throttle).max(0.0).powf(eager);
         let limit = self.launch_limit(input.axle_speed, dt);
         let throttle =
-            (self.throttle * cut).min((limit + friction + accessory) / (full + friction).max(1.0));
+            (pedal * cut).min((limit + friction + accessory) / (full + friction).max(1.0));
         let spool = throttle * smoothstep(self.idle, self.max * 0.6, self.engine_speed);
         let tau = if spool > self.boost { 0.7 } else { 0.4 };
         self.boost += (spool - self.boost) * (1.0 - (-dt / tau).exp());
@@ -352,11 +356,7 @@ impl Automatic {
             return f64::MAX;
         }
         let held = self.throttle > 0.5 && self.axle_acceleration < self.sluggish;
-        self.relief = approach(
-            self.relief,
-            f64::from(held),
-            dt * if held { 0.3 } else { 1.0 },
-        );
+        self.relief = step_relief(self.relief, held, dt);
         let speed_ratio = axle_speed.abs() * ratio / self.engine_speed.max(1.0);
         let axle = self.launch_torque * (1.0 + self.relief);
         // Spinning up the engine and gears takes a share.
@@ -648,9 +648,20 @@ pub struct Electric {
 
     range: Gear,
     drive: f64,
+    /// Extra torque on a hill which holds the bus back, from 0 to 1.
+    relief: f64,
+    sluggish: f64,
+    previous_speed: f64,
+    acceleration: f64,
     regen: f64,
     rpm: f64,
     energy: f64,
+}
+
+/// Raises the launch torque limit slowly while a hill holds the bus back.
+fn step_relief(relief: f64, held: bool, dt: f64) -> f64 {
+    let rate = if held { 0.3 } else { 1.0 };
+    approach(relief, f64::from(held), rate * dt)
 }
 
 /// Motor speed over axle speed: 4.9 differential with a 2:1 reduction.
@@ -691,6 +702,10 @@ impl Electric {
             engine,
             range: Gear::Neutral,
             drive: 0.0,
+            relief: 0.0,
+            sluggish: 0.5 * f64::from(spec.performance.acceleration) / radius,
+            previous_speed: 0.0,
+            acceleration: 0.0,
             regen: 0.0,
             rpm: engine.map_or(0.0, |e| e.0),
             energy: 0.0,
@@ -719,7 +734,13 @@ impl Electric {
         if demand < self.drive {
             self.drive = approach(self.drive, demand, dt / 0.15);
         }
-        let limit = self.peak_torque.min(self.power / speed.max(0.1));
+        let acceleration = (speed - self.previous_speed) / dt;
+        self.previous_speed = speed;
+        self.acceleration += (acceleration - self.acceleration) * (1.0 - (-dt / 0.2).exp());
+        let held = self.drive > 0.5 && self.acceleration < self.sluggish;
+        self.relief = step_relief(self.relief, held, dt);
+        let peak = self.peak_torque * (1.0 + self.relief);
+        let limit = peak.min(self.power / speed.max(0.1));
         let mut torque = self.drive * limit;
         if powered {
             // Controllers imitate a converter's creep, and hold the motor

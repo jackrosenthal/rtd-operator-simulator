@@ -5,7 +5,9 @@
 use glam::{DVec2, DVec3};
 pub use rtd_core::assets::vehicle_specs;
 use rtd_core::vehicle::{Controls, Gear, Powertrain, VehicleSpec};
-use rtd_physics::{Bus, ConstantTrack, DT, Ground, Plane, RoadCondition, Train};
+use rtd_physics::{
+    Bus, ConstantTrack, DT, Footing, Ground, GroundSample, Plane, RoadCondition, Train,
+};
 
 pub const MPH: f64 = 0.44704;
 
@@ -26,6 +28,57 @@ pub fn drive_controls() -> Controls {
         ..Controls::default()
     }
 }
+
+/// A slope covered evenly, e.g., by snow.
+#[derive(Clone, Copy, Debug)]
+pub struct Covered {
+    pub plane: Plane,
+    pub footing: Footing,
+}
+
+impl Covered {
+    pub fn new(footing: Footing) -> Self {
+        Self {
+            plane: Plane::default(),
+            footing,
+        }
+    }
+}
+
+impl Ground for Covered {
+    fn sample(&self, x: f64, y: f64, near_z: f64) -> GroundSample {
+        self.plane.sample(x, y, near_z)
+    }
+
+    fn footing(&self, _x: f64, _y: f64, _sample: &GroundSample) -> Footing {
+        self.footing
+    }
+
+    fn altitude(&self, z: f64) -> f64 {
+        self.plane.altitude(z)
+    }
+}
+
+/// Asphalt as `rtd_world::Cover` describes the winter road, slickest last.
+pub const SURFACES: [(&str, Footing); 8] = {
+    const fn of(friction: f32, wet: f32, loose: f32) -> Footing {
+        Footing {
+            friction,
+            wet,
+            loose,
+        }
+    }
+    [
+        ("dry", of(0.80, 0.0, 0.0)),
+        ("wet", of(0.56, 1.0, 0.0)),
+        ("slush", of(0.36, 1.0, 0.02)),
+        ("sanded packed snow", of(0.29, 0.0, 0.0)),
+        ("loose snow, 5 cm", of(0.27, 0.0, 0.05)),
+        ("packed snow", of(0.23, 0.0, 0.0)),
+        ("sanded ice", of(0.17, 0.0, 0.0)),
+        ("ice", of(0.10, 0.0, 0.0)),
+    ]
+};
 
 /// Seated passengers at 70 kg each.
 pub fn seated(spec: &VehicleSpec) -> f64 {
@@ -65,14 +118,18 @@ pub fn bus_launch(spec: &VehicleSpec, load: f64, grade: f64, limit: f64) -> Laun
         grade,
         ..Plane::default()
     };
-    let mut bus = bus_at(spec, load, 0.0, &ground);
+    launch_on(spec, load, limit, &ground)
+}
+
+pub fn launch_on(spec: &VehicleSpec, load: f64, limit: f64, ground: &impl Ground) -> Launch {
+    let mut bus = bus_at(spec, load, 0.0, ground);
     let controls = Controls {
         throttle: 1.0,
         ..drive_controls()
     };
     let mut launch = Launch::default();
     for i in 0..(limit / DT) as usize {
-        bus.step(&controls, &ground);
+        bus.step(&controls, ground);
         record(
             &mut launch,
             i,
@@ -120,9 +177,19 @@ pub fn bus_stop(
         condition,
         ..Plane::default()
     };
-    let mut bus = bus_at(spec, load, speed, &ground);
+    stop_on(spec, load, speed, pedal, &ground)
+}
+
+pub fn stop_on(
+    spec: &VehicleSpec,
+    load: f64,
+    speed: f64,
+    pedal: f32,
+    ground: &impl Ground,
+) -> Stop {
+    let mut bus = bus_at(spec, load, speed, ground);
     for _ in 0..60 {
-        bus.step(&drive_controls(), &ground);
+        bus.step(&drive_controls(), ground);
     }
     let entry = f64::from(bus.state().speed);
     let start = bus.state().position;
@@ -132,7 +199,7 @@ pub fn bus_stop(
     };
     let mut stop = Stop::default();
     while f64::from(bus.state().speed) > 0.02 && stop.time < 120.0 {
-        bus.step(&controls, &ground);
+        bus.step(&controls, ground);
         stop.time += DT;
         stop.peak = stop.peak.max(-f64::from(bus.state().acceleration));
         let forward = bus.state().orientation * DVec3::X;
@@ -165,6 +232,24 @@ pub fn turning_radius(spec: &VehicleSpec) -> f64 {
         }
     }
     circle_radius(&points)
+}
+
+/// Greatest lateral acceleration, in m/s², which the ground gives a bus that
+/// winds the wheel in slowly at a constant speed.
+pub fn cornering_limit(spec: &VehicleSpec, speed: f64, ground: &impl Ground) -> f64 {
+    let mut bus = bus_at(spec, seated(spec), speed, ground);
+    let mut most = 0.0_f64;
+    for i in 0..(14.0 / DT) as usize {
+        let error = speed - f64::from(bus.state().speed);
+        let controls = Controls {
+            steering: -(i as f64 * DT * 0.05) as f32,
+            throttle: (0.2 + 0.5 * error).clamp(0.0, 0.6) as f32,
+            ..drive_controls()
+        };
+        bus.step(&controls, ground);
+        most = most.max(bus.comfort().lateral);
+    }
+    most
 }
 
 /// Farthest that the outside rear corner moves past the bus's side during a

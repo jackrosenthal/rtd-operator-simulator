@@ -8,7 +8,7 @@ mod common;
 
 use common::*;
 use rtd_core::vehicle::{Controls, VehicleSpec};
-use rtd_physics::{ConstantTrack, DT, Plane, RoadCondition, Train};
+use rtd_physics::{ConstantTrack, DT, Footing, Plane, RoadCondition, Train};
 
 fn main() -> anyhow::Result<()> {
     let specs = vehicle_specs()?;
@@ -43,6 +43,13 @@ fn main() -> anyhow::Result<()> {
     report(buses(), |s| bus_row(s, 0.0, "empty"));
     report(buses(), |s| bus_row(s, seated(s), "seats"));
 
+    println!("\nBuses at gross weight; climbs in mph, and the canyon with seats taken at 2400 m");
+    println!(
+        "{:<27}{:>6}{:>6}{:>8}{:>8}{:>8}{:>12}",
+        "vehicle", "0-30", "0-50", "2.5%", "10%", "16%", "canyon 7%"
+    );
+    report(buses(), gross_row);
+
     println!("\nTurns at walking speed, in meters");
     println!(
         "{:<27}{:>8}{:>8}{:>12}",
@@ -57,6 +64,24 @@ fn main() -> anyhow::Result<()> {
             tail_swing(spec)
         )
     });
+
+    for id in ["gillig-lf40-6500", "newflyer-xd60-9300"] {
+        let spec = spec(id);
+        println!("\n{id} with every seat taken, 1600 m elevation");
+        println!(
+            "{:<22}{:>11}{:>11}{:>8}{:>10}{:>12}{:>10}",
+            "surface", "30 mph ft", "mean m/s²", "0-20 s", "5% 0-20 s", "steepest %", "corner g"
+        );
+        let rows: Vec<_> = std::thread::scope(|scope| {
+            let spec = &spec;
+            SURFACES
+                .map(|s| scope.spawn(move || surface_row(spec, s)))
+                .into_iter()
+                .map(|r| r.join().expect("simulation finishes"))
+                .collect()
+        });
+        println!("{}", rows.join("\n"));
+    }
 
     println!("\nTrains with every seat taken, 2 cars, level dry track unless noted");
     println!(
@@ -126,6 +151,54 @@ fn bus_row(spec: &VehicleSpec, load: f64, name: &str) -> String {
         feet(40.0, RoadCondition::Wet),
         feet(30.0, RoadCondition::Snow),
         feet(20.0, RoadCondition::Ice),
+    )
+}
+
+fn gross_row(spec: &VehicleSpec) -> String {
+    let payload = f64::from(spec.gross_mass - spec.curb_mass);
+    let flat = bus_launch(spec, payload, 0.0, 90.0);
+    let top = |grade| bus_launch(spec, payload, grade, 90.0).top / MPH;
+    let canyon = Plane {
+        grade: 0.07,
+        altitude: 2400.0,
+        ..Plane::default()
+    };
+    format!(
+        "{:<27}{:>6.1}{:>6.1}{:>8.1}{:>8.1}{:>8.1}{:>12.1}",
+        spec.id,
+        flat.to_30,
+        flat.to_50,
+        top(0.025),
+        top(0.10),
+        top(0.16),
+        launch_on(spec, seated(spec), 90.0, &canyon).top / MPH,
+    )
+}
+
+fn surface_row(spec: &VehicleSpec, (name, footing): (&str, Footing)) -> String {
+    let level = Covered::new(footing);
+    let slope = |grade| Covered {
+        plane: Plane {
+            grade,
+            ..Plane::default()
+        },
+        footing,
+    };
+    let load = seated(spec);
+    let stop = stop_on(spec, load, 30.0 * MPH, 1.0, &level);
+    let steepest = (1..=20)
+        .take_while(|&percent| {
+            launch_on(spec, load, 12.0, &slope(f64::from(percent) / 100.0)).top > 1.5
+        })
+        .last();
+    format!(
+        "{name:<22}{:>11.0}{:>11.2}{:>8.1}{:>10.1}{:>12}{:>10.2}",
+        stop.distance * FEET,
+        stop.mean,
+        launch_on(spec, load, 60.0, &level).to_20,
+        launch_on(spec, load, 60.0, &slope(0.05)).to_20,
+        steepest.unwrap_or(0),
+        cornering_limit(spec, 12.0, &level) / 9.81,
     )
 }
 

@@ -923,8 +923,9 @@ along the whole side.  **C**  Whether 6217-6221 repeat the mural was not found.
   6095][barrier], whose gauges are hidden.  One [photo][rp-cab] of
   an RTD Silverliner V cab exists, under terms that bar copying
 - A photo of the current SKIP or DASH buses
-- Measured acceleration and braking for any bus.  The federal bus test reports
-  exist, but the download service failed.
+- Measured acceleration and braking for any RTD bus.
+  [vehicle-performance.md](vehicle-performance.md) compares the simulated
+  buses and trains with similar vehicles.
 - Livery drawings and paint codes
 - A cutaway roster, and the bodies in use
 

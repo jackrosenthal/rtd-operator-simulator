@@ -63,6 +63,63 @@ fn master_controller_limits_jerk() {
     assert!((0.8..2.0).contains(&worst), "{worst}");
 }
 
+/// RTD's light rail design criteria (2024), section 13.2.6.
+#[test]
+fn light_rail_meets_design_criteria() {
+    let track = ConstantTrack::default();
+    let spec = spec(LIGHT);
+    for speed in [15.0, 24.0] {
+        let stop = train_stop(&spec, 2, speed, true, &track);
+        let least = 2.5 - 0.006 * speed * 3.6;
+        assert!(
+            (least..1.3 * least).contains(&stop.mean),
+            "{speed} m/s: {stop:?}"
+        );
+    }
+    let hill = ConstantTrack {
+        grade: 0.05,
+        ..track
+    };
+    let climb = train_launch(&spec, 2, seated(&spec), &hill);
+    assert!(climb.top > 40.0 * MPH, "{climb:?}");
+}
+
+#[test]
+fn effort_pauses_between_power_and_braking() {
+    let track = ConstantTrack::default();
+    let mut train = Train::new(&spec(LIGHT), 1, 0.0);
+    train.place(0.0, 15.0, &track);
+    let coasting = |train: &mut Train, notch| {
+        let mut seconds = 0.0;
+        for _ in 0..(6.0 / DT) as usize {
+            train.step(&master(notch), &track);
+            let effort = train.telemetry().tractive_effort;
+            seconds += if effort.abs() < 1.0 { DT } else { 0.0 };
+        }
+        seconds
+    };
+    coasting(&mut train, -0.3);
+    let to_power = coasting(&mut train, 0.5);
+    let to_brake = coasting(&mut train, -0.5);
+    assert!((0.5..1.0).contains(&to_power), "{to_power}");
+    assert!((0.2..0.5).contains(&to_brake), "{to_brake}");
+}
+
+/// Crushed leaves leave as little as 0.04 to 0.05.
+#[test]
+fn sand_and_slide_control_stop_a_train_on_leaves() {
+    for id in [LIGHT, COMMUTER] {
+        let spec = spec(id);
+        let track = ConstantTrack {
+            adhesion: 0.05,
+            ..ConstantTrack::default()
+        };
+        let stop = train_stop(&spec, 2, 15.0, false, &track);
+        // Beyond what the bare rail gives, and short of the dry rate.
+        assert!((0.6..1.1).contains(&stop.mean), "{id} {stop:?}");
+    }
+}
+
 #[test]
 fn slippery_rail_lengthens_stops() {
     let spec = spec(LIGHT);
