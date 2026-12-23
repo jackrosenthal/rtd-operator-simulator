@@ -12,7 +12,9 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tracing::{info, warn};
 
-const USER_AGENT: &str = "rtd-data/0.1";
+use crate::textures;
+
+const USER_AGENT: &str = "asset-fetch/1.0";
 const USGS: &str = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation";
 const DENVER: &str = "https://services1.arcgis.com/zdB7qR0BtYrg0Xpl/arcgis/rest/services";
 
@@ -239,19 +241,25 @@ fn fetch_ms_buildings(agent: &ureq::Agent, dir: &Path) -> Result<()> {
     })
 }
 
+/// Downloads a file unless cached, and returns the path of the verified copy.
+pub fn fetch_checked(agent: &ureq::Agent, data: &Path, url: &str, sum: &str) -> Result<PathBuf> {
+    let cached = data.join("sources/pinned").join(sum);
+    if !cached.exists() {
+        download(agent, url, &cached)?;
+        let got = sha256(&cached)?;
+        if got != sum.to_lowercase() {
+            fs::remove_file(&cached)?;
+            bail!("{url}: SHA-256 is {got}, expected {sum}");
+        }
+    }
+    Ok(cached)
+}
+
 fn fetch_pinned(agent: &ureq::Agent, data: &Path, p: &Pinned) -> Result<()> {
     if p.license.is_empty() || p.attribution.is_empty() {
         bail!("{}: license and attribution are required", p.url);
     }
-    let cached = data.join("sources/pinned").join(&p.sha256);
-    if !cached.exists() {
-        download(agent, &p.url, &cached)?;
-        let got = sha256(&cached)?;
-        if got != p.sha256.to_lowercase() {
-            fs::remove_file(&cached)?;
-            bail!("{}: SHA-256 is {got}, expected {}", p.url, p.sha256);
-        }
-    }
+    let cached = fetch_checked(agent, data, &p.url, &p.sha256)?;
     let dest = data.join("assets").join(&p.dest);
     if dest.exists() {
         return Ok(());
@@ -328,5 +336,5 @@ pub fn fetch(data: &Path, refresh: bool) -> Result<()> {
                 .try_for_each(|p| fetch_pinned(&agent, data, p))
         })?;
     }
-    Ok(())
+    pool.install(|| textures::fetch(&agent, data))
 }

@@ -17,6 +17,7 @@ mod ridership;
 mod roads;
 mod sources;
 mod strands;
+mod textures;
 mod tiles;
 mod vertical;
 mod voice;

@@ -4090,6 +4090,7 @@ dependencies = [
  "flate2",
  "geo",
  "glam",
+ "image",
  "jiff",
  "osmpbf",
  "postcard",

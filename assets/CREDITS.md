@@ -92,6 +92,12 @@ corpora: Koniwa `tnc` (CC BY 3.0) and SIWIS (CC BY 4.0).
 Barlow Project Authors, under the
 [SIL Open Font License](https://openfontlicense.org).
 
+## Surface textures
+
+`textures.toml` lists photographed materials from
+[ambientCG](https://ambientcg.com) by Lennart Demes, under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
 ## Downloaded data
 
 Sources of the downloaded data, with their licenses.  `rtd-data fetch`

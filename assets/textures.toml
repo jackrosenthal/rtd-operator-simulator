@@ -1,0 +1,213 @@
+# Photographed textures for `rtd_render::Surface`, installed by
+# `rtd-data fetch`.  Surfaces without an entry, or without a download, use a
+# procedural texture.
+#
+# `joints` cuts a grid of expansion joints into one repeat of the texture.
+
+[[texture]]
+surface = "AsphaltNew"
+asset = "Asphalt010"
+sha256 = "716f9433ddef61ea025d3859a3b06de2cbff54a293b091bf3d736b3787071e7b"
+
+[[texture]]
+surface = "Asphalt"
+asset = "Asphalt031"
+sha256 = "f98114b8fb083fc65925c3b4568b131e37c9a23357d432a16e59676dbc69f964"
+
+[[texture]]
+surface = "AsphaltWorn"
+asset = "Asphalt032"
+sha256 = "034a661319fbde0a16b7109db3c7d2dee6640f4a573aa168394b39c04cadbf04"
+
+[[texture]]
+surface = "AsphaltCracked"
+asset = "Asphalt026A"
+sha256 = "38509fbde9ad6b9010759dca27b9c5206855fcc111bd2852f32bd4b6e4c120e4"
+
+[[texture]]
+surface = "ConcreteRoad"
+asset = "Concrete024"
+sha256 = "e96ed0862999ac3d9fb83228dcab35793112d3517fa5aa316cd5a2db1fd8b763"
+joints = [1, 1]
+
+[[texture]]
+surface = "Sidewalk"
+asset = "Concrete020"
+sha256 = "4717f333f29b929ce99842efd77d93cb27e87078fd7e8ef16ed71056c131527d"
+joints = [2, 2]
+
+[[texture]]
+surface = "ConcreteWall"
+asset = "Concrete014"
+sha256 = "444d0bcb4800729a124d5e7f6b4c623ff47b20517be3eb316ed878a9796df1a8"
+
+[[texture]]
+surface = "ConcretePanel"
+asset = "Concrete008"
+sha256 = "6bb9883ef8c7cd70a271d8644c15bf10916f1dfa37f0f9fb98dcdc01fb625ebc"
+
+[[texture]]
+surface = "ConcreteBlock"
+asset = "Bricks066"
+sha256 = "88d35b7a9cd0e2085918e68a31e79a0a71420749bf1bde07a7ede001f6572cdb"
+
+[[texture]]
+surface = "Pavers"
+asset = "PavingStones114"
+sha256 = "fd41cca7d0e7e41fa8570dd38e6b254044942af3f45971b0cd81e4fecc9a0e35"
+
+[[texture]]
+surface = "GranitePavers"
+asset = "PavingStones128"
+sha256 = "0a507f47fa86318ded7c128c1b7548ac5d6a50ae233905c2015dc2f704ac0d35"
+
+[[texture]]
+surface = "TactilePaving"
+asset = "TactilePaving003"
+sha256 = "dbea5fa56de48a4e7e7cc3041f71a78375ee29c878f1b23b2c47678533429a6b"
+
+[[texture]]
+surface = "BrickRed"
+asset = "Bricks085"
+sha256 = "93202c41a65e6932e77c7c42519ee5433b90150427ae726042c616c188e570a0"
+
+[[texture]]
+surface = "BrickBrown"
+asset = "Bricks105"
+sha256 = "d81326d3193b279c226d24eb0dd311fa0126ff208f9e7248adfb9f8dc94be0db"
+
+[[texture]]
+surface = "BrickTan"
+asset = "Bricks093"
+sha256 = "523fab3564857ea7ad8090400d21527153156eb05a7e9ec76027a8db499df37c"
+
+[[texture]]
+surface = "BrickPainted"
+asset = "Bricks060"
+sha256 = "e8dce6fd843fce863bd60aa118ae904d52cef020b4db7d343a2e389fc489ac6f"
+
+[[texture]]
+surface = "Stucco"
+asset = "PaintedPlaster017"
+sha256 = "bae0380d82b6ccac8943b4980417cb3c9de5c896218339c108056f1dfb8e886c"
+
+[[texture]]
+surface = "SidingPainted"
+asset = "WoodSiding009"
+sha256 = "58512fc4df9b7ff0d9adb49bb562e8e7f65b510de6231afadf124505b6274de4"
+
+[[texture]]
+surface = "SidingWood"
+asset = "WoodSiding013"
+sha256 = "f6389c9630f90c48ba3831369def19c5cacaa75c036ec5a6d7621eb23af8075a"
+
+[[texture]]
+surface = "Stone"
+asset = "Bricks106A"
+sha256 = "839ca840dd2fbb107e93cc5188c3b94bbd641a639af0c6b002212b28e9ebe898"
+
+[[texture]]
+surface = "Granite"
+asset = "Granite005A"
+sha256 = "82e2debc5865ebd81ac23b8156031633798d91adaf6eadc0c3d7a21251655f8b"
+
+[[texture]]
+surface = "MetalCorrugated"
+asset = "CorrugatedSteel005"
+sha256 = "4198faced790c75c551750d323ef384ea1ab353463b2067f44f8e5f5ff2d1a09"
+
+[[texture]]
+surface = "MetalBrushed"
+asset = "Metal009"
+sha256 = "1b1970219b40fe707e7194b28702f1a65b0d227bbea56da69dfbc8d8b5cfcb5e"
+
+[[texture]]
+surface = "MetalRusty"
+asset = "Rust007"
+sha256 = "e7806d0d33ecd34ae0f3a2ed9f4c72d596b94819ac81e90634ad761c733dbf8e"
+
+[[texture]]
+surface = "MetalTread"
+asset = "DiamondPlate001"
+sha256 = "6db1acd4576c5433aea0bb9391e8a5a0285b45b4be4beeb6f98cb6ff27283c13"
+
+[[texture]]
+surface = "RoofShingle"
+asset = "RoofingTiles003"
+sha256 = "0fd7342268bf9e5949331a9a8e679762516605f79a3a3e4cabea1dce68ce15c4"
+
+[[texture]]
+surface = "RoofTile"
+asset = "RoofingTiles014A"
+sha256 = "b928f75b476df36417e01b6ab60057cb94f65abd035d7a1eaf7ea884ee0f1521"
+
+[[texture]]
+surface = "RoofGravel"
+asset = "Gravel041"
+sha256 = "89943da9f2aa8555235f16b0bc8eee22bf8eae471bfc5431bedc95eaec468f58"
+
+[[texture]]
+surface = "Gravel"
+asset = "Gravel032"
+sha256 = "9667701c7208d3d062fdd1fa033153667888dca722fb9eca78f338b49ede499e"
+
+[[texture]]
+surface = "Ballast"
+asset = "Gravel026"
+sha256 = "d6e36b87653fb10fd485854db69200ebfee424c7ddf1728516fac36442415b8d"
+
+[[texture]]
+surface = "Dirt"
+asset = "Ground103"
+sha256 = "735471be048f8c41120c3777a22b1f417bf511897c06f6f473edf0a05254362d"
+
+[[texture]]
+surface = "Rock"
+asset = "Rock030"
+sha256 = "2fd0bc2d214e2487c19062ed0798a85dd135b41cfc12bbaed42d5acae238f989"
+
+[[texture]]
+surface = "Grass"
+asset = "Grass004"
+sha256 = "4b63495f459db8481f4d5144e4e9069345c81cf898cc71f2216f5dd3bb344469"
+
+[[texture]]
+surface = "GrassDry"
+asset = "Grass003"
+sha256 = "bc729e396334117c92f46a6a0a2bdb17ae21758f5cb61ad01b911f63efe2d613"
+
+[[texture]]
+surface = "Mulch"
+asset = "Ground048"
+sha256 = "3decfdd20e6c8f8c1ff02840cbd336922fca678e23987111af4bebb0a7a89c96"
+
+[[texture]]
+surface = "Snow"
+asset = "Snow006"
+sha256 = "442ff74e547014523aaa7a4579ba6bf3e61992644e44a8cb539dd430cda1a321"
+
+[[texture]]
+surface = "Bark"
+asset = "Bark012"
+sha256 = "6e26e4c24fe53cf564909b371afbfc84041d9077f39bf8eb4ae16951df1c4763"
+
+[[texture]]
+surface = "WoodPlanks"
+asset = "Planks020"
+sha256 = "b43cd38efc1e33d052f4825576a8975265f274e7354357078f7b9b7b4da22f98"
+
+[[texture]]
+surface = "Rubber"
+asset = "Rubber004"
+sha256 = "d8933e73c3b983892209bb143ca4bc13a48e4d55720ab12f6e6a303c96c84a31"
+
+[[texture]]
+surface = "Fabric"
+asset = "Fabric030"
+sha256 = "82d4d00ccf901cf4707c5489005945ab8574933fc60437e26c6737f0436699e0"
+
+[[texture]]
+surface = "Plaster"
+asset = "Plaster001"
+sha256 = "944b4831016e42ace4a89422e4e7190912ca2f7fed6f561354c48ec7bb54d3a4"
+
