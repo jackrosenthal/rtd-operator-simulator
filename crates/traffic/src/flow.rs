@@ -186,9 +186,16 @@ impl Flow {
             if net.routes[p.route.ix()].mode != Mode::Bus || !seen.insert(p.shape) {
                 continue;
             }
-            for l in &net.shapes[p.shape.ix()].legs {
-                let Some(e) = l.edge else { continue };
-                let points = &graph.edges[e as usize].points;
+            let shape = &net.shapes[p.shape.ix()];
+            for l in &shape.legs {
+                let points = match l.edge {
+                    Some(e) => &graph.edges[e as usize].points[..],
+                    None => {
+                        let from = shape.dist.partition_point(|d| *d < l.start);
+                        let to = shape.dist.partition_point(|d| *d < l.end);
+                        &shape.path[from.saturating_sub(1)..(to + 1).min(shape.path.len())]
+                    }
+                };
                 let line: Vec<DVec2> = points.iter().map(|p| xy(*p)).collect();
                 for c in touched(&line) {
                     rides.entry(c).or_default().push((p.shape, l.start, l.end));
@@ -911,7 +918,8 @@ impl Traffic {
     /// the widest which the bus gets there on each side, since the rear cuts
     /// in on a bend.
     fn ways(&self, low: DVec2, high: DVec2) -> Vec<(DVec2, DVec2, f64)> {
-        const HALF: f64 = 1.45;
+        // The finished path rounds slight corners by up to 0.2 m.
+        const HALF: f64 = 1.65;
         let net = &self.day.schedule.net;
         let (a, b) = (cell(low), cell(high));
         let mut parts: Vec<Ride> = (a.1..=b.1)
@@ -930,7 +938,8 @@ impl Traffic {
             let range = from.saturating_sub(1)..(to + 1).min(s.path.len());
             let path: Vec<DVec2> = s.path[range].iter().map(|p| xy(*p)).collect();
             for (i, w) in path.windows(2).enumerate() {
-                if !(w[0].cmpge(low).all() && w[0].cmple(high).all()) {
+                let (least, most) = (w[0].min(w[1]), w[0].max(w[1]));
+                if !(most.cmpge(low).all() && least.cmple(high).all()) {
                     continue;
                 }
                 let (a, b) = (i.saturating_sub(3), (i + 4).min(path.len() - 1));
