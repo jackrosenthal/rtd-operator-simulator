@@ -204,14 +204,10 @@ impl Animator {
         for (c, at) in model.controls.iter().zip(&mut self.positions) {
             let goal = control_position(&c.name, controls, signals);
             // Pedals and the wheel follow the operator; switches snap over.
-            let rate = match c.kind {
-                ControlKind::Analog => f32::INFINITY,
-                _ => 9.0,
-            };
-            *at = if at.is_nan() {
+            *at = if at.is_nan() || matches!(c.kind, ControlKind::Analog) {
                 goal
             } else {
-                *at + (goal - *at).clamp(-rate * dt, rate * dt)
+                *at + (goal - *at).clamp(-9.0 * dt, 9.0 * dt)
             };
             local[c.node] *= match c.motion {
                 Motion::None => Affine3A::IDENTITY,
