@@ -38,38 +38,84 @@ pub(super) fn build(s: &mut Site) {
             power_line(s, &l.points);
             continue;
         }
-        let path: Vec<Vec3> = path
-            .into_iter()
-            .map(|p| s.local(s.stand(p.to_array())))
-            .collect();
-        let mid = path[path.len() / 2].truncate() + s.origin.truncate().as_vec2();
-        let mut r = Rng::at(mid.x, mid.y);
-        match l.kind {
-            LineKind::Fence => {
-                let kind = fence_kind(s, mid, &mut r);
-                fence(s, &path, kind, &mut r);
-            }
-            LineKind::Wall => {
-                let skin = r.pick(&[
-                    Skin::from(Surface::Stone),
-                    Skin::from(Surface::BrickRed),
-                    Skin::from(Surface::ConcreteWall),
-                ]);
-                wall(s, &path, skin, r.range(0.8, 1.6), 0.28);
-            }
-            LineKind::RetainingWall => {
-                wall(s, &path, Surface::ConcreteWall.into(), 0.9, 0.35);
-            }
-            LineKind::SoundWall { feet, wood } => {
-                sound_wall(s, &path, f32::from(feet) * 0.3048, wood, &mut r);
-            }
-            LineKind::GuardRail => guard_rail(s, &path),
-            LineKind::Hedge => {
-                let skin = Skin::new(Surface::Grass.into(), rgb(0x9fb088));
-                wall(s, &path, skin, r.range(0.9, 1.5), 0.8);
-            }
-            _ => {}
+        for path in off_streets(s, l.kind, &path) {
+            line(s, l.kind, &path);
         }
+    }
+}
+
+/// The parts of a line which do not block a street.  The map draws the fences
+/// of a viaduct over the streets below, and keeps walls which a wider highway
+/// replaced.  Barriers along a city street, e.g., beside a bike lane, stay.
+fn off_streets(s: &Site, kind: LineKind, path: &[Vec3]) -> Vec<Vec<Vec3>> {
+    let barrier = matches!(kind, LineKind::Wall | LineKind::GuardRail);
+    let blocks = |p: Vec3, dir: Vec2| {
+        let street = |c| c <= RoadClass::Residential || c == RoadClass::Busway;
+        s.streets
+            .nearest(p.truncate(), 20.0, street)
+            .is_some_and(|h| {
+                let along = barrier && h.dir.dot(dir).abs() > 0.8 && h.class > RoadClass::Trunk;
+                h.curb() < -0.6 && (h.z - p.z).abs() < 3.0 && !along
+            })
+    };
+    let mut runs = vec![Vec::new()];
+    for w in path.windows(2) {
+        let dir = (w[1] - w[0]).truncate();
+        let n = dir.length().ceil().max(1.0) as usize;
+        let at = |i: usize| w[0].lerp(w[1], i as f32 / n as f32);
+        let blocked: Vec<bool> = (0..n)
+            .map(|i| blocks(at(i).midpoint(at(i + 1)), dir.normalize_or_zero()))
+            .collect();
+        for i in 0..n {
+            if blocked[i] {
+                runs.push(Vec::new());
+                continue;
+            }
+            let run = runs.last_mut().unwrap();
+            if run.is_empty() {
+                run.push(at(i));
+            }
+            if i + 1 == n || blocked[i + 1] {
+                run.push(at(i + 1));
+            }
+        }
+    }
+    runs.retain(|r| r.len() > 1);
+    runs
+}
+
+fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
+    let path: Vec<Vec3> = path
+        .iter()
+        .map(|p| s.local(s.stand(p.to_array())))
+        .collect();
+    let mid = path[path.len() / 2].truncate() + s.origin.truncate().as_vec2();
+    let mut r = Rng::at(mid.x, mid.y);
+    match kind {
+        LineKind::Fence => {
+            let kind = fence_kind(s, mid, &mut r);
+            fence(s, &path, kind, &mut r);
+        }
+        LineKind::Wall => {
+            let skin = r.pick(&[
+                Skin::from(Surface::Stone),
+                Skin::from(Surface::BrickRed),
+                Skin::from(Surface::ConcreteWall),
+            ]);
+            wall(s, &path, skin, r.range(0.8, 1.6), 0.28);
+        }
+        LineKind::RetainingWall => {
+            wall(s, &path, Surface::ConcreteWall.into(), 0.9, 0.35);
+        }
+        LineKind::SoundWall { feet, wood } => {
+            sound_wall(s, &path, f32::from(feet) * 0.3048, wood, &mut r);
+        }
+        LineKind::GuardRail => guard_rail(s, &path),
+        LineKind::Hedge => {
+            let skin = Skin::new(Surface::Grass.into(), rgb(0x9fb088));
+            wall(s, &path, skin, r.range(0.9, 1.5), 0.8);
+        }
+        _ => {}
     }
 }
 

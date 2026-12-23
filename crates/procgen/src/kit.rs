@@ -294,6 +294,13 @@ impl Builder {
         self.groups.iter().map(|g| g.1.len() / 3).sum()
     }
 
+    /// Lifts each vertex by the height of the ground there.
+    pub fn drape(&mut self, ground: impl Fn(Vec2) -> f32) {
+        for p in &mut self.positions {
+            p.z += ground(p.truncate());
+        }
+    }
+
     pub fn vertex_count(&self) -> usize {
         self.positions.len()
     }

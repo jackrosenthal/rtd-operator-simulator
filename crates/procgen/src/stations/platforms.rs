@@ -5,15 +5,17 @@ use std::f32::consts::PI;
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::network::Mode;
-use rtd_core::world::{AreaKind, RailKind};
+use rtd_core::world::{AreaKind, PropKind, RailKind};
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::surface::platform as shared;
 
 use super::{Call, Stop, short_name, stops, union};
 use crate::kit::{
-    Builder, Color, Frame, Skin, WHITE, bounding_box, contains, polygon, rgb, ring, skip,
+    Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
+    skip,
 };
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
+use crate::passage::Passage;
 use crate::props::{Item, PlatformHead, Site, galvanized};
 use crate::streets::Track;
 
@@ -133,6 +135,9 @@ fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
     s(DARK_GREEN, Roof::Arch)
 }
 
+/// Least height in meters of a platform above a street below.
+const UNDER: f32 = 4.5;
+
 /// Boarding edge: from `a` to `b` with the platform on the left.
 struct Edge {
     a: Vec2,
@@ -189,27 +194,22 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         .below_decks(center.as_dvec2(), top.into(), 2.5)
         .map_or(track.point.z, |h| h.z as f32);
     let shift = s.origin.truncate().as_vec2();
-    let local: Vec<Vec2> = outline.iter().map(|p| *p - shift).collect();
-    let flat = polygon(&local);
     let oz = s.origin.z as f32;
-    let deck = Skin::new(Surface::Sidewalk.into(), rgb(0xf6f4ee));
-    for b in [&mut s.near, &mut s.far] {
-        b.slab(deck, &flat, ground.min(top - 0.3) - 1.2 - oz, top - oz);
+    let foot = ground.min(top - 0.3);
+    let edges = boarding(s, outline);
+    if edges.is_empty() && serves_buses(s, outline) {
+        curbside(s, outline, track.point.z);
+        return;
     }
-
+    solid(s, outline, foot, top);
     if crew {
         crew_lamps(s, center, axis, half.x, top);
         return;
     }
     let joint = joint(s, outline, &tracks);
     if let Some(q) = joint {
-        let local: Vec<Vec2> = q.iter().map(|p| *p - shift).collect();
-        let flat = polygon(&local);
-        for b in [&mut s.near, &mut s.far] {
-            b.slab(deck, &flat, ground.min(top - 0.3) - oz, top - oz + 0.03);
-        }
+        solid(s, &q, foot, top + 0.03);
     }
-    let edges = boarding(s, outline);
     let tactile = Skin::new(Surface::TactilePaving.into(), YELLOW);
     for e in &edges {
         let (a, z) = (e.a - shift, e.b - shift);
@@ -270,6 +270,29 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     furnish(s, &deck, style, &name, &calls, commuter);
     if !commuter {
         blocks(s, &deck, style, &tracks);
+    }
+}
+
+fn concrete() -> Skin {
+    Skin::new(Surface::Sidewalk.into(), rgb(0xf6f4ee))
+}
+
+/// Solid deck, open for streets which pass below a viaduct.
+fn solid(s: &mut Site, outline: &[Vec2], foot: f32, top: f32) {
+    let o = s.origin.as_vec3();
+    let local: Vec<Vec2> = outline.iter().map(|p| *p - o.truncate()).collect();
+    let flat = polygon(&local);
+    let height = top - foot;
+    let under = Passage::find(s.streets, vec![local], s.origin, foot - o.z, height)
+        .filter(|_| height > UNDER)
+        .map(|p| p.sized(3.0, height - 1.0));
+    for b in [&mut s.near, &mut s.far] {
+        let from = b.vertex_count();
+        b.slab(concrete(), &flat, foot - 1.2 - o.z, top - o.z);
+        if let Some(p) = &under {
+            p.line(b);
+            p.open(b, from);
+        }
     }
 }
 
@@ -339,6 +362,26 @@ impl Deck<'_> {
 }
 
 /// Edges that a train stops beside, split where the outline bends.
+/// Platform for buses, a curb above the ground.
+fn curbside(s: &mut Site, outline: &[Vec2], near: f32) {
+    let shift = s.origin.truncate().as_vec2();
+    let local: Vec<Vec2> = outline.iter().map(|p| *p - shift).collect();
+    let mut b = Builder::new();
+    b.slab(concrete(), &polygon(&local), -0.4, 0.15);
+    b.drape(|p| s.ground(p + shift, near) - s.origin.z as f32);
+    for out in [&mut s.near, &mut s.far] {
+        out.merge(&b, glam::Affine3A::IDENTITY);
+    }
+}
+
+fn serves_buses(s: &Site, outline: &[Vec2]) -> bool {
+    s.input.tile.props.iter().any(|p| {
+        let q = Vec2::new(p.pos[0], p.pos[1]);
+        matches!(p.kind, PropKind::BusStopSign { .. })
+            && (contains(outline, q) || edge_distance(outline, q) < 4.0)
+    })
+}
+
 fn boarding(s: &Site, outline: &[Vec2]) -> Vec<Edge> {
     let mut out = Vec::new();
     for i in 0..outline.len() {
@@ -432,7 +475,7 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         let along = (i as f32 - (count - 1) as f32 / 2.0) * (usable / count as f32).min(34.0);
         let spine = d.spine();
         let mid = d.at(along, spine);
-        if !d.holds(d.at(along, 0.0)) {
+        if !d.holds(d.at(along, 0.0)) || !d.holds(mid) {
             continue;
         }
         let heading = d.toward.y.atan2(d.toward.x);

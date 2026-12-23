@@ -15,7 +15,9 @@ use std::sync::{Arc, RwLock};
 use glam::{DVec2, DVec3, Quat, UVec2, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
-use rtd_render::{Fixed, Instance, InstanceId, Light, Lod, MeshHandle, Scene, Settings, Transform};
+use rtd_render::{
+    Fixed, Instance, InstanceId, Light, Lod, MeshData, MeshHandle, Scene, Settings, Transform,
+};
 use rtd_world::surface::Ground;
 
 use crate::buildings::district::{District, district};
@@ -164,6 +166,15 @@ impl Library {
                 .collect();
             self.palette.uploader().upload_lods(&lods)
         })
+    }
+
+    /// Name and nearest model of the furniture which `mesh` draws.
+    pub fn model(&self, mesh: MeshHandle) -> Option<(String, MeshData)> {
+        let items = self.items.read().unwrap();
+        let (&item, _) = items.iter().find(|(_, m)| **m == mesh)?;
+        let mut b = Builder::new();
+        items::model(&mut b, &self.palette, item, true);
+        Some((format!("{item:?}"), b.finish()))
     }
 
     /// Mesh for a walk signal's countdown, 0 to 99.
