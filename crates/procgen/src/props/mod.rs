@@ -46,6 +46,26 @@ pub struct Furniture {
     pub signals: Vec<SignalHead>,
     pub gates: Vec<CrossingGate>,
     pub trees: Vec<usize>,
+    /// Where people sit, lean, or have to walk around.
+    pub rests: Vec<Rest>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Rest {
+    pub kind: RestKind,
+    pub pos: DVec3,
+    /// Direction which a person there faces, in radians counterclockwise from
+    /// east.
+    pub heading: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RestKind {
+    /// Room for one on a bench; the position is on the ground below the hips.
+    Seat,
+    /// Room for one with the back to a wall.
+    Wall,
+    Can,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -237,6 +257,17 @@ impl<'a> Site<'a> {
         i.seed = Rng::at(at.x, at.y).unit();
         i.cast_shadows = item.casts_shadow();
         self.out.instances.push(i);
+        let (forward, up) = (turn * Vec3::X, turn * Vec3::Z);
+        if up.z > 0.9 {
+            let heading = f64::from(forward.y.atan2(forward.x));
+            self.out
+                .rests
+                .extend(item.rests().into_iter().map(|r| Rest {
+                    pos: (at + turn * r.pos.as_vec3()).as_dvec3(),
+                    heading: heading + r.heading,
+                    ..r
+                }));
+        }
         self.out.instances.len() - 1
     }
 

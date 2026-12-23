@@ -2,10 +2,10 @@
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-use glam::{Vec2, Vec3};
+use glam::{DVec3, Vec2, Vec3};
 use rtd_render::{MaterialId, Surface};
 
-use super::transit;
+use super::{Rest, RestKind, transit};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
 
@@ -127,6 +127,51 @@ pub fn galvanized() -> Skin {
 pub const LENS: f32 = 0.355;
 
 impl Item {
+    /// Places to sit, to lean, and to avoid, in the item's axes.
+    pub(super) fn rests(self) -> Vec<Rest> {
+        /// Room for one person on a bench, in meters.
+        const PLACE: f64 = 0.6;
+        // Cushion's middle ahead of the origin, benches as middle and half
+        // length to the left, and half length of a shelter with end walls.
+        let (ahead, benches, walls): (f64, &[(f64, f64)], Option<f64>) = match self {
+            Item::Bench => (0.07, &[(0.0, 0.9)], None),
+            Item::ShelterVault(_) => (-0.43, &[(-0.35, 1.15)], Some(1.85)),
+            Item::ShelterBlue => (-0.4, &[(-0.4, 1.0)], Some(2.0)),
+            Item::ShelterGlass(_) => (-0.4, &[(-0.5, 1.0)], Some(2.1)),
+            Item::ShelterOrange => (-0.45, &[(0.0, 1.2)], Some(1.8)),
+            Item::ShelterLong(_) => (-0.48, &[(-2.6, 0.85), (2.6, 0.85)], None),
+            Item::ShelterMaroon => (-2.45, &[(-6.6, 0.95), (0.0, 0.95), (6.6, 0.95)], None),
+            Item::TrashCan => {
+                return vec![Rest {
+                    kind: RestKind::Can,
+                    pos: DVec3::ZERO,
+                    heading: 0.0,
+                }];
+            }
+            _ => return Vec::new(),
+        };
+        let seats = benches.iter().flat_map(|&(middle, half)| {
+            let n = (2.0 * half / PLACE).floor();
+            (0..n as u32).map(move |i| Rest {
+                kind: RestKind::Seat,
+                pos: DVec3::new(
+                    ahead,
+                    middle + PLACE * (f64::from(i) - (n - 1.0) / 2.0),
+                    0.0,
+                ),
+                heading: 0.0,
+            })
+        });
+        let ends = walls.into_iter().flat_map(|half| {
+            [-1.0, 1.0].map(|side| Rest {
+                kind: RestKind::Wall,
+                pos: DVec3::new(-0.1, side * (half + 0.25), 0.0),
+                heading: side * std::f64::consts::FRAC_PI_2,
+            })
+        });
+        seats.chain(ends).collect()
+    }
+
     /// Screen sizes for the levels of detail; the first is the fine model.
     pub(super) fn detail(self) -> &'static [f32] {
         match self {

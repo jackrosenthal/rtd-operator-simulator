@@ -23,6 +23,7 @@ use crate::generate::{self, Party};
 use crate::interior::{BikeStorage, Interior, SeatKind};
 use crate::mind::{Cause, Emotion, Mind};
 use crate::person::*;
+use crate::rest::Fixture;
 use crate::rider::{Journey, Rider, Transfer};
 use crate::speech::{self, Act, Words};
 use crate::thoughts::{Recent, spoken_stop};
@@ -278,6 +279,8 @@ pub(crate) struct Plan {
     pub ran: bool,
     /// Reached the stop after the doors had closed.
     pub late: bool,
+    /// Where the rider sits or leans at the stop, or walks to.
+    pub rest: Option<Fixture>,
     pub remarked: bool,
     pub bay: Option<u8>,
     /// The operator lifts the bags.
@@ -322,6 +325,7 @@ pub struct World {
     pub(crate) ticks: u64,
     /// The automatic operator's intentions.
     pub(crate) due: Vec<(f64, VehicleId, OperatorAction)>,
+    pub(crate) fixtures: Vec<Fixture>,
 }
 
 impl World {
@@ -342,6 +346,7 @@ impl World {
             next_id: 1,
             ticks: 0,
             due: Vec::new(),
+            fixtures: Vec::new(),
         }
     }
 
@@ -821,6 +826,7 @@ impl World {
                         < 0.0003 * rate(SituationKind::DrugUse) * self.settings.rates.incidents,
                 ran: false,
                 late: false,
+                rest: None,
                 remarked: false,
                 bay: None,
                 bag_help: false,
@@ -881,7 +887,7 @@ impl World {
         let origin = s.pos;
         let bus = self.cabins[c].bus();
         let connections = s.connections.clone();
-        let r = &mut self.riders[i];
+        let r = &self.riders[i];
         let group = r.leader.map_or(r.id.0, |l| l.0);
         // Companions share the leader's spot.
         let mut spot = Pcg32::seed_from_u64(group);
@@ -889,9 +895,13 @@ impl World {
         let x = -1.0 - spot.random_range(0.0..reach);
         let y = -0.9 - spot.random_range(0.0..2.2);
         let nudge = (r.id.0 - group) as f64 * 0.7;
-        let at = origin + (along * (x - nudge) + left * y).extend(0.0);
+        let at = self.clear_of_fixtures(
+            origin + (along * (x - nudge) + left * y).extend(0.0),
+            (along * 0.35).extend(0.0),
+        );
         let side = if spot.random::<bool>() { 1.0 } else { -1.0 };
         let from = at + (along * side * spot.random_range(22.0..40.0) - left * 1.5).extend(0.0);
+        let r = &mut self.riders[i];
         r.plan.order = time;
         let early = self.clock - time > 30.0;
         r.place = Place::Ground {

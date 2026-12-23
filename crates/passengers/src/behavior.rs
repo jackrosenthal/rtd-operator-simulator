@@ -42,7 +42,7 @@ impl World {
         self.riders[i].plan.rng.random::<f32>() < p
     }
 
-    fn position(&self, i: usize) -> DVec3 {
+    pub(crate) fn position(&self, i: usize) -> DVec3 {
         match self.riders[i].place {
             Place::Ground { pos, .. } => pos,
             Place::Aboard { pos, .. } => pos.as_dvec3(),
@@ -541,6 +541,7 @@ impl World {
         match (self.riders[i].plan.phase, c) {
             (Phase::Leaving, _) => self.leave(i, dt),
             (Phase::Arriving, _) => self.approach_stop(i, c, dt),
+            (Phase::Waiting, _) if self.shift(i, dt) => {}
             (Phase::Waiting, _) => self.wait(i, c),
             (Phase::Gone, _) => {}
             (_, None) => self.riders[i].plan.phase = Phase::Leaving,
@@ -642,6 +643,7 @@ impl World {
     }
 
     pub(crate) fn walk_away(&mut self, i: usize, heading: f64) {
+        self.riders[i].plan.rest = None;
         let pos = self.position(i);
         let r = &mut self.riders[i];
         let (along, left) = axes(heading);
@@ -753,6 +755,10 @@ impl World {
         if left < 130.0 && !self.riders[i].plan.signaled && (speed > 0.5 || cabin.berthed.is_some())
         {
             self.riders[i].plan.signaled = true;
+            if self.riders[i].plan.rest.is_some() {
+                self.rise(i);
+                return;
+            }
             let blind = matches!(self.riders[i].person.vision, Vision::Blind { .. });
             let eager = 0.3 + 0.5 * self.riders[i].person.personality.assertiveness;
             self.feel(i, Cause::BusInSight, Emotion::Relieved, 0.15);
@@ -822,6 +828,7 @@ impl World {
         r.plan.order = clock + away / f64::from(r.person.body.pace) - first;
         r.plan.phase = Phase::ToVehicle;
         r.plan.path.clear();
+        r.plan.rest = None;
         r.plan.timer = 6.0;
     }
 

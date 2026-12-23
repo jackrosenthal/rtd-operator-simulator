@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec3, Quat, Vec3};
-use rtd_passengers::{ActivityKind, Gaze, Mobility, Place, Rider, RiderId};
+use rtd_passengers::{ActivityKind, FixtureKind, Gaze, Mobility, Place, Rider, RiderId};
 use rtd_people::{
     ABOARD, Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
     sky_aboard,
@@ -337,6 +337,11 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
     if let Gaze::Rider(id) = r.cues.gaze {
         let other = sim.riders.riders().iter().find(|o| o.id == id);
         stage.gaze = other.map(|o| local(sim.rider_position(o)) + head);
+    }
+    if let Some(f) = r.rests()
+        && f.kind == FixtureKind::Seat
+    {
+        stage.seat = Some(SeatShape::default());
     }
     let Place::Aboard { car, .. } = r.place else {
         if r.cues.gaze == Gaze::ApproachingVehicle {

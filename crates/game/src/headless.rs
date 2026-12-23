@@ -185,6 +185,9 @@ pub fn catalog(dir: &Path) -> Result<Catalog> {
     })
 }
 
+/// Time between frames of a picture.  Motion needs more than zero.
+const STILL: f32 = 1e-4;
+
 pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Shot) -> Result<()> {
     let began = Instant::now();
     let job = work.job(catalog)?;
@@ -202,6 +205,14 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         sim.jump(at);
         events.extend(sim.stream_all(500.0));
     }
+    let mut devices = Devices::new(&sim);
+    view.rig.field_of_view = config.graphics.field_of_view;
+    view.rig
+        .select(shot.camera, &crate::view::subject(&sim, 1.0));
+    // Riders need the benches before they come to the stop.
+    view.update(&sim, &devices, 1.0, 1.0, std::mem::take(&mut events));
+    view.finish(&sim);
+    sim.riders.set_fixtures(view.fixtures().unwrap_or_default());
     let steps = (shot.after / rtd_physics::DT) as u64;
     for i in 0..steps {
         sim.step();
@@ -217,19 +228,18 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     println!("simulated in {:.1} s", began.elapsed().as_secs_f64());
     let gpu = view.renderer.gpu().clone();
     let capture = Capture::new(&gpu, shot.width, shot.height);
-    let mode = shot.camera;
-    let mut devices = Devices::new(&sim);
     let status = sim.ops.status();
     for _ in 0..60 {
         devices.update(&mut sim, &status, &[], 0.1);
     }
-    view.rig.field_of_view = config.graphics.field_of_view;
     view.update(&sim, &devices, 1.0, 1.0, events);
-    view.rig.select(mode, &crate::view::subject(&sim, 1.0));
+    view.rig
+        .select(shot.camera, &crate::view::subject(&sim, 1.0));
     view.rig.face(shot.look);
     view.finish(&sim);
     view.update(&sim, &devices, 1.0, 0.1, Vec::new());
     view.renderer.flush_uploads();
+    // From here on, time stands still for the simulation and for the pictures.
     let mut frame = std::time::Duration::ZERO;
     // Upscaling gathers detail over many frames, all at one resolution.
     let mut settings = view.renderer.settings().clone();
@@ -238,7 +248,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     view.renderer.set_settings(settings);
     for _ in 0..frames {
         let start = Instant::now();
-        view.update(&sim, &devices, 1.0, 0.1, Vec::new());
+        view.update(&sim, &devices, 1.0, STILL, Vec::new());
         frame = start.elapsed();
         let camera = view.camera(&sim, 1.0);
         view.render(&camera, 0.016, capture.target(), |_| {});
@@ -250,7 +260,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         let mut costs = Vec::new();
         view.renderer.set_counting(true);
         for _ in 0..FRAMES {
-            view.update(&sim, &devices, 1.0, 0.016, Vec::new());
+            view.update(&sim, &devices, 1.0, STILL, Vec::new());
             let camera = view.camera(&sim, 1.0);
             view.render(&camera, 0.016, capture.target(), |_| {});
             costs.extend(view.renderer.costs(&view.scene));

@@ -179,6 +179,11 @@ impl View {
         }
     }
 
+    /// Benches, shelter walls, and trash cans, when they changed.
+    pub fn fixtures(&mut self) -> Option<Vec<rtd_passengers::Fixture>> {
+        self.tiles.fixtures()
+    }
+
     /// Waits for models and people, for a picture.
     pub fn finish(&mut self, sim: &Sim) {
         self.set_sky(sim);

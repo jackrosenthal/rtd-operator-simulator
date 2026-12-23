@@ -8,6 +8,7 @@ use crate::character::{CabinTone, SituationKind};
 use crate::event::*;
 use crate::mind::{Cause, Emotion, Thought};
 use crate::person::*;
+use crate::rest::FixtureKind;
 use crate::speech::Act;
 use crate::thoughts::{self, Facts, Topic as ThoughtTopic, spoken_stop};
 use crate::world::{Canyon, Phase, World};
@@ -1053,6 +1054,7 @@ impl World {
         let stop = c
             .map(|c| self.cabins[c].plan.stops[usize::from(r.journey.origin)].amenities)
             .unwrap_or_default();
+        let furnished = !self.fixtures.is_empty();
         let late = c.map_or(0.0, |c| self.cabins[c].delay);
         let away = 1.6 - p.personality.attention;
         let weary = p.condition.fatigue;
@@ -1096,13 +1098,13 @@ impl World {
             (
                 ActivityKind::SitOnBench,
                 on(
-                    !aboard && stop.bench && !p.wheeled(),
+                    !aboard && (stop.bench || furnished) && !p.wheeled(),
                     if chosen_bench { 5.0 } else { 1.5 },
                 ),
             ),
             (
                 ActivityKind::LeanOnShelter,
-                on(!aboard && stop.shelter && !p.wheeled(), 0.8),
+                on(!aboard && (stop.shelter || furnished) && !p.wheeled(), 0.8),
             ),
             (ActivityKind::ShiverOrStamp, on(!aboard, 6.0 * warm)),
             (ActivityKind::FanSelf, 5.0 * r.mind.needs.cooling),
@@ -1139,6 +1141,17 @@ impl World {
             self.riders[i].plan.asleep = true;
             return;
         }
+        let rests = matches!(kind, ActivityKind::SitOnBench | ActivityKind::LeanOnShelter);
+        let rest = self.riders[i].plan.rest;
+        let kind = match rest {
+            _ if aboard || !furnished => kind,
+            Some(_) if rests => return,
+            // Restless people get up first.
+            Some(_) if kind == ActivityKind::Pace => return self.rise(i),
+            None if rests && self.go_rest(i, kind) => return,
+            None if rests => base,
+            _ => kind,
+        };
         self.set_activity(i, kind, None);
         self.chat(i, c, kind);
     }
@@ -1218,7 +1231,11 @@ impl World {
             _ if r.plan.asleep => Posture::Slumped,
             Emotion::Anxious | Emotion::Afraid | Emotion::Angry => Posture::Tense,
             Emotion::Tired | Emotion::Sad => Posture::Slumped,
-            _ if kind == ActivityKind::LeanOnShelter => Posture::Leaning,
+            _ if kind == ActivityKind::LeanOnShelter
+                || r.rests().is_some_and(|f| f.kind == FixtureKind::Wall) =>
+            {
+                Posture::Leaning
+            }
             _ if kind == ActivityKind::HoldOn => Posture::Upright,
             _ => Posture::Relaxed,
         };

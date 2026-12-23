@@ -9,12 +9,13 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec2, DVec3};
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{Horizon, TERRAIN_CELLS, Tile};
+use rtd_passengers::{Fixture, FixtureKind};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::SnowLine;
 use rtd_procgen::landmarks::{self, Status};
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
-use rtd_procgen::props::{self, Furniture, Library};
+use rtd_procgen::props::{self, Furniture, Library, Rest, RestKind};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, horizon, kit, snow};
@@ -89,6 +90,7 @@ struct Dressing {
     lights: Vec<Light>,
     shining: Vec<LightId>,
     signals: Signals,
+    rests: Vec<Rest>,
 }
 
 struct Entry {
@@ -143,6 +145,8 @@ pub struct Tiles {
     /// Scales the distances at which detail drops, as `Settings::lod_bias`
     /// does in the renderer.
     pub fineness: f64,
+    /// Whether street furniture came or went since `fixtures`.
+    refurnished: bool,
 }
 
 /// Bytes of finished meshes which may wait for the graphics card.
@@ -192,6 +196,7 @@ impl Tiles {
             distance: None,
             shaping: false,
             fineness: 1.0,
+            refurnished: false,
             rushed: Arc::default(),
         }
     }
@@ -521,6 +526,7 @@ impl Tiles {
             }
             Product::Scenery(id, detail, s) => match self.entries.get_mut(&id) {
                 Some(e) if e.asked == Some(detail) || e.scenery.is_none() => {
+                    self.refurnished = true;
                     let old = e.scenery.replace(dress(scene, *s));
                     if let Some(old) = old {
                         undress(scene, &up, old);
@@ -543,6 +549,24 @@ impl Tiles {
                 }
             }
         }
+    }
+
+    /// Everything on the street which waiting riders use, when that changed.
+    pub fn fixtures(&mut self) -> Option<Vec<Fixture>> {
+        std::mem::take(&mut self.refurnished).then(|| {
+            let all = self.entries.values().filter_map(|e| e.scenery.as_ref());
+            all.flat_map(|s| &s.rests)
+                .map(|r| Fixture {
+                    kind: match r.kind {
+                        RestKind::Seat => FixtureKind::Seat,
+                        RestKind::Wall => FixtureKind::Wall,
+                        RestKind::Can => FixtureKind::Can,
+                    },
+                    pos: r.pos,
+                    facing: r.heading,
+                })
+                .collect()
+        })
     }
 
     fn adopt(&mut self, stock: Arc<Stock>) {
@@ -708,6 +732,7 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
         lamps: s.furniture.lamps.iter().map(|&l| instances[l]).collect(),
         glowing: false,
         signals: Signals::new(&s.furniture, &instances),
+        rests: s.furniture.rests,
         lights: s.furniture.lights,
         shining: Vec::new(),
         instances,

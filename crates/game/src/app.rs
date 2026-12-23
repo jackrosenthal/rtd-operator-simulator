@@ -454,6 +454,9 @@ impl Game {
         let eye = self.view.camera(&p.sim, p.f).position.truncate();
         let events = p.sim.stream(Some(eye), self.config.graphics.view_distance);
         self.view.update(&p.sim, &p.devices, p.f, dt as f32, events);
+        if let Some(f) = self.view.fixtures() {
+            p.sim.riders.set_fixtures(f);
+        }
         let camera = self.view.camera(&p.sim, p.f);
         self.sounds
             .update(&p.sim, &camera, self.view.rig.mode, dt as f32);
