@@ -8,6 +8,7 @@ use rstar::RTree;
 use rtd_core::geo::TileId;
 use rtd_core::world::*;
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
 use crate::geom::{self, SegIndex};
 use crate::osm::{Osm, Restriction, Tags, Way};
@@ -472,6 +473,11 @@ pub fn level(t: &Tags) -> Level {
         .get("layer")
         .and_then(|v| v.parse::<i8>().ok())
         .unwrap_or(i8::from(bridge) - i8::from(tunnel));
+    // A passage at street level, whatever the mapper's layer says.
+    let layer = match t.is("tunnel", "building_passage") {
+        true => layer.max(0),
+        false => layer,
+    };
     Level {
         bridge,
         tunnel,
@@ -496,7 +502,50 @@ impl Names {
     }
 }
 
+/// Aisles and ramps on other floors of a garage, sorted by way ID.  The terrain
+/// would rise to meet the floors above and block the ground floor, where buses
+/// drive, e.g., at Nine Mile.
+fn garage_floors(osm: &Osm) -> Vec<i64> {
+    let indoor = |t: &Tags| t.has("building") && !t.is("building", "roof");
+    let mut rings: Vec<Vec<DVec2>> = osm
+        .ways
+        .iter()
+        .filter(|w| w.closed() && indoor(&w.tags))
+        .map(|w| osm.points(w))
+        .collect();
+    for r in osm.relations.iter().filter(|r| indoor(&r.tags)) {
+        rings.extend(osm.rings(r).0);
+    }
+    let boxes: Vec<[DVec2; 2]> = rings
+        .iter()
+        .map(|r| geom::bounds(r.iter().copied()).into())
+        .collect();
+    let index = geom::index(boxes.iter().enumerate().map(|(i, b)| (i as u32, &b[..])));
+    let indoors = |p: DVec2| {
+        index
+            .locate(geom::around(p, 0.0))
+            .any(|s| geom::contains(&rings[s.id as usize], p))
+    };
+    let mut out: Vec<i64> = osm
+        .ways
+        .par_iter()
+        .filter(|w| {
+            let (t, lv) = (&w.tags, level(&w.tags));
+            t.is("highway", "service")
+                && !t.has("bus")
+                && lv.layer != 0
+                && !lv.bridge
+                && osm.points(w).iter().filter(|p| indoors(**p)).count() * 2 > w.nodes.len()
+        })
+        .map(|w| w.id)
+        .collect();
+    out.sort();
+    info!("{} aisles on other floors of garages left out", out.len());
+    out
+}
+
 pub fn build(osm: &Osm, mask: &Mask, near: &Mask, signals: &[DVec2]) -> Roads {
+    let floors = garage_floors(osm);
     let keep = |w: &Way, class: RoadClass| {
         let m = if class.drivable() && class != RoadClass::ParkingAisle {
             mask
@@ -512,6 +561,9 @@ pub fn build(osm: &Osm, mask: &Mask, near: &Mask, signals: &[DVec2]) -> Roads {
         .par_iter()
         .filter_map(|w| {
             let (class, link) = classify(&w.tags)?;
+            if floors.binary_search(&w.id).is_ok() {
+                return None;
+            }
             keep(w, class).then_some((w, class, link))
         })
         .collect();
