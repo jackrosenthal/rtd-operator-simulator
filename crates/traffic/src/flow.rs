@@ -94,7 +94,10 @@ pub struct Flow {
     setbacks: FxHashMap<(Road, u8), f64>,
     /// How much of each road slow traffic fills, from 0 to 1.
     pub(crate) crowds: FxHashMap<Road, f64>,
-    /// Directions of the reversible express lanes closed at this hour.
+    /// Roads closed with each direction of the reversible express lanes, first
+    /// toward Denver, and then away.
+    tides: [FxHashSet<Road>; 2],
+    /// Roads closed at this hour.
     pub(crate) shut: FxHashSet<Road>,
 }
 
@@ -226,6 +229,7 @@ impl Flow {
             stalls: FxHashMap::default(),
             setbacks: FxHashMap::default(),
             crowds: FxHashMap::default(),
+            tides: [false, true].map(|forward| tide(graph, forward)),
             shut: FxHashSet::default(),
         }
     }
@@ -361,8 +365,78 @@ fn reversible(e: &RoadEdge) -> bool {
             .all(|f| travel().any(|l| l.forward == *f))
 }
 
+/// The roads which close with one direction of the reversible express lanes,
+/// including the one-way roads which lead only there, or come only from there.
+fn tide(graph: &RoadGraph, forward: bool) -> FxHashSet<Road> {
+    let ends = |r: Road| {
+        let e = &graph.edges[r.edge().ix()];
+        let way = |a: [f32; 3], b: [f32; 3]| (xy(b) - xy(a)).normalize_or_zero();
+        let n = e.points.len();
+        let (a, b) = (
+            (e.from, way(e.points[0], e.points[1])),
+            (e.to, way(e.points[n - 2], e.points[n - 1])),
+        );
+        if r.forward() {
+            (a, b)
+        } else {
+            ((b.0, -b.1), (a.0, -a.1))
+        }
+    };
+    let roads = |e: &RoadEdge, i: usize| {
+        let runs = |f| e.lanes.iter().any(|l| travel(l.kind) && l.forward == f);
+        let both = [true, false].into_iter().filter(move |&f| runs(f));
+        both.map(|f| Road::new(EdgeIx(i as u32), f))
+            .collect::<Vec<_>>()
+    };
+    let express = |e: &RoadEdge| {
+        let mut lanes = e.lanes.iter().filter(|l| travel(l.kind));
+        e.class == RoadClass::Motorway && lanes.all(|l| l.kind == LaneKind::Express)
+    };
+    let edges = || graph.edges.iter().enumerate();
+    let mut shut: FxHashSet<Road> = edges()
+        .filter(|(_, e)| reversible(e) && !e.link)
+        .map(|(i, _)| Road::new(EdgeIx(i as u32), forward))
+        .collect();
+    let rest: Vec<Road> = edges()
+        .filter(|(_, e)| express(e) && (e.link || !reversible(e)))
+        .flat_map(|(i, e)| roads(e, i))
+        .collect();
+    let nodes: FxHashSet<_> = rest
+        .iter()
+        .flat_map(|&r| [ends(r).0.0, ends(r).1.0])
+        .collect();
+    let near: Vec<Road> = edges()
+        .filter(|(_, e)| street(e.class) && (nodes.contains(&e.from) || nodes.contains(&e.to)))
+        .flat_map(|(i, e)| roads(e, i))
+        .collect();
+    loop {
+        let before = shut.len();
+        for &r in &rest {
+            let (from, to) = ends(r);
+            let two_way = |r: Road| reversible(&graph.edges[r.edge().ix()]);
+            let only = |next: &dyn Fn(Road) -> bool| {
+                let met = near.iter().filter(|&&o| o.edge() != r.edge() && next(o));
+                if two_way(r) {
+                    met.copied().any(|o| two_way(o) && shut.contains(&o))
+                } else {
+                    let mut met = met.peekable();
+                    met.peek().is_some() && met.all(|o| shut.contains(o))
+                }
+            };
+            let after = |o| ends(o).0.0 == to.0 && ends(o).0.1.dot(to.1) > 0.0;
+            let ahead = |o| ends(o).1.0 == from.0 && ends(o).1.1.dot(from.1) > 0.0;
+            if only(&after) || only(&ahead) {
+                shut.insert(r);
+            }
+        }
+        if shut.len() == before {
+            return shut;
+        }
+    }
+}
+
 /// The hours of the Colorado Department of Transportation.  The map draws the
-/// reversible lanes away from Denver.
+/// reversible lanes away from Denver, except for some ramps.
 fn open(time: f64, weekday: bool, forward: bool) -> bool {
     let hour = (time / 3600.0).rem_euclid(24.0);
     if forward {
@@ -520,6 +594,11 @@ impl Traffic {
         let quiet = 1.0 - 0.35 * self.weather.snow_cover.max(self.weather.ice).min(1.0);
         let mut found: Vec<(f64, Stretch)> = Vec::new();
         self.flow.shut.clear();
+        for (forward, roads) in [false, true].into_iter().zip(&self.flow.tides) {
+            if !open(time, weekday, forward) {
+                self.flow.shut.extend(roads);
+            }
+        }
         for e in near {
             let edge = &graph.edges[e.ix()];
             let reach = match edge.class {
@@ -535,8 +614,7 @@ impl Traffic {
             }
             for forward in [true, false] {
                 let road = Road::new(e, forward);
-                if reversible(edge) && !open(time, weekday, forward) {
-                    self.flow.shut.insert(road);
+                if self.flow.shut.contains(&road) {
                     continue;
                 }
                 let Some(street) = self.streets.street(road) else {
