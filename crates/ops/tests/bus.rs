@@ -61,6 +61,31 @@ fn an_on_time_trip_is_clean() {
 }
 
 #[test]
+fn a_clean_trip_earns_praise() {
+    let names: Vec<String> = (0..13).map(|i| format!("Colfax & {i}th")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let run = |late: f64| {
+        let t = trip("15", "Union Station", 0.0, noon(), &names);
+        let mut r = Rig::new(
+            setup(assignment(vec![t])),
+            StartAt::Trip { trip: 0, stop: 0 },
+        );
+        r.begin(0);
+        r.wait(late);
+        for s in 1..12 {
+            r.serve(0, s);
+        }
+        r.finish(0);
+        let praise = r.ops.ledger.commendations.iter();
+        praise.map(|c| c.title.clone()).collect::<Vec<_>>()
+    };
+    let praise = run(0.0);
+    assert!(praise.iter().any(|t| t == "By the book"));
+    assert!(praise.iter().any(|t| t == "On time"));
+    assert!(!run(900.0).iter().any(|t| t == "On time"));
+}
+
+#[test]
 fn leaving_a_timepoint_early_counts_and_repeats_escalate() {
     let mut r = one_trip();
     r.begin(0);

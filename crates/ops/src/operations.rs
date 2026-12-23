@@ -28,7 +28,7 @@ use crate::plan::{
 };
 use crate::pretrip::{Checklist, Inspection};
 use crate::rail::{self, Rail};
-use crate::rules::{Facts, RuleBook, Severity};
+use crate::rules::{Category, Facts, RuleBook, Severity};
 use crate::storm::{self, Delays, Passage, RoadState, Storm};
 use crate::tracking::{Motion, StopStatus, TrackEvent, Tracker};
 
@@ -1663,6 +1663,7 @@ impl Operations {
         tally.arrival_deviation = o.time - end;
         tally.delays = delays;
         tally.miles = miles;
+        self.praise_trip();
         self.permissions.clear();
         self.hold = None;
         self.active_detour = false;
@@ -2349,6 +2350,40 @@ impl Operations {
         }
         if past {
             self.praise_passage();
+        }
+    }
+
+    /// Praises what went well on a trip long enough to tell.
+    fn praise_trip(&mut self) {
+        let t = self.tally().clone();
+        if t.skipped || t.served < 5 || t.miles < 3.0 {
+            return;
+        }
+        let trip = Some(self.trip);
+        let own = self.ledger.findings.iter();
+        let own = own.filter(|f| f.trip == trip && f.counts());
+        let (advice, broken): (Vec<_>, Vec<_>) = own.partition(|f| f.severity == Severity::Advice);
+        let rough = advice.iter().filter(|f| f.category == Category::Comfort);
+        let (rough, clean) = (rough.count(), broken.is_empty());
+        if clean {
+            let detail = format!("Served {} stops without breaking a rule.", t.served);
+            self.commend("By the book", detail);
+        }
+        if rough as f64 <= t.miles / 5.0 {
+            let detail = format!("Drove {:.0} miles with hardly a jolt.", t.miles);
+            self.commend("Smooth ride", detail);
+        }
+        if t.departures() >= 3 && f64::from(t.on_time) >= 0.8 * f64::from(t.departures()) {
+            let detail = format!(
+                "Left {} of {} timepoints on time.",
+                t.on_time,
+                t.departures()
+            );
+            self.commend("On time", detail);
+        }
+        if t.boarded >= 10 && t.passed_up == 0 {
+            let detail = format!("Picked up {} customers, and passed nobody.", t.boarded);
+            self.commend("Room for everybody", detail);
         }
     }
 
