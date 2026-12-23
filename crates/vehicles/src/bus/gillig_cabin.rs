@@ -487,7 +487,7 @@ fn layout(spec: &VehicleSpec, r: &Room) -> Interior {
                 entrance: i == 0,
             })
             .collect(),
-        farebox: Some(v3(-1.05, -0.30, FLOOR)),
+        farebox: Some(v3(-0.95, -0.24, FLOOR)),
         bikes: BikeStorage::FrontRack { slots: 2 },
         ..Interior::default()
     };

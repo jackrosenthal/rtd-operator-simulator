@@ -95,7 +95,7 @@ fn room(spec: &VehicleSpec, p: &Plan) -> Room {
 pub(super) fn build(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
     let r = room(spec, p);
     m.interior = layout(spec, p, &r);
-    m.images = palette::images((detail == Detail::Player).then(|| &*super::gillig_cab::ART));
+    m.images = palette::images((detail == Detail::Player).then(|| &*super::gillig_cab::FLYER_ART));
     let rear = m.find(REAR);
     let nodes = [
         m.node("interior", Some(0), Affine3A::IDENTITY),
@@ -538,7 +538,7 @@ fn layout(spec: &VehicleSpec, p: &Plan, r: &Room) -> Interior {
                 entrance: i == 0,
             })
             .collect(),
-        farebox: Some(v3(-1.05, -0.30, FLOOR)),
+        farebox: Some(v3(-0.95, -0.24, FLOOR)),
         bikes: BikeStorage::FrontRack { slots: 2 },
         ..Interior::default()
     };

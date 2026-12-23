@@ -40,7 +40,7 @@ part, from the reference images.
 | `mci-d4500cl-1500` | 1501-1554 | 2013 | 54 | AB, AT, CV, EV, LD1, NB, P, RX, 104L, 116X |
 | `mci-d4500ct-3600` | 3601-3659, 3661-3674, 3701-3742 | 2016, 2019 | 115 | Flatiron Flyer, and as above |
 | `byd-k10mr-1650` | 1651-1686 | 2016 | 36 | 16th Street FreeRide |
-| `ford-e450-cutaway` | e.g., 422V, 519M | Various | 353 | FlexRide, Access-a-Ride |
+| `ford-e450-cutaway`, `ford-e450-access-a-ride` | e.g., 422V, 519M | Various | 353 | FlexRide, Access-a-Ride |
 | `siemens-sd100` | 101-149 | 1993-2002 | 38 to 49 | D, E, H, L, R, W |
 | `siemens-sd160` | 201-352 | 2006-19 | 152 | D, E, H, L, R, W |
 | `rotem-silverliner-v` | 4001-4066 | 2014-16 | 66 | A, B, G, N |
@@ -84,7 +84,7 @@ arrangement carries the label given with each cab.
 
 | | Seat point, `s` | Left of center line | Seat point above ground | Eye above seat point |
 |---|---|---|---|---|
-| Gillig, New Flyer | 1.70 | 0.62 | 1.05 | 0.75 |
+| Gillig, New Flyer | 1.45 (**I**, from the operator's window) | 0.62 | 1.05 | 0.75 |
 | MCI | 1.35 | 0.65 | 1.35 | 0.75 |
 | BYD | 1.10 | -0.62 (right side) | 1.10 | 0.75 |
 | Cutaway | 2.00 | 0.50 | 1.15 | 0.70 |
@@ -166,8 +166,12 @@ Front signs seen: `15 EAST COLFAX`, `15L DECATUR STATION`, `43 VIA MLK BLVD`,
   lower corners, and a separate sign box above.  Black lower bumper, two-lamp
   headlights inside amber turn lamps, and a stainless bike rack.  **C**
   [photos][gdt]
-- Front doors: two glazed leaves with white frames.  Rear doors: two glazed
-  leaves with dark frames.  **C** [photos][gdt]
+- Front doors: two glazed leaves with white frames.  Rear doors: two
+  leaves painted with the livery, with narrow windows, which end at the belt on the
+  6500s and 3000s.  **C** (6151, 6226, and 6569)
+- Camera, marker lamp, and number at the rear corner: the number sits above the red
+  lamp on the 6500s, and ahead of the lamp on the 6000s.  **C** (6223, 6226, 6529, and
+  6542)
 - Street side, front to rear: the operator's sliding window, a solid panel, one
   narrow window, and four or five wide windows with vent panes on top.  **C**
   [photos][gdt]
@@ -193,7 +197,10 @@ inferred for RTD.  The roster gives a lighter curb mass, 26,000 lb.
 ### Cab
 
 Arrangement: **I**, from the [2019 Gillig operator's manual][gillig] for
-Miami-Dade.  RTD's manual was not found.
+Miami-Dade.  RTD's manual was not found.  Photos of 6095 confirm the black sloping dash, the
+nearly flat wheel, the terminal at the right end, and the parking brake on the side
+console.  The barrier runs diagonally, from the column behind the seat to the farebox.
+**C** [visual](visual-vehicles.md#drivers-area)
 
 ```text
                           windshield

@@ -156,7 +156,6 @@ fn plan(spec: &VehicleSpec) -> Plan {
     let across = |a: f32, b: f32, z: f32| [v2(a, z), v2(b, z)];
     let belt = 1.30;
     let radiator = Region::rect(v2(17.12, 0.56), v2(18.22, 1.33));
-    let vent = Region::rect(v2(18.02, 1.70), v2(18.22, 2.64));
     let skirt = |ends: [f32; 2]| -> Vec<(f32, f32)> {
         [
             (0.3, 0.33),
@@ -191,6 +190,19 @@ fn plan(spec: &VehicleSpec) -> Plan {
                 across(17.75, back, 1.66),
             ]
         };
+        if !front {
+            // Molded panes over the engine.
+            for k in 0..6 {
+                let z = 1.72 + 0.155 * k as f32;
+                for (z, h) in [(z, 0.0), (z + 0.13, 0.0), (z, 0.13)] {
+                    if h == 0.0 {
+                        seams.push(across(18.02, 18.22, z));
+                    } else {
+                        seams.extend([18.02, 18.22].map(|s| vertical(s, z, z + h)));
+                    }
+                }
+            }
+        }
         if front && !right {
             seams.push(vertical(1.46, 0.3, belt));
             seams.push(across(0.41, 1.46, 0.46));
@@ -213,8 +225,7 @@ fn plan(spec: &VehicleSpec) -> Plan {
                 .map(|&s| arch(s))
                 .collect(),
             cuts: match (front, right) {
-                (false, false) => vec![radiator.clone(), vent.clone()],
-                (false, true) => vec![vent.clone()],
+                (false, false) => vec![radiator.clone()],
                 _ => vec![],
             },
             seams,
@@ -338,7 +349,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     }
     bellows(&mut m, shell, joint, detail);
     super::xcelsior_cabin::build(&mut m, spec, &p, detail);
-    super::gillig_cab::build(&mut m, detail);
+    super::gillig_cab::build(&mut m, detail, true);
     m.windshield = GLAZING.size();
     lamps(&mut m, spec, &p, detail);
     wheels(&mut m, spec, detail);
@@ -422,7 +433,7 @@ fn front_exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
         return;
     }
     let left = shell.side_patch(false);
-    cameras(b, &[(&right, 1.02), (&left, 1.08)]);
+    cameras(b, &[(&right, 1.02), (&left, 1.02)]);
     flaps(b, &spec.axles[..2]);
     // New Flyer's small badge above the plate.
     b.set(Mat::Chrome, 0xd0d2d4);
@@ -453,11 +464,7 @@ fn rear_exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     }
     sills(b, p.doors.iter().filter(|d| d[0] > JOINT[1]));
     drip_rail(b, shell, RAIL, [JOINT[1], l - 0.30], 0.018);
-    let gray = (Mat::Satin, 0x8f9192);
-    let cuts = &skin.left.cuts;
-    grille(b, &left, &cuts[0], 0.055, gray);
-    grille(b, &left, &cuts[1], 0.07, (Mat::Paint, 0xffffff));
-    grille(b, &right, &skin.right.cuts[0], 0.07, (Mat::Paint, 0xffffff));
+    radiator(b, &left, &skin.left.cuts[0]);
     let wells = [(spec.axles[2].offset, 0.60)];
     underbody(b, 1.25, [JOINT[1], l - 1.4], [0.26, 0.36], &wells);
     underbody(b, 1.22, [l - 1.4, l - 0.32], [0.46, 0.56], &[]);
@@ -471,7 +478,6 @@ fn rear_exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
     if b.detail < 0.35 {
         return;
     }
-    cameras(b, &[(&left, 17.55)]);
     flaps(b, &spec.axles[2..]);
     // Doors for fuel, coolant, and electrics around the engine.
     for (p, s, z, w, h) in [
@@ -527,6 +533,24 @@ fn sills<'a>(b: &mut Builder, doors: impl Iterator<Item = &'a [f32; 2]>) {
             v3(-a - 0.03, -1.24, FLOOR + 0.001),
             0.004,
         );
+    }
+}
+
+/// Wide slats, tipped outward at the bottom.
+fn radiator(b: &mut Builder, p: &dyn Patch, hole: &Region) {
+    let (lo, hi) = hole.bounds();
+    b.set(Mat::Matte, 0x0c0c0d);
+    b.sheet(p, hole, -0.05, rim(0.0, 0.0));
+    b.set(Mat::Satin, 0x9ea1a0);
+    let n = 9;
+    let pitch = (hi.y - lo.y) / n as f32;
+    for k in 0..n {
+        let z = lo.y + pitch * k as f32;
+        let row = |z: f32, lift: f32| [lo.x, hi.x].map(|s| p.above(v2(s, z), lift));
+        let (a, c) = (row(z, 0.002), row(z + pitch * 0.92, -0.04));
+        b.grid(&[a.to_vec(), c.to_vec()], |i, j| {
+            v2(j as f32, i as f32 * 0.07)
+        });
     }
 }
 

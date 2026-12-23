@@ -250,10 +250,62 @@ pub fn panels() -> Vec<Panel> {
     ]
 }
 
-/// The rail and other bus cabs share these images.
-pub static ART: LazyLock<Artwork> = LazyLock::new(|| draw(&panels()));
+/// The New Flyer's dash, after a 2014 operator's guide: an air dial for each
+/// circuit, and the shift pad at the right.
+fn flyer_panels() -> Vec<Panel> {
+    let mut list = panels();
+    let air = |name, label, x, needle| {
+        gauge(
+            name,
+            label,
+            (x, 0.018),
+            0.046,
+            (150.0, 30.0, 6),
+            [0.0, 65.0],
+            needle,
+        )
+    };
+    let center = &mut list[0].items;
+    center.retain(|i| i.name != "air");
+    for i in center.iter_mut() {
+        let at = match i.name {
+            "speed" => (0.162, 0.018),
+            "volts" => (-0.086, 0.046),
+            "fuel" => (-0.030, 0.046),
+            "oil" => (-0.086, -0.012),
+            "water" => (-0.030, -0.012),
+            _ => continue,
+        };
+        i.at = at.into();
+    }
+    center.push(air("air.front", "FRONT", -0.168, &["needle.air.0"]));
+    center.push(air("air.rear", "REAR", 0.052, &["needle.air.1"]));
+    let mut pad: Vec<Item> = list[3]
+        .items
+        .extract_if(.., |i| i.name.starts_with("gear"))
+        .collect();
+    for i in &mut pad {
+        i.at += v2(0.0, -0.095 - 0.245);
+    }
+    let right = &mut list[2].items;
+    for i in right.iter_mut() {
+        i.at.y += 0.022;
+        if i.name == "kneel" {
+            i.kind = Kind::Rocker {
+                positions: 2,
+                guard: Some(0xb82a26),
+                marks: &["RECOVER", "LOWER"],
+            };
+        }
+    }
+    right.append(&mut pad);
+    list
+}
 
-pub fn build(m: &mut VehicleModel, detail: Detail) {
+pub static ART: LazyLock<Artwork> = LazyLock::new(|| draw(&panels()));
+pub static FLYER_ART: LazyLock<Artwork> = LazyLock::new(|| draw(&flyer_panels()));
+
+pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
     m.eye = PLACE.eye();
     let mut c = Cab {
         m,
@@ -261,12 +313,16 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
         detail,
     };
     c.fixed("cab.shell", Level::Near, shell);
-    let list = panels();
+    let (list, art) = if flyer {
+        (flyer_panels(), &FLYER_ART)
+    } else {
+        (panels(), &ART)
+    };
     for (k, p) in list[..3].iter().enumerate() {
         c.housing(&format!("cab.housing.{k}"), p, 0.10);
     }
     if detail == Detail::Player {
-        c.panels(&list, &ART);
+        c.panels(&list, art);
     }
     c.case(
         "cab.console",

@@ -258,7 +258,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         });
     }
     super::gillig_cabin::build(&mut m, spec, &p, detail);
-    super::gillig_cab::build(&mut m, detail);
+    super::gillig_cab::build(&mut m, detail, false);
     m.windshield = GLASS[1] - GLASS[0];
     lamps(&mut m, spec, &p, detail);
     wheels(&mut m, spec, detail);
@@ -393,8 +393,7 @@ fn exterior(b: &mut Builder, spec: &VehicleSpec, p: &Plan) {
         round(b, &right, v2(2.98, 1.02), 0.032);
         round(b, &right, v2(3.42, 0.47), 0.05);
         // Camera domes under the roof edge.
-        let short = p.short;
-        for (p, s) in [(&right, if short { 1.36 } else { 0.90 }), (&left, 1.20)] {
+        for (p, s) in [(&right, 0.90), (&left, 1.20)] {
             let c = p.above(v2(s, 2.665), 0.0);
             let n = p.normal(v2(s, 2.665));
             b.set(Mat::Satin, 0xd8d8d4);
@@ -751,10 +750,10 @@ fn lamps(m: &mut VehicleModel, spec: &VehicleSpec, p: &Plan, detail: Detail) {
                 &shell.side_patch(right),
                 // Behind the fleet number, or below the number on the newer
                 // buses, which sits higher.
-                match (newer(spec), right, p.short) {
-                    (true, _, false) => v2(l - 0.60, 2.635),
-                    (true, true, true) => v2(l - 0.59, 2.665),
-                    _ => v2(l - 0.32, 2.665),
+                if newer(spec) {
+                    v2(l - 0.60, 2.635)
+                } else {
+                    v2(l - 0.32, 2.665)
                 },
                 v2(0.12, 0.045),
                 Mat::LampRed,
