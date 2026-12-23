@@ -411,6 +411,11 @@ impl Autopilot {
                 }
             }
         }
+        // Closed doors free the wheels only after a press on the brake.
+        if !self.goal.hold && speed < 0.3 && sim.player.lead().interlock {
+            close_up(sim);
+            self.goal.hold = true;
+        }
     }
 
     /// Rings the bell of a train twice, before moving.  True once done.
