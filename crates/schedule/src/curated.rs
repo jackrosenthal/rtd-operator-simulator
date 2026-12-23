@@ -1,7 +1,7 @@
 //! Facts missing from the feed, from `assets/service`.
 
 use anyhow::Result;
-use glam::DVec3;
+use glam::{DVec2, DVec3};
 use rtd_core::network::*;
 use rtd_core::vehicle::{VehicleClass, VehicleSpec};
 use rtd_core::{assets, geo};
@@ -30,11 +30,52 @@ pub struct SpecIx(pub u16);
 
 #[derive(Clone, Debug)]
 pub struct Garage {
-    /// E.g., `east-metro`.
+    pub mode: Mode,
+    /// E.g., `east-metro`; a rail yard's id is its name.
     pub id: String,
     pub name: String,
     /// Where vehicles park; the elevation is 0.
     pub pos: DVec3,
+    pub confidence: Confidence,
+}
+
+/// Side of a train, facing the direction of travel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Side {
+    Left,
+    Right,
+    Unknown,
+}
+
+/// Where a train stops at a rail station.
+#[derive(Clone, Debug, Deserialize)]
+pub struct RailPlatform {
+    /// GTFS `stop_id`.
+    pub stop_id: String,
+    pub doors: Side,
+    /// A second platform on the far side of the same track.
+    pub also: Option<Side>,
+    #[serde(default)]
+    pub confidence: Confidence,
+}
+
+/// A speed limit between two points on a line, in either direction.
+#[derive(Clone, Debug)]
+pub struct SpeedLimit {
+    pub mode: Mode,
+    /// Route short name, when the limit was estimated for one line.
+    pub line: Option<String>,
+    pub mph: f32,
+    pub start: DVec2,
+    pub end: DVec2,
+    pub confidence: Confidence,
+}
+
+/// Usual cars per train, least first.
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub cars: Vec<u8>,
     pub confidence: Confidence,
 }
 
@@ -89,6 +130,11 @@ pub struct Curated {
     /// By GTFS `route_id`.
     pub routes: FxHashMap<String, Assignment>,
     pub stations: Vec<Station>,
+    /// By route short name, e.g., `E`.
+    pub lines: FxHashMap<String, Line>,
+    /// By GTFS `stop_id`.
+    pub rail_platforms: FxHashMap<String, RailPlatform>,
+    pub rail_speeds: Vec<SpeedLimit>,
     /// Fleet numbers kept at a garage.
     pub(crate) rosters: FxHashMap<(GarageIx, SpecIx), Vec<u32>>,
 }
@@ -145,6 +191,59 @@ struct AssignmentRow {
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
+struct RailFile {
+    line: Vec<LineRow>,
+    station: Vec<RailStationRow>,
+    segment: Vec<SpeedRow>,
+    estimate: Vec<SpeedRow>,
+    yard: Vec<YardRow>,
+}
+
+#[derive(Deserialize)]
+struct LineRow {
+    id: String,
+    cars: CarsRow,
+}
+
+#[derive(Deserialize)]
+struct CarsRow {
+    usual: Vec<u8>,
+    #[serde(default)]
+    usual_confidence: Confidence,
+}
+
+#[derive(Deserialize)]
+struct RailStationRow {
+    berths: Vec<RailPlatform>,
+}
+
+#[derive(Deserialize)]
+struct SpeedRow {
+    line: Option<String>,
+    #[serde(default)]
+    confidence: Confidence,
+    limits: Vec<LimitRow>,
+}
+
+#[derive(Deserialize)]
+struct LimitRow {
+    mph: f32,
+    start: [f64; 2],
+    end: [f64; 2],
+}
+
+#[derive(Deserialize)]
+struct YardRow {
+    name: String,
+    mode: String,
+    lat: Option<f64>,
+    lon: Option<f64>,
+    #[serde(default)]
+    confidence: Confidence,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct RosterFile {
     roster: Vec<RosterRow>,
     sighting: Vec<SightingRow>,
@@ -187,6 +286,7 @@ impl Curated {
             for d in file.division {
                 let [lat, lon] = d.parking.unwrap_or([d.lat, d.lon]);
                 out.garages.push(Garage {
+                    mode: Mode::Bus,
                     id: d.id,
                     name: d.name,
                     pos: geo::project(lat, lon).extend(0.0),
@@ -211,6 +311,9 @@ impl Curated {
         if assets::exists("service/stations.toml") {
             out.stations = assets::load::<StationFile>("service/stations.toml")?.station;
         }
+        if assets::exists("service/rail.toml") {
+            out.read_rail(assets::load("service/rail.toml")?);
+        }
         if assets::exists("service/fleet_garages.toml") {
             out.read_rosters(assets::load("service/fleet_garages.toml")?, &counts);
         }
@@ -225,6 +328,52 @@ impl Curated {
     pub fn spec(&self, id: &str) -> Option<SpecIx> {
         let i = self.specs.iter().position(|s| s.id == id)?;
         Some(SpecIx(i as u16))
+    }
+
+    fn read_rail(&mut self, file: RailFile) {
+        for l in file.line {
+            let line = Line {
+                cars: l.cars.usual,
+                confidence: l.cars.usual_confidence,
+            };
+            self.lines.insert(l.id, line);
+        }
+        let platforms = file.station.into_iter().flat_map(|s| s.berths);
+        self.rail_platforms = platforms.map(|p| (p.stop_id.clone(), p)).collect();
+        let point = |[lat, lon]: [f64; 2]| geo::project(lat, lon);
+        let modes = [
+            (Mode::LightRail, file.segment),
+            (Mode::CommuterRail, file.estimate),
+        ];
+        for (mode, rows) in modes {
+            for row in rows {
+                self.rail_speeds
+                    .extend(row.limits.iter().map(|l| SpeedLimit {
+                        mode,
+                        line: row.line.clone(),
+                        mph: l.mph,
+                        start: point(l.start),
+                        end: point(l.end),
+                        confidence: row.confidence,
+                    }));
+            }
+        }
+        for y in file.yard {
+            // A yard without a position cannot place a pull-out.
+            let (Some(lat), Some(lon)) = (y.lat, y.lon) else {
+                continue;
+            };
+            self.garages.push(Garage {
+                mode: match &*y.mode {
+                    "commuter-rail" => Mode::CommuterRail,
+                    _ => Mode::LightRail,
+                },
+                id: y.name.clone(),
+                name: y.name,
+                pos: point([lat, lon]).extend(0.0),
+                confidence: y.confidence,
+            });
+        }
     }
 
     /// The station with a GTFS `stop_id`.
@@ -290,11 +439,25 @@ impl Curated {
             .collect()
     }
 
-    /// Garage of the block's most frequent assigned route.  Decided over the
-    /// whole block, so every day type agrees.
+    /// Garage of a bus block's most frequent assigned route, or the yard
+    /// nearest to a train block's first stop.  Decided over the whole block, so
+    /// every day type agrees.
     pub(crate) fn garage_for(&self, net: &Network, block: BlockIx) -> Option<GarageIx> {
-        Self::block_routes(net, &net.blocks[block.ix()].trips)
-            .into_iter()
-            .find_map(|(r, _)| self.routes.get(&r.id)?.garage)
+        let trips = &net.blocks[block.ix()].trips;
+        let first = &net.patterns[net.trips[trips[0].ix()].pattern.ix()];
+        let mode = net.routes[first.route.ix()].mode;
+        if mode == Mode::Bus {
+            return Self::block_routes(net, trips)
+                .into_iter()
+                .find_map(|(r, _)| self.routes.get(&r.id)?.garage);
+        }
+        let at = net.stops[first.stops[0].stop.ix()].pos;
+        let away =
+            |g: &Garage| (g.pos.truncate() - DVec2::new(at[0] as f64, at[1] as f64)).length();
+        (0u16..)
+            .zip(&self.garages)
+            .filter(|(_, g)| g.mode == mode)
+            .min_by(|a, b| away(a.1).total_cmp(&away(b.1)))
+            .map(|(i, _)| GarageIx(i))
     }
 }

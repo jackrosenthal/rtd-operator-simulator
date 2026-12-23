@@ -1,5 +1,6 @@
 //! Prints departure boards and vehicle blocks from the built packs.
 
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
@@ -32,6 +33,10 @@ enum Command {
     Block { name: String },
     /// Stop times and connections of a GTFS trip.
     Trip { id: String },
+    /// Speed limits along a GTFS rail trip.
+    Speeds { id: String },
+    /// Generated equipment by garage and type.
+    Fleet,
     /// GTFS id, start, and end in seconds of every trip.
     Trips,
     /// Counts of scheduled vehicles through the day, and query costs.
@@ -76,6 +81,28 @@ fn main() -> Result<()> {
             Ok(())
         }
         Command::Trip { id } => trip(&day, &id),
+        Command::Speeds { id } => {
+            let net = &day.schedule.net;
+            let trip = net
+                .trips
+                .iter()
+                .find(|t| t.id == id)
+                .context("no such trip")?;
+            for z in day.schedule.speed_zones(trip.pattern) {
+                println!(
+                    "{:6.0} - {:6.0} m  {:.0} mph {:?}",
+                    z.start,
+                    z.end,
+                    z.speed / 0.44704,
+                    z.confidence
+                );
+            }
+            Ok(())
+        }
+        Command::Fleet => {
+            fleet(&day);
+            Ok(())
+        }
         Command::Trips => {
             for v in day.ids() {
                 for (i, t) in day.vehicle(v).trips.iter().enumerate() {
@@ -210,6 +237,39 @@ fn trip(day: &Day, id: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn fleet(day: &Day) {
+    let curated = &day.schedule.curated;
+    let mut counts = BTreeMap::new();
+    let mut numbers = BTreeMap::new();
+    for v in &day.vehicles {
+        let garage = v.garage.map_or("?", |g| &curated.garages[g.0 as usize].id);
+        let spec = v
+            .equipment
+            .spec
+            .map_or("?", |s| &curated.specs[s.0 as usize].id);
+        *counts.entry((garage, spec)).or_insert(0) += 1;
+        for n in &v.equipment.fleet_numbers {
+            numbers.entry(*n).or_insert_with(Vec::new).push(v);
+        }
+        if v.equipment.fleet_numbers.is_empty() {
+            println!(
+                "no vehicle for {}",
+                day.schedule.net.blocks[v.block.ix()].label
+            );
+        }
+    }
+    for ((garage, spec), n) in counts {
+        println!("{garage:34} {spec:22} {n}");
+    }
+    let mut clashes = 0;
+    for vehicles in numbers.values_mut() {
+        vehicles.sort_by_key(|v| v.pull_out());
+        let mut pairs = vehicles.windows(2);
+        clashes += pairs.any(|w| w[1].pull_out() < w[0].pull_in()) as usize;
+    }
+    println!("fleet numbers in two places at once: {clashes}");
 }
 
 fn stats(day: &Day) {

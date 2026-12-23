@@ -3517,6 +3517,7 @@ dependencies = [
  "rtd-core",
  "rustc-hash 2.1.5",
  "serde",
+ "toml",
 ]
 
 [[package]]
