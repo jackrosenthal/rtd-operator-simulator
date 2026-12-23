@@ -6,7 +6,7 @@
 # Fleet numbers, mass, folding doors: https://www.greaterdenvertransit.com/sd100/ (confirmed)
 # Seats: 64 as built, less 16 removed for accessibility (inferred)
 # Power and rates: https://en.wikipedia.org/wiki/Siemens_SD-100_and_SD-160 (inferred to apply to Denver)
-# RTD planned to retire the eleven 1993 cars by the end of 2025; whether 101-111 still run is unknown.
+# RTD planned to retire the eleven 1993 cars by the end of 2025.  101 and 110 were still on the property in August 2026.
 id = "siemens-sd100"
 name = "Siemens SD-100"
 manufacturer = "Siemens"

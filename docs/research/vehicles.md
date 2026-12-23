@@ -39,7 +39,7 @@ local scrape in `~/.local/share/rtd-sim/sources/board-meetings`.
 | `byd-k10mr-1650` | 1651-1686 | 2016 | 36 | 16th Street FreeRide |
 | `ford-e450-cutaway` | e.g., 422V, 519M | Various | 353 | FlexRide, Access-a-Ride |
 | `siemens-sd100` | 101-149 | 1993-2002 | 38 to 49 | D, E, H, L, R, W |
-| `siemens-sd160` | 201-352 | 2008-19 | 152 | D, E, H, L, R, W |
+| `siemens-sd160` | 201-352 | 2006-19 | 152 | D, E, H, L, R, W |
 | `rotem-silverliner-v` | 4001-4066 | 2014-16 | 66 | A, B, G, N |
 
 Numbers, years, and routes: **C** [rosters][gdt], and the [CPTDB route
@@ -49,7 +49,9 @@ vehicles, and 66 commuter rail cars.  **C** [2026 asset plan][tam]
 
 - RTD planned to retire the eleven 1993 light rail cars, 101-111, by the end of
   2025 ([asset plan][tam]), and in October 2025 "in the coming year" (meeting
-  3886, October 28, 2025).  **C**  Whether the cars left service was not found.
+  3886, October 28, 2025).  **C**  Cars 101 and 110 were still at an RTD shop and
+  yard on August 8, 2026.  **C** (project photos 254, 255, and 274)  Whether they
+  still carried riders is unknown.
 - 6046 is retired, and 6012 was damaged in a crash.  **C** [roster][gdt]
 - No bus delivered in 2025 or 2026 was found.  RTD ordered 47 New Flyer
   60-foot diesels for East Colfax BRT, due in early 2028, to replace 47 of the
@@ -397,6 +399,23 @@ the controls below.  **A**
 
 ## Siemens SD-100 and SD-160
 
+### Orders
+
+RTD numbers the orders "Denver I" to "Denver VIII".  **C** (project photo 272,
+August 8, 2026)  The ranges add up to the 49 SD-100s and 152 SD-160s in the
+roster above.
+
+| Order | Cars | Count | Model | Dates |
+|---|---|---|---|---|
+| Denver I | 101-111 | 11 | SD-100 | 1993 **C** [asset plan][tam] |
+| Denver II | 112-117 | 6 | SD-100 | By 2002 |
+| Denver III | 118-131 | 14 | SD-100 | By 2002 |
+| Denver IV | 132-149 | 18 | SD-100 | By 2002 |
+| Denver V | 201-234 | 34 | SD-160 | 202, 233, and 234 ran in June 2007 **C** ([photo][sd160-2007a], [photo][sd160-2007b]); probably built in 2006 **I** |
+| Denver VI | 235-268 | 34 | SD-160 | About 2008 **I** |
+| Denver VII | 269-323 | 55 | SD-160 | Ordered in 2008 **C** [Railway Gazette][lrv-55] |
+| Denver VIII | 324-352 | 29 | SD-160 | Ordered in 2015 **C** [Railway Gazette][lrv-29]; in service in 2019 **C** [roster][gdt-160] |
+
 ### Body
 
 | | Value | Source |
@@ -422,20 +441,43 @@ each end.  Scaled from the drawing (**I**), each half has, from the cab end:
 5. One window of the same size, then the bellows.  One of the four windows
    beside the bellows holds the side sign.
 
-- **Front.**  One large windshield, the sign above, square red and amber lamps
-  at the upper corners, two pairs of square headlights and tail lamps low on the
-  face, and a round roof headlight in the center.  An amber skirt or plow shows
-  below some cars.  White mirrors stand at each cab side.  **C** [photos][gdt-160]
+- **Front.**  One large windshield, the sign above in a black rubber oval, a red
+  lamp outboard of an amber lamp at each upper corner, and a round headlight on a
+  post at the center of the roof.  Low on each side sits a headlight, with an amber
+  oval lamp over a red one inboard.  Below: a white ribbed bumper, a gray coupler
+  with a yellow warning triangle and a "DO NOT CROSS" sign, a square horn mouth
+  to the left as seen from outside, and a black plow with an orange-brown lower
+  edge.  **C** (project photos 252, 264, 269, and 274, August 8, 2026)
+- **Lamps by model.**  The SD-160's headlight has a rounded chrome rim, and the two
+  ovals stand apart.  The SD-100's headlight and ovals share one flat gray
+  rectangular frame.  **C** (same photos)
+- **Mirrors.**  The SD-160 has large black mirrors with round outer ends, hung from
+  black arms at the roof edge.  The SD-100 has small white mirrors on white arms.
+  **C** (project photos 252, 266, and 274)
+- **Cab side.**  The window has a sliding pane in the upper half, a fixed lower half,
+  dark glass, and a black frame with visible screws.  Car number at the roof edge,
+  flag at the front corner, logo panel below the window, and a square ATU 1001
+  decal below that.  Some number decals sit on a grayish patch.  **C** (project
+  photos 252 and 266)
+- **Lit ends.**  When not leading, 275 showed bright red at both upper corners and in
+  both lower ovals, with amber lamps and headlights off.  Leading, 275, 277, and 269
+  lit both headlights.  275 and 277 also lit the roof headlight.  **C** (project
+  photos 252, 264, 269, 271, 300, and 301)
 - **Roof.**  A faired air conditioner and a resistor box on each half, and the
   pantograph beside the joint.  **C** [drawing][sd160]
 - **Doors.**  Two folding leaves on the SD-100, and sliding plug doors on the
-  SD-160.  **C** (meeting 3886, October 28, 2025, page 249)  Each opens above
-  internal steps.  At the front door, the operator folds out a ramp that covers
+  SD-160.  **C** (meeting 3886, October 28, 2025, page 249)  Each SD-100 leaf has two
+  panels, with one tall dark window between black edge strips, and folds to stand
+  out from the side.  The SD-160's white leaves slide outside the body, each with a
+  round-ended window.  A round black push button sits beside the SD-100 door and on
+  each SD-160 leaf.  **C** (project photos 254, 255, 264, 267, and 274)  Each opens
+  above internal steps with yellow edges.  At the front door, the operator folds out a ramp that covers
   the step well, and a bridge plate that rests on the platform's high block.
   **C** [criteria][lrt], [RTD][lrv-access]
 - **Signs.**  Amber, e.g., `H LINE`, `UNION STATION`, or `30TH & DOWNING`.  A run
   number, e.g., "53", shows in a lower corner of the windshield.  **C**
-  [photos][gdt-160]
+  [photos][gdt-160]  The front sign scrolls `NOT IN SERVICE`, and the run number
+  can have three digits, e.g., "987".  **C** (project photos 264, 265, and 269)
 
 ### Seats
 
@@ -469,56 +511,85 @@ Rows face each other in pairs.  The whole car seats 56 in this drawing.  **C**
 
 ### Cab
 
-Arrangement: **C**, from the Denver SD-160 cab photo in the [data sheet][sd160]
-and three photos of RTD's [training simulator][sim], a full-size copy of the
-cab.  Legends the photos do not resolve are marked "?".
+Arrangement: **C**, from close photos of car 351, a Denver VIII SD-160 (project
+photos 253 and 256-263, August 8, 2026).  Positions: **I**.  Legends the photos do not
+resolve are marked "?".
+
+RTD's [training simulator][sim] and the [data sheet][sd160] photo show a different
+grouping, e.g., warning lamps at the right.  Which cars match them was not found, so
+use 351's layout for every SD-160.  **A**
 
 ```text
-                            windshield, one wiper from the lower right
- gooseneck mic         +-------- hood ------------------------+
- announcement    clock | A grid   <   +------------+  >   PA  heater |  radio
- panel                 |          B   | 1        6 |  C   D lamps    |  mic
-                       | wiper turn   | 2 Siemens C|                 |  radio
- reverser              | E    gong  F | 3 screen up|  G  (STOP) bell | screen
- key switch            |              | 4       dn |         wigwag  |
- WASHMODE key          |              | 5  0    OK |            beam |
- master controller     +--------------+------------+-----------------+
- (red mushroom)            PASSENGER    CLOSE   INTERCOM        grab bar
- train number panel        INTERCOM             REQUEST
-    left desk                        SEAT                     right desk
-    y +0.55                pedal L         pedal R            y -0.65
+            windshield, over a full-width black hood
+ ProTracker,       +----------------------------------------------------+
+ on the column     | A  A  A        B |    bare metal hood    | C  PA    HEATER
+ gooseneck mic     | mirror  mirror B | +-------------------+ | C            |
+ announcement      | left    right  B | | 1           6     | | C            |
+ panel             |                B | | 2  Siemens  7  C  | | C  WIPER TURN|
+                   |------------------| | 3  screen   8  up | |--------------|
+ reverser  WASH    | rocker lights D F| | 4           9  dn | | G            |
+           MODE    |               D F| | 5           0  OK | | G   STOP   H |
+ master            | E  E  E       D F| +-------------------+ | G          H |
+ controller        |                 F|  J  J  J  J  J  J  J J| G          H |
+                   +----------------------------------------------------H----+
+ left desk, with the                            grab bar         right desk
+ route and train panel           SEAT                            y -0.65
+ y +0.55                          pedal: black pad, red pad
 ```
 
-Console: a black sloped panel 1.0 m wide and 0.35 m deep, centered at
-(0.70, -0.05, 0.25), below a full-width hood.  Square buttons light from behind.
+The console is about 1.0 m wide and 0.35 m deep, centered at (0.70, -0.05, 0.25).
+The upper half slopes steeply, and the lower half is a shallower shelf.  Square
+buttons light from behind, in black frames.  White legends mark red and blue
+buttons, and black legends mark the other colors.  Across the console from its left
+end, the screen module spans 0.30 to 0.68 of the width, the G column sits at 0.71,
+the stop button at 0.83, and the H column at 0.91.
 
-| Group | Contents, top to bottom and left to right |
+| Group | Contents, top to bottom or left to right |
 |---|---|
-| A, 3 x 4 | Red: "?CB OFF", BATTERY OFF, and PANTOGRAPH DOWN, each under a flip guard.  Green: the matching ON, ON, and UP.  White: blank, CAB LIGHT, and blank.  DASH BOARD LIGHT, PASSENGER LIGHTS OFF, and a green button, probably PASSENGER LIGHTS ON |
-| B | Left turn arrow lamp, blank, TEST LAMP, and red HAZARD |
-| E | Wiper and washer knob, TURN SIGNAL knob (L, 0, R), a lit yellow button (?), and white GONG |
-| F, red | RELEASE LEFT, OPEN LEFT, and CAB ACCESS LEFT |
-| Screen | Siemens display.  Keys 1 to 5 on the left, 6 to 0 and C, up, down, and OK on the right.  Shows speed, a consist picture, faults, and the car number |
-| Below screen | White PASSENGER INTERCOM, green CLOSE (doors), and yellow INTERCOM REQUEST |
-| C | Right turn arrow lamp, blank, TRANSMIT 1, and TRANSMIT 2 |
-| G, red | RELEASE RIGHT, OPEN RIGHT, and CAB ACCESS RIGHT |
-| Knobs | PA (inside, both, or outside) and HEATER (off, fan, low, or high) |
-| D | Red DOOR STATUS, red MAJOR FAULT, yellow BYPASS ACTIVE, red PASSENGER EMERGENCY, blue ATS, and yellow NO ATS |
-| Right edge | Large red mushroom button (emergency brake), yellow BELL, a white button, probably WIGWAG, and blue HI/LOW BEAM |
+| A, row of 3 | Red, each under a clear flip guard: MCB OFF, BATTERY OFF, and PANTOGRAPH DOWN.  MCB probably means main circuit breaker |
+| Mirrors | Two black knobs on a plate titled MIRRORS: LEFT MIRROR and RIGHT MIRROR.  Each points to UPPER, 0, or LOWER, and probably tilts like a joystick to aim that glass |
+| Rocker | Black rocker switch, with ON at the bottom.  Purpose "?" |
+| CAB/DASH LIGHTS | Knob: CAB LIGHTS, OFF, and DASH LIGHTS |
+| D, column of 3 | Blue ATS, yellow NO ATS, and yellow BYPASS ACTIVE |
+| E, row of 3 | Red PASSENGER EMERGENCY, DOOR STATUS, and MAJOR FAULT |
+| B, column of 4 | Left turn arrow lamp (green on black), green BATTERY ON, green MCB ON, and red HAZARD |
+| F, column of 4 | Green PANTOGRAPH UP, then red RELEASE LEFT, OPEN LEFT, and CAB ACCESS LEFT |
+| J, row of 8 below the screen | Yellow UNCOUPLE, yellow WINDSHIELD CAB WINDOW HEATER, white GONG, white PASSENGER LIGHTS OFF, green PASSENGER LIGHTS ON, white PASSENGER INTERCOM, green CLOSE (doors), and yellow INTERCOM REQUEST |
+| C, column of 4 | Right turn arrow lamp, blank white, white TRANSMIT 1, and white TRANSMIT 2 |
+| G, column of 4 | White TEST LAMP, then red RELEASE RIGHT, OPEN RIGHT, and CAB ACCESS RIGHT |
+| Knobs, 2 x 2 | PA (IS, BOTH, or OS, probably inside, both, and outside), HEATER (OFF, then "?"), WIPER WASHER (round black, with a wiper symbol on the cap), and TURN SIGNAL (L, 0, or R).  Three are black bars on pale rings |
+| Stop | Large red mushroom button on a black collar, with arrows showing the turn to release |
+| H, column of 4 | White ringing-bell symbol, white BELL, white WIG/WAG, and blue HI/LO BEAM |
+
+**Screen.**  A Siemens display in a thick dark gray case, tilted toward the operator.
+Keys are gray with white borders: 1 to 5 down the left, 6 to 0 down the right, and C,
+up, down, and OK outside those.  The page is pale gray:
+
+- Left edge, beside keys 1 to 5: wrench, speaker with a volume wedge, blank, sun,
+  and half-dark sun.  Right edge, beside keys 6 to 0: four blanks, and "i".
+- Lower left: a vertical bar in blue, white, green, dark red, yellow, and black, with
+  an orange bar beside the bottom.  Meaning "?".  Then a red RTD logo, and a large
+  speed in mph.
+- Bottom line: `Veh.No 351`, then four empty boxes, the last wider.
+- Two rows of six warning tiles right of the logo and speed.  A tile is an empty gray
+  outline until lit in orange-red with black capitals.  `DOORS!` is the first in the
+  upper row, and `DISC BRAKES APPL.` is the fifth.  Parked, 351 lit
+  `DISC BRAKES APPL.`, and every tile was dark at 3 mph.
+- During startup: "Please wait while auxiliary systems initialize", at the top.
 
 | Control | Position | Notes |
 |---|---|---|
-| Master controller | (0.25, 0.48, 0.15) | Fore-and-aft lever in a slot: DRIVE forward, 0, and BRAKE back, with detents.  A lock takes the key |
-| Reverser | (0.55, 0.50, 0.12) | Four-position lever, legends unreadable; assume wash, forward, neutral, and reverse |
-| Key switch | (0.42, 0.55, 0.12) | OFF and ON |
-| Wash mode key | (0.32, 0.58, 0.12) | WASHMODE |
-| Second mushroom button | (0.05, 0.50, 0.15) | Red, on a black bracket |
-| Train number panel | (-0.10, 0.60, 0.15) | Four thumbwheels for the train and route numbers, e.g., 17 and 53, and four yellow buttons that request switches and signals |
-| Announcement panel | (0.75, 0.58, 0.30) | "Automatic Announcement Control Panel", with a green text screen and ten keys |
-| Clock | (0.78, 0.58, 0.42) | Digital, above the announcement panel |
-| Radio and microphone | (0.60, -0.70, 0.20) and (0.65, -0.55, 0.20) | Channels seen: RTD LRC 01, RTD LRC 02, and RTD YRD |
-| Foot pedals | (0.60, 0.25, -0.42) and (0.60, -0.25, -0.42) | Two red-topped pedals.  Labels unreadable |
-| Mirrors | (0.60, 1.10, 0.55) and (0.60, -1.65, 0.55) | Outside each side window; two glasses, heated |
+| Master controller | (0.25, 0.48, 0.15) | Black ball on a short lever in a slot, on a black plate: DRIVE, 0, and BRAKE, with detents.  A chrome key lock sits beside the lever |
+| Reverser | (0.55, 0.50, 0.12) | Black bar handle that turns among four marked positions, legends "?"; assume wash, forward, neutral, and reverse |
+| WASH MODE | (0.45, 0.38, 0.12) | Chrome-capped lock on a black collar, beside the console |
+| Route and train panel | (-0.10, 0.60, 0.15) | Black wedge labeled "Hanning & Kahl Germany" on the wood desk.  Two thumbwheels under Route, two under Train, e.g., 74 and 20, then four square yellow keys: N, C, R, and *.  The keys request switches and signals |
+| Announcement panel | (0.75, 0.58, 0.30) | Black box, "Automatic Announcement Control Panel".  Teal text screen, white triangles below, then two rows of blue and green keys, two of them in a blue outline.  Key legends "?" |
+| Gooseneck microphone | (0.80, 0.55, 0.40) | Black, rising behind the announcement panel and curving toward the operator |
+| Track worker warning unit | (0.90, 0.60, 0.60) | Protran "Ranging ProTracker" on the corner column.  Yellow face, blue back plate, two dark displays with blue text, a large black sounder, two blue buttons, a black triangle at the bottom, and cables above |
+| Grab bar | (0.55, -0.35, 0.05) | Glossy black tube below the right half of the console |
+| Radio and microphone | (0.60, -0.70, 0.20) and (0.65, -0.55, 0.20) | From the simulator.  Channels seen: RTD LRC 01, RTD LRC 02, and RTD YRD |
+| Foot pedal | (0.60, -0.25, -0.42) | Wide black base, with a black pad at left and a red pad with a white label at right.  Label "?" |
+| Mirrors | (0.60, 1.10, 0.55) and (0.60, -1.65, 0.55) | Outside each side window.  A tall upper glass over a smaller lower one, matching UPPER and LOWER on the knobs |
 
 - **Deadman.**  "Foot-pedal or hand-button" that the operator must hold in
   place.  Letting go applies the emergency brake.  **C** [rulebook][rules]
@@ -539,12 +610,19 @@ Console: a black sloped panel 1.0 m wide and 0.35 m deep, centered at
 - **Car ends.**  Each end is A or B, e.g., cab 3341 A.  **C** [rulebook][rules]
 - **Alarms.**  Riders have an emergency button at four places.  Each lights a
   lamp and sounds an alarm in the cab.  **C** (meeting 3886, page 345)
-- **Finishes.**  Reddish wood-grain panels below the desks, blue-gray desk tops,
-  a high-back black cloth seat with armrests, and a dark speckled floor.  **C**
-  [data sheet photo][sd160]
+- **Finishes.**  Reddish-brown wood-grain laminate on the side desks, the walls, and
+  the panels below the console, with matching trim strips and round-headed screws.
+  Textured black console, gray-beige ceiling and window posts, a steel column at the
+  front left corner, a high-back black cloth seat, and a black floor with light
+  flecks.  Gray roller shades hang over the windshield, the side window, and the cab
+  door.  Small black dots border the glass.  **C** (project photos 253 and 256-263)
+- **Wear.**  Marker scribbles on the bare metal hood over the screen, a yellow "PA
+  Script V 3.4" label below the stop button, worn button legends, spots on the
+  screen, and loose items on the hood and desk.  **C** (same photos)
 - **ATS.**  Magnets beside the track stop a train that passes a red signal.
   **C** [criteria][lrt]
-- **SD-100.**  No cab photo was found.  Use the SD-160 cab with a round
+- **SD-100.**  No cab photo was found.  From outside, 110's cab shows wood-grain
+  walls and a black hood.  **C** (project photo 274)  Use the SD-160 cab with a round
   speedometer and a small text display in place of the screen.  **A**
 
 ### Trains
@@ -579,13 +657,19 @@ and SD-160s generally do not run in the same train.  **C** [roster][gdt-160]
   platform.  **C** [Wikipedia][silver]
 - Odd cars are A cars, at the Union Station end, without a pantograph.  Even
   cars are B cars, with one.  Each car has one cab.  **C** [roster][gdt-crv]
-- Unpainted ribbed stainless sides.  Two pairs of sliding doors per side,
+- Unpainted stainless sides, smooth with seams, while the roof is ribbed.  Two pairs of sliding doors per side,
   about a quarter of the way from each end.  Windows are wide with rounded
   corners.  **C** [photos][gdt-crv]
 - Front: flat steel, with a windshield on each side of a center gangway door,
   two headlights at the top center, red marker lamps, a sign above the left
   windshield as seen from outside, and a short step and coupler below.  **C**
   [photos][gdt-crv]
+- Pantograph: a dark single arm on the B car near the joint between the cars, beside
+  reddish-brown insulators.  A gray fairing with louvers in the end covers the
+  middle of the roof.  **C** (project photo 213, March 24, 2026)
+- Side sign: an amber and red dot-matrix panel in a black rubber oval, above the
+  windows beside each door.  The line name is amber, and two lines of small red
+  text fill the right end.  **C** (project photo 214, March 24, 2026)
 - WABCO N-2 coupler, acceleration of 3 mph/s up to 30 mph, and braking of 0.4,
   1.6, 2.5, and 3 mph/s for minimum, suppression, full, and emergency.  **C**
   for SEPTA's cars [Wikipedia][silver], **I** for RTD's
@@ -719,8 +803,10 @@ the first door to the joint, z 1.62 to 1.80, with pinstripes at z 1.58, 1.52, an
 1.47.  The red and orange lines peak 0.2 m high at s 10.9 and 11.4.  The other
 half mirrors.
 
-**Commuter rail.**  Blue at z 1.75 to 2.05 for the full length, then white, red,
-and orange lines, each 0.05 m, below.  Logo at (2.6, 1.9).
+**Commuter rail.**  Blue at z 1.75 to 2.05 for the full length, stopping at the
+doors, with a red line and a gold line near the bottom, and thin blue between.  The
+lines rise into red and gold peaks at the end without a cab.  Logo at (2.6, 1.9).
+**C** for colors and peaks (project photo 213)
 
 ### Advertising
 
@@ -807,13 +893,12 @@ signs, screens, and fare equipment.
 |---|---|
 | Operator's manuals, or familiarization guides, for the Gillig 6000, 6300, 6500, and 3000 series, New Flyer 9300s, MCI 1500s and 3600s, and BYD 1650s | Place and label every switch, gauge, and lamp.  All bus cab layouts here come from other agencies' manuals, or are assumed |
 | Dashboard and side console arrangement drawings from the same purchase contracts | Replace assumed cab coordinates with measured ones |
-| Light rail operator's manual sections on the SD-100 and SD-160 cab controls and indicators | Read the few legends the photos do not resolve, learn which pedal is the deadman and the reverser positions, and model the SD-100 cab |
+| Light rail operator's manual sections on the SD-100 and SD-160 cab controls and indicators | Read the reverser, heater, and announcement panel legends, learn which pedal is the deadman and the reverser positions, and model the SD-100 cab |
 | Silverliner V operator's manual sections on cab controls and displays, with a cab arrangement drawing | The whole commuter rail cab is assumed |
 | General arrangement and seating plan drawings for each bus and rail series | Fix door, window, wheel, and seat positions, now scaled from photos |
 | Conformed technical specifications from the Gillig, New Flyer, MCI, BYD, and cutaway contracts | Engine ratings, axle ratios, curb mass, retarder, and turning radius |
 | Federal bus testing (Altoona) reports RTD holds for each model | Measured acceleration, braking, noise, and fuel use, to tune the physics and sound |
 | Livery drawings and paint or film codes for each scheme, including FlexRide, Access-a-Ride, FreeRide, and the SKIP and DASH wraps (Exhibit A of the 2016 agreement) | Exact stripe geometry, artwork, and colors |
-| The July 2025 *Ad Installation Guide* as a PDF.  Only the text is at hand | Side, front, and rear drawings of every vehicle type |
 | Active fleet inventory: number, year, model, status, and assigned division or contractor, for buses, cutaways, and light rail | Send the right bus from the right garage, and learn whether cars 101-111 still run |
 | Current runboard summary with vehicle type per block | Assign the right vehicle to each trip |
 | Rail consist plan: scheduled cars per train, by line and time of day | Set train lengths |
@@ -837,6 +922,10 @@ signs, screens, and fare equipment.
 [mci]: https://www.mcicoach.com/site-content/uploads/2023/01/MCI-D-Series-Commuter-Specs.pdf
 [startrans]: https://www.forestriverbus.com/brochures/StarTrans-Senator-II-Brochure.pdf
 [sd160]: https://assets.new.siemens.com/siemens/assets/api/uuid:12aff7bd-650a-482f-b805-6f770b815add/Denver-SD160-Data-Sheet_original.pdf
+[sd160-2007a]: https://commons.wikimedia.org/wiki/File:29th-Welton-2007-06.jpg
+[sd160-2007b]: https://commons.wikimedia.org/wiki/File:30th-Downing-2007-06.jpg
+[lrv-55]: https://www.railwaygazette.com/news/denver-places-184m-order/32775.article
+[lrv-29]: https://www.railwaygazette.com/denver-orders-siemens-lrvs/41496.article
 [lrv-access]: https://rtd-denver.com/how-to-ride/accessibility/accessible-light-rail-vehicles
 [lrt]: https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf
 [sim]: https://www.rtd-denver.com/community/news/2024/more-than-a-game-light-rail-simulator-provides-opportunities-for-operators-to-hone-skills
