@@ -15,6 +15,7 @@ use crate::drape::Drape;
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
+use crate::stations::plaza;
 use crate::{Placed, TileInput, parking, paving, rail, rocks, structures, wear};
 
 /// Surfaces that shade smoothly into each other.
@@ -178,6 +179,9 @@ pub fn mesh(
         if material == m.pavers && mall(t) {
             material = m.mall;
         }
+        if material == m.sidewalk && plaza::paved(origin + center.as_dvec2()) {
+            material = m.station;
+        }
         let class = smooth(t.ground);
         let v = t.v.map(|i| {
             *made.entry((i, material, look)).or_insert_with(|| {
@@ -191,6 +195,8 @@ pub fn mesh(
                     (grid.rotate(at) - start).as_vec2()
                 } else if material == m.mall {
                     (paving::uv(at) - paving::uv(origin).floor()).as_vec2()
+                } else if material == m.station {
+                    plaza::uv(at)
                 } else {
                     p.truncate()
                 };
@@ -506,7 +512,8 @@ pub fn build(input: &TileInput, builder: &SurfaceBuilder, m: &GroundMaterials) -
     let plan = markings::Plan::new(builder, origin);
     let level = |sheets: &[Sheet], full: bool, screen_size: f32| {
         let mut out = MeshData::new();
-        for s in sheets {
+        let sheets = sheets.iter().filter(|s| !plaza::footbridge(s, origin));
+        for s in sheets.clone() {
             mesh(&mut out, input, builder, s, &urban, m);
         }
         for s in sheets {

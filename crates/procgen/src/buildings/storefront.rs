@@ -260,7 +260,12 @@ fn shop(
     // Trees and people stand in front of wide walks; doors open onto narrow
     // ones.
     let walk = w.street.map_or(3.0, |h| h.curb());
-    s.signs(b, style, door, &mut rng);
+    // Riders know the tenants of the blocks around Union Station.
+    let downtown = matches!(l.district, District::LoDo | District::UnionStation);
+    let known = downtown && l.src.name.is_some() || crate::stations::plaza::faces(l.world);
+    if !known {
+        s.signs(b, style, door, &mut rng);
+    }
     if d == Detail::Near {
         s.sidewalk(b, door, walk, &mut rng);
         if !s.vacant {

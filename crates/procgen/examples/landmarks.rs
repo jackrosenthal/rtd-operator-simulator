@@ -18,6 +18,9 @@ use rtd_procgen::{TileInput, ground};
 use rtd_render::*;
 use rtd_world::surface::SurfaceBuilder;
 
+/// Midsummer, before any holiday lights.
+const DAY: u32 = 172;
+
 #[derive(Parser)]
 struct Args {
     /// Data directory that holds `pack/`.
@@ -206,13 +209,16 @@ fn main() -> Result<()> {
             if e.status != Status::Modeled || d > 60_000.0 || (e.height as f64) < d * v.least {
                 continue;
             }
-            let (mesh, origin, lamps) = built.entry(e.id.clone()).or_insert_with(|| {
+            let (meshes, origin, lamps) = built.entry(e.id.clone()).or_insert_with(|| {
                 let ground = std::cell::RefCell::new(&mut world);
                 let height = |p| ground.borrow_mut().height(p).or_else(|| far(&horizon, p));
-                let b = landmarks::build(e, &palette, &materials, height);
-                (up.upload_lods(&b.lods), b.origin, b.lights)
+                let b = landmarks::build(e, &palette, &materials, DAY, height);
+                let meshes: Vec<_> = b.pieces.iter().map(|p| up.upload_lods(p)).collect();
+                (meshes, b.origin, b.lights)
             });
-            scene.add(Instance::new(*mesh, Transform::at(*origin)));
+            for mesh in meshes.iter() {
+                scene.add(Instance::new(*mesh, Transform::at(*origin)));
+            }
             if d < 1500.0 {
                 lights.extend(lamps.iter().cloned());
             }
@@ -257,9 +263,11 @@ fn budget(args: &Args, palette: &Palette, materials: &Materials) -> Result<()> {
         if e.status != Status::Modeled || skip {
             continue;
         }
-        let b = landmarks::build(e, palette, materials, |_| None);
-        let n: Vec<usize> = b.lods.iter().map(|l| l.mesh.indices.len() / 3).collect();
-        println!("{} {} {} {} {}", e.id, n[0], n[1], n[2], b.lights.len());
+        let b = landmarks::build(e, palette, materials, DAY, |_| None);
+        for piece in &b.pieces {
+            let n: Vec<_> = piece.iter().map(|l| l.mesh.indices.len() / 3).collect();
+            println!("{} {n:?} {}", e.id, b.lights.len());
+        }
     }
     Ok(())
 }

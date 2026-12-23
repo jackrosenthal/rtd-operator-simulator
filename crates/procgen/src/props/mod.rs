@@ -88,6 +88,8 @@ pub struct CrossingGate {
 pub struct Library {
     pub palette: Arc<Palette>,
     pub trees: Trees,
+    /// Day of the year, 1 to 366.
+    pub day: u32,
     /// Share of the trees away from streets to draw, 0 to 1.
     yard_trees: f32,
     growth: Undergrowth,
@@ -97,7 +99,6 @@ pub struct Library {
 }
 
 impl Library {
-    /// `day` of the year, 1 to 366.
     pub fn new(palette: impl Into<Arc<Palette>>, day: u32) -> Self {
         let palette = palette.into();
         Self {
@@ -106,6 +107,7 @@ impl Library {
             growth: Undergrowth::new(palette.uploader(), day),
             undergrowth: 0.0,
             palette,
+            day,
             items: RwLock::default(),
         }
     }
@@ -307,6 +309,9 @@ pub fn build(
         .collect();
     for p in &input.tile.props {
         let at = Vec2::new(p.pos[0], p.pos[1]);
+        if crate::stations::plaza::replaces(p) {
+            continue;
+        }
         if let PropKind::Tree { height, conifer } = p.kind {
             let on = |rings: &[Vec<Vec2>]| rings.iter().any(|r| contains(r, at));
             // Wells in platforms hold small street trees.
@@ -466,6 +471,10 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
             _ => r.pick(&mix),
         }
     };
+    plant(s, ground, height, species, &mut r);
+}
+
+pub(crate) fn plant(s: &mut Site, ground: Vec3, height: f32, species: Species, r: &mut Rng) {
     let shape = r.below(crate::trees::SHAPES);
     let (mesh, natural) = s.lib.trees.mesh(species, shape);
     let k = height.clamp(2.5, 32.0) / natural;

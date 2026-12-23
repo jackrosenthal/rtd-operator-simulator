@@ -1,0 +1,145 @@
+# Denver Union Station
+
+Measurements, materials, and colors of the headhouse and the plaza, for artists.
+The bus concourse, train hall, and gates are in
+[visual-places.md](visual-places.md) and
+[stations.toml](../../assets/service/stations.toml).
+
+Evidence marks: **M** measured from survey data, **P** scaled from a photo, **C**
+stated by the cited source, **I** inferred, and **A** a guess.  File names refer to
+`~/.local/share/rtd-sim/sources/reference-images/union-station`, whose `INDEX.md`
+gives each image's page, author, license, and date.
+
+## Axes
+
+- `u` runs northeast along the front, from the middle of the building.
+- `d` runs from the middle of the building's depth toward Wynkoop Street.
+- `z` is height above the terrace, which stands at 1580.9 m.
+
+The front faces southeast, along 17th Street.  All values are meters.
+
+## Sources of the measurements
+
+| Source | Used for |
+|---|---|
+| DRCOG lidar, 2020 (public AWS point cloud `CO_DRCOG_2_2020`) | Roofs, ground, trees |
+| DRAPP aerial imagery, 2022, 3 in | Plan of the building, fountain, walls, and beds |
+| Telephoto of the front on 17th Street, 2014 (`downtown-streets/main-facade-of-denver-union-station-december-2014.jpg`) | Heights and widths of the front, at 40 px/m |
+| `dus-copyrightstevemaylone4.jpg` | Spacing of the wings' windows |
+| [National Register nomination][nrhp], 1974 | History, materials, `nrhp-1974-*.jpg` close-ups |
+
+[nrhp]: https://npgallery.nps.gov/GetAsset/47425798-482f-4ad0-8984-f3ae30a1b7dc
+
+## Headhouse
+
+| Part | Value | Mark |
+|---|---|---|
+| Middle block | `u` ±16.8, front at `d` 33, rear at `d` -10.35 | M |
+| Three arches | Centers at `u` 0 and ±6.03, glass 3.86 wide | P |
+| Arch heights | Sill 7.55, spring 13.7 | P |
+| Piers with carved panels | `u` 9.95 to 16.1, 1.1 in front of the arches | P |
+| Main cornice | `z` 19.7 to 21.4, 1.17 deep | P |
+| Side blocks | `u` 16.8 to 24.8, front at `d` 32, eave at 16.0 | M, P |
+| Roof | Skirt from `z` 22.4 to 26.6, flat at 27.5 | M |
+| Parapet | `z` 23.1, and 23.5 over the piers | M |
+| Clock | Center at `z` 23.95 | M, P |
+| Sign | Letters at `d` 32.2, top of the arc at 28.8 | M |
+| Side block roofs | `z` 17.4 | M |
+| Canopy | Fascia `z` 6.2 to 7.0; edge at `d` 40.4 in the middle and 39.0 at the ends | M, P |
+| Wings | 24 deep, eave at 13.2, slate-gray hipped pavilions at the ends | M |
+
+- **Stone:** pale gray granite-colored terra-cotta over a steel frame, in courses
+  0.46 high.  Blocks lean slightly pink, green, or neutral.  **C, P**
+- **Ground floor:** pink-tan granite, rusticated, with flat arches of long wedge
+  stones.
+- **Wings:** rough rhyolite in pink, tan, and gray, with smooth sandstone trim.
+- **Canopy:** iron, nearly black green, with milky glass, disks along the fascia, a
+  scalloped crest, and rods to lions' heads.
+- **Sign:** open channel letters in orange enamel, with neon tubes, on a green
+  frame; "Union Station" arcs over the clock, and "Travel by Train" sits below.
+- **Clock:** white face with black numerals inside a ring of gray glass.
+- **Rear of the wings:** evenly spaced single windows with flat lintels, small dormers,
+  and downspouts, without the trim of the front.  **P**
+- **Night:** narrow floodlights on the canopy graze the stone in cool white, almost
+  lavender, and leave the walls between dark.  Lamps under the canopy are pale
+  yellow.  Neon is red-orange, the clock is cream, and "Crawford Hotel" is lit
+  (`denver-union-station-at-dawn.jpg`).
+
+## Plaza
+
+| Part | Place | Mark |
+|---|---|---|
+| Fountain | `u` -78 to -39, `d` 30 to 43, 13 rows of slabs | M |
+| Dark seat walls | `d` 28.4 and 45.3, three pieces each | M |
+| Red seat wall | `u` 39.5 to 80, `d` 45, grooved | M |
+| Flagpole | `u` -1.7, `d` 58.1, 16.4 tall | M, P |
+| Lamps | 23, square steel masts 5.1 tall with one or two flat heads | M, P |
+| Benches | 15 without backs, of steel slats | M |
+| Curb of Wynkoop Street | `d` 59 | M |
+| Trees | 36 in groves, and 29 in two rows at `d` 51 and 56, 4 to 8.5 tall | M |
+
+- **Paving:** Carnelian granite with a thermal finish, red-gray, in long slabs whose
+  courses run along the building.  [Coldspring][cold]
+- **Fountain:** Carnelian, Agate, and Mesabi Black granite in stripes.  Jets rise
+  through lit rings flush with the paving, and arc.  [Crystal Fountains][jets]
+- **Seasons:** water from about May to October (**I**).  Umbrellas stay out all
+  year (`denver-colorado-2025-04.jpg`).  December brings a tree, white strings in
+  the street trees, and colored floodlights.  In December 2025, the outer arches were
+  green, and the middle arch and the piers' carvings were red
+  (`denver-colorado-2025-52.jpg`).
+- **Track side:** a walk with granite boxes, trees in grates, and an arched steel
+  canopy with milky glass, which widens toward the train hall.
+
+## Train hall and footbridge
+
+| Part | Value | Mark |
+|---|---|---|
+| Fabric roof | `u` -80 to 80, highest at both ends: 20.4 southwest, 17.5 northeast | M |
+| Lowest crown | 7.7 near `u` 18 | M |
+| Opening | Oval, centered at `u` 6, 103 long and 39 wide | M |
+| Overlapping sheets | Five at the southwest end and two at the northeast | M |
+| Footbridge | `u` 84 to 90, deck 7.4 | M |
+
+- **Platforms:** white round columns with steel collars carry a spine, crescent ribs,
+  and frosted glass, inside a pipe bent around both ends
+  (`two-trains-in-denver-union-station-october-2018.jpg`).
+- **Crew platform:** the narrow, low platform between tracks 4 and 5 is only for Amtrak's
+  crews, and has poles with two lamps instead of a canopy
+  (`denver-union-station-story-44028427210.jpg`).
+
+[cold]: https://www.coldspringusa.com/case_study/denver-union-station/
+[jets]: https://www.crystalfountains.com/projects/denver-union-station/
+
+## Offices beside the plaza
+
+| Building | Place | Look |
+|---|---|---|
+| One Union Station, southwest | `u` -135 to -90, `d` -22 to 45, roof at 19.9 | Four floors of blue-green glass over a dark, recessed ground floor; bronze roof slab, which folds down at Wynkoop Street; "Antero Resources" in white above the canopy; the Thirsty Lion's red sign below |
+| IMA Financial Plaza, northeast | `u` 87 to 137, `d` -14 to 42, roof at 19.9 | Tan stone end block with balconies toward the station; dark glass with green glass bands; oval "IMA" sign near Wynkoop Street; tan penthouse |
+
+Places and roofs are **M**, and floors are **P**.  Photos do not show the sides away from
+the plaza, so those sides are **A**.
+
+## What changed
+
+| Date | Change |
+|---|---|
+| 1881 | First depot, of rhyolite with sandstone trim, by William Taylor |
+| 1892 | End wings added; both are gone now |
+| 1914 | Middle block replaced, by Gove & Walsh |
+| 1974 | National Register nomination |
+| 2012 to 2014 | Restoration, hotel, new plaza, train hall, and bus concourse |
+| 2025 | Wynkoop's block closed to cars in a trial through November 1 |
+
+Photos from before 2014 show a parking lot in front of the wings, and an arch sign
+for light rail.  Both are gone.
+
+## Open questions
+
+- Whether Wynkoop Street stayed closed to cars after the trial of 2025.  Photos from
+  December 24, 2025 show cars there.
+- Species of the trees.  Photos suggest honeylocust in the groves (**I**).
+- Colors of the patio umbrellas, which change from year to year.  The model follows
+  photos from 2025.
+- The blueprints of 1914, which McWhinney's website shows but refuses to automated
+  requests.

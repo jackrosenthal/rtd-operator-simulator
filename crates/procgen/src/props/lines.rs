@@ -30,7 +30,8 @@ pub(super) fn build(s: &mut Site) {
             }
         }
         path.extend(l.points.last().map(|&p| Vec3::from(p)));
-        if path.len() < 2 {
+        path.retain(|p| !crate::stations::plaza::mouth(*p));
+        if path.len() < 2 || crate::stations::plaza::inside(path[path.len() / 2]) {
             continue;
         }
         if l.kind == LineKind::PowerLine {

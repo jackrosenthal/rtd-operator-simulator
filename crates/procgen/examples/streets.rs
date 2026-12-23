@@ -262,12 +262,14 @@ fn main() -> Result<()> {
             if e.status != Status::Modeled || e.plan().distance(at) > e.height as f64 * 200.0 {
                 continue;
             }
-            let b = landmarks::build(e, &library.palette, &monuments, |p| {
+            let b = landmarks::build(e, &library.palette, &monuments, library.day, |p| {
                 Some(surface(p, e.ground as f64)?.z as f32)
             });
-            let mesh = up.upload_lods(&b.lods);
-            meshes.push(mesh);
-            scene.add(Instance::new(mesh, Transform::at(b.origin)));
+            for piece in &b.pieces {
+                let mesh = up.upload_lods(piece);
+                meshes.push(mesh);
+                scene.add(Instance::new(mesh, Transform::at(b.origin)));
+            }
         }
         let line = SnowLine {
             fresh: winter.map_or(0.0, |c| (c.snow * 9.0).min(0.9)),

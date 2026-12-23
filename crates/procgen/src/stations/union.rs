@@ -2,7 +2,7 @@
 //! Distances run along 17th Street (`s`, toward the river) and along the
 //! tracks (`n`, northeast).
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 
 use glam::{Vec2, Vec3};
 use rtd_core::world::Building;
@@ -71,7 +71,6 @@ const ENDINGS: [(u8, f32, f32); 6] = [
 const GRAY: Color = rgb(0xaeb2b3);
 const ALUMINUM: Color = rgb(0xb9bdbe);
 const BLACK: Color = rgb(0x17181a);
-const FABRIC: Color = rgb(0xf4f2ea);
 const STEEL: Color = rgb(0xe9ebe9);
 
 fn along(p: Vec2) -> Vec2 {
@@ -89,6 +88,12 @@ pub(super) fn inside(p: Vec2) -> bool {
 pub(super) fn opens(p: Vec2) -> bool {
     let q = along(p);
     (ENDS[0]..ENDS[1]).contains(&q.x) && (CURBS[0] - 1.0..CURBS[1] + 1.0).contains(&q.y)
+}
+
+/// Whether a platform is the narrow one between tracks 4 and 5, which only
+/// Amtrak's crews use.
+pub(super) fn crew(center: Vec2, half: Vec2) -> bool {
+    half.y < 2.0 && (along(center) - ROOF.0).abs().cmplt(ROOF.1).all()
 }
 
 /// Whether models here take the place of a building.
@@ -109,7 +114,6 @@ pub(super) fn build(site: &mut Site) {
     hall(site);
     pavilions(site);
     vents(site);
-    roof(site);
     endings(site);
 }
 
@@ -848,146 +852,6 @@ fn vents(site: &mut Site) {
                 3.3,
                 true,
             );
-        }
-    }
-}
-
-/// Height of the roof above the platforms at (`w`, `v`), each from -1 to 1
-/// across and along the hall.
-fn rise(w: f32, v: f32) -> f32 {
-    let crown = 3.0 + 12.5 * v.abs().powf(1.7);
-    5.0 + crown * (1.0 - w * w).max(0.0).powf(0.62)
-}
-
-/// Half width and half length of the opening.
-const OPENING: Vec2 = Vec2::new(0.6, 0.66);
-
-fn roof(site: &mut Site) {
-    let plan = Plan::new(site, TRACK_LEVEL);
-    let lib = site.lib;
-    let p = &lib.palette;
-    let at = |w: f32, v: f32, lift: f32| {
-        plan.at(
-            ROOF.0.x + w * ROOF.1.x,
-            ROOF.0.y + v * ROOF.1.y,
-            rise(w, v) + lift,
-        )
-    };
-    for fine in [true, false] {
-        let b = if fine { &mut site.near } else { &mut site.far };
-        let fabric = p.painted(FABRIC);
-        let under = p.painted(rgb(0xe6e2d6));
-        let steel = p.painted(STEEL);
-        // Rings from the opening out to the edge.
-        let (around, rings) = if fine { (96, 9) } else { (32, 3) };
-        let point = |i: usize, j: usize, lift: f32| {
-            let a = TAU * i as f32 / around as f32;
-            let d = Vec2::from_angle(a);
-            let hole = d * OPENING;
-            let m = d.abs().max_element();
-            let edge = d / m;
-            let q = hole.lerp(edge, j as f32 / rings as f32);
-            at(q.x, q.y, lift)
-        };
-        for i in 0..around {
-            for j in 0..rings {
-                let q = [
-                    point(i, j, 0.0),
-                    point(i, j + 1, 0.0),
-                    point(i + 1, j + 1, 0.0),
-                    point(i + 1, j, 0.0),
-                ];
-                // `s` and `n` are a left-handed pair.
-                b.quad(fabric, [q[1], q[0], q[3], q[2]]);
-                b.quad(under, q.map(|v| v - Vec3::Z * 0.04));
-            }
-        }
-        let sides = if fine { 8 } else { 4 };
-        let rim: Vec<Vec3> = (0..=around).map(|i| point(i, 0, -0.1)).collect();
-        b.pipe(steel, &rim, 0.3, sides);
-        // Arched trusses across the hall, below the fabric.
-        for k in 0..13 {
-            let v = -1.0 + k as f32 / 6.0;
-            let open = 1.0 - (v / OPENING.y).powi(2);
-            let gap = if open > 0.0 {
-                OPENING.x * open.sqrt()
-            } else {
-                0.0
-            };
-            let spans: &[(f32, f32)] = if gap > 0.0 {
-                &[(-1.0, -gap), (gap, 1.0)]
-            } else {
-                &[(-1.0, 1.0)]
-            };
-            for &(a, z) in spans {
-                let n = (((z - a) * if fine { 14.0 } else { 5.0 }).ceil() as usize).max(3);
-                let on = |i: f32, lift: f32| at(a + (z - a) * i / n as f32, v, lift);
-                let top: Vec<Vec3> = (0..=n).map(|i| on(i as f32, -0.2)).collect();
-                let low: Vec<Vec3> = (0..=n)
-                    .map(|i| {
-                        let t = i as f32 / n as f32;
-                        // The truss is deepest in the middle of its span.
-                        on(i as f32, -0.35 - 1.1 * (t * PI).sin().max(0.0).sqrt())
-                    })
-                    .collect();
-                b.pipe(steel, &top, 0.13, sides);
-                b.pipe(steel, &low, 0.16, sides);
-                if fine {
-                    for i in 0..n {
-                        let (x, y) = if i % 2 == 0 {
-                            (low[i], top[i + 1])
-                        } else {
-                            (top[i], low[i + 1])
-                        };
-                        b.tube(steel, x, y, 0.06, 0.06, 5, false);
-                    }
-                }
-            }
-            // Curved legs that lean out from the platforms.
-            for w in [-1.0f32, 1.0] {
-                let foot = plan.at(
-                    ROOF.0.x + w * (ROOF.1.x - 0.4),
-                    ROOF.0.y + v * ROOF.1.y,
-                    0.0,
-                );
-                let mid = foot + Vec3::Z * 2.9 + (RIVER * w * 0.5).extend(0.0);
-                b.pipe(steel, &[foot, mid, at(w, v, -0.2)], 0.24, sides);
-                b.pipe(steel, &[foot, at(w * 0.86, v, -0.9)], 0.17, sides);
-                b.tube(p.steel, foot, foot + Vec3::Z * 0.45, 0.3, 0.3, 12, true);
-            }
-        }
-        // Purlins along the hall.
-        for w in [-0.8f32, -0.93, 0.8, 0.93] {
-            let n = if fine { 36 } else { 12 };
-            let line: Vec<Vec3> = (0..=n)
-                .map(|i| at(w, -1.0 + 2.0 * i as f32 / n as f32, -0.15))
-                .collect();
-            b.pipe(steel, &line, 0.07, sides.min(6));
-        }
-        for v in [-1.0f32, 1.0] {
-            let n = if fine { 40 } else { 12 };
-            let line: Vec<Vec3> = (0..=n)
-                .map(|i| at(-1.0 + 2.0 * i as f32 / n as f32, v, 0.0))
-                .collect();
-            b.pipe(steel, &line, 0.22, sides);
-        }
-    }
-    // White lights wash the fabric from below.
-    for k in 0..7 {
-        for w in [-0.82f32, 0.82] {
-            let v = -0.9 + k as f32 * 0.3;
-            let at = (RIVER * (ROOF.0.x + w * ROOF.1.x) + NORTHEAST * (ROOF.0.y + v * ROOF.1.y))
-                .extend(TRACK_LEVEL + 3.6);
-            let light = Light::spot(
-                at.as_dvec3(),
-                Vec3::Z,
-                kelvin(4200.0),
-                2600.0,
-                26.0,
-                0.7,
-                1.35,
-            );
-            site.light(light);
         }
     }
 }

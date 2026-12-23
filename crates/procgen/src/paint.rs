@@ -13,6 +13,8 @@ pub struct GroundMaterials {
     pub pavers: MaterialId,
     /// Granite of 16th Street; see [`crate::paving::uv`].
     pub mall: MaterialId,
+    /// Granite around Union Station; see [`crate::stations::plaza::paved`].
+    pub station: MaterialId,
     pub gravel: MaterialId,
     pub dirt: MaterialId,
     pub curb: MaterialId,
@@ -115,6 +117,14 @@ impl GroundMaterials {
                 roughness: 0.72,
                 ..Material::image(up.create_image(paving::granite()))
             }),
+            station: {
+                let [color, normal] = crate::landmarks::paving();
+                up.add_material(&Material {
+                    roughness: 0.78,
+                    normal_map: Some(up.create_compressed_image(normal, true)),
+                    ..Material::image(up.create_compressed_image(color, false))
+                })
+            },
             gravel: world(Surface::Gravel, None),
             dirt: world(Surface::Dirt, Some(Surface::Gravel)),
             curb: tinted(Surface::ConcreteWall, 0xa19c92, 1.0),

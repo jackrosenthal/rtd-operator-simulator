@@ -61,7 +61,7 @@ enum Product {
     /// What lies on a tile's roads since a change of the weather.
     Snow(TileId, u32, Vec<Mesh>),
     Horizon(Mesh),
-    Landmark(usize, bool, Mesh, Vec<Light>),
+    Landmark(usize, bool, Vec<Mesh>, Vec<Light>),
 }
 
 /// What the land in the distance depends on: the camera's tile, the rings of
@@ -103,7 +103,7 @@ impl Entry {
 struct Landmark {
     /// Whether the model asked for last stands on loaded ground.
     settled: bool,
-    shown: Option<(InstanceId, MeshHandle)>,
+    shown: Owned,
     lights: Vec<Light>,
     shining: Vec<LightId>,
 }
@@ -437,7 +437,8 @@ impl Tiles {
                 Product::Stock(s) => self.adopt(s),
                 Product::Ground(_, m) | Product::Snow(_, _, m) => free(&up, &m),
                 Product::Scenery(_, _, s) => free(&up, &s.meshes),
-                Product::Landmark(_, _, m, _) | Product::Horizon(m) => up.free_mesh(m.0),
+                Product::Landmark(_, _, m, _) => free(&up, &m),
+                Product::Horizon(m) => up.free_mesh(m.0),
             }
             return;
         }
@@ -475,20 +476,18 @@ impl Tiles {
                 }
                 _ => free(&up, &s.meshes),
             },
-            Product::Landmark(i, settled, mesh, lights) => {
+            Product::Landmark(i, settled, meshes, lights) => {
                 self.building_landmarks -= 1;
                 match self.landmarks.get_mut(&i) {
                     Some(l) if l.settled == settled => {
-                        let shown = place(scene, &[mesh]).pop();
-                        if let Some(old) = std::mem::replace(&mut l.shown, shown) {
-                            remove(scene, &up, vec![old]);
-                        }
+                        let old = std::mem::replace(&mut l.shown, place(scene, &meshes));
+                        remove(scene, &up, old);
                         for id in l.shining.drain(..) {
                             scene.remove_light(id);
                         }
                         l.lights = lights;
                     }
-                    _ => up.free_mesh(mesh.0),
+                    _ => free(&up, &meshes),
                 }
             }
         }
@@ -552,7 +551,7 @@ impl Tiles {
             } else {
                 let l = Landmark {
                     settled,
-                    shown: None,
+                    shown: Vec::new(),
                     lights: Vec::new(),
                     shining: Vec::new(),
                 };
@@ -574,10 +573,12 @@ impl Tiles {
                     Some(terrain(&t.tile, p))
                 };
                 let palette = &stock.library.palette;
-                let b = landmarks::build(entry, palette, &stock.landmarks, height);
-                let mesh = palette.uploader().upload_lods(&b.lods);
-                let mesh = (mesh, b.origin, true, "landmarks");
-                Product::Landmark(i, settled, mesh, b.lights)
+                let b =
+                    landmarks::build(entry, palette, &stock.landmarks, stock.library.day, height);
+                let up = palette.uploader();
+                let meshes = b.pieces.iter();
+                let meshes = meshes.map(|p| (up.upload_lods(p), b.origin, true, "landmarks"));
+                Product::Landmark(i, settled, meshes.collect(), b.lights)
             });
         }
     }
@@ -676,7 +677,7 @@ fn undress(scene: &mut Scene, up: &Uploader, s: Dressing) {
 }
 
 fn remove_landmark(scene: &mut Scene, up: &Uploader, l: Landmark) {
-    remove(scene, up, l.shown.into_iter().collect());
+    remove(scene, up, l.shown);
     for id in l.shining {
         scene.remove_light(id);
     }

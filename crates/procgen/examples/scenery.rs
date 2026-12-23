@@ -54,14 +54,18 @@ struct Args {
     /// Degrees to turn the view to the right, e.g., to face the shops.
     #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
     turn: f64,
+    /// Meters before the camera left out, e.g., for a photographer indoors.
+    #[arg(long, default_value_t = 0.05)]
+    near: f32,
     /// low, medium, high, or ultra.
     #[arg(long, default_value = "high", value_parser = quality)]
     quality: Quality,
     /// Appended to file names.
     #[arg(long, default_value = "")]
     tag: String,
-    /// `all`, places from the list in the source, or `lat,lon,heading[,height]` with
-    /// the heading in compass degrees.  `@x,y,...` counts in world meters.
+    /// `all`, places from the list in the source, or `lat,lon,heading[,height[,pitch,fov]]`
+    /// in degrees, with the heading from north.  `@x,y,...` counts in world meters.
+    /// Heights over 1000 are elevations.
     #[arg(allow_hyphen_values = true)]
     places: Vec<String>,
 }
@@ -160,6 +164,7 @@ fn main() -> Result<()> {
     };
     for place in &places {
         let (name, eye, heading) = locate(&mut world, place)?;
+        let (pitch, fov) = lens(place);
         let mut scene = Scene::new();
         if args.snow > 0.0 {
             scene.environment.weather = Weather {
@@ -174,8 +179,12 @@ fn main() -> Result<()> {
         println!("built in {:.1?}", start.elapsed());
         let ahead = DVec3::new(heading.sin(), heading.cos(), 0.0);
         let look = heading + args.turn.to_radians();
-        let dir = DVec3::new(look.sin(), look.cos(), 0.01);
-        let camera = Camera::look_at(eye, eye + dir);
+        let dir = DVec3::new(look.sin(), look.cos(), pitch.to_radians().tan());
+        let camera = Camera {
+            fov_y: fov.to_radians() as f32,
+            near: args.near,
+            ..Camera::look_at(eye, eye + dir)
+        };
         scene.environment.city_glow = buildings::district::city_glow(eye.truncate().as_vec2());
         renderer.flush_uploads();
         for time in &args.times {
@@ -330,8 +339,21 @@ fn locate(world: &mut World, place: &str) -> Result<(String, DVec3, f64)> {
         }
     }
     let tile = world.tile(TileId::containing(p))?;
-    let z = height(tile, p.as_vec2());
-    Ok((name, p.extend(z as f64 + up), heading))
+    let z = if up > 1000.0 {
+        0.0
+    } else {
+        height(tile, p.as_vec2()) as f64
+    };
+    Ok((name, p.extend(z + up), heading))
+}
+
+/// Pitch and vertical field of view in degrees.
+fn lens(place: &str) -> (f64, f64) {
+    let v: Vec<f64> = place.split(',').skip(4).flat_map(str::parse).collect();
+    let [pitch, fov] = v[..] else {
+        return (0.6, 55.0);
+    };
+    (pitch, fov)
 }
 
 impl World {
@@ -403,13 +425,15 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
     let palette = &world.library.palette;
     let models: Vec<_> = pool.install(|| {
         seen.par_iter()
-            .map(|e| landmarks::build(e, palette, &world.landmarks, ground))
+            .map(|e| landmarks::build(e, palette, &world.landmarks, world.library.day, ground))
             .collect()
     });
     for b in models {
-        let mesh = up.upload_lods(&b.lods);
-        handles.push(mesh);
-        scene.add(Instance::new(mesh, Transform::at(b.origin)));
+        for piece in &b.pieces {
+            let mesh = up.upload_lods(piece);
+            handles.push(mesh);
+            scene.add(Instance::new(mesh, Transform::at(b.origin)));
+        }
         if b.origin.truncate().distance(center) < 1500.0 {
             lights.extend(b.lights);
         }

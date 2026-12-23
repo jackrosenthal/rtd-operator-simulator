@@ -5,6 +5,7 @@ mod garages;
 mod halls;
 mod lynx;
 mod platforms;
+pub(crate) mod plaza;
 mod shell;
 mod stops;
 mod union;
@@ -172,7 +173,7 @@ pub(crate) fn short_name(name: &str) -> String {
 
 /// Whether a station's model takes the place of a building.
 pub fn replaces(tile: &Tile, b: &Building) -> bool {
-    if union::replaces(b) || civic::replaces(b) || garages::replaces(b) {
+    if union::replaces(b) || civic::replaces(b) || garages::replaces(b) || plaza::covers(b) {
         return true;
     }
     if shelter(tile, b).is_some() {
@@ -275,6 +276,7 @@ pub(crate) fn build(s: &mut Site) {
     stops::mapped(s);
     lynx::build(s);
     union::build(s);
+    plaza::build(s);
     civic::build(s);
     garages::build(s);
     halls::build(s);

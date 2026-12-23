@@ -277,6 +277,15 @@ impl Materials {
         })
     }
 
+    /// Material that one landmark makes, on first use.
+    pub(super) fn custom(
+        &self,
+        name: &str,
+        make: impl FnOnce(&Uploader) -> Material,
+    ) -> MaterialId {
+        self.cached(Key::Picture(name.into()), || make(&self.uploader))
+    }
+
     fn cached(&self, key: Key, make: impl FnOnce() -> Material) -> MaterialId {
         *self
             .cache

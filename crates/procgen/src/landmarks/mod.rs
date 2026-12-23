@@ -17,6 +17,7 @@ mod stage;
 mod structures;
 mod style;
 mod towers;
+mod union;
 mod venues;
 
 use std::collections::BTreeMap;
@@ -30,6 +31,7 @@ use serde::Deserialize;
 pub use massing::Massing;
 pub use stage::Stage;
 pub use style::{Finish, Glow, Materials};
+pub(crate) use union::{PAVING, paving};
 
 use crate::facades::Detail;
 use crate::kit;
@@ -171,18 +173,21 @@ pub fn replaces(center: DVec2) -> bool {
 /// Meshes ready to upload, with vertices relative to `origin`.
 pub struct Built {
     pub origin: DVec3,
-    /// Finest first; see [`rtd_render::Uploader::upload_lods`].
-    pub lods: Vec<Lod>,
+    /// Levels of detail of each piece, finest first; see
+    /// [`rtd_render::Uploader::upload_lods`].
+    pub pieces: Vec<Vec<Lod>>,
     /// In world coordinates, for use after dark.
     pub lights: Vec<Light>,
 }
 
-/// Models one landmark.  `ground` gives the finished terrain's elevation; the
-/// surveyed elevation stands in where `ground` has no answer.
+/// Models one landmark as of a day of the year.  `ground` gives the finished
+/// terrain's elevation; the surveyed elevation stands in where `ground` has no
+/// answer.
 pub fn build(
     entry: &Entry,
     palette: &Palette,
     materials: &Materials,
+    day: u32,
     ground: impl Fn(DVec2) -> Option<f32>,
 ) -> Built {
     let c = catalog();
@@ -196,6 +201,10 @@ pub fn build(
     // Relief is surveyed from the entry's elevation.
     let z = ground(at).filter(|_| relief.is_none());
     let origin = at.extend(z.unwrap_or(entry.ground) as f64);
+    if let "union-station" | "union-station-canopy" = entry.id.as_str() {
+        let trains = entry.id != "union-station";
+        return union::build(trains, origin, palette, materials, day, &ground);
+    }
     let mut lights = Vec::new();
     let lods = [
         (Detail::Near, 0.42),
@@ -220,15 +229,13 @@ pub fn build(
     }
     Built {
         origin,
-        lods: lods.into(),
+        pieces: vec![lods.into()],
         lights,
     }
 }
 
 fn draw(s: &mut Stage) {
     match s.entry.id.as_str() {
-        "union-station" => civic::union_station(s),
-        "union-station-canopy" => civic::train_hall(s),
         "dandf-tower" => civic::dandf_tower(s),
         "capitol" => civic::capitol(s),
         "city-county-building" => civic::city_hall(s),

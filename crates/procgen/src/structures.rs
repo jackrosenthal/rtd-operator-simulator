@@ -82,7 +82,8 @@ pub fn build(
             })
         })
     };
-    for s in sheets.iter().filter(|s| s.part > 0) {
+    let modeled = |s: &Sheet| crate::stations::plaza::footbridge(s, origin);
+    for s in sheets.iter().filter(|s| s.part > 0 && !modeled(s)) {
         let mut mouths = Vec::new();
         let mut lines: Vec<(Vec<DVec2>, Vec<f64>, f64, bool)> = Vec::new();
         // Bored through rock, instead of built below a street.

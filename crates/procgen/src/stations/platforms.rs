@@ -6,9 +6,9 @@ use std::f32::consts::PI;
 use glam::{Vec2, Vec3};
 use rtd_core::network::Mode;
 use rtd_core::world::RailKind;
-use rtd_render::Surface;
+use rtd_render::{Light, Surface, kelvin};
 
-use super::{Call, Stop, short_name, stops};
+use super::{Call, Stop, short_name, stops, union};
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, bounding_box, contains, polygon, rgb, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
 use crate::props::{Item, Site, galvanized};
@@ -135,7 +135,9 @@ pub(super) fn platform(s: &mut Site, outline: &[Vec2], base: Option<f32>) {
     let Some(track) = tracks.first() else { return };
     let ground = s.ground(center, track.point.z);
     let commuter = track.kind == RailKind::CommuterRail;
-    let top = base.unwrap_or(track.point.z + if commuter { 1.22 } else { 0.2 });
+    let crew = union::crew(center, half);
+    let rise = if commuter && !crew { 1.22 } else { 0.2 };
+    let top = base.filter(|_| !crew).unwrap_or(track.point.z + rise);
     let shift = s.origin.truncate().as_vec2();
     let local: Vec<Vec2> = outline.iter().map(|p| *p - shift).collect();
     let flat = polygon(&local);
@@ -145,6 +147,10 @@ pub(super) fn platform(s: &mut Site, outline: &[Vec2], base: Option<f32>) {
         b.slab(deck, &flat, ground.min(top - 0.3) - 1.2 - oz, top - oz);
     }
 
+    if crew {
+        crew_lamps(s, center, axis, half.x, top);
+        return;
+    }
     let edges = boarding(s, outline);
     let tactile = Skin::new(Surface::TactilePaving.into(), YELLOW);
     for e in &edges {
@@ -374,68 +380,11 @@ fn strip(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
     let f = Frame::facing(s.local(d.at(0.0, 0.0)), heading);
     let (h, wide) = (3.7, d.half.y.clamp(1.3, 2.1));
     let pal = &s.lib.palette;
-    let white = pal.painted(rgb(0xe9ebe9));
     for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
-        let sides = if fine { 14 } else { 5 };
-        for i in 0..=count {
-            let u = -len / 2.0 + i as f32 * MODULE;
-            b.tube(
-                white,
-                f.at(u, 0.3, 0.0),
-                f.at(u, h + 0.35, 0.0),
-                0.2,
-                0.2,
-                sides,
-                false,
-            );
-            b.tube(
-                pal.steel,
-                f.at(u, 0.0, 0.0),
-                f.at(u, 0.4, 0.0),
-                0.23,
-                0.23,
-                sides,
-                true,
-            );
-            // Tapered ribs under the roof.
-            for k in [-1.0f32, 1.0] {
-                let q = [
-                    f.at(u, h - 0.45, 0.0),
-                    f.at(u, h + 0.12, wide * k),
-                    f.at(u, h + 0.2, wide * k),
-                    f.at(u, h + 0.2, 0.0),
-                ];
-                b.quad(white, q);
-                b.quad(white, [q[1], q[0], q[3], q[2]]);
-            }
-        }
-        let e = len / 2.0;
-        b.bar(white, &f, -e, e, h + 0.2, h + 0.27, -wide, wide, 0);
-        for k in [-1.0f32, 1.0] {
-            let line = [f.at(-e, h + 0.22, wide * k), f.at(e, h + 0.22, wide * k)];
-            b.pipe(white, &line, 0.11, sides.min(8));
-            let n = if fine { 14 } else { 6 };
-            let ring: Vec<Vec3> = (0..=n)
-                .map(|i| {
-                    let a = PI * i as f32 / n as f32;
-                    f.at(k * (e + 2.6 * a.sin()), h + 0.22, wide * a.cos())
-                })
-                .collect();
-            b.pipe(white, &ring, 0.11, sides.min(8));
-        }
-        let mut u = -e + 2.0;
-        while u < e - 1.0 {
-            let lamp = pal.lamp(Lamp::Ceiling);
-            b.rect(
-                lamp,
-                &f.shelf(u, h + 0.19, 0.5),
-                -0.6,
-                0.6,
-                -0.05,
-                0.05,
-                0.0,
-            );
-            u += MODULE / 2.0;
+        if light_rail {
+            flat_roof(b, pal, &f, count, h, wide, fine);
+        } else {
+            ribbed_roof(b, pal, &f, count, h, (d.half.y - 1.0).clamp(1.3, 3.8), fine);
         }
     }
     for i in (0..count).step_by(2) {
@@ -452,6 +401,206 @@ fn strip(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
         }
         let can = f.at(u - 2.4, 0.0, 0.0) + s.origin.as_vec3();
         s.add(Item::TrashCan, can, heading);
+    }
+}
+
+/// Poles with a lamp on each side, along the platform without boarding.
+fn crew_lamps(s: &mut Site, center: Vec2, axis: Vec2, half: f32, top: f32) {
+    let f = Frame::facing(s.local(center.extend(top)), axis.y.atan2(axis.x));
+    let white = s.lib.palette.painted(rgb(0xe9ebe9));
+    let count = (half * 2.0 / 16.0).floor() as i32;
+    for i in 0..count {
+        let g = f.moved(0.0, 0.0, (i as f32 - (count - 1) as f32 / 2.0) * 16.0);
+        for (b, sides) in [(&mut s.near, 10), (&mut s.far, 4)] {
+            b.tube(
+                white,
+                g.at(0.0, 0.0, 0.0),
+                g.at(0.0, 5.2, 0.0),
+                0.07,
+                0.06,
+                sides,
+                true,
+            );
+            b.bar(white, &g, -0.75, 0.75, 5.1, 5.18, -0.04, 0.04, 0);
+            for k in [-0.55f32, 0.55] {
+                b.bar(white, &g, k - 0.3, k + 0.3, 5.0, 5.2, -0.17, 0.17, 0);
+                let lamp = s.lib.palette.lamp(Lamp::Ceiling);
+                b.rect(lamp, &g.shelf(k, 4.99, 0.0), -0.24, 0.24, -0.12, 0.12, 0.0);
+            }
+        }
+        let at = g.at(0.0, 4.9, 0.0).as_dvec3() + s.origin;
+        s.light(Light::point(at, kelvin(4000.0), 420.0, 14.0));
+    }
+}
+
+/// The hall's canopies: frosted glass hung under a spine and crescent ribs,
+/// inside a pipe bent around the ends.
+fn ribbed_roof(b: &mut Builder, p: &Palette, f: &Frame, count: i32, h: f32, wide: f32, fine: bool) {
+    let white = p.painted(rgb(0xe9ebe9));
+    let glass = Skin::new(p.frosted, WHITE);
+    let e = count as f32 * MODULE / 2.0;
+    let ring = wide.min(2.0);
+    let sides = if fine { 14 } else { 5 };
+    for i in 0..=count {
+        let u = -e + i as f32 * MODULE;
+        b.tube(
+            white,
+            f.at(u, 0.3, 0.0),
+            f.at(u, h + 0.7, 0.0),
+            0.2,
+            0.2,
+            sides,
+            false,
+        );
+        b.tube(
+            p.steel,
+            f.at(u, 0.0, 0.0),
+            f.at(u, 0.4, 0.0),
+            0.23,
+            0.23,
+            sides,
+            true,
+        );
+    }
+    b.bar(white, f, -e, e + 0.2, h + 0.7, h + 0.95, -0.12, 0.12, 0);
+    let steps = if fine { 6 } else { 2 };
+    for i in 0..=count * 2 {
+        let u = -e + i as f32 * MODULE / 2.0;
+        // A crescent stands on each side of the spine.
+        let edge = |k: i32| {
+            let x = k as f32 / steps as f32;
+            let bow = 1.0 - x * x;
+            let v = ring * x;
+            (v, h + 0.42 + 0.12 * bow, h + 0.56 + 0.38 * bow)
+        };
+        for side in [-1.0f32, 1.0] {
+            for k in 0..steps {
+                let ((v0, l0, t0), (v1, l1, t1)) = (edge(k), edge(k + 1));
+                for (face, turn) in [(0.03f32, side), (-0.03, -side)] {
+                    let q = [
+                        f.at(u + face, l0, v0 * side),
+                        f.at(u + face, l1, v1 * side),
+                        f.at(u + face, t1, v1 * side),
+                        f.at(u + face, t0, v0 * side),
+                    ];
+                    b.quad(
+                        white,
+                        if turn < 0.0 {
+                            q
+                        } else {
+                            [q[1], q[0], q[3], q[2]]
+                        },
+                    );
+                }
+            }
+            // The rail under the glass tapers toward the platform's edge.
+            let q = [
+                f.at(u, h - 0.22, 0.0),
+                f.at(u, h + 0.08, wide * side),
+                f.at(u, h + 0.16, wide * side),
+                f.at(u, h + 0.16, 0.0),
+            ];
+            b.quad(white, q);
+            b.quad(white, [q[1], q[0], q[3], q[2]]);
+        }
+    }
+    for i in 0..count * 2 {
+        let u = -e + i as f32 * MODULE / 2.0;
+        let q = [
+            f.at(u + 0.04, h + 0.18, wide),
+            f.at(u + MODULE / 2.0 - 0.04, h + 0.18, wide),
+            f.at(u + MODULE / 2.0 - 0.04, h + 0.18, -wide),
+            f.at(u + 0.04, h + 0.18, -wide),
+        ];
+        b.quad(glass, q);
+        let lamp = p.lamp(Lamp::Ceiling);
+        let mid = u + MODULE / 4.0;
+        b.rect(
+            lamp,
+            &f.shelf(mid, h + 0.1, 0.35),
+            -0.6,
+            0.6,
+            -0.05,
+            0.05,
+            0.0,
+        );
+    }
+    let n = if fine { 14 } else { 6 };
+    let mut pipe: Vec<Vec3> = Vec::new();
+    for k in [1.0f32, -1.0] {
+        pipe.extend((0..=n).map(|i| {
+            let a = PI * i as f32 / n as f32;
+            f.at(k * (e + 2.6 * a.sin()), h + 0.48, ring * k * a.cos())
+        }));
+    }
+    pipe.push(pipe[0]);
+    b.pipe(white, &pipe, 0.13, sides.min(10));
+}
+
+/// Light rail's canopy: a flat white deck on tapered ribs.
+fn flat_roof(b: &mut Builder, pal: &Palette, f: &Frame, count: i32, h: f32, wide: f32, fine: bool) {
+    let len = count as f32 * MODULE;
+    let white = pal.painted(rgb(0xe9ebe9));
+    let sides = if fine { 14 } else { 5 };
+    for i in 0..=count {
+        let u = -len / 2.0 + i as f32 * MODULE;
+        b.tube(
+            white,
+            f.at(u, 0.3, 0.0),
+            f.at(u, h + 0.35, 0.0),
+            0.2,
+            0.2,
+            sides,
+            false,
+        );
+        b.tube(
+            pal.steel,
+            f.at(u, 0.0, 0.0),
+            f.at(u, 0.4, 0.0),
+            0.23,
+            0.23,
+            sides,
+            true,
+        );
+        // Tapered ribs under the roof.
+        for k in [-1.0f32, 1.0] {
+            let q = [
+                f.at(u, h - 0.45, 0.0),
+                f.at(u, h + 0.12, wide * k),
+                f.at(u, h + 0.2, wide * k),
+                f.at(u, h + 0.2, 0.0),
+            ];
+            b.quad(white, q);
+            b.quad(white, [q[1], q[0], q[3], q[2]]);
+        }
+    }
+    let e = len / 2.0;
+    b.bar(white, f, -e, e, h + 0.2, h + 0.27, -wide, wide, 0);
+    for k in [-1.0f32, 1.0] {
+        let line = [f.at(-e, h + 0.22, wide * k), f.at(e, h + 0.22, wide * k)];
+        b.pipe(white, &line, 0.11, sides.min(8));
+        let n = if fine { 14 } else { 6 };
+        let ring: Vec<Vec3> = (0..=n)
+            .map(|i| {
+                let a = PI * i as f32 / n as f32;
+                f.at(k * (e + 2.6 * a.sin()), h + 0.22, wide * a.cos())
+            })
+            .collect();
+        b.pipe(white, &ring, 0.11, sides.min(8));
+    }
+    let mut u = -e + 2.0;
+    while u < e - 1.0 {
+        let lamp = pal.lamp(Lamp::Ceiling);
+        b.rect(
+            lamp,
+            &f.shelf(u, h + 0.19, 0.5),
+            -0.6,
+            0.6,
+            -0.05,
+            0.05,
+            0.0,
+        );
+        u += MODULE / 2.0;
     }
 }
 
