@@ -78,10 +78,6 @@ impl World {
             if !up {
                 self.feel(i, Cause::SkiDay, Emotion::Tired, 0.3);
             }
-            if self.riders[i].person.look.footwear == Footwear::SkiBoots && self.chance(i, 0.4) {
-                // The steps crowd out the thought of the day ahead.
-                self.riders[i].plan.topic = Some((Cause::SkiBoots, Emotion::Happy, 0.2));
-            }
         }
         self.riders[i].mind.needs.punctuality *= 0.6;
     }
@@ -105,6 +101,12 @@ impl World {
                 self.feel(i, Cause::NoSeat, Emotion::Hurt, 0.2);
             }
             self.riders[i].mind.needs.rest = if needs { 0.9 } else { 0.4 };
+        }
+        // Climbing aboard in ski boots crowds out other thoughts.
+        if self.riders[i].person.look.footwear == Footwear::SkiBoots && self.chance(i, 0.35) {
+            let plan = &mut self.riders[i].plan;
+            plan.topic = Some((Cause::SkiBoots, Emotion::Happy, 0.2));
+            plan.think_at = self.clock + 1.0;
         }
     }
 

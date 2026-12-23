@@ -721,7 +721,9 @@ fn lines(cause: Cause) -> &'static [Line] {
             L(SKIER | FUNNY, "No parking fee, no ski rack, no driving. I'm a genius."),
         ],
         Cause::SkiBoots => &[
-            L(SKIER, "[Clunk. Clunk. Heel first. Hold the rail.|These steps were not built for ski boots.|Why did I put the boots on already?]"),
+            L(SKIER, "[Clunk. Clunk. Heel first. Hold the rail.|These steps were not built for ski boots.]"),
+            L(SKIER | OUTBOUND, "Why did I put the boots on already?"),
+            L(SKIER | HOMEWARD, "I should have changed out of these at the lodge."),
             L(SKIER | FUNNY, "I walk like a robot, and I've never been happier."),
         ],
         Cause::IcyRoad => &[
