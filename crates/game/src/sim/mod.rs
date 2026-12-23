@@ -15,6 +15,7 @@ pub mod street;
 pub mod surface;
 pub mod turns;
 
+use std::f64::consts::FRAC_PI_2;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
@@ -75,6 +76,8 @@ const SOLID: f64 = 150.0;
 const PAINTED: f64 = 2.5;
 /// Reporting time before pull-out.
 const REPORT_EARLY: f64 = 17.0 * 60.0;
+/// Meters between the tires and the curb when the game sets a bus down.
+const TIRE_GAP: f64 = 0.06;
 /// Time at the first stop before departure, when the player skips ahead.
 const READY_EARLY: f64 = 120.0;
 
@@ -723,8 +726,35 @@ impl Sim {
         }
         let right = self.bay(self.dist).right;
         let right = if right == 0.0 { 0.0 } else { right + 0.14 };
-        let out = DVec2::from_angle(h - std::f64::consts::FRAC_PI_2) * right;
-        (p + out.extend(0.0), h - 0.035)
+        let out = DVec2::from_angle(h - FRAC_PI_2);
+        let (mut p, h) = (p + (out * right).extend(0.0), h - 0.035);
+        // A curb which bends would touch a tire.
+        for _ in 0..10 {
+            let short = TIRE_GAP - self.tire_gap(p, h);
+            if short <= 0.0 {
+                break;
+            }
+            p -= (out * short.max(0.05)).extend(0.0);
+        }
+        (p, h)
+    }
+
+    /// The least room between the tires and the curb at the right, with the
+    /// front at `p`.
+    fn tire_gap(&self, p: DVec3, h: f64) -> f64 {
+        let Some(world) = &self.world else {
+            return f64::INFINITY;
+        };
+        let (along, out) = (DVec2::from_angle(h), DVec2::from_angle(h - FRAC_PI_2));
+        let half = f64::from(self.spec.width) / 2.0;
+        self.spec
+            .axles
+            .iter()
+            .filter_map(|a| {
+                let at = out * half - along * f64::from(a.offset);
+                curb(world, p + at.extend(0.0), out, 1.0)
+            })
+            .fold(f64::INFINITY, f64::min)
     }
 
     fn feel_road(&mut self, z: f64) {
@@ -1666,7 +1696,7 @@ impl Sim {
         };
         let (p, h) = course.at(dist);
         let p = p + DVec3::Z * self.lift.at(dist);
-        let quarter = std::f64::consts::FRAC_PI_2;
+        let quarter = FRAC_PI_2;
         let side = |a: f64| {
             let out = DVec2::from_angle(h + a);
             let mut room = curb(world, p, out, reach).unwrap_or(f64::INFINITY);
@@ -1696,7 +1726,7 @@ impl Sim {
         // The curb must lie straight for the length of the bus.
         let gap = |back: f64| {
             let (p, h) = course.at(stop_dist - back);
-            let out = DVec2::from_angle(h - std::f64::consts::FRAC_PI_2);
+            let out = DVec2::from_angle(h - FRAC_PI_2);
             curb(world, p + (out * half).extend(0.0), out, 5.0)
         };
         let nearest = [1.0, 5.0, 9.0].into_iter().filter_map(gap).reduce(f64::min);

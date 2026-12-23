@@ -215,11 +215,9 @@ impl Directions {
     /// The restroom for a layover at `stop`, by the words which the names
     /// share.
     pub fn restroom(&self, route: &str, stop: &str) -> Option<&Restroom> {
-        let words = |name: &str| -> Vec<String> {
-            name.split(|c: char| !c.is_alphanumeric())
-                .map(str::to_lowercase)
-                .filter(|w| !matches!(w.as_str(), "" | "st" | "ave" | "station" | "stn" | "gate"))
-                .collect()
+        let words = |name: &str| {
+            let name = name.split('(').next().unwrap_or(name);
+            sign_words(route, name).0
         };
         let here = words(stop);
         self.restrooms
@@ -227,7 +225,7 @@ impl Directions {
             .filter(|r| r.routes.iter().any(|x| x == route))
             .map(|r| (words(&r.name), r))
             .filter_map(|(w, r)| {
-                let shared = w.iter().filter(|x| here.contains(x)).count();
+                let shared = w.intersection(&here).count();
                 (shared * 2 > w.len()).then_some((shared, r))
             })
             .max_by_key(|x| x.0)
@@ -258,7 +256,7 @@ impl Directions {
     }
 }
 
-/// Words of a sign before and after `via`, without abbreviations and words
+/// Words of a sign or place before and after `via`, without abbreviations and words
 /// which the lists leave out at will.
 fn sign_words(route: &str, text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let text = text.to_lowercase().replace("park-n-ride", "pnr");
@@ -277,7 +275,7 @@ fn sign_words(route: &str, text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
                 continue;
             }
             "" | "stn" | "station" | "statioon" | "pnr" | "st" | "street" | "ave" | "blvd"
-            | "dr" | "rd" | "at" | "and" | "the" | "free" | "route" | "all" => continue,
+            | "dr" | "rd" | "at" | "and" | "the" | "free" | "gate" | "route" | "all" => continue,
             "bdwy" => "broadway",
             "bfld" | "broomfiled" => "broomfield",
             "bldr" => "boulder",
