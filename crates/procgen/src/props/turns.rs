@@ -1,9 +1,14 @@
 //! Operator turn signs, which RTD calls Trailblazer signs: small plates that
 //! show bus operators where a route turns.
 
+use std::sync::OnceLock;
+
 use glam::{Vec2, Vec3};
+use rtd_core::world::PropKind;
+use rtd_core::{assets, geo};
 use serde::Deserialize;
 
+use super::Site;
 use super::items::{BLACK, face, plate, rounded};
 use crate::kit::{Builder, Color, Frame, WHITE, rgb};
 use crate::palette::{Align, Font, Ink, Palette, Text};
@@ -54,6 +59,79 @@ pub enum Mount {
     Stop,
     /// A traffic sign's post, below the sign.
     Traffic,
+}
+
+#[derive(Default, Deserialize)]
+struct Posts {
+    sign: Vec<Post>,
+}
+
+/// Where a sign hangs: on the pole of a bus stop, or on a stop sign's post.
+#[derive(Deserialize)]
+struct Post {
+    stop: Option<String>,
+    /// Latitude and longitude.
+    stop_sign: Option<[f64; 2]>,
+    /// Compass heading of the bus.
+    approach: Option<f32>,
+    #[serde(flatten)]
+    sign: TurnSign,
+}
+
+fn posts() -> &'static [Post] {
+    static POSTS: OnceLock<Posts> = OnceLock::new();
+    &POSTS
+        .get_or_init(|| assets::load("service/operator_signs.toml").unwrap_or_default())
+        .sign
+}
+
+/// Hangs the signs of a tile.
+pub(super) fn build(s: &mut Site) {
+    let tile = s.input.tile;
+    let at = |p: &[f32; 3]| Vec2::new(p[0], p[1]);
+    let corner = tile.id.origin().as_vec2();
+    for post in posts() {
+        let (found, mount) = if let Some(id) = &post.stop {
+            let pole = tile
+                .props
+                .iter()
+                .find(|p| matches!(&p.kind, PropKind::BusStopSign { stop } if stop == id));
+            let gate = s.service.stop(id).is_none_or(|t| t.gate.is_some());
+            (pole.filter(|_| !gate), Mount::Stop)
+        } else if let Some([lat, lon]) = post.stop_sign {
+            let q = geo::project(lat, lon).as_vec2();
+            let inside = (q - corner).cmpge(Vec2::ZERO).all()
+                && (q - corner).cmplt(Vec2::splat(geo::TILE_SIZE as f32)).all();
+            if !inside {
+                continue;
+            }
+            let (east, north) = post.approach.unwrap_or(0.0).to_radians().sin_cos();
+            let sign = tile
+                .props
+                .iter()
+                .filter(|p| p.kind == PropKind::StopSign && at(&p.pos).distance(q) < 8.0)
+                .filter(|p| Vec2::from_angle(p.heading).dot(Vec2::new(east, north)) < -0.5)
+                .min_by(|a, b| {
+                    let far = |p: &[f32; 3]| at(p).distance(q);
+                    far(&a.pos).total_cmp(&far(&b.pos))
+                });
+            (sign, Mount::Traffic)
+        } else {
+            continue;
+        };
+        let Some(prop) = found else { continue };
+        let foot = match mount {
+            Mount::Stop => Some(s.stand(prop.pos)),
+            Mount::Traffic => s.beside(prop.pos),
+        };
+        let Some(foot) = foot.map(|p| s.local(p)) else {
+            continue;
+        };
+        let pal = &s.lib.palette;
+        for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+            turn_sign(b, pal, foot, prop.heading, mount, &post.sign, fine);
+        }
+    }
 }
 
 /// Fastens a sign to a post that stands on `foot`.  Operators who come from

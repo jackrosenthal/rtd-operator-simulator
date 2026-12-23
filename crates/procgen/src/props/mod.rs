@@ -417,6 +417,7 @@ pub fn build(
     }
     parking_lots(&mut s);
     crate::stations::build(&mut s);
+    turns::build(&mut s);
     crate::tunnels::light(&mut s);
     lines::build(&mut s);
     lines::alleys(&mut s);

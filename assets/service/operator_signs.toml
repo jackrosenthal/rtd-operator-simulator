@@ -1,0 +1,3131 @@
+# Posts which carry operator turn signs, written by `rtd-data operator-signs`.
+#
+# RTD publishes no list of the signs.  Photos confirm the places above the line
+# "# Inferred", and the command keeps them.  It infers the rest from the turn
+# lists in `route_directions.toml` and the paths of buses: a sign stands where
+# routes part, or where buses turn at a corner without a signal.
+#
+#   stop       the GTFS ID of the bus stop whose pole holds the sign
+#   stop_sign  latitude and longitude of the stop sign whose post holds the sign
+#   turn_at    the intersection where buses turn
+#   approach   compass heading of the bus before the turn
+
+[[sign]]
+stop = "35529"
+panels = [{ turn = "right", routes = ["228"] }]
+
+[[sign]]
+stop_sign = [39.991346, -105.081190]
+turn_at = [39.99134, -105.08112]
+approach = 90
+panels = [
+  { turn = "left", routes = ["Dash"] },
+  { turn = "right", routes = ["Jump"] },
+]
+
+# Inferred
+
+[[sign]]
+stop = "10009"
+turn_at = [39.87798, -105.01213]
+approach = 270
+panels = [{ turn = "right", routes = ["19"] }]
+
+[[sign]]
+stop = "10055"
+turn_at = [39.73314, -105.06721]
+approach = 270
+panels = [{ turn = "right", routes = ["9"] }]
+
+[[sign]]
+stop = "10068"
+turn_at = [39.73168, -104.91164]
+approach = 90
+panels = [{ turn = "left", routes = ["10"] }]
+
+[[sign]]
+stop = "10082"
+turn_at = [39.73305, -105.04635]
+approach = 91
+panels = [{ turn = "right", routes = ["9"] }]
+
+[[sign]]
+stop = "10211"
+turn_at = [39.73677, -104.94619]
+approach = 272
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "10236"
+turn_at = [39.73829, -105.06726]
+approach = 89
+panels = [{ turn = "right", routes = ["9"] }]
+
+[[sign]]
+stop = "10252"
+turn_at = [40.01458, -105.27465]
+approach = 166
+panels = [
+  { turn = "left", routes = ["Jump"] },
+  { turn = "right", routes = ["225"] },
+]
+
+[[sign]]
+stop = "10254"
+turn_at = [39.75840, -105.01181]
+approach = 316
+panels = [
+  { turn = "left", routes = ["28"] },
+  { turn = "right", routes = ["32", "44"] },
+]
+
+[[sign]]
+stop = "10373"
+turn_at = [39.74968, -105.21601]
+approach = 234
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "10398"
+turn_at = [39.71840, -104.99217]
+approach = 270
+panels = [{ turn = "left", routes = ["52"] }]
+
+[[sign]]
+stop = "10399"
+turn_at = [39.71839, -104.99085]
+approach = 90
+panels = [{ turn = "left", routes = ["52"] }]
+
+[[sign]]
+stop = "10454"
+turn_at = [39.71782, -104.94859]
+approach = 269
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "10558"
+turn_at = [39.74949, -104.97696]
+approach = 270
+panels = [{ turn = "left", routes = ["28"] }]
+
+[[sign]]
+stop = "10726"
+turn_at = [40.03652, -105.25846]
+approach = 359
+panels = [
+  { turn = "left", routes = ["208"] },
+  { turn = "right", routes = ["Bolt", "Bound"] },
+]
+
+[[sign]]
+stop = "10859"
+turn_at = [39.76273, -105.02767]
+approach = 315
+panels = [{ turn = "left", routes = ["32"] }]
+
+[[sign]]
+stop = "10965"
+turn_at = [39.76560, -104.92698]
+approach = 269
+panels = [{ turn = "left", routes = ["38"] }]
+
+[[sign]]
+stop = "11021"
+turn_at = [39.76928, -105.00175]
+approach = 90
+panels = [{ turn = "left", routes = ["19", "52"] }]
+
+[[sign]]
+stop = "11104"
+turn_at = [39.77277, -104.95939]
+approach = 89
+panels = [{ turn = "left", routes = ["ART"] }]
+
+[[sign]]
+stop = "11277"
+turn_at = [39.78376, -104.95703]
+approach = 271
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "11289"
+turn_at = [39.78377, -104.91999]
+approach = 90
+panels = [{ turn = "left", routes = ["37"] }]
+
+[[sign]]
+stop = "11298"
+turn_at = [39.78377, -104.94983]
+approach = 88
+panels = [{ turn = "left", routes = ["48"] }]
+
+[[sign]]
+stop = "11346"
+turn_at = [39.78741, -104.90577]
+approach = 90
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop = "11407"
+turn_at = [40.01777, -105.22544]
+approach = 182
+panels = [{ turn = "right", routes = ["208"] }]
+
+[[sign]]
+stop = "11492"
+turn_at = [39.80567, -104.92221]
+approach = 89
+panels = [{ turn = "left", routes = ["48", "49"] }]
+
+[[sign]]
+stop = "11643"
+turn_at = [39.82419, -105.02800]
+approach = 207
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "11669"
+turn_at = [39.82723, -104.91979]
+approach = 90
+panels = [{ turn = "left", routes = ["88L"] }]
+
+[[sign]]
+stop = "11681"
+turn_at = [39.82723, -104.90519]
+approach = 90
+panels = [{ turn = "right", routes = ["49"] }]
+
+[[sign]]
+stop = "11781"
+turn_at = [39.84901, -104.99664]
+approach = 270
+panels = [{ turn = "right", routes = ["8"] }]
+
+[[sign]]
+stop = "11815"
+turn_at = [39.85652, -105.06344]
+approach = 274
+panels = [{ turn = "right", routes = ["92"] }]
+
+[[sign]]
+stop = "12196"
+turn_at = [39.78480, -104.84074]
+approach = 250
+panels = [{ turn = "left", routes = ["45"] }]
+
+[[sign]]
+stop = "12348"
+turn_at = [40.00037, -105.26019]
+approach = 87
+panels = [{ turn = "right", routes = ["204"] }]
+
+[[sign]]
+stop = "12463"
+turn_at = [39.72908, -104.98742]
+approach = 181
+panels = [{ turn = "right", routes = ["3L", "83", "116X", "CV", "EV"] }]
+
+[[sign]]
+stop = "12470"
+turn_at = [40.01686, -105.27964]
+approach = 345
+panels = [{ turn = "right", routes = ["204", "225", "AB1", "Dash", "FF1", "FF2", "FF5", "GS"] }]
+
+[[sign]]
+stop = "12508"
+turn_at = [39.75158, -104.98738]
+approach = 179
+panels = [{ turn = "right", routes = ["48", "49", "ART"] }]
+
+[[sign]]
+stop = "12519"
+turn_at = [39.70388, -104.98751]
+approach = 179
+panels = [{ turn = "right", routes = ["0"] }]
+
+[[sign]]
+stop = "12526"
+turn_at = [39.69667, -104.98738]
+approach = 180
+panels = [{ turn = "right", routes = ["14"] }]
+
+[[sign]]
+stop = "12549"
+turn_at = [39.75696, -104.98741]
+approach = 1
+panels = [{ turn = "right", routes = ["49", "ART"] }]
+
+[[sign]]
+stop = "12645"
+turn_at = [39.64597, -104.79134]
+approach = 1
+panels = [{ turn = "right", routes = ["139"] }]
+
+[[sign]]
+stop = "12672"
+turn_at = [40.01739, -105.25837]
+approach = 92
+panels = [
+  { turn = "left", routes = ["205", "Bolt"] },
+  { turn = "right", routes = ["AB3"] },
+]
+
+[[sign]]
+stop = "12680"
+turn_at = [39.89970, -105.04065]
+approach = 181
+panels = [
+  { turn = "left", routes = ["31"] },
+  { turn = "right", routes = ["53"] },
+]
+
+[[sign]]
+stop = "12978"
+turn_at = [39.74006, -104.98359]
+approach = 90
+panels = [{ turn = "right", routes = ["6", "16"] }]
+
+[[sign]]
+stop = "12999"
+turn_at = [39.74026, -104.83760]
+approach = 270
+panels = [{ turn = "right", routes = ["20", "FF5"] }]
+
+[[sign]]
+stop = "13054"
+turn_at = [39.74370, -104.94069]
+approach = 178
+panels = [{ turn = "right", routes = ["20"] }]
+
+[[sign]]
+stop = "13058"
+turn_at = [39.75104, -104.94069]
+approach = 0
+panels = [{ turn = "right", routes = ["20"] }]
+
+[[sign]]
+stop = "13078"
+turn_at = [39.82361, -104.94040]
+approach = 180
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "13191"
+turn_at = [40.13798, -105.09814]
+approach = 180
+panels = [{ turn = "right", routes = ["324"] }]
+
+[[sign]]
+stop = "13213"
+turn_at = [39.76447, -104.93185]
+approach = 180
+panels = [{ turn = "right", routes = ["38"] }]
+
+[[sign]]
+stop = "13223"
+turn_at = [39.80199, -104.93149]
+approach = 185
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "13246"
+turn_at = [39.66029, -104.86636]
+approach = 268
+panels = [
+  { turn = "left", routes = ["35"] },
+  { turn = "right", routes = ["83D"] },
+]
+
+[[sign]]
+stop = "13338"
+turn_at = [39.70690, -104.87537]
+approach = 179
+panels = [{ turn = "right", routes = ["3"] }]
+
+[[sign]]
+stop = "13380"
+turn_at = [39.75951, -104.97335]
+approach = 180
+panels = [{ turn = "right", routes = ["38", "43"] }]
+
+[[sign]]
+stop = "13431"
+turn_at = [39.76770, -104.97335]
+approach = 180
+panels = [{ turn = "right", routes = ["49", "ART"] }]
+
+[[sign]]
+stop = "13492"
+turn_at = [39.58890, -104.96562]
+approach = 270
+panels = [{ turn = "right", routes = ["66"] }]
+
+[[sign]]
+stop = "13514"
+turn_at = [39.65673, -104.99361]
+approach = 358
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "13525"
+turn_at = [39.71661, -104.99218]
+approach = 90
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "13530"
+turn_at = [39.76469, -104.92937]
+approach = 181
+panels = [{ turn = "left", routes = ["38"] }]
+
+[[sign]]
+stop = "13540"
+turn_at = [39.74382, -104.75906]
+approach = 43
+panels = [{ turn = "left", routes = ["15"] }]
+
+[[sign]]
+stop = "14568"
+turn_at = [39.79976, -105.10481]
+approach = 179
+panels = [{ turn = "left", routes = ["72"] }]
+
+[[sign]]
+stop = "14624"
+turn_at = [39.78743, -104.91993]
+approach = 359
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop = "14632"
+turn_at = [39.77290, -104.94289]
+approach = 181
+panels = [
+  { turn = "left", routes = ["37", "40", "ART"] },
+  { turn = "right", routes = ["24"] },
+]
+
+[[sign]]
+stop = "14722"
+turn_at = [39.72895, -105.00019]
+approach = 180
+panels = [{ turn = "right", routes = ["9"] }]
+
+[[sign]]
+stop = "14961"
+turn_at = [39.97972, -105.26012]
+approach = 359
+panels = [{ turn = "right", routes = ["Skip"] }]
+
+[[sign]]
+stop = "15094"
+turn_at = [39.64950, -105.03464]
+approach = 359
+panels = [{ turn = "left", routes = ["51"] }]
+
+[[sign]]
+stop = "15455"
+turn_at = [39.69658, -104.96175]
+approach = 270
+panels = [{ turn = "left", routes = ["11"] }]
+
+[[sign]]
+stop = "15490"
+turn_at = [39.82383, -104.91272]
+approach = 1
+panels = [{ turn = "right", routes = ["49"] }]
+
+[[sign]]
+stop = "15758"
+turn_at = [39.64224, -105.02994]
+approach = 92
+panels = [{ turn = "right", routes = ["36"] }]
+
+[[sign]]
+stop = "15921"
+turn_at = [39.74014, -104.84704]
+approach = 0
+panels = [{ turn = "right", routes = ["10"] }]
+
+[[sign]]
+stop = "15968"
+turn_at = [39.73312, -105.07196]
+approach = 188
+panels = [{ turn = "right", routes = ["9"] }]
+
+[[sign]]
+stop = "16056"
+turn_at = [39.78526, -104.90566]
+approach = 181
+panels = [{ turn = "left", routes = ["37"] }]
+
+[[sign]]
+stop = "16120"
+turn_at = [39.71706, -104.90368]
+approach = 180
+panels = [{ turn = "left", routes = ["6"] }]
+
+[[sign]]
+stop = "16656"
+turn_at = [39.71779, -104.94997]
+approach = 2
+panels = [
+  { turn = "left", routes = ["3", "83"] },
+  { turn = "right", routes = ["46"] },
+]
+
+[[sign]]
+stop = "16686"
+turn_at = [39.98557, -105.24991]
+approach = 44
+panels = [{ turn = "left", routes = ["Skip"] }]
+
+[[sign]]
+stop = "16741"
+turn_at = [39.69860, -104.91759]
+approach = 90
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop = "16938"
+turn_at = [40.01465, -105.19897]
+approach = 4
+panels = [{ turn = "left", routes = ["Jump"] }]
+
+[[sign]]
+stop = "17116"
+turn_at = [40.01900, -105.26930]
+approach = 75
+panels = [{ turn = "left", routes = ["204"] }]
+
+[[sign]]
+stop = "17166"
+turn_at = [39.74948, -104.97815]
+approach = 0
+panels = [{ turn = "right", routes = ["28"] }]
+
+[[sign]]
+stop = "17202"
+turn_at = [39.84902, -104.97790]
+approach = 181
+panels = [{ turn = "right", routes = ["80"] }]
+
+[[sign]]
+stop = "17210"
+turn_at = [39.85628, -104.97792]
+approach = 180
+panels = [{ turn = "right", routes = ["93L"] }]
+
+[[sign]]
+stop = "17235"
+turn_at = [39.66275, -105.07929]
+approach = 202
+panels = [{ turn = "left", routes = ["35"] }]
+
+[[sign]]
+stop = "17366"
+turn_at = [39.66774, -105.07870]
+approach = 90
+panels = [{ turn = "right", routes = ["35"] }]
+
+[[sign]]
+stop = "17561"
+turn_at = [40.19584, -105.10702]
+approach = 90
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "17594"
+turn_at = [39.69144, -104.83312]
+approach = 165
+panels = [{ turn = "left", routes = ["11"] }]
+
+[[sign]]
+stop = "17704"
+turn_at = [39.74627, -104.99601]
+approach = 317
+panels = [{ turn = "right", routes = ["8", "48"] }]
+
+[[sign]]
+stop = "17705"
+turn_at = [39.74760, -104.99776]
+approach = 316
+panels = [{ turn = "right", routes = ["0", "15", "38", "52", "83L"] }]
+
+[[sign]]
+stop = "17707"
+turn_at = [39.74896, -104.99948]
+approach = 314
+panels = [{ turn = "right", routes = ["9"] }]
+
+[[sign]]
+stop = "17722"
+turn_at = [39.74904, -104.99243]
+approach = 314
+panels = [{ turn = "right", routes = ["FF4"] }]
+
+[[sign]]
+stop = "17756"
+turn_at = [39.75081, -104.99708]
+approach = 43
+panels = [{ turn = "right", routes = ["1", "6", "10", "43"] }]
+
+[[sign]]
+stop = "17887"
+turn_at = [39.98692, -105.14197]
+approach = 1
+panels = [
+  { turn = "left", routes = ["Dash"] },
+  { turn = "right", routes = ["228"] },
+]
+
+[[sign]]
+stop = "18739"
+turn_at = [39.77882, -104.82471]
+approach = 342
+panels = [{ turn = "right", routes = ["42"] }]
+
+[[sign]]
+stop = "18811"
+turn_at = [39.77744, -104.82393]
+approach = 158
+panels = [{ turn = "right", routes = ["42"] }]
+
+[[sign]]
+stop = "18821"
+turn_at = [39.76562, -104.92229]
+approach = 90
+panels = [{ turn = "left", routes = ["38"] }]
+
+[[sign]]
+stop = "18999"
+turn_at = [39.73687, -104.98360]
+approach = 180
+panels = [{ turn = "right", routes = ["16"] }]
+
+[[sign]]
+stop = "19053"
+turn_at = [39.75695, -104.94648]
+approach = 91
+panels = [{ turn = "left", routes = ["28"] }]
+
+[[sign]]
+stop = "19054"
+turn_at = [39.75841, -104.90576]
+approach = 90
+panels = [{ turn = "left", routes = ["28"] }]
+
+[[sign]]
+stop = "19281"
+turn_at = [39.82719, -104.91267]
+approach = 91
+panels = [{ turn = "right", routes = ["88"] }]
+
+[[sign]]
+stop = "19302"
+turn_at = [39.79099, -104.94992]
+approach = 270
+panels = [{ turn = "left", routes = ["48"] }]
+
+[[sign]]
+stop = "19694"
+turn_at = [40.00005, -105.22956]
+approach = 90
+panels = [{ turn = "right", routes = ["225T"] }]
+
+[[sign]]
+stop = "19816"
+turn_at = [39.99657, -105.22438]
+approach = 180
+panels = [{ turn = "right", routes = ["225T"] }]
+
+[[sign]]
+stop = "19818"
+turn_at = [40.00005, -105.22956]
+approach = 351
+panels = [{ turn = "left", routes = ["225T"] }]
+
+[[sign]]
+stop = "19831"
+turn_at = [39.71660, -104.99637]
+approach = 270
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "19839"
+turn_at = [39.61832, -105.09125]
+approach = 2
+panels = [{ turn = "right", routes = ["59"] }]
+
+[[sign]]
+stop = "19964"
+turn_at = [40.00024, -105.09342]
+approach = 270
+panels = [{ turn = "right", routes = ["Jump"] }]
+
+[[sign]]
+stop = "20094"
+turn_at = [39.65495, -104.98766]
+approach = 90
+panels = [
+  { turn = "left", routes = ["0"] },
+  { turn = "right", routes = ["0B"] },
+]
+
+[[sign]]
+stop = "20104"
+turn_at = [39.86660, -104.95988]
+approach = 97
+panels = [{ turn = "left", routes = ["93L"] }]
+
+[[sign]]
+stop = "20171"
+turn_at = [39.65491, -104.99358]
+approach = 180
+panels = [{ turn = "left", routes = ["0", "12", "35"] }]
+
+[[sign]]
+stop = "20227"
+turn_at = [39.70096, -104.78006]
+approach = 62
+panels = [{ turn = "right", routes = ["133"] }]
+
+[[sign]]
+stop = "20312"
+turn_at = [39.64943, -105.00056]
+approach = 270
+panels = [{ turn = "left", routes = ["51"] }]
+
+[[sign]]
+stop = "20370"
+turn_at = [40.00024, -105.09049]
+approach = 90
+panels = [{ turn = "right", routes = ["225", "225T", "287", "Jump", "LD1"] }]
+
+[[sign]]
+stop = "20419"
+turn_at = [39.52019, -104.76148]
+approach = 89
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "20470"
+turn_at = [39.68570, -104.93728]
+approach = 270
+panels = [{ turn = "left", routes = ["46"] }]
+
+[[sign]]
+stop = "20475"
+turn_at = [39.69478, -104.93624]
+approach = 359
+panels = [{ turn = "right", routes = ["46"] }]
+
+[[sign]]
+stop = "20523"
+turn_at = [39.72913, -105.12848]
+approach = 359
+panels = [{ turn = "right", routes = ["17", "100"] }]
+
+[[sign]]
+stop = "20547"
+turn_at = [39.76451, -104.97335]
+approach = 1
+panels = [{ turn = "right", routes = ["38"] }]
+
+[[sign]]
+stop = "20641"
+turn_at = [39.78017, -105.00644]
+approach = 270
+panels = [{ turn = "right", routes = ["19"] }]
+
+[[sign]]
+stop = "20716"
+turn_at = [39.76273, -105.02767]
+approach = 52
+panels = [{ turn = "right", routes = ["32"] }]
+
+[[sign]]
+stop = "20728"
+turn_at = [39.65497, -104.98525]
+approach = 90
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "20826"
+turn_at = [39.79833, -105.06786]
+approach = 211
+panels = [{ turn = "right", routes = ["72"] }]
+
+[[sign]]
+stop = "20874"
+turn_at = [39.78375, -104.80973]
+approach = 181
+panels = [{ turn = "right", routes = ["45"] }]
+
+[[sign]]
+stop = "21040"
+turn_at = [39.70381, -105.07973]
+approach = 90
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "21058"
+turn_at = [39.68226, -105.05727]
+approach = 0
+panels = [
+  { turn = "left", routes = ["22"] },
+  { turn = "right", routes = ["4"] },
+]
+
+[[sign]]
+stop = "21167"
+turn_at = [39.74746, -104.99272]
+approach = 224
+panels = [{ turn = "left", routes = ["48"] }]
+
+[[sign]]
+stop = "21278"
+turn_at = [39.73924, -105.02984]
+approach = 178
+panels = [{ turn = "left", routes = ["16"] }]
+
+[[sign]]
+stop = "21368"
+turn_at = [39.73924, -105.02984]
+approach = 270
+panels = [
+  { turn = "left", routes = ["1"] },
+  { turn = "right", routes = ["16"] },
+]
+
+[[sign]]
+stop = "21649"
+turn_at = [39.98692, -105.13218]
+approach = 272
+panels = [{ turn = "left", routes = ["Dash"] }]
+
+[[sign]]
+stop = "21685"
+turn_at = [40.02920, -105.25369]
+approach = 180
+panels = [{ turn = "left", routes = ["208"] }]
+
+[[sign]]
+stop = "21939"
+turn_at = [39.58531, -104.83555]
+approach = 178
+panels = [{ turn = "left", routes = ["153"] }]
+
+[[sign]]
+stop = "22002"
+turn_at = [39.88886, -104.99667]
+approach = 0
+panels = [{ turn = "right", routes = ["19", "31"] }]
+
+[[sign]]
+stop = "22084"
+turn_at = [40.01777, -105.22818]
+approach = 271
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "22337"
+turn_at = [39.72818, -104.84408]
+approach = 128
+panels = [{ turn = "left", routes = ["6"] }]
+
+[[sign]]
+stop = "22343"
+turn_at = [39.75695, -104.81941]
+approach = 1
+panels = [{ turn = "left", routes = ["153"] }]
+
+[[sign]]
+stop = "22548"
+turn_at = [40.19584, -105.11033]
+approach = 179
+panels = [{ turn = "right", routes = ["326"] }]
+
+[[sign]]
+stop = "22572"
+turn_at = [39.75162, -105.00299]
+approach = 314
+panels = [{ turn = "right", routes = ["15", "19"] }]
+
+[[sign]]
+stop = "22574"
+turn_at = [39.75029, -105.00123]
+approach = 136
+panels = [{ turn = "left", routes = ["15", "19", "28", "32", "44"] }]
+
+[[sign]]
+stop = "22589"
+turn_at = [39.80199, -104.93149]
+approach = 273
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "22675"
+turn_at = [39.56036, -104.96212]
+approach = 269
+panels = [{ turn = "right", routes = ["24"] }]
+
+[[sign]]
+stop = "22763"
+turn_at = [39.79107, -105.07841]
+approach = 181
+panels = [
+  { turn = "left", routes = ["52"] },
+  { turn = "right", routes = ["76"] },
+]
+
+[[sign]]
+stop = "22809"
+turn_at = [40.00011, -105.22534]
+approach = 271
+panels = [{ turn = "left", routes = ["225T"] }]
+
+[[sign]]
+stop = "22937"
+turn_at = [39.79832, -104.98164]
+approach = 89
+panels = [{ turn = "left", routes = ["8"] }]
+
+[[sign]]
+stop = "22958"
+turn_at = [39.84172, -104.91260]
+approach = 89
+panels = [{ turn = "right", routes = ["88L"] }]
+
+[[sign]]
+stop = "22967"
+turn_at = [39.83446, -104.91269]
+approach = 179
+panels = [{ turn = "right", routes = ["88L"] }]
+
+[[sign]]
+stop = "23007"
+turn_at = [39.64950, -105.03464]
+approach = 91
+panels = [{ turn = "right", routes = ["51"] }]
+
+[[sign]]
+stop = "23074"
+turn_at = [39.74465, -104.97477]
+approach = 270
+panels = [{ turn = "left", routes = ["12"] }]
+
+[[sign]]
+stop = "23183"
+turn_at = [39.85628, -104.97792]
+approach = 91
+panels = [{ turn = "left", routes = ["93L"] }]
+
+[[sign]]
+stop = "23187"
+turn_at = [39.86871, -104.95958]
+approach = 0
+panels = [{ turn = "left", routes = ["93L"] }]
+
+[[sign]]
+stop = "23213"
+turn_at = [39.71661, -104.99218]
+approach = 0
+panels = [{ turn = "left", routes = ["49", "ART"] }]
+
+[[sign]]
+stop = "23221"
+turn_at = [39.75481, -104.99018]
+approach = 135
+panels = [{ turn = "right", routes = ["38", "RX"] }]
+
+[[sign]]
+stop = "23342"
+turn_at = [40.14018, -105.12471]
+approach = 292
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "23350"
+turn_at = [40.14735, -105.12149]
+approach = 0
+panels = [{ turn = "right", routes = ["323"] }]
+
+[[sign]]
+stop = "23397"
+turn_at = [39.76159, -105.00572]
+approach = 240
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "23400"
+turn_at = [39.75770, -104.99859]
+approach = 134
+panels = [{ turn = "right", routes = ["19"] }]
+
+[[sign]]
+stop = "23405"
+turn_at = [39.76203, -105.00471]
+approach = 85
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "23486"
+turn_at = [39.63848, -104.79157]
+approach = 181
+panels = [{ turn = "right", routes = ["139"] }]
+
+[[sign]]
+stop = "23927"
+turn_at = [39.81097, -105.14258]
+approach = 276
+panels = [{ turn = "right", routes = ["52"] }]
+
+[[sign]]
+stop = "23955"
+turn_at = [39.75928, -104.99370]
+approach = 143
+panels = [{ turn = "right", routes = ["120X", "FF1", "FF2", "FF3", "LD1", "LX2"] }]
+
+[[sign]]
+stop = "24371"
+turn_at = [39.73052, -105.00284]
+approach = 0
+panels = [{ turn = "right", routes = ["9"] }]
+
+[[sign]]
+stop = "24405"
+turn_at = [39.70756, -105.00154]
+approach = 270
+panels = [{ turn = "left", routes = ["11"] }]
+
+[[sign]]
+stop = "24425"
+turn_at = [39.79473, -104.83537]
+approach = 0
+panels = [{ turn = "right", routes = ["121"] }]
+
+[[sign]]
+stop = "24427"
+turn_at = [39.79107, -104.83561]
+approach = 180
+panels = [{ turn = "right", routes = ["121"] }]
+
+[[sign]]
+stop = "24513"
+turn_at = [39.77798, -104.77212]
+approach = 359
+panels = [{ turn = "right", routes = ["42"] }]
+
+[[sign]]
+stop = "25000"
+turn_at = [39.61891, -105.08606]
+approach = 43
+panels = [{ turn = "right", routes = ["59"] }]
+
+[[sign]]
+stop = "25212"
+turn_at = [39.65315, -104.98641]
+approach = 271
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "25312"
+turn_at = [39.71099, -105.08620]
+approach = 0
+panels = [
+  { turn = "left", routes = ["3"] },
+  { turn = "right", routes = ["9", "11", "14", "76"] },
+]
+
+[[sign]]
+stop = "25510"
+turn_at = [39.78902, -104.80232]
+approach = 79
+panels = [{ turn = "right", routes = ["45"] }]
+
+[[sign]]
+stop = "25586"
+turn_at = [39.71111, -104.95931]
+approach = 182
+panels = [{ turn = "right", routes = ["3"] }]
+
+[[sign]]
+stop = "25626"
+turn_at = [40.14150, -105.09964]
+approach = 268
+panels = [{ turn = "right", routes = ["324"] }]
+
+[[sign]]
+stop = "25824"
+turn_at = [39.71105, -105.07511]
+approach = 0
+panels = [
+  { turn = "left", routes = ["1"] },
+  { turn = "right", routes = ["3"] },
+]
+
+[[sign]]
+stop = "25838"
+turn_at = [39.76927, -104.98715]
+approach = 211
+panels = [{ turn = "left", routes = ["8"] }]
+
+[[sign]]
+stop = "25892"
+turn_at = [39.97214, -105.08456]
+approach = 296
+panels = [{ turn = "right", routes = ["287"] }]
+
+[[sign]]
+stop = "25960"
+turn_at = [39.82195, -104.91276]
+approach = 90
+panels = [{ turn = "left", routes = ["49"] }]
+
+[[sign]]
+stop = "26012"
+turn_at = [39.98367, -104.81813]
+approach = 90
+panels = [
+  { turn = "left", routes = ["520"] },
+  { turn = "right", routes = ["120L", "145X"] },
+]
+
+[[sign]]
+stop = "26096"
+turn_at = [40.06177, -105.28341]
+approach = 267
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "26127"
+turn_at = [39.60457, -104.70721]
+approach = 269
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "26320"
+turn_at = [39.78525, -104.90692]
+approach = 270
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop = "26342"
+turn_at = [40.20673, -105.09796]
+approach = 91
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "26407"
+turn_at = [39.74743, -104.84468]
+approach = 90
+panels = [{ turn = "right", routes = ["20"] }]
+
+[[sign]]
+stop = "26495"
+turn_at = [39.68226, -104.93737]
+approach = 271
+panels = [{ turn = "right", routes = ["46"] }]
+
+[[sign]]
+stop = "26497"
+turn_at = [39.68570, -104.93728]
+approach = 359
+panels = [{ turn = "right", routes = ["46"] }]
+
+[[sign]]
+stop = "26649"
+turn_at = [40.19953, -105.10249]
+approach = 179
+panels = [{ turn = "right", routes = ["326"] }]
+
+[[sign]]
+stop = "33007"
+turn_at = [39.76520, -104.89972]
+approach = 270
+panels = [{ turn = "right", routes = ["28"] }]
+
+[[sign]]
+stop = "33045"
+turn_at = [39.82384, -104.90524]
+approach = 90
+panels = [{ turn = "left", routes = ["49"] }]
+
+[[sign]]
+stop = "33443"
+turn_at = [39.78181, -104.73703]
+approach = 90
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "33594"
+turn_at = [39.76739, -104.90254]
+approach = 260
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop = "33604"
+turn_at = [40.03641, -105.28208]
+approach = 0
+panels = [{ turn = "right", routes = ["208"] }]
+
+[[sign]]
+stop = "33608"
+turn_at = [39.76737, -104.89970]
+approach = 271
+panels = [{ turn = "left", routes = ["28"] }]
+
+[[sign]]
+stop = "33839"
+turn_at = [39.73289, -104.93159]
+approach = 117
+panels = [{ turn = "right", routes = ["10"] }]
+
+[[sign]]
+stop = "34177"
+turn_at = [40.19584, -105.09768]
+approach = 90
+panels = [{ turn = "right", routes = ["327"] }]
+
+[[sign]]
+stop = "34185"
+turn_at = [40.15033, -105.11555]
+approach = 0
+panels = [{ turn = "right", routes = ["323"] }]
+
+[[sign]]
+stop = "34242"
+turn_at = [40.13983, -105.12148]
+approach = 0
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "34402"
+turn_at = [40.19957, -105.07413]
+approach = 0
+panels = [{ turn = "left", routes = ["323"] }]
+
+[[sign]]
+stop = "34464"
+turn_at = [39.70042, -105.04815]
+approach = 229
+panels = [{ turn = "right", routes = ["4"] }]
+
+[[sign]]
+stop = "34589"
+turn_at = [40.19584, -105.10702]
+approach = 271
+panels = [{ turn = "right", routes = ["Bolt"] }]
+
+[[sign]]
+stop = "34596"
+turn_at = [39.82723, -104.93962]
+approach = 269
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "34737"
+turn_at = [39.71107, -104.86374]
+approach = 270
+panels = [{ turn = "right", routes = ["3L"] }]
+
+[[sign]]
+stop = "34858"
+turn_at = [39.78238, -104.84703]
+approach = 271
+panels = [{ turn = "left", routes = ["45"] }]
+
+[[sign]]
+stop = "34863"
+turn_at = [39.78426, -104.83126]
+approach = 119
+panels = [{ turn = "left", routes = ["45"] }]
+
+[[sign]]
+stop = "34867"
+turn_at = [39.78863, -104.82824]
+approach = 298
+purpose = "last_stop"
+panels = [{ turn = "left" }]
+
+[[sign]]
+stop = "34926"
+turn_at = [39.79023, -105.11050]
+approach = 180
+panels = [{ turn = "left", routes = ["100"] }]
+
+[[sign]]
+stop = "34959"
+turn_at = [39.80021, -105.09085]
+approach = 89
+panels = [{ turn = "right", routes = ["72"] }]
+
+[[sign]]
+stop = "35002"
+turn_at = [40.14976, -105.16158]
+approach = 181
+panels = [{ turn = "right", routes = ["324"] }]
+
+[[sign]]
+stop = "35047"
+turn_at = [39.76644, -104.81926]
+approach = 289
+panels = [{ turn = "left", routes = ["37"] }]
+
+[[sign]]
+stop = "35049"
+turn_at = [40.01457, -105.27604]
+approach = 270
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "35102"
+turn_at = [39.76454, -104.77597]
+approach = 0
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop = "35215"
+turn_at = [40.01739, -105.25837]
+approach = 180
+panels = [{ turn = "right", routes = ["205", "Bolt"] }]
+
+[[sign]]
+stop = "35227"
+turn_at = [39.65191, -104.99588]
+approach = 269
+panels = [{ turn = "left", routes = ["51"] }]
+
+[[sign]]
+stop = "35400"
+turn_at = [39.74958, -104.98823]
+approach = 44
+panels = [{ turn = "left", routes = ["RX"] }]
+
+[[sign]]
+stop = "35474"
+turn_at = [39.74543, -105.00363]
+approach = 249
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop = "35496"
+turn_at = [39.99154, -105.07185]
+approach = 180
+panels = [{ turn = "right", routes = ["225D", "Dash"] }]
+
+[[sign]]
+stop = "35504"
+turn_at = [39.99392, -105.07191]
+approach = 91
+panels = [
+  { turn = "left", routes = ["225D"] },
+  { turn = "right", routes = ["225T", "Dash"] },
+]
+
+[[sign]]
+stop = "35566"
+turn_at = [39.99391, -105.07610]
+approach = 339
+panels = [{ turn = "right", routes = ["225"] }]
+
+[[sign]]
+stop = "35589"
+turn_at = [39.79094, -105.13801]
+approach = 272
+panels = [{ turn = "left", routes = ["44"] }]
+
+[[sign]]
+stop_sign = [39.520260, -104.761533]
+turn_at = [39.52019, -104.76148]
+approach = 187
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.557221, -104.998468]
+turn_at = [39.55731, -104.99862]
+approach = 338
+panels = [{ turn = "right", routes = ["0B"] }]
+
+[[sign]]
+stop_sign = [39.559025, -104.990506]
+turn_at = [39.55892, -104.99040]
+approach = 163
+panels = [{ turn = "right", routes = ["0B"] }]
+
+[[sign]]
+stop_sign = [39.560491, -104.962165]
+turn_at = [39.56036, -104.96212]
+approach = 187
+panels = [{ turn = "left", routes = ["24"] }]
+
+[[sign]]
+stop_sign = [39.585345, -104.835474]
+turn_at = [39.58531, -104.83555]
+approach = 266
+panels = [{ turn = "right", routes = ["153"] }]
+
+[[sign]]
+stop_sign = [39.588789, -104.960386]
+turn_at = [39.58887, -104.96024]
+approach = 89
+panels = [{ turn = "left", routes = ["66"] }]
+
+[[sign]]
+stop_sign = [39.592954, -104.840690]
+turn_at = [39.59289, -104.84085]
+approach = 278
+panels = [{ turn = "right", routes = ["153"] }]
+
+[[sign]]
+stop_sign = [39.592989, -104.840865]
+turn_at = [39.59289, -104.84085]
+approach = 192
+panels = [{ turn = "left", routes = ["153"] }]
+
+[[sign]]
+stop_sign = [39.609324, -104.744897]
+turn_at = [39.60938, -104.74476]
+approach = 90
+panels = [
+  { turn = "left", routes = ["139"] },
+  { turn = "right", routes = ["135"] },
+]
+
+[[sign]]
+stop_sign = [39.610190, -105.017253]
+turn_at = [39.61029, -105.01732]
+approach = 0
+panels = [{ turn = "right", routes = ["66"] }]
+
+[[sign]]
+stop_sign = [39.610362, -105.020762]
+turn_at = [39.61028, -105.02050]
+approach = 271
+panels = [{ turn = "left", routes = ["66"] }]
+
+[[sign]]
+stop_sign = [39.628098, -105.158201]
+turn_at = [39.62808, -105.15852]
+approach = 231
+panels = [{ turn = "right", routes = ["116X"] }]
+
+[[sign]]
+stop_sign = [39.638559, -105.030063]
+turn_at = [39.63860, -105.02998]
+approach = 90
+panels = [{ turn = "left", routes = ["36"] }]
+
+[[sign]]
+stop_sign = [39.638577, -105.128857]
+turn_at = [39.63855, -105.12864]
+approach = 94
+panels = [{ turn = "right", routes = ["116X"] }]
+
+[[sign]]
+stop_sign = [39.638659, -105.030033]
+turn_at = [39.63860, -105.02998]
+approach = 181
+panels = [{ turn = "right", routes = ["36"] }]
+
+[[sign]]
+stop_sign = [39.642328, -105.034563]
+turn_at = [39.64227, -105.03467]
+approach = 270
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.642338, -105.034719]
+turn_at = [39.64227, -105.03467]
+approach = 180
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.644077, -105.004004]
+turn_at = [39.64401, -105.00411]
+approach = 270
+panels = [{ turn = "left", routes = ["51"] }]
+
+[[sign]]
+stop_sign = [39.649353, -105.000460]
+turn_at = [39.64943, -105.00056]
+approach = 1
+panels = [{ turn = "right", routes = ["51"] }]
+
+[[sign]]
+stop_sign = [39.649502, -104.996002]
+turn_at = [39.64943, -104.99592]
+approach = 180
+panels = [{ turn = "right", routes = ["51"] }]
+
+[[sign]]
+stop_sign = [39.651837, -104.995791]
+turn_at = [39.65191, -104.99588]
+approach = 1
+panels = [{ turn = "right", routes = ["51"] }]
+
+[[sign]]
+stop_sign = [39.651847, -104.993648]
+turn_at = [39.65191, -104.99357]
+approach = 89
+panels = [{ turn = "left", routes = ["51"] }]
+
+[[sign]]
+stop_sign = [39.653236, -104.985342]
+turn_at = [39.65315, -104.98526]
+approach = 180
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.653321, -105.032045]
+turn_at = [39.65335, -105.03215]
+approach = 273
+panels = [{ turn = "left", routes = ["36"] }]
+
+[[sign]]
+stop_sign = [39.653862, -104.881396]
+turn_at = [39.65387, -104.88153]
+approach = 252
+panels = [{ turn = "left", routes = ["35"] }]
+
+[[sign]]
+stop_sign = [39.654892, -104.986318]
+turn_at = [39.65497, -104.98640]
+approach = 0
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.655991, -105.055694]
+turn_at = [39.65591, -105.05556]
+approach = 175
+panels = [{ turn = "left", routes = ["51"] }]
+
+[[sign]]
+stop_sign = [39.659278, -105.043540]
+turn_at = [39.65925, -105.04341]
+approach = 153
+panels = [{ turn = "right", routes = ["35"] }]
+
+[[sign]]
+stop_sign = [39.678344, -104.990028]
+turn_at = [39.67844, -104.98996]
+approach = 84
+panels = [{ turn = "left", routes = ["22"] }]
+
+[[sign]]
+stop_sign = [39.678537, -104.990029]
+turn_at = [39.67844, -104.98996]
+approach = 180
+panels = [{ turn = "right", routes = ["22"] }]
+
+[[sign]]
+stop_sign = [39.679225, -105.057164]
+turn_at = [39.67911, -105.05726]
+approach = 270
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.679598, -104.936645]
+turn_at = [39.67968, -104.93672]
+approach = 1
+panels = [{ turn = "left", routes = ["21"] }]
+
+[[sign]]
+stop_sign = [39.680274, -104.989894]
+turn_at = [39.68033, -104.98998]
+approach = 0
+panels = [{ turn = "left", routes = ["22"] }]
+
+[[sign]]
+stop_sign = [39.680546, -104.945056]
+turn_at = [39.68059, -104.94514]
+approach = 357
+panels = [{ turn = "right", routes = ["21"] }]
+
+[[sign]]
+stop_sign = [39.680574, -105.123259]
+turn_at = [39.68052, -105.12334]
+approach = 270
+panels = [{ turn = "right", routes = ["22"] }]
+
+[[sign]]
+stop_sign = [39.682015, -104.931583]
+turn_at = [39.68208, -104.93167]
+approach = 0
+panels = [{ turn = "left", routes = ["46"] }]
+
+[[sign]]
+stop_sign = [39.682024, -104.931736]
+turn_at = [39.68208, -104.93167]
+approach = 90
+panels = [{ turn = "right", routes = ["46"] }]
+
+[[sign]]
+stop_sign = [39.685787, -104.936199]
+turn_at = [39.68570, -104.93615]
+approach = 185
+panels = [{ turn = "right", routes = ["46"] }]
+
+[[sign]]
+stop_sign = [39.687511, -104.973524]
+turn_at = [39.68756, -104.97342]
+approach = 91
+panels = [{ turn = "right", routes = ["12"] }]
+
+[[sign]]
+stop_sign = [39.687623, -104.980384]
+turn_at = [39.68758, -104.98045]
+approach = 269
+panels = [{ turn = "right", routes = ["12"] }]
+
+[[sign]]
+stop_sign = [39.687640, -104.980515]
+turn_at = [39.68758, -104.98045]
+approach = 180
+panels = [{ turn = "left", routes = ["12"] }]
+
+[[sign]]
+stop_sign = [39.689290, -104.896798]
+turn_at = [39.68934, -104.89673]
+approach = 91
+panels = [{ turn = "right", routes = ["83D"] }]
+
+[[sign]]
+stop_sign = [39.689316, -104.896656]
+turn_at = [39.68934, -104.89673]
+approach = 325
+panels = [{ turn = "left", routes = ["83D"] }]
+
+[[sign]]
+stop_sign = [39.691198, -104.831282]
+turn_at = [39.69125, -104.83118]
+approach = 90
+panels = [{ turn = "left", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.693039, -104.961816]
+turn_at = [39.69297, -104.96175]
+approach = 180
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.694730, -104.934072]
+turn_at = [39.69478, -104.93399]
+approach = 89
+panels = [{ turn = "left", routes = ["46"] }]
+
+[[sign]]
+stop_sign = [39.694842, -104.936109]
+turn_at = [39.69478, -104.93624]
+approach = 270
+panels = [{ turn = "left", routes = ["46"] }]
+
+[[sign]]
+stop_sign = [39.694857, -104.840466]
+turn_at = [39.69479, -104.84057]
+approach = 270
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.695854, -105.008634]
+turn_at = [39.69577, -105.00872]
+approach = 270
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.696523, -104.961657]
+turn_at = [39.69658, -104.96175]
+approach = 1
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.696644, -105.008643]
+turn_at = [39.69674, -105.00871]
+approach = 359
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.696707, -104.917484]
+turn_at = [39.69664, -104.91760]
+approach = 271
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.696734, -104.923839]
+turn_at = [39.69680, -104.92376]
+approach = 86
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.700289, -105.029849]
+turn_at = [39.70035, -105.02979]
+approach = 90
+panels = [{ turn = "left", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.700415, -105.029871]
+turn_at = [39.70035, -105.02979]
+approach = 180
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.701856, -104.876475]
+turn_at = [39.70194, -104.87641]
+approach = 67
+panels = [{ turn = "left", routes = ["3"] }]
+
+[[sign]]
+stop_sign = [39.701992, -104.876512]
+turn_at = [39.70194, -104.87641]
+approach = 171
+panels = [{ turn = "right", routes = ["3"] }]
+
+[[sign]]
+stop_sign = [39.703906, -105.001634]
+turn_at = [39.70396, -105.00154]
+approach = 90
+panels = [{ turn = "left", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.704072, -105.029706]
+turn_at = [39.70402, -105.02981]
+approach = 270
+panels = [{ turn = "left", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.706410, -104.876523]
+turn_at = [39.70641, -104.87664]
+approach = 328
+panels = [{ turn = "right", routes = ["3"] }]
+
+[[sign]]
+stop_sign = [39.706506, -104.876634]
+turn_at = [39.70641, -104.87664]
+approach = 224
+panels = [{ turn = "left", routes = ["3"] }]
+
+[[sign]]
+stop_sign = [39.706821, -104.877779]
+turn_at = [39.70691, -104.87781]
+approach = 32
+panels = [{ turn = "left", routes = ["3"] }]
+
+[[sign]]
+stop_sign = [39.706822, -104.875465]
+turn_at = [39.70690, -104.87537]
+approach = 84
+panels = [{ turn = "left", routes = ["3"] }]
+
+[[sign]]
+stop_sign = [39.706890, -104.877928]
+turn_at = [39.70691, -104.87781]
+approach = 120
+panels = [{ turn = "right", routes = ["3"] }]
+
+[[sign]]
+stop_sign = [39.706997, -105.075165]
+turn_at = [39.70708, -105.07507]
+approach = 90
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.707163, -105.075148]
+turn_at = [39.70708, -105.07507]
+approach = 180
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.707476, -104.999104]
+turn_at = [39.70755, -104.99920]
+approach = 0
+panels = [{ turn = "left", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.707490, -104.999315]
+turn_at = [39.70755, -104.99920]
+approach = 90
+panels = [{ turn = "right", routes = ["11"] }]
+
+[[sign]]
+stop_sign = [39.707501, -104.990105]
+turn_at = [39.70756, -104.99002]
+approach = 90
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.707678, -104.816591]
+turn_at = [39.70755, -104.81656]
+approach = 205
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.709435, -104.992298]
+turn_at = [39.70937, -104.99241]
+approach = 271
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.714754, -104.948680]
+turn_at = [39.71466, -104.94860]
+approach = 179
+panels = [{ turn = "right", routes = ["46"] }]
+
+[[sign]]
+stop_sign = [39.716597, -104.796573]
+turn_at = [39.71669, -104.79667]
+approach = 351
+panels = [{ turn = "left", routes = ["6"] }]
+
+[[sign]]
+stop_sign = [39.718337, -104.992088]
+turn_at = [39.71840, -104.99217]
+approach = 1
+panels = [{ turn = "right", routes = ["52"] }]
+
+[[sign]]
+stop_sign = [39.718466, -104.990938]
+turn_at = [39.71839, -104.99085]
+approach = 179
+panels = [{ turn = "right", routes = ["52"] }]
+
+[[sign]]
+stop_sign = [39.720066, -104.803531]
+turn_at = [39.72016, -104.80353]
+approach = 47
+panels = [{ turn = "right", routes = ["6"] }]
+
+[[sign]]
+stop_sign = [39.720154, -104.803378]
+turn_at = [39.72016, -104.80353]
+approach = 318
+panels = [{ turn = "left", routes = ["6"] }]
+
+[[sign]]
+stop_sign = [39.727257, -104.996304]
+turn_at = [39.72732, -104.99638]
+approach = 2
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.727265, -104.996485]
+turn_at = [39.72732, -104.99638]
+approach = 89
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.728285, -104.844070]
+turn_at = [39.72818, -104.84408]
+approach = 227
+panels = [{ turn = "right", routes = ["6"] }]
+
+[[sign]]
+stop_sign = [39.729094, -105.119525]
+turn_at = [39.72916, -105.11943]
+approach = 91
+panels = [{ turn = "right", routes = ["100"] }]
+
+[[sign]]
+stop_sign = [39.730451, -104.998710]
+turn_at = [39.73052, -104.99863]
+approach = 89
+panels = [{ turn = "left", routes = ["9"] }]
+
+[[sign]]
+stop_sign = [39.731007, -104.922405]
+turn_at = [39.73107, -104.92231]
+approach = 90
+panels = [{ turn = "right", routes = ["10"] }]
+
+[[sign]]
+stop_sign = [39.731149, -104.931706]
+turn_at = [39.73105, -104.93163]
+approach = 180
+panels = [{ turn = "right", routes = ["10"] }]
+
+[[sign]]
+stop_sign = [39.731189, -105.045249]
+turn_at = [39.73125, -105.04517]
+approach = 90
+panels = [{ turn = "left", routes = ["9"] }]
+
+[[sign]]
+stop_sign = [39.731333, -105.046406]
+turn_at = [39.73126, -105.04634]
+approach = 179
+panels = [{ turn = "left", routes = ["9"] }]
+
+[[sign]]
+stop_sign = [39.731605, -104.919385]
+turn_at = [39.73167, -104.91946]
+approach = 359
+panels = [{ turn = "right", routes = ["10"] }]
+
+[[sign]]
+stop_sign = [39.732827, -104.911569]
+turn_at = [39.73290, -104.91164]
+approach = 359
+panels = [{ turn = "right", routes = ["10"] }]
+
+[[sign]]
+stop_sign = [39.732921, -105.021654]
+turn_at = [39.73299, -105.02176]
+approach = 359
+panels = [{ turn = "left", routes = ["9"] }]
+
+[[sign]]
+stop_sign = [39.732953, -105.021823]
+turn_at = [39.73299, -105.02176]
+approach = 89
+panels = [{ turn = "right", routes = ["9"] }]
+
+[[sign]]
+stop_sign = [39.735037, -104.940849]
+turn_at = [39.73509, -104.94076]
+approach = 88
+panels = [{ turn = "right", routes = ["10"] }]
+
+[[sign]]
+stop_sign = [39.735212, -104.946254]
+turn_at = [39.73512, -104.94619]
+approach = 179
+panels = [{ turn = "right", routes = ["10"] }]
+
+[[sign]]
+stop_sign = [39.735690, -105.021809]
+turn_at = [39.73562, -105.02176]
+approach = 179
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.737616, -105.119124]
+turn_at = [39.73768, -105.11903]
+approach = 89
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.737819, -105.123624]
+turn_at = [39.73777, -105.12373]
+approach = 278
+panels = [{ turn = "left", routes = ["17"] }]
+
+[[sign]]
+stop_sign = [39.738344, -105.021898]
+turn_at = [39.73840, -105.02180]
+approach = 75
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.738422, -105.029943]
+turn_at = [39.73848, -105.02984]
+approach = 91
+panels = [{ turn = "left", routes = ["1"] }]
+
+[[sign]]
+stop_sign = [39.738552, -105.029930]
+turn_at = [39.73848, -105.02984]
+approach = 179
+panels = [{ turn = "right", routes = ["1"] }]
+
+[[sign]]
+stop_sign = [39.739176, -105.029718]
+turn_at = [39.73924, -105.02984]
+approach = 359
+panels = [{ turn = "right", routes = ["1"] }]
+
+[[sign]]
+stop_sign = [39.741271, -104.837493]
+turn_at = [39.74135, -104.83762]
+approach = 0
+panels = [{ turn = "left", routes = ["20"] }]
+
+[[sign]]
+stop_sign = [39.741288, -104.837793]
+turn_at = [39.74135, -104.83762]
+approach = 90
+panels = [{ turn = "right", routes = ["20"] }]
+
+[[sign]]
+stop_sign = [39.741441, -104.837735]
+turn_at = [39.74135, -104.83762]
+approach = 181
+panels = [{ turn = "right", routes = ["FF5"] }]
+
+[[sign]]
+stop_sign = [39.741448, -104.844566]
+turn_at = [39.74137, -104.84471]
+approach = 270
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.742100, -104.752340]
+turn_at = [39.74217, -104.75242]
+approach = 359
+panels = [{ turn = "left", routes = ["15"] }]
+
+[[sign]]
+stop_sign = [39.743339, -104.759501]
+turn_at = [39.74337, -104.75964]
+approach = 317
+panels = [{ turn = "right", routes = ["15"] }]
+
+[[sign]]
+stop_sign = [39.746970, -104.987460]
+turn_at = [39.74697, -104.98738]
+approach = 138
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.747308, -104.844601]
+turn_at = [39.74743, -104.84468]
+approach = 0
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.755101, -105.000388]
+turn_at = [39.75506, -105.00026]
+approach = 136
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.756920, -104.819496]
+turn_at = [39.75695, -104.81941]
+approach = 90
+panels = [{ turn = "right", routes = ["153"] }]
+
+[[sign]]
+stop_sign = [39.757047, -104.946553]
+turn_at = [39.75695, -104.94648]
+approach = 181
+panels = [{ turn = "right", routes = ["28"] }]
+
+[[sign]]
+stop_sign = [39.757048, -104.965895]
+turn_at = [39.75699, -104.96597]
+approach = 270
+panels = [{ turn = "right", routes = ["28"] }]
+
+[[sign]]
+stop_sign = [39.757059, -104.966021]
+turn_at = [39.75699, -104.96597]
+approach = 180
+panels = [{ turn = "left", routes = ["28"] }]
+
+[[sign]]
+stop_sign = [39.758154, -104.946400]
+turn_at = [39.75821, -104.94648]
+approach = 1
+panels = [{ turn = "right", routes = ["28"] }]
+
+[[sign]]
+stop_sign = [39.758157, -104.965883]
+turn_at = [39.75824, -104.96596]
+approach = 0
+panels = [{ turn = "left", routes = ["28"] }]
+
+[[sign]]
+stop_sign = [39.758175, -104.966049]
+turn_at = [39.75824, -104.96596]
+approach = 90
+panels = [{ turn = "right", routes = ["28"] }]
+
+[[sign]]
+stop_sign = [39.758336, -105.009454]
+turn_at = [39.75833, -105.00930]
+approach = 135
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.761740, -104.905718]
+turn_at = [39.76190, -104.90579]
+approach = 0
+panels = [{ turn = "right", routes = ["28"] }]
+
+[[sign]]
+stop_sign = [39.763823, -104.775868]
+turn_at = [39.76377, -104.77598]
+approach = 270
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.763919, -104.853077]
+turn_at = [39.76384, -104.85299]
+approach = 194
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.764436, -104.931920]
+turn_at = [39.76447, -104.93185]
+approach = 90
+panels = [{ turn = "left", routes = ["38"] }]
+
+[[sign]]
+stop_sign = [39.764588, -104.810156]
+turn_at = [39.76465, -104.80997]
+approach = 91
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop_sign = [39.764632, -104.927069]
+turn_at = [39.76469, -104.92697]
+approach = 90
+panels = [{ turn = "left", routes = ["38"] }]
+
+[[sign]]
+stop_sign = [39.764746, -104.929255]
+turn_at = [39.76469, -104.92937]
+approach = 270
+panels = [{ turn = "right", routes = ["38"] }]
+
+[[sign]]
+stop_sign = [39.765078, -104.898751]
+turn_at = [39.76520, -104.89889]
+approach = 0
+panels = [{ turn = "left", routes = ["28"] }]
+
+[[sign]]
+stop_sign = [39.765528, -104.926904]
+turn_at = [39.76560, -104.92698]
+approach = 359
+panels = [{ turn = "right", routes = ["38"] }]
+
+[[sign]]
+stop_sign = [39.765529, -104.929230]
+turn_at = [39.76559, -104.92937]
+approach = 2
+panels = [{ turn = "left", routes = ["38"] }]
+
+[[sign]]
+stop_sign = [39.765563, -104.931748]
+turn_at = [39.76563, -104.93182]
+approach = 0
+panels = [{ turn = "right", routes = ["38"] }]
+
+[[sign]]
+stop_sign = [39.765666, -104.922342]
+turn_at = [39.76562, -104.92229]
+approach = 180
+panels = [{ turn = "right", routes = ["38"] }]
+
+[[sign]]
+stop_sign = [39.765670, -104.931692]
+turn_at = [39.76563, -104.93182]
+approach = 272
+panels = [{ turn = "left", routes = ["38"] }]
+
+[[sign]]
+stop_sign = [39.766351, -104.819175]
+turn_at = [39.76644, -104.81926]
+approach = 1
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop_sign = [39.766627, -104.854596]
+turn_at = [39.76657, -104.85470]
+approach = 270
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop_sign = [39.766857, -104.844412]
+turn_at = [39.76692, -104.84451]
+approach = 0
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop_sign = [39.767622, -104.975272]
+turn_at = [39.76768, -104.97529]
+approach = 315
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.767780, -104.985097]
+turn_at = [39.76771, -104.98513]
+approach = 216
+panels = [{ turn = "left", routes = ["8"] }]
+
+[[sign]]
+stop_sign = [39.769140, -104.892374]
+turn_at = [39.76909, -104.89249]
+approach = 271
+panels = [{ turn = "left", routes = ["42", "88", "105"] }]
+
+[[sign]]
+stop_sign = [39.772627, -104.970478]
+turn_at = [39.77264, -104.97061]
+approach = 314
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.774919, -104.753207]
+turn_at = [39.77481, -104.75341]
+approach = 270
+panels = [{ turn = "right", routes = ["42"] }]
+
+[[sign]]
+stop_sign = [39.775057, -104.942607]
+turn_at = [39.77511, -104.94250]
+approach = 93
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.775239, -104.742530]
+turn_at = [39.77516, -104.74246]
+approach = 183
+panels = [{ turn = "right", routes = ["42"] }]
+
+[[sign]]
+stop_sign = [39.776475, -105.011137]
+turn_at = [39.77656, -105.01120]
+approach = 0
+panels = [{ turn = "left", routes = ["44"] }]
+
+[[sign]]
+stop_sign = [39.776495, -105.011300]
+turn_at = [39.77656, -105.01120]
+approach = 91
+panels = [{ turn = "right", routes = ["44"] }]
+
+[[sign]]
+stop_sign = [39.777351, -104.823979]
+turn_at = [39.77744, -104.82393]
+approach = 65
+panels = [{ turn = "left", routes = ["42"] }]
+
+[[sign]]
+stop_sign = [39.778401, -104.985922]
+turn_at = [39.77833, -104.98586]
+approach = 180
+panels = [{ turn = "left", routes = ["8"] }]
+
+[[sign]]
+stop_sign = [39.778402, -104.985772]
+turn_at = [39.77841, -104.98586]
+approach = 270
+panels = [{ turn = "right", routes = ["8"] }]
+
+[[sign]]
+stop_sign = [39.779009, -104.824604]
+turn_at = [39.77882, -104.82471]
+approach = 251
+panels = [{ turn = "left", routes = ["42"] }]
+
+[[sign]]
+stop_sign = [39.780106, -105.001648]
+turn_at = [39.78017, -105.00172]
+approach = 0
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.780112, -105.001801]
+turn_at = [39.78017, -105.00172]
+approach = 90
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.780626, -104.841893]
+turn_at = [39.78058, -104.84168]
+approach = 130
+panels = [{ turn = "left", routes = ["45"] }]
+
+[[sign]]
+stop_sign = [39.781076, -104.742196]
+turn_at = [39.78122, -104.74236]
+approach = 346
+panels = [{ turn = "right", routes = ["42"] }]
+
+[[sign]]
+stop_sign = [39.781389, -104.759150]
+turn_at = [39.78130, -104.75921]
+approach = 246
+panels = [{ turn = "left", routes = ["42"] }]
+
+[[sign]]
+stop_sign = [39.781578, -104.756390]
+turn_at = [39.78161, -104.75616]
+approach = 106
+panels = [{ turn = "right", routes = ["42"] }]
+
+[[sign]]
+stop_sign = [39.781880, -104.957136]
+turn_at = [39.78195, -104.95704]
+approach = 90
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.781950, -104.737100]
+turn_at = [39.78181, -104.73703]
+approach = 182
+panels = [{ turn = "right", routes = ["42"] }]
+
+[[sign]]
+stop_sign = [39.782014, -104.959212]
+turn_at = [39.78196, -104.95929]
+approach = 275
+panels = [
+  { turn = "left", routes = ["ART"] },
+  { turn = "right", routes = ["48"] },
+]
+
+[[sign]]
+stop_sign = [39.782050, -104.957103]
+turn_at = [39.78195, -104.95704]
+approach = 180
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.783472, -104.931710]
+turn_at = [39.78342, -104.93167]
+approach = 180
+panels = [{ turn = "right", routes = ["49"] }]
+
+[[sign]]
+stop_sign = [39.783558, -104.794536]
+turn_at = [39.78370, -104.79464]
+approach = 0
+panels = [{ turn = "left", routes = ["45"] }]
+
+[[sign]]
+stop_sign = [39.783715, -104.959377]
+turn_at = [39.78376, -104.95927]
+approach = 89
+panels = [{ turn = "right", routes = ["48"] }]
+
+[[sign]]
+stop_sign = [39.783837, -104.949900]
+turn_at = [39.78377, -104.94983]
+approach = 180
+panels = [{ turn = "right", routes = ["48"] }]
+
+[[sign]]
+stop_sign = [39.783840, -104.963553]
+turn_at = [39.78376, -104.96348]
+approach = 180
+panels = [{ turn = "left", routes = ["48"] }]
+
+[[sign]]
+stop_sign = [39.784433, -104.831240]
+turn_at = [39.78426, -104.83126]
+approach = 208
+panels = [{ turn = "right", routes = ["45"] }]
+
+[[sign]]
+stop_sign = [39.784671, -104.840545]
+turn_at = [39.78480, -104.84074]
+approach = 355
+panels = [{ turn = "right", routes = ["45"] }]
+
+[[sign]]
+stop_sign = [39.785217, -104.902982]
+turn_at = [39.78526, -104.90285]
+approach = 89
+panels = [{ turn = "right", routes = ["37"] }]
+
+[[sign]]
+stop_sign = [39.787371, -105.015762]
+turn_at = [39.78744, -105.01584]
+approach = 0
+panels = [{ turn = "left", routes = ["52"] }]
+
+[[sign]]
+stop_sign = [39.787373, -105.015930]
+turn_at = [39.78744, -105.01584]
+approach = 90
+panels = [{ turn = "right", routes = ["52"] }]
+
+[[sign]]
+stop_sign = [39.787374, -104.906824]
+turn_at = [39.78746, -104.90692]
+approach = 0
+panels = [{ turn = "left", routes = ["37"] }]
+
+[[sign]]
+stop_sign = [39.787501, -105.043874]
+turn_at = [39.78744, -105.04394]
+approach = 270
+panels = [{ turn = "right", routes = ["52"] }]
+
+[[sign]]
+stop_sign = [39.787503, -104.919811]
+turn_at = [39.78743, -104.91993]
+approach = 269
+panels = [{ turn = "left", routes = ["37"] }]
+
+[[sign]]
+stop_sign = [39.787515, -105.044002]
+turn_at = [39.78744, -105.04394]
+approach = 180
+panels = [{ turn = "left", routes = ["52"] }]
+
+[[sign]]
+stop_sign = [39.788309, -104.963405]
+turn_at = [39.78834, -104.96350]
+approach = 352
+panels = [{ turn = "left", routes = ["48"] }]
+
+[[sign]]
+stop_sign = [39.788470, -104.828251]
+turn_at = [39.78863, -104.82824]
+approach = 28
+panels = [{ turn = "right", routes = ["45"] }]
+
+[[sign]]
+stop_sign = [39.788961, -104.802172]
+turn_at = [39.78902, -104.80232]
+approach = 339
+panels = [{ turn = "left", routes = ["45"] }]
+
+[[sign]]
+stop_sign = [39.789167, -104.986486]
+turn_at = [39.78923, -104.98639]
+approach = 90
+panels = [{ turn = "right", routes = ["8"] }]
+
+[[sign]]
+stop_sign = [39.789176, -104.986317]
+turn_at = [39.78923, -104.98639]
+approach = 0
+panels = [{ turn = "left", routes = ["8"] }]
+
+[[sign]]
+stop_sign = [39.789276, -104.987461]
+turn_at = [39.78922, -104.98755]
+approach = 270
+panels = [{ turn = "right", routes = ["8"] }]
+
+[[sign]]
+stop_sign = [39.789289, -104.987640]
+turn_at = [39.78922, -104.98755]
+approach = 181
+panels = [{ turn = "left", routes = ["8"] }]
+
+[[sign]]
+stop_sign = [39.790930, -105.132361]
+turn_at = [39.79098, -105.13254]
+approach = 0
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.790951, -104.949877]
+turn_at = [39.79099, -104.94992]
+approach = 359
+panels = [{ turn = "right", routes = ["48"] }]
+
+[[sign]]
+stop_sign = [39.791056, -105.043888]
+turn_at = [39.79111, -105.04376]
+approach = 6
+panels = [{ turn = "left", routes = ["52"] }]
+
+[[sign]]
+stop_sign = [39.791070, -105.043654]
+turn_at = [39.79111, -105.04376]
+approach = 90
+panels = [{ turn = "right", routes = ["52"] }]
+
+[[sign]]
+stop_sign = [39.794732, -104.809814]
+turn_at = [39.79479, -104.80964]
+approach = 91
+panels = [{ turn = "right", routes = ["121"] }]
+
+[[sign]]
+stop_sign = [39.796345, -105.081382]
+turn_at = [39.79628, -105.08150]
+approach = 271
+panels = [
+  { turn = "left", routes = ["52", "76"] },
+  { turn = "right", routes = ["72", "80"] },
+]
+
+[[sign]]
+stop_sign = [39.796364, -105.079178]
+turn_at = [39.79629, -105.07910]
+approach = 181
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.796750, -104.736720]
+turn_at = [39.79682, -104.73692]
+approach = 357
+panels = [{ turn = "left", routes = ["45"] }]
+
+[[sign]]
+stop_sign = [39.796891, -105.081597]
+turn_at = [39.79694, -105.08150]
+approach = 90
+panels = [{ turn = "left", routes = ["72"] }]
+
+[[sign]]
+stop_sign = [39.797036, -105.086052]
+turn_at = [39.79698, -105.08613]
+approach = 270
+panels = [{ turn = "left", routes = ["72"] }]
+
+[[sign]]
+stop_sign = [39.798288, -105.067539]
+turn_at = [39.79833, -105.06786]
+approach = 96
+panels = [{ turn = "left", routes = ["72"] }]
+
+[[sign]]
+stop_sign = [39.798323, -104.930472]
+turn_at = [39.79827, -104.93038]
+approach = 180
+panels = [{ turn = "right", routes = ["49"] }]
+
+[[sign]]
+stop_sign = [39.800131, -105.090765]
+turn_at = [39.80021, -105.09085]
+approach = 1
+panels = [{ turn = "left", routes = ["72"] }]
+
+[[sign]]
+stop_sign = [39.801804, -104.922354]
+turn_at = [39.80190, -104.92223]
+approach = 88
+panels = [{ turn = "right", routes = ["88"] }]
+
+[[sign]]
+stop_sign = [39.801813, -104.930318]
+turn_at = [39.80191, -104.93040]
+approach = 0
+panels = [{ turn = "left", routes = ["49"] }]
+
+[[sign]]
+stop_sign = [39.802103, -105.081540]
+turn_at = [39.80198, -105.08147]
+approach = 179
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.805604, -104.912986]
+turn_at = [39.80564, -104.91290]
+approach = 90
+panels = [{ turn = "left", routes = ["88"] }]
+
+[[sign]]
+stop_sign = [39.805678, -104.922312]
+turn_at = [39.80558, -104.92222]
+approach = 180
+panels = [{ turn = "right", routes = ["49"] }]
+
+[[sign]]
+stop_sign = [39.809130, -104.922151]
+turn_at = [39.80921, -104.92220]
+approach = 0
+panels = [{ turn = "left", routes = ["48"] }]
+
+[[sign]]
+stop_sign = [39.811023, -105.100134]
+turn_at = [39.81111, -105.10023]
+approach = 0
+panels = [{ turn = "left", routes = ["100"] }]
+
+[[sign]]
+stop_sign = [39.812836, -105.081344]
+turn_at = [39.81290, -105.08144]
+approach = 0
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.823554, -104.940457]
+turn_at = [39.82367, -104.94040]
+approach = 91
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.823748, -105.026703]
+turn_at = [39.82376, -105.02659]
+approach = 119
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.823891, -104.912665]
+turn_at = [39.82383, -104.91272]
+approach = 270
+panels = [{ turn = "left", routes = ["49"] }]
+
+[[sign]]
+stop_sign = [39.823909, -104.905330]
+turn_at = [39.82384, -104.90524]
+approach = 180
+panels = [{ turn = "right", routes = ["49"] }]
+
+[[sign]]
+stop_sign = [39.824241, -105.027890]
+turn_at = [39.82419, -105.02800]
+approach = 287
+panels = [{ turn = "right", routes = ["72"] }]
+
+[[sign]]
+stop_sign = [39.824572, -105.027903]
+turn_at = [39.82465, -105.02800]
+approach = 329
+panels = [{ turn = "right", routes = ["31"] }]
+
+[[sign]]
+stop_sign = [39.824613, -105.025199]
+turn_at = [39.82467, -105.02500]
+approach = 91
+panels = [{ turn = "right", routes = ["31"] }]
+
+[[sign]]
+stop_sign = [39.824710, -105.029756]
+turn_at = [39.82464, -105.02969]
+approach = 179
+panels = [{ turn = "left", routes = ["72"] }]
+
+[[sign]]
+stop_sign = [39.827083, -104.912599]
+turn_at = [39.82719, -104.91267]
+approach = 1
+panels = [{ turn = "left", routes = ["88"] }]
+
+[[sign]]
+stop_sign = [39.827103, -104.905109]
+turn_at = [39.82723, -104.90519]
+approach = 1
+panels = [{ turn = "left", routes = ["49"] }]
+
+[[sign]]
+stop_sign = [39.827216, -105.067340]
+turn_at = [39.82734, -105.06739]
+approach = 359
+panels = [{ turn = "right", routes = ["72"] }]
+
+[[sign]]
+stop_sign = [39.827224, -105.067273]
+turn_at = [39.82734, -105.06739]
+approach = 270
+panels = [{ turn = "left", routes = ["72"] }]
+
+[[sign]]
+stop_sign = [39.834395, -104.912771]
+turn_at = [39.83446, -104.91269]
+approach = 89
+panels = [{ turn = "left", routes = ["88L"] }]
+
+[[sign]]
+stop_sign = [39.834398, -104.917247]
+turn_at = [39.83448, -104.91735]
+approach = 1
+panels = [{ turn = "right", routes = ["88L"] }]
+
+[[sign]]
+stop_sign = [39.841637, -104.912536]
+turn_at = [39.84172, -104.91260]
+approach = 1
+panels = [{ turn = "left", routes = ["88L"] }]
+
+[[sign]]
+stop_sign = [39.841673, -105.015566]
+turn_at = [39.84174, -105.01543]
+approach = 91
+panels = [{ turn = "left", routes = ["80"] }]
+
+[[sign]]
+stop_sign = [39.841813, -105.015549]
+turn_at = [39.84174, -105.01543]
+approach = 181
+panels = [{ turn = "right", routes = ["80"] }]
+
+[[sign]]
+stop_sign = [39.841841, -104.921740]
+turn_at = [39.84177, -104.92184]
+approach = 271
+panels = [{ turn = "right", routes = ["88L"] }]
+
+[[sign]]
+stop_sign = [39.856344, -105.076569]
+turn_at = [39.85650, -105.07669]
+approach = 4
+panels = [{ turn = "left", routes = ["92"] }]
+
+[[sign]]
+stop_sign = [39.856597, -105.063517]
+turn_at = [39.85652, -105.06344]
+approach = 181
+panels = [{ turn = "left", routes = ["92"] }]
+
+[[sign]]
+stop_sign = [39.859642, -105.077170]
+turn_at = [39.85953, -105.07706]
+approach = 177
+panels = [{ turn = "right", routes = ["92"] }]
+
+[[sign]]
+stop_sign = [39.863478, -105.079716]
+turn_at = [39.86364, -105.07986]
+approach = 0
+panels = [{ turn = "right", routes = ["92"] }]
+
+[[sign]]
+stop_sign = [39.866702, -104.959890]
+turn_at = [39.86660, -104.95988]
+approach = 204
+panels = [{ turn = "right", routes = ["93L"] }]
+
+[[sign]]
+stop_sign = [39.878047, -105.012214]
+turn_at = [39.87798, -105.01213]
+approach = 180
+panels = [{ turn = "left", routes = ["19"] }]
+
+[[sign]]
+stop_sign = [39.878526, -105.005512]
+turn_at = [39.87861, -105.00558]
+approach = 0
+panels = [{ turn = "left", routes = ["19"] }]
+
+[[sign]]
+stop_sign = [39.878541, -105.005690]
+turn_at = [39.87861, -105.00558]
+approach = 80
+panels = [{ turn = "right", routes = ["19"] }]
+
+[[sign]]
+stop_sign = [39.885434, -104.760818]
+turn_at = [39.88554, -104.76087]
+approach = 7
+panels = [{ turn = "left", routes = ["104L"] }]
+
+[[sign]]
+stop_sign = [39.888510, -104.993411]
+turn_at = [39.88856, -104.99326]
+approach = 99
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.918319, -104.818144]
+turn_at = [39.91827, -104.81834]
+approach = 270
+panels = [{ turn = "left", routes = ["120L"] }]
+
+[[sign]]
+stop_sign = [39.921308, -104.961637]
+turn_at = [39.92129, -104.96175]
+approach = 324
+panels = [{ turn = "left", routes = ["120"] }]
+
+[[sign]]
+stop_sign = [39.921396, -104.963762]
+turn_at = [39.92132, -104.96370]
+approach = 189
+panels = [{ turn = "left", routes = ["120"] }]
+
+[[sign]]
+stop_sign = [39.923989, -104.818150]
+turn_at = [39.92393, -104.81833]
+approach = 273
+panels = [{ turn = "right", routes = ["120L"] }]
+
+[[sign]]
+stop_sign = [39.950789, -105.161952]
+turn_at = [39.95072, -105.16196]
+approach = 166
+panels = [{ turn = "right", routes = ["228"] }]
+
+[[sign]]
+stop_sign = [39.957004, -105.516947]
+turn_at = [39.95698, -105.51687]
+approach = 146
+panels = [{ turn = "left", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [39.972225, -105.084606]
+turn_at = [39.97214, -105.08456]
+approach = 193
+panels = [
+  { turn = "left", routes = ["287"] },
+  { turn = "right", routes = ["LD1"] },
+]
+
+[[sign]]
+stop_sign = [39.976776, -105.132226]
+turn_at = [39.97684, -105.13214]
+approach = 89
+panels = [{ turn = "left", routes = ["Dash"] }]
+
+[[sign]]
+stop_sign = [39.976916, -105.132216]
+turn_at = [39.97684, -105.13214]
+approach = 180
+panels = [{ turn = "right", routes = ["Dash"] }]
+
+[[sign]]
+stop_sign = [39.983113, -105.253943]
+turn_at = [39.98304, -105.25394]
+approach = 278
+panels = [{ turn = "right", routes = ["206"] }]
+
+[[sign]]
+stop_sign = [39.983645, -104.822399]
+turn_at = [39.98370, -104.82233]
+approach = 109
+panels = [{ turn = "right", routes = ["RX"] }]
+
+[[sign]]
+stop_sign = [39.983767, -104.823074]
+turn_at = [39.98370, -104.82281]
+approach = 179
+panels = [{ turn = "left", routes = ["120L", "145X", "RX"] }]
+
+[[sign]]
+stop_sign = [39.985336, -104.822408]
+turn_at = [39.98526, -104.82235]
+approach = 180
+panels = [{ turn = "right", routes = ["RX"] }]
+
+[[sign]]
+stop_sign = [39.986862, -105.079269]
+turn_at = [39.98679, -105.07920]
+approach = 181
+panels = [{ turn = "right", routes = ["Jump"] }]
+
+[[sign]]
+stop_sign = [39.990124, -105.081190]
+turn_at = [39.99006, -105.08112]
+approach = 180
+panels = [{ turn = "left", routes = ["Jump"] }]
+
+[[sign]]
+stop_sign = [39.991286, -105.081034]
+turn_at = [39.99134, -105.08112]
+approach = 0
+panels = [{ turn = "left", routes = ["Jump"] }]
+
+[[sign]]
+stop_sign = [39.991289, -105.081213]
+turn_at = [39.99134, -105.08112]
+approach = 90
+panels = [
+  { turn = "left", routes = ["Dash"] },
+  { turn = "right", routes = ["Jump"] },
+]
+
+[[sign]]
+stop_sign = [39.991295, -105.090387]
+turn_at = [39.99135, -105.09048]
+approach = 0
+panels = [{ turn = "right", routes = ["Dash"] }]
+
+[[sign]]
+stop_sign = [39.991410, -105.090394]
+turn_at = [39.99135, -105.09048]
+approach = 270
+panels = [
+  { turn = "left", routes = ["Dash"] },
+  { turn = "right", routes = ["Jump"] },
+]
+
+[[sign]]
+stop_sign = [39.991420, -105.081175]
+turn_at = [39.99134, -105.08112]
+approach = 181
+panels = [{ turn = "right", routes = ["Dash"] }]
+
+[[sign]]
+stop_sign = [39.991427, -105.090541]
+turn_at = [39.99135, -105.09048]
+approach = 180
+panels = [{ turn = "left", routes = ["Jump"] }]
+
+[[sign]]
+stop_sign = [39.996515, -105.224452]
+turn_at = [39.99657, -105.22438]
+approach = 90
+panels = [{ turn = "left", routes = ["225T"] }]
+
+[[sign]]
+stop_sign = [39.996557, -105.229777]
+turn_at = [39.99649, -105.22989]
+approach = 270
+panels = [{ turn = "right", routes = ["225T"] }]
+
+[[sign]]
+stop_sign = [39.996579, -105.229961]
+turn_at = [39.99649, -105.22989]
+approach = 202
+panels = [{ turn = "left", routes = ["225T"] }]
+
+[[sign]]
+stop_sign = [39.999209, -105.260043]
+turn_at = [39.99915, -105.26014]
+approach = 272
+panels = [{ turn = "right", routes = ["204"] }]
+
+[[sign]]
+stop_sign = [40.000057, -105.212869]
+turn_at = [40.00011, -105.21277]
+approach = 90
+panels = [{ turn = "left", routes = ["225"] }]
+
+[[sign]]
+stop_sign = [40.000170, -105.212843]
+turn_at = [40.00011, -105.21277]
+approach = 192
+panels = [{ turn = "right", routes = ["225"] }]
+
+[[sign]]
+stop_sign = [40.003528, -105.212446]
+turn_at = [40.00361, -105.21251]
+approach = 11
+panels = [{ turn = "right", routes = ["225"] }]
+
+[[sign]]
+stop_sign = [40.003670, -105.212427]
+turn_at = [40.00361, -105.21251]
+approach = 269
+panels = [{ turn = "left", routes = ["225"] }]
+
+[[sign]]
+stop_sign = [40.003915, -105.106296]
+turn_at = [40.00383, -105.10639]
+approach = 270
+panels = [{ turn = "left", routes = ["225D"] }]
+
+[[sign]]
+stop_sign = [40.004254, -105.231074]
+turn_at = [40.00432, -105.23117]
+approach = 346
+panels = [{ turn = "left", routes = ["206"] }]
+
+[[sign]]
+stop_sign = [40.012605, -105.128502]
+turn_at = [40.01256, -105.12858]
+approach = 247
+panels = [{ turn = "right", routes = ["228F"] }]
+
+[[sign]]
+stop_sign = [40.014598, -105.133846]
+turn_at = [40.01465, -105.13386]
+approach = 17
+panels = [{ turn = "right", routes = ["228F"] }]
+
+[[sign]]
+stop_sign = [40.014627, -105.276149]
+turn_at = [40.01457, -105.27618]
+approach = 165
+panels = [{ turn = "right", routes = ["225"] }]
+
+[[sign]]
+stop_sign = [40.019072, -105.269415]
+turn_at = [40.01900, -105.26930]
+approach = 166
+panels = [{ turn = "right", routes = ["204"] }]
+
+[[sign]]
+stop_sign = [40.036717, -105.053059]
+turn_at = [40.03664, -105.05299]
+approach = 180
+panels = [{ turn = "right", routes = ["Jump"] }]
+
+[[sign]]
+stop_sign = [40.058227, -105.272639]
+turn_at = [40.05830, -105.27273]
+approach = 0
+panels = [{ turn = "left", routes = ["204"] }]
+
+[[sign]]
+stop_sign = [40.058331, -105.282020]
+turn_at = [40.05827, -105.28214]
+approach = 269
+panels = [{ turn = "right", routes = ["204"] }]
+
+[[sign]]
+stop_sign = [40.067296, -105.206674]
+turn_at = [40.06722, -105.20684]
+approach = 272
+panels = [{ turn = "left", routes = ["205"] }]
+
+[[sign]]
+stop_sign = [40.070132, -105.202064]
+turn_at = [40.07006, -105.20217]
+approach = 276
+panels = [{ turn = "left", routes = ["205"] }]
+
+[[sign]]
+stop_sign = [40.138013, -105.129540]
+turn_at = [40.13789, -105.12944]
+approach = 186
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [40.139769, -105.121616]
+turn_at = [40.13983, -105.12148]
+approach = 95
+panels = [
+  { turn = "left", routes = ["323"] },
+  { turn = "right", routes = ["324"] },
+]
+
+[[sign]]
+stop_sign = [40.140073, -105.124752]
+turn_at = [40.14018, -105.12471]
+approach = 69
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [40.141442, -105.098046]
+turn_at = [40.14151, -105.09812]
+approach = 0
+panels = [{ turn = "left", routes = ["324"] }]
+
+[[sign]]
+stop_sign = [40.141540, -105.099710]
+turn_at = [40.14150, -105.09964]
+approach = 177
+panels = [{ turn = "left", routes = ["324"] }]
+
+[[sign]]
+stop_sign = [40.141616, -105.098172]
+turn_at = [40.14151, -105.09812]
+approach = 89
+panels = [{ turn = "right", routes = ["324"] }]
+
+[[sign]]
+stop_sign = [40.145091, -105.098920]
+turn_at = [40.14516, -105.09902]
+approach = 359
+panels = [{ turn = "left", routes = ["324"] }]
+
+[[sign]]
+stop_sign = [40.147248, -105.115682]
+turn_at = [40.14731, -105.11557]
+approach = 91
+panels = [{ turn = "left", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.147417, -105.121374]
+turn_at = [40.14735, -105.12149]
+approach = 271
+panels = [{ turn = "left", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.149271, -105.163958]
+turn_at = [40.14922, -105.16405]
+approach = 266
+panels = [{ turn = "right", routes = ["324"] }]
+
+[[sign]]
+stop_sign = [40.149383, -105.133784]
+turn_at = [40.14929, -105.13382]
+approach = 233
+panels = [{ turn = "right", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.150408, -105.115459]
+turn_at = [40.15033, -105.11555]
+approach = 235
+panels = [{ turn = "left", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.151421, -105.112084]
+turn_at = [40.15148, -105.11197]
+approach = 77
+panels = [{ turn = "left", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.164020, -105.088226]
+turn_at = [40.16392, -105.08818]
+approach = 180
+panels = [{ turn = "right", routes = ["327"] }]
+
+[[sign]]
+stop_sign = [40.164106, -105.083696]
+turn_at = [40.16392, -105.08360]
+approach = 181
+panels = [{ turn = "right", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.170442, -105.116503]
+turn_at = [40.17039, -105.11657]
+approach = 270
+panels = [{ turn = "right", routes = ["326"] }]
+
+[[sign]]
+stop_sign = [40.170613, -105.106736]
+turn_at = [40.17068, -105.10684]
+approach = 0
+panels = [{ turn = "left", routes = ["326"] }]
+
+[[sign]]
+stop_sign = [40.173872, -105.101100]
+turn_at = [40.17396, -105.10124]
+approach = 0
+panels = [{ turn = "left", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.181220, -105.116693]
+turn_at = [40.18129, -105.11660]
+approach = 90
+panels = [{ turn = "right", routes = ["326"] }]
+
+[[sign]]
+stop_sign = [40.181241, -105.083003]
+turn_at = [40.18131, -105.08309]
+approach = 0
+panels = [{ turn = "right", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.181336, -105.074252]
+turn_at = [40.18141, -105.07416]
+approach = 89
+panels = [{ turn = "left", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.181388, -105.083009]
+turn_at = [40.18131, -105.08309]
+approach = 269
+panels = [{ turn = "left", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.188646, -105.097703]
+turn_at = [40.18857, -105.09763]
+approach = 179
+panels = [{ turn = "left", routes = ["327"] }]
+
+[[sign]]
+stop_sign = [40.195642, -105.110429]
+turn_at = [40.19584, -105.11033]
+approach = 90
+panels = [{ turn = "left", routes = ["326"] }]
+
+[[sign]]
+stop_sign = [40.195762, -105.097612]
+turn_at = [40.19584, -105.09768]
+approach = 1
+panels = [{ turn = "left", routes = ["327"] }]
+
+[[sign]]
+stop_sign = [40.199446, -105.108484]
+turn_at = [40.19952, -105.10849]
+approach = 0
+panels = [{ turn = "right", routes = ["AL"] }]
+
+[[sign]]
+stop_sign = [40.199457, -105.107011]
+turn_at = [40.19953, -105.10709]
+approach = 0
+panels = [{ turn = "right", routes = ["ALL"] }]
+
+[[sign]]
+stop_sign = [40.199514, -105.074259]
+turn_at = [40.19957, -105.07413]
+approach = 91
+panels = [{ turn = "right", routes = ["323"] }]
+
+[[sign]]
+stop_sign = [40.199597, -105.110310]
+turn_at = [40.19952, -105.11039]
+approach = 270
+panels = [{ turn = "left", routes = ["326"] }]

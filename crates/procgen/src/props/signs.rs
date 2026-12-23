@@ -1,7 +1,7 @@
 //! Signs with text that seldom repeats: street names and guide signs.
 
 use glam::{Vec2, Vec3};
-use rtd_core::world::RoadClass;
+use rtd_core::world::{Prop, PropKind, RoadClass};
 
 use super::Site;
 use super::items::{galvanized, post};
@@ -82,18 +82,24 @@ pub(super) fn blade(
     }
 }
 
+/// Meters between signs on the corners of one intersection.
+const CORNERS: f32 = 20.0;
+
 pub(super) fn names(s: &mut Site, at: Vec3, names: &[String]) {
+    // Where traffic stops, the blades sit above a stop sign.
+    let away = |p: &Prop| Vec2::new(p.pos[0], p.pos[1]).distance(at.truncate());
+    let props = s.input.tile.props.iter();
+    let stop = props
+        .filter(|p| p.kind == PropKind::StopSign && away(p) < CORNERS)
+        .min_by(|a, b| away(a).total_cmp(&away(b)))
+        .and_then(|p| s.beside(p.pos));
+    let at = stop.unwrap_or(at);
     let q = at.truncate();
     let boulder = in_boulder(q) && district(q) != District::Campus;
     let pal = &s.lib.palette;
     let roads = s.input.roads;
     let o = s.local(at);
-    // Many share a post with a stop sign, and the blades sit above.
-    let stop = s.input.tile.props.iter().any(|p| {
-        matches!(p.kind, rtd_core::world::PropKind::StopSign)
-            && Vec2::new(p.pos[0], p.pos[1]).distance(q) < 2.5
-    });
-    let mut z = if stop { 3.05 } else { 2.5 };
+    let mut z = if stop.is_some() { 3.05 } else { 2.5 };
     let mut b = Builder::new();
     post(&mut b, z + 0.05, true);
     s.near.merge(&b, glam::Affine3A::from_translation(o));
