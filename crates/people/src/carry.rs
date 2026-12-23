@@ -4,7 +4,7 @@
 use std::f32::consts::{PI, TAU};
 
 use glam::{Quat, Vec3};
-use rtd_passengers::{BagKind, Mobility};
+use rtd_passengers::{ActivityKind as A, BagKind, Mobility};
 use rtd_render::Transform;
 
 use crate::acts::{FIST, Manner, PINCH, index, put};
@@ -129,6 +129,9 @@ pub(crate) fn carry(
     let mut busy_now = [0, 1].map(|k| busy[k] || held[k].is_some());
 
     let mut props = stage.props.clone();
+    if sits || matches!(stage.activity, A::SootheChild | A::FoldStroller) {
+        take_out(&mut props);
+    }
     out.extend(chore(p, stage, m, &mut props, &mut busy_now));
     for (b, now) in busy.iter_mut().zip(busy_now) {
         *b |= now;
@@ -475,6 +478,21 @@ fn embrace(p: &mut Plan, k: usize, size: Vec3) {
     a.curl = [0.25, 0.3, 0.32, 0.35, 0.38];
     a.flare = 0.3;
 }
+
+/// Moves a baby from the stroller into the arms.
+fn take_out(props: &mut Vec<Prop>) {
+    for i in 0..props.len() {
+        if let Prop::Stroller { baby, .. } = &mut props[i]
+            && std::mem::take(baby)
+        {
+            props.push(BABY);
+        }
+    }
+}
+
+const BABY: Prop = Prop::Infant {
+    color: [226, 214, 190],
+};
 
 /// A baby on the shoulder.
 fn infant(p: &mut Plan, k: usize) {

@@ -183,6 +183,36 @@ pub(crate) struct Materials {
 }
 
 impl Materials {
+    /// Without a renderer, for tests of shapes.
+    #[cfg(test)]
+    pub fn blank() -> Self {
+        let m = MaterialId(0);
+        Self {
+            cloth: vec![[m; Fabric::ALL.len()]; 8],
+            fabric: [m; Fabric::ALL.len()],
+            face: [m; 3],
+            brows: [m; 2],
+            beard: m,
+            stubble: m,
+            skin: m,
+            eyes: vec![m; 6],
+            mouth: m,
+            hair: m,
+            strands: m,
+            lashes: m,
+            shells: [m; 4],
+            rubber: m,
+            metal: m,
+            plastic: m,
+            glass: m,
+            screen: m,
+            shade: m,
+            band: m,
+            paper: m,
+            far: m,
+        }
+    }
+
     pub fn new(up: &Uploader) -> Result<Self> {
         let add = |m: Material| up.add_material(&m);
         let images = images(up)?;

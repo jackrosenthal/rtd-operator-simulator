@@ -14,7 +14,7 @@ use rtd_passengers::{
 use rtd_people::*;
 use rtd_render::*;
 
-#[derive(Parser)]
+#[derive(Clone, Parser)]
 struct Args {
     #[arg(value_enum)]
     sheets: Vec<Sheet>,
@@ -228,10 +228,19 @@ impl Studio {
                 )
             }
             Sheet::Turn => {
-                // Seeds past 1000 are skiers.
-                let c = match self.args.seed.checked_sub(1000) {
-                    Some(k) => {
-                        let a = Appearance::seeded(k, Kind::Skier, 0.8);
+                // The thousands of the seed choose a kind.
+                let seed = self.args.seed;
+                let kind = match seed / 1000 {
+                    0 => None,
+                    1 => Some(Kind::Skier),
+                    2 => Some(Kind::OfficeWorker),
+                    3 => Some(Kind::Traveler),
+                    4 => Some(Kind::Operator),
+                    _ => Some(Kind::Child),
+                };
+                let c = match kind {
+                    Some(kind) => {
+                        let a = Appearance::seeded(seed % 1000, kind, 0.85);
                         Arc::new(self.tailor.make(&a))
                     }
                     None => self.cast(1).remove(0),
@@ -568,7 +577,10 @@ impl Studio {
                         bag(BagKind::BootBag, [38, 38, 42], [450, 350, 400]),
                     ],
                     vec![bag(BagKind::Snowboard, blue, [1550, 300, 120])],
-                    vec![Prop::Stroller { color: blue }],
+                    vec![Prop::Stroller {
+                        color: blue,
+                        baby: true,
+                    }],
                     vec![Prop::Bicycle {
                         color: red,
                         electric: false,
@@ -971,9 +983,9 @@ impl Studio {
         self.shoot(
             "dusk",
             shot,
-            Vec3::new(7.6, -1.9, 2.15),
-            Vec3::new(-2.6, 0.75, 1.0),
-            30.0,
+            Vec3::new(6.4, -2.6, 1.9),
+            Vec3::new(-2.6, 1.15, 1.05),
+            21.0,
         )
     }
 
@@ -999,7 +1011,7 @@ impl Studio {
             size,
         };
         for i in 0..6u64 {
-            let a = Appearance::seeded(self.args.seed * 70 + i % 3, Kind::Skier, 0.8);
+            let a = Appearance::seeded(self.args.seed * 70 + i, Kind::Skier, 0.8);
             let c = Arc::new(self.tailor.make(&a));
             let v = 0.42;
             let y = -0.75 + 0.36 * i as f32;
@@ -1063,6 +1075,7 @@ impl Studio {
                 FoldStroller,
                 6.0,
                 vec![Prop::Stroller {
+                    baby: true,
                     color: [38, 66, 118],
                 }],
                 Mobility::Unaided,
@@ -1081,7 +1094,17 @@ impl Studio {
             ),
             ("strap", Stand, 6.0, vec![], Mobility::Unaided),
             ("drive", Sit, 4.0, vec![], Mobility::Unaided),
-        ][which % 13]
+            (
+                "soothe",
+                SootheChild,
+                4.0,
+                vec![Prop::Stroller {
+                    baby: true,
+                    color: [38, 66, 118],
+                }],
+                Mobility::Unaided,
+            ),
+        ][which % 14]
             .clone();
         let c = self.cast(which as u64 % 5 + 1).pop().unwrap();
         for i in 0..8 {
@@ -1139,16 +1162,17 @@ fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
     let args = Args::parse();
     std::fs::create_dir_all(&args.out)?;
-    let renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::Medium));
-    let tailor = Tailor::new(renderer.uploader())?;
-    let sheets = args.sheets.clone();
-    let mut studio = Studio {
-        renderer,
-        tailor,
-        args,
-    };
-    for sheet in sheets {
-        studio.draw(sheet)?;
+    for &sheet in &args.sheets {
+        // A renderer keeps to one scene.
+        let renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::Medium));
+        let tailor = Tailor::new(renderer.uploader())?;
+        let args = args.clone();
+        Studio {
+            renderer,
+            tailor,
+            args,
+        }
+        .draw(sheet)?;
     }
     Ok(())
 }

@@ -177,7 +177,7 @@ pub(crate) fn build(
         FacialHair::Stubble => over(mesh, m.stubble, 0.0005, [150; 3], &on_beard),
         FacialHair::Mustache => {
             for (k, lift) in [0.001, 0.003, 0.005].into_iter().enumerate() {
-                over(mesh, m.beard, lift, [150 + 40 * k as u8; 3], &on_lip);
+                over(mesh, m.beard, lift, [115 + 28 * k as u8; 3], &on_lip);
             }
         }
         FacialHair::Beard => {
@@ -187,7 +187,7 @@ pub(crate) fn build(
                     mesh,
                     m.beard,
                     0.0008 + long * t,
-                    [130 + 34 * k as u8; 3],
+                    [92 + 28 * k as u8; 3],
                     &on_beard,
                 );
             }

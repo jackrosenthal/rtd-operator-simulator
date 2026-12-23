@@ -214,16 +214,10 @@ impl Mesh {
         let ratio = ratio.max(if fixed > 0 { 0.04 } else { 0.0 });
         let groups = self.groups.iter().map(|(material, idx)| {
             let kept = stuck(idx);
-            // Pruning toward a goal which locks put out of reach would drop
-            // whole garments.
-            let options = if kept > 0 {
-                SimplifyOptions::empty()
-            } else {
-                SimplifyOptions::Prune
-            };
             let goal = (((idx.len() - kept * 3) as f32 * ratio) as usize / 3 * 3 + kept * 3)
                 .max(36)
                 .min(idx.len());
+            // Pruning toward a goal out of reach would drop whole garments.
             let reduced = simplify_with_attributes_and_locks(
                 idx,
                 &adapter,
@@ -233,7 +227,7 @@ impl Mesh {
                 &locked,
                 goal,
                 if kept > 0 { 0.05 } else { 1.0 },
-                options,
+                SimplifyOptions::empty(),
                 None,
             );
             (*material, reduced)

@@ -760,7 +760,20 @@ fn finish(mut act: Act, stage: &Stage, m: &Manner, step: Step, time: f32) -> Act
         };
         let taken = act.busy[near] || act.held[near].is_some();
         let k = if taken { 1 - near } else { near };
-        if !act.busy[k] && act.held[k].is_none() {
+        // Short people lean and rise on their toes for a high rail, or leave
+        // the rail to others.
+        let shoulder = Vec3::new(0.0, [0.18, -0.18][k], 1.41) * m.scale;
+        let gap = stage.local(g.at) - shoulder;
+        let short = (gap.length() - 0.58 * m.scale).max(0.0);
+        if !act.busy[k] && act.held[k].is_none() && (short < 0.16 || p.sit > 0.5) {
+            if p.sit < 0.5 && short > 0.0 {
+                let pull = gap.normalize_or_zero() * (short + 0.02);
+                p.shift[0] += pull.x;
+                p.shift[1] += pull.y;
+                p.crouch = 0.0;
+                p.heels = [pull.z.clamp(0.0, 0.07); 2];
+                p.shrug += 3.0 * short;
+            }
             grab(&mut p.arms[k], g);
             act.busy[k] = true;
         }

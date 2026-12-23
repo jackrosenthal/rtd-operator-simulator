@@ -72,6 +72,9 @@ pub enum Prop {
     },
     Stroller {
         color: [u8; 3],
+        /// With a baby in the seat.  People take the baby out to fold the
+        /// stroller, to soothe, and to sit.
+        baby: bool,
     },
     PetCarrier {
         color: [u8; 3],
@@ -232,7 +235,13 @@ impl Prop {
                         },
                         1,
                     ),
-                    Item::Stroller { .. } => (Prop::Stroller { color: accent }, 1),
+                    Item::Stroller { .. } => (
+                        Prop::Stroller {
+                            color: accent,
+                            baby: true,
+                        },
+                        1,
+                    ),
                     Item::LargeBags { count } => (
                         Prop::Sack {
                             color: [52, 54, 58],
@@ -883,7 +892,7 @@ fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
             }
         }
         Prop::Bicycle { color, electric } => bicycle(&mut k, &mut extra, color, electric),
-        Prop::Stroller { color } => stroller(&mut k, &mut extra, color),
+        Prop::Stroller { color, baby } => stroller(&mut k, &mut extra, color, baby),
         Prop::PetCarrier { color } => {
             let f = k.fabric(Fabric::Nylon);
             k.block(
@@ -1215,13 +1224,15 @@ fn bag(k: &mut Kit, out: &mut Vec<Made>, kind: BagKind, color: [u8; 3], size: Ve
             let f = k.fabric(Fabric::Nylon);
             let c = v(0.0, 0.0, -0.10 - h / 2.0);
             let r = [w / 2.0, h / 2.0];
+            // Rounded ends reach past the path by the smaller radius.
+            let end = Vec3::X * (l / 2.0 - r[0].min(r[1]));
             k.sweep(
                 f,
                 color,
                 &[
-                    (c - Vec3::X * (l / 2.0 - 0.09), r),
+                    (c - end, r),
                     (c + v(0.0, 0.0, -0.01), [r[0] * 1.02, r[1] * 0.97]),
-                    (c + Vec3::X * (l / 2.0 - 0.09), r),
+                    (c + end, r),
                 ],
                 20,
             );
@@ -1350,7 +1361,7 @@ fn bag(k: &mut Kit, out: &mut Vec<Made>, kind: BagKind, color: [u8; 3], size: Ve
                     BLACK,
                     v(0.0, y, 0.055),
                     Vec3::Z,
-                    &[(0.0, 0.0), (0.045, 0.004), (0.045, 0.010), (0.0, 0.014)],
+                    &[(0.0, 0.0), (0.032, 0.004), (0.032, 0.010), (0.0, 0.014)],
                     12,
                 );
                 k.strap(
@@ -2209,7 +2220,7 @@ fn bicycle(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3], electric: bool) {
     }
 }
 
-fn stroller(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3]) {
+fn stroller(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3], baby: bool) {
     let m = k.m;
     for s in [1.0, -1.0f32] {
         piece(k, out, Joint::Wheel(0.13), v(0.50, s * 0.265, 0.13), |k| {
@@ -2307,7 +2318,10 @@ fn stroller(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3]) {
         }
     }
     k.mesh.smooth(0);
-    // A child under a blanket, asleep in the shade of the canopy.
+    if !baby {
+        return;
+    }
+    // Under a blanket, asleep in the shade of the canopy.
     let fleece = k.fabric(Fabric::Fleece);
     k.sweep(
         fleece,
@@ -2555,5 +2569,50 @@ impl Shop {
             self.made.lock().unwrap().push((prop, model.clone()));
             model
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Bags are as large as the passenger simulation packs them.
+    #[test]
+    fn bags_fill_their_sizes() {
+        let m = Materials::blank();
+        for (kind, size) in [
+            (BagKind::CarryOn, [360, 230, 550]),
+            (BagKind::Checked, [500, 300, 740]),
+            (BagKind::Duffel, [750, 350, 350]),
+            (BagKind::Skis, [1720, 140, 120]),
+            (BagKind::SkiPoles, [1200, 100, 60]),
+            (BagKind::Snowboard, [1550, 300, 120]),
+            (BagKind::BootBag, [450, 350, 400]),
+        ] {
+            let color = [40; 3];
+            let (mut low, mut high) = (Vec3::MAX, Vec3::MIN);
+            for (_, pivot, mesh) in pieces(&m, Prop::Bag { kind, color, size }) {
+                for x in &mesh.vertices {
+                    low = low.min(x.pos + pivot);
+                    high = high.max(x.pos + pivot);
+                }
+            }
+            let (got, [a, b, c]) = (high - low, size.map(|s| f32::from(s) / 1e3));
+            // In whichever way the bag stands or hangs.  Handles and bindings
+            // may stick out along one axis.
+            let ways = [
+                v(a, b, c),
+                v(a, c, b),
+                v(b, a, c),
+                v(b, c, a),
+                v(c, a, b),
+                v(c, b, a),
+            ];
+            let fits = |want: Vec3| {
+                let over = (got - want).to_array();
+                over.iter().all(|o| *o > -0.03) && over.iter().filter(|o| **o > 0.03).count() < 2
+            };
+            assert!(ways.into_iter().any(fits), "{kind:?}: {got} for {size:?}");
+        }
     }
 }

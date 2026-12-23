@@ -7,6 +7,8 @@ use rand_pcg::Pcg32;
 use rtd_passengers::Gender;
 
 use crate::appearance::Appearance;
+use crate::bones::{BONES, Bone, Side};
+use crate::cage::along;
 use crate::data::Data;
 
 /// Pairs of opposite face targets, with the usual spread of each.
@@ -206,7 +208,40 @@ pub(crate) fn shape(data: &Data, a: &Appearance) -> Vec<Vec3> {
     for v in &mut p {
         *v = (*v - Vec3::Z * low) * scale;
     }
+    let children = ((age - 4.0) / 12.0).clamp(0.0, 1.0);
+    lengthen_arms(data, &mut p, a.body.height * (0.295 + 0.025 * children));
     p
+}
+
+/// Makes the shoulder and the wrist `length` apart along the arm.  The
+/// arms of MakeHuman's bodies are short: 0.28 of the height, where surveys
+/// of people find about 0.32.
+fn lengthen_arms(data: &Data, p: &mut [Vec3], length: f32) {
+    for (k, side) in Side::BOTH.into_iter().enumerate() {
+        let joint = |b: Bone| p[data.vertices + side.of(b) as usize];
+        let [a, b, c] = [Bone::UpperArmL, Bone::ForearmL, Bone::HandL].map(joint);
+        let more = length / (a.distance(b) + b.distance(c)) - 1.0;
+        let range = side.of(Bone::UpperArmTwistL) as usize..=side.of(Bone::Pinky3L) as usize;
+        let tips = BONES + 3 + k * 5;
+        for (i, q) in p.iter_mut().enumerate() {
+            let share = match i.checked_sub(data.vertices) {
+                Some(j) => f32::from(u8::from(
+                    range.contains(&j) || (tips..tips + 5).contains(&j),
+                )),
+                None => data.joints[i]
+                    .iter()
+                    .zip(data.weights[i])
+                    .filter(|(j, _)| range.contains(&usize::from(**j)))
+                    .map(|(_, w)| f32::from(w) / 255.0)
+                    .sum(),
+            };
+            if share > 0.0 {
+                let t = along(*q, a, b, c).0;
+                let out = (b - a) * t.clamp(0.0, 1.0) + (c - b) * (t - 1.0).clamp(0.0, 1.0);
+                *q += out * more * share;
+            }
+        }
+    }
 }
 
 /// The lowest point of the clothing cage, which wraps the feet.

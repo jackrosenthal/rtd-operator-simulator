@@ -122,12 +122,19 @@ pub(crate) fn chore(
                 scale: folded(fold),
                 ..Hung::new(Vec3::X * lerp(0.0, 0.12, fold), Quat::IDENTITY)
             };
+            // The free hand works the frame.
+            let baby = left.iter().any(|p| matches!(p, Prop::Infant { .. }));
+            let main = crate::acts::index(m.hand);
             for (k, y) in [(0, 0.13), (1, -0.13)] {
-                reach(p, k, stage, hung.point(Vec3::new(0.40, y, 1.03)), Vec3::Y);
+                if !baby || k == main {
+                    let at = hung.point(Vec3::new(0.40, y, 1.03));
+                    reach(p, k, stage, at, Vec3::Y);
+                }
             }
             let low = envelope(s, 0.45, 0.25);
             stoop(p, m, 0.75 * low);
-            *busy = [true; 2];
+            busy[main] = true;
+            busy[1 - main] |= !baby;
             vec![(prop, Spot::Held(hung))]
         }
         _ => Vec::new(),

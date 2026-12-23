@@ -437,6 +437,7 @@ impl Cut<'_> {
             None
         };
         let mut rows = FxHashMap::<u32, Vec<u32>>::default();
+        let mut inside = FxHashMap::default();
         let edges = std::mem::take(rim);
         for (a, b) in edges {
             let (Some(ea), Some(_)) = (end(a), end(b)) else {
@@ -475,7 +476,7 @@ impl Cut<'_> {
             for k in 0..count {
                 mesh.quad(self.material, [pb, pa, ca[k], cb[k]]);
                 if matches!(ea, End::Skirt(_)) {
-                    self.line(mesh, [pa, pb, cb[k], ca[k]]);
+                    self.line(mesh, &mut inside, [pa, pb, cb[k], ca[k]]);
                 }
                 (pa, pb) = (ca[k], cb[k]);
             }
@@ -483,22 +484,25 @@ impl Cut<'_> {
         }
     }
 
-    /// The inside of a free-hanging panel.
-    fn line(&self, mesh: &mut Mesh, q: [u32; 4]) {
+    /// The inside of a free-hanging panel.  `inside` maps vertices to those
+    /// behind them: quads must share these, or simplification stalls.
+    fn line(&self, mesh: &mut Mesh, inside: &mut FxHashMap<u32, u32>, q: [u32; 4]) {
         let q = q.map(|i| {
-            let v = mesh.vertices[i as usize];
-            let [r, g, b, _] = v.color;
-            let dark = [r, g, b].map(|c| (c as f32 * 0.45) as u8);
-            mesh.push(
-                Vertex {
-                    // Deep enough that simplification keeps the layers apart.
-                    pos: v.pos - v.normal * 0.010,
-                    normal: -v.normal,
-                    sky: 90,
-                    ..v
-                }
-                .tint(dark),
-            )
+            *inside.entry(i).or_insert_with(|| {
+                let v = mesh.vertices[i as usize];
+                let [r, g, b, _] = v.color;
+                let dark = [r, g, b].map(|c| (c as f32 * 0.45) as u8);
+                mesh.push(
+                    Vertex {
+                        // Deep enough that simplification keeps the layers apart.
+                        pos: v.pos - v.normal * 0.010,
+                        normal: -v.normal,
+                        sky: 90,
+                        ..v
+                    }
+                    .tint(dark),
+                )
+            })
         });
         mesh.quad(self.material, q);
     }

@@ -151,6 +151,7 @@ impl Tailor {
         body.compact();
         let hidden = match dress.bottom {
             outfit::Bottom::SnowPants => 0.15,
+            outfit::Bottom::Jeans | outfit::Bottom::Slacks | outfit::Bottom::Joggers => 0.10,
             _ => f32::MAX,
         };
         shoes::build(&mut body, m, &sk, a.shoes, [255; 3], hidden);

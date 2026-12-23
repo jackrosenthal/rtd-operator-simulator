@@ -288,6 +288,7 @@ impl Dress {
         match self.bottom {
             Bottom::Shorts => 0.82,
             Bottom::KneeSkirt => 0.6,
+            Bottom::LongSkirt => 1.2,
             _ => 1.95,
         }
     }
@@ -315,6 +316,16 @@ fn collar(c: &Coord, front: f32, back: f32, rise: f32) -> f32 {
     let y = c.base.y.abs();
     let line = back + (front - back) * t + rise * t * y + 5.0 * y * y;
     line.max(front + 1.6 * (y - 0.03)) - c.base.z
+}
+
+/// Inside the armholes of a vest.
+fn armhole(c: &Coord) -> f32 {
+    0.154 + 0.26 * (c.base.z - 0.43).max(0.0) - c.base.y.abs()
+}
+
+/// Beside the opening of an open coat.
+fn opening(c: &Coord) -> f32 {
+    c.base.y.abs() - 0.018 - 0.05 * smoothstep(0.35, 0.55, c.base.z)
 }
 
 /// Skin which no garment covers, by the coordinate of the vertex.
@@ -493,6 +504,17 @@ pub(crate) fn sew(
                         c.base.z - 0.44
                     };
                     (gap - c.base.y.abs()).min(near).max(c.base.z - 0.50)
+                } else if vest {
+                    let front = if open && c.base.x > 0.0 {
+                        opening(c)
+                    } else {
+                        1.0
+                    };
+                    let covered = armhole(c)
+                        .min(collar(c, 0.47, 0.585, 1.0))
+                        .min(front)
+                        .min(c.base.z - 0.06);
+                    0.022 - covered
                 } else {
                     1.0
                 };
@@ -529,10 +551,11 @@ pub(crate) fn sew(
             _ => (0.550, 0.598, 0.15),
         };
         let end = if coat == Coat::Vest { 0.03 } else { 1.95 };
+        let shoulder = if coat == Coat::Vest { 0.85 } else { 0.45 };
         outer = Some(add(Cut {
             ease: Box::new(move |c: &Coord| {
                 ease * loose.max(0.9)
-                    * smoothstep(1.06, 0.88, c.torso).max(0.45)
+                    * smoothstep(1.06, 0.88, c.torso).max(shoulder)
                     * smoothstep(2.3, 1.4, c.arm.max(0.0)).max(0.55)
                     + 0.006
                     + over(c)
@@ -541,7 +564,8 @@ pub(crate) fn sew(
             hem: thick,
             quilt,
             folds: 0.008,
-            smooth: 12,
+            // As smooth as the shirt below, whose sleeves would poke out.
+            smooth: if coat == Coat::Vest { 8 } else { 12 },
             seed: d.seed ^ 11,
             longer: [0.0, if end > 1.0 { 0.02 } else { 0.0 }],
             skirt: (long > 0.0).then(|| Skirt {
@@ -550,12 +574,12 @@ pub(crate) fn sew(
             }),
             ..Cut::new(m.cloth(slot::TOP, fabric), move |c: &Coord| {
                 let gap = if open && c.base.x > 0.0 {
-                    c.base.y.abs() - 0.018 - 0.05 * smoothstep(0.35, 0.55, c.base.z)
+                    opening(c)
                 } else {
                     1.0
                 };
-                let limb = if end < 1.0 && c.arm > -0.5 {
-                    (end - c.arm) * 0.26
+                let limb = if coat == Coat::Vest {
+                    armhole(c)
                 } else {
                     sleeve(end)(c)
                 };
@@ -1028,7 +1052,7 @@ fn backpack(t: &Trim, m: &Materials, sk: &Skeleton, seed: u32) -> Mesh {
         let y = c.base.y.abs();
         let center = lerp(0.092, 0.080, smoothstep(0.25, 0.5, c.base.z));
         let low = if c.base.x > 0.0 { 0.17 } else { 0.42 };
-        (0.021 - (y - center).abs())
+        (0.017 - (y - center).abs())
             .min(c.base.z - low)
             .min(if c.arm > 0.45 { -1.0 } else { 1.0 })
     });
