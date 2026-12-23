@@ -1,12 +1,35 @@
 //! Rock that the elevation model rounds off: slabs, fins, and rimrock.
 
-use glam::{Vec2, Vec3};
+use std::collections::HashMap;
+
+use glam::{Vec2, Vec3, Vec4};
 use rtd_render::Surface;
+use serde::Deserialize;
 
 use super::forms::bulbs;
 use super::stage::Stage;
 use super::style::Glow;
 use crate::kit::{Rng, Skin};
+
+/// Rows of samples from the elevation model where the ground is bare rock.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Relief {
+    /// Meters between samples.
+    pub cell: f32,
+    /// First sample, relative to the landmark.
+    pub corner: [f32; 2],
+    pub run: Vec<Run>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Run {
+    /// Column and row of the first sample.
+    pub at: [i32; 2],
+    /// Decimeters above the landmark's ground, eastward.
+    pub z: Vec<i32>,
+}
 
 /// Deterministic value noise in -1..1.
 fn noise(p: Vec2) -> f32 {
@@ -140,73 +163,9 @@ fn stone(s: &Stage, color: u32) -> Skin {
     s.m.tint(Surface::Rock, crate::kit::rgb(color))
 }
 
-/// Slabs of Fountain sandstone, dipping east at about 50 degrees.
-pub fn flatirons(s: &mut Stage) {
-    // From north to south: center of the foot, width, rise, and horizontal
-    // run of the dip, in meters from the entry's position.
-    let slabs: [(f32, f32, f32, f32, f32); 6] = [
-        (170.0, 700.0, 210.0, 215.0, 185.0),
-        (150.0, 470.0, 180.0, 235.0, 200.0),
-        (120.0, 150.0, 260.0, 330.0, 270.0),
-        (70.0, -170.0, 170.0, 240.0, 210.0),
-        (20.0, -400.0, 180.0, 225.0, 190.0),
-        (180.0, 250.0, 90.0, 110.0, 100.0),
-    ];
-    let red = stone(s, 0xa8765c);
-    for (i, (x, y, w, rise, run)) in slabs.into_iter().enumerate() {
-        let (a, z) = (Vec2::new(x, y - w / 2.0), Vec2::new(x - 12.0, y + w / 2.0));
-        let g = s.ground(a.midpoint(z));
-        let top = Vec2::new(x - run, y);
-        // The crest stands clear of the mountain behind.
-        let crest = (s.ground(top) - g + 26.0).max(rise);
-        slab(
-            s,
-            red,
-            &Slab {
-                foot: [a.extend(g - 6.0), z.extend(g - 6.0)],
-                crest: Vec3::new(-run, 0.0, crest),
-                thick: 34.0,
-                taper: if i == 2 { 0.3 } else { 0.42 },
-                seed: i as f32 * 7.3,
-            },
-        );
-    }
-}
-
-/// Ship Rock and Creation Rock, on both sides of the stage.
-pub fn red_rocks(s: &mut Stage) {
-    let red = stone(s, 0xb5654a);
-    for (i, (x, y, l, rise, lean)) in [
-        (60.0, -125.0, 190.0, 88.0, -60.0),
-        (-20.0, 85.0, 170.0, 90.0, -62.0),
-        (120.0, 10.0, 60.0, 26.0, -18.0),
-        (170.0, 230.0, 120.0, 45.0, -34.0),
-        (-150.0, -260.0, 130.0, 52.0, -40.0),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let (a, z) = (
-            Vec2::new(x + 10.0, y - l / 2.0),
-            Vec2::new(x - 10.0, y + l / 2.0),
-        );
-        let g = s.ground(a.midpoint(z));
-        slab(
-            s,
-            red,
-            &Slab {
-                foot: [a.extend(g - 5.0), z.extend(g - 5.0)],
-                crest: Vec3::new(lean, 0.0, rise),
-                thick: 30.0,
-                taper: 0.62,
-                seed: 40.0 + i as f32 * 5.1,
-            },
-        );
-    }
-}
-
 /// Dark basalt cap over downtown Golden.
 pub fn castle_rock(s: &mut Stage) {
+    relief(s, 0x6b5e52);
     let basalt = stone(s, 0x5d5148);
     let n = if s.far() { 8 } else { 20 };
     let rim = |i: i32, k: f32| {
@@ -295,5 +254,96 @@ pub fn mines_m(s: &mut Stage) {
         } else {
             bulbs(s, a, z, 1.2, 0.12, Glow::Bulb);
         }
+    }
+}
+
+/// Bare rock where the elevation model is steep.  Terrain meshes are too
+/// coarse for slabs and rims, so this cloth lies a little above them.
+pub fn relief(s: &mut Stage, color: u32) {
+    let Some(r) = s.relief else {
+        return;
+    };
+    let cells: usize = r.run.iter().map(|q| q.z.len()).sum();
+    // Coarser grids keep the highest sample of each block, so fins survive.
+    let step = match (s.near(), s.far()) {
+        (true, _) => 1,
+        (_, true) => ((cells as f32 * 2.0 / 700.0).sqrt().ceil() as i32).max(3),
+        _ => 2,
+    };
+    let mut grid: HashMap<[i32; 2], (Vec2, f32)> = HashMap::new();
+    for q in &r.run {
+        for (k, z) in q.z.iter().enumerate() {
+            let [i, j] = [q.at[0] + k as i32, q.at[1]];
+            let p = Vec2::from(r.corner) + Vec2::new(i as f32, j as f32) * r.cell;
+            let e = grid
+                .entry([i.div_euclid(step), j.div_euclid(step)])
+                .or_insert((p, f32::MIN));
+            if *z as f32 > e.1 {
+                *e = (p, *z as f32);
+            }
+        }
+    }
+    let lift = if step == 1 { 1.2 } else { 3.0 };
+    let at = |k: [i32; 2]| grid.get(&k).map(|(p, z)| p.extend(z / 10.0 + lift));
+    let skin = stone(s, color);
+    let mut keys: Vec<[i32; 2]> = grid.keys().copied().collect();
+    keys.sort_unstable();
+    let mut ids = HashMap::new();
+    for &[i, j] in &keys {
+        let p = at([i, j]).unwrap();
+        let d = |a: [i32; 2], z: [i32; 2]| at(z).unwrap_or(p) - at(a).unwrap_or(p);
+        let n = d([i - 1, j], [i + 1, j])
+            .cross(d([i, j - 1], [i, j + 1]))
+            .normalize_or(Vec3::Z);
+        // Dark water streaks run down the slabs.
+        let q = p.truncate() / 24.0;
+        let k = 0.9 + 0.16 * noise(Vec2::new(q.x * 0.35, q.y * 1.6)) + 0.08 * noise(q * 3.0);
+        let uv = Vec2::new(p.y, p.z + p.x) / 8.0;
+        let id = s.b.vertex(
+            p,
+            n,
+            Vec4::new(0.0, 1.0, 0.0, 1.0),
+            uv,
+            skin.shaded(k).color,
+        );
+        ids.insert([i, j], id);
+    }
+    let mut idx = Vec::new();
+    for &[i, j] in &keys {
+        let q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(|k| ids.get(&k).copied());
+        match q {
+            [Some(a), Some(b), Some(c), Some(d)] => idx.extend([a, b, c, a, c, d]),
+            [Some(a), Some(b), None, Some(d)] => idx.extend([a, b, d]),
+            [Some(a), Some(b), Some(c), None] => idx.extend([a, b, c]),
+            [None, Some(b), Some(c), Some(d)] => idx.extend([b, c, d]),
+            [Some(a), None, Some(c), Some(d)] => idx.extend([a, c, d]),
+            _ => {}
+        }
+    }
+    s.b.indices(skin.mat, &idx);
+}
+
+/// Leaning finger of red sandstone.
+pub fn devils_thumb(s: &mut Stage) {
+    let red = stone(s, 0x9c6a58);
+    let g = s.ground(Vec2::ZERO);
+    for (x, w, rise, lean, seed) in [
+        (0.0, 34.0, 62.0, -16.0, 3.0),
+        (26.0, 60.0, 34.0, -26.0, 8.0),
+    ] {
+        slab(
+            s,
+            red,
+            &Slab {
+                foot: [
+                    Vec3::new(x + 8.0, -w / 2.0, g - 8.0),
+                    Vec3::new(x + 8.0, w / 2.0, g - 8.0),
+                ],
+                crest: Vec3::new(lean, 0.0, rise),
+                thick: 16.0,
+                taper: 0.55,
+                seed,
+            },
+        );
     }
 }

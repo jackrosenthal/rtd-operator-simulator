@@ -5,13 +5,14 @@ use rtd_render::{Light, Surface, kelvin};
 
 use super::Entry;
 use super::massing::{Massing, Part, RoofShape, points};
+use super::rock::Relief;
 use super::style::{Finish, Materials, hex};
 use crate::facades::Detail;
 use crate::kit::{self, Builder, Frame, Skin};
 use crate::palette::Palette;
 
 /// Most triangles in the version seen from afar.
-const FAR_BUDGET: usize = 1800;
+const FAR_BUDGET: usize = 1500;
 
 pub struct Stage<'a> {
     pub b: Builder,
@@ -22,6 +23,8 @@ pub struct Stage<'a> {
     pub detail: Detail,
     /// Relative to the landmark until built.
     pub lights: Vec<Light>,
+    /// Steep ground from the elevation model.
+    pub relief: Option<&'a Relief>,
     ground: &'a dyn Fn(Vec2) -> f32,
 }
 
@@ -54,6 +57,7 @@ impl<'a> Stage<'a> {
             massing,
             detail,
             lights: Vec::new(),
+            relief: None,
             ground,
         }
     }

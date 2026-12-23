@@ -13,7 +13,6 @@ use super::massing::{RoofShape, profile};
 use super::neon;
 use super::stage::{Stage, circle, plan};
 use super::style::{Finish, Glow, Pattern};
-use crate::facades::Detail;
 use crate::kit::{self, Frame, Skin, skip};
 use crate::palette::{Font, Glass, Lamp, Text};
 
@@ -562,8 +561,8 @@ pub fn dandf_tower(s: &mut Stage) {
 }
 
 pub fn capitol(s: &mut Stage) {
-    s.massing();
     let ring = s.footprint(0);
+    s.volume(&s.finish("body"), &ring, [0.0, 23.0], RoofShape::Flat, 0.0);
     let stone = s.tint(Surface::Granite, 0xbcbfbe);
     let (c, _, _) = kit::bounding_box(&ring);
     let sides = s.sides(12.0);
@@ -742,7 +741,7 @@ pub fn capitol(s: &mut Stage) {
             s.floodlight(
                 up + dir * 19.0 + Vec3::Z * 29.8,
                 up + dir * 7.0 + Vec3::Z * 58.0,
-                40_000.0,
+                17_000.0,
             );
         }
         us_flag(s, c.extend(23.0) + Vec3::new(-10.0, -30.0, 0.0), 9.0);
@@ -1164,11 +1163,12 @@ pub fn populus(s: &mut Stage) {
                 let v = story * (floor as f32 + 0.5);
                 let tall = story * 0.47 * grow;
                 let wide = (w / bays as f32) * 0.3;
-                let n = match s.detail {
-                    Detail::Near => 12,
-                    Detail::Middle => 6,
-                    Detail::Far => 4,
-                };
+                if s.far() {
+                    let [a, b] = [0.75 * wide, 0.8 * tall];
+                    s.b.rect(glass, &f, u - a, u + a, v - b, v + b, 0.03);
+                    continue;
+                }
+                let n = if s.near() { 12 } else { 6 };
                 let eye = |r: f32, d: f32, k: u32| {
                     let t = k as f32 / n as f32 * TAU;
                     let y = t.sin();
@@ -1241,7 +1241,7 @@ pub fn cathedral(s: &mut Stage) {
             .moved(side * w * 0.62, 0.0, 0.0)
             .turned(side * FRAC_PI_2);
         for i in 0..7 {
-            let u = side * (-5.0 - len * 0.62 * (i as f32 + 0.5) / 7.0);
+            let u = side * (5.0 + len * 0.62 * (i as f32 + 0.5) / 7.0);
             lancet(s, &g, glass, stone, u, 12.4, 2.0, 5.6);
         }
     }
@@ -1449,32 +1449,69 @@ pub fn trinity(s: &mut Stage) {
     }
 }
 
+/// Buff brick basilica with green tile roofs and a campanile, under 1999
+/// Broadway.
 pub fn holy_ghost(s: &mut Stage) {
-    s.massing();
     let ring = s.footprint(0);
-    let (f, half, _) = s.side(&ring, 225.0);
-    let brick = solid("BrickTan", "cbb48f");
-    let trim = s.tint(Surface::Stone, 0xe0d3b5);
-    let m = f.moved(half - 3.0, 0.0, -3.4);
-    s.block(&brick, &m, [-2.6, 2.6], [0.0, 32.0], [-2.6, 2.6]);
+    let (f, half, depth) = s.side(&ring, 225.0);
+    let brick = Finish {
+        roof: Some("5f7a62".into()),
+        ..solid("BrickTan", "d0b290")
+    };
+    let trim = s.tint(Surface::Stone, 0xe6d8ba);
+    // Low aisles around a taller nave, both under green tile.
+    s.volume(&brick, &ring, [0.0, 8.0], RoofShape::Flat, 0.0);
+    let w = (half * 0.62).min(9.0);
+    let nave = plan(&f, [-w, w], [-depth + 0.6, -0.1]);
+    s.volume(&brick, &nave, [0.0, 20.0], RoofShape::Gabled, 5.0);
+    let cross_nave = plan(
+        &f,
+        [-half * 0.95, half * 0.95],
+        [-depth * 0.82, -depth * 0.52],
+    );
+    s.volume(&brick, &cross_nave, [0.0, 16.0], RoofShape::Gabled, 4.0);
+    s.b.disc(trim, f.at(0.0, 11.6, 0.0), f.n, 2.6, 24);
+    s.b.disc(s.p.glass(Glass::Dark), f.at(0.0, 11.6, 0.04), f.n, 2.0, 20);
+    for i in -1..=1 {
+        arched_window(s, &f, trim, i as f32 * 5.0, [0.4, 4.4], 2.8, 0.6, 4);
+    }
+    for q in [-FRAC_PI_2, FRAC_PI_2] {
+        let g = f
+            .moved(q.signum() * w, 0.0, -depth / 2.0)
+            .turned(q)
+            .moved(0.0, 0.0, 0.03);
+        let n = (depth / 5.0) as i32;
+        for i in 0..n {
+            let u = (i as f32 + 0.5) / n as f32 * depth - depth / 2.0;
+            arched_window(s, &g, trim, u, [10.0, 12.4], 1.6, 0.35, 2);
+        }
+    }
+    // Campanile at the corner of 19th and California.
+    let r = 2.7;
+    let m = f.moved(half - r, 0.0, -r);
+    s.block(&brick, &m, [-r, r], [0.0, 32.0], [-r, r]);
     for q in 0..4 {
-        let g = m.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, 2.6);
+        let g = m.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, r);
         for u in [-1.0, 1.0] {
             arched_panel(&mut s.b, s.p.void.into(), &g, [u, 25.0], 1.3, 29.0, 0.04, 8);
         }
-        s.b.bar(trim, &g, -3.0, 3.0, 31.4, 32.4, 0.0, 0.4, skip::BACK);
+        s.b.bar(
+            trim,
+            &g,
+            -r - 0.3,
+            r + 0.3,
+            31.4,
+            32.4,
+            0.0,
+            0.4,
+            skip::BACK,
+        );
+        s.b.bar(trim, &g, -r, r, 23.6, 24.1, 0.0, 0.2, skip::BACK);
     }
-    let tile = s.tint(Surface::RoofTile, 0x9a5a40);
-    profile(
-        &mut s.b,
-        tile,
-        &plan(&m, [-2.9, 2.9], [-2.9, 2.9]),
-        32.4,
-        &[(1.0, 0.0), (0.0, 3.6)],
-    );
-    for i in -1..=1 {
-        arched_window(s, &f, trim, i as f32 * 5.0, [0.4, 4.2], 2.6, 0.5, 4);
-    }
+    let tile = s.tint(Surface::RoofTile, 0x5f7a62);
+    let cap = plan(&m, [-r - 0.3, r + 0.3], [-r - 0.3, r + 0.3]);
+    profile(&mut s.b, tile, &cap, 32.4, &[(1.0, 0.0), (0.0, 3.6)]);
+    cross(s, &m, 35.8);
 }
 
 /// Terra-cotta and brick front with a 162-foot clock tower.
@@ -1507,81 +1544,154 @@ pub fn east_high(s: &mut Stage) {
         }
     }
     let (f, _, _) = s.side(&ring, 180.0);
-    // Center pavilion with cream corner towers.
-    s.block(&brick, &f, [-16.0, 16.0], [0.0, 19.5], [-14.0, 1.6]);
-    for u in [-14.5, 14.5] {
-        s.block(
-            &solid("Stone", "e6dcc4"),
-            &f,
-            [u - 2.0, u + 2.0],
-            [0.0, 22.5],
-            [-2.0, 2.4],
-        );
-    }
+    // Pavilion, with a terra-cotta frontispiece over three arched doors.
+    s.block(&brick, &f, [-21.0, 21.0], [0.0, 19.5], [-14.0, 1.6]);
+    let white = solid("Stone", "e2dccb");
+    s.block(&white, &f, [-7.4, 7.4], [0.0, 21.5], [-14.0, 2.6]);
+    let g = f.moved(0.0, 0.0, 2.6);
     for i in -1..=1 {
-        arched_window(
-            s,
-            &f.moved(0.0, 0.0, 1.62),
-            cream,
-            i as f32 * 5.0,
-            [0.6, 4.4],
-            3.0,
-            0.7,
-            4,
-        );
-    }
-    sign(
-        s,
-        &f,
-        [0.0, 17.6, 1.7],
-        Font::Sans,
-        0.9,
-        0x6b5d4a,
-        "EAST HIGH SCHOOL",
-    );
-    let m = f.moved(0.0, 0.0, -8.0);
-    let r = 4.0;
-    s.block(&brick, &m, [-r, r], [19.0, 32.0], [-r, r]);
-    s.block(
-        &solid("Stone", "e6dcc4"),
-        &m,
-        [-r - 0.2, r + 0.2],
-        [32.0, 39.5],
-        [-r - 0.2, r + 0.2],
-    );
-    for q in 0..4 {
-        let g = m.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, r + 0.2);
-        clock(s, &g, 0.0, 29.0, 1.7, 0.1, true);
-        for u in [-1.8, 0.0, 1.8] {
-            arched_panel(&mut s.b, s.p.void.into(), &g, [u, 33.4], 1.2, 37.0, 0.04, 6);
-        }
-        for u in [-r, r] {
-            let p = g.at(u, 0.0, 0.0).truncate();
-            profile(
-                &mut s.b,
-                cream,
-                &circle(p, 0.6, 6, 0.0),
-                39.0,
-                &[(1.0, 0.0), (1.0, 2.0), (0.0, 4.5)],
+        let u = i as f32 * 4.4;
+        arched_window(s, &g, cream, u, [0.6, 4.6], 2.6, 0.6, 4);
+        for v in [6.6, 10.6, 14.6] {
+            s.b.rect(
+                s.p.glass(Glass::Office),
+                &g,
+                u - 1.6,
+                u + 1.6,
+                v,
+                v + 2.8,
+                0.04,
             );
         }
     }
-    let k = s.sides(3.0);
-    let copper = s.tint(Surface::MetalPanel, 0x7c9a86);
-    s.b.lathe(
-        copper,
-        m.o,
-        &[
-            (3.6, 39.5),
-            (3.4, 41.5),
-            (2.4, 43.6),
-            (1.5, 44.4),
-            (1.5, 46.4),
-            (1.0, 47.2),
-            (0.0, 49.4),
-        ],
-        k,
+    if !s.far() {
+        for u in [-6.8, -2.2, 2.2, 6.8] {
+            s.b.bar(
+                cream,
+                &g,
+                u - 0.35,
+                u + 0.35,
+                5.6,
+                18.6,
+                0.0,
+                0.35,
+                skip::BACK,
+            );
+        }
+        for v in [5.4, 18.6, 21.1] {
+            s.b.bar(cream, &g, -7.6, 7.6, v, v + 0.5, 0.0, 0.5, skip::BACK);
+        }
+    }
+    let ink = [0.0, 19.4, 0.1];
+    sign(s, &g, ink, Font::Sans, 0.8, 0x6b5d4a, "EAST HIGH SCHOOL");
+    // Tower: brick with tall white arches, then the clock, then a belfry.
+    let m = f.moved(0.0, 0.0, -6.0);
+    let (r, q) = (5.2, 4.3);
+    s.block(&brick, &m, [-r, r], [19.0, 31.5], [-r, r]);
+    s.block(
+        &white,
+        &m,
+        [-r - 0.4, r + 0.4],
+        [31.5, 33.0],
+        [-r - 0.4, r + 0.4],
     );
+    s.block(&white, &m, [-q, q], [33.0, 39.0], [-q, q]);
+    s.block(
+        &white,
+        &m,
+        [-q - 0.4, q + 0.4],
+        [39.0, 39.8],
+        [-q - 0.4, q + 0.4],
+    );
+    for i in 0..4 {
+        let side = m.turned(i as f32 * FRAC_PI_2);
+        let g = side.moved(0.0, 0.0, r);
+        s.b.rect(cream, &g, -3.6, 3.6, 21.0, 31.5, 0.05);
+        for u in [-2.2, 0.0, 2.2] {
+            arched_panel(&mut s.b, s.p.void.into(), &g, [u, 22.2], 1.3, 29.6, 0.08, 6);
+        }
+        clock(s, &side.moved(0.0, 0.0, q), 0.0, 36.0, 1.8, 0.1, true);
+        for u in [-q, q] {
+            let p = side.at(u, 0.0, q).truncate();
+            let steps = [(0.7, 0.0), (0.7, 1.6), (0.0, 3.4)];
+            profile(&mut s.b, cream, &circle(p, 0.6, 6, 0.0), 39.6, &steps);
+        }
+    }
+    let k = s.sides(3.0);
+    let up = m.o.truncate();
+    s.b.lathe(s.p.void, m.o, &[(1.5, 39.8), (1.5, 44.2)], 8);
+    let n = if s.near() { 8 } else { 4 };
+    ring_of_columns(&mut s.b, cream, up.extend(39.8), 2.6, 8, 0.2, 0.42, 4.0, n);
+    s.b.lathe(cream, m.o, &[(3.2, 43.6), (3.4, 44.2), (3.0, 44.6)], k);
+    let copper = s.tint(Surface::MetalPanel, 0x4f8a66);
+    let dome = [
+        (3.0, 44.6),
+        (2.8, 45.8),
+        (2.0, 47.0),
+        (0.8, 47.8),
+        (0.2, 48.2),
+        (0.0, 49.4),
+    ];
+    s.b.lathe(copper, m.o, &dome, k);
+}
+
+/// Granite palace with two rows of arched windows under deep eaves.
+pub fn mint(s: &mut Stage) {
+    let ring = s.footprint(0);
+    let body = Finish {
+        roof: Some("8d6a5a".into()),
+        ..solid("Stone", "c8b9b4")
+    };
+    s.volume(&body, &ring, [0.0, 18.0], RoofShape::Flat, 0.0);
+    let stone = s.tint(Surface::Stone, 0xd2c4be);
+    let eave = s.paint(0x8a7a72);
+    for i in 0..ring.len() {
+        let (a, z) = (ring[i], ring[(i + 1) % ring.len()]);
+        let w = a.distance(z);
+        if w < 1.0 {
+            continue;
+        }
+        let f = Frame::wall(a.extend(0.0), z.extend(0.0));
+        s.b.bar(eave, &f, -0.8, w + 0.8, 17.2, 18.0, -0.2, 1.5, skip::BACK);
+        for (v, d) in [(1.6, 0.35), (8.6, 0.25), (16.4, 0.35)] {
+            s.b.bar(
+                stone,
+                &f,
+                0.0,
+                w,
+                v,
+                v + 0.45,
+                0.0,
+                d,
+                skip::BACK | skip::ENDS,
+            );
+        }
+        let n = (w / 6.0) as i32;
+        let g = f.moved(0.0, 0.0, 0.03);
+        for k in 0..n {
+            let u = w * (k as f32 + 0.5) / n as f32;
+            if s.far() {
+                for (v, h) in [(3.0, 4.2), (10.4, 3.4)] {
+                    s.b.rect(s.p.void, &g, u - 1.0, u + 1.0, v, v + h, 0.0);
+                }
+                continue;
+            }
+            arched_window(s, &g, stone, u, [2.8, 5.8], 2.2, 0.55, 2);
+            for d in [-0.7, 0.7] {
+                arched_window(s, &g, stone, u + d, [10.4, 12.8], 1.15, 0.25, 1);
+            }
+        }
+        // Rusticated courses.
+        if s.near() {
+            for k in 0..22 {
+                let v = 2.4 + k as f32 * 0.62;
+                s.b.rect(eave, &f, 0.0, w, v, v + 0.05, 0.012);
+            }
+        }
+    }
+    let (f, _, _) = s.side(&ring, 0.0);
+    let at = [0.0, 9.2, 0.3];
+    sign(s, &f, at, Font::Sans, 0.5, 0x5a4c46, "UNITED STATES MINT");
 }
 
 /// Stepped Art Deco hospital block.
@@ -1678,162 +1788,283 @@ pub fn lowenstein(s: &mut Stage) {
     s.b.bar(s.paint(0x3a3c3e), &f, -12.0, 12.0, 3.6, 4.1, 0.5, 3.0, 0);
 }
 
-/// Three-story stone house with a red porch.
+/// Rough stone house with a red gable and a porch behind stone lions.
 pub fn molly_brown(s: &mut Stage) {
     let ring = s.footprint(0);
     let (f, half, depth) = s.side(&ring, 270.0);
     let wall = Finish {
         pattern: Pattern::Grid,
         surface: "Stone".into(),
-        color: "a89b8a".into(),
-        frame: "7a3a2c".into(),
+        color: "a3978a".into(),
+        frame: "8f5548".into(),
         glass: "Home".into(),
         bay: 3.4,
         story: 3.7,
         window: [1.3, 2.0],
-        roof: Some("5a4a44".into()),
+        roof: Some("8f4f40".into()),
         ..Finish::default()
     };
-    let red = s.tint(Surface::Stone, 0x8e4c3a);
+    let red = s.paint(0x9a5c4e);
+    let stone = s.tint(Surface::Stone, 0x7d746e);
     let w = half.min(7.0);
-    s.volume(
-        &wall,
-        &plan(&f, [-w, w], [-depth, 0.0]),
-        [0.0, 12.5],
-        RoofShape::Hipped,
-        5.0,
-    );
+    let house = plan(&f, [-w, w], [-depth, 0.0]);
+    s.volume(&wall, &house, [1.2, 13.0], RoofShape::Hipped, 4.6);
+    // Terrace wall along the sidewalk.
+    let porch = f.moved(0.0, 0.0, 3.4);
+    s.b.bar(stone, &porch, -w - 0.6, w + 0.6, -1.5, 1.5, -3.4, 0.0, 0);
+    // Shingled gable over the right-hand bay, with a big arched window.
+    let bay = f.moved(w * 0.42, 0.0, 0.0);
+    s.block(&wall, &bay, [-w * 0.58, w * 0.58], [1.2, 8.6], [-3.0, 0.5]);
     pediment(
         &mut s.b,
         red,
-        &f,
-        [-w * 0.75, w * 0.35],
-        7.6,
-        5.0,
-        [-4.0, 0.4],
+        &bay,
+        [-w * 0.72, w * 0.72],
+        8.6,
+        5.2,
+        [-6.0, 1.2],
     );
-    let porch = f.moved(0.0, 0.0, 3.0);
-    s.block(
-        &solid("Stone", "a89b8a"),
-        &porch,
-        [-w, w],
-        [0.0, 1.1],
-        [-3.0, 0.0],
+    s.b.rect(s.p.glass(Glass::Home), &bay, -0.8, 0.8, 9.4, 11.0, 1.23);
+    arched_window(
+        s,
+        &f.moved(0.0, 0.0, 0.52),
+        red,
+        -w * 0.02,
+        [5.4, 6.8],
+        2.2,
+        0.45,
+        2,
     );
-    s.b.bar(red, &porch, -w, w, 3.8, 4.5, -3.0, 0.2, 0);
-    if !s.far() {
-        for i in 0..5 {
-            let u = -w + 0.5 + (w * 2.0 - 1.0) * i as f32 / 4.0;
-            column(&mut s.b, red, porch.at(u, 1.1, -0.3), 0.22, 2.7, 8, false);
-        }
-        for u in [-2.0, 2.0] {
-            // Stone lions beside the steps.
-            s.b.bar(red, &porch, u - 0.5, u + 0.5, 0.0, 1.0, 0.0, 1.6, 0);
-            s.b.bar(red, &porch, u - 0.3, u + 0.3, 1.0, 1.5, 0.2, 1.4, 0);
-            s.b.sphere(red, porch.at(u, 1.75, 1.2), 0.32, 8);
-        }
+    // Porch on the left with a round balcony above and a gable at the door.
+    let (u0, u1) = (-w - 0.2, w * 0.3);
+    s.b.bar(red, &porch, u0, u1, 4.4, 5.0, -3.4, 0.1, 0);
+    let door = porch.moved(w * 0.06, 0.0, 0.0);
+    pediment(&mut s.b, red, &door, [-2.0, 2.0], 5.0, 1.4, [-3.2, 0.3]);
+    if s.far() {
+        return;
+    }
+    for u in [
+        u0 + 0.3,
+        (u0 + u1) / 2.0 - 0.8,
+        w * 0.06 - 1.7,
+        w * 0.06 + 1.7,
+    ] {
+        column(&mut s.b, red, porch.at(u, 1.5, -0.3), 0.17, 2.9, 8, false);
+    }
+    for i in 0..34 {
+        let u = u0 + 0.2 + (w + 0.4 - u0) * i as f32 / 34.0;
+        s.b.bar(
+            red,
+            &porch,
+            u,
+            u + 0.14,
+            1.5,
+            2.15,
+            -0.25,
+            -0.1,
+            skip::BOTTOM,
+        );
+    }
+    s.b.bar(red, &porch, u0, w + 0.6, 2.15, 2.3, -0.32, -0.02, 0);
+    let c = f.at(-w * 0.55, 0.0, 0.2);
+    s.b.lathe(red, c, &[(2.2, 5.0), (2.3, 5.2), (2.2, 5.3)], 18);
+    s.b.lathe(red, c, &[(2.2, 5.95), (2.25, 6.1), (2.1, 6.1)], 18);
+    for i in 0..18 {
+        let a = i as f32 / 18.0 * TAU;
+        let p = c + Vec3::new(a.cos() * 2.15, a.sin() * 2.15, 5.3);
+        s.b.tube(red, p, p + Vec3::Z * 0.7, 0.05, 0.05, 4, false);
+    }
+    // Pale stone lions beside the steps.
+    let pale = s.tint(Surface::Stone, 0xc8c4ba);
+    for u in [-w - 0.2, -w * 0.45] {
+        s.b.bar(pale, &porch, u - 0.3, u + 0.3, 1.5, 2.0, -0.1, 0.6, 0);
+        s.b.sphere(pale, porch.at(u, 2.5, 0.2), 0.3, 8);
+        s.b.sphere(pale, porch.at(u, 2.95, 0.4), 0.24, 8);
     }
 }
 
-/// Stucco church with twin curved-top towers.
+/// Yellow and teal mission church with twin towers and a curved gable.
 pub fn st_cajetan(s: &mut Stage) {
     let ring = s.footprint(0);
     let (f, half, depth) = s.side(&ring, 135.0);
     let wall = Finish {
         roof: Some("9a5a40".into()),
-        ..solid("Stucco", "d6c9a8")
+        ..solid("Stucco", "e6b957")
     };
-    let trim = s.tint(Surface::Stucco, 0xe8dfc6);
-    let w = half.min(9.0);
-    s.volume(
-        &wall,
-        &plan(&f, [-w * 0.75, w * 0.75], [-depth, -1.0]),
-        [0.0, 14.0],
-        RoofShape::Gabled,
-        3.5,
-    );
-    s.block(&wall, &f, [-w, w], [0.0, 12.0], [-3.0, 0.0]);
-    arched_panel(&mut s.b, trim, &f, [0.0, 0.0], w * 0.9, 13.0, 0.05, 14);
-    arched_window(s, &f, trim, 0.0, [0.3, 3.4], 2.6, 0.6, 4);
-    s.b.disc(s.p.glass(Glass::Dark), f.at(0.0, 10.0, 0.1), f.n, 1.5, 16);
-    let k = s.sides(1.5);
-    for side in [-1.0, 1.0] {
-        let m = f.moved(side * (w - 2.0), 0.0, -2.0);
-        s.block(&wall, &m, [-2.1, 2.1], [0.0, 17.0], [-2.1, 2.1]);
+    let teal = s.tint(Surface::Stucco, 0x3d6a68);
+    let trim = s.tint(Surface::Stucco, 0xc9bba8);
+    let glass = Skin::from(s.p.glass(Glass::Dark));
+    let w = half.min(9.5);
+    let nave = plan(&f, [-w * 0.75, w * 0.75], [-depth, -1.0]);
+    s.volume(&wall, &nave, [0.0, 14.0], RoofShape::Gabled, 3.5);
+    // Curved gable between two towers.
+    let face = f.moved(0.0, 0.0, -0.6);
+    let c = w * 0.46;
+    s.block(&wall, &f, [-c, c], [0.0, 12.6], [-3.0, -0.6]);
+    let steps = if s.near() { 14 } else { 6 };
+    let crown = |i: u32| {
+        let t = i as f32 / steps as f32 * 2.0 - 1.0;
+        (t * c, 12.6 + 2.8 * (1.0 - t.abs().powf(1.7)))
+    };
+    for i in 0..steps {
+        let ((u0, z0), (u1, z1)) = (crown(i), crown(i + 1));
+        let yellow = s.tint(Surface::Stucco, 0xe6b957);
+        let q = [(u0, 12.6), (u1, 12.6), (u1, z1), (u0, z0)];
+        s.b.quad(yellow, q.map(|(u, v)| face.at(u, v, 0.0)));
+        s.b.quad(
+            yellow,
+            [q[1], q[0], q[3], q[2]].map(|(u, v)| face.at(u, v, -0.5)),
+        );
+        let (a, b) = (face.at(u0, z0, -0.2), face.at(u1, z1, -0.2));
+        s.b.tube(teal, a, b, 0.3, 0.3, 5, false);
+    }
+    s.b.disc(trim, face.at(0.0, 9.6, 0.03), f.n, 2.5, 24);
+    s.b.disc(glass, face.at(0.0, 9.6, 0.06), f.n, 1.6, 20);
+    for u in [-1.3, 1.3] {
+        arched_window(s, &face, trim, u, [1.6, 4.4], 2.0, 0.45, 2);
+    }
+    if !s.far() {
+        s.b.bar(trim, &face, -4.0, 4.0, 0.0, 1.4, 0.0, 2.8, 0);
+    }
+    for side in [-1.0f32, 1.0] {
+        let r = 2.5;
+        let m = f.moved(side * (w - r), 0.0, -r);
+        s.block(&wall, &m, [-r, r], [0.0, 19.6], [-r, r]);
         for q in 0..4 {
-            let g = m.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, 2.1);
+            let g = m.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, r);
             arched_panel(
                 &mut s.b,
                 s.p.void.into(),
                 &g,
-                [0.0, 13.0],
-                1.5,
-                15.0,
+                [0.0, 15.0],
+                1.3,
+                17.2,
                 0.04,
                 8,
             );
+            for u in [-r, r - 0.6] {
+                s.b.bar(teal, &g, u, u + 0.6, 0.0, 19.6, 0.0, 0.14, skip::BACK);
+            }
+            for (v, h) in [(0.0, 1.8), (12.6, 0.5), (13.9, 0.5), (19.0, 0.7)] {
+                s.b.bar(teal, &g, -r, r, v, v + h, 0.0, 0.18, skip::BACK);
+            }
+            if q == 0 {
+                arched_window(s, &g, trim, 0.0, [7.4, 10.2], 1.5, 0.35, 3);
+                s.b.rect(trim, &g, -1.1, 1.1, 2.4, 6.2, 0.03);
+                s.b.rect(glass, &g, -0.75, 0.75, 2.8, 5.6, 0.06);
+            }
         }
-        s.b.lathe(
-            trim,
-            m.o,
-            &[
-                (2.6, 17.0),
-                (2.5, 17.5),
-                (1.8, 17.7),
-                (1.6, 19.2),
-                (0.8, 20.4),
-                (0.0, 21.0),
-            ],
-            k,
-        );
+        let tile = s.tint(Surface::RoofTile, 0x6a4a40);
+        let cap = plan(&m, [-r - 0.2, r + 0.2], [-r - 0.2, r + 0.2]);
+        profile(&mut s.b, tile, &cap, 19.7, &[(1.0, 0.0), (0.0, 1.5)]);
+        cross(s, &m, 21.0);
     }
+    cross(s, &f.moved(0.0, 0.0, -0.8), 15.2);
 }
 
+/// Rough rhyolite church with a slate spire beside the gable.
 pub fn st_elizabeth(s: &mut Stage) {
     let ring = s.footprint(0);
     let (f, half, depth) = s.side(&ring, 135.0);
-    let body = s.finish("body");
-    let stone = s.tint(Surface::Stone, 0xb5a08e);
-    let w = half.min(9.0);
-    s.volume(
-        &body,
-        &plan(&f, [-w * 0.8, w * 0.8], [-depth, -1.0]),
-        [0.0, 19.0],
-        RoofShape::Gabled,
-        7.0,
-    );
-    let m = f.moved(-w * 0.55, 0.0, -3.0);
-    let r = 3.0;
-    s.block(&body, &m, [-r, r], [0.0, 25.0], [-r, r]);
+    let body = Finish {
+        roof: Some("5d6158".into()),
+        ..s.finish("body")
+    };
+    let stone = s.tint(Surface::Stone, 0xb09684);
+    let glass = Skin::from(s.p.glass(Glass::Dark));
+    let w = half.min(10.5);
+    // The tower stands to the right of the gable.
+    let r = 3.1;
+    let gable = [-w, w - r * 2.0];
+    let mid = (gable[0] + gable[1]) / 2.0;
+    let nave = plan(&f, gable, [-depth, -1.0]);
+    s.volume(&body, &nave, [0.0, 21.0], RoofShape::Gabled, 9.0);
+    let g = f.moved(mid, 0.0, -1.0);
+    s.b.disc(stone, g.at(0.0, 13.4, 0.04), f.n, 2.5, 24);
+    s.b.disc(glass, g.at(0.0, 13.4, 0.08), f.n, 2.0, 20);
+    for u in [-2.7, 0.0, 2.7] {
+        arched_window(s, &g, stone, u, [0.6, 3.6], 2.0, 0.5, 1);
+    }
+    for (u, v, h) in [
+        (-2.8, 7.0, 2.2),
+        (2.8, 7.0, 2.2),
+        (-6.2, 6.4, 3.2),
+        (-0.6, 18.0, 1.0),
+        (0.6, 18.0, 1.0),
+    ] {
+        let half = if v > 10.0 { 0.7 } else { 1.3 };
+        arched_window(s, &g, stone, u, [v, v + h], half, 0.25, 1);
+    }
+    cross(s, &g.moved(0.0, 0.0, -0.4), 21.2);
+    let m = f.moved(w - r, 0.0, -r - 0.4);
+    s.block(&body, &m, [-r, r], [0.0, 27.0], [-r, r]);
     for q in 0..4 {
         let g = m.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, r);
-        lancet(s, &g, s.p.void.into(), stone, 0.0, 16.0, 1.8, 6.5);
-        pediment(&mut s.b, stone, &g, [-2.0, 2.0], 25.0, 4.0, [-0.8, 0.2]);
+        for u in [-1.1, 1.1] {
+            arched_window(s, &g, stone, u, [20.6, 24.0], 1.2, 0.3, 1);
+        }
+        for v in [7.0, 13.6] {
+            arched_window(s, &g, stone, 0.0, [v, v + 2.4], 1.2, 0.3, 1);
+        }
+        s.b.bar(
+            stone,
+            &g,
+            -r - 0.2,
+            r + 0.2,
+            19.0,
+            19.6,
+            0.0,
+            0.3,
+            skip::BACK,
+        );
+        pediment(&mut s.b, stone, &g, [-r, r], 27.0, 3.4, [-1.0, 0.2]);
     }
-    let slate = s.tint(Surface::RoofShingle, 0x55524e);
-    profile(
-        &mut s.b,
-        slate,
-        &circle(m.o.truncate(), 2.9, 8, PI / 8.0),
-        25.0,
-        &[(1.0, 0.0), (0.0, 24.4)],
-    );
-    let glass = Skin::from(s.p.glass(Glass::Dark));
-    lancet(
-        s,
-        &f.moved(0.0, 0.0, -0.95),
-        glass,
-        stone,
-        w * 0.25,
-        6.0,
-        3.0,
-        8.0,
-    );
+    let slate = s.tint(Surface::RoofShingle, 0x55565a);
+    let ring = circle(m.o.truncate(), 3.1, 8, PI / 8.0);
+    profile(&mut s.b, slate, &ring, 27.0, &[(1.0, 0.0), (0.0, 20.0)]);
+    cross(s, &m, 46.6);
 }
 
-/// Half circle of columns around the surveyed plan.
+/// Open colonnade around a central gateway.
 pub fn colonnade_memorial(s: &mut Stage) {
-    s.massing();
+    // The survey includes an outline of the whole, up to the top.
+    s.parts(|p| p.z[0] > 0 || p.z[1] < 1000);
+    let stone = s.tint(Surface::Stone, 0xddd6c6);
+    let surveyed = s
+        .massing
+        .part
+        .iter()
+        .filter(|p| p.ring.len() / 2 == 7)
+        .count()
+        > 8;
+    if !surveyed && let Some(p) = s.massing.part.iter().find(|p| p.z[0] == 600) {
+        // Paired columns below the curved entablature.
+        let ring = p.outline();
+        let sides = if s.far() { 4 } else { 10 };
+        for i in 0..ring.len() {
+            let (a, z) = (ring[i], ring[(i + 1) % ring.len()]);
+            let w = a.distance(z);
+            if w < 1.8 || a.midpoint(z).x.abs() < 7.5 {
+                continue;
+            }
+            let f = Frame::wall(a.extend(0.0), z.extend(0.0));
+            let n = (w / 2.6).round().max(1.0) as u32;
+            for k in 0..n {
+                let u = (k as f32 + 0.5) * w / n as f32;
+                column(
+                    &mut s.b,
+                    stone,
+                    f.at(u, 0.0, -0.75),
+                    0.42,
+                    6.0,
+                    sides,
+                    false,
+                );
+            }
+        }
+        let floor = p.polygon();
+        s.b.slab(stone, &floor, -0.5, 0.35);
+    }
     if s.near() {
         let (f, half, _) = s.side(&s.footprint(0), 180.0);
         for u in [-half * 0.6, 0.0, half * 0.6] {
@@ -2197,39 +2428,62 @@ pub fn dushanbe(s: &mut Stage) {
     }
 }
 
-/// Bush-hammered concrete towers with hooded tops.
+/// Clusters of blank towers with hooded slots, on a mesa.
 pub fn ncar(s: &mut Stage) {
     let red = Finish {
         roof: Some("8a7a6c".into()),
-        ..solid("ConcretePanel", "a57a66")
+        ..solid("ConcretePanel", "b58a78")
     };
-    let hood = solid("ConcretePanel", "9a705d");
+    let skin = s.tint(Surface::ConcretePanel, 0xb58a78);
     let dark = Skin::from(s.p.glass(Glass::Dark));
-    // Two five-story clusters joined by a low lobby.
-    let c = Vec2::from_angle(0.6);
-    let base = Frame::facing(Vec3::ZERO, c.y.atan2(c.x));
+    let base = Frame::facing(Vec3::ZERO, -0.68);
     s.block(&red, &base, [-52.0, 52.0], [0.0, 8.0], [-13.0, 13.0]);
+    for u in [-30.0f32, 30.0] {
+        s.block(
+            &red,
+            &base,
+            [u - 16.0, u + 16.0],
+            [0.0, 12.5],
+            [-18.0, 18.0],
+        );
+    }
     let towers = [
-        (-40.0, -9.0, 26.0),
-        (-40.0, 9.0, 24.0),
-        (-26.0, 0.0, 30.0),
-        (-14.0, 12.0, 22.0),
-        (40.0, -9.0, 25.0),
-        (40.0, 9.0, 27.0),
-        (26.0, 0.0, 31.0),
-        (14.0, -12.0, 21.0),
+        (-42.0, -11.0, 26.0),
+        (-42.0, 11.0, 24.0),
+        (-26.0, 0.0, 31.0),
+        (-13.0, 14.0, 21.0),
+        (42.0, -11.0, 25.0),
+        (42.0, 11.0, 27.0),
+        (26.0, 0.0, 32.0),
+        (13.0, -14.0, 20.0),
     ];
     for (u, d, h) in towers {
         let m = base.moved(u, 0.0, d);
-        s.block(&red, &m, [-5.5, 5.5], [0.0, h], [-5.0, 5.0]);
-        // Hood with a deep dark slot below.
-        s.block(&hood, &m, [-6.0, 6.0], [h, h + 3.4], [-5.5, 5.5]);
+        s.block(&red, &m, [-6.0, 6.0], [0.0, h], [-4.6, 4.6]);
         for q in 0..4 {
-            let g =
-                m.turned(q as f32 * FRAC_PI_2)
-                    .moved(0.0, 0.0, if q % 2 == 0 { 5.0 } else { 5.5 });
-            for x in [-3.6, 0.0, 3.6] {
-                s.b.rect(dark, &g, x - 0.5, x + 0.5, 4.0, h - 0.4, 0.05);
+            let out = if q % 2 == 0 { 4.6 } else { 6.0 };
+            let g = m.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, out);
+            // Slot of dark glass, with a hood boxed out over the top floor.
+            let w = if q % 2 == 0 { 1.5 } else { 1.0 };
+            s.b.rect(dark, &g, -w, w, 1.0, h - 1.2, 0.05);
+            if q % 2 == 0 {
+                s.b.bar(skin, &g, -w - 2.2, w + 2.2, h - 3.4, h + 0.9, -1.0, 1.7, 0);
+                for x in [-w - 1.3, w + 1.3] {
+                    s.b.bar(
+                        skin,
+                        &g,
+                        x - 0.5,
+                        x + 0.5,
+                        h - 7.5,
+                        h - 3.4,
+                        0.0,
+                        1.7,
+                        skip::BACK,
+                    );
+                }
+            }
+            for v in 1..(h / 4.0) as u32 {
+                s.b.rect(skin, &g, -w, w, v as f32 * 4.0, v as f32 * 4.0 + 0.7, 0.08);
             }
         }
     }
@@ -2644,4 +2898,14 @@ pub fn tivoli(s: &mut Stage) {
             s.floodlight(c + d.extend(17.5), c + Vec3::Z * 28.0, 7000.0);
         }
     }
+}
+
+/// Gilded cross, 2 m tall.
+fn cross(s: &mut Stage, f: &Frame, z: f32) {
+    if s.far() {
+        return;
+    }
+    let gold = s.paint(0x8a7440);
+    s.b.bar(gold, f, -0.07, 0.07, z, z + 2.0, -0.07, 0.07, 0);
+    s.b.bar(gold, f, -0.55, 0.55, z + 1.3, z + 1.44, -0.07, 0.07, 0);
 }

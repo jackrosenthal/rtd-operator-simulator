@@ -32,10 +32,10 @@ struct Args {
     #[arg(long, default_value = "9-21")]
     date: String,
     /// Tiles of streets and ordinary buildings around the camera, in each
-    /// direction.
-    #[arg(long, default_value_t = 2)]
+    /// direction, or -1 for the landmark by itself.
+    #[arg(long, default_value_t = 2, allow_negative_numbers = true)]
     reach: i32,
-    #[arg(long, default_value_t = 3)]
+    #[arg(long, default_value_t = 12)]
     frames: u32,
     #[arg(long, default_value_t = 960)]
     width: u32,
@@ -52,12 +52,12 @@ struct Args {
 /// view in degrees.
 const VIEWS: &[(&str, f64, f64, f64, f64, f32)] = &[
     ("i25-58th", 39.80150, -104.98830, 187.0, 1.5, 26.0),
-    ("speer-federal", 39.75870, -105.02500, 112.0, 2.0, 30.0),
+    ("speer-federal", 39.75990, -105.02445, 119.0, 3.0, 34.0),
     ("davidson-mesa", 39.95420, -105.17300, 285.0, 1.5, 34.0),
     ("colfax-west", 39.74030, -105.06500, 270.0, 2.0, 34.0),
     ("sixth-west", 39.72550, -105.06500, 272.0, 2.0, 34.0),
     ("colfax-east", 39.74010, -104.97000, 268.0, 4.0, 45.0),
-    ("i25-broadway", 39.70200, -104.98700, 5.0, 2.0, 26.0),
+    ("i25-broadway", 39.70910, -104.98762, 1.0, 2.0, 26.0),
     ("pena", 39.84100, -104.72500, 80.0, 1.5, 26.0),
     ("park-avenue", 39.76060, -104.98550, 215.0, 6.0, 50.0),
     ("speer-stout", 39.74180, -104.99800, 330.0, 8.0, 60.0),
@@ -68,6 +68,8 @@ const VIEWS: &[(&str, f64, f64, f64, f64, f32)] = &[
 struct View {
     name: String,
     camera: Camera,
+    /// Least height over distance of the landmarks to draw.
+    least: f64,
 }
 
 struct World {
@@ -155,7 +157,7 @@ impl World {
 fn main() -> Result<()> {
     let args = Args::parse();
     let gpu = Gpu::headless()?;
-    let mut renderer = Renderer::new(gpu, Settings::new(Quality::High));
+    let mut renderer = Renderer::new(gpu, Settings::new(Quality::Medium));
     let palette = Palette::new(renderer.uploader());
     let materials = Materials::new(renderer.uploader(), &palette);
     if args.budget {
@@ -199,13 +201,13 @@ fn main() -> Result<()> {
         let mut lights = Vec::new();
         for e in landmarks::entries() {
             let d = e.plan().distance(v.camera.position.truncate());
-            if e.status != Status::Modeled || d > 60_000.0 || (e.height as f64) < d * 0.0025 {
+            if e.status != Status::Modeled || d > 60_000.0 || (e.height as f64) < d * v.least {
                 continue;
             }
             let (mesh, origin, lamps) = built.entry(e.id.clone()).or_insert_with(|| {
                 let ground = std::cell::RefCell::new(&mut world);
-                let b =
-                    landmarks::build(e, &palette, &materials, |p| ground.borrow_mut().height(p));
+                let height = |p| ground.borrow_mut().height(p).or_else(|| far(&horizon, p));
+                let b = landmarks::build(e, &palette, &materials, height);
                 (up.upload_lods(&b.lods), b.origin, b.lights)
             });
             scene.add(Instance::new(*mesh, Transform::at(*origin)));
@@ -229,8 +231,11 @@ fn main() -> Result<()> {
                 .filter(|_| night)
                 .map(|l| scene.add_light(*l))
                 .collect();
-            for _ in 0..args.frames {
-                renderer.render(scene, &v.camera, 1.0 / 60.0, capture.target(), |_| {});
+            scene.cut();
+            // Long steps let the exposure settle.
+            for i in 0..args.frames {
+                let dt = if i < args.frames / 2 { 1.0 } else { 1.0 / 60.0 };
+                renderer.render(scene, &v.camera, dt, capture.target(), |_| {});
             }
             for id in ids {
                 scene.remove_light(id);
@@ -273,6 +278,7 @@ fn view(world: &mut World, name: &str) -> Result<View> {
         return Ok(View {
             name: name.into(),
             camera,
+            least: 0.0025,
         });
     }
     let (id, spot) = match name.split_once('@') {
@@ -306,10 +312,10 @@ fn view(world: &mut World, name: &str) -> Result<View> {
         let step = (near.len() / 60).max(1);
         let scored = near.iter().step_by(step).map(|(s, p)| {
             let eye = *p + DVec3::Z * 2.4;
-            (s + 2.5 * world.hidden(eye, aim, w * 0.55), eye)
+            (s + 9.0 * world.hidden(eye, aim, w * 0.55), eye)
         });
         let best = scored.min_by(|a, b| a.0.total_cmp(&b.0));
-        best.context("no street nearby")?.1
+        best.map_or(at.extend(z + 2.4) - DVec3::Y * fit, |b| b.1)
     };
     let mut camera = Camera::look_at(eye, aim);
     let d = eye.distance(aim);
@@ -320,6 +326,7 @@ fn view(world: &mut World, name: &str) -> Result<View> {
     Ok(View {
         name: id.into(),
         camera,
+        least: 0.015,
     })
 }
 
@@ -425,6 +432,14 @@ fn stand_in(roads: &RoadGraph, rails: &RailGraph, tile: &Tile, streets: bool) ->
     b.finish()
 }
 
+fn far(h: &Horizon, p: DVec2) -> Option<f32> {
+    let q = (p - DVec2::from(h.origin)) / h.cell as f64;
+    let (i, j) = (q.x as usize, q.y as usize);
+    (q.min_element() >= 0.0 && i < h.width as usize)
+        .then(|| h.elevation.get(j * h.width as usize + i).copied())
+        .flatten()
+}
+
 /// Mountains and plains beyond the tiles, relative to `eye` in plan.
 fn range(h: &Horizon, eye: DVec2, hole: f64) -> MeshData {
     let mut b = Builder::new();
@@ -433,37 +448,43 @@ fn range(h: &Horizon, eye: DVec2, hole: f64) -> MeshData {
         let p = DVec2::from(h.origin) + DVec2::new(i as f64, j as f64) * h.cell as f64;
         (p - eye).as_vec2().extend(h.elevation[j * w + i])
     };
-    let step = (w / 700).max(1);
     let land = kit::rgb(0x7d7a5c);
     let forest = kit::rgb(0x46523f);
     let rock = kit::rgb(0x7c776f);
     let snow = kit::rgb(0xe8ebee);
     let dirt = Skin::from(Surface::Grass);
-    for j in (0..n - step).step_by(step) {
-        for i in (0..w - step).step_by(step) {
-            let mut p = [
-                at(i, j),
-                at(i + step, j),
-                at(i + step, j + step),
-                at(i, j + step),
-            ];
-            for q in &mut p {
-                let d = q.truncate().abs().max_element() as f64;
-                // Tuck the coarse land under the tiles.
-                if d < hole {
-                    q.z -= 25.0;
+    // Every sample nearby, and a coarse grid beyond.
+    const NEAR: f32 = 9000.0;
+    for step in [1, 4] {
+        for j in (0..n - step).step_by(step) {
+            for i in (0..w - step).step_by(step) {
+                let mut p = [
+                    at(i, j),
+                    at(i + step, j),
+                    at(i + step, j + step),
+                    at(i, j + step),
+                ];
+                let far = at(i / 4 * 4, j / 4 * 4).truncate().abs().max_element() > NEAR;
+                if far != (step == 4) {
+                    continue;
                 }
-                let r = q.truncate().length();
-                q.z -= r * r * 0.87 / 12_742_000.0;
+                for q in &mut p {
+                    // Tuck the coarse land under the tiles.
+                    if (q.truncate().abs().max_element() as f64) < hole {
+                        q.z -= 25.0;
+                    }
+                    let r = q.truncate().length();
+                    q.z -= r * r * 0.87 / 12_742_000.0;
+                }
+                let z = h.elevation[j * w + i];
+                let color = match z {
+                    z if z < 1850.0 => land,
+                    z if z < 3450.0 => forest,
+                    z if z < 3750.0 => rock,
+                    _ => snow,
+                };
+                b.quad(Skin::new(dirt.mat, color), p);
             }
-            let z = h.elevation[j * w + i];
-            let color = match z {
-                z if z < 1850.0 => land,
-                z if z < 3450.0 => forest,
-                z if z < 3750.0 => rock,
-                _ => snow,
-            };
-            b.quad(Skin::new(dirt.mat, color), p);
         }
     }
     b.finish()

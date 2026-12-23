@@ -5,7 +5,7 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
-use super::civic::{arched_window, sign};
+use super::civic::sign;
 use super::forms::{
     arched_panel, bulbs, clock, colonnade, figure, lattice, lattice_tower, pediment,
     ring_of_columns, us_flag,
@@ -15,7 +15,7 @@ use super::neon;
 use super::stage::{Stage, circle, plan};
 use super::style::{Finish, Glow, Pattern};
 use crate::kit::{self, Frame, Skin, skip};
-use crate::palette::{Font, Glass, Lamp};
+use crate::palette::{Font, Glass};
 
 fn solid(surface: &str, color: &str) -> Finish {
     Finish {
@@ -43,7 +43,7 @@ pub fn marquee(
     let h = 1.7;
     let w = width / 2.0;
     s.b.bar(body, f, u - w, u + w, v, v + h, 0.0, out, 0);
-    let board = Skin::from(s.p.lamp(Lamp::PanelWhite));
+    let board = Skin::from(s.m.board);
     let front = f.moved(u, 0.0, out);
     let mut faces = vec![(front, w)];
     for side in [-1.0f32, 1.0] {
@@ -106,7 +106,7 @@ fn brick_box(s: &mut Stage, surface: &str, color: &str, h: f32) -> (Frame, f32, 
 /// Brick front with a round-gabled corner tower and an arched V marquee.
 pub fn fillmore(s: &mut Stage) {
     let ring = s.footprint(0);
-    let red = solid("BrickPainted", "a5492f");
+    let red = solid("BrickRed", "96523f");
     let (f, half, depth) = s.side(&ring, 180.0);
     s.volume(&red, &ring, [0.0, 8.8], RoofShape::Flat, 0.0);
     s.volume(
@@ -214,7 +214,7 @@ pub fn fillmore(s: &mut Stage) {
 pub fn ogden(s: &mut Stage) {
     let ring = s.footprint(0);
     let (f, half, _) = s.side(&ring, 180.0);
-    let tan = solid("Stucco", "c4906a");
+    let tan = solid("Stucco", "c9a68a");
     s.volume(&tan, &ring, [0.0, 9.0], RoofShape::Flat, 0.0);
     let cream = s.tint(Surface::Stucco, 0xe8dcc6);
     let green = s.tint(Surface::Stucco, 0x9aa58c);
@@ -289,7 +289,7 @@ pub fn ogden(s: &mut Stage) {
     let (bw, z0, z1) = (w - tower * 2.0 + 0.2, 3.7, 8.5);
     s.b.bar(s.paint(0x26262a), &f, -bw, bw, z0, z1, -0.1, 0.88, 0);
     s.b.rect(
-        s.p.lamp(Lamp::PanelWhite),
+        s.m.board,
         &board,
         -bw + 0.15,
         bw - 0.15,
@@ -372,7 +372,7 @@ pub fn ogden(s: &mut Stage) {
 pub fn bluebird(s: &mut Stage) {
     let (f, half, _) = brick_box(s, "BrickTan", "b99c74", 8.6);
     let trim = s.tint(Surface::Stucco, 0xe6dfd0);
-    let blue = s.paint(0x3f56b0);
+    let blue = s.paint(0x4d5f9e);
     let brown = s.tint(Surface::BrickBrown, 0x7c5a44);
     let w = half;
     s.b.bar(trim, &f, -w - 0.2, w + 0.2, 8.0, 8.7, -0.3, 0.45, 0);
@@ -518,7 +518,7 @@ pub fn bluebird(s: &mut Stage) {
 /// Cream terra-cotta temple front with a carved figure over a tall window.
 pub fn mayan(s: &mut Stage) {
     let ring = s.footprint(0);
-    let (f, half, _) = s.side(&ring, 90.0);
+    let (f, half, _) = s.side(&ring, 270.0);
     s.volume(
         &solid("BrickRed", "8d5a48"),
         &ring,
@@ -728,13 +728,13 @@ pub fn mayan(s: &mut Stage) {
     }
     if s.near() {
         s.lamp(f.at(0.0, 3.0, 1.6), Glow::Bulb.color(), 500.0, 16.0);
-        s.lamp(f.at(0.0, 8.0, 3.6), Glow::Orange.color(), 220.0, 16.0);
+        s.lamp(f.at(0.0, 8.0, 3.6), Glow::Orange.color(), 110.0, 16.0);
     }
 }
 
 pub fn aurora_fox(s: &mut Stage) {
     let ring = s.footprint(0);
-    let (f, half, depth) = s.side(&ring, 180.0);
+    let (f, half, depth) = s.side(&ring, 0.0);
     let hut = solid("MetalCorrugated", "9a9d9e");
     let cream = Finish {
         roof: None,
@@ -891,37 +891,6 @@ pub fn rossonian(s: &mut Stage) {
 fn emblem(id: &str) -> (Vec<Vec<[f32; 2]>>, Glow) {
     let v = |p: &[[f32; 2]]| p.to_vec();
     match id {
-        "sign-chuckwagon" => (
-            vec![
-                // Hat, head, shoulders, and a waving arm.
-                v(&[
-                    [-0.5, 1.5],
-                    [0.5, 1.5],
-                    [0.25, 1.6],
-                    [0.2, 1.95],
-                    [-0.2, 1.95],
-                    [-0.25, 1.6],
-                    [-0.5, 1.5],
-                ]),
-                v(&[[-0.2, 1.5], [-0.18, 1.2], [0.18, 1.2], [0.2, 1.5]]),
-                v(&[
-                    [-0.18, 1.2],
-                    [-0.5, 1.05],
-                    [-0.45, 0.3],
-                    [-0.3, 0.3],
-                    [-0.35, 0.0],
-                ]),
-                v(&[
-                    [0.18, 1.2],
-                    [0.5, 1.1],
-                    [0.85, 1.55],
-                    [0.75, 1.65],
-                    [0.45, 1.35],
-                ]),
-                v(&[[0.35, 1.0], [0.3, 0.3], [0.35, 0.0]]),
-            ],
-            Glow::Orange,
-        ),
         "sign-lazy-c" => (
             vec![v(&[[-0.6, 0.6], [-0.3, 1.0], [0.3, 1.0], [0.6, 0.6]])],
             Glow::Red,
@@ -990,23 +959,6 @@ fn emblem(id: &str) -> (Vec<Vec<[f32; 2]>>, Glow) {
             ])],
             Glow::White,
         ),
-        "sign-lakewood-lodge" => (
-            vec![v(&[
-                [0.0, 1.8],
-                [-0.4, 1.2],
-                [-0.2, 1.2],
-                [-0.6, 0.7],
-                [-0.3, 0.7],
-                [-0.8, 0.15],
-                [0.8, 0.15],
-                [0.3, 0.7],
-                [0.6, 0.7],
-                [0.2, 1.2],
-                [0.4, 1.2],
-                [0.0, 1.8],
-            ])],
-            Glow::Green,
-        ),
         "sign-ahwahnee" => (
             vec![v(&[
                 [0.0, 0.0],
@@ -1043,12 +995,325 @@ fn emblem(id: &str) -> (Vec<Vec<[f32; 2]>>, Glow) {
     }
 }
 
+/// Flat painted shape, visible from both sides.
+fn cutout(s: &mut Stage, f: &Frame, color: u32, d: f32, p: &[[f32; 2]]) {
+    let skin = Skin::new(s.m.sheet, kit::rgb(color));
+    let ring: Vec<Vec2> = p.iter().map(|&c| c.into()).collect();
+    let (pts, idx) = kit::triangulate(&kit::polygon(&ring));
+    for t in idx.as_chunks::<3>().0 {
+        let q = t.map(|i| pts[i as usize]).map(|c| f.at(c.x, c.y, d));
+        s.b.tri(skin, q);
+    }
+}
+
+/// Cowboy cook leaning on a plank sign over a blue ribbon.
+fn chuck_wagon_sign(s: &mut Stage) {
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    let (wood, dark, blue) = (s.paint(0x4a3026), s.paint(0x2e2622), s.paint(0x3a86ac));
+    for u in [-0.5, 0.9] {
+        s.b.tube(
+            dark,
+            f.at(u, 0.0, 0.0),
+            f.at(u, 4.4, 0.0),
+            0.1,
+            0.1,
+            8,
+            false,
+        );
+    }
+    for i in 0..6 {
+        let u = -0.6 + i as f32 * 0.42;
+        let top = 8.6 + [0.0, 0.25, 0.1, 0.3, 0.05, 0.2][i];
+        s.b.bar(wood, &f, u, u + 0.38, 4.6, top, -0.1, 0.1, 0);
+    }
+    s.b.bar(blue, &f, -0.3, 2.3, 7.7, 8.4, -0.16, 0.16, 0);
+    for i in 0..8 {
+        // The ribbon sags at both ends.
+        let u = -2.2 + i as f32 * 0.6;
+        let v = 3.7 - 0.05 * (i as f32 - 3.5).powi(2) * 0.5;
+        s.b.bar(blue, &f, u, u + 0.6, v, v + 1.4, -0.2, 0.2, 0);
+    }
+    for i in 0..3 {
+        let v = 2.7 - i as f32 * 0.5;
+        s.b.bar(s.paint(0xe0b030), &f, -0.4, 0.9, v, v + 0.38, -0.1, 0.1, 0);
+    }
+    for (g, m) in [(f, 1.0f32), (f.flipped(), -1.0)] {
+        let u = 0.72 * m;
+        neon::letters(
+            s,
+            &g,
+            [1.0 * m, 7.82, 0.18],
+            Font::Sans,
+            0.48,
+            None,
+            0xf2f0ea,
+            "DAVIES'",
+        );
+        let white = Some(Glow::White);
+        neon::letters(
+            s,
+            &g,
+            [u, 6.4, 0.13],
+            Font::Script,
+            0.9,
+            white,
+            0xf6f2e8,
+            "chuck",
+        );
+        neon::letters(
+            s,
+            &g,
+            [u, 5.3, 0.13],
+            Font::Script,
+            0.9,
+            white,
+            0xf6f2e8,
+            "wagon",
+        );
+        neon::letters(
+            s,
+            &g,
+            [0.2 * m, 3.8, 0.23],
+            Font::Poster,
+            1.0,
+            white,
+            0xf6f2e8,
+            "DINER",
+        );
+        if s.near() {
+            let edge = [
+                [-2.1, 3.5],
+                [2.1, 3.5],
+                [2.1, 5.0],
+                [-2.1, 5.0],
+                [-2.1, 3.5],
+            ];
+            bulb_path(s, &g, 0.24, &edge, 0.3);
+        }
+    }
+    // The cook stands at the left, as seen from the east.
+    let shapes: [(u32, &[[f32; 2]]); 8] = [
+        (
+            0x2f5f8c,
+            &[
+                [-1.8, 5.1],
+                [-1.5, 5.1],
+                [-1.2, 6.6],
+                [-1.0, 5.2],
+                [-0.8, 5.3],
+                [-0.8, 7.0],
+                [-1.7, 7.0],
+            ],
+        ),
+        (
+            0x4a2a1e,
+            &[[-1.9, 4.7], [-1.4, 4.7], [-1.5, 5.3], [-1.8, 5.3]],
+        ),
+        (
+            0xb83a2c,
+            &[
+                [-2.0, 8.6],
+                [-1.0, 8.6],
+                [-0.7, 7.6],
+                [-0.2, 7.9],
+                [-0.3, 8.1],
+                [-0.8, 8.0],
+                [-1.0, 7.2],
+                [-2.1, 7.2],
+            ],
+        ),
+        (
+            0xf0eee6,
+            &[[-1.8, 8.2], [-1.0, 8.2], [-0.8, 6.3], [-2.0, 6.3]],
+        ),
+        (0x4a8ac0, &[[-1.7, 8.75], [-1.1, 8.75], [-1.3, 8.2]]),
+        (
+            0xd8a480,
+            &[
+                [-1.65, 9.4],
+                [-1.15, 9.4],
+                [-1.15, 8.8],
+                [-1.4, 8.6],
+                [-1.65, 8.8],
+            ],
+        ),
+        (
+            0xe8e4d8,
+            &[
+                [-2.05, 9.35],
+                [-0.75, 9.35],
+                [-0.7, 9.5],
+                [-1.1, 9.55],
+                [-1.15, 9.95],
+                [-1.65, 9.95],
+                [-1.7, 9.55],
+                [-2.1, 9.5],
+            ],
+        ),
+        (
+            0xd8a480,
+            &[[-0.35, 8.1], [-0.15, 8.1], [-0.1, 8.5], [-0.35, 8.5]],
+        ),
+    ];
+    for (i, (color, p)) in shapes.into_iter().enumerate() {
+        for side in [-1.0, 1.0] {
+            cutout(s, &f, color, side * (0.1 + i as f32 * 0.012), p);
+        }
+    }
+    if s.near() {
+        s.lamp(f.at(0.0, 5.0, 2.5), Glow::Bulb.color(), 260.0, 16.0);
+        s.lamp(f.at(0.0, 5.0, -2.5), Glow::Bulb.color(), 260.0, 16.0);
+    }
+}
+
+/// Red and blue panels on a white pylon.
+fn la_vista_sign(s: &mut Stage) {
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    let (white, red, blue) = (s.paint(0xe8e8e4), s.paint(0xb03a34), s.paint(0x4a8fb8));
+    s.b.bar(white, &f, 0.4, 1.2, 0.0, 7.8, -0.15, 0.15, 0);
+    s.b.bar(red, &f, -2.6, 2.4, 5.9, 7.3, -0.3, 0.3, 0);
+    s.b.bar(blue, &f, -2.1, 2.7, 3.9, 5.8, -0.26, 0.26, 0);
+    for g in [f, f.flipped()] {
+        let m = g.r.dot(f.r);
+        let at = [-0.1 * m, 6.15, 0.33];
+        neon::letters(
+            s,
+            &g,
+            at,
+            Font::Script,
+            1.15,
+            Some(Glow::White),
+            0xf4f0e8,
+            "La Vista",
+        );
+        let at = [0.3 * m, 4.2, 0.29];
+        neon::letters(
+            s,
+            &g,
+            at,
+            Font::Poster,
+            1.3,
+            Some(Glow::Red),
+            0xc83a3a,
+            "MOTEL",
+        );
+        let e = [
+            [-2.0, 4.0],
+            [2.6, 4.0],
+            [2.6, 5.7],
+            [-2.0, 5.7],
+            [-2.0, 4.0],
+        ];
+        neon::trace(s, &g, 0.28, 0.025, Glow::Blue, &e.map(|[u, v]| [u * m, v]));
+    }
+    if s.near() {
+        s.lamp(f.at(0.0, 5.0, 2.5), Glow::Pink.color(), 180.0, 16.0);
+        s.lamp(f.at(0.0, 5.0, -2.5), Glow::Pink.color(), 180.0, 16.0);
+    }
+}
+
+/// Slanted green panel with an arrow of bulbs over a yellow notice board.
+fn lakewood_lodge_sign(s: &mut Stage) {
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    let green = s.paint(0x2f7044);
+    for u in [-1.5, 1.7] {
+        s.b.tube(
+            green,
+            f.at(u, 0.0, 0.0),
+            f.at(u, 5.4, 0.0),
+            0.16,
+            0.16,
+            10,
+            false,
+        );
+    }
+    let panel = [[-3.3, 4.8], [3.0, 4.6], [2.6, 7.5], [-3.6, 8.4]];
+    let roundel: Vec<[f32; 2]> = (0..20)
+        .map(|i| {
+            let a = i as f32 / 20.0 * TAU;
+            [-1.9 + a.cos() * 1.3, 9.0 + a.sin() * 1.3]
+        })
+        .collect();
+    for d in [-0.2, 0.2] {
+        cutout(s, &f, 0x2f7044, d, &panel);
+        cutout(s, &f, 0x2f7044, d, &roundel);
+        cutout(
+            s,
+            &f,
+            0xe8dcb0,
+            d,
+            &[
+                [-0.4, 9.6],
+                [2.6, 7.9],
+                [2.3, 7.5],
+                [3.7, 7.4],
+                [3.1, 8.6],
+                [2.8, 8.2],
+                [-0.2, 10.0],
+            ],
+        );
+    }
+    for i in 0..4 {
+        let [a, b] = [panel[i], panel[(i + 1) % 4]].map(|[u, v]| f.at(u, v, 0.0));
+        s.b.tube(green, a, b, 0.22, 0.22, 4, false);
+    }
+    s.b.bar(s.paint(0xe6c81e), &f, -1.3, 1.5, 2.2, 4.4, -0.1, 0.1, 0);
+    for g in [f, f.flipped()] {
+        let m = g.r.dot(f.r);
+        let cream = 0xf4e8c8;
+        let at = [-0.2 * m, 6.4, 0.24];
+        neon::letters(
+            s,
+            &g,
+            at,
+            Font::Script,
+            1.35,
+            Some(Glow::Gold),
+            cream,
+            "Lakewood",
+        );
+        let at = [-0.2 * m, 5.0, 0.24];
+        neon::letters(s, &g, at, Font::Sans, 1.4, Some(Glow::Gold), cream, "LODGE");
+        for (i, line) in ["LOW RATES", "KITCHEN APT.", "WEEKLY RATE"]
+            .into_iter()
+            .enumerate()
+        {
+            let at = [0.1 * m, 3.8 - i as f32 * 0.62, 0.12];
+            neon::letters(s, &g, at, Font::Sans, 0.26, None, 0x201c18, line);
+        }
+        if s.near() {
+            let arrow = [[-0.3, 9.75], [2.75, 8.0]].map(|[u, v]| [u * m, v]);
+            bulb_path(s, &g, 0.24, &arrow, 0.22);
+        }
+        let ring: Vec<[f32; 2]> = roundel.iter().map(|&[u, v]| [u * m, v]).collect();
+        neon::trace(s, &g, 0.24, 0.04, Glow::Gold, &ring);
+        neon::letters(
+            s,
+            &g,
+            [-1.9 * m, 8.4, 0.24],
+            Font::Script,
+            1.3,
+            None,
+            cream,
+            "L",
+        );
+    }
+    if s.near() {
+        s.lamp(f.at(0.0, 6.0, 2.5), Glow::Gold.color(), 200.0, 16.0);
+        s.lamp(f.at(0.0, 6.0, -2.5), Glow::Gold.color(), 200.0, 16.0);
+    }
+}
+
 /// Pylon sign at a Colfax motel or diner.
 pub fn motel_sign(s: &mut Stage) {
     let id = s.entry.id.clone();
+    match id.as_str() {
+        "sign-chuckwagon" => return chuck_wagon_sign(s),
+        "sign-la-vista" => return la_vista_sign(s),
+        "sign-lakewood-lodge" => return lakewood_lodge_sign(s),
+        _ => {}
+    }
     let (name, second, color, trim, glow) = match id.as_str() {
-        "sign-chuckwagon" => ("CHUCK WAGON", "DINER", 0xc8642a, 0x6e2f16, Glow::Red),
-        "sign-la-vista" => ("LA VISTA", "MOTEL", 0xd8608c, 0x2a9a9a, Glow::Pink),
         "sign-riviera" => ("RIVIERA", "MOTEL", 0xb82a24, 0xf0ece0, Glow::Red),
         "sign-branding-iron" => ("BRANDING IRON", "MOTEL", 0x5c3a22, 0xd8b070, Glow::Orange),
         "sign-lazy-c" => ("LAZY C", "MOTEL", 0xf0ece0, 0x8a2a20, Glow::Red),
@@ -1056,13 +1321,6 @@ pub fn motel_sign(s: &mut Stage) {
         "sign-kings-inn" => ("KINGS INN", "VACANCY", 0x9c2420, 0xd8a63a, Glow::Gold),
         "sign-mon-chalet" => ("MON CHALET", "MOTEL", 0x5a3b28, 0xe8dcc0, Glow::Blue),
         "sign-white-swan" => ("WHITE SWAN", "MOTEL", 0x24508c, 0xf0f0ec, Glow::White),
-        "sign-lakewood-lodge" => (
-            "LAKEWOOD LODGE",
-            "COLOR TV",
-            0x24583a,
-            0xe8dcb0,
-            Glow::Green,
-        ),
         _ => ("AHWAHNEE", "MOTEL", 0xb8662a, 0x2f6e66, Glow::Orange),
     };
     // Stands beside the street, across the traffic.
@@ -1136,7 +1394,9 @@ pub fn motel_sign(s: &mut Stage) {
 /// each side of the middle tier, and a tiered fountain.
 pub fn casa_bonita(s: &mut Stage) {
     let ring = s.footprint(0);
-    let (f, half, _) = s.side(&ring, 0.0);
+    let (f, half, _) = s.side(&ring, 180.0);
+    // The entrance stands back from the kitchen wing.
+    let f = f.moved(0.0, 0.0, -5.6);
     s.volume(
         &solid("Stucco", "d9b7a4"),
         &ring,
@@ -1164,7 +1424,7 @@ pub fn casa_bonita(s: &mut Stage) {
     let tile = s.tint(Surface::RoofTile, 0xa65a40);
     s.b.bar(tile, &f, -w - 0.3, w + 0.3, 7.4, 7.9, -0.2, 1.0, 0);
     // Porch at the foot of the tower: four piers, with an arch on each side.
-    let m = f.moved(0.0, 0.0, 3.4);
+    let m = f.moved(-4.0, 0.0, 4.4);
     let b = 5.2;
     s.block(&pink, &m, [-b, b], [4.6, 10.6], [-b, b]);
     let k8 = if s.near() { 12 } else { 6 };
@@ -1213,7 +1473,7 @@ pub fn casa_bonita(s: &mut Stage) {
     let ink = 0x6b1d3f;
     if !s.far() {
         for (u, t) in [(-3.3, "Casa"), (3.15, "Bonita")] {
-            let h = if t == "Casa" { 2.0 } else { 1.75 };
+            let h = if t == "Casa" { 1.55 } else { 1.4 };
             neon::letters(
                 s,
                 &face,
@@ -1238,7 +1498,7 @@ pub fn casa_bonita(s: &mut Stage) {
         18.9,
         &[(1.0, 0.0), (1.12, 0.3), (1.12, 0.8), (0.0, 0.8)],
     );
-    for q in 0..8 {
+    for q in 0..if s.far() { 0 } else { 8 } {
         let g = m.turned(q as f32 * TAU / 8.0).moved(0.0, 0.0, 4.12);
         let e = m.turned((q as f32 + 0.5) * TAU / 8.0);
         s.b.tube(
@@ -1341,17 +1601,12 @@ pub fn casa_bonita(s: &mut Stage) {
     if s.near() {
         for d in [-1.0f32, 1.0] {
             let at = m.at(d * 9.0, 0.4, 9.0);
-            s.floodlight(at, m.at(0.0, 13.0, 0.0), 16_000.0);
-            s.lamp(
-                m.at(d * 4.2, 11.5, b + 1.6),
-                [1.0, 0.12, 0.75],
-                1600.0,
-                16.0,
-            );
+            s.floodlight(at, m.at(0.0, 13.0, 0.0), 6000.0);
+            s.lamp(m.at(d * 4.2, 11.5, b + 1.6), [1.0, 0.12, 0.75], 500.0, 16.0);
         }
-        s.lamp(m.at(0.0, 3.6, 0.0), [1.0, 0.25, 0.7], 900.0, 14.0);
+        s.lamp(m.at(0.0, 3.6, 0.0), [1.0, 0.25, 0.7], 350.0, 14.0);
         s.lamp(c + Vec3::Z * 1.2, [0.9, 0.95, 1.0], 500.0, 12.0);
-        s.floodlight(m.at(0.0, 11.4, 5.4), m.at(0.0, 22.0, 0.0), 3000.0);
+        s.floodlight(m.at(0.0, 11.4, 5.4), m.at(0.0, 22.0, 0.0), 1200.0);
     }
 }
 
@@ -1572,56 +1827,77 @@ pub fn horse(s: &mut Stage, f: &Frame, h: f32, color: u32) {
     }
 }
 
+/// Masonry and teal glass around a maroon drum with a shallow dome.
 pub fn ball_arena(s: &mut Stage) {
-    s.massing();
-    let ring = s.footprint(0);
-    let (f, half, _) = s.side(&ring, 45.0);
-    let steel = s.paint(0xe8ecee);
-    let z = 20.5;
-    let mut text = |f: &Frame, u: f32| {
+    s.parts(|p| p.z[0] < 1900);
+    let Some(oval) = s.massing.part.iter().find(|p| p.z[0] == 2000 && p.rise > 0) else {
+        return;
+    };
+    let ring = oval.outline();
+    let c = kit::centroid(&ring);
+    let maroon = s.tint(Surface::MetalPanel, 0x743038);
+    let dark = s.paint(0x33363a);
+    let gray = s.tint(Surface::MetalPanel, 0xb4b8b9);
+    profile(&mut s.b, maroon, &ring, 14.0, &[(0.98, 0.0), (0.98, 10.6)]);
+    profile(
+        &mut s.b,
+        dark,
+        &ring,
+        24.4,
+        &[(0.98, 0.0), (1.05, 0.5), (1.05, 1.2), (1.0, 1.4)],
+    );
+    profile(
+        &mut s.b,
+        gray,
+        &ring,
+        25.8,
+        &[(1.0, 0.0), (0.8, 1.6), (0.5, 3.0), (0.2, 3.7), (0.0, 3.8)],
+    );
+    for bearing in [45.0f32, 225.0, 330.0] {
+        let a = (90.0 - bearing).to_radians();
+        let to = Vec2::from_angle(a);
+        let out = ring.iter().map(|p| (*p - c).dot(to)).fold(0.0, f32::max);
+        let f = Frame::facing((c + to * (out * 0.985)).extend(0.0), a);
         neon::letters(
             s,
-            f,
-            [u, z, 0.8],
+            &f,
+            [0.0, 18.9, 0.5],
             Font::Sans,
             3.0,
             Some(Glow::White),
             0xffffff,
             "BALL ARENA",
         );
-    };
-    text(&f, 0.0);
-    let (g, _, _) = s.side(&ring, 225.0);
-    neon::letters(
-        s,
-        &g,
-        [0.0, z, 0.8],
-        Font::Sans,
-        3.0,
-        Some(Glow::White),
-        0xffffff,
-        "BALL ARENA",
-    );
-    if !s.far() {
-        for u in [-half * 0.6, half * 0.6] {
-            s.b.tube(
-                steel,
-                f.at(u, 0.0, 3.0),
-                f.at(u, 24.0, 1.0),
-                0.4,
-                0.25,
-                8,
-                true,
-            );
+    }
+    // Blue banners between masonry piers along the southwest.
+    let body = s.footprint(0);
+    if s.near() {
+        for i in 0..body.len() {
+            let (a, z) = (body[i], body[(i + 1) % body.len()]);
+            let w = a.distance(z);
+            if w < 9.0 {
+                continue;
+            }
+            let f = Frame::wall(a.extend(0.0), z.extend(0.0));
+            for k in 0..(w / 9.0) as u32 {
+                let u = 4.5 + k as f32 * 9.0;
+                let skin = [s.paint(0x1f3f77), s.paint(0x7a2036)][k as usize % 2];
+                s.b.bar(skin, &f, u - 0.6, u + 0.6, 6.0, 12.5, 0.1, 0.25, 0);
+            }
         }
     }
 }
 
 pub fn coors_field(s: &mut Stage) {
-    s.massing();
+    // Far away, the roofline of the stands is enough.
+    if s.far() {
+        s.parts(|p| p.finish != "steel" && p.ring.len() > 8);
+    } else {
+        s.massing();
+    }
     let ring = s.footprint(0);
     let (c, _, _) = kit::bounding_box(&ring);
-    // The entrance rotunda stands at 20th and Blake, the south corner.
+    // The entrance stands at 20th and Blake, the south corner.
     let to = Vec2::new(-0.35, -0.94);
     let corner = ring
         .iter()
@@ -1629,49 +1905,94 @@ pub fn coors_field(s: &mut Stage) {
         .max_by(|a, b| a.dot(to).total_cmp(&b.dot(to)))
         .unwrap_or(c);
     let out = (corner - c).normalize_or(to);
-    let f = Frame::facing((corner - out * 4.0).extend(0.0), out.y.atan2(out.x));
-    let brick = s.tint(Surface::BrickRed, 0x94543f);
-    let stone = s.tint(Surface::Stone, 0xd0bd98);
+    let r = 15.0;
+    let f = Frame::facing((corner - out * 10.0).extend(0.0), out.y.atan2(out.x));
+    let brick = s.tint(Surface::BrickRed, 0xb0745c);
+    let stone = s.tint(Surface::Stone, 0xd8c6a8);
     let green = s.paint(0x2f4f4f);
-    let k = s.sides(9.0);
-    s.b.lathe(brick, f.o, &[(9.5, -2.0), (9.5, 24.0)], k);
+    let k = s.sides(r);
     s.b.lathe(
-        stone,
-        f.o,
-        &[(9.6, 6.0), (10.0, 6.3), (10.0, 7.0), (9.6, 7.2)],
-        k,
-    );
-    s.b.lathe(
-        stone,
+        brick,
         f.o,
         &[
-            (9.6, 22.6),
-            (10.6, 23.4),
-            (10.6, 24.6),
-            (9.2, 24.8),
-            (0.0, 24.8),
+            (r, -2.0),
+            (r, 17.0),
+            (r - 3.0, 17.0),
+            (r - 3.0, 20.0),
+            (0.0, 20.0),
         ],
         k,
     );
-    for i in -2..=2 {
-        let g = f.turned(i as f32 * 0.5).moved(0.0, 0.0, 9.55);
-        arched_window(s, &g, stone, 0.0, [8.6, 15.0], 3.0, 0.5, 5);
-        arched_panel(&mut s.b, s.p.void.into(), &g, [0.0, 0.0], 3.2, 3.8, 0.05, 8);
+    let bands = [(5.6, 0.7), (16.4, 0.7)];
+    for (z, h) in bands.into_iter().skip(if s.far() { 2 } else { 0 }) {
+        s.b.lathe(
+            stone,
+            f.o,
+            &[(r, z), (r + 0.3, z), (r + 0.3, z + h), (r, z + h)],
+            k,
+        );
     }
-    let g = f.moved(0.0, 0.0, 9.9);
-    s.b.disc(stone, g.at(0.0, 26.0, 0.0), g.n, 3.2, 20);
-    s.b.disc(stone, g.at(0.0, 26.0, -0.5), -g.n, 3.2, 20);
-    clock(s, &g, 0.0, 26.0, 2.6, 0.06, true);
-    neon::letters(
-        s,
-        &g,
-        [0.0, 19.4, 0.6],
-        Font::Sans,
-        1.9,
-        Some(Glow::Purple),
-        0xffffff,
-        "COORS FIELD",
-    );
+    let blue = s.p.glass(Glass::Blue);
+    // The clock's pier between two bays, with a pier at each end.
+    for (a, w) in [(0.0f32, 2.8), (-0.94, 1.6), (0.94, 1.6)] {
+        let g = f.turned(a).moved(0.0, 0.0, r);
+        let top = if a == 0.0 { 25.0 } else { 20.6 };
+        s.b.bar(brick, &g, -w, w, -2.0, top, -3.0, 0.7, 0);
+        s.b.bar(stone, &g, -w - 0.1, w + 0.1, 5.6, 6.3, 0.0, 0.8, skip::BACK);
+        s.b.bar(stone, &g, -w - 0.1, w + 0.1, 19.4, 20.0, -3.1, 0.8, 0);
+    }
+    for a in [-0.47f32, 0.47] {
+        let g = f.turned(a).moved(0.0, 0.0, r + 0.02);
+        s.b.rect(s.p.void, &g, -3.4, 3.4, 0.0, 4.8, 0.3);
+        for (u, v) in [-2.6, 0.0, 2.6]
+            .into_iter()
+            .flat_map(|u| [(u, 7.6), (u, 12.0)])
+        {
+            s.b.rect(stone, &g, u - 0.95, u + 0.95, v - 0.3, v + 3.4, 0.12);
+            s.b.rect(blue, &g, u - 0.75, u + 0.75, v, v + 3.1, 0.16);
+        }
+        // Open steel gallery under the letters.
+        s.b.bar(green, &g, -4.6, 4.6, 20.0, 20.5, -2.6, 0.6, 0);
+        if !s.far() {
+            for u in [-3.4, 0.0, 3.4] {
+                s.b.bar(green, &g, u - 0.15, u + 0.15, 17.0, 20.0, -0.2, 0.2, 0);
+            }
+        }
+        let text = if a < 0.0 { "COORS" } else { "FIELD" };
+        neon::letters(
+            s,
+            &g,
+            [0.0, 20.9, 0.5],
+            Font::Sans,
+            2.7,
+            Some(Glow::White),
+            0xf4f2ea,
+            text,
+        );
+    }
+    let g = f.moved(0.0, 0.0, r + 0.7);
+    s.b.disc(stone, g.at(0.0, 24.6, 0.02), g.n, 2.7, 24);
+    clock(s, &g, 0.0, 24.6, 2.4, 0.06, true);
+    let hood = |i: u32| {
+        let a = i as f32 / 10.0 * PI;
+        (3.0 * a.cos(), 24.6 + 3.0 * a.sin())
+    };
+    for i in 0..10 {
+        let ((u0, z0), (u1, z1)) = (hood(i), hood(i + 1));
+        let q = [
+            g.at(u0, z0, 0.6),
+            g.at(u0, z0, -3.8),
+            g.at(u1, z1, -3.8),
+            g.at(u1, z1, 0.6),
+        ];
+        s.b.quad(green, q);
+        s.b.quad(green, [q[0], q[3], q[2], q[1]]);
+        let q = [g.at(0.0, 24.6, 0.0), g.at(u0, z0, 0.0), g.at(u1, z1, 0.0)];
+        s.b.tri(brick, q);
+    }
+    if s.near() {
+        us_flag(s, f.at(0.0, 27.0, r - 1.0), 9.0);
+    }
     // Light towers around the bowl.
     if !s.far() {
         for i in 0..6 {
@@ -1697,60 +2018,421 @@ pub fn coors_field(s: &mut Stage) {
     }
 }
 
+/// Two-story saloon of flaking whitewashed brick with a red awning and
+/// antlers.
+pub fn buckhorn(s: &mut Stage) {
+    let ring = s.footprint(0);
+    let (f, half, depth) = s.side(&ring, 270.0);
+    let brick = Finish {
+        pattern: Pattern::Grid,
+        surface: "BrickPainted".into(),
+        color: "b58f80".into(),
+        bay: 3.4,
+        story: 4.6,
+        window: [1.0, 2.0],
+        glass: "Home".into(),
+        ..Finish::default()
+    };
+    let w = half.min(4.8);
+    let plain = solid("BrickPainted", "c4a89a");
+    s.volume(&brick, &ring, [0.0, 4.4], RoofShape::Flat, 0.0);
+    s.block(&brick, &f, [-w, w], [0.0, 9.4], [-depth.min(24.0), -0.1]);
+    s.block(&plain, &f, [-w, w], [0.0, 9.4], [-0.3, 0.0]);
+    let trim = s.paint(0x2c2624);
+    let red = s.paint(0xa81e2c);
+    let bone = s.paint(0xece6d8);
+    s.b.bar(trim, &f, -w - 0.15, w + 0.15, 9.0, 9.8, -0.3, 0.35, 0);
+    s.b.rect(bone, &f, -w + 0.3, w - 0.3, 0.0, 1.1, 0.02);
+    s.b.rect(
+        s.p.glass(Glass::Shop),
+        &f,
+        -w + 0.4,
+        w - 0.4,
+        1.1,
+        2.9,
+        0.04,
+    );
+    s.b.rect(trim, &f, -1.0, 1.0, 0.0, 2.9, 0.06);
+    for i in -1..=1 {
+        let u = i as f32 * w * 0.6;
+        s.b.bar(trim, &f, u - 0.7, u + 0.7, 7.6, 7.9, 0.0, 0.12, 0);
+        s.b.rect(s.p.glass(Glass::Home), &f, u - 0.5, u + 0.5, 5.3, 7.6, 0.04);
+        s.b.rect(red, &f, u - 0.5, u + 0.5, 6.7, 7.6, 0.06);
+        if s.near() {
+            // Mounted antlers.
+            for side in [-1.0f32, 1.0] {
+                let p = [(0.0, 8.3), (0.35, 8.4), (0.6, 8.75), (0.5, 9.1)]
+                    .map(|(du, v)| f.at(u + side * du, v, 0.3));
+                s.b.pipe(bone, &p, 0.035, 4);
+                s.b.tube(bone, p[2], p[2] + Vec3::Z * 0.4, 0.03, 0.01, 4, false);
+            }
+        }
+    }
+    // Awning.
+    let (hi, lo) = ((4.7, 0.05), (3.1, 1.6));
+    let q = [(-w, lo), (w, lo), (w, hi), (-w, hi)].map(|(u, (v, d))| f.at(u, v, d));
+    s.b.quad(red, q);
+    for u in [-w, w] {
+        let t = [
+            f.at(u, lo.0, lo.1),
+            f.at(u, hi.0, hi.1),
+            f.at(u, lo.0, 0.05),
+        ];
+        s.b.tri(red, t);
+        s.b.tri(red, [t[0], t[2], t[1]]);
+    }
+    s.b.bar(red, &f, -w, w, 2.8, 3.1, 1.55, 1.6, 0);
+    let n = (q[1] - q[0]).cross(q[3] - q[0]).normalize_or(f.n);
+    let slope = Frame {
+        o: f.at(0.0, 3.5, 1.25),
+        r: f.r,
+        up: n.cross(f.r),
+        n,
+    };
+    let white = 0xf4eee4;
+    let at = [0.0, 0.1, 0.03];
+    neon::letters(
+        s,
+        &slope,
+        at,
+        Font::Poster,
+        0.75,
+        None,
+        white,
+        "BUCKHORN EXCHANGE",
+    );
+    let at = [0.0, 2.88, 1.62];
+    neon::letters(
+        s,
+        &f,
+        at,
+        Font::Sans,
+        0.18,
+        None,
+        white,
+        "DENVER'S OLDEST RESTAURANT",
+    );
+    if s.near() {
+        s.lamp(f.at(0.0, 5.4, 1.2), Glow::Bulb.color(), 200.0, 10.0);
+    }
+}
+
+/// Brick power house of 1901 with arches under a low gable, facing the river.
+pub fn powerhouse(s: &mut Stage) {
+    let ring = s.footprint(0);
+    let (a, z) = (ring[ring.len() - 1], ring[0]);
+    let f = Frame::wall(a.extend(0.0), z.extend(0.0));
+    let w = a.distance(z) / 2.0;
+    let f = f.moved(w, 0.0, 0.0);
+    let l = 84.0;
+    let brick = Finish {
+        roof: Some("a9b0b2".into()),
+        ..solid("BrickRed", "a8553c")
+    };
+    let trim = s.tint(Surface::BrickRed, 0x8a4330);
+    let glass = Skin::from(s.p.glass(Glass::Office));
+    s.volume(
+        &brick,
+        &plan(&f, [-w, w], [-l, 0.0]),
+        [0.0, 20.0],
+        RoofShape::Gabled,
+        6.0,
+    );
+    let g = f.moved(0.0, 0.0, 0.03);
+    for (u, r, v) in [
+        (-w * 0.62, 5.6, 8.6),
+        (0.0, 7.2, 10.0),
+        (w * 0.62, 5.6, 8.6),
+    ] {
+        let n = if s.near() { 14 } else { 6 };
+        let arch: Vec<Vec3> = (0..=n)
+            .map(|i| {
+                let a = PI * i as f32 / n as f32;
+                g.at(u - a.cos() * r, v + a.sin() * r * 0.6, 0.0)
+            })
+            .collect();
+        s.b.pipe(trim, &arch, 0.28, 5);
+        s.b.disc(glass, g.at(u, v + r * 0.2, 0.02), g.n, 1.2, 16);
+        for d in [-3.0, 0.0, 3.0] {
+            let at = u + d * r / 6.4;
+            arched_panel(&mut s.b, glass, &g, [at, 0.6], 1.8, 3.4, 0.02, 8);
+            arched_panel(&mut s.b, glass, &g, [at, 5.0], 1.4, 7.0, 0.02, 8);
+        }
+    }
+    let at = [0.0, 16.3, 0.2];
+    neon::letters(
+        s,
+        &g,
+        at,
+        Font::Sans,
+        0.85,
+        None,
+        0xf2f0ea,
+        "RECREATIONAL EQUIPMENT, INC.",
+    );
+    for q in [-FRAC_PI_2, FRAC_PI_2] {
+        let g = f
+            .moved(q.signum() * w, 0.0, -l / 2.0)
+            .turned(q)
+            .moved(0.0, 0.0, 0.03);
+        for i in 0..12 {
+            let u = (i as f32 + 0.5) * l / 12.0 - l / 2.0;
+            arched_panel(&mut s.b, glass, &g, [u, 1.0], 2.8, 9.2, 0.02, 8);
+            if !s.far() {
+                s.b.bar(trim, &g, u + 2.9, u + 4.1, 0.0, 13.0, 0.0, 0.35, skip::BACK);
+            }
+        }
+    }
+    if s.near() {
+        for u in [-w * 0.5, w * 0.5] {
+            s.floodlight(f.at(u, 0.4, 7.0), f.at(u, 10.0, 0.0), 2500.0);
+        }
+    }
+}
+
+/// White metal prow over a charcoal base, with a mural and a colored sign on
+/// the entrance side.
+pub fn convergence_station(s: &mut Stage) {
+    s.massing();
+    let ring = s.footprint(0);
+    let dark = s.paint(0x2c2d31);
+    for i in 0..ring.len() {
+        let (a, z) = (ring[i], ring[(i + 1) % ring.len()]);
+        let f = Frame::wall(a.extend(0.0), z.extend(0.0));
+        s.b.rect(dark, &f, 0.0, a.distance(z), 0.0, 6.5, 0.05);
+    }
+    let (f, half, _) = s.side(&ring, 58.0);
+    let w = half.min(13.0);
+    s.b.bar(dark, &f, -w, w, 0.0, 14.0, -3.0, 0.1, 0);
+    let mural = s.m.picture("convergence", super::art::convergence);
+    s.b.picture(mural, &f, [-w, w, 0.2, 9.0], 0.13, [0.0, 0.0, 1.0, 1.0]);
+    let rows = [
+        (
+            "MEOW",
+            11.2,
+            [
+                (Glow::Pink, 0xd0408a),
+                (Glow::Blue, 0x3a9ad8),
+                (Glow::Gold, 0xf2d040),
+                (Glow::Green, 0x7ac84a),
+            ],
+        ),
+        (
+            "WOLF",
+            8.3,
+            [
+                (Glow::Green, 0x7ac84a),
+                (Glow::Blue, 0x3a9ad8),
+                (Glow::Green, 0x7ac84a),
+                (Glow::Pink, 0xd0408a),
+            ],
+        ),
+    ];
+    for (word, v, colors) in rows {
+        for (i, (c, (glow, color))) in word.chars().zip(colors).enumerate() {
+            let u = w * 0.42 + (i as f32 - 1.5) * 2.5;
+            let at = [u, v, 0.6];
+            neon::letters(
+                s,
+                &f,
+                at,
+                Font::Poster,
+                2.7,
+                Some(glow),
+                color,
+                &c.to_string(),
+            );
+        }
+    }
+    if s.near() {
+        for u in [-w * 0.6, w * 0.2] {
+            s.floodlight(f.at(u, 0.3, 6.0), f.at(u, 6.0, 0.0), 2600.0);
+        }
+    }
+}
+
+/// Mountain lodge blown up to eleven stories: cream walls, brown upper
+/// floors, and rows of gables.
+pub fn lodge(s: &mut Stage) {
+    let ring = s.footprint(0);
+    let wall = |color: &str, frame: &str| Finish {
+        pattern: Pattern::Grid,
+        surface: "Stucco".into(),
+        color: color.into(),
+        frame: frame.into(),
+        glass: "Office".into(),
+        bay: 4.0,
+        story: 3.4,
+        window: [1.9, 2.0],
+        roof: Some("5c6064".into()),
+        ..Finish::default()
+    };
+    let (cream, brown) = (wall("d8ccb2", "e8e0cc"), wall("5a4638", "3a2e26"));
+    s.volume(&cream, &ring, [0.0, 27.2], RoofShape::Flat, 0.0);
+    s.volume(&brown, &ring, [27.2, 34.0], RoofShape::Flat, 0.0);
+    let slate = s.tint(Surface::MetalPanel, 0x666b70);
+    let stone = s.tint(Surface::Stone, 0x8a7a66);
+    for i in 0..ring.len() {
+        let (a, z) = (ring[i], ring[(i + 1) % ring.len()]);
+        let w = a.distance(z);
+        if w < if s.far() { 24.0 } else { 12.0 } {
+            continue;
+        }
+        let f = Frame::wall(a.extend(0.0), z.extend(0.0));
+        s.b.bar(stone, &f, 0.0, w, 0.0, 6.6, 0.0, 0.5, skip::BACK);
+        // A steep roof slope behind the eaves.
+        let q = [
+            (0.0, 34.0, 1.2),
+            (w, 34.0, 1.2),
+            (w - 5.0, 41.0, -8.0),
+            (5.0, 41.0, -8.0),
+        ];
+        s.b.quad(slate, q.map(|(u, v, d)| f.at(u, v, d)));
+        let n = (w / 24.0).round().max(1.0) as u32;
+        for k in 0..n {
+            if s.far() && k % 2 == 1 {
+                continue;
+            }
+            let g = f.moved(w * (k as f32 + 0.5) / n as f32, 0.0, 0.0);
+            let h = (w / n as f32 * 0.34).min(8.0);
+            s.block(&cream, &g, [-h, h], [0.0, 30.6], [-2.0, 1.4]);
+            s.block(&brown, &g, [-h, h], [30.6, 37.4], [-2.0, 1.4]);
+            pediment(
+                &mut s.b,
+                slate,
+                &g,
+                [-h - 1.2, h + 1.2],
+                37.4,
+                h * 0.75,
+                [-10.0, 2.4],
+            );
+        }
+    }
+    // Glass hall under a wide gable.
+    let (f, _, _) = s.side(&ring, 180.0);
+    let hall = f.moved(0.0, 0.0, 14.0);
+    let timber = s.paint(0x6a4a34);
+    let glass = Skin::from(s.p.glass(Glass::Blue));
+    s.b.bar(glass, &hall, -17.0, 17.0, 0.0, 6.0, -16.0, 0.0, 0);
+    s.b.tri(
+        glass,
+        [
+            hall.at(-17.0, 6.0, 0.0),
+            hall.at(17.0, 6.0, 0.0),
+            hall.at(0.0, 16.0, 0.0),
+        ],
+    );
+    for side in [-1.0f32, 1.0] {
+        let q = [
+            (20.0, 4.6, 2.0),
+            (20.0, 4.6, -16.0),
+            (0.0, 16.6, -16.0),
+            (0.0, 16.6, 2.0),
+        ];
+        let q = q.map(|(u, v, d)| hall.at(side * u, v, d));
+        s.b.quad(
+            slate,
+            if side > 0.0 {
+                q
+            } else {
+                [q[3], q[2], q[1], q[0]]
+            },
+        );
+        s.b.tube(
+            timber,
+            hall.at(side * 18.0, 5.4, 0.6),
+            hall.at(0.0, 16.0, 0.6),
+            0.5,
+            0.5,
+            6,
+            false,
+        );
+        s.b.tube(
+            timber,
+            hall.at(side * 9.0, 0.0, 0.6),
+            hall.at(side * 9.0, 10.6, 0.6),
+            0.4,
+            0.4,
+            6,
+            false,
+        );
+    }
+}
+
 /// Barrel-roofed arena beside I-70.
 pub fn coliseum(s: &mut Stage) {
     let ring = s.footprint(0);
     let (c, axis, half) = kit::bounding_box(&ring);
-    let conc = solid("ConcretePanel", "c4b698");
     let f = Frame::facing((c + axis * half.x).extend(0.0), axis.y.atan2(axis.x));
-    let (w, l) = (half.y, half.x * 2.0);
-    s.volume(&conc, &ring, [0.0, 9.0], RoofShape::Flat, 0.0);
-    let hall = Finish {
-        roof: Some("b9b4a8".into()),
-        ..conc.clone()
-    };
+    let (w, l) = (half.y * 0.92, half.x * 2.0);
     s.volume(
-        &hall,
-        &plan(&f, [-w * 0.86, w * 0.86], [-l * 0.93, -l * 0.07]),
-        [8.0, 25.0],
-        RoofShape::Round,
-        12.0,
+        &solid("ConcretePanel", "b9b4a6"),
+        &ring,
+        [0.0, 5.5],
+        RoofShape::Flat,
+        0.0,
     );
-    for g in [
-        f.moved(0.0, 0.0, -l * 0.07),
-        f.flipped().moved(0.0, 0.0, l * 0.93),
-    ] {
-        sign(
-            s,
-            &g,
-            [0.0, 14.2, 0.05],
-            Font::Sans,
-            2.0,
-            0x5a2c22,
-            "DENVER COLISEUM",
-        );
-        s.b.rect(
-            s.p.glass(Glass::Office),
-            &g,
-            -w * 0.5,
-            w * 0.5,
-            9.4,
-            12.6,
-            0.04,
-        );
+    let conc = s.tint(Surface::ConcretePanel, 0xbdb8aa);
+    let roof = s.tint(Surface::ConcretePanel, 0xcdc8bb);
+    // Segment of a circle that springs from low walls.
+    let rise = 25.0 - 4.5;
+    let radius = (w * w + rise * rise) / (2.0 * rise);
+    let sweep = (w / radius).asin();
+    let n = if s.far() { 10 } else { 28 };
+    let arc: Vec<(f32, f32)> = (0..=n)
+        .map(|i| {
+            let a = sweep * (2.0 * i as f32 / n as f32 - 1.0);
+            (radius * a.sin(), 25.0 - radius * (1.0 - a.cos()))
+        })
+        .collect();
+    let (d0, d1) = (-l * 0.97, -l * 0.04);
+    let ends = [f.moved(0.0, 0.0, d1), f.flipped().moved(0.0, 0.0, -d0)];
+    for p in arc.windows(2) {
+        let [(u0, z0), (u1, z1)] = [p[0], p[1]];
+        let q = [
+            f.at(u0, z0, d1),
+            f.at(u1, z1, d1),
+            f.at(u1, z1, d0),
+            f.at(u0, z0, d0),
+        ];
+        s.b.quad(roof, q);
+        for g in &ends {
+            let q = [
+                g.at(u0, 0.0, 0.0),
+                g.at(u1, 0.0, 0.0),
+                g.at(u1, z1, 0.0),
+                g.at(u0, z0, 0.0),
+            ];
+            s.b.quad(conc, q);
+        }
     }
-    // Ribs over the vault.
     if !s.far() {
-        let rib = s.tint(Surface::ConcretePanel, 0xd0c6ae);
-        for i in 0..=8 {
-            let d = -l * (0.07 + 0.86 * i as f32 / 8.0);
-            let arc: Vec<Vec3> = (0..=12)
-                .map(|k| {
-                    let (sn, cs) = (k as f32 / 12.0 * PI).sin_cos();
-                    f.at(-cs * w * 0.865, 13.0 + sn * 12.2, d)
-                })
-                .collect();
-            s.b.pipe(rib, &arc, 0.45, 5);
+        // Thick ribs over the vault, and one around each end.
+        for i in 0..=9 {
+            let d = d1 + (d0 - d1) * i as f32 / 9.0;
+            let rib: Vec<Vec3> = arc.iter().map(|&(u, z)| f.at(u, z + 0.1, d)).collect();
+            s.b.pipe(conc, &rib, 0.55, 5);
+        }
+    }
+    let glass = s.p.glass(Glass::Green);
+    for g in &ends {
+        // Blue on the plaza, and brown beside the highway.
+        let color = if g.n.x > 0.0 { 0x24509c } else { 0x5a2c22 };
+        let at = [0.0, 16.6, 0.5];
+        neon::letters(s, g, at, Font::Sans, 3.0, None, color, "DENVER COLISEUM");
+        s.b.bar(conc, g, -w * 0.66, w * 0.66, 6.6, 7.6, 0.0, 5.0, 0);
+        s.b.rect(glass, g, -w * 0.64, w * 0.64, 1.0, 6.6, 0.1);
+        s.b.rect(s.p.void, g, -w * 0.5, w * 0.5, 8.4, 12.2, 0.04);
+        if s.far() {
+            continue;
+        }
+        for i in -5..=5 {
+            let u = i as f32 * w * 0.1;
+            s.b.bar(conc, g, u - 0.4, u + 0.4, 7.6, 13.0, 0.0, 1.0, 0);
+        }
+        for i in -3..=3 {
+            let u = i as f32 * w * 0.2;
+            s.b.bar(conc, g, u - 0.3, u + 0.3, 0.0, 9.4, 0.1, 6.0, 0);
         }
     }
 }
@@ -2444,6 +3126,22 @@ pub fn larimer_square(s: &mut Stage) {
                 );
             }
         }
+        // Colorado flags hang across the street.
+        if i % 2 == 1 && !s.far() {
+            let sheet = |c: u32| Skin::new(s.m.sheet, kit::rgb(c));
+            let [blue, white, red, gold] = [0x1f3f8f, 0xf0f0ee, 0xbf2a30, 0xf2c23a].map(sheet);
+            for j in -2..=2 {
+                let g = Frame::facing(f.at(u, j as f32 * 4.2, 6.4), 224.0f32.to_radians());
+                for (k, c) in [blue, white, blue].into_iter().enumerate() {
+                    let u = k as f32 * 0.6 - 0.9;
+                    s.b.rect(c, &g, u, u + 0.6, -2.7, 0.0, 0.0);
+                }
+                for side in [g.moved(0.0, 0.0, 0.01), g.flipped().moved(0.0, 0.0, 0.01)] {
+                    s.b.disc(red, side.at(0.0, -1.2, 0.0), side.n, 0.62, 14);
+                    s.b.disc(gold, side.at(0.0, -1.2, 0.01), side.n, 0.32, 12);
+                }
+            }
+        }
         if s.near() && i % 3 == 1 {
             s.lamp(at(steps / 2), Glow::Bulb.color(), 180.0, 16.0);
         }
@@ -2534,7 +3232,7 @@ fn vee(
         let q = ring.map(|c| c.extend(z + v));
         s.b.quad(body, if up { q } else { [q[3], q[2], q[1], q[0]] });
     }
-    let board = Skin::from(s.p.lamp(Lamp::PanelWhite));
+    let board = Skin::from(s.m.board);
     let len = Vec2::new(half - nose, out).length();
     let sides = [(p(-half, 0.0), p(-nose, out)), (p(nose, out), p(half, 0.0))]
         .map(|(a, b)| Frame::wall(a, b).moved(len / 2.0, 0.0, 0.0));

@@ -1,7 +1,7 @@
 //! Sculptures and murals.  Murals are original artwork in the spirit of each
 //! place.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 use glam::Vec3;
 use rtd_render::{Image, Surface};
@@ -137,49 +137,101 @@ pub fn blue_bear(s: &mut Stage) {
     }
 }
 
-/// Two white figures, sixty feet tall, mid-step.
+/// Two smooth white figures, 60 feet tall, who dance hand in hand.
 pub fn dancers(s: &mut Stage) {
-    let white = s.paint(0xf1f1ee);
+    let white = s.paint(0xeeeeea);
     let k = s.sides(1.0).min(16);
-    // Joints as (along, up, out), scaled to 18.3 m.
-    let one: [&[[f32; 3]]; 5] = [
-        &[[-2.0, 0.0, 0.0], [-2.6, 4.2, 0.5], [-3.0, 8.0, 0.0]],
-        &[[-6.2, 1.2, -1.0], [-5.2, 4.6, 0.6], [-3.0, 8.0, 0.0]],
-        &[[-3.0, 8.0, 0.0], [-3.2, 10.6, 0.1], [-3.0, 13.6, 0.0]],
-        &[[-3.0, 13.4, 0.0], [-5.6, 12.6, 0.8], [-7.6, 14.8, 0.4]],
-        &[[-3.0, 13.4, 0.0], [-1.0, 12.0, -0.6], [1.2, 13.4, -0.4]],
+    let f = Frame::facing(Vec3::ZERO, 0.75);
+    // Limbs as chains of joints: along, up, out, and radius.
+    let limbs: [&[[f32; 4]]; 11] = [
+        // One stands with bent knees and an arm straight up.
+        &[
+            [-3.6, 0.0, 0.4, 0.4],
+            [-2.8, 4.2, 1.0, 0.42],
+            [-4.0, 7.8, 0.4, 0.72],
+        ],
+        &[
+            [-4.9, 0.0, -0.9, 0.4],
+            [-3.9, 4.0, -0.6, 0.42],
+            [-4.0, 7.8, 0.0, 0.72],
+        ],
+        &[
+            [-4.0, 7.6, 0.2, 0.78],
+            [-3.7, 9.6, 0.2, 0.56],
+            [-3.0, 12.0, 0.2, 0.72],
+        ],
+        &[
+            [-2.7, 12.3, 0.2, 0.5],
+            [-1.9, 14.6, 0.2, 0.34],
+            [-1.5, 17.6, 0.2, 0.26],
+        ],
+        &[
+            [-2.8, 12.1, 0.4, 0.5],
+            [-1.4, 9.7, 0.7, 0.34],
+            [-0.1, 7.8, 0.5, 0.26],
+        ],
+        // The other kicks, and flexes an arm beside the head.
+        &[
+            [4.6, 0.0, 0.0, 0.42],
+            [3.9, 4.3, 0.3, 0.44],
+            [3.4, 8.3, 0.0, 0.74],
+        ],
+        &[
+            [3.3, 8.2, 0.3, 0.72],
+            [1.8, 6.1, 1.5, 0.46],
+            [1.5, 2.9, 0.6, 0.34],
+            [1.3, 2.3, 1.2, 0.28],
+        ],
+        &[
+            [3.4, 8.1, 0.0, 0.8],
+            [2.9, 9.7, 0.0, 0.56],
+            [2.2, 11.4, 0.0, 0.72],
+        ],
+        &[
+            [2.6, 11.6, 0.0, 0.5],
+            [4.2, 12.7, -0.2, 0.33],
+            [3.3, 14.2, 0.2, 0.26],
+        ],
+        &[
+            [1.9, 11.4, 0.2, 0.5],
+            [0.5, 9.5, 0.7, 0.34],
+            [-0.1, 7.8, 0.5, 0.26],
+        ],
+        &[[-3.0, 12.3, 0.2, 0.34], [-3.2, 13.0, 0.2, 0.3]],
     ];
-    let head = [-3.0f32, 16.0, 0.0];
-    for turn in [0.0, PI] {
-        let f = Frame::facing(Vec3::new(0.0, 0.0, 0.0), 0.7 + turn).moved(
-            0.0,
-            0.0,
-            if turn == 0.0 { 1.2 } else { 1.4 },
-        );
-        let bend = if turn == 0.0 { 1.0 } else { 0.92 };
-        for chain in one {
-            for (i, w) in chain.windows(2).enumerate() {
-                let p = |q: [f32; 3]| f.at(q[0], q[1] * bend, q[2]);
-                let r = |j: usize| [0.42, 0.62, 0.8][(i + j).min(2)];
-                s.b.tube(white, p(w[0]), p(w[1]), r(0), r(1), k, true);
-                s.b.sphere(white, p(w[1]), r(1), k);
+    for chain in limbs {
+        let p = |q: [f32; 4]| f.at(q[0], q[1], q[2]);
+        for w in chain.windows(2) {
+            s.b.tube(white, p(w[0]), p(w[1]), w[0][3], w[1][3], k, true);
+            if !s.far() {
+                s.b.sphere(white, p(w[0]), w[0][3], k);
+                s.b.sphere(white, p(w[1]), w[1][3], k);
             }
         }
-        let c = f.at(head[0], head[1] * bend, head[2]);
-        s.b.lathe(
-            white,
-            c - Vec3::Z * 1.5,
-            &[
-                (0.45, 0.0),
-                (0.6, 0.8),
-                (1.15, 1.6),
-                (1.1, 2.6),
-                (0.5, 3.4),
-                (0.0, 3.5),
-            ],
-            k,
-        );
+        // Mitten hands and feet.
+        if let (Some(&end), false) = (chain.last(), s.far()) {
+            s.b.sphere(white, p(end), end[3] * 1.35, k);
+        }
     }
+    for (u, v, d) in [(-3.4, 12.9, 0.2), (1.6, 12.2, 0.1)] {
+        let shape = [
+            (0.0, -0.1),
+            (0.42, 0.15),
+            (0.56, 0.7),
+            (0.66, 1.3),
+            (0.55, 1.85),
+            (0.25, 2.15),
+            (0.0, 2.2),
+        ];
+        s.b.lathe(white, f.at(u, v, d), &shape, k);
+    }
+    let pad = s.tint(Surface::ConcretePanel, 0xb9b09c);
+    s.b.lathe(
+        pad,
+        Vec3::ZERO,
+        &[(8.5, -0.5), (8.5, 0.1), (0.0, 0.1)],
+        s.sides(8.5),
+    );
     if s.near() {
         for a in [0.0, 2.1, 4.2f32] {
             let p = Vec3::new(a.cos() * 12.0, a.sin() * 12.0, 0.4);
@@ -656,6 +708,97 @@ fn jazz() -> Image {
     for i in 0..9 {
         let x = 0.06 + i as f32 * 0.11;
         k.dot(0xf0c040, [x, 0.12 + (i % 3) as f32 * 0.05], 0.025);
+    }
+    k.image()
+}
+
+/// Isometric lattice running into a crowd of bright shapes on charcoal.
+pub fn convergence() -> Image {
+    let mut k = Canvas::new(1024, 384, 0x2c2d31);
+    let bright = [0xe8a030, 0x2f8f8a, 0xf0ece0, 0xc8402f, 0x3a7ac0, 0xf0a090];
+    let mut rng = crate::kit::Rng::new(77);
+    for i in 0..70 {
+        let (x, y) = (rng.range(-0.02, 0.4), rng.range(0.1, 1.0));
+        let (dx, dy) = (0.03, 0.046);
+        let c = bright[i % 6];
+        k.line(
+            c,
+            0.03,
+            &[
+                [x, y],
+                [x + dx, y - dy],
+                [x + dx * 2.0, y],
+                [x + dx * 2.0, y + 0.12],
+            ],
+        );
+    }
+    for i in 0..150 {
+        let (x, y) = (rng.range(0.4, 0.99), rng.range(0.35, 0.97));
+        let (a, h) = (rng.range(0.0, TAU), rng.range(0.03, 0.08));
+        let (dx, dy) = (a.cos() * h * 0.5, a.sin() * h * 1.3);
+        let c = bright[i % 6];
+        k.line(
+            c,
+            0.055,
+            &[[x - dx, y - dy], [x + dy * 0.2, y], [x + dx, y + dy]],
+        );
+        k.dot(c, [x + dx, y + dy], 0.04);
+    }
+    for (i, c) in [0xd84a7a, 0x4ab86a, 0x3a9ad8].into_iter().enumerate() {
+        let at = [0.6 + i as f32 * 0.13, 0.72];
+        k.dot(0x1a1a1e, at, 0.13);
+        k.dot(c, at, 0.05);
+    }
+    k.image()
+}
+
+/// Snowy peaks over a golden valley, with barley and hops.
+pub fn brewery_mural() -> Image {
+    let mut k = Canvas::new(1024, 384, 0x2a5fa8);
+    k.sky(&[(0.0, 0x8fc0e8), (0.35, 0x3f7fc4), (1.0, 0x1f4a8a)]);
+    for (c, base, amp) in [
+        (0xe8eef4, 0.3, 0.2),
+        (0x4a78b0, 0.42, 0.18),
+        (0x1f4478, 0.52, 0.12),
+    ] {
+        let mut pts = vec![[0.0, 1.0]];
+        for i in 0..=36 {
+            let x = i as f32 / 36.0;
+            let n = (x * 37.0).sin() * 0.5 + (x * 83.0).sin() * 0.35;
+            pts.push([x, base - n * amp]);
+        }
+        pts.push([1.0, 1.0]);
+        k.shape(c, &pts);
+    }
+    k.shape(
+        0xf0a428,
+        &[[0.45, 0.95], [0.8, 0.42], [1.0, 0.5], [1.0, 0.85]],
+    );
+    k.shape(
+        0x2a68b8,
+        &[[0.2, 1.0], [0.5, 0.72], [0.68, 0.8], [0.6, 1.0]],
+    );
+    for i in 0..9 {
+        let x = 0.02 + i as f32 * 0.018;
+        k.line(
+            0xd89030,
+            0.02,
+            &[[x, 1.0], [x + 0.02, 0.7], [x + 0.05, 0.5]],
+        );
+    }
+    for (x, y) in [
+        (0.8, 0.45),
+        (0.9, 0.35),
+        (0.86, 0.66),
+        (0.95, 0.6),
+        (0.78, 0.8),
+    ] {
+        k.dot(0x2f5a1c, [x, y], 0.17);
+        for i in 0..7 {
+            let a = i as f32 / 7.0 * TAU;
+            let at = [x + a.cos() * 0.022, y + a.sin() * 0.075];
+            k.dot(if i % 2 == 0 { 0x8fb83a } else { 0x6f9a2c }, at, 0.06);
+        }
     }
     k.image()
 }

@@ -243,7 +243,7 @@ pub fn stairs(
 /// Clock face `r` across the middle, with hands and hour marks.
 pub fn clock(s: &mut Stage, f: &Frame, u: f32, v: f32, r: f32, d: f32, lit: bool) {
     let face = if lit {
-        Skin::from(s.p.lamp(crate::palette::Lamp::PanelWhite))
+        Skin::from(s.m.board)
     } else {
         s.matte(0xece8dc)
     };

@@ -78,6 +78,14 @@ pub fn hex(s: &str) -> Color {
     rgb(u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0xff00ff))
 }
 
+/// Colors in the catalog are what photos show in the sun, and the tone curve
+/// adds that saturation back.
+fn albedo(c: Color) -> [f32; 3] {
+    let c = srgb(code(c));
+    let y = c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
+    c.map(|v| v + (y - v) * 0.26)
+}
+
 fn code(c: Color) -> u32 {
     u32::from_be_bytes([0, c[0], c[1], c[2]])
 }
@@ -158,6 +166,9 @@ pub struct Materials {
     /// that stand free of a wall.
     letters: [MaterialId; Glow::ALL.len()],
     pub letters_unlit: MaterialId,
+    /// Translucent white plastic behind letters and clock hands, lit from
+    /// inside.
+    pub board: MaterialId,
     /// Gold leaf under floodlights.
     pub gold_lit: MaterialId,
     /// Two-sided fiberglass membrane that glows from inside at night.
@@ -212,8 +223,12 @@ impl Materials {
                 weathered: false,
                 ..Material::plain([1.0; 3], 0.45)
             }),
+            board: up.add_material(&Material {
+                emissive: srgb(0xfaf2e0).map(|c| c * 42.0),
+                ..Material::plain(srgb(0xf0eee6), 0.35)
+            }),
             gold_lit: up.add_material(&Material {
-                emissive: srgb(0xe0a030).map(|c| c * 28.0),
+                emissive: srgb(0xe0a030).map(|c| c * 15.0),
                 ..Material::metal(srgb(0xe6b04c), 0.28)
             }),
             membrane: up.add_material(&Material {
@@ -273,10 +288,8 @@ impl Materials {
 
     /// Library surface recolored to `color`.
     pub fn tint(&self, s: Surface, color: Color) -> Skin {
-        self.cached(Key::Tint(s, color), || {
-            Material::tinted(s, srgb(code(color)))
-        })
-        .into()
+        self.cached(Key::Tint(s, color), || Material::tinted(s, albedo(color)))
+            .into()
     }
 
     /// One quad per elevation, for walls seen from afar.
@@ -296,14 +309,14 @@ impl Materials {
                 window,
                 lit: 0.3,
             },
-            ..Material::tinted(s, srgb(code(color)))
+            ..Material::tinted(s, albedo(color))
         })
     }
 
     /// A wall under floodlights: `nits` is the luminance at night, about 6 for
     /// a gently lit building.
     pub fn flood(&self, s: Surface, color: Color, nits: f32) -> Skin {
-        let c = srgb(code(color));
+        let c = albedo(color);
         self.cached(Key::Flood(s, color, (nits * 1000.0) as i32), || Material {
             emissive: c.map(|c| c * nits * 1.6),
             ..Material::tinted(s, c)

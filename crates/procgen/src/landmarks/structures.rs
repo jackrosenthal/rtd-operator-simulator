@@ -11,6 +11,7 @@ use super::massing::{RoofShape, profile};
 use super::neon;
 use super::stage::{Stage, circle, plan};
 use super::style::{Finish, Glow, Pattern};
+use crate::facades::Detail;
 use crate::kit::{self, Frame, Rng, Skin, skip};
 use crate::palette::{Font, Glass, Lamp};
 
@@ -258,13 +259,8 @@ pub fn stack(s: &mut Stage, foot: Vec3, h: f32, r: f32, skin: Skin, bands: bool)
 /// White storage tank with a stair and a shallow cone roof.
 fn tank(s: &mut Stage, foot: Vec3, r: f32, h: f32, color: u32) {
     let skin = s.paint(color);
-    let k = s.sides(r);
-    s.b.lathe(
-        skin,
-        foot,
-        &[(r, -2.0), (r, h), (r * 0.98, h + 0.1), (0.0, h + r * 0.12)],
-        k,
-    );
+    let k = if s.far() { 8 } else { s.sides(r) };
+    s.b.lathe(skin, foot, &[(r, -2.0), (r, h), (0.0, h + r * 0.12)], k);
     if s.near() {
         let steel = s.paint(0x8a8d8f);
         s.b.lathe(
@@ -295,7 +291,7 @@ fn tank(s: &mut Stage, foot: Vec3, r: f32, h: f32, color: u32) {
 /// Slim process column with platforms and lamps.
 fn process_column(s: &mut Stage, foot: Vec3, r: f32, h: f32) {
     let skin = s.paint(0xc4c6c4);
-    let k = s.sides(r);
+    let k = if s.far() { 5 } else { s.sides(r) };
     s.b.lathe(
         skin,
         foot,
@@ -314,11 +310,11 @@ fn process_column(s: &mut Stage, foot: Vec3, r: f32, h: f32) {
     let n = (h / 8.0) as u32;
     for i in 1..=n {
         let z = h * i as f32 / n as f32;
-        if s.far() && i % 3 != 0 {
+        if s.far() && i < n {
             continue;
         }
         s.b.lathe(deck, foot, &[(r + 1.1, z), (r + 1.1, z + 0.15)], k.min(10));
-        for a in [0.6, 3.7] {
+        for a in [0.6, 3.7].into_iter().take(if s.far() { 1 } else { 2 }) {
             let p =
                 foot + Vec3::new(f32::cos(a), f32::sin(a), 0.0) * (r + 1.0) + Vec3::Z * (z + 1.1);
             s.b.sphere(white, p, if s.near() { 0.13 } else { 0.3 }, 4);
@@ -343,13 +339,16 @@ pub fn refinery(s: &mut Stage) {
             let p = o + Vec2::new(-30.0 + i as f32 * 10.0, rng.range(-9.0, 9.0));
             let h = rng.range(22.0, if i == 3 { 58.0 } else { 40.0 });
             let g = s.ground(p);
-            process_column(s, p.extend(g), rng.range(0.9, 2.1), h);
+            let r = rng.range(0.9, 2.1);
+            if !s.far() || h > 30.0 {
+                process_column(s, p.extend(g), r, h);
+            }
         }
         // Open steel frames and a pipe rack.
         let g = s.ground(o);
-        for i in 0..3 {
+        for i in 0..if s.far() { 1 } else { 3 } {
             let p = (o + Vec2::new(-24.0 + 24.0 * i as f32, 20.0)).extend(g);
-            let bays = if s.far() { 2 } else { 6 };
+            let bays = if s.far() { 0 } else { 6 };
             lattice_tower(&mut s.b, steel, p, 24.0, [9.0, 9.0], bays, 0.16);
         }
         let f = Frame::ground((o + Vec2::new(-46.0, -18.0)).extend(g + 6.0), 0.0);
@@ -427,7 +426,7 @@ pub fn refinery(s: &mut Stage) {
     let p = Vec2::new(150.0, 40.0);
     let g = s.ground(p);
     let foot = p.extend(g);
-    let (red, bays) = (s.paint(0xb5352a), if s.far() { 3 } else { 14 });
+    let (red, bays) = (s.paint(0xb5352a), if s.far() { 1 } else { 14 });
     lattice_tower(&mut s.b, red, foot, 58.0, [5.0, 1.6], bays, 0.12);
     s.b.tube(steel, foot, foot + Vec3::Z * 61.0, 0.4, 0.4, 8, true);
     let flame = s.m.glow(Glow::Orange);
@@ -734,7 +733,7 @@ pub fn airport_terminal(s: &mut Stage) {
     };
     let (nu, nv) = match (s.near(), s.far()) {
         (true, _) => (12, 14),
-        (_, true) => (4, 4),
+        (_, true) => (4, 3),
         _ => (6, 8),
     };
     // Lines gather at the masts, where the cloth is steepest.
@@ -781,6 +780,10 @@ pub fn airport_terminal(s: &mut Stage) {
             } else {
                 0.0
             };
+            if s.far() {
+                s.b.lathe(white, foot, &[(cap, up), (0.0, up + 2.8)], k);
+                continue;
+            }
             s.b.lathe(
                 white,
                 foot,
@@ -802,12 +805,10 @@ pub fn airport_terminal(s: &mut Stage) {
                 5,
                 false,
             );
-            if !s.far() {
-                s.b.tube(white, foot.with_z(13.0), foot, 0.45, 0.45, 8, false);
-                let edge = Vec3::new(side * (half_w + 13.0), y, 16.3);
-                let hem = Vec3::new(side * reach, y, z(y, reach));
-                s.b.tube(white, hem, edge, 0.06, 0.06, 4, false);
-            }
+            s.b.tube(white, foot.with_z(13.0), foot, 0.45, 0.45, 8, false);
+            let edge = Vec3::new(side * (half_w + 13.0), y, 16.3);
+            let hem = Vec3::new(side * reach, y, z(y, reach));
+            s.b.tube(white, hem, edge, 0.06, 0.06, 4, false);
         }
         if s.near() && i % 4 == 2 {
             s.lamp(Vec3::new(0.0, y, 18.0), [1.0, 0.94, 0.84], 9000.0, 60.0);
@@ -826,7 +827,11 @@ pub fn airport_terminal(s: &mut Stage) {
         }
         Vec3::new(x, y, h)
     };
-    let n = if s.near() { 40 } else { 12 };
+    let n = match s.detail {
+        Detail::Near => 40,
+        Detail::Middle => 12,
+        Detail::Far => 6,
+    };
     let us: Vec<f32> = (0..=n)
         .map(|i| (i as f32 / n as f32 * 2.0 - 1.0) * 44.0)
         .collect();
@@ -1233,11 +1238,11 @@ pub fn sugar_mill(s: &mut Stage) {
 pub fn brewery(s: &mut Stage) {
     let white = Finish {
         roof: Some("b9b7b0".into()),
-        ..solid("ConcretePanel", "d6d2c7")
+        ..solid("ConcretePanel", "b3b0a6")
     };
     let gray = Finish {
         roof: Some("a9a8a4".into()),
-        ..solid("MetalPanel", "a9adad")
+        ..solid("MetalPanel", "9fa09c")
     };
     let ring = s.footprint(0);
     let (c, axis, half) = kit::bounding_box(&ring);
@@ -1261,16 +1266,16 @@ pub fn brewery(s: &mut Stage) {
             [d0 * half.y, d1 * half.y],
         );
         let face = f.moved(0.0, 0.0, d1 * half.y);
-        let n = if s.far() { 2 } else { 7 };
+        let n = if s.far() { 0 } else { 5 };
         for i in 0..n {
             let u = (u0 + (u1 - u0) * (i as f32 + 0.5) / n as f32) * l;
             s.b.rect(
                 s.p.glass(Glass::Dark),
                 &face,
-                u - 1.0,
-                u + 1.0,
-                17.0,
-                h - 3.0,
+                u - 1.4,
+                u + 1.4,
+                h - 5.0,
+                h - 3.2,
                 0.05,
             );
         }
@@ -1301,21 +1306,33 @@ pub fn brewery(s: &mut Stage) {
             true,
         );
     }
-    for (g, d) in [(f, 0.3), (f.flipped(), 0.3)] {
+    // Mural on the tall block, seen from downtown Golden and from the G Line.
+    let mural = s.m.picture("coors", super::art::brewery_mural);
+    let south = f.moved(-0.04 * l, 0.0, 0.3 * half.y);
+    let west = f.moved(-0.16 * l, 0.0, 0.0).turned(-FRAC_PI_2);
+    for (g, w) in [(south, 0.12 * l), (west, 0.3 * half.y)] {
+        let w = w.min(24.0);
+        let h = w * 0.75;
+        s.b.picture(
+            mural,
+            &g,
+            [-w, w, 43.0 - h, 43.0],
+            0.1,
+            [0.0, 0.0, 1.0, 1.0],
+        );
         neon::letters(
             s,
             &g,
-            [
-                if d > 0.0 { -0.04 * l } else { 0.0 },
-                36.0,
-                d * half.y + 0.4,
-            ],
+            [-0.1 * w, 43.0 - h * 0.62, 0.3],
             Font::Script,
-            7.0,
-            Some(Glow::Red),
-            0xffffff,
+            h * 0.36,
+            None,
+            0xc02028,
             "Coors",
         );
+        if s.near() {
+            s.floodlight(g.at(0.0, 15.0, 16.0), g.at(0.0, 36.0, 0.0), 14_000.0);
+        }
     }
 }
 

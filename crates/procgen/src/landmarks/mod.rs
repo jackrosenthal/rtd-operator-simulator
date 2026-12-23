@@ -98,6 +98,7 @@ struct File {
 struct Catalog {
     entries: Vec<Entry>,
     massing: Vec<Massing>,
+    relief: Vec<Option<rock::Relief>>,
 }
 
 fn catalog() -> &'static Catalog {
@@ -116,9 +117,18 @@ fn catalog() -> &'static Catalog {
                 }
             })
             .collect();
+        let relief = file
+            .landmark
+            .iter()
+            .map(|e| {
+                let path = format!("landmarks/relief/{}.toml", e.id);
+                assets::exists(&path).then(|| assets::load(&path).expect("landmark relief"))
+            })
+            .collect();
         Catalog {
             entries: file.landmark,
             massing,
+            relief,
         }
     })
 }
@@ -175,14 +185,16 @@ pub fn build(
     ground: impl Fn(DVec2) -> Option<f32>,
 ) -> Built {
     let c = catalog();
-    let massing = c
+    let i = c
         .entries
         .iter()
         .position(|e| e.id == entry.id)
-        .map(|i| &c.massing[i])
         .expect("entry from the catalog");
+    let (massing, relief) = (&c.massing[i], c.relief[i].as_ref());
     let at = entry.plan();
-    let origin = at.extend(ground(at).unwrap_or(entry.ground) as f64);
+    // Relief is surveyed from the entry's elevation.
+    let z = ground(at).filter(|_| relief.is_none());
+    let origin = at.extend(z.unwrap_or(entry.ground) as f64);
     let mut lights = Vec::new();
     let lods = [
         (Detail::Near, 0.42),
@@ -192,6 +204,7 @@ pub fn build(
     .map(|(detail, screen_size)| {
         let below = |p: Vec2| ground(at + p.as_dvec2()).map_or(0.0, |g| g - origin.z as f32);
         let mut stage = Stage::new(entry, massing, palette, materials, detail, &below);
+        stage.relief = relief;
         draw(&mut stage);
         if detail == Detail::Near {
             lights = std::mem::take(&mut stage.lights);
@@ -228,6 +241,11 @@ fn draw(s: &mut Stage) {
         "trinity-church" => civic::trinity(s),
         "holy-ghost" => civic::holy_ghost(s),
         "east-high" => civic::east_high(s),
+        "denver-mint" => civic::mint(s),
+        "buckhorn-exchange" => venues::buckhorn(s),
+        "rei-flagship" => venues::powerhouse(s),
+        "meow-wolf" => venues::convergence_station(s),
+        "gaylord" => venues::lodge(s),
         "fitzsimons" => civic::fitzsimons(s),
         "lowenstein" => civic::lowenstein(s),
         "molly-brown-house" => civic::molly_brown(s),
@@ -291,8 +309,11 @@ fn draw(s: &mut Stage) {
         "blue-mustang" => art::blue_mustang(s),
         "articulated-wall" => art::articulated_wall(s),
         "national-velvet" => art::national_velvet(s),
-        "flatirons" => rock::flatirons(s),
-        "red-rocks" => rock::red_rocks(s),
+        "flatirons" => rock::relief(s, 0x6a574e),
+        "red-rocks" => rock::relief(s, 0x9c6450),
+        "north-table-mountain" => rock::relief(s, 0x6b5e52),
+        "dinosaur-ridge" => rock::relief(s, 0xb29a72),
+        "devils-thumb" => rock::devils_thumb(s),
         "castle-rock-golden" => rock::castle_rock(s),
         "mines-m" => rock::mines_m(s),
         id if id.starts_with("sign-") => venues::motel_sign(s),

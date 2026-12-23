@@ -49,7 +49,7 @@ pub struct Part {
     pub holes: Vec<Vec<i32>>,
 }
 
-/// An ordinary building that the landmark stands in for.
+/// Ground on which the landmark replaces ordinary buildings.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Site {
     pub osm: String,

@@ -2,8 +2,9 @@
 
 What a passenger who knows Denver recognizes from the cab window.  Researched
 in December 2026.  [landmarks.toml](../../assets/landmarks/landmarks.toml) lists
-219 landmarks with position, height, materials, night lighting, routes, source,
-and confidence.  `assets/landmarks/massing/` holds surveyed volumes.
+220 landmarks with position, height, materials, night lighting, routes, source,
+and confidence.  `massing/` beside it holds surveyed volumes, and `relief/` holds
+bare rock too steep for the terrain.
 
 ## Rank
 
@@ -37,6 +38,10 @@ positions and elevations, less curvature and refraction:
 
 Mount Evans became Mount Blue Sky in [2023][blue].
 
+The elevation model alone gives the right skyline, but smooths cliffs away.
+Entries with a `relief/` file add rock faces measured from the same model: the
+Flatirons, Red Rocks, North Table Mountain, Castle Rock, and Dinosaur Ridge.
+
 ## Downtown
 
 - **Skyline from the west and north.**  Three towers stand above the rest:
@@ -64,6 +69,10 @@ Mount Evans became Mount Blue Sky in [2023][blue].
   Colfax and 14th Street.
 - **[Millennium Bridge][mb] and [Highland Bridge][hb].**  A white 200 ft mast
   over the tracks, and a white arch over I-25.
+- **Auraria.**  [Saint Cajetan's][caj], yellow and teal since a repainting, and
+  Saint Elizabeth's, brown stone with a slate spire to the right of the gable.
+- **[Holy Ghost][holy].**  Buff brick under green tile, wrapped by the concave
+  glass of 1999 Broadway.
 - **Beside I-25.**  [Empower Field][emp], [Ball Arena][ball], [Elitch
   Gardens][eg], and [Coors Field][coors] in order from the south.
 
@@ -83,6 +92,8 @@ Wolf][meow] between the viaducts; motel neon through [Lakewood][neon]; and
   Livestock Center and the Legacy building opened in [January 2026][nwc]), the
   [Purina mill][pur] with a red and white checkerboard toward I-70, the
   [airport tents][tents] on 34 masts, and the [Westin][gen] with a sagging roof.
+- **D and H Lines.**  The [Buckhorn Exchange][buck], a whitewashed brick saloon
+  of 1893 with a red awning, across from 10th & Osage Station.
 - **N Line.**  The refinery's flare and columns, and Cherokee Station's stacks.
 - **E and R Lines.**  The Gates site at Broadway is cleared; the yellow
   [Articulated Wall][wall], 85 ft; the University of Denver's gold spire; and
@@ -113,6 +124,11 @@ spirit of each place.
 
 ## Gaps
 
+- No openly licensed photo shows the Purina mill, the refinery, Cherokee
+  Station, the Golden arch, the Blue Mustang's left side, the Tower of
+  Memories, the Westminster bell tower, the Articulated Wall, the Eastlake
+  elevator, the M, the Populus, the Aurora Fox, or the Colfax motel signs
+  well.  Those models follow written descriptions and OpenStreetMap.
 - No public source gives the Purina mill's height; 55 m is an estimate.
 - Entries marked `inferred` take colors from photos and heights from
   OpenStreetMap.
@@ -132,6 +148,8 @@ spirit of each place.
 [wfn]: https://commons.wikimedia.org/wiki/Category:Wells_Fargo_Center_(Denver)
 [wfe]: https://www.loc.gov/pictures/collection/highsm/
 [df]: https://en.wikipedia.org/wiki/Daniels_%26_Fisher_Tower
+[caj]: https://commons.wikimedia.org/wiki/File:St_Cajetan_Catholic_Church,_Denver._December_2025.jpg
+[holy]: https://en.wikipedia.org/wiki/Holy_Ghost_Catholic_Church_(Denver)
 [us]: https://en.wikipedia.org/wiki/Denver_Union_Station
 [som]: https://www.som.com/projects/denver-union-station/
 [st16]: https://denvergazette.com/2025/10/04/denver-celebrates-full-reopening-of-16th-street
@@ -165,6 +183,7 @@ spirit of each place.
 [pur]: https://coloradosun.com/2024/08/16/purina-pet-food-plant-history/
 [tents]: https://www.flydenver.com/about
 [gen]: https://www.gensler.com/projects/denver-international-airport
+[buck]: https://en.wikipedia.org/wiki/Buckhorn_Exchange
 [wall]: https://www.cpr.org/2018/11/05/that-yellow-noodle-sculpture-on-i-25-its-got-a-back-story-worth-knowing/
 [look]: https://en.wikipedia.org/wiki/Lookout_Mountain_(Colorado)
 [mus]: https://en.wikipedia.org/wiki/Blue_Mustang

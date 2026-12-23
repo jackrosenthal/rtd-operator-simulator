@@ -116,7 +116,8 @@ downloads the sources, and `rtd-data build` compiles derived packs.
 | [Boulder tree inventory](https://open-data.bouldercolorado.gov) | Trees | CC0 1.0 | City of Boulder |
 
 Files in `landmarks/massing/` derive from OpenStreetMap buildings and heights,
-and fall under the ODbL.  The murals drawn in code are original artwork.
+and fall under the ODbL.  Files in `landmarks/relief/` derive from the USGS 3D
+Elevation Program.  The murals drawn in code are original artwork.
 
 The road, rail, and tile packs derive from OpenStreetMap and Microsoft data.
 Anyone who distributes those packs must do so under the ODbL.
