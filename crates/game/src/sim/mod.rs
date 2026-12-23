@@ -79,8 +79,15 @@ const PAINTED: f64 = 2.5;
 const REPORT_EARLY: f64 = 17.0 * 60.0;
 /// Meters between the tires and the curb when the game sets a bus down.
 const TIRE_GAP: f64 = 0.06;
-/// Time at the first stop before departure, when the player skips ahead.
-const READY_EARLY: f64 = 120.0;
+/// Time at the first stop before departure, when the player skips ahead.  A
+/// coach needs more, to load a line of customers' bags.
+fn ready_early(spec: &VehicleSpec) -> f64 {
+    if spec.luggage_doors.is_empty() {
+        120.0
+    } else {
+        360.0
+    }
+}
 
 /// Impact in m/s up to which a contact that others cause has no consequences.
 const SCRAPE: f64 = 4.0;
@@ -313,7 +320,7 @@ impl Sim {
 
         let time = match job.begin {
             Begin::Report => report,
-            Begin::FirstStop | Begin::Free => ops.time() - READY_EARLY,
+            Begin::FirstStop | Begin::Free => ops.time() - ready_early(&spec),
         };
         let first_trip = piece.trips.start;
         let trip = match ops.phase() {
@@ -1208,12 +1215,16 @@ impl Sim {
 
     fn begin_riding(&mut self, trip: usize) {
         let ix = self.day.vehicle(self.vehicle).trips[self.first_trip + trip];
-        let plan = people::TripPlan::from_network(
+        let mut plan = people::TripPlan::from_network(
             &self.schedule.net,
             self.ridership.as_deref(),
             ix,
             |_| None,
         );
+        let signs = self.ops.trip_plan(trip).stops.iter();
+        for (stop, sign) in plan.stops.iter_mut().zip(signs) {
+            stop.bays_closed = sign.bays_closed;
+        }
         let cars = self.cabins.iter().map(|c| c.interior.clone()).collect();
         // Riders due at the stops behind the vehicle are already on board.
         let from = plan
@@ -1323,16 +1334,24 @@ impl Sim {
             }),
             EventKind::FareMissing { .. } => fare(FareEvent::Unpaid),
             &EventKind::BagStowRequested { bags, .. } => RiderEventKind::BagStowRequested { bags },
-            &EventKind::BagStowed { by_operator, .. } => RiderEventKind::BagStowed { by_operator },
+            EventKind::BagSetDown { .. } => RiderEventKind::BagSetDown,
+            &EventKind::BagStowed { seat, .. } => RiderEventKind::BagStowed { seat },
+            EventKind::BagRefused => RiderEventKind::BagRefused,
             &EventKind::BagRetrievalRequested { bags, .. } => {
                 RiderEventKind::BagRetrievalRequested { bags }
             }
-            &EventKind::BagRetrieved { by_operator, .. } => {
-                RiderEventKind::BagRetrieved { by_operator }
-            }
-            EventKind::BagMixUp { .. } => RiderEventKind::BagMixUp { by_operator: false },
+            &EventKind::BagSetOut { claimed, .. } => RiderEventKind::BagSetOut { claimed },
+            EventKind::BagRetrieved { .. } => RiderEventKind::BagRetrieved,
+            EventKind::BagLeftOutside { .. } => RiderEventKind::BagLeftOutside,
+            EventKind::BikeLoaded | EventKind::BikeUnloaded => RiderEventKind::BikeHandled,
             EventKind::BagForgotten { .. } => RiderEventKind::BagForgotten,
-            &EventKind::TipOffered { cents } => RiderEventKind::TipOffered { cents },
+            &EventKind::TipOffered {
+                cents,
+                extra_effort,
+            } => RiderEventKind::TipOffered {
+                cents,
+                extra_effort,
+            },
             EventKind::LeftBehind {
                 reason: LeftBehind::NoRamp | LeftBehind::NoSecurement,
                 ..
@@ -1835,7 +1854,7 @@ impl Sim {
         match self.ops.phase() {
             Phase::Layover { trip } | Phase::InService { trip } => {
                 let start = f64::from(self.ops.trip_plan(trip).start().0);
-                self.time = self.time.max(start - READY_EARLY);
+                self.time = self.time.max(start - ready_early(&self.spec));
             }
             Phase::PostTrip | Phase::PullIn => {
                 let trips = self.ops.trip_count();

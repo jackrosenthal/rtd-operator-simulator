@@ -1,11 +1,12 @@
 //! Vehicles which somebody else drives.
 
+use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
 
 use glam::Vec3;
 use rtd_core::vehicle::{Blinker, Controls, Gear, VehicleSpec, VehicleState};
-use rtd_passengers::{ActivityKind, Place};
-use rtd_people::Wheel;
+use rtd_passengers::{ActivityKind, BagKind, CLEAR_OF_DOOR, LuggageBay, Place, at_work};
+use rtd_people::{Prop, Stage, Task, Wheel};
 use rtd_render::{Instance, InstanceId, MeshHandle, Scene, Transform, Uploader};
 use rtd_traffic::{Activity, Turning, Vehicle};
 use rtd_vehicles::{Animator, Identity, Placed, Signals, road};
@@ -38,14 +39,90 @@ pub struct Driver {
 }
 
 /// What a driver is busy with, in the vehicle's coordinates.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub enum Post {
     Wheel(Wheel),
+    /// Loads bags from the ground beside the bus.
+    Bay(Box<Stage>),
     /// Straps a wheelchair to the floor.
     Chair {
         at: Vec3,
         facing: f32,
     },
+}
+
+/// Seconds before departure when a coach's operator starts to load bags.
+const LOADS_BEFORE: f64 = 210.0;
+
+/// What a coach's operator loads during a layover.
+struct Loading {
+    bay: LuggageBay,
+    /// Where the operator steps out, in the vehicle's coordinates.
+    entrance: Vec3,
+    /// Meters from the front bumper back to the handle.
+    handle: f32,
+    bags: Vec<Prop>,
+    began: f64,
+}
+
+impl Loading {
+    const PACE: f32 = 1.25;
+    const DOOR: f32 = 2.5;
+    const BAG: f32 = 9.0;
+
+    /// How far open the bay is, and the operator, until the work is done.
+    fn at(&self, time: f64) -> Option<(f32, Stage)> {
+        let sill = self.bay.sill.with_z(0.0);
+        let out = Vec3::Y * sill.y.signum();
+        let from = sill + out * CLEAR_OF_DOOR;
+        let near = sill + out * at_work(1.72);
+        let walk = self.entrance.distance(from) / Self::PACE;
+        let step = from.distance(near) / 0.8;
+        let work = Self::BAG * self.bags.len() as f32;
+        let spans = [walk, Self::DOOR, step, work, step, Self::DOOR, walk];
+        let mut t = (time - self.began) as f32;
+        let mut phase = 0;
+        while t >= *spans.get(phase)? {
+            t -= spans[phase];
+            phase += 1;
+        }
+        let s = t / spans[phase];
+        let mut stage = Stage::standing(Transform::default());
+        stage.facing = -out.y * FRAC_PI_2;
+        stage.elapsed = t;
+        let (ends, open) = match phase {
+            0 => ([self.entrance, from], 0.0),
+            1 => ([from; 2], s),
+            2 => ([from, near], 1.0),
+            3 => ([near; 2], 1.0),
+            4 => ([near, from], 1.0),
+            5 => ([from; 2], 1.0 - s),
+            _ => ([from, self.entrance], 0.0),
+        };
+        stage.position = ends[0].lerp(ends[1], s);
+        let way = ends[1] - ends[0];
+        if way != Vec3::ZERO {
+            stage.activity = ActivityKind::Walk;
+            stage.speed = way.length() / spans[phase];
+            // Backs away from the bay.
+            if phase == 4 {
+                stage.speed = -stage.speed;
+            } else {
+                stage.facing = way.y.atan2(way.x);
+            }
+        }
+        if phase == 3 {
+            stage.activity = ActivityKind::StowBag;
+            stage.duration = Some(work);
+            stage.target = Some(self.bay.sill);
+            stage.props.clone_from(&self.bags);
+        } else if open > 0.0 && open < 1.0 {
+            let (away, up) = LuggageBay::handle(open);
+            let side = self.bay.sill + out * away;
+            stage.task = Some(Task::Raise(Vec3::new(-self.handle, side.y, up)));
+        }
+        Some((open, stage))
+    }
 }
 
 /// Radians from the middle to the end of the steering.
@@ -55,7 +132,7 @@ impl Driver {
     /// The player's operator, unless out of the seat.
     pub fn player(sim: &Sim, f: f64) -> Option<Self> {
         let mut wheel = sim.cabins.first()?.wheel?;
-        if sim.foot.is_some() {
+        if sim.foot.is_some() || sim.riders.attendant(PLAYER).is_some() {
             return None;
         }
         wheel.turn = -sim.controls.steering * LOCK;
@@ -80,7 +157,7 @@ impl Driver {
     }
 }
 
-const PLAYER_SEAT: u64 = 1 << 33;
+pub const PLAYER_SEAT: u64 = 1 << 33;
 /// Meters from which operators show behind the glass.
 const PEEK: f64 = 45.0;
 
@@ -95,6 +172,7 @@ pub struct Unit {
     state: VehicleState,
     controls: Controls,
     radius: f32,
+    loading: Option<Loading>,
 }
 
 impl Unit {
@@ -105,11 +183,59 @@ impl Unit {
             return None;
         }
         let pose = v.sections.first()?.pose_at(at.t);
+        let afoot = self.loading.as_ref().and_then(|l| l.at(at.time));
         Some(Driver {
             id: u64::from(v.id.0),
             frame: self.car.place(&self.spec, pose.position, rotation(&pose)),
-            post: Post::Wheel(steering(&self.product.model)?),
+            post: match afoot {
+                Some((_, stage)) => Post::Bay(Box::new(stage)),
+                None => Post::Wheel(steering(&self.product.model)?),
+            },
         })
+    }
+
+    /// Opens a bay for a few bags shortly before a coach departs.
+    fn load(&mut self, v: &Vehicle, at: Moment) {
+        if v.activity != Activity::Layover {
+            self.loading = None;
+        } else if self.loading.is_none()
+            && at.away < PEEK
+            && at
+                .due
+                .is_some_and(|d| (LOADS_BEFORE - 20.0..LOADS_BEFORE).contains(&(d - at.time)))
+            && let Some(&bay) = self.product.model.interior.bays.first()
+            && let Some(door) = self.product.model.interior.doors.first()
+        {
+            let bag = |k: u32| {
+                let n = (v.look >> (8 + 4 * k)) % 6;
+                let color = [[38, 38, 42], [38, 66, 118], [150, 34, 36]][n as usize % 3];
+                let (kind, size) = match n {
+                    0..=2 => (BagKind::Checked, [480, 290, 720]),
+                    3 | 4 => (BagKind::Duffel, [700, 340, 330]),
+                    _ => (BagKind::CarryOn, [360, 230, 550]),
+                };
+                Prop::Bag { kind, color, size }
+            };
+            let sill = door.sill;
+            self.loading = Some(Loading {
+                bay,
+                entrance: Vec3::new(sill.x, sill.y + 0.7 * sill.y.signum(), 0.0),
+                handle: {
+                    let door = &self.spec.luggage_doors[bay.door];
+                    door.offset - 0.25 * door.width
+                },
+                bags: (0..1 + v.look % 3).map(bag).collect(),
+                began: at.time,
+            });
+        }
+        let work = self
+            .loading
+            .as_ref()
+            .and_then(|l| Some((l.bay.door, l.at(at.time)?.0)));
+        for (i, open) in self.state.luggage_doors.iter_mut().enumerate() {
+            let to = work.filter(|w| w.0 == i).map_or(0.0, |w| w.1);
+            *open += (to - *open).clamp(-0.6 * at.dt, 0.6 * at.dt);
+        }
     }
 
     pub fn new(
@@ -146,6 +272,7 @@ impl Unit {
                 ..Controls::default()
             },
             radius: spec.axles.first().map_or(0.48, |a| a.wheel_radius),
+            loading: None,
             product,
         }
     }
@@ -174,6 +301,7 @@ impl Unit {
             scene.set_model_transform(self.placed.id, transform);
             return;
         }
+        self.load(v, at);
         let s = &mut self.state;
         s.doors.fill(v.doors as f32);
         let turned = v.odometer / f64::from(self.radius);
@@ -220,6 +348,8 @@ pub struct Moment {
     pub away: f64,
     /// Seconds on the clock.
     pub time: f64,
+    /// When the next trip starts, during a layover.
+    pub due: Option<f64>,
     /// Seconds since the last frame.
     pub dt: f32,
     /// Daylight from 0 to 1.

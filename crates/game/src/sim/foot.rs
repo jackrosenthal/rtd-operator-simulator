@@ -3,7 +3,7 @@
 use glam::{DVec2, DVec3, Vec2};
 use rtd_ops::input::Action;
 use rtd_passengers::{
-    ActivityKind, Bag, BagKind, BagPlace, EventKind, OperatorAction, Place, RiderId, Tone,
+    Attendant, Bag, BagPlace, BagWork, EventKind, LuggageBay, OperatorAction, RiderId, Tone,
 };
 
 use super::{PLAYER, Sim, TICK_DT};
@@ -13,8 +13,6 @@ const ELBOW: f64 = 0.35;
 const REACH: f64 = 1.9;
 /// Seconds to look over one item of the inspection.
 const LOOK: f64 = 1.6;
-/// Seconds between the seat and the bays.
-const WALK: f64 = 12.0;
 
 /// Something in reach.
 #[derive(Clone, Debug, PartialEq)]
@@ -22,7 +20,12 @@ pub enum Target {
     Seat,
     /// Index into `VehicleSpec::luggage_doors`.
     Bay(usize),
+    /// The next bag of a rider.
     Bags(RiderId),
+    /// The front door, from outside.
+    Entrance,
+    /// Riders in line, and seats for them.
+    Line(usize, usize),
     Tip(RiderId, u32),
     /// Id of a section of the inspection.
     Section(String),
@@ -39,6 +42,8 @@ struct Work {
 #[derive(Clone, Debug)]
 pub struct Foot {
     pub pos: DVec3,
+    /// Radians counterclockwise from east.
+    facing: f64,
     pub target: Option<Target>,
     work: Option<Work>,
     seen: Vec<String>,
@@ -78,11 +83,15 @@ pub fn curb_bays(spec: &rtd_core::vehicle::VehicleSpec) -> impl Iterator<Item = 
     (0..spec.luggage_doors.len()).filter(|&i| spec.luggage_doors[i].right_side)
 }
 
+/// Seconds before a rider puts the money away.
+const TIP_WAITS: f64 = 9.0;
+
 /// A tip which waits for an answer.
 #[derive(Clone, Copy, Debug)]
 pub struct Tip {
     pub rider: RiderId,
     pub cents: u32,
+    pub extra_effort: bool,
     pub until: f64,
 }
 
@@ -109,12 +118,14 @@ impl Sim {
                 return Some("Walk back to the front door first.");
             }
             self.foot = None;
+            self.controls.doors_open[0] = true;
             return None;
         }
         let stay = self.must_stay();
         if stay.is_none() {
             self.foot = Some(Foot {
                 pos: world(self, front_door(self) - DVec3::Y * 0.9),
+                facing: 0.0,
                 target: None,
                 work: None,
                 seen: Vec::new(),
@@ -126,44 +137,69 @@ impl Sim {
 
     /// Moves the operator on foot; `wish` is forward and left, at most 1 long.
     pub fn stride(&mut self, wish: Vec2, heading: f64, dt: f64) {
+        let lifts = self.riders.attendant(PLAYER).is_some_and(Attendant::busy);
         let Some(mut f) = self.foot.take() else {
             return;
         };
-        if f.work.is_none() {
+        if f.work.is_none() && !lifts {
+            f.facing = heading;
             let step = DVec2::from_angle(heading).rotate(wish.as_dvec2()) * dt;
-            let mut to = f.pos + step.extend(0.0);
-            let mut b = body(self, to);
-            let (side, back) = (half(self) + ELBOW, f64::from(self.spec.length) + ELBOW);
-            if b.y.abs() < side && b.x < ELBOW && b.x > -back {
-                // Slide along the nearest face.
-                let out = [
-                    (side - b.y.abs(), DVec3::new(b.x, side.copysign(b.y), b.z)),
-                    (ELBOW - b.x, DVec3::new(ELBOW, b.y, b.z)),
-                    (b.x + back, DVec3::new(-back, b.y, b.z)),
-                ];
-                if let Some(o) = out.iter().min_by(|a, b| a.0.total_cmp(&b.0)) {
-                    b = o.1;
-                }
-                to = world(self, b);
-            }
-            let ground = self
-                .world
-                .as_ref()
-                .and_then(|w| w.ground_within(to.truncate(), f.pos.z, 1.2));
-            to.z = ground.map_or(self.player.lead().position.z, |h| h.z);
-            f.pos = to;
+            f.pos = self.on_ground(self.outside(f.pos + step.extend(0.0)));
         }
         self.foot = Some(f);
+    }
+
+    /// The nearest place for a person outside the vehicle: slides along the
+    /// nearest face.
+    pub fn outside(&self, p: DVec3) -> DVec3 {
+        let b = body(self, p);
+        let (side, back) = (self.side(b), f64::from(self.spec.length) + ELBOW);
+        if b.y.abs() >= side || b.x >= ELBOW || b.x <= -back {
+            return p;
+        }
+        let out = [
+            (side - b.y.abs(), DVec3::new(b.x, side.copysign(b.y), b.z)),
+            (ELBOW - b.x, DVec3::new(ELBOW, b.y, b.z)),
+            (b.x + back, DVec3::new(-back, b.y, b.z)),
+        ];
+        let nearest = out.iter().min_by(|a, b| a.0.total_cmp(&b.0));
+        nearest.map_or(p, |o| world(self, o.1))
+    }
+
+    /// The same place, on the road, a curb, or a platform.
+    pub fn on_ground(&self, p: DVec3) -> DVec3 {
+        let world = self.world.as_ref();
+        let hit = world.and_then(|w| w.ground_within(p.truncate(), p.z, 1.2));
+        p.with_z(hit.map_or(self.player.lead().position.z, |h| h.z))
+    }
+
+    /// How far from the middle of the vehicle a person beside `b` has to stay:
+    /// farther beside a bay whose door is up or on the way.
+    fn side(&self, b: DVec3) -> f64 {
+        let doors = &self.player.lead().luggage_doors;
+        let swings = self.spec.luggage_doors.iter().enumerate().any(|(i, d)| {
+            let moves =
+                self.controls.luggage_doors_open[i] || doors.get(i).is_some_and(|d| *d > 0.0);
+            let along = (b.x + f64::from(d.offset)).abs();
+            moves && d.right_side == (b.y < 0.0) && along < f64::from(d.width) / 2.0 + ELBOW
+        });
+        let sweep = if swings { LuggageBay::SWEEP } else { 0.0 };
+        half(self) + ELBOW + f64::from(sweep)
     }
 
     /// Runs with every tick.
     pub(super) fn step_foot(&mut self) {
         for e in &self.heard {
-            if let EventKind::TipOffered { cents } = e.kind {
+            if let EventKind::TipOffered {
+                cents,
+                extra_effort,
+            } = e.kind
+            {
                 self.tips.push(Tip {
                     rider: e.rider,
                     cents,
-                    until: self.time + 9.0,
+                    extra_effort,
+                    until: self.time + TIP_WAITS,
                 });
             }
         }
@@ -171,11 +207,32 @@ impl Sim {
         let now = self.time;
         if let Some(i) = self.tips.iter().position(|t| t.until < now) {
             let t = self.tips.remove(i);
-            self.answer_tip(t.rider, false);
+            self.reply_to_tip(t.rider, false, Tone::Curt);
         }
+        if !self.porter.busy() {
+            let base = self.player.lead().position.z;
+            let at = self.foot.as_ref();
+            let at = at.map(|f| (f.pos.with_z(base), f.facing as f32));
+            self.riders.post_operator(PLAYER, at);
+        }
+        let lifts = self.riders.attendant(PLAYER).filter(|a| a.busy());
+        let lifts = lifts.map(|a| self.on_ground(a.pos));
         let Some(mut f) = self.foot.take() else {
             return;
         };
+        if let Some(pos) = lifts {
+            f.pos = pos;
+            f.target = f.target.filter(|t| matches!(t, Target::Bags(_)));
+            self.foot = Some(f);
+            return;
+        }
+        // Steps back from a door which opens.
+        let b = body(self, f.pos);
+        let short = self.side(b) - b.y.abs();
+        if short > 0.0 && b.x < 0.0 && b.x > -f64::from(self.spec.length) {
+            let step = short.min(1.2 * TICK_DT) * b.y.signum();
+            f.pos = world(self, b + DVec3::Y * step);
+        }
         f.target = self.target(&f);
         if let Some(w) = &mut f.work {
             w.left -= TICK_DT;
@@ -225,35 +282,55 @@ impl Sim {
             .count()
     }
 
-    /// Riders at the head of a line beside a bay, with bags to move.
-    fn at_bays(&self) -> Vec<(RiderId, DVec3)> {
-        let list = self.riders.riders().iter().filter(|r| {
-            r.journey.vehicle == Some(PLAYER)
-                && matches!(
-                    r.activity.kind,
-                    ActivityKind::WaitAtBay | ActivityKind::StowBag | ActivityKind::RetrieveBag
-                )
-        });
-        list.filter_map(|r| match r.place {
-            Place::Ground { pos, .. } => Some((r.id, pos)),
-            Place::Aboard { .. } => None,
-        })
-        .collect()
-    }
-
-    /// Steps up to the first rider with bags.  False while nobody waits.
+    /// Steps up to the next bag.  False while nobody waits, or another bag is
+    /// in hand.
     pub fn stand_by_bags(&mut self) -> bool {
-        let Some((_, at)) = self.at_bays().first().copied() else {
+        let lifts = self.riders.attendant(PLAYER).is_none_or(Attendant::busy);
+        let next = self.riders.next_bag(PLAYER).filter(|_| !lifts);
+        let Some(work) = next.and_then(|r| self.riders.bag_work(PLAYER, r, None)) else {
             return false;
         };
-        let away = self.player.lead().orientation * DVec3::new(1.1, -0.8, 0.0);
+        let bay = self.cabins[0].interior.bays[usize::from(work.bay)].door;
+        let at =
+            self.bay_position(bay) - DVec3::Y * (self.side(self.bay_position(bay)) - half(self));
+        let at = self.on_ground(world(self, at));
         let Some(mut f) = self.foot.take() else {
             return false;
         };
-        f.pos = at + away;
-        f.target = self.target(&f);
+        f.pos = at;
+        f.target = next.map(Target::Bags);
         self.foot = Some(f);
         true
+    }
+
+    /// Whose bag is in reach: the one at the operator's feet, or else the next
+    /// in turn, from beside an open bay.
+    fn bag_in_reach(&self, f: &Foot) -> Option<RiderId> {
+        let near = |p: DVec3| (p - f.pos).truncate().length();
+        let feet = self.riders.riders().iter().filter_map(|r| {
+            let on_ground = |b: &Bag| match b.place {
+                BagPlace::Ground { pos, .. } => Some(near(pos)),
+                _ => None,
+            };
+            let away = r.bags.iter().filter_map(on_ground);
+            let away = away.min_by(f64::total_cmp).filter(|a| *a < 1.0)?;
+            self.riders.bag_work(PLAYER, r.id, Some(f.pos))?;
+            Some((away, r.id))
+        });
+        let feet = feet.min_by(|a, b| a.0.total_cmp(&b.0)).map(|b| b.1);
+        feet.or_else(|| {
+            let open = curb_bays(&self.spec).filter(|&i| {
+                self.player
+                    .lead()
+                    .luggage_doors
+                    .get(i)
+                    .is_some_and(|d| *d > 0.98)
+            });
+            let beside = |i: usize| near(world(self, self.bay_position(i))) < REACH + 0.6;
+            open.into_iter()
+                .any(beside)
+                .then(|| self.riders.next_bag(PLAYER))?
+        })
     }
 
     fn bay_position(&self, i: usize) -> DVec3 {
@@ -267,25 +344,32 @@ impl Sim {
             return Some(Target::Tip(t.rider, t.cents));
         }
         let near = |p: DVec3| (p - f.pos).truncate().length();
+        let entrance = near(world(self, front_door(self))) < 1.7;
         let bay = (0..self.spec.luggage_doors.len())
             .map(|i| (near(world(self, self.bay_position(i))), i))
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .filter(|b| b.0 < REACH);
+        if (entrance || bay.is_some())
+            && let Some(l) = self.riders.line_and_seats(PLAYER)
+            && !l.asked
+            && self.riders.bags_wait(PLAYER)
+        {
+            return Some(Target::Line(l.waiting, l.seats));
+        }
+        if let Some(r) = self.bag_in_reach(f) {
+            return Some(Target::Bags(r));
+        }
         if let Some((_, i)) = bay {
-            let open = self.controls.luggage_doors_open[i];
-            let waiting = self
-                .at_bays()
-                .into_iter()
-                .filter(|r| near(r.1) < REACH + 0.6)
-                .min_by(|a, b| near(a.1).total_cmp(&near(b.1)));
-            return Some(match waiting {
-                Some((r, _)) if open => Target::Bags(r),
-                _ => Target::Bay(i),
-            });
+            return Some(Target::Bay(i));
         }
         let b = body(self, f.pos).truncate();
-        if near(world(self, front_door(self))) < 1.7 {
-            return Some(Target::Seat);
+        if entrance {
+            let open = self.controls.doors_open[0];
+            return Some(if open == self.riders.bags_wait(PLAYER) {
+                Target::Entrance
+            } else {
+                Target::Seat
+            });
         }
         let pre_trip = matches!(
             self.ops.phase(),
@@ -313,30 +397,52 @@ impl Sim {
             Target::Seat => "Board, and sit down".into(),
             Target::Bay(i) if self.controls.luggage_doors_open[*i] => "Close the bay".into(),
             Target::Bay(_) => "Open the bay".into(),
-            Target::Bags(r) => {
-                let r = self.riders.rider(*r)?;
-                let busy = matches!(
-                    r.activity.kind,
-                    ActivityKind::StowBag | ActivityKind::RetrieveBag
-                );
-                if busy {
-                    let done = r.activity.elapsed / r.activity.duration.unwrap_or(6.0).max(0.1);
-                    return Some(("Lifting".into(), Some(done.clamp(0.0, 1.0))));
-                }
-                let below = |b: &&Bag| matches!(b.place, BagPlace::Bay(_));
-                match r.bags.iter().find(below) {
-                    Some(b) => format!("Hand over the {}", name(b.kind)),
-                    None => format!("Load the {}", name(r.bags.first()?.kind)),
-                }
+            Target::Bags(r) => return self.bag_prompt(*r, f.pos),
+            Target::Entrance if self.controls.doors_open[0] => {
+                "Close the entrance while you handle bags".into()
+            }
+            Target::Entrance => "Open the entrance".into(),
+            Target::Line(waiting, seats) => {
+                format!("Count the line: {waiting} customers for {seats} seats")
             }
             Target::Tip(_, cents) => {
-                format!("Take the ${} tip", f64::from(*cents) / 100.0)
+                format!("Decline the ${} tip politely", f64::from(*cents) / 100.0)
             }
             Target::Section(id) => {
                 let list = &self.ops.inspection.list.section;
                 let title = &list.iter().find(|s| s.id == *id)?.title;
                 format!("Inspect: {}", title.to_lowercase())
             }
+        };
+        Some((text, None))
+    }
+
+    fn bag_prompt(&self, rider: RiderId, near: DVec3) -> Option<(String, Option<f32>)> {
+        let bag = |id: (RiderId, u8)| {
+            let r = self.riders.rider(id.0)?;
+            Some(r.bags.get(usize::from(id.1))?.describe())
+        };
+        if let Some(a) = self.riders.attendant(PLAYER).filter(|a| a.busy()) {
+            let name = a.load.and_then(bag);
+            let done = a.activity.elapsed / a.activity.duration?.max(0.1);
+            let text = name.map_or("Lifting".into(), |n| format!("Lifting {n}"));
+            return Some((text, Some(done.clamp(0.0, 1.0))));
+        }
+        let BagWork {
+            bag: id,
+            loads,
+            in_the_way,
+            ..
+        } = self.riders.bag_work(PLAYER, rider, Some(near))?;
+        let name = bag(id)?;
+        let text = if loads {
+            let to = self.riders.rider(rider)?.journey.destination;
+            let stops = &self.riders.cabin(PLAYER)?.plan.stops;
+            format!("Load {name} for {}", stops.get(usize::from(to))?.name)
+        } else if in_the_way {
+            format!("Move {name} out of the way")
+        } else {
+            format!("Hand over {name}")
         };
         Some((text, None))
     }
@@ -357,8 +463,18 @@ impl Sim {
                     self.act(Action::CheckBays);
                 }
             }
-            Target::Bags(rider) => self.talk(OperatorAction::HandleBags { rider }),
-            Target::Tip(rider, _) => self.answer_tip(rider, true),
+            Target::Bags(rider) => {
+                let near = self.foot.as_ref().map(|f| f.pos);
+                let work = self.riders.bag_work(PLAYER, rider, near);
+                let bay = work.map(|w| w.bay);
+                self.talk(OperatorAction::HandleBags { rider, bay });
+            }
+            Target::Entrance => {
+                let open = &mut self.controls.doors_open[0];
+                *open = !*open;
+            }
+            Target::Line(..) => self.talk(OperatorAction::CountLine),
+            Target::Tip(rider, _) => self.answer_tip(rider, false),
             Target::Section(id) => {
                 let total = self.unchecked(&id) as f64 * LOOK;
                 if let Some(f) = &mut self.foot
@@ -374,7 +490,28 @@ impl Sim {
         }
     }
 
-    pub fn answer_tip(&mut self, rider: RiderId, accepted: bool) {
+    /// What the second key would do.
+    pub fn other_prompt(&self) -> Option<&'static str> {
+        let target = self.foot.as_ref()?.target.as_ref()?;
+        matches!(target, Target::Tip(..)).then_some("Accept")
+    }
+
+    /// Does what the prompt offers beside the first choice.  Returns whether
+    /// there was one.
+    pub fn use_other(&mut self) -> bool {
+        let target = self.foot.as_ref().and_then(|f| f.target.clone());
+        let Some(Target::Tip(rider, _)) = target else {
+            return false;
+        };
+        self.answer_tip(rider, true);
+        true
+    }
+
+    fn answer_tip(&mut self, rider: RiderId, accepted: bool) {
+        self.reply_to_tip(rider, accepted, Tone::Warm);
+    }
+
+    fn reply_to_tip(&mut self, rider: RiderId, accepted: bool, tone: Tone) {
         self.tips.retain(|t| t.rider != rider);
         self.act(Action::ReplyToTip {
             rider: rider.0,
@@ -383,87 +520,76 @@ impl Sim {
         self.talk(OperatorAction::ReplyToTip {
             rider,
             accepted,
-            tone: Tone::Warm,
+            tone,
         });
     }
 }
 
-fn name(bag: BagKind) -> &'static str {
-    match bag {
-        BagKind::CarryOn => "carry-on",
-        BagKind::Checked => "suitcase",
-        BagKind::Duffel => "duffel",
-        BagKind::Skis | BagKind::SkiPoles => "skis",
-        BagKind::Snowboard => "snowboard",
-        BagKind::SkiBag => "ski bag",
-        BagKind::BoardBag => "snowboard bag",
-        BagKind::BootBag => "boot bag",
-    }
-}
-
-/// Handles bags without the player, in the time the work takes.
+/// Works the bays without the player.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Porter {
-    stage: Stage,
-    until: f64,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum Stage {
-    #[default]
-    Seated,
-    Going,
-    Working,
-    Returning,
+    /// On the way out, at work, or on the way back.
+    out: bool,
+    checked: bool,
 }
 
 impl Porter {
     pub fn busy(&self) -> bool {
-        self.stage != Stage::Seated
+        self.out
     }
 
     /// Runs with every tick.
     pub fn step(&mut self, sim: &mut Sim) {
-        let now = sim.time;
-        let waiting = sim.at_bays();
-        match self.stage {
-            Stage::Seated => {
-                if !waiting.is_empty() && sim.speed().abs() < 0.05 {
-                    sim.controls.parking_brake = true;
-                    self.stage = Stage::Going;
-                    self.until = now + WALK;
-                }
-            }
-            Stage::Going if now > self.until => {
-                self.stage = Stage::Working;
-                self.until = now + 3.0;
-            }
-            Stage::Working => {
-                for i in curb_bays(&sim.spec).collect::<Vec<_>>() {
-                    let at = world(sim, sim.bay_position(i));
-                    if waiting.iter().any(|w| w.1.distance(at) < 5.0) {
-                        sim.controls.luggage_doors_open[i] = true;
-                    }
-                }
-                for &(rider, _) in &waiting {
-                    sim.talk(OperatorAction::HandleBags { rider });
-                    self.until = now + 3.0;
-                }
-                if let Some(t) = sim.tips.first().copied() {
-                    sim.answer_tip(t.rider, true);
-                }
-                if now > self.until {
-                    sim.controls.luggage_doors_open.fill(false);
-                    sim.act(Action::CheckBays);
-                    self.stage = Stage::Returning;
-                    self.until = now + WALK * 0.7;
-                }
-            }
-            Stage::Returning if now > self.until => self.stage = Stage::Seated,
-            Stage::Going | Stage::Returning => {}
+        if sim.foot.is_some() {
+            self.out = false;
+            return;
         }
-        if self.busy() {
-            sim.controls.parking_brake = true;
+        let waits = sim.riders.bags_wait(PLAYER);
+        if !self.out {
+            let here = sim.riders.cabin(PLAYER).and_then(|c| c.berthed);
+            let gets_off = sim
+                .riders
+                .aboard(PLAYER)
+                .any(|r| here.is_some_and(|h| usize::from(r.journey.destination) <= h));
+            if !waits || here.is_none() || gets_off || sim.speed().abs() > 0.05 {
+                return;
+            }
+            self.out = true;
+            self.checked = true;
         }
+        sim.controls.parking_brake = true;
+        if sim.riders.attendant(PLAYER).is_none() {
+            if !waits {
+                self.out = false;
+                return;
+            }
+            sim.riders.hold_line(PLAYER);
+            sim.controls.doors_open[0] = true;
+            if sim.player.lead().doors.first().is_none_or(|&d| d > 0.9) {
+                sim.riders.attend(PLAYER, TICK_DT as f32);
+            }
+            return;
+        }
+        sim.riders.attend(PLAYER, TICK_DT as f32);
+        if let Some((door, opens)) = sim.riders.bay_in_hand(PLAYER) {
+            sim.controls.luggage_doors_open[door] = opens;
+            self.checked &= !opens;
+        }
+        let shut = sim.player.lead().luggage_doors.iter().all(|&d| d < 0.02);
+        let done = !waits && shut;
+        if done && !self.checked {
+            self.checked = true;
+            sim.act(Action::CheckBays);
+        }
+        // The entrance stays closed until the operator comes back.
+        sim.controls.doors_open[0] = done;
+        if let Some(t) = sim.tips.first().copied()
+            && t.until - sim.time < TIP_WAITS - 2.0
+        {
+            // A few operators take any tip, but not on the player's record.
+            let lax = sim.autopilot.is_some() && t.rider.0 % 6 == 0;
+            sim.answer_tip(t.rider, t.extra_effort || lax);
+        }
+        self.out = sim.riders.attendant(PLAYER).is_some();
     }
 }

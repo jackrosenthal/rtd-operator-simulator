@@ -1,10 +1,11 @@
 //! Work with both hands: loading bikes and bags, folding strollers, fastening
-//! straps, and driving.
+//! straps, raising the doors of luggage bays, and driving.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Quat, Vec3};
-use rtd_passengers::{ActivityKind as A, BagKind};
+use rtd_passengers::{ActivityKind as A, BagKind, LuggageBay, STANDOFF, at_work};
+use rtd_render::Transform;
 
 use crate::acts::{Manner, envelope};
 use crate::carry::{Spot, bottom, reach};
@@ -34,6 +35,14 @@ impl Hung {
         }
     }
 
+    pub fn transform(&self) -> Transform {
+        Transform {
+            position: self.at.as_dvec3(),
+            rotation: self.turn,
+            scale: self.scale,
+        }
+    }
+
     /// From the prop's axes to the person's.
     fn point(&self, p: Vec3) -> Vec3 {
         self.at + self.turn * (p * self.scale)
@@ -54,7 +63,7 @@ pub(crate) fn works(stage: &Stage) -> bool {
     let has = |f: fn(&Prop) -> bool| stage.props.iter().any(f);
     match stage.activity {
         A::LoadBike | A::UnloadBike => has(|p| matches!(p, Prop::Bicycle { .. })),
-        A::StowBag | A::RetrieveBag => {
+        A::StowBag | A::RetrieveBag | A::PickUpBag | A::SetDownBag => {
             has(|p| matches!(p, Prop::Bag { kind, .. } if *kind != BagKind::SkiPoles))
         }
         A::FoldStroller => has(|p| matches!(p, Prop::Stroller { .. })),
@@ -114,6 +123,20 @@ pub(crate) fn chore(
                 out.push((b, Spot::Floor(-0.05, 0.55 + 0.4 * k as f32)));
             }
             out
+        }
+        A::PickUpBag | A::SetDownBag => {
+            let bag = |p: &Prop| matches!(p, Prop::Bag { kind, .. } if *kind != BagKind::SkiPoles);
+            let Some(i) = left.iter().position(bag) else {
+                return Vec::new();
+            };
+            let prop = left.remove(i);
+            let u = stage.progress(1.3);
+            let u = if stage.activity == A::PickUpBag {
+                u
+            } else {
+                1.0 - u
+            };
+            vec![(prop, ground(p, stage, m, prop, u, busy))]
         }
         A::FoldStroller => {
             let Some(i) = left.iter().position(|p| matches!(p, Prop::Stroller { .. })) else {
@@ -218,87 +241,240 @@ fn bike(p: &mut Plan, stage: &Stage, m: &Manner, s: f32) -> Spot {
     Spot::Held(hung)
 }
 
-/// Lifts a bag from the ground, and slides the bag into a bay.
-fn bag(p: &mut Plan, stage: &Stage, m: &Manner, prop: Prop, u: f32) -> Spot {
-    let size = prop.size();
-    let long = matches!(
+fn long(prop: Prop) -> bool {
+    matches!(
         prop,
         Prop::Bag {
             kind: BagKind::Skis | BagKind::SkiBag | BagKind::Snowboard | BagKind::BoardBag,
             ..
         }
-    );
-    let base = bottom(prop);
-    // Height of the bay's floor above the ground, and the way in.
-    let bay = stage
-        .target
-        .map_or(Vec3::new(1.05, 0.0, 0.52), |t| stage.local(t));
-    let lying = if long { 1.0 } else { 0.0 };
-    let (at, lay) = track(
-        u,
-        &[
-            [0.0, 0.40, 0.0, 0.0, 0.0],
-            [0.22, 0.40, 0.0, 0.0, 0.0],
-            [0.52, 0.46, 0.0, bay.z + 0.08, lying],
-            [0.78, bay.x, bay.y, bay.z, lying],
-            [1.0, bay.x, bay.y, bay.z, lying],
-        ],
-    );
-    // Skis go in flat, across the reach of both arms.
-    let flat = Quat::from_rotation_x(FRAC_PI_2);
-    let turn = if long {
-        Quat::from_rotation_z(-FRAC_PI_2).slerp(flat, lay)
+    )
+}
+
+/// A bag on the ground, before somebody who faces along x: a case stands,
+/// and skis lie across.
+pub(crate) fn lying(prop: Prop) -> Hung {
+    let size = prop.size();
+    if long(prop) {
+        let at = Vec3::new(0.0, size.x * 0.5, 0.5 * size.y.min(size.z));
+        Hung::new(at, Quat::from_rotation_x(FRAC_PI_2))
     } else {
-        Quat::IDENTITY
+        Hung::new(Vec3::Z * bottom(prop), Quat::IDENTITY)
+    }
+}
+
+/// A bag in a bay, from the middle of the opening's lower edge with x inward.
+/// Long bags lie to the right, side by side, and cases to the left.
+pub(crate) fn stowed(prop: Prop, nth: usize, mixed: bool) -> Hung {
+    let size = prop.size();
+    let sill = Vec3::ZERO;
+    let k = nth as f32;
+    let (mut hung, _) = if long(prop) {
+        slide(size, sill, 1.0)
+    } else {
+        lift(prop, sill, 1.0)
     };
-    let thick = if long { size.y.min(size.z) * 0.5 } else { 0.0 };
-    let center = Vec3::Z * size.x * 0.5;
-    let at = at + Vec3::Z * lerp(base, thick, lay) - turn * center * lay;
+    hung.at += if long(prop) {
+        let (row, layer) = ((nth % 4) as f32, (nth / 4) as f32);
+        // `slide` works beside the shoulder.
+        Vec3::new(0.0, 0.24 - 0.17 * row, 0.13 * layer)
+    } else if mixed {
+        Vec3::new(size.y * k, 0.34, 0.0)
+    } else {
+        let deep = (nth / 2) as f32 * size.y;
+        Vec3::new(deep, [0.34, -0.34][nth % 2], 0.0)
+    };
+    hung
+}
+
+/// Bends to a bag on the ground, at 0, and straightens with the bag in hand,
+/// at 1.
+fn ground(
+    p: &mut Plan,
+    stage: &Stage,
+    m: &Manner,
+    prop: Prop,
+    u: f32,
+    busy: &mut [bool; 2],
+) -> Spot {
+    let size = prop.size();
+    let off = 1 - crate::acts::index(m.hand);
+    let k = if busy[off] { 1 - off } else { off };
+    let s = [1.0, -1.0][k];
+    let mut low = lying(prop);
+    low.at.x += STANDOFF;
+    let soft = low.at.z > 0.2;
+    let (high, handle) = if long(prop) {
+        let turn = Quat::from_rotation_z(-FRAC_PI_2);
+        (Hung::new(Vec3::new(0.30, s * 0.30, 0.08), turn), 0.0)
+    } else if soft {
+        let at = Vec3::new(0.05, s * 0.30, 0.76 * m.scale);
+        (
+            Hung::new(at.max(Vec3::new(0.05, -1.0, low.at.z)), low.turn),
+            0.0,
+        )
+    } else {
+        let at = Vec3::new(0.14 + size.y * 0.30, s * (0.30 + size.x * 0.12), 0.0);
+        (Hung::new(at, low.turn), 0.98f32.max(size.z + 0.28))
+    };
+    let lift = smoothstep(0.35, 1.0, u);
     let hung = Hung {
-        borne: envelope((u - 0.22) / 0.58, 0.08, 0.12),
-        ..Hung::new(at, turn)
+        borne: envelope((u - 0.30) / 0.70, 0.2, 0.2),
+        ..Hung::new(low.at.lerp(high.at, lift), low.turn.slerp(high.turn, lift))
     };
-    let hands = if long {
-        let edge = size.y * 0.42;
-        [
-            hung.point(Vec3::new(-edge, 0.0, size.x * lerp(0.64, 0.28, lay))),
-            hung.point(Vec3::new(
-                lerp(edge, -edge, lay),
-                0.0,
-                size.x * lerp(0.56, 0.72, lay),
-            )),
-        ]
+    // How far down the hands have to go.
+    let grasp = low.at.z + handle;
+    let deep = ((0.95 - grasp) / 0.62).clamp(0.0, 1.35);
+    let bend = envelope(u * 0.62, 0.45, 0.5) * (1.0 - smoothstep(0.55, 1.0, u));
+    stoop(p, m, deep * bend.max(0.0));
+    p.crouch += 0.20 * (deep - 1.0).max(0.0) * bend;
+    let holds = smoothstep(0.0, 0.30, u);
+    let idle = |k: usize| Vec3::new(0.14, [0.26, -0.26][k], 0.80 * m.scale);
+    if long(prop) {
+        // One hand on either side of the bindings.
+        let middle = size.x * 0.5;
+        for (k, busy) in busy.iter_mut().enumerate() {
+            let along = middle + [-0.22, 0.22][k] + lift * 0.10;
+            let at = hung.point(Vec3::Z * along);
+            reach(p, k, stage, idle(k).lerp(at, holds), hung.turn * Vec3::Z);
+            *busy = true;
+        }
     } else {
-        // One on the handle, and one below as the bag rises.
-        let top = size.z.max(size.x.min(0.4)) - base;
-        let under = smoothstep(0.24, 0.40, u);
-        let push = smoothstep(0.50, 0.60, u);
-        let back = |y: f32, z: f32| Vec3::new(-size.y * 0.5 - 0.03, y, z);
-        let middle = top * 0.5 - base * 0.5;
-        [
-            Vec3::new(-0.02, 0.06, top + 0.03).lerp(back(0.12, middle + 0.05), push),
-            back(-0.10, lerp(top * 0.9, middle, under)),
-        ]
-        .map(|p| hung.point(p))
+        let at = hung.point(Vec3::Z * handle);
+        reach(p, k, stage, idle(k).lerp(at, holds), Vec3::Y);
+        busy[k] = true;
+    }
+    Spot::Held(hung)
+}
+
+/// Lifts a bag from the ground, and slides the bag into a bay.  Squats first
+/// and then bows, and comes out the other way around, so that the head
+/// passes below the raised door and stays outside the bay.
+fn bag(p: &mut Plan, stage: &Stage, m: &Manner, prop: Prop, u: f32) -> Spot {
+    let size = prop.size();
+    let long = long(prop);
+    // The lower edge of the bay's opening.
+    let sill = stage
+        .target
+        .map_or(Vec3::new(at_work(1.7 * m.scale), 0.0, 0.22), |t| {
+            stage.local(t)
+        });
+    let (hung, hands) = if long {
+        slide(size, sill, u)
+    } else {
+        lift(prop, sill, u)
     };
-    let away = smoothstep(0.80, 0.95, u);
+    let squat = envelope(u, 0.18, 0.13);
+    // The back stays up until a case is over the sill.
+    let bow = if long {
+        envelope((u - 0.18) / 0.67, 0.22, 0.20)
+    } else {
+        envelope((u - 0.44) / 0.41, 0.36, 0.33)
+    };
+    let away = 1.0 - envelope((u - 0.06) / 0.86, 0.14, 0.14);
     for (k, h) in hands.into_iter().enumerate() {
-        let side = [0.26, -0.26][k];
-        let h = h.lerp(Vec3::new(0.12, side, 0.90), away);
+        let side = [0.24, -0.24][k];
+        let idle = Vec3::new(0.16, side, 0.92 * m.scale - 0.30 * squat);
         // Arms push, rather than follow the bag in.
-        let h = h.with_x(h.x.min(0.80));
-        let bar = if long { turn * Vec3::Z } else { Vec3::Y };
-        reach(p, k, stage, h, bar);
+        let h = h.with_x(h.x.min(sill.x + 0.12));
+        let bar = if long { hung.turn * Vec3::Z } else { Vec3::Y };
+        reach(p, k, stage, h.lerp(idle, away), bar);
         if away > 0.5 {
             p.arms[k].grip = 0.0;
         }
     }
-    let down = envelope((u + 0.12) / 0.56, 0.35, 0.55);
-    let push = envelope((u - 0.52) / 0.40, 0.5, 0.35);
-    let short = if long { 0.25 } else { 1.0 };
-    stoop(p, m, 0.80 * down * short + 0.38 * push);
-    p.shift[0] += 0.10 * push;
+    // Tall people squat lower below the same door.
+    let door = sill.z + LuggageBay::HEADROOM - 0.17;
+    let deep = (0.83 * 1.7 * m.scale - door).clamp(0.28, 0.68);
+    p.crouch += deep * squat;
+    p.lean += 0.18 * squat + 0.95 * bow;
+    p.hunch += 0.20 * bow;
+    p.nod += 0.10 * squat + 0.10 * bow;
+    p.stagger += 0.16 * squat;
+    p.stance += 0.12 * squat;
+    p.heels[1] += 0.05 * squat;
     Spot::Held(hung)
+}
+
+/// A case, which lies down on one side, or a soft bag: up over the sill, and
+/// in.
+fn lift(prop: Prop, sill: Vec3, u: f32) -> (Hung, [Vec3; 2]) {
+    let (size, base) = (prop.size(), bottom(prop));
+    let soft = matches!(
+        prop,
+        Prop::Bag {
+            kind: BagKind::Duffel | BagKind::BootBag,
+            ..
+        }
+    );
+    let deep = sill.x + 0.10 + size.y * 0.5;
+    let near = sill.x - 0.06 - size.y * 0.5;
+    let up = sill.z + 0.06;
+    let (at, lay) = track(
+        u,
+        &[
+            [0.0, near, 0.0, 0.0, 0.0],
+            [0.30, near, 0.0, 0.0, 0.0],
+            [0.46, near, 0.0, up, 1.0],
+            [0.62, deep, sill.y, up, 1.0],
+            [0.76, deep + 0.20, sill.y, up, 1.0],
+            [1.0, deep + 0.20, sill.y, up, 1.0],
+        ],
+    );
+    let (high, low, turn) = if soft {
+        // The long side of a soft bag runs ahead.
+        (size.z, base, Quat::from_rotation_z(FRAC_PI_2))
+    } else {
+        (
+            lerp(size.z, size.x, lay),
+            size.x * 0.5 * lay,
+            Quat::from_rotation_x(FRAC_PI_2 * lay),
+        )
+    };
+    let aside = if soft { 0.0 } else { size.z * 0.5 * lay };
+    let hung = Hung {
+        borne: envelope((u - 0.28) / 0.34, 0.12, 0.2),
+        ..Hung::new(at + Vec3::new(0.0, aside, low), turn)
+    };
+    // One hand leaves the handle as the bag rises, and then both push.
+    let rise = smoothstep(0.30, 0.42, u);
+    let back = |y: f32, z: f32| Vec3::new(-size.y * 0.5 - 0.03, y, z);
+    let hands = [
+        Vec3::new(-0.02, 0.06, high + 0.03).lerp(back(0.15, high * 0.45), rise),
+        back(-0.15, high * lerp(0.60, 0.45, rise)),
+    ];
+    (hung, hands.map(|p| at + p))
+}
+
+/// Skis or a board, which go in end first beside the shoulder.
+fn slide(size: Vec3, sill: Vec3, u: f32) -> (Hung, [Vec3; 2]) {
+    let (length, side) = (size.x, -0.30);
+    let up = sill.z + 0.06 + 0.5 * size.y.min(size.z);
+    let (at, tilt) = track(
+        u,
+        &[
+            [0.0, 0.24, side, 0.0, 0.0],
+            [0.20, 0.24, side, 0.0, 0.0],
+            [0.36, sill.x - 0.30, side, up * 0.6, 0.75],
+            [0.48, sill.x + 0.10, side, up, 1.30],
+            [0.76, sill.x + 0.08 + length, side, up, FRAC_PI_2],
+            [1.0, sill.x + 0.08 + length, side, up, FRAC_PI_2],
+        ],
+    );
+    // The lower end leads, and the upper end sinks behind the person.
+    let turn = Quat::from_rotation_y(-tilt) * Quat::from_rotation_z(-FRAC_PI_2);
+    let hung = Hung {
+        borne: envelope((u - 0.18) / 0.20, 0.3, 0.3),
+        ..Hung::new(at, turn)
+    };
+    let (sin, cos) = tilt.sin_cos();
+    let along = |x: f32, z: f32| {
+        let s = ((x - at.x) * -sin + (z - at.z) * cos).clamp(0.03, length - 0.03);
+        hung.point(Vec3::new(0.0, 0.0, s))
+    };
+    let low = lerp(0.85, 0.55, smoothstep(0.1, 0.4, u));
+    let hands = [along(0.52, low), along(0.24, low + 0.25 * cos)];
+    (hung, hands)
 }
 
 pub(crate) fn task(p: &mut Plan, stage: &Stage, m: &Manner, time: f32, busy: &mut [bool; 2]) {
@@ -323,6 +499,16 @@ pub(crate) fn task(p: &mut Plan, stage: &Stage, m: &Manner, time: f32, busy: &mu
             let free = Vec3::new(-0.10 - 0.04 * pull, -0.10, 0.13 + 0.03 * pull);
             reach(p, 1, stage, at + free, Vec3::Y);
             *busy = [true; 2];
+        }
+        Some(Task::Raise(at)) => {
+            // A hand on the door's handle, from below the waist to overhead.
+            let at = stage.local(at);
+            let k = crate::acts::index(m.hand);
+            reach(p, k, stage, at, Vec3::Z);
+            p.lean += 0.22 * smoothstep(1.35, 0.85, at.z);
+            p.nod -= 0.25 * smoothstep(1.4, 1.9, at.z);
+            p.stagger += 0.14;
+            busy[k] = true;
         }
         Some(Task::Drive(w)) => {
             drive(p, stage, &w);

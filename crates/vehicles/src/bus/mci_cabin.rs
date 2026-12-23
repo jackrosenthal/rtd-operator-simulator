@@ -9,7 +9,7 @@ use rtd_passengers::{
 
 use super::Detail;
 use super::common::cabin_lights;
-use super::mci::{FLOOR, HEAD, Plan, SILL, operator_window};
+use super::mci::{BAY_FLOOR, FLOOR, HALF, HEAD, Plan, SILL, operator_window};
 use crate::build::{Builder, rim};
 use crate::interior::*;
 use crate::model::{Level, VehicleModel};
@@ -611,7 +611,7 @@ fn layout(spec: &VehicleSpec, r: &Room) -> Interior {
             .filter(|(_, d)| d.right_side)
             .map(|(door, d)| LuggageBay {
                 door,
-                center: v3(-d.offset, -0.75, 0.80),
+                sill: v3(-d.offset, -HALF, BAY_FLOOR),
             })
             .collect(),
         ..Interior::default()

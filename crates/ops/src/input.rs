@@ -333,31 +333,41 @@ pub enum RiderEventKind {
     Fare(FareEvent),
     /// The same, for a ride to or from Denver Airport.
     AirportFare(FareEvent),
-    /// Stands at a luggage bay with bags to load.
+    /// Brought bags to a luggage bay.
     BagStowRequested {
         bags: u8,
     },
-    /// One bag went into a bay.
+    /// Set a bag down beside a bay, ready for the operator.
+    BagSetDown,
+    /// The operator put one bag into a bay.  `seat` tells whether the owner
+    /// has a seat, or has agreed to stand.
     BagStowed {
-        by_operator: bool,
+        seat: bool,
     },
+    /// Gave up waiting for the operator to load the bags.
+    BagRefused,
     /// Got off, and waits at a luggage bay.
     BagRetrievalRequested {
         bags: u8,
     },
-    /// One bag came out of a bay.
-    BagRetrieved {
-        by_operator: bool,
+    /// The operator set one bag on the ground.  The owner of an unclaimed bag
+    /// rides on.
+    BagSetOut {
+        claimed: bool,
     },
-    /// Got someone else's bag.
-    BagMixUp {
-        by_operator: bool,
-    },
+    /// Has one bag back.
+    BagRetrieved,
+    /// Rides on without a bag which stayed on the sidewalk.
+    BagLeftOutside,
     /// Left without a bag which is still in a bay.
     BagForgotten,
+    /// Put a bicycle on the front rack, or took one off.
+    BikeHandled,
     /// Offers cash for help with bags.
     TipOffered {
         cents: u32,
+        /// The operator did more than load ordinary bags.
+        extra_effort: bool,
     },
     /// Boarded with a wheelchair or another mobility aid.
     MobilityAidBoarded,

@@ -5,10 +5,13 @@ use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec3, Quat, Vec3};
-use rtd_passengers::{ActivityKind, FixtureKind, Gaze, Mobility, Place, Rider, RiderId};
+use rtd_passengers::{
+    ActivityKind, Attendant, BagKind, BagPlace, BikeStorage, FixtureKind, Gaze, LuggageBay,
+    Mobility, Place, RACK_TRAYS, Rider, RiderId, at_work,
+};
 use rtd_people::{
     ABOARD, Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
-    sky_aboard,
+    in_bay, on_ground, sky_aboard,
 };
 use rtd_render::{Scene, Transform, Uploader};
 use rtd_traffic::{Walker, WalkerKind, With};
@@ -27,6 +30,12 @@ const VARIETY: u64 = 24;
 const WALKER: u64 = 1 << 40;
 /// Sets operators apart from riders and passersby.
 const OPERATOR: u64 = 1 << 41;
+/// The player's operator on the ground.
+const AFOOT: u64 = OPERATOR + (1 << 34);
+/// Added for operators of other coaches on the ground.
+const COAT: u64 = 1 << 35;
+/// Meters from the road to the wheels of a bike on the front rack.
+const RACK_HEIGHT: f64 = 0.60;
 /// Characters made at once.
 const MAKERS: usize = 3;
 
@@ -186,8 +195,14 @@ impl People {
         }
         self.pass_by(sim, f, eye, &mut near);
         for d in drivers {
-            self.drive(d, &mut near);
+            self.drive(d, warmth(sim), &mut near);
         }
+        if let Some(a) = sim.riders.attendant(PLAYER)
+            && (eye - a.pos).truncate().length() > 1.0
+        {
+            self.work(sim, a, &mut near);
+        }
+        self.lay_out_bags(scene, sim);
         let ids: FxHashSet<u64> = near.iter().map(|n| n.0).collect();
         self.known.retain(|id, _| ids.contains(&id.0));
         self.walkers
@@ -221,8 +236,7 @@ impl People {
             .collect();
         walkers.sort_by(|a, b| a.0.total_cmp(&b.0));
         walkers.truncate((PASSERSBY as f32 / self.thrift.max(1.0)) as usize);
-        // Freezing weather calls for all layers.
-        let warmth = ((15.0 - sim.weather.temperature(sim.time)) / 25.0).clamp(0.0, 1.0);
+        let warmth = warmth(sim);
         let known = &mut self.walkers;
         for (_, w) in &walkers {
             let id = WALKER + u64::from(w.id.0);
@@ -270,19 +284,154 @@ impl People {
         }
     }
 
+    /// Shows the operator beside the vehicle.
+    fn work(&mut self, sim: &Sim, a: &Attendant, near: &mut Vec<(u64, Stage, f32)>) {
+        let warmth = warmth(sim);
+        let ground = sim.on_ground(a.pos);
+        let anchor = *self.walkers.entry(AFOOT).or_insert_with(|| {
+            let look = Order::Shared(AFOOT, Kind::Operator, super::fleet::PLAYER_SEAT, warmth);
+            self.waiting.push(look);
+            ground
+        });
+        let bus = sim.player.lead();
+        let Some(cabin) = sim.cabins.first() else {
+            return;
+        };
+        let local = |p: DVec3| (bus.position + bus.orientation * p - anchor).as_vec3();
+        let mut stage = Stage::standing(Transform::at(anchor));
+        stage.anchor = AFOOT;
+        stage.position = (ground - anchor).as_vec3();
+        stage.facing = a.facing;
+        stage.speed = a.speed;
+        stage.activity = a.activity.kind;
+        stage.elapsed = a.activity.elapsed;
+        stage.duration = a.activity.duration;
+        let load = a.load.and_then(|(r, k)| {
+            let rider = sim.riders.rider(r)?;
+            rider.bags.get(usize::from(k))
+        });
+        stage.props = load.map(Prop::of_bag).into_iter().collect();
+        if let Some(b) = a.bay.and_then(|b| cabin.interior.bays.get(usize::from(b))) {
+            stage.target = Some(local(b.sill.as_dvec3()));
+            if matches!(
+                a.activity.kind,
+                ActivityKind::StowBag | ActivityKind::RetrieveBag
+            ) && let Some(actor) = self.crowd.actor(AFOOT)
+            {
+                // Short people stand closer.
+                let step = at_work(actor.character.skeleton.height) - at_work(1.72);
+                stage.position -= Quat::from_rotation_z(a.facing) * Vec3::X * step;
+            }
+            let door = &sim.spec.luggage_doors[b.door];
+            let open = bus.luggage_doors.get(b.door).copied().unwrap_or(0.0);
+            if !a.busy() && open > 0.0 && open < 1.0 {
+                let (out, up) = LuggageBay::handle(open);
+                let side = b.sill.y.signum();
+                let along = b.sill.x + 0.25 * door.width;
+                let half = b.sill.y.abs();
+                let at = Vec3::new(along, side * (half + out), up);
+                stage.task = Some(Task::Raise(local(at.as_dvec3())));
+            }
+        }
+        let floor = stage.position.z;
+        near.push((AFOOT, stage, floor));
+    }
+
+    /// Shows the bags on the ground, and those in open bays.
+    fn lay_out_bags(&mut self, scene: &mut Scene, sim: &Sim) {
+        let Some(tailor) = &self.tailor else { return };
+        let mut all = Vec::new();
+        let number = |r: RiderId, k: usize| r.0 * 16 + k as u64;
+        for r in sim.riders.riders() {
+            for (k, b) in r.bags.iter().enumerate() {
+                if let BagPlace::Ground { pos, facing } = b.place {
+                    let at = Transform::new(sim.on_ground(pos), Quat::from_rotation_z(facing));
+                    let prop = Prop::of_bag(b);
+                    all.push((number(r.id, k), prop, on_ground(prop, at)));
+                }
+            }
+        }
+        let bus = sim.player.lead();
+        let bays = sim.cabins.first().map_or(&[][..], |c| &c.interior.bays);
+        for (i, bay) in bays.iter().enumerate() {
+            if bus.luggage_doors.get(bay.door).is_none_or(|d| *d <= 0.0) {
+                continue;
+            }
+            let bags = sim.riders.stowed(PLAYER, i).iter().rev();
+            let bags: Vec<_> = bags
+                .filter_map(|&(r, k)| {
+                    let b = sim.riders.rider(r)?.bags.get(usize::from(k))?;
+                    let long = b.ski_gear() && b.kind != BagKind::SkiPoles;
+                    Some((number(r, k.into()), Prop::of_bag(b), long))
+                })
+                .collect();
+            let mixed = bags.iter().any(|b| b.2) && bags.iter().any(|b| !b.2);
+            let inward = Quat::from_rotation_z(-bay.sill.y.signum() * FRAC_PI_2);
+            let at = Transform::new(
+                bus.position + bus.orientation * bay.sill.as_dvec3(),
+                bus.orientation.as_quat() * inward,
+            );
+            let (mut cases, mut skis) = (0, 0);
+            for (id, prop, long) in bags {
+                let nth = if long { &mut skis } else { &mut cases };
+                all.push((id, prop, in_bay(prop, at, *nth, mixed)));
+                *nth += 1;
+            }
+            let below = |r: &&Rider| r.journey.vehicle == Some(PLAYER) && r.bike_below() == Some(i);
+            for (n, r) in sim.riders.riders().iter().filter(below).enumerate() {
+                let Some(prop) = bicycle(r) else { continue };
+                // On the side, wheels toward the rear.
+                let lies = Vec3::new(1.0, 0.5, 0.2 + 0.2 * n as f32);
+                let lies = Transform::new(
+                    at.position + (at.rotation * lies).as_dvec3(),
+                    at.rotation * Quat::from_rotation_x(FRAC_PI_2),
+                );
+                all.push((number(r.id, 15), prop, lies));
+            }
+        }
+        let rack = sim.cabins.first().map(|c| c.interior.bikes);
+        if matches!(rack, Some(BikeStorage::FrontRack { .. })) {
+            for r in sim.riders.riders() {
+                let Some(tray) = r.racked().filter(|_| r.journey.vehicle == Some(PLAYER)) else {
+                    continue;
+                };
+                let Some(prop) = bicycle(r) else { continue };
+                let at = DVec3::new(f64::from(RACK_TRAYS[tray]), 0.0, RACK_HEIGHT);
+                let at = Transform::new(
+                    bus.position + bus.orientation * at,
+                    bus.orientation.as_quat() * Quat::from_rotation_z(-FRAC_PI_2),
+                );
+                all.push((number(r.id, 15), prop, at));
+            }
+        }
+        self.crowd.lay_out(scene, tailor, &all);
+    }
+
     /// Shows an operator at work.
-    fn drive(&mut self, driver: &Driver, near: &mut Vec<(u64, Stage, f32)>) {
-        let id = OPERATOR + driver.id;
+    fn drive(&mut self, driver: &Driver, weather: f32, near: &mut Vec<(u64, Stage, f32)>) {
+        // Whoever works outside puts a coat on.
+        let (coat, warmth) = match driver.post {
+            Post::Bay(_) => (COAT, weather),
+            _ => (0, 0.3),
+        };
+        let id = OPERATOR + driver.id + coat;
         self.walkers.entry(id).or_insert_with(|| {
             self.waiting
-                .push(Order::Shared(id, Kind::Operator, driver.id, 0.3));
+                .push(Order::Shared(id, Kind::Operator, driver.id, warmth));
             DVec3::ZERO
         });
         let mut stage = Stage::standing(driver.frame);
         stage.anchor = id;
         stage.sky = ABOARD;
-        match driver.post {
-            Post::Wheel(wheel) => {
+        match &driver.post {
+            Post::Bay(work) => {
+                stage = Stage {
+                    frame: driver.frame,
+                    anchor: id,
+                    ..Stage::clone(work)
+                };
+            }
+            &Post::Wheel(wheel) => {
                 stage.position = wheel.center - Vec3::new(0.44, 0.0, 0.86);
                 stage.activity = ActivityKind::Sit;
                 stage.seat = Some(SeatShape {
@@ -291,7 +440,7 @@ impl People {
                 });
                 stage.task = Some(Task::Drive(wheel));
             }
-            Post::Chair { at, facing } => {
+            &Post::Chair { at, facing } => {
                 // From the aisle, which runs down the middle.
                 let aisle = -at.y.signum();
                 let strap = Quat::from_rotation_z(facing) * Vec3::X * -0.45;
@@ -304,6 +453,16 @@ impl People {
         let floor = stage.position.z;
         near.push((id, stage, floor));
     }
+}
+
+fn bicycle(r: &Rider) -> Option<Prop> {
+    let mut all = Prop::of(r).into_iter();
+    all.find(|p| matches!(p, Prop::Bicycle { .. }))
+}
+
+/// Freezing weather calls for all layers.
+fn warmth(sim: &Sim) -> f32 {
+    ((15.0 - sim.weather.temperature(sim.time)) / 25.0).clamp(0.0, 1.0)
 }
 
 fn kind(k: WalkerKind) -> Kind {
@@ -326,9 +485,8 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
             *open = raining && outside;
         }
     }
-    if let Some(cabin) = sim.riders.cabin(PLAYER)
-        && cabin.bikes().contains(&r.id)
-    {
+    let aboard = r.journey.vehicle == Some(PLAYER) && r.journey.boarded.is_some();
+    if r.racked().is_some() || r.bike_below().is_some() || aboard && sim.rail() {
         stage.props.retain(|p| !matches!(p, Prop::Bicycle { .. }));
     }
     let frame = stage.frame;

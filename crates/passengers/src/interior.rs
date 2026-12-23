@@ -33,7 +33,27 @@ pub struct Interior {
 pub struct LuggageBay {
     /// Index into `VehicleSpec::luggage_doors`.
     pub door: usize,
-    pub center: Vec3,
+    /// Middle of the opening's lower edge, in the plane of the vehicle's side,
+    /// at the height of the bay's floor.
+    pub sill: Vec3,
+}
+
+/// The front rack's trays, in meters ahead of the vehicle, for bikes which
+/// stand across.  Riders fill the near one first.
+pub const RACK_TRAYS: [f32; 2] = [0.42, 0.77];
+
+impl LuggageBay {
+    /// Meters that a door sweeps out from the side as it opens.
+    pub const SWEEP: f32 = 0.56;
+    /// Meters from the bay's floor to the lower edge of the raised door.
+    pub const HEADROOM: f32 = 0.86;
+
+    /// Where the handle is while the door is partly open: meters out from the
+    /// vehicle's side, and meters above the road.
+    pub fn handle(open: f32) -> (f32, f32) {
+        let turn = 2.62 * open;
+        (0.03 + 0.5 * turn.sin(), 0.97 + 0.5 * (1.0 - turn.cos()))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -215,7 +235,7 @@ impl Interior {
                 .filter(|(_, d)| d.right_side)
                 .map(|(door, d)| LuggageBay {
                     door,
-                    center: Vec3::new(-d.offset, -half, 0.6),
+                    sill: Vec3::new(-d.offset, -half, 0.37),
                 })
                 .collect(),
             doors,

@@ -7,7 +7,8 @@ use rustc_hash::FxHashMap;
 
 use crate::actor::Actor;
 use crate::bones::{BONES, Bone};
-use crate::character::Character;
+use crate::character::{Character, Tailor};
+use crate::chores;
 use crate::props::{Joint, Model, Prop};
 use crate::stage::Stage;
 
@@ -16,6 +17,7 @@ use crate::stage::Stage;
 #[derive(Default)]
 pub struct Crowd {
     people: FxHashMap<u64, Member>,
+    loose: FxHashMap<u64, Thing>,
     /// Above 1, people move at a lower rate from closer on.  Matches
     /// `Settings::lod_bias`.
     pub thrift: f32,
@@ -36,6 +38,31 @@ struct Thing {
     prop: Prop,
     model: Arc<Model>,
     pieces: Vec<InstanceId>,
+}
+
+impl Thing {
+    fn new(scene: &mut Scene, prop: Prop, model: Arc<Model>, at: Transform) -> Self {
+        let add = |p: &crate::props::Piece| scene.add(Instance::new(p.mesh, at));
+        let pieces = model.pieces.iter().map(add).collect();
+        Self {
+            prop,
+            model,
+            pieces,
+        }
+    }
+}
+
+/// Where a bag's prop goes on the ground.  `at` turns x to the direction
+/// which whoever set the bag down faced.
+pub fn on_ground(prop: Prop, at: Transform) -> Transform {
+    chain(at, chores::lying(prop).transform())
+}
+
+/// Where a bag's prop goes in a bay.  `at` is the middle of the opening's
+/// lower edge, with x into the bay; `nth` counts from the bag loaded last, and
+/// `mixed` says that the bay holds both cases and long bags.
+pub fn in_bay(prop: Prop, at: Transform, nth: usize, mixed: bool) -> Transform {
+    chain(at, chores::stowed(prop, nth, mixed).transform())
 }
 
 /// One person this frame.
@@ -101,6 +128,32 @@ impl Crowd {
         });
     }
 
+    /// Shows the props which nobody holds, each by a number of the caller's
+    /// choice, and removes all others.
+    pub fn lay_out(
+        &mut self,
+        scene: &mut Scene,
+        tailor: &Tailor,
+        props: &[(u64, Prop, Transform)],
+    ) {
+        self.loose.retain(|id, t| {
+            let stays = props.iter().any(|p| p.0 == *id && p.1 == t.prop);
+            if !stays {
+                t.pieces.iter().for_each(|&p| scene.remove(p));
+            }
+            stays
+        });
+        for &(id, prop, at) in props {
+            let thing = self
+                .loose
+                .entry(id)
+                .or_insert_with(|| Thing::new(scene, prop, tailor.prop(prop), at));
+            for (piece, &id) in thing.model.pieces.iter().zip(&thing.pieces) {
+                scene.set_transform(id, chain(at, Transform::at(piece.pivot.as_dvec3())));
+            }
+        }
+    }
+
     /// Poses `cast`, and hands the poses to the scene.  `eye` is the
     /// camera's position; people far from the camera move at a lower rate.
     pub fn update(&mut self, scene: &mut Scene, cast: &[Cast], eye: glam::DVec3, dt: f32) {
@@ -145,16 +198,7 @@ impl Member {
                 Some(i) => old.swap_remove(i),
                 None => {
                     let model = self.actor.character.shop.model(prop);
-                    let pieces = model
-                        .pieces
-                        .iter()
-                        .map(|p| scene.add(Instance::new(p.mesh, body)))
-                        .collect();
-                    Thing {
-                        prop,
-                        model,
-                        pieces,
-                    }
+                    Thing::new(scene, prop, model, body)
                 }
             };
             for (piece, &id) in thing.model.pieces.iter().zip(&thing.pieces) {

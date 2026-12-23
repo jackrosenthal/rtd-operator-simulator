@@ -48,6 +48,7 @@ pub fn sample_plan(start: i32) -> TripPlan {
                 arrival: time,
                 departure: time,
                 pickup: true,
+                bays_closed: false,
                 drop_off: true,
                 boardings: *on,
                 alightings: *off,
@@ -175,10 +176,11 @@ impl ScriptedDriver {
     fn stand(&mut self, world: &World, clock: f64, since: f64, dt: f32) {
         let s = &self.plan.stops[self.stop];
         let departs = f64::from(s.departure.0) + self.lateness;
-        let bay = if world.person_at_bay(self.id) {
-            1.0
-        } else {
-            0.0
+        // A real operator comes before the doors move.
+        let bay = match world.bay_in_hand(self.id) {
+            Some((_, opens)) => f32::from(u8::from(opens)),
+            None if world.attendant(self.id).is_some() => self.bay.round(),
+            None => f32::from(u8::from(world.bags_wait(self.id))),
         };
         self.bay += (bay - self.bay).clamp(-dt / 1.6, dt / 1.6);
         let first = since == f64::NEG_INFINITY;
@@ -213,6 +215,8 @@ impl ScriptedDriver {
         };
         let blocked = needs_ramp
             || world.person_at_bay(self.id)
+            || world.settings.automatic_operator && world.bags_wait(self.id)
+            || world.attendant(self.id).is_some()
             || world.cabin(self.id).is_some_and(|c| c.person_at_bike_rack);
         let early = departs - clock > if first { 0.0 } else { 45.0 };
         let last = self.stop + 1 == self.plan.stops.len();

@@ -184,7 +184,7 @@ impl Prop {
         }
     }
 
-    pub(crate) fn of_bag(b: &Bag) -> Prop {
+    pub fn of_bag(b: &Bag) -> Prop {
         Prop::Bag {
             kind: b.kind,
             color: match b.color {
@@ -215,8 +215,8 @@ impl Prop {
     }
 
     /// Everything a rider has now, besides a worn backpack, the mobility
-    /// aid, and what the activity puts into the hands.  Leaves out bags in a
-    /// coach's bay.  A bike on the rack is the vehicle's to draw.
+    /// aid, and what the activity puts into the hands.  Leaves out bags which
+    /// the rider has set down.  A bike on the rack is the vehicle's to draw.
     pub fn of(rider: &Rider) -> Vec<Prop> {
         let p = &rider.person;
         let [_, _, accent] = p.look.colors;
@@ -280,10 +280,15 @@ impl Prop {
                 vec![prop; usize::from(n)]
             })
             .collect();
+        // The one on its way to or from the ground comes first.
+        let first = rider.bag_on_the_way();
+        let is_first = |b: &&Bag| first.is_some_and(|f| std::ptr::eq(f, *b));
+        let bags = rider.bags.iter();
+        let rest = bags.filter(|b| !is_first(b));
         out.extend(
-            rider
-                .bags
-                .iter()
+            first
+                .into_iter()
+                .chain(rest)
                 .filter(|b| b.place == rtd_passengers::BagPlace::Hand)
                 .map(Prop::of_bag),
         );
@@ -376,7 +381,7 @@ const BABY: [u8; 3] = [214, 168, 140];
 const STEEL: [u8; 3] = [196, 198, 202];
 const Q: Quat = Quat::IDENTITY;
 
-fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
+pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
     let mut mesh = Mesh::default();
     let mut extra: Vec<Made> = Vec::new();
     let mut k = Kit {

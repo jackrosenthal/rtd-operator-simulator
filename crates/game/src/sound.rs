@@ -225,13 +225,13 @@ impl Sounds {
                         self.announce(sim, "bus-stop-requested", &[]);
                     }
                 }
-                EventKind::BagStowed { .. } | EventKind::BagRetrieved { .. } => {
+                EventKind::BagStowed { .. } | EventKind::BagSetOut { .. } => {
                     let skis = sim.riders.rider(e.rider).is_some_and(|r| {
                         r.person
                             .has(|i| matches!(i, people::Item::Skis | people::Item::Snowboard))
                     });
                     let foley = match e.kind {
-                        EventKind::BagRetrieved { .. } => Foley::BagOnFloor,
+                        EventKind::BagSetOut { .. } => Foley::BagOnFloor,
                         _ if skis => Foley::SkisInBay,
                         _ => Foley::BagInBay,
                     };

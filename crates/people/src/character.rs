@@ -59,6 +59,8 @@ pub struct Character {
     pub triangles: [usize; LEVELS],
     /// Memory of the mesh, without images.
     pub bytes: usize,
+    /// The finest mesh, when [`Tailor::keep`] asks for a copy.
+    pub shape: Option<MeshData>,
     /// Images which the meshes use.
     _parts: Vec<Arc<Loaded>>,
     uploader: Uploader,
@@ -73,6 +75,9 @@ impl Drop for Character {
 /// Makes characters.  Share one between threads: making a character takes
 /// tens of milliseconds, so do so away from the frame loop.
 pub struct Tailor {
+    /// Keeps a copy of each character's finest mesh, e.g., to look for
+    /// people who reach through walls.
+    pub keep: bool,
     library: Option<Library>,
     motions: Option<Arc<Motions>>,
     data: Data,
@@ -111,6 +116,7 @@ impl Tailor {
             .as_ref()
             .map(|l| Motions::new(l.clips(), l.avatars()));
         Ok(Self {
+            keep: false,
             library,
             motions: motions.map(Arc::new),
             shop: Arc::new(shop),
@@ -342,8 +348,10 @@ impl Tailor {
         let hips = 2.0 * sk.offset(Bone::ThighL).y;
         let bmi = a.body.mass / a.body.height.powi(2);
         let girth = ((bmi - 24.0) * 0.011).clamp(0.0, 0.22) + 0.10 * a.look.warmth;
+        let [finest, ..] = lods;
         Character {
             bytes,
+            shape: self.keep.then_some(finest.mesh),
             shop: self.shop.clone(),
             hips,
             girth,
@@ -367,6 +375,14 @@ impl Tailor {
     /// The meshes of a prop, for drawing props which nobody holds.
     pub fn prop(&self, prop: Prop) -> Arc<Model> {
         self.shop.model(prop)
+    }
+
+    /// The same as triangles in the prop's axes, at rest.
+    pub fn prop_shape(&self, prop: Prop) -> Vec<(Vec3, MeshData)> {
+        crate::props::pieces(self.shop.materials(), prop)
+            .into_iter()
+            .map(|(_, pivot, mesh)| (pivot, mesh.finish(false)))
+            .collect()
     }
 
     /// A character for a passerby: one of `variety` people of `kind`, shared

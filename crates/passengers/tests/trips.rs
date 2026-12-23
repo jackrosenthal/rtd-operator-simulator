@@ -340,15 +340,37 @@ fn a_full_coach_leaves_without_strangers_bags() {
 }
 
 #[test]
-fn tips_follow_help() {
-    let tips = |helps| {
-        (0..6)
-            .flat_map(|s| airport_run(helps, s, 1.0))
-            .filter(|e| matches!(e.kind, EventKind::TipOffered { .. }))
-            .count()
+fn only_the_operator_loads_bags() {
+    let runs = |works: bool| (0..6).flat_map(move |s| airport_run(works, s, 1.0));
+    let tips = |e: &Event| matches!(e.kind, EventKind::TipOffered { .. });
+    assert!(runs(true).any(|e| tips(&e)));
+    let alone: Vec<_> = runs(false).collect();
+    let moved = |e: &&Event| tips(e) || matches!(e.kind, EventKind::BagStowed { .. });
+    assert_eq!(alone.iter().find(moved), None);
+    let left = |e: &Event| {
+        matches!(
+            e.kind,
+            EventKind::BagLeftOutside { .. } | EventKind::BagRefused
+        )
     };
-    assert!(tips(true) > 0);
-    assert_eq!(tips(false), 0);
+    assert!(alone.iter().any(left));
+}
+
+#[test]
+fn bikes_beyond_the_rack_ride_in_a_bay() {
+    let mut run = Run::default().seed(1);
+    run.spec = "mci-d4500cl-1500";
+    run.settings.rates.bikes = 30.0;
+    let (mut aboard, mut most) = (0, 0);
+    for e in run.go(|_| ()) {
+        match e.kind {
+            EventKind::BikeLoaded => aboard += 1,
+            EventKind::BikeUnloaded => aboard -= 1,
+            _ => {}
+        }
+        most = most.max(aboard);
+    }
+    assert_eq!((aboard, most), (0, 4));
 }
 
 /// Each trip's boardings in the shared packs, when this machine has them.

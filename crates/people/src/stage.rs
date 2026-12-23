@@ -52,6 +52,8 @@ pub struct Stage {
 pub enum Task {
     /// Squats, and fastens a wheelchair's strap at `target`, near the floor.
     Strap,
+    /// A hand on the handle of a luggage bay's door, which is at a point.
+    Raise(Vec3),
     /// Both hands on the wheel, from a seat.
     Drive(Wheel),
 }

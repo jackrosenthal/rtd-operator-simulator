@@ -17,6 +17,20 @@ use super::shop::Product;
 use crate::devices::{Devices, Screen};
 use crate::sim::{PLAYER, Player, Sim};
 
+/// Riders lower the front rack with the first bike, and fold the empty rack.
+fn rack_down(sim: &Sim) -> bool {
+    use rtd_passengers::ActivityKind as A;
+    sim.riders.riders().iter().any(|r| {
+        let done = r.activity.progress().unwrap_or(0.0);
+        r.journey.vehicle == Some(PLAYER)
+            && match r.activity.kind {
+                A::LoadBike => done > 0.08,
+                A::UnloadBike => done < 0.82,
+                _ => r.racked().is_some(),
+            }
+    })
+}
+
 /// A vehicle with a model, a working cab, and mirrors.
 pub struct Modeled {
     pub product: Arc<Product>,
@@ -103,6 +117,9 @@ impl Modeled {
     ) {
         let model = &self.product.model;
         self.signals.stop_requested = sim.riders.cabin(PLAYER).is_some_and(|c| c.stop_requested);
+        let lowered = self.signals.readings.entry("bike_rack".into()).or_default();
+        let goal = if rack_down(sim) { 1.0 } else { 0.0 };
+        *lowered += (goal - *lowered).clamp(-dt / 1.1, dt / 1.1);
         let count = self.trailers.len() + 1;
         Car { index: 0, count }.equip(&sim.spec, &mut self.signals);
         self.pose =

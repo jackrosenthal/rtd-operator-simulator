@@ -45,6 +45,16 @@ pub(crate) enum Act {
     PhoneChat,
     SmallTalk,
     Tip,
+    TipTaken,
+    TipDeclined,
+    BagGoesTo,
+    AskForBag,
+    BayPlease,
+    BikeBelow,
+    BagOutside,
+    KeepBag,
+    WillStand,
+    NextTrip,
     CanyonPraise,
     Quarrel,
     Comfort,
@@ -57,7 +67,9 @@ pub(crate) enum Act {
 impl Act {
     fn manner(self) -> Manner {
         match self {
-            Self::BackDoor | Self::WaitForMe | Self::CallForHelp => Manner::Shout,
+            Self::BackDoor | Self::WaitForMe | Self::CallForHelp | Self::BagOutside => {
+                Manner::Shout
+            }
             Self::MyStop | Self::Argue | Self::Quarrel | Self::Ouch => Manner::Raised,
             Self::Muse | Self::Distress | Self::Comfort => Manner::Murmur,
             _ => Manner::Normal,
@@ -121,6 +133,7 @@ fn english(act: Act, p: &Person) -> &'static [&'static str] {
         Act::Complain(Topic::MissedStop) => &["I pulled the cord way back there.", "You missed my stop."],
         Act::Complain(Topic::OtherRiders) => &["Driver, can you do something about that?", "Could you ask them to turn it down?"],
         Act::Complain(Topic::Temperature) => &["Can you turn the heat down?", "Any chance of some air back here?"],
+        Act::Complain(Topic::Helpfulness) => &["Is anybody going to load these?", "I'm not allowed to load this myself, you know."],
         Act::Complain(_) => &["I want your number. I'm calling this in.", "This isn't right."],
         Act::Argue => &["Don't talk to me like that!", "I'm not the problem here!", "I paid to ride this bus same as anyone!", "What did you say to me?"],
         Act::CoolDown => &["Okay. Fine. I'm sitting down.", "Forget it. It's been a long day.", "All right. Sorry. All right."],
@@ -140,6 +153,16 @@ fn english(act: Act, p: &Person) -> &'static [&'static str] {
             "I don't know how you get this thing around that corner.",
         ],
         Act::Tip => &["Here, this is for you. Thanks for the help.", "Let me give you something for that.", "This isn't much, but thank you."],
+        Act::TipTaken => &["You earned it.", "Have a good one.", "Get yourself a coffee."],
+        Act::TipDeclined => &["Are you sure?  Well, thank you.", "Oh.  Thanks anyway!", "All right.  I appreciate you."],
+        Act::BagGoesTo => &["{stop}, please.", "This one's going to {stop}.", "I'm getting off at {stop}."],
+        Act::AskForBag => &["Mine's {bag}.", "Could I get {bag}, please?", "I've got {bag} under there."],
+        Act::BikeBelow => &["The rack's full.  Could my bike go underneath?", "No room up front.  Can I lay my bike in the bay?"],
+        Act::BayPlease => &["I've got {bag} for underneath.", "Could you help me with {bag}, please?", "Excuse me, can you get {bag}?"],
+        Act::BagOutside => &["Stop! My bag's still outside!", "Hey! You left my bag on the sidewalk!"],
+        Act::KeepBag => &["Sure, I'll take {small} with me.", "Okay, {small} can ride up top."],
+        Act::WillStand => &["I don't mind standing.", "Sure, I'll stand.", "Standing's fine."],
+        Act::NextTrip => &["No, I'll wait for the next one.", "I can't stand that long. I'll get the next one."],
         Act::CanyonPraise => &["Nice driving up there. I mean it.", "Thank you for taking it slow in the canyon.", "I wouldn't have wanted to drive that. Thanks."],
         Act::Quarrel => &["You bumped me. Say something.", "Man, I was here first.", "Back up. Give me some room."],
         Act::Comfort => &["Almost there, sweetie.", "Shh, shh. I know.", "Look, look, see the big truck?", "Where's your foot? There's your foot.", "You're okay. You're okay.", "Do you want the crackers or the bear?", "I know, I know. Buses are long."],
@@ -219,6 +242,9 @@ pub(crate) struct Words {
     pub stop: String,
     pub route: String,
     pub other: Option<String>,
+    pub bag: Option<String>,
+    /// A bag which fits in the cabin.
+    pub small: Option<String>,
     /// Hour of the day, from 0 to 24.
     pub hour: f32,
 }
@@ -229,7 +255,12 @@ fn fill(line: &str, w: &Words) -> Option<String> {
         12.0..17.5 => ("afternoon", "Buenas tardes"),
         _ => ("evening", "Buenas noches"),
     };
-    if line.contains("{other}") && w.other.is_none() {
+    let unknown = [
+        ("{other}", &w.other),
+        ("{bag}", &w.bag),
+        ("{small}", &w.small),
+    ];
+    if unknown.iter().any(|(k, v)| line.contains(k) && v.is_none()) {
         return None;
     }
     let capital = |s: &str| format!("{}{}", s[..1].to_uppercase(), &s[1..]);
@@ -237,6 +268,8 @@ fn fill(line: &str, w: &Words) -> Option<String> {
         line.replace("{stop}", &w.stop)
             .replace("{route}", &w.route)
             .replace("{other}", w.other.as_deref().unwrap_or_default())
+            .replace("{bag}", w.bag.as_deref().unwrap_or_default())
+            .replace("{small}", w.small.as_deref().unwrap_or_default())
             .replace("{day}", day)
             .replace("{Day}", &capital(day))
             .replace("{Buenas}", buenas)

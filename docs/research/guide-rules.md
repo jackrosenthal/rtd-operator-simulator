@@ -14,7 +14,8 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 61, 72 | On a steady yellow light, stop unless already in the intersection | A stop which would throw standing customers is excused | Open |
 | 29, 57 | Shut the engine down within 30 seconds of arrival; at 85 °F or more, idle for 30 seconds first | Counted from arrival, instead of from the last customer off | Open |
 | 47 | Night stops from 7 PM to 5 AM for a customer alone, or with small children, outside 11th, Grant, 23rd, I-25, and Speer, never on a freeway | Customers ask, and get off by the front door | Open |
-| 7 | Luggage bays | Handled with the boarding heights | Open |
+| 7 | Only the operator loads the bays, and opens and closes the bay doors | Customers loaded the bays | Done |
+| 69 | Decline a tip for ordinary luggage, and accept with reluctance after extra effort | Every tip was taken | Done |
 
 ## Additions, in order
 
@@ -26,7 +27,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 2 (4B) | Second stop for a customer who is blind | Open |
 | 2 (D), 7 | Strollers folded, and stowed behind the securement area | Open |
 | 2 (4G), 74 | Service animals, pets, and message 28 for an aggressive animal | Open |
-| 8 | Bicycle retrieval: neutral, and parking brake set | Open |
+| 8 | Bicycles: neutral and parking brake set, and a bay when the rack is full | Done |
 | 2 (3) | Three-hour pass with the pass-up form | Open |
 | 13 | Bus priority signals, only at the places which a source names | Open |
 | 48 | Roundabouts | Open |

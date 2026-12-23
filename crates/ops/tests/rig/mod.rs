@@ -48,6 +48,7 @@ pub fn trip(route: &str, headsign: &str, x: f64, start: ServiceTime, names: &[&s
                 timepoint: i % 3 == 0 || i + 1 == names.len(),
                 pickup: i + 1 < names.len(),
                 drop_off: i > 0,
+                bays_closed: false,
                 placement: Placement::NearSide,
                 announce: true,
                 connections: Vec::new(),

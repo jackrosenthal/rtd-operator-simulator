@@ -9,6 +9,7 @@ use jiff::civil::Date;
 use rtd_core::time::ServiceTime;
 use rtd_ops::career::Career;
 use rtd_ops::output::{NoticeKind, Phase};
+use rtd_passengers::ActivityKind;
 use rtd_render::{Capture, Cost, Gpu, Memory};
 
 use crate::app::Game;
@@ -18,7 +19,8 @@ use crate::devices::Devices;
 use crate::job::{Begin, Job, seed_for};
 use crate::sim::autopilot::Autopilot;
 use crate::sim::cost::PARTS;
-use crate::sim::{Realism, Sim};
+use crate::sim::foot::curb_bays;
+use crate::sim::{PLAYER, Realism, Sim};
 use crate::ui::hud::Panel;
 use crate::view::View;
 use crate::view::camera::Mode;
@@ -435,7 +437,10 @@ pub fn screen(
             }
         }
         if name == "bags" {
-            p.sim.controls.luggage_doors_open.fill(true);
+            p.sim.controls.doors_open.fill(false);
+            for i in curb_bays(&p.sim.spec).collect::<Vec<_>>() {
+                p.sim.controls.luggage_doors_open[i] = true;
+            }
             for _ in 0..60_000 {
                 p.sim.step();
                 if p.sim.stand_by_bags() {
@@ -443,8 +448,13 @@ pub fn screen(
                 }
             }
             p.sim.use_target();
-            for _ in 0..180 {
+            for _ in 0..3000 {
                 p.sim.step();
+                // The rest of the picture takes about three seconds more.
+                let a = p.sim.riders.attendant(PLAYER);
+                if a.is_some_and(|a| a.load.is_some() && a.activity.kind == ActivityKind::Walk) {
+                    break;
+                }
             }
         }
         game.load(events);

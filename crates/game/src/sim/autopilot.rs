@@ -245,8 +245,13 @@ impl Autopilot {
         }
         let secured = self.reported && sim.speed().abs() < 0.05;
         let ramp = self.needs_ramp && matches!(self.task, Task::Serve { .. });
-        if self.parked(sim) || sim.porter.busy() || secured || ramp {
+        let bike = sim.riders.cabin(PLAYER);
+        let bike = bike.is_some_and(|c| c.person_at_bike_rack);
+        if self.parked(sim) || sim.porter.busy() || secured || ramp || bike {
             sim.controls.parking_brake = true;
+        }
+        if bike {
+            sim.controls.gear = Gear::Neutral;
         }
     }
 
@@ -271,6 +276,10 @@ impl Autopilot {
             self.around = None;
         }
         self.watch(sim);
+        if sim.porter.busy() && matches!(self.task, Task::Drive) {
+            self.goal.hold = true;
+            return;
+        }
         if sim.time.fract() < TICK_DT {
             let g = &self.goal;
             let (lat, lon) = geo::unproject(sim.player.lead().position.truncate());
@@ -582,14 +591,15 @@ impl Autopilot {
             Task::Leave { stop, since } => {
                 self.goal.hold = true;
                 self.set_bays(sim.dist, Some(stop));
+                if sim.porter.busy() {
+                    return;
+                }
                 close_up(sim);
-                sim.controls.parking_brake = sim.porter.busy();
+                sim.controls.parking_brake = false;
                 sim.controls.blinker = Blinker::Left;
                 let state = sim.player.lead();
-                let shut = !sim.porter.busy()
-                    && state.doors.iter().all(|&d| d < 0.01)
-                    && state.ramp < 0.01
-                    && state.kneel < 0.1;
+                let shut =
+                    state.doors.iter().all(|&d| d < 0.01) && state.ramp < 0.01 && state.kneel < 0.1;
                 let interlock = state.interlock;
                 if shut && !self.ring(sim) {
                     return;
@@ -682,7 +692,7 @@ impl Autopilot {
         .max(hold);
         // Doors stay shut in the cold until boarding time.
         let doors = stop != 0 || release - now < BOARDING;
-        if doors {
+        if doors && !sim.porter.busy() {
             sim.controls.doors_open.fill(true);
             sim.engine_on = true;
         }

@@ -96,6 +96,7 @@ enum FollowUpKind {
         released: bool,
     },
     Emergency,
+    UnclaimedBag,
 }
 
 #[derive(Clone, Debug)]
@@ -214,7 +215,8 @@ pub struct Operations {
 
     baggage: Baggage,
     /// Offered and unanswered, in cents, by customer.
-    tips: BTreeMap<u64, u32>,
+    /// Cents, and whether extra effort earned them.
+    tips: BTreeMap<u64, (u32, bool)>,
     delays: Delays,
     /// Deviation on leaving the last stop, and meters driven since, in all
     /// and on snow.
@@ -1102,7 +1104,11 @@ impl Operations {
         let r = tracker.records[i];
         let rolled = r.departed.unwrap_or(o.time);
         self.leave_relief(rolled);
-        self.leave_bays();
+        self.leave_bays(
+            self.tracker
+                .as_ref()
+                .is_some_and(|t| t.trip.stops[i].bays_closed),
+        );
         if !self.in_service() {
             self.leave_layover(rolled);
         }
@@ -1525,7 +1531,7 @@ impl Operations {
 
     fn close_layover(&mut self, at: f64) {
         let Some(l) = self.layover.take() else { return };
-        self.leave_bays();
+        self.leave_bays(false);
         if self.baggage.unchecked() {
             self.check(Check::new(
                 "bay_sweep",
@@ -1853,6 +1859,12 @@ impl Operations {
     fn rider(&mut self, o: &Observation<'_>, e: &RiderEvent) {
         use RiderEventKind as K;
         let time = o.time;
+        let entrance = o.vehicle.doors.first().is_some_and(|&d| d > 0.1);
+        match self.baggage.rider(e.rider, &e.kind, entrance) {
+            Some(Moved::Loaded) => self.bag_tally().bags_loaded += 1,
+            Some(Moved::Returned) => self.bag_tally().bags_returned += 1,
+            None => {}
+        }
         match &e.kind {
             K::Boarded => {
                 self.tally().boarded += 1;
@@ -1945,31 +1957,41 @@ impl Operations {
                 }
             }
             K::LeftArticle => self.articles += 1,
-            K::BagMixUp { by_operator } => {
-                self.note(NoticeKind::Customer, "A customer has someone else's bag.");
-                if *by_operator {
-                    self.check(Check::new(
-                        "bag_returned",
-                        Facts::new().bool("bag_matches_owner", false),
-                    ));
-                }
+            K::BagLeftOutside => {
+                self.note(NoticeKind::Customer, "A bag stayed on the sidewalk.");
+                self.check(Check::new(
+                    "bag_left_outside",
+                    Facts::new().bool("bag_aboard", false),
+                ));
             }
-            K::TipOffered { cents } => {
-                self.tips.insert(e.rider, *cents);
+            K::TipOffered {
+                cents,
+                extra_effort,
+            } => {
+                self.tips.insert(e.rider, (*cents, *extra_effort));
                 self.note(
                     NoticeKind::Customer,
                     format!("A customer offers {} for the help.", dollars(*cents)),
                 );
             }
-            kind @ (K::BagStowRequested { .. }
+            K::BagRefused => self.check(Check::new(
+                "bag_refused",
+                Facts::new().bool("operator_loaded_bags", false),
+            )),
+            K::BikeHandled => self.check(Check::new(
+                "bike_rack_use",
+                Facts::new().bool(
+                    "secured",
+                    o.controls.parking_brake && o.controls.gear == rtd_core::vehicle::Gear::Neutral,
+                ),
+            )),
+            K::BagStowRequested { .. }
+            | K::BagSetDown
             | K::BagStowed { .. }
             | K::BagRetrievalRequested { .. }
-            | K::BagRetrieved { .. }
-            | K::BagForgotten) => match self.baggage.rider(e.rider, kind) {
-                Some(Moved::Loaded) => self.bag_tally().bags_loaded += 1,
-                Some(Moved::Returned) => self.bag_tally().bags_returned += 1,
-                None => {}
-            },
+            | K::BagSetOut { .. }
+            | K::BagRetrieved
+            | K::BagForgotten => {}
             K::Comment { text, favorable } => {
                 self.comments.push((time, text.clone(), *favorable));
             }
@@ -2267,11 +2289,8 @@ impl Operations {
     fn bays(&mut self, o: &Observation<'_>, dt: f64) {
         self.baggage
             .doors(o.vehicle.luggage_doors.iter().any(|&d| d > 0.1));
-        if self.in_service()
-            && let Some(t) = &self.tracker
-        {
+        if self.in_service() && self.tracker.is_some() {
             self.baggage.trip = self.trip;
-            self.baggage.airport = t.trip.class == ServiceClass::Airport;
         }
         if self.baggage.busy() && o.vehicle.speed.abs() < 0.3 {
             self.bag_tally().baggage_time += dt;
@@ -2292,15 +2311,21 @@ impl Operations {
     }
 
     /// Checks which close when the vehicle leaves someone's bags.
-    fn leave_bays(&mut self) {
-        if let Some(facts) = self.baggage.leave() {
+    fn leave_bays(&mut self, exempt: bool) {
+        if let Some(facts) = self.baggage.leave(exempt) {
             self.check(Check::new("bay_departure", facts));
         }
     }
 
     fn answer_tip(&mut self, rider: u64, accepted: bool) {
         match self.tips.remove(&rider) {
-            Some(cents) if accepted => self.bag_tally().tips.push(cents),
+            Some((cents, effort)) if accepted => {
+                self.bag_tally().tips.push(cents);
+                self.check(Check::new(
+                    "tip_accepted",
+                    Facts::new().bool("extra_effort", effort),
+                ));
+            }
             Some(_) => {}
             None => self.refuse("The customer offers no tip."),
         }
@@ -2312,8 +2337,9 @@ impl Operations {
             self.found_articles += found;
             self.commend(
                 "Found a bag in the bays",
-                "Tagged the bag, to turn in at the division.",
+                "Nobody claims the bag.  Call dispatch, and turn the bag in at the division.",
             );
+            self.follow_up(FollowUpKind::UnclaimedBag, 600.0);
         } else {
             self.note(
                 NoticeKind::Info,
@@ -2562,6 +2588,7 @@ impl Operations {
                 K::LateOver15 { .. } => canned(Canned::LateOver15),
                 K::LateTerminal { .. } => talked || canned(Canned::LateOver15),
                 K::LateTrain => talked || canned(Canned::LateOver15),
+                K::UnclaimedBag => talked,
                 K::FullBus => canned(Canned::FullBus),
                 K::MissedStop { released } | K::NightStop { released, .. } => *released,
                 K::Emergency => self.sent_since(from, |m| {
@@ -2618,6 +2645,7 @@ impl Operations {
                         .tag("outside_downtown_core", !core)
                         .tag("customer_alone", alone),
                 ),
+                K::UnclaimedBag => ("unclaimed_bag", Facts::new().bool("dispatch_called", done)),
                 K::Emergency => (
                     "emergency_aboard",
                     Facts::new().bool("help_requested", done),

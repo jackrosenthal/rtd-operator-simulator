@@ -39,6 +39,31 @@ impl Rider {
     pub fn arriving(&self) -> bool {
         self.plan.phase == crate::world::Phase::Arriving
     }
+
+    /// The tray of the front rack, as an index into `RACK_TRAYS`, while nobody
+    /// holds the rider's bike.
+    pub fn racked(&self) -> Option<usize> {
+        self.plan
+            .tray
+            .map(usize::from)
+            .filter(|_| self.bike_rides())
+    }
+
+    fn bike_rides(&self) -> bool {
+        use crate::ActivityKind::{LoadBike, UnloadBike};
+        self.plan.bike_loaded && !matches!(self.activity.kind, LoadBike | UnloadBike)
+    }
+
+    /// The bay in which the rider's bike lies.
+    pub fn bike_below(&self) -> Option<usize> {
+        let bay = self.plan.bike_bay.map(usize::from);
+        bay.filter(|_| self.bike_rides())
+    }
+
+    /// The bag which the rider sets down or picks up.
+    pub fn bag_on_the_way(&self) -> Option<&Bag> {
+        self.bags.get(usize::from(self.plan.bag_slot?.0))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

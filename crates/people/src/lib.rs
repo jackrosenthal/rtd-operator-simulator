@@ -65,7 +65,7 @@ pub use actor::Actor;
 pub use appearance::*;
 pub use bones::{BONES, Bone, Side, Skeleton, Solved};
 pub use character::{Character, Tailor};
-pub use crowd::{Cast, Crowd};
+pub use crowd::{Cast, Crowd, in_bay, on_ground};
 pub use props::{Joint, Model, Piece, Prop};
 pub use stage::{ABOARD, Grip, SeatShape, Stage, Task, Wheel, sky_aboard};
 

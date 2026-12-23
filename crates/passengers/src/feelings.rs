@@ -15,7 +15,7 @@ use crate::world::{Canyon, Phase, World};
 use crate::{RiderId, VehicleId};
 
 impl World {
-    fn chance(&mut self, i: usize, p: f32) -> bool {
+    pub(crate) fn chance(&mut self, i: usize, p: f32) -> bool {
         self.riders[i].plan.rng.random::<f32>() < p
     }
 
@@ -1439,11 +1439,8 @@ impl World {
                     self.provoke(i);
                 }
             }
-            OperatorAction::HandleBags { rider } => {
-                if let Some(i) = of(self, rider) {
-                    self.help_with_bags(i);
-                }
-            }
+            OperatorAction::HandleBags { rider, bay } => self.handle_bags(c, rider, bay),
+            OperatorAction::CountLine => self.count_line(c),
             OperatorAction::ReplyToTip {
                 rider,
                 accepted,
@@ -1588,9 +1585,6 @@ impl World {
                 }
                 EventKind::TapAttempt { valid: false, .. } => {
                     (2.0, OperatorAction::WaiveFare { rider, tone })
-                }
-                EventKind::BagStowRequested { .. } | EventKind::BagRetrievalRequested { .. } => {
-                    (3.0, OperatorAction::HandleBags { rider })
                 }
                 EventKind::MedicalEmergency => (6.0, OperatorAction::CallForHelp { rider }),
                 EventKind::Disturbance {

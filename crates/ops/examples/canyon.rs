@@ -61,7 +61,6 @@ fn run(share: f64, chains: bool) {
     r.cabin.aboard = 14;
     r.begin(0);
     r.pull_up(0, 1);
-    r.open();
     r.controls.parking_brake = true;
     r.rider(1, RiderEventKind::BagStowRequested { bags: 2 });
     r.wait(4.0);
@@ -69,7 +68,7 @@ fn run(share: f64, chains: bool) {
     r.controls.luggage_doors_open[0] = true;
     for _ in 0..2 {
         r.wait(25.0);
-        r.rider(1, RiderEventKind::BagStowed { by_operator: true });
+        r.rider(1, RiderEventKind::BagStowed { seat: true });
     }
     r.wait(5.0);
     if chains {
@@ -80,8 +79,9 @@ fn run(share: f64, chains: bool) {
     r.tick();
     r.act(Action::CheckBays);
     r.cabin.in_seat = true;
+    r.open();
+    r.wait(10.0);
     r.controls.parking_brake = false;
-    r.tick();
     r.close();
     r.pull_away();
     r.around.surface = RoadSurface::PackedSnow;
@@ -103,12 +103,21 @@ fn run(share: f64, chains: bool) {
     r.rider(1, RiderEventKind::BagRetrievalRequested { bags: 2 });
     r.wait(6.0);
     r.cabin.in_seat = false;
+    r.controls.doors_open.fill(false);
+    r.wait(2.0);
     r.controls.luggage_doors_open[0] = true;
     for _ in 0..2 {
         r.wait(12.0);
-        r.rider(1, RiderEventKind::BagRetrieved { by_operator: true });
+        r.rider(1, RiderEventKind::BagSetOut { claimed: true });
+        r.rider(1, RiderEventKind::BagRetrieved);
     }
-    r.rider(1, RiderEventKind::TipOffered { cents: 500 });
+    r.rider(
+        1,
+        RiderEventKind::TipOffered {
+            cents: 500,
+            extra_effort: true,
+        },
+    );
     r.tick();
     r.act(Action::ReplyToTip {
         rider: 1,

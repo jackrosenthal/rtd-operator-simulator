@@ -477,23 +477,29 @@ pub fn switch(ctx: &Context, b: &Bindings, command: Option<Command>, name: &str,
 }
 
 /// What the key does for the operator on foot, or how far the work is.
-pub fn prompt(ctx: &Context, b: &Bindings, text: &str, done: Option<f32>) {
+pub fn prompt(ctx: &Context, b: &Bindings, text: &str, other: Option<&str>, done: Option<f32>) {
     area(
         ctx,
         "prompt",
         Align2::CENTER_CENTER,
         vec2(0.0, 90.0),
         |ui| {
-            ui.horizontal(|ui| {
-                if done.is_none() {
-                    ui.label(
-                        RichText::new(key(b, Command::FrontDoor))
-                            .font(theme::strong(16.0))
-                            .color(AMBER),
-                    );
-                }
-                ui.label(RichText::new(text).font(theme::strong(16.0)));
-            });
+            let choices = [
+                Some((Command::FrontDoor, text)),
+                other.map(|o| (Command::RearDoor, o)),
+            ];
+            for (command, text) in choices.into_iter().flatten() {
+                ui.horizontal(|ui| {
+                    if done.is_none() {
+                        ui.label(
+                            RichText::new(key(b, command))
+                                .font(theme::strong(16.0))
+                                .color(AMBER),
+                        );
+                    }
+                    ui.label(RichText::new(text).font(theme::strong(16.0)));
+                });
+            }
             if let Some(d) = done {
                 let (rect, _) = ui.allocate_exact_size(vec2(180.0, 5.0), egui::Sense::hover());
                 ui.painter().rect_filled(rect, 2.0, theme::RAISED);

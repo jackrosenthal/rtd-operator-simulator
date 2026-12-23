@@ -395,6 +395,10 @@ impl View {
                 t,
                 away,
                 time: sim.time,
+                due: v.service.as_ref().filter(|s| !s.on_trip).map(|s| {
+                    let trip = sim.day.vehicle(s.vehicle).trips[s.trip];
+                    f64::from(sim.schedule.net.trips[trip.ix()].start.0)
+                }),
                 dt,
                 ambient: crate::devices::daylight(sim),
             };

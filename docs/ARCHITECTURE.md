@@ -249,6 +249,20 @@ a plan for the current `ActivityKind` moves hands to rails, cards, bags, and
 wheels with inverse kinematics.  `Arm::free` tells how far the clips drive an
 arm.
 
+## Luggage
+
+RTD's Operators Guide (A34, 7) has the operator, and never the customer, load
+the bays of a coach.  Riders bring bags to a bay, set them down, and return to
+the line.  `World::post_operator` puts the player on the ground, and
+`World::attend` does the same work for a computer operator.  Both move bags with
+`OperatorAction::HandleBags`, one at a time, and the caller moves the doors.
+Bays are stacks, so a bag for an early stop beneath one for a later stop costs
+an extra move.  `rtd-ops` scores each step of the guide's procedure; see
+`rules.toml`.
+
+`cargo run -p rtd-people --example clearance` looks for people who reach through
+a coach while they work at the bays.
+
 ## Full vehicles
 
 `World::fullness` tells how much room a vehicle has.  A rider boards only when

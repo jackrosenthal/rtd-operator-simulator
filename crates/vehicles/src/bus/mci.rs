@@ -30,7 +30,7 @@ const BAND: [f32; 2] = [1.90, 3.08];
 const SKIRT: f32 = 0.33;
 /// Luggage doors, and the floor and ceiling of the bays.
 const BAY: [f32; 2] = [0.33, 1.27];
-const BAY_FLOOR: f32 = 0.37;
+pub(super) const BAY_FLOOR: f32 = 0.37;
 const BAY_TOP: f32 = 1.25;
 const RAIL: f32 = 0.59;
 

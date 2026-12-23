@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::VehicleId;
 use crate::activity::Place;
-use crate::baggage::BagPlace;
 use crate::event::{Assistance, EventKind};
 use crate::interior::SeatKind;
 use crate::person::{Mobility, Vision};
@@ -184,8 +183,7 @@ impl World {
             Place::Aboard { vehicle, .. } => vehicle == id,
             _ => {
                 r.journey.vehicle == Some(id)
-                    && (r.plan.phase == Phase::Stowing
-                        || r.bags.iter().any(|b| matches!(b.place, BagPlace::Bay(_))))
+                    && (r.plan.phase == Phase::Stowing || r.plan.presented)
             }
         };
         self.riders.iter().filter(claims).map(group).collect()

@@ -53,6 +53,9 @@ pub struct Rig {
     /// Orbit around the vehicle.
     orbit: (f32, f32, f32),
     pub free: (DVec3, f32, f32),
+    /// Share of the way from the eyes of the operator on foot to behind the
+    /// shoulder.
+    back: f32,
     curb: Option<DVec3>,
     pub look: Option<Look>,
     turn: (f32, f32),
@@ -75,6 +78,7 @@ impl Default for Rig {
             pitch: -0.06,
             orbit: (0.0, 0.13, 15.0),
             free: (DVec3::ZERO, 0.0, -0.2),
+            back: 0.0,
             curb: None,
             look: None,
             turn: (0.0, 0.0),
@@ -175,8 +179,16 @@ impl Rig {
         self.free.0 += step.as_dvec3();
     }
 
-    /// Follows the operator on foot, or returns to the seat.
-    pub fn follow_foot(&mut self, feet: Option<DVec3>, subject: &Subject<'_>) {
+    /// Follows the operator on foot, or returns to the seat.  Steps back while
+    /// `lifts` is set.  `outside` keeps a point out of the vehicle.
+    pub fn follow_foot(
+        &mut self,
+        feet: Option<DVec3>,
+        lifts: bool,
+        outside: impl Fn(DVec3) -> DVec3,
+        subject: &Subject<'_>,
+        dt: f32,
+    ) {
         match feet {
             Some(p) => {
                 if self.mode != Mode::Walk {
@@ -184,7 +196,12 @@ impl Rig {
                     let heading = subject.heading() + std::f64::consts::PI;
                     (self.free.1, self.free.2) = (heading as f32, -0.1);
                 }
-                self.free.0 = p + DVec3::Z * 1.68;
+                let goal = if lifts { 1.0 } else { 0.0 };
+                self.back += (goal - self.back) * (1.0 - (-4.0 * dt).exp());
+                let eyes = p + DVec3::Z * 1.68;
+                let (sin, cos) = f64::from(self.free.1).sin_cos();
+                let behind = DVec3::new(sin - 2.4 * cos, -cos - 2.4 * sin, 0.15);
+                self.free.0 = outside(eyes + behind * f64::from(self.back));
             }
             None if self.mode == Mode::Walk => {
                 self.mode = Mode::Seat;

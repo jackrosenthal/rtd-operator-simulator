@@ -75,8 +75,12 @@ pub enum ActivityKind {
     FoldStroller,
     /// Stands by an open luggage bay.
     WaitAtBay,
+    /// Lifts a bag from the ground into a bay.
     StowBag,
     RetrieveBag,
+    /// Bends to a bag on the ground.
+    PickUpBag,
+    SetDownBag,
     Tap {
         media: FareMedia,
     },

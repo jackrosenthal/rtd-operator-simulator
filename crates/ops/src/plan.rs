@@ -67,6 +67,10 @@ pub struct StopPlan {
     pub timepoint: bool,
     pub pickup: bool,
     pub drop_off: bool,
+    /// A sticker on the stop's sign keeps luggage and bicycles out of the
+    /// bays.
+    #[serde(default)]
+    pub bays_closed: bool,
     pub placement: Placement,
     /// Federal rules or RTD require an announcement.
     pub announce: bool,
@@ -363,6 +367,7 @@ impl<'a> Planner<'a> {
                     timepoint: s.timepoint,
                     pickup: s.pickup,
                     drop_off: s.drop_off,
+                    bays_closed: false,
                     placement: Placement::Unknown,
                     announce: downtown
                         || !connections.is_empty()
@@ -379,6 +384,12 @@ impl<'a> Planner<'a> {
             mark_possible_free_running(&mut stops);
         }
         let mountain = mountain_road(&route.short_name, &shape.path, &shape.dist, &stops);
+        if let Some(m) = mountain.as_ref().filter(|m| m.name == BOULDER_CANYON) {
+            // RTD names no stops in public, so every stop in the canyon counts.
+            for stop in &mut stops[m.from + 1..m.to] {
+                stop.bays_closed = true;
+            }
+        }
         TripPlan {
             id: net.trips[ix.ix()].id.clone(),
             trip: Some(ix),
@@ -394,6 +405,7 @@ impl<'a> Planner<'a> {
     }
 }
 
+const BOULDER_CANYON: &str = "Boulder Canyon";
 /// Grade which makes a road a mountain road.
 const MOUNTAIN_GRADE: f64 = 0.025;
 /// Climb, or descent, over the whole road, in meters.
@@ -431,7 +443,7 @@ fn mountain_road(
         return None;
     }
     let name = if route.starts_with("NB") {
-        "Boulder Canyon"
+        BOULDER_CANYON
     } else {
         "the mountain road"
     };
@@ -490,6 +502,7 @@ mod tests {
             timepoint: false,
             pickup: true,
             drop_off: true,
+            bays_closed: false,
             placement: Placement::Unknown,
             announce: false,
             connections: Vec::new(),

@@ -13,7 +13,7 @@ use rtd_core::vehicle::VehicleState;
 
 use crate::activity::{Activity, ActivityKind, Place};
 use crate::arrivals::{self, Arrival};
-use crate::baggage::{self, Bag, BagPlace, BayLine};
+use crate::baggage::{self, Bag, BagKind, BayLine};
 use crate::character::{Band, CabinTone, Characters, SituationKind};
 use crate::conversation::Talk;
 use crate::crowding::PassUp;
@@ -23,6 +23,7 @@ use crate::generate::{self, Party};
 use crate::interior::{BikeStorage, Interior, SeatKind};
 use crate::mind::{Cause, Emotion, Mind};
 use crate::person::*;
+use crate::porter::Attendant;
 use crate::rest::Fixture;
 use crate::rider::{Journey, Rider, Transfer};
 use crate::speech::{self, Act, Words};
@@ -97,6 +98,11 @@ pub struct VehicleCabin {
     /// 0 (dry) to 1: melted snow on the floor.
     pub wet_floor: f32,
     pub(crate) bay_lines: Vec<BayLine>,
+    pub(crate) attendant: Option<Attendant>,
+    /// The operator is about to handle bags, or does so, and boards nobody.
+    pub(crate) line_waits: bool,
+    /// The operator loaded bags at this stop.
+    pub(crate) bags_loaded: bool,
     /// Multiplier of average demand on this trip's day.
     pub(crate) demand: f32,
     /// Average anxiety, frustration, and happiness on board.
@@ -130,7 +136,15 @@ impl VehicleCabin {
         self.states
             .first()
             .and_then(|s| s.luggage_doors.get(door))
-            .is_none_or(|open| *open > 0.6)
+            .is_none_or(|open| *open > 0.98)
+    }
+
+    pub(crate) fn bay_shut(&self, bay: usize) -> bool {
+        let door = self.cars[0].bays[bay].door;
+        let doors = self.states.first().map(|s| &s.luggage_doors);
+        doors
+            .and_then(|d| d.get(door))
+            .is_none_or(|open| *open < 0.02)
     }
 
     pub(crate) fn capacity(&self) -> usize {
@@ -183,6 +197,14 @@ impl VehicleCabin {
         p
     }
 
+    /// In body axes, where a wheelchair leaves a ramp, with room to turn.
+    /// `None` for level doors and for lifts.
+    pub(crate) fn ramp_foot(&self, car: usize, door: usize) -> Option<Vec3> {
+        let d = &self.cars[car].doors[door];
+        let slopes = d.ramp && !d.level && d.sill.z < 0.7;
+        slopes.then(|| Vec3::new(d.sill.x, d.sill.y + 2.0 * d.sill.y.signum(), 0.0))
+    }
+
     pub(crate) fn bike_slots(&self) -> usize {
         self.cars
             .iter()
@@ -226,6 +248,28 @@ pub(crate) enum Phase {
     Emergency,
 }
 
+/// Moves `pos` along `path` by `left` meters.  Returns the direction of the
+/// last step.
+pub(crate) fn advance(pos: &mut DVec3, path: &mut VecDeque<DVec3>, left: f32) -> Option<f32> {
+    let mut left = f64::from(left);
+    let mut facing = None;
+    while let Some(&to) = path.front() {
+        let d = to - *pos;
+        let n = d.length();
+        if n > 0.05 {
+            facing = Some(d.y.atan2(d.x) as f32);
+        }
+        if n > left {
+            *pos += d * (left / n);
+            break;
+        }
+        *pos = to;
+        left -= n;
+        path.pop_front();
+    }
+    facing
+}
+
 /// Where a rider is on a winding mountain road.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum Canyon {
@@ -260,6 +304,10 @@ pub(crate) struct Plan {
     pub missed: bool,
     pub shouted: bool,
     pub bike_loaded: bool,
+    /// On the front rack.
+    pub tray: Option<u8>,
+    /// The bay for a bike which found the front rack full.
+    pub bike_bay: Option<u8>,
     pub strapped: bool,
     pub connection_worry: bool,
     pub crowd_noted: bool,
@@ -283,14 +331,24 @@ pub(crate) struct Plan {
     pub rest: Option<Fixture>,
     pub remarked: bool,
     pub bay: Option<u8>,
-    /// The operator lifts the bags.
-    pub bag_help: bool,
+    /// When the rider brought the bags, or came for them.
     pub bag_since: f64,
-    /// When the rider came to the head of the line at the bay.
-    pub bag_turn: Option<f64>,
-    pub bag_fretted: bool,
-    /// Carries everything aboard, since nobody opened the bay.
+    /// Since when the operator could have helped.
+    pub bag_turn: f64,
+    /// 0 calm, 1 has asked, and 2 has complained.
+    pub bag_fretted: u8,
+    /// Index of the bag on its way to or from a place on the ground.
+    pub bag_slot: Option<(u8, DVec3)>,
+    /// Set the bags down for the operator.
+    pub presented: bool,
+    /// Carries everything aboard.
     pub keeps_bags: bool,
+    /// The answer about carrying small bags aboard.
+    pub keeps_small: Option<bool>,
+    /// The answer about standing.
+    pub stands: Option<bool>,
+    /// When the rider first joined the line to board.
+    pub in_line: Option<f64>,
     /// Has thought of the bag in the bay.
     pub bag_minded: bool,
     pub canyon: Canyon,
@@ -423,7 +481,7 @@ impl World {
                     .berthed
                     .is_some_and(|b| b >= usize::from(r.journey.destination)),
                 // The bags are aboard, so the rider means to follow.
-                Phase::Waiting => r.bags.iter().any(|b| matches!(b.place, BagPlace::Bay(_))),
+                Phase::Waiting => r.plan.presented,
                 Phase::Arriving => {
                     cabin.berthed == Some(usize::from(r.journey.origin)) && r.speed > 2.0
                 }
@@ -530,6 +588,9 @@ impl World {
             last_shock: None,
             forgotten_bags: Vec::new(),
             wet_floor: 0.0,
+            attendant: None,
+            line_waits: false,
+            bags_loaded: false,
             bay_lines: cars
                 .first()
                 .map_or(Vec::new(), |c| vec![BayLine::default(); c.bays.len()]),
@@ -646,6 +707,12 @@ impl World {
         for i in 0..self.riders.len() {
             self.update_rider(i, dt, &queues);
         }
+        for c in 0..self.cabins.len() {
+            if self.settings.automatic_operator {
+                self.attend(self.cabins[c].id, dt);
+            }
+            self.work_bags(c, dt);
+        }
         self.riders.retain(|r| r.plan.phase != Phase::Gone);
         self.reply_automatically(from);
     }
@@ -735,6 +802,7 @@ impl World {
         room: usize,
     ) -> std::ops::Range<usize> {
         let cabin = &self.cabins[c];
+        let cased = cabin.bus() && cabin.cars[0].bays.is_empty();
         let plan = &cabin.plan;
         let context = generate::Context {
             time,
@@ -812,6 +880,8 @@ impl World {
                 missed: false,
                 shouted: false,
                 bike_loaded: false,
+                tray: None,
+                bike_bay: None,
                 strapped: false,
                 connection_worry: false,
                 crowd_noted: false,
@@ -846,11 +916,15 @@ impl World {
                 rest: None,
                 remarked: false,
                 bay: None,
-                bag_help: false,
                 bag_since: 0.0,
-                bag_turn: None,
-                bag_fretted: false,
+                bag_turn: 0.0,
+                bag_fretted: 0,
+                bag_slot: None,
+                presented: false,
                 keeps_bags: false,
+                keeps_small: None,
+                stands: None,
+                in_line: None,
                 bag_minded: false,
                 canyon: Canyon::Before,
                 asleep: false,
@@ -890,7 +964,7 @@ impl World {
                     arrived: time,
                     boarded: None,
                 },
-                bags: baggage::pack(&mut self.rng, &person),
+                bags: baggage::pack(&mut self.rng, &person, cased),
                 person,
                 plan,
             });
@@ -1000,6 +1074,16 @@ impl World {
                 .other_route
                 .clone()
                 .or_else(|| r.journey.transfer.as_ref().map(|t| t.route.clone())),
+            bag: r
+                .bags
+                .iter()
+                .find(|b| b.kind != BagKind::SkiPoles)
+                .map(Bag::mine),
+            small: r
+                .bags
+                .iter()
+                .find(|b| b.kind == BagKind::CarryOn)
+                .map(Bag::mine),
             hour,
         };
         let chatter = matches!(act, Act::PhoneChat | Act::SmallTalk | Act::Muse);
@@ -1082,6 +1166,8 @@ impl World {
         };
         self.cabins[c].load += 1;
         if self.riders[i].person.bike() {
+            let last = crate::interior::RACK_TRAYS.len() - 1;
+            self.riders[i].plan.tray = Some(self.cabins[c].bikes.len().min(last) as u8);
             self.cabins[c].bikes.push(self.riders[i].id);
             self.riders[i].plan.bike_loaded = true;
         }

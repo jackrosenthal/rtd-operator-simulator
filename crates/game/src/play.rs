@@ -237,6 +237,7 @@ impl Play {
                 }
             }
             Command::FrontDoor if sim.foot.is_some() => sim.use_target(),
+            Command::RearDoor if sim.use_other() => {}
             Command::Skip if sim.free() => {}
             Command::Skip => {
                 if matches!(sim.ops.phase(), Phase::InService { .. }) {
@@ -360,9 +361,13 @@ impl Play {
             self.sim
                 .stride(wish.clamp_length_max(1.0) * pace, heading, dt);
         }
-        let feet = self.sim.foot.as_ref().map(|f| f.pos);
+        let sim = &self.sim;
+        let feet = sim.foot.as_ref().map(|f| f.pos);
+        let lifts = sim.riders.attendant(crate::sim::PLAYER);
+        let lifts = lifts.is_some_and(|a| a.busy());
+        let subject = crate::view::subject(sim, 1.0);
         view.rig
-            .follow_foot(feet, &crate::view::subject(&self.sim, 1.0));
+            .follow_foot(feet, lifts, |p| sim.outside(p), &subject, dt as f32);
     }
 
     fn drive(&mut self, input: Option<&Input>, config: &Config, dt: f32) {
@@ -555,7 +560,7 @@ impl Play {
             .flatten();
         hud::messages(ctx, &self.toasts, hint.as_deref(), sim.time);
         if let Some((text, done)) = sim.prompt() {
-            hud::prompt(ctx, &config.bindings, &text, done);
+            hud::prompt(ctx, &config.bindings, &text, sim.other_prompt(), done);
         }
         if let Some(t) = &self.tutorial {
             t.show(ctx, &config.bindings);

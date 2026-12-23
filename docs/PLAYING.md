@@ -112,6 +112,32 @@ switches in the cab also work with the pointer.
 On foot, the driving keys walk, and F does what the prompt says, e.g., opens a
 luggage bay.
 
+### Luggage
+
+On a coach, the operator loads and unloads the bays, and customers never do.
+Customers set their bags down beside a bay, and go back to their places in
+line.
+
+1. Set the parking brake, open the front door, and leave the seat with U.
+2. Walk to the front door, and press F to close the entrance.
+3. Open a bay, and press F once for each bag.  The prompt names the bag and the
+   stop where the customer gets off.  Use one bay for the first stops and the
+   other for the last, so that no bag buries another.
+4. When more customers wait than seats remain, count the line first.  Customers
+   past the last seat say whether they are willing to stand.
+5. Close the bays, look along the sidewalk, open the entrance, and sit down.
+
+When customers get off, hand over their bags the same way.  Call dispatch about
+a bag which nobody claims.  To leave the work to the computer, turn on
+**Baggage** in the settings.
+
+Some customers offer a tip.  RTD's Operators Guide says to decline politely (F).
+You may accept (G) after extra effort, e.g., many heavy bags.
+
+Customers load their bicycles themselves.  When the front rack is full, stand
+by an open bay while the customer lays the bicycle inside, or keep the bays shut
+to refuse.
+
 ### Controller
 
 | Control | Input |

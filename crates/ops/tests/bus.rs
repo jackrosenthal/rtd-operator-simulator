@@ -668,14 +668,15 @@ fn airport_trip() -> Rig {
 
 fn load_bags(r: &mut Rig, seconds: f64) {
     r.controls.parking_brake = true;
+    r.controls.doors_open.fill(false);
     r.rider(1, RiderEventKind::BagStowRequested { bags: 2 });
     r.wait(2.0);
     r.cabin.in_seat = false;
     r.controls.luggage_doors_open[0] = true;
     r.wait(seconds / 2.0);
-    r.rider(1, RiderEventKind::BagStowed { by_operator: true });
+    r.rider(1, RiderEventKind::BagStowed { seat: true });
     r.wait(seconds / 2.0);
-    r.rider(1, RiderEventKind::BagStowed { by_operator: true });
+    r.rider(1, RiderEventKind::BagStowed { seat: true });
     r.wait(2.0);
 }
 
@@ -709,8 +710,15 @@ fn bags_excuse_the_delay_they_cause() {
 
 #[test]
 fn the_bays_are_checked_before_leaving() {
-    // Bay left open, customer left waiting, and latches unchecked.
+    // Bay left open, customer left waiting, latches unchecked, a customer
+    // served out of turn, a bag moved aside, a bag taken without a seat, and
+    // boarding before the bays close.
     for (case, expected) in [
+        ("turn", "bay-turn"),
+        ("order", "bay-order"),
+        ("seat", "bay-seats"),
+        ("boarding", "bay-boarding"),
+        ("entrance", "bay-entrance"),
         ("open", "bay-closed"),
         ("waiting", "bay-customer"),
         ("unchecked", "bay-check"),
@@ -720,7 +728,38 @@ fn the_bays_are_checked_before_leaving() {
         r.pull_up(0, 1);
         r.open();
         load_bags(&mut r, 20.0);
+        use RiderEventKind as K;
+        let stowed = K::BagStowed {
+            seat: case != "seat",
+        };
+        let deeds = match case {
+            "turn" => vec![
+                (2, K::BagStowRequested { bags: 1 }),
+                (3, K::BagStowRequested { bags: 1 }),
+                (2, K::BagSetDown),
+                (3, stowed.clone()),
+                (2, stowed),
+            ],
+            "order" => vec![(1, K::BagSetOut { claimed: false }), (1, stowed)],
+            "seat" => vec![(2, K::BagStowRequested { bags: 1 }), (2, stowed)],
+            "boarding" => vec![(1, K::Boarded)],
+            "entrance" => {
+                r.open();
+                r.wait(2.0);
+                vec![(2, K::BagStowRequested { bags: 1 }), (2, stowed)]
+            }
+            _ => Vec::new(),
+        };
+        let checked = !deeds.is_empty();
+        for (rider, deed) in deeds {
+            r.rider(rider, deed);
+            r.tick();
+        }
+        if checked {
+            shut_bays(&mut r);
+        }
         match case {
+            _ if checked => {}
             "open" => {
                 r.cabin.in_seat = true;
                 r.controls.parking_brake = false;
@@ -754,13 +793,26 @@ fn tips_are_tallied_without_changing_the_score() {
     r.begin(0);
     r.pull_up(0, 1);
     r.open();
-    for (rider, accepted) in [(5, true), (6, false)] {
-        r.rider(rider, RiderEventKind::TipOffered { cents: 300 });
+    for (rider, extra_effort, accepted, advice) in [
+        (5, true, true, 0),
+        (6, false, false, 0),
+        (7, false, true, 1),
+    ] {
+        r.rider(
+            rider,
+            RiderEventKind::TipOffered {
+                cents: 300,
+                extra_effort,
+            },
+        );
         r.tick();
         r.act(Action::ReplyToTip { rider, accepted });
+        let d = r.ops.debrief(&Career::default());
+        let given = d.advice.iter().filter(|c| c.rule == "tip-ordinary");
+        assert_eq!(given.count(), advice);
     }
     let d = r.ops.debrief(&Career::default());
-    assert_eq!(d.trips[0].tally.tips, [300]);
+    assert_eq!(d.trips[0].tally.tips, [300, 300]);
     assert_eq!(d.points, 0);
 }
 

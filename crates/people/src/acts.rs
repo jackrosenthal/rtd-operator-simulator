@@ -443,7 +443,9 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
         | A::FoldStroller
         | A::StowItem
         | A::StowBag
-        | A::RetrieveBag => {
+        | A::RetrieveBag
+        | A::PickUpBag
+        | A::SetDownBag => {
             act.rate = 12.0;
             if works(stage) {
                 act.busy = [true; 2];

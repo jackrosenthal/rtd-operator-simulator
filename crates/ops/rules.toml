@@ -1,10 +1,6 @@
 # Rules which the operator's guide states and operating_rules.toml omits.  The
 # format and sources are those of assets/service/operating_rules.toml.
 
-[sources.airport_page]
-title = "RTD airport service"
-url = "https://www.rtd-denver.com/routes-services/airport"
-
 [[rule]]
 id = "destination-sign"
 title = "Show the right destination"
@@ -61,22 +57,105 @@ source = "game"
 cite = "RTD's published guide does not cover headway holds"
 explanation = "Hold until the time the dispatcher gives, or until the dispatcher releases the bus."
 
-# Baggage.  RTD publishes no procedure for the bays, so every rule but the
-# first is a game setting.
+# Baggage and bicycles.
 
 [[rule]]
-id = "bag-help"
-title = "Help with luggage on airport routes"
+id = "bay-loads"
+title = "Load the luggage yourself"
+category = "stop"
+trigger = "bag_refused"
+require = [{ metric = "operator_loaded_bags", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "The operator loads and unloads the bays.  Customers bring bags to the operator, and return to the line."
+
+[[rule]]
+id = "bay-entrance"
+title = "Keep the entrance closed while you handle luggage"
 category = "stop"
 trigger = "bay_departure"
-require = [{ metric = "bags_without_help", op = "==", value = 0, unit = "count", when = ["airport_route"] }]
+require = [{ metric = "bags_with_entrance_open", op = "==", value = 0, unit = "count" }]
 severity = "advice"
 severity_stated = false
 basis = "rtd"
 confidence = "confirmed"
-source = "airport_page"
-cite = "SkyRide buses; also the questions on the Route AL page"
-explanation = "SkyRide operators load and unload luggage in the bays under the coach."
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "Do one task at a time.  Load everybody's bags, close the bays, and then board customers and collect fares."
+
+[[rule]]
+id = "bay-boarding"
+title = "Close the bays before boarding"
+category = "stop"
+trigger = "bay_departure"
+require = [{ metric = "boarded_with_bay_open", op = "==", value = 0, unit = "count" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "Load everybody's bags, close the bays, and then board customers and collect fares."
+
+[[rule]]
+id = "bay-turn"
+title = "Serve customers in the order in which they came"
+category = "stop"
+trigger = "bay_departure"
+require = [{ metric = "bags_out_of_turn", op = "==", value = 0, unit = "count" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "First come, first served."
+
+[[rule]]
+id = "bay-order"
+title = "Load by destination"
+category = "stop"
+trigger = "bay_departure"
+require = [{ metric = "bags_moved_aside", op = "==", value = 0, unit = "count" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "Ask where each customer gets off.  Load the bags for the last stop first, or use another bay, so that bags come out without moving others."
+
+[[rule]]
+id = "bay-seats"
+title = "Count the line before you load"
+category = "stop"
+trigger = "bay_departure"
+require = [{ metric = "bags_without_seat", op = "==", value = 0, unit = "count" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "When more customers wait than seats remain, take bags past the last seat only from customers who are willing to stand."
+
+[[rule]]
+id = "bay-exempt"
+title = "Keep the bays closed at exempt stops"
+category = "stop"
+trigger = "bay_departure"
+require = [{ metric = "exempt_stop_bays_used", op = "==", value = false, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "A sticker on the sign marks stops in Boulder Canyon where luggage and bicycles stay out of the bays.  Customers may still use the front rack."
 
 [[rule]]
 id = "bay-customer"
@@ -89,22 +168,36 @@ severity_stated = false
 basis = "game"
 confidence = "assumed"
 source = "game"
-cite = "RTD publishes no procedure for the bays"
+cite = "Follows from RTD's duty to load and unload luggage (A34, 7)"
 explanation = "Never leave while a customer still has a bag to load or to collect.  Someone beside the bays may stand close to the wheels."
 
 [[rule]]
 id = "bay-check"
-title = "Look along the bays before leaving"
+title = "Look outside once more before leaving"
 category = "duty"
 trigger = "bay_departure"
 require = [{ metric = "bays_checked", op = "==", value = true, unit = "bool" }]
 severity = "advice"
 severity_stated = false
-basis = "game"
-confidence = "assumed"
-source = "game"
-cite = "RTD publishes no procedure for the bays"
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
 explanation = "After closing the bays, check every latch, and check the sidewalk for bags and people."
+
+[[rule]]
+id = "bag-left"
+title = "Leave no bag behind"
+category = "stop"
+trigger = "bag_left_outside"
+require = [{ metric = "bag_aboard", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "A bag left on the sidewalk, or unloaded at the wrong stop, counts against the operator."
 
 [[rule]]
 id = "bay-closed"
@@ -117,7 +210,7 @@ severity_stated = false
 basis = "game"
 confidence = "assumed"
 source = "game"
-cite = "RTD publishes no procedure for the bays"
+cite = "RTD's guide does not name this case"
 explanation = "An open bay door swings into people and traffic, and bags fall out."
 
 [[rule]]
@@ -135,18 +228,46 @@ cite = "Extends RTD's sweep for lost articles to the bays"
 explanation = "Open the bays at the last stop, and look for bags left behind."
 
 [[rule]]
-id = "bag-owner"
-title = "Give each customer the right bag"
-category = "stop"
-trigger = "bag_returned"
-require = [{ metric = "bag_matches_owner", op = "==", value = true, unit = "bool" }]
+id = "bag-unclaimed"
+title = "Report an unclaimed bag"
+category = "duty"
+trigger = "unclaimed_bag"
+require = [{ metric = "dispatch_called", op = "==", value = true, unit = "bool" }]
 severity = "advice"
 severity_stated = false
-basis = "game"
-confidence = "assumed"
-source = "game"
-cite = "RTD publishes no procedure for the bays"
-explanation = "Two black suitcases look alike.  Ask before handing one over."
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 7, Luggage Handling"
+explanation = "Hand each bag to the owner, and reload what nobody claims.  Call dispatch when you cannot find the owner."
+
+[[rule]]
+id = "tip-ordinary"
+title = "Decline a tip for ordinary luggage"
+category = "duty"
+trigger = "tip_accepted"
+require = [{ metric = "extra_effort", op = "==", value = true, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A45, 69, Tips"
+explanation = "Premium pay covers luggage, so thank the customer, and decline.  You may accept, with reluctance, after effort beyond what is reasonable to expect.  Never ask for a tip."
+
+[[rule]]
+id = "bike-rack-brake"
+title = "Secure the bus before anyone uses the bike rack"
+category = "stop"
+trigger = "bike_rack_use"
+require = [{ metric = "secured", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A34, 8, Bicycles"
+explanation = "Shift to neutral, and set the parking brake.  The customer loads and unloads the bicycle."
 
 # Snow on mountain roads.
 

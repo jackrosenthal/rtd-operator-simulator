@@ -52,30 +52,40 @@ pub enum EventKind {
     AssistanceNeeded(Assistance),
     BikeLoaded,
     BikeUnloaded,
-    /// The rider stands at a luggage bay with bags for the operator.
+    /// The rider has brought bags to a luggage bay for the operator.
     BagStowRequested {
         bags: u8,
         bay: u8,
     },
-    /// `bag` indexes `Rider::bags`.
+    /// The bag stands beside a bay, ready for the operator.  `bag` indexes
+    /// `Rider::bags`.
+    BagSetDown {
+        bag: u8,
+    },
     BagStowed {
         bag: u8,
         bay: u8,
-        by_operator: bool,
+        /// The owner has a seat, or has agreed to stand.
+        seat: bool,
     },
+    /// Nobody loaded the bags in all the time the rider waited.
+    BagRefused,
     BagRetrievalRequested {
         bags: u8,
         bay: u8,
     },
+    /// The operator set the bag on the ground, for the owner to take, or to
+    /// reach another bag.
+    BagSetOut {
+        bag: u8,
+        claimed: bool,
+    },
     BagRetrieved {
         bag: u8,
-        bay: u8,
-        by_operator: bool,
     },
-    /// The rider took a bag that looks like the rider's, and belongs to
-    /// `owner`.
-    BagMixUp {
-        owner: RiderId,
+    /// The vehicle left with the owner, and without the bag.
+    BagLeftOutside {
+        bag: u8,
     },
     BagForgotten {
         bag: u8,
@@ -83,6 +93,8 @@ pub enum EventKind {
     /// Cash for help with bags.
     TipOffered {
         cents: u32,
+        /// The operator did more than load ordinary bags.
+        extra_effort: bool,
     },
     Complaint {
         topic: Topic,
@@ -296,10 +308,15 @@ pub enum OperatorAction {
         rider: RiderId,
         tone: Tone,
     },
-    /// Lifts a rider's bags into or out of the bay.
+    /// Moves the rider's next bag into or out of a bay; see
+    /// `World::bag_work`.  `bay` picks one of the open bays.
     HandleBags {
         rider: RiderId,
+        bay: Option<u8>,
     },
+    /// Counts the line, and asks everybody past the last seat about standing.
+    /// Those who would rather not wait for the next trip.
+    CountLine,
     ReplyToTip {
         rider: RiderId,
         accepted: bool,

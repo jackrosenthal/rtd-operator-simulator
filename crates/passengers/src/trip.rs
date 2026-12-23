@@ -34,6 +34,9 @@ pub struct TripStop {
     pub departure: ServiceTime,
     pub pickup: bool,
     pub drop_off: bool,
+    /// A sign keeps luggage and bicycles out of the bays here.
+    #[serde(default)]
+    pub bays_closed: bool,
     /// Averages over many days for the trip.
     pub boardings: f32,
     pub alightings: f32,
@@ -122,6 +125,7 @@ impl TripPlan {
                     departure: t.start + *depart,
                     pickup: s.pickup,
                     drop_off: s.drop_off,
+                    bays_closed: false,
                     boardings: riders.boardings,
                     alightings: riders.alightings,
                     load: riders.load,
