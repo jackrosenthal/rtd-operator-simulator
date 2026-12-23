@@ -13,6 +13,7 @@ use crate::avatar::{self, Fitted};
 use crate::bones::{Bone, Skeleton};
 use crate::cage::{Cage, Coord, coord};
 use crate::clips::Motions;
+use crate::coat::Coat;
 use crate::data::Data;
 use crate::extras::{self, Shell};
 use crate::library::{Library, Loaded};
@@ -125,7 +126,7 @@ impl Tailor {
             return self.sculpt(a);
         };
         let m = self.shop.materials();
-        match avatar::fit(library, a, m.far, m.cloth(slot::ACCENT, Fabric::Leather)) {
+        match avatar::fit(library, a, m) {
             Ok(f) => self.photographed(a, f),
             Err(e) => {
                 tracing::warn!("drawing a simpler person: {e:#}");
@@ -169,9 +170,33 @@ impl Tailor {
         if f.barefoot {
             shoes::build(&mut over, m, &sk, a.shoes, [255; 3], 0.17);
         }
-        let bare = a.clothes == Clothes::Everyday && a.look.warmth > 0.72;
-        if bare && !f.seed.is_multiple_of(3) && a.look.outfit != Outfit::HighVisibility {
-            extras::scarf(&mut over, &shell, m, &sk, f.seed);
+        let neck = extras::Neck::new(&shell, &sk);
+        let cold = a.clothes == Clothes::Everyday && a.look.warmth > 0.72;
+        let scarf = cold && f.seed % 5 < 2 && a.look.outfit != Outfit::HighVisibility;
+        let collar = match f.coat {
+            None | Some(Coat::Overcoat) => None,
+            Some(Coat::Fleece) => Some(m.cloth(slot::TOP, Fabric::Fleece)),
+            Some(_) => Some(m.cloth(slot::TOP, Fabric::Nylon)),
+        };
+        if let Some(cloth) = collar {
+            let hood = !matches!(f.coat, Some(Coat::Fleece | Coat::Vest)) && f.seed % 7 < 4;
+            extras::collar(&mut over, &neck, cloth, hood, f.seed);
+            if let Some(sewn) = f.sewn.filter(|_| f.coat != Some(Coat::Vest)) {
+                let patch = if f.coat == Some(Coat::Shell) {
+                    cloth
+                } else {
+                    sewn
+                };
+                extras::zip(&mut over, &body, &neck, m, sewn, patch);
+            }
+        }
+        if scarf {
+            extras::scarf(&mut over, &shell, &neck, m, &sk, f.seed);
+        }
+        if scarf || collar.is_some() {
+            for mesh in [&mut head, &mut far_head] {
+                neck.tuck(mesh);
+            }
         }
         if a.clothes == Clothes::Operator {
             extras::badge(&mut over, &shell, m, &sk);

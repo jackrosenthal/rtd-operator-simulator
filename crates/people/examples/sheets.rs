@@ -34,12 +34,17 @@ struct Args {
     zoom: f32,
     #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
     left: f32,
+    /// How warmly everybody dresses, from 0 to 1.
+    #[arg(long)]
+    warmth: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 enum Sheet {
     /// A row of riders from `rtd-passengers`' range of appearances.
     Lineup,
+    /// A row of skiers and snowboarders.
+    Skiers,
     /// One person from several sides.
     Turn,
     Faces,
@@ -200,12 +205,13 @@ impl Studio {
             Kind::Pedestrian,
             Kind::Skier,
         ];
-        let (tailor, seed) = (&self.tailor, self.args.seed);
+        let (tailor, args, seed) = (&self.tailor, &self.args, self.args.seed);
         (0..n)
             .into_par_iter()
             .map(|i| {
                 let kind = kinds[(i % kinds.len() as u64) as usize];
                 let warmth = [0.2, 0.75, 0.45][(i % 3) as usize];
+                let warmth = args.warmth.unwrap_or(warmth);
                 let a = Appearance::seeded(seed * 1000 + i, kind, warmth);
                 Arc::new(tailor.make(&a))
             })
@@ -216,9 +222,17 @@ impl Studio {
         let mut shot = Shot::new(self);
         let count = self.args.count;
         match sheet {
-            Sheet::Lineup => {
+            Sheet::Lineup | Sheet::Skiers => {
                 let n = count.unwrap_or(20);
-                let people = self.cast(n);
+                let people = match sheet {
+                    Sheet::Skiers => {
+                        let make =
+                            |i| Appearance::seeded(self.args.seed * 100 + i, Kind::Skier, 0.85);
+                        let all = (0..n).into_par_iter();
+                        all.map(|i| Arc::new(self.tailor.make(&make(i)))).collect()
+                    }
+                    _ => self.cast(n),
+                };
                 let row = n.div_ceil(2) as i32;
                 for (i, c) in people.iter().enumerate() {
                     let (k, back) = (i as i32 % row, i as i32 / row);
@@ -229,7 +243,7 @@ impl Studio {
                     }
                 }
                 self.shoot(
-                    "lineup",
+                    &format!("{sheet:?}").to_lowercase(),
                     shot,
                     Vec3::new(9.0, 0.0, 1.7),
                     Vec3::new(0.0, 0.0, 0.95),

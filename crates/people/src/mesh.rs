@@ -88,7 +88,31 @@ impl Mesh {
         group.map_or(Vec::new(), |g| g.1[triangle * 3..triangle * 3 + 3].to_vec())
     }
 
+    /// Removes and returns the triangles which `pick` accepts by material and
+    /// corners.  Their vertices stay.
+    pub fn take(&mut self, pick: impl Fn(MaterialId, [&Vertex; 3]) -> bool) -> Vec<[u32; 3]> {
+        let mut out = Vec::new();
+        let vertices = &self.vertices;
+        for (material, idx) in &mut self.groups {
+            let (taken, kept): (Vec<[u32; 3]>, Vec<_>) = idx
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .partition(|t| pick(*material, t.map(|i| &vertices[i as usize])));
+            out.extend(taken);
+            *idx = kept.into_flattened();
+        }
+        out
+    }
+
     /// Every triangle.
+    pub fn corners_by_material(&self) -> impl Iterator<Item = (MaterialId, [Vertex; 3])> {
+        self.groups.iter().flat_map(|(material, indices)| {
+            let t = indices.as_chunks::<3>().0.iter();
+            t.map(|t| (*material, t.map(|i| self.vertices[i as usize])))
+        })
+    }
+
     pub fn corners_all(&self) -> Vec<[Vertex; 3]> {
         let all = self.groups.iter().flat_map(|g| g.1.as_chunks::<3>().0);
         all.map(|t| t.map(|i| self.vertices[i as usize])).collect()

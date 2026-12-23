@@ -36,6 +36,15 @@ struct Source {
     /// the body's image.  Reflective stripes go too.
     #[serde(default)]
     plain: Vec<[f32; 4]>,
+    /// Corners of prints and logos to cover.
+    #[serde(default)]
+    cover: Vec<[f32; 4]>,
+    /// Corners of dark trim which takes the color of the main cloth.
+    #[serde(default)]
+    trim: Vec<[f32; 4]>,
+    /// Corners of the images of badges and pens, whose triangles go.
+    #[serde(default)]
+    cut: Vec<[f32; 4]>,
     /// Paths and SHA-256 sums.
     files: Vec<(String, String)>,
 }
@@ -89,6 +98,11 @@ pub fn build(data: &Path, keep: bool) -> Result<()> {
         );
         fetch_checked(&agent, data, &url, sum)
     };
+    // Several avatars may share an image, whose name is the sum.
+    let uses = |f: &Path| {
+        let all = m.avatar.iter().flat_map(|a| &a.files);
+        all.filter(|(_, sum)| f.ends_with(sum)).count()
+    };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build()?;
     // Each avatar reads 90 MB of images, so few go at once.
     let made: Vec<Made> = pool.install(|| {
@@ -102,7 +116,7 @@ pub fn build(data: &Path, keep: bool) -> Result<()> {
                     .collect::<Result<Vec<_>>>()?;
                 let made = avatar(s, &files).with_context(|| s.name.clone())?;
                 if !keep {
-                    for (_, f) in &files {
+                    for (_, f) in files.iter().filter(|(_, f)| uses(f) == 1) {
                         fs::remove_file(f)?;
                     }
                 }
@@ -111,6 +125,14 @@ pub fn build(data: &Path, keep: bool) -> Result<()> {
             })
             .collect::<Result<_>>()
     })?;
+    if !keep {
+        for (_, sum) in m.avatar.iter().flat_map(|a| &a.files) {
+            let left = data.join("sources/pinned").join(sum);
+            if uses(&left) > 1 && left.exists() {
+                fs::remove_file(left)?;
+            }
+        }
+    }
     let index_of = |name: &str| m.avatar.iter().position(|a| a.name == name);
     let rigs = [index_of("Female_Adult_01"), index_of("Male_Adult_01")];
     let clips = pool.install(|| {
@@ -212,8 +234,24 @@ fn avatar(s: &Source, files: &[(String, std::path::PathBuf)]) -> Result<Made> {
             body.mesh.parts.retain(|p| p.sheet != *sheet);
             continue;
         };
-        if *sheet == Sheet::Body && !s.plain.is_empty() {
-            color.cover(&s.plain);
+        if *sheet == Sheet::Body {
+            if !s.plain.is_empty() {
+                color.cover(&s.plain, true);
+            }
+            if !s.cover.is_empty() {
+                color.cover(&s.cover, false);
+            }
+            color.recolor(&s.trim);
+            for part in body.mesh.parts.iter_mut().filter(|p| p.sheet == *sheet) {
+                let uvs = &body.mesh.uvs;
+                let gone = |t: &[u32; 3]| {
+                    let inside =
+                        |r: &[f32; 4]| t.iter().all(|&i| cloth::within(r, uvs[i as usize]));
+                    s.cut.iter().any(inside)
+                };
+                let kept = part.indices.as_chunks::<3>().0.iter();
+                part.indices = kept.filter(|t| !gone(t)).flatten().copied().collect();
+            }
         }
         let normal = image(material, "normal")?;
         let done = cloth::dye(&mut body, *sheet, material, color, &s.about, &mut dyes);

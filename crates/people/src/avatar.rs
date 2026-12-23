@@ -16,8 +16,9 @@ use rustc_hash::FxHashMap;
 
 use crate::appearance::{Appearance, Clothes, Shoes};
 use crate::bones::{BONES, Bone, Side, Skeleton};
+use crate::coat::{COLD, Cloth, Coat};
 use crate::library::{Library, Loaded, slot_of};
-use crate::materials::slot;
+use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::{Mesh, Vertex};
 use crate::noise::{lerp, smoothstep};
 use crate::{outfit, shoes};
@@ -41,6 +42,9 @@ pub(crate) struct Fitted {
     /// The library's shoes are left out, for boots.
     pub barefoot: bool,
     pub seed: u32,
+    pub coat: Option<Coat>,
+    /// Cloth of a coat which the library does not have.
+    pub sewn: Option<MaterialId>,
 }
 
 pub(crate) fn man(a: &Appearance) -> bool {
@@ -56,17 +60,20 @@ fn woman(a: &Appearance) -> bool {
 }
 
 /// Names of outfits in the library, from the most fitting.
-fn wanted(a: &Appearance) -> Vec<&'static str> {
+fn wanted(a: &Appearance, coat: Option<Coat>) -> Vec<&'static str> {
     let warm = a.look.warmth;
-    let deep = warm > 0.74;
+    if let Some(coat) = coat {
+        return match coat.whole() {
+            Some(whole) => vec![whole],
+            None => vec!["Outdoor", "Casual", "SchoolClothes", "Layered", "Office"],
+        };
+    }
     match a.clothes {
-        Clothes::Ski => return vec!["Parka"],
-        Clothes::Airport if !deep => return vec!["Airport"],
-        Clothes::Operator if warm < 0.55 => return vec!["Operator"],
-        Clothes::Operator => return vec!["Parka"],
+        Clothes::Airport if warm < COLD => return vec!["Airport"],
+        Clothes::Operator => return vec!["Operator"],
         _ => {}
     }
-    let mut list = match a.look.outfit {
+    match a.look.outfit {
         Outfit::Casual => vec!["Casual"],
         Outfit::Office => vec!["Office", "Dressy", "Casual"],
         Outfit::Suit => vec!["Suit", "Office"],
@@ -80,15 +87,7 @@ fn wanted(a: &Appearance) -> Vec<&'static str> {
         Outfit::Outdoor => vec!["Outdoor", "Casual", "Layered"],
         Outfit::Dressy => vec!["Dressy", "Office", "Suit"],
         Outfit::Layered => vec!["Layered", "Outdoor", "Casual"],
-    };
-    if deep {
-        let formal = matches!(
-            a.look.outfit,
-            Outfit::Office | Outfit::Suit | Outfit::Dressy
-        );
-        list.insert(0, if formal { "Overcoat" } else { "Parka" });
     }
-    list
 }
 
 fn covers(avatar: &Avatar, a: &Appearance) -> bool {
@@ -99,8 +98,10 @@ fn covers(avatar: &Avatar, a: &Appearance) -> bool {
     }
 }
 
-fn body(list: &[Avatar], a: &Appearance, r: &mut Pcg32) -> Option<usize> {
-    let wanted = wanted(a);
+fn body(list: &[Avatar], a: &Appearance, coat: Option<Coat>, r: &mut Pcg32) -> Option<usize> {
+    let wanted = wanted(a, coat);
+    // Sleeves and trousers show below a new coat.
+    let sewn = coat.is_some_and(|c| c.whole().is_none());
     let woman = woman(a);
     let child = a.age < 14;
     let mut best = (f32::MAX, None);
@@ -118,10 +119,12 @@ fn body(list: &[Avatar], a: &Appearance, r: &mut Pcg32) -> Option<usize> {
         }
         let rank = wanted.iter().position(|w| t.outfits.iter().any(|o| o == w));
         let warm = a.look.warmth;
+        let warm = if sewn { warm.clamp(0.66, 0.70) } else { warm };
         let off = (t.warmth[0] - warm).max(warm - t.warmth[1]).max(0.0);
         let age = (f32::from(t.age) - f32::from(a.age)).abs() / 30.0;
-        let score = rank.map_or(if child { 1.0 } else { 6.0 }, |r| r as f32 * 0.9)
-            + off * 7.0
+        let score = rank.map_or(if child { 1.0 } else { 6.0 }, |r| {
+            r as f32 * if sewn { 0.25 } else { 0.9 }
+        }) + off * if sewn { 30.0 } else { 7.0 }
             + age * 0.7
             + if t.whole { 0.5 } else { 0.0 }
             + luck;
@@ -543,7 +546,13 @@ fn photographed(l: &Loaded, region: Region) -> Option<[f32; 3]> {
     of.max_by_key(|p| p.indices.len()).map(|p| p.color)
 }
 
-fn dye(a: &Appearance, body: (&Avatar, &Loaded), head: &Avatar, r: &mut Pcg32) -> [[f32; 3]; 7] {
+fn dye(
+    a: &Appearance,
+    body: (&Avatar, &Loaded),
+    head: &Avatar,
+    coat: Option<Coat>,
+    r: &mut Pcg32,
+) -> [[f32; 3]; 7] {
     let (avatar, loaded) = body;
     let seen = |region| photographed(loaded, region);
     let about = &avatar.about;
@@ -569,8 +578,7 @@ fn dye(a: &Appearance, body: (&Avatar, &Loaded), head: &Avatar, r: &mut Pcg32) -
     }
     let formal = matches!(a.look.outfit, Outfit::Suit | Outfit::Security)
         || a.look.outfit == Outfit::Office && about.outfits.iter().any(|o| o == "Suit");
-    let coat = about.outfits.iter().any(|o| o == "Overcoat");
-    if (formal || coat) && a.clothes == Clothes::Everyday {
+    if (formal || coat == Some(Coat::Overcoat)) && a.clothes == Clothes::Everyday {
         let suit = *[
             [30, 34, 46],
             [44, 46, 50],
@@ -582,7 +590,7 @@ fn dye(a: &Appearance, body: (&Avatar, &Loaded), head: &Avatar, r: &mut Pcg32) -
         .get(r.random_range(0..6usize))
         .unwrap();
         colors[2] = linear(suit);
-        if !coat {
+        if coat != Some(Coat::Overcoat) {
             colors[3] = colors[2];
         }
     }
@@ -632,6 +640,22 @@ fn dye(a: &Appearance, body: (&Avatar, &Loaded), head: &Avatar, r: &mut Pcg32) -
     if a.clothes != Clothes::Everyday {
         colors[2..4].copy_from_slice(&dress.colors[2..4]);
     }
+    if let Some(coat) = coat
+        && a.clothes != Clothes::Operator
+    {
+        colors[2] = coat.color(a, r);
+    }
+    match a.shoes {
+        Shoes::SkiBoots => {
+            let all = [[34, 36, 40], [190, 192, 194], [44, 74, 110], [150, 44, 40]];
+            colors[5] = linear(all[r.random_range(0..4usize)]);
+        }
+        Shoes::SnowboardBoots => {
+            let all = [[34, 34, 36], [70, 66, 60], [96, 98, 100]];
+            colors[5] = linear(all[r.random_range(0..3usize)]);
+        }
+        _ => {}
+    }
     colors.map(|c| c.map(|x| x.clamp(0.0, 1.0)))
 }
 
@@ -668,8 +692,11 @@ struct Copy<'a> {
     build: &'a Build,
     colors: &'a [[f32; 3]; 7],
     far: MaterialId,
-    /// Turns hands into gloves.
-    gloves: Option<MaterialId>,
+    /// Turns hands into gloves of an sRGB color.
+    gloves: Option<(MaterialId, [u8; 3])>,
+    /// Material of the trousers, for the shafts of boots which others
+    /// replace.
+    trousers: Option<(MaterialId, [u8; 3])>,
 }
 
 impl Copy<'_> {
@@ -715,43 +742,58 @@ impl Copy<'_> {
                 let glove = self
                     .gloves
                     .filter(|_| part.region == Region::Skin && t.iter().all(on_hand));
+                let shaft = self
+                    .trousers
+                    .filter(|_| part.region == Region::Inner && p.iter().all(|p| p.z < 0.58));
                 let ids = t.map(|i| {
-                    *map.entry((i, lash, glove.is_some())).or_insert_with(|| {
-                        let k = i as usize;
-                        let normal = Vec3::from(m.normals[k]);
-                        let p = shape(part, m.positions[k].into(), normal) + shift;
-                        let (joints, weights) = (m.joints[k], m.weights[k]);
-                        let p = if glove.is_some() {
-                            p + normal * 0.0032
-                        } else {
-                            p
-                        };
-                        let v = Vertex {
-                            pos: self.build.apply(p, joints, weights),
-                            normal: self.build.normal(normal, joints, weights),
-                            uv: Vec2::from(m.uvs[k]) * if glove.is_some() { 5.0 } else { 1.0 },
-                            color: [255; 4],
-                            sky: if part.region == Region::Mouth {
-                                60
+                    *map.entry((i, lash, glove.is_some() || shaft.is_some()))
+                        .or_insert_with(|| {
+                            let k = i as usize;
+                            let normal = Vec3::from(m.normals[k]);
+                            let p = shape(part, m.positions[k].into(), normal) + shift;
+                            let (joints, weights) = (m.joints[k], m.weights[k]);
+                            let p = if glove.is_some() {
+                                p + normal * 0.0032
                             } else {
-                                255
-                            },
-                            joints,
-                            weights,
-                        };
-                        from.push(i);
-                        far.push(v.tint(if lash {
-                            [30, 24, 22]
-                        } else if glove.is_some() {
-                            self.colors[usize::from(slot::ACCENT) - 1]
-                                .map(|c| (c.powf(1.0 / 2.2) * 255.0) as u8)
-                        } else {
-                            far_color(l, part, m.uvs[k], self.colors, scarf)
-                        }));
-                        near.push(v)
-                    })
+                                p
+                            };
+                            let v = Vertex {
+                                pos: self.build.apply(p, joints, weights),
+                                normal: self.build.normal(normal, joints, weights),
+                                uv: if shaft.is_some() {
+                                    Vec2::new(p.x + p.y, p.z) / 0.3
+                                } else {
+                                    Vec2::from(m.uvs[k]) * if glove.is_some() { 5.0 } else { 1.0 }
+                                },
+                                color: glove.map_or([255; 4], |(_, [r, g, b])| [r, g, b, 255]),
+                                sky: if part.region == Region::Mouth {
+                                    60
+                                } else {
+                                    255
+                                },
+                                joints,
+                                weights,
+                            };
+                            from.push(i);
+                            far.push(v.tint(if lash {
+                                [30, 24, 22]
+                            } else if let Some((_, c)) = glove {
+                                c
+                            } else if let Some((_, c)) = shaft {
+                                c
+                            } else {
+                                far_color(l, part, m.uvs[k], self.colors, scarf)
+                            }));
+                            near.push(v)
+                        })
                 });
-                near.triangles(glove.unwrap_or(if lash { l.lashes } else { material }), ids);
+                near.triangles(
+                    glove
+                        .map(|g| g.0)
+                        .or(shaft.map(|s| s.0))
+                        .unwrap_or(if lash { l.lashes } else { material }),
+                    ids,
+                );
                 if !lash {
                     far.triangles(self.far, ids);
                 }
@@ -776,20 +818,16 @@ impl Copy<'_> {
 }
 
 /// Fits photographed parts to `a`.
-pub(crate) fn fit(
-    lib: &Library,
-    a: &Appearance,
-    far: MaterialId,
-    leather: MaterialId,
-) -> Result<Fitted> {
+pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted> {
     let list = lib.avatars();
     let mut r = Pcg32::seed_from_u64(a.look.seed ^ 0xa7a7);
-    let b = body(list, a, &mut r).context("no body suits")?;
+    let coat = Coat::choose(a, &mut r);
+    let b = body(list, a, coat, &mut r).context("no body suits")?;
     let h = head(list, a, &mut r, b);
     tracing::debug!("body {b}, head {h}, for {}", a.look.seed);
     let (one, two) = rayon::join(|| lib.load(b), || lib.load(h));
     let (torso, face) = (one?, two?);
-    let colors = dye(a, (&list[b], &torso), &list[h], &mut r);
+    let colors = dye(a, (&list[b], &torso), &list[h], coat, &mut r);
 
     let mut z = {
         let mut r = Pcg32::seed_from_u64(a.look.seed ^ 0xface);
@@ -825,16 +863,36 @@ pub(crate) fn fit(
     let neck = joint(&list[b], Bone::Neck1);
     let gloves = a.look.warmth > 0.80 && r.random_bool(0.6)
         || a.clothes == Clothes::Ski && a.look.warmth > 0.6;
-    let copy = Copy {
-        build: &build,
-        colors: &colors,
-        far,
-        gloves: (gloves && !list[b].about.gloves).then_some(leather),
-    };
     let barefoot = matches!(
         a.shoes,
         Shoes::SkiBoots | Shoes::SnowboardBoots | Shoes::WinterBoots
     ) && torso.mesh.parts.iter().any(|p| p.region == Region::Bottom);
+    let material_of = |region: Region| {
+        let parts = torso.mesh.parts.iter().zip(&torso.materials);
+        let of = parts.filter(|(p, _)| p.region == region && p.sheet == Sheet::Body);
+        of.max_by_key(|(p, _)| p.indices.len()).map(|(_, m)| *m)
+    };
+    let copy = Copy {
+        build: &build,
+        colors: &colors,
+        far: m.far,
+        gloves: (gloves && !list[b].about.gloves).then(|| {
+            let all = [
+                [30, 30, 32],
+                [42, 42, 46],
+                [70, 52, 40],
+                [48, 54, 66],
+                [84, 84, 86],
+            ];
+            (m.fabric(Fabric::Leather), all[r.random_range(0..5usize)])
+        }),
+        trousers: barefoot.then(|| {
+            let denim = colors[3][2] > colors[3][0] * 1.35;
+            let fabric = if denim { Fabric::Denim } else { Fabric::Jersey };
+            let c = colors[3].map(|c| (c.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0) as u8);
+            (m.cloth(slot::BOTTOM, fabric), c)
+        }),
+    };
     let scarf = |k: usize| list[k].about.wears == "Hijab";
     let (mut near_head, mut far_head) = (Mesh::default(), Mesh::default());
     copy.add(
@@ -895,6 +953,29 @@ pub(crate) fn fit(
         scarf(b),
         false,
     );
+    let sewn = coat.and_then(|coat| {
+        let cloth = |id: MaterialId| {
+            let part = torso.materials.iter().position(|m| *m == id);
+            match part.map(|k| torso.mesh.parts[k].region) {
+                Some(Region::Top) => Cloth::Top,
+                Some(Region::Inner) => Cloth::Inner,
+                _ => Cloth::Other,
+            }
+        };
+        let own = material_of(Region::Top).filter(|_| {
+            let about = &list[b].about;
+            about.top == "solid" && about.outfits.iter().any(|o| o == "Outdoor")
+        });
+        coat.sew(
+            &mut near_body,
+            &mut far_body,
+            &build.to,
+            m,
+            colors[2],
+            own,
+            cloth,
+        )
+    });
     let skull = {
         let m = &face.mesh;
         let mut used: Vec<u32> = m
@@ -931,6 +1012,8 @@ pub(crate) fn fit(
         helmet,
         barefoot,
         seed: r.random(),
+        coat,
+        sewn,
     })
 }
 

@@ -126,7 +126,10 @@ fn person(tailor: &Tailor, seed: u64, i: u64) -> Arc<Character> {
         Kind::Pedestrian,
         Kind::Traveler,
     ];
-    let kind = kinds[(i % 8) as usize];
+    let kind = match kinds[(i % 8) as usize] {
+        Kind::ConstructionWorker if i % 24 != 5 => Kind::Pedestrian,
+        kind => kind,
+    };
     let warmth = [0.35, 0.6, 0.2][(i % 3) as usize];
     Arc::new(tailor.make(&Appearance::seeded(seed * 1000 + i, kind, warmth)))
 }

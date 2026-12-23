@@ -90,9 +90,10 @@ pub fn read(path: &Path) -> Result<Pixels> {
 }
 
 impl Pixels {
-    /// Fills badges at `spots`, and white stripes, from the cloth around.
-    pub fn cover(&mut self, spots: &[[f32; 4]]) {
-        let stripe = |c: &Vec3| luminance(*c) > 0.28 && c.max_element() < c.min_element() * 1.6;
+    /// Fills `spots`, and white stripes if asked to, from the cloth around.
+    pub fn cover(&mut self, spots: &[[f32; 4]], stripes: bool) {
+        let stripe =
+            |c: &Vec3| stripes && luminance(*c) > 0.10 && c.max_element() < c.min_element() * 1.6;
         let mut mask: Vec<f32> = self
             .rgb
             .iter()
@@ -101,13 +102,7 @@ impl Pixels {
         blur(&mut mask, 3);
         let mut open: Vec<bool> = mask.iter().map(|m| *m > 0.12).collect();
         for (p, o) in open.iter_mut().enumerate() {
-            let (x, y) = (
-                (p % SIZE) as f32 / SIZE as f32,
-                (p / SIZE) as f32 / SIZE as f32,
-            );
-            *o |= spots
-                .iter()
-                .any(|s| x > s[0] && x < s[2] && y > s[1] && y < s[3]);
+            *o |= spots.iter().any(|s| within(s, uv(p)));
         }
         let hole = open.clone();
         while open.contains(&true) {
@@ -145,12 +140,37 @@ impl Pixels {
         }
     }
 
+    /// Gives gray trim at `spots` the color of the most common cloth.
+    pub fn recolor(&mut self, spots: &[[f32; 4]]) {
+        if spots.is_empty() {
+            return;
+        }
+        let gray = |c: Vec3| c.max_element() < c.min_element() * 2.2;
+        let main = |c: &Vec3| c.z > 2.0 * c.x && luminance(*c) > 0.01;
+        let main = median(self.rgb.iter().copied().filter(main).collect());
+        let trim: Vec<usize> = (0..self.rgb.len())
+            .filter(|&p| gray(self.rgb[p]) && spots.iter().any(|s| within(s, uv(p))))
+            .collect();
+        let gain = main / median(trim.iter().map(|&p| self.rgb[p]).collect());
+        for p in trim {
+            self.rgb[p] = (self.rgb[p] * gain).min(main * 2.5);
+        }
+    }
+
     pub fn bytes(&self) -> Vec<u8> {
         self.rgb
             .iter()
             .flat_map(|c| c.to_array().map(encode))
             .collect()
     }
+}
+
+fn uv(p: usize) -> [f32; 2] {
+    [p % SIZE, p / SIZE].map(|x| x as f32 / SIZE as f32)
+}
+
+pub fn within(r: &[f32; 4], [x, y]: [f32; 2]) -> bool {
+    x > r[0] && x < r[2] && y > r[1] && y < r[3]
 }
 
 fn luminance(c: Vec3) -> f32 {

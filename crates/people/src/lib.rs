@@ -35,6 +35,7 @@ mod character;
 mod chores;
 mod clips;
 mod cloth;
+mod coat;
 mod crowd;
 mod data;
 mod extras;

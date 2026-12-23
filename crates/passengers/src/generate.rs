@@ -456,7 +456,7 @@ fn look(
     };
     let warmth = ((22.0 - feels) / 26.0).clamp(0.0, 1.0);
     let headwear = match (outfit, h) {
-        (Outfit::HighVisibility, _) if chance(rng, 0.4) => Headwear::HardHat,
+        (Outfit::HighVisibility, _) if chance(rng, 0.08) => Headwear::HardHat,
         (_, Heritage::MiddleEastern | Heritage::EastAfrican)
             if woman && age > 12 && chance(rng, 0.45) =>
         {
@@ -628,11 +628,12 @@ fn outfit(
             Occupation::Office if chance(rng, 0.15) => Outfit::Suit,
             Occupation::Office | Occupation::Education => Outfit::Office,
             Occupation::Healthcare => Outfit::Scrubs,
-            Occupation::Construction => Outfit::HighVisibility,
+            // Most change at the site.
+            Occupation::Construction if chance(rng, 0.35) => Outfit::HighVisibility,
             Occupation::Food => Outfit::Kitchen,
             Occupation::Retail => Outfit::Retail,
             Occupation::Security => Outfit::Security,
-            Occupation::Airport if chance(rng, 0.5) => Outfit::HighVisibility,
+            Occupation::Airport if chance(rng, 0.2) => Outfit::HighVisibility,
             _ => Outfit::Casual,
         },
         Purpose::School => Outfit::SchoolClothes,

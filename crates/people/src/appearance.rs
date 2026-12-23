@@ -229,7 +229,7 @@ impl Appearance {
         };
         let warmth = (warmth + r.random_range(-0.12..0.12)).clamp(0.0, 1.0);
         let headwear = match kind {
-            Kind::ConstructionWorker => Headwear::HardHat,
+            Kind::ConstructionWorker if r.random_bool(0.3) => Headwear::HardHat,
             Kind::Cyclist => Headwear::BikeHelmet,
             _ if warmth > 0.7 && r.random_bool(0.5) => Headwear::Beanie,
             _ if r.random_bool(0.12) => Headwear::Cap,

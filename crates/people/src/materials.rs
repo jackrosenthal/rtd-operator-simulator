@@ -149,6 +149,43 @@ fn cutout(width: u32, cover: impl Iterator<Item = u8>) -> Image {
     }
 }
 
+/// Color and normals of four pillows of down, one above the other.
+fn quilt() -> (Image, Image) {
+    const N: usize = 256;
+    const TAU: f32 = std::f32::consts::TAU;
+    let height = |x: usize, y: usize| {
+        let (u, v) = ((x % N) as f32 / N as f32 * TAU, (y % N) as f32 / N as f32);
+        let seam = v * 4.0 + 0.035 * (u * 2.0).sin() + 0.02 * (u * 5.0 + 1.0).sin();
+        let pillow = (seam * TAU / 2.0).sin().abs();
+        // Stitches gather the cloth.
+        let row = seam.floor().rem_euclid(4.0);
+        let gather = (u * 13.0 + row * 2.1).sin() + (u * 21.0 + row * 4.7).sin();
+        let gather = gather * (1.0 - pillow).powi(2) * 0.10;
+        pillow.powf(0.55) + gather + 0.03 * (u * 3.0 + row * 1.9 + 5.0 * v * TAU).sin()
+    };
+    let mut color = Vec::with_capacity(N * N * 4);
+    let mut normal = Vec::with_capacity(N * N * 4);
+    for y in 0..N {
+        for x in 0..N {
+            let h = height(x, y);
+            let du = height(x + 1, y) - height(x + N - 1, y);
+            let dv = height(x, y + 1) - height(x, y + N - 1);
+            let n = glam::Vec3::new(-du * 3.0, -dv * 3.0, 1.0).normalize();
+            let k = 0.62 + 0.30 * h.clamp(0.0, 1.1);
+            let k = (k.clamp(0.0, 1.0) * 255.0) as u8;
+            color.extend([k, k, k, 255]);
+            normal.extend(n.to_array().map(|c| ((c * 0.5 + 0.5) * 255.0) as u8));
+            normal.push(255);
+        }
+    }
+    let image = |rgba| Image {
+        width: N as u32,
+        height: N as u32,
+        rgba,
+    };
+    (image(color), image(normal))
+}
+
 pub(crate) struct Materials {
     /// `[slot - 1][fabric]`
     cloth: Vec<[MaterialId; Fabric::ALL.len()]>,
@@ -182,6 +219,8 @@ pub(crate) struct Materials {
     pub band: MaterialId,
     /// Masks, labels, and cards.
     pub paper: MaterialId,
+    /// Quilted down, in the color of the top.
+    pub quilt: MaterialId,
     /// Everything about people far away.
     pub far: MaterialId,
 }
@@ -215,6 +254,7 @@ impl Materials {
             shade: m,
             band: m,
             paper: m,
+            quilt: m,
             far: m,
         }
     }
@@ -323,6 +363,15 @@ impl Materials {
                 retroreflection: 0.9,
                 ..Material::plain([0.62, 0.63, 0.64], 0.4)
             }),
+            quilt: {
+                let (color, normal) = quilt();
+                add(Material {
+                    color: [1.0 / WEAVE; 3],
+                    color_map: Some(up.create_image(color)),
+                    normal_map: Some(up.create_image(normal)),
+                    ..Material::slot(Shading::Cloth { sheen: 0.1 }, slot::TOP, 0.5)
+                })
+            },
             far: add(Material {
                 tint_slot: None,
                 ..Material::plain([1.0; 3], 0.85)
@@ -346,6 +395,9 @@ impl Materials {
         let gone = [self.glass, self.lashes];
         if gone.contains(&m) || level == 2 && (self.brows.contains(&m) || m == self.stubble) {
             return Distant::Gone;
+        }
+        if m == self.quilt {
+            return bake(slot::TOP);
         }
         if let Some(k) = self.cloth.iter().position(|c| c.contains(&m)) {
             return if self.cloth[k][reflective] == m {

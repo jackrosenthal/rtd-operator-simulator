@@ -81,9 +81,9 @@ fn style(f: Shoes) -> Style {
             heel: 0.008,
             welt: 0.005,
             shaft: 0.215,
-            girth: 0.017,
-            toe: 0.7,
-            toe_height: 0.066,
+            girth: 0.010,
+            toe: 0.6,
+            toe_height: 0.056,
             fabric: Fabric::Nylon,
             sole_color: [40, 38, 38],
             ..base
@@ -93,9 +93,9 @@ fn style(f: Shoes) -> Style {
             heel: 0.006,
             welt: 0.006,
             shaft: 0.27,
-            girth: 0.022,
-            toe: 0.8,
-            toe_height: 0.075,
+            girth: 0.015,
+            toe: 0.75,
+            toe_height: 0.066,
             sole_color: [30, 30, 32],
             ..base
         },
@@ -104,9 +104,9 @@ fn style(f: Shoes) -> Style {
             heel: 0.002,
             welt: 0.0,
             shaft: 0.27,
-            girth: 0.022,
-            toe: 1.0,
-            toe_height: 0.082,
+            girth: 0.015,
+            toe: 0.9,
+            toe_height: 0.070,
             fabric: Fabric::Leather,
             sole_color: [30, 30, 32],
             rigid: true,
@@ -125,6 +125,9 @@ fn shaft(sk: &Skeleton, s: &Style, z: f32) -> f32 {
     0.033 + sk.height * 0.004 + s.girth + smoothstep(0.1, 0.3, z) * 0.022
 }
 
+/// Height where trousers end over boots.
+const HEM: f32 = 0.085;
+
 /// Makes room for boots inside the trousers of `mesh`.
 pub(crate) fn clear(mesh: &mut Mesh, sk: &Skeleton, f: Shoes) {
     let s = style(f);
@@ -137,11 +140,15 @@ pub(crate) fn clear(mesh: &mut Mesh, sk: &Skeleton, f: Shoes) {
             continue;
         }
         let ankle = sk.rest[Side::BOTH[k].of(Bone::FootL) as usize];
-        let low = 0.085 + 0.25 * v.pos.z;
+        let low = HEM + 0.25 * v.pos.z;
         v.pos.z = v.pos.z.max(low);
+        // The hem swings with the shaft, and not with the foot.
+        if v.pos.z < 0.24 {
+            (v.joints, v.weights) = ([legs[k], 0, 0, 0], [255, 0, 0, 0]);
+        }
         let mut d = Vec2::new(v.pos.x - ankle.x - 0.004, v.pos.y - ankle.y);
         d.x /= 1.28;
-        let room = (shaft(sk, &s, v.pos.z) + 0.010) * smoothstep(0.30, 0.20, v.pos.z);
+        let room = (shaft(sk, &s, v.pos.z) + 0.013) * smoothstep(0.30, 0.20, v.pos.z);
         d = d.normalize_or(Vec2::X) * d.length().max(room);
         v.pos.x = ankle.x + 0.004 + d.x * 1.28;
         v.pos.y = ankle.y + d.y;
@@ -162,10 +169,11 @@ pub(crate) fn build(
     let mut s = style(f);
     s.shaft = s.shaft.min(hidden);
     for side in Side::BOTH {
-        shoe(mesh, m, sk, &s, f, side, accent);
+        shoe(mesh, m, sk, &s, f, side, accent, hidden);
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn shoe(
     mesh: &mut Mesh,
     m: &Materials,
@@ -174,6 +182,7 @@ fn shoe(
     f: Shoes,
     side: Side,
     accent: [u8; 3],
+    hidden: f32,
 ) {
     let start = mesh.vertices.len();
     let ankle = sk.rest[side.of(Bone::FootL) as usize];
@@ -276,7 +285,15 @@ fn shoe(
     }
 
     // Shaft or collar around the ankle.
-    let radius = |z: f32| shaft(sk, s, z);
+    // Narrower where trousers hide the rest of the boot.
+    let covered = |z: f32| {
+        if hidden < 0.2 {
+            0.014 * smoothstep(HEM + 0.01, HEM + 0.05, z)
+        } else {
+            0.0
+        }
+    };
+    let radius = |z: f32| shaft(sk, s, z) - covered(z);
     let low = 0.035_f32.min(top * 0.5);
     let rows = 6;
     let mut last: Option<u32> = None;
