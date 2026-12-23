@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use rtd_core::vehicle::{Blinker, Controls, Gear, VehicleSpec, VehicleState};
 use rtd_render::{Instance, InstanceId, MeshHandle, Scene, Transform, Uploader};
-use rtd_traffic::{Turning, Vehicle};
-use rtd_vehicles::{Animator, Identity, Placed, Signals};
+use rtd_traffic::{Activity, Turning, Vehicle};
+use rtd_vehicles::{Animator, Identity, Placed, Signals, road};
 
 use super::consist::Car;
 use super::displays::{Lapse, Signs};
@@ -19,6 +19,8 @@ const SIGNS: f64 = 160.0;
 pub enum Drawn {
     /// One per bus or rail car, front first.
     Modeled(Vec<Unit>),
+    /// Somebody else's car, truck, or bicycle.
+    Road(Box<road::Placed>),
     /// One instance per section.
     Plain(Vec<InstanceId>),
 }
@@ -88,6 +90,7 @@ impl Unit {
             away,
             dt,
             ambient,
+            ..
         } = at;
         let Some(section) = v.sections.get(self.car.index) else {
             return;
@@ -142,6 +145,8 @@ pub struct Moment {
     pub t: f64,
     /// Meters from the camera.
     pub away: f64,
+    /// Seconds on the clock.
+    pub time: f64,
     /// Seconds since the last frame.
     pub dt: f32,
     /// Daylight from 0 to 1.
@@ -149,14 +154,8 @@ pub struct Moment {
 }
 
 impl Drawn {
-    pub fn plain(meshes: &[MeshHandle], paint: Option<[f32; 3]>, scene: &mut Scene) -> Self {
-        let add = |&mesh: &MeshHandle| {
-            let mut i = Instance::new(mesh, Transform::default());
-            if let Some(c) = paint {
-                i.tint = c;
-            }
-            scene.add(i)
-        };
+    pub fn plain(meshes: &[MeshHandle], scene: &mut Scene) -> Self {
+        let add = |&mesh: &MeshHandle| scene.add(Instance::new(mesh, Transform::default()));
         Self::Plain(meshes.iter().map(add).collect())
     }
 
@@ -173,6 +172,30 @@ impl Drawn {
                 for u in units {
                     u.update(scene, v, sign, up, at);
                 }
+            }
+            Self::Road(placed) => {
+                let poses: Vec<_> = v
+                    .sections
+                    .iter()
+                    .map(|s| s.pose_at(at.t))
+                    .map(|p| (p.position, rotation(&p)))
+                    .collect();
+                let parked = v.activity == Activity::Parked;
+                let turns = |side| v.lights.hazard || v.lights.turning == side;
+                let state = road::State {
+                    poses: &poses,
+                    acceleration: v.acceleration as f32,
+                    odometer: v.odometer,
+                    head: v.lights.head && !parked,
+                    brake: v.lights.brake && !parked,
+                    left: turns(Turning::Left),
+                    right: turns(Turning::Right),
+                    reverse: v.lights.reverse,
+                    beacon: v.lights.beacon,
+                    time: at.time,
+                    away: at.away as f32,
+                };
+                placed.update(scene, &state, at.dt);
             }
             Self::Plain(list) => {
                 for (&id, s) in list.iter().zip(&v.sections) {
@@ -191,6 +214,7 @@ impl Drawn {
                     u.placed.remove(scene, up);
                 }
             }
+            Self::Road(placed) => placed.remove(scene),
             Self::Plain(list) => {
                 for id in list {
                     scene.remove(id);

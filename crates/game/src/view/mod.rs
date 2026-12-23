@@ -39,6 +39,8 @@ use tiles::Tiles;
 
 /// Vehicles farther away are not drawn.
 const FLEET_REACH: f64 = 1200.0;
+/// Threads that build the models of cars and trucks at the start.
+const MODELERS: usize = 3;
 
 enum Own {
     Modeled(Box<own::Modeled>),
@@ -52,7 +54,7 @@ pub struct View {
     pub tiles: Tiles,
     pub rig: Rig,
     bodies: FxHashMap<String, Body>,
-    cars: FxHashMap<rtd_traffic::Kind, Vec<MeshHandle>>,
+    road: Arc<rtd_vehicles::road::Fleet>,
     shop: Shop,
     lamp: [MeshHandle; 2],
     own: Option<Own>,
@@ -90,6 +92,8 @@ impl View {
         ));
         scene.instance_mut(marker).visible = false;
         let up = palette.uploader().clone();
+        let road = rtd_vehicles::road::Fleet::new(&up);
+        road.prepare(MODELERS);
         Self {
             tiles: Tiles::new(palette.clone()),
             renderer,
@@ -97,7 +101,7 @@ impl View {
             palette,
             rig: Rig::default(),
             bodies: FxHashMap::default(),
-            cars: FxHashMap::default(),
+            road,
             shop: Shop::new(&up),
             people: People::new(&up),
             props: Props::default(),
@@ -179,6 +183,7 @@ impl View {
         self.scene.environment.city_glow = district::city_glow(eye.as_vec2());
         self.tiles.finish(&mut self.scene, eye);
         self.shop.finish();
+        self.road.finish();
         self.people.finish(&mut self.scene);
     }
 
@@ -249,6 +254,7 @@ impl View {
         let Some(street) = &sim.street else { return };
         // Traffic moves ten times a second.
         let t = sim.tick_fraction(f);
+        let grime = road_film(&sim.weather, sim.time);
         let mut gone: Vec<VehicleId> = self.fleet.keys().copied().collect();
         for v in street.traffic.vehicles() {
             let away = v.front().distance(eye);
@@ -292,11 +298,25 @@ impl View {
                             Drawn::Modeled(units.collect())
                         }
                         (None, Some(old)) => old,
-                        (None, None) => self.plain(v, Some(spec)),
+                        (None, None) => self.plain(v, spec),
                     }
                 }
                 (Some(d), _) => d,
-                (None, spec) => self.plain(v, spec),
+                (None, Some(spec)) => self.plain(v, spec),
+                (None, None) => {
+                    let Some(model) = bodies::model(v, grime > 0.2) else {
+                        continue;
+                    };
+                    if !self.road.ready(model) {
+                        continue;
+                    }
+                    let occupied = v.activity != rtd_traffic::Activity::Parked;
+                    let (road, scene) = (&self.road, &mut self.scene);
+                    let placed = rtd_vehicles::road::Placed::new(
+                        road, model, v.look, occupied, grime, scene,
+                    );
+                    Drawn::Road(Box::new(placed))
+                }
             };
             let mut drawn = drawn;
             let sign = v.service.as_ref().filter(|s| s.on_trip).map(|s| {
@@ -310,6 +330,7 @@ impl View {
             let at = fleet::Moment {
                 t,
                 away,
+                time: sim.time,
                 dt,
                 ambient: crate::devices::daylight(sim.time),
             };
@@ -324,20 +345,11 @@ impl View {
     }
 
     /// A stand-in for a vehicle without a model.
-    fn plain(&mut self, v: &rtd_traffic::Vehicle, spec: Option<&VehicleSpec>) -> Drawn {
-        let meshes: Vec<_> = if let Some(spec) = spec {
-            let body = self.body(spec).sections.clone();
-            let n = body.len();
-            (0..v.sections.len()).map(|i| body[i % n]).collect()
-        } else {
-            let palette = &self.palette;
-            self.cars
-                .entry(v.kind)
-                .or_insert_with(|| bodies::traffic(palette, v))
-                .clone()
-        };
-        let paint = spec.is_none().then(|| bodies::car_paint(v));
-        Drawn::plain(&meshes, paint, &mut self.scene)
+    fn plain(&mut self, v: &rtd_traffic::Vehicle, spec: &VehicleSpec) -> Drawn {
+        let body = self.body(spec).sections.clone();
+        let n = body.len();
+        let meshes: Vec<_> = (0..v.sections.len()).map(|i| body[i % n]).collect();
+        Drawn::plain(&meshes, &mut self.scene)
     }
 
     pub fn camera(&self, sim: &Sim, f: f64) -> Camera {
@@ -367,6 +379,14 @@ impl View {
         self.renderer
             .render(&mut self.scene, camera, dt, target, ui);
     }
+}
+
+/// How dirty the roads leave cars, from 0 to 1.
+fn road_film(weather: &crate::weather::Day, time: f64) -> f32 {
+    let sky = weather.sky(time);
+    // Salt and slush linger through freezing nights.
+    let frost = ((4.0 - weather.low) / 11.0).clamp(0.0, 1.0);
+    (frost * 0.35 + sky.snow_cover.max(sky.snow.min(1.0)) * 0.6).min(1.0)
 }
 
 /// Number and livery of each car of the player's vehicle.

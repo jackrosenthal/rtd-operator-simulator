@@ -6,6 +6,7 @@ use rtd_procgen::kit::{Builder, Frame, Skin, rgb};
 use rtd_procgen::palette::{Align, Font, Palette, Text};
 use rtd_render::{Lod, MeshData, MeshHandle};
 use rtd_traffic::{Kind, Vehicle};
+use rtd_vehicles::road;
 
 pub struct Body {
     /// One mesh per rigid section, with the front at the origin.
@@ -258,250 +259,30 @@ pub fn cab(p: &Palette, spec: &VehicleSpec, eye: Vec3) -> (MeshHandle, MeshHandl
     (fixed, wheel, seat)
 }
 
-/// Colors of cars on the road, most common first.
-const PAINTS: [u32; 12] = [
-    0xe9e9e6, 0xe9e9e6, 0x1b1c1e, 0x1b1c1e, 0x6d7175, 0x6d7175, 0xa9adb0, 0xa9adb0, 0x24456e,
-    0x7c1d1f, 0x34423a, 0xb5a78c,
-];
-
-/// Linear color of a car.
-pub fn car_paint(v: &Vehicle) -> [f32; 3] {
-    let c = match v.kind {
-        Kind::SchoolBus => 0xf2a900,
-        Kind::Snowplow | Kind::DumpTruck => 0xd9761a,
-        Kind::FireEngine => 0xb0161c,
-        Kind::Ambulance | Kind::CargoVan | Kind::DeliveryTruck | Kind::GarbageTruck => 0xe9e9e6,
-        Kind::OtherBus => 0x2f7f4f,
-        _ => PAINTS[v.look as usize % PAINTS.len()],
+/// Model of a vehicle on the road, or `None` for RTD's.
+pub fn model(v: &Vehicle, cold: bool) -> Option<usize> {
+    use road::Kind as Road;
+    let kind = match v.kind {
+        Kind::Sedan => Road::Sedan,
+        Kind::Hatchback => Road::Hatchback,
+        Kind::Suv => Road::Suv,
+        Kind::Pickup => Road::Pickup,
+        Kind::Minivan => Road::Minivan,
+        Kind::CargoVan => Road::CargoVan,
+        Kind::DeliveryTruck => Road::DeliveryTruck,
+        Kind::GarbageTruck => Road::GarbageTruck,
+        Kind::DumpTruck => Road::DumpTruck,
+        Kind::Semi => Road::Semi,
+        Kind::SchoolBus => Road::SchoolBus,
+        Kind::Motorcycle => Road::Motorcycle,
+        Kind::Scooter => Road::Scooter,
+        Kind::Bicycle => Road::Bicycle,
+        Kind::PoliceCar => Road::PoliceCar,
+        Kind::FireEngine => Road::FireEngine,
+        Kind::Ambulance => Road::Ambulance,
+        Kind::Snowplow => Road::Snowplow,
+        Kind::OtherBus => Road::Shuttle,
+        Kind::Bus | Kind::Train => return None,
     };
-    [c >> 16, c >> 8, c].map(|c| ((c & 0xff) as f32 / 255.0).powf(2.2))
-}
-
-/// One mesh per section of a car, truck, or bicycle, to be tinted.
-pub fn traffic(p: &Palette, v: &Vehicle) -> Vec<MeshHandle> {
-    let n = v.sections.len();
-    v.sections
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            let size = Vec3::new(s.length as f32, s.width as f32, s.height as f32);
-            let mesh = match v.kind {
-                Kind::Bicycle | Kind::Scooter | Kind::Motorcycle => cycle(p, size),
-                Kind::Sedan
-                | Kind::Hatchback
-                | Kind::Suv
-                | Kind::Pickup
-                | Kind::Minivan
-                | Kind::PoliceCar => car(p, v.kind, size),
-                _ => truck(p, size, i == 0, i + 1 == n),
-            };
-            p.uploader().upload_lods(&[Lod {
-                mesh,
-                screen_size: 0.004,
-            }])
-        })
-        .collect()
-}
-
-fn wheels(b: &mut Builder, p: &Palette, axles: &[f32], half: f32, r: f32) {
-    let tire = Skin::new(p.matte, rgb(0x18181a));
-    for &x in axles {
-        for side in [-1.0f32, 1.0] {
-            let outer = Vec3::new(x, side * (half + 0.005), r);
-            let inner = Vec3::new(x, side * (half - 0.22), r);
-            b.tube(tire, inner, outer, r, r, 14, false);
-            b.disc(tire, outer, Vec3::Y * side, r, 14);
-            let hub = outer + Vec3::Y * side * 0.006;
-            b.disc(p.steel, hub, Vec3::Y * side, r * 0.62, 10);
-        }
-    }
-}
-
-/// Extrudes a side view, given as heights at positions behind the front, and
-/// narrows the part above the waist.
-fn hull(b: &mut Builder, skin: Skin, top: &[(f32, f32)], base: f32, half: [f32; 2], waist: f32) {
-    let y = |z: f32| if z > waist { half[1] } else { half[0] };
-    for w in top.windows(2) {
-        let ((x0, z0), (x1, z1)) = (w[0], w[1]);
-        let p = |x: f32, side: f32, z: f32| Vec3::new(x, side * y(z), z);
-        if x0 != x1 {
-            b.quad(
-                skin,
-                [
-                    p(x1, -1.0, z1),
-                    p(x0, -1.0, z0),
-                    p(x0, 1.0, z0),
-                    p(x1, 1.0, z1),
-                ],
-            );
-            b.quad(
-                skin,
-                [
-                    p(x1, -1.0, base),
-                    p(x0, -1.0, base),
-                    p(x0, -1.0, z0),
-                    p(x1, -1.0, z1),
-                ],
-            );
-            b.quad(
-                skin,
-                [
-                    p(x0, 1.0, base),
-                    p(x1, 1.0, base),
-                    p(x1, 1.0, z1),
-                    p(x0, 1.0, z0),
-                ],
-            );
-        } else {
-            let (lo, hi) = (z0.min(z1), z0.max(z1));
-            let q = [
-                p(x0, -1.0, lo),
-                p(x0, 1.0, lo),
-                p(x0, 1.0, hi),
-                p(x0, -1.0, hi),
-            ];
-            b.quad(skin, if z1 > z0 { q } else { [q[1], q[0], q[3], q[2]] });
-        }
-    }
-}
-
-fn car(p: &Palette, kind: Kind, size: Vec3) -> MeshData {
-    let mut b = Builder::new();
-    let (l, half, h) = (size.x, size.y / 2.0, size.z);
-    let paint = Skin::new(p.paint, [255; 4]);
-    let glass = Skin::new(p.glass(rtd_procgen::palette::Glass::Dark), [255; 4]);
-    let waist = h * 0.58;
-    let base = 0.22;
-    let nose = waist - 0.16;
-    hull(
-        &mut b,
-        paint,
-        &[
-            (0.0, base),
-            (0.0, nose - 0.12),
-            (-0.12, nose),
-            (-l * 0.27, waist),
-            (-l + 0.1, waist),
-            (-l, waist - 0.12),
-            (-l, base),
-        ],
-        base,
-        [half, half],
-        waist,
-    );
-    // Windshield, roof, and rear window, from the front.
-    let [a, c, d, e] = match kind {
-        Kind::Pickup => [0.27, 0.36, 0.55, 0.58],
-        Kind::Hatchback | Kind::Suv => [0.27, 0.40, 0.90, 0.98],
-        Kind::Minivan => [0.18, 0.34, 0.93, 0.99],
-        _ => [0.29, 0.43, 0.70, 0.86],
-    };
-    let roof = [half - 0.06, half - 0.2];
-    let cabin = |x: f32, side: f32, z: f32| {
-        let k = ((z - waist) / (h - waist)).clamp(0.0, 1.0);
-        Vec3::new(-l * x, side * (roof[0] + (roof[1] - roof[0]) * k), z)
-    };
-    let quad = |b: &mut Builder, s: Skin, q: [(f32, f32, f32); 4]| {
-        b.quad(s, q.map(|(x, y, z)| cabin(x, y, z)));
-    };
-    quad(
-        &mut b,
-        glass,
-        [(a, -1.0, waist), (a, 1.0, waist), (c, 1.0, h), (c, -1.0, h)],
-    );
-    quad(
-        &mut b,
-        glass,
-        [(e, 1.0, waist), (e, -1.0, waist), (d, -1.0, h), (d, 1.0, h)],
-    );
-    quad(
-        &mut b,
-        glass,
-        [
-            (e, -1.0, waist),
-            (a, -1.0, waist),
-            (c, -1.0, h),
-            (d, -1.0, h),
-        ],
-    );
-    quad(
-        &mut b,
-        glass,
-        [(a, 1.0, waist), (e, 1.0, waist), (d, 1.0, h), (c, 1.0, h)],
-    );
-    quad(
-        &mut b,
-        paint,
-        [(d, -1.0, h), (c, -1.0, h), (c, 1.0, h), (d, 1.0, h)],
-    );
-    wheels(&mut b, p, &[-l * 0.19, -l * 0.79], half, 0.34);
-    b.finish()
-}
-
-fn truck(p: &Palette, size: Vec3, front: bool, rear: bool) -> MeshData {
-    let mut b = Builder::new();
-    let (l, half, h) = (size.x, size.y / 2.0, size.z);
-    let paint = Skin::new(p.paint, [255; 4]);
-    let glass = Skin::new(p.glass(rtd_procgen::palette::Glass::Dark), [255; 4]);
-    let base = 0.45;
-    b.cuboid(paint, Vec3::new(-l, -half, base), Vec3::new(0.0, half, h));
-    if front {
-        let f = Frame::wall(Vec3::new(0.0, -half, 0.0), Vec3::new(0.0, half, 0.0));
-        b.rect(glass, &f, 0.12, half * 2.0 - 0.12, h * 0.5, h * 0.78, 0.01);
-    }
-    let r = 0.46;
-    let mut axles = Vec::new();
-    if front {
-        axles.push(-0.9f32.max(l * 0.12));
-    }
-    if rear {
-        axles.push(-l * 0.8);
-    }
-    wheels(&mut b, p, &axles, half, r);
-    b.finish()
-}
-
-fn cycle(p: &Palette, size: Vec3) -> MeshData {
-    let mut b = Builder::new();
-    let l = size.x;
-    let paint = Skin::new(p.paint, [255; 4]);
-    let dark = Skin::new(p.matte, rgb(0x202224));
-    let skin = Skin::new(p.matte, rgb(0xa9805f));
-    let r = 0.33;
-    let (front, back) = (Vec3::new(-r, 0.0, r), Vec3::new(-l + r, 0.0, r));
-    for c in [front, back] {
-        for side in [-1.0f32, 1.0] {
-            b.disc(dark, c + Vec3::Y * side * 0.015, Vec3::Y * side, r, 14);
-        }
-    }
-    let saddle = Vec3::new(-l * 0.62, 0.0, 0.92);
-    let bars = Vec3::new(-l * 0.28, 0.0, 1.0);
-    let crank = Vec3::new(-l * 0.5, 0.0, 0.32);
-    for (a, c) in [
-        (back, saddle),
-        (saddle, crank),
-        (crank, bars),
-        (bars, front),
-        (back, crank),
-    ] {
-        b.tube(paint, a, c, 0.02, 0.02, 6, false);
-    }
-    let hip = saddle + Vec3::Z * 0.08;
-    let neck = Vec3::new(-l * 0.42, 0.0, 1.45);
-    b.tube(paint, hip, neck, 0.15, 0.17, 8, true);
-    b.sphere(skin, neck + Vec3::new(0.05, 0.0, 0.22), 0.11, 10);
-    for side in [-0.09f32, 0.09] {
-        let y = Vec3::Y * side;
-        b.tube(
-            dark,
-            hip + y,
-            crank + y + Vec3::new(0.12, 0.0, 0.25),
-            0.07,
-            0.05,
-            6,
-            true,
-        );
-        b.tube(paint, neck + y * 1.6, bars + y * 2.0, 0.045, 0.035, 6, true);
-    }
-    b.finish()
+    Some(road::pick(kind, v.look, cold))
 }
