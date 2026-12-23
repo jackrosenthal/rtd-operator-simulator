@@ -6,7 +6,7 @@
 
 @group(1) @binding(3) var normal_map: texture_2d<f32>;
 
-var<workgroup> bins: array<atomic<u32>, 64>;
+var<workgroup> bins: array<atomic<u32>, 128>;
 // Count, and sum of the logarithms above LOW in 64ths, of indoor pixels.
 var<workgroup> indoor: array<atomic<u32>, 2>;
 // Weight, and sums of red and blue over luminance in 32nds.
@@ -25,7 +25,8 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
         let at = vec2i(uv * size);
         let c = textureLoad(color, at, 0).rgb / state.exposure;
         let l = log2(max(luminance(c), 1e-5));
-        if textureLoad(normal_map, vec2i(uv * vec2f(textureDimensions(normal_map))), 0).a < 0.0 {
+        let within = textureLoad(normal_map, vec2i(uv * vec2f(textureDimensions(normal_map))), 0).a < 0.0;
+        if within {
             atomicAdd(&indoor[0], 1u);
             atomicAdd(&indoor[1], u32(clamp(l - log2(state.indoor) - LOW, 0.0, HIGH - LOW) * 64.0));
         }
@@ -34,7 +35,7 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
         let q = (uv - vec2f(0.5, 0.58)) * vec2f(1.4, 2.0);
         let ground = textureLoad(depth_map, vec2i(uv * vec2f(textureDimensions(depth_map))), 0) > 0.0;
         let w = select(0.1, 1.0, ground) * (40.0 + 280.0 * exp(-dot(q, q) * 3.0));
-        atomicAdd(&bins[b], u32(w));
+        atomicAdd(&bins[b + select(0u, 64u, within)], u32(w));
         if ground {
             let hue = clamp(c.rb / max(luminance(c), 1e-5), vec2f(0.0), vec2f(4.0)) * 32.0;
             atomicAdd(&hues[0], u32(w));
@@ -44,8 +45,11 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     }
     workgroupBarrier();
     if index != 0u { return; }
+    // Operators watch the track, even through the small window of a cab.
+    let count = f32(atomicLoad(&indoor[0]));
+    let cab = mix(1.0, 0.12, smoothstep(0.55, 0.75, count / 6144.0));
     var total = 0.0;
-    for (var i = 0u; i < 64u; i++) { total += f32(atomicLoad(&bins[i])); }
+    for (var i = 0u; i < 64u; i++) { total += f32(atomicLoad(&bins[i])) + cab * f32(atomicLoad(&bins[i + 64u])); }
     // Ignore the darkest half and the brightest few percent.
     let from_count = total * 0.45;
     let to_count = total * 0.94;
@@ -53,7 +57,7 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     var sum = 0.0;
     var weight = 0.0;
     for (var i = 0u; i < 64u; i++) {
-        let n = f32(atomicLoad(&bins[i]));
+        let n = f32(atomicLoad(&bins[i])) + cab * f32(atomicLoad(&bins[i + 64u]));
         let inside = max(min(seen + n, to_count) - max(seen, from_count), 0.0);
         sum += inside * ((f32(i) + 0.5) / 64.0 * (HIGH - LOW) + LOW);
         weight += inside;
@@ -71,7 +75,6 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     // An eye adapts to each part of the view, so from the seat of a bus both
     // the street and the dash are plain to see.  One exposure for the whole
     // picture cannot do that; make up much of the difference, in stops.
-    let count = f32(atomicLoad(&indoor[0]));
     let inside = f32(atomicLoad(&indoor[1])) / 64.0 / max(count, 1.0) + LOW;
     // Only indoors do such surfaces fill much of the view.
     let near = smoothstep(0.08, 0.2, count / 6144.0) * smoothstep(-1.0, 6.0, log2(average));
