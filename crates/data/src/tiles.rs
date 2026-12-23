@@ -9,7 +9,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::Result;
-use glam::DVec2;
+use glam::{DVec2, FloatExt};
 use rayon::prelude::*;
 use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{RTree, RTreeObject};
@@ -337,7 +337,21 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
 
 fn pack_building(env: &Env, f: &Footprint) -> Building {
     let (kind, height, levels, roof) = buildings::finish(f, env.zones.at(f.center));
-    let ground: Vec<f64> = f.outer.iter().map(|p| env.grader.graded(*p)).collect();
+    // The ground as drawn, from the corners of the terrain cell.
+    let cell = TILE_SIZE / TERRAIN_CELLS as f64;
+    let ground: Vec<f64> = f
+        .outer
+        .iter()
+        .map(|p| {
+            let (q, t) = ((*p / cell).floor(), (*p / cell).fract_gl());
+            let z = |x, y| env.grader.graded((q + DVec2::new(x, y)) * cell);
+            let (a, b) = (
+                z(0.0, 0.0).lerp(z(1.0, 0.0), t.x),
+                z(0.0, 1.0).lerp(z(1.0, 1.0), t.x),
+            );
+            a.lerp(b, t.y)
+        })
+        .collect();
     let low = ground.iter().copied().fold(f64::MAX, f64::min);
     let mean = ground.iter().sum::<f64>() / ground.len() as f64;
     Building {

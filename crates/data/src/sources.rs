@@ -80,6 +80,8 @@ pub fn layers() -> Vec<Layer> {
     ]
 }
 
+const DOWNLOADS: &str = include_str!("../../../assets/downloads.toml");
+
 /// A download pinned in `assets/downloads.toml`.
 #[derive(Debug, Deserialize)]
 pub struct Pinned {
@@ -327,14 +329,11 @@ pub fn fetch(data: &Path, refresh: bool) -> Result<()> {
             .try_for_each(|l| fetch_layer(&agent, l, &dir))
     })?;
 
-    let manifest = Path::new("assets/downloads.toml");
-    if manifest.exists() {
-        let m: Manifest = toml::from_str(&fs::read_to_string(manifest)?)?;
-        pool.install(|| {
-            m.file
-                .par_iter()
-                .try_for_each(|p| fetch_pinned(&agent, data, p))
-        })?;
-    }
+    let m: Manifest = toml::from_str(DOWNLOADS).context("assets/downloads.toml")?;
+    pool.install(|| {
+        m.file
+            .par_iter()
+            .try_for_each(|p| fetch_pinned(&agent, data, p))
+    })?;
     pool.install(|| textures::fetch(&agent, data))
 }

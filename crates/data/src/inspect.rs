@@ -62,6 +62,14 @@ pub enum Inspect {
         #[arg(long, default_value_t = 20.0)]
         radius: f64,
     },
+    /// Print the buildings near a point.
+    Buildings {
+        /// Center, as `lat,lon` or a stop ID.
+        #[arg(long, allow_hyphen_values = true)]
+        at: String,
+        #[arg(long, default_value_t = 60.0)]
+        radius: f64,
+    },
     /// Print elevations along a shape, given a route's public name.
     Profile {
         route: String,
@@ -97,6 +105,7 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
                 .save_png(&out)
                 .with_context(|| out.display().to_string())
         }
+        Inspect::Buildings { at, radius } => buildings(center(&network(data)?, &at)?, data, radius),
         Inspect::Edges { at, radius } => {
             let net = network(data)?;
             let raw = std::fs::read(data.join("cache/graph.bin"))?;
@@ -207,6 +216,59 @@ fn center(net: &Network, at: &str) -> Result<DVec2> {
     Ok(DVec2::new(s.pos[0] as f64, s.pos[1] as f64))
 }
 
+/// Meters between the lowest wall of a building and the ground under that
+/// wall, as drawn from the tile's grid.
+fn float(t: &Tile, b: &Building) -> f64 {
+    let (cell, n) = (TILE_SIZE / TERRAIN_CELLS as f64, TERRAIN_CELLS + 1);
+    let ground = |p: DVec2| {
+        let q = ((p - t.id.origin()) / cell).clamp(DVec2::ZERO, DVec2::splat(n as f64 - 1.001));
+        let (i, j, f) = (q.x as usize, q.y as usize, q.fract());
+        let z = |a: usize, b: usize| t.terrain[(j + b) * n + i + a] as f64;
+        let low = z(0, 0) + (z(1, 0) - z(0, 0)) * f.x;
+        low + (z(0, 1) + (z(1, 1) - z(0, 1)) * f.x - low) * f.y
+    };
+    b.footprint
+        .outer
+        .iter()
+        .map(|p| b.base as f64 - ground(DVec2::new(p[0] as f64, p[1] as f64)))
+        .fold(f64::MIN, f64::max)
+}
+
+fn buildings(c: DVec2, data: &Path, radius: f64) -> Result<()> {
+    let reach = DVec2::splat(radius);
+    let (lo, hi) = (TileId::containing(c - reach), TileId::containing(c + reach));
+    for (x, y) in (lo.x..=hi.x).flat_map(|x| (lo.y..=hi.y).map(move |y| (x, y))) {
+        let Ok(t) = pack::load::<Tile>(&pack::tile_path(data, TileId { x, y })) else {
+            continue;
+        };
+        for b in &t.buildings {
+            let outer: Vec<DVec2> = b
+                .footprint
+                .outer
+                .iter()
+                .map(|p| DVec2::new(p[0] as f64, p[1] as f64))
+                .collect();
+            let m = outer.iter().sum::<DVec2>() / outer.len() as f64;
+            if m.distance(c) > radius {
+                continue;
+            }
+            let (lat, lon) = geo::unproject(m);
+            println!(
+                "{lat:.5},{lon:.5} {:?} {:?} {:.0} m2, base {:.1}, {:+.1} m from the ground, walls {:.1} to {:.1} m {}",
+                b.kind,
+                b.roof,
+                crate::geom::signed_area(&outer).abs(),
+                b.base,
+                float(&t, b),
+                b.min_height,
+                b.height,
+                b.name.as_deref().unwrap_or("")
+            );
+        }
+    }
+    Ok(())
+}
+
 fn stats(data: &Path) -> Result<()> {
     let size = |p: &str| -> f64 {
         std::fs::metadata(data.join("pack").join(p)).map_or(0.0, |m| m.len() as f64 / 1e6)
@@ -265,6 +327,7 @@ fn stats(data: &Path) -> Result<()> {
         rails.edges.len()
     );
     let (mut n, mut bytes, mut buildings, mut largest) = (0, 0, 0, (0, String::new()));
+    let (mut raised, mut floating) = (0, [0; 3]);
     let mut props = std::collections::BTreeMap::new();
     for f in std::fs::read_dir(data.join("pack/tiles"))? {
         let f = f?;
@@ -276,6 +339,13 @@ fn stats(data: &Path) -> Result<()> {
         }
         let t: Tile = pack::load(&f.path())?;
         buildings += t.buildings.len();
+        for b in &t.buildings {
+            let gap = float(&t, b);
+            raised += usize::from(b.min_height > 0.5);
+            for (n, limit) in floating.iter_mut().zip([0.3, 1.0, 3.0]) {
+                *n += usize::from(gap > limit);
+            }
+        }
         for p in &t.props {
             let name = format!("{:?}", p.kind);
             let name = name.split([' ', '{']).next().unwrap_or("").to_owned();
@@ -287,6 +357,11 @@ fn stats(data: &Path) -> Result<()> {
         bytes as f64 / 1e6,
         largest.1,
         largest.0 / 1000
+    );
+    println!(
+        "  {raised} building parts start above their base, and {}, {}, and {} buildings \
+         float over 0.3, 1, and 3 m above the ground",
+        floating[0], floating[1], floating[2]
     );
     for (k, n) in props {
         println!("  {k}: {n}");

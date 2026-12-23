@@ -18,6 +18,7 @@ use crate::roads::Mask;
 
 const FEET: f64 = 0.3048;
 
+#[derive(Clone)]
 pub struct Footprint {
     pub outer: Vec<DVec2>,
     pub holes: Vec<Vec<DVec2>>,
@@ -209,7 +210,15 @@ fn from_osm(osm: &Osm, mask: &Mask) -> Vec<Footprint> {
     }
     // Parts replace their outline when they cover most of it.
     let index = RTree::bulk_load(whole);
-    let mut covered: std::collections::HashMap<[u64; 2], f64> = std::collections::HashMap::new();
+    #[derive(Default)]
+    struct Cover {
+        area: f64,
+        /// Covered from the ground up.
+        grounded: f64,
+        /// Lowest underside of the parts above the ground.
+        underside: Option<f64>,
+    }
+    let mut covered: std::collections::HashMap<[u64; 2], Cover> = std::collections::HashMap::new();
     let key = |f: &Footprint| [f.center.x.to_bits(), f.center.y.to_bits()];
     let owner = |p: &Footprint| {
         index
@@ -219,10 +228,26 @@ fn from_osm(osm: &Osm, mask: &Mask) -> Vec<Footprint> {
     };
     for p in &parts {
         if let Some(w) = owner(p) {
-            *covered.entry(key(w)).or_default() += p.area;
+            let c = covered.entry(key(w)).or_default();
+            c.area += p.area;
+            if p.min_height < 3.0 {
+                c.grounded += p.area;
+            } else if p.area > 0.1 * w.area {
+                c.underside = Some(c.underside.map_or(p.min_height, |z| z.min(p.min_height)));
+            }
         }
     }
-    let replaced = |w: &Footprint| covered.get(&key(w)).is_some_and(|a| *a > 0.6 * w.area);
+    let replaced = |w: &Footprint| covered.get(&key(w)).is_some_and(|c| c.area > 0.6 * w.area);
+    // Where only the roof is mapped in parts, the outline is the walls below.
+    let walls = |w: &Footprint| {
+        let c = covered.get(&key(w)).filter(|c| c.grounded < 0.3 * w.area)?;
+        let top = c.underside?;
+        Some(Footprint {
+            height: Some(top),
+            levels: w.levels.map(|l| l.min((top / 3.0) as u8)),
+            ..w.clone()
+        })
+    };
     let mut out: Vec<Footprint> = Vec::new();
     for mut p in parts {
         if let Some(w) = owner(&p)
@@ -234,6 +259,12 @@ fn from_osm(osm: &Osm, mask: &Mask) -> Vec<Footprint> {
             out.push(p);
         }
     }
+    let bodies = out.len();
+    out.extend(index.iter().filter(|w| replaced(w)).filter_map(walls));
+    tracing::info!(
+        "{} buildings under roofs mapped in parts",
+        out.len() - bodies
+    );
     out.extend(index.into_iter().filter(|w| !replaced(w)));
     out
 }
