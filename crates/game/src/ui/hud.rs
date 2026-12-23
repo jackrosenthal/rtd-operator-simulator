@@ -6,7 +6,7 @@ use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::fares::FareState;
 use rtd_ops::input::{Action, Sign};
 use rtd_ops::output::{NoticeKind, Phase, Status};
-use rtd_passengers::{Listener, Manner, OperatorAction, Question, RiderId, Tone};
+use rtd_passengers::{Fullness, Listener, Manner, OperatorAction, Question, RiderId, Tone};
 
 use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
 use crate::config::Config;
@@ -328,7 +328,25 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
                 .as_ref()
                 .and_then(|t| t.next.first())
                 .is_some_and(|n| n.distance.abs() < 12.0);
-            if open && !boarding && stopped {
+            let fullness = sim.riders.fullness(PLAYER);
+            if open
+                && fullness == Some(Fullness::Blocked)
+                && sim.riders.at_doors(PLAYER).next().is_some()
+            {
+                format!(
+                    "Standees block the front.  Press {}, and ask them to move back.",
+                    k(Command::Riders)
+                )
+            } else if !open
+                && !sim.rail()
+                && fullness == Some(Fullness::Full)
+                && status.sign != Sign::BusFull
+            {
+                format!(
+                    "The bus is full.  Press {}, and show “Sorry Bus Full”.  Drive past a stop unless someone rings, or a customer with a mobility aid or a visual impairment waits.",
+                    k(Command::Terminal)
+                )
+            } else if open && !boarding && stopped {
                 format!("Close the doors with {}.", k(Command::FrontDoor))
             } else if open {
                 return None;
@@ -718,6 +736,28 @@ pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
                     && ui.button("Let them off here").clicked()
                 {
                     act = Some(Action::ReleaseCustomer(s.rider.0));
+                }
+            });
+        }
+        let refused: Vec<(RiderId, String)> = status
+            .trip
+            .iter()
+            .filter(|_| !sim.rail() && sim.speed().abs() < 0.1)
+            .filter_map(|_| sim.standing_at())
+            .flat_map(|stop| sim.riders.waiting(stop))
+            .filter(|r| r.journey.vehicle == Some(PLAYER) && r.person.wheeled() && !r.arriving())
+            .map(|r| (r.id, describe(&r.person)))
+            .collect();
+        for (id, who) in refused {
+            ui.separator();
+            ui.label(RichText::new(who).font(theme::strong(15.0)));
+            ui.label(theme::muted("If the customer cannot board"));
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Send message 12").clicked() {
+                    act = Some(Action::Send(Message::Canned(Canned::AdaPassUp)));
+                }
+                if ui.button("Give the pass-up form").clicked() {
+                    act = Some(Action::GivePassUpForm(id.0));
                 }
             });
         }

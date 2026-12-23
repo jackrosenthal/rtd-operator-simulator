@@ -102,6 +102,28 @@ pub struct Devices {
     read: f64,
     /// The operator logged on by employee number, but not yet to a block.
     employee: Option<String>,
+    /// The sign which `input.sign.codes` last followed.
+    sign: Sign,
+}
+
+/// Codes of the signs which belong to no route, from `announcements.toml`.
+const SIGN_CODES: [(&str, Sign); 7] = [
+    ("0991", Sign::Interline),
+    ("0103", Sign::DropOffOnly),
+    ("03DB", Sign::BusFull),
+    ("098B", Sign::Garage),
+    ("098C", Sign::Garage),
+    ("0990", Sign::Garage),
+    ("098D", Sign::Garage),
+];
+
+fn sign_code(sign: &Sign, garage: Option<&str>) -> Option<&'static str> {
+    match (sign, garage) {
+        (Sign::Garage, Some("east-metro")) => Some("098C"),
+        (Sign::Garage, Some("boulder")) => Some("0990"),
+        (Sign::Garage, Some("commerce-city")) => Some("098D"),
+        _ => SIGN_CODES.iter().find(|(_, s)| s == sign).map(|c| c.0),
+    }
 }
 
 impl Devices {
@@ -236,6 +258,7 @@ impl Devices {
             owed: 0.0,
             read: f64::NEG_INFINITY,
             employee: None,
+            sign: Sign::Blank,
         }
     }
 
@@ -363,6 +386,11 @@ impl Devices {
             Sign::Trip { route, headsign } => Some((route.clone(), headsign.clone())),
             _ => None,
         };
+        if self.sign != status.sign {
+            self.sign = status.sign.clone();
+            let garage = sim.garage_id();
+            i.sign.codes = [sign_code(&self.sign, garage).map(str::to_owned), None];
+        }
         if let Player::Train(train) = &sim.player {
             i.rail = Some(cab(sim, train));
             i.sign.run = Some(status.block.clone());
@@ -416,6 +444,24 @@ impl Devices {
             Event::MessageAcknowledged => sim.act(Action::AcknowledgeMessage),
             Event::FareLevelSet(level) => self.input.fare_level = level,
             Event::FareboxProgrammed { .. } => sim.act(Action::ProgramFarebox),
+            Event::SignOverride { second, code } => {
+                let known = SIGN_CODES.iter().find(|c| Some(c.0) == code.as_deref());
+                self.input.sign.codes[usize::from(second)] = code;
+                if let Some((_, sign)) = known.filter(|_| !second) {
+                    // Shows the typed garage, even when the block ends elsewhere.
+                    self.sign = sign.clone();
+                    sim.act(Action::SetSign(sign.clone()));
+                } else if !second
+                    && self.input.sign.codes[0].is_none()
+                    && let Some(t) = &status.trip
+                {
+                    sim.act(Action::SetSign(Sign::Trip {
+                        route: t.route.clone(),
+                        headsign: t.headsign.clone(),
+                    }));
+                }
+            }
+            Event::PublicMessage(n) => self.input.sign.message = n,
             Event::StationAnnounced(stop) => sim.act(Action::AnnounceStop(stop)),
             _ => {}
         }

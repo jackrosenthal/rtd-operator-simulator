@@ -276,6 +276,8 @@ pub(crate) struct Plan {
     pub sleepy: bool,
     pub uses_drugs: bool,
     pub ran: bool,
+    /// Reached the stop after the doors had closed.
+    pub late: bool,
     pub remarked: bool,
     pub bay: Option<u8>,
     /// The operator lifts the bags.
@@ -818,6 +820,7 @@ impl World {
                     && rng.random::<f32>()
                         < 0.0003 * rate(SituationKind::DrugUse) * self.settings.rates.incidents,
                 ran: false,
+                late: false,
                 remarked: false,
                 bay: None,
                 bag_help: false,

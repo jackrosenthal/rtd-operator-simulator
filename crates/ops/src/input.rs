@@ -379,7 +379,12 @@ pub enum RiderEventKind {
     },
     /// Wanted the stop which the vehicle passed.
     MissedStop,
-    LeftBehind,
+    /// Customers without a mobility aid still waited when the vehicle left a
+    /// stop which it served.
+    LeftAtStop {
+        customers: u16,
+        room: Room,
+    },
     Fell {
         needs_ambulance: bool,
     },
@@ -393,6 +398,15 @@ pub enum RiderEventKind {
         text: String,
         favorable: bool,
     },
+}
+
+/// Room for the customers whom a vehicle leaves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Room {
+    Full,
+    /// Standees kept others from the places in the back.
+    BehindStandees,
+    Free,
 }
 
 /// What the operator does apart from driving.

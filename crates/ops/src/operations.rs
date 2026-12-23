@@ -17,7 +17,7 @@ use crate::fares::Farebox;
 use crate::findings::{Ledger, LedgerEvent, Sample, Scene};
 use crate::incidents::{Equipment, Generator, Incident, Kind, Rates};
 use crate::input::{
-    Action, Event, Glance, Observation, Place, RiderEvent, RiderEventKind, RoadSurface, Sign,
+    Action, Event, Glance, Observation, Place, RiderEvent, RiderEventKind, RoadSurface, Room, Sign,
     StopScene, Traction,
 };
 use crate::output::{
@@ -1271,6 +1271,22 @@ impl Operations {
         }
     }
 
+    fn left_at_stop(&mut self, left: u16, room: Room) {
+        self.tally().passed_up += u32::from(left);
+        let why = match room {
+            Room::Full if self.is_rail() => return,
+            Room::Full => return self.follow_up(FollowUpKind::FullBus, REPORT_GRACE),
+            Room::BehindStandees => "with free places behind the standees",
+            Room::Free => "with room on board",
+        };
+        let mut check = Check::new(
+            "stop_passed_with_customers_waiting",
+            Facts::new().bool("pass_up_authorized", false),
+        );
+        check.adjust.context = Some(format!("Left {} {why}", customers(left.into())));
+        self.check(check);
+    }
+
     /// Schedule checks for leaving or passing a stop.
     fn leave_schedule(&mut self, i: usize, at: f64) {
         let Some(tracker) = &self.tracker else { return };
@@ -1838,7 +1854,8 @@ impl Operations {
                     self.visit.others_boarded = true;
                 }
             }
-            K::Alighted | K::StopRequest | K::LeftBehind => {}
+            K::Alighted | K::StopRequest => {}
+            &K::LeftAtStop { customers, room } => self.left_at_stop(customers, room),
             K::Fare(f) => {
                 let class = match self.tracker.as_ref().map(|t| t.trip.class) {
                     // Rides which stay off the airport cost the usual fare.

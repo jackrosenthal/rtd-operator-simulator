@@ -393,7 +393,7 @@ impl World {
     fn reason_left(&self, i: usize, c: usize, served: bool, early: f64) -> LeftBehind {
         let r = &self.riders[i];
         let car = r.plan.car;
-        if r.plan.phase == Phase::Arriving {
+        if r.plan.phase == Phase::Arriving || r.plan.late {
             return if early > 60.0 {
                 LeftBehind::LeftEarly
             } else {
@@ -694,7 +694,10 @@ impl World {
         }
         let speed = if here && able { 3.0 } else { pace };
         if self.walk(i, speed, dt) {
+            let shut =
+                here && c.is_some_and(|c| self.cabins[c].served && !self.cabins[c].any_door_open());
             let r = &mut self.riders[i];
+            r.plan.late = shut;
             r.plan.phase = Phase::Waiting;
             r.activity = Activity::new(ActivityKind::Stand, None);
             // Rail riders tap at the platform.

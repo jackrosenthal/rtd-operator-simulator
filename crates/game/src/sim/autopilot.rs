@@ -4,10 +4,12 @@
 use rtd_core::geo;
 use rtd_core::vehicle::{Blinker, Gear, VehicleClass, VehicleSpec};
 use rtd_core::world::Control;
-use rtd_ops::dispatch::{Canned, Message, Topic};
+use rtd_ops::dispatch::{Canned, Instruction, Message, Reply, Topic};
 use rtd_ops::input::{Action, Glance, Lead, PlatformSide, RailAspect, Sign};
 use rtd_ops::output::Phase;
-use rtd_passengers::{Assistance, EventKind, Injury, OperatorAction, Rider, RiderId};
+use rtd_passengers::{
+    Assistance, EventKind, Fullness, Injury, OperatorAction, PassUpVerdict, Rider, RiderId, Tone,
+};
 use rtd_physics::RoadCondition;
 use rtd_traffic::Aspect;
 use rtd_world::Turn;
@@ -145,6 +147,9 @@ pub struct Autopilot {
     next_duty: f64,
     leg: Option<LegKind>,
     needs_ramp: bool,
+    /// The stop where a customer with a mobility aid cannot board, and when the
+    /// control center must have answered.
+    refused: Option<(usize, f64)>,
     late_reported: Option<usize>,
     glanced: f64,
     /// When the doors of the train closed.
@@ -180,6 +185,7 @@ impl Default for Autopilot {
             next_duty: 0.0,
             leg: None,
             needs_ramp: false,
+            refused: None,
             late_reported: None,
             glanced: 0.0,
             shut: None,
@@ -527,7 +533,7 @@ impl Autopilot {
                     || stop.timepoint && early
                     || spare > 2.0 * EARLY && left < 150.0
                     || sim.ops.status().hold.is_some_and(|h| h.stop == next)
-                    || self.wanted(sim, next);
+                    || self.wanted(sim, next) && !sim.riders.may_pass(PLAYER, next);
                 // A request too late for a comfortable stop waits for the
                 // next stop.
                 let feasible = speed * speed / (2.0 * 1.5) < left + 2.0;
@@ -730,7 +736,7 @@ impl Autopilot {
             if matches!(sim.ops.phase(), Phase::PullIn) {
                 self.goal.hold = true;
             }
-        } else if settled && now >= release {
+        } else if settled && now >= release && !self.refuses(sim, stop) {
             self.task = Task::Leave { stop, since: now };
             if let Some(s) = sim
                 .riders
@@ -743,6 +749,36 @@ impl Autopilot {
                 }
             }
         }
+    }
+
+    /// Reports a customer with a mobility aid who cannot board, and waits for
+    /// the control center's answer.
+    fn refuses(&mut self, sim: &mut Sim, stop: usize) -> bool {
+        const ANSWER: f64 = 120.0;
+        if sim.rail() {
+            return false;
+        }
+        if let Some((at, until)) = self.refused
+            && at == stop
+        {
+            return sim.time < until;
+        }
+        let waits = sim.trip_plan().and_then(|trip| {
+            sim.riders
+                .waiting(sim.standing_at()?)
+                .find(|r| {
+                    r.journey.vehicle == Some(PLAYER)
+                        && !r.arriving()
+                        && r.person.wheeled()
+                        && r.journey.route == trip.route
+                })
+                .map(|r| r.id)
+        });
+        let Some(rider) = waits else { return false };
+        self.refused = Some((stop, sim.time + ANSWER));
+        sim.act(Action::Send(Message::Canned(Canned::AdaPassUp)));
+        sim.act(Action::GivePassUpForm(rider.0));
+        true
     }
 
     fn set_bays(&mut self, dist: f64, wanted: Option<usize>) {
@@ -1147,6 +1183,12 @@ impl Autopilot {
     /// Answers riders and the control center.
     fn answer(&mut self, sim: &mut Sim) {
         let status = sim.ops.status();
+        let cleared = |m: &Reply| m.instruction == Some(Instruction::ClearToDepart);
+        if let Some((_, until)) = &mut self.refused
+            && status.radio.inbox.iter().any(cleared)
+        {
+            *until = sim.time;
+        }
         if !status.radio.inbox.is_empty() {
             sim.act(Action::AcknowledgeMessage);
         }
@@ -1217,6 +1259,27 @@ impl Autopilot {
         {
             sim.act(Action::ClearSecurementArea);
         }
+        if sim
+            .heard
+            .iter()
+            .any(|e| e.kind == EventKind::AssistanceNeeded(Assistance::MoveBack))
+        {
+            sim.talk(OperatorAction::AskToMove {
+                rider: None,
+                tone: Tone::Neutral,
+            });
+        }
+        if !sim.rail()
+            && sim
+                .left
+                .iter()
+                .any(|p| p.verdict() == PassUpVerdict::Justified)
+        {
+            sim.act(Action::Send(Message::Canned(Canned::FullBus)));
+        }
+        if sim.time % 1.0 < TICK_DT {
+            show_full(sim, &status.sign);
+        }
     }
 
     fn watch(&mut self, sim: &Sim) {
@@ -1253,6 +1316,27 @@ fn close_up(sim: &mut Sim) {
     c.kneel = false;
     if c.gear == Gear::Neutral {
         c.gear = Gear::Drive;
+    }
+}
+
+/// Tells people outside that the bus is full, and shows the trip again once
+/// there is room.
+fn show_full(sim: &mut Sim, shown: &Sign) {
+    let Phase::InService { trip } = sim.ops.phase() else {
+        return;
+    };
+    let full = sim.riders.fullness(PLAYER) == Some(Fullness::Full);
+    if !sim.rail() && full != (*shown == Sign::BusFull) {
+        let plan = sim.ops.trip_plan(trip);
+        let sign = if full {
+            Sign::BusFull
+        } else {
+            Sign::Trip {
+                route: plan.route.clone(),
+                headsign: plan.headsign.clone(),
+            }
+        };
+        sim.act(Action::SetSign(sign));
     }
 }
 

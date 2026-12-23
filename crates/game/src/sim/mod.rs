@@ -32,14 +32,15 @@ use rtd_ops::fares::FareEvent;
 use rtd_ops::incidents::Incident;
 use rtd_ops::input::{
     Action, Cabin, Collision, Crossing, Event, Glance, Observation, PlatformSide, RailAspect,
-    RailScene, Ride, RiderEvent, RiderEventKind, RoadSurface, StopScene, Struck, Surroundings,
-    Traction,
+    RailScene, Ride, RiderEvent, RiderEventKind, RoadSurface, Room, StopScene, Struck,
+    Surroundings, Traction,
 };
 use rtd_ops::output::{Notice, NoticeKind, Phase};
 use rtd_ops::plan::{Planner, TripPlan};
 use rtd_ops::storm::RoadState;
 use rtd_ops::{Operations, Setup, StartAt};
 use rtd_passengers as people;
+use rtd_passengers::PassUpVerdict;
 use rtd_passengers::{EventKind, Motion, VehicleId, VehicleInput};
 use rtd_physics::collision::{Collider, Obstacles, Segment};
 use rtd_physics::{Bus, Comfort, DT, RoadCondition, Train};
@@ -219,6 +220,8 @@ pub struct Sim {
     pub said: Vec<Said>,
     /// What riders did in the last tick.
     pub heard: Vec<people::Event>,
+    /// Whom the vehicle left at a stop in the last tick.
+    pub left: Vec<people::PassUp>,
 }
 
 impl Sim {
@@ -381,6 +384,7 @@ impl Sim {
             notices: Vec::new(),
             said: Vec::new(),
             heard: Vec::new(),
+            left: Vec::new(),
         };
         if sim.job.stop > 0 {
             sim.appear(dist);
@@ -427,6 +431,11 @@ impl Sim {
 
     pub fn trip_plan(&self) -> Option<&TripPlan> {
         Some(self.ops.trip_plan(self.trip()?))
+    }
+
+    pub fn garage_id(&self) -> Option<&str> {
+        let g = self.day.vehicle(self.vehicle).garage?;
+        Some(&self.schedule.curated.garages[g.0 as usize].id)
     }
 
     pub fn garage(&self) -> Option<DVec3> {
@@ -1158,6 +1167,21 @@ impl Sim {
                 }));
             }
         }
+        self.left = self.riders.drain_pass_ups().map(|(_, p)| p).collect();
+        for p in self.left.iter().filter(|p| p.served) {
+            let customers = p.riders - p.protected;
+            if customers > 0 {
+                let room = match p.verdict() {
+                    PassUpVerdict::Justified => Room::Full,
+                    PassUpVerdict::AskFirst => Room::BehindStandees,
+                    PassUpVerdict::MustServe | PassUpVerdict::Unjustified => Room::Free,
+                };
+                self.events.push(Event::Rider(RiderEvent {
+                    rider: 0,
+                    kind: RiderEventKind::LeftAtStop { customers, room },
+                }));
+            }
+        }
     }
 
     /// What the rules make of a rider's deed.
@@ -1205,7 +1229,6 @@ impl Sim {
                 reason: LeftBehind::NoRamp | LeftBehind::NoSecurement,
                 ..
             } => RiderEventKind::MobilityAidNotBoarded,
-            EventKind::LeftBehind { .. } => RiderEventKind::LeftBehind,
             EventKind::MissedStop {
                 fault: Fault::Operator,
                 ..
@@ -1234,6 +1257,12 @@ impl Sim {
             }
             _ => return None,
         })
+    }
+
+    /// The stop where the vehicle stands.
+    pub fn standing_at(&self) -> Option<rtd_core::network::StopIx> {
+        let c = self.riders.cabin(PLAYER)?;
+        Some(c.plan.stops.get(c.berthed?)?.stop)
     }
 
     /// Rides which begin or end at Denver Airport cost more.

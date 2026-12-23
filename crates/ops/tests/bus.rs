@@ -876,3 +876,18 @@ fn the_way_to_the_first_stop_can_use_the_route() {
     r.pull_up(0, 0);
     assert_eq!(r.ops.phase(), Phase::Layover { trip: 0 });
 }
+
+#[test]
+fn leaving_customers_at_a_stop_depends_on_the_room() {
+    let leave = |room: Room| {
+        let mut r = one_trip();
+        r.begin(0);
+        r.serve(0, 1);
+        r.rider(0, RiderEventKind::LeftAtStop { customers: 2, room });
+        r.pause(200.0);
+        r.broken().into_iter().map(String::from).collect::<Vec<_>>()
+    };
+    assert_eq!(leave(Room::Full), ["pass-up-full-report"]);
+    assert_eq!(leave(Room::BehindStandees), ["pass-up"]);
+    assert_eq!(leave(Room::Free), ["pass-up"]);
+}
