@@ -81,6 +81,23 @@ vehicles and stations change.
   textures unless the license allows that and the credit is recorded.
 - Do not record faces or private vehicles' plates.
 
+## Aerial imagery
+
+Use aerial and satellite imagery to settle lane layout, track layout, buildings,
+and scenery which the data leaves out or gets wrong.  The license does not
+matter for looking and measuring, but imagery stays out of git and the packs
+unless the license allows bundling.
+
+- DRAPP 2022, 3 in, CC0: `DRAPP/DRAPP2022/` in the public S3 bucket
+  `colorado-public-imagery` (us-west-2); older years are beside it.
+- NAIP, September 2023, 30 cm: collection `naip` on Planetary Computer.
+- Esri World Imagery, about 0.5 m, 2025 in Denver: use for what changed since,
+  and query the service's `identify` for the capture date.
+
+Check the capture date against construction since, e.g., LYNX on Colfax.  Cache
+downloads under `~/.local/share/rtd-sim/sources/aerial`, and fetch windows, not
+whole regions.
+
 ## Sources
 
 Use only sources open to the public.  When a site refuses automated requests,
