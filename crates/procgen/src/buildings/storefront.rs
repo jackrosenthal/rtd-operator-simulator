@@ -881,11 +881,8 @@ impl Shop<'_> {
             }
             return;
         }
-        // Text is illegible from Middle's distance.
         let write = |b: &mut Builder, t: Text, at: [f32; 3], max: f32, s: &str| {
-            if near {
-                p.write_within(b, f, t, at, max, s);
-            }
+            p.write_within(b, f, t, at, max, s);
         };
         let size = (band * 0.42).clamp(0.16, 0.5);
         let v = head + (band - size) / 2.0;

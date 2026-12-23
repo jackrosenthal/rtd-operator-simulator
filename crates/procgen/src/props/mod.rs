@@ -228,9 +228,11 @@ impl<'a> Site<'a> {
                 screen_size: 0.12,
             }];
             if self.fine {
+                // Low quality halves the size, which peaks near 1.7 inside
+                // of the mesh, and still has to show street names.
                 let fine = Lod {
                     mesh: self.near.finish(),
-                    screen_size: 0.95,
+                    screen_size: 0.8,
                 };
                 lods.insert(0, fine);
             }
