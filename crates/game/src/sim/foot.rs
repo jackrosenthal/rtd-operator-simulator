@@ -241,6 +241,21 @@ impl Sim {
         .collect()
     }
 
+    /// Steps up to the first rider with bags.  False while nobody waits.
+    pub fn stand_by_bags(&mut self) -> bool {
+        let Some((_, at)) = self.at_bays().first().copied() else {
+            return false;
+        };
+        let away = self.player.lead().orientation * DVec3::new(1.1, -0.8, 0.0);
+        let Some(mut f) = self.foot.take() else {
+            return false;
+        };
+        f.pos = at + away;
+        f.target = self.target(&f);
+        self.foot = Some(f);
+        true
+    }
+
     fn bay_position(&self, i: usize) -> DVec3 {
         let d = &self.spec.luggage_doors[i];
         let side = if d.right_side { -1.0 } else { 1.0 };

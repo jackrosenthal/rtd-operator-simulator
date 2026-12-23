@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use glam::DVec3;
+use glam::{DVec2, DVec3};
 use rtd_core::network::{Network, PatternIx, Shape};
 use rtd_core::world::{RailGraph, RoadGraph};
 use rtd_schedule::Schedule;
@@ -184,6 +184,52 @@ pub fn between(world: &World, from: DVec3, heading: Option<f64>, to: DVec3) -> O
         .route_from(from, heading, to, Driver::Bus)
         .or_else(|| world.route_from(from, None, to, Driver::Bus))?;
     let path = world.route_path(&route, Driver::Bus);
+    let path = match heading {
+        Some(h) => join(&world.roads, path, from, h),
+        None => path,
+    };
     (path.points.len() > 1 && path.length() > 5.0)
         .then(|| Line::Road(Course::new(Some(&world.roads), path)))
+}
+
+/// Leads from a place beside a path onto the path.
+fn join(roads: &RoadGraph, path: RoadPath, from: DVec3, heading: f64) -> RoadPath {
+    let aside = path.at(0.0).0.truncate().distance(from.truncate());
+    let onto = (4.0 * aside + 6.0).min(0.6 * path.length());
+    if aside < 0.5 || onto < 4.0 {
+        return path;
+    }
+    let (to, h) = path.at(onto);
+    let reach = from.distance(to) / 3.0;
+    let c = from + DVec2::from_angle(heading).extend(0.0) * reach;
+    let d = to - DVec2::from_angle(h).extend(0.0) * reach;
+    let n = (3.0 * reach / 1.5).ceil().max(2.0) as usize;
+    let mut points: Vec<DVec3> = (0..=n)
+        .map(|k| {
+            let t = k as f64 / n as f64;
+            let u = 1.0 - t;
+            let p = from * u.powi(3) + c * 3.0 * u * u * t + d * 3.0 * u * t * t + to * t.powi(3);
+            p.truncate().extend(from.z + (to.z - from.z) * t)
+        })
+        .collect();
+    let mut dist = vec![0.0];
+    for w in points.windows(2) {
+        dist.push(dist[dist.len() - 1] + w[0].distance(w[1]));
+    }
+    let longer = dist[n] - onto;
+    for (&p, &s) in path.points.iter().zip(&path.dist) {
+        if s > onto + 0.05 {
+            points.push(p);
+            dist.push(s + longer);
+        }
+    }
+    let mut legs = path.legs;
+    let moved = |s: f32| (f64::from(s) + longer).max(0.0) as f32;
+    for l in &mut legs {
+        (l.start, l.end) = (moved(l.start), moved(l.end));
+    }
+    if let Some(l) = legs.first_mut() {
+        l.start = 0.0;
+    }
+    RoadPath::new(roads, points, dist, legs)
 }

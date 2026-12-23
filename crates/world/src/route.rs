@@ -297,10 +297,8 @@ impl World {
     /// use.
     pub fn route_path(&self, route: &Route, driver: Driver) -> RoadPath {
         let roads = &*self.roads;
-        let mut points: Vec<DVec3> = Vec::new();
-        let mut dist = Vec::new();
-        let mut legs = Vec::new();
         let last = route.edges.len() - 1;
+        let mut lines: Vec<Vec<DVec3>> = Vec::with_capacity(route.edges.len());
         for (i, &(e, forward)) in route.edges.iter().enumerate() {
             let edge = &roads.edges[e.ix()];
             let whole = self.lengths[e.ix()] as f64;
@@ -323,20 +321,58 @@ impl World {
             // Lanes run left to right along `points`.
             let lane = if forward { lane.max() } else { lane.min() };
             let right = lane.map_or(0.0, |l| edge.lane_offset(l) as f64);
-            let leg = dist.last().copied().unwrap_or(0.0);
-            for p in slice(edge, start, end, right) {
-                let step = points.last().map_or(0.0, |q: &DVec3| q.distance(p));
+            let mut line = slice(edge, start, end, right);
+            line.dedup_by(|b, a| a.distance(*b) < 1e-3);
+            lines.push(line);
+        }
+        // One curve bridges the short edges within an intersection.
+        let mut kept = vec![0];
+        for i in 1..=last {
+            let from = kept[kept.len() - 1];
+            if i == last || length(&lines[i]) > SHORT || !smooth(&lines[from], &lines[i + 1]) {
+                kept.push(i);
+            }
+        }
+        let mut bends = Vec::with_capacity(kept.len());
+        for w in kept.windows(2) {
+            // The next bend needs the rest of an edge between two bends.
+            let share = |i: usize| if i == 0 || i == last { 0.95 } else { 0.48 };
+            let room = [w[0], w[1]].map(|k| length(&lines[k]) * share(k));
+            let (before, after) = lines.split_at_mut(w[1]);
+            bends.push(bend(&mut before[w[0]], &mut after[0], room));
+        }
+        let mut points: Vec<DVec3> = Vec::new();
+        let mut dist: Vec<f64> = Vec::new();
+        let mut add = |list: &[DVec3]| -> f64 {
+            for &p in list {
+                let step = points.last().map_or(0.0, |q| q.distance(p));
                 if points.is_empty() || step > 0.01 {
                     dist.push(dist.last().copied().unwrap_or(0.0) + step);
                     points.push(p);
                 }
             }
-            legs.push(PathLeg {
-                edge: Some(e.0),
-                forward,
-                start: leg as f32,
-                end: dist.last().copied().unwrap_or(0.0) as f32,
-            });
+            dist.last().copied().unwrap_or(0.0)
+        };
+        let mut legs = Vec::with_capacity(route.edges.len());
+        let mut start = 0.0;
+        for (n, &i) in kept.iter().enumerate() {
+            add(&lines[i]);
+            let next = kept.get(n + 1).copied().unwrap_or(i + 1);
+            let bend = bends.get(n).map_or(&[][..], |b| b);
+            // The edges share the curve between them.
+            let parts = next - i + 1;
+            for (k, &(e, forward)) in route.edges[i..next].iter().enumerate() {
+                let share = |k: usize| k * bend.len() / parts;
+                let end = add(&bend[share(k)..share(k + 1)]);
+                legs.push(PathLeg {
+                    edge: Some(e.0),
+                    forward,
+                    start: start as f32,
+                    end: end as f32,
+                });
+                start = end;
+            }
+            add(&bend[(parts - 1) * bend.len() / parts..]);
         }
         if points.len() == 1 {
             points.push(points[0]);
@@ -344,6 +380,95 @@ impl World {
         }
         RoadPath::new(roads, points, dist, legs)
     }
+}
+
+fn length(line: &[DVec3]) -> f64 {
+    line.windows(2).map(|w| w[0].distance(w[1])).sum()
+}
+
+/// Edges at most this long may lie within an intersection.
+const SHORT: f64 = 20.0;
+
+/// Whether one curve can lead from the end of `a` to the start of `b`.
+fn smooth(a: &[DVec3], b: &[DVec3]) -> bool {
+    let ([.., p, q], [r, s, ..]) = (a, b) else {
+        return false;
+    };
+    let da = (*q - *p).truncate().normalize_or_zero();
+    let db = (*s - *r).truncate().normalize_or_zero();
+    let gap = (*r - *q).truncate();
+    let turn = da.angle_to(db).abs();
+    let ahead = da.dot(gap) > 0.0 && db.dot(gap) > 0.0 && gap.length() < 45.0;
+    ahead && turn < 1.9 && (turn > 0.5 || da.perp_dot(gap).abs() < 6.0)
+}
+
+/// Shortens the end of a line by `cut` meters, or lengthens the line.
+fn trim(line: &mut Vec<DVec3>, mut cut: f64) {
+    while let [.., p, q] = line[..] {
+        let step = q.distance(p);
+        if cut < step || line.len() == 2 {
+            let f = cut / step.max(1e-6);
+            *line.last_mut().expect("two points") = q.lerp(p, f.min(0.98));
+            return;
+        }
+        cut -= step;
+        line.pop();
+    }
+}
+
+/// Where the lines of two edges meet, cuts both back by at most `room`
+/// meters, and returns a smooth way across.
+fn bend(a: &mut Vec<DVec3>, b: &mut Vec<DVec3>, room: [f64; 2]) -> Vec<DVec3> {
+    /// Turning radius along the line.
+    const RADIUS: f64 = 13.0;
+    /// Meters forward for every meter to the side.
+    const EASE: f64 = 6.0;
+    let ([.., p, q], [r, s, ..]) = (&a[..], &b[..]) else {
+        return Vec::new();
+    };
+    let (q, r) = (*q, *r);
+    let da = (q - p).truncate().normalize_or_zero();
+    let db = (s - r).truncate().normalize_or_zero();
+    let turn = da.perp_dot(db).atan2(da.dot(db)).abs();
+    let gap = (r - q).truncate();
+    let cuts = if turn > 2.6 {
+        return Vec::new();
+    } else if turn > 0.2 {
+        // The lines cross `along` meters past the end of the first.
+        let along = gap.perp_dot(db) / da.perp_dot(db);
+        let behind = gap.perp_dot(da) / da.perp_dot(db);
+        let cut = RADIUS * (turn / 2.0).tan().min(1.4);
+        [cut - along, cut + behind]
+    } else {
+        let aside = da.perp_dot(gap).abs();
+        if aside < 0.05 && turn < 0.03 {
+            return Vec::new();
+        }
+        [EASE * aside / 2.0 + 2.0; 2]
+    };
+    trim(a, cuts[0].min(room[0]));
+    b.reverse();
+    trim(b, cuts[1].min(room[1]));
+    b.reverse();
+    let (from, to) = (a[a.len() - 1], b[0]);
+    let reach = from.distance(to);
+    // Close to an arc.
+    let handle = if turn > 0.2 {
+        reach * (turn / 4.0).tan() / (1.5 * (turn / 2.0).sin())
+    } else {
+        reach / 3.0
+    };
+    let (c, d) = (from + da.extend(0.0) * handle, to - db.extend(0.0) * handle);
+    let n = (reach / 1.5).ceil().max(2.0) as usize;
+    (1..n)
+        .map(|k| {
+            let t = k as f64 / n as f64;
+            let u = 1.0 - t;
+            let p =
+                from * u.powi(3) + c * (3.0 * u * u * t) + d * (3.0 * u * t * t) + to * t.powi(3);
+            p.truncate().extend(from.z + (to.z - from.z) * t)
+        })
+        .collect()
 }
 
 /// Points of an edge from one distance to another, in either order, shifted

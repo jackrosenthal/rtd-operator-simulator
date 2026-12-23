@@ -115,6 +115,7 @@ pub(crate) struct Driving {
     last_time: Option<f64>,
     blinker: (Blinker, f64),
     left_stop_at: Option<f64>,
+    turned_at: Option<f64>,
     crossing: Option<CrossingLog>,
     turn: Option<Turn>,
     reverse: Option<Reverse>,
@@ -241,12 +242,10 @@ impl Driving {
                 let side = if left { Blinker::Left } else { Blinker::Right };
                 let run = self.signal_run(side).unwrap_or(0.0);
                 let needed = if fast_road { 200.0 } else { 100.0 } * FT;
-                // A corner just past a stop leaves no room for the full
-                // distance.
-                let no_room = run > 0.0
-                    && self
-                        .left_stop_at
-                        .is_some_and(|at| self.odometer - at < needed);
+                // A corner just past a stop, or past another corner, leaves no
+                // room for the full distance.
+                let just = |at: Option<f64>| at.is_some_and(|at| self.odometer - at < needed);
+                let no_room = run > 0.0 && just(self.left_stop_at) || just(self.turned_at);
                 self.turn = Some(Turn {
                     peak: speed,
                     signaled: (!no_room).then_some(run),
@@ -254,6 +253,7 @@ impl Driving {
                 });
             }
             Event::TurnEnded => {
+                self.turned_at = Some(self.odometer);
                 if let Some(t) = self.turn.take() {
                     out.push(Check::new(
                         "intersection_turn",

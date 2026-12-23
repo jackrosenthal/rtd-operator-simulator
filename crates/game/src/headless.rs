@@ -381,7 +381,7 @@ pub fn screen(
             "duties" => Panel::Duties,
             _ => Panel::None,
         };
-        if name == "walk" {
+        if matches!(name, "walk" | "bags") {
             p.sim.controls.parking_brake = true;
             p.sim.controls.doors_open.fill(true);
             for _ in 0..360 {
@@ -391,6 +391,19 @@ pub fn screen(
                 println!("the operator stays seated: {why}");
             }
         }
+        if name == "bags" {
+            p.sim.controls.luggage_doors_open.fill(true);
+            for _ in 0..60_000 {
+                p.sim.step();
+                if p.sim.stand_by_bags() {
+                    break;
+                }
+            }
+            p.sim.use_target();
+            for _ in 0..180 {
+                p.sim.step();
+            }
+        }
         game.load(events);
         game.view_mut().renderer.flush_uploads();
     }
@@ -398,6 +411,10 @@ pub fn screen(
     for _ in 0..6 {
         frame(&mut game, 0.5);
     }
+    // People who came into view get dressed.
+    game.load(Vec::new());
+    frame(&mut game, 0.02);
+    game.view_mut().renderer.flush_uploads();
     match name {
         "pause" => game.pause(),
         "debrief" => game.finish_shift(),

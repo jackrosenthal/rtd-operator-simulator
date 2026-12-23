@@ -36,6 +36,8 @@ const CRUISE: f64 = 8.0;
 const SIGNAL: f64 = 68.0;
 /// Speed in m/s which needs no slowing at a yellow signal, 30 mph.
 const EASY: f64 = 13.4;
+/// Seconds without progress before the script gives up on an empty move.
+const WEDGED: f64 = 240.0;
 /// Seconds at a red signal before a call to the control center.
 const CALL: f64 = 40.0;
 /// Riders look for a place at most this long.
@@ -457,6 +459,13 @@ impl Autopilot {
         };
         self.goal.stop_at = Some(course.length() - 1.0);
         self.obey(sim);
+        // Nobody waits for an empty bus which cannot get out of a corner.
+        let free = self.goal.stop_at.is_none_or(|m| m - sim.dist > 5.0);
+        if self.record.stalled > WEDGED && self.goal.lead.is_none() && free {
+            self.record.stalled = 0.0;
+            sim.skip();
+            return;
+        }
         let signal = self.turn_signal(sim, None);
         sim.controls.blinker = signal;
         self.follow_lead(sim, None);
@@ -489,7 +498,8 @@ impl Autopilot {
                 // Seconds in hand on arrival at the usual speed.
                 let spare = ahead - left.max(0.0) / CRUISE;
                 let ride = left.max(0.0) / CRUISE + 20.0;
-                let pace = (ride / (ride + (spare - EARLY).max(0.0))).max(0.65);
+                let early_by = if sim.rail() { 5.0 } else { EARLY };
+                let pace = (ride / (ride + (spare - early_by).max(0.0))).max(0.65);
                 self.pace += (pace - self.pace).clamp(-0.05 * TICK_DT, 0.05 * TICK_DT);
                 self.goal.pace = Some(self.pace);
                 let needed = next == 0

@@ -156,6 +156,16 @@ fn buses_keep_to_arterials_and_obey_one_way_streets() {
     assert!((path.at(300.0).0.y + 1.75).abs() < 1e-6);
     let (dist, left) = path.project(DVec2::new(310.0, 0.25), 0.0..path.length());
     assert!((dist - 300.0).abs() < 1.0 && (left - 2.0).abs() < 1e-6);
+
+    // A 40-foot bus can follow every corner.
+    let path = w.route_path(&bus, Driver::Bus);
+    let mut at = 1.0;
+    while at < path.length() {
+        let (a, b) = (path.at(at - 1.0).1, path.at(at + 1.0).1);
+        let bent = DVec2::from_angle(a).angle_to(DVec2::from_angle(b)).abs();
+        assert!(bent < 0.25, "{bent} rad at {at} m");
+        at += 1.0;
+    }
 }
 
 #[test]

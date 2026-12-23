@@ -140,12 +140,13 @@ impl People {
                 s.rider == id && sim.time - s.time < 1.0 + s.speech.text.len() as f64 / 14.0
             })
         };
+        let elbow = if sim.foot.is_some() { 0.85 } else { 0.55 };
         let mut near = Vec::new();
         for r in sim.riders.riders() {
             let at = sim.rider_position(r);
-            // The camera takes the seat of whoever is there.
+            // The camera takes the place of whoever is there.
             let inside =
-                (eye - at).truncate().length() < 0.55 && (0.0..2.0).contains(&(eye - at).z);
+                (eye - at).truncate().length() < elbow && (0.0..2.0).contains(&(eye - at).z);
             if at.distance(eye) > REACH || inside {
                 continue;
             }

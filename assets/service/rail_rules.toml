@@ -982,15 +982,15 @@ category = "comfort"
 trigger = "continuous"
 require = [
   { metric = "longitudinal_accel", op = "<=", value = 1.34, unit = "m/s2" },
-  { metric = "jerk", op = "<=", value = 1.3, unit = "m/s3", when = ["not_emergency"] },
+  { metric = "jerk", op = "<=", value = 2.0, unit = "m/s3", when = ["not_emergency"] },
 ]
 severity = "advice"
 severity_stated = false
 basis = "game"
 confidence = "assumed"
 source = "game"
-cite = "Limits: normal vehicle rate and a common transit jerk limit"
-explanation = "RTD requires smooth acceleration and braking (rule 3.14), but gives no numbers."
+cite = "Limits: normal vehicle rate, and the highest jerk in RTD's light rail design criteria"
+explanation = "RTD requires smooth acceleration and braking (rule 3.14), but the rule gives no numbers."
 
 [[rule]]
 id = "cr-line-speed"
