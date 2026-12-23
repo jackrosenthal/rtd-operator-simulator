@@ -51,7 +51,8 @@ do not raise the job limit in `.cargo/config.toml`.
 
 The development machine has only Mesa's software Vulkan driver.  Render
 offscreen to a PNG at a modest size (960x540 or less), and look at the image
-before calling visual work finished.  Frame times there say little about real
+before calling visual work finished.  Set `LP_NUM_THREADS=8` so that
+parallel renders share the machine.  Frame times there say little about real
 hardware, so budget by draw calls, triangles, and texture memory instead.
 
 ## Data
