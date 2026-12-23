@@ -42,6 +42,9 @@ and Libre Franklin (SIL Open Font License), and TeX Gyre Heros (GUST Font Licens
 | `dash/sign-*.svg` | Traced; corrected by us: the bend at the corner of the bus, the film version, and colors |
 | `dash/rtd-denver-com.svg`, `dash/dash-down-south-boulder-road.svg` | Traced letters; "V", "C", "M", the hyphen, and the period drawn by us, and set by us to match photos |
 | Other files in `dash/` | Drawn by us from photos |
+| `flatiron-flyer/` | Traced by us from RTD's 2025 advertising guide; the wave drawn by us from photos |
+| `freeride/` | Traced by us from RTD's 2025 advertising guide; "freeMallRide" set by us to match photos |
+| `new-rtd/`, `legacy/`, `light-rail/`, `commuter-rail/` | Drawn by us from photos and RTD's 2025 advertising guide |
 | `rtd/` | RTD's logo, drawn by us from photos |
 | `decals/`, `plate/`, `lettering/` | Drawn by us from photos |
 | `ads/` | Invented by us; the businesses are fictional |

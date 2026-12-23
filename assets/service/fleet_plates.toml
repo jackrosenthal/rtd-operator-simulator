@@ -29,6 +29,13 @@ date = "2025-08-11"
 confidence = "inferred"
 note = "The bike rack hides the first two letters.  The wiki lists 081-XQJ."
 
+[[photo]]
+number = 6257
+plate = "OHM-563"
+date = "2025-04-11"
+confidence = "confirmed"
+note = "The wiki lists 283-XQJ."
+
 # Photos which agree with the wiki.
 [[verified]]
 number = 6220
