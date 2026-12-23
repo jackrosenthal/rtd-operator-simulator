@@ -10,7 +10,7 @@ use wgpu::BufferUsages;
 use crate::geometry::{Geometry, GpuLod, GpuMesh, NONE, Part};
 use crate::gpu::Gpu;
 use crate::material::Bucket;
-use crate::scene::{Scene, Slot};
+use crate::scene::{Scene, SceneId, Slot};
 
 /// World positions split into an integer cell and an offset, so `f32` math
 /// keeps sub-millimeter precision anywhere in the district.
@@ -141,6 +141,8 @@ pub(crate) struct Draws {
     pub visible: wgpu::Buffer,
     pub cull_views: wgpu::Buffer,
 
+    /// The scene last drawn.
+    scene: Option<SceneId>,
     tracked: Vec<Tracked>,
     /// Instances and reserved draws per mesh handle.
     counts: HashMap<u32, (u32, u32)>,
@@ -212,6 +214,7 @@ impl Draws {
             commands: gpu.buffer("draw commands", 64, s | BufferUsages::INDIRECT),
             visible: gpu.buffer("visible", 64, s),
             cull_views: gpu.buffer("cull views", VIEW_STRIDE * 32, s | BufferUsages::UNIFORM),
+            scene: None,
             tracked: Vec::new(),
             counts: HashMap::new(),
             waiting: Vec::new(),
@@ -239,6 +242,10 @@ impl Draws {
 
     /// Uploads what changed since the last frame.
     pub fn update(&mut self, gpu: &Gpu, scene: &mut Scene, geometry: &mut Geometry) {
+        if self.scene != Some(scene.id) {
+            self.scene = Some(scene.id);
+            scene.touch_all();
+        }
         self.update_poses(gpu, scene);
 
         let mut dirty = scene.flush();

@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use glam::{Affine3A, DVec3, Mat3, Quat, Vec2, Vec3};
 
 use crate::environment::Environment;
@@ -193,6 +195,17 @@ pub struct Scene {
     pub(crate) lines: Vec<DebugLine>,
     /// Set by [`Scene::cut`].
     pub(crate) cut: bool,
+    pub(crate) id: SceneId,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct SceneId(u64);
+
+impl Default for SceneId {
+    fn default() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
 }
 
 pub(crate) struct Slot {
@@ -477,6 +490,16 @@ impl Scene {
     /// Call when the camera jumps, to discard temporal history.
     pub fn cut(&mut self) {
         self.cut = true;
+    }
+
+    /// Marks everything as changed, for a renderer which drew another scene.
+    pub(crate) fn touch_all(&mut self) {
+        for i in 0..self.slots.len() as u32 {
+            self.touch(i);
+        }
+        for p in &mut self.poses {
+            p.changed = true;
+        }
     }
 
     /// Applies model changes and takes the list of changed instances.
