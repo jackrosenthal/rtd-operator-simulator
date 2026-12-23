@@ -74,7 +74,7 @@ tail = { size = [1.83, 0.51], files = ["ads/tail-bluebird-insurance.svg", "ads/t
 [[body]]
 vehicle = "gillig-lf40-6000"
 view = "street"
-glass = [[0.58, 1.4, 2.12, 2.45], [2.63, 1.42, 4.07, 2.46], [4.15, 1.42, 5.31, 2.46], [5.4, 1.42, 6.56, 2.46], [6.64, 1.42, 7.5, 2.46], [7.57, 1.42, 8.76, 2.46], [8.82, 1.42, 9.96, 2.46], [10.02, 1.42, 11.18, 2.46]]
+glass = [[0.6, 1.4, 1.6, 2.45], [2.63, 1.42, 4.07, 2.46], [4.15, 1.42, 5.31, 2.46], [5.4, 1.42, 6.56, 2.46], [6.64, 1.42, 7.5, 2.46], [7.57, 1.42, 8.76, 2.46], [8.82, 1.42, 9.96, 2.46], [10.02, 1.42, 11.18, 2.46]]
 frame = [[4.24, 0.57, 7.95, 1.37]]
 evidence = "6225 and 6226, 2025"
 
@@ -260,7 +260,7 @@ evidence = "6226, 2025-05-05"
 [[group.graphic]]
 view = "front"
 file = "decals/accessible.svg"
-anchor = [-1.305, 1.14]
+anchor = [-1.375, 1.14]
 size = [0.12, 0.12]
 layer = 30
 wraps = ["front-corner"]
@@ -271,7 +271,7 @@ evidence = "6226, 2025-05-05"
 [[group.graphic]]
 view = "front"
 file = "decals/ramp.svg"
-anchor = [-1.305, 1.044]
+anchor = [-1.375, 1.044]
 size = [0.12, 0.052]
 layer = 30
 wraps = ["front-corner"]
@@ -598,8 +598,8 @@ evidence = "6226, 2025-05-05"
 [[livery.graphic]]
 view = "front"
 file = "rtd/logo-red-continuous.svg"
-anchor = [0.045, 0.927]
-size = [0.66, 0.526]
+anchor = [0.045, 1.008]
+size = [0.66, 0.304]
 layer = 23
 fleet = ["6226"]
 uncertainty = 0.05
@@ -621,3 +621,398 @@ region = [[10.05, 1.17], [12.0, 1.17], [12.0, 0.28], [10.05, 0.28]]
 layer = 22
 fleet = ["6225"]
 evidence = "6225, 2025-08-11"
+
+[[livery]]
+id = "boulder-dash"
+vehicle = "gillig-lf40-6000"
+fleet = ["6217-6221"]
+base = "#A3BA57"
+groups = ["gillig-40-decals"]
+
+[[livery.graphic]]
+view = "street"
+file = "dash/scene-street.svg"
+anchor = [6.2, 1.5]
+size = [12.4, 3.0]
+layer = 10
+wraps = ["roof-edge", "front-corner", "rear-corner"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/scene-curb.svg"
+anchor = [6.2, 1.5]
+size = [12.4, 3.0]
+layer = 10
+wraps = ["roof-edge", "front-corner", "rear-corner"]
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "rear"
+file = "dash/scene-rear.svg"
+anchor = [0.0, 1.5]
+size = [2.59, 3.0]
+layer = 10
+wraps = ["rear-corner"]
+uncertainty = 0.02
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "front"
+file = "dash/scene-front.svg"
+anchor = [0.0, 1.5]
+size = [2.59, 3.0]
+layer = 10
+wraps = ["front-corner"]
+uncertainty = 0.02
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "street"
+file = "dash/sign-street.svg"
+anchor = [1.36, 0.89]
+size = [1.84, 1.1]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/sign-right.svg"
+anchor = [10.42, 1.482]
+size = [1.78, 0.6]
+rotation = 7.0
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/sign-right-film.svg"
+anchor = [10.42, 1.482]
+size = [1.78, 0.6]
+rotation = 7.0
+layer = 20
+glass = "only"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "rear"
+file = "dash/sign-left.svg"
+anchor = [-0.015, 1.7]
+size = [1.416, 0.455]
+rotation = -7.5
+layer = 20
+uncertainty = 0.02
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "front"
+file = "dash/sign-left.svg"
+anchor = [0.0, 0.885]
+size = [1.39, 0.45]
+rotation = -7.0
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "street"
+file = "dash/fox.svg"
+anchor = [2.22, 1.52]
+size = [1.22, 0.57]
+rotation = 4.0
+layer = 21
+glass = "film"
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/fox.svg"
+anchor = [3.37, 1.009]
+size = [1.42, 0.663]
+layer = 21
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01, close view"
+
+[[livery.graphic]]
+view = "street"
+file = "dash/goose.svg"
+anchor = [3.135, 2.623]
+size = [0.35, 0.315]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/goose.svg"
+anchor = [1.685, 2.665]
+size = [0.45, 0.34]
+mirror = true
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "street"
+file = "dash/lafayette.svg"
+anchor = [2.29, 2.618]
+size = [1.08, 0.225]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "dash/rtd-denver-com.svg"
+anchor = [4.075, 2.619]
+size = [1.33, 0.131]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "dash/boulder.svg"
+anchor = [5.515, 2.645]
+size = [0.94, 0.2]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "dash/dash-down-south-boulder-road.svg"
+anchor = [8.65, 2.61]
+size = [4.82, 0.26]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/louisville.svg"
+anchor = [11.025, 2.647]
+size = [1.15, 0.245]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/dash-down-south-boulder-road.svg"
+anchor = [7.65, 2.603]
+size = [5.08, 0.275]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/boulder.svg"
+anchor = [4.4, 2.612]
+size = [0.96, 0.215]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "curb"
+file = "dash/rtd-denver-com.svg"
+anchor = [2.915, 2.614]
+size = [1.43, 0.141]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "rear"
+file = "dash/dash-down-south-boulder-road.svg"
+anchor = [-0.065, 2.647]
+size = [1.77, 0.145]
+layer = 20
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01; the bus sets this line on a shallow arch"
+
+[[livery.graphic]]
+view = "curb"
+text = "#{last2}"
+glyphs = "dash/number"
+anchor = [12.02, 1.7]
+height = 0.6
+layer = 20
+wraps = ["rear-corner"]
+uncertainty = 0.05
+confidence = "confirmed"
+evidence = "6220, 2025-05-01; 6218 and 6221, 2025; the digit 9 is inferred"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F0EFEF"
+anchor = [0.93, 2.635]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "street"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F0EFEF"
+anchor = [11.47, 2.635]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F0EFEF"
+anchor = [11.85, 2.655]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "curb"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F0EFEF"
+anchor = [1.04, 2.62]
+height = 0.114
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "front"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#F0EFEF"
+anchor = [-1.105, 1.12]
+height = 0.109
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "rear"
+text = "{number}"
+glyphs = "lettering/number"
+color = "#1B1B1D"
+anchor = [-0.57, 2.815]
+height = 0.083
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/flag-colorado.svg"
+anchor = [1.54, 2.655]
+size = [0.22, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "street"
+file = "decals/atu-1001.svg"
+anchor = [1.945, 2.638]
+size = [0.23, 0.115]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6219, 2024; 6220, 2025"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/atu-1001.svg"
+anchor = [1.895, 2.618]
+size = [0.23, 0.115]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.graphic]]
+view = "curb"
+file = "decals/flag-us-reversed.svg"
+anchor = [1.495, 2.63]
+size = [0.25, 0.12]
+layer = 30
+uncertainty = 0.03
+confidence = "confirmed"
+evidence = "6220, 2025-05-01"
+
+[[livery.paint]]
+view = "curb"
+color = "#ECEBE7"
+region = [[10.31, 1.16], [8.64, 1.16], [8.64, 0.28], [10.31, 0.28]]
+layer = 22
+fleet = ["6220"]
+evidence = "6220, 2025-05-01"
+
+[[livery.paint]]
+view = "curb"
+color = "#ECEBE7"
+region = [[10.44, 1.16], [7.6, 1.16], [7.6, 0.28], [10.44, 0.28]]
+layer = 22
+fleet = ["6218"]
+evidence = "6218, 2025"
+
+[[livery.paint]]
+view = "curb"
+color = "#ECEBE7"
+region = [[12.32, 1.16], [10.25, 1.16], [10.25, 0.28], [12.32, 0.28]]
+layer = 22
+fleet = ["6217"]
+evidence = "6217, 2025"
+
+[[livery.paint]]
+view = "street"
+color = "#ECEBE7"
+region = [[9.85, 1.17], [12.0, 1.17], [12.0, 0.28], [9.85, 0.28]]
+layer = 22
+fleet = ["6221"]
+evidence = "6221, 2025"

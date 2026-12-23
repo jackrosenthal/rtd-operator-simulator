@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 259 300" width="259" height="300">
+<defs>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D6CC6"/><stop offset="1" stop-color="#2F57AE"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#A3BE50"/><stop offset="1" stop-color="#86AC4C"/></linearGradient>
+</defs>
+<rect x="0" y="0" width="259" height="60" fill="url(#s)"/>
+<rect x="0" y="60" width="259" height="240" fill="url(#g)"/>
+<path fill="#C3CB4E" fill-rule="evenodd" opacity=".6" d="M0,300L0,232C0,232 39.97,227.38 60,228C83.47,228.72 106.8,232.35 130,236C153.51,239.69 200,250 200,250L200,300L0,300Z"/>
+<path fill="#2F7A4C" fill-rule="evenodd" d="M-2,181C-2,181 22.31,176.23 34,179C37.63,179.86 34.82,186.46 36,190C36.85,192.55 40.58,194.38 40,197C39.54,199.06 34,199 34,199L0,200L-2,181Z"/>
+<path fill="#3F8A55" fill-rule="evenodd" d="M0,181C0,181 17.55,178.03 26,180C28.9,180.68 32.18,185.97 30,188C25.44,192.24 18.21,192.59 12,193C7.89,193.27 0,190 0,190L0,181Z"/>
+<rect x="3.5" y="190" width="3.4" height="19" fill="#23222B"/>
+<rect x="15.5" y="198" width="5.5" height="11" fill="#23222B"/>
+<path fill="#5C7A33" fill-rule="evenodd" opacity=".6" d="M-2,209C-2,209 12.65,206.56 20,207C29.46,207.57 48,212 48,212L20,212.5L-2,209Z"/>
+</svg>
