@@ -597,6 +597,8 @@ fn cab(sim: &Sim, train: &rtd_physics::Train) -> rail::RailInput {
         },
         speed_limit: limit.unwrap_or(24.6),
         target,
+        warning: sim.enforcer.warning().map(|t| t as f32),
+        penalty: sim.enforcer.penalty,
         crossing: sim
             .around
             .crossing

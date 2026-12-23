@@ -7,6 +7,7 @@ pub mod cabin;
 pub mod cost;
 pub mod course;
 pub mod duty;
+pub mod enforcer;
 pub mod foot;
 pub mod leg;
 pub mod pilot;
@@ -30,8 +31,9 @@ use rtd_core::world::RoadClass;
 use rtd_ops::fares::FareEvent;
 use rtd_ops::incidents::Incident;
 use rtd_ops::input::{
-    Action, Cabin, Collision, Crossing, Event, Glance, Observation, PlatformSide, RailScene, Ride,
-    RiderEvent, RiderEventKind, RoadSurface, StopScene, Struck, Surroundings, Traction,
+    Action, Cabin, Collision, Crossing, Event, Glance, Observation, PlatformSide, RailAspect,
+    RailScene, Ride, RiderEvent, RiderEventKind, RoadSurface, StopScene, Struck, Surroundings,
+    Traction,
 };
 use rtd_ops::output::{Notice, NoticeKind, Phase};
 use rtd_ops::plan::{Planner, TripPlan};
@@ -49,6 +51,7 @@ use rtd_world::{Focus, ObstacleKind, TileEvent, Turn, World};
 use crate::data::Catalog;
 use crate::job::{Begin, Job};
 use crate::sim::autopilot::Autopilot;
+use crate::sim::enforcer::Enforcer;
 use crate::sim::foot::{Foot, Porter, Tip};
 use crate::sim::leg::{Leg, LegKind, Line};
 use crate::sim::street::{Here, Street};
@@ -202,6 +205,7 @@ pub struct Sim {
     /// The state requires chains on this road.
     chain_law: bool,
     pub chains: bool,
+    pub enforcer: Enforcer,
     arriving: Option<Arriving>,
 
     /// For the player, oldest first.  The screen takes the notices.
@@ -365,6 +369,7 @@ impl Sim {
             leaves: 0.0,
             chain_law: false,
             chains: false,
+            enforcer: Enforcer::default(),
             arriving: None,
             notices: Vec::new(),
             said: Vec::new(),
@@ -770,7 +775,15 @@ impl Sim {
                     condition,
                     leaves: self.leaves,
                 };
-                train.step(&self.controls, &rails);
+                if self.enforcer.penalty {
+                    let braking = Controls {
+                        master: -1.0,
+                        ..self.controls.clone()
+                    };
+                    train.step(&braking, &rails);
+                } else {
+                    train.step(&self.controls, &rails);
+                }
                 self.dist = train.distance();
             }
             _ => {}
@@ -923,6 +936,7 @@ impl Sim {
         self.costs.charge(Part::World, &mut mark);
         self.step_street();
         self.costs.charge(Part::Traffic, &mut mark);
+        self.enforce();
         self.find_obstacles(front.truncate());
         self.costs.charge(Part::World, &mut mark);
         if self.free() {
@@ -1440,6 +1454,25 @@ impl Sim {
         self.around = around;
     }
 
+    /// Steps train control.  Light rail trains have none.
+    fn enforce(&mut self) {
+        if self.spec.class != VehicleClass::CommuterRail {
+            return;
+        }
+        let Line::Rail(track) = &self.leg.line else {
+            return;
+        };
+        let length = self.player.length(&self.spec);
+        let mut allowed = track.speed_ahead(self.dist, length, enforcer::CURVE);
+        let signal = self.street.as_ref().and_then(Street::block_signal);
+        if let Some(s) = signal.filter(|s| s.aspect == RailAspect::Stop) {
+            let gap = f64::from(s.distance).max(0.0);
+            allowed = allowed.min((2.0 * enforcer::CURVE * gap).sqrt());
+        }
+        let speed = self.speed().abs();
+        self.enforcer.step(speed, allowed, &self.controls);
+    }
+
     fn rail_scene(&self) -> RailScene {
         let Line::Rail(track) = &self.leg.line else {
             return RailScene::default();
@@ -1448,6 +1481,9 @@ impl Sim {
             track: track.kind(self.dist),
             on_curve: track.curves(self.dist),
             signal: self.street.as_ref().and_then(Street::block_signal),
+            train_control_active: (self.spec.class == VehicleClass::CommuterRail).then_some(true),
+            train_control_warning: self.enforcer.warning().is_some(),
+            penalty_braking: self.enforcer.penalty,
             ..RailScene::default()
         }
     }

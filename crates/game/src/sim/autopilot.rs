@@ -34,6 +34,8 @@ const EARLY: f64 = 30.0;
 const CRUISE: f64 = 8.0;
 /// Meters before a turn where the signal starts, a little over 200 ft.
 const SIGNAL: f64 = 68.0;
+/// Speed in m/s which needs no slowing at a yellow signal, 30 mph.
+const EASY: f64 = 13.4;
 /// Seconds at a red signal before a call to the control center.
 const CALL: f64 = 40.0;
 /// Riders look for a place at most this long.
@@ -138,6 +140,10 @@ pub struct Autopilot {
     glanced: f64,
     /// When the doors of the train closed.
     shut: Option<f64>,
+    /// Seconds at a red rail signal.
+    red: f64,
+    /// A yellow signal passed, and the highest speed since.
+    caution: Option<(u32, f64)>,
     pub record: Record,
 }
 
@@ -167,6 +173,8 @@ impl Default for Autopilot {
             late_reported: None,
             glanced: 0.0,
             shut: None,
+            red: 0.0,
+            caution: None,
             record: Record::default(),
         }
     }
@@ -353,7 +361,15 @@ impl Autopilot {
                     self.drive_empty(sim);
                 }
             }
-            Phase::InService { trip } => self.serve_trip(sim, trip, speed),
+            Phase::InService { trip } => {
+                self.serve_trip(sim, trip, speed);
+                let waits = self.goal.hold || self.goal.stop_at.is_some_and(|m| m - sim.dist < 1.0);
+                if speed > 0.3 || waits && !matches!(self.task, Task::Leave { .. }) {
+                    self.shut = None;
+                } else if self.task == Task::Drive && !waits && !self.ring(sim) {
+                    self.goal.hold = true;
+                }
+            }
             Phase::PullOut => self.drive_empty(sim),
             Phase::PullIn => {
                 if let LegKind::Trip(_) = sim.leg.kind {
@@ -393,6 +409,16 @@ impl Autopilot {
                 }
             }
         }
+    }
+
+    /// Rings the bell of a train twice, before moving.  True once done.
+    fn ring(&mut self, sim: &mut Sim) -> bool {
+        if !sim.rail() {
+            return true;
+        }
+        let t = sim.time - *self.shut.get_or_insert(sim.time);
+        sim.controls.bell = t < 0.3 || (0.6..0.9).contains(&t);
+        t > 1.2
     }
 
     /// Does one thing which takes a few seconds.
@@ -518,26 +544,21 @@ impl Autopilot {
                     && state.doors.iter().all(|&d| d < 0.01)
                     && state.ramp < 0.01
                     && state.kneel < 0.1;
-                if sim.rail() && shut {
-                    // Short, short.
-                    let t = sim.time - *self.shut.get_or_insert(sim.time);
-                    sim.controls.bell = t < 0.3 || (0.6..0.9).contains(&t);
-                    if t < 1.2 {
-                        return;
-                    }
+                let interlock = state.interlock;
+                if shut && !self.ring(sim) {
+                    return;
                 }
                 let bay = self.bays.iter().find(|b| b.0 == stop);
                 let passed = sim.time - since < YIELD / 2.0
                     && bay.is_some_and(|b| b.1.right > 0.4)
                     && matches!((&sim.leg.line, &sim.street), (Line::Road(c), Some(s))
                         if s.passed(c, sim.dist, sim.spec.length.into()));
-                if shut && sim.time - since > 2.0 && !state.interlock && !passed {
+                if shut && sim.time - since > 2.0 && !interlock && !passed {
                     if stop == last {
                         self.goal.hold = true;
                         return;
                     }
                     self.served = Some(stop);
-                    self.shut = None;
                     self.task = Task::Drive;
                     if !sim.rail() {
                         sim.glance(Glance::RightMirror);
@@ -710,6 +731,20 @@ impl Autopilot {
             if let Some(s) = signal.filter(|s| s.aspect == RailAspect::Stop) {
                 let mark = (dist + f64::from(s.distance) - 6.0).max(dist);
                 self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
+            }
+            match signal {
+                Some(s) if s.aspect == RailAspect::Approach && s.distance < 40.0 => {
+                    if self.caution.is_none_or(|c| c.0 != s.id) {
+                        self.caution = Some((s.id, 0.8 * speed.max(EASY)));
+                    }
+                }
+                Some(s) if s.aspect == RailAspect::Clear && s.distance < 300.0 => {
+                    self.caution = None;
+                }
+                _ => {}
+            }
+            if let Some((_, v)) = self.caution {
+                self.goal.limit = Some(v);
             }
             return;
         };
@@ -1076,11 +1111,15 @@ impl Autopilot {
             }
         }
         if let (Phase::InService { trip }, Some(t)) = (sim.ops.phase(), &status.trip)
-            && t.deviation > 900.0
+            && t.deviation > if sim.rail() { 120.0 } else { 900.0 }
             && self.late_reported != Some(trip)
         {
             self.late_reported = Some(trip);
-            sim.act(Action::Send(Message::Canned(Canned::LateOver15)));
+            sim.act(Action::Send(if sim.rail() {
+                Message::RequestToTalk(Some(Topic::LateDeparture))
+            } else {
+                Message::Canned(Canned::LateOver15)
+            }));
         }
         let emergency = sim.heard.iter().any(|e| {
             matches!(
@@ -1096,8 +1135,10 @@ impl Autopilot {
             sim.act(Action::Send(Message::PriorityRequest(Topic::Medical)));
         }
         let red = sim.around.rail.and_then(|r| r.signal);
-        let red = red.is_some_and(|s| s.aspect == RailAspect::Stop && s.distance < 30.0);
-        if red && (CALL..CALL + TICK_DT).contains(&self.stands) {
+        let red = red.is_some_and(|s| s.aspect == RailAspect::Stop && s.distance < 150.0);
+        let red = red && sim.speed().abs() < 0.1;
+        self.red = if red { self.red + TICK_DT } else { 0.0 };
+        if (CALL..CALL + TICK_DT).contains(&self.red) {
             sim.act(Action::Send(Message::Canned(Canned::RedSignal)));
         }
         let wants_ramp: Vec<RiderId> = sim

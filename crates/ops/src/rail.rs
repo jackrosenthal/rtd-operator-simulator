@@ -127,7 +127,7 @@ impl Rail {
         self.was_moving = moving;
 
         self.doors(o, job, scene, speed, &mut out);
-        self.signals(o, scene, speed, &mut out);
+        self.signals(o, job, scene, speed, &mut out);
         self.crossing(o, scene, speed, &mut out);
 
         match (scene.train_control_warning, self.ptc_since) {
@@ -188,7 +188,14 @@ impl Rail {
         self.doors_open = open;
     }
 
-    fn signals(&mut self, o: &Observation<'_>, scene: RailScene, speed: f64, out: &mut Vec<Check>) {
+    fn signals(
+        &mut self,
+        o: &Observation<'_>,
+        job: Job<'_>,
+        scene: RailScene,
+        speed: f64,
+        out: &mut Vec<Check>,
+    ) {
         if let Some(peak) = &mut self.bypass {
             *peak = peak.max(speed);
         }
@@ -204,10 +211,13 @@ impl Rail {
             ));
         }
         // Holding at a red signal.
+        // Before departure, a red signal delays nobody.
+        let ready = job.in_service && self.doors_open.iter().all(|open| !open);
         match scene.signal {
             Some(s)
                 if matches!(s.aspect, RailAspect::Stop | RailAspect::Dark)
                     && speed < 0.1
+                    && ready
                     && f64::from(s.distance) < SIGNAL_RANGE =>
             {
                 if self.red.as_ref().is_none_or(|r| r.signal != s.id) {

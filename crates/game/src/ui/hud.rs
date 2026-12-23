@@ -271,6 +271,18 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
             false => format!("{}.", d.text),
         });
     }
+    if sim.enforcer.penalty {
+        let stopped = sim.speed().abs() < 0.1;
+        return Some(match stopped {
+            true => "Train control stopped the train.  Pull the handle to brake to recover.".into(),
+            false => "Penalty brake: train control stops the train.".into(),
+        });
+    }
+    if let Some(left) = sim.enforcer.warning() {
+        return Some(format!(
+            "Slow down within {left:.0} s, or train control stops the train."
+        ));
+    }
     let boarding = sim.riders.unsettled(PLAYER) > 0;
     Some(match status.phase {
         Phase::Report | Phase::PreTrip | Phase::TakeOver | Phase::PostTrip | Phase::HandOver => {
