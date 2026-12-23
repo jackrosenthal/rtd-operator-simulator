@@ -409,6 +409,10 @@ fn main() -> Result<()> {
             println!("  {:?} at {:.0}", s.kind, s.start.truncate() - center);
         }
         if args.explain {
+            let center = match args.look[..] {
+                [x, y] => center + DVec2::new(x, y),
+                _ => center,
+            };
             println!("{}", traffic.census());
             let of = |f: fn(&Gait) -> bool| traffic.walkers().iter().filter(|w| f(&w.gait)).count();
             println!(
