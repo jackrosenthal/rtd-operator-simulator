@@ -117,9 +117,13 @@ place of the two ovals.  **C** (2006) [lrv-sd100]
   Yellow stop buttons sit on poles.  **C** [lrv-interior]
 - **Steps.**  Three dark ribbed steps with yellow edges, a steel rail at each side,
   and light spilling out at night.  **C** (project photos 264 and 265) [lrv-sd160]
-- **Bridge plate.**  A pale gray plastic plate with a waffle back stands folded on the
-  cab bulkhead beside the first door, with a long handle and a yellow edge.  **C**
-  [lrv-interior]
+- **Step cover and bridge plate.**  Stowed, a pale plate with deep ribs stands folded
+  against the cab bulkhead beside the first door, with a slanted steel handle and a
+  yellow strip.  The plate swings down about a hinge along the bulkhead to cover the
+  step well, level with the floor, and shows a dark top with cut corners.  A second
+  panel, hinged at the sill, then drops outward onto the high block.  The second
+  panel is as wide as the door, black, with a wide yellow strip along the free edge.
+  **C** (221, and a second car, by 2012) [lrv-interior]
 - **Bike zone.**  A green sign (2010s) or a blue "BIKE ZONE" decal beside the door.
   **C** [lrv-interior], (project photo 264)
 
@@ -216,10 +220,11 @@ mirror bright in 2014.  **C** [crv-exterior]
 
 ## Still missing
 
-- The SD-100 cab, and the Silverliner V cab.  RailPictures.Net shows the cab of car
-  4003 in 2014 ([photo 509839][rp-cab]).  The site's terms bar copying, so this file
-  only points there.
-- A light rail high block with the bridge plate down
+- The SD-100 cab
+- An RTD Silverliner V cab.  [vehicles.md](vehicles.md#hyundai-rotem-silverliner-v)
+  describes the right side of a SEPTA cab.  RailPictures.Net shows the cab of 4003 in
+  2014 ([photo 509839][rp-cab]), under terms that bar copying.
+- The bridge plate resting on a high block, seen from the platform
 - Silverliner V trucks and underfloor boxes, close up
 - A dimensioned drawing of Denver VIII cars is on page 98 of the packet for meeting
   3886 (October 28, 2025).  Siemens's notice on the sheet forbids use without

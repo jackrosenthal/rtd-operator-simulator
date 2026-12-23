@@ -474,9 +474,9 @@ each end.  Scaled from the drawing (**I**), each half has, from the cab end:
   out from the side.  The SD-160's white leaves slide outside the body, each with a
   round-ended window.  A round black push button sits beside the SD-100 door and on
   each SD-160 leaf.  **C** (project photos 254, 255, 264, 267, and 274)  Each opens
-  above internal steps with yellow edges.  At the front door, the operator folds out a ramp that covers
-  the step well, and a bridge plate that rests on the platform's high block.
-  **C** [criteria][lrt], [RTD][lrv-access]
+  above internal steps with yellow edges.  At the front door, the operator folds out a step cover
+  that fills the step well, and a bridge plate that rests on the platform's high block.
+  **C** [criteria][lrt], [RTD][lrv-access], [photos][dax]
 - **Signs.**  Amber, e.g., `H LINE`, `UNION STATION`, or `30TH & DOWNING`.  A run
   number, e.g., "53", shows in a lower corner of the windshield.  **C**
   [photos][gdt-160]  The front sign scrolls `NOT IN SERVICE`, and the run number
@@ -688,18 +688,39 @@ and SD-160s generally do not run in the same train.  **C** [roster][gdt-160]
 The cab fills only the right front corner of the car.  Folding passenger seats
 face forward on the left.  The cab door has a panic bar.  **C** for SEPTA's cars
 [BLET][blet], **I** for RTD's.  RTD's cars run under positive train control.
-No manual of the console was found, and one [photo][rp-cab] shows the cab of 4003 in
-2014.  Use this arrangement.  **A**
+No manual of the console was found.  A [photo][whyy-cab] through the open door of a
+SEPTA cab in 2010 shows the parts below, **C** for SEPTA's car and **I** for RTD's.
+RTD's screens and train control units differ, and one [photo][rp-cab] shows the cab
+of 4003 in 2014.
+
+- **Desk.**  Shallow, black, with a bare aluminum front edge.  A red ball on a silver
+  shaft, a cream handle to the left, and a yellow cap stand on top.  Their purposes
+  are unlabeled in the photo.
+- **Right panel.**  A black equipment rack fills the space between the windshield and
+  the side wall, floor to ceiling.  From the top: tilted overhead units with a small
+  keypad, five round lamps in a row (red, dark, and yellow), a red and yellow lit
+  display, two rows of three white round buttons beside a knob, and two large round
+  connectors.  A strip just above the desk holds a green button, a red button, and
+  knobs.
+- **Left of the rack.**  A narrow column with a white button, a black rotary switch on
+  a yellow square, and one bright white lamp.
+- **Seat and floor.**  Black vinyl bucket seat with a round recline knob, diamond
+  plate floor, and a sloped footrest.
+- **Walls.**  White molded panels, and a tall side window with a black frame, rounded
+  corners, and a small upper pane.  The aluminum cab door has a window with a black
+  roller shade.
+
+Use this arrangement for the controls.  **A**
 
 ```text
         windshield (right half of the car front)
-  +-----------------------------------------------+
-  |  ADU: speed,      train screen:      radio    |
-  |  signal, target   doors, faults      handset  |
-  |                                               |
-  | reverser   power/brake handle    door buttons |
-  | (left hand)                      horn, bell   |
-  +-----------------------------------------------+
+  +-----------------------------------+-----------+
+  |  ADU: speed,      train screen:   | rack:     |
+  |  signal, target   doors, faults   | radio,    |
+  |                                   | lamps,    |
+  | reverser   power/brake handle     | switches  |
+  | (left hand)       horn, bell      | doors     |
+  +-----------------------------------+-----------+
   door to            SEAT                 side window
   gangway         foot pedal              y -0.60
 ```
@@ -879,7 +900,7 @@ along the whole side.  **C**  Whether 6217-6221 repeat the mural was not found.
 ## Not found
 
 - An RTD manual or cab photo for any bus series or the SD-100.  One [photo][rp-cab] of
-  a Silverliner V cab exists, under terms that bar copying
+  an RTD Silverliner V cab exists, under terms that bar copying
 - A photo of the current SKIP or DASH buses
 - Measured acceleration and braking for any bus.  The federal bus test reports
   exist, but the download service failed.
@@ -900,7 +921,7 @@ signs, screens, and fare equipment.
 | Operator's manuals, or familiarization guides, for the Gillig 6000, 6300, 6500, and 3000 series, New Flyer 9300s, MCI 1500s and 3600s, and BYD 1650s | Place and label every switch, gauge, and lamp.  All bus cab layouts here come from other agencies' manuals, or are assumed |
 | Dashboard and side console arrangement drawings from the same purchase contracts | Replace assumed cab coordinates with measured ones |
 | Light rail operator's manual sections on the SD-100 and SD-160 cab controls and indicators | Read the reverser, heater, and announcement panel legends, learn which pedal is the deadman and the reverser positions, and model the SD-100 cab |
-| Silverliner V operator's manual sections on cab controls and displays, with a cab arrangement drawing | The whole commuter rail cab is assumed |
+| Silverliner V operator's manual sections on cab controls and displays, with a cab arrangement drawing | Only a photo of the right side of a SEPTA cab is available, so most positions and all functions are assumed |
 | General arrangement and seating plan drawings for each bus and rail series | Fix door, window, wheel, and seat positions, now scaled from photos |
 | Conformed technical specifications from the Gillig, New Flyer, MCI, BYD, and cutaway contracts | Engine ratings, axle ratios, curb mass, retarder, and turning radius |
 | Federal bus testing (Altoona) reports RTD holds for each model | Measured acceleration, braking, noise, and fuel use, to tune the physics and sound |
@@ -934,6 +955,8 @@ signs, screens, and fare equipment.
 [lrv-29]: https://www.railwaygazette.com/denver-orders-siemens-lrvs/41496.article
 [lrv-seats]: https://www.rtd-denver.com/community/news/2023/a-new-era-of-comfort-new-light-rail-seat-covers-being-installed
 [rp-cab]: https://www.railpictures.net/photo/509839/
+[whyy-cab]: https://whyy.org/articles/silverliner-vs-display/
+[dax]: https://lrt.daxack.ca/Cities/Denver/index.html
 [lrv-access]: https://rtd-denver.com/how-to-ride/accessibility/accessible-light-rail-vehicles
 [lrt]: https://cdn.rtd-denver.com/image/upload/v1739488151/2024_LRT_Design_Criteria_v43yhf.pdf
 [sim]: https://www.rtd-denver.com/community/news/2024/more-than-a-game-light-rail-simulator-provides-opportunities-for-operators-to-hone-skills
