@@ -210,7 +210,8 @@ pub fn show(
         placed.set_luminance(scene, name, device.luminance());
         let mut out = device.image();
         device.draw(&mut out);
-        up.update_image(
+        placed.show(
+            up,
             image,
             Image {
                 width: out.width(),

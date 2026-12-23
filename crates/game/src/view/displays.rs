@@ -86,7 +86,7 @@ impl Signs {
                 if same.is_some_and(|rest| rest.is_empty() || rest.starts_with('.')) {
                     placed.set_luminance(scene, n, sign.luminance());
                     if drawn {
-                        up.update_image(texture, convert(image));
+                        placed.show(up, texture, convert(image));
                     }
                 }
             }
@@ -114,7 +114,7 @@ impl Shown {
                 Some((_, v)) => *v = p.version,
                 None => self.0.push((name.clone(), p.version)),
             }
-            up.update_image(texture, convert(p.image));
+            placed.show(up, texture, convert(p.image));
         }
     }
 }

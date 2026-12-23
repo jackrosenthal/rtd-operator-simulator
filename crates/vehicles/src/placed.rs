@@ -12,7 +12,7 @@ use rtd_render::{
 use crate::animate::Pose;
 use crate::grime::{self, Film};
 use crate::livery::{Identity, Scheme};
-use crate::model::{Body, Level, VehicleModel, upload_levels};
+use crate::model::{Body, Level, Node, VehicleModel, upload_levels};
 use crate::{palette, tiles};
 
 /// Luminance of a white pixel, in nits.
@@ -252,9 +252,11 @@ impl Coat {
 
 pub struct Placed {
     pub id: ModelId,
-    /// Images behind the displays, by name.  Update these with
-    /// `Uploader::update_image`, at the size in `Screen::pixels`.
+    /// Images behind the displays in sight, by name.  Update these with
+    /// [`Placed::show`].
     pub displays: HashMap<String, TextureId>,
+    /// Image pixels across one LED: `LED_PIXELS`, or fewer in traffic.
+    led_pixels: u32,
     /// Nodes of each display, and the nits of a white pixel at emissive 1.
     glass: HashMap<String, (Vec<usize>, f32)>,
     /// Lights and the lamp node that switches each.
@@ -327,6 +329,12 @@ impl Hinges {
 }
 
 impl Placed {
+    /// Puts a picture on a display, at the size in `Screen::pixels`, times
+    /// `LED_PIXELS` for LEDs.
+    pub fn show(&self, up: &Uploader, display: TextureId, picture: Image) {
+        up.update_image(display, shrink(picture, LED_PIXELS / self.led_pixels));
+    }
+
     /// `first_view` numbers the mirrors' views, one for each of
     /// `VehicleModel::mirrors`.
     #[allow(clippy::too_many_arguments)]
@@ -388,15 +396,25 @@ impl Placed {
         }
         let mut displays = HashMap::new();
         let mut glass = HashMap::new();
+        let cab = |n: &Node| n.meshes.iter().any(|m| m.0 == Level::Cab);
+        let led_pixels = if model.nodes.iter().any(cab) {
+            LED_PIXELS
+        } else {
+            LED_PIXELS / 3
+        };
         for s in &model.screens {
-            let [width, height] = s.pixels.map(|p| if s.led { p * LED_PIXELS } else { p });
+            let nodes: Vec<usize> = std::iter::once(s.node).chain(s.also.clone()).collect();
+            // Traffic has no cab screens.
+            if nodes.iter().all(|&n| scene.node_instance(id, n).is_none()) {
+                continue;
+            }
+            let [width, height] = s.pixels.map(|p| if s.led { p * led_pixels } else { p });
             let image = up.create_image(Image {
                 width,
                 height,
                 rgba: [0, 0, 0, 255].repeat((width * height) as usize),
             });
             let nits = if s.led { LED } else { LCD };
-            let nodes: Vec<usize> = std::iter::once(s.node).chain(s.also.clone()).collect();
             let mut material = Material::screen(image, nits);
             if !s.also.is_empty() {
                 // Caps show their colors by daylight too.
@@ -434,6 +452,7 @@ impl Placed {
             id,
             leaves,
             displays,
+            led_pixels,
             glass,
             lights,
             windows: model
@@ -521,3 +540,30 @@ impl Placed {
 
 /// Image pixels across one LED of a sign, as `rtd-cabui` draws them.
 pub const LED_PIXELS: u32 = 6;
+
+/// Averages squares of `n` by `n` pixels.
+fn shrink(image: Image, n: u32) -> Image {
+    if n == 1 {
+        return image;
+    }
+    let [width, height] = [image.width / n, image.height / n];
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            for c in 0..4 {
+                let mut sum = 0;
+                for (dx, dy) in (0..n * n).map(|k| (k % n, k / n)) {
+                    let at = (y * n + dy) * image.width + x * n + dx;
+                    // Squares come close to amounts of light.
+                    sum += u32::from(image.rgba[(at * 4 + c) as usize]).pow(2);
+                }
+                rgba.push((sum / (n * n)).isqrt() as u8);
+            }
+        }
+    }
+    Image {
+        width,
+        height,
+        rgba,
+    }
+}
