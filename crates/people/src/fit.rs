@@ -52,8 +52,13 @@ impl Fit {
         }
     }
 
-    fn rough(&self, p: Vec3) -> Vec3 {
+    pub fn rough(&self, p: Vec3) -> Vec3 {
         self.to + (p - self.from) * self.scale
+    }
+
+    /// The opposite of `rough`.
+    pub fn back(&self, p: Vec3) -> Vec3 {
+        self.from + (p - self.to) / self.scale
     }
 
     pub fn apply(&self, p: Vec3) -> Vec3 {

@@ -228,6 +228,10 @@ pub struct Material {
     /// to 7 index `Figure::colors`.  `None` ignores tints, e.g., the tires of
     /// a tinted car.
     pub tint_slot: Option<u8>,
+    /// Slot which tints where the alpha of `color_map` falls to 0, in place
+    /// of `tint_slot`; 0 leaves the image's color.  E.g., one image holds
+    /// skin and hair.
+    pub second_tint: Option<u8>,
     /// Tiling library surface.  Scales `color` by the surface's texture.
     pub surface: Option<Surface>,
     /// Shown where the vertex color's alpha falls to 0, with a height-based
@@ -271,6 +275,7 @@ impl Default for Material {
             shading: Shading::Standard,
             color: [1.0; 3],
             tint_slot: Some(0),
+            second_tint: None,
             surface: None,
             second_surface: None,
             mapping: Mapping::Uv,
@@ -494,6 +499,9 @@ impl Material {
             }
         }
         flags |= self.tint_slot.map_or(15, |s| s.min(7) as u32) << 8;
+        if let Some(s) = self.second_tint {
+            flags |= 64 | (s.min(7) as u32) << 12;
+        }
         GpuMaterial {
             color: self.color,
             kind,

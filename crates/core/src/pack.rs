@@ -8,6 +8,7 @@
 //! <data dir>/pack/ridership.bin    ridership::Ridership, when the source is present
 //! <data dir>/pack/tiles/X_Y.bin    world::Tile
 //! <data dir>/pack/ground/X_Y.bin   the tile's surface, from rtd_world::surface
+//! <data dir>/pack/people.bin       people::Pack, which has a layout of its own
 //! ```
 
 use std::path::{Path, PathBuf};

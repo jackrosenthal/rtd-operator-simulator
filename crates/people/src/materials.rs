@@ -179,7 +179,7 @@ pub(crate) struct Materials {
     /// Masks, labels, and cards.
     pub paper: MaterialId,
     /// Everything about people far away.
-    far: MaterialId,
+    pub far: MaterialId,
 }
 
 impl Materials {

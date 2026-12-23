@@ -256,7 +256,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     let uv_dx = dpdx(uv);
     let uv_dy = dpdy(uv);
 
-    s.albedo = m.color * vertex_tint * instance_tint(inst, m.flags);
+    let tint = instance_tint(inst, m.flags);
+    s.albedo = m.color * vertex_tint * tint;
     s.alpha = 1.0;
     s.normal = n;
     s.roughness = m.roughness;
@@ -318,8 +319,14 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     }
     if m.maps.x != NONE {
         let c = sample_image(m.maps.x, uv, uv_dx, uv_dy, true);
+        if (m.flags & MAT_SECOND_TINT) != 0u {
+            s.albedo = m.color * vertex_tint * mix(second_tint(inst, m.flags), tint, c.a);
+            // Hair on a scalp is duller than the skin around.
+            if m.kind == KIND_SKIN { s.roughness = mix(s.roughness, 0.9, c.a); }
+        } else {
+            s.alpha = c.a;
+        }
         s.albedo *= c.rgb;
-        s.alpha = c.a;
     }
     s.emissive = m.emissive * inst.emissive;
     if m.maps.w != NONE {

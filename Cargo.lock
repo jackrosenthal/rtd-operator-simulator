@@ -4107,6 +4107,7 @@ dependencies = [
  "rtd-core",
  "rtd-world",
  "rusqlite",
+ "rustc-hash 2.1.5",
  "serde",
  "serde_json",
  "sha2",
@@ -4115,6 +4116,7 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+ "ufbx",
  "ureq",
  "zip",
  "zstd",
@@ -5377,6 +5379,15 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "ufbx"
+version = "0.11.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57c3d27f38be3c988016adb527b782f326ec92aa528fbc1c730412cf64ea21db"
+dependencies = [
+ "cc",
+]
 
 [[package]]
 name = "unicase"

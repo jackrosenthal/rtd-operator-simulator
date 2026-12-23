@@ -294,14 +294,14 @@ impl Dress {
     }
 }
 
-fn hair_color(a: &Appearance) -> [f32; 3] {
+pub(crate) fn hair_color(a: &Appearance) -> [f32; 3] {
     use rtd_passengers::HairColor::*;
     linear(match a.look.hair_color {
         Black => [28, 25, 24],
         DarkBrown => [48, 36, 29],
         Brown => [84, 60, 42],
-        Blond => [170, 134, 86],
-        Red => [130, 62, 32],
+        Blond => [156, 126, 88],
+        Red => [112, 60, 38],
         Gray => [128, 126, 124],
         White => [206, 204, 198],
         Dyed(c) => c,

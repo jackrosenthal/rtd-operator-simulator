@@ -5,14 +5,20 @@ use rayon::prelude::*;
 use rtd_render::{Lod, MeshHandle, Uploader};
 use rustc_hash::FxHashMap;
 
-use crate::appearance::{Appearance, Shoes};
+use rtd_passengers::Outfit;
+
+use crate::appearance::{Appearance, Clothes, Shoes};
+use crate::avatar::{self, Fitted};
 use crate::bones::{Bone, Skeleton};
 use crate::cage::{Cage, Coord, coord};
 use crate::data::Data;
+use crate::extras::{self, Shell};
+use crate::library::{Library, Loaded};
 use crate::materials::{Fabric, Materials, slot};
 use crate::mesh::Mesh;
 use crate::outfit::{self, Dress};
 use crate::props::{Model, Prop, Shop};
+use crate::wear::Skull;
 use crate::{hair, head, shape, shoes, wear};
 
 /// Triangles of the nearest, middle, and farthest level of detail, for the
@@ -42,6 +48,8 @@ pub struct Character {
     pub triangles: [usize; 3],
     /// Materials drawn at each level of detail.
     pub draws: [usize; 3],
+    /// Images which the meshes use.
+    _parts: Vec<Arc<Loaded>>,
     uploader: Uploader,
 }
 
@@ -58,6 +66,7 @@ impl Drop for Character {
 /// Makes characters.  Share one between threads: making a character takes
 /// tens of milliseconds, so do so away from the frame loop.
 pub struct Tailor {
+    library: Option<Library>,
     data: Data,
     cage: Cage,
     coords: Vec<Coord>,
@@ -87,7 +96,11 @@ impl Tailor {
             .for_each(|p| {
                 shop.model(p);
             });
+        let library = Library::open(uploader)
+            .inspect_err(|e| tracing::warn!("drawing simpler people: {e:#}"))
+            .ok();
         Ok(Self {
+            library,
             shop: Arc::new(shop),
             data,
             cage,
@@ -99,6 +112,79 @@ impl Tailor {
 
     /// Fits a character of their own to `a`.
     pub fn make(&self, a: &Appearance) -> Character {
+        let Some(library) = &self.library else {
+            return self.sculpt(a);
+        };
+        let m = self.shop.materials();
+        match avatar::fit(library, a, m.far, m.cloth(slot::ACCENT, Fabric::Leather)) {
+            Ok(f) => self.photographed(a, f),
+            Err(e) => {
+                tracing::warn!("drawing a simpler person: {e:#}");
+                self.sculpt(a)
+            }
+        }
+    }
+
+    fn photographed(&self, a: &Appearance, f: Fitted) -> Character {
+        let m = self.shop.materials();
+        let sk = f.skeleton;
+        let eyes = [Bone::EyeL, Bone::EyeR].map(|b| sk.rest[b as usize]);
+        let skull = Skull::photographed(&self.data, &self.coords, &f.skull, eyes);
+        let mut a = a.clone();
+        if f.hatted {
+            a.look.headwear = rtd_passengers::Headwear::None;
+        }
+        let [mut far_head, far_body] = f.far;
+        let mut head = f.head;
+        for mesh in [&mut head, &mut far_head] {
+            for v in &mut mesh.vertices {
+                v.pos = skull.press(v.pos, a.look.headwear);
+            }
+        }
+        let mut hat = Mesh::default();
+        wear::build(&mut hat, skull, m, &a);
+        let [mut body, mut far_body] = [f.body, far_body];
+        if f.barefoot {
+            for mesh in [&mut body, &mut far_body] {
+                shoes::clear(mesh, &sk, a.shoes);
+            }
+        }
+        let shell = Shell::new(&body);
+        let mut over = Mesh::default();
+        if f.barefoot {
+            shoes::build(&mut over, m, &sk, a.shoes, [255; 3], 0.17);
+        }
+        let bare = a.clothes == Clothes::Everyday && a.look.warmth > 0.72;
+        if bare && !f.seed.is_multiple_of(3) && a.look.outfit != Outfit::HighVisibility {
+            extras::scarf(&mut over, &shell, m, &sk, f.seed);
+        }
+        if a.clothes == Clothes::Operator {
+            extras::insignia(&mut over, &shell, m, &sk);
+        }
+        let pack = a.backpack.then(|| extras::backpack(&shell, m, &sk, f.seed));
+        let sizes = [[0.075, 0.024, 0.0006], [0.34, 0.11, 0.003]];
+        let level = |i: usize, near: &Mesh, far: &Mesh, extra: &Mesh, most: usize| {
+            let extra = match i {
+                0 => extra.clone(),
+                _ => extra.merged(|id| m.distant(id, i, &f.colors)),
+            };
+            let extra = extra.simplified(most / 3);
+            let mut all = if i == 2 { far } else { near }.simplified(most - extra.triangle_count());
+            all.append(&extra);
+            all
+        };
+        let head = [0, 1, 2].map(|i| Lod {
+            mesh: level(i, &head, &far_head, &hat, [12_000, 2_600, 330][i]).finish(i == 0),
+            screen_size: sizes[0][i],
+        });
+        let body = [0, 1, 2].map(|i| Lod {
+            mesh: level(i, &body, &far_body, &over, [12_000, 3_200, 620][i]).finish(false),
+            screen_size: sizes[1][i],
+        });
+        self.finish(&a, [head, body], pack, sk, f.colors, f.parts)
+    }
+
+    fn sculpt(&self, a: &Appearance) -> Character {
         let points = shape::shape(&self.data, a);
         let dress = Dress::choose(a);
         let sk = Skeleton::new(&points[self.data.vertices..], shoes::sole(a.shoes));
@@ -116,7 +202,12 @@ impl Tailor {
             a,
             bare,
         );
-        wear::build(&mut head, &self.data, &self.coords, &points, m, a);
+        wear::build(
+            &mut head,
+            Skull::sculpted(&self.data, &self.coords, &points),
+            m,
+            a,
+        );
         let hair = |level| hair::build(&self.data, &self.coords, &points, m, a, level);
 
         let mut body = Mesh::default();
@@ -183,7 +274,18 @@ impl Tailor {
             .finish(false),
             screen_size: sizes[1][i],
         });
-        let lods = [head, body];
+        self.finish(a, [head, body], pack, sk, dress.colors, Vec::new())
+    }
+
+    fn finish(
+        &self,
+        a: &Appearance,
+        lods: [[Lod; 3]; 2],
+        pack: Option<Mesh>,
+        sk: Skeleton,
+        colors: [[f32; 3]; 7],
+        parts: Vec<Arc<Loaded>>,
+    ) -> Character {
         let triangles =
             std::array::from_fn(|i| lods.iter().map(|l| l[i].mesh.indices.len() / 3).sum());
         let draws = std::array::from_fn(|i| lods.iter().map(|l| l[i].mesh.sections.len()).sum());
@@ -207,12 +309,13 @@ impl Tailor {
             skeleton: sk,
             head,
             body,
-            colors: dress.colors,
+            colors,
             accent: a.look.colors[2],
             age: a.age,
             shoes: a.shoes,
             triangles,
             draws,
+            _parts: parts,
             uploader: self.uploader.clone(),
         }
     }

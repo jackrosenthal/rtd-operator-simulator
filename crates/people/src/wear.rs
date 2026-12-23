@@ -81,31 +81,125 @@ fn rim(a: f32, front: f32, side: f32, back: f32) -> f32 {
     }
 }
 
-pub(crate) fn build(
-    mesh: &mut Mesh,
-    data: &Data,
-    coords: &[Coord],
-    points: &[Vec3],
-    m: &Materials,
-    a: &Appearance,
-) {
+/// A head to dress.
+pub(crate) struct Skull {
+    dome: Dome,
+    fit: Fit,
+}
+
+/// Points of the unshaped head which lie on its surface.
+fn surface(data: &Data) -> Vec<usize> {
     let part = data.part("head");
     let mut used: Vec<usize> = part.vertex.iter().map(|&v| v as usize).collect();
     used.sort_unstable();
     used.dedup();
-    let pairs = used
-        .iter()
-        // The mouth's inside would pull masks and scarves in.
-        .filter(|&&i| data.lips[i] == 0 && coords[i].base.z > 0.58)
-        .map(|&i| (coords[i].base, points[i]))
-        .collect();
-    let mut w = Loft {
-        mesh,
-        fit: Fit::new(pairs),
-        follow,
-    };
+    used
+}
+
+/// Middle of the eyes of the unshaped head.
+const EYES: Vec3 = Vec3::new(0.135, 0.0, 0.726);
+
+impl Skull {
+    pub fn sculpted(data: &Data, coords: &[Coord], points: &[Vec3]) -> Self {
+        let used = surface(data);
+        let pairs = used
+            .iter()
+            // The mouth's inside would pull masks and scarves in.
+            .filter(|&&i| data.lips[i] == 0 && coords[i].base.z > 0.58)
+            .map(|&i| (coords[i].base, points[i]))
+            .collect();
+        Self {
+            dome: Dome::new(used.iter().map(|&i| coords[i].base)),
+            fit: Fit::new(pairs),
+        }
+    }
+
+    /// `head` holds points of a bare head, and `eyes` the middles of its
+    /// eyes.
+    pub fn photographed(data: &Data, coords: &[Coord], head: &[Vec3], eyes: [Vec3; 2]) -> Self {
+        let base: Vec<Vec3> = surface(data)
+            .into_iter()
+            .filter(|&i| data.lips[i] == 0)
+            .map(|i| coords[i].base)
+            .collect();
+        let mid = (eyes[0] + eyes[1]) * 0.5;
+        let k = eyes[0].distance(eyes[1]) / 0.064;
+        let k = k.clamp(0.8, 1.15);
+        let here = |p: Vec3| mid + (p - EYES) * k;
+        let moved: Vec<Vec3> = head.iter().map(|&p| EYES + (p - mid) / k).collect();
+        let (from, to) = (
+            Dome::new(base.iter().copied()),
+            Dome::new(moved.iter().copied()),
+        );
+        // Thick hair is not skull.
+        let mut to = to;
+        for (t, f) in to.0.iter_mut().zip(&from.0) {
+            *t = t.clamp(f * 0.94, f * 1.055);
+        }
+        let mut pairs = Vec::new();
+        for i in 6..Dome::UP {
+            for j in 0..Dome::AROUND {
+                let a = j as f32 / Dome::AROUND as f32 * TAU;
+                let e = i as f32 / (Dome::UP - 1) as f32 * PI - PI / 2.0;
+                if e < -0.75 && a.cos() < 0.3 {
+                    continue;
+                }
+                pairs.push((from.at(a, e, 0.0), here(to.at(a, e, 0.0))));
+            }
+        }
+        // The face, for glasses and masks: how far each head reaches ahead.
+        let ahead = |points: &[Vec3], y: f32, z: f32| {
+            points
+                .iter()
+                .filter(|p| p.x > 0.05 && (p.y - y).abs() < 0.007 && (p.z - z).abs() < 0.007)
+                .map(|p| p.x)
+                .max_by(f32::total_cmp)
+        };
+        for i in 0..12 {
+            for j in -5..=5 {
+                let (y, z) = (j as f32 * 0.012, 0.62 + i as f32 * 0.012);
+                if let (Some(a), Some(b)) = (ahead(&base, y, z), ahead(&moved, y, z)) {
+                    pairs.push((Vec3::new(a, y, z), here(Vec3::new(b, y, z))));
+                }
+            }
+        }
+        Self {
+            dome: from,
+            fit: Fit::new(pairs),
+        }
+    }
+
+    /// Presses hair down under a hat.  `p` is a point of the person, and the
+    /// result lies on or below the skull where the hat covers `p`.
+    pub fn press(&self, p: Vec3, hat: Headwear) -> Vec3 {
+        let edge = |a: f32| match hat {
+            Headwear::None | Headwear::Hijab => 9.0,
+            Headwear::Beanie => rim(a, 0.15, -0.14, -0.46),
+            Headwear::Cap => rim(a, 0.27, 0.03, -0.20),
+            Headwear::Turban | Headwear::Headwrap => rim(a, 0.06, -0.30, -0.62),
+            Headwear::HardHat => rim(a, 0.34, 0.16, 0.06),
+            Headwear::BikeHelmet => rim(a, 0.14, -0.06, -0.30),
+            Headwear::SunHat | Headwear::CowboyHat => 0.32,
+        };
+        let q = self.fit.back(p) - CENTER;
+        let r = q.length().max(1e-4);
+        let (a, e) = (q.y.atan2(q.x), (q.z / r).asin());
+        let wrapped = matches!(hat, Headwear::Turban | Headwear::Headwrap);
+        let soft = if wrapped { 0.5 } else { 0.24 };
+        let over = smoothstep(edge(a) - soft, edge(a) + 0.02, e);
+        if over <= 0.0 {
+            return p;
+        }
+        let most = (self.dome.at(a, e, 0.0) - CENTER).length() * if wrapped { 0.95 } else { 0.985 };
+        let c = self.fit.rough(CENTER);
+        c + (p - c) * lerp(1.0, (most / r).min(1.0), over)
+    }
+}
+
+pub(crate) fn build(mesh: &mut Mesh, skull: Skull, m: &Materials, a: &Appearance) {
+    let Skull { dome, fit } = skull;
+    let mut w = Loft { mesh, fit, follow };
     let mut r = Pcg32::seed_from_u64(a.look.seed ^ 0x3a7);
-    let dome = Dome::new(used.iter().map(|&i| coords[i].base));
     let skull = &|a: f32, e: f32, gap: f32| dome.at(a, e, gap);
     let full = [255; 3];
     let hat = |f: Fabric| m.cloth(slot::ACCENT, f);
@@ -260,7 +354,7 @@ pub(crate) fn build(
             ]
             .get(r.random_range(0..5usize))
             .unwrap();
-            let edge = |a: f32| rim(a, 0.27, 0.08, -0.22);
+            let edge = |a: f32| rim(a, 0.14, -0.06, -0.30);
             let shell = move |a: f32, t: f32, gap: f32| {
                 let p = skull(a, lerp(PI / 2.0, edge(a), t), gap);
                 p - Vec3::X * 0.016 * smoothstep(0.2, -1.0, a.cos()) * t
@@ -286,8 +380,8 @@ pub(crate) fn build(
         Headwear::Hijab => hijab(&mut w, m, &mut r),
         Headwear::Turban | Headwear::Headwrap => {
             let turban = a.look.headwear == Headwear::Turban;
-            let edge = move |a: f32| rim(a, 0.24, -0.14, -0.45);
-            let bulk = if turban { 0.040 } else { 0.028 };
+            let edge = move |a: f32| rim(a, 0.06, -0.30, -0.62);
+            let bulk = if turban { 0.036 } else { 0.026 };
             w.loft(hat(Fabric::Jersey), full, (22, 44), move |u, v| {
                 let a = u * TAU;
                 let e = lerp(PI / 2.0, edge(a), v);
@@ -296,8 +390,9 @@ pub(crate) fn build(
                     v * 7.0 - 2.4 * a.sin().abs() * smoothstep(-0.4, 1.0, a.cos()) - 0.4 * a.sin();
                 let band = (slant * PI).sin().abs().powf(0.6);
                 let body = (v * PI * 0.985).sin().max(0.0).powf(0.6);
+                let body = body.max(0.30 * smoothstep(1.0, 0.94, v));
                 skull(a, e, 0.0025 + bulk * body * (0.80 + 0.22 * band))
-                    + Vec3::Z * bulk * 0.35 * smoothstep(0.4, 0.0, v)
+                    + Vec3::Z * bulk * 0.6 * smoothstep(0.5, 0.0, v)
             });
             if !turban {
                 let knot = skull(0.35, 0.85, 0.030);
@@ -317,7 +412,7 @@ pub(crate) fn build(
         mask(&mut w, m, &mut r);
     }
     if a.look.headphones && a.look.headwear == Headwear::None {
-        headphones(&mut w, m, &mut r);
+        headphones(&mut w, m, &mut r, skull);
     }
 }
 
@@ -499,7 +594,7 @@ fn mask(w: &mut Loft, m: &Materials, r: &mut Pcg32) {
     }
 }
 
-fn headphones(w: &mut Loft, m: &Materials, r: &mut Pcg32) {
+fn headphones(w: &mut Loft, m: &Materials, r: &mut Pcg32, skull: &dyn Fn(f32, f32, f32) -> Vec3) {
     let tint = *[[30, 30, 33], [226, 226, 224], [60, 84, 120], [150, 60, 60]]
         .get(r.random_range(0..4usize))
         .unwrap();
@@ -518,10 +613,14 @@ fn headphones(w: &mut Loft, m: &Materials, r: &mut Pcg32) {
     let band: Vec<Vec3> = (0..=18)
         .map(|k| {
             let a = lerp(-0.12, PI + 0.12, k as f32 / 18.0);
-            CENTER + Vec3::new(-0.012, a.cos() * 0.098, a.sin() * 0.106 - 0.002)
+            let (s, c) = a.sin_cos();
+            let top = skull(PI / 2.0 * c.signum(), s.max(0.0).asin(), 0.009);
+            let side = Vec3::new(CENTER.x, c.signum() * 0.092, CENTER.z - 0.03 + 0.05 * s);
+            top.lerp(side, smoothstep(0.62, 0.95, c.abs()))
+                .with_x(CENTER.x - 0.012)
         })
         .collect();
-    w.rod(m.plastic, tint, &band, 0.0062, false);
+    w.rod(m.plastic, tint, &band, 0.0048, false);
     for s in [1.0, -1.0f32] {
         w.loft(m.plastic, tint, (5, 18), move |u, v| {
             let a = s * u * TAU;

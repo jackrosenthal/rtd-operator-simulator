@@ -5,6 +5,7 @@ pub mod assets;
 pub mod geo;
 pub mod network;
 pub mod pack;
+pub mod people;
 pub mod ridership;
 pub mod time;
 pub mod vehicle;

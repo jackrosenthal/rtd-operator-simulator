@@ -74,6 +74,7 @@ const MAT_WEATHERED = 4u;
 const MAT_ALPHA_TEST = 8u;
 const MAT_DOUBLE_SIDED = 16u;
 const MAT_VARIED = 32u;
+const MAT_SECOND_TINT = 64u;
 
 @group(2) @binding(0) var<storage, read> instances: array<Instance>;
 @group(2) @binding(1) var<storage, read> lods: array<Lod>;
@@ -222,6 +223,15 @@ fn instance_tint(inst: Instance, material_flags: u32) -> vec3f {
         return inst.tint;
     }
     if slot == 15u || inst.figure == NONE {
+        return vec3f(1.0);
+    }
+    return figure_color(inst.figure, slot);
+}
+
+// Tint where the color map's alpha is 0.
+fn second_tint(inst: Instance, material_flags: u32) -> vec3f {
+    let slot = material_flags >> 12u & 15u;
+    if slot == 0u || inst.figure == NONE {
         return vec3f(1.0);
     }
     return figure_color(inst.figure, slot);

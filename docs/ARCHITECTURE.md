@@ -136,6 +136,18 @@ Every source must allow redistribution of derived works; record the license and
 attribution in `assets/CREDITS.md`.  RTD replaces the GTFS feed several times a
 year, so nothing may depend on a particular route or trip being present.
 
+## People
+
+`rtd-data people` packs the avatars and motion of Microsoft's Rocketbox library
+into `pack/people.bin`, laid out in `rtd_core::people`.  Every mesh uses the
+joints of `rtd_people::Bone`.  Images hold color relative to the mean of each
+garment, skin, and hair, so that `Figure::colors` can dye them.
+
+`rtd-people` picks a body and a head for each `Appearance`, joins them, and
+changes build, height, features, and colors.  Images load on demand, and are
+freed when nobody wears them.  Without the pack, the crate generates simpler
+people.
+
 ## Testing the game
 
 `rtd-sim` runs headless: `--screenshot out.png` with a date, time, route,

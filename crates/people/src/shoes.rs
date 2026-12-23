@@ -120,6 +120,34 @@ pub(crate) fn sole(f: Shoes) -> f32 {
     s.sole
 }
 
+/// Half width of the shaft at a height above the sole.
+fn shaft(sk: &Skeleton, s: &Style, z: f32) -> f32 {
+    0.033 + sk.height * 0.004 + s.girth + smoothstep(0.1, 0.3, z) * 0.022
+}
+
+/// Makes room for boots inside the trousers of `mesh`.
+pub(crate) fn clear(mesh: &mut Mesh, sk: &Skeleton, f: Shoes) {
+    let s = style(f);
+    let legs = Side::BOTH.map(|side| side.of(Bone::CalfL) as u8);
+    for v in &mut mesh.vertices {
+        let Some(k) = legs.iter().position(|&l| (l..l + 3).contains(&v.joints[0])) else {
+            continue;
+        };
+        if v.pos.z > 0.30 {
+            continue;
+        }
+        let ankle = sk.rest[Side::BOTH[k].of(Bone::FootL) as usize];
+        let low = 0.085 + 0.25 * v.pos.z;
+        v.pos.z = v.pos.z.max(low);
+        let mut d = Vec2::new(v.pos.x - ankle.x - 0.004, v.pos.y - ankle.y);
+        d.x /= 1.28;
+        let room = (shaft(sk, &s, v.pos.z) + 0.010) * smoothstep(0.30, 0.20, v.pos.z);
+        d = d.normalize_or(Vec2::X) * d.length().max(room);
+        v.pos.x = ankle.x + 0.004 + d.x * 1.28;
+        v.pos.y = ankle.y + d.y;
+    }
+}
+
 const RING: usize = 20;
 
 /// Shafts end at `hidden` above the floor, where trousers cover them.
@@ -205,11 +233,11 @@ fn shoe(
 
     // Upper: arches from edge to edge, open at the ankle.
     let steps = 22;
-    let shaft = s.shaft;
+    let top = s.shaft;
     let instep = |t: f32| {
         // Height of the upper's ridge along the foot.
         let toe = s.toe_height;
-        let rise = lerp(toe, (shaft).min(0.115), smoothstep(0.78, 0.42, t));
+        let rise = lerp(toe, top.min(0.115), smoothstep(0.78, 0.42, t));
         rise * (1.0 - (t - 0.86).max(0.0) * 1.9)
     };
     let mut last: Option<u32> = None;
@@ -248,11 +276,8 @@ fn shoe(
     }
 
     // Shaft or collar around the ankle.
-    let radius = |z: f32| {
-        let calf = smoothstep(0.1, 0.3, z);
-        0.033 + sk.height * 0.004 + s.girth + calf * 0.022
-    };
-    let low = 0.035_f32.min(shaft * 0.5);
+    let radius = |z: f32| shaft(sk, s, z);
+    let low = 0.035_f32.min(top * 0.5);
     let rows = 6;
     let mut last: Option<u32> = None;
     let mut ring = |mesh: &mut Mesh, z: f32, r: f32, shade: f32, sky: u8| {
@@ -288,10 +313,10 @@ fn shoe(
         last = Some(first);
     };
     for i in 0..=rows {
-        let z = lerp(low, shaft, i as f32 / rows as f32) + s.heel;
+        let z = lerp(low, top, i as f32 / rows as f32) + s.heel;
         ring(mesh, z, radius(z), 1.0, 255);
     }
-    let top = shaft + s.heel;
+    let top = top + s.heel;
     ring(mesh, top + 0.002, radius(top) - 0.004, 0.8, 200);
     ring(mesh, top - 0.03, radius(top) - 0.008, 0.25, 40);
 

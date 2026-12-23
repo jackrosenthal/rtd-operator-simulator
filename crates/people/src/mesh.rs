@@ -88,6 +88,12 @@ impl Mesh {
         group.map_or(Vec::new(), |g| g.1[triangle * 3..triangle * 3 + 3].to_vec())
     }
 
+    /// Every triangle.
+    pub fn corners_all(&self) -> Vec<[Vertex; 3]> {
+        let all = self.groups.iter().flat_map(|g| g.1.as_chunks::<3>().0);
+        all.map(|t| t.map(|i| self.vertices[i as usize])).collect()
+    }
+
     pub fn lock(&mut self, material: MaterialId, triangle: usize) {
         let corners = self.corners(material, triangle);
         self.locked.extend(corners);

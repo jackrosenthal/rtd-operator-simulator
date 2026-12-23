@@ -26,6 +26,10 @@ in `$RTD_SIM_DATA`, or `~/.local/share/rtd-sim` by default.  After an update of
 the game, `cargo run --release -p rtd-data -- build` rebuilds the packs without
 downloading.
 
+The first run downloads about 10 GB, of which 6 GB are models of people that the
+command deletes after packing them.  `cargo run --release -p rtd-data -- people`
+packs only the people.
+
 ## Playing
 
 ```sh

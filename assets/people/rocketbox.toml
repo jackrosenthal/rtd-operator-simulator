@@ -1,0 +1,2126 @@
+# Avatars from the Microsoft Rocketbox library, installed by
+# `rtd-data people`.  `about` is documented in `rtd_core::people::About`.
+
+commit = "0943055db6ec570bcef9f2c8b41c9e5467c808f9"
+
+[[avatar]]
+name = "Business_Female_01"
+about.woman = true
+about.age = 35
+about.tone = 7
+about.hair = "Short"
+about.head = true
+about.outfits = ["Suit", "Office"]
+about.warmth = [0.2, 0.75]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Business_Female_01/Export/Business_Female_01_facial.fbx", "bf886b61087bf494431c5124bffe2f3d2cb80887fd19daeaec19abb72ae14868"],
+  ["Professions/Business_Female_01/Textures/f014_body_color.tga", "168c58454bf7c28171c6f4bf2e7be2106bd0285aea576ff4076a2168d8d97aec"],
+  ["Professions/Business_Female_01/Textures/f014_body_normal.tga", "afef9ffc32cc32a98fa874861bf88047a5a465af657dc998af4007912841f1fc"],
+  ["Professions/Business_Female_01/Textures/f014_head_color.tga", "8a4f4762f69b67a4f40e80436b66e359d319606874895e0e02e51aba15a9ffd2"],
+  ["Professions/Business_Female_01/Textures/f014_head_normal.tga", "31a9b1e4343698b58a2fc34b3b630e3672067b20b5c05849c3dea37b1710f3d1"],
+  ["Professions/Business_Female_01/Textures/f014_opacity_color.tga", "2bbcf46ac04f0e913e06e36c90a7d53198c7db99d614c70dca80f0d1a95d8390"],
+]
+
+[[avatar]]
+name = "Business_Female_02"
+about.woman = true
+about.age = 54
+about.tone = 2
+about.hair = "Medium"
+about.head = true
+about.outfits = ["Office", "Dressy", "Casual"]
+about.warmth = [0.4, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Business_Female_02/Export/Business_Female_02_facial.fbx", "04dcae60a2386a2e2b2799aeafc6335c532db7c4b322db3e50fbea4b056556a6"],
+  ["Professions/Business_Female_02/Textures/f015_body_color.tga", "60b84f3ba5315a76d324569e4ebee6d6bd7a461344158e5b0ef782d667db8285"],
+  ["Professions/Business_Female_02/Textures/f015_body_normal.tga", "104603dc18c9569e44592c6f168fe7d28e666d1bd1439d72035fe006a6d917ba"],
+  ["Professions/Business_Female_02/Textures/f015_glasses_normal.tga", "1b40b39bff1898c79e9ddbc0fea240018f0c0950c0ea90d759eb0fd68cb5c4c5"],
+  ["Professions/Business_Female_02/Textures/f015_glasses_opacity_color.tga", "f9ece0a65d4771eaf9b6db864bb5898519f84fc23345ad0fa05b9dadb47d3555"],
+  ["Professions/Business_Female_02/Textures/f015_head_color.tga", "0df4e3f107cb1b06576894617121e53642e5b2d480b88c2a321ba2c4632a1014"],
+  ["Professions/Business_Female_02/Textures/f015_head_normal.tga", "7ff5ade4f86f7fd2f4425f7417515c50491bfefcaada01a11563c9c5e068c65d"],
+  ["Professions/Business_Female_02/Textures/f015_opacity_color.tga", "15cff3cd49521da8679ee0087c8aa2b8414c2b3a0cc9ec775c5225ef1dec6b81"],
+]
+
+[[avatar]]
+name = "Business_Female_03"
+about.woman = true
+about.age = 46
+about.tone = 2
+about.hair = "Medium"
+about.head = true
+about.outfits = ["Suit", "Office", "Dressy"]
+about.warmth = [0.25, 0.7]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Professions/Business_Female_03/Export/Business_Female_03_facial.fbx", "20210d05e7e4d2ca368f3605ce91e0d552a7ba74659f09f0add1f0b9bbe27bdc"],
+  ["Professions/Business_Female_03/Textures/f016_body_color.tga", "25876a06194932b7e36d5b10cf123e6f317e8055dd335690851d23812cf916ea"],
+  ["Professions/Business_Female_03/Textures/f016_body_normal.tga", "5ae33c019ad8319ce69e67c8ad40c4e5d8a5a70681558c976e1450069d239f03"],
+  ["Professions/Business_Female_03/Textures/f016_head_color.tga", "cd7b9b7fa318866143cb1c5b118455545e36b5ef3cd86155f4096bcacfe2f4e2"],
+  ["Professions/Business_Female_03/Textures/f016_head_normal.tga", "4572172bff449872dd78854f243b1b441cab367732af9b313762cbf9a29dbdda"],
+  ["Professions/Business_Female_03/Textures/f016_opacity_color.tga", "b474fbbead89fbbecf6d05d152295c5fe9e1dab2cc0c76aa7ab49d5da70b24f8"],
+]
+
+[[avatar]]
+name = "Business_Female_04"
+about.woman = true
+about.age = 29
+about.tone = 2
+about.hair = "Ponytail"
+about.head = true
+about.outfits = ["Suit", "Office"]
+about.warmth = [0.2, 0.7]
+about.top = "pattern"
+about.bottom = "pattern"
+files = [
+  ["Professions/Business_Female_04/Export/Business_Female_04_facial.fbx", "3f2365c9e74c9c341d6656b80ce512f4131a5fa6450057d6ffe07a637134e00e"],
+  ["Professions/Business_Female_04/Textures/f020_body_color.tga", "5bf0a4789c1bd3f73c63062c68dacc70c09144b0be48c08095e35ddbbb6f060a"],
+  ["Professions/Business_Female_04/Textures/f020_body_normal.tga", "a4b3cf6c1098f5b639b5a31b4c4be46896cc9fa1239b51d063ef221c4dad136c"],
+  ["Professions/Business_Female_04/Textures/f020_head_color.tga", "b2ea878de23e30d80ce5a1097b1a51b3736a4deee4c6b20dc8b3c996ac9a91a5"],
+  ["Professions/Business_Female_04/Textures/f020_head_normal.tga", "2f703a3d84582605d61adc6d604a85bda6c91b0fd775614e9e98b4f823426960"],
+  ["Professions/Business_Female_04/Textures/f020_opacity_color.tga", "d6bb4ddde05c1dcddd829db99e0f0ef4416d05cdb94e1e6770779724aa3f696f"],
+]
+
+[[avatar]]
+name = "Business_Male_01"
+about.woman = false
+about.age = 30
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Suit"]
+about.warmth = [0.1, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Business_Male_01/Export/Business_Male_01_facial.fbx", "b67ec2bf6ed22c8b9401ce4f528de1b87632514db6d90225f54be2f78d712a0c"],
+  ["Professions/Business_Male_01/Textures/m005_body_color.tga", "d60e18359910606900af6a5eff1aeb46b7e4dcbe981964af53be4a9342e17c14"],
+  ["Professions/Business_Male_01/Textures/m005_body_normal.tga", "602bf01daadd93e65d0c87200f1363c885da984b3fa3a5c657ec03e72f434301"],
+  ["Professions/Business_Male_01/Textures/m005_head_color.tga", "a0f95b2f4b17b92c6c0bd21c2a76ae7e2b561f6623c33ef3e83c35dba75d210a"],
+  ["Professions/Business_Male_01/Textures/m005_head_normal.tga", "230763a0bb95886e03f623172aeb16daa456c0a47c43c052eccd3cd91608a138"],
+  ["Professions/Business_Male_01/Textures/m005_opacity_color.tga", "7793ea45a31c2153cf1ef7319ce67c60fd6c84d59767ceb3e9f7f88160a720d9"],
+]
+
+[[avatar]]
+name = "Business_Male_02"
+about.woman = false
+about.age = 31
+about.tone = 4
+about.hair = "Short"
+about.east_asian = true
+about.head = true
+about.outfits = ["Suit", "Office"]
+about.warmth = [0.1, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Business_Male_02/Export/Business_Male_02_facial.fbx", "05421c5f48366cafd00a1186e0f044276439719211a3c0777cb6e75adcbd52c2"],
+  ["Professions/Business_Male_02/Textures/m008_body_color.tga", "63155667b314dd4a3352dd6652ff47ac007010468c020fb4ae9cc7ed5b6c8065"],
+  ["Professions/Business_Male_02/Textures/m008_body_normal.tga", "c0c2156e63f06a5a32c53e85fc1f78b6671f3e5a23855ffd1f76f370f9714c50"],
+  ["Professions/Business_Male_02/Textures/m008_head_color.tga", "4a8a1591ef002a79518913fe47f33018341886bc956096a6f63f9fdace4b478b"],
+  ["Professions/Business_Male_02/Textures/m008_head_normal.tga", "b68a53588ad659a21046ef9dd687671f41efa7745d1e4ebd1d6f86e3adcef46d"],
+  ["Professions/Business_Male_02/Textures/m008_opacity_color.tga", "a17361aecc6a53a6b0cede4bebddb36f3a8cb67ed6f469814d5a511e2eef4dd2"],
+]
+
+[[avatar]]
+name = "Business_Male_03"
+about.woman = false
+about.age = 36
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Suit"]
+about.warmth = [0.1, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Business_Male_03/Export/Business_Male_03_facial.fbx", "f6fa4873d9f4a923fef7e6174556cbc0b9c7e70f214779fd93cfa8674614970d"],
+  ["Professions/Business_Male_03/Textures/m020_body_color.tga", "fc5b3f2b9f54c720365b6f7feffe48e6a3bf8b923087a1b9983ce9304f4030f6"],
+  ["Professions/Business_Male_03/Textures/m020_body_normal.tga", "62db1e8829feeb12721a86d28e97049505181044606022d6f3381e2707127a41"],
+  ["Professions/Business_Male_03/Textures/m020_head_color.tga", "a2991d6c6a313ed9e8483ba94e0d5fc16c981a09873a792adebde5b8736bc3c5"],
+  ["Professions/Business_Male_03/Textures/m020_head_normal.tga", "d8285d5ea2ad747a3d8659f4c33a7283926f853d0b427f5e5f12d076318f6270"],
+  ["Professions/Business_Male_03/Textures/m020_opacity_color.tga", "bdf589201336169ca659fac8652fc2b4105fc1634363a5cc461c8a8fa32679a2"],
+]
+
+[[avatar]]
+name = "Business_Male_04"
+about.woman = false
+about.age = 50
+about.tone = 2
+about.hair = "Bald"
+about.head = true
+about.outfits = ["Office", "Dressy", "Casual"]
+about.warmth = [0.25, 0.65]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Business_Male_04/Export/Business_Male_04_facial.fbx", "af940f866c1bc087c816999fd68941b9b370ed36084bf54b80a0ff3985c47e70"],
+  ["Professions/Business_Male_04/Textures/m015_body_color.tga", "cb5e2a26dbd67f2ebe4cae00c204d5740f17c3eeec3dd1376568df9f26f49ba6"],
+  ["Professions/Business_Male_04/Textures/m015_body_normal.tga", "00772b8335ca947db9ef0aaeb839ff3289cfc6b3b4667d7205f964df59069fc3"],
+  ["Professions/Business_Male_04/Textures/m015_head_color.tga", "45c56d522276b146a824d76aaa7167d96f8b6a2849e0682246f4b161464e6e9c"],
+  ["Professions/Business_Male_04/Textures/m015_head_normal.tga", "2d66095b9e84b49f57b4171b7e0450510d6a299dffeedcb6dc4a466e43196e2b"],
+]
+
+[[avatar]]
+name = "Business_Male_05"
+about.woman = false
+about.age = 33
+about.tone = 6
+about.hair = "Buzzed"
+about.head = true
+about.outfits = ["Suit", "Dressy"]
+about.warmth = [0.1, 0.8]
+about.top = "pattern"
+about.bottom = "pattern"
+files = [
+  ["Professions/Business_Male_05/Export/Business_Male_05_facial.fbx", "52b0e9f70fb2954702dae3092b1af51946fb59a4b523b5d265271ff449d21f94"],
+  ["Professions/Business_Male_05/Textures/m016_body_color.tga", "2c4b2bae2ce46ba75516ee23d4e58e63c75183fde3b9336f079f071d33276a89"],
+  ["Professions/Business_Male_05/Textures/m016_body_normal.tga", "4054353329588fc7e88aaaf708132bc135e0a041ec76d13f2551d05b21145b1a"],
+  ["Professions/Business_Male_05/Textures/m016_head_color.tga", "fc70452d6916baa122078ffe759a1278b8ae44993b3aa570c250b5d40f0ea666"],
+  ["Professions/Business_Male_05/Textures/m016_head_normal.tga", "3a02e39319b23c3bc239a9807991e37370778a5c7f432b1ea7973f49a31584e5"],
+]
+
+[[avatar]]
+name = "Business_Male_06"
+about.woman = false
+about.age = 33
+about.tone = 3
+about.hair = "Short"
+about.head = true
+about.outfits = ["Office", "Retail", "Security"]
+about.warmth = [0.0, 0.5]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Business_Male_06/Export/Business_Male_06_facial.fbx", "5160c0c5f3cd153081e8caff98ecdf621913f3fa341d4ca892b531338ff5206e"],
+  ["Professions/Business_Male_06/Textures/m025_body_color.tga", "36abf3edc359181188961d24fa59e7140f32e2f328d1ba7b3d644aa8477b3a22"],
+  ["Professions/Business_Male_06/Textures/m025_body_normal.tga", "cc7f8ba1360808bc82d122746f2a76fd38d590bbb92a265040363a4f895124a7"],
+  ["Professions/Business_Male_06/Textures/m025_head_color.tga", "5f0ab4b879f0bd8834390a2ad6f3c99b6a7821c6293ec1bcb17fa1ba87f0cf39"],
+  ["Professions/Business_Male_06/Textures/m025_head_normal.tga", "9f699e14d05b13a1823df73e9ed1da11054075df524cbebdce548f02e3d038ff"],
+]
+
+[[avatar]]
+name = "Business_Male_07"
+about.woman = false
+about.age = 66
+about.tone = 2
+about.hair = "Bald"
+about.head = true
+about.outfits = ["Office"]
+about.warmth = [0.0, 0.5]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Business_Male_07/Export/Business_Male_07_facial.fbx", "6f6aecd35a509ee3e42a9db31f3f6612ef400d79457297fed0d6a0457c4854e9"],
+  ["Professions/Business_Male_07/Textures/m018_body_color.tga", "e95d6b706c641e72f45ab02191e8edc1af6b25839ae6362762b39d0958e4cea0"],
+  ["Professions/Business_Male_07/Textures/m018_body_normal.tga", "911523a8f0884276b0799d88f2b835f86dd96ed119ae7eb96e5b1dcbd706e644"],
+  ["Professions/Business_Male_07/Textures/m018_head_color.tga", "2e25f8fd67c914a5c01ace3768b78584a778344793ac63982b33ac6e86f1eff2"],
+  ["Professions/Business_Male_07/Textures/m018_head_normal.tga", "23fad7841cbb211a2da20477c3016722af1dfca24407e2bd5a34db5b4496d87e"],
+]
+
+[[avatar]]
+name = "Chef_Female_01"
+about.woman = true
+about.age = 30
+about.tone = 3
+about.hair = "Medium"
+about.wears = "ChefHat"
+about.outfits = ["Kitchen"]
+about.warmth = [0.0, 0.7]
+about.top = "fixed"
+about.bottom = "solid"
+files = [
+  ["Professions/Chef_Female_01/Export/Chef_Female_01_facial.fbx", "e9d8f001ab5018c4426dff387c50d766d6a42da55569c92a57be119f52ae2ff7"],
+  ["Professions/Chef_Female_01/Textures/f110_body_color.tga", "1569cfef7176687409b8fe037110a18a760bdc093b355bd577adc71e7cecd0ab"],
+  ["Professions/Chef_Female_01/Textures/f110_body_normal.tga", "f2a3f0b7e1616b4ca6e14c03011d19899dc20a75ecdc51f3695070ed490b0bca"],
+  ["Professions/Chef_Female_01/Textures/f110_head_color_a.tga", "92030fb20c5e64469883a41bfcf249a221af48d0e35c1dcc68655a932b478e17"],
+  ["Professions/Chef_Female_01/Textures/f110_head_normal_a.tga", "6d32fca8c908c5bad7d6be7ff0b5ec5da043243ed3fc0b29247533d6597f764a"],
+]
+
+[[avatar]]
+name = "Construction_Female_01"
+about.woman = true
+about.age = 30
+about.tone = 2
+about.hair = "Short"
+about.outfits = ["HighVisibility"]
+about.warmth = [0.0, 0.8]
+about.top = "fixed"
+about.bottom = "solid"
+about.gloves = true
+files = [
+  ["Professions/Construction_Female_01/Export/Construction_Female_01_facial.fbx", "8b3181926036da316bba73d2340a438a7561f709885529c6684261b5a2090206"],
+  ["Professions/Construction_Female_01/Textures/f101_body_color.tga", "1d7cc8b2e04c1664de8243642ffdbb21b97ddc8d004819b13a2bba0123f53145"],
+  ["Professions/Construction_Female_01/Textures/f101_body_normal.tga", "deb82be55db00adfa2984653a6f835589cf6c7981a3b06749fcb6d05bf328136"],
+  ["Professions/Construction_Female_01/Textures/f101_head_color.tga", "2c97fa8deac807f40ddb43b628f5ac6ec6866dc9429d17ade1a54a4323ab2e4a"],
+  ["Professions/Construction_Female_01/Textures/f101_head_normal.tga", "47ac5df41b1f3133bffd343559169c003c4a0627ad91c817f19ae33938120e4c"],
+  ["Professions/Construction_Female_01/Textures/f101_helmet_color.tga", "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"],
+  ["Professions/Construction_Female_01/Textures/f101_helmet_normal.tga", "0e9b4e8f07834e13b3b0ff8c19ce963af9efe9438e51a298238784cb18d0b83f"],
+]
+
+[[avatar]]
+name = "Construction_Male_01"
+about.woman = false
+about.age = 45
+about.tone = 3
+about.hair = "Short"
+about.outfits = ["Casual", "Outdoor", "HighVisibility"]
+about.warmth = [0.25, 0.6]
+about.top = "pattern"
+about.bottom = "solid"
+files = [
+  ["Professions/Construction_Male_01/Export/Construction_Male_01_facial.fbx", "5331813c4e0419429ce71fcad976d59d8aa7b366ea2f7187d2449259b61c1f0d"],
+  ["Professions/Construction_Male_01/Textures/m111_body_color.tga", "e1936c0b0c35e6c9fa2b43734513c0c381627e1ae5c42f9ff7ee361e34a4ed0e"],
+  ["Professions/Construction_Male_01/Textures/m111_body_normal.tga", "723bdf1728b218e3a937b483756a14148e9c215ca7c14f33cd2bb12358512945"],
+  ["Professions/Construction_Male_01/Textures/m111_head_color.tga", "27b3cea6654c2ef31bc8410db9d7dc53ebacf6babf9a49dd91f26cd8e076993e"],
+  ["Professions/Construction_Male_01/Textures/m111_head_normal.tga", "e5147c0423011912433538c43d5d58f5c8dd1101befbbd8f462e9bb8e398a203"],
+  ["Professions/Construction_Male_01/Textures/m111_helmet_color.tga", "b6c8690a8e110b4f3075282e2fefa2cc6004b7912952f277697c63d114dbbd8d"],
+  ["Professions/Construction_Male_01/Textures/m111_helmet_normal.tga", "42e7b8cff94bd0d984d12a83ec04e11cc899d73415f2e0d56a8f3ded8308be4d"],
+  ["Professions/Construction_Male_01/Textures/m111_opacity_color.tga", "45a2ffb28682599e8a4424e0b1148eb1996b09c481882b1b0be4877fa7ecf20d"],
+  ["Professions/Construction_Male_01/Textures/m111_opacity_normal.tga", "98490261100d4ea80ed06c543cfee5040005e5aab29be970045d16de93611f2e"],
+  ["Professions/Construction_Male_01/Textures/m111_tools_color.tga", "a2c99065c0abbc80edd4f509101c003cd1c564c9887b5ec60755c0772d4466e1"],
+  ["Professions/Construction_Male_01/Textures/m111_tools_normal.tga", "81ab5dfd694d0800c5704d018f7dedcf88f6abaa4cd87e077b8ab742bb6245d4"],
+]
+
+[[avatar]]
+name = "Construction_Male_02"
+about.woman = false
+about.age = 62
+about.tone = 2
+about.hair = "Short"
+about.outfits = ["HighVisibility", "Layered"]
+about.warmth = [0.2, 0.7]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Construction_Male_02/Export/Construction_Male_02_facial.fbx", "714656cf62797d1185cb8184eed7218c0aaca997fc8dd8398757a20879e4eeb9"],
+  ["Professions/Construction_Male_02/Textures/m101_body_color.tga", "193f8332af1c4b5a2fd5de8d811c76cd35ab77c28ffb38910366f85f1ff8227c"],
+  ["Professions/Construction_Male_02/Textures/m101_body_normal.tga", "cf048856fde70a4fed118e163fb398a7aff8f7b3e4200f27d232cf3916470eb3"],
+  ["Professions/Construction_Male_02/Textures/m101_head_color.tga", "e78198aaa2f4ce94e4ac884947e0775ad5dec913601997525ca573f1fc9cfed5"],
+  ["Professions/Construction_Male_02/Textures/m101_head_normal.tga", "0015393f60142533358138a531f134508c0fa3f72afeba9f2a24621cf4abc996"],
+  ["Professions/Construction_Male_02/Textures/m101_helmet_color.tga", "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"],
+  ["Professions/Construction_Male_02/Textures/m101_helmet_normal.tga", "0e9b4e8f07834e13b3b0ff8c19ce963af9efe9438e51a298238784cb18d0b83f"],
+]
+
+[[avatar]]
+name = "Construction_Male_03"
+about.woman = false
+about.age = 40
+about.tone = 9
+about.hair = "Buzzed"
+about.outfits = ["HighVisibility", "Casual"]
+about.warmth = [0.1, 0.6]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Construction_Male_03/Export/Construction_Male_03_facial.fbx", "3e8ccffe1c8c6a8d4b2f5871a3186a23007076711eeb541ffec45fc0c5902c96"],
+  ["Professions/Construction_Male_03/Textures/m102_body_color.tga", "b12140e2779ead0a02bae99e6aa8eb0cd380286800f92e3c7acb73200f046189"],
+  ["Professions/Construction_Male_03/Textures/m102_body_normal.tga", "ce26d6b0bcdd8865be59b38548decd06bb8829a67496eac69379274dc7029a33"],
+  ["Professions/Construction_Male_03/Textures/m102_head_color.tga", "243f0cf421a8c8f150284d50a4095f8f5e9ac7f4097b538f22d2fe40b030f696"],
+  ["Professions/Construction_Male_03/Textures/m102_head_normal.tga", "97c2fbe230cba847f70cb070f9efec611bdb342685afcd6dd58403795537c9da"],
+  ["Professions/Construction_Male_03/Textures/m102_helmet_color.tga", "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"],
+  ["Professions/Construction_Male_03/Textures/m102_helmet_normal.tga", "0e9b4e8f07834e13b3b0ff8c19ce963af9efe9438e51a298238784cb18d0b83f"],
+  ["Professions/Construction_Male_03/Textures/m102_tools_color.tga", "a2c99065c0abbc80edd4f509101c003cd1c564c9887b5ec60755c0772d4466e1"],
+  ["Professions/Construction_Male_03/Textures/m102_tools_normal.tga", "81ab5dfd694d0800c5704d018f7dedcf88f6abaa4cd87e077b8ab742bb6245d4"],
+]
+
+[[avatar]]
+name = "Construction_Male_04"
+about.woman = false
+about.age = 30
+about.tone = 2
+about.hair = "Short"
+about.outfits = ["HighVisibility"]
+about.warmth = [0.0, 0.3]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Construction_Male_04/Export/Construction_Male_04_facial.fbx", "f5dea5a730021b0ab66788913bcb645743b5bfe3d0e7c8317d640bf2f7c9f479"],
+  ["Professions/Construction_Male_04/Textures/m103_body_color.tga", "80e27cd65c5f4f81becbb47221c6a7ca82e29e3ac69b361fa188bb824d29e7c4"],
+  ["Professions/Construction_Male_04/Textures/m103_body_normal.tga", "74e0ef998fbf498953bb8d07bc8a1ef5a7e318a53710206024117d0336d48382"],
+  ["Professions/Construction_Male_04/Textures/m103_head_color.tga", "159faae75fa8bbb31831718c55f327423e82f32f6799cf482d9e6193e686151f"],
+  ["Professions/Construction_Male_04/Textures/m103_head_normal.tga", "1a93046e5c96ead83cb63819b923ac4847c13e86b20c4724b8dc46c2cc7d05ca"],
+  ["Professions/Construction_Male_04/Textures/m103_helmet_color.tga", "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"],
+  ["Professions/Construction_Male_04/Textures/m103_helmet_normal.tga", "0e9b4e8f07834e13b3b0ff8c19ce963af9efe9438e51a298238784cb18d0b83f"],
+  ["Professions/Construction_Male_04/Textures/m103_tools_color.tga", "a2c99065c0abbc80edd4f509101c003cd1c564c9887b5ec60755c0772d4466e1"],
+  ["Professions/Construction_Male_04/Textures/m103_tools_normal.tga", "81ab5dfd694d0800c5704d018f7dedcf88f6abaa4cd87e077b8ab742bb6245d4"],
+]
+
+[[avatar]]
+name = "Construction_Male_05"
+about.woman = false
+about.age = 45
+about.tone = 2
+about.hair = "Short"
+about.outfits = ["HighVisibility", "Layered"]
+about.warmth = [0.2, 0.7]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Construction_Male_05/Export/Construction_Male_05_facial.fbx", "bfeaec4663a64ce836f439c93ca177fb4e1cbfaebe972a545464198b0636ca8c"],
+  ["Professions/Construction_Male_05/Textures/m104_body_color.tga", "5f3fd75aa79a0f985f36b311aed779f74e06b4c331161427390170b2b6d9233e"],
+  ["Professions/Construction_Male_05/Textures/m104_body_normal.tga", "80cc8f75d83ebc7be632ab43f454d6df7b4e7b7de527583cf084ae782539daea"],
+  ["Professions/Construction_Male_05/Textures/m104_head_color.tga", "9fe8fb0c1f21dfc333f5749bef421290fc9c8d9072438d4e3905955096fd18a0"],
+  ["Professions/Construction_Male_05/Textures/m104_head_normal.tga", "f01185bf2d55594d7cf2f54577fc0a060ca6905db407da076acbad2a6bbc02d7"],
+  ["Professions/Construction_Male_05/Textures/m104_helmet_color.tga", "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"],
+  ["Professions/Construction_Male_05/Textures/m104_helmet_normal.tga", "0e9b4e8f07834e13b3b0ff8c19ce963af9efe9438e51a298238784cb18d0b83f"],
+]
+
+[[avatar]]
+name = "Construction_Male_06"
+about.woman = false
+about.age = 28
+about.tone = 3
+about.hair = "Short"
+about.outfits = ["HighVisibility"]
+about.warmth = [0.1, 0.6]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Construction_Male_06/Export/Construction_Male_06_facial.fbx", "8d74fd77e3a84ace3d160f319f758eba7854858f7f7ebc39778f8ebc46e2a3c4"],
+  ["Professions/Construction_Male_06/Textures/m105_body_color.tga", "aabc3b8184f2363e1a80b6b0b92df78e4165c92c267ad6dd5596144b31e96d0b"],
+  ["Professions/Construction_Male_06/Textures/m105_body_normal.tga", "9ab8c3ef327d6241743e2f156415aefdf2b21af7770558873ef72ff5e8d36318"],
+  ["Professions/Construction_Male_06/Textures/m105_head_color.tga", "229c2a784c9dc160edfc570d7d0d29deed4702e2f3a0163770b79571280f85d2"],
+  ["Professions/Construction_Male_06/Textures/m105_head_normal.tga", "aadbd3da00d9af069a433c4e55c277bf4c7c40cc745a8813d13a63ba4d4acc7c"],
+  ["Professions/Construction_Male_06/Textures/m105_helmet_color.tga", "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"],
+  ["Professions/Construction_Male_06/Textures/m105_helmet_normal.tga", "0e9b4e8f07834e13b3b0ff8c19ce963af9efe9438e51a298238784cb18d0b83f"],
+  ["Professions/Construction_Male_06/Textures/m105_tools_color.tga", "a2c99065c0abbc80edd4f509101c003cd1c564c9887b5ec60755c0772d4466e1"],
+  ["Professions/Construction_Male_06/Textures/m105_tools_normal.tga", "81ab5dfd694d0800c5704d018f7dedcf88f6abaa4cd87e077b8ab742bb6245d4"],
+]
+
+[[avatar]]
+name = "Construction_Male_07"
+about.woman = false
+about.age = 32
+about.tone = 3
+about.hair = "Short"
+about.outfits = ["HighVisibility"]
+about.warmth = [0.0, 0.8]
+about.top = "fixed"
+about.bottom = "solid"
+files = [
+  ["Professions/Construction_Male_07/Export/Construction_Male_07_facial.fbx", "cdf7ce4caf44e72aa9d9216e4d0f9d37c35e31e73b02377543f5104c638d375e"],
+  ["Professions/Construction_Male_07/Textures/m107_body_color.tga", "8472cafe735a8b3f495dcd1021a92f0468ea720d7cfce86cdd85911ed1fed565"],
+  ["Professions/Construction_Male_07/Textures/m107_body_normal.tga", "456a2e503575091125762374feaf55b68c7c463ae2723dc1e0697650ae6f375c"],
+  ["Professions/Construction_Male_07/Textures/m107_head_color.tga", "d143f1cfef994f440840564cc4955e5f17a1c7a40d15f9cb0f5a20f358da9075"],
+  ["Professions/Construction_Male_07/Textures/m107_head_normal.tga", "d42929fb289e0463156fa0eca792cce9d02724f6de863c03a360695e6394f845"],
+  ["Professions/Construction_Male_07/Textures/m107_helmet_color.tga", "5177905cdddefd5fe0729b0b7d3b8bf187b5d7c1d278bbf83c130070148436c0"],
+  ["Professions/Construction_Male_07/Textures/m107_helmet_normal.tga", "0e9b4e8f07834e13b3b0ff8c19ce963af9efe9438e51a298238784cb18d0b83f"],
+]
+
+[[avatar]]
+name = "Construction_Male_08"
+about.woman = false
+about.age = 36
+about.tone = 5
+about.hair = "Short"
+about.outfits = ["HighVisibility"]
+about.warmth = [0.0, 0.8]
+about.top = "fixed"
+about.bottom = "solid"
+about.gloves = true
+files = [
+  ["Professions/Construction_Male_08/Export/Construction_Male_08_facial.fbx", "d2e2320b7abb3c7a5564e36ea4036c664c642f2bae27b85d61fc91658dee848d"],
+  ["Professions/Construction_Male_08/Textures/m108_body_color.tga", "1d7cc8b2e04c1664de8243642ffdbb21b97ddc8d004819b13a2bba0123f53145"],
+  ["Professions/Construction_Male_08/Textures/m108_body_normal.tga", "deb82be55db00adfa2984653a6f835589cf6c7981a3b06749fcb6d05bf328136"],
+  ["Professions/Construction_Male_08/Textures/m108_head_color.tga", "828e8922f487dcb20ef366cf4a90c749d41033b87bcd232154993a0c88a5db1e"],
+  ["Professions/Construction_Male_08/Textures/m108_head_normal.tga", "8748e327f972d34809029560fbafc7a15edfe2fd2e5fe2424202afc853dcee19"],
+  ["Professions/Construction_Male_08/Textures/m108_helmet_color.tga", "5b9f70e2cefb06ad4fdc76a5e3e84b35f9c72f07f397100c2ecc7eeccc3ea5b2"],
+  ["Professions/Construction_Male_08/Textures/m108_helmet_normal.tga", "0e9b4e8f07834e13b3b0ff8c19ce963af9efe9438e51a298238784cb18d0b83f"],
+]
+
+[[avatar]]
+name = "Delivery_Male_01"
+about.woman = false
+about.age = 35
+about.tone = 3
+about.hair = "Short"
+about.beard = "Beard"
+about.wears = "Beanie"
+about.head = true
+about.outfits = ["Casual", "Outdoor", "Layered"]
+about.warmth = [0.3, 0.75]
+about.top = "pattern"
+about.bottom = "solid"
+files = [
+  ["Professions/Delivery_Male_01/Export/Delivery_Male_01_facial.fbx", "0fd3a0d51bcbf53e1cfb50ceb82ba708ae0728501613b3b33679e53723b5dd5b"],
+  ["Professions/Delivery_Male_01/Textures/m112_body_color.tga", "11a38aea3b9298570f534c4c496f5db7ecfbbcec158f844bfb2c194ebc6d632e"],
+  ["Professions/Delivery_Male_01/Textures/m112_body_normal.tga", "95cbb7359a54740cbdf27af5929c45cb704f16c18063a35131e4ce2a065fbbe5"],
+  ["Professions/Delivery_Male_01/Textures/m112_head_color.tga", "b71fec9a9ed3afde8002b5f101056f52a93982ee733e2573b8041fd8f28bb1d8"],
+  ["Professions/Delivery_Male_01/Textures/m112_head_normal.tga", "a776ad07a2cc8f7db8a983d894f78dd36eb4163b99d48b968a58fdff5d63566a"],
+]
+
+[[avatar]]
+name = "Female_Adult_01"
+about.woman = true
+about.age = 25
+about.tone = 2
+about.hair = "Ponytail"
+about.head = true
+about.outfits = ["Casual", "Retail", "Office"]
+about.warmth = [0.0, 0.4]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_01/Export/Female_Adult_01_facial.fbx", "2e6ba71fb83a6899e3d4dd35da07fb5b078eef0c4d593f73d70cfc05dc4644cb"],
+  ["Adults/Female_Adult_01/Textures/f001_body_color.tga", "c038b01c5d05831c3f4e8c6daa18394e8a4851372acd3fcbdf30e7ee53c56cae"],
+  ["Adults/Female_Adult_01/Textures/f001_body_normal.tga", "86b9b5a5aa73bd97244b35f97f3799c31b3db70426d7d607cbdc2dd271ace346"],
+  ["Adults/Female_Adult_01/Textures/f001_head_color.tga", "0d3153c59c54908d5f5194ffe3a7d882351f0dd74f9ef44ab3a2f164a3bf9d8e"],
+  ["Adults/Female_Adult_01/Textures/f001_head_normal.tga", "522f3372283ea4161ed56d85471be15e02628df73a966447e4456bc169d310b2"],
+  ["Adults/Female_Adult_01/Textures/f001_opacity_color.tga", "12c9c366814e665687fe64056421213686b50a972a5ad47295f247d6a8ff7369"],
+]
+
+[[avatar]]
+name = "Female_Adult_02"
+about.woman = true
+about.age = 32
+about.tone = 2
+about.hair = "Ponytail"
+about.head = true
+about.outfits = ["Office", "Casual", "Dressy"]
+about.warmth = [0.3, 0.65]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Adults/Female_Adult_02/Export/Female_Adult_02_facial.fbx", "befeeba2248dcb59e5a2875301b0192c8beaa1f14051a642840cfce9c9cdb053"],
+  ["Adults/Female_Adult_02/Textures/f002_body_color.tga", "94577d184374270beef531394253c864483b9b9cb2c58e30ecd9364e8baa9f29"],
+  ["Adults/Female_Adult_02/Textures/f002_body_normal.tga", "02946f0f65850d58da08f9ed25b5b274089dfa4b2c27f171189d134cf50f6a08"],
+  ["Adults/Female_Adult_02/Textures/f002_head_color.tga", "a258f150c9a185d0335b74bd16acb8f4c18eabf469e2e2ea97066e20aa475a66"],
+  ["Adults/Female_Adult_02/Textures/f002_head_normal.tga", "9ae08c26e7c51524cceaa21c6a5d299b905b2af62291f896e438feeaa838f59a"],
+  ["Adults/Female_Adult_02/Textures/f002_opacity_color.tga", "6f6bde560371ac39cd65f8f1f26e0e7db8b8c7d6224c4139844a21593c962d45"],
+]
+
+[[avatar]]
+name = "Female_Adult_03"
+about.woman = true
+about.age = 27
+about.tone = 3
+about.hair = "Medium"
+about.east_asian = true
+about.head = true
+about.outfits = ["Casual", "Dressy"]
+about.warmth = [0.0, 0.25]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Adults/Female_Adult_03/Export/Female_Adult_03_facial.fbx", "918c3de818a49b58d21e6106ffe8622c5fe84e518f2fd172a36db2fe89146901"],
+  ["Adults/Female_Adult_03/Textures/f003_body_color.tga", "fc22fd6bd6686d5638bab7d24cdb435d180e6065325796b41b1966f047843e2c"],
+  ["Adults/Female_Adult_03/Textures/f003_body_normal.tga", "32dcbdb41b263b0286313bb1ff3bce05dd45e177080aefe4da9f42aa64af4993"],
+  ["Adults/Female_Adult_03/Textures/f003_head_color.tga", "4c45609d3385a5358378424f72615637e061ff56c66343a71045adc04b7a27df"],
+  ["Adults/Female_Adult_03/Textures/f003_head_normal.tga", "8b42537bb2d57cb5255b71072a424a0385e5c799af0e0fcfb5d8adefd7290aeb"],
+  ["Adults/Female_Adult_03/Textures/f003_opacity_color.tga", "31c5ae34c355c71aef8ec8c67ece37009f385a1081db378df5e7987158aec523"],
+]
+
+[[avatar]]
+name = "Female_Adult_04"
+about.woman = true
+about.age = 28
+about.tone = 2
+about.hair = "Bun"
+about.head = true
+about.outfits = ["Casual", "Outdoor"]
+about.warmth = [0.4, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_04/Export/Female_Adult_04_facial.fbx", "ce83b428828314ef675d1a64ca17d8c3d2178cc4f8b3e80273483f83f08748fb"],
+  ["Adults/Female_Adult_04/Textures/f004_body_color.tga", "02c1362ed7daed6cb3aac33dc85f8e635c9be29265c7d96515c8ca7230c50781"],
+  ["Adults/Female_Adult_04/Textures/f004_body_normal.tga", "01e3802e124c854ebfef58fd36f4dc188433e1d7a989a92cfd0699adaed0a947"],
+  ["Adults/Female_Adult_04/Textures/f004_head_color.tga", "61b418a825e85514541f28c5968e9e0a0d1897506f7c7bccd27eef336e1473ef"],
+  ["Adults/Female_Adult_04/Textures/f004_head_normal.tga", "f9e94fcc0952d60fc86eef3d737f46d53473ffc9e306984bf64570306d900823"],
+  ["Adults/Female_Adult_04/Textures/f004_opacity_color.tga", "cf9b868f3f2b9f48ee3d764d1b8f611df94167e393f6275c04779963b3ddd506"],
+]
+
+[[avatar]]
+name = "Female_Adult_05"
+about.woman = true
+about.age = 31
+about.tone = 2
+about.hair = "Medium"
+about.head = true
+about.outfits = ["Office", "Dressy", "Casual"]
+about.warmth = [0.3, 0.7]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_05/Export/Female_Adult_05_facial.fbx", "8fdc024d3a1088839712b9ea2510322d3e9b03e2f20b9f9554e4c7cb30f58d16"],
+  ["Adults/Female_Adult_05/Textures/f005_body_color.tga", "e15c1c5c0a7fca62be865c426c69ecad703da904d2456d040bbba73cedae8e81"],
+  ["Adults/Female_Adult_05/Textures/f005_body_normal.tga", "ec9178c102448266f0c910a5ba9b0e87ee4d57c8d3428a6db5cdb4e28e5d15c2"],
+  ["Adults/Female_Adult_05/Textures/f005_head_color.tga", "4e3be559aab4a52d5b55c65447daa8922e633cac049361386a185753d072f1e6"],
+  ["Adults/Female_Adult_05/Textures/f005_head_normal.tga", "9a700fa27b8d840c22b42534a34e69e47d919524885e589dba2394e055ae2c25"],
+  ["Adults/Female_Adult_05/Textures/f005_opacity_color.tga", "8573246d70931d4a2b0fc330024c2b3df4f450de368b4eedd21bb3276855d456"],
+]
+
+[[avatar]]
+name = "Female_Adult_06"
+about.woman = true
+about.age = 26
+about.tone = 4
+about.hair = "Long"
+about.wears = "Hijab"
+about.head = true
+about.outfits = ["Casual", "Office", "Dressy", "SchoolClothes", "Layered"]
+about.warmth = [0.0, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+about.whole = true
+files = [
+  ["Adults/Female_Adult_06/Export/Female_Adult_06_facial.fbx", "b91c6e50deea83521f71f1d75b08bd1b34ef81d9b5ca4daf71a40ed64cf2ae90"],
+  ["Adults/Female_Adult_06/Textures/f202_body_color.tga", "df4f7dfa0dd1b7fea8ec723be18d00cbb511698a933a05add9d219860e71e51f"],
+  ["Adults/Female_Adult_06/Textures/f202_body_normal.tga", "2695e77a9bf3bceee2afb4d2e233c08eae01b37bb14c460d6ff27c00767f63ee"],
+  ["Adults/Female_Adult_06/Textures/f202_head_color.tga", "1b625b6c5a3861c72284fe03707a27bca50ded1c33d0b563b867aad9aaf5d828"],
+  ["Adults/Female_Adult_06/Textures/f202_head_normal.tga", "1c75e22ee39269e831b5fe7458780d290578fd2bb79e3bc26e95a91dc6e798f9"],
+  ["Adults/Female_Adult_06/Textures/f202_opacity_color.tga", "8c7268f2057365ebd3b318e9e2802871185ee7e44b5ff401d4ce8a14f0cebf70"],
+]
+
+[[avatar]]
+name = "Female_Adult_07"
+about.woman = true
+about.age = 30
+about.tone = 3
+about.hair = "Ponytail"
+about.head = true
+about.outfits = ["Casual", "Office", "Dressy"]
+about.warmth = [0.4, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_07/Export/Female_Adult_07_facial.fbx", "88b359300657ea0efdbb34de7ab804db8b43c58b2dc143c62ed2615e75936fbc"],
+  ["Adults/Female_Adult_07/Textures/f007_body_color.tga", "9a2e740bce46ff2e00c8a24074ee28a1d63198024d03718d5fde6cbfe7ef0fd3"],
+  ["Adults/Female_Adult_07/Textures/f007_body_normal.tga", "21a439db76068e88e9bec36cc32c678e339c13d23f897eb197711381daf272a9"],
+  ["Adults/Female_Adult_07/Textures/f007_head_color.tga", "65e399a091d27b2e66f202ba3628c270f513f80a1ea5776771f5e9239ddeed15"],
+  ["Adults/Female_Adult_07/Textures/f007_head_normal.tga", "0e9ca730fe44b83bf5024673d8973ef5c0a04cc6817af42a27b4471c5bc3d5e5"],
+  ["Adults/Female_Adult_07/Textures/f007_opacity_color.tga", "c7c59dfb5f79160ac7cb88091b7c3e9148f9868008915f35ebfe29dc34e917c1"],
+]
+
+[[avatar]]
+name = "Female_Adult_08"
+about.woman = true
+about.age = 24
+about.tone = 2
+about.hair = "Long"
+about.head = true
+about.outfits = ["Casual", "SchoolClothes"]
+about.warmth = [0.0, 0.35]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_08/Export/Female_Adult_08_facial.fbx", "a98436064305b968d8bbf8a84632c746dbf5674c572f1916264f13ce53e7422d"],
+  ["Adults/Female_Adult_08/Textures/f008_body_color.tga", "13fad57cdcfaee92264172ef076539d928bbc1ba86309f493cd7dae06137d4fa"],
+  ["Adults/Female_Adult_08/Textures/f008_body_normal.tga", "f972d479856273160ea49b01e0e4f5a15fb557d9651053bbd530bc4e106c4791"],
+  ["Adults/Female_Adult_08/Textures/f008_head_color.tga", "17e73fd0e0fb4e769b2a29c85922bad356a55d1fa0d4628c906ead0403793d35"],
+  ["Adults/Female_Adult_08/Textures/f008_head_normal.tga", "547c1ff67a6308f2a1396af71b9dfe30d133525cf0d2b632085302b51a800ca9"],
+  ["Adults/Female_Adult_08/Textures/f008_opacity_color.tga", "9d2fdbbf9df2ecbb34082541c82bf1d464fbddc3b5f8683d0ea060a667cdeb8e"],
+]
+
+[[avatar]]
+name = "Female_Adult_09"
+about.woman = true
+about.age = 39
+about.tone = 2
+about.hair = "Bun"
+about.head = true
+about.outfits = ["Casual", "Office", "Retail", "Layered"]
+about.warmth = [0.35, 0.75]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_09/Export/Female_Adult_09_facial.fbx", "4378899297e2acde9b331e6e55f83acff70ae5c26c86438231fb83770831f04a"],
+  ["Adults/Female_Adult_09/Textures/f009_body_color.tga", "7e2a7688798489cb2a124947c581c1f5c0cd62b36303d5cee1d9b0baf320724b"],
+  ["Adults/Female_Adult_09/Textures/f009_body_normal.tga", "90e9d6392791536cb461ec213a92a5462c1d5dbe4c9c750a4518e9813f2ba6c6"],
+  ["Adults/Female_Adult_09/Textures/f009_head_color.tga", "b311e6f30a9b587d62e4fd301354b24ea7f58a6cdf2c39abb73d46d9d40e799a"],
+  ["Adults/Female_Adult_09/Textures/f009_head_normal.tga", "e64c9aecd08b5e872d06ed830e17dfa83d2095702ccb5cdab6870e82bfdaabb7"],
+  ["Adults/Female_Adult_09/Textures/f009_opacity_color.tga", "868688524e4427758e716da5cc9bc3a6c6b35cf640e4fbe81c99618a750babf4"],
+]
+
+[[avatar]]
+name = "Female_Adult_10"
+about.woman = true
+about.age = 36
+about.tone = 5
+about.hair = "Long"
+about.wears = "Hijab"
+about.outfits = ["Casual", "Layered"]
+about.warmth = [0.2, 0.9]
+about.top = "fixed"
+about.bottom = "fixed"
+about.whole = true
+files = [
+  ["Adults/Female_Adult_10/Export/Female_Adult_10_facial.fbx", "7b7208b23688af2f884570a4aaa47ef803442fba2bdb2433f196bb977459e4b5"],
+  ["Adults/Female_Adult_10/Textures/f201_body_color.tga", "5cdeb94f6f8958298a7225280bb89c0cff30115a7199c3385dca0478c6d3ab5c"],
+  ["Adults/Female_Adult_10/Textures/f201_body_normal.tga", "2fb901d59911f6965e119cafac9a67f456f48855b92ce9bdb9d29bf1aaba401e"],
+  ["Adults/Female_Adult_10/Textures/f201_head_color.tga", "a35402c2a3c7155b57f26724b5ca61bdde2d6ae05a7a7ef5aa782eb83d1fc90a"],
+  ["Adults/Female_Adult_10/Textures/f201_head_normal.tga", "e3bef8ca0ca3037dca9ef6606fa34bcc22b30720fb276ee03f6d6fd2199d60dc"],
+  ["Adults/Female_Adult_10/Textures/f201_opacity_color.tga", "104110df808e2ba9d0667c961bd262e2d1c29773577b98c9bb2720b3e22a89c9"],
+]
+
+[[avatar]]
+name = "Female_Adult_11"
+about.woman = true
+about.age = 28
+about.tone = 4
+about.hair = "Bun"
+about.head = true
+about.outfits = ["Dressy", "Office", "Casual"]
+about.warmth = [0.35, 0.65]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Adults/Female_Adult_11/Export/Female_Adult_11_facial.fbx", "7ddb77aedb39fa1dd17dc3b5beffaf260769f39cbace52e9e6cc62cd93ee1af9"],
+  ["Adults/Female_Adult_11/Textures/f011_body_color.tga", "e9797c77c32009ba0485aa351876063daa0e88250fba4884377faf8cea1d5eb6"],
+  ["Adults/Female_Adult_11/Textures/f011_body_normal.tga", "f767de8eca7b7e0b25cd8d5869398678e4fd2cef9cd764267ec631221922d3e4"],
+  ["Adults/Female_Adult_11/Textures/f011_head_color.tga", "f2439ebb800708c467f3cf0147568d3e9c3c61ac76977363fc992d16e8b38efe"],
+  ["Adults/Female_Adult_11/Textures/f011_head_normal.tga", "3271569db6b47df4d388d92cd622ab194a84f222109b4910e5376c72b12d328a"],
+  ["Adults/Female_Adult_11/Textures/f011_opacity_color.tga", "07d5e246c49b95a15c336e4135d1d9a5cebfe2e3cb68b6041346ddf8c61b12f0"],
+]
+
+[[avatar]]
+name = "Female_Adult_12"
+about.woman = true
+about.age = 19
+about.tone = 2
+about.hair = "Ponytail"
+about.head = true
+about.outfits = ["SchoolClothes", "Casual", "Athletic"]
+about.warmth = [0.25, 0.5]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Adults/Female_Adult_12/Export/Female_Adult_12_facial.fbx", "0dd67a4fd3f9d9b3a73d17e0862742ebb3197016387915b41f4815d50308c7ef"],
+  ["Adults/Female_Adult_12/Textures/f012_body_color.tga", "7f517e4c12738bda2638786f8d6557920e3481a80a9b34d7af4f1c2f30e20dca"],
+  ["Adults/Female_Adult_12/Textures/f012_body_normal.tga", "1b2fe57e964c1a8e3703105c1458cfc07937aa47d7604a927ec3ccbcedd8cf6d"],
+  ["Adults/Female_Adult_12/Textures/f012_head_color.tga", "1ae65738cd3660055236357a525c3dc8edda56e64a5275f5a083e8c7c356d941"],
+  ["Adults/Female_Adult_12/Textures/f012_head_normal.tga", "1b0ccfdd8d3751e2906194fa630b8e440aa30b584a2126d98e42bfbb7c1c8c2e"],
+  ["Adults/Female_Adult_12/Textures/f012_opacity_color.tga", "6a8ef2b5554b504a298a17856de12bdee7fee5a87265726ee0b373f0752a95c7"],
+]
+
+[[avatar]]
+name = "Female_Adult_13"
+about.woman = true
+about.age = 30
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Casual", "Office", "Retail"]
+about.warmth = [0.1, 0.4]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_13/Export/Female_Adult_13_facial.fbx", "fd3aabfd6e34ada38d3d7137075e4955701234cfc0f40613eae07f3750a36983"],
+  ["Adults/Female_Adult_13/Textures/f019_body_color.tga", "ad4ae502d585441ab9344e9c9819b6af077d56f11dac1b45ed7edbafd27b2007"],
+  ["Adults/Female_Adult_13/Textures/f019_body_normal.tga", "291eb0892fdc5ea89f9df2719b4f90800c4391aea6770f9be79747d8b7e6fbb2"],
+  ["Adults/Female_Adult_13/Textures/f019_head_color.tga", "b2443eb8a3c247021dec33c12ff87960904c35196c31e0dfd94adab1caacc8c4"],
+  ["Adults/Female_Adult_13/Textures/f019_head_normal.tga", "29ee5d90c1fbb8b745ef4f05fc785e94410c3cc36f054322d399b2241c91659a"],
+  ["Adults/Female_Adult_13/Textures/f019_opacity_color.tga", "c01fb95dab617aed3b8ff67b9ecf4b16bc5fe6bb6518245b0a5aacffec39087a"],
+]
+
+[[avatar]]
+name = "Female_Adult_14"
+about.woman = true
+about.age = 41
+about.tone = 3
+about.hair = "Medium"
+about.head = true
+about.outfits = ["Casual", "Office", "Layered"]
+about.warmth = [0.4, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_14/Export/Female_Adult_14_facial.fbx", "8fcaa34c4ed5c3ea5f6b9add7e9a39ac0184d11232688102ef0811ef8cf2914c"],
+  ["Adults/Female_Adult_14/Textures/f017_body_color.tga", "feed2c59b6c4eb2f673cd37d92392686867b4507adf4862c2c3e579f0df51b94"],
+  ["Adults/Female_Adult_14/Textures/f017_body_normal.tga", "7bf6a8d41d7453ec17a6fd744ecf9d3059bf657160c97bcdd30c7505d638b718"],
+  ["Adults/Female_Adult_14/Textures/f017_head_color.tga", "c5805bb8b3a1c1ddae011696ee742747c9efefa4be5db4a059251c452031023a"],
+  ["Adults/Female_Adult_14/Textures/f017_head_normal.tga", "9205d45b4e7ae40050ea7f6587a264671eefe51dac0f43ea140ce6156400690d"],
+  ["Adults/Female_Adult_14/Textures/f017_opacity_color.tga", "2d72503c645408d279d691e2545eddb446b82db57a7519f537bb8fe33fde26aa"],
+]
+
+[[avatar]]
+name = "Female_Adult_15"
+about.woman = true
+about.age = 33
+about.tone = 2
+about.hair = "Long"
+about.head = true
+about.outfits = ["Office", "Dressy"]
+about.warmth = [0.2, 0.6]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Adults/Female_Adult_15/Export/Female_Adult_15_facial.fbx", "aad9bf0fdbbd68ecd0bb692e0d79bab05fef6932d6e8ae27349c78fd49986a81"],
+  ["Adults/Female_Adult_15/Textures/f018_body_color.tga", "d3e41b8a2845b2dd546c2ffb166b18541bf2937b8a336d6cadf4d4c725047df5"],
+  ["Adults/Female_Adult_15/Textures/f018_body_normal.tga", "a0e0920403e9c1329d4b41a34444257bfa1861f82f09a2cf8224bdc393c0df32"],
+  ["Adults/Female_Adult_15/Textures/f018_head_color.tga", "48fef42795a7bc800c305de504126f079925f297ff19e0ed377eff2668eb81f8"],
+  ["Adults/Female_Adult_15/Textures/f018_head_normal.tga", "379cfc3b594ce12095931bf90aae58dd6c2d9056246124cc0967459d12192b5b"],
+  ["Adults/Female_Adult_15/Textures/f018_opacity_color.tga", "879270fb466c3f2e264d45ac6c6c694b94bb58e94cfb035721567b04109546f2"],
+]
+
+[[avatar]]
+name = "Female_Adult_17"
+about.woman = true
+about.age = 26
+about.tone = 2
+about.hair = "Bun"
+about.head = true
+about.outfits = ["Casual", "Retail"]
+about.warmth = [0.0, 0.35]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Female_Adult_17/Export/Female_Adult_17_facial.fbx", "9d17d5b7d9dc32f5e975ab8d8cd269cc5469cfd95c2f34305c5df3259ed0a8de"],
+  ["Adults/Female_Adult_17/Textures/f006_body_color.tga", "d657c9113b23c72a58bca56bcfe7c0956caea976a6144c3f53c0181b9f2b746d"],
+  ["Adults/Female_Adult_17/Textures/f006_body_normal.tga", "2ff583af536bd7b2e4de27242a37d6a2659c7274c835ea0f397d96256b62ba60"],
+  ["Adults/Female_Adult_17/Textures/f006_head_color.tga", "f23bfa861e036dc9a39ae8c6595bf0128f021eb762464e58f72907a9b49ecbfa"],
+  ["Adults/Female_Adult_17/Textures/f006_head_normal.tga", "9388005b0d2a3b90c6d83c280fd603851a181f1ab2a4af02bbc348169a230c92"],
+  ["Adults/Female_Adult_17/Textures/f006_opacity_color.tga", "2ce67c662cf20256c8bf0713e4aeff5f7be0ae3cee981df119dbc7d32111e3d0"],
+]
+
+[[avatar]]
+name = "Female_Child_01"
+about.woman = true
+about.age = 10
+about.tone = 2
+about.hair = "Ponytail"
+about.head = true
+about.outfits = ["SchoolClothes", "Casual", "Athletic"]
+about.warmth = [0.0, 0.7]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Children/Female_Child_01/Export/Female_Child_01_facial.fbx", "a27a43a343ca11757e1b64fda2259c74312bbf0cf61a1ffa60ad94acb7463fad"],
+  ["Children/Female_Child_01/Textures/cf001_body_color.tga", "73f5ac2b47c1dd09a60f87bf52fce297ae82476965ee1dd56a24ebc0e5be9349"],
+  ["Children/Female_Child_01/Textures/cf001_body_normal.tga", "3cb7d5819d52fb773d524b02479668270fe05697370e124bb2cbe0bd0005d1fe"],
+  ["Children/Female_Child_01/Textures/cf001_head_color.tga", "288227a3af5195b36e54af293787534b4f70cfb0a24589430b3376c12f93e377"],
+  ["Children/Female_Child_01/Textures/cf001_head_normal.tga", "a9ed2eb9931cb2cf14c6562c5d59e645d191654503e55f36a6e08a2212fd6a0c"],
+]
+
+[[avatar]]
+name = "Female_Child_02"
+about.woman = true
+about.age = 12
+about.tone = 5
+about.hair = "Long"
+about.wears = "Hijab"
+about.head = true
+about.outfits = ["SchoolClothes", "Casual"]
+about.warmth = [0.0, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+about.whole = true
+files = [
+  ["Children/Female_Child_02/Export/Female_Child_02_facial.fbx", "be8fd69f283c99a42322b813de125d502e6bdf27095cab2c55787c793a635c67"],
+  ["Children/Female_Child_02/Textures/cf011_body_color.tga", "0982ad0db8b00ea18a075017c7554617d77f860c56f4b591236c6fde38d1346e"],
+  ["Children/Female_Child_02/Textures/cf011_body_normal.tga", "97e14195b5fe16d1eab9a9af7c1ec1dfa6c2996e005d15a4b86ec645c0140ab3"],
+  ["Children/Female_Child_02/Textures/cf011_head_color.tga", "217720e98e08ec83881fcc5b4ed9c45110c512d922bd85590236269629de8943"],
+  ["Children/Female_Child_02/Textures/cf011_head_normal.tga", "8375223378fb23e620dc786c92295dab3b1a192d6ee59d4e77a9e4da21f06c7b"],
+]
+
+[[avatar]]
+name = "Female_Party_02"
+about.woman = true
+about.age = 27
+about.tone = 6
+about.hair = "Curly"
+about.head = true
+about.outfits = ["Dressy"]
+about.warmth = [0.0, 0.3]
+about.top = "pattern"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Adults/Female_Party_02/Export/Female_Party_02_facial.fbx", "f4fa6b2287b61c55fbe47d57c762cd26323de42825ba8b5e008f7efdfa4d6e3a"],
+  ["Adults/Female_Party_02/Textures/f022_body_color.tga", "04c895f50ea3129f8eb96163b3e136a6f2014d38d5c0194607d898c8aaf69121"],
+  ["Adults/Female_Party_02/Textures/f022_body_normal.tga", "d4bb0c1db92b0085fcb253c3d41b5be5d3089e6c53686a619687ec614f81016f"],
+  ["Adults/Female_Party_02/Textures/f022_head_color.tga", "223acc647b67d74b23a1736727703acffe15a038c95ccd2843999639993c44e6"],
+  ["Adults/Female_Party_02/Textures/f022_head_normal.tga", "825fbec5166c3cdf1a45d719c4ca0270070305dc896ac3b23ead608ef5f976b9"],
+  ["Adults/Female_Party_02/Textures/f022_opacity_color.tga", "9ef9f2e4612be753d65290e8a7388cad8c792b0fcb8c4f1c24c4297aa2ee448b"],
+  ["Professions/Female_Party_02/Export/Female_Party_02_facial.fbx", "6c63b11ab4f7b46498b6457854ffc3e679e1d837d885d10c2f567f5552405fe1"],
+]
+
+[[avatar]]
+name = "Male_Adult_01"
+about.woman = false
+about.age = 22
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Casual", "SchoolClothes"]
+about.warmth = [0.0, 0.25]
+about.top = "pattern"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Adults/Male_Adult_01/Export/Male_Adult_01_facial.fbx", "55771cbbcffb8204dcfe450784c8439ee27bfa48efffc48d325b55ee4bd04388"],
+  ["Adults/Male_Adult_01/Textures/m002_body_color.tga", "6a048a6b2140a1f5293798ca286be64fd0de6d79572e1273ff5765bd578f463f"],
+  ["Adults/Male_Adult_01/Textures/m002_body_normal.tga", "c9892e80c56890f6f5365627835286c2d4d2cc34cc473f6788fe3d560a52fb69"],
+  ["Adults/Male_Adult_01/Textures/m002_head_color.tga", "f5b64e4894930d438f7c419c3c9d0bba1f95fa4de9af078b762ea55bfca1ab85"],
+  ["Adults/Male_Adult_01/Textures/m002_head_normal.tga", "5ef5ae404c9276f17641e392d0d4bdbe5fb23e94f28238b23a381e6a357c42ea"],
+  ["Adults/Male_Adult_01/Textures/m002_opacity_color.tga", "53818d3f45519451edd2bc60d6e59cd4057ecd381827463c5503da0439d0a5cf"],
+]
+
+[[avatar]]
+name = "Male_Adult_02"
+about.woman = false
+about.age = 32
+about.tone = 3
+about.hair = "Short"
+about.head = true
+about.outfits = ["Casual", "Office", "Dressy"]
+about.warmth = [0.35, 0.75]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_02/Export/Male_Adult_02_facial.fbx", "0f8dea5317896e16a4490ca76f7273cdaf513cc50eb855d228826ed874a15186"],
+  ["Adults/Male_Adult_02/Textures/m003_body_color.tga", "52ef8bad71600de972eabeab2845019cf8ce6e274f11b9c7fbd315566c51e232"],
+  ["Adults/Male_Adult_02/Textures/m003_body_normal.tga", "531408d53eb369c8b546af69dac123ac8fb88e3238abb8e4cd7dd923580275eb"],
+  ["Adults/Male_Adult_02/Textures/m003_head_color.tga", "f7d7d06bc9e3bee73bb037a0c55ca2915593fa5ef7b08da3f6a59409ed5cfc8f"],
+  ["Adults/Male_Adult_02/Textures/m003_head_normal.tga", "92c0dc60b1df8eec91a7528a5bde296ccc8f278c8c92945620c6d87435d67764"],
+  ["Adults/Male_Adult_02/Textures/m003_opacity_color.tga", "2c0751e05d78587d3898ce60bbea8b3f23e78150b7e497b7e97fe8c66e91ee1e"],
+]
+
+[[avatar]]
+name = "Male_Adult_03"
+about.woman = false
+about.age = 67
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Office", "Dressy", "Casual"]
+about.warmth = [0.35, 0.8]
+about.top = "pattern"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_03/Export/Male_Adult_03_facial.fbx", "88aedb2f47ce68dab7ddaf1f53f6357290dc4edb69fc26e3d5fa27d18ee0785a"],
+  ["Adults/Male_Adult_03/Textures/m004_body_color.tga", "13686c52f5a8552a7263545f22d79aeef7269112f8b48fc1e7864a13de0b045b"],
+  ["Adults/Male_Adult_03/Textures/m004_body_normal.tga", "27cba209d0091dc9865a08f0e5e8cf9521c673c68fddbdf9feca9a3dd2f14b05"],
+  ["Adults/Male_Adult_03/Textures/m004_head_color.tga", "96130ef4c94702d8ee6004ce7d1c48f4b5fb6383ad70410f7316ff4031b031e4"],
+  ["Adults/Male_Adult_03/Textures/m004_head_normal.tga", "bd2b02627b56103f33e8c74b5ac1ac6f32fd396884869dcb6d3d2bcca5173a6a"],
+  ["Adults/Male_Adult_03/Textures/m004_opacity_color.tga", "7b7255ae4042577edbf3dff253b2a32231db6fe281cd8781306d9e26fcf9d03a"],
+]
+
+[[avatar]]
+name = "Male_Adult_04"
+about.woman = false
+about.age = 27
+about.tone = 7
+about.hair = "Coily"
+about.beard = "Beard"
+about.head = true
+about.outfits = ["Casual", "Athletic", "SchoolClothes"]
+about.warmth = [0.4, 0.75]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_04/Export/Male_Adult_04_facial.fbx", "04bf2ad65a5a8b8c377b29df1ae2b9c6a97d87376ed647ded0abb4e91d57665d"],
+  ["Adults/Male_Adult_04/Textures/m006_body_color.tga", "8dd7a0a1de383bd295f9f6f42b4ab484b2afa4ab920521a161bd18b18c3aae0f"],
+  ["Adults/Male_Adult_04/Textures/m006_body_normal.tga", "1d5062e2c5012bca62c2090cf064c8e2d335daafb0ab62b431e47c628ad781a7"],
+  ["Adults/Male_Adult_04/Textures/m006_head_color.tga", "e889edd96192a396efec0bf0baed370fdff4a8d3b2efdc3809722eb19cd21941"],
+  ["Adults/Male_Adult_04/Textures/m006_head_normal.tga", "ca51b8fd271751dd5b58493038c0ac4496c3c51a986d69541723a680ccbcf91b"],
+  ["Adults/Male_Adult_04/Textures/m006_opacity_color.tga", "3c5656dbad4872676c9469f6da09690c0e891148394165dda11b265cb2b014c0"],
+]
+
+[[avatar]]
+name = "Male_Adult_05"
+about.woman = false
+about.age = 59
+about.tone = 3
+about.hair = "Short"
+about.beard = "Beard"
+about.head = true
+about.outfits = ["Outdoor", "Casual", "Layered"]
+about.warmth = [0.4, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_05/Export/Male_Adult_05_facial.fbx", "2ae6474a98d477d3c46553cb93ea3d452179afa4756db18c23e8aec97982a161"],
+  ["Adults/Male_Adult_05/Textures/m009_body_color.tga", "cf5704a0c083d57dab9b7cfdb797d8440fffd0128c7b560b8daad15c5dbcaad7"],
+  ["Adults/Male_Adult_05/Textures/m009_body_normal.tga", "17fe756165fb9d39ee0c1bbae956bcc01360fd2a333c258b95bbe4002975458d"],
+  ["Adults/Male_Adult_05/Textures/m009_head_color.tga", "2ff27ddb9b4b63ec75ab121813890c34be569c26de99687cbf29e84cb814a22e"],
+  ["Adults/Male_Adult_05/Textures/m009_head_normal.tga", "c7077420b31c5146ce30d2ead43d530d7ceeb432ead7f56db185f64496e26b6c"],
+  ["Adults/Male_Adult_05/Textures/m009_opacity_color.tga", "959801169cfd2274b72d8c7a052d4b83029c5f9a8afddf8d69837361fd411cf2"],
+]
+
+[[avatar]]
+name = "Male_Adult_06"
+about.woman = false
+about.age = 27
+about.tone = 3
+about.hair = "Medium"
+about.head = true
+about.outfits = ["Casual", "SchoolClothes", "Retail"]
+about.warmth = [0.2, 0.5]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_06/Export/Male_Adult_06_facial.fbx", "9d7b04fa670de69820ca13fa09f8ed5b4ff59e741522cc1db533e24747af8d0c"],
+  ["Adults/Male_Adult_06/Textures/m011_body_color.tga", "f92110adc6f33c8802652e4c2f5282226e3fbee672f510b3fb765a1599dd3f91"],
+  ["Adults/Male_Adult_06/Textures/m011_body_normal.tga", "7416e297789e42ce3f23af46a3dea9d372046034e2b18c0bf4a3b18569a97c72"],
+  ["Adults/Male_Adult_06/Textures/m011_head_color.tga", "b3f7731c506ae105bead54cb558c366ed9e72463565f78727365e52a90b841c5"],
+  ["Adults/Male_Adult_06/Textures/m011_head_normal.tga", "1710343a59dfb60f8369772aebfafbb3c507f2b1f62f4341effe7ed07ee431b9"],
+  ["Adults/Male_Adult_06/Textures/m011_opacity_color.tga", "7cb2146e511c1bd207f5e7f061c8b66915db1bbc15c3748c6d98469630fd346d"],
+]
+
+[[avatar]]
+name = "Male_Adult_07"
+about.woman = false
+about.age = 38
+about.tone = 3
+about.hair = "Buzzed"
+about.head = true
+about.outfits = ["Casual", "Office", "Dressy"]
+about.warmth = [0.4, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_07/Export/Male_Adult_07_facial.fbx", "6fbd1cd44b6145fce3caf18fdd22ccbd00fad2a019b3bf489be7e9c031269b0f"],
+  ["Adults/Male_Adult_07/Textures/m013_body_color.tga", "60aa05b5c4bca75696619faba64e9601eb8ad13911b0ae5c541ef420a830f268"],
+  ["Adults/Male_Adult_07/Textures/m013_body_normal.tga", "546063ddc69ae30707f241df15986220d03458508266df41c87df30e1831b8a5"],
+  ["Adults/Male_Adult_07/Textures/m013_head_color.tga", "a3db4a4013f39b2e38f307588b5353398e08b6fa017f5e2554287be19f454789"],
+  ["Adults/Male_Adult_07/Textures/m013_head_normal.tga", "6ad892bd8b044b53a0ab94cdb11a0afcfdacacba08003e7425c185347ea7dd2a"],
+  ["Adults/Male_Adult_07/Textures/m013_opacity_color.tga", "d5b075decc3904150c0af6afabae65bd66ceb8a5c6b192e93557e094f9af605d"],
+]
+
+[[avatar]]
+name = "Male_Adult_08"
+about.woman = false
+about.age = 35
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Office", "Retail", "Casual", "Security"]
+about.warmth = [0.0, 0.45]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_08/Export/Male_Adult_08_facial.fbx", "a736f359d8adb61436de72fd59ba0acac4b42d18751b22ac4d3e2b574d7a71e0"],
+  ["Adults/Male_Adult_08/Textures/m014_body_color.tga", "9b6cef05b86497ffca6f131842950341302fa170e5ce3de1c2446501be774b91"],
+  ["Adults/Male_Adult_08/Textures/m014_body_normal.tga", "e77af685914352cf75755d45254cdab57d3af3c6fa848a1f2f871250eb87d3ab"],
+  ["Adults/Male_Adult_08/Textures/m014_head_color.tga", "5d3723b8d6f6175b26adb1f2d46ade55b19630c2cee1bd2e43dbd293c6fa7d38"],
+  ["Adults/Male_Adult_08/Textures/m014_head_normal.tga", "0a43fbc692b1cf9237f21c869eb2192e16057aa62e34117e569f9b0c0a2b9796"],
+  ["Adults/Male_Adult_08/Textures/m014_opacity_color.tga", "282684b09dd7e3b7b521387240855773f419a90c67ba58ff9ad478a7ec01cc93"],
+]
+
+[[avatar]]
+name = "Male_Adult_09"
+about.woman = false
+about.age = 34
+about.tone = 4
+about.hair = "Ponytail"
+about.east_asian = true
+about.head = true
+about.outfits = ["Casual"]
+about.warmth = [0.0, 0.35]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_09/Export/Male_Adult_09_facial.fbx", "4f2c074dde9e8fe7628e497e24f97557209c1997209a5004001660dded9ed142"],
+  ["Adults/Male_Adult_09/Textures/m017_body_color.tga", "6959a7dca441963ac10b0f86df4b3191ad5da839c16a1fc972da8464b6807b65"],
+  ["Adults/Male_Adult_09/Textures/m017_body_normal.tga", "f537feb3af08b044db6fcff7f64f80b1d5b0f6ca754165bb1534e6e6aa7d2f7c"],
+  ["Adults/Male_Adult_09/Textures/m017_head_color.tga", "5e4b4af1dc24660607fb96cebdafacae649f36d4a7bc8af99178634126664cb8"],
+  ["Adults/Male_Adult_09/Textures/m017_head_normal.tga", "0198600cca68ce2fd7390593d547bb4b7c51cbbaaaca7f33599ba4750d351e53"],
+  ["Adults/Male_Adult_09/Textures/m017_opacity_color.tga", "510c4b20b534a1b3d488638a33319968c4108f1aac887ab50188a77980cf1bc0"],
+]
+
+[[avatar]]
+name = "Male_Adult_10"
+about.woman = false
+about.age = 25
+about.tone = 4
+about.hair = "Short"
+about.east_asian = true
+about.head = true
+about.outfits = ["Athletic", "Casual", "SchoolClothes"]
+about.warmth = [0.3, 0.7]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_10/Export/Male_Adult_10_facial.fbx", "e62c3c1345150d4cfebf454fbcb906d3cc8f4c846f4ee63e06d6928438b409a3"],
+  ["Adults/Male_Adult_10/Textures/m024_body_color.tga", "5424cf19d81306897f005a94e104cfff08dd0d75cba57734cc056baab85e12cb"],
+  ["Adults/Male_Adult_10/Textures/m024_body_normal.tga", "7a9e4d43aa92d9eaf9d85d81a6554dea6ade8196f7416b325bf8107da45ccb66"],
+  ["Adults/Male_Adult_10/Textures/m024_head_color.tga", "60e12ea8f638ddeb99f315a805b907c7ddbb5ea048234b0b1e58c5bfb8bc1dd3"],
+  ["Adults/Male_Adult_10/Textures/m024_head_normal.tga", "42a8eeecd5c552b1052e5a9d2f4ced23b67fa78df4c6854ad95f21cb5e490393"],
+  ["Adults/Male_Adult_10/Textures/m024_opacity_color.tga", "801be5b63549f6ca46c405a4d86c723735a7c4edcbb042c453bdb6fed31bfbdb"],
+]
+
+[[avatar]]
+name = "Male_Adult_11"
+about.woman = false
+about.age = 28
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Casual", "Retail", "Office"]
+about.warmth = [0.0, 0.35]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_11/Export/Male_Adult_11_facial.fbx", "7c58b696c6f570a13dc6cb4d22f71d7ea82884eca095549fe2122c94a7f0b857"],
+  ["Adults/Male_Adult_11/Textures/m001_body_color.tga", "6e41493d53f3c52d59d70d0eb299b580e7e1895a599ee5843689691d20f9ca9f"],
+  ["Adults/Male_Adult_11/Textures/m001_body_normal.tga", "e76e69a044c4bdb458ca112f87439aef2b9d9139b8ae695b2ea72fc7e7caff2c"],
+  ["Adults/Male_Adult_11/Textures/m001_head_color.tga", "75a2f5e67d9f2c43e83f2fa29e70c1e9bd83e5f2704e563997ae914f03f9771b"],
+  ["Adults/Male_Adult_11/Textures/m001_head_normal.tga", "d1bf524ea5776dabf3597900932064a2b2cfc953c6f9ea9c5e4d5db6bd457e18"],
+]
+
+[[avatar]]
+name = "Male_Adult_12"
+about.woman = false
+about.age = 30
+about.tone = 9
+about.hair = "Buzzed"
+about.head = true
+about.outfits = ["Casual", "Outdoor"]
+about.warmth = [0.35, 0.7]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_12/Export/Male_Adult_12_facial.fbx", "ef4d15accbff3e557af369bd8b6a7227ff808ab996b5c350388f081a287cbd63"],
+  ["Adults/Male_Adult_12/Textures/m007_body_color.tga", "9e5951e67e90ade61f33c51c9673aa1b974358dac12dc0a9abdd4b281cda6b61"],
+  ["Adults/Male_Adult_12/Textures/m007_body_normal.tga", "284dbc5116370225af96d98bfc1c3dc77a6c695c53558f32445e8d5af4d6ae1d"],
+  ["Adults/Male_Adult_12/Textures/m007_head_color.tga", "164007a5ca94b3f84b04ab77a3a7bc49f65f12af4153781dcbf429589750f7c1"],
+  ["Adults/Male_Adult_12/Textures/m007_head_normal.tga", "11fa11d7ae8476674b89486045cf05b49a5607d0899dc30672c2e9634d8569a4"],
+]
+
+[[avatar]]
+name = "Male_Adult_13"
+about.woman = false
+about.age = 46
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Casual", "Office"]
+about.warmth = [0.35, 0.75]
+about.top = "pattern"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_13/Export/Male_Adult_13_facial.fbx", "acf0693228d3c3bca085f724aae2965c904b38d768bc0a71ba8a4606ab806549"],
+  ["Adults/Male_Adult_13/Textures/m010_body_color.tga", "af8d799127f243c9db2134de1fe1b93d99eacee4affadf27d5af77bb57b1db89"],
+  ["Adults/Male_Adult_13/Textures/m010_body_normal.tga", "aa410f558a30a5ceecabfde7ecfc6504d33f5bb7060a0629d20d1a81ebca7328"],
+  ["Adults/Male_Adult_13/Textures/m010_head_color.tga", "101064ec2886fc74a20e1c6e2b81b0c2596f25614fb5d9aa2d01cab7337e2b09"],
+  ["Adults/Male_Adult_13/Textures/m010_head_normal.tga", "726279842b9927e31f0e52f96c953a77346180cf1d733f1a23b5418d6843050d"],
+]
+
+[[avatar]]
+name = "Male_Adult_14"
+about.woman = false
+about.age = 55
+about.tone = 2
+about.hair = "Bald"
+about.head = true
+about.outfits = ["Office", "Casual", "Retail"]
+about.warmth = [0.1, 0.5]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_14/Export/Male_Adult_14_facial.fbx", "b6db6c4e264dcdb8735a91158c1d5f9f182d4a2f6a77f904a59e98c6af9d33bc"],
+  ["Adults/Male_Adult_14/Textures/m012_body_color.tga", "04b656f0f0119ca6b5a4aa00fdccc19918fd18976a446f2f192753a4e73f0147"],
+  ["Adults/Male_Adult_14/Textures/m012_body_normal.tga", "4d65bd9f3bfeaaf381a6cb7eeb4ed4afdf0b7c96cefda55a26334cf5114cb784"],
+  ["Adults/Male_Adult_14/Textures/m012_head_color.tga", "520e067d7c117af8471f32e6e66dd80b0e87717c1218f0a3759dfd6db504a729"],
+  ["Adults/Male_Adult_14/Textures/m012_head_normal.tga", "0b6a9318003c5485de34c0de36bf3ddf1a19bb06a431f6146d9f95534d3dc820"],
+]
+
+[[avatar]]
+name = "Male_Adult_15"
+about.woman = false
+about.age = 35
+about.tone = 5
+about.hair = "Short"
+about.beard = "Beard"
+about.wears = "Kufi"
+about.outfits = ["Casual", "Dressy"]
+about.warmth = [0.0, 0.6]
+about.top = "solid"
+about.bottom = "solid"
+about.whole = true
+files = [
+  ["Adults/Male_Adult_15/Export/Male_Adult_15_facial.fbx", "14d1e398fb0dc762eafa1e457cf8fc4f151aefc5b54c8b3e6093486b10bbb380"],
+  ["Adults/Male_Adult_15/Textures/m204_body_color.tga", "6136e3b0a5f0cba8b0bec2fbaf1e8b2cdee6023acb6e342b052e077770cec4e5"],
+  ["Adults/Male_Adult_15/Textures/m204_body_normal.tga", "dcf7a6b88da44c8f206d8fdee33de6fa67b0ce8ce39f819a9383b5ecb94254b6"],
+  ["Adults/Male_Adult_15/Textures/m204_head_color.tga", "ed912ce1f56f89ef7ab24ada27fe719b628a48086f47fd84873de21e967b32c8"],
+  ["Adults/Male_Adult_15/Textures/m204_head_normal.tga", "1c3a5028793b2eaab8f6f02ff456ce76e0b9ae2d8cc96f8c824246c415fea6b2"],
+]
+
+[[avatar]]
+name = "Male_Adult_16"
+about.woman = false
+about.age = 24
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["Casual", "SchoolClothes"]
+about.warmth = [0.0, 0.35]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_16/Export/Male_Adult_16_facial.fbx", "5aa9bce9a7a0ebbcae86d7c11cf32a72cae845e60cbcec32bd27136db3668b04"],
+  ["Adults/Male_Adult_16/Textures/m019_body_color.tga", "537b0853dcec81c6e7dba07795273fa692f468c944fb57f9c2133ca9e57ef656"],
+  ["Adults/Male_Adult_16/Textures/m019_body_normal.tga", "4a1250326ba550994e875a231fc599f76303890576eb685abb279b7284438c29"],
+  ["Adults/Male_Adult_16/Textures/m019_head_color.tga", "e8ca7dabfcc79b31cd7e0f0fa4f58f718dcb4e79e48dcbd8d96ee11a9c332e7b"],
+  ["Adults/Male_Adult_16/Textures/m019_head_normal.tga", "2fdf0826218ee5ba9978205f9ef712ff25e24f2e793c1e6b12ef5b5371855887"],
+]
+
+[[avatar]]
+name = "Male_Adult_17"
+about.woman = false
+about.age = 30
+about.tone = 6
+about.hair = "Short"
+about.beard = "Stubble"
+about.wears = "Cap"
+about.head = true
+about.outfits = ["Casual", "Athletic", "Outdoor"]
+about.warmth = [0.35, 0.75]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_17/Export/Male_Adult_17_facial.fbx", "e779639155a145c027c54f7f6d91a2a82ad4be862bebee64337ef08245cb86b2"],
+  ["Adults/Male_Adult_17/Textures/m022_body_color.tga", "7efb4d7c5214b936f2db46285d33bb6b3f47d84faf1a3f8737957d631a270215"],
+  ["Adults/Male_Adult_17/Textures/m022_body_normal.tga", "635b96daa60a7ddfea789061e1a52923acfe286c5fea6b30154b9f118fdfc234"],
+  ["Adults/Male_Adult_17/Textures/m022_head_color.tga", "47ceae79a6d3760bbecf4302d5b9c647429943d48cc7ea25ac4696b363e5ea9c"],
+  ["Adults/Male_Adult_17/Textures/m022_head_normal.tga", "ab79b9cbede06cffb312963bb9209850e0f4ce415169efe2c086c7895c2dcf34"],
+]
+
+[[avatar]]
+name = "Male_Adult_18"
+about.woman = false
+about.age = 22
+about.tone = 9
+about.hair = "Short"
+about.wears = "Hood"
+about.outfits = ["Casual", "SchoolClothes", "Athletic", "Layered"]
+about.warmth = [0.4, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+about.whole = true
+files = [
+  ["Adults/Male_Adult_18/Export/Male_Adult_18_facial.fbx", "f7ab3722eabe11b73bda1b88787694ab46e1becff27a20474a244839fc2924fd"],
+  ["Adults/Male_Adult_18/Textures/m023_body_color.tga", "b47dc98ae870bad036d658a1c732faf026f219eaab488317644f970184d8e7f9"],
+  ["Adults/Male_Adult_18/Textures/m023_body_normal.tga", "dd2165f38a6c6a22d47f017f04a3980775e4365e703bc2dc24521deec581d834"],
+  ["Adults/Male_Adult_18/Textures/m023_head_color.tga", "086433bf57e1e9ef8690860ecf2adeeab1c4b0e663947e9c9fd0354b8abd6ad7"],
+  ["Adults/Male_Adult_18/Textures/m023_head_normal.tga", "1bdb46ac5a7ef422f9d42da68b69190a974c40ae039ad33e32491de96c355f4f"],
+]
+
+[[avatar]]
+name = "Male_Adult_20"
+about.woman = false
+about.age = 26
+about.tone = 2
+about.hair = "Short"
+about.beard = "Stubble"
+about.head = true
+about.outfits = ["Casual", "SchoolClothes", "Athletic"]
+about.warmth = [0.35, 0.75]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Adults/Male_Adult_20/Export/Male_Adult_20_facial.fbx", "127a8cf9ed93a530ecb24ebc06a3ed226ec460051d5090f174db2ed4096b9f82"],
+  ["Adults/Male_Adult_20/Textures/m027_body_color.tga", "54cf6fe03676bea4cd9190ee2057c826e43f49d2f82170a92d1c0413eb153500"],
+  ["Adults/Male_Adult_20/Textures/m027_body_normal.tga", "ba4034af7ffee065bd32e346d2a14f9d6caa35298601bf1641c33efc40f5415d"],
+  ["Adults/Male_Adult_20/Textures/m027_head_color.tga", "61c117bea375ea983f697c5b1acdf0ebff86ff69e21c956d27d10bc4ecc9be63"],
+  ["Adults/Male_Adult_20/Textures/m027_head_normal.tga", "7540154d2ed542248ea23633e4bea1b026b8af302722aaac999a994dc163b9e1"],
+]
+
+[[avatar]]
+name = "Male_Child_01"
+about.woman = false
+about.age = 11
+about.tone = 2
+about.hair = "Short"
+about.head = true
+about.outfits = ["SchoolClothes", "Casual"]
+about.warmth = [0.3, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Children/Male_Child_01/Export/Male_Child_01_facial.fbx", "812724cf04cf527af5b96a9196677432f4fd793237d4fe0e7d4d7d0f35cd0445"],
+  ["Children/Male_Child_01/Textures/cm001_body_color.tga", "30af27bae0b425b2ab06f41fffd5c8aef0beca45e94ebb5c6f0c6e73ca808041"],
+  ["Children/Male_Child_01/Textures/cm001_body_normal.tga", "ee925c71edfa9d197f8a5d90110b323e5db75334dc28d2956cb6d58d86405b28"],
+  ["Children/Male_Child_01/Textures/cm001_head_color.tga", "8bba0067268dd0b6e17a46a5b2c8090fc149e06776ac29caa89a22f497180580"],
+  ["Children/Male_Child_01/Textures/cm001_head_normal.tga", "b4916e376b3a463d83864b9fc89af6fb7a6e22547c3fb7595ef8cc215d5c5b36"],
+]
+
+[[avatar]]
+name = "Male_Child_02"
+about.woman = false
+about.age = 11
+about.tone = 9
+about.hair = "Buzzed"
+about.head = true
+about.outfits = ["SchoolClothes", "Casual", "Athletic"]
+about.warmth = [0.0, 0.3]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Children/Male_Child_02/Export/Male_Child_02_facial.fbx", "7a16e9a900e0fb69150f4ea1bff257ce9f934131241a5ad5539b3232916478c4"],
+  ["Children/Male_Child_02/Textures/cm012_body_color.tga", "a8afceb587a4ad75feb36ae6e96a3b0277c9b2d3dde4ccbba4b234c53dfec54a"],
+  ["Children/Male_Child_02/Textures/cm012_body_normal.tga", "d948bfec8459d434e00665c9f2e2b14bac8f9c5181673d3399b1c5e9d3bdf2d2"],
+  ["Children/Male_Child_02/Textures/cm012_head_color.tga", "4ddbd91b84838360cfc75324b2b34b910c0a939fe470801e94585392e3fbd6a5"],
+  ["Children/Male_Child_02/Textures/cm012_head_normal.tga", "633be6fca94a5bada4700d3ed7b3d0db9cb021430455a31a809cb18b798583a5"],
+]
+
+[[avatar]]
+name = "Medical_Female_01"
+about.woman = true
+about.age = 30
+about.tone = 4
+about.hair = "Bun"
+about.head = true
+about.outfits = ["Scrubs"]
+about.warmth = [0.0, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Medical_Female_01/Export/Medical_Female_01_facial.fbx", "4a0d0ed965b78c6112d55a3c9fbeba0bf3326492c7c209971239bb1412057ebe"],
+  ["Professions/Medical_Female_01/Textures/f152_body_color.tga", "4a77f4d66a566c535da9c6d10e79057e1a8dab30ff27c88f8613328ef6c323d8"],
+  ["Professions/Medical_Female_01/Textures/f152_body_normal.tga", "251bbafed5102b4972ff02afe1acb16a4e55e194b3470b5902dceda00974ec52"],
+  ["Professions/Medical_Female_01/Textures/f152_head_color.tga", "8dd641084b5d856eb38d801c97ebd69d601efdc9a9720ba7f6bd556ddd03d0cc"],
+  ["Professions/Medical_Female_01/Textures/f152_head_normal.tga", "d07a8d6dd4c4589fe096029a7428fa08473baf874655dac5ed481a7547505e2d"],
+  ["Professions/Medical_Female_01/Textures/f152_opacity_color.tga", "07d5e246c49b95a15c336e4135d1d9a5cebfe2e3cb68b6041346ddf8c61b12f0"],
+]
+
+[[avatar]]
+name = "Medical_Female_02"
+about.woman = true
+about.age = 32
+about.tone = 2
+about.hair = "Ponytail"
+about.head = true
+about.outfits = ["Overcoat"]
+about.warmth = [0.5, 1.0]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Medical_Female_02/Export/Medical_Female_02_facial.fbx", "be5df319e69e820802db7cddc97d5b63aef35da5d5963bdf3fee31978ee82150"],
+  ["Professions/Medical_Female_02/Textures/f153_body_color.tga", "9731d55e2bcf431edfa48d655b8d77a85fec4660ef227caaeb5115a8c73574aa"],
+  ["Professions/Medical_Female_02/Textures/f153_body_normal.tga", "a63d4aa67ee1f7ab004f4887dd4d0c414311c4f4e4b1fcb0f02ae95ce321175e"],
+  ["Professions/Medical_Female_02/Textures/f153_head_color.tga", "b4bd5494901c7a8cbc1c4df2083fed3091e8d00b57641ebfdd84a7951f623bc8"],
+  ["Professions/Medical_Female_02/Textures/f153_head_normal.tga", "b69f3321896732266e80a76f57dfe2a33985dbe2b0ab6e91643bed0d4a397019"],
+  ["Professions/Medical_Female_02/Textures/f153_opacity_color.tga", "d6bb4ddde05c1dcddd829db99e0f0ef4416d05cdb94e1e6770779724aa3f696f"],
+  ["Professions/Medical_Female_02/Textures/f153_stetoskop_color.tga", "d480d0e5da84ee1a2f5824d74078011eac9feaf37621cacf8e77f9631e1c63e7"],
+  ["Professions/Medical_Female_02/Textures/f153_stetoskop_normal.tga", "739723dc4e05b104f7adaa1f3a989b2951e01dfa3976296857e1d80aac10a899"],
+]
+
+[[avatar]]
+name = "Medical_Female_03"
+about.woman = true
+about.age = 30
+about.tone = 3
+about.hair = "Ponytail"
+about.head = true
+about.outfits = ["Parka"]
+about.warmth = [0.6, 1.0]
+about.top = "pattern"
+about.bottom = "solid"
+plain = [[0.55, 0.485, 0.60, 0.545], [0.825, 0.505, 0.885, 0.575], [0.38, 0.27, 0.62, 0.345]]
+files = [
+  ["Professions/Medical_Female_03/Export/Medical_Female_03_facial.fbx", "91215ab4d29df2e7f7d6a71eb2024ea9a3c6e8f0e468896b85306762590f1fd8"],
+  ["Professions/Medical_Female_03/Textures/f154_body_color_blue.tga", "782d59ce0dd0b12a1fbf45da68f85da1ab1d0578ba95110e2e2de80ba8ca1fa5"],
+  ["Professions/Medical_Female_03/Textures/f154_body_normal.tga", "7aad2a8da7560782691bcd86e384f4955561915a1298dd3b9f33ceae2dfeb2c7"],
+  ["Professions/Medical_Female_03/Textures/f154_head_color.tga", "10a2a0f83b86578ebeb18de4916dea2db6bcba8fc05867149e37fc7f91bd9f38"],
+  ["Professions/Medical_Female_03/Textures/f154_head_normal.tga", "df52664ad7be3883afcafd717ae94f40a02714d733866695cb2c45dd15005cb3"],
+  ["Professions/Medical_Female_03/Textures/f154_opacity_color.tga", "868688524e4427758e716da5cc9bc3a6c6b35cf640e4fbe81c99618a750babf4"],
+]
+
+[[avatar]]
+name = "Medical_Male_01"
+about.woman = false
+about.age = 32
+about.tone = 3
+about.hair = "Medium"
+about.head = true
+about.outfits = ["Overcoat"]
+about.warmth = [0.5, 1.0]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Medical_Male_01/Export/Medical_Male_01_facial.fbx", "c91b819cecd68c806cc8e20a936ccd005cd0c6435cab06ab65769edf0992ae8d"],
+  ["Professions/Medical_Male_01/Textures/m152_body_color.tga", "717b4569cac7b96fc8eadc4de001156af9f86138f4cc80764d1642024e91c145"],
+  ["Professions/Medical_Male_01/Textures/m152_body_normal.tga", "127c58dce77b212dc68fd4605ca666214438167cc76717fb791aabf46f974e04"],
+  ["Professions/Medical_Male_01/Textures/m152_head_color.tga", "2422f9dacdbbe78a3c5ac2f593a541ab324ec41c8c65993f120a6864ab50c8f8"],
+  ["Professions/Medical_Male_01/Textures/m152_head_normal.tga", "15c30dc6fe690d4779157f5ba1b76c60929e1992a47998cafe9750289f76f014"],
+  ["Professions/Medical_Male_01/Textures/m152_opacity_color.tga", "7793ea45a31c2153cf1ef7319ce67c60fd6c84d59767ceb3e9f7f88160a720d9"],
+]
+
+[[avatar]]
+name = "Medical_Male_02"
+about.woman = false
+about.age = 30
+about.tone = 2
+about.hair = "Medium"
+about.head = true
+about.outfits = ["Parka"]
+about.warmth = [0.6, 1.0]
+about.top = "pattern"
+about.bottom = "solid"
+plain = [[0.55, 0.485, 0.60, 0.545], [0.825, 0.505, 0.885, 0.575], [0.38, 0.27, 0.62, 0.345]]
+files = [
+  ["Professions/Medical_Male_02/Export/Medical_Male_02_facial.fbx", "02c87e50babd4c22f63d5aeb7387e130ef6219d18734ecd9c00b22c1fb0d9a94"],
+  ["Professions/Medical_Male_02/Textures/m154_body_color_blue.tga", "6fe8e5b0a9a6ce151ee79752f99b1b43936037892f32bea27bfb4b8821c1c195"],
+  ["Professions/Medical_Male_02/Textures/m154_body_normal.tga", "5e405a400f5ac8dd7050fbf198fc5648469878c740bcaf4ccae54c56a38a6cd8"],
+  ["Professions/Medical_Male_02/Textures/m154_head_color.tga", "f7ac8fc87c1d8fb37840f6729b903f2ef76cbcfde5e02a784167b8eb3006a75a"],
+  ["Professions/Medical_Male_02/Textures/m154_head_normal.tga", "d7c2445eb5a987e0ba9e96406311a718bb121f04bbc4742c0a6e662590234abb"],
+  ["Professions/Medical_Male_02/Textures/m154_opacity_color.tga", "7cb2146e511c1bd207f5e7f061c8b66915db1bbc15c3748c6d98469630fd346d"],
+]
+
+[[avatar]]
+name = "Medical_Male_03"
+about.woman = false
+about.age = 61
+about.tone = 3
+about.hair = "Bald"
+about.beard = "Mustache"
+about.head = true
+about.outfits = ["Overcoat"]
+about.warmth = [0.5, 1.0]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Medical_Male_03/Export/Medical_Male_03_facial.fbx", "cf31f7700cf3278228c94726f8da2150092b698322afd29df267028d0e5503c4"],
+  ["Professions/Medical_Male_03/Textures/m153_body_color.tga", "0684fadbe2eae7f98a2dae333b495cc3321174c0c1e618523eef071b24efeb44"],
+  ["Professions/Medical_Male_03/Textures/m153_body_normal.tga", "a3918f4caa63dbedd604a93226a6744e1add5122b2b5e8ec0139b401e128da94"],
+  ["Professions/Medical_Male_03/Textures/m153_head_color.tga", "5fef414d2953b8b696fe065364089c695d8a3ef3ae2b55edd29afbc7992b4ce3"],
+  ["Professions/Medical_Male_03/Textures/m153_head_normal.tga", "26ec888ce56d5581666d94bd38d9d9cd138445a29f8e9073fcd7b697d25f5c96"],
+  ["Professions/Medical_Male_03/Textures/m153_stetoskop_color.tga", "d480d0e5da84ee1a2f5824d74078011eac9feaf37621cacf8e77f9631e1c63e7"],
+  ["Professions/Medical_Male_03/Textures/m153_stetoskop_normal.tga", "739723dc4e05b104f7adaa1f3a989b2951e01dfa3976296857e1d80aac10a899"],
+]
+
+[[avatar]]
+name = "Medical_Male_04"
+about.woman = false
+about.age = 28
+about.tone = 3
+about.hair = "Short"
+about.head = true
+about.outfits = ["Scrubs"]
+about.warmth = [0.0, 0.8]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Medical_Male_04/Export/Medical_Male_04_facial.fbx", "c1cbcdfc641c6c2078d6383ccfec8e292dd7d24bdf6e1cac963cedebd73a1d56"],
+  ["Professions/Medical_Male_04/Textures/m162_body_color.tga", "e4c94f19f7f9ca05485f1786c92871e4eddb30633ab01c38b282194dd435572c"],
+  ["Professions/Medical_Male_04/Textures/m162_body_normal.tga", "cf5890f9fc4cb7bb95bdb2c22e7312ca367bd8c17a18534e74a2257a2f6421c8"],
+  ["Professions/Medical_Male_04/Textures/m162_head_color.tga", "35f616c20e0b809605c9d63457e60af25e60e901bc19f2326d21cbc74d04904a"],
+  ["Professions/Medical_Male_04/Textures/m162_head_normal.tga", "e0f640971e4e54a571535996f5da16adf40fad4acc17254999298f9d6a0b8965"],
+  ["Professions/Medical_Male_04/Textures/m162_protection_color.tga", "32590d1f0de6155e936b189fd3ade5daa8cb1cdec8f9e5bb0f2be10222d1e1ba"],
+  ["Professions/Medical_Male_04/Textures/m162_protection_normal.tga", "9329cab99e3419181b38bd3ed0cb6ac5f9a5e99f568d80e8ad1dc99167c6cef0"],
+]
+
+[[avatar]]
+name = "Pilot_Female_01"
+about.woman = true
+about.age = 41
+about.tone = 3
+about.hair = "Short"
+about.outfits = ["Airport", "Operator"]
+about.warmth = [0.0, 0.6]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Pilot_Female_01/Export/Pilot_Female_01_facial.fbx", "c56aec909ae3ffeca43b6f2c24e2dcadea2079991bdc07862008c6c07130726f"],
+  ["Professions/Pilot_Female_01/Textures/f168_body_color.tga", "546c25b285897fb209dd602acd48f25f630cce4f464b389faa9aaa346b95c3b0"],
+  ["Professions/Pilot_Female_01/Textures/f168_body_normal.tga", "e047a04f72140d6ee3e023667dab89e91f2e9615b699a6e6563d82bb40bb4b86"],
+  ["Professions/Pilot_Female_01/Textures/f168_hat_color.tga", "9d35c29a2db11a0e2d3f3a5a8f0df148dccb27bf57288eb2e29937e380b7a948"],
+  ["Professions/Pilot_Female_01/Textures/f168_hat_normal.tga", "2416a286e19d9aee648e25a8da021110540718dd5e57a29e0e3a57a60e3e9f98"],
+  ["Professions/Pilot_Female_01/Textures/f168_head_color.tga", "23ae16d91cd2e44102edbb50d3621262aae7e179e64957a1ae81bf80c90eeba4"],
+  ["Professions/Pilot_Female_01/Textures/f168_head_normal.tga", "7396d1f21746c66fe3056b7e5f096d29f9ea40c1673bed72e4e758f68ed08f19"],
+]
+
+[[avatar]]
+name = "Pilot_Female_02"
+about.woman = true
+about.age = 32
+about.tone = 6
+about.hair = "Short"
+about.outfits = ["Airport", "Operator"]
+about.warmth = [0.0, 0.5]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Professions/Pilot_Female_02/Export/Pilot_Female_02_facial.fbx", "e9c34673253e932df8114b402747b0fda083b0b9a21a42853b168ee5154d7054"],
+  ["Professions/Pilot_Female_02/Textures/f169_body_color.tga", "e3d531127ef92a9a40c73222b0a15b8bf8e95da06084b1626c2409a9f8dbcadc"],
+  ["Professions/Pilot_Female_02/Textures/f169_body_normal.tga", "cb6fd2a984f6fc225f39100ed998c3e6e938d2d527cc94022b5d4798d5fd7f94"],
+  ["Professions/Pilot_Female_02/Textures/f169_hat_color.tga", "9d35c29a2db11a0e2d3f3a5a8f0df148dccb27bf57288eb2e29937e380b7a948"],
+  ["Professions/Pilot_Female_02/Textures/f169_hat_normal.tga", "2416a286e19d9aee648e25a8da021110540718dd5e57a29e0e3a57a60e3e9f98"],
+  ["Professions/Pilot_Female_02/Textures/f169_head_color.tga", "8a4f4762f69b67a4f40e80436b66e359d319606874895e0e02e51aba15a9ffd2"],
+  ["Professions/Pilot_Female_02/Textures/f169_head_normal.tga", "31a9b1e4343698b58a2fc34b3b630e3672067b20b5c05849c3dea37b1710f3d1"],
+]
+
+[[avatar]]
+name = "Pilot_Male_01"
+about.woman = false
+about.age = 28
+about.tone = 2
+about.hair = "Short"
+about.wears = "PilotHat"
+about.outfits = ["Airport"]
+about.warmth = [0.2, 0.9]
+about.top = "fixed"
+about.bottom = "solid"
+files = [
+  ["Professions/Pilot_Male_01/Export/Pilot_Male_01_facial.fbx", "8b0c5514cf55e9988ab638a725771fadabadb254e8f93b44c6849a805afd89d2"],
+  ["Professions/Pilot_Male_01/Textures/m150_body_color.tga", "7a53f6676b6b38a70f289f8d4c555a7447fcb04c389cb1e354ff97f57d470031"],
+  ["Professions/Pilot_Male_01/Textures/m150_body_normal.tga", "b4b3fb1277c833708bb3fc13d3d42b5468eb7ad7796c7a47a122d1872eb35a5a"],
+  ["Professions/Pilot_Male_01/Textures/m150_head_color.tga", "2b944425548da498e71ea809ce759f8cb53df0163b762227cacf05eb3085eea2"],
+  ["Professions/Pilot_Male_01/Textures/m150_head_normal.tga", "7f5fa13ab3655341a8a17611b3d68a414d44361ae492fbd9cbedaad93c8403a2"],
+]
+
+[[avatar]]
+name = "Pilot_Male_03"
+about.woman = false
+about.age = 40
+about.tone = 3
+about.hair = "Short"
+about.wears = "PilotHat"
+about.outfits = ["Airport", "Operator"]
+about.warmth = [0.0, 0.5]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Pilot_Male_03/Export/Pilot_Male_03_facial.fbx", "1ea70cfd7e5b514f7a49b786ac7739374ae8d81a2bb2ee7d1a81abb846dae058"],
+  ["Professions/Pilot_Male_03/Textures/m167_body_color.tga", "aa2492306f47d261d4be8c184c07b6f391d1f8a10e4e84a2dbbe24df0e20c778"],
+  ["Professions/Pilot_Male_03/Textures/m167_body_normal.tga", "7811f9b6d65560275f1fb9cfcf03865a37c9429517a6834cd7d8ab561e7fbce2"],
+  ["Professions/Pilot_Male_03/Textures/m167_head_color.tga", "3dbb7c0ff435b91e568708f931333428b64797bd89bf04ccaf3a85d494d13dc5"],
+  ["Professions/Pilot_Male_03/Textures/m167_head_normal.tga", "80483d9e23617332f055f88931e26aab1acab4be594d052a8d2fa4e7d7e6d971"],
+]
+
+[[avatar]]
+name = "Security_Female_01"
+about.woman = true
+about.age = 28
+about.tone = 2
+about.hair = "Bun"
+about.outfits = ["Security"]
+about.warmth = [0.3, 0.9]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Security_Female_01/Export/Security_Female_01_facial.fbx", "e2a90c11899d07f42168fa0dd02ec911d2622707a1662f333745d6ec6a59b693"],
+  ["Professions/Security_Female_01/Textures/f170_body_color.tga", "e957d79f2f398815773dc16b6be10f3cddec953db6db405b5b9db4068d864d17"],
+  ["Professions/Security_Female_01/Textures/f170_body_normal.tga", "b77a461cdb6894934ad7b1f4b73a234af4b72d73b6164510c6cfa059f601d651"],
+  ["Professions/Security_Female_01/Textures/f170_hat_color.tga", "a63971b1abb565d5c009a2e601217e493bb9501f56439e60468ef532fec0020d"],
+  ["Professions/Security_Female_01/Textures/f170_hat_normal.tga", "d374be266b786c61b87df6a8c3c77d49f642436600a15e41eb1dd401257ab6b7"],
+  ["Professions/Security_Female_01/Textures/f170_head_color.tga", "beed938304a690ffc2528253e8f374feeb8a516b7841a61b92651104cc867df2"],
+  ["Professions/Security_Female_01/Textures/f170_head_normal.tga", "a70a1a0b8de374bad00651a5f39a3f552a17d69605399241d6c3bb71cd372cf8"],
+]
+
+[[avatar]]
+name = "Security_Male_01"
+about.woman = false
+about.age = 61
+about.tone = 2
+about.hair = "Short"
+about.wears = "GuardHat"
+about.outfits = ["Security"]
+about.warmth = [0.1, 0.7]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Security_Male_01/Export/Security_Male_01_facial.fbx", "adfed3cf7631831c45b9703a6da198076c93aa21ade62305d803bc78a3d8e433"],
+  ["Professions/Security_Male_01/Textures/m171_body_color.tga", "aeaef5cf2f9a6ee27d7738cc822b4f366d1764c24640a819288263777af3e72d"],
+  ["Professions/Security_Male_01/Textures/m171_body_normal.tga", "17f394661146cd6ef8511988fdf9ab8d974ce2a3ef1d5ffa383eed7f6bd9b95a"],
+  ["Professions/Security_Male_01/Textures/m171_equipment_color.tga", "069c323e20382a405b17884ea187997a52e4711df856d9a21c019955848d885e"],
+  ["Professions/Security_Male_01/Textures/m171_equipment_normal.tga", "dadd3fbd75741fe9f7f035955fc19f14f6a8bc294211ddf07f419a0b2e879e0b"],
+  ["Professions/Security_Male_01/Textures/m171_head_color.tga", "f1e2485d58b14302d3a7bb9fd0587e8d0d2301458a6ca569c99a89c0426802e0"],
+  ["Professions/Security_Male_01/Textures/m171_head_normal.tga", "ec86b68bc2bff9d845356933c09a446ce5a61fb85a555d3306e38638fd2a244a"],
+]
+
+[[avatar]]
+name = "Sports_Female_02"
+about.woman = true
+about.age = 27
+about.tone = 3
+about.hair = "Ponytail"
+about.east_asian = true
+about.head = true
+about.outfits = ["Athletic", "Casual"]
+about.warmth = [0.0, 0.25]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Professions/Sports_Female_02/Export/Sports_Female_02_facial.fbx", "fd210811a60683342573b75a51bcd4e152ae023bab073bc78c70286c88863aa5"],
+  ["Professions/Sports_Female_02/Textures/f013_body_color.tga", "d1d1dc4329a9cde21dc3692cc5865f7875f29acf70bf242dbe8c949e9be512c9"],
+  ["Professions/Sports_Female_02/Textures/f013_body_normal.tga", "eacf2569f86154c8621601499cd4cbef1b6e1e5c40d86b3bc2a681e6e4ebb37b"],
+  ["Professions/Sports_Female_02/Textures/f013_head_color.tga", "192d496753a7e6de81aea9fa804b140d64e5d8276e296ea39978632d7aa0dd3e"],
+  ["Professions/Sports_Female_02/Textures/f013_head_normal.tga", "011913a80c1022ab4eee3c5802afbdce32326ffdee5418490384400d57e13790"],
+  ["Professions/Sports_Female_02/Textures/f013_opacity_color.tga", "c193db582c2fd9fd7bb4a402c87adaa7cfaa3ebd74d586cba785faa0ea350bd2"],
+]
+
+[[avatar]]
+name = "Sports_Male_02"
+about.woman = false
+about.age = 26
+about.tone = 2
+about.hair = "Short"
+about.head = true
+files = [
+  ["Professions/Sports_Male_02/Export/Sports_Male_02_facial.fbx", "793cf4c3903744920169454c16392e1dd2675094459e19ca5fa970ba4692339e"],
+  ["Professions/Sports_Male_02/Textures/m301_body_color.tga", "30c476ad54d334e54cdc976e818de9d44c5a6dc7a8d542011a9da301a2fde45c"],
+  ["Professions/Sports_Male_02/Textures/m301_body_normal.tga", "cade8db63791243aae802012edd2c46ab2486899a9173a9497a6d1acd3ab3399"],
+  ["Professions/Sports_Male_02/Textures/m301_head_color.tga", "85d9282454b3f9ed510a2664d3f851c24d4962c5b4af5942bb5413c6685047a3"],
+  ["Professions/Sports_Male_02/Textures/m301_head_normal.tga", "9df640cc33a98815fa19b32b93055cf864edb6c2753a2a6968f099704873e7fb"],
+]
+
+[[avatar]]
+name = "Sports_Male_03"
+about.woman = false
+about.age = 28
+about.tone = 6
+about.hair = "Locs"
+about.beard = "Stubble"
+about.head = true
+files = [
+  ["Professions/Sports_Male_03/Export/Sports_Male_03_facial.fbx", "da941165dc49c1ef21f31af0a35e9b66cc22ae764683ee80da2aa27573cf2328"],
+  ["Professions/Sports_Male_03/Textures/m300_body_color.tga", "b92582003fc0f5001839f24e65e6019e4b0c09056bb3109f5eb354fc9f290bd4"],
+  ["Professions/Sports_Male_03/Textures/m300_body_normal.tga", "a02ecca05c6a6b478cac597bcc6d30298cebc8d805b17f8e236096f7525b6389"],
+  ["Professions/Sports_Male_03/Textures/m300_head_color.tga", "2d9e1f79b5652fb3c090321443d8ab4863c9e6fefa6a992f61a8b733bb87c8bd"],
+  ["Professions/Sports_Male_03/Textures/m300_head_normal.tga", "31c826f1085182a5813bdda6d8fc35e1f354ef218e307f7f15ffe80ad7c1e36d"],
+  ["Professions/Sports_Male_03/Textures/m300_opacity_color.tga", "acb5050e03e5dcbdddd90297598e3a7c260c4b0dee85d06a7468a364625059a2"],
+]
+
+[[avatar]]
+name = "Sports_Male_04"
+about.woman = false
+about.age = 28
+about.tone = 3
+about.hair = "Buzzed"
+about.head = true
+about.outfits = ["Athletic"]
+about.warmth = [0.0, 0.25]
+about.top = "solid"
+about.bottom = "solid"
+about.bare = true
+files = [
+  ["Professions/Sports_Male_04/Export/Sports_Male_04_facial.fbx", "3a52f4423aed8e8039b1cbd34f2fdfa808b7790c5130a34f555f1eb40f638ef1"],
+  ["Professions/Sports_Male_04/Textures/m026_body_color.tga", "18450cf17ca22c11dcadac16bb27a546a264b8d17a70721b58e311cd23e7d04c"],
+  ["Professions/Sports_Male_04/Textures/m026_body_normal.tga", "72f04c200856cb7f46f131ef6ec50cc0e93e762c422a57eeca0f395bdbb6dcac"],
+  ["Professions/Sports_Male_04/Textures/m026_head_color.tga", "2c46317dbf7c1f746b3d13ed51bef2c1e04241896ab6ce44390d17b3c8199d4f"],
+  ["Professions/Sports_Male_04/Textures/m026_head_normal.tga", "71813447c4ed2069d68ae1a6a230b0bb7f415b933a8d1c839f1a68fee2d0e7f4"],
+]
+
+[[avatar]]
+name = "Wood_Male_01"
+about.woman = false
+about.age = 36
+about.tone = 6
+about.hair = "Short"
+about.beard = "Stubble"
+about.wears = "Cap"
+about.head = true
+about.outfits = ["Casual", "Outdoor", "Layered"]
+about.warmth = [0.2, 0.6]
+about.top = "solid"
+about.bottom = "solid"
+files = [
+  ["Professions/Wood_Male_01/Export/Wood_Male_01_facial.fbx", "6d73e4e109c136b56c5305bf8c8a9023ae1c1c1ff1e7682c96ca25bbff442b33"],
+  ["Professions/Wood_Male_01/Textures/m110_body_color.tga", "40dae9f97393da399ed58cc8b1eb08c7a5130709a349a723641f8413319d8183"],
+  ["Professions/Wood_Male_01/Textures/m110_body_normal.tga", "c0498208beaf0319a3b9e57dcbbed69961a011578fe7f5f65df9f47fb9197df0"],
+  ["Professions/Wood_Male_01/Textures/m110_head_color.tga", "76a0ac7757ff6fa6336d95f8c18493814e8cb21a6c261947f46998c1357c2b40"],
+  ["Professions/Wood_Male_01/Textures/m110_head_normal.tga", "14586eaa23649ca2703a4cf6619a835a7bc02cf97ca8abe836e705b1a7ebdfdf"],
+]
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_cell_phone_textmessage.max.fbx"
+sha256 = "fec5b09446c1f097d87490005157979a49053cd2462547794b9bdeababdae97b"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_crouch_idle.max.fbx"
+sha256 = "b7e67dee31fc07bc777e93ddf1a88ac58c99954ba67731e5acefeac4c8590f49"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_drink_idle.max.fbx"
+sha256 = "3e486b8aa0e5d4aac1907536ff04f1c8b55a350095496ad10e513d797f1e1f67"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_laugh_loud.max.fbx"
+sha256 = "2cafba42dc5d80ad01e742c890daa1ee6c41362052603eee64d0a1c44382a1c1"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_laugh_low.max.fbx"
+sha256 = "1eee4faad79a77b111e539449b72328cd551fde103cf82b0c73835ca4d09413b"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_listen_accept_01.max.fbx"
+sha256 = "bb2ef75ad19ea6ca84d6982be5e74447fa93843fd5a5d1866ea2e86807fe50d0"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_listen_deny_01.max.fbx"
+sha256 = "ff1d475efcc83cbf383466348c0e2732c841de912f57dd88fa37496c2b92a556"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_listen_neutral_01.max.fbx"
+sha256 = "a0c3b4f18f5052a681e8997dff14ea9d97c89f5513632d2a1170a57c14eb6ca0"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_listen_relaxed_01.max.fbx"
+sha256 = "df0a16f6db2f0ba3fdae9742923c870efd257d324016b8fa7ce4ad34f2cf36b8"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_shrug_01.max.fbx"
+sha256 = "69fdcb0042fc15c6d0b94f9dd2114bd47509da7dbbbe92cca23117368ee1b420"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_talk_angry_01.max.fbx"
+sha256 = "104b125416c3e86f9393324d4db520f6ad5bb9e8cf69609abc8918be418b4ec9"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_talk_excited_01.max.fbx"
+sha256 = "c80b5e40a00f121bd5dc4b18cf0e16dc558bcd985621b89ce89cd7464f815384"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_talk_nervous_01.max.fbx"
+sha256 = "6a383c72ba99912c847031c6c89c31d45a45285597cca57d3c58fca70cdea1f6"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_talk_neutral_01.max.fbx"
+sha256 = "fee2c764dcfac6f2edd85e73e11b1a13aac305372cbd657207d4c947b21a2476"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_talk_neutral_02.max.fbx"
+sha256 = "56960ce78ac83305ee65982472c65fb89d2d65d161c8290b12a5453bf932d916"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_talk_neutral_03.max.fbx"
+sha256 = "f329f2be92e2c0acbf3b20650126088c851ad53d0a942abda3f855f8038f2249"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_talk_relaxed_01.max.fbx"
+sha256 = "a22d59d1d0cc34a16df70a994ef829d3206034f6416bc9bd3de387fb3f204c61"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_gestic_talk_sad_01.max.fbx"
+sha256 = "cf65909f0e7422a1a46467c6dcde198ebce439317e388b4c5e1dc66da912f195"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_headphones_idle.max.fbx"
+sha256 = "728f6ed2b4e6ea0a9194053281516a40dcdb826902300ae375ffaf00920935e3"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_hold_bag_idle_01.max.fbx"
+sha256 = "4e4d36ebe8ba8e82b8f485a07670778110cf4c46a50b580dee3993f5155a5176"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_angry_01.max.fbx"
+sha256 = "35d54af5153e0d84014f92b5a23101d8745f724cbcea1a3df5f4a13440abbda3"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_cough_01.max.fbx"
+sha256 = "df864e393c5d63f7a8f1a83b000259df38715e587589f0e2ebe6dcb840515d68"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_drunk_01.max.fbx"
+sha256 = "490f5b2f5258892ad00089123c9dbca193bff22924519a474eb1aae65fd4391e"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_look_around_01.max.fbx"
+sha256 = "61a70b35f08d5308c01fd1bce75ecbdb2cd320193ee900bbef26ad0e9d52261e"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_look_around_03.max.fbx"
+sha256 = "2ec902348443014e1180404cd346b24a3c0ccbe110f44cb5d4be9c66a039ef4b"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_nervous_01.max.fbx"
+sha256 = "b7fdc5f49608dbaf59f379d5e431baef8c565da9390f80af931fddc7691f7548"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_neutral_01.max.fbx"
+sha256 = "fd68b33ea9e290dc734ca8c3a71ef5842bb2dfe719853ff84f6336d06d39fdcb"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_neutral_03.max.fbx"
+sha256 = "7411eae2d964067f62213e2c19b1ecb1dda36c9144a8d7a397ae366948f0cf58"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_neutral_04.max.fbx"
+sha256 = "9d8af7737ad77137aa0208c402e50cb275e46b0791e5561ddc1108cb448c768f"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_neutral_05.max.fbx"
+sha256 = "a77bc7b8813682bd4571b84f8a38127d044a147101b0ea3a12c8b41638bb458d"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_neutral_08.max.fbx"
+sha256 = "996f4764fcdd2686d9b469126e8254bed52a702bb42116e90e40d7e70fcbf059"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_shake_leg_01.max.fbx"
+sha256 = "23d63f4d36f089d34c20be83bc989f6e2258aa9a528a477f43fcb48e3ff257bb"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_touch_face_01.max.fbx"
+sha256 = "6ff71e0eca731212c9efa2225ee7584c3175fbe8724121e6959dad44c54100e1"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_waiting_01.max.fbx"
+sha256 = "4ef108e767de7fcfa5dca9677369118664fdcc7743bf02ff04be2748c72579c2"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_idle_yawn_01.max.fbx"
+sha256 = "3090735124dd1f95f256e7190d5256739b188b1f4ff92673e819508d77f3ae6f"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_newspaper_hand_idle.max.fbx"
+sha256 = "0ab4e89fe03c05933d112bdfbbd8ad4e91fb0f64b7e611e7c39a819509b5ed67"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_gestic_thoughtful.max.fbx"
+sha256 = "f319909078c5ad824a92be19ae80d9e3f2e7f3e3d89216effa8458257e1287a1"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_idle_look_around.max.fbx"
+sha256 = "8a6129aece3d382cecb4db5c3ef62a9e2826ef776a7cbec84eb5e28771d699f9"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_idle_neutral_01.max.fbx"
+sha256 = "45a11c11fa22364eb0ea0a0f20c05771aeefa92a7fbe89361eed90e218e58abb"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_idle_neutral_02.max.fbx"
+sha256 = "207da3978fb6d2770e5bf4d6d8369695f0a147ebb7aca9a25e2c01b967c6bbc7"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_idle_relaxed_01.max.fbx"
+sha256 = "4d7fa1f1fe8f2bd3bee686888cf0d123620b8c35bec2c9aff25d6cd5a8c63388"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_idle_scratch_head.max.fbx"
+sha256 = "a35ff79bf4cafc107a76d55c461615de93d23d1e4c37b9d3f1e762cae94f08e9"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_idle_waiting_01.max.fbx"
+sha256 = "4d2621ec0a84c6d80ac29c02cf83519eac9dc3214e28160ba1be7a791eda347b"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_idle_waiting_02.max.fbx"
+sha256 = "13e56b7e27389acedafcc5c600b2d983a89ed434fd0fad39ddd8c3ef3788a99c"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_sit_chair_idle_yawn.max.fbx"
+sha256 = "5cc8570414d02586a5806fe8dee32813b33ccd41bfe6d133d82adcfd803b1655"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_trolley_idle.max.fbx"
+sha256 = "76be729be894362d0f38c91aeb64c3e19e8f5efbb41a8114c6a97f3ff899ec17"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_umbrella_idle_01.max.fbx"
+sha256 = "b0b27e35616372ed44ae415b4560d9160c0c81443bf2d71d05be8f4145f552e1"
+
+[[clip]]
+file = "all_animations_max_motextr_static/f_wave_01.max.fbx"
+sha256 = "1a7461a5b44f258ac75b89e4885e692837d052dfb0070dfd7e79af86a8054b94"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_cell_phone_talk_01.max.fbx"
+sha256 = "9501002826cec966b7e3abfb9e1dfb5a9c528760343b0d6509a3ce4e0f85a2d7"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_cell_phone_textmessage.max.fbx"
+sha256 = "fe358efe720533691589b3f16d43bfb7719f51be7ae23abaa66459477fb4250b"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_crouch_idle.max.fbx"
+sha256 = "d3704294853eda39d566cb31b0e6a6c50bd3cc3c1bda9102c1156c1537c12eeb"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_drink_idle.max.fbx"
+sha256 = "44a8183dd457dbbac3e56b8dc93dcec99eb26e9eb10c36d73987ab70beb1f2b2"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_laugh_loud.max.fbx"
+sha256 = "138f00c1a0f41a98d86270438fdc222715ff3e3761283aa88f7948d442124593"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_laugh_low.max.fbx"
+sha256 = "6aa3fe89175327d6b181e7712a3a590274dbac9f7a5a799f8e62409374514c09"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_listen_accept_01.max.fbx"
+sha256 = "a48a54c173b43c683a5c8156205fd4fc5fcabb4e69866041a6eb01d642a14d76"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_listen_deny_01.max.fbx"
+sha256 = "9e867db3e745e06ae08d3e755b9d14af8811312d9e909d7a23103c6d2becc74d"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_listen_neutral_01.max.fbx"
+sha256 = "8aa72ed1767b7dc79f7d63ef32454a71c31f70c219e6822d67013a74c24d6253"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_listen_relaxed_01.max.fbx"
+sha256 = "f03508d900b1489f8270070376dd76c75388263927948dc0bc2f98e7f248036c"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_shrug_01.max.fbx"
+sha256 = "75a4dc6f63a82473c48bf4b7378ddbf7ca431b20849443e8a240b1a460f59f26"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_talk_excited_01.max.fbx"
+sha256 = "ce7638f6a36e6f49d81f7eeedae3b820eafa35025f6429cc92803155c76926d8"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_talk_nervous_01.max.fbx"
+sha256 = "ecc600981686df53e3867539f8f8bd20863d22015baa213d64be83c5a5677532"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_talk_neutral_01.max.fbx"
+sha256 = "4c2b9ff481a9538dafbbe7f6aa6ffd6b948b5d34bb16a1e2052e943bbbbd3cd8"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_talk_neutral_02.max.fbx"
+sha256 = "873aa94a71685fe97df66df916dc5f90af1fece3a8cc5f398cccc4402a4afd90"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_talk_neutral_03.max.fbx"
+sha256 = "e85f8ac01fd5464ba6a0c8971e5f665b234dc392f997dc29a9768385c4d5c2a4"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_talk_relaxed_01.max.fbx"
+sha256 = "560c369eeec15c56534cdd8a87bdebd76f365a783c43b473e879a1707721be07"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_gestic_talk_sad_01.max.fbx"
+sha256 = "e461f978af4841e77a67cd5bd030743cc0c87786fb85a9bf27b256083aee27bc"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_headphones_idle.max.fbx"
+sha256 = "b92b0f451619f2d54fc30aa2b3eebff8ebf692a5ab407e0e3c022949525f2c07"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_hold_bag_idle.max.fbx"
+sha256 = "1a34632061eaf8b9aa90c09615c722725014d6608d93482faf3ec280dc728994"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_angry_01.max.fbx"
+sha256 = "304792bb16b5767f37ce8685972e6ae43fd076e218aaebc60e851bbc6fac49ae"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_cough_01.max.fbx"
+sha256 = "273b3e91a1c57ab53f1b517216010601fbfb33c649525f7960045fdc5f05e738"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_drunk_01.max.fbx"
+sha256 = "f4738ff9b44c2db43d6293efd7988f295821dda518f56879ef695f40a6ca44ae"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_look_around_01.max.fbx"
+sha256 = "018b19ad26695c5ebbd4131e0506da69dc76f4001a8100a9e38fcdb9a202b7a4"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_look_around_03.max.fbx"
+sha256 = "f54945ef5e466c0b3a29ea9110a33c873b7611d5e0ce17fb738187dd4b3befe0"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_nervous_01.max.fbx"
+sha256 = "ae95b29b6039990dfe1fad3a612e4c87888f9bb14e89f197281acc771648d13a"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_neutral_01.max.fbx"
+sha256 = "818cc185af21390575f7fbfdeb3012ba2ce5969fbcb220ea725a2617b339a6e2"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_neutral_03.max.fbx"
+sha256 = "1ccd908762597f0dfe61a0d167a97c6e6659c241ea314f61585f7d16245a322b"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_neutral_04.max.fbx"
+sha256 = "ece36019e289ee0bc33a0fb25974827503bcc22917bb38ec2a7ee4b1ee2269ec"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_neutral_05.max.fbx"
+sha256 = "26d9b70243619dfbb50d80d2604abc3f9044309b980c77571e2a45fa484db3bc"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_neutral_08.max.fbx"
+sha256 = "fa54677fc8f2fd04d0006d34418ff33b30178ede4181f60eaeacd9795141988c"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_shake_leg_01.max.fbx"
+sha256 = "b4698a459de2f8cd9b71527bcca77937c52427638acd462f95f40fed020f5f5b"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_touch_face_01.max.fbx"
+sha256 = "002dd05a158d5e5ee0db2ec165614a88eadbc0df62fe296f767a5b42d84ab932"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_waiting_01.max.fbx"
+sha256 = "a287fdd909c26e66841e8982336a754d7765153e302793a7b744e45deeacf751"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_idle_yawn_01.max.fbx"
+sha256 = "498f7f2397f0ca9384341be725d2f4397b5334acb749eff4da6e2624bc92aa0d"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_newspaper_hand_idle.max.fbx"
+sha256 = "d911bfb77218b6fe294ea8de162ccc56f13e081fcbb17d7a6fed2bdbfa6f0dc5"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_gestic_thoughtful.max.fbx"
+sha256 = "1102e411427658ab09acbfaa47eec322fc1fb632cacdb487cbed0622ef569a13"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_look_around.max.fbx"
+sha256 = "08fbd2b1a75fa6c697e652905749187bc0cd5647d20bc6184d618032972cf3c2"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_nervous_01.max.fbx"
+sha256 = "bcea54edc9d740f6fbe213934b536280fa6faf2d264f5985a9a33a3562defcf7"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_neutral_01.max.fbx"
+sha256 = "c5aeab85a7daa50770f70644b1651ff7811594500a702e8b454e7386566e1df2"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_neutral_02.max.fbx"
+sha256 = "9f611a6a71f7c17d60be01ff656a2848d57e80216b3e15119c0f0e0454bc2311"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_relaxed_01.max.fbx"
+sha256 = "f5d2ebb6c21e0067a9c9b065ff9d14f2ac3dba688b6eec9090b6e8f3af55e7d7"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_scratch_head.max.fbx"
+sha256 = "30100379a71a610908d1fb56ccab2d224ea2b5563bfda8cce8ed9911c1c094ea"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_waiting_01.max.fbx"
+sha256 = "45068ae0e10a77186150d99b6ea720e01deb44c40d84caf75121142f2f2bca5e"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_waiting_02.max.fbx"
+sha256 = "c2b9dac63ecc8b29690941b8f722fe6ca662e29275fa5db1b83b4f4ce747e0a8"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_sit_chair_idle_yawn.max.fbx"
+sha256 = "a7cf5c6e60760b4b7f33e2ee69ded7d4f13abfffaee1af1e3c552e1054540189"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_trolley_idle.max.fbx"
+sha256 = "68caa4a5070ae79013c8369e29ec3ebf7f58c70938f5a4993dd07fbc7c84e9ef"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_umbrella_idle_01.max.fbx"
+sha256 = "c9fb6a09eb672924e960d733bb6eb8dba9f05b7f19c4f915554664fa9594287f"
+
+[[clip]]
+file = "all_animations_max_motextr_static/m_wave_01.max.fbx"
+sha256 = "42ec91d2f077fe02321b2e929d878b10ec86936c3c43d11310001050a4d79c73"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_run_neutral_01.max.fbx"
+sha256 = "f615a83d50f2b5671877c7449bce557885f4575517b6d83d588b16428f913e51"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_run_slow_01.max.fbx"
+sha256 = "c56dc5a1b23d37ed702f72e05e04103458f6ffbc939d4d796ac5cfe3a2c8ceb1"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_drunk.max.fbx"
+sha256 = "d01abc6128bcf1aea4ad796c993f0e55357980efb57389e6cf747ce82071a329"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_fast_01.max.fbx"
+sha256 = "3abb1346ade5949ba443aad90d28501cb0f3a85b3f25b7f9fb07475fac298891"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_injured.max.fbx"
+sha256 = "8e46e00966bf5bf0e75298e8aa27606038b80f6d9d14c77762d0488417cd5464"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_neutral.max.fbx"
+sha256 = "e210c9e34949a4eacad0a85021d4d1a59aab177ca1737e6038309896147ebae2"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_neutral_01.max.fbx"
+sha256 = "20238709c689d46f5864aebaa58918cc1233cb9045b24aa4d58cf2752786a73b"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_neutral_02.max.fbx"
+sha256 = "19b04eb0340dbb71ac6f284f3cd1bc01964ce5af34bcd586dc1d446aff3a77b6"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_neutral_03.max.fbx"
+sha256 = "ffc02a71503965b3f26ee2a7cf4356bc8c234b697d934693772d002bede3f846"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_slow_01.max.fbx"
+sha256 = "75a8083f0a1c324cef42aae08e3de6c46503ae2f6916956e571a2bb79ef350be"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/f_walk_stroll_01.max.fbx"
+sha256 = "799d6e7673faefab8f0a40ed095882852556d8964fecd099740207d0450c993b"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_run_neutral_01.max.fbx"
+sha256 = "5a22052ea750805ea7e097310f36cd448c838e7c88bc842a78632d9606869fa8"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_run_slow_01.max.fbx"
+sha256 = "56af7ac64b05653d40f64205b58b2bf915646ee70dd6e2a68bc4536d71f07c1c"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_walk_drunk.max.fbx"
+sha256 = "0233cd6c99aff830494ec4f1d95b79c6335ff5cc9b8397df1239e3a3f097180d"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_walk_fast_01.max.fbx"
+sha256 = "a8b7962c7dd016b1e9781a6c0983efbac62ad069feb2884d2b2e5686ffe90053"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_walk_neutral.max.fbx"
+sha256 = "93089851a370e3a117a6bd04c002815f7133fce41c6271e9eb448ca1228b154f"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx"
+sha256 = "e6805ae6b6b49fe10f06c1b17b14ddde90d09b9fea689ac34793df252f44dcd0"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_walk_neutral_02.max.fbx"
+sha256 = "6a4e6f2c8e78214cc3e3b7d85a1ad12c3580b61fb7b429451387ea40db7421d2"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_walk_neutral_03.max.fbx"
+sha256 = "dfd65f7f461597ca996d919ab3d3bb81e5122a024466abb33c7f81228c685fc6"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_walk_slow_01.max.fbx"
+sha256 = "8c5e5ed18be9e1062a26d230677d2801a679c70fd67f8aa8de14ff37f6d20577"
+
+[[clip]]
+file = "all_animations_max_motextr_xy/m_walk_stroll_01.max.fbx"
+sha256 = "57356aae720f92b04996fbacc28d17039a0d7ecc7846e6560ddf6a35c271afa0"
+
+[[clip]]
+file = "all_animations_max_motextr_xyz/f_cell_phone_talk_01.max.fbx"
+sha256 = "2e26fa50c9298a79e77f879e48a3149aec49e342785f8d7c5dcaa034108fd1b0"
+
+[[clip]]
+file = "all_animations_max_motextr_xyz/f_sit_down_chair_01.max.fbx"
+sha256 = "6ef5c1d78ed9050e722795cb2edca96e9551647a47729cab1d84a4c8383a3ed5"
+
+[[clip]]
+file = "all_animations_max_motextr_xyz/f_sit_stand_up_chair_01.max.fbx"
+sha256 = "c9e35246ca52ddf85c6a6d9d1da2f064eb0d7089393d3d92667eff6c1da23a20"
+
+[[clip]]
+file = "all_animations_max_motextr_xyz/m_gestic_talk_angry_01.max.fbx"
+sha256 = "79810153566bac0d98b76003cd5d6f9022a7b7992b1fb62c8d0f047c3c550433"
+
+[[clip]]
+file = "all_animations_max_motextr_xyz/m_sit_down_chair_01.max.fbx"
+sha256 = "2dbfccc5febc8d37ff9d1593f75253cbd8d5393c6a448695184755535491e4cf"
+
+[[clip]]
+file = "all_animations_max_motextr_xyz/m_sit_stand_up_chair_01.max.fbx"
+sha256 = "69439ca9df8e330af75e82bd1b4e64e5e6858d3de0761515e67bad649a9989ac"

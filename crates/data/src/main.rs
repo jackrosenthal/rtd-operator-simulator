@@ -15,6 +15,7 @@ mod matching;
 mod observations;
 mod osm;
 mod paths;
+mod people;
 mod rails;
 mod ridership;
 mod roads;
@@ -66,10 +67,16 @@ enum Command {
     /// Lay out the finished ground of the packed tiles, which `build` does, too.
     /// Run after a change to the shape of streets and terrain in `rtd-world`.
     Ground,
+    /// Download photographed people, and pack them.
+    People {
+        /// Keep the 6 GB of downloads, and build again.
+        #[arg(long)]
+        keep: bool,
+    },
     /// Speak every announcement, stop name, and line of dialogue, using `uv`.
     /// The first run takes hours, and later runs speak only what changed.
     Voice,
-    /// Fetch, build, and speak.
+    /// Fetch, pack people, build, and speak.
     All {
         #[command(flatten)]
         fetch: FetchArgs,
@@ -106,9 +113,11 @@ fn main() -> Result<()> {
         Command::Ground => ground::build(&data),
         Command::All { fetch, build } => {
             sources::fetch(&data, fetch.refresh)?;
+            people::build(&data, false)?;
             build::build(&data, &options(build))?;
             voice::build(&data)
         }
+        Command::People { keep } => people::build(&data, keep),
         Command::Voice => voice::build(&data),
         Command::Inspect(i) => inspect::run(&data, i),
         Command::Observations(o) => observations::run(o),
