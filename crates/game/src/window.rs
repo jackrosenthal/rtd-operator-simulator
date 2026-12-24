@@ -163,6 +163,7 @@ impl Open {
 
     fn draw(&mut self) -> Result<()> {
         let gpu = self.game.gpu();
+        self.target.pace(&gpu);
         let now = Instant::now();
         let dt = (now - self.last).as_secs_f64();
         let rate = self.rate();

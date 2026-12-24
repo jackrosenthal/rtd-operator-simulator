@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use wgpu::{CurrentSurfaceTexture as Current, TextureUsages};
@@ -115,6 +116,8 @@ impl Capture {
 pub struct WindowTarget {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    /// The end of the last frame's work.
+    last: Option<wgpu::SubmissionIndex>,
 }
 
 /// Frame acquired from a [`WindowTarget`]; call `present` after rendering.
@@ -157,7 +160,11 @@ impl WindowTarget {
         }
         config.present_mode = present_mode(vsync);
         surface.configure(&gpu.device, &config);
-        Ok(Self { surface, config })
+        Ok(Self {
+            surface,
+            config,
+            last: None,
+        })
     }
 
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
@@ -169,6 +176,23 @@ impl WindowTarget {
     pub fn set_vsync(&mut self, gpu: &Gpu, vsync: bool) {
         self.config.present_mode = present_mode(vsync);
         self.surface.configure(&gpu.device, &self.config);
+    }
+
+    /// Waits until the graphics card has at most one frame left to draw.  Call
+    /// before reading the input of a new frame.
+    ///
+    /// The swapchain alone lets several frames queue up, which arrive late and
+    /// unevenly on a slow card.
+    pub fn pace(&mut self, gpu: &Gpu) {
+        let now = gpu.queue.submit([]);
+        if let Some(before) = self.last.replace(now) {
+            let wait = wgpu::PollType::Wait {
+                submission_index: Some(before),
+                // A lost device must not hang the game.
+                timeout: Some(Duration::from_secs(1)),
+            };
+            gpu.device.poll(wait).ok();
+        }
     }
 
     /// `None` when the window cannot show a frame now, e.g., minimized.

@@ -31,6 +31,8 @@ use crate::weather::Choice;
 const WARM_UP: f64 = 5.0;
 /// Seconds without a new street before a scene counts as loaded.
 const QUIET: f64 = 3.0;
+/// Seconds of the drive to report together.
+const STRETCH: f64 = 5.0;
 /// Seconds before giving up on a scene which does not load.
 const PATIENCE: f64 = 180.0;
 /// A quality plays smoothly when 95% of the frames take fewer milliseconds.
@@ -122,6 +124,26 @@ struct Figures {
     height: f64,
     /// Times on the graphics card.
     passes: Vec<(String, f64)>,
+    card_95: f32,
+    cpu_95: f32,
+    /// Between one frame time and the next, on average.
+    step: f32,
+    /// Seconds into the drive when the slowest frame came, and the processor's
+    /// share of that frame.
+    slowest: (f64, f32),
+    stretches: Vec<Stretch>,
+}
+
+/// Averages over [`STRETCH`] of the drive.
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct Stretch {
+    frames: u32,
+    /// Meters along the trip at the start.
+    at: f64,
+    frame: f64,
+    card: f64,
+    /// Drawing surfaces, with their depth.
+    surfaces: f64,
 }
 
 /// Passes from one process to the next.
@@ -192,7 +214,7 @@ impl Progress {
         }
         let rank = |q: &str| qualities.iter().position(|x| *x == q);
         rows.sort_by_key(|r| rank(&r.quality));
-        for r in rows {
+        for r in &rows {
             write!(t, "{:<12}{:<24}", r.quality, r.scene)?;
             let Some(f) = &r.result else {
                 writeln!(t, "  stopped the game; rtd-sim.log has the reason")?;
@@ -230,8 +252,76 @@ impl Progress {
         } else {
             writeln!(t, "\nThe benchmark is not finished.")?;
         }
+        self.pacing(&mut t, &rows)?;
         self.passes(&mut t, &qualities)?;
+        self.stretches(&mut t, &qualities)?;
         Ok(t)
+    }
+
+    /// Tells slow work apart from frames which arrive unevenly.
+    fn pacing(&self, t: &mut String, rows: &[&Row]) -> Result<()> {
+        writeln!(
+            t,
+            "\n{:<12}{:<24}{:>9}{:>9}{:>8}{:>12}{:>8}",
+            "quality", "scene", "card 95%", "CPU 95%", "step", "slowest at", "its CPU"
+        )?;
+        for r in rows {
+            let Some(f) = &r.result else { continue };
+            writeln!(
+                t,
+                "{:<12}{:<24}{:>9.1}{:>9.1}{:>8.1}{:>10.1} s{:>8.1}",
+                r.quality, r.scene, f.card_95, f.cpu_95, f.step, f.slowest.0, f.slowest.1
+            )?;
+        }
+        writeln!(
+            t,
+            "step: ms between the times of two frames in a row, on average"
+        )?;
+        Ok(())
+    }
+
+    fn stretches(&self, t: &mut String, qualities: &[&str]) -> Result<()> {
+        let first = qualities.first();
+        for r in self
+            .rows
+            .iter()
+            .filter(|r| Some(&r.quality.as_str()) == first)
+        {
+            let runs: Vec<&[Stretch]> = qualities
+                .iter()
+                .map(|q| {
+                    let mut rows = self.rows.iter();
+                    let row = rows.find(|x| x.quality == *q && x.scene == r.scene);
+                    row.and_then(|x| x.result.as_ref())
+                        .map_or(&[][..], |f| &f.stretches)
+                })
+                .collect();
+            let count = runs.iter().map(|s| s.len()).max().unwrap_or(0);
+            if count == 0 {
+                continue;
+            }
+            write!(t, "\n{:<24}", r.scene)?;
+            for q in qualities {
+                write!(t, "{q:>27}")?;
+            }
+            write!(t, "\n{:>8}{:>16}", "seconds", "meters")?;
+            for _ in qualities {
+                write!(t, "{:>9}{:>9}{:>9}", "frame", "card", "surfaces")?;
+            }
+            writeln!(t)?;
+            for i in 0..count {
+                let at = runs.iter().find_map(|s| s.get(i)).map_or(0.0, |s| s.at);
+                write!(t, "{:>8.0}{at:>16.0}", i as f64 * STRETCH)?;
+                for run in &runs {
+                    match run.get(i) {
+                        Some(s) => write!(t, "{:>9.1}{:>9.1}{:>9.1}", s.frame, s.card, s.surfaces)?,
+                        None => write!(t, "{:>27}", "-")?,
+                    }
+                }
+                writeln!(t)?;
+            }
+        }
+        Ok(())
     }
 
     fn passes(&self, t: &mut String, qualities: &[&str]) -> Result<()> {
@@ -356,12 +446,26 @@ struct Run {
     passes: Vec<(&'static str, f64)>,
     /// Frames with timings from the graphics card.
     timed: u32,
+    /// Milliseconds on the graphics card, and on the processor, per frame.
+    card: Vec<f32>,
+    cpus: Vec<f32>,
+    stretches: Vec<Stretch>,
+}
+
+/// The time which `share` of the frames stay within.
+fn within(times: &[f32], share: f32) -> f32 {
+    let mut times = times.to_vec();
+    times.sort_by(f32::total_cmp);
+    let last = times.len().saturating_sub(1) as f32;
+    times.get((share * last) as usize).copied().unwrap_or(0.0)
 }
 
 impl Run {
-    fn record(&mut self, game: &mut Game, dt: f64) {
+    /// `seconds` and `at` tell how far the drive went, in time and in meters.
+    fn record(&mut self, game: &mut Game, dt: f64, seconds: f64, at: f64) {
         self.frames.push(dt as f32 * 1e3);
         let cost = game.last_frame();
+        self.cpus.push(cost.cpu);
         self.cpu += f64::from(cost.cpu);
         self.sim += f64::from(cost.sim);
         let renderer = &game.view_mut().renderer;
@@ -371,6 +475,24 @@ impl Run {
         self.bytes = self.bytes.max(s.scene_bytes);
         self.height += u64::from(renderer.resolution().1);
         let timings = renderer.timings();
+        let card: f32 = timings.iter().map(|t| t.1).sum();
+        self.card.push(card);
+        let i = (seconds / STRETCH) as usize;
+        if self.stretches.len() <= i {
+            let new = Stretch {
+                at,
+                ..Stretch::default()
+            };
+            self.stretches.resize(i + 1, new);
+        }
+        let surfaces = timings
+            .iter()
+            .filter(|t| ["depth", "opaque"].contains(&t.0));
+        let s = &mut self.stretches[i];
+        s.frames += 1;
+        s.frame += dt * 1e3;
+        s.card += f64::from(card);
+        s.surfaces += surfaces.map(|t| f64::from(t.1)).sum::<f64>();
         self.timed += u32::from(!timings.is_empty());
         for &(name, ms) in timings {
             match self.passes.iter_mut().find(|p| p.0 == name) {
@@ -381,18 +503,27 @@ impl Run {
     }
 
     fn figures(mut self) -> Figures {
-        self.frames.sort_by(f32::total_cmp);
+        for s in &mut self.stretches {
+            let n = f64::from(s.frames.max(1));
+            s.frame /= n;
+            s.card /= n;
+            s.surfaces /= n;
+        }
         let frames = &self.frames;
-        let last = frames.len().saturating_sub(1) as f32;
-        let within = |share: f32| frames.get((share * last) as usize).copied().unwrap_or(0.0);
+        let steps = frames.windows(2).map(|w| (w[1] - w[0]).abs());
+        let slowest = (0..frames.len()).max_by(|&a, &b| frames[a].total_cmp(&frames[b]));
+        let slowest = slowest.unwrap_or(0);
+        let before: f32 = frames.iter().take(slowest).sum();
+        // The time between two frames holds the work of the earlier one.
+        let its_cpu = self.cpus.get(slowest.saturating_sub(1)).copied();
         let n = frames.len().max(1) as f64;
         let timed = f64::from(self.timed.max(1));
         let passes = self.passes.iter();
         Figures {
             mean: frames.iter().sum::<f32>() / n as f32,
-            within_95: within(0.95),
-            within_99: within(0.99),
-            worst: within(1.0),
+            within_95: within(frames, 0.95),
+            within_99: within(frames, 0.99),
+            worst: within(frames, 1.0),
             cpu: self.cpu / n,
             physics: self.sim / n,
             draws: self.draws as f64 / n,
@@ -401,6 +532,11 @@ impl Run {
             height: self.height as f64 / n,
             memory_mb: resident().unwrap_or(0.0),
             passes: passes.map(|&(p, ms)| (p.to_owned(), ms / timed)).collect(),
+            card_95: within(&self.card, 0.95),
+            cpu_95: within(&self.cpus, 0.95),
+            step: steps.sum::<f32>() / n as f32,
+            slowest: (f64::from(before) / 1e3, its_cpu.unwrap_or(0.0)),
+            stretches: self.stretches,
         }
     }
 }
@@ -515,7 +651,8 @@ impl Benchmark {
             Stage::Driving { seconds, run } => {
                 *seconds += dt;
                 if *seconds > WARM_UP {
-                    run.record(game, dt);
+                    let at = game.play_mut().map_or(0.0, |p| p.sim.dist);
+                    run.record(game, dt, *seconds - WARM_UP, at);
                 }
                 if *seconds > WARM_UP + self.progress.seconds {
                     let (quality, scene) = std::mem::take(&mut self.progress.now);
