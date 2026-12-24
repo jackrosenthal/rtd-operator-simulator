@@ -51,7 +51,15 @@ fn fs(v: Varyings) -> Targets {
     return write(v, evaluate(v, true));
 }
 
-fn cutout(v: Varyings) -> bool {
+// What `cutout` needs of `Varyings`.
+struct Leaf {
+    @builtin(position) @invariant clip: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) object: vec3f,
+    @location(2) @interpolate(flat) ids: vec2u,
+}
+
+fn cutout(v: Leaf) -> bool {
     let m = materials[v.ids.x];
     if (m.flags & MAT_ALPHA_TEST) == 0u || m.maps.x == NONE { return false; }
     let dx = dpdx(v.uv);
@@ -85,16 +93,40 @@ fn cutout(v: Varyings) -> bool {
     return a * (1.0 + mip * 0.2) < 0.45;
 }
 
+// Alpha-tested surfaces share the pipeline of two-sided ones.
+fn hidden_back(id: u32, front: bool) -> bool {
+    return !front && (materials[id].flags & MAT_DOUBLE_SIDED) == 0u;
+}
+
 @fragment
 fn fs_cutout(v: Varyings, @builtin(front_facing) front: bool) -> Targets {
-    // Alpha-tested surfaces share the pipeline of two-sided ones.
-    if !front && (materials[v.ids.x].flags & MAT_DOUBLE_SIDED) == 0u { discard; }
-    if cutout(v) { discard; }
+    if hidden_back(v.ids.x, front) { discard; }
+    if cutout(Leaf(v.clip, v.uv, v.object, v.ids)) { discard; }
     return write(v, evaluate(v, front));
+}
+
+// After `fs_leaf`, which left only the depth of what shows.
+@fragment
+fn fs_cutout_again(v: Varyings, @builtin(front_facing) front: bool) -> Targets {
+    if hidden_back(v.ids.x, front) { discard; }
+    return write(v, evaluate(v, front));
+}
+
+@vertex
+fn vs_leaf(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_index) draw: u32) -> Leaf {
+    let d = flat_depth(v, index, draw);
+    return Leaf(d.clip, d.uv, v.position, d.ids);
+}
+
+@fragment
+fn fs_leaf(v: Leaf, @builtin(front_facing) front: bool) {
+    if hidden_back(v.ids.x, front) || cutout(v) { discard; }
 }
 
 @fragment
 fn fs_decal(v: Varyings) -> Targets {
+    // `evaluate` multiplies by this alpha, after much work.
+    if v.color.a < 0.004 { discard; }
     let s = evaluate(v, true);
     if s.alpha < 0.004 { discard; }
     var out = write(v, s);
@@ -113,8 +145,7 @@ struct Depth {
     @location(1) @interpolate(flat) ids: vec2u,
 }
 
-@vertex
-fn vs_depth(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_index) draw: u32) -> Depth {
+fn flat_depth(v: Vertex, index: u32, draw: u32) -> Depth {
     let ids = visible[draw];
     let inst = instances[ids.x];
     let s = deform(v, index, lods[ids.y], inst);
@@ -125,6 +156,11 @@ fn vs_depth(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_inde
         p += sway(p + view.offset + inst.seed * 40.0, materials[id].params.y, v.color.a, frame.time);
     }
     return Depth(view.view_proj * vec4f(p, 1.0), v.uv, vec2u(id, ids.x));
+}
+
+@vertex
+fn vs_depth(v: Vertex, @builtin(vertex_index) index: u32, @builtin(instance_index) draw: u32) -> Depth {
+    return flat_depth(v, index, draw);
 }
 
 @fragment

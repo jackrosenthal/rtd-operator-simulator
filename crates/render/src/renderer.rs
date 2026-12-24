@@ -93,7 +93,10 @@ const FOG_RANGE: f32 = 160.0;
 
 struct Pipelines {
     /// Depth of the solid surfaces, before `gbuffer`.
-    first: wgpu::RenderPipeline,
+    /// Depth before the materials: opaque surfaces, and cutouts.
+    first: [wgpu::RenderPipeline; 2],
+    /// Cutouts whose depth is there already.
+    cutout_again: wgpu::RenderPipeline,
     gbuffer: [wgpu::RenderPipeline; 3],
     depth: [wgpu::RenderPipeline; 2],
     relief: wgpu::RenderPipeline,
@@ -889,7 +892,6 @@ impl Renderer {
 
         let (s, screen) = &self.main[0];
         let history = self.history.as_ref().expect("render sized the targets");
-        encoder.mark("opaque");
         batches += self.gbuffer(gpu, encoder, &frame, &views, &tables, s, 0);
         let groups = Groups {
             frame: &frame,
@@ -1063,10 +1065,17 @@ impl Renderer {
         // Mirrors are too small for that to pay.
         let main = index == 0;
         if main {
+            encoder.mark("depth");
             let mut pass = begin(encoder, "depth", &[], depth(&s.depth, true));
             self.geometry_pass(&mut pass, frame, views, tables, index);
-            pass.set_pipeline(&self.pipelines.first);
-            self.draws.draw(gpu, &mut pass, index, Bucket::Opaque);
+            let buckets = [Bucket::Opaque, Bucket::Cutout];
+            for (pipeline, bucket) in self.pipelines.first.iter().zip(buckets) {
+                pass.set_pipeline(pipeline);
+                self.draws.draw(gpu, &mut pass, index, bucket);
+            }
+        }
+        if main {
+            encoder.mark("opaque");
         }
         let mut pass = begin(
             encoder,
@@ -1087,10 +1096,15 @@ impl Renderer {
         self.geometry_pass(&mut pass, frame, views, tables, index);
         let buckets = [Bucket::Opaque, Bucket::Cutout, Bucket::Decal];
         for (pipeline, bucket) in self.pipelines.gbuffer.iter().zip(buckets) {
-            pass.set_pipeline(pipeline);
+            let again = main && bucket == Bucket::Cutout;
+            pass.set_pipeline(if again {
+                &self.pipelines.cutout_again
+            } else {
+                pipeline
+            });
             self.draws.draw(gpu, &mut pass, index, bucket);
         }
-        buckets.len() as u32 + u32::from(main)
+        buckets.len() as u32 + if main { 2 } else { 0 }
     }
 
     fn scene_group(&self, gpu: &Gpu, views: &wgpu::TextureView) -> wgpu::BindGroup {
@@ -1576,6 +1590,7 @@ pub(crate) fn glass_pipeline(
         })],
         cull: None,
         write_depth: false,
+        compare: wgpu::CompareFunction::GreaterEqual,
         bias: Default::default(),
     }
     .build(gpu, "glass")
@@ -1590,6 +1605,7 @@ struct MeshPipeline<'a> {
     targets: &'a [Option<wgpu::ColorTargetState>],
     cull: Option<wgpu::Face>,
     write_depth: bool,
+    compare: wgpu::CompareFunction,
     bias: wgpu::DepthBiasState,
 }
 
@@ -1612,7 +1628,7 @@ impl MeshPipeline<'_> {
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: DEPTH,
                     depth_write_enabled: Some(self.write_depth),
-                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    depth_compare: Some(self.compare),
                     stencil: Default::default(),
                     bias: self.bias,
                 }),
@@ -1677,6 +1693,7 @@ impl Pipelines {
             targets,
             cull,
             write_depth,
+            compare: wgpu::CompareFunction::GreaterEqual,
             bias,
         };
         let toward = wgpu::DepthBiasState {
@@ -1689,26 +1706,38 @@ impl Pipelines {
             mesh("fs_cutout", &solid, None, true, Default::default()).build(gpu, "cutout"),
             mesh("fs_decal", &decal, back, false, toward).build(gpu, "decal"),
         ];
+        // The nearest leaf is the only one at the depth which `first` left.
+        let cutout_again = MeshPipeline {
+            compare: wgpu::CompareFunction::Equal,
+            ..mesh("fs_cutout_again", &solid, None, false, Default::default())
+        }
+        .build(gpu, "cutout again");
         let away = wgpu::DepthBiasState {
             constant: -2,
             slope_scale: -1.75,
             clamp: 0.0,
         };
-        let seen_by_depth = |fragment, targets, cull, bias| {
-            MeshPipeline {
-                module: &code,
-                layout: &geometry,
-                vertex: "vs_depth",
-                fragment,
-                targets,
-                cull,
-                write_depth: true,
-                bias,
-            }
-            .build(gpu, "depth")
+        let seen_by_depth = |fragment, targets, cull, bias| MeshPipeline {
+            module: &code,
+            layout: &geometry,
+            vertex: "vs_depth",
+            fragment,
+            targets,
+            cull,
+            write_depth: true,
+            compare: wgpu::CompareFunction::GreaterEqual,
+            bias,
         };
-        let depth_only = |fragment, cull, bias| seen_by_depth(fragment, &[], cull, bias);
-        let first = depth_only(None, back, Default::default());
+        let depth_only =
+            |fragment, cull, bias| seen_by_depth(fragment, &[], cull, bias).build(gpu, "depth");
+        let first = [
+            depth_only(None, back, Default::default()),
+            MeshPipeline {
+                vertex: "vs_leaf",
+                ..seen_by_depth(Some("fs_leaf"), &[], None, Default::default())
+            }
+            .build(gpu, "leaves"),
+        ];
         let depth = [None, Some("fs_depth")].map(|fragment| depth_only(fragment, None, away));
 
         let max = wgpu::BlendComponent {
@@ -1724,7 +1753,8 @@ impl Pipelines {
             }),
             write_mask: wgpu::ColorWrites::ALL,
         };
-        let cover = seen_by_depth(Some("fs_cover"), &[Some(covers)], None, away);
+        let covers = [Some(covers)];
+        let cover = seen_by_depth(Some("fs_cover"), &covers, None, away).build(gpu, "cover");
         let relief = mesh(
             "fs_relief",
             &[Some(HDR.into())],
@@ -1813,6 +1843,7 @@ impl Pipelines {
         let windshield_layout = pipeline_layout(gpu, &[f, Some(&layouts.windshield)]);
         Self {
             first,
+            cutout_again,
             gbuffer,
             depth,
             relief,
