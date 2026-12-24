@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::world::{Area, AreaKind, RoadClass, RoadEdge};
+use rtd_core::world::{Area, AreaKind, EdgeIx, NodeIx, RoadClass, RoadEdge};
 use rtd_render::Lod;
 use rtd_world::surface::ribbon::{Ribbon, drivable};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder};
@@ -57,6 +57,7 @@ pub fn build(
     drapes: &[(u32, Drape)],
     areas: &[Area],
     origin: DVec2,
+    terrain: &dyn Fn(Vec2) -> f32,
     m: &GroundMaterials,
 ) -> Option<Placed> {
     let mut out = Builder::new();
@@ -113,6 +114,8 @@ pub fn build(
                         half: r.half[i] as f32 + walk(edge) + 0.5,
                         z: r.z[i] as f32,
                     });
+                } else if s.level == Level::Tunnel && drivable(edge.class) {
+                    mouths.extend(fork(b, node, e, origin));
                 }
             }
             lines.push((r.p, r.z, r.half[0], drivable(edge.class)));
@@ -222,8 +225,19 @@ pub fn build(
                             && buried(mid, ground)
                     })
                     .collect();
-                let covered = |p: Vec3| buried(p, ground) && !on_platform(p);
+                // Floors at a bend reach past the portal.
+                let past = |p: Vec3| {
+                    mouths.iter().any(|c| {
+                        let q = p.truncate() - c.p;
+                        (-0.4..3.0).contains(&q.dot(c.out))
+                            && q.perp_dot(c.out).abs() < c.half + 2.0
+                    })
+                };
+                let covered = |p: Vec3| buried(p, ground) && !on_platform(p) && !past(p);
                 tunnel(&mut out, s, &rim, ground, covered, m);
+                if lines.iter().any(|l| l.3) {
+                    lid(&mut out, s, &rim, ground, covered, terrain, m);
+                }
                 for c in &mouths {
                     let inside = c.p - c.out * 3.0;
                     if covered(inside.extend(c.z)) && !on_platform(c.p.extend(c.z)) {
@@ -247,6 +261,35 @@ pub fn build(
         }],
         origin: origin.extend(0.0),
         cast_shadows: true,
+    })
+}
+
+/// Mouth of a tunnel whose lanes split right at the end, found once per node.
+fn fork(b: &SurfaceBuilder, node: NodeIx, e: EdgeIx, origin: DVec2) -> Option<Mouth> {
+    let road = |o: &EdgeIx| &b.roads.edges[o.ix()];
+    let edges = &b.roads.nodes[node.ix()].edges;
+    let (within, outside): (Vec<EdgeIx>, Vec<EdgeIx>) = edges
+        .iter()
+        .filter(|o| drivable(road(o).class))
+        .partition(|o| b.part(**o) == b.part(e));
+    let [approach] = outside[..] else {
+        return None;
+    };
+    if within.iter().min() != Some(&e) {
+        return None;
+    }
+    let approach = road(&approach);
+    let points = &approach.points;
+    let (at, next) = match approach.from == node {
+        true => (points[0], points[1]),
+        false => (points[points.len() - 1], points[points.len() - 2]),
+    };
+    let flat = |q: [f32; 3]| DVec2::new(q[0] as f64, q[1] as f64);
+    Some(Mouth {
+        p: (flat(at) - origin).as_vec2(),
+        out: (flat(next) - flat(at)).normalize_or(DVec2::X).as_vec2(),
+        half: approach.width() / 2.0 + walk(approach) + 1.5,
+        z: at[2],
     })
 }
 
@@ -655,6 +698,42 @@ fn tunnel(
     });
 }
 
+/// Top of a tunnel where the surface leaves out ground which lies close above.
+fn lid(
+    out: &mut Builder,
+    s: &Sheet,
+    rim: &[Side],
+    ground: &Drape,
+    covered: impl Fn(Vec3) -> bool,
+    terrain: &dyn Fn(Vec2) -> f32,
+    m: &GroundMaterials,
+) {
+    /// The ground stops a little way outside the walls.
+    const REACH: f32 = 1.2;
+    let open = |p: Vec3| covered(p) && ground.ground(p.truncate()).is_none();
+    // Models of stations may pave the same place, so stay just below.
+    let top = |p: Vec3| {
+        let z = terrain(p.truncate()) - 0.1;
+        p.with_z(z.max(p.z + headroom(p, ground) + 0.2))
+    };
+    for t in &s.triangles {
+        let p = t.v.map(|i| s.positions[i as usize]);
+        let middle = (p[0] + p[1] + p[2]) / 3.0;
+        // Reach under the edge of the ground.
+        if open(middle) || covered(middle) && p.into_iter().any(open) {
+            out.tri(m.sidewalk, p.map(top));
+        }
+    }
+    for side in rim.iter().filter(|s| open((s.a + s.b) / 2.0)) {
+        let (a, b) = (top(side.a), top(side.b));
+        let past = |p: Vec3, i: Vec2| p - (i * REACH).extend(0.0);
+        let (c, d) = (past(a, side.ia), past(b, side.ib));
+        out.quad(m.sidewalk, [a, c, d, b]);
+        let foot = |p: Vec3| p.with_z(terrain(p.truncate()).min(p.z) - 0.4);
+        out.quad(m.wall, [foot(c), foot(d), d, c]);
+    }
+}
+
 /// Ceiling and outer walls over the part of a platform inside a tunnel.
 fn gallery(
     out: &mut Builder,
@@ -815,12 +894,12 @@ fn portal(
     }
     let n = c.out.perp();
     let at = |x: f32, back: f32, z: f32| (c.p + n * x + c.out * back).extend(z);
+    let lintel = c.z + headroom((c.p - c.out * 3.0).extend(c.z), ground);
     let above = |x: f32| {
         let q = c.p + n * x - c.out * 1.5;
-        ground.ground(q).map_or(c.z + TUNNEL + 1.0, |g| g.0 + 0.4)
+        ground.ground(q).map_or(lintel + 0.8, |g| g.0 + 0.4)
     };
     let (h, wide) = (c.half, c.half + 1.6);
-    let lintel = c.z + TUNNEL;
     let top = above(0.0)
         .max(above(-h))
         .max(above(h))

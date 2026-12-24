@@ -608,8 +608,9 @@ pub fn build(
         let drapes: Vec<(u32, Drape)> = sheets.iter().map(|s| (s.part, Drape::new(s))).collect();
         rail::build(&mut chunks, builder, &drapes, origin, m);
         let areas = &input.tile.areas;
+        let terrain = |p: Vec2| crate::buildings::terrain(input.tile, p + origin.as_vec2());
         out.extend(structures::build(
-            builder, sheets, &drapes, areas, origin, m,
+            builder, sheets, &drapes, areas, origin, &terrain, m,
         ));
         if let Some((0, base)) = drapes.first() {
             parking::build(&mut chunks, input, builder, base, m);

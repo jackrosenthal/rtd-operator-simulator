@@ -43,6 +43,9 @@ struct Hall {
 
 const ROOF: f32 = 0.9;
 
+/// Elevation of the street above the hall at Boulder Junction.
+const BOULDER_JUNCTION_STREET: f32 = 1605.5;
+
 const AIRPORT_HALL: &Hall = &HALLS[2];
 const HALLS: [Hall; 3] = [
     Hall {
@@ -195,26 +198,52 @@ pub(crate) fn above(b: &Building) -> Option<Building> {
         b.height = (b.height - deck).max(3.0);
         return Some(b);
     }
-    let name = b.name.as_deref()?;
-    let (h, (_, kind, height)) = HALLS
-        .iter()
-        .find_map(|h| Some((h, h.above.iter().find(|a| a.0 == name)?)))?;
-    let mut b = b.clone();
-    let deck = h.height + ROOF + 1.0;
-    b.height = *height;
-    if h.sunk {
-        b.height += deck;
-    } else {
-        b.base += deck;
+    let listed = b.name.as_deref().and_then(|name| {
+        HALLS
+            .iter()
+            .find_map(|h| Some((h, h.above.iter().find(|a| a.0 == name)?)))
+    });
+    let up = over_ramp(b);
+    let mut out = b.clone();
+    if let Some((h, (_, kind, height))) = listed {
+        let deck = h.height + ROOF + 1.0;
+        out.height = *height;
+        if h.sunk {
+            out.height += deck;
+        } else {
+            out.base += deck;
+        }
+        out.kind = *kind;
+        out.levels = (out.height / 3.1).round() as u8;
+    } else if up.is_none() {
+        return None;
     }
-    b.kind = *kind;
-    b.levels = (b.height / 3.1).round() as u8;
-    Some(b)
+    let up = up.unwrap_or(0.0);
+    out.base += up;
+    out.height = (out.height - up).max(3.0);
+    Some(out)
+}
+
+/// Meters from the base of a building to the street, when buses pass below on
+/// the way into a sunken hall.
+fn over_ramp(b: &Building) -> Option<f32> {
+    let ring = crate::kit::ring(&b.footprint.outer);
+    let h = HALLS.iter().find(|h| h.sunk)?;
+    if b.kind == BuildingKind::Parking || ring[0].distance(h.outline[0].into()) > 300.0 {
+        return None;
+    }
+    let mut path = h.lane.windows(2).flat_map(|w| {
+        let [a, e] = [w[0], w[1]].map(Vec2::from);
+        (0..20).map(move |i| a.lerp(e, i as f32 / 20.0))
+    });
+    path.any(|p| contains(&ring, p))
+        .then(|| (BOULDER_JUNCTION_STREET - b.base).max(0.0))
 }
 
 /// Whether a building stands on a hall's roof instead of the ground.
 pub(crate) fn raised(b: &Building) -> bool {
     on_airport(b)
+        || over_ramp(b).is_some()
         || b.name.as_deref().is_some_and(|name| {
             let mut street = HALLS.iter().filter(|h| !h.sunk);
             street.any(|h| h.above.iter().any(|a| a.0 == name))
