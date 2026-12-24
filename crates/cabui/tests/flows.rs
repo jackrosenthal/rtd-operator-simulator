@@ -5,7 +5,7 @@ use rtd_cabui::rail::{ControlDisplay, RailInput};
 use rtd_cabui::signs::{Odk, Sign, SignKind, SoftKey};
 use rtd_cabui::{
     Block, Device, DeviceInput, Event, FareClass, FareResult, Farebox, FareboxKey, Key, Occurrence,
-    Operator, Progress, Sound, StopPlan, Terminal, TripPlan, Validator,
+    Operator, PrinterState, Progress, Sound, StopPlan, Terminal, TripPlan, Validator,
 };
 use rtd_core::time::ServiceTime;
 
@@ -381,4 +381,50 @@ fn the_lamp_test_lights_every_button() {
     assert_eq!(lit(&b), ConsoleButton::ALL.len());
     b.release();
     assert_eq!(lit(&b), 1);
+}
+
+#[test]
+fn a_shortcut_prints_with_either_tab_unless_the_printer_fails() {
+    let mut input = DeviceInput {
+        assigned_block: Some(0),
+        ..scenario()
+    };
+    let mut t = sign_on(&input);
+    run(&mut t, &input, 5.0);
+    t.quick_print("standard-3-hour");
+    assert_eq!(run(&mut t, &input, 0.3), []);
+    tap(&mut t, &input, LEFT_BUTTON);
+    tap(&mut t, &input, LEFT_BUTTON);
+    for product in ["standard-3-hour", "airport-day", "discount-day"] {
+        t.quick_print(product);
+        let events = run(&mut t, &input, 0.3);
+        let printed = |e: &Event| matches!(e, Event::PassesPrinted { product: p, quantity: 1 } if p == product);
+        assert!(events.iter().any(printed), "{product}: {events:?}");
+    }
+    input.printer = PrinterState::PaperJam;
+    t.quick_print("standard-3-hour");
+    assert_eq!(run(&mut t, &input, 0.3), []);
+}
+
+#[test]
+fn a_highlight_reaches_every_ticket_and_prints() {
+    let input = DeviceInput {
+        assigned_block: Some(0),
+        ..scenario()
+    };
+    let mut t = sign_on(&input);
+    run(&mut t, &input, 5.0);
+    tap(&mut t, &input, LEFT_BUTTON);
+    tap(&mut t, &input, LEFT_BUTTON);
+    t.open_print();
+    run(&mut t, &input, 0.1);
+    t.steer(0.0, 0.0);
+    t.steer(1.0, 0.0);
+    t.press_cursor(true);
+    t.press_cursor(false);
+    let events = run(&mut t, &input, 0.3);
+    assert!(
+        matches!(&events[..], [Event::PassesPrinted { product, .. }] if product == "discount-3-hour"),
+        "{events:?}"
+    );
 }

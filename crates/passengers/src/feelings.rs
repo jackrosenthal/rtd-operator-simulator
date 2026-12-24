@@ -142,6 +142,7 @@ impl World {
                 self.feel(i, Cause::MadeConnection, Emotion::Relieved, 0.5);
             }
         }
+        self.miss_ticket(i);
         if !bus || self.riders[i].person.is_child() {
             return;
         }
@@ -1248,7 +1249,10 @@ impl World {
             ActivityKind::Read | ActivityKind::SootheChild => Gaze::Down,
             ActivityKind::LookOutWindow => Gaze::Window,
             ActivityKind::Converse { with } => Gaze::Rider(with),
-            ActivityKind::TalkToOperator | ActivityKind::Argue => Gaze::Operator,
+            ActivityKind::TalkToOperator
+            | ActivityKind::AwaitTicket
+            | ActivityKind::TakeTicket
+            | ActivityKind::Argue => Gaze::Operator,
             ActivityKind::LookForVehicle | ActivityKind::SignalVehicle => Gaze::ApproachingVehicle,
             _ if blind => Gaze::Ahead,
             _ if coming => Gaze::ApproachingVehicle,
@@ -1292,7 +1296,10 @@ impl World {
                     let r = &self.riders[i];
                     let near = matches!(
                         r.plan.phase,
-                        Phase::SteppingIn | Phase::Paying | Phase::AtFarebox
+                        Phase::SteppingIn
+                            | Phase::Paying
+                            | Phase::AtFarebox
+                            | Phase::AwaitingTicket
                     );
                     if !near || r.journey.vehicle != Some(vehicle) {
                         continue;
@@ -1403,6 +1410,20 @@ impl World {
                 self.riders[i].plan.timer = 0.4;
             }
             OperatorAction::InsistOnFare { rider, tone } => self.insist(c, rider, tone),
+            OperatorAction::IssueTickets {
+                rider,
+                ticket,
+                count,
+            } => {
+                if let Some(i) = of(self, rider) {
+                    self.receive_tickets(i, ticket, count);
+                }
+            }
+            OperatorAction::DenyTicket { rider, reason } => {
+                if let Some(i) = of(self, rider) {
+                    self.go_without_ticket(i, reason);
+                }
+            }
             OperatorAction::CheckOn { rider } => {
                 let Some(i) = of(self, rider) else { return };
                 self.riders[i].plan.asleep = false;
@@ -1564,6 +1585,8 @@ impl World {
         if !self.settings.automatic_operator {
             return;
         }
+        // Time to touch the screen, and print.
+        let prints = |count: u8| 3.6 + 1.1 * f64::from(count);
         for k in from..self.events.len() {
             let e = &self.events[k];
             let Some(vehicle) = e.vehicle else { continue };
@@ -1595,6 +1618,17 @@ impl World {
                 | EventKind::Fell {
                     injury: Injury::NeedsAmbulance,
                 } => (6.0, OperatorAction::CallForHelp { rider }),
+                &EventKind::TicketAwaited { ticket, count }
+                | &EventKind::TicketRequested { ticket, count }
+                    if self.settings.automatic_tickets =>
+                {
+                    let action = OperatorAction::IssueTickets {
+                        rider,
+                        ticket,
+                        count,
+                    };
+                    (prints(count), action)
+                }
                 EventKind::Disturbance {
                     kind: Disturbance::LoudMedia | Disturbance::LoudCall | Disturbance::DrugUse,
                     ..

@@ -2,6 +2,7 @@ use rtd_core::network::StopIx;
 use serde::{Deserialize, Serialize};
 
 use crate::person::{FareMedia, FareProduct, Language};
+use crate::tickets::{Fit, NoTicket, Ticket};
 use crate::{RiderId, VehicleId};
 
 /// Something a rider did which another system may answer, record, or play.
@@ -35,6 +36,40 @@ pub enum EventKind {
     },
     PassShown {
         product: FareProduct,
+    },
+    /// A prepaid ticket or a coupon went into the farebox.
+    TicketInserted {
+        product: FareProduct,
+        media: FareMedia,
+    },
+    /// Paid, and stands at the farebox for a ticket.
+    TicketAwaited {
+        ticket: Ticket,
+        count: u8,
+    },
+    TicketRequested {
+        ticket: Ticket,
+        count: u8,
+    },
+    /// Paid, and walks on without a ticket by choice.
+    TicketDeclined {
+        spoken: bool,
+    },
+    TicketTaken {
+        ticket: Ticket,
+        count: u8,
+        fit: Fit,
+        paid: bool,
+    },
+    /// Gave back a ticket of the wrong kind, or one too many.
+    TicketReturned {
+        ticket: Ticket,
+        count: u8,
+    },
+    /// Paid, and gave up waiting for a ticket.
+    TicketForgotten {
+        ticket: Ticket,
+        count: u8,
     },
     /// Boarded without paying, and says so or walks on by.
     FareMissing {
@@ -297,6 +332,18 @@ pub enum OperatorAction {
     InsistOnFare {
         rider: RiderId,
         tone: Tone,
+    },
+    /// Tickets for a rider who waits, and takes them off the printer; see
+    /// `World::awaiting_ticket`.
+    IssueTickets {
+        rider: RiderId,
+        ticket: Ticket,
+        count: u8,
+    },
+    /// Tells a waiting rider that no ticket will come.
+    DenyTicket {
+        rider: RiderId,
+        reason: NoTicket,
     },
     CheckOn {
         rider: RiderId,

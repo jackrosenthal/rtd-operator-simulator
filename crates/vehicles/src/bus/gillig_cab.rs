@@ -10,7 +10,7 @@ use super::common::{ease, slab};
 use super::gillig::FLOOR;
 use crate::build::{Builder, fillet, rim};
 use crate::cab::*;
-use crate::fare::LABELS;
+use crate::fare::{LABELS, dark_box};
 use crate::interior::{floor, sign, sign_size};
 use crate::model::{Level, Tag, VehicleModel};
 use crate::palette::Mat;
@@ -376,11 +376,14 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool, id: &str) {
     c.terminal(v3(0.68, -0.385, 0.40), v3(0.84, -0.385, 0.20), 0xa9acad);
     c.handset(v3(if flyer { 0.705 } else { 0.733 }, 0.358, 0.42), 0.0);
     c.farebox(BOX, 0.0, art);
-    let out = v3(-0.62, -0.78, 0.08).normalize();
-    c.validator((RAIL + out * 0.068).with_z(1.335), out, 1.22);
+    let beside = v3(-0.305, VALIDATOR.y - 0.167, LEDGE.y + 0.010);
+    c.printer(beside, Vec3::NEG_X, art);
+    c.validator(VALIDATOR, v3(-1.0, -0.06, 0.06), LEDGE.y);
     c.fixed("cab.rail", Level::Near, rail);
     c.fixed("cab.ledge", Level::Near, |b| {
         ledge(b);
+        let y = VALIDATOR.y - 0.245;
+        dark_box(b, v3(-0.350, y - 0.420, 1.222), v3(-0.225, y, 1.390));
         bag(b);
         if id.contains("6500") {
             // Cover over the back of the farebox, seen on 6525.
@@ -575,19 +578,25 @@ fn timetables(b: &mut Builder, art: &Artwork) {
 /// Center of the bulkhead over the aisle.
 const BULKHEAD: f32 = -1.86;
 
-/// Point on the riders' rail that carries the validator.
-const RAIL: Vec3 = Vec3::new(-0.37, -0.394, 1.439);
+/// Top of the ledge below the windshield, and the depth of the edge toward the
+/// riders.
+const LEDGE: Vec2 = Vec2::new(-0.360, 1.196);
 
-/// Rail around the farebox, from the platform to the wall beside the door.
+/// Center of the validator's face, over the ledge.
+const VALIDATOR: Vec3 = Vec3::new(-0.325, -0.360, 1.480);
+
+/// Rail around the farebox, from the platform to the grab rail on the ledge.
 fn rail(b: &mut Builder) {
     b.set(Mat::Steel, 0xc6c6c6);
     let r = POST.z;
+    let hand = LEDGE + v2(-0.090, 0.0);
+    let drop = VALIDATOR.y + 0.075;
     let path = [
         v3(POST.x, POST.y, STEP),
         v3(-0.731, 0.232, 1.450),
         v3(-0.701, -0.053, 1.429),
-        v3(-0.42, -0.343, 1.438),
-        v3(-0.19, -0.577, 1.445),
+        v3(hand.x, drop, 1.432),
+        v3(hand.x, drop, hand.y),
     ];
     b.tube(&fillet(&path, 0.050, 8), r, 20);
     let hoop = [
@@ -599,61 +608,85 @@ fn rail(b: &mut Builder) {
     let foot = [(0.034, 0.0), (0.033, 0.006), (0.020, 0.009), (0.018, 0.026)];
     b.lathe(path[0], Vec3::Z, &foot, 20);
     b.lathe(hoop[0], Vec3::Z, &foot, 20);
-    b.lathe(path[4], v3(-0.7, 0.71, 0.0), &foot, 20);
+    // Grab rail in front of the validator and the printer, on two plates.
+    let ends = [VALIDATOR.y + 0.205, VALIDATOR.y - 0.265];
+    let low = LEDGE.y - 0.062;
+    let grab = [
+        v3(LEDGE.x, ends[0], low),
+        v3(hand.x, ends[0], low),
+        v3(hand.x, ends[0] - 0.050, hand.y),
+        v3(hand.x, ends[1] + 0.050, hand.y),
+        v3(hand.x, ends[1], low),
+        v3(LEDGE.x, ends[1], low),
+    ];
+    b.tube(&fillet(&grab, 0.040, 6), 0.0155, 18);
+    for y in ends {
+        b.set(Mat::Steel, 0xb0b0ae);
+        b.block(
+            v3(LEDGE.x - 0.004, y - 0.060, low - 0.028),
+            v3(LEDGE.x, y + 0.060, low + 0.028),
+            0.001,
+        );
+        b.set(Mat::Chrome, 0x9a9a9a);
+        for side in [-0.036, 0.036] {
+            let head = [(0.008, 0.0), (0.007, 0.004), (0.0, 0.005)];
+            b.lathe(v3(LEDGE.x - 0.004, y + side, low), Vec3::NEG_X, &head, 12);
+        }
+    }
+    // Clamp that joins the two.
+    b.set(Mat::Satin, 0x7d8184);
+    b.block(
+        v3(hand.x - 0.022, drop - 0.021, hand.y - 0.022),
+        v3(hand.x + 0.022, drop + 0.021, hand.y + 0.085),
+        0.008,
+    );
 }
 
-/// Trash bag that hangs from the ledge beside the door.
+/// Trash bag that hangs by both handles from hooks below the grab rail.
 fn bag(b: &mut Builder) {
     b.set(Mat::Satin, 0xe6e7e6);
-    let sides = if b.detail > 0.6 { 64 } else { 24 };
-    let rows = if b.detail > 0.6 { 22 } else { 8 };
-    let grid: Vec<Vec<Vec3>> = (0..=rows)
-        .map(|i| {
-            let t = i as f32 / rows as f32;
-            // Gathered at the hook, and full below the middle.
-            let r = 0.012 + 0.082 * ease(t, 0.0, 0.50) - 0.094 * ease(t, 0.72, 1.0).powi(2);
-            let pleat = 0.30 * (1.0 - ease(t, 0.05, 0.75)) + 0.05;
-            (0..=sides)
-                .map(|k| {
-                    let a = k as f32 / sides as f32 * TAU;
-                    let fold = (a * 9.0 + 2.0 * (a * 2.0).sin() + t * 1.5).sin() * pleat
-                        + 0.07 * (a * 4.0 - t * 9.0).sin() * ease(t, 0.2, 0.6);
-                    let q = r * (1.0 + fold);
-                    v3(
-                        -0.455 + a.cos() * q * 0.75,
-                        -0.40 + a.sin() * q,
-                        1.13 - 0.33 * t,
-                    )
-                })
-                .collect()
-        })
-        .collect();
-    b.grid(&grid, |i, j| v2(j as f32 * 0.01, i as f32 * 0.016));
-    b.set(Mat::Steel, 0xc6c6c6);
-    let hook = [
-        v3(-0.37, -0.40, 1.15),
-        v3(-0.455, -0.40, 1.15),
-        v3(-0.455, -0.40, 1.12),
-    ];
-    b.tube(&fillet(&hook, 0.015, 4), 0.005, 8);
+    let sides = if b.detail > 0.6 { 56 } else { 20 };
+    let rows = if b.detail > 0.6 { 18 } else { 6 };
+    let x = LEDGE.x - 0.045;
+    let mut sack = |y: f32, half: [f32; 2], deep: f32, top: f32, tall: f32| {
+        let grid: Vec<Vec<Vec3>> = (0..=rows)
+            .map(|i| {
+                let t = i as f32 / rows as f32;
+                let wide = half[0] + (half[1] - half[0]) * ease(t, 0.0, 0.6);
+                let full = deep * (0.35 + 0.65 * ease(t, 0.0, 0.5) - 0.8 * ease(t, 0.8, 1.0));
+                (0..=sides)
+                    .map(|k| {
+                        let a = k as f32 / sides as f32 * TAU;
+                        let fold =
+                            0.10 * (a * 7.0 + t * 2.0).sin() + 0.05 * (a * 3.0 - t * 8.0).sin();
+                        v3(
+                            x + a.cos() * full * (1.0 + 2.0 * fold),
+                            y - a.sin() * wide * (1.0 + 0.3 * fold),
+                            top - tall * t,
+                        )
+                    })
+                    .collect()
+            })
+            .collect();
+        b.grid(&grid, |i, j| v2(j as f32 * 0.01, i as f32 * 0.016));
+    };
+    let y = VALIDATOR.y - 0.025;
+    for side in [-0.105, 0.105] {
+        sack(y + side, [0.022, 0.050], 0.016, 1.125, 0.150);
+    }
+    sack(y, [0.150, 0.165], 0.038, 0.995, 0.360);
+    b.set(Mat::Satin, 0x141517);
+    for side in [-0.105, 0.105] {
+        b.block(
+            v3(LEDGE.x - 0.050, y + side - 0.004, 1.085),
+            v3(LEDGE.x, y + side + 0.004, 1.115),
+            0.001,
+        );
+    }
 }
 
 /// Equipment on the ledge between the farebox and the front door.
 fn ledge(b: &mut Builder) {
-    // Pale case with a dark lid.
-    b.set(Mat::Satin, 0x2a2c2f);
-    b.block(v3(-0.330, 0.065, 1.190), v3(-0.195, 0.160, 1.240), 0.004);
-    b.set(Mat::Satin, 0xcfd2d3);
-    b.block(v3(-0.375, 0.050, 1.232), v3(-0.176, 0.182, 1.392), 0.020);
-    b.set(Mat::Satin, 0x85898d);
-    b.block(v3(-0.232, 0.066, 1.385), v3(-0.226, 0.180, 1.3935), 0.001);
-    b.set(Mat::Steel, 0x9b9b9b);
-    b.lathe(
-        v3(-0.240, 0.050, 1.345),
-        Vec3::NEG_Y,
-        &[(0.006, 0.0), (0.005, 0.002), (0.0, 0.0028)],
-        12,
-    );
     // Base of the fan, bolted through a foot.
     b.set(Mat::Satin, 0x141517);
     let hub = v3(-0.350, -0.066, 0.0);
@@ -704,6 +737,9 @@ fn shell(b: &mut Builder, head: f32, art: &Artwork) {
     room(b, head, art);
 }
 
+/// Where the ledge ends, inside the curved corner of the body.
+const LEDGE_END: f32 = -1.040;
+
 /// How far the dash moves with the seat.
 const DASH: f32 = 0.52;
 
@@ -738,7 +774,7 @@ fn dash(b: &mut Builder) {
             (-0.880, 1.184),
             (-0.880, FLOOR),
         ],
-        -0.62,
+        LEDGE_END,
         0.37,
         0.015,
     );
@@ -909,7 +945,7 @@ fn room(b: &mut Builder, head: f32, art: &Artwork) {
     );
     // Front wall behind the dash.
     b.set(Mat::Matte, 0x141517);
-    b.block(v3(-0.20, -0.66, FLOOR), v3(-0.165, 1.20, 1.30), 0.0);
+    b.block(v3(-0.20, LEDGE_END, FLOOR), v3(-0.165, 1.20, 1.30), 0.0);
     // Partition behind the operator, and the column at its corner.
     b.set(Mat::Matte, 0x1c1d1f);
     b.block(v3(-2.44, 0.50, 0.84), v3(-1.76, 1.215, 2.52), 0.01);

@@ -125,6 +125,8 @@ impl Modeled {
         let lowered = self.signals.readings.entry("bike_rack".into()).or_default();
         let goal = if rack_down(sim) { 1.0 } else { 0.0 };
         *lowered += (goal - *lowered).clamp(-dt / 1.1, dt / 1.1);
+        let paper = sim.printer.paper_out();
+        self.signals.readings.insert("printer.ticket".into(), paper);
         yield_light::show(&mut self.signals, sim.yield_light.on(sim.controls.blinker));
         if self.away != sim.foot.is_some() {
             self.away = !self.away;

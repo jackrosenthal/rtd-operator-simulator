@@ -3,15 +3,16 @@
 
 use rtd_cabui as ui;
 use rtd_cabui::signs::{Odk, Sign as Board, SignKind};
-use rtd_cabui::{Device, DeviceInput, Event, Image, Key, Occurrence};
+use rtd_cabui::{Device, DeviceInput, Event, Image, Key, Occurrence, PrinterState};
 use rtd_cabui::{light_rail, rail};
 use rtd_core::vehicle::{Blinker, Gear, VehicleClass};
 use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::input::{Action, RailAspect, Sign};
 use rtd_ops::output::{Phase, Status};
-use rtd_passengers::{EventKind, FareMedia, FareProduct};
+use rtd_passengers::{EventKind, FareMedia, FareProduct, Ticket};
 use rtd_schedule::directions::Way;
 
+use crate::sim::printer::Fault;
 use crate::sim::{PLAYER, Player, Sim};
 
 /// Seconds between updates.
@@ -26,6 +27,8 @@ pub enum Screen {
     Cluster,
     /// The sign controller.
     Controller,
+    /// The paper of the ticket printer.
+    Ticket,
     Sign(SignKind),
     /// Lit buttons and the display in a light rail cab.
     Buttons,
@@ -58,6 +61,7 @@ impl Screen {
             "farebox" => Self::Farebox,
             "cluster" => Self::Cluster,
             "sign.controller" => Self::Controller,
+            "printer.ticket" => Self::Ticket,
             "sign.front" => Self::Sign(SignKind::Front),
             "sign.side" => Self::Sign(SignKind::Side),
             "sign.rear" => Self::Sign(SignKind::Rear),
@@ -283,6 +287,7 @@ impl Devices {
                 panel(Screen::Farebox, Box::<ui::Farebox>::default()),
                 panel(Screen::Cluster, Box::<ui::Cluster>::default()),
                 panel(Screen::Controller, Box::<Odk>::default()),
+                panel(Screen::Ticket, Box::<ui::PaperTicket>::default()),
             ];
             list.extend(
                 [
@@ -358,6 +363,31 @@ impl Devices {
         }
     }
 
+    /// Opens the terminal's Print screen.
+    pub fn open_print(&mut self) {
+        self.terminal.open_print();
+    }
+
+    /// Prints one ticket with the terminal, or returns why not.
+    pub fn print(&mut self, ticket: Ticket) -> Option<&'static str> {
+        self.terminal.quick_print(ticket.id());
+        self.terminal.refusal()
+    }
+
+    /// Moves the terminal's highlight, for players without a pointer.
+    pub fn steer(&mut self, dx: f32, dy: f32) {
+        self.terminal.steer(dx, dy);
+    }
+
+    pub fn press_highlighted(&mut self) {
+        self.terminal.press_cursor(true);
+        self.terminal.press_cursor(false);
+    }
+
+    pub fn hide_highlight(&mut self) {
+        self.terminal.hide_cursor();
+    }
+
     /// Returns the sounds to play.
     pub fn update(
         &mut self,
@@ -377,6 +407,9 @@ impl Devices {
         }
         let dt = std::mem::take(&mut self.owed) as f32;
         self.observe(sim, status);
+        if let Some(b) = sim.printer.helped.take() {
+            self.terminal.show_printed(b.ticket.id(), b.count);
+        }
         let mut events = Vec::new();
         self.terminal.update(&self.input, dt);
         events.extend(self.terminal.events());
@@ -433,6 +466,28 @@ impl Devices {
             .progress
             .as_ref()
             .is_some_and(|p| p.distance.abs() < 25.0 && p.next_stop.is_some());
+        let p = &sim.printer;
+        i.printer = match p.fault {
+            Some(Fault::Jam) => PrinterState::PaperJam,
+            Some(Fault::Offline) => PrinterState::Disconnected,
+            None if p.paper == 0 || p.opened() => PrinterState::PaperOut,
+            None if p.low() => PrinterState::PaperLow,
+            None => PrinterState::Ready,
+        };
+        if let Some(ticket) = p.shows() {
+            let face = ui::TicketFace {
+                kind: ticket_kind(ticket),
+                route: status
+                    .trip
+                    .as_ref()
+                    .map_or(String::new(), |t| t.route.clone()),
+                operator: i
+                    .operators
+                    .first()
+                    .map_or(String::new(), |o| o.employee.clone()),
+            };
+            i.ticket = Some(face);
+        }
         i.sign.trip = match &status.sign {
             Sign::Trip { route, headsign } => Some((route.clone(), headsign.clone())),
             _ => None,
@@ -520,8 +575,30 @@ impl Devices {
             }
             Event::PublicMessage(n) => self.input.sign.message = n,
             Event::StationAnnounced(stop) => sim.act(Action::AnnounceStop(stop)),
+            Event::PassesPrinted { product, quantity } => {
+                if let Some(ticket) = Ticket::of(&product) {
+                    sim.print(ticket, quantity);
+                }
+            }
+            Event::PassesCanceled { .. } => sim.cancel_tickets(),
+            Event::TestTicketPrinted => sim.print_test(),
+            Event::PrinterUnlocked => sim.printer.unlock(sim.time),
+            Event::PaperRealigned => sim.printer.realign(),
             _ => {}
         }
+    }
+}
+
+fn ticket_kind(ticket: Ticket) -> ui::TicketKind {
+    use ui::TicketKind as K;
+    match ticket {
+        Ticket::ThreeHour => K::ThreeHour,
+        Ticket::DiscountThreeHour => K::DiscountThreeHour,
+        Ticket::Day => K::Day,
+        Ticket::DiscountDay => K::DiscountDay,
+        Ticket::AirportDay => K::AirportDay,
+        Ticket::Coupon => K::Coupon,
+        Ticket::Test => K::Test,
     }
 }
 
@@ -619,7 +696,7 @@ fn occurrence(e: &rtd_passengers::Event, sim: &Sim, level: ui::FareLevel) -> Opt
                 }
                 .into(),
                 cents,
-                expires: Some(rtd_core::time::ServiceTime(sim.time as i32 + 3 * 3600)),
+                expires: Some(rtd_core::time::ServiceTime(sim.time as i32).pass_expiry()),
             }))
         }
         EventKind::CashInserted { cents, .. } => Some(Occurrence::CashInserted {

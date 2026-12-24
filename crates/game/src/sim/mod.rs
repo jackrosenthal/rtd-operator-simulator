@@ -12,6 +12,7 @@ pub mod enforcer;
 pub mod foot;
 pub mod leg;
 pub mod pilot;
+pub mod printer;
 pub mod shoulder;
 pub mod street;
 pub mod surface;
@@ -66,6 +67,7 @@ use crate::sim::enforcer::Enforcer;
 use crate::sim::foot::{Foot, Porter, Tip};
 use crate::sim::leg::{Leg, LegKind, Line};
 use crate::sim::pilot::Bay;
+use crate::sim::printer::Printer;
 use crate::sim::shoulder::Shoulders;
 use crate::sim::street::{Here, Street};
 use crate::sim::surface::{Floor, Grip, Lift, Pad, Rails};
@@ -219,6 +221,9 @@ pub struct Sim {
     /// Loads bags for a player who would rather not.
     pub porter: Porter,
     pub automatic_bags: bool,
+    pub printer: Printer,
+    /// Prints tickets for a player who would rather not.
+    pub automatic_tickets: bool,
 
     collider: Collider,
     obstacles: Obstacles,
@@ -327,6 +332,7 @@ impl Sim {
                     ..people::Rates::default()
                 },
                 automatic_operator: autopilot,
+                automatic_tickets: false,
             },
             people::Characters::load()?,
         );
@@ -358,6 +364,7 @@ impl Sim {
         let street = world
             .as_ref()
             .map(|w| Street::new(w, day.clone(), job.seed, density));
+        let printer = Printer::new(job.seed, job.begin != Begin::Report);
         let mut sim = Self {
             ridership: catalog.ridership.clone(),
             dir: catalog.dir.clone(),
@@ -399,6 +406,8 @@ impl Sim {
             tips: Vec::new(),
             porter: Porter::default(),
             automatic_bags: false,
+            printer,
+            automatic_tickets: false,
             collider: Collider::new(),
             obstacles: Obstacles::default(),
             last_hit: f64::NEG_INFINITY,
@@ -1172,6 +1181,7 @@ impl Sim {
             porter.step(self);
             self.porter = porter;
         }
+        self.step_printer();
         self.costs.charge(Part::Riders, &mut mark);
         self.observe();
         self.costs.charge(Part::World, &mut mark);
@@ -1411,6 +1421,14 @@ impl Sim {
             EventKind::Alighted { .. } => RiderEventKind::Alighted,
             EventKind::StopRequest => RiderEventKind::StopRequest,
             EventKind::TapAttempt { valid, .. } => fare(FareEvent::Tapped { accepted: *valid }),
+            // An upgrade costs less than the ticket.
+            EventKind::CashInserted { cents, .. }
+                if person().is_some_and(|p| p.fare.credit > 0) =>
+            {
+                fare(FareEvent::Deposited {
+                    cents: u32::from(*cents),
+                })
+            }
             EventKind::CashInserted { cents, product, .. } => fare(FareEvent::Cash {
                 inserted: u32::from(*cents),
                 discount: matches!(
@@ -1418,6 +1436,7 @@ impl Sim {
                     people::FareProduct::ThreeHourDiscount | people::FareProduct::DayDiscount
                 ),
             }),
+            EventKind::TicketInserted { .. } => fare(FareEvent::Deposited { cents: 0 }),
             EventKind::PassShown { .. } => fare(FareEvent::PassShown {
                 valid: person().is_some_and(|p| p.fare.valid),
             }),
@@ -1931,6 +1950,7 @@ impl Sim {
                 self.talk(people::OperatorAction::CallForHelp { rider });
             }
         }
+        self.print_for(&action);
         let new = self.ops.act(action);
         self.notices.extend(new);
     }

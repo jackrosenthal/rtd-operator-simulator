@@ -306,7 +306,8 @@ impl Sounds {
         use rtd_cabui::Sound as S;
         for s in sounds {
             let (spot, tone) = match s {
-                S::TerminalTouch | S::TerminalPrinter | S::SignKey => (TERMINAL, Tone::Key),
+                S::TerminalTouch | S::SignKey => (TERMINAL, Tone::Key),
+                S::TerminalPrinter => (TERMINAL, Tone::TicketPrinter),
                 S::TerminalRequestReceived => (TERMINAL, Tone::RequestReceived),
                 S::TerminalSingleCall => (TERMINAL, Tone::SingleCall),
                 S::TerminalPriorityMessage => (TERMINAL, Tone::PriorityMessage),

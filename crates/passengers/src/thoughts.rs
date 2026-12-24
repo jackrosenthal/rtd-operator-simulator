@@ -592,6 +592,26 @@ fn lines(cause: Cause) -> &'static [Line] {
         Cause::FareInsisted => &[
             L(ANY, "[It's a couple of dollars. Come on.|I know the rule. I just don't have it.]"),
         ],
+        Cause::GotTicket => &[
+            L(ANY, "[Got my transfer. Don't lose it this time.|Transfer goes in the front pocket. Front pocket.]"),
+            L(TRANSFER, "Transfer in hand. Now the {other}."),
+            L(WORRIER, "What time does it say? Okay. Okay, that's plenty."),
+        ],
+        Cause::NoTicket => &[
+            L(ANY, "[I should've asked for a transfer.|Paid, and nothing to show for it.|Were they going to give me a transfer, or...]"),
+            L(TRANSFER, "I need that transfer for the {other}."),
+            L(WORRIER, "Do I go back up and ask? They look busy."),
+            L(SHORT, "How hard is it to print a transfer?"),
+        ],
+        Cause::WrongTicket => &[
+            L(ANY, "[That's not what I paid for.|Wrong one. It happens.]"),
+            L(SHORT, "Read the buttons. Come on."),
+            L(KIND, "All those buttons. I'd mix them up too."),
+        ],
+        Cause::PaysAgain => &[
+            L(TRANSFER, "[No transfer. So I pay again on the {other}. Great.|The {other} driver had better believe me about the transfer.]"),
+            L(TRANSFER | SHORT, "Two fares for one trip. Never again."),
+        ],
         Cause::RampDeployed => &[
             L(WHEELS, "[Ramp's down. Line it up.|There's the ramp. No fuss. Good.]"),
             L(AID, "The ramp makes all the difference."),

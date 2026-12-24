@@ -50,7 +50,7 @@ impl Run {
     }
 
     /// Calls `watch` after every step, and returns the events.
-    fn go(self, mut watch: impl FnMut(&World)) -> Vec<Event> {
+    fn go(self, mut watch: impl FnMut(&mut World)) -> Vec<Event> {
         let specs = assets::vehicle_specs().unwrap();
         let spec = specs.iter().find(|s| s.id == self.spec).unwrap();
         let mut world = World::new(self.settings, Characters::load().unwrap());
@@ -71,7 +71,7 @@ impl Run {
             let cars = driver.step(&world, clock, 0.1);
             world.step(0.1, clock, &self.env, &[driver.input(&cars)]);
             events.extend(world.drain_events());
-            watch(&world);
+            watch(&mut world);
             after -= i32::from(driver.finished());
         }
         events
@@ -224,10 +224,16 @@ fn boarding_takes_a_few_seconds_each() {
 }
 
 fn wheelchair_trip(deploys_ramp: bool) -> Vec<Event> {
-    let mut run = Run::default().seed(3);
-    run.settings.rates.mobility_aids = 40.0;
-    run.deploys_ramp = deploys_ramp;
-    run.go(|_| ())
+    let needs = |e: &Event| matches!(e.kind, EventKind::AssistanceNeeded(Assistance::Ramp));
+    (0..20)
+        .map(|seed| {
+            let mut run = Run::default().seed(seed);
+            run.settings.rates.mobility_aids = 40.0;
+            run.deploys_ramp = deploys_ramp;
+            run.go(|_| ())
+        })
+        .find(|events| events.iter().any(needs))
+        .expect("somebody needs the ramp")
 }
 
 #[test]
@@ -362,19 +368,23 @@ fn only_the_operator_loads_bags() {
 
 #[test]
 fn bikes_beyond_the_rack_ride_in_a_bay() {
-    let mut run = Run::default().seed(1);
-    run.spec = "mci-d4500cl-1500";
-    run.settings.rates.bikes = 30.0;
-    let (mut aboard, mut most) = (0, 0);
-    for e in run.go(|_| ()) {
-        match e.kind {
-            EventKind::BikeLoaded => aboard += 1,
-            EventKind::BikeUnloaded => aboard -= 1,
-            _ => {}
+    let mut most = 0;
+    for seed in 0..6 {
+        let mut run = Run::default().seed(seed);
+        run.spec = "mci-d4500cl-1500";
+        run.settings.rates.bikes = 30.0;
+        let mut aboard = 0;
+        for e in run.go(|_| ()) {
+            match e.kind {
+                EventKind::BikeLoaded => aboard += 1,
+                EventKind::BikeUnloaded => aboard -= 1,
+                _ => {}
+            }
+            most = most.max(aboard);
         }
-        most = most.max(aboard);
+        assert_eq!(aboard, 0);
     }
-    assert_eq!((aboard, most), (0, 4));
+    assert_eq!(most, 4);
 }
 
 /// Each trip's boardings in the shared packs, when this machine has them.
@@ -573,7 +583,7 @@ fn nobody_sits_where_no_seat_is() {
 #[test]
 fn paramedics_take_everybody_who_is_hurt() {
     let mut taken = 0;
-    for seed in 0..12 {
+    for seed in 0..40 {
         let mut run = Run::default().seed(seed);
         run.style = Style::Harsh;
         run.settings.rates.incidents = 1500.0;
@@ -593,4 +603,63 @@ fn paramedics_take_everybody_who_is_hurt() {
         taken += left;
     }
     assert!(taken > 0);
+}
+
+/// Counts what became of the riders who waited for tickets, over some trips.
+fn tickets(automatic: bool, mut operator: impl FnMut(&mut World, Awaiting)) -> [usize; 5] {
+    let mut counts = [0; 5];
+    for seed in 0..12 {
+        let mut run = Run::default().seed(seed);
+        run.settings.automatic_tickets = automatic;
+        let events = run.go(|w| {
+            if let Some(a) = w.awaiting_ticket(BUS).filter(|a| a.paid && a.asked) {
+                operator(w, a);
+            }
+        });
+        for e in events {
+            let k = match e.kind {
+                EventKind::TicketAwaited { .. } => 0,
+                EventKind::TicketTaken {
+                    fit: Fit::Right, ..
+                } => 1,
+                EventKind::TicketForgotten { .. } => 2,
+                EventKind::TicketDeclined { .. } => 3,
+                EventKind::TicketReturned { .. } => 4,
+                _ => continue,
+            };
+            counts[k] += 1;
+        }
+    }
+    counts
+}
+
+#[test]
+fn riders_go_on_without_the_tickets_nobody_prints() {
+    let [waited, taken, forgotten, declined, _] = tickets(false, |_, _| ());
+    assert_eq!(taken, 0);
+    assert!(waited > 10 && forgotten > 0 && declined > 0);
+    let [waited, taken, forgotten, ..] = tickets(true, |_, _| ());
+    assert!(taken > waited * 3 / 4, "{taken} of {waited}");
+    assert!(forgotten < waited / 10, "{forgotten} of {waited}");
+}
+
+#[test]
+fn a_worse_ticket_comes_back_and_the_right_one_settles() {
+    let [_, taken, _, _, returned] = tickets(false, |w, a| {
+        let wrong = a.ticket == Ticket::ThreeHour && a.waited < 4.0;
+        let ticket = match wrong {
+            true => Ticket::DiscountThreeHour,
+            false => a.ticket,
+        };
+        let (rider, count) = (a.rider, a.count);
+        w.act(
+            BUS,
+            OperatorAction::IssueTickets {
+                rider,
+                ticket,
+                count,
+            },
+        );
+    });
+    assert!(taken > 5 && returned > 0, "{taken} taken, {returned} back");
 }

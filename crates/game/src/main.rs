@@ -71,7 +71,8 @@ struct Cli {
     quality: Option<config::Preset>,
     /// With --screenshot, draw a screen of the game instead of the bare scene:
     /// title, welcome, lessons, work, suggested, career, settings, controls, missing, play,
-    /// pause, terminal, riders, duties, walk, bags, or debrief.
+    /// pause, terminal, riders, duties, walk, bags, debrief, or a rider's ticket:
+    /// ticket-request, -screen, -printer, -reach, -aisle, -front, -taken, or -unhappy.
     #[arg(long)]
     screen: Option<String>,
     /// Trips to drive on autopilot.

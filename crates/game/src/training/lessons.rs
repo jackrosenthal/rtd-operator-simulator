@@ -10,6 +10,7 @@ use super::Seen;
 use super::cues::{Cue, hold, look, tap};
 use super::lot::{Piece, Pose, cone, posts};
 use crate::input::Command;
+use crate::sim::printer::Record;
 use crate::sim::{PLAYER, Sim};
 use crate::ui::hud::Panel;
 use crate::view::camera::Look;
@@ -777,12 +778,13 @@ const STOP: Lesson = Lesson {
 fn sign_off(sim: &mut Sim) {
     sim.act(Action::LogOff);
     sim.act(Action::SetSign(Sign::Blank));
+    sim.printer.record = Record::default();
 }
 
 const LOG_ON: Lesson = Lesson {
     id: "log-on",
     title: "Get ready for service",
-    about: "Log on, set the sign and the farebox, and announce a stop.",
+    about: "Log on, set the sign and the farebox, print a transfer, and announce a stop.",
     minutes: 3,
     learned: "The bus knows who you are, and riders know where the bus goes.",
     cap: Some(6.0),
@@ -840,6 +842,21 @@ const LOG_ON: Lesson = Lesson {
             text: "Click Set farebox, so that people can pay.",
             task: Task::Until(|s| s.status.farebox_on),
             praise: "Riders pay or tap by themselves.  State the fare once, and never argue.",
+            ..STEP
+        },
+        Step {
+            text: "A rider who pays cash may ask for a transfer.  Print a 3-hour pass.",
+            cues: &[tap(Command::PrintThreeHour, "3-hour pass")],
+            task: Task::Until(|s| s.sim.printer.record.printed > 0),
+            praise: "The ticket comes out of the printer, and the customer takes it from there.",
+            hint: "Or touch 3 3-hr on the Print screen.",
+            ..STEP
+        },
+        Step {
+            text: "Nobody paid for this one.  Touch Cancel Ticket(s).",
+            task: Task::Until(|s| s.sim.printer.record.voided > 0),
+            praise: "A canceled ticket goes into the farebox.  Print only what somebody paid for.",
+            hint: "The button is red, at the bottom of the screen.",
             ..STEP
         },
         Step {

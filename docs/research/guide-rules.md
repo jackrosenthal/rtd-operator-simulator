@@ -28,7 +28,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 2 (D), 7 | Strollers folded, and stowed behind the securement area | Open |
 | 2 (4G), 74 | Service animals, pets, and message 28 for an aggressive animal | Open |
 | 8 | Bicycles: neutral and parking brake set, and a bay when the rack is full | Done |
-| 2 (3) | Three-hour pass with the pass-up form | Open |
+| 2 (3) | Three-hour pass with the pass-up form | Done |
 | 13 | Bus priority signals, only at the places which a source names | Open |
 | 48 | Roundabouts | Open |
 | 75 | Button hook on tight right turns | Open |
@@ -41,6 +41,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 71 | Tornado | Open |
 | 1 | Witnesses, and the two accident packets | Open |
 | 27, 42 | Lost articles with a tag, and eating aboard | Open |
-| 53 | Test ticket after the pre-trip | Open |
+| 53 | Test ticket after the pre-trip | Done |
+| 69-84, 95 | Tickets from the printer: kinds, requests, upgrades, coupons, paper, and failures | Done |
 
 [tbf]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf

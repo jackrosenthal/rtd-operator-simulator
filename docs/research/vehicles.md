@@ -101,7 +101,8 @@ RTD fits the same operator equipment across the fleet.  **C** [Trailblazer][tb]
 | Vehicle computer | INIT COPILOTpc2 with a TOUCHmon touch screen | (0.55, -0.42, 0.40) |
 | Handset | In a cradle, with a transmit button.  On the 40-foot Gillig, on the left pillar between the side window and the windshield: **C**, photo of 6095 in `bus-driver-area` | (0.73, 0.36, 0.42) |
 | Farebox | Genfare CENTSaBILL, with the windows, the display, and the keypad toward the operator.  The box has no printer | (0.52, -0.56, 0.35), the top, on the Gillig |
-| Card validator | Reader facing the door, on the riders' rail | (0.65, -1.20, 0.13) on the Gillig |
+| Ticket printer | Light gray INIT box.  See [Printer](onboard-systems.md#pass-and-printer) | Right of the validator, below the windshield: **C**, photos of Gillig 6234 and MCI 3611 |
+| Card validator | Reader facing the aisle, on a post | (0.73, -1.12, 0.28) on the Gillig |
 | Interior mirror | Wide, above the windshield | (0.85, -0.35, 1.05) |
 | Exit door mirrors | Right front corner, and above the rear door | (1.00, -1.60, 1.00) |
 | Outside mirrors | Flat glass plus a round convex spot mirror, each side | (1.10, 0.95, 0.35) and (1.20, -2.20, 0.45) |
@@ -272,14 +273,18 @@ line, and 0.535 m above the ground: **A**, good to about 5 cm.
 | Barrier's hinge | -0.89 | 0.31 | 0.65 to the ceiling |
 | Barrier's front edge | -0.05 | 0.07 | 0.19 to 0.77 for the panel, and to 1.73 for the glass |
 | Upright of the rail | -0.07 | 0.17 | to 0.91 |
-| Rail | (0, -0.18) to (0.60, -0.79) | | 0.89 to 0.92 |
+| Rail | (0, -0.18) to (0.21, -0.37), and then down to the grab rail | | 0.89 to 0.92 |
+| Grab rail | 0.21 | -0.24 to -0.71 | 0.66 |
+| Validator, from photos of 6234 and 6623 | 0.34 | -0.44 | 0.78 to 1.11 |
+| Printer | 0.26 to 0.45 | -0.54 to -0.67 | 0.67 to 0.83 |
+| Dark box | 0.31 to 0.44 | -0.69 to -1.11 | 0.69 to 0.86 |
 | Fan | 0.30 | -0.15 | 0.81, lying nearly flat, 0.24 across |
 | Ledge by the door | from 0.31 | below 0.11 | 0.66 |
 | Steering wheel | 0.11 | 0.69 | 0.98, 0.48 to 0.50 across, tilted 17° |
 | Column behind the hinge | -1.03 | 0.42 | Timetables, e.g., 15 and 37, at 1.42 and 1.17, with the bus number between them |
 | Standee line | -1.05 | | |
 | Low wall under the column | up to -0.83 | 0.36 | Top at 0.73, over a kick plate to 0.20 |
-| Pale case behind the fan | 0.28 to 0.48 | from -0.03 | Top at 0.86 |
+| Pale case behind the fan: the printer of 6095 in February 2024 | 0.28 to 0.48 | from -0.03 | Top at 0.86 |
 | Inside mirror | 0.22 | 0.11 | 1.73, about 0.4 across the corners |
 | Lamps above the window | four, 0.18 apart | 0.92 | 1.74 to 1.87 |
 

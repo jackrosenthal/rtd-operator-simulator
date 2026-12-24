@@ -17,6 +17,7 @@ pub mod light_rail;
 pub mod rail;
 pub mod signs;
 mod terminal;
+mod ticket;
 mod validator;
 
 pub use dash::{Cluster, ClusterInput, ShiftSelector, Telltale};
@@ -26,9 +27,11 @@ pub use farebox::{Farebox, FareboxKey};
 pub use gfx::Image;
 pub use input::{
     Block, DeviceInput, FareLevel, FareResult, Maneuver, Occurrence, Operator, PrinterState,
-    Progress, Radio, Ribbon, SignInput, StopPlan, TripPlan, Turn, fare_messages, radio_route,
+    Progress, Radio, Ribbon, SignInput, StopPlan, TicketFace, TicketKind, TripPlan, Turn,
+    fare_messages, radio_route,
 };
 pub use terminal::{Canned, LogOn, Terminal};
+pub use ticket::PaperTicket;
 pub use validator::{Validator, ValidatorLights};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

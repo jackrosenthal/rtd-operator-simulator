@@ -6,7 +6,9 @@ use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::fares::FareState;
 use rtd_ops::input::{Action, RoadSurface, Sign};
 use rtd_ops::output::{NoticeKind, Phase, Status};
-use rtd_passengers::{Fullness, Listener, Manner, OperatorAction, Question, RiderId, Tone};
+use rtd_passengers::{
+    Awaiting, FareMedia, Fullness, Listener, Manner, OperatorAction, Question, RiderId, Tone,
+};
 use rtd_schedule::directions::Way;
 
 use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
@@ -14,6 +16,7 @@ use crate::config::Config;
 use crate::devices::{Devices, Screen};
 use crate::input::{Bindings, Command};
 use crate::sim::leg::LegKind;
+use crate::sim::printer::{Change, Fault, TestTicket};
 use crate::sim::{PLAYER, Sim, shoulder};
 
 /// Panels over the picture which take the mouse.
@@ -286,6 +289,56 @@ fn turn(sim: &Sim, units: crate::config::Units) -> Option<String> {
     Some(format!("In {}, {way}{onto}", units.distance(left)))
 }
 
+/// How to serve a rider who waits for a ticket.
+pub fn ticket(sim: &Sim, b: &Bindings) -> Option<String> {
+    let k = |c| key(b, c);
+    let p = &sim.printer;
+    let terminal = k(Command::Terminal);
+    if sim.automatic_tickets || p.busy() || p.slot.is_some() {
+        return None;
+    }
+    if p.change.is_some() {
+        return Some(format!("The printer is open.  Press {terminal} to go on."));
+    }
+    let a = sim.riders.awaiting_ticket(PLAYER)?;
+    let who = waiting(sim, &a);
+    if !p.works() {
+        return Some(format!(
+            "{who} and waits, but the printer is down.  Press {terminal}."
+        ));
+    }
+    if !a.paid {
+        return Some(format!("{who} and wants a ticket.  Press {terminal}."));
+    }
+    if p.returned.is_some() {
+        return Some(format!(
+            "{who}, and gave the wrong ticket back.  Press {terminal}, touch Cancel Ticket(s), and print another."
+        ));
+    }
+    Some(format!(
+        "{who}.  Print a 3-hour pass with {}, discount {}, day {}, or airport {}.  Press {terminal} for the rest.",
+        k(Command::PrintThreeHour),
+        k(Command::PrintDiscount),
+        k(Command::PrintDay),
+        k(Command::PrintAirport),
+    ))
+}
+
+/// The rider at the farebox, and what went in.
+fn waiting(sim: &Sim, a: &Awaiting) -> String {
+    let who = sim
+        .riders
+        .rider(a.rider)
+        .map_or("The customer".to_owned(), |r| customer(&r.person));
+    let paid = match a.media {
+        _ if !a.paid => "did not pay".to_owned(),
+        FareMedia::TicketBook => "put in a 10-ride ticket".to_owned(),
+        FareMedia::Coupon => "put in a free ride coupon".to_owned(),
+        _ => format!("paid ${}.{:02}", a.cents / 100, a.cents % 100),
+    };
+    format!("{who} {paid}")
+}
+
 fn key(b: &Bindings, c: Command) -> String {
     b.hint(c).unwrap_or_else(|| c.label().to_owned())
 }
@@ -392,6 +445,9 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
         return Some(format!(
             "Slow down within {left:.0} s, or train control stops the train."
         ));
+    }
+    if let Some(h) = ticket(sim, b) {
+        return Some(h);
     }
     let boarding = sim.riders.unsettled(PLAYER) > 0;
     Some(match status.phase {
@@ -591,10 +647,32 @@ pub fn prompt(ctx: &Context, b: &Bindings, text: &str, other: Option<&str>, done
     );
 }
 
-/// Words spoken aloud, beside the speaker's place in the picture.
-pub fn speech(ctx: &Context, sim: &Sim, place: impl Fn(RiderId) -> Option<egui::Pos2>) {
+/// Words spoken aloud, beside the speaker's place in the picture, and clear
+/// of the open panel.
+pub fn speech(
+    ctx: &Context,
+    sim: &Sim,
+    panel: Panel,
+    place: impl Fn(RiderId) -> Option<egui::Pos2>,
+) {
     let painter = ctx.layer_painter(egui::LayerId::background());
-    let screen = ctx.content_rect();
+    let mut screen = ctx.content_rect();
+    let name = match panel {
+        Panel::None => None,
+        Panel::Terminal => Some("terminal"),
+        Panel::Riders => Some("riders"),
+        Panel::Duties => Some("duties"),
+    };
+    let covered = name.and_then(|n| ctx.memory(|m| m.area_rect(Id::unique(n))));
+    if let Some(r) = covered {
+        if r.center().x > screen.center().x {
+            screen.max.x = r.left();
+        } else {
+            screen.min.x = r.right();
+        }
+    }
+    // Half of the widest bubble.
+    let (from, to) = (screen.left() + 145.0, screen.right() - 145.0);
     let mut lines = 0;
     for s in sim.said.iter().rev() {
         let age = sim.time - s.time;
@@ -614,6 +692,7 @@ pub fn speech(ctx: &Context, sim: &Sim, place: impl Fn(RiderId) -> Option<egui::
                 screen.center().x,
                 screen.bottom() - 120.0 - 40.0 * lines as f32,
             ));
+        let at = egui::pos2(at.x.min(to).max(from), at.y);
         lines += 1;
         bubble(
             &painter,
@@ -678,13 +757,19 @@ pub fn terminal(
     sim: &mut Sim,
     status: &Status,
     devices: &mut Devices,
+    left: bool,
     open: &mut Panel,
 ) {
     let mut act = None;
     let room = ctx.content_rect().size() - vec2(60.0, 190.0);
     let wide = room.x.min(room.y * 4.0 / 3.0).clamp(280.0, 560.0);
+    // On the left, above the speed.
+    let (corner, inset) = match left {
+        true => (Align2::LEFT_BOTTOM, vec2(16.0, -72.0)),
+        false => (Align2::RIGHT_BOTTOM, vec2(-16.0, -16.0)),
+    };
     egui::Area::new(Id::unique("terminal"))
-        .anchor(Align2::RIGHT_BOTTOM, vec2(-16.0, -16.0))
+        .anchor(corner, inset)
         .show(ctx, |ui| {
             egui::Frame::new()
                 .fill(Color32::from_rgb(24, 26, 28))
@@ -695,6 +780,7 @@ pub fn terminal(
                     ui.set_width(wide);
                     screen(ui, devices, Screen::Terminal, wide);
                     ui.add_space(8.0);
+                    printer(ui, sim);
                     ui.horizontal_wrapped(|ui| {
                         ui.label(theme::muted("Sign"));
                         if let Some(t) = &status.trip {
@@ -731,6 +817,66 @@ pub fn terminal(
     if let Some(a) = act {
         sim.act(a);
     }
+}
+
+/// The rider at the farebox, and the paper of the printer.
+fn printer(ui: &mut Ui, sim: &mut Sim) {
+    let time = sim.time;
+    if !sim.prints_tickets() {
+        return;
+    }
+    if let Some(a) = sim.riders.awaiting_ticket(PLAYER) {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!("{}.", waiting(sim, &a)));
+            let offer = match sim.printer.works() {
+                true => "No ticket",
+                false if sim.printer.test == TestTicket::Kept && a.paid => "Give the test ticket",
+                false => "“The printer is down”",
+            };
+            if ui.button(offer).clicked() {
+                sim.no_ticket();
+            }
+        });
+    }
+    let p = &mut sim.printer;
+    if let Some(change) = p.change {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(theme::muted("Printer"));
+            ui.label(change.next().0);
+            if let Some(left) = p.locks_in(time) {
+                ui.label(theme::muted(format!("Locks in {left:.0} s")));
+            }
+            ui.add_enabled_ui(!p.at_work(), |ui| {
+                if ui.button("Do").clicked() {
+                    p.go_on(time);
+                }
+                if change > Change::Unlocked
+                    && change < Change::Guided
+                    && ui.button("Close the lid now").clicked()
+                {
+                    p.close();
+                }
+            });
+        });
+        return;
+    }
+    let trouble = match p.fault {
+        Some(Fault::Jam) => "The paper jammed.",
+        Some(Fault::Offline) => "The terminal lost the printer.",
+        None if p.low() && p.spare => "The paper runs low.  Change the roll while parked.",
+        None if p.low() => "The paper runs low, and the spare roll is used up.",
+        None => return,
+    };
+    let told = p.reported();
+    ui.horizontal_wrapped(|ui| {
+        ui.label(theme::muted("Printer"));
+        ui.label(RichText::new(trouble).color(AMBER));
+        if told {
+            ui.label(theme::muted("Dispatch knows."));
+        } else if ui.button("Tell dispatch").clicked() {
+            sim.report_printer();
+        }
+    });
 }
 
 /// A device's screen, which passes touches and typed digits on.
@@ -876,7 +1022,7 @@ pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
                 if ui.button("Send message 12").clicked() {
                     act = Some(Action::Send(Message::Canned(Canned::AdaPassUp)));
                 }
-                if ui.button("Give the pass-up form").clicked() {
+                if ui.button("Give the form and a 3-hour pass").clicked() {
                     act = Some(Action::GivePassUpForm(id.0));
                 }
             });
@@ -921,6 +1067,23 @@ pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
 }
 
 /// What an operator would notice, without a name.
+/// Somebody whom the operator tells apart at a glance.
+fn customer(p: &rtd_passengers::Person) -> String {
+    use rtd_passengers::Headwear;
+    let mark = match p.look.headwear {
+        _ if p.wheeled() => " in the wheelchair",
+        Headwear::Cap => " in the cap",
+        Headwear::Beanie => " in the beanie",
+        Headwear::SunHat => " in the sun hat",
+        Headwear::CowboyHat => " in the cowboy hat",
+        Headwear::HardHat => " in the hard hat",
+        Headwear::BikeHelmet => " in the bike helmet",
+        _ if p.look.glasses => " with the glasses",
+        _ => "",
+    };
+    format!("Customer{mark}")
+}
+
 fn describe(p: &rtd_passengers::Person) -> String {
     use rtd_passengers::Headwear;
     let age = match p.age {

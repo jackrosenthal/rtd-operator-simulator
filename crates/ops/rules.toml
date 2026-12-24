@@ -336,3 +336,61 @@ confidence = "assumed"
 source = "game"
 cite = "RTD's published guide does not cover closed canyons"
 explanation = "Stop at the last safe stop, and wait for the control center."
+
+# Tickets from the printer.
+
+[[rule]]
+id = "ticket-on-request"
+title = "Print a transfer when a customer who paid asks"
+category = "fare"
+trigger = "tickets_departure"
+require = [{ metric = "ticket_requests_forgotten", op = "==", value = 0, unit = "count" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A81"
+explanation = "Customers ask when they pay, and a customer without a transfer pays again on the next bus."
+
+[[rule]]
+id = "ticket-for-fare"
+title = "Print transfers only for a paid fare"
+category = "fare"
+trigger = "tickets_departure"
+require = [{ metric = "tickets_without_fare", op = "==", value = 0, unit = "count" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A95"
+explanation = "The customer may still ride.  The transfer goes with the fare."
+
+[[rule]]
+id = "ticket-kind"
+title = "Match the ticket to the fare"
+category = "fare"
+trigger = "tickets_departure"
+require = [{ metric = "tickets_of_wrong_kind", op = "==", value = 0, unit = "count" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A71, A83"
+explanation = "Check the amount on the farebox before you touch the Print screen.  Cancel a wrong ticket, and put the ticket in the farebox."
+
+[[rule]]
+id = "printer-report"
+title = "Report a printer that fails"
+category = "fare"
+trigger = "printer_failed"
+require = [{ metric = "dispatch_called", op = "==", value = true, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "A75"
+explanation = "Contact dispatch at once.  Ask customers to pay on the next bus or train, and press 1 on the farebox to record the ride."

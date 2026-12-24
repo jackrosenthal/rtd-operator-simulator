@@ -167,6 +167,7 @@ fn main() -> Result<()> {
             ..Default::default()
         },
         automatic_operator: true,
+        automatic_tickets: true,
     };
     let mut world = World::new(settings, characters);
     let id = VehicleId(1);

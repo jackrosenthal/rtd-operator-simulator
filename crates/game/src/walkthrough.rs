@@ -622,6 +622,7 @@ fn state(game: &mut Game) -> BTreeMap<&'static str, String> {
     let Some(p) = game.play_mut() else { return out };
     let c = p.sim.controls.clone();
     out.insert("panel", format!("{:?}", p.panel));
+    out.insert("paper", p.sim.printer.paper.to_string());
     out.insert("mouse steering", p.pedals.mouse_steering.to_string());
     out.insert("engine", p.sim.engine_on.to_string());
     out.insert("chains", p.sim.chains.to_string());
@@ -682,6 +683,11 @@ const EFFECTS: &[(Command, &str, bool)] = &[
     (Command::GearReverse, "gear", false),
     (Command::GearDrive, "gear", false),
     (Command::GearNeutral, "gear", false),
+    (Command::PrintThreeHour, "paper", false),
+    (Command::PrintDiscount, "paper", false),
+    (Command::PrintDay, "paper", false),
+    (Command::PrintAirport, "paper", false),
+    // The terminal then starts up for a while.
     (Command::Engine, "engine", true),
     (Command::MouseSteer, "mouse steering", true),
     (Command::Autopilot, "computer", true),

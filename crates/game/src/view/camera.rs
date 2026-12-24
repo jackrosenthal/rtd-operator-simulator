@@ -164,6 +164,11 @@ impl Rig {
         }
     }
 
+    /// Radians to the left of straight ahead.
+    pub fn turned(&self) -> f32 {
+        self.yaw
+    }
+
     pub fn magnification(&self) -> f32 {
         self.zoom.max(1.0)
     }

@@ -45,10 +45,23 @@ pub struct TripTally {
     pub bags_returned: u32,
     /// Seconds spent at the bays.
     pub baggage_time: f64,
+    pub tickets: TicketTally,
     /// Cents.  Tips never affect the score.
     pub tips: Vec<u32>,
     /// On the trip's mountain road.
     pub snow_miles: f64,
+}
+
+/// Tickets of the bus printer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TicketTally {
+    pub requested: u32,
+    pub declined: u32,
+    pub taken: u32,
+    /// Canceled, returned, or never taken.
+    pub voided: u32,
+    /// Customers who paid, waited, and rode on without a ticket.
+    pub forgotten: u32,
 }
 
 impl TripTally {
@@ -329,6 +342,16 @@ impl fmt::Display for Debrief {
                     y.bags_returned,
                     duration(y.baggage_time)
                 )?;
+            }
+            let k = y.tickets;
+            if k != TicketTally::default() {
+                write!(f, "  {} transfers taken", k.taken)?;
+                for (n, what) in [(k.voided, "wasted"), (k.forgotten, "forgotten")] {
+                    if n > 0 {
+                        write!(f, ", {n} {what}")?;
+                    }
+                }
+                writeln!(f)?;
             }
             if y.snow_miles >= 0.1 {
                 writeln!(f, "  {:.1} snowy miles on the mountain road", y.snow_miles)?;

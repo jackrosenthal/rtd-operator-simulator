@@ -20,6 +20,11 @@ impl ServiceTime {
         let t = Self::hms(it.next()??, it.next()??, it.next()??);
         it.next().is_none().then_some(t)
     }
+
+    /// When a 3-Hour Pass sold now ends.
+    pub fn pass_expiry(self) -> Self {
+        self + 3 * 3600
+    }
 }
 
 impl fmt::Display for ServiceTime {

@@ -396,8 +396,12 @@ The Airport tab offers `A Day $10.00`, `3 -> A $7.25`, `D -> A $4.50`, and
 
 ### Pass and printer
 
-The printer is a cream box with an INIT logo, rounded top edges, and a button
-on top.  **RTD** [A74][tb]
+The printer is a light gray box, about 0.20 m deep, 0.13 m wide, and 0.16 m
+tall.  The front rounds over into the top, a lid behind a seam covers the roll,
+and a button on top opens the lid.  **RTD** [A74][tb]
+
+The operator touches the Print screen, and the customer takes the ticket off
+the printer.  The operator does not tear off tickets or hand them over.
 
 ```text
 +-----------------------------+--+
@@ -414,8 +418,34 @@ The printer screen, under Settings, has Unlock Paper Box (press and hold),
 Realign Paper, Test Print, `Connection to printer: OK`, `Current status: Paper
 Jam`, and Back.  The lid must open within 30 seconds.  A `Paper Running Low`
 warning means the roll is near the end.  Operators print a test ticket during
-the pre-trip, and hand the ticket to a customer who paid before a printer
+the pre-trip, and issue the ticket to a customer who paid before a printer
 failure.  **RTD** [A74-A75][tb]
+
+Tickets come out of the seam on top, between the lid and the front: **A**.
+The Operators Guide shows the print head at the edge of the lid, and tells
+operators to pull an inch of paper over the edge of the paper box before they
+close the lid.  The front is plain in every photo.
+
+From the farebox toward the door, the validator, the printer, and a wide, low,
+dark box stand in a row below the windshield, behind a grab rail:
+
+| Bus | Front of the printer faces | Source |
+| --- | --- | --- |
+| Gillig | Aisle | Photos of 6234 and 6623 |
+| MCI | Door, with the lid's side toward the aisle | Photos of 3611 |
+| New Flyer | Aisle | **A**, as on the Gillig |
+
+Gillig 6095 had the printer behind the farebox in photos posted in February
+2024, which show no validator.
+
+The game assumes these numbers:
+
+| What | Value |
+| --- | --- |
+| Print time for each ticket | 1.1 s, after 0.5 s |
+| Customer takes a ticket | 1.3 s, with the ticket off the printer after 0.6 s |
+| Printer lost by the terminal | 25 minutes |
+| New roll from a street supervisor | 15 minutes |
 
 ### Schedule rules that use the terminal
 

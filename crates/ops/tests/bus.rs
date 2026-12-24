@@ -12,6 +12,7 @@ use rtd_ops::output::{NoticeKind, Phase};
 use rtd_ops::plan::*;
 use rtd_ops::rules::Severity;
 use rtd_ops::storm::Storm;
+use rtd_ops::tickets::TicketEvent;
 use rtd_ops::{Setup, StartAt};
 
 const NAMES: [&str; 5] = [
@@ -1051,4 +1052,36 @@ fn dispatch_clears_the_scene_after_the_patient_leaves() {
     let d = r.ops.debrief(&Career::default());
     let t = &d.trips[0].tally;
     assert_eq!((t.late, t.late_with_cause), (1, 1));
+}
+
+#[test]
+fn tickets_go_to_those_who_paid_and_asked() {
+    use TicketEvent::*;
+    let taken = |right, paid| Taken {
+        count: 1,
+        right,
+        paid,
+    };
+    let cases: [(&[TicketEvent], &[&str]); 6] = [
+        (&[Requested, taken(true, true)], &[]),
+        (&[Requested, Forgotten], &["ticket-on-request"]),
+        (&[Requested, Excused, Forgotten], &[]),
+        // Whoever kept quiet leaves no trace but the tally.
+        (&[Forgotten], &[]),
+        (&[taken(true, false)], &["ticket-for-fare"]),
+        (&[taken(false, true)], &["ticket-kind"]),
+    ];
+    for (events, broken) in cases {
+        let mut r = one_trip();
+        r.begin(0);
+        r.pull_up(0, 1);
+        r.open();
+        for &e in events {
+            r.rider(5, RiderEventKind::Ticket(e));
+        }
+        r.tick();
+        r.close();
+        r.pull_away();
+        assert_eq!(r.broken(), broken, "{events:?}");
+    }
 }

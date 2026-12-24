@@ -8,7 +8,7 @@ use rtd_core::vehicle::Blinker;
 use rtd_ops::career::ShiftRecord;
 use rtd_ops::input::{Action, Glance};
 use rtd_ops::output::{NoticeKind, Phase, Status};
-use rtd_passengers::{OperatorAction, RiderId, Tone};
+use rtd_passengers::{OperatorAction, RiderId, Ticket, Tone};
 use rtd_physics::DT;
 use rtd_render::Camera;
 use rtd_vehicles::{ControlKind, control_position, operate};
@@ -19,7 +19,7 @@ use crate::input::{Command, Input, Pedals};
 use crate::save::Saved;
 use crate::sim::autopilot::Autopilot;
 use crate::sim::cab::{self, Switched};
-use crate::sim::{Sim, worth_showing};
+use crate::sim::{PLAYER, Sim, worth_showing};
 use crate::sound::Sounds;
 use crate::training::panel::{Choice, Scene};
 use crate::training::{Eyes, News, Seen, Training, cues, lessons::LESSONS};
@@ -67,6 +67,8 @@ pub struct Play {
     turning: bool,
     /// The camera sits in the operator's seat.
     seated: bool,
+    /// The terminal's panel is on the left.
+    aside: bool,
     /// Seconds left to hold the brake for the interlock assist.
     tap: f32,
     pub training: Option<Training>,
@@ -105,6 +107,7 @@ impl Play {
             saved_at: None,
             turning: false,
             seated: true,
+            aside: false,
             tap: 0.0,
             training: None,
             practice: false,
@@ -139,6 +142,11 @@ impl Play {
     ) -> Vec<Ask> {
         let mut asks = Vec::new();
         let dt = dt.min(LONGEST_FRAME);
+        if self.panel == Panel::Terminal {
+            self.steer_terminal(input);
+        } else {
+            self.devices.hide_highlight();
+        }
         let mut pressed = input.take_pressed(&config.bindings);
         pressed.extend(self.clicked.take());
         let chosen = self.chosen.take();
@@ -162,6 +170,7 @@ impl Play {
         }
 
         self.sim.automatic_bags = config.assists.baggage;
+        self.sim.automatic_tickets = config.assists.transfers;
         self.stride(input, config, view, dt);
 
         let began = std::time::Instant::now();
@@ -242,7 +251,16 @@ impl Play {
             Command::CameraPassenger => camera(view, Mode::Passenger),
             Command::CameraCurb => camera(view, Mode::Curb),
             Command::Riders => toggle(&mut self.panel, Panel::Riders),
-            Command::Terminal => toggle(&mut self.panel, Panel::Terminal),
+            Command::Terminal => {
+                toggle(&mut self.panel, Panel::Terminal);
+                if self.panel == Panel::Terminal && sim.riders.awaiting_ticket(PLAYER).is_some() {
+                    self.devices.open_print();
+                }
+            }
+            Command::PrintThreeHour => self.print(Ticket::ThreeHour),
+            Command::PrintDiscount => self.print(Ticket::DiscountThreeHour),
+            Command::PrintDay => self.print(Ticket::Day),
+            Command::PrintAirport => self.print(Ticket::AirportDay),
             Command::Duties => toggle(&mut self.panel, Panel::Duties),
             Command::Greet => {
                 sim.talk(OperatorAction::Greet { tone: Tone::Warm });
@@ -325,6 +343,30 @@ impl Play {
                     Switched::No => self.say(format!("{}: not now.", c.label())),
                     Switched::Yes | Switched::Unrelated => {}
                 }
+            }
+        }
+    }
+
+    /// Touches the terminal for one ticket.
+    fn print(&mut self, ticket: Ticket) {
+        if !self.sim.prints_tickets() {
+            self.say("Nobody pays on board here.");
+        } else if let Some(why) = self.devices.print(ticket) {
+            self.say(why);
+        }
+    }
+
+    /// The pad's arrows and A work the terminal while the panel is open.
+    fn steer_terminal(&mut self, input: &mut Input) {
+        use gilrs::Button as B;
+        const USED: [B; 5] = [B::DPadUp, B::DPadDown, B::DPadLeft, B::DPadRight, B::South];
+        for b in input.take_pad(&USED) {
+            match b {
+                B::DPadUp => self.devices.steer(0.0, -1.0),
+                B::DPadDown => self.devices.steer(0.0, 1.0),
+                B::DPadLeft => self.devices.steer(-1.0, 0.0),
+                B::DPadRight => self.devices.steer(1.0, 0.0),
+                _ => self.devices.press_highlighted(),
             }
         }
     }
@@ -743,7 +785,7 @@ impl Play {
         if sim.free() && !(sim.in_lot() && self.panel == Panel::Terminal) {
             self.panel = Panel::None;
         }
-        hud::speech(ctx, sim, place);
+        hud::speech(ctx, sim, self.panel, place);
         if config.play.thoughts {
             hud::thoughts(ctx, sim, place);
         }
@@ -756,6 +798,14 @@ impl Play {
             (config.play.hints && !training && sim.autopilot.is_none() && sim.foot.is_none())
                 .then(|| hud::hint(sim, status, &config.bindings))
                 .flatten();
+        // The trip of the training has riders who ask.
+        let asked = config.play.hints && training && !sim.in_lot() && self.panel == Panel::None;
+        let ticket = hud::ticket(sim, &config.bindings);
+        // The terminal's panel says the same.
+        let covered = self.panel == Panel::Terminal && ticket.is_some();
+        let hint = hint
+            .or_else(|| ticket.filter(|_| asked))
+            .filter(|_| !covered);
         let top = if training { 226.0 } else { 96.0 };
         hud::messages(ctx, &self.toasts, hint.as_deref(), sim.time, top);
         if let Some((text, done)) = sim.prompt() {
@@ -778,13 +828,20 @@ impl Play {
         match self.panel {
             Panel::None if self.seated => self.switches(ctx, config, camera, view),
             Panel::None => {}
-            Panel::Terminal => hud::terminal(
-                ctx,
-                &mut self.sim,
-                status,
-                &mut self.devices,
-                &mut self.panel,
-            ),
+            Panel::Terminal => {
+                // Leaves the farebox and the customers in view.
+                let turned = view.rig.turned();
+                let edge = if self.aside { -0.3 } else { -0.5 };
+                self.aside = self.seated && turned < edge;
+                hud::terminal(
+                    ctx,
+                    &mut self.sim,
+                    status,
+                    &mut self.devices,
+                    self.aside,
+                    &mut self.panel,
+                );
+            }
             Panel::Riders => hud::riders(ctx, &mut self.sim, status, &mut self.panel),
             Panel::Duties => hud::duties(ctx, &mut self.sim, status, &mut self.panel),
         }

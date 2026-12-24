@@ -132,6 +132,14 @@ sizes, chances, and amounts below are assumed.
 | Mix-ups, and forgotten bags | 0.4%, and about 0.2%, of riders with bags below |
 | Tips, when the operator helped | About one rider in ten, $1 to $10 |
 | Skiers on Eldora trips | 70% on weekends and 50% on weekdays, plus 1% per centimeter of new snow |
+| Riders with a use for a 3-hour ticket | 93% with a transfer ahead.  Without one, 55% on errands, 35% on visits, and 15% otherwise |
+| Riders with a use for any other ticket | 97% |
+| Riders who ask for a 3-hour ticket at once | 14%, plus up to 25% with assertiveness, and 10% when late |
+| Riders without a use for the ticket | 30% decline aloud, 32% walk on, and 38% take one that comes within about 10 s |
+| Wait at the farebox | 16 to 42 s with patience, and 30% less when late |
+| Riders who return for a forgotten ticket | 35% to 85% with assertiveness, after 20 to 70 s, at a stop |
+| Riders without a fare who ask for a ticket anyway | 20% |
+| Cash riders who pay for their companions | 70% |
 | Lift by the operator, and by the rider | 5 s, and 7.5 s a bag, plus 0.12 s per kilogram |
 
 ## Records to request

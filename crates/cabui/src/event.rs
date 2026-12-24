@@ -32,7 +32,10 @@ pub enum Event {
     PassesCanceled {
         quantity: u8,
     },
+    /// The Printer screen printed the pre-trip test ticket.
+    TestTicketPrinted,
     PrinterUnlocked,
+    PaperRealigned,
     /// `#` and then `*` on the farebox closed the record.
     FareboxSegmented,
     FareboxProgrammed {

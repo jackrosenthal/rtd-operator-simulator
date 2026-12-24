@@ -594,9 +594,12 @@ fn attend(stage: &mut Stage, r: &Rider, sim: &Sim) {
     stage.target = match r.activity.kind {
         ActivityKind::Tap { .. } => cabin.validator,
         ActivityKind::PayCash => cabin.farebox,
+        // Above the slot, where the fingers meet the paper.
+        ActivityKind::TakeTicket => cabin.printer.map(|p| p + Vec3::Z * 0.05),
         _ => None,
     };
     if r.cues.gaze == Gaze::Operator {
-        stage.gaze = Some(cabin.operator);
+        let takes = r.activity.kind == ActivityKind::TakeTicket;
+        stage.gaze = stage.target.filter(|_| takes).or(Some(cabin.operator));
     }
 }

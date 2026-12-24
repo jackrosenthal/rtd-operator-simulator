@@ -24,6 +24,7 @@ pub mod pretrip;
 mod rail;
 pub mod rules;
 pub mod storm;
+pub mod tickets;
 pub mod tracking;
 
 pub use operations::{Operations, Setup, StartAt};

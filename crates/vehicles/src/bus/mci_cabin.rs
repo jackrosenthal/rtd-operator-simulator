@@ -599,7 +599,8 @@ fn layout(spec: &VehicleSpec, r: &Room) -> Interior {
                 entrance: i == 0,
             })
             .collect(),
-        farebox: Some(v3(-1.10, -0.22, LANDING)),
+        // Within reach of the farebox and the printer.
+        farebox: Some(v3(-0.90, -0.36, LANDING)),
         bikes: BikeStorage::FrontRack { slots: 2 },
         bays: spec
             .luggage_doors

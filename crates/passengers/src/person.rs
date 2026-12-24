@@ -283,6 +283,10 @@ pub struct Fare {
     pub valid: bool,
     /// Cash the rider will put in, in cents.
     pub cash: u16,
+    /// Worth in cents of a ticket which the cash upgrades.
+    pub credit: u16,
+    /// How many people the payment covers.
+    pub riders: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -311,6 +315,10 @@ pub enum FareMedia {
     None,
     Cash,
     PaperTicket,
+    /// A ticket of a 10-ride book, which goes into the farebox.
+    TicketBook,
+    /// A Free Ride Coupon, which goes into the farebox.
+    Coupon,
     MyRideCard,
     MyRideApp,
     ContactlessCard,

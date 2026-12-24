@@ -163,6 +163,12 @@ pub enum Cause {
     FareProblem,
     FareWaived,
     FareInsisted,
+    GotTicket,
+    /// No ticket came.
+    NoTicket,
+    WrongTicket,
+    /// Has to pay the next bus as well.
+    PaysAgain,
     // Access.
     RampDeployed,
     RampRefused,

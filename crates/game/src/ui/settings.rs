@@ -256,6 +256,12 @@ fn play(ui: &mut Ui, config: &mut Config) {
         &mut a.baggage,
         "Loads the bags for you, in the same time",
     );
+    switch(
+        ui,
+        "Transfers",
+        &mut a.transfers,
+        "Prints the right ticket for each rider who pays",
+    );
 }
 
 fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {

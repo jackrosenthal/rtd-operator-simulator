@@ -28,6 +28,8 @@ pub enum Tone {
     ValidatorRejected,
     /// A key press on a cab display.
     Key,
+    /// The ticket printer: the motor feeds one ticket out.
+    TicketPrinter,
     /// A coin falling into the farebox.
     Coin,
     /// The operator's barrier: the lever draws the claw off the strike.
@@ -43,6 +45,7 @@ impl Tone {
         match self {
             Tone::StopRequested | Tone::Attention => 80.0,
             Tone::Key => 58.0,
+            Tone::TicketPrinter => 62.0,
             Tone::Coin | Tone::Unlatch => 66.0,
             Tone::Latch => 74.0,
             Tone::SingleCall | Tone::PriorityMessage => 82.0,
@@ -55,6 +58,7 @@ impl Tone {
         // (start, seconds, hz) of plain beeps.
         let beeps: &[(f32, f32, f32)] = match self {
             Tone::TrainChime => return train_chime(fs),
+            Tone::TicketPrinter => return printer(fs),
             Tone::StopRequested => return ring(&bell_modes(1046.5, 1.4), 1.6, fs),
             Tone::Attention => {
                 let mut a = ring(&bell_modes(784.0, 1.0), 1.4, fs);
@@ -155,6 +159,34 @@ fn train_chime(fs: f32) -> Vec<f32> {
     normalize(&mut out);
     // Clips of speech average -20 dBFS, and play at the same gain.
     out.iter_mut().for_each(|x| *x *= 0.35);
+    out
+}
+
+/// A stepper motor behind plastic, at one pitch while the paper feeds, with
+/// the rustle of the paper.  Half a second of silence and a click come first.
+fn printer(fs: f32) -> Vec<f32> {
+    let mut rng = Rng::new(74);
+    let mut motor = Phase::default();
+    let mut case = Svf::new(900.0, 1.2, fs);
+    let mut paper = Svf::new(4200.0, 0.7, fs);
+    let mut out: Vec<f32> = (0..(1.7 * fs) as usize)
+        .map(|i| {
+            let t = i as f32 / fs - 0.5;
+            let click = 0.5 * (-t.abs() * 400.0).exp();
+            let feed = smoothstep(0.0, 0.03, t) * smoothstep(1.12, 1.08, t);
+            // The head burns the logo, and then lines of text.
+            let lines = 0.75 + 0.25 * (t * 9.0 * std::f32::consts::TAU).sin().signum();
+            motor.step(330.0, fs);
+            let hum: f32 = [1.0, 0.6, 0.5, 0.25, 0.2]
+                .iter()
+                .enumerate()
+                .map(|(n, level)| level * motor.harmonic(n as f32 + 1.0))
+                .sum();
+            let rustle = paper.band(rng.white());
+            case.band(hum * feed * lines + click * rng.white()) + 0.35 * rustle * feed
+        })
+        .collect();
+    normalize(&mut out);
     out
 }
 

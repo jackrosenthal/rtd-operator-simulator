@@ -193,6 +193,8 @@ pub enum Topic {
     Security,
     Fire,
     VehicleTrouble,
+    /// The ticket printer fails.
+    Printer,
     Lost,
     /// Ask to run drop-off only.
     DropOffOnly,
@@ -587,6 +589,12 @@ impl ControlCenter {
             Topic::VehicleTrouble => (
                 format!("{bus}, stay in service when the bus is safe, and we will set up a trade."),
                 Some(I::VehicleTrade),
+            ),
+            Topic::Printer => (
+                format!(
+                    "{bus}, copy the printer.  Keep going.  Ask customers to pay on the next bus, and press 1 on the farebox for each ride."
+                ),
+                Some(I::Continue),
             ),
             Topic::Lost => (
                 format!(

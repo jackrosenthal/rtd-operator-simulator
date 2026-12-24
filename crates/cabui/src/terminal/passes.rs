@@ -39,6 +39,17 @@ const AIRPORT: [&str; 9] = [
     "",
 ];
 
+/// The button which prints a product.
+pub fn find(product: &str) -> Option<(Tab, usize)> {
+    [Tab::Local, Tab::Airport].into_iter().find_map(|tab| {
+        let cell = tab
+            .passes()
+            .iter()
+            .position(|p| p.as_ref().is_some_and(|p| p.product == product))?;
+        Some((tab, cell))
+    })
+}
+
 impl Tab {
     /// Buttons of the 3 x 3 grid, row by row.
     pub fn passes(self) -> &'static [Option<Pass>] {

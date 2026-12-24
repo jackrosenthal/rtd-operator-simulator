@@ -805,6 +805,7 @@ impl Autopilot {
             || shared
             || leaving
             || settling
+            || sim.riders.awaiting_ticket(PLAYER).is_some()
             || sim.porter.busy();
         let quiet = if busy && now - since < PATIENCE + (release - since).max(0.0) {
             None

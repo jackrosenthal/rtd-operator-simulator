@@ -195,6 +195,20 @@ impl Input {
             .collect()
     }
 
+    /// Takes pad buttons pressed since the last call, so that their commands
+    /// do not run.
+    pub fn take_pad(&mut self, buttons: &[gilrs::Button]) -> Vec<gilrs::Button> {
+        let mut taken = Vec::new();
+        self.pressed.retain(|b| match b {
+            Button::Pad(p) if buttons.contains(p) => {
+                taken.push(*p);
+                false
+            }
+            _ => true,
+        });
+        taken
+    }
+
     pub fn held(&self, bindings: &Bindings, command: Command) -> bool {
         bindings
             .buttons

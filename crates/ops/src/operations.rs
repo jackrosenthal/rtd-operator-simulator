@@ -30,6 +30,7 @@ use crate::pretrip::{Checklist, Inspection};
 use crate::rail::{self, Rail};
 use crate::rules::{Category, Facts, RuleBook, Severity};
 use crate::storm::{self, Delays, Passage, RoadState, Storm};
+use crate::tickets::Tickets;
 use crate::tracking::{Motion, StopStatus, TrackEvent, Tracker};
 
 /// Time to send a required message before the rule counts, in seconds.  Game
@@ -97,6 +98,7 @@ enum FollowUpKind {
     },
     Emergency,
     UnclaimedBag,
+    Printer,
 }
 
 #[derive(Clone, Debug)]
@@ -230,6 +232,7 @@ pub struct Operations {
     checked_yard: bool,
 
     baggage: Baggage,
+    tickets: Tickets,
     /// Offered and unanswered, in cents, by customer.
     /// Cents, and whether extra effort earned them.
     tips: BTreeMap<u64, (u32, bool)>,
@@ -345,6 +348,7 @@ impl Operations {
             warned_hot: f64::NEG_INFINITY,
             checked_yard: false,
             baggage: Baggage::default(),
+            tickets: Tickets::default(),
             tips: BTreeMap::new(),
             delays: Delays::default(),
             leg: (0.0, 0.0, 0.0),
@@ -1165,6 +1169,9 @@ impl Operations {
                 .as_ref()
                 .is_some_and(|t| t.trip.stops[i].bays_closed),
         );
+        if let Some(facts) = self.tickets.leave() {
+            self.check(Check::new("tickets_departure", facts));
+        }
         if !self.in_service() {
             self.leave_layover(rolled);
         }
@@ -1963,6 +1970,10 @@ impl Operations {
             K::AirportFare(f) => {
                 self.farebox.apply(time, ServiceClass::Airport, e.rider, f);
             }
+            &K::Ticket(t) => {
+                let tally = self.tallies.entry(self.trip).or_default();
+                self.tickets.record(e.rider, t, &mut tally.tickets);
+            }
             K::MobilityAidBoarded => {
                 self.tally().boarded += 1;
                 self.visit.aids_boarded.push(e.rider);
@@ -2370,6 +2381,12 @@ impl Operations {
                 if e == Equipment::Announcements {
                     self.announcements_work = false;
                 }
+                if matches!(e, Equipment::PrinterJam | Equipment::PrinterOffline) {
+                    if self.is_rail() {
+                        return;
+                    }
+                    self.follow_up(FollowUpKind::Printer, 420.0);
+                }
                 let id = format!("{e:?}");
                 self.open_defects.push(id.clone());
                 self.unreported_defects.push(id);
@@ -2701,7 +2718,7 @@ impl Operations {
                 K::LateOver15 { .. } => canned(Canned::LateOver15),
                 K::LateTerminal { .. } => talked || canned(Canned::LateOver15),
                 K::LateTrain => talked || canned(Canned::LateOver15),
-                K::UnclaimedBag => talked,
+                K::UnclaimedBag | K::Printer => talked,
                 K::FullBus => canned(Canned::FullBus),
                 K::MissedStop { released } | K::NightStop { released, .. } => *released,
                 K::Emergency => self.sent_since(from, |m| {
@@ -2759,6 +2776,7 @@ impl Operations {
                         .tag("customer_alone", alone),
                 ),
                 K::UnclaimedBag => ("unclaimed_bag", Facts::new().bool("dispatch_called", done)),
+                K::Printer => ("printer_failed", Facts::new().bool("dispatch_called", done)),
                 K::Emergency => (
                     "emergency_aboard",
                     Facts::new().bool("help_requested", done),

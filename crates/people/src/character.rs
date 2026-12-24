@@ -104,11 +104,18 @@ impl Tailor {
             .collect();
         let shop = Shop::new(uploader, Materials::new(uploader)?);
         // What hands take out on a whim.
-        [Prop::Phone, Prop::Card, Prop::Cash, Prop::Book, Prop::Snack]
-            .into_par_iter()
-            .for_each(|p| {
-                shop.model(p);
-            });
+        [
+            Prop::Phone,
+            Prop::Card,
+            Prop::Cash,
+            Prop::Ticket,
+            Prop::Book,
+            Prop::Snack,
+        ]
+        .into_par_iter()
+        .for_each(|p| {
+            shop.model(p);
+        });
         let library = Library::open(uploader)
             .inspect_err(|e| tracing::warn!("drawing simpler people: {e:#}"))
             .ok();

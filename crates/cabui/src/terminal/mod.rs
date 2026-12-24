@@ -15,6 +15,7 @@ use crate::input::{
 };
 use crate::{Device, Key};
 use page::Page;
+pub(crate) use page::day_code;
 use passes::{Pass, Tab};
 
 pub const SIZE: (u32, u32) = (640, 480);
@@ -179,6 +180,18 @@ impl Default for PassDesk {
     }
 }
 
+impl PassDesk {
+    fn show(&mut self, pass: &Pass, quantity: u8) {
+        self.message = format!(
+            "{quantity} x {} = {}",
+            pass.label,
+            dollars(pass.cents * u32::from(quantity))
+        );
+        self.printed = Some((quantity, 0.0));
+        self.quantity = 1;
+    }
+}
+
 /// Everything which a logoff clears.  Of a session with a block, the logon
 /// survives a stop of the engine.
 #[derive(Debug)]
@@ -245,6 +258,10 @@ pub struct Terminal {
     ambient: f32,
     press: Option<Press>,
     keys: Vec<Key>,
+    /// Touches of a shortcut, still to come.
+    quick: Vec<Action>,
+    /// Middle of the button which a gamepad highlights.
+    cursor: Option<(f32, f32)>,
     doors_open: bool,
     call: bool,
     handset_lifted: bool,
@@ -264,6 +281,8 @@ impl Default for Terminal {
             ambient: 1.0,
             press: None,
             keys: Vec::new(),
+            quick: Vec::new(),
+            cursor: None,
             doors_open: false,
             call: false,
             handset_lifted: false,
@@ -656,10 +675,19 @@ impl Terminal {
                 self.notice("Paper box unlocked.  Open the lid within 30 seconds.");
             }
             Action::RealignPaper | Action::TestPrint => {
-                if input.printer == PrinterState::Disconnected {
-                    self.notice("No connection to the printer");
+                let fault = fault(input.printer);
+                if let Some(fault) = fault
+                    .filter(|f| action == Action::TestPrint || *f == "No connection to printer")
+                {
+                    self.notice(fault);
+                    return;
+                }
+                self.sound(Sound::TerminalPrinter);
+                if action == Action::TestPrint {
+                    self.notice("Test ticket printed.  Keep the ticket with the bus.");
+                    self.events.push(Event::TestTicketPrinted);
                 } else {
-                    self.sound(Sound::TerminalPrinter);
+                    self.events.push(Event::PaperRealigned);
                 }
             }
         }
@@ -883,30 +911,107 @@ impl Terminal {
     }
 
     fn print(&mut self, pass: &Pass, input: &DeviceInput) {
-        let fault = match input.printer {
-            PrinterState::Ready | PrinterState::PaperLow => None,
-            PrinterState::PaperOut => Some("Paper Out"),
-            PrinterState::PaperJam => Some("Paper Jam"),
-            PrinterState::Disconnected => Some("No connection to printer"),
-        };
         let desk = &mut self.session.passes;
-        if let Some(fault) = fault {
+        if let Some(fault) = fault(input.printer) {
             desk.message = fault.to_owned();
             return;
         }
         let quantity = desk.quantity;
-        desk.message = format!(
-            "{quantity} x {} = {}",
-            pass.label,
-            dollars(pass.cents * u32::from(quantity))
-        );
-        desk.printed = Some((quantity, 0.0));
-        desk.quantity = 1;
+        desk.show(pass, quantity);
         self.sound(Sound::TerminalPrinter);
         self.events.push(Event::PassesPrinted {
             product: pass.product.clone(),
             quantity,
         });
+    }
+
+    /// Whether the terminal has a trip to print passes for.
+    pub fn prints(&self) -> bool {
+        self.refusal().is_none()
+    }
+
+    /// Why the Print screen does not open now.
+    pub fn refusal(&self) -> Option<&'static str> {
+        if self.on.is_none_or(|on| on < BOOT_SECONDS) {
+            Some("The terminal is starting up.")
+        } else if self.session.block.is_none() {
+            Some("Log on to the terminal first.")
+        } else if matches!(self.session.overlay, Some(Overlay::Message(_))) {
+            Some("Answer the message on the terminal first.")
+        } else {
+            None
+        }
+    }
+
+    /// Opens the Print screen, as the SmartMedia and Printer buttons do.
+    pub fn open_print(&mut self) {
+        if self.prints() && self.session.screen != Screen::Print {
+            self.session.overlay = None;
+            self.session.passes = PassDesk {
+                printed: self.session.passes.printed,
+                ..PassDesk::default()
+            };
+            // Driving off closes the screen, also when a hand opened it.
+            self.session.opened_by_door = true;
+            self.session.screen = Screen::Print;
+        }
+    }
+
+    /// Whether the Print screen shows.
+    pub fn printing(&self) -> bool {
+        self.session.screen == Screen::Print && self.session.overlay.is_none()
+    }
+
+    /// Prints one pass for a product id of `fares.toml`, for a shortcut of
+    /// the host: opens the Print screen, and touches the buttons there.
+    pub fn quick_print(&mut self, product: &str) {
+        let Some((tab, cell)) = passes::find(product).filter(|_| self.prints()) else {
+            return;
+        };
+        self.open_print();
+        self.sound(Sound::TerminalTouch);
+        self.quick.extend([Action::Tab(tab), Action::Print(cell)]);
+    }
+
+    /// Shows passes which somebody else printed, e.g., an assistant, without
+    /// events.
+    pub fn show_printed(&mut self, product: &str, quantity: u8) {
+        let Some((tab, cell)) = passes::find(product).filter(|_| self.prints()) else {
+            return;
+        };
+        self.open_print();
+        self.session.passes.tab = tab;
+        if let Some(pass) = &tab.passes()[cell] {
+            self.session.passes.show(pass, quantity);
+        }
+        self.sound(Sound::TerminalPrinter);
+    }
+
+    /// Moves a highlight to the next button in a direction, for a gamepad.
+    pub fn steer(&mut self, dx: f32, dy: f32) {
+        self.cursor = self.page.next_button(self.cursor, dx, dy);
+    }
+
+    /// Touches the highlighted button.  With `down` false, lifts the finger.
+    pub fn press_cursor(&mut self, down: bool) {
+        match self.cursor.filter(|_| down) {
+            Some((x, y)) => self.touch(x, y),
+            None => self.release(),
+        }
+    }
+
+    pub fn hide_cursor(&mut self) {
+        self.cursor = None;
+    }
+}
+
+/// Why the printer cannot print.
+fn fault(state: PrinterState) -> Option<&'static str> {
+    match state {
+        PrinterState::Ready | PrinterState::PaperLow => None,
+        PrinterState::PaperOut => Some("Paper Out"),
+        PrinterState::PaperJam => Some("Paper Jam"),
+        PrinterState::Disconnected => Some("No connection to printer"),
     }
 }
 
@@ -957,6 +1062,12 @@ impl Device for Terminal {
         self.follow_vehicle(input);
 
         let mut changed = !input.events.is_empty();
+        for action in std::mem::take(&mut self.quick) {
+            if self.session.screen == Screen::Print {
+                self.act(action, input);
+                changed = true;
+            }
+        }
         for key in std::mem::take(&mut self.keys) {
             let action = match key {
                 Key::Digit(d) => Action::Digit(d),
@@ -1022,7 +1133,7 @@ impl Device for Terminal {
     }
 
     fn draw(&mut self, image: &mut Image) -> bool {
-        self.painter.draw(self.page.scene.clone(), image)
+        self.painter.draw(self.page.scene_with(self.cursor), image)
     }
 
     fn luminance(&self) -> f32 {

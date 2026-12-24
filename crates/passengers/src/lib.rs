@@ -23,6 +23,7 @@ mod rider;
 pub mod scripted;
 mod speech;
 mod thoughts;
+mod tickets;
 mod trip;
 mod world;
 
@@ -40,6 +41,7 @@ pub use person::*;
 pub use porter::{Attendant, BagId, BagWork, Places};
 pub use rest::{Fixture, FixtureKind};
 pub use rider::*;
+pub use tickets::{Awaiting, Fit, GRABS, NoTicket, TAKES, Ticket};
 pub use trip::*;
 pub use world::{Motion, VehicleCabin, VehicleInput, World};
 

@@ -25,6 +25,11 @@ pub enum FareEvent {
     PassShown {
         valid: bool,
     },
+    /// Paid in full with a ticket or a coupon in the farebox, or with cash
+    /// for the rest of an upgrade.
+    Deposited {
+        cents: u32,
+    },
     /// A 3-hour pass from another trip.  RTD calls the pass a transfer.
     TransferShown {
         expires: f64,
@@ -188,6 +193,10 @@ impl Farebox {
                         due: due - inserted,
                     }
                 }
+            }
+            FareEvent::Deposited { cents } => {
+                self.cash_cents += cents;
+                FareState::Paid
             }
             FareEvent::PassShown { valid: true } | FareEvent::RidesFree => FareState::Exempt,
             FareEvent::TransferShown { expires } if expires >= time => FareState::Exempt,

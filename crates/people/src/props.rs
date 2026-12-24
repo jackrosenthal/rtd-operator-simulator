@@ -22,6 +22,8 @@ pub enum Prop {
     Phone,
     Card,
     Cash,
+    /// A pass from a bus's printer.
+    Ticket,
     Book,
     Snack,
     Cup,
@@ -111,7 +113,7 @@ impl Prop {
     pub(crate) fn hold(self) -> Hold {
         use Prop::*;
         match self {
-            Phone | Card | Cash | Book => Hold::Hand,
+            Phone | Card | Cash | Ticket | Book => Hold::Hand,
             Snack
             | Cup
             | Umbrella { .. }
@@ -151,6 +153,7 @@ impl Prop {
             Phone => v(0.074, 0.009, 0.150),
             Card => v(0.054, 0.001, 0.086),
             Cash => v(0.066, 0.001, 0.156),
+            Ticket => v(0.054, 0.001, 0.084),
             Book => v(0.24, 0.03, 0.19),
             Snack => v(0.035, 0.022, 0.11),
             Cup => v(0.088, 0.088, 0.125),
@@ -441,6 +444,32 @@ pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
                     0.0003,
                     q,
                 );
+            }
+        }
+        Prop::Ticket => {
+            k.block(
+                m.paper,
+                [236, 236, 230],
+                v(0.0, 0.0, -0.070),
+                v(0.027, 0.0002, 0.042),
+                0.0001,
+                Q,
+            );
+            // The day code and the circle in ink, and the strip of foil.
+            for (color, at, half) in [
+                ([52, 54, 60], v(0.010, 0.0, -0.092), v(0.010, 0.0004, 0.012)),
+                (
+                    [52, 54, 60],
+                    v(-0.012, 0.0, -0.066),
+                    v(0.009, 0.0004, 0.010),
+                ),
+                (
+                    [170, 176, 190],
+                    v(0.0, 0.0, -0.107),
+                    v(0.027, 0.0004, 0.004),
+                ),
+            ] {
+                k.block(m.paper, color, at, half, 0.0001, Q);
             }
         }
         Prop::Book => {

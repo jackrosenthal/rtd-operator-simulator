@@ -1164,6 +1164,10 @@ pub fn draw_label(name: &str, a: &mut Art) {
         "farebox.codes" => key_codes(a),
         "farebox.bill" => bill(a),
         "farebox.coins" => coins(a),
+        "printer.maker" => {
+            a.fill(PRINTER);
+            a.label(v2(0.015, 0.006), 0.026, 0.010, 0x85878a, "init");
+        }
         "vehicle_number" => vehicle_number(a),
         _ if name.starts_with("timetable.") => timetable(name, a),
         _ => panic!("no label named {name}"),
@@ -1187,6 +1191,9 @@ const FARE_TERMS: [&str; 13] = [
     "de EE.UU. viajan sin costo en todos los servicios de RTD.",
     "Se requiere prueba de elegibilidad.",
 ];
+
+/// Plastic of the ticket printer's case.
+pub const PRINTER: u32 = 0xa6aaad;
 
 fn cash_fares(a: &mut Art) {
     let blue = 0x34509c;
@@ -1882,6 +1889,9 @@ fn draw_signs() -> Signs {
     add("farebox.codes", 0.080, 0.086, 400.0, &key_codes);
     add("farebox.bill", 0.078, 0.080, 400.0, &bill);
     add("farebox.coins", 0.108, 0.0195, 400.0, &coins);
+    add("printer.maker", 0.030, 0.012, 400.0, &|a| {
+        draw_label("printer.maker", a);
+    });
     add("kneeling_bus", 0.60, 0.13, 420.0, &|a| {
         a.fill(0xf0b61e);
         a.label(v2(0.30, 0.066), 0.52, 0.080, 0x151515, "Kneeling Bus");

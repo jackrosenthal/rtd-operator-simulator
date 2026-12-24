@@ -182,7 +182,9 @@ impl Game {
                 &self.dir.join("nowhere"),
                 &anyhow::anyhow!("no such file"),
             )),
-            "play" | "walk" | "bags" | "pause" | "terminal" | "riders" | "duties" | "debrief" => {
+            "play" | "walk" | "bags" | "pause" | "terminal" | "riders" | "duties" | "debrief"
+            | "ticket-request" | "ticket-screen" | "ticket-printer" | "ticket-reach"
+            | "ticket-aisle" | "ticket-front" | "ticket-taken" | "ticket-unhappy" => {
                 let job = job.ok_or_else(|| anyhow::anyhow!("no work"))?;
                 self.start(job, None, None);
                 return Ok(());

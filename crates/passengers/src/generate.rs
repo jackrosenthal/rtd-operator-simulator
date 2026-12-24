@@ -761,6 +761,8 @@ fn fare(
         media: FareMedia::None,
         valid: true,
         cash: 0,
+        credit: 0,
+        riders: 1,
     };
     if c.plan.fare_free {
         return f;
@@ -837,6 +839,10 @@ fn fare(
         f.product,
         FareProduct::ThreeHour | FareProduct::Day | FareProduct::AirportDay
     );
+    let by_ride = matches!(
+        f.product,
+        FareProduct::ThreeHour | FareProduct::ThreeHourDiscount
+    );
     f.media = match f.product {
         FareProduct::ActiveMilitary => FareMedia::FlashPass,
         FareProduct::EcoPass | FareProduct::CollegePass => FareMedia::MyRideCard,
@@ -845,15 +851,17 @@ fn fare(
             &[
                 (
                     FareMedia::Cash,
-                    if matches!(
-                        f.product,
-                        FareProduct::ThreeHour | FareProduct::ThreeHourDiscount
-                    ) {
-                        30.0
-                    } else {
-                        0.0
+                    match f.product {
+                        FareProduct::ThreeHour | FareProduct::ThreeHourDiscount => 30.0,
+                        // Assumed: most buy day passes ahead, at a machine or
+                        // in the app.
+                        FareProduct::Day | FareProduct::DayDiscount => 12.0,
+                        FareProduct::AirportDay => 10.0,
+                        _ => 0.0,
                     },
                 ),
+                (FareMedia::TicketBook, if by_ride { 4.0 } else { 0.0 }),
+                (FareMedia::Coupon, if by_ride { 0.6 } else { 0.0 }),
                 (FareMedia::PaperTicket, 14.0),
                 (FareMedia::MyRideCard, 26.0),
                 (FareMedia::MyRideApp, if age < 60 { 26.0 } else { 9.0 }),
@@ -866,7 +874,10 @@ fn fare(
         ),
     };
     if f.media == FareMedia::Cash {
-        let due = if discount { 135 } else { 275 };
+        if f.product == FareProduct::AirportDay && chance(rng, 0.25) {
+            f.credit = if chance(rng, 0.8) { 275 } else { 550 };
+        }
+        let due = f.due();
         f.valid = !chance(rng, 0.03 * short);
         // RTD's fareboxes give no change.
         f.cash = if f.valid {
@@ -874,7 +885,7 @@ fn fare(
         } else {
             due - *[25, 50, 75, 100].choose(rng).unwrap_or(&50)
         };
-    } else {
+    } else if !matches!(f.media, FareMedia::TicketBook | FareMedia::Coupon) {
         f.valid = !chance(rng, 0.02);
     }
     f
@@ -1263,5 +1274,6 @@ pub(crate) fn party(rng: &mut Pcg32, c: &Context, room: usize) -> Party {
         });
         leader.look.headwear = Headwear::BikeHelmet;
     }
+    crate::tickets::treat(rng, &mut leader, &mut companions);
     Party { leader, companions }
 }

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::dispatch::Message;
 use crate::fares::FareEvent;
+use crate::tickets::TicketEvent;
 
 /// One tick, at about 10 Hz.
 #[derive(Clone, Copy, Debug)]
@@ -338,6 +339,7 @@ pub enum RiderEventKind {
     Fare(FareEvent),
     /// The same, for a ride to or from Denver Airport.
     AirportFare(FareEvent),
+    Ticket(TicketEvent),
     /// Brought bags to a luggage bay.
     BagStowRequested {
         bags: u8,

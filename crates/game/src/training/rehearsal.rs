@@ -391,6 +391,7 @@ impl Player {
             3 => vec![middle],
             2 | 4 | 5 => vec![left],
             6 => vec![(90.0, 518.0)],
+            9 => vec![(196.0, 445.0)],
             _ => vec![(575.0, 518.0)],
         };
         let Some(&(x, y)) = places.get(self.phase) else {

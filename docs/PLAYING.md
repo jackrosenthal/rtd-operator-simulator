@@ -126,6 +126,7 @@ No control needs a number pad, a mouse wheel, or a middle button.
 | Free camera up, down | ], [ |
 | Riders, terminal, duties | R, Tab, O; in the training lot, R starts again |
 | Greet, announce the stop | T, Y |
+| Print a 3-hour, discount 3-hour, day, or airport day pass | 6, 7, 8, 9 |
 | Leave the seat, or sit down | U |
 | Skip a layover, a duty, or a step of the training | Enter |
 | Let time pass quickly while parked | 5 |
@@ -138,6 +139,44 @@ switches in the cab also work with the pointer.
 
 On foot, the driving keys walk, and F does what the prompt says, e.g., opens a
 luggage bay.
+
+### Transfers
+
+A transfer is a 3-hour pass or a day pass from the printer on the dash.
+Riders who pay with cash, a 10-ride ticket, or a coupon can have one.  Riders
+who tap need no ticket.
+
+1. Read the amount on the farebox, and listen: "Can I have a transfer, please?"
+   Some riders wait without a word, and others walk on because they need no
+   transfer.
+2. Print the ticket which the fare paid for.  Press 6 to 9 for the common
+   tickets, or use the terminal's Print screen.
+   Press a key again for each further ticket of a group.
+3. The customer takes the ticket off the printer.  Serve the next customer, or
+   drive on.
+
+| Farebox | Ticket |
+| --- | --- |
+| $2.75, or a 10-ride ticket | 3-hour pass |
+| $1.35 | Discount 3-hour pass |
+| $5.50 | Day pass |
+| $2.70 | Discount day pass, on the Print screen |
+| $10 | Airport day pass |
+| $7.25 or $4.50, with an earlier pass | Upgrade, on the Airport tab |
+| Coupon | Free Ride Coupon, on the Print screen |
+
+A customer with the wrong ticket says so, and gives the ticket back.  Touch
+**Cancel Ticket(s)**, and print another.  To refuse a ticket to somebody who
+did not pay, open the terminal, and click **No ticket**.
+
+The terminal warns when the paper runs low.  Park, open Settings and Printer,
+and hold **Unlock Paper Box**.  Then click through the steps below the screen.
+When the paper jams or the terminal loses the printer, click **Tell dispatch**,
+and tell riders that the printer is down.  One rider who already paid can have
+the test ticket from the pre-trip inspection.
+
+To leave the work to the computer, turn on **Transfers** in the settings.  The
+computer takes as long as a person.
 
 ### Luggage
 
@@ -181,7 +220,7 @@ to refuse.
 | Kneeler, ramp | D-pad left, D-pad right |
 | Interior mirror | Press the left stick |
 | Next camera | Press the right stick |
-| Terminal | Select |
+| Terminal | Select, and then the D-pad and A |
 | Pause | Start |
 
 On a train, the triggers move the master controller.  Menus need the pointer,

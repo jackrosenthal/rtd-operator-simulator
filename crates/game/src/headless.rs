@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use jiff::civil::Date;
 use rtd_core::time::ServiceTime;
 use rtd_ops::career::Career;
 use rtd_ops::output::{NoticeKind, Phase};
-use rtd_passengers::ActivityKind;
+use rtd_passengers::{ActivityKind, Ticket};
 use rtd_render::{Capture, Cost, Gpu, Memory};
 
 use crate::app::Game;
@@ -17,6 +17,7 @@ use crate::config::Config;
 use crate::data::{Catalog, load_world};
 use crate::devices::Devices;
 use crate::job::{Begin, Job, seed_for};
+use crate::play::Play;
 use crate::sim::autopilot::Autopilot;
 use crate::sim::cost::PARTS;
 use crate::sim::foot::curb_bays;
@@ -459,6 +460,9 @@ pub fn screen(
                 }
             }
         }
+        if let Some(stage) = name.strip_prefix("ticket-") {
+            events.extend(await_ticket(p, stage == "unhappy")?);
+        }
         game.load(events);
         game.view_mut().renderer.flush_uploads();
     }
@@ -468,6 +472,62 @@ pub fn screen(
     // Long steps let the exposure settle.
     for _ in 0..6 {
         frame(&mut game, 0.5);
+    }
+    if let Some(stage) = name.strip_prefix("ticket-") {
+        let passes = |p: &mut Play, seconds: f64| {
+            let status = p.sim.ops.status();
+            for _ in 0..(seconds / 0.05) as u64 {
+                for _ in 0..6 {
+                    p.sim.step();
+                }
+                p.devices.update(&mut p.sim, &status, &[], 0.05);
+            }
+        };
+        let p = game.play_mut().context("no shift")?;
+        let ticket = p.sim.riders.awaiting_ticket(PLAYER).map(|a| a.ticket);
+        let bought = ticket.context("nobody waits for a ticket")?;
+        let beside = match stage {
+            "aisle" => Some(glam::Vec3::new(-0.80, -0.50, 0.38)),
+            "front" => Some(glam::Vec3::new(0.15, 0.75, 0.55)),
+            _ => None,
+        };
+        if let Some(from) = beside {
+            // Close to the printer, from the aisle or from the dash.
+            let sim = &p.sim;
+            let slot = sim.cabins[0].printer.context("no printer")?;
+            let (at, turn) = sim.poses(1.0)[0];
+            let eye = at + turn * (slot + from).as_dvec3();
+            let look = turn * -from.as_dvec3().normalize();
+            let rig = &mut game.view_mut().rig;
+            rig.mode = Mode::Free;
+            rig.free = (eye, look.y.atan2(look.x) as f32, look.z.asin() as f32);
+        } else if stage != "request" {
+            game.view_mut().rig.turn(-0.95, -0.35);
+        }
+        let p = game.play_mut().context("no shift")?;
+        // Discount passes disappoint whoever paid the whole fare.
+        let (ticket, seconds) = match stage {
+            "printer" => (Some(bought), 1.6),
+            "reach" | "aisle" | "front" => (Some(bought), 2.15),
+            "taken" => (Some(bought), 2.5),
+            "unhappy" => (Some(Ticket::DiscountThreeHour), 3.7),
+            _ => (None, 0.0),
+        };
+        if stage == "screen" {
+            p.panel = Panel::Terminal;
+            passes(p, 0.2);
+            p.devices.open_print();
+            passes(p, 0.2);
+        }
+        if let Some(ticket) = ticket {
+            p.devices.print(ticket);
+            passes(p, 1.5);
+            // The rest needs frames, in which people move.
+            game.load(Vec::new());
+            for _ in 0..((seconds - 1.5) / 0.05_f64).round() as u32 {
+                frame(&mut game, 0.05);
+            }
+        }
     }
     // People who came into view get dressed.
     game.load(Vec::new());
@@ -487,6 +547,35 @@ pub fn screen(
     capture.save_png(&gpu, path)?;
     println!("{}", path.display());
     Ok(())
+}
+
+/// Lets time pass until a rider asks for a ticket, or `full` fare went into
+/// the farebox.
+fn await_ticket(p: &mut Play, full: bool) -> Result<Vec<rtd_world::TileEvent>> {
+    let mut events = Vec::new();
+    let mut driver = Some(Box::new(Autopilot::taking_over(&p.sim)));
+    let end = p.sim.time + 3600.0;
+    while p.sim.time < end {
+        p.sim.autopilot = driver.take();
+        for _ in 0..12 {
+            p.sim.step();
+        }
+        events.extend(p.sim.stream(None, 800.0));
+        driver = p.sim.autopilot.take();
+        // The computer would print before most riders ask.
+        while let Some(a) = p.sim.riders.awaiting_ticket(PLAYER)
+            && a.paid
+            && a.waited < 12.0
+            && (!full || a.ticket == Ticket::ThreeHour)
+        {
+            if a.asked {
+                events.extend(p.sim.stream_all(800.0));
+                return Ok(events);
+            }
+            p.sim.step();
+        }
+    }
+    bail!("nobody asked for a ticket within an hour")
 }
 
 /// Drives the work without pictures, and reports how the driving went.
@@ -641,6 +730,21 @@ pub fn autopilot(
     println!(
         "Boarded {}",
         d.trips.iter().map(|t| t.tally.boarded).sum::<u32>()
+    );
+    let r = sim.printer.record;
+    let taken = r.taken.max(1);
+    println!(
+        "Tickets: {} payers with cash or tickets; {} asked, {} declined; {} printed, {} taken, \
+         {} returned, {} wasted, {} forgotten; {:.1} s at the farebox for each",
+        r.payers,
+        r.requested,
+        r.declined,
+        r.printed,
+        r.taken,
+        r.returned,
+        r.voided,
+        r.forgotten,
+        r.waits / f64::from(taken),
     );
     let findings: Vec<_> = sim
         .ops

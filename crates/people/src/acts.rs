@@ -3,7 +3,9 @@
 use std::f32::consts::{PI, TAU};
 
 use glam::{Quat, Vec3};
-use rtd_passengers::{ActivityKind as A, Expression, FareMedia, Gaze, Gesture, Mobility, Posture};
+use rtd_passengers::{
+    ActivityKind as A, Expression, FareMedia, GRABS, Gaze, Gesture, Mobility, Posture, TAKES,
+};
 
 use crate::bones::Side;
 use crate::carry::{Spot, Step, carry};
@@ -535,6 +537,55 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
             });
             act.busy[main] = true;
             act.rate = 9.0;
+        }
+        A::AwaitTicket => {
+            // Waits with a hand half raised toward the operator.
+            let a = &mut p.arms[main];
+            a.rest = 0.0;
+            let sway = 0.02 * (time * 0.8 + m.habit * 6.0).sin();
+            put(
+                a,
+                main_side,
+                [0.42, 0.16, -0.50 + sway],
+                [0.75, 0.35, 0.15],
+                [-0.1, 0.3, 0.95],
+            );
+            a.curl = FLAT;
+            p.turn -= main_side.sign() * 0.04;
+            act.busy[main] = true;
+        }
+        A::TakeTicket => {
+            // Out to the printer, and back with the ticket.
+            let s = stage.progress(TAKES);
+            let out = envelope(s, 0.20, 0.45);
+            let at = stage.target.map(|t| stage.local(t));
+            let low = at.map_or(0.0, |at| smoothstep(1.0, 0.75, at.z));
+            let a = &mut p.arms[main];
+            a.rest = 0.0;
+            put(
+                a,
+                main_side,
+                [0.44, 0.14, -0.45],
+                [0.8, 0.30, 0.25 - 0.60 * low],
+                [-0.1, 0.4, 0.9],
+            );
+            a.curl = PINCH;
+            if let (Some(t), Some(at)) = (stage.target, at) {
+                a.at = t.to_array();
+                a.bar = [0.0; 3];
+                a.grip = out;
+                // Leans over a rail to a printer farther away, or lower.
+                let far = at.truncate().length() + 0.8 * (1.05 - at.z).max(0.0);
+                p.lean += (0.10 + 0.45 * smoothstep(0.5, 0.85, far) + 0.18 * low) * out;
+                let shoulder = -0.3 * low * main_side.sign();
+                p.turn += (0.5 * at.y.atan2(at.x).clamp(-1.0, 1.0) + shoulder) * out;
+            }
+            p.nod += 0.20;
+            if s > GRABS / TAKES {
+                act.held[main] = Some(Prop::Ticket);
+            }
+            act.busy[main] = true;
+            act.rate = 14.0;
         }
         A::SearchForFare => {
             let dig = (time * 3.1).sin() * 0.05;

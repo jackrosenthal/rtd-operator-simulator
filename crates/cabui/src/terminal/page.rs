@@ -89,6 +89,39 @@ impl Page {
             .map(|&(_, action)| action)
     }
 
+    /// Middle of the nearest button in a direction, or of a first button.
+    pub fn next_button(&self, from: Option<(f32, f32)>, dx: f32, dy: f32) -> Option<(f32, f32)> {
+        let centers = || self.buttons.iter().map(|(a, _)| a.center());
+        let Some((x, y)) = from.filter(|&(x, y)| self.hit(x, y).is_some()) else {
+            let first = self
+                .buttons
+                .iter()
+                .find(|(_, action)| matches!(action, Action::Print(_)))
+                .or(self.buttons.first())?;
+            return Some(first.0.center());
+        };
+        centers()
+            .filter_map(|(bx, by)| {
+                let along = (bx - x) * dx + (by - y) * dy;
+                let across = ((bx - x) * dy - (by - y) * dx).abs();
+                (along > 4.0).then_some((along + 2.0 * across, (bx, by)))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, center)| center)
+            .or(Some((x, y)))
+    }
+
+    /// The scene, with an outline around the button at the cursor.
+    pub fn scene_with(&self, cursor: Option<(f32, f32)>) -> Scene {
+        let mut scene = self.scene.clone();
+        let button =
+            cursor.and_then(|(x, y)| self.buttons.iter().rev().find(|(a, _)| a.contains(x, y)));
+        if let Some(&(a, _)) = button {
+            outline(&mut scene, a);
+        }
+        scene
+    }
+
     pub fn offers(&self, action: Action) -> bool {
         self.buttons.iter().any(|&(_, a)| a == action)
     }
@@ -450,7 +483,7 @@ impl Page {
                 self.button(a, label, PALE, Some(action));
             }
             if action == Action::Messages && unread > 0 && !blocked {
-                self.outline(a);
+                outline(&mut self.scene, a);
             }
         }
         let urgent = area(526.0, 401.0, 634.0, 462.0);
@@ -473,27 +506,6 @@ impl Page {
             style.wrap(label, a.w - 8.0)
         };
         self.scene.lines_in(a.inset(4.0), style, &lines, 20.0);
-    }
-
-    fn outline(&mut self, a: Area) {
-        for d in [1.5, 3.0] {
-            let a = a.inset(d);
-            self.scene.line(
-                vec![
-                    (a.x + 8.0, a.y),
-                    (a.x + a.w - 8.0, a.y),
-                    (a.x + a.w, a.y + 8.0),
-                    (a.x + a.w, a.y + a.h - 8.0),
-                    (a.x + a.w - 8.0, a.y + a.h),
-                    (a.x + 8.0, a.y + a.h),
-                    (a.x, a.y + a.h - 8.0),
-                    (a.x, a.y + 8.0),
-                    (a.x + 8.0, a.y),
-                ],
-                3.0,
-                BLACK,
-            );
-        }
     }
 
     fn operator_id(&mut self, t: &Terminal, input: &DeviceInput, entry: &str) {
@@ -889,7 +901,7 @@ impl Page {
         let any = !t.session.inbox.is_empty();
         self.button(read, &label, PALE, any.then_some(Action::ReadMessages));
         if unread > 0 {
-            self.outline(read);
+            outline(&mut self.scene, read);
         }
         self.field(area(319.0, 41.0, 498.0, 92.0), code, true);
         let rows: Vec<_> = match menu {
@@ -1316,7 +1328,7 @@ fn level(level: FareLevel) -> (&'static str, String) {
 }
 
 /// Two letters which change at midnight.
-fn day_code(input: &DeviceInput) -> String {
+pub(crate) fn day_code(input: &DeviceInput) -> String {
     if !input.radio.data {
         return "XX".to_owned();
     }
@@ -1385,5 +1397,26 @@ fn directions(maneuver: Option<&Maneuver>, off_route: bool) -> String {
     match &m.onto {
         Some(onto) => format!("In {distance} {verb} onto {onto}"),
         None => format!("In {distance} {verb}"),
+    }
+}
+
+fn outline(scene: &mut Scene, a: Area) {
+    for d in [1.5, 3.0] {
+        let a = a.inset(d);
+        scene.line(
+            vec![
+                (a.x + 8.0, a.y),
+                (a.x + a.w - 8.0, a.y),
+                (a.x + a.w, a.y + 8.0),
+                (a.x + a.w, a.y + a.h - 8.0),
+                (a.x + a.w - 8.0, a.y + a.h),
+                (a.x + 8.0, a.y + a.h),
+                (a.x, a.y + a.h - 8.0),
+                (a.x, a.y + 8.0),
+                (a.x + 8.0, a.y),
+            ],
+            3.0,
+            BLACK,
+        );
     }
 }

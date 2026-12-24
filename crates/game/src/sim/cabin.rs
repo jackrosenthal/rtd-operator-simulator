@@ -44,6 +44,8 @@ pub struct Cabin {
     /// What a hand touches to pay.
     pub validator: Option<Vec3>,
     pub farebox: Option<Vec3>,
+    /// Where tickets leave the printer.
+    pub printer: Option<Vec3>,
     /// The operator's eyes.
     pub operator: Vec3,
     pub wheel: Option<Wheel>,
@@ -91,6 +93,9 @@ impl Cabin {
             farebox: model
                 .find("farebox.slot")
                 .map(|n| model.rest(n).translation.into()),
+            printer: model
+                .find("printer.slot")
+                .map(|n| model.rest(n).translation.into()),
             operator: model.eye,
             interior: model.interior.clone(),
             _model: model,
@@ -133,6 +138,7 @@ impl Cabin {
         }
         self.validator.iter_mut().for_each(turn);
         self.farebox.iter_mut().for_each(turn);
+        self.printer.iter_mut().for_each(turn);
         turn(&mut self.operator);
         self
     }

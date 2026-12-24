@@ -37,6 +37,8 @@ pub struct DeviceInput {
     pub speed: f32,
     pub radio: Radio,
     pub printer: PrinterState,
+    /// Face of the ticket at the printer.
+    pub ticket: Option<TicketFace>,
     /// Defects for the terminal's System Log.
     pub faults: Vec<String>,
     /// The level which the next tap pays, from `Event::FareLevelSet`.
@@ -66,6 +68,7 @@ impl Default for DeviceInput {
             speed: 0.0,
             radio: Radio::default(),
             printer: PrinterState::default(),
+            ticket: None,
             faults: Vec::new(),
             fare_level: FareLevel::Local,
             events: Vec::new(),
@@ -246,6 +249,26 @@ pub enum PrinterState {
     PaperOut,
     PaperJam,
     Disconnected,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TicketFace {
+    pub kind: TicketKind,
+    pub route: String,
+    /// Employee number.
+    pub operator: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TicketKind {
+    ThreeHour,
+    DiscountThreeHour,
+    Day,
+    DiscountDay,
+    AirportDay,
+    Coupon,
+    /// Proof that somebody paid before the printer failed.
+    Test,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

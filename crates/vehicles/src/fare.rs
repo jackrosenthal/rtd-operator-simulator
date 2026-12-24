@@ -1,11 +1,15 @@
-//! Farebox and fare validator.
+//! Farebox and ticket printer.
+
+use std::f32::consts::FRAC_PI_2;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 
+use crate::animate::{Input, Key, Path};
 use crate::build::{Builder, rim};
-use crate::bus::common::{recess, slab};
+use crate::bus::Detail;
+use crate::bus::common::{recess, screen_mesh, slab};
 use crate::cab::{Artwork, Cab, engrave};
-use crate::interior::sign_size;
+use crate::interior::{PRINTER, sign_size};
 use crate::model::{ControlKind, Level, Motion};
 use crate::palette::Mat;
 use crate::parts::*;
@@ -32,13 +36,14 @@ const STEEL: u32 = 0xacacac;
 const BLACK: u32 = 0x17181a;
 
 /// Labels drawn finely in a cab's artwork, in pixels per meter.
-pub const LABELS: [(&str, f32); 6] = [
+pub const LABELS: [(&str, f32); 7] = [
     ("cash_fares", 3600.0),
     ("farebox.maker", 2800.0),
     ("farebox.badge", 2400.0),
     ("farebox.codes", 1800.0),
     ("farebox.bill", 2000.0),
     ("farebox.coins", 1600.0),
+    ("printer.maker", 1600.0),
 ];
 
 /// Keys with the operator's names for them.
@@ -115,6 +120,129 @@ fn towers(k: f32, coin: f32, bill: f32) -> Region {
         (SPLIT - k, coin),
         (-k, coin),
     ])
+}
+
+/// Where riders pay, from the farebox's corner.
+const PAYS: Vec3 = Vec3::new(0.120, 0.050, 1.020);
+
+/// Width along the roll, and length.
+const TICKET: Vec2 = Vec2::new(0.082, 0.0634);
+
+/// The seam on top, between the lid and the front, where tickets come out.
+const SEAM: Vec3 = Vec3::new(-0.0295, 0.0, 0.161);
+
+/// INIT printer, from photos of buses 6234, 6623, and 3611, and in the
+/// Operators Guide: the front faces x, and rounds over into the top.
+fn printer(b: &mut Builder, art: &Artwork) {
+    let fine = b.detail > 0.6;
+    b.set(Mat::Satin, PRINTER);
+    // The front, which wraps over the top as far as the seam.
+    let mut side = vec![(-0.028, 0.0), (0.099, 0.0), (0.0985, 0.104)];
+    let bend = if fine { 8 } else { 3 };
+    side.extend((1..=bend).map(|k| {
+        let (sin, cos) = (k as f32 / bend as f32 * FRAC_PI_2).sin_cos();
+        (0.0425 + 0.056 * cos, 0.104 + 0.056 * sin)
+    }));
+    side.push((-0.028, 0.162));
+    slab(b, &side, -0.066, 0.066, 0.005);
+    // The lid behind the seam, with the print head at the edge.
+    let lid = [
+        (-0.098, 0.0),
+        (-0.031, 0.0),
+        (-0.031, 0.161),
+        (-0.095, 0.158),
+        (-0.098, 0.155),
+    ];
+    slab(b, &lid, -0.066, 0.066, 0.005);
+    b.set(Mat::Matte, 0x0c0c0d);
+    b.block(v3(-0.032, -0.063, 0.004), v3(-0.027, 0.063, 0.1605), 0.0);
+    b.set(Mat::Satin, 0x2a2c2f);
+    b.block(v3(-0.090, -0.060, -0.040), v3(0.060, 0.060, 0.001), 0.004);
+    b.set(Mat::Steel, 0xb4b4b4);
+    // Button for the lid.
+    b.lathe(
+        v3(0.006, -0.046, 0.158),
+        Vec3::Z,
+        &[
+            (0.0055, 0.0),
+            (0.0055, 0.013),
+            (0.0045, 0.0145),
+            (0.0, 0.015),
+        ],
+        if fine { 20 } else { 8 },
+    );
+    if !fine {
+        return;
+    }
+    // Seam between the case and the front, down both sides.
+    b.set(Mat::Matte, 0x3a3d40);
+    for side in [-1.0f32, 1.0] {
+        let face = Flat::new(v3(0.0, side * 0.066, 0.0), v3(-side, 0.0, 0.0), Vec3::Z);
+        for (from, to) in [
+            (v2(-0.030, 0.1385), v2(0.068, 0.1400)),
+            (v2(0.0755, 0.004), v2(0.0770, 0.131)),
+        ] {
+            let (p, q) = (v2(-side * from.x, from.y), v2(-side * to.x, to.y));
+            b.sheet(
+                &face,
+                &Region::rect(p.min(q), p.max(q)),
+                0.0004,
+                rim(0.0, 0.0),
+            );
+        }
+    }
+    // Yellow label low on the back.
+    b.set(Mat::Matte, 0xd9c23a);
+    let back = Flat::new(v3(-0.098, 0.0, 0.0), Vec3::NEG_Y, Vec3::Z);
+    b.sheet(
+        &back,
+        &Region::rect(v2(0.022, 0.050), v2(0.046, 0.086)),
+        0.0004,
+        rim(0.0, 0.0),
+    );
+    art.label(
+        b,
+        "printer.maker",
+        &Flat::new(v3(0.0992, 0.012, 0.086), Vec3::Y, v3(-0.005, 0.0, 1.0)),
+        sign_size("printer.maker"),
+    );
+}
+
+/// Wide, low box with a slanted edge toward the aisle, beside the printer.
+pub(crate) fn dark_box(b: &mut Builder, min: Vec3, max: Vec3) {
+    b.set(Mat::Satin, 0x26292c);
+    let slant = 0.2 * (max.z - min.z);
+    let outline = [
+        v2(min.x, min.z),
+        v2(min.x, max.z - slant),
+        v2(min.x + 1.2 * slant, max.z),
+        v2(max.x, max.z),
+        v2(max.x, min.z),
+    ];
+    // Quads keep the edges sharp.
+    for w in outline.windows(2) {
+        let at = |p: Vec2, y: f32| v3(p.x, y, p.y);
+        b.quad([
+            at(w[0], max.y),
+            at(w[0], min.y),
+            at(w[1], min.y),
+            at(w[1], max.y),
+        ]);
+    }
+    for (y, side) in [(min.y, 1.0f32), (max.y, -1.0)] {
+        let face = Flat::new(v3(0.0, y, 0.0), Vec3::X * side, Vec3::Z);
+        let shape = Region::polygon(outline.iter().map(|p| v2(side * p.x, p.y)));
+        b.sheet(&face, &shape, 0.0, rim(0.0, 0.0));
+    }
+    if b.detail > 0.6 {
+        b.set(Mat::Steel, 0x55585a);
+        for y in [min.y + 0.02, max.y - 0.02] {
+            for z in [min.z + 0.015, max.z - slant - 0.012] {
+                let head = [(0.004, 0.0), (0.003, 0.0015), (0.0, 0.002)];
+                b.lathe(v3(min.x, y, z), Vec3::NEG_X, &head, 10);
+            }
+        }
+    }
 }
 
 fn case(b: &mut Builder, art: &Artwork) {
@@ -505,6 +633,53 @@ fn trim(b: &mut Builder, art: &Artwork) {
 }
 
 impl Cab<'_> {
+    /// Ticket printer.  `at` is the middle of the base, and `front` the
+    /// direction of the rounded front.
+    ///
+    /// The node `printer.ticket` moves with the reading of the same name: 0
+    /// in the case, and 1 out of the slot.
+    pub fn printer(&mut self, at: Vec3, front: Vec3, art: &Artwork) {
+        let xf = aim(at, front);
+        self.fixed("cab.printer", Level::Near, |b| {
+            b.within(xf, |b| printer(b, art));
+        });
+        let slot = xf.transform_point3(SEAM);
+        self.m
+            .node("printer.slot", Some(0), Affine3A::from_translation(slot));
+        // The paper stands up from the slot, with the print toward the front.
+        let out = xf.transform_vector3(v3(0.26, 0.0, 0.966));
+        let normal = xf.transform_vector3(v3(0.966, 0.0, -0.26));
+        let rest = aim(slot + out * TICKET.y * 0.5, normal);
+        let inside = rest.inverse() * Affine3A::from_translation(-out * (TICKET.y + 0.004)) * rest;
+        let keys = [(0.0, inside), (1.0, Affine3A::IDENTITY)].map(|(at, to)| {
+            let (_, turn, shift) = to.to_scale_rotation_translation();
+            Key { at, shift, turn }
+        });
+        let node = self.m.node("printer.ticket", Some(0), rest);
+        self.m.drive(
+            node,
+            Input::Reading("printer.ticket".into()),
+            Path::Keys(keys.into()),
+        );
+        if self.detail == Detail::Player {
+            screen_mesh(
+                self.m,
+                self.detail,
+                node,
+                "printer.ticket",
+                TICKET,
+                [396, 306],
+                false,
+            );
+            let back = Affine3A::from_translation(v3(-0.0004, 0.0, 0.0));
+            self.part("printer.paper", Some(node), back, |b| {
+                b.set(Mat::Matte, 0xe4e4de);
+                let h = TICKET * 0.5;
+                b.block(v3(-0.0002, -h.x, -h.y), v3(0.0, h.x, h.y), 0.0);
+            });
+        }
+    }
+
     /// Farebox with the coin and bill windows, the display, and the keypad
     /// toward the operator.  `at` is the rear corner of the riders' side at
     /// the bottom of the steel case, and `turn` is the angle between that
@@ -515,7 +690,7 @@ impl Cab<'_> {
             b.within(xf, |b| case(b, art));
         });
         // Where riders pay.
-        let slot = Affine3A::from_translation(v3(0.120, 0.050, 1.020));
+        let slot = Affine3A::from_translation(PAYS);
         self.m.node("farebox.slot", Some(0), xf * slot);
         self.screen(
             "farebox",

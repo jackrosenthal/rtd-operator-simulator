@@ -567,6 +567,7 @@ const TAKES: &[Take] = &[
                 Tone::ValidatorRejected,
                 Tone::Key,
                 Tone::Coin,
+                Tone::TicketPrinter,
             ]
             .into_iter()
             .enumerate()

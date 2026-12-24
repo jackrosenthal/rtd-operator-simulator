@@ -131,6 +131,9 @@ pub struct Settings {
     /// sending `OperatorAction`s.  For autopilot, and for vehicles that nobody
     /// drives.
     pub automatic_operator: bool,
+    /// The automatic operator prints tickets.  Off when the host works the
+    /// printer.
+    pub automatic_tickets: bool,
 }
 
 impl Default for Settings {
@@ -139,6 +142,7 @@ impl Default for Settings {
             seed: 1,
             rates: Rates::default(),
             automatic_operator: false,
+            automatic_tickets: true,
         }
     }
 }

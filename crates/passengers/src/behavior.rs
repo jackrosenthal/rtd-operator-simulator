@@ -551,9 +551,12 @@ impl World {
             (Phase::Paying, Some(c)) => self.finish_paying(i, c, dt),
             (Phase::AtFarebox, Some(c)) => {
                 if self.riders[i].plan.timer <= 0.0 {
-                    self.find_place(i, c);
+                    self.leave_farebox(i, c);
                 }
             }
+            (Phase::AwaitingTicket, Some(c)) => self.await_ticket(i, c),
+            (Phase::ToFarebox, Some(c)) => self.go_to_farebox(i, c, dt),
+            (Phase::Riding, Some(c)) if self.return_for_ticket(i, c) => {}
             (Phase::ToPlace, Some(c)) => self.go_to_place(i, c, dt),
             (Phase::ClearingArea, Some(c)) => self.await_area(i, c),
             (Phase::PositioningChair, Some(c)) => self.position_chair(i, c, dt),
@@ -1072,7 +1075,7 @@ impl World {
         extra
             + match f.media {
                 FareMedia::Cash => 3.8 + if self.roll(i, 0.08) { 6.0 } else { 0.0 },
-                FareMedia::PaperTicket => 2.6,
+                FareMedia::PaperTicket | FareMedia::TicketBook | FareMedia::Coupon => 2.6,
                 FareMedia::None if f.product == FareProduct::Unpaid => 2.2,
                 FareMedia::None => 1.5,
                 FareMedia::FlashPass => 2.1,
@@ -1176,7 +1179,9 @@ impl World {
         if paying > 0.0 {
             let f = self.riders[i].person.fare;
             let kind = match f.media {
-                FareMedia::Cash => ActivityKind::PayCash,
+                FareMedia::Cash | FareMedia::TicketBook | FareMedia::Coupon => {
+                    ActivityKind::PayCash
+                }
                 FareMedia::FlashPass => ActivityKind::ShowPass,
                 FareMedia::None if f.valid => ActivityKind::Walk,
                 FareMedia::None => ActivityKind::SearchForFare,
@@ -1195,16 +1200,13 @@ impl World {
         let kind = match (f.product, f.media) {
             (FareProduct::Unpaid, _) => EventKind::FareMissing { explained: false },
             (product, FareMedia::FlashPass) => EventKind::PassShown { product },
-            (product, FareMedia::Cash) => {
-                let due = match product {
-                    FareProduct::ThreeHourDiscount => 135,
-                    _ => 275,
-                };
-                EventKind::CashInserted {
-                    cents: f.cash,
-                    due,
-                    product,
-                }
+            (product, FareMedia::Cash) => EventKind::CashInserted {
+                cents: f.cash,
+                due: f.due(),
+                product,
+            },
+            (product, media @ (FareMedia::TicketBook | FareMedia::Coupon)) => {
+                EventKind::TicketInserted { product, media }
             }
             (_, FareMedia::None) => return,
             (product, media) => EventKind::TapAttempt {
@@ -1233,7 +1235,13 @@ impl World {
                 },
             );
             if explains {
-                self.say(i, Act::NoFare, None);
+                // Another operator forgot the ticket.
+                let act = if self.roll(i, 0.2) {
+                    Act::LastDriverForgot
+                } else {
+                    Act::NoFare
+                };
+                self.say(i, act, None);
                 self.feel(i, Cause::FareProblem, Emotion::Embarrassed, 0.3);
             }
             explains.then_some(4.0)
@@ -1266,7 +1274,7 @@ impl World {
             self.riders[i].plan.timer = t;
             self.set_activity(i, ActivityKind::TalkToOperator, Some(t));
         } else {
-            self.find_place(i, c);
+            self.leave_farebox(i, c);
         }
     }
 
@@ -1304,7 +1312,7 @@ impl World {
     }
 
     /// Walks to a seat, a standing spot, or the securement area.
-    fn find_place(&mut self, i: usize, c: usize) {
+    pub(crate) fn find_place(&mut self, i: usize, c: usize) {
         if self.riders[i].person.wheeled() {
             let car = self.riders[i].plan.car;
             let Some(k) = self.free_area(c, car) else {

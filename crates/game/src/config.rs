@@ -258,6 +258,8 @@ pub struct Assists {
     pub announcements: bool,
     /// Loads and unloads the baggage bays, in the time the work takes.
     pub baggage: bool,
+    /// Prints tickets and hands them over, in the time the work takes.
+    pub transfers: bool,
 }
 
 impl Default for Assists {
@@ -269,6 +271,7 @@ impl Default for Assists {
             signals: true,
             announcements: false,
             baggage: false,
+            transfers: false,
         }
     }
 }

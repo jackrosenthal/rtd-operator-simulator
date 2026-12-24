@@ -89,6 +89,10 @@ pub enum ActivityKind {
     /// Digs through pockets or a bag.
     SearchForFare,
     TalkToOperator,
+    /// Stands at the farebox for a ticket from the printer.
+    AwaitTicket,
+    /// Takes the ticket out of the operator's hand.
+    TakeTicket,
 
     // On board.
     SitDown,

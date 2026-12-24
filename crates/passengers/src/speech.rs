@@ -5,6 +5,7 @@ use rand_pcg::Pcg32;
 
 use crate::event::{Listener, Manner, Question, Speech, Topic};
 use crate::person::{Hearing, Language, Person, Purpose};
+use crate::tickets::Ticket;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Act {
@@ -31,6 +32,24 @@ pub(crate) enum Act {
     FareShort,
     NoFare,
     PayLater,
+    AskTransfer,
+    AskTickets,
+    AskDayPass,
+    AskAirportPass,
+    AskUpgrade,
+    AskForCoupon,
+    NoTransfer,
+    StillWaiting,
+    ForgotTransfer,
+    LastDriverForgot,
+    ThankForTicket,
+    /// Paid for the ticket named here.
+    WrongTicket(Ticket),
+    BetterTicket,
+    TooManyTickets,
+    TooFewTickets,
+    NoTicketFine,
+    ButIPaid,
     OfferSeat,
     AcceptSeat,
     Excuse,
@@ -91,6 +110,9 @@ impl Act {
 fn english(act: Act, p: &Person) -> &'static [&'static str] {
     let young = p.age < 18;
     let older = p.is_older();
+    let few_words = p.english < 0.6;
+    let t = p.personality;
+    let (curt, warm) = (t.patience < 0.35, t.kindness > 0.7);
     match act {
         Act::Greet if older => &["Good {day}, dear.", "Hello there.", "Good {day}."],
         Act::Greet if young => &["Hey.", "Hi.", "'Sup."],
@@ -120,6 +142,46 @@ fn english(act: Act, p: &Person) -> &'static [&'static str] {
         Act::FareShort => &["I'm a little short. Is that okay?", "This is all the change I've got.", "I've got two dollars. Can I still ride?"],
         Act::NoFare => &["I don't have the fare today. Can I get a ride?", "I lost my card. Could you help me out?"],
         Act::PayLater => &["I'll get you next time.", "Thanks. Next one's on me."],
+        Act::AskTransfer if few_words => &["Transfer, please.", "One transfer?", "Transfer? For the {other}.", "Ticket, please?"],
+        Act::AskTransfer if older => &["I'll need a transfer, dear.", "Could I have a transfer, please?", "A transfer, if you would.", "And a transfer. Thank you, dear.", "May I have a transfer to the {other}, please?"],
+        Act::AskTransfer if curt => &["Transfer.", "Transfer, please.", "Need a transfer.", "Can I get a transfer? I've got to catch the {other}.", "And my transfer."],
+        Act::AskTransfer if warm => &["Can I have a transfer, please?", "Could I please get a transfer when you have a second?", "Hi! Could I get a transfer, please?", "Could I bug you for a transfer?", "A transfer too, please, if you don't mind."],
+        Act::AskTransfer if t.sociability > 0.65 => &["Can I grab a transfer from you?", "Let me get a transfer, boss.", "Hook me up with a transfer?", "Can I get a transfer? Taking the {other} after this."],
+        Act::AskTransfer => &["Can I have a transfer, please?", "Can I get a transfer?", "Transfer, please.", "Could I get a transfer for the {other}?", "I need a transfer, please.", "Can I get one of those transfers?", "Hey, can I get a transfer?"],
+        Act::AskTickets if few_words => &["{Count} {tickets}, please.", "For {count}. {Count} {tickets}."],
+        Act::AskTickets => &["{Count} {tickets}, please.", "That's for {count} of us. Can we get {count} {tickets}?", "I paid for {count}. {Count} {tickets}, please.", "Could we get {count} {tickets}?", "I've got all {count} of us. {Count} {tickets}, please."],
+        Act::AskDayPass if few_words || curt => &["Day pass.", "Day pass, please.", "All day, please."],
+        Act::AskDayPass if older => &["A day pass today, please.", "I'd like the day pass, dear.", "Day pass, please. I have errands all over."],
+        Act::AskDayPass => &["Day pass, please.", "Can I get a day pass?", "I'll do the day pass.", "One day pass, please.", "Could I get the all-day one, please?", "That's for a day pass. I'll be back and forth all day."],
+        Act::AskAirportPass if few_words => &["Airport, please.", "Airport pass, please."],
+        Act::AskAirportPass => &["Airport day pass, please.", "One for the airport, please.", "That's ten for the airport.", "Can I get the airport pass?", "Going out to DIA. Airport pass, please."],
+        Act::AskUpgrade => &["I've already got a pass. Can I pay the difference to the airport?", "Can I upgrade this one for the airport?", "This one doesn't cover the airport, so I put in the rest.", "Upgrade to the airport, please."],
+        Act::AskForCoupon => &["I had a free ride coupon. Do I get a ticket for that?", "That was a coupon. Can I get the ticket, please?", "I put a free ride coupon in there."],
+        Act::NoTransfer if few_words => &["No transfer. Thank you.", "No, no ticket."],
+        Act::NoTransfer if older => &["No transfer for me today, thank you.", "I won't need a transfer, dear.", "Just the one bus today, thank you."],
+        Act::NoTransfer if curt => &["No transfer.", "Don't need one.", "I'm good."],
+        Act::NoTransfer => &["I don't need a transfer, thanks.", "No transfer, thanks.", "I'm good, no transfer.", "Just this bus. No transfer.", "Don't worry about a transfer.", "Save the paper, I'm only going to {stop}.", "I'm just going to {stop}, so no transfer.", "Keep the transfer. I'm walking from {stop}."],
+        Act::StillWaiting if few_words => &["Please, the ticket?", "{Ticket}, please?"],
+        Act::StillWaiting if curt => &["So... my {ticket}?", "Still waiting on that {ticket}.", "Any day now.", "Hello? The {ticket}?"],
+        Act::StillWaiting => &["Did it print?", "Could I still get that {ticket}?", "Sorry, I'm just waiting for my {ticket}.", "Is the printer being slow today?"],
+        Act::ForgotTransfer if few_words => &["Excuse me. No ticket. I pay.", "Please, my {ticket}?"],
+        Act::ForgotTransfer if curt => &["You never gave me my {ticket}.", "I paid, and I didn't get a {ticket}."],
+        Act::ForgotTransfer if older => &["Excuse me, dear. I think we forgot my {ticket}.", "I'm sorry to bother you. I never got my {ticket}."],
+        Act::ForgotTransfer => &["Hey, sorry, I didn't get my {ticket}.", "I forgot to grab a {ticket}. Can I still get one?", "Excuse me, could I get that {ticket}? I paid back at the stop.", "Sorry, me again. I need a {ticket} after all.", "I just realized I need a {ticket} for the {other}."],
+        Act::LastDriverForgot => &["The last driver didn't give me a transfer.", "I paid on the other bus, but the driver never gave me a transfer.", "The printer was down on the last bus. They told me to just tell you.", "I had a transfer. I swear I had it a minute ago."],
+        Act::ThankForTicket if curt => &["Thanks.", "'Kay.", "Got it."],
+        Act::ThankForTicket if older => &["Thank you, dear.", "Thank you kindly."],
+        Act::ThankForTicket => &["Thanks.", "Thank you!", "Perfect, thanks.", "Great, thank you.", "Appreciate it."],
+        Act::WrongTicket(Ticket::Day | Ticket::DiscountDay) => &["Oh, I paid for a day pass.", "This says three hours. I need the day pass.", "Sorry, that was for the day pass.", "No, I put in enough for all day."],
+        Act::WrongTicket(Ticket::AirportDay | Ticket::Coupon) => &["This says no airport. I'm going to the airport.", "Sorry, I need the airport one.", "Will this get me to the airport? It says it won't."],
+        Act::WrongTicket(_) if curt => &["That's a discount one. I'm not a discount.", "Wrong one."],
+        Act::WrongTicket(_) => &["This says discount. I paid the full fare.", "Oh, this is the discount one. They'll check that on the train.", "I think you hit the wrong button."],
+        Act::BetterTicket => &["Oh, this is more than I paid for. Thank you!", "A better one? I'll take it.", "You sure? I only paid for the regular one."],
+        Act::TooManyTickets => &["Just the {count}, thanks. Here.", "You gave me an extra. Here you go.", "Oh, I only needed {count}."],
+        Act::TooFewTickets => &["There's {count} of us.", "I paid for {count}. Could I get the rest?", "We need {count}, please."],
+        Act::NoTicketFine if curt => &["Whatever.", "Figures.", "Fine."],
+        Act::NoTicketFine => &["Okay. No problem.", "All right, thanks anyway.", "Ah, okay. Worth asking.", "Okay. I'll tell the next driver."],
+        Act::ButIPaid => &["I just paid! You watched me pay!", "I put the money in. Look at the thing.", "What do you mean? I paid."],
         Act::OfferSeat => &["Here, take my seat.", "Would you like to sit down?", "Please, sit. I'm getting off soon."],
         Act::AcceptSeat => &["Thank you, that's very kind.", "Oh, bless you.", "Thanks so much."],
         Act::Excuse => &["Excuse me.", "Sorry, coming through.", "Pardon me, this is my stop."],
@@ -191,6 +253,22 @@ fn spanish(act: Act) -> Option<&'static [(&'static str, &'static str)]> {
         Act::FareNotWorking => &[("No me lee la tarjeta.", "It isn't reading my card.")],
         Act::FareShort | Act::NoFare => &[("No me alcanza. ¿Me puede llevar?", "I don't have enough. Can you take me?")],
         Act::PayLater => &[("Gracias. A la próxima le pago.", "Thanks. I'll pay you next time.")],
+        Act::AskTransfer => &[
+            ("¿Me da un transfer, por favor?", "Can I have a transfer, please?"), ("Un transfer, por favor.", "A transfer, please."),
+            ("¿Me regala un transfer?", "Could you give me a transfer?"), ("Necesito un transfer para el {other}.", "I need a transfer for the {other}."),
+        ],
+        Act::AskDayPass => &[("Un pase de todo el día, por favor.", "An all-day pass, please."), ("El pase del día, por favor.", "The day pass, please.")],
+        Act::AskAirportPass | Act::AskUpgrade => &[("Para el aeropuerto, por favor.", "For the airport, please."), ("El pase del aeropuerto, por favor.", "The airport pass, please.")],
+        Act::NoTransfer => &[("No necesito transfer, gracias.", "I don't need a transfer, thanks."), ("Sin transfer, gracias.", "No transfer, thanks.")],
+        Act::StillWaiting => &[("¿Y mi boleto?", "And my ticket?"), ("¿Ya salió el boleto?", "Did the ticket come out?")],
+        Act::ForgotTransfer => &[("Disculpe, no me dio el transfer.", "Excuse me, you didn't give me the transfer."), ("Perdón, me faltó el transfer.", "Sorry, I still need the transfer.")],
+        Act::LastDriverForgot => &[("El otro chofer no me dio transfer.", "The other driver didn't give me a transfer.")],
+        Act::WrongTicket(Ticket::Day | Ticket::DiscountDay) => &[("Este no es. Pagué el de todo el día.", "This isn't it. I paid for the all-day one.")],
+        Act::WrongTicket(Ticket::AirportDay | Ticket::Coupon) => &[("Este no sirve para el aeropuerto.", "This one isn't good for the airport.")],
+        Act::WrongTicket(_) => &[("Creo que este no es el mío.", "I don't think this one is mine.")],
+        Act::ThankForTicket => &[("Gracias.", "Thank you."), ("Muy amable.", "Very kind.")],
+        Act::NoTicketFine => &[("Está bien, gracias.", "That's fine, thanks."), ("Bueno, ni modo.", "Oh well.")],
+        Act::ButIPaid => &[("¡Pero si ya pagué!", "But I already paid!")],
         Act::OfferSeat => &[("Siéntese, por favor.", "Please, sit down.")],
         Act::AcceptSeat => &[("Gracias, muy amable.", "Thank you, very kind.")],
         Act::Excuse => &[("Con permiso.", "Excuse me."), ("Permiso, aquí me bajo.", "Excuse me, I get off here.")],
@@ -210,7 +288,7 @@ fn spanish(act: Act) -> Option<&'static [(&'static str, &'static str)]> {
 #[rustfmt::skip]
 fn courtesy(language: Language, act: Act) -> Option<(&'static str, &'static str)> {
     let greet = act == Act::Greet;
-    if !greet && !matches!(act, Act::Thank | Act::ThankForHelp | Act::ThankWarmly | Act::AcceptSeat) {
+    if !greet && !matches!(act, Act::Thank | Act::ThankForHelp | Act::ThankWarmly | Act::ThankForTicket | Act::AcceptSeat) {
         return None;
     }
     Some(match (language, greet) {
@@ -245,6 +323,8 @@ pub(crate) struct Words {
     pub bag: Option<String>,
     /// A bag which fits in the cabin.
     pub small: Option<String>,
+    /// A ticket the rider paid for, and how many.
+    pub ticket: Option<(Ticket, u8)>,
     /// Hour of the day, from 0 to 24.
     pub hour: f32,
 }
@@ -264,12 +344,27 @@ fn fill(line: &str, w: &Words) -> Option<String> {
         return None;
     }
     let capital = |s: &str| format!("{}{}", s[..1].to_uppercase(), &s[1..]);
+    let (ticket, count) = w.ticket.unwrap_or((Ticket::ThreeHour, 1));
+    let name = match ticket {
+        Ticket::Day | Ticket::DiscountDay => "day pass",
+        Ticket::AirportDay => "airport pass",
+        Ticket::Coupon => "ticket",
+        _ => "transfer",
+    };
+    let plural = format!("{}s", name.replace("pass", "passe"));
+    let words = ["one", "two", "three", "four", "five", "six"];
+    let count = words[usize::from(count.max(1) - 1).min(5)];
     Some(
         line.replace("{stop}", &w.stop)
             .replace("{route}", &w.route)
             .replace("{other}", w.other.as_deref().unwrap_or_default())
             .replace("{bag}", w.bag.as_deref().unwrap_or_default())
             .replace("{small}", w.small.as_deref().unwrap_or_default())
+            .replace("{ticket}", name)
+            .replace("{Ticket}", &capital(name))
+            .replace("{tickets}", &plural)
+            .replace("{count}", count)
+            .replace("{Count}", &capital(count))
             .replace("{day}", day)
             .replace("{Day}", &capital(day))
             .replace("{Buenas}", buenas)

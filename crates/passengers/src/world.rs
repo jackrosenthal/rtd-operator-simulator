@@ -235,6 +235,8 @@ pub(crate) enum Phase {
     SteppingIn,
     Paying,
     AtFarebox,
+    AwaitingTicket,
+    ToFarebox,
     ToPlace,
     ClearingArea,
     PositioningChair,
@@ -376,6 +378,7 @@ pub(crate) struct Plan {
     pub cooled_at: f64,
     /// Seat promised by a rider who is getting up.
     pub promised: Option<(usize, u16)>,
+    pub ticket: crate::tickets::Errand,
 }
 
 pub struct World {
@@ -963,6 +966,7 @@ impl World {
                 argue_until: LONG_AGO,
                 cooled_at: LONG_AGO,
                 promised: None,
+                ticket: Default::default(),
                 rng,
             };
             self.riders.push(Rider {
@@ -1110,6 +1114,7 @@ impl World {
                 .iter()
                 .find(|b| b.kind == BagKind::CarryOn)
                 .map(Bag::mine),
+            ticket: r.plan.ticket.due(),
             hour,
         };
         let chatter = matches!(act, Act::PhoneChat | Act::SmallTalk | Act::Muse);

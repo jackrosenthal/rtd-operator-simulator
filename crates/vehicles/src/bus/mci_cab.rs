@@ -9,7 +9,7 @@ use super::common::slab;
 use super::mci_cabin::{CAB_FLOOR, LANDING};
 use crate::build::{Builder, fillet};
 use crate::cab::*;
-use crate::fare::LABELS;
+use crate::fare::{LABELS, dark_box};
 use crate::interior::{sign, sign_size};
 use crate::model::{Level, VehicleModel};
 use crate::palette::Mat;
@@ -304,6 +304,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
     c.terminal(v3(0.79, -0.37, 0.53), v3(0.86, -0.40, 0.38), 0x1c1d1f);
     c.handset(v3(0.62, 0.545, 0.36), 0.5);
     c.farebox(BOX, 0.0, &ART);
+    c.printer(v3(-0.390, -0.640, 1.664), Vec3::NEG_Y, &ART);
     c.validator(v3(-0.43, -0.395, 1.850), v3(-1.0, -0.10, 0.06), 1.66);
     let eye = PLACE.eye();
     let at = v3(-0.70, -0.12, 2.74);
@@ -508,11 +509,8 @@ fn shell(b: &mut Builder) {
             0.0,
         );
     }
-    // Gray boxes on the dash, and the bent rail along the edge.
-    b.set(Mat::Satin, 0x4c4f53);
-    b.block(v3(-0.45, -0.725, 1.66), v3(-0.33, -0.555, 1.785), 0.012);
-    b.set(Mat::Matte, 0x111214);
-    b.block(v3(-0.44, -1.17, 1.66), v3(-0.33, -0.765, 1.770), 0.006);
+    dark_box(b, v3(-0.455, -1.185, 1.66), v3(-0.335, -0.775, 1.805));
+    // The bent rail along the edge.
     b.set(Mat::Steel, 0xcccccc);
     let arm = [
         v3(-0.450, -0.267, 1.665),

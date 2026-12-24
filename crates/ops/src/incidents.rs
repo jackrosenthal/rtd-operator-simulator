@@ -40,6 +40,10 @@ pub enum Equipment {
     AirConditioning,
     CheckEngineLight,
     StopRequestBell,
+    /// The ticket printer jams.
+    PrinterJam,
+    /// The terminal loses the ticket printer.
+    PrinterOffline,
 }
 
 impl Equipment {
@@ -52,6 +56,8 @@ impl Equipment {
             Self::StopRequestBell => {
                 "The stop request bell quit.  Watch for customers at the door."
             }
+            Self::PrinterJam => "The ticket printer jammed.  Tell dispatch.",
+            Self::PrinterOffline => "The terminal lost the ticket printer.  Tell dispatch.",
         }
     }
 }
@@ -79,7 +85,7 @@ impl Default for Rates {
             detour: 0.03,
             connection: 0.12,
             headway: 0.06,
-            equipment: 0.03,
+            equipment: 0.04,
             no_relief: 0.02,
             defect: 0.12,
             road_delay: 0.35,
@@ -150,7 +156,9 @@ impl Generator {
                                 Equipment::AirConditioning,
                                 Equipment::CheckEngineLight,
                                 Equipment::StopRequestBell,
-                            ][rng.random_range(0..5)],
+                                Equipment::PrinterJam,
+                                Equipment::PrinterOffline,
+                            ][rng.random_range(0..7)],
                         ),
                     },
                 ));
