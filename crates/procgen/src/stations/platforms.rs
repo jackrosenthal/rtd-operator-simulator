@@ -663,6 +663,7 @@ fn strip(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
         let g = f
             .moved(u, 2.75, 0.0)
             .turned(if light_rail { 0.0 } else { PI / 2.0 });
+        let name = if light_rail { "Union Station" } else { name };
         hanging_sign(&mut s.near, &s.lib.palette, &g, name, calls);
         if light_rail {
             for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
@@ -1439,7 +1440,13 @@ fn arched_name(
 
 /// Black panel across the platform: lines, destinations, and the station.
 fn hanging_sign(b: &mut Builder, p: &Palette, f: &Frame, name: &str, calls: &[Call]) {
-    let w = 2.5;
+    // Signs with the whole name have the logo in front.
+    let whole = name.ends_with(" Station");
+    let (w, end, logo) = if whole {
+        (3.2, 0.12, 1.75)
+    } else {
+        (2.5, 0.32, 0.16)
+    };
     let h = 0.5;
     for f in [*f, f.flipped()] {
         let u = w / 2.0;
@@ -1456,18 +1463,23 @@ fn hanging_sign(b: &mut Builder, p: &Palette, f: &Frame, name: &str, calls: &[Ca
         let t = Text::new(Font::Sans, 0.15, WHITE).align(Align::Right);
         p.label_within(
             b,
-            &f.moved(u - 0.32, 0.18, 0.034),
+            &f.moved(u - end, 0.18, 0.034),
             &name.to_uppercase(),
             &t,
-            1.15,
+            if whole { 1.45 } else { 1.08 },
         );
-        p.logo(b, &f.moved(u - 0.16, 0.25, 0.034), Logo::Red, 0.09);
+        p.logo(b, &f.moved(u - logo, 0.25, 0.034), Logo::Red, 0.09);
         let mut pen = -u + 0.1;
         for c in calls.iter().take(2) {
             badge(b, p, &f.moved(pen + 0.08, 0.31, 0.034), c, 0.15);
-            let t = Text::new(Font::Sans, 0.075, WHITE);
+            let t = Text::new(Font::Sans, 0.075, WHITE).align(Align::Left);
+            // The badge has the line, e.g., of "C-Line to Mineral".
             let place = stops::title(&c.headsign);
-            p.label_within(b, &f.moved(pen, 0.12, 0.034), &place, &t, 0.45);
+            let place = place
+                .strip_prefix(&format!("{}-Line ", c.route))
+                .unwrap_or(&place);
+            let place = place.strip_prefix("to ").unwrap_or(place);
+            p.label_within(b, &f.moved(pen, 0.12, 0.034), place, &t, 0.42);
             pen += 0.52;
         }
     }

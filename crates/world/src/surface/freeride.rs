@@ -36,8 +36,14 @@ pub fn place(p: DVec2) -> DVec2 {
     DVec2::new(d.dot(ALONG), d.dot(ALONG.perp()))
 }
 
-/// The low wall between the walk and the ballast, southwest of the slab.
-pub const WALL: [[f64; 2]; 3] = [[-45.0, 4.3], [-14.0, 7.5], [-2.6, 9.6]];
+/// The low wall between the walk and the ballast, from the bridge to the slab.
+pub const WALL: [[f64; 2]; 5] = [
+    [-66.0, 0.9],
+    [-56.0, 3.1],
+    [-45.0, 4.3],
+    [-14.0, 7.5],
+    [-2.6, 9.6],
+];
 
 /// Faces of the tower across the drive.
 const TOWER: [[f64; 2]; 6] = [
@@ -65,7 +71,8 @@ struct Strip {
     /// Whether the sides with less and more `v` show a face down to, or up
     /// to, what lies beside them.
     faces: [bool; 2],
-    /// Whether the first and the last cut do, too.
+    /// Whether the first and the last cut do, too.  Otherwise, they follow the
+    /// ground which they meet.
     ends: bool,
 }
 
@@ -142,13 +149,16 @@ impl SurfaceBuilder {
 
     #[allow(clippy::type_complexity)]
     fn strips(&self) -> Option<Vec<(Strip, Box<dyn Fn(DVec2, f64) -> f64 + '_>)>> {
-        const WALK: [f64; 2] = [-44.0, 97.0];
+        const WALK: [f64; 2] = [-66.0, 97.0];
+        /// Southwest of here, the drive turns under the tower.
+        const TURN: f64 = -44.0;
         let steps = |from: f64, to: f64, pitch: f64| {
             let n = ((to - from) / pitch).ceil() as usize;
             (0..=n).map(move |i| from + (to - from) * i as f64 / n as f64)
         };
         // Behind the curb, which the map's own ground has.
         let curb = |a: f64| match self.lane(a.min(35.0)) {
+            Some(l) if a < TURN => l.0 + 2.45 * (1.0 + l.2 * l.2).sqrt(),
             Some(l) if a <= 35.0 => l.0 + 2.45,
             Some(l) => (l.0 + 2.45) + (a - 35.0).min(10.0) * 0.45,
             None => -2.0,
@@ -160,7 +170,8 @@ impl SurfaceBuilder {
                 self.track_11(a).map(|t| t.0 - EDGE)
             }
         };
-        let walk: Vec<[f64; 3]> = steps(WALK[0], SLAB[0], 3.4)
+        let walk: Vec<[f64; 3]> = steps(WALK[0], TURN, 1.0)
+            .chain(steps(TURN, SLAB[0], 3.4))
             .chain(steps(SLAB[0] + 1e-3, WALK[1], 3.4))
             .map(|a| Some([a, curb(a), far(a)?]))
             .collect::<Option<_>>()?;
@@ -170,7 +181,7 @@ impl SurfaceBuilder {
                 Some([a, v - EDGE, v + 1.95])
             })
             .collect::<Option<_>>()?;
-        let drive: Vec<[f64; 3]> = steps(-44.0, 34.0, 4.0)
+        let drive: Vec<[f64; 3]> = steps(TURN, 34.0, 4.0)
             .chain([36.0, 38.0, 40.0, 41.4])
             .map(|a| {
                 let l = self.lane(a)?;
@@ -241,7 +252,7 @@ impl SurfaceBuilder {
                     rows: 5,
                     ground: Ground::Sidewalk,
                     faces: [false, true],
-                    ends: true,
+                    ends: false,
                 },
                 Box::new(walk_height),
             ),
@@ -427,10 +438,26 @@ fn lay(sheet: &mut Sheet, origin: DVec2, strip: &Strip, z: &dyn Fn(DVec2, f64) -
             faces.push([b, a, c, d]);
         }
     };
-    for w in grid.windows(2) {
+    // Corners between `p` and `q`, close enough to follow uneven ground.
+    let follow = |p: (DVec2, f32), q: (DVec2, f32)| {
+        let n = (p.0.distance(q.0) / 0.2).ceil() as usize;
+        (1..n).map(move |i| p.0.lerp(q.0, i as f64 / n as f64))
+    };
+    for (i, w) in grid.windows(2).enumerate() {
         for k in 0..rows {
-            let q = [w[0][k], w[1][k], w[1][k + 1], w[0][k + 1]].map(corner);
-            shapes.push((q.to_vec(), strip.ground, None));
+            let [a, b, c, d] = [w[0][k], w[1][k], w[1][k + 1], w[0][k + 1]];
+            let mut q = [b, c, d].map(corner).to_vec();
+            if i == 0 && !strip.ends {
+                q.extend(follow(d, a).map(|q| corner((q, new(q)))));
+            }
+            q.push(corner(a));
+            if i + 2 == grid.len() && !strip.ends {
+                // Turned so that the first corner is off the last cut.
+                q = vec![corner(d), corner(a), corner(b)];
+                q.extend(follow(b, c).map(|q| corner((q, new(q)))));
+                q.push(corner(c));
+            }
+            shapes.push((q, strip.ground, None));
         }
         if strip.faces[0] {
             face(w[0][0], w[1][0], DVec2::NEG_Y);

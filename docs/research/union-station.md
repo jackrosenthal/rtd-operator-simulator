@@ -147,7 +147,7 @@ drive, and `v` runs from the drive toward the tracks.  The origin is 281 m west 
 |---|---|---|
 | Canopy | White fabric vault, `a` -13.8 to 18, 7 m wide in the southwest and 13 m in the northeast; slim white edge 3.2 m above the walk; crown 4.7 m; 14 white posts in two rows, 4.4 m apart, with dark steel shoes and V struts; cable rail on the roof | Plan **M**, heights **P** |
 | Drive | Concrete panels with joints and drips of oil; buses wait nose to tail along the canopy | **P** |
-| Walk | Red-brown brick and gray pavers with sweeping edges, and concrete by the tracks; the walk slopes down to Track 11 | Edges **M**, bond **P** |
+| Walk | Red-brown brick and gray pavers with sweeping edges, and concrete by the tracks; the walk slopes down to Track 11; southwest of the canopy, brick reaches the foot of the bridge, behind a low wall | Edges **M**, bond **P** |
 | Starter's booth | White drum 2.9 m wide and 3.2 m tall, with a brim 3.6 m wide, a dark window all around, and a door to the southwest | Place **M**, rest **P** |
 | Ventilation | Three carved concrete shafts, 5 m tall, northeast of the canopy | Place **M**, relief **P** |
 | Beds | Six teardrops behind stone seat walls | Edges **M**, plants **P** |
