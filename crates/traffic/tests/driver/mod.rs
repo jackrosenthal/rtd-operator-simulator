@@ -230,7 +230,9 @@ impl Drive<'_> {
             if let Some(l) = traffic.stop_line() {
                 let gap = l.distance - 0.5;
                 let over = passed.as_ref().is_some_and(|p| p.junction == l.junction);
-                if l.distance > 0.0 || l.distance > -4.0 && !over {
+                // A platform can end past the line.
+                let stands = v < 0.5 && l.aspect == Some(Aspect::Red);
+                if l.distance > 0.0 || l.distance > -4.0 && (!over || stands) {
                     let mut stay = match l.aspect {
                         Some(Aspect::Red | Aspect::Yellow | Aspect::YellowArrow) => {
                             v < 2.0 || v * v / (2.0 * gap.max(0.1)) < 3.0
@@ -255,7 +257,7 @@ impl Drive<'_> {
                     }
                     stay |= gap < 12.0 && crossing(&traffic, &l, self.world, &body);
                     if stay {
-                        accel = accel.min(creep(gap, accel));
+                        accel = accel.min(if gap < 0.0 { -3.0 } else { creep(gap, accel) });
                     }
                     if gap < v * DT + 0.6 && !stay {
                         passed = Some(l);
