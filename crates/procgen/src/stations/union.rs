@@ -298,7 +298,7 @@ fn hall(site: &mut Site) {
     for (i, s) in [128.0, 180.0, 230.0, 280.0, 330.0].into_iter().enumerate() {
         let f = Frame {
             o: plan.at(s, 29.0, 3.3),
-            r: (-NORTHEAST).extend(0.0),
+            r: NORTHEAST.extend(0.0),
             up: Vec3::Z,
             n: (-RIVER).extend(0.0),
         };
@@ -681,7 +681,7 @@ fn screen(b: &mut Builder, p: &Palette, f: &Frame, gate: &str, stop: Option<&sup
         h - 0.03,
         0.0,
     );
-    let t = Text::new(Font::Sans, 0.055, rgb(0x33383d));
+    let t = Text::new(Font::Sans, 0.055, rgb(0x33383d)).align(Align::Left);
     p.label(
         b,
         &f.moved(-u + 0.07, h - 0.12, 0.002),
@@ -699,7 +699,7 @@ fn screen(b: &mut Builder, p: &Palette, f: &Frame, gate: &str, stop: Option<&sup
         0.001,
     );
     let Some(stop) = stop else { return };
-    let t = Text::new(Font::Sans, 0.045, rgb(0x23272b));
+    let t = Text::new(Font::Sans, 0.045, rgb(0x23272b)).align(Align::Left);
     for (i, c) in stop.routes.iter().take(5).enumerate() {
         let v = h - 0.265 - i as f32 * 0.07;
         p.label_within(b, &f.moved(-u + 0.07, v, 0.002), &c.route, &t, 0.16);
@@ -748,7 +748,7 @@ fn overhead(b: &mut Builder, p: &Palette, f: &Frame, lines: &[&str], exit: &str)
         skip::BACK,
     );
     b.rect(p.painted(BLACK), f, -u + 0.03, u - 0.03, 0.03, 0.77, 0.052);
-    let t = Text::new(Font::Sans, 0.13, WHITE);
+    let t = Text::new(Font::Sans, 0.13, WHITE).align(Align::Left);
     for (i, l) in lines.iter().enumerate() {
         p.label(b, &f.moved(-u + 0.36, 0.58 - i as f32 * 0.21, 0.054), l, &t);
     }
@@ -1330,7 +1330,7 @@ fn name(b: &mut Builder, p: &Palette, f: &Frame, title: Option<&str>) {
     let g = g.moved(-0.17, 0.0, 0.044);
     p.logo(b, &g.moved(0.05, 2.143, 0.0), Logo::OlderRed, 0.046);
     let line = |b: &mut Builder, u: f32, v: f32, high: f32, text: &str| {
-        let t = Text::new(Font::Sans, high, WHITE);
+        let t = Text::new(Font::Sans, high, WHITE).align(Align::Left);
         p.label_within(b, &g.moved(u, v, 0.0), text, &t, 0.33);
     };
     line(b, 0.0, 2.045, 0.045, title);

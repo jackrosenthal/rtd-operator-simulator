@@ -768,14 +768,11 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
         return;
     }
     for g in [g, g.flipped()] {
-        let v = Frame {
-            o: g.at(0.05, 2.1, 0.143),
-            r: -g.up,
-            up: g.r,
-            n: g.n,
-        };
-        let t = Text::new(Font::Sans, 0.13, WHITE);
-        p.label(b, &v, "EMERGENCY", &t);
+        let t = Text::new(Font::Sans, 0.1, WHITE);
+        for (i, c) in "EMERGENCY".chars().enumerate() {
+            let v = 1.98 - i as f32 * 0.13;
+            p.label(b, &g.moved(-0.05, v, 0.143), &c.to_string(), &t);
+        }
     }
     // The name reads down a panel beside the arch.
     let q = f.oncoming(-22.8, f.wall(-22.8) + 0.35, TOP);
@@ -787,16 +784,19 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
             up: g.r,
             n: g.n,
         };
-        p.label_within(b, &v, name, &Text::new(Font::Sans, 0.2, NAVY), 2.5);
+        let t = Text::new(Font::Sans, 0.2, NAVY).align(Align::Left);
+        p.label_within(b, &v, name, &t, 2.5);
     }
     // Next bus, below the roof.
     let h = f.oncoming(-6.0, -1.6, 2.95);
     b.bar(p.painted(DARK), &h, -0.75, 0.75, 0.0, 0.32, -0.08, 0.08, 0);
-    let t = Text::new(Font::Highway, 0.13, rgb(0xffa21e)).ink(Ink::Lit);
+    let t = Text::new(Font::Highway, 0.13, rgb(0xffa21e))
+        .align(Align::Left)
+        .ink(Ink::Lit);
     for g in [h, h.flipped()] {
         if let Some(c) = stop.routes.first() {
             let line = format!("{} {}", c.route, super::stops::title(&c.headsign));
-            p.label_within(b, &g.moved(-0.68, 0.1, 0.083), &line, &t, 1.0);
+            p.label_within(b, &g.moved(-0.68, 0.1, 0.083), &line, &t, 0.84);
         }
         p.label(
             b,
@@ -818,7 +818,7 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
         0.03,
         0,
     );
-    let t = Text::new(Font::Sans, 0.09, NAVY);
+    let t = Text::new(Font::Sans, 0.09, NAVY).align(Align::Left);
     p.label_within(b, &m.moved(-0.48, 2.08, 0.033), name, &t, 0.95);
     b.rect(p.sheeted(rgb(0xb98a5a)), &m, -0.45, 0.42, 1.74, 1.75, 0.033);
     for i in 0..9 {
