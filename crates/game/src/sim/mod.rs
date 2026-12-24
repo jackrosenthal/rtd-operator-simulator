@@ -1024,9 +1024,10 @@ impl Sim {
         self.harsh += u32::from(comfort.harsh.is_some() && self.time > self.jolted + JOLT);
         if let Player::Bus(b) = &self.player
             && b.telemetry().curb_strike > 0.6
-            && self.beside_curb()
+            && let Some(wheel) = self.beside_curb()
             && !self.cramped()
         {
+            tracing::trace!(?wheel, room = ?self.room(self.dist), "at the curb");
             self.hit(Event::CurbStruck);
         }
         self.costs.charge(Part::Vehicle, &mut mark);
@@ -1035,24 +1036,21 @@ impl Sim {
         }
     }
 
-    /// Whether a wheel is on or next to raised ground, rather than on a crease
-    /// of the pavement.
-    fn beside_curb(&self) -> bool {
-        let Some(world) = &self.world else {
-            return false;
-        };
+    /// The wheel on or next to raised ground, rather than on a crease of the
+    /// pavement: meters behind the front and to the left of the middle.
+    fn beside_curb(&self) -> Option<(f32, f64)> {
+        let world = self.world.as_ref()?;
         let state = self.player.lead();
         let half = f64::from(self.spec.width) / 2.0 + 0.1;
-        let up = self.spec.axles.iter().find_map(|a| {
+        self.spec.axles.iter().find_map(|a| {
             let at = |side: f64| {
                 let p = state.position
                     + state.orientation * DVec3::new(-f64::from(a.offset), side, 0.0);
                 let h = world.ground(p.truncate(), p.z)?;
-                raised(h.ground).then_some((a.offset, side, h.ground))
+                raised(h.ground).then_some((a.offset, side))
             };
             at(-half).or_else(|| at(half))
-        });
-        up.is_some()
+        })
     }
 
     /// Whether the map leaves too little room between the curbs for the space

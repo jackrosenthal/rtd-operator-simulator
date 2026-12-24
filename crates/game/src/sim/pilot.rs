@@ -475,6 +475,7 @@ impl Pilot {
         } else {
             wide.clamp(least, most)
         };
+        tracing::trace!(s, least, most, wide, bend, cut, arriving, "swing");
         // The front door has to come up to the curb in the end.
         let wide = match arriving {
             Some(_) => {
