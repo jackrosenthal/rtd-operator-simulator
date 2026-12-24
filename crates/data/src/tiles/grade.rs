@@ -8,7 +8,7 @@ use rtd_core::geo::TileId;
 use rtd_core::world::*;
 
 use crate::dem::Raster;
-use crate::geom::{self, SegIndex};
+use crate::geom::{self, Seg, SegIndex};
 use crate::rails::Rails;
 use crate::roads::{Mask, Roads, RoadsExt};
 
@@ -26,11 +26,28 @@ struct Corridor {
     street: bool,
 }
 
+struct Deck {
+    z: Vec<f64>,
+    half: f64,
+    /// Whether the first and the last point meet a way on the ground.
+    lands: [bool; 2],
+}
+
+impl Deck {
+    /// Whether `p` lies past an end of the deck on the ground, beside a segment.
+    fn past(&self, p: DVec2, s: &Seg) -> bool {
+        let along = s.b - s.a;
+        let i = s.i as usize;
+        self.lands[0] && i == 0 && (p - s.a).dot(along) < 0.0
+            || self.lands[1] && i + 2 == self.z.len() && (p - s.b).dot(along) > 0.0
+    }
+}
+
 pub struct Grader<'a> {
     dem: &'a Raster,
     corridors: Vec<Corridor>,
     index: SegIndex,
-    decks: Vec<(Vec<f64>, f64)>,
+    decks: Vec<Deck>,
     deck_index: SegIndex,
     /// Open cuts beside tunnel portals: points, elevations, and half width.
     trenches: Vec<(Vec<DVec2>, Vec<f64>, f64)>,
@@ -47,6 +64,11 @@ impl<'a> Grader<'a> {
         let mut lines: Vec<&[DVec2]> = Vec::new();
         let mut decks = Vec::new();
         let mut deck_lines: Vec<&[DVec2]> = Vec::new();
+        let mut landed = vec![false; roads.nodes.len()];
+        for e in roads.edges.iter().filter(|e| !e.attr.bridge) {
+            landed[e.attr.from.ix()] = true;
+            landed[e.attr.to.ix()] = true;
+        }
         for (e, trench) in roads.edges.iter().zip(&trench) {
             let half = e.attr.width() as f64 / 2.0;
             let height = e
@@ -61,7 +83,11 @@ impl<'a> Grader<'a> {
             let lower = e.attr.layer < 0 && height < -2.0;
             if e.attr.bridge || upper {
                 deck_lines.push(&e.pts);
-                decks.push((e.z.clone(), half));
+                decks.push(Deck {
+                    z: e.z.clone(),
+                    half,
+                    lands: [e.attr.from, e.attr.to].map(|n| e.attr.bridge && landed[n.ix()]),
+                });
             } else if e.attr.class.drivable() && !e.attr.tunnel && !trench && !lower {
                 lines.push(&e.pts);
                 corridors.push(Corridor {
@@ -75,7 +101,11 @@ impl<'a> Grader<'a> {
         for e in &rails.edges {
             if e.attr.bridge {
                 deck_lines.push(&e.pts);
-                decks.push((e.z.clone(), 2.5));
+                decks.push(Deck {
+                    z: e.z.clone(),
+                    half: 2.5,
+                    lands: [false; 2],
+                });
             } else if !e.attr.tunnel && !e.attr.in_street {
                 lines.push(&e.pts);
                 corridors.push(Corridor {
@@ -158,11 +188,14 @@ impl<'a> Grader<'a> {
         }
         z = z.min(lowest);
         for s in self.deck_index.locate(geom::around(p, 25.0)) {
-            let (dz, half) = &self.decks[s.id as usize];
+            let deck = &self.decks[s.id as usize];
             let (d, t) = geom::seg_dist(p, s.a, s.b);
-            if d < half + 6.0 {
+            if d < deck.half + 6.0 && !deck.past(p, s) {
                 let i = s.i as usize;
-                z = z.min(dz[i] + (dz[i + 1] - dz[i]) * t - 0.4);
+                let top = deck.z[i] + (deck.z[i + 1] - deck.z[i]) * t;
+                // The ends of many decks lie on fill.
+                let clear = d < deck.half && top - base > 1.0;
+                z = z.min(top - if clear { 0.4 } else { ROAD_DROP });
             }
         }
         z
