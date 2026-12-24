@@ -6044,3 +6044,23 @@ seen = [
 replaces = ["w1222536569"]
 confidence = "confirmed"
 source = "https://en.wikipedia.org/wiki/Westminster_Castle"
+
+[[landmark]]
+id = "littleton-courthouse"
+name = "Old Arapahoe County Courthouse"
+rank = 234
+status = "modeled"
+position = [39.61367997, -105.01233005]
+ground = 1642.4
+height = 26.6
+size = [26.6, 30.3]
+materials = "Tan brick over rough stone, orange brackets, a slate roof, and a white cupola"
+seen = [
+  { route = "30", heading = "NW", side = "right", distance = 416.1 },
+  { route = "C", heading = "S", side = "left", distance = 119.5 },
+  { route = "C", heading = "N", side = "right", distance = 119.5 },
+  { route = "36", heading = "NW", side = "right", distance = 416.1 },
+]
+replaces = ["w581967459"]
+confidence = "confirmed"
+source = "http://courthouses.co/us-states/a-b/colorado/arapahoe-county/"

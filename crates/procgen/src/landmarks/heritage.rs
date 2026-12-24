@@ -7,7 +7,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use glam::{Vec2, Vec3};
 use rtd_render::{Image, Material, MaterialId, Shading, Surface, srgb};
 
-use super::forms::{COLORADO, US, arched_panel, archivolt, flag_on};
+use super::forms::{COLORADO, US, arch, arched_panel, archivolt, flag_on, stairs};
 use super::massing::RoofShape;
 use super::neon;
 use super::stage::{self, Stage};
@@ -1564,6 +1564,232 @@ fn pierced_panel(s: &mut Stage, [a, z]: [Vec2; 2], sill: f32, w: f32, h: f32) {
     let look = Window::new(Glass::Home, rgb(0xd6d8d6), 1, 2);
     let r = [u - w / 2.0, u + w / 2.0, sill, sill + h];
     window(&mut s.b, s.p, &f, r, 0.04, &look, s.detail);
+}
+
+/// Tan brick courthouse of 1908 with a cupola.
+pub fn littleton_courthouse(s: &mut Stage) {
+    let p = Plan::new([-13.18, -14.88], 0.0);
+    let brick = s.tint(Surface::BrickTan, 0xac9a80);
+    let trim = s.tint(Surface::Stucco, 0xb4a488);
+    let rough = s.tint(Surface::Stone, 0x787668);
+    let slate = 0x5d6371;
+    let rust = s.paint(0xa0522f);
+    let walls = p.corners([0.7, 25.5], [1.0, 29.3]);
+    let eave = p.corners([-0.2, 26.4], [0.1, 30.2]);
+    for i in 0..4 {
+        let ends = [walls[i], walls[(i + 1) % 4]];
+        let w = ends[0].distance(ends[1]);
+        let k = w / 28.3;
+        let mut rows = Vec::new();
+        for side in [-1.0, 1.0] {
+            rows.push(row(3.05, 2.5, 1.2, 3, 2.5 * k).shifted(side * 8.7 * k));
+            rows.push(row(7.0, 2.3, 1.2, 3, 2.5 * k).shifted(side * 8.7 * k));
+        }
+        rows.push(row(7.6, 1.5, 1.1, 2, 1.8));
+        let front = i == 3;
+        if !front {
+            rows.push(row(3.05, 2.5, 1.2, 2, 2.2));
+        }
+        let f = pierced(s, ends, [2.6, 11.7], brick, 0x4a4e4e, &rows);
+        s.b.rect(rough, &f, -0.12, w + 0.12, -3.0, 2.6, 0.12);
+        s.b.bar(trim, &f, 0.0, w, 10.6, 11.7, 0.0, 0.18, skip::BACK);
+        if s.near() {
+            let small = Window::new(Glass::Home, rgb(0x4a4e4e), 1, 1);
+            for u in row(0.0, 0.0, 0.0, 6, 3.9 * k).centers(w) {
+                if front && (u - w / 2.0).abs() < 3.0 {
+                    continue;
+                }
+                window(
+                    &mut s.b,
+                    s.p,
+                    &f,
+                    [u - 0.55, u + 0.55, 0.9, 1.7],
+                    0.14,
+                    &small,
+                    s.detail,
+                );
+            }
+            // Brackets under the eaves at the pilasters.
+            for u in [0.5, 1.3, w * 0.37, w * 0.63, w - 1.3, w - 0.5] {
+                s.b.bar(
+                    rust,
+                    &f,
+                    u - 0.18,
+                    u + 0.18,
+                    10.9,
+                    11.6,
+                    0.18,
+                    0.75,
+                    skip::BACK,
+                );
+            }
+        }
+        for u in [0.55, w * 0.37, w * 0.63, w - 0.55] {
+            if !s.far() {
+                s.b.bar(
+                    trim,
+                    &f,
+                    u - 0.55,
+                    u + 0.55,
+                    2.6,
+                    10.6,
+                    0.0,
+                    0.12,
+                    skip::BACK,
+                );
+            }
+        }
+        // Gable with a curved top over each middle bay.
+        let m = w / 2.0;
+        s.b.bar(
+            brick,
+            &f,
+            m - 2.6,
+            m + 2.6,
+            11.7,
+            13.7,
+            -3.6,
+            0.05,
+            skip::BOTTOM,
+        );
+        let n = if s.near() { 12 } else { 6 };
+        let crown: Vec<[f32; 2]> = arch([m, 13.7], 1.0, n)
+            .into_iter()
+            .map(|[x, y]| [m + (x - m) * 1.9, 13.7 + (y - 13.7) * 1.1])
+            .collect();
+        for q in crown.windows(2) {
+            let (a, b) = (q[1], q[0]);
+            s.b.quad(
+                brick,
+                [
+                    f.at(a[0], 13.7, 0.05),
+                    f.at(b[0], 13.7, 0.05),
+                    f.at(b[0], b[1], 0.05),
+                    f.at(a[0], a[1], 0.05),
+                ],
+            );
+            s.b.quad(
+                trim,
+                [
+                    f.at(a[0], a[1], 0.05),
+                    f.at(b[0], b[1], 0.05),
+                    f.at(b[0], b[1], -3.6),
+                    f.at(a[0], a[1], -3.6),
+                ],
+            );
+        }
+        if !s.far() {
+            let vent = s.paint(0x5c5e5e);
+            for u in [m - 0.9, m + 0.9] {
+                s.b.rect(vent, &f, u - 0.6, u + 0.6, 12.0, 13.3, 0.07);
+            }
+        }
+        if front {
+            door(s, &f, m, trim, rough);
+        }
+    }
+    s.b.slab(trim, &polygon(&eave), 11.7, 12.0);
+    if !s.far() {
+        s.b.band(rust, &inset(&eave, 0.35), 11.45, 11.7);
+    }
+    roofed(s, slate, &eave, [12.0, 17.2], RoofShape::Hipped);
+
+    // Cupola: paired windows, bracketed eaves, and a four-sided dome.
+    let c = p.at(13.1, 15.1);
+    let square =
+        |r: f32| -> [Vec2; 4] { [[-r, -r], [r, -r], [r, r], [-r, r]].map(|q| c + Vec2::from(q)) };
+    let white = s.tint(Surface::SidingPainted, 0xe2ddcf);
+    let body = square(2.35);
+    s.b.slab(white, &polygon(&square(2.9)), 15.6, 18.1);
+    for i in 0..4 {
+        let ends = [body[i], body[(i + 1) % 4]];
+        pierced(
+            s,
+            ends,
+            [18.1, 21.3],
+            white,
+            0x3c4250,
+            &[row(18.7, 1.9, 1.35, 2, 1.75)],
+        );
+    }
+    s.b.slab(rust, &polygon(&square(2.7)), 21.1, 21.5);
+    s.b.slab(white, &polygon(&square(3.05)), 21.5, 21.8);
+    let tiles = s.tint(Surface::RoofShingle, slate);
+    let steps = if s.far() { 2 } else { 7 };
+    let rib = |i: u32| {
+        let a = i as f32 / steps as f32 * FRAC_PI_2;
+        (2.75 * a.cos().max(0.06).powf(0.8), 21.8 + 3.0 * a.sin())
+    };
+    for i in 0..steps {
+        let ((r0, z0), (r1, z1)) = (rib(i), rib(i + 1));
+        let (lo, hi) = (square(r0), square(r1));
+        for k in 0..4 {
+            let j = (k + 1) % 4;
+            let q = [
+                lo[k].extend(z0),
+                lo[j].extend(z0),
+                hi[j].extend(z1),
+                hi[k].extend(z1),
+            ];
+            s.b.quad(tiles, q);
+        }
+    }
+    let lead = s.paint(0x4c5464);
+    let n = s.sides(0.4);
+    s.b.lathe(
+        lead,
+        c.extend(24.7),
+        &[(0.42, 0.0), (0.2, 0.5), (0.0, 1.9)],
+        n,
+    );
+    if s.near() {
+        for q in square(2.75) {
+            s.b.lathe(
+                white,
+                q.extend(21.8),
+                &[(0.22, 0.0), (0.22, 0.35), (0.0, 0.95)],
+                6,
+            );
+        }
+        s.lamp(c.extend(20.0), [1.0, 0.86, 0.64], 60.0, 8.0);
+    }
+}
+
+/// Front door of the courthouse at the head of its stairs.
+fn door(s: &mut Stage, f: &Frame, m: f32, trim: Skin, rough: Skin) {
+    let look = Window::new(Glass::Shop, rgb(0x3d5a78), 2, 3);
+    window(
+        &mut s.b,
+        s.p,
+        f,
+        [m - 0.95, m + 0.95, 2.6, 5.8],
+        0.12,
+        &look,
+        s.detail,
+    );
+    if s.far() {
+        return;
+    }
+    for k in [-1.0f32, 1.0] {
+        let u = m + k * 1.4;
+        s.b.bar(trim, f, u - 0.3, u + 0.3, 2.6, 6.0, 0.0, 0.45, skip::BACK);
+        let u = m + k * 2.4;
+        s.b.bar(
+            rough,
+            f,
+            u - 0.35,
+            u + 0.35,
+            -0.5,
+            2.9,
+            0.0,
+            3.6,
+            skip::BACK,
+        );
+    }
+    s.b.bar(trim, f, m - 2.1, m + 2.1, 6.0, 6.9, 0.0, 0.7, skip::BACK);
+    let concrete = s.tint(Surface::ConcretePanel, 0xb8b2a4);
+    let n = if s.near() { 14 } else { 4 };
+    stairs(&mut s.b, concrete, f, [m - 2.05, m + 2.05], 2.6, 5.0, n);
 }
 
 /// Weathering steel arch that carries the W Line over US 6.
