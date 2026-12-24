@@ -7,7 +7,7 @@ use rtd_core::world::{AreaKind, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::cover::{Conditions, Cover, OnRoad, TRACK, WINDROW, traffic};
 use rtd_world::surface::halls::indoors;
-use rtd_world::surface::ribbon::{Drift, Ribbon, drivable, street, xy};
+use rtd_world::surface::ribbon::{Drift, Ribbon, drivable, minor, street, xy};
 use rtd_world::surface::{Ground, Hit, Level, SurfaceBuilder};
 
 use crate::chunks::{Chunks, LEVELS};
@@ -438,7 +438,11 @@ impl Road<'_> {
                         let q = p - n * o;
                         let at = q.as_vec2().clamp(Vec2::splat(0.001), Vec2::splat(511.999));
                         let (z, t) = drape.triangle(at)?;
-                        if !paved(t.ground) && t.ground != Ground::Shoulder {
+                        // Aisles and driveways run on over walks, without curbs.
+                        let on = bare(t.ground)
+                            || t.ground == Ground::Shoulder
+                            || minor(self.e.class) && t.ground != Ground::Wall;
+                        if !on {
                             return None;
                         }
                         let road = OnRoad {
