@@ -6,6 +6,7 @@ use glam::{Vec2, Vec3};
 
 use super::stage::Stage;
 use super::style::Glow;
+use crate::clocks::{Shape, Style, numerals, turned};
 use crate::kit::{Builder, Frame, Skin, skip};
 
 /// Column with a base, tapered shaft, and capital.
@@ -240,40 +241,56 @@ pub fn stairs(
     }
 }
 
-/// Clock face `r` across the middle, with hands and hour marks.
-pub fn clock(s: &mut Stage, f: &Frame, u: f32, v: f32, r: f32, d: f32, lit: bool) {
-    let face = if lit {
-        Skin::from(s.m.board)
-    } else {
-        s.matte(0xece8dc)
-    };
+/// Look of a clock's face.
+#[derive(Clone, Copy)]
+pub struct Dial {
+    /// `None` where the wall behind shows.
+    pub face: Option<Skin>,
+    pub marks: Skin,
+    /// Roman numerals instead of bars.
+    pub roman: bool,
+    pub hands: Skin,
+    pub shape: Shape,
+}
+
+impl Dial {
+    /// White and lit from behind, with black bars.
+    pub fn lit(s: &Stage) -> Self {
+        let ink = s.matte(0x1c1c1e);
+        Self {
+            face: Some(s.m.board.into()),
+            marks: ink,
+            roman: false,
+            hands: ink,
+            shape: Shape::Bar,
+        }
+    }
+}
+
+/// Clock with a dial of radius `r`, `d` in front of the frame.
+pub fn clock(s: &mut Stage, f: &Frame, u: f32, v: f32, r: f32, d: f32, dial: &Dial) {
     let n = s.sides(r).max(12);
-    let c = f.at(u, v, d);
-    s.b.disc(face, c, f.n, r, n);
+    let c = f.moved(u, v, d);
+    if let Some(face) = dial.face {
+        s.b.disc(face, c.o, f.n, r, n);
+    }
+    let at = c.moved(0.0, 0.0, 0.05);
+    let (skin, shape) = (dial.hands, dial.shape);
+    let reach = r * if dial.roman { 0.86 } else { 0.82 };
+    let style = Style::Hands { reach, shape, skin };
+    s.clocks.push((at, style));
     if s.far() {
         return;
     }
-    let ink = s.matte(0x1c1c1e);
-    for h in 0..12 {
-        let a = h as f32 / 12.0 * TAU;
-        let g = Frame {
-            r: f.r * a.cos() - f.up * a.sin(),
-            up: f.up * a.cos() + f.r * a.sin(),
-            o: c,
-            ..*f
-        };
-        let w = r * 0.045;
-        s.b.rect(ink, &g, -w, w, r * 0.76, r * 0.93, 0.02);
+    let marks = c.moved(0.0, 0.0, 0.02);
+    if dial.roman {
+        numerals(&mut s.b, dial.marks, &marks, [r * 0.62, r * 0.88]);
+        return;
     }
-    for (turn, len, w) in [(0.32f32, 0.55, 0.05), (0.06, 0.82, 0.035)] {
-        let a = turn * TAU;
-        let g = Frame {
-            r: f.r * a.cos() - f.up * a.sin(),
-            up: f.up * a.cos() + f.r * a.sin(),
-            o: c,
-            ..*f
-        };
-        s.b.rect(ink, &g, -r * w, r * w, -r * 0.12, r * len, 0.03);
+    for h in 0..12 {
+        let g = turned(&marks, h as f32 / 12.0);
+        let w = r * 0.045;
+        s.b.rect(dial.marks, &g, -w, w, r * 0.76, r * 0.93, 0.0);
     }
 }
 

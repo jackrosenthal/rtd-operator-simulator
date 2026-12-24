@@ -9,6 +9,7 @@ use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
 
 use super::stops;
+use crate::clocks::Style;
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, bounding_box, rgb, ring, skip};
 use crate::letters::raised;
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
@@ -214,6 +215,7 @@ fn hall(site: &mut Site) {
     let lib = site.lib;
     let p = &lib.palette;
     let service = site.service;
+    let mut times = Vec::new();
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
         let sky = std::mem::replace(&mut b.sky, 30);
@@ -266,8 +268,12 @@ fn hall(site: &mut Site) {
         for (gates, k) in [(WEST, 0), (EAST, 1)] {
             wall(b, p, &plan, &gates, k, fine);
         }
-        ends(b, p, &plan);
+        times = ends(b, p, &plan);
         b.sky = sky;
+    }
+    let text = Text::new(Font::Sans, 0.05, rgb(0x23272b)).align(Align::Right);
+    for wall in times.chunks(times.len() / 2) {
+        site.clock(wall.to_vec(), Style::Print(text));
     }
     // Screens show what leaves from each gate.
     let near = &mut site.near;
@@ -585,7 +591,9 @@ fn wall(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize
     }
 }
 
-fn ends(b: &mut Builder, p: &Palette, plan: &Plan) {
+/// The walls at both ends.  Returns where their screens show the time.
+fn ends(b: &mut Builder, p: &Palette, plan: &Plan) -> Vec<Frame> {
+    let mut times = Vec::new();
     for (s, k) in [(ENDS[0], 1.0f32), (ENDS[1], -1.0)] {
         let f = Frame {
             o: plan.at(s, 29.0, 0.0),
@@ -628,6 +636,9 @@ fn ends(b: &mut Builder, p: &Palette, plan: &Plan) {
                 3.68,
                 0.104,
             );
+            let t = Text::new(Font::Sans, 0.05, rgb(0xb0303a)).align(Align::Right);
+            p.label(b, &f.moved(u + 0.37, 3.81, 0.104), "Bus Concourse", &t);
+            times.push(f.moved(u + 0.37, 3.72, 0.104));
             for r in 0..9 {
                 let v = 3.5 - r as f32 * 0.12;
                 let ink = p.sheeted(rgb(0x40454b));
@@ -637,6 +648,7 @@ fn ends(b: &mut Builder, p: &Palette, plan: &Plan) {
             }
         }
     }
+    times
 }
 
 /// White table of departures.

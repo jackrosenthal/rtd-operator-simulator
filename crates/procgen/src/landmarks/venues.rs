@@ -7,13 +7,14 @@ use rtd_render::Surface;
 
 use super::civic::sign;
 use super::forms::{
-    arched_panel, bulbs, clock, colonnade, figure, lattice, lattice_tower, pediment,
+    Dial, arched_panel, bulbs, clock, colonnade, figure, lattice, lattice_tower, pediment,
     ring_of_columns, us_flag,
 };
 use super::massing::{RoofShape, profile};
 use super::neon;
 use super::stage::{Stage, circle, plan};
 use super::style::{Finish, Glow, Pattern};
+use crate::clocks::{Shape, Style};
 use crate::kit::{self, Frame, Skin, skip};
 use crate::palette::{Font, Glass};
 
@@ -1508,17 +1509,19 @@ pub fn casa_bonita(s: &mut Stage) {
     }
     // Tall oval clock with black numerals straight on the stucco.
     let iron = s.matte(0x1c1c1e);
-    let dial = |a: f32, r: f32| [-0.35 + a.sin() * r, 7.75 + a.cos() * r * 1.55];
+    let mut dial = face.moved(-0.35, 7.75, 0.0);
+    dial.up *= 1.55;
     for i in 0..if s.far() { 0 } else { 12 } {
-        let [u, v] = dial(i as f32 / 12.0 * TAU, 1.0);
+        let (u, v) = (i as f32 / 12.0 * TAU).sin_cos();
         let wide = [0.09, 0.05, 0.09, 0.13][i % 4];
-        s.b.rect(iron, &face, u - wide, u + wide, v - 0.19, v + 0.19, 0.03);
+        s.b.rect(iron, &dial, u - wide, u + wide, v - 0.12, v + 0.12, 0.03);
     }
-    for (a, r) in [(4.7, 0.62), (0.05, 0.6)] {
-        let (from, to) = (dial(a + PI, 0.1), dial(a, r));
-        let at = |p: [f32; 2]| face.at(p[0], p[1], 0.05);
-        s.b.tube(iron, at(from), at(to), 0.05, 0.02, 4, false);
-    }
+    let hands = Style::Hands {
+        reach: 0.8,
+        shape: Shape::Scroll,
+        skin: iron,
+    };
+    s.clocks.push((dial.moved(0.0, 0.0, 0.05), hands));
     // Octagonal middle tier, leaning in, with tall arches lined in bulbs.
     let oct = |r: f32| circle(m.o.truncate(), r, 8, m.n.y.atan2(m.n.x) + PI / 8.0);
     profile(&mut s.b, rose, &oct(4.6), 10.6, &[(1.0, 0.0), (0.9, 8.6)]);
@@ -2004,7 +2007,8 @@ pub fn coors_field(s: &mut Stage) {
     }
     let g = f.moved(0.0, 0.0, r + 0.7);
     s.b.disc(stone, g.at(0.0, 24.6, 0.02), g.n, 2.7, k);
-    clock(s, &g, 0.0, 24.6, 2.4, 0.06, true);
+    let dial = Dial::lit(s);
+    clock(s, &g, 0.0, 24.6, 2.4, 0.06, &dial);
     let arcs = if s.far() { 4 } else { 10 };
     let hood = |i: u32| {
         let a = i as f32 / arcs as f32 * PI;

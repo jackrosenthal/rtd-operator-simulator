@@ -17,7 +17,9 @@ use rtd_core::network::{Mode, Network};
 use rtd_core::ridership::Ridership;
 use rtd_core::world::{AreaKind, Building, PropKind, Tile};
 
-use crate::kit::{bounding_box, contains, edge_distance, ring};
+use crate::clocks::{Digits, Style};
+use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring};
+use crate::palette::Lamp;
 use crate::props::{Item, Site};
 pub use garages::{Stall, stalls};
 pub(crate) use halls::{above, raised};
@@ -310,4 +312,22 @@ fn equipment(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let z = deck.height(p.as_dvec2()) as f32;
     let h = axis.y.atan2(axis.x);
     s.add(item, p.extend(z), h);
+}
+
+/// Clock with red digits in a black case.  The frame is at the middle of the
+/// back.
+fn red_clock(site: &mut Site, f: &Frame) {
+    let p = &site.lib.palette;
+    let black = p.painted(rgb(0x141416));
+    let digits = Digits {
+        places: [-0.225, -0.085, 0.085, 0.225],
+        size: [0.095, 0.17],
+        slant: 0.02,
+        stroke: 0.02,
+        colon: true,
+        on: p.lamp(Lamp::SignalRed).into(),
+    };
+    site.near
+        .bar(black, f, -0.34, 0.34, -0.15, 0.15, 0.0, 0.09, 0);
+    site.clock(vec![f.moved(0.0, 0.0, 0.094)], Style::Digits(digits));
 }

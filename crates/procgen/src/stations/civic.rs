@@ -155,7 +155,12 @@ fn hall(site: &mut Site) {
             .always
             .push(Light::point(at.as_dvec3(), kelvin(4300.0), 260.0, 14.0));
     }
+    let at = (Vec2::from(CLOCK) - shift).extend(z(DECK[0]) - 0.3);
+    super::red_clock(site, &Frame::facing(at, -PI / 4.0));
 }
+
+/// Where the clock hangs from the deck, to read from the gates.
+const CLOCK: [f32; 2] = [1149.5, -1297.0];
 
 /// Wall with the loop on the outside.
 fn wall(a: Vec2, e: Vec2, z: f32) -> Frame {

@@ -116,6 +116,12 @@ for trips after midnight.  The simulation steps at a fixed 120 Hz for physics
 and 10 Hz for traffic and operations, and rendering interpolates.  Given the
 same seed, date, and inputs, the simulation repeats exactly.
 
+Clocks in the world show the game's time in Denver.  Give the building's mesh
+only the dial, and pass the faces and their style, e.g., hands or segments, to
+`Stage::clocks` for a landmark or `Site::clock` for a station.  `view/clocks.rs`
+replaces the small mesh of hands or digits each minute.  Never draw a time of day
+into a mesh or a texture.
+
 ## Stored ground
 
 The ground surface of a tile joins the terrain, roads, rails, walks, and

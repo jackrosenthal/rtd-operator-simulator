@@ -11,6 +11,7 @@ use super::masonry::{
 };
 use super::relief::{bar, bell, carve, cord, dome, garland, leaf, numeral, plate, shell, volute};
 use super::{Work, sign};
+use crate::clocks::{Shape, Style, numerals, turned};
 use crate::kit::{Builder, Frame, Skin, shade, skip};
 
 /// Centers of the arches.
@@ -1196,12 +1197,18 @@ fn wreath(w: &mut Work, f: &Frame, hoop: &Hoop) {
     );
 }
 
-/// Dial with Roman numerals and spade hands, at ten past ten.
+/// Dial with Roman numerals and spade hands.
 fn face(w: &mut Work, f: &Frame) {
     let dark = w.iron(0x17191a);
     let sides = if w.near() { 60 } else { 24 };
     let at = |a: f32, r: f32, d: f32| f.at(a.sin() * r, a.cos() * r, d);
     w.b.disc(w.k.dial, f.at(0.0, 0.0, 0.0), f.n, 1.3, sides);
+    let hands = Style::Hands {
+        reach: 1.2,
+        shape: Shape::Spade,
+        skin: dark,
+    };
+    w.clocks.push((f.moved(0.0, 0.0, 0.06), hands));
     if w.far() {
         return;
     }
@@ -1221,79 +1228,16 @@ fn face(w: &mut Work, f: &Frame) {
     if !w.near() {
         return;
     }
-    for h in 0..12 {
-        for k in 0..60 / 12 {
-            let a = (h as f32 + k as f32 / 5.0) / 12.0 * TAU;
-            let p = |r: f32, x: f32| {
-                let (o, t) = (Vec2::new(a.sin(), a.cos()), Vec2::new(a.cos(), -a.sin()));
-                let q = o * r + t * x;
-                f.at(q.x, q.y, 0.024)
-            };
-            // Minute blocks around the rim.
-            w.b.quad(
-                dark,
-                [p(1.2, -0.03), p(1.2, 0.03), p(1.29, 0.035), p(1.29, -0.035)],
-            );
-        }
-        let a = h as f32 / 12.0 * TAU;
-        let (o, t) = (Vec2::new(a.sin(), a.cos()), Vec2::new(a.cos(), -a.sin()));
-        let mut stroke = |x0: f32, x1: f32, wide: f32| {
-            let v = |r: f32, x: f32| {
-                let q = o * r + t * x;
-                f.at(q.x, q.y, 0.03)
-            };
-            w.b.quad(
-                dark,
-                [
-                    v(0.78, x0 - wide / 2.0),
-                    v(0.78, x0 + wide / 2.0),
-                    v(1.14, x1 + wide / 2.0),
-                    v(1.14, x1 - wide / 2.0),
-                ],
-            );
-        };
-        let numeral = [
-            "XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI",
-        ][h];
-        let width = |c: char| if c == 'I' { 0.062 } else { 0.135 };
-        let mut x = -numeral.chars().map(width).sum::<f32>() / 2.0;
-        for c in numeral.chars() {
-            let m = x + width(c) / 2.0;
-            match c {
-                'I' => stroke(m, m, 0.034),
-                'V' => {
-                    stroke(m, m - 0.045, 0.036);
-                    stroke(m, m + 0.045, 0.016);
-                }
-                _ => {
-                    stroke(m + 0.045, m - 0.045, 0.036);
-                    stroke(m - 0.045, m + 0.045, 0.016);
-                }
-            }
-            x += width(c);
-        }
-    }
-    let turn = |x: f32| x / 12.0 * TAU;
-    for (a, l, wide) in [(turn(10.17), 0.74, 0.07), (turn(2.0), 1.12, 0.045)] {
-        let v = |r: f32, x: f32| {
-            let q = Vec2::new(a.sin(), a.cos()) * r + Vec2::new(a.cos(), -a.sin()) * x;
-            f.at(q.x, q.y, 0.07)
-        };
+    for k in 0..60 {
+        let g = turned(f, k as f32 / 60.0);
+        let p = |r: f32, x: f32| g.at(x, r, 0.024);
+        // Minute blocks around the rim.
         w.b.quad(
             dark,
-            [
-                v(-0.18, -wide * 0.7),
-                v(-0.18, wide * 0.7),
-                v(l * 0.7, wide),
-                v(l * 0.7, -wide),
-            ],
-        );
-        w.b.tri(
-            dark,
-            [v(l * 0.7, -wide * 1.6), v(l * 0.7, wide * 1.6), v(l, 0.0)],
+            [p(1.2, -0.03), p(1.2, 0.03), p(1.29, 0.035), p(1.29, -0.035)],
         );
     }
-    w.b.disc(dark, f.at(0.0, 0.0, 0.08), f.n, 0.08, 16);
+    numerals(&mut w.b, dark, &f.moved(0.0, 0.0, 0.03), [0.78, 1.14]);
 }
 
 /// Carving that stands farther out, to read from across the street.

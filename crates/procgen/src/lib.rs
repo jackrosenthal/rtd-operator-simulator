@@ -2,6 +2,7 @@
 
 pub mod buildings;
 mod chunks;
+pub mod clocks;
 pub mod drape;
 pub mod facades;
 mod glyphs;

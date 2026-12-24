@@ -7,6 +7,7 @@ use super::Entry;
 use super::massing::{Massing, Part, RoofShape, points};
 use super::rock::Relief;
 use super::style::{Finish, Materials, hex};
+use crate::clocks::Style;
 use crate::facades::Detail;
 use crate::kit::{self, Builder, Frame, Skin};
 use crate::palette::Palette;
@@ -23,6 +24,8 @@ pub struct Stage<'a> {
     pub detail: Detail,
     /// Relative to the landmark until built.
     pub lights: Vec<Light>,
+    /// Relative to the landmark until built.
+    pub clocks: Vec<(Frame, Style)>,
     /// Steep ground from the elevation model.
     pub relief: Option<&'a Relief>,
     /// The entry's surveyed elevation, relative to the landmark's ground.
@@ -59,6 +62,7 @@ impl<'a> Stage<'a> {
             massing,
             detail,
             lights: Vec::new(),
+            clocks: Vec::new(),
             relief: None,
             datum: 0.0,
             ground,

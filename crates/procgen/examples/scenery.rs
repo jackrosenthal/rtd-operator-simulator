@@ -15,6 +15,7 @@ use rtd_core::pack;
 use rtd_core::world::{
     LaneKind, Prop, PropKind, RailGraph, RoadClass, RoadGraph, TERRAIN_CELLS, Tile,
 };
+use rtd_procgen::clocks::Clock;
 use rtd_procgen::facades::Detail;
 use rtd_procgen::kit::Builder;
 use rtd_procgen::landmarks::{self, Status};
@@ -222,7 +223,20 @@ fn main() -> Result<()> {
         renderer.flush_uploads();
         for time in &args.times {
             let start = Instant::now();
-            set_time(&mut scene, &args.date, time)?;
+            let minute = set_time(&mut scene, &args.date, time)?;
+            let hands: Vec<_> = place
+                .clocks
+                .iter()
+                .map(|c| {
+                    let mesh = renderer
+                        .uploader()
+                        .upload_lods(&[c.lod(&world.library.palette, minute)]);
+                    (
+                        scene.add(Instance::new(mesh, Transform::at(c.origin))),
+                        mesh,
+                    )
+                })
+                .collect();
             let dark = scene.environment.celestial().sun.z < -0.02;
             for &l in &place.lamps {
                 scene.instance_mut(l).emissive = dark as u8 as f32;
@@ -242,6 +256,10 @@ fn main() -> Result<()> {
             }
             for l in lit {
                 scene.remove_light(l);
+            }
+            for (instance, mesh) in hands {
+                scene.remove(instance);
+                renderer.uploader().free_mesh(mesh);
             }
             let file = args.out.join(format!("{name}-{time}{}.png", args.tag));
             capture.save_png(renderer.gpu(), &file)?;
@@ -264,8 +282,8 @@ fn main() -> Result<()> {
 }
 
 /// Sets the hour, or finds the moment in the evening when the sun reaches the
-/// height that a name stands for.
-fn set_time(scene: &mut Scene, date: &str, time: &str) -> Result<()> {
+/// height that a name stands for.  Returns the minute of the day.
+fn set_time(scene: &mut Scene, date: &str, time: &str) -> Result<u32> {
     let (month, day) = date.split_once('-').context("date is month-day")?;
     let (month, day): (u32, u32) = (month.parse()?, day.parse()?);
     let offset = if (3..11).contains(&month) { 6.0 } else { 7.0 };
@@ -274,23 +292,25 @@ fn set_time(scene: &mut Scene, date: &str, time: &str) -> Result<()> {
         e.unix_time = utc(2026, month, day, hour + offset);
         e.celestial().sun.z.asin().to_degrees()
     };
+    let minute = |hour: f64| (hour * 60.0) as u32;
     let altitude = match time {
         "day" => {
             at(11.0);
-            return Ok(());
+            return Ok(11 * 60);
         }
         "dusk" => -4.0,
         "night" => -20.0,
         hour => {
-            at(hour.parse().context("times are hours or names")?);
-            return Ok(());
+            let hour = hour.parse().context("times are hours or names")?;
+            at(hour);
+            return Ok(minute(hour));
         }
     };
     let mut hour = 14.0;
     while at(hour) > altitude {
         hour += 0.02;
     }
-    Ok(())
+    Ok(minute(hour))
 }
 
 /// A bus's headlights, 1.5 m below the driver's eyes.
@@ -404,6 +424,7 @@ struct Populated {
     lamps: Vec<InstanceId>,
     /// Lit after dark.
     lights: Vec<Light>,
+    clocks: Vec<Clock>,
 }
 
 fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> Result<Populated> {
@@ -421,13 +442,15 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
     let built: Vec<_> =
         pool.install(|| ids.par_iter().map(|id| build(world, *id, center)).collect());
     let up = world.library.palette.uploader();
-    let (mut handles, mut lamps, mut lights) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut handles, mut lamps) = (Vec::new(), Vec::new());
+    let (mut lights, mut clocks) = (Vec::new(), Vec::new());
     let (mut bytes, mut own, mut worst) = (0, 0, Vec::new());
     for (id, (placed, furniture, took)) in ids.iter().zip(built) {
         worst.push((took, *id));
         let instances = furniture.populate(scene);
         lamps.extend(furniture.lamps.iter().map(|&l| instances[l]));
         lights.extend(furniture.lights);
+        clocks.extend(furniture.clocks);
         for l in &furniture.always {
             scene.add_light(*l);
         }
@@ -494,6 +517,7 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
             handles.push(mesh);
             scene.add(Instance::new(mesh, Transform::at(b.origin)));
         }
+        clocks.extend(b.clocks);
         if b.origin.truncate().distance(center) < 1500.0 {
             lights.extend(b.lights);
         }
@@ -514,6 +538,7 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
         meshes: handles,
         lamps,
         lights,
+        clocks,
     })
 }
 

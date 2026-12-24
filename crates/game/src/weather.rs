@@ -1,6 +1,7 @@
 //! Weather for a date, drawn from Denver's climate.
 
 use glam::Vec2;
+use jiff::Timestamp;
 use jiff::civil::Date;
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg64;
@@ -296,4 +297,30 @@ pub fn unix_time(date: Date, time: f64) -> f64 {
         .map_or(0.0, |z| z.timestamp().as_second() as f64)
         - 43_200.0
         + time
+}
+
+/// Minute of the day on Denver's clocks, from minutes since 1970.
+pub fn minute_of_day(minutes: i64) -> u32 {
+    Timestamp::from_second(minutes * 60)
+        .and_then(|t| t.in_tz("America/Denver"))
+        .map_or(0, |z| z.hour() as u32 * 60 + z.minute() as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::date;
+
+    use super::*;
+
+    #[test]
+    fn service_times_become_clock_times() {
+        let shown = |day, time: f64| minute_of_day((unix_time(day, time * 3600.0) / 60.0) as i64);
+        assert_eq!(shown(date(2026, 1, 15), 8.5), 8 * 60 + 30);
+        assert_eq!(shown(date(2026, 7, 15), 8.5), 8 * 60 + 30);
+        assert_eq!(shown(date(2026, 7, 15), 25.5), 90);
+        // The night that clocks move ahead at 2.
+        assert_eq!(shown(date(2026, 3, 7), 25.5), 90);
+        assert_eq!(shown(date(2026, 3, 7), 26.5), 3 * 60 + 30);
+        assert_eq!(shown(date(2026, 3, 8), 8.0), 8 * 60);
+    }
 }

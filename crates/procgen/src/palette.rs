@@ -53,7 +53,7 @@ pub enum Align {
 }
 
 /// Lettering style; `height` is the height of a capital in meters.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Text {
     pub font: Font,
     pub height: f32,

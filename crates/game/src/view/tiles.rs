@@ -28,6 +28,7 @@ use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Conditions, LoadedTile, TileEvent};
 use rustc_hash::FxHashMap;
 
+use super::clocks::Clocks;
 use super::signals::Signals;
 use crate::sim::Sim;
 
@@ -95,6 +96,7 @@ struct Dressing {
     lights: Vec<Light>,
     shining: Vec<LightId>,
     signals: Signals,
+    clocks: Clocks,
     rests: Vec<Rest>,
 }
 
@@ -125,6 +127,7 @@ struct Monument {
     fineness: f64,
     meshes: Vec<Mesh>,
     lights: Vec<Light>,
+    clocks: Clocks,
 }
 
 struct Landmark {
@@ -136,6 +139,7 @@ struct Landmark {
     shown: Owned,
     lights: Vec<Light>,
     shining: Vec<LightId>,
+    clocks: Clocks,
 }
 
 pub struct Tiles {
@@ -333,7 +337,7 @@ impl Tiles {
             self.unload(scene, id);
         }
         for (_, l) in self.landmarks.drain() {
-            remove_landmark(scene, self.palette.uploader(), l);
+            remove_landmark(scene, &self.palette, l);
         }
         if let Some(h) = self.horizon.take() {
             remove(scene, self.palette.uploader(), vec![h]);
@@ -563,7 +567,7 @@ impl Tiles {
                     self.refurnished = true;
                     let old = e.scenery.replace(dress(scene, *s));
                     if let Some(old) = old {
-                        undress(scene, &up, old);
+                        undress(scene, &self.palette, old);
                     }
                 }
                 _ => free(&up, &s.meshes),
@@ -578,6 +582,7 @@ impl Tiles {
                             scene.remove_light(id);
                         }
                         l.lights = m.lights;
+                        std::mem::replace(&mut l.clocks, m.clocks).remove(scene, &self.palette);
                         (l.settled, l.range) = (m.settled, m.range);
                         (l.fineness, l.ordered) = (m.fineness, false);
                     }
@@ -625,7 +630,7 @@ impl Tiles {
             remove(scene, up, s);
         }
         if let Some(s) = e.scenery {
-            undress(scene, up, s);
+            undress(scene, &self.palette, s);
         }
     }
 
@@ -646,7 +651,7 @@ impl Tiles {
                 if share < TINY * 0.8
                     && let Some(l) = self.landmarks.remove(&i)
                 {
-                    remove_landmark(scene, self.palette.uploader(), l);
+                    remove_landmark(scene, &self.palette, l);
                 }
                 continue;
             }
@@ -666,6 +671,7 @@ impl Tiles {
                     shown: Vec::new(),
                     lights: Vec::new(),
                     shining: Vec::new(),
+                    clocks: Clocks::default(),
                 };
                 self.landmarks.insert(i, l);
             }
@@ -704,14 +710,15 @@ impl Tiles {
                         fineness,
                         meshes,
                         lights: b.lights,
+                        clocks: Clocks::new(b.clocks),
                     },
                 )
             });
         }
     }
 
-    /// Switches street lamps by the sun, each tile at a slightly different
-    /// moment.
+    /// Sets the clocks, and switches street lamps by the sun, each tile at a
+    /// slightly different moment.
     fn light(&mut self, scene: &mut Scene, eye: DVec2) {
         let sun = scene.environment.celestial().sun.z;
         for (id, e) in &mut self.entries {
@@ -730,10 +737,12 @@ impl Tiles {
                 &mut s.shining,
                 dark && away(*id, eye) < LIT,
             );
+            s.clocks.update(scene, &self.palette);
         }
         for (i, l) in &mut self.landmarks {
             let near = landmarks::entries()[*i].plan().distance(eye) < LIT * 2.0;
             shine(scene, &l.lights, &mut l.shining, sun < -0.02 && near);
+            l.clocks.update(scene, &self.palette);
         }
     }
 }
@@ -788,6 +797,7 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
         lamps: s.furniture.lamps.iter().map(|&l| instances[l]).collect(),
         glowing: false,
         signals: Signals::new(&s.furniture, &instances),
+        clocks: Clocks::new(s.furniture.clocks),
         rests: s.furniture.rests,
         lights: s.furniture.lights,
         shining: Vec::new(),
@@ -795,8 +805,9 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
     }
 }
 
-fn undress(scene: &mut Scene, up: &Uploader, s: Dressing) {
-    remove(scene, up, s.meshes);
+fn undress(scene: &mut Scene, palette: &Palette, mut s: Dressing) {
+    s.clocks.remove(scene, palette);
+    remove(scene, palette.uploader(), s.meshes);
     for i in s.instances {
         scene.remove(i);
     }
@@ -805,8 +816,9 @@ fn undress(scene: &mut Scene, up: &Uploader, s: Dressing) {
     }
 }
 
-fn remove_landmark(scene: &mut Scene, up: &Uploader, l: Landmark) {
-    remove(scene, up, l.shown);
+fn remove_landmark(scene: &mut Scene, palette: &Palette, mut l: Landmark) {
+    l.clocks.remove(scene, palette);
+    remove(scene, palette.uploader(), l.shown);
     for id in l.shining {
         scene.remove_light(id);
     }

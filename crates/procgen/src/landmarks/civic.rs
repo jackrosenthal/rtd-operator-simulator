@@ -3,16 +3,17 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use glam::{Vec2, Vec3};
-use rtd_render::Surface;
+use rtd_render::{Material, Surface, srgb};
 
 use super::forms::{
-    arch, arched_panel, archivolt, clock, colonnade, colorado_flag, column, lattice, pediment,
-    ring_of_columns, stairs, us_flag,
+    Dial, arch, arched_panel, archivolt, clock, colonnade, colorado_flag, column, lattice,
+    pediment, ring_of_columns, stairs, us_flag,
 };
 use super::massing::{RoofShape, profile};
 use super::neon;
 use super::stage::{Stage, circle, plan};
 use super::style::{Finish, Glow, Pattern};
+use crate::clocks::Shape;
 use crate::kit::{self, Frame, Skin, skip};
 use crate::palette::{Font, Glass, Lamp, Text};
 
@@ -175,7 +176,23 @@ pub fn dandf_tower(s: &mut Stage) {
                 skip::BACK,
             );
         }
-        clock(s, &f, 0.0, 53.0, r, 0.22, true);
+        // Cream numerals on slate-colored glass, which glow at night.
+        let glow = |name: &str, color: u32, nits: f32| {
+            s.m.custom(name, |_| Material {
+                emissive: srgb(color).map(|c| c * nits),
+                weathered: false,
+                ..Material::plain(srgb(color), 0.4)
+            })
+            .into()
+        };
+        let dial = Dial {
+            face: Some(glow("dandf-dial", 0x7c868c, 6.0)),
+            marks: glow("dandf-numerals", 0xf3ebbd, 40.0),
+            roman: true,
+            hands: s.matte(0x141416),
+            shape: Shape::Spade,
+        };
+        clock(s, &f, 0.0, 53.0, r, 0.22, &dial);
         // Open loggia with three tall arches and a balcony.
         for i in -1..=1 {
             arched_panel(
@@ -559,7 +576,12 @@ pub fn city_hall(s: &mut Stage) {
     for q in 0..4 {
         let a = front.n.y.atan2(front.n.x) + q as f32 * FRAC_PI_2;
         let g = Frame::facing(c + Vec3::new(a.cos(), a.sin(), 0.0) * 2.85, a);
-        clock(s, &g, 0.0, 39.7, 1.25, 0.12, true);
+        let dial = Dial {
+            roman: true,
+            shape: Shape::Spade,
+            ..Dial::lit(s)
+        };
+        clock(s, &g, 0.0, 39.7, 1.25, 0.12, &dial);
     }
     let gold = Skin::from(s.m.gold_lit);
     s.b.lathe(gold, c, &[(0.5, 45.4), (0.55, 46.2), (0.0, 47.6)], 6);
@@ -1313,7 +1335,15 @@ pub fn east_high(s: &mut Stage) {
         for u in [-2.2, 0.0, 2.2] {
             arched_panel(&mut s.b, s.p.void.into(), &g, [u, 22.2], 1.3, 29.6, 0.08, 6);
         }
-        clock(s, &side.moved(0.0, 0.0, q), 0.0, 36.0, 1.8, 0.1, true);
+        let bronze = s.matte(0x3d3a34);
+        let dial = Dial {
+            face: Some(s.paint(0x7fa88e)),
+            marks: bronze,
+            roman: true,
+            hands: bronze,
+            shape: Shape::Spade,
+        };
+        clock(s, &side.moved(0.0, 0.0, q), 0.0, 36.0, 1.8, 0.1, &dial);
         for u in [-q, q] {
             let p = side.at(u, 0.0, q).truncate();
             let steps = [(0.7, 0.0), (0.7, 1.6), (0.0, 3.4)];
@@ -2002,7 +2032,8 @@ pub fn boulder_courthouse(s: &mut Stage) {
         [21.5, 26.0],
         [-11.0, -2.5],
     );
-    clock(s, &f.moved(0.0, 0.0, -2.5), 0.0, 23.6, 1.3, 0.1, true);
+    let dial = Dial::lit(s);
+    clock(s, &f.moved(0.0, 0.0, -2.5), 0.0, 23.6, 1.3, 0.1, &dial);
     let trim = s.tint(Surface::Stone, 0xd8ccb8);
     for u in [-6.0, -2.0, 2.0, 6.0] {
         s.b.bar(trim, &f, u - 0.5, u + 0.5, 3.0, 17.6, 0.5, 1.0, skip::BACK);

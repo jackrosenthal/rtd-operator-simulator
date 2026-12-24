@@ -21,8 +21,9 @@ use rtd_render::{
 use rtd_world::surface::Ground;
 
 use crate::buildings::district::{District, district};
+use crate::clocks::{Clock, Style};
 use crate::facades::Detail;
-use crate::kit::{Builder, Rng, contains, ring};
+use crate::kit::{Builder, Frame, Rng, contains, ring};
 use crate::palette::Palette;
 use crate::stations::Service;
 use crate::streets::{Streets, Track};
@@ -50,6 +51,7 @@ pub struct Furniture {
     pub trees: Vec<usize>,
     /// Where people sit, lean, or have to walk around.
     pub rests: Vec<Rest>,
+    pub clocks: Vec<Clock>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -300,6 +302,11 @@ impl<'a> Site<'a> {
 
     pub fn light(&mut self, light: Light) {
         self.out.lights.push(light);
+    }
+
+    /// Adds a clock with faces relative to the origin.
+    pub fn clock(&mut self, faces: Vec<Frame>, style: Style) {
+        self.out.clocks.push(Clock::new(self.origin, faces, style));
     }
 
     pub fn finish(mut self) -> Furniture {

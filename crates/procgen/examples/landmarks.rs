@@ -206,27 +206,28 @@ fn main() -> Result<()> {
             cast_shadows: false,
             ..Instance::new(mesh, Transform::at(v.camera.position.with_z(0.0)))
         });
-        let mut lights = Vec::new();
+        let (mut lights, mut clocks) = (Vec::new(), Vec::new());
         for e in landmarks::entries() {
             let d = e.plan().distance(v.camera.position.truncate());
             if e.status != Status::Modeled || d > 60_000.0 || (e.height as f64) < d * v.least {
                 continue;
             }
-            let (meshes, origin, lamps) = built.entry(e.id.clone()).or_insert_with(|| {
+            let (meshes, origin, lamps, faces) = built.entry(e.id.clone()).or_insert_with(|| {
                 let ground = std::cell::RefCell::new(&mut world);
                 let height = |p| ground.borrow_mut().height(p).or_else(|| far(&horizon, p));
                 let b = landmarks::build(e, &palette, &materials, DAY, &streets, height);
                 let meshes: Vec<_> = b.pieces.iter().map(|p| up.upload_lods(p)).collect();
-                (meshes, b.origin, b.lights)
+                (meshes, b.origin, b.lights, b.clocks)
             });
             for mesh in meshes.iter() {
                 scene.add(Instance::new(*mesh, Transform::at(*origin)));
             }
+            clocks.extend(faces.iter().cloned());
             if d < 1500.0 {
                 lights.extend(lamps.iter().cloned());
             }
         }
-        scenes.push((scene, lights));
+        scenes.push((scene, lights, clocks));
     }
     renderer.flush_uploads();
     let capture = Capture::new(renderer.gpu(), args.width, args.width * 9 / 16);
@@ -234,13 +235,20 @@ fn main() -> Result<()> {
     let (month, day): (u32, u32) = (month.parse()?, day.parse()?);
     for hour in &args.hours {
         let night = !(7.0..18.5).contains(hour);
-        for (v, (scene, lights)) in views.iter().zip(&mut scenes) {
+        for (v, (scene, lights, clocks)) in views.iter().zip(&mut scenes) {
             let offset = if (3..11).contains(&month) { 6.0 } else { 7.0 };
             scene.environment.unix_time = utc(2026, month, day, hour + offset);
             let ids: Vec<_> = lights
                 .iter()
                 .filter(|_| night)
                 .map(|l| scene.add_light(*l))
+                .collect();
+            let hands: Vec<_> = clocks
+                .iter()
+                .map(|c| {
+                    let mesh = up.upload_lods(&[c.lod(&palette, (hour * 60.0) as u32)]);
+                    scene.add(Instance::new(mesh, Transform::at(c.origin)))
+                })
                 .collect();
             scene.cut();
             // Long steps let the exposure settle.
@@ -250,6 +258,9 @@ fn main() -> Result<()> {
             }
             for id in ids {
                 scene.remove_light(id);
+            }
+            for id in hands {
+                scene.remove(id);
             }
             let file = args.out.join(format!("{}-{hour:02.0}.png", v.name));
             capture.save_png(renderer.gpu(), &file)?;

@@ -10,6 +10,7 @@ use rtd_render::{Light, Surface, kelvin};
 use rtd_world::surface::halls::{AIRPORT, DOWNTOWN_BOULDER};
 
 use super::shell::{Shell, outline, shell};
+use crate::clocks::{Shape, Style};
 use crate::kit::{Color, Frame, Skin, WHITE, bounding_box, contains, rgb, skip};
 use crate::palette::{Align, Font, Lamp, Logo, Text};
 use crate::props::Site;
@@ -32,6 +33,8 @@ struct Hall {
     /// Wall behind the curb where riders wait, with glass toward the lobby.
     lobby: Option<[[f32; 2]; 2]>,
     round: bool,
+    /// Place of a clock with red digits, and the direction it faces.
+    clock: Option<([f32; 2], f32)>,
     /// Strips paved between two corners each, where no street reaches.
     walks: &'static [[[f32; 2]; 2]],
     /// Below the street, with the lane in a tunnel.
@@ -61,6 +64,7 @@ const HALLS: [Hall; 3] = [
         trim: rgb(0x3f8f8c),
         lobby: Some([[-23621.3, 29409.5], [-23607.6, 29355.6]]),
         round: false,
+        clock: None,
         walks: &[],
         sunk: false,
     },
@@ -116,6 +120,7 @@ const HALLS: [Hall; 3] = [
         trim: rgb(0xb3302c),
         lobby: None,
         round: false,
+        clock: Some(([-21437.35, 30213.5], 0.0)),
         walks: &[],
         sunk: true,
     },
@@ -137,6 +142,7 @@ const HALLS: [Hall; 3] = [
         trim: rgb(0x8d9194),
         lobby: None,
         round: true,
+        clock: None,
         walks: &[[[27846.0, 10610.0], [27991.0, 10622.6]]],
         sunk: false,
     },
@@ -407,6 +413,10 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
         }
         if fine {
             clock(site, h, &ring, base);
+            if let Some((at, heading)) = h.clock {
+                let at = (Vec2::from(at) - shift).extend(base + 3.0);
+                super::red_clock(site, &Frame::facing(at, heading));
+            }
         }
     }
     let (center, _, half) = bounding_box(world);
@@ -553,6 +563,10 @@ fn clock(site: &mut Site, h: &Hall, ring: &[Vec2], base: f32) {
         let q = f.moved(s * 0.8, c * 0.8, 0.28);
         b.rect(ink, &q, -0.03, 0.03, -0.03, 0.03, 0.0);
     }
-    b.rect(ink, &f, -0.035, 0.035, -0.1, 0.72, 0.285);
-    b.rect(ink, &f, -0.1, 0.5, -0.04, 0.04, 0.29);
+    let hands = Style::Hands {
+        reach: 0.72,
+        shape: Shape::Bar,
+        skin: ink,
+    };
+    site.clock(vec![f.moved(0.0, 0.0, 0.285)], hands);
 }

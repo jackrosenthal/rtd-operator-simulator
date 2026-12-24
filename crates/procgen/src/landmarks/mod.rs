@@ -36,6 +36,7 @@ pub use stage::Stage;
 pub use style::{Finish, Glow, Materials};
 pub(crate) use union::{PAVING, paving};
 
+use crate::clocks::Clock;
 use crate::facades::Detail;
 use crate::kit;
 use crate::palette::Palette;
@@ -183,6 +184,7 @@ pub struct Built {
     pub pieces: Vec<Vec<Lod>>,
     /// In world coordinates, for use after dark.
     pub lights: Vec<Light>,
+    pub clocks: Vec<Clock>,
 }
 
 /// Models one landmark as of a day of the year.  `ground` gives the finished
@@ -212,7 +214,7 @@ pub fn build(
         return union::build(trains, origin, palette, materials, day, &ground);
     }
     let way = passage(entry, massing, streets, origin);
-    let mut lights = Vec::new();
+    let (mut lights, mut clocks) = (Vec::new(), Vec::new());
     let lods = [
         (Detail::Near, 0.42),
         (Detail::Middle, 0.1),
@@ -233,6 +235,7 @@ pub fn build(
         }
         if detail == Detail::Near {
             lights = std::mem::take(&mut stage.lights);
+            clocks = std::mem::take(&mut stage.clocks);
         }
         Lod {
             mesh: stage.b.finish(),
@@ -246,6 +249,7 @@ pub fn build(
         origin,
         pieces: vec![lods.into()],
         lights,
+        clocks: Clock::join(origin, clocks),
     }
 }
 

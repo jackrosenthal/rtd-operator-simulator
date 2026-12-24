@@ -27,6 +27,7 @@ use rtd_render::{Light, Lod, kelvin};
 
 use super::Built;
 use super::style::Materials;
+use crate::clocks::{Clock, Style};
 use crate::facades::Detail;
 use crate::kit::{Builder, Frame, Skin, rgb};
 use crate::palette::Palette;
@@ -53,6 +54,8 @@ struct Work<'a> {
     grain: f32,
     /// At night, relative to the landmark until built.
     lights: Vec<Light>,
+    /// Relative to the landmark until built.
+    clocks: Vec<(Frame, Style)>,
     /// Day of the year.
     day: u32,
     /// Elevation of the finished ground, relative to the landmark.
@@ -218,7 +221,7 @@ pub fn build(
     let k = Skins::new(m);
     let f = street(origin);
     let pieces: &[_] = if trains { &TRAINS } else { &STATION };
-    let mut lights = Vec::new();
+    let (mut lights, mut clocks) = (Vec::new(), Vec::new());
     let pieces = pieces.iter().map(|&(draw, sizes)| {
         let levels = [
             // Ultra from across the plaza, and High only up close.
@@ -238,12 +241,14 @@ pub fn build(
                     detail,
                     grain,
                     lights: Vec::new(),
+                    clocks: Vec::new(),
                     day,
                     ground: &ground,
                 };
                 draw(&mut w, &f);
                 if i == 0 {
                     lights.append(&mut w.lights);
+                    clocks.append(&mut w.clocks);
                 }
                 Lod {
                     mesh: scaled(w.b, &k),
@@ -260,6 +265,7 @@ pub fn build(
         origin,
         pieces,
         lights,
+        clocks: Clock::join(origin, clocks),
     }
 }
 

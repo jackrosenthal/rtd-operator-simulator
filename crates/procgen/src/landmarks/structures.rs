@@ -6,7 +6,7 @@ use glam::{Vec2, Vec3};
 use rtd_render::Surface;
 
 use super::civic::sign;
-use super::forms::{arched_panel, clock, lattice, lattice_tower};
+use super::forms::{Dial, arched_panel, clock, lattice, lattice_tower};
 use super::massing::{RoofShape, profile};
 use super::neon;
 use super::stage::{Stage, circle, plan};
@@ -938,7 +938,8 @@ pub fn bell_tower(s: &mut Stage) {
         let g = f.turned(q as f32 * FRAC_PI_2).moved(0.0, 0.0, r);
         s.b.bar(trim, &g, -r - 0.3, r + 0.3, 20.6, 21.6, -1.2, 0.3, 0);
         s.b.bar(trim, &g, -r - 0.3, r + 0.3, 29.4, 30.8, -1.2, 0.3, 0);
-        clock(s, &g.moved(0.0, 0.0, -0.5), 0.0, 17.6, 1.9, 0.1, true);
+        let dial = Dial::lit(s);
+        clock(s, &g.moved(0.0, 0.0, -0.5), 0.0, 17.6, 1.9, 0.1, &dial);
         arched_panel(
             &mut s.b,
             s.p.glass(Glass::Dark).into(),

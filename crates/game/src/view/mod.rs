@@ -2,6 +2,7 @@
 
 pub mod bodies;
 pub mod camera;
+pub mod clocks;
 mod consist;
 mod crowd;
 mod displays;
