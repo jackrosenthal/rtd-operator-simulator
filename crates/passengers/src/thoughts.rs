@@ -644,6 +644,18 @@ fn lines(cause: Cause) -> &'static [Line] {
         Cause::StrollerTrouble => &[
             L(PARENT, "[Fold, you stupid thing. Fold.|Baby in one arm, stroller in the other, fare in my teeth.]"),
         ],
+        Cause::StrollerRefused => &[
+            L(ANY, "[I told them why. I shouldn't have to tell the whole bus.|If I could fold this, I would have folded this.]"),
+        ],
+        Cause::OwnDogUnruly => &[
+            L(ANY, "[Not here. Please, not here.|Everybody's looking at us.]"),
+        ],
+        Cause::UnrulyDog { .. } => &[
+            L(ANY, "[That dog is too close.|Is that leash going to hold?|Nobody move. Just sit still.]"),
+        ],
+        Cause::PetTurnedAway => &[
+            L(ANY, "[A carrier. For a dog this size?|It's four stops. We could have walked by now.]"),
+        ],
         Cause::FoundSeat => &[
             L(ANY, "[Oh, a seat.|Sit. Finally.|Window seat. Perfect.]"),
             L(TIRED, "[I may never stand up again.|Off my feet. Oh, that's good.]"),

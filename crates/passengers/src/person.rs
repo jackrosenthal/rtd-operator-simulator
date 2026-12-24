@@ -94,6 +94,27 @@ impl Person {
     pub fn stroller(&self) -> bool {
         self.has(|i| matches!(i, Item::Stroller { .. }))
     }
+
+    /// A disability of the child or the adult rules folding out.
+    pub fn needs_stroller_open(&self) -> bool {
+        self.has(|i| matches!(i, Item::Stroller { needed: true, .. }))
+    }
+
+    /// Rides in a securement area.
+    pub fn takes_area(&self) -> bool {
+        self.wheeled() || self.needs_stroller_open()
+    }
+
+    pub fn dog(&self) -> Option<Dog> {
+        let leashed = self.belongings.iter().find_map(|i| match i {
+            Item::Dog(d) => Some(*d),
+            _ => None,
+        });
+        match self.vision {
+            Vision::Blind { guide: Guide::Dog } => Some(Dog::Service),
+            _ => leashed,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -386,6 +407,8 @@ pub enum Item {
     },
     Stroller {
         child_age_months: u8,
+        /// See `Person::needs_stroller_open`.
+        needed: bool,
     },
     /// Kept close, and may hold everything the rider owns.
     LargeBags {
@@ -402,8 +425,16 @@ pub enum Item {
     Phone,
     Laptop,
     PetCarrier,
+    /// On a leash.  A guide dog is part of `Vision::Blind` instead.
+    Dog(Dog),
     Flowers,
     TeamFlag,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Dog {
+    Service,
+    Pet,
 }
 
 /// Each trait runs from 0 to 1, and is drawn independently of who the rider

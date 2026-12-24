@@ -1473,6 +1473,11 @@ impl Sim {
             },
             EventKind::MedicalEmergency => RiderEventKind::MedicalEmergency,
             EventKind::LeftForCare => RiderEventKind::LeftForCare,
+            &EventKind::StrollerBoarded { folded, needed } => {
+                RiderEventKind::StrollerBoarded { folded, needed }
+            }
+            EventKind::StrollerRefused => RiderEventKind::StrollerRefused,
+            EventKind::AnimalUnruly => RiderEventKind::AnimalUnruly,
             EventKind::Disturbance { level, .. } if *level > 0.6 => {
                 RiderEventKind::Disturbance { violent: false }
             }
@@ -1990,6 +1995,12 @@ impl Sim {
     }
 
     pub fn talk(&mut self, action: people::OperatorAction) {
+        use people::OperatorAction as A;
+        match action {
+            A::AskAboutAnimal { rider } => self.act(Action::AskAboutAnimal(rider.0)),
+            A::ControlAnimal { .. } => self.act(Action::ControlAnimal),
+            _ => {}
+        }
         self.riders.act(PLAYER, action);
     }
 

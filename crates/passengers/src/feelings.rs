@@ -10,6 +10,7 @@ use crate::mind::{Cause, Emotion, Thought};
 use crate::person::*;
 use crate::rest::FixtureKind;
 use crate::speech::Act;
+use crate::stroller::Stroller;
 use crate::thoughts::{self, Facts, Topic as ThoughtTopic, spoken_stop};
 use crate::world::{Canyon, Phase, World, hour_of};
 use crate::{RiderId, VehicleId};
@@ -460,7 +461,8 @@ impl World {
 
         // The cabin.
         let packed = ((load / seats - 1.05) / 0.4).clamp(0.0, 1.0);
-        let standing = settled && self.riders[i].seat.is_none() && !self.riders[i].person.wheeled();
+        let r = &self.riders[i];
+        let standing = settled && r.seat.is_none() && r.securement.is_none();
         self.riders[i].mind.needs.space = packed;
         if packed > 0.3 && !self.riders[i].plan.crowd_noted && self.chance(i, 0.03) {
             self.riders[i].plan.crowd_noted = true;
@@ -528,6 +530,7 @@ impl World {
             }
         }
         self.mind_the_neighbors(i, c);
+        self.mind_the_dog(i, c);
         self.act_out(i, c);
     }
 
@@ -1317,6 +1320,9 @@ impl World {
             OperatorAction::Answer { rider, tone } => {
                 let Some(i) = of(self, rider) else { return };
                 let asked = self.riders[i].plan.question.take();
+                if matches!(asked, Some((Question::StrollerOpen { .. }, _))) {
+                    self.riders[i].plan.stroller = Stroller::Allowed;
+                }
                 if tone == Tone::Curt {
                     self.feel(i, Cause::OperatorCurt, Emotion::Frustrated, 0.28);
                     self.feel(i, Cause::OperatorCurt, Emotion::Embarrassed, 0.15);
@@ -1335,7 +1341,11 @@ impl World {
             }
             OperatorAction::Refuse { rider } => {
                 let Some(i) = of(self, rider) else { return };
-                self.riders[i].plan.question = None;
+                match self.riders[i].plan.question.take() {
+                    Some((Question::StrollerOpen { .. }, _)) => return self.asked_to_fold(i),
+                    Some((Question::PetAboard, _)) => return self.talk_of_dog(i, c, action),
+                    _ => {}
+                }
                 for r in &mut self.riders {
                     if r.id == rider || r.leader == Some(rider) {
                         r.plan.off_here = None;
@@ -1461,6 +1471,14 @@ impl World {
                     self.feel(i, Cause::OperatorCurt, Emotion::Angry, 0.25);
                     self.provoke(i);
                 }
+            }
+            OperatorAction::AskToFold { rider } => {
+                let Some(i) = of(self, rider) else { return };
+                self.asked_to_fold(i);
+            }
+            OperatorAction::AskAboutAnimal { rider } | OperatorAction::ControlAnimal { rider } => {
+                let Some(i) = of(self, rider) else { return };
+                self.talk_of_dog(i, c, action);
             }
             OperatorAction::HandleBags { rider, bay } => self.handle_bags(c, rider, bay),
             OperatorAction::CountLine => self.count_line(c),
@@ -1596,6 +1614,11 @@ impl World {
                 EventKind::Boarded { .. } if rider.0.is_multiple_of(2) => {
                     (0.8, OperatorAction::Greet { tone })
                 }
+                EventKind::Spoke(Speech {
+                    question: Some(Question::StrollerOpen { needed: false }),
+                    ..
+                }) => (1.5, OperatorAction::AskToFold { rider }),
+                EventKind::AnimalUnruly => (2.0, OperatorAction::ControlAnimal { rider }),
                 EventKind::Spoke(s) if s.question.is_some() => {
                     (1.2, OperatorAction::Answer { rider, tone })
                 }

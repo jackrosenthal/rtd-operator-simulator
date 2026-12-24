@@ -21,12 +21,12 @@ A change is **done** once a scripted scene has shown the rule in play.
 
 | Article | Procedure | State |
 |---|---|---|
-| 79 | Yield-to-bus light: full stop, doors cycled, and left signal | Built; more drivers yield to the light: open |
+| 79 | Yield-to-bus light: full stop, doors cycled, and left signal | Done |
 | 33, 66 | Following distance, longer in rain and with standing customers | Built |
 | 16 | Wait behind a bus at a shared stop, and then pull forward | Done |
 | 2 (4B) | Second stop for a customer who is blind | Done |
-| 2 (D), 7 | Strollers folded, and stowed behind the securement area | Open |
-| 2 (4G), 74 | Service animals, pets, and message 28 for an aggressive animal | Open |
+| 2 (D), 7 | Strollers folded, and stowed behind the securement area | Done |
+| 2 (4G), 74 | Service animals, pets, and message 28 for an aggressive animal | Done |
 | 8 | Bicycles: neutral and parking brake set, and a bay when the rack is full | Done |
 | 2 (3) | Three-hour pass with the pass-up form | Done |
 | 13 | Bus priority signals, only at the places which a source names | Open |

@@ -2,6 +2,7 @@
 //! what they think, and what they do at stops and on board.
 
 mod activity;
+mod animal;
 mod arrivals;
 mod baggage;
 mod behavior;
@@ -22,6 +23,7 @@ mod rest;
 mod rider;
 pub mod scripted;
 mod speech;
+mod stroller;
 mod thoughts;
 mod tickets;
 mod trip;

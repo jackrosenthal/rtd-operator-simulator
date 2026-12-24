@@ -133,7 +133,10 @@ pub(crate) fn carry(
     let mut busy_now = [0, 1].map(|k| busy[k] || held[k].is_some());
 
     let mut props = stage.props.clone();
-    if sits || matches!(stage.activity, A::SootheChild | A::FoldStroller) {
+    let folded_up = props
+        .iter()
+        .any(|p| matches!(p, Prop::Stroller { folded: true, .. }));
+    if sits || folded_up || matches!(stage.activity, A::SootheChild | A::FoldStroller) {
         take_out(&mut props);
     }
     out.extend(chore(p, stage, m, &mut props, &mut busy_now));
@@ -219,6 +222,21 @@ pub(crate) fn carry(
                     }
                     p.turn -= 0.10;
                     Spot::Roll(0.0, y)
+                }
+                Prop::Stroller { folded: true, .. } if !sits => {
+                    let hung = Hung::stroller(1.0);
+                    if !busy_now[main] {
+                        let y = 0.13 * m.hand.sign();
+                        reach(
+                            p,
+                            main,
+                            stage,
+                            hung.point(Vec3::new(0.40, y, 1.03)),
+                            Vec3::Y,
+                        );
+                        busy_now[main] = true;
+                    }
+                    Spot::Held(hung)
                 }
                 Prop::Stroller { .. } if !sits => {
                     for (k, busy) in busy_now.iter_mut().enumerate() {

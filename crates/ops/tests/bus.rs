@@ -304,6 +304,34 @@ fn a_mobility_aid_left_behind_needs_dispatch() {
     }
 }
 
+#[test]
+fn an_aggressive_animal_needs_a_stop_and_dispatch() {
+    for by_the_book in [true, false] {
+        let mut r = one_trip();
+        r.begin(0);
+        r.pull_up(0, 1);
+        r.open();
+        r.rider(4, RiderEventKind::AnimalUnruly);
+        r.tick();
+        r.act(Action::ControlAnimal);
+        r.act(Action::Send(Message::Canned(Canned::AggressivePet)));
+        if by_the_book {
+            r.wait(700.0);
+        }
+        r.close();
+        r.pull_away();
+        assert_eq!(r.broken().contains(&"aggressive-animal"), !by_the_book);
+        if by_the_book {
+            // The wait for the police excuses the late departure.
+            r.serve(0, 2);
+            r.serve(0, 3);
+            let d = r.ops.debrief(&Career::default());
+            let t = &d.trips[0].tally;
+            assert_eq!((t.late, t.late_with_cause), (1, 1));
+        }
+    }
+}
+
 fn cross(r: &mut Rig, stop_short: Option<f64>, active: bool) {
     r.begin(0);
     r.around.crossing = Some(Crossing {

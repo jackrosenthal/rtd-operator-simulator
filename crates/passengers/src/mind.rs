@@ -179,6 +179,13 @@ pub enum Cause {
     HoldingUpTheBus,
     BikeRackFull,
     StrollerTrouble,
+    /// Told to fold a stroller which has to stay open.
+    StrollerRefused,
+    OwnDogUnruly,
+    UnrulyDog {
+        who: RiderId,
+    },
+    PetTurnedAway,
     // Other riders.
     FoundSeat,
     NoSeat,

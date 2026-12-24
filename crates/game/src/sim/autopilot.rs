@@ -962,7 +962,7 @@ impl Autopilot {
                 .find(|r| {
                     r.journey.vehicle == Some(PLAYER)
                         && !r.arriving()
-                        && r.person.wheeled()
+                        && r.person.takes_area()
                         && r.journey.route == trip.route
                 })
                 .map(|r| r.id)
@@ -1592,6 +1592,11 @@ impl Autopilot {
             self.standby = true;
             sim.act(Action::Send(Message::PriorityRequest(Topic::Medical)));
         }
+        if sim.heard.iter().any(|e| e.kind == EventKind::AnimalUnruly) {
+            self.standby = true;
+            sim.act(Action::ControlAnimal);
+            sim.act(Action::Send(Message::Canned(Canned::AggressivePet)));
+        }
         let red = sim.around.rail.and_then(|r| r.signal);
         let red = red.is_some_and(|s| s.aspect == RailAspect::Stop && s.distance < 150.0);
         let red = red && sim.speed().abs() < 0.1;
@@ -1617,8 +1622,20 @@ impl Autopilot {
             .filter(|e| e.kind == EventKind::AssistanceNeeded(Assistance::Straps))
             .map(|e| e.rider)
             .collect();
-        for r in straps {
+        let wheeled: Vec<RiderId> = sim
+            .heard
+            .iter()
+            .filter(|e| matches!(e.kind, EventKind::Boarded { .. }))
+            .filter(|e| {
+                let r = sim.riders.rider(e.rider);
+                r.is_some_and(|r| r.person.wheeled())
+            })
+            .map(|e| e.rider)
+            .collect();
+        for r in wheeled {
             sim.act(Action::OfferSecurement(r.0));
+        }
+        for r in straps {
             sim.talk(OperatorAction::Secure { rider: r });
         }
         if sim

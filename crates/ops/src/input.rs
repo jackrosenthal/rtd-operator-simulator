@@ -378,6 +378,15 @@ pub enum RiderEventKind {
     },
     /// Boarded with a wheelchair or another mobility aid.
     MobilityAidBoarded,
+    StrollerBoarded {
+        folded: bool,
+        /// Somebody's disability rules folding out.
+        needed: bool,
+    },
+    /// Was told to fold a stroller which has to stay open.
+    StrollerRefused,
+    /// An animal aboard threatens customers.
+    AnimalUnruly,
     /// The securement area or the ramp kept the customer off.
     MobilityAidNotBoarded,
     /// Someone sits in the securement area which a boarding customer needs.
@@ -453,7 +462,12 @@ pub enum Action {
     AnnounceRoute,
     ClearSecurementArea,
     OfferSecurement(u64),
+    /// Gives a customer who cannot board the form and a three-hour pass, and
+    /// tells how the ride will continue.
     GivePassUpForm(u64),
+    AskAboutAnimal(u64),
+    /// Asks the owner to control an unruly animal.
+    ControlAnimal,
     /// Looks into the bays, along the latches, and over the sidewalk.
     CheckBays,
     ReplyToTip {

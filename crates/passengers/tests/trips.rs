@@ -663,3 +663,35 @@ fn a_worse_ticket_comes_back_and_the_right_one_settles() {
     });
     assert!(taken > 5 && returned > 0, "{taken} taken, {returned} back");
 }
+
+#[test]
+fn strollers_board_folded_unless_somebody_needs_them_open() {
+    let (mut ordinary, mut needed) = (0, 0);
+    for seed in 0..40 {
+        let mut run = Run::default().seed(seed);
+        run.settings.rates.demand = 2.0;
+        run.settings.rates.mobility_aids = 10.0;
+        let mut open = Vec::new();
+        let events = run.go(|w| {
+            let secured = w.aboard(BUS).filter(|r| r.person.needs_stroller_open());
+            open.extend(secured.filter(|r| r.securement.is_some()).map(|r| r.id));
+        });
+        for e in &events {
+            match e.kind {
+                EventKind::StrollerBoarded {
+                    folded,
+                    needed: true,
+                } => {
+                    assert!(!folded && open.contains(&e.rider), "{seed} {:?}", e.rider);
+                    needed += 1;
+                }
+                EventKind::StrollerBoarded { folded, .. } => {
+                    assert!(folded, "{seed} {:?}", e.rider);
+                    ordinary += 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(needed > 0 && ordinary > 0, "{needed} of {ordinary}");
+}

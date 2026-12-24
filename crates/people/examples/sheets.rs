@@ -643,6 +643,7 @@ impl Studio {
                     vec![Prop::Stroller {
                         color: blue,
                         baby: true,
+                        folded: true,
                     }],
                     vec![Prop::Bicycle {
                         color: red,
@@ -1184,6 +1185,7 @@ impl Studio {
                 6.0,
                 vec![Prop::Stroller {
                     baby: true,
+                    folded: false,
                     color: [38, 66, 118],
                 }],
                 Mobility::Unaided,
@@ -1208,6 +1210,7 @@ impl Studio {
                 4.0,
                 vec![Prop::Stroller {
                     baby: true,
+                    folded: false,
                     color: [38, 66, 118],
                 }],
                 Mobility::Unaided,

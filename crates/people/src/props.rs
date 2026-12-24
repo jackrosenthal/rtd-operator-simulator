@@ -78,6 +78,7 @@ pub enum Prop {
         /// With a baby in the seat.  People take the baby out to fold the
         /// stroller, to soothe, and to sit.
         baby: bool,
+        folded: bool,
     },
     PetCarrier {
         color: [u8; 3],
@@ -243,6 +244,7 @@ impl Prop {
                         Prop::Stroller {
                             color: accent,
                             baby: true,
+                            folded: rider.stroller_folded(),
                         },
                         1,
                     ),
@@ -263,6 +265,7 @@ impl Prop {
                         1,
                     ),
                     Item::CoffeeCup => (Prop::Cup, 1),
+                    Item::Dog(_) => (Prop::ServiceDog, 1),
                     Item::PetCarrier => (Prop::PetCarrier { color: accent }, 1),
                     Item::Flowers => (Prop::Flowers, 1),
                     Item::TeamFlag => (
@@ -933,7 +936,7 @@ pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
             }
         }
         Prop::Bicycle { color, electric } => bicycle(&mut k, &mut extra, color, electric),
-        Prop::Stroller { color, baby } => stroller(&mut k, &mut extra, color, baby),
+        Prop::Stroller { color, baby, .. } => stroller(&mut k, &mut extra, color, baby),
         Prop::PetCarrier { color } => {
             let f = k.fabric(Fabric::Nylon);
             k.block(

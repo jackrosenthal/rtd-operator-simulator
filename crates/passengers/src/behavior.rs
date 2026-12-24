@@ -414,7 +414,7 @@ impl World {
             return LeftBehind::BikeRackFull;
         }
         match self.fits(i, c, car) {
-            false if r.person.wheeled() => LeftBehind::NoSecurement,
+            false if r.person.takes_area() => LeftBehind::NoSecurement,
             false => LeftBehind::Full,
             true if r.person.wheeled() && served => LeftBehind::NoRamp,
             true if self.blocked(c, car) => LeftBehind::AisleBlocked,
@@ -776,6 +776,9 @@ impl World {
                 self.rise(i);
                 return;
             }
+            if bus && self.folds_unasked(i) {
+                return;
+            }
             let blind = matches!(self.riders[i].person.vision, Vision::Blind { .. });
             let eager = 0.3 + 0.5 * self.riders[i].person.personality.assertiveness;
             self.feel(i, Cause::BusInSight, Emotion::Relieved, 0.15);
@@ -979,7 +982,7 @@ impl World {
         let clear = q.off.is_empty() && !self.alighting(c, car, door);
         if open && clear && away < 4.0 {
             let fits = self.fits(i, c, car);
-            if !fits && wheeled && !self.riders[i].plan.turned_away {
+            if !fits && self.riders[i].person.takes_area() && !self.riders[i].plan.turned_away {
                 self.feel(i, Cause::SecurementAreaTaken, Emotion::Frustrated, 0.4);
             }
             self.riders[i].plan.turned_away = !fits;
@@ -1006,6 +1009,9 @@ impl World {
         {
             if self.blocked(c, car) {
                 self.meet_crowd(i, c);
+                return;
+            }
+            if self.minds_stroller(i, c) {
                 return;
             }
             self.board(i, c);
@@ -1104,8 +1110,8 @@ impl World {
         }
         let mut step = 1.1 * slow;
         if stroller {
-            step += 5.0;
-            service += 5.0;
+            step += 1.0;
+            service += 1.0;
         }
         if wheeled {
             step = 5.5 / self.riders[i].person.body.pace + 1.5;
@@ -1145,13 +1151,16 @@ impl World {
         r.speed = 0.6;
         let kind = if wheeled {
             ActivityKind::TravelRamp { boarding: true }
-        } else if stroller {
-            ActivityKind::FoldStroller
         } else {
             ActivityKind::StepUp
         };
         self.set_activity(i, kind, Some(step));
         self.emit(i, EventKind::Boarded { door: door as u8 });
+        if stroller && bus {
+            let folded = self.riders[i].stroller_folded();
+            let needed = self.riders[i].person.needs_stroller_open();
+            self.emit(i, EventKind::StrollerBoarded { folded, needed });
+        }
         self.on_boarding(i, c);
     }
 
@@ -1313,7 +1322,7 @@ impl World {
 
     /// Walks to a seat, a standing spot, or the securement area.
     pub(crate) fn find_place(&mut self, i: usize, c: usize) {
-        if self.riders[i].person.wheeled() {
+        if self.riders[i].person.takes_area() {
             let car = self.riders[i].plan.car;
             let Some(k) = self.free_area(c, car) else {
                 self.settle(i, c);
@@ -1527,10 +1536,16 @@ impl World {
                 let t = match self.riders[i].person.mobility {
                     Mobility::ManualWheelchair => 7.0,
                     Mobility::PowerWheelchair => 9.0,
-                    _ => 12.0,
+                    Mobility::Scooter => 12.0,
+                    _ => 3.0,
                 };
                 self.riders[i].plan.timer = t;
-                self.set_activity(i, ActivityKind::PositionChair, Some(t));
+                let kind = if self.riders[i].person.wheeled() {
+                    ActivityKind::PositionChair
+                } else {
+                    ActivityKind::Stand
+                };
+                self.set_activity(i, kind, Some(t));
             }
             return;
         }
@@ -1543,7 +1558,8 @@ impl World {
             self.emit(i, EventKind::AssistanceNeeded(Assistance::Straps));
             self.say(i, Act::StrapsPlease, None);
         } else {
-            if self.cabins[c].bus() && self.roll(i, 0.5) {
+            let wheeled = self.riders[i].person.wheeled();
+            if wheeled && self.cabins[c].bus() && self.roll(i, 0.5) {
                 self.say(i, Act::NoStraps, None);
             }
             self.settle(i, c);
@@ -1567,7 +1583,9 @@ impl World {
             } else {
                 0.0
             };
-            if r.plan.strapped || rear_facing {
+            if !r.person.wheeled() {
+                ActivityKind::HoldOn
+            } else if r.plan.strapped || rear_facing {
                 ActivityKind::RideSecured { rear_facing }
             } else {
                 ActivityKind::RideUnsecured
@@ -1905,7 +1923,7 @@ impl World {
             time *= 1.2;
         }
         if self.riders[i].person.stroller() {
-            time += 3.0;
+            time += 1.0;
         }
         if wheeled {
             time = 4.5 / self.riders[i].person.body.pace + 2.0;

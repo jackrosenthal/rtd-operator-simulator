@@ -133,7 +133,7 @@ impl World {
                     vehicle, car: k, ..
                 } if vehicle == cabin.id && usize::from(k) == car => {
                     let leaving = matches!(r.plan.phase, Phase::ToDoor | Phase::AtDoor);
-                    if !r.person.wheeled() {
+                    if !r.person.takes_area() {
                         riders += i32::from(!leaving);
                     } else if r.securement.is_none() && !leaving {
                         chairs += 1;
@@ -146,7 +146,7 @@ impl World {
                         && r.plan.car == car
                         && expected.contains(&group(r)) =>
                 {
-                    if r.person.wheeled() {
+                    if r.person.takes_area() {
                         chairs += 1;
                     } else {
                         riders += 1;
@@ -199,7 +199,7 @@ impl World {
                 && r.journey.boarded.is_none()
                 && r.plan.other_route.is_none()
             {
-                if r.person.wheeled() {
+                if r.person.takes_area() {
                     chairs += 1;
                 } else {
                     walking += 1;

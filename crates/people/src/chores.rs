@@ -44,8 +44,16 @@ impl Hung {
     }
 
     /// From the prop's axes to the person's.
-    fn point(&self, p: Vec3) -> Vec3 {
+    pub fn point(&self, p: Vec3) -> Vec3 {
         self.at + self.turn * (p * self.scale)
+    }
+
+    /// Ahead of the person, from open at 0 to folded at 1.
+    pub fn stroller(fold: f32) -> Self {
+        Self {
+            scale: folded(fold),
+            ..Self::new(Vec3::X * lerp(0.0, 0.16, fold), Quat::IDENTITY)
+        }
     }
 }
 
@@ -145,10 +153,7 @@ pub(crate) fn chore(
             let prop = left.remove(i);
             let s = stage.progress(6.0);
             let fold = smoothstep(0.25, 0.65, s);
-            let hung = Hung {
-                scale: folded(fold),
-                ..Hung::new(Vec3::X * lerp(0.0, 0.12, fold), Quat::IDENTITY)
-            };
+            let hung = Hung::stroller(fold);
             // The free hand works the frame.
             let baby = left.iter().any(|p| matches!(p, Prop::Infant { .. }));
             let main = crate::acts::index(m.hand);
@@ -159,7 +164,7 @@ pub(crate) fn chore(
                 }
             }
             let low = envelope(s, 0.45, 0.25);
-            stoop(p, m, 0.75 * low);
+            stoop(p, m, 0.3 * low);
             busy[main] = true;
             busy[1 - main] |= !baby;
             vec![(prop, Spot::Held(hung))]
@@ -170,7 +175,8 @@ pub(crate) fn chore(
 
 /// Scale of a stroller, from open at 0 to folded at 1.
 pub(crate) fn folded(k: f32) -> Vec3 {
-    Vec3::new(lerp(1.0, 0.72, k), 1.0, lerp(1.0, 0.42, k))
+    // The frame closes like scissors and keeps its height.
+    Vec3::new(lerp(1.0, 0.36, k), lerp(1.0, 0.6, k), 1.0)
 }
 
 /// Bends at the hips and the knees; 1 brings the hands to the shins.

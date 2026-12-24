@@ -154,6 +154,7 @@ pub struct Rates {
     pub demand: f32,
     /// Day-to-day spread around average demand; 0 repeats the averages.
     pub variation: f32,
+    /// Also service animals, and strollers which have to stay open.
     pub mobility_aids: f32,
     pub bikes: f32,
     /// Medical emergencies, crises, intoxication, and arguments.

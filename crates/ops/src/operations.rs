@@ -101,6 +101,18 @@ enum FollowUpKind {
     Printer,
 }
 
+/// From an animal's first bark until the bus drives on.
+#[derive(Clone, Debug)]
+struct Unruly {
+    owner: u64,
+    since: f64,
+    asked: bool,
+    message: bool,
+    /// Stood with every door open.
+    opened: bool,
+    cleared: bool,
+}
+
 #[derive(Clone, Debug)]
 struct HoldState {
     stop: usize,
@@ -207,6 +219,8 @@ pub struct Operations {
     follow_ups: Vec<FollowUp>,
     layover: Option<Layover>,
     accident: Option<Accident>,
+    unruly: Option<Unruly>,
+    animals_asked: BTreeMap<u64, u32>,
     relief: Option<ReliefState>,
     visit: Visit,
     announced: BTreeSet<usize>,
@@ -327,6 +341,8 @@ impl Operations {
             follow_ups: Vec::new(),
             layover: None,
             accident: None,
+            unruly: None,
+            animals_asked: BTreeMap::new(),
             relief: None,
             visit: Visit::default(),
             announced: BTreeSet::new(),
@@ -728,6 +744,7 @@ impl Operations {
         self.places(o);
         self.radio(o);
         self.incidents();
+        self.unruly_animal(o);
         self.schedule_reports(o);
         self.settle();
         std::mem::take(&mut self.fresh)
@@ -1957,7 +1974,31 @@ impl Operations {
                     self.visit.others_boarded = true;
                 }
             }
-            K::Alighted | K::StopRequest => {}
+            K::Alighted => {
+                self.unruly = self.unruly.take().filter(|u| u.owner != e.rider);
+            }
+            K::StopRequest => {}
+            &K::StrollerBoarded { folded, needed } => self.check(Check::new(
+                "stroller_boarded",
+                Facts::new()
+                    .bool("stroller_folded", folded)
+                    .tag("disability_reason", needed),
+            )),
+            K::StrollerRefused => self.check(Check::new(
+                "open_stroller_requested",
+                Facts::new().bool("stroller_allowed_open", false),
+            )),
+            K::AnimalUnruly => {
+                self.note(NoticeKind::Customer, "An animal is out of control.");
+                self.unruly.get_or_insert(Unruly {
+                    owner: e.rider,
+                    since: time,
+                    asked: false,
+                    message: false,
+                    opened: false,
+                    cleared: false,
+                });
+            }
             &K::LeftAtStop { customers, room } => self.left_at_stop(customers, room),
             K::Fare(f) => {
                 let class = match self.tracker.as_ref().map(|t| t.trip.class) {
@@ -2205,6 +2246,9 @@ impl Operations {
                 if let Some(a) = &mut self.accident {
                     a.cleared = true;
                 }
+                if let Some(u) = &mut self.unruly {
+                    u.cleared = u.message;
+                }
             }
             _ => {}
         }
@@ -2244,6 +2288,19 @@ impl Operations {
                         channel: Channel::Voice,
                         text: "The supervisor is done with your scene.  You are clear to go."
                             .into(),
+                        instruction: Some(Instruction::ClearToDepart),
+                    });
+                }
+            }
+            Message::Canned(Canned::AggressivePet) => {
+                if let Some(u) = &mut self.unruly {
+                    u.message = true;
+                    self.emergency = Some(true);
+                    let wait = 300.0 + 60.0 * self.generator.pick(6) as f64;
+                    self.center.push(Reply {
+                        time: self.time + wait,
+                        channel: Channel::Voice,
+                        text: "The officers are done.  You are clear to go.".into(),
                         instruction: Some(Instruction::ClearToDepart),
                     });
                 }
@@ -2444,6 +2501,35 @@ impl Operations {
     fn leave_bays(&mut self, exempt: bool) {
         if let Some(facts) = self.baggage.leave(exempt) {
             self.check(Check::new("bay_departure", facts));
+        }
+    }
+
+    fn unruly_animal(&mut self, o: &Observation<'_>) {
+        const STOPS_WITHIN: f64 = 180.0;
+        let Some(u) = &mut self.unruly else { return };
+        let speed = o.vehicle.speed.abs();
+        u.opened |= speed < 0.1 && o.vehicle.doors.iter().all(|&d| d > 0.9);
+        let ends = if u.opened {
+            speed > 1.0
+        } else {
+            o.time - u.since > STOPS_WITHIN
+        };
+        if !ends {
+            return;
+        }
+        let u = u.clone();
+        self.unruly = None;
+        let facts = Facts::new()
+            .bool("customer_asked_to_control", u.asked)
+            .bool("message_28_sent", u.message)
+            .bool("stopped_with_doors_open", u.opened)
+            .bool("dispatcher_cleared_departure", u.cleared);
+        self.check(Check::new("animal_unruly", facts));
+        if u.asked && u.opened && u.cleared {
+            self.commend(
+                "Kept customers safe from an animal",
+                "Stopped, opened the doors, sent message 28, and waited for dispatch.",
+            );
         }
     }
 
@@ -2873,6 +2959,16 @@ impl Operations {
                 self.visit.offered.insert(r);
             }
             Action::GivePassUpForm(_) => self.visit.forms += 1,
+            Action::AskAboutAnimal(r) => {
+                let times = self.animals_asked.entry(r).or_default();
+                *times += 1;
+                let facts = Facts::new().number("times_asked", f64::from(*times));
+                self.check(Check::new("animal_questioned", facts));
+            }
+            Action::ControlAnimal => match &mut self.unruly {
+                Some(u) => u.asked = true,
+                None => self.refuse("No animal is out of control."),
+            },
             Action::CheckBays => self.check_bays(),
             Action::ReplyToTip { rider, accepted } => self.answer_tip(rider, accepted),
             Action::StateFare(r) => self.farebox.state_fare(r),

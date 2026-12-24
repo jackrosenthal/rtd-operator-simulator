@@ -27,6 +27,7 @@ use crate::porter::Attendant;
 use crate::rest::Fixture;
 use crate::rider::{Journey, Rider, Transfer};
 use crate::speech::{self, Act, Words};
+use crate::stroller::Stroller;
 use crate::thoughts::{Recent, spoken_stop};
 use crate::trip::{TripPlan, TripStop, axes};
 use crate::{RiderId, VehicleId};
@@ -375,6 +376,8 @@ pub(crate) struct Plan {
     pub starts: Option<String>,
     pub emergency_at: Option<f64>,
     pub argue_until: f64,
+    pub unruly_until: f64,
+    pub stroller: Stroller,
     pub cooled_at: f64,
     /// Seat promised by a rider who is getting up.
     pub promised: Option<(usize, u16)>,
@@ -965,6 +968,8 @@ impl World {
                 emergency_at: unwell.then(|| time + rng.random_range(240.0..1500.0)),
                 argue_until: LONG_AGO,
                 cooled_at: LONG_AGO,
+                unruly_until: LONG_AGO,
+                stroller: Stroller::default(),
                 promised: None,
                 ticket: Default::default(),
                 rng,
@@ -1202,7 +1207,14 @@ impl World {
             self.cabins[c].bikes.push(self.riders[i].id);
             self.riders[i].plan.bike_loaded = true;
         }
-        if self.riders[i].person.wheeled() {
+        if self.riders[i].person.stroller() {
+            self.riders[i].plan.stroller = if self.riders[i].person.needs_stroller_open() {
+                Stroller::Allowed
+            } else {
+                Stroller::Folded
+            };
+        }
+        if self.riders[i].person.takes_area() {
             let id = self.riders[i].id;
             if let Some(k) = self.cabins[c].areas[car].iter().position(Option::is_none) {
                 self.cabins[c].areas[car][k] = Some(id);
@@ -1297,7 +1309,8 @@ impl World {
         let Place::Aboard { pos: from, .. } = r.place else {
             return None;
         };
-        let needs = r.person.needs_priority_seat() || r.person.stroller();
+        let needs = r.person.needs_priority_seat();
+        let stroller = r.person.stroller();
         let free = taken.iter().filter(|s| s.is_none()).count();
         let stops_left = usize::from(r.journey.destination).saturating_sub(cabin.next_stop);
         let mut rng = r.plan.rng.clone();
@@ -1319,7 +1332,8 @@ impl World {
                 continue;
             }
             let distance = (seat.pos.x - from.x).abs();
-            let mut score = -if needs { 0.45 } else { 0.10 } * distance;
+            let near = needs || stroller;
+            let mut score = -if near { 0.45 } else { 0.10 } * distance;
             if seat.window {
                 score += 0.4;
             }
@@ -1337,6 +1351,10 @@ impl World {
                 SeatKind::Flip(_) if needs => score += 0.6,
                 SeatKind::Flip(_) => score -= 0.9,
                 SeatKind::Regular => {}
+            }
+            // Strollers go behind the priority seats.
+            if stroller && seat.kind != SeatKind::Regular {
+                score -= 4.0;
             }
             score += 0.6 * rng.random::<f32>();
             if best.is_none_or(|b| score > b.0) {

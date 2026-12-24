@@ -1100,7 +1100,19 @@ fn person(rng: &mut Pcg32, c: &Context, d: Draft) -> Person {
         .choose(rng)
         .copied()
         .unwrap_or("Reed");
-    let belongings = belongings(rng, purpose, age, c, unhoused);
+    let mut belongings = belongings(rng, purpose, age, c, unhoused);
+    if age > 17 && !matches!(vision, Vision::Blind { .. }) {
+        // Assumed: no count of animals aboard is public.
+        let dog = weighted(
+            rng,
+            &[
+                (None, 100.0),
+                (Some(Dog::Service), 0.2 * c.rates.mobility_aids),
+                (Some(Dog::Pet), 0.1),
+            ],
+        );
+        belongings.extend(dog.map(Item::Dog));
+    }
     let mut look = look(rng, heritage, gender, age, outfit, feels, unhoused);
     look.footwear = footwear(rng, &belongings, outfit, feels);
     if c.skiing() && purpose == Purpose::Leisure {
@@ -1216,11 +1228,13 @@ pub(crate) fn party(rng: &mut Pcg32, c: &Context, room: usize) -> Party {
                 rng,
                 0.45 * c.carries(&Item::Stroller {
                     child_age_months: 0,
+                    needed: false,
                 }),
             )
         {
             leader.belongings.push(Item::Stroller {
                 child_age_months: rng.random_range(2..36),
+                needed: chance(rng, 0.03 * c.rates.mobility_aids),
             });
         } else {
             let child = rng.random_range(3..12);
@@ -1262,7 +1276,7 @@ pub(crate) fn party(rng: &mut Pcg32, c: &Context, room: usize) -> Party {
         && !leader.has(|i| {
             matches!(
                 i,
-                Item::Suitcase { .. } | Item::FoldingCart | Item::LargeBags { .. }
+                Item::Suitcase { .. } | Item::FoldingCart | Item::LargeBags { .. } | Item::Dog(_)
             )
         })
         && (c.plan.mode != Mode::Bus || c.plan.route != "FreeRide")

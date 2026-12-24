@@ -81,6 +81,13 @@ pub(crate) enum Act {
     Distress,
     Sorry,
     NotMine,
+    NeedStrollerOpen,
+    KeepStrollerOpen,
+    WillFold,
+    ServiceAnimal,
+    OnlyAPet,
+    DogTrouble,
+    DogSorry,
 }
 
 impl Act {
@@ -89,7 +96,9 @@ impl Act {
             Self::BackDoor | Self::WaitForMe | Self::CallForHelp | Self::BagOutside => {
                 Manner::Shout
             }
-            Self::MyStop | Self::Argue | Self::Quarrel | Self::Ouch => Manner::Raised,
+            Self::MyStop | Self::Argue | Self::Quarrel | Self::Ouch | Self::DogTrouble => {
+                Manner::Raised
+            }
             Self::Muse | Self::Distress | Self::Comfort => Manner::Murmur,
             _ => Manner::Normal,
         }
@@ -232,6 +241,13 @@ fn english(act: Act, p: &Person) -> &'static [&'static str] {
         Act::Distress => &["No, no, no. Not here.", "Leave me alone. Please leave me alone.", "I have to get out. I have to get out."],
         Act::Sorry => &["Sorry about that.", "My bad. Turning it off.", "Oh, sorry. I didn't realize."],
         Act::NotMine => &["Not mine, thanks!", "I'm waiting on the {other}."],
+        Act::NeedStrollerOpen => &["We have a disability, and the stroller has to stay open. Can we use the wheelchair spot?", "My little one can't come out of the stroller. It's medical. Is the front spot free?"],
+        Act::KeepStrollerOpen => &["Is it okay if I leave the stroller open? The baby just fell asleep.", "Can I roll this on the way it is?"],
+        Act::WillFold => &["Okay, give me a second.", "Oh, sure. Come here, baby.", "Right. Hang on."],
+        Act::ServiceAnimal => &["Yes.", "Yes, this is my service dog.", "Yes. Working right now."],
+        Act::OnlyAPet => &["No, just my dog. Is that okay?", "No, only a pet. We're not going far."],
+        Act::DogTrouble => &["Hey! No! Down!", "Leave it! Leave it!", "Whoa, whoa! Get back here!"],
+        Act::DogSorry => &["Sorry. I've got the leash.", "I'm so sorry. This never happens."],
     }
 }
 
@@ -279,7 +295,13 @@ fn spanish(act: Act) -> Option<&'static [(&'static str, &'static str)]> {
         Act::Comfort => &[("Ya mero llegamos, mi amor.", "We're almost there, my love.")],
         Act::Complain(Topic::Driving) => &[("¡Más despacio, por favor!", "Slower, please!")],
         Act::Complain(Topic::Lateness) => &[("Viene muy tarde, ¿eh?", "You're running really late, huh?")],
-        Act::Sorry => &[("Perdón.", "Sorry.")],
+        Act::Sorry | Act::DogSorry => &[("Perdón.", "Sorry.")],
+        Act::NeedStrollerOpen => &[("La carriola tiene que ir abierta, por una discapacidad. ¿Podemos usar el lugar de sillas de ruedas?", "The stroller has to stay open, because of a disability. Can we use the wheelchair spot?")],
+        Act::KeepStrollerOpen => &[("¿Puedo dejar la carriola abierta? El bebé va dormido.", "Can I leave the stroller open? The baby is asleep.")],
+        Act::WillFold => &[("Sí, un momento.", "Yes, one moment.")],
+        Act::ServiceAnimal => &[("Sí, es de servicio.", "Yes, a service dog.")],
+        Act::OnlyAPet => &[("No, es mi mascota nada más.", "No, only my pet.")],
+        Act::DogTrouble => &[("¡No! ¡Quieto!", "No! Stay!")],
         _ => return None,
     })
 }
@@ -429,7 +451,12 @@ pub(crate) fn say(
         return Some(speech(text.to_owned(), first, Some(gloss.to_owned())));
     }
     if p.english < 0.15 {
-        return None;
+        // A phone translates what needs an answer.
+        question?;
+        return Some(Speech {
+            manner: Manner::Silent,
+            ..speech(pick(rng, english(act, p), words)?, Language::English, None)
+        });
     }
     let line = pick(rng, english(act, p), words)?;
     if p.purpose == Purpose::SportsEvent && act == Act::Thank && rng.random::<f32>() < 0.2 {

@@ -4,6 +4,7 @@ use crate::activity::{Activity, Cues, Place};
 use crate::baggage::Bag;
 use crate::mind::Mind;
 use crate::person::Person;
+use crate::stroller::Stroller;
 use crate::world::{Phase, Plan};
 use crate::{RiderId, VehicleId};
 
@@ -67,6 +68,15 @@ impl Rider {
 
     pub fn help_called(&self) -> bool {
         self.hurt() && self.plan.helped
+    }
+
+    /// Carries the folded stroller, with the baby on the arm.
+    pub fn stroller_folded(&self) -> bool {
+        match self.plan.stroller {
+            Stroller::Folded => true,
+            Stroller::Folding => self.activity.kind != crate::ActivityKind::FoldStroller,
+            _ => false,
+        }
     }
 
     /// The bag which the rider sets down or picks up.

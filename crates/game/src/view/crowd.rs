@@ -339,7 +339,11 @@ impl People {
             };
             let color = [[44, 62, 92], [120, 40, 44], [70, 72, 78]][w.look as usize % 3];
             stage.props = match w.with {
-                With::Stroller => vec![Prop::Stroller { color, baby: true }],
+                With::Stroller => vec![Prop::Stroller {
+                    color,
+                    baby: true,
+                    folded: false,
+                }],
                 With::WhiteCane => vec![Prop::WhiteCane],
                 With::Dog => vec![Prop::ServiceDog],
                 _ => Vec::new(),

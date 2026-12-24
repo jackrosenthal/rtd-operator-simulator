@@ -995,7 +995,12 @@ pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
                         });
                     }
                 }
-                if ui.button("Refuse").clicked() {
+                let refuse = match s.speech.question {
+                    Some(Question::StrollerOpen { .. }) => "“Please fold the stroller”",
+                    Some(Question::PetAboard) => "“Pets ride in a closed carrier”",
+                    _ => "Refuse",
+                };
+                if ui.button(refuse).clicked() {
                     say = Some(OperatorAction::Refuse { rider: s.rider });
                 }
                 if s.speech.question == Some(Question::LetMeOffHere)
@@ -1011,7 +1016,7 @@ pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
             .filter(|_| !sim.rail() && sim.speed().abs() < 0.1)
             .filter_map(|_| sim.standing_at())
             .flat_map(|stop| sim.riders.waiting(stop))
-            .filter(|r| r.journey.vehicle == Some(PLAYER) && r.person.wheeled() && !r.arriving())
+            .filter(|r| r.journey.vehicle == Some(PLAYER) && r.person.takes_area() && !r.arriving())
             .map(|r| (r.id, describe(&r.person)))
             .collect();
         for (id, who) in refused {
@@ -1024,6 +1029,24 @@ pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
                 }
                 if ui.button("Give the form and a 3-hour pass").clicked() {
                     act = Some(Action::GivePassUpForm(id.0));
+                }
+            });
+        }
+        let dogs: Vec<(RiderId, String)> = sim
+            .riders
+            .aboard(PLAYER)
+            .filter(|r| r.person.dog().is_some())
+            .map(|r| (r.id, describe(&r.person)))
+            .collect();
+        for (rider, who) in dogs {
+            ui.separator();
+            ui.label(RichText::new(who).font(theme::strong(15.0)));
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("“Is that a service animal?”").clicked() {
+                    say = Some(OperatorAction::AskAboutAnimal { rider });
+                }
+                if ui.button("“Please control your animal”").clicked() {
+                    say = Some(OperatorAction::ControlAnimal { rider });
                 }
             });
         }
@@ -1105,6 +1128,10 @@ fn describe(p: &rtd_passengers::Person) -> String {
     };
     let aid = if p.wheeled() {
         ", using a wheelchair"
+    } else if p.stroller() {
+        ", with a stroller"
+    } else if p.dog().is_some() {
+        ", with a dog"
     } else {
         ""
     };

@@ -145,6 +145,15 @@ pub enum EventKind {
     MedicalEmergency,
     /// Got off with paramedics.
     LeftForCare,
+    StrollerBoarded {
+        folded: bool,
+        /// See `Person::needs_stroller_open`.
+        needed: bool,
+    },
+    /// The operator asked to fold a stroller which somebody needs open.
+    StrollerRefused,
+    /// A dog barks and lunges at riders.
+    AnimalUnruly,
     /// Behavior other riders notice.  `level` runs from 0 to 1.
     Disturbance {
         kind: Disturbance,
@@ -211,6 +220,14 @@ pub enum Question {
     HowMuch,
     WhenIsTheConnection,
     LetMeOffHere,
+    /// Whether the stroller may stay open.  `needed` for a disability, which
+    /// the rider need not prove.
+    StrollerOpen {
+        needed: bool,
+    },
+    /// Whether a pet without a carrier may ride.  Refusing puts both off at
+    /// the next stop.
+    PetAboard,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -362,6 +379,16 @@ pub enum OperatorAction {
     HandleBags {
         rider: RiderId,
         bay: Option<u8>,
+    },
+    AskToFold {
+        rider: RiderId,
+    },
+    /// Asks, “Is that a service animal?”
+    AskAboutAnimal {
+        rider: RiderId,
+    },
+    ControlAnimal {
+        rider: RiderId,
     },
     /// Counts the line, and asks everybody past the last seat about standing.
     /// Those who would rather not wait for the next trip.

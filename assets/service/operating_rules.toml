@@ -751,7 +751,68 @@ basis = "rtd"
 confidence = "confirmed"
 source = "trailblazer"
 cite = "A28, 2F-2H and 3"
-explanation = "Send ADA Pax Pass-Up, wait for instructions, and give the customer the form.  RTD arranges a ride when the next bus is 30 minutes or more away."
+explanation = "Send ADA Pax Pass-Up, wait for instructions, and give the customer the form.  Say how the ride will continue, and offer a three-hour pass.  RTD arranges a ride when the next bus is 30 minutes or more away."
+
+[[rule]]
+id = "stroller-folded"
+title = "Fold strollers before boarding"
+category = "accessibility"
+trigger = "stroller_boarded"
+require = [{ metric = "stroller_folded", op = "==", value = true, unit = "bool", when = ["not_disability_reason"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "Section III, article 2, 2D"
+explanation = "Ask the customer to fold the stroller, and to sit behind the securement areas and the priority seats."
+
+[[rule]]
+id = "open-stroller"
+title = "Let a stroller stay open for a disability"
+category = "accessibility"
+trigger = "open_stroller_requested"
+require = [{ metric = "stroller_allowed_open", op = "==", value = true, unit = "bool" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "Section III, article 2, 4H"
+explanation = "The stroller may ride open in the securement area.  Ask neither about the disability nor for proof."
+
+[[rule]]
+id = "service-animal-question"
+title = "Ask about an animal only once"
+category = "accessibility"
+trigger = "animal_questioned"
+require = [{ metric = "times_asked", op = "<=", value = 1, unit = "count" }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "Section III, article 2, 4G"
+explanation = "Assume that an animal is a service animal.  With a valid reason for doubt, ask once, and take the answer."
+
+[[rule]]
+id = "aggressive-animal"
+title = "Stop for an aggressive animal"
+category = "driving"
+trigger = "animal_unruly"
+require = [
+    { metric = "customer_asked_to_control", op = "==", value = true, unit = "bool" },
+    { metric = "message_28_sent", op = "==", value = true, unit = "bool" },
+    { metric = "stopped_with_doors_open", op = "==", value = true, unit = "bool" },
+    { metric = "dispatcher_cleared_departure", op = "==", value = true, unit = "bool" },
+]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "Section III, article 2, 4G"
+explanation = "Ask the customer to control the animal, and send message 28.  Then stop in a safe place, open both doors, and wait for dispatch."
 
 [[rule]]
 id = "ramp-kneel"
