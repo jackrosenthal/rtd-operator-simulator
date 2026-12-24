@@ -100,9 +100,9 @@ pub fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
 pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
     let (version, body) = read(path)?;
     let remedy = if version < FORMAT_VERSION {
-        "rebuild the packs with `rtd-data build`"
+        "update the map data"
     } else {
-        "update this checkout, e.g., with `git rebase main`, and compile again"
+        "update the game"
     };
     ensure!(
         version == FORMAT_VERSION,
