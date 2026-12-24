@@ -525,7 +525,7 @@ pub fn ahead_of_merge<'a>(
     others
         .iter()
         .filter(move |c| hub.merge && near && c.owner != me.owner && c.mv != me.mv)
-        .filter(move |c| yields || c.owner == Owner::Player)
+        .filter(move |c| (yields || c.owner == Owner::Player) && !follows(c, me.owner))
         .filter_map(move |c| {
             let (a, b) = (mine?, c.mv? as usize);
             let same = c.to.is_none() || me.to.is_none() || c.to == me.to;
