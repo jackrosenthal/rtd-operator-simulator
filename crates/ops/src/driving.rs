@@ -1,5 +1,6 @@
 //! Turns observations of a bus into facts for the driving rules.
 
+use glam::DVec3;
 use rtd_core::vehicle::{Blinker, Gear, VehicleClass};
 
 use crate::findings::Finding;
@@ -10,6 +11,13 @@ use crate::storm;
 
 const MPH: f64 = 0.44704;
 const FT: f64 = 0.3048;
+
+/// Slope of a street where a parked bus could roll.
+const HILL: f64 = 0.03;
+/// Meters from the door to the curb of a bus which is parked at the curb.
+const BESIDE: f32 = 1.5;
+/// Angle of front wheels which would roll against a curb.
+const TURNED: f32 = 0.17;
 
 /// Facts for the rules of one trigger.
 pub(crate) struct Check {
@@ -191,9 +199,16 @@ impl Driving {
         }
 
         if self.was_in_seat == Some(true) && !o.cabin.in_seat {
+            let climb = (o.vehicle.orientation * DVec3::X).z;
+            let right = -o.vehicle.steer_angle;
+            let turned = if climb < 0.0 { right } else { -right };
+            let beside_curb = o.around.curb_gap.is_some_and(|gap| gap < BESIDE);
             out.push(Check::new(
                 "leave_driver_seat",
-                Facts::new().bool("parking_brake_set", o.controls.parking_brake),
+                Facts::new()
+                    .bool("parking_brake_set", o.controls.parking_brake)
+                    .bool("front_wheels_turned", turned > TURNED)
+                    .tag("on_hill", beside_curb && climb.abs() > HILL),
             ));
         }
         self.was_in_seat = Some(o.cabin.in_seat);

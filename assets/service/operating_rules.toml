@@ -1309,6 +1309,21 @@ cite = "A14, Rule 14; A34, 11"
 explanation = "The rear door interlock is not a parking brake."
 
 [[rule]]
+id = "wheels-on-hill"
+title = "Turn the front wheels when parked on a hill"
+category = "driving"
+trigger = "leave_driver_seat"
+# RTD states neither the slope nor the angle.
+require = [{ metric = "front_wheels_turned", op = "==", value = true, unit = "bool", when = ["on_hill"] }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer"
+cite = "A34, 11"
+explanation = "Toward the curb downhill, and away from the curb uphill."
+
+[[rule]]
 id = "preventable-collision"
 title = "Avoid preventable collisions"
 say = "You could have avoided that collision"
