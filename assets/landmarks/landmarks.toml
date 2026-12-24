@@ -5914,3 +5914,24 @@ seen = [
 replaces = ["w229095257"]
 confidence = "confirmed"
 source = "https://www.hyderinc.com https://ball-nogues.com/project/sundial https://www.sparcestudio.com/ball-nogues-studio-sundial"
+
+[[landmark]]
+id = "gas-electric"
+name = "Denver Gas and Electric Building"
+rank = 228
+status = "modeled"
+position = [39.74552, -104.9957]
+ground = 1591.0
+height = 38.0
+size = [61.2, 60.9]
+materials = "Cream terra cotta over ten stories, coved eaves, and some 13,000 bulbs on both street fronts"
+night = "Bulbs in clusters, frames, and arches glow warm white"
+seen = [
+  { route = "FreeRide", heading = "SE", side = "right", distance = 172.1 },
+  { route = "FreeRide", heading = "NW", side = "left", distance = 182.0 },
+  { route = "15", heading = "NW", side = "left", distance = 35.8 },
+  { route = "15L", heading = "NW", side = "left", distance = 35.8 },
+]
+replaces = ["w89784186"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Denver_Gas_%26_Electric_Building"

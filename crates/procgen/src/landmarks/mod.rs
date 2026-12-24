@@ -13,6 +13,7 @@ mod civic;
 mod culture;
 mod forms;
 mod halls;
+mod heritage;
 mod jeffco;
 mod massing;
 mod neon;
@@ -327,6 +328,7 @@ fn draw(s: &mut Stage) {
         "rossonian" => venues::rossonian(s),
         "jeffco-government-center" => jeffco::taj_mahal(s),
         "jeffco-garage" => jeffco::garage(s),
+        "gas-electric" => heritage::gas_and_electric(s),
         "casa-bonita" => venues::casa_bonita(s),
         "empower-field" => venues::empower_field(s),
         "ball-arena" => venues::ball_arena(s),
