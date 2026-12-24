@@ -73,7 +73,8 @@ pub(crate) struct CullView {
     pub min_size: f32,
     pub instance_count: u32,
     pub command_offset: u32,
-    pub pad: u32,
+    /// Start of the slice of `visible`, within the batch.
+    pub visible_offset: u32,
     /// Largest size per meter of radius, however close the camera is.
     pub size_cap: f32,
     /// Smaller instances are skipped, in meters.
@@ -117,7 +118,7 @@ impl CullView {
             min_size: 0.0,
             instance_count: 0,
             command_offset: 0,
-            pad: 0,
+            visible_offset: 0,
             size_cap: f32::MAX,
             min_radius: 0.0,
             part_planes: 6,
@@ -659,10 +660,12 @@ impl Draws {
             let b = ensure(gpu, &mut self.visible, visible);
             self.generation += (a || b) as u32;
         }
+        let batch = self.batch(gpu);
         let mut bytes = vec![0u8; (VIEW_STRIDE * n as u64) as usize];
         for (i, v) in views.iter_mut().enumerate() {
             v.instance_count = self.instance_count();
             v.command_offset = i as u32 * self.commands_per_view;
+            v.visible_offset = i as u32 % batch * self.visible_per_view;
             let at = i * VIEW_STRIDE as usize;
             bytes[at..at + size_of::<CullView>()].copy_from_slice(bytemuck::bytes_of(v));
         }
@@ -866,6 +869,12 @@ impl Draws {
                 );
             }
         }
+    }
+
+    /// Views whose slices of `visible` fit in one binding.
+    pub fn batch(&self, gpu: &Gpu) -> u32 {
+        let reach = gpu.device.limits().max_storage_buffer_binding_size;
+        (reach / self.visible_size()).clamp(1, 32) as u32
     }
 
     pub fn visible_offset(&self, view: usize) -> u32 {

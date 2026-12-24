@@ -34,33 +34,30 @@ impl Culling {
             timestamp_writes: None,
         });
         pass.set_pipeline(&self.pipeline);
-        for i in 0..views {
+        let batch = draws.batch(gpu);
+        for first in (0..views).step_by(batch as usize) {
+            let n = u64::from(batch.min(views - first));
             let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("cull"),
                 layout: &self.pipeline.get_bind_group_layout(0),
                 entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                            buffer: &draws.cull_views,
-                            offset: i as u64 * VIEW_STRIDE,
-                            size: wgpu::BufferSize::new(VIEW_STRIDE),
-                        }),
-                    },
+                    window(
+                        0,
+                        &draws.cull_views,
+                        u64::from(first) * VIEW_STRIDE,
+                        n * VIEW_STRIDE,
+                    ),
                     entry(1, &draws.instances),
                     entry(2, &draws.meshes),
                     entry(3, &draws.lods),
                     entry(4, &draws.part_commands),
                     entry(5, &draws.commands),
-                    // All slices together can pass the limit of a binding.
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                            buffer: &draws.visible,
-                            offset: draws.visible_offset(i as usize).into(),
-                            size: wgpu::BufferSize::new(draws.visible_size()),
-                        }),
-                    },
+                    window(
+                        6,
+                        &draws.visible,
+                        draws.visible_offset(first as usize).into(),
+                        n * draws.visible_size(),
+                    ),
                     entry(7, &draws.part_spheres),
                 ],
             });
@@ -74,5 +71,16 @@ fn entry(binding: u32, buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
     wgpu::BindGroupEntry {
         binding,
         resource: buffer.as_entire_binding(),
+    }
+}
+
+fn window(binding: u32, buffer: &wgpu::Buffer, offset: u64, size: u64) -> wgpu::BindGroupEntry<'_> {
+    wgpu::BindGroupEntry {
+        binding,
+        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+            buffer,
+            offset,
+            size: wgpu::BufferSize::new(size),
+        }),
     }
 }
