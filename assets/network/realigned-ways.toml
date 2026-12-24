@@ -3,7 +3,11 @@
 # `radius` of `center`, fading to zero over the next `fade` meters.  Where the
 # line covers only a `part`, nodes past either end stay.
 #
-# A `redrawn` way runs along `line` from end to end, in the way's direction.
+# A `redrawn` way runs along `line` from end to end, in the way's direction.  With
+# a `lane`, the way is one lane of that many meters, one way.
+#
+# A `divided` way becomes two one-way ones.  The new one, whose ID is negative,
+# runs along `line` against the way's direction, and on to the way `onto`.
 
 [[realigned]]
 place = "Downtown Boulder Station, bus lane through the hall"
@@ -401,3 +405,113 @@ line = [
 ]
 confidence = "confirmed"
 source = "Pavement east of the planter in DRAPP 2022"
+
+[[divided]]
+place = "Boulder Junction at Depot Square, ramp in"
+way = 1098222851
+onto = 1442062956
+lane = 4.4
+line = [
+  [40.0245333, -105.2520995],
+  [40.0245585, -105.2520175],
+  [40.0245828, -105.2519121],
+  [40.0245857, -105.2517994],
+  [40.0245874, -105.2513963],
+]
+confidence = "inferred"
+source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"
+
+[[redrawn]]
+place = "Boulder Junction at Depot Square, ramp out"
+way = 1098222851
+lane = 5.7
+line = [
+  [40.0245344, -105.2514949],
+  [40.0245359, -105.2515652],
+  [40.0245295, -105.2517267],
+  [40.0245328, -105.2517992],
+  [40.0245333, -105.2520995],
+]
+confidence = "inferred"
+source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"
+
+[[redrawn]]
+place = "Boulder Junction at Depot Square, north side of the bus loop"
+way = 1442062956
+lane = 4.8
+line = [
+  [40.0245874, -105.2513963],
+  [40.0245945, -105.2513624],
+  [40.0246083, -105.2513269],
+  [40.0246745, -105.2512249],
+  [40.0246927, -105.2511768],
+  [40.0246983, -105.2511188],
+  [40.0246945, -105.2509947],
+  [40.0247056, -105.2509021],
+  [40.0247018, -105.2508628],
+  [40.0246915, -105.2508329],
+  [40.0246754, -105.2508078],
+  [40.0246546, -105.2507894],
+  [40.0246308, -105.2507789],
+  [40.0245913, -105.2507775],
+  [40.0245207, -105.2507965],
+  [40.0244883, -105.2507995],
+  [40.0244543, -105.2507955],
+]
+confidence = "inferred"
+source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"
+
+[[redrawn]]
+place = "Boulder Junction at Depot Square, east side of the bus loop"
+way = 1445651521
+lane = 4.8
+line = [
+  [40.0244543, -105.2507955],
+  [40.0243853, -105.2507776],
+  [40.0243494, -105.2507745],
+  [40.0241821, -105.2507865],
+]
+confidence = "inferred"
+source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"
+
+[[redrawn]]
+place = "Boulder Junction at Depot Square, south side of the bus loop"
+way = 1442066803
+lane = 4.8
+line = [
+  [40.0241821, -105.2507865],
+  [40.0241484, -105.2508024],
+  [40.0241216, -105.2508334],
+  [40.0241084, -105.2508639],
+  [40.0241019, -105.2509028],
+  [40.0241027, -105.2509425],
+  [40.0241156, -105.2510441],
+  [40.0240986, -105.2511446],
+  [40.0241003, -105.2511935],
+  [40.0241088, -105.2512219],
+  [40.0241241, -105.2512478],
+  [40.0241429, -105.2512659],
+  [40.0241663, -105.2512778],
+  [40.0242057, -105.2512788],
+  [40.0242914, -105.2512431],
+  [40.0243343, -105.2512386],
+]
+confidence = "inferred"
+source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"
+
+[[redrawn]]
+place = "Boulder Junction at Depot Square, west side of the bus loop"
+way = 1442066804
+lane = 4.8
+line = [
+  [40.0243343, -105.2512386],
+  [40.0243714, -105.2512484],
+  [40.0244607, -105.2512853],
+  [40.0244835, -105.2512994],
+  [40.0245015, -105.2513188],
+  [40.0245162, -105.2513453],
+  [40.0245245, -105.2513737],
+  [40.0245344, -105.2514949],
+]
+confidence = "inferred"
+source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"

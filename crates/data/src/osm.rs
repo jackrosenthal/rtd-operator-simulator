@@ -18,6 +18,10 @@ impl Tags {
     pub fn get(&self, k: &str) -> Option<&str> {
         self.0.iter().find(|(a, _)| &**a == k).map(|(_, v)| &**v)
     }
+    pub fn set(&mut self, k: &str, v: &str) {
+        self.0.retain(|(a, _)| &**a != k);
+        self.0.push((k.into(), v.into()));
+    }
     pub fn is(&self, k: &str, v: &str) -> bool {
         self.get(k) == Some(v)
     }

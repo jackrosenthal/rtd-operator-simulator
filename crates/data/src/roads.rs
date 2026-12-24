@@ -264,6 +264,9 @@ fn direction_lanes(t: &Tags, n: usize, suffix: &str, width: f32, forward: bool) 
         .collect()
 }
 
+/// Tag for the lanes of ways which `realigned-ways.toml` measures.
+pub const LANE_WIDTH: &str = "rtd-sim:lane_width";
+
 pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> {
     use RoadClass::*;
     let flat = |kind, forward, width| Lane {
@@ -294,6 +297,7 @@ pub fn lanes(t: &Tags, class: RoadClass, link: bool, oneway: bool) -> Vec<Lane> 
         Service => 3.0,
         _ => 2.3,
     };
+    let width = t.num(LANE_WIDTH).map_or(width, |w| w as f32);
     let num = |k: &str| t.get(k).and_then(|v| v.parse::<usize>().ok());
     let tagged = num("lanes");
     if oneway {

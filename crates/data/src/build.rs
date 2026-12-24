@@ -24,7 +24,7 @@ use crate::dem::{self, Raster};
 use crate::gtfs::{Feed, RawShape};
 use crate::lidar::{Lidar, Roadbeds};
 use crate::matching::{Leg, MatchEdge, Matcher, Params};
-use crate::osm::{Bounds, Osm};
+use crate::osm::{Bounds, Osm, Way};
 use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
@@ -394,7 +394,7 @@ fn deck_sidewalks(osm: &Osm, roads: &Roads) -> HashMap<(u32, u32), (u32, u32, f6
     out
 }
 
-/// Surveyed points on the decks of footbridges, by way.
+/// Surveyed points on the decks of footbridges and on ramps, by way.
 fn footbridge_decks() -> Result<HashMap<i64, Vec<(DVec2, f64)>>> {
     let mut out: HashMap<i64, Vec<(DVec2, f64)>> = HashMap::new();
     for l in include_str!("../../../assets/network/footbridge-decks.tsv").lines() {
@@ -617,7 +617,7 @@ fn profiles(
         .map(|e| {
             let a = &e.attr;
             let steps = stairs.contains(&e.way);
-            let deck = decks.get(&e.way).filter(|_| a.bridge);
+            let deck = decks.get(&e.way);
             let deck = deck.map_or(vec![], |d| on_deck(d, &e.pts));
             let lowered = a.class == Motorway && !a.link && a.layer == 0 && in_lowered(e.pts[0]);
             Line {
@@ -1864,6 +1864,7 @@ fn realign(osm: &mut Osm) -> Result<()> {
     struct File {
         realigned: Vec<Realigned>,
         redrawn: Vec<Redrawn>,
+        divided: Vec<Divided>,
     }
     #[derive(serde::Deserialize)]
     struct Realigned {
@@ -1885,13 +1886,29 @@ fn realign(osm: &mut Osm) -> Result<()> {
     struct Redrawn {
         way: i64,
         line: Vec<[f64; 2]>,
+        lane: Option<f64>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Divided {
+        way: i64,
+        onto: i64,
+        line: Vec<[f64; 2]>,
+        lane: f64,
     }
     let file: File = toml::from_str(REALIGNED).context("parsing realigned-ways.toml")?;
     let project =
         |line: &[[f64; 2]]| -> Vec<DVec2> { line.iter().map(|p| project(p[0], p[1])).collect() };
+    for d in file.divided {
+        let line = project(&d.line);
+        divide(osm, d.way, d.onto, &line).with_context(|| format!("dividing way {}", d.way))?;
+        one_lane(osm, -d.way, d.lane);
+    }
     for r in file.redrawn {
         let line = project(&r.line);
         redraw_way(osm, r.way, &line).with_context(|| format!("redrawing way {}", r.way))?;
+        if let Some(width) = r.lane {
+            one_lane(osm, r.way, width);
+        }
     }
     for r in file.realigned {
         let line = project(&r.line);
@@ -1920,6 +1937,65 @@ fn realign(osm: &mut Osm) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn one_lane(osm: &mut Osm, way: i64, width: f64) {
+    for w in osm.ways.iter_mut().filter(|w| w.id == way) {
+        w.tags.set("oneway", "yes");
+        w.tags.set("lanes", "1");
+        w.tags.set(roads::LANE_WIDTH, &width.to_string());
+    }
+}
+
+/// Adds the way `-way` for the opposite direction, along `line`.  Ways which cross
+/// `way` cross both, and `onto` starts where the new way ends.
+fn divide(osm: &mut Osm, way: i64, onto: i64, line: &[DVec2]) -> Result<()> {
+    let Some(old) = osm.ways.iter().find(|w| w.id == way).cloned() else {
+        return Ok(());
+    };
+    let (Some(&first), Some(&last)) = (old.nodes.first(), old.nodes.last()) else {
+        return Ok(());
+    };
+    let twin = |osm: &mut Osm, n: u32, p: DVec2| {
+        let new = osm.pos.len() as u32;
+        osm.pos.push(p);
+        if let Some(t) = osm.node_tags.get(&n).cloned() {
+            osm.node_tags.insert(new, t);
+        }
+        new
+    };
+    let mut nodes = vec![last];
+    for &n in old.nodes[1..old.nodes.len() - 1].iter().rev() {
+        let p = osm.pos[n as usize];
+        let near = line.windows(2).map(|w| {
+            let (d, t) = geom::seg_dist(p, w[0], w[1]);
+            (d, w[0].lerp(w[1], t))
+        });
+        let Some((_, q)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else {
+            continue;
+        };
+        let across = |w: &Way| w.id != way && w.nodes.contains(&n);
+        let Some(i) = osm.ways.iter().position(across) else {
+            continue;
+        };
+        let new = twin(osm, n, q);
+        nodes.push(new);
+        let at = osm.ways[i].nodes.iter().position(|m| *m == n).unwrap_or(0);
+        let next = osm.ways[i].nodes.get(at + 1);
+        let ahead = next.is_some_and(|m| (osm.pos[*m as usize] - p).dot(q - p) > 0.0);
+        osm.ways[i].nodes.insert(at + usize::from(ahead), new);
+    }
+    let end = twin(osm, first, line[line.len() - 1]);
+    nodes.push(end);
+    if let Some(w) = osm.ways.iter_mut().find(|w| w.id == onto) {
+        w.nodes[0] = end;
+    }
+    osm.ways.push(Way {
+        id: -way,
+        nodes,
+        tags: old.tags,
+    });
+    redraw_way(osm, -way, line)
 }
 
 /// Lays a way along `line` from end to end.
