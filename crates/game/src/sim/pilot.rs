@@ -23,6 +23,9 @@ const REST: f64 = 0.12;
 const CLEARANCE: f64 = 0.3;
 /// The same on the way up to the curb at a stop.
 const BERTHED: f64 = 0.08;
+/// Meters which the rear wheels cut in a corner, rather than along a curb which
+/// bends a little.
+const CORNER: f64 = 0.5;
 /// Farthest swing for a corner.
 const WIDEST: f64 = 2.8;
 /// Highest lateral acceleration in m/s², however far off the course.
@@ -147,7 +150,8 @@ struct Turn {
 
 impl Turn {
     /// How far the front axle comes to the inside and to the outside of the
-    /// next bend of a course, until the bus points the way the bend ends.
+    /// next bend of a course, until the bus points the way the bend ends.  A bus
+    /// which points that way already would come infinitely far inside.
     fn swings(mut self, course: &Course, mut at: f64, bend: f64) -> (f64, f64) {
         const STEP: f64 = 0.5;
         let side = self.full.signum();
@@ -158,6 +162,9 @@ impl Turn {
         let steps = (0..40).map(|i| at + f64::from(i));
         for a in steps.take_while(bends) {
             left += side * angle_between(course.at(a + 1.0).1, course.at(a).1);
+        }
+        if left <= 0.0 {
+            return (f64::INFINITY, 0.0);
         }
         let (mut inside, mut outside) = (0.0_f64, 0.0_f64);
         for _ in 0..80 {
@@ -441,18 +448,25 @@ impl Pilot {
         } else {
             left
         };
-        let around = [-6.0, -3.0, 0.0, 3.0, 6.0, 9.0].map(|ahead| (s + ahead).min(end));
-        let bend = around
-            .map(|at| course.curvature(at))
-            .into_iter()
-            .fold(0.0, |a: f64, b| if b.abs() > a.abs() { b } else { a });
+        let around =
+            [-1.0 - base, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0].map(|ahead| (s + ahead).min(end));
+        let sharpest = |bends: &[f64]| {
+            let sharper = |a: f64, b: &f64| if b.abs() > a.abs() { *b } else { a };
+            bends.iter().fold(0.0, sharper)
+        };
+        let bends = around.map(|at| course.curvature(at));
+        let bend = sharpest(&bends);
         // The rear wheels follow a short bend before they cut in all the way.
         let turned = around.map(|at| angle_between(course.at(at).1, course.at(around[0]).1));
         let (low, high) = turned
             .into_iter()
             .fold((0.0, 0.0), |(l, h): (f64, f64), t| (l.min(t), h.max(t)));
         let cut = (0.5 * base * base * bend.abs()).min(0.4 * base * (high - low));
-        let clearance = rest.map_or(CLEARANCE, |_| BERTHED);
+        let clearance = if rest.is_some() && cut < CORNER {
+            BERTHED
+        } else {
+            CLEARANCE
+        };
         let half = f64::from(spec.width) / 2.0 + clearance;
         // Offsets to the left which keep the wheels off each curb.
         let (left_cut, right_cut) = if bend > 0.0 { (cut, 0.0) } else { (0.0, cut) };
@@ -480,7 +494,19 @@ impl Pilot {
         let wide = match arriving {
             Some(_) => {
                 let still = 0.2 * (end - 4.0 - s).max(0.0);
-                wide.clamp(-still, still)
+                // Just past a corner, the rear wheels still have to get around.
+                let behind = [1.2, 0.8, 0.4, 0.0].map(|f| s - f * base);
+                let sharp = behind.map(|at| -course.curvature(at));
+                let sharp = sharp.into_iter().fold(0.0, f64::max);
+                let turned = -angle_between(course.at(s).1, course.at(behind[0]).1);
+                let cut = (0.5 * base * base * sharp).min(0.4 * base * turned);
+                let bay: f64 = goal.bays.iter().flatten().map(|b| b.offset(s).0).sum();
+                let least = if cut > CORNER {
+                    (half + cut - goal.room.1).min(most) + bay
+                } else {
+                    -still
+                };
+                wide.clamp(-still, still).max(least)
             }
             None => wide,
         };
@@ -512,6 +538,7 @@ impl Pilot {
         let lock = bus.max_steer();
         // A turn near full lock has to begin before the course bends, since
         // the wheel takes seconds to come around.
+        let bend = sharpest(&bends[1..]);
         if arriving.is_none() && bend.abs() * base > 0.6 * lock.sin() {
             let side = bend.signum();
             let turn = Turn {
