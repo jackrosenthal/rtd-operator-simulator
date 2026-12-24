@@ -1,6 +1,6 @@
 //! A shift under the player's hands: controls, cameras, display, and sound.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use glam::Vec3;
 use rtd_cabui::Key;
@@ -33,6 +33,8 @@ use crate::view::switches::switches;
 const LONGEST_FRAME: f64 = 0.1;
 /// How many times faster time passes on demand.
 const HURRY: f64 = 15.0;
+/// Seconds before the same advice about the driving appears again.
+const REPEAT: f64 = 20.0;
 
 /// What a frame asks of the application.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +53,8 @@ pub struct Play {
     pan: glam::Vec2,
     pub panel: Panel,
     pub toasts: Vec<Toast>,
+    /// When each message about the driving last appeared.
+    said: HashMap<String, f64>,
     /// What the player earned before this session.
     pub earlier: Option<ShiftRecord>,
     status: Status,
@@ -93,6 +97,7 @@ impl Play {
             pan: glam::Vec2::ZERO,
             panel: Panel::default(),
             toasts: Vec::new(),
+            said: HashMap::new(),
             earlier,
             status,
             owed: 0.0,
@@ -188,12 +193,15 @@ impl Play {
                 _ if self.sim.in_lot() => {}
                 NoticeKind::Violation(_) | NoticeKind::Coaching(_) if self.practice => {}
                 k if worth_showing(k) => {
-                    // A violation replaces the warning which came first.
-                    if let NoticeKind::Violation(_) = k {
-                        let title = |t: &str| t.split(':').next().map(str::to_owned);
-                        self.toasts.retain(|t| title(&t.text) != title(&n.text));
+                    let now = self.sim.time;
+                    if let NoticeKind::Warning { .. } | NoticeKind::Coaching(_) = k {
+                        if self.said.get(&n.text).is_some_and(|t| now - t < REPEAT) {
+                            continue;
+                        }
+                        self.said.insert(n.text.clone(), now);
                     }
-                    self.toasts.extend(hud::toast(k, &n.text, self.sim.time));
+                    self.toasts.retain(|t| t.text != n.text);
+                    self.toasts.extend(hud::toast(k, &n.text, now));
                 }
                 _ => {}
             }

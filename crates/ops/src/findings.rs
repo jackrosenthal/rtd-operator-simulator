@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
-use crate::rules::{Basis, Category, Confidence, Facts, Measurement, Rule, RuleBook, Severity};
+use crate::rules::{
+    Basis, Category, Confidence, Facts, MPH, Measurement, Rule, RuleBook, Severity,
+};
 
 /// One reading of the vehicle, kept as evidence.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -63,7 +65,7 @@ fn summary(title: &str, measured: &[Measurement], context: Option<&str>) -> Stri
 }
 
 impl Finding {
-    /// One line for the player.
+    /// One line for the report.
     pub fn summary(&self) -> String {
         summary(&self.title, &self.measured, self.context.as_deref())
     }
@@ -93,8 +95,6 @@ pub struct Tolerance {
     /// Seconds of compliance which end a violation.
     pub release: f64,
 }
-
-const MPH: f64 = 0.44704;
 
 pub fn tolerance(rule: &str) -> Tolerance {
     let (margin, onset, release) = match rule {
@@ -255,7 +255,7 @@ pub struct Ledger {
 pub enum LedgerEvent {
     /// A continuous violation began, and correcting the problem now keeps the
     /// violation short.
-    Warning { rule: String, text: String },
+    Warning { rule: String },
     /// Index into the findings.
     Filed(usize),
 }
@@ -383,7 +383,6 @@ impl Ledger {
                 watch.reported = true;
                 events.push(LedgerEvent::Warning {
                     rule: rule.id.clone(),
-                    text: summary(&rule.title, &watch.worst, None),
                 });
             }
         }

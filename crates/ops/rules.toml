@@ -274,6 +274,7 @@ explanation = "Shift to neutral, and set the parking brake.  The customer loads 
 [[rule]]
 id = "speed-mountain-snow"
 title = "Far too fast for a snowy mountain road"
+say = "Slow down for the snow"
 category = "driving"
 trigger = "mountain_road_slick"
 # RTD's limits are half the dry speed on packed snow, and a third on ice.

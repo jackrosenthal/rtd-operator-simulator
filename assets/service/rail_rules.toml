@@ -312,6 +312,7 @@ explanation = "Secure the brakes, take the keys, lock the cab, and carry the rad
 [[rule]]
 id = "lr-posted-speed"
 title = "Obey the posted speed"
+say = "Slow down to the posted speed"
 modes = ["light-rail"]
 category = "speed"
 trigger = "continuous"
@@ -327,6 +328,7 @@ explanation = "Slow to the lower limit before the cab reaches the sign.  Speed u
 [[rule]]
 id = "lr-overspeed-trip"
 title = "Stay under the overspeed trip"
+say = "Slow down before the train stops itself"
 modes = ["light-rail"]
 category = "speed"
 trigger = "continuous"
@@ -977,6 +979,7 @@ explanation = "Dim the headlights 200 feet before meeting a train, and on street
 [[rule]]
 id = "smooth-ride"
 title = "Drive smoothly"
+say = "Speed up and brake more gently"
 modes = ["light-rail", "commuter-rail"]
 category = "comfort"
 trigger = "continuous"
@@ -995,6 +998,7 @@ explanation = "RTD requires smooth acceleration and braking (rule 3.14), but the
 [[rule]]
 id = "cr-line-speed"
 title = "Obey the speed limit"
+say = "Slow down to the speed limit"
 modes = ["commuter-rail"]
 category = "speed"
 trigger = "continuous"

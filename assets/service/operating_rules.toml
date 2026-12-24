@@ -3,6 +3,7 @@
 # A rule applies when `trigger` occurs.  The operator complies when every entry
 # in `require` holds.  Skip an entry unless all of its `when` tags are true.
 #
+#   say         what the player reads while driving, if not the title
 #   op          "<=", ">=", "<", ">", "==", or "between" (inclusive [low, high])
 #   unit        s, min, h, ft, in, mph, m/s2, m/s3, ratio, count, or bool
 #   basis       rtd: RTD publishes the rule.  law: Colorado or federal law.
@@ -318,6 +319,7 @@ explanation = "Leave at least one foot behind the next coach in the row."
 [[rule]]
 id = "timepoint-early"
 title = "Never leave a timepoint early"
+say = "You left early"
 category = "schedule"
 trigger = "timepoint_departure"
 require = [{ metric = "schedule_deviation", op = ">=", value = 0, unit = "s", when = ["not_free_running"] }]
@@ -332,6 +334,7 @@ explanation = "Running hot leaves customers behind.  Hold at the timepoint until
 [[rule]]
 id = "timepoint-late"
 title = "Stay on time"
+say = "You are running late"
 category = "schedule"
 trigger = "timepoint_departure"
 require = [{ metric = "schedule_deviation", op = "<=", value = 300, unit = "s" }]
@@ -449,6 +452,7 @@ explanation = "Downtown after 7 PM, wait up to three minutes for late buses at t
 [[rule]]
 id = "recovery-minimum"
 title = "Scheduled recovery"
+say = "Your scheduled break here is short"
 category = "schedule"
 trigger = "layover_scheduled"
 # The agreement binds the scheduler, not the operator.  The other permitted
@@ -488,6 +492,7 @@ explanation = "Shut down within 30 seconds of arrival, and never idle more than 
 [[rule]]
 id = "stop-signal-approach"
 title = "Signal the approach to a stop"
+say = "Use the right signal before a stop"
 category = "stop"
 trigger = "stop_approach"
 require = [{ metric = "right_signal_distance", op = "between", value = [80, 150], unit = "ft", when = ["near_side_stop"] }]
@@ -502,6 +507,7 @@ explanation = "Signal right about 100 feet before a near-side stop, or just afte
 [[rule]]
 id = "stop-curb-distance"
 title = "Stop close to the curb"
+say = "Stop closer to the curb"
 category = "stop"
 trigger = "doors_open_at_stop"
 require = [{ metric = "curb_gap", op = "<=", value = 6, unit = "in", when = ["stop_unobstructed"] }]
@@ -530,6 +536,7 @@ explanation = "When the bus cannot reach the curb, stop at least 4 feet away so 
 [[rule]]
 id = "stop-position"
 title = "Stop short of the sign"
+say = "Stop just short of the sign"
 category = "stop"
 trigger = "doors_open_at_stop"
 # Distance from the front of the bus to the sign, positive when short.
@@ -545,6 +552,7 @@ explanation = "Stop 3 feet short of the sign, so the ramp clears.  Stop 3 feet p
 [[rule]]
 id = "curb-strike"
 title = "Do not hit the curb"
+say = "You hit the curb"
 category = "stop"
 trigger = "tire_curb_contact"
 require = [{ metric = "curb_contact", op = "==", value = false, unit = "bool" }]
@@ -857,6 +865,7 @@ explanation = "Educate, ask once, record Fare Unpaid, and drive on.  Fare inspec
 [[rule]]
 id = "speed-limit"
 title = "Obey the speed limit"
+say = "Slow down to the speed limit"
 category = "driving"
 trigger = "continuous"
 require = [{ metric = "speed_over_limit", op = "<=", value = 0, unit = "mph" }]
@@ -890,6 +899,7 @@ explanation = "Cut speed by a quarter on wet roads, half on packed snow, and two
 [[rule]]
 id = "speed-turn"
 title = "Turn slowly"
+say = "Turn more slowly"
 category = "driving"
 trigger = "intersection_turn"
 require = [{ metric = "turn_speed", op = "<=", value = 5, unit = "mph" }]
@@ -904,6 +914,7 @@ explanation = "Take normal street corners at no more than 5 mph."
 [[rule]]
 id = "speed-station"
 title = "Crawl through stations"
+say = "Slow down in the station"
 category = "driving"
 trigger = "in_station"
 # RTD states the limit for Civic Center, Downtown Boulder, and the 16th Street
@@ -920,6 +931,7 @@ explanation = "Keep to 5 mph inside bus stations, with the interior lights on."
 [[rule]]
 id = "speed-16th-street"
 title = "16th Street speed"
+say = "Slow down on 16th Street"
 category = "driving"
 trigger = "on_16th_street"
 # The April 2025 guide predates the rebuilt street, which reopened in October
@@ -940,6 +952,7 @@ explanation = "Hold 15 mph on 16th Street, and yield to every pedestrian."
 [[rule]]
 id = "following-distance"
 title = "Keep a safe following distance"
+say = "Leave more room ahead"
 category = "driving"
 trigger = "following_vehicle"
 require = [
@@ -1007,6 +1020,7 @@ explanation = "Enter only with room to clear the far side."
 [[rule]]
 id = "turn-signal-distance"
 title = "Signal before turning"
+say = "Signal sooner before a turn"
 category = "driving"
 trigger = "intersection_turn"
 require = [
@@ -1120,6 +1134,7 @@ explanation = "Wait until the gates are up and the lights stop, unless a police 
 [[rule]]
 id = "bus-on-shoulder"
 title = "US 36 bus on shoulder"
+say = "Use the shoulder only in slow traffic, and drive slowly there"
 category = "driving"
 trigger = "on_us36_shoulder"
 require = [
@@ -1141,6 +1156,7 @@ explanation = "Use the signed shoulder only when traffic runs at 35 mph or less,
 [[rule]]
 id = "express-lane-speed"
 title = "Limit the speed difference in express lanes"
+say = "Slow down beside slower traffic"
 category = "driving"
 trigger = "in_express_lane"
 require = [{ metric = "speed_over_adjacent_lane", op = "<=", value = 15, unit = "mph", when = ["not_barrier_separated"] }]
@@ -1234,6 +1250,7 @@ explanation = "The rear door interlock is not a parking brake."
 [[rule]]
 id = "preventable-collision"
 title = "Avoid preventable collisions"
+say = "You could have avoided that collision"
 category = "driving"
 trigger = "collision"
 require = [{ metric = "preventable", op = "==", value = false, unit = "bool" }]
@@ -1267,6 +1284,7 @@ explanation = "Secure the bus, care for the injured, send message 4 or 5, collec
 [[rule]]
 id = "interior-lights"
 title = "Light the interior after dark"
+say = "Turn on the interior lights"
 category = "duty"
 trigger = "continuous"
 require = [{ metric = "interior_lights_on", op = "==", value = true, unit = "bool", when = ["not_full_daylight", "not_regional_service", "not_freeway_deadhead"] }]
@@ -1287,6 +1305,7 @@ explanation = "Keep the interior lights on whenever daylight is less than full."
 [[rule]]
 id = "smooth-acceleration"
 title = "Accelerate smoothly"
+say = "Speed up more gently"
 category = "comfort"
 trigger = "continuous"
 require = [{ metric = "forward_acceleration", op = "<=", value = 1.5, unit = "m/s2" }]
@@ -1297,11 +1316,12 @@ basis = "practice"
 confidence = "inferred"
 source = "krasna"
 cite = "Peak below 1.5; Karekla and Fang recommend 1.0, and call more than 2.0 extremely dangerous"
-explanation = "Standing customers start to stumble above about 1.5 m/s2."
+explanation = "Standing customers start to stumble above about 3.4 mph per second."
 
 [[rule]]
 id = "smooth-braking"
 title = "Brake smoothly"
+say = "Brake more gently"
 category = "comfort"
 trigger = "continuous"
 # In-service braking commonly runs 1.2 to 3.0, so `good` is a demanding target.
@@ -1318,6 +1338,7 @@ explanation = "Brake early, and ease off as the bus stops."
 [[rule]]
 id = "smooth-jerk"
 title = "Avoid sudden changes"
+say = "Ease on and off the pedals"
 category = "comfort"
 trigger = "continuous"
 require = [{ metric = "longitudinal_jerk", op = "<=", value = 5.0, unit = "m/s3", when = ["not_emergency"] }]
@@ -1333,6 +1354,7 @@ explanation = "Squeeze the pedals.  Standing customers cannot brace for a sudden
 [[rule]]
 id = "smooth-cornering"
 title = "Corner gently"
+say = "Take corners more slowly"
 category = "comfort"
 trigger = "continuous"
 require = [{ metric = "lateral_acceleration", op = "<=", value = 1.5, unit = "m/s2" }]

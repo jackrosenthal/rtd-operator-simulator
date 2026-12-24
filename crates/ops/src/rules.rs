@@ -155,6 +155,9 @@ pub struct Bands {
 pub struct Rule {
     pub id: String,
     pub title: String,
+    /// What the player reads while driving, when the title does not say what
+    /// to do.
+    pub say: Option<String>,
     pub category: Category,
     pub trigger: String,
     /// `light-rail` or `commuter-rail`; empty for buses.
@@ -339,6 +342,8 @@ impl RuleBook {
     }
 }
 
+pub(crate) const MPH: f64 = 0.44704;
+
 /// Seconds, meters, m/s, or a bare number.
 fn to_si(value: f64, unit: &str) -> Result<f64> {
     Ok(value
@@ -348,7 +353,7 @@ fn to_si(value: f64, unit: &str) -> Result<f64> {
             "h" => 3600.0,
             "ft" => 0.3048,
             "in" => 0.0254,
-            "mph" => 0.44704,
+            "mph" => MPH,
             other => bail!("unknown unit {other}"),
         })
 }
@@ -497,9 +502,16 @@ impl Requirement {
     }
 
     fn measure(&self, facts: &Facts) -> Measurement {
+        // The studies on comfort give SI units, and the player reads mph.
+        let (scale, unit) = match self.unit.as_str() {
+            "m/s2" => (1.0 / MPH, "mph per second"),
+            "m/s3" => (1.0 / MPH, "mph per second squared"),
+            unit => (1.0, unit),
+        };
+        let trim = |v: f64| trim(scale * v);
         let observed = match facts.metrics.get(&self.metric) {
             Some(Fact::Bool(b)) => f64::from(*b),
-            Some(Fact::Number(n)) => n / to_si(1.0, &self.unit).unwrap_or(1.0),
+            Some(Fact::Number(n)) => scale * n / to_si(1.0, &self.unit).unwrap_or(1.0),
             None => f64::NAN,
         };
         let required = match (self.value, self.op) {
@@ -527,7 +539,7 @@ impl Requirement {
             metric: self.metric.clone(),
             observed,
             required,
-            unit: self.unit.clone(),
+            unit: unit.into(),
             excess,
         }
     }

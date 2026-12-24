@@ -747,7 +747,8 @@ impl Operations {
     fn announce(&mut self, events: Vec<LedgerEvent>) {
         for e in events {
             match e {
-                LedgerEvent::Warning { rule, text } => {
+                LedgerEvent::Warning { rule } => {
+                    let text = self.said(&rule);
                     self.note(NoticeKind::Warning { rule }, text);
                 }
                 LedgerEvent::Filed(i) => {
@@ -755,16 +756,30 @@ impl Operations {
                     if !f.counts() {
                         continue;
                     }
-                    let text = f.summary();
+                    let report = f.summary();
+                    let text = match &f.context {
+                        Some(c) => format!("{}: {c}.", f.title),
+                        None => self.said(&f.rule),
+                    };
                     let kind = if f.severity == Severity::Advice {
                         NoticeKind::Coaching(i)
                     } else {
                         NoticeKind::Violation(i)
                     };
                     self.note(kind, text);
+                    if let Some(n) = self.log.last_mut() {
+                        n.text = report;
+                    }
                 }
             }
         }
+    }
+
+    /// What the player reads about a broken rule, without the readings.
+    fn said(&self, rule: &str) -> String {
+        self.ledger.book.get(rule).map_or_else(String::new, |r| {
+            format!("{}.", r.say.as_ref().unwrap_or(&r.title))
+        })
     }
 
     fn commend(&mut self, title: &str, detail: impl Into<String>) {
@@ -1166,7 +1181,6 @@ impl Operations {
         let scene = tracker.records[i].scene.unwrap_or_default();
         let stop = &tracker.trip.stops[i];
         let (pickup, name) = (stop.pickup, stop.name.clone());
-        let deviation = o.time - f64::from(stop.departure.0);
         let requested = o.cabin.stop_requested && stop.drop_off;
         if !self.in_service() {
             self.leave_layover(o.time);
@@ -1181,7 +1195,7 @@ impl Operations {
                 trip: self.trip,
                 stop: i,
             },
-            format!("Passed {name}, {}.", describe_deviation(deviation)),
+            format!("Passed {name}."),
         );
         if scene.waiting > 0 && pickup && !scene.closed && !self.is_last_stop(i) {
             // Nobody may pass a customer with a mobility aid or a visual
