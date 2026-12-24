@@ -17,9 +17,9 @@ use crate::{RiderId, VehicleId};
 pub type BagId = (RiderId, u8);
 
 /// Meters per second, on foot beside the vehicle.
-const PACE: f32 = 1.25;
+const PACE: f32 = 1.5;
 /// Seconds to pick up a bag, and to set one down.
-const PICK_UP: f32 = 1.3;
+const PICK_UP: f32 = 1.0;
 pub(crate) const SET_DOWN: f32 = 1.2;
 
 /// The operator, out of the seat.
@@ -219,7 +219,11 @@ impl World {
                 let away = |b: usize| self.sill(c, b).distance(p);
                 away(a).total_cmp(&away(b))
             }),
-            None => open.min_by_key(|&b| self.burial(c, b, r.journey.destination)),
+            None => {
+                let bag = self.lying((rider, k as u8))?;
+                let away = |b: usize| (4.0 * self.sill(c, b).distance(bag)) as u32;
+                open.min_by_key(|&b| (self.burial(c, b, r.journey.destination), away(b)))
+            }
         }?;
         Some(BagWork {
             bag: (rider, k as u8),
@@ -234,8 +238,8 @@ impl World {
     }
 
     /// How badly a bag for `destination` fits into a bay: bags for earlier
-    /// stops which it would bury, whether it lies with its like, and how full
-    /// the bay is.
+    /// stops which it would bury, whether it lies with its like, and how many
+    /// layers fill the bay.
     fn burial(&self, c: usize, bay: usize, destination: u16) -> (usize, bool, usize) {
         let stowed = &self.cabins[c].bay_lines[bay].stowed;
         let stops = || {
@@ -245,7 +249,7 @@ impl World {
         (
             stops().filter(|&d| d < destination).count(),
             !stowed.is_empty() && !stops().any(|d| d == destination),
-            stowed.len(),
+            stowed.len() / 6,
         )
     }
 
@@ -360,7 +364,7 @@ impl World {
         } else {
             r.plan.rng.random_range(0.0..1.5)
         };
-        3.8 + 0.09 * mass + search
+        2.7 + 0.05 * mass + search
     }
 
     /// Goes on with the bag in hand.
@@ -571,7 +575,7 @@ impl World {
                 (-1.55, 1.35 + 0.26 * k)
             } else {
                 // Short of the line at the entrance.
-                (1.05 + 0.5 * (k % 2.0), 1.25 + 0.85 * (k / 2.0).floor())
+                (0.85 + 0.5 * (k % 2.0), 1.25 + 0.85 * (k / 2.0).floor())
             };
             self.cabins[c].to_world(0, Vec3::new(sill.x + x, sill.y + side * y, 0.0))
         };
