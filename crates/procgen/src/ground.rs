@@ -7,13 +7,15 @@ use glam::{DVec2, IVec3, Vec2, Vec3};
 use meshopt::{SimplifyOptions, simplify_with_attributes_and_locks_decoder};
 use rtd_core::geo::{self, TILE_SIZE};
 use rtd_core::world::{
-    AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, RoadClass, Surface, Tile,
+    AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, PropKind, RoadClass, Surface, Tile,
 };
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::ribbon::{street, xy};
 use rtd_world::surface::{Ground, Sheet, SurfaceBuilder, Triangle};
 
+use crate::buildings::district::{District, district};
 use crate::chunks::{self, Chunks};
+use crate::cliffs::{self, Cliffs, Corner};
 use crate::drape::Drape;
 use crate::facades::Detail;
 use crate::kit::{contains, ring};
@@ -154,16 +156,30 @@ fn grid(input: &TileInput) -> DVec2 {
     DVec2::from_angle(-angle)
 }
 
-/// Appends the sheet's triangles.  `strips` are the paved medians.
-pub fn mesh(
+/// What decides the look of a tile's ground.
+struct Setting<'a> {
+    urban: &'a Urban,
+    /// Paved medians.
+    strips: &'a [median::Strip],
+    /// Rock and forest floor of the mountains.
+    cliffs: Option<&'a Cliffs>,
+}
+
+/// Appends the sheet's triangles.  `fine` breaks cliffs into blocks.
+fn mesh(
     out: &mut MeshData,
     input: &TileInput,
     b: &SurfaceBuilder,
     sheet: &Sheet,
-    urban: &Urban,
-    strips: &[median::Strip],
+    setting: &Setting,
+    fine: bool,
     m: &GroundMaterials,
 ) {
+    let Setting {
+        urban,
+        strips,
+        cliffs,
+    } = *setting;
     let origin = input.tile.id.origin();
     let mut normals: HashMap<(u32, Smooth), Vec3> = HashMap::with_capacity(sheet.positions.len());
     let smooth = |g: Ground| match g {
@@ -185,6 +201,7 @@ pub fn mesh(
     };
     let grid = grid(input);
     let tile = input.tile;
+    let shade = Shade::new(tile);
     let mall = |t: &Triangle| {
         t.ground == Ground::Paving
             || t.edge
@@ -219,17 +236,23 @@ pub fn mesh(
     };
     let mut groups: Vec<(MaterialId, Vec<u32>)> = Vec::new();
     let mut slot: HashMap<MaterialId, usize> = HashMap::new();
+    let mut push = |groups: &mut Vec<(MaterialId, Vec<u32>)>, material, v: &[u32]| {
+        let g = *slot.entry(material).or_insert_with(|| {
+            groups.push((material, Vec::new()));
+            groups.len() - 1
+        });
+        groups[g].1.extend(v);
+    };
     let mut made: HashMap<(u32, MaterialId, Look), u32> =
         HashMap::with_capacity(sheet.positions.len() * 2);
-    for (t, cover) in &pieces {
-        if t.ground == Ground::Platform {
-            continue;
-        }
-        let center =
-            t.v.iter()
-                .map(|&i| positions[i as usize].truncate())
-                .sum::<Vec2>()
-                / 3.0;
+    let center = |t: &Triangle| {
+        t.v.iter()
+            .map(|&i| positions[i as usize].truncate())
+            .sum::<Vec2>()
+            / 3.0
+    };
+    let styled = |t: &Triangle, cover: Cover| {
+        let center = center(t);
         let mut ground = t.ground;
         if sheet.part == 0
             && matches!(ground, Ground::Land(_) | Ground::Shoulder)
@@ -249,9 +272,12 @@ pub fn mesh(
         if ground == Ground::TrackSlab && rebuilt(origin + center.as_dvec2()) {
             material = m.new_slab;
         }
-        if ground == Ground::Shoulder && tile.cover_at(center.x, center.y).is_some_and(|v| v > 0.8)
-        {
-            (material, look) = (m.grass, Look::GreenVerge);
+        if ground == Ground::Shoulder {
+            if cliffs.is_some() {
+                (material, look) = (m.gravel, Look::Grit);
+            } else if tile.cover_at(center.x, center.y).is_some_and(|v| v > 0.8) {
+                (material, look) = (m.grass, Look::GreenVerge);
+            }
         }
         if matches!(ground, Ground::Land(_)) && crate::landmarks::lawn(origin + center.as_dvec2()) {
             (material, look) = (m.grass, Look::Lawn);
@@ -260,7 +286,7 @@ pub fn mesh(
         {
             let thin = share < 0.2;
             let built = (urban.at(center), urban.settled(center));
-            if let Some(s) = grown(kind, thin, *cover, built, m) {
+            if let Some(s) = grown(kind, thin, cover, built, m) {
                 (material, look) = s;
             }
             // The stations' sidewalks reach the street.
@@ -268,6 +294,78 @@ pub fn mesh(
                 material = m.sidewalk;
             }
         }
+        // The survey counts crowns as lush, but needles lie below them.
+        if cliffs.is_some()
+            && !urban.settled(center)
+            && matches!(look, Look::Turf | Look::Lawn | Look::Dry | Look::Prairie)
+        {
+            let verge = cliffs.is_some_and(|c| c.road(center) <= VERGE);
+            let material = if verge { m.prairie } else { m.forest };
+            return (material, Look::Dry);
+        }
+        // Maps call hiking trails footways.
+        if cliffs.is_some()
+            && !urban.settled(center)
+            && matches!(t.ground, Ground::Sidewalk | Ground::Path)
+        {
+            (material, look) = (m.dirt, Look::Plain);
+        }
+        (material, look)
+    };
+    let bare = |cliffs: &Cliffs, t: &Triangle, cover: Cover| {
+        let p = t.v.map(|i| positions[i as usize]);
+        let flat = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or(Vec3::Z);
+        let round: f32 =
+            t.v.iter()
+                .filter_map(|&i| normals.get(&(i, Smooth::Top)))
+                .map(|n| n.normalize_or(Vec3::Z).z / 3.0)
+                .sum();
+        // One odd triangle does not make a cliff.
+        let upright = flat.z.max(round - 0.06);
+        upright < 0.92
+            && matches!(t.ground, Ground::Land(_))
+            && matches!(styled(t, cover).1, Look::Prairie | Look::Dry)
+            && cliffs.bare(origin, center(t), upright)
+    };
+    let mut rock: Vec<bool> = pieces
+        .iter()
+        .map(|(t, cover)| cliffs.is_some_and(|c| bare(c, t, *cover)))
+        .collect();
+    if cliffs.is_some() {
+        settle(&mut rock, &pieces, &positions);
+    }
+    let edge: HashSet<u32> = pieces
+        .iter()
+        .zip(&rock)
+        .filter(|(_, rock)| !**rock)
+        .flat_map(|((t, _), _)| t.v)
+        .collect();
+    for ((t, cover), rock) in pieces.iter().zip(&rock) {
+        if t.ground == Ground::Platform {
+            continue;
+        }
+        if let Some(cliffs) = cliffs.filter(|_| *rock) {
+            let corners = t.v.map(|i| {
+                let p = positions[i as usize];
+                let inside = Vec2::splat(TILE_SIZE as f32 - 0.1);
+                let border = p.truncate().cmple(Vec2::splat(0.1)) | p.truncate().cmpge(inside);
+                Corner {
+                    p,
+                    n: normals[&(i, Smooth::Top)].normalize_or(Vec3::Z),
+                    free: f32::from(!border.any() && !edge.contains(&i)),
+                    dark: if edge.contains(&i) {
+                        0.5
+                    } else {
+                        0.25 * shade.at(p.truncate())
+                    },
+                }
+            });
+            let v = cliffs.lay(out, origin, corners, fine);
+            push(&mut groups, m.cliff, &v);
+            continue;
+        }
+        let center = center(t);
+        let (mut material, mut look) = styled(t, *cover);
         let wild = matches!(look, Look::Prairie | Look::Dry);
         if wild && t.v.iter().any(|&i| rockiness(i, &normals) > 0.0) {
             (material, look) = (m.slope, Look::Slope);
@@ -332,19 +430,123 @@ pub fn mesh(
                         let [r, g, b] = [r, g, b].map(|v| (v as f32 * k) as u8);
                         [r, g, b, if inner { 0 } else { a }]
                     }
+                    // Photos show a cool gray without the tan of old city streets.
+                    Look::Asphalt if cliffs.is_some() => {
+                        let [r, g, b, a] = tint(look, at).map(f32::from);
+                        [r * 0.79, g * 0.83, b * 0.84, a].map(|v| v as u8)
+                    }
                     _ => tint(look, at),
                 };
+                if matches!(look, Look::Slope | Look::Prairie | Look::Dry) {
+                    if let Some(cliffs) = cliffs {
+                        out.occlusion[k as usize] = cliffs::sky(n);
+                        let c = &mut out.colors[k as usize];
+                        // Grit and dry grass beside the road, and darker litter
+                        // beyond.
+                        let verge = cliffs.road(p.truncate()) <= VERGE;
+                        let dark = [[0.70, 0.64, 0.54], [1.0, 0.94, 0.80]][usize::from(verge)];
+                        for (c, dark) in c.iter_mut().zip(dark) {
+                            *c = (f32::from(*c) * dark) as u8;
+                        }
+                    }
+                    let open = cliffs.map_or(0.0, |c| {
+                        1.0 - ((c.road(p.truncate()) - VERGE) / 10.0).clamp(0.0, 1.0)
+                    });
+                    shade.fall(&mut out.colors[k as usize], p.truncate(), open, look);
+                }
                 k
             })
         });
-        let g = *slot.entry(material).or_insert_with(|| {
-            groups.push((material, Vec::new()));
-            groups.len() - 1
-        });
-        groups[g].1.extend(v);
+        push(&mut groups, material, &v);
     }
     for (material, idx) in groups {
         out.triangles(material, &idx);
+    }
+}
+
+/// Joins scattered triangles of rock, and of soil, with what surrounds them.
+fn settle(rock: &mut [bool], pieces: &[(Triangle, Cover)], positions: &[Vec3]) {
+    let area = |t: &Triangle| {
+        let [a, b, c] = t.v.map(|i| positions[i as usize]);
+        (b - a).cross(c - a).length()
+    };
+    for _ in 0..2 {
+        let mut share: HashMap<u32, (f32, f32)> = HashMap::new();
+        for ((t, _), rock) in pieces.iter().zip(rock.iter()) {
+            if !matches!(t.ground, Ground::Land(_)) {
+                continue;
+            }
+            let area = area(t);
+            for i in t.v {
+                let s = share.entry(i).or_default();
+                s.0 += if *rock { area } else { 0.0 };
+                s.1 += area;
+            }
+        }
+        for ((t, _), rock) in pieces.iter().zip(rock.iter_mut()) {
+            if !matches!(t.ground, Ground::Land(_)) {
+                continue;
+            }
+            let around: f32 = t.v.iter().map(|i| share[i].0 / share[i].1.max(1e-6)).sum();
+            *rock = around > if *rock { 1.2 } else { 1.9 };
+        }
+    }
+}
+
+/// Needles, scrub, and shade under the conifers of a mountain tile, so that a
+/// forest seen from afar has no bright ground between the trees.
+struct Shade {
+    /// Share of the ground below crowns.
+    cells: Vec<f32>,
+}
+
+const SHADES: usize = 32;
+
+/// Meters from a mountain road's middle where dry grass and grit replace the
+/// needles of the forest.
+const VERGE: f32 = 12.0;
+
+impl Shade {
+    fn new(tile: &Tile) -> Self {
+        let cell = TILE_SIZE as f32 / SHADES as f32;
+        let origin = tile.id.origin().as_vec2();
+        let mut cells = vec![0.0f32; SHADES * SHADES];
+        if district(origin + TILE_SIZE as f32 / 2.0) == District::Foothills {
+            for p in &tile.props {
+                let PropKind::Tree { height, .. } = p.kind else {
+                    continue;
+                };
+                let q = (Vec2::new(p.pos[0], p.pos[1]) - origin) / cell;
+                let q = q.clamp(Vec2::ZERO, Vec2::splat(SHADES as f32 - 1.0));
+                let crown = 0.25 * height;
+                cells[q.y as usize * SHADES + q.x as usize] +=
+                    std::f32::consts::PI * crown * crown / (cell * cell);
+            }
+        }
+        Self { cells }
+    }
+
+    fn at(&self, p: Vec2) -> f32 {
+        let q = p / (TILE_SIZE as f32 / SHADES as f32) - 0.5;
+        let (c, f) = (q.floor(), q - q.floor());
+        let get = |x: f32, y: f32| {
+            let q = (c + Vec2::new(x, y)).clamp(Vec2::ZERO, Vec2::splat(SHADES as f32 - 1.0));
+            self.cells[q.y as usize * SHADES + q.x as usize].min(1.0)
+        };
+        let low = get(0.0, 0.0) + (get(1.0, 0.0) - get(0.0, 0.0)) * f.x;
+        let high = get(0.0, 1.0) + (get(1.0, 1.0) - get(0.0, 1.0)) * f.x;
+        low + (high - low) * f.y
+    }
+
+    /// Darkens the ground below crowns, except for the `open` share.  From
+    /// far away, needles and shade fill the gaps between the trees.
+    fn fall(&self, color: &mut [u8; 4], p: Vec2, open: f32, look: Look) {
+        let k = (self.at(p) * 2.0).min(1.0) * (1.0 - open);
+        // Alpha chooses needles over grass, but rock over grass on a slope.
+        let second = if look == Look::Slope { 1.0 } else { 0.2 };
+        for (c, dark) in color.iter_mut().zip([0.62, 0.67, 0.58, second]) {
+            *c = (f32::from(*c) * (1.0 + (dark - 1.0) * k)) as u8;
+        }
     }
 }
 
@@ -352,6 +554,8 @@ pub fn mesh(
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Look {
     Plain,
+    /// Crumbled pink granite.
+    Grit,
     Asphalt,
     /// Asphalt of a freeway, laid at once and resurfaced often.
     FastAsphalt,
@@ -623,6 +827,7 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
     let grey = |v: u8, a: u8| [v, v, v, a];
     match look {
         Look::Plain => [255; 4],
+        Look::Grit => [255, 226, 200, 255],
         Look::Asphalt => {
             let age = 0.6 * value(p, 140.0, 1) + 0.4 * value(p, 17.0, 2);
             grey(shade(0.84, 1.0, value(p, 45.0, 3)), shade(1.0, 0.1, age))
@@ -679,11 +884,17 @@ pub fn build(
     let yards = Yards::new(input.tile, builder, &plan.edges);
     let strips = median::strips(builder, &plan.edges, origin);
     let taken: Vec<DVec2> = plan.crosswalks.iter().map(|c| c.0).collect();
+    let cliffs = Cliffs::new(input, builder);
+    let setting = Setting {
+        urban: &urban,
+        strips: &strips,
+        cliffs: cliffs.as_ref(),
+    };
     let level = |sheets: &[Sheet], full: bool| {
         let mut out = MeshData::new();
         let sheets = sheets.iter().filter(|s| !plaza::footbridge(s, origin));
         for s in sheets.clone() {
-            mesh(&mut out, input, builder, s, &urban, &strips, m);
+            mesh(&mut out, input, builder, s, &setting, full, m);
         }
         for s in sheets {
             let drape = Drape::new(s);
@@ -737,7 +948,14 @@ pub fn build(
         ));
         if let Some((0, base)) = drapes.first() {
             parking::build(&mut chunks, input, builder, base, m);
-            out.extend(rocks::build(input, builder, base, m, local));
+            out.extend(rocks::build(
+                input,
+                builder,
+                base,
+                cliffs.as_ref(),
+                m,
+                local,
+            ));
         }
     }
     out.extend(chunks.finish(origin, false, [45.0, 160.0, 600.0], m));

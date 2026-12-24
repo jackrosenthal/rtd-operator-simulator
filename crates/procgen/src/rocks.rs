@@ -5,15 +5,16 @@ use rtd_core::geo::{TILE_SIZE, unproject};
 use rtd_core::world::{EdgeIx, Tile};
 use rtd_render::MeshData;
 use rtd_world::surface::ribbon::{self, Ribbon, street};
-use rtd_world::surface::{Creek, Ground, SurfaceBuilder, Triangle, creeks};
+use rtd_world::surface::{CREEK_DEPTH, Creek, Ground, SurfaceBuilder, Triangle, creeks};
 
 use crate::chunks::{Chunks, LEVELS};
+use crate::cliffs::Cliffs;
 use crate::drape::{Corner, Drape};
 use crate::facades::Detail;
 use crate::kit::{Builder, Color, Skin, rgb};
 use crate::noise::{Dice, hash, unit, value};
 use crate::paint::GroundMaterials;
-use crate::{Placed, TileInput};
+use crate::{Placed, TileInput, fracture};
 
 pub const REACH: [f32; LEVELS] = [90.0, 300.0, 1600.0];
 /// From the pavement to the foot of a cut, and to the slope above.
@@ -28,18 +29,20 @@ const TALLEST: f32 = 13.0;
 const FOOTHILLS: f64 = -105.24;
 
 /// Boulders worn by water.
-const GRANITE: [Color; 4] = [rgb(0xf2efec), rgb(0xe0dfde), rgb(0xf6e6dc), rgb(0xc9c9ca)];
+const GRANITE: [Color; 4] = [rgb(0xb4afa9), rgb(0xa19e9b), rgb(0xb8a89c), rgb(0x8b8a8a)];
 
 pub fn build(
     input: &TileInput,
     b: &SurfaceBuilder,
     ground: &Drape,
+    cliffs: Option<&Cliffs>,
     m: &GroundMaterials,
     finest: Detail,
 ) -> Vec<Placed> {
     let origin = input.tile.id.origin();
     let mut chunks = Chunks::new(finest);
-    let rocky = unproject(origin).1 < FOOTHILLS;
+    let mountain = unproject(origin).1 < FOOTHILLS;
+    let rocky = mountain && !input.surface.surveyed;
     for e in b.edges_within(origin - 8.0, origin + 520.0) {
         if !rocky {
             break;
@@ -60,15 +63,73 @@ pub fn build(
     if rocky {
         crags(&mut chunks, origin, ground, m);
     }
-    for (i, c) in creeks(input.tile).iter().enumerate() {
+    if let Some(cliffs) = cliffs {
+        fallen(&mut chunks, origin, cliffs, ground, m);
+    }
+    for (i, c) in streams(input, ground).iter().enumerate() {
         let seed = hash(origin.x as i64, origin.y as i64, i as u64);
-        if rocky {
+        if mountain {
             creek(&mut chunks, c, seed, ground, m);
         } else if flows(c) {
             rill(&mut chunks, c, m);
         }
     }
     chunks.finish(origin, true, REACH, m)
+}
+
+fn streams(input: &TileInput, ground: &Drape) -> Vec<Creek> {
+    // Surveyed land holds the bed, which lies below the water.
+    let bed = |p: DVec2| land(ground, p).map_or(f64::MAX, |z| f64::from(z) + CREEK_DEPTH);
+    let height: Option<&dyn Fn(DVec2) -> f64> = input.surface.surveyed.then_some(&bed);
+    creeks(input.tile, height)
+}
+
+/// Shelves of snowy ice along the banks of mountain creeks, which close over the
+/// slow stretches.
+pub fn ice(chunks: &mut Chunks, input: &TileInput, ground: &Drape, m: &GroundMaterials) {
+    if !input.surface.surveyed {
+        return;
+    }
+    let origin = input.tile.id.origin();
+    for c in streams(input, ground) {
+        let half = c.half as f32;
+        // The bank, the edge above the water, and the edge below.
+        let rows = |i: usize, side: f32| {
+            let at = origin + c.p[i];
+            let slow = 0.6 * value(at, 38.0, 91) + 0.4 * value(at, 7.0, 92 + (side > 0.0) as u64);
+            let open = (0.95 - 1.5 * (slow - 0.28)).clamp(0.0, 0.92);
+            [(1.35, 0.10), (open, 0.05), (open, -0.14)].map(|(o, up)| {
+                let p = c.p[i].as_vec2() + c.n[i].as_vec2() * (side * o * half);
+                p.extend(c.z[i] as f32 - 0.12 + up)
+            })
+        };
+        for (i, &p) in c.p.iter().enumerate().take(c.p.len() - 1) {
+            if !inside(p) {
+                continue;
+            }
+            chunks.all(p.as_vec2(), |out, _| {
+                for side in [1.0, -1.0] {
+                    let (a, b) = (rows(i, side), rows(i + 1, side));
+                    for (k, tint) in [(0, [240, 244, 250, 255]), (1, [150, 178, 192, 255])] {
+                        let q = [a[k], b[k], b[k + 1], a[k + 1]];
+                        // Rows run toward the water.
+                        let q = if side < 0.0 {
+                            q
+                        } else {
+                            [q[1], q[0], q[3], q[2]]
+                        };
+                        let n = (q[1] - q[0]).cross(q[2] - q[0]).normalize_or(Vec3::Z);
+                        let v = q.map(|p| {
+                            let v = out.vertex(p, n, p.truncate());
+                            out.colors[v as usize] = tint;
+                            v
+                        });
+                        out.triangles(m.bank, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
+                    }
+                }
+            });
+        }
+    }
 }
 
 fn inside(p: DVec2) -> bool {
@@ -348,6 +409,33 @@ fn joint(q: Vec2, size: f32, salt: u64) -> (u64, Vec2, f32) {
     (best.1, best.2, (second - best.0) * size)
 }
 
+/// A surveyed cliff at a spot relative to `origin`: how far the rock stands
+/// out along the normal, in meters, and the color on the rock's texture.
+pub fn stone(origin: DVec2, p: Vec3, n: Vec3) -> (f32, Color) {
+    // Seen from the nearest of eight sides, so that the blocks keep their shape
+    // on a face in any direction.
+    let side = (n.truncate().to_angle() / std::f32::consts::FRAC_PI_4).round();
+    let along = DVec2::from_angle(f64::from(side) * std::f64::consts::FRAC_PI_4).perp();
+    let at = origin + p.truncate().as_dvec2();
+    let q = Vec2::new(at.dot(along).rem_euclid(4096.0) as f32, p.z);
+    let (push, _) = granite(q, 77);
+    // Fresh breaks are orange with iron.  Cuts near Nederland are weathered,
+    // and turn to orange soil.
+    let high = ((p.z - 2380.0) / 120.0).clamp(0.0, 1.0);
+    let up = DVec2::new(0.0, f64::from(p.z));
+    let iron = 0.65 * value(at + up * 0.7, 23.0, 78) + 0.35 * value(at - up, 4.0, 79);
+    let iron = ((iron - 0.62 + 0.3 * high) * 2.6).clamp(0.0, 0.35 + 0.65 * high);
+    let pale = Vec3::new(0.93, 0.93, 0.95);
+    let rust = Vec3::new(0.97, 0.80, 0.60);
+    // Lichen and water darken whole faces.
+    let stain = 0.6 * value(at + up * 0.8, 13.0, 85) + 0.4 * value(at - up, 5.0, 86);
+    let stain = ((stain - 0.56) * 3.0).clamp(0.0, 1.0);
+    let c = pale.lerp(rust, iron) * (0.9 + 0.1 * value(at + up, 9.0, 84)) * (1.0 - 0.3 * stain);
+    let c = c * 255.0;
+    let push = (0.8 * push - 0.2).clamp(-1.3, 0.9);
+    (push, [c.x as u8, c.y as u8, c.z as u8, 255])
+}
+
 /// How far fractured granite stands out at a spot on a face, in meters, and the
 /// color.  Joints dip, and each block has a face at an angle of its own.
 fn granite(q: Vec2, salt: u64) -> (f32, Color) {
@@ -403,13 +491,65 @@ fn face(b: &mut Builder, q: [(Vec3, Vec3, Color); 4], side: f64, m: &GroundMater
             continue;
         }
         let flat = flat.normalize();
-        let along = (t[1].0 - t[0].0).normalize_or(Vec3::X).extend(1.0);
+        let along = flat.truncate().perp().extend(0.0).normalize_or(Vec3::X);
+        let along = along.extend(1.0);
         let i = t.map(|(p, n, c)| {
             // Between faceted and rounded.
             let n = if n.dot(flat) > 0.2 { flat + n } else { flat };
-            b.vertex(p, n.normalize(), along, p.truncate(), c)
+            b.vertex(
+                p,
+                n.normalize(),
+                along,
+                fracture::uv(DVec2::ZERO, p, flat),
+                c,
+            )
         });
-        b.indices(m.rock, &i);
+        b.indices(m.cliff, &i);
+    }
+}
+
+/// Rocks which broke off the cliffs beside the road.
+fn fallen(
+    chunks: &mut Chunks,
+    origin: DVec2,
+    cliffs: &Cliffs,
+    ground: &Drape,
+    m: &GroundMaterials,
+) {
+    const CELL: f64 = 2.6;
+    const AROUND: [DVec2; 4] = [DVec2::X, DVec2::Y, DVec2::NEG_X, DVec2::NEG_Y];
+    let salt = hash(origin.x as i64, origin.y as i64, 90);
+    let n = (512.0 / CELL) as i64;
+    for (i, j) in (0..n).flat_map(|i| (0..n).map(move |j| (i, j))) {
+        let r = |k| unit(i, j, salt ^ k);
+        let p = DVec2::new(i as f64 + r(1) as f64, j as f64 + r(2) as f64) * CELL;
+        if r(3) > 0.6 || cliffs.road(p.as_vec2()) > 30.0 {
+            continue;
+        }
+        let Some(z) = land(ground, p) else { continue };
+        let rise = |d: f64| {
+            AROUND
+                .iter()
+                .map(|a| land(ground, p + *a * d).map(|h| h - z))
+                .collect::<Option<Vec<f32>>>()
+                .map(|h| h.into_iter().fold(0.0, f32::max))
+        };
+        // On the flat at the foot of a face, and clear of the pavement.
+        let (Some(near), Some(far)) = (rise(1.6), rise(4.0)) else {
+            continue;
+        };
+        if near > 1.6 || far < 1.9 {
+            continue;
+        }
+        let size = 0.12 + 0.65 * r(4).powi(3);
+        chunks.all(p.as_vec2(), |out, level| {
+            if size > [0.0, 0.3, 0.6][level] {
+                let mut b = Builder::new();
+                let c = p.as_vec2().extend(z + size * 0.2);
+                boulder(&mut b, c, size, r(5), (r(6) * 4.0) as usize, m);
+                out.append(&b.finish(), Affine3A::IDENTITY);
+            }
+        });
     }
 }
 
@@ -549,7 +689,7 @@ pub fn gullies(out: &mut MeshData, tile: &Tile, drape: &Drape, m: &GroundMateria
     if unproject(origin).1 < FOOTHILLS {
         return;
     }
-    for c in creeks(tile) {
+    for c in creeks(tile, None) {
         // Soil shows at the edges of the grass, thicker in some places.
         let row = |i: usize| {
             let k = value(c.p[i] + origin, 23.0, 42);

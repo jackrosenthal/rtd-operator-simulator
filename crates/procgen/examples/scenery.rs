@@ -662,11 +662,12 @@ fn build(world: &World, id: TileId, center: DVec2) -> Built {
         rails: &world.rails,
         surface: &surface,
     };
-    // Tiles that reach within the near distance of the camera.
-    let lo = id.origin() - buildings::NEAR as f64;
-    let hi = id.origin() + TILE_SIZE + buildings::NEAR as f64;
-    let close = center.cmpge(lo).all() && center.cmple(hi).all();
-    let finest = if close { Detail::Near } else { Detail::Middle };
+    let away = center.distance(center.clamp(id.origin(), id.origin() + TILE_SIZE)) as f32;
+    let finest = match away {
+        d if d < buildings::NEAR => Detail::Near,
+        d if d < buildings::MIDDLE => Detail::Middle,
+        _ => Detail::Far,
+    };
     let start = cpu();
     let built = buildings::build(&world.library.palette, &world.streets, &input, finest);
     let a = cpu() - start;

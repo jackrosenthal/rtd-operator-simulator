@@ -51,6 +51,18 @@ pub enum Item {
     SpeedLimit(u8),
     OneWay,
     BusShoulder,
+    /// Arrow around a sharp curve.
+    Chevron {
+        left: bool,
+    },
+    /// Warning of a curve, or of several, with the advised speed.
+    Bend {
+        left: bool,
+        winding: bool,
+        mph: u8,
+    },
+    /// Green post with a reflector at the edge of a mountain road.
+    EdgePost,
     Bench,
     /// Slotted steel for three with arms, in Union Station's bus concourse.
     Settee {
@@ -221,7 +233,7 @@ impl Item {
             | Item::HighMast
             | Item::Shoebox
             | Item::Pendant => &[0.16, 0.012],
-            Item::Delineator => &[0.03, 0.01],
+            Item::Delineator | Item::EdgePost => &[0.03, 0.01],
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
             Item::Acorn | Item::Mall | Item::Globe | Item::PostTop | Item::Platform { .. } => {
                 &[0.1, 0.01]
@@ -237,7 +249,8 @@ impl Item {
             | Item::YieldSign
             | Item::SpeedLimit(_)
             | Item::OneWay
-            | Item::BusShoulder => &[0.04, 0.008],
+            | Item::BusShoulder
+            | Item::Bend { .. } => &[0.04, 0.008],
             Item::GateMast | Item::GateFlashers | Item::GateArm(_) => &[0.05, 0.006],
             _ => &[0.04, 0.012],
         }
@@ -644,6 +657,45 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             p.label(b, &f.moved(0.0, 0.45, 0.004), "LIMIT", &t);
             let big = Text::new(Font::Highway, 0.27, BLACK).align(Align::Center);
             p.label(b, &f.moved(0.0, 0.08, 0.004), &mph.to_string(), &big);
+        }
+        Item::Chevron { left } => {
+            post(b, 1.95, fine);
+            let f = Frame::facing(Vec3::new(0.045, 0.0, 1.55), 0.0);
+            plate(
+                b,
+                p,
+                &f,
+                &rounded([-0.23, -0.305, 0.23, 0.305], [0.03; 4]),
+                CAUTION,
+            );
+            let k = if left { 1.0 } else { -1.0 };
+            let arrow = [
+                [-0.17, 0.0],
+                [0.02, -0.25],
+                [0.17, -0.25],
+                [-0.02, 0.0],
+                [0.17, 0.25],
+                [0.02, 0.25],
+            ];
+            let arrow = arrow.map(|[u, v]| Vec2::new(u * k, v));
+            face(b, p.sheeted(BLACK), &f.moved(0.0, 0.0, 0.003), &arrow);
+        }
+        Item::Bend { left, winding, mph } => bend(b, p, [left, winding], mph, fine),
+        Item::EdgePost => {
+            let green = p.painted(rgb(0x2f5a44));
+            b.cuboid(
+                green,
+                Vec3::new(-0.02, -0.035, -0.2),
+                Vec3::new(0.02, 0.035, 1.25),
+            );
+            let f = Frame::facing(Vec3::new(0.024, 0.0, 1.12), 0.0);
+            plate(
+                b,
+                p,
+                &f,
+                &rounded([-0.04, -0.08, 0.04, 0.08], [0.0; 4]),
+                WHITE,
+            );
         }
         Item::BusShoulder => {
             post(b, 3.3, fine);
@@ -1307,6 +1359,62 @@ pub(super) fn post(b: &mut Builder, h: f32, fine: bool) {
         );
     }
     b.cuboid(s, Vec3::new(-r, -r, 0.0), Vec3::new(r, r, h));
+}
+
+/// Yellow of warning signs.
+const CAUTION: Color = rgb(0xf5b51e);
+
+/// Diamond with an arrow that turns once, or winds, over a plate with a speed.
+fn bend(b: &mut Builder, p: &Palette, [left, winding]: [bool; 2], mph: u8, fine: bool) {
+    post(b, 3.35, fine);
+    let f = Frame::facing(Vec3::new(0.045, 0.0, 2.75), 0.0);
+    let diamond = |r: f32| [[0.0, -r], [r, 0.0], [0.0, r], [-r, 0.0]].map(Vec2::from);
+    plate(b, p, &f, &diamond(0.54), CAUTION);
+    let k = if left { 1.0 } else { -1.0 };
+    let path: &[[f32; 2]] = if winding {
+        &[
+            [0.03, -0.32],
+            [0.03, -0.19],
+            [-0.07, -0.08],
+            [-0.07, 0.0],
+            [0.05, 0.1],
+            [0.05, 0.2],
+        ]
+    } else {
+        &[[0.09, -0.3], [0.09, -0.05], [0.04, 0.07], [-0.07, 0.17]]
+    };
+    let path: Vec<Vec2> = path.iter().map(|q| Vec2::new(q[0] * k, q[1])).collect();
+    let ink = f.moved(0.0, 0.0, 0.003);
+    let side = |i: usize| {
+        let a = path[i.saturating_sub(1)];
+        let z = path[(i + 1).min(path.len() - 1)];
+        (z - a).normalize_or(Vec2::Y).perp() * 0.036
+    };
+    for i in 1..path.len() {
+        let (a, z) = (path[i - 1], path[i]);
+        let quad = [a - side(i - 1), z - side(i), z + side(i), a + side(i - 1)];
+        face(b, p.sheeted(BLACK), &ink, &quad);
+    }
+    let tip = path[path.len() - 1];
+    let on = (tip - path[path.len() - 2]).normalize_or(Vec2::Y);
+    let head = [
+        tip - on.perp() * 0.1,
+        tip + on * 0.16,
+        tip + on.perp() * 0.1,
+    ];
+    face(b, p.sheeted(BLACK), &ink, &head);
+    let f = f.moved(0.0, -0.95, 0.0);
+    plate(
+        b,
+        p,
+        &f,
+        &rounded([-0.23, 0.0, 0.23, 0.46], [0.03; 4]),
+        CAUTION,
+    );
+    let t = Text::new(Font::Highway, 0.2, BLACK).align(Align::Center);
+    p.label(b, &f.moved(0.0, 0.2, 0.004), &mph.to_string(), &t);
+    let t = Text::new(Font::Highway, 0.075, BLACK).align(Align::Center);
+    p.label(b, &f.moved(0.0, 0.07, 0.004), "M.P.H.", &t);
 }
 
 /// Regular polygon, counterclockwise.

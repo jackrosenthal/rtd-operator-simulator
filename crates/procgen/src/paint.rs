@@ -2,7 +2,7 @@
 
 use rtd_render::{Mapping, Material, MaterialId, Shading, Surface, Uploader, kelvin, srgb};
 
-use crate::paving;
+use crate::{fracture, paving};
 
 /// sRGB value of 1 / 1.6.
 pub const VERGE_SHADE: f32 = 0.808;
@@ -50,7 +50,10 @@ pub struct GroundMaterials {
     /// Dry grass that gives way to rock as the vertex alpha falls.
     pub slope: MaterialId,
     pub mulch: MaterialId,
+    /// Boulders.
     pub rock: MaterialId,
+    /// Faces of broken granite; see [`crate::fracture::uv`].
+    pub cliff: MaterialId,
     pub water: MaterialId,
     pub wall: MaterialId,
     /// Smooth cast concrete of highway barriers and parapets.
@@ -239,6 +242,15 @@ impl GroundMaterials {
                 color: [3.0, 3.5, 4.4],
                 ..Material::surface(Surface::Rock).mapped(Mapping::World)
             }),
+            cliff: {
+                let [color, normal] = fracture::granite();
+                up.add_material(&Material {
+                    color: [1.12, 1.09, 1.02],
+                    roughness: 0.92,
+                    normal_map: Some(up.create_compressed_image(normal, true)),
+                    ..Material::image(up.create_compressed_image(color, false))
+                })
+            },
             water: up.add_material(&Material {
                 shading: Shading::Water,
                 weathered: false,

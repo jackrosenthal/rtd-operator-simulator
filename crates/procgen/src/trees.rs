@@ -2,6 +2,7 @@
 //! the season.
 
 mod limbs;
+pub mod mass;
 pub mod undergrowth;
 
 use std::collections::HashMap;
@@ -900,6 +901,9 @@ fn deciduous(
 pub struct Trees {
     meshes: HashMap<Species, Vec<MeshHandle>>,
     images: Vec<TextureId>,
+    /// Untextured foliage of trees far away.
+    solid: MaterialId,
+    day: u32,
 }
 
 pub const SHAPES: usize = 3;
@@ -991,7 +995,20 @@ impl Trees {
             meshes.entry(work[i].0).or_default().push(mesh);
             images.push(picture);
         }
-        Self { meshes, images }
+        // Foliage has less glare against the sun, and snow in clumps.
+        let solid = up.add_material(&Material {
+            shading: Shading::Foliage {
+                translucency: 0.2,
+                wind: 0.0,
+            },
+            ..Material::plain([1.0; 3], 0.95)
+        });
+        Self {
+            meshes,
+            images,
+            solid,
+            day,
+        }
     }
 
     /// Remove instances of the meshes first.

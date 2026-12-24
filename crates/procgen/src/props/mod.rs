@@ -4,6 +4,7 @@ mod crossings;
 mod growth;
 mod items;
 pub(crate) mod lines;
+mod mountain;
 pub(crate) mod regulatory;
 pub(crate) mod signals;
 mod signs;
@@ -30,6 +31,7 @@ use crate::kit::{Builder, Frame, Rng, contains, ring};
 use crate::palette::Palette;
 use crate::stations::Service;
 use crate::streets::{Streets, Track};
+use crate::trees::mass::Spire;
 use crate::trees::undergrowth::Undergrowth;
 use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
@@ -242,6 +244,12 @@ pub(crate) struct Site<'a> {
     pub far: Builder,
     pub out: Furniture,
     pub fine: bool,
+    /// The whole tile lies far away.
+    distant: bool,
+    /// Conifers in the mountains without a model.
+    spires: Vec<Spire>,
+    /// Solid crowns inside the leaves of models, which cast the shadows.
+    cores: Vec<Spire>,
     /// Canopies that several gates share.
     pub canopies: Vec<Vec3>,
     /// Screens of the station under construction.
@@ -290,6 +298,9 @@ impl<'a> Site<'a> {
             far: Builder::new(),
             out: Furniture::default(),
             fine: true,
+            distant: false,
+            spires: Vec::new(),
+            cores: Vec::new(),
             canopies: Vec::new(),
             sheets: Vec::new(),
             ramps: Vec::new(),
@@ -373,6 +384,36 @@ impl<'a> Site<'a> {
     }
 
     pub fn finish(mut self) -> Furniture {
+        let mut mass = |mesh: Vec<Lod>, cast_shadows| {
+            self.out.meshes.push(Placed {
+                lods: mesh,
+                origin: self.origin,
+                cast_shadows,
+            });
+        };
+        let lod = |trees: &[Spire], screen_size| Lod {
+            mesh: self.lib.trees.mass(trees),
+            screen_size,
+        };
+        if !self.spires.is_empty() {
+            // Half of the trees cover the same ground from afar and in mirrors.
+            let half: Vec<Spire> = self
+                .spires
+                .iter()
+                .step_by(2)
+                .map(|t| Spire {
+                    wide: 1.35 * t.wide,
+                    tiers: 1,
+                    ..*t
+                })
+                .collect();
+            // Shadows end before the farthest tiles.
+            let cast_shadows = !self.distant;
+            mass(vec![lod(&self.spires, 0.6), lod(&half, 0.0)], cast_shadows);
+        }
+        if !self.cores.is_empty() {
+            mass(vec![lod(&self.cores, 0.0)], true);
+        }
         if !self.near.is_empty() {
             let mut lods = vec![Lod {
                 mesh: self.far.finish(),
@@ -423,6 +464,7 @@ pub fn build(
 ) -> Furniture {
     let mut s = Site::new(lib, streets, service, input);
     s.fine = finest == Detail::Near;
+    s.distant = finest == Detail::Far;
     let water: Vec<Vec<Vec2>> = input
         .tile
         .areas
@@ -511,6 +553,7 @@ pub fn build(
     turns::build(&mut s);
     crate::tunnels::light(&mut s);
     lines::build(&mut s);
+    mountain::build(&mut s);
     lines::alleys(&mut s);
     lines::mall(&mut s);
     lines::curbs(&mut s);
@@ -574,7 +617,41 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
     }
     let mut r = Rng::at(at.x, at.y);
     let street = s.streets.front(at, 16.0);
-    if street.is_none() && r.unit() > s.lib.yard_trees {
+    let thin = street.is_none() && r.unit() > s.lib.yard_trees;
+    // Forest stays whole at every quality.  Only the trees beside the road have
+    // models, and the rest of a tile joins one mesh.
+    let forest = conifer && district(at) == District::Foothills;
+    let near = |s: &Site, d: f32| s.streets.nearest(at, d, |_| true).is_some();
+    // Leaves cost several times more to draw than solid cones.
+    let modeled = match s.lib.yard_trees {
+        1.0.. => 130.0,
+        _ if thin => 60.0,
+        _ => 95.0,
+    };
+    if forest && s.distant && r.unit() < 0.6 {
+        return;
+    }
+    if forest && (!s.fine || !near(s, modeled)) {
+        // Fewer, wider trees fill a hillside far away.
+        let whorls = s.fine && near(s, if s.lib.yard_trees < 1.0 { 150.0 } else { 190.0 });
+        let wide = match (whorls, s.distant) {
+            (true, _) => 1.0,
+            (_, false) => 1.15,
+            (_, true) => 1.7,
+        };
+        let species = mountain(s.input, pos, r.below(10));
+        let foot = s.local(ground);
+        s.spires.push(Spire {
+            foot,
+            height: height.clamp(2.5, 32.0),
+            species,
+            wide,
+            tiers: if whorls { 3 } else { 1 },
+            core: false,
+        });
+        return;
+    }
+    if thin && !forest {
         return;
     }
     let species = if conifer {
@@ -616,6 +693,22 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
         }
     };
     plant(s, ground, height, species, &mut r);
+    if forest {
+        // Leaves are slow to draw into shadow maps, so a solid crown inside of
+        // them casts the shadow.
+        if let Some(leaves) = s.out.instances.last_mut() {
+            leaves.cast_shadows = false;
+        }
+        let foot = s.local(ground);
+        s.cores.push(Spire {
+            foot,
+            height: height.clamp(2.5, 32.0) * 0.94,
+            species,
+            wide: 0.7,
+            tiers: 1,
+            core: true,
+        });
+    }
 }
 
 pub(crate) fn plant(s: &mut Site, ground: Vec3, height: f32, species: Species, r: &mut Rng) {

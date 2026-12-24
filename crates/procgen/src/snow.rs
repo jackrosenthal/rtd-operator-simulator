@@ -15,7 +15,7 @@ use crate::drape::Drape;
 use crate::facades::Detail;
 use crate::noise::value;
 use crate::paint::GroundMaterials;
-use crate::{Placed, TileInput};
+use crate::{Placed, TileInput, rocks};
 
 pub const REACH: [f32; LEVELS] = [70.0, 220.0, 1500.0];
 /// Along the road, at the finest level.
@@ -35,7 +35,9 @@ pub fn build(
     m: &GroundMaterials,
     finest: Detail,
 ) -> Vec<Placed> {
-    if c.snow <= 0.0005 && c.sanded <= 0.0 {
+    let bare = c.snow <= 0.0005 && c.sanded <= 0.0;
+    let frozen = c.temperature < 4.0 && input.surface.surveyed;
+    if bare && !frozen {
         return Vec::new();
     }
     let origin = input.tile.id.origin();
@@ -47,6 +49,14 @@ pub fn build(
         .iter()
         .map(|s| (s.part, Drape::new(s)))
         .collect();
+    if let Some((0, base)) = drapes.first()
+        && frozen
+    {
+        rocks::ice(&mut banks, input, base, m);
+    }
+    if bare {
+        return banks.finish(origin, false, REACH, m);
+    }
     let mut roads = Vec::new();
     for ix in b.edges_within(origin - 8.0, origin + 520.0) {
         let e = &b.roads.edges[ix.ix()];

@@ -1,0 +1,203 @@
+//! Bare, broken rock where the survey shows steep land.
+
+use std::collections::HashSet;
+
+use glam::{DVec2, Vec2, Vec3};
+use rtd_core::geo::TILE_SIZE;
+use rtd_render::MeshData;
+use rtd_world::surface::SurfaceBuilder;
+use rtd_world::surface::ribbon::{street, xy};
+
+use crate::noise::value;
+use crate::{TileInput, fracture, rocks};
+
+const CELLS: usize = 64;
+const CELL: f32 = TILE_SIZE as f32 / CELLS as f32;
+/// Meters from a road within which the surveyed shape is worth breaking up.
+const SEEN: f32 = 90.0;
+
+pub struct Cliffs {
+    /// Meters from each cell to the nearest road, up to [`SEEN`].
+    road: Vec<f32>,
+}
+
+/// A corner of the ground, relative to the tile.
+#[derive(Clone, Copy)]
+pub struct Corner {
+    pub p: Vec3,
+    /// Rounded normal.
+    pub n: Vec3,
+    /// 0 where the rock meets other ground, which stays in place.
+    pub free: f32,
+    /// Soil and shade, which darken the rock.
+    pub dark: f32,
+}
+
+impl Corner {
+    fn middle(self, o: Self) -> Self {
+        Self {
+            p: (self.p + o.p) * 0.5,
+            n: (self.n + o.n).normalize_or(self.n),
+            free: (self.free + o.free) * 0.5,
+            dark: (self.dark + o.dark) * 0.5,
+        }
+    }
+}
+
+/// Sky seen by a slope, 255 at most.  The winter sun melts snow on slopes that
+/// face south, and less sky keeps the snow thin.
+pub fn sky(n: Vec3) -> u8 {
+    const NOON: Vec3 = Vec3::new(0.0, -0.89, 0.45);
+    let k = ((n.dot(NOON) - 0.55) / 0.35).clamp(0.0, 1.0);
+    (255.0 * (1.0 - 0.38 * k)) as u8
+}
+
+impl Cliffs {
+    /// `None` where no survey shows the shape of the land.
+    pub fn new(input: &TileInput, b: &SurfaceBuilder) -> Option<Self> {
+        if !input.surface.surveyed {
+            return None;
+        }
+        let origin = input.tile.id.origin();
+        let margin = f64::from(SEEN);
+        let mut stops = HashSet::new();
+        for e in b.edges_within(origin - margin, origin + TILE_SIZE + margin) {
+            let e = &b.roads.edges[e.ix()];
+            if !street(e.class) || e.tunnel {
+                continue;
+            }
+            for w in e.points.windows(2) {
+                let (p, q) = (xy(w[0]) - origin, xy(w[1]) - origin);
+                let n = (p.distance(q) / f64::from(CELL)).ceil().max(1.0);
+                stops.extend((0..=n as usize).map(|k| {
+                    let at = p.lerp(q, k as f64 / n) / f64::from(CELL);
+                    at.floor().as_ivec2()
+                }));
+            }
+        }
+        let road = (0..CELLS * CELLS)
+            .map(|i| {
+                let c = glam::IVec2::new((i % CELLS) as i32, (i / CELLS) as i32);
+                stops
+                    .iter()
+                    .map(|s| (*s - c).length_squared())
+                    .min()
+                    .map_or(SEEN, |d| ((d as f32).sqrt() * CELL).min(SEEN))
+            })
+            .collect();
+        Some(Self { road })
+    }
+
+    /// Meters to the nearest road.
+    pub fn road(&self, p: Vec2) -> f32 {
+        let q = (p / CELL - 0.5).clamp(Vec2::ZERO, Vec2::splat(CELLS as f32 - 1.001));
+        let (i, f) = (q.as_uvec2(), q.fract());
+        let at = |x: u32, y: u32| self.road[(i.y + y) as usize * CELLS + (i.x + x) as usize];
+        let low = at(0, 0) + (at(1, 0) - at(0, 0)) * f.x;
+        let high = at(0, 1) + (at(1, 1) - at(0, 1)) * f.x;
+        low + (high - low) * f.y
+    }
+
+    /// Longest edge of a piece of rock.  Changes by little from place to place,
+    /// since the splitting would never end beside a jump.
+    fn block(&self, origin: DVec2, p: Vec3) -> f32 {
+        let ramp = |v: f32, from: f32, to: f32| ((v - from) / (to - from)).clamp(0.0, 1.0);
+        let at = origin + p.truncate().as_dvec2() + f64::from(p.z) * 0.7;
+        let road = self.road(p.truncate());
+        // Large blocks stand among smaller ones.
+        let near = 2.4 + 2.2 * ramp(value(at, 16.0, 87), 0.3, 0.7);
+        near + (4.6 - near) * ramp(road, 16.0, 32.0) + 9.4 * ramp(road, 36.0, 76.0)
+    }
+
+    /// Whether land is bare rock, by the upright part of the normal.  Roads cut
+    /// into the slopes beside them, so rock shows there at lower angles.
+    pub fn bare(&self, origin: DVec2, p: Vec2, upright: f32) -> bool {
+        let at = origin + p.as_dvec2();
+        let patchy = 0.6 * value(at, 14.0, 81) + 0.4 * value(at, 5.0, 82) - 0.5;
+        let cut = 1.0 - (self.road(p) / 40.0).min(1.0);
+        upright < 0.775 + 0.075 * cut + 0.12 * patchy
+    }
+
+    /// Adds one triangle of rock, and returns the corners of the pieces.  Edges
+    /// split by length and place alone, so that neighbors fit together.
+    pub fn lay(&self, out: &mut MeshData, origin: DVec2, t: [Corner; 3], broken: bool) -> Vec<u32> {
+        let mut idx = Vec::new();
+        let mut left = vec![t];
+        while let Some(t) = left.pop() {
+            let long = (0..3)
+                .map(|k| {
+                    let (a, b) = (t[k].p, t[(k + 1) % 3].p);
+                    let step = self.block(origin, (a + b) * 0.5);
+                    (k, a.distance(b) / step)
+                })
+                .max_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((k, _)) = long.filter(|l| broken && l.1 > 1.0) {
+                let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
+                // The same bits come out from either side.
+                let m = if a.p.to_array() < b.p.to_array() {
+                    a.middle(b)
+                } else {
+                    b.middle(a)
+                };
+                left.extend([[a, m, c], [m, b, c]]);
+                continue;
+            }
+            let faces = t.map(|c| rocks::stone(origin, c.p, c.n));
+            let p = [0, 1, 2].map(|k| {
+                let push = if broken { faces[k].0 * t[k].free } else { 0.0 };
+                t[k].p + t[k].n * push
+            });
+            let flat = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or(t[0].n);
+            // Faces differ in age and lichen, which shows from far away.
+            let middle = (p[0] + p[1] + p[2]) / 3.0;
+            let at = origin + middle.truncate().as_dvec2() + f64::from(middle.z) * 0.6;
+            let age = ((value(at, 7.0, 83) - 0.5) * 1.8).clamp(-0.5, 0.5);
+            let age = 1.0 + if broken { 0.2 } else { 0.4 } * age;
+            let facing = t[0].n + t[1].n + t[2].n;
+            idx.extend([0, 1, 2].map(|k| {
+                // More rounded than faceted.
+                let n = (0.6 * flat + t[k].n).normalize_or(flat);
+                let i = out.vertex(p[k], n, fracture::uv(origin, p[k], facing));
+                out.occlusion[i as usize] = sky(t[k].n);
+                let [r, g, b, a] = faces[k].1;
+                let shade = |c: u8, k: f32| (f32::from(c) * k) as u8;
+                let d = t[k].dark;
+                out.colors[i as usize] = [
+                    shade(r, age * (1.0 - 0.45 * d)),
+                    shade(g, age * (1.0 - 0.50 * d)),
+                    shade(b, age * (1.0 - 0.58 * d)),
+                    a,
+                ];
+                i
+            }));
+        }
+        idx
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rock_breaks_into_a_limited_number_of_pieces() {
+        // A road along the tile's western edge.
+        let road = (0..CELLS * CELLS)
+            .map(|i| ((i % CELLS) as f32 * CELL).min(SEEN))
+            .collect();
+        let cliffs = Cliffs { road };
+        let corner = |x: f32, y: f32| Corner {
+            p: Vec3::new(x, y, 1.3 * x),
+            n: Vec3::new(-0.8, 0.0, 0.6),
+            free: 1.0,
+            dark: 0.0,
+        };
+        for k in 0..60 {
+            let (x, y) = ((k % 6) as f32 * 14.0, k as f32 * 8.0);
+            let t = [corner(x, y), corner(x + 16.0, y), corner(x + 9.0, y + 16.0)];
+            let mut out = MeshData::new();
+            let pieces = cliffs.lay(&mut out, DVec2::ZERO, t, true).len() / 3;
+            assert!((4..2000).contains(&pieces), "{pieces} at {x}, {y}");
+        }
+    }
+}
