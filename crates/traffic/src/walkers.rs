@@ -1100,18 +1100,21 @@ impl Traffic {
             }
             if self.held_up(w, m) || self.lets_pass(w, m) {
                 speed = 0.0;
-                // The tail of a turning vehicle cuts in.
-                let t = m.at(m.s).1;
-                let beside = |far: f64| Rect {
-                    center: here + t * far,
+            }
+            // The side of a turning vehicle cuts in.
+            let t = m.at(m.s).1;
+            let side = self.space.mover_beside(here, w.position.z, 1.2);
+            if let Some(side) = side.map(|out| out.normalize_or_zero().dot(t))
+                && side.abs() > 0.3
+            {
+                let spot = Rect {
+                    center: here + t * side.signum() * 0.7,
                     axis: t,
-                    half: DVec2::splat(0.4),
+                    half: DVec2::splat(0.35),
                 };
-                let sweeps = self.space.vehicle_at(&beside(0.7), w.position.z);
-                if sweeps.is_some_and(|v| v.length() > 0.5)
-                    && self.space.vehicle_at(&beside(-1.0), w.position.z).is_none()
-                {
-                    m.s = (m.s - 2.0 * DT).max(c.from - 1.0);
+                speed = 0.0;
+                if self.space.vehicle_at(&spot, w.position.z).is_none() {
+                    m.s = (m.s + 2.0 * DT * side.signum()).max(c.from - 1.0);
                 }
             }
         } else if let Some(c) = next
@@ -1172,6 +1175,13 @@ impl Traffic {
                 speed = 0.0;
                 waits = true;
             }
+        }
+        // Whoever was held up at the curb looks again before stepping out.
+        if speed == 0.0
+            && let Some(c) = next
+            && c.from > m.s
+        {
+            m.go = m.go.min(c.from);
         }
         if m.shift != m.detour {
             let to = m.shift + (m.detour - m.shift).clamp(-0.8 * DT, 0.8 * DT);

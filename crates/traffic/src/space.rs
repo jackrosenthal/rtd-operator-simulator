@@ -109,6 +109,29 @@ impl Space {
             .map(|o| o.velocity)
     }
 
+    /// The way from the nearest moving vehicle to a point, when that vehicle is
+    /// within `reach`.
+    pub fn mover_beside(&self, p: DVec2, z: f64, reach: f64) -> Option<DVec2> {
+        let (a, b) = (cell(p - reach), cell(p + reach));
+        (a.1..=b.1)
+            .flat_map(|y| (a.0..=b.0).map(move |x| (x, y)))
+            .flat_map(|c| self.cells.get(&c).into_iter().flatten())
+            .map(|&i| &self.bodies[i as usize])
+            .filter(|o| {
+                !matches!(o.owner, Owner::Gate(_) | Owner::Walker(_))
+                    && (o.z - z).abs() < LEVEL
+                    && o.velocity.length() > 0.5
+            })
+            .map(|o| {
+                let (r, n) = (p - o.rect.center, o.rect.axis.perp());
+                let at = DVec2::new(r.dot(o.rect.axis), r.dot(n));
+                let out = at - at.clamp(-o.rect.half, o.rect.half);
+                o.rect.axis * out.x + n * out.y
+            })
+            .filter(|out| out.length() < reach)
+            .min_by(|a, b| a.length().total_cmp(&b.length()))
+    }
+
     /// The deepest overlap of a box with a solid body other than `me`, and
     /// where they touch.
     pub fn deepest(&self, rect: &Rect, z: f64, me: Owner) -> Option<(f64, DVec2)> {
