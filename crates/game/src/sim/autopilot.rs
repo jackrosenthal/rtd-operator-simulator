@@ -392,6 +392,10 @@ impl Autopilot {
                 .fold((f64::INFINITY, f64::INFINITY), |a, b| {
                     (a.0.min(b.0), a.1.min(b.1))
                 }),
+            beside: match (&sim.leg.line, &sim.street) {
+                (Line::Road(course), Some(street)) => street.beside(course, sim.dist),
+                _ => None,
+            },
             ..Goal::default()
         };
         self.chain_up(sim);

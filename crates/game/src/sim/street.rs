@@ -612,6 +612,23 @@ impl Street {
         best
     }
 
+    /// Meters from the course to the nearest vehicle which stands on the right,
+    /// beside the front or a little ahead.
+    pub fn beside(&self, course: &Course, dist: f64) -> Option<f64> {
+        let along = dist - 2.0..dist + 14.0;
+        let here = course.at(dist).0;
+        let near = |v: &&Vehicle| v.speed < 0.5 && v.front().distance(here) < 40.0;
+        let vehicles = self.traffic.vehicles().iter().filter(near);
+        let corners = vehicles.flat_map(|v| v.sections.iter().flat_map(|s| s.rect().corners()));
+        corners
+            .filter_map(|c| {
+                let (at, left) = course.path.project(c, along.clone());
+                let apart = c.distance(course.at(at).0.truncate());
+                (left < 0.0 && apart < -left + 0.5).then_some(-left)
+            })
+            .reduce(f64::min)
+    }
+
     /// Whether something stands in the stop at `mark`, so that the bus cannot
     /// come to the sign or to the curb.
     pub fn stop_taken(&self, course: &Course, dist: f64, mark: f64) -> bool {

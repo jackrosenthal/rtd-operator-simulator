@@ -69,6 +69,8 @@ pub struct Goal {
     pub limit: Option<f64>,
     /// Meters to the curbs at the left and the right.
     pub room: (f64, f64),
+    /// Meters from the course to a vehicle which stands on the right.
+    pub beside: Option<f64>,
     /// Stops at the curb beside the course.
     pub bays: [Option<Bay>; 2],
     /// A way around a vehicle which stands in the lane.
@@ -493,7 +495,8 @@ impl Pilot {
             None if bend > 0.0 => {
                 let coming = [3.0, 6.0, 9.0].map(|ahead| course.curvature((s + ahead).min(end)));
                 let coming = coming.into_iter().fold(0.0, f64::max);
-                -(0.3 * trail * trail * coming).min(1.6)
+                let free = goal.beside.map_or(f64::INFINITY, |b| b - half - 0.2);
+                -(0.3 * trail * trail * coming).min(1.6).min(free.max(0.0))
             }
             None => (0.3 * trail * trail * -bend).min(1.6),
         };
