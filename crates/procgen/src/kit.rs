@@ -821,6 +821,13 @@ impl Builder {
         self.lathe(s, c, &profile, sides);
     }
 
+    /// Moves the UVs of every vertex since `mark`.
+    pub fn map_uvs(&mut self, mark: usize, f: impl Fn(Vec2) -> Vec2) {
+        for uv in &mut self.uvs[mark..] {
+            *uv = f(*uv);
+        }
+    }
+
     /// Flat polygon at height `z`, facing up or down.  UVs are the plan
     /// position.
     pub fn floor(&mut self, s: impl Into<Skin>, poly: &Polygon, z: f32, up: bool) {

@@ -9,7 +9,7 @@ use std::f32::consts::TAU;
 
 use glam::{Vec2, Vec3};
 use rtd_core::world::Polygon;
-use rtd_render::{GlassRain, Material, Shading, Surface, srgb};
+use rtd_render::{Image, Material, Surface, srgb};
 
 use super::forms::{COLORADO, US, flag_on};
 use super::stage::Stage;
@@ -723,6 +723,7 @@ fn portal(s: &mut Stage, heading: f32, floor: f32) {
 }
 
 const TAN: u32 = 0xc8a47a;
+const PALE: u32 = 0xd2b48c;
 const BRONZE: u32 = 0x3a322b;
 
 /// Corners of the garage from the entry's position: north, west, the bend of
@@ -739,9 +740,12 @@ const TUNNEL: f32 = 6.2;
 /// Where the garage begins to cover the tracks along the front, and along the
 /// back from the south corner.
 const TRACKS: [f32; 2] = [96.0, 15.5];
-/// The clock's wall along the front, and the middles of the windows from there.
-const CLOCK: [f32; 2] = [95.6, 114.3];
-const DIGITS: [f32; 4] = [3.15, 7.3, 11.4, 15.5];
+/// Side of the square panels on the walls.
+const PANEL: f32 = 0.829;
+/// Start of the clock's wall along the front, and the middles of the windows
+/// from there.  The windows are three panels wide and two apart.
+const CLOCK: f32 = 93.95;
+const DIGITS: [f32; 4] = [4.5 * PANEL, 9.5 * PANEL, 14.5 * PANEL, 19.5 * PANEL];
 
 struct Garage {
     corners: [Vec2; 5],
@@ -783,7 +787,7 @@ pub fn garage(s: &mut Stage) {
     }
     let [length, back, side] = [n.distance(w), south.distance(e), e.distance(n)];
     decks(s, &g, &nw, [8.5, 40.0]);
-    decks(s, &g, &nw, [71.0, CLOCK[0]]);
+    decks(s, &g, &nw, [71.0, CLOCK]);
     decks(s, &g, &se, [25.0, back - 8.5]);
     decks(s, &g, &ne, [8.5, side - 8.5]);
     // Toward the highway the garage stands on the wall of the tunnel.
@@ -822,7 +826,9 @@ pub fn garage(s: &mut Stage) {
     }
     // Tower beside the tracks' way out.
     let f = se.moved(TRACKS[1], 0.0, 0.0);
-    s.b.bar(tan, &f, 0.0, 9.0, FOOT, 15.0, -9.0, 0.25, skip::BOTTOM);
+    paneled(s, PALE, [0.0, 9.0], 15.0, |b, wall| {
+        b.bar(wall, &f, 0.0, 9.0, FOOT, 15.0, -9.0, 0.25, skip::BOTTOM);
+    });
     if !s.far() {
         let glass = Window::new(Glass::Office, rgb(0x6a7074), 2, 2);
         for v in [5.0, 9.5] {
@@ -854,6 +860,54 @@ pub fn garage(s: &mut Stage) {
         shelter(s);
         cabinets(s);
     }
+}
+
+/// Four by four panels with dark joints, some a shade darker than others.
+fn joints() -> Image {
+    const N: usize = 512;
+    const SIDE: usize = N / 4;
+    let mut rng = Rng::new(605);
+    let shades: [f32; 16] = std::array::from_fn(|_| rng.range(0.9, 1.0));
+    let mut rgba = Vec::with_capacity(N * N * 4);
+    for y in 0..N {
+        for x in 0..N {
+            let edge = |v: usize| (v % SIDE).min(SIDE - 1 - v % SIDE);
+            let joint = edge(x).min(edge(y)) < 3;
+            let k = if joint {
+                0.3
+            } else {
+                shades[y / SIDE * 4 + x / SIDE]
+            };
+            rgba.extend([[(k * 255.0) as u8; 3].as_slice(), &[255]].concat());
+        }
+    }
+    Image {
+        width: N as u32,
+        height: N as u32,
+        rgba,
+    }
+}
+
+/// Draws walls with a skin of square panels, which fit between `[u0, u1]` and
+/// count down from `top`.
+fn paneled(
+    s: &mut Stage,
+    color: u32,
+    [u0, u1]: [f32; 2],
+    top: f32,
+    draw: impl FnOnce(&mut Builder, Skin),
+) {
+    let mat = s.m.custom("jeffco-panels", |up| Material {
+        color_map: Some(up.create_compressed_image(joints(), false)),
+        tile: 3.0 / (4.0 * PANEL),
+        ..Material::tinted(Surface::ConcreteWall, [1.0; 3])
+    });
+    let mark = s.b.mark();
+    draw(&mut s.b, Skin::new(mat, rgb(color)));
+    let wide = (u1 - u0) / ((u1 - u0) / PANEL).round();
+    let origin = Vec2::new(u0, top);
+    let side = Vec2::new(wide, PANEL) * 4.0;
+    s.b.map_uvs(mark, |uv| (uv - origin) / side);
 }
 
 /// Band whose edges follow two heights along a frame, `t` thick.
@@ -1031,8 +1085,6 @@ fn pierced(b: &mut Builder, s: Skin, f: &Frame, r: [f32; 4], holes: &[[f32; 4]],
 
 /// Way in under the vault, between two walls with windows to the sky.
 fn entrance(s: &mut Stage, f: &Frame) {
-    let tan = s.tint(Surface::ConcretePanel, TAN);
-    let pale = s.tint(Surface::ConcretePanel, 0xd2b48c);
     let bronze = s.paint(BRONZE);
     for [u0, u1] in [[40.0, 49.4], [60.0, 71.0]] {
         let mid = (u0 + u1) / 2.0;
@@ -1044,7 +1096,9 @@ fn entrance(s: &mut Stage, f: &Frame) {
             open(mid + 2.4, 1.05, 5.5, 8.0),
             open(mid, 3.6, 0.0, 3.4),
         ];
-        pierced(&mut s.b, tan, f, [u0, u1, FOOT, 14.25], &holes, 0.5);
+        paneled(s, TAN, [u0, u1], 14.25, |b, wall| {
+            pierced(b, wall, f, [u0, u1, FOOT, 14.25], &holes, 0.5);
+        });
         s.b.rect(s.p.void, f, u0, u1, FOOT, 8.3, -9.0);
         if s.far() {
             continue;
@@ -1063,9 +1117,11 @@ fn entrance(s: &mut Stage, f: &Frame) {
     let (a, z, out) = (49.4, 60.0, 4.7);
     let holes = [[a + 2.2, z - 2.2, 4.8, 11.6], [a + 2.2, z - 2.2, 0.0, 3.5]];
     let front = f.moved(0.0, 0.0, out);
-    pierced(&mut s.b, pale, &front, [a, z, FOOT, 14.2], &holes, 0.4);
     let sides = skip::FRONT | skip::BOTTOM | skip::BACK;
-    s.b.bar(pale, f, a, z, FOOT, 14.2, -5.0, out - 0.01, sides);
+    paneled(s, PALE, [a, z], 14.2, |b, wall| {
+        pierced(b, wall, &front, [a, z, FOOT, 14.2], &holes, 0.4);
+        b.bar(wall, f, a, z, FOOT, 14.2, -5.0, out - 0.01, sides);
+    });
     let glass = Glass::Office;
     for h in holes {
         s.p.panes(
@@ -1226,8 +1282,9 @@ fn vault(s: &mut Stage, f: &Frame, half: f32, rise: f32, [d0, d1]: [f32; 2]) {
 /// Corner tower with glass on both sides of the corner at `f`'s left end.
 fn stair_tower(s: &mut Stage, f: &Frame, top: f32) {
     const W: f32 = 8.5;
-    let tan = s.tint(Surface::ConcretePanel, 0xd2b48c);
-    s.b.bar(tan, f, 0.0, W, FOOT, top, -W, 0.0, skip::BOTTOM);
+    paneled(s, PALE, [0.0, W], top, |b, wall| {
+        b.bar(wall, f, 0.0, W, FOOT, top, -W, 0.0, skip::BOTTOM);
+    });
     let left = Frame {
         o: f.at(0.0, 0.0, -W),
         r: f.n,
@@ -1251,57 +1308,45 @@ fn stair_tower(s: &mut Stage, f: &Frame, top: f32) {
 
 /// Wall over the tracks, which holds the clock.
 fn clock_wall(s: &mut Stage, f: &Frame, length: f32) {
-    let tan = s.tint(Surface::ConcretePanel, 0xd2b48c);
-    let brown = s.tint(Surface::ConcretePanel, 0xa67c58);
-    let [u0, u1] = [CLOCK[0], length];
-    let half = 1.22;
-    let (low, high) = (11.15, 13.6);
-    let q = f.moved(u0, 0.0, 0.0);
-    let len = u1 - u0;
+    let half = 1.5 * PANEL;
+    let top = 15.3;
+    let rows = [2.0, 5.0, 7.0, 10.0].map(|k| top - k * PANEL);
+    let [pane, sill, head, low] = rows;
+    let q = f.moved(CLOCK, 0.0, 0.0);
+    let len = length - CLOCK;
     let mut holes = Vec::new();
     for c in DIGITS {
-        holes.push([c - half, c + half, low, high]);
-        holes.push([c - half, c + half, 7.1, 9.5]);
+        holes.push([c - half, c + half, sill, pane]);
+        holes.push([c - half, c + half, low, head]);
     }
-    pierced(&mut s.b, tan, &q, [0.0, len, TUNNEL, 15.3], &holes, 0.6);
-    for u in [[0.0, 1.5], [len - 1.5, len]] {
-        s.b.bar(tan, &q, u[0], u[1], FOOT, TUNNEL, -0.6, 0.0, skip::CAPS);
-    }
-    // The wall turns the corner, and steps down.
     let side = Frame {
         o: q.at(len, 0.0, 0.0),
         r: -f.n,
         up: Vec3::Z,
         n: f.r,
     };
-    s.b.bar(tan, &side, 0.0, 4.0, TUNNEL, 15.3, -0.6, 0.02, skip::BOTTOM);
-    s.b.bar(
-        tan,
-        &side,
-        4.0,
-        12.0,
-        TUNNEL,
-        12.6,
-        -0.6,
-        0.02,
-        skip::BOTTOM,
-    );
+    paneled(s, PALE, [0.0, len], top, |b, wall| {
+        pierced(b, wall, &q, [0.0, len, TUNNEL, top], &holes, 0.6);
+        for u in [[0.0, 3.0 * PANEL], [len - 2.0 * PANEL, len]] {
+            b.bar(wall, &q, u[0], u[1], FOOT, TUNNEL, -0.6, 0.0, skip::CAPS);
+        }
+        // The wall turns the corner, and steps down.
+        for (a, z, h) in [(0.0, 5.0, top), (5.0, 15.0, top - 3.0 * PANEL)] {
+            let (a, z) = (a * PANEL, z * PANEL);
+            b.bar(wall, &side, a, z, TUNNEL, h, -0.6, 0.02, skip::BOTTOM);
+        }
+    });
     // Brown panels between the windows.
-    for i in 0..=4 {
-        let a = if i == 0 {
-            DIGITS[0] - half - 0.7
-        } else {
-            DIGITS[i - 1] + half
-        };
-        let z = if i == 4 {
-            DIGITS[3] + half + 0.7
-        } else {
-            DIGITS[i] - half
-        };
-        s.b.rect(brown, &q, a, z, 7.1, 13.6, 0.012);
-    }
+    paneled(s, 0xa67c58, [0.0, len], top, |b, brown| {
+        for w in DIGITS.windows(2) {
+            b.rect(brown, &q, w[0] + half, w[1] - half, TUNNEL, pane, 0.012);
+        }
+        for c in DIGITS {
+            b.rect(brown, &q, c - half, c + half, head, sill, 0.012);
+            b.rect(brown, &q, c - half, c + half, TUNNEL, low, 0.012);
+        }
+    });
     for h in holes.iter().skip(1).step_by(2) {
-        s.b.rect(brown, &q, h[0], h[1], h[3], low, 0.012);
         let w = Window::new(Glass::Dark, rgb(0x2c2e30), 2, 2);
         crate::facades::window(&mut s.b, s.p, &q, *h, -0.35, &w, s.detail);
     }
@@ -1311,15 +1356,14 @@ fn clock_wall(s: &mut Stage, f: &Frame, length: f32) {
 /// Stained glass clock by Ball-Nogues Studio: aqua panes with segments that
 /// turn milky white.
 fn clock(s: &mut Stage, f: &Frame) {
-    let half = 1.22;
-    let v = 12.375;
+    let half = 1.5 * PANEL;
+    let v = 15.3 - 3.5 * PANEL;
+    let aqua = srgb(0x98d4d5);
     let pane = s.m.custom("jeffco-clock-pane", |_| Material {
-        shading: Shading::Glass {
-            opacity: 0.75,
-            rain: GlassRain::Drops,
-        },
         double_sided: true,
-        ..Material::plain(srgb(0x2fa9c4), 0.08)
+        emissive: aqua.map(|c| c * 3.0),
+        weathered: false,
+        ..Material::plain(aqua, 0.5)
     });
     let lit = s.m.custom("jeffco-clock-lit", |_| Material {
         double_sided: true,
