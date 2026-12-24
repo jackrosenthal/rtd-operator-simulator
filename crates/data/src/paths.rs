@@ -54,6 +54,8 @@ fn angle(a: DVec2, b: DVec2) -> f64 {
 }
 
 const CORNER: f64 = 0.5;
+/// Meters, for a turn at a corner.
+const RADIUS: f64 = 13.0;
 
 /// Elevations along `z`, parallel to an edge's points.
 fn leg_geometry(
@@ -351,6 +353,8 @@ struct Control {
     leg: usize,
     /// Offset polylines meet at a corner here.
     corner: f64,
+    /// Of the turn at the corner.
+    radius: f64,
     /// The bus steers hard at walking speed.
     tight: bool,
 }
@@ -661,9 +665,30 @@ pub fn bus_path(
         })
     };
 
+    // A left turn across a divided road begins at the stop line, and passes
+    // to the left of whoever turns left from the other side.
+    let radius = |i: usize| {
+        if corners[i] < CORNER {
+            return RADIUS;
+        }
+        let inside = |k: usize| {
+            attr(k).is_some_and(|(e, _)| {
+                let [a, b] = [e.from, e.to].map(|n| roads.nodes[n.ix()].junction);
+                a.is_some() && a == b
+            })
+        };
+        let length = |legs: &mut dyn Iterator<Item = usize>| {
+            let within = legs.take_while(|&k| inside(k));
+            within.map(|k| g[k].len).sum::<f64>()
+        };
+        let room = length(&mut (0..=i).rev()).min(length(&mut (i + 1..n)));
+        let turn = (corners[i] / 2.0).tan();
+        ((room + 6.0) / turn).clamp(RADIUS, 28.0)
+    };
+
     // Runs of legs between corners become offset polylines, joined where
     // they intersect.
-    let mut runs: Vec<Vec<Control>> = Vec::new();
+    let mut runs: Vec<(Vec<Control>, f64)> = Vec::new();
     let mut i = 0;
     while i < n {
         let mut j = i;
@@ -740,16 +765,17 @@ pub fn bus_path(
                     z: geom::lerp_at(&cum, &zs, s),
                     leg,
                     corner: 0.0,
+                    radius: RADIUS,
                     tight: in_bay(at),
                 });
             }
         }
-        runs.push(run);
+        runs.push((run, if i > 0 { radius(i - 1) } else { RADIUS }));
         i = j + 1;
     }
     let mut ctl: Vec<Control> = Vec::new();
-    for run in runs {
-        join(&mut ctl, run);
+    for (run, radius) in runs {
+        join(&mut ctl, run, radius);
     }
     let end = |last: bool| {
         let stops = patterns.first()?;
@@ -774,7 +800,7 @@ pub fn bus_path(
         }
     }
     // At speed, even a small shift takes a long way.
-    finish(ctl, 13.0, 6.0, |leg| {
+    finish(ctl, 6.0, |leg| {
         let speed = attr(leg).map_or(0.0, |(e, _)| f64::from(e.speed_limit));
         if speed > 20.0 {
             (0.6 * speed).min(20.0)
@@ -850,7 +876,7 @@ impl Drivable for RoadClass {
 }
 
 /// Appends `b` to `a`, cutting both at the point where they cross.
-fn join(a: &mut Vec<Control>, mut b: Vec<Control>) {
+fn join(a: &mut Vec<Control>, mut b: Vec<Control>, radius: f64) {
     const REACH: usize = 27;
     if a.is_empty() {
         *a = b;
@@ -899,6 +925,7 @@ fn join(a: &mut Vec<Control>, mut b: Vec<Control>) {
             z,
             leg,
             corner,
+            radius,
             tight: false,
         });
         let to = b.first().map(|c| (c.p, c.z, c.leg));
@@ -908,9 +935,9 @@ fn join(a: &mut Vec<Control>, mut b: Vec<Control>) {
     } else {
         let to = b[0].p;
         let from = a[na - 1].p;
-        a[na - 1].corner = corner;
+        (a[na - 1].corner, a[na - 1].radius) = (corner, radius);
         fill(a, from, to, z, leg);
-        b[0].corner = corner;
+        (b[0].corner, b[0].radius) = (corner, radius);
     }
     a.append(&mut b);
 }
@@ -923,6 +950,7 @@ fn fill(a: &mut Vec<Control>, from: DVec2, to: DVec2, z: f64, leg: usize) {
             z,
             leg,
             corner: 0.0,
+            radius: RADIUS,
             tight: false,
         });
     }
@@ -935,13 +963,13 @@ fn bends_right(p: &[DVec2], i: usize) -> bool {
 
 /// Meters over which the path spreads a change of direction: `stiffness` near
 /// corners, and `cruise` of the leg elsewhere.
-fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64, cruise: impl Fn(usize) -> f64) -> Path {
+fn finish(ctl: Vec<Control>, stiffness: f64, cruise: impl Fn(usize) -> f64) -> Path {
     let mut ctl = ctl;
     let first = ctl[0].leg;
     ctl.dedup_by(|b, a| {
         let close = a.p.distance(b.p) < 0.2;
-        if close {
-            a.corner = a.corner.max(b.corner);
+        if close && b.corner > a.corner {
+            (a.corner, a.radius) = (b.corner, b.radius);
         }
         close
     });
@@ -988,6 +1016,7 @@ fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64, cruise: impl Fn(usize)
         // The bus swings wide around a curb which reaches out past the lanes.
         let curbs = &measured().curbs;
         let squeezed = |c: &Curb| c.line.iter().any(|q| q.distance(p[i]) < 11.0);
+        let radius = ctl[i].radius;
         let (radius, stiffness) = if bends_right(&p, i) && curbs.iter().any(squeezed) {
             (radius * 0.54, 3.0)
         } else {
@@ -1068,11 +1097,12 @@ pub fn rail_path(
                 z: geom::lerp_at(&cum, &zs, s),
                 leg,
                 corner: 0.0,
+                radius: RADIUS,
                 tight: false,
             });
         }
     }
-    finish(ctl, 25.0, 5.0, |_| 5.0)
+    finish(ctl, 5.0, |_| 5.0)
 }
 
 #[cfg(test)]
