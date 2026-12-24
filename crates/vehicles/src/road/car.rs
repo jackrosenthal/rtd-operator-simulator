@@ -5,7 +5,7 @@ use std::f32::consts::{PI, TAU};
 use glam::{Affine3A, Vec2, Vec3};
 
 use super::mesh::{Finish, cover, cover_with, line, pod};
-use super::solid::{End, Flare, Mass, Outline, Skin, Solid, Tag, View, strip};
+use super::solid::{End, Flare, Fold, Mass, Outline, Skin, Solid, Tag, View, strip};
 use super::{Kit, Lamp, SHINY, Spot, TAPE};
 use crate::build::Builder;
 use crate::palette::Mat;
@@ -31,6 +31,11 @@ const AMBER: Tag = 14;
 const HIGH: Tag = 15;
 const BUMPER: Tag = 16;
 const BED: Tag = 17;
+/// Lit parts within the lamps.
+const EYE: Tag = 18;
+const LENS: Tag = 19;
+const REFLECTOR: Tag = 20;
+const RECESS: Tag = 21;
 
 const BLACK: u32 = 0x0d0e10;
 const PLASTIC: u32 = 0x1d1e20;
@@ -285,6 +290,8 @@ impl Car {
             crown: self.crown[0],
             edge: self.edge[0],
             flares,
+            folds: self.folds(),
+            shelf: self.shelf().map(|z| [z, 0.028]),
         }];
         if !self.top.is_empty() {
             let outline = Outline::new(&self.top);
@@ -310,9 +317,45 @@ impl Car {
                 crown: self.crown[1],
                 edge: self.edge[1],
                 flares: Vec::new(),
+                folds: Vec::new(),
+                shelf: None,
             });
         }
         Solid::new(masses, 0.035)
+    }
+
+    /// Height of the rear bumper's top, below a tailgate or trunk lid.
+    fn shelf(&self) -> Option<f32> {
+        self.gate
+            .first()
+            .filter(|p| p.0 < 0.0 && self.bumper.is_none())
+            .map(|p| p.1 + 0.02)
+    }
+
+    /// Creases through the door handles and above the sills.
+    fn folds(&self) -> Vec<Fold> {
+        let [(s0, z0), .., (s1, z1)] = self.handles[..] else {
+            return Vec::new();
+        };
+        let (Some(&fore), Some(&aft)) = (self.axles.first(), self.axles.last()) else {
+            return Vec::new();
+        };
+        let floor = self.low.iter().map(|p| p.1).fold(f32::INFINITY, f32::min);
+        let rise = (z1 - z0) / (s1 - s0) + 0.015;
+        let at = |s: f32| v2(s, z0 - 0.055 + (s - s0) * rise);
+        let r = self.wheel + self.arch + 0.05;
+        vec![
+            Fold {
+                line: [at(self.ends[0] + 0.55), at(self.ends[1] - 0.12)],
+                depth: 0.016,
+                run: [0.07, 9.0],
+            },
+            Fold {
+                line: [v2(fore + r, floor + 0.17), v2(aft - r, floor + 0.25)],
+                depth: 0.02,
+                run: [0.035, 0.34],
+            },
+        ]
     }
 
     /// Side windows, with trim, before the pillars divide them.
@@ -436,13 +479,35 @@ impl Car {
         };
         let front = View::front_corner(self.head_angle);
         let rear = View::rear_corner(self.tail_angle);
+        // The part of an outline within a border.
+        let within = |r: Region| {
+            let (lo, hi) = r.bounds();
+            let c = (lo + hi) * 0.5;
+            let half = (hi - lo) * 0.5;
+            let f = ((half - 0.022) / half).max(v2(0.3, 0.3));
+            Region::polygon(
+                r.contours()
+                    .next()
+                    .into_iter()
+                    .flatten()
+                    .map(|&p| c + (p - c) * f),
+            )
+        };
         if kit.level < 3 {
             k.cut(&front, &lamp(&self.amber, &front), &[PAINT], AMBER);
         }
+        if (1..3).contains(&kit.level) && !self.head.is_empty() {
+            k.cut(&front, &within(lamp(&self.head, &front)), &[PAINT], EYE);
+        }
         k.cut(&front, &lamp(&self.head, &front), &[PAINT], HEAD);
-        if kit.level < 3 {
-            k.cut(&rear, &lamp(&self.turn, &rear), &[PAINT], TURN);
-            k.cut(&rear, &lamp(&self.reverse, &rear), &[PAINT], REVERSE);
+        if kit.level < 3 && !self.tail_lamp.is_empty() {
+            let lens = within(lamp(&self.tail_lamp, &rear));
+            for (part, tag) in [(&self.turn, TURN), (&self.reverse, REVERSE)] {
+                if !part.is_empty() {
+                    k.cut(&rear, &lamp(part, &rear).intersect(&lens), &[PAINT], tag);
+                }
+            }
+            k.cut(&rear, &lens, &[PAINT], LENS);
         }
         k.cut(&rear, &lamp(&self.tail_lamp, &rear), &[PAINT], TAIL);
         for g in &self.grilles {
@@ -457,16 +522,64 @@ impl Car {
             k.cut(&View::FRONT, &open, &[PAINT], GRILLE);
             k.cut(&View::FRONT, &g, &[PAINT], BAR);
         }
-        if near {
-            let w = 0.007;
+        if kit.level < 2
+            && let Some(z) = self.shelf()
+        {
+            let w = self.width * 0.5;
+            let garnish = self.plates[1] + 0.10;
+            if self.plates[1] > z + 0.05 {
+                let r = Region::rect(v2(-0.2, garnish), v2(0.34, garnish + 0.03));
+                k.cut(&View::REAR, &r, &[PAINT], TRIM);
+                let r = Region::points(&[
+                    (-0.2, garnish - 0.2),
+                    (0.20, garnish - 0.2),
+                    (0.27, garnish),
+                    (-0.2, garnish),
+                ]);
+                k.cut(&View::REAR, &r, &[PAINT], RECESS);
+            }
+            let r = Region::rect(v2(w - 0.36, z - 0.13), v2(w - 0.17, z - 0.095));
+            k.cut(&View::REAR, &r, &[PAINT], REFLECTOR);
+            if self.clad.is_none() {
+                let r = Region::points(&[
+                    (-0.2, 0.0),
+                    (w - 0.22, 0.0),
+                    (w - 0.30, z - 0.2),
+                    (-0.2, z - 0.2),
+                ]);
+                k.cut(&View::REAR, &r, &[PAINT], CLAD);
+            }
+        }
+        if kit.level < 2 {
+            // About a pixel wide where each level starts to show.
+            let w = kit.pick([0.011, 0.022, 0.0, 0.0]);
             for p in &self.seams {
                 k.cut(&View::SIDE, &strip(&pts(p), w), &[PAINT], SEAM);
             }
             if self.hood.len() > 1 {
                 k.cut(&View::TOP, &strip(&pts(&self.hood), w), &[PAINT], SEAM);
             }
-            if self.gate.len() > 1 {
-                k.cut(&View::REAR, &strip(&pts(&self.gate), w), &[PAINT], SEAM);
+            let mut gate = &self.gate[..];
+            if let Some(z) = self.shelf() {
+                // The gap over the bumper wraps around the corners.
+                let s = self.ends[1];
+                let r = Region::rect(v2(s - 0.3, z - 0.01), v2(s + 0.2, z - 0.01 + w));
+                k.cut(&View::AROUND, &r, &[PAINT], SEAM);
+                gate = &gate[1..];
+            }
+            if gate.len() > 1 {
+                k.cut(&View::REAR, &strip(&pts(gate), w), &[PAINT], SEAM);
+            }
+        }
+        if near {
+            // Rows of vertices keep the creases sharp.
+            for f in self.folds() {
+                k.cut(&View::SIDE, &strip(&f.line, 0.01), &[PAINT], PAINT);
+            }
+            if let Some(z) = self.shelf() {
+                let s = self.ends[1];
+                let r = Region::rect(v2(s - 0.9, z - 0.012), v2(s + 0.2, z + 0.012));
+                k.cut(&View::AROUND, &r, &[PAINT], PAINT);
             }
         }
         if self.hard_top && kit.level < 3 {
@@ -523,6 +636,9 @@ impl Car {
         let solid = self.solid(true);
         let skin = self.carve(&solid, kit);
         let near = kit.level == 0;
+        // Far levels show one color for each whole lamp.
+        let housing = kit.pick([0x34383c, 0x34383c, 0x4a4e52, 0x9ea3a7]);
+        let tail = kit.pick([0x4a070a, 0x4a070a, 0x5c080c, 0x8c0b10]);
         let floor = self.low.iter().map(|p| p.1).fold(f32::INFINITY, f32::min);
         let b = &mut kit.b;
         // Road film darkens the lowest panels.
@@ -559,25 +675,29 @@ impl Car {
         }
         self.load(b, &skin, kit.level);
         cover(b, &skin, &[CLAD], Finish::new(Mat::Matte, 0x2a2b2d), None);
-        cover(b, &skin, &[SEAM], Finish::new(Mat::Matte, 0x060607), None);
+        let gap = if near { 0x262626 } else { 0x8c8c8c };
+        cover(b, &skin, &[SEAM], Finish::new(Mat::Gloss, gap), None);
+        cover(b, &skin, &[RECESS], Finish::new(Mat::Gloss, 0xb4b4b4), None);
+        cover(b, &skin, &[REFLECTOR], Finish::new(SHINY, 0x6d0a0e), None);
         cover(b, &skin, &[UNDER], Finish::new(Mat::Matte, 0x101112), None);
         let deep = |d: f32| if near { -d } else { 0.0 };
         let wall = near.then_some(BLACK);
         let grille = Finish::new(Mat::Matte, BLACK).lift(deep(0.035));
         cover(b, &skin, &[GRILLE], grille, wall);
         cover(b, &skin, &[BAR], Finish::new(SHINY, self.bar), None);
-        let bowl = if near { 0x34383c } else { 0xb9bec2 };
-        let bowl = Finish::new(SHINY, bowl).lift(deep(0.04));
+        let bowl = Finish::new(SHINY, housing).lift(deep(0.04));
+        cover(b, &skin, &[EYE], Finish::new(SHINY, 0xc3c8cc), None);
         cover(b, &skin, &[HEAD], bowl, wall);
         if near {
             cover(b, &skin, &[HEAD], Finish::new(Mat::Clear, 0xffffff), None);
         }
         cover(b, &skin, &[AMBER], Finish::new(SHINY, 0xb4560c), None);
         cover(b, &skin, &[HIGH], Finish::new(SHINY, 0x111517), None);
-        cover(b, &skin, &[TAIL], Finish::new(SHINY, 0x8c0b10), None);
+        cover(b, &skin, &[TAIL], Finish::new(SHINY, tail), None);
+        cover(b, &skin, &[LENS], Finish::new(SHINY, 0xa80d14), None);
         let turn = if self.amber_rear { 0xa84f10 } else { 0x6d080c };
         cover(b, &skin, &[TURN], Finish::new(SHINY, turn), None);
-        cover(b, &skin, &[REVERSE], Finish::new(SHINY, 0xc9ccce), None);
+        cover(b, &skin, &[REVERSE], Finish::new(SHINY, 0xa9a5a6), None);
         // The fender's lip, and the dark well.
         for &s in &self.axles {
             well(b, &solid, s, self.wheel, self.wheel + self.arch);
@@ -681,7 +801,7 @@ impl Car {
             }
         });
         kit.lamp(Lamp::Tail, |b| {
-            cover(b, skin, &[TAIL], over(Mat::LampRed), None);
+            cover(b, skin, &[TAIL, LENS], over(Mat::LampRed), None);
         });
         let turn = if self.amber_rear || self.turn.is_empty() {
             Mat::LampAmber
@@ -951,7 +1071,7 @@ impl Car {
         line(
             b,
             skin,
-            0.03,
+            0.008,
             |n| if n.z > 0.75 { 0x8d8b85 } else { 0x2c2d30 },
             |p, t| t != GLASS && t != PRIVACY && p.x > fore - 0.1 && p.x < back + 0.3 && p.z > 0.5,
         );

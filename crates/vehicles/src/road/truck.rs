@@ -381,6 +381,8 @@ impl Coach {
                 crown: self.crown,
                 edge: self.edge,
                 flares: Vec::new(),
+                folds: Vec::new(),
+                shelf: None,
             }],
             0.03,
         );
@@ -551,6 +553,8 @@ pub fn hull(
             crown,
             edge,
             flares: Vec::new(),
+            folds: Vec::new(),
+            shelf: None,
         }],
         0.02,
     );

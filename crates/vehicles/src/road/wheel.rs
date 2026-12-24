@@ -61,7 +61,7 @@ pub fn wheel(b: &mut Builder, radius: f32, width: f32, kind: Rim) {
         Rim::Black(_) => ((SHINY, 0x1a1b1d), 0x070708),
         Rim::Steel => ((Mat::Satin, 0x23252a), 0x08080a),
         Rim::Cover => ((Mat::Satin, 0xb4b7ba), 0x101113),
-        _ => ((Mat::Satin, 0xc3c6c9), 0x0c0d0f),
+        _ => ((Mat::Satin, 0x9fa3a7), 0x08090a),
     };
     let disc = h - 0.022;
     b.set(Mat::Matte, pocket);
@@ -87,8 +87,8 @@ pub fn wheel(b: &mut Builder, radius: f32, width: f32, kind: Rim) {
     );
     let frame = Flat::new(v3(0.0, disc, 0.0), Vec3::NEG_X, Vec3::Z);
     let (n, share, pairs) = match kind {
-        Rim::Alloy(n) | Rim::Black(n) => (n, 0.42, false),
-        Rim::Twin(n) => (n, 0.5, true),
+        Rim::Alloy(n) | Rim::Black(n) => (n, 0.24, false),
+        Rim::Twin(n) => (n, 0.36, true),
         Rim::Cover => (8, 0.62, false),
         _ => (12, 0.6, false),
     };
@@ -110,11 +110,11 @@ pub fn wheel(b: &mut Builder, radius: f32, width: f32, kind: Rim) {
                 at(rr * 0.62, a + open),
             ]),
             _ => Region::polygon([
-                at(hub * 1.35, a - open * 0.55),
-                at(edge - 0.022, a - open * 1.15),
+                at(hub * 1.25, a - open * 0.7),
+                at(edge - 0.022, a - open * 1.1),
                 at(edge - 0.014, a),
-                at(edge - 0.022, a + open * 1.15),
-                at(hub * 1.35, a + open * 0.55),
+                at(edge - 0.022, a + open * 1.1),
+                at(hub * 1.25, a + open * 0.7),
             ]),
         };
         plate = plate.minus(&hole);

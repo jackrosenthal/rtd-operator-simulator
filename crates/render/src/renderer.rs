@@ -492,7 +492,8 @@ impl Renderer {
             maps.push(Map::Cascade(i));
             // Wide cascades are too coarse to show fine models, and cheaper
             // settings blur the rest.
-            let detail = [1.0, 0.75, 0.45, 0.25][i.min(3)] / s.lod_bias.max(1.0);
+            let near = if s.lod_bias > 1.0 { 0.5 } else { 1.0 };
+            let detail = [near, 0.75, 0.45, 0.25][i.min(3)] / s.lod_bias.max(1.0);
             culls.push(
                 c.cull(camera, 0.004 + 0.004 * i as f32, lod)
                     .coarser(detail),

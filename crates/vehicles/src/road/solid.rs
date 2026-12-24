@@ -99,6 +99,32 @@ pub struct Flare {
     pub out: f32,
 }
 
+/// Crease along the side, above which the surface steps in.
+#[derive(Clone, Copy, Debug)]
+pub struct Fold {
+    /// Ends of the crease in the side view.
+    pub line: [Vec2; 2],
+    pub depth: f32,
+    /// Height over which the surface steps in, and over which it returns.
+    pub run: [f32; 2],
+}
+
+impl Fold {
+    fn inset(&self, s: f32, z: f32) -> f32 {
+        let [a, b] = self.line;
+        let t = (s - a.x) / (b.x - a.x);
+        let up = z - (a.y + (b.y - a.y) * t);
+        if t <= 0.0 || t >= 1.0 || up <= 0.0 {
+            return 0.0;
+        }
+        let [run, back] = self.run;
+        self.depth
+            * ramp(t.min(1.0 - t) / 0.12)
+            * (up / run).min(1.0)
+            * (1.0 - ramp((up - run) / back))
+    }
+}
+
 /// Part of a body: a side view given a width.
 #[derive(Clone, Debug)]
 pub struct Mass {
@@ -113,6 +139,9 @@ pub struct Mass {
     /// Radius of the edge between the side and the other faces.
     pub edge: f32,
     pub flares: Vec<Flare>,
+    pub folds: Vec<Fold>,
+    /// Height of a ledge across the rear, and how deep the ledge is.
+    pub shelf: Option<[f32; 2]>,
 }
 
 fn ramp(t: f32) -> f32 {
@@ -142,6 +171,9 @@ impl Mass {
             let t = (Vec2::new(s, z).distance(f.center) - f.radius) / f.band;
             w += f.out * (1.0 - ramp(t));
         }
+        for f in &self.folds {
+            w -= f.inset(s, z);
+        }
         w
     }
 
@@ -149,7 +181,10 @@ impl Mass {
         let q = (p.y / self.half).min(1.15);
         let q2 = q * q;
         let f = ((p.x - ends[0]) / (ends[1] - ends[0])).clamp(0.0, 1.0);
-        let s = p.x - self.front.bow * q2 * (1.0 - ramp(f / 0.5))
+        let ledge = self.shelf.map_or(0.0, |[z, depth]| {
+            depth * ((p.z - z) / 0.02 + 0.5).clamp(0.0, 1.0) * ramp((f - 0.7) / 0.2)
+        });
+        let s = p.x + ledge - self.front.bow * q2 * (1.0 - ramp(f / 0.5))
             + self.rear.bow * q2 * ramp((f - 0.5) / 0.5);
         let z = p.z + self.crown * q2 * ramp((p.z - mid) / 0.25);
         let a = self.outline.distance(Vec2::new(s, z));

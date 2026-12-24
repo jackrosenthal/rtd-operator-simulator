@@ -83,7 +83,7 @@ pub enum Lamp {
 const SIZES: [f32; 4] = [0.2, 0.065, 0.02, 0.0025];
 const DETAIL: [f32; 4] = [0.8, 0.45, 0.25, 0.12];
 /// How far each level may stray from the finest surface, in meters.
-const TOLERANCE: [f32; 4] = [0.0012, 0.006, 0.02, 0.05];
+const TOLERANCE: [f32; 4] = [0.002, 0.006, 0.02, 0.05];
 
 #[derive(Clone, Copy, Debug)]
 struct Spot {
