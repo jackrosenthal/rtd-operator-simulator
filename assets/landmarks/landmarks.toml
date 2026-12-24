@@ -6084,3 +6084,23 @@ seen = [
 replaces = ["w617854211"]
 confidence = "confirmed"
 source = "https://www.tnemec.com/projects/arvada-water-tower/"
+
+[[landmark]]
+id = "arvada-flour-mill"
+name = "Arvada Flour Mill"
+rank = 236
+status = "modeled"
+position = [39.79855006, -105.08117764]
+ground = 1626.7
+height = 9.9
+size = [28.0, 18.8]
+materials = "White mill of 1925 with a gambrel roof, and a low store with painted signs"
+seen = [
+  { route = "76", heading = "E", side = "left", distance = 15.8 },
+  { route = "G", heading = "E", side = "right", distance = 14.3 },
+  { route = "G", heading = "W", side = "left", distance = 14.3 },
+  { route = "52", heading = "E", side = "left", distance = 15.8 },
+]
+replaces = ["w322410554"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Arvada_Flour_Mill"

@@ -1976,6 +1976,163 @@ pub fn olde_town_water_tower(s: &mut Stage) {
     }
 }
 
+/// White frame mill of 1925 with a gambrel roof and a low feed store.
+pub fn arvada_flour_mill(s: &mut Stage) {
+    let p = Plan::new([-11.23, -9.41], 22.4);
+    let white = s.tint(Surface::BrickPainted, 0xe4e4e0);
+    let trim = s.paint(0xe8e8e2);
+    let tin = s.tint(Surface::MetalCorrugated, 0x9aa19f);
+    let (u0, u1, v0, v1) = (8.6, 24.7, -2.3, 6.8);
+    let (eave, knee, ridge) = (6.1, 8.7, 9.9);
+    let mid = (v0 + v1) / 2.0;
+    let c = p.corners([u0, u1], [v0, v1]);
+    let sash = 0xe8e8e2;
+    let two = [row(1.4, 1.7, 0.75, 4, 3.4), row(4.0, 1.7, 0.75, 4, 3.4)];
+    pierced(s, [c[0], c[1]], [-1.0, eave], white, sash, &two);
+    let track = [row(1.4, 1.7, 0.75, 3, 5.6), row(4.0, 1.7, 0.75, 3, 4.6)];
+    pierced(s, [c[2], c[3]], [-1.0, eave], white, sash, &track);
+    // Gable ends.
+    let half = (v1 - v0) / 2.0;
+    for (a, z) in [(c[1], c[2]), (c[3], c[0])] {
+        let rows = [row(4.1, 1.8, 0.9, 2, 5.2)];
+        let f = pierced(s, [a, z], [-1.0, eave], white, sash, &rows);
+        let w = 2.0 * half;
+        let k = half * 0.52;
+        s.b.quad(
+            white,
+            [
+                f.at(0.0, eave, 0.0),
+                f.at(w, eave, 0.0),
+                f.at(half + k, knee, 0.0),
+                f.at(half - k, knee, 0.0),
+            ],
+        );
+        s.b.tri(
+            white,
+            [
+                f.at(half - k, knee, 0.0),
+                f.at(half + k, knee, 0.0),
+                f.at(half, ridge, 0.0),
+            ],
+        );
+        if !s.far() {
+            let look = Window::new(Glass::Home, rgb(sash), 1, 2);
+            window(
+                &mut s.b,
+                s.p,
+                &f,
+                [half - 0.42, half + 0.42, 7.1, 8.8],
+                0.05,
+                &look,
+                s.detail,
+            );
+        }
+    }
+    let over = 0.35;
+    let line = |v: f32, z: f32| [p.at(u0 - over, v).extend(z), p.at(u1 + over, v).extend(z)];
+    let k = half * 0.52;
+    let path = [
+        (v0 - 0.4, eave - 0.45),
+        (mid - k, knee + 0.05),
+        (mid, ridge + 0.05),
+        (mid + k, knee + 0.05),
+        (v1 + 0.4, eave - 0.45),
+    ];
+    for q in path.windows(2) {
+        let ([a, b], [d, e]) = (line(q[0].0, q[0].1), line(q[1].0, q[1].1));
+        s.b.quad(tin, [a, b, e, d]);
+        s.b.quad(trim, [d, e, b, a]);
+    }
+
+    // Feed store, with its porch along the track.
+    let (l0, l1, w0, w1) = (-2.0, u0, -1.7, 5.0);
+    let (low, top) = (3.05, 4.85);
+    let c = p.corners([l0, l1], [w0, w1]);
+    let south = pierced(
+        s,
+        [c[0], c[1]],
+        [-1.0, low],
+        white,
+        sash,
+        &[row(1.9, 1.0, 0.7, 2, 4.4)],
+    );
+    let north = pierced(s, [c[2], c[3]], [-1.0, low], white, sash, &[]);
+    let west = pierced(s, [c[3], c[0]], [-1.0, low], white, sash, &[]);
+    let w = w1 - w0;
+    s.b.tri(
+        white,
+        [
+            west.at(0.0, low, 0.0),
+            west.at(w, low, 0.0),
+            west.at(w / 2.0, top, 0.0),
+        ],
+    );
+    let slope = (top - low) / (w / 2.0);
+    let peak = (w0 + w1) / 2.0;
+    let edge = |v: f32, z: f32| [p.at(l0 - 0.4, v).extend(z), p.at(l1, v).extend(z)];
+    let far = 7.4;
+    for (va, za, vb, zb) in [
+        (w0 - 0.5, low - 0.5 * slope, peak, top),
+        (peak, top, far, top - (far - peak) * slope * 0.83),
+    ] {
+        let ([a, b], [d, e]) = (edge(va, za + 0.06), edge(vb, zb + 0.06));
+        s.b.quad(tin, [a, b, e, d]);
+        s.b.quad(trim, [d, e, b, a]);
+    }
+    if s.far() {
+        return;
+    }
+    s.b.bar(
+        trim,
+        &west,
+        w / 2.0 - 0.75,
+        w / 2.0 + 0.75,
+        0.0,
+        2.4,
+        0.0,
+        0.05,
+        skip::BACK,
+    );
+    let deck = s.tint(Surface::ConcretePanel, 0xa8a49a);
+    s.b.slab(
+        deck,
+        &polygon(&p.corners([l0, l1], [w1, far - 0.1])),
+        -1.0,
+        0.35,
+    );
+    let n = 5;
+    for i in 0..n {
+        let u = l0 + 0.2 + (l1 - l0 - 0.4) * i as f32 / (n - 1) as f32;
+        let q = p.at(u, far - 0.35).extend(0.35);
+        s.b.tube(trim, q, q + Vec3::Z * 2.4, 0.07, 0.07, 4, false);
+    }
+    rail(
+        s,
+        trim,
+        &[
+            p.at(l0, far - 0.3).extend(0.35),
+            p.at(l1, far - 0.3).extend(0.35),
+        ],
+    );
+    let ink = |h| Text::new(Font::Sans, h, rgb(0x2a2422));
+    let put = |s: &mut Stage, f: &Frame, h: f32, at: [f32; 2], max: f32, text: &str| {
+        s.p.write_within(&mut s.b, f, ink(h), [at[0], at[1], 0.02], max, text);
+    };
+    let c = w / 2.0;
+    put(s, &west, 0.5, [c, 3.62], 2.6, "ARVADA");
+    put(s, &west, 0.55, [c, 2.82], 5.4, "FLOUR MILLS");
+    for (u, a) in [(c - 2.1, "POULTRY"), (c + 2.1, "DAIRY")] {
+        put(s, &west, 0.32, [u, 2.25], 1.9, a);
+        put(s, &west, 0.38, [u, 1.75], 1.5, "FEED");
+    }
+    put(s, &south, 1.0, [5.0, 1.5], 8.6, "ARVA-PRIDE");
+    put(s, &south, 0.95, [5.4, 0.3], 5.6, "FLOUR");
+    put(s, &north, 1.0, [7.4, 1.8], 4.6, "GRAIN");
+    put(s, &north, 1.0, [7.4, 0.6], 4.6, "& FEED");
+    put(s, &north, 0.6, [2.4, 2.1], 3.2, "WHOLE");
+    put(s, &north, 0.6, [2.4, 1.3], 3.2, "WHEAT");
+}
+
 /// Weathering steel arch that carries the W Line over US 6.
 pub fn us6_arch(s: &mut Stage) {
     let rust = s.tint(Surface::MetalRusty, 0x6c3a24);
