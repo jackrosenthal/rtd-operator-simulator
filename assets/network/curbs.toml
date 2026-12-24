@@ -272,14 +272,15 @@ source = "RTD station diagram, scaled to the walls in DRAPP 2022 and Esri"
 [[curb]]
 place = "Way into the hall from Walnut Street, west side"
 line = [
+  [40.0174185, -105.2766421],
   [40.0174250, -105.2766092],
   [40.0174123, -105.2765747],
   [40.0173843, -105.2765520],
   [40.0173494, -105.2765403],
 ]
-road = 6.0
+road = 8.2
 walk = 3.0
-surface = "Concrete"
+surface = "Asphalt"
 confidence = "inferred"
 source = "RTD station diagram; night photo of the entrance"
 
@@ -289,13 +290,14 @@ line = [
   [40.0173772, -105.2764238],
   [40.0174120, -105.2764355],
   [40.0174405, -105.2764330],
-  [40.0174633, -105.2764164],
+  [40.0174608, -105.2764289],
+  [40.0174788, -105.2764132],
 ]
-road = 6.0
+road = 10.0
 walk = 2.0
-surface = "Concrete"
+surface = "Asphalt"
 confidence = "inferred"
-source = "RTD station diagram; night photo of the entrance"
+source = "RTD station diagram; DRAPP 2022 at Walnut Street"
 
 [[curb]]
 place = "Way out to Canyon Boulevard, west side"
@@ -309,7 +311,7 @@ line = [
 ]
 road = 8.0
 walk = 3.0
-surface = "Concrete"
+surface = "Asphalt"
 confidence = "confirmed"
 source = "DRAPP 2022"
 
@@ -319,11 +321,11 @@ line = [
   [40.0166112, -105.2761730],
   [40.0166115, -105.2761949],
   [40.0166390, -105.2762065],
-  [40.0167000, -105.2762270],
+  [40.0167175, -105.2762328],
 ]
-road = 6.0
+road = 10.0
 walk = 2.0
-surface = "Concrete"
+surface = "Asphalt"
 confidence = "confirmed"
 source = "DRAPP 2022"
 
@@ -343,6 +345,42 @@ ring = [
 surface = "Concrete"
 confidence = "confirmed"
 source = "DRAPP 2022, Esri"
+
+[[slab]]
+place = "Way into the hall from Walnut Street"
+ring = [
+  [40.0174250, -105.2766092],
+  [40.0174123, -105.2765747],
+  [40.0173843, -105.2765520],
+  [40.0173494, -105.2765403],
+  [40.0173772, -105.2764238],
+  [40.0174120, -105.2764355],
+  [40.0174405, -105.2764330],
+  [40.0174608, -105.2764289],
+  [40.0174788, -105.2764132],
+  [40.0174390, -105.2766139],
+]
+surface = "Concrete"
+confidence = "inferred"
+source = "RTD station diagram; night photo of the entrance"
+
+[[slab]]
+place = "Way out to Canyon Boulevard"
+ring = [
+  [40.0166775, -105.2763404],
+  [40.0166505, -105.2763362],
+  [40.0166312, -105.2763394],
+  [40.0166083, -105.2763474],
+  [40.0165878, -105.2763708],
+  [40.0165677, -105.2764064],
+  [40.0166112, -105.2761730],
+  [40.0166115, -105.2761949],
+  [40.0166390, -105.2762065],
+  [40.0167000, -105.2762270],
+]
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
 
 [[slab]]
 place = "14th Street at Walnut Street"
