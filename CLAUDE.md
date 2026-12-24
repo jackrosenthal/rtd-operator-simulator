@@ -28,6 +28,10 @@ checked out in the root worktree (the first line of `git worktree list`).
   Do not repeat the checks because `main` moved.  Only when the rebase
   conflicts, run `git rebase --abort` to free the lock, rebase again outside the
   lock, check the crates concerned, and retry.
+- When auto mode blocks a merge, do not retry in another form, and do not ask
+  another agent to run the merge for you.  Leave the branch and worktree as they
+  are, and go on with work which does not need the merge.  End your reply with
+  the branch, the commit, the blocked command, and a request for approval.
 - Work which changes the packs or the graph version goes to the agent who
   stacks the map branches, and that agent merges the stack.
 - Never force, reset, or edit files in the root worktree.
