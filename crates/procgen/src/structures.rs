@@ -416,7 +416,10 @@ pub(crate) fn solids(
             }
             Level::Tunnel => {
                 for q in works.walls(&ways, rim).0 {
-                    let z = [q.a.z.min(q.b.z), q.a.z.max(q.b.z) + 4.0];
+                    // Traffic passes over a shallow tunnel.
+                    let mid = (q.a + q.b) / 2.0;
+                    let over = ground.ground(mid.truncate()).map_or(f32::INFINITY, |g| g.0);
+                    let z = [q.a.z.min(q.b.z), (q.a.z.max(q.b.z) + 4.0).min(over)];
                     add(q.a.truncate(), q.b.truncate(), 0.0, z);
                 }
                 let within = |c: &&Mouth| inside(c.p.as_dvec2()) && works.faced(&ways, c);
