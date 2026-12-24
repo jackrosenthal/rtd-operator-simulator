@@ -246,6 +246,11 @@ pub(crate) fn opens(p: Vec2) -> bool {
     union::opens(p) || halls::opens(p)
 }
 
+/// Where street furniture stands, when a bus hall lies below the street.
+pub(crate) fn street(at: Vec3) -> Vec3 {
+    union::street(at)
+}
+
 pub(crate) fn build(s: &mut Site) {
     let tile = s.input.tile;
     for d in &s.input.surface.decks {

@@ -27,6 +27,10 @@ const CURBS: [f32; 2] = [13.8, 44.2];
 /// Underside of the soffit over the doors, and of the ceiling.
 const SOFFIT: f32 = 3.3;
 const CEILING: f32 = 4.7;
+/// Ceiling over the walk where buses board.
+const LANES: f32 = 4.75;
+/// Wewatta Street, which crosses above.
+const STREET: f32 = 1581.6;
 
 /// Gates and how far along the hall their doors stand.
 const WEST: [(u8, f32); 11] = [
@@ -85,6 +89,14 @@ pub(super) fn inside(p: Vec2) -> bool {
     (ENDS[0] - 8.0..ENDS[1] + 8.0).contains(&q.x) && (10.0..48.0).contains(&q.y)
 }
 
+/// Raises street furniture which landed in a bus lane to the street above.
+pub(super) fn street(at: Vec3) -> Vec3 {
+    match inside(at.truncate()) && at.z < FLOOR + 3.0 {
+        true => at.with_z(STREET),
+        false => at,
+    }
+}
+
 /// Whether the hall opens onto the bus lane there, so that no tunnel wall
 /// belongs between them.
 pub(super) fn opens(p: Vec2) -> bool {
@@ -105,7 +117,28 @@ pub(super) fn replaces(b: &Building) -> bool {
     let roof = (q - ROOF.0).abs().cmplt(ROOF.1 + Vec2::splat(4.0)).all();
     let vents = (150.0..330.0).contains(&q.x) && (24.0..40.0).contains(&q.y);
     let (hall, small) = (b.name.as_deref(), b.height < 24.0 && b.name.is_none());
-    matches!(hall, Some("Union Station Pavilion" | "Chestnut Pavilion")) || small && (roof || vents)
+    matches!(hall, Some("Union Station Pavilion" | "Chestnut Pavilion"))
+        || small && (roof || vents)
+        || portal(b)
+        || lockers(b)
+}
+
+/// Whether a building is the roof over the mouth of the ramp to 18th Street.
+fn portal(b: &Building) -> bool {
+    let (c, _, _) = bounding_box(&ring(&b.footprint.outer));
+    b.name.is_none() && along(c).distance(Vec2::new(381.5, 79.4)) < 4.0
+}
+
+/// Whether a building is a row of bike lockers beside the ramp.
+fn lockers(b: &Building) -> bool {
+    let (c, _, half) = bounding_box(&ring(&b.footprint.outer));
+    let q = along(c);
+    b.name.is_none()
+        && b.height < 5.0
+        && half.min_element() < 2.0
+        && half.max_element() > 4.0
+        && (378.0..440.0).contains(&q.x)
+        && (74.0..125.0).contains(&q.y)
 }
 
 pub(super) fn build(site: &mut Site) {
@@ -116,10 +149,17 @@ pub(super) fn build(site: &mut Site) {
     hall(site);
     pavilions(site);
     vents(site);
-    for length in [[182, 194], [293, 297], [316, 331]] {
-        lid(site, length);
+    for wide in [[6.9, 18.1], [39.9, 51.1]] {
+        lids(site, wide);
     }
     endings(site);
+    let buildings = &site.input.tile.buildings;
+    for b in buildings.iter().filter(|b| portal(b)) {
+        ramp_roof(site, b);
+    }
+    for b in buildings.iter().filter(|b| lockers(b)) {
+        locker_row(site, b);
+    }
 }
 
 struct Plan {
@@ -214,7 +254,7 @@ fn hall(site: &mut Site) {
             let face = plan.wall(if k == 0 { ENDS[1] } else { ENDS[0] }, curb, k == 1);
             b.rect(paint, &face, 0.0, ENDS[1] - ENDS[0], -0.4, 0.0, 0.0);
             let over = Skin::from(Surface::ConcreteWall).shaded(0.75);
-            plan.sheet(b, over, ENDS, span(curb, wall), 5.0, false);
+            plan.sheet(b, over, ENDS, span(curb, wall), LANES, false);
             // Soffit over the doors, and yellow glass tile above.
             let inner = WALLS[k] + 2.3 * sign;
             let white = p.flat(rgb(0xe9e8e2));
@@ -275,7 +315,7 @@ fn hall(site: &mut Site) {
     }
     let mut s = ENDS[0] + 8.0;
     while s < ENDS[1] {
-        for (n, z, power) in [(29.0, 4.4, 900.0), (15.6, 4.6, 260.0), (42.4, 4.6, 260.0)] {
+        for (n, z, power) in [(29.0, 4.4, 900.0), (15.6, 4.4, 260.0), (42.4, 4.4, 260.0)] {
             let at = (RIVER * s + NORTHEAST * n).extend(FLOOR + z);
             site.out.always.push(Light::point(
                 at.as_dvec3(),
@@ -381,7 +421,14 @@ fn ceiling(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
         if fine {
             for n in [15.6, 42.4] {
                 let k = p.lamp(Lamp::Ceiling).into();
-                plan.sheet(b, k, [s, s + 1.2], [n - 0.08, n + 0.08], 4.95, false);
+                plan.sheet(
+                    b,
+                    k,
+                    [s, s + 1.2],
+                    [n - 0.08, n + 0.08],
+                    LANES - 0.05,
+                    false,
+                );
             }
         }
         s += 4.3;
@@ -1359,28 +1406,236 @@ fn vents(site: &mut Site) {
     }
 }
 
-/// Paving over the bus lane, where the surface stays open because the ground
-/// lies too close above the lane.
-fn lid(site: &mut Site, length: [i32; 2]) {
-    const WIDTH: [f32; 2] = [39.9, 51.1];
+/// Paves over a bus lane where the surface stays open, because the ground lies
+/// too close above the lane.
+fn lids(site: &mut Site, wide: [f32; 2]) {
+    let open = |s: i32| {
+        (0..=8).any(|k| {
+            let n = wide[0] + (wide[1] - wide[0]) * k as f32 / 8.0;
+            let p = (RIVER * (s as f32 + 0.5) + NORTHEAST * n).as_dvec2();
+            let hit = site.input.surface.at(p, 1581.9, 2.5);
+            hit.is_none_or(|h| h.z < 1579.0)
+        })
+    };
+    let mut runs: Vec<[i32; 2]> = Vec::new();
+    for s in (ENDS[0] as i32..ENDS[1] as i32).filter(|&s| open(s)) {
+        match runs.last_mut() {
+            Some(r) if r[1] + 1 >= s => r[1] = s + 1,
+            _ => runs.push([s - 1, s + 1]),
+        }
+    }
+    for r in runs {
+        lid(site, wide, [r[0], r[1] + 1]);
+    }
+}
+
+fn lid(site: &mut Site, wide: [f32; 2], length: [i32; 2]) {
     let z = |s: i32, n: f32| site.ground(RIVER * s as f32 + NORTHEAST * n, 1581.9) - 0.015;
     let edge: Vec<[f32; 2]> = (length[0]..=length[1])
-        .map(|s| [z(s, WIDTH[0] - 1.0), z(s, WIDTH[1] + 1.0)])
+        .map(|s| [z(s, wide[0] - 1.0), z(s, wide[1] + 1.0)])
         .collect();
     let plan = Plan::new(site, 0.0);
     for b in [&mut site.near, &mut site.far] {
         for (i, k) in edge.windows(2).enumerate() {
             let s = (length[0] + i as i32) as f32;
             let q = [
-                plan.at(s, WIDTH[0], k[0][0]),
-                plan.at(s, WIDTH[1], k[0][1]),
-                plan.at(s + 1.0, WIDTH[1], k[1][1]),
-                plan.at(s + 1.0, WIDTH[0], k[1][0]),
+                plan.at(s, wide[0], k[0][0]),
+                plan.at(s, wide[1], k[0][1]),
+                plan.at(s + 1.0, wide[1], k[1][1]),
+                plan.at(s + 1.0, wide[0], k[1][0]),
             ];
             b.quad(Surface::Sidewalk, q);
             let [a, e, g, h] = q.map(|p| p - Vec3::Z * 0.6);
             b.quad(Surface::ConcreteWall, [e, a, h, g]);
         }
+    }
+}
+
+/// The roof over the mouth of the ramp, which buses pass below.
+fn ramp_roof(site: &mut Site, building: &Building) {
+    const CLEAR: f32 = 4.9;
+    let p = &site.lib.palette;
+    let (c, axis, half) = bounding_box(&ring(&building.footprint.outer));
+    let (across, half) = if half.x > half.y {
+        (axis, half)
+    } else {
+        (axis.perp(), Vec2::new(half.y, half.x))
+    };
+    // The ramp climbs to the north.
+    let out = across.perp() * across.perp().y.signum();
+    let hit = site.input.surface.at(c.as_dvec2(), 1577.0, 2.0);
+    let floor = hit.map_or(1576.0, |h| h.z as f32);
+    let plaza = 1581.6;
+    let top = (floor + building.height).clamp(plaza + 2.4, plaza + 4.5);
+    // The plaza covers the ramp from here to the point where the tunnel starts,
+    // and joins the ground on both sides.
+    const STEP: f32 = 2.0;
+    let ground = |p: Vec2| {
+        let hit = site.input.surface.at(p.as_dvec2(), 1582.0, 1.5);
+        hit.map_or(floor, |h| h.z as f32)
+    };
+    let mut rows: Vec<[(f32, f32); 4]> = Vec::new();
+    for k in 0..12 {
+        let row = |x: f32| c + across * x - out * (half.y + STEP * k as f32);
+        let edge = |side: f32| {
+            let reach = (0..28).map(|i| half.x + i as f32 * 0.5);
+            let far = reach.clone().find(|x| ground(row(x * side)) > plaza - 0.7);
+            let x = far.unwrap_or(half.x) * side;
+            (x, far.map_or(plaza, |_| ground(row(x)) + 0.02))
+        };
+        rows.push([edge(-1.0), (-half.x, plaza), (half.x, plaza), edge(1.0)]);
+        if ground(row(0.0)) > plaza - 0.7 {
+            break;
+        }
+    }
+    let origin = site.origin.as_vec3();
+    for b in [&mut site.near, &mut site.far] {
+        let wall = Skin::from(Surface::ConcretePanel).shaded(1.1);
+        let (o, up) = (c.extend(0.0) - origin, Vec3::Z);
+        let face = |n: Vec2, reach: f32| Frame::facing(o + (n * reach).extend(0.0), n.to_angle());
+        let front = face(out, half.y);
+        b.rect(wall, &front, -half.x, half.x, floor + CLEAR, top, 0.0);
+        for side in [-1.0f32, 1.0] {
+            let (a, z) = (side * (half.x - 0.5), side * half.x);
+            let (u0, u1) = (a.min(z), a.max(z));
+            let deep = -half.y * 2.0;
+            b.bar(
+                wall,
+                &front,
+                u0,
+                u1,
+                floor - 0.5,
+                floor + CLEAR,
+                deep,
+                0.0,
+                0,
+            );
+        }
+        b.rect(
+            wall,
+            &face(-out, half.y),
+            -half.x,
+            half.x,
+            plaza - 0.6,
+            top,
+            0.0,
+        );
+        for n in [across, -across] {
+            b.rect(
+                wall,
+                &face(n, half.x),
+                -half.y,
+                half.y,
+                floor - 0.5,
+                top,
+                0.0,
+            );
+        }
+        let corner = |x: f32, y: f32, z: f32| o + (across * x + out * y).extend(0.0) + up * z;
+        let sheet = |z: f32| {
+            let mut q = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                .map(|(x, y)| corner(x * half.x, y * half.y, z));
+            if across.perp().y < 0.0 {
+                q.reverse();
+            }
+            q
+        };
+        let side = |q: [Vec3; 4]| match across.perp_dot(out) > 0.0 {
+            true => q,
+            false => [q[1], q[0], q[3], q[2]],
+        };
+        for (k, w) in rows.windows(2).enumerate() {
+            let y = |k: usize| -half.y - STEP * k as f32;
+            for i in 0..3 {
+                let [a, z] = [w[1][i], w[1][i + 1]].map(|(x, z)| corner(x, y(k + 1), z));
+                let [d, e] = [w[0][i], w[0][i + 1]].map(|(x, z)| corner(x, y(k), z));
+                b.quad(Surface::Sidewalk, side([a, z, e, d]));
+            }
+            let x = half.x - 0.5;
+            let under = [(-x, k + 1), (x, k + 1), (x, k), (-x, k)];
+            let q = under.map(|(x, k)| corner(x, y(k), floor + CLEAR));
+            let gray = Skin::from(Surface::ConcreteWall).shaded(0.8);
+            b.quad(gray, side([q[1], q[0], q[3], q[2]]));
+            for x in [-x, x] {
+                let at = |k: usize, z: f32| corner(x, y(k), z);
+                let (lo, hi) = (floor - 0.5, floor + CLEAR);
+                let q = [at(k, lo), at(k + 1, lo), at(k + 1, hi), at(k, hi)];
+                b.quad(
+                    gray,
+                    side(if x < 0.0 { [q[1], q[0], q[3], q[2]] } else { q }),
+                );
+            }
+        }
+        let mut soffit = sheet(floor + CLEAR);
+        soffit.reverse();
+        b.quad(Skin::from(Surface::ConcreteWall).shaded(0.8), soffit);
+        b.quad(p.painted(rgb(0xe6e6e0)), sheet(top));
+    }
+}
+
+/// Cream lockers back to back, with a door on each side.
+fn locker_row(site: &mut Site, building: &Building) {
+    const HIGH: f32 = 1.27;
+    let p = &site.lib.palette;
+    let (c, axis, half) = bounding_box(&ring(&building.footprint.outer));
+    let (axis, long) = if half.x > half.y {
+        (axis, half.x)
+    } else {
+        (axis.perp(), half.y)
+    };
+    let z = site.ground(c, 1581.6) - site.origin.z as f32;
+    let o = (c - site.origin.truncate().as_vec2()).extend(z);
+    let count = (long * 2.0 / 0.97).round().max(1.0);
+    let pitch = long * 2.0 / count;
+    let cream = p.painted(rgb(0xdcd6c4));
+    let seam = p.painted(rgb(0xb4ae9d));
+    let f = Frame::facing(o, axis.perp().to_angle());
+    let bar = |b: &mut Builder, a: f32, z: f32| {
+        b.bar(cream, &f, a, z, 0.0, HIGH, -1.1, 1.1, 0);
+    };
+    bar(&mut site.far, -long, long);
+    let b = &mut site.near;
+    for k in 0..count as i32 {
+        let u = -long + pitch * k as f32;
+        bar(b, u + 0.012, u + pitch - 0.012);
+        for g in [f, f.flipped()] {
+            let mid = (u + pitch / 2.0) * g.r.dot(f.r);
+            let (d, w) = (g.moved(mid, 0.0, 1.1), pitch * 0.4);
+            for (a, z, low, high) in [
+                (-w, w, 0.07, 0.085),
+                (-w, w, 1.18, 1.195),
+                (-w, 0.015 - w, 0.07, 1.195),
+                (w - 0.015, w, 0.07, 1.195),
+            ] {
+                b.rect(seam, &d, a, z, low, high, 0.003);
+            }
+            b.bar(
+                p.painted(BLACK),
+                &d,
+                w - 0.12,
+                w - 0.08,
+                0.72,
+                0.88,
+                0.0,
+                0.04,
+                0,
+            );
+        }
+    }
+    for side in [-1.0f32, 1.0] {
+        let end = Frame::facing(
+            o + (axis * side * long).extend(0.0),
+            (axis * side).to_angle(),
+        );
+        b.rect(
+            p.painted(rgb(0x1f9a4c)),
+            &end,
+            -0.14,
+            0.14,
+            0.62,
+            0.95,
+            0.004,
+        );
     }
 }
 

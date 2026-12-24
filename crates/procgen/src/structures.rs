@@ -20,6 +20,8 @@ const SLAB: f32 = 0.3;
 const GIRDER: f32 = 1.35;
 /// Road to ceiling.
 const TUNNEL: f32 = 5.3;
+/// The same below a street with little room.
+const LOW: f32 = 4.6;
 const SPAN: f64 = 30.0;
 
 /// Line where a deck or a tunnel meets the ground outside.
@@ -142,7 +144,10 @@ pub fn build(
             for &e in edges.iter().filter(|e| b.part(**e) == s.part) {
                 let e = &b.roads.edges[e.ix()];
                 let half = e.width() / 2.0;
-                let ceiling = |x: f32| if bored { lining(half, x) } else { TUNNEL };
+                let ceiling = |p: Vec3, x: f32| match bored {
+                    true => lining(half, x),
+                    false => headroom(p, ground),
+                };
                 tunnels::road_fixtures(&mut out, e, origin, m, ceiling, covered);
             }
             let tracks: Vec<_> = rails
@@ -218,7 +223,7 @@ pub fn build(
                     })
                     .collect();
                 let covered = |p: Vec3| buried(p, ground) && !on_platform(p);
-                tunnel(&mut out, s, &rim, covered, m);
+                tunnel(&mut out, s, &rim, ground, covered, m);
                 for c in &mouths {
                     let inside = c.p - c.out * 3.0;
                     if covered(inside.extend(c.z)) && !on_platform(c.p.extend(c.z)) {
@@ -610,28 +615,40 @@ fn buried(p: Vec3, ground: &Drape) -> bool {
         .is_none_or(|(z, _)| z > p.z + 1.5)
 }
 
+/// Meters from the floor of a tunnel to the ceiling, lower where the street
+/// above leaves little room.
+fn headroom(p: Vec3, ground: &Drape) -> f32 {
+    match ground.ground(p.truncate()) {
+        // Closer to the street, the light probes there would shine on the walls.
+        Some((z, _)) if z > p.z + 1.5 => (z - p.z - 1.3).clamp(LOW, TUNNEL),
+        Some(_) => TUNNEL,
+        // The surface leaves out ground which lies too close above.
+        None => LOW,
+    }
+}
+
 fn tunnel(
     out: &mut Builder,
     s: &Sheet,
     rim: &[Side],
+    ground: &Drape,
     covered: impl Fn(Vec3) -> bool,
     m: &GroundMaterials,
 ) {
     out.shaded(18, |out| {
         for side in rim {
-            sweep(
-                out,
-                side,
-                m.wall,
-                &[(0.0, TUNNEL), (0.0, 0.25), (0.25, 0.0)],
-            );
+            sweep(out, side, m.wall, &[(0.0, 4.0), (0.0, 0.25), (0.25, 0.0)]);
+            let top = |p: Vec3| p + Vec3::Z * headroom(p, ground);
+            let foot = Vec3::Z * 4.0;
+            let (a, b) = (side.a, side.b);
+            out.quad(m.wall, [top(a), top(b), b + foot, a + foot]);
         }
         for t in &s.triangles {
             let p = t.v.map(|i| s.positions[i as usize]);
             if !covered((p[0] + p[1] + p[2]) / 3.0) {
                 continue;
             }
-            let p = p.map(|p| p + Vec3::Z * TUNNEL);
+            let p = p.map(|p| p + Vec3::Z * headroom(p, ground));
             out.tri(m.wall, [p[0], p[2], p[1]]);
         }
     });

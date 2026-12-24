@@ -60,14 +60,14 @@ fn rows(half: f32) -> &'static [f32] {
     if half < 2.5 { &[0.0] } else { &[-0.62, 0.62] }
 }
 
-/// Draws the fixtures along a road.  `ceiling` gives the lining's height at an
-/// offset from the middle, and `keep` drops places outside.
+/// Draws the fixtures along a road.  `ceiling` gives the lining's height over
+/// the middle of the floor and an offset, and `keep` drops places outside.
 pub(crate) fn road_fixtures(
     out: &mut Builder,
     e: &RoadEdge,
     origin: DVec2,
     m: &GroundMaterials,
-    ceiling: impl Fn(f32) -> f32,
+    ceiling: impl Fn(Vec3, f32) -> f32,
     keep: impl Fn(Vec3) -> bool,
 ) {
     if !road(e) {
@@ -81,7 +81,7 @@ pub(crate) fn road_fixtures(
         }
         let dir = s.dir.as_vec2();
         for x in rows(half).iter().map(|k| k * half) {
-            let at = floor + (dir.perp() * x).extend(ceiling(x) - 0.12);
+            let at = floor + (dir.perp() * x).extend(ceiling(floor, x) - 0.12);
             fixture(out, at, dir, Vec2::new(0.62, 0.17), m);
         }
     }

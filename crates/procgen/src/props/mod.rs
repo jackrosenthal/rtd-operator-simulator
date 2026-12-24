@@ -229,7 +229,10 @@ impl<'a> Site<'a> {
         self.input
             .surface
             .at(p.as_dvec2(), near as f64, 2.5)
-            .map_or(near, |h| h.z as f32)
+            .map(|h| h.z as f32)
+            // An opening shows the floor of a tunnel.
+            .filter(|z| near - z < 4.5)
+            .unwrap_or(near)
     }
 
     pub fn stand(&self, p: [f32; 3]) -> Vec3 {
@@ -394,6 +397,7 @@ pub fn build(
             }
             _ => s.stand(p.pos),
         };
+        let ground = crate::stations::street(ground);
         match &p.kind {
             // Platforms come with lamps.
             PropKind::StreetLight
