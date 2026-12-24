@@ -364,7 +364,8 @@ enum Way {
     /// Along the curb for this many meters.
     Curb(f64),
     /// Straight in along the line of a bay, at an angle with this slope.
-    Bay(f64, Bay),
+    /// Coaches leave some bays at full lock.
+    Bay(f64, Bay, bool),
 }
 
 /// A stop beside the lane, in meters along the road.
@@ -405,16 +406,41 @@ impl Bump {
         match &self.way {
             Way::Curb(near) if d < -near => self.shift * ease((d + self.far) / (self.far - near)),
             Way::Curb(_) => self.shift * ease(1.0 - (d - 1.0) / 16.0),
-            Way::Bay(slope, bay) => {
+            Way::Bay(slope, bay, coaches) => {
                 let across = -geom::left(dir).perp_dot(bay.along);
                 if d < -self.far - 10.0 || across < 0.7 {
                     return 0.0;
                 }
                 let line = (bay.front - p).perp_dot(bay.along) / across;
-                (line - (Self::OUT + slope) * (d + AXLE).max(0.0)).max(0.0)
+                let out = (d + AXLE).max(0.0);
+                let left = if *coaches {
+                    full_lock(*slope, out)
+                } else {
+                    Self::OUT * out
+                };
+                (line - slope * out - left).max(0.0)
             }
         }
     }
+}
+
+/// Meters which the front axle of a 45 ft coach gets to the left of its place in
+/// a bay, `x` meters along the road, with the wheels turned as far as possible.
+fn full_lock(slope: f64, x: f64) -> f64 {
+    const WHEELBASE: f64 = 8.08;
+    const RADIUS: f64 = 13.3;
+    /// Then the driver begins to straighten out.
+    const STEEPEST: f64 = std::f64::consts::FRAC_PI_4;
+    let from = (WHEELBASE / RADIUS).asin() - slope.atan();
+    let to = (x / RADIUS + from.sin()).min(STEEPEST.sin()).asin();
+    let straight = x - RADIUS * (to.sin() - from.sin());
+    RADIUS * (from.cos() - to.cos()) + straight * to.tan()
+}
+
+/// Whether coaches stand in slanted bays beside a road, which has room to pass
+/// them.
+fn coach_bays(e: &RoadEdge) -> bool {
+    e.class == RoadClass::Busway && e.lanes.len() == 1
 }
 
 /// `drifts` holds an entry for every edge of the legs, and `patterns` lists
@@ -505,7 +531,7 @@ pub fn bus_path(
     let base: Vec<f64> = (0..n)
         .map(|i| {
             let lane = attr(i).map_or(0.0, |(e, f)| choose_lane(e, f, ahead[i], express[i]));
-            past_bays(&g[i], lane)
+            past_bays(&g[i], lane, attr(i).is_some_and(|(e, _)| coach_bays(e)))
         })
         .collect();
 
@@ -579,7 +605,13 @@ pub fn bus_path(
                 if shift > 0.1 {
                     let far = shift / slope;
                     let at = s + (p - q).dot(d);
-                    bumps.push(Bump::new(at, s, shift, far, Way::Bay(slope, bay.clone())));
+                    bumps.push(Bump::new(
+                        at,
+                        s,
+                        shift,
+                        far,
+                        Way::Bay(slope, bay.clone(), coach_bays(e)),
+                    ));
                     continue;
                 }
             }
@@ -616,7 +648,12 @@ pub fn bus_path(
         here.map(|b| b.offset(s, p, dir)).fold(0.0, f64::max)
     };
     let in_bay = |s: f64| {
-        bumps_near(s).any(|b| matches!(b.way, Way::Bay(..)) && (-12.0..10.0).contains(&(s - b.at)))
+        bumps_near(s).any(|b| match b.way {
+            Way::Bay(.., coaches) => {
+                (-12.0..if coaches { 20.0 } else { 10.0 }).contains(&(s - b.at))
+            }
+            Way::Curb(_) => false,
+        })
     };
 
     // Runs of legs between corners become offset polylines, joined where
@@ -749,13 +786,12 @@ fn bay_at(stop: DVec2) -> Option<&'static Bay> {
 
 /// Moves a lane, in meters right of the centerline, off to the left of buses
 /// which stand in slanted bays there or a little farther on.
-fn past_bays(leg: &LegGeom, lane: f64) -> f64 {
-    const LENGTH: f64 = 12.2;
+fn past_bays(leg: &LegGeom, lane: f64, coaches: bool) -> f64 {
     const HALF: f64 = 1.3;
-    const ROOM: f64 = 0.35;
+    let (length, room) = if coaches { (13.84, 1.5) } else { (12.2, 0.35) };
     let pts: Vec<DVec2> = leg.pts.iter().map(|p| p.truncate()).collect();
-    let room = |bay: &Bay| {
-        let rear = bay.front - bay.along * LENGTH + geom::left(bay.along) * HALF;
+    let beside = |bay: &Bay| {
+        let rear = bay.front - bay.along * length + geom::left(bay.along) * HALF;
         let near = pts.windows(2).map(|w| {
             let (off, t) = geom::seg_dist(rear, w[0], w[1]);
             (off, w[0].lerp(w[1], t), (w[1] - w[0]).normalize_or_zero())
@@ -765,9 +801,9 @@ fn past_bays(leg: &LegGeom, lane: f64) -> f64 {
         let along = d.dot(rear - q).abs() < 20.0
             && d.dot(bay.along) > 0.8
             && -d.perp_dot(bay.along) > SLIGHT;
-        (along && right.abs() < 12.0).then_some(right - HALF - ROOM)
+        (along && right.abs() < 12.0).then_some(right - HALF - room)
     };
-    let least = measured().bays.iter().filter_map(room);
+    let least = measured().bays.iter().filter_map(beside);
     least.fold(lane, f64::min).max(lane - 3.5)
 }
 
@@ -1046,13 +1082,27 @@ mod tests {
             along: DVec2::new(0.2, 1.0).normalize(),
             sign: DVec2::ZERO,
         };
-        let bay = Bump::new(100.0, 100.0, 3.0, 15.0, Way::Bay(0.2, bay));
+        let bay = Bump::new(100.0, 100.0, 3.0, 15.0, Way::Bay(0.2, bay, false));
         let offset = |s: f64| bay.offset(s, DVec2::Y * s, DVec2::Y);
         assert_eq!(offset(80.0), 0.0);
         let slope = |s: f64| (offset(s + 0.1) - offset(s)) / 0.1;
         assert!((slope(90.0) - 0.2).abs() < 1e-6);
         assert!((slope(100.0 - AXLE + 0.1) + Bump::OUT).abs() < 1e-6);
         assert_eq!(offset(110.0), 0.0);
+    }
+
+    #[test]
+    fn a_coach_leaves_a_bay_on_the_circle_of_the_front_axle() {
+        let slope = 0.2;
+        let (w, r) = (8.08, 13.3);
+        let steer = f64::asin(w / r) - f64::atan(slope);
+        let left = |x: f64| full_lock(slope, x);
+        assert_eq!(left(0.0), 0.0);
+        assert!((left(0.001) / 0.001 - steer.tan()).abs() < 1e-3);
+        // The center of the circle, seen from the start.
+        let (x, y) = (-r * steer.sin(), r * steer.cos());
+        assert!(((3.0 - x).hypot(left(3.0) - y) - r).abs() < 1e-9);
+        assert!((left(21.0) - left(20.0) - 1.0).abs() < 1e-9);
     }
 
     #[test]
