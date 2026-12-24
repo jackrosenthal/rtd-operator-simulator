@@ -94,6 +94,8 @@ pub struct Plan {
     stages: Vec<Stage>,
     /// Stages of the coordinated street, which rest in green.
     main: usize,
+    /// Whether that street keeps its green while nobody comes.
+    rests: bool,
     pub cycle: f64,
     pub offset: f64,
     /// Walk signs come up every cycle, without a button.
@@ -180,6 +182,7 @@ impl Plan {
             phases: vec![],
             stages: vec![],
             main: 0,
+            rests: true,
             cycle: 0.0,
             offset: 0.0,
             recall: central,
@@ -256,7 +259,7 @@ impl Plan {
             let split = (0..2).any(|k| clash(&all(k), &all(k)));
             if split || clash(&lefts[0], &lefts[1]) || clash(&rest[0], &rest[1]) {
                 // One after the other.
-                let mut turns: Vec<Vec<u8>> = vec![];
+                let mut turns: Vec<(Vec<u8>, f64)> = vec![];
                 for side in sides {
                     let before = turns.len();
                     for &i in side {
@@ -264,17 +267,20 @@ impl Plan {
                         if own.is_empty() {
                             continue;
                         }
-                        match turns[before..].iter_mut().find(|t| !clash(t, &own)) {
-                            Some(t) => t.extend(own),
-                            None => turns.push(own),
+                        match turns[before..].iter_mut().find(|t| !clash(&t.0, &own)) {
+                            Some(t) => {
+                                t.0.extend(own);
+                                t.1 = t.1.max(weight(i));
+                            }
+                            None => turns.push((own, weight(i))),
                         }
                     }
                 }
-                let share = busy / turns.len().max(1) as f64;
-                for p in turns {
+                plan.rests &= a > 0 || turns.len() < 2;
+                for (p, weight) in turns {
                     let ix = plan.add(p, vec![]);
                     plan.stages.push(Stage([Some(ix), None]));
-                    weights.push(share);
+                    weights.push(weight);
                 }
             } else {
                 let mut kinds = [(false, false); 2];
@@ -726,7 +732,9 @@ impl Controller {
             };
             let least = phase.min.max(walk);
             let calls = demand.calls.get(*p as usize).copied().unwrap_or(false);
-            let over = if main {
+            let over = if main && !plan.rests && !calls {
+                elsewhere
+            } else if main {
                 // The coordinated street gives up its green only at its place
                 // in the cycle.
                 let past = (local - ends).rem_euclid(plan.cycle);
