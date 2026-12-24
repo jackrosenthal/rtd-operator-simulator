@@ -5956,3 +5956,29 @@ seen = [
 replaces = ["w700611212"]
 confidence = "confirmed"
 source = "https://commons.wikimedia.org/wiki/File:Flour_Mill.JPG"
+
+[[landmark]]
+id = "boulder-theater"
+name = "Boulder Theater"
+rank = 230
+status = "modeled"
+position = [40.019194, -105.27723556]
+ground = 1630.0
+height = 16.1
+size = [46.0, 29.9]
+materials = "Cream stucco with an art deco mural in tile, a V-shaped marquee, and a steel canopy"
+night = "Yellow neon script, lit boards, and blue neon along the canopy"
+seen = [
+  { route = "FF1", heading = "S", side = "right", distance = 195.0 },
+  { route = "JUMP", heading = "E", side = "left", distance = 195.0 },
+  { route = "FF1", heading = "E", side = "left", distance = 195.0 },
+  { route = "DASH", heading = "E", side = "left", distance = 197.4 },
+]
+replaces = ["w243011489"]
+confidence = "confirmed"
+source = "https://commons.wikimedia.org/wiki/File:Boulder_Theater,_Boulder,_Colorado.JPG"
+
+[landmark.finish.side]
+surface = "BrickRed"
+color = "9c7460"
+roof = "9a968c"

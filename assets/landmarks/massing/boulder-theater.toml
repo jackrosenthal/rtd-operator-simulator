@@ -1,0 +1,10 @@
+# (c) OpenStreetMap contributors, ODbL.  Centimeters from the landmark.
+
+[[site]]
+osm = "w243011489"
+ring = [-2041, -573, -1799, -1489, 2299, -419, 1795, 1498, -2304, 427]
+
+# Marquee, which DRCOG's roofprints map as a building.
+[[site]]
+osm = "drcog"
+ring = [-2178, -52, -1923, -1020, -2503, -1173, -2758, -205]

@@ -2,13 +2,15 @@
 //!
 //! Heights count from each landmark's ground.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use glam::{Vec2, Vec3};
 use rtd_render::{Image, Material, MaterialId, Shading, Surface, srgb};
 
 use super::forms::{COLORADO, US, arched_panel, archivolt, flag_on};
-use super::stage::Stage;
+use super::massing::RoofShape;
+use super::neon;
+use super::stage::{self, Stage};
 use super::style::Glow;
 use crate::facades::{Fill, Opening, Window, punched, window};
 use crate::kit::{Frame, Skin, polygon, rgb, skip};
@@ -857,5 +859,359 @@ fn rail(s: &mut Stage, skin: Skin, path: &[Vec3]) {
                 s.b.tube(skin, q, q + up, 0.01, 0.01, 3, false);
             }
         }
+    }
+}
+
+/// Colors of the theater's tiles, `x` from the middle and `y` from the ground.
+fn deco(x: f32, y: f32) -> u32 {
+    let (cream, purple, gold) = (0xe8d6a2, 0x87648f, 0xd9a43a);
+    let side = x.abs();
+    if side > 1.32 {
+        let tooth = ((y * 0.9).fract() - 0.5).abs() * 0.8;
+        return if side > 1.58 + tooth { gold } else { 0x7c4a68 };
+    }
+    if side > 1.12 {
+        return 0xc8804e;
+    }
+    // Pointed arch in blue between green scrolls.
+    let half = if y < 7.6 {
+        0.62
+    } else {
+        0.62 * (1.0 - ((y - 7.6) / 1.9).clamp(0.0, 1.0).powi(2))
+    };
+    if y < 9.5 && side < half {
+        return if side < 0.05 { 0x5a6ab8 } else { 0x3c4f9e };
+    }
+    if y < 9.0 - side * 0.6 {
+        let curl = Vec2::new(side - 1.1, y - 8.2).length() * 3.2;
+        return if curl.fract() < 0.5 {
+            0x5d9a80
+        } else {
+            0xd6c892
+        };
+    }
+    if y > 14.9 {
+        let swirl = Vec2::new(side - 0.5, y - 15.2).length();
+        return if swirl < 0.28 { 0x6aa28c } else { purple };
+    }
+    let ray = x.atan2(y - 7.4) / 0.115;
+    let step = 13.2 - (side / 0.28).floor() * 0.7;
+    match (y > step, (ray.round() as i32).rem_euclid(2)) {
+        (true, _) => purple,
+        (_, 0) => cream,
+        _ => 0xa888ac,
+    }
+}
+
+fn tiles(size: [u32; 2], x: [f32; 2], y: [f32; 2], f: fn(f32, f32) -> u32) -> Image {
+    let [w, h] = size;
+    let at = |i: u32, n: u32, r: [f32; 2]| r[0] + (r[1] - r[0]) * (i as f32 + 0.5) / n as f32;
+    let rgba = (0..h)
+        .flat_map(|j| (0..w).map(move |i| (i, j)))
+        .flat_map(|(i, j)| {
+            let [_, r, g, b] = f(at(i, w, x), at(h - 1 - j, h, y)).to_be_bytes();
+            [r, g, b, 255]
+        })
+        .collect();
+    Image {
+        width: w,
+        height: h,
+        rgba,
+    }
+}
+
+/// Art deco front with a mural in tile, and a marquee with neon script.
+pub fn boulder_theater(s: &mut Stage) {
+    let ring = [
+        [-17.97, -14.93],
+        [23.02, -4.24],
+        [17.97, 14.93],
+        [-23.02, 4.22],
+    ]
+    .map(Vec2::from);
+    let cream = s.tint(Surface::Stucco, 0xd8caa6);
+    let roof = s.tint(Surface::RoofMembrane, 0x9a968c);
+    let tile = s.paint(0x6f927f);
+    let plum = s.paint(0x6a4a78);
+    let side = s.finish("side");
+    s.volume(&side, &ring, [0.0, 9.4], RoofShape::Flat, 0.0);
+    let f = wall(ring[3], ring[0]);
+    let w = ring[3].distance(ring[0]);
+    let mid = w / 2.0;
+    let no_back = skip::BACK | skip::BOTTOM;
+    // Wings, middle block, and the stepped tower.
+    s.b.bar(cream, &f, 0.0, w, 3.3, 10.4, -0.4, 0.05, skip::BOTTOM);
+    s.b.bar(
+        cream,
+        &f,
+        mid - 4.0,
+        mid + 4.0,
+        3.3,
+        13.2,
+        -5.0,
+        0.5,
+        skip::BOTTOM,
+    );
+    s.b.bar(
+        cream,
+        &f,
+        mid - 2.7,
+        mid + 2.7,
+        13.2,
+        13.9,
+        -4.0,
+        0.5,
+        skip::BOTTOM,
+    );
+    let gold = s.tint(Surface::Stucco, 0xc8804e);
+    s.b.bar(
+        gold,
+        &f,
+        mid - 1.95,
+        mid + 1.95,
+        4.3,
+        14.9,
+        -1.2,
+        0.75,
+        no_back,
+    );
+    s.b.bar(
+        gold,
+        &f,
+        mid - 1.3,
+        mid + 1.3,
+        4.3,
+        16.1,
+        -1.2,
+        0.95,
+        no_back,
+    );
+    let green = s.tint(Surface::Stucco, 0x7d9c86);
+    for (l, r, v, d) in [
+        (0.0, mid - 4.0, 10.4, 0.05),
+        (mid + 4.0, w, 10.4, 0.05),
+        (mid - 4.0, mid - 1.95, 13.2, 0.5),
+        (mid + 1.95, mid + 4.0, 13.2, 0.5),
+    ] {
+        s.b.rect(green, &f, l, r, v - 0.75, v - 0.05, d + 0.02);
+    }
+    let mural = s.m.picture("boulder-theater", || {
+        tiles([256, 1024], [-1.95, 1.95], [4.3, 16.0], deco)
+    });
+    let cut = |x: f32| (x + 1.95) / 3.9;
+    let up = |v: f32| (16.0 - v) / 11.7;
+    let r = [mid - 1.25, mid + 1.25, 4.4, 16.0];
+    s.b.picture(
+        mural,
+        &f,
+        r,
+        0.97,
+        [cut(-1.25), up(16.0), cut(1.25), up(4.4)],
+    );
+    for k in [-1.0f32, 1.0] {
+        let (l, r) = if k < 0.0 { (-1.95, -1.3) } else { (1.3, 1.95) };
+        let uv = [cut(l), up(14.8), cut(r), up(4.4)];
+        s.b.picture(mural, &f, [mid + l, mid + r, 4.4, 14.8], 0.77, uv);
+        // Tall window groups between ribbed piers.
+        let c = mid + k * 6.9;
+        let fan = [cut(-1.2), up(14.8), cut(1.2), up(10.4)];
+        s.b.picture(mural, &f, [c - 0.95, c + 0.95, 8.7, 10.9], 0.14, fan);
+        let glass = s.p.glass(Glass::Dark);
+        s.b.rect(glass, &f, c - 0.95, c + 0.95, 4.7, 8.7, 0.1);
+        let ribs = if s.far() { 1 } else { 4 };
+        for j in 0..ribs {
+            let q = 0.98 + j as f32 * 0.2;
+            for e in [-1.0f32, 1.0] {
+                let (a, b) = (c + e * q, c + e * (q + if s.far() { 0.75 } else { 0.15 }));
+                s.b.bar(
+                    gold,
+                    &f,
+                    a.min(b),
+                    a.max(b),
+                    4.5,
+                    10.6 - j as f32 * 0.12,
+                    0.05,
+                    0.25,
+                    skip::BACK,
+                );
+            }
+        }
+        if !s.far() {
+            s.b.bar(
+                gold,
+                &f,
+                c - 0.08,
+                c + 0.08,
+                4.7,
+                8.7,
+                0.1,
+                0.22,
+                skip::BACK,
+            );
+            s.b.bar(
+                gold,
+                &f,
+                c - 0.95,
+                c + 0.95,
+                6.5,
+                6.62,
+                0.1,
+                0.18,
+                skip::BACK,
+            );
+        }
+    }
+    s.b.floor(
+        roof,
+        &polygon(&stage::plan(&f, [mid - 4.0, mid + 4.0], [-5.0, 0.5])),
+        13.15,
+        true,
+    );
+
+    // Doors, poster cases, and shops under the canopy.
+    s.b.rect(tile, &f, 0.0, w, 0.0, 3.25, 0.03);
+    for u in [0.3, 5.5, w - 5.5, w - 0.3] {
+        s.b.bar(
+            plum,
+            &f,
+            u - 0.25,
+            u + 0.25,
+            0.0,
+            3.25,
+            0.0,
+            0.14,
+            skip::BACK,
+        );
+    }
+    let door = Window::new(Glass::Shop, rgb(0xb9bcbc), 6, 1);
+    let shop = Window::new(Glass::Shop, rgb(0x3f6a56), 3, 1);
+    window(
+        &mut s.b,
+        s.p,
+        &f,
+        [mid - 3.0, mid + 3.0, 0.05, 2.5],
+        0.06,
+        &door,
+        s.detail,
+    );
+    for u in [2.9, w - 2.9] {
+        window(
+            &mut s.b,
+            s.p,
+            &f,
+            [u - 2.3, u + 2.3, 0.5, 2.7],
+            0.06,
+            &shop,
+            s.detail,
+        );
+    }
+
+    // Canopy along the front, and a prow under the marquee.
+    let steel = Skin::new(s.p.steel, rgb(0xc8cacc));
+    s.b.bar(steel, &f, -0.1, w + 0.1, 3.25, 3.9, 0.0, 1.5, skip::BACK);
+    let at = |u: f32, d: f32| f.at(mid + u, 0.0, d).truncate();
+    let prow = [
+        at(-4.6, 1.5),
+        at(-3.4, 2.4),
+        at(0.0, 3.9),
+        at(3.4, 2.4),
+        at(4.6, 1.5),
+    ];
+    s.b.slab(steel, &polygon(&prow), 3.25, 3.9);
+    let tube = s.m.glow(Glow::Blue);
+    let edges = [f.at(-0.1, 0.0, 1.5), prow[0].extend(0.0)]
+        .into_iter()
+        .chain(prow[1..].iter().map(|p| p.extend(0.0)))
+        .chain([f.at(w + 0.1, 0.0, 1.5)])
+        .collect::<Vec<Vec3>>();
+    let lines: &[f32] = if s.far() { &[3.6] } else { &[3.4, 3.58, 3.76] };
+    for v in lines {
+        for q in edges.windows(2) {
+            let out = (q[1] - q[0]).cross(Vec3::Z).normalize() * 0.05 + Vec3::Z * *v;
+            let r = if s.far() { 0.08 } else { 0.045 };
+            s.b.tube(tube, q[0] + out, q[1] + out, r, r, 4, false);
+        }
+    }
+    let faces = [
+        (at(-4.3, 0.75), at(0.0, 3.3)),
+        (at(0.0, 3.3), at(4.3, 0.75)),
+    ];
+    let board = s.m.custom("boulder-theater-board", |_| Material {
+        emissive: srgb(0xfff0c8).map(|c| c * 40.0),
+        ..Material::plain(srgb(0xf0ead8), 0.5)
+    });
+    let casing = s.paint(0x5f9a80);
+    for (a, z) in faces {
+        let (g, l) = (wall(a, z), a.distance(z));
+        s.b.bar(casing, &g, 0.0, l, 4.1, 6.75, -0.35, 0.0, 0);
+        s.b.rect(board, &g, 0.25, l - 0.3, 4.35, 6.5, 0.02);
+        if !s.far() {
+            let bulb = s.m.glow(Glow::Bulb);
+            for v in [4.2, 6.6] {
+                s.b.tube(
+                    bulb,
+                    g.at(0.15, v, 0.03),
+                    g.at(l - 0.2, v, 0.03),
+                    0.03,
+                    0.03,
+                    4,
+                    false,
+                );
+            }
+            for (v, h, c, text) in [
+                (5.85, 0.34, 0x9c2a22, "TONIGHT 8 PM"),
+                (5.25, 0.42, 0x1f5a40, "LIVE FROM BOULDER"),
+                (4.65, 0.34, 0x1f5a40, "DOORS OPEN AT 7"),
+            ] {
+                let ink = Text::new(Font::Poster, h, rgb(c));
+                s.p.write(&mut s.b, &g, ink, [l / 2.0, v, 0.03], text);
+            }
+        }
+        let to = [l / 2.0 - 0.1, 6.95, -0.1];
+        neon::letters(
+            s,
+            &g,
+            to,
+            Font::Script,
+            1.15,
+            Some(Glow::Gold),
+            0xffffff,
+            "Boulder",
+        );
+    }
+    let c = at(0.0, 3.35).extend(0.0);
+    let n = s.sides(0.4);
+    s.b.lathe(
+        casing,
+        c,
+        &[
+            (0.36, 3.2),
+            (0.36, 7.3),
+            (0.28, 7.3),
+            (0.28, 7.9),
+            (0.0, 7.9),
+        ],
+        n,
+    );
+    if s.near() {
+        let red = s.m.glow(Glow::Orange);
+        for i in 0..7 {
+            let v = if i < 3 {
+                4.0 + i as f32 * 0.14
+            } else {
+                7.0 + (i - 3) as f32 * 0.22
+            };
+            let r = if v > 7.3 { 0.31 } else { 0.39 };
+            let loop_: Vec<Vec3> = (0..=16)
+                .map(|k| {
+                    let (y, x) = (k as f32 / 16.0 * TAU).sin_cos();
+                    c + Vec3::new(x * r, y * r, v)
+                })
+                .collect();
+            s.b.pipe(red, &loop_, 0.02, 4);
+        }
+        s.lamp(f.at(mid - 3.0, 3.0, 3.4), [1.0, 0.8, 0.45], 220.0, 14.0);
+        s.lamp(f.at(mid + 3.0, 3.0, 3.4), [1.0, 0.8, 0.45], 220.0, 14.0);
+        s.lamp(f.at(mid, 3.05, 1.6), [0.4, 0.35, 1.0], 500.0, 12.0);
     }
 }
