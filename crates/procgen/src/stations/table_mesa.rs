@@ -370,17 +370,39 @@ fn cage(site: &mut Site, m: &Models, fine: bool) {
 
     // Panels along the front, and a bike on the end toward the drive.
     let f = Frame::wall(q[0], q[1]);
-    b.rect(light, &f, 1.75, w - 0.05, 1.75, 2.28, 0.012);
-    b.rect(dark, &f, 0.95, 1.75, 0.1, 2.28, 0.012);
+    b.rect(light, &f, 1.72, w - 0.05, 1.75, 2.28, 0.012);
+    b.rect(light, &f, 0.95, 1.72, 0.98, 2.28, 0.012);
+    b.rect(dark, &f, 0.95, 1.72, 0.1, 0.98, 0.012);
     b.rect(light, &f, 1.75, w - 0.05, 0.85, 1.25, 0.012);
     let end = Frame::wall(q[1], q[2]);
     b.rect(dark, &end, 0.05, 1.95, 0.85, 2.35, 0.012);
     if !fine {
         return;
     }
+    // The lettering starts on the panel beside the door.
+    let sign = |u: f32, v: f32| f.moved(u, v, 0.016);
     let white = Text::new(Font::Sans, 0.2, WHITE);
     let title = "US 36 & Table Mesa | Garage";
-    p.label_within(b, &f.moved(4.4, 1.93, 0.016), title, &white, 4.6);
+    p.label_within(b, &sign(2.4, 1.96), title, &white, 2.8);
+    let small = Text::new(Font::Sans, 0.075, WHITE);
+    p.label_within(b, &sign(1.34, 1.78), "Bike-n-Ride Shelter", &small, 0.68);
+    // Maps for bikes and for transit, and the badge.
+    for (u, c) in [(1.17, 0xe9e4d6), (1.5, 0xe6cdb4)] {
+        b.disc(p.painted(rgb(c)), sign(u, 1.4).o, f.n, 0.14, 16);
+    }
+    b.rect(
+        p.painted(WHITE),
+        &sign(4.06, 2.03),
+        -0.11,
+        0.11,
+        -0.15,
+        0.15,
+        0.0,
+    );
+    let red = p.painted(rgb(0xb3202c));
+    for u in [-0.09, 0.01] {
+        b.rect(red, &sign(4.06, 2.03), u, u + 0.08, -0.13, 0.13, 0.003);
+    }
     // Mountains along the lower band.
     let mut r = Rng::new(36);
     let mut u = 1.75;
