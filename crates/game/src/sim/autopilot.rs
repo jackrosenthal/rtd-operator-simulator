@@ -824,15 +824,27 @@ impl Autopilot {
                     .iter()
                     .all(|c| mark < c.dist - PAST || mark - length > c.exit)
             };
-            let mark = (0..)
-                .map(|i| nearest + 4.0 * f64::from(i))
-                .take_while(|m| *m < dist + left - 60.0)
-                .find(|&m| clear(m));
-            let Some(mark) = mark else {
+            let marks = || {
+                (0..)
+                    .map(|i| nearest + 4.0 * f64::from(i))
+                    .take_while(|m| *m < dist + left - 60.0)
+                    .filter(|&m| clear(m))
+            };
+            let Some(first) = marks().next() else {
                 sim.talk(OperatorAction::Refuse { rider });
                 return false;
             };
-            self.night_stop = Some(sim.bay(mark));
+            // Between parked cars, the bus stops in the lane.
+            let free = |m: &f64| {
+                sim.street.as_ref().is_none_or(|s| {
+                    [0.0, 24.0]
+                        .iter()
+                        .all(|on| !s.stop_taken(course, dist, m + on))
+                })
+            };
+            let at_curb = marks().take_while(|m| *m < first + 150.0).find(free);
+            let bay = at_curb.map_or(Bay::curb(first, 0.0), |m| sim.bay(m));
+            self.night_stop = Some(bay);
         }
         let Some(bay) = self.night_stop else {
             return false;
