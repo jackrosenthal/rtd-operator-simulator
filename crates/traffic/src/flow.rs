@@ -1420,7 +1420,7 @@ impl Traffic {
         let length = self.vehicles[i].length();
         let spots = (-5..=4).map(|k| p.truncate() + t * (k as f64 * 11.0));
         let mut near = Vec::new();
-        self.space.near(spots, 3.0, &mut near);
+        self.space.near(spots, 5.0, &mut near);
         let (mut ahead, mut behind): (Option<Neighbor>, Option<Neighbor>) = (None, None);
         for k in near {
             let b = &self.space.bodies[k as usize];
@@ -1431,8 +1431,18 @@ impl Traffic {
                 continue;
             }
             let d = b.rect.center - p.truncate();
-            let (along, side) = (d.dot(t), t.perp_dot(d));
-            if side.abs() > b.rect.reach(t.perp()) + 1.3 {
+            let along = d.dot(t);
+            let mut side = t.perp_dot(d).abs();
+            // Someone may come over from the far side.
+            if let Owner::Vehicle(j) = b.owner
+                && let o = &self.drivers[j as usize]
+                && o.aside.abs() > 0.5
+                && !o.course.segs.is_empty()
+            {
+                let bound = o.course.at(o.x).0.truncate() - p.truncate();
+                side = side.min(t.perp_dot(bound).abs());
+            }
+            if side > b.rect.reach(t.perp()) + 1.3 {
                 continue;
             }
             let reach = b.rect.reach(t);
