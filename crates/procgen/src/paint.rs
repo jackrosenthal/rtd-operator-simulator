@@ -53,8 +53,9 @@ pub struct GroundMaterials {
     pub wall: MaterialId,
     /// Smooth cast concrete of highway barriers and parapets.
     pub barrier: MaterialId,
-    /// Yellow reflectors on barriers.
+    /// Yellow reflectors on barriers, and white markers on top.
     pub reflector: MaterialId,
+    pub marker: MaterialId,
     pub girder: MaterialId,
     pub chain_link: MaterialId,
     pub rail_head: MaterialId,
@@ -219,11 +220,15 @@ impl GroundMaterials {
             wall: world(Surface::ConcreteWall, None),
             barrier: up.add_material(&Material {
                 grime: 0.3,
-                ..Material::tinted(Surface::Plaster, srgb(0xb2b2ad)).mapped(Mapping::World)
+                ..Material::tinted(Surface::Plaster, srgb(0x9f9f98)).mapped(Mapping::World)
             }),
             reflector: up.add_material(&Material {
                 retroreflection: 0.8,
                 ..Material::plain(srgb(0xf2ab1c), 0.4)
+            }),
+            marker: up.add_material(&Material {
+                retroreflection: 0.8,
+                ..Material::plain(srgb(0xe4e4dc), 0.4)
             }),
             chain_link: crate::palette::chain_link(up),
             girder: tinted(Surface::ConcretePanel, 0x9c968b, 1.0),

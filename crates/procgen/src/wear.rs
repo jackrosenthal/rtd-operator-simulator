@@ -14,7 +14,7 @@ use crate::noise::{Dice, hash, value};
 use crate::paint::GroundMaterials;
 use crate::stations::boulder;
 use crate::yards::Yards;
-use crate::{glyphs, markings};
+use crate::{glyphs, markings, median};
 
 const LIFT: f32 = 0.0015;
 
@@ -169,6 +169,42 @@ pub fn build(
         if !e.bridge && !e.tunnel && road.drift.curbed {
             covers(&mut brush, &road, &mut dice, m);
             grates(&mut brush, &road, &mut dice, m);
+        }
+    }
+    let mut brush = Brush { out, drape, origin };
+    for line in median::feet(b, part, origin) {
+        swept(&mut brush, &line, m);
+    }
+}
+
+/// Dirt which sweepers leave along the foot of a barrier, and which thins out
+/// over the shoulder.
+fn swept(brush: &mut Brush, line: &[DVec2], m: &GroundMaterials) {
+    const DIRT: [f32; 3] = [0.36, 0.3, 0.23];
+    /// How far each band reaches from the middle, and how much ground it hides.
+    const BANDS: [(f64, f32); 3] = [(0.42, 0.2), (0.8, 0.14), (1.5, 0.1)];
+    let last = line.len() - 1;
+    let across = |i: usize| {
+        let d = line[(i + 1).min(last)] - line[i.saturating_sub(1)];
+        d.normalize_or(DVec2::X).perp()
+    };
+    let [r, g, b] = DIRT;
+    for i in 1..=last {
+        if !near(line[i - 1]) && !near(line[i]) {
+            continue;
+        }
+        let (n, o) = (across(i - 1), across(i));
+        for side in [1.0, -1.0] {
+            for (far, alpha) in BANDS {
+                let q = [0.2, far].map(|d| [line[i - 1] + n * side * d, line[i] + o * side * d]);
+                let mut q = [q[0][0], q[0][1], q[1][1], q[1][0]].map(|p| p.as_vec2());
+                glyphs::orient(&mut q);
+                let c = q.map(|p| Corner::new(p, p, [r, g, b, alpha]));
+                // The paving between the roadways belongs to neither.
+                brush
+                    .drape
+                    .polygon(brush.out, m.stain, &c, LIFT * 0.7, |_| true);
+            }
         }
     }
 }
@@ -478,10 +514,10 @@ fn oil(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
 
 /// Dust on freeway shoulders, which tires keep off the lanes.
 fn shoulders(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
-    const TAN: [f32; 3] = [0.72, 0.62, 0.49];
-    let alpha = match road.e.surface {
-        Surface::Concrete => 0.08,
-        _ => 0.11,
+    // Dirt pales asphalt, and darkens concrete.
+    let ([r, g, b], alpha) = match road.e.surface {
+        Surface::Concrete => ([0.42, 0.35, 0.26], 0.12),
+        _ => ([0.72, 0.62, 0.49], 0.11),
     };
     let len = road.r.len();
     for (i, l) in road.e.lanes.iter().enumerate() {
@@ -499,7 +535,6 @@ fn shoulders(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
         for k in 0..n {
             let q = [at(k, -1.0), at(k + 1, -1.0), at(k + 1, 1.0), at(k, 1.0)];
             if q.iter().any(|p| near(*p)) {
-                let [r, g, b] = TAN;
                 brush.polygon(m.stain, &q, [r, g, b, alpha], LIFT * 0.6);
             }
         }

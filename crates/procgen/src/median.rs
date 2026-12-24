@@ -56,6 +56,11 @@ struct Road<'a> {
 }
 
 impl Road<'_> {
+    /// Has the high barrier of the freeways rebuilt with express lanes.
+    fn rebuilt(&self) -> bool {
+        self.express && !self.reversible && self.e.surface == Surface::Concrete
+    }
+
     /// Points every few meters, with half the width, the direction to the left,
     /// and the height.
     fn stations(&self) -> impl Iterator<Item = (DVec2, f64, DVec2, f64)> {
@@ -205,8 +210,8 @@ pub fn build(
     origin: DVec2,
     m: &GroundMaterials,
 ) {
-    for Piece { points, profile } in pieces(b, drapes, origin) {
-        barrier(out, &points, profile, origin, m);
+    for Piece { points, high } in pieces(b, drapes, origin) {
+        barrier(out, &points, high, origin, m);
     }
 }
 
@@ -215,7 +220,8 @@ pub(crate) fn solids(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2)
     /// Half the width at the height of a bus's body.
     const HALF: f64 = 0.2;
     let mut out = Vec::new();
-    for Piece { points, profile } in pieces(b, drapes, origin) {
+    for Piece { points, high } in pieces(b, drapes, origin) {
+        let profile = shape(high);
         let top = f64::from(profile[profile.len() - 1].1);
         let held = |w: &&[Vec3]| here(w[0].midpoint(w[1]).truncate());
         out.extend(points.windows(2).filter(held).map(|w| {
@@ -235,7 +241,7 @@ pub(crate) fn solids(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2)
 /// A barrier around the tile, which stands on the ground inside the tile.
 struct Piece {
     points: Vec<Vec3>,
-    profile: Profile,
+    high: bool,
 }
 
 fn pieces(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2) -> Vec<Piece> {
@@ -243,14 +249,12 @@ fn pieces(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2) -> Vec<Pie
     let roads = around(b, origin);
     let busways = busways(b, origin);
     for run in runs(&roads) {
-        let a = &roads[run.road];
-        let new = a.express && !a.reversible && a.e.surface == Surface::Concrete;
-        let profile = if new { HIGH } else { LOW };
+        let high = roads[run.road].rebuilt();
         // Ends the piece so far.
         let mut end = |points: &mut Vec<Vec3>| {
             let points = std::mem::take(points);
             if len(&points) >= SHORT as f32 {
-                out.push(Piece { points, profile });
+                out.push(Piece { points, high });
             }
         };
         let mut points: Vec<Vec3> = Vec::new();
@@ -287,7 +291,7 @@ fn pieces(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2) -> Vec<Pie
             }
         }
         if len(&points) >= SHORT as f32 || points.len() == run.points.len() {
-            out.push(Piece { points, profile });
+            out.push(Piece { points, high });
         }
     }
     out
@@ -341,6 +345,23 @@ pub fn lines(b: &SurfaceBuilder, origin: DVec2) -> Vec<Vec<Vec3>> {
     let runs = runs(&around(b, origin));
     let points = |r: Run| r.points.into_iter().map(|q| q.p).collect();
     runs.into_iter().map(points).collect()
+}
+
+/// Middles of the high barriers on one part of the surface, where dirt gathers
+/// along the foot.
+pub fn feet(b: &SurfaceBuilder, part: u32, origin: DVec2) -> Vec<Vec<DVec2>> {
+    let roads = around(b, origin);
+    let mut out = Vec::new();
+    for run in runs(&roads) {
+        if roads[run.road].rebuilt() {
+            let pieces = run.points.split(|q| q.part != part);
+            out.extend(pieces.filter(|p| p.len() > 1).map(|p| {
+                let middle = |q: &Post| q.p.truncate().as_dvec2();
+                p.iter().map(middle).collect()
+            }));
+        }
+    }
+    out
 }
 
 fn around(b: &SurfaceBuilder, origin: DVec2) -> Vec<Road<'_>> {
@@ -554,13 +575,17 @@ fn here(p: Vec2) -> bool {
 type Profile = &'static [(f32, f32)];
 /// CDOT's Type 7, 32 inches high, which stands on most freeways.
 const LOW: Profile = &[(0.3, -0.1), (0.3, 0.08), (0.19, 0.33), (0.11, 0.81)];
-/// Type 9, 42 inches high, as on the rebuilt part of US 36.
-const HIGH: Profile = &[(0.3, -0.1), (0.1, 1.07)];
+/// 42 inches high, as on the rebuilt part of US 36.
+const HIGH: Profile = &[(0.3, -0.1), (0.3, 0.05), (0.18, 0.27), (0.11, 1.07)];
+/// Grime along the ground.
+const GRIMY: f32 = 0.9;
 
 /// Meters between joints.
 const JOINT: f32 = 6.1;
 /// Width and height of a reflector, and the drop from the top.
 const REFLECTOR: [f32; 3] = [0.75, 0.15, 0.09];
+/// Joints between the white markers on top of a high barrier.
+const MARKERS: f32 = 10.0;
 
 /// The barrier through US 36 & Table Mesa Station has a reflector on every
 /// piece in photos of 2024.  Photos of other freeways show no such row.
@@ -575,7 +600,12 @@ fn reflectors(p: DVec2) -> bool {
     (0.0..1.0).contains(&s) && (q - along * s).length() < 120.0
 }
 
-fn barrier(out: &mut Builder, run: &[Vec3], profile: Profile, origin: DVec2, m: &GroundMaterials) {
+fn shape(high: bool) -> Profile {
+    if high { HIGH } else { LOW }
+}
+
+fn barrier(out: &mut Builder, run: &[Vec3], high: bool, origin: DVec2, m: &GroundMaterials) {
+    let profile = shape(high);
     let skin = Skin::from(m.barrier);
     let last = run.len().saturating_sub(1);
     let across = |i: usize| {
@@ -585,15 +615,19 @@ fn barrier(out: &mut Builder, run: &[Vec3], profile: Profile, origin: DVec2, m: 
     let at = |i: usize, side: f32, (x, z): (f32, f32)| run[i] + (across(i) * side * x).extend(z);
     let top = profile[profile.len() - 1];
     let mut next = JOINT / 2.0;
+    let mut walked = 0.0;
     for i in 1..run.len() {
         let j = i - 1;
         let len = run[i].distance(run[j]);
         let start = next;
         next += ((len - next) / JOINT).ceil().max(0.0) * JOINT - len;
+        let from = walked;
+        walked += len;
         if !here(run[i].midpoint(run[j]).truncate()) {
             continue;
         }
-        for w in profile.windows(2) {
+        for (k, w) in profile.windows(2).enumerate() {
+            let skin = if k == 0 { skin.shaded(GRIMY) } else { skin };
             let side = |a: usize, b: usize, s: f32| {
                 [
                     at(a, s, w[0]),
@@ -614,6 +648,19 @@ fn barrier(out: &mut Builder, run: &[Vec3], profile: Profile, origin: DVec2, m: 
                 at(j, 1.0, top),
             ],
         );
+        if high {
+            let mut s = start;
+            while s < len {
+                if ((from + s) / JOINT).floor() % MARKERS == 0.0 {
+                    let foot = run[j].lerp(run[i], s / len) + Vec3::Z * top.1;
+                    let (u, v) = ((across(j) * 0.05).extend(0.0), Vec3::Z * 0.16);
+                    for u in [u, -u] {
+                        out.quad(m.marker, [foot - u, foot + u, foot + u + v, foot - u + v]);
+                    }
+                }
+                s += JOINT;
+            }
+        }
         // A point on a side, `s` meters along.
         let on = |s: f32, side: f32, p: (f32, f32)| {
             at(j, side, p).lerp(at(i, side, p), s / len)
