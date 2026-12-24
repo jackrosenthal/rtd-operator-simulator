@@ -1,12 +1,14 @@
-//! The name of the game, with RTD's logo.
+//! The name and the icon of the game, with RTD's logo.
 
 use egui::{Align2, Color32, ColorImage, Rect, Sense, TextureHandle, Ui, pos2, vec2};
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
+use winit::window::Icon;
 
 use super::theme;
 
 const LOGO: &str = include_str!("../../../../assets/liveries/rtd/current-badge.svg");
+const ICON: &str = include_str!("../../../../assets/icon.svg");
 /// Height of the letters, as a share of the square.
 const LETTERS: f32 = 199.43 / 600.0;
 const SIZE: f32 = 58.0;
@@ -50,6 +52,23 @@ pub fn title(ui: &mut Ui, date: &str, color: Color32) {
     );
 }
 
+/// The window's icon, where the system takes one from the program.
+pub fn icon() -> Option<Icon> {
+    let map = render(ICON, 256);
+    let (width, height) = (map.width(), map.height());
+    Icon::from_rgba(map.take_demultiplied(), width, height).ok()
+}
+
+fn render(svg: &str, height: u32) -> Pixmap {
+    let tree = Tree::from_str(svg, &Options::default(), &Resolvers::default())
+        .expect("bundled art is valid");
+    let k = height as f32 / tree.size().height();
+    let width = (tree.size().width() * k).ceil() as u32;
+    let mut map = Pixmap::new(width.max(1), height.max(1)).expect("a logo has a size");
+    resvg::render(&tree, Transform::from_scale(k, k), &mut map.as_mut());
+    map
+}
+
 /// Draws the logo at the pixels of the screen, and again when the scale changes.
 fn picture(ui: &Ui, height: u32) -> TextureHandle {
     let id = egui::Id::unique("logo");
@@ -59,12 +78,7 @@ fn picture(ui: &Ui, height: u32) -> TextureHandle {
     {
         return t;
     }
-    let tree = Tree::from_str(LOGO, &Options::default(), &Resolvers::default())
-        .expect("bundled art is valid");
-    let k = height as f32 / tree.size().height();
-    let width = (tree.size().width() * k).ceil() as u32;
-    let mut map = Pixmap::new(width.max(1), height.max(1)).expect("a logo has a size");
-    resvg::render(&tree, Transform::from_scale(k, k), &mut map.as_mut());
+    let map = render(LOGO, height);
     let size = [map.width() as usize, map.height() as usize];
     let image = ColorImage::from_rgba_premultiplied(size, map.data());
     let t = ui

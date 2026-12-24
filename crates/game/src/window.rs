@@ -93,6 +93,7 @@ impl App {
         let vsync = config.graphics.vsync;
         let attributes = Window::default_attributes()
             .with_title("RTD Operator Simulator")
+            .with_window_icon(crate::ui::logo::icon())
             .with_inner_size(winit::dpi::LogicalSize::new(1280.0, 720.0))
             .with_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
         // Matches the desktop entry, on X11 too.

@@ -90,7 +90,7 @@ Mono (SIL Open Font License), and TeX Gyre Heros (GUST Font License).
 | `bolt/wordmark.svg` | From a file in the traced archive |
 | Other files in `bolt/` | Drawn by us after a sticker |
 | `hop/` | Drawn by us from photos |
-| `rtd/current-*.svg` | RTD's logo, from the files on RTD's [brand page](https://www.rtd-denver.com/about-rtd/media-resources/brand-elements), in the brand book's red; the letters of `current-badge-vehicle.svg` enlarged by us to match a photo |
+| `rtd/current-*.svg`, `../icon.svg` | RTD's logo, from the files on RTD's [brand page](https://www.rtd-denver.com/about-rtd/media-resources/brand-elements), in the brand book's red; the letters of `current-badge-vehicle.svg` enlarged by us to match a photo |
 | `rtd/older-*.svg` | The older form of RTD's logo, drawn by us from photos |
 | `decals/`, `plate/`, `lettering/` | Drawn by us from photos |
 | `ads/` | Invented by us; the businesses are fictional |
