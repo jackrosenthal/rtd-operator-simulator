@@ -444,3 +444,48 @@ fn customers_alone_at_night_ask_for_the_corner() {
     );
     assert_eq!(total(START), (0, 0));
 }
+
+#[test]
+fn riders_make_room_for_benches_which_load_later() {
+    let specs = assets::vehicle_specs().unwrap();
+    let spec = specs.iter().find(|s| s.id == "gillig-lf40-6500").unwrap();
+    let mut plan = sample_plan(START);
+    plan.stops[0].boardings = 25.0;
+    let mut settings = Settings {
+        seed: 3,
+        ..Default::default()
+    };
+    settings.rates.variation = 0.0;
+    let mut world = World::new(settings, Characters::load().unwrap());
+    let departure = f64::from(plan.stops[0].departure.0);
+    let mut clock = departure - 900.0;
+    let site = plan.stops[0].stop;
+    let cars = vec![Interior::generic(spec)];
+    let env = Environment::default();
+    world.begin_trip(BUS, plan, cars, clock, &env, 0);
+    while clock < departure {
+        clock += 0.1;
+        world.step(0.1, clock, &env, &[]);
+    }
+    let places = |w: &World| -> Vec<_> {
+        let ground = w.waiting(site).filter_map(|r| match r.place {
+            Place::Ground { pos, .. } => Some(pos),
+            Place::Aboard { .. } => None,
+        });
+        ground.collect()
+    };
+    let benches = places(&world);
+    assert!(benches.len() > 3);
+    let seats = benches.iter().map(|&pos| Fixture {
+        kind: FixtureKind::Seat,
+        pos,
+        facing: 0.0,
+    });
+    world.set_fixtures(seats.collect());
+    for p in places(&world) {
+        assert!(
+            benches.iter().all(|b| b.distance(p) > 0.6),
+            "{p} in a bench"
+        );
+    }
+}

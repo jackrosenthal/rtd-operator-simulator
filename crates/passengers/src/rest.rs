@@ -5,9 +5,9 @@ use std::collections::VecDeque;
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 
-use crate::activity::ActivityKind;
+use crate::activity::{ActivityKind, Place};
 use crate::rider::Rider;
-use crate::world::World;
+use crate::world::{Phase, World};
 
 /// How far riders go for a place to rest, in meters.
 const REACH: f64 = 12.0;
@@ -60,6 +60,31 @@ impl World {
     /// What stands at the stops near the player.  Replaces the previous list.
     pub fn set_fixtures(&mut self, fixtures: Vec<Fixture>) {
         self.fixtures = fixtures;
+        // Riders may have come before the benches.
+        for i in 0..self.riders.len() {
+            let r = &self.riders[i];
+            let waits =
+                matches!(r.plan.phase, Phase::Waiting | Phase::Arriving) && r.plan.rest.is_none();
+            let Place::Ground { stop, pos } = r.place else {
+                continue;
+            };
+            let vehicle = r.journey.vehicle;
+            let Some(cabin) = vehicle.and_then(|v| self.cabin(v)).filter(|_| waits) else {
+                continue;
+            };
+            let Some(s) = cabin.plan.stops.get(usize::from(r.journey.origin)) else {
+                continue;
+            };
+            let step = (DVec2::from_angle(s.heading) * 0.35).extend(0.0);
+            if let Some(&to) = r.plan.path.back() {
+                let to = self.clear_of_fixtures(to, step);
+                self.riders[i].plan.path.pop_back();
+                self.riders[i].plan.path.push_back(to);
+            } else {
+                let pos = self.clear_of_fixtures(pos, step);
+                self.riders[i].place = Place::Ground { stop, pos };
+            }
+        }
     }
 
     /// Sends a waiting rider to a free place for `kind`, and tells whether
@@ -123,7 +148,7 @@ impl World {
                 .filter(|f| f.kind != FixtureKind::Wall)
                 .all(|f| f.pos.truncate().distance(p.truncate()) > 0.65)
         };
-        (0..6)
+        (0..20)
             .flat_map(|k| [at + step * f64::from(k), at - step * f64::from(k)])
             .find(|&p| free(p))
             .unwrap_or(at)

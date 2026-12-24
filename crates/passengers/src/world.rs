@@ -1023,13 +1023,15 @@ impl World {
             let destination = arrivals::destination(&mut self.rng, &self.cabins[c].plan, stop);
             let extra = self.spawn(c, stop, destination, time, 1).start;
             let route = connections[self.rng.random_range(0..connections.len())].clone();
+            let step = (along * 0.35).extend(0.0);
+            let pos = self.clear_of_fixtures(at - step * 4.0, step);
             let r = &mut self.riders[extra];
             r.journey.route.clone_from(&route);
             r.plan.other_route = Some(route);
             r.plan.order = time;
             r.place = Place::Ground {
                 stop: Some(site),
-                pos: at - (along * 1.4).extend(0.0),
+                pos,
             };
         }
     }
