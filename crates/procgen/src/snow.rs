@@ -105,7 +105,7 @@ fn corners(
         if sheet.level == Level::Tunnel {
             continue;
         }
-        let mut known: HashMap<u32, Spot> = HashMap::new();
+        let mut known: HashMap<[i32; 3], Spot> = HashMap::new();
         let curbs: HashSet<u32> = sheet
             .triangles
             .iter()
@@ -114,54 +114,90 @@ fn corners(
             .collect();
         for t in sheet.triangles.iter().filter(|t| paved(t.ground)) {
             let Some(ix) = t.edge else { continue };
-            let v = t.v.map(|i| sheet.positions[i as usize]);
-            let mid = (v[0] + v[1] + v[2]) / 3.0;
-            if strips
-                .owner(sheet.part, mid.truncate().as_dvec2())
-                .is_some()
-            {
-                continue;
-            }
             let class = b.roads.edges[ix.ix()].class;
-            let spot = |p: Vec3, curb: bool| {
-                let hit = Hit {
-                    z: p.z as f64,
-                    normal: Vec3::Z,
-                    ground: t.ground,
-                    edge: t.edge,
-                    level: sheet.level,
-                };
-                let world = origin + p.truncate().as_dvec2();
-                let on = b.on_road(world, &hit, ix).map(|r| OnRoad {
-                    edge: if curb { 0.0 } else { f64::INFINITY },
-                    ..r
-                });
-                Spot {
-                    p,
-                    cover: on.map_or_else(Cover::default, |r| c.road(world, hit.z, &r)),
-                    traffic: traffic(class),
-                }
+            let mut spot = |&(p, curb): &(Vec3, f32)| {
+                let key = (p * 50.0).round().as_ivec3().to_array();
+                *known.entry(key).or_insert_with(|| {
+                    let hit = Hit {
+                        z: p.z as f64,
+                        normal: Vec3::Z,
+                        ground: t.ground,
+                        edge: t.edge,
+                        level: sheet.level,
+                    };
+                    let world = origin + p.truncate().as_dvec2();
+                    let on = b.on_road(world, &hit, ix).map(|r| OnRoad {
+                        edge: if curb > 0.99 { 0.0 } else { f64::INFINITY },
+                        ..r
+                    });
+                    Spot {
+                        p,
+                        cover: on.map_or_else(Cover::default, |r| c.road(world, hit.z, &r)),
+                        traffic: traffic(class),
+                    }
+                })
             };
-            let [i, j, k] = t.v.map(|i| {
-                *known
-                    .entry(i)
-                    .or_insert_with(|| spot(sheet.positions[i as usize], curbs.contains(&i)))
+            let whole = t.v.map(|i| {
+                let curb = if curbs.contains(&i) { 1.0 } else { 0.0 };
+                (sheet.positions[i as usize], curb)
             });
-            let long = (0..3)
-                .map(|e| v[e].distance(v[(e + 1) % 3]))
-                .fold(0.0, f32::max);
-            chunks.all(mid.truncate(), |out, level| {
-                if level > 0 || long < 4.0 {
-                    cell(out, &[Some(i), Some(j), Some(k)], LIFT[level], m);
-                    return;
-                }
-                let center = spot(mid, false);
-                for (a, b) in [(i, j), (j, k), (k, i)] {
-                    cell(out, &[Some(a), Some(b), Some(center)], LIFT[level], m);
-                }
-            });
+            for piece in strips.beyond(sheet.part, whole.to_vec()) {
+                let n = piece.len();
+                let mid = piece.iter().map(|v| v.0).sum::<Vec3>() / n as f32;
+                let long = (0..n)
+                    .map(|e| piece[e].0.distance(piece[(e + 1) % n].0))
+                    .fold(0.0, f32::max);
+                let ring: Vec<Spot> = piece.iter().map(&mut spot).collect();
+                let center = (long >= 4.0).then(|| spot(&(mid, 0.0)));
+                chunks.all(mid.truncate(), |out, level| {
+                    if let Some(center) = center.filter(|_| level == 0) {
+                        for i in 0..n {
+                            let corners = [Some(ring[i]), Some(ring[(i + 1) % n]), Some(center)];
+                            cell(out, &corners, LIFT[level], m);
+                        }
+                        return;
+                    }
+                    for i in 2..n {
+                        let corners = [Some(ring[0]), Some(ring[i - 1]), Some(ring[i])];
+                        cell(out, &corners, LIFT[level], m);
+                    }
+                });
+            }
         }
     }
+}
+
+/// Corners of a flat piece of ground, each with a share which ends lerp.
+type Piece = Vec<(Vec3, f32)>;
+
+/// Parts of a convex piece to the left of the line from `a` toward `d`, and to
+/// the right.
+fn split(piece: &Piece, a: DVec2, d: DVec2) -> [Piece; 2] {
+    let side = |v: &(Vec3, f32)| d.perp_dot(v.0.truncate().as_dvec2() - a) as f32;
+    let mut out = [vec![], vec![]];
+    for (i, v) in piece.iter().enumerate() {
+        let w = &piece[(i + 1) % piece.len()];
+        let (s, t) = (side(v), side(w));
+        if s >= 0.0 {
+            out[0].push(*v);
+        }
+        if s <= 0.0 {
+            out[1].push(*v);
+        }
+        if s * t < 0.0 {
+            let u = s / (s - t);
+            let x = (v.0.lerp(w.0, u), v.1 + (w.1 - v.1) * u);
+            out.iter_mut().for_each(|o| o.push(x));
+        }
+    }
+    out
+}
+
+fn area(piece: &Piece) -> f32 {
+    let p = |i: usize| piece[i].0.truncate();
+    (2..piece.len())
+        .map(|i| (p(i - 1) - p(0)).perp_dot(p(i) - p(0)) / 2.0)
+        .sum()
 }
 
 /// Finds the road whose strip covers a point.
@@ -195,6 +231,52 @@ impl<'a> Strips<'a> {
     fn cell(p: DVec2) -> (usize, usize) {
         let q = (p / CELL + 1.0).clamp(DVec2::ZERO, DVec2::splat(CELLS as f64 - 1.0));
         (q.x as usize, q.y as usize)
+    }
+
+    /// Parts of a triangle outside every strip.
+    fn beyond(&self, part: u32, triangle: Piece) -> Vec<Piece> {
+        // Too small to see.
+        const SPECK: f32 = 0.01;
+        let ends = |f: fn(DVec2, DVec2) -> DVec2| {
+            let p = triangle.iter().map(|v| v.0.truncate().as_dvec2());
+            p.reduce(f).unwrap_or_default()
+        };
+        let (lo, hi) = (Self::cell(ends(DVec2::min)), Self::cell(ends(DVec2::max)));
+        let mut near: Vec<(u32, u32)> = (lo.1..=hi.1)
+            .flat_map(|y| (lo.0..=hi.0).flat_map(move |x| &self.cells[y * CELLS + x]))
+            .copied()
+            .filter(|&(i, _)| self.roads[i as usize].part == part)
+            .collect();
+        near.sort_unstable();
+        near.dedup();
+        let mut left = vec![triangle];
+        for (i, k) in near {
+            let (road, k) = (&self.roads[i as usize], k as usize);
+            let at = |k: usize, side: f64| {
+                let half = road.r.half[k] + road.over();
+                road.r.p[k] + road.r.n[k] * (side * half)
+            };
+            // Counterclockwise from the right side of the start.
+            let quad = [at(k, -1.0), at(k + 1, -1.0), at(k + 1, 1.0), at(k, 1.0)];
+            let mut next = Vec::with_capacity(left.len());
+            for mut piece in left {
+                for e in 0..4 {
+                    let [inside, outside] = split(&piece, quad[e], quad[(e + 1) % 4] - quad[e]);
+                    if outside.len() > 2 && area(&outside) > SPECK {
+                        next.push(outside);
+                    }
+                    piece = inside;
+                    if piece.len() < 3 {
+                        break;
+                    }
+                }
+            }
+            left = next;
+            if left.is_empty() {
+                break;
+            }
+        }
+        left
     }
 
     fn owner(&self, part: u32, p: DVec2) -> Option<usize> {
@@ -262,6 +344,12 @@ fn layers(s: &Spot, m: &GroundMaterials) -> [(MaterialId, [f32; 4]); 4] {
 }
 
 impl Road<'_> {
+    /// Meters by which the strip reaches past the lanes.
+    fn over(&self) -> f64 {
+        // Over the ragged edge of the asphalt.
+        if self.drift.curbed { -0.02 } else { 0.15 }
+    }
+
     fn section(&self, s: f64) -> (DVec2, DVec2, f64) {
         let r = &self.r;
         let k = r.s.partition_point(|&x| x <= s).clamp(1, r.s.len() - 1);
@@ -292,9 +380,8 @@ impl Road<'_> {
             out[i] = out[i].max(out[i - 1]).min(half - 0.02);
         }
         if !self.drift.curbed {
-            // Reach over the ragged edge of the asphalt.
-            out[0] = -half - 0.15;
-            *out.last_mut().unwrap() = half + 0.15;
+            out[0] = -half - self.over();
+            *out.last_mut().unwrap() = half + self.over();
         }
         out
     }
