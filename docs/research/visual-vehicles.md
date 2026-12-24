@@ -454,7 +454,7 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
   the side: the outer faces still face the curb, and the front leaf covers the front
   corner.  **C** (project photos 288, 291, and 292)
 - One leaf on the 1500s, with the same dark frame around the window: **C** (1526)
-  [bus-mci].  Hinged at the front, and swings out: **I**
+  [bus-mci].  Hinged at the front, and swings out: confirmed, first-hand knowledge
 - Four treads, black, with yellow edges and steel risers.  Bottom riser: yellow "Kneeling
   Bus".  Next: a black mesh grille.  Next: an orange and yellow "WATCH YOUR STEP" decal.
   White lamps light the well.  **C** (project photo 291)
