@@ -580,8 +580,8 @@ source = "DRAPP 2022, by the shelter and the curb"
 [[bay]]
 stop_id = "99850"
 place = "Hall, arrivals, behind Gate 1"
-front = [40.0172958, -105.2765060]
-heading = 165.7
+front = [40.0172955, -105.2765074]
+heading = 170.2
 sign = [40.0173047, -105.2765362]
 confidence = "inferred"
 source = "RTD station diagram"
@@ -589,8 +589,8 @@ source = "RTD station diagram"
 [[bay]]
 stop_id = "99852"
 place = "Hall, staging, behind Gate 1"
-front = [40.0172958, -105.2765060]
-heading = 165.7
+front = [40.0172955, -105.2765074]
+heading = 170.2
 sign = [40.0172785, -105.2765274]
 confidence = "inferred"
 source = "RTD station diagram"

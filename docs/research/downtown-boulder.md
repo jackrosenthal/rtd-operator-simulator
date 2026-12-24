@@ -47,8 +47,9 @@ stands at 8.3°.  Each bay on the east side is about 2.2 deep.
 
 Gate H's curb stands about 2.3 out from the curb farther west, and ends in the
 corner of 14th Street.  The front bumper stops at `u` -8.6, beside the shelter.
-Arrivals (99850) and staging (99852) share the straight curb in the hall behind
-Gate 1, `v` 4 to 14.  **I**
+Arrivals (99850) and staging (99852) share the curb in the hall behind Gate 1, `v` 4
+to 14.  Coaches stand there at about 4.5°, so that the drive wheels clear the
+corner of the drive from Walnut Street.  **I**
 
 Buses which pass the bays drive just right of the middle of 14th Street: the rear
 corner of a bus at Gates A to D reaches `u` 11.0 to 11.6.

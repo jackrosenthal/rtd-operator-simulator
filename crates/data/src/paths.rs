@@ -364,8 +364,9 @@ enum Way {
     /// Along the curb for this many meters.
     Curb(f64),
     /// Straight in along the line of a bay, at an angle with this slope.
-    /// Coaches leave some bays at full lock.
-    Bay(f64, Bay, bool),
+    /// In a hall for coaches, also the place along the road where the turn into
+    /// the hall ends.
+    Bay(f64, Bay, Option<f64>),
 }
 
 /// A stop beside the lane, in meters along the road.
@@ -406,19 +407,21 @@ impl Bump {
         match &self.way {
             Way::Curb(near) if d < -near => self.shift * ease((d + self.far) / (self.far - near)),
             Way::Curb(_) => self.shift * ease(1.0 - (d - 1.0) / 16.0),
-            Way::Bay(slope, bay, coaches) => {
+            Way::Bay(slope, bay, hall) => {
                 let across = -geom::left(dir).perp_dot(bay.along);
                 if d < -self.far - 10.0 || across < 0.7 {
                     return 0.0;
                 }
                 let line = (bay.front - p).perp_dot(bay.along) / across;
                 let out = (d + AXLE).max(0.0);
-                let left = if *coaches {
+                let left = if hall.is_some() {
                     full_lock(*slope, out)
                 } else {
                     Self::OUT * out
                 };
-                (line - slope * out - left).max(0.0)
+                // The rear has to clear the corner before the bus moves over.
+                let clear = hall.map_or(f64::INFINITY, |turn| 0.45 * (s - turn - 9.0));
+                (line - slope * out - left).min(clear).max(0.0)
             }
         }
     }
@@ -605,12 +608,14 @@ pub fn bus_path(
                 if shift > 0.1 {
                     let far = shift / slope;
                     let at = s + (p - q).dot(d);
+                    let turned = turn.map_or(f64::NEG_INFINITY, |k| leg_start[k + 1]);
+                    let hall = coach_bays(e).then_some(turned);
                     bumps.push(Bump::new(
                         at,
                         s,
                         shift,
                         far,
-                        Way::Bay(slope, bay.clone(), coach_bays(e)),
+                        Way::Bay(slope, bay.clone(), hall),
                     ));
                     continue;
                 }
@@ -649,8 +654,8 @@ pub fn bus_path(
     };
     let in_bay = |s: f64| {
         bumps_near(s).any(|b| match b.way {
-            Way::Bay(.., coaches) => {
-                (-12.0..if coaches { 20.0 } else { 10.0 }).contains(&(s - b.at))
+            Way::Bay(.., hall) => {
+                (-12.0..if hall.is_some() { 20.0 } else { 10.0 }).contains(&(s - b.at))
             }
             Way::Curb(_) => false,
         })
@@ -984,7 +989,7 @@ fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64, cruise: impl Fn(usize)
         let curbs = &measured().curbs;
         let squeezed = |c: &Curb| c.line.iter().any(|q| q.distance(p[i]) < 11.0);
         let (radius, stiffness) = if bends_right(&p, i) && curbs.iter().any(squeezed) {
-            (radius * 0.7, 3.0)
+            (radius * 0.54, 3.0)
         } else {
             (radius, stiffness)
         };
@@ -1082,7 +1087,7 @@ mod tests {
             along: DVec2::new(0.2, 1.0).normalize(),
             sign: DVec2::ZERO,
         };
-        let bay = Bump::new(100.0, 100.0, 3.0, 15.0, Way::Bay(0.2, bay, false));
+        let bay = Bump::new(100.0, 100.0, 3.0, 15.0, Way::Bay(0.2, bay, None));
         let offset = |s: f64| bay.offset(s, DVec2::Y * s, DVec2::Y);
         assert_eq!(offset(80.0), 0.0);
         let slope = |s: f64| (offset(s + 0.1) - offset(s)) / 0.1;
