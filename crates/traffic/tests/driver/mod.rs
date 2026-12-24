@@ -264,6 +264,11 @@ impl Drive<'_> {
                     }
                 }
             }
+            if let Some((gap, false)) = traffic.joining()
+                && still < 60.0
+            {
+                accel = accel.min(creep(gap, accel));
+            }
             // Someone in the next lane, when the bus has to move over.
             for s in [0.7, 1.4, 2.1, 2.8] {
                 let (nose, tail) = (path.at(x + v * s).0, path.at(x + v * s - LENGTH).0);

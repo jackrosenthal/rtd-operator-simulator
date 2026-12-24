@@ -24,6 +24,7 @@ pub struct Lead {
 pub(crate) struct Watch {
     lead: Option<Lead>,
     adjacent: Option<f64>,
+    joining: Option<(f64, bool)>,
     /// When each thing in the way came into the way.
     since: FxHashMap<(u8, u32), f64>,
     /// Until when the last surprise excuses hard braking.
@@ -45,6 +46,13 @@ impl Traffic {
         self.watch.adjacent
     }
 
+    /// The street ahead which the player joins or crosses without a sign or a
+    /// signal, e.g., from a busway: meters to the curb, and whether its traffic
+    /// leaves room.
+    pub fn joining(&self) -> Option<(f64, bool)> {
+        self.watch.joining
+    }
+
     /// Whether someone cut in, stepped out, or braked hard ahead of the
     /// player's bus within the last few seconds, so that hard braking was the
     /// right response.
@@ -60,6 +68,7 @@ impl Traffic {
     pub(crate) fn watch_player(&mut self, scratch: &mut Scratch) {
         self.watch.lead = None;
         self.watch.adjacent = None;
+        self.watch.joining = self.player_joins(&mut scratch.close);
         let (Some(course), Some(p)) = (&self.player_course, &self.player) else {
             self.watch.since.clear();
             return;

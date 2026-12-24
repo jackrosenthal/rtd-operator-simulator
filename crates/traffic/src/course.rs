@@ -4,8 +4,8 @@ use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
 
 use glam::{DVec2, DVec3};
-use rtd_core::world::{Control, EdgeIx, JunctionIx, RoadGraph};
-use rtd_world::surface::ribbon::minor;
+use rtd_core::world::{Control, EdgeIx, JunctionIx, RoadClass, RoadEdge, RoadGraph};
+use rtd_world::surface::ribbon::{minor, street};
 use rtd_world::{RoadPath, Turn};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -38,6 +38,9 @@ pub struct Track {
     /// Start of each stretch, its speed limit, and its road.
     limits: Vec<(f64, f64, Option<Road>)>,
     points: Vec<Point>,
+    /// Curbs where the track enters a street from a driveway or a bus lane
+    /// outside of any intersection, and where the track is across.
+    joins: Vec<(f64, f64)>,
 }
 
 /// An intersection on a track, worked out when someone comes near.
@@ -94,11 +97,20 @@ impl Track {
                 (l.start as f64 * scale, speed, road)
             })
             .collect();
+        let joins = path.legs.windows(2).filter_map(|w| {
+            let [a, b] = [w[0], w[1]].map(|l| Some((&graph.edges[l.edge? as usize], l.forward)));
+            join(graph, a?, b?).map(|half| {
+                let x = w[1].start as f64 * scale;
+                (x - half, x + half)
+            })
+        });
+        let joins = joins.collect();
         Self {
             strips: strips(graph, &line),
             line,
             limits,
             points,
+            joins,
         }
     }
 
@@ -193,6 +205,37 @@ impl Track {
         let i = self.limits.partition_point(|l| l.0 <= s).max(1) - 1;
         self.limits.get(i).map_or((6.7, None), |l| (l.1, l.2))
     }
+}
+
+/// Whether a road without a sign or a signal ends at, or runs across, a street:
+/// meters along the road from the curb to the middle of the street.
+fn join(graph: &RoadGraph, from: (&RoadEdge, bool), to: (&RoadEdge, bool)) -> Option<f64> {
+    let lesser = |e: &RoadEdge| minor(e.class) || e.class == RoadClass::Busway;
+    let through = |e: &RoadEdge| street(e.class) && !lesser(e) && !e.link;
+    let (e, forward) = from;
+    let node = if forward { e.to } else { e.from };
+    let n = &graph.nodes[node.ix()];
+    if !lesser(e) || n.junction.is_some() || !(lesser(to.0) || through(to.0)) {
+        return None;
+    }
+    // Away from the node.
+    let heading = |e: &RoadEdge, start: bool| {
+        let p = |i: usize| DVec2::new(e.points[i][0].into(), e.points[i][1].into());
+        let last = e.points.len() - 1;
+        let (a, b) = if start { (0, 1) } else { (last, last - 1) };
+        (p(b) - p(a)).normalize_or_zero()
+    };
+    let mine = heading(e, !forward);
+    let mut streets = n.edges.iter().map(|e| &graph.edges[e.ix()]);
+    let first = streets.by_ref().find(|e| through(e))?;
+    // Where the street only starts, there is nobody to wait for.
+    let second = streets.find(|e| through(e))?;
+    if first.class == RoadClass::Motorway || second.class == RoadClass::Motorway {
+        return None;
+    }
+    let sine = mine.perp_dot(heading(first, first.from == node)).abs();
+    let half = f64::from(first.width().max(second.width())) / 2.0;
+    (sine > 0.3).then(|| half / sine + 1.0)
 }
 
 #[derive(Clone, Debug)]
@@ -343,6 +386,19 @@ impl Course {
             }
         }
         None
+    }
+
+    /// The next street within `range` meters which the course joins or crosses
+    /// without a sign or a signal: the curb, and where the course is across.
+    pub fn join(&self, x: f64, range: f64) -> Option<(f64, f64)> {
+        let s = self.seg(x);
+        let Place::Track(t) = &s.place else {
+            return None;
+        };
+        let shift = s.start - s.from;
+        let i = t.joins.partition_point(|j| j.0 + shift < x);
+        let (enter, exit) = t.joins.get(i)?;
+        (enter + shift < (x + range).min(s.end)).then_some((enter + shift, exit + shift))
     }
 
     /// Speed limit and road at a distance.

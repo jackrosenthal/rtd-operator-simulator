@@ -1110,15 +1110,102 @@ impl Traffic {
         self.claims.retain(|_, v| !v.is_empty());
     }
 
+    pub(crate) fn player_joins(&self, close: &mut Vec<u32>) -> Option<(f64, bool)> {
+        let (course, p) = (self.player_course.as_ref()?, self.player.as_ref()?);
+        let (curb, across) = course.join(self.player_x - 0.5, JOIN)?;
+        let me = Joiner {
+            owner: Owner::Player,
+            course,
+            x: self.player_x,
+            speed: p.speed.max(0.0),
+            front: p.position,
+            half: p.sections.first()?.half,
+            bold: false,
+        };
+        let clear = self.may_join(&me, across, close);
+        Some((curb - self.player_x, clear))
+    }
+
+    /// Whether the traffic on a street leaves room to enter from a driveway or
+    /// a bus lane, and to be `across` at that distance.
+    fn may_join(&self, me: &Joiner, across: f64, close: &mut Vec<u32>) -> bool {
+        const STEP: f64 = 0.5;
+        /// Seconds before others arrive, and the same after a long wait.
+        const ROOM: f64 = 2.5;
+        const LEAST: f64 = 1.0;
+        let Joiner { half, bold, .. } = *me;
+        self.space
+            .near([me.front.truncate()].into_iter(), 90.0, close);
+        let mut way = Vec::new();
+        let (mut x, mut speed) = (me.x, me.speed.max(1.0));
+        while x < across + 2.0 * half.x && way.len() < 20 {
+            speed = (speed + 1.2 * STEP).min(me.speed.max(6.0));
+            x += speed * STEP;
+            let (p, t) = me.course.at(x);
+            way.push(Rect {
+                center: p.truncate() - t * half.x,
+                axis: t,
+                half: half + DVec2::splat(0.3),
+            });
+        }
+        let room = if bold { LEAST } else { ROOM };
+        close.iter().all(|&k| {
+            let b = &self.space.bodies[k as usize];
+            let (course, x, length, z) = match b.owner {
+                o if o == me.owner => return true,
+                Owner::Vehicle(j) => {
+                    let (o, od) = (&self.vehicles[j as usize], &self.drivers[j as usize]);
+                    if od.leaving || matches!(od.role, Role::Train(_) | Role::Idle { .. }) {
+                        return true;
+                    }
+                    (&od.course, od.x, o.length(), o.front().z)
+                }
+                Owner::Player => {
+                    let (Some(c), Some(p)) = (&self.player_course, &self.player) else {
+                        return true;
+                    };
+                    (c, self.player_x, p.length(), p.position.z)
+                }
+                _ => return true,
+            };
+            let pace = b.velocity.length();
+            // Whoever crawls lets a bus in after a while.
+            let crawls = pace < if bold { 3.0 } else { 0.5 };
+            if crawls || (z - me.front.z).abs() > 3.0 || course.join(x - 0.5, JOIN).is_some() {
+                return true;
+            }
+            let shut = |g: &Gate| self.aspect(g).is_some_and(|a| !a.0.go());
+            let end = course
+                .gate(x, pace * 12.0)
+                .filter(|g| g.enter > x && shut(g))
+                .map_or(f64::INFINITY, |g| g.enter);
+            way.iter().zip(1..).all(|(me, k)| {
+                let s = f64::from(k) * STEP;
+                let front = (x + pace * (s + room)).min(end);
+                let long = length + pace * room;
+                let (p, t) = course.at(front - long / 2.0);
+                let half = DVec2::new(long / 2.0, b.rect.half.y);
+                me.overlap(&Rect {
+                    center: p.truncate(),
+                    axis: t,
+                    half,
+                }) <= 0.0
+            })
+        })
+    }
+
     /// Someone beside or a little ahead whose way comes together with this
-    /// vehicle's within three seconds, e.g., where two lanes become one:
-    /// meters from the front bumper to their rear, and their speed.  Whoever
-    /// is behind yields.
+    /// vehicle's within three seconds, e.g., where two lanes become one, or
+    /// where a street joins another at an angle: meters of room, and their
+    /// speed.  Whoever has farther to go yields.
     fn converge(&self, i: usize, close: &mut Vec<u32>) -> Option<(Owner, f64, f64)> {
         const MARGIN: f64 = 0.25;
+        /// Cosines between lanes side by side, and of the sharpest join.
+        const ABREAST: f64 = 0.95;
+        const SHARPEST: f64 = 0.3;
         let (v, d) = (&self.vehicles[i], &self.drivers[i]);
         let (front, axis) = (v.front().truncate(), v.heading());
-        self.space.near([front].into_iter(), 14.0, close);
+        self.space.near([front].into_iter(), 30.0, close);
         // The front section along a course after some seconds.
         let later = |c: &Course, x: f64, aside: f64, half: DVec2| {
             let (p, t) = c.at(x);
@@ -1135,7 +1222,11 @@ impl Traffic {
             let (course, x, aside, length, tip, z) = match b.owner {
                 Owner::Vehicle(j) if j as usize != i => {
                     let (o, od) = (&self.vehicles[j as usize], &self.drivers[j as usize]);
-                    if od.leaving || matches!(od.role, Role::Train(_) | Role::Idle { .. }) {
+                    let waits = |(curb, _): (f64, f64)| curb - od.x > o.speed * o.speed / 5.0;
+                    if od.leaving
+                        || matches!(od.role, Role::Train(_) | Role::Idle { .. })
+                        || od.course.join(od.x - 0.5, JOIN).is_some_and(waits)
+                    {
                         continue;
                     }
                     let tip = o.front();
@@ -1163,20 +1254,42 @@ impl Traffic {
             let (ahead, side) = ((tip - front).dot(axis), axis.perp_dot(tip - front).abs());
             // Those straight ahead count already.
             let beside = side > mine.y + b.rect.half.y - 0.2 && side < 7.0;
-            let first = ahead > 0.0 || b.owner == Owner::Player && ahead > -3.0;
-            if !beside || !first || pace < 1.0 || (z - v.front().z).abs() > 3.0 {
+            let heading = course.at(x).1;
+            let along = heading.dot(axis);
+            let angled = (SHARPEST..ABREAST).contains(&along);
+            let near = tip.distance(front) < 14.0;
+            // Whoever may still stop at a line is for the junction to settle.
+            let rolls = |c: &Course, x: f64, speed: f64| {
+                c.gate(x, speed * 3.0).is_none_or(|g| g.enter <= x)
+            };
+            let speed = b.velocity.length();
+            if !(beside && near)
+                && !(angled && rolls(course, x, speed) && rolls(&d.course, d.x, v.speed))
+            {
                 continue;
             }
-            let gap = ahead - length;
-            if out.is_some_and(|o| o.1 <= gap) {
+            // Meters which each has to go to pass the other's front.
+            let theirs = if angled {
+                (front - tip).dot(heading)
+            } else {
+                0.0
+            };
+            let favor = if b.owner == Owner::Player { 3.0 } else { 0.0 };
+            if ahead <= theirs - favor || pace < 1.0 || (z - v.front().z).abs() > 3.0 {
                 continue;
             }
-            let meets = [1.0, 2.0, 3.0].into_iter().any(|s| {
+            let half = DVec2::new(length / 2.0 + 1.0, b.rect.half.y + MARGIN);
+            let meets = (1..=6).map(|k| f64::from(k) * 0.5).find(|s| {
                 let me = later(&d.course, d.x + v.speed * s, d.aside, mine);
-                let half = DVec2::new(length / 2.0 + 1.0, b.rect.half.y + MARGIN);
-                me.overlap(&later(course, x + pace * s, aside, half)) > 0.0
+                me.overlap(&later(course, x + speed * s, aside, half)) > 0.0
             });
-            if meets {
+            let Some(s) = meets else { continue };
+            let gap = if angled {
+                v.speed * s - 1.0
+            } else {
+                ahead - length
+            };
+            if out.is_none_or(|o| gap < o.1) {
                 out = Some((b.owner, gap, pace));
             }
         }
@@ -1444,6 +1557,29 @@ impl Traffic {
             if most < room {
                 room = most;
                 hit = Some((a.owner, a.speed));
+            }
+        }
+        if let Some((curb, across)) = d.course.join(d.x - 0.5, JOIN)
+            && !rush
+            && self.time >= d.pushes
+            && !self.may_join(
+                &Joiner {
+                    owner: Owner::Vehicle(i as u32),
+                    course: &d.course,
+                    x: d.x,
+                    speed,
+                    front: v.front(),
+                    half: v.sections[0].rect().half,
+                    bold: d.still > 40.0,
+                },
+                across,
+                &mut scratch.close,
+            )
+        {
+            let s = (curb - d.x).max(0.0);
+            if stop_at.is_none_or(|o| s < o) {
+                stop_at = Some(s);
+                why = Cause::Joining;
             }
         }
         if speed > 3.0
@@ -2790,6 +2926,22 @@ const TIGHT: f64 = 18.0;
 /// Meters beyond an intersection within which a queue may reach back.
 const BLOCK: f64 = 90.0;
 
+/// Meters before a street without a sign or a signal at which drivers look for
+/// room.
+const JOIN: f64 = 40.0;
+
+/// Someone about to enter a street without a sign or a signal.
+struct Joiner<'a> {
+    owner: Owner,
+    course: &'a Course,
+    x: f64,
+    speed: f64,
+    front: DVec3,
+    half: DVec2,
+    /// Has waited long enough to accept a small gap.
+    bold: bool,
+}
+
 /// What holds a vehicle back the most.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) enum Cause {
@@ -2806,6 +2958,8 @@ pub(crate) enum Cause {
     Courtesy,
     /// Lets someone in from a side street.
     LetIn,
+    /// Waits to enter a street without a sign or a signal.
+    Joining,
     Touching,
 }
 
