@@ -1365,7 +1365,8 @@ fn parallel(
 /// The streets which lead in and out along an arm.
 type Ends = (Option<Arc<Street>>, Option<Arc<Street>>);
 
-/// Gives lanes without a way on the way of the lane beside them.
+/// Gives lanes without a way on the way of the lane beside them, at best into
+/// lanes of the same kind, and along the wider road.
 fn stray(arm: u8, entry: &Street, streets: &[Ends], merge: bool, moves: &mut [Move]) {
     for i in entry.car_lanes() {
         let near = moves
@@ -1373,12 +1374,17 @@ fn stray(arm: u8, entry: &Street, streets: &[Ends], merge: bool, moves: &mut [Mo
             .enumerate()
             .filter(|(_, m)| m.from == arm && !m.banned)
             .flat_map(|(k, m)| {
-                m.links
-                    .iter()
-                    .map(move |l| (l.from.abs_diff(i as u8), k, l.to))
+                let exit = streets[m.to as usize].1.as_ref();
+                m.links.iter().map(move |l| {
+                    let lanes = exit.map_or(&[][..], |e| &e.lanes);
+                    let same =
+                        lanes.get(l.to as usize).map(|o| o.kind) == Some(entry.lanes[i].kind);
+                    let away = l.from.abs_diff(i as u8);
+                    (away, !same, usize::MAX - lanes.len(), k, l.to)
+                })
             })
             .min();
-        let Some((_, k, to)) = near.filter(|n| n.0 > 0) else {
+        let Some((.., k, to)) = near.filter(|n| n.0 > 0) else {
             continue;
         };
         if let Some(exit) = &streets[moves[k].to as usize].1 {
