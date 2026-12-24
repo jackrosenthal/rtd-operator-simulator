@@ -78,8 +78,7 @@ impl SurfaceBuilder {
         let mut out = MAGIC.to_vec();
         out.extend(print.to_le_bytes());
         out.extend(code::encode(&full, &coarse, &tile.terrain)?);
-        std::fs::create_dir_all(data_dir.join("pack/ground"))?;
-        std::fs::write(path, &out)?;
+        rtd_core::pack::replace(&path, &out)?;
         Ok(out.len() as u64)
     }
 

@@ -59,13 +59,25 @@ pub fn save_source<T: Serialize>(path: &Path, value: &T) -> Result<()> {
 }
 
 fn write<T: Serialize>(path: &Path, value: &T, version: u32) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     let mut out = MAGIC.to_vec();
     out.extend(version.to_le_bytes());
     out.extend(zstd::encode_all(postcard::to_stdvec(value)?.as_slice(), 9)?);
-    std::fs::write(path, out).with_context(|| format!("writing {}", path.display()))
+    replace(path, &out)
+}
+
+/// Writes a file whole.  Takes the place of a link, so that scratch packs which
+/// link to the shared ones leave those alone.
+pub fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
+    let write = || {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // Builds may run side by side.
+        let part = path.with_added_extension(format!("part{}", std::process::id()));
+        std::fs::write(&part, bytes)?;
+        std::fs::rename(&part, path)
+    };
+    write().with_context(|| format!("writing {}", path.display()))
 }
 
 pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
@@ -108,4 +120,23 @@ fn read(path: &Path) -> Result<(u32, Vec<u8>)> {
 
 fn decode<T: DeserializeOwned>(body: &[u8]) -> Result<T> {
     Ok(postcard::from_bytes(&zstd::decode_all(body)?)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn saving_over_a_link_keeps_the_file_behind() {
+        let dir = std::env::temp_dir().join(format!("rtd-pack-{}", std::process::id()));
+        let (shared, scratch) = (dir.join("shared.bin"), dir.join("scratch.bin"));
+        save(&shared, &1).unwrap();
+        std::os::unix::fs::symlink(&shared, &scratch).unwrap();
+        save(&scratch, &2).unwrap();
+        assert_eq!(load::<i32>(&shared).unwrap(), 1);
+        assert_eq!(load::<i32>(&scratch).unwrap(), 2);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

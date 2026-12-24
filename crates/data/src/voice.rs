@@ -312,8 +312,7 @@ fn write_pack(data: &Path, jobs: &[Job], riders: &[Voice]) -> Result<()> {
         seconds / 60.0,
         blob.len() as f64 / 1e6
     );
-    fs::create_dir_all(data.join("pack"))?;
-    fs::write(voice::clips_path(data), blob)?;
+    pack::replace(&voice::clips_path(data), &blob)?;
     pack::save_source(&voice::index_path(data), &index)
 }
 

@@ -68,10 +68,9 @@ pub fn cached<T: Serialize + DeserializeOwned>(
         return Ok(v);
     }
     let v = build()?;
-    fs::create_dir_all(data.join("cache"))?;
     let _ = fs::remove_file(&stamp);
-    fs::write(&path, postcard::to_stdvec(&v)?)?;
-    fs::write(&stamp, key)?;
+    pack::replace(&path, &postcard::to_stdvec(&v)?)?;
+    pack::replace(&stamp, key.as_bytes())?;
     Ok(v)
 }
 
@@ -544,9 +543,8 @@ fn profiles(
         let (lat, lon) = geo::unproject(p);
         writeln!(far, "{lat:.5}\t{lon:.5}\t{d:.1}\t{}", label(i))?;
     }
-    fs::create_dir_all(data.join("cache"))?;
-    fs::write(data.join("cache/terrain-report.tsv"), far)?;
-    fs::write(data.join("cache/clearance-report.tsv"), out)?;
+    pack::replace(&data.join("cache/terrain-report.tsv"), far.as_bytes())?;
+    pack::replace(&data.join("cache/clearance-report.tsv"), out.as_bytes())?;
     let rail_lines = lines.split_off(first as usize);
     for (e, l) in roads.edges.iter_mut().zip(lines) {
         roads.nodes[l.from as usize].z = l.z[0];
@@ -1158,8 +1156,7 @@ fn report(data: &Path, feed: &Feed, quality: &[Quality]) -> Result<()> {
             100.0 * q.grade
         );
     }
-    fs::create_dir_all(data.join("cache"))?;
-    fs::write(data.join("cache/match-report.tsv"), text)?;
+    pack::replace(&data.join("cache/match-report.tsv"), text.as_bytes())?;
     for mode in [Mode::Bus, Mode::LightRail, Mode::CommuterRail] {
         let mine: Vec<&Quality> = feed
             .shapes

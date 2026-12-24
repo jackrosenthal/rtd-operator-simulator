@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
-use std::fs;
 use std::ops::RangeInclusive;
 use std::path::Path;
 use std::sync::Arc;
@@ -406,6 +405,6 @@ pub fn check(data: &Path) -> Result<()> {
             f.ground.map_or(String::new(), |g| format!("{g:?}"))
         )?;
     }
-    fs::write(data.join("cache/boarding-report.tsv"), text)?;
+    pack::replace(&data.join("cache/boarding-report.tsv"), text.as_bytes())?;
     Ok(())
 }
