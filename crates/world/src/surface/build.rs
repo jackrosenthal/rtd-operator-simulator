@@ -28,6 +28,9 @@ const PARAPET: f64 = 0.45;
 const FORK: f64 = 22.0;
 /// Half the greatest gap that a deck closes there.
 const GORE: f64 = 7.0;
+/// Widest strip between two freeway roads which is paved, with a barrier or a
+/// painted buffer.  DRCOG's outlines show dirt in most wider ones.
+const STRIP: f64 = 2.6;
 const CHAMFER: f64 = 13.0;
 const SLAB_HALF: f64 = 1.45;
 const PANEL_HALF: f64 = 1.7;
@@ -365,6 +368,23 @@ impl Inputs<'_> {
         };
         let mut parts = outlines(false);
         parts.extend(self.joints(&drawn, &nodes, street));
+        // Narrow strips between freeway roads.
+        let buffers = |pick: &dyn Fn(&RoadEdge) -> bool| -> Vec<Contour> {
+            let roads: Vec<Contour> = drawn
+                .iter()
+                .filter(|r| r.planar && pick(&g.edges[r.edge as usize]))
+                .flat_map(|r| {
+                    let r = *r;
+                    r.stretches(CLIP)
+                        .into_iter()
+                        .map(move |k| shape(r.outline(k, 0.02, [0.5; 2])))
+                })
+                .collect();
+            let roads = Region::union(&roads);
+            let closed = roads.offset(STRIP / 2.0).offset(-STRIP / 2.0);
+            closed.minus(&roads).tidy(2.0, 0.008).offset(0.05).contours
+        };
+        parts.extend(buffers(&|_| true));
         // Close slivers between carriageways, and round median noses.
         let seal = |r: Region| {
             let r = r.tidy(0.2, 0.008).offset(0.4);
@@ -457,7 +477,7 @@ impl Inputs<'_> {
         };
         // Asphalt runs through the junctions with other pavement.
         let paved = |s: Surface| {
-            let parts: Vec<Contour> = drawn
+            let mut parts: Vec<Contour> = drawn
                 .iter()
                 .filter(|r| !r.minor && g.edges[r.edge as usize].surface == s)
                 .flat_map(|r| {
@@ -467,6 +487,7 @@ impl Inputs<'_> {
                         .map(move |k| shape(r.outline(k, 0.3, [0.02; 2])))
                 })
                 .collect();
+            parts.extend(buffers(&|e| e.surface == s));
             Region::union(&parts)
         };
         let mut surfaces = Vec::new();
