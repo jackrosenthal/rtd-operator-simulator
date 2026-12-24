@@ -210,6 +210,16 @@ impl Art<'_> {
         }
     }
 
+    /// Vector art `width` wide, with its top-left corner `at`.
+    pub fn svg(&mut self, svg: &str, at: Vec2, width: f32) {
+        use resvg::usvg::{Options, Resolvers, Tree};
+        let tree = Tree::from_str(svg, &Options::default(), &Resolvers::default())
+            .expect("bundled art is valid");
+        let k = width / tree.size().width();
+        let xf = self.xf().pre_translate(at.x, at.y).pre_scale(k, k);
+        resvg::render(&tree, xf, &mut self.pixmap.as_mut());
+    }
+
     /// Text shrunk to fit `width`, centered on `center` in both directions.
     pub fn label(&mut self, center: Vec2, width: f32, height: f32, color: u32, text: &str) {
         let (_, w) = text_path(Face::Condensed, text, height);

@@ -234,6 +234,17 @@ fn draw() -> Signs {
             );
         }
     };
+    let bullets = |a: &mut Art, mut y: f32, size: f32, items: &[&[&str]]| {
+        let x = a.size.x * 0.12;
+        for item in items {
+            a.circle(v2(x - size * 0.8, y - size * 0.45), size * 0.2, 0xffffff);
+            for line in *item {
+                a.text(Face::Condensed, v2(x, y), Align::Left, size, 0xffffff, line);
+                y += size * 1.7;
+            }
+            y += size * 0.9;
+        }
+    };
     // Posters: made-up advertisers.
     let poster = |a: &mut Art, bg: u32, band: u32, ink: u32, head: &str, sub: &str| {
         a.fill(bg);
@@ -324,58 +335,103 @@ fn draw() -> Signs {
         route(a, &[(0.64, 0.06), (0.63, 0.14), (0.61, 0.22)], 0xc9a400);
     });
     // Beside the doors and in the bicycle spaces.
-    add("bike_zone", 0.20, 0.28, 700.0, &|a| {
-        a.fill(0x4aa446);
-        a.label(v2(0.10, 0.032), 0.17, 0.026, 0xffffff, "BIKE ZONE");
-        lines(
+    add("bike_zone", 0.20, 0.23, 700.0, &|a| {
+        let (green, white) = (0x4fb848, 0xffffff);
+        a.fill(green);
+        a.label(v2(0.10, 0.034), 0.118, 0.0210, white, "BIKE ZONE");
+        bullets(
             a,
-            0.075,
-            0.0088,
-            0xffffff,
+            0.067,
+            0.0092,
             &[
-                "• Hold your bike at all times",
-                "• Keep the aisle and doors clear",
-                "• Two bikes per bike zone",
-                "• Give riders with mobility",
-                "   devices priority",
+                &["Stand and hold your bike", "at all times"],
+                &["Do NOT leave your bike", "unattended"],
+                &["Only 2 bikes per bike zone"],
+                &["Bikes are not allowed", "behind the train operator"],
             ],
         );
-        a.rect(v2(0.0, 0.245), v2(0.20, 0.28), 0xf4f4f0);
-        a.label(v2(0.10, 0.262), 0.16, 0.012, 0x1b4a97, "RTD");
+        a.rect(v2(0.0, 0.205), v2(0.20, 0.23), 0xf4f4f0);
+        a.label(
+            v2(0.042, 0.215),
+            0.056,
+            0.0028,
+            0x2a2a2a,
+            "Regional Transportation District",
+        );
+        a.label(
+            v2(0.042, 0.221),
+            0.056,
+            0.0028,
+            0x2a2a2a,
+            "303.299.6000  rtd-denver.com/bike",
+        );
+        let black = include_str!("../../../../assets/liveries/rtd/logo-red.svg")
+            .replace("#B5121B", "#1a1a1a");
+        a.svg(&black, v2(0.117, 0.2135), 0.0165);
+        a.label(v2(0.166, 0.2175), 0.046, 0.0068, green, "Bike-n-Ride");
     });
     add("bike_zone_b", 0.20, 0.28, 700.0, &|a| {
-        a.fill(0x1f3f86);
-        a.label(v2(0.10, 0.028), 0.17, 0.020, 0xffffff, "BIKE ZONE B");
-        lines(
+        let (blue, white) = (0x23378b, 0xffffff);
+        a.fill(blue);
+        a.label(v2(0.10, 0.030), 0.140, 0.0185, white, "BIKE ZONE B");
+        bullets(
             a,
             0.062,
-            0.0080,
-            0xdfe6f5,
+            0.0062,
             &[
-                "This space is shared.",
-                "Riders who use wheelchairs and",
-                "scooters have priority here.",
-                "Please move your bike when a",
-                "rider needs the space.",
-                "Hold your bike at all times.",
-                "Two bikes per bike zone.",
+                &[
+                    "RTD is currently allowing passengers with",
+                    "bikes to use this area when unoccupied.",
+                ],
+                &[
+                    "This will provide a safer riding experience, allow us",
+                    "to serve more riders with bikes, and limit crowding",
+                    "in the stairwell areas.",
+                ],
+                &[
+                    "Persons with disabilities always have priority in this",
+                    "area. If priority seating is needed, return to Bike",
+                    "Zone A with your bike.",
+                ],
+                &[
+                    "Please yield access to passengers with disabilities",
+                    "so they can get on and off the train safely.",
+                ],
             ],
         );
-        for x in [0.055, 0.095] {
-            a.circle(v2(x, 0.232), 0.017, 0xffffff);
-            a.circle(v2(x, 0.232), 0.013, 0x1f3f86);
+        for x in [0.153, 0.179] {
+            a.circle(v2(x, 0.228), 0.0095, white);
+            a.circle(v2(x, 0.228), 0.0080, blue);
         }
-        a.line(
-            &[
-                v2(0.055, 0.232),
-                v2(0.066, 0.210),
-                v2(0.088, 0.210),
-                v2(0.095, 0.232),
-            ],
-            0.004,
-            0xffffff,
+        a.circle(v2(0.172, 0.198), 0.0042, white);
+        a.circle(v2(0.172, 0.198), 0.0028, blue);
+        let rider = [(0.166, 0.230), (0.166, 0.219), (0.161, 0.214)];
+        let back = [
+            (0.161, 0.214),
+            (0.168, 0.205),
+            (0.172, 0.211),
+            (0.178, 0.211),
+        ];
+        a.line(&rider.map(Vec2::from), 0.0022, white);
+        a.line(&back.map(Vec2::from), 0.0022, white);
+        a.rect(v2(0.0, 0.246), v2(0.20, 0.28), 0xf4f0ea);
+        for x in [0.026, 0.045] {
+            a.circle(v2(x, 0.246), 0.0080, blue);
+            a.circle(v2(x, 0.246), 0.0045, white);
+        }
+        a.label(
+            v2(0.045, 0.264),
+            0.052,
+            0.0050,
+            0x4a4a4c,
+            "rtd-denver.com/bike",
         );
-        a.rounded(v2(0.150, 0.232), v2(0.185, 0.250), 0.002, 0xc8242a);
+        a.label(v2(0.143, 0.2625), 0.036, 0.0060, blue, "Bike-n-Ride");
+        a.svg(
+            include_str!("../../../../assets/liveries/rtd/square.svg"),
+            v2(0.170, 0.252),
+            0.0160,
+        );
     });
     add("access", 0.10, 0.10, 700.0, &|a| {
         a.fill(0x1b57a6);

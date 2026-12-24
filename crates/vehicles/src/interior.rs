@@ -1170,12 +1170,29 @@ pub fn draw_label(name: &str, a: &mut Art) {
     }
 }
 
+const LOGO: &str = include_str!("../../../assets/liveries/rtd/square.svg");
+
+const FARE_TERMS: [&str; 13] = [
+    "*Discount fares include the Airport Fare Zone and apply to",
+    "seniors 65+, individuals with disabilities, Medicare recipients,",
+    "and customers enrolled in LiVE.  Youth 19 and under and",
+    "active duty members of the U.S. Military ride at no cost on all",
+    "RTD services.  Proof of eligibility required.",
+    "",
+    "*Las tarifas con descuento incluyen la Zona Tarifaria del",
+    "Aeropuerto y aplican para personas mayores de 65 años,",
+    "personas con discapacidades, beneficiarios de Medicare y",
+    "clientes inscritos en LiVE.  Los jóvenes de 19 años y menos",
+    "y los miembros en servicio activo de las Fuerzas Armadas",
+    "de EE.UU. viajan sin costo en todos los servicios de RTD.",
+    "Se requiere prueba de elegibilidad.",
+];
+
 fn cash_fares(a: &mut Art) {
     let blue = 0x34509c;
     let ink = 0x2a2b30;
     a.fill(0xf5f5f3);
-    a.rounded(v2(0.010, 0.012), v2(0.030, 0.029), 0.001, 0xd8323c);
-    a.label(v2(0.020, 0.0205), 0.017, 0.0075, 0xffffff, "RTD");
+    a.svg(LOGO, v2(0.0105, 0.0105), 0.0190);
     for dx in [0.0, 0.0003] {
         a.text(
             Face::Regular,
@@ -1218,7 +1235,7 @@ fn cash_fares(a: &mut Art) {
         put(0.084, y + 0.0010, 0.0042, Align::Center, full);
         put(0.117, y + 0.0010, 0.0042, Align::Center, less);
     }
-    a.rect(v2(0.004, 0.0985), v2(0.133, 0.1125), blue);
+    a.rect(v2(0.0, 0.0985), v2(0.137, 0.1125), blue);
     a.label(
         v2(0.0685, 0.1028),
         0.118,
@@ -1233,18 +1250,24 @@ fn cash_fares(a: &mut Art) {
         0xffffff,
         "(Tarifa exacta requerida.  Los operadores no llevan efectivo.)",
     );
-    for k in 0..15 {
-        if k == 7 {
-            continue;
-        }
-        let y = 0.1185 + 0.0050 * k as f32;
-        let end = if k == 6 || k == 14 {
-            0.070
-        } else {
-            0.127 - 0.004 * (k % 3) as f32
-        };
-        a.rect(v2(0.010, y), v2(end, y + 0.0017), 0xb9bbc2);
+    for (k, line) in FARE_TERMS.iter().enumerate() {
+        let y = 0.1205 + 0.0055 * k as f32;
+        a.text(
+            Face::Regular,
+            v2(0.010, y),
+            Align::Left,
+            0.0029,
+            0x5a5d6b,
+            line,
+        );
     }
+    a.label(
+        v2(0.0685, 0.1970),
+        0.070,
+        0.0022,
+        0x5a5d6b,
+        "303.299.6000 (TTY 711)    rtd-denver.com/fares",
+    );
     a.rect(v2(0.010, 0.2020), v2(0.127, 0.2024), blue);
     a.circle(v2(0.010, 0.2022), 0.0011, 0xd8323c);
 }
