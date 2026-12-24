@@ -231,11 +231,6 @@ fn choose_lane(e: &RoadEdge, forward: bool, ahead: Option<(Move, f64)>, express:
     }
 }
 
-/// Offset of the bus centerline when pulled up to the right curb.
-fn curb_offset(e: &RoadEdge) -> f64 {
-    e.width() as f64 / 2.0 - CURB_GAP
-}
-
 /// Drops places where a published shape runs back a little way and then forward
 /// over the same street or track again.
 pub fn unfold(shape: &[DVec2]) -> Vec<DVec2> {
@@ -523,12 +518,15 @@ pub fn bus_path(
             (0..e.lanes.len()).min_by(|&a, &b| off(a).total_cmp(&off(b)))
         })
         .collect();
+    let along = |i: usize, s: f64| {
+        let (from, to) = g[i].along;
+        from + (to - from) * s / g[i].len.max(0.1)
+    };
     let aside = |i: usize, s: f64| -> f64 {
         let (Some((e, forward)), Some(lane)) = (g[i].edge, lanes[i]) else {
             return 0.0;
         };
-        let (from, to) = g[i].along;
-        let by = drifts[&e].lane(lane, from + (to - from) * s / g[i].len.max(0.1));
+        let by = drifts[&e].lane(lane, along(i, s));
         if forward { by } else { -by }
     };
 
@@ -568,9 +566,11 @@ pub fn bus_path(
                 let far = far.min(room);
                 (far, near.min(far - 12.0).max(2.0))
             };
+            let into = s - leg_start[i];
+            let lane = base[i] + aside(i, into);
             if let Some(bay) = bay_at(p) {
                 let slope = -d.perp_dot(bay.along) / d.dot(bay.along).max(0.5);
-                let shift = right - base[i];
+                let shift = right - lane;
                 if slope < SLIGHT {
                     let (far, near) = to_curb(36.0, 14.0);
                     bumps.push(Bump::new(s, s, shift.max(0.0), far, Way::Curb(near)));
@@ -583,14 +583,16 @@ pub fn bus_path(
                     continue;
                 }
             }
-            let half = e.width() as f64 / 2.0;
+            // The pavement widens toward a wider road ahead.
+            let wide = g[i].edge.map(|(e, _)| &drifts[&e]);
+            let half = wide.map_or(0.0, |w| w.half(e, along(i, into)));
             let shift = if busways::platform(e) {
                 // Up to the platform at the right of the bus lane.
                 e.lanes[0].width as f64 / 2.0 - CURB_GAP
             } else if busways::center_running(e) && right < half + 1.0 {
                 continue;
             } else {
-                curb_offset(e) - base[i]
+                half - CURB_GAP - lane
             };
             if (right > 0.5 || busways::platform(e)) && (0.1..7.0).contains(&shift) {
                 // Bays follow closely, and buses pass those which stand there.
