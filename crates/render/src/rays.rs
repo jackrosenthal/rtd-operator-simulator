@@ -133,7 +133,7 @@ impl Rays {
             reflect: make("fs_reflect", HDR),
             shadow: make("fs_shadow", RAY_SHADOW),
             gather: make("fs_gather", HDR),
-            glass: glass_pipeline(gpu, &with(&["around_rays", "glass"]), &all),
+            glass: glass_pipeline(gpu, &with(&["around_rays", "cabin", "glass"]), &all),
             layout,
         }
     }

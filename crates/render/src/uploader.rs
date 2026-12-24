@@ -89,6 +89,8 @@ pub(crate) struct PackedMesh {
     pub lods: Vec<PackedLod>,
     pub bounds: Bounds,
     pub close: u32,
+    /// Glass around the cabin of a vehicle.
+    pub cabin: Option<GpuMaterial>,
 }
 
 /// Triangles in a row that draw together.
@@ -199,7 +201,12 @@ impl Uploader {
     }
 
     pub fn upload_mesh(&self, mesh: &MeshData) -> MeshHandle {
-        self.upload(vec![self.pack(mesh, 0.0)], mesh.bounds(), 0)
+        self.upload(
+            vec![self.pack(mesh, 0.0)],
+            mesh.bounds(),
+            0,
+            self.cabin(mesh),
+        )
     }
 
     /// `lods` run from finest to coarsest, with falling `screen_size`.
@@ -217,15 +224,32 @@ impl Uploader {
             .iter()
             .map(|l| self.pack(&l.mesh, l.screen_size))
             .collect();
-        self.upload(packed, bounds, close)
+        let cabin = lods.iter().find_map(|l| self.cabin(&l.mesh));
+        self.upload(packed, bounds, close, cabin)
     }
 
-    fn upload(&self, lods: Vec<PackedLod>, bounds: Bounds, close: u32) -> MeshHandle {
+    /// The first material with a [`Room`](crate::Room).
+    fn cabin(&self, mesh: &MeshData) -> Option<GpuMaterial> {
+        let table = self.0.materials.read().unwrap();
+        mesh.sections
+            .iter()
+            .map(|s| table[s.material.0 as usize].1)
+            .find(|m| m.flags & material::ROOM != 0)
+    }
+
+    fn upload(
+        &self,
+        lods: Vec<PackedLod>,
+        bounds: Bounds,
+        close: u32,
+        cabin: Option<GpuMaterial>,
+    ) -> MeshHandle {
         let id = self.0.next_mesh.fetch_add(1, Ordering::Relaxed);
         let mesh = PackedMesh {
             lods,
             bounds,
             close,
+            cabin,
         };
         self.push(Command::Mesh(id, mesh));
         MeshHandle(id)

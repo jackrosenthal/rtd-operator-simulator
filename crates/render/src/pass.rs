@@ -24,6 +24,7 @@ shaders!(
     "around_rays",
     "around_relief",
     "atmosphere",
+    "cabin",
     "deferred",
     "exposure",
     "fog",

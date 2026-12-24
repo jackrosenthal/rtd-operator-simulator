@@ -528,12 +528,14 @@ impl Material {
         if let Some(s) = self.second_tint {
             flags |= 64 | (s.min(7) as u32) << 12;
         }
+        let mut scales = [tile(self.surface), tile(self.second_surface)];
         let (mut params, mut params2) =
             (params, [params2[0], params2[1], self.retroreflection, 0.0]);
         if let Some(r) = self.room {
             (params[2], params[3]) = (r.center.x, r.center.z);
             params2 = [r.back, r.half_width, r.floor, r.ceiling];
-            flags |= 128;
+            scales = [r.center.y, 0.0];
+            flags |= ROOM;
         }
         GpuMaterial {
             color: self.color,
@@ -541,7 +543,7 @@ impl Material {
             emissive: self.emissive,
             flags,
             surfaces: [surf(self.surface), surf(self.second_surface)],
-            scales: [tile(self.surface), tile(self.second_surface)],
+            scales,
             maps: [
                 tex(self.color_map),
                 tex(self.normal_map),
@@ -560,6 +562,9 @@ impl Material {
 
 pub(crate) const NO_TEXTURE: u32 = u32::MAX;
 
+/// Flag of a material with a [`Room`].
+pub(crate) const ROOM: u32 = 128;
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct GpuMaterial {
@@ -568,6 +573,7 @@ pub(crate) struct GpuMaterial {
     pub emissive: [f32; 3],
     pub flags: u32,
     pub surfaces: [u32; 2],
+    /// Meters across each surface, or the middle of a room along y.
     pub scales: [f32; 2],
     pub maps: [u32; 4],
     pub roughness: f32,

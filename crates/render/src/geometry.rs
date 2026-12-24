@@ -9,7 +9,7 @@ use range_alloc::RangeAllocator;
 use wgpu::BufferUsages;
 
 use crate::gpu::Gpu;
-use crate::material::Bucket;
+use crate::material::{Bucket, GpuMaterial};
 use crate::mesh::Bounds;
 use crate::uploader::{PackedMesh, Vertex};
 
@@ -128,6 +128,7 @@ pub(crate) struct Mesh {
     pub bounds: Bounds,
     pub skinned: bool,
     pub close: u32,
+    pub cabin: Option<GpuMaterial>,
     pub lods: Vec<MeshLod>,
     /// Row in the GPU mesh table.
     pub slot: u32,
@@ -265,6 +266,7 @@ impl Geometry {
                 bounds: mesh.bounds,
                 skinned,
                 close: mesh.close,
+                cabin: mesh.cabin,
                 lods,
                 slot,
             },

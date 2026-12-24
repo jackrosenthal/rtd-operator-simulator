@@ -1,18 +1,19 @@
 use std::collections::HashMap;
 
-use glam::{DVec3, Mat4, Vec2};
+use bytemuck::Zeroable;
+use glam::{DVec3, Mat4, Vec2, Vec3};
 use wgpu::{BufferUsages, ShaderStages, TextureFormat, TextureUsages, TextureViewDimension as Dim};
 
 use crate::camera::Camera;
 use crate::cull::Culling;
 use crate::draws::{CullView, Draws, ensure, split};
 use crate::frame::{
-    DEPTH, FEATURE_AO, FEATURE_FULL, FEATURE_PRECIPITATION_MAP, FEATURE_PROBES,
+    Cabin, DEPTH, FEATURE_AO, FEATURE_FULL, FEATURE_PRECIPITATION_MAP, FEATURE_PROBES,
     FEATURE_RAY_BOUNCES, FEATURE_RAY_LAMPS, FEATURE_RAY_REFLECTIONS, FEATURE_RAY_SUN,
     FEATURE_RAYS_PARTIAL, FEATURE_REFLECTIONS, FEATURE_RELIEF, FEATURE_TEMPORAL,
     FEATURE_VOLUMETRICS, FrameUniform, HDR, SPRAYS, Shared, VIEW_STRIDE, ViewUniform, offsets,
 };
-use crate::geometry::Geometry;
+use crate::geometry::{Geometry, NONE};
 use crate::gi::{self, Gi, Grids};
 use crate::governor::Governor;
 use crate::gpu::Gpu;
@@ -712,6 +713,7 @@ impl Renderer {
             probe_before: grids.before,
             probe_cell: grids.cell,
             relief: grids.relief,
+            cabin: cabin(scene, &self.geometry, camera.position),
             spray: spray(scene, camera.position),
         };
         gpu.queue
@@ -869,6 +871,7 @@ impl Renderer {
                 let light = self.light_group(gpu, &targets, None, &targets.emissive, None);
                 let mut pass = begin(encoder, "mirror", &[color(&targets.hdr, Some(0.0))], None);
                 self.light_pass(&mut pass, &frame, &views, &light, view);
+                pass.set_bind_group(2, &tables, &[]);
                 pass.set_pipeline(&self.pipelines.deferred);
                 pass.draw(0..3, 0..1);
                 drop(pass);
@@ -960,6 +963,7 @@ impl Renderer {
             let light = self.light_group(gpu, s, Some(screen), &s.emissive, fog);
             let mut pass = begin(encoder, "lighting", &[color(&s.hdr, Some(0.0))], None);
             self.light_pass(&mut pass, &frame, &views, &light, 0);
+            pass.set_bind_group(2, &tables, &[]);
             pass.set_pipeline(&self.pipelines.deferred);
             pass.draw(0..3, 0..1);
         }
@@ -1512,6 +1516,38 @@ fn spray(scene: &Scene, eye: DVec3) -> [[[f32; 4]; 2]; SPRAYS] {
     out
 }
 
+/// The cabin that holds the camera, or the nearest.
+fn cabin(scene: &Scene, geometry: &Geometry, eye: DVec3) -> Cabin {
+    const REACH: f64 = 22.0;
+    let near = scene
+        .slots
+        .iter()
+        .filter(|s| s.alive && s.inst.visible && s.position.distance_squared(eye) < REACH * REACH)
+        .filter_map(|s| {
+            let m = geometry.meshes.get(&s.inst.mesh.0)?.cabin?;
+            let ([back, side, floor, ceiling], x) = (m.params2, m.params[2]);
+            let at = s.matrix.transpose() * (eye - s.position).as_vec3() - Vec3::Y * m.scales[0];
+            let low = Vec3::new(back, -side, floor);
+            let away = at.distance(at.clamp(low, Vec3::new(x + 2.0, side, ceiling)));
+            Some((away, s, m, at))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    let Some((_, s, m, at)) = near else {
+        return Cabin {
+            image: NONE,
+            ..Cabin::zeroed()
+        };
+    };
+    let axis = s.matrix.to_cols_array_2d();
+    Cabin {
+        space: [0, 1, 2].map(|i| [axis[i][0], axis[i][1], axis[i][2], at[i]]),
+        room: m.params2,
+        center: [m.params[2], m.params[3]],
+        image: m.maps[3],
+        lamps: s.inst.emissive,
+    }
+}
+
 const fn over(alpha: wgpu::BlendFactor) -> wgpu::BlendState {
     wgpu::BlendState {
         color: wgpu::BlendComponent::OVER,
@@ -1610,7 +1646,7 @@ impl Pipelines {
         let (scene, light) = (Some(&layouts.scene), Some(&layouts.light));
         let geometry = pipeline_layout(gpu, &[f, v, scene]);
         let lit = pipeline_layout(gpu, &[f, v, None, light]);
-        let glass_layout = pipeline_layout(gpu, &[f, v, scene, light]);
+        let full = pipeline_layout(gpu, &[f, v, scene, light]);
 
         let targets = |blend: Option<wgpu::BlendState>| {
             let mask = if blend.is_some() {
@@ -1704,7 +1740,20 @@ impl Pipelines {
             files.push(extra);
             module(gpu, &files)
         };
-        let deferred = fullscreen(gpu, &with("deferred"), "fs", &lit, HDR, None);
+        let deferred_code = module(
+            gpu,
+            &[
+                "frame",
+                "atmosphere",
+                "view",
+                "scene",
+                "lighting",
+                "probes",
+                "cabin",
+                "deferred",
+            ],
+        );
+        let deferred = fullscreen(gpu, &deferred_code, "fs", &full, HDR, None);
         let glass_code = module(
             gpu,
             &[
@@ -1715,6 +1764,7 @@ impl Pipelines {
                 "lighting",
                 "probes",
                 "around_relief",
+                "cabin",
                 "glass",
             ],
         );
@@ -1725,7 +1775,7 @@ impl Pipelines {
                 write_mask: wgpu::ColorWrites::ALL,
             })]
         };
-        let glass = glass_pipeline(gpu, &glass_code, &glass_layout);
+        let glass = glass_pipeline(gpu, &glass_code, &full);
         let weather_code = with("weather");
         let weather = gpu
             .device

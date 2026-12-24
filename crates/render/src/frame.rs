@@ -89,7 +89,27 @@ pub(crate) struct FrameUniform {
     pub probe_before: [[f32; 4]; 3],
     pub probe_cell: [[i32; 4]; 3],
     pub relief: [f32; 4],
+    pub cabin: Cabin,
     pub spray: [[[f32; 4]; 2]; SPRAYS],
+}
+
+/// The cabin nearest the main camera, with the image that [`Room`] describes.
+///
+/// [`Room`]: crate::Room
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub(crate) struct Cabin {
+    /// Rows which take camera-relative positions into the mesh, with y from
+    /// the middle of the room.
+    pub space: [[f32; 4]; 3],
+    /// Back, half of the width, floor, and ceiling.
+    pub room: [f32; 4],
+    /// Along x and z.
+    pub center: [f32; 2],
+    /// `NONE` far from any cabin.
+    pub image: u32,
+    /// Brightness of the lamps.
+    pub lamps: f32,
 }
 
 /// Mirrors `View` in `view.wgsl`.

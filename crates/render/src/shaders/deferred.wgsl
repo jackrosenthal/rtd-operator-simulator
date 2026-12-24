@@ -160,7 +160,9 @@ fn fs(in: Screen) -> @location(0) vec4f {
 
     var diffuse = vec3f(0.0);
     var specular = vec3f(0.0);
-    var sunlit = vec3f(0.0);
+    var sunlit = Lit(vec3f(0.0), vec3f(0.0));
+    // Other light on the surface, whatever the surface returns.
+    var arrived = 0.0;
     if s.model != MODEL_UNLIT {
         let key = key_light();
         var facing = dot(s.normal, frame.key_dir);
@@ -184,7 +186,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
                 if s.model == MODEL_FOLIAGE { r.specular *= 0.25; }
                 diffuse += r.diffuse;
                 specular += r.specular;
-                sunlit = r.diffuse + r.specular;
+                sunlit = r;
             }
         }
         if view.kind == 0u && (frame.features & FEATURE_RAY_LAMPS) != 0u {
@@ -235,6 +237,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
             diffuse += (irradiance * sky + leaked) * tint * bounce;
         }
 
+        arrived = max(luminance(diffuse - sunlit.diffuse) / max(luminance(tint), 0.02), luminance(irradiance) * sky * ao);
+
         let mirror = reflect(-s.to_eye, s.normal);
         // Rough surfaces reflect nearer the normal.
         let look = normalize(mix(mirror, s.normal, s.roughness * s.roughness * 0.5));
@@ -261,6 +265,19 @@ fn fs(in: Screen) -> @location(0) vec4f {
                 env = mix(env, c * spec_ao, smoothstep(0.4, 0.25, s.roughness));
             }
         }
+        if indoor && in_cabin(s.main) {
+            // The bake knows how much light arrives, and the cabin's image
+            // from where, except for the floor and riders close by.
+            let day = luminance(irradiance);
+            let street = env_specular(look, s.roughness) * mix(0.45, 1.0, skyline) * reach;
+            let seen = cabin_light(s.main, look, s.roughness, street, day, 1.0);
+            let usual = luminance(cabin_light(s.main, s.normal, 1.0, irradiance, day, 1.0));
+            // Cloth and rubber scatter light from every side.
+            let share = mix(clamp(luminance(seen) / max(usual, 1e-6), mix(0.35, 1.0, s.metallic), mix(5.0, 1.8, smoothstep(0.2, 0.5, s.roughness))), 1.0, smoothstep(0.55, 0.85, s.roughness));
+            let near = saturate(pow(nv + ao, exp2(-16.0 * s.roughness - 1.0)) - 1.0 + ao);
+            env = seen / max(luminance(seen), 1e-6) * luminance(irradiance * sky) * share * near;
+            env = mix(env, vec3f(luminance(env)), 0.5);
+        }
         env += leaked * ao;
         var hit = vec4f(0.0);
         if (frame.features & (FEATURE_SSR | FEATURE_RAY_REFLECTIONS)) != 0u && view.kind == 0u {
@@ -284,11 +301,12 @@ fn fs(in: Screen) -> @location(0) vec4f {
     // only the difference that the air makes.
     let emitted = textureLoad(behind_map, pixel, 0).rgb / state.exposure;
     if indoor {
-        // Surfaces in the sun need no help, or black plastic turns gray.
-        let shaded = color - sunlit;
-        let gain = 1.0 + (state.indoor - 1.0) / (1.0 + 16.0 * luminance(shaded) / max(state.average, 1e-3));
+        // Surfaces in the sun need no help.  Judge the rest by the light
+        // rather than by the surface, so that black stays black.
+        let sun = sunlit.diffuse + sunlit.specular;
+        let lit = max(luminance(specular - sunlit.specular) * 0.3, arrived * 0.3) / max(state.average, 1e-3);
         // Tinted glass takes much of the light which slants through.
-        color = shaded * gain + sunlit * 0.55;
+        color = (color - sun) * (1.0 + (state.indoor - 1.0) / (1.0 + 5.0 * lit)) + sun * 0.55;
         // Eyes adapt to a patch of sun on the dash as well.
         let bright = luminance(color) / max(state.average, 1e-3);
         let day = smoothstep(4.0, 8.0, log2(state.average));

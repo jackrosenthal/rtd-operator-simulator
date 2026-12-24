@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 use std::time::Duration;
 
-use glam::{Affine3A, Mat3, Vec2, Vec3, Vec3A};
+use glam::{Affine3A, Mat3, Vec2, Vec3, Vec3A, Vec4};
 use obvhs::BvhBuildParams;
 use obvhs::bvh2::{Bvh2, builder::build_bvh2_from_tris};
 use obvhs::ray::{Ray, RayHit};
@@ -559,13 +559,17 @@ impl Solid {
             let v = ((i / SIZE[0]) as f32 + 0.5) / SIZE[1] as f32;
             let (a, z) = ((0.5 - u) * TAU, (v * PI).cos());
             let d = (Vec2::from_angle(a) * (1.0 - z * z).sqrt()).extend(z);
-            self.nits(center, d) / Cabin::WHITE
+            let window = match self.trace(center.into(), d.into(), 60.0) {
+                (left, None) => left,
+                _ => 0.0,
+            };
+            (self.nits(center, d) / Cabin::WHITE).extend(window)
         };
-        let nits: Vec<Vec3> = (0..SIZE[0] * SIZE[1]).into_par_iter().map(texel).collect();
+        let nits: Vec<Vec4> = (0..SIZE[0] * SIZE[1]).into_par_iter().map(texel).collect();
         // Soften the edges, which one ray for each pixel leaves jagged.
         let smooth = |i: u32| {
             let (x, y) = (i % SIZE[0], i / SIZE[0]);
-            let mut sum = Vec3::ZERO;
+            let mut sum = Vec4::ZERO;
             for (j, row) in [1.0, 4.0, 6.0, 4.0, 1.0].into_iter().enumerate() {
                 for (k, column) in [1.0, 4.0, 6.0, 4.0, 1.0].into_iter().enumerate() {
                     let x = (x + SIZE[0] + k as u32 - 2) % SIZE[0];
@@ -573,7 +577,7 @@ impl Solid {
                     sum += nits[(y * SIZE[0] + x) as usize] * row * column / 256.0;
                 }
             }
-            let [r, g, b] = sum.to_array().map(|c| {
+            let [r, g, b] = sum.truncate().to_array().map(|c| {
                 let c = c.clamp(0.0, 1.0).sqrt();
                 let c = if c <= 0.003_130_8 {
                     c * 12.92
@@ -582,7 +586,7 @@ impl Solid {
                 };
                 (c * 255.0).round() as u8
             });
-            [r, g, b, 255]
+            [r, g, b, (sum.w * 255.0).round() as u8]
         };
         let rgba: Vec<[u8; 4]> = (0..SIZE[0] * SIZE[1]).into_par_iter().map(smooth).collect();
         Cabin {

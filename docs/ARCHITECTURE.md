@@ -319,6 +319,11 @@ fabric or milky glass, use `Shading::Foliage` with a `translucency`, no color
 map, and a roughness below 0.7, e.g., `fabric` in `landmarks/union/skins.rs`.
 Clear glass hides no light.
 
+Surfaces inside a vehicle mirror the cabin nearest the camera, from the
+panorama that `bake.rs` in `rtd-vehicles` makes for the windows.  The panorama's
+alpha tells where the windows are, and `cabin.wgsl` puts the street there.  The
+baked light sets how bright a reflection is on average.
+
 `rays.rs` traces the scene's triangles on cards with ray queries.  Every effect
 has a switch in `Settings`, and falls back to the shadow maps, the probes, and
 the screen-space reflections.  `RTD_RENDER_RAYS=0` hides ray queries, to test

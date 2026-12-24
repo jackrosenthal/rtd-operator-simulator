@@ -68,9 +68,9 @@ fn scratches(p: vec2f) -> f32 {
 // Luminance that the glass mirrors of the room behind the viewer, before the
 // glass's own reflectance.  `Room` in `material.rs` describes the image.
 fn mirrored_room(m: Material, inst: Instance, p: vec3f, d: vec3f) -> vec3f {
-    let center = vec3f(m.params.z, 0.0, m.params.w);
-    let low = vec3f(m.params2.x, -m.params2.y, m.params2.z);
-    let high = vec3f(center.x + 2.0, m.params2.y, m.params2.w);
+    let center = vec3f(m.params.z, m.scales.x, m.params.w);
+    let low = vec3f(m.params2.x, center.y - m.params2.y, m.params2.z);
+    let high = vec3f(center.x + 2.0, center.y + m.params2.y, m.params2.w);
     let ray = inst.m0.xyz * d.x + inst.m1.xyz * d.y + inst.m2.xyz * d.z;
     let safe = select(ray, vec3f(1e-4), abs(ray) < vec3f(1e-4));
     let walls = select(low, high, ray > vec3f(0.0)) - p;
@@ -101,7 +101,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let to_eye = normalize(-v.position);
     // Seen from inside, glass reflects the dark cabin instead of the sky.
     let inside = dot(n, to_eye) < 0.0;
-    let lens = v.indoor >= 1.0;
+    // So do panes which weather never touches.
+    let lens = v.indoor >= 1.0 || (m.flags & MAT_WEATHERED) == 0u;
     let cabin = select(1.0, 0.12, inside || lens);
     if dot(n, to_eye) < 0.0 { n = -n; }
     // A map's alpha gives the share of the pane that is there.
@@ -160,6 +161,11 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
         around = surroundings(s.main + n * 0.01, mirror, s.roughness, noise, sky);
     }
     var reflected = around * v.sky * f * cabin;
+    if lens && in_cabin(s.main) {
+        let street = env_specular(mirror, max(s.roughness, 0.1));
+        // Cowls keep lamps off most gauges.
+        reflected = cabin_light(s.main, mirror, s.roughness, street, luminance(average_sky()), 0.1) * f;
+    }
     let key = key_light();
     let seen = sun_visibility(s.main, n, noise);
     if seen > 0.0 { reflected += direct(s, frame.key_dir, key * seen, 0.0046).specular; }

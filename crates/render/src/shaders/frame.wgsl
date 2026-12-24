@@ -91,6 +91,15 @@ struct Frame {
     // and the height to add to the relief's heights.
     relief: vec4f,
     // Start and radius of each trail of mist, and then the length and density.
+    // Rows which take camera-relative positions into the nearest cabin.
+    cabin: array<vec4f, 3>,
+    // Back, half of the width, floor, and ceiling.
+    cabin_box: vec4f,
+    // Along x and z.
+    cabin_center: vec2f,
+    // `NONE` far from any cabin.
+    cabin_image: u32,
+    cabin_lamps: f32,
     spray: array<array<vec4f, 2>, 16>,
 }
 
