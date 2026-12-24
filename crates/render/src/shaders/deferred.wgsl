@@ -287,7 +287,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
         if coated {
             let fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * s.param;
             let coat = coat_env * (1.0 - hit.a) + hit.rgb / state.exposure;
-            specular += coat * fc + env * env_brdf(s.f0, s.roughness, nv) * (1.0 - fc);
+            specular += coat * fc + env * env_brdf(s.f0, s.roughness, nv) * (1.0 - fc) * under_coat(s);
             diffuse *= 1.0 - fc;
         } else {
             specular += reflected * env_brdf(s.f0, s.roughness, nv);

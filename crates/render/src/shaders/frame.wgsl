@@ -122,6 +122,8 @@ struct FrameState {
     red: f32,
     green: f32,
     blue: f32,
+    // Share of the camera's surroundings out of the snow.
+    dry: f32,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;

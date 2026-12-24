@@ -162,9 +162,12 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     var reflected = around * v.sky * f * cabin;
     if lens && in_cabin(s.main) {
-        let street = env_specular(mirror, max(s.roughness, 0.1));
+        // Look for cover above the vehicle's roof.
+        let above = vec3f(s.main.xy, clamp(1.6, s.main.z + 0.5, s.main.z + 3.4));
+        let day = sky_cover(above, n, noise).x;
+        let street = env_specular(mirror, max(s.roughness, 0.1)) * day;
         // Cowls keep lamps off most gauges.
-        reflected = cabin_light(s.main, mirror, s.roughness, street, luminance(average_sky()), 0.1) * f;
+        reflected = cabin_light(s.main, mirror, s.roughness, street, luminance(average_sky()) * day, 0.1) * f;
     }
     let key = key_light();
     let seen = sun_visibility(s.main, n, noise);
@@ -183,7 +186,8 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
 
     // The tint of a band fades out over its lower part.
     let tinted = m.params.x * smoothstep(0.0, 0.45, v.color.a);
-    let absorb = saturate(tinted + f * 0.8);
+    // Panes of one material differ by the vertices' gray.
+    let absorb = saturate(1.0 - (1.0 - tinted) * v.color.g + f * 0.8);
     let glow = select(m.emissive * inst.emissive, vec3f(0.0), has_room);
     // Tinted absorption lets the tint's color through.
     let haze = tint * average_sky() * tinted * 0.12 * v.sky * cabin * open;

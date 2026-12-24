@@ -81,19 +81,26 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     let inside = f32(atomicLoad(&indoor[1])) / 64.0 / max(count, 1.0) + LOW;
     // Only indoors do such surfaces fill much of the view.
     let near = smoothstep(0.08, 0.2, count / 6144.0) * smoothstep(-1.0, 6.0, log2(average));
-    let stops = clamp((log2(average) - inside) * 0.56, 0.0, 3.2) * near;
+    // Snow should look white, as photographers expose for snow, though not at
+    // the cost of the dash.
+    let white = 1.0 + 1.25 * frame.snow_cover * (1.0 - state.dry);
+    let stops = clamp((log2(average) - inside) * 0.56 - log2(white), 0.0, 3.2) * near;
     let settled = select(1.0 - exp(-frame.dt * 1.5), 1.0, frame.reset != 0u);
     out_state.indoor = exp2(mix(log2(state.indoor), stops, settled));
     // Unlit places stay dark rather than gray, and lit streets do not.
     let dim = mix(0.45, 1.0, smoothstep(-5.0, 5.0, log2(average)));
     // Vehicles hide only the nearest sky.
     var roof = 0.0;
+    var dry = 0.0;
     if (frame.features & FEATURE_PRECIPITATION_MAP) != 0u {
         let c = frame.precipitation * vec4f(0.0, 0.0, 1.0, 1.0);
         for (var i = 0u; i < 4u; i++) { roof += 0.25 - 0.25 * open_ring(c.xyz, 8.0 + 10.0 * f32(i), 8, 0.25 * f32(i)); }
+        // A roof over a few lanes is enough, but not the walls along a street.
+        dry = smoothstep(0.5, 0.7, roof);
         roof = smoothstep(0.7, 0.95, roof);
     }
     out_state.roof = mix(state.roof, roof, settled);
+    out_state.dry = mix(state.dry, dry, settled);
     // Eyes get used to the color of lamps, though not fully.
     let hue = vec2f(f32(atomicLoad(&hues[1])), f32(atomicLoad(&hues[2]))) / 32.0 / max(f32(atomicLoad(&hues[0])), 1.0);
     let warm = saturate((hue.x - hue.y) * 2.0) * smoothstep(120.0, 20.0, average) * 0.45;
@@ -109,7 +116,5 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     // Streets in the shade look shaded, beside what the sun would light there.
     let sunny = luminance(state.sun.rgb) * max(frame.sun_dir.z, 0.0) * 0.14 / 3.14159;
     let shade = mix(clamp(pow(average / max(sunny, 1e-3), 0.35), 0.6, 1.0), 1.0, max(state.roof, smoothstep(0.4, 0.8, frame.clouds)));
-    // Snow should look white, as photographers expose for snow.
-    let white = 1.0 + 1.25 * frame.snow_cover * (1.0 - state.roof);
     out_state.exposure = clamp(0.30 * dim * gloom * shade * white / max(average, 0.02), 1e-6, 5.0) * exp2(frame.exposure_offset);
 }

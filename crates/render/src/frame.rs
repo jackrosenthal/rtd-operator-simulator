@@ -192,7 +192,7 @@ impl ViewUniform {
 }
 
 pub(crate) const VIEW_STRIDE: u64 = 512;
-pub(crate) const STATE_SIZE: u64 = 16 * 13;
+pub(crate) const STATE_SIZE: u64 = 16 * 14;
 
 pub(crate) struct Shared {
     pub uniform: wgpu::Buffer,

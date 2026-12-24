@@ -214,12 +214,15 @@ fn incoming(l: Light, p: vec3f) -> Incoming {
     let x = r2 / (l.range * l.range);
     let window = saturate(1.0 - x * x);
     var cone = 0.0;
+    var near = max(r2, 0.01);
     if l.pattern >= PATTERN_LOW_BEAM {
         cone = headlamp(l, -dir);
+        // The whole reflector sends the beam, which is even up close.
+        near = r2 + 2.0;
     } else {
         cone = smoothstep(l.cos_outer, l.cos_inner, dot(-dir, l.direction));
     }
-    var e = l.color * window * window / max(r2, 0.01) * cone;
+    var e = l.color * window * window / near * cone;
     if l.floor > 0.0 { e *= saturate((l.floor + dot(d, l.direction)) * 20.0 + 1.0); }
     return Incoming(dir, e, l.radius / sqrt(max(r2, 0.01)));
 }
@@ -326,6 +329,12 @@ struct Point {
     traced: f32,
 }
 
+// Clearcoat bends light about as much as the pigment below, so only flakes and
+// metal reflect below the coat.
+fn under_coat(s: Point) -> f32 {
+    return mix(0.1, 1.0, s.metallic);
+}
+
 fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
     var out = Lit(vec3f(0.0), vec3f(0.0));
     let nl = dot(s.normal, l);
@@ -368,14 +377,16 @@ fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
     let energy = a0 * a0 / (a * a);
     let f = schlick(s.f0, vh);
     var base = 1.0;
+    var under = 1.0;
     if s.model == MODEL_CAR_PAINT {
         let fc = (0.04 + 0.96 * pow(1.0 - vh, 5.0)) * s.param;
         let ac = saturate(0.003 + spread * 0.4);
         out.specular += e * nl * fc * min(ggx(nh, nv, nl, ac) * 0.003 * 0.003 / (ac * ac), 4000.0);
         base = 1.0 - fc;
+        under = base * under_coat(s);
     }
     out.diffuse += s.albedo * (1.0 - s.metallic) * (1.0 - f) / PI * e * nl * base;
-    out.specular += e * nl * f * ggx(nh, nv, nl, a) * energy * base;
+    out.specular += e * nl * f * ggx(nh, nv, nl, a) * energy * under;
     if s.model == MODEL_CLOTH {
         let fuzz = pow(1.0 - vh, 3.0) * s.param;
         out.diffuse += mix(s.albedo, vec3f(luminance(s.albedo)), 0.4) * e * nl * fuzz * 0.5;
