@@ -1166,6 +1166,7 @@ impl Sim {
             on_trip.then_some(self.dist),
         );
         player.horn = self.controls.horn;
+        player.yield_light = self.yield_light.on(self.controls.blinker);
         let here = Here {
             time: self.time,
             dist: self.dist,
