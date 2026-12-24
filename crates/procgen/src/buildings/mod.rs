@@ -1,5 +1,6 @@
 //! Generic buildings, drawn in the manner of the neighborhood and the era.
 
+pub(crate) mod airport;
 mod alley;
 mod commercial;
 pub mod district;
@@ -118,9 +119,12 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
             !crate::stations::replaces(tile, b)
                 && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
         })
-        .map(|b| {
+        .flat_map(|b| {
+            if let Some(known) = airport::corrected(b) {
+                return known.into_iter().map(Cow::Owned).collect();
+            }
             let known = crate::stations::above(b).or_else(|| fronts::corrected(b));
-            known.map_or(Cow::Borrowed(b), Cow::Owned)
+            vec![known.map_or(Cow::Borrowed(b), Cow::Owned)]
         })
         .collect();
     let lots = lot::lots(
@@ -240,7 +244,7 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         District::Downtown | District::UnionStation | District::LoDo
     );
     let h = l.height;
-    if fronts::draw(c, b, l, d) {
+    if fronts::draw(c, b, l, d) || airport::draw(c, b, l, d) {
         return;
     }
     if l.src.min_height > 0.5 {

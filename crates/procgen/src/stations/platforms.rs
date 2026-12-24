@@ -508,77 +508,118 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
     }
 }
 
-/// The airport's flat roof, on a row of closets and posts.
+/// The airport's roof: one flat slab over the end of the platform beside the
+/// station's hall, with closets at both ends.  The map splits the platform
+/// into halves, and one of them draws the roof.
 fn slab(s: &mut Site, d: &Deck, frame: Color, color: Color, name: &str, calls: &[Call]) {
-    let heading = d.toward.y.atan2(d.toward.x);
-    let half = d.half.x - 12.0;
-    let count = (half * 2.0 / 12.0).floor() as i32;
-    if count < 1 {
+    const CENTER: Vec2 = Vec2::new(27901.2, 10505.0);
+    const LONG: f32 = 18.0;
+    const WIDE: f32 = 6.2;
+    const BAYS: i32 = 4;
+    if !d.both && d.center.x > CENTER.x {
         return;
     }
-    let f = Frame::facing(s.local(d.at(0.0, 0.0)), heading);
-    let wide = (d.half.y - 0.9).clamp(1.6, 3.4);
+    let f = Frame::facing(s.local(CENTER.extend(d.top)), 0.0);
     let pal = &s.lib.palette;
     let (metal, post) = (pal.painted(color), pal.painted(frame));
-    let e = count as f32 * 6.0;
-    let h = 3.6;
+    let h = 4.0;
     for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
-        b.bar(metal, &f, -e, e, h + 0.12, h + 0.34, -wide, wide, 0);
         b.bar(
-            post,
+            metal,
             &f,
-            -e + 0.3,
-            e - 0.3,
-            h - 0.12,
-            h + 0.12,
-            -0.3,
-            0.3,
-            0,
+            -LONG,
+            LONG,
+            h + 0.45,
+            h + 0.7,
+            -WIDE,
+            WIDE,
+            skip::BOTTOM,
         );
-        for i in 0..=count {
-            let u = -e + 1.0 + i as f32 * (e * 2.0 - 2.0) / count as f32;
-            b.tube(
-                post,
-                f.at(u, 0.0, 0.0),
-                f.at(u, h, 0.0),
-                0.16,
-                0.16,
-                8,
-                false,
+        // The underside rises from the posts to thin edges.
+        for g in [f, f.flipped()] {
+            b.quad(
+                metal,
+                [
+                    g.at(-LONG, h + 0.45, WIDE),
+                    g.at(-LONG, h, 1.2),
+                    g.at(LONG, h, 1.2),
+                    g.at(LONG, h + 0.45, WIDE),
+                ],
             );
-            for k in [-1.0f32, 1.0] {
-                let tip = f.at(u, h + 0.12, k * (wide - 0.15));
-                b.tube(post, f.at(u, h - 0.05, 0.0), tip, 0.09, 0.04, 4, true);
+            let e = g.turned(PI / 2.0);
+            b.quad(
+                metal,
+                [
+                    e.at(-WIDE, h + 0.45, LONG),
+                    e.at(-1.2, h, LONG),
+                    e.at(1.2, h, LONG),
+                    e.at(WIDE, h + 0.45, LONG),
+                ],
+            );
+        }
+        let s = crate::facades::shelf_down(&f, 0.0, h);
+        b.rect(metal, &s, -LONG, LONG, -1.2, 1.2, 0.0);
+        for i in 0..=BAYS {
+            let u = (i as f32 / BAYS as f32 * 2.0 - 1.0) * (LONG - 1.6);
+            for k in [-0.9f32, 0.9] {
+                b.bar(
+                    post,
+                    &f,
+                    u - 0.14,
+                    u + 0.14,
+                    0.0,
+                    h,
+                    k - 0.14,
+                    k + 0.14,
+                    skip::CAPS,
+                );
             }
-            if fine && i < count {
-                for k in [-1.0f32, 1.0] {
-                    let g = f.shelf(u + e / count as f32, h + 0.11, k * wide * 0.55);
-                    b.rect(pal.lamp(Lamp::Ceiling), &g, -0.75, 0.75, -0.06, 0.06, 0.0);
+            if fine && i < BAYS {
+                for k in [-0.45f32, 0.45] {
+                    let g = u + LONG / BAYS as f32;
+                    b.rect(
+                        pal.lamp(Lamp::Ceiling),
+                        &s,
+                        g - 0.75,
+                        g + 0.75,
+                        k - 0.06,
+                        k + 0.06,
+                        0.02,
+                    );
                 }
             }
         }
-        for u in [-e * 0.62, e * 0.38] {
-            b.bar(metal, &f, u, u + 3.4, 0.0, 2.7, -0.9, 0.9, skip::BOTTOM);
+        for u in [-LONG - 4.6, LONG + 1.6] {
+            b.bar(
+                metal.shaded(0.72),
+                &f,
+                u,
+                u + 3.0,
+                0.0,
+                3.1,
+                -1.5,
+                1.5,
+                skip::BOTTOM,
+            );
             if fine {
                 for g in [f, f.flipped()] {
                     for k in 1..4 {
-                        let x = if g.r.dot(f.r) > 0.0 { u } else { -u - 3.4 };
-                        let x = x + k as f32 * 0.85;
-                        b.rect(post, &g, x - 0.01, x + 0.01, 0.1, 2.6, 0.905);
+                        let x = if g.r.dot(f.r) > 0.0 { u } else { -u - 3.0 };
+                        let x = x + k as f32 * 0.75;
+                        b.rect(post, &g, x - 0.012, x + 0.012, 0.1, 2.5, 1.505);
                     }
                 }
             }
         }
     }
-    for i in (0..count).step_by(3) {
-        let u = -e + 7.0 + i as f32 * 12.0;
+    for u in [-12.0f32, 0.0, 12.0] {
         let g = f.moved(u, 2.75, 0.0).turned(PI / 2.0);
         hanging_sign(&mut s.near, &s.lib.palette, &g, name, calls);
         let screen = f.moved(u - 3.0, 2.75, 0.0).turned(PI / 2.0);
         led(&mut s.near, &s.lib.palette, &screen, calls);
         for k in [0.0f32, 0.7] {
             let p = f.at(u + 3.0 + k, 0.0, 0.0) + s.origin.as_vec3();
-            s.add(Item::TrashCan, p, heading);
+            s.add(Item::TrashCan, p, 0.0);
         }
     }
 }

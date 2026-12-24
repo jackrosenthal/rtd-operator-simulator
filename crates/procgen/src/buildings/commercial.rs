@@ -1114,7 +1114,10 @@ pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let mut rng = l.rng(1);
     let p = c.palette;
     let boulder = l.district == District::BoulderCore;
-    let panel = if boulder || rng.chance(0.25) {
+    let airport = super::airport::covers(l.world);
+    let panel = if airport {
+        Skin::new(Surface::ConcretePanel.into(), rgb(0xe2c8a4))
+    } else if boulder || rng.chance(0.25) {
         Skin::new(Surface::BrickRed.into(), rgb(0xfff0e6))
     } else {
         Skin::new(
@@ -1124,7 +1127,11 @@ pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     };
     let trim = Skin::new(
         Surface::ConcretePanel.into(),
-        if boulder { rgb(0xf0d4a8) } else { WHITE },
+        match (boulder, airport) {
+            (true, _) => rgb(0xf0d4a8),
+            (_, true) => rgb(0xd0b48e),
+            _ => WHITE,
+        },
     );
     let rail = Skin::new(
         p.paint,
@@ -1291,8 +1298,8 @@ pub fn parking(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
                 u + 0.35,
                 if gate { first - 0.4 } else { 0.0 },
                 h - 1.0,
-                -0.4,
-                0.03,
+                if airport { -0.8 } else { -0.4 },
+                if airport { -0.25 } else { 0.03 },
                 skip::CAPS,
             );
         }

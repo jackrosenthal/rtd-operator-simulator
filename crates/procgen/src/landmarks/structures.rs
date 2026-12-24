@@ -627,19 +627,22 @@ pub fn airport_tower(s: &mut Stage) {
     );
     s.b.lathe(s.p.glass(Glass::Dark), o, &[(4.25, 20.0), (4.22, 21.0)], k);
     s.b.lathe(conc, o, &[(8.2, 87.0), (6.4, 87.2)], k);
-    s.b.lathe(s.p.glass(Glass::Green), o, &[(6.4, 87.2), (7.4, 91.6)], k);
+    s.b.lathe(s.p.glass(Glass::Dark), o, &[(8.22, 84.2), (8.24, 86.0)], k);
+    s.b.lathe(s.p.glass(Glass::Dark), o, &[(6.4, 87.2), (7.4, 91.6)], k);
     s.b.lathe(
         conc,
         o,
         &[
             (7.8, 91.6),
-            (7.8, 92.6),
-            (3.0, 93.4),
-            (3.0, 95.0),
-            (0.0, 95.0),
+            (7.8, 92.2),
+            (4.6, 92.8),
+            (4.6, 94.0),
+            (2.4, 94.2),
         ],
         k,
     );
+    let dome = [(2.9, 94.2), (3.2, 95.2), (2.5, 96.4), (0.0, 97.0)];
+    s.b.lathe(s.paint(0xf2f3f1), o, &dome, k);
     s.b.tube(
         s.paint(0xc8cacc),
         o + Vec3::Z * 95.0,
@@ -677,7 +680,7 @@ pub fn airport_terminal(s: &mut Stage) {
         surface: "MetalPanel".into(),
         color: color.into(),
         frame: "dfe2e2".into(),
-        glass: "Blue".into(),
+        glass: "Green".into(),
         bay: 3.0,
         story,
         window: [3.0, story - 0.6],
@@ -685,10 +688,17 @@ pub fn airport_terminal(s: &mut Stage) {
     };
     // Roads and ticketing on three levels step up toward the tents.
     s.block(
-        &glazed("b9b4a8", 6.2),
+        &solid("ConcretePanel", "c2a688"),
         &f,
         [-half_len, half_len],
-        [0.0, 13.0],
+        [0.0, 7.6],
+        [-half_w - 26.0, half_w + 26.0],
+    );
+    s.block(
+        &glazed("b9b4a8", 5.4),
+        &f,
+        [-half_len, half_len],
+        [7.6, 13.0],
         [-half_w - 26.0, half_w + 26.0],
     );
     s.block(
@@ -876,7 +886,7 @@ pub fn airport_terminal(s: &mut Stage) {
     for (y, bearing) in [(-half_len, -FRAC_PI_2), (half_len, FRAC_PI_2)] {
         let g = Frame::facing(Vec3::new(0.0, y, 0.0), bearing);
         s.b.rect(
-            s.p.glass(Glass::Blue),
+            s.p.glass(Glass::Green),
             &g,
             -mast * 1.5,
             mast * 1.5,
@@ -884,7 +894,7 @@ pub fn airport_terminal(s: &mut Stage) {
             21.0,
             0.1,
         );
-        s.b.rect(s.p.glass(Glass::Blue), &g, -mast, mast, 21.0, 25.0, 0.1);
+        s.b.rect(s.p.glass(Glass::Green), &g, -mast, mast, 21.0, 25.0, 0.1);
         if !s.far() {
             for i in -6..=6i32 {
                 let u = i as f32 * 5.0;

@@ -4735,7 +4735,7 @@ position = [39.862493, -104.673697]
 ground = 1636.1
 height = 99.7
 size = [5.9, 5.9]
-materials = "Pale concrete shaft with a flared cab, 327 ft"
+materials = "Pale concrete shaft that flares under a dark band, a dark cab, and a white dome, 327 ft"
 night = "White and red beacons"
 seen = [
   { route = "A", heading = "S", side = "left", distance = 1718.0 },
@@ -5794,3 +5794,83 @@ pattern = "solid"
 surface = "SidingPainted"
 color = "d8d2c0"
 roof = "6c6a66"
+
+[[landmark]]
+id = "dia-shadow-array"
+name = "Shadow Array"
+rank = 221
+status = "modeled"
+position = [39.84625, -104.67385]
+ground = 1631.0
+height = 12.0
+size = [153.0, 182.0]
+materials = "Beetle-killed spruce logs in lines on both slopes above the station"
+seen = [
+  { route = "A", heading = "N", side = "ahead", distance = 5.0 },
+]
+confidence = "confirmed"
+source = "Lines from DRAPP 2022 imagery; https://commons.wikimedia.org/wiki/File:Denver_Airport_Station,_4023,_16-04-23.jpg"
+
+[[landmark]]
+id = "dia-guide-signs"
+name = "Airport Guide Signs"
+rank = 222
+status = "modeled"
+position = [39.8449, -104.6756]
+ground = 1636.0
+height = 10.7
+size = [230.0, 226.0]
+materials = "Blue panels on gray steel frames across the roads to the terminal"
+seen = [
+  { route = "A", heading = "N", side = "ahead", distance = 150.0 },
+]
+confidence = "confirmed"
+source = "Places from DRAPP 2022 imagery, and wording from the project owner's photo of December 2, 2026"
+
+[[landmark]]
+id = "dia-concourse-a"
+name = "Concourse A"
+rank = 223
+status = "modeled"
+position = [39.853842, -104.6738]
+ground = 1636.6
+height = 5.5
+size = [1200.0, 130.0]
+materials = "White jet bridges and narrow-body airliners"
+seen = [
+  { route = "A", heading = "N", side = "ahead", distance = 560.0 },
+]
+confidence = "confirmed"
+source = "Bridges from USGS lidar, 2020; https://commons.wikimedia.org/wiki/File:Denver_A_Terminal.jpg"
+
+[[landmark]]
+id = "dia-concourse-b"
+name = "Concourse B"
+rank = 224
+status = "modeled"
+position = [39.858715, -104.673775]
+ground = 1636.4
+height = 5.5
+size = [1100.0, 170.0]
+materials = "White jet bridges and narrow-body airliners"
+seen = [
+  { route = "A", heading = "N", side = "ahead", distance = 1100.0 },
+]
+confidence = "confirmed"
+source = "Bridges from USGS lidar, 2020; https://commons.wikimedia.org/wiki/File:Central_portion_of_Concourse_B_at_Denver_International_Airport_(2021).jpg"
+
+[[landmark]]
+id = "dia-concourse-c"
+name = "Concourse C"
+rank = 225
+status = "modeled"
+position = [39.863047, -104.673754]
+ground = 1635.5
+height = 23.0
+size = [920.0, 170.0]
+materials = "White panels, bands of green glass, and a dark ground floor"
+seen = [
+  { route = "A", heading = "N", side = "ahead", distance = 1580.0 },
+]
+confidence = "confirmed"
+source = "Plan and heights from USGS lidar, 2020; https://commons.wikimedia.org/wiki/File:DEN_Air_Traffic_Control_Tower.jpg"

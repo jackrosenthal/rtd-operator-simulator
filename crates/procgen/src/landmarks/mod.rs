@@ -6,6 +6,7 @@
 //! the volumes with the entry's finishes, and code in the submodules adds what
 //! volumes cannot say.
 
+mod airfield;
 mod airport;
 mod art;
 mod civic;
@@ -369,6 +370,9 @@ fn draw(s: &mut Stage) {
         "stapleton-tower" => structures::stapleton_tower(s),
         "dia-terminal" => structures::airport_terminal(s),
         "dia-hotel" => airport::hotel(s),
+        "dia-shadow-array" => airfield::shadow_array(s),
+        "dia-guide-signs" => airfield::guide_signs(s),
+        id if id.starts_with("dia-concourse-") => airfield::concourse(s),
         "dia-control-tower" => structures::airport_tower(s),
         "westminster-bell-tower" => structures::bell_tower(s),
         "riverside-water-tower" => {
