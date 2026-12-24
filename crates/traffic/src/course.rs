@@ -388,6 +388,23 @@ impl Course {
         None
     }
 
+    /// The intersection whose signs and signals count at `x`: like
+    /// [`Self::gate`], but the next one as soon as a vehicle is well inside the
+    /// current one, when the next stop line follows right behind and is within
+    /// the way to stop from `speed`.
+    pub fn coming(&self, x: f64, range: f64, speed: f64) -> Option<Gate> {
+        /// Meters past a stop line.
+        const INSIDE: f64 = 4.0;
+        const BEHIND: f64 = 10.0;
+        let g = self.gate(x, range)?;
+        if g.enter > x - INSIDE || g.turn == Turn::Left {
+            return Some(g);
+        }
+        let reach = (g.exit + BEHIND).min(x + speed * (speed / 3.0 + 1.0) + 10.0);
+        let next = self.gate(g.exit + 0.01, reach - g.exit);
+        Some(next.filter(|n| n.enter < reach).unwrap_or(g))
+    }
+
     /// The next street within `range` meters which the course joins or crosses
     /// without a sign or a signal: the curb, and where the course is across.
     pub fn join(&self, x: f64, range: f64) -> Option<(f64, f64)> {

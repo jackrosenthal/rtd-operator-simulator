@@ -723,7 +723,7 @@ impl Traffic {
         let Some(gate) = self
             .player_course
             .as_ref()
-            .and_then(|c| c.gate(self.player_x, 200.0))
+            .and_then(|c| c.coming(self.player_x, 200.0, player.speed))
         else {
             return;
         };
@@ -1049,7 +1049,7 @@ impl Traffic {
             let length = self.vehicles[i].length();
             // Until the rear is out, too.
             let from = d.x - length;
-            d.gate = d.course.gate(d.x, 160.0);
+            d.gate = d.course.coming(d.x, 160.0, self.vehicles[i].speed);
             let leaving = d.course.gate(from, length);
             let both = [leaving, d.gate.clone()];
             let mut last = None;
