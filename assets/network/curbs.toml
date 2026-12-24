@@ -1,7 +1,8 @@
 # Curbs measured from aerial photos, where buses pull in at an angle, or where
 # the lanes do not reach the real curb.  `line` follows the face of the curb
 # with the pavement at the left.  The ground is paved for `road` meters at the
-# left, and raised for `walk` meters at the right.
+# left, and raised for `walk` meters at the right, both square to the way from the
+# first point to the last, so a curb around a corner takes two entries.
 #
 # A `slab` is pavement of another kind which reaches past the lanes.
 #
@@ -9,7 +10,7 @@
 # compass `heading`.  `sign` is the place of the pole.
 
 [[curb]]
-place = "14th Street and Walnut Street, southwest corner"
+place = "Walnut Street, south side, Gate H"
 line = [
   [40.0172897, -105.2773228],
   [40.0173141, -105.2772913],
@@ -19,10 +20,6 @@ line = [
   [40.0173396, -105.2771601],
   [40.0173379, -105.2771344],
   [40.0173325, -105.2771133],
-  [40.0173254, -105.2770922],
-  [40.0173146, -105.2770757],
-  [40.0172967, -105.2770640],
-  [40.0172688, -105.2770545],
 ]
 road = 5.0
 walk = 3.0
@@ -31,10 +28,38 @@ confidence = "confirmed"
 source = "DRAPP 2022, partly in shade"
 
 [[curb]]
-place = "Walnut Street and 15th Street, southwest corner"
+place = "14th Street and Walnut Street, southwest corner"
+line = [
+  [40.0173379, -105.2771344],
+  [40.0173325, -105.2771133],
+  [40.0173254, -105.2770922],
+  [40.0173146, -105.2770757],
+  [40.0172967, -105.2770640],
+  [40.0172688, -105.2770545],
+]
+road = 4.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "DRAPP 2022, partly in shade"
+
+[[curb]]
+place = "Walnut Street, south side, west of 15th Street"
 line = [
   [40.0175346, -105.2761198],
   [40.0175986, -105.2758445],
+  [40.0175986, -105.2758153],
+  [40.0175951, -105.2757918],
+]
+road = 4.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "DRAPP 2022, partly in shade"
+
+[[curb]]
+place = "Walnut Street and 15th Street, southwest corner"
+line = [
   [40.0175986, -105.2758153],
   [40.0175951, -105.2757918],
   [40.0175879, -105.2757684],
