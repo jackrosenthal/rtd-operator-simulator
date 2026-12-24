@@ -210,6 +210,11 @@ impl View {
         self.people.finish(&mut self.scene);
     }
 
+    /// How many streets are on the way.
+    pub fn waiting(&self) -> usize {
+        self.tiles.waiting()
+    }
+
     /// Whether streets or meshes are on the way to the graphics card.
     pub fn loading(&self) -> bool {
         self.tiles.waiting() > 0 || self.renderer.uploader().pending() > 0

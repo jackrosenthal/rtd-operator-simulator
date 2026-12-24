@@ -58,9 +58,15 @@ struct Loading {
     detail: String,
     sim: Option<Pending<Result<Sim>>>,
     earlier: Option<rtd_ops::career::ShiftRecord>,
-    since: std::time::Instant,
+    /// How many streets were on the way, and when that last changed.
+    waited: Option<(usize, std::time::Instant)>,
     lesson: Option<usize>,
+    /// Frames left to draw behind the loading screen, once all is there.
+    unseen: Option<u32>,
 }
+
+/// Frames until the exposure and the sharpness of a new picture settle.
+const UNSEEN: u32 = 12;
 
 pub struct Game {
     pub config: Config,
@@ -356,8 +362,9 @@ impl Game {
                 Sim::new(&catalog, world, job, realism, false)
             })),
             earlier,
-            since: std::time::Instant::now(),
+            waited: None,
             lesson,
+            unseen: None,
         });
     }
 
@@ -403,12 +410,26 @@ impl Game {
         }
         let Some(p) = &mut self.play else { return };
         let events = p.sim.stream(None, self.config.graphics.view_distance);
+        if let Some(left) = &mut l.unseen {
+            self.view.update(&p.sim, &p.devices, p.f, 0.02, events);
+            self.view.renderer.flush_uploads();
+            *left -= 1;
+            if *left == 0 {
+                self.sounds.set_paused(false);
+                self.screen = Screen::Play;
+            }
+            return;
+        }
         let ready = self.view.prepare(&p.sim, events) && p.sim.settled();
-        if ready || l.since.elapsed().as_secs() > 60 {
+        let left = self.view.waiting();
+        let since = match l.waited {
+            Some((before, since)) if before == left => since,
+            _ => l.waited.insert((left, std::time::Instant::now())).1,
+        };
+        if ready || since.elapsed().as_secs() > 60 {
+            l.unseen = Some(UNSEEN);
             self.view.renderer.reserve();
-            self.sounds.set_paused(false);
             self.view.rig.center();
-            self.screen = Screen::Play;
             self.view.cut();
         }
     }
@@ -505,7 +526,12 @@ impl Game {
             self.input.take_pressed(&self.config.bindings)
         };
         self.stage(dt, &target);
-        if let (Some(p), Screen::Play | Screen::Pause) = (&self.play, &self.screen) {
+        let drawn = match &self.screen {
+            Screen::Play | Screen::Pause => true,
+            Screen::Loading(l) => l.unseen.is_some_and(|left| left < UNSEEN),
+            _ => false,
+        };
+        if let Some(p) = self.play.as_ref().filter(|_| drawn) {
             camera = Some(self.view.camera(&p.sim, p.f));
         }
         let simulated = began.elapsed();
@@ -621,8 +647,9 @@ impl Game {
                 detail: String::new(),
                 sim: None,
                 earlier: None,
-                since: std::time::Instant::now(),
+                waited: None,
                 lesson: None,
+                unseen: None,
             });
         }
         if done {
