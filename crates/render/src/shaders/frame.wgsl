@@ -279,7 +279,13 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
     let start = p + vec3f(n.xy * 0.75, select(0.12, 0.7, n.z < 0.0) * n.z);
     let c = frame.precipitation * vec4f(start, 1.0);
     let edge = max(abs(c.x - 0.5), abs(c.y - 0.5)) * 2.0;
-    if edge > 0.98 { return vec2f(1.0 - state.roof * (1.0 - open_air(p, noise)), 0.0); }
+    var roof = state.roof;
+    if edge > 0.85 { roof = max(roof, roof_beyond(c.xyz)); }
+    if edge > 0.98 {
+        // The air just below a ceiling counts as open.
+        let below = start - vec3f(0.0, 0.0, 0.8 * (1.0 - abs(n.z)));
+        return vec2f(1.0 - roof * (1.0 - open_air(below, noise)), 0.0);
+    }
     let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
     var open = 0.0;
     var through = 0.0;
@@ -316,7 +322,7 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
         let ring = open_ring(c.xyz - vec3f(0.0, 0.0, drop), 36.0, samples(8, 3), noise);
         around = mix(0.12, 0.4, high) * smoothstep(0.0, 0.9, ring);
     }
-    let fade = smoothstep(0.85, 0.98, edge) * (1.0 - state.roof);
+    let fade = smoothstep(0.85, 0.98, edge) * (1.0 - roof);
     return vec2f(mix(max(open, around + open * 0.9), 1.0, fade), through * (1.0 - fade));
 }
 
@@ -350,8 +356,24 @@ fn open_air(p: vec3f, noise: f32) -> f32 {
     if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return 1.0; }
     let c = frame.precipitation * vec4f(p, 1.0);
     let open = open_around(c.xyz, 4.0, noise);
+    if all(abs(c.xy - 0.5) < vec2f(0.49)) { return open; }
     // Past the edge of the map, a roof goes on when the camera is under one.
-    return select(1.0 - state.roof * (1.0 - open), open, all(abs(c.xy - 0.5) < vec2f(0.49)));
+    return 1.0 - max(state.roof, roof_beyond(c.xyz)) * (1.0 - open);
+}
+
+// 1 where a roof covers the whole line of sight from the camera to the edge of
+// the map from above, for a position in that map near or past the edge.
+fn roof_beyond(c: vec3f) -> f32 {
+    let eye = (frame.precipitation * vec4f(0.0, 0.0, 0.0, 1.0)).xyz;
+    let way = c - eye;
+    let reach = min(0.48 / max(abs(way.x), abs(way.y)), 1.0);
+    var roof = 1.0;
+    for (var i = 0; i < 6 && roof > 0.0; i++) {
+        let q = eye + way * reach * f32(i) / 5.0;
+        let top = (textureSampleLevel(precipitation_map, point_sampler, q.xy, 0) - q.z) * frame.precipitation_depth;
+        roof = min(roof, smoothstep(0.2, 0.8, top));
+    }
+    return roof;
 }
 
 // 1 where rain falls on a main-camera-relative position, 0 under cover.  `n`

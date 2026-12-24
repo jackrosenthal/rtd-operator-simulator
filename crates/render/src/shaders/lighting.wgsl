@@ -545,7 +545,7 @@ fn through_air(color: vec3f, p: vec3f) -> vec3f {
     let shade = mix(1.0, 0.22, smoothstep(0.4, 1.0, frame.clouds));
     // Roofs keep the light off the air.
     var open = 1.0;
-    if state.roof > 0.0 || frame.visibility < HAZIEST {
+    if state.dry > 0.0 || frame.visibility < HAZIEST {
         open = 0.0;
         let noise = fract(dot(p, vec3f(7.13, 5.77, 9.31)));
         let count = samples(3, 1);
