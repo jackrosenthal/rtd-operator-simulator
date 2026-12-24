@@ -9,6 +9,7 @@ use rtd_core::geo::TileId;
 use rtd_core::network::{Mode, Network};
 use rtd_core::pack;
 use rtd_core::world::*;
+use rtd_world::surface::ribbon::Drift;
 use tiny_skia::{
     Color, FillRule, Paint, PathBuilder, Pixmap, PremultipliedColorU8, Stroke, Transform,
 };
@@ -231,17 +232,45 @@ impl Sheet {
             return;
         }
         let half = f64::from(e.width()) / 2.0;
-        for side in [-half, half] {
-            self.line(&offset(&p, side), 1.6, 0xFFFFFF, alpha, false);
-        }
         let cum = geom::cumulative(&p);
         let total = cum[cum.len() - 1];
+        // Lanes swing near the ends, as the game draws them.
+        let drift = Drift::new(&map.roads, EdgeIx(i));
+        let beside = |by: &dyn Fn(f64) -> f64| {
+            if drift.widest().is_none() {
+                return offset(&p, by(0.0));
+            }
+            let n = (total / 2.0).ceil().max(1.0) as usize;
+            let mut stops: Vec<f64> = (0..=n).map(|k| total * k as f64 / n as f64).collect();
+            stops.extend(&cum);
+            stops.sort_by(f64::total_cmp);
+            let at = |s| {
+                let (q, d) = geom::point_at(&p, &cum, s);
+                q - geom::left(d) * by(s)
+            };
+            stops.into_iter().map(at).collect()
+        };
+        let last = e.lanes.len() - 1;
+        self.line(
+            &beside(&|s| drift.lane(0, s) - half),
+            1.6,
+            0xFFFFFF,
+            alpha,
+            false,
+        );
+        self.line(
+            &beside(&|s| drift.lane(last, s) + half),
+            1.6,
+            0xFFFFFF,
+            alpha,
+            false,
+        );
         for (k, l) in e.lanes.iter().enumerate() {
             let middle = f64::from(e.lane_offset(k));
             if k > 0 {
                 let same = e.lanes[k - 1].forward == l.forward;
                 let rgb = if same { 0xFFFFFF } else { 0xFFE000 };
-                let q = offset(&p, middle - f64::from(l.width) / 2.0);
+                let q = beside(&|s| middle + drift.lane(k, s) - f64::from(l.width) / 2.0);
                 self.line(&q, 1.0, rgb, alpha / 5 * 4, false);
             }
             let rgb = match l.kind {
@@ -255,7 +284,7 @@ impl Sheet {
                 LaneKind::Median => 0xFF8C00,
             };
             let moving = matches!(l.kind, LaneKind::Drive | LaneKind::Bus | LaneKind::Express);
-            let line = offset(&p, middle);
+            let line = beside(&|s| middle + drift.lane(k, s));
             if !moving {
                 self.line(&line, 1.0, rgb, 170, false);
                 continue;
@@ -263,7 +292,7 @@ impl Sheet {
             // Arrows along the lane, and its turns at the far end.
             let along = |s: f64| {
                 let (q, d) = geom::point_at(&p, &cum, s);
-                let q = q - geom::left(d) * middle;
+                let q = q - geom::left(d) * (middle + drift.lane(k, s));
                 (q, if l.forward { d } else { -d })
             };
             let n = (total / 30.0).floor() as usize;
