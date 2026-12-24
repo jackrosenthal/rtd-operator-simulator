@@ -806,7 +806,10 @@ impl Play {
         let hint = hint
             .or_else(|| ticket.filter(|_| asked))
             .filter(|_| !covered);
-        let top = if training { 226.0 } else { 96.0 };
+        let top: f32 = if training { 226.0 } else { 96.0 };
+        // Late trips add a line to the clock.
+        let clock = ctx.memory(|m| m.area_rect(egui::Id::unique("clock")));
+        let top = clock.map_or(top, |r| top.max(r.bottom() + 8.0));
         hud::messages(ctx, &self.toasts, hint.as_deref(), sim.time, top);
         if let Some((text, done)) = sim.prompt() {
             hud::prompt(ctx, &config.bindings, &text, sim.other_prompt(), done);
