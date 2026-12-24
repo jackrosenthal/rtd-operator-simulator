@@ -35,7 +35,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 28;
+const GRAPH_VERSION: u32 = 29;
 
 pub struct Options {
     pub bbox: Option<Bounds>,
@@ -695,6 +695,9 @@ const REDRAWN: &[&[(f64, f64)]] = &[
     &[(39.70262, -104.98910), (39.70187, -104.98991)],
     // Route 287 out of US 36 & Broomfield Station by the northern roadway.
     &[(39.90679, -105.08645), (39.90698, -105.08751)],
+    // Short trips of 402L to gate D of Littleton/Mineral Station, around the
+    // one-way loop.
+    &[(39.58141, -105.02620), (39.58081, -105.02576)],
 ];
 
 /// Finds how far along a shape passes within `r` of a point, given the part of
