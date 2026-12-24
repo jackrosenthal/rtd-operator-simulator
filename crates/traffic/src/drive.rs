@@ -715,10 +715,12 @@ pub fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
             } else {
                 their.end + c.length
             };
+        // A bus may swing wide, and cross sooner than the lanes do.
+        let swing = if c.owner == Owner::Player { 12.0 } else { 0.0 };
+        let start = me.ahead + (zone.start - swing).max(0.0);
         past < 0.0
             || (joins || c.speed > 0.5)
-                && time_out(c, past)
-                    < time_over(me.ahead + zone.start, me.speed, me.accel, 14.0) + 0.5
+                && time_out(c, past) < time_over(start, me.speed, me.accel, 14.0) + 0.5
     })
 }
 
