@@ -5,6 +5,7 @@ use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{LaneKind, Line, LineKind, PropKind, RoadClass, Tile};
 use rtd_render::Surface;
 use rtd_world::Obstacle;
+use rtd_world::surface::{Ground, Level, TileSurface};
 
 use super::Site;
 use super::crossings::hang;
@@ -35,18 +36,18 @@ pub(super) fn build(s: &mut Site) {
             power_line(s, &l.points);
             continue;
         }
-        for path in off_streets(s.streets, l.kind, &path) {
+        for path in off_streets(s.streets, s.input.surface, l.kind, &path) {
             line(s, l.kind, &path);
         }
     }
 }
 
 /// The solid lines which `build` draws.
-pub(crate) fn solids(tile: &Tile, streets: &Streets) -> Vec<Obstacle> {
+pub(crate) fn solids(tile: &Tile, surface: &TileSurface, streets: &Streets) -> Vec<Obstacle> {
     let mut out = Vec::new();
     for l in &tile.lines {
         let Some(path) = path(l) else { continue };
-        for run in off_streets(streets, l.kind, &path) {
+        for run in off_streets(streets, surface, l.kind, &path) {
             let piece = |w: &[Vec3]| Obstacle::line(l.kind, w[0].as_dvec3(), w[1].as_dvec3());
             out.extend(run.windows(2).filter_map(piece));
         }
@@ -73,16 +74,15 @@ fn path(l: &Line) -> Option<Vec<Vec3>> {
 /// The parts of a line which do not block a street or a track.  The map draws
 /// the fences of a viaduct over the ways below, and keeps walls which a wider
 /// highway replaced.  Barriers along a city street, e.g., beside a bike lane, stay.
-fn off_streets(streets: &Streets, kind: LineKind, path: &[Vec3]) -> Vec<Vec<Vec3>> {
+/// Guardrail moves to the edge of the pavement.
+fn off_streets(
+    streets: &Streets,
+    surface: &TileSurface,
+    kind: LineKind,
+    path: &[Vec3],
+) -> Vec<Vec<Vec3>> {
     let barrier = matches!(kind, LineKind::Wall | LineKind::GuardRail);
-    let blocks = |p: Vec3, dir: Vec2| {
-        if !streets.tracks(p.truncate(), 1.6).is_empty() {
-            return true;
-        }
-        // The median's barrier stands there.
-        if barrier && streets.in_median(p.truncate(), crate::median::NARROW as f32) {
-            return true;
-        }
+    let in_street = |p: Vec3, dir: Vec2| {
         let street = |c| c <= RoadClass::Residential || c == RoadClass::Busway;
         streets
             .nearest(p.truncate(), 20.0, street)
@@ -91,7 +91,107 @@ fn off_streets(streets: &Streets, kind: LineKind, path: &[Vec3]) -> Vec<Vec<Vec3
                 h.curb() < -0.6 && (h.z - p.z).abs() < 3.0 && !along
             })
     };
+    let rail = kind == LineKind::GuardRail;
+    let blocks = |p: Vec3, dir: Vec2| {
+        if !streets.tracks(p.truncate(), 1.6).is_empty() {
+            return true;
+        }
+        // The median's barrier stands there.
+        if barrier && streets.in_median(p.truncate(), crate::median::NARROW as f32) {
+            return true;
+        }
+        !rail && in_street(p, dir)
+    };
+    let paths = if rail {
+        roadside(surface, path, in_street)
+    } else {
+        vec![path.to_vec()]
+    };
+    let mut runs = Vec::new();
+    for path in &paths {
+        runs.push(Vec::new());
+        clear(path, blocks, &mut runs);
+    }
+    runs.retain(|r: &Vec<Vec3>| r.len() > 1);
+    runs
+}
+
+/// Moves guardrail off the pavement.  Leaves out what lies too far in, and
+/// where `blocked` holds beside the pavement.
+fn roadside(
+    surface: &TileSurface,
+    path: &[Vec3],
+    blocked: impl Fn(Vec3, Vec2) -> bool,
+) -> Vec<Vec<Vec3>> {
+    /// Meters along the rail between points, and from one probe to the next.
+    const STEP: f32 = 4.0;
+    const PROBE: f32 = 0.1;
+    /// Farthest that a rail moves, and the room left beside the pavement.
+    const REACH: f32 = 3.0;
+    const ROOM: f32 = 0.3;
+    // `None` past the end of a tile or a deck.
+    let paved = |q: Vec2, z: f32| {
+        let h = surface.at(q.as_dvec2(), z.into(), 2.5)?;
+        let road = matches!(
+            h.ground,
+            Ground::Road(_) | Ground::Gutter | Ground::CurbFace
+        );
+        (h.level == Level::Base).then_some(road)
+    };
+    let mut points = Vec::new();
+    for w in path.windows(2) {
+        let dir = (w[1] - w[0]).truncate();
+        let n = (dir.length() / STEP).ceil().max(1.0) as usize;
+        points.extend((0..n).map(|i| (w[0].lerp(w[1], i as f32 / n as f32), dir)));
+    }
+    if let (Some(&p), Some(&(_, dir))) = (path.last(), points.last()) {
+        points.push((p, dir));
+    }
     let mut runs = vec![Vec::new()];
+    let mut side = 1.0;
+    for (p, dir) in points {
+        let dir = dir.normalize_or_zero();
+        // A deck has parapets.  The map may give the height of the land below.
+        let deck = |up: f32| {
+            surface
+                .at(p.truncate().as_dvec2(), (p.z + up).into(), 2.5)
+                .is_some_and(|h| h.level == Level::Bridge)
+        };
+        let moved = if deck(0.0) || deck(2.0) {
+            None
+        } else if paved(p.truncate(), p.z) == Some(true) {
+            let edge = |side: f32| {
+                let at = |k: i32| p.truncate() + dir.perp() * side * (k as f32 * PROBE);
+                (1..=(REACH / PROBE) as i32)
+                    .map(|k| (k, paved(at(k), p.z)))
+                    .find(|(_, paved)| *paved != Some(true))
+                    .filter(|(_, paved)| paved.is_some())
+                    .map(|(k, _)| k as f32 * PROBE + ROOM)
+            };
+            let same = runs.last().is_some_and(|r| !r.is_empty());
+            let (here, there) = (edge(side), edge(-side));
+            if here.is_none() || !same && there.is_some_and(|t| here.is_some_and(|h| t < h)) {
+                side = -side;
+            }
+            edge(side).map(|d| {
+                let q = p.truncate() + dir.perp() * side * d;
+                let ground = surface.at(q.as_dvec2(), p.z.into(), 2.5);
+                q.extend(ground.map_or(p.z, |h| h.z as f32))
+            })
+        } else {
+            (!blocked(p, dir)).then_some(p)
+        };
+        match moved {
+            Some(p) => runs.last_mut().unwrap().push(p),
+            None => runs.push(Vec::new()),
+        }
+    }
+    runs.retain(|r| r.len() > 1);
+    runs
+}
+
+/// Adds the parts of `path` where `blocks` does not hold to `runs`.
+fn clear(path: &[Vec3], blocks: impl Fn(Vec3, Vec2) -> bool, runs: &mut Vec<Vec<Vec3>>) {
     for w in path.windows(2) {
         let dir = (w[1] - w[0]).truncate();
         let n = dir.length().ceil().max(1.0) as usize;
@@ -113,8 +213,6 @@ fn off_streets(streets: &Streets, kind: LineKind, path: &[Vec3]) -> Vec<Vec<Vec3
             }
         }
     }
-    runs.retain(|r| r.len() > 1);
-    runs
 }
 
 fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
