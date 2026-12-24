@@ -17,8 +17,8 @@ use rtd_cabui::rail::{
 use rtd_cabui::signs::{Odk, Sign, SignKind, SoftKey};
 use rtd_cabui::{
     Block, Cluster, Device, DeviceInput, FareLevel, FareResult, Farebox, FareboxKey, Image, Key,
-    Maneuver, Occurrence, Operator, Progress, ShiftSelector, SignInput, StopPlan, Telltale,
-    Terminal, TripPlan, Turn, Validator,
+    Maneuver, Occurrence, Operator, PaperTicket, Progress, ShiftSelector, SignInput, StopPlan,
+    Telltale, Terminal, TicketFace, TicketKind, TripPlan, Turn, Validator,
 };
 use rtd_core::time::ServiceTime;
 use tiny_skia::{Pixmap, PixmapPaint, Transform};
@@ -752,6 +752,29 @@ fn other_signs(shots: &Shots) -> Result<()> {
     )
 }
 
+fn tickets(shots: &Shots) -> Result<()> {
+    for (name, kind) in [
+        ("ticket-three-hour", TicketKind::ThreeHour),
+        ("ticket-day", TicketKind::Day),
+    ] {
+        let mut ticket = PaperTicket::default();
+        ticket.update(
+            &DeviceInput {
+                ambient_light: 1.0,
+                ticket: Some(TicketFace {
+                    kind,
+                    route: "15".to_owned(),
+                    operator: "12345".to_owned(),
+                }),
+                ..scenario()
+            },
+            0.0,
+        );
+        shots.save(name, &mut ticket)?;
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
     let dir = args.next().context("usage: screens OUT_DIR [GTFS_DIR]")?;
@@ -766,5 +789,6 @@ fn main() -> Result<()> {
     controller(&shots)?;
     dash(&shots)?;
     train(&shots)?;
+    tickets(&shots)?;
     other_signs(&shots)
 }

@@ -329,7 +329,7 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
                     0,
                 );
                 p.label_within(b, &s.moved(0.0, 0.02, 0.01), h.title, &t, 6.4);
-                p.logo(b, &f.moved(mid, 5.75, 0.02), Logo::Red, 0.8);
+                p.logo(b, &f.moved(mid, 5.75, 0.02), Logo::OlderRed, 0.8);
                 if !fine {
                     continue;
                 }

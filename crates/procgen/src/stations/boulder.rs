@@ -582,7 +582,8 @@ fn streetside(b: &mut Builder, m: &Model, ground: &[f32; 7], foot: f32) {
     let c = f.moved(sign[0] + 1.6, ARCADE - 0.31, -0.1);
     let plate = m.palette.painted(rgb(0xe9e4d6));
     b.bar(plate, &c, -0.5, 0.5, -0.24, 0.24, -0.03, 0.0, 0);
-    m.palette.logo(b, &c.moved(0.0, 0.0, 0.01), Logo::Red, 0.34);
+    m.palette
+        .logo(b, &c.moved(0.0, 0.0, 0.01), Logo::OlderRed, 0.34);
 
     // Stairs behind a brick front, with the clock on top.
     let (f, len) = tower_front(m);

@@ -3,7 +3,7 @@
 use rtd_core::time::ServiceTime;
 
 use crate::Device;
-use crate::gfx::{Area, BLACK, Image, Painter, Rgb, Scene, area, bold, mono, regular, rgb};
+use crate::gfx::{Area, BLACK, Image, Mark, Painter, Rgb, Scene, area, bold, mono, regular, rgb};
 use crate::input::{DeviceInput, TicketFace, TicketKind};
 use crate::terminal::day_code;
 
@@ -82,7 +82,11 @@ fn print(face: &TicketFace, input: &DeviceInput) -> Scene {
     ] {
         s.circle((x, y), r, PALE);
         let k = r * 0.62;
-        s.logo(area(x - k, y - k * 0.45, x + k, y + k * 0.45), PAPER);
+        s.logo(
+            Mark::Current,
+            area(x - k, y - k * 0.45, x + k, y + k * 0.45),
+            PAPER,
+        );
     }
     // Logos up the edge, beside the foil.
     for k in 0..5 {
@@ -93,7 +97,7 @@ fn print(face: &TicketFace, input: &DeviceInput) -> Scene {
             rgb(0xb8bab8),
             Some((INK, 1.5)),
         );
-        s.logo(area(333.0, y + 20.0, 355.0, y + 32.0), INK);
+        s.logo(Mark::Current, area(334.0, y + 4.0, 354.0, y + 52.0), INK);
     }
     let foil = [0x8b9098, 0xe8edf4, 0xa9b0bc, 0xf6f8fa, 0x7c828c];
     for (i, color) in foil.iter().enumerate() {

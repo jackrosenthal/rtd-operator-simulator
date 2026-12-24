@@ -304,7 +304,12 @@ fn list(b: &mut Builder, p: &Palette, f: &Frame, side: f32, stop: &Stop) {
     face(b, p.sheeted(rgb(0xb9bdbf)), f, &outline);
     let (r0, r1) = span(side, near + 0.012, near + LIST - 0.012);
     b.panel(p.sheeted(BLACK), f, [r0, 0.012, r1, h - 0.05], 0.001);
-    p.logo(b, &f.moved(r1 - 0.05, h - 0.028, -0.003), Logo::Red, 0.026);
+    p.logo(
+        b,
+        &f.moved(r1 - 0.05, h - 0.028, -0.003),
+        Logo::OlderRed,
+        0.026,
+    );
     let print = f.moved((r0 + r1) / 2.0, 0.0, -0.003);
     let t = Text::new(Font::Sans, 0.044, WHITE);
     p.label_within(b, &print.moved(0.0, h - 0.108, 0.0), "ROUTES", &t, 0.29);
@@ -398,7 +403,7 @@ fn downtown(b: &mut Builder, p: &Palette, f: &Frame, stop: &Stop) {
             call,
         );
     }
-    p.logo(b, &f.moved(-u + 0.055, 0.03, -0.003), Logo::Red, 0.03);
+    p.logo(b, &f.moved(-u + 0.055, 0.03, -0.003), Logo::OlderRed, 0.03);
     let t = Text::new(Font::Sans, 0.023, BLACK).align(Align::Right);
     p.label(b, &print.moved(u - 0.02, 0.018, 0.0), "303.299.6000", &t);
 }
@@ -419,7 +424,12 @@ fn bus(b: &mut Builder, p: &Palette, f: &Frame, w: f32, logo: bool) {
     let shield = [-u * 0.86, w * 0.5, u * 0.86, w * 1.05];
     b.panel(dark, f, shield, 0.001);
     if logo {
-        p.logo(b, &f.moved(0.0, w * 0.78, -0.004), Logo::White, w * 0.36);
+        p.logo(
+            b,
+            &f.moved(0.0, w * 0.78, -0.004),
+            Logo::OlderWhite,
+            w * 0.36,
+        );
     } else {
         b.panel(dark, f, [-u * 0.7, w * 1.12, u * 0.7, w * 1.18], 0.001);
         b.panel(
@@ -501,7 +511,7 @@ pub(super) fn blade(
             p.label_within(near, &c.moved(0.0, v - 0.05, 0.0), &place, &small, w - 0.06);
             v -= 0.125;
         }
-        p.logo(near, &c.moved(0.13, 0.055, 0.0), Logo::Red, 0.045);
+        p.logo(near, &c.moved(0.13, 0.055, 0.0), Logo::OlderRed, 0.045);
     }
 }
 

@@ -652,9 +652,10 @@ evidence = "6226, 2025-05-05"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-red-continuous.svg"
+file = "rtd/current-red.svg"
+color = "#A50F2A"
 anchor = [0.045, 1.008]
-size = [0.66, 0.304]
+size = [0.66, 0.299]
 layer = 23
 fleet = ["6226"]
 uncertainty = 0.05
@@ -1150,7 +1151,7 @@ evidence = "6599L, 2026"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/square.svg"
+file = "rtd/older-badge.svg"
 anchor = [2.118, 1.933]
 size = [0.535, 0.535]
 layer = 20
@@ -1160,7 +1161,7 @@ evidence = "6626L"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/square.svg"
+file = "rtd/older-badge.svg"
 anchor = [11.965, 1.62]
 size = [0.57, 0.57]
 layer = 20
@@ -1170,7 +1171,7 @@ evidence = "6599L, 2026"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/square.svg"
+file = "rtd/older-badge.svg"
 anchor = [0.175, 0.94]
 size = [0.54, 0.54]
 layer = 20
@@ -1180,7 +1181,7 @@ evidence = "6613L, 2026"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/square.svg"
+file = "rtd/older-badge.svg"
 anchor = [-0.95, 2.285]
 size = [0.33, 0.33]
 layer = 20
@@ -1430,7 +1431,7 @@ evidence = "3007X"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/square.svg"
+file = "rtd/older-badge.svg"
 anchor = [2.018, 1.933]
 size = [0.535, 0.535]
 layer = 20
@@ -1440,7 +1441,7 @@ evidence = "3006X"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/square.svg"
+file = "rtd/older-badge.svg"
 anchor = [9.005, 1.595]
 size = [0.57, 0.57]
 layer = 20
@@ -1450,7 +1451,7 @@ evidence = "3007X; 3018L"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/square.svg"
+file = "rtd/older-badge.svg"
 anchor = [0.175, 0.94]
 size = [0.54, 0.54]
 layer = 20
@@ -1460,7 +1461,7 @@ evidence = "3007X"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/square.svg"
+file = "rtd/older-badge.svg"
 anchor = [-0.95, 2.285]
 size = [0.33, 0.33]
 layer = 20
@@ -1769,7 +1770,7 @@ evidence = "6257 and 6022; 6329, 2026"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [0.815, 1.254]
 size = [0.35, 0.161]
 layer = 20
@@ -1779,7 +1780,7 @@ evidence = "6026"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [1.57, 1.257]
 size = [0.34, 0.157]
 layer = 20
@@ -1799,7 +1800,7 @@ evidence = "6257 and 6022"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.043, 1.01]
 size = [0.435, 0.201]
 layer = 20
@@ -1819,7 +1820,7 @@ evidence = "6329, 2026"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.925, 2.779]
 size = [0.2, 0.092]
 layer = 20
@@ -2265,7 +2266,7 @@ evidence = "3635, 2026"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [1.52, 1.814]
 size = [0.46, 0.212]
 layer = 20
@@ -2275,7 +2276,7 @@ evidence = "RTD's 2025 ad guide"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [1.55, 1.814]
 size = [0.46, 0.212]
 layer = 20
@@ -2285,7 +2286,7 @@ evidence = "3640, GDT"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [0.01, 1.332]
 size = [0.47, 0.217]
 layer = 20
@@ -2295,7 +2296,7 @@ evidence = "3635, 2026"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [0.375, 2.759]
 size = [0.48, 0.221]
 layer = 20
@@ -2490,7 +2491,7 @@ evidence = "1526, GDT"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [1.482, 1.788]
 size = [0.335, 0.154]
 layer = 20
@@ -2500,7 +2501,7 @@ evidence = "1526, GDT"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [1.478, 1.788]
 size = [0.335, 0.154]
 layer = 20
@@ -2510,7 +2511,7 @@ evidence = "3706 and 3728, 2025"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.0, 1.309]
 size = [0.57, 0.263]
 layer = 20
@@ -2531,7 +2532,7 @@ evidence = "1526, GDT; the 3700 series lacks the name"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.375, 2.759]
 size = [0.48, 0.221]
 layer = 20
@@ -2809,7 +2810,7 @@ evidence = "the front of 1660"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [1.0, 0.82]
 size = [0.50, 0.231]
 layer = 20
@@ -2819,7 +2820,7 @@ evidence = "1660 and 1665; RTD's 2025 ad guide"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [0.95, 0.82]
 size = [0.50, 0.231]
 layer = 20
@@ -2829,7 +2830,7 @@ evidence = "1683, 2025; RTD's 2025 ad guide"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [0.0, 1.135]
 size = [0.40, 0.184]
 layer = 20
@@ -2839,7 +2840,7 @@ evidence = "1683, 2025; RTD's 2025 ad guide"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [0.77, 1.196]
 size = [0.45, 0.208]
 layer = 20
@@ -3201,7 +3202,7 @@ evidence = "1809 and 1803"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [6.85, 2.645]
 size = [0.78, 0.36]
 layer = 20
@@ -3211,7 +3212,7 @@ evidence = "1801"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [6.67, 2.645]
 size = [0.78, 0.36]
 layer = 20
@@ -3253,7 +3254,7 @@ evidence = "1801, 2016; 1812, 2026"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 color = "#1A9A98"
 anchor = [-0.005, 1.336]
 size = [0.3, 0.138]
@@ -3274,7 +3275,7 @@ evidence = "1802, 2016; 1812, 2026"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [0.465, 0.925]
 size = [0.48, 0.221]
 layer = 20
@@ -3589,7 +3590,7 @@ evidence = "9305 and 9354"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [0.27, 1.197]
 size = [0.38, 0.175]
 layer = 20
@@ -3607,7 +3608,7 @@ evidence = "9331 and 9310; a film inside the window"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [2.315, 1.525]
 size = [0.37, 0.171]
 layer = 20
@@ -3793,7 +3794,7 @@ evidence = "9305"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.005, 1.226]
 size = [0.58, 0.267]
 layer = 20
@@ -3823,7 +3824,7 @@ evidence = "9303"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.74, 2.47]
 size = [0.19, 0.087]
 layer = 20
@@ -4072,7 +4073,7 @@ evidence = "422V and 417V"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/square.svg"
+file = "rtd/current-badge-vehicle.svg"
 anchor = [1.585, 0.995]
 size = [0.21, 0.21]
 layer = 20
@@ -4082,7 +4083,7 @@ evidence = "416V and 417V"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/square.svg"
+file = "rtd/current-badge-vehicle.svg"
 anchor = [-0.75, 2.44]
 size = [0.3, 0.3]
 layer = 20
@@ -4102,7 +4103,7 @@ evidence = "417V and 483V"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/square.svg"
+file = "rtd/current-badge-vehicle.svg"
 anchor = [0.705, 2.495]
 size = [0.25, 0.25]
 layer = 20
@@ -4344,7 +4345,7 @@ evidence = "the curb side of 458T"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/square.svg"
+file = "rtd/current-badge-vehicle.svg"
 anchor = [3.35, 1.14]
 size = [0.32, 0.32]
 layer = 20
@@ -4354,7 +4355,7 @@ evidence = "458T, 2026"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/square.svg"
+file = "rtd/current-badge-vehicle.svg"
 anchor = [1.585, 0.995]
 size = [0.21, 0.21]
 layer = 20
@@ -4364,7 +4365,7 @@ evidence = "FlexRide's 416V has the same body"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/square.svg"
+file = "rtd/current-badge-vehicle.svg"
 anchor = [-0.76, 2.41]
 size = [0.32, 0.32]
 layer = 20
@@ -4384,7 +4385,7 @@ evidence = "458T, 2026"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/square.svg"
+file = "rtd/current-badge-vehicle.svg"
 anchor = [0.705, 2.495]
 size = [0.25, 0.25]
 layer = 20
@@ -4646,7 +4647,7 @@ evidence = "129; 310 and 344 match"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [1.052, 1.651]
 size = [0.385, 0.178]
 layer = 20
@@ -4751,7 +4752,7 @@ evidence = "129; 310 and 344 match"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [23.747, 1.651]
 size = [0.385, 0.178]
 layer = 20
@@ -4857,7 +4858,7 @@ evidence = "129; 310 and 344 match"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [23.747, 1.651]
 size = [0.385, 0.178]
 layer = 20
@@ -4962,7 +4963,7 @@ evidence = "129; 310 and 344 match"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [1.052, 1.651]
 size = [0.385, 0.178]
 layer = 20
@@ -5048,7 +5049,7 @@ evidence = "269, 275, and 110, 2026; 310"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.0, 1.501]
 size = [0.43, 0.198]
 layer = 20
@@ -5080,7 +5081,7 @@ evidence = "269, 275, and 110, 2026; 310"
 
 [[livery.graphic]]
 view = "rear"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.0, 1.501]
 size = [0.43, 0.198]
 layer = 20
@@ -5213,7 +5214,7 @@ evidence = "4024, at the end without a cab"
 
 [[livery.graphic]]
 view = "street"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [2.305, 1.964]
 size = [0.33, 0.152]
 layer = 20
@@ -5348,7 +5349,7 @@ evidence = "4024, at the end without a cab"
 
 [[livery.graphic]]
 view = "curb"
-file = "rtd/logo-white.svg"
+file = "rtd/older-white.svg"
 anchor = [2.305, 1.964]
 size = [0.33, 0.152]
 layer = 20
@@ -5758,7 +5759,7 @@ evidence = "4003 and 4046"
 
 [[livery.graphic]]
 view = "front"
-file = "rtd/logo-red.svg"
+file = "rtd/older-red.svg"
 anchor = [0.055, 1.883]
 size = [0.29, 0.134]
 layer = 20

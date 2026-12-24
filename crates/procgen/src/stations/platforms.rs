@@ -1468,7 +1468,7 @@ fn hanging_sign(b: &mut Builder, p: &Palette, f: &Frame, name: &str, calls: &[Ca
             &t,
             if whole { 1.45 } else { 1.08 },
         );
-        p.logo(b, &f.moved(u - logo, 0.25, 0.034), Logo::Red, 0.09);
+        p.logo(b, &f.moved(u - logo, 0.25, 0.034), Logo::OlderRed, 0.09);
         let mut pen = -u + 0.1;
         for c in calls.iter().take(2) {
             badge(b, p, &f.moved(pen + 0.08, 0.31, 0.034), c, 0.15);
@@ -1573,7 +1573,7 @@ pub(super) fn pylon(b: &mut Builder, p: &Palette, f: &Frame, title: &str, lines:
             z1 - 0.24,
             0.0,
         );
-        p.logo(b, &f.moved(u - 0.17, z1 - 0.13, 0.0), Logo::Red, 0.09);
+        p.logo(b, &f.moved(u - 0.17, z1 - 0.13, 0.0), Logo::OlderRed, 0.09);
         let t = Text::new(Font::Sans, 0.075, WHITE);
         p.label_within(b, &f.moved(-u + 0.1, z1 - 0.38, 0.002), title, &t, w - 0.2);
         let t = Text::new(Font::Sans, 0.055, WHITE);

@@ -665,7 +665,7 @@ e.g., "Lakewood Commons via Mosier Pl".
 | Light rail, windshield | Train number: `42` | RTD, photos |
 | Light rail, side | Amber capitals in a window: `GOLDEN`, `FLORIDA` | RTD, photos |
 | Light rail, inside | Red capitals: `L LINE` | RTD, photo 170 |
-| Commuter rail, side | Amber mixed case, about 16x176, with a red RTD logo in the right 32 columns: `B Line` | RTD, photo 214 |
+| Commuter rail, side | Amber mixed case, about 16x176, with a red RTD logo, 30x14 with a gap between R and T, at the right: `B Line` | RTD, photo 214 |
 | Commuter rail, front | Two amber lines, `Union` over `Station`, with a red RTD logo at the lower right | RTD, photos |
 
 ### Sign keypad

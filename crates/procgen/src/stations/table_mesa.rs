@@ -541,7 +541,7 @@ fn pylon(site: &mut Site, m: &Models, fine: bool) {
             let t = Text::new(Font::Sans, size, ink);
             p.label(b, &g.moved(0.0, v, 0.054), row, &t);
         }
-        p.logo(b, &g.moved(-0.46, 0.13, 0.054), Logo::Red, 0.1);
+        p.logo(b, &g.moved(-0.46, 0.13, 0.054), Logo::OlderRed, 0.1);
         let t = Text::new(Font::Sans, 0.062, ink);
         p.label(b, &g.moved(0.16, 0.14, 0.054), "5170 Table Mesa Dr.", &t);
     }

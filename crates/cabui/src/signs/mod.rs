@@ -232,7 +232,7 @@ impl Device for Sign {
         if self.lit && self.kind.logo_columns() > 0 {
             let logo = layout::logo();
             let x = (w - 1 - logo.width) as u32 * PITCH;
-            let y = (h - logo.height).saturating_sub(4) as u32 * PITCH;
+            let y = (h - logo.height).saturating_sub(4).max(1) as u32 * PITCH;
             scene.dots(x as f32, y as f32, PITCH as f32, logo, RED, None);
         }
         self.painter.draw(scene, image)

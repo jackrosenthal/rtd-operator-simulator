@@ -1169,7 +1169,7 @@ fn entrance(s: &mut Stage, f: &Frame) {
         s.p.logo(
             &mut s.b,
             &front.moved((a + z) / 2.0, 13.2, 0.06),
-            Logo::Red,
+            Logo::OlderRed,
             0.95,
         );
         let plate = front.moved((a + z) / 2.0, 4.0, 0.03);

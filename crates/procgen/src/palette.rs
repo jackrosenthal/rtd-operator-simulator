@@ -271,7 +271,7 @@ pub struct Palette {
     letters: Letters,
     atlas: TextureId,
     ink: [MaterialId; 3],
-    logos: [MaterialId; 3],
+    logos: [MaterialId; 5],
     windows: [MaterialId; 7],
     lamps: [MaterialId; Lamp::ALL.len()],
     /// White gloss paint, tinted per vertex.
@@ -311,23 +311,28 @@ pub enum Logo {
     White,
     /// White on a red square.
     Square,
+    /// With a gap between the R and the T, as on most signs in the field.
+    OlderRed,
+    OlderWhite,
 }
 
 impl Logo {
     /// Width over height.
     pub fn aspect(self) -> f32 {
-        if self == Logo::Square {
-            1.0
-        } else {
-            43.8 / 20.2
+        match self {
+            Logo::Red | Logo::White => 440.09 / 199.43,
+            Logo::Square => 1.0,
+            Logo::OlderRed | Logo::OlderWhite => 43.8 / 20.2,
         }
     }
 
     fn svg(self) -> &'static str {
         match self {
-            Logo::Red => include_str!("../../../assets/liveries/rtd/logo-red.svg"),
-            Logo::White => include_str!("../../../assets/liveries/rtd/logo-white.svg"),
-            Logo::Square => include_str!("../../../assets/liveries/rtd/square.svg"),
+            Logo::Red => include_str!("../../../assets/liveries/rtd/current-red.svg"),
+            Logo::White => include_str!("../../../assets/liveries/rtd/current-white.svg"),
+            Logo::Square => include_str!("../../../assets/liveries/rtd/current-badge.svg"),
+            Logo::OlderRed => include_str!("../../../assets/liveries/rtd/older-red.svg"),
+            Logo::OlderWhite => include_str!("../../../assets/liveries/rtd/older-white.svg"),
         }
     }
 }
@@ -419,7 +424,14 @@ impl Palette {
             ink: [ink(0.0, 0.0), ink(0.9, 0.0), ink(0.0, 260.0)],
             windows,
             lamps,
-            logos: [Logo::Red, Logo::White, Logo::Square].map(|l| {
+            logos: [
+                Logo::Red,
+                Logo::White,
+                Logo::Square,
+                Logo::OlderRed,
+                Logo::OlderWhite,
+            ]
+            .map(|l| {
                 up.add_material(&Material {
                     shading: Shading::Decal { wear: 0.0 },
                     roughness: 0.4,

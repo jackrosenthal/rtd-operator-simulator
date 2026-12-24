@@ -1328,7 +1328,7 @@ fn name(b: &mut Builder, p: &Palette, f: &Frame, title: Option<&str>) {
         );
     }
     let g = g.moved(-0.17, 0.0, 0.044);
-    p.logo(b, &g.moved(0.05, 2.143, 0.0), Logo::Red, 0.046);
+    p.logo(b, &g.moved(0.05, 2.143, 0.0), Logo::OlderRed, 0.046);
     let line = |b: &mut Builder, u: f32, v: f32, high: f32, text: &str| {
         let t = Text::new(Font::Sans, high, WHITE);
         p.label_within(b, &g.moved(u, v, 0.0), text, &t, 0.33);

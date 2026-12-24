@@ -13,6 +13,32 @@ above the rail.
 
 Modelers should start with [Buses in general](#buses-in-general) for any bus.
 
+## RTD logo
+
+RTD's logo has two forms.  In the current form, one bar joins the R, the T, and the D.
+In the older form, a diagonal gap splits the R from the T.  The logo pages of the
+[brand book][brand] (March 2025) show the current form, in PMS 186, #CE0E2D, with clear
+space as wide as the letters are high.  Most vehicles still wear the older form,
+and change when RTD rehabilitates or replaces them.
+
+| Where | Form | Evidence |
+|---|---|---|
+| Gillig, new scheme | Older, white on a red square | **C** (6613L, April 2026; 3018L, October 2026) |
+| Gillig, legacy scheme | Older | **C** (6022, October 2026; 6329, December 2026) |
+| Gillig 6226, front | Current, dark red | **C** (May 2025) |
+| New Flyer XD60, legacy and MetroRide | Older | **C** (9303 and MetroRide, May 2025) |
+| MCI, Flatiron Flyer and legacy | Older | **C** (3727, June 2026; 3611 and 3635, September 2026) |
+| BYD FreeRide | Older | **C** (1683, June 2025) |
+| Cutaways | Current, white on a red square | **C** (458T, June 2026; 483V, posted April 2025) |
+| Light rail | Older | **C** (110, 275, and 349, August 2026) |
+| Commuter rail, body and side sign | Older | **C** (4005, October 2024; sign, posted November 2023) |
+| Light rail console screen | Older | **C** (August 2026) |
+| Station signs, gates, and MY STOP signs | Older | **C** (MY STOP, June 2026) |
+| Printed schedules | Current | **C** (June 2026) |
+| Farebox card, tickets, Bike Zone posters, and shelter timetable cases | Current | **A** |
+| LYNX pylons and Union Station's gate screens | Current | **A**: photos from 2026 are too faint or blurry |
+| Wall signs of garages and halls | Older | **A** |
+
 ## Light rail: SD-100 and SD-160
 
 ### Telling the models apart
@@ -540,6 +566,7 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
 
 [sd160]: https://assets.new.siemens.com/siemens/assets/api/uuid:12aff7bd-650a-482f-b805-6f770b815add/Denver-SD160-Data-Sheet_original.pdf
 [seats]: https://www.rtd-denver.com/community/news/2023/a-new-era-of-comfort-new-light-rail-seat-covers-being-installed
+[brand]: https://www.rtd-denver.com/about-rtd/media-resources/brand-elements
 [star]: https://www.forestriverbus.com/brochures/StarTrans-Senator-II-Brochure.pdf
 [ski]: https://www.rtd-denver.com/routes-services/other-services/ski-n-ride
 [rp-cab]: https://www.railpictures.net/photo/509839/

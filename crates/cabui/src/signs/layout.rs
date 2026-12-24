@@ -405,24 +405,22 @@ pub fn train(text: &str, kind: SignKind) -> Dots {
     panel
 }
 
-/// RTD's logo as the red corner of commuter train signs shows it.
-const LOGO: [&str; 16] = [
-    "XXXXXXXXXXXXXXXXXXXXXXXXXXX...",
-    "X..........................X..",
-    "X.XXXXXX.XXXXX.XXXXXXXXXX...X.",
-    "X.X....X.....X.X...X.X...X..X.",
-    "X.X....X.....X.X...X.X....X..X",
-    "X.X....X.X...X.X...X.X.....X.X",
-    "X.XXXXXX.X...X.X...X.X.....X.X",
+/// RTD's logo as commuter train signs show it, read LED by LED from a photo of 2023.
+const LOGO: [&str; 14] = [
+    "XXXXXXXX..XXXXXXXXXXXXXXXXX...",
+    "X.......X..................X..",
+    "X.XXXXX..XXXXX.XXXXX.XXXXX..X.",
+    "X.X....X..X..X.X...X.X....X..X",
+    "X.X....X..X..X.X...X.X.....X.X",
+    "X.X....X..X..X.X...X.X.....X.X",
+    "X.XXXXX..X...X.X...X.X.....X.X",
     "X.......X....X.X...X.X.....X.X",
-    "X.XXXX.X.....X.X...X.X.....X.X",
-    "X.X..X..X....X.X...X.X.....X.X",
-    "X.X...X..X...X.X...X.X.....X.X",
+    "X.XXXX..X....X.X...X.X.....X.X",
     "X.X...X..X...X.X...X.X.....X.X",
     "X.X....X..X..X.X...X.X....X..X",
-    "X.X....X..X..X.X...X.X...X..X.",
-    "X.X.....X..X.X.X...X.XXXX...X.",
-    "XXX.....XXXX.XXX...XXXXXXXXX..",
+    "X.X.....X..X.X.X...X.XXXXX..X.",
+    "X.X......X..XX.X...X.......X..",
+    "X.X.......X....X...XXXXXXXX...",
 ];
 
 pub fn logo() -> Dots {

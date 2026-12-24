@@ -1174,7 +1174,7 @@ pub fn draw_label(name: &str, a: &mut Art) {
     }
 }
 
-const LOGO: &str = include_str!("../../../assets/liveries/rtd/square.svg");
+const LOGO: &str = include_str!("../../../assets/liveries/rtd/current-badge.svg");
 
 const FARE_TERMS: [&str; 13] = [
     "*Discount fares include the Airport Fare Zone and apply to",

@@ -715,7 +715,7 @@ fn information(b: &mut Builder, p: &Palette, l: Vec2, r: Vec2, level: usize) {
     for (g, u) in [(f, 0.0), (f.flipped(), -len)] {
         let g = g.moved(u, 0.0, 0.037);
         let left = 0.18;
-        p.logo(b, &g.moved(left + 0.1, 2.66, 0.0), Logo::Red, 0.07);
+        p.logo(b, &g.moved(left + 0.1, 2.66, 0.0), Logo::OlderRed, 0.07);
         let t = Text::new(Font::Sans, 0.075, WHITE).align(Align::Left);
         p.label_within(b, &g.moved(left, 2.48, 0.0), "INFORMATION", &t, 0.8);
         // Map of the station.

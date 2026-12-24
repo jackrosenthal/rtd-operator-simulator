@@ -6,9 +6,9 @@ use resvg::usvg::{Options, Resolvers, Tree};
 
 use super::theme;
 
-const LOGO: &str = include_str!("../../../../assets/liveries/rtd/square.svg");
+const LOGO: &str = include_str!("../../../../assets/liveries/rtd/current-badge.svg");
 /// Height of the letters, as a share of the square.
-const LETTERS: f32 = 20.1 * 0.982 / 54.0;
+const LETTERS: f32 = 199.43 / 600.0;
 const SIZE: f32 = 58.0;
 /// Barlow's capitals, in ems.
 const CAPITALS: f32 = 0.7;
@@ -25,7 +25,8 @@ pub fn title(ui: &mut Ui, date: &str, color: Color32) {
     let capitals = SIZE * CAPITALS;
     let logo = picture(ui, (capitals / LETTERS * scale).round() as u32);
     let size = logo.resolution_vec2() / scale;
-    let gap = SIZE * 0.35;
+    // RTD's brand book keeps text a letter's height away.
+    let gap = capitals;
     let whole = vec2(size.x + gap + galley.size().x, size.y);
     let (rect, response) = ui.allocate_exact_size(whole, Sense::hover());
     response.widget_info(|| {

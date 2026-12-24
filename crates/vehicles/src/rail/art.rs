@@ -365,8 +365,8 @@ fn draw() -> Signs {
             0x2a2a2a,
             "303.299.6000  rtd-denver.com/bike",
         );
-        let black = include_str!("../../../../assets/liveries/rtd/logo-red.svg")
-            .replace("#B5121B", "#1a1a1a");
+        let black = include_str!("../../../../assets/liveries/rtd/current-red.svg")
+            .replace("#CE0E2D", "#1a1a1a");
         a.svg(&black, v2(0.117, 0.2135), 0.0165);
         a.label(v2(0.166, 0.2175), 0.046, 0.0068, green, "Bike-n-Ride");
     });
@@ -428,7 +428,7 @@ fn draw() -> Signs {
         );
         a.label(v2(0.143, 0.2625), 0.036, 0.0060, blue, "Bike-n-Ride");
         a.svg(
-            include_str!("../../../../assets/liveries/rtd/square.svg"),
+            include_str!("../../../../assets/liveries/rtd/current-badge.svg"),
             v2(0.170, 0.252),
             0.0160,
         );

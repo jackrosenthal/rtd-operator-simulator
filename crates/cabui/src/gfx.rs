@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use resvg::usvg::{Group, Node, Options, Resolvers, Size, Tree};
 use skrifa::outline::OutlinePen;
 use skrifa::{DrawMemory, HintOptions, ScalerFont};
 use tiny_skia::{
@@ -220,8 +221,8 @@ pub enum Shape {
         width: f32,
         color: Rgb,
     },
-    /// RTD's logo.
     Logo {
+        mark: Mark,
         area: Area,
         color: Rgb,
     },
@@ -326,9 +327,10 @@ impl Scene {
         });
     }
 
-    /// RTD's logo, stretched to the area.
-    pub fn logo(&mut self, area: Area, color: Rgb) {
-        self.shapes.push(Shape::Logo { area, color });
+    /// RTD's logo, as large as fits in the area.  In a tall area, the logo reads
+    /// upward.
+    pub fn logo(&mut self, mark: Mark, area: Area, color: Rgb) {
+        self.shapes.push(Shape::Logo { mark, area, color });
     }
 
     pub fn circle(&mut self, center: (f32, f32), radius: f32, color: Rgb) {
@@ -512,10 +514,16 @@ impl Shape {
                     image.stroke_path(&path, &solid(*color), &stroke, id, None);
                 }
             }
-            Self::Logo { area, color } => {
-                let at =
-                    Transform::from_row(area.w / 125.0, 0.0, 0.0, area.h / 100.0, area.x, area.y);
-                for path in LOGO.iter() {
+            Self::Logo { mark, area, color } => {
+                let Art { size, paths } = mark.art();
+                let upward = area.h > area.w;
+                let (long, short) = (area.w.max(area.h), area.w.min(area.h));
+                let k = (long / size.width()).min(short / size.height());
+                let at = Transform::from_translate(area.x + area.w / 2.0, area.y + area.h / 2.0)
+                    .pre_rotate(if upward { -90.0 } else { 0.0 })
+                    .pre_scale(k, k)
+                    .pre_translate(-size.width() / 2.0, -size.height() / 2.0);
+                for path in paths {
                     image.fill_path(path, &solid(*color), FillRule::EvenOdd, at, None);
                 }
             }
@@ -561,38 +569,53 @@ impl Shape {
     }
 }
 
-/// The paths of `logo-red.svg`, which use only absolute `M`, `L`, `C`, and `Z`,
-/// on a canvas of 125 by 100.
-static LOGO: LazyLock<Vec<Path>> = LazyLock::new(|| {
-    let svg = include_str!("../../../assets/liveries/rtd/logo-red.svg");
-    svg.split(" d=\"")
-        .skip(1)
-        .filter_map(|d| outline(d.split('"').next()?))
-        .collect()
-});
+/// Forms of RTD's logo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    Current,
+    /// With a gap between the R and the T.
+    Older,
+}
 
-fn outline(d: &str) -> Option<Path> {
-    let mut b = PathBuilder::new();
-    let mut rest = d;
-    while let Some(command) = rest.chars().next() {
-        rest = &rest[1..];
-        let end = rest
-            .find(|c: char| c.is_ascii_uppercase())
-            .unwrap_or(rest.len());
-        let n: Vec<f32> = rest[..end]
-            .split([',', ' '])
-            .filter_map(|n| n.parse().ok())
-            .collect();
-        rest = &rest[end..];
-        match (command, n.as_slice()) {
-            ('M', &[x, y]) => b.move_to(x, y),
-            ('L', &[x, y]) => b.line_to(x, y),
-            ('C', &[x1, y1, x2, y2, x, y]) => b.cubic_to(x1, y1, x2, y2, x, y),
-            ('Z', _) => b.close(),
-            _ => return None,
+struct Art {
+    size: Size,
+    paths: Vec<Path>,
+}
+
+impl Mark {
+    fn art(self) -> &'static Art {
+        static CURRENT: LazyLock<Art> = LazyLock::new(|| {
+            Art::load(include_str!("../../../assets/liveries/rtd/current-red.svg"))
+        });
+        static OLDER: LazyLock<Art> =
+            LazyLock::new(|| Art::load(include_str!("../../../assets/liveries/rtd/older-red.svg")));
+        match self {
+            Self::Current => &CURRENT,
+            Self::Older => &OLDER,
         }
     }
-    b.finish()
+}
+
+impl Art {
+    fn load(svg: &str) -> Self {
+        fn collect(group: &Group, paths: &mut Vec<Path>) {
+            for node in group.children() {
+                match node {
+                    Node::Group(g) => collect(g, paths),
+                    Node::Path(p) => paths.extend(p.data().clone().transform(p.abs_transform())),
+                    _ => {}
+                }
+            }
+        }
+        let tree = Tree::from_str(svg, &Options::default(), &Resolvers::default())
+            .expect("bundled art is valid");
+        let mut paths = Vec::new();
+        collect(tree.root(), &mut paths);
+        Self {
+            size: tree.size(),
+            paths,
+        }
+    }
 }
 
 /// Of Liberation Sans, in ems.

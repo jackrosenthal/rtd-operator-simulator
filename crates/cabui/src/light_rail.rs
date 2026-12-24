@@ -1,7 +1,9 @@
 //! Displays and lit buttons in the cab of the Siemens SD-160.
 
 use crate::event::{Event, Sound};
-use crate::gfx::{Area, BLACK, Image, Painter, Rgb, Scene, WHITE, area, bold, mono, regular, rgb};
+use crate::gfx::{
+    Area, BLACK, Image, Mark, Painter, Rgb, Scene, WHITE, area, bold, mono, regular, rgb,
+};
 use crate::input::DeviceInput;
 use crate::rail::{Indication, RailInput};
 use crate::{Device, Key};
@@ -259,7 +261,7 @@ impl ConsoleDisplay {
         let mut s = Scene::new(p.ground);
         self.side_keys(&mut s, p);
         Self::effort(&mut s, p, rail.effort);
-        s.logo(area(131.0, 316.0, 215.0, 350.0), p.logo);
+        s.logo(Mark::Older, area(131.0, 316.0, 215.0, 350.0), p.logo);
 
         let doors = rail.cars.iter().any(|c| c.doors_left || c.doors_right);
         for tile in Indication::ALL {

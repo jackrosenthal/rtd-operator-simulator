@@ -54,7 +54,7 @@ pub(super) fn ticket_machine(b: &mut Builder, p: &Palette, fine: bool) {
     p.label_within(b, &f.moved(-0.22, 1.77, 0.364), "CASH & CARDS", &t, 0.6);
     let t = Text::new(Font::Sans, 0.055, WHITE);
     p.label(b, &g.moved(-0.09, 1.6, 0.003), "Welcome Aboard", &t);
-    p.logo(b, &g.moved(0.35, 1.455, 0.003), Logo::White, 0.05);
+    p.logo(b, &g.moved(0.35, 1.455, 0.003), Logo::OlderWhite, 0.05);
     // RTD's mountains, and stripes that run to the logo.
     for (k, c) in [(0.0, 0xd8283c), (0.014, 0xef7d2a), (0.028, 0xf5c93a)] {
         b.rect(

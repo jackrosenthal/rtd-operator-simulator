@@ -444,7 +444,7 @@ fn sign(site: &mut Site, g: &Garage, world: &[Vec2], shift: Vec2, floor: f32) {
     let t = Text::new(Font::Sans, 0.7, rgb(0x7b2f2a)).align(Align::Center);
     let max = (len * 0.6).min(12.0);
     for b in [&mut site.near, &mut site.far] {
-        p.logo(b, &f.moved(0.0, 1.2, 0.0), Logo::Red, 0.9);
+        p.logo(b, &f.moved(0.0, 1.2, 0.0), Logo::OlderRed, 0.9);
         p.label_within(b, &f, g.title, &t, max);
     }
 }
