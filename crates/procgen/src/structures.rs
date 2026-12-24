@@ -70,6 +70,8 @@ struct Ways {
     lines: Vec<Line>,
     /// Bored through rock, instead of built below a street.
     bored: bool,
+    /// For people alone.
+    walk: bool,
 }
 
 impl<'a> Works<'a> {
@@ -172,6 +174,7 @@ impl<'a> Works<'a> {
             lines.push((p, z, 2.2, true));
         }
         Ways {
+            walk: lines.iter().all(|l| !l.3),
             mouths,
             lines,
             bored,
@@ -194,8 +197,7 @@ impl<'a> Works<'a> {
     /// Whether `p` lies on a buried platform.  The map marks the paths along
     /// those as tunnels.
     fn on_platform(&self, ways: &Ways, p: Vec3) -> bool {
-        let foot = ways.lines.iter().all(|l| !l.3);
-        foot && self.platforms.iter().any(|q| q.near(p.truncate()))
+        ways.walk && self.platforms.iter().any(|q| q.near(p.truncate()))
     }
 
     /// Sides of a tunnel which are walls, and the middle of those which are open
@@ -259,6 +261,7 @@ pub fn build(
             mouths,
             lines,
             bored,
+            walk,
         } = &ways;
         let edges = works.edges.iter().filter(|e| b.part(**e) == s.part);
         let edges: Vec<&RoadEdge> = edges.map(|e| &b.roads.edges[e.ix()]).collect();
@@ -268,7 +271,7 @@ pub fn build(
                 let half = e.width() / 2.0;
                 let ceiling = |p: Vec3, x: f32| match bored {
                     true => lining(half, x),
-                    false => headroom(p, ground),
+                    false => headroom(p, ground, *walk),
                 };
                 tunnels::road_fixtures(&mut out, e, origin, m, ceiling, covered);
             }
@@ -321,12 +324,12 @@ pub fn build(
                 let (rim, gaps) = works.walls(&ways, rim);
                 open.extend(gaps);
                 let covered = |p: Vec3| works.covered(&ways, p);
-                tunnel(&mut out, s, &rim, ground, covered, m);
-                if lines.iter().any(|l| l.3) {
+                tunnel(&mut out, s, &rim, ground, covered, *walk, m);
+                if !walk {
                     lid(&mut out, s, &rim, ground, covered, terrain, m);
                 }
                 for c in mouths.iter().filter(|c| works.faced(&ways, c)) {
-                    portal(&mut out, c, ground, &works.platforms, m);
+                    portal(&mut out, c, ground, *walk, &works.platforms, m);
                 }
             }
             Level::Base => {}
@@ -419,16 +422,18 @@ pub(crate) fn solids(
                     // Traffic passes over a shallow tunnel.
                     let mid = (q.a + q.b) / 2.0;
                     let over = ground.ground(mid.truncate()).map_or(f32::INFINITY, |g| g.0);
-                    let z = [q.a.z.min(q.b.z), (q.a.z.max(q.b.z) + 4.0).min(over)];
+                    let [a, b] = eaves(&q, ground, ways.walk);
+                    let z = [q.a.z.min(q.b.z), a.z.min(b.z).min(over)];
                     add(q.a.truncate(), q.b.truncate(), 0.0, z);
                 }
                 let within = |c: &&Mouth| inside(c.p.as_dvec2()) && works.faced(&ways, c);
                 for c in ways.mouths.iter().filter(within) {
+                    let top = face(c, ground, ways.walk).1.min(c.z + LOW);
                     for side in [1.0, -1.0] {
                         let at = |x: f32| c.p + c.out.perp() * side * (c.half + x) - c.out * 0.25;
-                        let foot = at(1.6).extend(c.z);
+                        let foot = at(WING).extend(c.z);
                         if !works.platforms.iter().any(|p| p.beside(foot)) {
-                            add(at(0.3), at(1.3), 0.3, [c.z, c.z + LOW]);
+                            add(at(0.3), at(1.3), 0.3, [c.z, top]);
                         }
                     }
                 }
@@ -905,15 +910,33 @@ fn buried(p: Vec3, ground: &Drape) -> bool {
 }
 
 /// Meters from the floor of a tunnel to the ceiling, lower where the street
-/// above leaves little room.
-fn headroom(p: Vec3, ground: &Drape) -> f32 {
+/// above leaves little room.  A path fits below any street, but vehicles need
+/// their height.
+fn headroom(p: Vec3, ground: &Drape, walk: bool) -> f32 {
     match ground.ground(p.truncate()) {
         // Closer to the street, the light probes there would shine on the walls.
-        Some((z, _)) if z > p.z + 1.5 => (z - p.z - 1.3).clamp(LOW, TUNNEL),
+        Some((z, _)) if z > p.z + 1.5 => {
+            let gap = z - p.z;
+            let room = (gap - 1.3).clamp(LOW, TUNNEL);
+            if walk { room.min(gap - 0.4) } else { room }
+        }
         Some(_) => TUNNEL,
         // The surface leaves out ground which lies too close above.
         None => LOW,
     }
+}
+
+/// The ceiling above `p`.  Where `p` lies in the open, the height comes from
+/// the `middle` of the piece, so that no corner reaches up through a street.
+fn roof(p: Vec3, middle: Vec3, ground: &Drape, walk: bool) -> Vec3 {
+    let at = if buried(p, ground) { p } else { middle };
+    p + Vec3::Z * headroom(at, ground, walk)
+}
+
+/// Top of a tunnel's wall at both ends.
+fn eaves(q: &Side, ground: &Drape, walk: bool) -> [Vec3; 2] {
+    let middle = (q.a + q.b) / 2.0;
+    [q.a, q.b].map(|p| roof(p, middle, ground, walk))
 }
 
 fn tunnel(
@@ -922,22 +945,23 @@ fn tunnel(
     rim: &[Side],
     ground: &Drape,
     covered: impl Fn(Vec3) -> bool,
+    walk: bool,
     m: &GroundMaterials,
 ) {
     out.shaded(18, |out| {
         for side in rim {
-            sweep(out, side, m.wall, &[(0.0, 4.0), (0.0, 0.25), (0.25, 0.0)]);
-            let top = |p: Vec3| p + Vec3::Z * headroom(p, ground);
-            let foot = Vec3::Z * 4.0;
-            let (a, b) = (side.a, side.b);
-            out.quad(m.wall, [top(a), top(b), b + foot, a + foot]);
+            sweep(out, side, m.wall, &[(0.0, 0.25), (0.25, 0.0)]);
+            let [a, b] = eaves(side, ground, walk);
+            let foot = Vec3::Z * 0.25;
+            out.quad(m.wall, [a, b, side.b + foot, side.a + foot]);
         }
         for t in &s.triangles {
             let p = t.v.map(|i| s.positions[i as usize]);
-            if !covered((p[0] + p[1] + p[2]) / 3.0) {
+            let middle = (p[0] + p[1] + p[2]) / 3.0;
+            if !covered(middle) {
                 continue;
             }
-            let p = p.map(|p| p + Vec3::Z * headroom(p, ground));
+            let p = p.map(|p| roof(p, middle, ground, walk));
             out.tri(m.wall, [p[0], p[2], p[1]]);
         }
     });
@@ -959,7 +983,7 @@ fn lid(
     // Models of stations may pave the same place, so stay just below.
     let top = |p: Vec3| {
         let z = terrain(p.truncate()) - 0.1;
-        p.with_z(z.max(p.z + headroom(p, ground) + 0.2))
+        p.with_z(z.max(p.z + headroom(p, ground, false) + 0.2))
     };
     for t in &s.triangles {
         let p = t.v.map(|i| s.positions[i as usize]);
@@ -1128,11 +1152,38 @@ fn arch_portal(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials
     }
 }
 
+/// From the opening of a tunnel to the ends of the wall around it.
+const WING: f32 = 1.6;
+
+/// Bottom and top of the wall above a tunnel's opening.
+fn face(c: &Mouth, ground: &Drape, walk: bool) -> (f32, f32) {
+    let lintel = c.z + headroom((c.p - c.out * 3.0).extend(c.z), ground, walk);
+    let above = |x: f32, back: f32| ground.ground(c.p + c.out.perp() * x - c.out * back);
+    let h = c.half;
+    let top = [-h, 0.0, h]
+        .map(|x| above(x, 1.5).map_or(lintel + 0.8, |g| g.0 + 0.4))
+        .into_iter()
+        .fold(f32::MIN, f32::max)
+        .clamp(lintel + if walk { 0.3 } else { 0.8 }, lintel + 4.0);
+    if !walk {
+        return (lintel, top);
+    }
+    // The wall ends below a street which reaches this far.
+    let street = [-h - WING, -h, 0.0, h, h + WING]
+        .into_iter()
+        .filter_map(|x| above(x, 0.3))
+        .filter(|g| matches!(g.1, Ground::Road(_) | Ground::Gutter | Ground::Shoulder))
+        .map(|g| g.0 - 0.05)
+        .fold(f32::MAX, f32::min);
+    (lintel, top.min(street.max(lintel)))
+}
+
 /// Face of the hill around a tunnel's opening.
 fn portal(
     out: &mut Builder,
     c: &Mouth,
     ground: &Drape,
+    walk: bool,
     platforms: &[Platform],
     m: &GroundMaterials,
 ) {
@@ -1141,16 +1192,8 @@ fn portal(
     }
     let n = c.out.perp();
     let at = |x: f32, back: f32, z: f32| (c.p + n * x + c.out * back).extend(z);
-    let lintel = c.z + headroom((c.p - c.out * 3.0).extend(c.z), ground);
-    let above = |x: f32| {
-        let q = c.p + n * x - c.out * 1.5;
-        ground.ground(q).map_or(lintel + 0.8, |g| g.0 + 0.4)
-    };
-    let (h, wide) = (c.half, c.half + 1.6);
-    let top = above(0.0)
-        .max(above(-h))
-        .max(above(h))
-        .clamp(lintel + 0.8, lintel + 4.0);
+    let (lintel, top) = face(c, ground, walk);
+    let (h, wide) = (c.half, c.half + WING);
     // Riders walk past the portal along a platform.
     let foot = |x: f32| {
         let beside = platforms.iter().any(|p| p.beside(at(x, -0.3, c.z)));
