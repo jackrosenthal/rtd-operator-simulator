@@ -129,7 +129,8 @@ impl Drive<'_> {
         let pattern = &net.patterns[trip.pattern.ix()];
         let path = RoadPath::from_shape(&self.world.roads, &net.shapes[pattern.shape.ix()]);
         let timeline = day.timeline(self.vehicle, self.trip);
-        let (mut x, mut end) = (LENGTH, path.length() - 5.0);
+        let last = pattern.stops.last().map_or(f64::MAX, |s| s.dist as f64);
+        let (mut x, mut end) = (LENGTH, last.min(path.length() - 5.0));
         if let Some((p, reach)) = self.near {
             let (along, _) = path.project(p, 0.0..path.length());
             if path.at(along).0.truncate().distance(p) > reach {
