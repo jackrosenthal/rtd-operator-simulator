@@ -86,6 +86,7 @@ pub(crate) fn bake(m: &mut VehicleModel) {
                 .collect();
             brighten(mesh, &mut lit);
             keep_out(mesh, &mut lit);
+            even(mesh, &mut lit);
             for (i, [sky, indoor]) in lit.into_iter().enumerate() {
                 if indoor > 0 {
                     [mesh.occlusion[i], mesh.indoor[i]] = [sky, indoor];
@@ -128,6 +129,39 @@ fn brighten(mesh: &MeshData, lit: &mut [[u8; 2]]) {
                 around.sort_unstable();
                 let usual = f32::from(around[around.len() / 2]);
                 lit[i][k] = old[i][k].max((usual * LEAST) as u8);
+            }
+        }
+    }
+}
+
+/// Averages neighbors on curved surfaces, where a crease sees less past the
+/// next facet than the middle of a facet does.
+fn even(mesh: &MeshData, lit: &mut [[u8; 2]]) {
+    let normal = |i: u32| mesh.normals[i as usize];
+    let mut edges: Vec<(u32, u32)> = mesh
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .flat_map(|t| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])])
+        .flat_map(|(a, b)| [(a, b), (b, a)])
+        .filter(|&(a, b)| normal(a).dot(normal(b)) > 0.8 && lit[b as usize][1] > 0)
+        .collect();
+    edges.sort_unstable();
+    edges.dedup();
+    let curved: Vec<&[(u32, u32)]> = edges
+        .chunk_by(|a, b| a.0 == b.0)
+        .filter(|n| lit[n[0].0 as usize][1] > 0)
+        .filter(|n| n.iter().any(|&(a, b)| normal(a).dot(normal(b)) < 0.9995))
+        .collect();
+    for _ in 0..2 {
+        let old = lit.to_vec();
+        for near in &curved {
+            let i = near[0].0 as usize;
+            for k in 0..2 {
+                let sum: u32 = near.iter().map(|e| u32::from(old[e.1 as usize][k])).sum();
+                let mean = sum / near.len() as u32;
+                lit[i][k] = u8::midpoint(old[i][k], mean as u8).max(k as u8);
             }
         }
     }

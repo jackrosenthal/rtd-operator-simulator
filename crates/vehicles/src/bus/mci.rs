@@ -524,7 +524,7 @@ fn windows(b: &mut Builder, p: &Plan, right: bool) {
     }
     b.sheet(&side, &band.minus(&holes), 0.002, rim(0.002, 0.02));
     grille(b, &side, &vent, (Mat::Satin, 0x3c3e41));
-    b.set(Mat::Glass, 0xffffff);
+    b.set(Mat::Glass, 0x606060);
     for w in &l.windows {
         let g = w.glass(1);
         let g = if right { g.minus(&door) } else { g };

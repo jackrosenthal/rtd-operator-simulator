@@ -1359,7 +1359,7 @@ impl Cab<'_> {
                 rim(0.0, 0.0),
             );
             for uv in &mut b.mesh.uvs[start..] {
-                *uv = v2(uv.x / size.x + 0.5, 0.5 - uv.y / size.y);
+                *uv = v2(uv.x / size.x + 0.5, 0.5 + uv.y / size.y);
             }
         });
         if self.detail == Detail::Player {

@@ -2178,7 +2178,7 @@ evidence = "3642, 3615, 3706, 3713, 3721, and 3728, 2025, from above"
 id = "flatiron-flyer"
 vehicles = ["mci-d4500ct-3600"]
 fleet = ["3601-3659", "3661-3674"]
-base = "#1E2A66"
+base = "#1A2450"
 groups = ["coach-decals"]
 evidence = "3608, 3611, 3635, and 3640; the guide adds a white mountain mark at the rear of the roof edge, which no photo shows"
 

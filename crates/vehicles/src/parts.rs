@@ -152,7 +152,9 @@ impl Window {
             b.set(Mat::Satin, BLACK);
             b.sheet(patch, &self.opening(1).minus(&glass), 0.0, rim(0.0, 0.0));
         }
-        b.set(Mat::Glass, 0xffffff);
+        // Riders sit behind darker glass than the operator.
+        let riders = self.min.x > 1.8;
+        b.set(Mat::Glass, if riders { 0xb4b4b4 } else { 0xffffff });
         b.sheet(patch, &glass, -0.006, rim(0.0, 0.0));
     }
 

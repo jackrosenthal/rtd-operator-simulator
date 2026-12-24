@@ -16,6 +16,7 @@ use crate::patch::Flat;
 use crate::region::Region;
 
 const COAT: u32 = 0x131416;
+const SHEET: u32 = 0x34373b;
 const EDGE: u32 = 0xb4c8c2;
 /// Share of the travel in which the latch opens, before the door moves.  Falls
 /// on a key of the paths below.
@@ -104,8 +105,9 @@ fn arow(b: &mut Builder) {
         b.set(Mat::Matte, COAT);
     };
     // Lower panel of aluminum sheet, hollow toward the operator.
-    metal(b);
+    b.set(Mat::Matte, SHEET);
     board(b, &LOWER, 0.0, 0.034, 0.003);
+    metal(b);
     // Plate under the operator's elbow, set back from the riders' side.
     let knee = [
         (0.070, 0.602),
