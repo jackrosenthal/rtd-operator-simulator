@@ -1843,7 +1843,17 @@ impl Sim {
         let gap = |back: f64| {
             let (p, h) = course.at(stop_dist - back);
             let out = DVec2::from_angle(h - FRAC_PI_2);
-            curb(world, p + (out * half).extend(0.0), out, 5.0)
+            let side = p + (out * half).extend(0.0);
+            let curb = curb(world, side, out, 5.0)?;
+            // Lawn before the curb is no place for a bus.
+            let lawn = (1..)
+                .map(|i| 0.2 * f64::from(i))
+                .take_while(|d| *d < curb)
+                .find(|d| {
+                    let hit = world.ground(side.truncate() + out * *d, side.z);
+                    hit.is_some_and(|g| matches!(g.ground, Ground::Land(_)))
+                });
+            Some(lawn.map_or(curb, |d| d - 0.2))
         };
         let nearest = [1.0, 5.0, 9.0].into_iter().filter_map(gap).reduce(f64::min);
         let right = nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.2));
