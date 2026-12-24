@@ -6,6 +6,8 @@ const SUN_LUX = 128000.0;
 const SUN_COLOR = vec3f(1.0, 0.965, 0.925);
 const GROUND_ALBEDO = vec3f(0.2, 0.19, 0.17);
 const AERIAL_RANGE = 200.0;
+// Visibility in meters where haze stops, and fog near the ground takes over.
+const HAZIEST = 60000.0;
 
 struct Medium {
     rayleigh: vec3f,
@@ -17,8 +19,8 @@ fn medium(r: f32) -> Medium {
     let sea = r - 6360.0;
     let above = max(r - GROUND, 0.0);
     let dr = exp(-sea / 8.0);
-    // Colorado's dry air carries little haze, held near the ground.
-    let haze = clamp(3.0e4 / max(frame.visibility, 1000.0), 0.12, 3.0);
+    // Clean air alone ends the view near 270 km, and haze takes the rest.
+    let haze = max(3000.0 / max(frame.visibility, HAZIEST) - 0.0111, 0.0) / 4.44e-3;
     let dm = exp(-above / 1.6) * haze;
     let ozone = max(0.0, 1.0 - abs(sea - 25.0) / 15.0);
     var m: Medium;

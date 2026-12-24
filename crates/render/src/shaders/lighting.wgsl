@@ -521,7 +521,7 @@ fn through_air(color: vec3f, p: vec3f) -> vec3f {
     let shade = mix(1.0, 0.22, smoothstep(0.4, 1.0, frame.clouds));
     // Roofs keep the light off the air.
     var open = 1.0;
-    if state.roof > 0.0 || frame.visibility < 60000.0 {
+    if state.roof > 0.0 || frame.visibility < HAZIEST {
         open = 0.0;
         let noise = fract(dot(p, vec3f(7.13, 5.77, 9.31)));
         let count = samples(3, 1);
@@ -530,8 +530,8 @@ fn through_air(color: vec3f, p: vec3f) -> vec3f {
         }
     }
     var c = color * air.a + air.rgb * shade * open;
-    if frame.visibility < 60000.0 {
-        let beta = 3.0 / frame.visibility;
+    if frame.visibility < HAZIEST {
+        let beta = 3.0 / frame.visibility - 3.0 / HAZIEST;
         let z0 = max(frame.offset.z, 0.0);
         // Fog thins with height.
         let scale = 350.0;

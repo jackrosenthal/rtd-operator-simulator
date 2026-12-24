@@ -26,7 +26,9 @@ pub struct Weather {
     pub clouds: f32,
     /// Thin high cloud, 0..1.
     pub cirrus: f32,
-    /// Meteorological visibility in meters.  Denver often exceeds 100 km.
+    /// Meters at which a dark object keeps 5% of its contrast.  The Front
+    /// Range has 250 km on its clearest days, 40 to 110 km on most days, and
+    /// less in smoke.
     pub visibility: f32,
     /// Falling now, 0..1: 1 is a downpour.
     pub rain: f32,
@@ -52,7 +54,7 @@ impl Weather {
         Self {
             clouds: 0.2,
             cirrus: 0.3,
-            visibility: 120_000.0,
+            visibility: 250_000.0,
             rain: 0.0,
             snow: 0.0,
             wetness: 0.0,
@@ -64,7 +66,7 @@ impl Weather {
     pub fn overcast() -> Self {
         Self {
             clouds: 1.0,
-            visibility: 30_000.0,
+            visibility: 100_000.0,
             ..Self::clear()
         }
     }
@@ -72,7 +74,7 @@ impl Weather {
     pub fn raining(amount: f32) -> Self {
         Self {
             clouds: 0.95,
-            visibility: 12_000.0 - 8_000.0 * amount,
+            visibility: falling_visibility(amount, 4_000.0),
             rain: amount,
             wetness: 0.6 + 0.4 * amount,
             ..Self::clear()
@@ -82,13 +84,19 @@ impl Weather {
     pub fn snowing(amount: f32) -> Self {
         Self {
             clouds: 1.0,
-            visibility: 4_000.0 - 3_200.0 * amount,
+            visibility: falling_visibility(amount, 800.0),
             snow: amount,
             wetness: 0.3,
             snow_cover: 0.8,
             ..Self::clear()
         }
     }
+}
+
+/// From an overcast day's visibility at 0 to `heaviest` at 1.
+fn falling_visibility(amount: f32, heaviest: f32) -> f32 {
+    let dry = Weather::overcast().visibility;
+    dry * heaviest / (heaviest + (dry - heaviest) * amount)
 }
 
 impl Default for Environment {
