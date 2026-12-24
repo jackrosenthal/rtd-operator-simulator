@@ -366,7 +366,7 @@ pub fn build(
         .collect();
     for p in &input.tile.props {
         let at = Vec2::new(p.pos[0], p.pos[1]);
-        if crate::stations::plaza::replaces(p) {
+        if crate::stations::plaza::replaces(p) || crate::buildings::fells(p) {
             continue;
         }
         if let PropKind::Tree { height, conifer } = p.kind {

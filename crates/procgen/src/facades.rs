@@ -447,7 +447,14 @@ pub fn reveal(b: &mut Builder, f: &Frame, s: Skin, [u0, u1, v0, v1]: [f32; 4], d
     });
 }
 
-fn fill(b: &mut Builder, p: &Palette, f: &Frame, wall: Skin, o: &Opening, detail: Detail) {
+pub(crate) fn fill(
+    b: &mut Builder,
+    p: &Palette,
+    f: &Frame,
+    wall: Skin,
+    o: &Opening,
+    detail: Detail,
+) {
     let r = [o.u0, o.u1, o.v0, o.v1];
     let near = detail == Detail::Near;
     let depth = match o.fill {

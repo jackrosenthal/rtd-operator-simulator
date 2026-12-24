@@ -3,6 +3,7 @@
 mod alley;
 mod commercial;
 pub mod district;
+mod fronts;
 mod homes;
 mod industrial;
 mod lot;
@@ -23,6 +24,8 @@ use crate::passage::Passage;
 use crate::streets::{Hit, Streets};
 use crate::{Placed, TileInput};
 
+pub(crate) use fronts::fells;
+
 use district::District;
 use lot::Lot;
 
@@ -30,6 +33,8 @@ use lot::Lot;
 pub(crate) struct Ctx<'a> {
     pub palette: &'a Palette,
     pub streets: &'a Streets,
+    /// Elevation of the pavement at a world position.
+    ground: &'a dyn Fn(Vec2) -> f32,
     origin: DVec3,
     /// Finest detail of the tile, which places the lights.
     finest: Detail,
@@ -38,6 +43,11 @@ pub(crate) struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// Tile space from meters east and north of Union Station.
+    fn local(&self, p: Vec2) -> Vec2 {
+        (p.as_dvec2() - self.origin.truncate()).as_vec2()
+    }
+
     /// Lamp that shines all around, in tile space.
     pub fn point(&self, at: Vec3, color: [f32; 3], candela: f32, range: f32) {
         let l = Light::point(self.origin + at.as_dvec3(), color, candela, range);
@@ -82,14 +92,6 @@ pub const MIDDLE: f32 = 900.0;
 pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: Detail) -> Built {
     let tile = input.tile;
     let origin = origin(tile);
-    let c = Ctx {
-        palette,
-        streets,
-        origin,
-        finest,
-        lights: RefCell::default(),
-        always: RefCell::default(),
-    };
     let names = |h: &Hit| {
         let name = input.roads.edges[h.edge.ix()].name?;
         Some(input.roads.names[name as usize].as_str())
@@ -99,6 +101,15 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         let hit = input.surface.at(p.as_dvec2(), z as f64, 2.0);
         hit.map_or(z, |h| h.z as f32)
     };
+    let c = Ctx {
+        palette,
+        streets,
+        ground: &ground,
+        origin,
+        finest,
+        lights: RefCell::default(),
+        always: RefCell::default(),
+    };
     let shown: Vec<Cow<Building>> = tile
         .buildings
         .iter()
@@ -107,7 +118,10 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
             !crate::stations::replaces(tile, b)
                 && !crate::landmarks::replaces(crate::kit::centroid(&ring).as_dvec2())
         })
-        .map(|b| crate::stations::above(b).map_or(Cow::Borrowed(b), Cow::Owned))
+        .map(|b| {
+            let known = crate::stations::above(b).or_else(|| fronts::corrected(b));
+            known.map_or(Cow::Borrowed(b), Cow::Owned)
+        })
         .collect();
     let lots = lot::lots(
         shown.iter().map(Cow::as_ref),
@@ -226,6 +240,9 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         District::Downtown | District::UnionStation | District::LoDo
     );
     let h = l.height;
+    if fronts::draw(c, b, l, d) {
+        return;
+    }
     if l.src.min_height > 0.5 {
         return part(c, b, l, d);
     }

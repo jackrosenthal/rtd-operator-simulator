@@ -9,6 +9,7 @@ use glam::Vec2;
 use rtd_render::{
     GlassRain, Image, Mapping, Material, MaterialId, Shading, Surface, TextureId, Uploader, srgb,
 };
+use serde::Deserialize;
 
 use crate::kit::{Builder, Color, Frame, Skin, WHITE};
 
@@ -19,7 +20,7 @@ pub const SHOP_ROOM: Vec2 = Vec2::new(9.0, 4.2);
 /// Color of the palest roofs, a neutral gray.
 pub const PALE_ROOF: u32 = 0xf0f0f0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Glass {
     /// Clear panes with homes behind.
     Home,
@@ -33,7 +34,7 @@ pub enum Glass {
     Shop,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Font {
     /// Close to the Helvetica on RTD's signs.
     Sans,
@@ -90,7 +91,7 @@ impl Text {
     }
 }
 
-const FONTS: [&[u8]; 4] = [
+pub(crate) const FONTS: [&[u8]; 4] = [
     include_bytes!("../fonts/LiberationSans-Bold.ttf"),
     include_bytes!("../fonts/Overpass-Bold.ttf"),
     include_bytes!("../fonts/BebasNeue.ttf"),
@@ -291,6 +292,8 @@ pub struct Palette {
     pub sheeting: MaterialId,
     /// Two-sided clear glass, e.g., a shelter's walls.
     pub clear: MaterialId,
+    /// Two-sided dark film over other glass.
+    pub film: MaterialId,
     /// Two-sided frosted glass or polycarbonate.
     pub frosted: MaterialId,
     /// Unlit depth behind openings, e.g., a parking deck.
@@ -444,6 +447,7 @@ impl Palette {
                 ..Material::plain([1.0; 3], 0.45)
             }),
             clear: glass(0xe8f0ee, 0.12, 0.02),
+            film: glass(0x0d0f11, 0.85, 0.03),
             frosted: glass(0xe4ebea, 0.55, 0.35),
             void: up.add_material(&Material {
                 weathered: false,

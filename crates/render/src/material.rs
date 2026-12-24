@@ -99,6 +99,11 @@ surfaces! {
 }
 
 impl Surface {
+    /// Average sRGB color of the texture, as `0xrrggbb`.
+    pub fn average(self) -> u32 {
+        self.info().color
+    }
+
     /// Without a pattern, so the shader may shift copies to hide the repeat.
     fn is_loose(self) -> bool {
         use Surface::*;

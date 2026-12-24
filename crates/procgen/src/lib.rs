@@ -10,6 +10,7 @@ pub mod horizon;
 pub mod kit;
 pub mod lamplight;
 pub mod landmarks;
+mod letters;
 pub mod markings;
 pub mod names;
 pub mod noise;

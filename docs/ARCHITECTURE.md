@@ -135,6 +135,12 @@ research:
 
 - `assets/service/`: divisions, route-to-division and route-to-vehicle
   assignments, station layouts, fares, and rail operating limits
+- `assets/facades/<district>.toml`: street fronts of buildings which people
+  recognize, described from photos: rows of windows, bands, piers, awnings, and
+  signs.  A front follows a wall of the map's building, and an entry corrects
+  that building's height and roof.  List a new file in `FILES` in
+  `crates/procgen/src/buildings/fronts.rs`.  Debug builds read the files when
+  the game starts, so a change needs no build.
 - `assets/vehicles/<id>.toml`: one `VehicleSpec` per vehicle type
 
 Mark each entry's `confidence` as `confirmed` (an authoritative source states
