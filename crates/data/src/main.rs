@@ -28,6 +28,7 @@ mod layers;
 mod layout;
 mod matching;
 mod observations;
+mod operator_signs;
 mod osm;
 mod paths;
 mod pavement;
@@ -110,6 +111,9 @@ enum Command {
     /// Measure the colors of the packed roofs from aerial photos, for the next
     /// `build`.
     Roofs,
+    /// Choose posts for operator turn signs, and write them to
+    /// `assets/service/operator_signs.toml`.
+    OperatorSigns,
     /// Look inside the packs.
     #[command(subcommand)]
     Inspect(inspect::Inspect),
@@ -147,6 +151,7 @@ fn main() -> Result<()> {
         Command::People { keep } => people::build(&data, keep),
         Command::Voice => voice::build(&data),
         Command::Roofs => roofs::run(&data),
+        Command::OperatorSigns => operator_signs::run(&data),
         Command::Imagery(i) => imagery::run(&data, &i),
         Command::Inspect(i) => inspect::run(&data, i),
         Command::Observations(o) => observations::run(o),

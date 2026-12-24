@@ -33,7 +33,6 @@ use crate::trees::{Species, Trees};
 use crate::{Placed, TileInput};
 pub use items::{Item, PlatformHead};
 pub(crate) use items::{face, galvanized, rounded};
-pub use turns::{Mount, Panel, Purpose, Turn, TurnSign, turn_sign};
 
 /// A tile's furniture.  Indices in the other fields point into `instances`.
 #[derive(Default)]
@@ -256,7 +255,11 @@ impl<'a> Site<'a> {
     /// Nearest place beside the street with `room` meters on every side, for
     /// furniture that would stand on the pavement.
     pub fn beside(&self, p: [f32; 3], room: f32) -> Option<Vec3> {
-        const REACH: f32 = 6.0;
+        self.open(p, room, 6.0)
+    }
+
+    fn open(&self, p: [f32; 3], room: f32, reach: f32) -> Option<Vec3> {
+        const STEP: f32 = 0.75;
         let open = |q: Vec2| self.street(q, p[2]).filter(|h| !h.1).map(|h| h.0);
         let clear = |q: Vec2| {
             let around = [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y];
@@ -264,18 +267,19 @@ impl<'a> Site<'a> {
             open(q).filter(|_| free).map(|z| q.extend(z))
         };
         let c = Vec2::new(p[0], p[1]);
-        let rings = (1..=8).flat_map(|r| {
+        let rings = (1..=(reach / STEP) as usize).flat_map(|r| {
             (0..16).map(move |k| {
                 let a = k as f32 * std::f32::consts::TAU / 16.0;
-                c + Vec2::from_angle(a) * (r as f32 / 8.0 * REACH)
+                c + Vec2::from_angle(a) * (r as f32 * STEP)
             })
         });
         std::iter::once(c).chain(rings).find_map(clear)
     }
 
-    /// Like `beside`, or the place itself where pavement lies all around.
+    /// Like `beside`, but searches farther, or keeps the place itself where
+    /// pavement lies all around.
     pub fn clear(&self, p: [f32; 3], room: f32) -> Vec3 {
-        self.beside(p, room).unwrap_or_else(|| self.stand(p))
+        self.open(p, room, 12.0).unwrap_or_else(|| self.stand(p))
     }
 
     pub fn add(&mut self, item: Item, at: Vec3, heading: f32) -> usize {
