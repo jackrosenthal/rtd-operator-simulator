@@ -43,7 +43,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         var e = ambient * open;
         // Shafts: what the shadows remove from the average haze.
         let seen = sun_visibility(p, vec3f(0.0), noise);
-        e += key_light() * phase * beta * (seen - 0.55) * 0.5;
+        e += key_light() * phase * beta * (seen - 0.55 * cloud_light_at(p)) * 0.5;
         e += street_lamps(p).light * beta * 0.12;
         let cell = light_cell(p);
         for (var k = cell.x; k < cell.x + min(cell.y, 24u); k++) {
