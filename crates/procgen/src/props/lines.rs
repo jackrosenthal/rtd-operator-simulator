@@ -390,22 +390,62 @@ fn terrace(s: &mut Site, path: &[Vec3]) -> bool {
 /// Panels between posts, level along each panel.
 fn sound_wall(s: &mut Site, path: &[Vec3], h: f32, wood: bool, r: &mut Rng) {
     const PANEL: f32 = 4.9;
-    let (panel, post, thick) = if wood {
+    let mid = path[path.len() / 2].truncate() + s.origin.truncate().as_vec2();
+    let names = &s.input.roads.names;
+    let turnpike = !wood
+        && s.streets
+            .named(mid, 60.0, |n| {
+                names[n as usize].ends_with("Boulder Turnpike")
+            })
+            .is_some();
+    let (panel, post, half, thick) = if wood {
         let boards = shade(rgb(0xc8b090), r.range(0.75, 1.0));
-        (Skin::new(Surface::SidingWood.into(), boards), 0.12, 0.08)
+        let skin = Skin::new(Surface::SidingWood.into(), boards);
+        (skin, skin.shaded(0.92), 0.08, 0.08)
+    } else if turnpike {
+        let blocks = Skin::new(Surface::ConcreteBlock.into(), rgb(0xe6eada));
+        let cast = Skin::new(Surface::Plaster.into(), rgb(0xbab9a6));
+        (blocks, cast, 0.25, 0.2)
     } else {
         let tan = r.pick(&[rgb(0xe8d8c0), rgb(0xd8c8b4), rgb(0xf0e4d4), rgb(0xd4ccc4)]);
-        (Skin::new(Surface::ConcreteWall.into(), tan), 0.3, 0.2)
+        let skin = Skin::new(Surface::ConcreteWall.into(), tan);
+        (skin, skin, 0.2, 0.2)
     };
     wall(s, path, panel, h, thick);
+    if turnpike {
+        // A brown course runs below the cap.
+        let brown = Skin::new(Surface::ConcreteBlock.into(), rgb(0xa69f9a));
+        for w in path.windows(2) {
+            let side = (w[1] - w[0]).with_z(0.0).normalize_or(Vec3::X);
+            let side = side.cross(Vec3::Z) * (thick / 2.0 + 0.02);
+            for (a, z, side) in [(w[0], w[1], side), (w[1], w[0], -side)] {
+                let (low, high) = (side + Vec3::Z * (h - 0.85), side + Vec3::Z * (h - 0.25));
+                for b in [&mut s.near, &mut s.far] {
+                    b.quad(brown, [a + low, z + low, z + high, a + high]);
+                }
+            }
+        }
+    }
     let mut next = 0.0;
     for w in path.windows(2) {
         let len = w[0].distance(w[1]);
         while next < len {
-            let foot = w[0].lerp(w[1], next / len) - Vec3::Z * 0.4;
-            let head = foot + Vec3::Z * (h + 0.55);
-            s.near
-                .tube(panel.shaded(0.92), foot, head, post, post, 4, true);
+            let foot = w[0].lerp(w[1], next / len);
+            let f = Frame {
+                o: foot,
+                ..Frame::wall(w[0], w[1])
+            };
+            s.near.bar(
+                post,
+                &f,
+                -half,
+                half,
+                -0.4,
+                h + 0.08,
+                -half,
+                half,
+                skip::BOTTOM,
+            );
             next += PANEL;
         }
         next -= len;
