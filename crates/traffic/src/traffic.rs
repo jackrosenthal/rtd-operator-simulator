@@ -2679,6 +2679,7 @@ impl Traffic {
         };
         let (front, course) = at(d.x);
         let old: Vec<Pose> = v.sections.iter().map(|s| s.pose).collect();
+        let from = v.front().truncate();
         let depth = |v: &Vehicle| {
             v.sections
                 .iter()
@@ -2721,13 +2722,27 @@ impl Traffic {
                 d.squeeze = d.squeeze.max(0.5);
             }
         }
-        if let Some((deep, center, _)) = hit {
+        // Of two who drive side by side, whoever is ahead goes on, and the
+        // other falls back.
+        let beside = hit.and_then(|(_, _, other)| {
+            let o = self.space.bodies.iter().find(|b| b.owner == other)?;
+            let (way, nose) = (v.heading(), o.rect.center + o.rect.axis * o.rect.half.x);
+            let pace = o.velocity.dot(way);
+            let ahead = (from - nose).dot(way) > 0.0;
+            (other != Owner::Player && v.speed.min(pace) > 3.0).then_some((ahead, pace))
+        });
+        if beside.is_some_and(|b| b.0) {
+            d.squeeze += 2.0 * DT;
+        } else if let Some((deep, center, _)) = hit {
             d.squeeze += 2.0 * DT;
             d.cause = Cause::Touching;
-            if v.speed > 3.0 && deep < 0.3 {
+            if v.speed > 3.0 && (deep < 0.3 || beside.is_some()) {
                 // Scrapes along, and brakes.
                 v.acceleration = -5.0;
                 v.speed -= 5.0 * DT;
+                if let Some((_, pace)) = beside.filter(|_| deep >= 0.3) {
+                    v.speed = v.speed.min(pace);
+                }
                 d.wanted_aside = d.aside;
             } else {
                 d.aside = was;
