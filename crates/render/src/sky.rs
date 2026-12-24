@@ -19,6 +19,11 @@ struct Image {
     view: wgpu::TextureView,
 }
 
+/// Texels per edge of the tiling noise.
+const NOISE_SIZE: u32 = 128;
+/// The smallest level still holds the broadest shapes, which are 4 per tile.
+const NOISE_MIPS: u32 = 5;
+
 impl Image {
     fn new(gpu: &Gpu, label: &str, spec: TextureSpec) -> Self {
         let texture = spec.create(gpu, label);
@@ -143,7 +148,15 @@ impl Sky {
             noise: Image::new(
                 gpu,
                 "noise",
-                volume(128, 128, 128, wgpu::TextureFormat::Rgba8Unorm),
+                TextureSpec {
+                    mips: NOISE_MIPS,
+                    ..volume(
+                        NOISE_SIZE,
+                        NOISE_SIZE,
+                        NOISE_SIZE,
+                        wgpu::TextureFormat::Rgba8Unorm,
+                    )
+                },
             ),
             blank: Image::new(gpu, "blank", flat(1, 1)),
             blank_cube,
@@ -199,7 +212,8 @@ impl Sky {
                 Some(&out),
             ],
         );
-        let pipeline = compute(gpu, &code, "noise_main", &l);
+        let fill = compute(gpu, &code, "noise_main", &l);
+        let shrink = compute(gpu, &code, "noise_shrink_main", &l);
         let dummy = TextureSpec {
             volume: true,
             ..TextureSpec::new(
@@ -210,13 +224,21 @@ impl Sky {
             )
         }
         .create(gpu, "blank volume");
-        let frame = shared.frame_group(gpu, &view(&dummy), covers);
-        let mut pass = encoder.begin_compute_pass(&Default::default());
-        pass.set_pipeline(&pipeline);
-        pass.set_bind_group(0, &frame, &[]);
-        pass.set_bind_group(1, &self.inputs(gpu, shared, [false; 4], None, 0), &[]);
-        pass.set_bind_group(2, &bind(gpu, &out, &[Res::View(&self.noise.view)]), &[]);
-        pass.dispatch_workgroups(32, 32, 32);
+        let inputs = self.inputs(gpu, shared, [false; 4], None, 0);
+        let level = |i| view_of(&self.noise.texture, Dim::D3, i..i + 1, 0..1);
+        for i in 0..NOISE_MIPS {
+            let (pipeline, larger) = match i {
+                0 => (&fill, view(&dummy)),
+                _ => (&shrink, level(i - 1)),
+            };
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &shared.frame_group(gpu, &larger, covers), &[]);
+            pass.set_bind_group(1, &inputs, &[]);
+            pass.set_bind_group(2, &bind(gpu, &out, &[Res::View(&level(i))]), &[]);
+            let groups = (NOISE_SIZE >> i).div_ceil(4);
+            pass.dispatch_workgroups(groups, groups, groups);
+        }
     }
 
     /// Binds the tables marked ready, and blanks for the rest.

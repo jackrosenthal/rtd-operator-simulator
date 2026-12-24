@@ -34,6 +34,11 @@ struct Mapped {
     planar: bool,
 }
 
+// Geometric mean of a pixel's sides on the surface, where `p` lies.
+fn pixel_size(p: vec3f) -> f32 {
+    return sqrt(length(dpdx(p)) * length(dpdy(p))) * view.footprint;
+}
+
 fn unpack_normal(t: vec4f, strength: f32) -> vec3f {
     let xy = (t.xy * 2.0 - 1.0) * strength;
     return vec3f(xy, sqrt(max(1.0 - dot(xy, xy), 0.05)));
@@ -315,8 +320,9 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
 
     // Broad stains and fine speckle, from tiling noise.
     let place = select(v.wrapped, v.object, (m.flags & MAT_OBJECT) != 0u);
-    let blot = tile_noise(place / 32.0 + inst.seed);
-    let fine = tile_noise(place / 4.0 + inst.seed * 3.0);
+    let pixel = pixel_size(v.position);
+    let blot = tile_noise(place / 32.0 + inst.seed, pixel / 32.0);
+    let fine = tile_noise(place / 4.0 + inst.seed * 3.0, pixel / 4.0);
 
     var height = 0.5;
     if m.surfaces.x != NONE {
@@ -369,10 +375,10 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let k = frame.dormant * mix(0.7, 1.0, smoothstep(0.35, 0.65, blot.g));
             texel.albedo = mix(texel.albedo, straw, k);
         }
-        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance); }
+        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance, pixel); }
         if m.surfaces.x == frame.grass {
             // Clumps, thin spots, and clover.
-            let clump = tile_noise(place / 8.0 + 0.61);
+            let clump = tile_noise(place / 8.0 + 0.61, pixel / 8.0);
             texel.albedo *= 0.62 + 0.5 * clump.r + 0.3 * fine.g;
             texel.albedo = mix(texel.albedo, texel.albedo * vec3f(1.45, 1.12, 0.75), smoothstep(0.45, 0.8, clump.g * 0.6 + blot.b * 0.4));
         }
@@ -384,7 +390,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         height = texel.height;
         if (m.flags & MAT_OBJECT) != 0u {
             // Hands polish molded parts in some spots, and dust dulls others.
-            let worn = tile_noise(place / 0.9 + 0.17);
+            let worn = tile_noise(place / 0.9 + 0.17, pixel / 0.9);
             s.roughness *= 0.8 + 0.4 * worn.r;
             s.albedo *= 0.88 + 0.24 * worn.g;
             if v.indoor >= 1.0 {
@@ -394,7 +400,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         // Hide the repeat, near and far.
         s.albedo *= 0.82 + 0.36 * blot.r;
         if (m.flags & MAT_OBJECT) == 0u {
-            let broad = tile_noise(place / 128.0 + 0.37);
+            let broad = tile_noise(place / 128.0 + 0.37, pixel / 128.0);
             s.albedo *= 1.0 + (broad.r - 0.5) * 0.5;
             // Damp, dusty, and faded patches differ a little in hue.
             s.albedo *= mix(vec3f(1.0), vec3f(1.06, 1.0, 0.9), (broad.g - 0.5) * 1.6);
@@ -434,7 +440,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     let dirt = saturate(m.grime + inst.dirt);
     if dirt > 0.0 {
         let vertical = 1.0 - abs(n.z);
-        let streaks = tile_noise(vec3f(place.xy / 2.0, place.z / 32.0)).g;
+        let streaks = tile_noise(vec3f(place.xy / 2.0, place.z / 32.0), pixel / 2.0).g;
         let k = saturate(dirt * (0.25 + 1.2 * mix(blot.g, streaks, vertical * 0.7)) * (1.3 - 0.6 * height));
         s.albedo = mix(s.albedo, s.albedo * 0.45 + vec3f(0.035, 0.03, 0.024), k);
         s.roughness = mix(s.roughness, 0.92, k * 0.8);
@@ -461,8 +467,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             if m.maps.x == NONE { break; }
             s.albedo *= 0.8 + 0.4 * hash11(floor(inst.seed * 97.0) + 0.5);
             // Boughs differ in age, light, and thickness.
-            let bough = tile_noise(v.object / 9.0 + inst.seed);
-            let leaf = tile_noise(v.object / 2.5 + inst.seed);
+            let bough = tile_noise(v.object / 9.0 + inst.seed, pixel / 9.0);
+            let leaf = tile_noise(v.object / 2.5 + inst.seed, pixel / 2.5);
             s.albedo *= 0.55 + 0.5 * bough.r + 0.45 * leaf.g;
             s.albedo *= mix(vec3f(0.9, 1.0, 1.05), vec3f(1.18, 1.04, 0.72), bough.g);
             s.normal = normalize(s.normal + (vec3f(leaf.g, leaf.b, bough.b) - 0.5) * 1.3);
@@ -544,8 +550,8 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         }
         case KIND_WATER: {
             let p0 = v.wrapped.xy;
-            let w1 = tile_noise(vec3f(p0 / 8.0 + frame.time * 0.03, frame.time * 0.05)).xy;
-            let w2 = tile_noise(vec3f(p0.yx / 2.0 - frame.time * 0.06, frame.time * 0.08)).xy;
+            let w1 = tile_noise(vec3f(p0 / 8.0 + frame.time * 0.03, frame.time * 0.05), pixel / 8.0).xy;
+            let w2 = tile_noise(vec3f(p0.yx / 2.0 - frame.time * 0.06, frame.time * 0.08), pixel / 2.0).xy;
             s.normal = normalize(n + vec3f((w1 - 0.5) * 0.07 + (w2 - 0.5) * 0.05, 0.0));
             s.albedo = vec3f(0.018, 0.028, 0.025);
             s.roughness = 0.05;
@@ -555,7 +561,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             s.param = 0.6;
             // Pores break up the highlights.
             let near = saturate(1.5 - length(uv_dx) * 1200.0);
-            let pores = (tile_noise(vec3f(uv * 20.0, 0.5)) - 0.5) * near;
+            let pores = (tile_noise(vec3f(uv * 20.0, 0.5), length(uv_dx) * 20.0) - 0.5) * near;
             s.roughness = saturate(s.roughness + pores.r * 0.30);
             s.normal = normalize(s.normal + pores.gba * 0.10);
         }
@@ -575,7 +581,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     }
 
     if (m.flags & MAT_WEATHERED) != 0u {
-        weather(&s, v, height, blot, fine, m.surfaces.x, m.kind);
+        weather(&s, v, height, blot, fine, m.surfaces.x, m.kind, pixel);
     }
     s.roughness = clamp(s.roughness, 0.03, 1.0);
     return s;
@@ -584,12 +590,12 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
 fn is_road(surface: u32) -> bool { return surface < 5u; }
 
 // Winter cracks, most of them sealed with tar, and the stains between.
-fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32) {
-    let stain = tile_noise(vec3f(p / 4.0, 0.27));
+fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32) {
+    let stain = tile_noise(vec3f(p / 4.0, 0.27), size / 4.0);
     (*t).albedo *= 0.8 + 0.4 * stain.r;
     if (frame.features & FEATURE_FULL) == 0u || distance > 60.0 { return; }
     // Cracks part the pavement into slabs, and follow edges between cells.
-    let bend = tile_noise(vec3f(p / 8.0, 0.13)).rg - 0.5;
+    let bend = tile_noise(vec3f(p / 8.0, 0.13), size / 8.0).rg - 0.5;
     let q = p / 8.0 + bend * 0.2;
     let i = floor(q);
     var first = 9.0;
@@ -623,7 +629,7 @@ fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, di
     (*t).height = mix((*t).height, 1.0, tar);
 }
 
-fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: vec4f, surface: u32, kind: u32) {
+fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: vec4f, surface: u32, kind: u32, pixel: f32) {
     if frame.wetness <= 0.0 && frame.snow_cover <= 0.0 { return; }
     let open = open_sky(v.position + view.to_main + (*s).geometric * 0.05, (*s).geometric);
     let exposed = saturate((*s).sky * 1.6 - 0.45) * smoothstep(0.1, 0.75, open);
@@ -635,7 +641,7 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         (*s).albedo *= mix(1.0, 0.42, wet * porous);
         (*s).roughness = mix((*s).roughness, 0.14 + 0.18 * (*s).roughness, wet * 0.9);
         // Water stands in dips of level ground.
-        let dip = tile_noise(vec3f(v.wrapped.xy / 16.0, 0.4)).r * 0.65 + blot.g * 0.25 + (1.0 - height) * 0.18;
+        let dip = tile_noise(vec3f(v.wrapped.xy / 16.0, 0.4), pixel / 16.0).r * 0.65 + blot.g * 0.25 + (1.0 - height) * 0.18;
         let level = smoothstep(0.985, 0.9995, up);
         let pool = level * smoothstep(1.02 - frame.wetness * 0.42, 1.1 - frame.wetness * 0.42, dip) * exposed;
         if pool > 0.0 {
@@ -653,24 +659,24 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
     // Callers draw the snow on roads, where plows and tires shape the cover.
     if frame.snow_cover > 0.0 && !is_road(surface) && kind != KIND_DECAL {
         let cover = frame.snow_cover * exposed;
-        let drift = tile_noise(vec3f(v.wrapped.xy / 8.0, 0.7)).r;
+        let drift = tile_noise(vec3f(v.wrapped.xy / 8.0, 0.7), pixel / 8.0).r;
         let slope = smoothstep(0.2, 0.8, up);
         var k = smoothstep(0.0, 0.28, cover * 1.5 * slope - (0.55 * height + 0.45 * drift) * 0.75
             + 0.1 * (fine.r - 0.5));
         // Clumps stay on boughs, and the rest falls off.
         if (*s).model == MODEL_FOLIAGE {
-            k *= smoothstep(0.42, 0.56, tile_noise(v.wrapped / 2.0).r) * 0.85;
+            k *= smoothstep(0.42, 0.56, tile_noise(v.wrapped / 2.0, pixel / 2.0).r) * 0.85;
         }
         // Two turned layers, since one shows the repeat under headlights.  Steps of
         // 1/16 keep both seamless where positions wrap.
         let p = v.wrapped.xy / 16.0;
-        let grain = tile_noise(vec3f(dot(p, vec2f(21.0, 13.0)), dot(p, vec2f(-13.0, 21.0)), 0.3)).rg
-            + tile_noise(vec3f(dot(p, vec2f(5.0, -11.0)), dot(p, vec2f(11.0, 5.0)), 0.8)).rg - 1.0;
+        let grain = tile_noise(vec3f(dot(p, vec2f(21.0, 13.0)), dot(p, vec2f(-13.0, 21.0)), 0.3), pixel * 1.5).rg
+            + tile_noise(vec3f(dot(p, vec2f(5.0, -11.0)), dot(p, vec2f(11.0, 5.0)), 0.8), pixel * 0.75).rg - 1.0;
         (*s).albedo = mix((*s).albedo, vec3f(0.84, 0.87, 0.91) * (0.74 + 0.2 * drift + 0.16 * grain.x), k);
         (*s).roughness = mix((*s).roughness, 0.72, k);
         (*s).metallic *= 1.0 - k;
         // Wind leaves low waves, and turned flakes flash in the sun.
-        let wave = tile_noise(vec3f(v.wrapped.xy / 16.0 + drift * 0.05, 0.52)).rg - 0.5;
+        let wave = tile_noise(vec3f(v.wrapped.xy / 16.0 + drift * 0.05, 0.52), pixel / 16.0).rg - 0.5;
         var lean = grain * 0.06 + wave * 0.22;
         let flake = hash33(floor(v.wrapped * 160.0));
         let flash = step(0.97, flake.z) * saturate(1.6 - length(v.position) * 0.12);

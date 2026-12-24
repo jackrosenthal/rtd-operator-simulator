@@ -78,7 +78,7 @@ fn cutout(v: Leaf) -> bool {
     }
     if m.kind == KIND_FOLIAGE {
         // Single leaves and gaps, finer than the picture of a branch.
-        let gap = tile_noise(v.object / 2.5 + instances[v.ids.y].seed).a;
+        let gap = tile_noise(v.object / 2.5 + instances[v.ids.y].seed, pixel_size(v.object) / 2.5).a;
         return a * (1.0 + mip * 0.2) - 0.55 * smoothstep(0.35, 0.75, gap) < 0.4;
     }
     // One-sided cutouts are lettering, whose thin strokes would vanish.

@@ -504,6 +504,13 @@ fn noise_main(@builtin(global_invocation_id) id: vec3u) {
     textureStore(out_noise, id, vec4f(pw, w0 * 0.65 + w1 * 0.35, w1 * 0.65 + w2 * 0.35, w2));
 }
 
+// Halves the level bound as the noise.
+@compute @workgroup_size(4, 4, 4)
+fn noise_shrink_main(@builtin(global_invocation_id) id: vec3u) {
+    let p = (vec3f(id) + 0.5) / vec3f(textureDimensions(out_noise));
+    textureStore(out_noise, id, textureSampleLevel(noise_volume, repeat_sampler, p, 0.0));
+}
+
 fn remap_free(x: f32, a: f32, b: f32, c: f32, d: f32) -> f32 {
     return c + (x - a) / (b - a) * (d - c);
 }

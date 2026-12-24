@@ -256,8 +256,11 @@ fn basis(n: vec3f) -> mat2x3f {
     );
 }
 
-fn tile_noise(p: vec3f) -> vec4f {
-    return textureSampleLevel(noise_volume, repeat_sampler, p, 0.0);
+// `reach` is the size of a pixel in the units of `p`.  Pixels far apart in the
+// volume each wait for memory, so distant ones read a smaller level.
+fn tile_noise(p: vec3f, reach: f32) -> vec4f {
+    let level = log2(max(reach, 1e-4) * f32(textureDimensions(noise_volume).x));
+    return textureSampleLevel(noise_volume, repeat_sampler, p, max(level, 0.0));
 }
 
 // Share of light through glass or fabric to a depth in the map from above.

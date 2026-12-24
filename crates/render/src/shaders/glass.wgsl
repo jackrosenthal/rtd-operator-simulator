@@ -180,7 +180,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
 
     // Film of dust that catches the light.
-    var dust = (0.004 + 0.03 * saturate(m.grime + inst.dirt)) * tile_noise(vec3f(v.uv * 0.6, 0.2)).g;
+    var dust = (0.004 + 0.03 * saturate(m.grime + inst.dirt)) * tile_noise(vec3f(v.uv * 0.6, 0.2), 0.0).g;
     if rain == 1u { dust += 0.05 * scratches(v.uv); }
     let film = (key * seen * saturate(dot(n, frame.key_dir) * 0.5 + 0.5) / PI + average_sky() * v.sky * open) * dust * select(1.0, cabin, lens);
 
