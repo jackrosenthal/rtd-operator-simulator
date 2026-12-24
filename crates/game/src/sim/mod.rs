@@ -54,7 +54,7 @@ use rtd_schedule::curated::Side;
 use rtd_schedule::directions::{Restroom, Routing, RoutingKind, WrittenTurn};
 use rtd_schedule::{Day, Schedule, VehicleIx};
 use rtd_world::surface::Ground;
-use rtd_world::{Focus, ObstacleKind, TileEvent, Turn, World};
+use rtd_world::{Focus, Obstacle, ObstacleKind, TileEvent, Turn, World};
 
 use crate::data::Catalog;
 use crate::job::{Begin, Job};
@@ -1080,7 +1080,14 @@ impl Sim {
                     .collect::<Vec<_>>();
                 let at = hit.point.extend(bus.state().position.z) - bus.state().position;
                 let at = bus.state().orientation.inverse() * at;
-                tracing::debug!(?hit, ?at, ?near, "contact");
+                let mut still = Vec::new();
+                if let Some(w) = &self.world {
+                    w.obstacles_near(hit.point, 1.0, |o| {
+                        let ground = w.ground(o.a, o.z.0).map(|g| g.ground);
+                        still.push((o.kind, o.a, o.radius, ground));
+                    });
+                }
+                tracing::debug!(?hit, ?at, ?near, ?still, "contact");
             }
             // Whoever is pushed into the next vehicle could not help it.
             let pushed = self.time < self.jolted + JOLT;
@@ -1221,7 +1228,10 @@ impl Sim {
             - (self.player.lead().orientation * DVec3::X).truncate() * f64::from(self.spec.length)
                 / 2.0;
         world.obstacles_near(middle, f64::from(self.spec.length) / 2.0 + 6.0, |o| {
-            if o.kind != ObstacleKind::Furniture && !in_lane(o.a, o.b, o.radius) {
+            if o.kind != ObstacleKind::Furniture
+                && !in_lane(o.a, o.b, o.radius)
+                && !misplaced(world, o)
+            {
                 segments.push(Segment {
                     a: o.a,
                     b: o.b,
@@ -1806,7 +1816,8 @@ impl Sim {
             let out = DVec2::from_angle(h + a);
             let mut room = curb(world, p, out, reach).unwrap_or(f64::INFINITY);
             world.obstacles_near(p.truncate(), reach, |o| {
-                if o.kind == ObstacleKind::Furniture || o.z.0 > p.z + 3.2 || o.z.1 < p.z + 0.3 {
+                let high = o.z.0 > p.z + 3.2 || o.z.1 < p.z + 0.3;
+                if o.kind == ObstacleKind::Furniture || high || misplaced(world, o) {
                     return;
                 }
                 let d = o.b - o.a;
@@ -2061,6 +2072,14 @@ fn raised(g: Ground) -> bool {
         g,
         Ground::CurbFace | Ground::CurbTop | Ground::Sidewalk | Ground::Platform
     )
+}
+
+/// Whether the map puts a pole or a tree on the pavement.
+fn misplaced(world: &World, o: &Obstacle) -> bool {
+    matches!(o.kind, ObstacleKind::Pole | ObstacleKind::Tree)
+        && world
+            .ground(o.a, o.z.0)
+            .is_some_and(|g| matches!(g.ground, Ground::Road(_) | Ground::Gutter | Ground::BusPad))
 }
 
 /// Meters from `from` in direction `out` to the curb face, within `reach`.
