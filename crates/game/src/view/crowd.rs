@@ -14,7 +14,9 @@ use rtd_people::{
     ABOARD, Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
     in_bay, on_ground, sky_aboard,
 };
+use rtd_procgen::bystanders::{Bystander, Role};
 use rtd_render::{Camera, Scene, Transform, Uploader};
+use rtd_schedule::DayType;
 use rtd_traffic::{Walker, WalkerKind, With};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -38,6 +40,12 @@ const AFOOT: u64 = OPERATOR + (1 << 34);
 const COAT: u64 = 1 << 35;
 /// Meters from the road to the wheels of a bike on the front rack.
 const RACK_HEIGHT: f64 = 0.60;
+/// Sets bystanders apart from everybody else.
+const BYSTANDER: u64 = 1 << 42;
+/// Bystanders show within this distance on the same floor.
+const NEARBY: f64 = 80.0;
+/// Nobody comes or goes while the camera is this close to a bystander.
+const SEEN: f64 = 50.0;
 /// Characters made at once.
 const MAKERS: usize = 3;
 
@@ -61,6 +69,9 @@ pub struct People {
     known: FxHashMap<RiderId, Known>,
     /// Passersby, and the frame which each walks in.
     walkers: FxHashMap<u64, DVec3>,
+    /// Who is at the places near the camera, and the minute when they came.
+    guests: Vec<Bystander>,
+    visit: Option<i64>,
     waiting: Vec<Order>,
     busy: usize,
     out: Sender<(u64, Arc<Character>)>,
@@ -79,6 +90,8 @@ impl People {
             thrift: 1.0,
             known: FxHashMap::default(),
             walkers: FxHashMap::default(),
+            guests: Vec::new(),
+            visit: None,
             waiting: Vec::new(),
             busy: 0,
             out,
@@ -95,6 +108,8 @@ impl People {
             thrift: self.thrift,
             known: FxHashMap::default(),
             walkers: FxHashMap::default(),
+            guests: Vec::new(),
+            visit: None,
             waiting: Vec::new(),
             busy: 0,
             out,
@@ -111,6 +126,8 @@ impl People {
         self.crowd.retain(scene, |_| false);
         self.known.clear();
         self.walkers.clear();
+        self.guests.clear();
+        self.visit = None;
         self.waiting.clear();
     }
 
@@ -226,6 +243,27 @@ impl People {
         self.join(scene, &out, eye, DVec3::ZERO, drivers, dt, near);
     }
 
+    /// Chooses who of `all` is there.
+    pub fn invite<'a>(
+        &mut self,
+        all: impl Iterator<Item = &'a Bystander>,
+        out: &Outdoors<'_>,
+        eye: DVec3,
+    ) {
+        let near = all.filter(|b| b.pos.distance(eye) < NEARBY && (b.pos.z - eye.z).abs() < 5.0);
+        let near: Vec<&Bystander> = near.collect();
+        let day = i64::from(rtd_schedule::calendar::ymd(out.date));
+        let now = day * 1440 + (out.time / 60.0) as i64;
+        if !near.iter().any(|b| b.pos.distance(eye) < SEEN) {
+            self.visit = None;
+        }
+        let minute = *self.visit.get_or_insert(now);
+        let workday = !out.day.holiday && out.day.day_type == Some(DayType::Weekday);
+        self.guests.clear();
+        let here = near.into_iter().filter(|b| b.here(workday, minute));
+        self.guests.extend(here);
+    }
+
     /// Shows only `drivers` and the passersby in front of `camera`.
     pub fn stroll(
         &mut self,
@@ -263,6 +301,7 @@ impl People {
         for d in drivers {
             self.drive(d, warmth(out), &mut near);
         }
+        self.attend_places(warmth(out), &mut near);
         let ids: FxHashSet<u64> = near.iter().map(|n| n.0).collect();
         self.known.retain(|id, _| ids.contains(&id.0));
         self.walkers
@@ -474,6 +513,54 @@ impl People {
             }
         }
         self.crowd.lay_out(scene, tailor, &all);
+    }
+
+    /// Shows the bystanders whom [`People::invite`] chose.
+    fn attend_places(&mut self, weather: f32, near: &mut Vec<(u64, Stage, f32)>) {
+        for b in &self.guests {
+            let [x, y] = [b.pos.x, b.pos.y].map(|v| (v * 10.0).round() as i64 as u16);
+            let place = u64::from(x) << 16 | u64::from(y);
+            let id = BYSTANDER + place;
+            let look = place.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40;
+            self.walkers.entry(id).or_insert_with(|| {
+                let (kind, warmth) = match b.role {
+                    Role::Clerk => (Kind::OfficeWorker, 0.0),
+                    Role::Officer => (Kind::Security, 0.2),
+                    Role::Sitter | Role::Queue(_) => {
+                        let kinds = [
+                            Kind::Pedestrian,
+                            Kind::Pedestrian,
+                            Kind::Student,
+                            Kind::OfficeWorker,
+                            Kind::Traveler,
+                        ];
+                        (kinds[look as usize % kinds.len()], weather)
+                    }
+                };
+                self.waiting.push(Order::Shared(id, kind, look, warmth));
+                b.pos
+            });
+            let mut stage = Stage::standing(Transform::at(b.pos));
+            stage.anchor = id;
+            stage.facing = b.heading as f32;
+            stage.sky = ABOARD;
+            let phone = look.is_multiple_of(3);
+            match b.role {
+                Role::Sitter => {
+                    stage.seat = Some(SeatShape::default());
+                    stage.activity = if phone {
+                        ActivityKind::UsePhone
+                    } else {
+                        ActivityKind::SitOnBench
+                    };
+                }
+                Role::Queue(ahead) if ahead > 0 && phone => {
+                    stage.activity = ActivityKind::UsePhone;
+                }
+                _ => {}
+            }
+            near.push((id, stage, 0.0));
+        }
     }
 
     /// Shows an operator at work.

@@ -74,6 +74,8 @@ pub enum Kind {
     Child,
     /// RTD bus or train operator.
     Operator,
+    /// Uniformed officer.
+    Security,
 }
 
 fn rng(seed: u64, stream: u64) -> Pcg32 {
@@ -170,7 +172,9 @@ impl Appearance {
         let age: f32 = match kind {
             Kind::Child => r.random_range(6.0..13.0),
             Kind::Student => r.random_range(14.0..24.0),
-            Kind::ConstructionWorker | Kind::Operator => r.random_range(23.0..64.0),
+            Kind::ConstructionWorker | Kind::Operator | Kind::Security => {
+                r.random_range(23.0..64.0)
+            }
             Kind::Jogger | Kind::Cyclist | Kind::Skier => r.random_range(18.0..62.0),
             Kind::OfficeWorker => r.random_range(23.0..66.0),
             Kind::Pedestrian | Kind::Traveler => {
@@ -213,6 +217,7 @@ impl Appearance {
                 .choose(r)
                 .unwrap(),
             Kind::ConstructionWorker => Outfit::HighVisibility,
+            Kind::Security => Outfit::Security,
             Kind::Jogger | Kind::Cyclist => Outfit::Athletic,
             Kind::Child => Outfit::SchoolClothes,
             Kind::Skier => Outfit::Outdoor,

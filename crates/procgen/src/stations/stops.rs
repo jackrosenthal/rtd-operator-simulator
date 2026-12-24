@@ -516,7 +516,7 @@ pub(super) fn blade(
 }
 
 /// Headsign in title case.
-pub(super) fn title(s: &str) -> String {
+pub(crate) fn title(s: &str) -> String {
     let keep = s.chars().any(char::is_lowercase);
     if keep {
         return s.to_owned();

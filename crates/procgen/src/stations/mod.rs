@@ -2,6 +2,7 @@
 
 pub(crate) mod boulder;
 mod civic;
+mod concourse;
 pub(crate) mod freeride;
 mod garages;
 mod halls;
@@ -28,6 +29,7 @@ use crate::props::{Item, Site};
 use crate::streets::Streets;
 pub use garages::{Stall, stalls};
 pub(crate) use halls::{above, raised};
+pub(crate) use stops::title;
 
 /// What riders and signs need to know of every stop.
 #[derive(Default)]
@@ -35,8 +37,6 @@ pub struct Service {
     stops: HashMap<String, Stop>,
     /// Ids of rail stops, by 256 m cell.
     rail: HashMap<(i32, i32), Vec<String>>,
-    /// Ids of Union Station's bus gates.
-    gates: HashMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
@@ -107,9 +107,6 @@ impl Service {
                     .or_default()
                     .push(s.id.clone());
             }
-            if let Some(g) = s.gate.as_ref().filter(|_| union::inside(s.pos.truncate())) {
-                out.gates.insert(g.clone(), s.id.clone());
-            }
             out.stops.insert(s.id.clone(), s);
         }
         out
@@ -117,11 +114,6 @@ impl Service {
 
     pub(crate) fn stop(&self, id: &str) -> Option<&Stop> {
         self.stops.get(id)
-    }
-
-    /// Stop at a gate of Union Station's bus concourse.
-    pub(crate) fn gate(&self, name: &str) -> Option<&Stop> {
-        self.stop(self.gates.get(name)?)
     }
 
     /// Rail stops within `reach` meters, at most 256, nearest first.

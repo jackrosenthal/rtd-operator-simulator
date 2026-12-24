@@ -5,7 +5,7 @@ use rtd_schedule::{Day, Schedule};
 use rtd_traffic::Traffic;
 use rtd_world::World;
 
-use crate::sim::Sim;
+use crate::sim::{Progress, Sim};
 use crate::weather;
 
 /// The city around a camera, with or without a player's vehicle.
@@ -21,6 +21,7 @@ pub struct Outdoors<'a> {
     pub traffic: Option<&'a Traffic>,
     /// Fraction of the way from the last step of traffic to the next.
     pub tick: f64,
+    pub own: Option<Progress>,
 }
 
 impl<'a> Outdoors<'a> {
@@ -44,6 +45,7 @@ impl<'a> Outdoors<'a> {
             world: sim.world.as_ref(),
             traffic: sim.street.as_ref().map(|s| &s.traffic),
             tick: sim.tick_fraction(f),
+            own: Some(sim.progress()),
         }
     }
 }

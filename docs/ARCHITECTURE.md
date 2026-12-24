@@ -122,6 +122,14 @@ only the dial, and pass the faces and their style, e.g., hands or segments, to
 replaces the small mesh of hands or digits each minute.  Never draw a time of day
 into a mesh or a texture.
 
+Screens which list departures work the same way.  A station adds each lit face to
+`Site::sheets`, `boards.rs` draws the pages, and `view/departures.rs` fills them
+from the schedule, the delays in traffic, and the player's vehicle.
+
+`Furniture::bystanders` lists people who belong to a place, e.g., clerks, sitters,
+and a line at a ticket machine.  `Bystander::here` says when each is there.  Leave
+a sitter's seat out of `Furniture::rests`, which waiting riders use.
+
 ## Stored ground
 
 The ground surface of a tile joins the terrain, roads, rails, walks, and

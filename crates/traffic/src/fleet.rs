@@ -234,6 +234,19 @@ impl Fleet {
         if let Some(d) = self.delays.get(&(v, trip as u16)) {
             return *d;
         }
+        // The trips before come first, for the ones after to find.
+        if let Some(before) = trip.checked_sub(1) {
+            self.trip_delay(day, v, before);
+        }
+        let d = self.model(day, v, trip);
+        self.delays.insert((v, trip as u16), d);
+        d
+    }
+
+    fn model(&self, day: &Day, v: VehicleIx, trip: usize) -> (f64, f64) {
+        if let Some(d) = self.delays.get(&(v, trip as u16)) {
+            return *d;
+        }
         let line = day.timeline(v, trip);
         let vehicle = day.vehicle(v);
         // Each trip shares some of the luck of the ones before.
@@ -249,7 +262,7 @@ impl Fleet {
         let start = if trip == 0 {
             ready
         } else {
-            let before = self.trip_delay(day, v, trip - 1).1;
+            let before = self.model(day, v, trip - 1).1;
             let rest = (line.start() - day.timeline(v, trip - 1).end()) as f64;
             // Dispatch steps in when a block falls far behind.
             (before - (rest - 60.0).max(0.0)).min(1200.0).max(ready)
@@ -265,8 +278,20 @@ impl Fleet {
         let length = (line.end() - line.start()) as f64;
         let end = (2.0 * typical - start).min(1.7 * typical.max(0.0));
         let end = end.max(start - 0.1 * length).max(-30.0);
-        self.delays.insert((v, trip as u16), (start, end));
         (start, end)
+    }
+
+    /// Seconds behind schedule that a trip is likely to be when due at `t`.
+    pub fn forecast(&self, day: &Day, v: VehicleIx, trip: usize, t: f64) -> f64 {
+        let (a, b) = self.model(day, v, trip);
+        let line = day.timeline(v, trip);
+        let (start, end) = (f64::from(line.start().0), f64::from(line.end().0));
+        a + (b - a) * (t - start) / (end - start).max(1.0) + self.drifted(v, t)
+    }
+
+    fn drifted(&self, v: VehicleIx, t: f64) -> f64 {
+        let drift = self.drift.get(&v);
+        drift.map_or(0.0, |(at, d)| d * (-(t - at).abs() / 900.0).exp())
     }
 
     pub fn delay(&mut self, day: &Day, v: VehicleIx, t: f64) -> f64 {
@@ -295,11 +320,7 @@ impl Fleet {
                 self.trip_delay(day, v, k).1
             }
         };
-        let drift = self
-            .drift
-            .get(&v)
-            .map_or(0.0, |(at, d)| d * (-(t - at).abs() / 900.0).exp());
-        modeled + drift
+        modeled + self.drifted(v, t)
     }
 
     /// Where a vehicle outside the simulated area is.

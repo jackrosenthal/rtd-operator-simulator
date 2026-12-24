@@ -246,7 +246,7 @@ fn main() -> Result<()> {
             let hands: Vec<_> = clocks
                 .iter()
                 .map(|c| {
-                    let mesh = up.upload_lods(&[c.lod(&palette, (hour * 60.0) as u32)]);
+                    let mesh = up.upload_lods(&[c.lod((hour * 60.0) as u32)]);
                     scene.add(Instance::new(mesh, Transform::at(c.origin)))
                 })
                 .collect();

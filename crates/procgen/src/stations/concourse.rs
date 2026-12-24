@@ -1,0 +1,1270 @@
+//! Inside of Union Station's bus concourse, as of 2026.  See
+//! `docs/research/union-station.md` for where everything stands, and how we know.
+
+use std::f32::consts::{FRAC_PI_2, PI};
+
+use glam::{Quat, Vec2, Vec3};
+use rtd_render::{Instance, Light, Surface, Transform, kelvin};
+
+use super::union::{
+    ALUMINUM, BLACK, CURBS, EAST, ENDS, FLOOR, GRAY, NORTHEAST, Plan, RIVER, SKYLIGHT_WIDTH,
+    SKYLIGHTS, STREET, WALLS, WEST,
+};
+use crate::boards::Sheet;
+use crate::bystanders::{Bystander, QUEUE, Role};
+use crate::clocks::{Digits, Style};
+use crate::kit::{Builder, Frame, Skin, WHITE, rgb, skip};
+use crate::letters::raised;
+use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
+use crate::props::{Item, Rest, RestKind, Site};
+
+/// Underside of the soffit over the doors, and of the ceiling.
+const SOFFIT: f32 = 3.3;
+pub(super) const CEILING: f32 = 4.7;
+/// Reach of the soffit from the walls.
+const LEDGE: f32 = 2.3;
+/// Ceiling over the walk where buses board.
+const LANES: f32 = 4.75;
+
+/// Stairs up to a pavilion between two escalators, by the foot along the hall and
+/// the middle across.
+struct Stairs {
+    foot: f32,
+    middle: f32,
+}
+
+const STAIRS: [Stairs; 2] = [
+    Stairs {
+        foot: 163.0,
+        middle: 28.7,
+    },
+    Stairs {
+        foot: 325.0,
+        middle: 28.8,
+    },
+];
+/// Length along the hall, and half of the width.
+const RUN: f32 = 13.4;
+const HALF: f32 = 3.3;
+
+/// Openings in the floors of the pavilions, as ranges along the hall and across, with
+/// the elevator behind each.
+pub(super) fn openings() -> impl Iterator<Item = ([f32; 4], [f32; 4])> {
+    let holes = STAIRS.iter().map(Stairs::hole);
+    holes.zip(LIFTS)
+}
+
+impl Stairs {
+    fn hole(&self) -> [f32; 4] {
+        [
+            self.foot + 1.6,
+            self.foot + RUN,
+            self.middle - HALF,
+            self.middle + HALF,
+        ]
+    }
+}
+
+/// Glass elevators to the pavilions and the platforms, as corners along the hall
+/// and across.  Those to the pavilions come first.
+const LIFTS: [[f32; 4]; 4] = [
+    [178.9, 182.7, 26.6, 30.8],
+    [341.0, 344.6, 26.7, 30.9],
+    [106.9, 110.9, 27.6, 30.6],
+    [126.2, 130.2, 27.6, 30.6],
+];
+
+/// Stairs to the train hall, which climb toward the southeast.
+const CLIMB: ([f32; 2], [f32; 2]) = ([94.6, 105.6], [31.9, 35.7]);
+
+/// Block of rooms beside Gate B15, from the security desk to the ticket windows.
+const BLOCK: [f32; 2] = [245.0, 261.8];
+const DESK: [f32; 2] = [245.15, 248.2];
+const WINDOWS: [f32; 2] = [253.0, 260.6];
+/// The front of the block.
+const FRONT: f32 = 38.1;
+
+/// Middles of the groups of benches between gates, along the southwest wall and
+/// the northeast wall.
+const BENCHES: [(f32, &[f32]); 2] = [
+    (20.8, &[129.5, 154.5, 204.5, 229.5, 275.5, 303.0]),
+    (37.2, &[132.5, 155.5, 203.0, 230.0, 277.0]),
+];
+
+const BINS: [Vec2; 6] = [
+    Vec2::new(124.5, 38.6),
+    Vec2::new(184.0, 25.6),
+    Vec2::new(213.5, 19.3),
+    Vec2::new(235.5, 19.3),
+    Vec2::new(293.5, 19.3),
+    Vec2::new(313.0, 38.6),
+];
+
+const MACHINES: [f32; 2] = [247.0, 248.7];
+
+/// Arrow and words on one line of a sign.
+type Line = (Option<f32>, &'static str);
+
+const LEFT: Option<f32> = Some(FRAC_PI_2);
+const RIGHT: Option<f32> = Some(-FRAC_PI_2);
+const AHEAD: Option<f32> = Some(0.0);
+const DOWN: Option<f32> = Some(PI);
+
+/// Signs under the ceiling: the place along the hall, whether people see it who walk
+/// toward the river, and columns of lines.
+const SIGNS: [(f32, bool, &[&[Line]]); 5] = [
+    (
+        113.5,
+        false,
+        &[
+            &[
+                (LEFT, "Train Tracks 2 - 7"),
+                (None, "Gate B21"),
+                (DOWN, "Elevator to Train Hall"),
+            ],
+            &[
+                (AHEAD, "Train Hall & Train Track 1"),
+                (None, "Amtrak & Train Ticketing"),
+                (None, "Restrooms in Union Station"),
+            ],
+            &[
+                (RIGHT, "Train Tracks 2 - 7"),
+                (None, "Gate B2"),
+                (DOWN, "Gates B1 & B22"),
+            ],
+        ],
+    ),
+    (
+        189.0,
+        true,
+        &[
+            &[(LEFT, "Gate B5"), (AHEAD, "Gates B6 - B11")],
+            &[
+                (AHEAD, "Information - Ticketing"),
+                (None, "Light Rail / Free MallRide"),
+                (None, "Restrooms / First Aid"),
+            ],
+            &[(RIGHT, "Gate B18"), (AHEAD, "Gates B12 - B17")],
+        ],
+    ),
+    (
+        244.6,
+        true,
+        &[
+            &[(LEFT, "Ticket Machines"), (AHEAD, "Gates B8 - B11")],
+            &[
+                (AHEAD, "Light Rail / Free MallRide"),
+                (None, "Chestnut Place"),
+                (None, "Restrooms / First Aid"),
+            ],
+            &[(RIGHT, "Tickets / Information"), (AHEAD, "Gates B12 - B15")],
+        ],
+    ),
+    (
+        257.6,
+        false,
+        &[
+            &[(LEFT, "Tickets / Information")],
+            &[
+                (AHEAD, "Gates B1 - B7 & B16 - B22"),
+                (None, "Train Hall"),
+                (None, "Wewatta Pavilion"),
+            ],
+            &[(RIGHT, "Ticket Machines")],
+        ],
+    ),
+    (
+        308.0,
+        true,
+        &[
+            &[
+                (AHEAD, "Chestnut Pavilion"),
+                (None, "Light Rail"),
+                (None, "Free MallRide"),
+            ],
+            &[
+                (AHEAD, "Gates B10 - B13"),
+                (None, "Restrooms / First Aid"),
+                (None, "Elevator to Chestnut Place"),
+            ],
+        ],
+    ),
+];
+
+pub(super) fn build(site: &mut Site) {
+    let plan = Plan::new(site, FLOOR);
+    let lib = site.lib;
+    let p = &lib.palette;
+    for fine in [true, false] {
+        let b = if fine { &mut site.near } else { &mut site.far };
+        let sky = std::mem::replace(&mut b.sky, 30);
+        floor(b, p, &plan, fine);
+        ceiling(b, p, &plan, fine);
+        for (gates, k) in [(WEST, 0), (EAST, 1)] {
+            wall(b, p, &plan, &gates, k, fine);
+        }
+        ends(b, p, &plan, fine);
+        for s in &STAIRS {
+            stairs(b, p, &plan, s, fine);
+        }
+        climb(b, p, &plan, fine);
+        for l in &LIFTS {
+            lift(b, p, &plan, l, CEILING);
+        }
+        block(b, p, &plan, fine);
+        b.sky = sky;
+    }
+    let near = &mut site.near;
+    let sky = std::mem::replace(&mut near.sky, 30);
+    for (s, river, columns) in &SIGNS {
+        let f = plan.across(*s, 29.0, if *river { -1.0 } else { 1.0 });
+        sign(near, p, &f.moved(0.0, 2.85, 0.0), columns);
+    }
+    for at in BINS {
+        bin(near, p, plan.at(at.x, at.y, 0.0));
+    }
+    let f = plan.wall(257.6, WALLS[0] + 0.55, true);
+    totem(near, p, &f);
+    near.sky = sky;
+    let amber = Digits {
+        places: [-0.33, -0.15, 0.15, 0.33],
+        size: [0.13, 0.24],
+        slant: 0.0,
+        stroke: 0.03,
+        colon: true,
+        on: p.lamp(Lamp::PanelYellow).into(),
+    };
+    let f = plan.across(ENDS[0], 27.5, 1.0).moved(0.0, 2.78, 0.12);
+    site.clock(vec![f], Style::Digits(amber));
+    screens(site, &plan);
+    furnish(site);
+    lights(site);
+}
+
+/// On the floor of the hall.
+fn place(s: f32, n: f32) -> Vec3 {
+    (RIVER * s + NORTHEAST * n).extend(FLOOR)
+}
+
+/// Direction across the hall, toward the northeast wall.
+fn across() -> f32 {
+    NORTHEAST.y.atan2(NORTHEAST.x)
+}
+
+fn furnish(site: &mut Site) {
+    let turn = across();
+    let mut stand = |item: Item, at: Vec3, heading: f32| {
+        let mesh = site.lib.mesh(item);
+        let t = Transform::heading(at.as_dvec3(), heading);
+        site.out.instances.push(Instance::new(mesh, t));
+        site.out.offer(item, at, Quat::from_rotation_z(heading));
+    };
+    // Everybody sits facing along the hall.
+    let river = turn + FRAC_PI_2;
+    let backed = Item::Settee { back: true };
+    for (n, all) in BENCHES {
+        for &s in all {
+            for d in [-1.4, 1.4] {
+                stand(backed, place(s + d + 0.33, n), river);
+                stand(backed, place(s + d - 0.33, n), river + PI);
+            }
+            for (d, heading) in [(-4.2, river + PI), (4.2, river)] {
+                stand(Item::Settee { back: false }, place(s + d, n), heading);
+            }
+        }
+    }
+    stand(backed, place(97.6, 24.9), river);
+    // Somebody holds one seat of each bench, and riders share the others.
+    let seats = site.out.rests.iter().enumerate();
+    let seats =
+        seats.filter(|(_, r)| r.kind == RestKind::Seat && super::union::below(r.pos.as_vec3()));
+    let held: Vec<usize> = seats
+        .map(|(i, _)| i)
+        .collect::<Vec<_>>()
+        .chunks(3)
+        .enumerate()
+        .map(|(k, bench)| bench[k * 5 % 3 % bench.len()])
+        .collect();
+    for &i in held.iter().rev() {
+        let r = site.out.rests.remove(i);
+        site.out.bystanders.push(Bystander {
+            role: Role::Sitter,
+            pos: r.pos,
+            heading: r.heading,
+            seed: i as u64 * 977,
+        });
+    }
+    let mut stand = |item: Item, at: Vec3, heading: f32| {
+        let mesh = site.lib.mesh(item);
+        let t = Transform::heading(at.as_dvec3(), heading);
+        site.out.instances.push(Instance::new(mesh, t));
+    };
+    let mut people = Vec::new();
+    let mut person = |role: Role, at: Vec3, heading: f32, seed: u64| {
+        people.push(Bystander {
+            role,
+            pos: at.as_dvec3(),
+            heading: heading.into(),
+            seed,
+        });
+    };
+    for (i, s) in MACHINES.into_iter().enumerate() {
+        stand(Item::TicketMachine, place(s, WALLS[0] + 0.75), turn);
+        for k in 0..QUEUE {
+            // People do not stand in a straight line.
+            let aside = 0.16 * ((k * 5 + i as u32 * 3) as f32).sin();
+            let n = WALLS[0] + 1.6 + 0.85 * k as f32;
+            person(
+                Role::Queue(k),
+                place(s + aside, n),
+                turn + PI,
+                31 + i as u64,
+            );
+        }
+    }
+    let bay = (WINDOWS[1] - WINDOWS[0]) / 6.0;
+    for i in [1, 4] {
+        let s = WINDOWS[0] + bay * (i as f32 + 0.5);
+        person(Role::Clerk, place(s, FRONT + 0.75), turn + PI, 5 + i);
+    }
+    let s = (DESK[0] + DESK[1]) / 2.0;
+    person(Role::Officer, place(s, FRONT + 1.35), turn + PI, 3);
+    site.out.bystanders.extend(people);
+    site.out.rests.extend(BINS.map(|at| Rest {
+        kind: RestKind::Can,
+        pos: place(at.x, at.y).as_dvec3(),
+        heading: 0.0,
+    }));
+}
+
+fn lights(site: &mut Site) {
+    // Aimed down: a bare lamp this close would burn spots into the ceiling.
+    // Lamps off to the sides also keep glare off the signs over the middle.
+    let mut s = ENDS[0] + 5.0;
+    for n in [23.4, 34.6].into_iter().cycle() {
+        if s > ENDS[1] {
+            break;
+        }
+        let at = place(s, n) + Vec3::Z * (CEILING - 0.15);
+        let (down, white) = (Vec3::NEG_Z, kelvin(4300.0));
+        let light = Light::spot(at.as_dvec3(), down, white, 1000.0, 18.0, 1.35, 1.75);
+        site.out.always.push(light);
+        s += 6.0;
+    }
+    let mut add = |s: f32, n: f32, up: f32, k: f32, power: f32, reach: f32| {
+        let at = place(s, n) + Vec3::Z * up;
+        let light = Light::point(at.as_dvec3(), kelvin(k), power, reach);
+        site.out.always.push(light);
+    };
+    let mut s = ENDS[0] + 6.5;
+    while s < ENDS[1] {
+        for n in [15.6, 42.4] {
+            add(s, n, 4.4, 3600.0, 260.0, 18.0);
+        }
+        s += 13.0;
+    }
+    add(256.8, FRONT + 1.1, 2.9, 3000.0, 160.0, 6.0);
+    add(246.6, FRONT + 1.1, 2.9, 3500.0, 90.0, 5.0);
+}
+
+/// Hangs every screen of the hall.
+fn screens(site: &mut Site, plan: &Plan) {
+    let p = &site.lib.palette;
+    let b = &mut site.near;
+    let sheets = &mut site.sheets;
+    let mut hang = |f: Frame, sheet: Sheet, top: Option<f32>| {
+        case(b, p, &f, sheet.size(), top);
+        sheets.push((f, sheet));
+    };
+    for (gates, k) in [(WEST, 0usize), (EAST, 1)] {
+        for (g, s) in gates {
+            let f = plan.wall(s, WALLS[k], k == 0);
+            let sheet = Sheet::Gate(format!("B{g}"));
+            hang(f.moved(-2.75, 2.47, 0.32), sheet, None);
+        }
+    }
+    let rows = [
+        plan.wall(118.0, WALLS[0] + LEDGE + 0.16, true)
+            .moved(0.0, 3.62, 0.0),
+        plan.across(195.0, 29.0, 1.0).moved(0.0, 3.75, 0.0),
+    ];
+    for f in rows {
+        let row = [
+            Sheet::Buses(0),
+            Sheet::Buses(1),
+            Sheet::Buses(2),
+            Sheet::Buses(3),
+            Sheet::Poster(0),
+            Sheet::Poster(1),
+            Sheet::LightRail,
+            Sheet::TrainHall,
+        ];
+        for (i, sheet) in row.into_iter().enumerate() {
+            let u = (i as f32 - 3.5) * 0.74;
+            hang(f.moved(u, 0.0, 0.0), sheet, Some(CEILING - f.o.z + plan.z));
+        }
+    }
+    for (k, gates) in [WEST, EAST].into_iter().enumerate() {
+        for (g, s) in gates {
+            let f = plan.wall(s, WALLS[k], k == 0);
+            let f = f.moved(1.9, 2.72, 0.7).turned(FRAC_PI_2);
+            gate_disk(b, p, &f, &format!("B{g}"));
+        }
+    }
+}
+
+/// Black case around a lit face of `size`, which may hang from `top` meters above.
+pub(super) fn case(b: &mut Builder, p: &Palette, f: &Frame, size: [f32; 2], top: Option<f32>) {
+    let [u, v] = [size[0] / 2.0, size[1] / 2.0];
+    let rim = 0.02;
+    let black = p.painted(BLACK);
+    let (du, dv) = (u + rim, v + rim);
+    b.bar(black, f, -du, du, -dv, dv, -0.08, -0.004, 0);
+    if let Some(top) = top {
+        for x in [-u * 0.6, u * 0.6] {
+            let (a, z) = (f.at(x, dv, -0.04), f.at(x, top, -0.04));
+            b.tube(black, a, z, 0.012, 0.012, 5, false);
+        }
+    }
+}
+
+fn floor(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
+    let pale = Skin::new(p.matte, rgb(0xd6d3cb));
+    let dark = Skin::new(p.matte, rgb(0x3f4348));
+    let gray = Skin::new(p.matte, rgb(0x8b8e90));
+    plan.sheet(b, pale, ENDS, WALLS, 0.0, true);
+    let step = if fine { 0.8 } else { 3.2 };
+    let steps = ((ENDS[1] - ENDS[0]) / step) as i32;
+    for (k, sign, gates) in [(0, 1.0f32, WEST), (1, -1.0, EAST)] {
+        // Dark terrazzo between the gates, and a fan of gray at each.
+        let edge = |i: i32| {
+            let s = ENDS[0] + (ENDS[1] - ENDS[0]) * i as f32 / steps as f32;
+            let away = gates.iter().map(|g| (g.1 - s).abs());
+            let away = away.fold(f32::MAX, f32::min);
+            let bulge = 1.0 - (-(away / 4.0).powi(2)).exp();
+            (s, 2.4 + 2.9 * bulge, away)
+        };
+        for i in 0..steps {
+            let ((s0, w0, a0), (s1, w1, a1)) = (edge(i), edge(i + 1));
+            let n = WALLS[k];
+            let q = [
+                plan.at(s0, n, 0.006),
+                plan.at(s0, n + w0 * sign, 0.006),
+                plan.at(s1, n + w1 * sign, 0.006),
+                plan.at(s1, n, 0.006),
+            ];
+            let skin = if a0 + a1 < 4.4 { gray } else { dark };
+            b.quad(
+                skin,
+                if sign > 0.0 {
+                    q
+                } else {
+                    [q[1], q[0], q[3], q[2]]
+                },
+            );
+        }
+        // Sidewalk where riders board, with a yellow edge.
+        let (wall, curb) = (WALLS[k], CURBS[k]);
+        let concrete = Skin::from(Surface::Sidewalk).shaded(0.8);
+        let span = |a: f32, z: f32| [a.min(z), a.max(z)];
+        plan.sheet(b, concrete, ENDS, span(curb, wall), 0.0, true);
+        let paint = p.painted(rgb(0xe2b22c));
+        plan.sheet(b, paint, ENDS, span(curb, curb + 0.16 * sign), 0.004, true);
+        let face = plan.wall(if k == 0 { ENDS[1] } else { ENDS[0] }, curb, k == 1);
+        b.rect(paint, &face, 0.0, ENDS[1] - ENDS[0], -0.4, 0.0, 0.0);
+        let over = Skin::from(Surface::ConcreteWall).shaded(0.75);
+        plan.sheet(b, over, ENDS, span(curb, wall), LANES, false);
+        // Soffit over the doors, and yellow glass tile above.
+        let inner = WALLS[k] + LEDGE * sign;
+        let white = Skin::new(p.soffit, rgb(0xe9e8e2));
+        plan.sheet(b, white, ENDS, span(WALLS[k], inner), SOFFIT, false);
+        let f = plan.wall(if k == 0 { ENDS[0] } else { ENDS[1] }, inner, k == 0);
+        tiles(b, p, &f, ENDS[1] - ENDS[0], fine);
+    }
+}
+
+/// Holes in the ceiling, as ranges along the hall and across.
+fn holes() -> Vec<[f32; 4]> {
+    let mut out: Vec<[f32; 4]> = STAIRS.iter().map(Stairs::hole).collect();
+    let ([a, z], [lo, hi]) = CLIMB;
+    out.push([a, z - 2.4, lo - 0.3, hi + 0.3]);
+    let [lo, hi] = SKYLIGHT_WIDTH;
+    out.extend(SKYLIGHTS.map(|(s, half)| [s - half, s + half, lo, hi]));
+    out
+}
+
+/// Flat white panels, with strip lights across the hall.
+fn ceiling(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
+    let white = Skin::new(p.ceiling, rgb(0xeeede8));
+    let (n0, n1) = (WALLS[0] + LEDGE, WALLS[1] - LEDGE);
+    let holes = holes();
+    let mut cuts: Vec<f32> = holes.iter().flat_map(|h| [h[0], h[1]]).collect();
+    cuts.extend(ENDS);
+    cuts.sort_by(f32::total_cmp);
+    // Every hole spans the middle, so that at most one crosses each section.
+    let sides = |a: f32, z: f32| match holes.iter().find(|h| h[0] < z && a < h[1]) {
+        Some(h) => vec![[n0, h[2]], [h[3], n1]],
+        None => vec![[n0, n1]],
+    };
+    for w in cuts.windows(2).filter(|w| w[1] - w[0] > 1e-3) {
+        let (a, z) = (w[0] + 1e-4, w[1] - 1e-4);
+        for n in sides(a, z) {
+            plan.sheet(b, white, [w[0], w[1]], n, CEILING, false);
+        }
+    }
+    let lamp = Skin::from(p.lamp(Lamp::Ceiling));
+    let slot = p.painted(BLACK);
+    let mut s = ENDS[0] + 2.0;
+    let mut i = 0;
+    while s < ENDS[1] - 1.0 {
+        for [a, z] in sides(s - 0.1, s + 0.5) {
+            let n = [a + 0.3, z - 0.3];
+            plan.sheet(b, lamp, [s, s + 0.09], n, CEILING - 0.01, false);
+            if fine && i % 2 == 0 {
+                plan.sheet(b, slot, [s + 0.3, s + 0.36], n, CEILING - 0.01, false);
+            }
+        }
+        if fine {
+            for n in [15.6, 42.4] {
+                let n = [n - 0.08, n + 0.08];
+                plan.sheet(b, lamp, [s, s + 1.2], n, LANES - 0.05, false);
+            }
+        }
+        s += 4.0;
+        i += 1;
+    }
+    let [lo, hi] = SKYLIGHT_WIDTH;
+    for (s, half) in SKYLIGHTS {
+        well(b, plan, white, [s - half, s + half, lo, hi], 5.25);
+        let glow = p.lamp(Lamp::PanelWhite).into();
+        plan.sheet(b, glow, [s - half, s + half], [lo, hi], 5.25, false);
+    }
+    // Daylight comes down the stairs to the train hall.
+    let [a, z, lo, hi] = holes[STAIRS.len()];
+    well(b, plan, white, [a, z, lo, hi], 5.36);
+    let glow = p.lamp(Lamp::PanelWhite).into();
+    plan.sheet(b, glow, [a, z], [lo, hi], 5.36, false);
+}
+
+/// Sides of an opening `[s0, s1, n0, n1]` from the ceiling up to `top`.
+fn well(b: &mut Builder, plan: &Plan, skin: Skin, [a, z, lo, hi]: [f32; 4], top: f32) {
+    let middle = (lo + hi) / 2.0;
+    let half = (hi - lo) / 2.0;
+    for (f, len) in [
+        (plan.wall(a, lo, true), [0.0, z - a]),
+        (plan.wall(z, hi, false), [0.0, z - a]),
+        (plan.across(a, middle, 1.0), [-half, half]),
+        (plan.across(z, middle, -1.0), [-half, half]),
+    ] {
+        b.rect(skin, &f, len[0], len[1], CEILING, top, 0.0);
+    }
+}
+
+/// Follows `path` of depths and heights at `u`, seen from both sides, from `lo` to
+/// `hi` meters above the path, or from the floor.
+fn follow(b: &mut Builder, skin: Skin, f: &Frame, u: f32, path: &[Vec2], lo: Option<f32>, hi: f32) {
+    for w in path.windows(2) {
+        let low = |q: Vec2| lo.map_or(0.0, |lo| q.y + lo);
+        let q = [
+            f.at(u, low(w[0]), w[0].x),
+            f.at(u, low(w[1]), w[1].x),
+            f.at(u, w[1].y + hi, w[1].x),
+            f.at(u, w[0].y + hi, w[0].x),
+        ];
+        b.quad(skin, q);
+        b.quad(skin, [q[1], q[0], q[3], q[2]]);
+    }
+}
+
+/// Steps from `u[0]` to `u[1]`, which climb away from the viewer from `d` to
+/// `rise`.
+fn steps(
+    b: &mut Builder,
+    skin: Skin,
+    f: &Frame,
+    u: [f32; 2],
+    d: [f32; 2],
+    rise: f32,
+    count: usize,
+) {
+    let (high, deep) = (rise / count as f32, (d[0] - d[1]) / count as f32);
+    for i in 0..count {
+        let (v, near) = (high * i as f32, d[0] - deep * i as f32);
+        let omit = skip::ENDS | skip::BOTTOM | skip::BACK;
+        b.bar(skin, f, u[0], u[1], v, v + high, near - deep, near, omit);
+    }
+}
+
+fn stairs(b: &mut Builder, p: &Palette, plan: &Plan, at: &Stairs, fine: bool) {
+    let rise = STREET - FLOOR;
+    let f = plan.across(at.foot, at.middle, -1.0);
+    let gray = p.painted(GRAY);
+    let stone = Skin::new(p.matte, rgb(0xa9a9a5));
+    let metal = p.painted(rgb(0x55595c));
+    let black = p.painted(BLACK);
+    // Level at both ends, as escalators are.
+    const FLAT: f32 = 1.3;
+    let path = [
+        Vec2::ZERO,
+        Vec2::new(-FLAT, 0.0),
+        Vec2::new(FLAT - RUN, rise),
+        Vec2::new(-RUN, rise),
+    ];
+    let slope = [-FLAT, FLAT - RUN];
+    let count = if fine { 1 } else { 4 };
+    steps(b, stone, &f, [-1.5, 1.5], slope, rise, 40 / count);
+    b.bar(stone, &f, -1.5, 1.5, rise - 0.1, rise, -RUN, slope[1], 0);
+    for side in [-1.0f32, 1.0] {
+        let u = [side * 1.62, side * HALF];
+        let (a, z) = (u[0].min(u[1]), u[0].max(u[1]));
+        steps(b, metal, &f, [a + 0.28, z - 0.28], slope, rise, 32 / count);
+        for d in [[-FLAT, 0.0], [-RUN, slope[1]]] {
+            let v = if d[1] == 0.0 { 0.01 } else { rise };
+            b.bar(metal, &f, a, z, v - 0.05, v, d[0], d[1], 0);
+        }
+        for u in [a, z] {
+            follow(b, gray, &f, u, &path, None, 0.22);
+        }
+        for u in [a + 0.14, z - 0.14] {
+            follow(b, p.clear.into(), &f, u, &path, Some(0.22), 0.92);
+            let rail = path.map(|q| f.at(u, q.y + 0.95, q.x));
+            b.pipe(black, &rail, 0.035, if fine { 6 } else { 3 });
+        }
+        // Caps over the panels.
+        for w in path.windows(2) {
+            for [a, z] in [[a, a + 0.28], [z - 0.28, z]] {
+                let q = [(a, w[0]), (z, w[0]), (z, w[1]), (a, w[1])];
+                b.quad(gray, q.map(|(u, q)| f.at(u, q.y + 0.22, q.x)));
+            }
+        }
+        if fine {
+            let rail = path[1..3]
+                .iter()
+                .map(|q| f.at(side * 1.42, q.y + 0.95, q.x))
+                .collect::<Vec<_>>();
+            b.pipe(p.steel, &rail, 0.022, 6);
+        }
+    }
+    if fine {
+        let rail = [path[1], path[2]].map(|q| f.at(0.0, q.y + 0.95, q.x));
+        b.pipe(p.steel, &rail, 0.022, 6);
+        for i in 0..=4 {
+            let q = path[1].lerp(path[2], i as f32 / 4.0);
+            let post = [f.at(0.0, q.y, q.x), f.at(0.0, q.y + 0.95, q.x)];
+            b.pipe(p.steel, &post, 0.018, 5);
+        }
+    }
+    b.rect(gray, &f.flipped(), -HALF, HALF, 0.0, rise, RUN);
+    let sky = std::mem::replace(&mut b.sky, 120);
+    let white = p.flat(rgb(0xeeede8));
+    well(b, plan, white, at.hole(), rise);
+    b.sky = sky;
+}
+
+/// Stairs to the train hall between mesh railings.
+fn climb(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
+    let ([top, foot], n) = CLIMB;
+    let (middle, half) = ((n[0] + n[1]) / 2.0, (n[1] - n[0]) / 2.0);
+    let f = plan.across(foot, middle, 1.0);
+    let rise = CEILING + 0.1;
+    let stone = Skin::new(p.matte, rgb(0xa9a9a5));
+    let white = p.painted(rgb(0xe6e7e4));
+    let end = top - foot + 1.4;
+    let count = if fine { 29 } else { 8 };
+    steps(b, stone, &f, [-half, half], [0.0, end], rise, count);
+    b.bar(stone, &f, -half, half, rise - 0.2, rise, top - foot, end, 0);
+    let path = [Vec2::ZERO, Vec2::new(end, rise)];
+    for u in [-half, half] {
+        // Round stringers.
+        let line = path.map(|q| f.at(u, q.y + 0.02, q.x));
+        b.pipe(white, &line, 0.16, if fine { 10 } else { 5 });
+        if fine {
+            let rail = path.map(|q| f.at(u, q.y + 1.02, q.x));
+            b.pipe(p.steel, &rail, 0.022, 6);
+            for i in 0..=8 {
+                let q = path[0].lerp(path[1], i as f32 / 8.0);
+                let post = [f.at(u, q.y, q.x), f.at(u, q.y + 1.02, q.x)];
+                b.pipe(p.steel, &post, 0.016, 4);
+            }
+        }
+        follow(b, p.frosted.into(), &f, u, &path, Some(0.2), 0.94);
+    }
+    let under = [
+        (half, path[0]),
+        (-half, path[0]),
+        (-half, path[1]),
+        (half, path[1]),
+    ];
+    b.quad(white, under.map(|(u, q)| f.at(u, q.y - 0.05, q.x - 0.1)));
+    // Glass tower of the elevator on the other side.
+    lift(b, p, plan, &[91.2, 95.4, 21.4, 24.6], CEILING);
+}
+
+/// Glass shaft in light frames on a base of stone, with doors at both ends of `at`,
+/// which is a range along the hall and one across.
+pub(super) fn lift(b: &mut Builder, p: &Palette, plan: &Plan, at: &[f32; 4], top: f32) {
+    let [s0, s1, n0, n1] = *at;
+    let frame = p.painted(rgb(0xd3d6d6));
+    let stone = Skin::new(p.matte, rgb(0x8f8f8b));
+    let g = plan.wall(0.0, 0.0, true);
+    b.bar(stone, &g, s0, s1, 0.0, 0.28, n0, n1, skip::BOTTOM);
+    let post = |b: &mut Builder, s: f32, n: f32| {
+        let (s, n) = ([s - 0.05, s + 0.05], [n - 0.05, n + 0.05]);
+        b.bar(frame, &g, s[0], s[1], 0.0, top, n[0], n[1], skip::CAPS);
+    };
+    let middle = (n0 + n1) / 2.0;
+    let door = 0.62;
+    for s in [s0, (s0 + s1) / 2.0, s1] {
+        post(b, s, n0);
+        post(b, s, n1);
+    }
+    for n in [middle - door, middle + door] {
+        post(b, s0, n);
+        post(b, s1, n);
+    }
+    let half = (n1 - n0) / 2.0;
+    let sides = [
+        (plan.wall(s0, n1, true), [0.0, s1 - s0]),
+        (plan.wall(s1, n0, false), [0.0, s1 - s0]),
+        (plan.across(s1, middle, 1.0), [-half, half]),
+        (plan.across(s0, middle, -1.0), [-half, half]),
+    ];
+    for (f, [a, z]) in &sides {
+        b.rect(p.clear, f, *a, *z, 0.28, top, 0.0);
+        for v in [2.3, top - 0.08] {
+            b.bar(frame, f, *a, *z, v, v + 0.08, -0.04, 0.04, 0);
+        }
+    }
+    for (f, _) in &sides[2..] {
+        b.rect(p.steel, f, -door, door, 0.0, 2.26, 0.03);
+        b.rect(p.painted(BLACK), f, -0.006, 0.006, 0.0, 2.26, 0.034);
+        b.bar(
+            p.steel,
+            f,
+            door + 0.2,
+            door + 0.32,
+            0.95,
+            1.25,
+            0.0,
+            0.05,
+            0,
+        );
+    }
+}
+
+/// Rooms along the northeast wall: the security desk behind the corner's windows, a
+/// blank wall, and the ticket windows.
+fn block(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
+    let gray = p.painted(rgb(0xa3abb0));
+    let frame = p.painted(ALUMINUM);
+    let warm = p.flat(rgb(0xe8dcc6));
+    let g = plan.wall(0.0, 0.0, true);
+    let back = WALLS[1] - 0.12;
+    let solid = |b: &mut Builder, s: [f32; 2], v: [f32; 2], n: [f32; 2]| {
+        b.bar(gray, &g, s[0], s[1], v[0], v[1], n[0], n[1], 0);
+    };
+    let skin = [FRONT, FRONT + 0.1];
+    let [sill, head] = [1.02, 2.38];
+    for s in [DESK, WINDOWS] {
+        solid(b, s, [0.0, sill], skin);
+        solid(b, s, [head, SOFFIT], skin);
+    }
+    let whole = [0.0, SOFFIT];
+    solid(b, [BLOCK[0], DESK[0]], whole, skin);
+    solid(b, [DESK[1], WINDOWS[0]], whole, skin);
+    solid(b, [WINDOWS[1], BLOCK[1]], whole, skin);
+    solid(b, BLOCK, whole, [back, back + 0.05]);
+    solid(b, [BLOCK[1] - 0.1, BLOCK[1]], whole, [FRONT, back]);
+    // The side toward the train hall has windows, too.
+    let side = [BLOCK[0], BLOCK[0] + 0.1];
+    solid(b, side, [0.0, sill], [FRONT, back]);
+    solid(b, side, [head, SOFFIT], [FRONT, back]);
+    let f = plan.across(BLOCK[0] + 0.05, (FRONT + back) / 2.0, -1.0);
+    let half = (back - FRONT) / 2.0;
+    b.rect(p.clear, &f, -half, half, sill, head, 0.0);
+    for s in [DESK[1], WINDOWS[0]] {
+        solid(b, [s - 0.05, s + 0.05], whole, [FRONT, back]);
+    }
+
+    // What the hall sees, with `u` toward the train hall.
+    let f = plan.wall(0.0, FRONT, false);
+    let inside = plan.wall(0.0, back - 0.01, false);
+    for (s, bays) in [(DESK, 3), (WINDOWS, 6)] {
+        b.rect(warm, &inside, -s[1], -s[0], 0.0, SOFFIT, 0.0);
+        plan.sheet(b, warm, s, [FRONT, back], 0.01, true);
+        let lamp = p.lamp(Lamp::Ceiling).into();
+        let n = [FRONT + 0.9, FRONT + 1.2];
+        plan.sheet(b, lamp, [s[0] + 0.4, s[1] - 0.4], n, SOFFIT - 0.02, false);
+        b.rect(p.clear, &f, -s[1], -s[0], sill, head, -0.05);
+        for i in 0..=bays {
+            let u = -s[0] - (s[1] - s[0]) * i as f32 / bays as f32;
+            let (a, z) = (u - 0.03, u + 0.03);
+            b.bar(frame, &f, a, z, sill, head, -0.1, 0.02, skip::CAPS);
+        }
+        b.bar(frame, &f, -s[1], -s[0], head - 0.06, head, -0.1, 0.02, 0);
+    }
+    // Ledge along the ticket windows, and the officer's desk.
+    let ledge = p.painted(rgb(0x3b3e42));
+    b.bar(
+        ledge,
+        &f,
+        -WINDOWS[1],
+        -WINDOWS[0],
+        sill,
+        sill + 0.05,
+        -0.5,
+        0.28,
+        0,
+    );
+    let wood = p.painted(rgb(0x6b5138));
+    let desk = [-DESK[1] + 0.3, -DESK[0] - 0.4];
+    b.bar(wood, &f, desk[0], desk[1], 0.0, 1.08, -0.95, -0.35, 0);
+    b.bar(
+        p.painted(BLACK),
+        &f,
+        desk[0] + 0.4,
+        desk[0] + 0.9,
+        1.12,
+        1.42,
+        -0.55,
+        -0.52,
+        0,
+    );
+    let ink = [p.painted(BLACK); 2];
+    let word = |b: &mut Builder, s: [f32; 2], text: &str| {
+        let (d, font) = ([0.0, 0.03], (Font::Sans, 0.24));
+        raised(b, ink, &f.moved(0.0, 2.66, 0.0), font, s, d, text);
+    };
+    word(b, [-259.6, -254.2], "INFORMATION - TICKETING");
+    word(b, [-247.5, -245.8], "SECURITY");
+    p.logo(b, &f.moved(-260.15, 2.78, 0.0), Logo::Square, 0.42);
+    if !fine {
+        return;
+    }
+    // Seams of the panels.
+    let seam = p.painted(rgb(0x6f7679));
+    for i in 0..=11 {
+        let s = BLOCK[0] + (BLOCK[1] - BLOCK[0]) * i as f32 / 11.0;
+        b.rect(seam, &f, -s - 0.006, -s + 0.006, head, SOFFIT, 0.002);
+        b.rect(seam, &f, -s - 0.006, -s + 0.006, 0.0, sill, 0.002);
+    }
+    b.rect(seam, &f, -BLOCK[1], -BLOCK[0], 0.0, 0.12, 0.004);
+    // Door beside Gate B15.
+    let door = p.painted(rgb(0x8c9498));
+    b.rect(door, &f, -261.65, -260.75, 0.0, 2.2, 0.004);
+    b.bar(p.steel, &f, -260.95, -260.85, 1.0, 1.04, 0.0, 0.06, 0);
+    b.rect(
+        p.lamp(Lamp::PanelGreen),
+        &f,
+        -250.8,
+        -250.4,
+        2.72,
+        2.9,
+        0.03,
+    );
+    let t = Text::new(Font::Sans, 0.11, WHITE).ink(Ink::Lit);
+    p.label(b, &f.moved(-250.6, 2.755, 0.032), "EXIT", &t);
+    // Ticket on a blue disc, which both ends of the hall see.
+    let g = plan.across(WINDOWS[0] - 0.2, FRONT - 0.36, 1.0);
+    for g in [g, g.flipped()] {
+        let g = g.moved(0.0, 2.9, 0.02);
+        b.disc(p.painted(rgb(0x1f69ad)), g.o, g.n, 0.26, 28);
+        b.rect(p.painted(WHITE), &g, -0.17, 0.17, -0.09, 0.09, 0.003);
+        let blue = p.painted(rgb(0x1f69ad));
+        b.rect(blue, &g, 0.07, 0.085, -0.09, 0.09, 0.005);
+        b.rect(blue, &g, -0.12, 0.03, -0.015, 0.015, 0.005);
+    }
+    // Screens and papers behind the clerks.
+    for (i, s) in [254.0, 255.6, 257.4, 259.3].into_iter().enumerate() {
+        let color = [0x2f4f8f, 0xb0303a, 0xf1efe6, 0x4b7f59][i];
+        let paper = p.painted(rgb(color));
+        b.rect(paper, &inside, -s - 0.3, -s + 0.3, 1.5, 2.1, 0.01);
+        b.bar(
+            p.painted(BLACK),
+            &f,
+            -s - 0.22,
+            -s + 0.22,
+            1.12,
+            1.4,
+            -0.42,
+            -0.4,
+            0,
+        );
+    }
+}
+
+/// Black post that marks the ticket machines.
+fn totem(b: &mut Builder, p: &Palette, f: &Frame) {
+    let black = p.painted(BLACK);
+    b.bar(black, f, -0.2, 0.2, 0.0, 2.25, -0.06, 0.06, skip::BOTTOM);
+    for f in [*f, f.flipped()] {
+        let g = f.moved(0.0, 2.25, 0.058);
+        b.disc(black, g.o, g.n, 0.2, 24);
+        b.disc(
+            p.painted(rgb(0x1f69ad)),
+            g.at(0.0, 0.0, 0.004),
+            g.n,
+            0.15,
+            24,
+        );
+        b.rect(p.painted(WHITE), &g, -0.1, 0.1, -0.05, 0.05, 0.007);
+        let t = Text::new(Font::Sans, 0.055, WHITE);
+        p.label_within(b, &g.moved(0.0, -0.32, 0.004), "TICKETING", &t, 0.36);
+    }
+}
+
+fn bin(b: &mut Builder, p: &Palette, at: Vec3) {
+    let black = p.painted(BLACK);
+    let bag = [(0.2, 0.1), (0.24, 0.3), (0.25, 0.84)];
+    b.lathe(p.frosted, at, &bag, 14);
+    b.lathe(
+        black,
+        at,
+        &[(0.27, 0.84), (0.3, 0.86), (0.3, 0.92), (0.2, 0.94)],
+        18,
+    );
+    b.lathe(black, at, &[(0.28, 0.0), (0.28, 0.08), (0.0, 0.1)], 18);
+    for i in 0..3 {
+        let d = Vec2::from_angle(i as f32 * 2.0 * PI / 3.0) * 0.275;
+        let foot = at + d.extend(0.05);
+        b.tube(black, foot, foot + Vec3::Z * 0.8, 0.014, 0.014, 5, false);
+    }
+}
+
+/// Black panel in a light frame with columns of directions, hung from the ceiling.
+fn sign(b: &mut Builder, p: &Palette, f: &Frame, columns: &[&[Line]]) {
+    const WIDE: f32 = 2.05;
+    const HIGH: f32 = 0.78;
+    let u = WIDE * columns.len() as f32 / 2.0;
+    b.bar(p.painted(ALUMINUM), f, -u, u, 0.0, HIGH, -0.05, 0.05, 0);
+    for f in [*f, f.flipped()] {
+        let face = [-u + 0.03, u - 0.03, 0.03, HIGH - 0.03];
+        b.panel(p.flat(BLACK), &f, face, 0.052);
+    }
+    let t = Text::new(Font::Sans, 0.105, WHITE)
+        .align(Align::Left)
+        .ink(Ink::Lit);
+    for (i, lines) in columns.iter().enumerate() {
+        let left = -u + WIDE * i as f32 + 0.1;
+        for (row, (turn, words)) in lines.iter().enumerate() {
+            let g = f.moved(left, 0.57 - 0.22 * row as f32, 0.054);
+            if let Some(turn) = turn {
+                arrow(b, p, &g.moved(0.09, 0.05, 0.0), *turn);
+            }
+            let room = WIDE - 0.36;
+            p.label_within(b, &g.moved(0.24, 0.0, 0.0), words, &t, room);
+        }
+    }
+    for x in [-u + 0.3, u - 0.3] {
+        let (a, z) = (f.at(x, HIGH, 0.0), f.at(x, CEILING - 2.85, 0.0));
+        b.tube(p.steel, a, z, 0.015, 0.015, 6, false);
+    }
+}
+
+/// Points up, or `turn` radians to the left of that.
+fn arrow(b: &mut Builder, p: &Palette, f: &Frame, turn: f32) {
+    let (sin, cos) = turn.sin_cos();
+    let f = Frame {
+        r: f.r * cos + f.up * sin,
+        up: f.up * cos - f.r * sin,
+        ..*f
+    };
+    let w = Skin::from(p.lamp(Lamp::PanelWhite));
+    b.rect(w, &f, -0.014, 0.014, -0.07, 0.03, 0.0);
+    let tip = [(-0.055, 0.01), (0.055, 0.01), (0.0, 0.08)];
+    b.tri(w, tip.map(|(u, v)| f.at(u, v, 0.0)));
+}
+
+/// The walls at both ends: doors toward the train hall, and restrooms.
+fn ends(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
+    let half = (WALLS[1] - WALLS[0]) / 2.0;
+    let top = 5.4;
+    for (s, k) in [(ENDS[0], 1.0f32), (ENDS[1], -1.0)] {
+        let f = plan.across(s, 29.0, k);
+        b.rect(p.painted(GRAY), &f, -half, half, 0.0, top, 0.0);
+        // The back faces buses which turn past the end of the hall.  The tunnel's
+        // floor and ceiling leave gaps up to there.
+        let back = f.flipped().moved(0.0, 0.0, 0.25);
+        let wall = Skin::from(Surface::ConcreteWall).shaded(0.75);
+        b.rect(wall, &back, -half, half, -0.1, top, 0.0);
+        let gap = [s.min(s - 5.8 * k), s.max(s - 5.8 * k)];
+        let concrete = Skin::from(Surface::Sidewalk).shaded(0.8);
+        plan.sheet(b, concrete, gap, CURBS, -0.03, true);
+        plan.sheet(b, wall, gap, CURBS, LANES + 0.1, false);
+    }
+    let black = p.painted(BLACK);
+    let frame = p.painted(ALUMINUM);
+
+    let f = plan.across(ENDS[0], 29.0, 1.0);
+    tiles(
+        b,
+        p,
+        &f.moved(LEDGE - half, 0.0, 0.01),
+        2.0 * (half - LEDGE),
+        fine,
+    );
+    let [a, z] = [-2.4f32, 4.2];
+    b.rect(p.painted(rgb(0x2d3134)), &f, a, z, 0.0, 2.5, 0.01);
+    b.rect(p.clear, &f, a, z, 0.0, 2.5, 0.05);
+    for i in 0..=6 {
+        let u = a + (z - a) * i as f32 / 6.0;
+        b.bar(frame, &f, u - 0.04, u + 0.04, 0.0, 2.5, 0.0, 0.1, 0);
+        if fine && i % 2 == 1 {
+            for u in [u - 0.1, u + 0.1] {
+                let pull = [f.at(u, 0.85, 0.14), f.at(u, 1.3, 0.14)];
+                b.pipe(p.steel, &pull, 0.014, 6);
+            }
+        }
+    }
+    b.bar(frame, &f, a, z, 2.44, 2.54, 0.0, 0.1, 0);
+    b.bar(black, &f, 0.9, 2.1, 2.58, 2.98, 0.0, 0.115, 0);
+
+    let f = plan.across(ENDS[1], 29.0, -1.0);
+    b.rect(p.painted(rgb(0x3a3e42)), &f, -half, half, 0.0, 3.0, 0.01);
+    for u in [-3.2f32, 3.2] {
+        b.rect(
+            p.flat(rgb(0xcfd3d2)),
+            &f,
+            u - 0.65,
+            u + 0.65,
+            0.0,
+            2.25,
+            0.012,
+        );
+        for side in [-0.69, 0.69] {
+            let u = u + side;
+            b.bar(frame, &f, u - 0.05, u + 0.05, 0.0, 2.3, 0.0, 0.06, 0);
+        }
+        b.bar(frame, &f, u - 0.74, u + 0.74, 2.25, 2.35, 0.0, 0.06, 0);
+        let t = Text::new(Font::Sans, 0.13, WHITE);
+        let word = if u < 0.0 { "Women" } else { "Men" };
+        p.label(b, &f.moved(u, 2.5, 0.014), word, &t);
+    }
+    let t = Text::new(Font::Sans, 0.2, WHITE);
+    p.label(b, &f.moved(0.0, 2.55, 0.014), "Restrooms", &t);
+}
+
+/// Band of glass tile in uneven yellows.
+fn tiles(b: &mut Builder, p: &Palette, f: &Frame, len: f32, fine: bool) {
+    let (lo, hi) = (SOFFIT, CEILING);
+    b.rect(
+        Skin::new(p.yellow_tile, rgb(0xd9cf3a)),
+        f,
+        0.0,
+        len,
+        lo,
+        hi,
+        0.0,
+    );
+    b.bar(
+        p.painted(rgb(0x8e9294)),
+        f,
+        0.0,
+        len,
+        lo - 0.06,
+        lo,
+        -0.02,
+        0.03,
+        0,
+    );
+    if !fine {
+        return;
+    }
+    let mut r = crate::kit::Rng::new(17);
+    let shades = [0xe6dc52, 0xcfc02a, 0xefe98c, 0xc4b41f];
+    let mut u = 0.0;
+    while u < len - 0.6 {
+        for row in 0..6 {
+            if r.chance(0.55) {
+                let v = lo + 0.02 + row as f32 * 0.23;
+                let w = r.range(0.15, 0.6);
+                b.rect(
+                    Skin::new(p.yellow_tile, rgb(r.pick(&shades))),
+                    f,
+                    u,
+                    u + w,
+                    v,
+                    v + 0.22,
+                    0.003,
+                );
+            }
+        }
+        u += 0.6;
+    }
+}
+
+/// Glass between gray columns, with a pair of doors at each gate.
+fn wall(b: &mut Builder, p: &Palette, plan: &Plan, gates: &[(u8, f32)], k: usize, fine: bool) {
+    let frame = p.painted(ALUMINUM);
+    let gray = p.painted(GRAY);
+    let northeast = k == 0;
+    let f = plan.wall(0.0, WALLS[k], northeast);
+    let turn = |s: f32| if northeast { s } else { -s };
+    let depth = 0.2;
+    let column = |b: &mut Builder, c: f32, w: f32| {
+        let c = turn(c);
+        b.bar(
+            gray,
+            &f,
+            c - w / 2.0,
+            c + w / 2.0,
+            0.0,
+            5.0,
+            -depth - 0.1,
+            0.22,
+            skip::CAPS,
+        );
+        if fine {
+            for v in [0.25, 1.35, 2.45] {
+                b.rect(
+                    p.painted(rgb(0x6f7476)),
+                    &f,
+                    c - w / 2.0,
+                    c + w / 2.0,
+                    v,
+                    v + 0.012,
+                    0.222,
+                );
+            }
+            let base = p.painted(rgb(0x84898b));
+            b.rect(base, &f, c - w / 2.0, c + w / 2.0, 0.0, 0.2, 0.223);
+        }
+    };
+    // Columns stand upstream of the doors and midway between gates.
+    let mut posts = vec![ENDS[0], ENDS[1]];
+    for (i, g) in gates.iter().enumerate() {
+        let left = if northeast { -2.75 } else { 2.75 };
+        posts.push(g.1 + left);
+        if let Some(n) = gates.get(i + 1) {
+            let mid = (g.1 + n.1) / 2.0;
+            if n.1 - g.1 > 16.0 {
+                posts.push(mid + if northeast { 1.0 } else { -1.0 });
+            }
+        }
+    }
+    posts.sort_by(f32::total_cmp);
+    posts.dedup_by(|a, z| (*a - *z).abs() < 2.0);
+    for &c in &posts {
+        column(b, c, 1.9);
+    }
+    for w in posts.windows(2) {
+        let (a, z) = (w[0] + 0.95, w[1] - 0.95);
+        if z - a < 0.4 {
+            continue;
+        }
+        let door = gates.iter().map(|g| g.1).find(|g| (a..z).contains(g));
+        let mut runs = Vec::new();
+        match door {
+            Some(g) => runs.extend([(a, g - 1.0), (g + 1.0, z)]),
+            None => runs.push((a, z)),
+        }
+        let edge = |b: &mut Builder, s: f32, top: f32| {
+            let c = turn(s);
+            b.bar(
+                frame,
+                &f,
+                c - 0.035,
+                c + 0.035,
+                0.0,
+                top,
+                -0.07,
+                0.07,
+                skip::CAPS,
+            );
+        };
+        for (a, z) in runs {
+            if z - a < 0.3 {
+                continue;
+            }
+            let (u0, u1) = (turn(a).min(turn(z)), turn(a).max(turn(z)));
+            b.rect(p.clear, &f, u0, u1, 0.12, SOFFIT, 0.0);
+            b.bar(frame, &f, u0, u1, 0.0, 0.14, -0.07, 0.07, 0);
+            let n = ((z - a) / 1.5).ceil() as usize;
+            for i in 0..=n {
+                edge(b, a + (z - a) * i as f32 / n as f32, SOFFIT);
+            }
+        }
+        let (u0, u1) = (turn(a).min(turn(z)), turn(a).max(turn(z)));
+        b.bar(frame, &f, u0, u1, 2.36, 2.44, -0.07, 0.07, 0);
+        b.bar(gray, &f, u0, u1, SOFFIT, 5.0, -depth, 0.05, 0);
+        let Some(g) = door else { continue };
+        let c = turn(g);
+        b.rect(p.clear, &f, c - 1.0, c + 1.0, 2.44, SOFFIT, 0.0);
+        for (d0, d1) in [(c - 0.97, c - 0.01), (c + 0.01, c + 0.97)] {
+            b.rect(p.clear, &f, d0 + 0.12, d1 - 0.12, 0.3, 2.2, 0.0);
+            for (x0, x1, y0, y1) in [
+                (d0, d0 + 0.12, 0.0, 2.36),
+                (d1 - 0.12, d1, 0.0, 2.36),
+                (d0 + 0.12, d1 - 0.12, 0.0, 0.3),
+                (d0 + 0.12, d1 - 0.12, 2.2, 2.36),
+            ] {
+                b.bar(frame, &f, x0, x1, y0, y1, -0.025, 0.025, 0);
+            }
+            if fine {
+                b.rect(
+                    p.sheeted(rgb(0xd98a2b)),
+                    &f,
+                    d0 + 0.25,
+                    d1 - 0.25,
+                    1.32,
+                    1.46,
+                    0.006,
+                );
+                let u = if d0 < c - 0.5 { d1 - 0.06 } else { d0 + 0.06 };
+                for d in [0.09f32, -0.09] {
+                    b.tube(
+                        p.steel,
+                        f.at(u, 0.85, d),
+                        f.at(u, 1.25, d),
+                        0.013,
+                        0.013,
+                        6,
+                        true,
+                    );
+                }
+            }
+        }
+        if fine {
+            // Exit sign over the doors.
+            b.rect(
+                p.lamp(Lamp::PanelGreen),
+                &f,
+                c - 0.18,
+                c + 0.18,
+                2.52,
+                2.7,
+                0.08,
+            );
+            let t = Text::new(Font::Sans, 0.11, WHITE)
+                .align(Align::Center)
+                .ink(Ink::Lit);
+            p.label(b, &f.moved(c, 2.56, 0.083), "EXIT", &t);
+        }
+    }
+}
+
+fn gate_disk(b: &mut Builder, p: &Palette, f: &Frame, gate: &str) {
+    for f in [*f, f.flipped()] {
+        b.disc(
+            p.painted(rgb(0xd4d7d8)),
+            f.at(0.0, 0.0, 0.015),
+            f.n,
+            0.31,
+            32,
+        );
+        b.disc(p.painted(BLACK), f.at(0.0, 0.0, 0.018), f.n, 0.29, 32);
+        let t = Text::new(Font::Sans, 0.09, WHITE).align(Align::Center);
+        p.label(b, &f.moved(0.0, 0.09, 0.02), "GATE", &t);
+        let t = Text::new(Font::Sans, 0.22, WHITE).align(Align::Center);
+        p.label_within(b, &f.moved(0.0, -0.16, 0.02), gate, &t, 0.46);
+    }
+    b.tube(
+        p.steel,
+        f.at(0.0, 0.3, 0.0),
+        f.at(0.0, 0.58, 0.0),
+        0.015,
+        0.015,
+        6,
+        false,
+    );
+}

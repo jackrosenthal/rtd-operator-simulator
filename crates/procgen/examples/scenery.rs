@@ -2,7 +2,7 @@
 //! known places, without a window.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -11,8 +11,11 @@ use clap::Parser;
 use glam::{DVec2, DVec3, Vec2};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TILE_SIZE, TileId};
+use rtd_core::network::{Stop, StopIx};
 use rtd_core::pack;
+use rtd_core::time::ServiceTime;
 use rtd_core::world::{Horizon, LaneKind, RailGraph, RoadClass, RoadGraph, Tile};
+use rtd_procgen::boards::{Boards, Departure};
 use rtd_procgen::clocks::Clock;
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::{self, SnowLine};
@@ -23,6 +26,7 @@ use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, lamplight, paint::GroundMaterials};
 use rtd_render::*;
+use rtd_schedule::Schedule;
 use rtd_world::surface::{SurfaceBuilder, TileSurface};
 
 #[derive(Parser)]
@@ -199,17 +203,20 @@ fn main() -> Result<()> {
         for time in &args.times {
             let start = Instant::now();
             let minute = set_time(&mut scene, &args.date, time)?;
+            let next = match place.boards.is_empty() {
+                true => Vec::new(),
+                false => departures(&args.data, &args.date, minute)?,
+            };
+            let boards = place.boards.iter();
+            let boards = boards.map(|b| (b.origin, b.lod(&world.library.palette, minute, &next)));
             let hands: Vec<_> = place
                 .clocks
                 .iter()
-                .map(|c| {
-                    let mesh = renderer
-                        .uploader()
-                        .upload_lods(&[c.lod(&world.library.palette, minute)]);
-                    (
-                        scene.add(Instance::new(mesh, Transform::at(c.origin))),
-                        mesh,
-                    )
+                .map(|c| (c.origin, c.lod(minute)))
+                .chain(boards)
+                .map(|(origin, lod)| {
+                    let mesh = renderer.uploader().upload_lods(&[lod]);
+                    (scene.add(Instance::new(mesh, Transform::at(origin))), mesh)
                 })
                 .collect();
             let dark = scene.environment.celestial().sun.z < -0.02;
@@ -290,6 +297,43 @@ fn set_time(scene: &mut Scene, date: &str, time: &str) -> Result<u32> {
         hour += 0.02;
     }
     Ok(minute(hour))
+}
+
+/// What leaves Union Station in the next hours of a weekday, where every seventh
+/// vehicle runs late.
+fn departures(data: &Path, date: &str, minute: u32) -> Result<Vec<Departure>> {
+    let (month, day) = date.split_once('-').context("date is month-day")?;
+    let day = Schedule::load(data)?.day(format!("2026-{month:0>2}-{day:0>2}").parse()?);
+    let stops = &day.schedule.net.stops;
+    let station = |s: &Stop| s.is_station && s.name == "Union Station";
+    let Some(place) = stops.iter().position(station) else {
+        return Ok(Vec::new());
+    };
+    let now = minute as i32 * 60;
+    let (from, to) = (ServiceTime(now - 1200), ServiceTime(now + 3 * 3600));
+    let calls = day.departures(StopIx(place as u32), from, to);
+    let mut all: Vec<Departure> = calls
+        .iter()
+        .filter_map(|c| {
+            let pattern = day.pattern_of(c);
+            let stop = &stops[pattern.stops[c.seq as usize].stop.ix()];
+            let late = match c.vehicle.0 % 7 {
+                0 => 240 + 60 * (c.vehicle.0 % 11),
+                _ => 0,
+            };
+            Departure::new(
+                "Union Station",
+                day.route_of(c),
+                &pattern.headsign,
+                stop.gate.as_deref()?,
+                c.departure.0.into(),
+                late.into(),
+                now.into(),
+            )
+        })
+        .collect();
+    all.sort_by_key(Departure::wait);
+    Ok(all)
 }
 
 /// What landmarks need to know about the hour that the scene shows.
@@ -420,6 +464,7 @@ struct Populated {
     /// Lit after dark.
     lights: Vec<Light>,
     clocks: Vec<Clock>,
+    boards: Vec<Boards>,
     /// Rides and lamps that follow opening hours.
     stands: Vec<landmarks::Stand>,
 }
@@ -441,6 +486,7 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
     let up = world.library.palette.uploader();
     let (mut handles, mut lamps) = (Vec::new(), Vec::new());
     let (mut lights, mut clocks) = (Vec::new(), Vec::new());
+    let mut boards = Vec::new();
     let (mut bytes, mut own, mut worst) = (0, 0, Vec::new());
     for (id, (placed, furniture, took)) in ids.iter().zip(built) {
         worst.push((took, *id));
@@ -448,6 +494,7 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
         lamps.extend(furniture.lamps.iter().map(|&l| instances[l]));
         lights.extend(furniture.lights);
         clocks.extend(furniture.clocks);
+        boards.extend(furniture.boards);
         for l in &furniture.always {
             scene.add_light(*l);
         }
@@ -546,6 +593,7 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
         lamps,
         lights,
         clocks,
+        boards,
         stands,
     })
 }

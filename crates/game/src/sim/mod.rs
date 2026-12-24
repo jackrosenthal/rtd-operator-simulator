@@ -173,6 +173,16 @@ struct Arriving {
     since: std::time::Instant,
 }
 
+/// How far the player's vehicle is in the day's work.
+#[derive(Clone, Copy)]
+pub struct Progress {
+    pub vehicle: VehicleIx,
+    /// The current trip in the vehicle's trips, or the next one.
+    pub trip: usize,
+    /// Meters along the trip; negative before the start.
+    pub dist: f64,
+}
+
 pub struct Sim {
     pub schedule: Arc<Schedule>,
     pub ridership: Option<Arc<Ridership>>,
@@ -488,6 +498,15 @@ impl Sim {
     pub fn trip_id(&self, trip: usize) -> String {
         let ix = self.day.vehicle(self.vehicle).trips[self.first_trip + trip];
         self.schedule.net.trips[ix.ix()].id.clone()
+    }
+
+    pub fn progress(&self) -> Progress {
+        let on_trip = matches!(self.leg.kind, LegKind::Trip(_));
+        Progress {
+            vehicle: self.vehicle,
+            trip: self.trip().map_or(usize::MAX, |t| self.first_trip + t),
+            dist: if on_trip { self.dist } else { f64::MIN },
+        }
     }
 
     /// The trip under way or next, as the schedule has it.

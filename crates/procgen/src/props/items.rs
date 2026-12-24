@@ -39,6 +39,10 @@ pub enum Item {
     OneWay,
     BusShoulder,
     Bench,
+    /// Slotted steel for three with arms, in Union Station's bus concourse.
+    Settee {
+        back: bool,
+    },
     TrashCan,
     Hydrant,
     Bollard,
@@ -146,6 +150,7 @@ impl Item {
         // length to the left, and half length of a shelter with end walls.
         let (ahead, benches, walls): (f64, &[(f64, f64)], Option<f64>) = match self {
             Item::Bench => (0.07, &[(0.0, 0.9)], None),
+            Item::Settee { .. } => (0.07, &[(0.0, SETTEE)], None),
             Item::ShelterVault(_) => (-0.43, &[(-0.35, 1.15)], Some(1.85)),
             Item::ShelterBlue => (-0.4, &[(-0.4, 1.0)], Some(2.0)),
             Item::ShelterGlass(_) => (-0.4, &[(-0.5, 1.0)], Some(2.1)),
@@ -592,6 +597,7 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             }
         }
         Item::Bench => bench(b, p, fine),
+        Item::Settee { back } => settee(b, p, back, fine),
         Item::TicketMachine => transit::ticket_machine(b, p, fine),
         Item::Validator => transit::validator(b, p, fine),
         Item::ShelterVault(ad) => transit::vault(b, p, ad, fine),
@@ -1327,6 +1333,89 @@ fn bench(b: &mut Builder, p: &Palette, fine: bool) {
     );
 }
 
+/// Half of the length, for three people.
+const SETTEE: f64 = 1.0;
+
+fn settee(b: &mut Builder, p: &Palette, back: bool, fine: bool) {
+    let s = p.painted(rgb(0x43454a));
+    let f = Frame::facing(Vec3::ZERO, 0.0);
+    let half = SETTEE as f32;
+    let both = |b: &mut Builder, q: [Vec3; 4]| {
+        b.quad(s, q);
+        b.quad(s, [q[1], q[0], q[3], q[2]]);
+    };
+    // Depth and height of the bent sheet, from the front edge.
+    let sheet: &[[f32; 2]] = if back {
+        &[
+            [0.32, 0.38],
+            [0.28, 0.43],
+            [0.06, 0.43],
+            [-0.14, 0.42],
+            [-0.2, 0.46],
+            [-0.25, 0.64],
+            [-0.3, 0.84],
+            [-0.33, 0.84],
+        ]
+    } else {
+        &[
+            [0.32, 0.37],
+            [0.28, 0.43],
+            [0.0, 0.43],
+            [-0.28, 0.43],
+            [-0.32, 0.37],
+        ]
+    };
+    let last = sheet.len() - 2;
+    for (k, w) in sheet.windows(2).enumerate() {
+        let (a, z) = (Vec2::from(w[0]), Vec2::from(w[1]));
+        let piece = |b: &mut Builder, u: [f32; 2], t: [f32; 2]| {
+            let [a, z] = t.map(|t| a.lerp(z, t));
+            let q = [(u[0], a), (u[1], a), (u[1], z), (u[0], z)];
+            both(b, q.map(|(u, d)| f.at(u, d.y, d.x)));
+        };
+        if !fine || k == 0 || k == last {
+            piece(b, [-half, half], [0.0, 1.0]);
+            continue;
+        }
+        // Two columns of slots in each seat.
+        const COLUMNS: usize = 6;
+        const BRIDGE: f32 = 0.035;
+        let wide = 2.0 * half / COLUMNS as f32;
+        for i in 0..=COLUMNS {
+            let u = -half + wide * i as f32;
+            let u = [(u - BRIDGE).max(-half), (u + BRIDGE).min(half)];
+            piece(b, u, [0.0, 1.0]);
+        }
+        let slots = (a.distance(z) / 0.05).round().max(1.0);
+        for i in 0..slots as usize {
+            let t = [(i as f32 + 0.35) / slots, (i as f32 + 1.0) / slots];
+            for c in 0..COLUMNS {
+                let u = -half + wide * c as f32;
+                piece(b, [u + BRIDGE, u + wide - BRIDGE], t);
+            }
+        }
+    }
+    let arm: &[[f32; 2]] = if back {
+        &[[0.25, 0.43], [0.2, 0.61], [-0.12, 0.65], [-0.22, 0.56]]
+    } else {
+        &[[0.17, 0.43], [0.14, 0.6], [-0.14, 0.62], [-0.19, 0.43]]
+    };
+    for i in 0..4 {
+        let u = -half + 0.03 + (2.0 * half - 0.06) * i as f32 / 3.0;
+        for w in arm.windows(2) {
+            let [a, z] = [w[0], w[1]];
+            let q = [(-0.03, a), (0.03, a), (0.03, z), (-0.03, z)];
+            both(b, q.map(|(x, d)| f.at(u + x, d[1], d[0])));
+        }
+    }
+    for u in [0.3 - half, half - 0.3] {
+        for (top, foot) in [(0.2, 0.3), (-0.17, -0.27)] {
+            let (top, foot) = (f.at(u, 0.42, top), f.at(u, 0.0, foot));
+            b.tube(s, foot, top, 0.015, 0.035, 4, false);
+        }
+    }
+}
+
 /// Colorado's flag.
 fn flag(b: &mut Builder, p: &Palette, fine: bool) {
     let n = if fine { 10 } else { 3 };
@@ -1681,6 +1770,8 @@ mod tests {
         let palette = Palette::new(&Uploader::default());
         for item in [
             Item::Bench,
+            Item::Settee { back: true },
+            Item::Settee { back: false },
             Item::ShelterVault(None),
             Item::ShelterBlue,
             Item::ShelterGlass(0),

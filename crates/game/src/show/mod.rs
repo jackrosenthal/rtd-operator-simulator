@@ -700,6 +700,7 @@ fn around<'a>(
         world: Some(world),
         traffic: None,
         tick: 0.0,
+        own: None,
     }
 }
 

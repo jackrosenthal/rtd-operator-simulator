@@ -1,6 +1,8 @@
 //! Turns tiles and graph edges into meshes, on worker threads.
 
+pub mod boards;
 pub mod buildings;
+pub mod bystanders;
 mod chunks;
 pub mod clocks;
 pub mod drape;

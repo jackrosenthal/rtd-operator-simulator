@@ -93,6 +93,8 @@ impl View {
         self.scene.label = "people";
         self.people.thrift = self.renderer.settings().lod_bias;
         self.people
+            .invite(self.tiles.bystanders(), out, camera.position);
+        self.people
             .stroll(&mut self.scene, out, camera, &drivers, dt, LIMIT);
         self.exchange(set);
     }

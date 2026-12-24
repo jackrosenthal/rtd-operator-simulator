@@ -21,7 +21,9 @@ use rtd_render::{
 };
 use rtd_world::surface::{Ground, TileSurface};
 
+use crate::boards::{Boards, Sheet};
 use crate::buildings::district::{District, district, in_boulder};
+use crate::bystanders::Bystander;
 use crate::clocks::{Clock, Style};
 use crate::facades::Detail;
 use crate::kit::{Builder, Frame, Rng, contains, ring};
@@ -52,6 +54,8 @@ pub struct Furniture {
     /// Where people sit, lean, or have to walk around.
     pub rests: Vec<Rest>,
     pub clocks: Vec<Clock>,
+    pub boards: Vec<Boards>,
+    pub bystanders: Vec<Bystander>,
 }
 
 impl Furniture {
@@ -238,6 +242,8 @@ pub(crate) struct Site<'a> {
     pub fine: bool,
     /// Canopies that several gates share.
     pub canopies: Vec<Vec3>,
+    /// Screens of the station under construction.
+    pub sheets: Vec<(Frame, Sheet)>,
 }
 
 impl<'a> Site<'a> {
@@ -258,6 +264,7 @@ impl<'a> Site<'a> {
             out: Furniture::default(),
             fine: true,
             canopies: Vec::new(),
+            sheets: Vec::new(),
         }
     }
 

@@ -5,6 +5,7 @@ pub mod camera;
 pub mod clocks;
 mod consist;
 mod crowd;
+mod departures;
 mod displays;
 mod fleet;
 pub mod lot;
@@ -312,6 +313,8 @@ impl View {
         }
         self.scene.label = "people";
         self.people.thrift = self.renderer.settings().lod_bias;
+        self.people
+            .invite(self.tiles.bystanders(), &Outdoors::of(sim, f), eye);
         self.people
             .update(&mut self.scene, sim, f, eye, &drivers, dt);
     }

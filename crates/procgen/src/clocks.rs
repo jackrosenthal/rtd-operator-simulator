@@ -7,7 +7,6 @@ use glam::{DVec3, Vec2, Vec3};
 use rtd_render::{Lod, MeshData};
 
 use crate::kit::{Builder, Frame, Skin};
-use crate::palette::{Palette, Text};
 
 /// Minutes in a day.
 pub const DAY: u32 = 1440;
@@ -30,8 +29,6 @@ pub enum Style {
         skin: Skin,
     },
     Digits(Digits),
-    /// The time with "AM" or "PM", as on a screen.
-    Print(Text),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +66,13 @@ pub fn turns(minute: u32) -> [f32; 2] {
 fn civil(minute: u32) -> (u32, u32) {
     let h = minute / 60 % 12;
     (if h == 0 { 12 } else { h }, minute % 60)
+}
+
+/// The time as on a screen, e.g., `7:52 AM`.
+pub(crate) fn stamp(minute: u32) -> String {
+    let (h, m) = civil(minute);
+    let half = if minute % DAY < DAY / 2 { "AM" } else { "PM" };
+    format!("{h}:{m:02} {half}")
 }
 
 /// The lit segments, from bit 0: top, upper right, lower right, bottom, lower
@@ -152,7 +156,7 @@ impl Clock {
     }
 
     /// What the clock shows at a minute of the day.
-    pub fn mesh(&self, p: &Palette, minute: u32) -> MeshData {
+    pub fn mesh(&self, minute: u32) -> MeshData {
         let mut b = Builder::new();
         for f in &self.faces {
             match &self.style {
@@ -160,20 +164,15 @@ impl Clock {
                     hands(&mut b, *skin, f, *reach, *shape, minute)
                 }
                 Style::Digits(d) => d.draw(&mut b, f, minute),
-                Style::Print(text) => {
-                    let (h, m) = civil(minute);
-                    let half = if minute % DAY < DAY / 2 { "AM" } else { "PM" };
-                    p.label(&mut b, f, &format!("{h}:{m:02} {half}"), text);
-                }
             }
         }
         b.finish()
     }
 
     /// The mesh, which leaves too few pixels to read when far away.
-    pub fn lod(&self, p: &Palette, minute: u32) -> Lod {
+    pub fn lod(&self, minute: u32) -> Lod {
         Lod {
-            mesh: self.mesh(p, minute),
+            mesh: self.mesh(minute),
             screen_size: 0.004,
         }
     }

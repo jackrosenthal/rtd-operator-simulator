@@ -513,6 +513,11 @@ impl Traffic {
         Some(self.fleets[RTD].ghost(&day, v, time)?.0)
     }
 
+    /// Seconds behind schedule that a trip is likely to be when due at `time`.
+    pub fn forecast(&self, v: VehicleIx, trip: usize, time: f64) -> f64 {
+        self.fleets[RTD].forecast(&self.day, v, trip, time)
+    }
+
     /// What happened in the last step.
     pub fn events(&self) -> &[Event] {
         &self.events

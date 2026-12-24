@@ -12,6 +12,8 @@ use jiff::ToSpan;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{Horizon, Tile};
 use rtd_passengers::{Fixture, FixtureKind};
+use rtd_procgen::boards::Departure;
+use rtd_procgen::bystanders::Bystander;
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::SnowLine;
 use rtd_procgen::landmarks::{self, Now, Show, Stand, Status};
@@ -30,6 +32,7 @@ use rtd_world::{Conditions, LoadedTile, TileEvent, World};
 use rustc_hash::FxHashMap;
 
 use super::clocks::Clocks;
+use super::departures;
 use super::outdoors::Outdoors;
 use super::signals::Signals;
 
@@ -106,6 +109,7 @@ struct Dressing {
     signals: Signals,
     clocks: Clocks,
     rests: Vec<Rest>,
+    bystanders: Vec<Bystander>,
 }
 
 struct Entry {
@@ -170,6 +174,8 @@ pub struct Tiles {
     landmarks: FxHashMap<usize, Landmark>,
     building_landmarks: usize,
     now: Now,
+    /// What the screens list, and the minute for which that holds.
+    next: (i64, Vec<Departure>),
     /// Conditions on the roads, and a count of their changes.
     winter: (Conditions, u32),
     horizon: Option<(InstanceId, MeshHandle)>,
@@ -271,6 +277,7 @@ impl Tiles {
                 seconds: 0.0,
                 dark: false,
             },
+            next: (i64::MIN, Vec::new()),
             winter: (Conditions::default(), 0),
             horizon: None,
             distance: None,
@@ -299,6 +306,7 @@ impl Tiles {
             landmarks: FxHashMap::default(),
             building_landmarks: 0,
             now: self.now,
+            next: self.next.clone(),
             winter: (Conditions::default(), 0),
             horizon: None,
             distance: None,
@@ -396,6 +404,10 @@ impl Tiles {
         }
         self.change(out);
         self.now = now(out, scene);
+        let minute = (scene.environment.unix_time / 60.0).floor() as i64;
+        if self.next.0 != minute && self.lists() {
+            self.next = (minute, departures::next(out));
+        }
         self.refine(eye);
         self.survey(scene, eye);
         self.light(scene, eye);
@@ -723,6 +735,19 @@ impl Tiles {
         }
     }
 
+    /// Whether screens which list departures may stand in the loaded tiles, or in
+    /// those on the way.
+    fn lists(&self) -> bool {
+        let scenery = |e: &Entry| e.scenery.as_ref().is_none_or(|s| s.clocks.lists());
+        self.entries.values().any(scenery)
+    }
+
+    /// People who belong to the loaded places.
+    pub fn bystanders(&self) -> impl Iterator<Item = &Bystander> {
+        let all = self.entries.values().filter_map(|e| e.scenery.as_ref());
+        all.flat_map(|s| &s.bystanders)
+    }
+
     /// Everything on the street which waiting riders use, when that changed.
     pub fn fixtures(&mut self) -> Option<Vec<Fixture>> {
         std::mem::take(&mut self.refurnished).then(|| {
@@ -854,7 +879,7 @@ impl Tiles {
                         fineness,
                         meshes,
                         lights: b.lights,
-                        clocks: Clocks::new(b.clocks),
+                        clocks: Clocks::new(b.clocks, Vec::new()),
                         shows,
                     },
                 )
@@ -882,7 +907,7 @@ impl Tiles {
                 &mut s.shining,
                 dark && away(*id, eye) < LIT,
             );
-            s.clocks.update(scene, &self.palette);
+            s.clocks.update(scene, &self.palette, &self.next.1);
         }
         for (i, l) in &mut self.landmarks {
             let away = landmarks::entries()[*i].plan().distance(eye);
@@ -892,7 +917,7 @@ impl Tiles {
                 &mut l.shining,
                 sun < -0.02 && away < LIT * 2.0,
             );
-            l.clocks.update(scene, &self.palette);
+            l.clocks.update(scene, &self.palette, &[]);
             // Rides in the distance stand still.
             let seconds = if away < WATCHED * 3.0 {
                 self.now.seconds
@@ -971,8 +996,9 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
         lamps: s.furniture.lamps.iter().map(|&l| instances[l]).collect(),
         glowing: false,
         signals: Signals::new(&s.furniture, &instances),
-        clocks: Clocks::new(s.furniture.clocks),
+        clocks: Clocks::new(s.furniture.clocks, s.furniture.boards),
         rests: s.furniture.rests,
+        bystanders: s.furniture.bystanders,
         lights: s.furniture.lights,
         shining: Vec::new(),
         instances,

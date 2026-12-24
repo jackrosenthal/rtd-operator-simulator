@@ -11,7 +11,7 @@ use rtd_render::{
 };
 use serde::Deserialize;
 
-use crate::kit::{Builder, Color, Frame, Skin, WHITE};
+use crate::kit::{Builder, Color, Frame, Skin, WHITE, rgb};
 
 /// Rooms behind [`Palette`] window glass, in meters of UV.  Scale UVs so that
 /// one room spans a window bay and one story.
@@ -69,6 +69,10 @@ pub enum Ink {
     Reflective,
     /// Lit from inside after dark.
     Lit,
+    /// White on a screen.
+    Shown,
+    /// RTD's red on a screen.
+    ShownRed,
 }
 
 impl Text {
@@ -264,7 +268,7 @@ impl Lamp {
             Lamp::PanelYellow => (0xffc42e, 300.0),
             Lamp::PanelGreen => (0x2cae52, 220.0),
             Lamp::PanelBlue => (0x2a62d8, 220.0),
-            Lamp::Screen => (0xf4f7fa, 300.0),
+            Lamp::Screen => (0xf4f7fa, SCREEN),
         }
     }
 }
@@ -274,14 +278,23 @@ pub struct Palette {
     uploader: Uploader,
     letters: Letters,
     atlas: TextureId,
-    ink: [MaterialId; 3],
+    ink: [MaterialId; 5],
     logos: [MaterialId; 5],
     windows: [MaterialId; 7],
     lamps: [MaterialId; Lamp::ALL.len()],
+    /// Every color of a screen, 4 bits per channel; see [`Palette::shown`].
+    display: MaterialId,
+    /// [`Logo::Square`] on a screen.
+    pub shown_logo: MaterialId,
     /// White gloss paint, tinted per vertex.
     pub paint: MaterialId,
     /// White matte finish, tinted per vertex.
     pub matte: MaterialId,
+    /// Finishes under or beside a ceiling's lamps, with the light that a pale
+    /// floor throws back at them.
+    pub ceiling: MaterialId,
+    pub soffit: MaterialId,
+    pub yellow_tile: MaterialId,
     /// Warning strips which the sun has faded.
     pub tactile: MaterialId,
     /// Stretched white fabric, which daylight shines through.
@@ -338,6 +351,32 @@ impl Logo {
             Logo::OlderRed => include_str!("../../../assets/liveries/rtd/older-red.svg"),
             Logo::OlderWhite => include_str!("../../../assets/liveries/rtd/older-white.svg"),
         }
+    }
+}
+
+/// Luminance of white on a display.
+const SCREEN: f32 = 300.0;
+/// Colors along each side of [`swatches`].
+const SWATCHES: u32 = 64;
+
+fn solid(color: Color) -> Image {
+    Image {
+        width: 4,
+        height: 4,
+        rgba: color.repeat(16),
+    }
+}
+
+/// One pixel for each color with 4 bits per channel.
+fn swatches() -> Image {
+    let rgba = (0..SWATCHES * SWATCHES).flat_map(|i| {
+        let [r, g, b] = [8, 4, 0].map(|shift| (i >> shift & 15) as u8 * 17);
+        [r, g, b, 255]
+    });
+    Image {
+        width: SWATCHES,
+        height: SWATCHES,
+        rgba: rgba.collect(),
     }
 }
 
@@ -421,6 +460,14 @@ impl Palette {
             })
         });
         let plain = |rough| up.add_material(&Material::plain([1.0; 3], rough));
+        let bounced = |color: u32, rough: f32, nits: f32| {
+            let c = srgb(color);
+            up.add_material(&Material {
+                emissive: c.map(|c| c * nits),
+                weathered: false,
+                ..Material::plain([1.0; 3], rough)
+            })
+        };
         let glass = |color, opacity, rough| {
             up.add_material(&Material {
                 shading: Shading::Glass {
@@ -432,8 +479,24 @@ impl Palette {
                 ..Material::plain(srgb(color), rough)
             })
         };
+        let screen = |image: Image| Material::screen(up.create_image(image), SCREEN);
+        let shown = |color: Color| {
+            up.add_material(&Material {
+                color_map: Some(atlas),
+                alpha_test: true,
+                ..screen(solid(color))
+            })
+        };
         Self {
-            ink: [ink(0.0, 0.0), ink(0.9, 0.0), ink(0.0, 260.0)],
+            ink: [
+                ink(0.0, 0.0),
+                ink(0.9, 0.0),
+                ink(0.0, 260.0),
+                shown(WHITE),
+                shown(rgb(0xe31b23)),
+            ],
+            display: up.add_material(&screen(swatches())),
+            shown_logo: up.add_material(&screen(rasterize(Logo::Square.svg(), 256))),
             windows,
             lamps,
             logos: [
@@ -452,6 +515,9 @@ impl Palette {
             }),
             paint: plain(0.4),
             matte: plain(0.85),
+            ceiling: bounced(0xf5e3cb, 0.85, 14.0),
+            soffit: bounced(0xf0dfc8, 0.85, 7.0),
+            yellow_tile: bounced(0xe0c93a, 0.4, 10.0),
             tactile: up.add_material(&Material {
                 roughness: 0.8,
                 ..Material::image(up.create_image(crate::paving::domes()))
@@ -576,6 +642,15 @@ impl Palette {
 
     pub fn flat(&self, c: Color) -> Skin {
         Skin::new(self.matte, c)
+    }
+
+    /// Material and texture coordinates which light part of a screen in the
+    /// closest color to `c`.
+    pub fn shown(&self, c: Color) -> (Skin, Vec2) {
+        let [r, g, b] = [c[0], c[1], c[2]].map(|v| (u32::from(v) + 8) / 17);
+        let i = r << 8 | g << 4 | b;
+        let at = Vec2::new((i % SWATCHES) as f32, (i / SWATCHES) as f32);
+        (self.display.into(), (at + 0.5) / SWATCHES as f32)
     }
 
     pub fn sheeted(&self, c: Color) -> Skin {
