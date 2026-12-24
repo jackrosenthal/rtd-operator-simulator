@@ -2,17 +2,21 @@
 
 use std::sync::LazyLock;
 
-use glam::Vec3;
+use glam::{Affine3A, Vec3};
 
 use super::Detail;
 use super::common::slab;
 use super::mci_cabin::{CAB_FLOOR, LANDING};
 use crate::build::{Builder, fillet};
 use crate::cab::*;
+use crate::fare::LABELS;
 use crate::interior::{sign, sign_size};
 use crate::model::{Level, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::*;
+use crate::patch::Flat;
+use crate::region::Region;
+use crate::shield::ClearPanel;
 
 pub const PLACE: Place = Place {
     seat: Vec3::new(-1.35, 0.65, 1.35),
@@ -20,6 +24,9 @@ pub const PLACE: Place = Place {
     floor: CAB_FLOOR,
     side: 1.0,
 };
+
+/// Rear corner of the farebox's riders' side.
+const BOX: Vec3 = Vec3::new(-0.800, -0.140, CAB_FLOOR + 0.03);
 
 pub fn panels() -> Vec<Panel> {
     let small = |name, label, x, y, scale, red, needles| {
@@ -162,8 +169,8 @@ pub fn panels() -> Vec<Panel> {
         },
         // Defroster knob above the digital climate control.
         Panel {
-            center: v3(0.71, -0.335, 0.265),
-            normal: v3(-1.0, 0.50, 0.50),
+            center: v3(0.79, -0.315, 0.335),
+            normal: v3(-1.0, 0.18, 0.30),
             size: v2(0.20, 0.25),
             items: vec![
                 item(
@@ -259,7 +266,7 @@ pub fn panels() -> Vec<Panel> {
     ]
 }
 
-pub static ART: LazyLock<Artwork> = LazyLock::new(|| draw(&panels()));
+pub static ART: LazyLock<Artwork> = LazyLock::new(|| draw_with(&panels(), &LABELS));
 
 pub fn build(m: &mut VehicleModel, detail: Detail) {
     m.eye = PLACE.eye();
@@ -294,10 +301,10 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
         &[("pa", "Public address", 0.60, 0.24)],
     );
     c.seat();
-    c.terminal(v3(0.62, -0.44, 0.50), v3(0.86, -0.42, 0.30));
+    c.terminal(v3(0.79, -0.37, 0.53), v3(0.86, -0.40, 0.38), 0x1c1d1f);
     c.handset(v3(0.62, 0.545, 0.36), 0.5);
-    c.farebox(v3(-0.66, -0.04, CAB_FLOOR), 2.33);
-    c.validator(v3(-0.60, -0.62, 1.80), v3(-0.62, -0.55, 0.08), 1.50);
+    c.farebox(BOX, 0.0, &ART);
+    c.validator(v3(-0.43, -0.395, 1.850), v3(-1.0, -0.10, 0.06), 1.66);
     let eye = PLACE.eye();
     let at = v3(-0.70, -0.12, 2.74);
     let look = (eye - at).normalize() + (v3(-8.0, 0.0, 2.2) - at).normalize();
@@ -311,8 +318,28 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
         0.48,
         v3(-1.0, 0.0, -0.25),
     );
-    c.fan(v3(0.98, 0.42, 0.62));
-    c.barrier(v3(-0.02, -0.46, 0.0), 0.0, 0.62, [0.10, 0.95]);
+    c.fan(v3(0.98, 0.42, 0.62), None, 0.080);
+    let door = Affine3A::from_translation(v3(-1.40, 0.080, BOX.z));
+    let plate = v2(0.540, 0.713);
+    let panel = ClearPanel {
+        outline: &[
+            (0.0, 0.600),
+            (0.465, 0.600),
+            (0.512, 0.609),
+            (0.533, 0.630),
+            (0.542, 0.670),
+            (0.542, 1.440),
+            (0.527, 1.505),
+            (0.485, 1.545),
+            (0.420, 1.560),
+            (0.0, 1.640),
+        ],
+        plate,
+        bar: true,
+        latch: Affine3A::from_translation(v3(plate.x + 0.072, -0.012, 0.775)),
+        foot: v3(0.670, 0.062, 0.7055),
+    };
+    c.clear_shield(door, panel);
     let (at, n) = header(0.70, 0.52);
     let at = at + n * 0.05;
     let look = (n + (eye - at).normalize()).normalize();
@@ -391,25 +418,52 @@ fn shell(b: &mut Builder) {
         b,
         &[
             (-0.28, 1.36),
-            (-0.28, 1.60),
-            (-0.44, 1.605),
-            (-0.60, 1.52),
-            (-0.60, 1.44),
+            (-0.28, 1.662),
+            (-0.49, 1.665),
+            (-0.60, 1.55),
+            (-0.60, 1.46),
             (-0.44, 1.36),
         ],
         -1.225,
         0.10,
         0.015,
     );
-    // Pedestal of the farebox.
-    b.set(Mat::Matte, 0x232427);
-    b.block(
-        v3(-0.80, -0.14, CAB_FLOOR - 0.04),
-        v3(-0.44, 0.10, CAB_FLOOR + 0.02),
-        0.01,
+    // Casting beyond the keypad, which carries the latch.
+    b.block(v3(-0.745, 0.122, 1.42), v3(-0.485, 0.235, 1.635), 0.012);
+    // Cover over the back of the farebox, with a notice.
+    b.set(Mat::Satin, 0x55585a);
+    b.block(v3(-0.818, -0.150, LANDING), v3(-0.808, 0.125, 1.533), 0.003);
+    // Upright that stops the barrier, with a red top.
+    let x = -0.842;
+    let mut upright = |points: &[(f32, f32)], color: u32| {
+        b.set(Mat::Satin, color);
+        let shape = |k: f32| Region::polygon(points.iter().map(|&(v, z)| v2(k * v, z)));
+        let at = |n: Vec3| Flat::new(BOX.with_x(x), n, Vec3::Z);
+        b.plate(&at(Vec3::Y), &shape(1.0), 0.003, 0.0006);
+        b.plate(&at(Vec3::NEG_Y), &shape(-1.0), 0.003, 0.0006);
+    };
+    upright(
+        &[
+            (0.110, 0.131),
+            (0.300, 0.131),
+            (0.290, 0.400),
+            (0.245, 0.610),
+            (0.240, 0.648),
+            (0.222, 0.648),
+            (0.205, 0.600),
+            (0.158, 0.450),
+        ],
+        0x1b1c1e,
     );
-    // Low panel between the operator and the landing.
-    b.block(v3(-1.20, 0.085, LANDING), v3(-0.80, 0.115, 1.60), 0.008);
+    upright(
+        &[
+            (0.222, 0.648),
+            (0.240, 0.648),
+            (0.240, 0.750),
+            (0.222, 0.750),
+        ],
+        0xa8282a,
+    );
     b.set(Mat::Floor, 0x5f6366);
     b.block(v3(-2.02, 0.10, z0 - 0.03), v3(-0.30, 1.235, z0), 0.0);
     // Header above the windshield.
@@ -439,15 +493,15 @@ fn shell(b: &mut Builder) {
     sign(
         b,
         "refrain",
-        v3(-1.03, 0.084, 1.40),
-        Vec3::NEG_Y,
+        v3(-0.818, 0.040, 1.393),
+        Vec3::NEG_X,
         v2(0.17, 0.25),
     );
     // Defroster slots.
     b.set(Mat::Matte, 0x08090a);
     for k in 0..6 {
         let y = -1.0 + 0.38 * k as f32;
-        let z = if y > 0.10 { 1.66 } else { 1.603 };
+        let z = if y > 0.10 { 1.66 } else { 1.664 };
         b.block(
             v3(-0.352, y - 0.13, z - 0.03),
             v3(-0.330, y + 0.13, z + 0.001),
@@ -456,30 +510,42 @@ fn shell(b: &mut Builder) {
     }
     // Gray boxes on the dash, and the bent rail along the edge.
     b.set(Mat::Satin, 0x4c4f53);
-    b.block(v3(-0.45, -0.90, 1.60), v3(-0.33, -0.74, 1.70), 0.012);
+    b.block(v3(-0.45, -0.725, 1.66), v3(-0.33, -0.555, 1.785), 0.012);
     b.set(Mat::Matte, 0x111214);
-    b.block(v3(-0.44, -1.17, 1.60), v3(-0.33, -0.93, 1.715), 0.006);
-    b.set(Mat::Steel, 0xd2d0ca);
-    b.tube(
-        &fillet(
-            &[
-                v3(-0.52, -0.33, 1.55),
-                v3(-0.52, -0.33, 1.93),
-                v3(-0.60, -0.46, 1.95),
-                v3(-0.66, -0.66, 1.66),
-                v3(-0.62, -1.16, 1.64),
-                v3(-0.52, -1.18, 1.56),
-            ],
-            0.06,
-            6,
-        ),
-        0.0175,
-        12,
+    b.block(v3(-0.44, -1.17, 1.66), v3(-0.33, -0.765, 1.770), 0.006);
+    b.set(Mat::Steel, 0xcccccc);
+    let arm = [
+        v3(-0.450, -0.267, 1.665),
+        v3(-0.446, -0.272, 1.965),
+        v3(-0.592, -0.246, 1.930),
+        v3(-0.505, -0.470, 1.710),
+        v3(-0.490, -0.505, 1.735),
+    ];
+    b.tube(&fillet(&arm, 0.045, 6), 0.0190, 16);
+    let bar = [
+        v3(-0.545, -0.395, 1.570),
+        v3(-0.530, -0.430, 1.640),
+        v3(-0.530, -1.150, 1.640),
+        v3(-0.545, -1.185, 1.570),
+    ];
+    b.tube(&fillet(&bar, 0.040, 6), 0.0165, 14);
+    b.cylinder(
+        v3(-0.490, -0.505, 1.640),
+        v3(-0.490, -0.505, 1.775),
+        0.0190,
+        16,
     );
-    b.lathe(
-        v3(-0.52, -0.33, 1.555),
-        Vec3::Z,
-        &[(0.045, 0.0), (0.042, 0.008), (0.024, 0.012), (0.022, 0.06)],
-        18,
-    );
+    b.block(v3(-0.548, -0.530, 1.622), v3(-0.470, -0.480, 1.658), 0.008);
+    let foot = [(0.024, 0.0), (0.024, 0.060), (0.0195, 0.062)];
+    b.lathe(arm[0], Vec3::Z, &foot, 18);
+    b.block(v3(-0.500, -0.317, 1.664), v3(-0.400, -0.217, 1.669), 0.002);
+    b.set(Mat::Chrome, 0xb4b4b4);
+    for (x, y) in [(-0.485, -0.300), (-0.485, -0.234), (-0.415, -0.267)] {
+        b.lathe(
+            v3(x, y, 1.669),
+            Vec3::Z,
+            &[(0.008, 0.0), (0.006, 0.004), (0.0, 0.005)],
+            12,
+        );
+    }
 }

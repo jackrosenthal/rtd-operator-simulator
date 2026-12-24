@@ -40,6 +40,9 @@ struct Args {
     /// Opens the doors, and lowers the ramp or lift.
     #[arg(long)]
     open: bool,
+    /// Sets a control of the cab, e.g., `barrier=0.5`.
+    #[arg(long = "switch")]
+    switches: Vec<String>,
     /// Prints triangle and draw counts, and renders no images.
     #[arg(long)]
     count: bool,
@@ -130,7 +133,12 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
-    let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
+    let mut settings = Settings::new(Quality::High);
+    if !args.camera.is_empty() {
+        // Wide lenses from inside would otherwise drop the finest level.
+        settings.lod_bias = 0.5;
+    }
+    let mut renderer = Renderer::new(Gpu::headless()?, settings);
     let up = renderer.uploader().clone();
     let capture = Capture::new(renderer.gpu(), args.width, args.height);
     for spec in &specs {
@@ -179,8 +187,12 @@ fn main() -> Result<()> {
             doors_open: vec![args.open; spec.doors.len()],
             ..Default::default()
         };
-        let pose =
-            Animator::new(&model).update(&model, &state, &controls, &Signals::default(), 0.0);
+        let mut signals = Signals::default();
+        for s in &args.switches {
+            let (name, at) = s.split_once('=').context("a switch needs a position")?;
+            signals.switches.insert(name.into(), at.parse()?);
+        }
+        let pose = Animator::new(&model).update(&model, &state, &controls, &signals, 0.0);
         placed.update(&mut scene, home, &pose);
         let trip = (args.trip[0].as_str(), args.trip[1].as_str());
         let input = studio::input(spec, trip, &[who.number], args.sky.night);

@@ -423,12 +423,11 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         return;
     }
     // Panels behind the stepwell and the operator.
-    let gray = 0x9b9ea1;
     stub_wall(
         b,
         v3(-WELL - 0.05, -1.215, FLOOR),
-        v3(-WELL - 0.02, -0.50, 2.08),
-        gray,
+        v3(-WELL - 0.02, -0.46, 1.86),
+        0x232528,
     );
     stub_wall(
         b,
@@ -442,8 +441,6 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         v3(-FRONT - 0.012, 1.20, 2.88),
         0.0,
     );
-    let post = v3(-WELL - 0.035, -0.47, 0.0);
-    pole(b, &[post.with_z(FLOOR), post.with_z(3.0)], 0.0);
     let post = v3(-FRONT - 0.015, 0.14, 0.0);
     pole(b, &[post.with_z(FLOOR), post.with_z(3.26)], 0.0);
     // Bar across the folding panel, and rails up the steps.
@@ -453,18 +450,18 @@ fn furnish(b: &mut Builder, p: &Plan, r: &Room, level: Level) {
         &[
             v3(x - 0.03, -1.14, 1.36),
             v3(x + 0.03, -1.14, 1.40),
-            v3(x + 0.03, -0.54, 1.86),
-            v3(x - 0.03, -0.54, 1.90),
+            v3(x + 0.03, -0.54, 1.76),
+            v3(x - 0.03, -0.54, 1.80),
         ],
         0.04,
     );
     pole(
         b,
         &[
-            v3(-1.02, 0.125, LANDING),
-            v3(-1.02, 0.125, 1.66),
-            v3(-1.68, 0.125, 1.86),
-            v3(-1.68, 0.125, LANDING),
+            v3(-1.425, 0.085, LANDING),
+            v3(-1.425, 0.085, 2.60),
+            v3(-1.70, 0.105, 2.60),
+            v3(-1.70, 0.105, LANDING),
         ],
         0.07,
     );

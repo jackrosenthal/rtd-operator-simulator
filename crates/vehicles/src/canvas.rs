@@ -242,6 +242,8 @@ pub struct Atlas {
     pixmap: Pixmap,
     cursor: (u32, u32),
     row: u32,
+    /// Finished rows with room at the end: x, y, and height.
+    gaps: Option<Vec<[u32; 3]>>,
 }
 
 /// Corners of a drawing in an atlas: top-left, and bottom-right.
@@ -262,6 +264,16 @@ impl Atlas {
             pixmap,
             cursor: (0, 0),
             row: 0,
+            gaps: None,
+        }
+    }
+
+    /// Fills the ends of finished rows too.  Atlases of two sizes then no
+    /// longer share UVs.
+    pub fn packed(self) -> Self {
+        Self {
+            gaps: Some(Vec::new()),
+            ..self
         }
     }
 
@@ -280,7 +292,16 @@ impl Atlas {
         // Shrink rather than fail when the atlas runs out.
         let (at, _) = loop {
             let (w, h) = px(scale);
-            assert!(w > gap && h > gap, "atlas is full");
+            assert!(w > gap + 4 && h > gap + 4, "atlas is full");
+            let gaps = self.gaps.iter_mut().flatten();
+            if let Some(g) = gaps
+                .filter(|g| g[0] + w <= total && h <= g[2])
+                .min_by_key(|g| g[2])
+            {
+                let at = (g[0], g[1]);
+                g[0] += w;
+                break (at, (w, h));
+            }
             if w <= total {
                 let (x, y, row) = if self.cursor.0 + w > total {
                     (0, self.cursor.1 + self.row, 0)
@@ -288,6 +309,12 @@ impl Atlas {
                     (self.cursor.0, self.cursor.1, self.row)
                 };
                 if y + h <= total {
+                    if x == 0
+                        && self.row > 0
+                        && let Some(gaps) = &mut self.gaps
+                    {
+                        gaps.push([self.cursor.0, self.cursor.1, self.row]);
+                    }
                     self.cursor = (x + w, y);
                     self.row = row.max(h);
                     break ((x, y), (w, h));

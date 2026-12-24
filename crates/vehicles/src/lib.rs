@@ -11,6 +11,7 @@ pub mod build;
 pub mod bus;
 pub mod cab;
 pub mod canvas;
+mod fare;
 mod fuse;
 mod grime;
 pub mod interior;
@@ -22,8 +23,10 @@ pub mod parts;
 pub mod patch;
 pub mod placed;
 pub mod rail;
+mod recaro;
 pub mod region;
 pub mod road;
+mod shield;
 pub mod skin;
 pub mod tiles;
 

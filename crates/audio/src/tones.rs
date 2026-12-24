@@ -30,6 +30,11 @@ pub enum Tone {
     Key,
     /// A coin falling into the farebox.
     Coin,
+    /// The operator's barrier: the lever draws the claw off the strike.
+    Unlatch,
+    /// The operator's barrier: the door meets the strike, and the claw snaps
+    /// shut.
+    Latch,
 }
 
 impl Tone {
@@ -38,7 +43,8 @@ impl Tone {
         match self {
             Tone::StopRequested | Tone::Attention => 80.0,
             Tone::Key => 58.0,
-            Tone::Coin => 66.0,
+            Tone::Coin | Tone::Unlatch => 66.0,
+            Tone::Latch => 74.0,
             Tone::SingleCall | Tone::PriorityMessage => 82.0,
             _ => 76.0,
         }
@@ -67,6 +73,17 @@ impl Tone {
                     (7900.0, 0.08, 0.4),
                 ];
                 return ring(&modes, 0.3, fs);
+            }
+            Tone::Unlatch => return ring(&[(1450.0, 0.02, 0.7), (3900.0, 0.03, 0.5)], 0.12, fs),
+            Tone::Latch => {
+                // A thud of the hollow door, and then the snap.
+                let mut a = ring(&[(130.0, 0.08, 1.0), (310.0, 0.06, 0.6)], 0.3, fs);
+                let b = ring(&[(1700.0, 0.025, 0.7), (4300.0, 0.03, 0.5)], 0.12, fs);
+                let at = (0.018 * fs) as usize;
+                for (o, x) in a[at..].iter_mut().zip(&b) {
+                    *o = (*o + 0.7 * x) * 0.7;
+                }
+                return a;
             }
             Tone::RequestReceived => &[(0.0, 0.09, 1200.0), (0.13, 0.14, 1600.0)],
             Tone::SingleCall => &[(0.0, 0.7, 1000.0)],

@@ -88,7 +88,9 @@ impl Cabin {
         Self {
             wheel: steering(&model),
             validator: place("validator"),
-            farebox: place("farebox"),
+            farebox: model
+                .find("farebox.slot")
+                .map(|n| model.rest(n).translation.into()),
             operator: model.eye,
             interior: model.interior.clone(),
             _model: model,

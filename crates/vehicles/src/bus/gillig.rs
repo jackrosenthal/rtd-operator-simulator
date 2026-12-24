@@ -260,7 +260,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
         });
     }
     super::gillig_cabin::build(&mut m, spec, &p, detail);
-    super::gillig_cab::build(&mut m, detail, false);
+    super::gillig_cab::build(&mut m, detail, false, &spec.id);
     m.windshield = GLASS[1] - GLASS[0];
     lamps(&mut m, spec, &p, detail);
     wheels(&mut m, spec, detail);

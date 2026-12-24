@@ -31,6 +31,8 @@ fn rack_down(sim: &Sim) -> bool {
     })
 }
 
+const BARRIER: &str = "barrier";
+
 /// A vehicle with a model, a working cab, and mirrors.
 pub struct Modeled {
     pub product: Arc<Product>,
@@ -38,6 +40,8 @@ pub struct Modeled {
     animator: Animator,
     pub signals: Signals,
     pose: Pose,
+    /// The operator is out of the seat.
+    away: bool,
     shown: Shown,
     /// Cars behind the first.
     trailers: Vec<Trailer>,
@@ -101,6 +105,7 @@ impl Modeled {
             placed,
             signals: Signals::default(),
             pose: Pose::default(),
+            away: false,
             shown: Shown::default(),
             product,
         })
@@ -121,6 +126,11 @@ impl Modeled {
         let goal = if rack_down(sim) { 1.0 } else { 0.0 };
         *lowered += (goal - *lowered).clamp(-dt / 1.1, dt / 1.1);
         yield_light::show(&mut self.signals, sim.yield_light.on(sim.controls.blinker));
+        if self.away != sim.foot.is_some() {
+            self.away = !self.away;
+            let open = f32::from(u8::from(self.away));
+            self.signals.switches.insert(BARRIER.into(), open);
+        }
         let count = self.trailers.len() + 1;
         Car { index: 0, count }.equip(&sim.spec, &mut self.signals);
         self.pose =
@@ -150,6 +160,11 @@ impl Modeled {
             t.placed.update(scene, t.car.place(&sim.spec, p, q), &pose);
             t.shown.update(scene, devices, &t.placed, up);
         }
+    }
+
+    /// How far the operator's barrier has opened, from 0 to 1.
+    pub fn barrier(&self) -> f32 {
+        self.animator.position(&self.product.model, BARRIER)
     }
 
     pub fn eye(&self) -> Vec3 {

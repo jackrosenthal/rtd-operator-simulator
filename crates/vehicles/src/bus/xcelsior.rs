@@ -350,7 +350,7 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     }
     bellows(&mut m, shell, joint, detail);
     super::xcelsior_cabin::build(&mut m, spec, &p, detail);
-    super::gillig_cab::build(&mut m, detail, true);
+    super::gillig_cab::build(&mut m, detail, true, &spec.id);
     m.windshield = GLAZING.size();
     lamps(&mut m, spec, &p, detail);
     wheels(&mut m, spec, detail);

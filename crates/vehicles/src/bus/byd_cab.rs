@@ -239,7 +239,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
         &[("pa", "Public address", 0.60, 0.24)],
     );
     c.seat();
-    c.terminal(v3(0.62, -0.56, 0.54), v3(0.86, -0.50, 0.32));
+    c.terminal(v3(0.62, -0.56, 0.54), v3(0.86, -0.50, 0.32), 0xa9acad);
     c.handset(v3(0.62, 0.545, 0.36), 0.5);
     let eye = PLACE.eye();
     let at = v3(-0.86, -0.12, 2.28);
@@ -254,7 +254,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail) {
         0.40,
         Vec3::NEG_X,
     );
-    c.fan(v3(1.02, 0.36, 0.58));
+    c.fan(v3(1.02, 0.36, 0.58), None, 0.080);
     // Camera screen over the block at the aisle.
     let at = PLACE.at(0.80, -0.36, 0.475);
     let look = (eye - at).normalize();

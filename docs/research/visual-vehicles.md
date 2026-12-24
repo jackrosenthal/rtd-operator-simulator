@@ -264,9 +264,10 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
 
 ### Operator barrier
 
-- Black steel frame from the wall behind the seat to the farebox.  The solid lower panel
+- Fits the 6000s and 6600s; [vehicles.md](vehicles.md#barriers-and-fareboxes) lists the kinds
+  by bus.  Black steel frame from the wall behind the seat to the farebox.  The solid lower panel
   slopes down toward the front, with a recessed black pocket.
-- A clear panel fills the upper half.  A second clear pane with a large rounded front
+- A clear pane fills the upper half.  A second clear pane with a large rounded front
   corner slides forward to cover the gap above the farebox.
 - Decals on the lower panel: red "WATCH YOUR STEP / PISÉ CON CUIDADO", and an orange
   triangle.  A yellow step edge runs below.  **C** (6095) [bus-driver-area]
@@ -277,15 +278,16 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
 ### Farebox and door area
 
 - **Farebox.**  A brushed steel box with a black molded top, on a steel pedestal, about
-  waist high.  The top has a square metal coin hopper on the operator's side and a bill
-  slot with a green dollar picture and an orange glow on the door side.  Coin pictures
+  waist high.  A rider sees a square metal coin hopper on the left, and on the right a
+  bill slot with a green dollar picture and an orange glow, under a flat lid.  Coin pictures
   and two pink arrows sit above the hopper.  **C** [fare-equipment]
 - White "CASH FARES (TARIFAS EN EFECTIVO)" card with a red RTD logo on the riders' face.
   A small "SPX" badge, and a white "GFI Genfare CENTSaBILL" label on the pedestal.
   **C** (6095) [bus-driver-area]
 - The operator's side of the same model has two tall clear windows, for coins and bills,
   above a sloping keypad with one green key.  **C** for a Seattle van
-  [fare-equipment], **I** for RTD
+  [fare-equipment].  On coach 3611, the dark keypad has beige keys, and a green key at the
+  corner nearest the seat: **C** (project photo 165)
 - **Between the farebox and the door**, left to right: a black fan in a wire cage, a pale
   gray box with a black lid, a black two-slot paper tray, the validator on a steel post,
   and a long black bin.  A bent steel rail wraps the group.  White plastic bags often hang
@@ -521,8 +523,13 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
 - The bridge plate resting on a high block, seen from the platform
 - Silverliner V trucks and underfloor boxes, close up
 - Bus gauges and dash labels, in every series
-- The driver's area of an RTD New Flyer, MCI, BYD, or cutaway bus
-- The operator's side of an RTD farebox
+- The driver's area of an RTD New Flyer, Gillig 3000 or 6300, BYD, or cutaway bus
+- An MCI coach's operator's area from farther back, with the barrier's hinge
+- The operator's side of an RTD farebox.  A Genfare box in
+  [Seattle](https://commons.wikimedia.org/wiki/File:GFI_farebox_-_driver%27s_side.jpg) shows
+  the windows, the display, and the keypad.
+- The latch and strike of a 6000's barrier, from the operator's side
+- The catch of a 6500's clear panel
 - A cutaway's inside
 - Loaded luggage bays, and skis or boots on the steps
 - Bus engine bays

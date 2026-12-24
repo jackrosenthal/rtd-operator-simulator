@@ -1,25 +1,28 @@
 //! Operator's cab of the Gillig Low Floor.
 
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::LazyLock;
 
-use glam::{Affine3A, Mat3, Quat, Vec3};
+use glam::{Affine3A, Mat3, Quat, Vec2, Vec3};
 
 use super::Detail;
-use super::common::slab;
+use super::common::{ease, slab};
 use super::gillig::FLOOR;
-use crate::build::{Builder, fillet};
+use crate::build::{Builder, fillet, rim};
 use crate::cab::*;
+use crate::fare::LABELS;
 use crate::interior::{floor, sign, sign_size};
 use crate::model::{Level, Tag, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::*;
+use crate::patch::Flat;
 use crate::region::Region;
+use crate::shield::{Catch, ClearPanel};
 
 pub const PLACE: Place = Place {
-    seat: Vec3::new(-1.18, 0.62, 1.05),
+    seat: Vec3::new(-1.06, 0.765, 1.20),
     eye: 0.75,
-    floor: 0.55,
+    floor: 0.79,
     side: 1.0,
 };
 
@@ -119,14 +122,14 @@ pub fn panels() -> Vec<Panel> {
     }
     vec![
         Panel {
-            center: v3(0.77, 0.0, 0.265),
-            normal: v3(-1.0, 0.0, 0.50),
+            center: v3(0.76, 0.0, 0.160),
+            normal: v3(-0.62, 0.0, 0.78),
             size: v2(0.45, 0.25),
             items: center,
         },
         Panel {
-            center: v3(0.71, 0.365, 0.265),
-            normal: v3(-1.0, -0.50, 0.50),
+            center: v3(0.71, 0.315, 0.160),
+            normal: v3(-0.62, -0.25, 0.78),
             size: v2(0.25, 0.25),
             items: vec![
                 knob(
@@ -153,8 +156,8 @@ pub fn panels() -> Vec<Panel> {
             ],
         },
         Panel {
-            center: v3(0.71, -0.335, 0.265),
-            normal: v3(-1.0, 0.50, 0.50),
+            center: v3(0.72, -0.320, 0.160),
+            normal: v3(-0.62, 0.25, 0.78),
             size: v2(0.20, 0.25),
             items: vec![
                 item(
@@ -205,9 +208,9 @@ pub fn panels() -> Vec<Panel> {
         },
         // Side console, read with the front of the bus up.
         Panel {
-            center: v3(0.30, 0.480, 0.150),
+            center: v3(0.30, 0.338, 0.150),
             normal: Vec3::Z,
-            size: v2(0.20, 0.58),
+            size: v2(0.19, 0.58),
             items: vec![
                 key("gear.r", "TRANSMISSION", -0.040, 0.245, 0x26282b, "R"),
                 key("gear.n", "", 0.0, 0.245, 0x26282b, "N"),
@@ -302,10 +305,24 @@ fn flyer_panels() -> Vec<Panel> {
     list
 }
 
-pub static ART: LazyLock<Artwork> = LazyLock::new(|| draw(&panels()));
-pub static FLYER_ART: LazyLock<Artwork> = LazyLock::new(|| draw(&flyer_panels()));
+fn labels() -> Vec<(&'static str, f32)> {
+    let mut all = LABELS.to_vec();
+    all.extend(
+        [
+            "timetable.15",
+            "timetable.37",
+            "timetable.12",
+            "vehicle_number",
+        ]
+        .map(|n| (n, 1100.0)),
+    );
+    all
+}
 
-pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
+pub static ART: LazyLock<Artwork> = LazyLock::new(|| draw_with(&panels(), &labels()));
+pub static FLYER_ART: LazyLock<Artwork> = LazyLock::new(|| draw_with(&flyer_panels(), &labels()));
+
+pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool, id: &str) {
     m.eye = PLACE.eye();
     let mut c = Cab {
         m,
@@ -314,12 +331,12 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
     };
     // Where the pillar meets the top of the windshield.
     let head = if flyer { -0.36 } else { -0.295 };
-    c.fixed("cab.shell", Level::Near, |b| shell(b, head));
     let (list, art) = if flyer {
         (flyer_panels(), &FLYER_ART)
     } else {
         (panels(), &ART)
     };
+    c.fixed("cab.shell", Level::Near, |b| shell(b, head, art));
     for (k, p) in list[..3].iter().enumerate() {
         c.housing(&format!("cab.housing.{k}"), p, 0.10);
     }
@@ -329,22 +346,22 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
     c.case(
         "cab.console",
         Level::Near,
-        v3(-0.02, 0.37, -0.50),
-        v3(0.62, 0.60, 0.149),
+        v3(-0.01, 0.241, -0.41),
+        v3(0.62, 0.435, 0.149),
         0.012,
         0x2b2d30,
     );
     c.case(
         "cab.console.rear",
         Level::Near,
-        v3(-0.12, 0.37, -0.50),
-        v3(0.0, 0.60, 0.10),
+        v3(-0.12, 0.285, -0.41),
+        v3(0.0, 0.435, 0.10),
         0.02,
         0x2b2d30,
     );
-    c.door_lever("doors", "Door controller", v3(0.33, 0.47, 0.155), 4);
-    c.parking_brake(v3(0.11, 0.48, 0.150), Vec3::Z);
-    c.steering(v3(0.42, 0.0, 0.25), 0.235, 0.42, (Mat::Steel, 0x8d8f90));
+    c.door_lever("doors", "Door controller", v3(0.33, 0.328, 0.155), 4);
+    c.parking_brake(v3(0.11, 0.338, 0.150), Vec3::Z);
+    c.steering(v3(0.505, 0.0, 0.275), 0.240, 0.30, (Mat::Steel, 0x8f8f8f));
     c.pedals(
         v3(0.56, -0.05, 0.0),
         v3(0.56, -0.20, 0.0),
@@ -356,15 +373,30 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
         ],
     );
     c.seat();
-    c.terminal(v3(0.62, -0.47, 0.50), v3(0.86, -0.47, 0.30));
-    c.handset(v3(if flyer { 0.842 } else { 0.862 }, 0.503, 0.43), 0.0);
-    c.farebox(v3(-0.95, -0.24, FLOOR), 2.4);
-    c.validator(v3(-0.76, -0.62, 1.44), v3(-0.62, -0.78, 0.08), RAIL.z);
+    c.terminal(v3(0.68, -0.385, 0.40), v3(0.84, -0.385, 0.20), 0xa9acad);
+    c.handset(v3(if flyer { 0.705 } else { 0.733 }, 0.358, 0.42), 0.0);
+    c.farebox(BOX, 0.0, art);
+    let out = v3(-0.62, -0.78, 0.08).normalize();
+    c.validator((RAIL + out * 0.068).with_z(1.335), out, 1.22);
     c.fixed("cab.rail", Level::Near, rail);
+    c.fixed("cab.ledge", Level::Near, |b| {
+        ledge(b);
+        bag(b);
+        if id.contains("6500") {
+            // Cover over the back of the farebox, seen on 6525.
+            b.set(Mat::Satin, 0x8b8e8e);
+            let at = BOX + v3(-0.010, 0.115, 0.0);
+            b.block(at + v3(-0.004, -0.12, 0.0), at + v3(0.0, 0.15, 0.60), 0.001);
+            if b.detail > 0.6 {
+                let at = at + v3(-0.0042, 0.03, 0.455);
+                sign(b, "refrain", at, Vec3::NEG_X, v2(0.17, 0.25));
+            }
+        }
+    });
     let eye = PLACE.eye();
     for (name, at, size) in [
-        ("cabin", v3(-0.66, 0.16, 2.27), v2(0.30, 0.17)),
-        ("rear_door", v3(-0.62, -0.42, 2.25), v2(0.20, 0.20)),
+        ("cabin", v3(-0.47, 0.17, 2.27), v2(0.34, 0.20)),
+        ("rear_door", v3(-0.47, -0.26, 2.26), v2(0.20, 0.20)),
     ] {
         let target = v3(-7.0, -0.2, 1.5);
         let look = (eye - at).normalize() + (target - at).normalize();
@@ -379,8 +411,40 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
         0.42,
         Vec3::NEG_X,
     );
-    c.fan(v3(0.71, -0.96, 0.42));
-    c.barrier(v3(-0.87, -0.12, 0.0), 0.49, 0.90, [0.13, 1.27]);
+    let fan = BOX + v3(0.285, -0.154, 0.805) - PLACE.seat;
+    c.fan(fan, Some(v3(-0.25, -0.12, 1.0)), 0.118);
+    // Photos show the older clear panel on 6525, and the sliding glass on the
+    // 6000s and the 6600s.
+    let old = id.contains("6500");
+    let door = door_frame(if old { 11.9 } else { 16.0 });
+    let post = door.inverse().transform_point3(POST.with_z(BOX.z));
+    if old {
+        let outline = [
+            (0.0, 0.640),
+            (0.770, 0.620),
+            (0.810, 0.660),
+            (0.810, 0.960),
+            (0.240, 1.880),
+            (0.0, 1.880),
+        ];
+        let plate = v2(0.808, 0.800);
+        // The pin crosses the plate, and the bracket clamps the rail's upright.
+        let turn = Affine3A::from_rotation_z(FRAC_PI_2);
+        let panel = ClearPanel {
+            outline: &outline,
+            plate,
+            bar: false,
+            latch: Affine3A::from_translation(v3(plate.x - 0.014, 0.070, plate.y)) * turn,
+            foot: post.with_z(0.740),
+        };
+        c.clear_shield(door, panel);
+    } else {
+        let catch = Catch {
+            post: post.truncate(),
+            radius: POST.z,
+        };
+        c.sliding_shield(door, 2.735 - BOX.z, catch);
+    }
     let at = v3(-0.545, 0.72, 2.57);
     c.fixed("cab.odk", Level::Cab, |b| {
         b.within(aim(at, (eye - at).normalize()), |b| {
@@ -419,6 +483,13 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
             white,
         });
     }
+    c.m.tags.push(Tag {
+        node: 0,
+        at: rack().transform_point3(v3(0.0, NUMBER, 0.0036)),
+        normal: rack().transform_vector3(Vec3::Z),
+        height: 0.026,
+        white: true,
+    });
     c.screen(
         "sign.interior",
         v3(BULKHEAD - 0.0615, -0.12, 2.60),
@@ -429,55 +500,208 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
     );
 }
 
+/// Rear corner of the farebox's riders' side, on the platform in front of
+/// the operator's floor.  Positions near the farebox were measured from this
+/// corner, in photos of 6095.
+const BOX: Vec3 = Vec3::new(-0.66, 0.08, 0.535);
+
+/// Top of the platform that carries the farebox, one step above the aisle.
+const STEP: f32 = 0.505;
+
+/// Edge of the operator's floor along the aisle.
+const RISER: f32 = 0.455;
+
+/// Upright that the barrier's latch meets.
+const POST: Vec3 = Vec3::new(-0.729, 0.249, 0.016);
+
+/// Frame of the closed barrier: hinged behind the operator, and turned toward
+/// the aisle at the front by `turn` degrees.
+fn door_frame(turn: f32) -> Affine3A {
+    Affine3A::from_rotation_translation(
+        Quat::from_rotation_z(-turn.to_radians()),
+        BOX + v3(-0.885, 0.311, 0.0),
+    )
+}
+
+/// Column behind the barrier's hinge, with its radius.
+const COLUMN: Vec3 = Vec3::new(-1.69, 0.52, 0.085);
+
+/// Top of the low wall below the column.
+const LOW: f32 = 1.262;
+
+/// Frame of the timetables on the column, which face the door: x to the
+/// right, y up, and z out of the face.
+fn rack() -> Affine3A {
+    let out = v3(0.42, -0.908, 0.0).normalize();
+    let at = COLUMN.with_z(0.0) + out * (COLUMN.z + 0.002);
+    Flat::new(at, Vec3::Z.cross(out), Vec3::Z).0
+}
+
+/// Height of the plate with the bus's number, between the timetables.
+const NUMBER: f32 = 1.838;
+
+fn timetables(b: &mut Builder, art: &Artwork) {
+    let face = Flat::new(Vec3::ZERO, Vec3::X, Vec3::Y);
+    b.set(Mat::Satin, 0x74777d);
+    b.block(v3(-0.052, 1.36, -0.020), v3(0.052, 2.06, 0.0), 0.004);
+    for (z, name, lift, lean) in [
+        (1.952, "timetable.15", -0.026, 0.14),
+        (1.706, "timetable.37", -0.004, 0.0),
+        (1.469, "timetable.12", -0.006, 0.0),
+    ] {
+        b.set(Mat::Matte, 0x0a0a0b);
+        let hole = Region::rounded(v2(-0.043, z - 0.052), v2(0.043, z + 0.052), 0.010, 4);
+        b.sheet(&face, &hole, 0.0006, rim(0.0, 0.0));
+        let size = sign_size(name);
+        let at = v3(-size.x * 0.5, z - size.y * 0.5 + lift, 0.0025);
+        let up = v3(0.0, f32::cos(lean), f32::sin(lean));
+        art.label(b, name, &Flat::new(at, Vec3::X, up), size);
+    }
+    b.set(Mat::Matte, 0x1b1c1e);
+    b.block(
+        v3(-0.050, NUMBER - 0.036, 0.0),
+        v3(0.050, NUMBER + 0.036, 0.003),
+        0.001,
+    );
+    // Box for cards, with a lid.
+    b.set(Mat::Satin, 0xc9cbcc);
+    b.block(v3(-0.038, 1.562, 0.0), v3(0.038, 1.642, 0.022), 0.002);
+    b.block(v3(-0.042, 1.640, 0.0), v3(0.042, 1.655, 0.027), 0.002);
+    let size = sign_size("vehicle_number");
+    let at = v3(-size.x * 0.5, 1.578, 0.0224);
+    art.label(b, "vehicle_number", &Flat::new(at, Vec3::X, Vec3::Y), size);
+}
+
 /// Center of the bulkhead over the aisle.
 const BULKHEAD: f32 = -1.86;
 
 /// Point on the riders' rail that carries the validator.
-const RAIL: Vec3 = Vec3::new(-0.73, -0.58, 1.10);
+const RAIL: Vec3 = Vec3::new(-0.37, -0.394, 1.439);
 
-/// Rail around the farebox, with a trash bag.
+/// Rail around the farebox, from the platform to the wall beside the door.
 fn rail(b: &mut Builder) {
-    b.set(Mat::Steel, 0xc9c7c1);
+    b.set(Mat::Steel, 0xc6c6c6);
+    let r = POST.z;
     let path = [
-        v3(-1.22, -0.03, PLACE.floor),
-        v3(-1.22, -0.03, 1.23),
-        v3(-1.14, -0.44, 1.18),
-        RAIL,
-        v3(-0.56, -0.58, 1.08),
+        v3(POST.x, POST.y, STEP),
+        v3(-0.731, 0.232, 1.450),
+        v3(-0.701, -0.053, 1.429),
+        v3(-0.42, -0.343, 1.438),
+        v3(-0.19, -0.577, 1.445),
     ];
-    b.tube(&fillet(&path, 0.09, 6), 0.019, 14);
+    b.tube(&fillet(&path, 0.050, 8), r, 20);
+    let hoop = [
+        v3(-0.738, 0.343, STEP),
+        v3(-0.738, 0.343, 1.085),
+        v3(POST.x, POST.y, 1.085),
+    ];
+    b.tube(&fillet(&hoop, 0.045, 6), 0.0125, 14);
+    let foot = [(0.034, 0.0), (0.033, 0.006), (0.020, 0.009), (0.018, 0.026)];
+    b.lathe(path[0], Vec3::Z, &foot, 20);
+    b.lathe(hoop[0], Vec3::Z, &foot, 20);
+    b.lathe(path[4], v3(-0.7, 0.71, 0.0), &foot, 20);
+}
+
+/// Trash bag that hangs from the ledge beside the door.
+fn bag(b: &mut Builder) {
     b.set(Mat::Satin, 0xe6e7e6);
-    let sides = 18;
-    let rows = [
-        (0.012, 0.0),
-        (0.030, -0.05),
-        (0.075, -0.12),
-        (0.088, -0.24),
-        (0.070, -0.33),
-        (0.0, -0.35),
-    ];
-    let grid: Vec<Vec<Vec3>> = rows
-        .iter()
-        .map(|&(r, z)| {
+    let sides = if b.detail > 0.6 { 64 } else { 24 };
+    let rows = if b.detail > 0.6 { 22 } else { 8 };
+    let grid: Vec<Vec<Vec3>> = (0..=rows)
+        .map(|i| {
+            let t = i as f32 / rows as f32;
+            // Gathered at the hook, and full below the middle.
+            let r = 0.012 + 0.082 * ease(t, 0.0, 0.50) - 0.094 * ease(t, 0.72, 1.0).powi(2);
+            let pleat = 0.30 * (1.0 - ease(t, 0.05, 0.75)) + 0.05;
             (0..=sides)
                 .map(|k| {
                     let a = k as f32 / sides as f32 * TAU;
-                    let fold = 1.0 + 0.10 * (a * 5.0).sin() + 0.05 * (a * 3.0 + z * 20.0).cos();
+                    let fold = (a * 9.0 + 2.0 * (a * 2.0).sin() + t * 1.5).sin() * pleat
+                        + 0.07 * (a * 4.0 - t * 9.0).sin() * ease(t, 0.2, 0.6);
+                    let q = r * (1.0 + fold);
                     v3(
-                        -0.86 + a.cos() * r * fold,
-                        -0.545 + a.sin() * r * fold * 0.8,
-                        1.12 + z,
+                        -0.455 + a.cos() * q * 0.75,
+                        -0.40 + a.sin() * q,
+                        1.13 - 0.33 * t,
                     )
                 })
                 .collect()
         })
         .collect();
-    b.grid(&grid, |i, j| v2(j as f32 * 0.03, i as f32 * 0.07));
+    b.grid(&grid, |i, j| v2(j as f32 * 0.01, i as f32 * 0.016));
+    b.set(Mat::Steel, 0xc6c6c6);
+    let hook = [
+        v3(-0.37, -0.40, 1.15),
+        v3(-0.455, -0.40, 1.15),
+        v3(-0.455, -0.40, 1.12),
+    ];
+    b.tube(&fillet(&hook, 0.015, 4), 0.005, 8);
 }
 
-fn shell(b: &mut Builder, head: f32) {
+/// Equipment on the ledge between the farebox and the front door.
+fn ledge(b: &mut Builder) {
+    // Pale case with a dark lid.
+    b.set(Mat::Satin, 0x2a2c2f);
+    b.block(v3(-0.330, 0.065, 1.190), v3(-0.195, 0.160, 1.240), 0.004);
+    b.set(Mat::Satin, 0xcfd2d3);
+    b.block(v3(-0.375, 0.050, 1.232), v3(-0.176, 0.182, 1.392), 0.020);
+    b.set(Mat::Satin, 0x85898d);
+    b.block(v3(-0.232, 0.066, 1.385), v3(-0.226, 0.180, 1.3935), 0.001);
+    b.set(Mat::Steel, 0x9b9b9b);
+    b.lathe(
+        v3(-0.240, 0.050, 1.345),
+        Vec3::NEG_Y,
+        &[(0.006, 0.0), (0.005, 0.002), (0.0, 0.0028)],
+        12,
+    );
+    // Base of the fan, bolted through a foot.
+    b.set(Mat::Satin, 0x141517);
+    let hub = v3(-0.350, -0.066, 0.0);
+    b.cylinder(hub.with_z(1.194), hub.with_z(1.275), 0.044, 24);
+    slab(
+        b,
+        &[
+            (hub.x + 0.02, 1.194),
+            (hub.x + 0.125, 1.194),
+            (hub.x + 0.125, 1.203),
+            (hub.x + 0.080, 1.212),
+            (hub.x + 0.060, 1.250),
+            (hub.x + 0.02, 1.255),
+        ],
+        hub.y - 0.024,
+        hub.y + 0.024,
+        0.004,
+    );
+    b.set(Mat::Steel, 0x8f8f8f);
+    for y in [-0.012, 0.012] {
+        b.lathe(
+            hub + v3(0.105, y, 1.206),
+            Vec3::Z,
+            &[(0.007, 0.0), (0.007, 0.005), (0.0, 0.006)],
+            6,
+        );
+    }
+    // Tray with two slots for papers.
+    b.set(Mat::Satin, 0x17181a);
+    let (lo, hi) = (v3(-0.245, 0.190, 1.335), v3(-0.152, 0.352, 1.412));
+    let t = 0.003;
+    b.block(lo, v3(hi.x, hi.y, lo.z + t), 0.0);
+    for x in [lo.x, 0.5 * (lo.x + hi.x), hi.x - t] {
+        b.block(v3(x, lo.y, lo.z), v3(x + t, hi.y, hi.z), 0.001);
+    }
+    for y in [lo.y, hi.y - t] {
+        b.block(v3(lo.x, y, lo.z), v3(hi.x, y + t, hi.z), 0.001);
+    }
+    b.block(v3(-0.225, 0.25, 1.19), v3(-0.205, 0.31, 1.337), 0.002);
+    if b.detail > 0.6 {
+        b.set(Mat::Matte, 0xc9d6c4);
+        b.block(v3(-0.237, 0.225, 1.340), v3(-0.212, 0.330, 1.432), 0.002);
+    }
+}
+
+fn shell(b: &mut Builder, head: f32, art: &Artwork) {
     b.within(Affine3A::from_translation(v3(DASH, 0.0, 0.0)), dash);
-    room(b, head);
+    room(b, head, art);
 }
 
 /// How far the dash moves with the seat.
@@ -490,15 +714,16 @@ fn dash(b: &mut Builder) {
         b,
         &[
             (-0.68, z0),
-            (-0.68, 1.42),
-            (-0.80, 1.455),
-            (-0.885, 1.455),
-            (-0.90, 1.44),
-            (-0.84, 1.22),
-            (-0.70, 1.02),
-            (-0.60, z0),
+            (-0.68, 1.410),
+            (-0.690, 1.420),
+            (-0.725, 1.420),
+            (-0.925, 1.243),
+            (-0.935, 1.215),
+            (-0.90, 1.16),
+            (-0.74, 1.02),
+            (-0.70, z0),
         ],
-        0.06,
+        0.36,
         1.02,
         0.012,
     );
@@ -508,23 +733,23 @@ fn dash(b: &mut Builder) {
         b,
         &[
             (-0.69, FLOOR),
-            (-0.69, 1.310),
-            (-0.93, 1.33),
-            (-0.99, 1.28),
-            (-0.99, FLOOR),
+            (-0.69, 1.196),
+            (-0.868, 1.196),
+            (-0.880, 1.184),
+            (-0.880, FLOOR),
         ],
         -0.62,
-        0.06,
+        0.37,
         0.015,
     );
     // Defroster slots.
     b.set(Mat::Matte, 0x08090a);
     for k in 0..6 {
         let y = -0.45 + 0.28 * k as f32;
-        let (x, z) = if y > 0.06 {
-            (-0.72, 1.4317)
+        let (x, z) = if y > 0.36 {
+            (-0.705, 1.4200)
         } else {
-            (-0.77, 1.3167)
+            (-0.715, 1.1960)
         };
         b.block(
             v3(x - 0.012, y - 0.10, z - 0.02),
@@ -534,40 +759,152 @@ fn dash(b: &mut Builder) {
     }
 }
 
-fn room(b: &mut Builder, head: f32) {
+/// Slanted housing below the overhead panel, tipped toward the operator and
+/// the aisle.  The third holds the reading lamp, and the second switches.
+fn overhead_lamp(b: &mut Builder, k: usize) {
+    let along = v3(0.90, 0.0, -0.436).normalize();
+    let out = -(Quat::from_axis_angle(along, -0.72) * along.cross(Vec3::Y));
+    let frame = Affine3A::from_mat3_translation(
+        Mat3::from_cols(along, out.cross(along), out),
+        v3(-1.030 + 0.180 * k as f32, 1.010, 2.338),
+    );
+    b.within(frame, |b| {
+        b.set(Mat::Satin, 0x141517);
+        b.block(v3(-0.080, -0.060, -0.110), v3(0.080, 0.060, 0.0), 0.004);
+        let flat = Flat::new(Vec3::ZERO, Vec3::X, Vec3::Y);
+        let outer = Region::rounded(v2(-0.076, -0.056), v2(0.076, 0.056), 0.004, 2);
+        let inner = Region::rounded(v2(-0.054, -0.037), v2(0.054, 0.037), 0.004, 2);
+        b.set(Mat::Satin, 0x34373a);
+        b.plate(&flat, &outer.minus(&inner), 0.006, 0.0025);
+        b.set(Mat::Satin, if k == 2 { 0x6a6d70 } else { 0x0e0f10 });
+        b.sheet(&flat, &inner, 0.0008, rim(0.0, 0.0));
+        match k {
+            1 => {
+                b.set(Mat::Satin, 0xc9cbc8);
+                for i in 0..4 {
+                    let x = -0.036 + 0.018 * i as f32;
+                    b.block(v3(x, -0.004, 0.0), v3(x + 0.013, 0.026, 0.004), 0.0015);
+                }
+            }
+            2 => {
+                b.set(Mat::Alloy, 0xb9bbbe);
+                b.lathe(
+                    v3(-0.006, 0.006, 0.0),
+                    Vec3::Z,
+                    &[(0.026, 0.0), (0.026, 0.014), (0.021, 0.020), (0.018, 0.017)],
+                    20,
+                );
+                b.set(Mat::Satin, 0xf2f1e8);
+                b.lathe(
+                    v3(-0.006, 0.006, 0.016),
+                    Vec3::Z,
+                    &[(0.019, 0.0), (0.012, 0.004), (0.0, 0.006)],
+                    16,
+                );
+            }
+            _ => {
+                b.set(Mat::Satin, 0x26282b);
+                for i in 0..6 {
+                    let y = -0.031 + 0.011 * i as f32;
+                    b.block(v3(-0.050, y, 0.0), v3(0.050, y + 0.005, 0.004), 0.001);
+                }
+            }
+        }
+    });
+}
+
+fn room(b: &mut Builder, head: f32, art: &Artwork) {
     let z0 = PLACE.floor;
-    // Raised floor, with a yellow edge.
-    let edge = [(-0.17, 0.10), (-1.24, 0.10), (-2.06, 0.55)];
-    let mut plan = vec![v2(-0.17, 1.22), v2(-2.06, 1.22)];
+    // Operator's floor, and one step down, the platform under the farebox.
+    let high = [
+        v2(-0.17, 1.22),
+        v2(-2.10, 1.22),
+        v2(-2.10, RISER),
+        v2(-0.17, RISER),
+    ];
+    floor(b, &Region::polygon(high), z0, 0x4a4e51);
+    let edge = [(-0.17, 0.04), (-0.63, 0.04), (-0.99, RISER)];
+    let mut plan = vec![v2(-0.17, RISER)];
     plan.extend(edge.iter().rev().map(|&(x, y)| v2(x, y)));
-    floor(b, &Region::polygon(plan), z0, 0x4a4e51);
-    for w in edge.windows(2) {
-        let (p, q) = (v3(w[0].0, w[0].1, 0.0), v3(w[1].0, w[1].1, 0.0));
-        let up = |p: Vec3, z: f32| p.with_z(z);
+    floor(b, &Region::polygon(plan), STEP, 0x4a4e51);
+    let mut riser = |p: Vec2, q: Vec2, z: [f32; 2]| {
         b.set(Mat::Satin, 0x232427);
-        b.quad([up(q, FLOOR), up(p, FLOOR), up(p, z0), up(q, z0)]);
+        b.quad([
+            q.extend(z[0]),
+            p.extend(z[0]),
+            p.extend(z[1]),
+            q.extend(z[1]),
+        ]);
+        if z[1] > STEP {
+            return;
+        }
         b.set(Mat::Matte, 0xe0b020);
-        let out = (q - p).cross(Vec3::Z).normalize();
+        let along = (p - q).normalize();
         let lip = Affine3A::from_mat3_translation(
-            Mat3::from_cols((p - q).normalize(), -out, Vec3::Z),
-            q.with_z(z0),
+            Mat3::from_cols(along.extend(0.0), Vec3::Z.cross(along.extend(0.0)), Vec3::Z),
+            q.extend(z[1]),
         );
         b.within(lip, |b| {
             b.block(
-                v3(0.0, -0.004, -0.030),
-                v3(p.distance(q), 0.028, 0.003),
+                v3(0.0, -0.030, -0.028),
+                v3(p.distance(q), 0.004, 0.003),
                 0.002,
             );
         });
-        if b.detail > 0.6 && w[1].0 < -2.0 {
-            let at = p.lerp(q, 0.55).with_z((FLOOR + z0) * 0.5 - 0.015);
-            sign(b, "step", at, out, v2(0.52, 0.078));
-        }
+    };
+    for w in edge.windows(2) {
+        riser(w[0].into(), w[1].into(), [FLOOR, STEP]);
     }
-    b.set(Mat::Matte, 0xe0b020);
+    riser(v2(-0.17, RISER), v2(-0.99, RISER), [STEP, z0]);
+    riser(v2(-0.99, RISER), v2(-1.50, RISER), [FLOOR, z0]);
+    // Low wall behind the barrier's hinge, with a steel kick plate.
+    b.set(Mat::Satin, 0x1f2022);
     b.block(
-        v3(-1.995, -0.74, FLOOR),
-        v3(-1.945, 0.30, FLOOR + 0.003),
+        v3(-2.44, RISER - 0.012, FLOOR),
+        v3(-1.49, RISER + 0.012, LOW),
+        0.004,
+    );
+    b.block(
+        v3(-2.44, RISER, 1.0),
+        v3(COLUMN.x + COLUMN.z + 0.01, COLUMN.y + COLUMN.z, LOW),
+        0.004,
+    );
+    b.set(Mat::Steel, 0x8c8c8c);
+    b.block(
+        v3(-2.44, RISER - 0.0145, FLOOR),
+        v3(-1.41, RISER - 0.010, 0.715),
+        0.001,
+    );
+    if b.detail > 0.6 {
+        for (x, z) in [
+            (-2.30, 0.70),
+            (-2.05, 0.70),
+            (-1.80, 0.70),
+            (-1.60, 0.70),
+            (-1.425, 0.70),
+            (-1.425, 0.40),
+        ] {
+            b.lathe(
+                v3(x, RISER - 0.0145, z),
+                Vec3::NEG_Y,
+                &[(0.006, 0.0), (0.005, 0.002), (0.0, 0.003)],
+                10,
+            );
+        }
+        let at = v3(-1.155, RISER, 0.607);
+        sign(b, "step.cab", at, Vec3::NEG_Y, v2(0.47, 0.080));
+        sign(
+            b,
+            "caution",
+            v3(-1.335, RISER, 0.755),
+            Vec3::NEG_Y,
+            sign_size("caution"),
+        );
+    }
+    b.set(Mat::Matte, 0xb5b08c);
+    b.block(
+        v3(-1.730, -0.74, FLOOR),
+        v3(-1.680, RISER - 0.014, FLOOR + 0.003),
         0.0,
     );
     // Front wall behind the dash.
@@ -575,12 +912,12 @@ fn room(b: &mut Builder, head: f32) {
     b.block(v3(-0.20, -0.66, FLOOR), v3(-0.165, 1.20, 1.30), 0.0);
     // Partition behind the operator, and the column at its corner.
     b.set(Mat::Matte, 0x1c1d1f);
-    b.block(v3(-2.44, 0.66, 0.84), v3(-2.12, 1.215, 2.52), 0.01);
-    b.set(Mat::Satin, 0x2a2b2e);
+    b.block(v3(-2.44, 0.50, 0.84), v3(-1.76, 1.215, 2.52), 0.01);
+    b.set(Mat::Satin, 0x74777d);
     b.lathe(
-        v3(-2.14, 0.64, z0),
+        COLUMN.with_z(LOW - 0.01),
         Vec3::Z,
-        &[(0.075, 0.0), (0.075, 2.74 - z0)],
+        &[(COLUMN.z, 0.0), (COLUMN.z, 2.74 - LOW)],
         20,
     );
     if b.detail > 0.6 {
@@ -598,28 +935,22 @@ fn room(b: &mut Builder, head: f32) {
         sign(
             b,
             "video",
-            v3(-2.32, 0.658, 2.22),
+            v3(-1.98, 0.498, 2.22),
             y,
             sign_size("video") * 0.85,
         );
         sign(
             b,
             "back_door",
-            v3(-2.32, 0.658, 2.07),
+            v3(-1.98, 0.498, 2.07),
             y,
             sign_size("back_door") * 0.9,
         );
-        sign(
-            b,
-            "schedules",
-            v3(-2.14, 0.562, 1.78),
-            y,
-            sign_size("schedules"),
-        );
+        b.within(rack(), |b| timetables(b, art));
         sign(
             b,
             "extinguisher",
-            v3(-2.14, 0.562, 1.36),
+            v3(-1.660, RISER - 0.013, 1.176),
             y,
             sign_size("extinguisher"),
         );
@@ -632,25 +963,35 @@ fn room(b: &mut Builder, head: f32) {
     slab(b, &side, 1.16, 1.19, 0.004);
     let back = [(-0.237, 1.24), foot, (head, 2.44), (head - 0.022, 2.44)];
     slab(b, &back, 1.09, 1.19, 0.004);
+    // Post between the halves of the operator's window.
+    b.set(Mat::Matte, 0x131416);
+    b.block(v3(-1.008, 1.175, 1.28), v3(-0.962, 1.222, 2.36), 0.003);
     // Panel above the operator's window, with papers and small lamps.
-    b.set(Mat::Matte, 0x1b1c1e);
-    b.block(v3(-2.10, 1.09, 2.42), v3(-0.50, 1.21, 2.74), 0.015);
-    if b.detail > 0.6 {
-        for (k, name) in ["attention", "notice", "attention"].iter().enumerate() {
-            let at = v3(-1.02 - 0.30 * k as f32, 1.088, 2.64);
-            sign(b, name, at, Vec3::NEG_Y, sign_size(name) * 0.55);
-        }
+    b.set(Mat::Matte, 0x151618);
+    b.block(v3(-2.10, 1.085, 2.33), v3(-0.42, 1.21, 2.74), 0.010);
+    if b.detail > 0.35 {
         for k in 0..4 {
-            let tilt = Affine3A::from_rotation_translation(
-                Quat::from_rotation_y(0.35 - 0.25 * k as f32),
-                v3(-1.05 - 0.13 * k as f32, 1.12, 2.46),
+            overhead_lamp(b, k);
+        }
+    }
+    if b.detail > 0.6 {
+        let y = 1.0845;
+        b.set(Mat::Satin, 0x26282b);
+        b.block(v3(-0.945, 1.080, 2.425), v3(-0.715, 1.086, 2.625), 0.002);
+        b.set(Mat::Matte, 0xe4e4df);
+        for (x, z, turn) in [(-0.835, 2.53, 0.06), (-0.822, 2.518, -0.05)] {
+            b.within(
+                Affine3A::from_rotation_translation(Quat::from_rotation_y(turn), v3(x, 1.079, z)),
+                |b| b.block(v3(-0.055, -0.0006, -0.070), v3(0.055, 0.0004, 0.070), 0.0),
             );
-            b.within(tilt, |b| {
-                b.set(Mat::Satin, 0x141517);
-                b.block(v3(-0.045, -0.055, -0.045), v3(0.045, 0.02, 0.03), 0.008);
-                b.set(Mat::Chrome, 0xc4c6c8);
-                b.block(v3(-0.034, -0.057, -0.034), v3(0.034, -0.052, 0.018), 0.002);
-            });
+        }
+        for (x, z, name, w) in [
+            (-0.50, 2.655, "plate", 0.150),
+            (-0.50, 2.500, "plate", 0.150),
+            (-1.03, 2.555, "plate", 0.085),
+        ] {
+            let s = sign_size(name) * (w / sign_size(name).x);
+            sign(b, name, v3(x, y, z), Vec3::NEG_Y, s);
         }
     }
     // Bulkhead with the interior sign, over the front of the aisle.

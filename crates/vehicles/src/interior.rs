@@ -15,7 +15,7 @@ use crate::parts::{shift, turn_z, v2, v3};
 use crate::patch::{Flat, Patch};
 use crate::region::{Region, rounded_rect};
 
-pub const STAINLESS: u32 = 0xe6e4de;
+pub const STAINLESS: u32 = 0xe4e4e4;
 const FITTING: u32 = 0x7d8184;
 pub const YELLOW: u32 = 0xe9b61c;
 
@@ -946,6 +946,27 @@ pub fn sign(b: &mut Builder, name: &str, at: Vec3, normal: Vec3, size: Vec2) {
     );
 }
 
+/// Sign on a flat patch, with the lower-left corner at the patch's origin.
+pub fn flat_sign(b: &mut Builder, name: &str, on: &Flat, size: Vec2) {
+    b.set(Mat::Sign, 0xffffff);
+    picture(b, on, size, SIGNS.1[name].0);
+}
+
+/// Picture on a flat patch, in the present material.
+pub fn picture(b: &mut Builder, on: &Flat, size: Vec2, uv: Uv) {
+    b.within(on.0, |b| {
+        b.picture(
+            [
+                Vec3::ZERO,
+                v3(size.x, 0.0, 0.0),
+                v3(size.x, size.y, 0.0),
+                v3(0.0, size.y, 0.0),
+            ],
+            uv,
+        );
+    });
+}
+
 /// Sign bent onto a surface given by `at`, over 0..1 in both directions from
 /// the lower-left corner.
 pub fn bent_sign(b: &mut Builder, name: &str, rows: u32, at: impl Fn(f32, f32) -> Vec3) {
@@ -1134,8 +1155,265 @@ pub fn sign_image() -> Image {
     SIGNS.0.clone()
 }
 
+/// Draws a sign which cabs carry at a finer scale too.
+pub fn draw_label(name: &str, a: &mut Art) {
+    match name {
+        "cash_fares" => cash_fares(a),
+        "farebox.maker" => maker_plate(a),
+        "farebox.badge" => badge(a),
+        "farebox.codes" => key_codes(a),
+        "farebox.bill" => bill(a),
+        "farebox.coins" => coins(a),
+        "vehicle_number" => vehicle_number(a),
+        _ if name.starts_with("timetable.") => timetable(name, a),
+        _ => panic!("no label named {name}"),
+    }
+}
+
+fn cash_fares(a: &mut Art) {
+    let blue = 0x34509c;
+    let ink = 0x2a2b30;
+    a.fill(0xf5f5f3);
+    a.rounded(v2(0.010, 0.012), v2(0.030, 0.029), 0.001, 0xd8323c);
+    a.label(v2(0.020, 0.0205), 0.017, 0.0075, 0xffffff, "RTD");
+    for dx in [0.0, 0.0003] {
+        a.text(
+            Face::Regular,
+            v2(0.0365 + dx, 0.0215),
+            Align::Left,
+            0.0092,
+            0x17181a,
+            "CASH FARES",
+        );
+    }
+    a.label(
+        v2(0.080, 0.0285),
+        0.080,
+        0.0052,
+        ink,
+        "(TARIFAS EN EFECTIVO)",
+    );
+    for (x, name, spanish) in [
+        (0.084, "STANDARD", "(ESTÁNDAR)"),
+        (0.117, "DISCOUNT*", "(DESCUENTO*)"),
+    ] {
+        a.label(v2(x, 0.0415), 0.030, 0.0036, blue, name);
+        a.label(v2(x, 0.0468), 0.030, 0.0028, blue, spanish);
+    }
+    a.label(v2(0.117, 0.0510), 0.028, 0.0024, blue, "Includes Airport");
+    for (k, (name, spanish, full, less)) in [
+        ("3-Hour Pass", "(Pase de 3 horas)", "$2.75", "$1.35"),
+        ("Day Pass", "(Pase diurno)", "$5.50", "$2.70"),
+        ("Airport Day Pass", "(Pase diurno aeropuerto)", "$10", "—"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let y = 0.0600 + 0.0128 * k as f32;
+        let mut put = |x: f32, y: f32, h: f32, align, text: &str| {
+            a.text(Face::Condensed, v2(x, y), align, h, ink, text);
+        };
+        put(0.010, y, 0.0040, Align::Left, name);
+        put(0.010, y + 0.0048, 0.0028, Align::Left, spanish);
+        put(0.084, y + 0.0010, 0.0042, Align::Center, full);
+        put(0.117, y + 0.0010, 0.0042, Align::Center, less);
+    }
+    a.rect(v2(0.004, 0.0985), v2(0.133, 0.1125), blue);
+    a.label(
+        v2(0.0685, 0.1028),
+        0.118,
+        0.0040,
+        0xffffff,
+        "Exact fare required.  Operators do not carry cash.",
+    );
+    a.label(
+        v2(0.0685, 0.1086),
+        0.118,
+        0.0032,
+        0xffffff,
+        "(Tarifa exacta requerida.  Los operadores no llevan efectivo.)",
+    );
+    for k in 0..15 {
+        if k == 7 {
+            continue;
+        }
+        let y = 0.1185 + 0.0050 * k as f32;
+        let end = if k == 6 || k == 14 {
+            0.070
+        } else {
+            0.127 - 0.004 * (k % 3) as f32
+        };
+        a.rect(v2(0.010, y), v2(end, y + 0.0017), 0xb9bbc2);
+    }
+    a.rect(v2(0.010, 0.2020), v2(0.127, 0.2024), blue);
+    a.circle(v2(0.010, 0.2022), 0.0011, 0xd8323c);
+}
+
+fn maker_plate(a: &mut Art) {
+    let ink = 0x26272c;
+    a.fill(0xe6e7e8);
+    a.outline(
+        &[
+            v2(0.001, 0.001),
+            v2(0.079, 0.001),
+            v2(0.079, 0.048),
+            v2(0.001, 0.048),
+        ],
+        0.0006,
+        ink,
+    );
+    a.label(v2(0.017, 0.0105), 0.024, 0.0095, ink, "GFI");
+    a.label(v2(0.053, 0.0095), 0.044, 0.0078, ink, "GENFARE");
+    a.rect(v2(0.032, 0.0155), v2(0.075, 0.0163), 0x8c8e94);
+    a.rect(v2(0.001, 0.0205), v2(0.079, 0.0210), ink);
+    a.label(v2(0.040, 0.0265), 0.062, 0.0070, ink, "CENTSaBILL");
+    a.rect(v2(0.001, 0.0325), v2(0.079, 0.0330), ink);
+    a.label(v2(0.013, 0.0385), 0.018, 0.0030, ink, "SERIAL NO.");
+    for k in 0..26 {
+        let x = 0.030 + 0.0016 * k as f32;
+        let w = [0.0005, 0.0010, 0.0007][(k * 7 % 5) % 3];
+        a.rect(v2(x, 0.0355), v2(x + w, 0.0450), ink);
+    }
+}
+
+fn badge(a: &mut Art) {
+    a.fill(0x2a2c2f);
+    a.label(v2(0.0085, 0.006), 0.015, 0.0065, 0xd4d6d4, "SP");
+    a.label(v2(0.0175, 0.006), 0.010, 0.0065, 0x8fbf3c, "X");
+}
+
+fn key_codes(a: &mut Art) {
+    a.fill(0xe9e9e6);
+    a.label(v2(0.040, 0.007), 0.070, 0.0050, 0x1d1e21, "FAREBOX KEYS");
+    for (k, line) in [
+        "1  FULL FARE",
+        "2  DAY PASS",
+        "3  DISCOUNT",
+        "4  WHEELCHAIR",
+        "5  BICYCLE",
+        "6  PARTIAL",
+        "7  ACCESS-A-RIDE",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let y = 0.0195 + 0.0098 * k as f32;
+        a.text(
+            Face::Condensed,
+            v2(0.006, y),
+            Align::Left,
+            0.0052,
+            0x1d1e21,
+            line,
+        );
+    }
+}
+
+fn bill(a: &mut Art) {
+    a.fill(0x111214);
+    // A bill on edge, with the seal and the portrait's oval.
+    let (paper, ink) = (0xb9d68c, 0x2c3a24);
+    a.rect(v2(0.016, 0.004), v2(0.058, 0.076), paper);
+    a.outline(
+        &[
+            v2(0.0185, 0.0065),
+            v2(0.0555, 0.0065),
+            v2(0.0555, 0.0735),
+            v2(0.0185, 0.0735),
+        ],
+        0.0010,
+        ink,
+    );
+    a.circle(v2(0.037, 0.034), 0.0120, ink);
+    a.circle(v2(0.037, 0.034), 0.0105, 0x9dbd74);
+    a.circle(v2(0.037, 0.0325), 0.0045, ink);
+    a.rect(v2(0.030, 0.0375), v2(0.044, 0.0415), ink);
+    a.circle(v2(0.037, 0.058), 0.0060, 0x5f8a45);
+    a.circle(v2(0.037, 0.058), 0.0035, paper);
+    for (x, y) in [
+        (0.0235, 0.012),
+        (0.0505, 0.012),
+        (0.0235, 0.068),
+        (0.0505, 0.068),
+    ] {
+        a.label(v2(x, y), 0.007, 0.0075, ink, "1");
+    }
+    for k in 0..3 {
+        let y = 0.0125 + 0.0030 * k as f32;
+        a.rect(v2(0.029, y), v2(0.045, y + 0.0010), ink);
+    }
+    let green = 0x86e03c;
+    for (x, y) in [(0.008, 0.030), (0.068, 0.018)] {
+        a.polygon(
+            &[
+                v2(x, y),
+                v2(x + 0.007, y + 0.010),
+                v2(x + 0.0025, y + 0.010),
+                v2(x + 0.0025, y + 0.030),
+                v2(x - 0.0025, y + 0.030),
+                v2(x - 0.0025, y + 0.010),
+                v2(x - 0.007, y + 0.010),
+            ],
+            green,
+        );
+    }
+}
+
+fn coins(a: &mut Art) {
+    a.fill(0x131416);
+    for (x, y, r) in [
+        (0.012, 0.0125, 0.0050),
+        (0.021, 0.0085, 0.0062),
+        (0.032, 0.0115, 0.0068),
+        (0.045, 0.0080, 0.0058),
+        (0.053, 0.0120, 0.0050),
+    ] {
+        a.circle(v2(x, y), r, 0x1a1b1d);
+        a.circle(v2(x, y), r * 0.93, 0xb4b5b6);
+        a.circle(v2(x, y), r * 0.78, 0x8b8d90);
+        a.circle(v2(x - r * 0.08, y - r * 0.1), r * 0.42, 0xc9caca);
+    }
+    for x in [0.069, 0.093] {
+        a.polygon(
+            &[
+                v2(x, 0.0175),
+                v2(x - 0.0080, 0.0095),
+                v2(x - 0.0030, 0.0095),
+                v2(x - 0.0030, 0.0020),
+                v2(x + 0.0030, 0.0020),
+                v2(x + 0.0030, 0.0095),
+                v2(x + 0.0080, 0.0095),
+            ],
+            0xe86aa8,
+        );
+    }
+}
+
+fn vehicle_number(a: &mut Art) {
+    a.fill(0xf0f0ec);
+    a.label(v2(0.035, 0.0135), 0.060, 0.0125, 0x1b1c1e, "VEHICLE");
+    a.label(v2(0.035, 0.0345), 0.060, 0.0125, 0x1b1c1e, "NUMBER");
+}
+
+fn timetable(name: &str, a: &mut Art) {
+    let (route, road) = match name {
+        "timetable.15" => ("15", "East Colfax"),
+        "timetable.37" => ("37", "Smith Road"),
+        _ => ("12", "Downing"),
+    };
+    let white = 0xf4f4f2;
+    a.fill(0x2f4296);
+    let mut put = |face, x: f32, y: f32, height, color, text: &str| {
+        a.text(face, v2(x, y), Align::Left, height, color, text);
+    };
+    put(Face::Condensed, 0.030, 0.011, 0.0042, 0xc9d0ea, "RTD Bus");
+    put(Face::Regular, 0.007, 0.042, 0.022, white, route);
+    put(Face::Condensed, 0.007, 0.062, 0.0062, white, road);
+    a.rect(v2(0.0, 0.088), v2(0.066, 0.094), 0xe8e8e6);
+}
+
 fn draw_signs() -> Signs {
-    let mut atlas = Atlas::new(1024, 0xffb0b0b0);
+    let mut atlas = Atlas::new(1024, 0xffb0b0b0).packed();
     let mut map = HashMap::new();
     let mut add = |name: &'static str, w: f32, h: f32, scale: f32, f: &dyn Fn(&mut Art)| {
         let uv = atlas.draw(v2(w, h), scale, |a| f(a));
@@ -1166,6 +1444,35 @@ fn draw_signs() -> Signs {
             ("WATCH  YOUR  STEP", 0xf4d23c),
             ("PISE  CON  CUIDADO", 0xf4d23c),
         )
+    });
+    add("step.cab", 0.47, 0.080, 700.0, &|a| {
+        two(
+            a,
+            0xb5172c,
+            ("WATCH YOUR STEP", 0xf4f2ee),
+            ("PISÉ CON CUIDADO", 0xf4f2ee),
+        )
+    });
+    add("caution", 0.110, 0.080, 600.0, &|a| {
+        a.fill(0xf0701c);
+        a.label(v2(0.055, 0.026), 0.090, 0.020, 0x17181a, "CAUTION");
+        a.rect(v2(0.006, 0.041), v2(0.104, 0.0425), 0x17181a);
+        a.label(v2(0.055, 0.060), 0.090, 0.020, 0x17181a, "CUIDADO");
+    });
+    add("plate", 0.150, 0.135, 500.0, &|a| {
+        a.fill(0xc9cacb);
+        a.label(
+            v2(0.075, 0.014),
+            0.12,
+            0.010,
+            0x2a2c30,
+            "MANUFACTURED BY GILLIG LLC",
+        );
+        for k in 0..10 {
+            let y = 0.028 + 0.0100 * k as f32;
+            let w = 0.120 - 0.016 * (k % 3) as f32;
+            a.rect(v2(0.014, y), v2(0.014 + w, y + 0.003), 0x70747a);
+        }
     });
     add("extra_space", 0.62, 0.115, 420.0, &|a| {
         a.fill(0xa81f2b);
@@ -1470,17 +1777,10 @@ fn draw_signs() -> Signs {
             );
         }
     });
-    add("schedules", 0.085, 0.62, 420.0, &|a| {
-        a.fill(0x232427);
-        for k in 0..4 {
-            let y = 0.020 + 0.155 * k as f32;
-            a.rect(v2(0.010, y), v2(0.075, y + 0.115), 0x0b0b0c);
-            if k != 1 {
-                a.rect(v2(0.013, y + 0.028), v2(0.072, y + 0.112), 0x3352a4);
-                a.rect(v2(0.013, y + 0.086), v2(0.072, y + 0.112), 0xe8e8e6);
-            }
-        }
-    });
+    for name in ["timetable.15", "timetable.37", "timetable.12"] {
+        add(name, 0.066, 0.094, 400.0, &|a| timetable(name, a));
+    }
+    add("vehicle_number", 0.070, 0.048, 400.0, &vehicle_number);
     add("notice", 0.216, 0.28, 420.0, &|a| {
         a.fill(0xf6f6f3);
         a.rect(v2(0.0, 0.0), v2(0.216, 0.045), 0x1c3f7c);
@@ -1553,65 +1853,12 @@ fn draw_signs() -> Signs {
             0x141414,
         );
     });
-    add("cash_fares", 0.20, 0.42, 420.0, &|a| {
-        a.fill(0xf4f4f1);
-        a.rect(v2(0.012, 0.014), v2(0.045, 0.056), 0xd9432c);
-        a.label(v2(0.0285, 0.035), 0.029, 0.013, 0xffffff, "RTD");
-        a.text(
-            Face::Regular,
-            v2(0.053, 0.034),
-            Align::Left,
-            0.022,
-            0xd9432c,
-            "CASH FARES",
-        );
-        a.text(
-            Face::Condensed,
-            v2(0.053, 0.052),
-            Align::Left,
-            0.013,
-            0xd9432c,
-            "TARIFAS EN EFECTIVO",
-        );
-        for (k, (name, fare)) in [
-            ("3-Hour Pass", "$2.75"),
-            ("Day Pass", "$5.50"),
-            ("Discount 3-Hour", "$1.35"),
-            ("Discount Day", "$2.70"),
-            ("Airport Day Pass", "$10.00"),
-        ]
-        .iter()
-        .enumerate()
-        {
-            let y = 0.088 + 0.026 * k as f32;
-            a.text(
-                Face::Condensed,
-                v2(0.014, y),
-                Align::Left,
-                0.012,
-                0x232428,
-                name,
-            );
-            a.text(
-                Face::Condensed,
-                v2(0.186, y),
-                Align::Right,
-                0.012,
-                0x232428,
-                fare,
-            );
-        }
-        a.rect(v2(0.012, 0.222), v2(0.188, 0.244), 0x2a4a9c);
-        a.label(v2(0.10, 0.233), 0.16, 0.011, 0xffffff, "NO CHANGE GIVEN");
-        for k in 0..13 {
-            let y = 0.256 + 0.012 * k as f32;
-            a.rect(
-                v2(0.014, y),
-                v2(0.182 - 0.02 * (k % 4) as f32, y + 0.004),
-                0x9a9da2,
-            );
-        }
-    });
+    add("cash_fares", 0.137, 0.212, 400.0, &cash_fares);
+    add("farebox.maker", 0.080, 0.049, 400.0, &maker_plate);
+    add("farebox.badge", 0.025, 0.012, 400.0, &badge);
+    add("farebox.codes", 0.080, 0.086, 400.0, &key_codes);
+    add("farebox.bill", 0.078, 0.080, 400.0, &bill);
+    add("farebox.coins", 0.108, 0.0195, 400.0, &coins);
     add("kneeling_bus", 0.60, 0.13, 420.0, &|a| {
         a.fill(0xf0b61e);
         a.label(v2(0.30, 0.066), 0.52, 0.080, 0x151515, "Kneeling Bus");
@@ -1631,18 +1878,20 @@ fn draw_signs() -> Signs {
         for (k, line) in [
             "PLEASE",
             "REFRAIN",
-            "FROM SPEAKING",
-            "TO THE OPERATOR",
-            "WHILE THE BUS",
+            "FROM",
+            "SPEAKING",
+            "TO THE",
+            "OPERATOR",
+            "WHILE BUS",
             "IS MOVING",
         ]
         .iter()
         .enumerate()
         {
             a.label(
-                v2(0.11, 0.110 + 0.035 * k as f32),
+                v2(0.11, 0.104 + 0.0275 * k as f32),
                 0.19,
-                0.027,
+                0.0235,
                 0x17181a,
                 line,
             );

@@ -185,7 +185,7 @@ pub fn entries() -> Vec<Entry> {
                     ..plain(0.9, 0.0)
                 },
                 Steel => inside(Material {
-                    color: [0.62, 0.61, 0.59],
+                    color: [0.61; 3],
                     ..plain(0.33, 1.0)
                 }),
                 Chrome => Material {

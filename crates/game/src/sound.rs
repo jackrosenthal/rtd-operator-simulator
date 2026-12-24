@@ -18,7 +18,8 @@ use crate::sim::{PLAYER, Player, Sim};
 use crate::view::camera::Mode;
 
 const TERMINAL: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.8, 0.3, 1.4));
-const FAREBOX: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-1.6, -0.5, 1.2));
+const FAREBOX: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.6, 0.2, 1.4));
+const LATCH: Spot = Spot::Aboard(VehicleId(0), DVec3::new(-0.75, 0.2, 1.24));
 /// Scheduled vehicles farther away are silent.
 const EARSHOT: f64 = 220.0;
 /// Meters, and seconds at the current speed, before a stop at which the bus
@@ -36,6 +37,8 @@ pub struct Sounds {
     /// The stop announced last, by trip.
     called: Option<(usize, usize)>,
     doors_open: bool,
+    /// The operator's barrier was off its latch.
+    unlatched: bool,
 }
 
 pub fn volumes(s: &config::Sound) -> Volumes {
@@ -85,6 +88,7 @@ impl Sounds {
             engine: AudioEngine::new(dir, volumes(sound)),
             called: None,
             doors_open: false,
+            unlatched: false,
         }
     }
 
@@ -279,6 +283,22 @@ impl Sounds {
             }
         }
         self.call_stops(sim);
+    }
+
+    /// Clicks when the latch of the operator's barrier opens or catches.
+    pub fn barrier(&mut self, open: f32) {
+        let unlatched = open > 0.03;
+        if unlatched != self.unlatched {
+            self.unlatched = unlatched;
+            self.engine.play(Event::Tone {
+                spot: LATCH,
+                tone: if unlatched {
+                    Tone::Unlatch
+                } else {
+                    Tone::Latch
+                },
+            });
+        }
     }
 
     /// Tones of the screens in the cab.

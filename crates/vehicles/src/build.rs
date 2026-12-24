@@ -67,6 +67,13 @@ impl Builder {
         self
     }
 
+    /// Starts a clear pane indoors, which mirrors the dark cab on both
+    /// faces.  Returns the share of the sky to restore afterward.
+    pub fn pane(&mut self) -> u8 {
+        self.set(Mat::Clear, 0xffffff);
+        std::mem::replace(&mut self.sky, 10)
+    }
+
     /// Runs `f` with `xf` applied to everything `f` adds.
     pub fn within(&mut self, xf: Affine3A, f: impl FnOnce(&mut Self)) {
         let old = self.xf;

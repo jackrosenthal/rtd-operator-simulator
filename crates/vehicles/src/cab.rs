@@ -4,6 +4,7 @@
 //! moving parts, the telltales, and the clickable [`Control`]s, so that
 //! labels always match what they name.
 
+use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use glam::{Affine3A, Mat3, Quat, Vec2, Vec3};
@@ -13,10 +14,11 @@ use crate::animate::{Input, Path};
 use crate::build::{Builder, fillet, plastic, rim};
 use crate::bus::Detail;
 use crate::canvas::{Align, Art, Atlas, Face, Uv};
+use crate::interior::{draw_label, flat_sign, picture, sign_size};
 use crate::model::{Control, ControlKind, Level, Mirror, Motion, VehicleModel};
 use crate::palette::Mat;
 use crate::parts::*;
-use crate::patch::{Flat, Patch};
+use crate::patch::Flat;
 use crate::region::Region;
 
 const TRIM: u32 = 0x2b2d30;
@@ -221,9 +223,29 @@ fn panel_frame(place: &Place, p: &Panel) -> Affine3A {
 pub struct Artwork {
     pub images: [Image; 2],
     uvs: Vec<Uv>,
+    labels: HashMap<&'static str, Uv>,
+}
+
+impl Artwork {
+    /// Sign on a flat patch, with the lower-left corner at the patch's
+    /// origin.  Uses the shared atlas when this one lacks the sign.
+    pub fn label(&self, b: &mut Builder, name: &str, on: &Flat, size: Vec2) {
+        match self.labels.get(name) {
+            Some(&uv) => {
+                b.set(Mat::Dash, 0xffffff);
+                picture(b, on, size, uv);
+            }
+            None => flat_sign(b, name, on, size),
+        }
+    }
 }
 
 pub fn draw(panels: &[Panel]) -> Artwork {
+    draw_with(panels, &[])
+}
+
+/// Adds finely drawn `labels` with their scales in pixels per meter.
+pub fn draw_with(panels: &[Panel], labels: &[(&'static str, f32)]) -> Artwork {
     let mut color = Atlas::new(2048, 0xff202123);
     let mut glow = Atlas::new(1024, 0xff000000);
     let mut uvs = Vec::new();
@@ -233,9 +255,19 @@ pub fn draw(panels: &[Panel]) -> Artwork {
         glow.draw(p.size, 1150.0, |a| draw_panel(a, p, true));
         uvs.push(a);
     }
+    let labels = labels
+        .iter()
+        .map(|&(name, scale)| {
+            let size = sign_size(name);
+            let uv = color.draw(size, scale, |a| draw_label(name, a));
+            glow.draw(size, scale * 0.5, |_| ());
+            (name, uv)
+        })
+        .collect();
     Artwork {
         images: [color.image(), glow.image()],
         uvs,
+        labels,
     }
 }
 
@@ -841,13 +873,13 @@ impl Cab<'_> {
             .at(at.x + 0.30, at.y, self.place.floor - self.place.seat.z);
         let near = self.fixed("cab.column", Level::Near, |b| {
             b.set(Mat::Matte, DARK);
-            let top = frame.transform_point3(v3(0.0, 0.0, -0.045));
+            let top = frame.transform_point3(v3(0.0, 0.0, -0.085));
             b.tube(&[foot, foot.lerp(top, 0.55), top], 0.045, 14);
             b.within(frame, |b| {
                 b.lathe(
-                    v3(0.0, 0.0, -0.20),
+                    v3(0.0, 0.0, -0.23),
                     Vec3::Z,
-                    &[(0.05, 0.0), (0.062, 0.03), (0.058, 0.13), (0.04, 0.16)],
+                    &[(0.05, 0.0), (0.062, 0.03), (0.058, 0.12), (0.04, 0.145)],
                     20,
                 );
                 b.set(Mat::Satin, 0x0f1011);
@@ -870,31 +902,35 @@ impl Cab<'_> {
                 let d = Vec2::from_angle(a);
                 b.pipe(
                     &[
-                        (d * 0.05).extend(-0.030),
-                        (d * r * 0.55).extend(-0.022),
-                        (d * (r - 0.004)).extend(-0.002),
+                        (d * 0.045).extend(-0.052),
+                        (d * r * 0.40).extend(-0.050),
+                        (d * r * 0.75).extend(-0.030),
+                        (d * (r - 0.004)).extend(-0.004),
                     ],
                     &[
-                        v2(-0.021, -0.005),
-                        v2(0.021, -0.005),
-                        v2(0.018, 0.005),
-                        v2(-0.018, 0.005),
+                        v2(-0.012, -0.004),
+                        v2(0.012, -0.004),
+                        v2(0.010, 0.004),
+                        v2(-0.010, 0.004),
                     ],
                     false,
                 );
             }
-            b.set(Mat::Satin, 0x141517);
+            // Tall drum around the horn button.
+            b.set(Mat::Satin, 0x1c1d1f);
             b.lathe(
-                v3(0.0, 0.0, -0.045),
+                v3(0.0, 0.0, -0.085),
                 Vec3::Z,
                 &[
-                    (0.055, 0.0),
-                    (0.068, 0.012),
-                    (0.066, 0.034),
-                    (0.052, 0.044),
-                    (0.044, 0.044),
+                    (0.050, 0.0),
+                    (0.064, 0.006),
+                    (0.064, 0.026),
+                    (0.056, 0.034),
+                    (0.055, 0.086),
+                    (0.051, 0.093),
+                    (0.044, 0.094),
                 ],
-                28,
+                32,
             );
         };
         let node = self.m.node("steering", Some(0), frame);
@@ -922,9 +958,9 @@ impl Cab<'_> {
         let horn = self.part(
             "control.horn",
             Some(node),
-            Affine3A::from_translation(v3(0.0, 0.0, -0.004)),
+            Affine3A::from_translation(v3(0.0, 0.0, 0.006)),
             |b| {
-                b.set(Mat::Satin, 0xa4a5a5);
+                b.set(Mat::Satin, 0x4b4d50);
                 b.lathe(
                     Vec3::ZERO,
                     Vec3::Z,
@@ -975,7 +1011,7 @@ impl Cab<'_> {
                         0.0015,
                     );
                 }
-                b.set(Mat::Steel, 0x8f8f8b);
+                b.set(Mat::Steel, 0x8f8f8f);
                 b.block(
                     v3(-0.02, -size.x * 0.4, -0.012),
                     v3(0.02, size.x * 0.4, 0.002),
@@ -1017,7 +1053,7 @@ impl Cab<'_> {
                 Some(0),
                 Affine3A::from_translation(p),
                 |b| {
-                    b.set(Mat::Steel, 0xc0beb8);
+                    b.set(Mat::Steel, 0xbebebe);
                     b.lathe(
                         Vec3::ZERO,
                         Vec3::Z,
@@ -1038,60 +1074,15 @@ impl Cab<'_> {
         }
     }
 
-    /// Air-suspended operator's seat with a tall back.
-    pub fn seat(&mut self) {
-        let place = self.place;
-        self.fixed("cab.seat", Level::Near, |b| {
-            let o = Affine3A::from_translation(place.seat);
-            b.within(o, |b| {
-                b.set(Mat::Matte, 0x2c2e32);
-                b.block(v3(-0.25, -0.255, -0.115), v3(0.25, 0.255, 0.0), 0.05);
-                b.set(Mat::Satin, 0x25262a);
-                b.block(v3(-0.24, 0.20, -0.10), v3(0.245, 0.262, 0.012), 0.03);
-                b.block(v3(-0.24, -0.262, -0.10), v3(0.245, -0.20, 0.012), 0.03);
-                let lean = Affine3A::from_rotation_translation(
-                    Quat::from_rotation_y(-0.20),
-                    v3(-0.24, 0.0, -0.04),
-                );
-                b.within(lean, |b| {
-                    b.set(Mat::Matte, 0x2c2e32);
-                    b.block(v3(-0.10, -0.20, 0.0), v3(0.02, 0.20, 0.58), 0.045);
-                    b.set(Mat::Satin, 0x25262a);
-                    b.block(v3(-0.115, -0.25, 0.02), v3(0.045, -0.17, 0.52), 0.035);
-                    b.block(v3(-0.115, 0.17, 0.02), v3(0.045, 0.25, 0.52), 0.035);
-                    b.block(v3(-0.09, -0.15, 0.61), v3(0.02, 0.15, 0.81), 0.04);
-                    b.set(Mat::Steel, 0xa0a09a);
-                    for y in [-0.07, 0.07] {
-                        b.tube(&[v3(-0.04, y, 0.55), v3(-0.04, y, 0.64)], 0.006, 8);
-                    }
-                    // Belt over the left shoulder.
-                    b.set(Mat::Matte, 0xc8622a);
-                    b.block(v3(0.046, 0.12, 0.05), v3(0.049, 0.168, 0.60), 0.0);
-                });
-                // Bellows and base.
-                b.set(Mat::Rubber, 0x1b1b1d);
-                let z0 = place.floor - place.seat.z;
-                let folds = 6;
-                let mut p = vec![(0.0, 0.0), (0.20, 0.0)];
-                for k in 0..folds {
-                    let z = (-0.12 - z0) * (k as f32 + 0.5) / folds as f32;
-                    p.push((if k % 2 == 0 { 0.17 } else { 0.205 }, z));
-                }
-                p.push((0.19, -0.12 - z0));
-                b.lathe(v3(0.0, 0.0, z0), Vec3::Z, &p, 20);
-            });
-        });
-    }
-
     /// Touch terminal in a housing on a bracket.
-    pub fn terminal(&mut self, at: Vec3, foot: Vec3) {
+    pub fn terminal(&mut self, at: Vec3, foot: Vec3, bezel: u32) {
         let c = self.place.at(at.x, at.y, at.z);
         let eye = self.place.eye();
         let n = (eye - c).normalize();
         let xf = aim(c, n);
         let foot = self.place.at(foot.x, foot.y, foot.z);
         self.fixed("cab.terminal", Level::Near, |b| {
-            b.set(Mat::Satin, 0xa9acad);
+            b.set(Mat::Satin, bezel);
             b.within(xf, |b| {
                 b.block(v3(-0.034, -0.120, -0.085), v3(-0.001, 0.120, 0.085), 0.010);
                 b.set(Mat::Matte, 0x0a0b0c);
@@ -1162,7 +1153,7 @@ impl Cab<'_> {
             b.set(Mat::Satin, 0xd9d8d0);
             b.block(v3(-0.048, -0.008, 0.120), v3(-0.004, 0.008, 0.128), 0.003);
             b.block(v3(-0.030, -0.004, 0.044), v3(-0.024, 0.004, 0.058), 0.001);
-            b.set(Mat::Chrome, 0xc4c6c8);
+            b.set(Mat::Chrome, 0xc6c6c6);
             for (y, z) in [
                 (-0.021, 0.137),
                 (0.021, 0.137),
@@ -1251,156 +1242,12 @@ impl Cab<'_> {
         );
     }
 
-    /// Farebox on a pedestal, with the keypad toward the operator.  `turn`
-    /// is the heading of the riders' side.
-    pub fn farebox(&mut self, at: Vec3, turn: f32) {
-        // Local x points to the operator, and the rider pays at the top.
-        let xf = Affine3A::from_rotation_translation(Quat::from_rotation_z(turn), at);
-        self.fixed("cab.farebox", Level::Near, |b| {
-            b.within(xf, |b| {
-                b.set(Mat::Steel, 0x8f8a84);
-                b.block(v3(-0.13, -0.125, 0.0), v3(0.12, 0.125, 0.86), 0.008);
-                b.set(Mat::Matte, 0x17181a);
-                b.block(v3(-0.10, -0.14, -0.005), v3(0.14, 0.14, 0.10), 0.02);
-                // Molded top, with a raised coin hopper.
-                b.set(Mat::Satin, 0x17181b);
-                b.block(v3(-0.145, -0.14, 0.845), v3(0.09, 0.14, 0.965), 0.018);
-                b.block(v3(-0.115, -0.115, 0.955), v3(0.02, 0.005, 0.992), 0.010);
-                b.block(v3(-0.125, 0.045, 0.955), v3(0.05, 0.125, 0.985), 0.010);
-                if b.detail < 0.35 {
-                    return;
-                }
-                b.set(Mat::Matte, 0x050506);
-                b.block(v3(-0.095, -0.095, 0.988), v3(0.0, -0.015, 0.9925), 0.0);
-                b.block(v3(-0.1275, 0.060, 0.962), v3(-0.120, 0.112, 0.968), 0.0);
-                // Seam, lock, and peephole on the riders' side.
-                b.block(v3(-0.1305, -0.125, 0.555), v3(-0.128, 0.125, 0.558), 0.0);
-                b.block(v3(-0.045, -0.1265, 0.38), v3(0.0, -0.124, 0.45), 0.0);
-                b.set(Mat::Chrome, 0xb0b0ac);
-                b.lathe(
-                    v3(-0.128, 0.085, 0.80),
-                    Vec3::NEG_X,
-                    &[(0.014, 0.0), (0.012, 0.012), (0.0, 0.014)],
-                    14,
-                );
-                // Windows through which the operator sees coins and bills.
-                b.set(Mat::Matte, 0x0c0d0e);
-                for y in [-0.062, 0.062] {
-                    b.block(v3(0.119, y - 0.034, 0.36), v3(0.123, y + 0.034, 0.74), 0.0);
-                }
-                crate::interior::sign(
-                    b,
-                    "cash_fares",
-                    v3(-0.1305, -0.012, 0.60),
-                    Vec3::NEG_X,
-                    crate::interior::sign_size("cash_fares"),
-                );
-            });
-        });
-        // Sloped operator's side.
-        let slope = xf
-            * Affine3A::from_rotation_translation(
-                Quat::from_rotation_y(-0.5),
-                v3(0.145, 0.0, 0.905),
-            );
-        self.fixed("cab.farebox.head", Level::Cab, |b| {
-            b.within(slope, |b| {
-                b.set(Mat::Satin, 0x1d1f22);
-                b.block(v3(-0.06, -0.125, -0.095), v3(0.0, 0.125, 0.075), 0.010);
-            });
-        });
-        let n = slope.transform_vector3(Vec3::X);
-        self.screen(
-            "farebox",
-            slope.transform_point3(v3(0.0012, 0.0, 0.050)),
-            n,
-            v2(0.18, 0.030),
-            [480, 80],
-            true,
-        );
-        let keys = [
-            ("1", 0),
-            ("2", 1),
-            ("3", 2),
-            ("4", 3),
-            ("5", 4),
-            ("6", 5),
-            ("7", 6),
-            ("8", 7),
-            ("9", 8),
-            ("*", 9),
-            ("0", 10),
-            ("#", 11),
-        ];
-        let labels = [
-            "Full fare",
-            "Day Pass",
-            "Discount",
-            "Wheelchair",
-            "Bicycle",
-            "Partial or upgrade",
-            "Access-a-Ride",
-            "8",
-            "9",
-            "Star, output",
-            "Hold coin",
-            "Input",
-        ];
-        for (text, k) in keys {
-            let (col, row) = ((k % 3) as f32, (k / 3) as f32);
-            let at = v3(0.0, -0.085 + 0.036 * col, 0.018 - 0.030 * row);
-            let key = slope
-                * Affine3A::from_translation(at)
-                * Affine3A::from_mat3(Mat3::from_cols(Vec3::Y, Vec3::Z, Vec3::X));
-            let name = format!("farebox.{text}");
-            let node = self.part(&format!("control.{name}"), Some(0), key, |b| {
-                b.set(Mat::Satin, 0xd9dad6);
-                b.block(
-                    v3(-0.0145, -0.0115, -0.002),
-                    v3(0.0145, 0.0115, 0.005),
-                    0.002,
-                );
-                engrave(b, text, 0.010, 0.0052);
-            });
-            self.control(
-                &name,
-                labels[k],
-                node,
-                Vec3::ZERO,
-                v3(0.016, 0.013, 0.008),
-                ControlKind::Button,
-                Motion::Slide(v3(0.0, 0.0, -0.002)),
-            );
-        }
-        let key = slope
-            * Affine3A::from_translation(v3(0.0, 0.075, -0.03))
-            * Affine3A::from_mat3(Mat3::from_cols(Vec3::Y, Vec3::Z, Vec3::X));
-        let node = self.part("control.farebox.dump", Some(0), key, |b| {
-            b.set(Mat::Satin, 0x2a9a48);
-            b.lathe(
-                Vec3::ZERO,
-                Vec3::Z,
-                &[(0.018, -0.002), (0.018, 0.006), (0.0, 0.008)],
-                20,
-            );
-        });
-        self.control(
-            "farebox.dump",
-            "Dump",
-            node,
-            Vec3::ZERO,
-            v3(0.02, 0.02, 0.01),
-            ControlKind::Button,
-            Motion::Slide(v3(0.0, 0.0, -0.003)),
-        );
-    }
-
     /// Fare validator: a black pill on a post.  `at` is the center of the
     /// face, and `normal` points to the riders.
     pub fn validator(&mut self, at: Vec3, normal: Vec3, post: f32) {
         let xf = aim(at, normal);
         self.fixed("cab.validator", Level::Near, |b| {
-            b.set(Mat::Steel, 0xd4d2cc);
+            b.set(Mat::Steel, 0xd2d2d2);
             let back = xf.transform_point3(v3(-0.05, 0.0, 0.0));
             b.tube(&[back.with_z(post), back + v3(0.0, 0.0, 0.12)], 0.018, 12);
             b.within(xf, |b| {
@@ -1472,19 +1319,21 @@ impl Cab<'_> {
     /// Mirror with a secondary view: glass facing `look`, `size` meters.
     pub fn mirror(&mut self, name: &str, at: Vec3, look: Vec3, size: Vec2, curvature: f32) {
         let xf = aim(at, look);
+        // Square mirrors are round.
+        let round = if size.x == size.y { 0.999 } else { 0.45 };
         self.fixed(&format!("cab.mirror.{name}"), Level::Near, |b| {
             b.within(xf, |b| {
                 b.set(Mat::Satin, 0x17181a);
                 let h = size * 0.5 + Vec2::splat(0.008);
                 let f = Flat::new(v3(-0.012, 0.0, 0.0), Vec3::NEG_Y, Vec3::Z);
-                let r = Region::rounded(-h, h, h.min_element() * 0.45, b.segs(6, 2));
+                let segs = b.segs(6, 2) * if round > 0.9 { 2 } else { 1 };
+                let r = Region::rounded(-h, h, h.min_element() * round, segs);
                 b.sheet(&f, &r, 0.018, rim(0.010, 0.02));
-                let segs = b.segs(6, 2);
                 let front = Flat::new(v3(-0.002, 0.0, 0.0), Vec3::Y, Vec3::Z);
                 let g = size * 0.5;
                 b.sheet(
                     &front,
-                    &r.minus(&Region::rounded(-g, g, g.min_element() * 0.45, segs)),
+                    &r.minus(&Region::rounded(-g, g, g.min_element() * round, segs)),
                     0.004,
                     rim(0.002, 0.012),
                 );
@@ -1505,7 +1354,7 @@ impl Cab<'_> {
             b.set(Mat::Slot, 0xffffff);
             b.sheet(
                 &Flat::new(Vec3::ZERO, Vec3::Y, Vec3::Z),
-                &Region::rounded(-g, g, g.min_element() * 0.45, 6),
+                &Region::rounded(-g, g, g.min_element() * round, 10),
                 0.0,
                 rim(0.0, 0.0),
             );
@@ -1576,166 +1425,100 @@ impl Cab<'_> {
         );
     }
 
-    /// Small fan in a wire cage.
-    pub fn fan(&mut self, at: Vec3) {
+    /// Fan of `radius` in a wire cage, which blows along `look`, or toward
+    /// the operator.
+    pub fn fan(&mut self, at: Vec3, look: Option<Vec3>, radius: f32) {
         let c = self.place.at(at.x, at.y, at.z);
-        let look = (self.place.eye() - c).normalize();
+        let stalk = look.is_none();
+        let look = look.unwrap_or(self.place.eye() - c).normalize();
         let xf = aim(c, look);
+        let r = radius;
         self.fixed("cab.fan", Level::Cab, |b| {
             b.within(xf, |b| {
                 b.set(Mat::Satin, 0x141517);
                 b.lathe(
-                    v3(-0.10, 0.0, 0.0),
+                    v3(-0.105, 0.0, 0.0),
                     Vec3::X,
                     &[
                         (0.0, 0.0),
-                        (0.030, 0.0),
-                        (0.034, 0.05),
-                        (0.026, 0.07),
-                        (0.0, 0.07),
+                        (0.036, 0.0),
+                        (0.042, 0.008),
+                        (0.042, 0.052),
+                        (0.032, 0.066),
+                        (0.0, 0.066),
                     ],
-                    16,
+                    24,
                 );
-                for r in [0.030, 0.052, 0.074] {
-                    let ring: Vec<Vec3> = (0..=28)
-                        .map(|k| {
-                            let d = Vec2::from_angle(k as f32 / 28.0 * TAU) * r;
-                            v3(0.026 - r * 0.12, d.x, d.y)
-                        })
+                b.set(Mat::Chrome, 0x909090);
+                let ring = |b: &mut Builder, q: f32, x: f32, wire: f32| {
+                    let path: Vec<Vec3> = (0..=40)
+                        .map(|k| (Vec2::from_angle(k as f32 / 40.0 * TAU) * q).extend(0.0))
+                        .map(|p| v3(x, p.x, p.y))
                         .collect();
-                    b.tube(&ring, 0.0014, 5);
+                    b.tube(&path, wire, 5);
+                };
+                // Section of the cage, from the badge to the motor.
+                let front = |q: f32| 0.020 - 0.018 * (q / r).powi(2);
+                for k in 0..9 {
+                    let q = r * (0.25 + 0.70 * k as f32 / 8.0);
+                    ring(b, q, front(q), 0.0015);
                 }
-                for k in 0..12 {
-                    let d = Vec2::from_angle(k as f32 / 12.0 * TAU);
-                    b.tube(
-                        &[
-                            v3(0.026, d.x * 0.012, d.y * 0.012),
-                            v3(0.018, d.x * 0.074, d.y * 0.074),
-                            v3(-0.03, d.x * 0.074, d.y * 0.074),
-                        ],
-                        0.0012,
-                        5,
-                    );
+                for (q, x) in [(1.0, -0.010), (1.0, -0.022), (0.97, -0.034), (0.88, -0.046)] {
+                    ring(b, r * q, x, 0.0015);
                 }
-                b.tube(&[v3(-0.06, 0.0, -0.03), v3(-0.08, 0.0, -0.11)], 0.008, 8);
+                for k in 0..6 {
+                    let d = Vec2::from_angle((k as f32 + 0.5) / 6.0 * TAU);
+                    let path = [
+                        (0.10, 0.017),
+                        (0.60, front(r * 0.60) - 0.003),
+                        (0.93, front(r * 0.93) - 0.003),
+                        (0.985, -0.010),
+                        (0.985, -0.022),
+                        (0.88, -0.044),
+                        (0.34, -0.060),
+                    ]
+                    .map(|(q, x)| v3(x, d.x * q * r, d.y * q * r));
+                    b.tube(&path, 0.0014, 5);
+                }
+                b.set(Mat::Alloy, 0xb9bbbd);
+                b.lathe(
+                    v3(0.018, 0.0, 0.0),
+                    Vec3::X,
+                    &[
+                        (r * 0.21, 0.0),
+                        (r * 0.21, 0.003),
+                        (r * 0.18, 0.005),
+                        (r * 0.13, 0.0035),
+                        (0.0, 0.0045),
+                    ],
+                    24,
+                );
+                if stalk {
+                    b.set(Mat::Satin, 0x141517);
+                    b.tube(&[v3(-0.080, 0.0, -0.03), v3(-0.100, 0.0, -0.11)], 0.009, 10);
+                }
             });
         });
         self.part("fan.blades", Some(0), xf, |b| {
             b.set(Mat::Satin, 0x2a2c30);
-            for k in 0..3 {
-                b.within(Affine3A::from_rotation_x(k as f32 * TAU / 3.0), |b| {
+            b.lathe(
+                v3(-0.036, 0.0, 0.0),
+                Vec3::X,
+                &[(0.020, 0.0), (0.020, 0.022), (0.014, 0.028), (0.0, 0.029)],
+                20,
+            );
+            for k in 0..4 {
+                b.within(Affine3A::from_rotation_x(k as f32 * TAU / 4.0), |b| {
                     b.within(Affine3A::from_rotation_z(0.5), |b| {
-                        b.block(v3(-0.002, -0.020, 0.008), v3(0.001, 0.020, 0.066), 0.0008);
+                        b.block(
+                            v3(-0.020, -0.034, 0.018),
+                            v3(-0.017, 0.034, r * 0.90),
+                            0.0012,
+                        );
                     });
                 });
             }
         });
-    }
-
-    /// Clear security door beside the operator, hinged at the rear, and
-    /// turned toward the aisle by `turn`.  `z` holds the bottom of the glass
-    /// at the front, and the top.
-    pub fn barrier(&mut self, hinge: Vec3, turn: f32, length: f32, z: [f32; 2]) {
-        let h = self.place.at(hinge.x, hinge.y, hinge.z);
-        let frame =
-            Affine3A::from_rotation_translation(Quat::from_rotation_z(-turn * self.place.side), h);
-        let floor = self.place.floor - h.z + 0.04;
-        let node = self.m.node("control.barrier", Some(0), frame);
-        for &level in self.detail.levels() {
-            if level > Level::Near {
-                continue;
-            }
-            self.m.mesh(node, level, |b| {
-                b.sky = 120;
-                let side = -self.place.side;
-                let f = Flat::new(Vec3::ZERO, v3(-side, 0.0, 0.0), Vec3::Z);
-                let sx = -side;
-                let flip = |p: &[(f32, f32)]| {
-                    let mut q: Vec<Vec2> = p.iter().map(|&(x, z)| v2(x * sx, z)).collect();
-                    if sx < 0.0 {
-                        q.reverse();
-                    }
-                    Region::polygon(q)
-                };
-                // The solid panel falls toward the front.
-                let back = z[0] + 0.24;
-                let edge = |x: f32| back + (z[0] - back) * x / length;
-                let split = length * 0.44;
-                b.set(Mat::Clear, 0xffffff);
-                let mut pane = vec![
-                    (split - 0.03, edge(split - 0.03)),
-                    (length + 0.02, edge(length + 0.02)),
-                ];
-                let r = 0.14;
-                pane.extend((0..=5).map(|k| {
-                    let d = Vec2::from_angle(k as f32 / 5.0 * FRAC_PI_2) * r;
-                    (length + 0.02 - r + d.x, z[1] - r + d.y)
-                }));
-                pane.push((split - 0.03, z[1]));
-                b.sheet(&f, &flip(&pane), 0.012, rim(0.0, 0.0));
-                b.sheet(
-                    &f,
-                    &flip(&[
-                        (0.02, edge(0.02)),
-                        (split, edge(split)),
-                        (split, z[1]),
-                        (0.02, z[1]),
-                    ]),
-                    -0.004,
-                    rim(0.0, 0.0),
-                );
-                b.set(Mat::Satin, DARK);
-                let panel = [
-                    (0.0, back),
-                    (length, z[0]),
-                    (length, floor),
-                    (length * 0.82, floor),
-                    (length * 0.45, floor + 0.12),
-                    (length * 0.18, floor + 0.32),
-                    (0.0, floor + 0.42),
-                ];
-                for flat in [
-                    Flat::new(Vec3::ZERO, v3(-side, 0.0, 0.0), Vec3::Z),
-                    Flat::new(Vec3::ZERO, v3(side, 0.0, 0.0), Vec3::Z),
-                ] {
-                    let turned = flat.at(v2(1.0, 0.0)).x;
-                    let mut q: Vec<Vec2> = panel.iter().map(|&(x, z)| v2(x * turned, z)).collect();
-                    if turned > 0.0 {
-                        q.reverse();
-                    }
-                    b.sheet(&flat, &Region::polygon(q), 0.013, rim(0.003, 0.013));
-                }
-                b.block(
-                    v3(-0.016, -0.016, floor + 0.42),
-                    v3(0.024, 0.016, z[1]),
-                    0.006,
-                );
-                b.block(
-                    v3(-0.016, -0.018, z[1] - 0.02),
-                    v3(split + 0.06, 0.018, z[1] + 0.03),
-                    0.006,
-                );
-                b.set(Mat::Steel, 0xb8b6b0);
-                b.block(
-                    v3(length * 0.80, -0.03, z[0] + 0.05),
-                    v3(length * 0.92, 0.03, z[0] + 0.075),
-                    0.005,
-                );
-            });
-        }
-        self.control(
-            "barrier",
-            "Operator barrier",
-            node,
-            v3(length * 0.5, 0.0, (z[0] + z[1]) * 0.5),
-            v3(length * 0.5, 0.02, (z[1] - z[0]) * 0.5),
-            ControlKind::Switch { positions: 2 },
-            Motion::Turn {
-                axis: Vec3::Z,
-                from: 0.0,
-                to: -1.35 * self.place.side,
-            },
-        );
     }
 
     /// Yellow parking brake knob: pull to apply.  `up` is the direction in
@@ -1745,7 +1528,7 @@ impl Cab<'_> {
         let up = v3(up.x, up.y * self.place.side, up.z).normalize();
         let xf = Affine3A::from_rotation_translation(Quat::from_rotation_arc(Vec3::Z, up), c);
         let node = self.part("control.parking_brake", Some(0), xf, |b| {
-            b.set(Mat::Steel, 0xb8b6b0);
+            b.set(Mat::Steel, 0xb6b6b6);
             b.cylinder(v3(0.0, 0.0, -0.03), v3(0.0, 0.0, 0.03), 0.007, 12);
             b.set(Mat::Satin, 0xf0bf1c);
             let k = 0.030;
@@ -1814,7 +1597,7 @@ impl Cab<'_> {
             Some(0),
             Affine3A::from_translation(c),
             |b| {
-                b.set(Mat::Steel, 0xc8c6c0);
+                b.set(Mat::Steel, 0xc6c6c6);
                 b.tube(
                     &[
                         v3(0.0, 0.0, 0.012),

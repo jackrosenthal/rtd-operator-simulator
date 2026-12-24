@@ -29,6 +29,8 @@ pub enum Input {
     Articulation,
     /// Instrument, by the needle's name.  See [`Animator::reading`].
     Reading(String),
+    /// Position of a control on the way to where the operator set it.
+    Control(String),
 }
 
 /// Motion added to a node's rest transform.
@@ -159,6 +161,8 @@ pub struct Animator {
 
 const FLASH: f32 = 0.70;
 const MPH: f32 = 2.236_936;
+/// Travel per second of the operator's barrier, whose latch opens first.
+const BARRIER: f32 = 0.6;
 
 impl Animator {
     pub fn new(model: &VehicleModel) -> Self {
@@ -187,6 +191,20 @@ impl Animator {
             (self.flasher + dt / FLASH).fract()
         };
         let mut local = self.rest.clone();
+        for (c, at) in model.controls.iter().zip(&mut self.positions) {
+            let goal = control_position(&c.name, controls, signals);
+            // Pedals and the wheel follow the operator; switches snap over.
+            let rate = match c.kind {
+                ControlKind::Analog => f32::INFINITY,
+                _ if c.name == "barrier" => BARRIER,
+                _ => 9.0,
+            };
+            *at = if at.is_nan() || rate.is_infinite() {
+                goal
+            } else {
+                *at + (goal - *at).clamp(-rate * dt, rate * dt)
+            };
+        }
         for d in &model.drives {
             let axle = |v: &[f32], i: usize| v.get(i).copied().unwrap_or(0.0);
             let t = match &d.input {
@@ -198,17 +216,11 @@ impl Animator {
                 Input::Steer => state.steer_angle,
                 Input::Articulation => state.articulation,
                 Input::Reading(name) => Self::reading(name, state, signals),
+                Input::Control(name) => self.position(model, name),
             };
             local[d.node] *= d.path.at(t);
         }
-        for (c, at) in model.controls.iter().zip(&mut self.positions) {
-            let goal = control_position(&c.name, controls, signals);
-            // Pedals and the wheel follow the operator; switches snap over.
-            *at = if at.is_nan() || matches!(c.kind, ControlKind::Analog) {
-                goal
-            } else {
-                *at + (goal - *at).clamp(-9.0 * dt, 9.0 * dt)
-            };
+        for (c, at) in model.controls.iter().zip(&self.positions) {
             local[c.node] *= match c.motion {
                 Motion::None => Affine3A::IDENTITY,
                 Motion::Turn { axis, from, to } => {
@@ -228,6 +240,14 @@ impl Animator {
             lamps,
             wipers,
         }
+    }
+
+    /// Where a control stood in the last frame, from 0 to 1.
+    pub fn position(&self, model: &VehicleModel, name: &str) -> f32 {
+        let i = model.controls.iter().position(|c| c.name == name);
+        i.map(|i| self.positions[i])
+            .filter(|p| p.is_finite())
+            .unwrap_or(0.0)
     }
 
     fn wipers(

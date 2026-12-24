@@ -40,6 +40,12 @@ struct Args {
     costs: bool,
     #[arg(long, value_enum, default_value = "high")]
     quality: Preset,
+    /// Name of a file in `assets/vehicles`.
+    #[arg(long, default_value = "gillig-lf40-6300")]
+    vehicle: String,
+    /// Where to look from at the farebox, as `x,y,z`, in place of the seat.
+    #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+    from: Vec<f32>,
     /// Degrees of the view's height.
     #[arg(long)]
     fov: Option<f32>,
@@ -63,8 +69,6 @@ enum Scenery {
     Rear,
 }
 
-const BUS: &str = "gillig-lf40-6300";
-
 struct Bus {
     model: VehicleModel,
     validator: Vec3,
@@ -73,8 +77,8 @@ struct Bus {
 
 impl Bus {
     /// A bus in service, parked on a street.
-    fn park(scene: &mut Scene, up: &Uploader, night: bool) -> Result<Self> {
-        let spec: VehicleSpec = rtd_core::assets::load(&format!("vehicles/{BUS}.toml"))?;
+    fn park(vehicle: &str, scene: &mut Scene, up: &Uploader, night: bool) -> Result<Self> {
+        let spec: VehicleSpec = rtd_core::assets::load(&format!("vehicles/{vehicle}.toml"))?;
         let model = rtd_vehicles::build(&spec, 0, Detail::Player);
         scene.environment = studio::environment(night, false);
         studio::street(scene, up, night);
@@ -113,9 +117,11 @@ impl Bus {
             let s = s.with_context(|| format!("no {name}"))?;
             Ok(model.rest(s.node).translation.into())
         };
+        let slot = model.find("farebox.slot").context("no farebox")?;
+        let slot = model.rest(slot).translation.into();
         Ok(Self {
             validator: screen("validator")?,
-            farebox: screen("farebox")?,
+            farebox: slot,
             model,
         })
     }
@@ -275,7 +281,11 @@ impl Studio {
             play(&mut crowd, &mut scene, 1, c, &s);
             let target = at.with_z(face - 0.12);
             println!("{:.2} m away", eye.distance(at.with_z(face)));
-            let camera = self.camera(eye, target, 42.0);
+            let from = match self.args.from[..] {
+                [x, y, z] => Vec3::new(x, y, z),
+                _ => eye,
+            };
+            let camera = self.camera(from, target, 42.0);
             self.shoot(&format!("farebox-{}", i + 1), &mut scene, &camera)?;
             crowd.remove(&mut scene, 1);
         }
@@ -410,7 +420,7 @@ fn main() -> Result<()> {
     // A renderer keeps to one scene.
     let scenery = *studio.args.scenes.first().context("name a scene")?;
     let mut scene = Scene::new();
-    let bus = Bus::park(&mut scene, &up, studio.args.night)?;
+    let bus = Bus::park(&studio.args.vehicle, &mut scene, &up, studio.args.night)?;
     match scenery {
         Scenery::Farebox => studio.farebox(scene, &bus, &tailor),
         s => studio.full(scene, &bus, &tailor, s == Scenery::Rear),

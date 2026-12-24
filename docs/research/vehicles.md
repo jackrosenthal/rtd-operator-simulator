@@ -84,7 +84,7 @@ arrangement carries the label given with each cab.
 
 | | Seat point, `s` | Left of center line | Seat point above ground | Eye above seat point |
 |---|---|---|---|---|
-| Gillig, New Flyer | 1.18 (**I**: photos of 6095 put the eye about 0.77 m behind the front edge of the operator's window) | 0.62 | 1.05 | 0.75 |
+| Gillig, New Flyer | 1.06 (**I**, [measured](#operators-area-of-6095)) | 0.77 | 1.20 | 0.75 |
 | MCI | 1.35 | 0.65 | 1.35 | 0.75 |
 | BYD | 1.10 | -0.62 (right side) | 1.10 | 0.75 |
 | Cutaway | 2.00 | 0.50 | 1.15 | 0.70 |
@@ -97,16 +97,65 @@ RTD fits the same operator equipment across the fleet.  **C** [Trailblazer][tb]
 
 | Item | Description | Position (**A**) |
 |---|---|---|
-| Operator barrier | Clear plexiglass door with a latch, on the aisle side | (0.0, -0.45), from z -0.1 to 1.1 |
+| Operator barrier | Glass over a steel panel, or an older clear panel.  See [Barriers and fareboxes](#barriers-and-fareboxes) | Hinge at (-0.49, -0.37) on the Gillig |
 | Vehicle computer | INIT COPILOTpc2 with a TOUCHmon touch screen | (0.55, -0.42, 0.40) |
-| Handset | In a cradle, with a transmit button.  On the 40-foot Gillig, on the left pillar between the side window and the windshield: **C**, photo of 6095 in `bus-driver-area` | (0.86, 0.50, 0.43) |
-| Farebox | Keypad and ticket printer facing the operator | (0.75, -0.75, 0.10) |
-| Card validator | Reader facing the door | (0.80, -1.10, 0.35) |
+| Handset | In a cradle, with a transmit button.  On the 40-foot Gillig, on the left pillar between the side window and the windshield: **C**, photo of 6095 in `bus-driver-area` | (0.73, 0.36, 0.42) |
+| Farebox | Genfare CENTSaBILL, with the windows, the display, and the keypad toward the operator.  The box has no printer | (0.52, -0.56, 0.35), the top, on the Gillig |
+| Card validator | Reader facing the door, on the riders' rail | (0.65, -1.20, 0.13) on the Gillig |
 | Interior mirror | Wide, above the windshield | (0.85, -0.35, 1.05) |
 | Exit door mirrors | Right front corner, and above the rear door | (1.00, -1.60, 1.00) |
 | Outside mirrors | Flat glass plus a round convex spot mirror, each side | (1.10, 0.95, 0.35) and (1.20, -2.20, 0.45) |
 | Yield light switch | Left foot | (0.45, 0.30, -0.42) |
 | Sign keypad | Overhead console, with a P/R button | (0.60, 0.25, 1.00) |
+
+### Barriers and fareboxes
+
+RTD has two kinds of barrier:
+
+- **Sliding glass over a steel door.**  The [AROWGuard Slide System][shields],
+  of laminated glass and steel, cut to fit each bus.  Installation began with
+  the 6000s in late 2023, 128 buses had one by February 8, 2024, and the goal
+  was 250 by the end of June 2024.  102 new buses came with shields.  **C**
+- **Clear panel on a hinge.**  RTD's body shop made plexiglass barriers for the
+  fleet in 2020.  **C** [article][shields]
+
+| Bus | Barrier | Latch | Farebox |
+|---|---|---|---|
+| Gillig 6000s: 6095, 6234, and 6243 | Sliding glass, black door: **C** | Hidden behind the door: **I**, from [Gillig's flyer][flyer], a claw in the door holds a bar on the upright by the farebox | Tall CENTSaBILL, square to the aisle, on a step: **C** (6095) |
+| Gillig 6600s: 6623 | Sliding glass: **C** | As above: **I** | As above: **I** |
+| Gillig 6500s: 6525, May 2025 | Clear panel on a full-height hinge.  The front edge slopes forward toward the bottom: **C** | Bolted plate at the front edge, at the height of the rail: **C**.  The catch is out of view | As above: **I** |
+| Gillig 3000s and 6300s, New Flyer | Sliding glass: **A** | As above: **A** | As above: **A** |
+| MCI 3600s: 3611, June 2025 | Clear panel with rounded corners, which closes behind a tapered black upright with a red top: **C** | Steel plate with four bolts at the front edge, and a zinc-plated paddle beyond the upright, which draws a spring pin: **C** | The same case, square to the coach, with a gray cover and a notice behind: **C** |
+| BYD, cutaway | No photo found | | |
+
+**Sliding glass door.**  Tube hinge from a plate on the ceiling.  The lower
+panel is a hollow box that slopes down to the front, with a leg that ends in a
+rubber bumper.  The rear pane is fixed, and the front pane slides on tracks,
+with a rocker latch.  A strap stops the door past the standee line.  The door
+weighs about 75 lb, and leaves about 37 in between the wall and the glass.
+**C** [flyer]  The door swings toward the aisle, and the operator opens the
+latch with a short lever inside: **I**, from the flyer's drawings.
+
+**Farebox.**  40.5 in tall, on a 9.5 in square case, with a 12.5 in square base
+plate, a brushed stainless upper case, and black castings.  **C** [Genfare
+sheet][transview], for a model with the same case; photos of 6095 match within
+1 cm.  The windows, the display, and the keypad face the operator: **I**, from a
+Genfare box in [Seattle][seattle-farebox] and the keypad's edge on 3611.
+
+**Around the farebox of 3611.**  Measured as in [Operator's area of
+6095](#operators-area-of-6095), from two photos solved together, to about 3 cm.
+The hinge is out of view.
+
+| Part | u, forward | v, toward the operator | z, up |
+|---|---|---|---|
+| Clear panel | Front edge at -0.06 | 0.22 | Bottom at 0.60 |
+| Bolted plate | -0.18 to -0.06 | 0.22 | 0.67 to 0.75 |
+| Upright | -0.04 | 0.22 to 0.24 at the top | Red from 0.65 to 0.75 |
+| Pin and paddle | 0.02 | 0.21 | 0.78, with the paddle up to 0.86 |
+| Foot of the bent rail | 0.35 | -0.13 | 0.74, the top of the dash |
+| Bends of the rail | 0.35, then 0.21 | -0.13, then -0.11 | 1.03, then 0.98 |
+| Validator | 0.37 | -0.25 | 0.75 to 1.08 |
+| Terminal | 0.28 | 0.42 | 0.95 |
 
 **Retarder.**  Most buses slow with a transmission retarder when the operator
 lifts off the throttle or touches the brake.  The 1500s use an engine brake,
@@ -204,6 +253,39 @@ nearly flat wheel, the terminal at the right end, and the parking brake on the s
 console.  The barrier runs diagonally, from the column behind the seat to the farebox.
 **C** [visual](visual-vehicles.md#drivers-area)
 
+#### Operator's area of 6095
+
+Two [photos of 6095][shields] solve for the positions of the cameras and of about 60 points.
+The width of the farebox sets the scale.  Points near the farebox are good to
+about 1 cm, and points near the window to about 5 cm.  All are **I**.  The frame
+is `u` toward the front of the bus, `v` toward the street side, and `z` up, from the
+rear corner of the farebox's riders' side, at the bottom of the steel case.
+That corner is about 0.66 m behind the front bumper, 0.08 m left of the center
+line, and 0.535 m above the ground: **A**, good to about 5 cm.
+
+| Item | `u` | `v` | `z` |
+|---|---|---|---|
+| Farebox | 0 to 0.24 | 0 to 0.24 | 0 to 1.02, with a sill at 0.61 to 0.67, and the cap above 0.955 |
+| Lid over the bill slot | 0.13 to 0.25 | from 0.08, flat to 0.15, and then down to the back | about 0.012 above the flat top of the head at 1.01.  Photos of 6095 and 3611 agree on the shape, and differ by 0.02 on the height |
+| Platform under the farebox | Edge from (-0.33, 0.38) to (0.03, -0.04), and then forward | | -0.03, about 0.12 above the aisle |
+| Operator's floor | | above 0.38 | about 0.26, a second step |
+| Barrier's hinge | -0.89 | 0.31 | 0.65 to the ceiling |
+| Barrier's front edge | -0.05 | 0.07 | 0.19 to 0.77 for the panel, and to 1.73 for the glass |
+| Upright of the rail | -0.07 | 0.17 | to 0.91 |
+| Rail | (0, -0.18) to (0.60, -0.79) | | 0.89 to 0.92 |
+| Fan | 0.30 | -0.15 | 0.81, lying nearly flat, 0.24 across |
+| Ledge by the door | from 0.31 | below 0.11 | 0.66 |
+| Steering wheel | 0.11 | 0.69 | 0.98, 0.48 to 0.50 across, tilted 17° |
+| Column behind the hinge | -1.03 | 0.42 | Timetables, e.g., 15 and 37, at 1.42 and 1.17, with the bus number between them |
+| Standee line | -1.05 | | |
+| Low wall under the column | up to -0.83 | 0.36 | Top at 0.73, over a kick plate to 0.20 |
+| Pale case behind the fan | 0.28 to 0.48 | from -0.03 | Top at 0.86 |
+| Inside mirror | 0.22 | 0.11 | 1.73, about 0.4 across the corners |
+| Lamps above the window | four, 0.18 apart | 0.92 | 1.74 to 1.87 |
+
+The closed door makes 16° with the length of the bus.  The gap between the
+door and the upright is about 9 cm, where the latch sits.
+
 ```text
                           windshield
       [ indicator lamp strip: two rows across the top, z 0.95 ]
@@ -225,7 +307,7 @@ console.  The barrier runs diagonally, from the column behind the seat to the fa
 
 | Control | Position | Behavior |
 |---|---|---|
-| Steering wheel | (0.42, 0, 0.28), 0.50 across | Lever on the left of the column releases tilt and telescope |
+| Steering wheel | (0.51, 0, 0.28), 0.48 across | Lever on the left of the column releases tilt and telescope |
 | Speedometer | (0.75, -0.08, 0.30) | 0-85 mph, with an odometer display |
 | Air gauge | (0.75, 0.08, 0.30) | Two needles, primary and secondary |
 | Fuel gauge | (0.73, 0, 0.20) | Small, below the two dials |
@@ -985,6 +1067,7 @@ signs, screens, and fare equipment.
 [nf-order]: https://www.rtd-denver.com/community/news/2026/rtd-awards-new-flyer-bus-order-in-support-of-east-colfax-brt
 [tb]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
 [mpta]: https://www.mpta-transit.org/sites/mpta/files/uploads/documents/events/2024-05/Specs_Large%20Bus%202024.pdf
+[flyer]: https://www.gillig.com/wp-content/uploads/2024/09/DriversBarrierFlyer_05262021_Digital.pdf
 [gillig]: https://www.miamidade.gov/resources/transportation_publicworks/documents/cng-gillig-operator-manual.pdf
 [gillig-wiki]: https://en.wikipedia.org/wiki/Gillig_Low_Floor
 [nfbro]: https://www.newflyer.com/site-content/uploads/2025/12/New-Flyer-Xcelsior-Brochure.pdf
@@ -1015,3 +1098,6 @@ signs, screens, and fare equipment.
 [bbg]: https://github.com/jackrosenthal/boulder-bus-graphics
 [dash-photo]: https://www.flickr.com/photos/beyonddc/4286455382
 [brand]: https://www.rtd-denver.com/about-rtd/media-resources/brand-elements
+[seattle-farebox]: https://commons.wikimedia.org/wiki/File:GFI_farebox_-_driver%27s_side.jpg
+[shields]: https://www.rtd-denver.com/community/news/barrier-to-entry-new-operator-safety-shields-aim-to-keep-bus-operators-out-of-harm-s-way
+[transview]: https://www.genfare.com/wp-content/uploads/2017/09/Genfare_Sell-Sheet_Transview-v3.pdf
