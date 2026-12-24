@@ -557,11 +557,23 @@ pub fn bus_path(
             }
             let (q, d) = geom::point_at(&center, &center_cum, s);
             let right = -d.perp_dot(p - q);
+            // The rear has to clear the corner of a right turn before the bus
+            // moves over.
+            let turn = (0..i).rev().find(|&k| corners[k].abs() > CORNER);
+            let room = match turn {
+                Some(k) if corners[k] < 0.0 => (s - leg_start[k + 1] - 4.0).max(14.0),
+                _ => f64::INFINITY,
+            };
+            let to_curb = |far: f64, near: f64| {
+                let far = far.min(room);
+                (far, near.min(far - 12.0).max(2.0))
+            };
             if let Some(bay) = bay_at(p) {
                 let slope = -d.perp_dot(bay.along) / d.dot(bay.along).max(0.5);
                 let shift = right - base[i];
                 if slope < SLIGHT {
-                    bumps.push(Bump::new(s, s, shift.max(0.0), 36.0, Way::Curb(14.0)));
+                    let (far, near) = to_curb(36.0, 14.0);
+                    bumps.push(Bump::new(s, s, shift.max(0.0), far, Way::Curb(near)));
                     continue;
                 }
                 if shift > 0.1 {
@@ -585,6 +597,7 @@ pub fn bus_path(
                 let bay = e.class == RoadClass::Busway
                     && e.lanes.iter().any(|l| l.kind == LaneKind::Parking);
                 let (far, near) = if bay { (24.0, 7.0) } else { (36.0, 14.0) };
+                let (far, near) = to_curb(far, near);
                 bumps.push(Bump::new(s, s, shift, far, Way::Curb(near)));
             }
         }
