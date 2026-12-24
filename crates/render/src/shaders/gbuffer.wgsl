@@ -190,7 +190,7 @@ fn fs_relief(v: Varyings) -> @location(0) vec4f {
     let m = materials[v.ids.x];
     var c = m.color * pow(v.color.rgb, vec3f(2.2)) * instance_tint(instances[v.ids.y], m.flags);
     if m.surfaces.x != NONE {
-        c *= textureSampleLevel(surface_albedo, surface_sampler, vec2f(0.5), m.surfaces.x, 12.0).rgb;
+        c *= flat_color(m.surfaces.x);
     }
     if m.maps.x != NONE { c *= sample_image(m.maps.x, v.uv, vec2f(1.0), vec2f(1.0), true).rgb; }
     c *= 1.0 - 0.35 * frame.wetness;

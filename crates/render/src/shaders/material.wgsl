@@ -369,19 +369,24 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             texel.orm = mix(other.orm, texel.orm, k);
             texel.height = mix(other.height, texel.height, k);
         }
-        if m.surfaces.x == frame.grass && frame.dormant > 0.0 {
-            // Straw, with some green left at the roots.
-            let straw = dot(texel.albedo, vec3f(0.35, 0.6, 0.05)) * vec3f(1.5, 1.3, 0.84);
-            let k = frame.dormant * mix(0.7, 1.0, smoothstep(0.35, 0.65, blot.g));
-            texel.albedo = mix(texel.albedo, straw, k);
+        // Prairie grass follows lawn in the surface textures.
+        let prairie = m.surfaces.x == frame.grass + 1u;
+        if m.surfaces.x == frame.grass || prairie {
+            // Tufts, which stand out from the shade between them.  The broad
+            // noise bends the fine one, or the tufts would repeat in rows.
+            let tuft = tile_noise(vec3f(place.xy / 2.3 + blot.rb, blot.g * 3.0), pixel / 2.3);
+            let depth = smoothstep(0.32, 0.7, tuft.r * 0.6 + tuft.b * 0.25 + (texel.height - 0.5) * 0.3 + 0.08);
+            if prairie {
+                texel.albedo *= mix(vec3f(1.03, 0.93, 0.79), vec3f(1.14, 1.04, 0.94), tuft.g);
+            } else if frame.dormant > 0.0 {
+                // Straw, with some green left at the roots.
+                let straw = dot(texel.albedo, vec3f(0.35, 0.6, 0.05)) * mix(vec3f(1.5, 1.14, 0.56), vec3f(1.72, 1.4, 0.8), tuft.g);
+                let k = frame.dormant * mix(0.62, 1.0, smoothstep(0.3, 0.6, blot.g * 0.6 + depth * 0.4));
+                texel.albedo = mix(texel.albedo, straw, k);
+            }
+            texel.albedo *= mix(0.5, 1.16, depth);
         }
         if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance, pixel); }
-        if m.surfaces.x == frame.grass {
-            // Clumps, thin spots, and clover.
-            let clump = tile_noise(place / 8.0 + 0.61, pixel / 8.0);
-            texel.albedo *= 0.62 + 0.5 * clump.r + 0.3 * fine.g;
-            texel.albedo = mix(texel.albedo, texel.albedo * vec3f(1.45, 1.12, 0.75), smoothstep(0.45, 0.8, clump.g * 0.6 + blot.b * 0.4));
-        }
         s.albedo *= texel.albedo;
         s.normal = texel.normal;
         s.ao = texel.orm.r;

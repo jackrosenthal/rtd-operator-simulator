@@ -90,7 +90,7 @@ fn shade_hit(hit: RayIntersection, o: vec3f, d: vec3f, noise: f32) -> vec3f {
     let lod = vec2f(clamp(hit.t * 0.002, 0.0005, 0.25));
     var albedo = m.color * pow(t.color.rgb, vec3f(2.2)) * instance_tint(inst, m.flags);
     if m.surfaces.x != NONE {
-        albedo *= textureSampleLevel(surface_albedo, surface_sampler, vec2f(0.5), m.surfaces.x, 12.0).rgb;
+        albedo *= flat_color(m.surfaces.x);
     }
     if m.maps.x != NONE { albedo *= sample_image(m.maps.x, t.uv, lod.x * vec2f(1.0, 0.0), lod.y * vec2f(0.0, 1.0), true).rgb; }
     var emissive = m.emissive * inst.emissive;

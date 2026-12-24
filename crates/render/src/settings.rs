@@ -141,7 +141,7 @@ impl Settings {
                 probe_turns: 8,
                 mirror_resolution: 256,
                 lod_bias: 1.4,
-                undergrowth: 0.0,
+                undergrowth: 0.12,
                 anisotropy: 4,
                 ..high
             },

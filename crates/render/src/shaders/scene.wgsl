@@ -323,6 +323,18 @@ fn image_width(e: vec4f) -> f32 {
     return f32(select(512u << (view - 4u), 256u << view, view < 4u));
 }
 
+// Average color of a surface as the season leaves it, for bounces and
+// reflections.  `evaluate` draws the same up close.
+fn flat_color(surface: u32) -> vec3f {
+    let c = textureSampleLevel(surface_albedo, surface_sampler, vec2f(0.5), surface, 12.0).rgb;
+    if surface == frame.grass {
+        let straw = dot(c, vec3f(0.35, 0.6, 0.05)) * vec3f(1.6, 1.27, 0.68);
+        return mix(c, straw, frame.dormant * 0.85) * 0.83;
+    }
+    if surface == frame.grass + 1u { return c * vec3f(0.9, 0.82, 0.72); }
+    return c;
+}
+
 fn sample_image(id: u32, uv: vec2f, dx: vec2f, dy: vec2f, srgb: bool) -> vec4f {
     let e = image_table[id];
     let bits = bitcast<u32>(e.z);

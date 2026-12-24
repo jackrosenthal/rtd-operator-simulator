@@ -12,6 +12,8 @@ use crate::trees::undergrowth::{Growth, PATCH, SHAPES};
 
 /// How far from streets and tracks plants grow at full density.
 const REACH: f32 = 70.0;
+/// Below this share, only lawns grow, since tall grass covers far more pixels.
+const WILD: f32 = 0.2;
 
 /// What a spot of open land grows.
 #[derive(Clone, Copy)]
@@ -71,6 +73,7 @@ fn grass(s: &mut Site, at: Vec2, near: f32, side: f32, curb: f32) -> Option<Plot
     let (kind, tall) = match plot {
         Plot::Lawn => (Growth::Lawn, r.range(0.8, 1.1)),
         Plot::Verge => (Growth::Lawn, r.range(1.0, 1.4)),
+        Plot::Wild if s.lib.undergrowth < WILD => return Some(plot),
         Plot::Wild => {
             // Sparse where the survey shows soil.
             let inside = (at.as_dvec2() - s.input.tile.id.origin()).as_vec2();
@@ -99,7 +102,9 @@ fn grass(s: &mut Site, at: Vec2, near: f32, side: f32, curb: f32) -> Option<Plot
 
 fn place(s: &mut Site, kind: Growth, at: Vec3, turn: Quat, scale: Vec3, tint: [f32; 3]) {
     let mut r = Rng::at(at.x, at.y);
-    let mesh = s.lib.growth.mesh(kind, r.below(SHAPES));
+    // One shape per kind saves draws where plants are few.
+    let shapes = if s.lib.undergrowth < WILD { 1 } else { SHAPES };
+    let mesh = s.lib.growth.mesh(kind, r.below(shapes));
     let mut t = Transform::new(at.as_dvec3(), turn);
     t.scale = scale;
     let mut i = Instance::new(mesh, t);
@@ -144,6 +149,7 @@ pub(super) fn build(s: &mut Site) {
         let spot = at + Vec2::new(r.range(-1.6, 1.6), r.range(-1.6, 1.6));
         if let Some(plot) = grass(s, at, near, PATCH, curb) {
             let chance = match plot {
+                _ if share < WILD => 0.0,
                 // Weeds come in drifts.
                 Plot::Wild if curb < 3.0 => 0.0,
                 Plot::Wild if value(at.as_dvec2(), 34.0, 42) > 0.6 => 0.4,
@@ -161,6 +167,7 @@ pub(super) fn build(s: &mut Site) {
         }
         let hit = s.input.surface.at(spot.as_dvec2(), near.into(), 6.0);
         if let Some(hit) = hit
+            && share >= WILD
             && hit.ground == (Ground::Median { planted: true })
         {
             // One kind fills a bed.

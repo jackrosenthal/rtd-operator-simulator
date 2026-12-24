@@ -45,8 +45,11 @@ impl Growth {
         let pair = |a: u32, b: u32| [rgb(a), rgb(b)];
         let blend = |a: [Color; 2], b: [Color; 2], t| [mix(a[0], b[0], t), mix(a[1], b[1], t)];
         match self {
-            // The ground below keeps the same green all year.
-            Growth::Lawn => pair(0x6c8040, 0x5e7238),
+            // Matches the ground below, whose shader fades to straw.
+            Growth::Lawn => {
+                let green = ramp(85.0, 118.0) * (1.0 - ramp(300.0, 345.0));
+                blend(pair(0x8c7c5c, 0x7b6b4a), pair(0x6c8040, 0x5e7238), green)
+            }
             Growth::Prairie => blend(
                 pair(0xaa9674, 0x8e7c5a),
                 pair(0x7e7c56, 0x988a64),
@@ -190,7 +193,7 @@ impl Undergrowth {
                 Growth::Lawn => vec![
                     lod(
                         patch(c, skins.lawn, 256, v2(0.5, 0.06), seed).finish(),
-                        0.17,
+                        0.24,
                     ),
                     lod(
                         patch(c, skins.lawn, 81, v2(0.9, 0.06), seed).finish(),
