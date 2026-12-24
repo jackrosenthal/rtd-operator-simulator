@@ -111,7 +111,8 @@ fn crossings(path: &RoadPath) -> Vec<RailCrossing> {
 }
 
 impl Course {
-    pub fn new(roads: Option<&RoadGraph>, path: RoadPath) -> Self {
+    /// `stops` are the places to serve, in meters along the path.
+    pub fn new(roads: Option<&RoadGraph>, path: RoadPath, stops: &[f64]) -> Self {
         let n = (path.length() / STEP) as usize + 2;
         let mut limits = vec![None; n];
         let mut inside = vec![false; n];
@@ -121,16 +122,23 @@ impl Course {
             let (a, b) = (i.saturating_sub(RUN), (i + RUN).min(n - 1));
             (ride[b] - ride[a]).abs() < RAMP * (b - a) as f64 * STEP
         };
+        // Beside a freeway, only the platform's part of a ramp is the station.
+        let platform = |i: usize| {
+            let at = i as f64 * STEP;
+            stops.iter().any(|s| (s - 60.0..s + 20.0).contains(&at))
+        };
         if let Some(roads) = roads {
+            let mut ramp = false;
             for leg in &path.legs {
                 let Some(e) = leg.edge else { continue };
                 let edge = &roads.edges[e as usize];
+                ramp = edge.class == RoadClass::Motorway || ramp && station(edge);
                 let from = (f64::from(leg.start) / STEP).floor() as usize;
                 let to = ((f64::from(leg.end) / STEP).ceil() as usize).min(n);
                 if station(edge) {
                     let from = from.min(to);
                     for (k, inside) in inside[from..to].iter_mut().enumerate() {
-                        *inside = level(from + k);
+                        *inside = level(from + k) && (!ramp || platform(from + k));
                     }
                 }
                 let limit = edge.speed_limit;

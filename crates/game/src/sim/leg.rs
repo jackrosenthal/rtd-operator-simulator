@@ -157,7 +157,8 @@ pub fn trip(schedule: &Schedule, world: Option<&World>, pattern: PatternIx) -> L
     let shape = &net.shapes[p.shape.ix()];
     if net.routes[p.route.ix()].mode == rtd_core::network::Mode::Bus {
         let roads = world.map(|w| &*w.roads);
-        Line::Road(Course::new(roads, road_path(roads, shape)))
+        let stops: Vec<f64> = p.stops.iter().map(|s| s.dist.into()).collect();
+        Line::Road(Course::new(roads, road_path(roads, shape), &stops))
     } else {
         let line = match world {
             Some(w) => Track::new(schedule, &w.rails, pattern, shape),
@@ -223,8 +224,9 @@ pub fn between(
         Some(h) => pull_up(&world.roads, path, at_curb(world, to, h), h),
         None => path,
     };
-    (path.points.len() > 1 && path.length() > 5.0)
-        .then(|| Line::Road(Course::new(Some(&world.roads), path)))
+    let end = path.length();
+    (path.points.len() > 1 && end > 5.0)
+        .then(|| Line::Road(Course::new(Some(&world.roads), path, &[0.0, end])))
 }
 
 /// A line across open ground.
@@ -239,6 +241,7 @@ pub fn straight(from: DVec3, heading: f64) -> Line {
             legs: Vec::new(),
             controls: Vec::new(),
         },
+        &[],
     ))
 }
 
