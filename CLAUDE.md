@@ -12,26 +12,20 @@ checked out in the root worktree (the first line of `git worktree list`).
 - Stay inside the crates and files your task names.  When a shared type in
   `rtd-core` must change, make the smallest change, and merge that change
   early.
-- Merge your work into `main` as soon as each piece is finished:
-  1. Run the checks below once, for the crates you changed.
-  2. Read `git diff --stat main...`: every file listed must be one you meant to
-     change.  Squash with `git rebase`, not `git reset --soft main`, which
-     undoes others' work when `main` has moved.
-  3. Rebase and fast-forward `main` in one step, under the lock:
+- Merge your work into `main` once complete.  Run the checks below for the
+  crates you changed, `git rebase main`, and then fast-forward `main` under the
+  lock:
 
-     ```sh
-     export ROOT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-     flock "$ROOT/.git/merge.lock" sh -c \
-       'git rebase main && git -C "$ROOT" merge --ff-only "$(git branch --show-current)"'
-     ```
+  ```sh
+  ROOT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+  flock "$ROOT/.git/merge.lock" git -C "$ROOT" merge --ff-only "$(git branch --show-current)"
+  ```
 
-  Do not repeat the checks because `main` moved.  Only when the rebase
-  conflicts, run `git rebase --abort` to free the lock, rebase again outside the
-  lock, check the crates concerned, and retry.
-- When auto mode blocks a merge, do not retry in another form, and do not ask
-  another agent to run the merge for you.  Leave the branch and worktree as they
-  are, and go on with work which does not need the merge.  End your reply with
-  the branch, the commit, the blocked command, and a request for approval.
+  When the fast-forward fails, `main` moved: rebase and retry.  Repeat the
+  checks only when the rebase had conflicts.
+- Before each merge, read `git diff --stat main`: every file listed must be one
+  you meant to change.  Squash with `git rebase`, not `git reset --soft main`,
+  which undoes others' work when `main` has moved.
 - Work which changes the packs or the graph version goes to the agent who
   stacks the map branches, and that agent merges the stack.
 - Never force, reset, or edit files in the root worktree.
