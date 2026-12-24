@@ -538,7 +538,13 @@ fn pick(
     if !cold && rng.random_bool(0.012) {
         return Kind::Motorcycle;
     }
-    if slow && rng.random_bool(if cold { 0.006 } else { 0.03 }) {
+    // Most people cycle on side streets and paths beside the main streets.
+    let cyclists = match s.class {
+        RoadClass::Primary => 0.001,
+        RoadClass::Secondary => 0.004,
+        _ => 0.03,
+    };
+    if slow && rng.random_bool(if cold { 0.2 } else { 1.0 } * cyclists) {
         return if rng.random_bool(0.75) {
             Kind::Bicycle
         } else {
