@@ -18,6 +18,7 @@ use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
 use crate::stations::{plaza, union};
+use crate::yards::Yards;
 use crate::{Placed, TileInput, parking, paving, rail, rocks, seams, structures, wear};
 
 /// Surfaces that shade smoothly into each other.
@@ -271,6 +272,8 @@ enum Look {
     Asphalt,
     Lot,
     Concrete,
+    /// Concrete which traffic turned gray.
+    Street,
     /// Dirt collects in the gutter.
     Gutter,
     Lawn,
@@ -456,7 +459,7 @@ fn style(g: Ground, p: Vec2, urban: &Urban, m: &GroundMaterials) -> (MaterialId,
     use AreaKind::*;
     match g {
         Ground::Road(Surface::Asphalt) => (m.asphalt, Look::Asphalt),
-        Ground::Road(Surface::Concrete) => (m.concrete_road, Look::Concrete),
+        Ground::Road(Surface::Concrete) => (m.concrete_road, Look::Street),
         Ground::Road(Surface::Pavers) => (m.pavers, Look::Plain),
         Ground::Road(Surface::Gravel) => (m.gravel, Look::Plain),
         Ground::Road(Surface::Dirt) => (m.dirt, Look::Plain),
@@ -470,7 +473,7 @@ fn style(g: Ground, p: Vec2, urban: &Urban, m: &GroundMaterials) -> (MaterialId,
         Ground::Tactile => (m.tactile, Look::Plain),
         Ground::Median { planted: false } => (m.sidewalk, Look::Concrete),
         Ground::Median { planted: true } => (m.mulch, Look::Plain),
-        Ground::BusPad => (m.concrete_road, Look::Concrete),
+        Ground::BusPad => (m.concrete_road, Look::Street),
         Ground::TrackSlab => (m.slab, Look::Gutter),
         Ground::Ballast => (m.ballast, Look::Plain),
         Ground::Shoulder => (m.gravel, Look::Plain),
@@ -479,6 +482,7 @@ fn style(g: Ground, p: Vec2, urban: &Urban, m: &GroundMaterials) -> (MaterialId,
             Some(Water) => (m.water, Look::Plain),
             Some(Parking) if urban.settled(p) || urban.at(p) => (m.asphalt, Look::Lot),
             Some(Parking) => (m.gravel, Look::Plain),
+            Some(Roadway) => (m.asphalt, Look::Asphalt),
             Some(Plaza) => (m.sidewalk, Look::Concrete),
             Some(Driveway) => (m.concrete_road, Look::Concrete),
             Some(Cemetery | Sport) => (m.grass, Look::Lawn),
@@ -520,6 +524,11 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
             grey(shade(0.8, 0.98, value(p, 25.0, 6)), shade(0.7, 0.0, age))
         }
         Look::Concrete => grey(shade(0.86, 1.0, value(p, 11.0, 7)), 255),
+        Look::Street => {
+            let k = 0.86 + 0.14 * value(p, 11.0, 7);
+            let [r, g, b] = [0.92, 0.965, 1.0].map(|c| (c * k * 255.0) as u8);
+            [r, g, b, 255]
+        }
         Look::Gutter => grey(shade(0.7, 0.92, value(p, 6.0, 8)), 255),
         Look::Lawn | Look::Turf => {
             let dry = 0.55 * value(p, 38.0, 9) + 0.45 * value(p, 7.0, 10);
@@ -549,6 +558,8 @@ pub fn build(
     let origin = input.tile.id.origin();
     let urban = Urban::new(&input.tile.buildings, origin);
     let plan = markings::Plan::new(builder, origin);
+    let yards = Yards::new(input.tile, builder, &plan.edges);
+    let taken: Vec<DVec2> = plan.crosswalks.iter().map(|c| c.0).collect();
     let level = |sheets: &[Sheet], full: bool| {
         let mut out = MeshData::new();
         let sheets = sheets.iter().filter(|s| !plaza::footbridge(s, origin));
@@ -567,14 +578,21 @@ pub fn build(
                     s.part,
                     &plan.edges,
                     origin,
+                    &yards,
                     m,
                 );
+                if s.part == 0 {
+                    yards.wear(&mut out, builder, input.tile, &drape, &plan.edges, m);
+                }
             }
             let mut painter = Painter {
                 drape: &drape,
                 out: &mut out,
             };
             markings::paint(&mut painter, builder, &plan, s.part, full, m);
+            if s.part == 0 {
+                yards.crosswalks(&mut painter, &builder.roads, &plan.edges, &taken, m);
+            }
         }
         merged(out, m)
     };

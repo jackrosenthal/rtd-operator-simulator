@@ -732,6 +732,7 @@ fn map(
                 Industrial | Railway | Construction => 0xCFC8D6,
                 Airfield => 0xD5D8D0,
                 Driveway => 0xC9C6C0,
+                Roadway => 0x8A8D92,
             };
             cv.fill(&ring(&a.shape.outer), c, rgb);
         }

@@ -372,6 +372,9 @@ pub enum AreaKind {
     Airfield,
     /// Paved way from the street to a garage or a yard.
     Driveway,
+    /// Pavement which buses share with a street or a busway: loops, pockets at
+    /// gates, and wide turns.  Reaches up to 24 m past the tile.
+    Roadway,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

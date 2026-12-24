@@ -12,6 +12,7 @@ use rtd_world::surface::{Ground, SurfaceBuilder};
 use crate::drape::{Corner, Drape};
 use crate::noise::{Dice, hash, value};
 use crate::paint::GroundMaterials;
+use crate::yards::Yards;
 use crate::{glyphs, markings};
 
 const LIFT: f32 = 0.0015;
@@ -81,6 +82,7 @@ pub fn build(
     part: u32,
     edges: &[EdgeIx],
     origin: DVec2,
+    yards: &Yards,
     m: &GroundMaterials,
 ) {
     let stops: Vec<DVec2> = props
@@ -103,11 +105,11 @@ pub fn build(
         let mut brush = Brush { out, drape, origin };
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
         match e.surface {
-            Surface::Concrete => joints(&mut brush, &road, m),
+            Surface::Concrete => joints(&mut brush, &road, yards, m),
             Surface::Asphalt => asphalt(&mut brush, &road, &mut dice, m),
             _ => {}
         }
-        oil(&mut brush, &road, m);
+        oil(&mut brush, &road, yards, m);
         if e.surface == Surface::Asphalt && e.class <= RoadClass::Tertiary && !markings::rebuilt(e)
         {
             pads(&mut brush, &road, &stops, m);
@@ -124,15 +126,15 @@ fn near(p: DVec2) -> bool {
 }
 
 /// Sawn joints every 15 feet, and between lanes.
-fn joints(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
+fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
     let len = road.r.len();
     let mut s = 2.3;
     while s < len {
         let half = road.drift.half(road.e, s);
         let (a, d) = road.at(s, -half);
         let (b, _) = road.at(s, half);
-        if near(a) || near(b) {
-            let e = d * 0.008;
+        if (near(a) || near(b)) && !yards.poured(brush.drape, (a + b) / 2.0) {
+            let e = d * 0.012;
             brush.polygon(
                 m.sealant,
                 &[a - e, a + e, b + e, b - e],
@@ -151,7 +153,9 @@ fn joints(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
             len,
             |s| o + road.drift.lane(i, s) + 0.12,
             |b, p| {
-                b.stroke(m.sealant, p, 0.016, [1.0, 1.0, 1.0, 0.8]);
+                if !yards.poured(b.drape, p[0]) {
+                    b.stroke(m.sealant, p, 0.024, [1.0, 1.0, 1.0, 0.8]);
+                }
             },
         );
     }
@@ -270,7 +274,7 @@ fn asphalt(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials)
 
 /// Dark streaks in the middle of lanes, strongest where traffic waits, and
 /// polished wheel paths.
-fn oil(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
+fn oil(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
     let len = road.r.len();
     let traffic = match road.e.class {
         RoadClass::Motorway | RoadClass::Trunk | RoadClass::Primary => 1.0,
@@ -294,7 +298,8 @@ fn oil(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
             let (s0, s1) = (len * k as f64 / n as f64, len * (k + 1) as f64 / n as f64);
             let (a, da) = road.at(s0, center(s0));
             let (b, db) = road.at(s1, center(s1));
-            if !near(a) && !near(b) {
+            if !near(a) && !near(b) || yards.poured(brush.drape, a) && yards.poured(brush.drape, b)
+            {
                 continue;
             }
             let strength = |s: f64, p: DVec2| {

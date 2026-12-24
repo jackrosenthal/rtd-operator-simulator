@@ -34,6 +34,7 @@ pub mod structures;
 pub mod trees;
 mod tunnels;
 mod wear;
+mod yards;
 
 use glam::DVec3;
 use rtd_core::world::{RailGraph, RoadGraph, Tile};
