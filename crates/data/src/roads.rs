@@ -507,42 +507,79 @@ impl Names {
     }
 }
 
+/// Outlines of the buildings in OpenStreetMap.
+pub struct Buildings {
+    rings: Vec<Vec<DVec2>>,
+    boxes: SegIndex,
+}
+
+impl Buildings {
+    pub fn new(osm: &Osm) -> Self {
+        let indoor = |t: &Tags| t.has("building") && !t.is("building", "roof");
+        let mut rings: Vec<Vec<DVec2>> = osm
+            .ways
+            .iter()
+            .filter(|w| w.closed() && indoor(&w.tags))
+            .map(|w| osm.points(w))
+            .collect();
+        for r in osm.relations.iter().filter(|r| indoor(&r.tags)) {
+            rings.extend(osm.rings(r).0);
+        }
+        let boxes: Vec<[DVec2; 2]> = rings
+            .iter()
+            .map(|r| geom::bounds(r.iter().copied()).into())
+            .collect();
+        let boxes = geom::index(boxes.iter().enumerate().map(|(i, b)| (i as u32, &b[..])));
+        Self { rings, boxes }
+    }
+
+    /// Number of the building at a point.
+    pub fn at(&self, p: DVec2) -> Option<u32> {
+        self.boxes
+            .locate(geom::around(p, 0.0))
+            .map(|s| s.id)
+            .find(|&i| geom::contains(&self.rings[i as usize], p))
+    }
+}
+
 /// Aisles and ramps on other floors of a garage, sorted by way ID.  The terrain
 /// would rise to meet the floors above and block the ground floor, where buses
-/// drive, e.g., at Nine Mile.
+/// drive, e.g., at Nine Mile.  Aisles which pass over tracks are upstairs even
+/// where the map gives no layer, e.g., at Jeffco Government Center.
 fn garage_floors(osm: &Osm) -> Vec<i64> {
-    let indoor = |t: &Tags| t.has("building") && !t.is("building", "roof");
-    let mut rings: Vec<Vec<DVec2>> = osm
+    let buildings = Buildings::new(osm);
+    let tracks: Vec<Vec<DVec2>> = osm
         .ways
         .iter()
-        .filter(|w| w.closed() && indoor(&w.tags))
+        .filter(|w| matches!(w.tags.get("railway"), Some("rail" | "light_rail" | "tram")))
         .map(|w| osm.points(w))
         .collect();
-    for r in osm.relations.iter().filter(|r| indoor(&r.tags)) {
-        rings.extend(osm.rings(r).0);
-    }
-    let boxes: Vec<[DVec2; 2]> = rings
-        .iter()
-        .map(|r| geom::bounds(r.iter().copied()).into())
-        .collect();
-    let index = geom::index(boxes.iter().enumerate().map(|(i, b)| (i as u32, &b[..])));
-    let indoors = |p: DVec2| {
-        index
-            .locate(geom::around(p, 0.0))
-            .any(|s| geom::contains(&rings[s.id as usize], p))
+    let track_index = geom::index(tracks.iter().enumerate().map(|(i, p)| (i as u32, &p[..])));
+    let over_tracks = |p: &[DVec2]| {
+        p.windows(2).any(|w| {
+            track_index
+                .locate(geom::around((w[0] + w[1]) / 2.0, w[0].distance(w[1]) / 2.0))
+                .any(|s| geom::seg_cross(w[0], w[1], s.a, s.b).is_some())
+        })
     };
-    let mut out: Vec<i64> = osm
+    let aisles: Vec<(&Way, u32, bool)> = osm
         .ways
         .par_iter()
-        .filter(|w| {
-            let (t, lv) = (&w.tags, level(&w.tags));
-            t.is("highway", "service")
-                && !t.has("bus")
-                && lv.layer != 0
-                && !lv.bridge
-                && osm.points(w).iter().filter(|p| indoors(**p)).count() * 2 > w.nodes.len()
+        .filter(|w| w.tags.is("highway", "service") && !w.tags.has("bus") && !level(&w.tags).bridge)
+        .filter_map(|w| {
+            let p = osm.points(w);
+            let inside: Vec<u32> = p.iter().filter_map(|p| buildings.at(*p)).collect();
+            let aisle = w.tags.is("service", "parking_aisle");
+            (inside.len() * 2 > p.len()).then(|| (w, inside[0], aisle && over_tracks(&p)))
         })
-        .map(|w| w.id)
+        .collect();
+    let above: HashSet<u32> = aisles.iter().filter(|a| a.2).map(|a| a.1).collect();
+    let mut out: Vec<i64> = aisles
+        .iter()
+        .filter(|(w, b, _)| {
+            level(&w.tags).layer != 0 || w.tags.is("service", "parking_aisle") && above.contains(b)
+        })
+        .map(|a| a.0.id)
         .collect();
     out.sort();
     info!("{} aisles on other floors of garages left out", out.len());

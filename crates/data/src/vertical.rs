@@ -40,6 +40,8 @@ pub struct Line {
     pub track: Option<RailKind>,
     /// Samples beside a platform, or empty.
     pub platform: Vec<bool>,
+    /// Samples where the terrain shows what stands over the line, or empty.
+    pub covered: Vec<bool>,
 }
 
 impl Line {
@@ -418,7 +420,8 @@ fn level_across(lines: &[Line], index: &SegIndex, ground: Vec<Vec<f64>>) -> Vec<
 }
 
 /// `follow` ties samples of one line to a point along another, for tracks
-/// laid in a street: `(line, sample) -> (line, segment, parameter)`.
+/// laid in a street, and sidewalks on a road's bridge:
+/// `(line, sample) -> (line, segment, parameter)`.
 ///
 /// `ground` returns the height of the land under a road.
 pub fn solve(
@@ -464,12 +467,15 @@ pub fn solve(
     let mut weight: Vec<Vec<f64>> = lines
         .par_iter()
         .map(|l| {
-            let w = match l {
+            let w: f64 = match l {
                 _ if l.bridge || l.tunnel => 1e-4,
                 _ if l.sunk => 0.03,
                 _ => 1.0,
             };
-            vec![w; l.pts.len()]
+            let under = |k| l.covered.get(k) == Some(&true);
+            (0..l.pts.len())
+                .map(|k| if under(k) { w.min(1e-3) } else { w })
+                .collect()
         })
         .collect();
     // Terrain beside a portal or an abutment blends both levels.
@@ -742,11 +748,9 @@ pub fn solve(
     }
 
     let mut held = vec![false; lines.len()];
-    for (line, _, _) in follow.values() {
+    for ((line, _), (street, _, _)) in follow {
         held[*line as usize] = true;
-    }
-    for (line, _) in follow.keys() {
-        held[*line as usize] = true;
+        held[*street as usize] |= !lines[*line as usize].walk;
     }
     ease::ease(lines, strands, nodes, &cross, &ground, &held);
     tracing::debug!("eased {:?}", t0.elapsed());
@@ -894,14 +898,17 @@ fn solve_strand(
                 ((b - a) / 2.0).max(0.05)
             };
             let (mut target, mut wt) = (ground[e as usize][o], weight[e as usize][o] * span);
-            if let Some(&(m, seg, u)) = follow.get(&(e, o as u32)) {
+            let tie = follow.get(&(e, o as u32));
+            if let Some(&(m, seg, u)) = tie {
                 let z = &lines[m as usize].z;
                 if !z.is_empty() {
                     target = z[seg as usize] + (z[seg as usize + 1] - z[seg as usize]) * u;
                     wt = 50.0 * span;
                 }
             }
-            if let Some(z) = floor[e as usize].get(o).filter(|z| !z.is_nan()) {
+            // The road's deck clears what passes below.
+            let clear = l.walk && tie.is_some();
+            if let Some(z) = floor[e as usize].get(o).filter(|z| !z.is_nan() && !clear) {
                 target = *z;
                 wt = 0.05 * span;
             }
@@ -991,6 +998,7 @@ mod tests {
             walk: false,
             track: None,
             platform: vec![],
+            covered: vec![],
         }
     }
 

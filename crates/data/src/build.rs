@@ -38,7 +38,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 33;
+const GRAPH_VERSION: u32 = 34;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -341,6 +341,56 @@ fn street_running(
     out
 }
 
+/// Sidewalks mapped on a road's bridge, which share the road's deck.
+fn deck_sidewalks(osm: &Osm, roads: &Roads) -> HashMap<(u32, u32), (u32, u32, f64)> {
+    /// Meters from the lanes to the middle of a sidewalk.
+    const BESIDE: f64 = 8.0;
+    let sidewalks: HashSet<i64> = osm
+        .ways
+        .iter()
+        .filter(|w| w.tags.is("footway", "sidewalk"))
+        .map(|w| w.id)
+        .collect();
+    let bridges = || {
+        roads
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.attr.bridge)
+    };
+    let decks = geom::index(
+        bridges()
+            .filter(|(_, e)| e.attr.class.drivable())
+            .map(|(i, e)| (i as u32, &e.pts[..])),
+    );
+    let mut out = HashMap::new();
+    for (i, e) in bridges().filter(|(_, e)| sidewalks.contains(&e.way)) {
+        for (k, &p) in e.pts.iter().enumerate() {
+            let d = (e.pts[(k + 1).min(e.pts.len() - 1)] - e.pts[k.saturating_sub(1)])
+                .normalize_or_zero();
+            let deck = decks
+                .locate(geom::around(p, 30.0))
+                .filter(|s| (s.b - s.a).normalize_or_zero().dot(d).abs() > 0.94)
+                .filter(|s| roads.edges[s.id as usize].attr.layer == e.attr.layer)
+                .map(|s| (geom::seg_dist(p, s.a, s.b), s))
+                .map(|((m, t), s)| {
+                    let half = roads.edges[s.id as usize].attr.width() as f64 / 2.0;
+                    (m - half, (s.id, s.i, t))
+                })
+                .filter(|h| h.0 < BESIDE)
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((_, at)) = deck {
+                out.insert((i as u32, k as u32), at);
+            }
+        }
+    }
+    info!(
+        "{} points of sidewalks on bridges take the road's height",
+        out.len()
+    );
+    out
+}
+
 /// I-70 between York Street and Colorado Boulevard, which the terrain survey
 /// shows as before CDOT lowered the freeway about 30 feet below ground.
 fn in_lowered(p: DVec2) -> bool {
@@ -438,7 +488,8 @@ fn profiles(
     rails::directions(rails, &rail_strands);
     let moved = abutments::retreat(roads, rails);
     info!("{moved} abutments moved back from the road or track below");
-    let follow = street_running(roads, rails, first);
+    let mut follow = street_running(roads, rails, first);
+    follow.extend(deck_sidewalks(osm, roads));
     // Track in a street follows the finished pavement, so the rest of the line
     // solves apart from that track.
     let in_street = |e: u32| rails.edges[e as usize].attr.in_street;
@@ -500,6 +551,7 @@ fn profiles(
                 walk: !a.class.drivable(),
                 track: None,
                 platform: vec![],
+                covered: vec![],
             }
         })
         .collect();
@@ -515,7 +567,29 @@ fn profiles(
             .locate(geom::around(*p, 4.0))
             .any(|s| geom::seg_dist(*p, s.a, s.b).0 < 4.0)
     };
-    lines.extend(rails.edges.iter_mut().map(|e| {
+    let buildings = roads::Buildings::new(osm);
+    let footbridges = geom::index(
+        lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.walk && l.bridge)
+            .map(|(i, l)| (i as u32, &l.pts[..])),
+    );
+    let covered = |p: &DVec2, layer: i8| {
+        buildings.at(*p).is_some()
+            || footbridges
+                .locate(geom::around(*p, 8.0))
+                .any(|s| lines[s.id as usize].layer > layer && geom::seg_dist(*p, s.a, s.b).0 < 8.0)
+    };
+    let covered: Vec<Vec<bool>> = rails
+        .edges
+        .par_iter()
+        .map(|e| {
+            let c: Vec<bool> = e.pts.iter().map(|p| covered(p, e.layer)).collect();
+            if c.contains(&true) { c } else { vec![] }
+        })
+        .collect();
+    lines.extend(rails.edges.iter_mut().zip(covered).map(|(e, covered)| {
         let mut platform: Vec<bool> = e.pts.iter().map(beside).collect();
         if !platform.contains(&true) {
             platform.clear();
@@ -549,6 +623,7 @@ fn profiles(
             walk: false,
             track: Some(a.kind),
             platform,
+            covered,
             headroom: match a.kind {
                 RailKind::LightRail => 6.8,
                 _ => 8.2,

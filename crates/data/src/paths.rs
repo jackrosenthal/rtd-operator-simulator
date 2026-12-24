@@ -715,7 +715,9 @@ pub fn bus_path(
     if let Some(bay) = end(false) {
         back_up(&mut ctl, bay);
     }
-    if let Some(bay) = end(true) {
+    // A path cut to a small build may end far from the last stop.
+    let near = |b: &&Bay| ctl.last().is_some_and(|c| c.p.distance(b.front) < 200.0);
+    if let Some(bay) = end(true).filter(near) {
         let ahead = |c: &Control| (c.p - bay.front).dot(bay.along);
         while ctl.last().is_some_and(|c| ahead(c) > -AXLE) {
             ctl.pop();

@@ -299,6 +299,7 @@ mod tests {
             walk: false,
             track: None,
             platform: vec![],
+            covered: vec![],
         }
     }
 
