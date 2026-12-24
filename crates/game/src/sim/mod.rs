@@ -1280,7 +1280,7 @@ impl Sim {
             Weekday::Sunday => 6,
         };
         let date = self.job.date;
-        let hour = self.time / 3600.0;
+        let hour = (self.time / 3600.0).rem_euclid(24.0);
         let mut env = people::Environment {
             weekday,
             temperature: self.weather.temperature(self.time),
@@ -1580,7 +1580,8 @@ impl Sim {
             },
             air_temperature: Some(self.weather.temperature(self.time)),
             full_daylight: Some(
-                (8.0..16.5).contains(&(self.time / 3600.0)) && sky.visibility > 2000.0,
+                (8.0..16.5).contains(&(self.time / 3600.0).rem_euclid(24.0))
+                    && sky.visibility > 2000.0,
             ),
             ..Surroundings::default()
         };

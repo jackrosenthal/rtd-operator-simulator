@@ -11,7 +11,7 @@ use crate::person::*;
 use crate::rest::FixtureKind;
 use crate::speech::Act;
 use crate::thoughts::{self, Facts, Topic as ThoughtTopic, spoken_stop};
-use crate::world::{Canyon, Phase, World};
+use crate::world::{Canyon, Phase, World, hour_of};
 use crate::{RiderId, VehicleId};
 
 impl World {
@@ -256,6 +256,8 @@ impl World {
             self.feel(i, Cause::QuestionIgnored, Emotion::Confused, 0.35);
             self.feel(i, Cause::QuestionIgnored, Emotion::Frustrated, 0.2);
         }
+        let clock = self.clock;
+        self.riders[i].plan.off_here.take_if(|until| clock > *until);
         self.maybe_think(i, c);
         self.pass_the_time(i, c);
         self.update_cues(i, c);
@@ -777,7 +779,7 @@ impl World {
 
     fn facts(&self, i: usize, c: Option<usize>) -> Facts {
         let r = &self.riders[i];
-        let hour = self.clock / 3600.0 % 24.0;
+        let hour = hour_of(self.clock);
         let mut f = Facts {
             route: r.journey.route.clone(),
             going_to: r.journey.going_to.clone(),
@@ -1329,7 +1331,7 @@ impl World {
                 self.riders[i].plan.question = None;
                 for r in &mut self.riders {
                     if r.id == rider || r.leader == Some(rider) {
-                        r.plan.off_here = false;
+                        r.plan.off_here = None;
                     }
                 }
                 self.feel(i, Cause::QuestionIgnored, Emotion::Frustrated, 0.25);

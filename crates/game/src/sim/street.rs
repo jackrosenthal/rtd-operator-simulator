@@ -986,7 +986,7 @@ fn block(aspect: RailAspect) -> Block {
 pub fn sky(day: &weather::Day, time: f64) -> Weather {
     let s = day.sky(time);
     let road = day.road(time);
-    let hour = time / 3600.0;
+    let hour = (time / 3600.0).rem_euclid(24.0);
     Weather {
         rain: s.rain.into(),
         snow: s.snow.into(),

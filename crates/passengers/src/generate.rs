@@ -14,6 +14,7 @@ use crate::env::{Environment, Rates};
 use crate::names::{self, Heritage};
 use crate::person::*;
 use crate::trip::{TripPlan, TripStop};
+use crate::world::hour_of;
 
 pub(crate) struct Context<'a> {
     /// Seconds since the service day began.
@@ -119,7 +120,7 @@ const SIGHTS: &[&str] = &[
 ];
 
 fn purpose(rng: &mut Pcg32, c: &Context) -> Purpose {
-    let hour = (c.time / 3600.0 % 24.0) as f32;
+    let hour = hour_of(c.time) as f32;
     let (from, to) = (c.origin, c.destination);
     let near = |words| named(from, words) || named(to, words);
     if let Some(e) = &c.env.event {
@@ -950,7 +951,7 @@ fn person(rng: &mut Pcg32, c: &Context, d: Draft) -> Person {
         ],
     );
     let (mut languages, english) = languages(rng, heritage, age);
-    let hour = (c.time / 3600.0 % 24.0) as f32;
+    let hour = hour_of(c.time) as f32;
     let feels = c.env.feels_like();
     let mobility = mobility(rng, age, c);
     // Percent, from the prevalence of each disability by age, reduced to match

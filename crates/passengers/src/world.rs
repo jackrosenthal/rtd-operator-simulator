@@ -250,6 +250,14 @@ pub(crate) enum Phase {
 
 /// Moves `pos` along `path` by `left` meters.  Returns the direction of the
 /// last step.
+/// Before every clock.  Trips which began on the day before run below zero.
+const LONG_AGO: f64 = f64::MIN;
+
+/// Hour of the day at a time on the clock.
+pub(crate) fn hour_of(clock: f64) -> f64 {
+    (clock / 3600.0).rem_euclid(24.0)
+}
+
 pub(crate) fn advance(pos: &mut DVec3, path: &mut VecDeque<DVec3>, left: f32) -> Option<f32> {
     let mut left = f64::from(left);
     let mut facing = None;
@@ -359,11 +367,10 @@ pub(crate) struct Plan {
     pub question: Option<(Question, f64)>,
     /// Asked to get off between stops, or decided against asking.
     pub considered: bool,
-    /// Gets off wherever the front door opens.
-    pub off_here: bool,
+    /// Gets off wherever the front door opens, until this time.
+    pub off_here: Option<f64>,
     pub other_route: Option<String>,
     pub starts: Option<String>,
-    pub steady_after: f64,
     pub emergency_at: Option<f64>,
     pub argue_until: f64,
     pub cooled_at: f64,
@@ -438,7 +445,7 @@ impl World {
     /// Someone who waits at the front door to get off between stops.
     pub fn off_here(&self, vehicle: VehicleId) -> Option<RiderId> {
         self.aboard(vehicle)
-            .find(|r| r.plan.off_here && r.leader.is_none())
+            .find(|r| r.plan.off_here.is_some() && r.leader.is_none())
             .map(|r| r.id)
     }
 
@@ -586,7 +593,7 @@ impl World {
             stands: sized(|c| c.standing.len()),
             areas: sized(|c| c.securements.len()),
             bikes: Vec::new(),
-            door_free: cars.iter().map(|c| vec![0.0; c.doors.len()]).collect(),
+            door_free: cars.iter().map(|c| vec![LONG_AGO; c.doors.len()]).collect(),
             states: Vec::new(),
             motion: Motion::default(),
             temperature: 21.0,
@@ -598,7 +605,7 @@ impl World {
             stopped_at: clock,
             roughness: 0.0,
             smooth_since: clock,
-            shock_after: 0.0,
+            shock_after: LONG_AGO,
             announced: None,
             departed: vec![None; plan.stops.len()],
             arrivals: due.into(),
@@ -834,7 +841,7 @@ impl World {
         let Party { leader, companions } = generate::party(&mut self.rng, &context, room - 1);
         let to = &plan.stops[destination];
         let stop_name = spoken_stop(&to.name);
-        let hour = (time / 3600.0 % 24.0) as f32;
+        let hour = hour_of(time) as f32;
         let heads = Heading::of(&context, &leader);
         let going_to = going_to(&mut self.rng, &leader, hour, heads);
         let due = f64::from(to.arrival.0);
@@ -949,13 +956,12 @@ impl World {
                 left_behind: false,
                 question: None,
                 considered: false,
-                off_here: false,
+                off_here: None,
                 other_route: None,
                 starts: starts.clone(),
-                steady_after: 0.0,
                 emergency_at: unwell.then(|| time + rng.random_range(240.0..1500.0)),
-                argue_until: 0.0,
-                cooled_at: 0.0,
+                argue_until: LONG_AGO,
+                cooled_at: LONG_AGO,
                 promised: None,
                 rng,
             };
@@ -1084,7 +1090,7 @@ impl World {
         to: Option<Listener>,
         question: Option<Question>,
     ) {
-        let hour = (self.clock / 3600.0 % 24.0) as f32;
+        let hour = hour_of(self.clock) as f32;
         let r = &mut self.riders[i];
         let words = Words {
             stop: r.plan.stop_name.clone(),
@@ -1131,7 +1137,7 @@ impl World {
         let r = &mut self.riders[i];
         let topics = &self.characters.route(&r.journey.route)?.topics;
         let t = topics.get(r.plan.rng.random_range(0..topics.len().max(1)))?;
-        if t.text.contains("morning") && self.clock > 12.0 * 3600.0 {
+        if t.text.contains("morning") && hour_of(self.clock) > 12.0 {
             return None;
         }
         Some(mid_sentence(&t.text))
@@ -1556,7 +1562,7 @@ fn deadline(
         (margin, 900.0)
     };
     let starts = ((due + walk + margin) / step).ceil() * step;
-    let clock = starts as i64 / 60;
+    let clock = (starts as i64 / 60).rem_euclid(24 * 60);
     let hour = (clock / 60 + 11) % 12 + 1;
     (
         Some(starts - walk),

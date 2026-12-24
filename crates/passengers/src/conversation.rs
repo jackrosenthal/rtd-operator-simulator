@@ -8,7 +8,7 @@ use crate::character::CabinTone;
 use crate::event::{EventKind, Listener, Manner, Speech};
 use crate::mind::{Cause, Emotion};
 use crate::person::{Hearing, Language, Purpose};
-use crate::world::{Canyon, Phase, World};
+use crate::world::{Canyon, Phase, World, hour_of};
 use crate::{RiderId, VehicleId};
 
 type When = u32;
@@ -331,7 +331,7 @@ impl World {
             _ => return None,
         };
         let cabin = self.cabin_index(place.0).map(|c| &self.cabins[c]);
-        let hour = self.clock / 3600.0 % 24.0;
+        let hour = hour_of(self.clock);
         let both = |f: &dyn Fn(&crate::Person) -> bool| f(p) && f(q);
         let purpose = |x: Purpose| both(&|p| p.purpose == x);
         let going =

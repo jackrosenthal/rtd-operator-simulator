@@ -202,7 +202,7 @@ impl Default for Autopilot {
             rest: None,
             pace: 1.0,
             flashers: false,
-            next_duty: 0.0,
+            next_duty: f64::MIN,
             leg: None,
             needs_ramp: false,
             refused: None,
@@ -213,7 +213,7 @@ impl Default for Autopilot {
             crawled: 0.0,
             halting: None,
             late_reported: None,
-            glanced: 0.0,
+            glanced: f64::MIN,
             shut: None,
             red: 0.0,
             caution: None,
@@ -890,6 +890,7 @@ impl Autopilot {
     fn pull_over(&mut self, sim: &mut Sim, left: f64) -> Option<bool> {
         const PAST: f64 = 6.0;
         let (dist, speed) = (sim.dist, sim.speed());
+        self.roadside.take_if(|b| dist > b.dist + 2.0);
         if self.roadside.is_none() {
             let Line::Road(course) = &sim.leg.line else {
                 return None;

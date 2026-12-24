@@ -630,6 +630,6 @@ fn capitalize(s: &str) -> String {
 
 /// Weekday rush hours keep the control center busiest.
 fn is_peak(time: f64) -> bool {
-    let hour = time / 3600.0;
+    let hour = (time / 3600.0).rem_euclid(24.0);
     (6.0..9.0).contains(&hour) || (15.0..18.5).contains(&hour)
 }

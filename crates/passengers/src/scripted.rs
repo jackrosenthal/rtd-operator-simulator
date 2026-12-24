@@ -87,6 +87,8 @@ pub struct ScriptedDriver {
     /// Drives past this stop, whoever wants it.
     pub skips: Option<usize>,
     pub deploys_ramp: bool,
+    /// Stops for customers who ask to get off between stops.
+    pub lets_off: bool,
     plan: TripPlan,
     doors: Vec<bool>,
     car_length: f64,
@@ -124,6 +126,7 @@ impl ScriptedDriver {
             cabin_temperature: 21.0,
             skips: None,
             deploys_ramp: true,
+            lets_off: true,
             doors: spec.doors.iter().map(|d| bus || d.right_side).collect(),
             car_length: f64::from(spec.length),
             cars,
@@ -255,7 +258,8 @@ impl ScriptedDriver {
         let top = if left > 2500.0 { 29.0 } else { 15.6 };
         let cruise = (needed as f32 * 1.15).clamp(6.0, top);
         let before = self.speed;
-        let lets_off = world.off_here(self.id).is_some() || world.aboard(self.id).any(Rider::hurt);
+        let lets_off = self.lets_off && world.off_here(self.id).is_some()
+            || world.aboard(self.id).any(Rider::hurt);
         if lets_off || self.door > 0.0 {
             self.speed = (self.speed - brake * dt).max(0.0);
             let open = lets_off && self.speed == 0.0;

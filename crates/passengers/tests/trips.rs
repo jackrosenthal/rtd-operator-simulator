@@ -21,6 +21,7 @@ struct Run {
     lateness: f64,
     skips: Option<usize>,
     deploys_ramp: bool,
+    lets_off: bool,
 }
 
 impl Default for Run {
@@ -37,6 +38,7 @@ impl Default for Run {
             lateness: 0.0,
             skips: None,
             deploys_ramp: true,
+            lets_off: true,
         }
     }
 }
@@ -61,6 +63,7 @@ impl Run {
         driver.lateness = self.lateness;
         driver.skips = self.skips;
         driver.deploys_ramp = self.deploys_ramp;
+        driver.lets_off = self.lets_off;
         let mut events = Vec::new();
         let mut after = 600;
         while after > 0 && clock < first + 7200.0 {
@@ -416,34 +419,54 @@ fn trips_average_the_ridership_pack() {
     );
 }
 
+/// Riders who boarded, who asked to get off between stops, who did so, and who
+/// got off at a stop, over twelve trips.
+fn night(start: i32, lets_off: bool) -> [usize; 4] {
+    let mut counts = [0; 4];
+    for seed in 0..12 {
+        let run = Run {
+            plan: sample_plan(start),
+            lets_off,
+            ..Default::default()
+        };
+        for e in run.seed(seed).go(|_| ()) {
+            match e.kind {
+                EventKind::Boarded { .. } => counts[0] += 1,
+                EventKind::Spoke(s) if s.question == Some(Question::LetMeOffHere) => counts[1] += 1,
+                EventKind::Alighted { stop: None, .. } => counts[2] += 1,
+                EventKind::Alighted { .. } => counts[3] += 1,
+                _ => {}
+            }
+        }
+    }
+    counts
+}
+
 #[test]
 fn customers_alone_at_night_ask_for_the_corner() {
-    let night = |start: i32, seed| {
-        let events = Run {
-            plan: sample_plan(start),
-            ..Default::default()
-        }
-        .seed(seed)
-        .go(|_| ());
-        let asked = |e: &&Event| matches!(&e.kind, EventKind::Spoke(s) if s.question == Some(Question::LetMeOffHere));
-        let short = |e: &&Event| matches!(e.kind, EventKind::Alighted { stop: None, .. });
-        (
-            events.iter().filter(asked).count(),
-            events.iter().filter(short).count(),
-        )
-    };
-    let total = |start| {
-        (0..12).fold((0, 0), |sum, seed| {
-            let n = night(start, seed);
-            (sum.0 + n.0, sum.1 + n.1)
-        })
-    };
-    let (asked, off) = total(22 * 3600);
+    let [_, asked, off, _] = night(22 * 3600, true);
     assert!(
         asked > 0 && off >= asked,
         "{asked} asked, and {off} got off"
     );
-    assert_eq!(total(START), (0, 0));
+    assert_eq!(night(START, true)[1..3], [0, 0]);
+}
+
+#[test]
+fn a_customer_refused_the_corner_rides_to_a_stop() {
+    let [boarded, asked, off, at_stops] = night(22 * 3600, false);
+    assert!(asked > 0);
+    assert_eq!((off, at_stops), (0, boarded));
+}
+
+/// Such trips run on a clock below zero.
+#[test]
+fn trips_of_the_day_before_go_like_any_other() {
+    const DAY: i32 = 86_400;
+    let [boarded, asked, off, at_stops] = night(START - DAY, true);
+    assert!(boarded > 0);
+    assert_eq!((asked, off, at_stops), (0, 0, boarded));
+    assert!(night(22 * 3600 - DAY, true)[2] > 0);
 }
 
 /// A busy stop where no bus has come yet, and the places of the riders there.
