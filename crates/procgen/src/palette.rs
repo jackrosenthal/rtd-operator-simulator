@@ -224,10 +224,12 @@ pub enum Lamp {
     PanelYellow,
     PanelGreen,
     PanelBlue,
+    /// White display, which dims until people can read the text on top.
+    Screen,
 }
 
 impl Lamp {
-    pub const ALL: [Lamp; 14] = [
+    pub const ALL: [Lamp; 15] = [
         Lamp::Street,
         Lamp::Sodium,
         Lamp::Ceiling,
@@ -242,6 +244,7 @@ impl Lamp {
         Lamp::PanelYellow,
         Lamp::PanelGreen,
         Lamp::PanelBlue,
+        Lamp::Screen,
     ];
 
     /// Color of the lit lens, and luminance in cd/m^2.
@@ -261,6 +264,7 @@ impl Lamp {
             Lamp::PanelYellow => (0xffc42e, 300.0),
             Lamp::PanelGreen => (0x2cae52, 220.0),
             Lamp::PanelBlue => (0x2a62d8, 220.0),
+            Lamp::Screen => (0xf4f7fa, 300.0),
         }
     }
 }
@@ -402,10 +406,18 @@ impl Palette {
         let lamps = Lamp::ALL.map(|l| {
             let (color, nits) = l.light();
             let c = srgb(color);
+            let base = if l == Lamp::Screen {
+                Material {
+                    shading: Shading::Screen { led: [0.0; 2] },
+                    ..Material::plain([0.01; 3], 0.15)
+                }
+            } else {
+                Material::plain(c.map(|c| c * 0.8), 0.3)
+            };
             up.add_material(&Material {
                 emissive: c.map(|c| c * nits),
                 weathered: false,
-                ..Material::plain(c.map(|c| c * 0.8), 0.3)
+                ..base
             })
         });
         let plain = |rough| up.add_material(&Material::plain([1.0; 3], rough));

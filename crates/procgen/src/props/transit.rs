@@ -50,7 +50,7 @@ pub(super) fn ticket_machine(b: &mut Builder, p: &Palette, fine: bool) {
     let t = Text::new(Font::Sans, 0.075, WHITE);
     p.label(b, &f.moved(-0.05, 1.93, 0.402), "Tickets", &t);
     b.rect(p.sheeted(rgb(0xf1efe6)), &f, -0.24, 0.42, 1.74, 1.84, 0.362);
-    let t = Text::new(Font::Sans, 0.05, BLACK);
+    let t = Text::new(Font::Sans, 0.05, BLACK).align(Align::Left);
     p.label_within(b, &f.moved(-0.22, 1.77, 0.364), "CASH & CARDS", &t, 0.6);
     let t = Text::new(Font::Sans, 0.055, WHITE);
     p.label(b, &g.moved(-0.09, 1.6, 0.003), "Welcome Aboard", &t);
@@ -95,7 +95,9 @@ pub(super) fn ticket_machine(b: &mut Builder, p: &Palette, fine: bool) {
     );
     b.rect(p.painted(BLACK), &g, -0.41, -0.06, 1.11, 1.36, 0.052);
     b.rect(p.lamp(Lamp::PanelBlue), &g, -0.39, -0.08, 1.13, 1.34, 0.054);
-    let t = Text::new(Font::Sans, 0.022, WHITE).ink(Ink::Lit);
+    let t = Text::new(Font::Sans, 0.022, WHITE)
+        .align(Align::Left)
+        .ink(Ink::Lit);
     for (i, s) in ["Purchase tickets", "Validate a ticket", "Stored value card"]
         .iter()
         .enumerate()

@@ -292,9 +292,10 @@ fn solid(s: &mut Site, outline: &[Vec2], foot: f32, top: f32) {
     let flat = polygon(&local);
     let deck = top - o.z;
     let under = Passage::below(s.streets, local, s.origin, deck - 1.0);
+    let bottom = union::roof(outline).map_or(foot - 1.2, |z| z.max(foot - 1.2));
     for b in [&mut s.near, &mut s.far] {
         let from = b.vertex_count();
-        b.slab(concrete(outline[0]), &flat, foot - 1.2 - o.z, top - o.z);
+        b.slab(concrete(outline[0]), &flat, bottom - o.z, top - o.z);
         if let Some(p) = &under {
             p.line(b);
             p.open(b, from);

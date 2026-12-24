@@ -110,6 +110,16 @@ pub(super) fn opens(p: Vec2) -> bool {
     (ENDS[0]..ENDS[1]).contains(&q.x) && (CURBS[0] - 1.0..CURBS[1] + 1.0).contains(&q.y)
 }
 
+/// Top of the concourse's ceiling, if a platform crosses above.
+pub(super) fn roof(outline: &[Vec2]) -> Option<f32> {
+    let (lo, hi) = outline
+        .iter()
+        .map(|&p| along(p))
+        .fold((Vec2::MAX, Vec2::MIN), |(lo, hi), q| (lo.min(q), hi.max(q)));
+    let over = lo.x < ENDS[1] + 8.0 && hi.x > ENDS[0] - 8.0 && lo.y < 48.0 && hi.y > 10.0;
+    over.then_some(FLOOR + 5.4)
+}
+
 /// Whether a platform is the narrow one between tracks 4 and 5, which only
 /// Amtrak's crews use.
 pub(super) fn crew(center: Vec2, half: Vec2) -> bool {
@@ -634,7 +644,7 @@ fn ends(b: &mut Builder, p: &Palette, plan: &Plan) -> Vec<Frame> {
                 0,
             );
             b.rect(
-                p.lamp(Lamp::PanelWhite),
+                p.lamp(Lamp::Screen),
                 &f,
                 u - 0.41,
                 u + 0.41,
@@ -673,7 +683,7 @@ fn screen(b: &mut Builder, p: &Palette, f: &Frame, gate: &str, stop: Option<&sup
     b.bar(p.painted(BLACK), f, -u, u, 0.0, h, 0.0, 0.07, 0);
     let f = f.moved(0.0, 0.0, 0.072);
     b.rect(
-        p.lamp(Lamp::PanelWhite),
+        p.lamp(Lamp::Screen),
         &f,
         -u + 0.03,
         u - 0.03,
