@@ -434,6 +434,57 @@ and wear show at every preset, within `ground::FINE`.
 Close levels of a vehicle model (`Uploader::upload_close_lods`) show only in the
 main view.  Mirrors and shadows start at the level after them.
 
+## Preset budgets
+
+Each preset has a target on a class of hardware:
+
+| Preset | Target | Hardware |
+|---|---|---|
+| Low | 60 frames per second | Integrated Radeon 780M, 2880x1800 window |
+| Medium | 30 frames per second for 95% of frames | Integrated Radeon 780M, 2880x1800 window |
+| High | 60 frames per second at 2560x1440 | Mid-range card, e.g., GeForce RTX 4060 |
+| Ultra | 60 frames per second at 3840x2160 | Fastest card on the market |
+
+Stay within these limits per frame, summed over the main view, shadows, and
+mirrors.  Shaded pixels are runs of the material shaders in the main view, per
+pixel of the window.
+
+| Preset | Draws | Triangles | Shaded pixels | Graphics memory |
+|---|---|---|---|---|
+| Low | 1,200 | 1.7 M | 0.5 | 2.5 GB |
+| Medium | 1,500 | 2.4 M | 0.75 | 2.5 GB |
+| High | 2,100 | 3.8 M | 1.1 | 3 GB |
+| Ultra | 2,800 | 7 M | 1.1 | 6 GB |
+
+The benchmark scenes on December 24, 2026, as draws, million triangles, and
+shaded pixels.  Low and Medium see 1,200 m, and High and Ultra see 2,000 m.
+Ray tracing was off.
+
+| Preset | Colfax, clear | Downtown, rain | Boulder Canyon, snow |
+|---|---|---|---|
+| Low | 1,004 / 1.48 / 0.44 | 855 / 1.26 / 0.39 | 643 / 0.78 / 0.49 |
+| Medium | 1,373 / 2.15 / 0.63 | 1,189 / 1.81 / 0.56 | 873 / 1.35 / 0.69 |
+| High | 1,754 / 3.44 / 0.99 | 1,905 / 3.25 / 0.87 | 1,060 / 2.12 / 1.07 |
+| Ultra | 2,277 / 6.19 / 0.99 | 2,516 / 5.54 / 0.87 | 1,223 / 3.42 / 1.07 |
+
+What limits each class of hardware:
+
+- On the 780M, pixels and memory traffic cost the most.  The processor shares
+  about 100 GB/s of memory bandwidth, so plan for 1 GB read and written per
+  frame at Low, and 2 GB at Medium.  The cache holds 2 MB, so read large
+  buffers once per frame, and sample distant textures from small levels.
+- Triangles cost little by comparison: the 780M sets up about one per clock
+  cycle, so 2.4 M take about 1 ms.
+- An RTX 4060 is about 3 to 4 times as fast as the 780M in published
+  [comparisons](https://howmanyfps.com/graphics-cards/comparisons/radeon-780m-vs-geforce-rtx-4060),
+  so a scene that takes 50 ms at High on the laptop at 2880x1800 should take
+  about 10 ms on the card at 2560x1440.
+- Six mirrors of 1,024 pixels at Ultra shade 8 to 11 million pixels per frame,
+  as many as the main view at 3840x2160.
+
+Only the 780M has been timed, with version 0.1.3.  `rtd-sim --benchmark` writes
+a report for any other card.
+
 ## Graphics memory
 
 At high settings, the densest scene must fit in 3 GB, so that a card with 6 GB
