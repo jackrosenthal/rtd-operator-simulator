@@ -14,7 +14,14 @@ pub enum Item {
     Cobra {
         tall: bool,
     },
-    HighwayLight,
+    /// Tall light beside a freeway, in black near Boulder.
+    HighwayLight {
+        black: bool,
+    },
+    /// Mast with two lamps in the median of a freeway.
+    HighMast,
+    /// Thin post with a reflector beside a freeway or a ramp.
+    Delineator,
     Shoebox,
     /// Tall dark green post with a lamp hanging from a long arm, in LoDo.
     Pendant,
@@ -182,9 +189,12 @@ impl Item {
             Item::Lens(_) | Item::Flasher(_) | Item::Bar(_) => &[0.0006],
             Item::Head { .. } => &[0.02, 0.0035],
             Item::Hand | Item::Person | Item::Countdown(_) => &[0.004],
-            Item::Cobra { .. } | Item::HighwayLight | Item::Shoebox | Item::Pendant => {
-                &[0.16, 0.012]
-            }
+            Item::Cobra { .. }
+            | Item::HighwayLight { .. }
+            | Item::HighMast
+            | Item::Shoebox
+            | Item::Pendant => &[0.16, 0.012],
+            Item::Delineator => &[0.03, 0.01],
             Item::PowerPole { .. } | Item::Mast { .. } | Item::CatenaryArm => &[0.14, 0.012],
             Item::Acorn | Item::Mall | Item::Globe | Item::PostTop | Item::Platform { .. } => {
                 &[0.1, 0.01]
@@ -222,7 +232,8 @@ impl Item {
         Some(match self {
             Item::Cobra { tall: true } => [2.6, 9.1],
             Item::Cobra { tall: false } => [1.9, 7.3],
-            Item::HighwayLight => [3.6, 12.2],
+            Item::HighwayLight { .. } => [3.6, 12.2],
+            Item::HighMast => [0.0, 18.3],
             Item::Shoebox => [0.7, 7.4],
             Item::Pendant => [2.1, 7.55],
             Item::Acorn => [0.0, 3.9],
@@ -247,9 +258,65 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
             };
             cobra(b, p, s, out, up, sides, fine);
         }
-        Item::HighwayLight => {
+        Item::HighwayLight { black } => {
             let [out, up] = item.lamp().unwrap();
-            cobra(b, p, galvanized(), out, up, sides, fine);
+            let s = if black {
+                p.painted(BLACK)
+            } else {
+                galvanized()
+            };
+            cobra(b, p, s, out, up, sides, fine);
+            if black {
+                b.tube(
+                    Surface::ConcreteWall,
+                    Vec3::Z * -0.2,
+                    Vec3::Z * 0.3,
+                    0.38,
+                    0.38,
+                    sides,
+                    true,
+                );
+            }
+        }
+        Item::HighMast => {
+            let [_, up] = item.lamp().unwrap();
+            let s = galvanized();
+            b.tube(s, Vec3::Z * -0.2, Vec3::Z * up, 0.21, 0.09, sides, false);
+            b.cuboid(
+                s,
+                Vec3::new(-0.7, -0.04, up - 0.02),
+                Vec3::new(0.7, 0.04, up + 0.06),
+            );
+            for side in [-1.0f32, 1.0] {
+                let x = [side * 0.45, side * 1.15];
+                let (lo, hi) = (x[0].min(x[1]), x[0].max(x[1]));
+                b.cuboid(
+                    p.painted(rgb(0x8d9193)),
+                    Vec3::new(lo, -0.2, up),
+                    Vec3::new(hi, 0.2, up + 0.1),
+                );
+                lamp_panel(
+                    b,
+                    p.lamp(Lamp::Street),
+                    [lo + 0.06, hi - 0.06],
+                    0.16,
+                    up - 0.004,
+                    fine,
+                );
+            }
+        }
+        Item::Delineator => {
+            b.cuboid(
+                p.painted(rgb(0x5b4636)),
+                Vec3::new(-0.02, -0.03, -0.2),
+                Vec3::new(0.02, 0.03, 1.25),
+            );
+            b.panel(
+                p.sheeted(WHITE),
+                &Frame::facing(Vec3::new(0.022, 0.0, 1.05), 0.0),
+                [-0.045, 0.0, 0.045, 0.16],
+                0.002,
+            );
         }
         Item::Shoebox => {
             let s = p.painted(BRONZE);

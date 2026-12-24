@@ -7,7 +7,7 @@ use rtd_render::Surface;
 use super::Site;
 use super::crossings::hang;
 use super::items::{BLACK, Item, POLE_HEIGHT, WIRES, galvanized};
-use crate::buildings::district::{District, district};
+use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
 
 /// Tint which makes plaster look like cast concrete.
@@ -339,6 +339,12 @@ fn sound_wall(s: &mut Site, path: &[Vec3], h: f32, wood: bool, r: &mut Rng) {
 
 fn guard_rail(s: &mut Site, path: &[Vec3]) {
     let steel = galvanized();
+    // Older rails near Boulder stand on timber.
+    let (post, half) = if in_boulder(path[0].truncate() + s.origin.truncate().as_vec2()) {
+        (Skin::new(Surface::WoodPlanks.into(), rgb(0xb3aa9c)), 0.09)
+    } else {
+        (steel, 0.05)
+    };
     let road = |p: Vec3| {
         let q = p.truncate() + s.origin.truncate().as_vec2();
         s.streets.nearest(q, 25.0, |_| true).map(|h| h.point - q)
@@ -374,11 +380,11 @@ fn guard_rail(s: &mut Site, path: &[Vec3]) {
         }
         let n = (len / 1.9).ceil() as usize;
         for i in 0..n {
-            let p = a.lerp(z, (i as f32 + 0.5) / n as f32) - f.n * 0.12;
+            let p = a.lerp(z, (i as f32 + 0.5) / n as f32) - f.n * (0.02 + half);
             s.near.cuboid(
-                steel,
-                p - Vec3::new(0.05, 0.05, 0.2),
-                p + Vec3::new(0.05, 0.05, 0.75),
+                post,
+                p - Vec3::new(half, half, 0.2),
+                p + Vec3::new(half, half, 0.75),
             );
         }
     }

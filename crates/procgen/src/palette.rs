@@ -459,14 +459,7 @@ impl Palette {
                 weathered: false,
                 ..Material::plain(srgb(0x1b1c1e), 0.9)
             }),
-            chain_link: up.add_material(&Material {
-                color_map: Some(up.create_image(chain_link())),
-                alpha_test: true,
-                double_sided: true,
-                metallic: 0.8,
-                roughness: 0.45,
-                ..Material::plain(srgb(0xb4b9bb), 0.45)
-            }),
+            chain_link: chain_link(up),
             letters,
             atlas,
             uploader: up.clone(),
@@ -618,8 +611,19 @@ impl Palette {
     }
 }
 
-/// Diamond mesh covering 0.4 m; map with UVs of 1 per 0.4 m.
-fn chain_link() -> Image {
+/// Chain-link mesh covering 0.4 m; map with UVs of 1 per 0.4 m.
+pub(crate) fn chain_link(up: &Uploader) -> MaterialId {
+    up.add_material(&Material {
+        color_map: Some(up.create_image(diamonds())),
+        alpha_test: true,
+        double_sided: true,
+        metallic: 0.8,
+        roughness: 0.45,
+        ..Material::plain(srgb(0xb4b9bb), 0.45)
+    })
+}
+
+fn diamonds() -> Image {
     const N: u32 = 256;
     let mut rgba = Vec::with_capacity((N * N * 4) as usize);
     for y in 0..N {

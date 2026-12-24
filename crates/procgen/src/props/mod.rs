@@ -21,7 +21,7 @@ use rtd_render::{
 };
 use rtd_world::surface::Ground;
 
-use crate::buildings::district::{District, district};
+use crate::buildings::district::{District, district, in_boulder};
 use crate::clocks::{Clock, Style};
 use crate::facades::Detail;
 use crate::kit::{Builder, Frame, Rng, contains, ring};
@@ -476,6 +476,7 @@ pub fn build(
     lines::mall(&mut s);
     lines::curbs(&mut s);
     crossings::catenary(&mut s);
+    delineators(&mut s);
     growth::build(&mut s);
     s.finish()
 }
@@ -601,7 +602,10 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
     let road = s.streets.nearest(q, 30.0, |_| true);
     let class = road.map_or(RoadClass::Service, |r| r.class);
     let item = match (district(q), class) {
-        (_, RoadClass::Motorway | RoadClass::Trunk) => Item::HighwayLight,
+        (_, RoadClass::Motorway) if s.streets.in_median(q, 8.0) => Item::HighMast,
+        (_, RoadClass::Motorway | RoadClass::Trunk) => Item::HighwayLight {
+            black: in_boulder(q),
+        },
         (District::LoDo | District::UnionStation, _) => Item::Pendant,
         (District::Downtown, RoadClass::Pedestrian | RoadClass::Busway) => Item::Acorn,
         (District::BoulderCore, _) => Item::Globe,
@@ -611,6 +615,47 @@ fn street_light(s: &mut Site, at: Vec3, heading: f32) {
         _ => Item::Cobra { tall: true },
     };
     lamp_post(s, item, at, heading);
+}
+
+/// Posts with reflectors past the right shoulder of freeways and ramps, where
+/// no other pavement lies.
+fn delineators(s: &mut Site) {
+    const OUT: f32 = 0.9;
+    let input = s.input;
+    let origin = s.origin.truncate().as_vec2();
+    let inside = |p: Vec2| {
+        let q = p - origin;
+        q.cmpge(Vec2::ZERO).all() && q.cmplt(Vec2::splat(TILE_SIZE as f32)).all()
+    };
+    for ix in &s.streets.freeways {
+        let e = &input.roads.edges[ix.ix()];
+        let pitch = if e.link { 40.0 } else { 80.0 };
+        let half = e.width() / 2.0;
+        let mut next = pitch / 2.0;
+        for w in e.points.windows(2) {
+            let (a, z) = (Vec3::from(w[0]), Vec3::from(w[1]));
+            let len = a.truncate().distance(z.truncate());
+            let dir = (z - a).truncate().normalize_or_zero();
+            let right = -dir.perp();
+            while next < len {
+                let p = a.lerp(z, next / len);
+                next += pitch;
+                let q = p.truncate() + right * (half + OUT);
+                if !inside(q) {
+                    continue;
+                }
+                let around = [Vec2::ZERO, right * 0.8, dir * 0.8, dir * -0.8];
+                let free = around
+                    .iter()
+                    .all(|d| s.street(q + d, p.z).is_some_and(|h| !h.1));
+                if free {
+                    let at = s.stand(q.extend(p.z).into());
+                    s.add(Item::Delineator, at, (-dir.y).atan2(-dir.x));
+                }
+            }
+            next -= len;
+        }
+    }
 }
 
 /// Lamps on poles over large parking lots near buildings.
@@ -667,7 +712,8 @@ pub(crate) fn lamp_post(s: &mut Site, item: Item, at: Vec3, heading: f32) {
     let Some([out, up]) = item.lamp() else { return };
     let p = at + Vec3::new(cos * out, sin * out, up);
     let (candela, range) = match item {
-        Item::HighwayLight => (5200.0, 64.0),
+        Item::HighwayLight { .. } => (5200.0, 64.0),
+        Item::HighMast => (11_000.0, 80.0),
         Item::Cobra { tall: true } => (3400.0, 50.0),
         Item::Cobra { tall: false } => (1200.0, 38.0),
         Item::Pendant => (2200.0, 40.0),
@@ -719,7 +765,7 @@ pub(crate) fn tone(at: Vec2, item: Item) -> [f32; 3] {
     let block = (at / 400.0).floor();
     let mut r = Rng::at(block.x, block.y);
     match item {
-        Item::HighwayLight => kelvin(4000.0),
+        Item::HighwayLight { .. } | Item::HighMast => kelvin(4000.0),
         _ if r.chance(0.05) => kelvin(2000.0),
         Item::Cobra { tall: false } => kelvin(3000.0),
         _ => r.pick(&[kelvin(3000.0), kelvin(3500.0), kelvin(4000.0)]),

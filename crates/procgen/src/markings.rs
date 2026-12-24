@@ -16,6 +16,8 @@ use crate::stations::boulder;
 
 const LINE: f64 = 0.12;
 const WIDE: f64 = 0.2;
+/// Lines of a freeway, measured in aerials of US 36, I-25, and I-70.
+const FAST: f64 = 0.15;
 const DASH: f64 = 3.0;
 const GAP: f64 = 9.0;
 /// Colored lanes lie below the lines.
@@ -687,6 +689,16 @@ fn edge(
 
     let others = beside(b, ix, plan.origin);
     let express = beside_express(b, ix);
+    let fast = e.class == RoadClass::Motorway;
+    let width = if fast { FAST } else { LINE };
+    let tolled = e.lanes.iter().any(|l| l.kind == LaneKind::Express);
+    // Edge line on the right or on the left.
+    let rim = |right: bool| match e.surface {
+        _ if !fast => LINE,
+        _ if express && !right || tolled && right => WIDE,
+        Surface::Asphalt if right => WIDE,
+        _ => FAST,
+    };
     let measured = r.p.iter().any(|p| boulder::lined(p + plan.origin));
     for i in 0..e.lanes.len().saturating_sub(1) {
         let (style, yellow) = between(e, i);
@@ -724,7 +736,7 @@ fn edge(
                     m.black,
                     r,
                     s,
-                    |x| (mid(x) - LINE / 2.0, mid(x) + LINE / 2.0),
+                    |x| (mid(x) - width / 2.0, mid(x) + width / 2.0),
                     LIFT_LINE,
                 );
             }
@@ -746,18 +758,19 @@ fn edge(
                     .iter()
                     .any(|l| l.kind == LaneKind::Shoulder) =>
             {
+                let right = (e.lanes[i + 1].kind == LaneKind::Shoulder) == e.lanes[i].forward;
                 for s in open(g, &others, r, span, mid) {
-                    draw(painter, s, 0.0, LINE);
+                    draw(painter, s, 0.0, rim(right));
                 }
             }
-            Style::Solid => draw(painter, span, 0.0, LINE),
+            Style::Solid => draw(painter, span, 0.0, width),
             Style::Wide => draw(painter, span, 0.0, WIDE),
             Style::DoubleWide => {
                 for side in [-1.0, 1.0] {
                     draw(painter, span, side * (WIDE / 2.0 + 0.04), WIDE);
                 }
             }
-            Style::Broken => dashes(span).for_each(|d| draw(painter, d, 0.0, LINE)),
+            Style::Broken => dashes(span).for_each(|d| draw(painter, d, 0.0, width)),
             Style::Lane => {
                 let forward = e.lanes[i].forward;
                 let arrive = if forward { ends[1] } else { ends[0] };
@@ -773,11 +786,11 @@ fn edge(
                     ((split, span.1), (span.0, split))
                 };
                 dashes(loose).for_each(|d| {
-                    draw(painter, d, 0.0, LINE);
+                    draw(painter, d, 0.0, width);
                     contrast(painter, d, loose);
                 });
                 if solid > 0.0 {
-                    draw(painter, firm, 0.0, LINE);
+                    draw(painter, firm, 0.0, width);
                 }
             }
             Style::DoubleSolid => {
@@ -862,7 +875,7 @@ fn edge(
                     if yellow { m.yellow } else { m.white },
                     r,
                     span,
-                    |s| (c(s) - LINE / 2.0, c(s) + LINE / 2.0),
+                    |s| (c(s) - rim(!left) / 2.0, c(s) + rim(!left) / 2.0),
                     LIFT_LINE,
                 );
             }

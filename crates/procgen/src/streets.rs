@@ -19,6 +19,8 @@ pub struct Streets {
     /// Junctions by cell.
     corners: HashMap<(i32, i32), Vec<u32>>,
     rails: HashMap<(i32, i32), Vec<Rail>>,
+    /// Freeways and ramps where all traffic runs forward, on the ground.
+    pub freeways: Vec<EdgeIx>,
 }
 
 #[derive(Clone, Copy)]
@@ -112,6 +114,12 @@ impl Streets {
                 }
             }
         }
+        let freeways = (0..roads.edges.len() as u32).map(EdgeIx).filter(|i| {
+            let e = &roads.edges[i.ix()];
+            let fast = e.class == RoadClass::Motorway || e.link && e.class == RoadClass::Trunk;
+            fast && !e.bridge && !e.tunnel && e.lanes.iter().all(|l| l.forward)
+        });
+        let freeways = freeways.collect();
         let junctions = signalized(roads);
         let mut corners: HashMap<_, Vec<u32>> = HashMap::default();
         for (i, j) in junctions.iter().enumerate() {
@@ -148,6 +156,7 @@ impl Streets {
             all_way,
             corners,
             rails: tracks,
+            freeways,
         }
     }
 

@@ -1,5 +1,7 @@
 //! Signs with text that seldom repeats: street names and guide signs.
 
+use std::f32::consts::FRAC_PI_2;
+
 use glam::{Vec2, Vec3};
 use rtd_core::world::{Prop, PropKind, RoadClass};
 
@@ -150,6 +152,9 @@ fn lines(text: &str) -> Vec<String> {
     out
 }
 
+/// Radius of the bend in the pipe which carries a sign over a freeway.
+const BEND: f32 = 1.7;
+
 pub(super) fn guide(s: &mut Site, at: Vec3, heading: f32, text: &str, exit: Option<&str>) {
     let q = at.truncate();
     let pal = &s.lib.palette;
@@ -178,20 +183,17 @@ pub(super) fn guide(s: &mut Site, at: Vec3, heading: f32, text: &str, exit: Opti
             center += toward.extend(0.0) * reach;
             bottom = 5.4;
             let mid = bottom + h / 2.0;
-            for (b, n) in [(&mut s.near, 14), (&mut s.far, 5)] {
-                b.tube(steel, o, o + Vec3::Z * (mid + 0.9), 0.32, 0.24, n, true);
-                for z in [mid - 0.7, mid + 0.7] {
-                    let end = center + toward.extend(0.0) * (w / 2.0);
-                    b.tube(
-                        steel,
-                        o + Vec3::Z * z,
-                        end.with_z(o.z + z),
-                        0.12,
-                        0.09,
-                        n.min(8),
-                        true,
-                    );
-                }
+            // One pipe, which bends from the post into the arm.
+            let pipe = pal.painted(rgb(0x858b8e));
+            let out = toward.extend(0.0);
+            for (b, n) in [(&mut s.near, 8), (&mut s.far, 2)] {
+                let bend = (0..=n).map(|i| {
+                    let (sin, cos) = (FRAC_PI_2 * i as f32 / n as f32).sin_cos();
+                    o + out * BEND * (1.0 - cos) + Vec3::Z * (mid - BEND + BEND * sin)
+                });
+                let end = center + out * (w / 2.0) + Vec3::Z * mid;
+                let path: Vec<Vec3> = [o].into_iter().chain(bend).chain([end]).collect();
+                b.pipe(pipe, &path, 0.2, if n > 2 { 12 } else { 5 });
             }
             center -= face.extend(0.0) * -0.3;
         }

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::world::{Area, AreaKind, EdgeIx, NodeIx, RoadClass, RoadEdge};
-use rtd_render::Lod;
+use rtd_render::{Lod, Surface};
 use rtd_world::surface::ribbon::{Ribbon, drivable};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder};
 
@@ -84,6 +84,16 @@ pub fn build(
             points.windows(2).any(|w| {
                 let at = |q: [f32; 3]| Vec2::new(q[0], q[1]) - origin.as_vec2();
                 w[0][2] < z - 4.0 && segment(p, at(w[0]), at(w[1])).0 < 2.4
+            })
+        })
+    };
+    let freeway_below = |p: Vec2, z: f32| {
+        let fast = |e: &&EdgeIx| b.roads.edges[e.ix()].class == RoadClass::Motorway;
+        edges.iter().filter(fast).any(|e| {
+            let e = &b.roads.edges[e.ix()];
+            e.points.windows(2).any(|w| {
+                let at = |q: [f32; 3]| Vec2::new(q[0], q[1]) - origin.as_vec2();
+                w[0][2] < z - 4.0 && segment(p, at(w[0]), at(w[1])).0 < e.width() / 2.0 + 4.0
             })
         })
     };
@@ -181,6 +191,16 @@ pub fn build(
         match s.level {
             Level::Bridge => {
                 bridge(&mut out, s, &rim, m);
+                let carries = |c: fn(RoadClass) -> bool| {
+                    let mut on = edges.iter().filter(|e| b.part(**e) == s.part);
+                    on.any(|e| c(b.roads.edges[e.ix()].class))
+                };
+                if carries(drivable) && !carries(|c| c == RoadClass::Motorway) {
+                    let over = |s: &&Side| freeway_below(s.a.midpoint(s.b).truncate(), s.a.z);
+                    for side in rim.iter().filter(over) {
+                        fence(&mut out, side, m);
+                    }
+                }
                 for l in &lines {
                     girders(&mut out, l, m);
                     piers(&mut out, l, ground, m);
@@ -406,6 +426,37 @@ fn bridge(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
             out.tri(m.girder, [p[0], p[2], p[1]]);
         }
     });
+}
+
+/// Chain-link fence on the parapet, which keeps litter off the freeway below.
+fn fence(out: &mut Builder, s: &Side, m: &GroundMaterials) {
+    const TOP: f32 = 2.05;
+    let at = |t: f32, z: f32| s.a.lerp(s.b, t) + (s.ia.lerp(s.ib, t) * 0.12).extend(z);
+    let len = s.a.distance(s.b);
+    let q = [
+        at(0.0, PARAPET),
+        at(1.0, PARAPET),
+        at(1.0, TOP),
+        at(0.0, TOP),
+    ];
+    let (w, h) = (len / 0.4, (TOP - PARAPET) / 0.4);
+    let uv = [[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]].map(Vec2::from);
+    out.quad_uv(m.chain_link, q, uv);
+    let steel = Surface::MetalGalvanized;
+    out.tube(steel, at(0.0, TOP), at(1.0, TOP), 0.022, 0.022, 4, false);
+    let n = (len / 3.0).round().max(1.0);
+    for i in 0..n as usize {
+        let t = i as f32 / n;
+        out.tube(
+            steel,
+            at(t, PARAPET - 0.3),
+            at(t, TOP),
+            0.035,
+            0.035,
+            5,
+            false,
+        );
+    }
 }
 
 type Line = (Vec<DVec2>, Vec<f64>, f64, bool);

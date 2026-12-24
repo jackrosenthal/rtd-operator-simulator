@@ -49,6 +49,7 @@ pub struct GroundMaterials {
     /// Yellow reflectors on barriers.
     pub reflector: MaterialId,
     pub girder: MaterialId,
+    pub chain_link: MaterialId,
     pub rail_head: MaterialId,
     pub rail_side: MaterialId,
     pub tie: MaterialId,
@@ -191,6 +192,7 @@ impl GroundMaterials {
                 retroreflection: 0.8,
                 ..Material::plain(srgb(0xf2ab1c), 0.4)
             }),
+            chain_link: crate::palette::chain_link(up),
             girder: tinted(Surface::ConcretePanel, 0x9c968b, 1.0),
             rail_head: up.add_material(&Material {
                 weathered: false,
