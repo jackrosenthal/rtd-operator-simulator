@@ -923,8 +923,9 @@ impl Traffic {
 
     /// Where RTD buses go in a box: a point, the way to the next point, and
     /// the widest which the bus gets there on each side, since the rear cuts
-    /// in on a bend.
-    fn ways(&self, low: DVec2, high: DVec2) -> Vec<(DVec2, DVec2, f64)> {
+    /// in on a bend.  Past the bend, a bus straightens over about `settle`
+    /// meters.
+    fn ways(&self, low: DVec2, high: DVec2, settle: f64) -> Vec<(DVec2, DVec2, f64)> {
         // The finished path rounds slight corners by up to 0.2 m.
         const HALF: f64 = 1.65;
         let net = &self.day.schedule.net;
@@ -944,16 +945,19 @@ impl Traffic {
             let to = s.dist.partition_point(|d| *d < end + 15.0);
             let range = from.saturating_sub(1)..(to + 1).min(s.path.len());
             let path: Vec<DVec2> = s.path[range].iter().map(|p| xy(*p)).collect();
+            let mut left = 0.0_f64;
             for (i, w) in path.windows(2).enumerate() {
-                let (least, most) = (w[0].min(w[1]), w[0].max(w[1]));
-                if !(most.cmpge(low).all() && least.cmple(high).all()) {
-                    continue;
-                }
                 let (a, b) = (i.saturating_sub(3), (i + 4).min(path.len() - 1));
                 let along: f64 = path[a..=b].windows(2).map(|w| w[0].distance(w[1])).sum();
                 let turn = (path[a + 1] - path[a]).angle_to(path[b] - path[b - 1]);
                 let bend = turn.abs() / along.max(5.0);
-                ways.push((w[0], w[1] - w[0], HALF + (22.0 * bend).min(2.0)));
+                let cut = (22.0 * bend).min(2.0).max(left);
+                left = cut * (-w[0].distance(w[1]) / settle).exp();
+                let (least, most) = (w[0].min(w[1]), w[0].max(w[1]));
+                if !(most.cmpge(low).all() && least.cmple(high).all()) {
+                    continue;
+                }
+                ways.push((w[0], w[1] - w[0], HALF + cut));
             }
         }
         ways
@@ -970,7 +974,7 @@ impl Traffic {
         let (low, high) = curb.p.iter().fold((DVec2::MAX, DVec2::MIN), |b, p| {
             (b.0.min(p.truncate() - 15.0), b.1.max(p.truncate() + 15.0))
         });
-        let ways = self.ways(low, high);
+        let ways = self.ways(low, high, 12.0);
         let near = |p: DVec2| ways.iter().any(|w| apart(p, w) < w.2 + CAR);
         let count = ((curb.len() - 14.0) / STALL).max(0.0) as usize;
         let free: Arc<[bool]> = (0..count)
@@ -994,7 +998,7 @@ impl Traffic {
         }
         let line = &s.lanes[lane].line;
         let end = line.at(line.len()).0.truncate();
-        let ways = self.ways(end - 25.0, end + 25.0);
+        let ways = self.ways(end - 25.0, end + 25.0, 0.1);
         // Short lanes go straight on behind their start.
         let at = |x: f64| {
             let (p, t) = line.at(x.max(0.0));
