@@ -294,9 +294,18 @@ pub fn clock(s: &mut Stage, f: &Frame, u: f32, v: f32, r: f32, d: f32, dial: &Di
     }
 }
 
-/// Flag on a pole, blowing east.
+/// Colors of a flag's field and stripes.
+pub const US: (u32, [u32; 2]) = (0x2a3560, [0xb22234, 0xf0f0ee]);
+pub const COLORADO: (u32, [u32; 2]) = (0xbf2a30, [0x1f3f7f, 0xf0f0ee]);
+
+/// Flag on an aluminum pole, blowing east.
 pub fn flag(s: &mut Stage, foot: Vec3, h: f32, field: u32, stripes: [u32; 2]) {
-    let pole = s.paint(0xc8cacc);
+    flag_on(s, 0xc8cacc, foot, h, field, stripes);
+}
+
+/// Flag on a pole of any color.
+pub fn flag_on(s: &mut Stage, pole: u32, foot: Vec3, h: f32, field: u32, stripes: [u32; 2]) {
+    let pole = s.paint(pole);
     let r = h * 0.004 + 0.03;
     s.b.tube(pole, foot, foot + Vec3::Z * h, r, r * 0.6, 6, false);
     if s.far() {
@@ -334,11 +343,11 @@ pub fn flag(s: &mut Stage, foot: Vec3, h: f32, field: u32, stripes: [u32; 2]) {
 }
 
 pub fn us_flag(s: &mut Stage, foot: Vec3, h: f32) {
-    flag(s, foot, h, 0x2a3560, [0xb22234, 0xf0f0ee]);
+    flag(s, foot, h, US.0, US.1);
 }
 
 pub fn colorado_flag(s: &mut Stage, foot: Vec3, h: f32) {
-    flag(s, foot, h, 0xbf2a30, [0x1f3f7f, 0xf0f0ee]);
+    flag(s, foot, h, COLORADO.0, COLORADO.1);
 }
 
 /// Standing figure in bronze or stone, `h` tall.

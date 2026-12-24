@@ -2,7 +2,7 @@
 
 What a passenger who knows Denver recognizes from the cab window.  Researched
 in December 2026.  [landmarks.toml](../../assets/landmarks/landmarks.toml) lists
-220 landmarks with position, height, materials, night lighting, routes, source,
+227 landmarks with position, height, materials, night lighting, routes, source,
 and confidence.  `massing/` beside it holds surveyed volumes, and `relief/` holds
 bare rock too steep for the terrain.
 
@@ -99,7 +99,10 @@ Wolf][meow] between the viaducts; motel neon through [Lakewood][neon]; and
   [Articulated Wall][wall], 85 ft; the University of Denver's gold spire; and
   the Tech Center.
 - **W Line.**  Foothills ahead, with the antenna farm on [Lookout
-  Mountain][look].
+  Mountain][look].  The line ends at Jeffco Government Center, under a garage
+  with [four aqua glass panes][sun], a digit of the time in each, and below
+  Jefferson County's [courts and offices][taj]: two curved wings and a glass
+  dome, which people call the Taj Mahal.
 - **Peña Boulevard.**  [Blue Mustang][mus], 32 ft, with red eyes, on the
   airport buses' side of the median.
 
@@ -186,6 +189,8 @@ spirit of each place.
 [buck]: https://en.wikipedia.org/wiki/Buckhorn_Exchange
 [wall]: https://www.cpr.org/2018/11/05/that-yellow-noodle-sculpture-on-i-25-its-got-a-back-story-worth-knowing/
 [look]: https://en.wikipedia.org/wiki/Lookout_Mountain_(Colorado)
+[sun]: https://ball-nogues.com/project/sundial
+[taj]: https://sah-archipedia.org/buildings/CO-01-JF19
 [mus]: https://en.wikipedia.org/wiki/Blue_Mustang
 [flat]: https://en.wikipedia.org/wiki/The_Flatirons
 [cu]: https://en.wikipedia.org/wiki/University_of_Colorado_Boulder

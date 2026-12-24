@@ -13,6 +13,7 @@ mod civic;
 mod culture;
 mod forms;
 mod halls;
+mod jeffco;
 mod massing;
 mod neon;
 mod rock;
@@ -76,6 +77,10 @@ pub struct Entry {
     pub position: [f64; 2],
     /// Ground elevation in meters from the elevation model.
     pub ground: f32,
+    /// Whether heights count from `ground` instead of from the finished
+    /// terrain, for buildings on a slope.
+    #[serde(default)]
+    pub level: bool,
     pub height: f32,
     /// Width east to west, and depth north to south.
     pub size: [f32; 2],
@@ -207,7 +212,7 @@ pub fn build(
     let (massing, relief) = (&c.massing[i], c.relief[i].as_ref());
     let at = entry.plan();
     // Relief is surveyed from the entry's elevation.
-    let z = ground(at).filter(|_| relief.is_none());
+    let z = ground(at).filter(|_| relief.is_none() && !entry.level);
     let origin = at.extend(z.unwrap_or(entry.ground) as f64);
     if let "union-station" | "union-station-canopy" = entry.id.as_str() {
         let trains = entry.id != "union-station";
@@ -255,7 +260,8 @@ pub fn build(
 
 fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<Passage> {
     let outline: Vec<_> = m.site.iter().map(|s| massing::points(&s.ring)).collect();
-    if outline.is_empty() {
+    // Jeffco's garages model the ways in.
+    if outline.is_empty() || e.id.starts_with("jeffco-") {
         return None;
     }
     // Buses run a floor below Civic Center Plaza's lobby.
@@ -319,6 +325,8 @@ fn draw(s: &mut Stage) {
         "mayan" => venues::mayan(s),
         "aurora-fox" => venues::aurora_fox(s),
         "rossonian" => venues::rossonian(s),
+        "jeffco-government-center" => jeffco::taj_mahal(s),
+        "jeffco-garage" => jeffco::garage(s),
         "casa-bonita" => venues::casa_bonita(s),
         "empower-field" => venues::empower_field(s),
         "ball-arena" => venues::ball_arena(s),

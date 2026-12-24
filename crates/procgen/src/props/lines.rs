@@ -44,12 +44,15 @@ pub(super) fn build(s: &mut Site) {
     }
 }
 
-/// The parts of a line which do not block a street.  The map draws the fences
-/// of a viaduct over the streets below, and keeps walls which a wider highway
-/// replaced.  Barriers along a city street, e.g., beside a bike lane, stay.
+/// The parts of a line which do not block a street or a track.  The map draws
+/// the fences of a viaduct over the ways below, and keeps walls which a wider
+/// highway replaced.  Barriers along a city street, e.g., beside a bike lane, stay.
 fn off_streets(s: &Site, kind: LineKind, path: &[Vec3]) -> Vec<Vec<Vec3>> {
     let barrier = matches!(kind, LineKind::Wall | LineKind::GuardRail);
     let blocks = |p: Vec3, dir: Vec2| {
+        if !s.streets.tracks(p.truncate(), 1.6).is_empty() {
+            return true;
+        }
         // The median's barrier stands there.
         if barrier
             && s.streets

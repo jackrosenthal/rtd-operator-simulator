@@ -5874,3 +5874,43 @@ seen = [
 ]
 confidence = "confirmed"
 source = "Plan and heights from USGS lidar, 2020; https://commons.wikimedia.org/wiki/File:DEN_Air_Traffic_Control_Tower.jpg"
+
+[[landmark]]
+id = "jeffco-government-center"
+name = "Jefferson County Courts and Administration Building"
+rank = 226
+status = "modeled"
+position = [39.72820433, -105.20165635]
+ground = 1828.6
+level = true
+height = 39.8
+size = [220.0, 230.0]
+materials = "Two curved wings of cream and brown precast concrete around an atrium with a glass dome and four copper globes"
+night = "Dome and atrium glow warm; office windows"
+seen = [
+  { route = "W", heading = "NW", side = "ahead", distance = 170.0 },
+  { route = "16", heading = "W", side = "left", distance = 120.0 },
+]
+replaces = ["r4057335", "w43981473"]
+confidence = "confirmed"
+source = "https://fentress-studios.com/project/jefferson-county-government-center https://sah-archipedia.org/buildings/CO-01-JF19"
+
+[[landmark]]
+id = "jeffco-garage"
+name = "Jeffco Government Center Station Garage"
+rank = 227
+status = "modeled"
+position = [39.72626489, -105.19975764]
+ground = 1828.0
+level = true
+height = 18.5
+size = [125.0, 134.0]
+materials = "Tan precast concrete, bronze trellises, and a copper vault; an aqua glass clock with four digits over the tracks"
+night = "Clock's segments glow warm white; lit decks and stair towers"
+seen = [
+  { route = "W", heading = "NW", side = "ahead", distance = 0.0 },
+  { route = "16", heading = "W", side = "left", distance = 40.0 },
+]
+replaces = ["w229095257"]
+confidence = "confirmed"
+source = "https://www.hyderinc.com https://ball-nogues.com/project/sundial https://www.sparcestudio.com/ball-nogues-studio-sundial"
