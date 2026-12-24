@@ -1909,7 +1909,8 @@ impl Sim {
         let quarter = FRAC_PI_2;
         let side = |a: f64| {
             let out = DVec2::from_angle(h + a);
-            let mut room = curb(world, p, out, reach).unwrap_or(f64::INFINITY);
+            let curb = curb(world, p, out, reach).unwrap_or(f64::INFINITY);
+            let mut room = f64::INFINITY;
             world.obstacles_near(p.truncate(), reach, |o| {
                 let high = o.z.0 > p.z + 3.2 || o.z.1 < p.z + 0.3;
                 if o.kind == ObstacleKind::Furniture || high || misplaced(world, o) {
@@ -1922,7 +1923,9 @@ impl Sim {
                     room = room.min(to.dot(out) - o.radius);
                 }
             });
+            // The bus passes objects which the map puts into the lane.
             room.max(surface::CLEAR + course.cut(dist, 7.5) * 0.5)
+                .min(curb.max(surface::CLEAR))
         };
         (side(quarter), side(-quarter))
     }
@@ -1950,7 +1953,10 @@ impl Sim {
             let side = p + (out * half).extend(0.0);
             curb(world, side, out, 5.0)
         };
-        let nearest = [1.0, 5.0, 9.0].into_iter().filter_map(gap).reduce(f64::min);
+        let nearest = [1.0, 3.0, 5.0, 7.0, 9.0]
+            .into_iter()
+            .filter_map(gap)
+            .reduce(f64::min);
         let right = nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.2));
         let mut bay = Bay::curb(stop_dist, right);
         if self.spec.articulation.is_some() {

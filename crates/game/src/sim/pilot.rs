@@ -477,8 +477,14 @@ impl Pilot {
         let half = f64::from(spec.width) / 2.0 + clearance;
         // Offsets to the left which keep the wheels off each curb.
         let (left_cut, right_cut) = if bend > 0.0 { (cut, 0.0) } else { (0.0, cut) };
-        let most = goal.room.0 - half - left_cut;
-        let least = half + right_cut - goal.room.1;
+        // On the way out of a stop, the bus still stands beside the course.
+        let out: f64 = match arriving {
+            Some(_) => 0.0,
+            None => goal.bays.iter().flatten().map(|b| b.offset(s).0).sum(),
+        };
+        let out = out.max(0.0);
+        let most = goal.room.0 - half - left_cut + out;
+        let least = half + right_cut - goal.room.1 + out;
         // The way up to a stop swings only as far as the curbs demand.
         let wide = match arriving {
             Some(_) => 0.0,
@@ -492,7 +498,7 @@ impl Pilot {
             None => (0.3 * trail * trail * -bend).min(1.6),
         };
         let wide = if least > most {
-            (least.min(half) + most.max(-half)) / 2.0
+            ((least - out).min(half) + (most - out).max(-half)) / 2.0 + out
         } else {
             wide.clamp(least, most)
         };
