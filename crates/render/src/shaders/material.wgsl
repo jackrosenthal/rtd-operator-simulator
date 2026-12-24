@@ -374,8 +374,14 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
         if m.surfaces.x == frame.grass || prairie {
             // Tufts, which stand out from the shade between them.  The broad
             // noise bends the fine one, or the tufts would repeat in rows.
-            let tuft = tile_noise(vec3f(place.xy / 2.3 + blot.rb, blot.g * 3.0), pixel / 2.3);
-            let depth = smoothstep(0.32, 0.7, tuft.r * 0.6 + tuft.b * 0.25 + (texel.height - 0.5) * 0.3 + 0.08);
+            // Mown grass is even, and strong bends would smear the small tufts.
+            // Whole tiles fit where positions wrap.
+            let size = 256.0 / select(234.0, 112.0, prairie);
+            let bend = select(blot.rbg * vec3f(0.25, 0.25, 0.5), blot.rbg * vec3f(1.0, 1.0, 3.0), prairie);
+            let tuft = tile_noise(vec3f(place.xy / size, 0.0) + bend, pixel / size);
+            var depth = smoothstep(0.32, 0.7, tuft.r * 0.6 + tuft.b * 0.25 + (texel.height - 0.5) * 0.3 + 0.08);
+            // Far away, the small tufts would line up in rows.
+            if !prairie { depth = mix(depth, 0.5, smoothstep(12.0, 35.0, distance)); }
             if prairie {
                 texel.albedo *= mix(vec3f(1.03, 0.93, 0.79), vec3f(1.14, 1.04, 0.94), tuft.g);
             } else if frame.dormant > 0.0 {
@@ -384,7 +390,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
                 let k = frame.dormant * mix(0.62, 1.0, smoothstep(0.3, 0.6, blot.g * 0.6 + depth * 0.4));
                 texel.albedo = mix(texel.albedo, straw, k);
             }
-            texel.albedo *= mix(0.5, 1.16, depth);
+            texel.albedo *= select(mix(0.76, 1.0, depth), mix(0.5, 1.16, depth), prairie);
         }
         if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance, pixel, m.surfaces.y != NONE); }
         s.albedo *= texel.albedo;
