@@ -334,6 +334,13 @@ fleet = ["6222-6228"]
 base = "#0E7BA6"
 groups = ["gillig-ends", "gillig-40-sides"]
 
+[[livery.paint]]
+view = "roof"
+color = "#F1F0EB"
+layer = 1
+confidence = "assumed"
+evidence = "DASH buses of the same order"
+
 [[livery.graphic]]
 view = "street"
 file = "skip/commuters-street.svg"
@@ -696,6 +703,13 @@ vehicles = ["gillig-lf40-6000"]
 fleet = ["6217-6221"]
 base = "#A3BA57"
 groups = ["gillig-ends", "gillig-40-sides"]
+
+[[livery.paint]]
+view = "roof"
+color = "#F1F0EB"
+layer = 1
+confidence = "confirmed"
+evidence = "6219 and 6220 from above, 2025"
 
 [[livery.graphic]]
 view = "street"

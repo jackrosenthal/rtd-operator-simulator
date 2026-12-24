@@ -358,9 +358,10 @@ No photo of an RTD New Flyer, MCI, or BYD cab was found.  Related buses show:
 - **Yield sign.**  A yellow pentagon, point down, in the upper left corner: "YIELD TO BUS
   WHEN LIGHT IS FLASHING IT'S THE LAW".  A round dark red lamp lettered "YIELD" hangs just
   below.  **C** [bus-gillig-exterior]
-- **Exhaust.**  A gray stack rises at the rear left corner, and bends back.  **C**
-  [bus-gillig-exterior]
-- **Roof.**  Plain white, with a large black number lying across, forward of the middle.
+- **Exhaust.**  A low elbow rises about 0.2 m at the rear left corner, and bends back into a
+  flat outlet with vanes, which flares to about 0.5 m, opens to the rear, and overhangs the
+  corner.  **C** (6219, 6220, 6529, and 6560) [bus-gillig-exterior]
+- **Roof.**  Plain white on every scheme, the DASH included, with a large black number lying across, forward of the middle.
   **C** (6137) [bus-gillig-exterior]
 - **Curb side at the front wheel.**  An amber lamp, a red "KNEELING" lamp, and a red
   "RAMP" lamp, between the wheel and the door.  **C** [bus-gillig-exterior]

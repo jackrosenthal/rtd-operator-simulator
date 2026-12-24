@@ -777,11 +777,11 @@ fn rear_end(b: &mut Builder, shell: &Shell) {
 /// Exhaust stack at the left rear corner, turned to the rear.
 fn exhaust(b: &mut Builder, shell: &Shell, l: f32) {
     let base = v3(-l + 0.34, 0.92, shell.roof_height(v2(-l + 0.34, 0.92)));
-    let end = base + v3(-0.20, 0.0, 0.34);
+    let end = base + v3(-0.20, 0.0, 0.24);
     b.set(Mat::Steel, 0x6e6a64);
     b.tube(
         &fillet(
-            &[base - v3(0.0, 0.0, 0.06), base + v3(0.0, 0.0, 0.30), end],
+            &[base - v3(0.0, 0.0, 0.06), base + v3(0.0, 0.0, 0.20), end],
             0.12,
             6,
         ),

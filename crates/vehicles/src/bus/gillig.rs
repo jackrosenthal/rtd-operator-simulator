@@ -567,43 +567,86 @@ fn roof(b: &mut Builder, shell: &Shell, spec: &VehicleSpec, short: bool) {
     }
     // Air conditioner intake over the engine.
     b.set(Mat::Satin, 0xe4e4e0);
-    let c = top(-l + 1.45, 0.0);
+    let c = top(-l + 0.71, -0.16);
     b.block(
-        c + v3(-0.55, -0.95, -0.06),
-        c + v3(0.55, 0.95, 0.012),
+        c + v3(-0.30, -0.83, -0.06),
+        c + v3(0.30, 0.83, 0.012),
         0.012,
     );
     let f = Flat::new(c + v3(0.0, 0.0, 0.014), Vec3::X, Vec3::Y);
     grille(
         b,
         &f,
-        &Region::rect(v2(-0.48, -0.86), v2(0.48, 0.86)),
+        &Region::rect(v2(-0.25, -0.77), v2(0.25, 0.77)),
         (Mat::Satin, 0xa9aaa6),
     );
-    // Exhaust stack on the street side, turned up and outward.
-    b.set(Mat::Steel, 0xb8a894);
-    let base = top(-l + 0.52, 0.86);
-    let path = fillet(
-        &[
-            base - v3(0.0, 0.0, 0.05),
-            base + v3(0.0, 0.0, 0.20),
-            base + v3(0.05, 0.24, 0.30),
-        ],
-        0.12,
-        6,
-    );
-    b.tube(&path, 0.062, 18);
+    exhaust(b, top(-l + 0.38, 0.93));
+}
+
+/// Low elbow at the street side's rear corner, with a flared outlet which
+/// opens to the rear.
+fn exhaust(b: &mut Builder, base: Vec3) {
     b.within(
-        Affine3A::from_rotation_translation(
-            Quat::from_rotation_z(PI * 0.5) * Quat::from_rotation_y(-0.35),
-            base + v3(0.05, 0.24, 0.30),
-        ),
+        Affine3A::from_rotation_translation(Quat::from_rotation_z(PI - 0.42), base),
         |b| {
-            b.set(Mat::Steel, 0x9a948c);
-            let outer = rounded_rect(v2(-0.15, -0.07), v2(0.15, 0.07), [0.01; 4], 1);
-            b.pipe(&[v3(-0.04, 0.0, 0.0), v3(0.26, 0.0, 0.0)], &outer, false);
-            b.set(Mat::Matte, 0x080808);
-            b.block(v3(0.255, -0.14, -0.06), v3(0.262, 0.14, 0.06), 0.0);
+            b.set(Mat::Matte, 0x141414);
+            b.lathe(
+                Vec3::ZERO,
+                Vec3::Z,
+                &[(0.115, -0.02), (0.115, 0.012), (0.06, 0.016)],
+                12,
+            );
+            let height = 0.175;
+            let throat = 0.25;
+            b.set(Mat::Satin, 0xaaa195);
+            let path = [
+                v3(0.0, 0.0, -0.05),
+                v3(0.0, 0.0, height),
+                v3(throat, 0.0, height),
+            ];
+            b.tube(&fillet(&path, 0.13, 8), 0.062, 18);
+            b.cylinder(
+                v3(throat - 0.04, 0.0, height),
+                v3(throat - 0.015, 0.0, height),
+                0.07,
+                18,
+            );
+            // Corners of the flare, around the throat and around the mouth, which
+            // turns back toward the rear.
+            let corners = |inset: f32| {
+                [
+                    (throat, 0.0, 0.066, 0.066),
+                    (throat + 0.25, -0.22, 0.27, 0.075),
+                ]
+                .map(|(x, turn, y, z)| {
+                    let (y, z) = (y - inset, z - inset);
+                    [(-y, -z), (y, -z), (y, z), (-y, z)]
+                        .map(|(y, z)| v3(x + turn * y, y, height + z))
+                })
+            };
+            b.set(Mat::Satin, 0xb4aea4);
+            let [near, far] = corners(0.0);
+            let [back, mouth] = corners(0.004);
+            for i in 0..4 {
+                let k = (i + 1) % 4;
+                b.quad([near[k], far[k], far[i], near[i]]);
+                b.quad([far[k], mouth[k], mouth[i], far[i]]);
+            }
+            b.set(Mat::Matte, 0x35302b);
+            for i in 0..4 {
+                let k = (i + 1) % 4;
+                b.quad([back[i], mouth[i], mouth[k], back[k]]);
+            }
+            b.quad(back);
+            b.set(Mat::Satin, 0x8c857c);
+            for t in [-0.5f32, 0.0, 0.5] {
+                let along = v3(0.16, 0.13 * t, 0.0);
+                let end = v3(throat + 0.242 - 0.058 * t, 0.26 * t, height);
+                let (up, side) = (v3(0.0, 0.0, 0.069), v3(0.0, 0.0015, 0.0));
+                let [a, d] = [end - along, end];
+                b.quad([a - up + side, a + up + side, d + up + side, d - up + side]);
+                b.quad([a - up - side, d - up - side, d + up - side, a + up - side]);
+            }
         },
     );
 }
