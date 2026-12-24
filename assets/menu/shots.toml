@@ -1,0 +1,163 @@
+# The pictures behind the menu.  `crates/game/src/show/shots.rs` describes the
+# fields.  Try changes with `RTD_SIM_SHOTS=<file> rtd-sim --menu-shots <folder>`.
+
+[[shot]]
+id = "union-station"
+caption = "Union Station"
+time = "sunset+20"
+festive = [12]
+field_of_view = 42
+frame = [0.3, 0.02]
+reach = 1500
+
+[shot.camera.orbit]
+center = { at = [39.753231, -105.000277], height = 9 }
+radius = 122
+height = 36
+bearings = [163, 149]
+
+[[shot]]
+id = "train-hall"
+caption = "{route} Line, Union Station's train hall"
+time = "sunrise+55"
+frame = [0.3, -0.05]
+reach = 1500
+cue = { route = "G", headsign = "Union Station", at = [39.753772, -105.000812], seconds = 13 }
+
+[shot.camera.glide]
+from = { at = [39.75525, -104.99900], height = 34 }
+to = { at = [39.75480, -104.99935], height = 22 }
+look = [{ at = [39.75375, -105.00050], height = 6 }, { at = [39.75375, -105.00050], height = 6 }]
+
+[[shot]]
+id = "colfax-capitol"
+caption = "Route {route}, East Colfax at the Capitol"
+time = "sunset-60"
+field_of_view = 46
+frame = [0.3, -0.02]
+cue = { route = "15", headsign = "Union Station", at = [39.74014, -104.98600], seconds = 5 }
+
+[shot.camera.glide]
+from = { at = [39.74016, -104.98735], height = 21 }
+to = { at = [39.74013, -104.98700], height = 16 }
+look = [{ at = [39.73990, -104.98554], height = 25 }, { at = [39.73990, -104.98554], height = 25 }]
+
+[[shot]]
+id = "us36-flatirons"
+caption = "{route}, US 36 toward the Flatirons"
+time = "sunrise+40"
+frame = [0.45, -0.25]
+reach = 6000
+cue = { route = "FF1", headsign = "Boulder", at = [39.97438, -105.20802], seconds = 10 }
+
+[shot.camera.follow]
+behind = [42, 34]
+aside = [-9, -12]
+height = [13, 9]
+
+[[shot]]
+id = "boulder-canyon-snow"
+caption = "{route}, Boulder Canyon"
+time = "9:00"
+weather = "snow"
+months = [11, 12, 1, 2, 3, 4]
+frame = [0.33, -0.1]
+cue = { route = "NB1", at = [40.00457, -105.40584], seconds = 10 }
+
+[shot.camera.follow]
+behind = [-38, -30]
+aside = [10, 8]
+height = [11, 8]
+
+[[shot]]
+id = "boulder-canyon"
+caption = "{route}, Boulder Canyon"
+time = "10:30"
+months = [5, 6, 7, 8, 9, 10]
+frame = [0.33, -0.1]
+cue = { route = "NB1", at = [40.00457, -105.40584], seconds = 10 }
+
+[shot.camera.follow]
+behind = [-38, -30]
+aside = [10, 8]
+height = [11, 8]
+
+[[shot]]
+id = "airport"
+caption = "{route} Line, Denver Airport"
+time = "sunrise+75"
+frame = [0.3, 0.05]
+reach = 3500
+cue = { route = "A", headsign = "Airport", at = [39.84550, -104.67405], seconds = 7 }
+
+[shot.camera.glide]
+from = { at = [39.84360, -104.67530], height = 58 }
+to = { at = [39.84470, -104.67490], height = 44 }
+look = [{ at = [39.84760, -104.67380], height = 25 }, { at = [39.84760, -104.67380], height = 25 }]
+
+[[shot]]
+id = "light-rail"
+caption = "{route} Line, along the South Platte"
+time = "sunset-45"
+frame = [0.3, -0.2]
+reach = 3500
+cue = { route = "W", headsign = "Union Station", at = [39.74705, -105.01300], seconds = 10 }
+
+[shot.camera.follow]
+behind = [92, 78]
+aside = [30, 24]
+height = [21, 15]
+
+[[shot]]
+id = "downtown-boulder"
+caption = "{route}, Downtown Boulder Station"
+time = "sunrise+80"
+field_of_view = 46
+frame = [0.02, -0.3]
+reach = 6000
+cue = { route = "JUMP", at = [40.01691, -105.27685], seconds = 9 }
+
+[shot.camera.orbit]
+center = { at = [40.01700, -105.27688], height = 3 }
+radius = 62
+height = 21
+bearings = [343, 352]
+
+[[shot]]
+id = "sixteenth-street"
+caption = "{route}, 16th Street at the Daniels & Fisher Tower"
+time = "sunset-50"
+field_of_view = 50
+frame = [0.3, -0.55]
+cue = { route = "FreeRide", headsign = "Union Station", at = [39.74690, -104.99440], seconds = 10 }
+
+[shot.camera.follow]
+behind = [42, 34]
+aside = [7, 6]
+height = [13, 10.5]
+
+[[shot]]
+id = "civic-center"
+caption = "Civic Center and the Capitol"
+time = "sunset-25"
+frame = [0.3, 0.05]
+reach = 2500
+
+[shot.camera.glide]
+from = { at = [39.73905, -104.99040], height = 46 }
+to = { at = [39.73915, -104.98900], height = 34 }
+look = [{ at = [39.739237, -104.984847], height = 40 }, { at = [39.739237, -104.984847], height = 40 }]
+
+[[shot]]
+id = "downtown-night"
+caption = "Downtown Denver"
+time = "sunset+40"
+weather = "clear"
+field_of_view = 36
+frame = [0.25, 0]
+reach = 2600
+
+[shot.camera.glide]
+from = { at = [39.7575, -105.0092], height = 122 }
+to = { at = [39.7564, -105.0076], height = 100 }
+look = [{ at = [39.7478, -104.9945], height = 70 }, { at = [39.7478, -104.9945], height = 70 }]

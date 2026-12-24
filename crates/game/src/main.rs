@@ -13,6 +13,7 @@ mod log;
 mod play;
 mod save;
 mod scenario;
+mod show;
 mod sim;
 mod sound;
 mod strip;
@@ -58,6 +59,16 @@ struct Cli {
     /// With --rehearse, seconds which the scripted player takes to react.
     #[arg(long, default_value_t = 0.25)]
     reaction: f64,
+    /// Write pictures of each shot behind the menu into a folder: the start, the
+    /// middle, and the end.
+    #[arg(long, value_name = "FOLDER")]
+    menu_shots: Option<PathBuf>,
+    /// With --menu-shots, only these shots.
+    #[arg(long, value_delimiter = ',')]
+    only: Vec<String>,
+    /// With --menu-shots, the quality.
+    #[arg(long, value_enum)]
+    quality: Option<config::Preset>,
     /// With --screenshot, draw a screen of the game instead of the bare scene:
     /// title, welcome, lessons, work, suggested, career, settings, controls, missing, play,
     /// pause, terminal, riders, duties, walk, bags, or debrief.
@@ -134,6 +145,7 @@ fn main() -> Result<()> {
     } else if cli.screenshot.is_none()
         && cli.strip.is_none()
         && cli.rehearse.is_none()
+        && cli.menu_shots.is_none()
         && !cli.autopilot
         && cli.walkthrough.is_none()
     {
@@ -163,6 +175,13 @@ fn main() -> Result<()> {
             cli.size,
             cli.reaction,
         );
+    }
+    if let Some(folder) = &cli.menu_shots {
+        let mut config = config;
+        if let Some(q) = cli.quality {
+            config.graphics.preset = q;
+        }
+        return show::strip::draw(config, dir, folder, &cli.only, cli.size, cli.costs);
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);

@@ -129,6 +129,11 @@ impl World {
         self.stream.tiles.get(id)
     }
 
+    /// Whether the map has a tile, loaded or not.
+    pub fn covers(&self, id: TileId) -> bool {
+        self.stream.covers(id)
+    }
+
     pub fn tiles(&self) -> impl Iterator<Item = &Arc<LoadedTile>> {
         self.stream.tiles.iter()
     }

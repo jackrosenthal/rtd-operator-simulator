@@ -56,6 +56,11 @@ impl Identity {
         BOOK.plates.get(&self.number).map(String::as_str)
     }
 
+    /// 0 fresh from the wash to 1 long ago.
+    pub(crate) fn since_wash(&self) -> f32 {
+        (self.number as f32 * 0.618).fract()
+    }
+
     fn fill(&self, text: &str) -> String {
         text.replace("{number}", &self.number.to_string())
             .replace("{suffix}", &self.garage)

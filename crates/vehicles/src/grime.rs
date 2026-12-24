@@ -4,6 +4,7 @@ use glam::{Vec2, Vec3};
 use rtd_render::{Image, MeshData};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
+use crate::livery::Identity;
 use crate::model::{Body, VehicleModel};
 use crate::parts::v2;
 use crate::skin::Chart;
@@ -24,6 +25,21 @@ pub(crate) enum Film {
 
 impl Film {
     pub const ALL: [Film; 3] = [Film::Light, Film::Heavy, Film::Salt];
+
+    /// What `who` wears.  Some vehicles are due for a wash.
+    pub fn worn(model: &VehicleModel, who: &Identity, snow_cover: f32) -> Self {
+        let days = who.since_wash();
+        let rail = model.shells.iter().any(|s| matches!(s.body, Body::Rail(_)));
+        // Trains go longer without a wash in winter.
+        let spread = if rail { 0.04 } else { 0.5 };
+        if snow_cover > 0.05 + spread * days {
+            Film::Salt
+        } else if days > 0.6 {
+            Film::Heavy
+        } else {
+            Film::Light
+        }
+    }
 
     /// Road film, spray behind the wheels, and streaks.
     fn amounts(self, rail: bool) -> [f32; 3] {

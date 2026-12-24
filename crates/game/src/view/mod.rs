@@ -8,16 +8,19 @@ mod crowd;
 mod displays;
 mod fleet;
 pub mod lot;
+pub mod outdoors;
 pub mod own;
 mod props;
+pub mod set;
 mod shop;
 mod signals;
 pub mod switches;
 pub mod tiles;
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use glam::{DVec3, Quat, Vec3};
+use glam::{DVec2, DVec3, Quat, Vec3};
 use rtd_core::vehicle::VehicleSpec;
 use rtd_procgen::buildings::district;
 use rtd_procgen::palette::{Lamp, Palette};
@@ -37,6 +40,7 @@ use bodies::Body;
 use camera::{Look, Mode, Rig, Subject};
 use crowd::People;
 use fleet::Drawn;
+use outdoors::Outdoors;
 use props::Props;
 use shop::Shop;
 use tiles::Tiles;
@@ -63,6 +67,8 @@ pub struct View {
     lamp: [MeshHandle; 2],
     own: Option<Own>,
     fleet: FxHashMap<VehicleId, Drawn>,
+    /// Some vehicle near the camera is not in the scene yet.
+    absent: bool,
     pub people: People,
     props: Props,
     lot: lot::Lot,
@@ -115,6 +121,7 @@ impl View {
             lamp,
             own: None,
             fleet: FxHashMap::default(),
+            absent: false,
             marker,
             last: None,
         }
@@ -143,11 +150,12 @@ impl View {
         self.rig.rider = sim.cabins.first().and_then(|c| c.outlook());
         if shop::modeled(&sim.spec) && !matches!(self.own, Some(Own::Modeled(_))) {
             let livery = sim.job.livery.as_deref();
+            let snow = self.scene.environment.weather.snow_cover;
             // The operator sees only the first car up close.
             let cars: Vec<_> = identities(sim)
                 .into_iter()
                 .enumerate()
-                .map(|(i, who)| Some((self.shop.get(&sim.spec, i == 0, &who, livery)?, who)))
+                .map(|(i, who)| Some((self.shop.get(&sim.spec, i == 0, &who, livery, snow)?, who)))
                 .collect();
             if let Some(cars) = cars.into_iter().collect() {
                 self.drop_own();
@@ -192,9 +200,8 @@ impl View {
 
     /// Waits for models and people, for a picture.
     pub fn finish(&mut self, sim: &Sim) {
-        self.set_sky(sim);
         let eye = self.camera(sim, 1.0).position.truncate();
-        self.scene.environment.city_glow = district::city_glow(eye.as_vec2());
+        self.set_sky(&Outdoors::of(sim, 1.0), eye);
         self.tiles.fineness = 1.0 / f64::from(self.renderer.settings().lod_bias);
         self.tiles.finish(&mut self.scene, eye);
         self.shop.finish();
@@ -212,7 +219,7 @@ impl View {
     /// everything is there.
     pub fn prepare(&mut self, sim: &Sim, tiles: Vec<TileEvent>) -> bool {
         self.load(sim, 0.02, tiles);
-        let began = std::time::Instant::now();
+        let began = Instant::now();
         while self.tiles.waiting() > 0 && began.elapsed().as_millis() < 10 {
             self.load(sim, 0.0, Vec::new());
         }
@@ -225,20 +232,24 @@ impl View {
 
     /// Takes streamed tiles, and adds what the worker threads finished.
     pub fn load(&mut self, sim: &Sim, dt: f32, tiles: Vec<TileEvent>) {
-        self.set_sky(sim);
         let eye = self.camera(sim, 1.0).position.truncate();
-        self.scene.environment.city_glow = district::city_glow(eye.as_vec2());
+        self.load_around(&Outdoors::of(sim, 1.0), eye, dt, tiles);
+    }
+
+    fn load_around(&mut self, out: &Outdoors<'_>, eye: DVec2, dt: f32, tiles: Vec<TileEvent>) {
+        self.set_sky(out, eye);
         let quality = self.renderer.settings();
         self.tiles.fineness = 1.0 / f64::from(quality.lod_bias);
         self.tiles
-            .update(&mut self.scene, sim, quality, eye, dt, tiles);
+            .update(&mut self.scene, out, quality, eye, dt, tiles);
     }
 
-    fn set_sky(&mut self, sim: &Sim) {
+    fn set_sky(&mut self, out: &Outdoors<'_>, eye: DVec2) {
         let env = &mut self.scene.environment;
-        env.unix_time = crate::weather::unix_time(sim.job.date, sim.time);
-        env.weather = sim.weather.sky(sim.time);
-        env.weather.snow_cover = (sim.weather.conditions(sim.time).snow * 9.0).min(1.0);
+        env.city_glow = district::city_glow(eye.as_vec2());
+        env.unix_time = crate::weather::unix_time(out.date, out.time);
+        env.weather = out.weather.sky(out.time);
+        env.weather.snow_cover = (out.weather.conditions(out.time).snow * 9.0).min(1.0);
     }
 
     /// Moves everything to the state between the last two physics steps.
@@ -277,10 +288,11 @@ impl View {
             let length = sim.spec.length / sim.poses(f).len() as f32;
             let rear = position - (r * Vec3::X * length).as_dvec3();
             let width = f64::from(sim.spec.width);
-            let own = spray(sim, rear, r, sim.speed(), width);
+            let wet = sim.weather.sky(sim.time).wetness;
+            let own = spray(wet, rear, r, sim.speed(), width);
             self.scene.spray.extend(own);
         }
-        let mut drivers = self.place_fleet(sim, f, eye, dt);
+        let mut drivers = self.place_fleet(&Outdoors::of(sim, f), eye, dt, None);
         let props = sim.street.as_ref().map_or(&[][..], |s| s.traffic.props());
         self.scene.label = "road work";
         self.props
@@ -317,17 +329,29 @@ impl View {
         }
     }
 
-    /// Moves the other vehicles, and tells who drives those close by.
-    fn place_fleet(&mut self, sim: &Sim, f: f64, eye: DVec3, dt: f32) -> Vec<fleet::Driver> {
+    /// Moves the other vehicles, and tells who drives those close by.  With a
+    /// `limit`, new vehicles wait for their models, and for the next call once
+    /// the time is over.
+    fn place_fleet(
+        &mut self,
+        out: &Outdoors<'_>,
+        eye: DVec3,
+        dt: f32,
+        limit: Option<Duration>,
+    ) -> Vec<fleet::Driver> {
+        let began = Instant::now();
+        self.absent = false;
         let mut drivers = Vec::new();
-        let Some(street) = &sim.street else {
+        let Some(traffic) = out.traffic else {
             return drivers;
         };
-        // Traffic moves ten times a second.
-        let t = sim.tick_fraction(f);
-        let grime = road_film(&sim.weather, sim.time);
+        let t = out.tick;
+        let grime = road_film(out.weather, out.time);
+        let wet = out.weather.sky(out.time).wetness;
+        let snow = self.scene.environment.weather.snow_cover;
+        let ambient = crate::devices::ambient(out.date, out.time, out.weather);
         let mut gone: Vec<VehicleId> = self.fleet.keys().copied().collect();
-        for v in street.traffic.vehicles() {
+        for v in traffic.vehicles() {
             let away = v.front().distance(eye);
             if away > FLEET_REACH || v.presence < 0.1 {
                 continue;
@@ -339,13 +363,13 @@ impl View {
                 let rear = pose.position - (r * Vec3::X * s.length as f32).as_dvec3();
                 self.scene
                     .spray
-                    .extend(spray(sim, rear, r, v.speed, s.width));
+                    .extend(spray(wet, rear, r, v.speed, s.width));
             }
             let spec = v
                 .service
                 .as_ref()
                 .and_then(|s| s.spec)
-                .map(|s| &sim.schedule.curated.specs[s.0 as usize]);
+                .map(|s| &out.schedule.curated.specs[s.0 as usize]);
             let drawn = self.fleet.remove(&v.id);
             self.scene.label = if spec.is_some() {
                 "buses and trains"
@@ -354,6 +378,10 @@ impl View {
             };
             let drawn = match (drawn, spec) {
                 (Some(d @ Drawn::Modeled(_)), _) => d,
+                (None, _) if limit.is_some_and(|l| began.elapsed() > l) => {
+                    self.absent = true;
+                    continue;
+                }
                 (drawn, Some(spec)) if shop::modeled(spec) => {
                     let count = if crate::sim::is_rail(spec.class) {
                         v.sections.len()
@@ -365,7 +393,7 @@ impl View {
                         .map(|i| {
                             let number = numbers.and_then(|n| n.get(i).copied());
                             let who = numbered(spec, number);
-                            Some((self.shop.get(spec, false, &who, None)?, who))
+                            Some((self.shop.get(spec, false, &who, None, snow)?, who))
                         })
                         .collect();
                     match (cars.into_iter().collect::<Option<Vec<_>>>(), drawn) {
@@ -382,6 +410,10 @@ impl View {
                             Drawn::Modeled(units.collect())
                         }
                         (None, Some(old)) => old,
+                        (None, None) if limit.is_some() => {
+                            self.absent = true;
+                            continue;
+                        }
                         (None, None) => self.plain(v, spec),
                     }
                 }
@@ -392,6 +424,7 @@ impl View {
                         continue;
                     };
                     if !self.road.ready(model) {
+                        self.absent = true;
                         continue;
                     }
                     let occupied = v.activity != rtd_traffic::Activity::Parked;
@@ -404,8 +437,8 @@ impl View {
             };
             let mut drawn = drawn;
             let sign = v.service.as_ref().filter(|s| s.on_trip).map(|s| {
-                let net = &sim.schedule.net;
-                let trip = &net.trips[sim.day.vehicle(s.vehicle).trips[s.trip].ix()];
+                let net = &out.schedule.net;
+                let trip = &net.trips[out.day.vehicle(s.vehicle).trips[s.trip].ix()];
                 let pattern = &net.patterns[trip.pattern.ix()];
                 let route = &net.routes[pattern.route.ix()];
                 (route.short_name.as_str(), pattern.headsign.as_str())
@@ -414,13 +447,13 @@ impl View {
             let at = fleet::Moment {
                 t,
                 away,
-                time: sim.time,
+                time: out.time,
                 due: v.service.as_ref().filter(|s| !s.on_trip).map(|s| {
-                    let trip = sim.day.vehicle(s.vehicle).trips[s.trip];
-                    f64::from(sim.schedule.net.trips[trip.ix()].start.0)
+                    let trip = out.day.vehicle(s.vehicle).trips[s.trip];
+                    f64::from(out.schedule.net.trips[trip.ix()].start.0)
                 }),
                 dt,
-                ambient: crate::devices::daylight(sim),
+                ambient,
             };
             drivers.extend(drawn.driver(v, at));
             drawn.update(&mut self.scene, v, sign, up, at);
@@ -495,8 +528,7 @@ fn numbered(spec: &VehicleSpec, number: Option<u32>) -> Identity {
 }
 
 /// Mist that a vehicle's tires throw up from a wet road.
-fn spray(sim: &Sim, rear: DVec3, heading: Quat, speed: f64, width: f64) -> Option<Spray> {
-    let wet = sim.weather.sky(sim.time).wetness;
+fn spray(wet: f32, rear: DVec3, heading: Quat, speed: f64, width: f64) -> Option<Spray> {
     let amount =
         ((wet - 0.35) / 0.4).clamp(0.0, 1.0) * ((speed as f32 - 7.0) / 18.0).clamp(0.0, 1.0);
     (amount > 0.02).then(|| Spray {

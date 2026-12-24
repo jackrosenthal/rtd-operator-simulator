@@ -37,6 +37,7 @@ struct Order {
     key: Key,
     spec: VehicleSpec,
     who: Identity,
+    snow_cover: f32,
 }
 
 pub struct Shop {
@@ -55,6 +56,9 @@ impl Shop {
             let mut bench = Bench::default();
             for o in inbox {
                 let product = bench.build(&up, &o);
+                product
+                    .uploaded
+                    .prepare(&product.model, &up, &o.who, o.snow_cover);
                 if out.send((o.key, product)).is_err() {
                     return;
                 }
@@ -74,6 +78,7 @@ impl Shop {
         player: bool,
         who: &Identity,
         livery: Option<&str>,
+        snow_cover: f32,
     ) -> Option<Arc<Product>> {
         for (key, product) in self.finished.try_iter() {
             self.shelf.insert(key, Some(product));
@@ -91,6 +96,7 @@ impl Shop {
             key: key.clone(),
             spec: spec.clone(),
             who: who.clone(),
+            snow_cover,
         };
         self.shelf.insert(key, None);
         let _ = self.orders.send(order);

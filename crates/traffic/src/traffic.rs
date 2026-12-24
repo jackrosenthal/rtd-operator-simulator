@@ -7,7 +7,7 @@ use rand_pcg::Pcg32;
 use rtd_core::network::Network;
 use rtd_core::vehicle::{Blinker, VehicleSpec, VehicleState};
 use rtd_core::world::{Control, JunctionIx, RoadGraph};
-use rtd_schedule::{Curated, Day, Schedule, VehicleIx};
+use rtd_schedule::{Curated, Day, Placement, Schedule, VehicleIx};
 use rtd_world::{Turn, World};
 use rustc_hash::FxHashMap;
 
@@ -505,6 +505,12 @@ impl Traffic {
 
     pub fn vehicle(&self, id: VehicleId) -> Option<&Vehicle> {
         self.vehicles.iter().find(|v| v.id == id)
+    }
+
+    /// Where a scheduled bus or train is at a time, with the usual delays.
+    pub fn whereabouts(&mut self, v: VehicleIx, time: f64) -> Option<Placement> {
+        let day = self.day.clone();
+        Some(self.fleets[RTD].ghost(&day, v, time)?.0)
     }
 
     /// What happened in the last step.

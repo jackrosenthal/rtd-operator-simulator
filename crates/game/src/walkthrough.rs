@@ -83,6 +83,7 @@ pub fn run(
     config.graphics.render_scale = Some(0.4);
     config.graphics.view_distance = 800.0;
     config.graphics.mirrors = false;
+    config.graphics.live_menu = !quick;
     config.sound.master = 0.0;
     config.bindings = Bindings::default();
     config.play.training_offered = false;

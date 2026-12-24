@@ -217,6 +217,10 @@ impl Streamer {
         })
     }
 
+    pub fn covers(&self, id: TileId) -> bool {
+        self.available.contains(&id)
+    }
+
     pub fn update(&mut self, focuses: &[Focus], events: &mut Vec<TileEvent>) {
         while let Ok((id, tile)) = self.results.try_recv() {
             self.receive(id, tile, events);

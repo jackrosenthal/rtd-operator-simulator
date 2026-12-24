@@ -276,6 +276,11 @@ impl Renderer {
         self.lamp_map.hurry = true;
     }
 
+    /// Uploads as much as a frame does, for screens which draw no scene.
+    pub fn trickle_uploads(&mut self) {
+        self.upload(self.settings.upload_budget);
+    }
+
     fn upload(&mut self, budget: u64) {
         for command in self.uploader.take(budget) {
             match command {

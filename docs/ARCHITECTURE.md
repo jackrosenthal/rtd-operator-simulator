@@ -393,6 +393,20 @@ mouse, writes a picture of every step, and lists the time and the key presses
 of each.  `--lessons 2,3` picks lessons, and `--reaction 0.4` makes the player
 slower.
 
+## Views behind the menu
+
+`crates/game/src/show` draws the city behind the title.  `assets/menu/shots.toml`
+lists the shots, each with a time, the weather, a path for the camera, and a
+scheduled vehicle which has to come by.  To draw the start, the middle, and the
+end of a shot with the menu on top, run:
+
+```sh
+rtd-sim --menu-shots pictures --only airport,train-hall --quality medium
+```
+
+To try changes without a build, point `RTD_SIM_SHOTS` at a copy of the list.
+`--costs` adds the draws, triangles, and memory of each shot.
+
 ## Frame time
 
 `Renderer::timings` gives the milliseconds that the graphics card spent on each

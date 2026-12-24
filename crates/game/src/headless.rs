@@ -286,7 +286,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
 }
 
 /// Megabytes on the graphics card by name, and those in main memory.
-fn print_memory(view: &View) {
+pub fn print_memory(view: &View) {
     let card = view.renderer.memory();
     let mb = |bytes: u64| bytes as f64 / 1e6;
     println!("\n{:<32}{:>8}{:>8}", "megabytes", "held", "spare");
@@ -327,7 +327,7 @@ fn print_work(view: &View, pixels: u32) {
 
 /// Draws and thousands of triangles per frame by source and view, and the
 /// largest meshes.
-fn print_costs(costs: &[Cost], frames: u32) {
+pub fn print_costs(costs: &[Cost], frames: u32) {
     let mut views: Vec<&str> = costs.iter().map(|c| c.view).collect();
     views.dedup();
     let mut seen = std::collections::HashSet::new();
@@ -404,6 +404,8 @@ pub fn screen(
         game.frame(dt, raw, glam::Vec2::ZERO, capture.target());
     };
     game.open(name, &work.route, Some(job))?;
+    // The city behind the menu starts with the first frame.
+    frame(&mut game, 0.02);
     while game.busy() {
         frame(&mut game, 0.02);
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -459,6 +461,9 @@ pub fn screen(
         }
         game.load(events);
         game.view_mut().renderer.flush_uploads();
+    }
+    if let (Some(show), view) = game.show_mut() {
+        show.advance(view, 5.0);
     }
     // Long steps let the exposure settle.
     for _ in 0..6 {

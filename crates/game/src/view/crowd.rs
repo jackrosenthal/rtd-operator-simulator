@@ -2,6 +2,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec3, Quat, Vec3};
@@ -13,11 +14,12 @@ use rtd_people::{
     ABOARD, Appearance, Cast, Character, Crowd, Grip, Kind, Prop, SeatShape, Stage, Tailor, Task,
     in_bay, on_ground, sky_aboard,
 };
-use rtd_render::{Scene, Transform, Uploader};
+use rtd_render::{Camera, Scene, Transform, Uploader};
 use rtd_traffic::{Walker, WalkerKind, With};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::fleet::{Driver, Post};
+use super::outdoors::Outdoors;
 use crate::sim::{PLAYER, Sim};
 
 const REACH: f64 = 250.0;
@@ -82,6 +84,27 @@ impl People {
             out,
             finished,
         }
+    }
+
+    /// Nobody yet, dressed by the same tailor.
+    pub fn beside(&self) -> Self {
+        let (out, finished) = unbounded();
+        Self {
+            tailor: self.tailor.clone(),
+            crowd: Crowd::new(),
+            thrift: self.thrift,
+            known: FxHashMap::default(),
+            walkers: FxHashMap::default(),
+            waiting: Vec::new(),
+            busy: 0,
+            out,
+            finished,
+        }
+    }
+
+    /// Whether everybody has a body.
+    pub fn dressed(&self) -> bool {
+        self.busy == 0 && self.waiting.is_empty()
     }
 
     pub fn clear(&mut self, scene: &mut Scene) {
@@ -193,16 +216,53 @@ impl People {
             attend(&mut stage, r, sim);
             near.push((r.id.0, stage, floor));
         }
-        self.pass_by(sim, f, eye, &mut near);
-        for d in drivers {
-            self.drive(d, warmth(sim), &mut near);
-        }
+        let out = Outdoors::of(sim, f);
         if let Some(a) = sim.riders.attendant(PLAYER)
             && (eye - a.pos).truncate().length() > 1.0
         {
-            self.work(sim, a, &mut near);
+            self.work(sim, a, warmth(&out), &mut near);
         }
         self.lay_out_bags(scene, sim);
+        self.join(scene, &out, eye, DVec3::ZERO, drivers, dt, near);
+    }
+
+    /// Shows only `drivers` and the passersby in front of `camera`.
+    pub fn stroll(
+        &mut self,
+        scene: &mut Scene,
+        out: &Outdoors<'_>,
+        camera: &Camera,
+        drivers: &[Driver],
+        dt: f32,
+        limit: Duration,
+    ) {
+        let began = Instant::now();
+        while began.elapsed() < limit
+            && let Ok((id, c)) = self.finished.try_recv()
+        {
+            self.take(scene, id, c);
+        }
+        let ahead = (camera.rotation * Vec3::X).as_dvec3();
+        self.join(scene, out, camera.position, ahead, drivers, dt, Vec::new());
+    }
+
+    /// Adds passersby and `drivers` to the riders `near`, and poses everybody.
+    /// Passersby on the far side of `eye` from `ahead` stay away.
+    #[allow(clippy::too_many_arguments)]
+    fn join(
+        &mut self,
+        scene: &mut Scene,
+        out: &Outdoors<'_>,
+        eye: DVec3,
+        ahead: DVec3,
+        drivers: &[Driver],
+        dt: f32,
+        mut near: Vec<(u64, Stage, f32)>,
+    ) {
+        self.pass_by(out, eye, ahead, &mut near);
+        for d in drivers {
+            self.drive(d, warmth(out), &mut near);
+        }
         let ids: FxHashSet<u64> = near.iter().map(|n| n.0).collect();
         self.known.retain(|id, _| ids.contains(&id.0));
         self.walkers
@@ -224,19 +284,24 @@ impl People {
     }
 
     /// Adds the people on the sidewalks near `eye`.
-    fn pass_by(&mut self, sim: &Sim, f: f64, eye: DVec3, near: &mut Vec<(u64, Stage, f32)>) {
-        let Some(street) = &sim.street else { return };
-        let mut walkers: Vec<(f64, &Walker)> = street
-            .traffic
+    fn pass_by(
+        &mut self,
+        out: &Outdoors<'_>,
+        eye: DVec3,
+        ahead: DVec3,
+        near: &mut Vec<(u64, Stage, f32)>,
+    ) {
+        let Some(traffic) = out.traffic else { return };
+        let mut walkers: Vec<(f64, &Walker)> = traffic
             .walkers()
             .iter()
-            .filter(|w| w.presence > 0.3)
+            .filter(|w| w.presence > 0.3 && (w.position - eye).dot(ahead) >= 0.0)
             .map(|w| (w.position.distance(eye), w))
             .filter(|w| w.0 < PASSING)
             .collect();
         walkers.sort_by(|a, b| a.0.total_cmp(&b.0));
         walkers.truncate((PASSERSBY as f32 / self.thrift.max(1.0)) as usize);
-        let warmth = warmth(sim);
+        let warmth = warmth(out);
         let known = &mut self.walkers;
         for (_, w) in &walkers {
             let id = WALKER + u64::from(w.id.0);
@@ -255,7 +320,7 @@ impl People {
         for (_, w) in walkers {
             let id = WALKER + u64::from(w.id.0);
             let ground = known[&id];
-            let (p, heading) = w.at(f);
+            let (p, heading) = w.at(out.tick);
             let mut stage = Stage::standing(Transform::at(ground));
             stage.position = (p - ground).as_vec3();
             stage.facing = heading as f32;
@@ -285,8 +350,7 @@ impl People {
     }
 
     /// Shows the operator beside the vehicle.
-    fn work(&mut self, sim: &Sim, a: &Attendant, near: &mut Vec<(u64, Stage, f32)>) {
-        let warmth = warmth(sim);
+    fn work(&mut self, sim: &Sim, a: &Attendant, warmth: f32, near: &mut Vec<(u64, Stage, f32)>) {
         let ground = sim.on_ground(a.pos);
         let anchor = *self.walkers.entry(AFOOT).or_insert_with(|| {
             let look = Order::Shared(AFOOT, Kind::Operator, super::fleet::PLAYER_SEAT, warmth);
@@ -462,8 +526,8 @@ fn bicycle(r: &Rider) -> Option<Prop> {
 }
 
 /// Freezing weather calls for all layers.
-fn warmth(sim: &Sim) -> f32 {
-    ((15.0 - sim.weather.temperature(sim.time)) / 25.0).clamp(0.0, 1.0)
+fn warmth(out: &Outdoors<'_>) -> f32 {
+    ((15.0 - out.weather.temperature(out.time)) / 25.0).clamp(0.0, 1.0)
 }
 
 fn kind(k: WalkerKind) -> Kind {

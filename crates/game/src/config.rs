@@ -20,7 +20,7 @@ pub struct Config {
     pub bindings: Bindings,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "kebab-case")]
 pub enum Preset {
     Low,
@@ -64,6 +64,8 @@ pub struct Graphics {
     pub frame_limit: u32,
     pub fullscreen: bool,
     pub ui_scale: f32,
+    /// Shows the city behind the title.
+    pub live_menu: bool,
 }
 
 impl Default for Graphics {
@@ -85,6 +87,7 @@ impl Default for Graphics {
             frame_limit: 60,
             fullscreen: false,
             ui_scale: 1.0,
+            live_menu: true,
         }
     }
 }
@@ -109,6 +112,17 @@ impl Graphics {
             1200.0
         };
         tracing::info!("chose {:?} graphics for {adapter}", self.preset);
+    }
+
+    /// Meters of streets behind the title.  Few pictures load at once, and only
+    /// in the direction of the camera.
+    pub fn menu_distance(&self) -> f64 {
+        match self.preset {
+            Preset::Low => 1200.0,
+            Preset::Medium => 1800.0,
+            Preset::High => 2600.0,
+            Preset::Ultra => 3500.0,
+        }
     }
 
     pub fn renderer(&self) -> rtd_render::Settings {

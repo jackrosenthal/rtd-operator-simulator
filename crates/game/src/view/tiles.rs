@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
@@ -30,8 +30,8 @@ use rtd_world::{Conditions, LoadedTile, TileEvent};
 use rustc_hash::FxHashMap;
 
 use super::clocks::Clocks;
+use super::outdoors::Outdoors;
 use super::signals::Signals;
-use crate::sim::Sim;
 
 /// Landmarks smaller than this fraction of their distance are left out.
 const TINY: f64 = 0.004;
@@ -43,7 +43,9 @@ const BLOCK: f64 = 90.0;
 const EARLY: f64 = 60.0;
 /// 1/tan(fov/2), with which the renderer turns the radius over the distance
 /// into the size that chooses a level.
-const ZOOM: f64 = 1.8;
+pub const ZOOM: f64 = 1.8;
+/// Rings of tiles to look at for the edge of the loaded land.
+const FARTHEST: i32 = 24;
 /// Signals and gates farther away keep still.
 const WATCHED: f64 = 450.0;
 
@@ -152,12 +154,12 @@ pub struct Tiles {
     palette: Arc<Palette>,
     paint: Arc<GroundMaterials>,
     monuments: Arc<landmarks::Materials>,
-    pool: rayon::ThreadPool,
+    pool: Arc<rayon::ThreadPool>,
     stock: Option<Arc<Stock>>,
     /// Streets and day of the year of the stock.
     key: Option<(usize, u32)>,
     /// Counts sessions, so that late products of the last one are dropped.
-    epoch: u32,
+    epoch: Arc<AtomicU32>,
     /// Products, each with the epoch which ordered it.
     done: (Sender<Parcel>, Receiver<Parcel>),
     entries: FxHashMap<TileId, Entry>,
@@ -177,7 +179,17 @@ pub struct Tiles {
     pub fineness: f64,
     /// Whether street furniture came or went since `fixtures`.
     refurnished: bool,
+    /// Where a camera on a known path goes.  Detail then follows the path
+    /// instead of the camera, so that no mesh changes on the way.
+    pub path: Vec<DVec2>,
+    /// Scales the distance of landmarks for a lens longer than the usual one,
+    /// e.g., 0.7 at 43 degrees.
+    pub lens: f64,
+    /// The tiles which such a camera sees, however far away.
+    pub sight: Option<Sight>,
 }
+
+type Sight = Box<dyn Fn(TileId) -> bool + Send>;
 
 /// Bytes of finished meshes which may wait for the graphics card.
 const BACKLOG: u64 = 256 << 20;
@@ -230,15 +242,17 @@ impl Tiles {
         Self {
             paint: Arc::new(GroundMaterials::new(up)),
             monuments: Arc::new(landmarks::Materials::new(up, &palette)),
-            pool: rayon::ThreadPoolBuilder::new()
-                .num_threads((threads / 4).clamp(1, 6))
-                .thread_name(|i| format!("scenery-{i}"))
-                .build()
-                .expect("worker threads"),
+            pool: Arc::new(
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads((threads / 4).clamp(1, 6))
+                    .thread_name(|i| format!("scenery-{i}"))
+                    .build()
+                    .expect("worker threads"),
+            ),
             palette,
             stock: None,
             key: None,
-            epoch: 0,
+            epoch: Arc::default(),
             done: unbounded(),
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
@@ -255,7 +269,78 @@ impl Tiles {
             fineness: 1.0,
             refurnished: false,
             rushed: Arc::default(),
+            path: Vec::new(),
+            lens: 1.0,
+            sight: None,
         }
+    }
+
+    /// Empty land with the same materials and workers.
+    pub fn beside(&self) -> Self {
+        Self {
+            palette: self.palette.clone(),
+            paint: self.paint.clone(),
+            monuments: self.monuments.clone(),
+            pool: self.pool.clone(),
+            stock: self.stock.clone(),
+            key: self.key,
+            epoch: Arc::default(),
+            done: unbounded(),
+            entries: FxHashMap::default(),
+            landmarks: FxHashMap::default(),
+            building_landmarks: 0,
+            now: self.now,
+            winter: (Conditions::default(), 0),
+            horizon: None,
+            distance: None,
+            shaping: false,
+            fineness: self.fineness,
+            refurnished: false,
+            rushed: Arc::default(),
+            path: Vec::new(),
+            lens: 1.0,
+            sight: None,
+        }
+    }
+
+    /// Prepares for the day, and returns whether that is done.
+    pub fn stocked(&mut self, scene: &mut Scene, out: &Outdoors<'_>, quality: &Settings) -> bool {
+        self.prepare(out, quality);
+        while let Ok(p) = self.done.1.try_recv() {
+            self.take(scene, p);
+        }
+        self.stock.is_some()
+    }
+
+    /// Takes over what `other` prepared for a day.
+    pub fn borrow(&mut self, other: &Self) {
+        (self.stock, self.key) = (other.stock.clone(), other.key);
+    }
+
+    /// Frees what the workers still finish after [`Tiles::clear`].  Waits for
+    /// them.
+    pub fn dispose(self) {
+        let up = self.palette.uploader().clone();
+        let (orders, done) = self.done;
+        drop(orders);
+        for (_, product) in done {
+            discard(&up, product);
+        }
+    }
+
+    /// Whether everything around the camera stands.
+    pub fn settled(&self) -> bool {
+        self.stock.is_some()
+            && self.waiting() == 0
+            && self.building_landmarks == 0
+            && !self.shaping
+            && self.distance.is_some()
+    }
+
+    /// Meters from a tile to the camera, or to the camera's path.
+    fn range(&self, id: TileId, eye: DVec2) -> f64 {
+        let path = self.path.iter().map(|p| away(id, *p));
+        path.min_by(f64::total_cmp).unwrap_or_else(|| away(id, eye))
     }
 
     /// Tiles which still lack a mesh.
@@ -267,13 +352,13 @@ impl Tiles {
     pub fn update(
         &mut self,
         scene: &mut Scene,
-        sim: &Sim,
+        out: &Outdoors<'_>,
         quality: &Settings,
         eye: DVec2,
         dt: f32,
         events: Vec<TileEvent>,
     ) {
-        self.prepare(sim, quality);
+        self.prepare(out, quality);
         for e in events {
             match e {
                 TileEvent::Loaded(tile) => {
@@ -300,20 +385,20 @@ impl Tiles {
             };
             self.take(scene, product);
         }
-        self.change(sim);
-        self.now = now(sim, scene);
+        self.change(out);
+        self.now = now(out, scene);
         self.refine(eye);
         self.survey(scene, eye);
         self.light(scene, eye);
         self.shape(eye);
-        if let (Some(stock), Some(street)) = (&self.stock, &sim.street) {
+        if let (Some(stock), Some(traffic)) = (&self.stock, out.traffic) {
             for (id, e) in &mut self.entries {
                 if let Some(s) = &mut e.scenery
                     && !s.signals.is_empty()
                     && away(*id, eye) < WATCHED
                 {
                     s.signals
-                        .update(scene, &stock.library, &street.traffic, sim.time, dt);
+                        .update(scene, &stock.library, traffic, out.time, dt);
                 }
             }
         }
@@ -358,12 +443,12 @@ impl Tiles {
         self.building_landmarks = 0;
         self.distance = None;
         self.shaping = false;
-        self.epoch += 1;
+        self.epoch.fetch_add(1, Ordering::Relaxed);
     }
 
-    fn prepare(&mut self, sim: &Sim, quality: &Settings) {
-        let Some(world) = &sim.world else { return };
-        let day = sim.job.date.day_of_year() as u32;
+    fn prepare(&mut self, out: &Outdoors<'_>, quality: &Settings) {
+        let Some(world) = out.world else { return };
+        let day = out.date.day_of_year() as u32;
         let key = (Arc::as_ptr(world.surfaces()) as usize, day);
         if self.key == Some(key) {
             return;
@@ -374,9 +459,9 @@ impl Tiles {
         let horizon = world.horizon.clone();
         let (palette, paint) = (self.palette.clone(), self.paint.clone());
         let landmarks = self.monuments.clone();
-        let schedule = sim.schedule.clone();
+        let schedule = out.schedule.clone();
         let quality = quality.clone();
-        self.order(move || {
+        self.order(true, move || {
             let (library, (streets, service)) = rayon::join(
                 || Library::new(palette, day).thinned(&quality),
                 || {
@@ -398,22 +483,29 @@ impl Tiles {
         });
     }
 
-    fn order(&self, job: impl FnOnce() -> Product + Send + 'static) {
-        let (tx, epoch) = (self.done.0.clone(), self.epoch);
+    /// Hands a job to the workers, who skip the job after [`Tiles::clear`],
+    /// unless `always`.
+    fn order(&self, always: bool, job: impl FnOnce() -> Product + Send + 'static) {
+        let (tx, now) = (self.done.0.clone(), self.epoch.clone());
+        let epoch = now.load(Ordering::Relaxed);
+        let stale = move || !always && now.load(Ordering::Relaxed) != epoch;
         let (up, rushed) = (self.palette.uploader().clone(), self.rushed.clone());
         self.pool.spawn_fifo(move || {
             // Finished meshes fill the memory when the graphics card falls
             // behind.
-            while up.pending() > BACKLOG && !rushed.load(Ordering::Relaxed) {
+            while up.pending() > BACKLOG && !rushed.load(Ordering::Relaxed) && !stale() {
                 std::thread::sleep(Duration::from_millis(4));
+            }
+            if stale() {
+                return;
             }
             let _ = tx.send((epoch, job()));
         });
     }
 
     /// Notices changes of the weather that show on the ground.
-    fn change(&mut self, sim: &Sim) {
-        let c = sim.weather.conditions(sim.time);
+    fn change(&mut self, out: &Outdoors<'_>) {
+        let c = out.weather.conditions(out.time);
         let step = |v: f32, size: f32| (v / size).round() * size;
         let c = Conditions {
             wet: step(c.wet, 0.25),
@@ -439,10 +531,15 @@ impl Tiles {
                 x: center.x + dx,
                 y: center.y + dy,
             };
-            self.entries.get(&id).is_some_and(|e| e.ground.is_some())
+            // Nobody notices land missing behind the camera.
+            self.sight.as_ref().is_some_and(|sees| !sees(id))
+                || self.entries.get(&id).is_some_and(|e| e.ground.is_some())
         };
         let ring = |n: i32| (-n..=n).all(|i| [-n, n].iter().all(|&m| loaded(i, m) && loaded(m, i)));
-        let tiles = (0..).take_while(|&n| ring(n)).count().saturating_sub(1) as u32;
+        let tiles = (0..FARTHEST)
+            .take_while(|&n| ring(n))
+            .count()
+            .saturating_sub(1) as u32;
         let fresh = (self.winter.0.snow * 9.0).min(0.9);
         let distance = (center, tiles, (fresh * 10.0) as u32);
         if self.distance == Some(distance) {
@@ -451,7 +548,7 @@ impl Tiles {
         self.distance = Some(distance);
         self.shaping = true;
         let day = self.key.map_or(1, |k| k.1);
-        self.order(move || {
+        self.order(false, move || {
             let line = SnowLine {
                 fresh,
                 ..SnowLine::typical(day)
@@ -486,8 +583,12 @@ impl Tiles {
         let mut grounds = Vec::new();
         let mut orders = Vec::new();
         let mut snow = Vec::new();
+        let mut ranges = FxHashMap::default();
+        for &id in self.entries.keys() {
+            ranges.insert(id, self.range(id, eye));
+        }
         for (&id, e) in &mut self.entries {
-            let d = away(id, eye);
+            let d = ranges[&id];
             let cover = (d < drifts[2]).then(|| choose(e.winter.1, d, [drifts[0], drifts[1]]));
             if e.winter != (self.winter.1, cover) {
                 e.winter = (self.winter.1, cover);
@@ -509,7 +610,7 @@ impl Tiles {
         snow.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, id, detail, tile) in grounds {
             let stock = stock.clone();
-            self.order(move || {
+            self.order(false, move || {
                 let input = stock.input(&tile);
                 let placed = ground::build(&input, &stock.surfaces, &stock.paint, detail);
                 let up = stock.library.palette.uploader();
@@ -518,7 +619,7 @@ impl Tiles {
         }
         for (_, id, winter, tile) in snow {
             let (stock, conditions) = (stock.clone(), self.winter.0);
-            self.order(move || {
+            self.order(false, move || {
                 let build = |detail| {
                     let input = stock.input(&tile);
                     snow::build(&input, &stock.surfaces, &conditions, &stock.paint, detail)
@@ -530,7 +631,7 @@ impl Tiles {
         }
         for (_, id, detail, tile) in orders {
             let stock = stock.clone();
-            self.order(move || {
+            self.order(false, move || {
                 let s = Box::new(stock.scenery(&tile, detail));
                 Product::Scenery(id, detail, s)
             });
@@ -539,14 +640,11 @@ impl Tiles {
 
     fn take(&mut self, scene: &mut Scene, (epoch, product): (u32, Product)) {
         let up = self.palette.uploader().clone();
-        if epoch != self.epoch {
+        if epoch != self.epoch.load(Ordering::Relaxed) {
             match product {
                 // The next session may want the same day.
                 Product::Stock(s) => self.adopt(s),
-                Product::Ground(_, _, m) | Product::Snow(_, _, m) => free(&up, &m),
-                Product::Scenery(_, _, s) => free(&up, &s.meshes),
-                Product::Landmark(_, m) => discard(&up, m),
-                Product::Horizon(m) => up.free_mesh(m.0),
+                other => discard(&up, other),
             }
             return;
         }
@@ -605,7 +703,7 @@ impl Tiles {
                         (l.settled, l.range) = (m.settled, m.range);
                         (l.fineness, l.ordered) = (m.fineness, false);
                     }
-                    None => discard(&up, m),
+                    None => scrap(&up, m),
                 }
             }
         }
@@ -664,7 +762,9 @@ impl Tiles {
                 continue;
             }
             let at = entry.plan();
-            let d = at.distance(eye);
+            let path = self.path.iter().map(|p| at.distance(*p));
+            let d = path.min_by(f64::total_cmp);
+            let d = d.unwrap_or_else(|| at.distance(eye)) * self.lens;
             let share = f64::from(entry.height) / d.max(1.0);
             if share < TINY {
                 if share < TINY * 0.8
@@ -705,7 +805,7 @@ impl Tiles {
                 .collect();
             self.building_landmarks += 1;
             let (stock, fineness) = (stock.clone(), self.fineness);
-            self.order(move || {
+            self.order(false, move || {
                 let height = |p: DVec2| {
                     let id = TileId::containing(p);
                     let t = tiles.iter().find(|t| t.id() == id)?;
@@ -858,6 +958,16 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
     }
 }
 
+fn discard(up: &Uploader, product: Product) {
+    match product {
+        Product::Stock(_) => {}
+        Product::Ground(_, _, m) | Product::Snow(_, _, m) => free(up, &m),
+        Product::Scenery(_, _, s) => free(up, &s.meshes),
+        Product::Landmark(_, m) => scrap(up, m),
+        Product::Horizon(m) => up.free_mesh(m.0),
+    }
+}
+
 fn undress(scene: &mut Scene, palette: &Palette, mut s: Dressing) {
     s.clocks.remove(scene, palette);
     remove(scene, palette.uploader(), s.meshes);
@@ -870,17 +980,17 @@ fn undress(scene: &mut Scene, palette: &Palette, mut s: Dressing) {
 }
 
 /// What landmarks need to know about the hour.
-fn now(sim: &Sim, scene: &Scene) -> Now {
+fn now(out: &Outdoors<'_>, scene: &Scene) -> Now {
     const DAY: f64 = 86400.0;
     // A service day runs past midnight.
-    let days = (sim.time / DAY).floor();
-    let date = sim.job.date.saturating_add((days as i64).days());
-    let seconds = sim.time.rem_euclid(DAY);
+    let days = (out.time / DAY).floor();
+    let date = out.date.saturating_add((days as i64).days());
+    let seconds = out.time.rem_euclid(DAY);
     let (month, day) = (date.month() as u32, date.day() as u32);
     let weekday = date.weekday().to_monday_one_offset() as u32;
     Now {
         program: landmarks::elitch_program(month, day, weekday, (seconds / 3600.0) as f32),
-        seconds: sim.time,
+        seconds: out.time,
         dark: scene.environment.celestial().sun.z < 0.03,
     }
 }
@@ -892,7 +1002,7 @@ fn dismantle(scene: &mut Scene, up: &Uploader, stands: Vec<Stand>) {
     }
 }
 
-fn discard(up: &Uploader, m: Monument) {
+fn scrap(up: &Uploader, m: Monument) {
     free(up, &m.meshes);
     for (mesh, ..) in m.shows {
         up.free_mesh(mesh);

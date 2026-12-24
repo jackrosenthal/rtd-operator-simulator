@@ -6,7 +6,6 @@ use rtd_ops::debrief::Debrief;
 use rtd_ops::rules::Severity;
 
 use super::hud::plain;
-use super::map::SystemMap;
 use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
 use crate::data::Missing;
 use crate::scenario::{self, Scenario};
@@ -65,22 +64,89 @@ pub enum TitleChoice {
     Quit,
 }
 
-/// `map` is missing while the schedule loads.
+/// The picture behind the title.
+pub struct Scenic<'a> {
+    /// 0 shows the picture, and 1 hides it.
+    pub cover: f32,
+    pub caption: &'a str,
+    /// Drawn here; otherwise, the renderer drew the picture already.
+    pub still: Option<egui::TextureId>,
+}
+
+/// Darkens a picture so that the menu and the caption stay readable.
+fn shade(ui: &Ui, full: Rect, s: &Scenic<'_>) {
+    let p = ui.painter();
+    if let Some(id) = s.still {
+        let all = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        p.image(id, full, all, Color32::WHITE);
+    }
+    let mut fade = egui::Mesh::default();
+    let mut band = |a: Rect, across: bool, stops: &[(f32, f32)]| {
+        let first = fade.vertices.len() as u32;
+        for (i, &(at, dark)) in stops.iter().enumerate() {
+            let c = theme::INK.gamma_multiply(dark);
+            let ends = if across {
+                let x = a.left() + a.width() * at;
+                [pos2(x, a.top()), pos2(x, a.bottom())]
+            } else {
+                let y = a.top() + a.height() * at;
+                [pos2(a.left(), y), pos2(a.right(), y)]
+            };
+            for e in ends {
+                fade.colored_vertex(e, c);
+            }
+            if i > 0 {
+                let k = first + 2 * i as u32;
+                fade.add_triangle(k - 2, k - 1, k);
+                fade.add_triangle(k - 1, k, k + 1);
+            }
+        }
+    };
+    // Eased, since a straight ramp shows an edge.
+    band(
+        full,
+        true,
+        &[
+            (0.0, 0.86),
+            (0.16, 0.8),
+            (0.28, 0.62),
+            (0.38, 0.38),
+            (0.47, 0.17),
+            (0.55, 0.05),
+            (0.62, 0.0),
+        ],
+    );
+    let mut foot = full;
+    foot.min.y = full.bottom() - 110.0;
+    band(foot, false, &[(0.0, 0.0), (0.45, 0.16), (1.0, 0.5)]);
+    p.add(egui::Shape::mesh(fade));
+    p.rect_filled(full, 0.0, theme::INK.gamma_multiply(s.cover));
+    let at = full.right_bottom() - vec2(28.0, 32.0);
+    let color = TEXT.gamma_multiply(0.92 * (1.0 - s.cover));
+    p.text(
+        at,
+        egui::Align2::RIGHT_BOTTOM,
+        s.caption,
+        theme::strong(16.0),
+        color,
+    );
+}
+
+/// `ready` once the schedule is there.
 pub fn title(
     ui: &mut Ui,
     saved: Option<&str>,
     date: &str,
-    map: Option<&SystemMap>,
+    ready: bool,
+    scenic: Option<&Scenic<'_>>,
 ) -> Option<TitleChoice> {
-    let ready = map.is_some();
     let full = ui.max_rect();
-    theme::backdrop(ui, full);
-    if let Some(map) = map {
-        let mut rect = full;
-        rect.min.x += full.width() * 0.3;
-        rect.max.y -= 15.0;
-        let center = full.min + vec2(full.width() * 0.68, full.height() * 0.5);
-        map.show(ui, rect, center);
+    match scenic {
+        Some(s) => {
+            shade(ui, full, s);
+            theme::stripes(ui, full);
+        }
+        None => theme::backdrop(ui, full),
     }
     let mut choice = None;
     let left = (full.width() * 0.09).max(24.0);
@@ -95,7 +161,9 @@ pub fn title(
             .font(theme::condensed(58.0))
             .color(Color32::WHITE),
     );
-    ui.label(theme::muted(date).size(17.0));
+    // Muted text drowns in a bright picture.
+    let color = if scenic.is_some() { TEXT } else { MUTED };
+    ui.label(RichText::new(date).size(17.0).color(color));
     ui.add_space(18.0);
     ui.spacing_mut().item_spacing.y = 0.0;
     if let Some(s) = saved {

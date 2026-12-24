@@ -12,7 +12,7 @@ use rtd_ops::debrief::Debrief;
 use rtd_ops::output::Phase;
 use rtd_render::{Gpu, Target};
 
-use crate::config::Config;
+use crate::config::{Config, Preset};
 use crate::data::{Catalog, Missing, Pending, load_world};
 use crate::files;
 use crate::headless::today;
@@ -21,14 +21,15 @@ use crate::job::Job;
 use crate::play::{Ask, Play};
 use crate::save::{Saved, merge};
 use crate::scenario;
+use crate::show::still::Still;
+use crate::show::{Look, Show, Streets};
 use crate::sim::{Realism, Sim};
 use crate::sound::Sounds;
 use crate::training::lessons::LESSONS;
 use crate::training::menu::{self, Paused};
 use crate::training::panel::Choice;
-use crate::ui::map::SystemMap;
 use crate::ui::paint::Painter;
-use crate::ui::screens::{self, PauseChoice, TitleChoice};
+use crate::ui::screens::{self, PauseChoice, Scenic, TitleChoice};
 use crate::ui::settings::SettingsScreen;
 use crate::ui::work::{Outcome, WorkScreen};
 use crate::ui::{overlay, theme};
@@ -69,7 +70,11 @@ pub struct Game {
     dir: PathBuf,
     booting: Option<Pending<Result<Catalog>>>,
     catalog: Option<Arc<Catalog>>,
-    map: Option<SystemMap>,
+    /// The city behind the title.
+    show: Option<Show>,
+    still: Option<Still>,
+    /// Nobody uses the window.
+    pub idle: bool,
     screen: Screen,
     work: Option<WorkScreen>,
     settings: SettingsScreen,
@@ -106,7 +111,9 @@ impl Game {
             config,
             booting: None,
             catalog: None,
-            map: None,
+            show: None,
+            still: None,
+            idle: false,
             screen: Screen::Title,
             work: None,
             career,
@@ -209,8 +216,12 @@ impl Game {
     /// Frames per second worth drawing now, or 0 without a limit.
     pub fn frame_limit(&self) -> u32 {
         let limit = self.config.graphics.frame_limit;
+        let smooth = !matches!(self.config.graphics.preset, Preset::Low | Preset::Medium);
         match self.screen {
             Screen::Play | Screen::Loading(_) => limit,
+            Screen::Title if smooth && self.show.as_ref().is_some_and(|s| !s.resting()) => {
+                if limit == 0 { 60 } else { limit.min(60) }
+            }
             _ if limit == 0 => 30,
             _ => limit.min(30),
         }
@@ -307,6 +318,7 @@ impl Game {
             Some(i) => LESSONS[i].title.to_owned(),
             None => detail,
         };
+        let streets = self.show.take().map(|s| s.close(&mut self.view));
         self.view.clear();
         // The streets of the last shift stay loaded and drawn.
         let world = self.play.take().and_then(|p| p.sim.into_world());
@@ -332,7 +344,9 @@ impl Game {
             },
             detail,
             sim: Some(Pending::spawn(move || {
-                let world = world.or_else(|| load_world(&catalog.dir));
+                let world = world
+                    .or_else(|| streets.and_then(Streets::take))
+                    .or_else(|| load_world(&catalog.dir));
                 Sim::new(&catalog, world, job, realism, false)
             })),
             earlier,
@@ -349,7 +363,6 @@ impl Game {
             self.booting = None;
             match result {
                 Some(Ok(c)) => {
-                    self.map = Some(SystemMap::new(&c.schedule.net));
                     self.catalog = Some(Arc::new(c));
                     let new = !self.config.play.training_offered
                         && self.career.shifts.is_empty()
@@ -401,7 +414,57 @@ impl Game {
 
     /// Whether a load is still under way.
     pub fn busy(&self) -> bool {
-        self.booting.is_some() || matches!(self.screen, Screen::Loading(_))
+        let title = matches!(self.screen, Screen::Title);
+        self.booting.is_some()
+            || matches!(self.screen, Screen::Loading(_))
+            || title && self.show.as_ref().is_some_and(Show::pending)
+    }
+
+    pub fn show_mut(&mut self) -> (&mut Option<Show>, &mut View) {
+        (&mut self.show, &mut self.view)
+    }
+
+    /// Runs the city behind the title, and pauses the city on other screens.
+    fn stage(&mut self, dt: f64, target: &Target<'_>) {
+        let title = matches!(self.screen, Screen::Title);
+        let Some(catalog) = self.catalog.clone().filter(|_| title) else {
+            return;
+        };
+        if !self.config.graphics.live_menu {
+            if let Some(s) = self.show.take() {
+                s.close(&mut self.view);
+            }
+            return;
+        }
+        if self.show.is_none() {
+            // The show takes over the streets of the last shift.
+            let world = self.play.take().and_then(|p| p.sim.into_world());
+            self.view.clear();
+            self.view.tiles.clear(&mut self.view.scene);
+            self.show = Some(Show::new(catalog, world, self.today));
+        }
+        let Some(show) = &mut self.show else { return };
+        show.idle = self.idle;
+        let look = Look {
+            aspect: f64::from(target.width) / f64::from(target.height.max(1)),
+            distance: self.config.graphics.menu_distance(),
+        };
+        show.update(&mut self.view, dt, look);
+        if !show.ready() {
+            // No scene takes the meshes to the graphics card meanwhile.
+            self.view.renderer.trickle_uploads();
+        }
+        let rests = show.resting();
+        if (!rests || self.still.as_ref().is_some_and(|s| !s.fits(target)))
+            && let Some(s) = self.still.take()
+        {
+            self.painter.release(s.id);
+        }
+        if rests && self.still.is_none() {
+            let still = Still::new(self.view.renderer.gpu(), &mut self.painter, target);
+            show.render(&mut self.view, dt as f32, still.target(), |_| {});
+            self.still = Some(still);
+        }
     }
 
     /// Runs and draws one frame.  `mouse` is the pointer's motion in pixels
@@ -425,6 +488,7 @@ impl Game {
         } else {
             self.input.take_pressed(&self.config.bindings)
         };
+        self.stage(dt, &target);
         if let (Some(p), Screen::Play | Screen::Pause) = (&self.play, &self.screen) {
             camera = Some(self.view.camera(&p.sim, p.f));
         }
@@ -451,8 +515,15 @@ impl Game {
         });
         let platform = output.platform_output.clone();
         let mut painter = std::mem::take(&mut self.painter);
+        let title = matches!(self.screen, Screen::Title);
+        let scenic = title && self.still.is_none() && self.draw_world;
+        let show = self.show.as_mut().filter(|s| scenic && s.ready());
         if let Some(camera) = camera.as_ref().filter(|_| self.draw_world) {
             self.view.render(camera, dt as f32, target, |ui| {
+                painter.paint(&ctx, ui, output, false);
+            });
+        } else if let Some(show) = show {
+            show.render(&mut self.view, dt as f32, target, |ui| {
                 painter.paint(&ctx, ui, output, false);
             });
         } else {
@@ -639,7 +710,14 @@ impl Game {
     fn title(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
         let date = self.today.strftime("%A, %B %-d, %Y").to_string();
         let saved = self.saved.as_ref().map(|s| s.title.as_str());
-        let choice = screens::title(ui, saved, &date, self.map.as_ref());
+        let show = self.show.as_ref().filter(|s| s.ready());
+        let scenic = show.map(|s| Scenic {
+            cover: s.cover,
+            caption: s.caption().unwrap_or_default(),
+            still: self.still.as_ref().map(|s| s.id),
+        });
+        let ready = self.catalog.is_some();
+        let choice = screens::title(ui, saved, &date, ready, scenic.as_ref());
         if let Some(t) = &self.trouble {
             let at = ui.max_rect().left_bottom() + egui::vec2(40.0, -40.0);
             ui.painter().text(

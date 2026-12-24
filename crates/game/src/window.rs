@@ -87,6 +87,7 @@ impl App {
         if benchmark.is_some() {
             config.graphics.fullscreen = true;
             config.graphics.vsync = false;
+            config.graphics.live_menu = false;
         }
         let fullscreen = config.graphics.fullscreen;
         let vsync = config.graphics.vsync;
@@ -299,9 +300,13 @@ impl ApplicationHandler for App {
                 let gpu = o.game.gpu();
                 o.target.resize(&gpu, size.width, size.height);
             }
-            WindowEvent::Focused(true) => o.focused = true,
+            WindowEvent::Focused(true) => {
+                o.focused = true;
+                o.game.idle = false;
+            }
             WindowEvent::Focused(false) => {
                 o.focused = false;
+                o.game.idle = true;
                 o.game.input.release_all();
                 o.looking = false;
                 if o.benchmark.is_none() {

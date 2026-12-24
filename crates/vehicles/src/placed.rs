@@ -193,6 +193,12 @@ impl Uploaded {
         }
     }
 
+    /// Draws the dirt which [`Placed::new`] puts on `who`.  Takes up to a
+    /// second, so call from a worker.
+    pub fn prepare(&self, model: &VehicleModel, up: &Uploader, who: &Identity, snow_cover: f32) {
+        self.film(model, up, Film::worn(model, who, snow_cover));
+    }
+
     fn film(&self, model: &VehicleModel, up: &Uploader, film: Film) -> Option<MaterialId> {
         *self.grime.films[film as usize].get_or_init(|| {
             let image = grime::image(model, film)?;
@@ -369,16 +375,8 @@ impl Placed {
                 }
             }
         }
-        // Some vehicles are due for a wash.
-        let days = (who.number as f32 * 0.618).fract();
-        let rail = model.shells.iter().any(|s| matches!(s.body, Body::Rail(_)));
-        // Trains go longer without a wash in winter.
-        let spread = if rail { 0.04 } else { 0.5 };
-        let film = match scene.environment.weather.snow_cover {
-            snow if snow > 0.05 + spread * days => Film::Salt,
-            _ if days > 0.6 => Film::Heavy,
-            _ => Film::Light,
-        };
+        let days = who.since_wash();
+        let film = Film::worn(model, who, scene.environment.weather.snow_cover);
         for node in 0..model.nodes.len() {
             if let Some(i) = scene.node_instance(id, node) {
                 scene.instance_mut(i).dirt = 0.02 + 0.16 * (days * 3.0).fract();

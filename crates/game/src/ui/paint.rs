@@ -1,7 +1,7 @@
 //! Draws egui's output over the renderer's frame.
 
 use egui::FullOutput;
-use rtd_render::Ui as Pass;
+use rtd_render::{Gpu, Ui as Pass};
 
 /// Draws egui's output.
 #[derive(Default)]
@@ -10,6 +10,38 @@ pub struct Painter {
 }
 
 impl Painter {
+    fn renderer(
+        &mut self,
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+    ) -> &mut egui_wgpu::Renderer {
+        if self.renderer.as_ref().is_none_or(|r| r.0 != format) {
+            let r = egui_wgpu::Renderer::new(device, format, Default::default());
+            self.renderer = Some((format, r));
+        }
+        &mut self.renderer.as_mut().expect("made above").1
+    }
+
+    /// Lets the interface draw a texture.
+    pub fn adopt(
+        &mut self,
+        gpu: &Gpu,
+        format: wgpu::TextureFormat,
+        view: &wgpu::TextureView,
+    ) -> egui::TextureId {
+        self.renderer(&gpu.device, format).register_native_texture(
+            &gpu.device,
+            view,
+            wgpu::FilterMode::Nearest,
+        )
+    }
+
+    pub fn release(&mut self, id: egui::TextureId) {
+        if let Some((_, r)) = &mut self.renderer {
+            r.free_texture(&id);
+        }
+    }
+
     pub fn paint(
         &mut self,
         ctx: &egui::Context,
@@ -17,14 +49,7 @@ impl Painter {
         mut output: FullOutput,
         clear: bool,
     ) {
-        let format = ui.target.format;
-        if self.renderer.as_ref().is_none_or(|r| r.0 != format) {
-            let r = egui_wgpu::Renderer::new(ui.device, format, Default::default());
-            self.renderer = Some((format, r));
-        }
-        let Some((_, renderer)) = &mut self.renderer else {
-            return;
-        };
+        let renderer = self.renderer(ui.device, ui.target.format);
         for (id, deltas) in &output.textures_delta.set {
             for delta in deltas {
                 renderer.update_texture(ui.device, ui.queue, *id, delta);

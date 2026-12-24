@@ -530,12 +530,17 @@ const DUSK: f32 = 0.05;
 
 /// What a display's light sensor reads: from 0, night, to 1, full daylight.
 pub fn daylight(sim: &Sim) -> f32 {
+    ambient(sim.job.date, sim.time, &sim.weather)
+}
+
+/// Daylight outdoors from 0 to 1.
+pub fn ambient(date: jiff::civil::Date, time: f64, weather: &crate::weather::Day) -> f32 {
     let sky = rtd_render::Environment {
-        unix_time: crate::weather::unix_time(sim.job.date, sim.time),
+        unix_time: crate::weather::unix_time(date, time),
         ..Default::default()
     };
     let sun = sky.celestial().sun.z.asin().to_degrees();
-    let clouds = sim.weather.sky(sim.time).clouds;
+    let clouds = weather.sky(time).clouds;
     (illuminance(sun) * (1.0 - 0.8 * clouds * clouds) / 10_000.0).min(1.0)
 }
 

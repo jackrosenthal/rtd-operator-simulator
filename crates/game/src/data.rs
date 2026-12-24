@@ -22,6 +22,11 @@ impl<T: Send + 'static> Pending<T> {
         Self(rx)
     }
 
+    /// `None` when the thread panicked.
+    pub fn wait(self) -> Option<T> {
+        self.0.recv().ok()
+    }
+
     /// `Some(None)` when the thread panicked, or the value was already taken.
     pub fn poll(&self) -> Option<Option<T>> {
         match self.0.try_recv() {

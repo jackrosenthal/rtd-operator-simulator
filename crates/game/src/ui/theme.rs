@@ -340,8 +340,12 @@ pub fn glass() -> egui::Frame {
 /// Backdrop of full-screen menus: a dark field with route-colored stripes
 /// along the edge, like the band on the side of a bus.
 pub fn backdrop(ui: &Ui, rect: Rect) {
+    ui.painter().rect_filled(rect, 0.0, INK);
+    stripes(ui, rect);
+}
+
+pub fn stripes(ui: &Ui, rect: Rect) {
     let p = ui.painter();
-    p.rect_filled(rect, 0.0, INK);
     let h = 5.0;
     let y = rect.bottom() - h * 3.0;
     for (i, c) in [

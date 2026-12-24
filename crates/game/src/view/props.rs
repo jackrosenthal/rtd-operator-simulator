@@ -3,7 +3,7 @@
 use glam::{Quat, Vec3};
 use rtd_procgen::kit::{Builder, Frame, Skin, rgb};
 use rtd_procgen::palette::{Align, Font, Ink, Lamp, Palette, Text};
-use rtd_render::{Instance, InstanceId, Lod, MeshHandle, Scene, Transform};
+use rtd_render::{Instance, InstanceId, Lod, MeshHandle, Scene, Transform, Uploader};
 use rtd_traffic::{Prop, PropKind};
 use rustc_hash::FxHashMap;
 
@@ -43,6 +43,14 @@ impl Props {
             if *flashes {
                 scene.instance_mut(*id).visible = on;
             }
+        }
+    }
+
+    /// Frees the meshes too.
+    pub fn dispose(mut self, scene: &mut Scene, up: &Uploader) {
+        self.clear(scene);
+        for (mesh, _) in self.meshes.into_values().flatten() {
+            up.free_mesh(mesh);
         }
     }
 

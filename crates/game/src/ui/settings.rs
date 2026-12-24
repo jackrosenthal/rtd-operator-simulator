@@ -316,6 +316,12 @@ fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
         switch(ui, "Traced lamplight", &mut g.ray_lamp_shadows, note);
         switch(ui, "Traced bounced light", &mut g.ray_bounces, note);
     }
+    switch(
+        ui,
+        "Moving background",
+        &mut g.live_menu,
+        "Shows the city behind the title",
+    );
     switch(ui, "Vertical sync", &mut g.vsync, "");
     switch(ui, "Full screen", &mut g.fullscreen, "");
     slide(ui, "Text size", &mut g.ui_scale, 0.75..=2.0);
