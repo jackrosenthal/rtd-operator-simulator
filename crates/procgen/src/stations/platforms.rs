@@ -135,9 +135,6 @@ fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
     s(DARK_GREEN, Roof::Arch)
 }
 
-/// Least height in meters of a platform above a street below.
-const UNDER: f32 = 4.5;
-
 /// Boarding edge: from `a` to `b` with the platform on the left.
 struct Edge {
     a: Vec2,
@@ -283,8 +280,7 @@ fn solid(s: &mut Site, outline: &[Vec2], foot: f32, top: f32) {
     let local: Vec<Vec2> = outline.iter().map(|p| *p - o.truncate()).collect();
     let flat = polygon(&local);
     let deck = top - o.z;
-    let under = Passage::find(s.streets, vec![local], s.origin, deck - UNDER - 3.0, 9.0)
-        .map(|p| p.below(3.0, deck - 1.0));
+    let under = Passage::below(s.streets, local, s.origin, deck - 1.0);
     for b in [&mut s.near, &mut s.far] {
         let from = b.vertex_count();
         b.slab(concrete(), &flat, foot - 1.2 - o.z, top - o.z);

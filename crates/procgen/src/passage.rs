@@ -34,6 +34,34 @@ impl Passage {
         base: f32,
         height: f32,
     ) -> Option<Self> {
+        let found = Self::streets(streets, outline, origin, base, LEAST)?;
+        Some(Self {
+            clear: CLEAR.min(height - 0.4),
+            ..found
+        })
+    }
+
+    /// The streets below a deck, however narrow, whose underside would hang at
+    /// `ceiling`, relative to `origin`.
+    pub fn below(
+        streets: &Streets,
+        outline: Vec<Vec2>,
+        origin: DVec3,
+        ceiling: f32,
+    ) -> Option<Self> {
+        let found = Self::streets(streets, vec![outline], origin, ceiling - 6.5, 0.5)?;
+        let floor = found.lanes.iter().map(|q| q.a.z.max(q.b.z));
+        let clear = ceiling - floor.fold(f32::MIN, f32::max);
+        Some(found.sized(3.0, clear))
+    }
+
+    fn streets(
+        streets: &Streets,
+        outline: Vec<Vec<Vec2>>,
+        origin: DVec3,
+        base: f32,
+        least: f32,
+    ) -> Option<Self> {
         let origin = origin.as_vec3();
         let points = || outline.iter().flatten().map(|p| *p + origin.truncate());
         let bounds = [
@@ -53,7 +81,7 @@ impl Passage {
         };
         let length: f32 = lanes.iter().filter(inside).map(|p| p.a.distance(p.b)).sum();
         let bus = lanes.iter().any(|p| p.class == RoadClass::Busway);
-        if length < if bus { 0.5 } else { LEAST } {
+        if length < if bus { 0.5 } else { least } {
             return None;
         }
         for p in &mut lanes {
@@ -64,7 +92,7 @@ impl Passage {
             lanes,
             outline,
             side: SIDE,
-            clear: CLEAR.min(height - 0.4),
+            clear: CLEAR,
         })
     }
 
@@ -76,13 +104,6 @@ impl Passage {
             clear,
             ..self
         }
-    }
-
-    /// Like `sized`, with a level ceiling at height `top`.
-    pub fn below(self, side: f32, top: f32) -> Self {
-        let floor = self.lanes.iter().map(|q| q.a.z.max(q.b.z));
-        let clear = top - floor.fold(f32::MIN, f32::max);
-        self.sized(side, clear)
     }
 
     /// Clears a strip `half` meters to each side of a line, for buses which
