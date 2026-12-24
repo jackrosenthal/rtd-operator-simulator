@@ -537,7 +537,13 @@ pub fn ahead_of_merge<'a>(
             let left = (me.ahead + x.start).max(0.0);
             // Meters which they gain on the way there.
             let time = (left / me.speed.max(3.0)).clamp(1.5, 4.0);
-            let closing = (c.speed - me.speed).max(0.0) * time;
+            // In a crawling queue, whoever is ahead goes first.
+            let mut closing = (c.speed - me.speed - 2.0).max(0.0) * time;
+            // Whoever crawls takes a gap in dense traffic, and drivers farther
+            // back make room.
+            if c.owner != Owner::Player {
+                closing = closing.min(35.0);
+            }
             (front > -1.0 - closing).then_some((front - c.length, c.speed, left))
         })
 }
