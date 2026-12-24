@@ -371,6 +371,100 @@ fn beside_express(b: &SurfaceBuilder, ix: EdgeIx) -> bool {
     })
 }
 
+/// Another roadway of the same freeway, or a ramp.
+struct Beside {
+    r: Ribbon,
+    drift: Drift,
+    /// The outer traffic lanes.
+    lanes: (usize, usize),
+    e: EdgeIx,
+}
+
+/// Roadways which may share pavement with a freeway or a ramp.
+fn beside(b: &SurfaceBuilder, ix: EdgeIx, origin: DVec2) -> Vec<Beside> {
+    let g = &*b.roads;
+    let fast = |e: &RoadEdge| e.class == RoadClass::Motorway || e.link;
+    let e = &g.edges[ix.ix()];
+    if !fast(e) {
+        return Vec::new();
+    }
+    let ends = || e.points.iter().map(|p| xy(*p));
+    let lo = ends().reduce(DVec2::min).unwrap_or_default() - 15.0;
+    let hi = ends().reduce(DVec2::max).unwrap_or_default() + 15.0;
+    b.edges_within(lo, hi)
+        .into_iter()
+        .filter(|&o| o != ix && fast(&g.edges[o.ix()]) && b.part(o) == b.part(ix))
+        .filter_map(|o| {
+            let lanes = &g.edges[o.ix()].lanes;
+            let first = lanes.iter().position(|l| travel(l.kind))?;
+            let last = lanes.iter().rposition(|l| travel(l.kind))?;
+            let drift = b.drift(o);
+            Some(Beside {
+                r: Ribbon::new(g, o, origin, &drift, |_| false),
+                drift,
+                lanes: (first, last),
+                e: o,
+            })
+        })
+        .collect()
+}
+
+impl Beside {
+    /// Whether `p` lies on a traffic lane which runs along `dir`.
+    fn covers(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> bool {
+        const INSIDE: f64 = 0.3;
+        let e = &g.edges[self.e.ix()];
+        (1..self.r.p.len()).any(|k| {
+            let (a, z) = (self.r.p[k - 1], self.r.p[k]);
+            let along = (z - a).normalize_or_zero();
+            let s = (p - a).dot(along);
+            if along.dot(dir) < 0.9 || !(0.0..=a.distance(z)).contains(&s) {
+                return false;
+            }
+            let right = (p - a).perp_dot(along);
+            let edge = |i: usize, side: f64| {
+                f64::from(e.lane_offset(i))
+                    + self.drift.lane(i, self.r.s[k - 1] + s)
+                    + side * f64::from(e.lanes[i].width) / 2.0
+            };
+            (edge(self.lanes.0, -1.0) + INSIDE..edge(self.lanes.1, 1.0) - INSIDE).contains(&right)
+        })
+    }
+}
+
+/// Stretches where the edge line of a freeway or a ramp is not on another
+/// roadway's lanes.
+fn open(
+    g: &RoadGraph,
+    others: &[Beside],
+    r: &Ribbon,
+    span: (f64, f64),
+    offset: impl Fn(f64) -> f64,
+) -> Vec<(f64, f64)> {
+    const STEP: f64 = 2.0;
+    if others.is_empty() {
+        return vec![span];
+    }
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    let count = ((span.1 - span.0) / STEP).ceil().max(1.0) as usize;
+    let step = (span.1 - span.0) / count as f64;
+    for k in 0..count {
+        let s = span.0 + k as f64 * step;
+        let x = s + step / 2.0;
+        let i = r.s.partition_point(|&v| v <= x).clamp(1, r.s.len() - 1);
+        let dir = (r.p[i] - r.p[i - 1]).normalize_or_zero();
+        let p = r.p[i - 1] + dir * (x - r.s[i - 1]) - dir.perp() * offset(x);
+        if others.iter().any(|o| o.covers(g, p, dir)) {
+            continue;
+        }
+        match out.last_mut() {
+            Some(l) if (l.1 - s).abs() < 1e-6 => l.1 = s + step,
+            _ => out.push((s, s + step)),
+        }
+    }
+    out
+}
+
 /// Paints the streets on one sheet.  Without `full`, only the marks that show
 /// from afar.
 pub fn paint(
@@ -557,6 +651,7 @@ fn edge(
         }
     }
 
+    let others = beside(b, ix, plan.origin);
     let express = beside_express(b, ix);
     for i in 0..e.lanes.len().saturating_sub(1) {
         let (style, yellow) = between(e, i);
@@ -604,6 +699,15 @@ fn edge(
         };
         match style {
             Style::None => {}
+            Style::Solid
+                if e.lanes[i..i + 2]
+                    .iter()
+                    .any(|l| l.kind == LaneKind::Shoulder) =>
+            {
+                for s in open(g, &others, r, span, mid) {
+                    draw(painter, s, 0.0, LINE);
+                }
+            }
             Style::Solid => draw(painter, span, 0.0, LINE),
             Style::Wide => draw(painter, span, 0.0, WIDE),
             Style::DoubleWide => {
@@ -710,16 +814,16 @@ fn edge(
             let yellow = r.one_way && left && !express;
             let w = e.lanes[i].width as f64 / 2.0 - 0.25;
             let w = |s: f64| w + 0.22 * drift.verge(s) / VERGE;
-            painter.band(
-                if yellow { m.yellow } else { m.white },
-                r,
-                span,
-                |s| {
-                    let c = center(i, s) + side * w(s);
-                    (c - LINE / 2.0, c + LINE / 2.0)
-                },
-                LIFT_LINE,
-            );
+            let c = |s: f64| center(i, s) + side * w(s);
+            for span in open(g, &others, r, span, c) {
+                painter.band(
+                    if yellow { m.yellow } else { m.white },
+                    r,
+                    span,
+                    |s| (c(s) - LINE / 2.0, c(s) + LINE / 2.0),
+                    LIFT_LINE,
+                );
+            }
         }
     }
 
