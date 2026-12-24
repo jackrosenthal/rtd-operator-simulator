@@ -12,9 +12,10 @@ use glam::{DVec2, DVec3, Vec2};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TILE_SIZE, TileId};
 use rtd_core::pack;
-use rtd_core::world::{LaneKind, RailGraph, RoadClass, RoadGraph, TERRAIN_CELLS, Tile};
+use rtd_core::world::{Horizon, LaneKind, RailGraph, RoadClass, RoadGraph, TERRAIN_CELLS, Tile};
 use rtd_procgen::clocks::Clock;
 use rtd_procgen::facades::Detail;
+use rtd_procgen::horizon::{self, SnowLine};
 use rtd_procgen::landmarks::{self, Status};
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library};
@@ -114,6 +115,7 @@ struct World {
     roads: Arc<RoadGraph>,
     rails: Arc<RailGraph>,
     surfaces: SurfaceBuilder,
+    horizon: Arc<Horizon>,
     streets: Streets,
     service: Service,
     paint: GroundMaterials,
@@ -140,7 +142,7 @@ fn main() -> Result<()> {
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.join("pack/roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.join("pack/rails.bin"))?);
     let network: rtd_core::network::Network = pack::load(&args.data.join("pack/network.bin"))?;
-    let horizon = Arc::new(pack::load(&args.data.join("pack/horizon.bin"))?);
+    let horizon = Arc::new(pack::load::<Horizon>(&args.data.join("pack/horizon.bin"))?);
     let palette = Palette::new(renderer.uploader());
     let materials = landmarks::Materials::new(renderer.uploader(), &palette);
     let mut world = World {
@@ -150,8 +152,9 @@ fn main() -> Result<()> {
         streets: Streets::new(&roads, &rails),
         library: Library::new(palette, day_of_year(&args.date)?).thinned(&settings),
         surfaces: SurfaceBuilder::new(roads.clone(), rails.clone())
-            .with_horizon(horizon)
+            .with_horizon(horizon.clone())
             .with_stored(&args.data),
+        horizon,
         rails,
         roads,
         data: args.data.clone(),
@@ -461,6 +464,14 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
             });
         }
     }
+    let line = SnowLine::typical(world.library.day);
+    let far = horizon::build(&world.horizon, mid, reach as u32, &line, &world.paint);
+    let mesh = up.upload_lods(&far.lods);
+    handles.push(mesh);
+    scene.add(Instance {
+        cast_shadows: far.cast_shadows,
+        ..Instance::new(mesh, Transform::at(far.origin))
+    });
     let seen: Vec<_> = landmarks::entries()
         .iter()
         .filter(|e| {
