@@ -10,6 +10,7 @@ use rtd_core::world::RailKind;
 use crate::dem::Raster;
 use crate::ease;
 use crate::geom::{self, Seg, SegIndex};
+use crate::merges;
 use crate::strands::Strand;
 
 /// Ranks of ramps, and of the least important streets.
@@ -26,6 +27,8 @@ pub struct Line {
     /// Meters over which the grade averages out terrain noise.
     pub stiffness: f64,
     pub max_grade: f64,
+    /// Half the width of a road's pavement, or 0.
+    pub half: f64,
     pub bridge: bool,
     pub tunnel: bool,
     pub layer: i8,
@@ -83,6 +86,8 @@ pub struct Report {
     /// Crossings short of their clearance by more than 0.3 m.
     pub short: Vec<Short>,
     pub steep: usize,
+    /// Where a road came down or up to the one it joins, and by how much.
+    pub merges: Vec<(DVec2, f64)>,
     /// Street samples at grade far from the terrain: line, place, and height.
     pub adrift: Vec<(u32, DVec2, f64)>,
 }
@@ -757,7 +762,9 @@ pub fn solve(
         held[*line as usize] = true;
         held[*street as usize] |= !lines[*line as usize].walk;
     }
+    let merges = merges::level(lines, strands, nodes);
     ease::ease(lines, strands, nodes, &cross, &ground, &held);
+    merges::level(lines, strands, nodes);
     tracing::debug!("eased {:?}", t0.elapsed());
 
     let steep = lines
@@ -804,6 +811,7 @@ pub fn solve(
         crossings: cross.len(),
         short,
         steep,
+        merges,
     }
 }
 
@@ -997,6 +1005,7 @@ mod tests {
             rank: 6,
             stiffness: 35.0,
             max_grade: 0.08,
+            half: 0.0,
             bridge,
             tunnel: false,
             layer: i8::from(bridge),

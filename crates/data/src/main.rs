@@ -30,6 +30,7 @@ mod layers;
 mod layout;
 mod lidar;
 mod matching;
+mod merges;
 mod observations;
 mod operator_signs;
 mod osm;

@@ -654,6 +654,10 @@ fn profiles(
                     _ if steps => 0.65,
                     _ => 0.25,
                 },
+                half: match a.class.drivable() {
+                    true => f64::from(a.width()) / 2.0,
+                    false => 0.0,
+                },
                 bridge: a.bridge,
                 tunnel: a.tunnel,
                 layer: a.layer,
@@ -737,6 +741,7 @@ fn profiles(
                 RailKind::CommuterRail => 0.04,
                 RailKind::Freight => 0.025,
             },
+            half: 0.0,
             bridge: a.bridge,
             tunnel: a.tunnel,
             layer: e.layer,
@@ -786,6 +791,19 @@ fn profiles(
         report.steep,
         report.adrift.len()
     );
+    let mut merges = report.merges;
+    merges.retain(|m| m.1.abs() > 0.5);
+    merges.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+    info!(
+        "{} roads moved more than 0.5 m, level with the road they join",
+        merges.len()
+    );
+    let mut table = String::from("lat\tlon\tup_m\n");
+    for (p, by) in &merges {
+        let (lat, lon) = geo::unproject(*p);
+        writeln!(table, "{lat:.5}\t{lon:.5}\t{by:.2}")?;
+    }
+    pack::replace(&data.join("cache/merge-report.tsv"), table.as_bytes())?;
     let mut short = report.short;
     short.sort_by(|a, b| b.gap.total_cmp(&a.gap));
     let label = |i: u32| {

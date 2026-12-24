@@ -290,6 +290,7 @@ mod tests {
             rank: 2,
             stiffness: 40.0,
             max_grade: 0.08,
+            half: 0.0,
             bridge,
             tunnel: false,
             layer: i8::from(bridge),
