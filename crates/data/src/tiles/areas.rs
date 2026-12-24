@@ -654,6 +654,17 @@ fn sound_walls(sources: &Path, known: &SegIndex) -> Result<Vec<(Vec<DVec2>, Line
     Ok(out)
 }
 
+/// Whether a line runs along one of `others` nearly all the way.
+fn doubles(line: &[DVec2], others: &SegIndex) -> bool {
+    let cum = geom::cumulative(line);
+    let n = (cum[cum.len() - 1] / 5.0).ceil() as usize + 1;
+    let near = (0..=n)
+        .map(|i| geom::point_at(line, &cum, cum[cum.len() - 1] * i as f64 / n as f64).0)
+        .filter(|&p| super::within(others, p, 3.0))
+        .count();
+    near * 5 >= (n + 1) * 4
+}
+
 pub fn lines(input: &Inputs, grader: &Grader) -> Result<HashMap<TileId, Vec<Line>>> {
     let mut found: Vec<(Vec<DVec2>, LineKind)> = Vec::new();
     for w in &input.osm.ways {
@@ -700,6 +711,8 @@ pub fn lines(input: &Inputs, grader: &Grader) -> Result<HashMap<TileId, Vec<Line
     let known = geom::index(known.map(|(l, _)| (0, &l[..])));
     let walls = sound_walls(input.sources, &known)?;
     info!("{} sound walls added", walls.len());
+    let added = geom::index(walls.iter().map(|(l, _)| (0, &l[..])));
+    found.retain(|(l, k)| *k != LineKind::Wall || !doubles(l, &added));
     found.extend(walls);
     let mut out: HashMap<TileId, Vec<Line>> = HashMap::new();
     for (p, kind) in found {
