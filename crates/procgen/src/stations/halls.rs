@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use rtd_core::geo::TileId;
 use rtd_core::world::{Building, BuildingKind, RoadClass};
 use rtd_render::{Light, Surface, kelvin};
@@ -40,6 +40,7 @@ struct Hall {
 
 const ROOF: f32 = 0.9;
 
+const AIRPORT_HALL: &Hall = &HALLS[2];
 const HALLS: [Hall; 3] = [
     Hall {
         outline: DOWNTOWN_BOULDER,
@@ -131,8 +132,8 @@ const HALLS: [Hall; 3] = [
         axis: Vec2::X,
         bays: [12.0, 9.0],
         height: 4.8,
-        wall: Surface::Stone,
-        tint: rgb(0xe6d8c0),
+        wall: Surface::ConcreteWall,
+        tint: rgb(0xf2f1ec),
         trim: rgb(0x8d9194),
         lobby: None,
         round: true,
@@ -171,8 +172,23 @@ pub(super) fn opens(p: Vec2) -> bool {
     })
 }
 
+/// Whether a building is an unnamed box on the roof of the airport's hall.
+fn on_airport(b: &Building) -> bool {
+    let ring = crate::kit::ring(&b.footprint.outer);
+    let c = crate::kit::centroid(&ring);
+    let hall = AIRPORT_HALL.outline;
+    b.name.is_none() && c.distance(hall[0].into()) < 400.0 && contains(&crate::kit::ring(hall), c)
+}
+
 /// The part of a building above a hall, when one is below.
 pub(crate) fn above(b: &Building) -> Option<Building> {
+    if on_airport(b) {
+        let deck = AIRPORT_HALL.height + ROOF;
+        let mut b = b.clone();
+        b.base += deck;
+        b.height = (b.height - deck).max(3.0);
+        return Some(b);
+    }
     let name = b.name.as_deref()?;
     let (h, (_, kind, height)) = HALLS
         .iter()
@@ -192,10 +208,11 @@ pub(crate) fn above(b: &Building) -> Option<Building> {
 
 /// Whether a building stands on a hall's roof instead of the ground.
 pub(crate) fn raised(b: &Building) -> bool {
-    b.name.as_deref().is_some_and(|name| {
-        let mut street = HALLS.iter().filter(|h| !h.sunk);
-        street.any(|h| h.above.iter().any(|a| a.0 == name))
-    })
+    on_airport(b)
+        || b.name.as_deref().is_some_and(|name| {
+            let mut street = HALLS.iter().filter(|h| !h.sunk);
+            street.any(|h| h.above.iter().any(|a| a.0 == name))
+        })
 }
 
 pub(super) fn build(site: &mut Site) {
@@ -240,12 +257,14 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
         post: ring[0],
         lane: &|q| bus(q, 4.6),
     };
+    // Buses turn into the airport's hall.
+    let portal = if h.round { 5.2 } else { 3.9 };
     let cuts = |a: Vec2, d: Vec2, len: f32| {
         let mut out: Vec<Range<f32>> = Vec::new();
         let mut u = 0.6;
         while u < len - 0.6 {
             let e = (u + 0.4).min(len - 0.6);
-            if bus(a + d * (u + e) / 2.0, 3.9) {
+            if bus(a + d * (u + e) / 2.0, portal) {
                 match out.last_mut().filter(|r| (r.end - u).abs() < 0.01) {
                     Some(r) => r.end = e,
                     None => out.push(u..e),
@@ -256,6 +275,17 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
         out.retain(|r| r.end - r.start > 3.0);
         out
     };
+    // The walks follow the slope of the lane beside them.
+    let mut walks: Vec<[Vec3; 2]> = Vec::new();
+    for [lo, hi] in h.walks {
+        let count = ((hi[0] - lo[0]) / 6.0).ceil();
+        for i in 0..=count as i32 {
+            let x = lo[0] + (hi[0] - lo[0]) * i as f32 / count;
+            let curb = Vec2::new(x, hi[1]);
+            let z = site.ground(curb + Vec2::Y * 1.5, base + oz) - oz + 0.15;
+            walks.push([lo[1], hi[1]].map(|y| (Vec2::new(x, y) - shift).extend(z)));
+        }
+    }
     let n = ring.len();
     if h.sunk {
         walk(site, h, &ring);
@@ -266,10 +296,11 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
         if h.sunk {
             continue;
         }
-        for [lo, hi] in h.walks {
-            let [lo, hi] = [lo, hi].map(|q| Vec2::from(*q) - shift);
-            let q = [lo, Vec2::new(hi.x, lo.y), hi, Vec2::new(lo.x, hi.y)];
-            b.quad(Surface::Sidewalk, q.map(|q| q.extend(base)));
+        for w in walks.windows(2).filter(|w| w[0][0].x < w[1][0].x) {
+            let [[a, d], [e, g]] = [w[0], w[1]];
+            b.quad(Surface::Sidewalk, [a, e, g, d]);
+            let down = Vec3::Z * 0.4;
+            b.quad(Surface::ConcreteWall, [g - down, d - down, d, g]);
         }
         for i in 0..n {
             let (a, e) = (ring[i], ring[(i + 1) % n]);
