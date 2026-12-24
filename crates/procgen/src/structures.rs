@@ -669,6 +669,13 @@ fn inside(p: DVec2) -> bool {
     p.cmpge(DVec2::ZERO).all() && p.cmplt(DVec2::splat(512.0)).all()
 }
 
+/// Meters from the middle of a column to the pavement, where there is room and
+/// where there is little.
+const ROOMY: f32 = 3.0;
+const NARROW: f32 = 1.4;
+/// How far a pier may move along the deck for more room.
+const SHIFTS: [f64; 5] = [0.0, 3.0, -3.0, 6.0, -6.0];
+
 /// Columns below a deck, which stand in a row across.
 struct Pier {
     c: Vec2,
@@ -691,54 +698,60 @@ fn columns((p, z, half, heavy): &Line, ground: &Drape) -> Vec<Pier> {
     let count = (len / SPAN).floor() as i32;
     let depth = if *heavy { GIRDER } else { BEAM };
     let mut out = Vec::new();
-    for k in 1..=count {
-        let d = len * k as f64 / (count + 1) as f64;
+    let at = |d: f64| {
         let i = s.partition_point(|&x| x < d).clamp(1, s.len() - 1);
         let t = (d - s[i - 1]) / (s[i] - s[i - 1]).max(1e-6);
         let c = p[i - 1].lerp(p[i], t);
-        if !inside(c) {
-            continue;
-        }
         let top = (z[i - 1] + (z[i] - z[i - 1]) * t) as f32 - depth;
         let dir = (p[i] - p[i - 1]).normalize_or(DVec2::X).as_vec2();
-        let (c, half) = (c.as_vec2(), *half as f32);
+        let half = *half as f32;
         let columns = if half < 3.0 {
             1
         } else {
             (half * 2.0 / 5.5).ceil() as i32
         };
-        let spots: Vec<Vec2> = (0..columns)
+        let spots = (0..columns)
             .map(|q| {
                 let f = (q as f32 + 0.5) / columns as f32 * 2.0 - 1.0;
-                c + dir.perp() * (f * half * 0.86)
+                c.as_vec2() + dir.perp() * (f * half * 0.86)
             })
             .collect();
-        // Never stand in a road or on a track.
-        let blocked = spots.iter().any(|&q| {
-            [Vec2::ZERO, Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y]
-                .iter()
-                .any(|o| {
-                    ground.ground(q + *o * 1.4).is_none_or(|(z, g)| {
-                        top - z < 1.2
-                            || matches!(
-                                g,
-                                Ground::Road(_)
-                                    | Ground::Gutter
-                                    | Ground::TrackSlab
-                                    | Ground::Ballast
-                            )
-                    })
-                })
-        });
-        if !blocked {
-            out.push(Pier {
-                c,
-                dir,
-                half,
-                top,
-                spots,
-            });
+        Pier {
+            c: c.as_vec2(),
+            dir,
+            half,
+            top,
+            spots,
         }
+    };
+    // Never stand in a road or on a track.
+    let blocked = |pier: &Pier, clear: f32| {
+        let mut around = pier.spots.iter().flat_map(|&q| {
+            let ring = (0..8).map(|i| Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4));
+            ring.chain([Vec2::ZERO]).map(move |o| q + o * clear)
+        });
+        around.any(|q| {
+            ground.ground(q).is_none_or(|(z, g)| {
+                pier.top - z < 1.2
+                    || matches!(
+                        g,
+                        Ground::Road(_) | Ground::Gutter | Ground::TrackSlab | Ground::Ballast
+                    )
+            })
+        })
+    };
+    for k in 1..=count {
+        let d = len * k as f64 / (count + 1) as f64;
+        let first = at(d);
+        if !inside(first.c.as_dvec2()) || blocked(&first, NARROW) {
+            continue;
+        }
+        // The front of a bus swings over the curb in tight turns.
+        let roomy = SHIFTS
+            .into_iter()
+            .map(|shift| at(d + shift))
+            .find(|pier| inside(pier.c.as_dvec2()) && !blocked(pier, ROOMY));
+        out.push(roomy.unwrap_or(first));
     }
     out
 }
