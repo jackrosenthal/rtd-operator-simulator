@@ -198,11 +198,13 @@ pub fn picture<'a>(
                             [0, 1, 2].map(|c| decode(image.rgba[i + c]))
                         }
                     };
-                    let tint = mesh.colors[v[0]];
+                    let tint = [0, 1, 2].map(|c| -> f32 {
+                        (0..3).map(|i| k[i] * decode(mesh.colors[v[i]][c])).sum()
+                    });
                     let open: f32 = (0..3).map(|i| k[i] * mesh.occlusion[v[i]] as f32).sum();
                     let sky = 0.35 + 0.65 * open / 255.0;
                     depth[at] = d;
-                    color[at] = [0, 1, 2].map(|c| base[c] * decode(tint[c]) * sky);
+                    color[at] = [0, 1, 2].map(|c| base[c] * tint[c] * sky);
                 }
             }
         }

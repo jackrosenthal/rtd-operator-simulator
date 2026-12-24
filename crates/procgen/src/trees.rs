@@ -129,19 +129,19 @@ impl Species {
                 fork: 0.1,
                 spread: 0.3,
                 profile: |t| ((1.0 - t) * 1.25).min(1.0).powf(0.7) * (0.6 + 2.0 * t).min(1.0),
-                girth: 0.018,
+                girth: 0.014,
                 rise: 0.18,
-                bark: rgb(0x7c7068),
+                bark: rgb(0x6c6058),
                 ..base
             },
             Ponderosa => Habit {
                 height: 18.0,
                 fork: 0.3,
                 spread: 0.225,
-                profile: |t| (PI * (t * 0.85 + 0.13)).sin().max(0.0).powf(0.5),
-                girth: 0.018,
+                profile: |t| (PI * (t * 0.8 + 0.17)).sin().max(0.0).powf(0.8),
+                girth: 0.015,
                 rise: 0.08,
-                bark: rgb(0xc88a62),
+                bark: rgb(0xa87858),
                 ..base
             },
             DouglasFir => Habit {
@@ -169,10 +169,10 @@ impl Species {
             ((day as f32 - from as f32) / (to as f32 - from as f32)).clamp(0.0, 1.0)
         };
         match self {
-            Spruce => return f(1.0, 0x5d7468, 0x49604e),
-            AustrianPine => return f(1.0, 0x4a5c36, 0x5a6b40),
-            Ponderosa => return f(1.0, 0x687a44, 0x7d8a50),
-            DouglasFir => return f(1.0, 0x42563a, 0x536544),
+            Spruce => return f(1.0, 0x5a6c62, 0x43554a),
+            AustrianPine => return f(1.0, 0x43523a, 0x4f5f40),
+            Ponderosa => return f(1.0, 0x50603e, 0x616f48),
+            DouglasFir => return f(1.0, 0x3e4f38, 0x4b5b41),
             Crabapple if (108..132).contains(&day) => return f(1.0, 0xf2b9cc, 0xe58aac),
             _ => {}
         }
@@ -329,12 +329,12 @@ fn sprig(kind: Sprig) -> Image {
             let root = Vec2::new(n / 2.0, n);
             c.stroke(root, Vec2::new(n / 2.0, 14.0), 5.0, 1.5, wood);
             let mut twigs = vec![(root, Vec2::NEG_Y, n - 8.0)];
-            for i in 0..26 {
-                let t = i as f32 / 26.0;
+            for i in 0..20 {
+                let t = i as f32 / 20.0;
                 let side = if i % 2 == 0 { 1.0 } else { -1.0 };
                 let p = Vec2::new(n / 2.0, n * (0.97 - 0.9 * t));
-                let d = Vec2::new(side, -0.62).normalize();
-                twigs.push((p, d, n * (0.5 - 0.36 * t) * r.range(0.8, 1.1)));
+                let d = Vec2::new(side, r.range(-1.25, -0.7)).normalize();
+                twigs.push((p, d, n * (0.52 - 0.34 * t) * r.range(0.55, 1.1)));
             }
             for (p, d, len) in twigs {
                 c.stroke(p, p + d * len, 2.0, 1.0, wood);
@@ -343,8 +343,9 @@ fn sprig(kind: Sprig) -> Image {
                     let q = p + d * len * k as f32 / steps as f32;
                     for side in [-1.0, 1.0] {
                         let e = (d * r.range(0.5, 1.0) + d.perp() * side).normalize();
-                        let color = gray(&mut r, 0.45, 0.95);
-                        c.stroke(q, q + e * r.range(7.0, 11.0), 1.9, 1.0, color);
+                        let light = 0.28 + 0.5 * k as f32 / steps as f32;
+                        let color = gray(&mut r, light, light + 0.24);
+                        c.stroke(q, q + e * r.range(5.0, 8.5), 1.7, 0.8, color);
                     }
                 }
             }
@@ -554,9 +555,9 @@ fn conifer(
     );
     let spruce = s.sprig() == Sprig::Spray;
     let whorls = match (spruce, coarse) {
-        (true, false) => 27,
-        (true, true) => 14,
-        (false, false) => 15,
+        (true, false) => 34,
+        (true, true) => 22,
+        (false, false) => 18,
         (false, true) => 10,
     };
     let bottom = height * h.fork;
@@ -566,16 +567,18 @@ fn conifer(
         let z = bottom + (height - bottom) * t;
         let reach = (h.profile)(t) * radius;
         let arms = match (spruce, coarse) {
-            (_, true) => 5,
             (true, false) => 7,
-            (false, false) => 6,
+            (true, true) | (false, false) => 6,
+            (false, true) => 5,
         };
         let gap = (height - bottom) / whorls as f32;
         spin += 2.4;
         for k in 0..arms {
             let a = spin + (k as f32 + r.range(-0.3, 0.3)) / arms as f32 * TAU;
             let out = Vec3::new(a.cos(), a.sin(), 0.0);
-            let len = reach * r.range(0.7, 1.16) + 0.12;
+            // Long and short boughs leave a ragged edge.
+            let short = if spruce { 0.62 } else { 0.45 };
+            let len = reach * r.range(short, 1.25) + 0.12;
             // Old pines lose branches here and there.
             if !spruce && t < 0.8 && r.chance(0.14) {
                 continue;
@@ -586,21 +589,19 @@ fn conifer(
             let root = Vec3::Z * (z + r.range(-0.55, 0.55) * gap).min(height * 0.985);
             let tip = root + out * len + Vec3::Z * len * (h.rise + 0.45 * t * t);
             if spruce {
-                b.sky = 235;
                 let dir = (tip - root).normalize();
                 let side = Vec3::Z.cross(out);
-                let half = (len * 0.42).max(0.25);
+                let half = (len * if coarse { 0.55 } else { 0.42 }).max(0.25);
                 let n = (out * 0.75 + Vec3::Z * 0.65).normalize();
                 for tilt in [0.55f32, -0.55] {
                     let across = (side * tilt.cos() + Vec3::Z * tilt.sin()) * half;
-                    card(&mut b, leaf, color, [root, dir * len, across], n, true);
+                    bough(&mut b, leaf, color, [root, dir * len, across], n);
                 }
             } else {
                 if !coarse || k % 2 == 0 {
                     b.sky = 200;
                     b.tube(bark, root, tip, girth * 0.22, girth * 0.06, 3, false);
                 }
-                b.sky = 225;
                 let dir = (tip - root).normalize();
                 let side = Vec3::Z.cross(out);
                 let size = len.max(height * 0.055);
@@ -614,7 +615,7 @@ fn conifer(
                     let tilt = tilt + r.range(-0.25, 0.25);
                     let across = (side * tilt.cos() + Vec3::Z * tilt.sin()) * size * 0.46;
                     let n = (out * 0.7 + Vec3::Z * 0.6 + across.normalize() * 0.35).normalize();
-                    card(&mut b, leaf, color, [start, dir * size, across], n, true);
+                    bough(&mut b, leaf, color, [start, dir * size, across], n);
                 }
             }
         }
@@ -622,34 +623,51 @@ fn conifer(
     b
 }
 
+/// A stiff card that darkens toward the trunk, where the crown shades itself.
+fn bough(b: &mut Builder, mat: MaterialId, c: Color, at: [Vec3; 3], n: Vec3) {
+    let dark = [c[0] / 2, c[1] / 2, c[2] / 2, c[3]];
+    shaded(b, mat, [(dark, 70), (c, 245)], at, n, true);
+}
+
 /// A card from `at[0]`, growing along `at[1]` and spanning `at[2]` to each
 /// side.  Faces the side that `n` points to.
 fn card(b: &mut Builder, mat: MaterialId, c: Color, at: [Vec3; 3], n: Vec3, stiff: bool) {
+    let sky = b.sky;
+    shaded(b, mat, [(c, sky); 2], at, n, stiff);
+}
+
+/// A card with a color and a share of the sky at the root, and at the tip.
+fn shaded(
+    b: &mut Builder,
+    mat: MaterialId,
+    ends: [(Color, u8); 2],
+    at: [Vec3; 3],
+    n: Vec3,
+    stiff: bool,
+) {
     let [root, grow, across] = at;
     let mut across = across;
     if across.cross(grow).dot(n) < 0.0 {
         across = -across;
     }
     let t: Vec4 = across.normalize_or(Vec3::X).extend(1.0);
-    // Alpha is how much the leaves flutter.
-    let flutter = |k: f32| [c[0], c[1], c[2], if stiff { (k * 90.0) as u8 } else { 200 }];
+    let mut corner = |p: Vec3, u: f32, tip: bool| {
+        let (c, sky) = ends[tip as usize];
+        // Alpha is how much the leaves flutter.
+        let flutter = match (stiff, tip) {
+            (true, false) => 0,
+            (true, true) => 90,
+            (false, _) => 200,
+        };
+        b.sky = sky;
+        let uv = Vec2::new(u, if tip { 0.0 } else { 1.0 });
+        b.vertex(p, n, t, uv, [c[0], c[1], c[2], flutter])
+    };
     let v = [
-        b.vertex(root - across, n, t, Vec2::new(0.0, 1.0), flutter(0.0)),
-        b.vertex(root + across, n, t, Vec2::new(1.0, 1.0), flutter(0.0)),
-        b.vertex(
-            root + across + grow,
-            n,
-            t,
-            Vec2::new(1.0, 0.0),
-            flutter(1.0),
-        ),
-        b.vertex(
-            root - across + grow,
-            n,
-            t,
-            Vec2::new(0.0, 0.0),
-            flutter(1.0),
-        ),
+        corner(root - across, 0.0, false),
+        corner(root + across, 1.0, false),
+        corner(root + across + grow, 1.0, true),
+        corner(root - across + grow, 0.0, true),
     ];
     b.indices(mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
 }
@@ -801,7 +819,11 @@ impl Trees {
                 let bare = k == Sprig::Bare;
                 let material = up.add_material(&Material {
                     shading: Shading::Foliage {
-                        translucency: if bare { 0.0 } else { 0.55 },
+                        translucency: match k {
+                            Sprig::Bare => 0.0,
+                            Sprig::Spray | Sprig::Tuft => 0.15,
+                            _ => 0.55,
+                        },
                         wind: if bare { 0.05 } else { 0.12 },
                     },
                     color_map: Some(up.create_image(image.clone())),
@@ -838,8 +860,10 @@ impl Trees {
             };
             let (near, middle) = (near.finish(), middle.finish());
             let bare = !s.evergreen() && s.foliage(day).share < 0.35;
-            let far = impostor(up, &near, &sprigs, bare);
-            up.upload_lods(&[lod(near, 0.24), lod(middle, 0.075), lod(far, 0.006)])
+            let far = impostor(up, &near, &sprigs, bare, s.evergreen());
+            // Conifers have more boughs up close, for a shorter distance.
+            let start = if s.evergreen() { 0.3 } else { 0.24 };
+            up.upload_lods(&[lod(near, start), lod(middle, 0.075), lod(far, 0.006)])
         };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
         let mut meshes: HashMap<Species, Vec<MeshHandle>> = HashMap::new();
@@ -881,6 +905,7 @@ fn impostor(
     mesh: &MeshData,
     sprigs: &HashMap<Sprig, (Image, MaterialId)>,
     bare: bool,
+    evergreen: bool,
 ) -> MeshData {
     const SIZE: [usize; 2] = [256, 256];
     let bounds = mesh
@@ -897,7 +922,9 @@ fn impostor(
         let edge = p.truncate().length() / (span.x * 0.5) + 0.35 * p.z / span.y;
         let q = *p * clump;
         let gap = (q.x * 1.9 + q.z).sin() + (q.y * 2.1 - q.z * 1.3).sin() + (q.z * 2.6 + q.x).sin();
-        let shade = (0.35 + 0.75 * edge).min(1.0) * (0.78 + 0.16 * gap);
+        // Boughs of conifers are dark at the root already.
+        let base = if evergreen { 0.7 } else { 0.35 };
+        let shade = (base + 0.75 * edge).min(1.0) * (0.78 + 0.16 * gap);
         *o = (*o as f32 * shade.clamp(0.0, 1.0)) as u8;
     }
     let mesh = &mesh;
@@ -920,7 +947,11 @@ fn impostor(
     }
     let mat = up.add_material(&Material {
         shading: Shading::Foliage {
-            translucency: if bare { 0.0 } else { 0.4 },
+            translucency: match (bare, evergreen) {
+                (true, _) => 0.0,
+                (_, true) => 0.25,
+                _ => 0.4,
+            },
             wind: 0.03,
         },
         color_map: Some(up.create_image(canvas.finish())),
