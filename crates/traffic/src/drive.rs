@@ -444,7 +444,9 @@ pub fn clear(hub: &Hub, me: &Claim, others: &[Claim], margin: f64) -> bool {
             if waits && me.ahead < OVER && me.speed < 0.3 && order(me.owner) < order(c.owner) {
                 return true;
             }
-            if c.queued && c.ahead + their_zone.start > 0.3 {
+            // Two past their lines at red keep watching each other.
+            let alike = (-4.0..OVER).contains(&me.ahead);
+            if c.queued && to_zone > 0.3 || !alike && overshot(c, to_zone) {
                 return true;
             }
             // Someone already crossing goes first.
@@ -665,6 +667,12 @@ pub fn decide(
     }
 }
 
+/// Whether someone waits at a red light with the bumper just past the line,
+/// short of a zone which starts `to_zone` meters ahead.
+fn overshot(c: &Claim, to_zone: f64) -> bool {
+    c.rank == Rank::Held && c.speed < 0.3 && c.ahead > -4.0 && to_zone > 0.3
+}
+
 /// Whether everyone inside will be gone in time.
 pub fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
     let Some(mine) = me.mv else {
@@ -695,7 +703,8 @@ pub fn vacated(hub: &Hub, me: &Claim, others: &[Claim]) -> bool {
         let from = |m: u8| hub.arms[hub.moves[m as usize].from as usize].dir;
         let oncoming = from(mine).dot(from(theirs)) < -0.5;
         let waits = c.rank == Rank::Left && c.speed < 0.5 && c.ahead + their.start > 0.3;
-        if oncoming && waits || c.queued && c.ahead + their.start > 0.3 {
+        let to_zone = c.ahead + their.start;
+        if oncoming && waits || c.queued && to_zone > 0.3 || overshot(c, to_zone) {
             return true;
         }
         let joins = hub.moves[mine as usize].to == hub.moves[theirs as usize].to;
