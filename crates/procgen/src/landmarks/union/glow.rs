@@ -23,16 +23,37 @@ pub fn build(w: &mut Work, f: &Frame) {
     let (red, green) = (srgb(0xff1408), srgb(0x08e060));
     let white = srgb(0xd6ccff);
     let (arch, center, pier, side, flank) = if w.december() {
-        (green, red, red, green, red)
+        (green, red, green, green, red)
     } else {
         (white, white, white, white, white)
     };
     // Colored lamps spread farther.
     let (power, spread) = if w.december() {
-        (24000.0, 0.25)
+        (24000.0, 0.3)
     } else {
         (9000.0, 0.2)
     };
+    // Wide lamps fill in the color between the feet of the beams.
+    if w.december() {
+        let mut fill = |at: [f32; 2], to: [f32; 2], color| {
+            let from = f.at(at[0], DECK + 0.12, at[1]);
+            let to = f.at(to[0], DECK + 2.4, to[1]);
+            w.spot(from, to, color, 2500.0, 1.05);
+        };
+        for u in ARCHES {
+            let color = if u == 0.0 { center } else { arch };
+            fill([u, FRONT + 1.5], [u, FRONT], color);
+        }
+        for s in [-1.0f32, 1.0] {
+            let u = s * (PIER[0] + PIER[1]) / 2.0;
+            fill([u, FRONT + OUT + 1.5], [u, FRONT + OUT], pier);
+            let u = s * WINDOW;
+            fill([u, FACE + 1.5], [u, FACE], side);
+            for d in [28.0, 22.5, 17.0] {
+                fill([s * (SIDE + 1.5), d], [s * SIDE, d], flank);
+            }
+        }
+    }
     // Narrow beams graze the stone from close by.
     for u in ARCHES {
         for s in [-2.4f32, 2.4] {

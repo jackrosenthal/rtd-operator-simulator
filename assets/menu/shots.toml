@@ -1,20 +1,21 @@
-# The pictures behind the menu.  `crates/game/src/show/shots.rs` describes the
-# fields.  Try changes with `RTD_SIM_SHOTS=<file> rtd-sim --menu-shots <folder>`.
+# The pictures behind the menu.  The game opens with the first.
+# `crates/game/src/show/shots.rs` describes the fields.  Try changes with
+# `RTD_SIM_SHOTS=<file> rtd-sim --menu-shots <folder>`.
 
 [[shot]]
 id = "union-station"
 caption = "Union Station"
-time = "sunset+20"
-festive = [12]
-field_of_view = 42
-frame = [0.3, 0.02]
+date = [12, 12]
+time = "sunset+40"
+weather = "clear"
+field_of_view = 40.8
+frame = [0.06, 0.0]
 reach = 1500
 
-[shot.camera.orbit]
-center = { at = [39.753231, -105.000277], height = 9 }
-radius = 122
-height = 36
-bearings = [163, 149]
+[shot.camera.glide]
+from = { at = [39.752263, -105.000338], height = 20.5 }
+to = { at = [39.752387, -105.000201], height = 15.5 }
+look = [{ at = [39.753002, -105.000178], height = 7.4 }, { at = [39.753002, -105.000178], height = 7.4 }]
 
 [[shot]]
 id = "train-hall"
@@ -46,6 +47,8 @@ look = [{ at = [39.73990, -104.98554], height = 25 }, { at = [39.73990, -104.985
 id = "us36-flatirons"
 caption = "{route}, US 36 toward the Flatirons"
 time = "sunrise+40"
+# Falling snow leaves the joints of US 36 bare.
+weather = "clear"
 frame = [0.45, -0.25]
 reach = 6000
 cue = { route = "FF1", headsign = "Boulder", at = [39.97438, -105.20802], seconds = 10 }

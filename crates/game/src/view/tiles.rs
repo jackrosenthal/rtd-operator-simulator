@@ -26,7 +26,7 @@ use rtd_render::{
     Uploader,
 };
 use rtd_world::surface::SurfaceBuilder;
-use rtd_world::{Conditions, LoadedTile, TileEvent};
+use rtd_world::{Conditions, LoadedTile, TileEvent, World};
 use rustc_hash::FxHashMap;
 
 use super::clocks::Clocks;
@@ -89,6 +89,8 @@ type Distance = (TileId, u32, u32);
 type Winter = (u32, Option<Detail>);
 
 type Parcel = (u32, Product);
+/// Streets and day of the year of a stock.
+type Key = (usize, u32);
 type Owned = Vec<(InstanceId, MeshHandle)>;
 
 struct Dressing {
@@ -159,8 +161,7 @@ pub struct Tiles {
     monuments: Arc<landmarks::Materials>,
     pool: Arc<rayon::ThreadPool>,
     stock: Option<Arc<Stock>>,
-    /// Streets and day of the year of the stock.
-    key: Option<(usize, u32)>,
+    key: Option<Key>,
     /// Counts sessions, so that late products of the last one are dropped.
     epoch: Arc<AtomicU32>,
     /// Products, each with the epoch which ordered it.
@@ -236,6 +237,11 @@ fn levels(lods: &[Lod], d: f64, fineness: f64) -> (usize, Range<f64>) {
         start = reach;
     }
     (lods.len() - 1, start..f64::MAX)
+}
+
+fn key(world: &World, out: &Outdoors<'_>) -> Key {
+    let streets = Arc::as_ptr(world.surfaces()) as usize;
+    (streets, out.date.day_of_year() as u32)
 }
 
 impl Tiles {
@@ -449,13 +455,18 @@ impl Tiles {
         self.epoch.fetch_add(1, Ordering::Relaxed);
     }
 
+    /// Whether the stock is ready, and belongs to the day.
+    pub fn suits(&self, out: &Outdoors<'_>) -> bool {
+        self.stock.is_some() && out.world.is_some_and(|w| self.key == Some(key(w, out)))
+    }
+
     fn prepare(&mut self, out: &Outdoors<'_>, quality: &Settings) {
         let Some(world) = out.world else { return };
-        let day = out.date.day_of_year() as u32;
-        let key = (Arc::as_ptr(world.surfaces()) as usize, day);
+        let key = key(world, out);
         if self.key == Some(key) {
             return;
         }
+        let day = key.1;
         self.key = Some(key);
         self.stock = None;
         let surfaces = world.surfaces().clone();

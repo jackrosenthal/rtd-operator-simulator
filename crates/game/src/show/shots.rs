@@ -30,6 +30,9 @@ pub struct Shot {
     pub id: String,
     /// `{route}` stands for the route of the cue's vehicle.
     pub caption: String,
+    /// Keeps the shot out of the menu.
+    #[serde(default)]
+    pub rests: bool,
     /// `H:MM`, or minutes from the sun, e.g., `sunset-40`.
     pub time: String,
     /// The sun comes out by default, over snow when the season has some.
@@ -37,9 +40,8 @@ pub struct Shot {
     /// Months in which the shot makes sense; all of them by default.
     #[serde(default)]
     pub months: Vec<i8>,
-    /// Months in which the menu opens with this shot after dark.
-    #[serde(default)]
-    pub festive: Vec<i8>,
+    /// Month and day, for a scene which belongs to a season.  Today by default.
+    pub date: Option<[i8; 2]>,
     #[serde(default = "seconds")]
     pub seconds: f64,
     /// Vertical, in degrees.
@@ -130,7 +132,7 @@ pub fn load() -> Result<Vec<Shot>> {
         Some(path) => toml::from_str(&std::fs::read_to_string(path)?)?,
         None => rtd_core::assets::load("menu/shots.toml")?,
     };
-    Ok(file.shot)
+    Ok(file.shot.into_iter().filter(|s| !s.rests).collect())
 }
 
 /// Height of the sun, as the sine, on a service day's clock.
@@ -186,6 +188,7 @@ struct Ride {
 pub struct Plan {
     pub shot: Shot,
     pub caption: String,
+    pub date: Date,
     /// Seconds of the service day.
     pub start: f64,
     pub weather: weather::Day,
@@ -205,7 +208,10 @@ impl Plan {
         traffic: &mut Traffic,
         seed: u64,
     ) -> Result<Self> {
-        let date = day.date;
+        let date = match shot.date {
+            Some([month, d]) => Date::new(day.date.year(), month, d)?,
+            None => day.date,
+        };
         let fair = match weather::Day::new(Choice::Climate, date, seed).choice {
             Choice::Snow | Choice::Blizzard | Choice::SnowOnGround => Choice::SnowOnGround,
             Choice::Clear => Choice::Clear,
@@ -254,6 +260,7 @@ impl Plan {
         Ok(Self {
             shot: shot.clone(),
             caption,
+            date,
             start,
             weather: weather::Day::new(shot.weather.unwrap_or(fair), date, seed),
             light: (sun(date, start), start > 13.0 * 3600.0),

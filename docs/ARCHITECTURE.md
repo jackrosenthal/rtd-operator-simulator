@@ -397,7 +397,8 @@ slower.
 
 `crates/game/src/show` draws the city behind the title.  `assets/menu/shots.toml`
 lists the shots, each with a time, the weather, a path for the camera, and a
-scheduled vehicle which has to come by.  To draw the start, the middle, and the
+scheduled vehicle which has to come by.  The game opens with the first shot, and
+`rests = true` keeps a shot out of the menu.  To draw the start, the middle, and the
 end of a shot with the menu on top, run:
 
 ```sh

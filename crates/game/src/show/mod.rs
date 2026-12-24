@@ -107,6 +107,8 @@ pub struct Show {
     /// Tells other threads that the player started a shift.
     stop: Arc<AtomicBool>,
     ground: Option<Ground>,
+    /// The game just started.
+    opens: bool,
     queue: VecDeque<usize>,
     rng: Pcg64,
     on: Option<Stage>,
@@ -171,6 +173,7 @@ impl Show {
         let mut rng = Pcg64::from_rng(&mut rand::rng());
         let seed = rng.random();
         let stop = Arc::new(AtomicBool::new(false));
+        let opens = world.is_none();
         let boot = {
             let (catalog, stop) = (catalog.clone(), stop.clone());
             Pending::spawn(move || boot(&catalog, world, today, seed, &stop))
@@ -180,6 +183,7 @@ impl Show {
             boot: Some(boot),
             stop,
             ground: None,
+            opens,
             queue: VecDeque::new(),
             rng,
             on: None,
@@ -260,23 +264,25 @@ impl Show {
         }
     }
 
-    /// Orders the shots, first the one which suits the hour.
+    /// Chooses the first shot: at the start of the game the first in the list,
+    /// and after a shift the one which suits the hour.
     fn line_up(&mut self) {
         let Some(g) = &self.ground else { return };
+        if self.opens {
+            self.queue.extend((!g.plans.is_empty()).then_some(0));
+            return;
+        }
         let now = jiff::Timestamp::now().as_second() as f64;
         let now = now - crate::weather::unix_time(g.day.date, 0.0);
         let clock = now.rem_euclid(86_400.0);
         let sun = shots::sun(g.day.date, clock);
-        let month = g.day.date.month();
         let first = (0..g.plans.len()).min_by(|&a, &b| {
             let unlike = |i: usize| {
                 let p = &g.plans[i];
                 let evening = clock > 13.0 * 3600.0;
                 // Below the horizon, one hour is as dark as another.
                 let light = (p.light.0.max(-0.2) - sun.max(-0.2)).abs();
-                let festive = sun < 0.05 && p.shot.festive.contains(&month);
                 light + if p.light.1 == evening { 0.0 } else { 0.05 }
-                    - if festive { 1.0 } else { 0.0 }
             };
             unlike(a).total_cmp(&unlike(b))
         });
@@ -332,8 +338,6 @@ impl Show {
         }
         let Some(world) = &g.world else { return };
         let stages = self.on.iter_mut().chain(&mut self.next);
-        let Some(first) = g.plans.first() else { return };
-        let stocked = view.stocked(&around(&self.catalog, &g.day, world, first));
         for s in stages {
             if let Some(w) = &s.warming
                 && let Some(warm) = w.poll()
@@ -344,10 +348,13 @@ impl Show {
             }
             // The map ends, or a file is damaged.
             s.tiles.retain(|&t| world.covers(t));
-            if !stocked {
-                continue;
+            let out = around(&self.catalog, &g.day, world, &g.plans[s.plan]);
+            if !s.set.tiles.suits(&out) {
+                if !view.stocked(&out) {
+                    continue;
+                }
+                s.set.tiles.borrow(&view.tiles);
             }
-            s.set.tiles.borrow(&view.tiles);
             let fresh: Vec<TileEvent> = s
                 .tiles
                 .iter()
@@ -360,7 +367,6 @@ impl Show {
                     s.given.insert(t.id());
                 }
             }
-            let out = around(&self.catalog, &g.day, world, &g.plans[s.plan]);
             let out = out.at(s.time + s.owed, s.owed / DT, s.traffic.as_ref());
             view.build_set(&mut s.set, &out, s.middle, 0.0, fresh);
         }
@@ -601,10 +607,11 @@ impl Show {
         };
         let p = &g.plans[s.plan];
         let clock = rtd_core::time::ServiceTime(p.start as i32);
-        let vehicles = s.traffic.as_ref().map_or(0, |t| t.vehicles().len());
+        let count = |t: &Traffic| (t.vehicles().len(), t.walkers().len());
+        let (vehicles, people) = s.traffic.as_ref().map_or((0, 0), count);
         let missing = p.follows() && s.chase.is_none();
         format!(
-            "{} at {clock}, {} tiles, {vehicles} vehicles{}",
+            "{} at {clock}, {} tiles, {vehicles} vehicles, {people} on foot{}",
             p.caption,
             s.tiles.len(),
             if missing { ", without the subject" } else { "" }
@@ -687,7 +694,7 @@ fn around<'a>(
     Outdoors {
         schedule: &catalog.schedule,
         day,
-        date: day.date,
+        date: plan.date,
         weather: &plan.weather,
         time: plan.start,
         world: Some(world),
