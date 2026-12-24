@@ -1,4 +1,4 @@
-//! Concrete barriers between the directions of a freeway.
+//! Concrete barriers between the roadways of a freeway.
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge};
@@ -17,7 +17,12 @@ const WALLED: f64 = 7.0;
 const OVERLAP: f64 = -2.0;
 /// Least room for a barrier between the lanes.
 const LEAST: f64 = 1.0;
+/// The same between roads which run the same way.  Express lanes with a painted
+/// buffer have less.
+const SHOULDERS: f64 = 3.5;
 const STEP: f64 = 6.0;
+/// Shorter pieces stand only where the whole road is that short.
+const SHORT: f64 = 25.0;
 /// One slope from the foot to the top, as half widths and heights.
 const FOOT: (f32, f32) = (0.3, -0.1);
 const TOP: (f32, f32) = (0.1, 0.92);
@@ -41,8 +46,17 @@ fn freeway(e: &RoadEdge) -> bool {
 }
 
 /// Where the barrier stands beside the point `p` of a road: midway between the
-/// lanes of both directions.
-fn middle(roads: &[Road], a: &Road, p: DVec2, half: f64, n: DVec2, left: bool) -> Option<DVec2> {
+/// lanes of both.  Without `draws`, traffic from the other direction does not
+/// count.
+fn middle(
+    roads: &[Road],
+    a: &Road,
+    p: DVec2,
+    half: f64,
+    n: DVec2,
+    left: bool,
+    draws: bool,
+) -> Option<DVec2> {
     let reach = half + NARROW + 15.0;
     let d = if left { -n.perp() } else { n.perp() };
     let mut best: Option<(f64, f64, f64, &Road)> = None;
@@ -68,15 +82,16 @@ fn middle(roads: &[Road], a: &Road, p: DVec2, half: f64, n: DVec2, left: bool) -
     }
     let (at, theirs, along, o) = best?;
     let gap = at - theirs - half;
-    let parted = a.reversible || along < 0.0 && !o.reversible;
     let most = if a.reversible { WALLED } else { NARROW };
     let fits = (OVERLAP..most).contains(&gap);
     let inner = (
         half - a.shoulders[usize::from(left)],
         at - theirs + o.shoulders[usize::from(left == (along < 0.0))],
     );
-    let room = inner.1 - inner.0 > LEAST;
-    (parted && fits && room && a.part == o.part).then(|| p + n * (inner.0 + inner.1) / 2.0)
+    let room = inner.1 - inner.0;
+    let parted = room > LEAST
+        && (a.reversible || !o.reversible && if along < 0.0 { draws } else { room > SHOULDERS });
+    (parted && fits && a.part == o.part).then(|| p + n * (inner.0 + inner.1) / 2.0)
 }
 
 pub fn build(
@@ -119,6 +134,7 @@ pub fn build(
         } else {
             &[1.0]
         } {
+            let least = SHORT.min(r.len() * 0.9) as f32;
             let mut run: Vec<Vec3> = Vec::new();
             for i in 1..p.len() {
                 let count = (p[i].distance(p[i - 1]) / STEP).ceil().max(1.0) as usize;
@@ -127,20 +143,10 @@ pub fn build(
                     let mix = |v: &[f64]| v[i - 1] + (v[i] - v[i - 1]) * t;
                     let n = r.n[i - 1].lerp(r.n[i], t).normalize_or_zero() * *side;
                     let draws = a.reversible || n.perp().dot(AXIS) < 0.0;
-                    let found = draws
-                        .then(|| {
-                            middle(
-                                &roads,
-                                a,
-                                p[i - 1].lerp(p[i], t),
-                                mix(&r.half),
-                                n,
-                                *side > 0.0,
-                            )
-                        })
-                        .flatten();
+                    let at = p[i - 1].lerp(p[i], t);
+                    let found = middle(&roads, a, at, mix(&r.half), n, *side > 0.0, draws);
                     let Some(q) = found else {
-                        barrier(out, &run, m);
+                        barrier(out, &run, least, m);
                         run.clear();
                         continue;
                     };
@@ -148,7 +154,7 @@ pub fn build(
                     let ground = drape.ground(q).map(|g| g.0);
                     // Decks apart from each other have parapets instead.
                     if a.e.bridge && ground.is_none() && here(q) {
-                        barrier(out, &run, m);
+                        barrier(out, &run, least, m);
                         run.clear();
                         continue;
                     }
@@ -156,7 +162,7 @@ pub fn build(
                     run.push(q.extend(z));
                 }
             }
-            barrier(out, &run, m);
+            barrier(out, &run, least, m);
         }
     }
 }
@@ -166,7 +172,10 @@ fn here(p: Vec2) -> bool {
     p.cmpge(Vec2::ZERO).all() && p.cmplt(Vec2::splat(512.0)).all()
 }
 
-fn barrier(out: &mut Builder, run: &[Vec3], m: &GroundMaterials) {
+fn barrier(out: &mut Builder, run: &[Vec3], least: f32, m: &GroundMaterials) {
+    if run.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>() < least {
+        return;
+    }
     let skin = Skin::from(m.wall).shaded(1.3);
     let last = run.len().saturating_sub(1);
     let across = |i: usize| {
