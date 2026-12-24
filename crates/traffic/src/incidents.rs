@@ -694,8 +694,13 @@ impl Traffic {
                 None
             }
             Call::Scene { until } => {
-                // Close to the scene, traffic may leave no way on.
-                let arrives = left < 26.0 || left < 90.0 && d.still > 8.0;
+                // Close to the scene, traffic may leave no way on.  An
+                // intersection before the scene holds the vehicle only for a while.
+                let stuck = || {
+                    let crossing = d.course.gate(d.x, left).is_some();
+                    d.still > if crossing { 120.0 } else { 8.0 }
+                };
+                let arrives = left < 26.0 || left < 90.0 && stuck();
                 if arrives && v.activity == Activity::Responding {
                     if v.speed < 0.3 {
                         v.activity = Activity::Standing;
