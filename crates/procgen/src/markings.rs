@@ -467,26 +467,43 @@ fn beside(b: &SurfaceBuilder, ix: EdgeIx, origin: DVec2) -> Vec<Beside> {
         .collect()
 }
 
+/// Lines this close to the edge of a lane are the edge line.
+const INSIDE: f64 = 0.3;
+
 impl Beside {
-    /// Whether `p` lies on a traffic lane which runs along `dir`.
-    fn covers(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> bool {
-        const INSIDE: f64 = 0.3;
+    /// Edges of the traffic lanes which run along `dir` beside `p`, in meters
+    /// to the right.
+    fn reach(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> Option<(f64, f64)> {
         let e = &g.edges[self.e.ix()];
-        (1..self.r.p.len()).any(|k| {
+        (1..self.r.p.len()).find_map(|k| {
             let (a, z) = (self.r.p[k - 1], self.r.p[k]);
             let along = (z - a).normalize_or_zero();
             let s = (p - a).dot(along);
             if along.dot(dir) < 0.9 || !(0.0..=a.distance(z)).contains(&s) {
-                return false;
+                return None;
             }
             let right = (p - a).perp_dot(along);
             let edge = |i: usize, side: f64| {
                 f64::from(e.lane_offset(i))
                     + self.drift.lane(i, self.r.s[k - 1] + s)
                     + side * f64::from(e.lanes[i].width) / 2.0
+                    - right
             };
-            (edge(self.lanes.0, -1.0) + INSIDE..edge(self.lanes.1, 1.0) - INSIDE).contains(&right)
+            Some((edge(self.lanes.0, -1.0), edge(self.lanes.1, 1.0)))
         })
+    }
+
+    /// Whether `p` lies on a traffic lane which runs along `dir`.
+    fn covers(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> bool {
+        self.reach(g, p, dir)
+            .is_some_and(|(left, right)| left <= -INSIDE && right > INSIDE)
+    }
+
+    /// Whether an express lane lies to the left of `p`.
+    fn express(&self, g: &RoadGraph, p: DVec2, dir: DVec2) -> bool {
+        let lanes = &g.edges[self.e.ix()].lanes;
+        lanes.iter().any(|l| l.kind == LaneKind::Express)
+            && self.reach(g, p, dir).is_some_and(|r| r.0 <= -INSIDE)
     }
 }
 
@@ -757,7 +774,8 @@ fn edge(
     let measured = r.p.iter().any(|p| boulder::lined(p + plan.origin));
     for i in 0..e.lanes.len().saturating_sub(1) {
         let (style, yellow) = between(e, i);
-        let yellow = yellow && !(express && i == 0);
+        let buffer = yellow && express && i == 0;
+        let yellow = yellow && !buffer;
         let paint = if yellow { m.yellow } else { m.white };
         let mid = |s: f64| {
             let (a, b) = line(i, s);
@@ -814,8 +832,21 @@ fn edge(
                     .any(|l| l.kind == LaneKind::Shoulder) =>
             {
                 let right = (e.lanes[i + 1].kind == LaneKind::Shoulder) == e.lanes[i].forward;
+                let beyond = |p, dir| others.iter().any(|o| o.express(g, p, dir));
                 for s in open(g, &others, r, span, mid) {
-                    draw(painter, s, 0.0, rim(right));
+                    if !buffer {
+                        draw(painter, s, 0.0, rim(right));
+                        continue;
+                    }
+                    for s in except(r, s, mid, |p, dir| !beyond(p, dir)) {
+                        draw(painter, s, 0.0, rim(right));
+                    }
+                    // The left edge of the road where the express lane has not
+                    // begun.
+                    for s in except(r, s, mid, beyond) {
+                        let half = |x| (mid(x) - FAST / 2.0, mid(x) + FAST / 2.0);
+                        painter.band(m.yellow, r, s, half, LIFT_LINE);
+                    }
                 }
             }
             Style::Solid => draw(painter, span, 0.0, width),
