@@ -551,3 +551,11 @@ to = [39.660124, -104.847304]
 lanes = ">drive 3.2 >drive 3.3 >drive 3.3 >drive 3.6"
 source = "DRAPP"
 place = "Northbound past Parker Road, beside the stop"
+
+[[lanes]]
+street = "Denver–Boulder Turnpike"
+from = [39.828520, -104.998810]
+to = [39.828030, -104.997120]
+lanes = ">shoulder 1.2 >drive 3.6 >drive 3.6 >drive 3.6 >drive 3.6 >shoulder 3.1"
+source = "DRAPP"
+place = "Eastbound from the Pecos Street ramp to the end of the left lane"
