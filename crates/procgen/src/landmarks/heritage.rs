@@ -2575,6 +2575,149 @@ pub fn lowry_hangar(s: &mut Stage) {
     bomber(s);
 }
 
+/// Sections of the bomber's body: meters behind the nose, lowest and highest
+/// points, and half of the width.
+const BODY: [[f32; 4]; 14] = [
+    [0.0, 7.95, 8.15, 0.08],
+    [0.25, 7.6, 8.55, 0.5],
+    [0.9, 7.15, 8.95, 0.9],
+    [1.7, 6.8, 9.25, 1.2],
+    [2.5, 6.55, 9.5, 1.38],
+    [3.5, 6.35, 10.12, 1.47],
+    [4.6, 6.2, 10.25, 1.52],
+    [7.0, 6.08, 10.2, 1.55],
+    [13.0, 6.05, 10.1, 1.55],
+    [30.0, 6.05, 9.95, 1.55],
+    [37.0, 6.6, 9.8, 1.3],
+    [42.0, 7.2, 9.6, 0.95],
+    [46.5, 7.8, 9.35, 0.5],
+    [47.6, 8.3, 8.8, 0.15],
+];
+
+/// Point on the bomber's skin: meters behind the nose, and the angle from the
+/// top toward the east.
+fn on_body(back: f32, angle: f32) -> Vec3 {
+    let i = BODY
+        .partition_point(|s| s[0] <= back)
+        .clamp(1, BODY.len() - 1);
+    let [a, b] = [BODY[i - 1], BODY[i]];
+    let t = ((back - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0);
+    let [low, high, half] = [1, 2, 3].map(|k| a[k] + (b[k] - a[k]) * t);
+    // Sides are flatter than an ellipse's.
+    let flat = |v: f32| v.signum() * v.abs().powf(0.8);
+    let (sin, cos) = angle.sin_cos();
+    Vec3::new(
+        half * flat(sin),
+        back,
+        (low + high) / 2.0 + (high - low) / 2.0 * flat(cos),
+    )
+}
+
+/// The bomber's body, with the plan position of the nose at `o`.
+fn fuselage(s: &mut Stage, o: Vec3) {
+    let silver = s.paint(0xb9bdc0);
+    let gray = s.paint(0xcdd0cc);
+    let belly = s.paint(0xe8e8e4);
+    let radome = s.paint(0x3a3c3e);
+    let k = if s.far() { 10 } else { 24 };
+    let turn = TAU / k as f32;
+    let normal = |back: f32, a: f32| {
+        let along = on_body(back + 0.2, a) - on_body(back - 0.2, a);
+        let around = on_body(back, a + 0.05) - on_body(back, a - 0.05);
+        around.cross(along).normalize_or(Vec3::NEG_Y)
+    };
+    for (j, w) in BODY.windows(2).enumerate() {
+        for i in 0..k {
+            let [a, b] = [i as f32, (i + 1) as f32].map(|i| i * turn);
+            // Degrees from the top, on either side.
+            let down = (180.0 - ((a + b) / 2.0).to_degrees()).abs();
+            let down = 180.0 - down;
+            let skin = match (j, down) {
+                (0..3, ..100.0) => radome,
+                (_, ..115.0) if j < 8 => silver,
+                (_, ..115.0) => gray,
+                _ => belly,
+            };
+            let corners = [(w[0][0], a), (w[0][0], b), (w[1][0], b), (w[1][0], a)];
+            let v = corners.map(|(back, a)| {
+                let n = normal(back, a);
+                let t = n.any_orthonormal_vector().extend(1.0);
+                s.b.vertex(o + on_body(back, a), n, t, Vec2::ZERO, skin.color)
+            });
+            s.b.indices(skin.mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
+        }
+    }
+    if s.far() {
+        return;
+    }
+    // Patches laid on the skin, from corners as (back, degrees from the top):
+    // front top, front bottom, rear bottom, and rear top.
+    let mut patch = |skin: Skin, q: [[f32; 2]; 4], lift: f32| {
+        for side in [1.0f32, -1.0] {
+            const N: usize = 4;
+            let at = |u: f32, v: f32| {
+                let mix = |k: usize| {
+                    let front = q[0][k] + (q[1][k] - q[0][k]) * v;
+                    let rear = q[3][k] + (q[2][k] - q[3][k]) * v;
+                    front + (rear - front) * u
+                };
+                let (back, a) = (mix(0), side * mix(1).to_radians());
+                o + on_body(back, a) + normal(back, a) * lift
+            };
+            for i in 0..N * N {
+                let [u, v] = [i % N, i / N].map(|c| c as f32 / N as f32);
+                let e = 1.0 / N as f32;
+                let mut c = [at(u, v), at(u, v + e), at(u + e, v + e), at(u + e, v)];
+                if side < 0.0 {
+                    c.reverse();
+                }
+                s.b.quad(skin, c);
+            }
+        }
+    };
+    let glass = Skin::from(s.p.glass(Glass::Dark));
+    for q in [
+        // Windshield, the pilots' side windows, and three smaller ones.
+        [[2.62, 3.0], [2.62, 33.0], [3.4, 26.0], [3.4, 3.0]],
+        [[2.72, 38.0], [2.85, 66.0], [3.75, 63.0], [3.55, 32.0]],
+        [[3.8, 40.0], [3.95, 64.0], [4.5, 64.0], [4.2, 40.0]],
+        [[4.35, 41.0], [4.65, 65.0], [5.1, 65.0], [4.75, 41.0]],
+        [[4.9, 43.0], [5.25, 66.0], [5.6, 62.0], [5.3, 45.0]],
+    ] {
+        patch(glass, q, 0.02);
+    }
+    let [blue, yellow] = [0x1f7fc4, 0xe0b52c].map(|c| s.paint(c));
+    let mut patch = |skin: Skin, q: [[f32; 2]; 4], lift: f32| {
+        for side in [1.0f32, -1.0] {
+            let mut c = q.map(|[back, d]| {
+                let a = side * d.to_radians();
+                o + on_body(back, a) + normal(back, a) * lift
+            });
+            if side < 0.0 {
+                c.reverse();
+            }
+            s.b.quad(skin, c);
+        }
+    };
+    // Sash and shield of the Strategic Air Command.
+    for i in 0..5 {
+        let [a, b] = [i, i + 1].map(|i| i as f32 / 5.0);
+        let edge = |t: f32| [1.75 + 2.4 * t, 48.0 + 66.0 * t];
+        let [[x0, d0], [x1, d1]] = [edge(a), edge(b)];
+        patch(
+            blue,
+            [[x0, d0], [x1, d1], [x1 + 0.75, d1], [x0 + 0.75, d0]],
+            0.03,
+        );
+    }
+    for (skin, r, lift) in [(yellow, 1.0, 0.05), (blue, 0.86, 0.07)] {
+        let q = [[-0.5, -13.0], [-0.42, 8.0], [0.42, 8.0], [0.5, -13.0]];
+        patch(skin, q.map(|[x, d]| [3.5 + x * r, 86.0 + d * r]), lift);
+        let q = [[-0.42, 8.0], [0.0, 17.0], [0.0, 17.0], [0.42, 8.0]];
+        patch(skin, q.map(|[x, d]| [3.5 + x * r, 86.0 + d * r]), lift);
+    }
+}
+
 /// The museum's B-52B, nose to the south on concrete plinths.
 fn bomber(s: &mut Stage) {
     let silver = s.paint(0xc3c6c8);
@@ -2584,58 +2727,56 @@ fn bomber(s: &mut Stage) {
     let o = Vec2::new(-0.2, -124.5);
     let at = |back: f32, x: f32, z: f32| (o + Vec2::new(x, back)).extend(z);
     let k = if s.far() { 6 } else { 14 };
-    let hull = [
-        (0.0, 0.05),
-        (0.8, 0.8),
-        (2.6, 1.35),
-        (6.0, 1.75),
-        (30.0, 1.75),
-        (40.0, 1.15),
-        (46.5, 0.6),
-        (47.6, 0.1),
-    ];
-    for (i, q) in hull.windows(2).enumerate() {
-        let skin = if i < 2 { dark } else { silver };
-        s.b.tube(
-            skin,
-            at(q[0].0, 0.0, 8.0),
-            at(q[1].0, 0.0, 8.0),
-            q[0].1,
-            q[1].1,
-            k,
-            false,
-        );
-    }
-    let blade = |s: &mut Stage, skin: Skin, root: [Vec3; 2], tip: [Vec3; 2], t: f32| {
+    fuselage(s, o.extend(0.0));
+    let blade = |s: &mut Stage, root: [Vec3; 2], tip: [Vec3; 2], t: f32| {
         let up = Vec3::Z * t;
-        s.b.quad(skin, [root[0] + up, tip[0], tip[1], root[1] + up]);
-        s.b.quad(skin, [root[1] - up, tip[1], tip[0], root[0] - up]);
-        s.b.quad(skin, [root[1] + up, tip[1], tip[1], root[1] - up]);
-        s.b.quad(skin, [root[0] - up, tip[0], tip[0], root[0] + up]);
+        s.b.quad(silver, [root[0] + up, tip[0], tip[1], root[1] + up]);
+        s.b.quad(belly, [root[1] - up, tip[1], tip[0], root[0] - up]);
+        s.b.quad(belly, [root[1] + up, tip[1], tip[1], root[1] - up]);
+        s.b.quad(belly, [root[0] - up, tip[0], tip[0], root[0] + up]);
     };
     for x in [-1.0f32, 1.0] {
         let order = |a: Vec3, b: Vec3| if x > 0.0 { [a, b] } else { [b, a] };
         // Wings droop toward the tips; the tail plane is level.
         blade(
             s,
-            silver,
             order(at(10.5, x * 1.4, 9.2), at(20.0, x * 1.4, 9.0)),
             order(at(32.0, x * 28.2, 6.9), at(35.0, x * 28.2, 6.9)),
             0.55,
         );
         blade(
             s,
-            silver,
             order(at(40.0, x * 0.6, 8.2), at(46.0, x * 0.6, 8.2)),
             order(at(45.0, x * 7.9, 8.2), at(47.4, x * 7.9, 8.2)),
             0.2,
         );
-        for (span, back, z) in [(10.5, 12.6, 7.0), (18.4, 17.0, 6.2)] {
-            for e in [-0.62f32, 0.62] {
+        // Pairs of engines hang ahead of the wing on raked pylons.
+        for span in [10.4f32, 18.3] {
+            let edge = 10.5 + (span - 1.4) * 0.802;
+            let wing = 9.2 - (span - 1.4) * 0.086;
+            let (back, z) = (edge - 4.9, wing - 1.85);
+            for e in [-0.64f32, 0.64] {
                 let c = at(back, x * span + e, z);
-                s.b.tube(belly, c, c + Vec3::Y * 4.6, 0.6, 0.45, k.min(10), false);
-                s.b.disc(dark, c, -Vec3::Y, 0.55, k.min(10));
+                let rings = [(0.0, 0.58), (0.5, 0.68), (3.6, 0.66), (6.2, 0.4)];
+                for w in rings.windows(2) {
+                    let [a, b] = [w[0], w[1]].map(|(y, _)| c + Vec3::Y * y);
+                    s.b.tube(belly, a, b, w[0].1, w[1].1, k.min(12), false);
+                }
+                s.b.disc(dark, c + Vec3::Y * 0.02, -Vec3::Y, 0.52, k.min(12));
+                s.b.disc(dark, c + Vec3::Y * 6.2, Vec3::Y, 0.4, k.min(12));
             }
+            let side = |x: f32| {
+                [
+                    at(back + 1.0, x, z + 0.4),
+                    at(back + 6.0, x, z + 0.1),
+                    at(edge + 3.4, x, wing - 0.2),
+                    at(edge + 0.2, x, wing + 0.15),
+                ]
+            };
+            let [w, e] = [x * span - 0.16, x * span + 0.16].map(side);
+            s.b.quad(belly, e);
+            s.b.quad(belly, [w[1], w[0], w[3], w[2]]);
+            s.b.quad(belly, [w[0], e[0], e[3], w[3]]);
         }
         let c = at(24.5, x * 25.0, 6.2);
         s.b.tube(belly, c, c + Vec3::Y * 7.0, 0.45, 0.15, 6, true);
@@ -2684,9 +2825,9 @@ fn bomber(s: &mut Stage) {
     }
     if !s.far() {
         for (t, x) in [(0.0f32, 1.0f32), (PI, -1.0)] {
-            let g = Frame::facing(at(12.5, x * 1.78, 8.0), t);
+            let g = Frame::facing(at(8.5, x * 1.56, 7.6), t);
             let ink = |h| Text::new(Font::Sans, h, rgb(0x22345c));
-            s.p.write(&mut s.b, &g, ink(0.85), [0.0, 0.0, 0.03], "U.S. AIR FORCE");
+            s.p.write(&mut s.b, &g, ink(0.8), [0.0, 0.0, 0.03], "U.S. AIR FORCE");
         }
     }
 }
