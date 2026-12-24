@@ -13,6 +13,8 @@ use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::*;
 use tracing::info;
 
+mod roadways;
+
 use super::{BoxIx, Grader, Inputs, f2, grade};
 use crate::geom::{self, SegIndex};
 use crate::osm::Tags;
@@ -100,7 +102,8 @@ impl Zones {
     ) -> Result<Self> {
         let osm = input.osm;
         let mut list: Vec<Zone> = Vec::new();
-        let paved = paved(input, in_view)?;
+        let mut paved = paved(input, in_view)?;
+        let roadways = roadways::find(input, &mut paved);
         let surveyed = RTree::bulk_load(
             paved
                 .iter()
@@ -174,6 +177,13 @@ impl Zones {
             kind: z.kind,
             base: None,
         }));
+        list.extend(roadways.into_iter().map(|(outer, holes)| Zone {
+            size: geom::signed_area(&outer).abs(),
+            outer,
+            holes,
+            kind: AreaKind::Roadway,
+            base: None,
+        }));
         // Painted in order, so that small areas cover large ones.
         list.sort_by(|a, b| b.size.total_cmp(&a.size));
         let index = RTree::bulk_load(
@@ -230,8 +240,8 @@ impl Zones {
         let mut hits: Vec<usize> = self
             .index
             .locate_in_envelope_intersecting(rstar::AABB::from_corners(
-                lo.to_array(),
-                hi.to_array(),
+                (lo - PAST).to_array(),
+                (hi + PAST).to_array(),
             ))
             .map(|b| b.data)
             .collect();
@@ -247,10 +257,17 @@ impl Zones {
                     .collect(),
             )
         };
-        let frame = geo::Rect::new((0.0, 0.0), (TILE_SIZE, TILE_SIZE)).to_polygon();
         let mut out = Vec::new();
         for i in hits {
             let z = &self.list[i];
+            // Curbs follow the edge, which must not run along the tile's side.
+            let past = if z.kind == AreaKind::Roadway {
+                PAST
+            } else {
+                0.0
+            };
+            let frame = geo::Rect::new((-past, -past), (TILE_SIZE + past, TILE_SIZE + past));
+            let frame = frame.to_polygon();
             let shape =
                 geo::Polygon::new(ring(&z.outer), z.holes.iter().map(|h| ring(h)).collect());
             let inside = z
@@ -311,11 +328,30 @@ impl Zones {
     }
 }
 
+/// Meters which a roadway reaches past the tile.
+const PAST: f64 = 24.0;
+
+fn for_buses(t: &Tags) -> bool {
+    let rail = ["train", "light_rail", "tram", "subway"];
+    t.is("bus", "yes") && !t.is("railway", "platform") && !rail.iter().any(|k| t.is(k, "yes"))
+}
+
 struct Paved {
     outer: Vec<DVec2>,
     holes: Vec<Vec<DVec2>>,
     kind: AreaKind,
     bounds: (DVec2, DVec2),
+}
+
+impl Paved {
+    fn new(outer: Vec<DVec2>, holes: Vec<Vec<DVec2>>, kind: AreaKind) -> Self {
+        Self {
+            bounds: geom::bounds(outer.iter().copied()),
+            outer,
+            holes,
+            kind,
+        }
+    }
 }
 
 /// Lots and driveways from DRCOG's survey.
@@ -342,12 +378,7 @@ fn paved(input: &Inputs, in_view: impl Fn(DVec2, f64) -> bool + Sync) -> Result<
                 });
                 let holes = s.rings.split_off(1.min(s.rings.len()));
                 let outer = s.rings.pop()?;
-                Some(Paved {
-                    bounds: geom::bounds(outer.iter().copied()),
-                    outer,
-                    holes,
-                    kind,
-                })
+                Some(Paved::new(outer, holes, kind))
             })
     };
     let lots = shapes(lots?, AreaKind::Parking, 0.3);
@@ -400,8 +431,12 @@ fn water_level(grader: &Grader, ring: &[DVec2], t: &Tags) -> Option<f64> {
     (mean - lo < 1.2).then_some(lo - 0.1)
 }
 
-/// Platform height above the nearest track or bus lane.
+/// Platform height above the nearest track, or beside a road off the ground.
+/// Platforms for buses rise a curb above the pavement instead.
 fn platform_level(input: &Inputs, ring: &[DVec2], t: &Tags) -> Option<f64> {
+    if for_buses(t) && t.num("layer").unwrap_or(0.0) == 0.0 {
+        return None;
+    }
     let c = geom::centroid(ring);
     let layer = t.num("layer").unwrap_or(0.0);
     let nearest = |pts: &[DVec2], z: &[f64]| {
@@ -493,6 +528,10 @@ pub fn lines(input: &Inputs, grader: &Grader) -> Result<HashMap<TileId, Vec<Line
                 _ => continue,
             },
         };
+        // Decks bring railings, which would land on the street below.
+        if t.has("barrier") && t.num("layer").is_some_and(|l| l > 0.0) {
+            continue;
+        }
         found.push((input.osm.points(w), kind));
     }
     let known = found

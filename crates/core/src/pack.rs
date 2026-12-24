@@ -19,7 +19,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::geo::TileId;
 
 /// Bump on any change to a packed type.
-pub const FORMAT_VERSION: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 /// Bump on any change to a type in a file which `rtd-data build` does not
 /// write, i.e., `voice.bin` and `sources/roofs.bin`.
 pub const SOURCE_VERSION: u32 = 5;

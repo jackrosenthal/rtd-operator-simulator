@@ -5,6 +5,7 @@ use glam::DVec2;
 
 use super::creek::Creek;
 use super::junction::{Ramp, lowered};
+use super::plan::{Contour, Lookup, Region, unsnap};
 use super::ribbon::{Cap, Ribbon, smooth};
 
 pub const CURB: f64 = 0.15;
@@ -111,12 +112,53 @@ struct Hit {
     inner: f64,
 }
 
+/// Pavement of bus loops, which reaches far from the lanes.
+pub struct Apron {
+    inside: Lookup,
+    edges: Vec<[DVec2; 2]>,
+}
+
+impl Apron {
+    pub fn new(r: &Region) -> Self {
+        let ring = |c: &Contour| {
+            let p: Vec<DVec2> = c.iter().map(|&p| unsnap(p)).collect();
+            (0..p.len())
+                .map(|i| [p[i], p[(i + 1) % p.len()]])
+                .collect::<Vec<_>>()
+        };
+        Self {
+            inside: Lookup::new(r),
+            edges: r.contours.iter().flat_map(ring).collect(),
+        }
+    }
+
+    /// Meters to the edge, negative inside, up to `REACH`.
+    fn distance(&self, p: DVec2) -> Option<f64> {
+        let near = self
+            .edges
+            .iter()
+            .filter(|[a, b]| p.cmpge(a.min(*b) - REACH).all() && p.cmple(a.max(*b) + REACH).all())
+            .map(|[a, b]| {
+                let d = *b - *a;
+                let t = ((p - *a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                p.distance(*a + d * t)
+            })
+            .fold(REACH, f64::min);
+        if self.inside.contains(p) {
+            Some(-near)
+        } else {
+            (near < REACH).then_some(near)
+        }
+    }
+}
+
 pub struct Field<'a> {
     pub ribbons: &'a [Ribbon],
     pub tracks: &'a [Track],
     pub ramps: Vec<Ramp>,
     pub terrain: Option<&'a [f32]>,
     creeks: &'a [Creek],
+    apron: Apron,
     cells: Vec<Vec<(u32, u32)>>,
     rail_cells: Vec<Vec<(u32, u32)>>,
     ramp_cells: Vec<Vec<u32>>,
@@ -169,6 +211,7 @@ impl<'a> Field<'a> {
         ramps: Vec<Ramp>,
         terrain: Option<&'a [f32]>,
         creeks: &'a [Creek],
+        apron: Apron,
     ) -> Self {
         let mut cells = vec![Vec::new(); CELLS * CELLS];
         for (r, b) in ribbons.iter().enumerate() {
@@ -199,6 +242,7 @@ impl<'a> Field<'a> {
             ramps,
             terrain,
             creeks,
+            apron,
             cells,
             rail_cells,
             ramp_cells,
@@ -419,6 +463,31 @@ impl<'a> Field<'a> {
             let m = s.street.min(s.minor);
             let pick = |(open, curb): (f64, f64)| open + (curb - open) * s.curb;
             s.near = smooth(1.0 - (m - pick(LEVEL)) / pick(BLEND));
+        }
+        if let Some(m) = self.apron.distance(p)
+            && !s.trench
+        {
+            // Far from the lanes, the apron lies on the terrain.
+            let terrain = self.terrain(p);
+            let lane = s.street.min(s.minor);
+            let k = if total > 0.0 {
+                smooth(1.0 - (lane - 2.0) / (REACH - 4.0))
+            } else {
+                0.0
+            };
+            if !terrain.is_nan() {
+                s.road = terrain + (s.road - terrain) * k;
+            }
+            let open = n > 0
+                && hits[..n].iter().any(|h| {
+                    let r = &self.ribbons[h.ribbon as usize];
+                    !r.minor && !r.curbed && h.m < 6.0
+                });
+            if !open {
+                s.curb = s.curb.max(smooth(1.0 - (m - LEVEL.1) / BLEND.1));
+            }
+            s.street = s.street.min(m);
+            s.near = s.near.max(smooth(1.0 - (m - LEVEL.1) / BLEND.1));
         }
         if s.street > 0.0 && s.street < 12.0 {
             for i in 0..n {

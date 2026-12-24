@@ -10,14 +10,16 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
 use super::field::{
-    BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track, elevation,
+    Apron, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track, elevation,
 };
 use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
-use super::plan::{Contour, Lookup, Region, shape, unsnap};
+use super::plan::{Contour, Lookup, Region, area, shape, unsnap};
 use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
 use super::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
 
 const GUTTER: f64 = 0.45;
+/// Largest hole, in square meters, which a bus's turn may leave.
+const SLIVER: f64 = 25.0;
 const WALK: f64 = 1.7;
 /// Beyond the deck's pavement or walk, for the parapet to stand on.
 const PARAPET: f64 = 0.45;
@@ -134,6 +136,8 @@ struct Layout {
     drawn: Vec<usize>,
     tracks: Vec<Track>,
     pavement: Region,
+    /// Part of the pavement: loops and turns of buses.
+    apron: Region,
     /// Pavement other than asphalt.
     surfaces: Vec<(Surface, Region)>,
     drive: Region,
@@ -272,7 +276,7 @@ impl Inputs<'_> {
         } else {
             vec![]
         };
-        let ribbons: Vec<Ribbon> = self
+        let mut ribbons: Vec<Ribbon> = self
             .edges
             .iter()
             .map(|&(e, _)| {
@@ -282,6 +286,23 @@ impl Inputs<'_> {
                 })
             })
             .collect();
+        // Only streets lie below the terrain, between walls.
+        for r in ribbons.iter_mut().filter(|r| r.minor) {
+            if r.trench.iter().filter(|t| **t).count() * 3 > r.p.len() {
+                (r.minor, r.curbed) = (false, true);
+            }
+        }
+        let aprons = if base { self.aprons() } else { vec![] };
+        for (_, r) in &aprons {
+            let inside = Lookup::new(r);
+            // Lanes of a loop are part of one street.
+            for r in ribbons.iter_mut().filter(|r| r.minor) {
+                let held = r.p.iter().filter(|p| inside.contains(**p)).count();
+                if held * 10 > r.p.len() * 7 {
+                    (r.minor, r.curbed) = (false, true);
+                }
+            }
+        }
         let index: Vec<usize> = (0..ribbons.len()).filter(|&i| self.edges[i].1).collect();
         let drawn: Vec<&Ribbon> = index.iter().map(|&i| &ribbons[i]).collect();
         let tracks: Vec<Track> = self
@@ -403,6 +424,18 @@ impl Inputs<'_> {
             parts.append(&mut pavement.contours);
             pavement = Region::union(&parts);
         }
+        let mut parts: Vec<Contour> = aprons.iter().flat_map(|a| a.1.contours.clone()).collect();
+        let apron = Region::union(&parts);
+        if !parts.is_empty() {
+            parts.append(&mut pavement.contours.clone());
+            let mut joined = Region::union(&parts);
+            // Slivers between a turn and the lanes are pavement, too.
+            joined.contours.retain(|h| {
+                let real = |r: &Region| r.contours.iter().any(|c| (area(c) - area(h)).abs() < 0.5);
+                !(-SLIVER..0.0).contains(&area(h)) || real(&apron) || real(&pavement)
+            });
+            pavement = joined;
+        }
         let islands = Region::union(&self.islands(&drawn, &nodes));
         let pavement = pavement
             .tidy(1.0, FINE.1)
@@ -438,6 +471,13 @@ impl Inputs<'_> {
             let mut r = paved(s).minus(&asphalt).minus(&rolled).minus(&poured);
             if s == Surface::Concrete && !poured.contours.is_empty() {
                 r.contours.extend(poured.contours.iter().cloned());
+                r = Region::union(&r.contours);
+            }
+            let open = aprons.iter().filter(|a| a.0 == s);
+            let open: Vec<Contour> = open.flat_map(|a| a.1.contours.clone()).collect();
+            if !open.is_empty() {
+                r.contours
+                    .extend(Region::union(&open).minus(&asphalt).contours);
                 r = Region::union(&r.contours);
             }
             if !r.contours.is_empty() {
@@ -492,6 +532,11 @@ impl Inputs<'_> {
                 o.extend(c.arc(WALK + CURB_BACK).into_iter().rev());
                 walks.push(shape(o));
             }
+        }
+        if base {
+            let raised = self.tile.areas.iter();
+            let raised = raised.filter(|a| a.kind == AreaKind::Platform && a.base.is_none());
+            walks.extend(raised.flat_map(|a| poly(&a.shape, self.origin).contours));
         }
         for r in &ramps {
             walks.push(shape(r.rect(-0.1, RAMP_LENGTH + 0.6, [RAMP_HALF + 0.3; 2])));
@@ -607,7 +652,7 @@ impl Inputs<'_> {
             self.tile
                 .areas
                 .iter()
-                .filter(|a| a.kind != AreaKind::Platform)
+                .filter(|a| !matches!(a.kind, AreaKind::Platform | AreaKind::Roadway))
                 .map(|a| (poly(&a.shape, self.origin).tidy(4.0, 0.15), a.kind, a.base))
                 .collect()
         } else {
@@ -617,7 +662,6 @@ impl Inputs<'_> {
         let (walk, cycle, trail) = (union(&walks), union(&cycles), union(&trails));
         // On the ground, paths follow the terrain; decks follow the paths.
         let mut drawn = index;
-        let mut ribbons = ribbons;
         if !base {
             drawn.extend(ribbons.len()..ribbons.len() + paths.len());
             ribbons.extend(paths);
@@ -632,6 +676,7 @@ impl Inputs<'_> {
             ribbons,
             tracks,
             pavement,
+            apron,
             surfaces,
             drive,
             walk,
@@ -651,6 +696,34 @@ impl Inputs<'_> {
                 Region::default()
             },
         }
+    }
+
+    /// Pavement of bus loops, with the material of most lanes there.
+    fn aprons(&self) -> Vec<(Surface, Region)> {
+        let g = &*self.builder.roads;
+        let areas = self.tile.areas.iter();
+        areas
+            .filter(|a| a.kind == AreaKind::Roadway)
+            .map(|a| {
+                let r = poly(&a.shape, self.origin);
+                let inside = Lookup::new(&r);
+                let (mut poured, mut all) = (0, 0);
+                for (e, _) in &self.edges {
+                    let e = &g.edges[e.ix()];
+                    let held = |q: &&[f32; 3]| inside.contains(xy(**q) - self.origin);
+                    let n = e.points.iter().filter(held).count();
+                    all += n;
+                    poured += if e.surface == Surface::Concrete { n } else { 0 };
+                }
+                let concrete = poured * 2 > all;
+                let s = if concrete {
+                    Surface::Concrete
+                } else {
+                    Surface::Asphalt
+                };
+                (s, r)
+            })
+            .collect()
     }
 
     /// Stretches of tunnels between the mouth and the point where the hill
@@ -831,6 +904,7 @@ impl Inputs<'_> {
             ramps,
             base.then_some(&self.tile.terrain[..]),
             &l.creeks,
+            Apron::new(&l.apron),
         );
 
         // Points that only shape the height.
