@@ -136,10 +136,13 @@ fn filter_cascade(first: u32, at: vec3f, p: vec3f, noise: f32) -> f32 {
         }
         return few / 4.0;
     }
+    // From one sample of the spiral to the next, since a whole turn draws
+    // stripes across wide penumbras.
+    let turn = noise * 0.382;
     // Search as wide as the penumbra of a tall building.
-    let wide = blockers(c, s, clamp(frame.cascade_texel[c] * 40.0, 0.25, 1.2), 8u, noise);
+    let wide = blockers(c, s, clamp(frame.cascade_texel[c] * 40.0, 0.25, 1.2), 8u, turn);
     if wide < 0.0 { return 1.0; }
-    let near = blockers(c, s, clamp(wide * 0.0047, 0.02, 1.2), 6u, fract(noise + 0.5));
+    let near = blockers(c, s, clamp(wide * 0.0047, 0.02, 1.2), 6u, turn + 0.5);
     let gap = select(near, wide, near < 0.0);
     // Radius of the penumbra in meters; haze and thin cloud widen the disc.
     let radius = gap * 0.0047 * (1.0 + 2.0 * frame.cirrus);
@@ -156,7 +159,7 @@ fn filter_cascade(first: u32, at: vec3f, p: vec3f, noise: f32) -> f32 {
     var lit = 0.0;
     let count = select(10u, 16u, radius / texel > 4.0);
     for (var i = 0u; i < count; i++) {
-        lit += textureSampleCompareLevel(cascade_map, shadow_sampler, s.xy + vogel(i, count, noise) * span, c, s.z);
+        lit += textureSampleCompareLevel(cascade_map, shadow_sampler, s.xy + vogel(i, count, turn) * span, c, s.z);
     }
     return lit / f32(count);
 }
