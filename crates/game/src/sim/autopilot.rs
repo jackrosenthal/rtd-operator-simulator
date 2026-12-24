@@ -728,7 +728,7 @@ impl Autopilot {
         let shut_down = duties
             .iter()
             .find(|d| d.text.ends_with("hut the engine down"));
-        sim.engine_on = shut_down.is_none_or(|d| {
+        let on = shut_down.is_none_or(|d| {
             let cools = if d.text.starts_with("Idle") {
                 32.0
             } else {
@@ -736,6 +736,10 @@ impl Autopilot {
             };
             stop != 0 || release - since < 180.0 || release - now < BOARDING || now - since < cools
         });
+        if on != sim.engine_on {
+            tracing::debug!(on, since = now - since, "engine");
+        }
+        sim.engine_on = on;
         let state = sim.player.lead();
         let open = state.doors.iter().any(|&d| d > 0.95);
         if self.needs_ramp && open && !sim.rail() {

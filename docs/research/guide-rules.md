@@ -11,9 +11,9 @@ A change is **done** once a scripted scene has shown the rule in play.
 
 | Article | Guide | Game | State |
 |---|---|---|---|
-| 61, 72 | On a steady yellow light, stop unless already in the intersection | A stop which would throw standing customers is excused | Open |
-| 29, 57 | Shut the engine down within 30 seconds of arrival; at 85 °F or more, idle for 30 seconds first | Counted from arrival, instead of from the last customer off | Open |
-| 47 | Night stops from 7 PM to 5 AM for a customer alone, or with small children, outside 11th, Grant, 23rd, I-25, and Speer, never on a freeway | Customers ask, and get off by the front door | Open |
+| 61, 72 | On a steady yellow light, stop unless already in the intersection | A stop which would throw standing customers is excused | Done |
+| 29, 57 | Shut the engine down within 30 seconds of arrival; at 85 °F or more, idle for 30 seconds first | Counted from arrival, instead of from the last customer off | Done |
+| 47 | Night stops from 7 PM to 5 AM for a customer alone, or with small children, outside 11th, Grant, 23rd, I-25, and Speer, never on a freeway | Customers ask, and get off by the front door | Done |
 | 7 | Only the operator loads the bays, and opens and closes the bay doors | Customers loaded the bays | Done |
 | 69 | Decline a tip for ordinary luggage, and accept with reluctance after extra effort | Every tip was taken | Done |
 
@@ -22,7 +22,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | Article | Procedure | State |
 |---|---|---|
 | 79 | Yield-to-bus light: full stop, doors cycled, and left signal | Built; more drivers yield to the light: open |
-| 33, 66 | Following distance, longer in rain and with standing customers | Open |
+| 33, 66 | Following distance, longer in rain and with standing customers | Built |
 | 16 | Wait behind a bus at a shared stop, and then pull forward | Open |
 | 2 (4B) | Second stop for a customer who is blind | Open |
 | 2 (D), 7 | Strollers folded, and stowed behind the securement area | Open |
