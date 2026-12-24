@@ -101,7 +101,7 @@ plates = [
 # Arapahoe Rd before 111th St, Erie, September 2015.  The name of the branch to
 # Erie is blurred, and today's schedule calls both branches JUMP.
 [[sign]]
-post = [40.014580, -105.096500]
+post = [40.014602, -105.094630]
 above = "speed_limit"
 turn_at = [40.01469, -105.09331]
 approach = 90
