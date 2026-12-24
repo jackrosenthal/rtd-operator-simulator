@@ -313,6 +313,8 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
         (Median, _) | (_, Median) => (Style::Solid, true),
         (CenterTurn, _) => (Style::BrokenSolid, true),
         (_, CenterTurn) => (Style::SolidBroken, true),
+        // Reversible, so both lanes run the same way at any time.
+        (Express, Express) => (Style::Lane, false),
         _ if l.forward != r.forward => {
             if quiet && e.lanes.iter().filter(|l| travel(l.kind)).count() <= 2 {
                 (Style::None, true)
@@ -328,7 +330,6 @@ fn between(e: &RoadEdge, i: usize) -> (Style, bool) {
             (Style::DoubleWide, false)
         }
         (Bus, _) | (_, Bus) => (Style::Wide, false),
-        (Express, Drive) | (Drive, Express) => (Style::DoubleSolid, false),
         _ => (Style::Lane, false),
     }
 }

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::world::{Area, AreaKind, RoadClass, RoadEdge, Surface as Paving};
+use rtd_core::world::{Area, AreaKind, RoadClass, RoadEdge};
 use rtd_render::Lod;
 use rtd_world::surface::ribbon::{Ribbon, drivable};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder};
@@ -234,6 +234,7 @@ pub fn build(
             Level::Base => {}
         }
     }
+    crate::median::build(&mut out, b, &edges, drapes, origin, m);
     if !open.is_empty() {
         for p in &platforms {
             gallery(&mut out, p, &open, ground, m);
@@ -868,9 +869,4 @@ fn portal(
             at(h, 0.05, lintel),
         ],
     );
-}
-
-/// Roads that a contractor's barrier divides, instead of a curb.
-pub fn divided(e: &RoadEdge) -> bool {
-    e.class == RoadClass::Motorway && e.surface != Paving::Gravel && !e.link
 }

@@ -50,6 +50,13 @@ pub(super) fn build(s: &mut Site) {
 fn off_streets(s: &Site, kind: LineKind, path: &[Vec3]) -> Vec<Vec<Vec3>> {
     let barrier = matches!(kind, LineKind::Wall | LineKind::GuardRail);
     let blocks = |p: Vec3, dir: Vec2| {
+        // The median's barrier stands there.
+        if barrier
+            && s.streets
+                .in_median(p.truncate(), crate::median::NARROW as f32)
+        {
+            return true;
+        }
         let street = |c| c <= RoadClass::Residential || c == RoadClass::Busway;
         s.streets
             .nearest(p.truncate(), 20.0, street)
@@ -102,8 +109,15 @@ fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
                 Skin::from(Surface::BrickRed),
                 Skin::from(Surface::ConcreteWall),
             ]);
+            let freeway = |c| c == RoadClass::Motorway;
             let (skin, high, thick) = if crate::stations::union::beds(mid) {
                 (Surface::ConcreteWall.into(), 0.45, 0.45)
+            } else if s
+                .streets
+                .nearest(mid, 30.0, freeway)
+                .is_some_and(|h| h.curb() < 3.0)
+            {
+                (Surface::ConcreteWall.into(), 0.92, 0.3)
             } else {
                 (skin, r.range(0.8, 1.6), 0.28)
             };

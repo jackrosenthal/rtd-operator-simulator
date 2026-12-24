@@ -285,6 +285,25 @@ impl Streets {
         best
     }
 
+    /// Whether `p` lies between the two directions of a freeway, no more than
+    /// `reach` meters from the pavement of either.
+    pub fn in_median(&self, p: Vec2, reach: f32) -> bool {
+        let r = Vec2::splat(30.0);
+        let (lo, hi) = (cell(p - r), cell(p + r));
+        let mut left: Vec<Vec2> = Vec::new();
+        for (x, y) in (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y))) {
+            for s in self.cells.get(&(x, y)).into_iter().flatten() {
+                let (distance, t) = segment(p, s.a, s.b);
+                let dir = (s.b - s.a).normalize_or_zero();
+                let on_left = dir.perp_dot(p - s.a.lerp(s.b, t)) > 0.0;
+                if s.class == RoadClass::Motorway && on_left && distance - s.half < reach {
+                    left.push(dir);
+                }
+            }
+        }
+        left.iter().any(|a| left.iter().any(|b| a.dot(*b) < -0.9))
+    }
+
     /// The nearest street with traffic and an address, not an alley or a
     /// driveway.
     pub fn front(&self, p: Vec2, reach: f32) -> Option<Hit> {
