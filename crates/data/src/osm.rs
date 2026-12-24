@@ -97,11 +97,12 @@ pub struct Osm {
 /// `(min, max)` in world meters.
 pub type Bounds = (DVec2, DVec2);
 
-const WAY_KEYS: [&str; 18] = [
+const WAY_KEYS: [&str; 19] = [
     "highway",
     "railway",
     "building",
     "building:part",
+    "destroyed:building",
     "landuse",
     "natural",
     "leisure",

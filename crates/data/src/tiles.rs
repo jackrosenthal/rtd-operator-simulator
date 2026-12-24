@@ -19,7 +19,7 @@ use rtd_core::pack;
 use rtd_core::world::*;
 use tracing::info;
 
-use crate::buildings::{self, Footprint};
+use crate::buildings::{self, Footprint, Source};
 use crate::busways;
 use crate::canopy::Canopy;
 use crate::geom::{self, SegIndex};
@@ -320,7 +320,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
     );
     let driven = driven(input.feed);
     let in_view = |p: DVec2, r: f64| within(&driven, p, r);
-    let zones = areas::Zones::new(input, grader, in_view)?;
+    let zones = areas::Zones::new(input, grader, in_view, &footprints, &streets)?;
     let env = Env {
         input,
         grader,
@@ -439,7 +439,11 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
 
 fn pack_building(env: &Env, f: &Footprint) -> Building {
     let (kind, height, levels, mut roof) = buildings::finish(f, env.zones.at(f.center));
-    let seen = env.roofs.at(f.center);
+    // The photos of the roofs predate houses rebuilt after a fire.
+    let seen = env
+        .roofs
+        .at(f.center)
+        .filter(|_| f.source != Source::Rebuilt);
     if let Some(r) = seen
         && f.roof.is_none()
     {

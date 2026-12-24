@@ -16,6 +16,7 @@ use tracing::info;
 mod roadways;
 
 use super::{BoxIx, Grader, Inputs, f2, grade};
+use crate::buildings::{Footprint, Source};
 use crate::geom::{self, SegIndex};
 use crate::osm::Tags;
 use crate::{drcog, layers};
@@ -99,11 +100,15 @@ impl Zones {
         input: &Inputs,
         grader: &Grader,
         in_view: impl Fn(DVec2, f64) -> bool + Sync,
+        footprints: &[Footprint],
+        streets: &SegIndex,
     ) -> Result<Self> {
         let osm = input.osm;
         let mut list: Vec<Zone> = Vec::new();
         let mut paved = paved(input, in_view)?;
         let roadways = roadways::find(input, &mut paved);
+        let drives = driveways(input, footprints, streets, &paved);
+        paved.extend(drives);
         let surveyed = RTree::bulk_load(
             paved
                 .iter()
@@ -387,6 +392,107 @@ fn paved(input: &Inputs, in_view: impl Fn(DVec2, f64) -> bool + Sync) -> Result<
         .collect())
 }
 
+/// Driveways of houses rebuilt since the survey.
+fn driveways(
+    input: &Inputs,
+    footprints: &[Footprint],
+    streets: &SegIndex,
+    paved: &[Paved],
+) -> Vec<Paved> {
+    let houses = footprints.iter().filter(|f| f.source == Source::Rebuilt);
+    houses
+        .filter_map(|h| {
+            let near: Vec<Street> = streets
+                .locate(geom::around(h.center, 70.0))
+                .filter_map(|s| {
+                    let e = &input.roads.edges[s.id as usize].attr;
+                    (e.class <= RoadClass::Residential).then(|| Street {
+                        a: s.a,
+                        b: s.b,
+                        half: e.width() as f64 / 2.0,
+                    })
+                })
+                .collect();
+            let old = |p: DVec2| -> bool {
+                paved.iter().any(|z| {
+                    z.kind == AreaKind::Driveway
+                        && p.cmpge(z.bounds.0 - 3.0).all()
+                        && p.cmple(z.bounds.1 + 3.0).all()
+                        && geom::contains(&z.outer, p)
+                })
+            };
+            let right = geom::hash01(h.center.x as i64, h.center.y as i64, 7) < 0.5;
+            let [new, other] = [right, !right].map(|side| driveway(&h.outer, &near, side));
+            // Some lots kept the driveway through the fire.
+            let along = |r: &Vec<DVec2>, t: f64| r[0].midpoint(r[3]).lerp(r[1].midpoint(r[2]), t);
+            let kept = [&new, &other]
+                .into_iter()
+                .flatten()
+                .any(|r| [0.2, 0.6].iter().any(|t| old(along(r, *t))));
+            let ring = new.filter(|_| !kept)?;
+            let middle = along(&ring, 0.5);
+            let blocked = footprints
+                .iter()
+                .any(|f| f.center.distance(middle) < 40.0 && geom::contains(&f.outer, middle));
+            (!blocked).then(|| Paved::new(ring, vec![], AreaKind::Driveway))
+        })
+        .collect()
+}
+
+struct Street {
+    a: DVec2,
+    b: DVec2,
+    /// Meters from the center line to the curb.
+    half: f64,
+}
+
+/// Driveway from the wall of a counterclockwise footprint which faces a street
+/// to the curb, at the left or the right end of the wall as seen from the
+/// street.  The first and the last corner lie on the wall.
+fn driveway(house: &[DVec2], streets: &[Street], right: bool) -> Option<Vec<DVec2>> {
+    /// Meters from a house to a street which the house faces.
+    const REACH: f64 = 45.0;
+    let nearest = |p: DVec2| {
+        streets
+            .iter()
+            .map(|s| {
+                let (d, t) = geom::seg_dist(p, s.a, s.b);
+                (d, s.a.lerp(s.b, t), s)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .filter(|n| n.0 < REACH)
+    };
+    // The front as `rtd-procgen` picks it, where the garage goes.
+    let (a, b, out) = (0..house.len())
+        .filter_map(|i| {
+            let (a, b) = (house[i], house[(i + 1) % house.len()]);
+            let out = -geom::left((b - a).normalize_or_zero());
+            let middle = a.midpoint(b);
+            let (distance, p, s) = nearest(middle)?;
+            let faces = (p - middle).normalize_or_zero().dot(out) > 0.6;
+            let score = a.distance(b).min(25.0) * 2.0 - (distance - s.half);
+            (faces && a.distance(b) > 5.0).then_some((score, (a, b, out)))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))?
+        .1;
+    let len = a.distance(b);
+    let along = (b - a) / len;
+    let width = if len > 11.0 { 4.9 } else { 3.0 };
+    let from_end = width / 2.0 + 0.5;
+    let foot = a + along * if right { len - from_end } else { from_end };
+    let ahead = streets.iter().filter_map(|s| {
+        let (t, _) = geom::seg_cross(foot, foot + out * REACH, s.a, s.b)?;
+        let across = geom::left((s.b - s.a).normalize_or_zero()).dot(out).abs();
+        Some(t * REACH - s.half / across.max(0.5))
+    });
+    // At the end of a street, no lane lies straight ahead.
+    let length = ahead
+        .min_by(f64::total_cmp)
+        .or_else(|| nearest(foot).map(|(d, _, s)| d - s.half))?;
+    let (side, end) = (along * width / 2.0, foot + out * length);
+    (length > 1.0).then(|| vec![foot - side, end - side, end + side, foot + side])
+}
+
 /// Drops the points of a closed ring which lie within `slack` of the rest.
 fn thin(ring: &[DVec2], slack: f64) -> Vec<DVec2> {
     let line = LineString::new(ring.iter().map(|p| Coord { x: p.x, y: p.y }).collect());
@@ -588,4 +694,28 @@ pub fn lines(input: &Inputs, grader: &Grader) -> Result<HashMap<TileId, Vec<Line
         flush(at, &mut run);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn driveway_leads_from_the_front_to_the_curb() {
+        let house: Vec<DVec2> = [(0., 0.), (14., 0.), (14., 10.), (0., 10.)]
+            .map(DVec2::from)
+            .into();
+        let street = |a: (f64, f64), b: (f64, f64)| Street {
+            a: a.into(),
+            b: b.into(),
+            half: 4.0,
+        };
+        let front = street((-50., -14.), (60., -14.));
+        let behind = street((-50., 40.), (60., 40.));
+        let ring = driveway(&house, &[front, behind], true).unwrap();
+        let (lo, hi) = geom::bounds(ring.into_iter());
+        assert!((lo.y + 10.0).abs() < 1e-9 && hi.y.abs() < 1e-9);
+        assert!(lo.x > 7.0 && hi.x < 14.0);
+        assert!(driveway(&house, &[street((-50., -90.), (60., -90.))], true).is_none());
+    }
 }

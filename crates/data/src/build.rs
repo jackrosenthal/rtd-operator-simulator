@@ -36,7 +36,7 @@ use crate::{
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
-const OSM_VERSION: u32 = 1;
+const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
 const GRAPH_VERSION: u32 = 33;
 

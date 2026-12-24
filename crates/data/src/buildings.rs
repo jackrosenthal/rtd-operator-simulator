@@ -33,6 +33,9 @@ pub enum Source {
     Microsoft,
     /// Drawn by hand.
     Photo,
+    /// Old outline of a house which fire destroyed and newer photos show
+    /// rebuilt.
+    Rebuilt,
 }
 
 #[derive(Clone)]
@@ -331,11 +334,14 @@ fn overlaps(of: &[Footprint], list: &[Footprint], index: &Index) -> Vec<Vec<(usi
         .collect()
 }
 
-/// Structures of DRCOG's survey.
-fn from_drcog(sources: &Path, near: impl Fn(DVec2) -> bool + Sync) -> Result<Vec<Footprint>> {
+/// Structures of DRCOG's survey, and bare foundations.
+fn from_drcog(
+    sources: &Path,
+    near: impl Fn(DVec2) -> bool + Sync,
+) -> Result<(Vec<Footprint>, Vec<Footprint>)> {
     use BuildingKind::*;
     let shapes = drcog::read(sources, drcog::BUILDINGS, near)?;
-    Ok(shapes
+    let (ruins, standing): (Vec<_>, Vec<_>) = shapes
         .into_par_iter()
         .filter_map(|mut s| {
             let holes = s.rings.split_off(1);
@@ -343,7 +349,8 @@ fn from_drcog(sources: &Path, near: impl Fn(DVec2) -> bool + Sync) -> Result<Vec
             b.source = Source::Drcog;
             let height = s.attributes.height.map(|h| h * US_FOOT);
             b.height = height.filter(|h| *h > 1.5);
-            b.kind = match s.attributes.building.as_deref().unwrap_or("") {
+            let kind = s.attributes.building.as_deref().unwrap_or("");
+            b.kind = match kind {
                 "Residential" if b.area > 450.0 => Some(Apartments),
                 "Residential" => Some(House),
                 "Garage/Shed" => Some(Garage),
@@ -353,13 +360,50 @@ fn from_drcog(sources: &Path, near: impl Fn(DVec2) -> bool + Sync) -> Result<Vec
                 "Parking Structure" => Some(Parking),
                 "Commercial" if b.height.is_some_and(|h| h > 14.0) => Some(Office),
                 "Tank" => Some(Tank),
-                "Foundation/Ruin" => return None,
                 _ => None,
             };
             // Playhouses and bins cost as much to draw as houses.
-            (b.area > 12.0).then_some(b)
+            (b.area > 12.0).then_some((kind == "Foundation/Ruin", b))
         })
-        .collect())
+        .partition(|(ruin, _)| *ruin);
+    let shapes = |list: Vec<(bool, Footprint)>| list.into_iter().map(|b| b.1).collect();
+    Ok((shapes(standing), shapes(ruins)))
+}
+
+/// Outlines of houses which OpenStreetMap says fire destroyed.
+fn destroyed(osm: &Osm, mask: &Mask) -> Vec<Footprint> {
+    osm.ways
+        .iter()
+        .filter(|w| w.closed() && w.tags.is("destroyed:building", "house"))
+        .filter(|w| !w.tags.has("building"))
+        .map(|w| osm.points(w))
+        .filter(|p| mask.contains(&TileId::containing(p[0])))
+        .filter_map(|p| footprint(p, vec![]))
+        .collect()
+}
+
+/// Houses for the lots at `lots` where no survey shows the new building.
+/// `old` lists outlines on the lots, the best first.
+fn rebuild(lots: &[DVec2], old: Vec<Footprint>, all: &[Footprint]) -> Vec<Footprint> {
+    let ix = index(all);
+    let mut out: Vec<Footprint> = Vec::new();
+    for f in old {
+        if !lots.iter().any(|p| geom::contains(&f.outer, *p)) {
+            continue;
+        }
+        let taken = |o: &Footprint| shared(&f, o) > 0.15 * f.area.min(o.area);
+        let built = ix
+            .locate_in_envelope_intersecting(f.envelope())
+            .any(|o| taken(&all[o.data]));
+        if !built && !out.iter().any(taken) {
+            out.push(Footprint {
+                source: Source::Rebuilt,
+                kind: Some(BuildingKind::House),
+                ..f
+            });
+        }
+    }
+    out
 }
 
 /// Counts for the log.
@@ -498,6 +542,11 @@ struct Added {
     name: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct Rebuilt {
+    at: Vec<[f64; 2]>,
+}
+
 /// What newer photos show, from `assets/scenery/buildings.toml`.
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -505,6 +554,7 @@ struct Corrections {
     standing: Vec<Standing>,
     gone: Vec<Gone>,
     building: Vec<Added>,
+    rebuilt: Vec<Rebuilt>,
 }
 
 fn world(p: &[f64; 2]) -> DVec2 {
@@ -563,7 +613,7 @@ pub fn merge(
             )
         },
     );
-    let mut survey = survey?;
+    let (mut survey, ruins) = survey?;
     let n = survey.len();
     // Footbridges, gantries, and canopies.
     survey.retain(|s| s.area > 1500.0 || !on_road(s.center, |c| c < RoadClass::Service));
@@ -575,6 +625,23 @@ pub fn merge(
         .iter()
         .flat_map(|s| &s.at)
         .map(world)
+        .collect();
+    let lots: Vec<DVec2> = fixes
+        .rebuilt
+        .iter()
+        .flat_map(|r| &r.at)
+        .map(world)
+        .collect();
+    let old: Vec<Footprint> = ruins
+        .into_iter()
+        .chain(
+            whole
+                .iter()
+                .filter(|w| w.kind == Some(BuildingKind::House))
+                .filter(|w| lots.iter().any(|p| geom::contains(&w.outer, *p)))
+                .cloned(),
+        )
+        .chain(destroyed(osm, mask))
         .collect();
     let (mut all, tally) = join(whole, parts, survey, &standing);
     let ix = index(&all);
@@ -598,10 +665,13 @@ pub fn merge(
     all.extend(ms);
     let fixed = (fixes.building.len(), fixes.gone.len());
     fixes.apply(&mut all);
+    let rebuilt = rebuild(&lots, old, &all);
+    let refilled = rebuilt.len();
+    all.extend(rebuilt);
     tracing::info!(
         "buildings: {} from OpenStreetMap, {} from DRCOG; {} took DRCOG's shape, {} new and {} \
          others kept, {} gone by 2024; {microsoft} from Microsoft, {over} over streets left out, {} added and \
-         {} removed by hand, {} in all",
+         {} removed by hand, {refilled} rebuilt after fires, {} in all",
         counts.0,
         counts.1,
         tally.replaced,
@@ -675,4 +745,33 @@ pub fn finish(f: &Footprint, zone: Option<AreaKind>) -> (BuildingKind, f64, u8, 
         _ => Roof::Flat,
     });
     (kind, height, levels, roof)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rebuilds_only_listed_lots_which_are_empty() {
+        let square = |x: f64, y: f64, w: f64| {
+            let corners = [(0., 0.), (w, 0.), (w, w), (0., w)];
+            footprint(
+                corners.map(|(u, v)| DVec2::new(x + u, y + v)).into(),
+                vec![],
+            )
+            .unwrap()
+        };
+        let lots = [DVec2::new(6.0, 6.0), DVec2::new(36.0, 6.0)];
+        let standing = [square(0.0, 0.0, 12.0)];
+        let old = vec![
+            square(2.0, 2.0, 12.0),
+            square(30.0, 0.0, 12.0),
+            // Another outline of the same lot, and a lot still bare.
+            square(31.0, 1.0, 12.0),
+            square(60.0, 0.0, 12.0),
+        ];
+        let new = rebuild(&lots, old, &standing);
+        assert_eq!(new.len(), 1);
+        assert!(new[0].center.distance(DVec2::new(36.0, 6.0)) < 1e-6);
+    }
 }
