@@ -19,7 +19,7 @@ use rtd_core::world::{EdgeIx, PropKind, RoadClass, TERRAIN_CELLS};
 use rtd_render::{
     Fixed, Instance, InstanceId, Light, Lod, MeshData, MeshHandle, Scene, Settings, Transform,
 };
-use rtd_world::surface::Ground;
+use rtd_world::surface::{Ground, TileSurface};
 
 use crate::buildings::district::{District, district, in_boulder};
 use crate::clocks::{Clock, Style};
@@ -214,6 +214,16 @@ impl Drop for Library {
     }
 }
 
+/// Height of the ground, close to `near`.
+pub(crate) fn ground(surface: &TileSurface, p: Vec2, near: f32) -> f32 {
+    surface
+        .at(p.as_dvec2(), near as f64, 2.5)
+        .map(|h| h.z as f32)
+        // An opening shows the floor of a tunnel.
+        .filter(|z| near - z < 4.5)
+        .unwrap_or(near)
+}
+
 /// Collects a tile's furniture.
 pub(crate) struct Site<'a> {
     pub lib: &'a Library,
@@ -257,13 +267,7 @@ impl<'a> Site<'a> {
 
     /// Height of the ground, close to `near`.
     pub fn ground(&self, p: Vec2, near: f32) -> f32 {
-        self.input
-            .surface
-            .at(p.as_dvec2(), near as f64, 2.5)
-            .map(|h| h.z as f32)
-            // An opening shows the floor of a tunnel.
-            .filter(|z| near - z < 4.5)
-            .unwrap_or(near)
+        ground(self.input.surface, p, near)
     }
 
     pub fn stand(&self, p: [f32; 3]) -> Vec3 {

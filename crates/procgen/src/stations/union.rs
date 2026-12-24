@@ -5,8 +5,10 @@
 use std::f32::consts::PI;
 
 use glam::{DVec2, Quat, Vec2, Vec3};
+use rtd_core::geo::TileId;
 use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::Obstacle;
 
 use super::stops;
 use crate::clocks::Style;
@@ -159,7 +161,7 @@ fn lockers(b: &Building) -> bool {
 
 pub(super) fn build(site: &mut Site) {
     let middle = RIVER * 220.0 + NORTHEAST * 29.0;
-    if rtd_core::geo::TileId::containing(middle.as_dvec2()) != site.input.tile.id {
+    if TileId::containing(middle.as_dvec2()) != site.input.tile.id {
         return;
     }
     hall(site);
@@ -176,6 +178,19 @@ pub(super) fn build(site: &mut Site) {
     for b in buildings.iter().filter(|b| lockers(b)) {
         locker_row(site, b);
     }
+}
+
+/// Walls between the hall and the bus lanes, and at both ends.
+pub(super) fn solids(tile: TileId) -> Vec<Obstacle> {
+    let middle = RIVER * 220.0 + NORTHEAST * 29.0;
+    if TileId::containing(middle.as_dvec2()) != tile {
+        return Vec::new();
+    }
+    let at = |s: usize, n: usize| RIVER * ENDS[s] + NORTHEAST * WALLS[n];
+    let ring = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
+    let z = [FLOOR, FLOOR + CEILING];
+    let side = |i: usize| super::solid(ring[i], ring[(i + 1) % 4], 0.2, z);
+    (0..4).map(side).collect()
 }
 
 struct Plan {

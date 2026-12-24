@@ -5,14 +5,17 @@ use std::ops::Range;
 
 use glam::{Vec2, Vec3};
 use rtd_core::geo::TileId;
-use rtd_core::world::{Building, BuildingKind, RoadClass};
+use rtd_core::world::{Building, BuildingKind, RoadClass, Tile};
 use rtd_render::{Light, Surface, kelvin};
+use rtd_world::Obstacle;
+use rtd_world::surface::TileSurface;
 use rtd_world::surface::halls::AIRPORT;
 
 use super::shell::{Shell, outline, shell};
 use crate::kit::{Color, Frame, Skin, WHITE, bounding_box, contains, rgb, skip};
 use crate::palette::{Align, Font, Logo, Text};
 use crate::props::Site;
+use crate::streets::Streets;
 
 struct Hall {
     outline: &'static [[f32; 2]],
@@ -39,6 +42,8 @@ struct Hall {
 }
 
 const ROOF: f32 = 0.9;
+/// Least room between a lane's middle and a column.
+const COLUMN: f32 = 4.6;
 
 /// Elevation of the street above the hall at Boulder Junction.
 const BOULDER_JUNCTION_STREET: f32 = 1605.5;
@@ -123,23 +128,124 @@ const HALLS: [Hall; 2] = [
     },
 ];
 
-fn floor(site: &Site, h: &Hall) -> f32 {
+fn floor(tile: &Tile, surface: &TileSurface, h: &Hall) -> f32 {
     if h.sunk {
-        let sum: f32 = h.lane.iter().map(|p| lane(site, h, Vec2::from(*p))).sum();
+        let height = |p: &[f32; 2]| lane(tile, surface, h, Vec2::from(*p));
+        let sum: f32 = h.lane.iter().map(height).sum();
         return sum / h.lane.len() as f32;
     }
     let high = h
         .outline
         .iter()
-        .map(|p| crate::buildings::terrain(site.input.tile, Vec2::from(*p)))
+        .map(|p| crate::buildings::terrain(tile, Vec2::from(*p)))
         .fold(f32::MIN, f32::max);
     high + 0.15
 }
 
 /// Elevation of a sunken hall's lane.
-fn lane(site: &Site, h: &Hall, p: Vec2) -> f32 {
-    let street = crate::buildings::terrain(site.input.tile, Vec2::from(h.outline[0]));
-    site.ground(p, street - 6.0)
+fn lane(tile: &Tile, surface: &TileSurface, h: &Hall, p: Vec2) -> f32 {
+    let street = crate::buildings::terrain(tile, Vec2::from(h.outline[0]));
+    crate::props::ground(surface, p, street - 6.0)
+}
+
+/// Where buses drive in a hall.
+struct Lanes<'a> {
+    h: &'a Hall,
+    streets: &'a Streets,
+    /// Elevation of the hall's floor.
+    floor: f32,
+}
+
+impl Lanes<'_> {
+    /// Whether a lane passes within `reach` of `q`.
+    fn near(&self, q: Vec2, reach: f32) -> bool {
+        let mut path = self.h.lane.windows(2);
+        let drawn = path.any(|w| {
+            let [a, e] = [w[0], w[1]].map(Vec2::from);
+            crate::kit::segment(q, a, e).0 < reach
+        });
+        drawn
+            || self
+                .streets
+                .nearest(q, 10.0, |c| c == RoadClass::Busway)
+                .is_some_and(|s| s.curb() < 0.6 && (s.z - self.floor).abs() < 3.0)
+    }
+
+    /// Openings in the wall which starts at `a`, and runs along `d` for `len`
+    /// meters.
+    fn cuts(&self, a: Vec2, d: Vec2, len: f32) -> Vec<Range<f32>> {
+        // Buses turn into the airport's hall.
+        let portal = if self.h.round { 5.2 } else { 3.9 };
+        let mut out: Vec<Range<f32>> = Vec::new();
+        let mut u = 0.6;
+        while u < len - 0.6 {
+            let e = (u + 0.4).min(len - 0.6);
+            if self.near(a + d * (u + e) / 2.0, portal) {
+                match out.last_mut().filter(|r| (r.end - u).abs() < 0.01) {
+                    Some(r) => r.end = e,
+                    None => out.push(u..e),
+                }
+            }
+            u = e;
+        }
+        out.retain(|r| r.end - r.start > 3.0);
+        out
+    }
+}
+
+impl Hall {
+    fn shell<'a>(&self, ring: &'a [Vec2], floor: f32, lane: &'a dyn Fn(Vec2) -> bool) -> Shell<'a> {
+        Shell {
+            ring,
+            floor,
+            roof: [floor + self.height, floor + self.height + ROOF],
+            wall: Skin::new(self.wall.into(), self.tint),
+            axis: self.axis,
+            bays: self.bays,
+            round: self.round,
+            post: ring[0],
+            sky: if self.sunk { 40 } else { 120 },
+            lane,
+        }
+    }
+}
+
+/// Walls and columns of the halls in a tile.
+pub(super) fn solids(tile: &Tile, surface: &TileSurface, streets: &Streets) -> Vec<Obstacle> {
+    let mut out = Vec::new();
+    for h in &HALLS {
+        let world: Vec<Vec2> = h.outline.iter().map(|p| Vec2::from(*p)).collect();
+        let (center, _, _) = bounding_box(&world);
+        if TileId::containing(center.as_dvec2()) != tile.id {
+            continue;
+        }
+        let floor = floor(tile, surface, h);
+        let ring = outline(&world, Vec2::ZERO);
+        let lanes = Lanes { h, streets, floor };
+        let lane = |q| lanes.near(q, COLUMN);
+        let body = h.shell(&ring, floor, &lane);
+        // Sunken lanes slope below the floor's mean height.
+        let z = [floor - 3.0, floor + h.height];
+        for (i, &a) in ring.iter().enumerate() {
+            let e = ring[(i + 1) % ring.len()];
+            let len = a.distance(e);
+            if len < 0.2 {
+                continue;
+            }
+            let d = (e - a) / len;
+            let mut u = 0.0;
+            for hole in lanes.cuts(a, d, len).into_iter().chain([len..len]) {
+                if hole.start > u {
+                    out.push(super::solid(a + d * u, a + d * hole.start, 0.0, z));
+                }
+                u = hole.end;
+            }
+        }
+        for q in body.columns().into_iter().flat_map(|c| c.1) {
+            out.push(super::solid(q, q, body.half(), z));
+        }
+    }
+    out
 }
 
 /// Whether the hall takes the place of the tunnel's walls at `p`.
@@ -224,55 +330,22 @@ pub(super) fn build(site: &mut Site) {
 
 fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
     let shift = site.origin.truncate().as_vec2();
-    let base = floor(site, h) - site.origin.z as f32;
+    let world_floor = floor(site.input.tile, site.input.surface, h);
+    let base = world_floor - site.origin.z as f32;
     let ring = outline(world, shift);
     let p = &site.lib.palette;
     let k = Skin::new(h.wall.into(), h.tint);
     let trim = p.painted(h.trim);
     let stone = Skin::new(Surface::Stone.into(), rgb(0xf0d4a8));
-    let (streets, oz) = (site.streets, site.origin.z as f32);
-    let bus = |q: Vec2, reach: f32| {
-        let mut path = h.lane.windows(2);
-        let drawn = path.any(|w| {
-            let [a, e] = [w[0], w[1]].map(|p| Vec2::from(p) - shift);
-            crate::kit::segment(q, a, e).0 < reach
-        });
-        let level = |z: f32| (z - oz - base).abs() < 3.0;
-        drawn
-            || streets
-                .nearest(q + shift, 10.0, |c| c == RoadClass::Busway)
-                .is_some_and(|s| s.curb() < 0.6 && level(s.z))
+    let oz = site.origin.z as f32;
+    let lanes = Lanes {
+        h,
+        streets: site.streets,
+        floor: world_floor,
     };
-    let body = Shell {
-        ring: &ring,
-        floor: base,
-        roof: [base + h.height, base + h.height + ROOF],
-        wall: k,
-        axis: h.axis,
-        bays: h.bays,
-        round: h.round,
-        post: ring[0],
-        sky: if h.sunk { 40 } else { 120 },
-        lane: &|q| bus(q, 4.6),
-    };
-    // Buses turn into the airport's hall.
-    let portal = if h.round { 5.2 } else { 3.9 };
-    let cuts = |a: Vec2, d: Vec2, len: f32| {
-        let mut out: Vec<Range<f32>> = Vec::new();
-        let mut u = 0.6;
-        while u < len - 0.6 {
-            let e = (u + 0.4).min(len - 0.6);
-            if bus(a + d * (u + e) / 2.0, portal) {
-                match out.last_mut().filter(|r| (r.end - u).abs() < 0.01) {
-                    Some(r) => r.end = e,
-                    None => out.push(u..e),
-                }
-            }
-            u = e;
-        }
-        out.retain(|r| r.end - r.start > 3.0);
-        out
-    };
+    let lane = |q: Vec2| lanes.near(q + shift, COLUMN);
+    let body = h.shell(&ring, base, &lane);
+    let cuts = |a: Vec2, d: Vec2, len: f32| lanes.cuts(a + shift, d, len);
     // The walks follow the slope of the lane beside them.
     let mut walks: Vec<[Vec3; 2]> = Vec::new();
     for [lo, hi] in h.walks {
@@ -407,12 +480,16 @@ fn walk(site: &mut Site, h: &Hall, ring: &[Vec2]) {
     const CURB: f32 = 3.6;
     const STEP: f32 = 1.5;
     let o = site.origin;
+    let (tile, surface) = (site.input.tile, site.input.surface);
     let path: Vec<(Vec2, f32)> = h
         .lane
         .iter()
         .map(|p| {
             let p = Vec2::from(*p);
-            (p - o.truncate().as_vec2(), lane(site, h, p) - o.z as f32)
+            (
+                p - o.truncate().as_vec2(),
+                lane(tile, surface, h, p) - o.z as f32,
+            )
         })
         .collect();
     let height = |q: Vec2| {
@@ -424,7 +501,7 @@ fn walk(site: &mut Site, h: &Hall, ring: &[Vec2]) {
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .unwrap_or_default()
     };
-    let tile = Skin::new(Surface::Pavers.into(), rgb(0x8a7466));
+    let pavers = Skin::new(Surface::Pavers.into(), rgb(0x8a7466));
     let curb = Skin::from(Surface::Sidewalk);
     let lo = ring.iter().copied().fold(Vec2::INFINITY, Vec2::min);
     let hi = ring.iter().copied().fold(Vec2::NEG_INFINITY, Vec2::max);
@@ -442,7 +519,7 @@ fn walk(site: &mut Site, h: &Hall, ring: &[Vec2]) {
             let (skin, up) = if z.iter().any(|z| z.0 < CURB) {
                 (Skin::from(Surface::ConcreteWall), -0.4)
             } else {
-                (tile, 0.13)
+                (pavers, 0.13)
             };
             b.quad(skin, [0, 1, 2, 3].map(|k| q[k].extend(z[k].1 + up)));
         }

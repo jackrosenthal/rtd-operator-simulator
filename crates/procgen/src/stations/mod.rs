@@ -18,11 +18,14 @@ use std::collections::HashMap;
 use glam::{Vec2, Vec3};
 use rtd_core::network::{Mode, Network};
 use rtd_core::world::{AreaKind, Building, PropKind, Tile};
+use rtd_world::surface::TileSurface;
+use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::clocks::{Digits, Style};
 use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring};
 use crate::palette::Lamp;
 use crate::props::{Item, Site};
+use crate::streets::Streets;
 pub use garages::{Stall, stalls};
 pub(crate) use halls::{above, raised};
 
@@ -242,6 +245,24 @@ fn shelter(tile: &Tile, b: &Building) -> Option<Mapped> {
 /// Whether a station's hall opens onto the tunnel road at `p`.
 pub(crate) fn opens(p: Vec2) -> bool {
     union::opens(p) || halls::opens(p)
+}
+
+/// Walls and columns of the halls which buses drive through.
+pub(crate) fn solids(tile: &Tile, surface: &TileSurface, streets: &Streets) -> Vec<Obstacle> {
+    let mut out = halls::solids(tile, surface, streets);
+    out.extend(union::solids(tile.id));
+    out
+}
+
+/// A wall between two points, or a column where both agree.
+fn solid(a: Vec2, b: Vec2, radius: f32, z: [f32; 2]) -> Obstacle {
+    Obstacle {
+        a: a.as_dvec2(),
+        b: b.as_dvec2(),
+        radius: radius.into(),
+        z: (z[0].into(), z[1].into()),
+        kind: ObstacleKind::Barrier,
+    }
 }
 
 /// Where street furniture stands, when a bus hall lies below the street.

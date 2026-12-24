@@ -11,14 +11,16 @@ use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::drape::Drape;
 use crate::streets::Streets;
-use crate::{median, props, structures};
+use crate::{median, props, stations, structures};
 
 /// Lists what stands on a tile besides the buildings and the props.
 pub fn solids(tile: &Tile, surface: &TileSurface, builder: &SurfaceBuilder) -> Vec<Obstacle> {
     let origin = tile.id.origin();
     let sheets = &surface.sheets;
     let drapes: Vec<(u32, Drape)> = sheets.iter().map(|s| (s.part, Drape::new(s))).collect();
-    let mut out = props::lines::solids(tile, &Streets::around(builder, origin));
+    let streets = Streets::around(builder, origin);
+    let mut out = props::lines::solids(tile, &streets);
+    out.extend(stations::solids(tile, surface, &streets));
     out.extend(median::solids(builder, &drapes, origin));
     out.extend(structures::solids(
         builder,

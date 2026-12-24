@@ -31,6 +31,43 @@ pub(super) struct Shell<'a> {
     pub lane: &'a dyn Fn(Vec2) -> bool,
 }
 
+impl Shell<'_> {
+    /// Half the width of a column.
+    pub fn half(&self) -> f32 {
+        if self.round { 0.38 } else { 0.22 }
+    }
+
+    /// Least and greatest extent of the footprint along `d`.
+    fn reach(&self, d: Vec2) -> [f32; 2] {
+        self.ring.iter().fold([f32::MAX, f32::MIN], |m, p| {
+            [m[0].min(p.dot(d)), m[1].max(p.dot(d))]
+        })
+    }
+
+    /// Rows of columns, each with its place across the hall.
+    pub fn columns(&self) -> Vec<(f32, Vec<Vec2>)> {
+        let across = self.axis.perp();
+        let ([x0, x1], [y0, y1]) = (self.reach(self.axis), self.reach(across));
+        let mut out = Vec::new();
+        let mut y = y0 + (self.post.dot(across) - y0).rem_euclid(self.bays[1]);
+        while y < y1 {
+            let mut row = Vec::new();
+            let mut x = x0 + self.bays[0] / 2.0;
+            while x < x1 {
+                let q = self.axis * x + across * y;
+                x += self.bays[0];
+                let free = contains(self.ring, q) && edge_distance(self.ring, q) >= 1.0;
+                if free && !(self.lane)(q) {
+                    row.push(q);
+                }
+            }
+            out.push((y, row));
+            y += self.bays[1];
+        }
+        out
+    }
+}
+
 /// Counterclockwise copy of an outline, moved by `-shift`.
 pub(super) fn outline(points: &[Vec2], shift: Vec2) -> Vec<Vec2> {
     let mut ring: Vec<Vec2> = points.iter().map(|p| *p - shift).collect();
@@ -83,23 +120,9 @@ pub(super) fn shell(
         false,
     );
     let across = s.axis.perp();
-    let reach = |d: Vec2| {
-        s.ring.iter().fold((f32::MAX, f32::MIN), |m, p| {
-            (m.0.min(p.dot(d)), m.1.max(p.dot(d)))
-        })
-    };
-    let ((x0, x1), (y0, y1)) = (reach(s.axis), reach(across));
     let concrete = Skin::from(Surface::ConcreteWall);
-    let phase = (s.post.dot(across) - y0).rem_euclid(s.bays[1]);
-    let mut y = y0 + phase;
-    while y < y1 {
-        let mut x = x0 + s.bays[0] / 2.0;
-        while x < x1 {
-            let q = s.axis * x + across * y;
-            x += s.bays[0];
-            if !contains(s.ring, q) || edge_distance(s.ring, q) < 1.0 || (s.lane)(q) {
-                continue;
-            }
+    for (y, row) in s.columns() {
+        for q in row {
             let lo = q.extend(s.floor);
             let hi = q.extend(s.roof[0]);
             let foot = lo - Vec3::Z * 3.0;
@@ -108,13 +131,13 @@ pub(super) fn shell(
                     concrete,
                     foot,
                     hi,
-                    0.38,
-                    0.38,
+                    s.half(),
+                    s.half(),
                     if fine { 16 } else { 5 },
                     false,
                 );
             } else {
-                let half = Vec3::new(0.22, 0.22, 0.0);
+                let half = Vec3::new(s.half(), s.half(), 0.0);
                 b.cuboid(p.painted(crate::kit::rgb(0xd9d6cc)), foot - half, hi + half);
                 b.cuboid(
                     p.painted(crate::kit::rgb(0xe2b22c)),
@@ -137,9 +160,8 @@ pub(super) fn shell(
         }
         // Beam over the row.
         if fine {
-            beam(b, s, across * y, [x0, x1]);
+            beam(b, s, across * y, s.reach(s.axis));
         }
-        y += s.bays[1];
     }
     b.sky = sky;
 }
