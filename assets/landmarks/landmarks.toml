@@ -6003,3 +6003,24 @@ seen = [
 ]
 confidence = "confirmed"
 source = "https://modjeski.com/projects/denver-rtd-west-corridor-light-rail-bridge"
+
+[[landmark]]
+id = "aurora-municipal-center"
+name = "Aurora Municipal Center"
+rank = 232
+status = "modeled"
+position = [39.71077594, -104.81251283]
+ground = 1666.9
+height = 43.8
+size = [58.7, 116.4]
+materials = "Tan precast concrete: a hollow curved front of glass and piers between two blocks, under a sloped metal roof"
+night = "Uplit piers and eaves, and lit offices"
+seen = [
+  { route = "153", heading = "S", side = "right", distance = 205.4 },
+  { route = "153", heading = "N", side = "left", distance = 220.8 },
+  { route = "133", heading = "W", side = "right", distance = 232.1 },
+  { route = "133", heading = "E", side = "left", distance = 248.1 },
+]
+replaces = ["w133134399"]
+confidence = "confirmed"
+source = "https://www.weitz.com/projects/aurora-municipal-center/"

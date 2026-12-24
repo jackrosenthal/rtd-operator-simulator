@@ -11,9 +11,9 @@ use super::forms::{COLORADO, US, arched_panel, archivolt, flag_on};
 use super::massing::RoofShape;
 use super::neon;
 use super::stage::{self, Stage};
-use super::style::Glow;
+use super::style::{Finish, Glow, Pattern};
 use crate::facades::{Fill, Opening, Window, punched, window};
-use crate::kit::{Frame, Skin, polygon, rgb, skip};
+use crate::kit::{Frame, Skin, inset, polygon, rgb, skip};
 use crate::palette::{Align, Font, Glass, Text};
 
 fn wall(a: Vec2, z: Vec2) -> Frame {
@@ -862,6 +862,105 @@ fn rail(s: &mut Stage, skin: Skin, path: &[Vec3]) {
     }
 }
 
+/// Evenly spaced windows of one story, centered in a wall.
+#[derive(Clone, Copy)]
+struct Row {
+    sill: f32,
+    /// To the top, or to the spring of an arch.
+    h: f32,
+    w: f32,
+    n: u32,
+    step: f32,
+    /// Meters along the wall from its middle.
+    shift: f32,
+    arched: bool,
+}
+
+const fn row(sill: f32, h: f32, w: f32, n: u32, step: f32) -> Row {
+    Row {
+        sill,
+        h,
+        w,
+        n,
+        step,
+        shift: 0.0,
+        arched: false,
+    }
+}
+
+impl Row {
+    const fn arched(self) -> Self {
+        Self {
+            arched: true,
+            ..self
+        }
+    }
+
+    const fn shifted(self, shift: f32) -> Self {
+        Self { shift, ..self }
+    }
+
+    fn centers(self, width: f32) -> impl Iterator<Item = f32> {
+        let from = width / 2.0 + self.shift - (self.n - 1) as f32 * self.step / 2.0;
+        (0..self.n).map(move |i| from + i as f32 * self.step)
+    }
+}
+
+/// Masonry wall between two corners, with rows of sash windows.
+fn pierced(
+    s: &mut Stage,
+    [a, z]: [Vec2; 2],
+    [z0, z1]: [f32; 2],
+    wall_skin: Skin,
+    frame: u32,
+    rows: &[Row],
+) -> Frame {
+    let (f, w) = (wall(a, z), a.distance(z));
+    let look = Window {
+        recess: 0.18,
+        ..Window::new(Glass::Home, rgb(frame), 1, 2)
+    };
+    let holes: Vec<Opening> = rows
+        .iter()
+        .filter(|r| !r.arched)
+        .flat_map(|r| {
+            r.centers(w)
+                .map(|u| Opening::new(u, r.w, r.sill, r.h, Fill::Window(look)))
+        })
+        .collect();
+    punched(
+        &mut s.b,
+        s.p,
+        &f,
+        wall_skin,
+        [0.0, w, z0, z1],
+        &holes,
+        s.detail,
+    );
+    let n = if s.near() { 10 } else { 5 };
+    for r in rows.iter().filter(|r| r.arched) {
+        for u in r.centers(w) {
+            let glass = Skin::from(s.p.glass(Glass::Dark));
+            arched_panel(&mut s.b, glass, &f, [u, r.sill], r.w, r.sill + r.h, 0.02, n);
+            if s.near() {
+                let d = [0.0, 0.12];
+                archivolt(
+                    &mut s.b,
+                    wall_skin,
+                    &f,
+                    [u, r.sill],
+                    r.w,
+                    r.sill + r.h,
+                    0.28,
+                    d,
+                    n,
+                );
+            }
+        }
+    }
+    f
+}
+
 /// Colors of the theater's tiles, `x` from the middle and `y` from the ground.
 fn deco(x: f32, y: f32) -> u32 {
     let (cream, purple, gold) = (0xe8d6a2, 0x87648f, 0xd9a43a);
@@ -1299,5 +1398,201 @@ pub fn us6_arch(s: &mut Stage) {
     for u in [-half, half] {
         let q = plan.corners([u - 1.2, u + 1.2], [-6.6, 6.6]);
         s.b.slab(concrete, &polygon(&q), -9.5, -2.0);
+    }
+}
+
+/// City hall: a curved front of glass and precast piers between two blocks.
+pub fn aurora_municipal_center(s: &mut Stage) {
+    let tan = s.tint(Surface::ConcretePanel, 0xcdb898);
+    let warm = [4.0, 1.6, 0.6].map(|nits| lamplit(s, Surface::ConcretePanel, 0xcdb898, nits));
+    let dark = 0x4a5254;
+    let roof = s.tint(Surface::RoofMembrane, 0xb0aca2);
+    // Blocks at both ends.
+    let end = Finish {
+        pattern: Pattern::Grid,
+        color: "cdb898".into(),
+        frame: "3a4246".into(),
+        bay: 3.0,
+        story: 4.7,
+        window: [1.9, 2.3],
+        roof: Some("b0aca2".into()),
+        ..Finish::default()
+    };
+    for k in [-1.0f32, 1.0] {
+        let (y0, y1) = if k < 0.0 {
+            (-58.0, -30.6)
+        } else {
+            (30.6, 58.0)
+        };
+        let ring = [[-29.2, y0], [29.2, y0], [29.2, y1], [-29.2, y1]].map(Vec2::from);
+        s.volume(&end, &ring, [7.6, 27.3], RoofShape::Flat, 0.0);
+        s.b.slab(warm[1], &polygon(&inset(&ring, -0.8)), 26.7, 27.4);
+        s.b.slab(tan, &polygon(&inset(&ring, -0.3)), 7.0, 7.7);
+        for i in 0..4 {
+            let ends = [ring[i], ring[(i + 1) % 4]];
+            let w = ends[0].distance(ends[1]);
+            let n = (w / 6.0).round() as u32;
+            let f = pierced(
+                s,
+                ends,
+                [-3.0, 7.0],
+                tan,
+                0x3a4246,
+                &[row(0.9, 4.6, 4.2, n, w / n as f32)],
+            );
+            if s.far() {
+                continue;
+            }
+            for j in 0..=n {
+                let u = (w * j as f32 / n as f32).clamp(0.5, w - 0.5);
+                uplit(s, &f, [u - 0.5, u + 0.5], [7.7, 26.7], [0.0, 0.3], warm);
+            }
+        }
+    }
+    // Two arcs: the hollow front toward the lawn, and the round back.
+    let arc = |c: f32, r: f32, i: f32, n: f32| {
+        let a = (30.8 / r).asin();
+        Vec2::new(c, 0.4) + Vec2::from_angle(-a + 2.0 * a * i / n) * r
+    };
+    let front = |i: f32| arc(-86.2, 71.8, i, 28.0);
+    let back = |i: f32| arc(-84.85, 109.8, i, 28.0);
+    // Shares of the arc: four bays, the wide middle one, and four more.
+    let stops = [0.0, 3.0, 6.0, 9.0, 12.0, 16.0, 19.0, 22.0, 25.0, 28.0];
+    for (hollow, line) in [(true, &front as &dyn Fn(f32) -> Vec2), (false, &back)] {
+        for q in stops.windows(2) {
+            // Facing out: the front runs from north to south.
+            let (a, z) = if hollow {
+                (line(q[1]), line(q[0]))
+            } else {
+                (line(q[0]), line(q[1]))
+            };
+            curtain_bay(s, a, z, tan, warm, hollow && q[1] - q[0] > 3.5);
+        }
+        if hollow && !s.far() {
+            let ink = |h| Text::new(Font::Sans, h, rgb(0x5c5040));
+            // Letters follow the curve in three words.
+            for (from, to, word) in [
+                (25.0, 20.0, "AURORA"),
+                (18.5, 9.5, "MUNICIPAL"),
+                (8.0, 3.0, "CENTER"),
+            ] {
+                let (a, z) = (front(from), front(to));
+                let g = wall(a, z).moved(a.distance(z) / 2.0, 28.0, 0.75);
+                let step = a.distance(z) / word.len() as f32;
+                for (i, c) in word.chars().enumerate() {
+                    let u = (i as f32 + 0.5) * step - a.distance(z) / 2.0;
+                    s.p.write(&mut s.b, &g, ink(1.3), [u, 0.0, 0.0], &c.to_string());
+                }
+            }
+        }
+    }
+    // Metal roof slopes up from both eaves to a flat well.
+    let slate = s.paint(dark);
+    let n = if s.far() { 4 } else { 14 };
+    for (line, inward) in [(&front as &dyn Fn(f32) -> Vec2, 1.0), (&back, -1.0)] {
+        for i in 0..n {
+            let t = |i: u32| 28.0 * i as f32 / n as f32;
+            let (a, b) = (line(t(i)), line(t(i + 1)));
+            let x = Vec2::new(5.8 * inward, 0.0);
+            let e = Vec2::new(-0.9 * inward, 0.0);
+            let q = [
+                (a + e).extend(30.2),
+                (b + e).extend(30.2),
+                (b + x).extend(34.6),
+                (a + x).extend(34.6),
+            ];
+            let w = [
+                (a + x).extend(34.6),
+                (b + x).extend(34.6),
+                (b + x).extend(31.0),
+                (a + x).extend(31.0),
+            ];
+            let turn = |q: [Vec3; 4]| {
+                if inward > 0.0 {
+                    [q[1], q[0], q[3], q[2]]
+                } else {
+                    q
+                }
+            };
+            s.b.quad(slate, turn(q));
+            s.b.quad(slate, turn(w));
+        }
+    }
+    let mut well: Vec<Vec2> = (0..=n).map(|i| back(28.0 * i as f32 / n as f32)).collect();
+    well.extend((0..=n).rev().map(|i| front(28.0 * i as f32 / n as f32)));
+    s.b.floor(roof, &polygon(&well), 31.0, true);
+    let gray = s.tint(Surface::MetalPanel, 0x9c9c98);
+    s.b.cuboid(
+        gray,
+        Vec3::new(-2.0, -17.0, 31.0),
+        Vec3::new(12.0, 17.0, 32.3),
+    );
+    flag_on(s, 0xd0d2d2, Vec3::new(0.6, -2.0, 31.0), 13.0, US.0, US.1);
+}
+
+/// Pier in the light of a lamp at its foot, dimmer toward the top.
+fn uplit(s: &mut Stage, f: &Frame, u: [f32; 2], [v0, v1]: [f32; 2], d: [f32; 2], skins: [Skin; 3]) {
+    let at = |t: f32| v0 + (v1 - v0) * t;
+    for (skin, from, to) in [
+        (skins[0], 0.0, 0.2),
+        (skins[1], 0.2, 0.55),
+        (skins[2], 0.55, 1.0),
+    ] {
+        s.b.bar(
+            skin,
+            f,
+            u[0],
+            u[1],
+            at(from),
+            at(to),
+            d[0],
+            d[1],
+            skip::BACK | skip::CAPS,
+        );
+    }
+}
+
+fn curtain_bay(s: &mut Stage, a: Vec2, z: Vec2, tan: Skin, warm: [Skin; 3], doors: bool) {
+    let (f, w) = (wall(a, z), a.distance(z));
+    let pier = 0.8;
+    let (l, r) = (pier, w - pier);
+    // Glass in four lit bands with blue spandrels.
+    let look = |n| Window::new(Glass::Office, rgb(0x39424a), n, 1);
+    let blue = s.p.glass(Glass::Blue);
+    s.b.rect(blue, &f, l, r, 7.6, 26.0, -0.35);
+    for k in 0..4 {
+        let v = 9.0 + k as f32 * 4.5;
+        window(
+            &mut s.b,
+            s.p,
+            &f,
+            [l, r, v, v + 2.5],
+            -0.3,
+            &look(4),
+            s.detail,
+        );
+    }
+    let sill = if doors { 0.1 } else { 1.0 };
+    let shop = Window::new(Glass::Shop, rgb(0x4a4038), 4, 2);
+    window(&mut s.b, s.p, &f, [l, r, sill, 6.6], -0.3, &shop, s.detail);
+    s.b.bar(tan, &f, 0.0, w, 6.6, 7.6, -0.5, 0.5, skip::BACK);
+    s.b.bar(warm[2], &f, 0.0, w, 26.0, 30.2, -0.5, 0.7, skip::BACK);
+    s.b.bar(warm[1], &f, 0.0, w, 29.6, 30.2, 0.7, 1.3, skip::BACK);
+    if sill > 0.5 {
+        s.b.rect(tan, &f, l, r, -3.0, sill, -0.3);
+    }
+    for (u0, u1) in [(0.0, pier), (w - pier, w)] {
+        uplit(s, &f, [u0, u1], [7.6, 26.0], [-0.5, 0.45], warm);
+        s.b.bar(
+            tan,
+            &f,
+            u0,
+            u1,
+            -3.0,
+            6.6,
+            -0.5,
+            0.45,
+            skip::BACK | skip::CAPS,
+        );
     }
 }

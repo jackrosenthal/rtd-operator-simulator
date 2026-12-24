@@ -332,6 +332,7 @@ fn draw(s: &mut Stage) {
         "flour-mill-lofts" => heritage::flour_mill(s),
         "boulder-theater" => heritage::boulder_theater(s),
         "w-line-us6-bridge" => heritage::us6_arch(s),
+        "aurora-municipal-center" => heritage::aurora_municipal_center(s),
         "casa-bonita" => venues::casa_bonita(s),
         "empower-field" => venues::empower_field(s),
         "ball-arena" => venues::ball_arena(s),
