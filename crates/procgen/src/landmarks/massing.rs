@@ -119,14 +119,13 @@ impl Part {
         let flat = self.roof == RoofShape::Flat || self.rise <= 0;
         if flat {
             let ring = kit::ring(&poly.outer);
-            let parapet = detail == Detail::Near
-                && poly.holes.is_empty()
-                && z1 - z0 > 3.0
-                && kit::area(&ring) > 80.0;
-            if parapet {
-                parapet_roof(b, fin.skin(m), roof, &ring, z1);
-            } else {
-                b.floor(roof, &poly, z1, true);
+            let parapet = poly.holes.is_empty() && z1 - z0 > 3.0 && kit::area(&ring) > 80.0;
+            match (parapet, detail) {
+                (true, Detail::Near) => parapet_roof(b, fin.skin(m), roof, &ring, z1),
+                // Distant models cast the shadows which fall on near ones, so
+                // the roof keeps the same height.
+                (true, _) => b.floor(roof, &poly, z1 - PARAPET, true),
+                _ => b.floor(roof, &poly, z1, true),
             }
         } else {
             self.shaped(b, m, fin, &poly, z1);
@@ -377,10 +376,13 @@ pub fn walls(
     }
 }
 
+/// Height of the low wall around a flat roof.
+const PARAPET: f32 = 0.8;
+
 /// Flat roof behind a low wall.
 pub fn parapet_roof(b: &mut Builder, wall: Skin, roof: Skin, ring: &[Vec2], top: f32) {
     let inner = kit::inset(ring, 0.35);
-    let deck = top - 0.8;
+    let deck = top - PARAPET;
     let n = ring.len();
     for i in 0..n {
         let j = (i + 1) % n;

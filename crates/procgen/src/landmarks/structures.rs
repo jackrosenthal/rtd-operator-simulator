@@ -904,17 +904,29 @@ pub fn airport_terminal(s: &mut Stage) {
     }
 }
 
-/// Glass hotel whose roof sags in the middle, above the train station.
+/// Glass hotel whose roof dips between two crests, above the train station.
 pub fn airport_hotel(s: &mut Stage) {
     // The hotel spans east to west across the terminal's south end.
     let f = Frame::facing(Vec3::ZERO, -FRAC_PI_2);
     let (half, d) = (94.0, 10.5);
     let n = if s.far() { 10 } else { 48 };
     let steel = s.tint(Surface::MetalPanel, 0x7f979f);
-    let band = s.paint(0x8fb4cc);
+    let band = s.paint(0x23495e);
     let white = s.paint(0xf0f2f2);
-    let glass = Skin::from(s.p.glass(Glass::Blue));
-    let top = |u: f32| 34.0 + 18.0 * (u / half).abs().powf(1.9);
+    let glass = Skin::new(s.p.glass(Glass::Blue), kit::rgb(0x9fd2d6));
+    let top = |u: f32| {
+        const CREST: f32 = 0.45;
+        let t = (u / half).abs();
+        match t < CREST {
+            true => 37.0 + 7.5 * (1.0 - (t / CREST * PI).cos()),
+            false => 52.0 - 3.0 * ((t - CREST) / (1.0 - CREST)).powf(1.5),
+        }
+    };
+    // Both ends lean out over the ground.
+    let lean = |u: f32, v: f32| {
+        let end = ((u.abs() - 64.0) / (half - 64.0)).max(0.0);
+        u - u.signum() * end * 13.0 * (1.0 - v / top(u))
+    };
     let low = |u: f32| if u.abs() < 26.0 { 15.0 } else { 0.0 };
     let bow = |u: f32| 6.0 * (1.0 - (u / half).powi(2));
     let us: Vec<f32> = (0..=n)
@@ -925,7 +937,7 @@ pub fn airport_hotel(s: &mut Stage) {
         let (a, z) = (w[0], w[1]);
         let mid = (a + z) / 2.0;
         for side in [1.0f32, -1.0] {
-            let p = |u: f32, v: f32, k: f32| f.at(u, v, side * d + bow(u) + side * k);
+            let p = |u: f32, v: f32, k: f32| f.at(lean(u, v), v, side * d + bow(u) + side * k);
             let q = |v0: [f32; 2], v1: [f32; 2], k: f32| {
                 let q = [
                     p(a, v0[0], k),
@@ -950,10 +962,16 @@ pub fn airport_hotel(s: &mut Stage) {
                 [uv(ua, z0), uv(uz, z0), uv(uz, tz), uv(ua, ta)],
             );
             if !s.far() {
-                let floors = (top(mid) / story) as u32;
+                // Blue glass covers the slabs, and whole strips between the
+                // groups of rooms.
+                let t = mid.abs() / half;
+                let strip = (0.31..0.41).contains(&t) || (0.63..0.79).contains(&t);
+                let floors = ((z1[0].min(z1[1]) - 1.4) / story) as u32;
                 for i in (z0 / story) as u32..=floors {
                     let v = i as f32 * story;
-                    s.b.quad(band, q([v, v], [v + 0.75, v + 0.75], 0.12));
+                    let high = v + if strip { story } else { 1.4 };
+                    let high = [high.min(z1[0]), high.min(z1[1])];
+                    s.b.quad(band, q([v, v], high, 0.12));
                 }
             }
         }
@@ -995,10 +1013,14 @@ pub fn airport_hotel(s: &mut Stage) {
         }
     }
     for u in [-half, half] {
-        let g = f
-            .moved(u, 0.0, 0.0)
-            .turned(if u > 0.0 { FRAC_PI_2 } else { -FRAC_PI_2 });
-        s.b.rect(steel, &g, -d - 0.2, d + 0.2, 0.0, top(u), 0.02);
+        let at = |v: f32, k: f32| f.at(lean(u, v), v, k * u.signum() * d);
+        let q = [
+            at(0.0, 1.0),
+            at(0.0, -1.0),
+            at(top(u), -1.0),
+            at(top(u), 1.0),
+        ];
+        s.b.quad(steel, q);
     }
     // Slab edges where the building opens for the plaza.
     let concrete = s.tint(Surface::ConcretePanel, 0xc4c0b4);
@@ -1011,7 +1033,7 @@ pub fn airport_hotel(s: &mut Stage) {
     neon::letters(
         s,
         &f,
-        [-half * 0.74, 38.0, d + 4.4],
+        [-half * 0.8, 44.5, d + 3.0],
         Font::Sans,
         3.2,
         Some(Glow::White),

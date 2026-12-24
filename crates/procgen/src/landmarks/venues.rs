@@ -1394,23 +1394,23 @@ pub fn motel_sign(s: &mut Stage) {
 /// each side of the middle tier, and a tiered fountain.
 pub fn casa_bonita(s: &mut Stage) {
     let ring = s.footprint(0);
-    let (f, half, _) = s.side(&ring, 180.0);
-    // The entrance stands back from the kitchen wing.
-    let f = f.moved(0.0, 0.0, -5.6);
+    // The tower stands before the building's southeast corner, by the aerial.
+    let m = Frame::facing(Vec3::new(28.6, -31.4, 0.0), -FRAC_PI_2);
     s.volume(
-        &solid("Stucco", "e38d9d"),
+        &solid("Stucco", "e0798f"),
         &ring,
         [0.0, 7.0],
         RoofShape::Flat,
         0.0,
     );
-    let pink = solid("Stucco", "e38d9d");
-    let rose = s.tint(Surface::Stucco, 0xe38d9d);
+    let pink = solid("Stucco", "e0798f");
+    let rose = s.tint(Surface::Stucco, 0xe0798f);
     let trim = s.tint(Surface::Stucco, 0xf6ebe4);
     for (g, w) in super::halls::sides(&ring, 5.0) {
         // White coping over a row of beads, and the rear left plain.
         s.b.bar(trim, &g, 0.0, w, 6.5, 7.15, -0.3, 0.25, 0);
-        if s.far() || g.n.y > 0.5 {
+        let behind = g.at(w / 2.0, 0.0, 0.0).distance(m.o) < 7.0;
+        if s.far() || g.n.y > 0.5 || behind {
             continue;
         }
         s.b.bar(trim, &g, 0.0, w, 0.0, 0.7, 0.0, 0.12, skip::BACK);
@@ -1442,23 +1442,19 @@ pub fn casa_bonita(s: &mut Stage) {
         }
     }
     let red = s.tint(Surface::Stucco, 0xb8404e);
-    let w = half.min(17.0);
-    s.block(&pink, &f, [-w, w], [0.0, 7.6], [-5.0, 0.4]);
-    let g = f.moved(0.0, 0.0, 0.42);
-    for i in -4..=4i32 {
-        if i.abs() < 2 {
-            continue;
-        }
-        let u = i as f32 * w / 4.6;
-        arched_panel(&mut s.b, s.p.void.into(), &g, [u, 0.0], 2.4, 3.2, 0.03, 10);
-        if !s.far() {
-            super::forms::archivolt(&mut s.b, trim, &g, [u, 0.0], 2.4, 3.2, 0.3, [0.0, 0.2], 10);
-        }
-    }
-    s.b.bar(trim, &f, -w - 0.2, w + 0.2, 7.2, 7.9, -0.2, 0.45, 0);
     // Porch at the foot of the tower: four piers, with an arch on each side.
-    let m = f.moved(-4.0, 0.0, 4.4);
     let b = 5.2;
+    let door = m.moved(0.0, 0.0, b - 1.55);
+    arched_panel(
+        &mut s.b,
+        s.p.void.into(),
+        &door,
+        [0.0, 0.0],
+        3.2,
+        2.4,
+        0.0,
+        10,
+    );
     s.block(&pink, &m, [-b, b], [4.6, 10.6], [-b, b]);
     let k8 = if s.near() { 12 } else { 6 };
     for q in 0..4 {
@@ -1503,15 +1499,26 @@ pub fn casa_bonita(s: &mut Stage) {
         }
     }
     let face = m.moved(0.0, 0.0, b);
-    let ink = 0x6e4a1c;
+    let gilt = 0xb08a3a;
     if !s.far() {
         for (u, t) in [(-3.45, "Casa"), (3.2, "Bonita")] {
             let h = if t == "Casa" { 1.55 } else { 1.4 };
-            neon::letters(s, &face, [u, 6.2, 0.1], Font::Script, h, None, ink, t);
+            neon::letters(s, &face, [u, 6.2, 0.1], Font::Script, h, None, gilt, t);
         }
     }
-    s.b.disc(trim, face.at(-0.35, 7.4, 0.06), face.n, 1.55, 24);
-    clock(s, &face, -0.35, 7.4, 1.3, 0.09, true);
+    // Tall oval clock with black numerals straight on the stucco.
+    let iron = s.matte(0x1c1c1e);
+    let dial = |a: f32, r: f32| [-0.35 + a.sin() * r, 7.75 + a.cos() * r * 1.55];
+    for i in 0..if s.far() { 0 } else { 12 } {
+        let [u, v] = dial(i as f32 / 12.0 * TAU, 1.0);
+        let wide = [0.09, 0.05, 0.09, 0.13][i % 4];
+        s.b.rect(iron, &face, u - wide, u + wide, v - 0.19, v + 0.19, 0.03);
+    }
+    for (a, r) in [(4.7, 0.62), (0.05, 0.6)] {
+        let (from, to) = (dial(a + PI, 0.1), dial(a, r));
+        let at = |p: [f32; 2]| face.at(p[0], p[1], 0.05);
+        s.b.tube(iron, at(from), at(to), 0.05, 0.02, 4, false);
+    }
     // Octagonal middle tier, leaning in, with tall arches lined in bulbs.
     let oct = |r: f32| circle(m.o.truncate(), r, 8, m.n.y.atan2(m.n.x) + PI / 8.0);
     profile(&mut s.b, rose, &oct(4.6), 10.6, &[(1.0, 0.0), (0.9, 8.6)]);
@@ -1595,16 +1602,16 @@ pub fn casa_bonita(s: &mut Stage) {
         k,
     );
     figure(&mut s.b, gold, m.at(0.0, 24.5, 0.0), 1.5);
-    // Fountain in the parking lot.
-    let c = f.at(12.0, 0.0, 14.0);
+    // Fountain at the foot of the steps.
+    let c = m.at(0.0, 0.0, b + 5.4);
     let stone = s.tint(Surface::Stucco, 0xe8c8b8);
     s.b.lathe(
         stone,
         c,
-        &[(5.0, 0.0), (5.0, 0.7), (4.6, 0.7), (4.6, 0.4)],
-        s.sides(5.0),
+        &[(4.4, 0.0), (4.4, 0.7), (4.0, 0.7), (4.0, 0.4)],
+        s.sides(4.4),
     );
-    s.b.disc(s.m.water, c + Vec3::Z * 0.45, Vec3::Z, 4.6, 20);
+    s.b.disc(s.m.water, c + Vec3::Z * 0.45, Vec3::Z, 4.0, 20);
     let tiers = [
         (0.8, 0.4),
         (0.6, 1.4),
