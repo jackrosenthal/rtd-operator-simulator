@@ -1,9 +1,50 @@
-//! Curated facts about traffic signals.
+//! Curated facts about traffic signals, and poles measured from aerial photos.
 
+use std::sync::LazyLock;
+
+use anyhow::Result;
 use glam::DVec2;
 use serde::Deserialize;
 
 use crate::assets;
+use crate::geo::project;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Pole {
+    pub at: DVec2,
+    /// The way the heads over the street face.
+    pub facing: DVec2,
+}
+
+#[derive(Deserialize)]
+struct File {
+    signal: Vec<Raw>,
+}
+
+#[derive(Deserialize)]
+struct Raw {
+    pole: [f64; 2],
+    facing: f64,
+}
+
+fn load() -> Result<Vec<Pole>> {
+    let file: File = assets::load("network/signals.toml")?;
+    let poles = file.signal.into_iter().map(|s| {
+        let h = s.facing.to_radians();
+        Pole {
+            at: project(s.pole[0], s.pole[1]),
+            facing: DVec2::new(h.sin(), h.cos()),
+        }
+    });
+    Ok(poles.collect())
+}
+
+/// Every measured pole, from `assets/network/signals.toml`.
+pub fn measured() -> &'static [Pole] {
+    static POLES: LazyLock<Vec<Pole>> =
+        LazyLock::new(|| load().expect("assets/network/signals.toml is in the program"));
+    &POLES
+}
 
 /// `assets/traffic/signals.toml`.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -51,5 +92,13 @@ impl Priority {
                 + part('W', -DVec2::X);
             d.normalize_or_zero().dot(heading) > 0.7
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_file_parses() {
+        super::load().unwrap();
     }
 }

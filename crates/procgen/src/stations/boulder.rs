@@ -1331,13 +1331,13 @@ pub(crate) struct Arm {
 
 /// Southbound at Walnut Street.
 const FROM_NORTH: Arm = Arm {
-    heads: &[1.6, 8.0],
+    heads: &[4.6, 11.0],
     signs: &[
-        (2.7, Regulatory::NoRight),
-        (3.8, Regulatory::DoNotEnter),
-        (3.8, Regulatory::BikeAndBusExcepted),
-        (4.9, Regulatory::OneWayLeft),
-        (6.4, Regulatory::LeftOnly),
+        (5.7, Regulatory::NoRight),
+        (6.8, Regulatory::DoNotEnter),
+        (6.8, Regulatory::BikeAndBusExcepted),
+        (7.9, Regulatory::OneWayLeft),
+        (9.4, Regulatory::LeftOnly),
     ],
     low: None,
 };
@@ -1351,10 +1351,10 @@ const ON_WALNUT: Arm = Arm {
 
 /// Northbound at Canyon Boulevard.
 const FROM_SOUTH: Arm = Arm {
-    heads: &[2.4, 6.4],
+    heads: &[5.4],
     signs: &[
-        (4.4, Regulatory::DoNotEnter),
-        (4.4, Regulatory::BikeAndBusExcepted),
+        (4.3, Regulatory::DoNotEnter),
+        (4.3, Regulatory::BikeAndBusExcepted),
     ],
     low: None,
 };
@@ -1363,8 +1363,8 @@ const FROM_SOUTH: Arm = Arm {
 const FROM_WEST: Arm = Arm {
     heads: &[],
     signs: &[
-        (4.4, Regulatory::NoLeft),
-        (4.4, Regulatory::BikeAndBusExcepted),
+        (3.1, Regulatory::NoLeft),
+        (3.1, Regulatory::BikeAndBusExcepted),
     ],
     low: None,
 };

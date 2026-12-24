@@ -8,6 +8,7 @@ use rayon::prelude::*;
 use rstar::RTree;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::network::Mode;
+use rtd_core::signals::{Pole, measured};
 use rtd_core::world::*;
 use rtd_world::surface::halls::indoors;
 
@@ -379,7 +380,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
             _ => {}
         }
     }
-    for (q, facing, kind) in merge(posts) {
+    for (q, facing, kind) in survey(merge(posts), measured()) {
         out.ground(q, facing, kind);
     }
     Ok(())
@@ -436,6 +437,21 @@ fn merge(posts: Vec<Post>) -> Vec<Post> {
         }
     }
     out
+}
+
+/// Puts measured poles in place of the guessed ones.  Drops the one-way signs
+/// beside them, which hang on the poles there.
+fn survey(mut posts: Vec<Post>, poles: &[Pole]) -> Vec<Post> {
+    posts.retain(|(q, facing, kind)| {
+        !poles.iter().any(|p| match kind {
+            PropKind::TrafficSignal => p.at.distance(*q) < 8.0 && p.facing.dot(*facing) > 0.8,
+            PropKind::OneWaySign => p.at.distance(*q) < 4.0,
+            _ => false,
+        })
+    });
+    let signal = |p: &Pole| (p.at, p.facing, PropKind::TrafficSignal);
+    posts.extend(poles.iter().map(signal));
+    posts
 }
 
 /// Steps a post outward until it clears the pavement.

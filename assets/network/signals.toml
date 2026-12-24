@@ -1,0 +1,52 @@
+# Signal poles measured from aerial photos, where the guess from the lanes puts a
+# pole in the way of buses, or finds none.  `pole` is the foot, and `facing` the
+# compass direction in which the heads over the street face.
+
+[[signal]]
+place = "14th Street and Walnut Street, southbound"
+pole = [40.0173147, -105.2771093]
+facing = 345.7
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[signal]]
+place = "14th Street and Walnut Street, northbound"
+pole = [40.0175117, -105.2769322]
+facing = 165.7
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[signal]]
+place = "14th Street and Walnut Street, eastbound"
+pole = [40.0173495, -105.2768682]
+facing = 255.7
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[signal]]
+place = "14th Street and Canyon Boulevard, southbound"
+pole = [40.0162706, -105.2767229]
+facing = 345.7
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[signal]]
+place = "14th Street and Canyon Boulevard, northbound"
+pole = [40.0165677, -105.2765987]
+facing = 165.7
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[signal]]
+place = "14th Street and Canyon Boulevard, eastbound"
+pole = [40.0163420, -105.2765315]
+facing = 255.7
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[signal]]
+place = "14th Street and Canyon Boulevard, westbound"
+pole = [40.0165202, -105.2768102]
+facing = 75.7
+confidence = "confirmed"
+source = "DRAPP 2022"
