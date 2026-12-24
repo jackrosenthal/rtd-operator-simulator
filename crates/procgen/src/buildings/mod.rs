@@ -238,7 +238,7 @@ pub(crate) fn place(meshes: Vec<rtd_render::MeshData>, at: &[f32], origin: DVec3
 }
 
 /// Bilinear terrain height.
-pub(crate) fn terrain(tile: &rtd_core::world::Tile, p: Vec2) -> f32 {
+pub fn terrain(tile: &rtd_core::world::Tile, p: Vec2) -> f32 {
     use rtd_core::world::TERRAIN_CELLS as N;
     let o = tile.id.origin().as_vec2();
     let q = (p - o) / (TILE_SIZE as f32 / N as f32);

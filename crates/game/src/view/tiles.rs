@@ -10,7 +10,7 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec2, DVec3};
 use jiff::ToSpan;
 use rtd_core::geo::{TILE_SIZE, TileId};
-use rtd_core::world::{Horizon, TERRAIN_CELLS, Tile};
+use rtd_core::world::{Horizon, Tile};
 use rtd_passengers::{Fixture, FixtureKind};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::SnowLine;
@@ -1079,9 +1079,7 @@ fn away(id: TileId, p: DVec2) -> f64 {
 }
 
 fn terrain(tile: &Tile, p: DVec2) -> f32 {
-    let q = (p - tile.id.origin()) / (TILE_SIZE / TERRAIN_CELLS as f64);
-    let (i, j) = (q.x as usize, q.y as usize);
-    tile.terrain[j.min(TERRAIN_CELLS) * (TERRAIN_CELLS + 1) + i.min(TERRAIN_CELLS)]
+    buildings::terrain(tile, p.as_vec2())
 }
 
 #[cfg(test)]

@@ -12,7 +12,7 @@ use glam::{DVec2, DVec3, Vec2};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TILE_SIZE, TileId};
 use rtd_core::pack;
-use rtd_core::world::{Horizon, LaneKind, RailGraph, RoadClass, RoadGraph, TERRAIN_CELLS, Tile};
+use rtd_core::world::{Horizon, LaneKind, RailGraph, RoadClass, RoadGraph, Tile};
 use rtd_procgen::clocks::Clock;
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::{self, SnowLine};
@@ -579,7 +579,5 @@ fn cpu() -> Duration {
 }
 
 fn height(tile: &Tile, p: Vec2) -> f32 {
-    let q = (p - tile.id.origin().as_vec2()) / (TILE_SIZE as f32 / TERRAIN_CELLS as f32);
-    let (i, j) = (q.x as usize, q.y as usize);
-    tile.terrain[j.min(TERRAIN_CELLS) * (TERRAIN_CELLS + 1) + i.min(TERRAIN_CELLS)]
+    buildings::terrain(tile, p)
 }
