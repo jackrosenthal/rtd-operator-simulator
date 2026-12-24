@@ -1,0 +1,74 @@
+//! The name of the game, with RTD's logo.
+
+use egui::{Align2, Color32, ColorImage, Rect, Sense, TextureHandle, Ui, pos2, vec2};
+use resvg::tiny_skia::{Pixmap, Transform};
+use resvg::usvg::{Options, Resolvers, Tree};
+
+use super::theme;
+
+const LOGO: &str = include_str!("../../../../assets/liveries/rtd/square.svg");
+/// Height of the letters, as a share of the square.
+const LETTERS: f32 = 20.1 * 0.982 / 54.0;
+const SIZE: f32 = 58.0;
+/// Barlow's capitals, in ems.
+const CAPITALS: f32 = 0.7;
+
+/// The logo's letters are as tall as the capitals beside them.
+pub fn title(ui: &mut Ui, date: &str, color: Color32) {
+    let text = "Operator Simulator".to_owned();
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text, theme::condensed(SIZE), Color32::WHITE);
+    let row = &galley.rows[0];
+    let base = row.pos.y + row.glyphs[0].pos.y;
+    let scale = ui.pixels_per_point();
+    let capitals = SIZE * CAPITALS;
+    let logo = picture(ui, (capitals / LETTERS * scale).round() as u32);
+    let size = logo.resolution_vec2() / scale;
+    let gap = SIZE * 0.35;
+    let whole = vec2(size.x + gap + galley.size().x, size.y);
+    let (rect, response) = ui.allocate_exact_size(whole, Sense::hover());
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Label, true, "RTD Operator Simulator")
+    });
+    let snap = |v: f32| (v * scale).round() / scale;
+    let at = pos2(snap(rect.left()), snap(rect.top()));
+    let all = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let place = Rect::from_min_size(at, size);
+    ui.painter().image(logo.id(), place, all, Color32::WHITE);
+    let left = rect.left() + size.x + gap;
+    let foot = rect.center().y + capitals / 2.0;
+    ui.painter()
+        .galley(pos2(left, foot - base), galley, Color32::WHITE);
+    ui.painter().text(
+        pos2(left + 2.0, rect.bottom()),
+        Align2::LEFT_BOTTOM,
+        date,
+        theme::body(17.0),
+        color,
+    );
+}
+
+/// Draws the logo at the pixels of the screen, and again when the scale changes.
+fn picture(ui: &Ui, height: u32) -> TextureHandle {
+    let id = egui::Id::unique("logo");
+    let kept: Option<(u32, TextureHandle)> = ui.data(|d| d.get_temp(id));
+    if let Some((h, t)) = kept
+        && h == height
+    {
+        return t;
+    }
+    let tree = Tree::from_str(LOGO, &Options::default(), &Resolvers::default())
+        .expect("bundled art is valid");
+    let k = height as f32 / tree.size().height();
+    let width = (tree.size().width() * k).ceil() as u32;
+    let mut map = Pixmap::new(width.max(1), height.max(1)).expect("a logo has a size");
+    resvg::render(&tree, Transform::from_scale(k, k), &mut map.as_mut());
+    let size = [map.width() as usize, map.height() as usize];
+    let image = ColorImage::from_rgba_premultiplied(size, map.data());
+    let t = ui
+        .ctx()
+        .load_texture("logo", image, egui::TextureOptions::LINEAR);
+    ui.data_mut(|d| d.insert_temp(id, (height, t.clone())));
+    t
+}

@@ -16,10 +16,10 @@ pub fn lessons(
     let done = |i: usize| finished.iter().any(|f| f == LESSONS[i].id);
     let next = (0..LESSONS.len()).find(|&i| !done(i));
     let back = aside(ui, 860.0, scenic, |ui| {
-        let back = heading(ui, "Learn to drive");
+        let back = heading(ui, "Learn to Drive");
         ui.label(
-            "Practice in an empty lot, one control at a time.  Mistakes cost nothing here, and \
-             any lesson can come first.",
+            "Practice in an empty parking lot, where mistakes don't count.  Take the lessons in any \
+             order.",
         );
         ui.add_space(10.0);
         ScrollArea::vertical().show(ui, |ui| {
@@ -52,7 +52,7 @@ pub fn lessons(
                                 let clicked = if next == Some(i) {
                                     theme::primary(ui, "Start", true)
                                 } else {
-                                    let says = if done(i) { "Again" } else { "Start" };
+                                    let says = if done(i) { "Replay" } else { "Start" };
                                     theme::secondary(ui, says)
                                 };
                                 if clicked {
@@ -104,8 +104,8 @@ pub fn welcome(ui: &mut Ui, scenic: Option<&Scenic<'_>>) -> Option<bool> {
         ui.add_space(6.0);
         ui.label(
             RichText::new(
-                "New to driving a bus?  Learn in an empty parking lot, one control at a time.  \
-                 No traffic, no riders, and no schedule.",
+                "New to driving a bus?  Learn the controls in an empty parking lot first, with no \
+                 traffic, no riders, and no schedule.",
             )
             .size(19.0),
         );
@@ -122,8 +122,8 @@ pub fn welcome(ui: &mut Ui, scenic: Option<&Scenic<'_>>) -> Option<bool> {
         ui.add_space(10.0);
         ui.label(
             RichText::new(
-                "The lessons take about 30 minutes in all, and stay under “Learn to drive” in \
-                 the menu.",
+                "The lessons take about 30 minutes.  You can find them later under “Learn to \
+                 Drive”.",
             )
             .size(14.0)
             .color(if scenic.is_some() {

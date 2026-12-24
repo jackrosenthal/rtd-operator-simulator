@@ -1,4 +1,4 @@
-//! Suggested drives.
+//! Good first trips.
 
 use anyhow::Result;
 use jiff::civil::{Date, Weekday};
@@ -37,10 +37,10 @@ fn any(_: Weekday) -> bool {
 pub const ALL: &[Scenario] = &[
     Scenario {
         name: "Boulder Canyon in the snow",
-        when: "Route NB1, Saturday morning, up the canyon to Nederland and Eldora",
-        story: "Skiers fill the bus, and their skis ride in the bays below.  The road climbs \
-                half a mile between rock walls, with fresh snow under the tires: slow down \
-                before every curve, and leave the brakes alone in the middle of one.",
+        when: "Route NB1 on a Saturday morning, up the canyon to Nederland and Eldora",
+        story: "A full bus of skiers, with their skis in the bays below.  The road climbs half a \
+                mile between rock walls, and the snow is fresh: slow down before each curve, \
+                and stay off the brakes until you are through.",
         route: "NB1",
         headsign: Some("eldora"),
         time: ServiceTime(7 * 3600),
@@ -49,10 +49,9 @@ pub const ALL: &[Scenario] = &[
     },
     Scenario {
         name: "Bags for the airport",
-        when: "Route AB1, a weekday morning from Boulder to Denver Airport",
-        story: "Nearly everyone has a flight and a suitcase.  Load the bays without falling \
-                behind schedule, and set the coach down gently: customers notice, and some of \
-                them tip.",
+        when: "Route AB1 on a weekday morning, from Boulder to Denver Airport",
+        story: "Nearly everyone has a suitcase and a flight to catch.  Load the bags, stay on \
+                time, and drive smoothly: riders notice, and some of them tip.",
         route: "AB1",
         headsign: Some("airport"),
         time: ServiceTime(7 * 3600 + 1800),
@@ -61,9 +60,9 @@ pub const ALL: &[Scenario] = &[
     },
     Scenario {
         name: "Colfax at rush hour",
-        when: "Route 15, a weekday at five in the afternoon",
-        story: "The busiest street in the system.  Someone waits at almost every stop, the bus \
-                fills up, and the schedule never forgives.",
+        when: "Route 15 on a weekday at 5 pm",
+        story: "The busiest route in Denver.  There are people at almost every stop, the bus fills \
+                up fast, and the schedule is tight.",
         route: "15",
         headsign: None,
         time: ServiceTime(17 * 3600),
@@ -72,9 +71,9 @@ pub const ALL: &[Scenario] = &[
     },
     Scenario {
         name: "Train to the plane",
-        when: "A Line, a weekday morning from Union Station",
-        story: "Twenty-three miles at up to 79 mph.  Learn how early a commuter train must \
-                brake to stop at the mark.",
+        when: "A Line on a weekday morning, from Union Station",
+        story: "Twenty-three miles at up to 79 mph.  Find out how early you have to brake to stop \
+                a train where the doors belong.",
         route: "A",
         headsign: Some("airport"),
         time: ServiceTime(8 * 3600),
@@ -83,8 +82,9 @@ pub const ALL: &[Scenario] = &[
     },
     Scenario {
         name: "Last bus",
-        when: "Route 0, late on a weeknight along Broadway",
-        story: "Few customers, long shadows, and people who cannot miss this one.",
+        when: "Route 0 along Broadway, late at night",
+        story: "Dark streets, a quiet bus, and a few riders who can't afford to miss the last \
+                one.",
         route: "0",
         headsign: None,
         time: ServiceTime(23 * 3600 + 1800),
@@ -95,7 +95,7 @@ pub const ALL: &[Scenario] = &[
 
 /// A quiet trip for the training.
 const TRAINING: Scenario = Scenario {
-    name: "Learn to drive",
+    name: "Learn to Drive",
     when: "",
     story: "",
     route: "24",

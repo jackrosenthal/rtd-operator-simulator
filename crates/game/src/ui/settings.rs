@@ -102,12 +102,12 @@ impl SettingsScreen {
         }
         let found = input.controllers();
         ui.label(theme::muted(if found.is_empty() {
-            "No gamepad or steering wheel is connected.".to_owned()
+            "No controller or steering wheel is connected.".to_owned()
         } else {
             format!("Connected: {}", found.join(", "))
         }));
         ui.horizontal(|ui| {
-            if theme::secondary(ui, "Restore the defaults") {
+            if theme::secondary(ui, "Reset to defaults") {
                 config.bindings = Bindings::default();
             }
         });
@@ -136,8 +136,13 @@ impl SettingsScreen {
         let s = &mut config.steering;
         slide(ui, "Steering curve", &mut s.curve, 1.0..=3.0);
         slide(ui, "Dead zone", &mut s.deadzone, 0.0..=0.3);
-        slide(ui, "Mouse steering", &mut s.mouse_sensitivity, 0.2..=3.0);
-        slide(ui, "Looking around", &mut s.look_sensitivity, 0.2..=3.0);
+        slide(
+            ui,
+            "Mouse steering speed",
+            &mut s.mouse_sensitivity,
+            0.2..=3.0,
+        );
+        slide(ui, "Look speed", &mut s.look_sensitivity, 0.2..=3.0);
         for (group, commands) in Command::GROUPS {
             theme::section(ui, group);
             for &c in *commands {
@@ -199,57 +204,57 @@ fn play(ui: &mut Ui, config: &mut Config) {
     });
     switch(
         ui,
-        "Display",
+        "Trip info",
         &mut p.hud,
-        "Next stop, schedule, and speed over the picture",
+        "Shows the next stop, the schedule, and your speed",
     );
     switch(
         ui,
         "Hints",
         &mut p.hints,
-        "What to do next, and with which key",
+        "Shows what to do next, and which key to press",
     );
     switch(
         ui,
         "Riders' thoughts",
         &mut p.thoughts,
-        "Off, you see and hear only what an operator could",
+        "Shows what riders think.  Turn off for more realism",
     );
-    slide(ui, "Incidents and defects", &mut p.incidents, 0.0..=4.0);
+    slide(ui, "Incidents and breakdowns", &mut p.incidents, 0.0..=4.0);
     slide(ui, "Ridership", &mut p.ridership, 0.0..=2.0);
     slide(ui, "Traffic", &mut p.traffic, 0.0..=2.0);
-    ui.label(theme::muted("1.00 matches the best public estimates.").size(14.0));
+    ui.label(theme::muted("1.00 is closest to real life.").size(14.0));
     theme::section(ui, "Assists");
     let a = &mut config.assists;
     switch(
         ui,
         "Steering",
         &mut a.steering,
-        "Limits keyboard steering at speed",
+        "Keeps keyboard steering gentle at speed",
     );
     switch(
         ui,
         "Interlock",
         &mut a.interlock,
-        "Taps the brake for you once the doors close",
+        "Taps the brake for you after the doors close",
     );
     switch(
         ui,
         "Deadman",
         &mut a.deadman,
-        "Holds a train's deadman control",
+        "Holds down the deadman for you on trains",
     );
     switch(
         ui,
         "Turn signals",
         &mut a.signals,
-        "Cancels the signal after a turn",
+        "Switches the signal off after a turn",
     );
     switch(
         ui,
         "Baggage",
         &mut a.baggage,
-        "Loads bags for you, and takes just as long",
+        "Loads the bags for you, in the same time",
     );
 }
 
@@ -260,13 +265,13 @@ fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
             let choices = adapters.iter().map(|a| (Some(a.clone()), a.as_str()));
             egui::ComboBox::from_id_salt("adapter")
                 .width(320.0)
-                .selected_text(g.adapter.as_deref().unwrap_or("The fastest"))
+                .selected_text(g.adapter.as_deref().unwrap_or("Automatic"))
                 .show_ui(ui, |ui| {
-                    for (value, label) in std::iter::once((None, "The fastest")).chain(choices) {
+                    for (value, label) in std::iter::once((None, "Automatic")).chain(choices) {
                         ui.selectable_value(&mut g.adapter, value, label);
                     }
                 });
-            ui.label(theme::muted("From the next start").size(14.0));
+            ui.label(theme::muted("Restart the game to switch").size(14.0));
         });
     }
     theme::field(ui, "Quality", |ui| {
@@ -281,7 +286,7 @@ fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
         if theme::toggle(ui, &mut auto).changed() {
             g.render_scale = (!auto).then_some(1.0);
         }
-        ui.label(theme::muted("From the quality"));
+        ui.label(theme::muted("Automatic"));
         if let Some(s) = &mut g.render_scale {
             ui.add(Slider::new(s, 0.4..=1.0));
         }
@@ -306,21 +311,21 @@ fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
         ui,
         "Live mirrors",
         &mut g.mirrors,
-        "Renders the scene again for each mirror",
+        "Shows live traffic in the mirrors.  Turn off for a higher frame rate",
     );
     switch(ui, "Motion blur", &mut g.motion_blur, "");
     if g.preset == Preset::Ultra {
-        let note = "Needs a card that traces rays";
-        switch(ui, "Traced reflections", &mut g.ray_reflections, note);
-        switch(ui, "Traced sunlight", &mut g.ray_sun_shadows, note);
-        switch(ui, "Traced lamplight", &mut g.ray_lamp_shadows, note);
-        switch(ui, "Traced bounced light", &mut g.ray_bounces, note);
+        let note = "Needs a graphics card with ray tracing";
+        switch(ui, "Ray-traced reflections", &mut g.ray_reflections, note);
+        switch(ui, "Ray-traced sun shadows", &mut g.ray_sun_shadows, note);
+        switch(ui, "Ray-traced lamp shadows", &mut g.ray_lamp_shadows, note);
+        switch(ui, "Ray-traced bounced light", &mut g.ray_bounces, note);
     }
     switch(
         ui,
-        "Moving background",
+        "Live background",
         &mut g.live_menu,
-        "Shows the city behind the menu",
+        "Shows the city moving behind the menu",
     );
     switch(ui, "Vertical sync", &mut g.vsync, "");
     switch(ui, "Full screen", &mut g.fullscreen, "");
@@ -329,7 +334,7 @@ fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
 
 fn sound(ui: &mut Ui, config: &mut Config) {
     let s = &mut config.sound;
-    slide(ui, "Everything", &mut s.master, 0.0..=1.0);
+    slide(ui, "Master volume", &mut s.master, 0.0..=1.0);
     slide(ui, "Vehicle", &mut s.vehicle, 0.0..=1.0);
     slide(ui, "Streets and weather", &mut s.world, 0.0..=1.0);
     slide(ui, "Voices", &mut s.voices, 0.0..=1.0);

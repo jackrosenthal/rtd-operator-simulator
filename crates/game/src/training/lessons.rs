@@ -388,7 +388,7 @@ pub fn turn(side: f64) -> Vec<(DVec2, f64)> {
 const STEER: Lesson = Lesson {
     id: "steer",
     title: "Steer",
-    about: "Weave through cones, and take a right turn and a left turn.",
+    about: "Weave through cones, then turn right and left.",
     minutes: 5,
     learned: "You can place all 40 feet of the bus.",
     cap: Some(3.0),
@@ -484,7 +484,7 @@ fn lanes() -> Vec<Piece> {
 const SIGNAL: Lesson = Lesson {
     id: "signal",
     title: "Mirrors, signals, and backing",
-    about: "Change lanes with care, and back up a short way.",
+    about: "Change lanes safely, and back up a short way.",
     minutes: 5,
     learned: "Signal, look, and then move: that is the habit which keeps people safe.",
     cap: Some(4.5),
@@ -876,10 +876,10 @@ fn next_stop(s: &Seen<'_>) -> Option<f64> {
 
 const TRIP: Lesson = Lesson {
     id: "trip",
-    title: "A first trip",
-    about: "Drive route 24 to a stop, with riders and light traffic.  Help stays on.",
+    title: "Your first trip",
+    about: "Drive Route 24 to a stop, with riders and light traffic, and with hints.",
     minutes: 10,
-    learned: "That is the whole job.  Choose any route from the menu, and enjoy the drive.",
+    learned: "That is the whole job.  Pick a route from the menu, and enjoy the drive.",
     cap: None,
     trip: true,
     map: false,

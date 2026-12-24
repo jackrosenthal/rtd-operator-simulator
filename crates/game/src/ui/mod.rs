@@ -1,6 +1,7 @@
 //! Menus and the display over the picture.
 
 pub mod hud;
+pub mod logo;
 pub mod map;
 pub mod overlay;
 pub mod paint;

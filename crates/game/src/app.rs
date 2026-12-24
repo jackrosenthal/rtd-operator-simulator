@@ -343,7 +343,7 @@ impl Game {
         };
         self.screen = Screen::Loading(Loading {
             title: match lesson {
-                Some(_) => "Learn to drive".to_owned(),
+                Some(_) => "Learn to Drive".to_owned(),
                 None => job.date.strftime("%A, %B %-d, %Y").to_string(),
             },
             detail,

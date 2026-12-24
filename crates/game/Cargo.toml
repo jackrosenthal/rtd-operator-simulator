@@ -19,6 +19,7 @@ jiff = { workspace = true, features = ["serde"] }
 rand.workspace = true
 rand_pcg.workspace = true
 rayon.workspace = true
+resvg.workspace = true
 rtd-audio.workspace = true
 rtd-cabui.workspace = true
 rtd-core.workspace = true

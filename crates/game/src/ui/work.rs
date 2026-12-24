@@ -254,7 +254,7 @@ impl WorkScreen {
             })
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    theme::title(ui, "Choose work");
+                    theme::title(ui, "Pick a Route");
                     ui.add_space(24.0);
                     self.date_picker(ui, catalog);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -341,7 +341,7 @@ impl WorkScreen {
         );
         let garages = &catalog.schedule.curated.garages;
         let name =
-            |g: Option<GarageIx>| g.map_or("Every garage", |g| garages[g.0 as usize].name.as_str());
+            |g: Option<GarageIx>| g.map_or("All garages", |g| garages[g.0 as usize].name.as_str());
         egui::ComboBox::from_id_salt("garage")
             .selected_text(name(self.garage))
             .width(ui.available_width())
@@ -411,7 +411,7 @@ impl WorkScreen {
             ui,
             &mut self.direction,
             [
-                (None, "Both ways"),
+                (None, "Both directions"),
                 (Some(0), "One way"),
                 (Some(1), "Other way"),
             ],
@@ -419,7 +419,7 @@ impl WorkScreen {
             self.refresh(catalog);
         }
         if self.rows.is_empty() {
-            theme::note(ui, "No trips on this date.");
+            theme::note(ui, "No trips on this day.");
             return;
         }
         let chosen = self.detail.as_ref().map(|d| (d.vehicle, d.trip));
@@ -474,7 +474,7 @@ impl WorkScreen {
     fn details(&mut self, ui: &mut Ui, catalog: &Catalog) -> Option<Job> {
         let (Some(day), Some(d)) = (&self.day, &mut self.detail) else {
             ui.centered_and_justified(|ui| {
-                ui.label(theme::muted("Pick a departure to see the work.").size(18.0));
+                ui.label(theme::muted("Pick a departure to see the trip.").size(18.0));
             });
             return None;
         };
@@ -506,7 +506,7 @@ impl WorkScreen {
             theme::stat(ui, clock(line.end()), "arrives");
             theme::stat(ui, line.pattern.stops.len().to_string(), "stops");
             theme::stat(ui, format!("{total:.0}"), "riders, on average");
-            theme::stat(ui, format!("{most:.0}"), "aboard at the busiest");
+            theme::stat(ui, format!("{most:.0}"), "on board at the busiest");
         });
 
         ScrollArea::vertical()
@@ -518,9 +518,9 @@ impl WorkScreen {
                     .garage
                     .map_or("an unknown garage", |g| &curated.garages[g.0 as usize].name);
                 let block = &net.blocks[v.block.ix()].label;
-                theme::field(ui, "Work", |ui| {
+                theme::field(ui, "Block", |ui| {
                     ui.label(format!(
-                        "Block {block}, {} trips, {} to {}",
+                        "{block}, {} trips, {} to {}",
                         d.piece.trips.len(),
                         clock(d.piece.start),
                         clock(d.piece.end)
@@ -528,7 +528,7 @@ impl WorkScreen {
                 });
                 if d.pieces > 1 {
                     theme::field(ui, "", |ui| {
-                        theme::note(ui, "The game divides long blocks among operators.");
+                        theme::note(ui, "Long blocks are split between operators.");
                     });
                 }
                 theme::field(ui, "Garage", |ui| ui.label(garage));
@@ -554,10 +554,10 @@ impl WorkScreen {
                 if let Some((s, c)) = d.specs.iter().find(|s| Some(s.0) == self.spec) {
                     let class = mode_name(curated.specs[s.0 as usize].class);
                     let text = match c {
-                        Confidence::Confirmed => "RTD runs the vehicle type on the route.",
-                        Confidence::Inferred => "Inferred from vehicles seen on the route.",
+                        Confidence::Confirmed => "RTD uses this vehicle on this route.",
+                        Confidence::Inferred => "Based on vehicles seen on this route.",
                         Confidence::Assumed => {
-                            "A plausible guess: no source says which vehicles the route uses."
+                            "A good guess: RTD does not say which vehicles run here."
                         }
                     };
                     theme::field(ui, "", |ui| theme::note(ui, format!("{class}.  {text}")));
@@ -613,7 +613,7 @@ impl WorkScreen {
                 });
                 if self.begin == Begin::Free {
                     theme::field(ui, "", |ui| {
-                        theme::note(ui, "No riders, no duties, and no schedule to keep.");
+                        theme::note(ui, "No riders and no schedule.  Just drive.");
                     });
                 }
             });
@@ -623,7 +623,7 @@ impl WorkScreen {
             if self.begin == Begin::Free {
                 "Drive"
             } else {
-                "Start work"
+                "Start shift"
             },
             self.spec.is_some(),
         );

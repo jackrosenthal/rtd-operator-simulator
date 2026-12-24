@@ -6,6 +6,7 @@ use rtd_ops::debrief::Debrief;
 use rtd_ops::rules::Severity;
 
 use super::hud::plain;
+use super::logo;
 use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
 use crate::data::Missing;
 use crate::scenario::{self, Scenario};
@@ -183,18 +184,13 @@ pub fn title(
     );
     let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     let ui = &mut ui;
-    ui.label(
-        RichText::new("RTD Operator Simulator")
-            .font(theme::condensed(58.0))
-            .color(Color32::WHITE),
-    );
     // Muted text drowns in a bright picture.
     let color = if scenic.is_some() { TEXT } else { MUTED };
-    ui.label(RichText::new(date).size(17.0).color(color));
+    logo::title(ui, date, color);
     ui.add_space(18.0);
     ui.spacing_mut().item_spacing.y = 0.0;
     if let Some(s) = saved {
-        if theme::menu_entry(ui, "Resume shift", ready) {
+        if theme::menu_entry(ui, "Resume Shift", ready) {
             choice = Some(TitleChoice::Resume);
         }
         ui.horizontal(|ui| {
@@ -203,9 +199,9 @@ pub fn title(
         });
     }
     for (label, c, needs) in [
-        ("Choose work", TitleChoice::Work, true),
-        ("Suggested drives", TitleChoice::Suggested, true),
-        ("Learn to drive", TitleChoice::Tutorial, true),
+        ("Pick a Route", TitleChoice::Work, true),
+        ("Scenarios", TitleChoice::Suggested, true),
+        ("Learn to Drive", TitleChoice::Tutorial, true),
         ("Career", TitleChoice::Career, false),
         ("Settings", TitleChoice::Settings, false),
         ("Quit", TitleChoice::Quit, false),
@@ -218,7 +214,7 @@ pub fn title(
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(theme::muted("Reading the schedule"));
+            ui.label(theme::muted("Loading the schedule"));
         });
     }
     choice
@@ -278,7 +274,7 @@ pub fn missing(ui: &mut Ui, m: &Missing) -> (bool, bool) {
 pub fn suggested(ui: &mut Ui) -> (bool, Option<&'static Scenario>) {
     let mut pick = None;
     let back = page(ui, 980.0, |ui| {
-        let back = heading(ui, "Suggested drives");
+        let back = heading(ui, "Scenarios");
         ScrollArea::vertical().show(ui, |ui| {
             for s in scenario::ALL {
                 theme::panel().show(ui, |ui| {
@@ -513,7 +509,7 @@ pub fn career(ui: &mut Ui, career: &Career) -> bool {
     page(ui, 900.0, |ui| {
         let back = heading(ui, "Career");
         if career.shifts.is_empty() {
-            ui.label("Finish a shift, and the record appears here.");
+            ui.label("Finish your first shift to see your record here.");
             return back;
         }
         let sum = |f: fn(&rtd_ops::career::ShiftRecord) -> u32| career.shifts.iter().map(f).sum();
@@ -540,7 +536,12 @@ pub fn career(ui: &mut Ui, career: &Career) -> bool {
                                 .font(theme::strong(16.0)),
                         );
                         ui.label(theme::muted(format!(
-                            "route {}, {} trips, {} on time",
+                            "{} {}, {} trips, {} on time",
+                            if s.routes.len() == 1 {
+                                "Route"
+                            } else {
+                                "Routes"
+                            },
                             s.routes.join(", "),
                             s.trips,
                             percent(s.on_time, s.departures)

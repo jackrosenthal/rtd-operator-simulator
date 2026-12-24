@@ -33,12 +33,12 @@ with `./rtd-sim`, which also replaces `rtd-sim` in the commands below.
 ## Starting
 
 The first start prepares textures, which takes up to a minute, and then offers
-the [training](#training).  "Suggested drives" are good first trips, and "Choose
-work" offers every block of any day in the schedule.
+the [training](#training).  "Scenarios" are good first trips, and "Pick a
+Route" offers every trip of any day in the schedule.
 
 ## Training
 
-"Learn to drive" in the menu teaches the controls in an empty parking lot, one
+"Learn to Drive" in the menu teaches the controls in an empty parking lot, one
 at a time.  Take the lessons in any order; the list remembers which ones you
 finished.
 
@@ -50,7 +50,7 @@ finished.
 | Mirrors, signals, and backing | Changing lanes, and backing up a short way |
 | Serve a bus stop | Pulling up to a curb, the kneeler, the door, the ramp, and pulling away |
 | Get ready for service | Logging on, the destination sign, the farebox, and announcements |
-| A first trip | Driving route 24 to a stop, with riders and light traffic |
+| Your first trip | Driving route 24 to a stop, with riders and light traffic |
 
 Follow the one instruction at the top of the screen.  The keys on the screen
 follow your settings, and change to the names of buttons and sticks when you use
@@ -73,7 +73,7 @@ scale in the settings stays fixed.
 
 The city moves behind the menu.  On battery power, or while another window is in
 front, the picture stands still.  To show a plain background instead, turn off
-Settings > Graphics > Moving background.
+Settings > Graphics > Live background.
 
 F9 shows the frame rate and what each frame costs.
 

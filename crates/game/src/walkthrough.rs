@@ -381,14 +381,14 @@ impl Player {
         self.title()?;
         self.picture("title");
         self.expect(
-            !self.sees("Resume shift"),
+            !self.sees("Resume Shift"),
             "a new player is offered a shift to resume",
         );
         for (entry, shows) in [
-            ("Choose work", "Find a route or a street"),
-            ("Suggested drives", "Last bus"),
-            ("Learn to drive", "Look around the cab"),
-            ("Career", "Finish a shift, and the record appears here."),
+            ("Pick a Route", "Find a route or a street"),
+            ("Scenarios", "Last bus"),
+            ("Learn to Drive", "Look around the cab"),
+            ("Career", "Finish your first shift to see your record here."),
             ("Settings", "Graphics"),
         ] {
             let ways = ["Escape", "Back"];
@@ -430,8 +430,11 @@ impl Player {
         self.expect(metric, "the units do not change");
         self.click("Miles and Fahrenheit")?;
         for (label, help) in [
-            ("Display", "Next stop, schedule, and speed over the picture"),
-            ("Hints", "What to do next, and with which key"),
+            (
+                "Trip info",
+                "Shows the next stop, the schedule, and your speed",
+            ),
+            ("Hints", "Shows what to do next, and which key to press"),
         ] {
             let on = |p: &Self| (p.game.config.play.hud, p.game.config.play.hints);
             let before = on(self);
@@ -489,15 +492,15 @@ impl Player {
             keys.is_some_and(|k| k.contains(&Button::Key(KeyCode::F6)))
         };
         self.expect(bound(self), "a new key is not bound");
-        self.scroll_to("Restore the defaults", list)?;
-        self.click("Restore the defaults")?;
+        self.scroll_to("Reset to defaults", list)?;
+        self.click("Reset to defaults")?;
         self.expect(!bound(self), "the defaults do not come back");
         Ok(())
     }
 
     fn choose_work(&mut self) -> Result<()> {
         self.title()?;
-        self.click("Choose work")?;
+        self.click("Pick a Route")?;
         ensure!(
             self.wait(60, |p| p.sees(" min")),
             "no departures are listed"
@@ -513,18 +516,21 @@ impl Player {
         self.picture("search");
         self.route("24")?;
         self.click("One way")?;
-        self.click("Both ways")?;
+        self.click("Both directions")?;
         self.click_where("a departure", |_, t| {
             t.ends_with(" am") || t.ends_with(" pm")
         })?;
         self.frames(3);
-        self.need("Start work")?;
+        self.need("Start shift")?;
         self.picture("work");
         self.scroll_details("Weather")?;
         let list = self.weather_list().context("no list of weather")?;
         self.click_at(list);
         self.click_top("Clear")?;
-        for (start, button) in [("Free drive", "Drive"), ("At the first stop", "Start work")] {
+        for (start, button) in [
+            ("Free drive", "Drive"),
+            ("At the first stop", "Start shift"),
+        ] {
             self.scroll_details(start)?;
             self.click(start)?;
             self.expect(
@@ -532,7 +538,7 @@ impl Player {
                 &format!("{start} does not offer {button}"),
             );
         }
-        self.click("Start work")?;
+        self.click("Start shift")?;
         self.frames(2);
         self.expect(
             !self.game.playing(),
@@ -548,14 +554,14 @@ impl Player {
             self.click("Back")?;
             self.frames(3);
         }
-        self.click("Suggested drives")?;
+        self.click("Scenarios")?;
         self.click("Drive")?;
         self.wait_for_shift()
     }
 
     /// Every garage lists the routes which its buses serve.
     fn garages(&mut self) -> Result<()> {
-        self.click("Every garage")?;
+        self.click("All garages")?;
         self.click_top("Boulder Division")?;
         self.frames(3);
         for route in ["JUMP", "DASH", "SKIP"] {
@@ -566,7 +572,7 @@ impl Player {
         }
         self.picture("Boulder garage");
         self.click("Boulder Division")?;
-        self.click_top("Every garage")
+        self.click_top("All garages")
     }
 
     fn route_area(&self) -> Pos2 {
@@ -586,7 +592,7 @@ impl Player {
 
     fn scroll_details(&mut self, text: &str) -> Result<()> {
         let at = self
-            .places("Start work")
+            .places("Start shift")
             .first()
             .or(self.places("Drive").first())
             .copied();
@@ -1147,10 +1153,10 @@ impl Player {
 
     fn resuming(&mut self, saved: &str) -> Result<()> {
         self.title()?;
-        self.need("Resume shift")?;
+        self.need("Resume Shift")?;
         self.need(saved)?;
         self.picture("title with a shift");
-        self.click("Resume shift")?;
+        self.click("Resume Shift")?;
         self.wait_for_shift()?;
         let trip = self.play()?.sim.trip_plan().context("no trip")?.clone();
         let now = format!("{} to {}", trip.route, trip.headsign);
@@ -1167,7 +1173,7 @@ impl Player {
         self.click("Finish")?;
         self.title()?;
         self.expect(
-            !self.sees("Resume shift"),
+            !self.sees("Resume Shift"),
             "a finished shift can still be resumed",
         );
         Ok(())
@@ -1175,7 +1181,7 @@ impl Player {
 
     fn lesson(&mut self) -> Result<()> {
         self.title()?;
-        self.click("Learn to drive")?;
+        self.click("Learn to Drive")?;
         self.frames(3);
         self.click("Start")?;
         self.wait_for_shift()?;
