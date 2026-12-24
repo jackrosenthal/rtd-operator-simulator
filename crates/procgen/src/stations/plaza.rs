@@ -171,14 +171,15 @@ pub(super) fn covers(b: &Building) -> bool {
     b.name.is_none() && b.height < 9.0 && q.x.abs() < 82.0 && (11.0..52.0).contains(&q.y)
 }
 
-/// Whether a bridge deck is the footbridge over the tracks, which is part of
-/// the train hall's model.
+/// Whether a bridge deck is a footbridge which has a model: over the tracks at
+/// Union Station, or over US 36 at Table Mesa Station.
 pub(crate) fn footbridge(s: &Sheet, origin: DVec2) -> bool {
     let inside = |p: &Vec3| {
         let q = along(origin + p.truncate().as_dvec2());
         (60.0..125.0).contains(&q.x) && (-100.0..20.0).contains(&q.y)
     };
-    s.level == Level::Bridge && s.positions.iter().all(inside)
+    s.level == Level::Bridge
+        && (s.positions.iter().all(inside) || crate::landmarks::covers(&s.positions, origin))
 }
 
 pub(super) fn build(s: &mut Site) {

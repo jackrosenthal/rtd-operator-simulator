@@ -6269,3 +6269,24 @@ seen = [
 ]
 confidence = "confirmed"
 source = "Footprints from OpenStreetMap (ODbL); heights from the lidar survey; https://elitchgardens.com/elitch-holidays/"
+
+[[landmark]]
+id = "table-mesa-bridge"
+name = "US 36 & Table Mesa Station Pedestrian Bridge"
+rank = 247
+status = "modeled"
+position = [39.98611809, -105.23375761]
+ground = 1630.0
+level = true
+height = 18.3
+size = [38.7, 86.6]
+materials = "Glazed truss of rust-colored steel, 204 ft, under a maroon standing-seam roof, between towers of glass, sandstone, and rust panels"
+night = "White light through the glass"
+seen = [
+  { route = "FF1", heading = "SE", side = "ahead", distance = 0.0 },
+  { route = "FF1", heading = "NW", side = "ahead", distance = 0.0 },
+  { route = "FF2", heading = "SE", side = "ahead", distance = 0.0 },
+  { route = "FF2", heading = "NW", side = "ahead", distance = 0.0 },
+]
+confidence = "confirmed"
+source = "https://www.martinmartin.com/project/table-mesa-ped-bridge"
