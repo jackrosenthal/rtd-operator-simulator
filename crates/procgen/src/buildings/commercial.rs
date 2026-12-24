@@ -77,6 +77,19 @@ pub struct Block {
 
 /// Roof deck, parapet, and machines for any flat-roofed building.
 pub fn top(c: &Ctx, b: &mut Builder, l: &Lot, wall: Skin, cap: Skin, rise: f32, d: Detail) {
+    roof(c, b, l, [wall, cap], rise, false, d);
+}
+
+/// Roof with a parapet of `[wall, cap]`; `bare` leaves out the machines.
+pub fn roof(
+    c: &Ctx,
+    b: &mut Builder,
+    l: &Lot,
+    [wall, cap]: [Skin; 2],
+    rise: f32,
+    bare: bool,
+    d: Detail,
+) {
     let z = l.base + l.height;
     let mut rng = l.rng(9);
     if l.rise > 0.0
@@ -119,7 +132,7 @@ pub fn top(c: &Ctx, b: &mut Builder, l: &Lot, wall: Skin, cap: Skin, rise: f32, 
         },
         d,
     );
-    if l.area > 60.0 {
+    if l.area > 60.0 && !bare {
         roofs::equipment(b, c.palette, &l.outer, z - rise, &mut rng, d);
     }
 }

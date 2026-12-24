@@ -14,17 +14,20 @@ use rtd_render::Surface;
 use serde::Deserialize;
 
 mod recess;
+mod steel;
 
 use self::recess::{Access, Inlay, Recess};
+use self::steel::{Block, Canopy, Flag, Fold, Gable, Grille, Hip, Rail, Ribbon, Rod};
 use super::Ctx;
 use super::commercial;
 use super::lot::{Lot, Wall};
 use crate::facades::{self, Curtain, Detail, Grid, Window};
 use crate::kit::{Builder, Color, Frame, Skin, contains, rgb, ring, skip};
+use crate::letters;
 use crate::palette::{Font, Glass, Ink, Lamp, Palette, Text};
 
 /// Files in `assets/facades`.
-const FILES: [&str; 1] = ["lodo"];
+const FILES: [&str; 2] = ["boulder", "lodo"];
 
 static KNOWN: LazyLock<Vec<Known>> = LazyLock::new(|| {
     FILES
@@ -79,6 +82,9 @@ pub struct Part {
     /// Whether walls away from the street have no windows.
     #[serde(default)]
     blind: bool,
+    /// Whether the roof has no machines but the ones which the fronts list.
+    #[serde(default)]
+    bare: bool,
 }
 
 fn parapet() -> f32 {
@@ -260,6 +266,26 @@ struct Front {
     access: Vec<Access>,
     #[serde(default)]
     inlays: Vec<Inlay>,
+    #[serde(default)]
+    ribbons: Vec<Ribbon>,
+    #[serde(default)]
+    folds: Vec<Fold>,
+    #[serde(default)]
+    rods: Vec<Rod>,
+    #[serde(default)]
+    blocks: Vec<Block>,
+    #[serde(default)]
+    grilles: Vec<Grille>,
+    #[serde(default)]
+    canopies: Vec<Canopy>,
+    #[serde(default)]
+    rails: Vec<Rail>,
+    #[serde(default)]
+    flags: Vec<Flag>,
+    #[serde(default)]
+    hips: Vec<Hip>,
+    #[serde(default)]
+    gables: Vec<Gable>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -270,6 +296,8 @@ enum Kind {
     Door,
     /// Open to the dark, e.g., a parking deck.
     Void,
+    /// Only the hood, on a solid wall.
+    Blind,
 }
 
 /// Openings with their bottom at `v`, `w` wide, and `h` high to the crown.
@@ -423,6 +451,8 @@ struct Sign {
     /// Color of a board which stands out from the wall, with the text on both
     /// sides, one letter below the other.
     blade: Option<Tone>,
+    /// Color of the edges of solid letters.
+    solid: Option<Tone>,
 }
 
 /// Gooseneck lamps which shine down the wall.
@@ -527,7 +557,7 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) -> bool {
         b.floor(side, &l.poly, l.base + l.src.min_height, false);
     }
     let coping = known.coping.skin(c.palette);
-    commercial::top(c, b, l, side, coping, part.parapet, d);
+    commercial::roof(c, b, l, [side, coping], part.parapet, part.bare, d);
     if part.fronts {
         for f in &known.front {
             for line in &f.lines {
@@ -674,11 +704,41 @@ impl Elevation<'_> {
         for a in &self.s.awnings {
             self.awning(b, a);
         }
+        for s in &self.s.ribbons {
+            self.ribbon(b, s);
+        }
+        for s in &self.s.folds {
+            self.fold(b, s);
+        }
+        for s in &self.s.blocks {
+            self.block(b, s);
+        }
+        for s in &self.s.grilles {
+            self.grille(b, s);
+        }
+        for s in &self.s.gables {
+            self.gable(b, s);
+        }
+        for s in &self.s.hips {
+            self.hip(b, s);
+        }
         if self.d == Detail::Far {
             return;
         }
         for s in &self.s.signs {
             self.sign(b, s);
+        }
+        for s in &self.s.rods {
+            self.rods(b, s);
+        }
+        for s in &self.s.canopies {
+            self.canopy(b, s);
+        }
+        for s in &self.s.rails {
+            self.rail(b, s);
+        }
+        for s in &self.s.flags {
+            self.flag(b, s);
         }
         for p in &self.s.patios {
             self.patio(b, p);
@@ -704,7 +764,12 @@ impl Elevation<'_> {
         let [low, high] = self.s.v;
         let mut holes: Vec<[f32; 4]> = Vec::new();
         if self.near() {
-            for r in &self.s.rows {
+            for r in self
+                .s
+                .rows
+                .iter()
+                .filter(|r| !matches!(r.kind, Kind::Blind))
+            {
                 holes.extend(
                     r.at.centers(self.len)
                         .iter()
@@ -809,6 +874,10 @@ impl Elevation<'_> {
         let f = &self.f;
         for u in s.at.centers(self.len) {
             let h = Hole::new(u, s, self.d);
+            if let (Kind::Blind, Some(hood)) = (s.kind, &s.hood) {
+                self.hood(b, &h, hood);
+                continue;
+            }
             let wall = self.s.walls[self.zone((h.r[3] + s.v) / 2.0 + s.h * 0.4)].1;
             let wall = self.skin(wall);
             self.fill(b, s, &h, wall);
@@ -858,7 +927,7 @@ impl Elevation<'_> {
     fn clear(&self, u: [f32; 2], s: &Band) -> Vec<[f32; 2]> {
         let top = s.v + s.steps.iter().map(|x| x.0).sum::<f32>();
         let mut holes: Vec<[f32; 2]> = (self.s.rows.iter())
-            .filter(|r| r.v < s.v && r.v + r.h > top)
+            .filter(|r| !matches!(r.kind, Kind::Blind) && r.v < s.v && r.v + r.h > top)
             .flat_map(|r| r.at.centers(self.len).into_iter().map(|c| (c, r.w / 2.0)))
             .map(|(c, half)| [c - half, c + half])
             .collect();
@@ -901,6 +970,7 @@ impl Elevation<'_> {
         }
         let frame = s.frame.0;
         match s.kind {
+            Kind::Blind => {}
             Kind::Void => b.shaded(20, |b| b.rect(p.void, f, u0, u1, v0, v1, d)),
             Kind::Door => {
                 self.doors(b, f, h.r, d, s.frame);
@@ -1151,6 +1221,22 @@ impl Elevation<'_> {
         let ink = if s.lit { Ink::Lit } else { Ink::Paint };
         let t = Text::new(s.font, s.h, s.color.0).ink(ink);
         for u in s.at.centers(self.len) {
+            if let (Some(edge), true) = (s.solid, self.near()) {
+                let skins = [s.color, edge].map(|t| self.paint(t));
+                let half = s.h * 0.2 * s.text.chars().count() as f32;
+                let f = self.f.moved(0.0, s.v, 0.0);
+                let depth = [s.out - 0.08, s.out];
+                letters::raised(
+                    b,
+                    skins,
+                    &f,
+                    (s.font, s.h),
+                    [u - half, u + half],
+                    depth,
+                    &s.text,
+                );
+                continue;
+            }
             let Some(board) = s.blade else {
                 p.write(b, &self.f, t, [u, s.v, s.out], &s.text);
                 continue;

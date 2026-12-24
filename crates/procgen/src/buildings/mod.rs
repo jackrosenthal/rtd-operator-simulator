@@ -299,6 +299,10 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             _ if h < 7.5 => commercial::slab_apartments(c, b, l, d),
             _ => commercial::five_over_one(c, b, l, d),
         },
+        // Mappers tag, e.g., Boulder's post office as a warehouse.
+        Industrial if core || l.district == District::BoulderCore => {
+            commercial::old_brick(c, b, l, d);
+        }
         Industrial => industrial::warehouse(c, b, l, d),
         Retail | Office | Other => {
             if l.district == District::RiNo && l.area > 500.0 {
