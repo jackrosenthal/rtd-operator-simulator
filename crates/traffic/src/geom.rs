@@ -54,7 +54,15 @@ impl Line {
             let half = (angle(q - p, r - q).abs() / 2.0).min(1.5);
             let room = (s - a).min(b - s) / 2.0;
             let round = (CUT / (1.0 / half.cos() - 1.0)).min(room / half.tan());
-            let over = |w: f64| 2.0 * w / angle(line.at(s - w).1, line.at(s + w).1).abs();
+            // A segment has the heading which the curve has at its middle.
+            let middle = |s: f64| {
+                let i = line.segment(s);
+                (line.s[i - 1] + line.s[i]) / 2.0 + s - s.clamp(0.0, line.len())
+            };
+            let over = |w: f64| {
+                let length = (2.0 * w).min(middle(s + w) - middle(s - w));
+                length / angle(line.at(s - w).1, line.at(s + w).1).abs()
+            };
             let radius = round.max(over(4.0));
             if radius < GENTLE {
                 let wide = over(25.0);
@@ -240,16 +248,20 @@ mod tests {
         assert!(shift.bends.iter().any(|b| b.radius < 60.0));
         assert!(tightest(&shift) > SHIFT);
 
-        for (radius, degrees) in [(40.0, 270.0_f64), (15.0, 40.0)] {
+        for (radius, degrees, pieces) in
+            [(40.0, 270.0_f64, 120), (40.0, 270.0, 38), (15.0, 40.0, 120)]
+        {
             let turn = degrees.to_radians();
-            let arc = (0..=120).map(|i| {
-                let a = turn * i as f64 / 120.0;
+            let arc = (0..=pieces).map(|i| {
+                let a = turn * i as f64 / pieces as f64;
                 DVec3::new(radius * a.sin(), radius * (1.0 - a.cos()), 0.0)
             });
             let end = DVec3::new(radius * turn.sin(), radius * (1.0 - turn.cos()), 0.0);
             let on = end + DVec2::from_angle(turn).extend(0.0) * 60.0;
             let ramp = Line::new([DVec3::X * -60.0].into_iter().chain(arc).chain([on]));
             assert!(tightest(&ramp) < radius * 1.6);
+            let middle = ramp.bends[ramp.bends.len() / 2].radius;
+            assert!((middle / radius - 1.0).abs() < 0.1);
         }
     }
 }
