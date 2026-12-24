@@ -1115,7 +1115,10 @@ impl Traffic {
         v.activity = Activity::Driving;
         match run.phase {
             Phase::Toward(k) => {
-                run.next_stop = k;
+                // The stop counts until the doors close.
+                if v.doors <= 0.0 {
+                    run.next_stop = k;
+                }
                 let gap = stop_at(k) - d.x;
                 run.late = time - line.scheduled(d.x);
                 if run.late < -30.0 {
