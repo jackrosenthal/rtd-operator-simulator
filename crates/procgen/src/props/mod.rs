@@ -110,7 +110,8 @@ pub struct CrossingGate {
     pub flashers: [Vec<usize>; 2],
 }
 
-/// Shared meshes for one day of the year.
+/// Shared meshes for one day of the year.  Dropping frees the meshes, so remove
+/// the instances first.
 pub struct Library {
     pub palette: Arc<Palette>,
     pub trees: Trees,
@@ -182,6 +183,18 @@ impl Library {
     /// Mesh for a walk signal's countdown, 0 to 99.
     pub fn countdown(&self, seconds: u8) -> MeshHandle {
         self.mesh(Item::Countdown(seconds.min(99)))
+    }
+}
+
+/// Remove instances of the meshes first.
+impl Drop for Library {
+    fn drop(&mut self) {
+        let up = self.palette.uploader();
+        self.trees.free(up);
+        self.growth.free(up);
+        for &m in self.items.get_mut().unwrap().values() {
+            up.free_mesh(m);
+        }
     }
 }
 

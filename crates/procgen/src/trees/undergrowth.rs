@@ -3,7 +3,7 @@
 use std::f32::consts::TAU;
 
 use glam::{Vec2, Vec3};
-use rtd_render::{Image, Material, MaterialId, MeshHandle, Shading, Uploader};
+use rtd_render::{Image, Material, MaterialId, MeshHandle, Shading, TextureId, Uploader};
 
 use super::{Sprig, card, lod, puff, sprig};
 use crate::kit::{Builder, Color, Rng, mix, rgb};
@@ -165,14 +165,17 @@ fn clump(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u
 /// Meshes for one day of the year.
 pub struct Undergrowth {
     meshes: Vec<[MeshHandle; SHAPES]>,
+    images: Vec<TextureId>,
 }
 
 impl Undergrowth {
     pub fn new(up: &Uploader, day: u32) -> Self {
-        let skin = |image: Image, shading: Shading| {
+        let mut images = Vec::new();
+        let mut skin = |image: Image, shading: Shading| {
+            images.push(up.create_image(image));
             up.add_material(&Material {
                 shading,
-                color_map: Some(up.create_image(image)),
+                color_map: images.last().copied(),
                 double_sided: true,
                 alpha_test: true,
                 roughness: 0.9,
@@ -241,7 +244,13 @@ impl Undergrowth {
             .into_iter()
             .map(|g| std::array::from_fn(|i| build(g, i as u64)))
             .collect();
-        Self { meshes }
+        Self { meshes, images }
+    }
+
+    /// Remove instances of the meshes first.
+    pub fn free(&self, up: &Uploader) {
+        self.meshes.iter().flatten().for_each(|&m| up.free_mesh(m));
+        self.images.iter().for_each(|&i| up.free_image(i));
     }
 
     pub fn mesh(&self, g: Growth, shape: usize) -> MeshHandle {

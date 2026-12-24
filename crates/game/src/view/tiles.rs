@@ -64,6 +64,8 @@ struct Stock {
 type Mesh = (MeshHandle, DVec3, bool, &'static str);
 
 struct Scenery {
+    /// Frees the trees and furniture when dropped.
+    stock: Arc<Stock>,
     meshes: Vec<Mesh>,
     furniture: Furniture,
 }
@@ -90,6 +92,7 @@ type Parcel = (u32, Product);
 type Owned = Vec<(InstanceId, MeshHandle)>;
 
 struct Dressing {
+    stock: Arc<Stock>,
     meshes: Owned,
     instances: Vec<InstanceId>,
     always: Vec<LightId>,
@@ -910,7 +913,7 @@ impl Stock {
         }
     }
 
-    fn scenery(&self, tile: &LoadedTile, detail: Detail) -> Scenery {
+    fn scenery(self: &Arc<Self>, tile: &LoadedTile, detail: Detail) -> Scenery {
         let input = self.input(tile);
         let palette = &self.library.palette;
         let up = palette.uploader();
@@ -923,7 +926,11 @@ impl Stock {
         let mut meshes = upload(up, &built.meshes, "buildings");
         let fixed = std::mem::take(&mut furniture.meshes);
         meshes.extend(upload(up, &fixed, "stations and wires"));
-        Scenery { meshes, furniture }
+        Scenery {
+            stock: self.clone(),
+            meshes,
+            furniture,
+        }
     }
 }
 
@@ -940,6 +947,7 @@ fn shine(scene: &mut Scene, lights: &[Light], ids: &mut Vec<LightId>, on: bool) 
 fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
     let instances = s.furniture.populate(scene);
     Dressing {
+        stock: s.stock,
         meshes: place(scene, &s.meshes),
         always: s
             .furniture
@@ -977,6 +985,7 @@ fn undress(scene: &mut Scene, palette: &Palette, mut s: Dressing) {
     for l in s.always.into_iter().chain(s.shining) {
         scene.remove_light(l);
     }
+    drop(s.stock);
 }
 
 /// What landmarks need to know about the hour.

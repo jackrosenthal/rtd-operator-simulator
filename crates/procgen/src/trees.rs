@@ -8,7 +8,7 @@ use std::f32::consts::{PI, TAU};
 
 use glam::{Vec2, Vec3, Vec4};
 use rtd_render::{
-    Image, Lod, Material, MaterialId, MeshData, MeshHandle, Shading, Surface, Uploader,
+    Image, Lod, Material, MaterialId, MeshData, MeshHandle, Shading, Surface, TextureId, Uploader,
 };
 
 use crate::kit::{Builder, Color, Rng, Skin, mix, rgb};
@@ -796,6 +796,7 @@ fn deciduous(
 /// Tree meshes for one day of the year.
 pub struct Trees {
     meshes: HashMap<Species, Vec<MeshHandle>>,
+    images: Vec<TextureId>,
 }
 
 pub const SHAPES: usize = 3;
@@ -812,10 +813,12 @@ impl Trees {
             Sprig::BroadFar,
             Sprig::FeatheryFar,
         ];
+        let mut images = Vec::new();
         let sprigs: HashMap<Sprig, (Image, MaterialId)> = kinds
             .into_iter()
             .map(|k| {
                 let image = sprig(k);
+                images.push(up.create_image(image.clone()));
                 let bare = k == Sprig::Bare;
                 let material = up.add_material(&Material {
                     shading: Shading::Foliage {
@@ -826,7 +829,7 @@ impl Trees {
                         },
                         wind: if bare { 0.05 } else { 0.12 },
                     },
-                    color_map: Some(up.create_image(image.clone())),
+                    color_map: images.last().copied(),
                     double_sided: true,
                     alpha_test: true,
                     roughness: 0.9,
@@ -860,10 +863,11 @@ impl Trees {
             };
             let (near, middle) = (near.finish(), middle.finish());
             let bare = !s.evergreen() && s.foliage(day).share < 0.35;
-            let far = impostor(up, &near, &sprigs, bare, s.evergreen());
+            let (far, picture) = impostor(up, &near, &sprigs, bare, s.evergreen());
             // Conifers have more boughs up close, for a shorter distance.
             let start = if s.evergreen() { 0.3 } else { 0.24 };
-            up.upload_lods(&[lod(near, start), lod(middle, 0.075), lod(far, 0.006)])
+            let lods = [lod(near, start), lod(middle, 0.075), lod(far, 0.006)];
+            (up.upload_lods(&lods), picture)
         };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
         let mut meshes: HashMap<Species, Vec<MeshHandle>> = HashMap::new();
@@ -883,10 +887,20 @@ impl Trees {
             all.sort_by_key(|d| d.0);
             all
         });
-        for (i, mesh) in done {
+        for (i, (mesh, picture)) in done {
             meshes.entry(work[i].0).or_default().push(mesh);
+            images.push(picture);
         }
-        Self { meshes }
+        Self { meshes, images }
+    }
+
+    /// Remove instances of the meshes first.
+    pub fn free(&self, up: &Uploader) {
+        self.meshes
+            .values()
+            .flatten()
+            .for_each(|&m| up.free_mesh(m));
+        self.images.iter().for_each(|&i| up.free_image(i));
     }
 
     /// Mesh of a species, and the height that the mesh has.
@@ -906,7 +920,7 @@ fn impostor(
     sprigs: &HashMap<Sprig, (Image, MaterialId)>,
     bare: bool,
     evergreen: bool,
-) -> MeshData {
+) -> (MeshData, TextureId) {
     const SIZE: [usize; 2] = [256, 256];
     let bounds = mesh
         .positions
@@ -945,6 +959,7 @@ fn impostor(
             },
         );
     }
+    let picture = up.create_image(canvas.finish());
     let mat = up.add_material(&Material {
         shading: Shading::Foliage {
             translucency: match (bare, evergreen) {
@@ -954,7 +969,7 @@ fn impostor(
             },
             wind: 0.03,
         },
-        color_map: Some(up.create_image(canvas.finish())),
+        color_map: Some(picture),
         double_sided: true,
         alpha_test: true,
         roughness: 0.8,
@@ -980,5 +995,5 @@ fn impostor(
         ];
         b.indices(mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
     }
-    b.finish()
+    (b.finish(), picture)
 }
