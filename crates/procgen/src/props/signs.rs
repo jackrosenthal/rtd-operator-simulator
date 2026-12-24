@@ -92,7 +92,7 @@ pub(super) fn names(s: &mut Site, at: Vec3, names: &[String]) {
     let stop = props
         .filter(|p| p.kind == PropKind::StopSign && away(p) < CORNERS)
         .min_by(|a, b| away(a).total_cmp(&away(b)))
-        .and_then(|p| s.beside(p.pos));
+        .and_then(|p| s.beside(p.pos, 0.0));
     let at = stop.unwrap_or(at);
     let q = at.truncate();
     let boulder = in_boulder(q) && district(q) != District::Campus;

@@ -300,7 +300,7 @@ fn report(
             let (a, b) = (s.from + DVec3::Z * h, s.to + DVec3::Z * h);
             let ahead = [-1.0, 0.0, 1.0].map(|u| (a + side * u, b + side * u));
             let mut lines = ahead.into_iter().chain([(a - side, a + side)]);
-            let post = || solid.inside(s.from, s.to, h - 0.35, h + 0.6);
+            let post = || solid.inside(s.from, s.to, h - 0.35, h + 0.4);
             let Some((name, at)) = lines.find_map(|(a, b)| solid.hit(a, b)).or_else(post) else {
                 continue;
             };

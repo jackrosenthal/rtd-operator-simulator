@@ -254,13 +254,13 @@ pub(crate) fn build(s: &mut Site) {
     for p in &tile.props {
         match &p.kind {
             PropKind::BusStopSign { stop } => {
-                let at = s.stand(p.pos);
+                let at = s.clear(p.pos, 0.0);
                 stops::sign(s, at, p.heading, stop);
             }
             // Union Station's hall has seats of another kind.
             PropKind::BusShelter if union::opens(Vec2::new(p.pos[0], p.pos[1])) => {}
             PropKind::BusShelter => {
-                let at = s.stand(p.pos);
+                let at = s.clear(p.pos, 1.0);
                 stops::shelter(s, at, p.heading);
             }
             PropKind::TicketMachine => {

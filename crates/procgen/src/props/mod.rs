@@ -237,17 +237,25 @@ impl<'a> Site<'a> {
         q.extend(self.ground(q, p[2]))
     }
 
-    /// Nearest place beside the street, for a post that would stand on the
-    /// pavement.
-    fn beside(&self, p: [f32; 3]) -> Option<Vec3> {
+    /// Height of the ground, and whether traffic uses the pavement there.
+    fn street(&self, q: Vec2, near: f32) -> Option<(f32, bool)> {
+        let hit = self.input.surface.at(q.as_dvec2(), near.into(), 2.5)?;
+        let road = matches!(
+            hit.ground,
+            Ground::Road(_) | Ground::Gutter | Ground::CurbFace | Ground::TrackSlab
+        );
+        Some((hit.z as f32, road))
+    }
+
+    /// Nearest place beside the street with `room` meters on every side, for
+    /// furniture that would stand on the pavement.
+    pub fn beside(&self, p: [f32; 3], room: f32) -> Option<Vec3> {
         const REACH: f32 = 6.0;
+        let open = |q: Vec2| self.street(q, p[2]).filter(|h| !h.1).map(|h| h.0);
         let clear = |q: Vec2| {
-            let hit = self.input.surface.at(q.as_dvec2(), p[2].into(), 2.5)?;
-            let road = matches!(
-                hit.ground,
-                Ground::Road(_) | Ground::Gutter | Ground::CurbFace | Ground::TrackSlab
-            );
-            (!road).then(|| q.extend(hit.z as f32))
+            let around = [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y];
+            let free = room == 0.0 || around.iter().all(|d| open(q + d * room).is_some());
+            open(q).filter(|_| free).map(|z| q.extend(z))
         };
         let c = Vec2::new(p[0], p[1]);
         let rings = (1..=8).flat_map(|r| {
@@ -257,6 +265,11 @@ impl<'a> Site<'a> {
             })
         });
         std::iter::once(c).chain(rings).find_map(clear)
+    }
+
+    /// Like `beside`, or the place itself where pavement lies all around.
+    pub fn clear(&self, p: [f32; 3], room: f32) -> Vec3 {
+        self.beside(p, room).unwrap_or_else(|| self.stand(p))
     }
 
     pub fn add(&mut self, item: Item, at: Vec3, heading: f32) -> usize {
@@ -361,26 +374,25 @@ pub fn build(
             let paved = platforms
                 .iter()
                 .any(|r| contains(r, at) || crate::kit::edge_distance(r, at) < 1.5);
+            let paved = paved || s.street(at, p.pos[2]).is_some_and(|h| h.1);
             if !wet && !paved {
                 tree(&mut s, p.pos, height, conifer);
             }
             continue;
         }
-        let sign = matches!(
-            p.kind,
-            PropKind::StopSign
-                | PropKind::YieldSign
-                | PropKind::SpeedLimit { .. }
-                | PropKind::OneWaySign
-                | PropKind::StreetNameSign { .. }
-        );
-        let ground = if sign {
-            let Some(q) = s.beside(p.pos) else {
-                continue;
-            };
-            q
-        } else {
-            s.stand(p.pos)
+        let ground = match p.kind {
+            // Masts and gantries reach over the street.
+            PropKind::GuideSign { .. } | PropKind::CrossingGate | PropKind::CatenaryPole => {
+                s.stand(p.pos)
+            }
+            PropKind::TrafficSignal => s.clear(p.pos, 0.0),
+            _ if s.street(at, p.pos[2]).is_none_or(|h| h.1) => {
+                let Some(q) = s.beside(p.pos, 0.0) else {
+                    continue;
+                };
+                q
+            }
+            _ => s.stand(p.pos),
         };
         match &p.kind {
             // Platforms come with lamps.
@@ -591,8 +603,10 @@ fn parking_lots(s: &mut Site) {
                     && crate::kit::edge_distance(&lot, at) > 2.0
                     && !buildings.iter().any(|b| contains(b, at));
                 if open
-                    && let Some(foot) =
-                        s.beside(at.extend(crate::buildings::terrain(input.tile, at)).into())
+                    && let Some(foot) = s.beside(
+                        at.extend(crate::buildings::terrain(input.tile, at)).into(),
+                        0.0,
+                    )
                 {
                     lamp_post(s, Item::Shoebox, foot, axis.y.atan2(axis.x));
                 }

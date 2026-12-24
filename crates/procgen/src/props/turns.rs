@@ -121,8 +121,8 @@ pub(super) fn build(s: &mut Site) {
         };
         let Some(prop) = found else { continue };
         let foot = match mount {
-            Mount::Stop => Some(s.stand(prop.pos)),
-            Mount::Traffic => s.beside(prop.pos),
+            Mount::Stop => Some(s.clear(prop.pos, 0.0)),
+            Mount::Traffic => s.beside(prop.pos, 0.0),
         };
         let Some(foot) = foot.map(|p| s.local(p)) else {
             continue;

@@ -78,6 +78,13 @@ impl Passage {
         }
     }
 
+    /// Like `sized`, with a level ceiling at height `top`.
+    pub fn below(self, side: f32, top: f32) -> Self {
+        let floor = self.lanes.iter().map(|q| q.a.z.max(q.b.z));
+        let clear = top - floor.fold(f32::MIN, f32::max);
+        self.sized(side, clear)
+    }
+
     /// Clears a strip `half` meters to each side of a line, for buses which
     /// swing wide.
     pub fn widened(mut self, a: Vec3, b: Vec3, half: f32) -> Self {

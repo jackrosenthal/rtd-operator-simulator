@@ -251,12 +251,16 @@ fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<P
     if outline.is_empty() {
         return None;
     }
-    let p = Passage::find(streets, outline, origin, 0.0, e.height)?;
+    // Buses run a floor below Civic Center Plaza's lobby.
+    let bus = 1596.6 - origin.z as f32;
+    let civic = e.id == "civic-center-plaza";
+    let floor = if civic { bus } else { 0.0 };
+    let p = Passage::find(streets, outline, origin, floor, e.height)?;
     Some(match e.id.as_str() {
         // Gates 1 and 2 lie inside, and a sign at the entrance gives the
         // clearance: 11 feet 10 inches.
         "civic-center-plaza" => {
-            let west = |x: f32, y: f32| Vec3::new(x, y, 1596.6 - origin.z as f32);
+            let west = |x: f32, y: f32| Vec3::new(x, y, bus);
             p.sized(4.2, 3.7)
                 .widened(west(-24.5, 38.0), west(-15.5, 26.0), 3.4)
         }

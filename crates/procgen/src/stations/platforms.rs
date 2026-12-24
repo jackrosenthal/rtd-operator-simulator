@@ -282,10 +282,9 @@ fn solid(s: &mut Site, outline: &[Vec2], foot: f32, top: f32) {
     let o = s.origin.as_vec3();
     let local: Vec<Vec2> = outline.iter().map(|p| *p - o.truncate()).collect();
     let flat = polygon(&local);
-    let height = top - foot;
-    let under = Passage::find(s.streets, vec![local], s.origin, foot - o.z, height)
-        .filter(|_| height > UNDER)
-        .map(|p| p.sized(3.0, height - 1.0));
+    let deck = top - o.z;
+    let under = Passage::find(s.streets, vec![local], s.origin, deck - UNDER - 3.0, 9.0)
+        .map(|p| p.below(3.0, deck - 1.0));
     for b in [&mut s.near, &mut s.far] {
         let from = b.vertex_count();
         b.slab(concrete(), &flat, foot - 1.2 - o.z, top - o.z);

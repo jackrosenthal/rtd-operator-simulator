@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use glam::Vec2;
 use rtd_core::geo::TileId;
-use rtd_core::world::{Building, BuildingKind};
+use rtd_core::world::{Building, BuildingKind, RoadClass};
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::surface::halls::{AIRPORT, DOWNTOWN_BOULDER};
 
@@ -216,12 +216,18 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
     let k = Skin::new(h.wall.into(), h.tint);
     let trim = p.painted(h.trim);
     let stone = Skin::new(Surface::Stone.into(), rgb(0xf0d4a8));
+    let (streets, oz) = (site.streets, site.origin.z as f32);
     let bus = |q: Vec2, reach: f32| {
         let mut path = h.lane.windows(2);
-        path.any(|w| {
+        let drawn = path.any(|w| {
             let [a, e] = [w[0], w[1]].map(|p| Vec2::from(p) - shift);
             crate::kit::segment(q, a, e).0 < reach
-        })
+        });
+        let level = |z: f32| (z - oz - base).abs() < 3.0;
+        drawn
+            || streets
+                .nearest(q + shift, 10.0, |c| c == RoadClass::Busway)
+                .is_some_and(|s| s.curb() < 0.6 && level(s.z))
     };
     let body = Shell {
         ring: &ring,
