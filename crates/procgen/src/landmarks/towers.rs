@@ -572,36 +572,6 @@ pub fn draw(s: &mut Stage) {
             );
             roofscape(s);
         }
-        "oxford-hotel" => {
-            s.massing();
-            let (f, half, _) = s.side(&s.footprint(0), 135.0);
-            let g = f.moved(half * 0.6, 0.0, 0.0).turned(FRAC_PI_2);
-            for (k, c) in "OXFORD".chars().enumerate() {
-                let v = 15.0 - k as f32 * 1.7;
-                neon::letters(
-                    s,
-                    &g,
-                    [1.2, v, 0.12],
-                    Font::Sans,
-                    1.4,
-                    Some(Glow::Red),
-                    0xf4f0e6,
-                    &c.to_string(),
-                );
-                neon::letters(
-                    s,
-                    &g.flipped(),
-                    [-1.2, v, 0.12],
-                    Font::Sans,
-                    1.4,
-                    Some(Glow::Red),
-                    0xf4f0e6,
-                    &c.to_string(),
-                );
-            }
-            let black = s.paint(0x1c1d20);
-            s.b.bar(black, &g, 0.3, 2.1, 5.8, 17.0, -0.1, 0.1, 0);
-        }
         "boulderado" => {
             s.massing();
             roof_letters(s, 180.0, 2.0, Glow::Red, "HOTEL BOULDERADO");

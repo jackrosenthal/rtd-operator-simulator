@@ -134,3 +134,789 @@ rows = [
   { at = { n = 9, inset = [0.8, 0.8] }, v = 36.00, w = 1.9, h = 2.4, glass = "Office", lights = [1, 1], recess = 0.35 },
 ]
 bands = [{ v = 40.0, steps = [[0.25, 0.08]], finish = "Matte 3a3b3e" }]
+
+[[building]]
+name = "Denver City Railway Building"
+address = "1635 17th Street"
+evidence = """Photos of 2008 to 2018 show both street fronts.  The third bay
+from 17th and beyond on Wynkoop repeats the first two, since trees hide the
+rest.  The tenants since 2018 are unknown."""
+sources = [
+  "https://commons.wikimedia.org/wiki/File:Denver_City_Railway_Building.JPG",
+  "reference-images/downtown-streets/wynkoop-17th.jpg",
+  "reference-images/union-station/denver-union-station-train-travel-31972093398.jpg",
+]
+side = "BrickRed 9a5236"
+coping = "Matte 6d6a62"
+part = [
+  { at = [61.5, 5.2], height = 16.1, fronts = true },
+  { at = [55.2, 23.0], height = 12.5, parapet = 0.25 },
+  { at = [73.6, 15.5], side = "Matte 85584a", parapet = 0.4 },
+  { at = [72.9, -8.9], height = 16.1 },
+  { at = [76.7, -0.4], side = "Matte 85584a", blind = true },
+  { at = [87.1, 3.9], parapet = 0.25 },
+  { at = [97.5, 16.5] },
+]
+
+# 17th Street.
+[[building.front]]
+lines = [[[41.8, 14.0], [69.7, -12.8]]]
+v = [0.0, 16.35]
+walls = [[4.2, "Paint 2b2a30"], [20.9, "BrickRed a04228"]]
+rows = [
+  { at = { n = 6, inset = [0.7, 0.7], each = 2, step = 3.3 }, v = 0.55, w = 1.6, h = 2.75, glass = "Shop", lights = [1, 1] },
+  { at = { n = 6, inset = [0.7, 0.7] }, v = 0.05, w = 1.5, h = 3.25, kind = "door", glass = "Shop" },
+  { at = { centers = [4.0, 9.8, -9.8, -4.0], each = 3, step = 1.55 }, v = 4.75, w = 1.0, h = 2.27, rise = 0.16, hood = { finish = "BrickRed 9a4029", thick = 0.24, out = 0.02 } },
+  { at = { centers = [4.0, 9.8, -9.8, -4.0], each = 3, step = 1.55 }, v = 8.19, w = 1.0, h = 2.33, rise = 0.16, hood = { finish = "BrickRed 9a4029", thick = 0.24, out = 0.02 } },
+  { at = { centers = [4.0, 9.8, -9.8, -4.0], each = 3, step = 1.55 }, v = 11.65, w = 1.0, h = 2.1, rise = 0.5, hood = { finish = "BrickRed 9a4029", thick = 0.3, out = 0.05 } },
+  { at = { centers = [19.35], each = 8, step = 1.5 }, v = 4.75, w = 0.95, h = 2.27, rise = 0.16, hood = { finish = "BrickRed 9a4029", thick = 0.24, out = 0.02 } },
+  { at = { centers = [19.35], each = 8, step = 1.5 }, v = 8.19, w = 0.95, h = 2.33, rise = 0.16, hood = { finish = "BrickRed 9a4029", thick = 0.24, out = 0.02 } },
+  { at = { centers = [19.35], each = 8, step = 1.5 }, v = 11.65, w = 0.95, h = 2.1, rise = 0.5, hood = { finish = "BrickRed 9a4029", thick = 0.3, out = 0.05 } },
+]
+bands = [
+  { v = 3.65, steps = [[0.5, 0.1], [0.12, 0.22]], finish = "Paint 2b2a30" },
+  { v = 4.58, steps = [[0.18, 0.09]], finish = "Stucco 8f7f6c" },
+  { v = 7.99, steps = [[0.18, 0.09]], finish = "Stucco 8f7f6c" },
+  { v = 11.45, steps = [[0.18, 0.09]], finish = "Stucco 8f7f6c" },
+  { v = 15.05, steps = [[0.14, 0.1]], finish = "BrickRed a04228" },
+  { v = 15.39, steps = [[0.16, 0.14]], finish = "Stucco 7d7468" },
+  { v = 16.18, steps = [[0.18, 0.14]], finish = "Stucco 6d685e" },
+]
+teeth = [
+  { v = 14.25, size = [0.17, 0.72, 0.09], step = 0.46, finish = "BrickRed a04228" },
+  { v = 15.67, size = [0.13, 0.14, 0.06], step = 0.27, finish = "BrickRed a04228" },
+]
+piers = [
+  { at = [0.7, 13.0, -13.0, -0.7], w = 1.25, v = [4.2, 17.1], out = 0.16, finish = "BrickRed a04228", cap = 0.22 },
+  { at = [7.2, -7.2], w = 0.7, v = [4.2, 15.1], out = 0.07, finish = "BrickRed a04228" },
+  { at = [0.7, 6.95, 13.15, 19.35, -13.15, -6.95, -0.7], w = 1.15, v = [0.0, 3.65], out = 0.16, finish = "Stone 9b7466" },
+]
+panels = [
+  { u = [14.9, -14.9], v = [16.35, 17.9], out = 0.05, finish = "BrickRed a04228" },
+  { u = [15.4, -15.4], v = [16.88, 17.5], out = 0.09, finish = "Matte d8cba4" },
+  { u = [14.8, -14.8], v = [17.9, 18.05], out = 0.15, finish = "Matte 6d6a62" },
+]
+signs = [
+  { text = "PARADISE CLEANERS", at = [-10.2], v = 3.75, h = 0.26, out = 0.13, font = "Poster", color = "d9b65c" },
+]
+lamps = [{ at = { n = 6, inset = [0.7, 0.7] }, v = 4.34, color = "26282a" }]
+
+# Wynkoop Street, with a terrace behind the eave.
+[[building.front]]
+lines = [[[67.6, 39.3], [41.8, 14.0]]]
+v = [0.0, 12.5]
+walls = [[0.8, "Stone 9b7466"], [20.7, "BrickRed 9a5236"]]
+rows = [
+  { at = [-1.4, -10.2, -19.0, -27.8], v = 0.85, w = 2.0, h = 2.5, glass = "Shop", lights = [2, 1] },
+  { at = [-5.8, -14.6, -23.4, -32.2], v = 0.55, w = 1.8, h = 2.8, kind = "door", glass = "Shop" },
+  { at = [-1.4, -10.2, -19.0, -27.8], v = 4.65, w = 1.9, h = 2.39, rise = 0.95, lights = [3, 2], sill = "Stucco b9ab94", hood = { finish = "BrickRed 943d28", thick = 0.45, out = 0.03 } },
+  { at = [-1.4, -10.2, -19.0, -27.8], v = 8.15, w = 1.9, h = 2.34, rise = 0.95, lights = [3, 2], sill = "Stucco b9ab94", hood = { finish = "BrickRed 943d28", thick = 0.45, out = 0.03 } },
+  { at = { centers = [-5.8, -14.6, -23.4, -32.2], each = 2, step = 1.35 }, v = 4.65, w = 0.72, h = 2.22, rise = 0.36, sill = "Stucco b9ab94", hood = { finish = "BrickRed 943d28", thick = 0.3, out = 0.03 } },
+  { at = { centers = [-5.8, -14.6, -23.4, -32.2], each = 2, step = 1.35 }, v = 8.15, w = 0.72, h = 2.18, rise = 0.36, sill = "Stucco b9ab94", hood = { finish = "BrickRed 943d28", thick = 0.3, out = 0.03 } },
+]
+bands = [
+  { v = 11.9, steps = [[0.1, 0.12]], finish = "BrickRed 9a5236" },
+  { v = 12.28, steps = [[0.08, 0.3], [0.22, 0.6]], finish = "Matte 575c5c" },
+]
+teeth = [{ v = 11.36, size = [0.15, 0.5, 0.11], step = 0.42, finish = "BrickRed 9a5236" }]
+piers = [{ at = [-0.12, -8.0, -16.8, -25.6], w = 0.14, v = [0.0, 12.17], out = 0.16, finish = "Matte 6b7070" }]
+awnings = [{ at = [-9.0], w = 9.0, v = [2.9, 4.1], out = 2.3, cloth = "1c1d1f" }]
+patios = [{ u = [2.0, -3.6], out = 2.6, h = 0.55, rail = "5c6163" }]
+
+# Glass top floor behind the terrace.
+[[building.front]]
+lines = [[[72.2, 34.7], [49.6, 12.1]]]
+v = [11.7, 19.3]
+walls = [[20.7, "Matte 85584a"]]
+curtains = [{ v = [12.1, 18.2], glass = "Office", bar = "3a3c3e", bay = 1.35, story = 2.03 }]
+bands = [{ v = 19.15, steps = [[0.15, 0.2]], finish = "Matte 6a4438" }]
+
+[[building]]
+name = "Struby-Estabrook Building"
+address = "1660 17th Street"
+evidence = """Photos of 2008 to 2018 show both fronts.  The widths of the
+arches on 17th are estimates."""
+sources = [
+  "reference-images/downtown-streets/wynkoop-17th.jpg",
+  "reference-images/union-station/5138-denver-union-station-13.jpg",
+  "reference-images/union-station/union-station-plaza-23980633562.jpg",
+  "reference-images/union-station/denver-union-station-train-travel-31972093398.jpg",
+]
+side = "BrickRed 8a5040"
+coping = "Matte d6cfbe"
+part = [
+  { at = [30.0, -12.0], height = 18.7, fronts = true, parapet = 0.7 },
+  { at = [23.0, -29.0], blind = true, side = "Matte b8b2a6", parapet = 0.2 },
+]
+
+# 17th Street.
+[[building.front]]
+lines = [[[41.1, -18.3], [25.5, -2.7]]]
+v = [0.0, 18.7]
+walls = [[3.35, "Stucco a8957a"], [20.0, "BrickRed 9a5c3e"]]
+rows = [
+  { at = { n = 5, inset = [0.35, 0.35] }, v = 0.4, w = 2.95, h = 4.75, rise = 1.47, glass = "Shop", frame = "3a332c", lights = [3, 2], recess = 0.45, hood = { finish = "BrickRed 8a4a35", thick = 0.62, out = 0.06 } },
+  { at = { n = 5, inset = [0.35, 0.35], each = 2, step = 1.75 }, v = 6.4, w = 1.05, h = 2.44, rise = 0.14, frame = "cfc6b2", sill = "Stucco 9b8d7a", hood = { finish = "BrickRed 8a4f35", thick = 0.25, out = 0.03 } },
+  { at = { n = 5, inset = [0.35, 0.35], each = 2, step = 1.75 }, v = 10.1, w = 1.05, h = 2.5, rise = 0.14, frame = "cfc6b2", sill = "Stucco 9b8d7a", hood = { finish = "BrickRed 8a4f35", thick = 0.25, out = 0.03 } },
+  { at = { n = 5, inset = [0.35, 0.35], each = 2, step = 1.75 }, v = 13.9, w = 1.05, h = 2.4, rise = 0.53, frame = "cfc6b2", sill = "Stucco 9b8d7a", hood = { finish = "BrickRed 8a4f35", thick = 0.3, out = 0.05 } },
+]
+bands = [
+  { v = 3.1, steps = [[0.28, 0.1]], finish = "Stucco 9b8d7a", u = [0.0, 0.9] },
+  { v = 3.1, steps = [[0.28, 0.1]], finish = "Stucco 9b8d7a", u = [-0.9, 0.0] },
+  { v = 5.85, steps = [[0.12, 0.08], [0.2, 0.16]], finish = "Stucco 9b8d7a" },
+  { v = 16.75, steps = [[0.18, 0.1]], finish = "BrickRed 9a5c3e" },
+  { v = 17.75, steps = [[0.2, 0.18], [0.12, 0.4], [0.3, 0.66], [0.3, 0.78]], finish = "Matte d9d2c0" },
+]
+teeth = [
+  { v = 17.35, size = [0.2, 0.42, 0.42], step = 0.62, finish = "Matte d9d2c0" },
+  { v = 16.35, size = [0.14, 0.4, 0.08], step = 0.4, finish = "BrickRed 9a5c3e" },
+]
+piers = [
+  { at = [0.4, 4.6, 8.9, 13.17, -4.6, -0.4], w = 0.7, v = [6.12, 16.8], out = 0.12, finish = "BrickRed 9a5c3e" },
+]
+lamps = [{ at = { n = 5, inset = [0.35, 0.35] }, v = 5.55, color = "2c2a28" }]
+
+# Wynkoop Street.
+[[building.front]]
+lines = [[[25.5, -2.7], [-1.7, -30.1]]]
+v = [0.0, 18.7]
+walls = [[1.0, "Stone 9b8d7a"], [20.0, "BrickRed 9a5c3e"]]
+rows = [
+  { at = { n = 7, inset = [0.5, 0.5] }, v = 1.1, w = 2.3, h = 3.26, rise = 0.45, glass = "Office", frame = "3a332c", lights = [3, 2], recess = 0.3, sill = "Stucco 9b8d7a", hood = { finish = "Stucco a3937d", thick = 0.42, out = 0.05 } },
+  { at = { n = 7, inset = [0.5, 0.5] }, v = 6.4, w = 1.35, h = 2.34, rise = 0.2, frame = "cfc6b2", sill = "Stucco 9b8d7a", hood = { finish = "BrickRed 8a4f35", thick = 0.36, out = 0.08 } },
+  { at = { n = 7, inset = [0.5, 0.5] }, v = 10.1, w = 1.35, h = 2.41, rise = 0.2, frame = "cfc6b2", sill = "Stucco 9b8d7a", hood = { finish = "BrickRed 8a4f35", thick = 0.36, out = 0.08 } },
+  { at = { n = 7, inset = [0.5, 0.5] }, v = 13.9, w = 1.35, h = 2.4, rise = 0.68, frame = "cfc6b2", sill = "Stucco 9b8d7a", hood = { finish = "BrickRed 8a4f35", thick = 0.4, out = 0.08 } },
+]
+bands = [
+  { v = 5.85, steps = [[0.12, 0.08], [0.2, 0.16]], finish = "Stucco 9b8d7a" },
+  { v = 13.03, steps = [[0.16, 0.1]], finish = "BrickRed 9a5c3e" },
+  { v = 16.75, steps = [[0.18, 0.1]], finish = "BrickRed 9a5c3e" },
+  { v = 17.75, steps = [[0.2, 0.18], [0.12, 0.4], [0.3, 0.66], [0.3, 0.78]], finish = "Matte d9d2c0" },
+]
+teeth = [
+  { v = 17.35, size = [0.2, 0.42, 0.42], step = 0.62, finish = "Matte d9d2c0" },
+  { v = 16.35, size = [0.14, 0.4, 0.08], step = 0.4, finish = "BrickRed 9a5c3e" },
+  { v = 12.75, size = [0.14, 0.3, 0.08], step = 0.4, finish = "BrickRed 9a5c3e" },
+]
+piers = [
+  { at = [0.45, 5.87, 11.24, 16.61, -16.61, -11.24, -5.87, -0.45], w = 0.85, v = [1.0, 16.8], out = 0.12, finish = "BrickRed 9a5c3e" },
+]
+
+[[building]]
+name = "Oxford Hotel Annex"
+address = "1628 17th Street"
+evidence = """Photos of 2008 to 2010 show the front.  The ground floor and
+the garlands are simplified, since no photo shows them close."""
+sources = [
+  "reference-images/downtown-streets/wynkoop-17th.jpg",
+  "reference-images/union-station/unionstationdenver-033.jpg",
+  "reference-images/union-station/oxfordhoteldenver.jpg",
+]
+side = "BrickRed 9a6048"
+coping = "Matte 4a4845"
+part = [
+  { at = [40.0, -27.5], height = 20.0, fronts = true },
+  { at = [47.9, -38.3], height = 19.0, side = "BrickRed 8a5540" },
+]
+
+# The flat bays at the ends.
+[[building.front]]
+lines = [[[52.6, -30.3], [49.9, -27.7]], [[42.9, -20.5], [40.9, -18.5]]]
+v = [0.0, 20.0]
+walls = [[25.0, "Matte ddd8cb"]]
+rows = [
+  { at = { n = 1 }, v = 0.5, w = 1.5, h = 3.2, glass = "Shop", lights = [1, 2] },
+  { at = { n = 1 }, v = 6.8, w = 1.2, h = 2.0, sill = "Matte d2ccbd", hood = { finish = "Matte e6e2d7", thick = 0.28, out = 0.1, key = 0.4 } },
+  { at = { n = 1 }, v = 10.1, w = 1.2, h = 2.0, sill = "Matte d2ccbd", hood = { finish = "Matte e6e2d7", thick = 0.28, out = 0.1, key = 0.4 } },
+  { at = { n = 1 }, v = 13.4, w = 1.2, h = 2.0, sill = "Matte d2ccbd", hood = { finish = "Matte e6e2d7", thick = 0.28, out = 0.1, key = 0.4 } },
+  { at = { n = 1 }, v = 16.5, w = 1.2, h = 1.9, sill = "Matte d2ccbd", hood = { finish = "Matte e6e2d7", thick = 0.28, out = 0.1, key = 0.4 } },
+]
+bands = [
+  { v = 4.2, steps = [[0.25, 0.12], [0.12, 0.2]], finish = "Matte d2ccbd" },
+  { v = 5.7, steps = [[0.2, 0.25], [0.2, 0.5], [0.15, 0.6]], finish = "Matte d2ccbd" },
+  { v = 18.75, steps = [[0.2, 0.2], [0.35, 0.35], [0.25, 0.95], [0.3, 1.1]], finish = "Matte 45423f" },
+]
+teeth = [
+  { v = 18.2, size = [0.32, 1.15, 0.85], step = 1.5, finish = "Matte 45423f" },
+  { v = 5.2, size = [0.2, 0.5, 0.35], step = 1.2, finish = "Matte d2ccbd" },
+]
+
+# The angled sides of the bay.
+[[building.front]]
+lines = [[[49.9, -27.7], [49.9, -26.1]], [[44.3, -20.5], [42.9, -20.5]]]
+v = [0.0, 20.0]
+walls = [[25.0, "Matte ddd8cb"]]
+rows = [
+  { at = { n = 1 }, v = 0.5, w = 0.9, h = 3.2, glass = "Shop", lights = [1, 2] },
+  { at = { n = 1 }, v = 6.8, w = 0.95, h = 2.0 },
+  { at = { n = 1 }, v = 10.1, w = 0.95, h = 2.0 },
+  { at = { n = 1 }, v = 13.4, w = 0.95, h = 2.0 },
+  { at = { n = 1 }, v = 16.5, w = 0.95, h = 1.9 },
+]
+bands = [
+  { v = 4.2, steps = [[0.25, 0.12], [0.12, 0.2]], finish = "Matte d2ccbd" },
+  { v = 5.7, steps = [[0.2, 0.25], [0.2, 0.5], [0.15, 0.6]], finish = "Matte d2ccbd" },
+  { v = 9.35, steps = [[0.4, 0.08]], finish = "Matte e6e2d7" },
+  { v = 12.65, steps = [[0.4, 0.08]], finish = "Matte e6e2d7" },
+  { v = 15.8, steps = [[0.4, 0.08]], finish = "Matte e6e2d7" },
+  { v = 18.75, steps = [[0.2, 0.2], [0.35, 0.35], [0.25, 0.95], [0.3, 1.1]], finish = "Matte 45423f" },
+]
+
+# The middle of the bay, under the pediment.
+[[building.front]]
+lines = [[[49.9, -26.1], [44.3, -20.5]]]
+v = [0.0, 20.0]
+walls = [[25.0, "Matte ddd8cb"]]
+crest = [[0.0, 20.0], [1.5, 20.3], [2.7, 21.0], [3.96, 21.3], [5.2, 21.0], [6.4, 20.3], [7.92, 20.0]]
+coping = "Matte 45423f"
+rows = [
+  { at = [1.5, -1.5], v = 0.5, w = 1.9, h = 3.2, glass = "Shop", lights = [2, 2] },
+  { at = [3.96], v = 0.05, w = 1.7, h = 3.65, kind = "door", glass = "Shop" },
+  { at = { n = 3, inset = [0.3, 0.3] }, v = 6.8, w = 1.35, h = 2.0 },
+  { at = { n = 3, inset = [0.3, 0.3] }, v = 10.1, w = 1.35, h = 2.0 },
+  { at = { n = 3, inset = [0.3, 0.3] }, v = 13.4, w = 1.35, h = 2.0 },
+  { at = { n = 3, inset = [0.3, 0.3] }, v = 16.5, w = 1.35, h = 1.9 },
+]
+bands = [
+  { v = 4.2, steps = [[0.25, 0.12], [0.12, 0.2]], finish = "Matte d2ccbd" },
+  { v = 5.7, steps = [[0.2, 0.25], [0.2, 0.5], [0.15, 0.6]], finish = "Matte d2ccbd" },
+  { v = 9.35, steps = [[0.4, 0.08]], finish = "Matte e6e2d7" },
+  { v = 12.65, steps = [[0.4, 0.08]], finish = "Matte e6e2d7" },
+  { v = 15.8, steps = [[0.4, 0.08]], finish = "Matte e6e2d7" },
+  { v = 18.75, steps = [[0.2, 0.2], [0.35, 0.35], [0.25, 0.95], [0.3, 1.1]], finish = "Matte 45423f" },
+]
+piers = [{ at = [2.75, -2.75], w = 0.5, v = [6.4, 18.6], out = 0.1, finish = "Matte e6e2d7" }]
+teeth = [
+  { v = 18.2, size = [0.32, 1.15, 0.85], step = 1.98, finish = "Matte 45423f" },
+  { v = 5.2, size = [0.2, 0.5, 0.35], step = 1.3, finish = "Matte d2ccbd" },
+]
+
+[[building]]
+name = "The Oxford Hotel"
+address = "1612 17th Street"
+evidence = """Photos of 2009 to 2015 show both fronts, and one of December
+2025 shows the restaurant at the corner of Wazee."""
+sources = [
+  "https://commons.wikimedia.org/wiki/File:Oxford_Hotel_Denver.JPG",
+  "https://commons.wikimedia.org/wiki/File:OxfordHotelDenver.jpg",
+  "https://commons.wikimedia.org/wiki/File:Denver_Colorado_2025_-_203.jpg",
+]
+side = "BrickTan 7a4a3c"
+coping = "BrickTan 6e4236"
+part = [{ at = [70.0, -60.0], height = 21.0, fronts = true, parapet = 1.2 }]
+
+# 17th Street.
+[[building.front]]
+lines = [[[82.3, -60.2], [55.6, -34.0]]]
+v = [0.0, 20.82]
+walls = [[4.5, "Paint 2f3842"], [27.3, "BrickTan 805646"]]
+rows = [
+  { at = [2.9, 8.5, 14.1, -14.1, -8.5, -2.9], v = 1.0, w = 4.6, h = 2.9, glass = "Shop", frame = "2c4038", lights = [3, 2] },
+  { at = [18.7], v = 0.05, w = 2.2, h = 3.9, rise = 1.1, kind = "door", glass = "Shop", frame = "3a2a20", recess = 0.9, hood = { finish = "Stucco 8f4a38", thick = 0.5, out = 0.18 } },
+  { at = { centers = [2.9, 8.5, 14.1, -14.1, -8.5, -2.9], each = 2, step = 1.85 }, v = 5.41, w = 1.15, h = 2.3, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.28, out = 0.02, key = 0.36 } },
+  { at = { centers = [2.9, 8.5, 14.1, -14.1, -8.5, -2.9], each = 2, step = 1.85 }, v = 9.03, w = 1.15, h = 2.24, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.28, out = 0.02, key = 0.36 } },
+  { at = { centers = [2.9, 8.5, 14.1, -14.1, -8.5, -2.9], each = 2, step = 1.85 }, v = 12.54, w = 1.15, h = 2.24, rise = 0.58, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.34, out = 0.06 } },
+  { at = { centers = [2.9, 8.5, 14.1, -14.1, -8.5, -2.9], each = 2, step = 1.85 }, v = 15.99, w = 1.15, h = 2.01, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.28, out = 0.02, key = 0.36 } },
+  { at = { centers = [18.7], each = 2, step = 1.5 }, v = 5.41, w = 0.9, h = 2.3, frame = "c9c2b0", sill = "Stucco 9a5644" },
+  { at = { centers = [18.7], each = 2, step = 1.5 }, v = 9.03, w = 0.9, h = 2.24, frame = "c9c2b0", sill = "Stucco 9a5644" },
+  { at = { centers = [18.7], each = 2, step = 1.5 }, v = 12.54, w = 0.9, h = 2.24, rise = 0.45, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.3, out = 0.06 } },
+  { at = { centers = [18.7], each = 2, step = 1.5 }, v = 15.99, w = 0.9, h = 2.01, frame = "c9c2b0", sill = "Stucco 9a5644" },
+]
+bands = [
+  { v = 3.95, steps = [[0.45, 0.1], [0.1, 0.22]], finish = "Paint 2f3842" },
+  { v = 4.5, steps = [[0.35, 0.12]], finish = "Matte b0705c" },
+  { v = 8.45, steps = [[0.14, 0.05]], finish = "BrickTan 6d493c" },
+  { v = 11.96, steps = [[0.14, 0.06], [0.1, 0.1]], finish = "BrickTan 6d493c" },
+  { v = 14.03, steps = [[0.12, 0.04]], finish = "Stucco 9a5644" },
+  { v = 15.41, steps = [[0.14, 0.06], [0.1, 0.1]], finish = "BrickTan 6d493c" },
+  { v = 18.58, steps = [[0.14, 0.08], [0.12, 0.16]], finish = "BrickTan 6d493c" },
+  { v = 20.7, steps = [[0.14, 0.12]], finish = "BrickTan 6e4236" },
+]
+teeth = [{ v = 18.29, size = [0.16, 0.25, 0.08], step = 0.4, finish = "BrickTan 805646" }]
+piers = [
+  { at = [0.35, 5.7, 11.3, 16.6, -16.6, -11.3, -5.7, -0.35], w = 0.7, v = [18.63, 21.62], out = 0.14, finish = "BrickTan 805646", cap = 0.14 },
+  { at = [16.75, -16.75], w = 0.45, v = [4.89, 18.63], out = 0.12, finish = "BrickTan 805646" },
+  { at = [17.1, 20.3], w = 0.6, v = [0.0, 4.4], out = 0.25, finish = "Stone 8f4a38" },
+  { at = [0.3, 5.7, 11.3, -11.3, -5.7, -0.3], w = 0.45, v = [0.0, 4.0], out = 0.1, finish = "Paint 262e37" },
+]
+panels = [
+  { u = [1.1, 5.0], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [6.4, 10.6], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [11, 3] },
+  { u = [12.0, 15.9], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [17.4, -17.4], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [7, 3] },
+  { u = [-15.9, -12.0], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [-10.6, -6.4], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [11, 3] },
+  { u = [-5.0, -1.1], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [0.3, 16.6], v = [0.0, 0.95], out = 0.03, finish = "Paint 2c4038" },
+  { u = [-16.6, -0.3], v = [0.0, 0.95], out = 0.03, finish = "Paint 2c4038" },
+]
+signs = [
+  { text = "URBAN FARMER", at = [2.9], v = 2.95, h = 0.33, out = 0.14, font = "Sans", color = "d9b25a", lit = true },
+  { text = "THE OXFORD HOTEL", at = [-8.5], v = 4.05, h = 0.24, out = 0.12, font = "Sans", color = "e0d2a4" },
+]
+lamps = [{ at = [2.9, 8.5, 14.1, -14.1, -8.5, -2.9], v = 4.77, color = "26282a" }]
+gates = [{ at = [18.7], w = 4.6, h = 3.9, out = 3.2, text = "OXFORD", color = "23282a" }]
+
+# Wazee Street.
+[[building.front]]
+lines = [[[59.9, -82.9], [82.3, -60.2]]]
+v = [0.0, 20.82]
+walls = [[4.5, "Paint 2f3842"], [27.3, "BrickTan 805646"]]
+rows = [
+  { at = { n = 6, inset = [0.3, 0.3] }, v = 1.0, w = 4.4, h = 2.9, glass = "Shop", frame = "2c4038", lights = [3, 2] },
+  { at = { n = 6, inset = [0.3, 0.3], each = 2, step = 1.8 }, v = 5.41, w = 1.15, h = 2.3, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.28, out = 0.02, key = 0.36 } },
+  { at = { n = 6, inset = [0.3, 0.3], each = 2, step = 1.8 }, v = 9.03, w = 1.15, h = 2.24, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.28, out = 0.02, key = 0.36 } },
+  { at = { n = 6, inset = [0.3, 0.3], each = 2, step = 1.8 }, v = 12.54, w = 1.15, h = 2.24, rise = 0.58, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.34, out = 0.06 } },
+  { at = { n = 6, inset = [0.3, 0.3], each = 2, step = 1.8 }, v = 15.99, w = 1.15, h = 2.01, frame = "c9c2b0", sill = "Stucco 9a5644", hood = { finish = "BrickTan 6d493c", thick = 0.28, out = 0.02, key = 0.36 } },
+]
+bands = [
+  { v = 3.95, steps = [[0.45, 0.1], [0.1, 0.22]], finish = "Paint 2f3842" },
+  { v = 4.5, steps = [[0.35, 0.12]], finish = "Matte b0705c" },
+  { v = 8.45, steps = [[0.14, 0.05]], finish = "BrickTan 6d493c" },
+  { v = 11.96, steps = [[0.14, 0.06], [0.1, 0.1]], finish = "BrickTan 6d493c" },
+  { v = 14.03, steps = [[0.12, 0.04]], finish = "Stucco 9a5644" },
+  { v = 15.41, steps = [[0.14, 0.06], [0.1, 0.1]], finish = "BrickTan 6d493c" },
+  { v = 18.58, steps = [[0.14, 0.08], [0.12, 0.16]], finish = "BrickTan 6d493c" },
+  { v = 20.7, steps = [[0.14, 0.12]], finish = "BrickTan 6e4236" },
+]
+teeth = [{ v = 18.29, size = [0.16, 0.25, 0.08], step = 0.4, finish = "BrickTan 805646" }]
+piers = [
+  { at = [0.35, 5.5, 10.72, 15.95, -10.72, -5.5, -0.35], w = 0.7, v = [18.63, 21.62], out = 0.14, finish = "BrickTan 805646", cap = 0.14 },
+  { at = [0.3, 5.5, 10.72, 15.95, -10.72, -5.5, -0.3], w = 0.45, v = [0.0, 4.0], out = 0.1, finish = "Paint 262e37" },
+]
+panels = [
+  { u = [1.0, 4.9], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [6.1, 10.1], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [11.3, 15.4], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [-15.4, -11.3], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [-10.1, -6.1], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { u = [-4.9, -1.0], v = [19.04, 20.42], out = 0.06, finish = "BrickTan 6d493c", holes = [10, 3] },
+  { v = [0.0, 0.95], out = 0.03, finish = "Paint 2c4038" },
+]
+signs = [{ text = "URBAN FARMER", at = [-2.95], v = 2.95, h = 0.33, out = 0.14, font = "Sans", color = "d9b25a", lit = true }]
+lamps = [{ at = { n = 6, inset = [0.3, 0.3] }, v = 4.77, color = "26282a" }]
+
+[[building]]
+name = "Brick block at 17th and Wazee"
+address = "1601-1625 17th Street"
+evidence = """Photos of 2008 and December 2025 show the upper floors at an
+angle and the green awnings.  The count of windows is an estimate."""
+sources = [
+  "reference-images/downtown-streets/wynkoop-17th.jpg",
+  "reference-images/union-station-facing/oxford-wazee-corner-2025.jpg",
+]
+side = "BrickRed 9c553e"
+coping = "Matte 9c4030"
+part = [{ at = [86.0, -24.0], height = 12.7, fronts = true, parapet = 0.8 }]
+
+[[building.front]]
+lines = [[[72.4, -18.1], [100.2, -44.1]], [[100.2, -44.1], [116.6, -27.7]]]
+v = [0.0, 12.8]
+walls = [[4.0, "Paint 2f5a4c"], [30.0, "BrickRed a5542f"]]
+rows = [
+  { at = { n = 7, inset = [0.5, 0.5], each = 2, step = 1.5 }, v = 0.7, w = 1.36, h = 2.7, glass = "Shop", frame = "2f5a4c" },
+  { at = { n = 7, inset = [0.5, 0.5], each = 2, step = 1.6 }, v = 5.1, w = 0.95, h = 2.2, rise = 0.14, frame = "3b4a44", hood = { finish = "Stucco d2c7b0", thick = 0.22, out = 0.05 } },
+  { at = { n = 7, inset = [0.5, 0.5], each = 2, step = 1.6 }, v = 8.8, w = 0.95, h = 2.1, rise = 0.14, frame = "3b4a44", hood = { finish = "Stucco d2c7b0", thick = 0.22, out = 0.05 } },
+]
+bands = [
+  { v = 3.7, steps = [[0.3, 0.1], [0.12, 0.22]], finish = "Paint 2f5a4c" },
+  { v = 4.9, steps = [[0.2, 0.08]], finish = "Stucco d2c7b0" },
+  { v = 7.0, steps = [[0.16, 0.05]], finish = "Stucco d2c7b0" },
+  { v = 8.6, steps = [[0.2, 0.08]], finish = "Stucco d2c7b0" },
+  { v = 10.6, steps = [[0.16, 0.05]], finish = "Stucco d2c7b0" },
+  { v = 11.9, steps = [[0.14, 0.12], [0.14, 0.2]], finish = "BrickRed a5542f" },
+  { v = 12.55, steps = [[0.14, 0.24], [0.14, 0.32]], finish = "Matte d8cfae" },
+]
+teeth = [{ v = 11.45, size = [0.16, 0.45, 0.1], step = 0.38, finish = "BrickRed a5542f" }]
+piers = [
+  { at = [0.35, -0.35], w = 0.7, v = [0.0, 12.0], out = 0.1, finish = "BrickRed a5542f" },
+]
+awnings = [{ at = { n = 7, inset = [0.5, 0.5] }, w = 3.3, v = [2.7, 3.75], out = 1.1, cloth = "23866a" }]
+
+[[building]]
+name = "1660 Wynkoop Building"
+address = "1660 Wynkoop Street"
+evidence = """Photos of 2014 to 2016 show the front, the end wall, and the
+tower.  The survey gives the parking levels a gable where the roof is flat."""
+sources = [
+  "reference-images/union-station/5138-denver-union-station-13.jpg",
+  "reference-images/union-station/union-station-plaza-23980633562.jpg",
+]
+side = "BrickTan 8f7458"
+coping = "Matte 8a7866"
+part = [
+  { at = [-21.0, -55.0], height = 23.7, fronts = true, blind = true },
+  { at = [8.0, -70.0], blind = true },
+  { at = [-10.0, -68.0], blind = true, side = "BrickTan 8f7458" },
+]
+
+[[building.front]]
+lines = [[[-11.4, -39.8], [-39.1, -68.2]]]
+v = [0.0, 23.7]
+walls = [[4.4, "Stone 9b8d7a"], [30.0, "BrickTan a18569"]]
+rows = [
+  { at = { n = 5, inset = [1.2, 1.2] }, v = 0.1, w = 5.4, h = 3.4, glass = "Shop", lights = [4, 2], recess = 0.9, frame = "2b3a36" },
+  { at = { n = 5, inset = [1.2, 1.2], each = 3, step = 1.85 }, v = 5.3, w = 1.5, h = 2.2, kind = "void" },
+  { at = { n = 5, inset = [1.2, 1.2], each = 3, step = 1.85 }, v = 8.4, w = 1.5, h = 2.2, kind = "void" },
+  { at = { n = 5, inset = [1.2, 1.2], each = 3, step = 1.85 }, v = 11.5, w = 1.5, h = 2.2, kind = "void" },
+  { at = { n = 5, inset = [1.2, 1.2], each = 3, step = 1.85 }, v = 14.6, w = 1.5, h = 2.2, kind = "void" },
+  { at = { n = 5, inset = [1.2, 1.2], each = 3, step = 1.85 }, v = 17.7, w = 1.5, h = 2.2, kind = "void" },
+]
+bands = [
+  { v = 4.2, steps = [[0.35, 0.15]], finish = "Stucco 9b8d7a" },
+  { v = 23.5, steps = [[0.25, 0.1]], finish = "Matte 8a7866" },
+]
+panels = [{ u = [1.0, 7.4], v = [3.5, 3.85], out = 3.2, finish = "Matte d8d6d0" }]
+signs = [{ text = "1660 WYNKOOP", at = [4.2], v = 3.95, h = 0.34, out = 0.2, font = "Sans", color = "e8e4da", lit = true }]
+
+# Office floors, set back above the parking levels.
+[[building.front]]
+lines = [[[-6.4, -44.7], [-34.2, -73.1]]]
+v = [23.0, 38.0]
+walls = [[50.0, "BrickTan a18569"]]
+rows = [
+  { at = { n = 7, inset = [0.6, 0.6], each = 3, step = 1.45 }, v = 25.7, w = 1.2, h = 1.9, glass = "Office" },
+  { at = { n = 7, inset = [0.6, 0.6], each = 3, step = 1.45 }, v = 29.7, w = 1.2, h = 1.9, glass = "Office" },
+  { at = { n = 7, inset = [0.6, 0.6], each = 3, step = 1.45 }, v = 33.7, w = 1.2, h = 1.9, glass = "Office" },
+]
+bands = [{ v = 37.8, steps = [[0.25, 0.1]], finish = "Matte 8a7866" }]
+
+[[building]]
+name = "Union Square and Barteldes, Hartig Building"
+address = "1600 to 1624 Wynkoop Street"
+evidence = """Two photos show these fronts from far away: brick, four floors of
+wide windows with many panes.  The ground floor is a guess."""
+sources = ["reference-images/union-station/5138-denver-union-station-13.jpg"]
+side = "BrickRed 9c5a42"
+coping = "Matte 8a7a68"
+part = [
+  { at = [-40.0, -77.0], height = 21.2, fronts = true },
+  { at = [-54.0, -89.0], height = 19.6 },
+]
+
+[[building.front]]
+lines = [[[-39.1, -68.2], [-49.8, -78.8]], [[-49.8, -78.8], [-60.8, -89.8]]]
+v = [0.0, 19.6]
+walls = [[1.0, "Stone 9b8d7a"], [30.0, "BrickRed ad5b3c"]]
+rows = [
+  { at = { n = 4, inset = [0.4, 0.4] }, v = 0.8, w = 2.6, h = 3.1, glass = "Shop", lights = [3, 2] },
+  { at = { n = 4, inset = [0.4, 0.4] }, v = 5.5, w = 2.5, h = 2.3, lights = [3, 3], glass = "Office", sill = "Stucco 9b8d7a" },
+  { at = { n = 4, inset = [0.4, 0.4] }, v = 9.2, w = 2.5, h = 2.3, lights = [3, 3], glass = "Office", sill = "Stucco 9b8d7a" },
+  { at = { n = 4, inset = [0.4, 0.4] }, v = 12.9, w = 2.5, h = 2.3, lights = [3, 3], glass = "Office", sill = "Stucco 9b8d7a" },
+  { at = { n = 4, inset = [0.4, 0.4] }, v = 16.4, w = 2.5, h = 1.9, lights = [3, 2], glass = "Office", sill = "Stucco 9b8d7a" },
+]
+bands = [
+  { v = 4.4, steps = [[0.12, 0.08], [0.25, 0.16]], finish = "Stucco 9b8d7a" },
+  { v = 18.9, steps = [[0.15, 0.1], [0.2, 0.2], [0.4, 0.12]], finish = "BrickRed ad5b3c" },
+]
+teeth = [{ v = 18.6, size = [0.16, 0.3, 0.09], step = 0.4, finish = "BrickRed ad5b3c" }]
+
+[[building]]
+name = "Streetcar barns on Wynkoop"
+address = "1701 to 1719 Wynkoop Street"
+evidence = """A photo of December 2007 shows both fronts.  The survey makes one
+strip of them, so the crest here draws the gable."""
+sources = ["reference-images/downtown-streets/lodo-arch-pc230158.jpg"]
+side = "BrickRed 96503a"
+coping = "Matte 6b6f70"
+part = [
+  { at = [73.5, 42.0], height = 13.6, fronts = true, parapet = 0.4 },
+  { at = [72.0, 39.0], height = 13.6, parapet = 0.4 },
+  { at = [85.5, 47.0], side = "Matte 7d5a55" },
+  { at = [102.0, 33.0] },
+]
+
+# The gabled car barn beside the building at 17th.
+[[building.front]]
+lines = [[[79.4, 51.0], [67.6, 39.3]]]
+v = [0.0, 13.4]
+walls = [[30.0, "BrickRed 9e4d35"]]
+crest = [[0.0, 13.5], [3.5, 15.2], [8.3, 16.4], [13.1, 15.4], [16.6, 14.0]]
+coping = "Matte 5f6668"
+rows = [
+  { at = [2.2], v = 0.9, w = 1.3, h = 2.3, rise = 0.3, glass = "Shop", frame = "3f5560" },
+  { at = [8.3], v = 0.3, w = 2.8, h = 3.0, rise = 1.0, kind = "door", glass = "Shop", frame = "3f5560" },
+  { at = [14.2], v = 0.9, w = 2.0, h = 2.2, glass = "Shop", frame = "3f5560" },
+  { at = [2.2], v = 4.6, w = 1.0, h = 2.2, rise = 0.5, frame = "3f5560", sill = "Stucco 82786a", hood = { finish = "BrickRed 8c4430", thick = 0.36, out = 0.03 } },
+  { at = [8.3, 14.0], v = 4.6, w = 2.0, h = 2.3, rise = 1.0, lights = [3, 2], frame = "3f5560", sill = "Stucco 82786a", hood = { finish = "BrickRed 8c4430", thick = 0.45, out = 0.03 } },
+  { at = [8.3, 14.0], v = 7.9, w = 2.0, h = 2.3, rise = 1.0, lights = [3, 2], frame = "3f5560", sill = "Stucco 82786a", hood = { finish = "BrickRed 8c4430", thick = 0.45, out = 0.03 } },
+  { at = [2.2, 14.0], v = 10.6, w = 0.85, h = 2.2, rise = 0.14, frame = "3f5560", sill = "Stucco 82786a" },
+  { at = [8.3], v = 11.0, w = 2.0, h = 2.1, rise = 1.0, lights = [3, 2], frame = "3f5560", sill = "Stucco 82786a", hood = { finish = "BrickRed 8c4430", thick = 0.45, out = 0.03 } },
+]
+panels = [{ u = [6.0, 10.6], v = [3.5, 3.95], out = 0.5, finish = "Paint 4c5a60" }]
+patios = [{ u = [10.4, 0.0], out = 2.4, h = 0.5, rail = "5c6163" }]
+
+# Flat front with square windows.
+[[building.front]]
+lines = [[[91.2, 62.7], [79.4, 51.0]]]
+v = [0.0, 14.4]
+walls = [[30.0, "BrickRed 8f412e"]]
+rows = [
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 0.8, w = 1.45, h = 2.2, glass = "Shop", lights = [2, 2], frame = "3f5560", sill = "Matte 5b646a", hood = { finish = "Matte 5b646a", thick = 0.25 } },
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 4.3, w = 1.45, h = 2.1, lights = [2, 2], frame = "3f5560", sill = "Matte 5b646a", hood = { finish = "Matte 5b646a", thick = 0.25 } },
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 7.6, w = 1.45, h = 2.1, lights = [2, 2], frame = "3f5560", sill = "Matte 5b646a", hood = { finish = "Matte 5b646a", thick = 0.25 } },
+  { at = { n = 6, inset = [0.4, 0.4] }, v = 10.6, w = 1.45, h = 1.8, lights = [2, 2], frame = "3f5560", sill = "Matte 5b646a", hood = { finish = "Matte 5b646a", thick = 0.25 } },
+]
+bands = [{ v = 14.0, steps = [[0.15, 0.08], [0.25, 0.16]], finish = "BrickRed 8f412e" }]
+teeth = [{ v = 13.2, size = [0.17, 0.5, 0.1], step = 0.55, finish = "BrickRed 8f412e" }]
+awnings = [{ at = [9.6, 12.3], w = 2.4, v = [2.5, 3.5], out = 1.3, cloth = "1a1b1e" }]
+patios = [{ u = [0.6, 0.0], out = 2.4, h = 0.5, rail = "5c6163" }]
+
+[[building]]
+name = "Edward W. Wynkoop Building"
+address = "1738 Wynkoop Street"
+evidence = """A photo of December 2007 shows the upper floors at an angle.  The
+ground floor is a guess."""
+sources = ["reference-images/downtown-streets/lodo-arch-pc230158.jpg"]
+side = "BrickRed a8866a"
+coping = "Stone 82786a"
+part = [{ at = [97.5, 66.0], height = 18.3, fronts = true }]
+
+[[building.front]]
+lines = [[[102.0, 73.9], [91.2, 62.7]]]
+v = [0.0, 18.3]
+walls = [[4.6, "Stone 7d5546"], [30.0, "BrickRed 703a30"]]
+rows = [
+  { at = { n = 3, inset = [0.5, 0.5] }, v = 0.6, w = 3.4, h = 3.0, glass = "Shop", lights = [3, 2], frame = "2f2622" },
+  { at = { n = 3, inset = [0.5, 0.5], each = 3, step = 1.25 }, v = 5.4, w = 0.95, h = 2.3, rise = 0.14, frame = "2f2622", sill = "Stucco 82786a", hood = { finish = "BrickRed 61322a", thick = 0.25, out = 0.04 } },
+  { at = { n = 3, inset = [0.5, 0.5], each = 3, step = 1.25 }, v = 9.3, w = 0.95, h = 2.3, rise = 0.14, frame = "2f2622", sill = "Stucco 82786a", hood = { finish = "BrickRed 61322a", thick = 0.25, out = 0.04 } },
+  { at = { n = 3, inset = [0.5, 0.5], each = 3, step = 1.25 }, v = 13.1, w = 0.95, h = 1.9, rise = 0.14, frame = "2f2622", sill = "Stucco 82786a", hood = { finish = "BrickRed 61322a", thick = 0.25, out = 0.04 } },
+]
+bands = [
+  { v = 4.6, steps = [[0.25, 0.12]], finish = "Stucco 7d5546" },
+  { v = 12.3, steps = [[0.14, 0.08]], finish = "BrickRed 703a30" },
+  { v = 17.2, steps = [[0.14, 0.12], [0.2, 0.22], [0.75, 0.14]], finish = "BrickRed 703a30" },
+]
+teeth = [{ v = 16.2, size = [0.2, 1.0, 0.12], step = 0.5, finish = "BrickRed 703a30" }]
+piers = [
+  { at = [0.35, 5.35, -5.35, -0.35], w = 0.7, v = [4.85, 17.3], out = 0.12, finish = "BrickRed 703a30" },
+]
+
+[[building]]
+name = "J. S. Brown Mercantile Building"
+address = "1634 18th Street"
+evidence = """Photos of 2007 and 2008 show both fronts.  The brewery's signs are
+from 2008."""
+sources = [
+  "reference-images/downtown-streets/wynkoop.jpg",
+  "reference-images/downtown-streets/lodo-arch-pc230158.jpg",
+]
+side = "BrickRed 9c4a33"
+coping = "Stone 82786a"
+part = [
+  { at = [126.0, 92.0], height = 21.4, fronts = true, parapet = 0.7 },
+  { at = [115.5, 73.5], height = 24.5, blind = true },
+]
+
+[[building.front]]
+lines = [[[150.7, 78.6], [128.8, 100.5]]]
+v = [0.0, 21.4]
+walls = [[1.3, "Stone 8f6050"], [30.0, "BrickRed 8f4029"]]
+rows = [
+  { at = { n = 7, inset = [0.6, 0.6] }, v = 1.55, w = 2.0, h = 2.9, rise = 1.0, glass = "Shop", frame = "1d4a3a", lights = [1, 2], recess = 0.35, hood = { finish = "BrickRed 7e3824", thick = 0.8, out = 0.04 } },
+  { at = { n = 7, inset = [0.6, 0.6] }, v = 6.0, w = 1.15, h = 2.2, rise = 0.16, frame = "1d4a3a", sill = "Paint 1d4a3a", hood = { finish = "BrickRed 7e3824", thick = 0.45, out = 0.03 } },
+  { at = { n = 7, inset = [0.6, 0.6] }, v = 9.6, w = 1.15, h = 2.2, rise = 0.16, frame = "1d4a3a", sill = "Paint 1d4a3a", hood = { finish = "BrickRed 7e3824", thick = 0.45, out = 0.03 } },
+  { at = { n = 7, inset = [0.6, 0.6] }, v = 13.2, w = 1.15, h = 1.9, rise = 0.16, frame = "1d4a3a", sill = "Paint 1d4a3a", hood = { finish = "BrickRed 7e3824", thick = 0.45, out = 0.03 } },
+  { at = { n = 7, inset = [0.6, 0.6] }, v = 16.75, w = 1.1, h = 2.1, rise = 0.55, frame = "1d4a3a", hood = { finish = "BrickRed 7e3824", thick = 0.5, out = 0.07 } },
+]
+bands = [
+  { v = 1.2, steps = [[0.3, 0.1]], finish = "Stucco 9a6652" },
+  { v = 5.45, steps = [[0.35, 0.14], [0.06, 0.2]], finish = "Stucco 9a6652" },
+  { v = 16.3, steps = [[0.3, 0.12], [0.06, 0.18]], finish = "Stucco 9a6652" },
+  { v = 20.5, steps = [[0.2, 0.18], [0.2, 0.28]], finish = "BrickRed 8f4029" },
+  { v = 21.1, steps = [[0.35, 0.55]], finish = "Stucco 82786a" },
+]
+teeth = [
+  { v = 19.8, size = [0.2, 0.7, 0.12], step = 0.45, finish = "BrickRed 8f4029" },
+]
+piers = [
+  { at = { n = 8, inset = [-1.85, -1.85] }, w = 1.5, v = [5.8, 16.2], out = 0.12, finish = "BrickRed 8f4029" },
+]
+signs = [{ text = "WYNKOOP BREWING COMPANY", at = [14.6], v = 4.95, h = 0.36, out = 0.03, font = "Sans", color = "e6e0d2" }]
+awnings = [{ at = [15.5], w = 3.0, v = [2.75, 4.7], out = 1.5, cloth = "17613f" }]
+
+[[building.front]]
+lines = [[[128.8, 100.5], [102.0, 73.9]]]
+v = [0.0, 21.4]
+walls = [[1.3, "Stone 8f6050"], [30.0, "BrickRed 8f4029"]]
+rows = [
+  { at = { n = 9, inset = [0.6, 0.6] }, v = 1.55, w = 2.0, h = 2.9, rise = 1.0, glass = "Shop", frame = "1d4a3a", lights = [1, 2], recess = 0.35, hood = { finish = "BrickRed 7e3824", thick = 0.8, out = 0.04 } },
+  { at = { n = 9, inset = [0.6, 0.6] }, v = 6.0, w = 1.15, h = 2.2, rise = 0.16, frame = "1d4a3a", sill = "Paint 1d4a3a", hood = { finish = "BrickRed 7e3824", thick = 0.45, out = 0.03 } },
+  { at = { n = 9, inset = [0.6, 0.6] }, v = 9.6, w = 1.15, h = 2.2, rise = 0.16, frame = "1d4a3a", sill = "Paint 1d4a3a", hood = { finish = "BrickRed 7e3824", thick = 0.45, out = 0.03 } },
+  { at = { n = 9, inset = [0.6, 0.6] }, v = 13.2, w = 1.15, h = 1.9, rise = 0.16, frame = "1d4a3a", sill = "Paint 1d4a3a", hood = { finish = "BrickRed 7e3824", thick = 0.45, out = 0.03 } },
+  { at = { n = 9, inset = [0.6, 0.6] }, v = 16.75, w = 1.1, h = 2.1, rise = 0.55, frame = "1d4a3a", hood = { finish = "BrickRed 7e3824", thick = 0.5, out = 0.07 } },
+]
+bands = [
+  { v = 1.2, steps = [[0.3, 0.1]], finish = "Stucco 9a6652" },
+  { v = 5.45, steps = [[0.35, 0.14], [0.06, 0.2]], finish = "Stucco 9a6652" },
+  { v = 16.3, steps = [[0.3, 0.12], [0.06, 0.18]], finish = "Stucco 9a6652" },
+  { v = 20.5, steps = [[0.2, 0.18], [0.2, 0.28]], finish = "BrickRed 8f4029" },
+  { v = 21.1, steps = [[0.35, 0.55]], finish = "Stucco 82786a" },
+]
+teeth = [
+  { v = 19.8, size = [0.2, 0.7, 0.12], step = 0.45, finish = "BrickRed 8f4029" },
+]
+piers = [
+  { at = { n = 10, inset = [-1.55, -1.55] }, w = 1.3, v = [5.8, 16.2], out = 0.12, finish = "BrickRed 8f4029" },
+]
+signs = [{ text = "WYNKOOP BREWING CO.", at = [11.5], v = 4.6, h = 0.5, out = 0.5, font = "Sans", color = "b3261e", lit = true }]
+awnings = [{ at = [18.4], w = 34.0, v = [3.5, 4.4], out = 2.6, cloth = "5a5f61" }]
+
+[[building]]
+name = "Jax Fish House"
+address = "1539 17th Street"
+evidence = """Photos of 2016 to 2026 show the painted brick and the signs from
+an angle.  The windows on 17th are estimates."""
+sources = ["reference-images/union-station-facing/barth-hotel-2009.jpg"]
+side = "BrickPainted 4b3a42"
+coping = "Matte 3a3034"
+part = [{ at = [127.0, -65.0], height = 9.5, fronts = true }]
+
+[[building.front]]
+lines = [[[123.0, -55.0], [117.4, -60.6]], [[117.4, -60.6], [144.4, -87.4]]]
+v = [0.0, 9.5]
+walls = [[30.0, "BrickPainted 54414a"]]
+rows = [
+  { at = { n = 3, inset = [0.4, 0.4] }, v = 0.7, w = 1.9, h = 2.5, glass = "Shop", lights = [2, 2] },
+  { at = { n = 3, inset = [0.4, 0.4] }, v = 5.1, w = 1.1, h = 2.2, rise = 0.18, frame = "cfc8ba", hood = { finish = "BrickPainted 46363e", thick = 0.3, out = 0.05 } },
+]
+bands = [
+  { v = 4.2, steps = [[0.2, 0.12], [0.1, 0.2]], finish = "Matte 3a3034" },
+  { v = 8.9, steps = [[0.15, 0.12], [0.25, 0.28], [0.25, 0.34]], finish = "Matte 3a3034" },
+]
+teeth = [{ v = 8.5, size = [0.18, 0.4, 0.12], step = 0.45, finish = "BrickPainted 54414a" }]
+awnings = [{ at = { n = 3, inset = [0.4, 0.4] }, w = 2.3, v = [2.9, 3.9], out = 1.1, cloth = "1f5a44" }]
+signs = [{ text = "JAX FISH HOUSE", at = [0.45], v = 8.2, h = 0.34, font = "Sans", color = "f2efe6", lit = true, blade = "32262b" }]
+
+[[building]]
+name = "Barth Hotel"
+address = "1514 17th Street"
+evidence = """A photo of 2009 shows both fronts whole."""
+sources = ["reference-images/union-station-facing/barth-hotel-2009.jpg"]
+side = "BrickRed 7a4436"
+coping = "Matte bdb5a7"
+part = [{ at = [139.0, -127.0], height = 19.4, fronts = true, parapet = 0.6 }]
+
+[[building.front]]
+lines = [[[158.5, -134.9], [131.2, -108.2]]]
+v = [0.0, 19.4]
+walls = [[4.7, "Paint 3f4a48"], [30.0, "BrickRed 7d4634"]]
+rows = [
+  { at = { centers = [3.78, 11.34, 18.9, -11.34, -3.78], each = 3, step = 2.05 }, v = 0.6, w = 1.7, h = 3.3, glass = "Shop", frame = "3f4a48" },
+  { at = { centers = [3.78, 18.9, -3.78], each = 3, step = 1.9 }, v = 5.8, w = 1.05, h = 2.6, rise = 0.52, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.3, out = 0.08, key = 0.42 } },
+  { at = { centers = [11.34, -11.34], each = 2, step = 2.0 }, v = 5.8, w = 1.05, h = 2.6, rise = 0.52, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.3, out = 0.08, key = 0.42 } },
+  { at = { centers = [3.78, -3.78], each = 3, step = 1.9 }, v = 10.1, w = 1.05, h = 2.5, rise = 0.25, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.3, out = 0.08, key = 0.42 } },
+  { at = { centers = [11.34, 18.9, -11.34], each = 2, step = 2.0 }, v = 10.1, w = 1.05, h = 2.5, rise = 0.25, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.3, out = 0.08, key = 0.42 } },
+  { at = { centers = [3.78, -3.78], each = 5, step = 1.12 }, v = 14.3, w = 0.75, h = 2.0, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.25, out = 0.05 } },
+  { at = { centers = [18.9], each = 4, step = 1.12 }, v = 14.3, w = 0.75, h = 2.0, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.25, out = 0.05 } },
+  { at = { centers = [11.34, -11.34], each = 2, step = 2.0 }, v = 14.3, w = 0.75, h = 2.0, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.25, out = 0.05 } },
+]
+bands = [
+  { v = 4.4, steps = [[0.25, 0.14], [0.12, 0.24]], finish = "Matte 56605c" },
+  { v = 5.45, steps = [[0.3, 0.07]], finish = "Stucco 9b8d7a" },
+  { v = 7.3, steps = [[0.28, 0.05]], finish = "Stucco 9b8d7a" },
+  { v = 9.7, steps = [[0.3, 0.07]], finish = "Stucco 9b8d7a" },
+  { v = 13.9, steps = [[0.3, 0.07]], finish = "Stucco 9b8d7a" },
+  { v = 18.4, steps = [[0.2, 0.3], [0.3, 0.75], [0.3, 0.95]], finish = "Matte bdb5a7" },
+]
+teeth = [{ v = 17.5, size = [0.2, 0.9, 0.7], step = 0.78, finish = "Matte bdb5a7" }]
+piers = [
+  { at = [0.4, 7.56, 15.12, -15.12, -7.56, -0.4], w = 0.75, v = [0.0, 4.4], out = 0.1, finish = "BrickRed 7d4634" },
+  { at = [0.4, 7.56, 15.12, -15.12, -7.56, -0.4], w = 0.75, v = [4.8, 17.5], out = 0.12, finish = "BrickRed 7d4634" },
+  { at = [0.4, 7.56, 15.12, -15.12, -7.56, -0.4], w = 0.75, v = [17.5, 20.1], out = 0.95, finish = "Matte bdb5a7", cap = 0.2 },
+]
+
+[[building.front]]
+lines = [[[147.2, -146.2], [158.5, -134.9]]]
+v = [0.0, 19.4]
+walls = [[4.7, "Paint 3f4a48"], [30.0, "BrickRed 7d4634"]]
+rows = [
+  { at = { centers = [3.9, -3.9], each = 3, step = 2.05 }, v = 0.6, w = 1.7, h = 3.3, glass = "Shop", frame = "3f4a48" },
+  { at = { centers = [3.9, -3.9], each = 3, step = 1.9 }, v = 5.8, w = 1.05, h = 2.6, rise = 0.52, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.3, out = 0.08, key = 0.42 } },
+  { at = { centers = [3.9, -3.9], each = 3, step = 1.9 }, v = 10.1, w = 1.05, h = 2.5, rise = 0.25, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.3, out = 0.08, key = 0.42 } },
+  { at = { centers = [3.9, -3.9], each = 5, step = 1.12 }, v = 14.3, w = 0.75, h = 2.0, frame = "ddd8cc", hood = { finish = "Stucco 9b8d7a", thick = 0.25, out = 0.05 } },
+]
+bands = [
+  { v = 4.4, steps = [[0.25, 0.14], [0.12, 0.24]], finish = "Matte 56605c" },
+  { v = 5.45, steps = [[0.3, 0.07]], finish = "Stucco 9b8d7a" },
+  { v = 7.3, steps = [[0.28, 0.05]], finish = "Stucco 9b8d7a" },
+  { v = 9.7, steps = [[0.3, 0.07]], finish = "Stucco 9b8d7a" },
+  { v = 13.9, steps = [[0.3, 0.07]], finish = "Stucco 9b8d7a" },
+  { v = 18.4, steps = [[0.2, 0.3], [0.3, 0.75], [0.3, 0.95]], finish = "Matte bdb5a7" },
+]
+teeth = [{ v = 17.5, size = [0.2, 0.9, 0.7], step = 0.78, finish = "Matte bdb5a7" }]
+piers = [
+  { at = [0.4, 7.8, -0.4], w = 0.75, v = [0.0, 4.4], out = 0.1, finish = "BrickRed 7d4634" },
+  { at = [0.4, 7.8, -0.4], w = 0.75, v = [4.8, 17.5], out = 0.12, finish = "BrickRed 7d4634" },
+  { at = [0.4, 7.8, -0.4], w = 0.75, v = [17.5, 20.1], out = 0.95, finish = "Matte bdb5a7", cap = 0.2 },
+]
+
+[[building]]
+name = "Fifteen50"
+address = "1550 17th Street"
+evidence = """Photos of 2008 and 2009 show the front on 17th at an angle and the
+bowed glass corner at Wazee from afar.  The counts of windows, the ground
+floor, and the front on Wazee are estimates."""
+sources = [
+  "reference-images/union-station-facing/barth-hotel-2009.jpg",
+  "reference-images/downtown-streets/wynkoop-17th.jpg",
+]
+side = "ConcretePanel a09080"
+coping = "Matte 8d8072"
+part = [
+  { at = [95.7, -94.9], height = 24.6, fronts = true, parapet = 1.7 },
+  { at = [103.8, -99.1] },
+]
+
+# 17th Street and Wazee Street beside the bow.
+[[building.front]]
+lines = [[[127.0, -104.9], [116.6, -94.5]], [[110.5, -88.6], [102.1, -80.3]], [[98.0, -80.2], [83.4, -94.9]], [[77.6, -100.7], [57.5, -120.8]]]
+v = [0.0, 24.6]
+walls = [[50.0, "ConcretePanel a09080"]]
+rows = [
+  { at = { n = 3, inset = [0.5, 0.5] }, v = 0.5, w = 3.0, h = 3.3, glass = "Shop", frame = "2b2e30", lights = [3, 1] },
+  { at = { n = 3, inset = [0.5, 0.5], each = 2, step = 1.75 }, v = 5.6, w = 1.5, h = 3.3, glass = "Office", frame = "2b2e30", lights = [1, 2], hood = { finish = "Matte 33373a", thick = 0.52, out = 0.01 } },
+  { at = { n = 3, inset = [0.5, 0.5], each = 2, step = 1.75 }, v = 9.4, w = 1.5, h = 3.3, glass = "Office", frame = "2b2e30", lights = [1, 2], hood = { finish = "Matte 33373a", thick = 0.52, out = 0.01 } },
+  { at = { n = 3, inset = [0.5, 0.5], each = 2, step = 1.75 }, v = 13.2, w = 1.5, h = 3.3, glass = "Office", frame = "2b2e30", lights = [1, 2], hood = { finish = "Matte 33373a", thick = 0.52, out = 0.01 } },
+  { at = { n = 3, inset = [0.5, 0.5], each = 2, step = 1.75 }, v = 17.0, w = 1.5, h = 3.3, glass = "Office", frame = "2b2e30", lights = [1, 2] },
+  { at = { n = 3, inset = [0.5, 0.5], each = 2, step = 1.75 }, v = 21.5, w = 1.25, h = 1.7, glass = "Office", frame = "2b2e30", lights = [1, 1] },
+]
+bands = [
+  { v = 4.7, steps = [[0.35, 0.14]], finish = "ConcretePanel 8f8172" },
+  { v = 20.8, steps = [[0.25, 0.12]], finish = "ConcretePanel 8f8172" },
+]
+piers = [{ at = { n = 4, inset = [-1.3, -1.3] }, w = 0.8, v = [0.0, 26.3], out = 0.18, finish = "ConcretePanel a09080" }]
+awnings = [{ at = { n = 3, inset = [0.5, 0.5] }, w = 3.2, v = [3.7, 4.2], out = 1.2, cloth = "2c2f31" }]
+
+# Balconies between the two halves.
+[[building.front]]
+lines = [[[116.0, -95.1], [109.9, -89.2]]]
+v = [0.0, 24.6]
+walls = [[50.0, "ConcretePanel 978878"]]
+rows = [
+  { at = { n = 2 }, v = 0.3, w = 3.0, h = 3.5, glass = "Shop", frame = "2b2e30", lights = [3, 1] },
+  { at = { n = 2 }, v = 5.5, w = 2.6, h = 2.7, glass = "Office", frame = "2b2e30", lights = [2, 1] },
+  { at = { n = 2 }, v = 9.3, w = 2.6, h = 2.7, glass = "Office", frame = "2b2e30", lights = [2, 1] },
+  { at = { n = 2 }, v = 13.1, w = 2.6, h = 2.7, glass = "Office", frame = "2b2e30", lights = [2, 1] },
+  { at = { n = 2 }, v = 16.9, w = 2.6, h = 2.7, glass = "Office", frame = "2b2e30", lights = [2, 1] },
+  { at = { n = 2 }, v = 20.7, w = 2.6, h = 2.4, glass = "Office", frame = "2b2e30", lights = [2, 1] },
+]
+panels = [
+  { u = [0.6, -0.6], v = [5.15, 5.35], out = 1.1, finish = "ConcretePanel 8f8172" },
+  { u = [0.6, -0.6], v = [8.95, 9.15], out = 1.1, finish = "ConcretePanel 8f8172" },
+  { u = [0.6, -0.6], v = [12.75, 12.95], out = 1.1, finish = "ConcretePanel 8f8172" },
+  { u = [0.6, -0.6], v = [16.55, 16.75], out = 1.1, finish = "ConcretePanel 8f8172" },
+  { u = [0.6, -0.6], v = [20.35, 20.55], out = 1.1, finish = "ConcretePanel 8f8172" },
+]
+
+# The bow at Wazee.
+[[building.front]]
+lines = [[[102.1, -80.3], [101.1, -79.9]], [[101.1, -79.9], [100.1, -79.7]], [[100.1, -79.7], [99.0, -79.8]], [[99.0, -79.8], [98.0, -80.2]]]
+v = [0.0, 24.6]
+walls = [[50.0, "ConcretePanel a09080"]]
+rows = [{ at = { n = 1 }, v = 21.0, w = 0.7, h = 2.2, kind = "void" }]
+curtains = [
+  { v = [0.6, 4.2], glass = "Shop", bar = "2b2e30", bay = 1.05, story = 3.6 },
+  { v = [5.4, 20.0], glass = "Blue", bar = "2b2e30", bay = 1.05, story = 1.82 },
+]
+bands = [{ v = 24.3, steps = [[0.3, 0.15]], finish = "ConcretePanel 8f8172" }]

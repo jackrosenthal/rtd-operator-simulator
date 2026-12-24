@@ -3245,7 +3245,7 @@ source = "https://en.wikipedia.org/wiki/Larimer_Square"
 id = "oxford-hotel"
 name = "Oxford Hotel"
 rank = 109
-status = "modeled"
+status = "listed"
 position = [39.752174, -104.999326]
 ground = 1581.6
 height = 20.0
@@ -3261,15 +3261,6 @@ seen = [
 replaces = ["w123421291"]
 confidence = "confirmed"
 source = "https://en.wikipedia.org/wiki/Oxford_Hotel_(Denver)"
-
-[landmark.finish.body]
-pattern = "grid"
-surface = "BrickRed"
-color = "a3543f"
-bay = 2.8
-story = 3.9
-window = [1.2, 2.2]
-glass = "Office"
 
 [[landmark]]
 id = "st-elizabeth"

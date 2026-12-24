@@ -336,9 +336,6 @@ fn draw(s: &mut Stage) {
         "history-colorado" => culture::history_colorado(s),
         "brown-palace" => culture::brown_palace(s),
         "boulderado" => culture::boulderado(s),
-        "oxford-hotel" => {
-            culture::business_block(s, [0x3f5a4e, 0x8a4636], [20.0, 0.5], None);
-        }
         "kittredge-building" => {
             culture::business_block(s, [0xa89c8c, 0xb3a898], [32.0, 0.7], Some(21.0));
         }
