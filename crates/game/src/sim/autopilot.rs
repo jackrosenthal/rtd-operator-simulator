@@ -65,6 +65,8 @@ const SWING: f64 = 4.2;
 const CLOSE_BY: f64 = 0.3;
 /// Speed in m/s with chains, below RTD's 25 mph.
 const CHAINED: f64 = 10.5;
+/// Braking in m/s² beyond which the bus goes on rather than stop.
+const FIRM: f64 = 2.5;
 /// Speed in m/s over the lane beside an express lane, below RTD's 15 mph.
 const EXPRESS: f64 = 6.0;
 /// Speed in m/s past a standing vehicle.
@@ -1039,6 +1041,13 @@ impl Autopilot {
                 .is_some_and(|l| (l.line - 2.0..l.exit).contains(&dist))
         {
             self.goal.limit = Some(0.0);
+        }
+        if let Some((curb, false)) = sim.street.as_ref().and_then(|s| s.traffic.joining())
+            && self.stands < YIELD
+            && speed * speed < 2.0 * FIRM * curb.max(0.1)
+        {
+            let mark = (dist + curb - 1.0).max(dist);
+            self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
         }
         let Some((at, line, pause, rails)) = next else {
             return;
