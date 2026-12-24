@@ -1454,6 +1454,8 @@ pub(crate) fn paint() -> Vec<(Paint, [DVec2; 4])> {
     white([35.3, -82.8], [53.6, -82.6], 0.25);
     white([35.4, -80.7], [35.4, -81.6], 0.35);
     white([53.5, -80.5], [53.5, -81.4], 0.35);
+    white([23.0, -84.8], [39.6, -84.7], 0.2);
+    white([24.7, -81.2], [27.8, -81.2], 0.12);
     out
 }
 
@@ -1481,6 +1483,14 @@ pub(crate) fn stamped(p: DVec2) -> bool {
     let west = (-50.0..0.0).contains(&u) && (-99.0..-86.0).contains(&v);
     let east = (18.0..60.0).contains(&u) && (-89.0..-77.0).contains(&v);
     west || east
+}
+
+/// Whether [`paint`] stands in for the usual lane lines: Canyon Boulevard
+/// toward 14th Street.
+pub(crate) fn lined(p: DVec2) -> bool {
+    let d = p - ORIGIN.as_dvec2();
+    let (u, v) = (d.dot(EAST.as_dvec2()), d.dot(NORTH.as_dvec2()));
+    (18.0..54.0).contains(&u) && (-87.0..-77.5).contains(&v)
 }
 
 /// Whether [`joints`] stand in for the usual ones.

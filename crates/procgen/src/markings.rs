@@ -442,10 +442,23 @@ fn open(
     span: (f64, f64),
     offset: impl Fn(f64) -> f64,
 ) -> Vec<(f64, f64)> {
-    const STEP: f64 = 2.0;
     if others.is_empty() {
         return vec![span];
     }
+    except(r, span, offset, |p, dir| {
+        others.iter().any(|o| o.covers(g, p, dir))
+    })
+}
+
+/// Stretches of a line where `covered` does not hold, given a point on the
+/// line and the direction.
+fn except(
+    r: &Ribbon,
+    span: (f64, f64),
+    offset: impl Fn(f64) -> f64,
+    covered: impl Fn(DVec2, DVec2) -> bool,
+) -> Vec<(f64, f64)> {
+    const STEP: f64 = 2.0;
     let mut out: Vec<(f64, f64)> = Vec::new();
     let count = ((span.1 - span.0) / STEP).ceil().max(1.0) as usize;
     let step = (span.1 - span.0) / count as f64;
@@ -455,7 +468,7 @@ fn open(
         let i = r.s.partition_point(|&v| v <= x).clamp(1, r.s.len() - 1);
         let dir = (r.p[i] - r.p[i - 1]).normalize_or_zero();
         let p = r.p[i - 1] + dir * (x - r.s[i - 1]) - dir.perp() * offset(x);
-        if others.iter().any(|o| o.covers(g, p, dir)) {
+        if covered(p, dir) {
             continue;
         }
         match out.last_mut() {
@@ -674,6 +687,7 @@ fn edge(
 
     let others = beside(b, ix, plan.origin);
     let express = beside_express(b, ix);
+    let measured = r.p.iter().any(|p| boulder::lined(p + plan.origin));
     for i in 0..e.lanes.len().saturating_sub(1) {
         let (style, yellow) = between(e, i);
         let yellow = yellow && !(express && i == 0);
@@ -683,13 +697,20 @@ fn edge(
             (a + b) / 2.0
         };
         let draw = |painter: &mut Painter, s: (f64, f64), o: f64, w: f64| {
-            painter.band(
-                paint,
-                r,
-                s,
-                |x| (mid(x) + o - w / 2.0, mid(x) + o + w / 2.0),
-                LIFT_LINE,
-            );
+            let left = if measured && !yellow {
+                except(r, s, mid, |p, _| boulder::lined(p + plan.origin))
+            } else {
+                vec![s]
+            };
+            for s in left {
+                painter.band(
+                    paint,
+                    r,
+                    s,
+                    |x| (mid(x) + o - w / 2.0, mid(x) + o + w / 2.0),
+                    LIFT_LINE,
+                );
+            }
         };
         // On concrete, a black dash lies ahead of each white one.
         let contrast = |painter: &mut Painter, d: (f64, f64), within: (f64, f64)| {

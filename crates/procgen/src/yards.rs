@@ -18,6 +18,7 @@ use crate::kit::{contains, ring};
 use crate::markings::Painter;
 use crate::noise::{Dice, hash, unit, value};
 use crate::paint::GroundMaterials;
+use crate::stations::boulder;
 
 const LIFT: f32 = 0.0015;
 /// Slabs are 15 feet square.
@@ -224,7 +225,8 @@ impl Yards {
                 (b, c, Some((i + 1, j))),
                 (d, c, Some((i, j + 1))),
             ] {
-                if other.is_none_or(|o| !cells.contains(&o)) {
+                let measured = boulder::jointed((p + q) / 2.0 + self.origin);
+                if !measured && other.is_none_or(|o| !cells.contains(&o)) {
                     let n = (q - p).normalize().perp();
                     let line = |half: f64| [p - n * half, q - n * half, q + n * half, p + n * half];
                     brush.polygon(m.sealant, &line(0.014), [1.0, 1.0, 1.0, 0.75]);
