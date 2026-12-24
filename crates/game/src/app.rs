@@ -405,6 +405,7 @@ impl Game {
         let events = p.sim.stream(None, self.config.graphics.view_distance);
         let ready = self.view.prepare(&p.sim, events) && p.sim.settled();
         if ready || l.since.elapsed().as_secs() > 60 {
+            self.view.renderer.reserve();
             self.sounds.set_paused(false);
             self.view.rig.center();
             self.screen = Screen::Play;

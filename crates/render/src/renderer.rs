@@ -53,6 +53,8 @@ pub struct Stats {
     pub lights: u32,
     /// Buffers and textures of the scene, without screen targets.
     pub scene_bytes: u64,
+    /// Bytes moved to larger buffers and textures so far.
+    pub copied: u64,
 }
 
 /// Graphics memory that the resources of one name take.
@@ -274,6 +276,14 @@ impl Renderer {
     pub fn flush_uploads(&mut self) {
         self.upload(u64::MAX);
         self.lamp_map.hurry = true;
+    }
+
+    /// Makes room for more meshes and images than the scene holds.  Without
+    /// room, buffers move as the scene grows, which stalls a frame, so call
+    /// this once a scene has loaded.
+    pub fn reserve(&mut self) {
+        self.geometry.reserve(&self.gpu);
+        self.images.reserve(&self.gpu);
     }
 
     /// Uploads as much as a frame does, for screens which draw no scene.
@@ -1310,6 +1320,7 @@ impl Renderer {
                 + self.images.bytes()
                 + self.library.bytes
                 + self.sky.bytes(),
+            copied: self.geometry.copied() + self.images.copied,
             ..self.stats
         }
     }

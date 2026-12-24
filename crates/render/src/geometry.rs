@@ -17,12 +17,19 @@ pub(crate) const NONE: u32 = u32::MAX;
 /// Most bytes that a pool grows by at once, unless a mesh needs more.
 const STEP: u64 = 48 << 20;
 
+/// Bytes to keep free beside `held` bytes of meshes or images.
+pub(crate) fn reserve(held: u64) -> u64 {
+    (held / 4).min(96 << 20)
+}
+
 struct Pool {
     buffer: wgpu::Buffer,
     ranges: RangeAllocator<u32>,
     stride: u64,
     label: &'static str,
     usage: BufferUsages,
+    /// Bytes copied to larger buffers so far.
+    copied: u64,
 }
 
 impl Pool {
@@ -39,6 +46,7 @@ impl Pool {
             stride,
             label,
             usage,
+            copied: 0,
         }
     }
 
@@ -60,12 +68,7 @@ impl Pool {
                 if u64::from(new) > most {
                     return None;
                 }
-                let buffer = gpu.buffer(self.label, new as u64 * self.stride, self.usage);
-                let mut encoder = gpu.device.create_command_encoder(&Default::default());
-                encoder.copy_buffer_to_buffer(&self.buffer, 0, &buffer, 0, self.buffer.size());
-                gpu.queue.submit([encoder.finish()]);
-                self.buffer = buffer;
-                self.ranges.grow_to(new);
+                self.grow(gpu, new);
                 *moved = true;
                 self.ranges
                     .allocate_range(len)
@@ -78,6 +81,30 @@ impl Pool {
             bytemuck::cast_slice(data),
         );
         Some(range)
+    }
+
+    fn grow(&mut self, gpu: &Gpu, capacity: u32) {
+        let buffer = gpu.buffer(self.label, u64::from(capacity) * self.stride, self.usage);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        encoder.copy_buffer_to_buffer(&self.buffer, 0, &buffer, 0, self.buffer.size());
+        gpu.queue.submit([encoder.finish()]);
+        self.copied += self.buffer.size();
+        self.buffer = buffer;
+        self.ranges.grow_to(capacity);
+    }
+
+    /// See [`crate::Renderer::reserve`].  Returns whether the buffer moved.
+    fn reserve(&mut self, gpu: &Gpu) -> bool {
+        let capacity = self.ranges.initial_range().end;
+        let free = self.ranges.total_available();
+        let room = reserve(u64::from(capacity - free) * self.stride) / self.stride;
+        let most = gpu.device.limits().max_buffer_size / self.stride;
+        let new = (u64::from(capacity - free) + room).min(most) as u32;
+        if new <= capacity {
+            return false;
+        }
+        self.grow(gpu, new);
+        true
     }
 
     fn free(&mut self, range: Range<u32>) {
@@ -290,6 +317,21 @@ impl Geometry {
             self.skin.free(l.skin);
             self.morphs.free(l.morph);
         }
+    }
+
+    pub fn reserve(&mut self, gpu: &Gpu) {
+        let pools = [
+            &mut self.vertices,
+            &mut self.indices,
+            &mut self.skin,
+            &mut self.morphs,
+        ];
+        let moved = pools.into_iter().fold(false, |any, p| p.reserve(gpu) | any);
+        self.generation += moved as u32;
+    }
+
+    pub fn copied(&self) -> u64 {
+        self.pools().map(|p| p.copied).sum()
     }
 
     pub fn bytes(&self) -> u64 {

@@ -131,6 +131,9 @@ struct Figures {
     /// Seconds into the drive when the slowest frame came, and the processor's
     /// share of that frame.
     slowest: (f64, f32),
+    /// Megabytes moved to larger buffers during the slowest frame, and during
+    /// the whole drive.
+    moved: (f64, f64),
     stretches: Vec<Stretch>,
 }
 
@@ -262,21 +265,38 @@ impl Progress {
     fn pacing(&self, t: &mut String, rows: &[&Row]) -> Result<()> {
         writeln!(
             t,
-            "\n{:<12}{:<24}{:>9}{:>9}{:>8}{:>12}{:>8}",
-            "quality", "scene", "card 95%", "CPU 95%", "step", "slowest at", "its CPU"
+            "\n{:<12}{:<24}{:>9}{:>9}{:>8}{:>12}{:>9}{:>10}{:>10}",
+            "quality",
+            "scene",
+            "card 95%",
+            "CPU 95%",
+            "step",
+            "slowest at",
+            "its CPU",
+            "its moves",
+            "all moves"
         )?;
         for r in rows {
             let Some(f) = &r.result else { continue };
             writeln!(
                 t,
-                "{:<12}{:<24}{:>9.1}{:>9.1}{:>8.1}{:>10.1} s{:>8.1}",
-                r.quality, r.scene, f.card_95, f.cpu_95, f.step, f.slowest.0, f.slowest.1
+                "{:<12}{:<24}{:>9.1}{:>9.1}{:>8.1}{:>10.1} s{:>9.1}{:>10.0}{:>10.0}",
+                r.quality,
+                r.scene,
+                f.card_95,
+                f.cpu_95,
+                f.step,
+                f.slowest.0,
+                f.slowest.1,
+                f.moved.0,
+                f.moved.1
             )?;
         }
         writeln!(
             t,
             "step: ms between the times of two frames in a row, on average"
         )?;
+        writeln!(t, "moves: MB copied to larger buffers, as the scene grows")?;
         Ok(())
     }
 
@@ -449,6 +469,8 @@ struct Run {
     /// Milliseconds on the graphics card, and on the processor, per frame.
     card: Vec<f32>,
     cpus: Vec<f32>,
+    /// See [`rtd_render::Stats::copied`].
+    copied: Vec<u64>,
     stretches: Vec<Stretch>,
 }
 
@@ -473,6 +495,7 @@ impl Run {
         self.draws += u64::from(s.draws);
         self.triangles += s.triangles;
         self.bytes = self.bytes.max(s.scene_bytes);
+        self.copied.push(s.copied);
         self.height += u64::from(renderer.resolution().1);
         let timings = renderer.timings();
         let card: f32 = timings.iter().map(|t| t.1).sum();
@@ -516,6 +539,9 @@ impl Run {
         let before: f32 = frames.iter().take(slowest).sum();
         // The time between two frames holds the work of the earlier one.
         let its_cpu = self.cpus.get(slowest.saturating_sub(1)).copied();
+        let copied = |i: usize| self.copied.get(i).map_or(0.0, |&b| b as f64 / 1e6);
+        let moved = |i: usize| copied(i) - copied(i.saturating_sub(1));
+        let (first, last) = (copied(0), copied(frames.len().saturating_sub(1)));
         let n = frames.len().max(1) as f64;
         let timed = f64::from(self.timed.max(1));
         let passes = self.passes.iter();
@@ -536,6 +562,7 @@ impl Run {
             cpu_95: within(&self.cpus, 0.95),
             step: steps.sum::<f32>() / n as f32,
             slowest: (f64::from(before) / 1e3, its_cpu.unwrap_or(0.0)),
+            moved: (moved(slowest.saturating_sub(1)), last - first),
             stretches: self.stretches,
         }
     }
@@ -642,6 +669,7 @@ impl Benchmark {
                     *busy = Instant::now();
                 } else if busy.elapsed().as_secs_f64() > QUIET {
                     p.sim.autopilot = Some(Box::new(Autopilot::taking_over(&p.sim)));
+                    game.view_mut().renderer.reserve();
                     self.stage = Stage::Driving {
                         seconds: 0.0,
                         run: Run::default(),

@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use crate::geometry::reserve;
 use crate::gpu::Gpu;
 use crate::material::Image;
 use crate::mips::MipGenerator;
@@ -28,6 +29,8 @@ pub(crate) struct Images {
     entries: Vec<[f32; 4]>,
     /// Bumped when a view must be bound again.
     pub generation: u32,
+    /// Bytes copied to larger textures so far.
+    pub copied: u64,
 }
 
 /// One of the `1 << split` strips, from the top, of a layer.
@@ -132,13 +135,12 @@ impl Class {
         }
     }
 
-    fn grow(&mut self, gpu: &Gpu) {
+    fn grow(&mut self, gpu: &Gpu, more: u32) {
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         let size = self.texture.width();
         let old = self.texture.depth_or_array_layers();
         let max = self.most(gpu);
         assert!(old < max, "out of {size}-pixel image layers");
-        let more = old.min((old / 8).max((STEP / self.layer()) as u32).max(1));
         let mut new = Self::new(gpu, size, (old + more).min(max), self.texture.format());
         let block = self.texture.format().block_dimensions().0;
         for mip in 0..mip_count(size) {
@@ -187,6 +189,7 @@ impl Images {
             table: gpu.buffer("image table", 16 * 256, wgpu::BufferUsages::STORAGE),
             entries: Vec::new(),
             generation: 0,
+            copied: 0,
         }
     }
 
@@ -308,7 +311,12 @@ impl Images {
         }
         let c = &mut self.classes[class];
         let (layer, strip) = c.take(split).unwrap_or_else(|| {
-            c.grow(gpu);
+            let old = c.texture.depth_or_array_layers();
+            self.copied += c.layer() * u64::from(old);
+            c.grow(
+                gpu,
+                old.min((old / 8).max((STEP / c.layer()) as u32).max(1)),
+            );
             self.generation += 1;
             c.take(split).expect("the class just grew")
         });
@@ -357,6 +365,21 @@ impl Images {
     pub fn free(&mut self, id: u32) {
         if let Some(p) = self.placed.remove(&id) {
             self.classes[p.class].give(p);
+        }
+    }
+
+    /// See [`crate::Renderer::reserve`].
+    pub fn reserve(&mut self, gpu: &Gpu) {
+        for c in &mut self.classes {
+            let layers = c.texture.depth_or_array_layers();
+            let free = c.free.len() as u32;
+            let room = reserve(u64::from(layers - free) * c.layer()) / c.layer();
+            let more = (room as u32).saturating_sub(free);
+            if more > 0 && layers < c.most(gpu) {
+                self.copied += c.layer() * u64::from(layers);
+                c.grow(gpu, more);
+                self.generation += 1;
+            }
         }
     }
 
