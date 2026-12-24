@@ -16,6 +16,8 @@ const HEAD: f32 = 0.035;
 /// Ground this close below the rail heads belongs to embedded track.
 const EMBEDDED: f32 = 0.1;
 const TIE_TOP: f32 = 0.172;
+/// Width of the slope of ballast around a tie.
+const BANK: f32 = 0.12;
 
 /// Half of a 115 lb rail, from the top of the head down to the foot.
 const SIDE: [(f32, f32); 6] = [
@@ -333,22 +335,23 @@ fn ties(
                 p(hi, -1.0, 0.0),
             ];
             let up = Vec3::Z;
-            quad(
-                out,
-                material,
-                [top[3], top[2], top[1], top[0]],
-                [up; 4],
-                [Vec2::ZERO; 4],
-            );
+            quad(out, material, top, [up; 4], [Vec2::ZERO; 4]);
+            out.paint(start, [color[0], color[1], color[2], 255]);
             if level == 0 {
-                let d = Vec3::Z * 0.07;
+                // Bare sides would catch the light of low lamps, and shine as
+                // white stripes at night.
+                let y = 1.0 + BANK / wide;
+                let foot = [
+                    p(lo - BANK, -y, -0.05),
+                    p(lo - BANK, y, -0.05),
+                    p(hi + BANK, y, -0.05),
+                    p(hi + BANK, -y, -0.05),
+                ];
                 for (a, b) in [(1, 2), (3, 0), (0, 1), (2, 3)] {
-                    let q = [top[b], top[a], top[a] - d, top[b] - d];
-                    let nn = (q[1] - q[0]).cross(q[2] - q[0]).normalize_or(Vec3::Z);
-                    quad(out, material, q, [nn; 4], [Vec2::ZERO; 4]);
+                    let q = [top[b], top[a], foot[a], foot[b]];
+                    quad(out, m.ballast, q, [up; 4], [Vec2::ZERO; 4]);
                 }
             }
-            out.paint(start, [color[0], color[1], color[2], 255]);
         });
     }
 }
