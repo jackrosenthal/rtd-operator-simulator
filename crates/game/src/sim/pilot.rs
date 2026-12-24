@@ -551,8 +551,10 @@ impl Pilot {
         }
         let wide = wide - aside;
         let toward = course.at(look.min(end)).1 - slope.atan();
-        // The bus turns on by itself over the distance looked ahead.
-        let turning = lead * f64::from(bus.state().steer_angle).sin() / base;
+        // The bus turns on by itself over the distance looked ahead.  At speed,
+        // the tires slip and take up that share of the wheel.
+        let grips = (1.0 - 0.07 * speed.abs()).max(0.0);
+        let turning = grips * lead * f64::from(bus.state().steer_angle).sin() / base;
         let align = angle_between(toward, heading + turning);
         let correct = (-(left - wide) * 0.9 / (speed.abs() + 1.8)).atan();
         // The tires hold only so much of a turn at speed.
