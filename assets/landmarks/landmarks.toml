@@ -6064,3 +6064,23 @@ seen = [
 replaces = ["w581967459"]
 confidence = "confirmed"
 source = "http://courthouses.co/us-states/a-b/colorado/arapahoe-county/"
+
+[[landmark]]
+id = "olde-town-water-tower"
+name = "Olde Town Arvada Water Tower"
+rank = 235
+status = "modeled"
+position = [39.79771506, -105.08384581]
+ground = 1626.7
+height = 45.7
+size = [12.5, 12.5]
+materials = "Cream tank with the town's name in a tan diamond, and navy legs, bowl, and cone roof"
+seen = [
+  { route = "76", heading = "N", side = "left", distance = 208.0 },
+  { route = "G", heading = "E", side = "right", distance = 34.7 },
+  { route = "G", heading = "W", side = "left", distance = 34.7 },
+  { route = "52", heading = "N", side = "left", distance = 208.0 },
+]
+replaces = ["w617854211"]
+confidence = "confirmed"
+source = "https://www.tnemec.com/projects/arvada-water-tower/"

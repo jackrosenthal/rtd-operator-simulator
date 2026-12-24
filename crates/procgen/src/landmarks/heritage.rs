@@ -1792,6 +1792,190 @@ fn door(s: &mut Stage, f: &Frame, m: f32, trim: Skin, rough: Skin) {
     stairs(&mut s.b, concrete, f, [m - 2.05, m + 2.05], 2.6, 5.0, n);
 }
 
+/// Writes around a cylinder, centered on an angle in radians.
+fn wrapped(s: &mut Stage, mut style: Text, c: Vec3, r: f32, middle: f32, max: f32, text: &str) {
+    let mut widths: Vec<f32> = text
+        .chars()
+        .map(|c| {
+            let c = c.to_string();
+            if c == " " {
+                style.height * 0.3
+            } else {
+                s.p.text_width(style.font, style.height, &c) * 1.06
+            }
+        })
+        .collect();
+    let k = (max / widths.iter().sum::<f32>()).min(1.0);
+    style.height *= k;
+    widths.iter_mut().for_each(|w| *w *= k);
+    let mut along = -widths.iter().sum::<f32>() / 2.0;
+    for (ch, w) in text.chars().zip(widths) {
+        let a = middle + (along + w / 2.0) / r;
+        let f = Frame::facing(c + Vec3::new(a.cos(), a.sin(), 0.0) * r, a);
+        s.p.write(&mut s.b, &f, style, [0.0, 0.0, 0.03], &ch.to_string());
+        along += w;
+    }
+}
+
+/// Cream tank over the G Line, with the town's name around it.
+pub fn olde_town_water_tower(s: &mut Stage) {
+    let navy = s.paint(0x26284e);
+    let cream = s.paint(0xe6d9b8);
+    let r = 4.45;
+    let (low, high) = (31.0, 41.4);
+    let k = s.sides(r) * if s.near() { 2 } else { 1 };
+    let bowl: Vec<(f32, f32)> = (0..=6)
+        .map(|i| {
+            let a = i as f32 / 6.0 * FRAC_PI_2;
+            (r * a.sin(), low - 3.9 * a.cos())
+        })
+        .collect();
+    s.b.lathe(navy, Vec3::ZERO, &bowl, k);
+    s.b.lathe(cream, Vec3::ZERO, &[(r, low), (r, high)], k);
+    s.b.lathe(
+        navy,
+        Vec3::ZERO,
+        &[
+            (r, high - 0.1),
+            (r + 0.35, high - 0.1),
+            (r + 0.35, high),
+            (0.5, high + 2.5),
+            (0.0, high + 2.7),
+        ],
+        k,
+    );
+    s.b.tube(
+        navy,
+        Vec3::Z * (high + 2.6),
+        Vec3::Z * 45.7,
+        0.08,
+        0.04,
+        5,
+        false,
+    );
+    // Four box legs, struts, and rods.
+    let leg = |i: u32, z: f32| {
+        let t = z / low;
+        let a = (i as f32 + 0.5) * FRAC_PI_2;
+        (Vec2::from_angle(a) * (6.1 + (r - 0.1 - 6.1) * t)).extend(z)
+    };
+    for i in 0..4 {
+        s.b.tube(navy, leg(i, -1.5), leg(i, low), 0.42, 0.42, 4, false);
+        for (j, z) in [9.0, 18.0, 26.0].into_iter().enumerate() {
+            s.b.tube(navy, leg(i, z), leg(i + 1, z), 0.16, 0.16, 4, false);
+            if !s.far() {
+                let under = [0.0, 9.0, 18.0][j];
+                s.b.tube(navy, leg(i, under), leg(i + 1, z), 0.03, 0.03, 3, false);
+                s.b.tube(navy, leg(i + 1, under), leg(i, z), 0.03, 0.03, 3, false);
+            }
+        }
+    }
+    s.b.tube(
+        navy,
+        Vec3::ZERO,
+        Vec3::Z * (low - 3.6),
+        0.6,
+        0.6,
+        s.sides(0.6),
+        false,
+    );
+    // Balcony at the foot of the tank.
+    s.b.lathe(
+        navy,
+        Vec3::ZERO,
+        &[
+            (r, low - 0.1),
+            (r + 0.95, low - 0.1),
+            (r + 0.95, low + 0.1),
+            (r, low + 0.1),
+        ],
+        k,
+    );
+    if s.far() {
+        return;
+    }
+    let hoop = |s: &mut Stage, r: f32, z: f32, t: f32| {
+        let path: Vec<Vec3> = (0..=k)
+            .map(|i| Vec2::from_angle(i as f32 / k as f32 * TAU).extend(0.0) * r + Vec3::Z * z)
+            .collect();
+        s.b.pipe(navy, &path, t, 4);
+    };
+    hoop(s, r + 0.92, low + 1.1, 0.04);
+    let n = if s.near() { 56 } else { 20 };
+    for i in 0..n {
+        let at = |j: f32, z: f32| {
+            Vec2::from_angle(j / n as f32 * TAU).extend(0.0) * (r + 0.92) + Vec3::Z * z
+        };
+        let i = i as f32;
+        s.b.tube(
+            navy,
+            at(i, low + 0.1),
+            at(i + 1.0, low + 1.1),
+            0.02,
+            0.02,
+            3,
+            false,
+        );
+        s.b.tube(
+            navy,
+            at(i + 1.0, low + 0.1),
+            at(i, low + 1.1),
+            0.02,
+            0.02,
+            3,
+            false,
+        );
+    }
+    // Ladder up one leg and the tank.
+    if s.near() {
+        let a = Vec2::from_angle(0.5 * FRAC_PI_2);
+        for (p, q) in [
+            (leg(0, 3.0), leg(0, low)),
+            ((a * r).extend(low), (a * r).extend(high)),
+        ] {
+            let out = a.extend(0.0) * 0.5;
+            let side = a.perp().extend(0.0) * 0.22;
+            for e in [-1.0, 1.0] {
+                s.b.tube(
+                    navy,
+                    p + out + side * e,
+                    q + out + side * e,
+                    0.025,
+                    0.025,
+                    4,
+                    false,
+                );
+            }
+        }
+    }
+    // Name in a darker diamond, four times around.
+    let tan = s.paint(0xc4ad84);
+    for q in 0..4 {
+        let a = q as f32 * FRAC_PI_2 + 0.35;
+        let m = if s.near() { 10 } else { 4 };
+        for i in 0..m {
+            let x = |i: u32| -2.7 + 5.4 * i as f32 / m as f32;
+            let (x0, x1) = (x(i), x(i + 1));
+            let tall = |x: f32| 3.4 * (1.0 - x.abs() / 2.7);
+            let on = |x: f32, dz: f32| {
+                Vec2::from_angle(a + x / r).extend(0.0) * (r + 0.012) + Vec3::Z * (36.9 + dz)
+            };
+            s.b.quad(
+                tan,
+                [
+                    on(x0, -tall(x0)),
+                    on(x1, -tall(x1)),
+                    on(x1, tall(x1)),
+                    on(x0, tall(x0)),
+                ],
+            );
+        }
+        let ink = |h| Text::new(Font::Sans, h, rgb(0x2b2a33));
+        wrapped(s, ink(1.0), Vec3::Z * 37.5, r, a, 5.4, "Olde Town");
+        wrapped(s, ink(1.35), Vec3::Z * 35.4, r, a, 5.7, "ARVADA");
+    }
+}
+
 /// Weathering steel arch that carries the W Line over US 6.
 pub fn us6_arch(s: &mut Stage) {
     let rust = s.tint(Surface::MetalRusty, 0x6c3a24);
