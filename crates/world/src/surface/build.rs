@@ -1151,6 +1151,9 @@ impl Inputs<'_> {
                 if l.kind != LaneKind::Median {
                     continue;
                 }
+                // Meters of pavement left on each side; a slim island only
+                // parts a bike lane from the street.
+                let inset = if l.width < 1.2 { 0.1 } else { 0.3 };
                 // The lanes on both sides leave the room.
                 let side = |j: Option<usize>, sign: f64, s: f64| {
                     let (j, sign) = match j.filter(|&j| j < e.lanes.len()) {
@@ -1164,9 +1167,10 @@ impl Inputs<'_> {
                 let sides: Vec<(DVec2, DVec2)> = (0..r.p.len())
                     .filter(|&k| r.s[k] > from && r.s[k] < r.len() - to)
                     .filter_map(|k| {
-                        let a = side(i.checked_sub(1), 1.0, r.s[k]) + 0.3;
-                        let b = side(Some(i + 1), -1.0, r.s[k]) - 0.3;
-                        (b - a > 0.6).then(|| (r.p[k] - r.n[k] * a, r.p[k] - r.n[k] * b))
+                        let a = side(i.checked_sub(1), 1.0, r.s[k]) + inset;
+                        let b = side(Some(i + 1), -1.0, r.s[k]) - inset;
+                        (b - a > (2.0 * inset).max(0.4))
+                            .then(|| (r.p[k] - r.n[k] * a, r.p[k] - r.n[k] * b))
                     })
                     .collect();
                 if sides.len() > 1 {
