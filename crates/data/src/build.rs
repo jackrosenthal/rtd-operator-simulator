@@ -1728,9 +1728,18 @@ fn realign(osm: &mut Osm) -> Result<()> {
     #[derive(serde::Deserialize)]
     struct Realigned {
         ways: Vec<i64>,
+        #[serde(default)]
         line: Vec<[f64; 2]>,
         #[serde(default)]
         part: bool,
+        shift: Option<Shift>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Shift {
+        by: [f64; 2],
+        center: [f64; 2],
+        radius: f64,
+        fade: f64,
     }
     #[derive(serde::Deserialize)]
     struct Redrawn {
@@ -1754,6 +1763,10 @@ fn realign(osm: &mut Osm) -> Result<()> {
             .collect();
         for n in nodes {
             let p = &mut osm.pos[n as usize];
+            if let Some(s) = &r.shift {
+                let far = p.distance(geo::project(s.center[0], s.center[1])) - s.radius;
+                *p += DVec2::from(s.by) * (1.0 - far / s.fade).clamp(0.0, 1.0);
+            }
             let near = line
                 .windows(2)
                 .map(|w| (geom::seg_dist(*p, w[0], w[1]), w))

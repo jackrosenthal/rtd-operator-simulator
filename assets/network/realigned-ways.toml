@@ -1,6 +1,7 @@
 # Ways which OpenStreetMap draws in the wrong place.  Every node of `ways` moves
-# to the closest point of `line`.  Where the line covers only a `part`, nodes past
-# either end stay.
+# to the closest point of `line`, or by `shift`: meters east and north within
+# `radius` of `center`, fading to zero over the next `fade` meters.  Where the
+# line covers only a `part`, nodes past either end stay.
 #
 # A `redrawn` way runs along `line` from end to end, in the way's direction.
 
@@ -284,6 +285,17 @@ line = [
 ]
 confidence = "confirmed"
 source = "Middle of the pavement in DRAPP 2022; a tree hides the west curb"
+
+[[realigned]]
+place = "Union Station, light rail Tracks 11 and 12 with the siding"
+ways = [
+  188855385, 188855387, 188855389, 188855394, 188855395, 188855396, 188855397,
+  188855398, 219356615, 219356616, 722619843, 759246107, 759246108, 803847186,
+  1308882416, 1455068541,
+]
+shift = { by = [0.58, -0.37], center = [39.7552, -105.0032], radius = 120.0, fade = 100.0 }
+confidence = "confirmed"
+source = "Rails in DRAPP 2022: 0.58 to 0.73 m southeast of the map at Track 11, 0.73 m at Track 12, and 0.68 m at the siding"
 
 [[redrawn]]
 place = "28th Street onto Canyon Boulevard in Boulder, right turn lane"
