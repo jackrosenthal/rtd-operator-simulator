@@ -631,10 +631,10 @@ rank = 20
 status = "modeled"
 position = [39.847583, -104.673874]
 ground = 1625.5
-height = 52.0
-size = [191.0, 24.4]
-materials = "Curved glass hotel, dipping in the middle, over the train station canopy"
-night = "White light band along the sagging roofline"
+height = 58.5
+size = [195.0, 21.2]
+materials = "Slab of blue mirror glass and teal curtains, with ends that lean out, two shoulders, and a dip, over steel and glass vaults"
+night = "Lit rooms, and a white line along the roof"
 seen = [
   { route = "A", heading = "S", side = "left", distance = 63.0 },
   { route = "AB1", heading = "E", side = "right", distance = 42.0 },
@@ -643,7 +643,7 @@ seen = [
 ]
 replaces = ["w348668321", "w589135822", "w348668325"]
 confidence = "confirmed"
-source = "https://www.gensler.com/projects/denver-international-airport"
+source = "USGS lidar CO_DRCOG_2020, DRAPP 2022, and photos of 2016 to 2026"
 
 [[landmark]]
 id = "seventeenth-plaza"

@@ -281,7 +281,7 @@ pub fn roof_planes(
 }
 
 /// Keeps the part of a polygon where `n . p + c >= 0`.
-fn clip(ring: &[Vec2], n: Vec2, c: f32) -> Vec<Vec2> {
+pub fn clip(ring: &[Vec2], n: Vec2, c: f32) -> Vec<Vec2> {
     let mut out = Vec::with_capacity(ring.len() + 2);
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);

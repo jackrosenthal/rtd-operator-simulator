@@ -25,6 +25,8 @@ pub struct Stage<'a> {
     pub lights: Vec<Light>,
     /// Steep ground from the elevation model.
     pub relief: Option<&'a Relief>,
+    /// The entry's surveyed elevation, relative to the landmark's ground.
+    pub datum: f32,
     ground: &'a dyn Fn(Vec2) -> f32,
 }
 
@@ -58,6 +60,7 @@ impl<'a> Stage<'a> {
             detail,
             lights: Vec::new(),
             relief: None,
+            datum: 0.0,
             ground,
         }
     }

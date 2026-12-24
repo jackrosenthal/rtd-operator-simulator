@@ -6,6 +6,7 @@
 //! the volumes with the entry's finishes, and code in the submodules adds what
 //! volumes cannot say.
 
+mod airport;
 mod art;
 mod civic;
 mod culture;
@@ -220,6 +221,7 @@ pub fn build(
         let below = |p: Vec2| ground(at + p.as_dvec2()).map_or(0.0, |g| g - origin.z as f32);
         let mut stage = Stage::new(entry, massing, palette, materials, detail, &below);
         stage.relief = relief;
+        stage.datum = entry.ground - origin.z as f32;
         draw(&mut stage);
         if let Some(p) = way.as_ref().filter(|_| detail != Detail::Far) {
             p.line(&mut stage.b);
@@ -366,7 +368,7 @@ fn draw(s: &mut Stage) {
         "cherokee-station" => structures::cherokee(s),
         "stapleton-tower" => structures::stapleton_tower(s),
         "dia-terminal" => structures::airport_terminal(s),
-        "dia-hotel" => structures::airport_hotel(s),
+        "dia-hotel" => airport::hotel(s),
         "dia-control-tower" => structures::airport_tower(s),
         "westminster-bell-tower" => structures::bell_tower(s),
         "riverside-water-tower" => {
