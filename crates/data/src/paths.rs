@@ -581,7 +581,15 @@ pub fn bus_path(
     for run in runs {
         join(&mut ctl, run);
     }
-    finish(ctl, 13.0, 6.0)
+    // At speed, even a small shift takes a long way.
+    finish(ctl, 13.0, 6.0, |leg| {
+        let speed = attr(leg).map_or(0.0, |(e, _)| f64::from(e.speed_limit));
+        if speed > 20.0 {
+            (0.6 * speed).min(20.0)
+        } else {
+            6.0
+        }
+    })
 }
 
 trait Drivable {
@@ -670,7 +678,9 @@ fn fill(a: &mut Vec<Control>, from: DVec2, to: DVec2, z: f64, leg: usize) {
     }
 }
 
-fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64) -> Path {
+/// Meters over which the path spreads a change of direction: `stiffness` near
+/// corners, and `cruise` of the leg elsewhere.
+fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64, cruise: impl Fn(usize) -> f64) -> Path {
     let mut ctl = ctl;
     let first = ctl[0].leg;
     ctl.dedup_by(|b, a| {
@@ -722,7 +732,19 @@ fn finish(ctl: Vec<Control>, radius: f64, stiffness: f64) -> Path {
             }
         }
     }
-    let k = vec![stiffness.powi(4); n];
+    let to_corner = |i: usize| {
+        let k = corners.partition_point(|&c| c < i);
+        let near = [k.checked_sub(1), Some(k)].into_iter().flatten();
+        near.filter_map(|k| corners.get(k))
+            .map(|&c| (s[c] - s[i]).abs())
+            .fold(f64::INFINITY, f64::min)
+    };
+    let k: Vec<f64> = (0..n)
+        .map(|i| {
+            let far = ((to_corner(i) - 30.0) / 60.0).clamp(0.0, 1.0);
+            (stiffness + (cruise(ctl[i].leg) - stiffness) * far).powi(4)
+        })
+        .collect();
     let xs: Vec<f64> = p.iter().map(|p| p.x).collect();
     let ys: Vec<f64> = p.iter().map(|p| p.y).collect();
     let zs: Vec<f64> = ctl.iter().map(|c| c.z).collect();
@@ -782,7 +804,7 @@ pub fn rail_path(
             });
         }
     }
-    finish(ctl, 25.0, 5.0)
+    finish(ctl, 25.0, 5.0, |_| 5.0)
 }
 
 #[cfg(test)]
