@@ -13,7 +13,7 @@ pub mod lamplight;
 pub mod landmarks;
 mod letters;
 pub mod markings;
-mod median;
+pub mod median;
 pub mod names;
 pub mod noise;
 pub mod paint;

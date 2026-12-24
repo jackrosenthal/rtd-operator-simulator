@@ -180,12 +180,33 @@ pub fn build(
     m: &GroundMaterials,
 ) {
     let roads = roads(b, edges, origin);
-    let drape = |a: &Road| drapes.iter().find(|d| d.0 == a.part).map(|d| &d.1);
+    let ground = |part: u32, p: Vec3| {
+        let drape = &drapes.iter().find(|d| d.0 == part)?.1;
+        drape.ground(p.truncate()).map(|g| g.0)
+    };
+    for run in runs(&roads, |part| drapes.iter().any(|d| d.0 == part), ground) {
+        let a = &roads[run.road];
+        let new = a.express && !a.reversible && a.e.surface == Surface::Concrete;
+        barrier(out, &run.points, if new { HIGH } else { LOW }, origin, m);
+    }
+}
+
+/// Where the barriers around the tile at `origin` run.
+pub fn lines(b: &SurfaceBuilder, origin: DVec2) -> Vec<Vec<Vec3>> {
+    let edges = b.edges_within(origin - 40.0, origin + 552.0);
+    let runs = runs(&roads(b, &edges, origin), |_| true, |_, p| Some(p.z));
+    runs.into_iter().map(|r| r.points).collect()
+}
+
+/// Barriers beside the roads whose part of the surface `has` a sheet.  `ground`
+/// gives the height of a part's sheet.
+fn runs(
+    roads: &[Road],
+    has: impl Fn(u32) -> bool,
+    ground: impl Fn(u32, Vec3) -> Option<f32>,
+) -> Vec<Run> {
     let mut runs: Vec<Run> = Vec::new();
-    for (road, a) in roads.iter().enumerate() {
-        let Some(drape) = drape(a) else {
-            continue;
-        };
+    for (road, a) in roads.iter().enumerate().filter(|r| has(r.1.part)) {
         for side in if a.reversible {
             &[1.0, -1.0][..]
         } else {
@@ -195,19 +216,19 @@ pub fn build(
             for (at, half, left, z) in a.stations() {
                 let n = left * *side;
                 let draws = a.reversible || n.perp().dot(AXIS) < 0.0;
-                let found = middle(&roads, a, at, half, n, *side > 0.0, draws);
+                let found = middle(roads, a, at, half, n, *side > 0.0, draws);
                 let Some(Middle { at: q, opposed, .. }) = found else {
                     runs.push(std::mem::replace(&mut run, Run::new(road)));
                     continue;
                 };
-                let q = q.as_vec2();
-                let ground = drape.ground(q).map(|g| g.0);
+                let q = q.as_vec2().extend(z as f32);
+                let ground = ground(a.part, q);
                 // Decks apart from each other have parapets instead.
-                if a.e.bridge && ground.is_none() && here(q) {
+                if a.e.bridge && ground.is_none() && here(q.truncate()) {
                     runs.push(std::mem::replace(&mut run, Run::new(road)));
                     continue;
                 }
-                run.points.push(q.extend(ground.unwrap_or(z as f32)));
+                run.points.push(q.with_z(ground.unwrap_or(q.z)));
                 run.opposed = opposed;
             }
             runs.push(run);
@@ -217,8 +238,8 @@ pub fn build(
     let paved = |r: &Run, a: Vec3, b: Vec3| {
         let count = (a.distance(b) / STEP as f32).ceil() as usize;
         (1..count).all(|k| {
-            let q = a.lerp(b, k as f32 / count as f32).truncate();
-            !here(q) || drape(&roads[r.road]).is_some_and(|d| d.ground(q).is_some())
+            let q = a.lerp(b, k as f32 / count as f32);
+            !here(q.truncate()) || ground(roads[r.road].part, q).is_some()
         })
     };
     while let Some((i, j)) = follow(&runs, paved) {
@@ -226,14 +247,8 @@ pub fn build(
         runs[i].points.extend(next);
         runs.remove(j);
     }
-    for run in &runs {
-        let least = SHORT.min(roads[run.road].r.len() * 0.9) as f32;
-        if run.len() >= least {
-            let a = &roads[run.road];
-            let new = a.express && !a.reversible && a.e.surface == Surface::Concrete;
-            barrier(out, &run.points, if new { HIGH } else { LOW }, origin, m);
-        }
-    }
+    runs.retain(|r| r.len() >= SHORT.min(roads[r.road].r.len() * 0.9) as f32);
+    runs
 }
 
 /// Two pieces of which the second goes on where the first ends.
