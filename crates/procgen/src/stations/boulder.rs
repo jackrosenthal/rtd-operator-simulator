@@ -5,13 +5,14 @@ use std::f32::consts::{PI, TAU};
 
 use glam::{DVec2, Vec2, Vec3};
 use rtd_core::geo::TileId;
-use rtd_core::world::{Building, Prop, PropKind};
+use rtd_core::world::{Building, Prop, PropKind, TURN_LEFT};
 use rtd_render::{Light, Surface, kelvin};
 
 use crate::clocks::{Shape, Style};
+use crate::glyphs;
 use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
 use crate::palette::{Font, Ink, Lamp, Logo, Palette, Text};
-use crate::props::regulatory::Regulatory;
+use crate::props::regulatory::{self, Regulatory};
 use crate::props::{Item, Site};
 use crate::trees::Species;
 
@@ -28,6 +29,30 @@ const PAVERS: [[f64; 4]; 3] = [
 ];
 
 const HATCHED: [f64; 4] = [42.2, 52.8, -71.8, -68.6];
+/// Walk across the way into the hall.
+const WAY_IN_WALK: [f64; 4] = [45.4, 56.0, 17.5, 20.0];
+
+/// Curbs painted yellow, with the pavement at the left.
+const YELLOW_CURBS: [&[[f32; 2]]; 2] = [
+    &[
+        [15.9, 8.4],
+        [15.0, 9.6],
+        [14.2, 11.0],
+        [13.8, 12.5],
+        [13.7, 14.0],
+        [14.0, 15.7],
+        [14.6, 17.6],
+        [15.9, 19.2],
+    ],
+    &[[43.0, -66.0], [42.6, -69.0], [41.8, -71.0]],
+];
+
+/// Joints in the concrete of 14th Street: west and east ends, south and north
+/// ends, and the lines between lanes.
+const SLAB: [f64; 4] = [0.2, 16.3, -67.2, 15.2];
+const SLAB_NORTH: f64 = 12.0;
+const SLAB_LENGTH: f64 = 3.04;
+const LANES: [f64; 4] = [3.6, 7.3, 10.9, 14.3];
 
 /// Elevation of 14th Street in the middle of the block.  The street climbs
 /// toward Walnut Street, and the garage's levels do not.
@@ -991,7 +1016,7 @@ fn hall(b: &mut Builder, m: &Model) {
             0.1,
             skip::TOP,
         );
-        v += 1.5;
+        v += 1.2;
     }
     for v in [-14.6, -22.5, -29.9, -36.4, -42.9, -49.2, -55.6, -62.4] {
         let c = m.point(38.2, v, 0.0);
@@ -1011,14 +1036,14 @@ fn hall(b: &mut Builder, m: &Model) {
     for [u, from] in [[43.6, 9.0], [48.6, 9.0], [53.4, 9.0], [36.4, -32.0]] {
         let mut v = from;
         while v > SOUTH + 1.0 {
-            let at = m.point(u, v, under - 0.46);
+            let at = m.point(u, v, under - 0.6);
             b.tube(
                 p.painted(rgb(0xd8d5cc)),
                 at,
-                at + Vec3::Z * 0.2,
+                at + Vec3::Z * 0.35,
                 0.14,
                 0.14,
-                8,
+                12,
                 false,
             );
             b.rect(lamp, &below(at), -0.1, 0.1, -0.1, 0.1, 0.0);
@@ -1168,6 +1193,51 @@ fn furnish(site: &mut Site) {
     }
     blades(site);
     totem(site);
+    corner_signs(site);
+    yellow_curbs(site);
+}
+
+/// Post beside the newspaper boxes on Walnut Street.
+fn corner_signs(site: &mut Site) {
+    let p = &site.lib.palette;
+    let at = world([24.7, 18.9]);
+    let o = site.local(at.extend(site.ground(at, STREET + 0.5)));
+    let f = Frame::facing(o, NORTH.y.atan2(NORTH.x));
+    let steel = p.steel;
+    for b in [&mut site.near, &mut site.far] {
+        b.bar(steel, &f, -0.025, 0.025, 0.0, 3.05, -0.025, 0.025, 0);
+    }
+    let b = &mut site.near;
+    let back = f.flipped();
+    regulatory::draw(b, p, &f.moved(0.0, 2.85, 0.03), Regulatory::OneWayLeft);
+    regulatory::draw(b, p, &back.moved(0.0, 2.85, 0.03), Regulatory::OneWayRight);
+    regulatory::draw(b, p, &f.moved(0.0, 2.15, 0.03), Regulatory::NoTurnOnRed);
+}
+
+fn yellow_curbs(site: &mut Site) {
+    const TOP: f32 = 0.15;
+    let paint = site.lib.palette.painted(rgb(0xc9a92c));
+    for line in YELLOW_CURBS {
+        let edges: Vec<[Vec3; 3]> = line
+            .iter()
+            .enumerate()
+            .map(|(i, &p)| {
+                let along = Vec2::from(line[(i + 1).min(line.len() - 1)])
+                    - Vec2::from(line[i.saturating_sub(1)]);
+                let left = along.normalize_or_zero().perp();
+                let at = |d: f32| world((Vec2::from(p) + left * d).to_array());
+                let road = site.ground(at(0.25), STREET);
+                let walk = site.ground(at(-TOP), STREET) + 0.008;
+                [(0.012, road), (0.012, walk), (-TOP, walk)]
+                    .map(|(d, z)| site.local(at(d).extend(z)))
+            })
+            .collect();
+        for w in edges.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            site.near.quad(paint, [b[0], a[0], a[1], b[1]]);
+            site.near.quad(paint, [b[1], a[1], a[2], b[2]]);
+        }
+    }
 }
 
 /// Letters of the gates on 14th and Walnut Streets, on the lamps' posts.
@@ -1254,6 +1324,8 @@ pub(crate) struct Arm {
     /// Empty where the heads follow the lanes.
     pub heads: &'static [f32],
     pub signs: &'static [(f32, Regulatory)],
+    /// Low on the pole, toward the street which crosses from the left.
+    pub low: Option<Regulatory>,
 }
 
 /// Southbound at Walnut Street.
@@ -1266,6 +1338,14 @@ const FROM_NORTH: Arm = Arm {
         (4.9, Regulatory::OneWayLeft),
         (6.4, Regulatory::LeftOnly),
     ],
+    low: None,
+};
+
+/// Eastbound at Walnut Street.
+const ON_WALNUT: Arm = Arm {
+    heads: &[],
+    signs: &[],
+    low: Some(Regulatory::OneWayLeft),
 };
 
 /// Northbound at Canyon Boulevard.
@@ -1275,6 +1355,7 @@ const FROM_SOUTH: Arm = Arm {
         (4.4, Regulatory::DoNotEnter),
         (4.4, Regulatory::BikeAndBusExcepted),
     ],
+    low: None,
 };
 
 /// Eastbound at 14th Street.
@@ -1284,6 +1365,7 @@ const FROM_WEST: Arm = Arm {
         (4.4, Regulatory::NoLeft),
         (4.4, Regulatory::BikeAndBusExcepted),
     ],
+    low: None,
 };
 
 /// The arm over traffic toward the block which only buses and bikes may enter.
@@ -1293,12 +1375,15 @@ pub(crate) fn arm(pole: Vec2, travel: Vec2) -> Option<&'static Arm> {
         return None;
     }
     let north = travel.dot(NORTH);
+    let east = travel.dot(EAST) > 0.9;
     if north < -0.9 && (8.0..40.0).contains(&p.y) {
         Some(&FROM_NORTH)
     } else if north > 0.9 && (-105.0..-60.0).contains(&p.y) {
         Some(&FROM_SOUTH)
-    } else if travel.dot(EAST) > 0.9 && (-110.0..-70.0).contains(&p.y) {
+    } else if east && (-110.0..-70.0).contains(&p.y) {
         Some(&FROM_WEST)
+    } else if east && (8.0..40.0).contains(&p.y) {
+        Some(&ON_WALNUT)
     } else {
         None
     }
@@ -1337,12 +1422,85 @@ pub(crate) fn paint() -> Vec<(Paint, [DVec2; 4])> {
     for u in [7.75, 7.97] {
         yellow([u, -67.0], [u, -58.3]);
     }
+    let [w, e, s, n] = WAY_IN_WALK;
+    yellow([w, s], [e, s]);
+    yellow([w, n], [e, n]);
+    for i in 0..=((e - w) / 0.72) as usize {
+        let u = w + 0.72 * i as f64;
+        yellow([u, s], [u, n]);
+    }
     let mut white = |a, b, width| out.push((Paint::White, line(a, b, width)));
     white([1.3, -67.6], [8.0, -67.6], 0.6);
     white([6.9, 13.65], [13.5, 13.65], 0.6);
     let diamond = [[5.75, -58.3], [6.2, -61.6], [5.75, -64.9], [5.3, -61.6]];
     for i in 0..4 {
         white(diamond[i], diamond[(i + 1) % 4], 0.2);
+    }
+    // The way of a left turn onto Walnut Street.
+    let turn = [
+        [8.6, 37.5],
+        [8.6, 36.0],
+        [9.2, 33.8],
+        [10.5, 31.8],
+        [12.5, 30.2],
+        [14.5, 29.2],
+        [17.0, 28.4],
+    ];
+    for w in turn.windows(2) {
+        white(w[0], w[1], 0.15);
+    }
+    // Room on Canyon Boulevard for buses which leave the hall.
+    white([35.2, -79.0], [53.0, -78.9], 0.25);
+    white([35.3, -82.8], [53.6, -82.6], 0.25);
+    white([35.4, -80.7], [35.4, -81.6], 0.35);
+    white([53.5, -80.5], [53.5, -81.4], 0.35);
+    out
+}
+
+/// Words and arrows on Canyon Boulevard: shapes, place, and way of travel.
+pub(crate) fn stamps() -> Vec<(Vec<Vec<Vec2>>, DVec2, DVec2)> {
+    let east = EAST.as_dvec2();
+    let at = |u: f64, v: f64| ORIGIN.as_dvec2() + east * u + NORTH.as_dvec2() * v;
+    let word = glyphs::word;
+    let left = || glyphs::arrow(TURN_LEFT);
+    vec![
+        (left(), at(-29.6, -88.2), east),
+        (word("BUS", 1.7, 2.5), at(-23.7, -88.1), east),
+        (word("ONLY", 2.0, 2.5), at(-18.8, -88.1), east),
+        (word("DO", 1.1, 2.5), at(51.9, -80.95), -east),
+        (word("NOT", 1.5, 2.5), at(45.8, -81.0), -east),
+        (word("BLOCK", 2.2, 2.5), at(39.7, -81.0), -east),
+        (left(), at(35.9, -86.3), -east),
+    ]
+}
+
+/// Whether [`stamps`] stand in for the lanes' usual words and arrows.
+pub(crate) fn stamped(p: DVec2) -> bool {
+    let d = p - ORIGIN.as_dvec2();
+    let (u, v) = (d.dot(EAST.as_dvec2()), d.dot(NORTH.as_dvec2()));
+    let west = (-50.0..0.0).contains(&u) && (-99.0..-86.0).contains(&v);
+    let east = (18.0..60.0).contains(&u) && (-89.0..-77.0).contains(&v);
+    west || east
+}
+
+/// Whether [`joints`] stand in for the usual ones.
+pub(crate) fn jointed(p: DVec2) -> bool {
+    let d = p - ORIGIN.as_dvec2();
+    let [w, e, s, n] = SLAB;
+    (w..e).contains(&d.dot(EAST.as_dvec2())) && (s..n).contains(&d.dot(NORTH.as_dvec2()))
+}
+
+/// Joints in the concrete of 14th Street, by their ends.
+pub(crate) fn joints() -> Vec<[DVec2; 2]> {
+    let at = |u: f64, v: f64| ORIGIN.as_dvec2() + EAST.as_dvec2() * u + NORTH.as_dvec2() * v;
+    let [w, e, s, _] = SLAB;
+    let mut out = Vec::new();
+    let mut v = SLAB_NORTH;
+    while v > s {
+        let next = (v - SLAB_LENGTH).max(s);
+        out.push([at(w, v), at(e, v)]);
+        out.extend(LANES.map(|u| [at(u, v), at(u, next)]));
+        v = next;
     }
     out
 }
@@ -1353,6 +1511,6 @@ pub(crate) fn special_crosswalk(p: DVec2) -> bool {
     let (u, v) = (d.dot(EAST.as_dvec2()), d.dot(NORTH.as_dvec2()));
     PAVERS
         .iter()
-        .chain([&HATCHED])
+        .chain([&HATCHED, &WAY_IN_WALK])
         .any(|[w, e, s, n]| (*w..*e).contains(&u) && (s - 3.0..n + 3.0).contains(&v))
 }

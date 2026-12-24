@@ -17,6 +17,8 @@ pub(crate) enum Regulatory {
     NoRight,
     LeftOnly,
     OneWayLeft,
+    OneWayRight,
+    NoTurnOnRed,
     /// Plate below another sign.
     BikeAndBusExcepted,
 }
@@ -62,7 +64,7 @@ pub(crate) fn draw(b: &mut Builder, p: &Palette, f: &Frame, sign: Regulatory) {
             face(b, p.sheeted(BLACK), &on(0.003), &up);
             words(b, &[(-0.37, 0.17, "ONLY")], BLACK, 0.66);
         }
-        Regulatory::OneWayLeft => {
+        Regulatory::OneWayLeft | Regulatory::OneWayRight => {
             blank(b, 0.91, 0.3, BLACK);
             let arrow = [
                 [0.42, -0.06],
@@ -73,8 +75,26 @@ pub(crate) fn draw(b: &mut Builder, p: &Palette, f: &Frame, sign: Regulatory) {
                 [-0.24, -0.12],
                 [-0.24, -0.06],
             ];
-            face(b, p.sheeted(WHITE), &on(0.003), &arrow.map(Vec2::from));
+            let side = if sign == Regulatory::OneWayLeft {
+                1.0
+            } else {
+                -1.0
+            };
+            let arrow = arrow.map(|[x, y]| Vec2::new(x * side, y));
+            face(b, p.sheeted(WHITE), &on(0.003), &arrow);
             words(b, &[(-0.035, 0.085, "ONE WAY")], BLACK, 0.55);
+        }
+        Regulatory::NoTurnOnRed => {
+            blank(b, 0.61, 0.91, WHITE);
+            let rows = [
+                (0.3, 0.11, "NO"),
+                (0.165, 0.11, "TURN"),
+                (0.03, 0.11, "ON RED"),
+                (-0.09, 0.08, "WHEN"),
+                (-0.21, 0.08, "PEDS ARE"),
+                (-0.33, 0.08, "PRESENT"),
+            ];
+            words(b, &rows, BLACK, 0.52);
         }
         Regulatory::BikeAndBusExcepted => {
             blank(b, 0.76, 0.38, WHITE);

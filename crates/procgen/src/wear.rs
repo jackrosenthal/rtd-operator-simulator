@@ -12,6 +12,7 @@ use rtd_world::surface::{Ground, SurfaceBuilder};
 use crate::drape::{Corner, Drape};
 use crate::noise::{Dice, hash, value};
 use crate::paint::GroundMaterials;
+use crate::stations::boulder;
 use crate::yards::Yards;
 use crate::{glyphs, markings};
 
@@ -90,6 +91,15 @@ pub fn build(
         .filter(|p| matches!(p.kind, PropKind::BusStopSign { .. }))
         .map(|p| DVec2::new(p.pos[0] as f64, p.pos[1] as f64) - origin)
         .collect();
+    if part == 0 {
+        let mut brush = Brush { out, drape, origin };
+        for [a, b] in boulder::joints() {
+            let (a, b) = (a - origin, b - origin);
+            if near(a) || near(b) {
+                brush.stroke(m.sealant, &[a, b], 0.024, JOINT);
+            }
+        }
+    }
     for &ix in edges {
         let e = &b.roads.edges[ix.ix()];
         let bare = matches!(e.surface, Surface::Gravel | Surface::Dirt);
@@ -125,6 +135,8 @@ fn near(p: DVec2) -> bool {
     p.cmpge(DVec2::splat(-4.0)).all() && p.cmple(DVec2::splat(516.0)).all()
 }
 
+const JOINT: [f32; 4] = [1.0, 1.0, 1.0, 0.8];
+
 /// Sawn joints every 15 feet, and between lanes.
 fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
     let len = road.r.len();
@@ -133,14 +145,11 @@ fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
         let half = road.drift.half(road.e, s);
         let (a, d) = road.at(s, -half);
         let (b, _) = road.at(s, half);
-        if (near(a) || near(b)) && !yards.poured(brush.drape, (a + b) / 2.0) {
+        let c = (a + b) / 2.0;
+        let poured = yards.poured(brush.drape, c) || boulder::jointed(brush.world(c));
+        if (near(a) || near(b)) && !poured {
             let e = d * 0.012;
-            brush.polygon(
-                m.sealant,
-                &[a - e, a + e, b + e, b - e],
-                [1.0, 1.0, 1.0, 0.8],
-                LIFT,
-            );
+            brush.polygon(m.sealant, &[a - e, a + e, b + e, b - e], JOINT, LIFT);
         }
         s += 4.6;
     }
@@ -153,8 +162,8 @@ fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
             len,
             |s| o + road.drift.lane(i, s) + 0.12,
             |b, p| {
-                if !yards.poured(b.drape, p[0]) {
-                    b.stroke(m.sealant, p, 0.024, [1.0, 1.0, 1.0, 0.8]);
+                if !yards.poured(b.drape, p[0]) && !boulder::jointed(b.world(p[0])) {
+                    b.stroke(m.sealant, p, 0.024, JOINT);
                 }
             },
         );

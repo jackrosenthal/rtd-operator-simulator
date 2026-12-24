@@ -513,6 +513,12 @@ pub fn paint(
                 painter.polygon(material, &q, LIFT_LINE);
             }
         }
+        for (shapes, p, way) in boulder::stamps() {
+            let p = p - plan.origin;
+            if full && p.abs().max_element() < 1000.0 {
+                painter.stamp(m.white, &shapes, p, way);
+            }
+        }
     }
 }
 
@@ -889,6 +895,9 @@ fn edge(
         for &i in &arriving {
             let l = &e.lanes[i];
             let first = end.stop.unwrap_or(end.clear) + STOP_WIDTH;
+            if boulder::stamped(place(i, first + 6.0).0 + plan.origin) {
+                continue;
+            }
             if travel(l.kind)
                 && l.turns != 0
                 && end.stop.is_some()

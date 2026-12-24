@@ -151,7 +151,7 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     );
     let boulder = in_boulder(q);
     // Signs are green around the university.
-    let blue = boulder && place != District::Campus;
+    let blue = boulder && (place != District::Campus || special.is_some());
     let color = match place {
         _ if boulder => BLACK,
         District::LoDo | District::UnionStation => DARK_GREEN,
@@ -226,6 +226,13 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         };
         let c = o + out * d + facing * 0.14 + Vec3::Z * (up + 0.2 - drop);
         let f = Frame::facing(c, heading);
+        regulatory::draw(&mut s.near, &s.lib.palette, &f, sign);
+    }
+
+    if let Some(sign) = special.and_then(|a| a.low) {
+        let left = -right;
+        let c = o + left.extend(0.0) * 0.2 + Vec3::Z * 2.2;
+        let f = Frame::facing(c, left.y.atan2(left.x));
         regulatory::draw(&mut s.near, &s.lib.palette, &f, sign);
     }
 

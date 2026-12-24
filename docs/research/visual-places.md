@@ -165,8 +165,8 @@ are still missing.
 - Outdoor gates line 14th St below a four-level garage of red brick and buff
   sandstone, with a clock, teal railings, and a teal-framed glass lobby.  Project
   photos 13, 14, 24, 25, and 38, spring 2025
-- Pavement: pale concrete scored in diamonds.  Black strap benches, black tree
-  guards on cast-iron grates, and black single-globe lamps on octagonal stone
+- Pavement: pale concrete with joints every 3.0 m along 14th St and 3.6 m across
+  (DRAPP 2022).  Black strap benches, black tree guards on cast-iron grates, and black single-globe lamps on octagonal stone
   plinths.  Gate signs are black blades.
 - Lobby: rings of bright blue wire seats around tan drums, dark brown quarry tile,
   and tall white window grids ([RTD][dbsopen]).  [downtown-boulder-station]
