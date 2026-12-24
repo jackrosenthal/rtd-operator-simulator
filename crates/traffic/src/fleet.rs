@@ -11,11 +11,13 @@ use rtd_core::network::{Mode, Network, ShapeIx, Stop};
 use rtd_core::time::ServiceTime;
 use rtd_core::world::{RoadClass, RoadGraph};
 use rtd_schedule::{Day, DayType, LegKind, Placement, Schedule, VehicleIx};
+use rtd_world::surface::Ground;
 use rtd_world::{Driver as Router, RoadPath, World};
 use rustc_hash::FxHashMap;
 
 use crate::course::{Course, Place, Track};
 use crate::drive::Temper;
+use crate::geom::Rect;
 use crate::others::Visitor;
 use crate::space::{Body, Owner};
 use crate::streets::Streets;
@@ -576,7 +578,11 @@ impl Traffic {
         // Wait in line behind whatever stands at the place.
         for _ in 0..6 {
             let stands = !matches!(phase, Phase::Toward(_) | Phase::Repositioning);
-            let aside = if stands { self.curb(&track, x) } else { 0.0 };
+            let aside = if stands {
+                self.berth(&track, x, world)
+            } else {
+                0.0
+            };
             let (p, t) = track.line.at(x);
             let p = p + (t.perp() * aside).extend(0.0);
             let mut body = sections(&day, v, p, t.to_angle());
@@ -727,6 +733,16 @@ impl Traffic {
             return 0.0;
         }
         (edge - left).clamp(-5.0, 0.0)
+    }
+
+    /// The same, with the bays along busways.
+    fn berth(&mut self, track: &Track, x: f64, world: &World) -> f64 {
+        let street = track.limit(x).1.and_then(|r| self.streets.street(r));
+        if street.is_some_and(|s| s.class == RoadClass::Busway) {
+            -bay(track, x, world)
+        } else {
+            self.curb(track, x)
+        }
     }
 
     /// Whether a bus which waits for a trip to start blocks a traffic lane.
@@ -1002,7 +1018,7 @@ impl Traffic {
         if self.should_make_way(i) {
             self.pull_in(i, world);
         }
-        self.pull_over(i);
+        self.pull_over(i, world);
         let (goal, change) = self.duty(i);
         match change {
             Some(Change::TurnAround) => self.turn_around(i, world),
@@ -1014,7 +1030,7 @@ impl Traffic {
     }
 
     /// Steers to the curb at a stop, and back out.
-    fn pull_over(&mut self, i: usize) {
+    fn pull_over(&mut self, i: usize, world: &World) {
         let d = &self.drivers[i];
         let Role::Bus(run) = &d.role else { return };
         let stands = !matches!(
@@ -1030,7 +1046,7 @@ impl Traffic {
             (true, Some((x, c))) if x == run.next => c,
             _ => {
                 let (track, x) = (run.track.clone(), run.next);
-                let c = self.curb(&track, x);
+                let c = self.berth(&track, x, world);
                 if let Role::Bus(run) = &mut self.drivers[i].role {
                     run.curb = Some((x, c));
                 }
@@ -1054,6 +1070,18 @@ impl Traffic {
         let ahead = front.axis.dot(v.heading()) > 0.8
             && to.perp_dot(front.axis).abs() < 3.0
             && (0.0..v.length() + 25.0).contains(&to.dot(front.axis));
+        // Beside a bay, the bus may stand in the lane which leads out.
+        let bars = |c: &Course| {
+            (1..=10).any(|k| {
+                let (p, axis) = c.at(self.player_x + 3.0 * k as f64);
+                let half = DVec2::new(1.5, front.half.y);
+                let center = p.truncate();
+                let there = Rect { center, axis, half };
+                v.sections.iter().any(|s| s.rect().overlap(&there) > 0.0)
+            })
+        };
+        let ahead = ahead
+            || front.axis.dot(v.heading()) > 0.8 && self.player_course.as_ref().is_some_and(bars);
         // On a bend, only the way ahead tells.
         let leads = self
             .lead()
@@ -1213,6 +1241,33 @@ enum Change {
     TurnAround,
     JoinTrip,
     Vanish,
+}
+
+/// Meters to the right of a busway's lane where a bus stands at the curb.
+fn bay(track: &Track, x: f64, world: &World) -> f64 {
+    const HALF: f64 = 1.3;
+    const STEP: f64 = 0.1;
+    let gap = |back: f64| {
+        let (p, t) = track.line.at(x - back);
+        let mut z = world.ground(p.truncate(), p.z)?.z;
+        (0..45).map(|i| STEP * i as f64).find(|d| {
+            let Some(hit) = world.ground(p.truncate() - t.perp() * (HALF + d), z) else {
+                return false;
+            };
+            let up = hit.z - z;
+            z = hit.z;
+            let paved = matches!(
+                hit.ground,
+                Ground::Road(_) | Ground::Gutter | Ground::BusPad
+            );
+            !paved || up > 0.07
+        })
+    };
+    // The curb must lie straight for the length of the bus.
+    let nearest = [1.0, 5.0, 9.0].into_iter().filter_map(gap);
+    nearest
+        .reduce(f64::min)
+        .map_or(0.0, |g| (g - 0.3).clamp(0.0, 4.2))
 }
 
 #[cfg(test)]
