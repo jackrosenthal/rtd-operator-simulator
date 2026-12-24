@@ -90,9 +90,14 @@ pub(super) fn inside(p: Vec2) -> bool {
     (ENDS[0] - 8.0..ENDS[1] + 8.0).contains(&q.x) && (10.0..48.0).contains(&q.y)
 }
 
+/// On the floor of the bus concourse or of the bus lanes, below the street.
+pub(super) fn below(at: Vec3) -> bool {
+    inside(at.truncate()) && at.z < FLOOR + 3.0
+}
+
 /// Raises street furniture which landed in a bus lane to the street above.
 pub(super) fn street(at: Vec3) -> Vec3 {
-    match inside(at.truncate()) && at.z < FLOOR + 3.0 {
+    match below(at) {
         true => at.with_z(STREET),
         false => at,
     }

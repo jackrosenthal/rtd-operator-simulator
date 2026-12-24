@@ -470,7 +470,9 @@ pub(super) fn curbs(s: &mut Site) {
                     let right = -dir.perp() * side;
                     let q = a.lerp(z, along / len).truncate() + right * (half + 0.5);
                     along += SPACE;
-                    if s.streets.signalized(q, 15.0).is_some() || s.streets.clearance(q, 3.0) < 0.3
+                    if s.streets.signalized(q, 15.0).is_some()
+                        || s.streets.clearance(q, 3.0) < 0.3
+                        || s.street(q, a.z).is_some_and(|h| h.1)
                     {
                         continue;
                     }
@@ -532,6 +534,7 @@ pub(super) fn mall(s: &mut Site) {
                 for side in [-1.0, 1.0] {
                     let q = along + dir.perp() * side * (half + 1.7);
                     let clear = s.streets.clearance(q, 6.0) > 1.2
+                        && s.street(q, w[0].z).is_none_or(|h| !h.1)
                         && s.streets.signalized(q, 14.0).is_none()
                         && !s.input.tile.buildings.iter().any(|b| {
                             let r = ring(&b.footprint.outer);
