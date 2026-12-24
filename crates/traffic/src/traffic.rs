@@ -21,7 +21,7 @@ use crate::drive::{
 };
 use crate::fleet::{Fleet, RTD, Run};
 use crate::flow::Flow;
-use crate::geom::Rect;
+use crate::geom::{Rect, angle};
 use crate::incidents::{Call, Incidents, Way};
 use crate::others;
 use crate::rail;
@@ -2626,7 +2626,19 @@ impl Traffic {
                 })
             })
         });
-        if !crowds {
+        // Whoever has moved aside waits for room before moving back.
+        let me = Owner::Vehicle(i as u32);
+        let beside = |s: &Section| {
+            let r = s.rect();
+            let strip = Rect {
+                center: r.center + r.axis.perp() * (r.half.y + 0.1) * side.signum(),
+                half: DVec2::new(r.half.x, 0.1),
+                ..r
+            };
+            self.space.blocked(&strip, s.pose.position.z, 0.0, Some(me))
+        };
+        let back = d.passing.is_none() && side.abs() > 1e-4 && (d.aside - d.base) * side < 0.0;
+        if !crowds && !(back && v.sections.iter().any(beside)) {
             d.aside += side;
         }
         let stood = d.still + DT;
@@ -2665,9 +2677,8 @@ impl Traffic {
             let (p, t) = d.course.at(x);
             (p + (t.perp() * d.aside).extend(0.0), t)
         };
-        let (front, _) = at(d.x);
+        let (front, course) = at(d.x);
         let old: Vec<Pose> = v.sections.iter().map(|s| s.pose).collect();
-        let me = Owner::Vehicle(i as u32);
         let depth = |v: &Vehicle| {
             v.sections
                 .iter()
@@ -2679,22 +2690,26 @@ impl Traffic {
         place(v, front, self.focus, world);
         // The rear cuts corners, so the path ahead does not show everything.
         for _ in 0..2 {
-            if !swing_out(v, &self.space, me) {
+            if !swing_out(v, course, &self.space, me) {
                 break;
             }
         }
-        // Where lanes come close at speed, drivers move apart and go on.
+        // Where lanes come close, drivers on the move steer apart and go on,
+        // but not so sharply that the vehicle ends up askew.
+        let step = (0.07 * dx).min(0.05);
         let bump = |v: &Vehicle, d: &Driver| {
             depth(v).filter(|t| t.0 > 0.02 + (d.squeeze * 0.02).min(0.2) && t.0 > touching - 1e-4)
         };
+        // At walking pace, everyone stops for the player instead.
+        let least = |other: Owner| if other == Owner::Player { 3.0 } else { 0.5 };
         let mut hit = bump(v, d);
         let was = d.aside;
         for k in 1..=3 {
-            let Some((_, center)) = hit.filter(|_| v.speed > 3.0) else {
+            let Some((_, center, _)) = hit.filter(|h| v.speed > least(h.2)) else {
                 break;
             };
             let away = (v.front().truncate() - center).dot(v.heading().perp());
-            d.aside = (was + (0.05 * k as f64).copysign(away)).clamp(-2.0, 4.8);
+            d.aside = (was + (step * k as f64).copysign(away)).clamp(-2.0, 4.8);
             for (s, old) in v.sections.iter_mut().zip(&old) {
                 s.pose = *old;
             }
@@ -2706,7 +2721,7 @@ impl Traffic {
                 d.squeeze = d.squeeze.max(0.5);
             }
         }
-        if let Some((deep, center)) = hit {
+        if let Some((deep, center, _)) = hit {
             d.squeeze += 2.0 * DT;
             d.cause = Cause::Touching;
             if v.speed > 3.0 && deep < 0.3 {
@@ -3043,13 +3058,15 @@ pub(crate) fn hash(key: impl Hash) -> u64 {
 
 /// Turns sections which scrape against something away, as a careful driver
 /// steers.  Returns whether any had to turn.
-fn swing_out(v: &mut Vehicle, space: &Space, me: Owner) -> bool {
-    let mut turned = false;
+fn swing_out(v: &mut Vehicle, course: DVec2, space: &Space, me: Owner) -> bool {
+    // Farther from the way ahead, the vehicle would stand across the lane.
+    const MOST: f64 = 0.3;
+    let (mut turned, mut ahead) = (false, course);
     let mut front = v.front();
     for s in &mut v.sections {
         s.pose.position = front.with_z(s.pose.position.z);
         let axis = DVec2::from_angle(s.pose.heading);
-        if let Some((deep, center)) = space.deepest(&s.rect(), front.z, me)
+        if let Some((deep, center, _)) = space.deepest(&s.rect(), front.z, me)
             && deep > 0.0
         {
             let middle = front.truncate() - axis * (s.length / 2.0);
@@ -3059,12 +3076,17 @@ fn swing_out(v: &mut Vehicle, space: &Space, me: Owner) -> bool {
                 let away = (middle - center).dot(axis.perp()).signum();
                 let turn = (deep + 0.02).min(0.12) / (s.length * 0.6);
                 // Turning the axis left moves the rear right.
-                s.pose.heading -= away * turn;
-                turned = true;
+                let heading = s.pose.heading - away * turn;
+                let off = |heading: f64| angle(ahead, DVec2::from_angle(heading)).abs();
+                if off(heading) < off(s.pose.heading).max(MOST) {
+                    s.pose.heading = heading;
+                    turned = true;
+                }
             }
         }
         let axis = DVec2::from_angle(s.pose.heading);
         front -= (axis * s.length).extend(0.0);
+        ahead = axis;
     }
     turned
 }

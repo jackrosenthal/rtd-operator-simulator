@@ -132,12 +132,12 @@ impl Space {
             .min_by(|a, b| a.length().total_cmp(&b.length()))
     }
 
-    /// The deepest overlap of a box with a solid body other than `me`, and
-    /// where they touch.
-    pub fn deepest(&self, rect: &Rect, z: f64, me: Owner) -> Option<(f64, DVec2)> {
+    /// The deepest overlap of a box with a solid body other than `me`, where
+    /// they touch, and whose body that is.
+    pub fn deepest(&self, rect: &Rect, z: f64, me: Owner) -> Option<(f64, DVec2, Owner)> {
         let extent = DVec2::new(rect.reach(DVec2::X), rect.reach(DVec2::Y)) + ROOM;
         let (a, b) = (cell(rect.center - extent), cell(rect.center + extent));
-        let mut out: Option<(f64, &Rect)> = None;
+        let mut out: Option<(f64, &Body)> = None;
         for c in (a.1..=b.1).flat_map(|y| (a.0..=b.0).map(move |x| (x, y))) {
             for &i in self.cells.get(&c).into_iter().flatten() {
                 let o = &self.bodies[i as usize];
@@ -148,11 +148,11 @@ impl Space {
                 let room = if o.owner == Owner::Player { ROOM } else { 0.0 };
                 let deep = rect.overlap(&o.rect) + room;
                 if deep > 0.0 && out.is_none_or(|b| deep > b.0) {
-                    out = Some((deep, &o.rect));
+                    out = Some((deep, o));
                 }
             }
         }
-        out.map(|(deep, o)| (deep, rect.contact(o)))
+        out.map(|(deep, o)| (deep, rect.contact(&o.rect), o.owner))
     }
 
     /// Whether anything but `skip` overlaps a box grown by `margin`.
