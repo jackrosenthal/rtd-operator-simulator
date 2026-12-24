@@ -37,7 +37,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 31;
+const GRAPH_VERSION: u32 = 32;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -735,6 +735,9 @@ const DETOURS: &[Detour] = &[
     },
 ];
 
+/// The terminal of Route 15, which published shapes overshoot.
+const WAREHOUSE: (f64, f64) = (39.73624, -104.74086);
+
 /// Published shapes which run against traffic.  A shape which passes the first
 /// point and later the last one takes the legal way between them.
 const REDRAWN: &[&[(f64, f64)]] = &[
@@ -753,6 +756,51 @@ const REDRAWN: &[&[(f64, f64)]] = &[
     // Short trips of 402L to gate D of Littleton/Mineral Station, around the
     // one-way loop.
     &[(39.58141, -105.02620), (39.58081, -105.02576)],
+    // Routes 38 and 72 at Clear Creek Crossing.  The shapes cross a parking
+    // lot and a building site; the streets are on Esri's photo of November
+    // 16, 2025.  Eastbound, and then westbound.
+    &[
+        (39.76830, -105.14655),
+        (39.76930, -105.14427),
+        (39.77061, -105.14370),
+        (39.77110, -105.14500),
+        (39.76932, -105.14250),
+    ],
+    &[(39.77110, -105.14500), (39.76893, -105.14754)],
+    // Route 31 at Clear Creek & Federal Station takes 60th Avenue, as in the
+    // operators' turn list, and not the empty lot north of there: in from both
+    // sides, and out to both.
+    &[(39.80376, -105.02521), (39.80434, -105.02364)],
+    &[(39.80596, -105.02531), (39.80434, -105.02364)],
+    &[(39.80460, -105.02236), (39.80596, -105.02531)],
+    &[(39.80460, -105.02236), (39.80376, -105.02539)],
+    // Route 15 at the warehouse on 14th Avenue: around the parking lot to the
+    // northbound stop on the driveway, and back to Colfax by Picadilly Road.  The
+    // driveways are on Esri's photo of November 8, 2025, but the way around the
+    // lot is assumed.
+    &[
+        (39.74008, -104.74700),
+        (39.73638, -104.74271),
+        (39.73593, -104.74184),
+        WAREHOUSE,
+    ],
+    &[WAREHOUSE, (39.74021, -104.74200)],
+    // Original Thornton & 88th Station by the bus lanes north of the lot, which
+    // the shapes of Routes 80, 88L, and 92 cross: out, and then in.
+    &[(39.85870, -104.95287), (39.85917, -104.95115)],
+    &[(39.85917, -104.95115), (39.85870, -104.95298)],
+    // Route 7 to the last stop, by the streets around an empty lot.
+    &[
+        (39.94360, -104.98248),
+        (39.94440, -104.98376),
+        (39.94527, -104.98531),
+        (39.94581, -104.98649),
+    ],
+    // Route 169L onto Tower Road by the ramp from Peña Boulevard.
+    &[(39.83508, -104.76854), (39.83410, -104.77199)],
+    // Westbound buses out of US 36 & McCaslin Station merge where the busway
+    // ends.
+    &[(39.95913, -105.16824), (39.96101, -105.17371)],
 ];
 
 /// Finds how far along a shape passes within `r` of a point, given the part of
@@ -816,25 +864,43 @@ fn detour(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
 }
 
 fn redraw(m: &Matcher, shape: &[DVec2]) -> Option<Vec<DVec2>> {
-    let cum = geom::cumulative(shape);
-    let passes = passing(shape);
+    let mut now = shape.to_vec();
+    let mut changed = false;
     for via in REDRAWN {
         let via: Vec<DVec2> = via.iter().map(|p| geo::project(p.0, p.1)).collect();
-        let found = passes(via[0], 25.0, 0.0..f64::MAX)
-            .and_then(|a| Some((a, passes(via[via.len() - 1], 25.0, a..a + 2000.0)?)));
-        if let Some((a, b)) = found {
-            let part = |r: Range<f64>| {
-                let near = shape.iter().zip(&cum).filter(move |(_, c)| r.contains(c));
-                near.map(|(p, _)| *p)
-            };
-            let mut out: Vec<DVec2> = part(0.0..a).collect();
-            out.extend(m.route(&via)?);
-            out.extend(part(b..f64::MAX));
-            out.dedup();
-            return Some(out);
+        if let Some(new) = redraw_part(m, &now, &via) {
+            now = new;
+            changed = true;
         }
     }
-    None
+    changed.then_some(now)
+}
+
+fn redraw_part(m: &Matcher, shape: &[DVec2], via: &[DVec2]) -> Option<Vec<DVec2>> {
+    let cum = geom::cumulative(shape);
+    let passes = passing(shape);
+    let a = passes(via[0], 25.0, 0.0..f64::MAX)?;
+    let b = passes(via[via.len() - 1], 25.0, a..a + 2000.0)?;
+    let part = |r: Range<f64>| {
+        let near = shape.iter().zip(&cum).filter(move |(_, c)| r.contains(c));
+        near.map(|(p, _)| *p)
+    };
+    let terminal = geo::project(WAREHOUSE.0, WAREHOUSE.1);
+    let head = if via[0] == terminal { 0.0 } else { a };
+    let tail = if via[via.len() - 1] == terminal {
+        f64::INFINITY
+    } else {
+        b
+    };
+    let Some(way) = m.route(via) else {
+        warn!(at = ?geo::unproject(via[0]), "no way for a redrawn shape");
+        return None;
+    };
+    let mut out: Vec<DVec2> = part(0.0..head).collect();
+    out.extend(way);
+    out.extend(part(tail..f64::INFINITY));
+    out.dedup();
+    Some(out)
 }
 
 /// Published shapes may cut from a bridge to the road below.  Leads such a
