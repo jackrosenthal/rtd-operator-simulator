@@ -905,20 +905,23 @@ fn junctions(
     approach: Vec<(u32, bool, Control, f64)>,
     city_signals: &[DVec2],
 ) {
-    // Street arms at a node, ignoring driveways and paths.
+    let bus = |r: &Roads, e: u32| r.edges[e as usize].attr.class == RoadClass::Busway;
+    // Street arms at a node, ignoring driveways and paths.  A busway counts
+    // where it crosses a street, e.g., along 16th Street.
     let arms = |r: &Roads, n: usize| -> Vec<u32> {
-        r.nodes[n]
-            .edges
-            .iter()
-            .copied()
-            .filter(|&e| r.edges[e as usize].attr.class.street())
+        let edges = &r.nodes[n].edges;
+        let street = |e: u32| r.edges[e as usize].attr.class.street();
+        let count = |f: &dyn Fn(u32) -> bool| edges.iter().filter(|e| f(**e)).count();
+        let crossed = count(&street) >= 2 && count(&|e| bus(r, e)) >= 2;
+        let edges = edges.iter().copied();
+        edges
+            .filter(|&e| street(e) || crossed && bus(r, e))
             .collect()
     };
     // Where busways meet away from streets, e.g., below Union Station.
     let busways = |r: &Roads, n: usize| -> Vec<u32> {
-        let class = |e: &u32| r.edges[*e as usize].attr.class;
         let edges = r.nodes[n].edges.iter().copied();
-        let ways: Vec<u32> = edges.filter(|e| class(e) == RoadClass::Busway).collect();
+        let ways: Vec<u32> = edges.filter(|&e| bus(r, e)).collect();
         if ways.len() >= 3 && arms(r, n).is_empty() {
             ways
         } else {
@@ -1081,6 +1084,24 @@ fn junctions(
 
     // Signals this close together run as one: no queue fits between them.
     const ONE: f64 = 36.0;
+    // A busway which crosses a street that close to a signal shares the signal.
+    let shares: Vec<usize> = group_of
+        .iter()
+        .filter(|&(&n, &g)| {
+            let arms = arms(r, n as usize);
+            let next = |&e: &u32| neighbor(r, n as usize, e, ONE);
+            !signal[g]
+                && arms.iter().any(|&e| bus(r, e))
+                && arms
+                    .iter()
+                    .filter_map(next)
+                    .any(|k| signal[group_of[&(k as u32)]])
+        })
+        .map(|(_, &g)| g)
+        .collect();
+    for g in shares {
+        signal[g] = true;
+    }
     let mut joined: Vec<u32> = (0..groups.len() as u32).collect();
     for (&n, &g) in group_of.iter().filter(|(_, g)| signal[**g]) {
         for e in arms(r, n as usize) {
@@ -1118,18 +1139,27 @@ fn junctions(
     for (g, nodes) in groups.iter().enumerate().filter(|g| !g.1.is_empty()) {
         let inside = |e: &RoadEdge| nodes.contains(&e.from.0) && nodes.contains(&e.to.0);
         let mut arrivals: Vec<(u32, u32)> = Vec::new();
+        // Busways which end here, and which only a signal or a stop on every
+        // arm controls.
+        let mut buses: Vec<(u32, u32)> = Vec::new();
         for &n in nodes {
-            for e in arms(r, n as usize) {
+            let arms = arms(r, n as usize);
+            for &e in &r.nodes[n as usize].edges {
                 let a = &r.edges[e as usize].attr;
                 let arrives = a.to.0 == n || a.lanes.iter().any(|l| !l.forward);
-                if !inside(a) && arrives {
+                if inside(a) || !arrives {
+                    continue;
+                }
+                if arms.contains(&e) {
                     arrivals.push((e, n));
+                } else if bus(r, e) && !arms.is_empty() {
+                    buses.push((e, n));
                 }
             }
         }
         let node_tag = |r: &Roads, n: u32| osm.node_tags.get(&r.nodes[n as usize].osm);
         let control = if signal[g] {
-            for &(e, n) in &arrivals {
+            for &(e, n) in arrivals.iter().chain(&buses) {
                 set(r, e, n, Control::Signal);
             }
             Control::Signal
@@ -1152,7 +1182,7 @@ fn junctions(
                 })
             });
             if all_way || (n_signed >= 3 && n_signed == arrivals.len()) {
-                for &(e, n) in &arrivals {
+                for &(e, n) in arrivals.iter().chain(&buses) {
                     set(r, e, n, Control::AllWayStop);
                 }
                 Control::AllWayStop
