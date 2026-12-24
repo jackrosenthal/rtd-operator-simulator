@@ -1,13 +1,13 @@
 //! Snow, slush, sand, and ice on roads, from the state that tires feel.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
 use rtd_core::world::{RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::cover::{Conditions, Cover, OnRoad, TRACK, WINDROW, traffic};
 use rtd_world::surface::halls::indoors;
-use rtd_world::surface::ribbon::{Drift, Ribbon, drivable, street};
+use rtd_world::surface::ribbon::{Drift, Ribbon, drivable, street, xy};
 use rtd_world::surface::{Ground, Hit, Level, SurfaceBuilder};
 
 use crate::chunks::{Chunks, LEVELS};
@@ -106,6 +106,12 @@ fn corners(
             continue;
         }
         let mut known: HashMap<u32, Spot> = HashMap::new();
+        let curbs: HashSet<u32> = sheet
+            .triangles
+            .iter()
+            .filter(|t| !paved(t.ground))
+            .flat_map(|t| t.v)
+            .collect();
         for t in sheet.triangles.iter().filter(|t| paved(t.ground)) {
             let Some(ix) = t.edge else { continue };
             let v = t.v.map(|i| sheet.positions[i as usize]);
@@ -117,7 +123,7 @@ fn corners(
                 continue;
             }
             let class = b.roads.edges[ix.ix()].class;
-            let spot = |p: Vec3| {
+            let spot = |p: Vec3, curb: bool| {
                 let hit = Hit {
                     z: p.z as f64,
                     normal: Vec3::Z,
@@ -125,16 +131,21 @@ fn corners(
                     edge: t.edge,
                     level: sheet.level,
                 };
+                let world = origin + p.truncate().as_dvec2();
+                let on = b.on_road(world, &hit, ix).map(|r| OnRoad {
+                    edge: if curb { 0.0 } else { f64::INFINITY },
+                    ..r
+                });
                 Spot {
                     p,
-                    cover: b.cover(origin + p.truncate().as_dvec2(), &hit, c),
+                    cover: on.map_or_else(Cover::default, |r| c.road(world, hit.z, &r)),
                     traffic: traffic(class),
                 }
             };
             let [i, j, k] = t.v.map(|i| {
                 *known
                     .entry(i)
-                    .or_insert_with(|| spot(sheet.positions[i as usize]))
+                    .or_insert_with(|| spot(sheet.positions[i as usize], curbs.contains(&i)))
             });
             let long = (0..3)
                 .map(|e| v[e].distance(v[(e + 1) % 3]))
@@ -144,7 +155,7 @@ fn corners(
                     cell(out, &[Some(i), Some(j), Some(k)], LIFT[level], m);
                     return;
                 }
-                let center = spot(mid);
+                let center = spot(mid, false);
                 for (a, b) in [(i, j), (j, k), (k, i)] {
                     cell(out, &[Some(a), Some(b), Some(center)], LIFT[level], m);
                 }
@@ -200,6 +211,20 @@ impl<'a> Strips<'a> {
             })
             .map(|c| c.0 as usize)
     }
+}
+
+/// Direction of the road's segment closest to `p`.
+fn heading(e: &RoadEdge, p: DVec2) -> DVec2 {
+    let ends = |w: &[[f32; 3]]| (xy(w[0]), xy(w[1]) - xy(w[0]));
+    let far = |w: &[[f32; 3]]| {
+        let (a, d) = ends(w);
+        let t = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+        p.distance_squared(a + d * t)
+    };
+    e.points
+        .windows(2)
+        .min_by(|a, b| far(a).total_cmp(&far(b)))
+        .map_or(DVec2::ZERO, |w| ends(w).1.normalize_or_zero())
 }
 
 struct Road<'a> {
@@ -297,6 +322,8 @@ impl Road<'_> {
                     return vec![None; offsets.len()];
                 }
                 let shade = b.shade(self.origin + p, self.z(s));
+                let open = [-1.0, 1.0]
+                    .map(|side| self.goes_on(b, drape, p - n * (side * half), n * -side));
                 offsets
                     .iter()
                     .map(|&o| {
@@ -309,7 +336,11 @@ impl Road<'_> {
                         let road = OnRoad {
                             class: self.e.class,
                             track: b.track(self.e, &self.drift, s, o),
-                            edge: half - o.abs(),
+                            edge: if open[(o > 0.0) as usize] {
+                                f64::INFINITY
+                            } else {
+                                half - o.abs()
+                            },
                             bridge: self.e.bridge,
                             shade,
                         };
@@ -354,6 +385,23 @@ impl Road<'_> {
             });
             i = j;
         }
+    }
+
+    /// Whether the pavement goes on beyond the edge at `p`, toward `out`, into
+    /// a road which runs the same way.
+    fn goes_on(&self, b: &SurfaceBuilder, drape: &Drape, p: DVec2, out: DVec2) -> bool {
+        let q = p + out * 0.5;
+        if q.min_element() < 0.0 || q.max_element() > 512.0 {
+            return false;
+        }
+        let Some((_, t)) = drape.triangle(q.as_vec2()) else {
+            return false;
+        };
+        let Some(other) = t.edge.filter(|_| paved(t.ground)) else {
+            return false;
+        };
+        let along = |e: &RoadEdge| heading(e, self.origin + q);
+        along(&b.roads.edges[other.ix()]).dot(along(self.e)) > 0.7
     }
 
     fn z(&self, s: f64) -> f64 {

@@ -223,9 +223,15 @@ impl SurfaceBuilder {
         let Some(ix) = hit.edge else {
             return c.land(p, hit.z, hit.ground);
         };
+        self.on_road(p, hit, ix)
+            .map_or_else(Cover::default, |r| c.road(p, hit.z, &r))
+    }
+
+    /// Where `p` lies on the road `ix`, or `None` where snow stays off it.
+    pub fn on_road(&self, p: DVec2, hit: &Hit, ix: EdgeIx) -> Option<OnRoad> {
         let e = &self.roads.edges[ix.ix()];
         if hit.level == Level::Tunnel || !drivable(e.class) || indoors(p) {
-            return Cover::default();
+            return None;
         }
         let (mut best, mut run) = ((f64::MAX, 0.0, 0.0), 0.0);
         for w in e.points.windows(2) {
@@ -241,14 +247,15 @@ impl SurfaceBuilder {
         }
         let (_, s, side) = best;
         let drift = self.drift(ix);
-        let road = OnRoad {
+        let edge = drift.half(e, s) - side.abs();
+        Some(OnRoad {
             class: e.class,
             track: self.track(e, &drift, s, side),
-            edge: drift.half(e, s) - side.abs(),
+            // Pavement this far outside belongs to a junction, and goes on.
+            edge: if edge < -0.3 { f64::INFINITY } else { edge },
             bridge: e.bridge,
             shade: self.shade(p, hit.z),
-        };
-        c.road(p, hit.z, &road)
+        })
     }
 
     /// Meters to the closest wheel path from the offset `side`, positive to
