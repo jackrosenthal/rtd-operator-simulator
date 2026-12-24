@@ -33,6 +33,7 @@ use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Conditions, LoadedTile, TileEvent, World};
 use rustc_hash::FxHashMap;
 
+use super::bars::Bars;
 use super::clocks::Clocks;
 use super::departures;
 use super::outdoors::Outdoors;
@@ -225,6 +226,7 @@ pub struct Tiles {
     /// Whether such a camera sees anything of a circle on the ground, however
     /// far away.
     pub sight: Option<Sight>,
+    bars: Bars,
 }
 
 /// Meters over the ground up to which a camera sees the land in the distance.
@@ -321,6 +323,7 @@ impl Tiles {
             shaping: false,
             fineness: 1.0,
             refurnished: false,
+            bars: Bars::default(),
             height: 0.0,
             rushed: Arc::default(),
             path: Vec::new(),
@@ -355,6 +358,7 @@ impl Tiles {
             shaping: false,
             fineness: self.fineness,
             refurnished: false,
+            bars: Bars::default(),
             height: self.height,
             rushed: Arc::default(),
             path: Vec::new(),
@@ -463,6 +467,9 @@ impl Tiles {
         self.light(scene, eye);
         self.shape(eye);
         if let (Some(stock), Some(traffic)) = (&self.stock, out.traffic) {
+            if let Some(world) = out.world {
+                self.bars.update(scene, &stock.library, world, traffic, eye);
+            }
             for (id, e) in &mut self.entries {
                 if let Some(s) = &mut e.scenery
                     && !s.signals.is_empty()
@@ -503,6 +510,7 @@ impl Tiles {
     }
 
     pub fn clear(&mut self, scene: &mut Scene) {
+        self.bars.clear(scene);
         for id in self.entries.keys().copied().collect::<Vec<_>>() {
             self.unload(scene, id);
         }

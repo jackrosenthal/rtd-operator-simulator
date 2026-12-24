@@ -213,9 +213,13 @@ impl Rail {
         // Holding at a red signal.
         // Before departure, a red signal delays nobody.
         let ready = job.in_service && self.doors_open.iter().all(|open| !open);
+        if let Some(r) = self.red.as_mut().filter(|_| !ready) {
+            (r.since, r.called) = (o.time, None);
+        }
         match scene.signal {
             Some(s)
                 if matches!(s.aspect, RailAspect::Stop | RailAspect::Dark)
+                    && !s.street
                     && speed < 0.1
                     && ready
                     && f64::from(s.distance) < SIGNAL_RANGE =>

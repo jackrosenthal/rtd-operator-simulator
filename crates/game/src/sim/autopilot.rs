@@ -872,7 +872,8 @@ impl Autopilot {
             .hold
             .filter(|h| h.stop == stop)
             .map_or(f64::NEG_INFINITY, |h| h.until);
-        let timed = plan.stops[stop].timepoint || stop == 0;
+        // Trains leave no station early.
+        let timed = plan.stops[stop].timepoint || stop == 0 || sim.rail();
         let release = if stop == last {
             f64::NEG_INFINITY
         } else if timed {

@@ -16,7 +16,7 @@ use crate::fleet::{LONGEST, chain};
 use crate::geom::Rect;
 use crate::space::{Body, Owner};
 use crate::streets::{Road, Street};
-use crate::traffic::{Cause, Event, Role, Traffic, hash};
+use crate::traffic::{Cause, Event, PlayerKind, Role, Traffic, hash};
 use crate::vehicle::*;
 
 /// Closing speed in m/s above which drivers do not carry on, unlike after a
@@ -857,6 +857,7 @@ impl Traffic {
         let (z, velocity, sections) = (p.position.z, p.velocity, p.sections.clone());
         let reach = p.length() + 25.0;
         let at = p.position.truncate();
+        let train = p.kind == PlayerKind::Train;
         for i in 0..self.vehicles.len() {
             let v = &self.vehicles[i];
             if v.front().truncate().distance(at) > reach
@@ -866,10 +867,17 @@ impl Traffic {
                 continue;
             }
             let speed = (velocity - v.velocity()).length();
+            // A train's cars bend, but count as straight boxes, which reach
+            // over the next track in a tight curve.
+            let least = if train && v.kind == Kind::Train {
+                1.5
+            } else {
+                0.0
+            };
             let hit = v
                 .sections
                 .iter()
-                .any(|s| sections.iter().any(|r| r.overlap(&s.rect()) > 0.0));
+                .any(|s| sections.iter().any(|r| r.overlap(&s.rect()) > least));
             if hit && speed > HARD {
                 self.crash(i, Owner::Player, speed);
             }

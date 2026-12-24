@@ -176,3 +176,28 @@ fn a_train_never_leaves_a_station_early() {
     r.drive(r.x + 100.0, 25.0, false);
     assert_eq!(r.broken(), ["lr-no-early-departure"]);
 }
+
+#[test]
+fn a_red_signal_is_long_only_once_the_doors_close() {
+    for (open, closed) in [(100.0, 5.0), (5.0, 100.0)] {
+        let mut r = train(VehicleClass::LightRail);
+        leave(&mut r, 40.0);
+        r.drive(r.stop_x(0, 1), 45.0, true);
+        r.around.rail.as_mut().unwrap().signal = Some(SignalAhead {
+            id: 7,
+            distance: 10.0,
+            aspect: RailAspect::Stop,
+            street: false,
+        });
+        r.wait(1.0);
+        right_doors(&mut r, true);
+        r.wait(open);
+        right_doors(&mut r, false);
+        r.wait(closed);
+        r.around.rail.as_mut().unwrap().signal = None;
+        bell(&mut r);
+        r.drive(r.x + 40.0, 25.0, false);
+        let long = r.broken().contains(&"lr-red-signal-call");
+        assert_eq!(long, closed > open, "{:?}", r.broken());
+    }
+}

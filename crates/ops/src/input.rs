@@ -188,6 +188,8 @@ pub struct SignalAhead {
     pub id: u32,
     pub distance: f32,
     pub aspect: RailAspect,
+    /// Bars at an intersection, which hold a train like any traffic light.
+    pub street: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

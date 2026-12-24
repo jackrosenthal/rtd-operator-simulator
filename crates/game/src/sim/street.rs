@@ -12,8 +12,8 @@ use rtd_physics::collision::{Body, Collider, Obstacles};
 use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
-    Activity, Aspect, BusAspect, Config, Kind, Player, RailAspect, RailSignalAhead, Rect, Shape,
-    Traffic, Turning, Vehicle, VehicleId, WalkerId, Weather,
+    Activity, Aspect, BusAspect, Config, Kind, Player, RailAspect, RailSignalAhead, RailSignalKind,
+    Rect, Shape, Traffic, Turning, Vehicle, VehicleId, WalkerId, Weather,
 };
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -602,7 +602,7 @@ impl Street {
         {
             events.push(Event::RailSignal(RailSignal {
                 aspect: block(old.aspect),
-                street: false,
+                street: old.kind == RailSignalKind::Street,
                 authorized: false,
             }));
         }
@@ -614,6 +614,7 @@ impl Street {
             id: s.signal.0,
             distance: s.distance as f32,
             aspect: block(s.aspect),
+            street: s.kind == RailSignalKind::Street,
         })
     }
 

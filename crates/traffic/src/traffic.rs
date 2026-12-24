@@ -1032,6 +1032,7 @@ impl Traffic {
             bus: None,
             left: None,
             held: self.rail.held(&s.hub),
+            held_walks: self.rail.held_walks(&s.hub),
         };
         let claims = self.claims.get(&j).into_iter().flatten();
         let mut moving = vec![false; n];

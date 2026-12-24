@@ -1,5 +1,6 @@
 //! Draws the simulation.
 
+mod bars;
 pub mod bodies;
 pub mod camera;
 pub mod clocks;

@@ -1,14 +1,15 @@
 //! Trains on their schedules, the signals they obey, and grade crossings.
 //!
 //! No source publishes RTD's signal positions, so signals are derived: past
-//! each platform, before junctions, and at even spacing between them.
+//! each platform, before junctions, and at even spacing between them, and in
+//! the street, before each intersection.
 
 use std::sync::Arc;
 
 use glam::{DVec2, DVec3};
 use rand::RngExt;
 use rtd_core::network::{Mode, Network, PathLeg, PatternIx, Shape, ShapeIx, StopIx};
-use rtd_core::world::{Control, RailGraph, RailKind, RoadGraph};
+use rtd_core::world::{Control, RailEdge, RailGraph, RailKind, RoadClass, RoadGraph};
 use rtd_schedule::{Day, LegKind, Placement, Schedule, VehicleIx};
 use rtd_world::surface::ribbon::drivable;
 use rtd_world::{RailPath, World};
@@ -42,6 +43,15 @@ const LOWER: f64 = 10.0;
 const RAISE: f64 = 8.0;
 const LIGHT_WARNING: f64 = 27.0;
 const COMMUTER_WARNING: f64 = 32.0;
+/// Seconds from when a train calls at an intersection until the cross street
+/// has a red light and the bars turn vertical.
+const CROSS: f64 = 6.0;
+/// Meters from the middle of a crossing to the bars before an intersection.
+const BARS: f64 = 13.0;
+/// Least meters from where trains stop at a platform to the next bars.
+const PAST_MARK: f64 = 7.0;
+/// Meters from the curb to tracks beside the street.
+const BESIDE: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SignalIx(pub u32);
@@ -61,6 +71,35 @@ pub enum RailSignalKind {
     Wayside,
     /// The boundary of a cab signal block, which has no lights.
     Cab,
+    /// Bars at an intersection, where trains run by sight in the street.
+    Street,
+}
+
+/// Middle and radius of the streets where light rail runs by sight: the
+/// downtown loop, Colfax Avenue, and Welton Street.
+const BY_SIGHT: ((f64, f64), f64) = ((39.7497, -104.988), 1720.0);
+/// Top speeds there in m/s, on straight track and in curves.
+const SIGHT_SPEED: f64 = 8.9;
+const SIGHT_CURVE: f64 = 4.4;
+/// 1/m from which track counts as a curve.
+pub const TRACK_CURVE: f64 = 1.0 / 600.0;
+
+/// Whether trains run by sight on a point of an edge.
+pub fn by_sight(edge: &RailEdge, p: DVec2) -> bool {
+    let ((lat, lon), radius) = BY_SIGHT;
+    edge.in_street
+        && !edge.yard
+        && edge.kind == RailKind::LightRail
+        && p.distance(rtd_core::geo::project(lat, lon)) < radius
+}
+
+/// Top speed by sight.
+pub fn sight_speed(curvature: f64) -> f64 {
+    if curvature.abs() > TRACK_CURVE {
+        SIGHT_CURVE
+    } else {
+        SIGHT_SPEED
+    }
 }
 
 /// A signal beside the track.  Positions are derived, not surveyed.
@@ -129,6 +168,8 @@ struct Post {
     heading: f64,
     /// A pattern which passes the signal.
     sample: PatternIx,
+    /// The intersection which bars guard.
+    site: Option<u32>,
 }
 
 /// Something only one train, or trains in one direction, may use.
@@ -150,6 +191,8 @@ pub struct Track {
     pub path: RailPath,
     /// Greatest speed every [`GRID`] meters, slowing in time for each limit.
     pace: Vec<f64>,
+    /// Whether trains run by sight, every [`GRID`] meters.
+    street: Vec<bool>,
     signals: Vec<(f64, SignalIx)>,
     stretches: Vec<Stretch>,
     crossings: Vec<(f64, u32)>,
@@ -161,6 +204,18 @@ impl Track {
     fn pace(&self, x: f64) -> f64 {
         let i = (x.max(0.0) / GRID) as usize;
         self.pace[i.min(self.pace.len() - 1)]
+    }
+
+    /// Where the front of a train stops for a platform at `stop`.  In the
+    /// street, RTD's point is the front end of the platform, right before an
+    /// intersection; elsewhere, trains center on the point.
+    fn mark(&self, stop: f64, length: f64) -> f64 {
+        let i = (stop.max(0.0) / GRID) as usize;
+        if self.street[i.min(self.street.len() - 1)] {
+            stop
+        } else {
+            stop + length / 2.0
+        }
     }
 }
 
@@ -177,6 +232,28 @@ struct Site {
     rails: Vec<(DVec2, DVec2)>,
     z: f64,
     radius: f64,
+    /// More than a driveway or an alley crosses.
+    street: bool,
+}
+
+impl Site {
+    fn meets(&self, hub: &Hub) -> bool {
+        self.center.distance(hub.center) < 70.0 + hub.radius
+    }
+
+    /// Whether the tracks cross an arm's crosswalk, or the sidewalk within
+    /// [`BESIDE`] of its ends.
+    fn crosses_walk(&self, hub: &Hub, arm: usize) -> bool {
+        let Some((p, q)) = hub.arms[arm].crosswalk else {
+            return false;
+        };
+        let past = (q - p).normalize_or_zero() * BESIDE;
+        let (p, q) = (p - past, q + past);
+        let side = |a: DVec2, b: DVec2, c: DVec2| (b - a).perp_dot(c - a) > 0.0;
+        self.rails
+            .iter()
+            .any(|&(a, b)| side(p, q, a) != side(p, q, b) && side(a, b, p) != side(a, b, q))
+    }
 }
 
 /// A train at work.
@@ -295,8 +372,8 @@ impl Rail {
             .filter(|p| net.routes[net.patterns[p.ix()].route.ix()].mode != Mode::Bus)
             .collect();
         out.survey(net, &patterns);
-        out.post_signals(net, &patterns);
         out.find_crossings(&world.roads, net, &patterns);
+        out.post_signals(net, &patterns);
         out
     }
 
@@ -435,9 +512,35 @@ impl Rail {
             let commuter = net.routes[pattern.route.ix()].mode == Mode::CommuterRail;
             let ways: Vec<_> = legs(&self.graph, shape).collect();
             let whole = shape.dist.last().copied().unwrap_or(0.0) as f64;
+            let street = |d: f64| {
+                let way = ways.iter().find(|w| w.1 <= d && d < w.2);
+                way.is_some_and(|w| {
+                    let p = rtd_schedule::along(shape, d).0.truncate();
+                    by_sight(&self.graph.edges[(w.0 / 2) as usize], p)
+                })
+            };
+            let bars: Vec<(f64, u32)> = self
+                .crossed(shape)
+                .into_iter()
+                .map(|(d, k)| (d, k, &self.sites[k as usize]))
+                .filter(|(d, _, s)| s.street && !s.state.gated && street(*d))
+                .map(|(d, k, s)| {
+                    let line = d - s.radius;
+                    let stops = pattern.stops.iter().map(|s| f64::from(s.dist));
+                    let stop = stops
+                        .filter(|s| *s < line)
+                        .fold(f64::NEG_INFINITY, f64::max);
+                    ((line - BARS).max(stop + PAST_MARK).max(1.0), k)
+                })
+                .collect();
+            // Bars do the work of wayside signals along the streets.
+            let barred = |d: f64| street(d) && bars.iter().any(|b| (b.0 - d).abs() < 250.0);
             let mut wanted: Vec<(f64, RailSignalKind)> = Vec::new();
             for s in &pattern.stops[..pattern.stops.len() - 1] {
-                wanted.push((s.dist as f64 + 12.0, RailSignalKind::Wayside));
+                let d = s.dist as f64 + 12.0;
+                if !barred(d) {
+                    wanted.push((d, RailSignalKind::Wayside));
+                }
             }
             // Before a junction's first switch, and before single track.
             let mut last = f64::NEG_INFINITY;
@@ -446,7 +549,7 @@ impl Rail {
                 let edge = &self.graph.edges[a as usize];
                 let node = if w[0].0 % 2 == 1 { edge.to } else { edge.from };
                 let enters = !self.single.contains_key(&a) && self.single.contains_key(&b);
-                if self.contested.contains(&node.0) || enters {
+                if self.contested.contains(&node.0) && !barred(w[0].2 - 1.0) || enters {
                     if w[0].2 - last > 150.0 {
                         wanted.push((w[0].2 - 35.0, RailSignalKind::Wayside));
                     }
@@ -454,10 +557,19 @@ impl Rail {
                 }
             }
             wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let barred: Vec<bool> = (0..=(whole / GRID) as usize)
+                .map(|i| barred(i as f64 * GRID))
+                .collect();
             let mut have = self.along(&ways);
+            for (d, k) in bars {
+                if have.iter().all(|h| (h.0 - d).abs() > 10.0) {
+                    self.post(shape, *p, &ways, d, RailSignalKind::Street, Some(k));
+                    have = self.along(&ways);
+                }
+            }
             for (d, kind) in wanted {
                 if d > 0.0 && d < whole && have.iter().all(|h| (h.0 - d).abs() > 60.0) {
-                    self.post(shape, *p, &ways, d, kind);
+                    self.post(shape, *p, &ways, d, kind, None);
                     have = self.along(&ways);
                 }
             }
@@ -474,7 +586,9 @@ impl Rail {
                 let n = ((w[1] - w[0]) / spacing).round() as usize;
                 for k in 1..n {
                     let d = w[0] + (w[1] - w[0]) * k as f64 / n as f64;
-                    self.post(shape, *p, &ways, d, kind);
+                    if !barred[(d / GRID) as usize] {
+                        self.post(shape, *p, &ways, d, kind, None);
+                    }
                 }
             }
         }
@@ -487,6 +601,7 @@ impl Rail {
         ways: &[(u32, f64, f64, f64)],
         d: f64,
         kind: RailSignalKind,
+        site: Option<u32>,
     ) {
         let Some(w) = ways.iter().find(|w| w.1 <= d && d < w.2) else {
             return;
@@ -503,6 +618,7 @@ impl Rail {
             position,
             heading,
             sample: pattern,
+            site,
         });
     }
 
@@ -617,6 +733,7 @@ impl Rail {
                         rails: vec![],
                         z,
                         radius: 0.0,
+                        street: false,
                     });
                 }
             }
@@ -635,6 +752,13 @@ impl Rail {
             });
             near.dedup();
             s.rails = near;
+        }
+        for (&node, &site) in &self.by_node {
+            use RoadClass::{Alley, ParkingAisle, Service};
+            self.sites[site as usize].street |= roads.nodes[node as usize].edges.iter().any(|e| {
+                let class = roads.edges[e.ix()].class;
+                drivable(class) && !matches!(class, Service | Alley | ParkingAisle)
+            });
         }
         // A gate stands on every road that leads out of the crossing.
         for (&node, &site) in &self.by_node {
@@ -685,6 +809,31 @@ impl Rail {
                     .then(a.center.y.total_cmp(&b.center.y))
             });
         }
+    }
+
+    /// Crossings along a shape, by the distance of each.
+    fn crossed(&self, shape: &rtd_core::network::Shape) -> Vec<(f64, u32)> {
+        let mut crossings: Vec<(f64, u32)> = Vec::new();
+        for (k, s) in self.sites.iter().enumerate() {
+            let mut best: Option<(f64, f64)> = None;
+            let hit = shape.path.windows(2).enumerate().filter_map(|(i, w)| {
+                let (a, d) = (xy(w[0]), xy(w[1]) - xy(w[0]));
+                let f = ((s.center - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                let gap = (a + d * f).distance(s.center);
+                let span = (shape.dist[i + 1] - shape.dist[i]) as f64;
+                (gap < s.radius + 8.0).then_some((gap, shape.dist[i] as f64 + span * f))
+            });
+            for h in hit {
+                if best.is_none_or(|b| h.0 < b.0) {
+                    best = Some(h);
+                }
+            }
+            if let Some((_, d)) = best {
+                crossings.push((d, k as u32));
+            }
+        }
+        crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
+        crossings
     }
 
     pub fn track(&mut self, schedule: &Schedule, p: PatternIx) -> Arc<Track> {
@@ -742,38 +891,30 @@ impl Rail {
                 let at = path.at(d);
                 let side = 0.75 + 9.8 * at.cant.sin().abs();
                 let curve = (side / at.curvature.abs().max(1e-6)).sqrt();
-                limit.min(curve.max(4.4))
+                let sight = edge
+                    .filter(|e| by_sight(e, at.pos.truncate()))
+                    .map_or(f64::INFINITY, |_| sight_speed(at.curvature));
+                limit.min(curve.max(4.4)).min(sight)
             })
             .collect();
         for i in (0..pace.len() - 1).rev() {
             let reach = (pace[i + 1] * pace[i + 1] + 2.0 * 0.7 * GRID).sqrt();
             pace[i] = pace[i].min(reach);
         }
-        let mut crossings: Vec<(f64, u32)> = Vec::new();
-        for (k, s) in self.sites.iter().enumerate() {
-            let mut best: Option<(f64, f64)> = None;
-            let hit = shape.path.windows(2).enumerate().filter_map(|(i, w)| {
-                let (a, d) = (xy(w[0]), xy(w[1]) - xy(w[0]));
-                let f = ((s.center - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
-                let gap = (a + d * f).distance(s.center);
-                let span = (shape.dist[i + 1] - shape.dist[i]) as f64;
-                (gap < s.radius + 8.0).then_some((gap, shape.dist[i] as f64 + span * f))
-            });
-            for h in hit {
-                if best.is_none_or(|b| h.0 < b.0) {
-                    best = Some(h);
-                }
-            }
-            if let Some((_, d)) = best {
-                crossings.push((d, k as u32));
-            }
-        }
-        crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let street = (0..cells)
+            .map(|i| {
+                let d = i as f64 * GRID;
+                let edge = path.edge_at(d).map(|e| &self.graph.edges[e.ix()]);
+                edge.is_some_and(|e| by_sight(e, path.at(d).pos.truncate()))
+            })
+            .collect();
+        let crossings = self.crossed(shape);
         let track = Arc::new(Track {
             shape: ix,
             signals: self.along(&ways),
             path,
             pace,
+            street,
             stretches,
             crossings,
         });
@@ -818,6 +959,7 @@ impl Rail {
             shape: ix,
             path: RailPath::from_shape(graph, &shape),
             pace: vec![0.0],
+            street: vec![false],
             signals: vec![],
             stretches: vec![],
             crossings: vec![],
@@ -904,7 +1046,7 @@ impl Rail {
         let near: Vec<&Site> = self
             .sites
             .iter()
-            .filter(|s| s.state.active && s.center.distance(hub.center) < 70.0 + hub.radius)
+            .filter(|s| s.state.active && s.meets(hub))
             .collect();
         if near.is_empty() {
             return vec![];
@@ -921,6 +1063,20 @@ impl Rail {
                     })
             })
             .collect()
+    }
+
+    /// Whether trains keep the crosswalk of each arm closed.
+    pub fn held_walks(&self, hub: &Hub) -> Vec<bool> {
+        let near: Vec<&Site> = self
+            .sites
+            .iter()
+            .filter(|s| s.state.active && s.meets(hub))
+            .collect();
+        if near.is_empty() {
+            return vec![];
+        }
+        let shut = |arm: usize| near.iter().any(|s| s.crosses_walk(hub, arm));
+        (0..hub.arms.len()).map(shut).collect()
     }
 
     fn free(&self, lock: Lock, who: Option<Who>, forward: bool) -> bool {
@@ -1096,12 +1252,11 @@ impl Traffic {
         });
         let cars = vehicle.equipment.fleet_numbers.len().clamp(1, 4);
         let whole = car * cars as f64;
-        let mut x = ghost.dist
-            + if ghost.at_stop || phase == Phase::Layover {
-                whole / 2.0
-            } else {
-                0.0
-            };
+        let mut x = if ghost.at_stop || phase == Phase::Layover {
+            track.mark(ghost.dist, whole)
+        } else {
+            ghost.dist
+        };
         let start = day.timeline(v, k as usize).start().0 as f64;
         let gate = net.patterns[pattern.ix()].stops[0].stop;
         if phase == Phase::Layover && start - self.time > READY && self.rail.passed.contains(&gate)
@@ -1208,7 +1363,6 @@ impl Traffic {
                 continue;
             }
             let line = self.day.timeline(run.vehicle, run.trip);
-            let half = v.length() / 2.0;
             let stops = &line.pattern.stops;
             let (waits, k) = match run.phase {
                 Phase::Toward(k) => (0.0, k),
@@ -1226,7 +1380,9 @@ impl Traffic {
                 length: v.length(),
                 speed: v.speed,
                 waits,
-                stop: stops.get(k).map_or(f64::INFINITY, |s| s.dist as f64 + half),
+                stop: stops
+                    .get(k)
+                    .map_or(f64::INFINITY, |s| run.track.mark(s.dist.into(), v.length())),
             });
         }
         let day = self.day.clone();
@@ -1241,10 +1397,11 @@ impl Traffic {
                 .stops
                 .iter()
                 .find(|s| s.dist as f64 + 5.0 > dist)
-                .map_or(f64::INFINITY, |s| s.dist as f64 + p.length() / 2.0);
+                .map(|s| f64::from(s.dist));
             let (length, speed) = (p.length(), p.speed.max(0.0));
             let waits = if p.doors_open { 12.0 } else { 0.0 };
             let track = self.rail.track(&day.schedule, ix);
+            let next = next.map_or(f64::INFINITY, |s| track.mark(s, length));
             self.rail.trains.push(Presence {
                 who: PLAYER,
                 track,
@@ -1317,6 +1474,24 @@ impl Traffic {
         }
     }
 
+    /// Seconds until bars turn vertical for a train which calls now or has
+    /// called; 0 for other signals.
+    fn wait_at_bars(&self, ix: SignalIx) -> f64 {
+        let Some(site) = self.rail.posts[ix.0 as usize].site else {
+            return 0.0;
+        };
+        let s = &self.rail.sites[site as usize];
+        if !s.state.active {
+            return CROSS;
+        }
+        let near = self.signals.values().filter(|j| s.meets(&j.hub));
+        near.flat_map(|j| (0..j.hub.arms.len()).map(move |arm| (j, arm)))
+            .filter(|(j, arm)| s.crosses_walk(&j.hub, *arm))
+            .map(|(j, arm)| j.controller.walk_clears(arm))
+            .fold(CROSS - s.state.since, f64::max)
+            .max(0.0)
+    }
+
     /// Aspect of the signal at a position in a track's list, as `who` sees it.
     fn aspect_on(&self, track: &Track, k: usize, who: Option<Who>) -> RailAspect {
         let clear = |k: usize| {
@@ -1326,9 +1501,11 @@ impl Traffic {
             let to = track.signals.get(k + 1).map_or(track.path.length, |s| s.0);
             self.block_clear(track, from, to, who)
         };
-        if !clear(k) {
+        let ix = track.signals[k].1;
+        let bars = self.rail.posts[ix.0 as usize].kind == RailSignalKind::Street;
+        if !clear(k) || self.wait_at_bars(ix) > 0.0 {
             RailAspect::Stop
-        } else if !clear(k + 1) {
+        } else if !bars && !clear(k + 1) {
             RailAspect::Approach
         } else {
             RailAspect::Clear
@@ -1548,8 +1725,17 @@ impl Traffic {
             let mut target = stop.unwrap_or(f64::INFINITY);
             let sight = speed * speed / 1.4 + 150.0;
             let first = track.signals.partition_point(|s| s.0 < x - 1.0);
-            for (k, &(at, _)) in track.signals.iter().enumerate().skip(first) {
+            for (k, &(at, ix)) in track.signals.iter().enumerate().skip(first) {
                 if at > x + sight {
+                    break;
+                }
+                let place = self.rail.posts[ix.0 as usize].position.truncate();
+                let wait = self.wait_at_bars(ix);
+                if wait > 0.0
+                    && place.distance(self.focus.truncate()) < RANGE
+                    && (at - x) / speed.max(1.0) < wait + 1.0
+                {
+                    target = target.min(at - x - 4.0);
                     break;
                 }
                 let to = track.signals.get(k + 1).map_or(track.path.length, |s| s.0);
@@ -1632,14 +1818,19 @@ impl Traffic {
         let Role::Train(run) = &mut d.role else {
             return None;
         };
-        let half = v.length() / 2.0;
         let line = day.timeline(run.vehicle, run.trip);
         let stops = &line.pattern.stops;
         let commuter = day.vehicle(run.vehicle).mode == Mode::CommuterRail;
+        let length = v.length();
         let service = v.service.as_mut()?;
         service.trip = run.trip;
         service.on_trip = matches!(run.phase, Phase::Toward(_) | Phase::Serving(..));
-        let on = d.x - half;
+        let next = match run.phase {
+            Phase::Toward(k) | Phase::Serving(k, _) => k,
+            _ => 0,
+        };
+        let next = f64::from(stops[next].dist);
+        let on = d.x - (run.track.mark(next, length) - next);
         let still = v.speed < 0.05;
         let mut open = false;
         let mut stop = Some(0.0);
@@ -1666,11 +1857,7 @@ impl Traffic {
                 service.next_stop = k;
                 service.late = line.deviation(stops[k].dist as f64, time);
                 v.activity = Activity::Boarding;
-                let due = if stops[k].timepoint || k == 0 {
-                    line.departure(k).0 as f64
-                } else {
-                    f64::MIN
-                };
+                let due = line.departure(k).0 as f64;
                 open = time < until.max(due) - 5.0;
                 if k + 1 == stops.len() {
                     run.phase = Phase::Ending(time + 20.0);

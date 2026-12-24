@@ -7,6 +7,7 @@ use rtd_core::network::{Network, PatternIx, Shape};
 use rtd_core::world::{RailGraph, RoadGraph};
 use rtd_schedule::Schedule;
 use rtd_schedule::directions::Routing;
+use rtd_traffic::{TRACK_CURVE, by_sight, sight_speed};
 use rtd_world::{Driver, RailPath, RoadPath, World};
 
 use rtd_ops::input::Track as Kind;
@@ -65,13 +66,6 @@ impl Line {
 
 const STEP: f64 = 5.0;
 
-/// Middle and radius of the light rail loop in the downtown streets.
-const DOWNTOWN: ((f64, f64), f64) = ((39.7465, -104.9925), 900.0);
-/// Top speeds there in m/s, on straight track and in curves.
-const ON_SIGHT: (f64, f64) = (8.9, 4.4);
-/// 1/m from which track counts as a curve.
-const CURVE: f64 = 1.0 / 600.0;
-
 pub struct Track {
     pub path: Arc<RailPath>,
     limits: Vec<f32>,
@@ -84,8 +78,6 @@ impl Track {
         let zones = schedule.speed_zones(pattern);
         let commuter = schedule.net.routes[schedule.net.patterns[pattern.ix()].route.ix()].mode
             == rtd_core::network::Mode::CommuterRail;
-        let ((lat, lon), radius) = DOWNTOWN;
-        let middle = rtd_core::geo::project(lat, lon);
         let (limits, kinds) = (0..(path.length / STEP) as usize + 2)
             .map(|i| {
                 let s = i as f64 * STEP;
@@ -94,10 +86,9 @@ impl Track {
                 let side = 0.5 + 9.81 * p.cant.abs();
                 let curve = (side / p.curvature.abs().max(1e-6)).sqrt();
                 let edge = path.edge_at(s).map(|e| &rails.edges[e.ix()]);
-                let near = p.pos.truncate().distance(middle) < radius;
                 let kind = match edge {
                     Some(e) if e.yard => Kind::Yard,
-                    Some(e) if e.in_street && near && !commuter => Kind::Downtown,
+                    Some(e) if by_sight(e, p.pos.truncate()) => Kind::Downtown,
                     _ => Kind::Main,
                 };
                 let edge = edge.and_then(|e| e.speed_limit).map(f64::from);
@@ -108,8 +99,7 @@ impl Track {
                     .reduce(f64::min);
                 let limit = zone.or(edge).unwrap_or(if commuter { 35.3 } else { 24.6 });
                 let sight = match kind {
-                    Kind::Downtown if p.curvature.abs() > CURVE => ON_SIGHT.1,
-                    Kind::Downtown => ON_SIGHT.0,
+                    Kind::Downtown => sight_speed(p.curvature),
                     _ => f64::INFINITY,
                 };
                 (limit.min(curve).min(sight).max(4.0) as f32, kind)
@@ -128,7 +118,7 @@ impl Track {
     }
 
     pub fn curves(&self, dist: f64) -> bool {
-        self.path.at(dist).curvature.abs() > CURVE
+        self.path.at(dist).curvature.abs() > TRACK_CURVE
     }
 
     pub fn limit(&self, dist: f64) -> f64 {

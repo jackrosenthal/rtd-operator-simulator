@@ -639,6 +639,8 @@ pub struct Controller {
     hurried: bool,
     /// When a train closed each move.
     closed: Vec<Option<f64>>,
+    /// Until when people clear each crosswalk which a train has closed.
+    clearing: Vec<Option<f64>>,
     /// Phase in which a bus starts ahead of other traffic, and whether that bus
     /// has left.
     ahead: Option<(u8, bool)>,
@@ -662,6 +664,8 @@ pub struct Demand {
     pub left: Option<u8>,
     /// Moves which a train closes; empty when open.
     pub held: Vec<bool>,
+    /// Arms whose crosswalk a train closes; empty when open.
+    pub held_walks: Vec<bool>,
 }
 
 /// Seconds of green a bus may gain.
@@ -688,6 +692,7 @@ impl Controller {
             extended: 0.0,
             hurried: false,
             closed: vec![],
+            clearing: vec![],
             ahead: None,
         };
         let mut into = plan.local(time);
@@ -723,6 +728,42 @@ impl Controller {
     }
 
     pub fn step(&mut self, plan: &Plan, time: f64, demand: &Demand) {
+        self.advance(plan, time, demand);
+        self.close_walks(plan, demand);
+    }
+
+    /// A lit walk sign counts down in full for a train, and stays off until
+    /// the first walk that begins after the train.
+    fn close_walks(&mut self, plan: &Plan, demand: &Demand) {
+        let before = std::mem::take(&mut self.clearing);
+        self.clearing = (0..plan.walk_in.len())
+            .map(|k| {
+                let held = demand.held_walks.get(k).copied().unwrap_or(false);
+                let sign = self.timed_walk(plan, k);
+                match before.get(k).copied().flatten() {
+                    Some(end) if held || self.now < end || sign != WalkSign::DontWalk => Some(end),
+                    None if held => {
+                        let left = match (sign, plan.walk_in[k]) {
+                            (WalkSign::Walk, Some(p)) => plan.phases[p as usize].clearance,
+                            (WalkSign::Clearing { seconds }, _) => seconds.into(),
+                            _ => 0.0,
+                        };
+                        Some(self.now + left)
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+    }
+
+    /// Seconds until people have cleared the crosswalk of an arm which a train
+    /// closed.
+    pub fn walk_clears(&self, arm: usize) -> f64 {
+        let end = self.clearing.get(arm).copied().flatten();
+        end.map_or(0.0, |end| (end - self.now).max(0.0))
+    }
+
+    fn advance(&mut self, plan: &Plan, time: f64, demand: &Demand) {
         self.now = time;
         let before = std::mem::take(&mut self.closed);
         self.closed = demand
@@ -959,6 +1000,16 @@ impl Controller {
 
     /// The pedestrian signal across an arm.
     pub fn walk(&self, plan: &Plan, arm: usize) -> WalkSign {
+        if self.clearing.get(arm).copied().flatten().is_none() {
+            return self.timed_walk(plan, arm);
+        }
+        match self.walk_clears(arm).ceil() as u8 {
+            0 => WalkSign::DontWalk,
+            seconds => WalkSign::Clearing { seconds },
+        }
+    }
+
+    fn timed_walk(&self, plan: &Plan, arm: usize) -> WalkSign {
         let Some(p) = plan.walk_in[arm] else {
             return WalkSign::DontWalk;
         };
@@ -994,6 +1045,51 @@ mod tests {
     use rand::{RngExt, SeedableRng};
     use rtd_core::pack;
     use rtd_core::world::{Control, JunctionIx, RoadGraph};
+
+    /// Trains close crosswalks at every point of the cycle.
+    #[test]
+    fn trains_get_the_crosswalk_after_a_full_countdown() {
+        let path = pack::data_dir().join("pack/roads.bin");
+        if !path.exists() {
+            return eprintln!("skipped: no {}", path.display());
+        }
+        let graph: RoadGraph = pack::load(&path).unwrap();
+        let signals: Vec<JunctionIx> = (0..graph.junctions.len() as u32)
+            .map(JunctionIx)
+            .filter(|j| graph.junctions[j.ix()].control == Control::Signal)
+            .step_by(97)
+            .collect();
+        let mut streets = Streets::new(graph.into());
+        let mut cut_off = 0;
+        for j in signals {
+            let hub = streets.hub(j);
+            let plan = Plan::new(&hub, &entries(&hub, &mut streets), &[], Period::Midday);
+            let mut c = Controller::new(&plan, 40_000.0);
+            let mut demand = Demand {
+                calls: vec![true; plan.phases.len()],
+                buttons: vec![true; hub.arms.len()],
+                ..Demand::default()
+            };
+            let mut before = vec![WalkSign::DontWalk; hub.arms.len()];
+            // Every hold begins 7 s later in the cycle than the last.
+            for tick in 0..12_000 {
+                let held = tick % 1270 >= 900;
+                demand.held_walks = vec![held; hub.arms.len()];
+                c.step(&plan, 40_000.0 + tick as f64 * 0.1, &demand);
+                for (k, last) in before.iter_mut().enumerate() {
+                    let sign = c.walk(&plan, k);
+                    assert!(!held || sign != WalkSign::Walk, "{j:?}, arm {k}");
+                    if held && *last == WalkSign::Walk {
+                        let p = plan.walk_in[k].unwrap() as usize;
+                        assert!((c.walk_clears(k) - plan.phases[p].clearance).abs() < 1e-6);
+                        cut_off += 1;
+                    }
+                    *last = sign;
+                }
+            }
+        }
+        assert!(cut_off > 0);
+    }
 
     /// Runs real intersections with random demand.
     #[test]
