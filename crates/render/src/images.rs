@@ -13,8 +13,9 @@ const SIZES: [u32; 4] = [256, 512, 1024, 2048];
 /// Sizes of the block-compressed classes: colors, then normals, after the
 /// plain ones.
 pub(crate) const PACKED: [u32; 3] = [512, 1024, 2048];
-/// Bytes that a class grows by, unless a third is more.
-const STEP: u64 = 64 << 20;
+/// Bytes that a class grows by, unless an eighth is more.  Integrated graphics
+/// share memory with everything else.
+const STEP: u64 = 16 << 20;
 /// Bytes in one texture array.  Software Vulkan refuses more.
 const MOST: u64 = 1 << 31;
 /// Most strips in a layer, as a power of two.
@@ -137,7 +138,7 @@ impl Class {
         let old = self.texture.depth_or_array_layers();
         let max = self.most(gpu);
         assert!(old < max, "out of {size}-pixel image layers");
-        let more = old.min((old / 3).max((STEP / self.layer()) as u32).max(1));
+        let more = old.min((old / 8).max((STEP / self.layer()) as u32).max(1));
         let mut new = Self::new(gpu, size, (old + more).min(max), self.texture.format());
         let block = self.texture.format().block_dimensions().0;
         for mip in 0..mip_count(size) {

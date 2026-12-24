@@ -15,7 +15,7 @@ use crate::uploader::{PackedMesh, Vertex};
 
 pub(crate) const NONE: u32 = u32::MAX;
 /// Most bytes that a pool grows by at once, unless a mesh needs more.
-const STEP: u64 = 128 << 20;
+const STEP: u64 = 48 << 20;
 
 struct Pool {
     buffer: wgpu::Buffer,

@@ -385,5 +385,6 @@ goes to images and to the meshes of tiles:
 
   A screenshot loads streets up to 1,200 m away.  `--distance` loads as much as
   a player sees.  Measure in snow too, which adds meshes to every road.
-- Build the meshes of a tile only at the levels which can show from where the
-  camera is.  `Tiles::refine` orders finer ones as the camera comes close.
+- Build the meshes of a tile or a landmark only at the levels which can show
+  from where the camera is.  `Tiles::refine` and `Tiles::survey` order finer
+  ones as the camera comes close.

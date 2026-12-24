@@ -1,6 +1,7 @@
 //! Ground, buildings, furniture, and landmarks around the camera, built on
 //! worker threads.
 
+use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -20,7 +21,8 @@ use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, horizon, kit, snow};
 use rtd_render::{
-    Instance, InstanceId, Light, LightId, MeshHandle, Scene, Settings, Transform, Uploader,
+    Bounds, Instance, InstanceId, Light, LightId, Lod, MeshHandle, Scene, Settings, Transform,
+    Uploader,
 };
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Conditions, LoadedTile, TileEvent};
@@ -37,6 +39,9 @@ const LIT: f64 = 1000.0;
 const BLOCK: f64 = 90.0;
 /// Head start for finer meshes.
 const EARLY: f64 = 60.0;
+/// 1/tan(fov/2), with which the renderer turns the radius over the distance
+/// into the size that chooses a level.
+const ZOOM: f64 = 1.8;
 /// Signals and gates farther away keep still.
 const WATCHED: f64 = 450.0;
 
@@ -66,7 +71,7 @@ enum Product {
     /// What lies on a tile's roads since a change of the weather.
     Snow(TileId, Winter, Vec<Mesh>),
     Horizon(Mesh),
-    Landmark(usize, bool, Vec<Mesh>, Vec<Light>),
+    Landmark(usize, Monument),
 }
 
 /// What the land in the distance depends on: the camera's tile, the rings of
@@ -111,9 +116,23 @@ impl Entry {
     }
 }
 
-struct Landmark {
-    /// Whether the model asked for last stands on loaded ground.
+struct Monument {
+    /// Whether the model stands on loaded ground.
     settled: bool,
+    /// Meters from the camera at which the model has the right levels, for a
+    /// `Tiles::fineness`.
+    range: Range<f64>,
+    fineness: f64,
+    meshes: Vec<Mesh>,
+    lights: Vec<Light>,
+}
+
+struct Landmark {
+    settled: bool,
+    range: Range<f64>,
+    fineness: f64,
+    /// Whether a model is on the way.
+    ordered: bool,
     shown: Owned,
     lights: Vec<Light>,
     shining: Vec<LightId>,
@@ -169,6 +188,28 @@ fn choose(had: Option<Detail>, d: f64, [near, middle]: [f64; 2]) -> Detail {
     } else {
         Detail::Far
     }
+}
+
+/// The finest level which can show `d` meters from the origin, and the
+/// distances for which that stays the right one to start from.
+fn levels(lods: &[Lod], d: f64, fineness: f64) -> (usize, Range<f64>) {
+    let all = lods.iter().map(|l| l.mesh.bounds());
+    let bounds = all.fold(Bounds::EMPTY, Bounds::union);
+    let mut start = 0.0;
+    for (i, lod) in lods.iter().enumerate().take(lods.len() - 1) {
+        let size = f64::from(lod.screen_size) / (ZOOM * fineness);
+        // Levels for more than the largest size never show.
+        if size > 1.0 {
+            continue;
+        }
+        let (radius, off) = (bounds.radius(), bounds.center().length());
+        let reach = f64::from(radius) / size + f64::from(off) + EARLY;
+        if d < reach {
+            return (i, start..reach * 1.3);
+        }
+        start = reach;
+    }
+    (lods.len() - 1, start..f64::MAX)
 }
 
 impl Tiles {
@@ -407,9 +448,8 @@ impl Tiles {
     /// Meters within which the ground has the fine pavement, and the levels
     /// for near by.
     fn paving(&self) -> [f64; 2] {
-        // The renderer measures size as the radius over the distance, times
-        // 1/tan(fov/2), and stops at the radius.
-        let size = 1.8 * self.fineness;
+        // Sizes stop growing at the radius.
+        let size = ZOOM * self.fineness;
         let fine = f64::from(ground::FINE);
         let radius = TILE_SIZE * std::f64::consts::FRAC_1_SQRT_2;
         let near = radius * size / fine - TILE_SIZE / 2.0 + EARLY;
@@ -494,7 +534,7 @@ impl Tiles {
                 Product::Stock(s) => self.adopt(s),
                 Product::Ground(_, _, m) | Product::Snow(_, _, m) => free(&up, &m),
                 Product::Scenery(_, _, s) => free(&up, &s.meshes),
-                Product::Landmark(_, _, m, _) => free(&up, &m),
+                Product::Landmark(_, m) => free(&up, &m.meshes),
                 Product::Horizon(m) => up.free_mesh(m.0),
             }
             return;
@@ -534,18 +574,20 @@ impl Tiles {
                 }
                 _ => free(&up, &s.meshes),
             },
-            Product::Landmark(i, settled, meshes, lights) => {
+            Product::Landmark(i, m) => {
                 self.building_landmarks -= 1;
                 match self.landmarks.get_mut(&i) {
-                    Some(l) if l.settled == settled => {
-                        let old = std::mem::replace(&mut l.shown, place(scene, &meshes));
+                    Some(l) => {
+                        let old = std::mem::replace(&mut l.shown, place(scene, &m.meshes));
                         remove(scene, &up, old);
                         for id in l.shining.drain(..) {
                             scene.remove_light(id);
                         }
-                        l.lights = lights;
+                        l.lights = m.lights;
+                        (l.settled, l.range) = (m.settled, m.range);
+                        (l.fineness, l.ordered) = (m.fineness, false);
                     }
-                    _ => free(&up, &meshes),
+                    None => free(&up, &m.meshes),
                 }
             }
         }
@@ -593,8 +635,8 @@ impl Tiles {
         }
     }
 
-    /// Raises the landmarks in sight, and settles each onto the ground once
-    /// that is loaded.
+    /// Raises the landmarks in sight, settles each onto the ground once that is
+    /// loaded, and changes their levels of detail with the distance.
     fn survey(&mut self, scene: &mut Scene, eye: DVec2) {
         let Some(stock) = self.stock.clone() else {
             return;
@@ -604,7 +646,8 @@ impl Tiles {
                 continue;
             }
             let at = entry.plan();
-            let share = f64::from(entry.height) / at.distance(eye).max(1.0);
+            let d = at.distance(eye);
+            let share = f64::from(entry.height) / d.max(1.0);
             if share < TINY {
                 if share < TINY * 0.8
                     && let Some(l) = self.landmarks.remove(&i)
@@ -615,13 +658,17 @@ impl Tiles {
             }
             let settled = self.entries.contains_key(&TileId::containing(at));
             if let Some(l) = self.landmarks.get_mut(&i) {
-                if l.settled || !settled {
+                let fits = l.fineness == self.fineness && l.range.contains(&d);
+                if l.ordered || fits && (l.settled || !settled) {
                     continue;
                 }
-                l.settled = true;
+                l.ordered = true;
             } else {
                 let l = Landmark {
                     settled,
+                    range: 0.0..f64::MAX,
+                    fineness: self.fineness,
+                    ordered: true,
                     shown: Vec::new(),
                     lights: Vec::new(),
                     shining: Vec::new(),
@@ -636,7 +683,7 @@ impl Tiles {
                 .map(|(_, e)| e.tile.clone())
                 .collect();
             self.building_landmarks += 1;
-            let stock = stock.clone();
+            let (stock, fineness) = (stock.clone(), self.fineness);
             self.order(move || {
                 let height = |p: DVec2| {
                     let id = TileId::containing(p);
@@ -647,9 +694,24 @@ impl Tiles {
                 let (materials, day) = (&stock.landmarks, stock.library.day);
                 let b = landmarks::build(entry, palette, materials, day, &stock.streets, height);
                 let up = palette.uploader();
-                let meshes = b.pieces.iter();
-                let meshes = meshes.map(|p| (up.upload_lods(p), b.origin, true, "landmarks"));
-                Product::Landmark(i, settled, meshes.collect(), b.lights)
+                let mut range = 0.0..f64::MAX;
+                let mut meshes = Vec::new();
+                for lods in &b.pieces {
+                    let (first, fits) = levels(lods, d, fineness);
+                    range = range.start.max(fits.start)..range.end.min(fits.end);
+                    let mesh = up.upload_lods(&lods[first..]);
+                    meshes.push((mesh, b.origin, true, "landmarks"));
+                }
+                Product::Landmark(
+                    i,
+                    Monument {
+                        settled,
+                        range,
+                        fineness,
+                        meshes,
+                        lights: b.lights,
+                    },
+                )
             });
         }
     }
@@ -800,4 +862,37 @@ fn terrain(tile: &Tile, p: DVec2) -> f32 {
     let q = (p - tile.id.origin()) / (TILE_SIZE / TERRAIN_CELLS as f64);
     let (i, j) = (q.x as usize, q.y as usize);
     tile.terrain[j.min(TERRAIN_CELLS) * (TERRAIN_CELLS + 1) + i.min(TERRAIN_CELLS)]
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec3;
+    use rtd_render::MeshData;
+
+    use super::*;
+
+    #[test]
+    fn finer_levels_come_and_go_with_the_distance() {
+        let mesh = || MeshData {
+            positions: vec![Vec3::splat(-30.0), Vec3::splat(30.0)],
+            ..MeshData::new()
+        };
+        let lods = [0.42, 0.1, 0.0025].map(|screen_size| Lod {
+            mesh: mesh(),
+            screen_size,
+        });
+        let first = |d| levels(&lods, d, 1.0).0;
+        assert_eq!([0.0, 600.0, 3000.0].map(first), [0, 1, 2]);
+        for d in [0.0, 250.0, 600.0, 3000.0] {
+            let (first, range) = levels(&lods, d, 1.0);
+            assert!(range.contains(&d));
+            // Just past either end, other levels suit better.
+            if first > 0 {
+                assert_eq!(levels(&lods, range.start - 1.0, 1.0).0, first - 1);
+            }
+            if range.end < f64::MAX {
+                assert!(levels(&lods, range.end, 1.0).0 > first);
+            }
+        }
+    }
 }
