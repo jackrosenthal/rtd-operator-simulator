@@ -3,6 +3,8 @@
 # [[standing]]  in OpenStreetMap, but not in DRCOG's survey, and seen in the
 #               photo: `at` lists the middles of the outlines.
 # [[gone]]      demolished: every building whose middle is inside `outline`.
+# [[moved]]     drawn in the wrong place: every building whose middle is inside
+#               `outline` moves `by` meters east and north.
 # [[building]]  added, in place of any that overlap: one or more `outlines`,
 #               `kind` as in `BuildingKind`, and `height` in meters.
 # [[rebuilt]]   burned, and built again or under construction in the photo: `at`
@@ -274,6 +276,14 @@ source = "Esri World Imagery"
 date = "2025-09-06"
 confidence = "confirmed"
 outline = [[39.80868, -105.02649], [39.80868, -105.02554], [39.80775, -105.02554], [39.80775, -105.02624], [39.80736, -105.02624], [39.80736, -105.02677], [39.80803, -105.02677], [39.80803, -105.02649]]
+
+[[moved]]
+place = "DaVita World Headquarters, whose north corner reached the light rail"
+source = "DRAPP"
+date = "2022"
+confidence = "roof against roof"
+outline = [[39.75425, -105.00430], [39.75425, -105.00372], [39.75325, -105.00372], [39.75325, -105.00430]]
+by = [0.5, -1.4]
 
 [[building]]
 place = "Colfax & Peoria, southeast corner: apartments in four wings"

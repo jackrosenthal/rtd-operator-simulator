@@ -538,6 +538,13 @@ struct Gone {
 }
 
 #[derive(Deserialize)]
+struct Moved {
+    place: String,
+    outline: Vec<[f64; 2]>,
+    by: [f64; 2],
+}
+
+#[derive(Deserialize)]
 struct Added {
     place: String,
     outlines: Vec<Vec<[f64; 2]>>,
@@ -557,6 +564,7 @@ struct Rebuilt {
 struct Corrections {
     standing: Vec<Standing>,
     gone: Vec<Gone>,
+    moved: Vec<Moved>,
     building: Vec<Added>,
     rebuilt: Vec<Rebuilt>,
 }
@@ -578,6 +586,20 @@ impl Corrections {
             all.retain(|f| !geom::contains(&area, f.center));
             if all.len() == n {
                 tracing::warn!("no building to remove at {}", g.place);
+            }
+        }
+        for m in &self.moved {
+            let area: Vec<DVec2> = m.outline.iter().map(world).collect();
+            let by = DVec2::from(m.by);
+            let mut found = false;
+            for f in all.iter_mut().filter(|f| geom::contains(&area, f.center)) {
+                found = true;
+                f.center += by;
+                let rings = f.holes.iter_mut().chain([&mut f.outer]);
+                rings.flatten().for_each(|p| *p += by);
+            }
+            if !found {
+                tracing::warn!("no building to move at {}", m.place);
             }
         }
         for a in &self.building {
