@@ -164,7 +164,7 @@ pub(super) fn build(s: &mut Site, y: &mut Yard, ground: Ground) {
         } else {
             Species::Honeylocust
         };
-        plant(s, at, height, species, &mut Rng::at(q.x, q.y));
+        plant(s, at, height, 1.0, species, &mut Rng::at(q.x, q.y));
     }
     for (q, r, h, white) in SHAFTS {
         let q = Vec2::from(q);

@@ -29,6 +29,7 @@ use crate::osm::Osm;
 use crate::rails::Rails;
 use crate::roads::{Mask, Roads, RoadsExt};
 use crate::roofs::Roofs;
+use crate::trees::Trees;
 use rtd_world::surface::platform;
 
 pub use areas::kind as area_kind;
@@ -74,6 +75,7 @@ struct Env<'a> {
     canopy: Canopy,
     landcover: Option<LandCover>,
     roofs: Roofs,
+    trees: Trees,
     /// Paths that buses and trains drive.
     driven: SegIndex,
 }
@@ -332,6 +334,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         canopy: Canopy::open(input.sources)?,
         landcover: LandCover::open(input.sources)?,
         roofs: Roofs::load(input.sources)?,
+        trees: Trees::load(input.sources)?,
         driven,
     };
     info!("{} areas", env.zones.len());

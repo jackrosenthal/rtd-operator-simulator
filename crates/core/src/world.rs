@@ -412,6 +412,8 @@ pub enum PropKind {
     Tree {
         height: f32,
         conifer: bool,
+        /// Radius of the crown.
+        crown: f32,
     },
     StreetLight,
     TrafficSignal,

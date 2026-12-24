@@ -1177,6 +1177,7 @@ fn furnish(site: &mut Site) {
             site,
             at,
             4.4 + 0.5 * (i % 4) as f32,
+            1.0,
             Species::Honeylocust,
             &mut r,
         );

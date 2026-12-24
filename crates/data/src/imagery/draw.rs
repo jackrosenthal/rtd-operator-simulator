@@ -159,13 +159,12 @@ impl Sheet {
                     self.line(&ring, 1.5, 0xFFB000, 230, true);
                 }
                 for p in t.props.iter().filter(|_| on(Overlay::Trees)) {
-                    if let PropKind::Tree { height, .. } = p.kind {
+                    if let PropKind::Tree { crown, .. } = p.kind {
                         let c = DVec2::new(p.pos[0].into(), p.pos[1].into());
                         let ring: Vec<DVec2> = (0..12)
                             .map(|k| {
                                 c + DVec2::from_angle(k as f64 * std::f64::consts::FRAC_PI_6)
-                                    * height as f64
-                                    * 0.25
+                                    * f64::from(crown)
                             })
                             .collect();
                         self.line(&ring, 1.0, 0x60FF60, 220, true);

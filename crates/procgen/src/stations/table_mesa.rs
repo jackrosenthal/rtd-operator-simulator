@@ -228,7 +228,7 @@ fn furnish(site: &mut Site) {
     for [x, y, height] in PINES {
         let at = stand(site, [x, y]);
         let mut r = Rng::at(at.x, at.y);
-        plant(site, at, height, Species::AustrianPine, &mut r);
+        plant(site, at, height, 1.0, Species::AustrianPine, &mut r);
     }
     // Two rows of seven.
     for i in 0..14 {

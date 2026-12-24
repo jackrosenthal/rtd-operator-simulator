@@ -278,7 +278,13 @@ What stands beside the road comes from surveys, best first:
 - Ground: `Tile::cover` holds DRCOG's land cover of 2020 in 4 m cells, from
   pavement through bare dirt and dry grass to watered lawn.  Parking lots and
   driveways are polygons.
-- Trees: city inventories, and then every other crown in the land cover.
+- Trees: `rtd-data trees` finds the trees within 200 m of the routes, and writes
+  `sources/trees` for the next `build`.  Lidar of 2020 gives each crown's place,
+  height, and radius, where NAIP or the land cover shows leaves.  DRAPP's photos
+  of early spring 2022 tell the evergreens, the only green trees then.  Crowns
+  which neither photo still shows are left out.  Trees in the city inventories
+  keep the listed place and species, and take the measured size.  Farther out,
+  crowns come from the outlines of the land cover.
 - Corrections: `assets/scenery/buildings.toml` lists what recent aerial photos
   show and the sources miss, with the place, source, date, and confidence of
   each.  Check a corridor with `rtd-data imagery --overlay buildings`.

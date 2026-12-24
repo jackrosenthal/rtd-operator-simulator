@@ -55,6 +55,11 @@ impl Species {
         Self::CONIFERS.contains(&self)
     }
 
+    /// Radius of the crown over the height.
+    pub fn spread(self) -> f32 {
+        self.habit().spread
+    }
+
     fn habit(self) -> Habit {
         use Species::*;
         let base = Habit {

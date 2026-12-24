@@ -37,6 +37,7 @@ mod paths;
 mod pavement;
 mod paving;
 mod people;
+mod points;
 mod rails;
 mod restored;
 mod ridership;
@@ -50,6 +51,7 @@ mod survey;
 mod textures;
 mod tiles;
 mod tracks;
+mod trees;
 mod vertical;
 mod voice;
 
@@ -125,6 +127,13 @@ enum Command {
     /// Measure the colors of the packed roofs from aerial photos, for the next
     /// `build`.
     Roofs,
+    /// Find the trees near the routes in lidar and aerial photos, for the next
+    /// `build`.  Resumes where the last run stopped.
+    Trees {
+        /// Only the 2 km around `lat,lon` or a stop ID.
+        #[arg(long, allow_hyphen_values = true)]
+        at: Option<String>,
+    },
     /// Choose posts for operator turn signs, and write them to
     /// `assets/service/operator_signs.toml`.
     OperatorSigns,
@@ -170,6 +179,7 @@ fn main() -> Result<()> {
         Command::People { keep, inspect } => people::build(&data, keep, inspect.as_deref()),
         Command::Voice => voice::build(&data),
         Command::Roofs => roofs::run(&data),
+        Command::Trees { at } => trees::run(&data, at.as_deref()),
         Command::OperatorSigns => operator_signs::run(&data),
         Command::Imagery(i) => imagery::run(&data, &i),
         Command::Inspect(i) => inspect::run(&data, i),

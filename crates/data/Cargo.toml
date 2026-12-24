@@ -34,3 +34,4 @@ ufbx = "0.11.8"
 ureq = "3.6"
 zip = "9"
 zstd.workspace = true
+las = { version = "0.11.3", features = ["laz"] }

@@ -489,14 +489,19 @@ pub fn build(
         {
             continue;
         }
-        if let PropKind::Tree { height, conifer } = p.kind {
+        if let PropKind::Tree {
+            height,
+            conifer,
+            crown,
+        } = p.kind
+        {
             let wet = water.iter().any(|r| contains(r, at));
             let paved = platforms
                 .iter()
                 .any(|r| contains(r, at) || crate::kit::edge_distance(r, at) < 1.5);
             let paved = paved || s.street(at, p.pos[2]).is_some_and(|h| h.1);
             if !wet && !paved {
-                tree(&mut s, p.pos, height, conifer);
+                tree(&mut s, p.pos, height, conifer, crown);
             }
             continue;
         }
@@ -602,17 +607,13 @@ fn mountain(input: &TileInput, pos: [f32; 3], k: usize) -> Species {
     }
 }
 
-fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
+fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool, crown: f32) {
     let at = Vec2::new(pos[0], pos[1]);
     // Branches would reach through the walls of a tunnel's shallow end.
     let ground = s.stand(pos);
     let rails = &s.input.rails.edges;
     let blocked = |t: &Track| rails[t.edge.ix()].tunnel && ground.z < t.point.z + 5.5;
-    if s.streets
-        .tracks(at, 2.5 + 0.35 * height)
-        .iter()
-        .any(blocked)
-    {
+    if s.streets.tracks(at, 2.5 + crown).iter().any(blocked) {
         return;
     }
     let mut r = Rng::at(at.x, at.y);
@@ -657,8 +658,9 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
     let species = if conifer {
         match r.below(10) {
             k if district(at) == District::Foothills => mountain(s.input, pos, k),
-            0..5 => Species::Spruce,
-            5..8 => Species::AustrianPine,
+            // Spruces grow narrow, and pines wide.
+            0..8 if crown < 0.27 * height => Species::Spruce,
+            0..8 => Species::AustrianPine,
             _ => Species::Ponderosa,
         }
     } else if district(at) == District::Foothills {
@@ -692,7 +694,8 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
             _ => r.pick(&mix),
         }
     };
-    plant(s, ground, height, species, &mut r);
+    let spread = (crown / (height * species.spread())).clamp(0.65, 1.5);
+    plant(s, ground, height, spread, species, &mut r);
     if forest {
         // Leaves are slow to draw into shadow maps, so a solid crown inside of
         // them casts the shadow.
@@ -704,19 +707,26 @@ fn tree(s: &mut Site, pos: [f32; 3], height: f32, conifer: bool) {
             foot,
             height: height.clamp(2.5, 32.0) * 0.94,
             species,
-            wide: 0.7,
+            wide: 0.58 * spread,
             tiers: 1,
             core: true,
         });
     }
 }
 
-pub(crate) fn plant(s: &mut Site, ground: Vec3, height: f32, species: Species, r: &mut Rng) {
+/// Plants a tree with a crown `spread` times as wide as the species has.
+pub(crate) fn plant(
+    s: &mut Site,
+    ground: Vec3,
+    height: f32,
+    spread: f32,
+    species: Species,
+    r: &mut Rng,
+) {
     let shape = r.below(crate::trees::SHAPES);
     let (mesh, natural) = s.lib.trees.mesh(species, shape);
     let k = height.clamp(2.5, 32.0) / natural;
-    // Tall trees spread less than their height suggests.
-    let wide = k * r.range(0.9, 1.1);
+    let wide = k * spread * r.range(0.95, 1.05);
     let mut t = Transform::heading(
         (ground - Vec3::Z * 0.05).as_dvec3(),
         r.range(0.0, std::f32::consts::TAU),

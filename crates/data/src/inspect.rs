@@ -89,6 +89,14 @@ pub enum Inspect {
         #[arg(long, default_value_t = 60.0)]
         radius: f64,
     },
+    /// List the trees near points in a table.
+    Trees {
+        /// Center, as `lat,lon` or a stop ID.  Repeat for more places.
+        #[arg(long, required = true, allow_hyphen_values = true)]
+        at: Vec<String>,
+        #[arg(long, default_value_t = 100.0)]
+        radius: f64,
+    },
     /// List the roads that bus paths take against traffic, busiest first.
     Against,
     /// List the freeways whose surface looks different in aerial photos.
@@ -164,6 +172,7 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
                 .with_context(|| out.display().to_string())
         }
         Inspect::Buildings { at, radius } => buildings(center(&network(data)?, &at)?, data, radius),
+        Inspect::Trees { at, radius } => trees(&at, data, radius),
         Inspect::Edges { at, radius } => {
             let net = network(data)?;
             let raw = std::fs::read(data.join("cache/graph.bin"))?;
@@ -338,6 +347,41 @@ fn buildings(c: DVec2, data: &Path, radius: f64) -> Result<()> {
                 b.height,
                 b.name.as_deref().unwrap_or("")
             );
+        }
+    }
+    Ok(())
+}
+
+fn trees(at: &[String], data: &Path, radius: f64) -> Result<()> {
+    let net = network(data)?;
+    println!("place\tlat\tlon\teast\tnorth\theight\tconifer\tcrown");
+    for at in at {
+        let c = center(&net, at)?;
+        let reach = DVec2::splat(radius);
+        let (lo, hi) = (TileId::containing(c - reach), TileId::containing(c + reach));
+        for (x, y) in (lo.x..=hi.x).flat_map(|x| (lo.y..=hi.y).map(move |y| (x, y))) {
+            let Ok(t) = pack::load::<Tile>(&pack::tile_path(data, TileId { x, y })) else {
+                continue;
+            };
+            for p in &t.props {
+                let PropKind::Tree {
+                    height,
+                    conifer,
+                    crown,
+                } = p.kind
+                else {
+                    continue;
+                };
+                let q = DVec2::new(p.pos[0] as f64, p.pos[1] as f64);
+                let d = q - c;
+                if d.length() < radius {
+                    let (lat, lon) = geo::unproject(q);
+                    println!(
+                        "{at}\t{lat:.6}\t{lon:.6}\t{:.1}\t{:.1}\t{height}\t{conifer}\t{crown}",
+                        d.x, d.y
+                    );
+                }
+            }
         }
     }
     Ok(())

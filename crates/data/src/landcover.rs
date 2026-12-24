@@ -30,6 +30,7 @@ const BLOCK: usize = 128;
 
 pub mod class {
     pub const NONE: u8 = 0;
+    pub const STRUCTURE: u8 = 1;
     pub const PAVED: u8 = 2;
     pub const PRAIRIE: u8 = 4;
     pub const CANOPY: u8 = 5;
@@ -236,11 +237,13 @@ impl Window {
     }
 
     /// Crowns that together cover the canopy: center and radius, largest
-    /// first.  Canopy wider than `most` meters belongs to several trees.
-    pub fn crowns(&self, most: f64) -> Vec<(DVec2, f64)> {
+    /// first.  Canopy wider than `most` meters belongs to several trees.  The
+    /// least distance between two trees is `gaps` times the radii of the wider
+    /// and the narrower.
+    pub fn crowns(&self, most: f64, gaps: [f64; 2]) -> Vec<(DVec2, f64)> {
         /// Smallest crown worth a tree.
         const LEAST: f32 = 1.1;
-        const REACH: f64 = 12.0;
+        const REACH: f64 = 18.0;
         let depth = self.depth(class::CANOPY);
         let mut order: Vec<usize> = (0..depth.len()).filter(|&i| depth[i] >= LEAST).collect();
         // Crowns of a wide canopy vary in size, so the depth is capped at a
@@ -260,7 +263,7 @@ impl Window {
                 .flat_map(|y| (-1..=1).map(move |x| IVec2::new(x, y)))
                 .filter_map(|d| near.get(&(key + d)))
                 .flatten()
-                .all(|&k| p.distance(out[k].0) > 0.95 * out[k].1 + 0.55 * r);
+                .all(|&k| p.distance(out[k].0) > gaps[0] * out[k].1 + gaps[1] * r);
             if clear {
                 near.entry(key).or_default().push(out.len());
                 out.push((p, r));
@@ -328,7 +331,7 @@ mod tests {
     #[test]
     fn a_round_crown_is_one_tree() {
         let c = DVec2::new(20.0, 22.0);
-        let trees = window(100, |p| p.distance(c) < 3.0).crowns(5.6);
+        let trees = window(100, |p| p.distance(c) < 3.0).crowns(9.0, [1.05, 0.8]);
         assert_eq!(trees.len(), 1, "{trees:?}");
         assert!(trees[0].0.distance(c) < 0.6 && (trees[0].1 - 3.0).abs() < 0.7);
     }
@@ -336,8 +339,8 @@ mod tests {
     #[test]
     fn a_grove_is_many_trees() {
         let n = window(100, |p| p.distance(DVec2::splat(25.0)) < 20.0)
-            .crowns(5.6)
+            .crowns(5.6, [1.05, 0.8])
             .len();
-        assert!((15..60).contains(&n), "{n}");
+        assert!((8..40).contains(&n), "{n}");
     }
 }

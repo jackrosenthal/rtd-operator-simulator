@@ -190,6 +190,6 @@ pub(super) fn build(s: &mut Site) {
         }
         let q = p.as_vec2();
         let at = q.extend(s.ground(q, 1580.9));
-        plant(s, at, height, Species::Honeylocust, &mut Rng::at(u, d));
+        plant(s, at, height, 1.0, Species::Honeylocust, &mut Rng::at(u, d));
     }
 }

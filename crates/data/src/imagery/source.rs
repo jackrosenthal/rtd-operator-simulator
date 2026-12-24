@@ -35,7 +35,7 @@ pub enum Source {
     Esri,
 }
 
-const BUCKET: &str = "https://colorado-public-imagery.s3.us-west-2.amazonaws.com";
+pub(super) const BUCKET: &str = "https://colorado-public-imagery.s3.us-west-2.amazonaws.com";
 const STAC: &str = "https://planetarycomputer.microsoft.com/api/stac/v1/search";
 const ESRI: &str = "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer";
 
@@ -43,7 +43,7 @@ const ESRI: &str = "https://services.arcgisonline.com/ArcGIS/rest/services/World
 const DRAPP_SIZE: i32 = 10_560;
 const DRAPP_BLOCK: i32 = 1_056;
 /// Corner of one DRAPP file, on whose lattice all others lie, in feet.
-const DRAPP_ORIGIN: DVec2 = DVec2::new(3_141_392.0, 1_747_832.0);
+pub(super) const DRAPP_ORIGIN: DVec2 = DVec2::new(3_141_392.0, 1_747_832.0);
 const DRAPP_FEET: f64 = 0.25;
 const NAIP_GSD: f64 = 0.3;
 const ESRI_ZOOM: u32 = 19;
@@ -188,7 +188,7 @@ impl Photo {
 /// One agent keeps its connections open between requests.
 static AGENT: LazyLock<ureq::Agent> = LazyLock::new(agent);
 
-fn get(url: &str, range: Option<(u64, u64)>) -> Result<Vec<u8>> {
+pub fn get(url: &str, range: Option<(u64, u64)>) -> Result<Vec<u8>> {
     retry(url, || {
         // A stalled connection would hang the survey.
         let limit = Some(Duration::from_secs(120));
@@ -250,7 +250,7 @@ fn load(path: &Path) -> Option<RgbaImage> {
 }
 
 /// Runs downloads side by side.
-fn pooled<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+pub fn pooled<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     static POOL: LazyLock<rayon::ThreadPool> = LazyLock::new(|| {
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(32)
@@ -260,8 +260,8 @@ fn pooled<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     POOL.install(f)
 }
 
-/// Names of the 3 in DRAPP files by column and row of the lattice.
-fn drapp_files(dir: &Path) -> Result<HashMap<(i32, i32), String>> {
+/// Name, feet per pixel, and northwest corner of every DRAPP file.
+pub(super) fn drapp_index(dir: &Path) -> Result<Vec<(String, f64, DVec2)>> {
     let path = dir.join("index.json");
     if !path.exists() {
         info!("listing DRAPP files");
@@ -295,21 +295,30 @@ fn drapp_files(dir: &Path) -> Result<HashMap<(i32, i32), String>> {
         store(&path, &serde_json::to_vec(&rows)?)?;
     }
     let rows: Vec<(String, Vec<String>)> = serde_json::from_slice(&fs::read(&path)?)?;
-    // Files with 6 in and 1 ft pixels cover more ground than one cell.
     rows.into_iter()
-        .filter(|(_, v)| v[0].parse() == Ok(DRAPP_FEET))
         .map(|(key, v)| {
-            let corner = DVec2::new(v[4].parse()?, v[5].parse()?);
-            let q = (corner - DRAPP_ORIGIN) / DRAPP_FEET / f64::from(DRAPP_SIZE);
-            let name = key.trim_end_matches(".tfw").to_owned();
-            Ok(((q.x.round() as i32, (-q.y).round() as i32), name))
+            let feet: f64 = v[0].parse()?;
+            // World files give the middle of the first pixel.
+            let middle = DVec2::new(v[4].parse()?, v[5].parse()?);
+            let corner = middle + DVec2::new(-feet, feet) / 2.0;
+            Ok((key.trim_end_matches(".tfw").to_owned(), feet, corner))
         })
         .collect()
 }
 
+/// Names of the 3 in DRAPP files by column and row of the lattice.
+fn drapp_files(dir: &Path) -> Result<HashMap<(i32, i32), String>> {
+    let place = |(name, feet, corner): (String, f64, DVec2)| {
+        let q = (corner - DRAPP_ORIGIN) / DRAPP_FEET / f64::from(DRAPP_SIZE);
+        // Files with 6 in and 1 ft pixels cover more ground than one cell.
+        (feet == DRAPP_FEET).then_some(((q.x.round() as i32, (-q.y).round() as i32), name))
+    };
+    Ok(drapp_index(dir)?.into_iter().filter_map(place).collect())
+}
+
 /// Offset of the first pixel of a DRAPP file, which holds uncompressed rows of
 /// red, green, blue, and infrared bytes.
-fn drapp_start(dir: &Path, name: &str) -> Result<u64> {
+pub(super) fn drapp_start(dir: &Path, name: &str, side: i32) -> Result<u64> {
     let path = dir
         .join("starts")
         .join(name.rsplit('/').next().unwrap_or(name));
@@ -319,13 +328,13 @@ fn drapp_start(dir: &Path, name: &str) -> Result<u64> {
     let url = format!("{BUCKET}/{name}.tif");
     let mut d = Decoder::new(Remote::new(&url)?)?;
     ensure!(
-        d.dimensions()? == (DRAPP_SIZE as u32, DRAPP_SIZE as u32)
+        d.dimensions()? == (side as u32, side as u32)
             && d.get_tag_u32(Tag::Compression)? == 1
             && d.get_tag_u32(Tag::SamplesPerPixel)? == 4,
         "{name} has an unexpected layout"
     );
     let rows = d.get_tag_u64_vec(Tag::StripOffsets)?;
-    let step = d.get_tag_u64(Tag::RowsPerStrip)? * DRAPP_SIZE as u64 * 4;
+    let step = d.get_tag_u64(Tag::RowsPerStrip)? * side as u64 * 4;
     ensure!(
         rows.windows(2).all(|w| w[1] - w[0] == step),
         "{name} has scattered rows"
@@ -361,7 +370,7 @@ fn drapp(dir: &Path, lo: IVec2, hi: IVec2) -> Result<Vec<Piece>> {
                     .filter(|&c| !path(c).exists())
                     .collect();
                 if let (Some(&first), Some(&last)) = (missing.first(), missing.last()) {
-                    let start = drapp_start(dir, name)?;
+                    let start = drapp_start(dir, name, DRAPP_SIZE)?;
                     let url = format!("{BUCKET}/{name}.tif");
                     let stride = DRAPP_SIZE as u64 * 4;
                     let left = (first * DRAPP_BLOCK) as u64 * 4;

@@ -3,6 +3,7 @@
 
 mod align;
 mod draw;
+pub mod leafless;
 pub mod project;
 pub mod source;
 pub mod stripes;
