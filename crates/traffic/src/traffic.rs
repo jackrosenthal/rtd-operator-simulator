@@ -25,6 +25,7 @@ use crate::geom::Rect;
 use crate::incidents::{Call, Incidents, Way};
 use crate::others;
 use crate::rail;
+use crate::shoulder::{Manner, Shoulders};
 use crate::signals::{Aspect, Controller, Demand, Period, Plan, SignalFacts, WalkSign};
 use crate::space::{Body, Owner, Space};
 use crate::streets::{Arm, Hub, Next, Streets};
@@ -317,6 +318,8 @@ pub(crate) struct Driver {
     pub beyond: Option<Owner>,
     /// Course meters of a place, and since when the vehicle is near there.
     pub spot: (f64, f64),
+    /// The ramp and the bus on a shoulder which the driver has noticed.
+    pub manner: Option<((usize, u32, Owner), Manner)>,
 }
 
 impl Driver {
@@ -360,6 +363,7 @@ impl Driver {
             glance: f64::NEG_INFINITY,
             beyond: None,
             spot: (f64::NEG_INFINITY, 0.0),
+            manner: None,
         }
     }
 }
@@ -387,6 +391,7 @@ pub struct Traffic {
     pub(crate) fleets: [Fleet; 2],
     pub(crate) rail: rail::Rail,
     pub(crate) flow: Flow,
+    pub(crate) shoulders: Shoulders,
     pub(crate) walkers: Walkers,
     pub(crate) incidents: Incidents,
     pub(crate) watch: Watch,
@@ -462,6 +467,7 @@ impl Traffic {
             rail,
             fleets: [&day, &others].map(|d| Fleet::new(config.seed, d.clone())),
             flow: Flow::new(&graph, &day.schedule.net),
+            shoulders: Shoulders::new(&graph),
             walkers: Walkers::new(&graph),
             incidents: Incidents::default(),
             watch: Watch::default(),
@@ -647,6 +653,7 @@ impl Traffic {
         self.follow_player();
         self.run_signals();
         self.lay_out();
+        self.watch_shoulders();
         self.feel_player();
         let mut scratch = std::mem::take(&mut self.scratch);
         self.watch_player(&mut scratch);
@@ -939,7 +946,8 @@ impl Traffic {
         for (v, d) in self.vehicles.iter().zip(&self.drivers) {
             let bus = matches!(d.role, Role::Bus(_));
             let pulls_out = bus && v.lights.turning == Turning::Left && v.doors <= 0.0;
-            if v.speed < 6.0 && (pulls_out || d.trapped && d.veer != Turning::Straight) {
+            let returns = matches!(&d.role, Role::Bus(r) if r.leaves);
+            if returns || v.speed < 6.0 && (pulls_out || d.trapped && d.veer != Turning::Straight) {
                 self.merging.push(Merging {
                     toward: v.lights.turning,
                     front: v.front().truncate(),
@@ -1050,6 +1058,13 @@ impl Traffic {
                     continue;
                 }
                 last = Some(gate.hub.ix);
+                // Merging traffic comes together with the lane, and not with
+                // the shoulder.
+                if gate.hub.merge
+                    && matches!(&self.drivers[i].role, Role::Bus(r) if r.strip.is_some())
+                {
+                    continue;
+                }
                 let claim = self.claim(i, &gate, length);
                 self.claims.entry(gate.hub.ix).or_default().push(claim);
             }
@@ -1286,6 +1301,16 @@ impl Traffic {
         if matches!(self.drivers[i].role, Role::Call(_)) {
             goal.stop = self.answer(i);
         }
+        let care = self.shoulder_care(i);
+        goal.top = care.top;
+        if let Some(stop) = care.stop {
+            goal.stop = Some(goal.stop.map_or(stop, |s| s.min(stop)));
+        }
+        let answer = self.meet_shoulder(i);
+        goal.hold = answer.hold;
+        if answer.hurry {
+            goal.pace *= 1.25;
+        }
         if let Some(stop) = self.leaves_bend(i) {
             goal.stop = Some(goal.stop.map_or(stop, |s| s.min(stop)));
         }
@@ -1371,6 +1396,9 @@ impl Traffic {
 
         let (limit, _) = d.course.limit(d.x);
         let mut wanted = limit * t.pace * self.weather.pace() * goal.pace;
+        if let Some(top) = goal.top {
+            wanted = top.min(limit);
+        }
         // Slow down in time for curves.
         let side = t.lateral * (grip / 7.5).min(1.0);
         for (ahead, radius) in d.course.bends(d.x, look) {
@@ -1474,6 +1502,10 @@ impl Traffic {
                 accel = -3.0;
                 cause = Cause::Behind(Owner::Player);
             }
+        }
+        if let Some(hold) = goal.hold.filter(|h| *h < accel) {
+            accel = hold;
+            cause = Cause::Courtesy;
         }
         // Let a bus back in.
         if matches!(d.role, Role::Car) && speed > 0.5 {
@@ -1839,8 +1871,12 @@ impl Traffic {
         let i = self.vehicles.iter().position(|v| v.id == id)?;
         let d = &self.drivers[i];
         let duty = match &d.role {
-            Role::Bus(r) => format!("{:?}", r.phase),
+            Role::Bus(r) => match r.strip {
+                Some(_) => format!("{:?} on the shoulder, beside {:?}", r.phase, r.beside),
+                None => format!("{:?}", r.phase),
+            },
             Role::Train(r) => format!("{:?}", r.phase),
+            Role::Car if let Some((_, m)) = d.manner => format!("{m:?}"),
             Role::Car => {
                 let way = d.course.lane(d.x).map(|(s, l, left)| {
                     let next = match &s.next {
@@ -2711,6 +2747,9 @@ impl Vehicle {
         {
             d.signal = side;
         }
+        if let Role::Bus(run) = &d.role {
+            self.lights.hazard = run.strip.is_some() && !run.leaves || d.trouble.is_some();
+        }
         self.lights.turning = d.signal;
         self.presence = if d.leaving {
             self.presence - DT / 1.5
@@ -2771,11 +2810,27 @@ pub(crate) enum Cause {
 }
 
 /// What a vehicle's job asks for, apart from traffic.
+#[derive(Clone, Copy)]
 pub(crate) struct Goal {
     /// Stop this many meters ahead.
     pub stop: Option<f64>,
     /// Multiplies the usual speed.
     pub pace: f64,
+    /// Most meters per second, whatever traffic does.
+    pub top: Option<f64>,
+    /// Most acceleration, to let a bus on the shoulder go first.
+    pub hold: Option<f64>,
+}
+
+impl Default for Goal {
+    fn default() -> Self {
+        Self {
+            stop: None,
+            pace: 1.0,
+            top: None,
+            hold: None,
+        }
+    }
 }
 
 pub(crate) fn entries(

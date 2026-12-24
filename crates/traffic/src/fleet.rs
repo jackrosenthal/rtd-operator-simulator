@@ -73,6 +73,12 @@ pub struct Run {
     /// Stop served or approached, and seconds behind schedule.
     next_stop: usize,
     late: f64,
+    /// Position in [`Track::strips`] of the shoulder in use, and whether the
+    /// bus wants to get back into the lane.
+    pub strip: Option<usize>,
+    pub leaves: bool,
+    /// Mean speed of the traffic beside the shoulder.
+    pub beside: Option<f64>,
 }
 
 impl Run {
@@ -81,6 +87,7 @@ impl Run {
         match self.phase {
             Phase::Toward(_) if x - self.left < 18.0 && x >= self.left - 2.0 => Some(Turning::Left),
             Phase::Toward(_) if self.next > x && self.next - x < 45.0 => Some(Turning::Right),
+            _ if self.leaves => Some(Turning::Left),
             _ => None,
         }
     }
@@ -692,6 +699,9 @@ impl Traffic {
             curb: None,
             next_stop: 0,
             late,
+            strip: None,
+            leaves: false,
+            beside: None,
         }));
         self.drivers
             .push(Driver::new(course, x, aside, temper, rng, role));
@@ -1016,7 +1026,7 @@ impl Traffic {
         }
         let near = run.next > d.x && run.next - d.x < 38.0;
         let base = match (near, run.curb) {
-            (false, _) => 0.0,
+            (false, _) => self.keep_to_shoulder(i),
             (true, Some((x, c))) if x == run.next => c,
             _ => {
                 let (track, x) = (run.track.clone(), run.next);
@@ -1059,10 +1069,7 @@ impl Traffic {
         // Lanes such as Union Station's have no room to pass.
         let early = self.holds_up_player(i);
         let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
-        let free = Goal {
-            stop: None,
-            pace: 1.0,
-        };
+        let free = Goal::default();
         let Role::Bus(run) = &mut d.role else {
             return (free, None);
         };
@@ -1093,7 +1100,8 @@ impl Traffic {
                     if quiet && !stops[k].timepoint && !last && k > 0 {
                         run.phase = Phase::Toward(k + 1);
                         run.skip = None;
-                        return (Goal { stop: None, pace }, None);
+                        let goal = Goal { pace, ..free };
+                        return (goal, None);
                     }
                     run.skip = Some(k);
                     run.next = stop_at(k);
@@ -1195,7 +1203,8 @@ impl Traffic {
         if v.doors > 0.0 {
             stop = Some(0.0);
         }
-        (Goal { stop, pace }, change)
+        let goal = Goal { stop, pace, ..free };
+        (goal, change)
     }
 }
 

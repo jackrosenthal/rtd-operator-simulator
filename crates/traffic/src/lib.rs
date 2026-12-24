@@ -17,6 +17,7 @@ mod geom;
 mod incidents;
 mod others;
 mod rail;
+mod shoulder;
 mod signals;
 mod space;
 mod streets;

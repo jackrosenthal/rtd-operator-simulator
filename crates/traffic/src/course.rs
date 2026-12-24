@@ -10,6 +10,7 @@ use rtd_world::{RoadPath, Turn};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::geom::Line;
+use crate::shoulder::{Strip, strips};
 use crate::streets::{Cut, Hub, Link, Move, Next, Road, Street, Streets};
 
 /// An intersection on a course.  Distances are course meters.
@@ -31,6 +32,8 @@ pub struct Gate {
 /// A fixed line: a scheduled shape, or a computed route.
 #[derive(Debug)]
 pub struct Track {
+    /// Shoulders on which a bus may pass slow traffic.
+    pub strips: Vec<Strip>,
     pub line: Line,
     /// Start of each stretch, its speed limit, and its road.
     limits: Vec<(f64, f64, Option<Road>)>,
@@ -92,6 +95,7 @@ impl Track {
             })
             .collect();
         Self {
+            strips: strips(graph, &line),
             line,
             limits,
             points,

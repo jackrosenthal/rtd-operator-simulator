@@ -200,6 +200,11 @@ the places where the path crosses the lane of an on-ramp.  A path ends before
 each exit, and the next begins beyond.  To list them, run
 `rtd-data inspect shoulders`.
 
+Buses in `rtd-traffic` use these shoulders by the operator's rules when traffic
+beside them is slow (`shoulder.rs`).  Drivers on a ramp respond to a bus, or to
+the player's bus, in one of several ways, e.g., some yield early, and some never
+look.  The shares are assumed.
+
 To correct a street, look at `rtd-data imagery --overlay lanes`, and add an
 entry.  An entry for a street which the map does not have prints a warning
 during the build.  To compare the packed widths with the outlines, and to list
