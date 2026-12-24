@@ -280,6 +280,20 @@ What stands beside the road comes from surveys, best first:
   as dense as `Settings::undergrowth` asks.  Low and Medium have only the
   textured ground.
 
+### Distant land
+
+`rtd_procgen::horizon` draws the land beyond the loaded tiles.  A `Backdrop`
+holds what outlasts the weather, a `Dress` the colors for a day and its fresh
+snow, and `build` shapes the land around the camera's tile, with smaller
+triangles where the land is near or rough.
+
+The mountains behind Boulder come from `assets/front`, which
+`scripts/front-range.py` compiles; see [The
+Flatirons](research/landmarks.md#the-flatirons).  `Backdrop::claims` names the
+tiles of rock faces without a street, e.g., the First Flatiron's.  Leave
+ground, scenery, and snow out of those tiles, since the backdrop draws them
+even when loaded.
+
 ## People
 
 `rtd-data people` packs the avatars and motion of Microsoft's Rocketbox library

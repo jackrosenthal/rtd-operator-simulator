@@ -1,15 +1,23 @@
-//! Land beyond the loaded tiles, out to the Front Range.
+//! Land beyond the loaded tiles, out to the Continental Divide.
 
-use glam::{DVec2, Vec2, Vec3};
+use std::ops::Range;
+use std::sync::{Arc, Mutex};
+
+use glam::{DVec2, DVec3, Vec2, Vec3, Vec4};
+use rayon::prelude::*;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::Horizon;
-use rtd_render::{Lod, MeshData};
+use rtd_render::{Image, Lod, Material, MaterialId, MeshData, TextureId, Uploader};
+use rtd_world::surface::SurfaceBuilder;
+use rtd_world::surface::ribbon::street;
+use rustc_hash::FxHashSet;
 
 use crate::Placed;
-use crate::noise::value;
+use crate::front::{BUILT, FOREST, FRONT, Grid, ROCK, Sheet};
+use crate::noise::{unit, value};
 use crate::paint::GroundMaterials;
 
-/// Snow on the land in the distance.
+/// Snow and grass on the land in the distance.
 #[derive(Clone, Copy, Debug)]
 pub struct SnowLine {
     /// Meters above the sea where last season's snow lies; lower on slopes
@@ -17,6 +25,8 @@ pub struct SnowLine {
     pub elevation: f32,
     /// 0..1: fresh snow on the plains, as after a storm.
     pub fresh: f32,
+    /// 0..1: how far the grass has turned to straw.
+    pub straw: f32,
 }
 
 impl SnowLine {
@@ -33,157 +43,847 @@ impl SnowLine {
             (330.0, 2950.0),
             (366.0, 2750.0),
         ];
-        let d = day as f32;
-        let k = LINE.partition_point(|l| l.0 <= d).clamp(1, LINE.len() - 1);
-        let (a, b) = (LINE[k - 1], LINE[k]);
-        let t = ((d - a.0) / (b.0 - a.0)).clamp(0.0, 1.0);
+        const STRAW: [(f32, f32); 6] = [
+            (1.0, 1.0),
+            (100.0, 0.9),
+            (140.0, 0.1),
+            (180.0, 0.2),
+            (240.0, 0.75),
+            (290.0, 1.0),
+        ];
+        let read = |table: &[(f32, f32)]| {
+            let d = day as f32;
+            let k = table
+                .partition_point(|l| l.0 <= d)
+                .clamp(1, table.len() - 1);
+            let (a, b) = (table[k - 1], table[k]);
+            a.1 + (b.1 - a.1) * ((d - a.0) / (b.0 - a.0)).clamp(0.0, 1.0)
+        };
         Self {
-            elevation: a.1 + (b.1 - a.1) * t,
+            elevation: read(&LINE),
             fresh: 0.0,
+            straw: read(&STRAW),
         }
     }
 }
 
 /// Radius of the earth, enlarged for the light that air bends.
 const EARTH: f64 = 7_430_000.0;
-/// Rings of cells double in size outward.
-const RINGS: usize = 6;
-/// Cells from the center to the edge of a ring.
-const REACH: i64 = 48;
+/// Cells of the pack's horizon along a block of the high country, and tiles.
+const BLOCK: usize = 64;
+const BLOCK_TILES: i32 = 8;
+/// Radians by which the drawn land may miss the measured heights, about a
+/// pixel.
+const MISS: f64 = 0.0007;
+/// Beyond this, the image of the forest stands for the trees.
+const TREES: f64 = 9500.0;
 
-/// Land around `center`, with a hole where the tiles within `tiles` of the
-/// center are loaded.  Build again when the center moves.
-pub fn build(
-    h: &Horizon,
-    center: TileId,
-    tiles: u32,
-    snow: &SnowLine,
-    m: &GroundMaterials,
-) -> Placed {
-    let middle = center.origin() + TILE_SIZE / 2.0;
-    let hole = (tiles as f64 + 0.5) * TILE_SIZE;
-    let mut out = MeshData::new();
-    // The first ring's cells are eighths of tiles, so the hole follows them.
-    let cell = |ring: usize| TILE_SIZE / 4.0 * (1u64 << ring) as f64;
-    let first = (0..RINGS)
-        .find(|&r| cell(r) * REACH as f64 / 2.0 >= hole)
-        .unwrap_or(RINGS - 1);
-    let mut inner = hole;
-    for ring in first..first + RINGS {
-        let size = cell(ring);
-        let outer = size * REACH as f64;
-        let side = (2 * REACH + 1) as usize;
-        let mut index = vec![u32::MAX; side * side];
-        let mut at = |out: &mut MeshData, i: i64, j: i64| {
-            let k = &mut index[(j + REACH) as usize * side + (i + REACH) as usize];
-            if *k == u32::MAX {
-                let o = DVec2::new(i as f64, j as f64) * size;
-                *k = vertex(out, h, middle, o, size, hole, snow);
-            }
-            *k
+/// Rows of tiles or blocks that share an image.
+const SLAB_ROWS: [Range<usize>; 2] = [0..8, 8..12];
+const FRONT_ROWS: [Range<usize>; 3] = [0..16, 16..32, 32..38];
+const VALLEY_ROWS: [Range<usize>; 3] = [0..16, 16..32, 32..38];
+const RANGE_ROWS: [Range<usize>; 2] = [0..28, 28..55];
+
+/// Everything in the distance which outlasts a change of the weather.
+pub struct Backdrop {
+    horizon: Arc<Horizon>,
+    /// First column of the horizon where a block starts on the grid of tiles.
+    skip: usize,
+    /// Tiles of rock faces without a street, drawn here even when loaded.
+    claimed: FxHashSet<TileId>,
+    /// In the order of `Dress::sheets`.
+    normals: Vec<TextureId>,
+    /// As in `Budget`.
+    shrink: usize,
+    /// Materials which no dress uses any longer.
+    spare: Mutex<Vec<MaterialId>>,
+    up: Uploader,
+}
+
+/// Colors of the land in the distance under some snow.  Frees the images when
+/// dropped, so remove the meshes first.
+pub struct Dress {
+    land: Arc<Backdrop>,
+    /// Materials of the images of the slabs, the front, the valley, and the
+    /// range.
+    sheets: [Vec<MaterialId>; 4],
+    images: Vec<TextureId>,
+    snow: SnowLine,
+}
+
+impl Drop for Backdrop {
+    fn drop(&mut self) {
+        self.normals.iter().for_each(|&i| self.up.free_image(i));
+    }
+}
+
+impl Drop for Dress {
+    fn drop(&mut self) {
+        self.images.iter().for_each(|&i| self.land.up.free_image(i));
+        let mut spare = self.land.spare.lock().expect("no panic");
+        spare.extend(self.sheets.iter().flatten());
+    }
+}
+
+/// How much to draw.
+#[derive(Clone, Copy, Debug)]
+pub struct Budget {
+    /// Scales the errors of the land's shape.
+    pub coarseness: f64,
+    pub trees: usize,
+    /// Texels of the full images that go into one, along each side.
+    pub shrink: usize,
+}
+
+impl Budget {
+    /// From `Settings::lod_bias`.
+    pub fn new(lod_bias: f32) -> Self {
+        Self {
+            coarseness: f64::from(lod_bias).clamp(0.7, 1.6),
+            trees: (36_000.0 / lod_bias.max(0.5).powf(1.5)) as usize,
+            shrink: if lod_bias > 1.0 { 2 } else { 1 },
+        }
+    }
+}
+
+/// Vertices and triangles of a block of land.
+#[derive(Default)]
+struct Piece {
+    material: Option<MaterialId>,
+    points: Vec<(Vec3, Vec3, Vec2, [u8; 4])>,
+    indices: Vec<u32>,
+}
+
+impl Backdrop {
+    pub fn new(
+        horizon: Arc<Horizon>,
+        streets: &SurfaceBuilder,
+        budget: Budget,
+        up: &Uploader,
+    ) -> Self {
+        let claimed = (FRONT.slabs.ids())
+            .filter(|&id| FRONT.slabs.find(id).is_some())
+            .filter(|id| {
+                let a = id.origin();
+                let near = streets.edges_within(a - 8.0, a + TILE_SIZE + 8.0);
+                !near
+                    .iter()
+                    .any(|e| street(streets.roads.edges[e.ix()].class))
+            })
+            .collect();
+        let mut this = Self {
+            skip: (-horizon.origin[0] / f64::from(horizon.cell)).rem_euclid(BLOCK as f64) as usize,
+            horizon,
+            claimed,
+            normals: Vec::new(),
+            shrink: budget.shrink,
+            spare: Mutex::default(),
+            up: up.clone(),
         };
-        let mut triangles = Vec::new();
-        for j in -REACH..REACH {
-            for i in -REACH..REACH {
-                let mid = DVec2::new(i as f64 + 0.5, j as f64 + 0.5) * size;
-                // Rings overlap by one cell, which hides the cracks.
-                if mid.abs().max_element() < inner - size || !inside(h, middle + mid) {
-                    continue;
+        this.normals = this.bumps();
+        this
+    }
+
+    /// Whether this draws a tile even when loaded.
+    pub fn claims(&self, id: TileId) -> bool {
+        self.claimed.contains(&id)
+    }
+
+    /// Directions of the measured slopes.  East and north are red and green.
+    fn bumps(&self) -> Vec<TextureId> {
+        let sheet = |s: &Sheet, rows: &[Range<usize>], skip: usize| -> Vec<Image> {
+            let n = s.cover.width / s.tiles[0] / skip;
+            let image = |r: &Range<usize>| {
+                let from = r.start * n;
+                paint(self.shrink, [s.tiles[0] * n, r.len() * n], |i, j| {
+                    let (i, j) = (i * skip, (j + from) * skip);
+                    let v = s.normal(i, j);
+                    // Every crown leans the light another way.
+                    let lean = match s.cover.at(i as i64, j as i64) {
+                        FOREST => 1.1 / skip as f32,
+                        ROCK => 0.22,
+                        _ => 0.1,
+                    };
+                    direction(v, lean, i, j)
+                })
+            };
+            rows.iter().map(image).collect()
+        };
+        let mut out = sheet(&FRONT.slabs, &SLAB_ROWS, 1);
+        out.extend(sheet(&FRONT.front, &FRONT_ROWS, 2));
+        out.extend(sheet(&FRONT.valley, &VALLEY_ROWS, 1));
+        out.extend(RANGE_ROWS.iter().map(|r| {
+            let from = r.start * BLOCK;
+            paint(self.shrink, [FRONT.range.width, r.len() * BLOCK], |i, j| {
+                direction(self.slope(i, j + from), 0.12, i, j)
+            })
+        }));
+        self.send(out, true)
+    }
+
+    /// Compresses images, which takes a while, and hands them to the renderer.
+    fn send(&self, images: Vec<Image>, normal: bool) -> Vec<TextureId> {
+        let send = |i| self.up.create_compressed_image(i, normal);
+        images.into_par_iter().map(send).collect()
+    }
+
+    /// Upward normal at a sample of the horizon.
+    fn slope(&self, i: usize, j: usize) -> Vec3 {
+        let h = &*self.horizon;
+        let (w, t) = (h.width as usize, h.height as usize);
+        let at = |i: usize, j: usize| h.elevation[j.min(t - 1) * w + i.min(w - 1)];
+        let x = at(i + 1, j) - at(i.saturating_sub(1), j);
+        let y = at(i, j + 1) - at(i, j.saturating_sub(1));
+        Vec3::new(-x, -y, 2.0 * h.cell).normalize()
+    }
+
+    /// Paints the land for the season and the snow.  Takes a second or more.
+    pub fn dress(self: &Arc<Self>, snow: &SnowLine) -> Dress {
+        let mut images = Vec::new();
+        let mut paint_sheet = |s: &Sheet, rows: &[Range<usize>]| {
+            let n = s.cover.width / s.tiles[0];
+            let crowns = density(&s.cover, (32.0 / s.cover.cell) as usize);
+            for r in rows {
+                let from = r.start * n;
+                let image = paint(self.shrink, [s.cover.width, r.len() * n], |i, j| {
+                    near_color(s, crowns[(j + from) * s.cover.width + i], i, j + from, snow)
+                });
+                images.push(image);
+            }
+        };
+        paint_sheet(&FRONT.slabs, &SLAB_ROWS);
+        paint_sheet(&FRONT.front, &FRONT_ROWS);
+        paint_sheet(&FRONT.valley, &VALLEY_ROWS);
+        let (h, range) = (&*self.horizon, &FRONT.range);
+        for r in &RANGE_ROWS {
+            let from = r.start * BLOCK;
+            let image = paint(self.shrink, [range.width, r.len() * BLOCK], |i, j| {
+                let j = j + from;
+                let p = range.corner + DVec2::new(i as f64 + 0.5, j as f64 + 0.5) * range.cell;
+                let z = h.elevation[j * h.width as usize + i];
+                let kind = range.at(i as i64, j as i64);
+                bytes(color(p, z, self.slope(i, j), Some(kind), snow))
+            });
+            images.push(image);
+        }
+        let images = self.send(images, false);
+        let mut spare = self.spare.lock().expect("no panic");
+        let mut materials = images.iter().zip(&self.normals).map(|(&c, &n)| {
+            let look = Material {
+                weathered: false,
+                roughness: 1.0,
+                normal_map: Some(n),
+                ..Material::image(c)
+            };
+            match spare.pop() {
+                Some(id) => {
+                    self.up.update_material(id, &look);
+                    id
                 }
-                let q = [
-                    at(&mut out, i, j),
-                    at(&mut out, i + 1, j),
-                    at(&mut out, i + 1, j + 1),
-                    at(&mut out, i, j + 1),
-                ];
-                triangles.extend([q[0], q[1], q[2], q[0], q[2], q[3]]);
+                None => self.up.add_material(&look),
+            }
+        });
+        let mut take = |n: usize| materials.by_ref().take(n).collect();
+        let sheets = [
+            take(SLAB_ROWS.len()),
+            take(FRONT_ROWS.len()),
+            take(VALLEY_ROWS.len()),
+            take(RANGE_ROWS.len()),
+        ];
+        drop(spare);
+        Dress {
+            land: self.clone(),
+            sheets,
+            images,
+            snow: *snow,
+        }
+    }
+
+    /// Land around `center`, with a hole where the tiles within `tiles` of the
+    /// center are loaded.  Build again when the center moves.
+    pub fn build(
+        &self,
+        center: TileId,
+        tiles: u32,
+        dress: &Dress,
+        budget: Budget,
+        m: &GroundMaterials,
+    ) -> Placed {
+        let middle = center.origin() + TILE_SIZE / 2.0;
+        let loaded = |id: TileId| {
+            (id.x - center.x).unsigned_abs() <= tiles
+                && (id.y - center.y).unsigned_abs() <= tiles
+                && !self.claims(id)
+        };
+        let view = View {
+            middle,
+            coarseness: budget.coarseness * MISS,
+        };
+        let mut pieces = self.range(&view, dress, m, &loaded);
+        let shown: Vec<TileId> = [&FRONT.front, &FRONT.valley]
+            .into_iter()
+            .flat_map(Sheet::ids)
+            .filter(|&id| !loaded(id))
+            .collect();
+        let layers = [
+            (&FRONT.slabs, &SLAB_ROWS[..]),
+            (&FRONT.front, &FRONT_ROWS[..]),
+            (&FRONT.valley, &VALLEY_ROWS[..]),
+        ];
+        let land = |&id: &TileId| {
+            let mut found = layers.iter().zip(&dress.sheets);
+            found.find_map(|((sheet, rows), materials)| {
+                let at = sheet.find(id)?;
+                Some(tile(sheet, at, rows, materials, &view))
+            })
+        };
+        pieces.par_extend(shown.par_iter().filter_map(land));
+        pieces.push(self.trees(&shown, &view, dress, budget.trees, m));
+        pieces.sort_by_key(|p| p.material);
+        let mut out = MeshData::new();
+        for p in &pieces {
+            let first = out.positions.len() as u32;
+            for &(at, normal, uv, color) in &p.points {
+                let k = out.vertex(at, normal, uv) as usize;
+                out.colors[k] = color;
+            }
+            let indices: Vec<u32> = p.indices.iter().map(|i| i + first).collect();
+            if let Some(material) = p.material {
+                out.triangles(material, &indices);
             }
         }
-        out.triangles(m.horizon, &triangles);
-        inner = outer;
+        // Images of slopes hold directions in the world.
+        out.tangents = vec![Vec4::new(1.0, 0.0, 0.0, 1.0); out.positions.len()];
+        Placed {
+            lods: vec![Lod {
+                mesh: out,
+                screen_size: 0.0,
+            }],
+            origin: middle.extend(0.0),
+            cast_shadows: false,
+        }
     }
-    Placed {
-        lods: vec![Lod {
-            mesh: out,
-            screen_size: 0.0,
-        }],
-        origin: middle.extend(0.0),
-        cast_shadows: false,
-    }
-}
 
-fn inside(h: &Horizon, p: DVec2) -> bool {
-    let q = (p - DVec2::from(h.origin)) / h.cell as f64;
-    q.cmpge(DVec2::ZERO).all() && q.x < h.width as f64 - 1.0 && q.y < h.height as f64 - 1.0
-}
-
-/// Bilinear elevation, averaged over `size` meters.
-fn elevation(h: &Horizon, p: DVec2, size: f64) -> f32 {
-    let one = |p: DVec2| {
-        let q = ((p - DVec2::from(h.origin)) / h.cell as f64).clamp(
-            DVec2::ZERO,
-            DVec2::new(h.width as f64 - 1.001, h.height as f64 - 1.001),
-        );
-        let (x, y, f) = (q.x as usize, q.y as usize, q.fract().as_vec2());
-        let w = h.width as usize;
-        let at = |x: usize, y: usize| h.elevation[y * w + x];
-        let low = at(x, y) + (at(x + 1, y) - at(x, y)) * f.x;
-        let high = at(x, y + 1) + (at(x + 1, y + 1) - at(x, y + 1)) * f.x;
-        low + (high - low) * f.y
-    };
-    if size < 2.0 * h.cell as f64 {
-        return one(p);
-    }
-    // Keep ridges: averages alone would flatten the skyline.
-    let s = size / 4.0;
-    let around = [(-s, -s), (s, -s), (-s, s), (s, s)].map(|(x, y)| one(p + DVec2::new(x, y)));
-    let mean = around.iter().sum::<f32>() / 4.0;
-    mean.max(one(p)) * 0.5 + around.into_iter().fold(mean, f32::max) * 0.5
-}
-
-fn vertex(
-    out: &mut MeshData,
-    h: &Horizon,
-    middle: DVec2,
-    o: DVec2,
-    size: f64,
-    hole: f64,
-    snow: &SnowLine,
-) -> u32 {
-    let p = middle + o;
-    let z = elevation(h, p, size);
-    let d = size.max(h.cell as f64);
-    let slope = |v: DVec2| elevation(h, p + v * d, size) - elevation(h, p - v * d, size);
-    let n = Vec3::new(-slope(DVec2::X), -slope(DVec2::Y), 2.0 * d as f32).normalize();
-    // Stay below the tiles' finer ground near the hole.
-    let near = ((o.abs().max_element() - hole) / 1500.0).clamp(0.0, 1.0) as f32;
-    let low = if near < 1.0 {
-        (0..16)
-            .map(|k| {
-                let r = if k % 2 == 0 { d } else { 0.5 * d };
-                p + DVec2::from_angle(k as f64 * std::f64::consts::FRAC_PI_8) * r
+    /// The high country and the plains, around the front.
+    fn range(
+        &self,
+        view: &View,
+        dress: &Dress,
+        m: &GroundMaterials,
+        loaded: &(dyn Fn(TileId) -> bool + Sync),
+    ) -> Vec<Piece> {
+        let h = &*self.horizon;
+        let cell = f64::from(h.cell);
+        let columns = (h.width as usize - self.skip - 1) / BLOCK;
+        let rows = (h.height as usize - 1) / BLOCK;
+        let taken = |id: TileId| {
+            let sheets = [&FRONT.front, &FRONT.valley];
+            sheets.iter().any(|s| s.find(id).is_some()) || loaded(id)
+        };
+        let block = |k: usize| {
+            let (i, j) = (self.skip + k % columns * BLOCK, k / columns * BLOCK);
+            let corner = DVec2::from(h.origin) + DVec2::new(i as f64, j as f64) * cell;
+            let id = TileId::containing(corner + 1.0);
+            let part = RANGE_ROWS.iter().position(|r| r.contains(&(j / BLOCK)));
+            let painted = part.filter(|_| i + BLOCK <= FRONT.range.width);
+            let patch = |i: usize, j: usize, n: usize| {
+                let corner = DVec2::from(h.origin) + DVec2::new(i as f64, j as f64) * cell;
+                let at = |x: usize, y: usize| h.elevation[(j + y) * h.width as usize + i + x];
+                let Some(part) = painted else {
+                    // Colors at the corners need triangles of some size.
+                    let point = |x: usize, y: usize| {
+                        let p = corner + DVec2::new(x as f64, y as f64) * cell;
+                        let n = self.slope(i + x, j + y);
+                        let c = color(p, at(x, y), n, None, &dress.snow);
+                        (n, Vec2::ZERO, bytes(c))
+                    };
+                    return mesh(at, n, corner, cell, view, 0.12, m.horizon, point);
+                };
+                let rows = &RANGE_ROWS[part];
+                let size = Vec2::new(FRONT.range.width as f32, (rows.len() * BLOCK) as f32);
+                let from = Vec2::new(i as f32, (j - rows.start * BLOCK) as f32);
+                let point = |x: usize, y: usize| {
+                    let uv = (from + Vec2::new(x as f32, y as f32)) / size;
+                    (Vec3::Z, uv, [255; 4])
+                };
+                let material = dress.sheets[3][part];
+                mesh(at, n, corner, cell, view, f64::MAX, material, point)
+            };
+            let inner: Vec<TileId> = (0..BLOCK_TILES * BLOCK_TILES)
+                .map(|t| TileId {
+                    x: id.x + t % BLOCK_TILES,
+                    y: id.y + t / BLOCK_TILES,
+                })
+                .collect();
+            if !inner.iter().any(|&t| taken(t)) {
+                return vec![patch(i, j, BLOCK)];
+            }
+            let step = BLOCK / BLOCK_TILES as usize;
+            let left = inner.iter().filter(|&&t| !taken(t));
+            left.map(|t| {
+                let (x, y) = ((t.x - id.x) as usize, (t.y - id.y) as usize);
+                patch(i + x * step, j + y * step, step)
             })
-            .map(|q| elevation(h, q, 0.0))
-            .fold(z, f32::min)
-            - 12.0
-    } else {
-        z
-    };
-    let drop = (o.length_squared() / (2.0 * EARTH)) as f32;
-    let at = Vec3::new(o.x as f32, o.y as f32, low + (z - low) * near - drop);
-    let k = out.vertex(at, n, Vec2::ZERO);
-    let c = color(p, z, n, snow);
-    out.colors[k as usize] = [c.x, c.y, c.z, 1.0].map(|v| (v * 255.0) as u8);
-    k
+            .collect()
+        };
+        let blocks = (0..columns * rows).into_par_iter();
+        blocks.flat_map_iter(block).collect()
+    }
+
+    /// Height of the land, to a few meters.
+    fn ground(&self, p: DVec2) -> f32 {
+        let near = |g: &Grid<f32>| {
+            let q = (p - g.corner) / g.cell;
+            let inside = q.cmpge(DVec2::ZERO).all()
+                && q.x < g.width as f64 - 1.0
+                && q.y < g.height as f64 - 1.0;
+            inside.then(|| g.at(q.x.round() as i64, q.y.round() as i64))
+        };
+        let sheets = near(&FRONT.front.heights).or_else(|| near(&FRONT.valley.heights));
+        sheets.unwrap_or_else(|| {
+            let h = &*self.horizon;
+            let q = (p - DVec2::from(h.origin)) / f64::from(h.cell);
+            let top = DVec2::new(f64::from(h.width) - 1.0, f64::from(h.height) - 1.0);
+            let q = q.round().clamp(DVec2::ZERO, top);
+            h.elevation[q.y as usize * h.width as usize + q.x as usize]
+        })
+    }
+
+    /// Trees that the camera can see, first those on ridges and at the edges of
+    /// rock, and then a share of the rest which falls with the distance.
+    fn trees(
+        &self,
+        shown: &[TileId],
+        view: &View,
+        dress: &Dress,
+        most: usize,
+        m: &GroundMaterials,
+    ) -> Piece {
+        const PITCH: i64 = 8;
+        let eye = view
+            .middle
+            .extend(f64::from(self.ground(view.middle)) + 12.0);
+        let covered = |p: DVec2, c: &Grid<u8>| {
+            let q = (p - c.corner) / c.cell;
+            c.at(q.x as i64, q.y as i64) == FOREST
+        };
+        let stand = |id: &TileId| -> Vec<(f32, DVec3)> {
+            let o = id.origin();
+            if (o + TILE_SIZE / 2.0).distance(view.middle) > TREES {
+                return Vec::new();
+            }
+            let sheets = [&FRONT.slabs, &FRONT.front, &FRONT.valley];
+            let Some(sheet) = sheets.into_iter().find(|s| s.find(*id).is_some()) else {
+                return Vec::new();
+            };
+            let side = TILE_SIZE as i64 / PITCH;
+            let mut out = Vec::new();
+            for k in 0..side * side {
+                let (x, y) = (o.x as i64 + k % side * PITCH, o.y as i64 + k / side * PITCH);
+                let shift = DVec2::new(unit(x, y, 81).into(), unit(x, y, 82).into());
+                let p = DVec2::new(x as f64, y as f64) + shift * PITCH as f64;
+                if !covered(p, &sheet.cover) {
+                    continue;
+                }
+                let z = f64::from(self.ground(p));
+                let d = p.distance(view.middle);
+                let toward = (view.middle - p) / d;
+                let rise = (eye.z - z - 9.0) / d;
+                let hidden = [30.0, 60.0, 110.0, 180.0, 280.0, 420.0, 620.0, 900.0, 1300.0]
+                    .into_iter()
+                    .chain([1900.0, 2800.0, 4100.0, 6000.0])
+                    .take_while(|s| *s < d * 0.95)
+                    .any(|s| f64::from(self.ground(p + toward * s)) > z + 9.0 + rise * s);
+                if hidden {
+                    continue;
+                }
+                let behind = f64::from(self.ground(p - toward * 70.0));
+                let edge = behind < z - (eye.z - z) / d * 70.0 - 6.0;
+                let share = (1500.0 / d).powi(2).min(1.0) as f32;
+                let rank = if edge { 1.0 } else { 0.0 } + share / unit(x, y, 83).max(1e-3);
+                out.push((rank, p.extend(z)));
+            }
+            out
+        };
+        let mut all: Vec<(f32, DVec3)> = shown.par_iter().flat_map_iter(stand).collect();
+        if all.len() > most {
+            all.select_nth_unstable_by(most, |a, b| b.0.total_cmp(&a.0));
+            all.truncate(most);
+        }
+        let mut out = Piece {
+            material: Some(m.horizon),
+            ..Piece::default()
+        };
+        for (_, p) in all {
+            let (x, y) = (p.x as i64, p.y as i64);
+            let d = p.truncate().distance(view.middle);
+            let tall = 8.0 + 7.0 * unit(x, y, 84);
+            // Far away, one tree stands for a group.
+            let wide = tall * (0.22 + 0.16 * (d / 5000.0).min(1.0) as f32);
+            let foot = view.place(p.truncate(), p.z as f32 - 2.0);
+            let c = crown(unit(x, y, 85), p.z as f32, &dress.snow);
+            let turn = unit(x, y, 86) * std::f32::consts::TAU;
+            // Height and width of rings around the crown.  Pines taper from
+            // the ground, and leafy crowns bulge.
+            let rings: &[(f32, f32)] = match (p.z < 1770.0, d < 2500.0) {
+                (false, _) => &[(0.0, 1.0)],
+                (true, false) => &[(0.0, 0.4), (0.55, 1.7)],
+                (true, true) => &[(0.1, 0.7), (0.35, 1.8), (0.75, 1.4)],
+            };
+            let sides = match d {
+                ..2500.0 => 6,
+                ..5500.0 => 4,
+                _ => 3,
+            };
+            let first = out.points.len() as u32;
+            for (j, &(up, out_by)) in rings.iter().enumerate() {
+                for k in 0..sides {
+                    let around = k as f32 / sides as f32 * std::f32::consts::TAU;
+                    let r = Vec2::from_angle(turn + around);
+                    // Limbs of uneven length roughen the outline.
+                    let limb = unit(x + i64::from(k), y + j as i64, 87);
+                    let out_by = out_by * (0.65 + 0.6 * limb);
+                    let n = (r * 0.85).extend(up.max(0.3)).normalize();
+                    let at = foot + (r * wide * out_by).extend(tall * up);
+                    let shade = (0.6 + 0.5 * up.max(0.4)) * (0.75 + 0.4 * limb);
+                    out.points.push((at, n, Vec2::ZERO, bytes(c * shade)));
+                }
+            }
+            let top = out.points.len() as u32;
+            let peak = foot + Vec3::Z * (tall + 2.0);
+            out.points
+                .push((peak, Vec3::Z, Vec2::ZERO, bytes(c * 1.12)));
+            for k in 0..sides {
+                let next = (k + 1) % sides;
+                for low in (first..top - sides).step_by(sides as usize) {
+                    let q = [low + k, low + next, low + sides + next, low + sides + k];
+                    out.indices.extend([q[0], q[1], q[2], q[0], q[2], q[3]]);
+                }
+                out.indices
+                    .extend([top - sides + k, top - sides + next, top]);
+            }
+        }
+        out
+    }
 }
 
-/// Land cover by elevation and slope, in sRGB.
-fn color(p: DVec2, z: f32, n: Vec3, snow: &SnowLine) -> Vec3 {
-    let ramp = |a: f32, b: f32, x: f32| ((x - a) / (b - a)).clamp(0.0, 1.0);
+struct View {
+    /// Center of the camera's tile, and of the mesh.
+    middle: DVec2,
+    /// Meters of error per meter of distance.
+    coarseness: f64,
+}
+
+impl View {
+    fn place(&self, p: DVec2, z: f32) -> Vec3 {
+        let o = p - self.middle;
+        let drop = o.length_squared() / (2.0 * EARTH);
+        Vec3::new(o.x as f32, o.y as f32, z - drop as f32)
+    }
+}
+
+/// One tile of a sheet.
+fn tile(
+    s: &Sheet,
+    [i, j]: [usize; 2],
+    rows: &[Range<usize>],
+    materials: &[MaterialId],
+    view: &View,
+) -> Piece {
+    let n = s.per_tile();
+    let (h, (x0, y0)) = (&s.heights, (i * n, j * n));
+    let part = rows.iter().position(|r| r.contains(&j)).expect("image");
+    let size = Vec2::new((s.tiles[0] * n) as f32, (rows[part].len() * n) as f32);
+    let from = Vec2::new(x0 as f32, (y0 - rows[part].start * n) as f32);
+    let corner = h.corner + DVec2::new(x0 as f64, y0 as f64) * h.cell;
+    mesh(
+        |x, y| h.values[(y0 + y) * h.width + x0 + x],
+        n,
+        corner,
+        h.cell,
+        view,
+        f64::MAX,
+        materials[part],
+        |x, y| {
+            let uv = (from + Vec2::new(x as f32, y as f32)) / size;
+            (Vec3::Z, uv, [255; 4])
+        },
+    )
+}
+
+/// Square of `n` cells as right triangles, split until the error is out of
+/// sight, with a curtain around the edge that hides cracks.  `n` is a power of
+/// 2.  Triangles also split until the legs are below `spread` of the distance.
+#[allow(clippy::too_many_arguments)]
+fn mesh(
+    z: impl Fn(usize, usize) -> f32,
+    n: usize,
+    corner: DVec2,
+    cell: f64,
+    view: &View,
+    spread: f64,
+    material: MaterialId,
+    point: impl Fn(usize, usize) -> (Vec3, Vec2, [u8; 4]),
+) -> Piece {
+    let far = corner + n as f64 * cell;
+    let away = (view.middle.clamp(corner, far) - view.middle).length();
+    let error = ((away * view.coarseness) as f32).max(0.4);
+    let legs = ((away * spread).max(256.0) / cell).min(n as f64) as usize;
+    let side = n + 1;
+    let errors = errors(&z, n);
+    let mut out = Piece {
+        material: Some(material),
+        ..Piece::default()
+    };
+    let mut index = vec![u32::MAX; side * side];
+    let drop = 6.0 + 3.0 * error;
+    let mut waiting = vec![[[0, 0], [n, n], [n, 0]], [[n, n], [0, 0], [0, n]]];
+    while let Some([a, b, c]) = waiting.pop() {
+        let mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        let leg = a[0].abs_diff(c[0]) + a[1].abs_diff(c[1]);
+        if leg > 1 && (errors[mid[1] * side + mid[0]] > error || leg > legs) {
+            waiting.push([c, a, mid]);
+            waiting.push([b, c, mid]);
+            continue;
+        }
+        let corners = [a, c, b];
+        let ids = corners.map(|[x, y]| {
+            let k = &mut index[y * side + x];
+            if *k == u32::MAX {
+                *k = out.points.len() as u32;
+                let p = corner + DVec2::new(x as f64, y as f64) * cell;
+                let (normal, uv, color) = point(x, y);
+                out.points.push((view.place(p, z(x, y)), normal, uv, color));
+            }
+            *k
+        });
+        out.indices.extend(ids);
+        for k in 0..3 {
+            let (p, q) = (corners[k], corners[(k + 1) % 3]);
+            let border = (0..2).any(|d| p[d] == q[d] && (p[d] == 0 || p[d] == n));
+            if border {
+                let (i, j) = (ids[k], ids[(k + 1) % 3]);
+                let low = [i, j].map(|v| {
+                    let mut v = out.points[v as usize];
+                    v.0.z -= drop;
+                    out.points.push(v);
+                    out.points.len() as u32 - 1
+                });
+                out.indices.extend([low[0], low[1], j, low[0], j, i]);
+            }
+        }
+    }
+    out
+}
+
+/// For the middle of each triangle's long side, how far the land lies from the
+/// side, there or in any smaller triangle inside.
+fn errors(z: &impl Fn(usize, usize) -> f32, n: usize) -> Vec<f32> {
+    let side = n + 1;
+    let mut out = vec![0f32; side * side];
+    let count = 2 * n * n - 2;
+    let parents = count - n * n;
+    // Smallest first.  The bits of the number tell the way down to a triangle.
+    for t in (0..count).rev() {
+        let mut id = t + 2;
+        let (mut a, mut b, mut c) = if id & 1 == 1 {
+            ([0, 0], [n, n], [n, 0])
+        } else {
+            ([n, n], [0, 0], [0, n])
+        };
+        loop {
+            id >>= 1;
+            if id <= 1 {
+                break;
+            }
+            let mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+            (a, b, c) = if id & 1 == 1 {
+                (c, a, mid)
+            } else {
+                (b, c, mid)
+            };
+        }
+        let mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        let k = mid[1] * side + mid[0];
+        let line = (z(a[0], a[1]) + z(b[0], b[1])) / 2.0;
+        let mut e = out[k].max((line - z(mid[0], mid[1])).abs());
+        if t < parents {
+            let inner = |p: [usize; 2]| out[(p[1] + c[1]) / 2 * side + (p[0] + c[0]) / 2];
+            e = e.max(inner(a)).max(inner(b));
+        }
+        out[k] = e;
+    }
+    out
+}
+
+/// Image of `size` texels, averaged over squares of `n`.
+fn paint(n: usize, size: [usize; 2], texel: impl Fn(usize, usize) -> [u8; 4] + Sync) -> Image {
+    let [w, h] = size.map(|s| s / n);
+    let mut rgba = vec![0u8; w * h * 4];
+    rgba.par_chunks_mut(w * 4).enumerate().for_each(|(j, row)| {
+        for (i, t) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let mut sum = [0; 4];
+            for k in 0..n * n {
+                let c = texel(i * n + k % n, j * n + k / n);
+                (0..4).for_each(|b| sum[b] += usize::from(c[b]));
+            }
+            *t = sum.map(|v| (v / (n * n)) as u8);
+        }
+    });
+    Image {
+        width: w as u32,
+        height: h as u32,
+        rgba,
+    }
+}
+
+fn bytes(c: Vec3) -> [u8; 4] {
+    let c = (c.clamp(Vec3::ZERO, Vec3::ONE) * 255.0).round();
+    [c.x as u8, c.y as u8, c.z as u8, 255]
+}
+
+/// A normal as an image holds one, leaning up to half of `lean` at random.
+fn direction(n: Vec3, lean: f32, i: usize, j: usize) -> [u8; 4] {
+    let (i, j) = (i as i64, j as i64);
+    let tilt = Vec3::new(unit(i, j, 87) - 0.5, unit(i, j, 88) - 0.5, 0.0);
+    bytes((n + tilt * lean).normalize() * 0.5 + 0.5)
+}
+
+/// Share of forest within `r` cells.
+fn density(c: &Grid<u8>, r: usize) -> Vec<f32> {
+    let (w, h) = (c.width, c.height);
+    // Sums along rows, and then along columns.
+    let mut rows = vec![0f32; w * h];
+    rows.par_chunks_mut(w).enumerate().for_each(|(j, row)| {
+        let tree = |i: usize| f32::from(u8::from(c.values[j * w + i] == FOREST));
+        let mut sum: f32 = (0..r).map(tree).sum();
+        for (i, v) in row.iter_mut().enumerate() {
+            if i + r < w {
+                sum += tree(i + r);
+            }
+            if i > r {
+                sum -= tree(i - r - 1);
+            }
+            *v = sum / (2 * r + 1) as f32;
+        }
+    });
+    let mut out = vec![0f32; w * h];
+    out.par_chunks_mut(w).enumerate().for_each(|(j, line)| {
+        let around = j.saturating_sub(r)..(j + r + 1).min(h);
+        let count = around.len() as f32;
+        for k in around {
+            for (v, s) in line.iter_mut().zip(&rows[k * w..]) {
+                *v += s / count;
+            }
+        }
+    });
+    out
+}
+
+fn hex(c: u32) -> Vec3 {
+    Vec3::new(
+        (c >> 16 & 255) as f32,
+        (c >> 8 & 255) as f32,
+        (c & 255) as f32,
+    ) / 255.0
+}
+
+fn ramp(a: f32, b: f32, x: f32) -> f32 {
+    ((x - a) / (b - a)).clamp(0.0, 1.0)
+}
+
+/// The middle of the University of Colorado, in the world.
+const CAMPUS: DVec2 = DVec2::new(-23_050.0, 28_350.0);
+
+const SNOW: Vec3 = Vec3::new(0.93, 0.945, 0.97);
+
+/// Crown of a tree at elevation `z`: ponderosa and fir on the mountains, and
+/// mostly leafy trees in town, bare in winter.  `k` in 0..1 picks a tree.  Snow
+/// stays on boughs for a day at most, so the forest looks dark over white ground.
+fn crown(k: f32, z: f32, snow: &SnowLine) -> Vec3 {
+    let hold = snow.fresh * (0.12 + 0.2 * ramp(0.6, 0.9, snow.fresh)) * (0.6 + 0.8 * k);
+    let needles = hex(0x141c18).lerp(hex(0x283323), k);
+    let leafy = (1.0 - ramp(1740.0, 1800.0, z)) * ramp(0.15, 0.3, k);
+    let leaves = hex(0x1d2917).lerp(hex(0x384626), k);
+    let twigs = hex(0x38322c).lerp(hex(0x544c43), k);
+    let town = leaves.lerp(twigs, ramp(0.8, 0.98, snow.straw));
+    needles.lerp(town, leafy).lerp(SNOW, hold.min(0.9))
+}
+
+/// Color of a cell of the front, in sRGB.  `crowns` is the share of forest
+/// around.
+fn near_color(s: &Sheet, crowns: f32, i: usize, j: usize, snow: &SnowLine) -> [u8; 4] {
+    let c = &s.cover;
+    let kind = c.at(i as i64, j as i64);
+    let p = c.corner + DVec2::new(i as f64 + 0.5, j as f64 + 0.5) * c.cell;
+    let n = s.normal(i, j);
+    let k = c.cell / s.heights.cell;
+    let (x, y) = ((i as f64 * k) as i64, (j as f64 * k) as i64);
+    let z = s.heights.at(x, y);
+    let grain = unit(i as i64, j as i64, 95);
+    let patch = value(p, 70.0, 94);
+    let wide = value(p, 700.0, 93);
+    let closed = ramp(0.06, 0.38, crowns);
+    let land = match kind {
+        FOREST => crown(
+            grain * 0.7 + patch * 0.3,
+            z,
+            &SnowLine {
+                fresh: 0.0,
+                ..*snow
+            },
+        ),
+        ROCK => {
+            // Water leaves dark streaks down the dip, which falls to the east.
+            let streak = value(DVec2::new(p.x / 9.0, p.y), 7.0, 96);
+            let k = 0.6 * streak + 0.25 * patch + 0.15 * grain;
+            hex(0x4a4540).lerp(hex(0x877c71), k)
+        }
+        // Red tile covers the roofs of the University of Colorado.
+        BUILT if grain > 0.45 && p.distance(CAMPUS) < 750.0 => hex(0x8a5a48),
+        BUILT => hex(0x5c6352).lerp(hex(0xa39e94), grain * 0.8),
+        _ => {
+            let green = hex(0x4c5230).lerp(hex(0x67613f), 0.6 * patch + 0.4 * wide);
+            let straw = hex(0x6d5f41).lerp(hex(0x80704f), 0.6 * patch + 0.4 * wide);
+            let open = green.lerp(straw, (snow.straw + 0.3 * (wide - 0.5)).clamp(0.0, 1.0));
+            // Trees hide the ground between from anyone below.
+            open.lerp(hex(0x20291c), closed * 0.92)
+        }
+    };
+    // Gullies between the slabs see less of the sky.
+    let r = (24.0 / s.heights.cell) as i64;
+    let around = [(r, 0), (-r, 0), (0, r), (0, -r)].map(|(a, b)| s.heights.at(x + a, y + b));
+    let hollow = around.iter().sum::<f32>() / 4.0 - z;
+    let land = if around.contains(&0.0) {
+        land
+    } else {
+        land * (1.0 - 0.38 * ramp(0.0, 9.0, hollow))
+    };
+    let line = snow.elevation - 420.0 * n.y + 420.0 * (0.5 * patch + 0.5 * wide - 0.5);
+    let old = ramp(line - 60.0, line + 260.0, z);
+    // Thin snow leaves tufts and slopes to the sun bare.
+    let fresh = ramp(0.04, 0.42, snow.fresh + 0.25 * (patch - 0.5) + 0.2 * n.y)
+        * f32::from(snow.fresh > 0.0);
+    let white = old.max(fresh);
+    let cover = match kind {
+        FOREST => return bytes(land.lerp(crown(grain, z, snow), ramp(0.0, 0.1, white))),
+        // Snow stays on ledges and gentle faces.
+        ROCK => {
+            white * (0.1 + 0.75 * ramp(0.62, 0.9, n.z) * ramp(0.3, 0.6, patch * 0.5 + grain * 0.5))
+        }
+        BUILT => white * (0.7 - 0.4 * closed),
+        _ => white * (1.0 - 0.8 * closed),
+    };
+    bytes(land.lerp(SNOW, cover))
+}
+
+/// Land cover by elevation and slope, in sRGB.  `kind` is the surveyed cover.
+fn color(p: DVec2, z: f32, n: Vec3, kind: Option<u8>, snow: &SnowLine) -> Vec3 {
     let wide = value(p, 5200.0, 90);
     let fine = value(p, 900.0, 91);
     let patchy = 0.6 * wide + 0.4 * fine;
-    let prairie = Vec3::new(0.56, 0.50, 0.37).lerp(Vec3::new(0.47, 0.45, 0.33), patchy);
+    let grass = Vec3::new(0.29, 0.31, 0.19).lerp(Vec3::new(0.41, 0.37, 0.26), snow.straw);
+    let prairie = grass.lerp(grass * 0.86, patchy);
     // Roofs, streets, and trees of the metro area, seen from afar.
     let city = Vec3::new(0.36, 0.38, 0.33).lerp(Vec3::new(0.47, 0.46, 0.43), fine);
     let town = ramp(
@@ -191,23 +891,71 @@ fn color(p: DVec2, z: f32, n: Vec3, snow: &SnowLine) -> Vec3 {
         14_000.0,
         p.length() as f32 + 9000.0 * (wide - 0.5),
     ) * (1.0 - ramp(1780.0, 1850.0, z));
+    let town = match kind {
+        Some(BUILT) => 1.0,
+        _ => town,
+    };
     let prairie = prairie.lerp(city, town);
-    let forest = Vec3::new(0.19, 0.24, 0.19).lerp(Vec3::new(0.26, 0.29, 0.22), fine);
+    // Brush, stumps, and rock among the grass of the foothills.
+    let prairie = prairie.lerp(Vec3::new(0.30, 0.28, 0.21), ramp(1800.0, 2100.0, z) * 0.75);
+    let forest = Vec3::new(0.10, 0.14, 0.11).lerp(Vec3::new(0.16, 0.20, 0.14), fine);
     let tundra = Vec3::new(0.45, 0.42, 0.36);
     let rock = Vec3::new(0.44, 0.41, 0.39);
-    // Ponderosa starts at the foothills, thicker on slopes that face north.
     let north = n.y;
-    let trees = ramp(1780.0, 2150.0, z + 500.0 * north + 260.0 * (patchy - 0.5))
-        * (1.0 - ramp(3380.0, 3560.0, z + 200.0 * (fine - 0.5)))
-        * (0.72 + 0.5 * (fine - 0.3)).clamp(0.0, 1.0);
+    let trees = match kind {
+        Some(FOREST) => 0.92,
+        Some(ROCK) => 0.0,
+        Some(BUILT) => 0.35,
+        Some(_) => 0.45 * (1.0 - ramp(3250.0, 3450.0, z)),
+        // Ponderosa starts at the foothills, thicker on slopes that face north.
+        None => {
+            ramp(1780.0, 2150.0, z + 500.0 * north + 260.0 * (patchy - 0.5))
+                * (1.0 - ramp(3380.0, 3560.0, z + 200.0 * (fine - 0.5)))
+                * (0.72 + 0.5 * (fine - 0.3)).clamp(0.0, 1.0)
+        }
+    };
     let high = ramp(3300.0, 3550.0, z);
-    let steep = ramp(0.87, 0.72, n.z);
+    let steep = match kind {
+        Some(ROCK) => 1.0,
+        _ => ramp(0.87, 0.72, n.z),
+    };
     let bare = prairie.lerp(tundra, high).lerp(rock, steep);
-    let land = bare.lerp(forest, trees * (1.0 - 0.6 * steep));
+    let land = bare.lerp(forest, trees * (1.0 - 0.6 * ramp(0.87, 0.72, n.z)));
     let line = snow.elevation - 420.0 * north + 420.0 * (patchy - 0.5);
     let old = ramp(line - 120.0, line + 380.0, z) * (1.0 - 0.55 * ramp(0.75, 0.55, n.z));
-    let white = old.max(snow.fresh * (1.0 - 0.3 * steep));
+    let fresh = ramp(0.04, 0.5, snow.fresh);
+    let white = old.max(fresh * (1.0 - 0.3 * steep));
     // Snow slides off the trees, and shows between them.
-    let cover = white * (1.0 - 0.62 * trees);
-    land.lerp(Vec3::new(0.93, 0.945, 0.97), cover)
+    let cover = white * (1.0 - trees * (0.85 - 0.2 * ramp(0.6, 0.9, snow.fresh)));
+    land.lerp(SNOW, cover)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn triangles_cover_a_square_and_follow_a_spike() {
+        let spike = |x: usize, y: usize| if (x, y) == (5, 9) { 40.0 } else { 0.0 };
+        let view = View {
+            middle: DVec2::ZERO,
+            coarseness: 0.0,
+        };
+        let flat = |_, _| (Vec3::Z, Vec2::ZERO, [255; 4]);
+        let m = MaterialId(0);
+        let piece = mesh(spike, 16, DVec2::ZERO, 10.0, &view, f64::MAX, m, flat);
+        let area: f32 = piece
+            .indices
+            .chunks(3)
+            .map(|t| {
+                let [a, b, c] = [0, 1, 2].map(|k| piece.points[t[k] as usize].0.truncate());
+                (b - a).perp_dot(c - a) / 2.0
+            })
+            .sum();
+        assert!((area - 160.0 * 160.0).abs() < 1.0, "{area}");
+        let top = piece.points.iter().map(|p| p.0.z).fold(0.0, f32::max);
+        assert!((top - 40.0).abs() < 0.1);
+        // Far from the spike, large triangles are enough.
+        assert!(piece.points.len() < 200, "{}", piece.points.len());
+    }
 }

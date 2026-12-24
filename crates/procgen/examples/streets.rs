@@ -14,13 +14,13 @@ use rtd_core::geo::{TILE_SIZE, TileId, project};
 use rtd_core::pack;
 use rtd_core::world::{EdgeIx, Horizon, LaneKind, RoadGraph, Tile};
 use rtd_procgen::facades::Detail;
-use rtd_procgen::horizon::SnowLine;
+use rtd_procgen::horizon::{Backdrop, Budget, SnowLine};
 use rtd_procgen::landmarks::{self, Status};
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
-use rtd_procgen::{Placed, TileInput, ground, horizon, paint::GroundMaterials, snow};
+use rtd_procgen::{Placed, TileInput, ground, paint::GroundMaterials, snow};
 use rtd_render::*;
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::cover::Conditions;
@@ -112,6 +112,12 @@ fn main() -> Result<()> {
     let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
     let up = renderer.uploader().clone();
     let materials = GroundMaterials::new(&up);
+    let backdrop = Arc::new(Backdrop::new(
+        horizon.clone(),
+        &builder,
+        Budget::new(1.0),
+        &up,
+    ));
     let palette = Palette::new(&up);
     let monuments = landmarks::Materials::new(&up, &palette);
     let library = Library::new(palette, if args.snow.is_some() { 363 } else { 264 });
@@ -164,7 +170,7 @@ fn main() -> Result<()> {
             })
             .filter(|t| {
                 let o = t.origin();
-                at.clamp(o, o + TILE_SIZE).distance(at) < args.radius
+                at.clamp(o, o + TILE_SIZE).distance(at) < args.radius && !backdrop.claims(*t)
             })
             .collect();
         let t = Instant::now();
@@ -281,7 +287,8 @@ fn main() -> Result<()> {
             ..SnowLine::typical(if winter.is_some() { 363 } else { 264 })
         };
         let loaded = (args.radius * 0.7 / TILE_SIZE) as u32;
-        let far = horizon::build(&horizon, c, loaded, &line, &materials);
+        let dress = Arc::new(backdrop.dress(&line));
+        let far = backdrop.build(c, loaded, &dress, Budget::new(1.0), &materials);
         let mesh = up.upload_lods(&far.lods);
         meshes.push(mesh);
         scene.add(Instance {

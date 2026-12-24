@@ -134,6 +134,8 @@ downloads the sources, and `rtd-data build` compiles derived packs.
 | [RTD GTFS and GTFS-RT feeds](https://www.rtd-denver.com/open-records/open-spatial-information/gtfs) | Routes, stops, shapes, schedules, and statistics of vehicle positions | RTD's open data terms | Regional Transportation District (Denver) |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright), extracted by [Geofabrik](https://download.geofabrik.de/north-america/us/colorado.html) | Roads, tracks, buildings, land cover, and street furniture | ODbL 1.0 | © OpenStreetMap contributors |
 | [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program), 1/3 and 1 arc-second | Terrain | Public domain | U.S. Geological Survey |
+| USGS 3D Elevation Program, 1 m | Heights in `front/` | Public domain | U.S. Geological Survey |
+| [NLCD Land Cover 2021](https://www.mrlc.gov/data/type/land-cover) | Land cover of the high country in `front/` | Public domain | USGS, MRLC |
 | [NLCD Tree Canopy Cover 2021](https://www.mrlc.gov/data/type/tree-canopy) | Density of the foothills forest | Public domain | USDA Forest Service, MRLC |
 | [Microsoft Global ML Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints) | Footprints and heights where the other sources lack a building | ODbL 1.0 | Microsoft |
 | [Denver Open Data Catalog](https://opendata-geospatialdenver.hub.arcgis.com): tree inventory, traffic signals, and transit lanes | Trees, signals, and bus lanes | Public, "as is"; the city disclaims liability | City and County of Denver |
@@ -142,7 +144,7 @@ downloads the sources, and `rtd-data build` compiles derived packs.
 | Denver's [16th Street Mall project](https://www.denvergov.org/Government/Agencies-Departments-Offices/Agencies-Departments-Offices-Directory/Department-of-Transportation-and-Infrastructure/Programs-Services/Projects/16th-Street-Mall) page | Center-running bus lanes on 16th Street | Facts only | City and County of Denver |
 | CDOT's [Central 70 fact sheet](https://codot.gov/projects/archived-project-sites/i70east/assets/collateral/fact-sheets/design/english-current/lowered-section-fact-sheet_1-2022_eng.pdf) | Depth of I-70 between York Street and Colorado Boulevard | Facts only | Colorado Department of Transportation |
 | "Building Roofprints 2024", "Parking 2024", "Driveways 2024", and "Land Cover 2020", [Regional Data Catalog](https://data.drcog.org). DRCOG, 2024. Web. 23 Dec. 2026 | Shapes, heights, and uses of buildings; parking lots; driveways; lawns; and trees which no inventory covers | CC BY 3.0 | Denver Regional Council of Governments (DRCOG) |
-| [NAIP](https://planetarycomputer.microsoft.com/dataset/naip) aerial photos, September 2023 | Colors and pitches of roofs, measured; the photos are not bundled | Public domain | USDA Farm Service Agency |
+| [NAIP](https://planetarycomputer.microsoft.com/dataset/naip) aerial photos, September 2023 | Colors and pitches of roofs, and land cover in `front/`, measured; the photos are not bundled | Public domain | USDA Farm Service Agency |
 | CDOT's [Noise Barriers](https://dtdapps.codot.gov/server/rest/services/Webapps/open_data_sde/FeatureServer/35) | Places, heights, and materials of sound walls, which stay under this license in the packs | CC BY-SA 4.0 | Colorado Department of Transportation |
 | [Boulder tree inventory](https://open-data.bouldercolorado.gov) | Trees | CC0 1.0 | City of Boulder |
 

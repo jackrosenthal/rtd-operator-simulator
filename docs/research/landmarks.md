@@ -39,8 +39,36 @@ positions and elevations, less curvature and refraction:
 Mount Evans became Mount Blue Sky in [2023][blue].
 
 The elevation model alone gives the right skyline, but smooths cliffs away.
-Entries with a `relief/` file add rock faces measured from the same model: the
-Flatirons, Red Rocks, North Table Mountain, Castle Rock, and Dinosaur Ridge.
+Entries with a `relief/` file add rock faces measured from the same model: Red
+Rocks, North Table Mountain, Castle Rock, and Dinosaur Ridge.
+
+### The Flatirons
+
+The mountains behind Boulder come from measurements in `assets/front`, which
+`scripts/front-range.py` writes:
+
+| Sheet | Covers | Heights | Land cover |
+|---|---|---|---|
+| Slabs | Flagstaff to Eldorado Canyon, where rock shows | 2 m, from 1 m lidar | 2 m, from NAIP photos of 2023 |
+| Front | 8 by 19 km, from Eldorado Canyon to north of Boulder | 8 m | 4 m, from the same photos |
+| Valley | From there 8 km east, almost to Davidson Mesa | 8 m | 8 m, from the same photos |
+| Range | The foothills to the Continental Divide | 64 m, from the pack | 64 m, NLCD 2021 |
+
+What photos show, and the game should match:
+
+- The five numbered Flatirons lie on the east face of Green Mountain, tilted
+  about 50 degrees, below the summit.  The First stands farthest north.
+- Dark ponderosa forest covers the slopes between the slabs up to the summits.
+  Meadows lie only at the foot, e.g., around Chautauqua.
+- Bear Peak and South Boulder Peak, to the south, carry more slabs.  Devil's
+  Thumb and the Maiden stand below as spires.
+- The rock looks gray-pink by day, orange at sunrise, and blue-gray in the
+  shade of the afternoon.
+- After a storm, meadows and ledges turn white.  Right after, the forest does
+  too, but most winter photos show dark trees and bare slabs over white
+  meadows.
+- From Davidson Mesa, the Indian Peaks and Longs Peak show over the foothills
+  north of Green Mountain, white in winter and spring.
 
 ## Downtown
 

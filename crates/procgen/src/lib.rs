@@ -7,6 +7,7 @@ mod chunks;
 pub mod clocks;
 pub mod drape;
 pub mod facades;
+mod front;
 mod glyphs;
 pub mod ground;
 pub mod horizon;

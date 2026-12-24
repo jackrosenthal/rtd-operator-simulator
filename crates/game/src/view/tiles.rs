@@ -10,19 +10,19 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec2, DVec3};
 use jiff::ToSpan;
 use rtd_core::geo::{TILE_SIZE, TileId};
-use rtd_core::world::{Horizon, Tile};
+use rtd_core::world::Tile;
 use rtd_passengers::{Fixture, FixtureKind};
 use rtd_procgen::boards::Departure;
 use rtd_procgen::bystanders::Bystander;
 use rtd_procgen::facades::Detail;
-use rtd_procgen::horizon::SnowLine;
+use rtd_procgen::horizon::{Backdrop, Budget, Dress, SnowLine};
 use rtd_procgen::landmarks::{self, Now, Show, Stand, Status};
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library, Rest, RestKind};
 use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
-use rtd_procgen::{Placed, TileInput, buildings, ground, horizon, kit, snow};
+use rtd_procgen::{Placed, TileInput, buildings, ground, kit, snow};
 use rtd_render::{
     Bounds, Instance, InstanceId, Light, LightId, Lod, MeshHandle, Scene, Settings, Transform,
     Uploader,
@@ -58,7 +58,7 @@ struct Stock {
     streets: Streets,
     service: Service,
     surfaces: Arc<SurfaceBuilder>,
-    horizon: Arc<Horizon>,
+    backdrop: Arc<Backdrop>,
     paint: Arc<GroundMaterials>,
     landmarks: Arc<landmarks::Materials>,
 }
@@ -79,13 +79,17 @@ enum Product {
     Scenery(TileId, Detail, Box<Scenery>),
     /// What lies on a tile's roads since a change of the weather.
     Snow(TileId, Winter, Vec<Mesh>),
-    Horizon(Mesh),
+    Horizon(Mesh, Season, Arc<Dress>),
     Landmark(usize, Monument),
 }
 
 /// What the land in the distance depends on: the camera's tile, the rings of
 /// loaded tiles around, and the fresh snow in tenths.
 type Distance = (TileId, u32, u32);
+
+/// Streets, day of the year, and tenths of fresh snow that the land in the
+/// distance is painted for.
+type Season = (Key, u32);
 
 /// The weather that snow was built for, and the finest level, or `None` where
 /// the snow is too far away to show.
@@ -180,6 +184,7 @@ pub struct Tiles {
     winter: (Conditions, u32),
     horizon: Option<(InstanceId, MeshHandle)>,
     distance: Option<Distance>,
+    dress: Option<(Season, Arc<Dress>)>,
     /// Whether a worker shapes the horizon.
     shaping: bool,
     /// Whether workers go on however much waits for the graphics card.
@@ -281,6 +286,7 @@ impl Tiles {
             winter: (Conditions::default(), 0),
             horizon: None,
             distance: None,
+            dress: None,
             shaping: false,
             fineness: 1.0,
             refurnished: false,
@@ -310,6 +316,7 @@ impl Tiles {
             winter: (Conditions::default(), 0),
             horizon: None,
             distance: None,
+            dress: self.dress.clone(),
             shaping: false,
             fineness: self.fineness,
             refurnished: false,
@@ -332,6 +339,7 @@ impl Tiles {
     /// Takes over what `other` prepared for a day.
     pub fn borrow(&mut self, other: &Self) {
         (self.stock, self.key) = (other.stock.clone(), other.key);
+        self.dress = other.dress.clone();
     }
 
     /// Frees what the workers still finish after [`Tiles::clear`].  Waits for
@@ -479,8 +487,10 @@ impl Tiles {
             return;
         }
         let day = key.1;
+        let same = self.key.is_some_and(|k| k.0 == key.0);
         self.key = Some(key);
-        self.stock = None;
+        let old = self.stock.take().filter(|_| same);
+        let backdrop = old.map(|s| s.backdrop.clone());
         let surfaces = world.surfaces().clone();
         let horizon = world.horizon.clone();
         let (palette, paint) = (self.palette.clone(), self.paint.clone());
@@ -488,8 +498,18 @@ impl Tiles {
         let schedule = out.schedule.clone();
         let quality = quality.clone();
         self.order(true, move || {
-            let (library, (streets, service)) = rayon::join(
-                || Library::new(palette, day).thinned(&quality),
+            let up = palette.uploader().clone();
+            let ((library, backdrop), (streets, service)) = rayon::join(
+                || {
+                    rayon::join(
+                        || Library::new(palette, day).thinned(&quality),
+                        || {
+                            let budget = Budget::new(quality.lod_bias);
+                            let new = || Arc::new(Backdrop::new(horizon, &surfaces, budget, &up));
+                            backdrop.unwrap_or_else(new)
+                        },
+                    )
+                },
                 || {
                     rayon::join(
                         || Streets::new(&surfaces.roads, &surfaces.rails),
@@ -502,7 +522,7 @@ impl Tiles {
                 streets,
                 service,
                 surfaces,
-                horizon,
+                backdrop,
                 paint,
                 landmarks,
             }))
@@ -548,7 +568,7 @@ impl Tiles {
 
     /// Asks for the land beyond the loaded tiles.
     fn shape(&mut self, eye: DVec2) {
-        let (false, Some(stock)) = (self.shaping, self.stock.clone()) else {
+        let (false, Some(stock), Some(key)) = (self.shaping, self.stock.clone(), self.key) else {
             return;
         };
         let center = TileId::containing(eye);
@@ -573,15 +593,18 @@ impl Tiles {
         }
         self.distance = Some(distance);
         self.shaping = true;
-        let day = self.key.map_or(1, |k| k.1);
+        let season = (key, distance.2);
+        let old = self.dress.clone().filter(|d| d.0 == season);
+        let budget = Budget::new(1.0 / self.fineness as f32);
         self.order(false, move || {
             let line = SnowLine {
                 fresh,
-                ..SnowLine::typical(day)
+                ..SnowLine::typical(key.1)
             };
-            let far = horizon::build(&stock.horizon, center, tiles, &line, &stock.paint);
+            let dress = old.map_or_else(|| Arc::new(stock.backdrop.dress(&line)), |d| d.1);
+            let far = (stock.backdrop).build(center, tiles, &dress, budget, &stock.paint);
             let mesh = stock.library.palette.uploader().upload_lods(&far.lods);
-            Product::Horizon((mesh, far.origin, false, "horizon"))
+            Product::Horizon((mesh, far.origin, false, "horizon"), season, dress)
         });
     }
 
@@ -638,7 +661,11 @@ impl Tiles {
             let stock = stock.clone();
             self.order(false, move || {
                 let input = stock.input(&tile);
-                let placed = ground::build(&input, &stock.surfaces, &stock.paint, detail);
+                let placed = if stock.backdrop.claims(id) {
+                    Vec::new()
+                } else {
+                    ground::build(&input, &stock.surfaces, &stock.paint, detail)
+                };
                 let up = stock.library.palette.uploader();
                 Product::Ground(id, detail, upload(up, &placed, "ground"))
             });
@@ -650,7 +677,8 @@ impl Tiles {
                     let input = stock.input(&tile);
                     snow::build(&input, &stock.surfaces, &conditions, &stock.paint, detail)
                 };
-                let placed = winter.1.map(build).unwrap_or_default();
+                let shown = winter.1.filter(|_| !stock.backdrop.claims(id));
+                let placed = shown.map(build).unwrap_or_default();
                 let up = stock.library.palette.uploader();
                 Product::Snow(id, winter, upload(up, &placed, "ground"))
             });
@@ -692,12 +720,13 @@ impl Tiles {
                 }
                 _ => free(&up, &meshes),
             },
-            Product::Horizon(mesh) => {
+            Product::Horizon(mesh, season, dress) => {
                 self.shaping = false;
                 let new = place(scene, &[mesh]).pop();
                 if let Some(old) = std::mem::replace(&mut self.horizon, new) {
                     remove(scene, &up, vec![old]);
                 }
+                self.dress = Some((season, dress));
             }
             Product::Scenery(id, detail, s) => match self.entries.get_mut(&id) {
                 Some(e) if e.asked == Some(detail) || e.scenery.is_none() => {
@@ -952,6 +981,13 @@ impl Stock {
     }
 
     fn scenery(self: &Arc<Self>, tile: &LoadedTile, detail: Detail) -> Scenery {
+        if self.backdrop.claims(tile.id()) {
+            return Scenery {
+                stock: self.clone(),
+                meshes: Vec::new(),
+                furniture: Furniture::default(),
+            };
+        }
         let input = self.input(tile);
         let palette = &self.library.palette;
         let up = palette.uploader();
@@ -1011,7 +1047,7 @@ fn discard(up: &Uploader, product: Product) {
         Product::Ground(_, _, m) | Product::Snow(_, _, m) => free(up, &m),
         Product::Scenery(_, _, s) => free(up, &s.meshes),
         Product::Landmark(_, m) => scrap(up, m),
-        Product::Horizon(m) => up.free_mesh(m.0),
+        Product::Horizon(m, ..) => up.free_mesh(m.0),
     }
 }
 

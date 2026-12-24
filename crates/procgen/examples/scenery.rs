@@ -18,7 +18,7 @@ use rtd_core::world::{Horizon, LaneKind, RailGraph, RoadClass, RoadGraph, Tile};
 use rtd_procgen::boards::{Boards, Departure};
 use rtd_procgen::clocks::Clock;
 use rtd_procgen::facades::Detail;
-use rtd_procgen::horizon::{self, SnowLine};
+use rtd_procgen::horizon::{Backdrop, Budget, Dress, SnowLine};
 use rtd_procgen::landmarks::{self, Status};
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library};
@@ -57,6 +57,12 @@ struct Args {
     /// Settled snow, 0 to 1, under an overcast sky.
     #[arg(long, default_value_t = 0.0)]
     snow: f32,
+    /// Blue sky over the snow.
+    #[arg(long)]
+    clear: bool,
+    /// Kilometers that one can see, in place of the weather's.
+    #[arg(long)]
+    visibility: Option<f32>,
     /// Leave the bus's low beams off after dark.
     #[arg(long)]
     unlit: bool,
@@ -119,7 +125,7 @@ struct World {
     roads: Arc<RoadGraph>,
     rails: Arc<RailGraph>,
     surfaces: SurfaceBuilder,
-    horizon: Arc<Horizon>,
+    backdrop: Arc<Backdrop>,
     streets: Streets,
     service: Service,
     paint: GroundMaterials,
@@ -147,6 +153,9 @@ fn main() -> Result<()> {
     let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.join("pack/rails.bin"))?);
     let network: rtd_core::network::Network = pack::load(&args.data.join("pack/network.bin"))?;
     let horizon = Arc::new(pack::load::<Horizon>(&args.data.join("pack/horizon.bin"))?);
+    let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone())
+        .with_horizon(horizon.clone())
+        .with_stored(&args.data);
     let palette = Palette::new(renderer.uploader());
     let materials = landmarks::Materials::new(renderer.uploader(), &palette);
     let mut world = World {
@@ -155,10 +164,13 @@ fn main() -> Result<()> {
         landmarks: materials,
         streets: Streets::new(&roads, &rails),
         library: Library::new(palette, day_of_year(&args.date)?).thinned(&settings),
-        surfaces: SurfaceBuilder::new(roads.clone(), rails.clone())
-            .with_horizon(horizon.clone())
-            .with_stored(&args.data),
-        horizon,
+        backdrop: Arc::new(Backdrop::new(
+            horizon,
+            &surfaces,
+            Budget::new(settings.lod_bias),
+            renderer.uploader(),
+        )),
+        surfaces,
         rails,
         roads,
         data: args.data.clone(),
@@ -181,14 +193,20 @@ fn main() -> Result<()> {
         }
         if args.snow > 0.0 {
             scene.environment.weather = Weather {
-                clouds: 0.9,
-                visibility: 20_000.0,
                 snow_cover: args.snow,
                 ..Weather::clear()
             };
+            if !args.clear {
+                scene.environment.weather.clouds = 0.9;
+                scene.environment.weather.visibility = 100_000.0;
+            }
+        }
+        if let Some(km) = args.visibility {
+            scene.environment.weather.visibility = km * 1000.0;
         }
         let start = Instant::now();
-        let mut place = populate(&mut world, &mut scene, eye.truncate(), args.reach)?;
+        let budget = Budget::new(settings.lod_bias);
+        let mut place = populate(&mut world, &mut scene, eye.truncate(), &args, budget)?;
         println!("built in {:.1?}", start.elapsed());
         let ahead = DVec3::new(heading.sin(), heading.cos(), 0.0);
         let look = heading + args.turn.to_radians();
@@ -467,9 +485,17 @@ struct Populated {
     boards: Vec<Boards>,
     /// Rides and lamps that follow opening hours.
     stands: Vec<landmarks::Stand>,
+    _dress: Arc<Dress>,
 }
 
-fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> Result<Populated> {
+fn populate(
+    world: &mut World,
+    scene: &mut Scene,
+    center: DVec2,
+    args: &Args,
+    budget: Budget,
+) -> Result<Populated> {
+    let reach = args.reach;
     let mid = TileId::containing(center);
     let ids: Vec<TileId> = (-reach..=reach)
         .flat_map(|x| (-reach..=reach).map(move |y| (x, y)))
@@ -480,15 +506,21 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
         .filter(|id| world.tile(*id).is_ok())
         .collect();
     let world = &*world;
+    let shown = |id: &&TileId| !world.backdrop.claims(**id);
     let pool = rayon::ThreadPoolBuilder::new().num_threads(8).build()?;
-    let built: Vec<_> =
-        pool.install(|| ids.par_iter().map(|id| build(world, *id, center)).collect());
+    let drawn: Vec<TileId> = ids.iter().filter(shown).copied().collect();
+    let built: Vec<_> = pool.install(|| {
+        drawn
+            .par_iter()
+            .map(|id| build(world, *id, center))
+            .collect()
+    });
     let up = world.library.palette.uploader();
     let (mut handles, mut lamps) = (Vec::new(), Vec::new());
     let (mut lights, mut clocks) = (Vec::new(), Vec::new());
     let mut boards = Vec::new();
     let (mut bytes, mut own, mut worst) = (0, 0, Vec::new());
-    for (id, (placed, furniture, took)) in ids.iter().zip(built) {
+    for (id, (placed, furniture, took)) in drawn.iter().zip(built) {
         worst.push((took, *id));
         let instances = furniture.populate(scene);
         lamps.extend(furniture.lamps.iter().map(|&l| instances[l]));
@@ -511,8 +543,21 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
             });
         }
     }
-    let line = SnowLine::typical(world.library.day);
-    let far = horizon::build(&world.horizon, mid, reach as u32, &line, &world.paint);
+    let line = SnowLine {
+        fresh: args.snow.min(0.9),
+        ..SnowLine::typical(world.library.day)
+    };
+    let start = Instant::now();
+    let dress = Arc::new(world.backdrop.dress(&line));
+    let painted = start.elapsed();
+    let far = (world.backdrop).build(mid, reach as u32, &dress, budget, &world.paint);
+    let shape = &far.lods[0].mesh;
+    println!(
+        "distant land: {:.2} M triangles, {} k vertices, painted in {painted:.1?}, shaped in {:.1?}",
+        shape.indices.len() as f64 / 3e6,
+        shape.positions.len() / 1000,
+        start.elapsed() - painted,
+    );
     let mesh = up.upload_lods(&far.lods);
     handles.push(mesh);
     scene.add(Instance {
@@ -595,6 +640,7 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
         clocks,
         boards,
         stands,
+        _dress: dress,
     })
 }
 
