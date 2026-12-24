@@ -16,6 +16,7 @@ pub mod platform;
 mod query;
 pub mod ribbon;
 mod stored;
+pub mod ways;
 
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};

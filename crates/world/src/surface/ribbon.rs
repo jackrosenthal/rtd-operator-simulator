@@ -101,7 +101,6 @@ pub fn continuation(g: &RoadGraph, edge: EdgeIx, node: NodeIx) -> Option<EdgeIx>
 fn parting(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<f64> {
     let e = &g.edges[ix.ix()];
     let travels = |e: &RoadEdge, forward: bool| {
-        let travel = |k: LaneKind| matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express);
         e.lanes
             .iter()
             .any(|l| travel(l.kind) && l.forward == forward)
@@ -179,6 +178,11 @@ pub fn taper(aside: f64, e: &RoadEdge, len: f64) -> f64 {
         (aside * 14.0).min(45.0)
     };
     far.max(8.0).min(len * 0.5)
+}
+
+/// Whether vehicles drive along a lane.
+pub fn travel(k: LaneKind) -> bool {
+    matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express)
 }
 
 /// Speed limit above which lanes move aside only gently, 30 mph.
@@ -386,7 +390,6 @@ impl Drift {
 fn matched(a: &RoadEdge, b: &RoadEdge, flip: bool) -> Vec<f64> {
     /// Farthest that a lane moves, in meters.
     const MOST: f64 = 4.5;
-    let travel = |k: LaneKind| matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express);
     // Lanes of `b` left to right along `a`: offset, direction, and index.
     let mut other: Vec<(f64, bool, Lane)> = b
         .lanes

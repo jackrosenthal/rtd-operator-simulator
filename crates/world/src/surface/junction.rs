@@ -8,6 +8,7 @@ use rtd_core::world::*;
 
 use super::SurfaceBuilder;
 use super::ribbon::{self, continuation, minor, smooth, street, xy};
+use super::ways::{Side, crossed};
 
 /// One street leading away from a junction.  Distances run outward along
 /// `path`, in world meters from the node.
@@ -189,8 +190,24 @@ impl SurfaceBuilder {
             && arms
                 .iter()
                 .all(|a| a.control == Control::None || a.control == Control::Yield);
+        let ends: Vec<_> = arms.iter().map(|a| (a.node, a.chain[0].0)).collect();
+        let sides: Vec<Side> = arms
+            .iter()
+            .zip(&heads)
+            .map(|(a, head)| {
+                let (start, dir, half) = a.path.at(0.0);
+                Side {
+                    start,
+                    dir,
+                    beyond: a.path.at(12.0).0,
+                    head: *head,
+                    len: a.path.len(),
+                    half,
+                }
+            })
+            .collect();
         for i in 0..arms.len() {
-            let mut trim: f64 = 0.0;
+            let mut trim = crossed(g, j, &sides, &ends, i);
             let mut s = 0.0;
             while s < arms[i].path.len().min(45.0) {
                 let (p, t, half) = arms[i].path.at(s);
@@ -202,7 +219,7 @@ impl SurfaceBuilder {
                         })
                 };
                 if inside(p + n) || inside(p - n) {
-                    trim = s;
+                    trim = s.max(trim);
                 }
                 s += 0.5;
             }
