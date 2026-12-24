@@ -11,8 +11,8 @@ use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 use super::arrange::Arrangement;
 use super::creek::{Creek, creeks};
 use super::field::{
-    Apron, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, TRACKWAY, Track, elevation,
-    wedge,
+    Apron, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, Span, TRACKWAY, Track,
+    elevation, wedge,
 };
 use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, area, shape, unsnap};
@@ -830,6 +830,42 @@ impl Inputs<'_> {
         Region::union(&parts)
     }
 
+    /// Bridges in and around the tile.
+    fn spans(&self) -> Vec<Span> {
+        /// Past the pavement.
+        const SIDE: f64 = 0.6;
+        let near = DVec2::splat(20.0);
+        let top = DVec2::splat(TILE_SIZE) + near;
+        let b = self.builder;
+        let edges = b.edges_within(self.origin - near, self.origin + top);
+        let mut out = Vec::new();
+        for e in edges.iter().map(|e| &b.roads.edges[e.ix()]) {
+            if !e.bridge {
+                continue;
+            }
+            let p: Vec<DVec2> = e.points.iter().map(|&q| xy(q) - self.origin).collect();
+            let mut s = vec![0.0];
+            for w in p.windows(2) {
+                s.push(s[s.len() - 1] + w[0].distance(w[1]));
+            }
+            let len = s[s.len() - 1];
+            for i in 1..p.len() {
+                let ends = [i - 1, i];
+                let [a, z] = ends.map(|k| p[k]);
+                if a.max(z).cmplt(-near).any() || a.min(z).cmpgt(top).any() {
+                    continue;
+                }
+                out.push(Span {
+                    ends: [a, z],
+                    z: ends.map(|k| e.points[k][2].into()),
+                    half: f64::from(e.width()) / 2.0 + SIDE,
+                    over: ends.map(|k| s[k].min(len - s[k])),
+                });
+            }
+        }
+        out
+    }
+
     /// Pavement of bus loops, with the material of most lanes there.
     fn aprons(&self) -> Vec<(Surface, Region)> {
         let g = &*self.builder.roads;
@@ -1069,6 +1105,9 @@ impl Inputs<'_> {
                 let ahead = -DVec2::from_angle(p.heading.into());
                 field.add_pad(xy(p.pos) - self.origin, ahead, p.pos[2].into());
             }
+        }
+        if field.relief.is_some() {
+            field.spans = self.spans();
         }
 
         // Points that only shape the height.

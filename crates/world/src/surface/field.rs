@@ -224,6 +224,37 @@ impl Pad {
     }
 }
 
+/// A straight piece of a bridge.  Surveys leave parts of bridges in the land
+/// below.
+pub struct Span {
+    pub ends: [DVec2; 2],
+    pub z: [f64; 2],
+    pub half: f64,
+    /// Meters from each end of the piece to the closest end of the bridge.
+    pub over: [f64; 2],
+}
+
+impl Span {
+    /// Highest that land may lie below the deck at `p`.
+    fn below(&self, p: DVec2) -> Option<f64> {
+        /// Bends open a gap between two pieces.
+        const GAP: f64 = 0.5;
+        let [a, b] = self.ends;
+        let d = b - a;
+        let len = d.length().max(1e-6);
+        let s = (p - a).dot(d) / len;
+        let [low, high] = self.over.map(|o| if o > 0.0 { GAP } else { 0.0 });
+        if s < -low || s > len + high || (d.perp_dot(p - a) / len).abs() > self.half {
+            return None;
+        }
+        let t = (s / len).clamp(0.0, 1.0);
+        let at = |[a, b]: [f64; 2]| a + (b - a) * t;
+        let over = at(self.over);
+        // A walk goes on from the very end.
+        Some(at(self.z) - 0.02 - 0.23 * smooth(over / 0.5) - 0.12 * over.min(10.0))
+    }
+}
+
 pub struct Field<'a> {
     pads: Vec<Pad>,
     pub ribbons: &'a [Ribbon],
@@ -232,6 +263,7 @@ pub struct Field<'a> {
     pub terrain: Option<&'a [f32]>,
     /// Finer heights, in place of the terrain's.
     pub relief: Option<&'a Relief>,
+    pub spans: Vec<Span>,
     creeks: &'a [Creek],
     apron: Apron,
     curbs: &'a [Curb],
@@ -319,6 +351,7 @@ impl<'a> Field<'a> {
             ramps,
             terrain,
             relief: None,
+            spans: Vec::new(),
             creeks,
             apron,
             curbs,
@@ -756,6 +789,11 @@ impl<'a> Field<'a> {
                 z = if z.is_nan() { top } else { z + (top - z) * k };
             }
         }
+        z = self
+            .spans
+            .iter()
+            .filter_map(|d| d.below(p))
+            .fold(z, f64::min);
         if let Some(r) = s.rail
             && !r.in_street
             && s.street > 0.3
