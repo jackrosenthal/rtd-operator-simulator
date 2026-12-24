@@ -1061,6 +1061,17 @@ impl Player {
                 self.tap(command)?;
             }
         }
+        // The computer may have lowered the bus for a customer.
+        let c = &self.play()?.sim.controls;
+        let (ramp, kneel) = (c.ramp, c.kneel);
+        if ramp {
+            self.tap(Command::Ramp)?;
+            self.frames(300);
+        }
+        if kneel {
+            self.tap(Command::Kneel)?;
+            self.frames(150);
+        }
         self.frames(90);
         let brake = self.code(Command::Brake)?;
         self.key(brake, true);
