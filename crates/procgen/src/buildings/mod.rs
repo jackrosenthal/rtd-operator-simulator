@@ -8,6 +8,7 @@ mod fronts;
 mod homes;
 mod industrial;
 mod lot;
+pub(crate) mod skyway;
 mod storefront;
 
 use std::borrow::Cow;
@@ -29,6 +30,7 @@ pub(crate) use fronts::fells;
 
 use district::District;
 use lot::Lot;
+use skyway::Skyway;
 
 /// What the styles draw with.
 pub(crate) struct Ctx<'a> {
@@ -36,6 +38,7 @@ pub(crate) struct Ctx<'a> {
     pub streets: &'a Streets,
     /// Elevation of the pavement at a world position.
     ground: &'a dyn Fn(Vec2) -> f32,
+    tile: &'a rtd_core::world::Tile,
     origin: DVec3,
     /// Finest detail of the tile, which places the lights.
     finest: Detail,
@@ -106,6 +109,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         palette,
         streets,
         ground: &ground,
+        tile,
         origin,
         finest,
         lights: RefCell::default(),
@@ -134,6 +138,8 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         &names,
         &ground,
     );
+    let decks = skyway::decks(input.roads, origin, TILE_SIZE as f32);
+    let skyways = Skyway::all(&c, &lots, &decks);
     let ways: Vec<_> = lots.iter().map(|l| passage(&c, l)).collect();
     let mut chunks: Vec<Vec<usize>> = (0..CHUNKS * CHUNKS).map(|_| Vec::new()).collect();
     let size = TILE_SIZE as f32 / CHUNKS as f32;
@@ -150,6 +156,10 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         .map(|chunk| {
             let mut mesh = |d: Detail| {
                 for &i in chunk {
+                    if let Some(s) = &skyways[i] {
+                        s.draw(&c, &mut b, &lots[i], d);
+                        continue;
+                    }
                     let from = b.vertex_count();
                     draw(&c, &mut b, &lots[i], d);
                     if let Some(p) = ways[i].as_ref().filter(|_| d != Detail::Far) {
@@ -248,6 +258,9 @@ fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         return;
     }
     if l.src.min_height > 0.5 {
+        if skyway::arch(c, b, l, d) {
+            return;
+        }
         return part(c, b, l, d);
     }
     // Foundation, where the ground falls away.

@@ -8,7 +8,9 @@ use rtd_render::Transform;
 
 use super::items::{CONTACT, Item, REACH};
 use super::{CrossingGate, Site};
+use crate::buildings::skyway::decks;
 use crate::kit::{Builder, Skin, rgb};
+use crate::structures::BEAM;
 
 pub(super) fn gate(s: &mut Site, at: Vec3, heading: f32) {
     let q = at.truncate();
@@ -71,6 +73,7 @@ pub(super) fn catenary(s: &mut Site) {
                 .is_some_and(|t| t.kind == RailKind::CommuterRail),
         ));
     }
+    let decks = decks(s.input.roads, s.origin, 512.0);
     let rails = s.input.rails;
     for &r in &s.input.tile.rails {
         let e = &rails.edges[r.ix()];
@@ -120,7 +123,14 @@ pub(super) fn catenary(s: &mut Site) {
             let z = s.ground(q, p.z);
             poles.push((q.extend(z), e.kind == RailKind::CommuterRail));
         }
-        wires(s, total, at, &poles, e.kind == RailKind::CommuterRail);
+        wires(
+            s,
+            &decks,
+            total,
+            at,
+            &poles,
+            e.kind == RailKind::CommuterRail,
+        );
     }
     for (p, commuter) in poles {
         let tracks = s.streets.tracks(p.truncate(), 6.5);
@@ -145,9 +155,11 @@ pub(super) fn catenary(s: &mut Site) {
     }
 }
 
-/// Contact wire, and the messenger that sags between supports.
+/// Contact wire, and the messenger that sags between supports.  Both stay
+/// below footbridges.
 fn wires(
     s: &mut Site,
+    decks: &[[Vec3; 2]],
     total: f32,
     at: impl Fn(f32) -> (Vec3, Vec3),
     poles: &[(Vec3, bool)],
@@ -170,11 +182,24 @@ fn wires(
     }
     let lift = if commuter { 0.9 } else { 0.0 };
     let low = CONTACT + lift;
-    let contact: Vec<Vec3> = path.iter().map(|(p, _)| *p + Vec3::Z * low).collect();
-    let messenger: Vec<Vec3> = path
+    // Room above the rail, near enough that a span between two points clears
+    // the whole deck.
+    let room = |p: Vec3| {
+        decks
+            .iter()
+            .filter(|[a, _]| a.truncate().distance(p.truncate()) < 9.0)
+            .map(|[a, b]| a.z.min(b.z) - p.z - BEAM - 0.05)
+            .filter(|&h| h > 4.0)
+            .fold(f32::MAX, f32::min)
+    };
+    let (contact, messenger): (Vec<Vec3>, Vec<Vec3>) = path
         .iter()
-        .map(|(p, sag)| *p + Vec3::Z * (low + 1.42 - sag))
-        .collect();
+        .map(|&(p, sag)| {
+            let room = room(p);
+            let up = |z: f32| p + Vec3::Z * z;
+            (up(low.min(room - 0.05)), up((low + 1.42 - sag).min(room)))
+        })
+        .unzip();
     for (b, sides) in [(&mut s.near, 4), (&mut s.far, 3)] {
         b.pipe(copper, &contact, 0.011, sides);
         b.pipe(copper, &messenger, 0.011, sides);

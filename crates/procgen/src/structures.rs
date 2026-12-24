@@ -18,6 +18,8 @@ const PARAPET: f32 = 0.86;
 /// Deck slab, and the depth of the girders below.
 const SLAB: f32 = 0.3;
 const GIRDER: f32 = 1.35;
+/// The same below a path.
+pub(crate) const BEAM: f32 = 0.5;
 /// Road to ceiling.
 const TUNNEL: f32 = 5.3;
 /// The same below a street with little room.
@@ -416,7 +418,7 @@ fn girders(out: &mut Builder, (p, z, half, heavy): &Line, m: &GroundMaterials) {
     } else {
         1
     };
-    let depth = if *heavy { GIRDER } else { 0.8 };
+    let depth = if *heavy { GIRDER } else { BEAM };
     out.shaded(120, |out| {
         for i in 1..p.len() {
             let mid = (p[i - 1] + p[i]) / 2.0;
@@ -462,7 +464,7 @@ fn piers(out: &mut Builder, (p, z, half, heavy): &Line, ground: &Drape, m: &Grou
     let s = rtd_world::surface::ribbon::cumulative(p);
     let len = s[s.len() - 1];
     let count = (len / SPAN).floor() as i32;
-    let depth = if *heavy { GIRDER } else { 0.8 };
+    let depth = if *heavy { GIRDER } else { BEAM };
     for k in 1..=count {
         let d = len * k as f64 / (count + 1) as f64;
         let i = s.partition_point(|&x| x < d).clamp(1, s.len() - 1);
