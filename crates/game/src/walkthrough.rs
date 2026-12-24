@@ -60,14 +60,22 @@ struct Player {
     time: f64,
     pictures: usize,
     problems: Vec<String>,
+    quick: bool,
 }
 
 /// Seconds per frame.
 const FRAME: f64 = 1.0 / 30.0;
 
 /// Plays through the interface, with pictures and the player's files in
-/// `folder`.  Fails when something did not work.
-pub fn run(mut config: Config, dir: PathBuf, folder: &Path, size: (u32, u32)) -> Result<()> {
+/// `folder`.  Fails when something did not work.  When `quick`, leaves out the
+/// parts which few changes break.
+pub fn run(
+    mut config: Config,
+    dir: PathBuf,
+    folder: &Path,
+    size: (u32, u32),
+    quick: bool,
+) -> Result<()> {
     let home = folder.join("config");
     let _ = std::fs::remove_dir_all(&home);
     files::keep_in(home);
@@ -78,9 +86,12 @@ pub fn run(mut config: Config, dir: PathBuf, folder: &Path, size: (u32, u32)) ->
     config.sound.master = 0.0;
     config.bindings = Bindings::default();
     let mut p = Player::new(config.clone(), dir.clone(), folder.to_owned(), size)?;
+    p.quick = quick;
     let began = Instant::now();
     p.part("the title and its pages", Player::menus);
-    p.part("settings", Player::settings);
+    if !quick {
+        p.part("settings", Player::settings);
+    }
     p.part("choosing work", Player::choose_work);
     if !p.game.playing() {
         // The later parts need a shift, however begun.
@@ -89,7 +100,9 @@ pub fn run(mut config: Config, dir: PathBuf, folder: &Path, size: (u32, u32)) ->
     }
     p.part("Escape while driving", Player::escapes);
     p.part("keys at the first stop", Player::keys);
-    p.part("panels", Player::panels);
+    if !quick {
+        p.part("panels", Player::panels);
+    }
     p.part("pausing", Player::pausing);
     p.part("leaving the seat", Player::seat);
     p.part("driving", Player::driving);
@@ -99,12 +112,14 @@ pub fn run(mut config: Config, dir: PathBuf, folder: &Path, size: (u32, u32)) ->
     let pictures = p.pictures;
     drop(p);
     let mut p = Player::new(Config::load(), dir, folder.to_owned(), size)?;
-    p.pictures = pictures;
+    (p.pictures, p.quick) = (pictures, quick);
     if let Some(saved) = saved {
         p.part("resuming a saved shift", |p| p.resuming(&saved));
     }
     p.part("ending a shift", Player::ending);
-    p.part("the lesson", Player::lesson);
+    if !quick {
+        p.part("the lesson", Player::lesson);
+    }
     p.part("quitting", Player::quitting);
     problems.append(&mut p.problems);
     println!("took {:.0} s", began.elapsed().as_secs_f64());
@@ -130,6 +145,7 @@ impl Player {
             time: 0.0,
             pictures: 0,
             problems: Vec::new(),
+            quick: false,
         })
     }
 
@@ -360,13 +376,14 @@ impl Player {
             ("Career", "Finish a shift, and the record appears here."),
             ("Settings", "Graphics"),
         ] {
-            for back in ["Back", "Escape"] {
+            let ways = ["Escape", "Back"];
+            for back in &ways[..if self.quick { 1 } else { 2 }] {
                 self.title()?;
                 self.click(entry)?;
                 self.frames(3);
                 self.expect(self.sees(shows), &format!("{entry} does not open"));
                 self.picture(entry);
-                if back == "Back" {
+                if *back == "Back" {
                     self.click("Back")?;
                 } else {
                     self.press(KeyCode::Escape);
@@ -881,7 +898,8 @@ impl Player {
             repeat: true,
             modifiers: Modifiers::NONE,
         };
-        for held in [0, 1, 40] {
+        let holds = [1, 0, 40];
+        for &held in &holds[..if self.quick { 1 } else { 3 }] {
             for (press, paused) in [(1, true), (2, false), (3, true), (4, false)] {
                 self.key(KeyCode::Escape, true);
                 let mut steady = true;

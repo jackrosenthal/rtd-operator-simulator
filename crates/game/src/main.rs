@@ -74,6 +74,9 @@ struct Cli {
     /// Try every menu and key without a window, and save pictures to a folder.
     #[arg(long, value_name = "FOLDER")]
     walkthrough: Option<PathBuf>,
+    /// With --walkthrough, leave out the settings, the panels, and the lesson.
+    #[arg(long, requires = "walkthrough")]
+    quick: bool,
     #[arg(long, value_enum, default_value = "seat")]
     camera: Mode,
     /// Where the operator looks in a picture from the seat: degrees to the left
@@ -138,7 +141,7 @@ fn main() -> Result<()> {
         );
     }
     if let Some(folder) = cli.walkthrough {
-        return walkthrough::run(config, dir, &folder, cli.size);
+        return walkthrough::run(config, dir, &folder, cli.size, cli.quick);
     }
     if let Some(folder) = cli.strip {
         return strip::play(config, dir, &cli.work, &folder, cli.size);

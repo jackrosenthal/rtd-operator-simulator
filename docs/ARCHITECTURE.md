@@ -332,6 +332,18 @@ the draws and triangles of each source (`Scene::label`) in the main view, the
 shadow maps, and the mirrors, and then the graphics memory by kind.  Last come
 the time, vertices, triangles, and shaded pixels of each part of the frame.
 
+Before merging changes to `rtd-game`, walk through the interface with synthetic
+key and pointer events, which takes about four minutes:
+
+```sh
+LP_NUM_THREADS=6 cargo run --release -p rtd-game -- \
+  --walkthrough /path/to/pictures --quick --size 1280x720
+```
+
+The walk tries the menus and keys, drives, pauses, skips, closes, and resumes a
+shift, prints each problem, and fails when there is one.  Leave out `--quick`
+after changes to the settings, the panels, or the lesson.
+
 ## Frame time
 
 `Renderer::timings` gives the milliseconds that the graphics card spent on each
