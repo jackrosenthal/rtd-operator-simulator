@@ -255,6 +255,8 @@ pub(crate) enum Phase {
 /// last step.
 /// Before every clock.  Trips which began on the day before run below zero.
 const LONG_AGO: f64 = f64::MIN;
+/// Seconds from one vehicle to another at a stop.
+pub(crate) const CHANGE: f64 = 45.0;
 
 /// Hour of the day at a time on the clock.
 pub(crate) fn hour_of(clock: f64) -> f64 {
@@ -699,6 +701,33 @@ impl World {
             }
         }
         came
+    }
+
+    /// A vehicle of `route` waits until `departs` for riders who get off
+    /// `vehicle` at its stop `stop`.  Returns how many would have missed the
+    /// connection.
+    pub fn hold_connection(
+        &mut self,
+        vehicle: VehicleId,
+        stop: usize,
+        route: &str,
+        departs: f64,
+    ) -> usize {
+        let soon = self.clock + CHANGE;
+        let mut held = 0;
+        for r in &mut self.riders {
+            let aboard = matches!(r.place, Place::Aboard { vehicle: v, .. } if v == vehicle);
+            if aboard
+                && usize::from(r.journey.destination) == stop
+                && let Some(t) = &mut r.journey.transfer
+                && t.route == route
+                && t.departs < soon
+            {
+                t.departs = departs;
+                held += 1;
+            }
+        }
+        held
     }
 
     /// A vehicle that the host does not simulate here serves `route`: its

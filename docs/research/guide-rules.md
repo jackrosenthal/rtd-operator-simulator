@@ -33,7 +33,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 48 | Roundabouts | Open |
 | 75 | Button hook on tight right turns | Open |
 | 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Open |
-| 73 | Horn and headlights to hold a connection | Open |
+| 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Built |
 | 9 | Biohazard, and a bus trade | Open |
 | 11 | Low air | Open |
 | 70 | Flat tire | Open |

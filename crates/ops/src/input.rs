@@ -264,8 +264,14 @@ pub enum Event {
     },
     CurbStruck,
     Collision(Collision),
-    /// The vehicle which a hold waited for has arrived.
-    ConnectionMade,
+    /// A vehicle of another route opened its doors at the stop or station.
+    ConnectionMade {
+        route: String,
+    },
+    /// A vehicle of another route waits for customers who change to that route.
+    ConnectionHeld {
+        route: String,
+    },
     /// The front of the train passed a wayside signal.
     RailSignal(RailSignal),
     Rider(RiderEvent),

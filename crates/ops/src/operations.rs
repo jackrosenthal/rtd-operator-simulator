@@ -492,7 +492,7 @@ impl Operations {
                 sent: self.pending_sent.clone(),
                 inbox: self.inbox.clone(),
             },
-            hold: self.hold.as_ref().map(|h| Hold {
+            hold: self.hold.as_ref().filter(|h| !h.met).map(|h| Hold {
                 stop: h.stop,
                 until: h.until.unwrap_or_else(|| self.hold_until(h, self.time)),
                 reason: match &h.reason {
@@ -726,9 +726,10 @@ impl Operations {
             match e {
                 Event::Glance(Glance::RightMirror) => self.baggage.glance(),
                 Event::Rider(r) => self.rider(o, r),
-                Event::ConnectionMade => {
+                Event::ConnectionMade { route } => {
                     if let Some(h) = &mut self.hold
-                        && matches!(h.reason, HoldReason::Connection { .. })
+                        && matches!(&h.reason, HoldReason::Connection { route: r } if r == route)
+                        && !h.met
                     {
                         h.met = true;
                         self.note(
@@ -736,6 +737,16 @@ impl Operations {
                             "The connection is made.  Leave when ready.",
                         );
                     }
+                }
+                Event::ConnectionHeld { route } => {
+                    self.note(
+                        NoticeKind::Info,
+                        format!("Route {route} waits for your customers."),
+                    );
+                    self.commend(
+                        "Held a connection",
+                        format!("Sounded the horn for customers who change to route {route}."),
+                    );
                 }
                 _ => {}
             }

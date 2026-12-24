@@ -319,7 +319,10 @@ impl Driving {
                 }
                 out.push(check);
             }
-            Event::RailSignal(_) | Event::ConnectionMade | Event::Rider(_) => {}
+            Event::RailSignal(_)
+            | Event::ConnectionMade { .. }
+            | Event::ConnectionHeld { .. }
+            | Event::Rider(_) => {}
         }
     }
 

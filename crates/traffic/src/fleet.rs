@@ -1089,6 +1089,18 @@ impl Traffic {
         self.player_waits > 25.0 && (ahead || leads)
     }
 
+    /// Keeps a bus which serves a stop there until `time`.
+    pub fn hold_connection(&mut self, bus: VehicleId, time: f64) {
+        let Some(i) = self.vehicles.iter().position(|v| v.id == bus) else {
+            return;
+        };
+        if let Role::Bus(run) = &mut self.drivers[i].role
+            && let Phase::Serving(_, until) = &mut run.phase
+        {
+            *until = until.max(time);
+        }
+    }
+
     fn duty(&mut self, i: usize) -> (Goal, Option<Change>) {
         /// The longest wait at a timepoint, in seconds.  A bus which left a
         /// layover long before its time, to let the player out, goes on.

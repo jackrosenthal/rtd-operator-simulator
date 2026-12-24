@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use glam::{DQuat, DVec2, DVec3};
+use rtd_core::network::StopIx;
 use rtd_core::world::{Control, JunctionIx};
 use rtd_ops::input::{Aspect as Shown, Event, Lead, RailAspect as Block, RailSignal, SignalAhead};
 use rtd_passengers as people;
@@ -17,9 +18,9 @@ use rtd_traffic::{
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::TICK_DT;
 use super::course::Course;
 use super::leg::{Leg, Line};
+use super::{PLAYER, TICK_DT};
 use crate::weather;
 
 /// Half of a bus and half of the space which a driver wants beside the bus.
@@ -144,6 +145,8 @@ pub struct Street {
     touched: FxHashMap<VehicleId, f64>,
     /// Trips and stops of vehicles which opened their doors already.
     met: FxHashSet<(VehicleIx, usize, usize)>,
+    /// Where and when customers last changed to the player's route.
+    changed: Option<(StopIx, f64)>,
 }
 
 impl Street {
@@ -168,6 +171,7 @@ impl Street {
             sudden: false,
             touched: FxHashMap::default(),
             met: FxHashSet::default(),
+            changed: None,
         }
     }
 
@@ -833,8 +837,15 @@ impl Street {
     }
 
     /// Lets riders at the player's stops board other vehicles, and brings
-    /// riders who transfer.
-    pub fn meet(&mut self, day: &Day, riders: &mut people::World) {
+    /// riders who transfer.  The player stands at `here`.
+    pub fn meet(
+        &mut self,
+        day: &Day,
+        riders: &mut people::World,
+        here: Option<StopIx>,
+        time: f64,
+        events: &mut Vec<Event>,
+    ) {
         let net = &day.schedule.net;
         for v in self.traffic.vehicles() {
             let Some(s) = v.service.as_ref().filter(|s| s.on_trip && v.doors > 0.9) else {
@@ -850,8 +861,89 @@ impl Street {
             };
             let out = v.heading().perp() * -(v.sections[0].width / 2.0 + 0.6);
             let door = v.front() + (out - v.heading() * 1.5).extend(0.0);
-            riders.serve_other(stop, &net.routes[pattern.route.ix()].short_name, door);
-            riders.transfer_in(stop, door, (v.look % 3) as usize);
+            let route = &net.routes[pattern.route.ix()].short_name;
+            riders.serve_other(stop, route, door);
+            let came = riders.transfer_in(stop, door, (v.look % 3) as usize);
+            if let Some(here) = here.filter(|&h| day.schedule.same_place(h, stop)) {
+                if came > 0 {
+                    self.changed = Some((here, time));
+                }
+                let route = route.clone();
+                events.push(Event::ConnectionMade { route });
+            }
+        }
+    }
+
+    /// Whether a vehicle of another route than `route` comes in to the
+    /// player's stop or station, or its customers still walk over.
+    pub fn connects(&self, day: &Day, stop: StopIx, route: &str, front: DVec2, time: f64) -> bool {
+        const SIGHT: f64 = 150.0;
+        /// Seconds from one vehicle to the other.
+        const WALK: f64 = 30.0;
+        if (self.changed).is_some_and(|(s, at)| s == stop && time - at < WALK) {
+            return true;
+        }
+        let net = &day.schedule.net;
+        self.traffic.vehicles().iter().any(|v| {
+            let gap = v.front().truncate().distance(front);
+            // Whoever waits in line for the stop comes no closer.
+            if gap > SIGHT || v.speed < 0.5 && gap < 40.0 {
+                return false;
+            }
+            let Some(s) = v.service.as_ref().filter(|s| s.on_trip) else {
+                return false;
+            };
+            if self.met.contains(&(s.vehicle, s.trip, s.next_stop)) {
+                return false;
+            }
+            let trip = &net.trips[day.vehicle(s.vehicle).trips[s.trip].ix()];
+            let pattern = &net.patterns[trip.pattern.ix()];
+            pattern.stops.get(s.next_stop).is_some_and(|to| {
+                let [x, y, _] = net.stops[to.stop.ix()].pos.map(f64::from);
+                to.drop_off
+                    && day.schedule.same_place(to.stop, stop)
+                    && net.routes[pattern.route.ix()].short_name != route
+                    && v.front().truncate().distance(DVec2::new(x, y)) < SIGHT
+            })
+        })
+    }
+
+    /// The horn asks the vehicles at the player's stop or station to wait for
+    /// riders who change to them.  `at` is the position in the trip's stops.
+    pub fn call(
+        &mut self,
+        day: &Day,
+        riders: &mut people::World,
+        (at, stop): (usize, StopIx),
+        front: DVec2,
+        time: f64,
+        events: &mut Vec<Event>,
+    ) {
+        const HEARD: f64 = 120.0;
+        /// Seconds which the other operator gives the customers.
+        const HOLD: f64 = 60.0;
+        let net = &day.schedule.net;
+        let mut waits = Vec::new();
+        for v in self.traffic.vehicles() {
+            let Some(s) = v.service.as_ref().filter(|s| s.on_trip && v.doors > 0.9) else {
+                continue;
+            };
+            if v.front().truncate().distance(front) > HEARD {
+                continue;
+            }
+            let trip = &net.trips[day.vehicle(s.vehicle).trips[s.trip].ix()];
+            let pattern = &net.patterns[trip.pattern.ix()];
+            let route = &net.routes[pattern.route.ix()].short_name;
+            let there = (pattern.stops.get(s.next_stop))
+                .is_some_and(|to| day.schedule.same_place(to.stop, stop));
+            if there && riders.hold_connection(PLAYER, at, route, time + HOLD) > 0 {
+                waits.push(v.id);
+                let route = route.clone();
+                events.push(Event::ConnectionHeld { route });
+            }
+        }
+        for id in waits {
+            self.traffic.hold_connection(id, time + HOLD);
         }
     }
 

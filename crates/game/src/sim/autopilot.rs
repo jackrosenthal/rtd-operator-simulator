@@ -815,6 +815,14 @@ impl Autopilot {
             || settling
             || sim.riders.awaiting_ticket(PLAYER).is_some()
             || sim.porter.busy();
+        // A tap for the operators of connecting buses.
+        let changes = |r: &Rider| {
+            usize::from(r.journey.destination) == stop
+                && (r.journey.transfer.as_ref()).is_some_and(|t| (t.departs - now).abs() < 60.0)
+        };
+        sim.controls.horn =
+            !sim.rail() && now - since < 0.5 && sim.riders.aboard(PLAYER).any(changes);
+        let connects = scene.is_some() && sim.around.connection_in_sight == Some(true);
         let quiet = if busy && now - since < PATIENCE + (release - since).max(0.0) {
             None
         } else {
@@ -846,7 +854,12 @@ impl Autopilot {
             if matches!(sim.ops.phase(), Phase::PullIn) {
                 self.goal.hold = true;
             }
-        } else if settled && now >= release && !self.standby && !self.refuses(sim, stop) {
+        } else if settled
+            && now >= release
+            && !connects
+            && !self.standby
+            && !self.refuses(sim, stop)
+        {
             self.task = Task::Leave { stop, since: now };
             if let Some(s) = sim
                 .riders

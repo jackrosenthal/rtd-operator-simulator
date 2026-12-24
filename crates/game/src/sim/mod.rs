@@ -78,6 +78,8 @@ const TICK: u64 = 12;
 pub const TICK_DT: f64 = DT * TICK as f64;
 /// The player's vehicle, as riders know it.
 pub const PLAYER: VehicleId = VehicleId(0);
+/// Seconds past the scheduled time to wait for connecting vehicles.
+const CONNECTION: f64 = 180.0;
 /// Tiles within this distance must load before the vehicle appears.
 const SOLID: f64 = 150.0;
 /// Meters between an express lane and the lane beside, up to which only paint
@@ -1197,6 +1199,7 @@ impl Sim {
     }
 
     fn step_street(&mut self) {
+        let standing = self.standing_at();
         let (Some(street), Some(world)) = (&mut self.street, &self.world) else {
             return;
         };
@@ -1231,7 +1234,17 @@ impl Sim {
             here,
             &mut self.events,
         );
-        street.meet(&self.day, &mut self.riders);
+        let (time, events) = (self.time, &mut self.events);
+        street.meet(&self.day, &mut self.riders, standing, time, events);
+        let front = player.position.truncate();
+        if player.horn
+            && let Some(c) = self.riders.cabin(PLAYER)
+            && let Some(at) = c.berthed.or(self.ops.tracker().and_then(|t| t.next_stop()))
+            && let Some(stop) = c.plan.stops.get(at).map(|s| s.stop)
+        {
+            let events = &mut self.events;
+            street.call(&self.day, &mut self.riders, (at, stop), front, time, events);
+        }
     }
 
     fn find_obstacles(&mut self, front: DVec2) {
@@ -1751,6 +1764,22 @@ impl Sim {
                 if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
                     scene.obstructed = street.stop_taken(course, self.dist, stop.dist);
                     scene.bus_ahead = street.bus_ahead(course, self.dist, stop.dist);
+                    let schedule = &self.day.schedule;
+                    let transfer_point = stop.timepoint || schedule.place_of(s.stop) != s.stop;
+                    let arrived = t.records[i].arrived.unwrap_or(self.time);
+                    let patience = arrived.max(f64::from(stop.departure.0)) + CONNECTION;
+                    let route = &t.trip.route;
+                    around.connection_in_sight = Some(
+                        transfer_point
+                            && self.time < patience
+                            && street.connects(
+                                &self.day,
+                                s.stop,
+                                route,
+                                front.truncate(),
+                                self.time,
+                            ),
+                    );
                 }
                 for r in self.riders.waiting(s.stop) {
                     // Whoever waits for another route waves the bus on.

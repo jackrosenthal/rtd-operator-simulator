@@ -12,7 +12,7 @@ use crate::rest::FixtureKind;
 use crate::speech::Act;
 use crate::stroller::Stroller;
 use crate::thoughts::{self, Facts, Topic as ThoughtTopic, spoken_stop};
-use crate::world::{Canyon, Phase, World, hour_of};
+use crate::world::{CHANGE, Canyon, Phase, World, hour_of};
 use crate::{RiderId, VehicleId};
 
 impl World {
@@ -135,7 +135,7 @@ impl World {
             );
         }
         if let Some(t) = self.riders[i].journey.transfer.clone() {
-            if self.clock + 45.0 > t.departs {
+            if self.clock + CHANGE > t.departs {
                 self.feel(i, Cause::MissedConnection, Emotion::Frustrated, 0.45);
                 self.feel(i, Cause::MissedConnection, Emotion::Sad, 0.15);
                 self.emit(i, EventKind::MissedConnection { route: t.route });
