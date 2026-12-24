@@ -6024,3 +6024,23 @@ seen = [
 replaces = ["w133134399"]
 confidence = "confirmed"
 source = "https://www.weitz.com/projects/aurora-municipal-center/"
+
+[[landmark]]
+id = "westminster-castle"
+name = "Westminster Castle"
+rank = 233
+status = "modeled"
+position = [39.84729635, -105.03209253]
+ground = 1690.8
+height = 38.4
+size = [52.0, 42.0]
+materials = "Red sandstone hall of 1892 with a tall corner tower, round bays, and silver roofs"
+seen = [
+  { route = "51", heading = "N", side = "right", distance = 1806.5 },
+  { route = "FF1", heading = "SE", side = "left", distance = 863.5 },
+  { route = "FF1", heading = "NW", side = "right", distance = 840.6 },
+  { route = "100", heading = "S", side = "left", distance = 2099.1 },
+]
+replaces = ["w1222536569"]
+confidence = "confirmed"
+source = "https://en.wikipedia.org/wiki/Westminster_Castle"

@@ -961,6 +961,36 @@ fn pierced(
     f
 }
 
+/// Roof over a ring of walls, from the eave to the top.
+fn roofed(s: &mut Stage, color: u32, ring: &[Vec2], [eave, top]: [f32; 2], shape: RoofShape) {
+    let code = format!("{color:06x}");
+    let fin = Finish {
+        surface: "MetalPainted".into(),
+        roof: Some(code.clone()),
+        color: code,
+        ..Finish::default()
+    };
+    s.volume(&fin, ring, [eave - 0.25, top], shape, top - eave);
+}
+
+/// Round tower with a cone or a flat top.
+fn turret(s: &mut Stage, skin: Skin, c: Vec2, r: f32, z: [f32; 2]) {
+    let n = s.sides(r);
+    let profile = [
+        (r, z[0]),
+        (r, z[1] - 0.3),
+        (r * 1.1, z[1] - 0.2),
+        (r * 1.1, z[1]),
+    ];
+    s.b.lathe(skin, c.extend(0.0), &profile, n);
+    s.b.disc(skin, c.extend(z[1]), Vec3::Z, r * 1.1, n);
+}
+
+fn cone(s: &mut Stage, skin: Skin, c: Vec2, r: f32, [z0, z1]: [f32; 2]) {
+    let n = s.sides(r);
+    s.b.lathe(skin, c.extend(0.0), &[(r, z0), (0.0, z1)], n);
+}
+
 /// Colors of the theater's tiles, `x` from the middle and `y` from the ground.
 fn deco(x: f32, y: f32) -> u32 {
     let (cream, purple, gold) = (0xe8d6a2, 0x87648f, 0xd9a43a);
@@ -1313,6 +1343,227 @@ pub fn boulder_theater(s: &mut Stage) {
         s.lamp(f.at(mid + 3.0, 3.0, 3.4), [1.0, 0.8, 0.45], 220.0, 14.0);
         s.lamp(f.at(mid, 3.05, 1.6), [0.4, 0.35, 1.0], 500.0, 12.0);
     }
+}
+
+/// Red sandstone hall of 1892 with a tall corner tower.
+pub fn castle(s: &mut Stage) {
+    let p = Plan::new([-24.1, -16.1], -0.9);
+    let stone = s.tint(Surface::Stone, 0x96503e);
+    let silver = 0xb4b9be;
+    let metal = s.paint(silver);
+    let white = 0xd6d8d6;
+    let walls = |s: &mut Stage, u: [f32; 2], v: [f32; 2], z: [f32; 2], rows: [&[Row]; 4]| {
+        let c = p.corners(u, v);
+        for (i, r) in rows.into_iter().enumerate() {
+            pierced(s, [c[i], c[(i + 1) % 4]], z, stone, white, r);
+        }
+        c
+    };
+    // Main block of three stories: south, east, north, and west.
+    let front = [
+        row(0.4, 1.0, 1.1, 6, 2.3).shifted(-2.2),
+        row(3.4, 2.4, 1.0, 6, 2.3).shifted(-2.2),
+        row(7.8, 1.6, 1.9, 4, 3.4).shifted(-2.2).arched(),
+        row(12.6, 3.6, 1.0, 8, 1.65).shifted(-2.2),
+    ];
+    let back = [
+        row(3.4, 2.4, 1.0, 9, 2.6),
+        row(8.0, 2.4, 1.0, 9, 2.6),
+        row(13.0, 3.0, 1.0, 9, 2.6),
+    ];
+    let c = walls(
+        s,
+        [9.0, 34.0],
+        [-1.2, 22.8],
+        [-3.0, 18.1],
+        [&front, &[], &back, &[]],
+    );
+    roofed(s, silver, &c, [18.1, 23.6], RoofShape::Hipped);
+    // West wing and its round corner.
+    let low = [
+        row(0.4, 1.0, 1.3, 6, 3.6),
+        row(3.6, 2.4, 1.3, 6, 3.6),
+        row(8.2, 2.3, 1.2, 6, 3.6),
+    ];
+    let few = [row(3.6, 2.4, 1.3, 2, 3.2), row(8.2, 2.3, 1.2, 2, 3.2)];
+    let c = walls(
+        s,
+        [0.0, 9.2],
+        [-0.8, 23.2],
+        [-3.0, 12.3],
+        [&few, &[], &few, &low],
+    );
+    roofed(s, silver, &c, [12.3, 17.4], RoofShape::Hipped);
+    turret(s, stone, p.at(2.3, -2.0), 2.3, [-3.0, 12.2]);
+    cone(s, metal, p.at(2.3, -2.0), 2.7, [12.2, 16.8]);
+    // Lesser tower.
+    let face = [
+        row(7.4, 2.4, 1.0, 3, 1.55),
+        row(12.0, 4.4, 0.55, 5, 0.95),
+        row(18.4, 1.4, 0.9, 3, 1.6),
+    ];
+    let c = walls(
+        s,
+        [9.2, 16.0],
+        [-4.4, 2.4],
+        [-3.0, 20.7],
+        [&face, &face, &[], &face],
+    );
+    roofed(s, silver, &c, [20.7, 24.2], RoofShape::Pyramidal);
+    porch_arch(s, stone, [c[0], c[1]], 0.0, 3.4, [0.6, 3.6]);
+    for q in c {
+        turret(s, stone, q, 0.62, [17.6, 22.9]);
+    }
+    // Great tower.
+    let face = [
+        row(9.0, 1.3, 1.5, 1, 1.0).arched(),
+        row(12.8, 3.8, 0.55, 5, 0.98),
+        row(17.8, 3.9, 0.55, 5, 0.98),
+        row(22.8, 1.6, 0.6, 4, 1.15),
+        row(25.8, 1.2, 1.35, 3, 1.7).arched(),
+    ];
+    let c = walls(
+        s,
+        [29.6, 37.4],
+        [-4.3, 3.6],
+        [-3.0, 29.2],
+        [&face, &face, &face, &face],
+    );
+    let eave = p.corners([29.3, 37.7], [-4.6, 3.9]);
+    if !s.far() {
+        s.b.slab(s.paint(0x7c2f28), &polygon(&eave), 28.95, 29.25);
+    }
+    roofed(s, silver, &eave, [29.25, 38.4], RoofShape::Pyramidal);
+    turret(s, stone, c[1], 1.35, [-3.0, 18.6]);
+    turret(s, stone, c[1], 1.0, [18.6, 32.6]);
+    for q in [c[0], c[2]] {
+        turret(s, stone, q, 1.25, [-3.0, 17.4]);
+        cone(s, stone, q, 1.35, [17.4, 20.6]);
+    }
+    turret(s, stone, c[3], 0.6, [27.0, 30.8]);
+    // Round porch at the tower's foot, with its great arch to the south.
+    let n = if s.far() { 4 } else { 12 };
+    let mut ring = vec![p.at(30.4, -4.3), p.at(30.4, -5.9)];
+    ring.extend((0..=n).map(|i| {
+        let a = -FRAC_PI_2 + i as f32 / n as f32 * FRAC_PI_2;
+        p.at(37.2 + 6.4 * a.cos(), 0.5 + 6.4 * a.sin())
+    }));
+    ring.extend([p.at(43.6, 4.0), p.at(37.4, 4.0)]);
+    hull(s, stone, stone, &ring, -3.0, 7.9);
+    porch_arch(s, stone, [ring[1], ring[2]], 0.0, 3.6, [0.6, 3.9]);
+    if !s.far() {
+        for i in 5..n {
+            let k = 2 + i as usize;
+            pierced_panel(s, [ring[k], ring[k + 1]], 3.2, 0.7, 1.7);
+        }
+        s.b.slab(stone, &polygon(&inset(&ring, -0.15)), 7.3, 7.6);
+    }
+    // East wing: round bay, gable, porch, and chimneys.
+    let long = [
+        row(3.6, 2.4, 1.1, 5, 2.1).shifted(7.6),
+        row(8.4, 2.3, 1.1, 5, 2.1).shifted(7.6),
+    ];
+    let c = walls(
+        s,
+        [34.0, 47.0],
+        [2.0, 33.0],
+        [-3.0, 12.3],
+        [&[], &long, &few, &[]],
+    );
+    roofed(s, silver, &c, [12.3, 17.2], RoofShape::Hipped);
+    let bay = p.at(46.0, 5.0);
+    turret(s, stone, bay, 2.9, [-3.0, 12.7]);
+    cone(s, metal, bay, 3.3, [12.7, 18.4]);
+    if !s.far() {
+        for v in [3.4, 8.4] {
+            for a in [-70.0f32, -30.0, 10.0] {
+                let t = (a - 0.9).to_radians();
+                let f = Frame::facing(
+                    bay.extend(0.0) + (Vec2::from_angle(t) * 2.86).extend(0.0),
+                    t,
+                );
+                let look = Window::new(Glass::Home, rgb(white), 1, 2);
+                window(
+                    &mut s.b,
+                    s.p,
+                    &f,
+                    [-0.5, 0.5, v, v + 2.6],
+                    0.08,
+                    &look,
+                    s.detail,
+                );
+            }
+        }
+    }
+    let gable = Finish {
+        surface: "Stone".into(),
+        color: "96503e".into(),
+        roof: Some("b4b9be".into()),
+        ..Finish::default()
+    };
+    let g = p.corners([40.6, 47.4], [8.9, 14.5]);
+    s.volume(&gable, &g, [0.0, 18.4], RoofShape::Gabled, 5.6);
+    let rows = [
+        row(12.6, 1.8, 0.9, 1, 1.0).arched(),
+        row(8.6, 2.0, 1.2, 1, 1.0),
+    ];
+    if !s.far() {
+        let f = wall(g[1], g[2]);
+        let w = g[1].distance(g[2]);
+        for r in rows {
+            let look = Window::new(Glass::Home, rgb(white), 1, 2);
+            let u = w / 2.0;
+            let at = [u - r.w / 2.0, u + r.w / 2.0, r.sill, r.sill + r.h];
+            window(&mut s.b, s.p, &f, at, 0.05, &look, s.detail);
+        }
+    }
+    let c = walls(
+        s,
+        [47.0, 51.3],
+        [6.6, 15.4],
+        [-3.0, 7.9],
+        [&[], &[], &[], &[]],
+    );
+    s.b.floor(stone, &polygon(&c), 7.9, true);
+    porch_arch(s, stone, [c[1], c[2]], 1.6, 2.4, [0.6, 4.6]);
+    porch_arch(s, stone, [c[1], c[2]], -2.2, 1.4, [2.6, 4.6]);
+    porch_arch(s, stone, [c[0], c[1]], 0.0, 1.8, [2.2, 4.4]);
+    for (u, v, top) in [
+        ([36.4, 39.0], [15.2, 16.8], 23.0),
+        ([9.2, 11.0], [8.2, 10.2], 23.6),
+        ([45.9, 47.0], [7.7, 8.7], 19.6),
+    ] {
+        hull(s, stone, stone, &p.corners(u, v), 11.0, top);
+    }
+}
+
+/// Dark arched opening with a deep stone ring.
+fn porch_arch(
+    s: &mut Stage,
+    stone: Skin,
+    [a, z]: [Vec2; 2],
+    shift: f32,
+    w: f32,
+    [v0, spring]: [f32; 2],
+) {
+    if s.far() {
+        return;
+    }
+    let f = wall(a, z);
+    let u = a.distance(z) / 2.0 + shift;
+    let n = if s.near() { 14 } else { 6 };
+    arched_panel(&mut s.b, s.p.void.into(), &f, [u, v0], w, spring, 0.03, n);
+    let r = [0.0, 0.2];
+    archivolt(&mut s.b, stone, &f, [u, v0], w, spring, 0.5, r, n);
+}
+
+/// Window in the middle of a short facet.
+fn pierced_panel(s: &mut Stage, [a, z]: [Vec2; 2], sill: f32, w: f32, h: f32) {
+    let f = wall(a, z);
+    let u = a.distance(z) / 2.0;
+    let look = Window::new(Glass::Home, rgb(0xd6d8d6), 1, 2);
+    let r = [u - w / 2.0, u + w / 2.0, sill, sill + h];
+    window(&mut s.b, s.p, &f, r, 0.04, &look, s.detail);
 }
 
 /// Weathering steel arch that carries the W Line over US 6.
