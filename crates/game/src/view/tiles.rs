@@ -823,7 +823,9 @@ impl Tiles {
                 let height = |p: DVec2| {
                     let id = TileId::containing(p);
                     let t = tiles.iter().find(|t| t.id() == id)?;
-                    Some(terrain(&t.tile, p))
+                    let z = terrain(&t.tile, p);
+                    let paved = entry.level.then(|| t.surface.below_decks(p, z.into(), 1.5));
+                    Some(paved.flatten().map_or(z, |h| h.z as f32))
                 };
                 let palette = &stock.library.palette;
                 let (materials, day) = (&stock.landmarks, stock.library.day);

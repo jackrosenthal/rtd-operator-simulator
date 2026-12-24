@@ -23,7 +23,7 @@ use rtd_procgen::stations::Service;
 use rtd_procgen::streets::Streets;
 use rtd_procgen::{Placed, TileInput, buildings, ground, lamplight, paint::GroundMaterials};
 use rtd_render::*;
-use rtd_world::surface::SurfaceBuilder;
+use rtd_world::surface::{SurfaceBuilder, TileSurface};
 
 #[derive(Parser)]
 struct Args {
@@ -479,9 +479,23 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
             e.status == Status::Modeled && e.height as f64 > d * 0.004
         })
         .collect();
-    let ground = |p: DVec2| {
-        let tile = world.tiles.get(&TileId::containing(p))?;
-        Some(height(tile, p.as_vec2()))
+    let beside = |id: TileId| {
+        let mid = id.origin() + TILE_SIZE / 2.0;
+        let near = |e: &&landmarks::Entry| e.plan().distance(mid) < TILE_SIZE * 1.2;
+        seen.iter().filter(|e| e.level).any(near)
+    };
+    let paved: HashMap<TileId, TileSurface> = pool.install(|| {
+        ids.par_iter()
+            .filter(|id| beside(**id))
+            .map(|id| (*id, world.surfaces.build(&world.tiles[id])))
+            .collect()
+    });
+    let ground = |level: bool, p: DVec2| {
+        let id = TileId::containing(p);
+        let z = height(world.tiles.get(&id)?, p.as_vec2());
+        let surface = paved.get(&id).filter(|_| level);
+        let hit = surface.and_then(|s| s.below_decks(p, z.into(), 1.5));
+        Some(hit.map_or(z, |h| h.z as f32))
     };
     let palette = &world.library.palette;
     let models: Vec<_> = pool.install(|| {
@@ -493,7 +507,7 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
                     &world.landmarks,
                     world.library.day,
                     &world.streets,
-                    ground,
+                    |p| ground(e.level, p),
                 )
             })
             .collect()

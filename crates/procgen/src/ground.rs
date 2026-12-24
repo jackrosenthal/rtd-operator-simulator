@@ -37,6 +37,8 @@ pub struct Urban {
     cells: Vec<f32>,
     /// Buildings in a wider circle.
     settled: Vec<u16>,
+    /// Around paved aisles.
+    aisles: Vec<bool>,
 }
 
 const URBAN: usize = 32;
@@ -45,10 +47,34 @@ const URBAN: usize = 32;
 const SPARSE: f32 = 0.4;
 
 impl Urban {
-    pub fn new(buildings: &[Building], origin: DVec2) -> Self {
+    pub fn new(buildings: &[Building], surface: &SurfaceBuilder, origin: DVec2) -> Self {
         let mut cells = vec![0.0f32; URBAN * URBAN];
         let mut settled = vec![0u16; URBAN * URBAN];
+        let mut aisles = vec![false; URBAN * URBAN];
         let cell = 512.0 / URBAN as f64;
+        for e in surface.edges_within(origin - cell, origin + TILE_SIZE + cell) {
+            let e = &surface.roads.edges[e.ix()];
+            if e.class != RoadClass::ParkingAisle
+                || !matches!(e.surface, Surface::Asphalt | Surface::Concrete)
+            {
+                continue;
+            }
+            for w in e.points.windows(2) {
+                let (a, z) = (xy(w[0]) - origin, xy(w[1]) - origin);
+                let n = (a.distance(z) / cell * 2.0).ceil().max(1.0) as usize;
+                for i in 0..=n {
+                    let c = (a.lerp(z, i as f64 / n as f64) / cell).floor().as_ivec2();
+                    for y in -1..=1 {
+                        for x in -1..=1 {
+                            let q = c + glam::IVec2::new(x, y);
+                            if q.min_element() >= 0 && q.max_element() < URBAN as i32 {
+                                aisles[q.y as usize * URBAN + q.x as usize] = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         for b in buildings {
             if let Some(p) = b.footprint.outer.first() {
                 let c = ((DVec2::new(p[0] as f64, p[1] as f64) - origin) / cell).as_ivec2();
@@ -81,7 +107,11 @@ impl Urban {
                 }
             }
         }
-        Self { cells, settled }
+        Self {
+            cells,
+            settled,
+            aisles,
+        }
     }
 
     fn cell(p: Vec2) -> usize {
@@ -97,6 +127,10 @@ impl Urban {
 
     pub fn settled(&self, p: Vec2) -> bool {
         self.settled[Self::cell(p)] > 5
+    }
+
+    fn paved_lot(&self, p: Vec2) -> bool {
+        self.settled(p) || self.at(p) || self.aisles[Self::cell(p)]
     }
 }
 
@@ -527,7 +561,7 @@ fn style(g: Ground, p: Vec2, urban: &Urban, m: &GroundMaterials) -> (MaterialId,
         Ground::Platform => (m.sidewalk, Look::Concrete),
         Ground::Land(kind) => match kind {
             Some(Water) => (m.water, Look::Plain),
-            Some(Parking) if urban.settled(p) || urban.at(p) => (m.asphalt, Look::Lot),
+            Some(Parking) if urban.paved_lot(p) => (m.asphalt, Look::Lot),
             Some(Parking) => (m.gravel, Look::Plain),
             Some(Roadway) => (m.asphalt, Look::Asphalt),
             Some(Plaza) => (m.sidewalk, Look::Concrete),
@@ -613,7 +647,7 @@ pub fn build(
     finest: Detail,
 ) -> Vec<Placed> {
     let origin = input.tile.id.origin();
-    let urban = Urban::new(&input.tile.buildings, origin);
+    let urban = Urban::new(&input.tile.buildings, builder, origin);
     let plan = markings::Plan::new(builder, origin);
     let yards = Yards::new(input.tile, builder, &plan.edges);
     let strips = median::strips(builder, &plan.edges, origin);

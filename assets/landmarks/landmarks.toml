@@ -6692,3 +6692,41 @@ seen = [
 ]
 confidence = "inferred"
 source = "https://commons.wikimedia.org/wiki/Category:Cheesman_Park,_Denver; Denver aerial photos (DRAPP 2022); USGS lidar survey CO_DRCOG_2_2020"
+
+[[landmark]]
+id = "louisville-rec-center"
+name = "Louisville Recreation & Senior Center"
+rank = 260
+status = "modeled"
+position = [39.975, -105.1577]
+ground = 1683.7
+level = true
+height = 10.9
+size = [128.0, 122.0]
+materials = "Upper floor of tall blue panes between light metal bands, over tan block, with dark zinc panels; the senior center of 1990 stands under a skirt of pale standing-seam metal"
+night = "Light through the panes, and lamps in the wood soffits"
+seen = [
+  { route = "228", heading = "SW", side = "left", distance = 64.0 },
+  { route = "228", heading = "NE", side = "right", distance = 48.0 },
+]
+replaces = ["w46263297"]
+confidence = "confirmed"
+source = "https://www.louisvilleco.gov/recreation/visit-us/ https://www.saundersinc.com/portfolio/louisville-recreation-and-senior-center/; heights from the lidar survey of 2020"
+
+[[landmark]]
+id = "louisville-courts"
+name = "Louisville Tennis Courts, Outdoor Rink, and Skatepark"
+rank = 261
+status = "modeled"
+position = [39.97423126, -105.16003944]
+ground = 1679.0
+level = true
+height = 5.0
+size = [212.0, 110.0]
+materials = "Blue courts in green surrounds, a concrete rink inside white boards, and pale concrete bowls beside a red sail"
+seen = [
+  { route = "228", heading = "SW", side = "left", distance = 47.0 },
+  { route = "228", heading = "NE", side = "right", distance = 33.0 },
+]
+confidence = "confirmed"
+source = "Aerial photos of 2022 and 2025; https://www.louisvilleco.gov/recreation/visit-us/"

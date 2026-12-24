@@ -4,7 +4,7 @@ use glam::{Vec2, Vec3};
 use rtd_render::{Light, Surface, kelvin};
 
 use super::Entry;
-use super::massing::{Massing, Part, RoofShape, points};
+use super::massing::{Massing, Part, RoofShape, clip, points};
 use super::rock::Relief;
 use super::style::{Finish, Materials, hex};
 use crate::clocks::Style;
@@ -157,6 +157,29 @@ impl<'a> Stage<'a> {
     pub fn volume(&mut self, f: &Finish, ring: &[Vec2], z: [f32; 2], roof: RoofShape, rise: f32) {
         let part = Part::new(ring, z, roof, rise);
         part.draw(&mut self.b, self.p, self.m, f, self.detail);
+    }
+
+    /// Lays a skin over the terrain within a ring, `lift` meters up, in
+    /// squares of `step` meters.
+    pub fn pave(&mut self, skin: Skin, ring: &[Vec2], step: f32, lift: f32) {
+        let step = if self.far() { step * 6.0 } else { step };
+        let lo = ring.iter().copied().fold(Vec2::MAX, Vec2::min);
+        let hi = ring.iter().copied().fold(Vec2::MIN, Vec2::max);
+        let n = ((hi - lo) / step).ceil().as_uvec2().max(glam::UVec2::ONE);
+        let ground = self.ground;
+        for x in 0..n.x {
+            let a = lo.x + x as f32 * step;
+            let strip = clip(&clip(ring, Vec2::X, -a), -Vec2::X, a + step);
+            for y in 0..n.y {
+                let a = lo.y + y as f32 * step;
+                let piece = clip(&clip(&strip, Vec2::Y, -a), -Vec2::Y, a + step);
+                if piece.len() < 3 || kit::area(&piece).abs() < 0.02 {
+                    continue;
+                }
+                let poly = kit::polygon(&piece);
+                self.b.sloped(skin, &poly, |p| ground(p) + lift, true);
+            }
+        }
     }
 
     /// Box between two heights on a frame, `d` meters out.

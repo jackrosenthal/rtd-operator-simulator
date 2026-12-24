@@ -266,7 +266,7 @@ pub fn house(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
     let front = l.front();
     let ground = front.ground;
 
-    let mut porch = Porch::plan(l, era, &mut rng);
+    let mut porch = Porch::plan(c, l, era, &mut rng);
     if front.len < 3.0 {
         porch.door = front.len / 2.0;
     }
@@ -475,15 +475,22 @@ struct Porch {
 }
 
 impl Porch {
-    fn plan(l: &Lot, era: Era, rng: &mut Rng) -> Self {
+    fn plan(c: &Ctx, l: &Lot, era: Era, rng: &mut Rng) -> Self {
         let w = l.front();
         let len = w.len;
         let garage = (era == Era::Suburban && len > 9.0 && l.area > 110.0
             || era == Era::Ranch && len > 14.0 && rng.chance(0.55))
         .then(|| {
             let width = if len > 11.0 { 4.9 } else { 2.7 };
-            let side = if rng.chance(0.5) { 0.0 } else { 1.0 };
-            (width / 2.0 + 0.5 + side * (len - width - 1.0), width)
+            let sides = [0.0, 1.0].map(|k| width / 2.0 + 0.5 + k * (len - width - 1.0));
+            let pick = sides[usize::from(!rng.chance(0.5))];
+            let drive = sides.map(|u| c.driveway(w.f.at(u, 0.0, 2.0).truncate()));
+            let u = match drive {
+                [true, false] => sides[0],
+                [false, true] => sides[1],
+                _ => pick,
+            };
+            (u, width)
         });
         let door = match garage {
             Some((u, w)) if u < len / 2.0 => u + w / 2.0 + 1.6,

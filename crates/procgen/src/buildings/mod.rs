@@ -16,11 +16,11 @@ use std::cell::RefCell;
 
 use glam::{DVec3, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{Building, BuildingKind};
+use rtd_core::world::{AreaKind, Building, BuildingKind};
 use rtd_render::{Light, Lod, Surface};
 
 use crate::facades::Detail;
-use crate::kit::Builder;
+use crate::kit::{Builder, contains, ring};
 use crate::palette::Palette;
 use crate::passage::Passage;
 use crate::streets::{Hit, Streets};
@@ -50,6 +50,16 @@ impl Ctx<'_> {
     /// Tile space from meters east and north of Union Station.
     fn local(&self, p: Vec2) -> Vec2 {
         (p.as_dvec2() - self.origin.truncate()).as_vec2()
+    }
+
+    /// Whether a driveway covers a point in tile space.
+    fn driveway(&self, p: Vec2) -> bool {
+        let p = p + self.origin.truncate().as_vec2();
+        self.tile
+            .areas
+            .iter()
+            .filter(|a| a.kind == AreaKind::Driveway)
+            .any(|a| contains(&ring(&a.shape.outer), p))
     }
 
     /// Lamp that shines all around, in tile space.

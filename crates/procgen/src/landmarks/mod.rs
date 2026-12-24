@@ -17,6 +17,7 @@ mod forms;
 mod halls;
 mod heritage;
 mod jeffco;
+mod louisville;
 mod massing;
 mod neon;
 mod rock;
@@ -277,8 +278,9 @@ pub fn build(
 
 fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<Passage> {
     let outline: Vec<_> = m.site.iter().map(|s| massing::points(&s.ring)).collect();
-    // These garages model the ways in, and US 36 runs below the bridge.
-    let open = ["jeffco-", "table-mesa-"];
+    // These garages model the ways in, US 36 runs below the bridge, and walks
+    // cross Louisville's sites in the open.
+    let open = ["jeffco-", "table-mesa-", "louisville-"];
     if outline.is_empty() || open.iter().any(|id| e.id.starts_with(id)) {
         return None;
     }
@@ -352,6 +354,8 @@ fn draw(s: &mut Stage) {
         "westminster-castle" => heritage::castle(s),
         "table-mesa-bridge" => table_mesa::build(s),
         "table-mesa-garage" => table_mesa_garage::build(s),
+        "louisville-rec-center" => louisville::recreation_center(s),
+        "louisville-courts" => louisville::courts(s),
         "littleton-courthouse" => heritage::littleton_courthouse(s),
         "olde-town-water-tower" => heritage::olde_town_water_tower(s),
         "arvada-flour-mill" => heritage::arvada_flour_mill(s),
