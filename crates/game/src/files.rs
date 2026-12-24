@@ -18,7 +18,14 @@ pub fn config_dir() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME")
         .or_else(|| std::env::var_os("APPDATA"))
         .map(PathBuf::from)
-        .or_else(|| std::env::home_dir().map(|h| h.join(".config")))
+        .or_else(|| {
+            let folder = if cfg!(target_os = "macos") {
+                "Library/Application Support"
+            } else {
+                ".config"
+            };
+            std::env::home_dir().map(|h| h.join(folder))
+        })
         .unwrap_or_default()
         .join("rtd-sim")
 }

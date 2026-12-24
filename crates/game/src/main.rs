@@ -1,4 +1,5 @@
 //! Drive the buses and trains of the Regional Transportation District.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
 mod benchmark;
@@ -139,7 +140,18 @@ fn look(text: &str) -> Result<(f32, f32, f32), String> {
     }
 }
 
+/// A Windows program without a console window prints to the terminal from which
+/// the player started the game, if any.
+#[cfg(windows)]
+fn attach_console() {
+    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+    // SAFETY: the call takes no pointers.
+    unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+}
+
 fn main() -> Result<()> {
+    #[cfg(windows)]
+    attach_console();
     let cli = Cli::parse();
     log::start(if cli.benchmark_part.is_some() {
         log::Copy::Same

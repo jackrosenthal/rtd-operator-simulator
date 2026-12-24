@@ -42,6 +42,12 @@ tracing-subscriber.workspace = true
 wgpu.workspace = true
 winit = { workspace = true, features = ["serde"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
+
 [[bin]]
 name = "rtd-sim"
 path = "src/main.rs"
