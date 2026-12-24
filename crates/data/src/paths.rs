@@ -1,9 +1,12 @@
 //! Turns matched shapes into smooth vehicle paths: the right lane or bus lane
 //! by default, turn lanes ahead of turns, and the curb at stops.
 
+use std::collections::HashMap;
+
 use glam::{DVec2, DVec3};
 use rtd_core::curbs::{Bay, Curb, measured};
 use rtd_core::world::*;
+use rtd_world::surface::ribbon::Drift;
 
 use crate::busways;
 use crate::dem::Raster;
@@ -42,6 +45,8 @@ struct LegGeom {
     start_dir: DVec2,
     end_dir: DVec2,
     edge: Option<(usize, bool)>,
+    /// Meters along the edge's points at both ends.
+    along: (f64, f64),
 }
 
 fn angle(a: DVec2, b: DVec2) -> f64 {
@@ -61,12 +66,14 @@ fn leg_geometry(
     let cum = geom::cumulative(shape);
     let mut out: Vec<LegGeom> = Vec::new();
     for l in legs {
+        let mut along = (0.0, 0.0);
         let pts: Vec<DVec3> = match l.arc {
             Some(a) => {
                 let i = a as usize / 2;
                 let ez = z(i);
-                m.leg_points(l)
-                    .into_iter()
+                let on = m.leg_points(l);
+                along = (on[0].0, on[on.len() - 1].0);
+                on.into_iter()
                     .map(|(s, p)| p.extend(geom::lerp_at(&m.edges[i].cum, &ez, s)))
                     .collect()
             }
@@ -93,6 +100,7 @@ fn leg_geometry(
             start_dir: a.normalize_or(DVec2::X),
             end_dir: b.normalize_or(DVec2::X),
             edge: l.arc.map(|a| (a as usize / 2, a & 1 == 0)),
+            along,
         });
     }
     // The terrain says little between two known roads, e.g., from a bridge to
@@ -414,10 +422,12 @@ impl Bump {
     }
 }
 
-/// `stops` lists every pattern's stops as `(position, hint)` sequences.
+/// `drifts` holds an entry for every edge of the legs, and `patterns` lists
+/// each pattern's stops as `(position, hint)`.
 pub fn bus_path(
     m: &Matcher,
     roads: &Roads,
+    drifts: &HashMap<usize, Drift>,
     legs: &[Leg],
     shape: &[DVec2],
     dem: &Raster,
@@ -504,6 +514,24 @@ pub fn bus_path(
         })
         .collect();
 
+    // How far the lane of a leg has moved aside, `s` meters into the leg.
+    let lanes: Vec<Option<usize>> = (0..n)
+        .map(|i| {
+            let (e, forward) = attr(i)?;
+            let right = if forward { base[i] } else { -base[i] };
+            let off = |l: usize| (f64::from(e.lane_offset(l)) - right).abs();
+            (0..e.lanes.len()).min_by(|&a, &b| off(a).total_cmp(&off(b)))
+        })
+        .collect();
+    let aside = |i: usize, s: f64| -> f64 {
+        let (Some((e, forward)), Some(lane)) = (g[i].edge, lanes[i]) else {
+            return 0.0;
+        };
+        let (from, to) = g[i].along;
+        let by = drifts[&e].lane(lane, from + (to - from) * s / g[i].len.max(0.1));
+        if forward { by } else { -by }
+    };
+
     // Stops along the whole centerline.
     let center: Vec<DVec2> = g
         .iter()
@@ -587,9 +615,9 @@ pub fn bus_path(
         }
         let (s0, s1) = (leg_start[i], leg_start[j + 1]);
         // Lane changes as eased steps.
-        let mut steps: Vec<(f64, f64, f64)> = Vec::new();
+        let mut steps: Vec<(f64, f64, f64, usize)> = Vec::new();
         for k in i..j {
-            let d = base[k + 1] - base[k];
+            let d = base[k + 1] + aside(k + 1, 0.0) - base[k] - aside(k, g[k].len);
             if d.abs() < 0.01 {
                 continue;
             }
@@ -618,7 +646,7 @@ pub fn bus_path(
                 let a = (at - (len / 2.0).min(behind)).max(left.min(at - 2.0));
                 (a, (a + len).min(at + 0.9 * room).min(next.max(at + 6.0)))
             };
-            steps.push((a, b.max(a + 4.0), d));
+            steps.push((a, b.max(a + 4.0), d, k));
         }
         let mut run = Vec::new();
         for leg in i..=j {
@@ -640,10 +668,14 @@ pub fn bus_path(
                     d = (d + g[leg + 1].start_dir).normalize_or(d);
                 }
                 let at = (leg_start[leg] + s).clamp(s0, s1);
-                let lane = base[i]
+                let lane = base[leg]
+                    + aside(leg, s)
                     + steps
                         .iter()
-                        .map(|&(a, b, d)| d * ease((at - a) / (b - a)))
+                        .map(|&(a, b, d, k)| {
+                            let there = if leg > k { 1.0 } else { 0.0 };
+                            d * (ease((at - a) / (b - a)) - there)
+                        })
                         .sum::<f64>();
                 let p = p - geom::left(d) * lane;
                 run.push(Control {
@@ -1018,6 +1050,7 @@ mod tests {
                     start_dir: dir,
                     end_dir: dir,
                     edge: None,
+                    along: (0.0, 0.0),
                 }
             });
             points.collect()

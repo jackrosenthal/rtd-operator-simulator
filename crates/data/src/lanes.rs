@@ -10,6 +10,7 @@ use glam::{DMat2, DVec2};
 use rayon::prelude::*;
 use rtd_core::geo;
 use rtd_core::world::*;
+use rtd_world::surface::ribbon::{FAST, taper};
 use serde::Deserialize;
 use tracing::{info, warn};
 
@@ -704,13 +705,22 @@ fn slide(roads: &mut Roads, middles: &[Vec<(f64, f64)>]) {
     let mut moves: Vec<DVec2> = (0..roads.nodes.len())
         .into_par_iter()
         .map(|n| {
-            let mut pulls: Vec<(f64, DVec2, f64)> = Vec::new();
+            let main = |e: u32| {
+                let a = &roads.edges[e as usize].attr;
+                a.speed_limit > FAST && !a.link
+            };
+            let mut pulls: Vec<(f64, DVec2, f64, bool)> = Vec::new();
             for &e in &roads.nodes[n].edges {
                 let edge = &roads.edges[e as usize];
                 let start = edge.attr.from.0 == n as u32;
                 if let Some(m) = at(e as usize, start) {
-                    pulls.push((f64::from(edge.attr.width()), end(edge, start), m));
+                    let width = f64::from(edge.attr.width());
+                    pulls.push((width, end(edge, start), m, main(e)));
                 }
+            }
+            // Ramps follow a freeway.
+            if roads.nodes[n].edges.iter().filter(|&&e| main(e)).count() == 2 {
+                pulls.retain(|p| p.3);
             }
             // Where a road widens, the narrow part runs over to the wide part.
             if let [a, b] = pulls[..]
@@ -723,7 +733,7 @@ fn slide(roads: &mut Roads, middles: &[Vec<(f64, f64)>]) {
                 }
             }
             let (mut m, mut v) = (DMat2::from_diagonal(DVec2::splat(0.03)), DVec2::ZERO);
-            for (_, side, by) in pulls {
+            for (_, side, by, _) in pulls {
                 m += DMat2::from_cols(side * side.x, side * side.y);
                 v += side * by;
             }
@@ -734,7 +744,14 @@ fn slide(roads: &mut Roads, middles: &[Vec<(f64, f64)>]) {
     let ties: Vec<(usize, usize, f64)> = roads
         .edges
         .iter()
-        .map(|e| (e, (e.pts[e.pts.len() - 1] - e.pts[0]).length() * SKEW))
+        .map(|e| {
+            let skew = if e.attr.speed_limit > FAST {
+                SKEW / 4.0
+            } else {
+                SKEW
+            };
+            (e, (e.pts[e.pts.len() - 1] - e.pts[0]).length() * skew)
+        })
         .filter(|(_, apart)| *apart < 2.0 * MOST)
         .map(|(e, apart)| (e.attr.from.ix(), e.attr.to.ix(), apart))
         .collect();
@@ -749,11 +766,6 @@ fn slide(roads: &mut Roads, middles: &[Vec<(f64, f64)>]) {
             }
         }
     }
-    let widths: Vec<f64> = roads
-        .edges
-        .iter()
-        .map(|e| f64::from(e.attr.width()))
-        .collect();
     let nodes = &roads.nodes;
     roads.edges.par_iter_mut().enumerate().for_each(|(i, e)| {
         let (a, b) = (moves[e.attr.from.ix()], moves[e.attr.to.ix()]);
@@ -763,23 +775,19 @@ fn slide(roads: &mut Roads, middles: &[Vec<(f64, f64)>]) {
         }
         let cum = geom::cumulative(&e.pts);
         let total = cum[cum.len() - 1];
-        // Meters over which the road leaves the node's position.
-        let reach = |n: NodeIx| {
-            let node = &nodes[n.ix()];
-            let grows = node
-                .edges
-                .iter()
-                .filter(|&&j| j as usize != i)
-                .map(|&j| widths[j as usize] - widths[i])
-                .fold(0.0, f64::max);
-            let far = if node.junction.is_some() {
-                15.0
+        // Meters over which the road leaves the node's position, as its lanes
+        // move back to meet a wider road.
+        let reach = |n: NodeIx, by: DVec2, start: bool| {
+            let own = if start { m.first() } else { m.last() };
+            let own = own.map_or(DVec2::ZERO, |y| end(e, start) * y.1);
+            if nodes[n.ix()].junction.is_some() && e.attr.speed_limit <= FAST {
+                15.0_f64.min(total * 0.5)
             } else {
-                (grows * 7.0).clamp(10.0, 45.0)
-            };
-            far.min(total * 0.5)
+                taper(by.distance(own), &e.attr, total)
+            }
         };
-        let (ra, rb) = (reach(e.attr.from), reach(e.attr.to));
+        let ra = reach(e.attr.from, a, true);
+        let rb = reach(e.attr.to, b, false);
         let (xs, ys): (Vec<f64>, Vec<f64>) = m.iter().copied().unzip();
         let n = (total / 4.0).ceil().max(1.0) as usize;
         let fade = |d: f64, r: f64| {

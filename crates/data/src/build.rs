@@ -15,6 +15,7 @@ use rtd_core::geo::{self, TILE_SIZE, TileId, project};
 use rtd_core::network::*;
 use rtd_core::pack;
 use rtd_core::world::*;
+use rtd_world::surface::ribbon::Drift;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::{info, warn};
@@ -27,7 +28,7 @@ use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, apart, boarding, busways, folds, geom, ground, halls, lanes, layers, paths,
+    abutments, apart, boarding, busways, folds, geom, glide, ground, halls, lanes, layers, paths,
     pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
 };
 
@@ -984,8 +985,8 @@ fn f3(p: DVec3) -> [f32; 3] {
 
 /// Widens driveways which buses use, since the map seldom says how wide a
 /// driveway is, and two buses have to pass each other.
-fn make_room(roads: &mut Roads, ridden: HashSet<usize>) {
-    for e in ridden {
+fn make_room(roads: &mut Roads, ridden: &HashSet<usize>) {
+    for &e in ridden {
         let attr = &mut roads.edges[e].attr;
         if matches!(attr.class, RoadClass::Service | RoadClass::Busway) {
             let travel = |k| matches!(k, LaneKind::Drive | LaneKind::Bus);
@@ -1085,12 +1086,19 @@ fn shape_paths(
         })
         .collect();
     let buses = feed.shapes.iter().zip(&matched);
-    let ridden = buses
+    let ridden: HashSet<usize> = buses
         .filter(|(s, _)| s.mode == Mode::Bus)
         .flat_map(|(_, (legs, _))| legs.iter().filter_map(|l| l.arc))
-        .map(|a| a as usize / 2);
-    make_room(roads, ridden.collect());
+        .map(|a| a as usize / 2)
+        .collect();
+    make_room(roads, &ridden);
     let roads = &*roads;
+    let graph = pack_roads(roads);
+    let drifts: HashMap<usize, Drift> = ridden
+        .par_iter()
+        .map(|&e| (e, Drift::new(&graph, EdgeIx(e as u32))))
+        .collect();
+    drop(graph);
     let done: Vec<Out> = feed
         .shapes
         .par_iter()
@@ -1101,7 +1109,7 @@ fn shape_paths(
                 on_shape[i].iter().map(|&p| stops_of(p)).collect();
             let m = matcher(raw.mode);
             let path = if raw.mode == Mode::Bus {
-                paths::bus_path(m, roads, legs, points, dem, &patterns)
+                paths::bus_path(m, roads, &drifts, legs, points, dem, &patterns)
             } else {
                 let z = |e: usize| rails.edges[e].z.clone();
                 paths::rail_path(m, &z, legs, points, dem)
@@ -1459,6 +1467,11 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         );
         let wide = shoulders::needed(&pack_roads(&roads))?;
         lanes::widen(&mut roads, &wide);
+        let graph = pack_roads(&roads);
+        info!(
+            "{} roads of freeways straightened",
+            glide::straighten(&mut roads, &graph)
+        );
         info!(
             "{} footways moved off the pavement",
             apart::clear_walks(&mut roads)

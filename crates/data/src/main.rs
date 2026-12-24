@@ -17,6 +17,7 @@ mod drcog;
 mod ease;
 mod folds;
 mod geom;
+mod glide;
 mod ground;
 mod gtfs;
 mod halls;

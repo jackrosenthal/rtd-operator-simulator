@@ -168,9 +168,46 @@ pub fn smooth(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// Length over which an edge of length `len` widens by `extra` on a side.
-fn taper(extra: f64, len: f64) -> f64 {
-    (extra * 14.0).clamp(8.0, 45.0).min(len * 0.8)
+/// Meters over which the lanes of a road of length `len` move aside.  At
+/// speed, even a small shift takes a long way.
+pub fn taper(aside: f64, e: &RoadEdge, len: f64) -> f64 {
+    /// Sideways acceleration on fast roads, in meters per second squared.
+    const GENTLE: f64 = 1.0;
+    let far = if fast(e) {
+        (e.speed_limit as f64 * (6.0 * aside / GENTLE).sqrt()).min(160.0)
+    } else {
+        (aside * 14.0).min(45.0)
+    };
+    far.max(8.0).min(len * 0.5)
+}
+
+/// Speed limit above which lanes move aside only gently, 30 mph.
+pub const FAST: f32 = 13.0;
+
+fn fast(e: &RoadEdge) -> bool {
+    e.speed_limit > FAST
+}
+
+/// The one road which carries a freeway on past a node, ramps aside.
+pub fn onward(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<EdgeIx> {
+    let main = |e: &RoadEdge| fast(e) && !e.link && e.lanes.iter().all(|l| l.forward);
+    let e = &g.edges[ix.ix()];
+    if !main(e) {
+        return None;
+    }
+    let others = g.nodes[node.ix()].edges.iter().filter(|&&o| o != ix);
+    let mut on = None;
+    for &o in others.filter(|o| street(g.edges[o.ix()].class)) {
+        let other = &g.edges[o.ix()];
+        if other.link {
+            continue;
+        }
+        let goes_on = (other.from == node) != (e.from == node);
+        if !main(other) || other.class != e.class || !goes_on || on.replace(o).is_some() {
+            return None;
+        }
+    }
+    on
 }
 
 #[derive(Clone, Debug)]
@@ -256,7 +293,9 @@ impl Drift {
                     straight: false,
                 });
             }
-            let next = continuation(g, ix, node).map(|n| &g.edges[n.ix()]);
+            let next = continuation(g, ix, node).or_else(|| onward(g, ix, node));
+            let first = next.is_some_and(|n| ix.0 < n.0);
+            let next = next.map(|n| &g.edges[n.ix()]);
             let beyond = next.and_then(platform);
             if let Some(w) = platform(e) {
                 let side = |i: usize| [w / 2.0, 0.0].get(i).copied().unwrap_or(-w / 2.0);
@@ -269,7 +308,9 @@ impl Drift {
             }
             let next = next.filter(|_| beyond.is_none())?;
             let (wa, wb) = (e.width() as f64, next.width() as f64);
-            if wb <= wa + 0.02 {
+            // The narrower road meets the wider one.
+            let even = (wb - wa).abs() <= 0.02;
+            if wb < wa - 0.02 || even && !first {
                 return None;
             }
             // Both seen along `e`'s direction of travel.
@@ -278,10 +319,12 @@ impl Drift {
             } else {
                 next.from != node
             };
-            Some(Taper {
-                len: taper((wb - wa) / 2.0, len),
+            let shift = matched(e, next, flip);
+            let aside = shift.iter().fold((wb - wa) / 2.0, |a, s| a.max(s.abs()));
+            (aside > 0.01).then(|| Taper {
+                len: taper(aside, e, len),
                 half: wb / 2.0,
-                shift: matched(e, next, flip),
+                shift,
                 straight: false,
             })
         };
@@ -341,6 +384,8 @@ impl Drift {
 
 /// Shift that takes each lane of `a` to the matching lane of `b`.
 fn matched(a: &RoadEdge, b: &RoadEdge, flip: bool) -> Vec<f64> {
+    /// Farthest that a lane moves, in meters.
+    const MOST: f64 = 4.5;
     let travel = |k: LaneKind| matches!(k, LaneKind::Drive | LaneKind::Bus | LaneKind::Express);
     // Lanes of `b` left to right along `a`: offset, direction, and index.
     let mut other: Vec<(f64, bool, Lane)> = b
@@ -377,9 +422,26 @@ fn matched(a: &RoadEdge, b: &RoadEdge, flip: bool) -> Vec<f64> {
             .take_while(|l| pocket(&l.2, near))
             .count()
             .min(extra);
+        let pair = |k: usize, left: usize| theirs[(k + left).min(theirs.len() - 1)];
+        let aside = |i: usize, t: &(f64, bool, Lane)| t.0 - a.lane_offset(i) as f64;
+        // Express lanes open beside the others, too.
+        let cost = |left: usize| {
+            let pairs = mine.iter().enumerate().map(|(k, &i)| (i, pair(k, left)));
+            let each = pairs.map(|(i, t)| {
+                let other = a.lanes[i].kind != t.2.kind;
+                aside(i, t).abs() + if other { 10.0 } else { 0.0 }
+            });
+            each.sum::<f64>() / mine.len() as f64 + if left > 0 { 1.0 } else { 0.0 }
+        };
+        let left = if left > 0 {
+            left
+        } else {
+            (0..=extra)
+                .min_by(|&x, &y| cost(x).total_cmp(&cost(y)))
+                .unwrap_or(0)
+        };
         for (k, &i) in mine.iter().enumerate() {
-            let t = theirs[(k + left).min(theirs.len() - 1)];
-            shift[i] = t.0 - a.lane_offset(i) as f64;
+            shift[i] = aside(i, pair(k, left)).clamp(-MOST, MOST);
         }
     }
     for (i, l) in a.lanes.iter().enumerate() {
@@ -397,7 +459,8 @@ fn matched(a: &RoadEdge, b: &RoadEdge, flip: bool) -> Vec<f64> {
             shift[i] = o.0 - a.lane_offset(i) as f64;
         }
     }
-    // Lanes that end move with their neighbors.
+    // Lanes that end move with their neighbors, and shoulders stay on the
+    // pavement.
     let grow = (b.width() - a.width()) as f64 / 2.0;
     for i in 0..shift.len() {
         if shift[i].is_nan() {
@@ -406,7 +469,9 @@ fn matched(a: &RoadEdge, b: &RoadEdge, flip: bool) -> Vec<f64> {
                 .min_by_key(|&j| i.abs_diff(j));
             shift[i] = near.map_or(0.0, |j| shift[j]);
         }
-        shift[i] = shift[i].clamp(-grow, grow);
+        if !travel(a.lanes[i].kind) {
+            shift[i] = shift[i].clamp(-grow.max(0.0), grow.max(0.0));
+        }
     }
     shift
 }
