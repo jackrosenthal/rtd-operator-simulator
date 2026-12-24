@@ -247,9 +247,14 @@ impl View {
     fn set_sky(&mut self, out: &Outdoors<'_>, eye: DVec2) {
         let env = &mut self.scene.environment;
         env.city_glow = district::city_glow(eye.as_vec2());
+        let before = env.unix_time;
         env.unix_time = crate::weather::unix_time(out.date, out.time);
+        let skipped = (env.unix_time - before).abs() > 60.0;
         env.weather = out.weather.sky(out.time);
         env.weather.snow_cover = (out.weather.conditions(out.time).snow * 9.0).min(1.0);
+        if skipped {
+            self.cut();
+        }
     }
 
     /// Moves everything to the state between the last two physics steps.

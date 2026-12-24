@@ -180,7 +180,8 @@ impl Player {
     fn picture(&mut self, name: &str) {
         self.pictures += 1;
         self.game.draw_world = true;
-        for _ in 0..3 {
+        // The exposure settles over a few frames.
+        for _ in 0..6 {
             self.pass(0.0);
         }
         self.game.draw_world = false;
