@@ -20,13 +20,13 @@ pub enum Shelter {
     Permanent,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Amenities {
     pub shelter: Shelter,
     pub bench: bool,
     pub trash: bool,
-    /// Middle of the shelter and the way the open front faces, where measured.
-    pub place: Option<(DVec2, DVec2)>,
+    /// Middles of the measured shelters, and the ways the open fronts face.
+    pub places: Vec<(DVec2, DVec2)>,
 }
 
 #[derive(Deserialize)]
@@ -65,7 +65,7 @@ pub fn load() -> Result<HashMap<String, Amenities>> {
             shelter,
             bench: r.bench == "yes",
             trash: r.trash == "yes",
-            place: None,
+            places: vec![],
         };
         out.insert(r.stop_id, amenities);
     }
@@ -77,7 +77,7 @@ pub fn load() -> Result<HashMap<String, Amenities>> {
             ..Default::default()
         });
         let faces = m.faces.to_radians();
-        a.place = Some((
+        a.places.push((
             project(m.at[0], m.at[1]),
             DVec2::new(faces.sin(), faces.cos()),
         ));

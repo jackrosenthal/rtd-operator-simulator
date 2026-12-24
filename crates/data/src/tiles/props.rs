@@ -670,7 +670,7 @@ fn stops(out: &mut Placer) -> Result<()> {
     let inventory = amenities::load()?;
     let known: Vec<Option<Amenities>> = sites
         .iter()
-        .map(|(i, _)| inventory.get(&net.stops[*i].id).copied())
+        .map(|(i, _)| inventory.get(&net.stops[*i].id).cloned())
         .collect();
     let around = |p: DVec2| {
         let mut near: Vec<(f64, usize)> = index
@@ -711,7 +711,11 @@ fn stops(out: &mut Placer) -> Result<()> {
     for w in &osm.ways {
         if w.tags.is("amenity", "shelter") && w.closed() && w.nodes.len() < 12 {
             let p = geom::centroid(&osm.points(w));
-            let k = around(p).find(|&k| known[k].is_none_or(|a| a.shelter != Shelter::Missing));
+            let k = around(p).find(|&k| {
+                known[k]
+                    .as_ref()
+                    .is_none_or(|a| a.shelter != Shelter::Missing)
+            });
             if let Some(k) = k {
                 standing.insert(k, p);
             }
@@ -748,7 +752,7 @@ fn stops(out: &mut Placer) -> Result<()> {
                 stop: stop.id.clone(),
             },
         );
-        let here = known[k].unwrap_or_else(|| Amenities {
+        let here = known[k].clone().unwrap_or_else(|| Amenities {
             shelter: if standing.contains_key(&k) || shelter.contains(&k) {
                 Shelter::Removable
             } else {
@@ -759,11 +763,16 @@ fn stops(out: &mut Placer) -> Result<()> {
         });
         let roofed = here.shelter == Shelter::Permanent && indoors(s.p);
         if here.shelter != Shelter::Missing && !roofed {
-            let (p, facing) = here.place.unwrap_or_else(|| match standing.get(&k) {
-                Some(&p) => (p, -r),
-                None => (s.p - s.dir * 5.0 + r * 1.4, -r),
-            });
-            out.put(p, s.z, facing, PropKind::BusShelter);
+            let mut places = here.places.clone();
+            if places.is_empty() {
+                places.push(match standing.get(&k) {
+                    Some(&p) => (p, -r),
+                    None => (s.p - s.dir * 5.0 + r * 1.4, -r),
+                });
+            }
+            for (p, facing) in places {
+                out.put(p, s.z, facing, PropKind::BusShelter);
+            }
         }
         let mapped = |seat: bool| {
             furniture

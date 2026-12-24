@@ -1,6 +1,7 @@
 # Shelters whose place was measured.  Others stand behind the sign, or where
 # OpenStreetMap has them.  `at` is the middle of the roof, and `faces` the
-# compass heading of the open front.
+# compass heading of the open front.  A stop with several shelters has an entry
+# for each.
 
 [[shelter]]
 stop_id = "24591"
@@ -41,3 +42,19 @@ at = [40.0158088, -105.2766176]
 faces = 76
 confidence = "inferred"
 source = "City of Boulder, final design schematic of August 2024; Esri, October 22, 2025"
+
+[[shelter]]
+stop_id = "12604"
+name = "South Broadway and Table Mesa Drive"
+at = [39.9860761, -105.2501397]
+faces = 236
+confidence = "confirmed"
+source = "DRAPP 2022, Esri"
+
+[[shelter]]
+stop_id = "12604"
+name = "South Broadway and Table Mesa Drive"
+at = [39.9860516, -105.2501122]
+faces = 236
+confidence = "confirmed"
+source = "DRAPP 2022, Esri"
