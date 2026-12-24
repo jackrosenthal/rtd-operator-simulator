@@ -20,7 +20,7 @@ pub mod turns;
 pub mod written;
 pub mod yield_light;
 
-use std::f64::consts::FRAC_PI_2;
+use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
@@ -2150,12 +2150,19 @@ fn raised(g: Ground) -> bool {
     )
 }
 
-/// Whether the map puts a pole or a tree on the pavement.
+/// Whether the map puts a pole or a tree on the pavement, or closer to the
+/// curb than streets are built.
 fn misplaced(world: &World, o: &Obstacle) -> bool {
-    matches!(o.kind, ObstacleKind::Pole | ObstacleKind::Tree)
-        && world
-            .ground(o.a, o.z.0)
+    /// Meters from the curb face to the middle of a pole or trunk.
+    const APART: f64 = 0.45;
+    let paved = |p: DVec2| {
+        world
+            .ground(p, o.z.0)
             .is_some_and(|g| matches!(g.ground, Ground::Road(_) | Ground::Gutter | Ground::BusPad))
+    };
+    matches!(o.kind, ObstacleKind::Pole | ObstacleKind::Tree)
+        && (paved(o.a)
+            || (0..8).any(|i| paved(o.a + DVec2::from_angle(f64::from(i) * FRAC_PI_4) * APART)))
 }
 
 /// Meters from `from` in direction `out` to the curb face, within `reach`.
