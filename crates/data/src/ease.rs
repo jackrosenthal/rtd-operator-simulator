@@ -300,6 +300,7 @@ mod tests {
             track: None,
             platform: vec![],
             covered: vec![],
+            deck: vec![],
         }
     }
 

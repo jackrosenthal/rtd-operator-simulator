@@ -142,6 +142,9 @@ fn edge_rank(c: RoadClass, link: bool) -> u8 {
 }
 const RAIL_RANK: u8 = 2;
 const STREET_RAIL_RANK: u8 = 13;
+const STAIRS_RANK: u8 = 14;
+/// Other paths meet the surveyed deck of a footbridge.
+const DECK_RANK: u8 = 11;
 
 /// Smooths alignments in place, and returns the strands.
 fn align(
@@ -391,6 +394,107 @@ fn deck_sidewalks(osm: &Osm, roads: &Roads) -> HashMap<(u32, u32), (u32, u32, f6
     out
 }
 
+/// Surveyed points on the decks of footbridges, by way.
+fn footbridge_decks() -> Result<HashMap<i64, Vec<(DVec2, f64)>>> {
+    let mut out: HashMap<i64, Vec<(DVec2, f64)>> = HashMap::new();
+    for l in include_str!("../../../assets/network/footbridge-decks.tsv").lines() {
+        if l.starts_with('#') {
+            continue;
+        }
+        let mut f = l.split('\t');
+        let mut next = || {
+            f.next()
+                .context("a column is missing in footbridge-decks.tsv")
+        };
+        let way = next()?.parse()?;
+        let p = geo::project(next()?.parse()?, next()?.parse()?);
+        out.entry(way).or_default().push((p, next()?.parse()?));
+    }
+    Ok(out)
+}
+
+/// Heights of a deck at the points of an edge, `NaN` past the survey's ends.
+fn on_deck(deck: &[(DVec2, f64)], pts: &[DVec2]) -> Vec<f64> {
+    /// Meters that a smoothed edge may stray from the mapped way.
+    const STRAY: f64 = 4.0;
+    let at = |p: &DVec2| {
+        deck.windows(2)
+            .map(|w| (geom::seg_dist(*p, w[0].0, w[1].0), w))
+            .min_by(|a, b| a.0.0.total_cmp(&b.0.0))
+            .filter(|((d, _), _)| *d < STRAY)
+            .map_or(f64::NAN, |((_, t), w)| w[0].1 + (w[1].1 - w[0].1) * t)
+    };
+    pts.iter().map(at).collect()
+}
+
+/// Gives each level its own node at an elevator, and at the end of a surveyed
+/// deck high above the ground, so that the walk below stays there.  Surveyed
+/// decks of one layer may lie at different heights, e.g., at County Line.
+/// Stairs start from the highest level, as do bridges which no survey shows.
+fn split_levels(osm: &Osm, dem: &Raster, roads: &Roads, lines: &mut [Line], nodes: &mut u32) {
+    /// Meters above the ground from which a deck ends at stairs or a lift.
+    const HIGH: f64 = 2.5;
+    /// Meters between the decks of two levels.
+    const APART: f64 = 2.0;
+    for (i, n) in roads.nodes.iter().enumerate() {
+        let tags = osm.node_tags.get(&n.osm);
+        let end = |l: &Line| {
+            let z = if l.from == i as u32 {
+                l.deck.first()
+            } else {
+                l.deck.last()
+            };
+            z.copied().filter(|z| z.is_finite())
+        };
+        let mut decks: Vec<f64> = n
+            .edges
+            .iter()
+            .filter_map(|e| end(&lines[*e as usize]))
+            .collect();
+        decks.sort_by(f64::total_cmp);
+        let high = decks.last().is_some_and(|z| z - dem.at(n.p) > HIGH);
+        if !tags.is_some_and(|t| t.is("highway", "elevator")) && !high {
+            continue;
+        }
+        let level = |l: &Line| {
+            let unknown = if l.layer > 0 {
+                f64::INFINITY
+            } else {
+                f64::NEG_INFINITY
+            };
+            let z = end(l).unwrap_or(unknown);
+            let steps = decks
+                .windows(2)
+                .filter(|w| w[1] - w[0] > APART && w[1] <= z);
+            (l.layer, steps.count())
+        };
+        let mut levels: Vec<_> = n.edges.iter().map(|e| level(&lines[*e as usize])).collect();
+        let top = levels.iter().copied().max().unwrap_or_default();
+        for (l, e) in levels.iter_mut().zip(&n.edges) {
+            if lines[*e as usize].rank == STAIRS_RANK {
+                *l = top;
+            }
+        }
+        levels.sort_by_key(|l| (l.0 != 0, *l));
+        levels.dedup();
+        for &this in levels.iter().skip(1) {
+            for &e in &n.edges {
+                let l = &mut lines[e as usize];
+                let at = if l.rank == STAIRS_RANK { top } else { level(l) };
+                if at != this {
+                    continue;
+                }
+                for end in [&mut l.from, &mut l.to] {
+                    if *end == i as u32 {
+                        *end = *nodes;
+                    }
+                }
+            }
+            *nodes += 1;
+        }
+    }
+}
+
 /// I-70 between York Street and Colorado Boulevard, which the terrain survey
 /// shows as before CDOT lowered the freeway about 30 feet below ground.
 fn in_lowered(p: DVec2) -> bool {
@@ -500,18 +604,32 @@ fn profiles(
     }
 
     use RoadClass::*;
+    let stairs: HashSet<i64> = osm
+        .ways
+        .iter()
+        .filter(|w| w.tags.is("highway", "steps"))
+        .map(|w| w.id)
+        .collect();
+    let decks = footbridge_decks()?;
     let mut lines: Vec<Line> = roads
         .edges
         .iter_mut()
         .map(|e| {
             let a = &e.attr;
+            let steps = stairs.contains(&e.way);
+            let deck = decks.get(&e.way).filter(|_| a.bridge);
+            let deck = deck.map_or(vec![], |d| on_deck(d, &e.pts));
             let lowered = a.class == Motorway && !a.link && a.layer == 0 && in_lowered(e.pts[0]);
             Line {
                 from: a.from.0,
                 to: a.to.0,
                 pts: std::mem::take(&mut e.pts),
                 z: vec![],
-                rank: edge_rank(a.class, a.link),
+                rank: match edge_rank(a.class, a.link) {
+                    _ if steps => STAIRS_RANK,
+                    r if !deck.is_empty() => r.min(DECK_RANK),
+                    r => r,
+                },
                 stiffness: match (a.class, a.link) {
                     (Motorway, false) => 70.0,
                     (_, true) => 35.0,
@@ -523,6 +641,8 @@ fn profiles(
                     (Busway, _) => 16.0,
                     (Service | Alley, _) => 12.0,
                     (ParkingAisle, _) => 10.0,
+                    // The deck of a footbridge.
+                    _ if a.bridge && !steps => 20.0,
                     _ => 6.0,
                 },
                 max_grade: match a.class {
@@ -531,6 +651,7 @@ fn profiles(
                     Tertiary | Busway => 0.09,
                     Residential => 0.11,
                     Service | Alley | ParkingAisle => 0.13,
+                    _ if steps => 0.65,
                     _ => 0.25,
                 },
                 bridge: a.bridge,
@@ -552,6 +673,7 @@ fn profiles(
                 track: None,
                 platform: vec![],
                 covered: vec![],
+                deck,
             }
         })
         .collect();
@@ -624,12 +746,26 @@ fn profiles(
             track: Some(a.kind),
             platform,
             covered,
+            deck: vec![],
             headroom: match a.kind {
                 RailKind::LightRail => 6.8,
                 _ => 8.2,
             },
         }
     }));
+    split_levels(osm, dem, roads, &mut lines, &mut nodes);
+    let end = |&(e, forward): &(u32, bool)| {
+        let l = &lines[e as usize];
+        if forward {
+            (l.from, l.to)
+        } else {
+            (l.to, l.from)
+        }
+    };
+    let all: Vec<_> = all
+        .iter()
+        .flat_map(|s| s.chunk_by(|a, b| end(a).1 == end(b).0).map(<[_]>::to_vec))
+        .collect();
     let uphill = lines
         .iter()
         .filter(|l| l.track.is_none())
@@ -693,8 +829,12 @@ fn profiles(
     pack::replace(&data.join("cache/clearance-report.tsv"), out.as_bytes())?;
     let rail_lines = lines.split_off(first as usize);
     for (e, l) in roads.edges.iter_mut().zip(lines) {
-        roads.nodes[l.from as usize].z = l.z[0];
-        roads.nodes[l.to as usize].z = l.z[l.z.len() - 1];
+        for (n, z) in [(l.from, l.z[0]), (l.to, l.z[l.z.len() - 1])] {
+            // Upstairs at an elevator has no node in the graph.
+            if let Some(n) = roads.nodes.get_mut(n as usize) {
+                n.z = z;
+            }
+        }
         (e.pts, e.z) = (l.pts, l.z);
     }
     for (e, l) in rails.edges.iter_mut().zip(rail_lines) {

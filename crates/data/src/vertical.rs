@@ -42,6 +42,8 @@ pub struct Line {
     pub platform: Vec<bool>,
     /// Samples where the terrain shows what stands over the line, or empty.
     pub covered: Vec<bool>,
+    /// Surveyed heights, `NaN` where unknown, or empty.
+    pub deck: Vec<f64>,
 }
 
 impl Line {
@@ -60,6 +62,7 @@ struct Pin {
 }
 
 const PIN: f64 = 5e3;
+const SURVEYED: f64 = 2e4;
 const FIXED: f64 = 1e7;
 /// Stiffness which keeps one grade from end to end of a platform.
 const STATION: f64 = 150.0;
@@ -442,6 +445,8 @@ pub fn solve(
     tracing::debug!("index {:?}", t0.elapsed());
     let mut cross = crossings(lines, &index);
     drop_level(lines, nodes, &mut cross);
+    // What passes under a surveyed deck fits there.
+    cross.retain(|c| lines[c.over.0 as usize].deck.is_empty());
     tracing::debug!("crossings {:?}", t0.elapsed());
     let ground: Vec<Vec<f64>> = lines
         .par_iter()
@@ -747,7 +752,7 @@ pub fn solve(
         relax_steep(lines, &mut weight);
     }
 
-    let mut held = vec![false; lines.len()];
+    let mut held: Vec<bool> = lines.iter().map(|l| !l.deck.is_empty()).collect();
     for ((line, _), (street, _, _)) in follow {
         held[*line as usize] = true;
         held[*street as usize] |= !lines[*line as usize].walk;
@@ -912,6 +917,9 @@ fn solve_strand(
                 target = *z;
                 wt = 0.05 * span;
             }
+            if let Some(z) = l.deck.get(o).filter(|z| !z.is_nan()) {
+                (target, wt) = (*z, SURVEYED);
+            }
             let stiff = match l.platform.get(o) {
                 Some(true) => STATION.powi(4),
                 _ => l.stiffness.powi(4),
@@ -999,6 +1007,7 @@ mod tests {
             track: None,
             platform: vec![],
             covered: vec![],
+            deck: vec![],
         }
     }
 

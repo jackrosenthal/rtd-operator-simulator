@@ -2,6 +2,7 @@
 //! as a bridge of its own, but one deck carries both.
 
 use glam::DVec2;
+use rtd_core::world::NodeIx;
 use rtd_world::surface::{CROWN, CURB};
 
 use crate::geom;
@@ -61,11 +62,21 @@ pub fn level(roads: &mut Roads) -> usize {
         }
         moved.push((i, tops.into_iter().flatten().collect()));
     }
+    // An upper level at an elevator does not meet its node.
+    let meets: Vec<[bool; 2]> = roads
+        .edges
+        .iter()
+        .map(|e| {
+            let at = |n: NodeIx, z: f64| (roads.nodes[n.ix()].z - z).abs() < 0.01;
+            [at(e.attr.from, e.z[0]), at(e.attr.to, e.z[e.z.len() - 1])]
+        })
+        .collect();
     let count = moved.len();
     let mut nodes: Vec<(f64, f64)> = vec![(0.0, 0.0); roads.nodes.len()];
     for (i, z) in moved {
         let e = &mut roads.edges[i];
-        for (n, z) in [(e.attr.from, z[0]), (e.attr.to, z[z.len() - 1])] {
+        let ends = [(e.attr.from, z[0]), (e.attr.to, z[z.len() - 1])];
+        for ((n, z), _) in ends.into_iter().zip(meets[i]).filter(|m| m.1) {
             let s = &mut nodes[n.ix()];
             *s = (s.0 + z, s.1 + 1.0);
         }
@@ -77,13 +88,17 @@ pub fn level(roads: &mut Roads) -> usize {
             n.z = sum / count;
         }
     }
-    for e in &mut roads.edges {
+    for (e, meets) in roads.edges.iter_mut().zip(meets) {
         if e.attr.class.drivable() {
             continue;
         }
         let last = e.z.len() - 1;
-        let a = roads.nodes[e.attr.from.ix()].z - e.z[0];
-        let b = roads.nodes[e.attr.to.ix()].z - e.z[last];
+        let to_node = |n: NodeIx, z: f64, meets| match meets {
+            true => roads.nodes[n.ix()].z - z,
+            false => 0.0,
+        };
+        let a = to_node(e.attr.from, e.z[0], meets[0]);
+        let b = to_node(e.attr.to, e.z[last], meets[1]);
         if a.abs().max(b.abs()) < 0.005 {
             continue;
         }
