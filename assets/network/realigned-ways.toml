@@ -533,3 +533,65 @@ line = [
 ]
 confidence = "inferred"
 source = "Sweep of a bus around the end of the island, between the curbs in DRAPP 2022"
+
+[[redrawn]]
+place = "Civic Center Station, way in from 16th Avenue"
+way = 648565961
+lane = 4.8
+line = [
+  [39.7416878, -104.9868926],
+  [39.7416257, -104.9869334],
+  [39.7415950, -104.9869463],
+]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[redrawn]]
+place = "Civic Center Station, bus lane past Gates 1 and 2"
+way = 648565963
+lane = 4.8
+line = [
+  [39.7415950, -104.9869463],
+  [39.7415338, -104.9869544],
+  [39.7414816, -104.9869439],
+  [39.7414383, -104.9869171],
+  [39.7413113, -104.9867760],
+  [39.7411780, -104.9866033],
+]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[redrawn]]
+place = "Civic Center Station, bus lane past Gates 3 and 4"
+way = 795858095
+lane = 4.8
+line = [
+  [39.7411780, -104.9866033],
+  [39.7410996, -104.9864984],
+  [39.7410366, -104.9864307],
+  [39.7409888, -104.9864039],
+  [39.7409321, -104.9863992],
+  [39.7408753, -104.9864156],
+  [39.7408231, -104.9864529],
+  [39.7407817, -104.9865101],
+  [39.7407565, -104.9865789],
+  [39.7407466, -104.9866641],
+]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[redrawn]]
+place = "Civic Center Station, way out past Gates 5 and 6"
+way = 648565960
+lane = 4.8
+line = [
+  [39.7407466, -104.9866641],
+  [39.7407511, -104.9867866],
+  [39.7407466, -104.9869837],
+  [39.7407412, -104.9871307],
+  [39.7407277, -104.9872369],
+  [39.7407169, -104.9873069],
+  [39.7407151, -104.9873956],
+]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"

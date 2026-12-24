@@ -782,7 +782,14 @@ pub fn bus_path(
         let stop = if last { stops.last() } else { stops.first() };
         bay_at(stop?.0)
     };
-    if let Some(bay) = end(false) {
+    // Some shapes begin where the bus waits before the first stop.
+    let at_stop = |b: &&Bay| {
+        ctl.first().is_some_and(|c| {
+            let q = c.p - b.front;
+            q.perp_dot(b.along).abs() < 12.0 && q.length() < 60.0
+        })
+    };
+    if let Some(bay) = end(false).filter(at_stop) {
         back_up(&mut ctl, bay);
     }
     // A path cut to a small build may end far from the last stop.

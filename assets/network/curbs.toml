@@ -754,3 +754,120 @@ heading = 0.0
 sign = [40.0243427, -105.2512079]
 confidence = "inferred"
 source = "Curb in RTD's drawing of the lower level (September 2025), 15 cm from the bus; place along the curb by the gate's doors"
+
+[[bay]]
+stop_id = "35032"
+place = "Civic Center Station, Gate 2"
+front = [39.7411726, -104.9866149]
+heading = 135.3
+sign = [39.7411618, -104.9866290]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "35033"
+place = "Civic Center Station, Gate 3"
+front = [39.7410293, -104.9864388]
+heading = 140.0
+sign = [39.7410195, -104.9864540]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "35034"
+place = "Civic Center Station, Gate 4"
+front = [39.7408432, -104.9864747]
+heading = 196.0
+sign = [39.7408474, -104.9864937]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "35035"
+place = "Civic Center Station, Gate 5"
+front = [39.7407710, -104.9867948]
+heading = 263.3
+sign = [39.7407862, -104.9867971]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "35036"
+place = "Civic Center Station, Gate 6"
+front = [39.7407674, -104.9871663]
+heading = 275.0
+sign = [39.7407827, -104.9871646]
+confidence = "inferred"
+source = "Curbs of RTD's drawing of the station (September 2025), scaled to the mall loop, the busway's curbs and wall, and Lincoln St's curb in DRAPP 2022"
+
+[[bay]]
+stop_id = "35037"
+place = "Civic Center Station, Gate 7"
+front = [39.7405665, -104.9868951]
+heading = 98.3
+sign = [39.7405485, -104.9868986]
+confidence = "confirmed"
+source = "Bus standing at the gate in DRAPP 2022"
+
+[[bay]]
+stop_id = "35038"
+place = "Civic Center Station, Gate 8"
+front = [39.7405664, -104.9866233]
+heading = 98.3
+sign = [39.7405484, -104.9866268]
+confidence = "confirmed"
+source = "Bay of the same shape as Gate 7 in DRAPP 2022"
+
+[[bay]]
+stop_id = "35039"
+place = "Civic Center Station, Gate 9"
+front = [39.7405907, -104.9863655]
+heading = 90.4
+sign = [39.7405727, -104.9863655]
+confidence = "inferred"
+source = "Straight curb under the canopy in DRAPP 2022, and RTD's drawing"
+
+[[bay]]
+stop_id = "34650"
+place = "Denver Airport Station, Gate 6"
+front = [39.8479326, -104.6736971]
+heading = 90.4
+sign = [39.8479109, -104.6736972]
+confidence = "inferred"
+source = "RTD's drawing of the station (October 2024), which fits the piers and the bridges in DRAPP 2022 within 1 m; GTFS puts the gates closer together"
+
+[[bay]]
+stop_id = "34651"
+place = "Denver Airport Station, Gate 7"
+front = [39.8479320, -104.6734810]
+heading = 90.4
+sign = [39.8479103, -104.6734811]
+confidence = "inferred"
+source = "RTD's drawing of the station (October 2024), which fits the piers and the bridges in DRAPP 2022 within 1 m; GTFS puts the gates closer together"
+
+[[bay]]
+stop_id = "34652"
+place = "Denver Airport Station, Gate 8"
+front = [39.8479310, -104.6731480]
+heading = 90.4
+sign = [39.8479094, -104.6731481]
+confidence = "inferred"
+source = "RTD's drawing of the station (October 2024), which fits the piers and the bridges in DRAPP 2022 within 1 m; GTFS puts the gates closer together"
+
+[[bay]]
+stop_id = "34653"
+place = "Denver Airport Station, Gate 9"
+front = [39.8479300, -104.6727974]
+heading = 90.4
+sign = [39.8479084, -104.6727975]
+confidence = "inferred"
+source = "RTD's drawing of the station (October 2024), which fits the piers and the bridges in DRAPP 2022 within 1 m; GTFS puts the gates closer together"
+
+[[bay]]
+stop_id = "34654"
+place = "Denver Airport Station, Gate 10"
+front = [39.8479290, -104.6724469]
+heading = 90.4
+sign = [39.8479074, -104.6724470]
+confidence = "inferred"
+source = "RTD's drawing of the station (October 2024), which fits the piers and the bridges in DRAPP 2022 within 1 m; GTFS puts the gates closer together"
