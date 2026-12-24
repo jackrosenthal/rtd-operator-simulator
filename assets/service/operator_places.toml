@@ -145,7 +145,7 @@ restrooms = [
   { name = "Central Park Station", hours = "24 hours", routes = ["28", "37", "38", "42", "43", "65", "73", "88", "105"] },
   { name = "City of Longmont Parks & Rec Office", note = "6a - 8p (Monday to Friday); 7:30a - 5p (Sat)", routes = ["323", "AL", "LD1", "LX2"] },
   { name = "City of Longmont Parks & Rec Office", hours = "06:00-20:00", note = "Saturdays 7:30am - 5:00pm", routes = ["324", "326", "327", "BOLT"] },
-  { name = "Civic Center Station", hours = "24 hours", routes = ["0L", "1", "3L", "8", "16", "19", "32", "44", "48", "52", "83D", "83L", "116X", "CV", "EV", "FF4", "MALL", "P", "RX"] },
+  { name = "Wade Blank Civic Center Station", stop = "Civic Center Station", hours = "24 hours", routes = ["0L", "1", "3L", "8", "16", "19", "32", "44", "48", "52", "83D", "83L", "116X", "CV", "EV", "FF4", "MALL", "P", "RX"] },
   { name = "Clear Creek Crossing TC", hours = "24 hours", routes = ["38"] },
   { name = "Clear Creek Federal Station", hours = "24 hours", routes = ["31"] },
   { name = "Colfax/Federal Transfer Center", hours = "24 hours", routes = ["30"] },

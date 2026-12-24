@@ -119,6 +119,8 @@ impl PlaceNotice {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Restroom {
     pub name: String,
+    /// Name in the timetable, where that differs.
+    pub stop: Option<String>,
     /// E.g., `24 hours` or `08:00-16:30`.
     pub hours: Option<String>,
     pub note: Option<String>,
@@ -223,7 +225,7 @@ impl Directions {
         self.restrooms
             .iter()
             .filter(|r| r.routes.iter().any(|x| x == route))
-            .map(|r| (words(&r.name), r))
+            .map(|r| (words(r.stop.as_ref().unwrap_or(&r.name)), r))
             .filter_map(|(w, r)| {
                 let shared = w.intersection(&here).count();
                 (shared * 2 > w.len()).then_some((shared, r))

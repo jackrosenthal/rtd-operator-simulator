@@ -253,7 +253,8 @@ gates = [
 
 [[station]]
 id = "33701"
-name = "Civic Center Station"
+# Since January 4, 2026: https://www.rtd-denver.com/wade-blank-civic-center-station
+name = "Wade Blank Civic Center Station"
 lat = 39.740986
 lon = -104.986849
 direction = "one-way"
