@@ -2600,7 +2600,8 @@ impl Traffic {
         d.beyond = m.beyond;
         d.x += dx;
         v.odometer += dx;
-        if d.passing.is_none() && !d.yields && v.speed > 0.8 {
+        // Whoever has just scraped along another keeps the distance for a while.
+        if d.passing.is_none() && !d.yields && v.speed > 0.8 && d.squeeze <= 0.0 {
             d.wanted_aside = d.base;
         }
         let error = d.wanted_aside - d.aside;
@@ -2682,24 +2683,52 @@ impl Traffic {
                 break;
             }
         }
-        if let Some((deep, center)) = depth(v)
-            && deep > 0.02 + (d.squeeze * 0.02).min(0.2)
-            && deep > touching - 1e-4
-        {
+        // Where lanes come close at speed, drivers move apart and go on.
+        let bump = |v: &Vehicle, d: &Driver| {
+            depth(v).filter(|t| t.0 > 0.02 + (d.squeeze * 0.02).min(0.2) && t.0 > touching - 1e-4)
+        };
+        let mut hit = bump(v, d);
+        let was = d.aside;
+        for k in 1..=3 {
+            let Some((_, center)) = hit.filter(|_| v.speed > 3.0) else {
+                break;
+            };
+            let away = (v.front().truncate() - center).dot(v.heading().perp());
+            d.aside = (was + (0.05 * k as f64).copysign(away)).clamp(-2.0, 4.8);
+            for (s, old) in v.sections.iter_mut().zip(&old) {
+                s.pose = *old;
+            }
+            let (p, t) = d.course.at(d.x);
+            place(v, p + (t.perp() * d.aside).extend(0.0), self.focus, world);
+            hit = bump(v, d);
+            if hit.is_none() {
+                d.wanted_aside = d.aside;
+                d.squeeze = d.squeeze.max(0.5);
+            }
+        }
+        if let Some((deep, center)) = hit {
             d.squeeze += 2.0 * DT;
             d.cause = Cause::Touching;
-            for (s, old) in v.sections.iter_mut().zip(old) {
-                s.pose = old;
+            if v.speed > 3.0 && deep < 0.3 {
+                // Scrapes along, and brakes.
+                v.acceleration = -5.0;
+                v.speed -= 5.0 * DT;
+                d.wanted_aside = d.aside;
+            } else {
+                d.aside = was;
+                for (s, old) in v.sections.iter_mut().zip(old) {
+                    s.pose = old;
+                }
+                d.x -= dx;
+                v.odometer -= dx;
+                v.speed = 0.0;
+                v.acceleration = 0.0;
+                d.still = stood;
+                let away = (v.front().truncate() - center).dot(v.heading().perp());
+                let side = 0.05f64.copysign(away);
+                d.wanted_aside = (d.wanted_aside + side).clamp(-2.0, 4.8);
+                d.aside = (d.aside + side).clamp(-2.0, 4.8);
             }
-            d.x -= dx;
-            v.odometer -= dx;
-            v.speed = 0.0;
-            v.acceleration = 0.0;
-            d.still = stood;
-            let away = (v.front().truncate() - center).dot(v.heading().perp());
-            let side = 0.05f64.copysign(away);
-            d.wanted_aside = (d.wanted_aside + side).clamp(-2.0, 4.8);
-            d.aside = (d.aside + side).clamp(-2.0, 4.8);
         }
         v.show(d, dark, time);
     }
