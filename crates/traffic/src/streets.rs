@@ -1,5 +1,6 @@
 //! Lanes to drive on, built from the road graph where traffic needs them.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use glam::{DVec2, DVec3};
@@ -716,7 +717,7 @@ impl Streets {
                 kind: e.lanes[i].kind,
                 turns: e.lanes[i].turns,
                 width: e.lanes[i].width as f64,
-                line: lane_line(e, i, &drift, road.forward()).cut(start, end),
+                line: lane_line(e, i, &drift, road.forward(), start..end),
             })
             .collect();
         if lanes.is_empty() {
@@ -735,7 +736,7 @@ impl Streets {
             next,
             onward: vec![],
             parking: (e.lanes[curb].kind == LaneKind::Parking)
-                .then(|| lane_line(e, curb, &drift, road.forward()).cut(start, end)),
+                .then(|| lane_line(e, curb, &drift, road.forward(), start..end)),
             one_way: e
                 .lanes
                 .iter()
@@ -774,7 +775,7 @@ impl Streets {
                 kind: e.lanes[i].kind,
                 turns: e.lanes[i].turns,
                 width: e.lanes[i].width as f64,
-                line: lane_line(e, i, &drift, road.forward()).cut(0.0, end.max(0.5)),
+                line: lane_line(e, i, &drift, road.forward(), 0.0..end.max(0.5)),
             })
             .collect();
         if lanes.is_empty() {
@@ -1138,8 +1139,9 @@ fn overlap(a: &Move, b: &Move) -> Option<(Zone, Zone)> {
     out
 }
 
-/// Center of a lane along the travel direction, over the whole edge.
-fn lane_line(e: &RoadEdge, lane: usize, drift: &Drift, forward: bool) -> Line {
+/// Center of a lane along the travel direction, beside a part of the edge's
+/// centerline.
+fn lane_line(e: &RoadEdge, lane: usize, drift: &Drift, forward: bool, within: Range<f64>) -> Line {
     let mut middle: Vec<_> = e
         .points
         .iter()
@@ -1204,7 +1206,29 @@ fn lane_line(e: &RoadEdge, lane: usize, drift: &Drift, forward: bool) -> Line {
         }
         out.push((p, side));
     }
-    Line::new(out.into_iter().map(|p| p.0))
+    let line = Line::new(out.into_iter().map(|p| p.0));
+    let mut center: Vec<_> = e
+        .points
+        .iter()
+        .map(|p| DVec3::from(p.map(f64::from)))
+        .collect();
+    if !forward {
+        center.reverse();
+    }
+    let center = Line::new(center);
+    // Lanes are longer or shorter than the centerline of a bend.
+    let beside = |s: f64| {
+        if s <= 0.0 {
+            0.0
+        } else if s >= center.len() - 1e-3 {
+            line.len()
+        } else {
+            let share = s / center.len() * line.len();
+            let near = (share - 30.0).max(0.0)..(share + 30.0).min(line.len());
+            line.project(center.at(s).0.truncate(), near).0
+        }
+    };
+    line.cut(beside(within.start), beside(within.end))
 }
 
 /// Joins two lanes with a curve that starts early enough to be gentle.
@@ -1221,7 +1245,17 @@ fn link(from: (usize, &Lane), to: (usize, &Lane), gentle: bool) -> Link {
     } else {
         (aside * 6.0 + bend * 12.0).clamp(2.0, 55.0)
     };
-    let (leave, enter) = (reach.min(a.len() * 0.45), reach.min(b.len() * 0.45));
+    let cut = |reach: f64| (reach.min(a.len() * 0.45), reach.min(b.len() * 0.45));
+    let (mut leave, mut enter) = cut(reach);
+    if gentle {
+        // Lanes which overlap at the node must not lead backward.
+        let ahead = |(leave, enter): (f64, f64)| {
+            let ((p, t), (q, u)) = (a.at(a.len() - leave), b.at(enter));
+            (q - p).truncate().dot((t + u).normalize_or(t)) > 0.3 * (leave + enter)
+        };
+        let mut wider = (0..12).map(|k| cut(reach + k as f64));
+        (leave, enter) = wider.find(|c| ahead(*c)).unwrap_or((leave, enter));
+    }
     let ((p, t), (q, u)) = (a.at(a.len() - leave), b.at(enter));
     Link {
         from: from.0 as u8,
