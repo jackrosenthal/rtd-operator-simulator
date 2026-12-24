@@ -8,7 +8,7 @@ mod platforms;
 pub(crate) mod plaza;
 mod shell;
 mod stops;
-mod union;
+pub(crate) mod union;
 
 use std::collections::HashMap;
 

@@ -97,7 +97,7 @@ pub(super) fn sign(s: &mut Site, at: Vec3, heading: f32, id: &str) {
     let road = (-toward) * 1.0;
     let side = f.r.truncate() * road;
     let bench = at.truncate() + behind * 2.6 + side * 0.9;
-    let dry = |s: &Site, p: Vec2| s.streets.clearance(p, 4.0) > 0.7;
+    let dry = |s: &Site, p: Vec2| s.streets.clearance(p, 4.0) > 0.7 && !super::union::doorway(p);
     // Limits that give the shares of real stops with seats, cans, and shelters:
     // 43%, 24%, and 17%.
     if (13.0..60.0).contains(&stop.boardings) && dry(s, bench) {

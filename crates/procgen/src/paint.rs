@@ -15,6 +15,9 @@ pub struct GroundMaterials {
     pub mall: MaterialId,
     /// Granite around Union Station; see [`crate::stations::plaza::paved`].
     pub station: MaterialId,
+    /// Banded pavers around the bus concourse's pavilions; see
+    /// [`crate::paving::bands`].
+    pub banded: MaterialId,
     pub gravel: MaterialId,
     pub dirt: MaterialId,
     pub curb: MaterialId,
@@ -132,6 +135,10 @@ impl GroundMaterials {
                     ..Material::image(up.create_compressed_image(color, false))
                 })
             },
+            banded: up.add_material(&Material {
+                roughness: 0.85,
+                ..Material::image(up.create_compressed_image(paving::bands(), false))
+            }),
             gravel: world(Surface::Gravel, None),
             dirt: world(Surface::Dirt, Some(Surface::Gravel)),
             curb: tinted(Surface::ConcreteWall, 0xa19c92, 1.0),

@@ -152,7 +152,11 @@ pub(crate) fn replaces(p: &Prop) -> bool {
             | PropKind::Bollard
             | PropKind::StreetLight
     );
-    let roofed = super::union::roofed(Vec2::new(p.pos[0], p.pos[1]));
+    let at = Vec2::new(p.pos[0], p.pos[1]);
+    if p.kind == PropKind::TrashCan && super::union::doorway(at) {
+        return true;
+    }
+    let roofed = super::union::roofed(at);
     known && (roofed || q.x.abs() < 98.0 && (-27.0..59.5).contains(&q.y))
 }
 

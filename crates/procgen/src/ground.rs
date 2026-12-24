@@ -17,7 +17,7 @@ use crate::kit::{contains, ring};
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
-use crate::stations::plaza;
+use crate::stations::{plaza, union};
 use crate::{Placed, TileInput, parking, paving, rail, rocks, seams, structures, wear};
 
 /// Surfaces that shade smoothly into each other.
@@ -203,6 +203,11 @@ pub fn mesh(
         if material == m.sidewalk && plaza::paved(origin + center.as_dvec2()) {
             material = m.station;
         }
+        let walk = material == m.sidewalk
+            || material == m.concrete_road && matches!(t.ground, Ground::Path | Ground::Land(_));
+        if walk && union::paved(origin + center.as_dvec2()) {
+            material = m.banded;
+        }
         let class = smooth(t.ground);
         let v = t.v.map(|i| {
             *made.entry((i, material, look)).or_insert_with(|| {
@@ -218,6 +223,8 @@ pub fn mesh(
                     (paving::uv(at) - paving::uv(origin).floor()).as_vec2()
                 } else if material == m.station {
                     plaza::uv(at)
+                } else if material == m.banded {
+                    union::uv(at)
                 } else {
                     p.truncate()
                 };

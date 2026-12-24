@@ -102,7 +102,12 @@ fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
                 Skin::from(Surface::BrickRed),
                 Skin::from(Surface::ConcreteWall),
             ]);
-            wall(s, &path, skin, r.range(0.8, 1.6), 0.28);
+            let (skin, high, thick) = if crate::stations::union::beds(mid) {
+                (Surface::ConcreteWall.into(), 0.45, 0.45)
+            } else {
+                (skin, r.range(0.8, 1.6), 0.28)
+            };
+            wall(s, &path, skin, high, thick);
         }
         LineKind::RetainingWall => {
             wall(s, &path, Surface::ConcreteWall.into(), 0.9, 0.35);
@@ -245,23 +250,40 @@ fn fence(s: &mut Site, path: &[Vec3], kind: Fence, r: &mut Rng) {
 
 fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) {
     let cap = skin.shaded(1.12);
-    for w in path.windows(2) {
-        let side = (w[1] - w[0])
-            .with_z(0.0)
-            .normalize_or(Vec3::X)
-            .cross(Vec3::Z)
-            * thick
-            / 2.0;
+    let across = |w: &[Vec3]| {
+        let d = (w[1] - w[0]).with_z(0.0);
+        d.normalize_or(Vec3::X).cross(Vec3::Z) * thick / 2.0
+    };
+    let last = path.len() - 1;
+    let closed = path[0].distance(path[last]) < 0.05;
+    let sides: Vec<Vec3> = path.windows(2).map(across).collect();
+    // Segments meet along the line that halves their corner.
+    let miter = |i: usize| {
+        let before = if i == 0 && closed { last } else { i.max(1) } - 1;
+        let after = if i == last && closed {
+            0
+        } else {
+            i.min(last - 1)
+        };
+        let (a, z) = (sides[before], sides[after]);
+        let middle = (a + z) / 2.0;
+        middle * (thick * thick / 4.0 / middle.length_squared().max(1e-6)).min(2.0)
+    };
+    for (i, w) in path.windows(2).enumerate() {
+        let (side, next) = (miter(i), miter(i + 1));
         let (a, z) = (w[0] - Vec3::Z * 0.4, w[1] - Vec3::Z * 0.4);
         let up = Vec3::Z * (h + 0.4);
         for b in [&mut s.near, &mut s.far] {
-            b.quad(skin, [a + side, z + side, z + side + up, a + side + up]);
-            b.quad(skin, [z - side, a - side, a - side + up, z - side + up]);
+            b.quad(skin, [a + side, z + next, z + next + up, a + side + up]);
+            b.quad(skin, [z - next, a - side, a - side + up, z - next + up]);
             b.quad(
                 cap,
-                [a + side + up, z + side + up, z - side + up, a - side + up],
+                [a + side + up, z + next + up, z - next + up, a - side + up],
             );
         }
+    }
+    if closed {
+        return;
     }
     for (p, q) in [
         (path[0], path[1]),
@@ -439,7 +461,12 @@ pub(super) fn curbs(s: &mut Site) {
                     let item = match r.unit() {
                         _ if parked => Item::ParkingMeter,
                         x if x < 0.03 && total > 60.0 => Item::NewsBox(r.below(3) as u8),
-                        x if x < 0.1 && place != District::BoulderCore => Item::Planter,
+                        x if x < 0.1
+                            && place != District::BoulderCore
+                            && !crate::stations::union::paved(q.as_dvec2()) =>
+                        {
+                            Item::Planter
+                        }
                         _ => continue,
                     };
                     let q = if item == Item::Planter {

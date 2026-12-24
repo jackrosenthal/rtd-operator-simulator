@@ -4,13 +4,15 @@
 
 use std::f32::consts::PI;
 
-use glam::{Vec2, Vec3};
+use glam::{DVec2, Vec2, Vec3};
 use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
 
 use super::stops;
 use crate::kit::{Builder, Color, Frame, Skin, WHITE, bounding_box, rgb, ring, skip};
+use crate::letters::raised;
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
+use crate::paving::BANDS;
 use crate::props::{Item, Site};
 
 const RIVER: Vec2 = Vec2::new(-0.70509, 0.70911);
@@ -707,7 +709,6 @@ fn arrow(b: &mut Builder, p: &Palette, f: &Frame) {
     );
 }
 
-/// Glass boxes over the stairs at both ends of the hall.
 /// A white vault on two rows of columns, over a glass box.
 struct Shed {
     /// Corners of the roof along the hall.  The ends bow out from there.
@@ -735,7 +736,7 @@ const SHEDS: [Shed; 3] = [
         bow: 2.4,
         middle: 28.7,
         half: [7.1, 7.1],
-        rise: [4.5, 6.15],
+        rise: [4.1, 6.25],
         title: Some("WEWATTA"),
     },
     Shed {
@@ -743,7 +744,7 @@ const SHEDS: [Shed; 3] = [
         bow: 2.4,
         middle: 28.8,
         half: [6.5, 6.5],
-        rise: [4.5, 6.15],
+        rise: [4.1, 6.25],
         title: Some("CHESTNUT"),
     },
 ];
@@ -765,6 +766,32 @@ const VENTS: [(Vec2, Vec2, f32); 2] = [
     (Vec2::new(254.0, 35.0), Vec2::new(4.2, 2.6), 3.0),
     (Vec2::new(223.4, 34.2), Vec2::new(1.75, 1.75), 3.4),
 ];
+
+/// Whether pavers in bands of four colors cover the walks there, from the
+/// trains to Chestnut Place.
+pub(crate) fn paved(p: DVec2) -> bool {
+    let q = along(p.as_vec2());
+    (147.0..356.0).contains(&q.x) && (13.5..56.0).contains(&q.y)
+}
+
+/// Texture coordinates of the pavers, whose bands run along the tracks.
+pub(crate) fn uv(p: DVec2) -> Vec2 {
+    along(p.as_vec2()) / BANDS
+}
+
+/// Between a pavilion's doors and the curb, where people walk.
+pub(super) fn doorway(p: Vec2) -> bool {
+    let q = along(p);
+    SHEDS.iter().filter(|h| h.title.is_some()).any(|h| {
+        (h.ends[0] - 9.0..h.ends[1] + 9.0).contains(&q.x) && (q.y - h.middle).abs() < h.half[1]
+    })
+}
+
+/// Around Chestnut Place, where low concrete seats edge the flower beds.
+pub(crate) fn beds(p: Vec2) -> bool {
+    let q = along(p);
+    (310.0..430.0).contains(&q.x) && (-20.0..95.0).contains(&q.y)
+}
 
 /// Under a pavilion's roof, or in a skylight, where surveys put trees.
 pub(super) fn roofed(p: Vec2) -> bool {
@@ -806,8 +833,6 @@ fn pavilions(site: &mut Site) {
 }
 
 fn pavilion(site: &mut Site, shed: &Shed) {
-    const DOORS: f32 = 2.55;
-    const HEAD: f32 = 4.1;
     let lib = site.lib;
     let p = &lib.palette;
     let middle = (shed.ends[0] + shed.ends[1]) / 2.0;
@@ -816,7 +841,7 @@ fn pavilion(site: &mut Site, shed: &Shed) {
     let plan = Plan::new(site, z);
     let deep = if shed.bow > 0.0 { 3.4 } else { 3.0 };
     let (s0, s1) = (shed.ends[0] + deep, shed.ends[1] - deep);
-    let wide = 3.8f32;
+    let wide = if shed.title.is_some() { 4.62f32 } else { 3.8 };
     // Under the vault at the side walls of the box.
     let eave = {
         let x = wide / shed.half[1];
@@ -824,16 +849,15 @@ fn pavilion(site: &mut Site, shed: &Shed) {
     };
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
-        let white = p.painted(rgb(0xe4e6e3));
-        let cream = p.painted(rgb(0xe9e5d6));
+        // Steel under the bright roof is as light as the fabric.
+        let white = Skin::new(p.fabric, rgb(0xeceae2));
+        let cloth = Skin::new(p.fabric, rgb(0xdedacd));
         let (n, m) = if fine { (18, 6) } else { (8, 1) };
         let cell = |i: i32, j: i32| (j as f32 / m as f32, i as f32 / n as f32 * 2.0 - 1.0);
         for i in 0..n {
             for j in 0..m {
                 let q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)].map(|(i, j)| cell(i, j));
-                b.quad(white, q.map(|(t, x)| shed.at(&plan, t, x, 0.0)));
-                let [a, e, g, h] = q.map(|(t, x)| shed.at(&plan, t, x, 0.16));
-                b.quad(cream, [e, a, h, g]);
+                b.quad(cloth, q.map(|(t, x)| shed.at(&plan, t, x, 0.0)));
             }
         }
         let sides = if fine { 10 } else { 5 };
@@ -864,7 +888,15 @@ fn pavilion(site: &mut Site, shed: &Shed) {
                 let foot = top.with_z(plan.z);
                 b.tube(white, foot, top, 0.15, 0.15, sides, false);
                 if fine {
-                    b.tube(p.steel, foot, foot + Vec3::Z * 0.12, 0.2, 0.2, sides, true);
+                    let pad = plan.wall(0.0, 0.0, true);
+                    let pad = Frame { o: foot, ..pad };
+                    let concrete = Surface::ConcreteWall;
+                    b.bar(concrete, &pad, -0.3, 0.3, -0.1, 0.12, -0.3, 0.3, 0);
+                    for reach in [-0.07f32, 0.07] {
+                        let t = (t + reach).clamp(0.01, 0.99);
+                        let high = shed.at(&plan, t, x * 0.6, 0.12);
+                        b.tube(white, foot.lerp(top, 0.7), high, 0.05, 0.05, 6, false);
+                    }
                 }
             }
         }
@@ -921,99 +953,12 @@ fn pavilion(site: &mut Site, shed: &Shed) {
                 up: Vec3::Z,
                 n: (RIVER * turn).extend(0.0),
             };
-            b.rect(p.clear, &f, -wide, wide, 0.05, HEAD, 0.0);
-            for u in [-wide, -3.35, -0.72, 0.72, 3.35, wide] {
-                b.bar(
-                    white,
-                    &f,
-                    u - 0.06,
-                    u + 0.06,
-                    0.0,
-                    HEAD,
-                    -0.1,
-                    0.08,
-                    skip::CAPS,
-                );
-            }
-            for u in [-2.05f32, 2.05] {
-                for (x, r) in [(-0.63f32, 0.045), (0.0, 0.06), (0.63, 0.045)] {
-                    b.bar(
-                        white,
-                        &f,
-                        u + x - r,
-                        u + x + r,
-                        0.0,
-                        DOORS,
-                        -0.06,
-                        0.12,
-                        skip::CAPS,
-                    );
-                }
-                b.bar(
-                    white,
-                    &f,
-                    u - 1.33,
-                    u + 1.33,
-                    DOORS - 0.1,
-                    DOORS + 0.2,
-                    -0.1,
-                    0.16,
-                    0,
-                );
-                b.bar(white, &f, u - 1.3, u + 1.3, 1.0, 1.08, -0.04, 0.1, 0);
-            }
-            for v in [3.15, HEAD] {
-                b.bar(white, &f, -wide, wide, v - 0.04, v + 0.04, -0.08, 0.08, 0);
-            }
-            // Louvers fill the vault above the glass.
-            let arch = |v: f32| {
-                let k = 1.0 - (v + 0.2 - shed.rise[0]) / (shed.rise[1] - shed.rise[0]);
-                (k.max(0.0).sqrt() * shed.half[1]).min(wide)
-            };
-            let step = if fine { 0.12 } else { 0.4 };
-            let mut v = HEAD + 0.1;
-            while v < shed.rise[1] - 0.3 {
-                let half = arch(v + step);
-                b.bar(
-                    cream.shaded(0.92),
-                    &f,
-                    -half,
-                    half,
-                    v,
-                    v + step * 0.55,
-                    -0.06,
-                    0.05,
-                    0,
-                );
-                b.rect(
-                    p.painted(rgb(0x6f716c)),
-                    &f,
-                    -half,
-                    half,
-                    v,
-                    v + step,
-                    -0.05,
-                );
-                v += step;
-            }
+            entrance(b, p, &f, shed, wide, fine);
             if fine {
-                for u in [-1.9f32, 0.0, 1.9] {
-                    b.bar(
-                        white,
-                        &f,
-                        u - 0.05,
-                        u + 0.05,
-                        HEAD,
-                        shed.rise[1] - 0.25,
-                        -0.05,
-                        0.08,
-                        0,
-                    );
-                }
                 for i in 0..8 {
-                    let g = f.moved(-4.9 + 1.4 * i as f32, 0.0, deep + 0.4);
+                    let g = f.moved(-5.25 + 1.5 * i as f32, 0.0, deep + 0.4);
                     if shed.title.is_some() {
-                        b.tube(white, g.o, g.at(0.0, 1.05, 0.0), 0.1, 0.1, 10, true);
+                        b.tube(white, g.o, g.at(0.0, 1.05, 0.0), 0.11, 0.11, 12, true);
                     }
                 }
                 name(b, p, &f, shed.title);
@@ -1054,14 +999,196 @@ fn pavilion(site: &mut Site, shed: &Shed) {
     }
     for k in 0..3 {
         let s = s0 + (s1 - s0) * (k as f32 + 0.5) / 3.0;
-        let at = (RIVER * s + NORTHEAST * shed.middle).extend(z + eave - 0.5);
+        let at = (RIVER * s + NORTHEAST * shed.middle).extend(z + 3.4);
+        // Fixed lamps would leave the vault above them dark.
         site.out
-            .lights
-            .push(Light::point(at.as_dvec3(), kelvin(4200.0), 700.0, 14.0));
+            .always
+            .push(Light::point(at.as_dvec3(), kelvin(3000.0), 700.0, 14.0));
     }
 }
 
-/// The name in black letters across the glass, and a post with directions.
+/// Top of the glass over the doors.
+const HEAD: f32 = 4.18;
+
+/// Two pairs of sliding doors, glass above them, and louvers up to the roof.
+fn entrance(b: &mut Builder, p: &Palette, f: &Frame, shed: &Shed, wide: f32, fine: bool) {
+    /// Top of the doors' header, and of the leaves below.
+    const DOORS: [f32; 2] = [2.38, 2.14];
+    const RAIL: f32 = 3.24;
+    let white = Skin::new(p.fabric, rgb(0xf4f3ee));
+    let k = wide / 4.62;
+    let (inner, outer) = (0.95 * k, 4.0 * k);
+    b.rect(p.clear, f, -wide, wide, 0.05, HEAD, 0.0);
+    let post = |b: &mut Builder, u: f32, half: f32, v: [f32; 2], d: f32| {
+        b.bar(
+            white,
+            f,
+            u - half,
+            u + half,
+            v[0],
+            v[1],
+            -0.1,
+            d,
+            skip::CAPS,
+        );
+    };
+    for side in [-1.0f32, 1.0] {
+        post(b, side * (wide - 0.05), 0.05, [0.0, HEAD], 0.06);
+        for u in [inner, outer] {
+            post(b, side * u, 0.055, [0.0, DOORS[0]], 0.12);
+        }
+        let mut ends = [side * inner, side * outer];
+        ends.sort_by(f32::total_cmp);
+        let [a, z] = ends;
+        b.bar(white, f, a, z, DOORS[1], DOORS[0], -0.1, 0.16, 0);
+        b.bar(p.steel, f, a, z, 0.0, 0.02, -0.1, 0.12, 0);
+        // The middle leaf slides in front of the outer two.
+        let leaf = (z - a) / 3.0;
+        for i in 0..if fine { 3 } else { 0 } {
+            let u = a + leaf * i as f32;
+            let d = if i == 1 { 0.1 } else { 0.05 };
+            let g = f.moved(0.0, 0.0, d);
+            for u in [u + 0.045, u + leaf - 0.045] {
+                b.bar(
+                    white,
+                    &g,
+                    u - 0.045,
+                    u + 0.045,
+                    0.03,
+                    DOORS[1],
+                    -0.04,
+                    0.0,
+                    skip::CAPS,
+                );
+            }
+            for (v, high) in [(0.03, 0.12), (1.03, 0.08), (DOORS[1] - 0.09, 0.09)] {
+                b.bar(white, &g, u, u + leaf, v, v + high, -0.035, -0.005, 0);
+            }
+        }
+        // Sensor over the doors.
+        let mid = (a + z) / 2.0;
+        b.bar(
+            p.painted(BLACK),
+            f,
+            mid - 0.12,
+            mid + 0.12,
+            2.23,
+            2.29,
+            0.16,
+            0.2,
+            0,
+        );
+    }
+    for (a, z) in [(-wide, -outer), (-inner, inner), (outer, wide)] {
+        b.bar(
+            Surface::ConcreteWall,
+            f,
+            a,
+            z,
+            0.0,
+            0.2,
+            -0.12,
+            0.08,
+            skip::ENDS,
+        );
+        for (v, half) in [(0.23, 0.03), (1.25, 0.03), (DOORS[0] - 0.06, 0.06)] {
+            b.bar(white, f, a, z, v - half, v + half, -0.08, 0.06, skip::ENDS);
+        }
+    }
+    b.bar(
+        white,
+        f,
+        -wide,
+        wide,
+        RAIL - 0.03,
+        RAIL + 0.03,
+        -0.08,
+        0.1,
+        0,
+    );
+    b.bar(
+        white,
+        f,
+        -wide,
+        wide,
+        HEAD - 0.05,
+        HEAD + 0.05,
+        -0.08,
+        0.08,
+        0,
+    );
+    if fine {
+        for u in [-2.31, -0.92, 0.0, 0.92, 2.31] {
+            b.bar(
+                p.painted(rgb(0x2b3238)),
+                f,
+                u * k - 0.015,
+                u * k + 0.015,
+                DOORS[0],
+                HEAD,
+                -0.05,
+                0.012,
+                skip::CAPS,
+            );
+        }
+    }
+    let arch = |v: f32| {
+        let k = 1.0 - (v + 0.2 - shed.rise[0]) / (shed.rise[1] - shed.rise[0]);
+        (k.max(0.0).sqrt() * shed.half[1]).min(wide)
+    };
+    let blade = Skin::new(p.fabric, rgb(0xe6e2d6));
+    let step = if fine { 0.12 } else { 0.4 };
+    let mut v = HEAD + 0.08;
+    while v < shed.rise[1] - 0.3 {
+        let half = arch(v + step * 0.3);
+        b.bar(blade, f, -half, half, v, v + step * 0.6, -0.06, 0.05, 0);
+        b.rect(p.painted(rgb(0x77766e)), f, -half, half, v, v + step, -0.05);
+        v += step;
+    }
+    if fine {
+        for u in [-0.5f32, 0.0, 0.5] {
+            post(b, u * wide, 0.05, [HEAD, shed.rise[1] - 0.25], 0.08);
+        }
+        let rim: Vec<Vec3> = (-8..=8)
+            .map(|i| {
+                let u = wide * i as f32 / 8.0;
+                let drop = (shed.rise[1] - shed.rise[0]) * (u / shed.half[1]).powi(2);
+                f.at(u, shed.rise[1] - 0.2 - drop, 0.02)
+            })
+            .collect();
+        b.pipe(white, &rim, 0.07, 6);
+    }
+}
+
+/// White front of a bus or a train on a colored disc of radius `r`.
+fn symbol(b: &mut Builder, p: &Palette, f: &Frame, r: f32, train: bool) {
+    let color = if train { 0x2f6b47 } else { 0x1f69ad };
+    let color = p.painted(rgb(color));
+    b.disc(color, f.at(0.0, 0.0, 0.01), f.n, r, 28);
+    let mut mark = |s: Skin, [a, z]: [f32; 2], [lo, hi]: [f32; 2], d: f32| {
+        b.rect(s, f, a * r, z * r, lo * r, hi * r, 0.01 + d);
+    };
+    let white = p.painted(WHITE);
+    if train {
+        mark(white, [-0.16, 0.16], [0.5, 0.72], 0.002);
+        mark(white, [-0.36, 0.36], [-0.42, 0.52], 0.002);
+        mark(color, [-0.24, 0.24], [0.02, 0.32], 0.004);
+        mark(color, [-0.24, -0.12], [-0.3, -0.18], 0.004);
+        mark(color, [0.12, 0.24], [-0.3, -0.18], 0.004);
+        mark(white, [-0.5, 0.5], [-0.62, -0.52], 0.002);
+    } else {
+        mark(white, [-0.48, 0.48], [-0.42, 0.6], 0.002);
+        mark(color, [-0.3, 0.3], [0.42, 0.5], 0.004);
+        mark(color, [-0.38, 0.38], [-0.08, 0.34], 0.004);
+        mark(color, [-0.38, -0.24], [-0.3, -0.2], 0.004);
+        mark(color, [0.24, 0.38], [-0.3, -0.2], 0.004);
+        mark(white, [-0.4, -0.22], [-0.6, -0.42], 0.002);
+        mark(white, [0.22, 0.4], [-0.6, -0.42], 0.002);
+    }
+}
+
+/// The name in black letters on the rail over the doors, and a post with
+/// directions between them.
 fn name(b: &mut Builder, p: &Palette, f: &Frame, title: Option<&str>) {
     let Some(title) = title else {
         let g = f.moved(0.0, 3.2, 0.1);
@@ -1085,55 +1212,74 @@ fn name(b: &mut Builder, p: &Palette, f: &Frame, title: Option<&str>) {
         p.label_within(b, &g, "Gates B1 - B22", &t, 4.8);
         return;
     };
-    let t = Text::new(Font::Sans, 0.24, BLACK).align(Align::Center);
-    let g = f.moved(0.0, 3.27, 0.09);
-    p.label_within(b, &g.moved(-1.3, 0.0, 0.0), title, &t, 1.9);
-    p.label_within(b, &g.moved(1.3, 0.0, 0.0), "PAVILION", &t, 1.9);
-    b.disc(
-        p.painted(rgb(0x1f6fae)),
-        g.at(0.0, 0.1, 0.01),
-        g.n,
-        0.19,
-        20,
-    );
-    b.bar(
-        p.painted(WHITE),
-        &g,
-        -0.09,
-        0.09,
-        0.03,
-        0.2,
-        0.012,
-        0.016,
-        0,
-    );
+    let trains = title == "WEWATTA";
+    let black = Skin::new(p.matte, BLACK);
+    let g = f.moved(0.0, 3.27, 0.0);
+    b.bar(p.steel, &g, -2.5, 2.4, -0.05, 0.0, 0.1, 0.13, 0);
+    let first = if trains { [-2.4, -0.5] } else { [-2.37, -0.1] };
+    for (u, text) in [(first, title), ([0.5, 2.28], "PAVILION")] {
+        raised(b, [black; 2], &g, (Font::Sans, 0.21), u, [0.07, 0.11], text);
+    }
+    if trains {
+        symbol(b, p, &g.moved(-0.21, 0.17, 0.1), 0.18, true);
+    }
+    symbol(b, p, &g.moved(0.21, 0.17, 0.1), 0.18, false);
+
     let g = f.moved(0.0, 0.0, 0.35);
+    b.tube(p.steel, g.o, g.at(0.0, 0.45, 0.0), 0.05, 0.05, 8, false);
     b.bar(
-        p.painted(rgb(0xb9bdbe)),
+        p.painted(rgb(0xc9cdce)),
         &g,
-        -0.31,
-        0.31,
-        0.35,
-        2.5,
+        -0.245,
+        0.245,
+        0.4,
+        2.27,
         -0.04,
         0.04,
         0,
     );
-    b.rect(p.painted(BLACK), &g, -0.27, 0.27, 0.42, 2.43, 0.042);
-    b.tube(p.steel, g.o, g.at(0.0, 0.4, 0.0), 0.05, 0.05, 8, false);
-    for (i, (line, high)) in [
-        (title, 0.075),
-        ("PAVILION", 0.075),
-        ("Bus Concourse", 0.05),
-        ("Gates B1 - B22", 0.05),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let t = Text::new(Font::Sans, high, WHITE).align(Align::Center);
-        let g = g.moved(0.0, 2.1 - 0.12 * i as f32, 0.044);
-        p.label_within(b, &g, line, &t, 0.48);
+    // The panel's head and foot curve down to the right.
+    let panel: Vec<f32> = (0..=6).map(|i| -0.205 + 0.41 * i as f32 / 6.0).collect();
+    let curve = |u: f32| 0.07 * (1.0 - ((u + 0.205) / 0.41).powi(2));
+    for w in panel.windows(2) {
+        let at = |u: f32, v: f32| g.at(u, v + curve(u), 0.042);
+        b.quad(
+            black,
+            [
+                at(w[0], 0.45),
+                at(w[1], 0.45),
+                at(w[1], 2.16),
+                at(w[0], 2.16),
+            ],
+        );
     }
+    let g = g.moved(-0.17, 0.0, 0.044);
+    p.logo(b, &g.moved(0.05, 2.143, 0.0), Logo::Red, 0.046);
+    let line = |b: &mut Builder, u: f32, v: f32, high: f32, text: &str| {
+        let t = Text::new(Font::Sans, high, WHITE);
+        p.label_within(b, &g.moved(u, v, 0.0), text, &t, 0.33);
+    };
+    line(b, 0.0, 2.045, 0.045, title);
+    line(b, 0.0, 1.985, 0.045, "PAVILION");
+    let white = p.painted(WHITE);
+    b.bar(white, &g, 0.02, 0.03, 1.86, 1.92, 0.0, 0.001, 0);
+    b.tri(
+        white,
+        [
+            g.at(0.0, 1.885, 0.0),
+            g.at(0.025, 1.85, 0.0),
+            g.at(0.05, 1.885, 0.0),
+        ],
+    );
+    symbol(b, p, &g.moved(0.1, 1.885, -0.008), 0.028, false);
+    symbol(b, p, &g.moved(0.17, 1.885, -0.008), 0.028, true);
+    let concourse = ["Bus", "Concourse", "Gates", "B1 - B22"];
+    let tracks = ["", "Train", "Tracks", "1 - 8"];
+    let lines = concourse.iter().chain(tracks.iter().filter(|_| trains));
+    for (i, text) in lines.enumerate() {
+        line(b, 0.07, 1.78 - 0.058 * i as f32, 0.038, text);
+    }
+    symbol(b, p, &g.moved(0.2, 2.3, -0.03), 0.06, false);
 }
 
 /// Glass boxes that light the hall, and the exhaust shafts beside them.
