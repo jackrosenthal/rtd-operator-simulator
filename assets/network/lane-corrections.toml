@@ -535,3 +535,19 @@ to = [39.9887495, -105.0892529]
 lanes = "<drive 4.7 >drive 4.7"
 source = "DRAPP"
 place = "Lafayette Park-n-Ride, road beside the planted island"
+
+[[lanes]]
+street = "South Peoria Street"
+from = [39.659760, -104.847373]
+to = [39.659942, -104.847333]
+lanes = ">drive 3.6 >drive 3.6 >drive 3.6"
+source = "DRAPP"
+place = "Northbound past Parker Road, where the road widens toward the median"
+
+[[lanes]]
+street = "South Peoria Street"
+from = [39.659942, -104.847333]
+to = [39.660124, -104.847304]
+lanes = ">drive 3.2 >drive 3.3 >drive 3.3 >drive 3.6"
+source = "DRAPP"
+place = "Northbound past Parker Road, beside the stop"
