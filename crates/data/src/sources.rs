@@ -12,7 +12,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tracing::{info, warn};
 
-use crate::{canopy, drcog, landcover, pavement, textures};
+use crate::{canopy, drcog, landcover, lidar, pavement, textures};
 
 const USER_AGENT: &str = "asset-fetch/1.0";
 const USGS: &str = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation";
@@ -323,6 +323,7 @@ pub fn fetch(data: &Path, refresh: bool) -> Result<()> {
             )
         }));
     }
+    files.extend(lidar::downloads(&dir));
     let pool = rayon::ThreadPoolBuilder::new().num_threads(6).build()?;
     pool.install(|| {
         files

@@ -236,12 +236,10 @@ impl Window {
     }
 
     /// Crowns that together cover the canopy: center and radius, largest
-    /// first.
-    pub fn crowns(&self) -> Vec<(DVec2, f64)> {
+    /// first.  Canopy wider than `most` meters belongs to several trees.
+    pub fn crowns(&self, most: f64) -> Vec<(DVec2, f64)> {
         /// Smallest crown worth a tree.
         const LEAST: f32 = 1.1;
-        /// Wider canopy belongs to several trees.
-        const MOST: f64 = 5.6;
         const REACH: f64 = 12.0;
         let depth = self.depth(class::CANOPY);
         let mut order: Vec<usize> = (0..depth.len()).filter(|&i| depth[i] >= LEAST).collect();
@@ -250,7 +248,7 @@ impl Window {
         let radius = |i: usize| {
             let p = self.center(i);
             let k = crate::geom::hash01((p.x / 7.0) as i64, (p.y / 7.0) as i64, 71);
-            f64::from(depth[i]).min(MOST - 2.2 * k)
+            f64::from(depth[i]).min(most * (1.0 - 0.4 * k))
         };
         order.sort_by(|&a, &b| radius(b).total_cmp(&radius(a)).then(a.cmp(&b)));
         let mut out: Vec<(DVec2, f64)> = Vec::new();
@@ -330,7 +328,7 @@ mod tests {
     #[test]
     fn a_round_crown_is_one_tree() {
         let c = DVec2::new(20.0, 22.0);
-        let trees = window(100, |p| p.distance(c) < 3.0).crowns();
+        let trees = window(100, |p| p.distance(c) < 3.0).crowns(5.6);
         assert_eq!(trees.len(), 1, "{trees:?}");
         assert!(trees[0].0.distance(c) < 0.6 && (trees[0].1 - 3.0).abs() < 0.7);
     }
@@ -338,7 +336,7 @@ mod tests {
     #[test]
     fn a_grove_is_many_trees() {
         let n = window(100, |p| p.distance(DVec2::splat(25.0)) < 20.0)
-            .crowns()
+            .crowns(5.6)
             .len();
         assert!((15..60).contains(&n), "{n}");
     }

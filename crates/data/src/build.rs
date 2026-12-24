@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
-use glam::{DVec2, DVec3};
+use glam::{DVec2, DVec3, FloatExt};
 use rayon::prelude::*;
 use rtd_core::curbs::{Bay, measured};
 use rtd_core::geo::{self, TILE_SIZE, TileId, project};
@@ -22,14 +22,15 @@ use tracing::{info, warn};
 
 use crate::dem::{self, Raster};
 use crate::gtfs::{Feed, RawShape};
+use crate::lidar::{Lidar, Roadbeds};
 use crate::matching::{Leg, MatchEdge, Matcher, Params};
 use crate::osm::{Bounds, Osm};
 use crate::rails::{self, Rails};
 use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
-    abutments, apart, boarding, busways, folds, geom, glide, ground, halls, lanes, layers, paths,
-    pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
+    abutments, apart, bends, boarding, busways, folds, geom, glide, ground, halls, lanes, layers,
+    paths, pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -37,7 +38,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 32;
+const GRAPH_VERSION: u32 = 33;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -410,6 +411,8 @@ fn profiles(
     for (e, p) in roads.edges.iter_mut().zip(pts) {
         e.pts = p;
     }
+    let eased = bends::ease(roads, &all);
+    info!("{eased} edges of mountain roads eased into even curves");
     roads::round_forks(roads);
     let ends = rails
         .edges
@@ -552,7 +555,18 @@ fn profiles(
             },
         }
     }));
-    let report = vertical::solve(dem, &mut lines, &all, nodes as usize, &follow);
+    let uphill = lines
+        .iter()
+        .filter(|l| l.track.is_none())
+        .flat_map(|l| l.pts.iter().copied())
+        .filter(|p| bends::in_mountains(*p));
+    let beds = Roadbeds::load(&Lidar::open(&data.join("sources"))?, uphill)?;
+    let ground = |p| {
+        let z = dem.at(p);
+        beds.at(p).map_or(z, |bed| z.lerp(bed, bends::uphill(p)))
+    };
+    let report = vertical::solve(dem, ground, &mut lines, &all, nodes as usize, &follow);
+    drop(beds);
     info!(
         "{} grade-separated crossings, {} short of clearance, {} steep edges, \
          {} street edges over 5 m from the terrain",

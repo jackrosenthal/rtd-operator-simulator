@@ -14,6 +14,7 @@ pub mod junction;
 mod plan;
 pub mod platform;
 mod query;
+mod relief;
 pub mod ribbon;
 mod stored;
 pub mod ways;
@@ -27,10 +28,11 @@ use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{AreaKind, EdgeIx, Horizon, RailEdgeIx, RailGraph, RoadGraph, Surface, Tile};
 use rustc_hash::FxHashMap;
 
-pub use creek::{Creek, creeks};
+pub use creek::{Creek, DEPTH as CREEK_DEPTH, creeks};
 pub use field::{BALLAST, CROWN, CURB};
 
 pub use query::Hit;
+pub use relief::{Relief, SIDE as RELIEF_SIDE};
 
 /// What the ground is made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -105,6 +107,8 @@ pub struct TileSurface {
     /// The same sheets without curbs, gutters, and ramps, to draw in the
     /// distance.
     pub coarse: Vec<Sheet>,
+    /// Whether a survey shaped the land, so that cliffs and ledges are real.
+    pub surveyed: bool,
     /// Rail platforms, which stand on the ground and have no sheet.
     pub decks: Vec<platform::Deck>,
     raised: Vec<platform::Raised>,
@@ -205,7 +209,7 @@ impl SurfaceBuilder {
     /// neighbors.
     pub fn build(&self, tile: &Tile) -> TileSurface {
         let surface = self.stored(tile).unwrap_or_else(|| {
-            let (sheets, coarse) = build::sheets(self, tile);
+            let (sheets, coarse) = build::sheets(self, tile, None);
             TileSurface::new(tile.id, sheets, coarse)
         });
         let surface = self.regrade(surface);
@@ -443,6 +447,7 @@ impl TileSurface {
             id,
             sheets,
             coarse,
+            surveyed: false,
             decks: Vec::new(),
             raised: Vec::new(),
             grid,

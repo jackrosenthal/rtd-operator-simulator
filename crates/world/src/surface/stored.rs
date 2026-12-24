@@ -10,11 +10,13 @@ use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::Tile;
 
 use super::build::{self, MARGIN};
-use super::{SurfaceBuilder, TileSurface, code};
+use super::{Relief, SurfaceBuilder, TileSurface, code};
 
 /// Bump when [`build`] or [`code`] changes what a tile's surface looks like.
 const VERSION: u32 = 10;
 const MAGIC: &[u8; 4] = b"RTDG";
+/// The same for land shaped by a survey.
+const SURVEYED: &[u8; 4] = b"RTDL";
 
 fn path(data_dir: &Path, id: TileId) -> PathBuf {
     data_dir.join(format!("pack/ground/{}_{}.bin", id.x, id.y))
@@ -66,17 +68,20 @@ impl SurfaceBuilder {
     }
 
     /// Lays out one tile, and writes the surface into the pack.  Leaves files
-    /// that are up to date alone.  Returns the size of the file.
-    pub fn store(&self, tile: &Tile, data_dir: &Path) -> Result<u64> {
+    /// that are up to date alone.  Returns the size of the file.  `relief`
+    /// refines the terrain.
+    pub fn store(&self, tile: &Tile, relief: Option<&Relief>, data_dir: &Path) -> Result<u64> {
         let path = path(data_dir, tile.id);
         let print = self.fingerprint(tile)?;
-        if let Ok(old) = std::fs::read(&path)
+        // The header does not tell which survey shaped the land.
+        if relief.is_none()
+            && let Ok(old) = std::fs::read(&path)
             && check(&old, print).is_ok()
         {
             return Ok(old.len() as u64);
         }
-        let (full, coarse) = build::sheets(self, tile);
-        let mut out = MAGIC.to_vec();
+        let (full, coarse) = build::sheets(self, tile, relief);
+        let mut out = if relief.is_some() { SURVEYED } else { MAGIC }.to_vec();
         out.extend(print.to_le_bytes());
         out.extend(code::encode(&full, &coarse, &tile.terrain)?);
         rtd_core::pack::replace(&path, &out)?;
@@ -91,7 +96,10 @@ impl SurfaceBuilder {
             code::decode(body, &tile.terrain)
         };
         match read() {
-            Ok((full, coarse)) => Some(TileSurface::new(tile.id, full, coarse)),
+            Ok((full, coarse)) => Some(TileSurface {
+                surveyed: raw[..4] == *SURVEYED,
+                ..TileSurface::new(tile.id, full, coarse)
+            }),
             Err(e) => {
                 static ONCE: Once = Once::new();
                 ONCE.call_once(|| {
@@ -140,7 +148,8 @@ impl SurfaceBuilder {
 
 /// The part of a file after the header.
 fn check(raw: &[u8], print: u64) -> Result<&[u8]> {
-    ensure!(raw.len() > 12 && raw[..4] == *MAGIC, "not a stored surface");
+    let known = |m: &[u8; 4]| raw.len() > 12 && raw[..4] == *m;
+    ensure!(known(MAGIC) || known(SURVEYED), "not a stored surface");
     ensure!(raw[4..12] == print.to_le_bytes(), "out of date");
     Ok(&raw[12..])
 }

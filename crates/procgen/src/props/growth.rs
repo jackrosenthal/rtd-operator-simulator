@@ -252,7 +252,7 @@ pub(super) fn build(s: &mut Site) {
     }
     let reach = REACH * share;
     let origin = s.input.tile.id.origin().as_vec2();
-    let streams = creeks(s.input.tile);
+    let streams = creeks(s.input.tile, None);
     let paved = Paved::new(&s.input.surface.sheets);
     for i in 0..COVER_CELLS * COVER_CELLS {
         let (x, y) = (i % COVER_CELLS, i / COVER_CELLS);

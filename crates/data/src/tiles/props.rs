@@ -789,26 +789,35 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &m
     }
 }
 
-/// Plants a tree under every crown that the land cover shows and no inventory
-/// lists.  Returns false outside the survey.
-fn canopy(env: &Env, id: TileId, cover: &LandCover, props: &mut Vec<Prop>) -> bool {
+/// Centers and radii of the crowns in a tile, or `None` outside the survey.
+fn crowns(id: TileId, cover: &LandCover, most: f64) -> Option<Vec<(DVec2, f64)>> {
     /// Meters around the tile, so that crowns across a border come out whole.
     const MARGIN: f64 = 12.0;
     const CELL: f64 = 0.6;
-    /// Beyond this distance from traffic, small trees vanish behind houses.
-    const SEEN: f64 = 220.0;
     let side = ((TILE_SIZE + 2.0 * MARGIN) / CELL).ceil() as usize;
     let w = cover.window(id.origin() - MARGIN, CELL, side);
     if w.classes.iter().filter(|c| **c == class::NONE).count() > side * side / 10 {
-        return false;
+        return None;
     }
+    let mut crowns = w.crowns(most);
+    crowns.retain(|c| TileId::containing(c.0) == id);
+    Some(crowns)
+}
+
+/// Plants a tree under every crown that the land cover shows and no inventory
+/// lists.  Returns false outside the survey.
+fn canopy(env: &Env, id: TileId, cover: &LandCover, props: &mut Vec<Prop>) -> bool {
+    /// Beyond this distance from traffic, small trees vanish behind houses.
+    const SEEN: f64 = 220.0;
+    let Some(crowns) = crowns(id, cover, 5.6) else {
+        return false;
+    };
     let listed: RTree<[f64; 2]> = RTree::bulk_load(trees_of(props).map(|p| p.to_array()).collect());
-    for (c, radius) in w.crowns() {
-        if TileId::containing(c) != id
-            || listed
-                .locate_within_distance(c.to_array(), (0.8 * radius).max(2.5).powi(2))
-                .next()
-                .is_some()
+    for (c, radius) in crowns {
+        if listed
+            .locate_within_distance(c.to_array(), (0.8 * radius).max(2.5).powi(2))
+            .next()
+            .is_some()
             || radius < 2.0 && !env.in_view(c, SEEN)
         {
             continue;
@@ -847,7 +856,8 @@ fn trees_of(props: &[Prop]) -> impl Iterator<Item = DVec2> {
         .map(|p| DVec2::new(p.pos[0] as f64, p.pos[1] as f64))
 }
 
-/// Covers the hills with as many trees as the canopy survey shows.
+/// Covers the hills with the trees of the land cover, or outside that survey,
+/// with as many as the canopy survey shows.
 fn forest(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &mut Vec<Prop>) {
     const CELL: f64 = 5.0;
     /// Roads cut into slopes at least this steep, and keep the trees back.
@@ -883,6 +893,40 @@ fn forest(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &mut Ve
             .fold(f64::MAX, f64::min)
     };
     let mapped: Vec<DVec2> = trees_of(props).collect();
+    let closed = |p: DVec2| {
+        matches!(
+            env.zones.cover(p),
+            Some(AreaKind::Water | AreaKind::Parking | AreaKind::Sport)
+        ) || env.in_building(p, 1.5)
+            || mapped.iter().any(|q| q.distance(p) < 3.0)
+    };
+    let mut plant = |p: DVec2, height: f64, leafy: bool| {
+        // Round numbers compress well.
+        let p = (p * 16.0).round() / 16.0;
+        let z = (env.grader.surface(p) * 32.0).round() / 32.0;
+        if !env.on_span(p, z) {
+            let height = (height * 4.0).round() / 4.0;
+            props.push(prop(p, z, DVec2::X, tree(height, !leafy)));
+        }
+    };
+    let surveyed = env.landcover.as_ref();
+    if let Some(crowns) = surveyed.and_then(|cover| crowns(id, cover, 4.6)) {
+        for (p, radius) in crowns {
+            let creek = to_creek(p);
+            if creek < 3.5 || closed(p) || env.on_street(p, 1.8) {
+                continue;
+            }
+            let r = |s| geom::hash01((p.x * 8.0) as i64, (p.y * 8.0) as i64, s);
+            let leafy = r(5) < if creek < 13.0 { 0.45 } else { 0.02 };
+            let height = if leafy {
+                2.5 + radius * 2.0
+            } else {
+                3.0 + radius * (2.6 + 0.9 * r(4))
+            };
+            plant(p, height, leafy);
+        }
+        return;
+    }
     let n = (TILE_SIZE / CELL).round() as i64;
     let cell = TILE_SIZE / n as f64;
     for i in 0..n {
@@ -899,16 +943,8 @@ fn forest(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &mut Ve
             if creek < 4.0 || r(3) > -1.25 * (1.0 - shade).ln() {
                 continue;
             }
-            let open = !matches!(
-                env.zones.cover(p),
-                Some(AreaKind::Water | AreaKind::Parking | AreaKind::Sport)
-            );
             let cut = slope(p).length() > STEEP;
-            if !open
-                || env.on_street(p, if cut { 8.5 } else { 3.0 })
-                || env.in_building(p, 2.5)
-                || mapped.iter().any(|q| q.distance(p) < 3.0)
-            {
+            if closed(p) || env.on_street(p, if cut { 8.5 } else { 3.0 }) {
                 continue;
             }
             let leafy = r(5) < if bank { 0.6 } else { 0.02 };
@@ -918,14 +954,7 @@ fn forest(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &mut Ve
                 // Trees grow taller where they stand close.
                 4.5 + (6.5 + 8.0 * shade) * r(4).powf(0.8)
             };
-            // Round numbers compress well.
-            let p = (p * 16.0).round() / 16.0;
-            let z = (env.grader.surface(p) * 32.0).round() / 32.0;
-            if env.on_span(p, z) {
-                continue;
-            }
-            let height = (height * 4.0).round() / 4.0;
-            props.push(prop(p, z, DVec2::X, tree(height, !leafy)));
+            plant(p, height, leafy);
         }
     }
 }

@@ -21,21 +21,31 @@ pub struct Creek {
 const STEP: f64 = 4.0;
 /// Width of the bank, and the water's depth.
 const BANK: f64 = 2.4;
-const DEPTH: f64 = 0.55;
+pub const DEPTH: f64 = 0.55;
 
-pub fn creeks(tile: &Tile) -> Vec<Creek> {
+/// Steeper beds in the mountains stay dry for most of the year.
+const GULCH: f64 = 0.14;
+
+/// `height` tells the height of the land where the tile's terrain is too coarse.
+pub fn creeks(tile: &Tile, height: Option<&dyn Fn(DVec2) -> f64>) -> Vec<Creek> {
     let origin = tile.id.origin();
+    let mountains = height.is_some();
     tile.lines
         .iter()
         .filter(|l| l.kind == LineKind::Stream)
         .filter_map(|l| {
             let line: Vec<DVec2> = l.points.iter().map(|&p| xy(p) - origin).collect();
-            creek(&line, &tile.terrain)
+            let height = |p| height.map_or_else(|| elevation(&tile.terrain, p), |h| h(p));
+            let creek = creek(&line, height)?;
+            // Gulches carry water for a few days in spring.
+            let fall = (creek.z[0] - creek.z[creek.z.len() - 1]).abs();
+            let length = cumulative(&creek.p).last().copied()?;
+            (!mountains || fall < GULCH * length).then_some(creek)
         })
         .collect()
 }
 
-fn creek(line: &[DVec2], terrain: &[f32]) -> Option<Creek> {
+fn creek(line: &[DVec2], height: impl Fn(DVec2) -> f64) -> Option<Creek> {
     let s = cumulative(line);
     let len = s[s.len() - 1];
     if len < 6.0 {
@@ -59,7 +69,7 @@ fn creek(line: &[DVec2], terrain: &[f32]) -> Option<Creek> {
             (-6..=6)
                 .map(|k| {
                     let o = k as f64 * 1.5;
-                    (elevation(terrain, p[i] + n[i] * o) + o.abs() * 0.06, o)
+                    (height(p[i] + n[i] * o) + o.abs() * 0.06, o)
                 })
                 .min_by(|a, b| a.0.total_cmp(&b.0))
                 .map_or(0.0, |x| x.1)
@@ -76,7 +86,7 @@ fn creek(line: &[DVec2], terrain: &[f32]) -> Option<Creek> {
     for i in 0..=count {
         p[i] += n[i] * shift[i];
     }
-    let mut z: Vec<f64> = p.iter().map(|&q| elevation(terrain, q)).collect();
+    let mut z: Vec<f64> = p.iter().map(|&q| height(q)).collect();
     ease(&mut z, 3);
     let grade = (z[0] - z[count]).abs() / len;
     // Creeks in the mountains are wide, and gulches run steeply.

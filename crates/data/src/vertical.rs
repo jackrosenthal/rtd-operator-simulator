@@ -419,8 +419,11 @@ fn level_across(lines: &[Line], index: &SegIndex, ground: Vec<Vec<f64>>) -> Vec<
 
 /// `follow` ties samples of one line to a point along another, for tracks
 /// laid in a street: `(line, sample) -> (line, segment, parameter)`.
+///
+/// `ground` returns the height of the land under a road.
 pub fn solve(
     dem: &Raster,
+    ground: impl Fn(DVec2) -> f64 + Sync,
     lines: &mut [Line],
     strands: &[Strand],
     nodes: usize,
@@ -439,7 +442,7 @@ pub fn solve(
     tracing::debug!("crossings {:?}", t0.elapsed());
     let ground: Vec<Vec<f64>> = lines
         .par_iter()
-        .map(|l| l.pts.iter().map(|p| dem.at(*p)).collect())
+        .map(|l| l.pts.iter().map(|p| ground(*p)).collect())
         .collect();
     let ground = level_across(lines, &index, ground);
     // Tracks at a station pull on each other, since each has bridges and
@@ -1008,7 +1011,14 @@ mod tests {
             line(4, 5, DVec2::new(1.0, -301.0), DVec2::new(1.0, 300.0), false),
         ];
         let strands = vec![vec![(0, true), (1, true), (2, true)], vec![(3, true)]];
-        let r = solve(&dem, &mut lines, &strands, 6, &HashMap::new());
+        let r = solve(
+            &dem,
+            |p| dem.at(p),
+            &mut lines,
+            &strands,
+            6,
+            &HashMap::new(),
+        );
         assert_eq!((r.crossings, r.short.len(), r.steep), (1, 0, 0));
         let far = |z: &f64| (z - 1600.0).abs();
         assert!(lines[3].z.iter().map(far).fold(0.0, f64::max) < 0.2);

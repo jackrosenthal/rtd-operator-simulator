@@ -8,6 +8,7 @@ use rtd_core::curbs::Curb;
 use super::creek::Creek;
 use super::junction::{Ramp, lowered};
 use super::plan::{Contour, Lookup, Region, unsnap};
+use super::relief::Relief;
 use super::ribbon::{Cap, Ribbon, smooth};
 
 pub const CURB: f64 = 0.15;
@@ -24,6 +25,8 @@ pub const CROWN: f64 = 0.02;
 const LEVEL: (f64, f64) = (1.6, 3.6);
 const BLEND: (f64, f64) = (4.6, 6.5);
 const REACH: f64 = LEVEL.1 + BLEND.1 + 2.0;
+/// The same for roads without curbs where a survey shows the shoulder.
+const SURVEYED: (f64, f64) = (1.2, 2.4);
 
 /// Meters from a deck within which other roads lose their pull on the height.
 const PIN: f64 = 24.0;
@@ -159,6 +162,8 @@ pub struct Field<'a> {
     pub tracks: &'a [Track],
     pub ramps: Vec<Ramp>,
     pub terrain: Option<&'a [f32]>,
+    /// Finer heights, in place of the terrain's.
+    pub relief: Option<&'a Relief>,
     creeks: &'a [Creek],
     apron: Apron,
     curbs: &'a [Curb],
@@ -245,6 +250,7 @@ impl<'a> Field<'a> {
             tracks,
             ramps,
             terrain,
+            relief: None,
             creeks,
             apron,
             curbs,
@@ -258,7 +264,7 @@ impl<'a> Field<'a> {
         let Some(t) = self.terrain else {
             return f64::NAN;
         };
-        let z = elevation(t, p);
+        let z = self.relief.map_or_else(|| elevation(t, p), |r| r.at(p));
         self.creeks.iter().fold(z, |z, c| c.carve(p, z))
     }
 
@@ -467,7 +473,11 @@ impl<'a> Field<'a> {
             s.trench = trench / total > 0.5;
             let m = s.street.min(s.minor);
             let pick = |(open, curb): (f64, f64)| open + (curb - open) * s.curb;
-            s.near = smooth(1.0 - (m - pick(LEVEL)) / pick(BLEND));
+            let (level, blend) = match self.relief {
+                Some(_) => ((SURVEYED.0, LEVEL.1), (SURVEYED.1, BLEND.1)),
+                None => (LEVEL, BLEND),
+            };
+            s.near = smooth(1.0 - (m - pick(level)) / pick(blend));
             if let Some(m) = self.curbs.iter().find_map(|c| c.beyond(p)) {
                 (s.street, s.near) = (m, 1.0);
             }

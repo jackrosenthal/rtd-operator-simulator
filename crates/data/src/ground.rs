@@ -7,12 +7,25 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::Result;
 use rayon::prelude::*;
+use rtd_core::geo::TileId;
 use rtd_core::pack;
 use rtd_core::world::Tile;
 use rtd_world::surface::SurfaceBuilder;
 use tracing::info;
 
-/// Works from the packs alone, and skips tiles that are up to date.
+use crate::lidar::Lidar;
+
+/// The tile that a file of the pack holds.
+fn id(path: &Path) -> Option<TileId> {
+    let (x, y) = path.file_stem()?.to_str()?.split_once('_')?;
+    Some(TileId {
+        x: x.parse().ok()?,
+        y: y.parse().ok()?,
+    })
+}
+
+/// Works from the packs and the survey of the mountains, and skips tiles that
+/// are up to date.
 pub fn build(data: &Path) -> Result<()> {
     let pack_dir = data.join("pack");
     let builder = SurfaceBuilder::new(
@@ -28,10 +41,20 @@ pub fn build(data: &Path) -> Result<()> {
             fs::remove_file(old.path())?;
         }
     }
+    let mut lidar = Lidar::open(&data.join("sources"))?;
+    let surveyed: Vec<Tile> = tiles
+        .par_iter()
+        .filter(|p| id(p).is_some_and(|id| lidar.holds(id)))
+        .map(|p| pack::load(p))
+        .collect::<Result<_>>()?;
+    lidar.cover(surveyed.iter());
     let bytes = AtomicU64::new(0);
     tiles.par_iter().try_for_each(|path| -> Result<()> {
         let tile: Tile = pack::load(path)?;
-        bytes.fetch_add(builder.store(&tile, data)?, Ordering::Relaxed);
+        bytes.fetch_add(
+            builder.store(&tile, lidar.relief(&tile)?.as_ref(), data)?,
+            Ordering::Relaxed,
+        );
         Ok(())
     })?;
     info!(

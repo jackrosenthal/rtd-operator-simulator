@@ -15,6 +15,7 @@ use super::field::{
 };
 use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, area, shape, unsnap};
+use super::relief::{self, Nearness, Relief};
 use super::ribbon::{Cap, Drift, Ribbon, continuation, drivable, minor, street, xy};
 use super::{Ground, Level, Sheet, SurfaceBuilder, Triangle};
 
@@ -40,6 +41,11 @@ const CEILING: f64 = 6.6;
 /// Meters by which the coarse sheet may miss the height of open land.  Misses
 /// add up between neighbors.
 const SLACK: f64 = 0.15;
+/// Meters by which a sheet may miss a survey beside a street, and what each
+/// meter away from the street adds.
+const ROUGHNESS: (f64, f64) = (0.3, 0.022);
+/// The same for the coarse sheet, and far from every street.
+const FAR_ROUGHNESS: (f64, f64, f64) = (1.3, 0.014, 5.0);
 /// Longest side of a triangle along a road, so that grades stay smooth.
 const STEP: f64 = 8.0;
 pub(super) const MARGIN: f64 = 70.0;
@@ -49,6 +55,7 @@ const DOWNTOWN: f64 = 9000.0;
 struct Inputs<'a> {
     builder: &'a SurfaceBuilder,
     tile: &'a Tile,
+    relief: Option<&'a Relief>,
     origin: DVec2,
     part: u32,
     level: Level,
@@ -59,7 +66,12 @@ struct Inputs<'a> {
 }
 
 /// Sheets in full detail, and without curbs, gutters, and ramps.
-pub fn sheets(b: &SurfaceBuilder, tile: &Tile) -> (Vec<Sheet>, Vec<Sheet>) {
+/// `relief` holds finer heights than the tile, where there are any.
+pub fn sheets(
+    b: &SurfaceBuilder,
+    tile: &Tile,
+    relief: Option<&Relief>,
+) -> (Vec<Sheet>, Vec<Sheet>) {
     let origin = tile.id.origin();
     let (lo, hi) = (origin - MARGIN, origin + TILE_SIZE + MARGIN);
     let (roads, rails) = (b.road_index.within(lo, hi), b.rail_index.within(lo, hi));
@@ -102,6 +114,7 @@ pub fn sheets(b: &SurfaceBuilder, tile: &Tile) -> (Vec<Sheet>, Vec<Sheet>) {
         Inputs {
             builder: b,
             tile,
+            relief,
             origin,
             part: group,
             level,
@@ -735,7 +748,15 @@ impl Inputs<'_> {
             deck,
             areas,
             ramps,
-            creeks: if base { creeks(self.tile) } else { vec![] },
+            creeks: if base {
+                let height = self.relief.map(|r| |p| r.at(p));
+                creeks(
+                    self.tile,
+                    height.as_ref().map(|h| h as &dyn Fn(DVec2) -> f64),
+                )
+            } else {
+                vec![]
+            },
             curbs,
             bores: if base {
                 self.bores()
@@ -955,7 +976,7 @@ impl Inputs<'_> {
                 })
                 .collect(),
         };
-        let field = Field::new(
+        let mut field = Field::new(
             &l.ribbons,
             &l.tracks,
             ramps,
@@ -964,6 +985,7 @@ impl Inputs<'_> {
             Apron::new(&l.apron),
             &l.curbs,
         );
+        field.relief = self.relief.filter(|_| base);
 
         // Points that only shape the height.
         let mut points: Vec<DVec2> = Vec::new();
@@ -1019,6 +1041,30 @@ impl Inputs<'_> {
                 }
             }
         }
+        if let Some(relief) = self.relief.filter(|_| base) {
+            let near = self.streets();
+            let far = FAR_ROUGHNESS;
+            let (finest, slack) = if full {
+                (1, ROUGHNESS)
+            } else {
+                (4, (far.0, far.1))
+            };
+            let slack = |p| {
+                let d = near.at(p);
+                if d < relief::FAR {
+                    slack.0 + slack.1 * d
+                } else {
+                    far.2
+                }
+            };
+            let open = |p: &DVec2| {
+                let l = &labels;
+                ![&l.back, &l.street, &l.gravel]
+                    .iter()
+                    .any(|l| l.contains(*p))
+            };
+            points.extend(relief.points(finest, slack).into_iter().filter(open));
+        }
         for &r in &l.drawn {
             let r = &l.ribbons[r];
             points.extend(resample(&r.p, step));
@@ -1047,9 +1093,28 @@ impl Inputs<'_> {
         lines.push(&l.bores);
         let mut sheet = self.mesh(&field, &labels, &lines, shared, points, step);
         if base && !full {
-            sink(&mut sheet);
+            sink(&mut sheet, self.relief);
         }
         sheet
+    }
+
+    /// Distances from the streets around the tile.
+    fn streets(&self) -> Nearness {
+        let (lo, hi) = (
+            self.origin - relief::FAR,
+            self.origin + TILE_SIZE + relief::FAR,
+        );
+        let g = &*self.builder.roads;
+        let lines: Vec<Vec<DVec2>> = self
+            .builder
+            .road_index
+            .within(lo, hi)
+            .into_iter()
+            .map(|e| &g.edges[e as usize])
+            .filter(|e| street(e.class) && !e.tunnel)
+            .map(|e| e.points.iter().map(|&p| xy(p) - self.origin).collect())
+            .collect();
+        Nearness::new(lines.iter().map(|l| &l[..]))
     }
 
     /// Meters to run past the mouth of a bridge or a tunnel, to close the
@@ -1833,7 +1898,7 @@ fn clip(a: DVec2, b: DVec2, size: f64) -> Option<(DVec2, DVec2)> {
 
 /// Puts open land below the fine sheet, on which even a slight rise would cast
 /// a shadow.
-fn sink(s: &mut Sheet) {
+fn sink(s: &mut Sheet, relief: Option<&Relief>) {
     let open = |g| matches!(g, Ground::Land(k) if k != Some(AreaKind::Water));
     let side = TILE_SIZE as f32;
     let mut free: Vec<bool> = s
@@ -1847,7 +1912,8 @@ fn sink(s: &mut Sheet) {
         }
     }
     for (p, _) in s.positions.iter_mut().zip(free).filter(|(_, f)| *f) {
-        p.z -= SLACK as f32;
+        let low = relief.map(|r| r.floor(p.truncate().as_dvec2(), 2) as f32);
+        p.z = low.map_or(p.z, |z| z.min(p.z)) - SLACK as f32;
     }
 }
 
