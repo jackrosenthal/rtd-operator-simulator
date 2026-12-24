@@ -967,7 +967,11 @@ impl Traffic {
         let near = |p: DVec2| ways.iter().any(|w| apart(p, w) < w.2 + CAR);
         let count = ((curb.len() - 14.0) / STALL).max(0.0) as usize;
         let free: Arc<[bool]> = (0..count)
-            .map(|k| (0..3).all(|n| !near(curb.at(stall(k) - 2.4 * n as f64).0.truncate())))
+            .map(|k| {
+                // On a bend, the ends of a car stand off the curb's line.
+                let (p, t) = curb.at(stall(k));
+                (0..3).all(|n| !near(p.truncate() - t * (2.4 * n as f64)))
+            })
             .collect();
         self.flow.stalls.insert(road, free.clone());
         free
