@@ -10,11 +10,12 @@ use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
 use crate::DT;
+use crate::course::Course;
 use crate::geom::{Rect, xy};
 use crate::signals::WalkSign;
 use crate::space::{Body, Owner};
 use crate::streets::{Hub, Road};
-use crate::traffic::{PlayerKind, Traffic};
+use crate::traffic::{Cause, PlayerKind, Traffic};
 use crate::vehicle::Kind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -237,6 +238,24 @@ fn minor(c: RoadClass) -> bool {
         c,
         RoadClass::Service | RoadClass::Alley | RoadClass::ParkingAisle
     )
+}
+
+/// Where a vehicle is about to go.
+struct Swath<'a> {
+    course: &'a Course,
+    x: f64,
+    half: f64,
+}
+
+impl Swath<'_> {
+    /// Whether the vehicle passes over or close to a place within `far` meters.
+    fn covers(&self, q: DVec2, far: f64) -> bool {
+        (0..=far as u32).any(|k| {
+            let (c, along) = self.course.at(self.x + f64::from(k));
+            let r = q - c.truncate();
+            r.dot(along).abs() <= 1.0 && along.perp_dot(r).abs() <= self.half + 0.9
+        })
+    }
 }
 
 /// People on foot by hour, relative to noon.  Assumed.
@@ -1092,6 +1111,7 @@ impl Traffic {
         let next = m.crosses.iter().find(|c| c.to > m.s).copied();
         let crossing = next.filter(|c| c.from <= m.s);
         let mut waits = false;
+        let mut yields = false;
         if let Some(c) = crossing {
             speed *= 1.1;
             let sign = c.sign.and_then(|s| self.walk_sign(s));
@@ -1140,16 +1160,25 @@ impl Traffic {
                 half: DVec2::splat(1.5),
             };
             let car = self.space.vehicle_at(&toes, w.position.z);
-            if left < 3.0 && car.is_some_and(|v| v.length() > 0.5) {
+            let cuts = left < 3.0 && car.is_some_and(|v| v.length() > 0.5);
+            let way = (m.wait > 3.0 && left < 7.0)
+                .then(|| self.barred(w))
+                .flatten();
+            if let Some(d) = way.as_ref().and_then(|w| self.aside_of(m, w)) {
+                m.detour = m.shift + d;
+            }
+            yields = way.is_some();
+            if cuts || yields {
                 speed = 0.0;
                 // Not back into the street which was just crossed.
                 let island = m.crosses.iter().filter(|o| o.to <= c.from);
                 let island = island.map(|o| o.to).fold(0.0, f64::max);
                 m.s = (m.s - 2.0 * DT).max(island.min(m.s));
-                m.back = (c.from - m.s).clamp(m.back, 5.0);
+                let most = if yields { 8.0 } else { 5.0 };
+                m.back = m.back.max((c.from - m.s).min(most));
             }
         }
-        if crossing.is_none() && self.held_up(w, m) {
+        if crossing.is_none() && !yields && self.held_up(w, m) {
             speed = 0.0;
         }
         let t = m.at(m.s).1;
@@ -1220,6 +1249,51 @@ impl Traffic {
         let step = step.clamp_length_max((m.pace * 1.6).max(1.6) * DT);
         let to = (w.position.truncate() + step).extend(to.z);
         self.pose(w, to, t.to_angle(), world);
+    }
+
+    /// The way of a vehicle which waits for someone at the curb to get out of
+    /// the way.
+    fn barred(&self, w: &Walker) -> Option<Swath<'_>> {
+        let near = |p: DVec3, speed: f64| {
+            speed < 0.5
+                && (w.position - p).truncate().length() < 6.0
+                && (w.position.z - p.z).abs() < 3.0
+        };
+        let here = w.position.truncate();
+        let mut others = self.vehicles.iter().zip(&self.drivers);
+        let other = others.find_map(|(v, d)| {
+            let way = Swath {
+                course: &d.course,
+                x: d.x,
+                half: v.sections[0].width / 2.0,
+            };
+            let waits = matches!(d.cause, Cause::Behind(Owner::Walker(_)));
+            (waits && near(v.front(), v.speed) && way.covers(here, 5.0)).then_some(way)
+        });
+        other.or_else(|| {
+            let p = self.player.as_ref().filter(|p| !p.doors_open)?;
+            let way = Swath {
+                course: self.player_course.as_ref()?,
+                x: self.player_x,
+                half: p.sections.first()?.half.y,
+            };
+            (near(p.position, p.speed) && way.covers(here, 5.0)).then_some(way)
+        })
+    }
+
+    /// How far to step aside to be out of a vehicle's way.
+    fn aside_of(&self, m: &Mind, way: &Swath) -> Option<f64> {
+        let (p, t) = m.at(m.s);
+        let spots = (0..=8).flat_map(|k| [f64::from(k) * 0.8, f64::from(k) * -0.8]);
+        spots.into_iter().find(|d| {
+            let q = p.truncate() + t.perp() * (m.aside + m.shift + d);
+            let spot = Rect {
+                center: q,
+                axis: t,
+                half: DVec2::splat(0.3),
+            };
+            self.space.vehicle_at(&spot, p.z).is_none() && !way.covers(q, 16.0)
+        })
     }
 
     /// Whether a vehicle stands right ahead.  Looks for a way around.
