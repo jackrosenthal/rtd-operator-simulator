@@ -3,7 +3,7 @@
 
 use glam::{DVec3, Vec2, Vec3};
 use rtd_core::geo;
-use rtd_core::world::{RoadClass, RoadGraph, Roof};
+use rtd_core::world::{BuildingKind, RoadClass, RoadGraph, Roof};
 use rtd_render::Surface;
 
 use super::Ctx;
@@ -108,8 +108,10 @@ impl Skyway {
         let length: f32 = inside.iter().map(|[a, b]| a.distance(*b)).sum();
         let (_, _, half) = bounding_box(&l.outer);
         let high = inside.iter().map(|p| p[0].z).fold(f32::MIN, f32::max) - l.base;
-        // A house beside a tall bridge is far lower than the deck.
-        if length < 0.7 * half.x || high < OPEN + 0.5 || l.height < 0.5 * high {
+        // A house beside a tall bridge is far lower than the deck.  Mapped
+        // roofs often lack a height.
+        let beside = l.height < 0.5 * high && l.kind() != BuildingKind::Shelter;
+        if length < 0.7 * half.x || high < OPEN + 0.5 || beside {
             return None;
         }
         let open = inside
