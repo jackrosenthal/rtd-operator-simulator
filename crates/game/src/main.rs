@@ -43,6 +43,14 @@ struct Cli {
     /// With --screenshot, list what each source of the picture costs.
     #[arg(long)]
     costs: bool,
+    /// With --screenshot, frames to gather light over: 4 for a quick check, and
+    /// 16 or more to judge light or to show the picture to others.
+    #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u32).range(1..), conflicts_with = "screen")]
+    frames: u32,
+    /// With --screenshot, keep driving at 60 frames per second meanwhile, and
+    /// write the last four frames, e.g., out-29.png to out-32.png.
+    #[arg(long, requires = "screenshot", conflicts_with = "screen")]
+    moving: bool,
     /// Let the computer drive without pictures, and report the results.
     #[arg(long)]
     autopilot: bool,
@@ -211,6 +219,8 @@ fn main() -> Result<()> {
             after: cli.after,
             at: cli.at,
             costs: cli.costs,
+            frames: cli.frames,
+            moving: cli.moving,
         };
         return headless::screenshot(&catalog, &config, &cli.work, &shot);
     }

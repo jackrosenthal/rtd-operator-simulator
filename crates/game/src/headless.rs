@@ -180,7 +180,13 @@ pub struct Shot {
     pub at: Option<f64>,
     /// Whether to list what each source costs.
     pub costs: bool,
+    pub frames: u32,
+    /// Whether the vehicle drives on from frame to frame.
+    pub moving: bool,
 }
+
+/// Frames which a moving picture writes.
+const WRITTEN: u32 = 4;
 
 pub fn catalog(dir: &Path) -> Result<Catalog> {
     Catalog::load(dir).with_context(|| {
@@ -246,21 +252,45 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     view.finish(&sim);
     view.update(&sim, &devices, 1.0, 1.0, Vec::new());
     view.renderer.flush_uploads();
-    // From here on, time stands still for the simulation and for the pictures.
+    // From here on, time stands still unless the vehicle moves.
     let mut frame = std::time::Duration::ZERO;
     // Upscaling gathers detail over many frames, all at one resolution.
     let mut settings = view.renderer.settings().clone();
     settings.frame_budget = 0.0;
-    let frames = if settings.render_scale < 1.0 { 32 } else { 4 };
+    let frames = if settings.render_scale < 1.0 {
+        shot.frames.max(32)
+    } else {
+        shot.frames
+    };
     view.renderer.set_settings(settings);
-    for _ in 0..frames {
+    for i in 1..=frames {
+        let mut events = Vec::new();
+        let mut dt = STILL;
+        if shot.moving {
+            dt = 1.0 / 60.0;
+            for _ in 0..(f64::from(dt) / rtd_physics::DT).round() as u32 {
+                sim.step();
+            }
+            let status = sim.ops.status();
+            devices.update(&mut sim, &status, &[], f64::from(dt));
+            if i % 60 == 0 {
+                events = sim.stream_all(radius);
+            }
+        }
         let start = Instant::now();
-        view.update(&sim, &devices, 1.0, STILL, Vec::new());
+        view.update(&sim, &devices, 1.0, dt, events);
         frame = start.elapsed();
         let camera = view.camera(&sim, 1.0);
         view.render(&camera, 0.016, capture.target(), |_| {});
+        if shot.moving && i + WRITTEN > frames {
+            let stem = shot.path.file_stem().unwrap_or_default();
+            let name = format!("{}-{i}.png", stem.to_string_lossy());
+            capture.save_png(&gpu, &shot.path.with_file_name(name))?;
+        }
     }
-    capture.save_png(&gpu, &shot.path)?;
+    if !shot.moving {
+        capture.save_png(&gpu, &shot.path)?;
+    }
     if shot.costs {
         // Mirrors and shadows take turns, so one frame does not tell all.
         const FRAMES: u32 = 4;
