@@ -462,6 +462,100 @@ pub enum PropKind {
     PowerTower,
     /// Warns drivers on a freeway where buses use the shoulder.
     BusShoulderSign,
+    SignBridge(Box<SignBridge>),
+}
+
+/// Beam over a freeway which carries signs.  The prop stands on the ground at
+/// the first post.  Places along the beam are in meters to the right, as seen
+/// by a viewer whom the prop faces.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SignBridge {
+    pub from: f32,
+    pub to: f32,
+    /// Middle of the beam over the prop.
+    pub height: f32,
+    /// Place of each post, and the ground there over the prop.
+    pub posts: Vec<[f32; 2]>,
+    /// A flat truss instead of a round pipe with bent corners.
+    pub truss: bool,
+    pub panels: Vec<BridgePanel>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BridgePanel {
+    /// Middle of the panel along the beam.
+    pub at: f32,
+    pub width: f32,
+    /// Turned to the traffic on the other side of the beam.
+    pub back: bool,
+    pub face: PanelFace,
+}
+
+/// In texts, brackets hold a route's shield, e.g., `[US 36]`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum PanelFace {
+    Guide {
+        color: PanelColor,
+        rows: Vec<String>,
+        /// Side of a large arrow which points up and to that side.
+        arrow: Option<Side>,
+        /// Yellow strip along the bottom.
+        strip: Option<String>,
+        /// Small panel on top.
+        tab: Option<String>,
+    },
+    /// Green sign over several lanes, with a column for each way.
+    Split {
+        columns: Vec<SignColumn>,
+    },
+    /// Destinations, with `|` between lines, and what the display beside says.
+    Toll {
+        prices: Vec<[String; 2]>,
+    },
+    /// Large display for messages.
+    Board,
+    Catwalk,
+    /// Display over one lane, on the beam or below.
+    Lane {
+        hung: bool,
+    },
+    /// Larger display over the shoulder, on the beam or low on the post.
+    Shoulder {
+        hung: bool,
+    },
+    Camera,
+    /// Frame with antennas which read the transponders of cars.
+    Reader,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SignColumn {
+    pub width: f32,
+    pub rows: Vec<String>,
+    /// Arrow at the foot, `↑`, `↱`, or `⑂` for both, with words on yellow
+    /// patches beside.
+    pub foot: String,
+    /// A line parts this column from the one to the left.
+    #[serde(default)]
+    pub line: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PanelColor {
+    #[default]
+    Green,
+    Blue,
+    White,
+    /// Green below a yellow head which says "TOLL".
+    Toll,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    Left,
+    Right,
 }
 
 /// Coarse terrain out to the Continental Divide, for the skyline.

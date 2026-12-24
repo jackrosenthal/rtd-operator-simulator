@@ -1,0 +1,872 @@
+# Sign bridges and toll gantries over US 36, from Pecos Street to Table Mesa.
+#
+# `beam` holds the ends of the beam, latitude and longitude, from the westbound
+# side to the eastbound side.  `posts` and `at` count meters from the first end,
+# `at` to the middle of a panel.  A post at an end carries on into the beam in a
+# bend.  `height` is that of the beam's middle over the pavement below.  All were
+# measured in the USGS lidar survey CO_DRCOG_2020.
+#
+# `text` is the date of the photo which shows the words (Panoramax and
+# KartaView), or "standard" where no photo shows them, and the usual words for
+# the place stand in.  Brackets hold a route's shield, and `|` splits a line.
+# A price without a photo that shows the display lit is the shortest trip's.
+
+[[bridge]]
+beam = [[39.828858, -104.999668], [39.828672, -104.999744]]
+posts = [0.0, 21.7]
+height = 8.5
+signs = [
+  { at = 11.8, faces = "eastbound", kind = "split", columns = [
+    { width = 2.6, rows = ["EAST", "[I-270] [I-76]"], foot = "↑" },
+    { width = 2.3, rows = ["NORTH", "[I-25]"], foot = "⑂" },
+    { width = 4.2, rows = ["SOUTH", "[I-25]"], foot = "EXIT ↱ ONLY", line = true },
+  ], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.829034, -104.999597], [39.828945, -104.999633]]
+posts = [10.4]
+height = 8.1
+signs = [
+  { at = 1.8, width = 2.5, faces = "westbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "standard" },
+]
+
+[[bridge]]
+beam = [[39.830022, -105.002698], [39.829821, -105.002793]]
+posts = [0.0, 18.5]
+height = 8.7
+signs = [
+  { at = 4.7, width = 3.6, faces = "westbound", kind = "guide", rows = ["Pecos", "Street"], strip = "EXIT ↗ ONLY", text = "2018-09-23" },
+  { at = 8.4, faces = "westbound", kind = "lane", hung = true },
+  { at = 12.2, faces = "westbound", kind = "lane", hung = true },
+  { at = 13.8, width = 4.6, faces = "westbound", kind = "guide", rows = ["[US 287]", "Federal Blvd", "EXIT 1 MILE"], text = "2018-09-23" },
+  { at = 15.4, faces = "westbound", kind = "lane", hung = true },
+  { at = 22.3, width = 3.2, faces = "westbound", kind = "guide", color = "white", rows = ["HOV 3+", "3 OR MORE PERSONS", "PER VEHICLE", "NO TOLL WITH", "HOV TRANSPONDER"], text = "2018-09-23" },
+]
+
+[[bridge]]
+beam = [[39.830904, -105.006751], [39.830673, -105.006843]]
+posts = [0.0, 26.8]
+height = 8.1
+signs = [
+  { at = 2.3, faces = "eastbound", kind = "camera" },
+  { at = 7.6, width = 7.7, faces = "eastbound", kind = "toll", prices = [["Downtown", "CLOSED"]], text = "2025-10-06" },
+  { at = 14.3, faces = "eastbound", kind = "camera" },
+  { at = 16.3, faces = "eastbound", kind = "camera" },
+  { at = 18.3, faces = "eastbound", kind = "camera" },
+  { at = 20.3, faces = "eastbound", kind = "camera" },
+  { at = 22.3, faces = "eastbound", kind = "camera" },
+]
+
+[[bridge]]
+beam = [[39.832015, -105.010610], [39.831761, -105.010710]]
+posts = [0.0, 29.5]
+height = 8.4
+signs = [
+  { at = 9.1, width = 5.5, faces = "eastbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2025-10-06" },
+  { at = 14.1, width = 4.5, faces = "eastbound", kind = "guide", rows = ["[I-25]", "Denver", "Ft Collins", "JCT 1¼ MILES"], text = "2025-10-06" },
+  { at = 18.5, width = 4.2, faces = "eastbound", kind = "guide", rows = ["Pecos", "Street"], strip = "EXIT ↗ ONLY", text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.832445, -105.011142], [39.832208, -105.011255]]
+posts = [0.0, 28.1]
+height = 10.0
+signs = [
+  { at = 4.6, width = 5.5, faces = "westbound", kind = "catwalk" },
+  { at = 10.0, faces = "westbound", kind = "lane", hung = true },
+  { at = 11.2, width = 8.2, faces = "westbound", kind = "board" },
+  { at = 14.6, faces = "westbound", kind = "lane", hung = true },
+  { at = 19.0, faces = "westbound", kind = "lane", hung = true },
+  { at = 19.8, width = 7.7, faces = "westbound", kind = "toll", prices = [["Sheridan Blvd", "$0.35"], ["Church Ranch|Blvd/104th Ave", "$0.70"]], text = "2018-09-23" },
+  { at = 24.8, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.834115, -105.016911], [39.833867, -105.017033]]
+posts = [0.0, 29.5]
+height = 9.1
+signs = [
+  { at = 8.0, width = 5, faces = "westbound", kind = "guide", rows = ["[US 287]", "Federal Blvd"], strip = "EXIT ↓ ONLY", text = "2018-09-23" },
+  { at = 11.3, faces = "westbound", kind = "lane", hung = true },
+  { at = 15.1, faces = "westbound", kind = "lane", hung = true },
+  { at = 19.3, faces = "westbound", kind = "lane", hung = true },
+  { at = 19.7, width = 5.5, faces = "westbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2018-09-23" },
+  { at = 23.8, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.835645, -105.022924], [39.835364, -105.023065]]
+posts = [8.0, 33.5]
+height = 9.3
+signs = [
+  { at = 13.4, width = 7.3, faces = "eastbound", kind = "toll", prices = [["[I-25] Downtown", "CLOSED"]], text = "2025-10-06" },
+  { at = 13.6, faces = "eastbound", kind = "lane", hung = true },
+  { at = 18.5, faces = "eastbound", kind = "lane", hung = true },
+  { at = 18.6, width = 3.4, faces = "eastbound", kind = "guide", rows = ["JUNCTION", "[I-76] EAST", "2¼ MILES"], tab = "EXIT 1", text = "2025-10-06" },
+  { at = 22.2, width = 3.4, faces = "eastbound", kind = "guide", rows = ["JUNCTION", "[I-25]", "2 MILES"], text = "2025-10-06" },
+  { at = 22.3, faces = "eastbound", kind = "lane", hung = true },
+  { at = 25.4, faces = "eastbound", kind = "camera" },
+  { at = 2.0, width = 2.5, faces = "westbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "standard" },
+]
+
+[[bridge]]
+beam = [[39.836229, -105.024168], [39.835959, -105.024284]]
+posts = [0.0, 31.6]
+height = 7.6
+signs = [
+  { at = 8.4, faces = "westbound", kind = "shoulder" },
+  { at = 13.3, faces = "westbound", kind = "lane" },
+  { at = 16.8, faces = "westbound", kind = "lane" },
+  { at = 20.8, faces = "westbound", kind = "lane" },
+  { at = 25.3, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.838029, -105.031369], [39.837744, -105.031493]]
+posts = [5.7, 33.4]
+height = 8.8
+signs = [
+  { at = 13.7, width = 2.5, faces = "eastbound", kind = "reader" },
+  { at = 21.7, width = 8, faces = "eastbound", kind = "guide", rows = ["[US 287]", "Federal Blvd"], arrow = "right", text = "standard" },
+  { at = 3.0, width = 2, faces = "westbound", kind = "reader" },
+]
+
+[[bridge]]
+beam = [[39.841331, -105.038495], [39.841160, -105.038683]]
+posts = [0.0, 24.9]
+height = 8.9
+signs = [
+  { at = 5.8, faces = "eastbound", kind = "lane", hung = true },
+  { at = 10.7, faces = "eastbound", kind = "lane", hung = true },
+  { at = 14.3, faces = "eastbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.842849, -105.040319], [39.842688, -105.040556]]
+posts = [0.0, 27.0]
+height = 7.9
+signs = [
+  { at = 5.5, width = 2.5, faces = "eastbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2025-10-06" },
+  { at = 12.4, width = 8.2, faces = "eastbound", kind = "board" },
+  { at = 22.0, width = 9, faces = "eastbound", kind = "catwalk" },
+]
+
+[[bridge]]
+beam = [[39.844710, -105.041807], [39.844557, -105.042061]]
+posts = [0.0, 27.5]
+height = 9.1
+signs = [
+  { at = 5.5, width = 10, faces = "westbound", kind = "catwalk" },
+  { at = 9.8, faces = "westbound", kind = "lane", hung = true },
+  { at = 13.3, faces = "westbound", kind = "lane", hung = true },
+  { at = 14.5, width = 7.7, faces = "westbound", kind = "board" },
+  { at = 17.1, faces = "westbound", kind = "lane", hung = true },
+  { at = 21.1, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.844479, -105.042189], [39.844401, -105.042322]]
+posts = [14.3]
+height = 7.7
+signs = [
+  { at = 2.8, width = 5, faces = "eastbound", kind = "guide", rows = ["✈ Denver", "Int'l Airport", "USE EAST [I-270] TO EAST [I-70]"], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.846361, -105.043693], [39.846147, -105.044059]]
+posts = [14.7, 39.3]
+height = 9.0
+signs = [
+  { at = 21.0, faces = "eastbound", kind = "lane", hung = true },
+  { at = 25.0, faces = "eastbound", kind = "lane", hung = true },
+  { at = 25.1, width = 5, faces = "eastbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2025-10-06" },
+  { at = 29.5, faces = "eastbound", kind = "lane", hung = true },
+  { at = 30.2, width = 4.8, faces = "eastbound", kind = "guide", rows = ["[US 287]", "Federal Blvd", "EXIT 1 MILE"], text = "2025-10-06" },
+  { at = 3.0, width = 5.5, faces = "westbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2018-09-23" },
+]
+
+[[bridge]]
+beam = [[39.850832, -105.048096], [39.850689, -105.048322]]
+posts = [0.0, 25.0]
+height = 9.2
+signs = [
+  { at = 7.5, width = 6, faces = "westbound", kind = "guide", rows = ["[CO 95] SOUTH", "Sheridan Blvd", "92nd Ave"], strip = "EXIT ↓ ONLY", text = "2018-09-23" },
+  { at = 8.8, faces = "westbound", kind = "lane", hung = true },
+  { at = 12.0, faces = "westbound", kind = "lane", hung = true },
+  { at = 15.2, faces = "westbound", kind = "lane", hung = true },
+  { at = 19.5, width = 2.5, faces = "westbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2018-09-23" },
+  { at = 19.6, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.852350, -105.049928], [39.852228, -105.050167]]
+posts = [0.0, 24.5]
+height = 9.9
+signs = [
+  { at = 3.1, faces = "eastbound", kind = "lane", hung = true },
+  { at = 9.5, width = 7.7, faces = "eastbound", kind = "toll", prices = [["[US 36] Exp Lane End", "$0.35"], ["[I-25] Downtown", "CLOSED"]], text = "2025-10-06" },
+  { at = 9.5, faces = "eastbound", kind = "lane", hung = true },
+  { at = 14.2, faces = "eastbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.856605, -105.052725], [39.856393, -105.053326]]
+posts = [0.0, 31.0, 56.5]
+height = 7.9
+signs = [
+  { at = 37.3, faces = "eastbound", kind = "lane", hung = true },
+  { at = 42.3, faces = "eastbound", kind = "lane", hung = true },
+  { at = 45.8, faces = "eastbound", kind = "lane", hung = true },
+  { at = 5.2, faces = "westbound", kind = "shoulder" },
+  { at = 13.2, width = 5, faces = "westbound", kind = "guide", rows = ["[CO 95] SOUTH", "Sheridan Blvd", "92nd Ave"], strip = "EXIT ↗ ONLY", text = "2018-09-23" },
+  { at = 16.7, faces = "westbound", kind = "lane" },
+  { at = 20.5, faces = "westbound", kind = "lane" },
+  { at = 25.0, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.862364, -105.055532], [39.862177, -105.056285]]
+posts = [0.0, 40.4, 67.6]
+height = 8.2
+signs = [
+  { at = 46.6, faces = "eastbound", kind = "lane" },
+  { at = 51.6, faces = "eastbound", kind = "lane" },
+  { at = 56.1, faces = "eastbound", kind = "lane" },
+  { at = 9.4, width = 4.5, faces = "westbound", kind = "guide", rows = ["WEST", "92nd Ave"], strip = "EXIT ↗ ONLY", text = "2018-09-23" },
+  { at = 13.1, width = 2.2, faces = "westbound", kind = "guide", rows = ["WEST", "[US 36]", "↓"], text = "2018-09-23" },
+  { at = 26.0, faces = "westbound", kind = "lane" },
+  { at = 29.5, faces = "westbound", kind = "lane" },
+  { at = 34.7, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.863879, -105.056915], [39.863848, -105.057023]]
+posts = [9.8]
+height = 7.4
+signs = [
+  { at = 3.1, width = 6, faces = "eastbound", kind = "guide", rows = ["[CO 95] SOUTH", "Sheridan Blvd"], strip = "EXIT ↗ ONLY", text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.867994, -105.058270], [39.867826, -105.058867]]
+posts = [0.0, 27.0, 54.4]
+height = 9.8
+signs = [
+  { at = 34.5, faces = "eastbound", kind = "lane" },
+  { at = 35.3, width = 3.5, faces = "eastbound", kind = "reader" },
+  { at = 39.0, faces = "eastbound", kind = "lane" },
+  { at = 42.6, faces = "eastbound", kind = "lane" },
+  { at = 46.6, width = 5, faces = "eastbound", kind = "guide", rows = ["[CO 95] SOUTH", "Sheridan Blvd"], strip = "EXIT ↓ ONLY", text = "2025-10-06" },
+  { at = 52.1, faces = "eastbound", kind = "shoulder" },
+  { at = 3.8, width = 6.5, faces = "westbound", kind = "catwalk" },
+  { at = 10.6, width = 7.3, faces = "westbound", kind = "board" },
+  { at = 15.1, faces = "westbound", kind = "lane", hung = true },
+  { at = 18.7, faces = "westbound", kind = "lane", hung = true },
+  { at = 18.8, width = 7.7, faces = "westbound", kind = "toll", prices = [["Wadsworth|Pkwy", "$0.35"], ["East Flatiron|Crossing Dr", "$0.70"]], text = "2018-09-23" },
+  { at = 23.6, faces = "westbound", kind = "lane", hung = true },
+  { at = 24.2, width = 2.7, faces = "westbound", kind = "reader" },
+]
+
+[[bridge]]
+beam = [[39.874071, -105.062204], [39.873964, -105.062456]]
+posts = [0.0, 24.5]
+height = 8.6
+signs = [
+  { at = 5.5, width = 2.5, faces = "eastbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2025-10-06" },
+  { at = 5.7, faces = "eastbound", kind = "lane", hung = true },
+  { at = 10.7, faces = "eastbound", kind = "lane", hung = true },
+  { at = 14.6, faces = "eastbound", kind = "lane", hung = true },
+  { at = 18.0, width = 5.2, faces = "eastbound", kind = "guide", rows = ["[CO 95] SOUTH", "Sheridan Blvd", "EXIT ¾ MILE"], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.877154, -105.064103], [39.876917, -105.064651]]
+posts = [0.0, 27.7, 53.7]
+height = 9.0
+signs = [
+  { at = 38.2, width = 5, faces = "eastbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2025-10-06" },
+  { at = 45.2, width = 9, faces = "eastbound", kind = "board" },
+  { at = 0.0, faces = "westbound", kind = "shoulder", hung = true },
+  { at = 9.7, width = 6, faces = "westbound", kind = "guide", rows = ["Church Ranch Blvd", "104th Ave", "EXIT ½ MILE"], text = "2018-09-23" },
+  { at = 12.8, faces = "westbound", kind = "lane", hung = true },
+  { at = 16.8, faces = "westbound", kind = "lane", hung = true },
+  { at = 17.2, width = 5.5, faces = "westbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2018-09-23" },
+  { at = 21.3, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.880535, -105.066971], [39.880415, -105.067250]]
+posts = [0.0, 27.3]
+height = 7.4
+signs = [
+  { at = 6.1, faces = "eastbound", kind = "lane" },
+  { at = 10.7, faces = "eastbound", kind = "lane" },
+  { at = 14.6, faces = "eastbound", kind = "lane" },
+  { at = 18.3, faces = "eastbound", kind = "camera" },
+]
+
+[[bridge]]
+beam = [[39.883402, -105.068725], [39.883285, -105.069002]]
+posts = [0.0, 27.0]
+height = 8.3
+signs = [
+  { at = 12.3, width = 8, faces = "westbound", kind = "guide", rows = ["Church Ranch Blvd", "104th Ave"], arrow = "right", text = "2018-09-23" },
+  { at = 12.5, faces = "westbound", kind = "lane", hung = true },
+  { at = 16.1, faces = "westbound", kind = "lane", hung = true },
+  { at = 20.7, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.884501, -105.069892], [39.884380, -105.070177]]
+posts = [0.0, 27.8]
+height = 9.8
+signs = [
+  { at = 5.3, faces = "eastbound", kind = "lane", hung = true },
+  { at = 10.8, faces = "eastbound", kind = "lane", hung = true },
+  { at = 11.2, width = 7.7, faces = "eastbound", kind = "toll", prices = [["Federal Blvd", "$0.35"], ["[US 36] Exp Lane End", "$0.70"]], text = "2025-10-06" },
+  { at = 14.8, faces = "eastbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.890970, -105.074330], [39.890762, -105.074893]]
+posts = [0.0, 23.2, 53.4]
+height = 10.1
+signs = [
+  { at = 30.8, faces = "eastbound", kind = "lane", hung = true },
+  { at = 30.9, width = 2.1, faces = "eastbound", kind = "reader" },
+  { at = 36.2, faces = "eastbound", kind = "lane", hung = true },
+  { at = 39.9, faces = "eastbound", kind = "lane", hung = true },
+  { at = 43.7, width = 7.4, faces = "eastbound", kind = "guide", rows = ["104th Ave", "Church Ranch Blvd"], arrow = "right", text = "standard" },
+  { at = 10.9, faces = "westbound", kind = "lane", hung = true },
+  { at = 14.3, width = 7.4, faces = "westbound", kind = "toll", prices = [["East Flatiron|Crossing Dr", "$0.35"], ["McCaslin|Blvd", "$0.70"]], text = "2018-09-23" },
+  { at = 14.8, faces = "westbound", kind = "lane", hung = true },
+  { at = 20.4, width = 2.8, faces = "westbound", kind = "reader" },
+  { at = 20.4, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.895808, -105.077655], [39.895717, -105.077947]]
+posts = [0.0, 26.9]
+height = 7.3
+signs = [
+  { at = 0.0, faces = "westbound", kind = "shoulder", hung = true },
+  { at = 5.9, width = 6.8, faces = "westbound", kind = "guide", rows = ["[CO 121] TO [US 287] [CO 128]", "Wadsworth", "Parkway", "EXIT 1½ MILES"], text = "standard" },
+  { at = 12.3, faces = "westbound", kind = "lane" },
+  { at = 16.1, faces = "westbound", kind = "lane" },
+  { at = 20.7, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.897735, -105.079056], [39.897648, -105.079348]]
+posts = [0.0, 26.7]
+height = 8.8
+signs = [
+  { at = 6.0, width = 2.5, faces = "eastbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2025-10-06" },
+  { at = 6.4, faces = "eastbound", kind = "lane", hung = true },
+  { at = 8.8, faces = "eastbound", kind = "camera" },
+  { at = 10.9, faces = "eastbound", kind = "lane", hung = true },
+  { at = 12.3, width = 8, faces = "eastbound", kind = "board" },
+  { at = 14.7, faces = "eastbound", kind = "lane", hung = true },
+  { at = 21.5, width = 9.5, faces = "eastbound", kind = "catwalk" },
+]
+
+[[bridge]]
+beam = [[39.899780, -105.080129], [39.899664, -105.080430]]
+posts = [14.6]
+height = 8.0
+signs = [
+  { at = 26.1, width = 5.5, faces = "eastbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "standard" },
+  { at = 3.7, width = 5.5, faces = "westbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2018-09-23" },
+]
+
+[[bridge]]
+beam = [[39.903212, -105.082360], [39.902976, -105.082945]]
+posts = [0.0, 26.7, 56.5]
+height = 8.5
+signs = [
+  { at = 33.1, faces = "eastbound", kind = "lane", hung = true },
+  { at = 37.5, faces = "eastbound", kind = "lane", hung = true },
+  { at = 41.2, faces = "eastbound", kind = "lane", hung = true },
+  { at = 41.7, width = 5.7, faces = "eastbound", kind = "guide", rows = ["104th Ave", "Church Ranch Blvd", "EXIT 1 MILE"], text = "2025-10-06" },
+  { at = 47.5, faces = "eastbound", kind = "camera" },
+  { at = 4.5, width = 9, faces = "westbound", kind = "catwalk" },
+  { at = 12.3, faces = "westbound", kind = "lane", hung = true },
+  { at = 13.5, width = 8.2, faces = "westbound", kind = "board" },
+  { at = 16.0, faces = "westbound", kind = "lane", hung = true },
+  { at = 20.9, faces = "westbound", kind = "lane", hung = true },
+  { at = 21.1, width = 2.5, faces = "westbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2018-09-23" },
+]
+
+[[bridge]]
+beam = [[39.908304, -105.085886], [39.908179, -105.086184]]
+posts = [0.0, 29.0]
+height = 7.8
+signs = [
+  { at = 10.4, width = 5.6, faces = "westbound", kind = "guide", rows = ["[CO 121] TO [US 287] [CO 128]", "Wadsworth", "Parkway", "EXIT ½ MILE"], text = "2018-09-23" },
+  { at = 14.7, faces = "westbound", kind = "lane" },
+  { at = 18.3, faces = "westbound", kind = "lane" },
+  { at = 22.6, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.911790, -105.088748], [39.911654, -105.089052]]
+posts = [0.0, 30.0]
+height = 9.7
+signs = [
+  { at = 4.8, faces = "eastbound", kind = "lane", hung = true },
+  { at = 10.6, faces = "eastbound", kind = "lane", hung = true },
+  { at = 11.1, width = 7.7, faces = "eastbound", kind = "toll", prices = [["Sheridan Blvd", "$0.35"], ["Federal Blvd", "$0.70"]], text = "2025-10-06" },
+  { at = 15.8, faces = "eastbound", kind = "lane", hung = true },
+  { at = 19.8, width = 7, faces = "eastbound", kind = "guide", rows = ["104th Ave", "Church Ranch Blvd", "EXIT 1¾ MILES"], text = "2025-10-06" },
+  { at = 23.0, faces = "eastbound", kind = "camera" },
+  { at = 25.4, faces = "eastbound", kind = "shoulder" },
+]
+
+[[bridge]]
+beam = [[39.912766, -105.089218], [39.912638, -105.089471]]
+posts = [0.0, 25.9]
+height = 8.6
+signs = [
+  { at = 0.0, faces = "westbound", kind = "shoulder", hung = true },
+  { at = 7.6, width = 6.8, faces = "westbound", kind = "guide", rows = ["[CO 121] TO [US 287] [CO 128]", "Wadsworth", "Parkway"], arrow = "right", text = "2018-09-23" },
+  { at = 11.1, faces = "westbound", kind = "lane", hung = true },
+  { at = 14.2, faces = "westbound", kind = "lane", hung = true },
+  { at = 19.8, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.915457, -105.092750], [39.915247, -105.092969]]
+posts = [0.0, 29.8]
+height = 7.5
+signs = [
+  { at = 5.6, faces = "eastbound", kind = "lane" },
+  { at = 8.6, faces = "eastbound", kind = "camera" },
+  { at = 10.8, faces = "eastbound", kind = "lane" },
+  { at = 14.6, faces = "eastbound", kind = "lane" },
+  { at = 18.8, faces = "eastbound", kind = "camera" },
+]
+
+[[bridge]]
+beam = [[39.917983, -105.096932], [39.917761, -105.097126]]
+posts = [0.0, 29.8]
+height = 9.9
+signs = [
+  { at = 8.1, width = 5, faces = "westbound", kind = "guide", rows = ["East Flatiron", "Crossing Dr", "EXIT 1½ MILES"], text = "2024-05-10" },
+  { at = 10.9, faces = "westbound", kind = "lane", hung = true },
+  { at = 14.5, faces = "westbound", kind = "lane", hung = true },
+  { at = 18.2, faces = "westbound", kind = "lane", hung = true },
+  { at = 18.8, width = 7.5, faces = "westbound", kind = "toll", prices = [["McCaslin Blvd", "$0.35"], ["Foothills Pkwy", "$1.05"]], text = "2024-05-10" },
+  { at = 23.4, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.919901, -105.101133], [39.919684, -105.101318]]
+posts = [0.0, 28.8]
+height = 8.9
+signs = [
+  { at = 6.1, width = 11.5, faces = "westbound", kind = "catwalk" },
+  { at = 9.9, faces = "westbound", kind = "lane", hung = true },
+  { at = 13.6, faces = "westbound", kind = "lane", hung = true },
+  { at = 15.8, width = 8, faces = "westbound", kind = "board" },
+  { at = 17.5, faces = "westbound", kind = "lane", hung = true },
+  { at = 22.1, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.919570, -105.101415], [39.919485, -105.101487]]
+posts = [11.3]
+height = 8.1
+signs = [
+  { at = 2.7, width = 5.2, faces = "eastbound", kind = "guide", rows = ["[CO 121] TO [US 287] [CO 128]", "Wadsworth", "Parkway"], strip = "EXIT ↗ ONLY", text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.920529, -105.103155], [39.920278, -105.103344]]
+posts = [0.0, 32.3]
+height = 7.3
+signs = [
+  { at = 5.8, faces = "eastbound", kind = "lane" },
+  { at = 10.9, faces = "eastbound", kind = "lane" },
+  { at = 14.3, faces = "eastbound", kind = "lane" },
+  { at = 16.0, faces = "eastbound", kind = "camera" },
+]
+
+[[bridge]]
+beam = [[39.922167, -105.106414], [39.922047, -105.106489]]
+posts = [14.8]
+height = 7.9
+signs = [
+  { at = 3.0, width = 5.5, faces = "westbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.923424, -105.108717], [39.923110, -105.109023]]
+posts = [0.0, 29.0]
+height = 8.7
+signs = [
+  { at = 40.3, width = 5.5, faces = "eastbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2025-10-06" },
+  { at = 4.8, faces = "westbound", kind = "shoulder" },
+  { at = 10.5, faces = "westbound", kind = "lane", hung = true },
+  { at = 10.9, width = 5, faces = "westbound", kind = "guide", rows = ["East Flatiron", "Crossing Dr", "EXIT ½ MILE"], text = "2024-05-10" },
+  { at = 14.2, faces = "westbound", kind = "lane", hung = true },
+  { at = 16.7, width = 6, faces = "westbound", kind = "guide", rows = ["Interlocken Loop", "Northwest Pkwy", "EXIT 1 MILE"], text = "2024-05-10" },
+  { at = 18.2, faces = "westbound", kind = "lane", hung = true },
+  { at = 22.8, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.924572, -105.111146], [39.924368, -105.111393]]
+posts = [0.0, 31.0]
+height = 8.0
+signs = [
+  { at = 6.2, faces = "eastbound", kind = "lane" },
+  { at = 10.2, faces = "eastbound", kind = "lane" },
+  { at = 14.0, faces = "eastbound", kind = "lane" },
+  { at = 18.0, width = 6, faces = "eastbound", kind = "guide", rows = ["[CO 121] TO [US 287] [CO 128]", "Wadsworth", "Parkway"], strip = "EXIT ↓ ONLY", text = "2025-10-06" },
+  { at = 23.8, faces = "eastbound", kind = "shoulder" },
+]
+
+[[bridge]]
+beam = [[39.927426, -105.115067], [39.927349, -105.115157]]
+posts = [11.6]
+height = 8.4
+signs = [
+  { at = 3.1, width = 5.9, faces = "eastbound", kind = "guide", rows = ["[CO 121] TO [US 287] [CO 128]", "Wadsworth", "Parkway", "1 MILE"], strip = "EXIT ↓ ONLY", text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.928799, -105.115999], [39.928580, -105.116289]]
+posts = [0.0, 34.8]
+height = 7.6
+signs = [
+  { at = 11.4, width = 4.2, faces = "westbound", kind = "guide", rows = ["East Flatiron", "Crossing Dr"], arrow = "right", text = "2024-05-10" },
+  { at = 16.6, width = 6, faces = "westbound", kind = "guide", rows = ["Interlocken Loop", "Northwest Pkwy"], strip = "EXIT ↓ ONLY", text = "2024-05-10" },
+  { at = 20.3, faces = "westbound", kind = "lane" },
+  { at = 23.8, faces = "westbound", kind = "lane" },
+  { at = 29.0, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.929083, -105.116929], [39.928870, -105.117227]]
+posts = [0.0, 34.8]
+height = 10.0
+signs = [
+  { at = 6.0, faces = "eastbound", kind = "lane", hung = true },
+  { at = 8.3, faces = "eastbound", kind = "camera" },
+  { at = 10.6, width = 7.7, faces = "eastbound", kind = "toll", prices = [["Church Ranch|Blvd/104th Ave", "$0.35"], ["Sheridan Blvd", "$0.70"]], text = "2025-10-06" },
+  { at = 11.1, faces = "eastbound", kind = "lane", hung = true },
+  { at = 15.0, faces = "eastbound", kind = "lane", hung = true },
+  { at = 17.8, faces = "eastbound", kind = "camera" },
+  { at = 18.8, width = 8, faces = "eastbound", kind = "board" },
+  { at = 18.8, faces = "eastbound", kind = "lane", hung = true },
+  { at = 28.4, width = 10.9, faces = "eastbound", kind = "catwalk" },
+]
+
+[[bridge]]
+beam = [[39.931557, -105.119901], [39.931389, -105.120093]]
+posts = [0.0, 24.9]
+height = 7.7
+signs = [
+  { at = 2.2, faces = "westbound", kind = "shoulder" },
+  { at = 6.4, width = 4, faces = "westbound", kind = "guide", rows = ["[NW PKWY] TOLLWAY ✈", "NEXT RIGHT", "Louisville", "NEXT 2 EXITS"], text = "2024-05-10" },
+  { at = 10.2, faces = "westbound", kind = "lane" },
+  { at = 13.8, faces = "westbound", kind = "lane" },
+  { at = 18.5, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.932825, -105.122257], [39.932729, -105.122310]]
+posts = [0.0]
+height = 7.1
+signs = [
+  { at = 7.8, width = 6.2, faces = "westbound", kind = "guide", rows = ["Interlocken Loop", "Northwest Pkwy"], strip = "EXIT ↗ ONLY", text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.936634, -105.131319], [39.936401, -105.131477]]
+posts = [0.0, 29.2]
+height = 8.1
+signs = [
+  { at = 6.0, faces = "eastbound", kind = "lane", hung = true },
+  { at = 10.9, faces = "eastbound", kind = "lane", hung = true },
+  { at = 14.7, faces = "eastbound", kind = "lane", hung = true },
+  { at = 17.2, faces = "eastbound", kind = "camera" },
+  { at = 18.3, width = 7, faces = "eastbound", kind = "guide", rows = ["Northwest Pkwy", "Interlocken Loop"], arrow = "right", text = "2025-10-06" },
+  { at = 25.9, faces = "eastbound", kind = "shoulder" },
+]
+
+[[bridge]]
+beam = [[39.939558, -105.136998], [39.939368, -105.137167]]
+posts = [0.0, 25.6]
+height = 8.0
+signs = [
+  { at = 5.5, faces = "westbound", kind = "shoulder" },
+  { at = 7.8, faces = "westbound", kind = "camera" },
+  { at = 11.1, faces = "westbound", kind = "lane" },
+  { at = 15.3, faces = "westbound", kind = "lane" },
+  { at = 21.6, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.939437, -105.137515], [39.939354, -105.137587]]
+posts = [11.1]
+height = 8.3
+signs = [
+  { at = 3.2, width = 6.3, faces = "eastbound", kind = "guide", rows = ["Northwest Pkwy", "Interlocken Loop", "EXIT ½ MILE"], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.941964, -105.141241], [39.941773, -105.141430]]
+posts = [0.0, 26.7]
+height = 8.7
+signs = [
+  { at = 6.6, width = 2.5, faces = "eastbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2025-10-06" },
+  { at = 6.6, faces = "eastbound", kind = "lane", hung = true },
+  { at = 11.5, faces = "eastbound", kind = "lane", hung = true },
+  { at = 15.5, faces = "eastbound", kind = "lane", hung = true },
+  { at = 17.5, faces = "eastbound", kind = "camera" },
+  { at = 19.2, width = 6, faces = "eastbound", kind = "guide", rows = ["West Flatiron", "Crossing Dr"], arrow = "right", text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.944587, -105.144883], [39.944350, -105.145146]]
+posts = [0.0, 22.5]
+height = 8.9
+signs = [
+  { at = 31.2, width = 5.5, faces = "eastbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "standard" },
+  { at = 5.7, width = 3.8, faces = "westbound", kind = "guide", rows = ["[CO 170] WEST", "Superior", "Louisville", "EXIT 1 MILE"], text = "2024-05-10" },
+  { at = 8.2, faces = "westbound", kind = "lane", hung = true },
+  { at = 12.0, width = 7.3, faces = "westbound", kind = "toll", prices = [["Foothills Pkwy", "$0.70"]], text = "2024-05-10" },
+  { at = 12.0, faces = "westbound", kind = "lane", hung = true },
+  { at = 16.7, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.946769, -105.148654], [39.946571, -105.148859]]
+posts = [0.0, 28.2]
+height = 10.1
+signs = [
+  { at = 6.0, faces = "eastbound", kind = "lane", hung = true },
+  { at = 10.2, faces = "eastbound", kind = "lane", hung = true },
+  { at = 10.5, width = 7.7, faces = "eastbound", kind = "toll", prices = [["Wadsworth|Pkwy", "$0.35"], ["Church Ranch|Blvd/104th Ave", "$0.70"]], text = "2025-10-06" },
+  { at = 14.5, faces = "eastbound", kind = "lane", hung = true },
+  { at = 18.5, width = 5, faces = "eastbound", kind = "guide", rows = ["West Flatiron", "Crossing Dr", "EXIT ½ MILE"], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.948680, -105.151068], [39.948310, -105.151513]]
+posts = [0.0, 28.4, 56.0]
+height = 8.1
+signs = [
+  { at = 39.0, width = 7.8, faces = "eastbound", kind = "board" },
+  { at = 47.0, faces = "eastbound", kind = "camera" },
+  { at = 49.2, width = 12.5, faces = "eastbound", kind = "catwalk" },
+  { at = 3.4, width = 6.8, faces = "westbound", kind = "catwalk" },
+  { at = 10.8, width = 7.8, faces = "westbound", kind = "board" },
+  { at = 17.3, width = 5.5, faces = "westbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.949647, -105.152464], [39.949475, -105.152676]]
+posts = [0.0, 26.3]
+height = 8.3
+signs = [
+  { at = 8.3, width = 3.9, faces = "westbound", kind = "guide", rows = ["[CO 170] WEST", "McCaslin", "Blvd", "EXIT ½ MILE"], text = "2024-05-10" },
+  { at = 12.0, faces = "westbound", kind = "lane", hung = true },
+  { at = 16.0, faces = "westbound", kind = "lane", hung = true },
+  { at = 20.6, width = 2.5, faces = "westbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2024-05-10" },
+  { at = 20.6, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.950284, -105.153737], [39.950117, -105.153951]]
+posts = [0.0, 26.1]
+height = 8.4
+signs = [
+  { at = 5.8, faces = "eastbound", kind = "lane" },
+  { at = 10.8, faces = "eastbound", kind = "lane" },
+  { at = 14.8, faces = "eastbound", kind = "lane" },
+  { at = 18.5, width = 5.2, faces = "eastbound", kind = "guide", rows = ["West Flatiron", "Crossing Dr", "EXIT 1 MILE"], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.952141, -105.155760], [39.951945, -105.156021]]
+posts = [0.0, 25.3]
+height = 7.1
+signs = [
+  { at = 28.3, width = 2.2, faces = "eastbound", kind = "reader" },
+  { at = 4.3, faces = "westbound", kind = "shoulder" },
+  { at = 8.9, faces = "westbound", kind = "lane" },
+  { at = 12.9, faces = "westbound", kind = "lane" },
+  { at = 17.3, faces = "westbound", kind = "lane" },
+  { at = 18.0, width = 3.1, faces = "westbound", kind = "reader" },
+]
+
+[[bridge]]
+beam = [[39.953757, -105.158233], [39.953545, -105.158491]]
+posts = [0.0, 32.3]
+height = 7.5
+signs = [
+  { at = 6.3, faces = "eastbound", kind = "lane" },
+  { at = 11.3, faces = "eastbound", kind = "lane" },
+  { at = 15.0, faces = "eastbound", kind = "lane" },
+  { at = 15.5, faces = "eastbound", kind = "camera" },
+  { at = 20.0, faces = "eastbound", kind = "shoulder" },
+]
+
+[[bridge]]
+beam = [[39.956168, -105.161302], [39.955977, -105.161477]]
+posts = [0.0, 26.0]
+height = 7.7
+signs = [
+  { at = 8.2, width = 4.5, faces = "westbound", kind = "guide", rows = ["[CO 170] WEST", "McCaslin", "Blvd"], arrow = "right", text = "2024-05-10" },
+  { at = 11.5, faces = "westbound", kind = "lane" },
+  { at = 15.5, faces = "westbound", kind = "lane" },
+  { at = 20.5, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.957112, -105.163822], [39.956880, -105.163982]]
+posts = [0.0, 29.2]
+height = 7.5
+signs = [
+  { at = 6.1, faces = "eastbound", kind = "lane" },
+  { at = 11.2, faces = "eastbound", kind = "lane" },
+  { at = 14.7, faces = "eastbound", kind = "lane" },
+  { at = 16.4, faces = "eastbound", kind = "camera" },
+]
+
+[[bridge]]
+beam = [[39.957584, -105.164397], [39.957515, -105.164427]]
+posts = [0.0]
+height = 7.8
+signs = [
+  { at = 6.3, width = 2.8, faces = "westbound", kind = "guide", color = "white", rows = ["RTD", "BUSES", "ONLY", "↓"], strip = "EXIT 35 MPH", text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.958697, -105.167331], [39.958522, -105.167438]]
+posts = [0.0, 21.5]
+height = 7.3
+signs = [
+  { at = 6.9, faces = "westbound", kind = "lane" },
+  { at = 10.7, faces = "westbound", kind = "lane" },
+  { at = 15.5, faces = "westbound", kind = "lane" },
+]
+
+[[bridge]]
+beam = [[39.959105, -105.168939], [39.958864, -105.169101]]
+posts = [0.0, 30.2]
+height = 8.1
+signs = [
+  { at = 5.7, faces = "eastbound", kind = "lane" },
+  { at = 10.5, faces = "eastbound", kind = "lane" },
+  { at = 14.2, faces = "eastbound", kind = "lane" },
+  { at = 19.5, width = 8, faces = "eastbound", kind = "guide", rows = ["[CO 170] WEST", "McCaslin Blvd"], strip = "EXIT ↓ ONLY", text = "standard" },
+]
+
+[[bridge]]
+beam = [[39.962081, -105.175887], [39.961660, -105.176185]]
+posts = [0.0, 26.6, 53.4]
+height = 9.0
+signs = [
+  { at = 32.8, faces = "eastbound", kind = "lane" },
+  { at = 35.0, faces = "eastbound", kind = "camera" },
+  { at = 37.7, faces = "eastbound", kind = "lane" },
+  { at = 41.5, faces = "eastbound", kind = "lane" },
+  { at = 43.1, faces = "eastbound", kind = "camera" },
+  { at = 44.9, width = 3.9, faces = "eastbound", kind = "guide", rows = ["[CO 170] WEST", "McCaslin", "Blvd", "EXIT ½ MILE"], text = "2025-10-06" },
+  { at = 48.8, faces = "eastbound", kind = "shoulder" },
+  { at = 12.0, faces = "westbound", kind = "lane", hung = true },
+  { at = 12.3, width = 4, faces = "westbound", kind = "guide", rows = ["SCENIC", "OVERLOOK", "VISITOR INFORMATION", "EXIT ½ MILE"], strip = "NO TRUCKS", color = "blue", text = "2024-05-10" },
+  { at = 15.7, faces = "westbound", kind = "lane", hung = true },
+  { at = 18.3, width = 7.4, faces = "westbound", kind = "toll", prices = [["Foothills Pkwy", "$0.35"]], text = "2024-05-10" },
+  { at = 20.8, faces = "westbound", kind = "lane", hung = true },
+]
+
+[[bridge]]
+beam = [[39.963857, -105.181159], [39.963805, -105.181213]]
+posts = [0.0]
+height = 6.8
+signs = [
+  { at = 6.2, width = 2.5, faces = "eastbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.967573, -105.190514], [39.967516, -105.190562]]
+posts = [7.5]
+height = 6.8
+signs = [
+  { at = 1.4, width = 2.5, faces = "westbound", kind = "guide", color = "white", rows = ["EXPRESS", "ONLY", "↓"], text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.969555, -105.195095], [39.969334, -105.195241]]
+posts = [0.0, 27.6]
+height = 7.8
+signs = [
+  { at = 12.9, width = 5, faces = "westbound", kind = "guide", rows = ["Foothills Pkwy", "Table Mesa Dr", "S Boulder Rd", "2 MILES"], text = "2024-05-10" },
+  { at = 20.4, faces = "westbound", kind = "camera" },
+]
+
+[[bridge]]
+beam = [[39.970671, -105.198673], [39.970450, -105.198825]]
+posts = [0.0, 27.8]
+height = 8.8
+signs = [
+  { at = 5.6, faces = "eastbound", kind = "camera" },
+  { at = 10.5, width = 7.4, faces = "eastbound", kind = "toll", prices = [["West Flatiron|Crossing Dr", "$0.35"], ["Wadsworth|Pkwy", "$0.70"]], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.975974, -105.211099], [39.975760, -105.211252]]
+posts = [0.0, 27.2]
+height = 8.9
+signs = [
+  { at = 12.9, width = 6.6, faces = "westbound", kind = "guide", rows = ["[CO 157] NORTH", "Foothills Pkwy", "Table Mesa Dr", "S Boulder Rd", "1 MILE"], strip = "EXIT ↓ ONLY", text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.977372, -105.214576], [39.977235, -105.214711]]
+posts = [7.0]
+height = 7.5
+signs = [
+  { at = 16.7, width = 5.5, faces = "eastbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE"], arrow = "left", text = "2025-10-06" },
+  { at = 1.1, width = 2.5, faces = "westbound", kind = "guide", color = "white", rows = ["[US 36]", "EXPRESS", "LANE", "ENDS"], text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.979691, -105.219168], [39.979491, -105.219327]]
+posts = [0.0, 26.1]
+height = 8.5
+signs = [
+  { at = 12.5, width = 5.5, faces = "westbound", kind = "guide", rows = ["[CO 157] NORTH", "Foothills Pkwy", "Table Mesa Dr", "S Boulder Rd"], strip = "EXIT ↓ ONLY", text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.980858, -105.222283], [39.980696, -105.222399]]
+posts = [0.0, 20.6]
+height = 8.6
+signs = [
+  { at = 5.3, width = 3.8, faces = "eastbound", kind = "guide", color = "toll", tab = "LEFT", rows = ["EXPRESS", "LANE", "ENTRANCE", "½ MILE"], text = "2025-10-06" },
+  { at = 11.6, width = 7.7, faces = "eastbound", kind = "toll", prices = [["McCaslin Blvd", "$0.35"], ["West Flatiron|Crossing Dr", "$0.70"]], text = "2025-10-06" },
+]
+
+[[bridge]]
+beam = [[39.983411, -105.227261], [39.983224, -105.227394]]
+posts = [0.0, 23.7]
+height = 8.4
+signs = [
+  { at = 11.0, width = 5.8, faces = "westbound", kind = "guide", rows = ["[CO 157] NORTH", "Foothills Pkwy", "Table Mesa Dr", "S Boulder Rd"], strip = "EXIT ↗ ONLY", text = "2024-05-10" },
+]
+
+[[bridge]]
+beam = [[39.983997, -105.228305], [39.983901, -105.228419]]
+posts = [0.0, 14.4]
+height = 7.5
+truss = true
+signs = [
+  { at = 5.7, width = 3.5, faces = "westbound", kind = "guide", rows = ["Table Mesa Dr", "S Boulder Rd"], arrow = "right", text = "2024-05-10" },
+  { at = 9.5, width = 3.5, faces = "westbound", kind = "guide", rows = ["[CO 157] NORTH", "Foothills Pkwy", "CU Stadium", "↑"], text = "2024-05-10" },
+]

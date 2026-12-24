@@ -15,7 +15,7 @@ pub(super) fn green(p: &Palette, boulder: bool) -> Skin {
     p.sheeted(if boulder {
         rgb(0x14564a)
     } else {
-        rgb(0x0b6b45)
+        rgb(0x086b52)
     })
 }
 

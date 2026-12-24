@@ -79,6 +79,8 @@ pub enum Ink {
     ShownRed,
     /// The shadow of letters about 5 cm in front of a wall.
     Shadow,
+    /// Lamps of a road sign in the letters' color, which dim at night.
+    Display,
 }
 
 impl Text {
@@ -316,7 +318,7 @@ pub struct Palette {
     uploader: Uploader,
     letters: Letters,
     atlas: TextureId,
-    ink: [MaterialId; 7],
+    ink: [MaterialId; 8],
     /// Old paint on each of [`BRICKS`].
     old: [MaterialId; 4],
     logos: [MaterialId; 5],
@@ -574,6 +576,7 @@ impl Palette {
                     cast: 0.05,
                     ..Material::default()
                 }),
+                ink(0.0, 8.0, 0.0),
             ],
             old,
             display: up.add_material(&screen(swatches())),

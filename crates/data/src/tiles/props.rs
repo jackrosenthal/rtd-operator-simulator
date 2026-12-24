@@ -14,7 +14,7 @@ use rtd_core::world::*;
 use rtd_world::surface::halls::indoors;
 use rtd_world::{ObstacleKind, prop_size};
 
-use super::{Env, Site};
+use super::{Env, Site, gantries};
 use crate::amenities::{self, Amenities, Shelter};
 use crate::geom;
 use crate::landcover::{LandCover, class};
@@ -83,11 +83,12 @@ fn prop(p: DVec2, z: f64, facing: DVec2, kind: PropKind) -> Prop {
 }
 
 pub fn collect(env: &Env) -> Result<Props> {
-    let stages: [fn(&mut Placer) -> Result<()>; 6] = [
+    let stages: [fn(&mut Placer) -> Result<()>; 7] = [
         mapped,
         trees,
         intersections,
         along_streets,
+        sign_bridges,
         along_tracks,
         stops,
     ];
@@ -507,9 +508,18 @@ fn off_pavement(env: &Env, p: DVec2, out: DVec2) -> DVec2 {
         .unwrap_or(p)
 }
 
+fn sign_bridges(out: &mut Placer) -> Result<()> {
+    for bridge in gantries::load()? {
+        let (p, z, facing, kind) = bridge.place(out.env);
+        out.put(p, z, facing, kind);
+    }
+    Ok(())
+}
+
 fn along_streets(out: &mut Placer) -> Result<()> {
     let env = out.env;
     let roads = env.input.roads;
+    let bridges = gantries::load()?;
     let lamps: RTree<[f64; 2]> = RTree::bulk_load(
         env.input
             .osm
@@ -570,7 +580,7 @@ fn along_streets(out: &mut Placer) -> Result<()> {
             {
                 let (p, d) = geom::point_at(&e.pts, &cum, 12.0);
                 let q = p - geom::left(d) * (half + 2.0);
-                if !env.on_street(q, 0.3) {
+                if !env.on_street(q, 0.3) && !bridges.iter().any(|b| b.covers(q, -d)) {
                     v.push((
                         q,
                         -d,

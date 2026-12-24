@@ -1,6 +1,7 @@
 //! Compiles tiles: graded terrain, buildings, land cover, lines, and props.
 
 mod areas;
+mod gantries;
 mod grade;
 mod props;
 

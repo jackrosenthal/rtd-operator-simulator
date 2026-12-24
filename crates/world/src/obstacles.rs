@@ -93,13 +93,23 @@ impl Obstacles {
             };
             let [x, y, z] = p.pos.map(f64::from);
             let a = DVec2::new(x, y);
-            all.push(Obstacle {
-                a,
-                b: a,
-                radius,
-                z: (z, z + height),
-                kind,
-            });
+            let mut stand = |a: DVec2, z: f64| {
+                all.push(Obstacle {
+                    a,
+                    b: a,
+                    radius,
+                    z: (z, z + height),
+                    kind,
+                });
+            };
+            if let PropKind::SignBridge(b) = &p.kind {
+                let along = DVec2::from_angle(p.heading as f64).perp();
+                for [at, ground] in b.posts.iter().map(|q| q.map(f64::from)) {
+                    stand(a + along * at, z + ground);
+                }
+            } else {
+                stand(a, z);
+            }
         }
         let boxes = all.iter().map(Obstacle::bounds);
         let (min, max) = boxes
@@ -178,7 +188,7 @@ fn line_size(kind: LineKind) -> Option<(f64, f64)> {
     })
 }
 
-/// Radius and height of the solid part of a prop.
+/// Radius and height of the solid part of a prop, or of each post.
 pub fn prop_size(kind: &PropKind) -> Option<(f64, f64, ObstacleKind)> {
     use ObstacleKind::{Furniture, Pole, Tree};
     Some(match *kind {
@@ -189,6 +199,7 @@ pub fn prop_size(kind: &PropKind) -> Option<(f64, f64, ObstacleKind)> {
         PropKind::CatenaryPole => (0.18, 7.0, Pole),
         PropKind::PowerTower => (1.0, 30.0, Pole),
         PropKind::GuideSign { .. } => (0.2, 7.0, Pole),
+        PropKind::SignBridge(_) => (0.28, 7.0, Pole),
         PropKind::Bollard => (0.1, 1.0, Pole),
         PropKind::Flagpole => (0.08, 9.0, Pole),
         PropKind::PublicArt { .. } => (0.8, 3.0, Pole),

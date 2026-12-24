@@ -1,6 +1,7 @@
 //! Street furniture: shared meshes, and where each tile puts them.
 
 mod crossings;
+mod gantries;
 mod growth;
 mod items;
 pub(crate) mod lines;
@@ -514,9 +515,10 @@ pub fn build(
         }
         let ground = match p.kind {
             // Masts and gantries reach over the street.
-            PropKind::GuideSign { .. } | PropKind::CrossingGate | PropKind::CatenaryPole => {
-                s.stand(p.pos)
-            }
+            PropKind::GuideSign { .. }
+            | PropKind::SignBridge(_)
+            | PropKind::CrossingGate
+            | PropKind::CatenaryPole => s.stand(p.pos),
             PropKind::TrafficSignal => s.clear(p.pos, 0.0),
             _ if s.street(at, p.pos[2]).is_none_or(|h| h.1) => {
                 let Some(q) = s.beside(p.pos, 0.0) else {
@@ -544,6 +546,7 @@ pub fn build(
             PropKind::GuideSign { text, exit } => {
                 signs::guide(&mut s, ground, p.heading, text, exit.as_deref())
             }
+            PropKind::SignBridge(g) => gantries::bridge(&mut s, ground, p.heading, g),
             // Surveys also list the masts of the catenary.
             PropKind::StopSign => {
                 let all_way = s.streets.all_way(at);
