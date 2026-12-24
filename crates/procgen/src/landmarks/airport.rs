@@ -212,24 +212,29 @@ struct Glazing {
 
 impl Glazing {
     fn new(s: &Stage) -> Self {
+        // The coating is alike on every pane; pale curtains mute the mirror.
         let mirror = |name: &str, color: u32, rough: f32| {
-            s.m.custom(name, |_| Material::metal(srgb(color), rough))
-                .into()
+            s.m.custom(name, |_| Material {
+                metallic: 0.6,
+                ..Material::plain(srgb(color), rough)
+            })
+            .into()
         };
         let sheer = |name: &str, nits: f32| {
             s.m.custom(name, |_| Material {
                 emissive: srgb(0xffe0b0).map(|c| c * nits),
-                ..Material::plain(srgb(0x4f8890), 0.05)
+                metallic: 0.42,
+                ..Material::plain(srgb(0x52707c), 0.05)
             })
             .into()
         };
         Self {
-            wall: mirror("hotel-wall", 0x4c5c6a, 0.07),
-            edge: mirror("hotel-edge", 0x474d59, 0.16),
+            wall: mirror("hotel-wall", 0x445463, 0.07),
+            edge: mirror("hotel-edge", 0x4a5965, 0.16),
             curtain: sheer("hotel-curtain", 0.0),
             lamplit: sheer("hotel-lamplit", 5.0),
-            open: mirror("hotel-open", 0x3c4a58, 0.05),
-            line: s.paint(0xc6ccd0),
+            open: mirror("hotel-open", 0x3e4d5b, 0.05),
+            line: s.paint(0x7f8a90),
         }
     }
 }
@@ -375,7 +380,7 @@ pub fn hotel(s: &mut Stage) {
     // The slab turns 0.4 degrees off the compass.
     let f = Frame::facing(Vec3::new(1.8, -0.65, s.datum), -FRAC_PI_2 - 0.0065);
     let x = Glazing::new(s);
-    let trim = s.paint(0xb9c0c4);
+    let trim = s.paint(0xa2aaaf);
     let deck = Skin::from(Surface::RoofMembrane);
     for south in [true, false] {
         let g = if south { f } else { f.flipped() };
@@ -516,7 +521,7 @@ pub fn hotel(s: &mut Stage) {
 /// The two leaning walls at the tips.
 fn ends(s: &mut Stage, f: &Frame, x: &Glazing) {
     let far = s.far();
-    let trim = s.paint(0xb9c0c4);
+    let trim = s.paint(0xa2aaaf);
     for side in [-1.0f32, 1.0] {
         // `t` runs along the wall from the left, seen from outside.
         let p = |t: f32, v: f32, k: f32| f.at(side * (reach(v) + k), v, -side * t);
@@ -921,7 +926,7 @@ impl Vault {
     }
 
     fn draw(&self, s: &mut Stage, f: &Frame) {
-        let steel = s.paint(0x8d9395);
+        let steel = s.paint(0x6c7372);
         let rim = s.paint(0xa3a9ab);
         let glass = s.m.custom("vault-glass", |_| Material {
             double_sided: true,
