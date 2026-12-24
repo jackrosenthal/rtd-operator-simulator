@@ -884,7 +884,11 @@ pub fn riders(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
         let care: Vec<(RiderId, String, bool)> = sim
             .riders
             .aboard(PLAYER)
-            .filter(|r| r.person.wheeled() || r.person.condition.distress > 0.6)
+            .filter(|r| {
+                r.person.wheeled()
+                    || r.person.condition.distress > 0.6
+                    || r.hurt() && !r.help_called()
+            })
             .map(|r| (r.id, describe(&r.person), r.person.wheeled()))
             .collect();
         for (id, who, wheeled) in care {

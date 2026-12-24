@@ -300,6 +300,8 @@ pub(crate) struct Plan {
     pub signaled: bool,
     pub asked: bool,
     pub helped: bool,
+    /// Paramedics are with the rider.
+    pub attended: bool,
     pub rang: bool,
     pub missed: bool,
     pub shouted: bool,
@@ -450,6 +452,21 @@ impl World {
 
     pub fn cabin(&self, vehicle: VehicleId) -> Option<&VehicleCabin> {
         self.cabins.iter().find(|c| c.id == vehicle)
+    }
+
+    /// Paramedics step aboard to everybody for whom the operator called.  Each
+    /// patient gets off with them a few minutes later, while a door is open.
+    pub fn paramedics(&mut self, vehicle: VehicleId) {
+        const CARE: std::ops::Range<f32> = 90.0..180.0;
+        let open = self
+            .cabin(vehicle)
+            .is_some_and(|c| c.speed < 0.2 && c.any_door_open());
+        for r in &mut self.riders {
+            if open && r.journey.vehicle == Some(vehicle) && r.help_called() && !r.plan.attended {
+                r.plan.attended = true;
+                r.plan.timer = r.plan.rng.random_range(CARE);
+            }
+        }
     }
 
     /// Riders still finding a place, for whom a careful operator waits.
@@ -876,6 +893,7 @@ impl World {
                 signaled: false,
                 asked: false,
                 helped: false,
+                attended: false,
                 rang: false,
                 missed: false,
                 shouted: false,

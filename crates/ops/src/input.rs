@@ -404,6 +404,10 @@ pub enum RiderEventKind {
         needs_ambulance: bool,
     },
     MedicalEmergency,
+    /// The ambulance stands beside the vehicle.
+    AmbulanceHere,
+    /// Got off with paramedics.
+    LeftForCare,
     Disturbance {
         violent: bool,
     },

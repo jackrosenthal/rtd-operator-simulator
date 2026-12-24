@@ -1452,10 +1452,13 @@ impl World {
             }
             OperatorAction::CallForHelp { rider } => {
                 let Some(i) = of(self, rider) else { return };
+                if self.riders[i].plan.helped {
+                    return;
+                }
                 self.feel(i, Cause::HelpCalled, Emotion::Relieved, 0.3);
                 self.riders[i].plan.helped = true;
                 if self.riders[i].plan.phase == Phase::Emergency {
-                    let t = self.riders[i].plan.rng.random_range(300.0..600.0);
+                    let t = self.riders[i].plan.rng.random_range(600.0..900.0);
                     self.riders[i].plan.timer = t;
                 }
                 for j in 0..self.riders.len() {
@@ -1586,7 +1589,10 @@ impl World {
                 EventKind::TapAttempt { valid: false, .. } => {
                     (2.0, OperatorAction::WaiveFare { rider, tone })
                 }
-                EventKind::MedicalEmergency => (6.0, OperatorAction::CallForHelp { rider }),
+                EventKind::MedicalEmergency
+                | EventKind::Fell {
+                    injury: Injury::NeedsAmbulance,
+                } => (6.0, OperatorAction::CallForHelp { rider }),
                 EventKind::Disturbance {
                     kind: Disturbance::LoudMedia | Disturbance::LoudCall | Disturbance::DrugUse,
                     ..

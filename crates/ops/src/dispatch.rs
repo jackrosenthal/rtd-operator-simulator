@@ -366,6 +366,7 @@ impl ControlCenter {
         use Instruction as I;
         let late = s.deviation.unwrap_or(0.0);
         let bus = s.vehicle;
+        let place = whereabouts(s.place);
         let (text, instruction) = match message {
             Message::Canned(c) => match c {
                 Canned::AccidentInjury => (
@@ -465,7 +466,7 @@ impl ControlCenter {
                     Some(I::Police),
                 ),
                 Canned::SupervisorNeeded => (
-                    format!("{bus}, a street supervisor is on the way to {}.", s.place),
+                    format!("{bus}, a street supervisor is on the way.  We have you {place}."),
                     None,
                 ),
                 Canned::RedSignal => (
@@ -502,18 +503,17 @@ impl ControlCenter {
     fn talk(&mut self, topic: Topic, late: f64, s: Standing<'_>) -> (String, Option<Instruction>) {
         use Instruction as I;
         let bus = s.vehicle;
+        let place = whereabouts(s.place);
         match topic {
             Topic::Medical => (
                 format!(
-                    "{bus}, an ambulance is on the way to {}.  Stay with the customer.",
-                    s.place
+                    "{bus}, an ambulance is on the way.  We have you {place}.  Stay with the customer."
                 ),
                 Some(I::Medical),
             ),
             Topic::Security => (
                 format!(
-                    "{bus}, transit police are on the way to {}.  Do not confront anyone.",
-                    s.place
+                    "{bus}, transit police are on the way.  We have you {place}.  Do not confront anyone."
                 ),
                 Some(I::Police),
             ),
@@ -590,8 +590,7 @@ impl ControlCenter {
             ),
             Topic::Lost => (
                 format!(
-                    "{bus}, stay put.  We have you at {}.  Listen for the turns back to your route.",
-                    s.place
+                    "{bus}, stay put.  We have you {place}.  Listen for the turns back to your route."
                 ),
                 None,
             ),
@@ -607,6 +606,18 @@ impl ControlCenter {
             ),
             Topic::Other => (format!("{bus}, go ahead."), None),
         }
+    }
+}
+
+/// For example, `at Colfax & Yosemite`.
+fn whereabouts(place: &str) -> String {
+    if ["at ", "before ", "on "]
+        .iter()
+        .any(|w| place.starts_with(w))
+    {
+        place.into()
+    } else {
+        format!("at {place}")
     }
 }
 

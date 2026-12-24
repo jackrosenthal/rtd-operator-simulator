@@ -1,6 +1,7 @@
 //! One shift: the vehicle, the streets, the riders, the rules, and the rest
 //! of the fleet, advanced in fixed steps.
 
+mod ambulance;
 pub mod autopilot;
 pub mod cab;
 pub mod cabin;
@@ -34,6 +35,7 @@ use rtd_core::pack;
 use rtd_core::ridership::Ridership;
 use rtd_core::vehicle::{Controls, Gear, VehicleClass, VehicleSpec, VehicleState};
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass};
+use rtd_ops::dispatch::{Message, Topic};
 use rtd_ops::fares::FareEvent;
 use rtd_ops::incidents::Incident;
 use rtd_ops::input::{
@@ -58,6 +60,7 @@ use rtd_world::{Focus, Obstacle, ObstacleKind, TileEvent, Turn, World};
 
 use crate::data::Catalog;
 use crate::job::{Begin, Job};
+use crate::sim::ambulance::Ambulance;
 use crate::sim::autopilot::Autopilot;
 use crate::sim::enforcer::Enforcer;
 use crate::sim::foot::{Foot, Porter, Tip};
@@ -183,6 +186,7 @@ pub struct Sim {
     pub harsh: u32,
     /// When someone else last bumped into the vehicle.
     jolted: f64,
+    ambulance: Option<Ambulance>,
     steps: u64,
     pub costs: Costs,
     /// The cars from front to rear.
@@ -367,6 +371,7 @@ impl Sim {
             time,
             harsh: 0,
             jolted: f64::NEG_INFINITY,
+            ambulance: None,
             steps: 0,
             costs: Costs::default(),
             cabins,
@@ -1160,6 +1165,7 @@ impl Sim {
         }
         self.follow_phase();
         self.step_riders();
+        self.await_ambulance();
         self.step_foot();
         if self.automatic_bags || self.autopilot.is_some() {
             let mut porter = self.porter;
@@ -1447,6 +1453,7 @@ impl Sim {
                 needs_ambulance: *injury == Injury::NeedsAmbulance,
             },
             EventKind::MedicalEmergency => RiderEventKind::MedicalEmergency,
+            EventKind::LeftForCare => RiderEventKind::LeftForCare,
             EventKind::Disturbance { level, .. } if *level > 0.6 => {
                 RiderEventKind::Disturbance { violent: false }
             }
@@ -1912,6 +1919,17 @@ impl Sim {
     // ------------------------------------------------- The operator ----
 
     pub fn act(&mut self, action: Action) {
+        if action == Action::Send(Message::PriorityRequest(Topic::Medical)) {
+            let hurt: Vec<people::RiderId> = self
+                .riders
+                .aboard(PLAYER)
+                .filter(|r| r.hurt())
+                .map(|r| r.id)
+                .collect();
+            for rider in hurt {
+                self.talk(people::OperatorAction::CallForHelp { rider });
+            }
+        }
         let new = self.ops.act(action);
         self.notices.extend(new);
     }

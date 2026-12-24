@@ -4,7 +4,7 @@ use rig::*;
 use rtd_core::time::ServiceTime;
 use rtd_core::vehicle::Blinker;
 use rtd_ops::career::Career;
-use rtd_ops::dispatch::{Canned, Message, Topic};
+use rtd_ops::dispatch::{Canned, Instruction, Message, Topic};
 use rtd_ops::fares::FareEvent;
 use rtd_ops::incidents::Rates;
 use rtd_ops::input::*;
@@ -1022,4 +1022,33 @@ fn leaving_customers_at_a_stop_depends_on_the_room() {
     assert_eq!(leave(Room::Full), ["pass-up-full-report"]);
     assert_eq!(leave(Room::BehindStandees), ["pass-up"]);
     assert_eq!(leave(Room::Free), ["pass-up"]);
+}
+
+#[test]
+fn dispatch_clears_the_scene_after_the_patient_leaves() {
+    let mut r = one_trip();
+    r.begin(0);
+    r.pull_up(0, 1);
+    r.open();
+    r.rider(4, RiderEventKind::MedicalEmergency);
+    r.tick();
+    r.act(Action::Send(Message::PriorityRequest(Topic::Medical)));
+    let cleared = |r: &Rig| {
+        let inbox = r.ops.status().radio.inbox;
+        inbox
+            .iter()
+            .any(|m| m.instruction == Some(Instruction::ClearToDepart))
+    };
+    r.wait(1200.0);
+    assert!(!cleared(&r));
+    r.rider(4, RiderEventKind::LeftForCare);
+    r.wait(60.0);
+    assert!(cleared(&r));
+    r.close();
+    r.pull_away();
+    r.serve(0, 2);
+    r.serve(0, 3);
+    let d = r.ops.debrief(&Career::default());
+    let t = &d.trips[0].tally;
+    assert_eq!((t.late, t.late_with_cause), (1, 1));
 }

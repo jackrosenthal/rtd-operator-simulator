@@ -573,6 +573,13 @@ impl Traffic {
         self.dispatch(world, kind, None, Call::Through)
     }
 
+    /// Sends an ambulance with lights and siren to a place on a street, where
+    /// the crew stays for `stay` seconds.  Returns whether there is a way.
+    pub fn send_ambulance(&mut self, world: &World, to: DVec3, stay: f64) -> bool {
+        let until = self.time + stay;
+        self.dispatch(world, Kind::Ambulance, Some(to), Call::Scene { until })
+    }
+
     /// Starts a vehicle with lights and siren out of sight.  Without a
     /// destination, the vehicle passes the player.
     pub(crate) fn dispatch(

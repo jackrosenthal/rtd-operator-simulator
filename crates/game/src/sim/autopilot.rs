@@ -155,8 +155,10 @@ pub struct Autopilot {
     /// The stop where a customer with a mobility aid cannot board, and when the
     /// control center must have answered.
     refused: Option<(usize, f64)>,
-    /// Where a customer gets off between stops.
-    night_stop: Option<Bay>,
+    /// Where the bus stops between stops.
+    roadside: Option<Bay>,
+    /// An emergency aboard: the bus stands until dispatch clears it.
+    standby: bool,
     /// The curb at the end of a drive without riders.
     arrival: Option<(LegKind, Bay)>,
     /// The way over a shoulder, past slow traffic.
@@ -202,7 +204,8 @@ impl Default for Autopilot {
             leg: None,
             needs_ramp: false,
             refused: None,
-            night_stop: None,
+            roadside: None,
+            standby: false,
             arrival: None,
             bypass: None,
             crawled: 0.0,
@@ -574,7 +577,8 @@ impl Autopilot {
                 let pace = (ride / (ride + (spare - early_by).max(0.0))).max(0.65);
                 self.pace += (pace - self.pace).clamp(-0.05 * TICK_DT, 0.05 * TICK_DT);
                 self.goal.pace = Some(self.pace);
-                let needed = next == 0
+                let needed = self.standby
+                    || next == 0
                     || next == last
                     || stop.timepoint && early
                     || spare > 2.0 * EARLY && left < 150.0
@@ -602,7 +606,7 @@ impl Autopilot {
                     }
                 }
                 self.set_bays(sim.dist, needed.then_some(next));
-                if self.let_off(sim, left) {
+                if self.stand_by(sim, left) || !self.standby && self.let_off(sim, left) {
                     return;
                 }
                 self.obey(sim);
@@ -831,7 +835,7 @@ impl Autopilot {
             if matches!(sim.ops.phase(), Phase::PullIn) {
                 self.goal.hold = true;
             }
-        } else if settled && now >= release && !self.refuses(sim, stop) {
+        } else if settled && now >= release && !self.standby && !self.refuses(sim, stop) {
             self.task = Task::Leave { stop, since: now };
             if let Some(s) = sim
                 .riders
@@ -849,17 +853,44 @@ impl Autopilot {
     /// Honors a request to get off between stops.  True while the bus stands
     /// for the customer.
     fn let_off(&mut self, sim: &mut Sim, left: f64) -> bool {
-        const PAST: f64 = 6.0;
-        let (dist, speed) = (sim.dist, sim.speed());
         let Some(rider) = sim.riders.off_here(PLAYER) else {
-            if self.night_stop.take().is_some() {
+            if self.roadside.take().is_some() {
                 close_up(sim);
             }
             return false;
         };
-        if self.night_stop.is_none() {
+        match self.pull_over(sim, left) {
+            Some(stands) => {
+                sim.controls.doors_open[0] |= stands;
+                stands
+            }
+            None => {
+                sim.talk(OperatorAction::Refuse { rider });
+                false
+            }
+        }
+    }
+
+    /// Stops for an emergency aboard, and opens every door.  True while the
+    /// bus stands.
+    fn stand_by(&mut self, sim: &mut Sim, left: f64) -> bool {
+        let stands = self.standby && self.pull_over(sim, left) == Some(true);
+        if stands {
+            sim.controls.doors_open.fill(true);
+            sim.controls.parking_brake = true;
+        }
+        stands
+    }
+
+    /// Heads for a safe place between stops, and returns whether the bus
+    /// stands there.  `None` when the next stop, `left` meters ahead, comes
+    /// first.
+    fn pull_over(&mut self, sim: &mut Sim, left: f64) -> Option<bool> {
+        const PAST: f64 = 6.0;
+        let (dist, speed) = (sim.dist, sim.speed());
+        if self.roadside.is_none() {
             let Line::Road(course) = &sim.leg.line else {
-                return false;
+                return None;
             };
             let length = f64::from(sim.spec.length);
             let nearest = dist + speed * speed / (2.0 * 1.2) + 10.0;
@@ -877,10 +908,7 @@ impl Autopilot {
                     .take_while(|m| *m < dist + left - 60.0)
                     .filter(|&m| clear(m))
             };
-            let Some(first) = marks().next() else {
-                sim.talk(OperatorAction::Refuse { rider });
-                return false;
-            };
+            let first = marks().next()?;
             // Between parked cars, the bus stops in the lane.
             let free = |m: &f64| {
                 sim.street.as_ref().is_none_or(|s| {
@@ -891,20 +919,17 @@ impl Autopilot {
             };
             let at_curb = marks().take_while(|m| *m < first + 150.0).find(free);
             let bay = at_curb.map_or(Bay::curb(first, 0.0), |m| sim.bay(m));
-            self.night_stop = Some(bay);
+            self.roadside = Some(bay);
         }
-        let Some(bay) = self.night_stop else {
-            return false;
-        };
+        let bay = self.roadside?;
         self.goal.bays[1] = Some(bay);
         self.goal.stop_at = Some(self.goal.stop_at.map_or(bay.dist, |s| s.min(bay.dist)));
         let stands = speed < 0.12 && (bay.dist - dist).abs() < 2.0;
         if stands {
             self.goal.hold = true;
             sim.controls.blinker = Blinker::Hazard;
-            sim.controls.doors_open[0] = true;
         }
-        stands
+        Some(stands)
     }
 
     /// Reports a customer with a mobility aid who cannot board, and waits for
@@ -1468,6 +1493,10 @@ impl Autopilot {
         {
             *until = sim.time;
         }
+        if self.standby && status.radio.inbox.iter().any(cleared) {
+            self.standby = false;
+            sim.controls.parking_brake = false;
+        }
         if !status.radio.inbox.is_empty() {
             sim.act(Action::AcknowledgeMessage);
         }
@@ -1500,6 +1529,7 @@ impl Autopilot {
         });
         if emergency {
             self.hurt = true;
+            self.standby = true;
             sim.act(Action::Send(Message::PriorityRequest(Topic::Medical)));
         }
         let red = sim.around.rail.and_then(|r| r.signal);

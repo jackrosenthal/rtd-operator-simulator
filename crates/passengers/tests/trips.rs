@@ -489,3 +489,28 @@ fn riders_make_room_for_benches_which_load_later() {
         );
     }
 }
+
+#[test]
+fn paramedics_take_everybody_who_is_hurt() {
+    let mut taken = 0;
+    for seed in 0..12 {
+        let mut run = Run::default().seed(seed);
+        run.style = Style::Harsh;
+        run.settings.rates.incidents = 1500.0;
+        let mut hurt = 0;
+        let events = run.go(|w| hurt = w.aboard(BUS).filter(|r| r.hurt()).count());
+        let left = events
+            .iter()
+            .filter(|e| e.kind == EventKind::LeftForCare)
+            .count();
+        let patients = events.iter().filter(|e| {
+            let badly = EventKind::Fell {
+                injury: Injury::NeedsAmbulance,
+            };
+            e.kind == badly || e.kind == EventKind::MedicalEmergency
+        });
+        assert_eq!((left, hurt), (patients.count(), 0), "{seed}");
+        taken += left;
+    }
+    assert!(taken > 0);
+}

@@ -108,6 +108,8 @@ pub enum EventKind {
         injury: Injury,
     },
     MedicalEmergency,
+    /// Got off with paramedics.
+    LeftForCare,
     /// Behavior other riders notice.  `level` runs from 0 to 1.
     Disturbance {
         kind: Disturbance,

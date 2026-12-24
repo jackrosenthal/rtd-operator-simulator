@@ -210,6 +210,10 @@ pub struct Operations {
     announced: BTreeSet<usize>,
     late_reported: BTreeSet<usize>,
     active_detour: bool,
+    /// An emergency aboard, and whether help is on the way.
+    emergency: Option<bool>,
+    /// Customers aboard who need an ambulance.
+    patients: BTreeSet<u64>,
     open_defects: Vec<String>,
     unreported_defects: Vec<String>,
     articles: u32,
@@ -325,6 +329,8 @@ impl Operations {
             announced: BTreeSet::new(),
             late_reported: BTreeSet::new(),
             active_detour: false,
+            emergency: None,
+            patients: BTreeSet::new(),
             open_defects: Vec::new(),
             unreported_defects: Vec::new(),
             articles: 0,
@@ -694,6 +700,7 @@ impl Operations {
         self.pull_forward(o);
         self.drive(o);
         self.bays(o, dt);
+        self.await_help(o, dt);
         self.snow(o, dt);
         for e in o.events {
             match e {
@@ -1549,6 +1556,8 @@ impl Operations {
         self.trip = trip;
         self.piece = self.trips[trip].0;
         self.sign = self.trip_sign(trip);
+        self.emergency = None;
+        self.patients.clear();
         self.tracker = Some(Tracker::join(self.trip_plan(trip).clone(), stop));
         self.announced.clear();
         if stop == 0 {
@@ -2007,19 +2016,37 @@ impl Operations {
                 self.tally().falls += 1;
                 self.note(NoticeKind::Customer, "A customer fell.");
                 if *needs_ambulance {
+                    self.patients.insert(e.rider);
+                    self.emergency.get_or_insert(false);
                     self.follow_up(FollowUpKind::Emergency, HELP_GRACE);
                 }
             }
+            K::AmbulanceHere => {
+                self.note(
+                    NoticeKind::Info,
+                    "The ambulance is here.  Open the doors for the paramedics.",
+                );
+            }
+            K::LeftForCare => {
+                self.note(NoticeKind::Info, "The customer left with the paramedics.");
+                self.patients.remove(&e.rider);
+                if self.patients.is_empty() && self.emergency == Some(true) {
+                    self.scene_secure(30.0);
+                }
+            }
             K::MedicalEmergency => {
+                self.patients.insert(e.rider);
                 self.note(
                     NoticeKind::Customer,
                     "Medical emergency aboard.  Stop, and send a priority request.",
                 );
+                self.emergency.get_or_insert(false);
                 self.follow_up(FollowUpKind::Emergency, HELP_GRACE);
             }
             K::Disturbance { violent } => {
                 self.note(NoticeKind::Customer, "A customer is causing a disturbance.");
                 if *violent {
+                    self.emergency.get_or_insert(false);
                     self.follow_up(FollowUpKind::Emergency, HELP_GRACE);
                 }
             }
@@ -2163,6 +2190,7 @@ impl Operations {
             }
             Some(I::ClearToDepart) => {
                 self.visit.released_by_dispatch = true;
+                self.emergency = None;
                 if let Some(a) = &mut self.accident {
                     a.cleared = true;
                 }
@@ -2221,14 +2249,13 @@ impl Operations {
                     r.expected = Some(self.time + 600.0);
                 }
             }
-            Message::PriorityRequest(Topic::Medical | Topic::Security) => {
-                let wait = 480.0 + 60.0 * self.generator.pick(8) as f64;
-                self.center.push(Reply {
-                    time: self.time + wait,
-                    channel: Channel::Voice,
-                    text: "The scene is secure.  You are clear to go when ready.".into(),
-                    instruction: Some(Instruction::ClearToDepart),
-                });
+            Message::PriorityRequest(topic @ (Topic::Medical | Topic::Security)) => {
+                self.emergency = self.emergency.map(|_| true);
+                // Paramedics decide when a scene with a patient ends.
+                if *topic == Topic::Security || self.patients.is_empty() {
+                    let wait = 480.0 + 60.0 * self.generator.pick(8) as f64;
+                    self.scene_secure(wait);
+                }
             }
             _ => {}
         }
@@ -2352,6 +2379,25 @@ impl Operations {
     }
 
     // ------------------------------------------------ Bags and snow ----
+
+    fn scene_secure(&mut self, wait: f64) {
+        self.center.push(Reply {
+            time: self.time + wait,
+            channel: Channel::Voice,
+            text: "The scene is secure.  You are clear to go when ready.".into(),
+            instruction: Some(Instruction::ClearToDepart),
+        });
+    }
+
+    fn await_help(&mut self, o: &Observation<'_>, dt: f64) {
+        let late = self
+            .tracker
+            .as_ref()
+            .is_some_and(|t| t.deviation(o.time) > 0.0);
+        if late && self.emergency == Some(true) && o.vehicle.speed.abs() < 0.3 {
+            self.delays.emergencies += dt;
+        }
+    }
 
     fn bays(&mut self, o: &Observation<'_>, dt: f64) {
         self.baggage

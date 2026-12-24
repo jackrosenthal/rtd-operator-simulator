@@ -581,17 +581,40 @@ impl World {
                 }
             }
             (Phase::Down, Some(c)) => self.lie(i, c),
-            (Phase::Emergency, Some(c)) => {
-                // Paramedics take over once the vehicle has stopped for them.
-                if self.riders[i].plan.helped
-                    && self.riders[i].plan.timer <= 0.0
-                    && self.cabins[c].speed < 0.2
-                    && self.cabins[c].any_door_open()
-                {
-                    self.release_place(i, c);
-                    self.cabins[c].load -= 1;
-                    self.riders[i].plan.phase = Phase::Gone;
-                }
+            (Phase::Emergency, Some(c)) => self.wait_for_care(i, c),
+        }
+    }
+
+    fn wait_for_care(&mut self, i: usize, c: usize) {
+        let r = &self.riders[i];
+        if r.activity.kind == ActivityKind::Fall && r.activity.progress() == Some(1.0) {
+            self.set_activity(i, ActivityKind::OnFloor, None);
+        }
+        let plan = &self.riders[i].plan;
+        let ready = self.cabins[c].speed < 0.2 && self.cabins[c].any_door_open();
+        if !plan.helped || plan.timer > 0.0 || !ready {
+            return;
+        }
+        if !plan.attended {
+            // The caller of `World` did not show an ambulance.
+            self.paramedics(self.cabins[c].id);
+            return;
+        }
+        if self.riders[i].activity.kind == ActivityKind::OnFloor {
+            self.set_activity(i, ActivityKind::GetUp, Some(4.0));
+            self.riders[i].plan.timer = 4.0;
+            return;
+        }
+        let vehicle = self.riders[i].journey.vehicle;
+        let lead = self.riders[i].leader.unwrap_or(self.riders[i].id);
+        for j in 0..self.riders.len() {
+            let r = &self.riders[j];
+            let comes = r.journey.vehicle == vehicle
+                && (r.id == lead || r.leader == Some(lead))
+                && matches!(r.plan.phase, Phase::Riding);
+            if j == i || comes {
+                self.riders[j].plan.missed = true;
+                self.head_for_door(j, c);
             }
         }
     }
@@ -634,12 +657,16 @@ impl World {
         let pos = self.position(i);
         let r = &mut self.riders[i];
         let (along, left) = axes(heading);
-        let side = if r.plan.rng.random::<bool>() {
+        let mut side = if r.plan.rng.random::<bool>() {
             1.0
         } else {
             -1.0
         };
         let far = r.plan.rng.random_range(25.0..45.0);
+        if r.plan.attended {
+            // The ambulance stands behind.
+            side = -1.0;
+        }
         let curb = (pos.truncate() - left * 1.6).extend(pos.z);
         r.plan.path = VecDeque::from([curb, curb + (along * side * far).extend(0.0)]);
         r.plan.phase = Phase::Leaving;
@@ -1805,7 +1832,8 @@ impl World {
         if cabin.door_open(car, door) {
             let ready = cabin.ramp_ready(car, door);
             let ramp = cabin.states[car].ramp;
-            if wheeled && !ready {
+            // Paramedics carry a wheelchair down without the ramp.
+            if wheeled && !ready && !self.riders[i].plan.attended {
                 if !self.riders[i].plan.asked {
                     self.riders[i].plan.asked = true;
                     self.emit(i, EventKind::AssistanceNeeded(Assistance::Ramp));
@@ -1815,13 +1843,17 @@ impl World {
             }
             let q = &queues[c][car][door].off;
             let first = q.iter().find(|w| {
-                self.index(w.1)
-                    .is_some_and(|j| ready || !self.riders[j].person.wheeled())
+                self.index(w.1).is_some_and(|j| {
+                    let r = &self.riders[j];
+                    ready || r.plan.attended || !r.person.wheeled()
+                })
             });
             let ramp_still = ready || !cabin.cars[car].doors[door].ramp || ramp < 0.02;
             if first.is_some_and(|w| w.1 == id) && cabin.door_free[car][door] <= clock && ramp_still
             {
-                let foot = self.cabins[c].ramp_foot(car, door).filter(|_| wheeled);
+                let foot = self.cabins[c]
+                    .ramp_foot(car, door)
+                    .filter(|_| wheeled && ready);
                 if let Some(foot) = foot {
                     let sill = self.cabins[c].cars[car].doors[door].sill;
                     let r = &mut self.riders[i];
@@ -1888,6 +1920,9 @@ impl World {
                 door: door as u8,
             },
         );
+        if self.riders[i].plan.attended {
+            self.emit(i, EventKind::LeftForCare);
+        }
         self.riders[i].place = Place::Ground {
             stop: site,
             pos: out,

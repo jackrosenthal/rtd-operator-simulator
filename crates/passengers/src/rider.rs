@@ -4,7 +4,7 @@ use crate::activity::{Activity, Cues, Place};
 use crate::baggage::Bag;
 use crate::mind::Mind;
 use crate::person::Person;
-use crate::world::Plan;
+use crate::world::{Phase, Plan};
 use crate::{RiderId, VehicleId};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -58,6 +58,15 @@ impl Rider {
     pub fn bike_below(&self) -> Option<usize> {
         let bay = self.plan.bike_bay.map(usize::from);
         bay.filter(|_| self.bike_rides())
+    }
+
+    /// Whether the rider needs an ambulance.
+    pub fn hurt(&self) -> bool {
+        self.plan.phase == Phase::Emergency
+    }
+
+    pub fn help_called(&self) -> bool {
+        self.hurt() && self.plan.helped
     }
 
     /// The bag which the rider sets down or picks up.

@@ -91,11 +91,13 @@ pub struct Delays {
     pub bags: f64,
     pub weather: f64,
     pub holds: f64,
+    /// Waiting for an ambulance or the police.
+    pub emergencies: f64,
 }
 
 impl Delays {
     pub fn total(&self) -> f64 {
-        self.bags + self.weather + self.holds
+        self.bags + self.weather + self.holds + self.emergencies
     }
 
     /// For example, `bags, 4 minutes; snow, 11 minutes`.
@@ -104,6 +106,7 @@ impl Delays {
             ("bags", self.bags),
             ("snow", self.weather),
             ("holds", self.holds),
+            ("emergencies", self.emergencies),
         ]
         .into_iter()
         .filter(|(_, s)| *s >= 30.0)

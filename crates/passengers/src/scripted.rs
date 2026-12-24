@@ -10,7 +10,7 @@ use rtd_core::time::ServiceTime;
 use rtd_core::vehicle::{VehicleSpec, VehicleState};
 
 use crate::trip::axes;
-use crate::{Amenities, Motion, TripPlan, TripStop, VehicleId, VehicleInput, World};
+use crate::{Amenities, Motion, Rider, TripPlan, TripStop, VehicleId, VehicleInput, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
@@ -255,7 +255,7 @@ impl ScriptedDriver {
         let top = if left > 2500.0 { 29.0 } else { 15.6 };
         let cruise = (needed as f32 * 1.15).clamp(6.0, top);
         let before = self.speed;
-        let lets_off = world.off_here(self.id).is_some();
+        let lets_off = world.off_here(self.id).is_some() || world.aboard(self.id).any(Rider::hurt);
         if lets_off || self.door > 0.0 {
             self.speed = (self.speed - brake * dt).max(0.0);
             let open = lets_off && self.speed == 0.0;
