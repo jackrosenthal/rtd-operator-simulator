@@ -3,7 +3,7 @@
 use glam::{DMat3, DVec2, DVec3, Vec2, Vec3};
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, Surface};
 use rtd_world::surface::SurfaceBuilder;
-use rtd_world::surface::ribbon::Ribbon;
+use rtd_world::surface::ribbon::{Drift, Ribbon};
 use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::drape::Drape;
@@ -16,8 +16,6 @@ pub const NARROW: f64 = 2.6;
 const EXPRESS: f64 = 8.0;
 /// The same beside reversible lanes, which have barriers on both sides.
 const WALLED: f64 = 7.0;
-/// Narrower roads overlap by mistake.
-const OVERLAP: f64 = -2.0;
 /// Least room for a barrier between the lanes.
 const LEAST: f64 = 1.0;
 /// The same between roads which run the same way.  Express lanes with a painted
@@ -51,8 +49,18 @@ struct Road<'a> {
     /// Lanes which run both ways by the time of day.
     reversible: bool,
     express: bool,
-    /// Widths of the shoulders on the right and on the left.
-    shoulders: [f64; 2],
+    drift: Drift,
+}
+
+/// A point on the centerline of a road.
+struct Station {
+    p: DVec2,
+    /// Meters along the road.
+    s: f64,
+    half: f64,
+    /// Direction to the left.
+    left: DVec2,
+    z: f64,
 }
 
 impl Road<'_> {
@@ -61,21 +69,35 @@ impl Road<'_> {
         self.express && !self.reversible && self.e.surface == Surface::Concrete
     }
 
-    /// Points every few meters, with half the width, the direction to the left,
-    /// and the height.
-    fn stations(&self) -> impl Iterator<Item = (DVec2, f64, DVec2, f64)> {
+    /// Meters from the centerline to the outside of the last lane for traffic,
+    /// on the left or on the right.
+    fn lanes(&self, s: f64, left: bool) -> f64 {
+        let sign = if left { -1.0 } else { 1.0 };
+        let lanes = self.e.lanes.iter().enumerate();
+        lanes
+            .filter(|(_, l)| l.kind != LaneKind::Shoulder)
+            .map(|(i, l)| {
+                let at = self.e.lane_offset(i) as f64 + self.drift.lane(i, s);
+                sign * at + l.width as f64 / 2.0
+            })
+            .fold(f64::NEG_INFINITY, f64::max)
+    }
+
+    /// Points every few meters.
+    fn stations(&self) -> impl Iterator<Item = Station> {
         let r = &self.r;
         (1..r.p.len()).flat_map(move |i| {
             let count = (r.p[i].distance(r.p[i - 1]) / STEP).ceil().max(1.0) as usize;
             (usize::from(i > 1)..=count).map(move |k| {
                 let t = k as f64 / count as f64;
                 let mix = |v: &[f64]| v[i - 1] + (v[i] - v[i - 1]) * t;
-                (
-                    r.p[i - 1].lerp(r.p[i], t),
-                    mix(&r.half),
-                    r.n[i - 1].lerp(r.n[i], t).normalize_or_zero(),
-                    mix(&r.z),
-                )
+                Station {
+                    p: r.p[i - 1].lerp(r.p[i], t),
+                    s: mix(&r.s),
+                    half: mix(&r.half),
+                    left: r.n[i - 1].lerp(r.n[i], t).normalize_or_zero(),
+                    z: mix(&r.z),
+                }
             })
         })
     }
@@ -118,20 +140,20 @@ struct Middle {
     opposed: bool,
 }
 
-/// Where the barrier stands beside the point `p` of a road, midway between the
-/// lanes of both.  Without `draws`, traffic from the other direction does not count.
+/// Where the barrier stands beside a road, midway between the lanes of both, on
+/// the side `n`.  Without `draws`, traffic from the other direction does not count.
 fn middle(
     roads: &[Road],
     a: &Road,
-    p: DVec2,
-    half: f64,
+    at: &Station,
     n: DVec2,
     left: bool,
     draws: bool,
 ) -> Option<Middle> {
+    let &Station { p, s, half, .. } = at;
     let reach = half + EXPRESS + 15.0;
     let d = if left { -n.perp() } else { n.perp() };
-    let mut best: Option<(f64, f64, f64, &Road)> = None;
+    let mut best: Option<(f64, f64, f64, f64, &Road)> = None;
     for o in roads.iter().filter(|o| !std::ptr::eq(*o, a)) {
         for k in 1..o.r.p.len() {
             let (u, v) = (o.r.p[k - 1], o.r.p[k]);
@@ -149,10 +171,11 @@ fn middle(
                 continue;
             }
             let theirs = o.r.half[k - 1] + (o.r.half[k] - o.r.half[k - 1]) * t;
-            best = Some((at, theirs, along, o));
+            let on = o.r.s[k - 1] + (o.r.s[k] - o.r.s[k - 1]) * t;
+            best = Some((at, theirs, along, on, o));
         }
     }
-    let (at, theirs, along, o) = best?;
+    let (at, theirs, along, on, o) = best?;
     let gap = at - theirs - half;
     let most = if a.reversible {
         WALLED
@@ -161,11 +184,8 @@ fn middle(
     } else {
         NARROW
     };
-    let fits = (OVERLAP..most).contains(&gap);
-    let inner = (
-        half - a.shoulders[usize::from(left)],
-        at - theirs + o.shoulders[usize::from(left == (along < 0.0))],
-    );
+    let fits = gap < most;
+    let inner = (a.lanes(s, left), at - o.lanes(on, left == (along < 0.0)));
     let room = inner.1 - inner.0;
     let parted = room > LEAST
         && (a.reversible || !o.reversible && if along < 0.0 { draws } else { room > SHOULDERS });
@@ -194,10 +214,7 @@ fn roads<'a>(b: &'a SurfaceBuilder, edges: &[EdgeIx], origin: DVec2) -> Vec<Road
                 part: b.part(ix),
                 reversible: ways(true) && ways(false),
                 express: e.lanes.iter().any(|l| l.kind == LaneKind::Express),
-                shoulders: [e.lanes.last(), e.lanes.first()].map(|l| {
-                    l.filter(|l| l.kind == LaneKind::Shoulder)
-                        .map_or(0.0, |l| l.width.into())
-                }),
+                drift: b.drift(ix),
             }
         })
         .collect()
@@ -379,18 +396,17 @@ fn runs(roads: &[Road]) -> Vec<Run> {
             &[1.0]
         } {
             let mut run = Run::new(road);
-            for (at, half, left, z) in a.stations() {
-                let n = left * *side;
+            for at in a.stations() {
+                let n = at.left * *side;
                 let draws = a.reversible || n.perp().dot(AXIS) < 0.0;
-                let found = middle(roads, a, at, half, n, *side > 0.0, draws);
+                let found = middle(roads, a, &at, n, *side > 0.0, draws);
                 let Some(f) = found else {
                     runs.push(std::mem::replace(&mut run, Run::new(road)));
                     continue;
                 };
-                let p = f.at.as_vec2().extend(z as f32);
                 run.points.push(Post {
-                    p,
-                    left: left.as_vec2(),
+                    p: f.at.as_vec2().extend(at.z as f32),
+                    left: at.left.as_vec2(),
                     room: (f.room / 2.0 - CLEAR).max(0.0) as f32,
                     part: a.part,
                     paved: a.e.bridge,
@@ -747,11 +763,12 @@ pub fn strips(b: &SurfaceBuilder, edges: &[EdgeIx], origin: DVec2) -> Vec<Strip>
     let mut out = Vec::new();
     for a in roads.iter().filter(|a| a.express && !a.reversible) {
         let mut before: Option<[Vec2; 2]> = None;
-        for (at, half, n, _) in a.stations() {
-            let found = middle(&roads, a, at, half, n, true, n.perp().dot(AXIS) < 0.0);
+        for at in a.stations() {
+            let n = at.left;
+            let found = middle(&roads, a, &at, n, true, n.perp().dot(AXIS) < 0.0);
             let now = found
                 .filter(|f| f.opposed && f.gap > 0.0)
-                .map(|f| [at + n * (half - 0.05), at + n * (half + f.gap + 0.05)])
+                .map(|f| [at.half - 0.05, at.half + f.gap + 0.05].map(|d| at.p + n * d))
                 .map(|p| p.map(DVec2::as_vec2));
             if let (Some([p, q]), Some([r, s])) = (before, now) {
                 let corners = [p, r, s, q];
