@@ -11,6 +11,7 @@ mod airport;
 mod art;
 mod civic;
 mod culture;
+mod elitch;
 mod forms;
 mod halls;
 mod heritage;
@@ -18,6 +19,7 @@ mod jeffco;
 mod massing;
 mod neon;
 mod rock;
+mod show;
 mod stage;
 mod structures;
 mod style;
@@ -33,7 +35,9 @@ use rtd_core::{assets, geo};
 use rtd_render::{Light, Lod};
 use serde::Deserialize;
 
+pub use elitch::program as elitch_program;
 pub use massing::Massing;
+pub use show::{Now, Program, Show, Stand};
 pub use stage::Stage;
 pub use style::{Finish, Glow, Materials};
 pub(crate) use union::{PAVING, paving};
@@ -191,6 +195,8 @@ pub struct Built {
     /// In world coordinates, for use after dark.
     pub lights: Vec<Light>,
     pub clocks: Vec<Clock>,
+    /// Rides and lamps that follow the opening hours.
+    pub shows: Vec<Show>,
 }
 
 /// Models one landmark as of a day of the year.  `ground` gives the finished
@@ -218,6 +224,9 @@ pub fn build(
     if let "union-station" | "union-station-canopy" = entry.id.as_str() {
         let trains = entry.id != "union-station";
         return union::build(trains, origin, palette, materials, day, &ground);
+    }
+    if entry.id.starts_with("elitch-") && !matches!(&entry.id[7..], "carousel" | "theatre") {
+        return elitch::build(entry, massing, palette, materials, day, &ground);
     }
     let way = passage(entry, massing, streets, origin);
     let (mut lights, mut clocks) = (Vec::new(), Vec::new());
@@ -256,6 +265,7 @@ pub fn build(
         pieces: vec![lods.into()],
         lights,
         clocks: Clock::join(origin, clocks),
+        shows: Vec::new(),
     }
 }
 
@@ -343,11 +353,6 @@ fn draw(s: &mut Stage) {
         "ball-arena" => venues::ball_arena(s),
         "coors-field" => venues::coors_field(s),
         "denver-coliseum" => venues::coliseum(s),
-        "elitch-looper" => venues::looping_coaster(s),
-        "elitch-wheel" => venues::wheel(s),
-        "elitch-tower" => venues::observation_tower(s),
-        "elitch-flyer" => venues::star_flyer(s),
-        "elitch-coaster" => venues::twister(s),
         "elitch-carousel" => venues::carousel(s),
         "elitch-theatre" => venues::elitch_theatre(s),
         "lakeside-tower" => venues::tower_of_jewels(s),

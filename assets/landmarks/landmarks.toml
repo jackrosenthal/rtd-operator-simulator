@@ -2352,21 +2352,18 @@ id = "elitch-tower"
 name = "Elitch Gardens Observation Tower"
 rank = 74
 status = "modeled"
-position = [39.750878, -105.010848]
-ground = 1582.7
-height = 91.4
-size = [17.6, 18.1]
-materials = "White lattice shaft with a flared glass cabin"
-night = "Lit cabin"
+position = [39.7508712, -105.0108339]
+ground = 1582.5
+height = 91.7
+size = [17.2, 17.2]
+materials = "Hexagonal white lattice shaft around a dark elevator and stairs, with a hexagonal glazed deck, a red cap, and a mast"
+night = "Green strands of lights from the deck to the ground during Elitch Holidays"
 seen = [
-  { route = "W", heading = "SW", side = "right", distance = 262.0 },
-  { route = "E", heading = "SW", side = "right", distance = 262.0 },
-  { route = "A", heading = "NE", side = "left", distance = 851.0 },
-  { route = "15L", heading = "NW", side = "left", distance = 836.0 },
+  { route = "W", heading = "SW", side = "right", distance = 233.0 },
+  { route = "E", heading = "SW", side = "right", distance = 233.0 },
 ]
-replaces = ["w98224896"]
 confidence = "confirmed"
-source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; USGS lidar survey CO_DRCOG_2_2020"
 
 [[landmark]]
 id = "longs-peak"
@@ -2763,21 +2760,18 @@ id = "elitch-flyer"
 name = "Elitch Gardens Star Flyer"
 rank = 90
 status = "modeled"
-position = [39.747467, -105.01433]
-ground = 1582.8
-height = 52.0
-size = [18.2, 18.1]
-materials = "Slim lattice tower with a ring of swings"
-night = "Colored lights"
+position = [39.7474663, -105.0143161]
+ground = 1582.5
+height = 54.0
+size = [19.2, 19.2]
+materials = "Lattice tower fading from orange to yellow, with parked swings; the ride was out of service in 2026"
+night = "Dark"
 seen = [
-  { route = "W", heading = "SW", side = "right", distance = 111.0 },
-  { route = "E", heading = "SW", side = "right", distance = 111.0 },
-  { route = "A", heading = "NE", side = "left", distance = 1274.0 },
-  { route = "15L", heading = "NW", side = "left", distance = 1302.0 },
+  { route = "W", heading = "SW", side = "right", distance = 115.0 },
+  { route = "E", heading = "SW", side = "right", distance = 115.0 },
 ]
-replaces = ["w803093694"]
-confidence = "inferred"
-source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+confidence = "confirmed"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; https://elitchgardens.com/rides/"
 
 [[landmark]]
 id = "ball-arena"
@@ -2933,24 +2927,21 @@ source = "https://www.cpr.org/2018/11/05/that-yellow-noodle-sculpture-on-i-25-it
 
 [[landmark]]
 id = "elitch-coaster"
-name = "Elitch Gardens Twister"
+name = "Twister III: Storm Chaser"
 rank = 96
 status = "modeled"
-position = [39.746791, -105.014438]
-ground = 1581.9
-height = 30.5
-size = [72.3, 142.1]
-materials = "Wooden lattice coaster beside the Platte"
-night = "Chase lights in season"
+position = [39.7467998, -105.0145143]
+ground = 1582.5
+height = 31.0
+size = [72.0, 142.0]
+materials = "White timber bents under a weathered brown track with white handrails"
+night = "Dark in winter"
 seen = [
-  { route = "W", heading = "SW", side = "right", distance = 74.0 },
-  { route = "E", heading = "SW", side = "right", distance = 74.0 },
-  { route = "A", heading = "NE", side = "left", distance = 1320.0 },
-  { route = "15L", heading = "NW", side = "left", distance = 1358.0 },
+  { route = "W", heading = "SW", side = "right", distance = 48.0 },
+  { route = "E", heading = "SW", side = "right", distance = 48.0 },
 ]
-replaces = ["w525523769"]
 confidence = "confirmed"
-source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; USGS lidar survey CO_DRCOG_2_2020"
 
 [[landmark]]
 id = "art-museum-martin"
@@ -3462,25 +3453,22 @@ confidence = "assumed"
 source = "https://www.thediscoveriesof.com/denver-murals/ https://rinoartdistrict.org/art"
 
 [[landmark]]
-id = "elitch-looper"
-name = "Elitch Gardens Looping Coasters"
+id = "elitch-mind-eraser"
+name = "Mind Eraser"
 rank = 118
 status = "modeled"
-position = [39.749566, -105.013738]
-ground = 1582.3
-height = 36.0
-size = [103.3, 38.8]
-materials = "Blue and yellow steel boomerang loops against the skyline"
-night = "Lights in season"
+position = [39.7495739, -105.0137215]
+ground = 1582.5
+height = 35.0
+size = [106.0, 42.0]
+materials = "Red inverted coaster on teal columns"
+night = "Dark in winter"
 seen = [
-  { route = "W", heading = "SW", side = "right", distance = 260.0 },
-  { route = "E", heading = "SW", side = "right", distance = 260.0 },
-  { route = "A", heading = "NE", side = "left", distance = 1132.0 },
-  { route = "15L", heading = "NW", side = "left", distance = 1123.0 },
+  { route = "W", heading = "SW", side = "right", distance = 265.0 },
+  { route = "E", heading = "SW", side = "right", distance = 265.0 },
 ]
-replaces = ["w525521992"]
-confidence = "inferred"
-source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+confidence = "confirmed"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; USGS lidar survey CO_DRCOG_2_2020"
 
 [[landmark]]
 id = "sign-la-vista"
@@ -3524,24 +3512,21 @@ source = "https://en.wikipedia.org/wiki/Highland_Bridge"
 
 [[landmark]]
 id = "elitch-wheel"
-name = "Elitch Gardens Ferris Wheel"
+name = "Elitch Gardens Big Wheel"
 rank = 121
 status = "modeled"
-position = [39.749888, -105.012078]
-ground = 1583.9
-height = 30.0
-size = [19.5, 19.2]
-materials = "White steel wheel with colored cars"
-night = "Colored spokes"
+position = [39.7498893, -105.0120880]
+ground = 1582.5
+height = 28.0
+size = [26.0, 26.0]
+materials = "White wheel with twenty cars in five colors, on red and orange legs"
+night = "Colors along the spokes and bulbs around the rim"
 seen = [
-  { route = "W", heading = "SW", side = "right", distance = 219.0 },
-  { route = "E", heading = "SW", side = "right", distance = 219.0 },
-  { route = "A", heading = "NE", side = "left", distance = 986.0 },
-  { route = "15L", heading = "NW", side = "left", distance = 985.0 },
+  { route = "W", heading = "SW", side = "right", distance = 217.0 },
+  { route = "E", heading = "SW", side = "right", distance = 217.0 },
 ]
-replaces = ["w408649689"]
-confidence = "inferred"
-source = "https://en.wikipedia.org/wiki/Elitch_Gardens_Theme_Park"
+confidence = "confirmed"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; USGS lidar survey CO_DRCOG_2_2020"
 
 [[landmark]]
 id = "blue-bear"
@@ -6122,3 +6107,165 @@ seen = [
 replaces = ["w279477073"]
 confidence = "confirmed"
 source = "https://wingsmuseum.org/"
+
+[[landmark]]
+id = "elitch-doom"
+name = "Tower of Doom"
+rank = 238
+status = "modeled"
+position = [39.7481328, -105.0142077]
+ground = 1582.5
+height = 66.0
+size = [16.4, 16.4]
+materials = "Navy drop tower over yellow, orange, and red bands, with an orange drum on top and a red octagonal roof at the foot"
+night = "Bulbs around the roof"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 167.0 },
+  { route = "E", heading = "SW", side = "right", distance = 167.0 },
+]
+confidence = "confirmed"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; https://commons.wikimedia.org/wiki/Category:Elitch_Gardens_Theme_Park; colors from photos of 2013 through 2026"
+
+[[landmark]]
+id = "elitch-boomerang"
+name = "Boomerang"
+rank = 239
+status = "modeled"
+position = [39.7485111, -105.0143047]
+ground = 1582.5
+height = 38.0
+size = [60.0, 80.0]
+materials = "Yellow shuttle coaster with a cobra roll and a loop on faded magenta legs"
+night = "Dark track; the trains run on holiday evenings"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 202.0 },
+  { route = "E", heading = "SW", side = "right", distance = 202.0 },
+]
+confidence = "confirmed"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; USGS lidar survey CO_DRCOG_2_2020"
+
+[[landmark]]
+id = "elitch-sidewinder"
+name = "Sidewinder"
+rank = 240
+status = "modeled"
+position = [39.7486283, -105.0126479]
+ground = 1582.5
+height = 21.0
+size = [100.0, 140.0]
+materials = "Lime green shuttle loop between two gray-green steel towers; the east tower stands beside the tracks"
+night = "Dark in winter"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 126.0 },
+  { route = "E", heading = "SW", side = "right", distance = 126.0 },
+]
+confidence = "confirmed"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; USGS lidar survey CO_DRCOG_2_2020"
+
+[[landmark]]
+id = "elitch-half-pipe"
+name = "Half Pipe"
+rank = 241
+status = "modeled"
+position = [39.7480337, -105.0146744]
+ground = 1582.5
+height = 31.5
+size = [12.0, 46.0]
+materials = "Orange lattice U with blue legs and a skateboard for a train"
+night = "Lit from the midway"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 184.0 },
+  { route = "E", heading = "SW", side = "right", distance = 184.0 },
+]
+confidence = "confirmed"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; USGS lidar survey CO_DRCOG_2_2020"
+
+[[landmark]]
+id = "elitch-brain-drain"
+name = "Brain Drain"
+rank = 242
+status = "modeled"
+position = [39.7477229, -105.0146895]
+ground = 1582.5
+height = 22.5
+size = [20.0, 20.0]
+materials = "Upright loop, purple above and green below"
+night = "Colored lamps around both faces"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 151.0 },
+  { route = "E", heading = "SW", side = "right", distance = 151.0 },
+]
+confidence = "confirmed"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; https://elitchgardens.com/rides/"
+
+[[landmark]]
+id = "elitch-xlr8r"
+name = "XLR8R"
+rank = 243
+status = "modeled"
+position = [39.7487722, -105.0144214]
+ground = 1582.5
+height = 55.0
+size = [56.0, 50.0]
+materials = "Gray-blue lattice arch with two leaning launch masts"
+night = "Aircraft warning lamps"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 229.0 },
+  { route = "E", heading = "SW", side = "right", distance = 229.0 },
+]
+confidence = "inferred"
+source = "Arch from OpenStreetMap and imagery; masts from DRAPP 2022 imagery; https://coasterpedia.net/wiki/XLR8R"
+
+[[landmark]]
+id = "elitch-sling-shot"
+name = "Sling Shot"
+rank = 244
+status = "modeled"
+position = [39.7495380, -105.0129922]
+ground = 1582.5
+height = 49.5
+size = [24.0, 36.0]
+materials = "Two slim dark masts"
+night = "Red and blue strips on the masts"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 226.0 },
+  { route = "E", heading = "SW", side = "right", distance = 226.0 },
+]
+confidence = "inferred"
+source = "https://coasterpedia.net/wiki/Elitch_Gardens; positions from imagery of 2022 and 2025"
+
+[[landmark]]
+id = "elitch-water"
+name = "Island Kingdom Water Park"
+rank = 245
+status = "modeled"
+position = [39.7510783, -105.0112015]
+ground = 1582.5
+height = 24.5
+size = [220.0, 160.0]
+materials = "Coral, blue, green, purple, orange, and rainbow slides on steel towers; pools drained and white in winter"
+night = "Dark"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 272.0 },
+  { route = "E", heading = "SW", side = "right", distance = 272.0 },
+]
+confidence = "confirmed"
+source = "USGS lidar survey CO_DRCOG_2_2020; https://elitchgardens.com/rides/; colors from photos of 2024 and 2026"
+
+[[landmark]]
+id = "elitch-gardens"
+name = "Elitch Gardens Theme Park"
+rank = 246
+status = "modeled"
+position = [39.7490967, -105.0126013]
+ground = 1582.5
+height = 20.5
+size = [450.0, 660.0]
+materials = "Shops, pavilions, queue houses, and small rides, with a blue-gray domed rotunda at the entrance"
+night = "Elitch Holidays displays in December and early January"
+seen = [
+  { route = "W", heading = "SW", side = "right", distance = 167.0 },
+  { route = "E", heading = "SW", side = "right", distance = 167.0 },
+]
+confidence = "confirmed"
+source = "Footprints from OpenStreetMap (ODbL); heights from the lidar survey; https://elitchgardens.com/elitch-holidays/"

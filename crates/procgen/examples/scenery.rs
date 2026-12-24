@@ -181,7 +181,7 @@ fn main() -> Result<()> {
             };
         }
         let start = Instant::now();
-        let place = populate(&mut world, &mut scene, eye.truncate(), args.reach)?;
+        let mut place = populate(&mut world, &mut scene, eye.truncate(), args.reach)?;
         println!("built in {:.1?}", start.elapsed());
         let ahead = DVec3::new(heading.sin(), heading.cos(), 0.0);
         let look = heading + args.turn.to_radians();
@@ -212,6 +212,10 @@ fn main() -> Result<()> {
             let dark = scene.environment.celestial().sun.z < -0.02;
             for &l in &place.lamps {
                 scene.instance_mut(l).emissive = dark as u8 as f32;
+            }
+            let now = now(&scene, &args.date)?;
+            for s in &mut place.stands {
+                s.update(&mut scene, &now);
             }
             let mut lit = Vec::new();
             if dark {
@@ -283,6 +287,22 @@ fn set_time(scene: &mut Scene, date: &str, time: &str) -> Result<u32> {
         hour += 0.02;
     }
     Ok(minute(hour))
+}
+
+/// What landmarks need to know about the hour that the scene shows.
+fn now(scene: &Scene, date: &str) -> Result<landmarks::Now> {
+    let (month, day) = date.split_once('-').context("date is month-day")?;
+    let (month, day): (u32, u32) = (month.parse()?, day.parse()?);
+    let offset = if (3..11).contains(&month) { 6.0 } else { 7.0 };
+    let local = scene.environment.unix_time - offset * 3600.0;
+    // January 1, 1970, was a Thursday.
+    let weekday = ((local / 86400.0) as i64 + 3).rem_euclid(7) as u32 + 1;
+    let hour = local.rem_euclid(86400.0) / 3600.0;
+    Ok(landmarks::Now {
+        program: landmarks::elitch_program(month, day, weekday, hour as f32),
+        seconds: local.rem_euclid(86400.0),
+        dark: scene.environment.celestial().sun.z < 0.03,
+    })
 }
 
 /// A bus's headlights, 1.5 m below the driver's eyes.
@@ -397,6 +417,8 @@ struct Populated {
     /// Lit after dark.
     lights: Vec<Light>,
     clocks: Vec<Clock>,
+    /// Rides and lamps that follow opening hours.
+    stands: Vec<landmarks::Stand>,
 }
 
 fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> Result<Populated> {
@@ -465,7 +487,13 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
             })
             .collect()
     });
+    let mut stands = Vec::new();
     for b in models {
+        for show in b.shows {
+            let mesh = up.upload_lods(&show.lods);
+            handles.push(mesh);
+            stands.push(landmarks::Stand::new(scene, show, mesh, b.origin));
+        }
         for piece in &b.pieces {
             let mesh = up.upload_lods(piece);
             handles.push(mesh);
@@ -493,6 +521,7 @@ fn populate(world: &mut World, scene: &mut Scene, center: DVec2, reach: i32) -> 
         lamps,
         lights,
         clocks,
+        stands,
     })
 }
 

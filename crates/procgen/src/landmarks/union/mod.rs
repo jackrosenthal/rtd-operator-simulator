@@ -266,6 +266,7 @@ pub fn build(
         pieces,
         lights,
         clocks: Clock::join(origin, clocks),
+        shows: Vec::new(),
     }
 }
 

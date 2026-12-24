@@ -74,7 +74,8 @@ Flatirons, Red Rocks, North Table Mountain, Castle Rock, and Dinosaur Ridge.
 - **[Holy Ghost][holy].**  Buff brick under green tile, wrapped by the concave
   glass of 1999 Broadway.
 - **Beside I-25.**  [Empower Field][emp], [Ball Arena][ball], [Elitch
-  Gardens][eg], and [Coors Field][coors] in order from the south.
+  Gardens][eg], and [Coors Field][coors] in order from the south.  See
+  [elitch-gardens.md](elitch-gardens.md) for the park.
 
 ## Colfax
 

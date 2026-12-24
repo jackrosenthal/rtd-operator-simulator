@@ -282,6 +282,10 @@ fn budget(args: &Args, palette: &Palette, materials: &Materials, streets: &Stree
             let n: Vec<_> = piece.iter().map(|l| l.mesh.indices.len() / 3).collect();
             println!("{} {n:?} {}", e.id, b.lights.len());
         }
+        for show in &b.shows {
+            let n: Vec<_> = show.lods.iter().map(|l| l.mesh.indices.len() / 3).collect();
+            println!("{} {n:?} x{}", e.id, show.phases.len());
+        }
     }
     Ok(())
 }

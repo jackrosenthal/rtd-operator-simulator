@@ -190,24 +190,16 @@ fn fence(s: &mut Site, path: &[Vec3], kind: Fence, r: &mut Rng) {
         let n = (len / 2.6).ceil() as usize;
         match kind {
             Fence::ChainLink => {
-                let mesh = Skin::from(pal.chain_link);
-                for b in [&mut s.near, &mut s.far] {
-                    sheet(b, mesh, 0.03, h);
+                // The wires are too thin to see from afar.
+                sheet(&mut s.near, Skin::from(pal.chain_link), 0.03, h);
+                for (b, sides) in [(&mut s.near, 5), (&mut s.far, 3)] {
+                    for i in 0..n {
+                        let p = a.lerp(z, i as f32 / n as f32);
+                        b.tube(galvanized(), p, p + Vec3::Z * h, 0.028, 0.028, sides, false);
+                    }
+                    let (p, q) = (a + Vec3::Z * h, z + Vec3::Z * h);
+                    b.tube(galvanized(), p, q, 0.02, 0.02, sides.min(4), false);
                 }
-                for i in 0..n {
-                    let p = a.lerp(z, i as f32 / n as f32);
-                    s.near
-                        .tube(galvanized(), p, p + Vec3::Z * h, 0.028, 0.028, 5, false);
-                }
-                s.near.tube(
-                    galvanized(),
-                    a + Vec3::Z * h,
-                    z + Vec3::Z * h,
-                    0.02,
-                    0.02,
-                    4,
-                    false,
-                );
             }
             Fence::Wood => {
                 let skin = Skin::new(Surface::WoodPlanks.into(), wood);

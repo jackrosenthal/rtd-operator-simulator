@@ -1,0 +1,83 @@
+# When Elitch Gardens is open.  Dates are month-day, and both ends count;
+# hours are of the day.  `days` limits an entry to days of the week, 1 is
+# Monday; the first entry which matches wins.
+
+[[span]]
+program = "holidays"
+from = "12-04"
+to = "12-05"
+hours = [17.0, 21.0]
+saturday = 16.0
+confidence = "confirmed"
+source = "https://elitchgardens.com/park-hours/ (read December 2026; closed December 6 for weather)"
+
+[[span]]
+program = "holidays"
+from = "12-11"
+to = "12-13"
+hours = [17.0, 21.0]
+saturday = 16.0
+confidence = "confirmed"
+source = "https://elitchgardens.com/park-hours/"
+
+[[span]]
+program = "holidays"
+from = "12-18"
+to = "12-23"
+hours = [17.0, 21.0]
+saturday = 16.0
+confidence = "confirmed"
+source = "https://elitchgardens.com/park-hours/"
+
+[[span]]
+program = "holidays"
+from = "12-26"
+to = "12-31"
+hours = [17.0, 21.0]
+saturday = 16.0
+confidence = "confirmed"
+source = "https://elitchgardens.com/park-hours/ (closed December 24 and 25)"
+
+[[span]]
+program = "holidays"
+from = "01-01"
+to = "01-03"
+hours = [17.0, 21.0]
+saturday = 16.0
+confidence = "confirmed"
+source = "https://elitchgardens.com/park-hours/"
+
+[[span]]
+program = "summer"
+from = "04-18"
+to = "05-22"
+days = [6, 7]
+hours = [10.5, 20.0]
+confidence = "assumed"
+source = "The season opened on April 18, 2026; daily hours were not published in December"
+
+[[span]]
+program = "summer"
+from = "05-23"
+to = "08-16"
+hours = [10.5, 21.0]
+confidence = "assumed"
+source = "The water park runs from Memorial Day weekend from 10:30; the evening hours are assumed"
+
+[[span]]
+program = "summer"
+from = "08-17"
+to = "09-25"
+days = [6, 7]
+hours = [10.5, 20.0]
+confidence = "assumed"
+source = "Weekends once schools are back"
+
+[[span]]
+program = "summer"
+from = "09-26"
+to = "11-01"
+days = [5, 6, 7]
+hours = [12.0, 22.0]
+confidence = "inferred"
+source = "Fright Fest weekends, September 26 through November 1, 2026; the hours are assumed"

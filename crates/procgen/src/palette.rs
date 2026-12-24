@@ -625,7 +625,7 @@ fn chain_link() -> Image {
             };
             let (x, y) = (x as f32, y as f32);
             let near = d(x + y).min(d(x - y));
-            let a = (1.0 - (near - 1.6) / 1.5).clamp(0.0, 1.0);
+            let a = (1.0 - (near - 0.7) / 1.0).clamp(0.0, 1.0);
             rgba.extend([255, 255, 255, (a * 255.0) as u8]);
         }
     }

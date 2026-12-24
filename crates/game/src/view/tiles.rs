@@ -8,12 +8,13 @@ use std::time::Duration;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{DVec2, DVec3};
+use jiff::ToSpan;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::{Horizon, TERRAIN_CELLS, Tile};
 use rtd_passengers::{Fixture, FixtureKind};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::SnowLine;
-use rtd_procgen::landmarks::{self, Status};
+use rtd_procgen::landmarks::{self, Now, Show, Stand, Status};
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library, Rest, RestKind};
@@ -128,6 +129,7 @@ struct Monument {
     meshes: Vec<Mesh>,
     lights: Vec<Light>,
     clocks: Clocks,
+    shows: Vec<(MeshHandle, DVec3, Show)>,
 }
 
 struct Landmark {
@@ -140,6 +142,10 @@ struct Landmark {
     lights: Vec<Light>,
     shining: Vec<LightId>,
     clocks: Clocks,
+    /// Rides and lamps that follow the opening hours, and the moment that
+    /// they show.
+    stands: Vec<Stand>,
+    showing: Option<Now>,
 }
 
 pub struct Tiles {
@@ -157,6 +163,7 @@ pub struct Tiles {
     entries: FxHashMap<TileId, Entry>,
     landmarks: FxHashMap<usize, Landmark>,
     building_landmarks: usize,
+    now: Now,
     /// Conditions on the roads, and a count of their changes.
     winter: (Conditions, u32),
     horizon: Option<(InstanceId, MeshHandle)>,
@@ -236,6 +243,11 @@ impl Tiles {
             entries: FxHashMap::default(),
             landmarks: FxHashMap::default(),
             building_landmarks: 0,
+            now: Now {
+                program: None,
+                seconds: 0.0,
+                dark: false,
+            },
             winter: (Conditions::default(), 0),
             horizon: None,
             distance: None,
@@ -289,6 +301,7 @@ impl Tiles {
             self.take(scene, product);
         }
         self.change(sim);
+        self.now = now(sim, scene);
         self.refine(eye);
         self.survey(scene, eye);
         self.light(scene, eye);
@@ -532,7 +545,7 @@ impl Tiles {
                 Product::Stock(s) => self.adopt(s),
                 Product::Ground(_, _, m) | Product::Snow(_, _, m) => free(&up, &m),
                 Product::Scenery(_, _, s) => free(&up, &s.meshes),
-                Product::Landmark(_, m) => free(&up, &m.meshes),
+                Product::Landmark(_, m) => discard(&up, m),
                 Product::Horizon(m) => up.free_mesh(m.0),
             }
             return;
@@ -578,6 +591,12 @@ impl Tiles {
                     Some(l) => {
                         let old = std::mem::replace(&mut l.shown, place(scene, &m.meshes));
                         remove(scene, &up, old);
+                        scene.label = "landmarks";
+                        let raise = |(mesh, origin, show)| Stand::new(scene, show, mesh, origin);
+                        let new = m.shows.into_iter().map(raise).collect();
+                        let old = std::mem::replace(&mut l.stands, new);
+                        dismantle(scene, &up, old);
+                        l.showing = None;
                         for id in l.shining.drain(..) {
                             scene.remove_light(id);
                         }
@@ -586,7 +605,7 @@ impl Tiles {
                         (l.settled, l.range) = (m.settled, m.range);
                         (l.fineness, l.ordered) = (m.fineness, false);
                     }
-                    None => free(&up, &m.meshes),
+                    None => discard(&up, m),
                 }
             }
         }
@@ -672,6 +691,8 @@ impl Tiles {
                     lights: Vec::new(),
                     shining: Vec::new(),
                     clocks: Clocks::default(),
+                    stands: Vec::new(),
+                    showing: None,
                 };
                 self.landmarks.insert(i, l);
             }
@@ -702,6 +723,13 @@ impl Tiles {
                     let mesh = up.upload_lods(&lods[first..]);
                     meshes.push((mesh, b.origin, true, "landmarks"));
                 }
+                let mut shows = Vec::new();
+                for mut show in b.shows {
+                    let lods = std::mem::take(&mut show.lods);
+                    let (first, fits) = levels(&lods, d, fineness);
+                    range = range.start.max(fits.start)..range.end.min(fits.end);
+                    shows.push((up.upload_lods(&lods[first..]), b.origin, show));
+                }
                 Product::Landmark(
                     i,
                     Monument {
@@ -711,6 +739,7 @@ impl Tiles {
                         meshes,
                         lights: b.lights,
                         clocks: Clocks::new(b.clocks),
+                        shows,
                     },
                 )
             });
@@ -740,9 +769,33 @@ impl Tiles {
             s.clocks.update(scene, &self.palette);
         }
         for (i, l) in &mut self.landmarks {
-            let near = landmarks::entries()[*i].plan().distance(eye) < LIT * 2.0;
-            shine(scene, &l.lights, &mut l.shining, sun < -0.02 && near);
+            let away = landmarks::entries()[*i].plan().distance(eye);
+            shine(
+                scene,
+                &l.lights,
+                &mut l.shining,
+                sun < -0.02 && away < LIT * 2.0,
+            );
             l.clocks.update(scene, &self.palette);
+            // Rides in the distance stand still.
+            let seconds = if away < WATCHED * 3.0 {
+                self.now.seconds
+            } else {
+                0.0
+            };
+            let now = Now {
+                seconds,
+                ..self.now
+            };
+            let still = now.program.is_none() || seconds == 0.0;
+            let same = |last: Now| (last.program, last.dark) == (now.program, now.dark);
+            if l.showing == Some(now) || still && l.showing.is_some_and(same) {
+                continue;
+            }
+            l.showing = Some(now);
+            for s in &mut l.stands {
+                s.update(scene, &now);
+            }
         }
     }
 }
@@ -816,9 +869,40 @@ fn undress(scene: &mut Scene, palette: &Palette, mut s: Dressing) {
     }
 }
 
+/// What landmarks need to know about the hour.
+fn now(sim: &Sim, scene: &Scene) -> Now {
+    const DAY: f64 = 86400.0;
+    // A service day runs past midnight.
+    let days = (sim.time / DAY).floor();
+    let date = sim.job.date.saturating_add((days as i64).days());
+    let seconds = sim.time.rem_euclid(DAY);
+    let (month, day) = (date.month() as u32, date.day() as u32);
+    let weekday = date.weekday().to_monday_one_offset() as u32;
+    Now {
+        program: landmarks::elitch_program(month, day, weekday, (seconds / 3600.0) as f32),
+        seconds: sim.time,
+        dark: scene.environment.celestial().sun.z < 0.03,
+    }
+}
+
+fn dismantle(scene: &mut Scene, up: &Uploader, stands: Vec<Stand>) {
+    for s in stands {
+        up.free_mesh(s.mesh);
+        s.remove(scene);
+    }
+}
+
+fn discard(up: &Uploader, m: Monument) {
+    free(up, &m.meshes);
+    for (mesh, ..) in m.shows {
+        up.free_mesh(mesh);
+    }
+}
+
 fn remove_landmark(scene: &mut Scene, palette: &Palette, mut l: Landmark) {
     l.clocks.remove(scene, palette);
     remove(scene, palette.uploader(), l.shown);
+    dismantle(scene, palette.uploader(), l.stands);
     for id in l.shining {
         scene.remove_light(id);
     }
