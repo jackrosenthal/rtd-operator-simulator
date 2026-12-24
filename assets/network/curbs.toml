@@ -329,6 +329,34 @@ surface = "Asphalt"
 confidence = "confirmed"
 source = "DRAPP 2022"
 
+[[curb]]
+place = "Lafayette Park-n-Ride, corner of City Center Circle, along the circle"
+line = [
+  [39.9885399, -105.0891093],
+  [39.9885489, -105.0891562],
+  [39.9885647, -105.0891797],
+  [39.9885850, -105.0891943],
+]
+road = 4.0
+walk = 2.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[curb]]
+place = "Lafayette Park-n-Ride, corner of City Center Circle, along the road beside the island"
+line = [
+  [39.9885647, -105.0891797],
+  [39.9885850, -105.0891943],
+  [39.9886885, -105.0891972],
+  [39.9888011, -105.0891972],
+]
+road = 4.0
+walk = 2.0
+surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
 [[slab]]
 place = "14th Street at Canyon Boulevard"
 ring = [

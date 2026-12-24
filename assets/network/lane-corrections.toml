@@ -519,3 +519,19 @@ to = [40.017530, -105.277038]
 lanes = ">drive 6.5"
 source = "DRAPP, Esri"
 place = "Boulder, at Walnut Street: walks reach out to the lane"
+
+[[lanes]]
+street = ""
+from = [39.9063618, -105.0861515]
+to = [39.9069017, -105.0865864]
+lanes = "<drive 4.0 >drive 4.0"
+source = "DRAPP"
+place = "US 36 & Broomfield Station, road past Gates E and F"
+
+[[lanes]]
+street = ""
+from = [39.9884880, -105.0892529]
+to = [39.9887495, -105.0892529]
+lanes = "<drive 4.7 >drive 4.7"
+source = "DRAPP"
+place = "Lafayette Park-n-Ride, road beside the planted island"

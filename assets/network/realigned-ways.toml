@@ -244,3 +244,24 @@ line = [
 ]
 confidence = "inferred"
 source = "1.4 to 1.5 m from the platform edges in OpenStreetMap, where a train just clears them"
+
+[[realigned]]
+place = "US 36 & Broomfield Station, road past Gates E and F"
+ways = [579964325]
+line = [
+  [39.9063618, -105.0861515],
+  [39.9066004, -105.0863166],
+  [39.9069017, -105.0865864],
+]
+confidence = "confirmed"
+source = "Middle of the pavement between the planted island and the median in DRAPP 2022"
+
+[[realigned]]
+place = "Lafayette Park-n-Ride, road beside the planted island"
+ways = [647528703]
+line = [
+  [39.9884880, -105.0892529],
+  [39.9887495, -105.0892529],
+]
+confidence = "confirmed"
+source = "Middle of the pavement in DRAPP 2022; a tree hides the west curb"
