@@ -526,7 +526,7 @@ fn fs_tonemap(in: Screen) -> @location(0) vec4f {
     c = mix(c, textureSampleLevel(tex1, clamp_sampler, in.uv, 0.0).rgb * (1.0 - BLOOM_FALLOFF), frame.bloom);
     c *= vec3f(state.red, state.green, state.blue);
     // Rods see little color: desaturate toward blue in the dark.
-    let scotopic = smoothstep(0.35, 0.01, state.average) * 0.35;
+    let scotopic = smoothstep(0.1, 0.005, state.average) * 0.35;
     c = mix(c, luminance(c) * vec3f(0.75, 0.95, 1.35), scotopic * smoothstep(0.25, 0.0, luminance(c)));
     var out = tone(c);
     out = select(1.055 * pow(out, vec3f(1.0 / 2.4)) - 0.055, out * 12.92, out < vec3f(0.0031308));

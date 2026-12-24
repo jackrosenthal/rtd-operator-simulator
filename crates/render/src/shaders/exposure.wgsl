@@ -116,5 +116,6 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     // Streets in the shade look shaded, beside what the sun would light there.
     let sunny = luminance(state.sun.rgb) * max(frame.sun_dir.z, 0.0) * 0.14 / 3.14159;
     let shade = mix(clamp(pow(average / max(sunny, 1e-3), 0.35), 0.6, 1.0), 1.0, max(state.roof, smoothstep(0.4, 0.8, frame.clouds)));
-    out_state.exposure = clamp(0.30 * dim * gloom * shade * white / max(average, 0.02), 1e-6, 5.0) * exp2(frame.exposure_offset);
+    // Night stays night, however long an eye adapts.
+    out_state.exposure = clamp(0.30 * dim * gloom * shade * white / length(vec2f(average, 0.1)), 1e-6, 5.0) * exp2(frame.exposure_offset);
 }

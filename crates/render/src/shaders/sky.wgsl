@@ -317,12 +317,12 @@ fn darkness() -> f32 { return smoothstep(0.02, -0.16, frame.sun_dir.z); }
 
 // Skyglow of the metro area at the zenith, in cd/m^2.
 fn night_glow() -> vec3f {
-    return vec3f(1.0, 0.84, 0.68) * mix(0.0015, 0.15, frame.city_glow) * darkness();
+    return vec3f(1.0, 0.6, 0.3) * mix(0.0015, 0.025, frame.city_glow) * darkness();
 }
 
 fn night_sky(d: vec3f) -> vec3f {
-    let low = exp(-max(d.z, 0.0) * 3.5);
-    return night_glow() * (0.35 + 3.6 * low) + vec3f(0.35, 0.5, 1.0) * 0.0006 * darkness()
+    let low = exp(-max(d.z, 0.0) * 6.0);
+    return night_glow() * (0.3 + 4.0 * low) + vec3f(0.35, 0.5, 1.0) * 0.0006 * darkness()
         + vec3f(0.5, 0.65, 1.0) * 0.004 * moon_lux() / 0.27;
 }
 
@@ -442,8 +442,8 @@ fn light_main() {
         out_state.sh[i] = vec4f(sh[i] * band * 4.0 * PI / total, 0.0);
     }
     // Light that streets, windows, and walls scatter everywhere in a city:
-    // about 0.7 lux.  A radiance L from all around has sh[0] = 3.545 L.
-    out_state.sh[0] += vec4f(vec3f(1.0, 0.84, 0.66) * 0.36 * 3.545 * frame.city_glow * darkness(), 0.0);
+    // about 0.4 lux.  A radiance L from all around has sh[0] = 3.545 L.
+    out_state.sh[0] += vec4f(vec3f(1.0, 0.84, 0.66) * 0.13 * 3.545 * frame.city_glow * darkness(), 0.0);
 }
 
 // Tiling noise: Perlin-Worley in red, and Worley octaves in the rest.

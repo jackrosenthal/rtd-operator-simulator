@@ -218,7 +218,7 @@ fn incoming(l: Light, p: vec3f) -> Incoming {
     if l.pattern >= PATTERN_LOW_BEAM {
         cone = headlamp(l, -dir);
         // The whole reflector sends the beam, which is even up close.
-        near = r2 + 2.0;
+        near = r2 + 6.0;
     } else {
         cone = smoothstep(l.cos_outer, l.cos_inner, dot(-dir, l.direction));
     }

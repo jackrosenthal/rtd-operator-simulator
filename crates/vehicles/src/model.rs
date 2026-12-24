@@ -511,7 +511,7 @@ impl VehicleModel {
             up.add_material(&Material {
                 emissive_map: Some(image),
                 // Eyes focus on the road, past the reflection.
-                emissive: [Cabin::WHITE * 0.6; 3],
+                emissive: [Cabin::WHITE * 0.2; 3],
                 room: Some(room),
                 ..all[m as usize].material.clone()
             })
