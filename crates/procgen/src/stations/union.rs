@@ -608,6 +608,15 @@ fn ends(b: &mut Builder, p: &Palette, plan: &Plan) -> Vec<Frame> {
         };
         let half = (WALLS[1] - WALLS[0]) / 2.0;
         b.rect(p.painted(GRAY), &f, -half, half, 0.0, 5.4, 0.0);
+        // The back faces buses which turn past the end of the hall.  The tunnel's
+        // floor and ceiling leave gaps up to there.
+        let back = f.flipped().moved(0.0, 0.0, 0.25);
+        let wall = Skin::from(Surface::ConcreteWall).shaded(0.75);
+        b.rect(wall, &back, -half, half, -0.1, 5.4, 0.0);
+        let gap = [s.min(s - 5.8 * k), s.max(s - 5.8 * k)];
+        let concrete = Skin::from(Surface::Sidewalk).shaded(0.8);
+        plan.sheet(b, concrete, gap, CURBS, -0.03, true);
+        plan.sheet(b, wall, gap, CURBS, LANES + 0.1, false);
         b.rect(p.painted(rgb(0xc9cccb)), &f, -4.0, 4.0, 0.0, 4.2, 0.01);
         // Departures wall.
         for i in 0..8 {
