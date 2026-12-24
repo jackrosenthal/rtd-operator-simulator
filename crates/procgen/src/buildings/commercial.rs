@@ -666,8 +666,10 @@ pub fn balcony(
     match d {
         Detail::Near => rails(b, f, s, [u0, u1], v, depth),
         Detail::Middle => {
+            // The ends tie the rail to the wall when seen at an angle.
             for k in [0.35, 0.65, 1.0] {
-                b.rect(s, f, u0, u1, v + k - 0.03, v + k + 0.03, depth);
+                let (v0, v1) = (v + k - 0.03, v + k + 0.03);
+                b.bar(s, f, u0, u1, v0, v1, 0.0, depth, skip::CAPS | skip::BACK);
             }
         }
         Detail::Far => {}
@@ -712,7 +714,7 @@ pub fn slab_apartments(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
         let d = w.detail(d);
         let n = (w.len / 7.6).floor().max(1.0) as u32;
         for i in 0..n {
-            let u = w.len * (i as f32 + 0.5) / n as f32;
+            let u = grid.center(w.len, w.len * (i as f32 + 0.5) / n as f32);
             let ground = w.ground + 3.4;
             let floors = ((l.height - ground) / 2.85).round() as u32;
             let story = (l.height - 0.3 - ground) / floors.max(1) as f32;
@@ -1018,7 +1020,7 @@ pub fn tower(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             let n = (w.len / 9.0).floor().max(1.0) as u32;
             let k = (v1 - g1) / floors as f32;
             for i in 0..n {
-                let u = w.len * (i as f32 + 0.5) / n as f32;
+                let u = grid.center(w.len, w.len * (i as f32 + 0.5) / n as f32);
                 for fl in 0..floors {
                     let v = g1 + k * fl as f32;
                     if v > from {

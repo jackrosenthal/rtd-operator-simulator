@@ -73,6 +73,18 @@ impl Grid {
             lintels: None,
         }
     }
+
+    /// Middle of the bay nearest to `u` on a wall `len` meters long.
+    pub fn center(&self, len: f32, u: f32) -> f32 {
+        let usable = len - 2.0 * self.corner;
+        let bays = (usable / self.bay).round();
+        if bays < 1.0 {
+            return u;
+        }
+        let bay = usable / bays;
+        let i = ((u - self.corner) / bay - 0.5).round();
+        self.corner + (i.clamp(0.0, bays - 1.0) + 0.5) * bay
+    }
 }
 
 /// Draws `floors` stories of windows on the wall from `(u0, v0)` to
