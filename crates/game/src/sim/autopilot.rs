@@ -154,6 +154,8 @@ pub struct Autopilot {
     night_stop: Option<Bay>,
     /// The curb at the end of a drive without riders.
     arrival: Option<(LegKind, Bay)>,
+    /// The stop line of a yellow signal for which the bus brakes.
+    halting: Option<f64>,
     late_reported: Option<usize>,
     glanced: f64,
     /// When the doors of the train closed.
@@ -192,6 +194,7 @@ impl Default for Autopilot {
             refused: None,
             night_stop: None,
             arrival: None,
+            halting: None,
             late_reported: None,
             glanced: 0.0,
             shut: None,
@@ -1016,6 +1019,11 @@ impl Autopilot {
             self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
         }
         let left = light.line - dist;
+        // Some stops lie just past the line.
+        if light.aspect == Aspect::Red && (-4.0..=-1.0).contains(&left) && speed < 0.5 {
+            self.goal.hold = true;
+            return;
+        }
         if left < -1.0 {
             self.yielded = 0.0;
             return;
@@ -1045,7 +1053,15 @@ impl Autopilot {
             Aspect::Yellow | Aspect::YellowArrow => {
                 let need = speed * speed / (2.0 * left.max(0.1));
                 let late = left > speed * YELLOW;
-                need < if late { 2.6 } else { 1.8 }
+                let most = match late {
+                    // Nobody changes their mind while braking.
+                    _ if self.halting.is_some_and(|l| (l - light.line).abs() < 5.0) => 3.5,
+                    true => 2.6,
+                    false => 1.8,
+                };
+                let stop = need < most;
+                self.halting = stop.then_some(light.line);
+                stop
             }
             Aspect::FlashingRed => speed > 0.2 || comes(false),
             _ => full || left < 25.0 && must_yield && comes(true),

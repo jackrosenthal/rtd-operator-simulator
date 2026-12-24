@@ -101,6 +101,9 @@ pub struct Street {
     signal: Option<RailSignalAhead>,
     /// The player's last standstill, in meters along the leg.
     halted: f64,
+    /// The signal which is yellow, and whether the player could stop when the
+    /// light changed.
+    warned: Option<(JunctionIx, bool)>,
     /// The intersection which the player blocks, and since when.
     blocking: Option<(JunctionIx, f64)>,
     beside: FxHashMap<VehicleId, Near>,
@@ -130,6 +133,7 @@ impl Street {
             next_light: None,
             signal: None,
             halted: f64::NEG_INFINITY,
+            warned: None,
             blocking: None,
             beside: FxHashMap::default(),
             shapes: Vec::new(),
@@ -277,6 +281,14 @@ impl Street {
             return;
         };
         let left = light.line - here.dist;
+        if !matches!(light.aspect, Aspect::Yellow | Aspect::YellowArrow) {
+            self.warned = None;
+        } else if self.warned.is_none_or(|w| w.0 != light.junction) {
+            let brakes = COMFORT[usize::from(!here.standees)];
+            let needed = here.speed * 1.0 + here.speed.powi(2) / (2.0 * brakes);
+            let could_stop = left + here.speed * light.since > needed;
+            self.warned = Some((light.junction, could_stop));
+        }
         let crossed = before.is_some_and(|b| {
             // A better estimate of the line is not a crossing.
             b.junction == light.junction
@@ -294,12 +306,9 @@ impl Street {
                 _ => Some(Shown::Green),
             };
             if let Some(aspect) = aspect {
-                let gap = here.speed * light.since;
-                let brakes = COMFORT[usize::from(!here.standees)];
-                let needed = here.speed * 1.0 + here.speed.powi(2) / (2.0 * brakes);
                 events.push(Event::SignalEntered {
                     aspect,
-                    could_stop: gap > needed,
+                    could_stop: self.warned.is_some_and(|w| w.1),
                 });
             }
         }
