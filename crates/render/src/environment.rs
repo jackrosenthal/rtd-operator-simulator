@@ -34,9 +34,8 @@ pub struct Weather {
     pub snow: f32,
     /// How wet surfaces are, 0..1.  Puddles form above 0.5.
     pub wetness: f32,
-    /// Settled snow, 0..1; 1 covers the grass and roofs.  Skips decals and the
-    /// road surfaces, `AsphaltNew` through `ConcreteRoad`; draw snow on roads
-    /// with decals and meshes.
+    /// Settled snow, 0..1; 1 covers the grass and roofs.  Skips decals and
+    /// materials which are `plowed`.
     pub snow_cover: f32,
     /// Meters per second, east and north.
     pub wind: Vec2,

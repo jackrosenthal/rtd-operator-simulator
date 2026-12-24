@@ -592,7 +592,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
     }
 
     if (m.flags & MAT_WEATHERED) != 0u {
-        weather(&s, v, height, blot, fine, m.surfaces.x, m.kind, pixel);
+        weather(&s, v, height, blot, fine, m.flags, m.kind, pixel);
     }
     s.roughness = clamp(s.roughness, 0.03, 1.0);
     return s;
@@ -641,7 +641,7 @@ fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, di
     (*t).height = mix((*t).height, 1.0, tar);
 }
 
-fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: vec4f, surface: u32, kind: u32, pixel: f32) {
+fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: vec4f, flags: u32, kind: u32, pixel: f32) {
     if frame.wetness <= 0.0 && frame.snow_cover <= 0.0 { return; }
     let open = open_sky(v.position + view.to_main + (*s).geometric * 0.05, (*s).geometric);
     let exposed = saturate((*s).sky * 1.6 - 0.45) * smoothstep(0.1, 0.75, open);
@@ -668,8 +668,7 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
             (*s).ao = mix((*s).ao, 1.0, pool);
         }
     }
-    // Callers draw the snow on roads, where plows and tires shape the cover.
-    if frame.snow_cover > 0.0 && !is_road(surface) && kind != KIND_DECAL {
+    if frame.snow_cover > 0.0 && (flags & MAT_PLOWED) == 0u && kind != KIND_DECAL {
         let cover = frame.snow_cover * exposed;
         let drift = tile_noise(vec3f(v.wrapped.xy / 8.0, 0.7), pixel / 8.0).r;
         let slope = smoothstep(0.2, 0.8, up);

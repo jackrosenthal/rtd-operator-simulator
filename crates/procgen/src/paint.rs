@@ -15,6 +15,10 @@ pub struct GroundMaterials {
     /// Asphalt of a freeway, which is repaved before cracks spread.
     pub highway: MaterialId,
     pub concrete_road: MaterialId,
+    /// Asphalt of yards, which plows do not clear.
+    pub yard: MaterialId,
+    /// Concrete of yards.
+    pub slabs: MaterialId,
     pub pavers: MaterialId,
     /// Granite of 16th Street; see [`crate::paving::uv`].
     pub mall: MaterialId,
@@ -125,6 +129,13 @@ impl GroundMaterials {
                 ..Material::surface(a).mapped(Mapping::World)
             })
         };
+        let road = |a: Surface, b: Option<Surface>| {
+            up.add_material(&Material {
+                second_surface: b,
+                plowed: true,
+                ..Material::surface(a).mapped(Mapping::World)
+            })
+        };
         let tinted = |s: Surface, hex: u32, rough: f32| {
             up.add_material(&Material {
                 roughness: rough,
@@ -139,9 +150,14 @@ impl GroundMaterials {
             })
         };
         Self {
-            asphalt: world(Surface::Asphalt, Some(Surface::AsphaltWorn)),
-            highway: world(Surface::Asphalt, None),
-            concrete_road: up.add_material(&Material::surface(Surface::ConcreteRoad)),
+            asphalt: road(Surface::Asphalt, Some(Surface::AsphaltWorn)),
+            highway: road(Surface::Asphalt, None),
+            concrete_road: up.add_material(&Material {
+                plowed: true,
+                ..Material::surface(Surface::ConcreteRoad)
+            }),
+            yard: world(Surface::Asphalt, Some(Surface::AsphaltWorn)),
+            slabs: up.add_material(&Material::surface(Surface::ConcreteRoad)),
             pavers: world(Surface::GranitePavers, None),
             mall: up.add_material(&Material {
                 roughness: 0.72,
@@ -164,7 +180,11 @@ impl GroundMaterials {
             curb: tinted(Surface::ConcreteWall, 0xa19c92, 1.0),
             sidewalk: up.add_material(&Material::surface(Surface::Sidewalk)),
             tactile: tinted(Surface::TactilePaving, 0x6e3829, 1.0),
-            slab: tinted(Surface::ConcreteRoad, 0x8f8a81, 1.0),
+            slab: up.add_material(&Material {
+                roughness: 1.0,
+                plowed: true,
+                ..Material::tinted(Surface::ConcreteRoad, srgb(0x8f8a81)).mapped(Mapping::World)
+            }),
             ballast: world(Surface::Ballast, None),
             grass: world(Surface::Grass, Some(Surface::GrassDry)),
             prairie: world(Surface::GrassDry, Some(Surface::Dirt)),

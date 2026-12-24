@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
-use rtd_core::world::{RoadEdge, Surface};
+use rtd_core::world::{AreaKind, RoadEdge, Surface};
 use rtd_render::{MaterialId, MeshData};
 use rtd_world::surface::cover::{Conditions, Cover, OnRoad, TRACK, WINDROW, traffic};
 use rtd_world::surface::halls::indoors;
@@ -91,7 +91,18 @@ fn paved(g: Ground) -> bool {
     )
 }
 
-/// Pavement beyond the ends and edges of the roads' strips, as in junctions.
+/// Ground in the materials of roads, on which the shaders draw no snow.
+fn bare(g: Ground) -> bool {
+    use AreaKind::{Driveway, Parking, Roadway};
+    paved(g)
+        || matches!(
+            g,
+            Ground::Path | Ground::Land(Some(Driveway | Parking | Roadway))
+        )
+}
+
+/// Pavement beyond the ends and edges of the roads' strips, as in junctions
+/// and parking lots.
 fn corners(
     chunks: &mut Chunks,
     input: &TileInput,
@@ -112,9 +123,14 @@ fn corners(
             .filter(|t| !paved(t.ground))
             .flat_map(|t| t.v)
             .collect();
-        for t in sheet.triangles.iter().filter(|t| paved(t.ground)) {
-            let Some(ix) = t.edge else { continue };
-            let class = b.roads.edges[ix.ix()].class;
+        for t in sheet.triangles.iter().filter(|t| bare(t.ground)) {
+            // Trains sweep slabs apart from streets.
+            if t.ground == Ground::TrackSlab && t.edge.is_none() {
+                continue;
+            }
+            let road = t.edge.filter(|_| paved(t.ground));
+            let class = road.map(|ix| b.roads.edges[ix.ix()].class);
+            let road = road.filter(|_| class.is_some_and(drivable));
             let mut spot = |&(p, curb): &(Vec3, f32)| {
                 let key = (p * 50.0).round().as_ivec3().to_array();
                 *known.entry(key).or_insert_with(|| {
@@ -126,14 +142,19 @@ fn corners(
                         level: sheet.level,
                     };
                     let world = origin + p.truncate().as_dvec2();
-                    let on = b.on_road(world, &hit, ix).map(|r| OnRoad {
-                        edge: if curb > 0.99 { 0.0 } else { f64::INFINITY },
-                        ..r
-                    });
+                    let on = road.and_then(|ix| b.on_road(world, &hit, ix));
+                    let cover = match on {
+                        Some(r) => {
+                            let edge = if curb > 0.99 { 0.0 } else { f64::INFINITY };
+                            c.road(world, hit.z, &OnRoad { edge, ..r })
+                        }
+                        None if road.is_some() || indoors(world) => Cover::default(),
+                        None => c.land(world, hit.z, t.ground),
+                    };
                     Spot {
                         p,
-                        cover: on.map_or_else(Cover::default, |r| c.road(world, hit.z, &r)),
-                        traffic: traffic(class),
+                        cover,
+                        traffic: road.and(class).map_or(0.0, traffic),
                     }
                 })
             };

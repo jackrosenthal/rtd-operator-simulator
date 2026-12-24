@@ -292,6 +292,9 @@ pub struct Material {
     pub order: i8,
     /// Whether rain wets, and snow covers, the material.
     pub weathered: bool,
+    /// Whether the caller draws the snow with decals and meshes, as on roads
+    /// which plows and tires clear.
+    pub plowed: bool,
 }
 
 impl Default for Material {
@@ -320,6 +323,7 @@ impl Default for Material {
             alpha_test: false,
             order: 0,
             weathered: true,
+            plowed: false,
         }
     }
 }
@@ -519,6 +523,7 @@ impl Material {
                 self.double_sided || matches!(self.shading, Shading::Foliage { .. }),
             ),
             (32, self.surface.is_some_and(Surface::is_loose)),
+            (1 << 16, self.plowed),
         ] {
             if on {
                 flags |= bit;

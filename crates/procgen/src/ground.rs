@@ -271,6 +271,7 @@ pub fn mesh(
             material = m.station;
         }
         let walk = material == m.sidewalk
+            || material == m.slabs
             || material == m.concrete_road && matches!(t.ground, Ground::Path | Ground::Land(_));
         if walk && union::paved(origin + center.as_dvec2()) {
             material = m.banded;
@@ -281,7 +282,7 @@ pub fn mesh(
                 let p = lowered(positions[i as usize]);
                 let n = normals[&(i, class)].normalize_or(Vec3::Z);
                 let at = origin + p.truncate().as_dvec2();
-                let uv = if material == m.sidewalk || material == m.concrete_road {
+                let uv = if [m.sidewalk, m.concrete_road, m.slabs].contains(&material) {
                     // A whole number of repeats keeps numbers small.
                     const WHOLE: f64 = 12.0;
                     let start = (grid.rotate(origin) / WHOLE).floor() * WHOLE;
@@ -521,9 +522,9 @@ fn grown(
     if cover == Cover::Paved {
         return Some(match kind {
             _ if urban => (m.sidewalk, Look::Concrete),
-            Some(Commercial | Industrial | Railway | Airfield) => (m.asphalt, Look::Lot),
-            Some(Residential) => (m.concrete_road, Look::Concrete),
-            None if settled => (m.concrete_road, Look::Concrete),
+            Some(Commercial | Industrial | Railway | Airfield) => (m.yard, Look::Lot),
+            Some(Residential) => (m.slabs, Look::Concrete),
+            None if settled => (m.slabs, Look::Concrete),
             // Mostly riprap and gutters beside highways.
             None => (m.prairie, Look::Dry),
             _ => return None,

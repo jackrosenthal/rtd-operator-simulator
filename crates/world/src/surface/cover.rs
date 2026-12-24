@@ -180,6 +180,17 @@ impl Conditions {
 
     /// State of ground beside the road.
     pub fn land(&self, p: DVec2, z: f64, ground: Ground) -> Cover {
+        // Plows clear the loops at stations along with the busways.
+        if ground == Ground::Land(Some(AreaKind::Roadway)) {
+            let r = OnRoad {
+                class: RoadClass::Busway,
+                track: TRACK,
+                edge: f64::INFINITY,
+                bridge: false,
+                shade: 0.4,
+            };
+            return self.road(p, z, &r);
+        }
         let (snow, air) = self.at(z);
         // Most walks are shoveled, some late.
         let cleared = match ground {
@@ -220,7 +231,11 @@ impl SurfaceBuilder {
     ///
     /// [`TileSurface::at`]: super::TileSurface::at
     pub fn cover(&self, p: DVec2, hit: &Hit, c: &Conditions) -> Cover {
-        let Some(ix) = hit.edge else {
+        if hit.level == Level::Tunnel || indoors(p) {
+            return Cover::default();
+        }
+        let class = |ix: &EdgeIx| self.roads.edges[ix.ix()].class;
+        let Some(ix) = hit.edge.filter(|ix| drivable(class(ix))) else {
             return c.land(p, hit.z, hit.ground);
         };
         self.on_road(p, hit, ix)
