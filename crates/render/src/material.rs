@@ -295,6 +295,8 @@ pub struct Material {
     /// Whether the caller draws the snow with decals and meshes, as on roads
     /// which plows and tires clear.
     pub plowed: bool,
+    /// Whether a web of sealed cracks spreads over the asphalt.
+    pub cracked: bool,
 }
 
 impl Default for Material {
@@ -324,6 +326,7 @@ impl Default for Material {
             order: 0,
             weathered: true,
             plowed: false,
+            cracked: false,
         }
     }
 }
@@ -524,6 +527,7 @@ impl Material {
             ),
             (32, self.surface.is_some_and(Surface::is_loose)),
             (1 << 16, self.plowed),
+            (1 << 17, self.cracked),
         ] {
             if on {
                 flags |= bit;

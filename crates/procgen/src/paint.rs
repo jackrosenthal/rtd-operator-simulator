@@ -12,6 +12,7 @@ pub const VERGE_SHADE: f32 = 0.808;
 pub struct GroundMaterials {
     /// Asphalt that fades to a worn surface as the vertex alpha falls.
     pub asphalt: MaterialId,
+    pub lot: MaterialId,
     /// Asphalt of a freeway, which is repaved before cracks spread.
     pub highway: MaterialId,
     pub concrete_road: MaterialId,
@@ -149,6 +150,14 @@ impl GroundMaterials {
                 ..Material::tinted(s, srgb(hex)).mapped(Mapping::World)
             })
         };
+        let lot = |plowed| {
+            up.add_material(&Material {
+                second_surface: Some(Surface::AsphaltWorn),
+                plowed,
+                cracked: true,
+                ..Material::surface(Surface::Asphalt).mapped(Mapping::World)
+            })
+        };
         Self {
             asphalt: road(Surface::Asphalt, Some(Surface::AsphaltWorn)),
             highway: road(Surface::Asphalt, None),
@@ -156,7 +165,8 @@ impl GroundMaterials {
                 plowed: true,
                 ..Material::surface(Surface::ConcreteRoad)
             }),
-            yard: world(Surface::Asphalt, Some(Surface::AsphaltWorn)),
+            lot: lot(true),
+            yard: lot(false),
             slabs: up.add_material(&Material::surface(Surface::ConcreteRoad)),
             pavers: world(Surface::GranitePavers, None),
             mall: up.add_material(&Material {
@@ -250,7 +260,7 @@ impl GroundMaterials {
             }),
             sealant: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.1 },
-                ..Material::plain(srgb(0x1c1c1d), 0.8)
+                ..Material::plain(srgb(0x1c1c1d), 0.6)
             }),
             snow: up.add_material(&Material {
                 order: 3,
@@ -302,6 +312,8 @@ impl GroundMaterials {
             }),
             patch: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
+                // Traffic soon grays new asphalt.
+                color: [2.0; 3],
                 ..Material::surface(Surface::AsphaltNew).mapped(Mapping::World)
             }),
         }

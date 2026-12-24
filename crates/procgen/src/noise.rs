@@ -47,4 +47,9 @@ impl Dice {
     pub fn range(&mut self, lo: f32, hi: f32) -> f32 {
         lo + (hi - lo) * self.roll()
     }
+
+    /// Index into `n` choices.
+    pub fn pick(&mut self, n: usize) -> usize {
+        ((self.roll() * n as f32) as usize).min(n - 1)
+    }
 }

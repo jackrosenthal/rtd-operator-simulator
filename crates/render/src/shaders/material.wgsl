@@ -392,7 +392,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             }
             texel.albedo *= select(mix(0.76, 1.0, depth), mix(0.5, 1.16, depth), prairie);
         }
-        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance, pixel, m.surfaces.y != NONE); }
+        if is_road(m.surfaces.x) && m.surfaces.x < 4u { mend(&texel, v.wrapped.xy, map.dx[2], map.dy[2], blot, distance, pixel, (m.flags & MAT_CRACKED) != 0u); }
         s.albedo *= texel.albedo;
         s.normal = texel.normal;
         s.ao = texel.orm.r;
@@ -600,12 +600,11 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
 
 fn is_road(surface: u32) -> bool { return surface < 5u; }
 
-// Winter cracks, most of them sealed with tar, and the stains between.  Only
-// pavement which wears, and so has a second surface, is `old` enough to crack.
-fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32, old: bool) {
+// Stains, and winter cracks, most of them sealed with tar.
+fn mend(t: ptr<function, Texel>, p: vec2f, dx: vec2f, dy: vec2f, blot: vec4f, distance: f32, size: f32, cracked: bool) {
     let stain = tile_noise(vec3f(p / 4.0, 0.27), size / 4.0);
     (*t).albedo *= 0.8 + 0.4 * stain.r;
-    if !old || (frame.features & FEATURE_FULL) == 0u || distance > 60.0 { return; }
+    if !cracked || (frame.features & FEATURE_FULL) == 0u || distance > 60.0 { return; }
     // Cracks part the pavement into slabs, and follow edges between cells.
     let bend = tile_noise(vec3f(p / 8.0, 0.13), size / 8.0).rg - 0.5;
     let q = p / 8.0 + bend * 0.2;

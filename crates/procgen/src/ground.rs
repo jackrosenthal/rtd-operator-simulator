@@ -562,7 +562,7 @@ fn style(g: Ground, p: Vec2, urban: &Urban, m: &GroundMaterials) -> (MaterialId,
         Ground::Platform => (m.sidewalk, Look::Concrete),
         Ground::Land(kind) => match kind {
             Some(Water) => (m.water, Look::Plain),
-            Some(Parking) if urban.paved_lot(p) => (m.asphalt, Look::Lot),
+            Some(Parking) if urban.paved_lot(p) => (m.lot, Look::Lot),
             Some(Parking) => (m.gravel, Look::Plain),
             Some(Roadway) => (m.asphalt, Look::Asphalt),
             Some(Plaza) => (m.sidewalk, Look::Concrete),

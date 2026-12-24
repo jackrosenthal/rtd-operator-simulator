@@ -53,18 +53,54 @@ impl Brush<'_> {
         self.drape.polygon(self.out, m, &c, lift, on_road);
     }
 
-    /// Wandering strip through `points`.
-    fn stroke(&mut self, m: MaterialId, points: &[DVec2], width: f64, color: [f32; 4]) {
-        for w in points.windows(2) {
-            let d = (w[1] - w[0]).normalize_or(DVec2::X);
-            let (n, e) = (d.perp() * (width / 2.0), d * (width * 0.3));
-            self.polygon(
-                m,
-                &[w[0] - n - e, w[1] - n + e, w[1] + n + e, w[0] + n - e],
-                color,
-                LIFT,
-            );
+    /// Strip through `points`, each with the width there.  The pieces meet
+    /// without an overlap, which would show where `color` lets the ground through.
+    fn strip(&mut self, m: MaterialId, points: &[(DVec2, f64)], color: [f32; 4]) {
+        let last = points.len() - 1;
+        let sides: Vec<[DVec2; 2]> = (0..=last)
+            .map(|i| {
+                let (p, width) = points[i];
+                let d = (points[(i + 1).min(last)].0 - points[i.saturating_sub(1)].0)
+                    .normalize_or(DVec2::X);
+                let end = d * (width * 0.3) * ((i == last) as i32 - (i == 0) as i32) as f64;
+                let n = d.perp() * (width / 2.0);
+                [p + end - n, p + end + n]
+            })
+            .collect();
+        for (i, w) in sides.windows(2).enumerate() {
+            if near(points[i].0) || near(points[i + 1].0) {
+                let q = [w[0][0], w[1][0], w[1][1], w[0][1]];
+                self.polygon(m, &q, color, LIFT);
+            }
         }
+    }
+
+    fn stroke(&mut self, m: MaterialId, points: &[DVec2], width: f64, color: [f32; 4]) {
+        let points: Vec<_> = points.iter().map(|&p| (p, width)).collect();
+        self.strip(m, &points, color);
+    }
+
+    /// Uneven strip of sealant along `points`.
+    fn crack(
+        &mut self,
+        m: MaterialId,
+        points: &[DVec2],
+        width: f64,
+        color: [f32; 4],
+        dice: &mut Dice,
+    ) {
+        let mut line = Vec::new();
+        for w in points.windows(2) {
+            let d = w[1] - w[0];
+            let n = (d.length() / 0.7).ceil().max(1.0) as usize;
+            for k in 0..n {
+                let off = d.normalize_or_zero().perp() * dice.range(-0.045, 0.045) as f64;
+                let p = w[0] + d * (k as f64 / n as f64) + off;
+                line.push((p, width * dice.range(0.5, 1.6) as f64));
+            }
+        }
+        line.extend(points.last().map(|&p| (p, width * 0.4)));
+        self.strip(m, &line, color);
     }
 
     fn world(&self, p: DVec2) -> DVec2 {
@@ -116,7 +152,10 @@ pub fn build(
         let mut dice = Dice::new(hash(ix.0 as i64, 3, 99));
         match e.surface {
             Surface::Concrete => joints(&mut brush, &road, yards, m),
-            Surface::Asphalt => asphalt(&mut brush, &road, &mut dice, m),
+            Surface::Asphalt => {
+                let name = e.name.map(|n| b.roads.names[n as usize].as_str());
+                asphalt(&mut brush, &road, name, &mut dice, m);
+            }
             _ => {}
         }
         oil(&mut brush, &road, yards, m);
@@ -204,88 +243,173 @@ fn along(
     }
 }
 
-fn asphalt(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials) {
+/// How cracked streets are, from 0 to 1, in aerials of 2022 and photos of 2025.
+const SEEN: [(&str, f64); 6] = [
+    ("Broadway", 0.0),
+    ("Colfax Avenue", 0.08),
+    ("Peoria Street", 0.35),
+    ("Via Appia Way", 0.8),
+    ("Baseline Road", 0.9),
+    ("Foothills Parkway", 0.9),
+];
+
+/// How cracked the asphalt is, from 0 to 1.  Cities resurface block by block,
+/// and about half of the busy streets show no cracks.
+fn age(e: &RoadEdge, name: Option<&str>, mid: DVec2) -> f64 {
+    let seen = name.and_then(|n| SEEN.iter().find(|s| n.ends_with(s.0)));
+    if let Some((_, age)) = seen {
+        return *age;
+    }
+    let sound = if e.class <= RoadClass::Tertiary {
+        0.5
+    } else {
+        0.4
+    };
+    ((value(mid, 260.0, 31) as f64 - sound) / 0.4).clamp(0.0, 1.0)
+}
+
+fn asphalt(
+    brush: &mut Brush,
+    road: &Road,
+    name: Option<&str>,
+    dice: &mut Dice,
+    m: &GroundMaterials,
+) {
     // CDOT mills and repaves freeways before large cracks spread.
-    if markings::rebuilt(road.e) || road.e.class == RoadClass::Motorway {
+    if markings::rebuilt(road.e) || road.e.class == RoadClass::Motorway || road.e.lanes.is_empty() {
         return;
     }
+    let mid = brush.world(road.at(road.r.len() / 2.0, 0.0).0);
+    let age = age(road.e, name, mid);
+    if age > 0.0 {
+        // Sealant fades, and crews lay wider bands over wider cracks.
+        let sealed = [1.0, 1.0, 1.0, 0.5 + 0.3 * value(mid, 400.0, 32)];
+        across(brush, road, age, sealed, dice, m);
+        between(brush, road, age, sealed, dice, m);
+    }
+    repairs(brush, road, age, dice, m);
+}
+
+/// Cracks from the cold, which part the pavement every few meters.
+fn across(
+    brush: &mut Brush,
+    road: &Road,
+    age: f64,
+    sealed: [f32; 4],
+    dice: &mut Dice,
+    m: &GroundMaterials,
+) {
     let len = road.r.len();
     let half = road.r.half[0];
-    let (mid, _) = road.at(len / 2.0, 0.0);
-    // Denver resurfaces block by block.
-    let age = value(brush.world(mid), 260.0, 31) as f64;
-    let sealed = [1.0, 1.0, 1.0, 0.92];
-    // Transverse cracks from the cold, sealed with tar.
-    let gap = 7.0 + 30.0 * (1.0 - age).powi(2);
-    let mut s = dice.range(2.0, 14.0) as f64;
+    let gap = 6.0 + 36.0 * (1.0 - age).powi(2);
+    let mut s = gap * dice.roll() as f64;
     while s < len - 2.0 {
-        let (p, _) = road.at(s, 0.0);
-        if near(p) {
-            let (from, to) = match (dice.roll() * 3.0) as u32 {
-                0 => (-half, half * dice.range(-0.2, 0.6) as f64),
-                1 => (half * dice.range(-0.6, 0.2) as f64, half),
-                _ => (-half, half),
-            };
-            let n = ((to - from) / 1.1).ceil() as usize;
-            let mut wander = 0.0;
-            let line: Vec<DVec2> = (0..=n)
-                .map(|i| {
-                    wander += dice.range(-0.16, 0.16) as f64;
-                    let o = from + (to - from) * i as f64 / n as f64;
-                    road.at(s + wander, o).0
-                })
-                .collect();
-            let wide = dice.range(0.035, 0.075) as f64;
-            brush.stroke(m.sealant, &line, wide, sealed);
+        // Many end at the joint between two lanes.
+        let i = dice.pick(road.e.lanes.len());
+        let joint = road.e.lane_offset(i) as f64 + road.e.lanes[i].width as f64 / 2.0;
+        let (from, to) = match dice.pick(5) {
+            0 => (-half, joint),
+            1 if joint < half - 1.0 => (joint, half),
+            _ => (-half, half),
+        };
+        let n = ((to - from) / 1.1).ceil().max(1.0) as usize;
+        let slant = dice.range(-0.07, 0.07) as f64;
+        let mut wander = 0.0;
+        let line: Vec<DVec2> = (0..=n)
+            .map(|k| {
+                wander += dice.range(-0.25, 0.25) as f64;
+                let o = from + (to - from) * k as f64 / n as f64;
+                road.at(s + wander + slant * o, o).0
+            })
+            .collect();
+        let wide = dice.range(0.045, 0.07 + 0.05 * age as f32) as f64;
+        let fork = (dice.roll() < 0.35).then(|| {
+            let k = dice.pick(n);
+            let (_, d) = road.at(s, 0.0);
+            let along = d * dice.range(-1.3, 1.3) as f64;
+            let out = (line[k + 1] - line[k]).normalize_or(d.perp());
+            [
+                line[k],
+                line[k] + along * 0.6 + out * 0.5,
+                line[k] + along + out * 1.5,
+            ]
+        });
+        brush.crack(m.sealant, &line, wide, sealed, dice);
+        if let Some(f) = fork {
+            brush.crack(m.sealant, &f, 0.035, sealed, dice);
         }
-        s += gap * dice.range(0.5, 1.6) as f64;
+        s += gap * dice.range(0.6, 1.5) as f64;
     }
-    // Cracks where paving passes meet, near lane lines.
+}
+
+/// Cracks where paving passes meet, near lane lines.
+fn between(
+    brush: &mut Brush,
+    road: &Road,
+    age: f64,
+    sealed: [f32; 4],
+    dice: &mut Dice,
+    m: &GroundMaterials,
+) {
+    let len = road.r.len();
     for i in 0..road.e.lanes.len().saturating_sub(1) {
-        if dice.roll() as f64 > 0.25 + 0.6 * age {
+        if dice.roll() as f64 > 0.2 + 0.8 * age {
             continue;
         }
         let o = road.e.lane_offset(i) as f64 + road.e.lanes[i].width as f64 / 2.0;
         let mut s = dice.range(0.0, 25.0) as f64;
         while s < len - 4.0 {
-            let end = (s + dice.range(8.0, 45.0) as f64).min(len);
+            let end = (s + dice.range(12.0, 60.0) as f64).min(len);
             let n = ((end - s) / 2.2).ceil() as usize;
             let mut wander = 0.22;
             let line: Vec<DVec2> = (0..=n)
                 .map(|k| {
-                    wander = (wander + dice.range(-0.07, 0.07) as f64).clamp(0.08, 0.5);
+                    wander = (wander + dice.range(-0.06, 0.06) as f64).clamp(0.08, 0.45);
                     let at = s + (end - s) * k as f64 / n as f64;
-                    road.at(at, o + wander).0
+                    road.at(at, o + road.drift.lane(i, at) + wander).0
                 })
                 .collect();
-            for w in line.windows(2).filter(|w| near(w[0])) {
-                brush.stroke(m.sealant, w, 0.045, sealed);
-            }
-            s = end + dice.range(6.0, 60.0) as f64;
+            brush.crack(m.sealant, &line, 0.07, sealed, dice);
+            s = end + dice.range(4.0, 60.0) as f64 * (1.2 - age);
         }
     }
-    // Utility cuts and patches, darker than the old surface.
-    let count = (len / 55.0 * (0.4 + age)).round() as i32;
+}
+
+/// Trenches to a building's pipes, and lanes milled and filled again.
+fn repairs(brush: &mut Brush, road: &Road, age: f64, dice: &mut Dice, m: &GroundMaterials) {
+    if road.e.bridge {
+        return;
+    }
+    let len = road.r.len();
+    let count = (len * (1.0 + 4.0 * age) / 1200.0 + dice.roll() as f64) as usize;
     for _ in 0..count {
         let s = dice.range(3.0, (len - 3.0).max(3.1) as f32) as f64;
-        let o = dice.range(-0.85, 0.85) as f64 * half;
-        let across = dice.roll() < 0.35;
-        let (l, w) = if across {
-            (dice.range(0.8, 1.3) as f64, dice.range(3.0, 7.0) as f64)
+        let i = dice.pick(road.e.lanes.len());
+        let l = &road.e.lanes[i];
+        let half = road.drift.half(road.e, s);
+        let trench = dice.roll() < 0.6;
+        let side = if dice.roll() < 0.5 { -1.0 } else { 1.0 };
+        let reach = dice.range(2.2, 4.5) as f64;
+        let long = dice.range(0.0, 1.0) as f64;
+        let shade = dice.range(0.74, 1.0);
+        let (a, b, from, to) = if trench {
+            let (curb, end) = (side * half, side * (half - reach).max(0.0));
+            (s, s + 1.1 + 0.8 * long, curb.min(end), curb.max(end))
+        } else if matches!(l.kind, LaneKind::Drive | LaneKind::Bus) {
+            let o = road.e.lane_offset(i) as f64 + road.drift.lane(i, s);
+            let w = l.width as f64 / 2.0 - 0.15;
+            (s, s + 4.0 + 10.0 * long, o - w, o + w)
         } else {
-            (dice.range(1.6, 7.0) as f64, dice.range(1.0, 2.4) as f64)
-        };
-        let (p, d) = road.at(s, o);
-        if !near(p) {
             continue;
-        }
-        let n = d.perp();
-        let (a, b) = (d * (l / 2.0), n * (w / 2.0));
-        let c = [p - a - b, p + a - b, p + a + b, p - a + b];
-        let shade = dice.range(0.72, 1.0);
-        brush.polygon(m.patch, &c, [shade, shade, shade, 0.95], LIFT);
-        for k in 0..4 {
-            brush.stroke(m.sealant, &[c[k], c[(k + 1) % 4]], 0.06, sealed);
+        };
+        let b = b.min(len);
+        let n = ((b - a) / 5.0).ceil().max(1.0) as usize;
+        let at = |k: usize, o: f64| road.at(a + (b - a) * k as f64 / n as f64, o).0;
+        for k in 0..n {
+            let q = [at(k, from), at(k + 1, from), at(k + 1, to), at(k, to)];
+            if q.iter().any(|p| near(*p)) {
+                brush.polygon(m.patch, &q, [shade, shade, shade, 0.95], LIFT);
+            }
         }
     }
 }
@@ -499,7 +623,7 @@ fn covers(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials) 
                 .collect()
         };
         if big {
-            // Collar of fresh asphalt or concrete around the frame.
+            // Collar of newer asphalt around the frame.
             brush.polygon(m.patch, &ring(radius + 0.26), [0.9, 0.9, 0.9, 0.9], LIFT);
         }
         let q: Vec<Corner> = ring(radius)

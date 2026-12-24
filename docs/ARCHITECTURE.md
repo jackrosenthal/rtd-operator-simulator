@@ -363,8 +363,9 @@ Materials get these for free:
 
 - Joints of the brick, block, paver, stone, gravel, ballast, and grass surfaces
   have depth near the camera (`relief_depth` in `material.wgsl`).
-- Asphalt gets sealed cracks and stains, and every `Mapping::World` surface gets
-  broad patches of wear, so do not add another variation to hide the repeat.
+- Asphalt gets stains, and every `Mapping::World` surface gets broad patches of
+  wear, so do not add another variation to hide the repeat.  `cracked` adds a web
+  of sealed cracks, as in parking lots; streets get cracks from `wear.rs`.
 - Ground gets dirt where two kinds meet, e.g., along a curb (`seams.rs`).
 - `Material::weathered` surfaces get wet, hold puddles, and take snow.
 
