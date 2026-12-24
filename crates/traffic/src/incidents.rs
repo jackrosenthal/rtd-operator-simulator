@@ -854,9 +854,10 @@ impl Traffic {
             same > 0.6 && (-6.0..95.0).contains(&ahead)
                 || same < -0.6 && !divided && (-6.0..60.0).contains(&ahead)
         })?;
-        // Whoever pulled over in the wrong place moves on.
-        let stuck = self.drivers[near.owner].still > 3.0
-            && near.front.distance(front.truncate()) < 25.0 + v.length();
+        // Whoever pulled over in the wrong place moves on, and so does the
+        // traffic ahead, or no room ever opens.
+        let halted = self.drivers[near.owner].still > 3.0;
+        let stuck = halted && near.front.distance(front.truncate()) < 25.0 + v.length();
         // Nobody stops inside an intersection, or on a freeway.
         let rear = d.x - v.length() - 4.0;
         let inside = d
@@ -870,7 +871,7 @@ impl Traffic {
         };
         Some(Way {
             aside: d.base - room,
-            stop: !inside && !fast && !stuck,
+            stop: !inside && !fast && !halted,
             push: stuck,
         })
     }
