@@ -23,6 +23,9 @@ const SHOULDERS: f64 = 3.5;
 const STEP: f64 = 6.0;
 /// Shorter pieces stand only where the whole road is that short.
 const SHORT: f64 = 25.0;
+/// Longest breaks to close between pieces which line up, where the lanes change:
+/// between opposite directions, and between roads which run the same way.
+const BREAK: [f32; 2] = [45.0, 12.0];
 /// One slope from the foot to the top, as half widths and heights.
 const FOOT: (f32, f32) = (0.3, -0.1);
 const TOP: (f32, f32) = (0.1, 0.92);
@@ -45,9 +48,18 @@ fn freeway(e: &RoadEdge) -> bool {
     e.class == RoadClass::Motorway && !e.link && !e.tunnel
 }
 
-/// Where the barrier stands beside the point `p` of a road: midway between the
-/// lanes of both.  Without `draws`, traffic from the other direction does not
-/// count.
+/// A piece of barrier.
+struct Run {
+    points: Vec<Vec3>,
+    /// The road beside, by position.
+    road: usize,
+    /// Stands between opposite directions.
+    opposed: bool,
+}
+
+/// Where the barrier stands beside the point `p` of a road, midway between the
+/// lanes of both, and whether the other road runs the other way.  Without
+/// `draws`, traffic from the other direction does not count.
 fn middle(
     roads: &[Road],
     a: &Road,
@@ -56,7 +68,7 @@ fn middle(
     n: DVec2,
     left: bool,
     draws: bool,
-) -> Option<DVec2> {
+) -> Option<(DVec2, bool)> {
     let reach = half + NARROW + 15.0;
     let d = if left { -n.perp() } else { n.perp() };
     let mut best: Option<(f64, f64, f64, &Road)> = None;
@@ -91,7 +103,7 @@ fn middle(
     let room = inner.1 - inner.0;
     let parted = room > LEAST
         && (a.reversible || !o.reversible && if along < 0.0 { draws } else { room > SHOULDERS });
-    (parted && fits && a.part == o.part).then(|| p + n * (inner.0 + inner.1) / 2.0)
+    (parted && fits && a.part == o.part).then(|| (p + n * (inner.0 + inner.1) / 2.0, along < 0.0))
 }
 
 pub fn build(
@@ -124,8 +136,10 @@ pub fn build(
             }
         })
         .collect();
-    for a in &roads {
-        let Some((_, drape)) = drapes.iter().find(|d| d.0 == a.part) else {
+    let drape = |a: &Road| drapes.iter().find(|d| d.0 == a.part).map(|d| &d.1);
+    let mut runs: Vec<Run> = Vec::new();
+    for (road, a) in roads.iter().enumerate() {
+        let Some(drape) = drape(a) else {
             continue;
         };
         let (p, r) = (&a.r.p, &a.r);
@@ -134,8 +148,7 @@ pub fn build(
         } else {
             &[1.0]
         } {
-            let least = SHORT.min(r.len() * 0.9) as f32;
-            let mut run: Vec<Vec3> = Vec::new();
+            let mut run = Run::new(road);
             for i in 1..p.len() {
                 let count = (p[i].distance(p[i - 1]) / STEP).ceil().max(1.0) as usize;
                 for k in usize::from(i > 1)..=count {
@@ -145,25 +158,87 @@ pub fn build(
                     let draws = a.reversible || n.perp().dot(AXIS) < 0.0;
                     let at = p[i - 1].lerp(p[i], t);
                     let found = middle(&roads, a, at, mix(&r.half), n, *side > 0.0, draws);
-                    let Some(q) = found else {
-                        barrier(out, &run, least, m);
-                        run.clear();
+                    let Some((q, opposed)) = found else {
+                        runs.push(std::mem::replace(&mut run, Run::new(road)));
                         continue;
                     };
                     let q = q.as_vec2();
                     let ground = drape.ground(q).map(|g| g.0);
                     // Decks apart from each other have parapets instead.
                     if a.e.bridge && ground.is_none() && here(q) {
-                        barrier(out, &run, least, m);
-                        run.clear();
+                        runs.push(std::mem::replace(&mut run, Run::new(road)));
                         continue;
                     }
                     let z = ground.unwrap_or(mix(&r.z) as f32);
-                    run.push(q.extend(z));
+                    run.points.push(q.extend(z));
+                    run.opposed = opposed;
                 }
             }
-            barrier(out, &run, least, m);
+            runs.push(run);
         }
+    }
+    runs.retain(|r| r.points.len() > 1);
+    let paved = |r: &Run, a: Vec3, b: Vec3| {
+        let count = (a.distance(b) / STEP as f32).ceil() as usize;
+        (1..count).all(|k| {
+            let q = a.lerp(b, k as f32 / count as f32).truncate();
+            !here(q) || drape(&roads[r.road]).is_some_and(|d| d.ground(q).is_some())
+        })
+    };
+    while let Some((i, j)) = follow(&runs, paved) {
+        let next = runs[j].points.clone();
+        runs[i].points.extend(next);
+        runs.remove(j);
+    }
+    for run in &runs {
+        let least = SHORT.min(roads[run.road].r.len() * 0.9) as f32;
+        if run.len() >= least {
+            barrier(out, &run.points, m);
+        }
+    }
+}
+
+/// Two pieces of which the second goes on where the first ends.
+fn follow(runs: &[Run], paved: impl Fn(&Run, Vec3, Vec3) -> bool) -> Option<(usize, usize)> {
+    let mut best: Option<(f32, usize, usize)> = None;
+    for (i, a) in runs.iter().enumerate() {
+        let (end, way) = (a.points[a.points.len() - 1], a.heading(a.points.len() - 1));
+        for (j, b) in runs.iter().enumerate() {
+            let to = b.points[0] - end;
+            let (along, aside) = (to.truncate().dot(way), to.truncate().perp_dot(way).abs());
+            if i != j
+                && a.opposed == b.opposed
+                && (0.0..BREAK[usize::from(!a.opposed)]).contains(&along)
+                && aside < 1.5 + along * 0.1
+                && to.z.abs() < 1.0 + along * 0.1
+                && b.heading(1).dot(way) > 0.97
+                && best.is_none_or(|o| along < o.0)
+                && paved(a, end, b.points[0])
+            {
+                best = Some((along, i, j));
+            }
+        }
+    }
+    best.map(|b| (b.1, b.2))
+}
+
+impl Run {
+    fn new(road: usize) -> Self {
+        Self {
+            points: Vec::new(),
+            road,
+            opposed: false,
+        }
+    }
+
+    fn len(&self) -> f32 {
+        self.points.windows(2).map(|w| w[0].distance(w[1])).sum()
+    }
+
+    /// Direction into the point `i`.
+    fn heading(&self, i: usize) -> Vec2 {
+        let d = self.points[i] - self.points[i - 1];
+        d.truncate().normalize_or_zero()
     }
 }
 
@@ -172,10 +247,7 @@ fn here(p: Vec2) -> bool {
     p.cmpge(Vec2::ZERO).all() && p.cmplt(Vec2::splat(512.0)).all()
 }
 
-fn barrier(out: &mut Builder, run: &[Vec3], least: f32, m: &GroundMaterials) {
-    if run.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>() < least {
-        return;
-    }
+fn barrier(out: &mut Builder, run: &[Vec3], m: &GroundMaterials) {
     let skin = Skin::from(m.wall).shaded(1.3);
     let last = run.len().saturating_sub(1);
     let across = |i: usize| {
