@@ -167,7 +167,8 @@ fn fs_reflect(in: Screen) -> @location(0) vec4f {
     let border = smoothstep(vec2f(0.0), vec2f(0.08), prev) * smoothstep(vec2f(1.0), vec2f(0.92), prev);
     let sure = border.x * border.y * limit * smoothstep(1.0, 0.6, r.z);
     var c = textureSampleLevel(tex2, clamp_sampler, prev, 0.0).rgb * state.exposure / state.prev_exposure;
-    c = min(c, vec3f(40.0));
+    // The few rays of a rough lobe which find a lamp would leave specks.
+    c = min(c, vec3f(mix(40.0, 2.0, smoothstep(0.12, 0.35, rough))));
     return vec4f(c * sure, sure);
 }
 

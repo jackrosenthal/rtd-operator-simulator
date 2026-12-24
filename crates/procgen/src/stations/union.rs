@@ -215,7 +215,7 @@ fn hall(site: &mut Site) {
             plan.sheet(b, over, ENDS, span(curb, wall), 5.0, false);
             // Soffit over the doors, and yellow glass tile above.
             let inner = WALLS[k] + 2.3 * sign;
-            let white = p.painted(rgb(0xe9e8e2));
+            let white = p.flat(rgb(0xe9e8e2));
             plan.sheet(b, white, ENDS, span(WALLS[k], inner), SOFFIT, false);
             let f = plan.wall(if k == 0 { ENDS[0] } else { ENDS[1] }, inner, k == 0);
             tiles(b, p, &f, ENDS[1] - ENDS[0], fine);
@@ -341,7 +341,7 @@ fn tiles(b: &mut Builder, p: &Palette, f: &Frame, len: f32, fine: bool) {
 }
 
 fn ceiling(b: &mut Builder, p: &Palette, plan: &Plan, fine: bool) {
-    let white = p.painted(rgb(0xeeede8));
+    let white = p.flat(rgb(0xeeede8));
     let (n0, n1) = (WALLS[0] + 2.3, WALLS[1] - 2.3);
     // A shallow curve across the hall.
     let bays = if fine { 10 } else { 4 };
