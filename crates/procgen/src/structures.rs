@@ -270,7 +270,7 @@ pub fn build(
             Level::Base => {}
         }
     }
-    crate::median::build(&mut out, b, &edges, drapes, origin, m);
+    crate::median::build(&mut out, b, drapes, origin, m);
     if !open.is_empty() {
         for p in &platforms {
             gallery(&mut out, p, &open, ground, m);

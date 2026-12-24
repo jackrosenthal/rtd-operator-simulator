@@ -1,6 +1,6 @@
 //! Concrete barriers between the roadways of a freeway.
 
-use glam::{DVec2, Vec2, Vec3};
+use glam::{DMat3, DVec2, DVec3, Vec2, Vec3};
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, Surface};
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::ribbon::Ribbon;
@@ -28,6 +28,14 @@ const SHORT: f64 = 25.0;
 /// Longest breaks to close between pieces which line up, where the lanes change:
 /// between opposite directions, and between roads which run the same way.
 const BREAK: [f32; 2] = [45.0, 12.0];
+/// How far aside the next of such pieces may start.
+const ASIDE: [f32; 2] = [4.0, 1.5];
+/// Meters to each side which shape a point of the line, as a standard deviation.
+const REACH: f64 = 35.0;
+/// Least room between a barrier's middle and a lane.
+const CLEAR: f64 = 0.35;
+/// Tiles which share a barrier have to see the same roads around the border.
+const MARGIN: f64 = 250.0;
 
 /// The direction whose traffic draws the barrier for both.  Few freeways here
 /// run square to this.
@@ -71,16 +79,31 @@ fn freeway(e: &RoadEdge) -> bool {
 
 /// A piece of barrier.
 struct Run {
-    points: Vec<Vec3>,
+    points: Vec<Post>,
     /// The road beside, by position.
     road: usize,
     /// Stands between opposite directions.
     opposed: bool,
 }
 
+#[derive(Clone, Copy)]
+struct Post {
+    p: Vec3,
+    /// To the left of the line, and how far the barrier can move that way or
+    /// back without standing on a lane.
+    left: Vec2,
+    room: f32,
+    /// The part of the surface below.
+    part: u32,
+    /// Stands only on pavement: on a bridge, or between two pieces.
+    paved: bool,
+}
+
 /// Where a barrier fits beside a road.
 struct Middle {
     at: DVec2,
+    /// Between the lanes of both roads.
+    room: f64,
     /// Between the pavement of both roads.
     gap: f64,
     /// The other road runs the other way.
@@ -140,6 +163,7 @@ fn middle(
         && (a.reversible || !o.reversible && if along < 0.0 { draws } else { room > SHOULDERS });
     (parted && fits && a.part == o.part).then(|| Middle {
         at: p + n * (inner.0 + inner.1) / 2.0,
+        room,
         gap,
         opposed: along < 0.0,
     })
@@ -174,39 +198,60 @@ fn roads<'a>(b: &'a SurfaceBuilder, edges: &[EdgeIx], origin: DVec2) -> Vec<Road
 pub fn build(
     out: &mut Builder,
     b: &SurfaceBuilder,
-    edges: &[EdgeIx],
     drapes: &[(u32, Drape)],
     origin: DVec2,
     m: &GroundMaterials,
 ) {
-    let roads = roads(b, edges, origin);
-    let ground = |part: u32, p: Vec3| {
-        let drape = &drapes.iter().find(|d| d.0 == part)?.1;
-        drape.ground(p.truncate()).map(|g| g.0)
-    };
-    for run in runs(&roads, |part| drapes.iter().any(|d| d.0 == part), ground) {
+    let roads = around(b, origin);
+    for run in runs(&roads) {
         let a = &roads[run.road];
         let new = a.express && !a.reversible && a.e.surface == Surface::Concrete;
-        barrier(out, &run.points, if new { HIGH } else { LOW }, origin, m);
+        let profile = if new { HIGH } else { LOW };
+        let mut points = Vec::new();
+        for q in &run.points {
+            if !here(q.p.truncate()) {
+                points.push(q.p);
+                continue;
+            }
+            let drape = drapes.iter().find(|d| d.0 == q.part);
+            match drape.map(|d| d.1.ground(q.p.truncate())) {
+                Some(Some(g)) => points.push(q.p.with_z(g.0)),
+                Some(None) if !q.paved => points.push(q.p),
+                // Decks apart from each other have parapets instead.
+                _ => {
+                    if len(&points) >= SHORT as f32 {
+                        barrier(out, &points, profile, origin, m);
+                    }
+                    points.clear();
+                }
+            }
+        }
+        if len(&points) >= SHORT as f32 || points.len() == run.points.len() {
+            barrier(out, &points, profile, origin, m);
+        }
     }
+}
+
+fn len(points: &[Vec3]) -> f32 {
+    points.windows(2).map(|w| w[0].distance(w[1])).sum()
 }
 
 /// Where the barriers around the tile at `origin` run.
 pub fn lines(b: &SurfaceBuilder, origin: DVec2) -> Vec<Vec<Vec3>> {
-    let edges = b.edges_within(origin - 40.0, origin + 552.0);
-    let runs = runs(&roads(b, &edges, origin), |_| true, |_, p| Some(p.z));
-    runs.into_iter().map(|r| r.points).collect()
+    let runs = runs(&around(b, origin));
+    let points = |r: Run| r.points.into_iter().map(|q| q.p).collect();
+    runs.into_iter().map(points).collect()
 }
 
-/// Barriers beside the roads whose part of the surface `has` a sheet.  `ground`
-/// gives the height of a part's sheet.
-fn runs(
-    roads: &[Road],
-    has: impl Fn(u32) -> bool,
-    ground: impl Fn(u32, Vec3) -> Option<f32>,
-) -> Vec<Run> {
+fn around(b: &SurfaceBuilder, origin: DVec2) -> Vec<Road<'_>> {
+    let edges = b.edges_within(origin - MARGIN, origin + 512.0 + MARGIN);
+    roads(b, &edges, origin)
+}
+
+/// Barriers beside the roads.
+fn runs(roads: &[Road]) -> Vec<Run> {
     let mut runs: Vec<Run> = Vec::new();
-    for (road, a) in roads.iter().enumerate().filter(|r| has(r.1.part)) {
+    for (road, a) in roads.iter().enumerate() {
         for side in if a.reversible {
             &[1.0, -1.0][..]
         } else {
@@ -217,58 +262,56 @@ fn runs(
                 let n = left * *side;
                 let draws = a.reversible || n.perp().dot(AXIS) < 0.0;
                 let found = middle(roads, a, at, half, n, *side > 0.0, draws);
-                let Some(Middle { at: q, opposed, .. }) = found else {
+                let Some(f) = found else {
                     runs.push(std::mem::replace(&mut run, Run::new(road)));
                     continue;
                 };
-                let q = q.as_vec2().extend(z as f32);
-                let ground = ground(a.part, q);
-                // Decks apart from each other have parapets instead.
-                if a.e.bridge && ground.is_none() && here(q.truncate()) {
-                    runs.push(std::mem::replace(&mut run, Run::new(road)));
-                    continue;
-                }
-                run.points.push(q.with_z(ground.unwrap_or(q.z)));
-                run.opposed = opposed;
+                let p = f.at.as_vec2().extend(z as f32);
+                run.points.push(Post {
+                    p,
+                    left: left.as_vec2(),
+                    room: (f.room / 2.0 - CLEAR).max(0.0) as f32,
+                    part: a.part,
+                    paved: a.e.bridge,
+                });
+                run.opposed = f.opposed;
             }
             runs.push(run);
         }
     }
     runs.retain(|r| r.points.len() > 1);
-    let paved = |r: &Run, a: Vec3, b: Vec3| {
-        let count = (a.distance(b) / STEP as f32).ceil() as usize;
-        (1..count).all(|k| {
-            let q = a.lerp(b, k as f32 / count as f32);
-            !here(q.truncate()) || ground(roads[r.road].part, q).is_some()
-        })
-    };
-    while let Some((i, j)) = follow(&runs, paved) {
+    while let Some((i, j)) = follow(&runs) {
         let next = runs[j].points.clone();
-        runs[i].points.extend(next);
+        runs[i].join(next);
         runs.remove(j);
     }
     runs.retain(|r| r.len() >= SHORT.min(roads[r.road].r.len() * 0.9) as f32);
+    for run in &mut runs {
+        straighten(&mut run.points);
+    }
     runs
 }
 
 /// Two pieces of which the second goes on where the first ends.
-fn follow(runs: &[Run], paved: impl Fn(&Run, Vec3, Vec3) -> bool) -> Option<(usize, usize)> {
+fn follow(runs: &[Run]) -> Option<(usize, usize)> {
     let mut best: Option<(f32, usize, usize)> = None;
     for (i, a) in runs.iter().enumerate() {
-        let (end, way) = (a.points[a.points.len() - 1], a.heading(a.points.len() - 1));
+        let last = a.points.len() - 1;
+        let (end, way) = (a.points[last].p, a.heading(last));
         for (j, b) in runs.iter().enumerate() {
-            let to = b.points[0] - end;
+            let start = b.points[0].p;
+            let to = start - end;
+            let kind = usize::from(!a.opposed);
             let (along, aside) = (to.truncate().dot(way), to.truncate().perp_dot(way).abs());
             if i != j
                 && a.opposed == b.opposed
-                && (0.0..BREAK[usize::from(!a.opposed)]).contains(&along)
-                && aside < 1.5 + along * 0.1
-                && to.z.abs() < 1.0 + along * 0.1
+                && (-1.0..BREAK[kind]).contains(&along)
+                && aside < ASIDE[kind] + along.max(0.0) * 0.1
+                && to.z.abs() < 1.0 + along.max(0.0) * 0.1
                 && b.heading(1).dot(way) > 0.97
-                && best.is_none_or(|o| along < o.0)
-                && paved(a, end, b.points[0])
+                && best.is_none_or(|o| along.abs() < o.0)
             {
-                best = Some((along, i, j));
+                best = Some((along.abs(), i, j));
             }
         }
     }
@@ -285,14 +328,90 @@ impl Run {
     }
 
     fn len(&self) -> f32 {
-        self.points.windows(2).map(|w| w[0].distance(w[1])).sum()
+        self.points
+            .windows(2)
+            .map(|w| w[0].p.distance(w[1].p))
+            .sum()
     }
 
     /// Direction into the point `i`.
     fn heading(&self, i: usize) -> Vec2 {
-        let d = self.points[i] - self.points[i - 1];
+        let d = self.points[i].p - self.points[i - 1].p;
         d.truncate().normalize_or_zero()
     }
+
+    /// Goes on with the points of another run.
+    fn join(&mut self, next: Vec<Post>) {
+        let (a, z) = (self.points[self.points.len() - 1], next[0]);
+        let count = (a.p.distance(z.p) / STEP as f32).ceil() as usize;
+        self.points.extend((1..count).map(|k| {
+            let t = k as f32 / count as f32;
+            Post {
+                p: a.p.lerp(z.p, t),
+                left: a.left.lerp(z.left, t).normalize_or(a.left),
+                paved: true,
+                ..a
+            }
+        }));
+        self.points.extend(next);
+    }
+}
+
+/// Runs a barrier in one smooth line where the map moves the lanes at a point,
+/// as far as the lanes leave room.
+fn straighten(points: &mut Vec<Post>) {
+    const ROUNDS: usize = 3;
+    let start: Vec<Post> = points.clone();
+    let mut moved = vec![0.0; points.len()];
+    for round in 1..=ROUNDS {
+        let aside: Vec<f32> = (0..points.len()).map(|i| aside(points, i)).collect();
+        for (i, q) in points.iter_mut().enumerate() {
+            moved[i] += aside[i];
+            // A smooth line matters more than the last bit of room.
+            if round < ROUNDS {
+                moved[i] = f32::clamp(moved[i], -q.room, q.room);
+            }
+            q.p = start[i].p + (q.left * moved[i]).extend(0.0);
+        }
+    }
+    // Points on both sides of a step now lie on top of each other.
+    let mut last: Option<Vec2> = None;
+    points.retain(|q| {
+        let p = q.p.truncate();
+        let keep = last.is_none_or(|l| (l - p).dot(q.left.perp()) > 0.5);
+        if keep {
+            last = Some(p);
+        }
+        keep
+    });
+}
+
+/// How far the parabola through the points around lies aside from the point `i`.
+fn aside(points: &[Post], i: usize) -> f32 {
+    let (o, n) = (points[i].p.truncate(), points[i].left);
+    let place = |q: &Post| {
+        let d = (q.p.truncate() - o).as_dvec2();
+        (d.perp_dot(n.as_dvec2()) / REACH, d.dot(n.as_dvec2()))
+    };
+    let near = |j: &usize| place(&points[*j]).0.abs() < 3.0;
+    let from = (0..i).rev().take_while(near).last().unwrap_or(i);
+    let to = (i..points.len()).take_while(near).last().unwrap_or(i);
+    let (mut m, mut v) = (DMat3::ZERO, DVec3::ZERO);
+    for j in from..=to {
+        let gap = |k: usize| f64::from(points[k].p.distance(points[k + 1].p));
+        let before = if j > 0 { gap(j - 1) } else { 0.0 };
+        let after = if j + 1 < points.len() { gap(j) } else { 0.0 };
+        let (x, y) = place(&points[j]);
+        let w = (before + after) * (-x * x / 2.0).exp();
+        let row = DVec3::new(1.0, x, x * x);
+        m += DMat3::from_cols(row, row * x, row * x * x) * w;
+        v += row * w * y;
+    }
+    // Too few points for a parabola.
+    if m.determinant().abs() <= 1e-6 * m.x_axis.x.powi(3) {
+        return 0.0;
+    }
+    (m.inverse() * v).x as f32
 }
 
 /// Whether the tile holds `p`.
@@ -470,4 +589,47 @@ pub fn strips(b: &SurfaceBuilder, edges: &[EdgeIx], origin: DVec2) -> Vec<Strip>
     }
     out.retain(|s| s.hi.cmpge(Vec2::ZERO).all() && s.lo.cmple(Vec2::splat(512.0)).all());
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(at: impl Fn(f32) -> (Vec2, Vec2), room: f32) -> Vec<Post> {
+        let post = |k: u16| {
+            let (p, left) = at(f32::from(k) * 6.0);
+            Post {
+                p: p.extend(0.0),
+                left,
+                room,
+                part: 0,
+                paved: false,
+            }
+        };
+        (0..100).map(post).collect()
+    }
+
+    #[test]
+    fn steps_become_tapers() {
+        let y = |x: f32| if x > 300.0 { 3.0 } else { 0.0 };
+        let mut points = line(|x| (Vec2::new(x, y(x)), Vec2::Y), 1.3);
+        straighten(&mut points);
+        for w in points.windows(2) {
+            assert!((w[1].p.y - w[0].p.y).abs() < 0.3);
+        }
+        for q in &points {
+            assert!((q.p.y - y(q.p.x)).abs() < 1.6);
+        }
+    }
+
+    #[test]
+    fn curves_keep_their_place() {
+        const R: f32 = 400.0;
+        let at = |s: f32| (Vec2::from_angle(s / R) * R, -Vec2::from_angle(s / R));
+        let mut points = line(at, 2.0);
+        straighten(&mut points);
+        for q in &points {
+            assert!((q.p.truncate().length() - R).abs() < 0.1);
+        }
+    }
 }
