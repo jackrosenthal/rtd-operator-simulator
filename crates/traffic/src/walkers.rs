@@ -353,6 +353,10 @@ impl Walkers {
             if !walk || e.tunnel || e.points.len() < 2 {
                 continue;
             }
+            // Older packs hold a footway without a length or a position.
+            if !e.points.iter().flatten().all(|v| v.is_finite()) {
+                continue;
+            }
             let mut last = None;
             for p in &e.points {
                 let c = cell(xy(*p));

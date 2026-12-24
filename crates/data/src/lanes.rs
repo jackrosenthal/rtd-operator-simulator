@@ -799,7 +799,7 @@ fn slide(roads: &mut Roads, middles: &[Vec<(f64, f64)>]) {
             .map(|&s| {
                 let (p, d) = geom::point_at(&e.pts, &cum, s);
                 if total < SHORT {
-                    return p + a.lerp(b, s / total);
+                    return p + a.lerp(b, s / total.max(1e-6));
                 }
                 let own = match xs.len() {
                     0 => 0.0,

@@ -246,7 +246,7 @@ fn shift(
                 return None;
             }
             let cum = geom::cumulative(&e.pts);
-            let total = cum[cum.len() - 1];
+            let total = cum[cum.len() - 1].max(1e-6);
             let mut stations = cum.clone();
             let steps = (total / STEP).ceil().max(1.0) as usize;
             let even = (1..steps).map(|k| total * k as f64 / steps as f64);
