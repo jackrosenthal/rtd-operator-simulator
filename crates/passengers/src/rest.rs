@@ -13,6 +13,11 @@ use crate::world::{Phase, World};
 const REACH: f64 = 12.0;
 /// From a place to rest to where a rider stands up, in meters.
 const STEP: f64 = 0.55;
+/// Meters up or down to a place on the same floor.  A street may run above a bus
+/// hall.
+const LEVEL: f64 = 1.0;
+/// Meters within which two places to rest are the same one.
+const HERE: f64 = 0.1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FixtureKind {
@@ -46,13 +51,20 @@ impl Fixture {
     }
 }
 
+fn level(a: DVec3, b: DVec3) -> bool {
+    (a.z - b.z).abs() < LEVEL
+}
+
 impl Rider {
     /// The bench or wall where the rider rests.
     pub fn rests(&self) -> Option<&Fixture> {
+        let Place::Ground { pos, .. } = self.place else {
+            return None;
+        };
         self.plan
             .rest
             .as_ref()
-            .filter(|_| self.plan.path.is_empty())
+            .filter(|f| self.plan.path.is_empty() && f.pos.distance(pos) < HERE)
     }
 }
 
@@ -62,6 +74,10 @@ impl World {
         self.fixtures = fixtures;
         // Riders may have come before the benches.
         for i in 0..self.riders.len() {
+            let gone = |f: &Fixture| self.fixtures.iter().all(|o| o.pos.distance(f.pos) > HERE);
+            if self.riders[i].plan.rest.as_ref().is_some_and(gone) {
+                self.rise(i);
+            }
             let r = &self.riders[i];
             let waits =
                 matches!(r.plan.phase, Phase::Waiting | Phase::Arriving) && r.plan.rest.is_none();
@@ -101,7 +117,7 @@ impl World {
             .fixtures
             .iter()
             .filter(|f| f.kind != FixtureKind::Can && f.activity() == kind)
-            .filter(|f| f.pos.distance(from) < REACH && !taken(f))
+            .filter(|f| level(f.pos, from) && f.pos.distance(from) < REACH && !taken(f))
             .min_by(|a, b| a.pos.distance(from).total_cmp(&b.pos.distance(from)))
             .copied();
         let Some(f) = best else { return false };
@@ -145,7 +161,7 @@ impl World {
         let free = |p: DVec3| {
             self.fixtures
                 .iter()
-                .filter(|f| f.kind != FixtureKind::Wall)
+                .filter(|f| f.kind != FixtureKind::Wall && level(f.pos, p))
                 .all(|f| f.pos.truncate().distance(p.truncate()) > 0.65)
         };
         (0..20)

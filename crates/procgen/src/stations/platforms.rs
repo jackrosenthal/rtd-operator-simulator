@@ -150,6 +150,7 @@ pub(super) fn platform(s: &mut Site, deck: &shared::Deck) {
         s.far.mark(),
         s.out.instances.len(),
         s.out.lights.len(),
+        s.out.rests.len(),
     );
     level(s, deck);
     let grade = deck.grade();
@@ -160,6 +161,9 @@ pub(super) fn platform(s: &mut Site, deck: &shared::Deck) {
     s.far.raise(mark.1, local);
     for i in &mut s.out.instances[mark.2..] {
         i.transform.position.z += rise(i.transform.position.truncate());
+    }
+    for r in &mut s.out.rests[mark.4..] {
+        r.pos.z += rise(r.pos.truncate());
     }
     for l in &mut s.out.lights[mark.3..] {
         l.position.z += rise(l.position.truncate());

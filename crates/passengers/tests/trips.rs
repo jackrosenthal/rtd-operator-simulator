@@ -2,8 +2,9 @@
 
 use std::collections::BTreeMap;
 
+use glam::DVec3;
 use rtd_core::assets;
-use rtd_core::network::Network;
+use rtd_core::network::{Network, StopIx};
 use rtd_core::pack;
 use rtd_passengers::scripted::{ScriptedDriver, Style, sample_plan};
 use rtd_passengers::*;
@@ -445,49 +446,105 @@ fn customers_alone_at_night_ask_for_the_corner() {
     assert_eq!(total(START), (0, 0));
 }
 
-#[test]
-fn riders_make_room_for_benches_which_load_later() {
-    let specs = assets::vehicle_specs().unwrap();
-    let spec = specs.iter().find(|s| s.id == "gillig-lf40-6500").unwrap();
-    let mut plan = sample_plan(START);
-    plan.stops[0].boardings = 25.0;
-    let mut settings = Settings {
-        seed: 3,
-        ..Default::default()
-    };
-    settings.rates.variation = 0.0;
-    let mut world = World::new(settings, Characters::load().unwrap());
-    let departure = f64::from(plan.stops[0].departure.0);
-    let mut clock = departure - 900.0;
-    let site = plan.stops[0].stop;
-    let cars = vec![Interior::generic(spec)];
-    let env = Environment::default();
-    world.begin_trip(BUS, plan, cars, clock, &env, 0);
-    while clock < departure {
-        clock += 0.1;
-        world.step(0.1, clock, &env, &[]);
+/// A busy stop where no bus has come yet, and the places of the riders there.
+struct Waiting {
+    world: World,
+    clock: f64,
+    site: StopIx,
+}
+
+impl Waiting {
+    fn new() -> Self {
+        let specs = assets::vehicle_specs().unwrap();
+        let spec = specs.iter().find(|s| s.id == "gillig-lf40-6500").unwrap();
+        let mut plan = sample_plan(START);
+        plan.stops[0].boardings = 25.0;
+        let mut settings = Settings {
+            seed: 3,
+            ..Default::default()
+        };
+        settings.rates.variation = 0.0;
+        let mut world = World::new(settings, Characters::load().unwrap());
+        let departure = f64::from(plan.stops[0].departure.0);
+        let site = plan.stops[0].stop;
+        let cars = vec![Interior::generic(spec)];
+        let clock = departure - 900.0;
+        world.begin_trip(BUS, plan, cars, clock, &Environment::default(), 0);
+        let mut waiting = Self { world, clock, site };
+        waiting.pass(900.0);
+        waiting
     }
-    let places = |w: &World| -> Vec<_> {
-        let ground = w.waiting(site).filter_map(|r| match r.place {
+
+    fn pass(&mut self, seconds: f64) {
+        let until = self.clock + seconds;
+        while self.clock < until {
+            self.clock += 0.1;
+            let env = Environment::default();
+            self.world.step(0.1, self.clock, &env, &[]);
+        }
+    }
+
+    fn places(&self) -> Vec<DVec3> {
+        let ground = self.world.waiting(self.site).filter_map(|r| match r.place {
             Place::Ground { pos, .. } => Some(pos),
             Place::Aboard { .. } => None,
         });
         ground.collect()
-    };
-    let benches = places(&world);
-    assert!(benches.len() > 3);
-    let seats = benches.iter().map(|&pos| Fixture {
+    }
+}
+
+fn seat(pos: DVec3) -> Fixture {
+    Fixture {
         kind: FixtureKind::Seat,
         pos,
         facing: 0.0,
-    });
-    world.set_fixtures(seats.collect());
-    for p in places(&world) {
+    }
+}
+
+#[test]
+fn riders_make_room_for_benches_which_load_later() {
+    let mut waiting = Waiting::new();
+    let benches = waiting.places();
+    assert!(benches.len() > 3);
+    let seats = benches.iter().map(|&pos| seat(pos));
+    waiting.world.set_fixtures(seats.collect());
+    for p in waiting.places() {
         assert!(
             benches.iter().all(|b| b.distance(p) > 0.6),
             "{p} in a bench"
         );
     }
+}
+
+#[test]
+fn nobody_sits_where_no_seat_is() {
+    let mut waiting = Waiting::new();
+    let beside = |p: &DVec3| seat(*p + DVec3::new(1.5, 1.5, 0.0));
+    let seats: Vec<Fixture> = waiting.places().iter().map(beside).collect();
+    // On the street above a bus hall.
+    let above = |f: &Fixture| seat(f.pos + DVec3::new(-1.0, 0.0, 6.4));
+    let upstairs = seats.iter().map(above);
+    waiting
+        .world
+        .set_fixtures(seats.iter().copied().chain(upstairs).collect());
+    let mut sat = 0;
+    for _ in 0..60 {
+        waiting.pass(5.0);
+        for r in waiting.world.waiting(waiting.site) {
+            let Place::Ground { pos, .. } = r.place else {
+                continue;
+            };
+            if r.rests().is_some() {
+                sat += 1;
+                assert!(seats.iter().any(|f| f.pos.distance(pos) < 0.1), "{pos}");
+            }
+        }
+    }
+    assert!(sat > 0);
+    // The scenery unloads, or comes back with other benches.
+    waiting.world.set_fixtures(Vec::new());
+    let mut all = waiting.world.waiting(waiting.site);
+    assert!(all.all(|r| r.rests().is_none()));
 }
 
 #[test]

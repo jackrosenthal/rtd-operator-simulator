@@ -239,7 +239,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         .select(shot.camera, &crate::view::subject(&sim, 1.0));
     view.rig.face(shot.look);
     view.finish(&sim);
-    view.update(&sim, &devices, 1.0, 0.1, Vec::new());
+    view.update(&sim, &devices, 1.0, 1.0, Vec::new());
     view.renderer.flush_uploads();
     // From here on, time stands still for the simulation and for the pictures.
     let mut frame = std::time::Duration::ZERO;

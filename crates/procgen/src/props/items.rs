@@ -1588,3 +1588,61 @@ fn blossoms(b: &mut Builder, p: &Palette, radius: f32, fine: bool) {
         b.disc(p.painted(c), at, n, size, 5);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use rtd_render::Uploader;
+
+    use super::*;
+
+    /// Height of the highest surface at a place, and no higher than `below`.
+    fn surface(m: &rtd_render::MeshData, at: Vec2, below: f32) -> Option<f32> {
+        let hit = |t: &[u32; 3]| {
+            let [a, b, c] = t.map(|i| m.positions[i as usize]);
+            let area = (b - a).truncate().perp_dot((c - a).truncate());
+            let u = (at - a.truncate()).perp_dot((c - a).truncate()) / area;
+            let v = (b - a).truncate().perp_dot(at - a.truncate()) / area;
+            let inside = area.abs() > 1e-6 && u >= 0.0 && v >= 0.0 && u + v <= 1.0;
+            inside.then_some(a.z + u * (b.z - a.z) + v * (c.z - a.z))
+        };
+        let all = m.indices.as_chunks::<3>().0.iter().filter_map(hit);
+        all.filter(|z| *z < below).reduce(f32::max)
+    }
+
+    #[test]
+    fn every_seat_has_a_cushion() {
+        let palette = Palette::new(&Uploader::default());
+        for item in [
+            Item::Bench,
+            Item::ShelterVault(None),
+            Item::ShelterBlue,
+            Item::ShelterGlass(0),
+            Item::ShelterOrange,
+            Item::ShelterLong(0),
+            Item::ShelterMaroon,
+        ] {
+            let mut b = Builder::new();
+            model(&mut b, &palette, item, false);
+            let mesh = b.finish();
+            let seats = item
+                .rests()
+                .into_iter()
+                .filter(|r| r.kind == RestKind::Seat);
+            for (k, r) in seats.enumerate() {
+                // Across the hips, too.
+                for side in [-0.2, 0.0, 0.2] {
+                    let at = r.pos.truncate().as_vec2() + Vec2::Y * side;
+                    // Slats lie a few centimeters apart.
+                    let slats = [-0.04, 0.0, 0.04]
+                        .iter()
+                        .filter_map(|&x| surface(&mesh, at + Vec2::X * x, 0.7));
+                    let top = slats.reduce(f32::max).unwrap_or(0.0);
+                    assert!(
+                        (0.38..0.52).contains(&top),
+                        "{item:?} seat {k} at {at}: {top}"
+                    );
+                }
+            }
+        }
+    }
+}

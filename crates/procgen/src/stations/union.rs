@@ -4,7 +4,7 @@
 
 use std::f32::consts::PI;
 
-use glam::{DVec2, Vec2, Vec3};
+use glam::{DVec2, Quat, Vec2, Vec3};
 use rtd_core::world::Building;
 use rtd_render::{Light, Surface, kelvin};
 
@@ -350,6 +350,7 @@ fn seat(
         lib.mesh(item),
         rtd_render::Transform::heading(at.as_dvec3(), heading),
     ));
+    out.offer(item, at, Quat::from_rotation_z(heading));
 }
 
 /// Band of glass tile in uneven yellows.

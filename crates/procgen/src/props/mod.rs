@@ -54,6 +54,22 @@ pub struct Furniture {
     pub clocks: Vec<Clock>,
 }
 
+impl Furniture {
+    /// Lists the places to rest on an item.
+    pub(crate) fn offer(&mut self, item: Item, at: Vec3, turn: Quat) {
+        let (forward, up) = (turn * Vec3::X, turn * Vec3::Z);
+        if up.z <= 0.9 {
+            return;
+        }
+        let heading = f64::from(forward.y.atan2(forward.x));
+        self.rests.extend(item.rests().into_iter().map(|r| Rest {
+            pos: (at + turn * r.pos.as_vec3()).as_dvec3(),
+            heading: heading + r.heading,
+            ..r
+        }));
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Rest {
     pub kind: RestKind,
@@ -304,17 +320,7 @@ impl<'a> Site<'a> {
         i.seed = Rng::at(at.x, at.y).unit();
         i.cast_shadows = item.casts_shadow();
         self.out.instances.push(i);
-        let (forward, up) = (turn * Vec3::X, turn * Vec3::Z);
-        if up.z > 0.9 {
-            let heading = f64::from(forward.y.atan2(forward.x));
-            self.out
-                .rests
-                .extend(item.rests().into_iter().map(|r| Rest {
-                    pos: (at + turn * r.pos.as_vec3()).as_dvec3(),
-                    heading: heading + r.heading,
-                    ..r
-                }));
-        }
+        self.out.offer(item, at, turn);
         self.out.instances.len() - 1
     }
 

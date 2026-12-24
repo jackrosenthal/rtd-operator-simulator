@@ -30,6 +30,10 @@ struct Swing {
     lasts: Option<f32>,
 }
 
+/// Whoever stands with the middle of the feet farther than this from below the
+/// body, in meters, was moved there without steps.
+const BALANCE: f32 = 0.4;
+
 /// Placement of both feet for the solver, in the person's axes.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Footing {
@@ -129,7 +133,12 @@ impl Gait {
             .feet
             .iter()
             .any(|f| f.ball.truncate().distance(w.position.truncate()) > 1.3 + w.speed.abs() * 0.4);
-        if !self.started || lost {
+        let homes = Side::BOTH.map(|side| Self::home(sk, w, side).0);
+        let drift = (self.feet[0].ball + self.feet[1].ball - homes[0] - homes[1]) * 0.5;
+        // Feet trail and lead by more while a walk comes to a stop.
+        let toppled =
+            w.speed.abs() <= 0.12 && drift.truncate().length() > BALANCE + 0.2 * self.speed;
+        if !self.started || lost || toppled {
             self.started = true;
             for (f, side) in self.feet.iter_mut().zip(Side::BOTH) {
                 let (ball, yaw) = Self::home(sk, w, side);
@@ -150,7 +159,12 @@ impl Gait {
         if w.speed.abs() > 0.12 {
             self.stride(sk, w, &land, dt);
         } else {
-            self.settle(sk, w, &land, dt);
+            let mut left = dt;
+            while left > 0.0 {
+                let step = left.min(0.1);
+                self.settle(sk, w, &land, step);
+                left -= step;
+            }
         }
     }
 
@@ -333,11 +347,13 @@ impl Gait {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Kind;
+    use crate::bones::Bone;
 
     /// Feet on the floor must not move while the body walks over them.
     #[test]
     fn planted_feet_stay_put() {
-        let sk = crate::tests::skeleton(3, crate::Kind::Pedestrian);
+        let sk = crate::tests::skeleton(3, Kind::Pedestrian);
         let mut g = Gait::new(0.3);
         let mut before = [None; 2];
         for i in 0..240 {
@@ -365,6 +381,51 @@ mod tests {
             }
             let reach = g.footing(&sk, &w, 0, 0.0).ankle.truncate().length();
             assert!(reach < sk.thigh + sk.calf, "stride too long: {reach}");
+        }
+    }
+
+    /// Leaning farther than this from the feet to the hips looks like a fall,
+    /// in radians.
+    const NATURAL: f32 = 0.42;
+
+    #[test]
+    fn whoever_is_moved_without_steps_stays_upright() {
+        let sk = crate::tests::skeleton(3, Kind::Pedestrian);
+        let walk = |x: f32, floor| Walk {
+            position: Vec3::X * x,
+            facing: 0.3,
+            speed: 0.0,
+            run: false,
+            floor,
+            ahead: 0.0,
+            stance: 0.2,
+            stagger: 0.0,
+            stiff: false,
+            frail: 1.0,
+            toe_out: 0.1,
+        };
+        let floor = |_: Vec3| 0.0;
+        let hips = sk.rest[Bone::ThighL as usize].z;
+        for shift in [0.05, 0.3, 0.6, 0.9, 1.2, 1.5] {
+            for dt in [1e-4, 0.016, 0.3, 1.0] {
+                let mut gait = Gait::new(0.0);
+                gait.update(&sk, &walk(0.0, &floor), 0.016);
+                let w = walk(shift, &floor);
+                let lean = |g: &Gait| {
+                    let feet = [0, 1].map(|k| g.footing(&sk, &w, k, 0.0).ankle);
+                    ((feet[0] + feet[1]) * 0.5).truncate().length().atan2(hips)
+                };
+                gait.update(&sk, &w, dt);
+                assert!(
+                    lean(&gait) < NATURAL,
+                    "{shift} m in {dt} s: {}",
+                    lean(&gait)
+                );
+                for _ in 0..3 {
+                    gait.update(&sk, &w, 1.0);
+                }
+                assert!(lean(&gait) < 0.1, "{shift} m, then rest: {}", lean(&gait));
+            }
         }
     }
 }
