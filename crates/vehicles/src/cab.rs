@@ -1478,9 +1478,7 @@ impl Cab<'_> {
                 let h = size * 0.5 + Vec2::splat(0.008);
                 let f = Flat::new(v3(-0.012, 0.0, 0.0), Vec3::NEG_Y, Vec3::Z);
                 let r = Region::rounded(-h, h, h.min_element() * 0.45, b.segs(6, 2));
-                b.within(Affine3A::from_rotation_z(PI), |b| {
-                    b.sheet(&f, &r, 0.018, rim(0.010, 0.02))
-                });
+                b.sheet(&f, &r, 0.018, rim(0.010, 0.02));
                 let segs = b.segs(6, 2);
                 let front = Flat::new(v3(-0.002, 0.0, 0.0), Vec3::Y, Vec3::Z);
                 let g = size * 0.5;
