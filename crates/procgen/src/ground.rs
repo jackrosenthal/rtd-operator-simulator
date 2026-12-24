@@ -10,7 +10,7 @@ use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::ribbon::{street, xy};
 use rtd_world::surface::{Ground, Sheet, SurfaceBuilder, Triangle};
 
-use crate::chunks::Chunks;
+use crate::chunks::{self, Chunks};
 use crate::drape::Drape;
 use crate::facades::Detail;
 use crate::kit::{contains, ring};
@@ -526,8 +526,8 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
     }
 }
 
-/// Size at which the fine level of the pavement shows; see `Lod`.
-pub const FINE: f32 = 1.3;
+/// Meters within which the pavement has curbs, gutters, and wear.
+pub const FINE: f32 = 180.0;
 /// Meters from which the farthest level stands for tracks, rocks, and the like.
 pub const LOCAL: f32 = rocks::REACH[1];
 
@@ -542,7 +542,7 @@ pub fn build(
     let origin = input.tile.id.origin();
     let urban = Urban::new(&input.tile.buildings, origin);
     let plan = markings::Plan::new(builder, origin);
-    let level = |sheets: &[Sheet], full: bool, screen_size: f32| {
+    let level = |sheets: &[Sheet], full: bool| {
         let mut out = MeshData::new();
         let sheets = sheets.iter().filter(|s| !plaza::footbridge(s, origin));
         for s in sheets.clone() {
@@ -569,10 +569,7 @@ pub fn build(
             };
             markings::paint(&mut painter, builder, &plan, s.part, full, m);
         }
-        Lod {
-            mesh: merged(out, m),
-            screen_size,
-        }
+        merged(out, m)
     };
     let mut out = Vec::new();
     // Only the pavement differs between near and middle.
@@ -595,15 +592,27 @@ pub fn build(
         }
     }
     out.extend(chunks.finish(origin, false, [45.0, 160.0, 600.0], m));
-    let mut lods = vec![level(&input.surface.coarse, false, 0.0)];
+    let mut place = |lods| {
+        out.push(Placed {
+            lods,
+            origin: origin.extend(0.0),
+            cast_shadows: true,
+        });
+    };
+    let coarse = level(&input.surface.coarse, false);
     if finest == Detail::Near {
-        lods.insert(0, level(&input.surface.sheets, true, FINE));
+        let fine = chunks::split(level(&input.surface.sheets, true));
+        for (fine, coarse) in fine.into_iter().zip(chunks::split(coarse)) {
+            if !(fine.is_empty() && coarse.is_empty()) {
+                place(chunks::lods([(fine, FINE), (coarse, f32::INFINITY)]));
+            }
+        }
+    } else {
+        place(vec![Lod {
+            mesh: coarse,
+            screen_size: 0.0,
+        }]);
     }
-    out.push(Placed {
-        lods,
-        origin: origin.extend(0.0),
-        cast_shadows: true,
-    });
     out
 }
 

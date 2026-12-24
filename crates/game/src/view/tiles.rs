@@ -448,13 +448,7 @@ impl Tiles {
     /// Meters within which the ground has the fine pavement, and the levels
     /// for near by.
     fn paving(&self) -> [f64; 2] {
-        // Sizes stop growing at the radius.
-        let size = ZOOM * self.fineness;
-        let fine = f64::from(ground::FINE);
-        let radius = TILE_SIZE * std::f64::consts::FRAC_1_SQRT_2;
-        let near = radius * size / fine - TILE_SIZE / 2.0 + EARLY;
-        let near = if size > fine { near } else { 0.0 };
-        [near, self.block(ground::LOCAL).max(near)]
+        [ground::FINE, ground::LOCAL].map(|reach| self.block(reach))
     }
 
     /// Meters from a tile at which the renderer changes the level of a block

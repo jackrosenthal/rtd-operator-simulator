@@ -376,6 +376,9 @@ hidden pixels cost little.  `vs` and `vs_depth` must place a vertex at exactly t
 same position.  In light shaders, `samples(full, few)` gives the number of
 samples to take; Low takes the few.
 
+Ground near the camera comes in blocks (`chunks::split`), so that curbs, gutters,
+and wear show at every preset, within `ground::FINE`.
+
 Close levels of a vehicle model (`Uploader::upload_close_lods`) show only in the
 main view.  Mirrors and shadows start at the level after them.
 
