@@ -30,6 +30,8 @@ const SHORT: f64 = 25.0;
 const BREAK: [f32; 2] = [45.0, 12.0];
 /// How far aside the next of such pieces may start.
 const ASIDE: [f32; 2] = [4.0, 1.5];
+/// How far the next may start before the end of the last.
+const LAP: f32 = 15.0;
 /// Meters to each side which shape a point of the line, as a standard deviation.
 const REACH: f64 = 35.0;
 /// Least room between a barrier's middle and a lane.
@@ -282,14 +284,22 @@ fn runs(roads: &[Road]) -> Vec<Run> {
     runs.retain(|r| r.points.len() > 1);
     while let Some((i, j)) = follow(&runs) {
         let next = runs[j].points.clone();
-        runs[i].join(next);
+        runs[i].join(&next);
         runs.remove(j);
     }
     runs.retain(|r| r.len() >= SHORT.min(roads[r.road].r.len() * 0.9) as f32);
     for run in &mut runs {
         straighten(&mut run.points);
     }
-    runs
+    // Lanes which the map splits into two roads each have the same barrier.
+    runs.sort_by(|a, b| b.len().total_cmp(&a.len()));
+    let mut out: Vec<Run> = Vec::new();
+    for run in runs {
+        if !out.iter().any(|o| o.covers(&run)) {
+            out.push(run);
+        }
+    }
+    out
 }
 
 /// Two pieces of which the second goes on where the first ends.
@@ -305,10 +315,11 @@ fn follow(runs: &[Run]) -> Option<(usize, usize)> {
             let (along, aside) = (to.truncate().dot(way), to.truncate().perp_dot(way).abs());
             if i != j
                 && a.opposed == b.opposed
-                && (-1.0..BREAK[kind]).contains(&along)
+                && (-LAP..BREAK[kind]).contains(&along)
                 && aside < ASIDE[kind] + along.max(0.0) * 0.1
                 && to.z.abs() < 1.0 + along.max(0.0) * 0.1
                 && b.heading(1).dot(way) > 0.97
+                && b.points.iter().any(|q| beyond(end, way, q))
                 && best.is_none_or(|o| along.abs() < o.0)
             {
                 best = Some((along.abs(), i, j));
@@ -316,6 +327,11 @@ fn follow(runs: &[Run]) -> Option<(usize, usize)> {
         }
     }
     best.map(|b| (b.1, b.2))
+}
+
+/// Whether `q` lies ahead of the end of a piece which runs along `way`.
+fn beyond(end: Vec3, way: Vec2, q: &Post) -> bool {
+    (q.p - end).truncate().dot(way) > 0.5
 }
 
 impl Run {
@@ -340,9 +356,26 @@ impl Run {
         d.truncate().normalize_or_zero()
     }
 
-    /// Goes on with the points of another run.
-    fn join(&mut self, next: Vec<Post>) {
-        let (a, z) = (self.points[self.points.len() - 1], next[0]);
+    /// Whether most of another run lies along this one.
+    fn covers(&self, o: &Run) -> bool {
+        let near = |q: &&Post| {
+            let p = q.p.truncate();
+            self.points.windows(2).any(|w| {
+                let (a, z) = (w[0].p.truncate(), w[1].p.truncate());
+                let t = (p - a).dot(z - a) / (z - a).length_squared().max(1e-6);
+                p.distance(a.lerp(z, t.clamp(0.0, 1.0))) < 1.0 && (w[0].p.z - q.p.z).abs() < 2.0
+            })
+        };
+        o.points.iter().filter(near).count() * 3 > o.points.len() * 2
+    }
+
+    /// Goes on with the points of another run which lie ahead.
+    fn join(&mut self, next: &[Post]) {
+        let last = self.points.len() - 1;
+        let (a, way) = (self.points[last], self.heading(last));
+        let first = next.iter().position(|q| beyond(a.p, way, q));
+        let next = &next[first.unwrap_or(next.len() - 1)..];
+        let z = next[0];
         let count = (a.p.distance(z.p) / STEP as f32).ceil() as usize;
         self.points.extend((1..count).map(|k| {
             let t = k as f32 / count as f32;
@@ -353,7 +386,7 @@ impl Run {
                 ..a
             }
         }));
-        self.points.extend(next);
+        self.points.extend_from_slice(next);
     }
 }
 
