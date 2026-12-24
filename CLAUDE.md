@@ -10,24 +10,33 @@ Several agents work at once, each in a git worktree with a branch.  `main` is
 checked out in the root worktree (the first line of `git worktree list`).
 
 - Stay inside the crates and files your task names.  When a shared type in
-  `rtd-core` must change, make the smallest change, and send that change
+  `rtd-core` must change, make the smallest change, and merge that change
   early.
-- Do not merge into `main`.  The project manager stacks finished branches and
-  runs the full checks once for all of them.  When your work is finished:
-  1. Rebase once on `main`, and run the checks below for the crates you changed.
-  2. Read `git diff --stat main`: every file listed must be one you meant to
+- Merge your work into `main` as soon as each piece is finished:
+  1. Run the checks below once, for the crates you changed.
+  2. Read `git diff --stat main...`: every file listed must be one you meant to
      change.  Squash with `git rebase`, not `git reset --soft main`, which
      undoes others' work when `main` has moved.
-  3. Send the project manager the branch and the commit, then leave the branch
-     alone.  When `main` moves, do not rebase or test again.
+  3. Rebase and fast-forward `main` in one step, under the lock:
+
+     ```sh
+     export ROOT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+     flock "$ROOT/.git/merge.lock" sh -c \
+       'git rebase main && git -C "$ROOT" merge --ff-only "$(git branch --show-current)"'
+     ```
+
+  Do not repeat the checks because `main` moved.  Only when the rebase
+  conflicts, run `git rebase --abort` to free the lock, rebase again outside the
+  lock, check the crates concerned, and retry.
+- Work which changes the packs or the graph version goes to the agent who
+  stacks the map branches, and that agent merges the stack.
 - Never force, reset, or edit files in the root worktree.
-- After your work reaches `main`, delete your worktree and branch as your last
-  command:
+- After your final merge, delete your worktree and branch as your last command:
 
   ```sh
   ROOT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
   WT=$(git rev-parse --show-toplevel); B=$(git branch --show-current)
-  cd "$ROOT" && git worktree remove --force "$WT" && git branch -D "$B"
+  cd "$ROOT" && git worktree remove --force "$WT" && git branch -d "$B"
   ```
 
 - Do not push.
@@ -44,8 +53,9 @@ Start every build with `scripts/slot.sh`, which waits for one of four slots
 shared by all worktrees.  Build a program in a slot, and run the program outside
 the slot.  Run one build at a time in each worktree.
 
-While working, check only the crates you changed.  The project manager's check
-covers the crates which depend on them.
+Check only the crates you changed.  The project manager runs the full checks on
+`main` for many merges at once, and sends failures to the agent whose commit
+caused them.
 
 Keep commands quick.  Build only the packages you need, and run commands
 which do not share a target directory lock side by side.  Write measurement
