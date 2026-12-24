@@ -47,8 +47,6 @@ look = [{ at = [39.73990, -104.98554], height = 25 }, { at = [39.73990, -104.985
 id = "us36-flatirons"
 caption = "{route}, US 36 toward the Flatirons"
 time = "sunrise+40"
-# Falling snow leaves the joints of US 36 bare.
-weather = "clear"
 frame = [0.45, -0.25]
 reach = 6000
 cue = { route = "FF1", headsign = "Boulder", at = [39.97438, -105.20802], seconds = 10 }
@@ -133,7 +131,7 @@ bearings = [343, 352]
 id = "sixteenth-street"
 caption = "{route}, 16th Street at the Daniels & Fisher Tower"
 time = "sunset-50"
-# Snow leaves holes and slabs at the corners of 16th Street.
+# Snow leaves a bare bow tie in the paving near the tower.
 weather = "clear"
 field_of_view = 50
 frame = [0.3, -0.55]
