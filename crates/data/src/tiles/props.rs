@@ -260,6 +260,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
     let env = out.env;
     let roads = env.input.roads;
     let half = |e: &Edge| e.attr.width() as f64 / 2.0;
+    let busway = |e: &Edge| e.attr.class == RoadClass::Busway;
     let mut posts: Vec<Post> = Vec::new();
     for j in &roads.junctions {
         let nodes: Vec<usize> = j.nodes.iter().map(|n| n.ix()).collect();
@@ -268,10 +269,13 @@ fn intersections(out: &mut Placer) -> Result<()> {
             for &e in &roads.nodes[n].edges {
                 let e = &roads.edges[e as usize];
                 let inside = nodes.contains(&e.attr.from.ix()) && nodes.contains(&e.attr.to.ix());
-                if e.attr.class.street() && !inside {
+                if (e.attr.class.street() || busway(e)) && !inside {
                     arms.push((e, e.attr.to.ix() == n));
                 }
             }
+        }
+        if arms.iter().all(|(e, _)| busway(e)) {
+            arms.clear();
         }
         // Half width of the street crossed when traveling along `d`.
         let cross = |d: DVec2| {
@@ -323,7 +327,7 @@ fn intersections(out: &mut Placer) -> Result<()> {
             }
             // One-way streets leaving the junction.
             let leaves = !at_to && e.attr.lanes.iter().all(|l| l.forward);
-            if leaves && !e.attr.link && e.attr.class != RoadClass::Motorway {
+            if leaves && !e.attr.link && !busway(e) && e.attr.class != RoadClass::Motorway {
                 let go = -d;
                 let right = -geom::left(go);
                 let q = p + go * (cross(d) + 2.0) + right * (half(e) + 1.0);
