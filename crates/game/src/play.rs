@@ -240,8 +240,8 @@ impl Play {
             Command::RearDoor if sim.use_other() => {}
             Command::Skip if sim.free() => {}
             Command::Skip => {
-                if matches!(sim.ops.phase(), Phase::InService { .. }) {
-                    self.say("Pause the game to skip the rest of a trip.");
+                if sim.skips_stops() {
+                    self.say("Pause the game to skip a trip.");
                 } else {
                     sim.skip();
                     self.pedals.reset();

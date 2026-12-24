@@ -2777,6 +2777,10 @@ impl Operations {
             },
             Action::SignOut => self.sign_out(),
             Action::SkipPhase => self.skip(),
+            Action::SkipTrip => match self.phase {
+                Phase::Layover { .. } | Phase::InService { .. } => self.skip_trip(),
+                _ => self.refuse("No trip is under way."),
+            },
         }
     }
 
@@ -2990,20 +2994,7 @@ impl Operations {
                 self.sign = self.trip_sign(trip);
                 self.note(NoticeKind::Info, "Skipped the layover.");
             }
-            Phase::InService { .. } => {
-                self.hold = None;
-                self.follow_ups.clear();
-                self.tally().skipped = true;
-                let next = self.trip + 1;
-                if next < self.trips.len() && self.trips[next].0 == self.piece {
-                    self.layover = None;
-                    self.board(next, 0);
-                } else {
-                    self.tracker = None;
-                    self.layover = None;
-                    self.enter(Phase::PullIn);
-                }
-            }
+            Phase::InService { .. } => self.skip_trip(),
             Phase::HandOver => {
                 self.briefed = true;
                 self.end_piece();
@@ -3017,6 +3008,21 @@ impl Operations {
                 self.end_piece();
             }
             Phase::Complete => self.refuse("The shift is over."),
+        }
+    }
+
+    fn skip_trip(&mut self) {
+        self.hold = None;
+        self.follow_ups.clear();
+        self.tally().skipped = true;
+        let next = self.trip + 1;
+        if next < self.trips.len() && self.trips[next].0 == self.piece {
+            self.layover = None;
+            self.board(next, 0);
+        } else {
+            self.tracker = None;
+            self.layover = None;
+            self.enter(Phase::PullIn);
         }
     }
 
