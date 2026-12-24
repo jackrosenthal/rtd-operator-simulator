@@ -43,17 +43,11 @@ checked out in the root worktree (the first line of `git worktree list`).
 
 ```sh
 cargo fmt --check
-scripts/slot.sh cargo clippy -p <crate> --all-targets -- -D warnings
-scripts/slot.sh cargo test -p <crate>
+cargo clippy -p <crate> --all-targets -- -D warnings
+cargo test -p <crate>
 ```
 
-Start every build with `scripts/slot.sh`, which waits for one of four slots
-shared by all worktrees.  Build a program in a slot, and run the program outside
-the slot.  Run one build at a time in each worktree.
-
-Check only the crates you changed.  The project manager runs the full checks on
-`main` for many merges at once, and sends failures to the agent whose commit
-caused them.
+Check the crates you changed.
 
 Keep commands quick.  Build only the packages you need, and run commands
 which do not share a target directory lock side by side.  Write measurement
