@@ -32,6 +32,8 @@ pub(crate) type Queues = Vec<Vec<Vec<DoorQueue>>>;
 
 /// Accelerations in m/s² below which nobody loses balance.
 const NOTICEABLE: f32 = 1.8;
+/// Meters short of the sign from which the stop is still served at the sign.
+const AT_SIGN: f32 = 6.0;
 /// Seconds over which one maneuver's peak is measured.
 const SHOCK_WINDOW: f64 = 0.7;
 /// Boarding slows once the vehicle is about this full.
@@ -76,7 +78,6 @@ impl World {
         {
             cabin.berthed = Some(cabin.next_stop);
             cabin.stopped_at = clock;
-            cabin.served = false;
         }
         if cabin.berthed.is_some() && !cabin.served && cabin.any_door_open() {
             cabin.served = true;
@@ -98,8 +99,12 @@ impl World {
         let gone = match cabin.berthed {
             Some(b) if cabin.speed > 0.8 => {
                 cabin.berthed = None;
-                cabin.served.then_some(b)
+                // A bus short of the sign may yet stop there.
+                let short = cabin.bus() && cabin.plan.stops[b].dist - v.dist > AT_SIGN;
+                (cabin.served && !short).then_some(b)
             }
+            // Served from short of the sign, and now past the sign.
+            None if cabin.served => next.filter(|d| v.dist > *d).map(|_| cabin.next_stop),
             _ => next.filter(|d| v.dist > d + slack).map(|_| cabin.next_stop),
         };
         if let Some(stop) = gone {
@@ -757,9 +762,22 @@ impl World {
                 self.set_activity(i, ActivityKind::LookForVehicle, Some(6.0));
             }
         }
-        if self.cabins[c].berthed == Some(origin) {
+        if self.cabins[c].berthed == Some(origin) && self.finds_bus(i, c, left) {
             self.start_boarding(i, c);
         }
+    }
+
+    /// Customers who are blind stay at the sign while the bus stands `left`
+    /// meters short, until somebody shows them the way.
+    fn finds_bus(&self, i: usize, c: usize, left: f32) -> bool {
+        const HELPED: f64 = 45.0;
+        let (r, cabin) = (&self.riders[i], &self.cabins[c]);
+        !matches!(r.person.vision, Vision::Blind { .. })
+            || !cabin.bus()
+            || left < AT_SIGN
+            || r.leader.is_some()
+            || self.riders.iter().any(|o| o.leader == Some(r.id))
+            || cabin.served && self.clock - cabin.stopped_at > HELPED
     }
 
     fn start_boarding(&mut self, i: usize, c: usize) {

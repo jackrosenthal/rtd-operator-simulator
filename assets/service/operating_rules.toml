@@ -804,6 +804,34 @@ source = "trailblazer"
 cite = "A30, 4B; 49 CFR 37.167(c)"
 explanation = "Stop in front of the customer, and call the route and destination.  Stop a second time when another bus was in the way."
 
+[[rule]]
+id = "shared-stop"
+title = "Wait for the bus in front at a shared stop"
+category = "stop"
+trigger = "shared_stop_departure"
+require = [{ metric = "bus_ahead_still_serving", op = "==", value = false, unit = "bool" }]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "Section III, article 16"
+explanation = "Do not leave a stop while another bus stands in front of you.  Pull forward after that bus leaves, so that you miss no customers."
+
+[[rule]]
+id = "second-stop"
+title = "Stop a second time for a customer who cannot see the bus"
+category = "accessibility"
+trigger = "shared_stop_departure"
+require = [{ metric = "second_stop_made", op = "==", value = true, unit = "bool", when = ["visually_impaired_waiting"] }]
+severity = "class_c"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer"
+cite = "Section III, article 2, 4B"
+explanation = "At a stop shared by several routes, stop again directly in front of the customer, and repeat the route and destination."
+
 # --------------------------------------------------------------- Fares ----
 
 [[rule]]

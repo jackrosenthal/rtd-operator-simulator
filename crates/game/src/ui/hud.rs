@@ -343,6 +343,26 @@ fn shoulder(sim: &Sim, b: &Bindings) -> Option<String> {
     })
 }
 
+/// What to do short of the sign of a stop which another bus serves.
+fn shared_stop(sim: &Sim) -> Option<String> {
+    let i = sim.ops.tracker()?.serving()?;
+    let s = sim.around.next_stop.filter(|s| s.stop == i)?;
+    let short = sim.trip_plan()?.stops[i].dist - sim.dist;
+    if sim.rail() || short < 6.0 || sim.riders.at_doors(PLAYER).next().is_some() {
+        return None;
+    }
+    if s.bus_ahead {
+        return Some("Another bus serves the stop.  Wait until that bus leaves.".into());
+    }
+    if s.visually_impaired_waiting {
+        return Some(
+            "A customer at the sign cannot see the bus.  Pull forward, and stop a second time."
+                .into(),
+        );
+    }
+    (s.waiting > 0).then(|| "Customers wait at the sign.  Pull forward, and stop again.".into())
+}
+
 /// The one thing to do next.
 pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     if sim.free() {
@@ -413,7 +433,7 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
             }
         }
         _ => {
-            if let Some(h) = shoulder(sim, b) {
+            if let Some(h) = shoulder(sim, b).or_else(|| shared_stop(sim)) {
                 return Some(h);
             }
             let stopped = sim.speed().abs() < 0.2;

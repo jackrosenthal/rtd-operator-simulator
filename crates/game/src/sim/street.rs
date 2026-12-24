@@ -61,6 +61,32 @@ pub struct Here {
 /// Seconds which an operator needs to hear a siren, look, and stop.
 const NOTICED: f64 = 8.0;
 
+/// Whether a point lies in the stop at `mark`, in front of a bus at `dist`.
+fn in_stop(course: &Course, dist: f64, mark: f64) -> impl Fn(DVec3) -> bool {
+    const LONG: f64 = 26.0;
+    let (sign, heading) = course.at(mark);
+    let ahead = DVec2::from_angle(heading);
+    move |p| {
+        let r = (p - sign).truncate();
+        let (along, left) = (r.dot(ahead), ahead.perp_dot(r));
+        (-LONG..2.0).contains(&along)
+            && mark + along > dist
+            && (-4.5..1.5).contains(&left)
+            && (p.z - sign.z).abs() < 3.0
+    }
+}
+
+fn stands_in(v: &Vehicle, taken: &impl Fn(DVec3) -> bool) -> bool {
+    v.speed < 0.5
+        && v.presence > 0.5
+        && v.sections.iter().any(|s| {
+            let r = s.rect();
+            let end = (r.axis * r.half.x).extend(0.0);
+            let c = r.center.extend(s.pose.position.z);
+            taken(c) || taken(c - end) || taken(c + end)
+        })
+}
+
 fn siren_behind(v: &Vehicle, gap: DVec2, along: f64, axis: DVec2) -> bool {
     v.activity == Activity::Responding
         && gap.length() < 60.0
@@ -581,28 +607,17 @@ impl Street {
     /// Whether something stands in the stop at `mark`, so that the bus cannot
     /// come to the sign or to the curb.
     pub fn stop_taken(&self, course: &Course, dist: f64, mark: f64) -> bool {
-        const LONG: f64 = 26.0;
-        let (sign, heading) = course.at(mark);
-        let ahead = DVec2::from_angle(heading);
-        let taken = |p: DVec3| {
-            let r = (p - sign).truncate();
-            let (along, left) = (r.dot(ahead), ahead.perp_dot(r));
-            (-LONG..2.0).contains(&along)
-                && mark + along > dist
-                && (-4.5..1.5).contains(&left)
-                && (p.z - sign.z).abs() < 3.0
-        };
-        let vehicles = self.traffic.vehicles().iter();
-        vehicles
-            .filter(|v| v.speed < 0.5 && v.presence > 0.5)
-            .flat_map(|v| &v.sections)
-            .any(|s| {
-                let r = s.rect();
-                let end = (r.axis * r.half.x).extend(0.0);
-                let c = r.center.extend(s.pose.position.z);
-                taken(c) || taken(c - end) || taken(c + end)
-            })
+        let taken = in_stop(course, dist, mark);
+        let mut vehicles = self.traffic.vehicles().iter();
+        vehicles.any(|v| stands_in(v, &taken))
             || self.traffic.props().iter().any(|p| taken(p.position))
+    }
+
+    /// Whether another bus in front serves the stop at `mark`.
+    pub fn bus_ahead(&self, course: &Course, dist: f64, mark: f64) -> bool {
+        let taken = in_stop(course, dist, mark);
+        let mut vehicles = self.traffic.vehicles().iter();
+        vehicles.any(|v| v.activity == Activity::Boarding && stands_in(v, &taken))
     }
 
     /// The speed which lets a vehicle go first whose way joins the player's

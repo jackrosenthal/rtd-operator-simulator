@@ -240,6 +240,14 @@ impl Play {
                 sim.talk(OperatorAction::Greet { tone: Tone::Warm });
                 sounds.operator("Good to see you.");
             }
+            Command::Announce
+                if !sim.rail() && sim.player.lead().doors.iter().any(|&d| d > 0.5) =>
+            {
+                sim.act(Action::AnnounceRoute);
+                if let Some(t) = sim.trip_plan() {
+                    sounds.operator(&format!("Route {} to {}.", t.route, t.headsign));
+                }
+            }
             Command::Announce => {
                 let next = sim.ops.tracker().and_then(|t| {
                     let i = t.next_stop()?;

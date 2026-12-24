@@ -196,9 +196,11 @@ impl Tracker {
             let r = &mut self.records[i];
             if r.status == StopStatus::Serving {
                 let (rest, rolled) = self.rest.unwrap_or((self.dist, m.time));
-                if !stopped && (self.dist - rest).abs() > DEPARTURE_MOVE && !m.doors_open
-                    || offset > after
-                {
+                // A bus which served the stop from behind another pulls forward
+                // to the sign first.
+                let forward = !self.trip.is_rail() && offset < 0.0;
+                let moved = (self.dist - rest).abs() > DEPARTURE_MOVE;
+                if !stopped && moved && !forward && !m.doors_open || offset > after {
                     r.status = StopStatus::Served;
                     r.departed = Some(rolled);
                     self.begun = true;

@@ -176,6 +176,57 @@ fn a_missed_request_ends_at_the_next_stop_served() {
     }
 }
 
+#[test]
+fn a_shared_stop_takes_a_second_stop_for_whoever_cannot_see_the_bus() {
+    let serve = |waits: bool, again: bool| {
+        let mut r = one_trip();
+        r.begin(0);
+        let scene = StopScene {
+            stop: 1,
+            waiting: 1,
+            visually_impaired_waiting: true,
+            obstructed: true,
+            bus_ahead: true,
+            ..StopScene::default()
+        };
+        r.around.next_stop = Some(scene);
+        let sign = r.stop_x(0, 1);
+        r.drive(sign - 45.0, 28.0, false);
+        r.controls.blinker = Blinker::Right;
+        r.drive(sign - 14.0, 28.0, true);
+        r.open();
+        r.wait(8.0);
+        if waits {
+            r.around.next_stop = Some(StopScene {
+                bus_ahead: false,
+                ..scene
+            });
+        }
+        r.close();
+        if again {
+            r.drive(sign - 0.9, 10.0, true);
+            r.open();
+            r.wait(8.0);
+            r.around.next_stop = Some(StopScene {
+                stop: 1,
+                ..StopScene::default()
+            });
+            r.close();
+        }
+        r.pull_away();
+        let praise = r.ops.ledger.commendations.iter();
+        let praised = praise
+            .filter(|c| c.title == "Stopped a second time")
+            .count();
+        let broken: Vec<_> = r.broken().into_iter().map(String::from).collect();
+        (broken, praised)
+    };
+    assert_eq!(serve(true, true), (vec![], 1));
+    assert_eq!(serve(true, false), (vec!["second-stop".into()], 0));
+    let (broken, _) = serve(false, false);
+    assert_eq!(broken, ["shared-stop", "second-stop"]);
+}
+
 fn ramp_boarding(r: &mut Rig, by_the_book: bool) {
     r.begin(0);
     r.around.next_stop = Some(StopScene {

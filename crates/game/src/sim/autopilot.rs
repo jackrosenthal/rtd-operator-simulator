@@ -55,6 +55,8 @@ const YELLOW: f64 = 2.4;
 const QUEUE: f64 = 12.0;
 /// Buses also serve a stop from behind another bus, this far short of the sign.
 const SECOND: f64 = 28.0;
+/// Farther short of the sign than this, customers may still wait there.
+const AT_SIGN: f64 = 6.0;
 /// Meters between the bus and a vehicle which the bus passes.
 const BESIDE: f64 = 0.55;
 /// How far to the left of the lane a pass may lead, in meters.
@@ -118,6 +120,8 @@ pub struct Autopilot {
     task: Task,
     /// The last stop served on the current leg.
     served: Option<usize>,
+    /// The stop at which the bus stops a second time, at the sign.
+    again: Option<usize>,
     bays: Vec<(usize, Bay)>,
     /// Position along the leg of the last control obeyed.
     obeyed: f64,
@@ -179,6 +183,7 @@ impl Default for Autopilot {
             goal: Goal::default(),
             task: Task::default(),
             served: None,
+            again: None,
             bays: Vec::new(),
             obeyed: f64::NEG_INFINITY,
             halted: 0.0,
@@ -284,6 +289,7 @@ impl Autopilot {
             self.leg = Some(sim.leg.kind);
             self.task = Task::Drive;
             self.served = None;
+            self.again = None;
             self.bays.clear();
             self.obeyed = f64::NEG_INFINITY;
             self.around = None;
@@ -617,6 +623,7 @@ impl Autopilot {
                 self.serve(sim, trip, stop, since, quiet);
             }
             Task::Leave { stop, since } => {
+                let sign = plan.stops[stop].dist;
                 self.goal.hold = true;
                 self.set_bays(sim.dist, Some(stop));
                 if sim.porter.busy() {
@@ -642,7 +649,16 @@ impl Autopilot {
                         self.goal.hold = true;
                         return;
                     }
-                    self.served = Some(stop);
+                    let short = !sim.rail() && sign - sim.dist > AT_SIGN;
+                    let waits = sim.around.next_stop.is_some_and(|s| {
+                        s.stop == stop && (s.waiting > 0 || s.visually_impaired_waiting)
+                    });
+                    if short && waits && self.again != Some(stop) {
+                        tracing::debug!(stop, "pulls forward to the sign");
+                        self.again = Some(stop);
+                    } else {
+                        self.served = Some(stop);
+                    }
                     self.task = Task::Drive;
                     if !sim.rail() {
                         sim.glance(Glance::RightMirror);
@@ -660,6 +676,10 @@ impl Autopilot {
 
     fn arrive(&mut self, sim: &mut Sim, stop: usize, left: f64) {
         self.goal.hold = true;
+        if left > AT_SIGN {
+            let scene = sim.around.next_stop;
+            tracing::debug!(stop, left, ?scene, "serves short of the sign");
+        }
         self.record.stop_errors.push(left);
         self.record.served += 1;
         self.needs_ramp = false;
@@ -703,6 +723,7 @@ impl Autopilot {
         let plan = sim.ops.trip_plan(trip);
         let last = plan.stops.len() - 1;
         let departure = f64::from(plan.stops[stop].departure.0);
+        let sign = plan.stops[stop].dist;
         let hold = sim
             .ops
             .status()
@@ -740,6 +761,12 @@ impl Autopilot {
             tracing::debug!(on, since = now - since, "engine");
         }
         sim.engine_on = on;
+        if !sim.rail()
+            && !sim.ops.announcements_work()
+            && (3.0..3.0 + TICK_DT).contains(&(now - since))
+        {
+            sim.act(Action::AnnounceRoute);
+        }
         let state = sim.player.lead();
         let open = state.doors.iter().any(|&d| d > 0.95);
         if self.needs_ramp && open && !sim.rail() {
@@ -761,7 +788,15 @@ impl Autopilot {
             .any(|r| usize::from(r.journey.destination) <= stop);
         // Riders find a hold within a few seconds.
         let settling = sim.riders.unsettled(PLAYER) > 0 && now - since < SETTLE;
+        // The bus in front leaves first.  Behind a parked car, whoever cannot
+        // see the bus needs time to come.
+        let scene = sim.around.next_stop.filter(|s| s.stop == stop);
+        let short = !sim.rail() && sign - sim.dist > AT_SIGN;
+        let blocked = sim.ahead.is_some_and(|a| a.stands && a.lead.gap < 9.0);
+        let shared =
+            short && scene.is_some_and(|s| s.bus_ahead || blocked && s.visually_impaired_waiting);
         let busy = sim.riders.at_doors(PLAYER).next().is_some()
+            || shared
             || leaving
             || settling
             || sim.porter.busy();

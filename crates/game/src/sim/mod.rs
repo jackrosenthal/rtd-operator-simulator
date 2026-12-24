@@ -1703,6 +1703,7 @@ impl Sim {
                 };
                 if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
                     scene.obstructed = street.stop_taken(course, self.dist, stop.dist);
+                    scene.bus_ahead = street.bus_ahead(course, self.dist, stop.dist);
                 }
                 for r in self.riders.waiting(s.stop) {
                     // Whoever waits for another route waves the bus on.

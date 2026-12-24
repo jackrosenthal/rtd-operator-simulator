@@ -143,6 +143,8 @@ pub struct StopScene {
     pub visually_impaired_waiting: bool,
     /// A parked car, a snowbank, or another bus keeps the bus off the curb.
     pub obstructed: bool,
+    /// Another bus in front serves the stop.
+    pub bus_ahead: bool,
     /// Construction or a detour closed the stop.
     pub closed: bool,
 }

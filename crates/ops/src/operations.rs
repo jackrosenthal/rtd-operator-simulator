@@ -135,6 +135,9 @@ struct Accident {
     report_filed: bool,
 }
 
+/// Meters short of the sign from which customers at the sign still find the bus.
+const AT_SIGN: f64 = 6.0;
+
 /// What happened at the stop being served.
 #[derive(Clone, Debug, Default)]
 struct Visit {
@@ -153,6 +156,13 @@ struct Visit {
     unseated: u16,
     since: f64,
     released_by_dispatch: bool,
+    /// Served the stop from behind another bus.
+    behind: bool,
+    /// The bus in front still serves the stop.
+    bus_ahead: bool,
+    /// Pulled forward, and opened the doors again at the sign.
+    second_stop: bool,
+    visually_impaired: bool,
 }
 
 pub struct Operations {
@@ -681,6 +691,7 @@ impl Operations {
 
         self.follow_scene(o);
         self.track(o);
+        self.pull_forward(o);
         self.drive(o);
         self.bays(o, dt);
         self.snow(o, dt);
@@ -1010,6 +1021,24 @@ impl Operations {
         }
     }
 
+    /// Follows a bus which served a stop from behind another one.
+    fn pull_forward(&mut self, o: &Observation<'_>) {
+        let Some(t) = self.tracker.as_ref().filter(|_| self.visit.behind) else {
+            return;
+        };
+        let Some(i) = t.serving() else { return };
+        let short = t.trip.stops[i].dist - t.dist();
+        if short > AT_SIGN {
+            self.visit.bus_ahead = t.records[i].scene.is_some_and(|s| s.bus_ahead);
+        } else if !self.visit.second_stop
+            && o.vehicle.speed.abs() < 0.3
+            && o.vehicle.doors.iter().any(|&d| d > 0.1)
+        {
+            self.visit.second_stop = true;
+            self.visit.route_called = false;
+        }
+    }
+
     /// Near-side stops need the right signal about 100 feet ahead.
     fn signal_approach(&mut self, i: usize) {
         let Some(stop) = self.stop_plan(i) else {
@@ -1054,6 +1083,9 @@ impl Operations {
         let short = record.short_of_sign;
         let gate = tracker.trip.stops[i].gate.is_some() && o.around.place.station;
         let regional = tracker.trip.class == ServiceClass::Regional;
+        let behind = scene.bus_ahead && short.is_some_and(|s| s > AT_SIGN);
+        self.visit.behind = behind;
+        self.visit.visually_impaired = scene.visually_impaired_waiting;
         if !self.is_rail() {
             let gap = o.around.curb_gap.map(f64::from);
             if gate {
@@ -1073,7 +1105,7 @@ impl Operations {
                     "doors_open_at_stop",
                     Facts::new()
                         .number("curb_gap", gap)
-                        .number("distance_short_of_sign", short)
+                        .number("distance_short_of_sign", short.filter(|_| !behind))
                         .tag("stop_obstructed", blocked)
                         .tag("stop_unobstructed", !blocked),
                 ));
@@ -1238,7 +1270,20 @@ impl Operations {
                 Facts::new().number("vulnerable_customers_unseated", f64::from(v.unseated)),
             ));
         }
-        if scene.visually_impaired_waiting {
+        if v.behind {
+            let facts = Facts::new()
+                .bool("bus_ahead_still_serving", v.bus_ahead && !v.second_stop)
+                .bool("second_stop_made", v.second_stop)
+                .tag("visually_impaired_waiting", scene.visually_impaired_waiting);
+            self.check(Check::new("shared_stop_departure", facts));
+            if v.second_stop && v.visually_impaired && !scene.visually_impaired_waiting {
+                self.commend(
+                    "Stopped a second time",
+                    "The customer who could not see the bus boarded at the sign.",
+                );
+            }
+        }
+        if v.visually_impaired || scene.visually_impaired_waiting {
             // The exterior announcement gives the route when the doors open.
             self.check(Check::new(
                 "visually_impaired_customer_waiting",
