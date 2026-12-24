@@ -86,6 +86,7 @@ pub enum Item {
     Hand,
     Person,
     Countdown(u8),
+    /// Three lenses for bars, on a pole.
     TransitHead,
     /// 0 is the horizontal bar, 1 the triangle, and 2 the vertical bar.
     Bar(u8),
@@ -155,6 +156,9 @@ pub const DARK_GREEN: Color = rgb(0x1e3a34);
 pub fn galvanized() -> Skin {
     Skin::new(Surface::MetalGalvanized.into(), GALVANIZED)
 }
+
+/// Height of the bottom of a transit head.
+const BARS: f32 = 2.6;
 
 /// Lens spacing in a head.
 pub const LENS: f32 = 0.355;
@@ -1054,14 +1058,22 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         }
         Item::TransitHead => {
             let s = p.painted(BLACK);
-            b.cuboid(s, Vec3::new(-0.18, -0.13, 0.0), Vec3::new(0.0, 0.13, 0.75));
+            let pole = p.painted(DARK_GREEN);
+            let foot = Vec3::X * -0.28;
+            b.tube(pole, foot, foot + Vec3::Z * 0.3, 0.13, 0.13, sides, true);
+            b.tube(pole, foot, foot + Vec3::Z * 3.6, 0.07, 0.07, sides, true);
+            b.cuboid(
+                s,
+                Vec3::new(-0.18, -0.13, BARS),
+                Vec3::new(0.0, 0.13, BARS + 0.75),
+            );
             for i in 0..3 {
-                let z = 0.125 + 0.25 * i as f32;
+                let z = BARS + 0.125 + 0.25 * i as f32;
                 b.disc(p.void, Vec3::new(0.003, 0.0, z), Vec3::X, 0.1, sides);
             }
         }
         Item::Bar(kind) => {
-            let f = Frame::facing(Vec3::new(0.012, 0.0, 0.0), 0.0);
+            let f = Frame::facing(Vec3::new(0.012, 0.0, BARS), 0.0);
             let m = p.lamp(Lamp::SignalWhite);
             match kind {
                 0 => b.panel(

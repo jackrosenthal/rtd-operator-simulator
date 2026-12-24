@@ -16,7 +16,7 @@ use crate::kit::{
 };
 use crate::palette::{Align, Font, Ink, Lamp, Logo, Palette, Text};
 use crate::passage::Passage;
-use crate::props::{Item, PlatformHead, Site, galvanized};
+use crate::props::{Item, PlatformHead, Ramp, Site, galvanized};
 use crate::streets::Track;
 
 const YELLOW: Color = rgb(0xffd25a);
@@ -28,6 +28,11 @@ const SAGE: Color = rgb(0xb4c6bd);
 enum Roof {
     /// Corrugated barrel vault under a red arch with the station's name.
     Arch,
+    /// A tall vault across two low ones, each under an arch with the name:
+    /// the stations of the downtown loop and Welton Street.
+    Crossed,
+    /// Dark grid ceiling on round columns, under the Convention Center.
+    Grid,
     /// Standing-seam gable.
     Gable(Color),
     /// Low metal vault.
@@ -59,6 +64,18 @@ fn style(name: &str, commuter: bool, calls: &[Call]) -> Style {
     let s = |frame, roof| Style { frame, roof };
     if on(&["Union Station"]) {
         return s(rgb(0xe9ebe9), Roof::Strip);
+    }
+    if on(&["Theatre District"]) {
+        return s(rgb(0x3c3f3f), Roof::Grid);
+    }
+    if on(&[
+        "Welton",
+        "California",
+        "Stout",
+        "Downing",
+        "Colfax at Auraria",
+    ]) {
+        return s(DARK_GREEN, Roof::Crossed);
     }
     let black = rgb(0x23272a);
     if on(&["Peoria", "Central Park"]) {
@@ -255,6 +272,18 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     } else {
         axis.perp()
     };
+    let ways = if matches!(style.roof, Roof::Crossed | Roof::Grid) {
+        // The far platform's stop is nearer to that platform's track, and the
+        // feed's records of whole stations give no true direction.
+        let here = |t: &&Stop| {
+            let off = (t.pos.truncate() - center).dot(toward);
+            !t.routes.is_empty() && (both || (-half.y..half.y + 3.0).contains(&off))
+        };
+        let close: Vec<&Stop> = near.iter().copied().filter(here).collect();
+        Way::all(&close, (center, half.x), axis, toward, both)
+    } else {
+        Vec::new()
+    };
     let deck = Deck {
         shared,
         outline,
@@ -264,6 +293,7 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         toward,
         top,
         both,
+        ways,
     };
     let rail = if commuter && !matches!(style.roof, Roof::Flat(_)) {
         BLACK
@@ -274,7 +304,10 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     canopies(s, &deck, style, &name, &calls);
     furnish(s, &deck, style, &name, &calls, commuter);
     if !commuter {
-        blocks(s, &deck, style, &tracks);
+        blocks(s, &deck, style);
+    }
+    if style.roof == Roof::Crossed && !both {
+        divide(s, &deck, &name);
     }
 }
 
@@ -346,6 +379,103 @@ struct Deck<'a> {
     top: f32,
     /// Trains stop on both sides.
     both: bool,
+    /// Ways in which trains leave, for stations with a sign for each.
+    ways: Vec<Way>,
+}
+
+/// Roof of a downtown shelter.
+#[derive(Clone, Copy)]
+struct Vaults {
+    /// Half the length along the platform.
+    half: f32,
+    /// A taller vault crosses the middle.
+    cross: bool,
+}
+
+/// Trains one way at a platform of the downtown loop.
+#[derive(Clone, Copy)]
+struct Way {
+    /// End of the platform where the front door stops: 1 or -1 along the axis.
+    end: f32,
+    /// Side of the platform: 1 toward the track, or -1.
+    side: f32,
+    north: bool,
+    /// Where the front of a train stops, from the center toward the end.
+    mark: f32,
+    /// Shelters, by the meters from the mark back to their middle.
+    roofs: [Option<(f32, Vaults)>; 2],
+    /// The ramp leads back along the train, not ahead.
+    back: bool,
+}
+
+impl Way {
+    fn all(
+        stops: &[&Stop],
+        (center, half): (Vec2, f32),
+        axis: Vec2,
+        toward: Vec2,
+        both: bool,
+    ) -> Vec<Self> {
+        let mut out: Vec<Self> = Vec::new();
+        for s in stops {
+            let Some(travel) = s.travel() else {
+                continue;
+            };
+            let on = |n: &str| s.name.contains(n);
+            // The ramps and shelters stand on the platform between the tracks.
+            if on("20th") && !both {
+                continue;
+            }
+            let north = s.desc.contains("North") || s.desc.contains("East");
+            let end = travel.dot(axis).signum();
+            // Trains keep right of a platform between the tracks.
+            let side = if both && travel.perp().dot(toward) > 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            // Measured in aerial photos of 2022.
+            let shelter = |half, cross| Some((half, Vaults { half, cross }));
+            let roofs = if on("Auraria") {
+                let main = Vaults {
+                    half: 7.85,
+                    cross: true,
+                };
+                let behind = if north { 22.0 } else { 60.0 };
+                [Some((behind, main)), shelter(2.6, false)]
+            } else if on("25th") {
+                [shelter(6.25, false), None]
+            } else if on("27th") || on("Downing") {
+                [None; 2]
+            } else {
+                [shelter(7.85, true), None]
+            };
+            let way = Self {
+                end,
+                side,
+                north,
+                mark: (s.pos.truncate() - center).dot(axis) * end,
+                roofs,
+                back: on("27th") && north || on("Auraria") && !north,
+            };
+            // A platform may be cut in two between tiles.
+            let here = |w: &Self| (-half..half + 5.0).contains(&(w.mark - 3.0));
+            if here(&way) && out.iter().all(|w| w.end != end) {
+                out.push(way);
+            }
+            // Trains leave the terminal the way they came.
+            if on("Downing") {
+                out.push(Self {
+                    end: -end,
+                    north: false,
+                    mark: half - 1.0,
+                    roofs: [shelter(6.25, false), None],
+                    ..way
+                });
+            }
+        }
+        out
+    }
 }
 
 impl Deck<'_> {
@@ -479,10 +609,27 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         slab(s, d, style.frame, color, name, calls);
         return;
     }
+    if style.roof == Roof::Grid {
+        grid(s, d, name, calls);
+        return;
+    }
     let usable = d.half.x * 2.0 - 24.0;
     let count = ((usable / 26.0).floor() as i32).clamp(1, 4);
-    for i in 0..count {
+    let spread = |i: i32| {
         let along = (i as f32 - (count - 1) as f32 / 2.0) * (usable / count as f32).min(34.0);
+        (along, None)
+    };
+    let downtown = |w: &Way| {
+        let w = *w;
+        let place = move |(behind, v)| (w.end * (w.mark - behind), Some((w, v)));
+        w.roofs.into_iter().flatten().map(place)
+    };
+    let places: Vec<(f32, Option<(Way, Vaults)>)> = if style.roof == Roof::Crossed {
+        d.ways.iter().flat_map(downtown).collect()
+    } else {
+        (0..count).map(spread).collect()
+    };
+    for (along, way) in places {
         let spine = d.spine();
         let mid = d.at(along, spine);
         if !d.holds(d.at(along, 0.0)) || !d.holds(mid) {
@@ -492,16 +639,28 @@ fn canopies(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call]) {
         let f = Frame::facing(s.local(mid), heading);
         let pal = &s.lib.palette;
         for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
-            canopy(b, pal, &f, style, d.both, name, fine);
+            if let Some((w, v)) = way {
+                crossed(b, pal, &f, reach(d.both), v, name, fine);
+                direction(b, pal, &f, v.half, w.north);
+            } else {
+                canopy(b, pal, &f, style, d.both, name, fine);
+            }
+        }
+        if way.is_some_and(|(_, v)| v.half < 4.0) {
+            continue;
         }
         // Station name and next trains, under the roof.
         let z = match style.roof {
             Roof::Arch => 2.75,
+            Roof::Crossed => 2.25,
             _ => 2.6,
         };
-        let sign = f
-            .moved(0.0, z, if d.both { 0.0 } else { 0.9 })
-            .turned(PI / 2.0);
+        let sign = f.moved(0.0, z, if d.both { 0.0 } else { 0.9 });
+        let sign = if way.is_some() {
+            sign
+        } else {
+            sign.turned(PI / 2.0)
+        };
         hanging_sign(&mut s.near, pal, &sign, name, calls);
         led(
             &mut s.near,
@@ -953,6 +1112,11 @@ fn flat_roof(b: &mut Builder, pal: &Palette, f: &Frame, count: i32, h: f32, wide
     }
 }
 
+/// How far a roof reaches from the posts toward the track and away.
+fn reach(both: bool) -> [f32; 2] {
+    if both { [2.6, 2.6] } else { [3.2, 0.7] }
+}
+
 /// One canopy, `MODULE` meters long, on a frame that faces the track with the
 /// posts at the origin.
 fn canopy(
@@ -969,7 +1133,7 @@ fn canopy(
     let sides = if fine { 12 } else { 4 };
     let posts = [-half + 1.3, half - 1.3];
     // How far the roof reaches toward the track and away.
-    let (front, back) = if both { (2.6, 2.6) } else { (3.2, 0.7) };
+    let [front, back] = reach(both);
     let footing = |b: &mut Builder, u: f32, d: f32| {
         b.bar(
             Surface::ConcreteWall,
@@ -996,7 +1160,7 @@ fn canopy(
         }
     };
     match style.roof {
-        Roof::Strip | Roof::Flat(_) => {}
+        Roof::Strip | Roof::Flat(_) | Roof::Grid | Roof::Crossed => {}
         Roof::Butterfly(color) => {
             let metal = Skin::new(Surface::MetalPanel.into(), color);
             let (reach, lift) = (3.0, 1.0);
@@ -1325,6 +1489,366 @@ fn canopy(
     }
 }
 
+/// Arc of a circle over a span.
+#[derive(Clone, Copy)]
+struct Arc {
+    half: f32,
+    foot: f32,
+    rise: f32,
+}
+
+impl Arc {
+    fn radius(self) -> f32 {
+        (self.half * self.half + self.rise * self.rise) / (2.0 * self.rise)
+    }
+
+    /// Greatest angle from the top.
+    fn reach(self) -> f32 {
+        let a = (self.half / self.radius()).min(1.0).asin();
+        if self.rise > self.half { PI - a } else { a }
+    }
+
+    /// Position across and height, at an angle from the top.
+    fn at(self, a: f32, lift: f32) -> (f32, f32) {
+        let r = self.radius();
+        let (sin, cos) = a.sin_cos();
+        (
+            (r + lift) * sin,
+            self.foot + self.rise - r + (r + lift) * cos,
+        )
+    }
+}
+
+/// Steps from side to side of an arc.
+fn steps(arc: Arc, n: usize) -> impl Iterator<Item = [f32; 2]> {
+    let at = move |i: usize| arc.reach() * (2.0 * i as f32 / n as f32 - 1.0);
+    (0..n).map(move |i| [at(i), at(i + 1)])
+}
+
+/// A tall vault toward the track, across two low vaults along the platform.
+fn crossed(
+    b: &mut Builder,
+    p: &Palette,
+    f: &Frame,
+    [front, back]: [f32; 2],
+    Vaults { half, cross }: Vaults,
+    name: &str,
+    fine: bool,
+) {
+    let green = p.painted(DARK_GREEN);
+    let sage = p.painted(SAGE);
+    let cream = p.painted(rgb(0xe4dfca));
+    let roof = Skin::new(Surface::MetalPanel.into(), rgb(0x9a9ea0));
+    let sides = if fine { 12 } else { 4 };
+    let n = if fine { 14 } else { 6 };
+    let mid = (front - back) / 2.0;
+    let wide = (front + back) / 2.0;
+    let low = Arc {
+        half: wide,
+        foot: 2.85,
+        rise: 0.75,
+    };
+    let high = Arc {
+        half: 2.1,
+        foot: 2.95,
+        rise: 1.55,
+    };
+    for u in [-0.42 * half, 0.42 * half] {
+        b.tube(
+            Surface::ConcreteWall,
+            f.at(u, 0.0, 0.0),
+            f.at(u, 0.75, 0.0),
+            0.22,
+            0.22,
+            sides,
+            true,
+        );
+        b.tube(
+            green,
+            f.at(u, 0.7, 0.0),
+            f.at(u, 3.0, 0.0),
+            0.12,
+            0.12,
+            sides,
+            true,
+        );
+        // Rods with a ball on top rise over the roof.
+        b.tube(
+            green,
+            f.at(u, 3.0, 0.0),
+            f.at(u, 5.3, 0.0),
+            0.04,
+            0.04,
+            sides,
+            true,
+        );
+        b.sphere(p.steel, f.at(u, 5.38, 0.0), 0.11, if fine { 10 } else { 4 });
+        for d in [front * 0.85, -back * 0.85] {
+            b.pipe(
+                green,
+                &[f.at(u, 2.2, 0.0), f.at(u, 2.7, d * 0.4), f.at(u, 2.85, d)],
+                0.045,
+                sides.min(8),
+            );
+        }
+    }
+    // A sheet of roof between two ends of an arc, from below and above.
+    let mut vault = |arc: Arc, ends: [f32; 2], place: &dyn Fn(f32, f32, f32) -> Vec3| {
+        for [a0, a1] in steps(arc, n) {
+            let corner = |a: f32, along: f32, lift: f32| {
+                let (x, v) = arc.at(a, lift);
+                place(along, v, x)
+            };
+            for (skin, lift, up) in [(roof, 0.06, true), (cream, 0.0, false)] {
+                let q = [
+                    corner(a0, ends[0], lift),
+                    corner(a0, ends[1], lift),
+                    corner(a1, ends[1], lift),
+                    corner(a1, ends[0], lift),
+                ];
+                let faces_up = (q[1] - q[0]).cross(q[3] - q[0]).dot(f.up) > 0.0;
+                b.quad(
+                    skin,
+                    if faces_up == up {
+                        q
+                    } else {
+                        [q[1], q[0], q[3], q[2]]
+                    },
+                );
+            }
+        }
+        // Ribs under the roof, and standing seams on top.
+        let count = if fine { 6 } else { 1 };
+        for k in 0..=count {
+            let along = ends[0] + (ends[1] - ends[0]) * k as f32 / count as f32;
+            let line = |lift: f32| {
+                let mut points: Vec<Vec3> = Vec::new();
+                for i in 0..=n {
+                    let a = arc.reach() * (2.0 * i as f32 / n as f32 - 1.0);
+                    let (x, v) = arc.at(a, lift);
+                    points.push(place(along, v, x));
+                }
+                points
+            };
+            if k % 2 == 0 {
+                b.pipe(sage, &line(-0.03), 0.04, 4);
+            }
+            if fine {
+                b.pipe(roof, &line(0.07), 0.02, 3);
+            }
+        }
+    };
+    let along = |u: f32, v: f32, x: f32| f.at(u, v, mid + x);
+    if cross {
+        vault(low, [-half, -1.9], &along);
+        vault(low, [1.9, half], &along);
+        let across = |d: f32, v: f32, x: f32| f.at(x, v, d);
+        vault(high, [-back - 0.25, front + 0.25], &across);
+    } else {
+        vault(low, [-half, half], &along);
+    }
+    // Beams along the edges.
+    for d in [-back, front] {
+        b.bar(sage, f, -half, half, 2.72, 2.92, d - 0.06, d + 0.06, 0);
+    }
+    for e in [1.0f32, -1.0] {
+        let g = Frame {
+            o: f.at((half + 0.05) * e, 0.0, mid),
+            r: -f.n * e,
+            up: f.up,
+            n: f.r * e,
+        };
+        named_arch(b, p, &g, low, name, n);
+        if !cross {
+            continue;
+        }
+        let d = if e > 0.0 { front + 0.3 } else { -back - 0.3 };
+        let g = Frame {
+            o: f.at(0.0, 0.0, d),
+            r: f.r * e,
+            up: f.up,
+            n: f.n * e,
+        };
+        named_arch(b, p, &g, high, name, n);
+    }
+    for u in [-0.7f32, -0.22, 0.22, 0.7] {
+        let c = f.at(u * half, 3.1, mid);
+        b.disc(
+            p.lamp(Lamp::Ceiling),
+            c,
+            -f.up,
+            0.12,
+            if fine { 10 } else { 4 },
+        );
+    }
+}
+
+/// Sign along the top of an arc: the name in red on cream, between red ends
+/// with RTD's logo.
+fn named_arch(b: &mut Builder, p: &Palette, f: &Frame, arc: Arc, name: &str, n: usize) {
+    let red = p.painted(rgb(0xc4283a));
+    let cream = p.painted(rgb(0xe6e1d2));
+    let tall = 0.46;
+    // The feet of a tall arch stay bare.
+    let reach = arc.reach().min(1.9 / arc.radius()).max(arc.reach() * 0.62);
+    let point = |a: f32, lift: f32, out: f32| {
+        let (x, v) = arc.at(a, lift);
+        f.at(x, v, out)
+    };
+    for i in 0..n {
+        let [t0, t1] = [i, i + 1].map(|i| 2.0 * i as f32 / n as f32 - 1.0);
+        let edge = (t0 + t1).abs() / 2.0 > 0.72;
+        let [a0, a1] = [t0 * reach, t1 * reach];
+        let q = |out: f32| {
+            [
+                point(a0, 0.02, out),
+                point(a1, 0.02, out),
+                point(a1, tall, out),
+                point(a0, tall, out),
+            ]
+        };
+        b.quad(if edge { red } else { cream }, q(0.06));
+        let [a, c, d, e] = q(-0.06);
+        b.quad(red, [c, a, e, d]);
+        let (x, y) = (q(0.06), q(-0.06));
+        b.quad(red, [x[3], x[2], y[2], y[3]]);
+        b.quad(red, [x[1], x[0], y[0], y[1]]);
+    }
+    let upright = |a: f32, lift: f32| {
+        let (sin, cos) = a.sin_cos();
+        Frame {
+            o: point(a, lift, 0.066),
+            r: f.r * cos - f.up * sin,
+            up: f.up * cos + f.r * sin,
+            n: f.n,
+        }
+    };
+    for a in [-0.86f32, 0.86] {
+        p.logo(b, &upright(a * reach, tall / 2.0 + 0.01), Logo::White, 0.2);
+    }
+    let text = name.to_uppercase();
+    let size = 0.25;
+    let width = p.text_width(Font::Sans, size, &text);
+    let r = arc.radius() + 0.1;
+    let squeeze = (reach * r * 1.32 / width).min(1.0);
+    let t = Text::new(Font::Sans, size, rgb(0xc4283a)).align(Align::Center);
+    let mut pen = -width * squeeze / 2.0;
+    for c in text.chars() {
+        let w = p.text_width(Font::Sans, size, &c.to_string()) * squeeze;
+        let g = upright((pen + w / 2.0) / r, 0.13);
+        pen += w;
+        p.label_within(b, &g, &c.to_string(), &t, w);
+    }
+}
+
+/// Bands under both ends of a shelter, which tell the direction of the trains.
+fn direction(b: &mut Builder, p: &Palette, f: &Frame, half: f32, north: bool) {
+    let (color, text) = if north {
+        (rgb(0x0f8f6c), "Northbound")
+    } else {
+        (rgb(0x1f5fb0), "Southbound")
+    };
+    for e in [1.0f32, -1.0] {
+        let g = Frame {
+            o: f.at((half - 0.15) * e, 2.62, 0.6),
+            r: -f.n * e,
+            up: f.up,
+            n: f.r * e,
+        };
+        b.bar(p.painted(color), &g, -1.5, 1.5, 0.0, 0.3, -0.04, 0.04, 0);
+        let t = Text::new(Font::Sans, 0.17, WHITE).align(Align::Left);
+        for g in [g, g.flipped()] {
+            p.label_within(b, &g.moved(-1.35, 0.08, 0.044), text, &t, 1.2);
+        }
+    }
+}
+
+/// Ceiling of a dark grid in white frames on round columns, under the
+/// Convention Center.
+fn grid(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
+    let heading = d.toward.y.atan2(d.toward.x);
+    let spine = if d.both { 0.0 } else { d.spine() * 0.4 };
+    let bays = ((d.half.x * 2.0 / 14.0).floor() as i32).max(2);
+    let step = d.half.x * 2.0 / bays as f32;
+    for i in 0..bays {
+        let along = (i as f32 + 0.5) * step - d.half.x;
+        let mid = d.at(along, spine);
+        if !d.holds(mid) {
+            continue;
+        }
+        let f = Frame::facing(s.local(mid), heading);
+        let pal = &s.lib.palette;
+        let white = pal.painted(rgb(0xcfd1cc));
+        let dark = pal.painted(rgb(0x4b4338));
+        let deep = (d.half.y - 0.3).clamp(1.2, 2.6);
+        for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+            b.tube(
+                Surface::ConcreteWall,
+                f.at(0.0, 0.0, 0.0),
+                f.at(0.0, 5.6, 0.0),
+                0.5,
+                0.5,
+                if fine { 20 } else { 6 },
+                true,
+            );
+            let u = step / 2.0 - 0.6;
+            let v = if i % 2 == 0 { 3.55 } else { 3.75 };
+            for (a, c, e, g) in [
+                (-u, u, deep - 0.08, deep),
+                (-u, u, -deep, -deep + 0.08),
+                (-u, -u + 0.08, -deep, deep),
+                (u - 0.08, u, -deep, deep),
+            ] {
+                b.bar(white, &f, a, c, v, v + 0.3, e, g, 0);
+            }
+            if !fine {
+                b.bar(dark, &f, -u, u, v + 0.05, v + 0.1, -deep, deep, 0);
+                continue;
+            }
+            let rib = 0.4;
+            for k in 1..(2.0 * u / rib) as i32 {
+                let x = -u + k as f32 * rib;
+                b.bar(
+                    dark,
+                    &f,
+                    x - 0.015,
+                    x + 0.015,
+                    v + 0.03,
+                    v + 0.18,
+                    -deep,
+                    deep,
+                    0,
+                );
+            }
+            for k in 1..(2.0 * deep / rib) as i32 {
+                let x = -deep + k as f32 * rib;
+                b.bar(dark, &f, -u, u, v + 0.03, v + 0.18, x - 0.015, x + 0.015, 0);
+            }
+            for x in [-u * 0.5, u * 0.5] {
+                b.disc(
+                    pal.lamp(Lamp::Ceiling),
+                    f.at(x, v + 0.02, 0.0),
+                    -f.up,
+                    0.14,
+                    12,
+                );
+            }
+        }
+        if i % 2 == 1 {
+            let sign = f.moved(2.2, 2.6, 0.0).turned(PI / 2.0);
+            hanging_sign(&mut s.near, pal, &sign, name, calls);
+            led(
+                &mut s.near,
+                pal,
+                &f.moved(-2.6, 2.75, 0.0).turned(PI / 2.0),
+                calls,
+            );
+        }
+        let bench = f.at(2.6, 0.0, 0.0) + s.origin.as_vec3();
+        s.add(Item::Bench, bench, heading);
+    }
+}
+
 /// Glass wind screens between the posts.
 fn screens(
     b: &mut Builder,
@@ -1525,7 +2049,8 @@ fn led(b: &mut Builder, p: &Palette, f: &Frame, calls: &[Call]) {
     let t = Text::new(Font::Highway, 0.12, rgb(0xff3a1e)).ink(Ink::Lit);
     for f in [*f, f.flipped()] {
         let line = format!("{} {}", c.route, stops::title(&c.headsign));
-        p.label_within(b, &f.moved(-u + 0.06, 0.06, 0.104), &line, &t, 1.0);
+        let start = f.moved(-u + 0.06, 0.06, 0.104);
+        p.label_within(b, &start, &line, &t.align(Align::Left), 1.0);
         let t = t.align(Align::Right);
         p.label(b, &f.moved(u - 0.06, 0.06, 0.104), "06", &t);
     }
@@ -1578,9 +2103,9 @@ pub(super) fn pylon(b: &mut Builder, p: &Palette, f: &Frame, title: &str, lines:
             0.0,
         );
         p.logo(b, &f.moved(u - 0.17, z1 - 0.13, 0.0), Logo::OlderRed, 0.09);
-        let t = Text::new(Font::Sans, 0.075, WHITE);
+        let t = Text::new(Font::Sans, 0.075, WHITE).align(Align::Left);
         p.label_within(b, &f.moved(-u + 0.1, z1 - 0.38, 0.002), title, &t, w - 0.2);
-        let t = Text::new(Font::Sans, 0.055, WHITE);
+        let t = Text::new(Font::Sans, 0.055, WHITE).align(Align::Left);
         for (i, l) in lines.iter().take(9).enumerate() {
             let v = z1 - 0.52 - i as f32 * 0.095;
             p.label_within(b, &f.moved(-u + 0.1, v, 0.002), l, &t, w - 0.2);
@@ -1625,7 +2150,7 @@ fn furnish(s: &mut Site, d: &Deck, style: Style, name: &str, calls: &[Call], com
 /// Lamp of the station's line.
 fn post(name: &str, style: Style, calls: &[Call]) -> Item {
     let (color, head) = match style.roof {
-        Roof::Arch => (0x1e3a34, PlatformHead::Cone),
+        Roof::Arch | Roof::Crossed => (0x1e3a34, PlatformHead::Cone),
         Roof::Hung(_) if name.contains("88th") => (0x23272a, PlatformHead::Boxes),
         Roof::Strip => (0xe8eae8, PlatformHead::Discs),
         Roof::Hung(_) => (0xe8eae8, PlatformHead::Boxes),
@@ -1641,27 +2166,143 @@ fn pylon_far(b: &mut Builder, p: &Palette, f: &Frame) {
     b.bar(p.painted(BLACK), f, -0.47, 0.47, 0.75, 2.35, -0.05, 0.05, 0);
 }
 
+/// Mesh fence between the tracks at the stations off the streets, and the
+/// bumpers where the tracks end.
+fn divide(s: &mut Site, d: &Deck, name: &str) {
+    let terminal = name.contains("Downing");
+    // Each of the two platforms looks at the same fence.
+    let first = d.toward.dot(Vec2::new(0.3, 1.0)) > 0.0;
+    if !(terminal || name.contains("Auraria")) || !first {
+        return;
+    }
+    let steps = (d.half.x * 2.0 / 2.5) as i32;
+    let middle = |s: &Site, u: f32| -> Option<[Vec3; 2]> {
+        let edge = d.at(u, d.half.y);
+        let tracks = s.streets.tracks(edge.truncate(), 9.0);
+        let near = tracks.first()?.point;
+        let far = tracks.iter().find(|t| {
+            let gap = t.point.truncate().distance(near.truncate());
+            (3.0..6.0).contains(&gap)
+        })?;
+        Some([near, far.point])
+    };
+    let posts: Vec<Vec3> = (0..=steps)
+        .filter_map(|i| {
+            let [a, b] = middle(s, -d.half.x + 2.5 * i as f32)?;
+            Some(s.local((a + b) / 2.0))
+        })
+        .collect();
+    // Near a crossover, the second track found may be another one.
+    let straight = |w: &&[Vec3]| {
+        let step = (w[1] - w[0]).truncate();
+        step.length() < 4.0 && step.perp_dot(d.axis).abs() < 0.4
+    };
+    let pal = &s.lib.palette;
+    let (black, mesh) = (pal.painted(BLACK), Skin::new(pal.chain_link, rgb(0x202020)));
+    let up = Vec3::Z * 1.25;
+    for w in posts.windows(2).filter(straight) {
+        let q = [w[0], w[1], w[1] + up, w[0] + up];
+        for b in [&mut s.near, &mut s.far] {
+            b.quad(mesh, q);
+            b.quad(mesh, [q[1], q[0], q[3], q[2]]);
+            b.tube(black, w[0], w[0] + up, 0.03, 0.03, 5, true);
+        }
+        s.near
+            .tube(black, w[0] + up, w[1] + up, 0.02, 0.02, 4, false);
+    }
+    if !terminal {
+        return;
+    }
+    let north = if d.axis.y > 0.0 { d.axis } else { -d.axis };
+    let Some(starts) = middle(s, d.half.x * north.dot(d.axis).signum()) else {
+        return;
+    };
+    let yellow = pal.painted(YELLOW);
+    for start in starts {
+        let on = |k: i32| start.truncate() + north * (0.5 * k as f32);
+        let ends = |k: &i32| {
+            let tracks = s.streets.tracks(on(*k), 2.0);
+            tracks.first().is_none_or(|t| t.distance > 0.8)
+        };
+        let Some(end) = (1..80).find(ends) else {
+            continue;
+        };
+        let o = s.local(on(end - 1).extend(start.z));
+        let across = north.perp().extend(0.0);
+        let back = north.extend(0.0) * 1.3;
+        for b in [&mut s.near, &mut s.far] {
+            let beam = o + Vec3::Z * 0.95;
+            b.tube(
+                yellow,
+                beam - across * 1.2,
+                beam + across * 1.2,
+                0.13,
+                0.13,
+                6,
+                true,
+            );
+            for side in [-0.75, 0.75] {
+                let foot = o + across * side;
+                b.tube(yellow, foot, foot + Vec3::Z * 0.95, 0.09, 0.09, 6, true);
+                b.tube(
+                    yellow,
+                    foot + back,
+                    foot + Vec3::Z * 0.9,
+                    0.08,
+                    0.08,
+                    6,
+                    true,
+                );
+                b.tube(
+                    yellow,
+                    foot,
+                    o - across * side + Vec3::Z * 0.9,
+                    0.06,
+                    0.06,
+                    6,
+                    true,
+                );
+            }
+        }
+    }
+}
+
 /// Ramps to the first door of a light rail train, at the leading end of each
 /// boarding side.
-fn blocks(s: &mut Site, d: &Deck, style: Style, _tracks: &[Track]) {
+fn blocks(s: &mut Site, d: &Deck, style: Style) {
     if d.half.y < 1.4 || d.half.x < 25.0 {
         return;
     }
     let brick = matches!(style.roof, Roof::Arch);
+    let green = brick || style.roof == Roof::Crossed;
     // Trains keep right, so the leading end is on the left of a rider who
     // faces the track.
     let sides: &[f32] = if d.both { &[1.0, -1.0] } else { &[1.0] };
-    for &side in sides {
+    let usual = |&side: &f32| (side, (-(d.toward * side).perp()).dot(d.axis).signum());
+    // Where the landing begins, which way the ramp leads from there, the
+    // length of the landing, and that of the ramp.
+    let last = d.half.x - 3.0;
+    let ends: Vec<(f32, f32, f32, [f32; 2])> = if d.ways.is_empty() {
+        let end = |(side, sign): (f32, f32)| (side, sign, sign * last, [1.9, 8.5]);
+        sides.iter().map(usual).map(end).collect()
+    } else {
+        // Downtown, the landing stands at the front door.
+        let end = |w: &Way| {
+            let (sign, from) = if w.back { (1.0, 1.4) } else { (-1.0, 4.6) };
+            (w.side, sign * w.end, w.end * (w.mark - from), [3.2, 8.0])
+        };
+        d.ways.iter().map(end).collect()
+    };
+    for (side, sign, start, [landing, ramp]) in ends {
         let out = d.toward * side;
         // Track 11's stands across the track, under the FreeRide's canopy.
         if matches!(style.roof, Roof::Strip) && out.x > 0.0 {
             continue;
         }
-        let lead = -out.perp();
-        let sign = lead.dot(d.axis).signum();
+        let lead = d.axis * sign;
         let edge = d.half.y - 0.12;
         let f = {
-            let o = d.at(sign * (d.half.x - 3.0), side * edge);
+            let o = d.at(start, side * edge);
             Frame {
                 o: s.local(o),
                 r: lead.extend(0.0),
@@ -1669,21 +2310,77 @@ fn blocks(s: &mut Site, d: &Deck, style: Style, _tracks: &[Track]) {
                 n: out.extend(0.0),
             }
         };
-        high_block(s, &f, brick);
+        let foot = d.at(
+            start - sign * (landing + ramp),
+            side * (edge - HighBlock::WIDTH / 2.0),
+        );
+        let at = foot.truncate().as_dvec2();
+        let level = d.shared.height(at);
+        let below = s.input.surface.below_decks(at, level, 2.5);
+        let low = match below {
+            Some(g) if !d.holds(foot) => (g.z - level).clamp(-0.5, 0.0) as f32,
+            _ => 0.0,
+        };
+        let block = HighBlock {
+            brick,
+            green,
+            landing,
+            ramp,
+            low,
+        };
+        high_block(s, &f, block);
+    }
+}
+
+pub(super) struct HighBlock {
+    pub brick: bool,
+    pub green: bool,
+    /// Length of the landing, and of the ramp behind.
+    pub landing: f32,
+    pub ramp: f32,
+    /// Height of the ramp's foot, from the platform.
+    pub low: f32,
+}
+
+impl HighBlock {
+    const WIDTH: f32 = 1.5;
+}
+
+impl Default for HighBlock {
+    fn default() -> Self {
+        Self {
+            brick: false,
+            green: false,
+            landing: 1.9,
+            ramp: 8.5,
+            low: 0.0,
+        }
     }
 }
 
 /// Ramp up to a car's floor, on a frame which faces the track, with the high
 /// end at the origin and the ramp to the left.
-pub(super) fn high_block(s: &mut Site, f: &Frame, brick: bool) {
+pub(super) fn high_block(s: &mut Site, f: &Frame, block: HighBlock) {
+    let HighBlock {
+        brick,
+        green,
+        landing,
+        ramp,
+        low,
+    } = block;
     let wall: Skin = if brick {
         Surface::BrickRed.into()
     } else {
         Surface::ConcreteWall.into()
     };
     // Landing at the car's floor, and a ramp behind.
-    let (h, w) = (0.74, 1.5);
-    let (landing, ramp) = (1.9, 8.5);
+    let (h, w) = (0.74, HighBlock::WIDTH);
+    s.ramps.push(Ramp {
+        corner: f.o.truncate() + s.origin.truncate().as_vec2(),
+        along: -f.r.truncate(),
+        to_track: f.n.truncate(),
+        size: Vec2::new(landing + ramp, w),
+    });
     let pal = &s.lib.palette;
     let deck = Skin::new(Surface::Sidewalk.into(), rgb(0xf2f0ea));
     // The frame's right may point either way around; keep faces outward.
@@ -1708,24 +2405,24 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, brick: bool) {
             b,
             deck,
             [
-                v(-landing - ramp, 0.0, 0.0),
+                v(-landing - ramp, low, 0.0),
                 v(-landing, h, 0.0),
                 v(-landing, h, -w),
-                v(-landing - ramp, 0.0, -w),
+                v(-landing - ramp, low, -w),
             ],
         );
         // Sides, front, and end.
         for (z, turn) in [(0.0, false), (-w, true)] {
             let q = [
-                v(-landing, 0.0, z),
-                v(0.0, 0.0, z),
+                v(-landing, low, z),
+                v(0.0, low, z),
                 v(0.0, h, z),
                 v(-landing, h, z),
             ];
             quad(b, wall, if turn { [q[1], q[0], q[3], q[2]] } else { q });
             let t = [
-                v(-landing - ramp, 0.0, z),
-                v(-landing, 0.0, z),
+                v(-landing - ramp, low, z),
+                v(-landing, low, z),
                 v(-landing, h, z),
             ];
             b.tri(wall, if turn != flip { [t[1], t[0], t[2]] } else { t });
@@ -1753,16 +2450,16 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, brick: bool) {
             ],
         );
     }
-    let rail = if brick { DARK_GREEN } else { BLACK };
+    let rail = if green { DARK_GREEN } else { BLACK };
     for (a, z) in [
         (f.at(0.0, h, -w + 0.06), f.at(-landing, h, -w + 0.06)),
         (
             f.at(-landing, h, -w + 0.06),
-            f.at(-landing - ramp, 0.0, -w + 0.06),
+            f.at(-landing - ramp, low, -w + 0.06),
         ),
         (
             f.at(-landing - 0.1, h, -0.08),
-            f.at(-landing - ramp, 0.0, -0.08),
+            f.at(-landing - ramp, low, -0.08),
         ),
         (f.at(-0.05, h, -0.1), f.at(-0.05, h, -w + 0.06)),
     ] {

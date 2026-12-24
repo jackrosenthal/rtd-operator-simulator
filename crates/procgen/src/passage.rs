@@ -5,7 +5,7 @@ use glam::{DVec3, Vec2, Vec3};
 use rtd_core::world::RoadClass;
 use rtd_render::Surface;
 
-use crate::kit::{Builder, Cut, Frame, Skin, contains, edge_distance, segment};
+use crate::kit::{Builder, Cut, Frame, Skin, contains, edge_distance, rgb, segment};
 use crate::palette::{Lamp, Palette};
 use crate::streets::{Piece, Streets};
 
@@ -16,16 +16,27 @@ const LEAST: f32 = 3.0;
 const SLANT: f32 = 4.0;
 /// Meters beside the pavement to the walls.
 const SIDE: f32 = 0.7;
+/// Meters from the rails to the soffit of a hall for light rail, which leaves
+/// room for the wire.
+const HALL: f32 = 6.6;
+/// Meters of track inside, below which a building is a footbridge, or only
+/// touches the track because its outline is a little off.
+const LEAST_HALL: f32 = 50.0;
+/// Meters from the middle of a track to the walls of such a hall, with room
+/// for a platform.
+const APRON: f32 = 7.5;
 
 pub(crate) struct Passage {
     lanes: Vec<Piece>,
     outline: Vec<Vec<Vec2>>,
     side: f32,
     clear: f32,
+    /// Light rail runs through, so that the ceiling is high and wide.
+    pub hall: bool,
 }
 
 impl Passage {
-    /// The streets through a building.  `outline` is relative to `origin`, and
+    /// The streets and the light rail tracks through a building.  `outline` is relative to `origin`, and
     /// so is `base`, the elevation of the ground floor.
     pub fn find(
         streets: &Streets,
@@ -34,9 +45,10 @@ impl Passage {
         base: f32,
         height: f32,
     ) -> Option<Self> {
-        let found = Self::streets(streets, outline, origin, base, LEAST)?;
+        let found = Self::streets(streets, outline, origin, base, LEAST, true)?;
+        let clear = if found.hall { HALL } else { CLEAR };
         Some(Self {
-            clear: CLEAR.min(height - 0.4),
+            clear: clear.min(height - 0.4),
             ..found
         })
     }
@@ -50,7 +62,7 @@ impl Passage {
         base: f32,
         [side, clear]: [f32; 2],
     ) -> Option<Self> {
-        let found = Self::streets(streets, outline, origin, base, 0.0)?;
+        let found = Self::streets(streets, outline, origin, base, 0.0, false)?;
         (!found.lanes.is_empty()).then(|| found.sized(side, clear))
     }
 
@@ -62,7 +74,7 @@ impl Passage {
         origin: DVec3,
         ceiling: f32,
     ) -> Option<Self> {
-        let found = Self::streets(streets, vec![outline], origin, ceiling - 6.5, 0.5)?;
+        let found = Self::streets(streets, vec![outline], origin, ceiling - 6.5, 0.5, false)?;
         let floor = found.lanes.iter().map(|q| q.a.z.max(q.b.z));
         let clear = ceiling - floor.fold(f32::MIN, f32::max);
         Some(found.sized(3.0, clear))
@@ -74,6 +86,7 @@ impl Passage {
         origin: DVec3,
         base: f32,
         least: f32,
+        trams: bool,
     ) -> Option<Self> {
         let origin = origin.as_vec3();
         let points = || outline.iter().flatten().map(|p| *p + origin.truncate());
@@ -81,18 +94,31 @@ impl Passage {
             points().fold(Vec2::MAX, Vec2::min) - SLANT,
             points().fold(Vec2::MIN, Vec2::max) + SLANT,
         ];
-        let mut lanes = streets.within(bounds, origin.z + base, &|p| {
+        let near = |p: Vec2| {
             let p = p - origin.truncate();
             // Lanes which leave at a slant pass close by the wall outside.
             let near = |r: &Vec<Vec2>| contains(r, p) || edge_distance(r, p) < SLANT;
             outline.iter().any(near)
-        });
+        };
+        let mut lanes = streets.within(bounds, origin.z + base, &near);
         lanes.retain(|p| p.class != RoadClass::ParkingAisle);
         let inside = |p: &&Piece| {
             let p = p.a.midpoint(p.b).truncate() - origin.truncate();
             outline.iter().any(|r| contains(r, p))
         };
-        let length: f32 = lanes.iter().filter(inside).map(|p| p.a.distance(p.b)).sum();
+        let run = |lanes: &[Piece]| -> f32 {
+            let within = lanes.iter().filter(inside);
+            within.map(|p| p.a.distance(p.b)).sum()
+        };
+        let mut hall = false;
+        if trams {
+            let tracks = streets.trams_within(bounds, origin.z + base, APRON, &near);
+            hall = run(&tracks) >= LEAST_HALL;
+            if hall {
+                lanes.extend(tracks);
+            }
+        }
+        let length = run(&lanes);
         let bus = lanes.iter().any(|p| p.class == RoadClass::Busway);
         if length < if bus { least.min(0.5) } else { least } {
             return None;
@@ -106,6 +132,7 @@ impl Passage {
             outline,
             side: SIDE,
             clear: CLEAR,
+            hall,
         })
     }
 
@@ -148,6 +175,11 @@ impl Passage {
     pub fn line(&self, b: &mut Builder) {
         let sky = std::mem::replace(&mut b.sky, 90);
         let concrete = Skin::from(Surface::ConcreteWall);
+        let soffit = if self.hall {
+            Skin::new(Surface::MetalPanel.into(), rgb(0xb9a98a))
+        } else {
+            concrete.shaded(0.8)
+        };
         let reach = |q: &Piece| q.half + self.side;
         for (i, q) in self.lanes.iter().enumerate() {
             let along = (q.b - q.a).with_z(0.0).normalize_or(Vec3::X);
@@ -161,7 +193,7 @@ impl Passage {
                 // Where riders wait, the station's deck goes on outside.
                 if self.side > SIDE || inside(mid) || inside(mid - out.truncate()) {
                     let ceiling = [e + out, f + out, f, e].map(|v| v + Vec3::Z * self.clear);
-                    b.quad(concrete.shaded(0.8), ceiling);
+                    b.quad(soffit, ceiling);
                 }
                 let open = self.lanes.iter().enumerate().any(|(k, o)| {
                     let near = segment(mid, o.a.truncate(), o.b.truncate()).0;
@@ -178,11 +210,12 @@ impl Passage {
 
     /// Draws lamps on the ceiling, and gives their places.
     pub fn lamps(&self, b: &mut Builder, p: &Palette) -> Vec<Vec3> {
+        let gap = if self.hall { 14.0 } else { 8.0 };
         let mut run = 4.0;
         let mut out = Vec::new();
         for q in &self.lanes {
             run += q.a.distance(q.b);
-            if run < 8.0 {
+            if run < gap {
                 continue;
             }
             run = 0.0;

@@ -1149,7 +1149,7 @@ fn garage_floor(c: &Ctx, b: &mut Builder, l: &Lot, lanes: &[Piece], ceiling: f32
             // Real light falls where buses drive.
             if !clear(q, 3.0) && (i + j) % 2 == 0 && lamps < 16 && d == c.finest {
                 lamps += 1;
-                c.ceiling(q.extend(z - 0.2));
+                c.ceiling(q.extend(z - 0.2), 800.0);
             }
         }
     }

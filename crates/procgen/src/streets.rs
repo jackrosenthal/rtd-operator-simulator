@@ -33,6 +33,8 @@ struct Rail {
     b: Vec3,
     edge: RailEdgeIx,
     kind: RailKind,
+    /// Neither in a yard nor in a tunnel.
+    open: bool,
 }
 
 /// Closest point of a track to a query point.
@@ -165,8 +167,13 @@ impl Streets {
         let e = &rails.edges[edge.ix()];
         for w in e.points.windows(2) {
             let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));
-            let kind = e.kind;
-            let r = Rail { a, b, edge, kind };
+            let r = Rail {
+                a,
+                b,
+                edge,
+                kind: e.kind,
+                open: !e.yard && !e.tunnel,
+            };
             let (lo, hi) = (cell(a.min(b).truncate()), cell(a.max(b).truncate()));
             for x in lo.0..=hi.0 {
                 for y in lo.1..=hi.1 {
@@ -242,6 +249,41 @@ impl Streets {
                             b,
                             half: s.half,
                             class: s.class,
+                        });
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Light rail tracks outside of yards and tunnels where `keep` holds,
+    /// within 5 m of elevation `z`, in pieces up to 1 m long.
+    /// Each counts as a street `half` meters wide to each side.
+    pub fn trams_within(
+        &self,
+        [lo, hi]: [Vec2; 2],
+        z: f32,
+        half: f32,
+        keep: &dyn Fn(Vec2) -> bool,
+    ) -> Vec<Piece> {
+        let (lo, hi) = (cell(lo), cell(hi));
+        let mut out = Vec::new();
+        for c in (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y))) {
+            for r in self.rails.get(&c).into_iter().flatten() {
+                if r.kind != RailKind::LightRail || !r.open || (r.a.z - z).abs() > 5.0 {
+                    continue;
+                }
+                let n = r.a.distance(r.b).ceil().max(1.0);
+                for i in 0..n as usize {
+                    let [a, b] = [i, i + 1].map(|i| r.a.lerp(r.b, i as f32 / n));
+                    let p = a.truncate().midpoint(b.truncate());
+                    if cell(p) == c && keep(p) {
+                        out.push(Piece {
+                            a,
+                            b,
+                            half,
+                            class: RoadClass::Service,
                         });
                     }
                 }

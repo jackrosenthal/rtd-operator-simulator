@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use glam::{DVec2, IVec3, Vec2, Vec3};
 use meshopt::{SimplifyOptions, simplify_with_attributes_and_locks_decoder};
-use rtd_core::geo::TILE_SIZE;
+use rtd_core::geo::{self, TILE_SIZE};
 use rtd_core::world::{
     AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, RoadClass, Surface, Tile,
 };
@@ -246,6 +246,9 @@ pub fn mesh(
                 l => (material, l),
             };
         }
+        if ground == Ground::TrackSlab && rebuilt(origin + center.as_dvec2()) {
+            material = m.new_slab;
+        }
         if ground == Ground::Shoulder && tile.cover_at(center.x, center.y).is_some_and(|v| v > 0.8)
         {
             (material, look) = (m.grass, Look::GreenVerge);
@@ -259,6 +262,10 @@ pub fn mesh(
             let built = (urban.at(center), urban.settled(center));
             if let Some(s) = grown(kind, thin, *cover, built, m) {
                 (material, look) = s;
+            }
+            // The stations' sidewalks reach the street.
+            if material == m.concrete_road && rebuilt(origin + center.as_dvec2()) {
+                material = m.sidewalk;
             }
         }
         let wild = matches!(look, Look::Prairie | Look::Dry);
@@ -535,6 +542,24 @@ fn grown(
         _ if cover == Cover::Lush => (m.grass, Look::Turf),
         Some(Railway | Industrial) if thin => (m.gravel, Look::Plain),
         _ => (m.prairie, Look::Dry),
+    })
+}
+
+/// Whether the Downtown Rail Reconstruction Project laid new track here: on
+/// Stout and California Streets from 14th to 19th, on 19th between them, and
+/// along Colfax Avenue from 7th to Kalamath Street.
+fn rebuilt(p: DVec2) -> bool {
+    const LINES: [[(f64, f64); 2]; 5] = [
+        [(39.74304, -104.99485), (39.74788, -104.98855)],
+        [(39.74402, -104.99566), (39.74887, -104.98934)],
+        [(39.74788, -104.98855), (39.74887, -104.98934)],
+        [(39.74038, -105.00680), (39.74025, -105.00280)],
+        [(39.74025, -105.00280), (39.74046, -105.00050)],
+    ];
+    LINES.iter().any(|l| {
+        let [a, b] = l.map(|(lat, lon)| geo::project(lat, lon));
+        let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+        p.distance(a.lerp(b, t)) < 25.0
     })
 }
 

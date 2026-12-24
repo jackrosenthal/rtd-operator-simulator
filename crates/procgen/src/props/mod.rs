@@ -246,6 +246,31 @@ pub(crate) struct Site<'a> {
     pub canopies: Vec<Vec3>,
     /// Screens of the station under construction.
     pub sheets: Vec<(Frame, Sheet)>,
+    pub ramps: Vec<Ramp>,
+}
+
+/// Footprint of a ramp up to a car's floor.
+pub(crate) struct Ramp {
+    /// Corner beside the track.
+    pub corner: Vec2,
+    pub along: Vec2,
+    pub to_track: Vec2,
+    pub size: Vec2,
+}
+
+impl Ramp {
+    /// Where a pole for the wires stands, clear of the ramp.
+    pub fn clear(&self, p: Vec2) -> Vec2 {
+        const ROOM: f32 = 0.35;
+        let d = p - self.corner;
+        let (u, back) = (d.dot(self.along), -d.dot(self.to_track));
+        let far = self.size.y + ROOM;
+        if u > -ROOM && u < self.size.x + ROOM && back > -ROOM && back < far {
+            p - self.to_track * (far - back)
+        } else {
+            p
+        }
+    }
 }
 
 impl<'a> Site<'a> {
@@ -267,6 +292,7 @@ impl<'a> Site<'a> {
             fine: true,
             canopies: Vec::new(),
             sheets: Vec::new(),
+            ramps: Vec::new(),
         }
     }
 

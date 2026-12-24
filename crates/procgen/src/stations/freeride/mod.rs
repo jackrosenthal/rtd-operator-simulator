@@ -17,7 +17,7 @@ use rtd_render::{Light, Surface, kelvin};
 use rtd_world::surface::freeride as ground;
 use rtd_world::surface::freeride::ORIGIN;
 
-use super::platforms::high_block;
+use super::platforms::{HighBlock, high_block};
 use crate::Placed;
 use crate::kit::{
     Builder, Color, Frame, Rng, Skin, WHITE, bounding_box, contains, rgb, ring, shade,
@@ -242,7 +242,7 @@ fn track_side(s: &mut Site, y: &mut Yard, ground: &dyn Fn(&Site, Vec2) -> f32) {
             up: Vec3::Z,
             n: Vec3::Z.cross(r),
         };
-        high_block(s, &f, false);
+        high_block(s, &f, HighBlock::default());
         let q = p.truncate() + Vec2::new(0.06, -0.75);
         y.draw(2, p.z, |b, pal, level| yard::access(b, pal, q, level));
     }

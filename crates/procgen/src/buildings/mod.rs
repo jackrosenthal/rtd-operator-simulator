@@ -81,9 +81,9 @@ impl Ctx<'_> {
     }
 
     /// Lamp on the ceiling of a garage or a passage.
-    pub fn ceiling(&self, at: Vec3) {
+    pub fn ceiling(&self, at: Vec3, power: f32) {
         let at = self.origin + at.as_dvec3();
-        let l = Light::spot(at, -Vec3::Z, [1.0, 0.95, 0.86], 800.0, 16.0, 0.5, 1.35);
+        let l = Light::spot(at, -Vec3::Z, [1.0, 0.95, 0.86], power, 16.0, 0.5, 1.35);
         self.always.borrow_mut().push(l);
     }
 }
@@ -241,9 +241,10 @@ fn thread(c: &Ctx, b: &mut Builder, l: &Lot, p: &Passage, from: usize, d: Detail
     }
     p.open(b, from);
     if lined && d == Detail::Near {
-        for at in p.lamps(b, c.palette).into_iter().take(12) {
+        let (count, power) = if p.hall { (80, 12_000.0) } else { (12, 800.0) };
+        for at in p.lamps(b, c.palette).into_iter().take(count) {
             if d == c.finest {
-                c.ceiling(at);
+                c.ceiling(at, power);
             }
         }
     }

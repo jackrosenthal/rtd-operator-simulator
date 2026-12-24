@@ -35,6 +35,8 @@ pub struct GroundMaterials {
     pub sidewalk: MaterialId,
     pub tactile: MaterialId,
     pub slab: MaterialId,
+    /// Concrete around the downtown tracks rebuilt until 2027.
+    pub new_slab: MaterialId,
     pub ballast: MaterialId,
     /// Lawn, dry where the vertex alpha falls.
     pub grass: MaterialId,
@@ -157,6 +159,13 @@ impl GroundMaterials {
                 ..Material::tinted(s, srgb(hex)).mapped(Mapping::World)
             })
         };
+        let slab = |hex: u32, roughness: f32| {
+            up.add_material(&Material {
+                roughness,
+                plowed: true,
+                ..Material::tinted(Surface::ConcreteRoad, srgb(hex)).mapped(Mapping::World)
+            })
+        };
         let decal = |s: Surface, hex: u32, wear: f32, retro: f32| {
             up.add_material(&Material {
                 shading: Shading::Decal { wear },
@@ -212,11 +221,8 @@ impl GroundMaterials {
             curb: tinted(Surface::ConcreteWall, 0xa19c92, 1.0),
             sidewalk: up.add_material(&Material::surface(Surface::Sidewalk)),
             tactile: tinted(Surface::TactilePaving, 0x6e3829, 1.0),
-            slab: up.add_material(&Material {
-                roughness: 1.0,
-                plowed: true,
-                ..Material::tinted(Surface::ConcreteRoad, srgb(0x8f8a81)).mapped(Mapping::World)
-            }),
+            slab: slab(0x8f8a81, 1.0),
+            new_slab: slab(0xc9c5bb, 0.9),
             ballast: world(Surface::Ballast, None),
             grass: world(Surface::Grass, Some(Surface::GrassDry)),
             prairie: world(Surface::GrassDry, Some(Surface::Dirt)),

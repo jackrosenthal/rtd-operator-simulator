@@ -201,7 +201,7 @@ pub(super) fn validator(b: &mut Builder, p: &Palette, fine: bool) {
     }
     let white = p.sheeted(WHITE);
     let red = p.sheeted(rgb(0xe0404a));
-    let waves = |b: &mut Builder, c: Vec3, k: f32| {
+    let waves = |b: &mut Builder, f: &Frame, c: Vec3, k: f32| {
         for i in 1..4 {
             let r = k * 0.022 * i as f32;
             for j in 0..5 {
@@ -213,10 +213,12 @@ pub(super) fn validator(b: &mut Builder, p: &Palette, fine: bool) {
             }
         }
     };
-    waves(b, f.at(-0.14, 2.3, 0.052), 1.2);
-    // Hand with a card.
-    b.rect(white, &f, -0.12, -0.06, 2.29, 2.33, 0.052);
-    b.rect(white, &f, -0.09, -0.03, 2.24, 2.3, 0.053);
+    for f in [f, f.moved(-0.29, 0.0, 0.0).flipped()] {
+        waves(b, &f, f.at(-0.14, 2.3, 0.052), 1.2);
+        // Hand with a card.
+        b.rect(white, &f, -0.12, -0.06, 2.29, 2.33, 0.052);
+        b.rect(white, &f, -0.09, -0.03, 2.24, 2.3, 0.053);
+    }
     b.rect(
         p.sheeted(rgb(0x2362b5)),
         &f,
@@ -235,7 +237,7 @@ pub(super) fn validator(b: &mut Builder, p: &Palette, fine: bool) {
         0.063,
         20,
     );
-    waves(b, f.at(0.025, 1.02, 0.106), 0.5);
+    waves(b, &f, f.at(0.025, 1.02, 0.106), 0.5);
     b.rect(p.sheeted(rgb(0x1b2c5a)), &f, -0.09, 0.12, 0.78, 0.86, 0.092);
     let t = Text::new(Font::Sans, 0.026, WHITE);
     p.label(b, &f.moved(0.02, 0.79, 0.094), "V1012", &t);

@@ -53,6 +53,15 @@ pub(crate) struct Stop {
     pub routes: Vec<Call>,
 }
 
+impl Stop {
+    /// The way that vehicles travel, from the feed's description.
+    pub fn travel(&self) -> Option<Vec2> {
+        let way = self.desc.rsplit(' ').next()?;
+        let has = |w: &str| f32::from(u8::from(way.to_lowercase().contains(w)));
+        Vec2::new(has("east") - has("west"), has("north") - has("south")).try_normalize()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Call {
     pub route: String,
