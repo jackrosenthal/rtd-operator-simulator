@@ -937,22 +937,26 @@ impl Streets {
                 .all(|a| matches!(a.control, Control::None | Control::Yield));
         let mut moves: Vec<Move> = Vec::new();
         // Which lanes a way takes where ways part or join: the first lane of
-        // `whole`, for a way of `part` lanes among others.
-        let window = |whole: &Street, part: &Street, others: Vec<(f64, usize)>, side: f64| {
-            let (n, own) = (whole.lanes.len(), part.lanes.len().min(whole.lanes.len()));
-            let total: usize = others.iter().map(|o| o.1).sum();
-            let before: usize = others.iter().filter(|o| o.0 > side).map(|o| o.1).sum();
-            let first = if total > own {
-                (before * (n - own)).div_ceil(total - own).min(n - own)
-            } else {
-                0
+        // `whole`, for a way of `part` lanes among others.  A road which `goes_on`
+        // at the right loses lanes at the right edge.
+        let window =
+            |whole: &Street, part: &Street, others: Vec<(f64, usize)>, side: f64, goes_on: bool| {
+                let (n, own) = (whole.lanes.len(), part.lanes.len().min(whole.lanes.len()));
+                let total: usize = others.iter().map(|o| o.1).sum();
+                let before: usize = others.iter().filter(|o| o.0 > side).map(|o| o.1).sum();
+                let first = if goes_on && others.iter().all(|o| o.0 >= side) {
+                    before.min(n - own)
+                } else if total > own {
+                    (before * (n - own)).div_ceil(total - own).min(n - own)
+                } else {
+                    0
+                };
+                if others.len() < 2 {
+                    0..n
+                } else {
+                    first..first + own
+                }
             };
-            if others.len() < 2 {
-                0..n
-            } else {
-                first..first + own
-            }
-        };
         // How far left a way lies, some way out.
         let side = |along: DVec2, s: &Street, exit: bool| {
             let l = &s.lanes[s.lanes.len() / 2].line;
@@ -1013,14 +1017,16 @@ impl Streets {
                     let along = -arms[i].dir;
                     let exits = turns.iter().filter(|t| t.1 == Turn::Through);
                     let exits = exits.map(|t| (side(along, t.2, true), t.2.lanes.len()));
-                    let from = window(entry, exit, exits.collect(), side(along, exit, true));
+                    let at = side(along, exit, true);
+                    let from = window(entry, exit, exits.collect(), at, !arms[k].link);
                     let entries = streets.iter().enumerate().filter_map(|(m, s)| {
                         let s = s.0.as_ref()?;
                         let joins =
                             (-arms[m].dir).dot(arms[k].dir) > 0.7 && arms[m].edge != arms[k].edge;
                         joins.then(|| (side(along, s, false), s.lanes.len()))
                     });
-                    let to = window(exit, entry, entries.collect(), side(along, entry, false));
+                    let at = side(along, entry, false);
+                    let to = window(exit, entry, entries.collect(), at, false);
                     parallel(entry, from, exit, to)
                 } else {
                     links(entry, exit, turn, through, arms[i].control == Control::None)
