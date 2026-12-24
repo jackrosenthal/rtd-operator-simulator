@@ -1,0 +1,99 @@
+# Builds the game for Linux, Windows, and macOS.  A tag, e.g., v0.2.1, gets a
+# release with the three downloads.  A run started by hand attaches nothing.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+env:
+  # The limit for attachments on git.boj.ac.
+  MAX_BYTES: 2147483648
+
+# The server rejects anchors which other jobs refer to.
+jobs:
+  draft:
+    runs-on: docker
+    container:
+      image: docker.io/library/rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f
+    outputs:
+      release: ${{ steps.draft.outputs.release }}
+    steps:
+      # Debian's git (GnuTLS) lacks the post-quantum key exchange git.boj.ac
+      # requires; its curl (OpenSSL) has it.
+      - name: Check out
+        env:
+          TOKEN: ${{ forgejo.token }}
+        run: |
+          curl -fsSL -H "Authorization: token $TOKEN" \
+            "$FORGEJO_SERVER_URL/api/v1/repos/$FORGEJO_REPOSITORY/archive/$FORGEJO_SHA.tar.gz" |
+            tar xz --strip-components=1
+      - name: Draft the release
+        id: draft
+        if: forgejo.event_name == 'push'
+        env:
+          TOKEN: ${{ forgejo.token }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends jq
+          release=$(scripts/release/publish.sh draft "$FORGEJO_REF_NAME")
+          echo "release=$release" >> "$FORGEJO_OUTPUT"
+
+  build:
+    needs: draft
+    runs-on: docker
+    container:
+      image: docker.io/library/rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [linux, windows, macos]
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ forgejo.token }}
+        run: |
+          curl -fsSL -H "Authorization: token $TOKEN" \
+            "$FORGEJO_SERVER_URL/api/v1/repos/$FORGEJO_REPOSITORY/archive/$FORGEJO_SHA.tar.gz" |
+            tar xz --strip-components=1
+      - name: Install tools
+        run: scripts/release/tools.sh
+      - name: Download the data
+        run: scripts/release/data.sh data.tar.zst
+      - name: Build
+        run: |
+          case $FORGEJO_EVENT_NAME in
+            push) version=${FORGEJO_REF_NAME#v} ;;
+            *) version=trial ;;
+          esac
+          scripts/release/build.sh ${{ matrix.system }} "$version" \
+            "$(echo "$FORGEJO_SHA" | cut -c1-7)" data.tar.zst dist
+      - name: Check the size
+        run: |
+          size=$(stat -c %s dist/*)
+          echo "$((size / 1000000)) MB, $(((MAX_BYTES - size) / 1000000)) MB below the limit"
+          [ "$size" -le "$MAX_BYTES" ]
+      - name: Attach
+        if: forgejo.event_name == 'push'
+        env:
+          TOKEN: ${{ forgejo.token }}
+        run: scripts/release/publish.sh attach ${{ needs.draft.outputs.release }} dist/*
+
+  publish:
+    needs: [draft, build]
+    if: forgejo.event_name == 'push'
+    runs-on: docker
+    container:
+      image: docker.io/library/rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ forgejo.token }}
+        run: |
+          curl -fsSL -H "Authorization: token $TOKEN" \
+            "$FORGEJO_SERVER_URL/api/v1/repos/$FORGEJO_REPOSITORY/archive/$FORGEJO_SHA.tar.gz" |
+            tar xz --strip-components=1
+      - name: Publish the release
+        env:
+          TOKEN: ${{ forgejo.token }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends jq
+          scripts/release/publish.sh finish ${{ needs.draft.outputs.release }}

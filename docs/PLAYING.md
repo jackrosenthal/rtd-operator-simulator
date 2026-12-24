@@ -2,10 +2,23 @@
 
 ## Prerequisites
 
-- A 64-bit Linux computer with a Wayland or an X11 desktop
-- A graphics card or integrated graphics with a Vulkan driver, and up-to-date
-  system packages
 - 16 GB of memory
+- 2 GB of disk space, and 1 GB for prepared textures
+- One of these systems:
+
+| System | Version | Graphics |
+| --- | --- | --- |
+| Linux, 64-bit Intel or AMD | Debian 13 or Fedora 45, with Wayland or X11 | A Vulkan driver |
+| Windows, 64-bit Intel or AMD | 10 or 11 | A current driver from AMD, Intel, or NVIDIA |
+| macOS, Apple Silicon or Intel | 11 or newer | Metal |
+
+Debian 12 and Ubuntu 22.04 may work, but are untested with a real graphics
+driver.
+
+Nobody has run the game on Windows or on a Mac yet, only on Linux and under
+Wine, so please [report](#reporting-a-problem) how the game does.
+
+On Linux, install the Vulkan driver of the graphics card:
 
 | System | AMD | Intel | NVIDIA |
 | --- | --- | --- | --- |
@@ -19,16 +32,41 @@ every desktop has.  With PipeWire or PulseAudio, add `pipewire-alsa` or
 
 ## Installing
 
-On Arch, install the package, and start the game from the desktop's list of
-applications or with `rtd-sim`:
+Download the file for your system from the
+[releases](https://git.boj.ac/jrosenth/rtd-bus-driver-simulator/releases).  Each
+file holds the whole game, including the map.
+
+### Linux
+
+```sh
+chmod +x rtd-operator-simulator-*-linux-x86_64
+./rtd-operator-simulator-*-linux-x86_64
+```
+
+On Arch, you can install the package instead, and start the game from the
+desktop's list of applications or with `rtd-sim`:
 
 ```sh
 pacman -S rtd-operator-simulator
 ```
 
-On other systems, use a folder from `scripts/bundle.sh`.  Start the game there
-with `./rtd-sim`, which also replaces `rtd-sim` in the commands below.
-`./add-to-menu.sh` adds the game to the list of applications.
+### Windows
+
+Open the `.exe` file.  The program is not signed, so Windows warns at the first
+start: click **More info**, and then **Run anyway**.
+
+Smart App Control, which some Windows 11 computers have on, blocks unsigned
+programs without a choice.  The game starts only after you turn Smart App
+Control off in the Windows Security app.
+
+### macOS
+
+1. Open the `.zip` file, and move "RTD Operator Simulator" to Applications.
+2. Open the game.  Apple has not checked the program, so macOS refuses.  Close
+   the message without moving the game to the Trash.
+3. Open System Settings > Privacy & Security, scroll down, and click **Open
+   Anyway**.
+4. Click **Open** when the warning returns.  Later starts need no more steps.
 
 ## Starting
 
@@ -82,6 +120,9 @@ F9 shows the frame rate and what each frame costs.
 ```sh
 rtd-sim --benchmark
 ```
+
+In this guide, `rtd-sim` stands for the file which you downloaded.  On a Mac,
+use `"/Applications/RTD Operator Simulator.app/Contents/MacOS/rtd-sim"`.
 
 The computer drives on Colfax, downtown, and in Boulder Canyon at each quality,
 which takes about ten minutes.  Keep the window in front, and a laptop plugged
@@ -243,14 +284,16 @@ The game sends no force feedback.
 
 ## Updating
 
-`pacman -Syu` updates the package.  Put a new version of the folder beside the
-old one.
+Replace the old file with the new one.  `pacman -Syu` updates the package.
 
-Settings, the career record, and the shift in progress stay in
-`~/.config/rtd-sim`.  The first test build, `215d938`, kept the career record in
-its folder: copy `data/career.toml` from there to `~/.config/rtd-sim`.
+Settings, the career record, and the shift in progress stay in the settings
+folder.  You can delete the prepared textures at any time.
 
-Prepared textures are in `~/.cache/rtd-sim`, which you can delete at any time.
+| System | Settings | Prepared textures |
+| --- | --- | --- |
+| Linux | `~/.config/rtd-sim` | `~/.cache/rtd-sim` |
+| Windows | `%APPDATA%\rtd-sim` | `%LOCALAPPDATA%\rtd-sim` |
+| macOS | `~/Library/Application Support/rtd-sim` | `~/Library/Caches/rtd-sim` |
 
 ## Troubleshooting
 
@@ -262,7 +305,8 @@ Prepared textures are in `~/.cache/rtd-sim`, which you can delete at any time.
 | Text and buttons are too small or too large | "Text size" in Settings |
 | Low frame rate | A lower quality, or a resolution scale of 50% |
 | No sound | Add `pipewire-alsa` or `pulseaudio-alsa` |
-| Settings which stop the game from starting | Rename `~/.config/rtd-sim` |
+| Windows shows no window | Install the newest graphics driver, and look at the end of `%APPDATA%\rtd-sim\rtd-sim.log` |
+| Settings which stop the game from starting | Rename the [settings folder](#updating) |
 
 ## Known problems
 
@@ -273,8 +317,8 @@ Prepared textures are in `~/.cache/rtd-sim`, which you can delete at any time.
 
 ## Reporting a problem
 
-Send the output of `rtd-sim --version`, and these files from
-`~/.config/rtd-sim`:
+Send the output of `rtd-sim --version`, and these files from the
+[settings folder](#updating):
 
 - `rtd-sim.log` describes the last run: the computer, the settings, the frame
   rate every 30 seconds, and any crash.  `rtd-sim.old.log` is from the run

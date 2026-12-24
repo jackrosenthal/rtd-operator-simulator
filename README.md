@@ -41,9 +41,16 @@ settings, the benchmark, and problem reports.
 
 ### Files
 
-Settings, the career record, the shift in progress, the log, and screenshots are
-in `~/.config/rtd-sim`, or in `$RTD_SIM_CONFIG`.  Prepared textures are in
-`~/.cache/rtd-sim`.
+[docs/PLAYING.md](docs/PLAYING.md#updating) lists the folders.  `$RTD_SIM_CONFIG`
+replaces the settings folder.
+
+## Releasing
+
+Push a tag, e.g., `v0.2.1`.  `.forgejo/workflows/release.yml` builds downloads
+for Linux, Windows, and macOS, each with the newest `data-N.*` release inside,
+where N is `FORMAT_VERSION` in `crates/core/src/pack.rs`.  The release appears
+when all three are attached.  To try a build without a release, start the
+workflow by hand.
 
 ## Running without a window
 
