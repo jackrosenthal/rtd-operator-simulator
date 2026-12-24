@@ -84,7 +84,7 @@ arrangement carries the label given with each cab.
 
 | | Seat point, `s` | Left of center line | Seat point above ground | Eye above seat point |
 |---|---|---|---|---|
-| Gillig, New Flyer | 1.45 (**I**, from the operator's window) | 0.62 | 1.05 | 0.75 |
+| Gillig, New Flyer | 1.18 (**I**: photos of 6095 put the eye about 0.77 m behind the front edge of the operator's window) | 0.62 | 1.05 | 0.75 |
 | MCI | 1.35 | 0.65 | 1.35 | 0.75 |
 | BYD | 1.10 | -0.62 (right side) | 1.10 | 0.75 |
 | Cutaway | 2.00 | 0.50 | 1.15 | 0.70 |
@@ -99,7 +99,7 @@ RTD fits the same operator equipment across the fleet.  **C** [Trailblazer][tb]
 |---|---|---|
 | Operator barrier | Clear plexiglass door with a latch, on the aisle side | (0.0, -0.45), from z -0.1 to 1.1 |
 | Vehicle computer | INIT COPILOTpc2 with a TOUCHmon touch screen | (0.55, -0.42, 0.40) |
-| Handset | In a cradle, with a transmit button.  On the 40-foot Gillig, on the left pillar between the side window and the windshield: **C**, photo of 6095 in `bus-driver-area` | (1.14, 0.53, 0.50) |
+| Handset | In a cradle, with a transmit button.  On the 40-foot Gillig, on the left pillar between the side window and the windshield: **C**, photo of 6095 in `bus-driver-area` | (0.86, 0.50, 0.43) |
 | Farebox | Keypad and ticket printer facing the operator | (0.75, -0.75, 0.10) |
 | Card validator | Reader facing the door | (0.80, -1.10, 0.35) |
 | Interior mirror | Wide, above the windshield | (0.85, -0.35, 1.05) |

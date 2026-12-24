@@ -1135,51 +1135,119 @@ impl Cab<'_> {
         crate::bus::common::screen(self.m, self.detail, name, center, normal, size, pixels, led)
     }
 
-    /// Radio handset in a cradle, with a coiled cord.  `turn` is the angle
-    /// from straight back toward the middle of the bus.
+    /// Dispatch telephone, hung over a cradle.  `at` is the middle of the
+    /// handset, 0.056 m in front of the wall behind the cradle.  `turn` is
+    /// the angle from straight back toward the middle of the bus.
     pub fn handset(&mut self, at: Vec3, turn: f32) {
         let c = self.place.at(at.x, at.y, at.z);
         let xf = Affine3A::from_rotation_translation(
             Quat::from_rotation_z(PI + turn * self.place.side),
             c,
         );
+        // Local x points away from the wall, and z up.
         self.part("cab.cradle", Some(0), xf, |b| {
-            b.set(Mat::Satin, 0x17181a);
-            b.block(v3(-0.03, -0.035, -0.10), v3(-0.012, 0.035, 0.10), 0.006);
-            let mut cord = Vec::new();
-            for k in 0..150 {
-                let t = k as f32 / 149.0;
-                let a = t * 26.0 * TAU;
-                let sag = (t * PI).sin() * 0.16;
-                cord.push(v3(
-                    0.012 + a.cos() * 0.007 - 0.03 * t,
-                    0.02 * t + a.sin() * 0.007,
-                    -0.10 - sag,
-                ));
+            b.set(Mat::Satin, 0x5c6064);
+            b.block(v3(-0.056, -0.031, -0.090), v3(-0.052, 0.031, 0.150), 0.001);
+            for y in [-0.031, 0.028] {
+                b.block(v3(-0.054, y, -0.056), v3(-0.026, y + 0.003, 0.046), 0.001);
             }
-            b.tube(&cord, 0.0022, 6);
+            b.block(v3(-0.056, -0.031, 0.147), v3(-0.020, 0.031, 0.150), 0.001);
+            b.set(Mat::Matte, 0x141517);
+            b.block(v3(-0.052, -0.027, -0.054), v3(-0.010, 0.027, 0.044), 0.004);
+            b.block(v3(-0.052, -0.022, 0.124), v3(-0.024, 0.022, 0.146), 0.003);
+            // Lips which carry the ear and mouth pieces.
+            for z in [0.048, -0.066] {
+                b.block(v3(-0.052, -0.029, z), v3(-0.026, 0.029, z + 0.006), 0.002);
+            }
+            b.set(Mat::Satin, 0xd9d8d0);
+            b.block(v3(-0.048, -0.008, 0.120), v3(-0.004, 0.008, 0.128), 0.003);
+            b.block(v3(-0.030, -0.004, 0.044), v3(-0.024, 0.004, 0.058), 0.001);
+            b.set(Mat::Chrome, 0xc4c6c8);
+            for (y, z) in [
+                (-0.021, 0.137),
+                (0.021, 0.137),
+                (-0.021, -0.080),
+                (0.021, -0.080),
+            ] {
+                let head = [(0.0048, 0.0), (0.0044, 0.0016), (0.0, 0.0026)];
+                b.lathe(v3(-0.052, y, z), Vec3::X, &head, 12);
+            }
         });
         let node = self.part("control.handset", Some(0), xf, |b| {
-            b.set(Mat::Satin, 0x111214);
-            b.block(v3(0.0, -0.022, -0.075), v3(0.022, 0.022, 0.075), 0.010);
-            for z in [-0.085, 0.085] {
-                b.block(
-                    v3(-0.012, -0.027, z - 0.026),
-                    v3(0.026, 0.027, z + 0.026),
-                    0.012,
-                );
-            }
-            b.set(Mat::Matte, 0x8a2a24);
-            b.block(v3(0.020, 0.017, -0.025), v3(0.026, 0.026, 0.02), 0.003);
+            b.set(Mat::Satin, 0x101113);
+            // Bowed grip, thicker toward the ends.
+            let sides = 28;
+            let rows: Vec<Vec<Vec3>> = (0..=24)
+                .map(|k| {
+                    let t = k as f32 / 12.0 - 1.0;
+                    // Rounds the ends over.
+                    let round = (1.0 - ((t.abs() - 0.90) / 0.10).max(0.0).powi(2))
+                        .max(0.0)
+                        .sqrt();
+                    let (wide, thick) = (0.0250 + 0.0025 * t * t, 0.0105 + 0.0035 * t * t);
+                    let x = 0.032 - 0.015 * t * t;
+                    (0..=sides)
+                        .map(|j| {
+                            let (sin, cos) = (j as f32 / sides as f32 * TAU).sin_cos();
+                            let soft = |v: f32| v.signum() * v.abs().powf(0.42);
+                            v3(
+                                x + soft(cos) * thick * round,
+                                soft(sin) * wide * round,
+                                0.122 * t,
+                            )
+                        })
+                        .collect()
+                })
+                .collect();
+            b.grid(&rows, |i, j| v2(j as f32 * 0.004, i as f32 * 0.010));
+            let ear = [
+                (0.0, -0.001),
+                (0.017, 0.0),
+                (0.0245, 0.003),
+                (0.0265, 0.010),
+                (0.0255, 0.030),
+                (0.021, 0.046),
+            ];
+            b.lathe(v3(-0.027, 0.0, 0.088), Vec3::X, &ear, 28);
+            let mouth = [
+                (0.0, -0.002),
+                (0.013, 0.0),
+                (0.022, 0.005),
+                (0.0260, 0.014),
+                (0.0245, 0.032),
+                (0.020, 0.046),
+            ];
+            b.lathe(v3(-0.030, 0.0, -0.092), Vec3::X, &mouth, 28);
+            // Transmit bar, under the fingers.
+            b.set(Mat::Matte, 0x2c2e31);
+            b.block(v3(0.010, -0.009, -0.040), v3(0.020, 0.009, 0.036), 0.004);
+            b.set(Mat::Rubber, 0x0c0d0e);
+            b.lathe(
+                v3(0.016, 0.0, -0.142),
+                Vec3::Z,
+                &[(0.0034, 0.0), (0.0052, 0.004), (0.0062, 0.026)],
+                14,
+            );
+        });
+        self.part("cab.cord", Some(0), xf, |b| {
+            b.set(Mat::Rubber, 0x0c0d0e);
+            let loop_ = [
+                v3(0.016, 0.0, -0.138),
+                v3(0.016, 0.004, -0.205),
+                v3(-0.014, 0.010, -0.230),
+                v3(-0.046, 0.012, -0.200),
+                v3(-0.046, 0.012, -0.088),
+            ];
+            b.tube(&fillet(&loop_, 0.022, 6), 0.003, 10);
         });
         self.control(
             "handset",
-            "Radio handset",
+            "Dispatch telephone",
             node,
             Vec3::ZERO,
-            v3(0.03, 0.03, 0.115),
+            v3(0.045, 0.03, 0.125),
             ControlKind::Button,
-            Motion::Slide(v3(0.03, 0.0, 0.02)),
+            Motion::Slide(v3(0.05, 0.0, 0.02)),
         );
     }
 
