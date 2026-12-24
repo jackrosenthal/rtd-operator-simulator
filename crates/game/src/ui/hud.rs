@@ -906,7 +906,7 @@ pub fn duties(ctx: &Context, sim: &mut Sim, status: &Status, open: &mut Panel) {
             inspection(ui, sim, &mut act);
         }
         ui.separator();
-        if theme::secondary(ui, "Skip this part") {
+        if theme::secondary(ui, sim.skips()) {
             skip = true;
         }
     });

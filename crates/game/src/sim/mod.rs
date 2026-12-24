@@ -1824,13 +1824,39 @@ impl Sim {
         }
     }
 
-    /// Jumps past the current phase.
+    /// Whether the bus stands ready to leave, so that no layover remains to
+    /// skip.
+    fn ready(&self) -> bool {
+        matches!(self.ops.phase(), Phase::Layover { trip } if self.leg.kind == LegKind::Trip(trip)
+            && self.time >= f64::from(self.ops.trip_plan(trip).start().0) - READY_EARLY)
+    }
+
+    /// What `skip` leaves out, as a command.
+    pub fn skips(&self) -> &'static str {
+        match self.ops.phase() {
+            Phase::Layover { .. } if self.ready() => "Skip this trip",
+            Phase::Layover { .. } => "Skip the layover",
+            Phase::InService { .. } => "Skip the rest of this trip",
+            _ => "Skip this part",
+        }
+    }
+
+    /// Whether `skip` leaves out stops with customers.
+    pub fn skips_stops(&self) -> bool {
+        self.ready() || matches!(self.ops.phase(), Phase::InService { .. })
+    }
+
+    /// Jumps past the current phase, or past the trip once the layover ends.
     pub fn skip(&mut self) {
         let before = self.ops.phase();
         if before == Phase::Complete {
             return;
         }
-        self.act(Action::SkipPhase);
+        self.act(if self.ready() {
+            Action::SkipTrip
+        } else {
+            Action::SkipPhase
+        });
         self.end_riding();
         match self.ops.phase() {
             Phase::Layover { trip } | Phase::InService { trip } => {

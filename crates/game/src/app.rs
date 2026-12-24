@@ -636,12 +636,7 @@ impl Game {
             .trip_plan()
             .map(|t| format!("Route {} to {}", t.route, t.headsign))
             .unwrap_or_default();
-        let skip = match p.sim.ops.phase() {
-            Phase::InService { .. } => "Skip the rest of this trip",
-            Phase::Layover { .. } => "Skip the layover",
-            _ => "Skip this part",
-        };
-        let chosen = screens::pause(ui, &place, skip);
+        let chosen = screens::pause(ui, &place, p.sim.skips());
         match chosen.or(resume.then_some(PauseChoice::Continue))? {
             PauseChoice::Continue => {}
             PauseChoice::Settings => return Some(Screen::PauseSettings),

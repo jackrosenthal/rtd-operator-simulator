@@ -463,6 +463,8 @@ pub enum Action {
     /// Jumps past the current phase.  The game treats the phase's duties as
     /// done, and grades none of them.
     SkipPhase,
+    /// Leaves the whole trip out, also before the departure.
+    SkipTrip,
 }
 
 /// What the destination signs show.
