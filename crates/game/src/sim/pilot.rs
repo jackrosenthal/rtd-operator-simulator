@@ -495,8 +495,7 @@ impl Pilot {
             None if bend > 0.0 => {
                 let coming = [3.0, 6.0, 9.0].map(|ahead| course.curvature((s + ahead).min(end)));
                 let coming = coming.into_iter().fold(0.0, f64::max);
-                let free = goal.beside.map_or(f64::INFINITY, |b| b - half - 0.2);
-                -(0.3 * trail * trail * coming).min(1.6).min(free.max(0.0))
+                -(0.3 * trail * trail * coming).min(1.6)
             }
             None => (0.3 * trail * trail * -bend).min(1.6),
         };
@@ -504,6 +503,11 @@ impl Pilot {
             ((least - out).min(half) + (most - out).max(-half)) / 2.0 + out
         } else {
             wide.clamp(least, most)
+        };
+        // Brushing the curb on the left is better than touching a bus.
+        let wide = match goal.beside {
+            Some(b) if bend > 0.0 => wide.max((half + 0.2 - b).min(0.0)),
+            _ => wide,
         };
         tracing::trace!(s, least, most, wide, bend, cut, arriving, "swing");
         // The front door has to come up to the curb in the end.
