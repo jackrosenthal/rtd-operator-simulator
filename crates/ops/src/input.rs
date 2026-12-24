@@ -201,6 +201,8 @@ pub struct Cabin {
     pub full: bool,
     /// Customers who need care and have yet to sit or hold on.
     pub vulnerable_unseated: u16,
+    /// Somebody stands in the aisle.
+    pub standees: bool,
     pub stop_requested: bool,
     pub seat_belt: Option<bool>,
     pub in_seat: bool,
@@ -213,6 +215,7 @@ impl Default for Cabin {
             aboard: 0,
             full: false,
             vulnerable_unseated: 0,
+            standees: false,
             stop_requested: false,
             seat_belt: None,
             in_seat: true,

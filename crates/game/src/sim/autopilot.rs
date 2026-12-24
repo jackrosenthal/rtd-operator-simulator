@@ -343,7 +343,8 @@ impl Autopilot {
                 let usual = if long { 6.0 } else { 4.0 };
                 let fast = f64::from(u8::from(speed > 17.0));
                 match sim.road() {
-                    RoadCondition::Dry | RoadCondition::Wet => usual + fast,
+                    RoadCondition::Dry if !sim.standees() => usual + fast,
+                    RoadCondition::Dry | RoadCondition::Wet => usual + fast + 1.0,
                     _ => 8.5,
                 }
             },

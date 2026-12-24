@@ -304,6 +304,25 @@ cite = "A38, 33 says more in bad weather; the distance is a game setting"
 explanation = "Stopping on snow takes several times the distance.  Double the usual gap."
 
 [[rule]]
+id = "following-room"
+title = "Leave more room in rain or with customers standing"
+category = "driving"
+trigger = "following_vehicle"
+require = [
+    { metric = "headway", op = ">=", value = 5, unit = "s", when = ["extra_room", "not_articulated", "speed_40_or_less"] },
+    { metric = "headway", op = ">=", value = 6, unit = "s", when = ["extra_room", "not_articulated", "speed_over_40"] },
+    { metric = "headway", op = ">=", value = 7, unit = "s", when = ["extra_room", "articulated", "speed_40_or_less"] },
+    { metric = "headway", op = ">=", value = 8, unit = "s", when = ["extra_room", "articulated", "speed_over_40"] },
+]
+severity = "counseling"
+severity_stated = false
+basis = "rtd"
+confidence = "inferred"
+source = "trailblazer"
+cite = "A38, 33, and 66 say more in bad weather and with standing customers; one second is a game setting"
+explanation = "Rain makes stops longer, and hard braking throws customers who stand.  Leave a second more than usual."
+
+[[rule]]
 id = "road-closed"
 title = "Stay off a closed road"
 category = "driving"

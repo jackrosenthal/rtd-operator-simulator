@@ -1451,6 +1451,11 @@ impl Sim {
         airport(usize::from(r.journey.destination)) || airport(usize::from(r.journey.origin))
     }
 
+    /// Whether somebody stands in the aisle.
+    pub fn standees(&self) -> bool {
+        self.riders.aboard(PLAYER).any(|r| r.standing.is_some())
+    }
+
     fn step_ops(&mut self) {
         let cabin = self.riders.cabin(PLAYER);
         let load = cabin.map_or(0, |c| c.load);
@@ -1468,6 +1473,7 @@ impl Sim {
             aboard: load as u16,
             full: self.riders.fullness(PLAYER) == Some(people::Fullness::Full),
             vulnerable_unseated: unseated as u16,
+            standees: self.standees(),
             stop_requested: cabin.is_some_and(|c| c.stop_requested),
             seat_belt: None,
             in_seat: self.foot.is_none() && !self.porter.busy(),

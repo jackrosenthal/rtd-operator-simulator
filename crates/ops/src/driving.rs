@@ -590,6 +590,10 @@ impl Driving {
                             job.vehicle.class == VehicleClass::ArticulatedBus,
                         )
                         .tag("road_slick", slick)
+                        .tag(
+                            "extra_room",
+                            around.surface == RoadSurface::Wet || o.cabin.standees,
+                        )
                         .tag("speed_over_40", fast)
                         .tag("speed_40_or_less", !fast),
                 ));
