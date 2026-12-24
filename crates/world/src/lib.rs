@@ -36,7 +36,7 @@ use rtd_core::world::*;
 use rtd_core::{files, pack};
 
 pub use lanes::LaneHit;
-pub use obstacles::{Obstacle, ObstacleKind, Obstacles};
+pub use obstacles::{Obstacle, ObstacleKind, Obstacles, prop_size};
 pub use path::{ControlPoint, RoadPath, Turn};
 pub use rail::{RailPath, Switch, SwitchKind, TrackPoint};
 pub use route::{Driver, Route};

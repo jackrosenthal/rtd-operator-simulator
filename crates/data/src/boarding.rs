@@ -2,6 +2,7 @@
 //! board, as wheels and feet meet the two in the game.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::f64::consts::PI;
 use std::fmt::Write;
 use std::ops::RangeInclusive;
 use std::path::Path;
@@ -15,6 +16,7 @@ use rtd_core::network::{Mode, Network, StopIx};
 use rtd_core::pack;
 use rtd_core::world::{RailKind, Tile};
 use rtd_world::surface::{Ground, Hit, SurfaceBuilder, TileSurface, ribbon};
+use rtd_world::{ObstacleKind, Obstacles};
 use tracing::info;
 
 use crate::geom;
@@ -406,5 +408,89 @@ pub fn check(data: &Path) -> Result<()> {
         )?;
     }
     pack::replace(&data.join("cache/boarding-report.tsv"), text.as_bytes())?;
+    Ok(())
+}
+
+/// Lists trees and poles in the way of a bus that pulls up to a stop, nearest to
+/// the pavement first.
+pub fn curbside(data: &Path) -> Result<()> {
+    const APART: f64 = 0.45;
+    const STEP: f64 = 0.05;
+    let net: Network = pack::load(&data.join("pack/network.bin"))?;
+    let builder = SurfaceBuilder::new(
+        Arc::new(pack::load(&data.join("pack/roads.bin"))?),
+        Arc::new(pack::load(&data.join("pack/rails.bin"))?),
+    )
+    .with_stored(data);
+    let mut groups: BTreeMap<(i32, i32), Vec<Call>> = BTreeMap::new();
+    for c in calls(&net).into_iter().filter(|c| c.mode == Mode::Bus) {
+        let id = TileId::containing(c.p);
+        groups.entry((id.x, id.y)).or_default().push(c);
+    }
+    let groups: Vec<_> = groups.into_values().collect();
+    let found: Vec<(f64, DVec2, ObstacleKind, StopIx)> = groups
+        .into_par_iter()
+        .flat_map_iter(|group| {
+            let mut near = Near {
+                data,
+                builder: &builder,
+                tiles: HashMap::new(),
+            };
+            let mut solids: HashMap<TileId, Option<Obstacles>> = HashMap::new();
+            let mut out: BTreeMap<[i64; 2], (f64, DVec2, ObstacleKind, StopIx)> = BTreeMap::new();
+            for c in group {
+                let mut posts = Vec::new();
+                let middle = c.p - c.dir * 8.0;
+                let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+                let ids: HashSet<TileId> = corners
+                    .iter()
+                    .map(|&q| TileId::containing(middle + DVec2::from(q) * 22.0))
+                    .collect();
+                for id in ids {
+                    let solid = solids.entry(id).or_insert_with(|| {
+                        let t: Tile = pack::load(&pack::tile_path(data, id)).ok()?;
+                        Some(Obstacles::new(&t, vec![]))
+                    });
+                    if let Some(solid) = solid {
+                        solid.near(middle, 22.0, &mut |o| posts.push(*o));
+                    }
+                }
+                posts.retain(|o| {
+                    let off = o.a - c.p;
+                    matches!(o.kind, ObstacleKind::Tree | ObstacleKind::Pole)
+                        && (-20.0..6.0).contains(&off.dot(c.dir))
+                        && (0.0..7.0).contains(&-off.dot(geom::left(c.dir)))
+                });
+                for o in posts {
+                    let mut paved = |d: f64| {
+                        (0..16).any(|i| {
+                            let p = o.a + DVec2::from_angle(f64::from(i) * PI / 8.0) * d;
+                            near.ground(p, c.z, 3.0).is_some_and(|h| paved(h.ground))
+                        })
+                    };
+                    let steps = ((o.radius + APART) / STEP).ceil() as u32;
+                    let gap = (0..steps).map(|i| f64::from(i) * STEP).find(|&d| paved(d));
+                    if let Some(gap) = gap {
+                        let key = [(o.a.x * 10.0) as i64, (o.a.y * 10.0) as i64];
+                        out.insert(key, (gap - o.radius, o.a, o.kind, c.stop));
+                    }
+                }
+            }
+            out.into_values()
+        })
+        .collect();
+    let mut found = found;
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    println!(
+        "{} trees and poles within {APART} m of the pavement",
+        found.len()
+    );
+    for (gap, p, kind, stop) in found {
+        let (lat, lon) = geo::unproject(p);
+        println!(
+            "{gap:.2} m  {kind:?}  {lat:.6},{lon:.6}  {}",
+            net.stops[stop.ix()].name
+        );
+    }
     Ok(())
 }

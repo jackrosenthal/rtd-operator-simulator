@@ -26,6 +26,9 @@ pub enum Inspect {
     /// Compare the road or track with the ground where people board, at every
     /// stop, and list the stops with a step that no real curb has.
     Boarding,
+    /// List the trees and poles which stand closer to the pavement than 0.45 m
+    /// where buses pull up to stops.
+    Curbside,
     /// Show where shapes run back over themselves.
     Folds {
         /// List the matched roads around each place.
@@ -151,6 +154,7 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
         Inspect::Route { name } => route(data, &network(data)?, &name),
         Inspect::Tracks => crate::tracks::report(data),
         Inspect::Boarding => crate::boarding::check(data),
+        Inspect::Curbside => crate::boarding::curbside(data),
         Inspect::Folds { legs } => crate::folds::report(data, legs),
         Inspect::Junctions { at, radius } => {
             let at = at.map(|a| center(&network(data)?, &a)).transpose()?;

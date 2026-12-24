@@ -178,7 +178,8 @@ fn line_size(kind: LineKind) -> Option<(f64, f64)> {
     })
 }
 
-fn prop_size(kind: &PropKind) -> Option<(f64, f64, ObstacleKind)> {
+/// Radius and height of the solid part of a prop.
+pub fn prop_size(kind: &PropKind) -> Option<(f64, f64, ObstacleKind)> {
     use ObstacleKind::{Furniture, Pole, Tree};
     Some(match *kind {
         PropKind::Tree { height, .. } => ((height as f64 * 0.02).max(0.08), height as f64, Tree),

@@ -12,6 +12,7 @@ use rtd_core::network::Mode;
 use rtd_core::signals::{Pole, measured};
 use rtd_core::world::*;
 use rtd_world::surface::halls::indoors;
+use rtd_world::{ObstacleKind, prop_size};
 
 use super::{Env, Site};
 use crate::amenities::{self, Amenities, Shelter};
@@ -41,10 +42,36 @@ impl Placer<'_> {
 
     fn ground(&mut self, p: DVec2, facing: DVec2, kind: PropKind) {
         if self.env.input.mask.contains(&TileId::containing(p)) {
+            let p = post(&kind).map_or(p, |radius| {
+                let back = |setback| self.env.set_back(p, radius, setback);
+                back(self.env.setback(p)).or(back(0.6)).unwrap_or(p)
+            });
             let z = self.env.grader.surface(p);
             self.put(p, z, facing, kind);
         }
     }
+}
+
+/// Radius of a pole that stands behind a curb.
+fn post(kind: &PropKind) -> Option<f64> {
+    use PropKind::*;
+    let curbside = matches!(
+        kind,
+        StreetLight
+            | TrafficSignal
+            | PowerPole
+            | GuideSign { .. }
+            | Flagpole
+            | CrossingGate
+            | Hydrant
+            | StopSign
+            | YieldSign
+            | SpeedLimit { .. }
+            | StreetNameSign { .. }
+            | OneWaySign
+            | BusShoulderSign
+    );
+    curbside.then(|| prop_size(kind).map(|s| s.0)).flatten()
 }
 
 fn prop(p: DVec2, z: f64, facing: DVec2, kind: PropKind) -> Prop {
@@ -188,7 +215,7 @@ fn trees(out: &mut Placer) -> Result<()> {
         let cell = (p / 2.5).round();
         let (x, y) = (cell.x as i64, cell.y as i64);
         let taken = (-1..=1).any(|dx| (-1..=1).any(|dy| seen.contains(&(x + dx, y + dy))));
-        if !taken && !env.on_street(p, 0.3) {
+        if !taken && !env.on_street(p, -1.0) {
             seen.insert((x, y));
             out.ground(p, DVec2::X, tree(h, c));
         }
@@ -825,6 +852,28 @@ pub fn scatter(env: &Env, id: TileId, terrain: &[f32], lines: &[Line], props: &m
             }
         }
     }
+}
+
+/// Moves trunks back from the curbs, and drops trees which have no room.
+/// Returns how many it moved and dropped.
+pub fn clear_curbs(env: &Env, props: &mut Vec<Prop>) -> [usize; 2] {
+    let (all, mut moved) = (props.len(), 0);
+    props.retain_mut(|q| {
+        let Some((radius, _, ObstacleKind::Tree)) = prop_size(&q.kind) else {
+            return true;
+        };
+        let p = DVec2::new(q.pos[0].into(), q.pos[1].into());
+        let Some(to) = env.set_back(p, radius, env.setback(p)) else {
+            return false;
+        };
+        if to != p {
+            let z = env.grader.surface(to);
+            q.pos = [to.x as f32, to.y as f32, z as f32];
+        }
+        moved += usize::from(to != p);
+        true
+    });
+    [moved, all - props.len()]
 }
 
 /// Plants the trees which lidar shows, and gives those of the inventories the

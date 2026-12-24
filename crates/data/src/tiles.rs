@@ -7,6 +7,7 @@ mod props;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use anyhow::Result;
 use glam::{DVec2, FloatExt};
@@ -69,6 +70,8 @@ struct Env<'a> {
     footprints: Vec<Footprint>,
     footprint_ix: RTree<BoxIx>,
     streets: SegIndex,
+    /// Signs of bus stops, and the ways the buses face.
+    stops: RTree<GeomWithData<[f64; 2], DVec2>>,
     /// Bridges and tunnels, by their place in the graph.
     spans: SegIndex,
     zones: areas::Zones,
@@ -88,6 +91,52 @@ impl Env<'_> {
                 let half = self.input.roads.edges[s.id as usize].attr.width() as f64 / 2.0;
                 geom::seg_dist(p, s.a, s.b).0 < half + margin
             })
+    }
+
+    /// Meters which trunks and poles keep from the curb face.  Most stand 2 ft
+    /// back, and stops keep room for the front door and for the bus's corners.
+    fn setback(&self, p: DVec2) -> f64 {
+        const USUAL: f64 = 0.6;
+        const BESIDE_BUS: f64 = 1.0;
+        const PAD: f64 = 2.4;
+        self.stops
+            .locate_within_distance(p.to_array(), 15.0 * 15.0)
+            .map(|s| {
+                let off = p - DVec2::from(*s.geom());
+                let (ahead, right) = (off.dot(s.data), -off.dot(geom::left(s.data)));
+                match ahead {
+                    _ if !(-3.0..4.0).contains(&right) => USUAL,
+                    -2.0..1.0 => PAD,
+                    -14.0..2.0 => BESIDE_BUS,
+                    _ => USUAL,
+                }
+            })
+            .fold(USUAL, f64::max)
+    }
+
+    /// Moves a trunk or pole straight back from the curbs until `setback`
+    /// is clear, or returns `None` where no room is near.
+    fn set_back(&self, p: DVec2, radius: f64, setback: f64) -> Option<DVec2> {
+        const FAR: f64 = 2.5;
+        let mut q = p;
+        for _ in 0..4 {
+            let short = self
+                .streets
+                .locate(geom::around(q, 16.0 + setback + radius))
+                .map(|s| {
+                    let half = f64::from(self.input.roads.edges[s.id as usize].attr.width()) / 2.0;
+                    let (d, t) = geom::seg_dist(q, s.a, s.b);
+                    let out = (q - s.a.lerp(s.b, t)).normalize_or(geom::left(s.b - s.a));
+                    (half + setback + radius - d, out)
+                })
+                .max_by(|a, b| a.0.total_cmp(&b.0));
+            match short {
+                Some((by, out)) if by > 0.0 => q += out * (by + 0.02),
+                _ if q == p => return Some(p),
+                _ => return (q.distance(p) < FAR && !self.in_building(q, radius)).then_some(q),
+            }
+        }
+        None
     }
 
     /// Leaves streets out of a window of the land cover, so that they do not
@@ -321,6 +370,11 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
             .collect(),
     );
     let driven = driven(input.feed);
+    let stops = input.served.iter().flatten();
+    let stops = stops
+        .filter(|s| s.mode == Mode::Bus)
+        .map(|s| GeomWithData::new(s.p.to_array(), s.dir))
+        .collect();
     let in_view = |p: DVec2, r: f64| within(&driven, p, r);
     let zones = areas::Zones::new(input, grader, in_view, &footprints, &streets)?;
     let env = Env {
@@ -329,6 +383,7 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         footprints,
         footprint_ix,
         streets,
+        stops: RTree::bulk_load(stops),
         spans,
         zones,
         canopy: Canopy::open(input.sources)?,
@@ -403,8 +458,9 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
         })
         .collect();
     let data_dir = input.pack_dir.parent().unwrap_or(input.pack_dir);
-    jobs.into_par_iter()
-        .try_for_each(|(id, buildings, roads, rails, lines, mut props, holes)| {
+    let [moved, dropped] = [(); 2].map(|()| AtomicUsize::new(0));
+    jobs.into_par_iter().try_for_each(
+        |(id, buildings, roads, rails, lines, mut props, holes)| {
             let n = TERRAIN_CELLS as i32;
             let cell = TILE_SIZE / TERRAIN_CELLS as f64;
             let terrain: Vec<f32> = (0..=n)
@@ -415,6 +471,9 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
                 })
                 .collect();
             props::scatter(&env, id, &terrain, &lines, &mut props);
+            let [m, d] = props::clear_curbs(&env, &mut props);
+            moved.fetch_add(m, Relaxed);
+            dropped.fetch_add(d, Relaxed);
             let cover = env.landcover.as_ref().map_or(vec![], |l| {
                 let mut w = l.window(id.origin(), TILE_SIZE / COVER_SIDE as f64, COVER_SIDE);
                 env.hide_streets(&mut w);
@@ -437,7 +496,10 @@ pub fn build(input: &Inputs, grader: &Grader) -> Result<()> {
                 cover,
             };
             pack::save(&pack::tile_path(data_dir, id), &tile)
-        })
+        },
+    )?;
+    info!("curbs: {moved:?} trees moved back, and {dropped:?} without room dropped");
+    Ok(())
 }
 
 fn pack_building(env: &Env, f: &Footprint) -> Building {
