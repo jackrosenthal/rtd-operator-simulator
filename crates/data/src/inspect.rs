@@ -9,6 +9,7 @@ use rtd_core::geo::{self, TILE_SIZE, TileId};
 use rtd_core::network::*;
 use rtd_core::pack;
 use rtd_core::world::*;
+use rtd_world::surface::ribbon::travel;
 use tiny_skia::{
     Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform,
 };
@@ -102,6 +103,12 @@ pub enum Inspect {
     },
     /// List the roads that bus paths take against traffic, busiest first.
     Against,
+    /// List the nodes past which the lanes of a freeway step aside.
+    Swerves {
+        /// Least step to list, in meters.
+        #[arg(long, default_value_t = 0.9)]
+        least: f64,
+    },
     /// List the freeways whose surface looks different in aerial photos.
     Surfaces {
         #[arg(long, value_enum, default_value = "naip")]
@@ -265,6 +272,26 @@ pub fn run(data: &Path, cmd: Inspect) -> Result<()> {
             Ok(())
         }
         Inspect::Against => crate::against::report(data),
+        Inspect::Swerves { least } => {
+            let raw = std::fs::read(data.join("cache/graph.bin"))?;
+            let (roads, _): (crate::roads::Roads, crate::rails::Rails) =
+                postcard::from_bytes(&raw)?;
+            let graph = crate::build::pack_roads(&roads);
+            let mut found = crate::glide::swerves(&roads, &graph, least);
+            found.sort_by(|a, b| b.by.total_cmp(&a.by));
+            println!("step_m\tlat\tlon\tlanes\tclass\tname");
+            for f in found {
+                let (lat, lon) = geo::unproject(f.at);
+                let [a, b] = f.edges.map(|e| &roads.edges[e as usize].attr);
+                let lanes = [a, b].map(|e| e.lanes.iter().filter(|l| travel(l.kind)).count());
+                let name = a.name.or(b.name).map_or("", |n| &roads.names[n as usize]);
+                println!(
+                    "{:.2}\t{lat:.6}\t{lon:.6}\t{} to {}\t{:?}\t{name}",
+                    f.by, lanes[0], lanes[1], a.class
+                );
+            }
+            Ok(())
+        }
         Inspect::Surfaces { source } => {
             let raw = std::fs::read(data.join("cache/graph.bin"))?;
             let (roads, _): (crate::roads::Roads, crate::rails::Rails) =

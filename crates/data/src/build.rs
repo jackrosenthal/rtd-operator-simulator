@@ -38,7 +38,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 34;
+const GRAPH_VERSION: u32 = 35;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -1563,7 +1563,7 @@ fn simplified(pts: &[DVec2], z: &[f64]) -> Vec<[f32; 3]> {
         .collect()
 }
 
-fn pack_roads(roads: &Roads) -> RoadGraph {
+pub fn pack_roads(roads: &Roads) -> RoadGraph {
     RoadGraph {
         nodes: roads
             .nodes
@@ -1762,6 +1762,9 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
         );
         let wide = shoulders::needed(&pack_roads(&roads))?;
         lanes::widen(&mut roads, &wide);
+        let graph = pack_roads(&roads);
+        let grown = glide::lengthen(&mut roads, &graph);
+        info!("{grown} short pieces of freeways beside forks lengthened");
         let graph = pack_roads(&roads);
         info!(
             "{} roads of freeways straightened",
