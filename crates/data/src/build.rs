@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use glam::{DVec2, DVec3};
 use rayon::prelude::*;
 use rtd_core::curbs::{Bay, measured};
@@ -1634,15 +1634,29 @@ fn realign(osm: &mut Osm) -> Result<()> {
     #[derive(serde::Deserialize)]
     struct File {
         realigned: Vec<Realigned>,
+        redrawn: Vec<Redrawn>,
     }
     #[derive(serde::Deserialize)]
     struct Realigned {
         ways: Vec<i64>,
         line: Vec<[f64; 2]>,
+        #[serde(default)]
+        part: bool,
+    }
+    #[derive(serde::Deserialize)]
+    struct Redrawn {
+        way: i64,
+        line: Vec<[f64; 2]>,
     }
     let file: File = toml::from_str(REALIGNED).context("parsing realigned-ways.toml")?;
+    let project =
+        |line: &[[f64; 2]]| -> Vec<DVec2> { line.iter().map(|p| project(p[0], p[1])).collect() };
+    for r in file.redrawn {
+        let line = project(&r.line);
+        redraw_way(osm, r.way, &line).with_context(|| format!("redrawing way {}", r.way))?;
+    }
     for r in file.realigned {
-        let line: Vec<DVec2> = r.line.iter().map(|p| project(p[0], p[1])).collect();
+        let line = project(&r.line);
         let nodes: HashSet<u32> = osm
             .ways
             .iter()
@@ -1656,10 +1670,51 @@ fn realign(osm: &mut Osm) -> Result<()> {
                 .map(|w| (geom::seg_dist(*p, w[0], w[1]), w))
                 .min_by(|a, b| a.0.0.total_cmp(&b.0.0));
             if let Some(((_, t), w)) = near {
-                *p = w[0].lerp(w[1], t);
+                let to = w[0].lerp(w[1], t);
+                if !(r.part && (to == line[0] || to == line[line.len() - 1])) {
+                    *p = to;
+                }
             }
         }
     }
+    Ok(())
+}
+
+/// Lays a way along `line` from end to end.
+fn redraw_way(osm: &mut Osm, way: i64, line: &[DVec2]) -> Result<()> {
+    // Parts of an extract may leave the way out.
+    let Some(w) = osm.ways.iter_mut().find(|w| w.id == way) else {
+        return Ok(());
+    };
+    let cum = geom::cumulative(line);
+    let (n, last) = (w.nodes.len(), cum.len() - 1);
+    ensure!(n >= 2 && last >= 1, "too short");
+    let mut along: Vec<(f64, u32)> = Vec::new();
+    for (i, &node) in w.nodes.iter().enumerate() {
+        let p = &mut osm.pos[node as usize];
+        let s = match i {
+            0 => 0.0,
+            i if i + 1 == n => cum[last],
+            _ => {
+                let near = line.windows(2).zip(&cum).map(|(w, s)| {
+                    let (d, t) = geom::seg_dist(*p, w[0], w[1]);
+                    (d, s + t * w[0].distance(w[1]))
+                });
+                near.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(0.0, |n| n.1)
+            }
+        };
+        ensure!(along.last().is_none_or(|a| a.0 < s), "nodes out of order");
+        *p = geom::point_at(line, &cum, s).0;
+        along.push((s, node));
+    }
+    for (p, &s) in line.iter().zip(&cum) {
+        if along.iter().all(|a| (a.0 - s).abs() > 1.0) {
+            along.push((s, osm.pos.len() as u32));
+            osm.pos.push(*p);
+        }
+    }
+    along.sort_by(|a, b| a.0.total_cmp(&b.0));
+    w.nodes = along.into_iter().map(|a| a.1).collect();
     Ok(())
 }
 

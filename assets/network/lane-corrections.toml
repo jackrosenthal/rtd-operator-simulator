@@ -522,7 +522,7 @@ place = "Boulder, at Walnut Street: walks reach out to the lane"
 
 [[lanes]]
 street = ""
-from = [39.9063618, -105.0861515]
+from = [39.9063230, -105.0860970]
 to = [39.9069017, -105.0865864]
 lanes = "<drive 4.0 >drive 4.0"
 source = "DRAPP"

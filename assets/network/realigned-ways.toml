@@ -1,5 +1,8 @@
 # Ways which OpenStreetMap draws in the wrong place.  Every node of `ways` moves
-# to the closest point of `line`.
+# to the closest point of `line`.  Where the line covers only a `part`, nodes past
+# either end stay.
+#
+# A `redrawn` way runs along `line` from end to end, in the way's direction.
 
 [[realigned]]
 place = "Downtown Boulder Station, bus lane through the hall"
@@ -246,10 +249,26 @@ confidence = "inferred"
 source = "1.4 to 1.5 m from the platform edges in OpenStreetMap, where a train just clears them"
 
 [[realigned]]
+place = "US 36 & Broomfield Station, loop past Gates G and D"
+ways = [368958714, 1189132188]
+part = true
+line = [
+  [39.9066660, -105.0861770],
+  [39.9065960, -105.0861220],
+  [39.9065120, -105.0860660],
+  [39.9064350, -105.0860370],
+  [39.9063580, -105.0860550],
+  [39.9063020, -105.0861220],
+  [39.9062810, -105.0862220],
+]
+confidence = "inferred"
+source = "Middle of the pavement between the curbs in DRAPP 2022; same layout in Esri 2025"
+
+[[realigned]]
 place = "US 36 & Broomfield Station, road past Gates E and F"
 ways = [579964325]
 line = [
-  [39.9063618, -105.0861515],
+  [39.9063230, -105.0860970],
   [39.9066004, -105.0863166],
   [39.9069017, -105.0865864],
 ]
@@ -265,3 +284,23 @@ line = [
 ]
 confidence = "confirmed"
 source = "Middle of the pavement in DRAPP 2022; a tree hides the west curb"
+
+[[redrawn]]
+place = "28th Street onto Canyon Boulevard in Boulder, right turn lane"
+way = 327087714
+line = [
+  [40.0177402, -105.2584728],
+  [40.0177041, -105.2584957],
+  [40.0176601, -105.2585348],
+  [40.0176221, -105.2585713],
+  [40.0175873, -105.2586016],
+  [40.0175628, -105.2586261],
+  [40.0175368, -105.2586610],
+  [40.0175180, -105.2587043],
+  [40.0175020, -105.2587564],
+  [40.0174860, -105.2588137],
+  [40.0174680, -105.2588659],
+  [40.0174536, -105.2589128],
+]
+confidence = "confirmed"
+source = "Middle of the lane outside the island in DRAPP 2022; joins the streets farther out, so that the lane bends gently"
