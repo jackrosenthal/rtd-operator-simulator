@@ -641,6 +641,7 @@ pub fn build(
                     m,
                 );
                 if s.part == 0 {
+                    rocks::gullies(&mut out, input.tile, &drape, m);
                     yards.wear(&mut out, builder, input.tile, &drape, &plan.edges, m);
                 }
             }

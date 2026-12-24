@@ -133,7 +133,9 @@ fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
             wall(s, &path, skin, high, thick);
         }
         LineKind::RetainingWall => {
-            wall(s, &path, Surface::ConcreteWall.into(), 0.9, 0.35);
+            if !terrace(s, &path) {
+                wall(s, &path, Surface::ConcreteWall.into(), 0.9, 0.35);
+            }
         }
         LineKind::SoundWall { feet, wood } => {
             sound_wall(s, &path, f32::from(feet) * 0.3048, wood, &mut r);
@@ -310,6 +312,79 @@ fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) {
         s.near
             .quad(skin, [p - side, p + side, p + side + up, p - side + up]);
     }
+}
+
+/// A wall across a slope, with level soil behind.  Returns false where the
+/// ground is too flat to need one.
+fn terrace(s: &mut Site, path: &[Vec3]) -> bool {
+    const HIGH: f32 = 1.1;
+    const THICK: f32 = 0.3;
+    /// Farthest that the soil reaches back to meet the slope.
+    const REACH: f32 = 5.0;
+    let mut p = vec![path[0]];
+    for w in path.windows(2) {
+        let n = (w[0].distance(w[1]) / 2.0).ceil().max(1.0);
+        p.extend((1..=n as usize).map(|i| w[0].lerp(w[1], i as f32 / n)));
+    }
+    let last = p.len() - 1;
+    let left = |i: usize| {
+        let d = p[(i + 1).min(last)] - p[i.saturating_sub(1)];
+        d.truncate().normalize_or(Vec2::X).perp()
+    };
+    let origin = s.origin.as_vec3();
+    let ground = |q: Vec2, z: f32| s.ground(q + origin.truncate(), z + origin.z) - origin.z;
+    let rise = |i: usize| {
+        let at = |o: f32| ground(p[i].truncate() + left(i) * o, p[i].z);
+        (at(2.0) - at(-2.0)) / 4.0
+    };
+    let slope = (0..=last).map(rise).sum::<f32>() / p.len() as f32;
+    if slope.abs() < 0.12 {
+        return false;
+    }
+    let side = slope.signum();
+    let mut along = vec![0.0];
+    for w in p.windows(2) {
+        along.push(along[along.len() - 1] + w[0].distance(w[1]));
+    }
+    // Foot, front, and back of the wall's top, and the end of the soil.
+    let rows: Vec<[Vec3; 4]> = (0..=last)
+        .map(|i| {
+            let up = left(i) * side;
+            let end = along[i].min(along[last] - along[i]);
+            let mut top = p[i].z + 0.12 + (HIGH - 0.12) * (end / 4.0).min(1.0);
+            let step = 0.4;
+            let count = (REACH / step) as usize;
+            let soil = |k: usize| ground(p[i].truncate() + up * step * k as f32, p[i].z);
+            let meets = (1..=count).find(|&k| soil(k) >= top);
+            if meets.is_none() {
+                top = top.min(soil(count).max(p[i].z + 0.12));
+            }
+            let back = (step * meets.unwrap_or(count) as f32).max(THICK + 0.1);
+            let at = |o: f32, z: f32| (p[i].truncate() + up * o).extend(z);
+            [
+                at(0.0, p[i].z - 0.5),
+                at(0.0, top),
+                at(THICK, top),
+                at(back, top - 0.03),
+            ]
+        })
+        .collect();
+    let concrete = Skin::from(Surface::ConcreteWall);
+    let grass = Skin::from(Surface::GrassDry).shaded(0.93);
+    for w in rows.windows(2) {
+        // Faces look down the slope and up.
+        let [a, z] = if side > 0.0 {
+            [w[0], w[1]]
+        } else {
+            [w[1], w[0]]
+        };
+        for b in [&mut s.near, &mut s.far] {
+            for (skin, k) in [(concrete, 0), (concrete.shaded(1.12), 1), (grass, 2)] {
+                b.quad(skin, [a[k], z[k], z[k + 1], a[k + 1]]);
+            }
+        }
+    }
+    true
 }
 
 /// Panels between posts, level along each panel.

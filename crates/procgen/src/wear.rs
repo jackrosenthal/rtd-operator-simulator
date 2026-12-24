@@ -109,7 +109,7 @@ pub fn build(
         let drift = b.drift(ix);
         let road = Road {
             e,
-            r: Ribbon::new(&b.roads, ix, origin, &drift, |_| false),
+            r: markings::rounded(Ribbon::new(&b.roads, ix, origin, &drift, |_| false), e),
             drift,
         };
         let mut brush = Brush { out, drape, origin };

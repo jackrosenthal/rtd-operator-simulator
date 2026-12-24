@@ -1,13 +1,14 @@
-//! Rock cuts beside mountain roads, and creeks with boulders.
+//! Rock cuts beside mountain roads, and beds of creeks and drains.
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
-use rtd_core::geo::unproject;
-use rtd_core::world::EdgeIx;
+use rtd_core::geo::{TILE_SIZE, unproject};
+use rtd_core::world::{EdgeIx, Tile};
+use rtd_render::MeshData;
 use rtd_world::surface::ribbon::{self, Ribbon, street};
-use rtd_world::surface::{Creek, Ground, SurfaceBuilder, creeks};
+use rtd_world::surface::{Creek, Ground, SurfaceBuilder, Triangle, creeks};
 
 use crate::chunks::{Chunks, LEVELS};
-use crate::drape::Drape;
+use crate::drape::{Corner, Drape};
 use crate::facades::Detail;
 use crate::kit::{Builder, Color, Skin, rgb};
 use crate::noise::{Dice, hash, unit, value};
@@ -61,7 +62,11 @@ pub fn build(
     }
     for (i, c) in creeks(input.tile).iter().enumerate() {
         let seed = hash(origin.x as i64, origin.y as i64, i as u64);
-        creek(&mut chunks, c, seed, ground, m);
+        if rocky {
+            creek(&mut chunks, c, seed, ground, m);
+        } else if flows(c) {
+            rill(&mut chunks, c, m);
+        }
     }
     chunks.finish(origin, true, REACH, m)
 }
@@ -505,6 +510,66 @@ fn crag(
         let k = rings * w + i;
         let tip = (top, Vec3::ZERO, grid[k].2);
         face(b, [grid[k], grid[k + 1], tip, tip], 1.0, m);
+    }
+}
+
+/// Whether a line on the plains is a creek, and not a drain, which stays dry
+/// between storms.  The map does not say, but creeks run on past the tile.
+fn flows(c: &Creek) -> bool {
+    let border = |p: DVec2| p.min_element().min(TILE_SIZE - p.max_element()) < 10.0;
+    let ends = [c.p[0], c.p[c.p.len() - 1]];
+    ends.into_iter().all(border) && ends[0].distance(ends[1]) > 200.0
+}
+
+/// A creek on the plains: shallow, narrow, and winding.
+fn rill(chunks: &mut Chunks, c: &Creek, m: &GroundMaterials) {
+    const HALF: f64 = 0.55;
+    let at = |i: usize, side: f64| {
+        let stray = f64::from(value(c.p[i], 17.0, 41) - 0.5) * c.half;
+        let o = stray + side * HALF;
+        (c.p[i] + c.n[i] * o).as_vec2().extend(c.z[i] as f32 - 0.46)
+    };
+    for (i, &p) in c.p.iter().enumerate().take(c.p.len() - 1) {
+        if !inside(p) {
+            continue;
+        }
+        chunks.all(p.as_vec2(), |out, _| {
+            out.quad(
+                m.water,
+                [at(i, -1.0), at(i + 1, -1.0), at(i + 1, 1.0), at(i, 1.0)],
+            );
+        });
+    }
+}
+
+/// Bare soil which floods wash out along drains and creeks on the plains.
+pub fn gullies(out: &mut MeshData, tile: &Tile, drape: &Drape, m: &GroundMaterials) {
+    const WASHED: [f32; 3] = [0.50, 0.40, 0.31];
+    let origin = tile.id.origin();
+    if unproject(origin).1 < FOOTHILLS {
+        return;
+    }
+    for c in creeks(tile) {
+        // Soil shows at the edges of the grass, thicker in some places.
+        let row = |i: usize| {
+            let k = value(c.p[i] + origin, 23.0, 42);
+            let reach = 0.7 + 1.5 * f64::from(value(c.p[i] + origin, 9.0, 43));
+            let end = (i.min(c.p.len() - 1 - i) as f32 / 3.0).min(1.0);
+            let alpha = (0.25 + 0.75 * k) * end;
+            [-1.0, -0.4, 0.4, 1.0].map(|side: f64| {
+                let p = (c.p[i] + c.n[i] * (reach * side)).as_vec2();
+                let [r, g, b] = WASHED;
+                let a = if side.abs() < 1.0 { alpha } else { 0.0 };
+                Corner::new(p, p, [r, g, b, a])
+            })
+        };
+        for i in 1..c.p.len() {
+            let (a, b) = (row(i - 1), row(i));
+            for k in 0..3 {
+                let on = |t: &Triangle| matches!(t.ground, Ground::Land(_));
+                drape.polygon(out, m.seam, &[a[k], b[k], b[k + 1], a[k + 1]], 0.004, on);
+            }
+        }
     }
 }
 

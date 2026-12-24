@@ -374,6 +374,61 @@ fn beside_express(b: &SurfaceBuilder, ix: EdgeIx) -> bool {
     })
 }
 
+/// Curves a freeway or a ramp at the map's points, where the lines would show a
+/// corner.
+pub(crate) fn rounded(r: Ribbon, e: &RoadEdge) -> Ribbon {
+    /// Farthest from the point that a curve begins, and that the middle strays.
+    const REACH: f64 = 14.0;
+    const STRAY: f64 = 0.35;
+    const PIECES: usize = 6;
+    if e.class != RoadClass::Motorway && !e.link {
+        return r;
+    }
+    let mut out = Ribbon {
+        p: Vec::new(),
+        z: Vec::new(),
+        s: Vec::new(),
+        n: Vec::new(),
+        half: Vec::new(),
+        bank: Vec::new(),
+        trench: Vec::new(),
+        ..r.clone()
+    };
+    let last = r.p.len() - 1;
+    for i in 0..=last {
+        let mut push = |p: DVec2, n: DVec2, s: f64| {
+            out.p.push(p);
+            out.n.push(n);
+            out.s.push(s);
+            out.z.push(r.z[i]);
+            out.half.push(r.half[i]);
+            out.bank.push(r.bank[i]);
+            out.trench.push(r.trench[i]);
+        };
+        if i == 0 || i == last {
+            push(r.p[i], r.n[i], r.s[i]);
+            continue;
+        }
+        let (back, on) = (r.p[i - 1] - r.p[i], r.p[i + 1] - r.p[i]);
+        let turn = (-back).angle_to(on).abs();
+        let reach = (back.length().min(on.length()) / 2.0)
+            .min(REACH)
+            .min(2.0 * STRAY / (turn / 2.0).tan().max(1e-6));
+        if turn < 0.004 || reach < 0.5 {
+            push(r.p[i], r.n[i], r.s[i]);
+            continue;
+        }
+        let (back, on) = (back.normalize_or_zero(), on.normalize_or_zero());
+        for k in 0..=PIECES {
+            let t = k as f64 / PIECES as f64;
+            let p = r.p[i] + reach * (back * (1.0 - t).powi(2) + on * t * t);
+            let along = (on * t - back * (1.0 - t)).normalize_or(on);
+            push(p, along.perp(), r.s[i] + reach * (2.0 * t - 1.0));
+        }
+    }
+    out
+}
+
 /// Another roadway of the same freeway, or a ramp.
 struct Beside {
     r: Ribbon,
@@ -502,7 +557,7 @@ pub fn paint(
             && b.part(ix) == part;
         if marked {
             let drift = b.drift(ix);
-            let r = Ribbon::new(g, ix, plan.origin, &drift, |_| false);
+            let r = rounded(Ribbon::new(g, ix, plan.origin, &drift, |_| false), e);
             edge(painter, b, ix, &r, &drift, plan, full, m);
         }
     }
