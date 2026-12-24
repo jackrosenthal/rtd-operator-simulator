@@ -39,6 +39,8 @@ const PANEL_HALF: f64 = 1.7;
 const GRAVEL: f64 = 0.95;
 /// Floor to the outside of a tunnel's ceiling.
 const CEILING: f64 = 6.6;
+/// The same where a street or a park on a lid leaves less room.
+const LOW_CEILING: f64 = 4.9;
 /// Meters by which the coarse sheet may miss the height of open land.  Misses
 /// add up between neighbors.
 const SLACK: f64 = 0.15;
@@ -821,22 +823,24 @@ impl Inputs<'_> {
     /// covers the ceiling.
     fn bores(&self) -> Region {
         let (lo, hi) = (self.origin - 9.0, self.origin + TILE_SIZE + 9.0);
-        let (graph, tracks) = (&self.builder.roads, &self.builder.rails);
-        let roads = self.builder.edges_within(lo, hi).into_iter();
-        let roads = roads
-            .map(|e| &graph.edges[e.ix()])
-            .filter(|e| e.tunnel)
-            .map(|e| (&e.points, e.width() as f64 / 2.0 + 1.4));
-        let rails = self.builder.rails_within(lo, hi).into_iter();
-        let rails = rails
-            .map(|e| &tracks.edges[e.ix()])
-            .filter(|e| e.tunnel)
-            .map(|e| (&e.points, 2.9));
-        let mut out = Vec::new();
-        for (points, half) in roads.chain(rails) {
+        let (b, graph, tracks) = (self.builder, &self.builder.roads, &self.builder.rails);
+        let roads = b.edges_within(lo, hi).into_iter().map(|e| {
+            let r = &graph.edges[e.ix()];
+            let half = r.width() as f64 / 2.0 + 1.4;
+            let part = drivable(r.class).then(|| b.part(e));
+            (r.tunnel, &r.points, half, part)
+        });
+        let rails = b.rails_within(lo, hi).into_iter().map(|e| {
+            let r = &tracks.edges[e.ix()];
+            (r.tunnel, &r.points, 2.9, Some(b.rail_part(e)))
+        });
+        let mut deepest: HashMap<u32, f64> = HashMap::new();
+        let mut covers = Vec::new();
+        for (_, points, half, part) in roads.chain(rails).filter(|r| r.0) {
             let line: Vec<DVec2> = points.iter().map(|&q| xy(q) - self.origin).collect();
-            let (mut run, mut hill) = (Vec::new(), false);
-            let (mut runs, mut walked) = (Vec::new(), 0.0);
+            // Meters along the line, and the land's lowest and highest points
+            // above the floor.
+            let (mut cover, mut walked) = (Vec::new(), 0.0);
             for (w, z) in line.windows(2).zip(points.windows(2)) {
                 let d = w[0].distance(w[1]);
                 let k = d.ceil().max(1.0);
@@ -853,21 +857,32 @@ impl Inputs<'_> {
                         .map(|o| elevation(&self.tile.terrain, q + across * o) - floor);
                     let [low, high] =
                         [f64::min, f64::max].map(|f| over.into_iter().fold(over[1], f));
-                    if high > -1.0 && low < CEILING {
-                        run.push(walked + d * t);
-                    } else {
-                        hill |= low >= CEILING;
-                        runs.push(std::mem::take(&mut run));
-                    }
+                    cover.push((walked + d * t, low, high));
                 }
                 walked += d;
             }
-            runs.push(run);
-            // A passage through a building has no hill above.
-            for r in runs.iter().filter(|r| hill && r.len() > 1) {
+            let deep = cover.iter().map(|c| c.1).fold(f64::MIN, f64::max);
+            if let Some(part) = part {
+                let d = deepest.entry(part).or_insert(deep);
+                *d = d.max(deep);
+            }
+            covers.push((line, cover, half, part, deep));
+        }
+        let mut out = Vec::new();
+        for (line, cover, half, part, deep) in covers {
+            let ceiling = if deep >= CEILING {
+                CEILING
+            } else if part.is_some_and(|p| deepest[&p] >= LOW_CEILING) {
+                LOW_CEILING
+            } else {
+                // A passage through a building has no hill above.
+                continue;
+            };
+            let runs = cover.split(|&(_, low, high)| high <= -1.0 || low >= ceiling);
+            for r in runs.filter(|r| r.len() > 1) {
                 out.push(shape(along(
                     &line,
-                    (r[0] - 0.8, r[r.len() - 1] + 0.8),
+                    (r[0].0 - 0.8, r[r.len() - 1].0 + 0.8),
                     half,
                 )));
             }

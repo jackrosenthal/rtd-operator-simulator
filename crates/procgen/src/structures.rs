@@ -177,6 +177,11 @@ impl<'a> Works<'a> {
             }
             lines.push((p, z, 2.2, true));
         }
+        let deep = |(p, z): (&DVec2, &f64)| {
+            let cover = |g: (f32, Ground)| g.0 - *z as f32 >= HILL;
+            !inside(*p) || self.ground.ground(p.as_vec2()).is_some_and(cover)
+        };
+        bored &= lines.iter().any(|(p, z, ..)| p.iter().zip(z).any(deep));
         Ways {
             walk: lines.iter().all(|l| !l.3),
             mouths,
@@ -1248,6 +1253,9 @@ fn gallery(
     });
 }
 
+/// Floor to the top of a hill which tunnels are bored through.  Streets and
+/// parks on lids lie lower, and have flat ceilings.
+const HILL: f32 = 9.5;
 const SPRING: f32 = 1.9;
 const RISE: f32 = 4.4;
 /// From the pavement to the lining.
