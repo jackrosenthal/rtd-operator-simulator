@@ -189,7 +189,7 @@ impl GroundMaterials {
             wall: world(Surface::ConcreteWall, None),
             barrier: up.add_material(&Material {
                 grime: 0.3,
-                ..Material::tinted(Surface::Plaster, srgb(0xb9b0a2)).mapped(Mapping::World)
+                ..Material::tinted(Surface::Plaster, srgb(0xb2b2ad)).mapped(Mapping::World)
             }),
             reflector: up.add_material(&Material {
                 retroreflection: 0.8,

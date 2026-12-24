@@ -581,7 +581,7 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
         }
         Look::FastConcrete => {
             let k = 0.93 + 0.07 * value(p, 37.0, 7);
-            let [r, g, b] = [1.0, 0.99, 0.97].map(|c| (c * k * 255.0) as u8);
+            let [r, g, b] = [0.9, 0.96, 1.0].map(|c| (c * k * 255.0) as u8);
             [r, g, b, 255]
         }
         Look::Gutter => grey(shade(0.7, 0.92, value(p, 6.0, 8)), 255),
