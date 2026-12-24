@@ -32,10 +32,10 @@ use anyhow::{Context, Result};
 use glam::{DQuat, DVec2, DVec3};
 use jiff::civil::Weekday;
 use rtd_core::geo::TileId;
-use rtd_core::pack;
 use rtd_core::ridership::Ridership;
 use rtd_core::vehicle::{Controls, Gear, VehicleClass, VehicleSpec, VehicleState};
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass};
+use rtd_core::{files, pack};
 use rtd_ops::dispatch::{Message, Topic};
 use rtd_ops::fares::FareEvent;
 use rtd_ops::incidents::Incident;
@@ -938,7 +938,7 @@ impl Sim {
                 [(-1, -1), (-1, 1), (1, -1), (1, 1)].iter().all(|&(x, y)| {
                     let corner = p.truncate() + DVec2::new(f64::from(x), f64::from(y)) * SOLID;
                     let id = TileId::containing(corner);
-                    w.tile(id).is_some() || !pack::tile_path(&self.dir, id).exists()
+                    w.tile(id).is_some() || !files::exists(&pack::tile_path(&self.dir, id))
                 })
             });
         if ready {

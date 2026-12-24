@@ -6,8 +6,8 @@ use anyhow::Result;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::DVec2;
 use rtd_core::geo::{TILE_SIZE, TileId};
-use rtd_core::pack;
 use rtd_core::world::Tile;
+use rtd_core::{files, pack};
 use rustc_hash::FxHashSet;
 
 use crate::obstacles::Obstacles;
@@ -174,10 +174,8 @@ impl Streamer {
     pub fn new(data_dir: PathBuf, builder: SurfaceBuilder, config: StreamConfig) -> Result<Self> {
         let mut available = FxHashSet::default();
         let dir = data_dir.join("pack/tiles");
-        for entry in dir.read_dir().into_iter().flatten() {
-            let path = entry?.path();
-            let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or("");
-            if let Some((x, y)) = name.split_once('_')
+        for name in files::list(&dir).unwrap_or_default() {
+            if let Some((x, y)) = name.strip_suffix(".bin").and_then(|n| n.split_once('_'))
                 && let (Ok(x), Ok(y)) = (x.parse(), y.parse())
             {
                 available.insert(TileId { x, y });

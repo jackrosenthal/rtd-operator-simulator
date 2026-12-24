@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 use serde::{Serialize, de::DeserializeOwned};
 
+use crate::files;
 use crate::geo::TileId;
 
 /// Bump on any change to a packed type.
@@ -25,11 +26,15 @@ pub const FORMAT_VERSION: u32 = 6;
 pub const SOURCE_VERSION: u32 = 5;
 const MAGIC: &[u8; 4] = b"RTDP";
 
-/// `$RTD_SIM_DATA`, `data` beside the program where a release bundles packs, or
-/// `rtd-sim` under the XDG data directory.
+/// `$RTD_SIM_DATA`, the archive in a release, `data` beside the program where a
+/// package has packs, or `rtd-sim` under the platform's data directory.  Read
+/// with [`files`], since the result may be an archive.
 pub fn data_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("RTD_SIM_DATA") {
         return d.into();
+    }
+    if let Some(archive) = files::archive_path() {
+        return archive;
     }
     let bundled = std::env::current_exe().map(|p| p.with_file_name("data"));
     if let Ok(d) = bundled
@@ -40,7 +45,14 @@ pub fn data_dir() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME")
         .or_else(|| std::env::var_os("LOCALAPPDATA"))
         .map(PathBuf::from)
-        .or_else(|| std::env::home_dir().map(|h| h.join(".local/share")))
+        .or_else(|| {
+            let folder = if cfg!(target_os = "macos") {
+                "Library/Application Support"
+            } else {
+                ".local/share"
+            };
+            std::env::home_dir().map(|h| h.join(folder))
+        })
         .unwrap_or_default()
         .join("rtd-sim")
 }
@@ -108,7 +120,7 @@ pub fn load_source<T: DeserializeOwned>(path: &Path) -> Result<T> {
 }
 
 fn read(path: &Path) -> Result<(u32, Vec<u8>)> {
-    let mut raw = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    let mut raw = files::read(path).with_context(|| format!("reading {}", path.display()))?;
     ensure!(
         raw.len() > 8 && &raw[..4] == MAGIC,
         "{} is not a data pack",

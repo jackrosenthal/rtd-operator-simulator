@@ -167,6 +167,10 @@ Every source must allow redistribution of derived works; record the license and
 attribution in `assets/CREDITS.md`.  RTD replaces the GTFS feed several times a
 year, so nothing may depend on a particular route or trip being present.
 
+Read files of the data directory through `rtd_core::files`, and never through
+`std::fs`: in a release, `pack::data_dir` is an archive at the end of the
+program, or in the resources of the Mac application.
+
 ## Imagery
 
 `rtd-data imagery` draws the packed map over aerial photos, north up, e.g.:

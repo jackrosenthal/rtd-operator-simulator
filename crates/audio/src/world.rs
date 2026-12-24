@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::io::Cursor;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
 
@@ -505,7 +506,9 @@ impl Wildlife {
         let loader = std::thread::spawn(move || {
             let load = |file: &str| {
                 let path = dir.join(file);
-                StaticSoundData::from_file(&path)
+                rtd_core::files::read(&path)
+                    .map_err(anyhow::Error::from)
+                    .and_then(|b| Ok(StaticSoundData::from_cursor(Cursor::new(b))?))
                     .inspect_err(|e| tracing::warn!("no {}: {e}", path.display()))
                     .ok()
             };

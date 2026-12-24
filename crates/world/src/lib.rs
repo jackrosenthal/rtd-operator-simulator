@@ -32,8 +32,8 @@ use std::sync::Arc;
 use anyhow::Result;
 use glam::{DVec2, DVec3};
 use rtd_core::geo::TileId;
-use rtd_core::pack;
 use rtd_core::world::*;
+use rtd_core::{files, pack};
 
 pub use lanes::LaneHit;
 pub use obstacles::{Obstacle, ObstacleKind, Obstacles};
@@ -66,7 +66,7 @@ impl World {
     pub fn load(data_dir: &Path, config: StreamConfig) -> Result<Self> {
         let file = |name: &str| data_dir.join("pack").join(name);
         let skyline = || match file("horizon.bin") {
-            path if path.exists() => pack::load(&path),
+            path if files::exists(&path) => pack::load(&path),
             path => {
                 tracing::warn!("no {}: the skyline is missing", path.display());
                 Ok(Horizon::default())

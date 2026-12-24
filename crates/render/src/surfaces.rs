@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use block_compression::{BC7Settings, CompressionVariant, encode::compress_rgba8};
 use rayon::prelude::*;
-use rtd_core::pack::data_dir;
+use rtd_core::{files, pack::data_dir};
 use wgpu::{TextureFormat, TextureUsages, TextureViewDimension as Dim};
 
 use crate::gpu::Gpu;
@@ -124,7 +124,14 @@ fn cache_dir() -> PathBuf {
     std::env::var_os("XDG_CACHE_HOME")
         .or_else(|| std::env::var_os("LOCALAPPDATA"))
         .map(PathBuf::from)
-        .or_else(|| std::env::home_dir().map(|h| h.join(".cache")))
+        .or_else(|| {
+            let folder = if cfg!(target_os = "macos") {
+                "Library/Caches"
+            } else {
+                ".cache"
+            };
+            std::env::home_dir().map(|h| h.join(folder))
+        })
         .unwrap_or_default()
         .join("rtd-sim")
 }
@@ -135,8 +142,7 @@ fn load(data: &Path, s: Surface, size: u32, bc: bool) -> Vec<u8> {
     let mut key = DefaultHasher::new();
     (VERSION, format!("{:?}", s.info())).hash(&mut key);
     for name in ["color", "normal", "orm"] {
-        let meta = fs::metadata(source.join(format!("{name}.png"))).ok();
-        meta.map(|m| (m.len(), m.modified().ok())).hash(&mut key);
+        files::stamp(&source.join(format!("{name}.png"))).hash(&mut key);
     }
     let prefix = format!("{}-{size}-{}-", s.name(), if bc { "bc" } else { "rgba" });
     let dir = cache_dir().join("textures");
@@ -180,7 +186,8 @@ fn store(dir: &Path, prefix: &str, path: &PathBuf, bytes: &[u8]) -> Result<()> {
 /// surface's color and roughness.
 fn photographed(dir: &Path, s: Surface, size: u32) -> Result<SurfaceImages> {
     let read = |name: &str| -> Result<Vec<u8>> {
-        let mut image = image::open(dir.join(format!("{name}.png")))?.into_rgba8();
+        let mut image =
+            image::load_from_memory(&files::read(&dir.join(format!("{name}.png")))?)?.into_rgba8();
         if image.dimensions() != (size, size) {
             image = image::imageops::thumbnail(&image, size, size);
         }

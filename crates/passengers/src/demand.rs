@@ -4,8 +4,8 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use rtd_core::network::{Mode, Network, Service, TripIx};
-use rtd_core::pack;
 use rtd_core::ridership::{Ridership, StopRidership};
+use rtd_core::{files, pack};
 
 /// Average boardings per day by route and kind of day.
 const ROUTE_BOARDINGS: &str = include_str!("../../../assets/passengers/route_boardings.csv");
@@ -44,7 +44,7 @@ const HOUR_SHARE: [f32; 24] = [
 /// model in this crate.
 pub fn load(data_dir: &Path, net: &Network) -> Option<Ridership> {
     let path = data_dir.join("pack/ridership.bin");
-    if !path.exists() {
+    if !files::exists(&path) {
         tracing::warn!("no ridership pack; passenger demand is modeled, not counted");
         return None;
     }

@@ -1,13 +1,13 @@
 //! Loads speech from the voice pack.
 
 use std::collections::HashMap;
-use std::fs::File;
 use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use anyhow::{Context, Result};
 use kira::sound::static_sound::StaticSoundData;
+use rtd_core::files::DataFile;
 use rtd_core::voice::{self, Part, VoiceClip, VoiceIndex, template_parts};
 use tracing::warn;
 
@@ -27,7 +27,8 @@ impl Voices {
     pub fn open(data: &Path, blocking: bool) -> Result<Self> {
         let index: VoiceIndex = rtd_core::pack::load_source(&voice::index_path(data))?;
         let path = voice::clips_path(data);
-        let mut file = File::open(&path).with_context(|| format!("opening {}", path.display()))?;
+        let mut file =
+            DataFile::open(&path).with_context(|| format!("opening {}", path.display()))?;
         let (requests, incoming) = channel::<(u64, Vec<VoiceClip>)>();
         let (outgoing, loaded) = channel();
         std::thread::Builder::new()
@@ -139,7 +140,7 @@ impl Voices {
     }
 }
 
-fn decode(file: &mut File, clip: VoiceClip) -> Result<StaticSoundData> {
+fn decode(file: &mut DataFile, clip: VoiceClip) -> Result<StaticSoundData> {
     let mut bytes = vec![0; clip.len as usize];
     file.seek(SeekFrom::Start(clip.offset))?;
     file.read_exact(&mut bytes)?;

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 
 use anyhow::{Result, ensure};
+use rtd_core::files;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::world::Tile;
 
@@ -84,7 +85,7 @@ impl SurfaceBuilder {
 
     pub(super) fn stored(&self, tile: &Tile) -> Option<TileSurface> {
         let path = path(self.stored.as_ref()?, tile.id);
-        let raw = std::fs::read(&path).ok()?;
+        let raw = files::read(&path).ok()?;
         let read = || {
             let body = check(&raw, self.fingerprint(tile)?)?;
             code::decode(body, &tile.terrain)

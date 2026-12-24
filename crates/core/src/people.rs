@@ -12,6 +12,8 @@ use std::sync::Mutex;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
+use crate::files::DataFile;
+
 const MAGIC: &[u8; 4] = b"RTDH";
 /// Bump on any change to the types below.
 pub const VERSION: u32 = 1;
@@ -287,13 +289,14 @@ impl Writer {
 /// An open pack.
 pub struct Pack {
     pub index: Index,
-    file: Mutex<File>,
+    file: Mutex<DataFile>,
     base: u64,
 }
 
 impl Pack {
     pub fn open(path: &Path) -> Result<Self> {
-        let mut file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
+        let mut file =
+            DataFile::open(path).with_context(|| format!("opening {}", path.display()))?;
         let mut head = [0; 12];
         file.read_exact(&mut head)?;
         let word = |k: usize| u32::from_le_bytes(head[k..k + 4].try_into().unwrap());
@@ -308,7 +311,7 @@ impl Pack {
             path.display(),
             word(4)
         );
-        let size = file.metadata()?.len();
+        let size = file.size();
         let len = u64::from(word(8));
         ensure!(12 + len <= size, "{} is cut short", path.display());
         let mut index = vec![0; len as usize];

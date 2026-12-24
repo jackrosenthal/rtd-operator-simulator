@@ -3,6 +3,7 @@
 
 pub mod assets;
 pub mod curbs;
+pub mod files;
 pub mod geo;
 pub mod network;
 pub mod pack;
