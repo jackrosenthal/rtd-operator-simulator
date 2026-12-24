@@ -35,7 +35,7 @@ pub(crate) struct Caps {
 impl Gpu {
     /// Without a window, for captures and tests.
     pub fn headless() -> Result<Self> {
-        pollster::block_on(Self::open(new_instance(None), None, None))
+        first_adapter(|b| pollster::block_on(Self::open(new_instance(b, None), None, None)))
     }
 
     /// Device and surface for a window, e.g., an `Arc<winit::window::Window>`.
@@ -49,10 +49,12 @@ impl Gpu {
         W: Into<wgpu::SurfaceTarget<'static>> + wgpu::rwh::HasDisplayHandle + Clone,
         W: std::fmt::Debug + Send + Sync + 'static,
     {
-        let instance = new_instance(Some(Box::new(window.clone())));
-        let surface = instance.create_surface(window).context(NoAdapter)?;
-        let gpu = pollster::block_on(Self::open(instance, Some(&surface), preferred))?;
-        Ok((gpu, surface))
+        first_adapter(|b| {
+            let instance = new_instance(b, Some(Box::new(window.clone())));
+            let surface = instance.create_surface(window.clone()).context(NoAdapter)?;
+            let gpu = pollster::block_on(Self::open(instance, Some(&surface), preferred))?;
+            Ok((gpu, surface))
+        })
     }
 
     /// Names of the adapters on this computer.
@@ -159,17 +161,34 @@ impl Gpu {
     }
 }
 
-fn new_instance(display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>) -> wgpu::Instance {
+/// Opens the first interface with an adapter.  OpenGL would hide a missing
+/// Vulkan driver, and run much slower.
+fn first_adapter<T>(open: impl Fn(wgpu::Backends) -> Result<T>) -> Result<T> {
+    if let Some(chosen) = wgpu::Backends::from_env() {
+        return open(chosen);
+    }
+    if cfg!(target_os = "linux") {
+        return open(wgpu::Backends::VULKAN);
+    }
+    if cfg!(windows) {
+        // The renderer is tested with Vulkan, not with Direct3D.
+        return open(wgpu::Backends::VULKAN).or_else(|e| match e.is::<NoAdapter>() {
+            true => open(wgpu::Backends::DX12),
+            false => Err(e),
+        });
+    }
+    open(wgpu::Backends::PRIMARY | wgpu::Backends::SECONDARY)
+}
+
+fn new_instance(
+    backends: wgpu::Backends,
+    display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>,
+) -> wgpu::Instance {
     let mut desc = match display {
         Some(d) => wgpu::InstanceDescriptor::new_with_display_handle(d),
         None => wgpu::InstanceDescriptor::new_without_display_handle(),
     };
-    // OpenGL would hide a missing Vulkan driver, and run much slower.
-    desc.backends = wgpu::Backends::from_env().unwrap_or(if cfg!(target_os = "linux") {
-        wgpu::Backends::VULKAN
-    } else {
-        wgpu::Backends::PRIMARY.union(wgpu::Backends::SECONDARY)
-    });
+    desc.backends = backends;
     // The renderer writes the indirect arguments, so validating them again on
     // the GPU only costs time.
     desc.flags
