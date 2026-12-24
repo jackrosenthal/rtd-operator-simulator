@@ -58,6 +58,16 @@ pub fn street(c: RoadClass) -> bool {
 /// Asphalt outside the edge line where a road has neither curb nor shoulder.
 pub const VERGE: f64 = 0.45;
 
+/// Whether a shoulder ends the pavement.  Those between lanes are painted
+/// buffers, and narrow ones are the gutters of curbs.
+fn shouldered(e: &RoadEdge) -> bool {
+    const GUTTER: f32 = 1.4;
+    let ends = [e.lanes.first(), e.lanes.last()];
+    ends.iter()
+        .flatten()
+        .any(|l| l.kind == LaneKind::Shoulder && l.width > GUTTER)
+}
+
 /// `built_up` is true where streets meet often.
 pub(super) fn curbed(e: &RoadEdge, built_up: bool) -> bool {
     match e.class {
@@ -70,9 +80,7 @@ pub(super) fn curbed(e: &RoadEdge, built_up: bool) -> bool {
         _ => {
             e.sidewalk_left
                 || e.sidewalk_right
-                || built_up
-                    && e.speed_limit < 22.5
-                    && !e.lanes.iter().any(|l| l.kind == LaneKind::Shoulder)
+                || built_up && e.speed_limit < 22.5 && !shouldered(e)
         }
     }
 }
@@ -319,7 +327,7 @@ fn verged(e: &RoadEdge, curbed: bool) -> bool {
         && street(e.class)
         && !matches!(e.class, RoadClass::Motorway | RoadClass::Busway)
         && !matches!(e.surface, Surface::Gravel | Surface::Dirt)
-        && !e.lanes.iter().any(|l| l.kind == LaneKind::Shoulder)
+        && !shouldered(e)
 }
 
 impl Drift {
