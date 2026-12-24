@@ -283,6 +283,7 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
     let per_meter = length(vec3f(frame.precipitation[0].x, frame.precipitation[1].x, frame.precipitation[2].x));
     var open = 0.0;
     var through = 0.0;
+    var height = 0.0;
     let count = samples(8, 3);
     for (var i = 0; i < count; i++) {
         let a = f32(i) * 2.39996 + noise * TAU;
@@ -295,13 +296,19 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
         let top = (textureSampleLevel(precipitation_map, point_sampler, far, 0) - c.z) * frame.precipitation_depth;
         let covered = smoothstep(0.1, 0.4, top);
         open += 1.0 - covered;
+        height += max(gap, 0.0) / f32(count);
         if covered > 0.0 { through += covered * light_through(far, c.z); }
     }
     open /= f32(count);
     through /= f32(count);
     // Little light finds the way around a small roof, and less under a wide one.
     var around = 0.0;
-    if open < 1.0 { around = 0.12 * saturate(open_ring(c.xyz, 36.0, samples(8, 3), noise) * 1.4 - 0.2); }
+    if open < 1.0 {
+        // More comes in below a bridge, whose sides are open, than in a garage
+        // or a hall.
+        let high = smoothstep(3.5, 5.5, height) * smoothstep(11.0, 8.0, height);
+        around = mix(0.12, 0.3, high) * saturate(open_ring(c.xyz, 36.0, samples(8, 3), noise) * 1.4 - mix(0.2, 0.0, high));
+    }
     let fade = smoothstep(0.85, 0.98, edge) * (1.0 - state.roof);
     return vec2f(mix(max(open, around + open * 0.9), 1.0, fade), through * (1.0 - fade));
 }
