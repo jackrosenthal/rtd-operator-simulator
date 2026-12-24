@@ -519,6 +519,8 @@ impl Street {
             if v.front().truncate().distance(here) > reach + v.length() || v.presence < 0.5 {
                 continue;
             }
+            let ends = dist..dist + reach + v.length();
+            let (front, _) = course.path.project(v.front().truncate(), ends);
             for s in &v.sections {
                 let r = s.rect();
                 for k in [-1.0, -0.5, 0.0, 0.5, 1.0] {
@@ -544,6 +546,7 @@ impl Street {
                     {
                         best = Some(Ahead {
                             length: v.length(),
+                            far: front.max(at) - dist,
                             edge: left + half,
                             inner: left - half,
                             parked: v.activity == Activity::Parked,
@@ -583,6 +586,7 @@ impl Street {
             {
                 best = Some(Ahead {
                     length: 0.6,
+                    far: gap + 0.6,
                     edge: left + 0.3,
                     inner: left - 0.3,
                     parked: stands,
@@ -928,6 +932,8 @@ impl Street {
 pub struct Ahead {
     pub lead: Lead,
     pub length: f64,
+    /// Meters along the leg to the far end.
+    pub far: f64,
     /// How far the vehicle, with any trailer, reaches to the left of the leg's
     /// line, in meters.
     pub edge: f64,

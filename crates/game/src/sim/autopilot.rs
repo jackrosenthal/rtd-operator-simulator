@@ -59,6 +59,10 @@ const SECOND: f64 = 28.0;
 const AT_SIGN: f64 = 6.0;
 /// Meters between the bus and a vehicle which the bus passes.
 const BESIDE: f64 = 0.55;
+/// Radius in meters of the front corner's path when the bus swings around.
+const TURNING: f64 = 12.0;
+/// Seconds after which a bus tries a way around with little room.
+const STUCK: f64 = 240.0;
 /// How far to the left of the lane a pass may lead, in meters.
 const SWING: f64 = 4.2;
 /// The same where the bus stays in the lane.
@@ -125,6 +129,8 @@ pub struct Autopilot {
     /// The stop at which the bus stops a second time, at the sign.
     again: Option<usize>,
     bays: Vec<(usize, Bay)>,
+    /// Where a way out of a stop along the curb ends.
+    along: Option<f64>,
     /// Position along the leg of the last control obeyed.
     obeyed: f64,
     halted: f64,
@@ -189,6 +195,7 @@ impl Default for Autopilot {
             served: None,
             again: None,
             bays: Vec::new(),
+            along: None,
             obeyed: f64::NEG_INFINITY,
             halted: 0.0,
             wedged: (0.0, 0.0),
@@ -296,6 +303,7 @@ impl Autopilot {
             self.served = None;
             self.again = None;
             self.bays.clear();
+            self.along = None;
             self.obeyed = f64::NEG_INFINITY;
             self.around = None;
             self.bypass = None;
@@ -1332,9 +1340,16 @@ impl Autopilot {
                 self.goal.limit = Some(self.goal.limit.map_or(v, |l| l.min(v)));
             }
         }
-        let ahead = match (self.around, &sim.street, &sim.leg.line) {
-            (Some(b), Some(street), Line::Road(course)) => {
+        self.along = self.along.filter(|end| sim.dist < *end);
+        let along = self.along.map(|_| self.goal.bays);
+        let ahead = match (self.around, along, &sim.street, &sim.leg.line) {
+            (Some(b), _, Some(street), Line::Road(course)) => {
                 street.lead(course, sim.dist, 60.0, |at| -b.offset(at).0)
+            }
+            (None, Some(bays), Some(street), Line::Road(course)) => {
+                street.lead(course, sim.dist, 60.0, |at| {
+                    -bays.iter().flatten().map(|b| b.offset(at).0).sum::<f64>()
+                })
             }
             _ => sim.ahead,
         };
@@ -1376,15 +1391,26 @@ impl Autopilot {
             }
             return;
         }
+        if self.keep_along(sim, &ahead) {
+            return;
+        }
         // Past the end of the vehicle ahead there is no room to pull in again.
         let end = sim.dist + gap + ahead.length + f64::from(sim.spec.length);
         let serves = mark.is_some_and(|m| m < end + 10.0);
+        let aside = beside(&ahead, &sim.spec);
+        // From the curb, the way around is long.
+        let over = if sim.aside < -1.0 {
+            aside - sim.aside
+        } else {
+            0.0
+        };
+        let swing = (over * (4.0 * TURNING - over)).max(0.0).sqrt();
         // Leave room to steer out, unless the stop is right behind.
         let room = if mark.is_some_and(|m| m < sim.dist + gap + SECOND) {
             0.0
         } else {
             let gentle = sim.speed().powi(2) / 1.6 + 4.5;
-            (gap - gentle).clamp(0.0, 13.0)
+            (gap - gentle).clamp(0.0, 13.0).max(swing.min(gap))
         };
         self.goal.lead = Some((speed, gap - room));
         if sim.speed() < 1.0 && gap < 40.0 {
@@ -1426,7 +1452,6 @@ impl Autopilot {
             self.goal.around = self.around;
             return;
         }
-        let aside = beside(&ahead, &sim.spec);
         let side = aside + f64::from(sim.spec.width) / 2.0 + 0.3;
         let steps = ((gap + ahead.length) / 4.0).ceil() as u32;
         // One narrow spot may be a flaw of the map.
@@ -1448,6 +1473,7 @@ impl Autopilot {
         }
         // A small shift stays inside the lane.
         if self.queued >= patience
+            && (gap > 0.75 * swing || self.queued > STUCK && gap > 6.0)
             && (clear || aside < 0.8)
             && aside < SWING
             && gap < 45.0
@@ -1463,6 +1489,29 @@ impl Autopilot {
             });
             self.goal.around = self.around;
         }
+    }
+
+    /// Leaves a stop along the curb as far as the front of a vehicle which
+    /// stands in the lane beside.  Returns whether there is room.
+    fn keep_along(&mut self, sim: &Sim, ahead: &Ahead) -> bool {
+        let half = f64::from(sim.spec.width) / 2.0;
+        let right = half + CLOSE_BY + 0.2 - ahead.inner;
+        let served = self.served;
+        let Some((_, bay)) = self.bays.iter_mut().find(|b| Some(b.0) == served) else {
+            return false;
+        };
+        let steps = (ahead.far / 2.0).ceil() as u32;
+        let room = || {
+            (0..=steps)
+                .map(|k| sim.room_within(sim.dist + 2.0 * f64::from(k), 7.0).1)
+                .all(|room| room > right + half + 0.15)
+        };
+        if self.along.is_some() || sim.speed() > 1.0 || -sim.aside < right || !room() {
+            return false;
+        }
+        bay.keep(right, sim.dist + ahead.far + 1.0 - bay.dist);
+        self.along = Some(bay.dist + bay.leave);
+        true
     }
 
     /// Automatic chains go on for snow, and come off on a clear road.

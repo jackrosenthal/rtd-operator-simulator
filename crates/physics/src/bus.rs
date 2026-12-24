@@ -638,6 +638,11 @@ impl Bus {
         self.max_steer
     }
 
+    /// Fastest change of `VehicleState::steer_angle`, in radians per second.
+    pub fn steer_rate(&self) -> f64 {
+        self.config.steering_rate / self.config.steering_turns * self.max_steer
+    }
+
     pub fn section_count(&self) -> usize {
         self.sections.len()
     }
@@ -860,8 +865,7 @@ impl Bus {
 
     fn step_steering(&mut self, command: f32) {
         let target = -f64::from(command.clamp(-1.0, 1.0)) * self.max_steer;
-        let rate = self.config.steering_rate / self.config.steering_turns * self.max_steer;
-        self.steer = approach(self.steer, target, rate * DT);
+        self.steer = approach(self.steer, target, self.steer_rate() * DT);
         self.telemetry.steering_wheel =
             self.steer / self.max_steer * self.config.steering_turns * TAU;
     }

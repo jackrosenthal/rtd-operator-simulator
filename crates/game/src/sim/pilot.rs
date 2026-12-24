@@ -97,6 +97,15 @@ pub struct Bay {
 }
 
 impl Bay {
+    /// Stays at least `right` meters right of the course for `past` meters
+    /// after the stretch.
+    pub fn keep(&mut self, right: f64, past: f64) {
+        // Where the ramp out of the stretch has fallen that far.
+        let share = (right / self.right).clamp(0.0, 0.98);
+        let f = 0.5 - ((1.0 - 2.0 * share).asin() / 3.0).sin();
+        self.leave = self.leave.max(past / (1.0 - f));
+    }
+
     pub fn curb(dist: f64, right: f64) -> Self {
         Self {
             dist,
@@ -120,6 +129,53 @@ impl Bay {
         let f = (1.0 - outside / ramp).clamp(0.0, 1.0);
         let slope = 6.0 * f * (1.0 - f) / ramp * sign;
         (self.right * f * f * (3.0 - 2.0 * f), self.right * slope)
+    }
+}
+
+/// A turn at full lock which begins now.
+struct Turn {
+    /// The front axle.
+    front: DVec2,
+    heading: f64,
+    /// Angles of the front wheels now and at the end, positive to the left.
+    steer: f64,
+    full: f64,
+    /// Radians per meter.
+    rate: f64,
+    base: f64,
+}
+
+impl Turn {
+    /// How far the front axle comes to the inside and to the outside of the
+    /// next bend of a course, until the bus points the way the bend ends.
+    fn swings(mut self, course: &Course, mut at: f64, bend: f64) -> (f64, f64) {
+        const STEP: f64 = 0.5;
+        let side = self.full.signum();
+        // Loops turn by more than half a circle, so that headings alone do not
+        // tell how far there is to go.
+        let mut left = side * angle_between(course.at(at).1, self.heading);
+        let bends = |a: &f64| *a < at + 10.0 || course.curvature(*a) / bend > 0.25;
+        let steps = (0..40).map(|i| at + f64::from(i));
+        for a in steps.take_while(bends) {
+            left += side * angle_between(course.at(a + 1.0).1, course.at(a).1);
+        }
+        let (mut inside, mut outside) = (0.0_f64, 0.0_f64);
+        for _ in 0..80 {
+            if left <= 0.0 {
+                break;
+            }
+            let change = self.rate * STEP;
+            self.steer += (self.full - self.steer).clamp(-change, change);
+            let turned = STEP * self.steer.sin() / self.base;
+            left -= side * turned;
+            self.heading += turned;
+            self.front += DVec2::from_angle(self.heading + self.steer) * STEP;
+            let (s, aside) = course.path.project(self.front, at - 1.0..at + 4.0);
+            at = s;
+            inside = inside.max(side * aside);
+            outside = outside.max(-side * aside);
+        }
+        (inside, outside)
     }
 }
 
@@ -405,7 +461,14 @@ impl Pilot {
         // The way up to a stop swings only as far as the curbs demand.
         let wide = match arriving {
             Some(_) => 0.0,
-            None => -(0.3 * base * base * bend).clamp(-1.6, 1.6),
+            // A left turn ends beside parked cars, so the swing to the right
+            // ends halfway.
+            None if bend > 0.0 => {
+                let coming = [3.0, 6.0, 9.0].map(|ahead| course.curvature((s + ahead).min(end)));
+                let coming = coming.into_iter().fold(0.0, f64::max);
+                -(0.3 * base * base * coming).min(1.6)
+            }
+            None => (0.3 * base * base * -bend).min(1.6),
         };
         let wide = if least > most {
             (least.min(half) + most.max(-half)) / 2.0
@@ -443,8 +506,30 @@ impl Pilot {
         let align = angle_between(toward, heading);
         let correct = (-(left - wide) * 0.9 / (speed.abs() + 1.8)).atan();
         // The tires hold only so much of a turn at speed.
-        let most = (base * SWERVE / speed.powi(2).max(1.0)).atan();
-        let angle = (align + correct).clamp(-most, most);
+        let grip = (base * SWERVE / speed.powi(2).max(1.0)).atan();
+        let mut angle = align + correct;
+        let lock = bus.max_steer();
+        // A turn near full lock has to begin before the course bends, since
+        // the wheel takes seconds to come around.
+        if arriving.is_none() && bend.abs() * base > 0.6 * lock.sin() {
+            let side = bend.signum();
+            let turn = Turn {
+                front,
+                heading,
+                steer: bus.state().steer_angle.into(),
+                full: side * lock.min(grip),
+                rate: bus.steer_rate() / speed.max(1.5),
+                base,
+            };
+            let room = if side > 0.0 { most } else { -least };
+            let (inside, outside) = turn.swings(course, s, bend);
+            // No bus follows a loop tighter than this turn, so the way errs as
+            // far to the inside as to the outside.
+            if inside < outside.max(0.3).min(room.max(0.0)) {
+                angle = side * (side * angle).max(lock);
+            }
+        }
+        let angle = angle.clamp(-grip, grip);
         let command = -angle / bus.max_steer();
         self.steering += (command - self.steering) * (DT / 0.08);
         controls.steering = self.steering.clamp(-1.0, 1.0) as f32;
