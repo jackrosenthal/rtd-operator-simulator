@@ -5935,3 +5935,24 @@ seen = [
 replaces = ["w89784186"]
 confidence = "confirmed"
 source = "https://en.wikipedia.org/wiki/Denver_Gas_%26_Electric_Building"
+
+[[landmark]]
+id = "flour-mill-lofts"
+name = "Flour Mill Lofts"
+rank = 229
+status = "modeled"
+position = [39.76018, -105.00006999]
+ground = 1578.5
+height = 47.4
+size = [46.8, 75.1]
+materials = "Concrete mill of 1920 with brick panels, a chimney, a bare grain tower, and a newer stepped wing"
+night = "Lit apartment windows"
+seen = [
+  { route = "E", heading = "NE", side = "left", distance = 319.2 },
+  { route = "A", heading = "NE", side = "left", distance = 490.4 },
+  { route = "A", heading = "SW", side = "right", distance = 490.4 },
+  { route = "W", heading = "SW", side = "right", distance = 317.2 },
+]
+replaces = ["w700611212"]
+confidence = "confirmed"
+source = "https://commons.wikimedia.org/wiki/File:Flour_Mill.JPG"

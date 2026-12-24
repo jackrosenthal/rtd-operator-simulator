@@ -12,7 +12,7 @@ use super::stage::Stage;
 use super::style::Glow;
 use crate::facades::{Fill, Opening, Window, punched, window};
 use crate::kit::{Frame, Skin, polygon, rgb, skip};
-use crate::palette::Glass;
+use crate::palette::{Align, Font, Glass, Text};
 
 fn wall(a: Vec2, z: Vec2) -> Frame {
     Frame::wall(a.extend(0.0), z.extend(0.0))
@@ -512,6 +512,350 @@ fn eaves(s: &mut Stage, c: [Vec2; 3], gleam: Skin, lit: MaterialId) {
             let o = f.at(l + (r - l) * i as f32 / n as f32, 38.12, 2.45);
             let sides = if s.near() { 6 } else { 4 };
             s.b.lathe(glow, o, &[(0.0, -0.07), (0.07, 0.0), (0.0, 0.08)], sides);
+        }
+    }
+}
+
+/// Plan coordinates along and across a building that stands at an angle.
+#[derive(Clone, Copy)]
+struct Plan {
+    o: Vec2,
+    along: Vec2,
+}
+
+impl Plan {
+    fn new(o: [f32; 2], degrees: f32) -> Self {
+        Self {
+            o: o.into(),
+            along: Vec2::from_angle(degrees.to_radians()),
+        }
+    }
+
+    /// `v` counts to the left of `along`.
+    fn at(&self, u: f32, v: f32) -> Vec2 {
+        self.o + self.along * u + self.along.perp() * v
+    }
+
+    /// Counterclockwise corners, from the lowest `u` and `v`.
+    fn corners(&self, [u0, u1]: [f32; 2], [v0, v1]: [f32; 2]) -> [Vec2; 4] {
+        [(u0, v0), (u1, v0), (u1, v1), (u0, v1)].map(|(u, v)| self.at(u, v))
+    }
+}
+
+/// Walls and a flat roof.
+fn hull(s: &mut Stage, skin: Skin, roof: Skin, ring: &[Vec2], z0: f32, z1: f32) {
+    s.b.band(skin, ring, z0, z1);
+    s.b.floor(roof, &polygon(ring), z1, true);
+}
+
+/// Column of factory windows over brick, between concrete piers.
+struct Bay {
+    u: f32,
+    w: f32,
+    across: u8,
+}
+
+/// Concrete factory wall: windows on `floors` stories from `z`.
+#[allow(clippy::too_many_arguments)]
+fn factory(
+    s: &mut Stage,
+    f: &Frame,
+    w: f32,
+    [z, top]: [f32; 2],
+    story: f32,
+    floors: u32,
+    bays: &[Bay],
+    wall: Skin,
+) {
+    let h = story * 0.62;
+    let look = |n| Window {
+        recess: 0.25,
+        ..Window::new(Glass::Home, rgb(0x4a4c4a), n, 3)
+    };
+    let holes: Vec<Opening> = bays
+        .iter()
+        .flat_map(|b| {
+            let fill = Fill::Window(look(b.across));
+            (0..floors).map(move |k| {
+                Opening::new(b.u, b.w, z + k as f32 * story + story - h - 0.35, h, fill)
+            })
+        })
+        .collect();
+    punched(
+        &mut s.b,
+        s.p,
+        f,
+        wall,
+        [0.0, w, -2.0, top],
+        &holes,
+        s.detail,
+    );
+    if s.far() {
+        return;
+    }
+    let brick = s.tint(Surface::BrickRed, 0x8a4c3a);
+    for b in bays {
+        for k in 0..floors {
+            let v = z + k as f32 * story;
+            let r = [b.u - b.w / 2.0, b.u + b.w / 2.0];
+            s.b.rect(brick, f, r[0], r[1], v + 0.1, v + story - h - 0.4, 0.015);
+        }
+    }
+}
+
+fn bays(from: f32, step: f32, n: u32, w: f32, across: u8) -> impl Iterator<Item = Bay> {
+    (0..n).map(move |i| Bay {
+        u: from + i as f32 * step,
+        w,
+        across,
+    })
+}
+
+/// Concrete mill of 1920 and its grain tower, now apartments.
+pub fn flour_mill(s: &mut Stage) {
+    let p = Plan::new([-22.08, -26.45], 62.7);
+    let tan = s.tint(Surface::ConcreteWall, 0xa39476);
+    let gray = s.tint(Surface::ConcreteWall, 0x98948a);
+    let roof = s.tint(Surface::RoofGravel, 0x8a8478);
+    let brick = s.tint(Surface::BrickRed, 0x6a3c30);
+
+    // Old wing: five tall stories and an attic between ledges.
+    let (top, attic) = (31.2, 26.3);
+    let old = p.corners([0.4, 34.0], [-17.6, -0.2]);
+    s.b.floor(roof, &polygon(&old), top - 0.4, true);
+    // Counterclockwise: east, north, west, and south.
+    let mut west: Vec<Bay> = bays(17.0, 4.2, 3, 3.3, 4).collect();
+    west.extend(bays(8.2, 2.1, 3, 1.4, 2));
+    let east: Vec<Bay> = bays(4.8, 4.2, 7, 3.3, 4).collect();
+    let south = [
+        Bay {
+            u: 5.4,
+            w: 4.9,
+            across: 6,
+        },
+        Bay {
+            u: 11.6,
+            w: 3.3,
+            across: 4,
+        },
+    ];
+    let sides: [&[Bay]; 4] = [&east, &[], &west, &south];
+    for (i, bays) in sides.into_iter().enumerate() {
+        let (a, z) = (old[i], old[(i + 1) % 4]);
+        let (f, w) = (wall(a, z), a.distance(z));
+        factory(s, &f, w, [4.6, attic], 4.3, 5, bays, tan);
+        let small: Vec<Opening> = bays
+            .iter()
+            .map(|b| {
+                let look = Window::new(Glass::Home, rgb(0x4a4c4a), b.across, 2);
+                Opening::new(b.u, b.w, attic + 0.7, 2.3, Fill::Window(look))
+            })
+            .collect();
+        punched(
+            &mut s.b,
+            s.p,
+            &f,
+            tan,
+            [0.0, w, attic, top],
+            &small,
+            s.detail,
+        );
+        for (v0, v1, d) in [
+            (attic - 0.2, attic + 0.35, 0.3),
+            (top - 1.1, top - 0.6, 0.5),
+            (top - 0.6, top, 0.8),
+        ] {
+            if !s.far() || d > 0.6 {
+                s.b.bar(tan, &f, -d, w + d, v0, v1, 0.0, d, skip::BACK);
+            }
+        }
+        if s.far() {
+            continue;
+        }
+        if i == 3 {
+            // Balconies hang on rods.
+            let iron = s.paint(0x232323);
+            for k in 1..5 {
+                let v = 4.6 + k as f32 * 4.3;
+                s.b.bar(iron, &f, 2.4, 8.4, v - 0.3, v, 0.0, 2.2, skip::BACK);
+                for (u, d) in [(2.4, 2.2), (8.4, 2.2)] {
+                    s.b.tube(
+                        iron,
+                        f.at(u, v, d),
+                        f.at(u, v + 2.9, 0.0),
+                        0.02,
+                        0.02,
+                        4,
+                        false,
+                    );
+                }
+                rail(
+                    s,
+                    iron,
+                    &[
+                        f.at(2.4, v, 0.1),
+                        f.at(2.4, v, 2.15),
+                        f.at(8.4, v, 2.15),
+                        f.at(8.4, v, 0.1),
+                    ],
+                );
+            }
+        }
+        // Plaster fell from the corner, and the mill's old sign shows.
+        let faces = if i == 3 { [w - 1.7, w] } else { [0.0, 1.3] };
+        if i >= 2 {
+            let old = s.tint(Surface::BrickRed, 0x9a5038);
+            s.b.rect(old, &f, faces[0], faces[1], 0.0, 17.3, 0.02);
+        }
+        if i == 3 && s.near() {
+            let ink = Text::new(Font::Poster, 1.5, rgb(0xd8ccc0));
+            for (v, word) in [(14.8, "PR"), (12.3, "OF"), (11.0, "ROC"), (8.8, "FL")] {
+                s.p.write(&mut s.b, &f, ink, [w - 0.85, v, 0.03], word);
+            }
+        }
+    }
+    let stack = p.corners([0.6, 3.4], [-4.7, -1.9]);
+    hull(s, brick, brick, &stack, top - 0.5, 38.0);
+    if !s.far() {
+        let cap = p.corners([0.45, 3.55], [-4.85, -1.75]);
+        s.b.slab(brick, &polygon(&cap), 36.7, 37.2);
+    }
+    hull(
+        s,
+        tan,
+        roof,
+        &p.corners([9.0, 12.9], [-9.4, -2.6]),
+        top - 0.5,
+        34.4,
+    );
+    hull(
+        s,
+        tan,
+        roof,
+        &p.corners([19.0, 23.0], [-14.6, -5.6]),
+        top - 0.5,
+        35.1,
+    );
+
+    // Stair block with a round corner.
+    let mut round: Vec<Vec2> = [(34.8, -4.0), (34.8, 4.6), (30.2, 4.6)]
+        .map(|(u, v)| p.at(u, v))
+        .into();
+    let n = if s.far() { 3 } else { 8 };
+    round.extend((1..=n).map(|i| {
+        let a = i as f32 / n as f32 * FRAC_PI_2;
+        p.at(30.2 - 3.6 * a.sin(), 1.0 + 3.6 * a.cos())
+    }));
+    round.push(p.at(26.6, -4.0));
+    hull(s, tan, roof, &round, -2.0, 27.0);
+    let f = wall(p.at(34.8, 4.6), p.at(30.2, 4.6));
+    let slits: Vec<Opening> = (0..6)
+        .map(|k| {
+            let look = Window::new(Glass::Home, rgb(0x3a2c26), 1, 2);
+            Opening::new(3.4, 1.3, 1.0 + k as f32 * 4.3, 2.4, Fill::Window(look))
+        })
+        .collect();
+    if !s.far() {
+        for o in slits {
+            if let Fill::Window(w) = o.fill {
+                window(
+                    &mut s.b,
+                    s.p,
+                    &f,
+                    [o.u0, o.u1, o.v0, o.v1],
+                    0.03,
+                    &w,
+                    s.detail,
+                );
+            }
+        }
+    }
+
+    // Grain tower in two heights.
+    hull(
+        s,
+        gray,
+        roof,
+        &p.corners([36.4, 43.6], [-6.4, -0.6]),
+        -2.0,
+        47.4,
+    );
+    hull(
+        s,
+        gray,
+        roof,
+        &p.corners([39.6, 46.6], [-13.4, -6.4]),
+        -2.0,
+        42.7,
+    );
+    hull(
+        s,
+        gray,
+        roof,
+        &p.corners([34.0, 45.8], [-13.0, 0.0]),
+        -2.0,
+        27.0,
+    );
+    if !s.far() {
+        let dark = s.paint(0x3a3c3c);
+        let f = wall(p.at(43.6, -0.6), p.at(36.4, -0.6));
+        for (u, v, w, h) in [
+            (2.2, 38.0, 1.6, 2.2),
+            (5.8, 32.6, 0.6, 2.8),
+            (5.8, 28.0, 0.6, 2.6),
+        ] {
+            s.b.rect(dark, &f, u - w / 2.0, u + w / 2.0, v, v + h, 0.02);
+        }
+    }
+
+    // Newer wing steps down at the far end.
+    for (u, v, top, floors) in [
+        ([45.8, 66.4], [-17.6, 1.6], 38.8, 9),
+        ([66.4, 71.2], [-12.6, 0.4], 38.8, 9),
+        ([66.4, 74.2], [-17.6, 1.6], 31.0, 7),
+    ] {
+        let ring = p.corners(u, v);
+        s.b.floor(roof, &polygon(&ring), top - 0.5, true);
+        for i in 0..4 {
+            let (a, z) = (ring[i], ring[(i + 1) % 4]);
+            let w = a.distance(z);
+            let n = (w / 3.9).floor().max(1.0);
+            let step = w / n;
+            let list: Vec<Bay> = bays(step / 2.0, step, n as u32, 2.9, 3).collect();
+            let f = wall(a, z);
+            factory(s, &f, w, [0.6, top], 4.05, floors, &list, gray);
+        }
+    }
+    hull(
+        s,
+        gray,
+        roof,
+        &p.corners([54.0, 65.0], [-10.8, -6.6]),
+        38.0,
+        41.8,
+    );
+    if s.near() {
+        let f = wall(p.at(37.4, 9.4), p.at(30.2, 9.4));
+        let z = s.ground(p.at(34.0, 9.4));
+        s.b.bar(gray, &f, -4.6, 7.2, z - 0.5, z + 2.0, -0.4, 0.0, 0);
+        let big = Text::new(Font::Sans, 0.6, rgb(0xb8bab8)).align(Align::Left);
+        for (v, word) in [(1.2, "FLOUR MILL"), (0.4, "LOFTS")] {
+            s.p.write(&mut s.b, &f, big, [-4.0, z + v, 0.02], word);
+        }
+    }
+}
+
+/// Balcony railing along a path.
+fn rail(s: &mut Stage, skin: Skin, path: &[Vec3]) {
+    let up = Vec3::Z * 1.05;
+    for w in path.windows(2) {
+        s.b.tube(skin, w[0] + up, w[1] + up, 0.025, 0.025, 4, false);
+        if s.near() {
+            let n = (w[0].distance(w[1]) / 0.35).ceil() as u32;
+            for i in 0..=n {
+                let q = w[0].lerp(w[1], i as f32 / n as f32);
+                s.b.tube(skin, q, q + up, 0.01, 0.01, 3, false);
+            }
         }
     }
 }
