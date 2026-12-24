@@ -8,12 +8,23 @@ use glam::{DVec2, DVec3};
 pub struct Line {
     pub p: Vec<DVec3>,
     pub s: Vec<f64>,
-    /// Distance and radius of each tight spot.
-    pub bends: Vec<(f64, f64)>,
+    /// Tight spots.
+    pub bends: Vec<Bend>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Bend {
+    pub s: f64,
+    pub radius: f64,
+    /// The same, unless the line only shifts to the side: then the radius by
+    /// the heading a while before and after.
+    pub overall: f64,
 }
 
 /// Curves with a greater radius slow nobody down.
 const GENTLE: f64 = 400.0;
+/// A line which turns less than such a curve in 50 m only shifts to the side.
+const SHIFT: f64 = 200.0;
 /// Meters by which drivers round off the corners of a line.
 const CUT: f64 = 0.4;
 
@@ -43,11 +54,12 @@ impl Line {
             let half = (angle(q - p, r - q).abs() / 2.0).min(1.5);
             let room = (s - a).min(b - s) / 2.0;
             let round = (CUT / (1.0 / half.cos() - 1.0)).min(room / half.tan());
-            let w = 4.0;
-            let turn = angle(line.at(s - w).1, line.at(s + w).1).abs();
-            let radius = round.max(2.0 * w / turn);
+            let over = |w: f64| 2.0 * w / angle(line.at(s - w).1, line.at(s + w).1).abs();
+            let radius = round.max(over(4.0));
             if radius < GENTLE {
-                line.bends.push((s, radius));
+                let wide = over(25.0);
+                let overall = if wide > SHIFT { wide } else { radius };
+                line.bends.push(Bend { s, radius, overall });
             }
         }
         line
@@ -211,4 +223,33 @@ pub fn xy(p: [f32; 3]) -> DVec2 {
 
 pub fn angle(from: DVec2, to: DVec2) -> f64 {
     from.perp_dot(to).atan2(from.dot(to))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tightest(line: &Line) -> f64 {
+        let radii = line.bends.iter().map(|b| b.overall);
+        radii.fold(f64::INFINITY, f64::min)
+    }
+
+    #[test]
+    fn only_curves_are_tight_overall() {
+        let shift = connect(DVec3::ZERO, DVec2::X, DVec3::new(20.0, 5.0, 0.0), DVec2::X);
+        assert!(shift.bends.iter().any(|b| b.radius < 60.0));
+        assert!(tightest(&shift) > SHIFT);
+
+        for (radius, degrees) in [(40.0, 270.0_f64), (15.0, 40.0)] {
+            let turn = degrees.to_radians();
+            let arc = (0..=120).map(|i| {
+                let a = turn * i as f64 / 120.0;
+                DVec3::new(radius * a.sin(), radius * (1.0 - a.cos()), 0.0)
+            });
+            let end = DVec3::new(radius * turn.sin(), radius * (1.0 - turn.cos()), 0.0);
+            let on = end + DVec2::from_angle(turn).extend(0.0) * 60.0;
+            let ramp = Line::new([DVec3::X * -60.0].into_iter().chain(arc).chain([on]));
+            assert!(tightest(&ramp) < radius * 1.6);
+        }
+    }
 }

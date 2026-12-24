@@ -251,7 +251,22 @@ pub enum Place {
     Fixed(Arc<Line>),
 }
 
+/// Meters per second above which roads have no tight corners.
+const FAST: f64 = 18.0;
+
 impl Place {
+    fn fast(&self) -> bool {
+        match self {
+            Self::Lane(s, _) | Self::Onward(s, _) => s.speed > FAST,
+            Self::Cross(h, m, _) => {
+                let m = &h.moves[*m as usize];
+                let speed = |a: u8| h.arms[a as usize].speed;
+                h.merge && speed(m.from).min(speed(m.to)) > FAST
+            }
+            Self::Track(_) | Self::Fixed(_) => false,
+        }
+    }
+
     pub fn line(&self) -> &Line {
         match self {
             Self::Lane(s, l) => &s.lanes[*l as usize].line,
@@ -331,7 +346,8 @@ impl Course {
         }
     }
 
-    /// Tight spots within `range` meters: distance ahead and radius.
+    /// Tight spots within `range` meters: distance ahead and radius.  On fast
+    /// roads, a shift to the side is a lane change and no curve.
     pub fn bends(&self, x: f64, range: f64) -> impl Iterator<Item = (f64, f64)> + '_ {
         self.segs
             .iter()
@@ -339,11 +355,15 @@ impl Course {
             .flat_map(move |s| {
                 let (lo, hi) = (s.from + (x - s.start).max(0.0), s.from + s.end - s.start);
                 let bends = &s.place.line().bends;
-                let first = bends.partition_point(|b| b.0 < lo);
+                let first = bends.partition_point(|b| b.s < lo);
+                let fast = s.place.fast();
                 bends[first..]
                     .iter()
-                    .take_while(move |b| b.0 <= hi && b.0 - s.from + s.start < x + range)
-                    .map(move |b| (b.0 - s.from + s.start - x, b.1))
+                    .take_while(move |b| b.s <= hi && b.s - s.from + s.start < x + range)
+                    .map(move |b| {
+                        let radius = if fast { b.overall } else { b.radius };
+                        (b.s - s.from + s.start - x, radius)
+                    })
             })
     }
 
