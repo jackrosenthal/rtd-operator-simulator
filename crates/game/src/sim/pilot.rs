@@ -423,6 +423,13 @@ impl Pilot {
             return;
         };
         let (axle, base) = (f64::from(axle.offset), f64::from(rear.offset - axle.offset));
+        let last = spec.axles.iter().map(|a| f64::from(a.offset));
+        let last = last.fold(0.0, f64::max);
+        // The wheelbase of a rigid bus which cuts corners as far as this one.
+        let trail = spec.articulation.map_or(base, |joint| {
+            let (behind, ahead) = (last - f64::from(joint), joint - rear.offset);
+            (base * base + behind * behind - f64::from(ahead).powi(2)).sqrt()
+        });
         let (pose, rotation) = bus.section_pose(0);
         let forward = (rotation * glam::DVec3::X)
             .truncate()
@@ -449,7 +456,7 @@ impl Pilot {
             left
         };
         let around =
-            [-1.0 - base, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0].map(|ahead| (s + ahead).min(end));
+            [axle - last - 1.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0].map(|ahead| (s + ahead).min(end));
         let sharpest = |bends: &[f64]| {
             let sharper = |a: f64, b: &f64| if b.abs() > a.abs() { *b } else { a };
             bends.iter().fold(0.0, sharper)
@@ -461,7 +468,7 @@ impl Pilot {
         let (low, high) = turned
             .into_iter()
             .fold((0.0, 0.0), |(l, h): (f64, f64), t| (l.min(t), h.max(t)));
-        let cut = (0.5 * base * base * bend.abs()).min(0.4 * base * (high - low));
+        let cut = (0.5 * trail * trail * bend.abs()).min(0.4 * trail * (high - low));
         let clearance = if rest.is_some() && cut < CORNER {
             BERTHED
         } else {
@@ -480,9 +487,9 @@ impl Pilot {
             None if bend > 0.0 => {
                 let coming = [3.0, 6.0, 9.0].map(|ahead| course.curvature((s + ahead).min(end)));
                 let coming = coming.into_iter().fold(0.0, f64::max);
-                -(0.3 * base * base * coming).min(1.6)
+                -(0.3 * trail * trail * coming).min(1.6)
             }
-            None => (0.3 * base * base * -bend).min(1.6),
+            None => (0.3 * trail * trail * -bend).min(1.6),
         };
         let wide = if least > most {
             (least.min(half) + most.max(-half)) / 2.0
@@ -495,11 +502,11 @@ impl Pilot {
             Some(_) => {
                 let still = 0.2 * (end - 4.0 - s).max(0.0);
                 // Just past a corner, the rear wheels still have to get around.
-                let behind = [1.2, 0.8, 0.4, 0.0].map(|f| s - f * base);
+                let behind = [1.2, 0.8, 0.4, 0.0].map(|f| s - f * trail);
                 let sharp = behind.map(|at| -course.curvature(at));
                 let sharp = sharp.into_iter().fold(0.0, f64::max);
                 let turned = -angle_between(course.at(s).1, course.at(behind[0]).1);
-                let cut = (0.5 * base * base * sharp).min(0.4 * base * turned);
+                let cut = (0.5 * trail * trail * sharp).min(0.4 * trail * turned);
                 let bay: f64 = goal.bays.iter().flatten().map(|b| b.offset(s).0).sum();
                 let least = if cut > CORNER {
                     (half + cut - goal.room.1).min(most) + bay
@@ -518,7 +525,8 @@ impl Pilot {
         let rate = 1.1 * DT;
         self.wide += (wide.clamp(-WIDEST, WIDEST) - self.wide).clamp(-rate, rate);
         let wide = self.wide;
-        let look = s + 0.35 * speed.max(1.5);
+        let lead = 0.35 * speed.max(1.5);
+        let look = s + lead;
         let (mut aside, mut slope) = (0.0, 0.0);
         for bay in goal.bays.iter().chain([&goal.around]).flatten() {
             aside += bay.offset(s).0;
@@ -530,7 +538,9 @@ impl Pilot {
         }
         let wide = wide - aside;
         let toward = course.at(look.min(end)).1 - slope.atan();
-        let align = angle_between(toward, heading);
+        // The bus turns on by itself over the distance looked ahead.
+        let turning = lead * f64::from(bus.state().steer_angle).sin() / base;
+        let align = angle_between(toward, heading + turning);
         let correct = (-(left - wide) * 0.9 / (speed.abs() + 1.8)).atan();
         // The tires hold only so much of a turn at speed.
         let grip = (base * SWERVE / speed.powi(2).max(1.0)).atan();

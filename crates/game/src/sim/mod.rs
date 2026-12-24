@@ -1953,6 +1953,10 @@ impl Sim {
         let nearest = [1.0, 5.0, 9.0].into_iter().filter_map(gap).reduce(f64::min);
         let right = nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.2));
         let mut bay = Bay::curb(stop_dist, right);
+        if self.spec.articulation.is_some() {
+            // The joint swings toward the curb while the front pulls away.
+            bay.leave = 36.0;
+        }
         if right > 0.4 {
             let before: Vec<(f64, f64)> = (0..7)
                 .map(|i| 11.0 + 3.5 * f64::from(i))

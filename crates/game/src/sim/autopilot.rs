@@ -367,6 +367,9 @@ impl Autopilot {
         } else {
             0.0
         };
+        // Curbs count until the last wheels are past them.
+        let rear = sim.spec.axles.iter().map(|a| a.offset).fold(8.0, f32::max);
+        let behind = (rear / 2.0).ceil() as i32;
         self.goal = Goal {
             headway: {
                 let long = sim.spec.class == VehicleClass::ArticulatedBus;
@@ -384,7 +387,7 @@ impl Autopilot {
                 RoadCondition::Snow => 0.4,
                 RoadCondition::Ice => 0.25,
             },
-            room: (-4..=5)
+            room: (-behind..=5)
                 .map(|i| sim.room(sim.dist + 2.0 * f64::from(i)))
                 .fold((f64::INFINITY, f64::INFINITY), |a, b| {
                     (a.0.min(b.0), a.1.min(b.1))
