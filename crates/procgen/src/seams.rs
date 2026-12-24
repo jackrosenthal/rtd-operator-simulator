@@ -19,6 +19,8 @@ enum Kind {
     Face,
     Walk,
     Soil,
+    /// Sandy soil and weeds beside pavement without a curb.
+    Verge,
 }
 
 fn kind(g: Ground) -> Option<Kind> {
@@ -40,17 +42,19 @@ fn kind(g: Ground) -> Option<Kind> {
         | Ground::Land(Some(Plaza | Driveway)) => Kind::Walk,
         Ground::Road(_)
         | Ground::Trail
-        | Ground::Shoulder
         | Ground::Median { planted: true }
         | Ground::Land(Some(Grass | Park | Scrub | Cemetery | Sport | Residential) | None) => {
             Kind::Soil
         }
+        Ground::Shoulder => Kind::Verge,
         _ => return None,
     })
 }
 
 const GRIME: [f32; 3] = [0.30, 0.28, 0.26];
 const SOIL: [f32; 3] = [0.47, 0.40, 0.32];
+/// Sand and fine gravel which plows push off the road.
+const SAND: [f32; 3] = [0.64, 0.57, 0.48];
 
 /// Color, width in meters, and strength.
 type Dirt = ([f32; 3], f32, f32);
@@ -61,7 +65,8 @@ fn dirt(on: Kind, beside: Kind) -> Option<Dirt> {
     Some(match (on, beside) {
         (Slab | Asphalt, Face) => (GRIME, 0.24, 0.85),
         (Asphalt, Slab) => (GRIME, 0.16, 0.65),
-        (Slab | Asphalt | Walk, Soil) => (SOIL, 0.38, 0.9),
+        (Slab | Asphalt | Walk, Soil | Verge) => (SOIL, 0.38, 0.9),
+        (Verge, Slab | Asphalt) => (SAND, 0.7, 1.0),
         _ => return None,
     })
 }

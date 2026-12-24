@@ -1,16 +1,18 @@
 //! Concrete barriers between the roadways of a freeway.
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge};
+use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, Surface};
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::ribbon::Ribbon;
 
 use crate::drape::Drape;
-use crate::kit::{Builder, Skin};
+use crate::kit::{Builder, Skin, contains};
 use crate::paint::GroundMaterials;
 
 /// Widest strip between the shoulders which holds a barrier instead of grass.
 pub const NARROW: f64 = 2.6;
+/// The same between express lanes, which always have a barrier.
+const EXPRESS: f64 = 8.0;
 /// The same beside reversible lanes, which have barriers on both sides.
 const WALLED: f64 = 7.0;
 /// Narrower roads overlap by mistake.
@@ -26,9 +28,6 @@ const SHORT: f64 = 25.0;
 /// Longest breaks to close between pieces which line up, where the lanes change:
 /// between opposite directions, and between roads which run the same way.
 const BREAK: [f32; 2] = [45.0, 12.0];
-/// One slope from the foot to the top, as half widths and heights.
-const FOOT: (f32, f32) = (0.3, -0.1);
-const TOP: (f32, f32) = (0.1, 0.92);
 
 /// The direction whose traffic draws the barrier for both.  Few freeways here
 /// run square to this.
@@ -40,8 +39,30 @@ struct Road<'a> {
     part: u32,
     /// Lanes which run both ways by the time of day.
     reversible: bool,
+    express: bool,
     /// Widths of the shoulders on the right and on the left.
     shoulders: [f64; 2],
+}
+
+impl Road<'_> {
+    /// Points every few meters, with half the width, the direction to the left,
+    /// and the height.
+    fn stations(&self) -> impl Iterator<Item = (DVec2, f64, DVec2, f64)> {
+        let r = &self.r;
+        (1..r.p.len()).flat_map(move |i| {
+            let count = (r.p[i].distance(r.p[i - 1]) / STEP).ceil().max(1.0) as usize;
+            (usize::from(i > 1)..=count).map(move |k| {
+                let t = k as f64 / count as f64;
+                let mix = |v: &[f64]| v[i - 1] + (v[i] - v[i - 1]) * t;
+                (
+                    r.p[i - 1].lerp(r.p[i], t),
+                    mix(&r.half),
+                    r.n[i - 1].lerp(r.n[i], t).normalize_or_zero(),
+                    mix(&r.z),
+                )
+            })
+        })
+    }
 }
 
 fn freeway(e: &RoadEdge) -> bool {
@@ -57,9 +78,17 @@ struct Run {
     opposed: bool,
 }
 
+/// Where a barrier fits beside a road.
+struct Middle {
+    at: DVec2,
+    /// Between the pavement of both roads.
+    gap: f64,
+    /// The other road runs the other way.
+    opposed: bool,
+}
+
 /// Where the barrier stands beside the point `p` of a road, midway between the
-/// lanes of both, and whether the other road runs the other way.  Without
-/// `draws`, traffic from the other direction does not count.
+/// lanes of both.  Without `draws`, traffic from the other direction does not count.
 fn middle(
     roads: &[Road],
     a: &Road,
@@ -68,8 +97,8 @@ fn middle(
     n: DVec2,
     left: bool,
     draws: bool,
-) -> Option<(DVec2, bool)> {
-    let reach = half + NARROW + 15.0;
+) -> Option<Middle> {
+    let reach = half + EXPRESS + 15.0;
     let d = if left { -n.perp() } else { n.perp() };
     let mut best: Option<(f64, f64, f64, &Road)> = None;
     for o in roads.iter().filter(|o| !std::ptr::eq(*o, a)) {
@@ -94,7 +123,13 @@ fn middle(
     }
     let (at, theirs, along, o) = best?;
     let gap = at - theirs - half;
-    let most = if a.reversible { WALLED } else { NARROW };
+    let most = if a.reversible {
+        WALLED
+    } else if a.express && o.express && along < 0.0 {
+        EXPRESS
+    } else {
+        NARROW
+    };
     let fits = (OVERLAP..most).contains(&gap);
     let inner = (
         half - a.shoulders[usize::from(left)],
@@ -103,18 +138,15 @@ fn middle(
     let room = inner.1 - inner.0;
     let parted = room > LEAST
         && (a.reversible || !o.reversible && if along < 0.0 { draws } else { room > SHOULDERS });
-    (parted && fits && a.part == o.part).then(|| (p + n * (inner.0 + inner.1) / 2.0, along < 0.0))
+    (parted && fits && a.part == o.part).then(|| Middle {
+        at: p + n * (inner.0 + inner.1) / 2.0,
+        gap,
+        opposed: along < 0.0,
+    })
 }
 
-pub fn build(
-    out: &mut Builder,
-    b: &SurfaceBuilder,
-    edges: &[EdgeIx],
-    drapes: &[(u32, Drape)],
-    origin: DVec2,
-    m: &GroundMaterials,
-) {
-    let roads: Vec<Road> = edges
+fn roads<'a>(b: &'a SurfaceBuilder, edges: &[EdgeIx], origin: DVec2) -> Vec<Road<'a>> {
+    edges
         .iter()
         .filter(|e| freeway(&b.roads.edges[e.ix()]))
         .map(|&ix| {
@@ -129,50 +161,54 @@ pub fn build(
                 r: Ribbon::new(&b.roads, ix, origin, &b.drift(ix), |_| false),
                 part: b.part(ix),
                 reversible: ways(true) && ways(false),
+                express: e.lanes.iter().any(|l| l.kind == LaneKind::Express),
                 shoulders: [e.lanes.last(), e.lanes.first()].map(|l| {
                     l.filter(|l| l.kind == LaneKind::Shoulder)
                         .map_or(0.0, |l| l.width.into())
                 }),
             }
         })
-        .collect();
+        .collect()
+}
+
+pub fn build(
+    out: &mut Builder,
+    b: &SurfaceBuilder,
+    edges: &[EdgeIx],
+    drapes: &[(u32, Drape)],
+    origin: DVec2,
+    m: &GroundMaterials,
+) {
+    let roads = roads(b, edges, origin);
     let drape = |a: &Road| drapes.iter().find(|d| d.0 == a.part).map(|d| &d.1);
     let mut runs: Vec<Run> = Vec::new();
     for (road, a) in roads.iter().enumerate() {
         let Some(drape) = drape(a) else {
             continue;
         };
-        let (p, r) = (&a.r.p, &a.r);
         for side in if a.reversible {
             &[1.0, -1.0][..]
         } else {
             &[1.0]
         } {
             let mut run = Run::new(road);
-            for i in 1..p.len() {
-                let count = (p[i].distance(p[i - 1]) / STEP).ceil().max(1.0) as usize;
-                for k in usize::from(i > 1)..=count {
-                    let t = k as f64 / count as f64;
-                    let mix = |v: &[f64]| v[i - 1] + (v[i] - v[i - 1]) * t;
-                    let n = r.n[i - 1].lerp(r.n[i], t).normalize_or_zero() * *side;
-                    let draws = a.reversible || n.perp().dot(AXIS) < 0.0;
-                    let at = p[i - 1].lerp(p[i], t);
-                    let found = middle(&roads, a, at, mix(&r.half), n, *side > 0.0, draws);
-                    let Some((q, opposed)) = found else {
-                        runs.push(std::mem::replace(&mut run, Run::new(road)));
-                        continue;
-                    };
-                    let q = q.as_vec2();
-                    let ground = drape.ground(q).map(|g| g.0);
-                    // Decks apart from each other have parapets instead.
-                    if a.e.bridge && ground.is_none() && here(q) {
-                        runs.push(std::mem::replace(&mut run, Run::new(road)));
-                        continue;
-                    }
-                    let z = ground.unwrap_or(mix(&r.z) as f32);
-                    run.points.push(q.extend(z));
-                    run.opposed = opposed;
+            for (at, half, left, z) in a.stations() {
+                let n = left * *side;
+                let draws = a.reversible || n.perp().dot(AXIS) < 0.0;
+                let found = middle(&roads, a, at, half, n, *side > 0.0, draws);
+                let Some(Middle { at: q, opposed, .. }) = found else {
+                    runs.push(std::mem::replace(&mut run, Run::new(road)));
+                    continue;
+                };
+                let q = q.as_vec2();
+                let ground = drape.ground(q).map(|g| g.0);
+                // Decks apart from each other have parapets instead.
+                if a.e.bridge && ground.is_none() && here(q) {
+                    runs.push(std::mem::replace(&mut run, Run::new(road)));
+                    continue;
                 }
+                run.points.push(q.extend(ground.unwrap_or(z as f32)));
+                run.opposed = opposed;
             }
             runs.push(run);
         }
@@ -193,7 +229,9 @@ pub fn build(
     for run in &runs {
         let least = SHORT.min(roads[run.road].r.len() * 0.9) as f32;
         if run.len() >= least {
-            barrier(out, &run.points, m);
+            let a = &roads[run.road];
+            let new = a.express && !a.reversible && a.e.surface == Surface::Concrete;
+            barrier(out, &run.points, if new { HIGH } else { LOW }, origin, m);
         }
     }
 }
@@ -247,58 +285,174 @@ fn here(p: Vec2) -> bool {
     p.cmpge(Vec2::ZERO).all() && p.cmplt(Vec2::splat(512.0)).all()
 }
 
-fn barrier(out: &mut Builder, run: &[Vec3], m: &GroundMaterials) {
-    let skin = Skin::from(m.wall).shaded(1.3);
+/// One side from the foot to the top, as half widths and heights.
+type Profile = &'static [(f32, f32)];
+/// CDOT's Type 7, 32 inches high, which stands on most freeways.
+const LOW: Profile = &[(0.3, -0.1), (0.3, 0.08), (0.19, 0.33), (0.11, 0.81)];
+/// Type 9, 42 inches high, as on the rebuilt part of US 36.
+const HIGH: Profile = &[(0.3, -0.1), (0.1, 1.07)];
+
+/// Meters between joints.
+const JOINT: f32 = 6.1;
+/// Width and height of a reflector, and the drop from the top.
+const REFLECTOR: [f32; 3] = [0.75, 0.15, 0.09];
+
+/// The barrier through US 36 & Table Mesa Station has a reflector on every
+/// piece in photos of 2024.  Photos of other freeways show no such row.
+fn reflectors(p: DVec2) -> bool {
+    const ENDS: [DVec2; 2] = [
+        DVec2::new(-20_485.0, 26_237.0),
+        DVec2::new(-19_455.0, 25_623.0),
+    ];
+    let along = ENDS[1] - ENDS[0];
+    let q = p - ENDS[0];
+    let s = q.dot(along) / along.length_squared();
+    (0.0..1.0).contains(&s) && (q - along * s).length() < 120.0
+}
+
+fn barrier(out: &mut Builder, run: &[Vec3], profile: Profile, origin: DVec2, m: &GroundMaterials) {
+    let skin = Skin::from(m.barrier);
     let last = run.len().saturating_sub(1);
     let across = |i: usize| {
         let d = run[(i + 1).min(last)] - run[i.saturating_sub(1)];
         d.truncate().normalize_or(Vec2::X).perp()
     };
     let at = |i: usize, side: f32, (x, z): (f32, f32)| run[i] + (across(i) * side * x).extend(z);
+    let top = profile[profile.len() - 1];
+    let mut next = JOINT / 2.0;
     for i in 1..run.len() {
         let j = i - 1;
+        let len = run[i].distance(run[j]);
+        let start = next;
+        next += ((len - next) / JOINT).ceil().max(0.0) * JOINT - len;
         if !here(run[i].midpoint(run[j]).truncate()) {
             continue;
         }
+        for w in profile.windows(2) {
+            let side = |a: usize, b: usize, s: f32| {
+                [
+                    at(a, s, w[0]),
+                    at(b, s, w[0]),
+                    at(b, s, w[1]),
+                    at(a, s, w[1]),
+                ]
+            };
+            out.quad(skin, side(i, j, 1.0));
+            out.quad(skin, side(j, i, -1.0));
+        }
         out.quad(
             skin,
             [
-                at(i, 1.0, FOOT),
-                at(j, 1.0, FOOT),
-                at(j, 1.0, TOP),
-                at(i, 1.0, TOP),
+                at(j, -1.0, top),
+                at(i, -1.0, top),
+                at(i, 1.0, top),
+                at(j, 1.0, top),
             ],
         );
-        out.quad(
-            skin,
-            [
-                at(j, -1.0, FOOT),
-                at(i, -1.0, FOOT),
-                at(i, -1.0, TOP),
-                at(j, -1.0, TOP),
-            ],
-        );
-        out.quad(
-            skin,
-            [
-                at(j, -1.0, TOP),
-                at(i, -1.0, TOP),
-                at(i, 1.0, TOP),
-                at(j, 1.0, TOP),
-            ],
-        );
+        // A point on a side, `s` meters along.
+        let on = |s: f32, side: f32, p: (f32, f32)| {
+            at(j, side, p).lerp(at(i, side, p), s / len)
+                + (across(j).lerp(across(i), s / len) * side * 0.004).extend(0.0)
+        };
+        let mut plate = |mat: Skin, s: [f32; 2], side: f32, lo: (f32, f32), hi: (f32, f32)| {
+            let [a, b] = if side > 0.0 { [s[1], s[0]] } else { s };
+            out.quad(
+                mat,
+                [
+                    on(a, side, lo),
+                    on(b, side, lo),
+                    on(b, side, hi),
+                    on(a, side, hi),
+                ],
+            );
+        };
+        let mut s = start;
+        while s < len {
+            for side in [1.0, -1.0] {
+                for w in profile.windows(2) {
+                    plate(skin.shaded(0.42), [s - 0.012, s + 0.012], side, w[0], w[1]);
+                }
+            }
+            s += JOINT;
+        }
+        if reflectors(origin + run[j].truncate().as_dvec2()) {
+            let lean = |z: f32| {
+                let (a, b) = (profile[profile.len() - 2], top);
+                (a.0 + (b.0 - a.0) * (z - a.1) / (b.1 - a.1), z)
+            };
+            let hi = top.1 - REFLECTOR[2];
+            let half = REFLECTOR[0] / 2.0;
+            let mut mid = (start + JOINT / 2.0).rem_euclid(JOINT);
+            while mid < len {
+                for side in [1.0, -1.0] {
+                    plate(
+                        m.reflector.into(),
+                        [mid - half, mid + half],
+                        side,
+                        lean(hi - REFLECTOR[1]),
+                        lean(hi),
+                    );
+                }
+                mid += JOINT;
+            }
+        }
         for (k, end, s) in [(j, j == 0, 1.0), (i, i == last, -1.0)] {
             if end {
-                out.quad(
-                    skin,
-                    [
-                        at(k, s, FOOT),
-                        at(k, -s, FOOT),
-                        at(k, -s, TOP),
-                        at(k, s, TOP),
-                    ],
-                );
+                for w in profile.windows(2) {
+                    out.quad(
+                        skin,
+                        [
+                            at(k, s, w[0]),
+                            at(k, -s, w[0]),
+                            at(k, -s, w[1]),
+                            at(k, s, w[1]),
+                        ],
+                    );
+                }
             }
         }
     }
+}
+
+/// Ground between the directions of a freeway which is paved up to a barrier.
+/// The map draws such roads a little too far apart.
+pub struct Strip {
+    corners: [Vec2; 4],
+    lo: Vec2,
+    hi: Vec2,
+    pub surface: Surface,
+}
+
+impl Strip {
+    pub fn covers(&self, p: Vec2) -> bool {
+        p.cmpge(self.lo).all() && p.cmple(self.hi).all() && contains(&self.corners, p)
+    }
+}
+
+/// Medians to pave in the tile at `origin`.
+pub fn strips(b: &SurfaceBuilder, edges: &[EdgeIx], origin: DVec2) -> Vec<Strip> {
+    let roads = roads(b, edges, origin);
+    let mut out = Vec::new();
+    for a in roads.iter().filter(|a| a.express && !a.reversible) {
+        let mut before: Option<[Vec2; 2]> = None;
+        for (at, half, n, _) in a.stations() {
+            let found = middle(&roads, a, at, half, n, true, n.perp().dot(AXIS) < 0.0);
+            let now = found
+                .filter(|f| f.opposed && f.gap > 0.0)
+                .map(|f| [at + n * (half - 0.05), at + n * (half + f.gap + 0.05)])
+                .map(|p| p.map(DVec2::as_vec2));
+            if let (Some([p, q]), Some([r, s])) = (before, now) {
+                let corners = [p, r, s, q];
+                out.push(Strip {
+                    corners,
+                    lo: corners.into_iter().fold(Vec2::INFINITY, Vec2::min),
+                    hi: corners.into_iter().fold(Vec2::NEG_INFINITY, Vec2::max),
+                    surface: a.e.surface,
+                });
+            }
+            before = now;
+        }
+    }
+    out.retain(|s| s.hi.cmpge(Vec2::ZERO).all() && s.lo.cmple(Vec2::splat(512.0)).all());
+    out
 }

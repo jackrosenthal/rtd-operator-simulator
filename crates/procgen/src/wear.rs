@@ -120,6 +120,9 @@ pub fn build(
             _ => {}
         }
         oil(&mut brush, &road, yards, m);
+        if e.class == RoadClass::Motorway {
+            shoulders(&mut brush, &road, m);
+        }
         if e.surface == Surface::Asphalt && e.class <= RoadClass::Tertiary && !markings::rebuilt(e)
         {
             pads(&mut brush, &road, &stops, m);
@@ -140,6 +143,11 @@ const JOINT: [f32; 4] = [1.0, 1.0, 1.0, 0.8];
 /// Sawn joints every 15 feet, and between lanes.
 fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
     let len = road.r.len();
+    // Diamond grinding leaves the narrow joints of a freeway hard to see.
+    let (wide, alpha) = match road.e.class {
+        RoadClass::Motorway => (0.008, 0.45),
+        _ => (0.012, 0.8),
+    };
     let mut s = 2.3;
     while s < len {
         let half = road.drift.half(road.e, s);
@@ -148,8 +156,13 @@ fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
         let c = (a + b) / 2.0;
         let poured = yards.poured(brush.drape, c) || boulder::jointed(brush.world(c));
         if (near(a) || near(b)) && !poured {
-            let e = d * 0.012;
-            brush.polygon(m.sealant, &[a - e, a + e, b + e, b - e], JOINT, LIFT);
+            let e = d * wide;
+            brush.polygon(
+                m.sealant,
+                &[a - e, a + e, b + e, b - e],
+                [1.0, 1.0, 1.0, alpha],
+                LIFT,
+            );
         }
         s += 4.6;
     }
@@ -163,7 +176,7 @@ fn joints(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
             |s| o + road.drift.lane(i, s) + 0.12,
             |b, p| {
                 if !yards.poured(b.drape, p[0]) && !boulder::jointed(b.world(p[0])) {
-                    b.stroke(m.sealant, p, 0.024, JOINT);
+                    b.stroke(m.sealant, p, 2.0 * wide, [1.0, 1.0, 1.0, alpha]);
                 }
             },
         );
@@ -192,7 +205,8 @@ fn along(
 }
 
 fn asphalt(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials) {
-    if markings::rebuilt(road.e) {
+    // CDOT mills and repaves freeways before large cracks spread.
+    if markings::rebuilt(road.e) || road.e.class == RoadClass::Motorway {
         return;
     }
     let len = road.r.len();
@@ -251,12 +265,7 @@ fn asphalt(brush: &mut Brush, road: &Road, dice: &mut Dice, m: &GroundMaterials)
         }
     }
     // Utility cuts and patches, darker than the old surface.
-    let busy = if road.e.class == RoadClass::Motorway {
-        0.25
-    } else {
-        1.0
-    };
-    let count = (len / 55.0 * busy * (0.4 + age)).round() as i32;
+    let count = (len / 55.0 * (0.4 + age)).round() as i32;
     for _ in 0..count {
         let s = dice.range(3.0, (len - 3.0).max(3.1) as f32) as f64;
         let o = dice.range(-0.85, 0.85) as f64 * half;
@@ -338,6 +347,34 @@ fn oil(brush: &mut Brush, road: &Road, yards: &Yards, m: &GroundMaterials) {
                 brush
                     .drape
                     .polygon(brush.out, m.stain, &quad, LIFT * 0.7, on_road);
+            }
+        }
+    }
+}
+
+/// Dust on freeway shoulders, which tires keep off the lanes.
+fn shoulders(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
+    const TAN: [f32; 3] = [0.72, 0.62, 0.49];
+    let alpha = match road.e.surface {
+        Surface::Concrete => 0.08,
+        _ => 0.11,
+    };
+    let len = road.r.len();
+    for (i, l) in road.e.lanes.iter().enumerate() {
+        if l.kind != LaneKind::Shoulder {
+            continue;
+        }
+        let n = (len / 16.0).ceil().max(1.0) as usize;
+        let at = |k: usize, side: f64| {
+            let s = len * k as f64 / n as f64;
+            let o = f64::from(road.e.lane_offset(i)) + road.drift.lane(i, s);
+            road.at(s, o + side * f64::from(l.width) / 2.0).0
+        };
+        for k in 0..n {
+            let q = [at(k, -1.0), at(k + 1, -1.0), at(k + 1, 1.0), at(k, 1.0)];
+            if q.iter().any(|p| near(*p)) {
+                let [r, g, b] = TAN;
+                brush.polygon(m.stain, &q, [r, g, b, alpha], LIFT * 0.6);
             }
         }
     }

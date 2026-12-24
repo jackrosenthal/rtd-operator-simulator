@@ -3,9 +3,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use glam::{DVec2, Vec2, Vec3};
+use glam::{DVec2, IVec3, Vec2, Vec3};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{AreaKind, Building, BuildingKind, COVER_CELLS, RoadClass, Surface, Tile};
+use rtd_core::world::{
+    AreaKind, Building, BuildingKind, COVER_CELLS, EdgeIx, RoadClass, Surface, Tile,
+};
 use rtd_render::{Lod, MaterialId, MeshData, Section};
 use rtd_world::surface::ribbon::{street, xy};
 use rtd_world::surface::{Ground, Sheet, SurfaceBuilder, Triangle};
@@ -16,10 +18,10 @@ use crate::facades::Detail;
 use crate::kit::{contains, ring};
 use crate::markings::{self, Painter};
 use crate::noise::value;
-use crate::paint::GroundMaterials;
+use crate::paint::{GroundMaterials, VERGE_SHADE};
 use crate::stations::{freeride, plaza, union};
 use crate::yards::Yards;
-use crate::{Placed, TileInput, parking, paving, rail, rocks, seams, structures, wear};
+use crate::{Placed, TileInput, median, parking, paving, rail, rocks, seams, structures, wear};
 
 /// Surfaces that shade smoothly into each other.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -117,13 +119,14 @@ fn grid(input: &TileInput) -> DVec2 {
     DVec2::from_angle(-angle)
 }
 
-/// Appends the sheet's triangles.
+/// Appends the sheet's triangles.  `strips` are the paved medians.
 pub fn mesh(
     out: &mut MeshData,
     input: &TileInput,
     b: &SurfaceBuilder,
     sheet: &Sheet,
     urban: &Urban,
+    strips: &[median::Strip],
     m: &GroundMaterials,
 ) {
     let origin = input.tile.id.origin();
@@ -163,6 +166,14 @@ pub fn mesh(
             Some((outline.map(|p| p - origin.as_vec2()).collect(), a.base?))
         })
         .collect();
+    // Kinds of ground have separate vertices at the same places.
+    let place = |i: u32| (positions[i as usize] * 100.0).round().as_ivec3();
+    let pavement: HashSet<IVec3> = sheet
+        .triangles
+        .iter()
+        .filter(|t| matches!(t.ground, Ground::Road(_) | Ground::Gutter))
+        .flat_map(|t| t.v.map(place))
+        .collect();
     let lowered = |mut p: Vec3| {
         for (outline, top) in &decks {
             if (0.0..4.0).contains(&(p.z - top)) && contains(outline, p.truncate()) {
@@ -184,8 +195,27 @@ pub fn mesh(
                 .map(|&i| positions[i as usize].truncate())
                 .sum::<Vec2>()
                 / 3.0;
-        let (mut material, mut look) = style(t.ground, center, urban, m);
-        if let Ground::Land(kind) = t.ground
+        let mut ground = t.ground;
+        if sheet.part == 0
+            && matches!(ground, Ground::Land(_) | Ground::Shoulder)
+            && let Some(s) = strips.iter().find(|s| s.covers(center))
+        {
+            ground = Ground::Road(s.surface);
+        }
+        let (mut material, mut look) = style(ground, center, urban, m);
+        let fast = |e: EdgeIx| b.roads.edges[e.ix()].class == RoadClass::Motorway;
+        if t.edge.is_some_and(fast) || ground != t.ground {
+            look = match look {
+                Look::Asphalt => Look::FastAsphalt,
+                Look::Street => Look::FastConcrete,
+                l => l,
+            };
+        }
+        if ground == Ground::Shoulder && tile.cover_at(center.x, center.y).is_some_and(|v| v > 0.8)
+        {
+            (material, look) = (m.grass, Look::GreenVerge);
+        }
+        if let Ground::Land(kind) = ground
             && let Some(share) = tile.cover_at(center.x, center.y)
         {
             let thin = share < 0.2;
@@ -249,6 +279,14 @@ pub fn mesh(
                         };
                         [r, g, b, (a as f32 * keep.clamp(0.0, 1.0)) as u8]
                     }
+                    Look::Verge | Look::GreenVerge => {
+                        let inner = pavement.contains(&place(i));
+                        let green = look == Look::GreenVerge;
+                        let [r, g, b, a] = tint(if green { Look::Turf } else { Look::Dry }, at);
+                        let k = if green { 1.0 } else { VERGE_SHADE };
+                        let [r, g, b] = [r, g, b].map(|v| (v as f32 * k) as u8);
+                        [r, g, b, if inner { 0 } else { a }]
+                    }
                     _ => tint(look, at),
                 };
                 k
@@ -270,10 +308,14 @@ pub fn mesh(
 enum Look {
     Plain,
     Asphalt,
+    /// Asphalt of a freeway, laid at once and resurfaced often.
+    FastAsphalt,
     Lot,
     Concrete,
     /// Concrete which traffic turned gray.
     Street,
+    /// Concrete of a freeway.
+    FastConcrete,
     /// Dirt collects in the gutter.
     Gutter,
     Lawn,
@@ -282,6 +324,9 @@ enum Look {
     Turf,
     /// Dry grass as thin as the survey shows.
     Dry,
+    /// Weeds between pavement and dry grass, or a lawn.
+    Verge,
+    GreenVerge,
     /// Wild land that turns to rock where steep.
     Slope,
 }
@@ -476,7 +521,7 @@ fn style(g: Ground, p: Vec2, urban: &Urban, m: &GroundMaterials) -> (MaterialId,
         Ground::BusPad => (m.concrete_road, Look::Street),
         Ground::TrackSlab => (m.slab, Look::Gutter),
         Ground::Ballast => (m.ballast, Look::Plain),
-        Ground::Shoulder => (m.gravel, Look::Plain),
+        Ground::Shoulder => (m.verge, Look::Verge),
         Ground::Platform => (m.sidewalk, Look::Concrete),
         Ground::Land(kind) => match kind {
             Some(Water) => (m.water, Look::Plain),
@@ -519,6 +564,11 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
             let age = 0.6 * value(p, 140.0, 1) + 0.4 * value(p, 17.0, 2);
             grey(shade(0.84, 1.0, value(p, 45.0, 3)), shade(1.0, 0.1, age))
         }
+        Look::FastAsphalt => {
+            let k = 0.8 + 0.07 * value(p, 90.0, 3);
+            let [r, g, b] = [1.0, 0.985, 0.965].map(|c| (c * k * 255.0) as u8);
+            [r, g, b, 255]
+        }
         Look::Lot => {
             let age = 0.5 * value(p, 60.0, 4) + 0.5 * value(p, 9.0, 5);
             grey(shade(0.8, 0.98, value(p, 25.0, 6)), shade(0.7, 0.0, age))
@@ -529,12 +579,17 @@ fn tint(look: Look, p: DVec2) -> [u8; 4] {
             let [r, g, b] = [0.92, 0.965, 1.0].map(|c| (c * k * 255.0) as u8);
             [r, g, b, 255]
         }
+        Look::FastConcrete => {
+            let k = 0.93 + 0.07 * value(p, 37.0, 7);
+            let [r, g, b] = [1.0, 0.99, 0.97].map(|c| (c * k * 255.0) as u8);
+            [r, g, b, 255]
+        }
         Look::Gutter => grey(shade(0.7, 0.92, value(p, 6.0, 8)), 255),
-        Look::Lawn | Look::Turf => {
+        Look::Lawn | Look::Turf | Look::GreenVerge => {
             let dry = 0.55 * value(p, 38.0, 9) + 0.45 * value(p, 7.0, 10);
             grey(shade(0.85, 1.0, value(p, 13.0, 11)), shade(1.0, 0.25, dry))
         }
-        Look::Prairie | Look::Dry => {
+        Look::Prairie | Look::Dry | Look::Verge => {
             let bare = 0.5 * value(p, 24.0, 12) + 0.5 * value(p, 5.0, 13);
             grey(shade(0.86, 1.0, value(p, 60.0, 14)), shade(1.0, 0.3, bare))
         }
@@ -559,12 +614,13 @@ pub fn build(
     let urban = Urban::new(&input.tile.buildings, origin);
     let plan = markings::Plan::new(builder, origin);
     let yards = Yards::new(input.tile, builder, &plan.edges);
+    let strips = median::strips(builder, &plan.edges, origin);
     let taken: Vec<DVec2> = plan.crosswalks.iter().map(|c| c.0).collect();
     let level = |sheets: &[Sheet], full: bool| {
         let mut out = MeshData::new();
         let sheets = sheets.iter().filter(|s| !plaza::footbridge(s, origin));
         for s in sheets.clone() {
-            mesh(&mut out, input, builder, s, &urban, m);
+            mesh(&mut out, input, builder, s, &urban, &strips, m);
         }
         for s in sheets {
             let drape = Drape::new(s);

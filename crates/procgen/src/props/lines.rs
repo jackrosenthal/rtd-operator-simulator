@@ -8,7 +8,10 @@ use super::Site;
 use super::crossings::hang;
 use super::items::{BLACK, Item, POLE_HEIGHT, WIRES, galvanized};
 use crate::buildings::district::{District, district};
-use crate::kit::{Builder, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
+use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
+
+/// Tint which makes plaster look like cast concrete.
+const CAST: Color = rgb(0xdcd5c8);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Fence {
@@ -123,7 +126,7 @@ fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
                 .nearest(mid, 30.0, freeway)
                 .is_some_and(|h| h.curb() < 3.0)
             {
-                (Surface::ConcreteWall.into(), 0.92, 0.3)
+                (Skin::new(Surface::Plaster.into(), CAST), 0.92, 0.3)
             } else {
                 (skin, r.range(0.8, 1.6), 0.28)
             };

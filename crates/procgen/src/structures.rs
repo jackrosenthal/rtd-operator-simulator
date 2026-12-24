@@ -390,7 +390,7 @@ fn bridge(out: &mut Builder, s: &Sheet, rim: &[Side], m: &GroundMaterials) {
         sweep(
             out,
             side,
-            m.wall,
+            m.barrier,
             &[
                 (0.0, -SLAB),
                 (0.0, PARAPET),

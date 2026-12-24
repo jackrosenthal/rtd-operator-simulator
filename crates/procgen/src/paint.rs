@@ -4,6 +4,9 @@ use rtd_render::{Mapping, Material, MaterialId, Shading, Surface, Uploader, kelv
 
 use crate::paving;
 
+/// sRGB value of 1 / 1.6.
+pub const VERGE_SHADE: f32 = 0.808;
+
 /// Registered once, and shared by every tile.
 #[derive(Clone, Debug)]
 pub struct GroundMaterials {
@@ -30,6 +33,9 @@ pub struct GroundMaterials {
     pub grass: MaterialId,
     /// Prairie grass over bare soil.
     pub prairie: MaterialId,
+    /// Weeds beside pavement without a curb, which thin out into sandy soil.
+    /// A vertex shade of [`VERGE_SHADE`] matches `prairie`.
+    pub verge: MaterialId,
     /// Pine needles over dry grass.
     pub forest: MaterialId,
     /// Dry grass that gives way to rock as the vertex alpha falls.
@@ -38,6 +44,10 @@ pub struct GroundMaterials {
     pub rock: MaterialId,
     pub water: MaterialId,
     pub wall: MaterialId,
+    /// Smooth cast concrete of highway barriers and parapets.
+    pub barrier: MaterialId,
+    /// Yellow reflectors on barriers.
+    pub reflector: MaterialId,
     pub girder: MaterialId,
     pub rail_head: MaterialId,
     pub rail_side: MaterialId,
@@ -154,6 +164,11 @@ impl GroundMaterials {
             ballast: world(Surface::Ballast, None),
             grass: world(Surface::Grass, Some(Surface::GrassDry)),
             prairie: world(Surface::GrassDry, Some(Surface::Dirt)),
+            verge: up.add_material(&Material {
+                second_surface: Some(Surface::Dirt),
+                color: [1.6; 3],
+                ..Material::surface(Surface::GrassDry).mapped(Mapping::World)
+            }),
             forest: world(Surface::GrassDry, Some(Surface::Mulch)),
             slope: world(Surface::GrassDry, Some(Surface::Rock)),
             mulch: world(Surface::Mulch, None),
@@ -168,6 +183,14 @@ impl GroundMaterials {
                 ..Material::plain(srgb(0x26352f), 0.05)
             }),
             wall: world(Surface::ConcreteWall, None),
+            barrier: up.add_material(&Material {
+                grime: 0.3,
+                ..Material::tinted(Surface::Plaster, srgb(0xb9b0a2)).mapped(Mapping::World)
+            }),
+            reflector: up.add_material(&Material {
+                retroreflection: 0.8,
+                ..Material::plain(srgb(0xf2ab1c), 0.4)
+            }),
             girder: tinted(Surface::ConcretePanel, 0x9c968b, 1.0),
             rail_head: up.add_material(&Material {
                 weathered: false,
