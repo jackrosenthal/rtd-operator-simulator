@@ -66,7 +66,7 @@ use crate::sim::autopilot::Autopilot;
 use crate::sim::enforcer::Enforcer;
 use crate::sim::foot::{Foot, Porter, Tip};
 use crate::sim::leg::{Leg, LegKind, Line};
-use crate::sim::pilot::Bay;
+use crate::sim::pilot::{Bay, STRAIGHT};
 use crate::sim::printer::Printer;
 use crate::sim::shoulder::Shoulders;
 use crate::sim::street::{Here, Street};
@@ -1884,9 +1884,18 @@ impl Sim {
             return Bay::curb(stop_dist, 0.0);
         };
         let half = f64::from(self.spec.width) / 2.0;
+        let steered = self.spec.axles.iter().find(|a| a.steered);
+        let last = stop_dist - STRAIGHT - steered.map_or(0.0, |a| f64::from(a.offset));
         // The curb must lie straight for the length of the bus.
         let gap = |back: f64| {
-            let (p, h) = course.at(stop_dist - back);
+            let at = stop_dist - back;
+            let (mut p, mut h) = course.at(at);
+            if at > last {
+                // The course may bend out again before the stop.
+                let (q, straight) = course.at(last);
+                h = straight;
+                p = (q.truncate() + DVec2::from_angle(h) * (at - last)).extend(p.z);
+            }
             let out = DVec2::from_angle(h - FRAC_PI_2);
             let side = p + (out * half).extend(0.0);
             let curb = curb(world, side, out, 5.0)?;

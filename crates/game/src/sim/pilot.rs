@@ -27,6 +27,8 @@ const BERTHED: f64 = 0.08;
 const WIDEST: f64 = 2.8;
 /// Highest lateral acceleration in m/s², however far off the course.
 const SWERVE: f64 = 2.4;
+/// Meters before a stop over which the front axle rolls straight on.
+pub const STRAIGHT: f64 = 3.0;
 /// The front rests this close to a mark, in meters.
 pub const CLOSE: f64 = 0.35;
 
@@ -375,7 +377,7 @@ impl Pilot {
         // Swing wide, since the rear wheels cut the corner, until they are
         // through.  The way out of a stop has to wait until the bus leaves.
         let arriving = rest.filter(|r| goal.stop_at.is_some_and(|m| m - axle < r + 1.0));
-        let end = arriving.map_or(f64::INFINITY, |r| r - 3.0);
+        let end = arriving.map_or(f64::INFINITY, |r| r - STRAIGHT);
         // Straight on over the last meters, although the course may bend there.
         let left = if s > end {
             let (p, h) = course.at(end);
