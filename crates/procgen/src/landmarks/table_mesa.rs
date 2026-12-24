@@ -36,19 +36,19 @@ const RIDGE: f32 = 4.27;
 const SOUTH: f32 = 1.35;
 const NORTH: f32 = 1.2;
 
-struct Skins {
-    rust: Skin,
-    roof: Skin,
-    soffit: Skin,
-    precast: Skin,
-    pier: Skin,
-    stone: Skin,
-    concrete: Skin,
-    alloy: Skin,
-    teal: Skin,
-    dark: Skin,
-    clear: Skin,
-    core: Skin,
+pub(super) struct Skins {
+    pub rust: Skin,
+    pub roof: Skin,
+    pub soffit: Skin,
+    pub precast: Skin,
+    pub pier: Skin,
+    pub stone: Skin,
+    pub concrete: Skin,
+    pub alloy: Skin,
+    pub teal: Skin,
+    pub dark: Skin,
+    pub clear: Skin,
+    pub core: Skin,
 }
 
 /// Whether a bridge deck of the map lies on this bridge, whose model has one.
@@ -61,21 +61,25 @@ pub(crate) fn covers(positions: &[Vec3], origin: DVec2) -> bool {
     at.distance_squared(origin) < 1e6 && positions.iter().all(inside)
 }
 
-pub fn build(s: &mut Stage) {
-    let k = Skins {
+pub(super) fn skins(s: &Stage) -> Skins {
+    Skins {
         rust: s.tint(Surface::MetalPainted, 0x80523f),
         roof: s.tint(Surface::MetalPainted, 0x5c2e32),
         soffit: s.matte(0xb7a481),
-        precast: s.tint(Surface::ConcretePanel, 0x8a604e),
+        precast: s.tint(Surface::Plaster, 0x8a604e),
         pier: s.tint(Surface::ConcretePanel, 0xb1945f),
         stone: s.tint(Surface::Stone, 0x9c7763),
         concrete: s.tint(Surface::ConcretePanel, 0xa8a49b),
         alloy: s.paint(0x9a9e9c),
-        teal: s.paint(0x79a7a2),
+        teal: s.paint(0x6f958e),
         dark: s.matte(0x1b1a1b),
         clear: Skin::from(s.p.clear),
-        core: s.matte(0x93a5a2),
-    };
+        core: s.matte(0x72858a),
+    }
+}
+
+pub fn build(s: &mut Stage) {
+    let k = skins(s);
     let f = Frame::wall(Vec3::ZERO, ALONG.extend(0.0));
     let mark = s.b.mark();
     span(s, &k, &f);
@@ -87,7 +91,7 @@ pub fn build(s: &mut Stage) {
 }
 
 /// Square bar between two points in a plane which faces `n`.
-fn strut(b: &mut Builder, skin: Skin, [p, q]: [Vec3; 2], n: Vec3, half: f32) {
+pub(super) fn strut(b: &mut Builder, skin: Skin, [p, q]: [Vec3; 2], n: Vec3, half: f32) {
     let r = (q - p).normalize();
     let g = Frame {
         o: p,
@@ -101,7 +105,7 @@ fn strut(b: &mut Builder, skin: Skin, [p, q]: [Vec3; 2], n: Vec3, half: f32) {
 
 /// A shape in a frame's plane, drawn out between two depths.  `at(0, 0)` must
 /// see each corner, which run counterclockwise.
-fn prism(b: &mut Builder, skin: Skin, f: &Frame, shape: &[Vec2], [d0, d1]: [f32; 2]) {
+pub(super) fn prism(b: &mut Builder, skin: Skin, f: &Frame, shape: &[Vec2], [d0, d1]: [f32; 2]) {
     let at = |p: Vec2, d: f32| f.at(p.x, p.y, d);
     for i in 0..shape.len() {
         let (p, q) = (shape[i], shape[(i + 1) % shape.len()]);
@@ -117,7 +121,7 @@ fn prism(b: &mut Builder, skin: Skin, f: &Frame, shape: &[Vec2], [d0, d1]: [f32;
 /// One plane of a metal roof, from the eave up to the ridge, with `width`
 /// meters along the eave.  Corners run counterclockwise from above, starting
 /// at the eave.
-fn metal_roof(s: &mut Stage, k: &Skins, q: [Vec3; 4], width: f32) {
+pub(super) fn metal_roof(s: &mut Stage, k: &Skins, q: [Vec3; 4], width: f32) {
     s.b.quad(k.roof, q);
     let under = Vec3::Z * -0.17;
     s.b.quad(k.soffit, [q[3], q[2], q[1], q[0]].map(|p| p + under));
@@ -406,7 +410,7 @@ fn louvers(s: &mut Stage, k: &Skins, f: &Frame, r: [f32; 4]) {
 /// The four sides of a box on the bridge's frame, each as a frame which starts
 /// at the left corner, with the width.  They face right, left, back, and
 /// ahead.
-fn sides(f: &Frame, [u0, u1]: [f32; 2], [d0, d1]: [f32; 2]) -> [(Frame, f32); 4] {
+pub(super) fn sides(f: &Frame, [u0, u1]: [f32; 2], [d0, d1]: [f32; 2]) -> [(Frame, f32); 4] {
     let at = |u: f32, d: f32| f.at(u, 0.0, d);
     [
         (at(u0, d1), at(u1, d1)),
@@ -745,7 +749,7 @@ fn flight(s: &mut Stage, k: &Skins, f: &Frame, [u0, u1]: [f32; 2], ends: [(f32, 
     }
 }
 
-fn railing(s: &mut Stage, k: &Skins, [a, z]: [Vec3; 2]) {
+pub(super) fn railing(s: &mut Stage, k: &Skins, [a, z]: [Vec3; 2]) {
     if s.far() {
         return;
     }
@@ -771,9 +775,9 @@ fn railing(s: &mut Stage, k: &Skins, [a, z]: [Vec3; 2]) {
 }
 
 fn north_tower(s: &mut Stage, k: &Skins, f: &Frame) {
-    let plinth = |s: &mut Stage, u: [f32; 2], d: [f32; 2]| {
+    let plinth = |s: &mut Stage, skin: Skin, u: [f32; 2], d: [f32; 2]| {
         s.b.bar(
-            k.concrete,
+            skin,
             f,
             u[0] - 0.06,
             u[1] + 0.06,
@@ -787,7 +791,7 @@ fn north_tower(s: &mut Stage, k: &Skins, f: &Frame) {
     let low = NORTH + 0.9;
     // Elevators.
     let (us, ds) = ([38.4, 42.5], [-5.0, -0.2]);
-    plinth(s, us, ds);
+    plinth(s, k.stone, us, ds);
     for (i, (g, w)) in sides(f, us, ds).iter().enumerate() {
         let w = *w;
         let lit = i != 0;
@@ -811,7 +815,7 @@ fn north_tower(s: &mut Stage, k: &Skins, f: &Frame) {
 
     // Stairs and the way into the garage.
     let (us, ds) = ([42.5, 50.0], [-3.8, 3.6]);
-    plinth(s, us, ds);
+    plinth(s, k.concrete, us, ds);
     for (i, (g, w)) in sides(f, us, ds).iter().enumerate() {
         let w = *w;
         if i == 0 || i == 2 {

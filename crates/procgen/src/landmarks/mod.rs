@@ -24,6 +24,7 @@ mod stage;
 mod structures;
 mod style;
 mod table_mesa;
+mod table_mesa_garage;
 mod towers;
 mod union;
 mod venues;
@@ -273,8 +274,9 @@ pub fn build(
 
 fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<Passage> {
     let outline: Vec<_> = m.site.iter().map(|s| massing::points(&s.ring)).collect();
-    // Jeffco's garages model the ways in, and US 36 runs below the bridge.
-    if outline.is_empty() || e.id.starts_with("jeffco-") || e.id == "table-mesa-bridge" {
+    // These garages model the ways in, and US 36 runs below the bridge.
+    let open = ["jeffco-", "table-mesa-"];
+    if outline.is_empty() || open.iter().any(|id| e.id.starts_with(id)) {
         return None;
     }
     // Buses run a floor below Civic Center Plaza's lobby.
@@ -346,6 +348,7 @@ fn draw(s: &mut Stage) {
         "aurora-municipal-center" => heritage::aurora_municipal_center(s),
         "westminster-castle" => heritage::castle(s),
         "table-mesa-bridge" => table_mesa::build(s),
+        "table-mesa-garage" => table_mesa_garage::build(s),
         "littleton-courthouse" => heritage::littleton_courthouse(s),
         "olde-town-water-tower" => heritage::olde_town_water_tower(s),
         "arvada-flour-mill" => heritage::arvada_flour_mill(s),

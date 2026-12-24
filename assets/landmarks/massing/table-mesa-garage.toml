@@ -1,0 +1,6 @@
+# Outline from OpenStreetMap, moved to the lidar survey's walls.  Centimeters from
+# the landmark.
+
+[[site]]
+osm = "drcog"
+ring = [-15, -26, 7608, -4561, 7868, -4122, 8517, -4520, 8891, -4125, 8968, -3369, 9559, -811, 9708, 124, 6545, 2005, 6834, 2451, 6894, 2904, 6587, 3366, 6034, 3415, 5682, 3136, 5428, 2670, 3276, 3962, 2995, 3489, 2347, 3886]

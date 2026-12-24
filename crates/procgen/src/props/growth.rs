@@ -57,7 +57,7 @@ fn grass(s: &mut Site, at: Vec2, near: f32, side: f32, curb: f32) -> Option<Plot
         let hit = s.input.surface.at(q.as_dvec2(), near.into(), 6.0)?;
         let inside = (q.as_dvec2() - s.input.tile.id.origin()).as_vec2();
         let plot = plot(hit.ground, s.input.tile.cover_at(inside.x, inside.y))?;
-        Some((hit, plot))
+        (!crate::stations::table_mesa::bare(q)).then_some((hit, plot))
     };
     let (center, plot) = look(at)?;
     let n = center.normal;

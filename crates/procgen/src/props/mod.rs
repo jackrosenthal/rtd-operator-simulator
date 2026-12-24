@@ -403,6 +403,7 @@ pub fn build(
         if crate::stations::plaza::replaces(p)
             || crate::stations::boulder::replaces(p)
             || crate::stations::freeride::clears(p)
+            || crate::stations::table_mesa::replaces(p)
             || crate::buildings::fells(p)
         {
             continue;

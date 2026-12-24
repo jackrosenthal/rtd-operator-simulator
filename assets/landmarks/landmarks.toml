@@ -6279,3 +6279,25 @@ seen = [
 ]
 confidence = "confirmed"
 source = "https://www.martinmartin.com/project/table-mesa-ped-bridge"
+
+[[landmark]]
+id = "table-mesa-garage"
+name = "US 36 & Table Mesa Station Garage"
+rank = 248
+status = "modeled"
+position = [39.98642144, -105.23359933]
+ground = 1630.0
+level = true
+height = 19.4
+size = [115.0, 100.0]
+materials = "Rust and mauve precast panels, open decks with teal rails, and a stair tower of curved glass beside a round canopy of white panels"
+night = "White lamps in the decks and on the roof"
+seen = [
+  { route = "FF1", heading = "NW", side = "right", distance = 25.0 },
+  { route = "FF1", heading = "SE", side = "left", distance = 45.0 },
+  { route = "AB1", heading = "NW", side = "right", distance = 10.0 },
+  { route = "206", heading = "E", side = "right", distance = 40.0 },
+  { route = "DASH", heading = "E", side = "right", distance = 40.0 },
+]
+confidence = "confirmed"
+source = "Outline from OpenStreetMap (ODbL); heights from the lidar survey; https://www.rtd-denver.com/facilities/us-36-table-mesa-station"

@@ -10,6 +10,7 @@ mod platforms;
 pub(crate) mod plaza;
 mod shell;
 mod stops;
+pub(crate) mod table_mesa;
 pub(crate) mod union;
 
 use std::collections::HashMap;
@@ -172,6 +173,7 @@ pub fn replaces(tile: &Tile, b: &Building) -> bool {
         || plaza::covers(b)
         || boulder::covers(b)
         || freeride::replaces(b)
+        || table_mesa::covers(b)
     {
         return true;
     }
@@ -261,7 +263,7 @@ pub(crate) fn build(s: &mut Site) {
                 stops::sign(s, at, p.heading, stop);
             }
             // Union Station's hall has seats of another kind.
-            PropKind::BusShelter if freeride::clears(p) => {}
+            PropKind::BusShelter if freeride::clears(p) || table_mesa::replaces(p) => {}
             PropKind::BusShelter
                 if union::opens(Vec2::new(p.pos[0], p.pos[1])) || union::below(p.pos.into()) => {}
             PropKind::BusShelter => {
@@ -292,6 +294,7 @@ pub(crate) fn build(s: &mut Site) {
     garages::build(s);
     halls::build(s);
     boulder::build(s);
+    table_mesa::build(s);
 }
 
 /// Stands a machine on the closest platform, clear of the edge.

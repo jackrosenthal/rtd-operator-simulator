@@ -567,7 +567,11 @@ pub(super) fn shelter(s: &mut Site, at: Vec3, heading: f32) {
 /// Shelters which maps and scans show as small buildings.
 pub(super) fn mapped(s: &mut Site) {
     let tile = s.input.tile;
-    for b in &tile.buildings {
+    for b in tile
+        .buildings
+        .iter()
+        .filter(|b| !super::table_mesa::covers(b))
+    {
         let Some(super::Mapped {
             center: c,
             axis,
