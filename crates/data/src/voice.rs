@@ -308,7 +308,7 @@ fn write_pack(data: &Path, jobs: &[Job], riders: &[Voice]) -> Result<()> {
     );
     fs::create_dir_all(data.join("pack"))?;
     fs::write(voice::clips_path(data), blob)?;
-    pack::save(&voice::index_path(data), &index)
+    pack::save_source(&voice::index_path(data), &index)
 }
 
 /// Seconds, from the granule position of the last Ogg page.

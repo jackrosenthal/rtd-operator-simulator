@@ -25,7 +25,7 @@ pub(crate) struct Voices {
 
 impl Voices {
     pub fn open(data: &Path, blocking: bool) -> Result<Self> {
-        let index: VoiceIndex = rtd_core::pack::load(&voice::index_path(data))?;
+        let index: VoiceIndex = rtd_core::pack::load_source(&voice::index_path(data))?;
         let path = voice::clips_path(data);
         let mut file = File::open(&path).with_context(|| format!("opening {}", path.display()))?;
         let (requests, incoming) = channel::<(u64, Vec<VoiceClip>)>();

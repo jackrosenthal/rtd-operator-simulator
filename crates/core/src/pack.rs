@@ -20,6 +20,9 @@ use crate::geo::TileId;
 
 /// Bump on any change to a packed type.
 pub const FORMAT_VERSION: u32 = 5;
+/// Bump on any change to a type in a file which `rtd-data build` does not
+/// write, i.e., `voice.bin` and `sources/roofs.bin`.
+pub const SOURCE_VERSION: u32 = 5;
 const MAGIC: &[u8; 4] = b"RTDP";
 
 /// `$RTD_SIM_DATA`, `data` beside the program where a release bundles packs, or
@@ -47,23 +50,26 @@ pub fn tile_path(data_dir: &Path, id: TileId) -> PathBuf {
 }
 
 pub fn save<T: Serialize>(path: &Path, value: &T) -> Result<()> {
+    write(path, value, FORMAT_VERSION)
+}
+
+/// Like `save`, for a file which stays when the packs are built again.
+pub fn save_source<T: Serialize>(path: &Path, value: &T) -> Result<()> {
+    write(path, value, SOURCE_VERSION)
+}
+
+fn write<T: Serialize>(path: &Path, value: &T, version: u32) -> Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
     let mut out = MAGIC.to_vec();
-    out.extend(FORMAT_VERSION.to_le_bytes());
+    out.extend(version.to_le_bytes());
     out.extend(zstd::encode_all(postcard::to_stdvec(value)?.as_slice(), 9)?);
     std::fs::write(path, out).with_context(|| format!("writing {}", path.display()))
 }
 
 pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
-    let raw = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-    ensure!(
-        raw.len() > 8 && &raw[..4] == MAGIC,
-        "{} is not a data pack",
-        path.display()
-    );
-    let version = u32::from_le_bytes(raw[4..8].try_into()?);
+    let (version, body) = read(path)?;
     let remedy = if version < FORMAT_VERSION {
         "rebuild the packs with `rtd-data build`"
     } else {
@@ -75,5 +81,31 @@ pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
          or set RTD_SIM_DATA to a directory with packs of format {FORMAT_VERSION}",
         path.display()
     );
-    Ok(postcard::from_bytes(&zstd::decode_all(&raw[8..])?)?)
+    decode(&body)
+}
+
+/// Like `load`, for a file from `save_source`.
+pub fn load_source<T: DeserializeOwned>(path: &Path) -> Result<T> {
+    let (version, body) = read(path)?;
+    ensure!(
+        version == SOURCE_VERSION,
+        "{} has source format {version}, but this program reads source format {SOURCE_VERSION}",
+        path.display()
+    );
+    decode(&body)
+}
+
+fn read(path: &Path) -> Result<(u32, Vec<u8>)> {
+    let mut raw = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    ensure!(
+        raw.len() > 8 && &raw[..4] == MAGIC,
+        "{} is not a data pack",
+        path.display()
+    );
+    let body = raw.split_off(8);
+    Ok((u32::from_le_bytes(raw[4..8].try_into()?), body))
+}
+
+fn decode<T: DeserializeOwned>(body: &[u8]) -> Result<T> {
+    Ok(postcard::from_bytes(&zstd::decode_all(body)?)?)
 }

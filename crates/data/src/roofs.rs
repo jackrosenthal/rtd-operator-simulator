@@ -56,7 +56,7 @@ impl Roofs {
         let path = sources.join(FILE);
         let mut map: HashMap<IVec2, Vec<Roof>> = HashMap::new();
         if path.exists() {
-            for r in pack::load::<Vec<Roof>>(&path)? {
+            for r in pack::load_source::<Vec<Roof>>(&path)? {
                 let c = DVec2::new(r.center[0].into(), r.center[1].into());
                 map.entry(cell(c)).or_default().push(r);
             }
@@ -260,5 +260,5 @@ pub fn run(data: &Path) -> Result<()> {
         })
         .collect();
     info!("{} roofs", roofs.len());
-    pack::save(&data.join("sources").join(FILE), &roofs)
+    pack::save_source(&data.join("sources").join(FILE), &roofs)
 }
