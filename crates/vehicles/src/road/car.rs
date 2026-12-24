@@ -563,7 +563,7 @@ impl Car {
             if let Some(z) = self.shelf() {
                 // The gap over the bumper wraps around the corners.
                 let s = self.ends[1];
-                let r = Region::rect(v2(s - 0.3, z - 0.01), v2(s + 0.2, z - 0.01 + w));
+                let r = Region::rect(v2(s - 0.3, z - 0.012), v2(s + 0.2, z - 0.003 + w));
                 k.cut(&View::AROUND, &r, &[PAINT], SEAM);
                 gate = &gate[1..];
             }
