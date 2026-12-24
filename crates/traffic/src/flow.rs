@@ -19,6 +19,7 @@ use crate::course::{Course, Place};
 use crate::drive::Temper;
 use crate::fleet::chain;
 use crate::geom::{Line, Rect, xy};
+use crate::incidents::Call;
 use crate::space::{Body, Owner};
 use crate::streets::{Link, Next, Road, Street, travel};
 use crate::traffic::{Cause, Driver, Role, Traffic, hash};
@@ -1366,6 +1367,41 @@ impl Traffic {
                 Turning::Right
             };
             return;
+        }
+    }
+
+    /// Lets a driver whose work at a crash is done drive on in traffic, when
+    /// the player is too close to see the vehicle vanish.
+    pub(crate) fn rejoin(&mut self, i: usize) {
+        let (v, d) = (&self.vehicles[i], &self.drivers[i]);
+        let front = v.front();
+        let done = matches!(d.role, Role::Call(Call::Scene { until }) if self.time > until);
+        if !done || v.activity != Activity::Standing || front.distance(self.focus) > 120.0 {
+            return;
+        }
+        let way = v.heading();
+        let found = self
+            .streets
+            .all()
+            .flat_map(|s| s.car_lanes().map(move |l| (s, l)))
+            .filter_map(|(s, l)| {
+                let line = &s.lanes[l].line;
+                let (at, aside) = line.project(front.truncate(), 0.0..line.len());
+                let (p, t) = line.at(at);
+                let inside = (1.0..line.len() - 1.0).contains(&at);
+                (inside && aside.abs() < 3.0 && (p.z - front.z).abs() < 3.0 && t.dot(way) > 0.9)
+                    .then(|| (s.clone(), l, at, aside))
+            })
+            .min_by(|a, b| a.3.abs().total_cmp(&b.3.abs()));
+        let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
+        v.activity = Activity::Driving;
+        v.lights.beacon = false;
+        if let Some((street, lane, at, aside)) = found {
+            d.course.switch(d.x, street, lane, at);
+            (d.aside, d.wanted_aside) = (aside, 0.0);
+            d.role = Role::Car;
+        } else {
+            d.role = Role::Call(Call::Through);
         }
     }
 

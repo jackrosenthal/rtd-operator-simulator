@@ -1402,6 +1402,7 @@ impl Traffic {
         if matches!(self.drivers[i].role, Role::Train(_) | Role::Idle { .. }) {
             return None;
         }
+        self.rejoin(i);
         self.extend(i);
         let mut goal = self.goal(i, world);
         if matches!(self.drivers[i].role, Role::Car) {
