@@ -1903,16 +1903,7 @@ impl Sim {
             }
             let out = DVec2::from_angle(h - FRAC_PI_2);
             let side = p + (out * half).extend(0.0);
-            let curb = curb(world, side, out, 5.0)?;
-            // Lawn before the curb is no place for a bus.
-            let lawn = (1..)
-                .map(|i| 0.2 * f64::from(i))
-                .take_while(|d| *d < curb)
-                .find(|d| {
-                    let hit = world.ground(side.truncate() + out * *d, side.z);
-                    hit.is_some_and(|g| matches!(g.ground, Ground::Land(_)))
-                });
-            Some(lawn.map_or(curb, |d| d - 0.2))
+            curb(world, side, out, 5.0)
         };
         let nearest = [1.0, 5.0, 9.0].into_iter().filter_map(gap).reduce(f64::min);
         let right = nearest.map_or(0.0, |g| (g - 0.12).clamp(-0.6, 4.2));
@@ -2176,21 +2167,27 @@ fn misplaced(world: &World, o: &Obstacle) -> bool {
             || (0..8).any(|i| paved(o.a + DVec2::from_angle(f64::from(i) * FRAC_PI_4) * APART)))
 }
 
-/// Meters from `from` in direction `out` to the curb face, within `reach`.
+/// Meters from `from` in direction `out` to the curb face, with a curb within
+/// `reach`.  Lawn, a gravel strip, or flush paving where people walk ends the
+/// room for a bus sooner.
 fn curb(world: &World, from: DVec3, out: DVec2, reach: f64) -> Option<f64> {
+    let soft = |g: Ground| matches!(g, Ground::Land(_) | Ground::Shoulder);
+    let curb = |g: Ground| raised(g) || g == Ground::Paving;
     let start = world.ground(from.truncate(), from.z)?;
     let mut z = start.z;
-    if raised(start.ground) {
+    let mut edge = soft(start.ground).then_some(0.0);
+    if curb(start.ground) {
         return Some(0.0);
     }
     let steps = (reach / 0.05) as usize;
-    (1..=steps).map(|i| i as f64 * 0.05).find(|d| {
-        let Some(hit) = world.ground(from.truncate() + out * *d, z) else {
-            return false;
-        };
+    (1..=steps).map(|i| i as f64 * 0.05).find_map(|d| {
+        let hit = world.ground(from.truncate() + out * d, z)?;
         let step = hit.z - z;
         z = hit.z;
-        raised(hit.ground) || step > 0.07
+        if soft(hit.ground) {
+            edge.get_or_insert(d);
+        }
+        (curb(hit.ground) || step > 0.07).then(|| edge.unwrap_or(d))
     })
 }
 
