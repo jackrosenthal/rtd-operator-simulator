@@ -17,7 +17,7 @@ use crate::parts::*;
 use crate::region::Region;
 
 pub const PLACE: Place = Place {
-    seat: Vec3::new(-1.45, 0.62, 1.05),
+    seat: Vec3::new(-1.18, 0.62, 1.05),
     eye: 0.75,
     floor: 0.55,
     side: 1.0,
@@ -312,7 +312,9 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
         place: PLACE,
         detail,
     };
-    c.fixed("cab.shell", Level::Near, shell);
+    // Where the pillar meets the top of the windshield.
+    let head = if flyer { -0.36 } else { -0.295 };
+    c.fixed("cab.shell", Level::Near, |b| shell(b, head));
     let (list, art) = if flyer {
         (flyer_panels(), &FLYER_ART)
     } else {
@@ -355,7 +357,7 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
     );
     c.seat();
     c.terminal(v3(0.62, -0.47, 0.50), v3(0.86, -0.47, 0.30));
-    c.handset(v3(1.14, 0.533, 0.50), 1.35);
+    c.handset(v3(if flyer { 0.842 } else { 0.862 }, 0.503, 0.43), 0.0);
     c.farebox(v3(-0.95, -0.24, FLOOR), 2.4);
     c.validator(v3(-0.76, -0.62, 1.44), v3(-0.62, -0.78, 0.08), RAIL.z);
     c.fixed("cab.rail", Level::Near, rail);
@@ -377,8 +379,8 @@ pub fn build(m: &mut VehicleModel, detail: Detail, flyer: bool) {
         0.42,
         Vec3::NEG_X,
     );
-    c.fan(v3(0.98, -0.96, 0.42));
-    c.barrier(v3(-0.60, -0.12, 0.0), 0.49, 0.84, [0.13, 1.27]);
+    c.fan(v3(0.71, -0.96, 0.42));
+    c.barrier(v3(-0.87, -0.12, 0.0), 0.49, 0.90, [0.13, 1.27]);
     let at = v3(-0.545, 0.72, 2.57);
     c.fixed("cab.odk", Level::Cab, |b| {
         b.within(aim(at, (eye - at).normalize()), |b| {
@@ -473,13 +475,13 @@ fn rail(b: &mut Builder) {
     b.grid(&grid, |i, j| v2(j as f32 * 0.03, i as f32 * 0.07));
 }
 
-fn shell(b: &mut Builder) {
+fn shell(b: &mut Builder, head: f32) {
     b.within(Affine3A::from_translation(v3(DASH, 0.0, 0.0)), dash);
-    room(b);
+    room(b, head);
 }
 
 /// How far the dash moves with the seat.
-const DASH: f32 = 0.25;
+const DASH: f32 = 0.52;
 
 fn dash(b: &mut Builder) {
     b.set(Mat::Matte, 0x1e1f21);
@@ -487,8 +489,8 @@ fn dash(b: &mut Builder) {
     slab(
         b,
         &[
-            (-0.42, z0),
-            (-0.42, 1.327),
+            (-0.68, z0),
+            (-0.68, 1.42),
             (-0.80, 1.455),
             (-0.885, 1.455),
             (-0.90, 1.44),
@@ -501,15 +503,15 @@ fn dash(b: &mut Builder) {
         0.012,
     );
     // Beside the operator, clear of the curved corner of the body.
-    b.block(v3(-0.80, 1.00, z0), v3(-0.56, 1.21, 1.40), 0.03);
+    b.block(v3(-0.90, 1.00, z0), v3(-0.67, 1.21, 1.33), 0.03);
     slab(
         b,
         &[
-            (-0.42, FLOOR),
-            (-0.42, 1.310),
-            (-0.66, 1.33),
-            (-0.72, 1.28),
-            (-0.72, FLOOR),
+            (-0.69, FLOOR),
+            (-0.69, 1.310),
+            (-0.93, 1.33),
+            (-0.99, 1.28),
+            (-0.99, FLOOR),
         ],
         -0.62,
         0.06,
@@ -519,8 +521,11 @@ fn dash(b: &mut Builder) {
     b.set(Mat::Matte, 0x08090a);
     for k in 0..6 {
         let y = -0.45 + 0.28 * k as f32;
-        let x = -0.50;
-        let z = if y > 0.06 { 1.3465 } else { 1.3125 };
+        let (x, z) = if y > 0.06 {
+            (-0.72, 1.4317)
+        } else {
+            (-0.77, 1.3167)
+        };
         b.block(
             v3(x - 0.012, y - 0.10, z - 0.02),
             v3(x + 0.012, y + 0.10, z + 0.001),
@@ -529,11 +534,11 @@ fn dash(b: &mut Builder) {
     }
 }
 
-fn room(b: &mut Builder) {
+fn room(b: &mut Builder, head: f32) {
     let z0 = PLACE.floor;
     // Raised floor, with a yellow edge.
-    let edge = [(-0.40, 0.10), (-1.24, 0.10), (-2.06, 0.55)];
-    let mut plan = vec![v2(-0.40, 1.22), v2(-2.06, 1.22)];
+    let edge = [(-0.17, 0.10), (-1.24, 0.10), (-2.06, 0.55)];
+    let mut plan = vec![v2(-0.17, 1.22), v2(-2.06, 1.22)];
     plan.extend(edge.iter().rev().map(|&(x, y)| v2(x, y)));
     floor(b, &Region::polygon(plan), z0, 0x4a4e51);
     for w in edge.windows(2) {
@@ -565,6 +570,9 @@ fn room(b: &mut Builder) {
         v3(-1.945, 0.30, FLOOR + 0.003),
         0.0,
     );
+    // Front wall behind the dash.
+    b.set(Mat::Matte, 0x141517);
+    b.block(v3(-0.20, -0.66, FLOOR), v3(-0.165, 1.20, 1.30), 0.0);
     // Partition behind the operator, and the column at its corner.
     b.set(Mat::Matte, 0x1c1d1f);
     b.block(v3(-2.44, 0.66, 0.84), v3(-2.12, 1.215, 2.52), 0.01);
@@ -618,7 +626,12 @@ fn room(b: &mut Builder) {
     }
     // Pillar between the operator's window and the windshield.
     b.set(Mat::Satin, 0x1c1d1f);
-    b.block(v3(-0.42, 1.185, 1.24), v3(-0.20, 1.225, 2.46), 0.012);
+    // Leans back with the front of the body.
+    let foot = (-0.215, 1.24);
+    let side = [(-0.42, 1.24), foot, (head, 2.44), (-0.42, 2.44)];
+    slab(b, &side, 1.16, 1.19, 0.004);
+    let back = [(-0.237, 1.24), foot, (head, 2.44), (head - 0.022, 2.44)];
+    slab(b, &back, 1.09, 1.19, 0.004);
     // Panel above the operator's window, with papers and small lamps.
     b.set(Mat::Matte, 0x1b1c1e);
     b.block(v3(-2.10, 1.09, 2.42), v3(-0.50, 1.21, 2.74), 0.015);
