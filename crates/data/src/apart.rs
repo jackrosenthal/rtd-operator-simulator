@@ -2,9 +2,12 @@
 //! the two halves of a divided street, e.g., where both pinch toward an
 //! intersection, and footways beside a road.
 
+use std::collections::{BTreeSet, HashMap};
+
 use glam::DVec2;
 use rayon::prelude::*;
 use rtd_core::world::*;
+use rtd_world::surface::ribbon::{Drift, FAST, travel};
 
 use crate::geom::{self, SegIndex};
 use crate::roads::{Edge, Roads, RoadsExt};
@@ -15,6 +18,8 @@ const STEP: f64 = 5.0;
 const GAP: f64 = 0.3;
 /// Farthest that a half moves, in meters.
 const MOST: f64 = 4.0;
+/// Farthest that a road of a freeway moves off one beside it.
+const FREE: f64 = 6.0;
 /// Meters between a road's lanes and a footway beside them.
 const CURB: f64 = 0.3;
 /// A footway which would have to move farther was not meant to lie beside the
@@ -92,6 +97,130 @@ fn wanted(edges: &[Edge], index: &SegIndex, i: usize) -> Vec<f64> {
     smooth(&raw)
 }
 
+/// Whether an edge is a road of a freeway or highway, ramps aside.
+fn main_road(a: &RoadEdge) -> bool {
+    let mut lanes = a.lanes.iter().filter(|l| travel(l.kind));
+    a.speed_limit > FAST
+        && a.class <= RoadClass::Trunk
+        && !a.link
+        && a.from != a.to
+        && lanes.next().is_some()
+        && lanes.all(|l| l.forward)
+}
+
+/// Where the lanes of a road lie, in meters right of the centerline.
+fn span(a: &RoadEdge, drift: &Drift, s: f64) -> (f64, f64) {
+    let edge = |i: usize, half: f64| {
+        (a.lane_offset(i) + a.lanes[i].width * half as f32) as f64 + drift.lane(i, s)
+    };
+    let mut lanes = (0..a.lanes.len()).filter(|&i| travel(a.lanes[i].kind));
+    let first = lanes.next().unwrap_or(0);
+    (
+        edge(first, -0.5),
+        edge(lanes.next_back().unwrap_or(first), 0.5),
+    )
+}
+
+/// Meters to move a road right at even steps, away from a road beside it with
+/// more lanes in the same direction.
+fn beside(edges: &[Edge], index: &SegIndex, drifts: &HashMap<u32, Drift>, i: usize) -> Vec<f64> {
+    /// Meters over which roads which part at a node start to move.
+    const FORK: f64 = 60.0;
+    let e = &edges[i];
+    let count = |e: &Edge| e.attr.lanes.iter().filter(|l| travel(l.kind)).count();
+    let mine = count(e);
+    let cum = geom::cumulative(&e.pts);
+    let total = cum[cum.len() - 1];
+    let n = (total / STEP).ceil().max(1.0) as usize;
+    let at = |k: usize| total * k as f64 / n as f64;
+    let mut near: BTreeSet<u32> = BTreeSet::new();
+    for k in 0..=n {
+        let p = geom::point_at(&e.pts, &cum, at(k)).0;
+        near.extend(index.locate(geom::around(p, 30.0)).map(|s| s.id));
+    }
+    let mut out = vec![0.0_f64; n + 1];
+    for id in near {
+        let o = &edges[id as usize];
+        let in_line = o.attr.from == e.attr.to || o.attr.to == e.attr.from;
+        let theirs = count(o);
+        if id as usize == i || in_line || theirs < mine || o.attr.layer != e.attr.layer {
+            continue;
+        }
+        let along = geom::cumulative(&o.pts);
+        // Where the other road runs beside each step, and how far left.
+        let sides: Vec<Option<(f64, f64)>> = (0..=n)
+            .map(|k| {
+                let (p, d) = geom::point_at(&e.pts, &cum, at(k));
+                let segs = o.pts.windows(2).zip(&along);
+                let best = segs.map(|(w, s)| {
+                    let (far, t) = geom::seg_dist(p, w[0], w[1]);
+                    (
+                        far,
+                        s + t * w[0].distance(w[1]),
+                        w[1] - w[0],
+                        w[0].lerp(w[1], t),
+                    )
+                });
+                let (far, s, way, q) = best.min_by(|a, b| a.0.total_cmp(&b.0))?;
+                let ahead = (q - p).dot(d).abs();
+                let same = way.normalize_or_zero().dot(d) > 0.95;
+                (far < 30.0 && ahead < 1.0 && same).then(|| (s, (q - p).dot(geom::left(d))))
+            })
+            .collect();
+        let sum: f64 = sides.iter().flatten().map(|s| s.1).sum();
+        let sign = if sum > 0.0 { 1.0 } else { -1.0 };
+        let raw: Vec<f64> = sides
+            .iter()
+            .enumerate()
+            .map(|(k, side)| {
+                let Some((s, side)) = *side else { return 0.0 };
+                let (a, b) = (
+                    span(&e.attr, &drifts[&(i as u32)], at(k)),
+                    span(&o.attr, &drifts[&id], s),
+                );
+                // The other road lies left or right of this one.
+                let over = if sign > 0.0 {
+                    (b.1 - side) - a.0
+                } else {
+                    a.1 - (b.0 - side)
+                };
+                let over = (over + GAP).clamp(0.0, FREE);
+                if theirs == mine { over / 2.0 } else { over }
+            })
+            .collect();
+        let held = smooth(&raw);
+        for (k, by) in held.into_iter().enumerate() {
+            let fork = |shared: bool, d: f64| if shared { ease(d / FORK) } else { 1.0 };
+            let by = by
+                * fork(o.attr.from == e.attr.from, at(k))
+                * fork(o.attr.to == e.attr.to, total - at(k));
+            if by > out[k].abs() {
+                out[k] = by * sign;
+            }
+        }
+    }
+    out
+}
+
+fn ease(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Moves the roads of freeways apart where they run beside each other in one
+/// direction, e.g., an express lane which leaves the others.  `graph` holds the
+/// same roads.  Returns how many edges moved more than half a meter.
+pub fn part_lanes(r: &mut Roads, graph: &RoadGraph) -> usize {
+    let mains: Vec<bool> = r.edges.iter().map(|e| main_road(&e.attr)).collect();
+    let drifts: HashMap<u32, Drift> = (0..r.edges.len() as u32)
+        .filter(|&i| mains[i as usize])
+        .map(|i| (i, Drift::new(graph, EdgeIx(i))))
+        .collect();
+    let lines = r.edges.iter().enumerate().filter(|(i, _)| mains[*i]);
+    let index = geom::index(lines.map(|(i, e)| (i as u32, &e.pts[..])));
+    shift(r, &mains, |edges, i| beside(edges, &index, &drifts, i))
+}
+
 /// The move which best agrees with every half at a node, each as the way to
 /// the right and the meters wanted.
 fn agree(halves: &[(DVec2, f64)]) -> DVec2 {
@@ -104,7 +233,7 @@ fn agree(halves: &[(DVec2, f64)]) -> DVec2 {
         v += *r * *m;
     }
     let det = a * c - b * b;
-    (DVec2::new(c * v.x - b * v.y, a * v.y - b * v.x) / det).clamp_length_max(MOST)
+    (DVec2::new(c * v.x - b * v.y, a * v.y - b * v.x) / det).clamp_length_max(FREE)
 }
 
 /// Meters to move right at even steps along a footway which is mapped on the

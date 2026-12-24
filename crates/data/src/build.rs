@@ -1538,6 +1538,11 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             "{} roads of freeways straightened",
             glide::straighten(&mut roads, &graph)
         );
+        let graph = pack_roads(&roads);
+        info!(
+            "{} roads of freeways moved off the one beside them",
+            apart::part_lanes(&mut roads, &graph)
+        );
         info!(
             "{} footways moved off the pavement",
             apart::clear_walks(&mut roads)

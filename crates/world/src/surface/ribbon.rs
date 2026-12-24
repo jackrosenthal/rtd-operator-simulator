@@ -214,6 +214,67 @@ pub fn onward(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<EdgeIx> {
     on
 }
 
+/// Where two roads of a freeway part or join, meters by which each lane of one
+/// of them shifts to meet the lanes of the undivided part.
+fn branch(g: &RoadGraph, ix: EdgeIx, node: NodeIx) -> Option<Vec<f64>> {
+    /// Meters from the node where one road lies clearly beside the other.
+    const LOOK: f64 = 60.0;
+    let main = |e: &RoadEdge| fast(e) && !e.link && e.lanes.iter().all(|l| l.forward);
+    let e = &g.edges[ix.ix()];
+    let (mut whole, mut beside) = (None, None);
+    for &o in g.nodes[node.ix()].edges.iter().filter(|&&o| o != ix) {
+        let o = &g.edges[o.ix()];
+        if !street(o.class) || o.link {
+            continue;
+        }
+        if !main(o) || o.from == o.to {
+            return None;
+        }
+        let goes_on = (o.from == node) != (e.from == node);
+        let slot = if goes_on { &mut whole } else { &mut beside };
+        if slot.replace(o).is_some() {
+            return None;
+        }
+    }
+    let (whole, beside) = (whole?, beside.filter(|_| main(e))?);
+    let away = |e: &RoadEdge| {
+        let mut p: Vec<DVec2> = e.points.iter().map(|&p| xy(p)).collect();
+        if e.to == node {
+            p.reverse();
+        }
+        let mut left = LOOK.min(length(e)).min(length(beside));
+        for w in p.windows(2) {
+            let d = w[0].distance(w[1]);
+            if d >= left {
+                return w[0].lerp(w[1], left / d.max(1e-6)) - p[0];
+            }
+            left -= d;
+        }
+        p[p.len() - 1] - p[0]
+    };
+    // Seen from the node, where arriving roads have their left side right.
+    let turned = away(beside).perp_dot(away(e));
+    let is_left = (turned > 0.0) == (e.from == node);
+    let lanes = |e: &RoadEdge| -> Vec<usize> {
+        (0..e.lanes.len())
+            .filter(|&i| travel(e.lanes[i].kind))
+            .collect()
+    };
+    let (mine, all) = (lanes(e), lanes(whole));
+    if mine.is_empty() || all.len() < mine.len() {
+        return None;
+    }
+    let first = if is_left { 0 } else { all.len() - mine.len() };
+    let by: Vec<f64> = mine
+        .iter()
+        .zip(&all[first..])
+        .map(|(&i, &j)| (whole.lane_offset(j) - e.lane_offset(i)) as f64)
+        .collect();
+    let nearest = |i: usize| (0..mine.len()).min_by_key(|&k| mine[k].abs_diff(i));
+    let shift = (0..e.lanes.len()).map(|i| nearest(i).map_or(0.0, |k| by[k]));
+    Some(shift.collect())
+}
+
 #[derive(Clone, Debug)]
 struct Taper {
     len: f64,
@@ -294,6 +355,15 @@ impl Drift {
                     len: (aside * 10.0).clamp(8.0, 45.0).min(len),
                     half: e.width() as f64 / 2.0 + aside,
                     shift: vec![if forward { aside } else { -aside }; e.lanes.len()],
+                    straight: false,
+                });
+            }
+            if let Some(shift) = branch(g, ix, node) {
+                let aside = shift.iter().fold(0.0, |a: f64, s| a.max(s.abs()));
+                return Some(Taper {
+                    len: taper(aside, e, len),
+                    half: e.width() as f64 / 2.0 + aside,
+                    shift,
                     straight: false,
                 });
             }
