@@ -1155,6 +1155,79 @@ fn person(rng: &mut Pcg32, c: &Context, d: Draft) -> Person {
     }
 }
 
+/// Draws a resident who shops by the SeniorShopper bus.  Ages and shares are
+/// assumed.
+pub(crate) fn neighbor(rng: &mut Pcg32, c: &Context) -> Person {
+    let age = weighted(rng, &[(55, 1.0), (65, 4.0), (75, 5.0), (85, 2.0)]) + rng.random_range(0..9);
+    let mut p = loop {
+        let heritage = heritage(rng, c);
+        let draft = Draft {
+            purpose: Purpose::Groceries,
+            age,
+            heritage,
+            family_name: None,
+        };
+        let p = person(rng, c, draft);
+        if !p.condition.unhoused {
+            break p;
+        }
+    };
+    p.familiarity = 0.65 + 0.35 * p.familiarity;
+    p.personality.sociability = 0.35 + 0.65 * p.personality.sociability;
+    p.belongings
+        .retain(|i| !matches!(i, Item::GroceryBags { .. } | Item::Backpack));
+    let steady = matches!(p.mobility, Mobility::Unaided | Mobility::Cane);
+    p.belongings.push(if steady && chance(rng, 0.4) {
+        Item::FoldingCart
+    } else {
+        Item::ToteBag
+    });
+    p.belongings.dedup();
+    // The fare covers the round trip.
+    let f = &mut p.fare;
+    f.product = match f.product {
+        FareProduct::ThreeHour | FareProduct::ThreeHourDiscount | FareProduct::Transfer
+            if matches!(f.media, FareMedia::TicketBook | FareMedia::Coupon) =>
+        {
+            f.product
+        }
+        FareProduct::ThreeHour => FareProduct::Day,
+        FareProduct::ThreeHourDiscount | FareProduct::Transfer => FareProduct::DayDiscount,
+        other => other,
+    };
+    if f.media == FareMedia::Cash && f.valid {
+        f.cash = f.due();
+    }
+    p
+}
+
+/// Fills the bags and the cart, and trades a payment at the farebox for the
+/// pass which the rider got.
+pub(crate) fn shop(rng: &mut Pcg32, p: &mut Person) {
+    let most = if p.mobility == Mobility::Unaided {
+        4
+    } else {
+        3
+    };
+    if !p.has(|i| *i == Item::FoldingCart) {
+        p.belongings.retain(|i| *i != Item::ToteBag);
+        p.belongings.push(Item::GroceryBags {
+            count: rng.random_range(1..=most),
+        });
+    } else if chance(rng, 0.3) {
+        p.belongings.push(Item::GroceryBags { count: 1 });
+    }
+    let f = &mut p.fare;
+    let farebox = matches!(
+        f.media,
+        FareMedia::Cash | FareMedia::TicketBook | FareMedia::Coupon
+    );
+    if farebox {
+        f.media = FareMedia::PaperTicket;
+        f.cash = 0;
+    }
+}
+
 /// Draws a rider, with companions if at least `room` more riders fit.
 pub(crate) fn party(rng: &mut Pcg32, c: &Context, room: usize) -> Party {
     let purpose = purpose(rng, c);

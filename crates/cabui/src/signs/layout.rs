@@ -54,6 +54,10 @@ pub fn pages(route: &str, headsign: &str) -> Vec<SignPage> {
         let ride = &headsign[..headsign.len() - place.len() - 1];
         return vec![SignPage::text(ride), SignPage::text(place)];
     }
+    // The sign list has one sign for every SeniorShopper trip, 055A.
+    if route == "Shopper" {
+        return vec![SignPage::text("Shopper Special")];
+    }
     // Photo: `FF1 Dtwn Boulder`, and then `FF1 All Stations`.
     for (suffix, pattern) in [(" All-Station", "All Stations"), (" Express", "Express")] {
         if let Some(place) = headsign.strip_suffix(suffix) {

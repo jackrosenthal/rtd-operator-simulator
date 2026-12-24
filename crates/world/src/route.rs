@@ -161,6 +161,16 @@ impl Ord for Open {
 }
 
 impl World {
+    /// The lane nearest to a point which the driver may use, within 100 m.
+    pub fn lane_for(&self, p: DVec3, heading: Option<f64>, driver: Driver) -> Option<LaneHit> {
+        let roads = &*self.roads;
+        self.lanes.nearest(roads, p, heading, 100.0, |e, kind| {
+            preference(driver, roads.edges[e.ix()].class).is_some()
+                && (matches!(kind, LaneKind::Drive | LaneKind::Express)
+                    || kind == LaneKind::Bus && driver == Driver::Bus)
+        })
+    }
+
     /// Fastest route between two points, or `None` when no road lies within
     /// 100 m or no route exists.  Takes about 10 ms across town, and up to a
     /// second across the district, so call from a background thread.
@@ -204,14 +214,7 @@ impl World {
         driver: Driver,
     ) -> Option<Route> {
         let roads = &*self.roads;
-        let near = |p: DVec3, heading| -> Option<LaneHit> {
-            self.lanes.nearest(roads, p, heading, 100.0, |e, kind| {
-                let class = roads.edges[e.ix()].class;
-                preference(driver, class).is_some()
-                    && (matches!(kind, LaneKind::Drive | LaneKind::Express)
-                        || kind == LaneKind::Bus && driver == Driver::Bus)
-            })
-        };
+        let near = |p, heading| self.lane_for(p, heading, driver);
         let (start, goal) = (near(from, heading)?, near(to, facing)?);
         let arriving = roads.edges[goal.edge.ix()].lanes[goal.lane].forward;
         let ends = |forward: bool| facing.is_none() || forward == arriving;
@@ -380,6 +383,47 @@ impl World {
                 return way;
             }
         }
+    }
+
+    /// The line to drive past places in order, and the distance of each along
+    /// the line.  Reaches a place in the direction given where possible.
+    pub fn path_past(
+        &self,
+        places: &[(DVec3, Option<f64>)],
+        driver: Driver,
+    ) -> Option<(RoadPath, Vec<f64>)> {
+        let mut whole: Option<Route> = None;
+        let mut along = vec![0.0];
+        let (mut from, mut heading) = *places.first()?;
+        for &(to, facing) in &places[1..] {
+            let leg = self
+                .route_between(from, heading, to, facing, driver)
+                .or_else(|| self.route_between(from, heading, to, None, driver))?;
+            let path = self.route_path(&leg, driver);
+            let end = path.length();
+            along.push(along[along.len() - 1] + end);
+            let (p, h) = path.at(end);
+            (from, heading) = (p, Some(h));
+            whole = Some(match whole {
+                None => leg,
+                Some(mut w) => {
+                    let joined = w.edges.last() == leg.edges.first();
+                    w.edges.extend(&leg.edges[usize::from(joined)..]);
+                    w.to = leg.to;
+                    w
+                }
+            });
+        }
+        let path = self.route_path(&whole?, driver);
+        let scale = path.length() / along[along.len() - 1].max(1.0);
+        let mut last = 0.0;
+        for (d, (p, _)) in along.iter_mut().zip(places) {
+            let guess = *d * scale;
+            let within = (guess - 60.0).max(last)..(guess + 60.0).max(last + 1.0);
+            *d = path.project(p.truncate(), within).0.max(last);
+            last = *d;
+        }
+        Some((path, along))
     }
 
     /// The line to drive along a route, in the rightmost lane the driver may

@@ -14,6 +14,7 @@ mod log;
 mod play;
 mod save;
 mod scenario;
+mod shopper;
 mod show;
 mod sim;
 mod sound;

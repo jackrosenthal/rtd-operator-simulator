@@ -12,7 +12,7 @@ use rtd_core::network::*;
 use rtd_core::time::ServiceTime;
 use rtd_schedule::curated::{Assignment, Garage};
 use rtd_schedule::{Confidence, Curated, Day, GarageIx, Schedule};
-use rtd_world::{Driver as Router, RoadPath, World};
+use rtd_world::{Driver as Router, World};
 use serde::Deserialize;
 
 use crate::fleet::height;
@@ -202,19 +202,19 @@ pub(crate) fn day(world: &World, rtd: &Day) -> Result<Arc<Day>> {
 impl Line {
     /// Adds the route, stops, shape, pattern, and timing.
     fn lay(&self, world: &World, rtd: &Day, net: &mut Network) -> Option<()> {
-        let places: Vec<DVec3> = self
+        let places: Vec<(DVec3, Option<f64>)> = self
             .stops
             .iter()
             .map(|c| {
                 let p = geo::project(c.at[0], c.at[1]);
-                p.extend(height(&rtd.schedule.net, p))
+                (p.extend(height(&rtd.schedule.net, p)), None)
             })
             .collect();
-        let (path, along) = way(world, &places)?;
+        let (path, along) = world.path_past(&places, Router::Bus)?;
         let first = net.stops.len() as u32;
         let ix = net.patterns.len() as u32;
         net.stops
-            .extend(self.stops.iter().zip(&places).map(|(c, p)| Stop {
+            .extend(self.stops.iter().zip(&places).map(|(c, (p, _))| Stop {
                 id: c.name.clone(),
                 name: c.name.clone(),
                 desc: String::new(),
@@ -275,39 +275,4 @@ impl Line {
         ));
         Some(())
     }
-}
-
-/// The way past places in order, and the distance of each.
-fn way(world: &World, places: &[DVec3]) -> Option<(RoadPath, Vec<f64>)> {
-    let mut whole: Option<rtd_world::Route> = None;
-    let mut along = vec![0.0];
-    let mut heading = None;
-    let mut from = places[0];
-    for &to in &places[1..] {
-        let leg = world.route_from(from, heading, to, f64::INFINITY, Router::Bus)?;
-        let path = world.route_path(&leg, Router::Bus);
-        let end = path.length();
-        along.push(along[along.len() - 1] + end);
-        let (p, h) = path.at(end);
-        (from, heading) = (p, Some(h));
-        whole = Some(match whole {
-            None => leg,
-            Some(mut w) => {
-                let joined = w.edges.last() == leg.edges.first();
-                w.edges.extend(&leg.edges[usize::from(joined)..]);
-                w.to = leg.to;
-                w
-            }
-        });
-    }
-    let path = world.route_path(&whole?, Router::Bus);
-    let scale = path.length() / along[along.len() - 1].max(1.0);
-    let mut last = 0.0;
-    for (d, p) in along.iter_mut().zip(places) {
-        let guess = *d * scale;
-        let within = (guess - 60.0).max(last)..(guess + 60.0).max(last + 1.0);
-        *d = path.project(p.truncate(), within).0.max(last);
-        last = *d;
-    }
-    Some((path, along))
 }

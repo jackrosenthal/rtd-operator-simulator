@@ -23,6 +23,7 @@ use crate::generate::{self, Party};
 use crate::interior::{BikeStorage, Interior, SeatKind};
 use crate::meal::Meal;
 use crate::mind::{Cause, Emotion, Mind};
+use crate::outing::{Member, Neighbor, Outing};
 use crate::person::*;
 use crate::porter::Attendant;
 use crate::rest::Fixture;
@@ -122,6 +123,8 @@ pub struct VehicleCabin {
     pub(crate) mood: [f32; 3],
     /// Riders whom others notice.
     pub(crate) noticed: Vec<(RiderId, u8, Vec3, Disturbance)>,
+    /// Those still due on a SeniorShopper trip.
+    pub(crate) group: Vec<Member>,
 }
 
 impl VehicleCabin {
@@ -450,6 +453,8 @@ pub(crate) struct Plan {
     /// Seat promised by a rider who is getting up.
     pub promised: Option<(usize, u16)>,
     pub ticket: crate::tickets::Errand,
+    /// Position in `World::neighbors`, on SeniorShopper trips.
+    pub neighbor: Option<usize>,
 }
 
 pub struct World {
@@ -471,6 +476,8 @@ pub struct World {
     /// The automatic operator's intentions.
     pub(crate) due: Vec<(f64, VehicleId, OperatorAction)>,
     pub(crate) fixtures: Vec<Fixture>,
+    /// Shoppers of the day, between trips too.
+    pub(crate) neighbors: Vec<Neighbor>,
 }
 
 impl World {
@@ -492,6 +499,7 @@ impl World {
             ticks: 0,
             due: Vec::new(),
             fixtures: Vec::new(),
+            neighbors: Vec::new(),
         }
     }
 
@@ -637,15 +645,27 @@ impl World {
         self.clock = clock;
         self.env.clone_from(env);
         let mut plan = plan;
+        let group = plan
+            .outing
+            .map_or_else(Vec::new, |way| self.gather(&plan, way));
         let character = self.characters.route(&plan.route);
         if let Some(r) = character
             && plan.basis == Basis::Modeled
+            && plan.outing.is_none()
         {
             arrivals::follow_destinations(&mut plan, r, clock);
         }
         let demand = self.settings.rates.demand * character.map_or(1.0, |r| r.demand(env));
         let variation = self.settings.rates.variation;
-        let counts = arrivals::counts(&mut self.rng, &plan, demand, variation);
+        let counts = if plan.outing.is_some() {
+            let mut counts = vec![0; plan.stops.len()];
+            for m in &group {
+                counts[m.origin] += 1;
+            }
+            counts
+        } else {
+            arrivals::counts(&mut self.rng, &plan, demand, variation)
+        };
         let mut due = Vec::new();
         for (stop, n) in counts.iter().enumerate().skip(from) {
             let together = arrivals::crowd_at(&mut self.rng, &plan, stop, character, env);
@@ -711,6 +731,7 @@ impl World {
             demand,
             mood: [0.0; 3],
             noticed: Vec::new(),
+            group,
             cars,
             plan,
         });
@@ -722,9 +743,10 @@ impl World {
         for (stop, n) in counts.iter().enumerate().take(from) {
             let mut left = *n;
             while left > 0 {
-                let destination = arrivals::destination(&mut self.rng, &self.cabins[c].plan, stop);
                 let boarded = f64::from(self.cabins[c].plan.stops[stop].departure.0);
-                let range = self.spawn(c, stop, destination, boarded, left);
+                let Some((destination, range)) = self.next_party(c, stop, boarded, left) else {
+                    break;
+                };
                 left = left.saturating_sub(range.len());
                 if destination < from {
                     self.riders.truncate(range.start);
@@ -913,14 +935,16 @@ impl World {
             let n = self.riders.len();
             return n..n;
         }
-        let destination = arrivals::destination(&mut self.rng, plan, stop);
         // Companions come out of the same count.
         let due = self.cabins[c]
             .arrivals
             .iter()
             .filter(|a| a.stop == stop)
             .count();
-        let range = self.spawn(c, stop, destination, time, due + 1);
+        let Some((_, range)) = self.next_party(c, stop, time, due + 1) else {
+            let n = self.riders.len();
+            return n..n;
+        };
         for _ in 1..range.len() {
             let arrivals = &mut self.cabins[c].arrivals;
             if let Some(k) = arrivals.iter().position(|a| a.stop == stop) {
@@ -933,14 +957,33 @@ impl World {
         range
     }
 
-    /// Adds one party, up to `room` riders, without placing it.
-    fn spawn(
+    /// Adds the next party to board at `origin`, and returns where they get off
+    /// and who they are.  `None` when everybody of a SeniorShopper group came.
+    fn next_party(
+        &mut self,
+        c: usize,
+        origin: usize,
+        time: f64,
+        room: usize,
+    ) -> Option<(usize, std::ops::Range<usize>)> {
+        if self.cabins[c].plan.outing.is_some() {
+            return self.next_member(c, origin, time);
+        }
+        let destination = arrivals::destination(&mut self.rng, &self.cabins[c].plan, origin);
+        let range = self.spawn(c, origin, destination, time, room, None);
+        Some((destination, range))
+    }
+
+    /// Adds one party, up to `room` riders, without placing it.  `known` rides
+    /// alone.
+    pub(crate) fn spawn(
         &mut self,
         c: usize,
         origin: usize,
         destination: usize,
         time: f64,
         room: usize,
+        known: Option<Person>,
     ) -> std::ops::Range<usize> {
         let cabin = &self.cabins[c];
         let cased = cabin.bus() && cabin.cars[0].bays.is_empty();
@@ -955,12 +998,22 @@ impl World {
             character: self.characters.route(&plan.route),
             baseline: self.characters.baseline.get(&Band::at(time)),
         };
-        let Party { leader, companions } = generate::party(&mut self.rng, &context, room - 1);
+        let Party { leader, companions } = match known {
+            Some(leader) => Party {
+                leader,
+                companions: Vec::new(),
+            },
+            None => generate::party(&mut self.rng, &context, room - 1),
+        };
         let to = &plan.stops[destination];
         let stop_name = spoken_stop(&to.name);
         let hour = hour_of(time) as f32;
         let heads = Heading::of(&context, &leader);
-        let going_to = going_to(&mut self.rng, &leader, hour, heads);
+        let going_to = match plan.outing {
+            Some(Outing::ToStore) => "the store".to_owned(),
+            Some(Outing::Home) => "home".to_owned(),
+            None => going_to(&mut self.rng, &leader, hour, heads),
+        };
         let due = f64::from(to.arrival.0);
         let (deadline, starts) = deadline(&mut self.rng, &leader, &going_to, due);
         let connects = match self.characters.route(&plan.route) {
@@ -1084,6 +1137,7 @@ impl World {
                 stroller: Stroller::default(),
                 promised: None,
                 ticket: Default::default(),
+                neighbor: None,
                 rng,
             };
             self.riders.push(Rider {
@@ -1166,7 +1220,7 @@ impl World {
             && self.rng.random::<f32>() < 0.12 * connections.len().min(3) as f32
         {
             let destination = arrivals::destination(&mut self.rng, &self.cabins[c].plan, stop);
-            let extra = self.spawn(c, stop, destination, time, 1).start;
+            let extra = self.spawn(c, stop, destination, time, 1, None).start;
             let route = connections[self.rng.random_range(0..connections.len())].clone();
             let step = (along * 0.35).extend(0.0);
             let pos = self.clear_of_fixtures(at - step * 4.0, step);

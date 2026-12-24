@@ -234,9 +234,12 @@ impl Directions {
             .map(|x| x.1)
     }
 
-    /// The code which shows a headsign of a route.  `None` when several signs
-    /// fit as well.
+    /// The code which shows a headsign of a route.  A route with one sign shows
+    /// the sign on every trip.  `None` when several signs fit as well.
     pub fn sign_code(&self, route: &str, headsign: &str) -> Option<&SignCode> {
+        if let [only] = self.signs(route) {
+            return Some(only);
+        }
         let (main, via) = sign_words(route, headsign);
         let fits: Vec<(bool, &SignCode)> = self
             .signs(route)

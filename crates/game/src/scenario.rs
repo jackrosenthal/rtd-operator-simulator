@@ -1,6 +1,6 @@
 //! Good first trips.
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use jiff::civil::{Date, Weekday};
 use rtd_core::time::ServiceTime;
 use rtd_schedule::SpecIx;
@@ -81,6 +81,18 @@ pub const ALL: &[Scenario] = &[
         day: weekday,
     },
     Scenario {
+        name: "Groceries for the neighbors",
+        when: "SeniorShopper on a weekday morning, to the store and home again",
+        story: "Neighbors from senior apartments ride to the store together, and you take the \
+                same people home with their groceries.  Many use a walker or a cane: kneel the \
+                bus, and wait until everyone is seated.",
+        route: "Shopper",
+        headsign: None,
+        time: ServiceTime(9 * 3600),
+        weather: Choice::Climate,
+        day: weekday,
+    },
+    Scenario {
         name: "Last bus",
         when: "Route 0 along Broadway, late at night",
         story: "Dark streets, a quiet bus, and a few riders who can't afford to miss the last \
@@ -119,15 +131,12 @@ pub fn training(catalog: &Catalog, today: Date, lot: bool) -> Result<Job> {
 
 impl Scenario {
     pub fn job(&self, catalog: &Catalog, today: Date) -> Result<Job> {
-        let date = (0..14)
+        let ends = catalog.schedule.dates();
+        let dates = (0..14)
             .filter_map(|i| today.checked_add(jiff::Span::new().days(i)).ok())
-            .find(|d| (self.day)(d.weekday()))
-            .unwrap_or(today);
-        let date = catalog
-            .schedule
-            .dates()
-            .map_or(date, |(a, b)| date.clamp(a, b));
-        let work = |headsign: Option<&str>| WorkArgs {
+            .filter(|d| (self.day)(d.weekday()))
+            .map(|d| ends.map_or(d, |(a, b)| d.clamp(a, b)));
+        let work = |date: Date, headsign: Option<&str>| WorkArgs {
             route: self.route.into(),
             date: Some(date),
             time: self.time,
@@ -139,8 +148,16 @@ impl Scenario {
             report: false,
             seed: None,
         };
-        work(self.headsign)
-            .job(catalog)
-            .or_else(|_| work(None).job(catalog))
+        let mut job = Err(anyhow!("no day for {}", self.name));
+        // The route may rest on a holiday.
+        for date in dates {
+            job = work(date, self.headsign)
+                .job(catalog)
+                .or_else(|_| work(date, None).job(catalog));
+            if job.is_ok() {
+                break;
+            }
+        }
+        job
     }
 }

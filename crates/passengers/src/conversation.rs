@@ -37,12 +37,16 @@ const HOME: When = 1 << 19;
 const FULL: When = 1 << 20;
 const CANYON: When = 1 << 21;
 const AFTERNOON: When = 1 << 22;
+/// On the way to the store.
+const TO_STORE: When = 1 << 23;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Who {
     Friends,
     Strangers,
     Either,
+    /// From the same residence or the next one, on a SeniorShopper trip.
+    Neighbors,
     /// The child speaks first.
     Family,
 }
@@ -52,7 +56,7 @@ enum Who {
 struct Script(Who, When, &'static str, &'static [&'static str]);
 
 use Script as S;
-use Who::{Either, Family, Friends, Strangers};
+use Who::{Either, Family, Friends, Neighbors, Strangers};
 
 #[rustfmt::skip]
 const SCRIPTS: &[Script] = &[
@@ -91,6 +95,23 @@ const SCRIPTS: &[Script] = &[
     S(Friends, DOWNHILL, "", &["One more run, you said.", "And it was the best one.", "I can't feel my feet.", "But it was the best one."]),
     S(Friends, DOWNHILL, "", &["My socks are soaked.", "Don't take your boots off in here.", "I already loosened them.", "I can tell."]),
     S(Friends, DOWNHILL, "", &["You okay? That was a big one.", "Only my pride.", "I got it on video.", "Please delete it.", "No."]),
+
+    S(Neighbors, TO_STORE, "", &["Did you bring your list?", "It's on the counter. I can see it from here.", "You'll remember.", "Everything but the one thing I came for."]),
+    S(Neighbors, TO_STORE, "", &["Chicken thighs are on sale.", "How much?", "Ninety-nine cents a pound.", "Then I'm making soup."]),
+    S(Neighbors, TO_STORE, "", &["Do you want anything from the bakery?", "Are you going that way?", "I'm always going that way.", "Then a rye, if they have one."]),
+    S(Neighbors, TO_STORE, "", &["Where are you headed first?", "Pharmacy. The line's short if you get there before ten.", "Oh, that's smart. I'll follow you."]),
+    S(Neighbors, TO_STORE | COLD, "", &["It's supposed to snow.", "That's why I'm out today.", "You and the whole building."]),
+    S(Neighbors, HOME, "", &["What did you end up with?", "More than I went for.", "That's how they get you."]),
+    S(Neighbors, HOME, "", &["They were out of the good bread.", "I got the last one, if you want half.", "You'd split it?", "I can't eat a whole loaf. Take half."]),
+    S(Neighbors, HOME, "", &["Is your ice cream going to make it?", "If we hit the lights.", "Then I'm rooting for the lights."]),
+    S(Neighbors, HOME, "", &["You need a hand with those upstairs?", "I've got the cart, thanks. You?", "One bag and a cane. I'm traveling light."]),
+    S(Neighbors, HOME, "", &["How'd you do?", "Forty-one dollars, and I had coupons.", "It used to fill two bags, forty dollars.", "It used to fill the cart."]),
+    S(Neighbors, ANY, "", &["Are you coming to cards tomorrow?", "Who's dealing?", "I am.", "Then I'm bringing my own quarters."]),
+    S(Neighbors, ANY, "", &["We missed you at the potluck.", "I was at my daughter's.", "How is she?", "Bossy. She gets it from me."]),
+    S(Neighbors, ANY, "", &["How's the new hip?", "Better than the old one.", "You're moving well.", "I'm showing off."]),
+    S(Neighbors, ANY, "", &["Is the elevator fixed?", "The left one is.", "So half fixed.", "We've had worse years."]),
+    S(Neighbors, ANY, "", &["My granddaughter got into Mines.", "Engineering?", "She says she'll build me a bridge.", "Get that in writing."]),
+    S(Neighbors, ANY, "", &["What did you do before you retired?", "Thirty-one years at the phone company. You?", "Nursing. Nights, mostly.", "Then we probably talked."]),
 
     S(Family, ABOARD, "", &["Can I pull the cord?", "When it's our stop.", "Is it our stop?", "Not yet.", "Now?", "I'll tell you. I promise."]),
     S(Family, ABOARD, "", &["Why does the bus go down like that?", "So people can get on more easily.", "Can our car do that?", "No. Buses are special."]),
@@ -281,7 +302,9 @@ impl World {
             self.feel(i, Cause::PleasantChat, Emotion::Happy, 0.08);
         }
         // Strangers trade a few words, and leave each other in peace.
-        t.friends || self.riders[speaker].plan.rng.random::<f32>() < 0.35
+        t.friends
+            || self.are_neighbors(speaker, other)
+            || self.riders[speaker].plan.rng.random::<f32>() < 0.35
     }
 
     /// Multiplier of ordinary talk, from the route's character at this hour.
@@ -305,6 +328,7 @@ impl World {
         friends: bool,
         place: (Option<VehicleId>, bool),
     ) -> Option<(bool, usize)> {
+        let neighbors = self.are_neighbors(a, self.riders[b].id);
         let (p, q) = (&self.riders[a].person, &self.riders[b].person);
         if p.hearing == Hearing::Deaf || q.hearing == Hearing::Deaf {
             return None;
@@ -327,6 +351,7 @@ impl World {
         let who = match (p.is_child(), q.is_child()) {
             (true, false) => Who::Family,
             (false, false) if friends => Who::Friends,
+            (false, false) if neighbors => Who::Neighbors,
             (false, false) => Who::Strangers,
             _ => return None,
         };
@@ -364,6 +389,7 @@ impl World {
             | when(place.1, ABOARD)
             | when(purpose(Purpose::Sightseeing), TOURISTS)
             | when(going("home"), HOME)
+            | when(neighbors && going("the store"), TO_STORE)
             | when(self.riders[a].plan.canyon == Canyon::Inside, CANYON)
             | when(cabin.is_some_and(|c| c.load + 4 > c.seat_count()), FULL);
         let topics = self

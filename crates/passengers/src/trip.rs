@@ -5,6 +5,7 @@ use rtd_core::time::ServiceTime;
 use serde::{Deserialize, Serialize};
 
 use crate::demand;
+use crate::outing::Outing;
 
 /// One vehicle's trip as riders experience it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -18,6 +19,8 @@ pub struct TripPlan {
     /// Where the stops' expected boardings and alightings come from.
     pub basis: Basis,
     pub fare_free: bool,
+    #[serde(default)]
+    pub outing: Option<Outing>,
     pub stops: Vec<TripStop>,
 }
 
@@ -101,8 +104,11 @@ impl TripPlan {
         };
 
         let headway = demand::headway(net, trip);
-        let (basis, riders) = match ridership.and_then(|r| r.trip(net, trip)) {
-            Some(r) if r.stops.len() == pattern.stops.len() => (r.basis, r.stops.clone()),
+        let outing = Outing::of(net, trip);
+        let counts = ridership.and_then(|r| r.trip(net, trip));
+        let (basis, riders) = match (outing, counts) {
+            (Some(way), _) => (Basis::Modeled, way.riders(net, trip)),
+            (None, Some(r)) if r.stops.len() == pattern.stops.len() => (r.basis, r.stops.clone()),
             _ => (Basis::Modeled, demand::model(net, trip, headway)),
         };
 
@@ -148,6 +154,7 @@ impl TripPlan {
             headway,
             basis,
             fare_free: demand::fare_free(&route.short_name),
+            outing,
             stops,
         }
     }

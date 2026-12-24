@@ -66,6 +66,7 @@ pub use scene::{
     Windshield, Wiper,
 };
 pub use settings::{Quality, Settings};
+pub use surfaces::cache_dir;
 pub use target::{Capture, Target, WindowFrame, WindowTarget};
 pub use timer::Work;
 pub use uploader::{Mark, Uploader};

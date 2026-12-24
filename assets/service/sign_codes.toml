@@ -944,6 +944,13 @@ signs = [
   { code = "02D8", text = "US85 & Bridge St PnR via US85" },
 ]
 
+# From the page's list of signs without a route.
+[[route]]
+id = "Shopper"
+signs = [
+  { code = "055A", text = "Shopper Special" },
+]
+
 [[route]]
 id = "SKIP"
 signs = [

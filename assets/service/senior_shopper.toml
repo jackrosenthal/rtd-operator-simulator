@@ -1,0 +1,1212 @@
+# SeniorShopper trips, which RTD's timetable feed leaves out.
+# docs/research/senior-shopper.md gives the sources, and explains the marks.
+#
+# `at` lies at the curb where the bus stands, on the side which the bus faces
+# with the doors, and `building` at the building's entrance or middle.  No
+# street lies between them.  A bus on the way there passes `by`, when given.
+# Each `work` is one bus's morning.  The game adds the way between places, and
+# `cargo test -p rtd-game shopper` checks the times.  The day's riders shop at
+# the store where the bus let them off, so every way home calls at the stores of
+# the way out.  The ids of stores begin with `store-`.
+
+garage = "platte"
+vehicles = ["gillig-lf40-6000", "gillig-lf40-6300"]
+alternates = ["newflyer-xd60-9300"]
+confidence = "inferred"
+source = "Vehicle positions of 29 days"
+
+[[place]]
+id = "cathedral-plaza"
+name = "Cathedral Plaza"
+at = [39.74125, -104.98121]
+building = [39.74128, -104.98144]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "rocky-mountain"
+name = "Rocky Mountain Residences"
+at = [39.74072, -104.96850]
+building = [39.74071, -104.96882]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "montview-manor"
+name = "Montview Manor"
+at = [39.74310, -104.95017]
+building = [39.74301, -104.95040]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "olin-hotel"
+name = "Olin Hotel"
+at = [39.73916, -104.98226]
+building = [39.73911, -104.98202]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "william-tell"
+name = "William Tell"
+at = [39.74129, -104.96611]
+building = [39.74141, -104.96632]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "higgins-plaza"
+name = "Higgins Plaza"
+at = [39.73797, -104.95386]
+building = [39.73795, -104.95356]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "francis-heights-south"
+name = "Francis Heights South"
+at = [39.75490, -105.03714]
+building = [39.75513, -105.03712]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "francis-heights-west"
+name = "Francis Heights West"
+at = [39.75553, -105.03809]
+building = [39.75556, -105.03785]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "highlands-west-south"
+name = "Highlands West & South"
+at = [39.76904, -105.06634]
+building = [39.76900, -105.06678]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "highlands-square"
+name = "Highlands Square"
+at = [39.76216, -105.03277]
+building = [39.76235, -105.03269]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "sunset-towers"
+name = "Sunset Towers"
+at = [39.75233, -104.99353]
+building = [39.75254, -104.99355]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "north-lincoln"
+name = "North Lincoln Mid-Rise"
+at = [39.73888, -105.00293]
+building = [39.73888, -105.00330]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "edgewater-plaza"
+name = "Edgewater Plaza"
+at = [39.75032, -105.05902]
+building = [39.75066, -105.05878]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "holy-family"
+name = "Holy Family Plaza"
+at = [39.77530, -105.04620]
+building = [39.77522, -105.04594]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "casa-de-rosal"
+name = "Casa De Rosal"
+at = [39.72885, -105.04630]
+building = [39.72908, -105.04688]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "gao-apartments"
+name = "GAO Apartments"
+at = [39.73120, -105.04572]
+building = [39.73081, -105.04589]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "denver-metro-village"
+name = "Denver Metro Village"
+at = [39.74091, -105.04060]
+building = [39.74089, -105.04083]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "maltese-cross"
+name = "Maltese Cross Manor"
+at = [39.74178, -105.05080]
+building = [39.74183, -105.05047]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "thomas-connole"
+name = "Thomas Connole Apartments"
+at = [39.74346, -104.96588]
+building = [39.74358, -104.96571]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "thomas-bean"
+name = "Thomas Bean Towers"
+at = [39.74885, -104.97916]
+building = [39.74863, -104.97893]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "barney-ford"
+name = "Barney Ford Heights"
+at = [39.74790, -104.97684]
+building = [39.74789, -104.97663]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "allen-gardens"
+name = "Allen Gardens"
+at = [39.76012, -104.94205]
+building = [39.76016, -104.94186]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "dahlia-square"
+name = "Dahlia Square Senior Apartments"
+at = [39.76478, -104.93049]
+building = [39.76470, -104.93000]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "fletcher-gardens"
+name = "Fletcher Gardens"
+at = [39.73856, -104.87416]
+building = [39.73867, -104.87436]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "sable-ridge"
+name = "Sable Ridge"
+at = [39.77330, -104.81225]
+building = [39.77340, -104.81190]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "silvercrest-denver"
+name = "Silvercrest on Alameda"
+at = [39.71187, -105.04697]
+building = [39.71180, -105.04657]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+note = "The tower stands across Alameda Ave from the number in the timetable.  Buses stood in the drive north of the tower, where the map leaves too little room."
+
+[[place]]
+id = "columbine-towers"
+name = "Columbine Towers"
+at = [39.68498, -105.02449]
+building = [39.68514, -105.02440]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "mountain-view-towers"
+name = "Mountain View Towers"
+at = [39.69438, -105.02494]
+building = [39.69449, -105.02441]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "walsh-manor"
+name = "Walsh Manor"
+at = [39.69573, -105.00850]
+building = [39.69556, -105.00843]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "clare-of-assisi"
+name = "Clare of Assisi"
+at = [39.84656, -105.01653]
+building = [39.84700, -105.01632]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "villa-maria"
+name = "Villa Maria"
+at = [39.84651, -105.01682]
+building = [39.84701, -105.01709]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "marion-plaza"
+name = "Marion Plaza"
+at = [39.74513, -104.97209]
+building = [39.74541, -104.97184]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "hirschfeld-towers"
+name = "Hirschfeld Towers"
+at = [39.71668, -104.99255]
+building = [39.71709, -104.99316]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "baker-towers"
+name = "Baker Towers"
+at = [39.72158, -104.98915]
+building = [39.72147, -104.98871]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "westgate-towers"
+name = "Westgate Towers"
+at = [39.71481, -104.98662]
+building = [39.71558, -104.98663]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+note = "Around the corner on Bayaud Ave.  A bus on Lincoln St, which is one-way, would open its doors across the street from the building."
+
+[[place]]
+id = "halcyon-house"
+name = "Halcyon House"
+at = [39.75125, -104.99142]
+building = [39.75152, -104.99136]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "sunset-park"
+name = "Sunset Park Apartments"
+at = [39.75172, -104.99434]
+building = [39.75177, -104.99461]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "larimer-place"
+name = "Larimer Place"
+at = [39.74865, -104.99834]
+building = [39.74892, -104.99823]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "arvada-house"
+name = "Arvada House"
+at = [39.80323, -105.11053]
+building = [39.80351, -105.11033]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "sheridan-glen"
+name = "Sheridan Glen"
+at = [39.79100, -105.05525]
+building = [39.79061, -105.05531]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "westminster-commons"
+name = "Westminster Commons"
+at = [39.83444, -105.02781]
+building = [39.83429, -105.02788]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "east-bay"
+name = "East Bay"
+at = [39.82008, -105.03668]
+building = [39.81998, -105.03674]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "silvercrest-broomfield"
+name = "Silvercrest in Broomfield"
+at = [39.93189, -105.05462]
+building = [39.93114, -105.05563]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "corbin-maryel"
+name = "Corbin & Maryel Manor"
+at = [39.92381, -105.05313]
+building = [39.92437, -105.05386]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "st-elizabeth"
+name = "Gardens at St. Elizabeth"
+at = [39.76207, -105.02264]
+building = [39.76279, -105.02228]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "argonaut"
+name = "Argonaut"
+at = [39.74014, -104.98407]
+building = [39.74041, -104.98401]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "argyle-park-square"
+name = "Argyle Park Square"
+at = [39.77066, -105.04055]
+building = [39.77045, -105.04085]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "cottage-hill"
+name = "Cottage Hill"
+at = [39.76861, -105.04400]
+building = [39.76860, -105.04376]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+note = "The building stands across the street from the number in the timetable."
+
+[[place]]
+id = "marcella-manor"
+name = "Marcella Manor"
+at = [39.81561, -105.08304]
+building = [39.81564, -105.08274]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "windsor-gardens"
+name = "Windsor Gardens"
+at = [39.70654, -104.87925]
+building = [39.70670, -104.87833]
+confidence = "inferred"
+source = "Vehicle positions"
+note = "RTD's stop beside the community center.  The homes lie on both sides of the street."
+
+[[place]]
+id = "twin-lakes-towers"
+name = "Twin Lakes Towers"
+at = [39.70728, -104.88608]
+building = [39.70705, -104.88753]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "golden-west"
+name = "Golden West"
+at = [40.00543, -105.25628]
+building = [40.00535, -105.25662]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "campbell-stone"
+name = "Campbell Stone"
+at = [39.73662, -104.96360]
+building = [39.73662, -104.96383]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "metropolitan"
+name = "Metropolitan Apartments"
+at = [39.73688, -104.96450]
+building = [39.73699, -104.96443]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "pinewood-lodge"
+name = "Pinewood Lodge"
+at = [39.71324, -104.86367]
+building = [39.71291, -104.86312]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "aspen-meadows"
+name = "Aspen Meadows"
+at = [39.72700, -104.82844]
+building = [39.72700, -104.82900]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "aurora-village"
+name = "Aurora Village"
+at = [39.73732, -104.80347]
+building = [39.73713, -104.80362]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "buckingham-gardens"
+name = "Buckingham Gardens"
+at = [39.70028, -104.86284]
+building = [39.70056, -104.86305]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "applewood"
+name = "Applewood"
+at = [39.75207, -105.14247]
+building = [39.75209, -105.14347]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+
+[[place]]
+id = "golden-spike"
+name = "Golden Spike"
+at = [39.66725, -105.02598]
+building = [39.66692, -105.02569]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "heather-gardens"
+name = "Heather Gardens Community Center"
+at = [39.66369, -104.83139]
+by = [[39.66348, -104.83181], [39.66363, -104.83157]]
+building = [39.66329, -104.83145]
+confidence = "assumed"
+source = "Curb beside the building in aerial photos of 2022"
+note = "The aisle past the island in front of the community center, beside the walk to the door.  The loop at the door is too tight for a 40-foot bus."
+
+[[place]]
+id = "store-soopers-krameria"
+name = "King Soopers, Krameria St"
+at = [39.73758, -104.91731]
+by = [[39.73836, -104.91818]]
+building = [39.73758, -104.91770]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-walmart-smith"
+name = "Walmart, Smith Rd"
+at = [39.76987, -104.89810]
+building = [39.76980, -104.89730]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-soopers-38th"
+name = "King Soopers, 38th Ave"
+at = [39.77008, -105.05410]
+building = [39.77040, -105.05430]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-walmart-44th"
+name = "Walmart, 44th Ave"
+at = [39.77870, -105.06051]
+building = [39.77920, -105.06050]
+confidence = "assumed"
+source = "Store front in aerial photos of 2022"
+
+[[place]]
+id = "store-target-edgewater"
+name = "Target, Edgewater"
+at = [39.74650, -105.05541]
+building = [39.74620, -105.05610]
+confidence = "assumed"
+source = "Store front in aerial photos of 2022"
+
+[[place]]
+id = "store-soopers-edgewater"
+name = "King Soopers, Edgewater"
+at = [39.74516, -105.05567]
+building = [39.74510, -105.05620]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-walmart-wadsworth"
+name = "Walmart, Wadsworth Blvd"
+at = [39.72167, -105.08048]
+building = [39.72220, -105.08030]
+confidence = "assumed"
+source = "Store front in aerial photos of 2022"
+
+[[place]]
+id = "store-soopers-belmar"
+name = "King Soopers, Belmar"
+at = [39.70975, -105.08444]
+building = [39.70940, -105.08460]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-walmart-72nd"
+name = "Walmart, 72nd Ave"
+at = [39.82519, -105.05563]
+building = [39.82520, -105.05630]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-walmart-englewood"
+name = "Walmart, Englewood"
+at = [39.65569, -104.99490]
+by = [[39.65492, -104.99403]]
+building = [39.65610, -104.99500]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-soopers-havana"
+name = "King Soopers, Havana St"
+at = [39.69576, -104.86762]
+building = [39.69560, -104.86830]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-soopers-84th"
+name = "King Soopers, 84th Ave"
+at = [39.85000, -105.00469]
+building = [39.85040, -105.00460]
+confidence = "assumed"
+source = "Store front in aerial photos of 2022"
+
+[[place]]
+id = "store-soopers-speer"
+name = "King Soopers, Speer Blvd"
+at = [39.73745, -104.99862]
+building = [39.73750, -104.99820]
+confidence = "assumed"
+source = "Store front in aerial photos of 2022"
+note = "RTD's stop beside the store."
+
+[[place]]
+id = "store-soopers-broomfield"
+name = "King Soopers, Broomfield"
+at = [39.91671, -105.05593]
+by = [[39.91572, -105.05542]]
+building = [39.91700, -105.05540]
+confidence = "assumed"
+source = "Store front in aerial photos of 2022"
+
+[[place]]
+id = "store-soopers-30th"
+name = "King Soopers, 30th St"
+at = [40.01572, -105.25224]
+building = [40.01580, -105.25190]
+confidence = "assumed"
+source = "Store front in aerial photos of 2022"
+
+[[place]]
+id = "store-soopers-peoria"
+name = "King Soopers, Peoria St"
+at = [39.66084, -104.84491]
+building = [39.66090, -104.84440]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-target-ellsworth"
+name = "Target, Ellsworth Ave"
+at = [39.71527, -104.82132]
+building = [39.71560, -104.82140]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[place]]
+id = "store-walmart-exposition"
+name = "Walmart, Exposition Ave"
+at = [39.70246, -104.82650]
+building = [39.70210, -104.82630]
+confidence = "inferred"
+source = "Vehicle positions"
+
+[[work]]
+day = "monday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "cathedral-plaza 9:00",
+        "rocky-mountain 9:15",
+        "store-soopers-krameria 9:27",
+        "store-walmart-smith 9:39",
+    ] },
+    { home = [
+        "store-walmart-smith 10:10",
+        "store-soopers-krameria 10:22",
+        "rocky-mountain 10:36",
+        "cathedral-plaza 10:43",
+    ] },
+]
+
+[[work]]
+day = "monday"
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "montview-manor 9:30",
+        "olin-hotel 9:50",
+        "william-tell 10:00",
+        "store-soopers-krameria 10:15",
+    ] },
+    { out = [
+        "higgins-plaza 10:30",
+        "store-soopers-krameria 10:42",
+    ] },
+    { home = [
+        "store-soopers-krameria 11:05",
+        "montview-manor 11:17",
+        "william-tell 11:24",
+        "olin-hotel 11:32",
+    ] },
+    { home = [
+        "store-soopers-krameria 11:50",
+        "higgins-plaza 12:02",
+    ] },
+]
+
+[[work]]
+day = "monday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "francis-heights-south 9:25",
+        "francis-heights-west 9:30",
+        "highlands-west-south 10:00",
+        "store-soopers-38th 10:06",
+    ] },
+    { home = [
+        "store-soopers-38th 10:20",
+        "francis-heights-south 10:32",
+        "francis-heights-west 10:34",
+    ] },
+    { out = [
+        "highlands-square 10:37",
+        "store-soopers-38th 10:48",
+    ] },
+    { home = [
+        "store-soopers-38th 11:20",
+        "highlands-west-south 11:26",
+        "highlands-square 11:42",
+    ] },
+]
+
+[[work]]
+day = "monday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "sunset-towers 9:15",
+        "north-lincoln 9:25",
+        "edgewater-plaza 9:35",
+        "holy-family 9:50",
+        "store-walmart-44th 9:57",
+    ] },
+    { home = [
+        "store-walmart-44th 11:15",
+        "holy-family 11:22",
+        "edgewater-plaza 11:36",
+        "north-lincoln 11:52",
+        "sunset-towers 12:03",
+    ] },
+]
+
+[[work]]
+day = "tuesday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "casa-de-rosal 8:55",
+        "gao-apartments 9:05",
+        "denver-metro-village 9:25",
+        "maltese-cross 9:30",
+        "edgewater-plaza 9:40",
+        "store-soopers-edgewater 9:45",
+        "store-target-edgewater 9:50",
+    ] },
+    { home = [
+        "store-target-edgewater 10:20",
+        "store-soopers-edgewater 10:27",
+        "gao-apartments 10:39",
+        "casa-de-rosal 10:43",
+    ] },
+    { home = [
+        "store-soopers-edgewater 10:56",
+        "edgewater-plaza 11:02",
+        "maltese-cross 11:09",
+        "denver-metro-village 11:14",
+    ] },
+]
+
+[[work]]
+day = "tuesday"
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "olin-hotel 9:15",
+        "william-tell 9:20",
+        "thomas-connole 9:25",
+        "thomas-bean 9:27",
+        "barney-ford 9:30",
+        "allen-gardens 9:40",
+        "dahlia-square 9:50",
+        "fletcher-gardens 10:00",
+        "store-walmart-smith 10:12",
+    ] },
+    { out = [
+        "sable-ridge 10:30",
+        "store-walmart-smith 10:46",
+    ] },
+    { home = [
+        "store-walmart-smith 11:10",
+        "fletcher-gardens 11:24",
+        "dahlia-square 11:38",
+        "allen-gardens 11:46",
+        "thomas-bean 11:58",
+        "barney-ford 12:01",
+        "thomas-connole 12:06",
+        "william-tell 12:09",
+        "olin-hotel 12:16",
+    ] },
+    { home = [
+        "store-walmart-smith 12:35",
+        "sable-ridge 12:51",
+    ] },
+]
+
+[[work]]
+day = "tuesday"
+weeks = [1]
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "silvercrest-denver 9:25",
+        "columbine-towers 9:33",
+        "mountain-view-towers 9:36",
+        "walsh-manor 9:42",
+        "store-walmart-wadsworth 10:10",
+        "store-soopers-belmar 10:20",
+    ] },
+    { home = [
+        "store-walmart-wadsworth 11:10",
+        "store-soopers-belmar 11:22",
+        "silvercrest-denver 11:36",
+        "walsh-manor 11:48",
+        "mountain-view-towers 11:55",
+        "columbine-towers 11:59",
+    ] },
+]
+
+[[work]]
+day = "tuesday"
+weeks = [2, 3, 4, 5]
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "columbine-towers 9:25",
+        "mountain-view-towers 9:30",
+        "walsh-manor 9:40",
+        "silvercrest-denver 9:55",
+        "store-walmart-wadsworth 10:10",
+        "store-soopers-belmar 10:20",
+    ] },
+    { home = [
+        "store-walmart-wadsworth 11:10",
+        "store-soopers-belmar 11:22",
+        "silvercrest-denver 11:36",
+        "walsh-manor 11:48",
+        "mountain-view-towers 11:55",
+        "columbine-towers 11:59",
+    ] },
+]
+
+[[work]]
+day = "tuesday"
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "clare-of-assisi 9:30",
+        "villa-maria 9:45",
+        "store-soopers-84th 9:52",
+    ] },
+    { home = [
+        "store-soopers-84th 10:50",
+        "clare-of-assisi 10:57",
+        "villa-maria 10:59",
+    ] },
+]
+
+[[work]]
+day = "wednesday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "marion-plaza 9:00",
+        "store-walmart-smith 9:24",
+    ] },
+    { home = [
+        "store-walmart-smith 10:40",
+        "marion-plaza 11:04",
+    ] },
+]
+
+[[work]]
+day = "wednesday"
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "hirschfeld-towers 9:20",
+        "baker-towers 9:30",
+        "westgate-towers 9:40",
+        "halcyon-house 10:00",
+        "sunset-towers 10:10",
+        "sunset-park 10:15",
+        "larimer-place 10:17",
+        "store-soopers-speer 10:26",
+    ] },
+    { home = [
+        "store-soopers-speer 11:25",
+        "larimer-place 11:33",
+        "sunset-park 11:36",
+        "sunset-towers 11:38",
+        "halcyon-house 11:42",
+        "baker-towers 11:56",
+        "hirschfeld-towers 12:00",
+        "westgate-towers 12:06",
+    ] },
+]
+
+[[work]]
+day = "wednesday"
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "arvada-house 9:15",
+        "sheridan-glen 9:30",
+        "holy-family 9:38",
+        "edgewater-plaza 9:45",
+        "denver-metro-village 9:53",
+        "maltese-cross 9:57",
+        "gao-apartments 10:05",
+        "store-soopers-edgewater 10:17",
+    ] },
+    { home = [
+        "store-soopers-edgewater 11:15",
+        "maltese-cross 11:22",
+        "denver-metro-village 11:26",
+        "gao-apartments 11:34",
+        "edgewater-plaza 11:46",
+        "holy-family 11:58",
+        "sheridan-glen 12:06",
+        "arvada-house 12:21",
+    ] },
+]
+
+[[work]]
+day = "wednesday"
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "westminster-commons 9:15",
+        "east-bay 9:30",
+        "store-walmart-72nd 9:38",
+    ] },
+    { out = [
+        "silvercrest-broomfield 10:00",
+        "corbin-maryel 10:05",
+        "store-soopers-broomfield 10:10",
+    ] },
+    { home = [
+        "store-walmart-72nd 10:50",
+        "east-bay 10:58",
+        "westminster-commons 11:07",
+    ] },
+    { home = [
+        "store-soopers-broomfield 11:28",
+        "corbin-maryel 11:34",
+        "silvercrest-broomfield 11:39",
+    ] },
+]
+
+[[work]]
+day = "thursday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "st-elizabeth 9:00",
+        "francis-heights-south 9:15",
+        "francis-heights-west 9:17",
+        "store-target-edgewater 9:28",
+        "store-soopers-edgewater 9:33",
+    ] },
+    { home = [
+        "store-target-edgewater 10:20",
+        "store-soopers-edgewater 10:27",
+        "francis-heights-south 10:38",
+        "francis-heights-west 10:40",
+        "st-elizabeth 10:49",
+    ] },
+]
+
+[[work]]
+day = "thursday"
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "halcyon-house 9:25",
+        "sunset-park 9:40",
+        "store-soopers-speer 9:50",
+    ] },
+    { out = [
+        "argonaut 10:25",
+        "store-soopers-speer 10:36",
+    ] },
+    { home = [
+        "store-soopers-speer 10:50",
+        "sunset-park 10:59",
+        "halcyon-house 11:04",
+    ] },
+    { home = [
+        "store-soopers-speer 11:35",
+        "argonaut 11:46",
+    ] },
+]
+
+[[work]]
+day = "thursday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "argyle-park-square 9:20",
+        "cottage-hill 9:25",
+        "holy-family 9:30",
+        "store-soopers-38th 9:38",
+    ] },
+    { out = [
+        "sheridan-glen 9:45",
+        "marcella-manor 10:00",
+        "store-walmart-72nd 10:13",
+    ] },
+    { home = [
+        "store-soopers-38th 10:35",
+        "argyle-park-square 10:43",
+        "cottage-hill 10:46",
+        "holy-family 10:52",
+    ] },
+    { home = [
+        "store-walmart-72nd 11:15",
+        "sheridan-glen 11:27",
+        "marcella-manor 11:42",
+    ] },
+]
+
+[[work]]
+day = "thursday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "windsor-gardens 9:30",
+        "store-soopers-havana 9:40",
+    ] },
+    { out = [
+        "twin-lakes-towers 10:30",
+        "store-soopers-havana 10:39",
+    ] },
+    { home = [
+        "store-soopers-havana 11:12",
+        "windsor-gardens 11:22",
+    ] },
+    { home = [
+        "store-soopers-havana 12:15",
+        "twin-lakes-towers 12:25",
+    ] },
+]
+
+[[work]]
+day = "thursday"
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "golden-west 9:30",
+        "store-soopers-30th 9:41",
+    ] },
+    { home = [
+        "store-soopers-30th 10:45",
+        "golden-west 10:56",
+    ] },
+]
+
+[[work]]
+day = "friday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "campbell-stone 9:00",
+        "metropolitan 9:15",
+        "higgins-plaza 9:20",
+        "store-soopers-krameria 9:31",
+        "store-walmart-smith 9:43",
+    ] },
+    { home = [
+        "store-walmart-smith 10:15",
+        "store-soopers-krameria 10:27",
+        "higgins-plaza 10:39",
+        "metropolitan 10:45",
+        "campbell-stone 10:48",
+    ] },
+]
+
+[[work]]
+day = "friday"
+weeks = [1, 3, 5]
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "pinewood-lodge 9:15",
+        "store-walmart-exposition 9:27",
+    ] },
+    { out = [
+        "aspen-meadows 9:50",
+        "aurora-village 10:10",
+        "store-walmart-exposition 10:25",
+    ] },
+    { home = [
+        "store-walmart-exposition 10:40",
+        "pinewood-lodge 10:52",
+    ] },
+    { home = [
+        "store-walmart-exposition 11:25",
+        "aurora-village 11:39",
+        "aspen-meadows 11:50",
+    ] },
+]
+
+[[work]]
+day = "friday"
+weeks = [2, 4]
+confidence = "assumed"
+source = "Timetable; the store and the way home are guesses"
+trips = [
+    { out = [
+        "pinewood-lodge 9:15",
+        "buckingham-gardens 9:20",
+        "store-walmart-exposition 9:32",
+    ] },
+    { out = [
+        "aspen-meadows 10:10",
+        "aurora-village 10:20",
+        "store-walmart-exposition 10:35",
+    ] },
+    { home = [
+        "store-walmart-exposition 10:50",
+        "buckingham-gardens 11:02",
+        "pinewood-lodge 11:08",
+    ] },
+    { home = [
+        "store-walmart-exposition 11:35",
+        "aurora-village 11:49",
+        "aspen-meadows 12:00",
+    ] },
+]
+
+[[work]]
+day = "friday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "applewood 9:25",
+        "columbine-towers 9:50",
+        "golden-spike 9:55",
+        "store-walmart-englewood 10:10",
+    ] },
+    { home = [
+        "store-walmart-englewood 11:10",
+        "golden-spike 11:25",
+        "columbine-towers 11:32",
+        "applewood 12:00",
+    ] },
+]
+
+[[work]]
+day = "friday"
+confidence = "inferred"
+source = "Timetable; stores and the way home from vehicle positions"
+trips = [
+    { out = [
+        "heather-gardens 9:00",
+        "store-soopers-peoria 9:08",
+    ] },
+    { out = [
+        "twin-lakes-towers 9:35",
+        "windsor-gardens 9:40",
+        "store-target-ellsworth 9:57",
+        "store-walmart-exposition 10:06",
+    ] },
+    { home = [
+        "store-soopers-peoria 10:25",
+        "heather-gardens 10:33",
+    ] },
+    { home = [
+        "store-target-ellsworth 11:05",
+        "store-walmart-exposition 11:15",
+        "windsor-gardens 11:33",
+        "twin-lakes-towers 11:40",
+    ] },
+]

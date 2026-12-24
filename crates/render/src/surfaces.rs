@@ -119,7 +119,7 @@ fn level(map: usize, size: u32, bc: bool) -> (u32, u32, usize) {
 }
 
 /// `rtd-sim` under the platform's cache directory.
-fn cache_dir() -> PathBuf {
+pub fn cache_dir() -> PathBuf {
     std::env::var_os("XDG_CACHE_HOME")
         .or_else(|| std::env::var_os("LOCALAPPDATA"))
         .map(PathBuf::from)

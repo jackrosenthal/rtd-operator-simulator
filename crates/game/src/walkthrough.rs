@@ -386,7 +386,7 @@ impl Player {
         );
         for (entry, shows) in [
             ("Pick a Route", "Find a route or a street"),
-            ("Scenarios", "Last bus"),
+            ("Scenarios", "Colfax at rush hour"),
             ("Learn to Drive", "Look around the cab"),
             ("Career", "Finish your first shift to see your record here."),
             ("Settings", "Graphics"),

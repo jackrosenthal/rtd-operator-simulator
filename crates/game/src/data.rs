@@ -5,10 +5,13 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use crossbeam_channel::{Receiver, TryRecvError, bounded};
-use rtd_core::files;
+use rtd_core::network::Network;
 use rtd_core::ridership::Ridership;
-use rtd_schedule::Schedule;
+use rtd_core::{files, pack};
+use rtd_schedule::{Curated, Schedule};
 use rtd_world::{StreamConfig, World};
+
+use crate::shopper;
 
 /// A value which another thread computes.
 pub struct Pending<T>(Receiver<T>);
@@ -46,11 +49,16 @@ pub struct Catalog {
 
 impl Catalog {
     pub fn load(dir: &Path) -> Result<Self> {
-        let schedule = Schedule::load(dir)?;
-        let ridership = rtd_passengers::demand::load(dir, &schedule.net).map(Arc::new);
+        let mut net: Network = pack::load(&dir.join("pack/network.bin"))?;
+        let mut curated = Curated::load()?;
+        // The counts cover the trips of the pack.
+        let ridership = rtd_passengers::demand::load(dir, &net).map(Arc::new);
+        if let Err(e) = shopper::join(dir, &mut net, &mut curated) {
+            tracing::warn!("no SeniorShopper trips: {e:#}");
+        }
         Ok(Self {
             dir: dir.to_owned(),
-            schedule,
+            schedule: Schedule::new(net, curated),
             ridership,
         })
     }

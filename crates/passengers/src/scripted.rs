@@ -74,6 +74,7 @@ pub fn sample_plan(start: i32) -> TripPlan {
         headway: 900.0,
         basis: Basis::Modeled,
         fare_free: false,
+        outing: None,
         stops,
     }
 }

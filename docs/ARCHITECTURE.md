@@ -176,6 +176,11 @@ the fact), `inferred` (derived from sources), or `assumed` (a plausible
 placeholder), and give the `source`.  The game never presents an assumed fact
 as real.
 
+RTD's timetable feed leaves out SeniorShopper trips.  `crates/game/src/shopper.rs`
+adds the trips of `assets/service/senior_shopper.toml` to the schedule when the
+game loads.  The first launch after a change to the roads or the table computes the
+ways between stops, and keeps them in the cache directory.
+
 `rtd_core::assets` reads the files.  Release builds embed them in the binary,
 and debug builds read them from the source tree.
 

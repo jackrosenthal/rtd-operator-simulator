@@ -349,6 +349,8 @@ impl World {
         cabin.line_waits = false;
         cabin.bags_loaded = false;
         let id = cabin.id;
+        self.leave_building(c, stop);
+        let cabin = &self.cabins[c];
         let last = cabin.plan.stops.len() - 1;
         let site = cabin.plan.stops[stop].stop;
         let early = f64::from(cabin.plan.stops[stop].departure.0) - clock;
@@ -1128,6 +1130,8 @@ impl World {
         }
         if p.has(|i| matches!(i, Item::LargeBags { .. } | Item::FoldingCart)) {
             k *= 1.35;
+        } else if p.has(|i| matches!(i, Item::GroceryBags { count: 2.. })) {
+            k *= 1.15;
         }
         let in_hand = |b: &&Bag| b.place == BagPlace::Hand;
         let load: f32 = self.riders[i]

@@ -73,6 +73,11 @@ timetable's buildings, days, and times.
   second shops.  O
 - **Waiting.**  The bus stands at the store's curb or in the lot, for 10 to 65
   minutes at one spot.  O
+- **At the residence.**  The bus stands on the building's side of the street, or in
+  the building's drive, so that riders need not cross a street.  O at 23 residences.
+  The game assumes the same at the others, e.g., Westgate Towers, where the bus
+  stands around the corner on Bayaud Ave.  Windsor Gardens lies on both sides of
+  the street, so residents from the south side cross on foot.
 
 Buses of other garages seldom report a position without a trip, so an unmatched
 trip may still run, and may run from another garage.
@@ -111,7 +116,8 @@ store is the nearest large one along the way.
 Differences between the timetable and the positions:
 
 - On Thursdays, one bus served Francis Heights without going downtown, so another
-  bus probably serves Halcyon House, Sunset Park, and Argonaut.
+  bus probably serves Halcyon House, Sunset Park, and Argonaut.  The game gives
+  that bus the King Soopers on Speer.  A
 - On Wednesdays, the bus passed GAO Apartments at 10:05, and was back at the garage
   by 10:35.  Where those riders shop is unknown.
 - On Fridays, the bus to Columbine Towers did not come from Applewood.

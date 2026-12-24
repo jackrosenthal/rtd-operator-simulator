@@ -137,6 +137,7 @@ elevators = { title = "RTD, elevator program, October 27, 2025", url = "https://
 slow_zones = { title = "CBS Colorado, light rail slow zones", url = "https://www.cbsnews.com/colorado/news/coloradans-upset-slowdowns-speed-restrictions-continue-rtd-light-rail-lines/" }
 airport_workers = { title = "Denver7, airport workers stranded, August 2022", url = "https://www.denver7.com/news/local-news/rtd-bus-service-to-dia-disrupted-monday-morning-leaving-some-airport-workers-commuters-stranded" }
 longmont_free = { title = "RTD, Longmont Ride Free", url = "https://www.rtd-denver.com/fares-passes/longmont-ride-free-fare-program" }
+senior_shopper = { title = "RTD, SeniorShopper", url = "https://www.rtd-denver.com/services/other-services/senior-shopper" }
 cu_transit = { title = "CU Boulder, transit", url = "https://www.colorado.edu/pts/transit" }
 eldora = { title = "About Boulder, Eldora opens for 2026-27", url = "https://aboutboulder.com/blog/eldora-ski-resort-opens-for-2026-27-near-boulder/" }
 op_2023_02 = { title = "RTD Operator of the Month, February 2023", url = "https://www.rtd-denver.com/community/news/2023/2023-02" }
@@ -5121,4 +5122,37 @@ remarks = [
   { text = "Bell must have rung.", near = "Greenbriar", confidence = "assumed", source = "ridership_2024" },
   { text = "Flatirons are showing off today.", near = "Table Mesa", confidence = "assumed", source = "judgment" },
   { text = "Every ten minutes.  I don't even check.", confidence = "assumed", source = "gtfs" },
+]
+
+[[route]]
+route = "Shopper"
+summary = "SeniorShopper, which takes neighbors from senior residences to a grocery store and home.  They know each other and the operator, and carry folding carts and bags."
+confidence = "inferred"
+source = "senior_shopper, judgment"
+regulars = 2.0
+chattiness = 2.0
+crowd_noise = 0.2
+mobility = { manual-wheelchair = 6.0, power-wheelchair = 6.0, scooter = 6.0, walker = 5.0, cane = 2.0 }
+belongings = { coffee-cup = 0.3 }
+moods = [
+  { bands = ["am-peak", "midday"], text = "Cheerful.  Neighbors catch up, compare lists, and save each other the front seats.", confidence = "assumed", source = "judgment" },
+]
+situations = [
+  { kind = "thanks-operator", rate = 2.0, evidence = "The same people ride every month, so the operator is a familiar face.", confidence = "assumed", source = "judgment" },
+  { kind = "chat-with-operator", rate = 4.0, evidence = "The same people ride every month, so the operator is a familiar face.", confidence = "assumed", source = "judgment" },
+  { kind = "rider-helps-rider", rate = 3.0, evidence = "Neighbors look out for each other.", confidence = "assumed", source = "judgment" },
+  { kind = "short-fare", rate = 0.3, evidence = "The trip is planned, and the fare is known.", confidence = "assumed", source = "judgment" },
+  { kind = "loud-media", rate = 0.0, evidence = "A small group of neighbors.", confidence = "assumed", source = "judgment" },
+  { kind = "loud-call", rate = 0.2, evidence = "A small group of neighbors.", confidence = "assumed", source = "judgment" },
+  { kind = "intoxicated-rider", rate = 0.0, evidence = "A morning trip for groceries.", confidence = "assumed", source = "judgment" },
+  { kind = "drug-use", rate = 0.0, evidence = "A morning trip for groceries.", confidence = "assumed", source = "judgment" },
+  { kind = "sleeping-rider", rate = 0.0, evidence = "Rides are short.", confidence = "assumed", source = "judgment" },
+]
+remarks = [
+  { text = "Right to the door.  No transfer, no hill.", confidence = "assumed", source = "judgment" },
+  { text = "Ten of us keeps the bus coming.  I bring my neighbor.", confidence = "assumed", source = "senior_shopper" },
+  { text = "I could have everything delivered.  Then who would I talk to?", confidence = "assumed", source = "judgment" },
+  { text = "An hour is plenty if the pharmacy line is short.", confidence = "assumed", source = "judgment" },
+  { text = "Milk, eggs, coffee, and one thing nobody needs to know about.", confidence = "assumed", source = "judgment" },
+  { text = "Fourteen years in the building, and I still like the view from this bus.", confidence = "assumed", source = "judgment" },
 ]
