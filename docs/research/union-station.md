@@ -136,6 +136,32 @@ No other openings lead down to the bus lanes.
 Places and roofs are **M**, and floors are **P**.  Photos do not show the sides away from
 the plaza, so those sides are **A**.
 
+## FreeRide canopy and light rail
+
+West of Chestnut Place, `a` runs 50° counterclockwise from east, along the FreeRide's
+drive, and `v` runs from the drive toward the tracks.  The origin is 281 m west and
+239 m north of the station's middle.  File names refer to
+`union-station-freeride-canopy`, a folder beside `union-station`.
+
+| Thing | Look | Evidence |
+|---|---|---|
+| Canopy | White fabric vault, `a` -13.8 to 18, 7 m wide in the southwest and 13 m in the northeast; slim white edge 3.2 m above the walk; crown 4.7 m; 14 white posts in two rows, 4.4 m apart, with dark steel shoes and V struts; cable rail on the roof | Plan **M**, heights **P** |
+| Drive | Concrete panels with joints and drips of oil; buses wait nose to tail along the canopy | **P** |
+| Walk | Red-brown brick and gray pavers with sweeping edges, and concrete by the tracks; the walk slopes down to Track 11 | Edges **M**, bond **P** |
+| Starter's booth | White drum 2.9 m wide and 3.2 m tall, with a brim 3.6 m wide, a dark window all around, and a door to the southwest | Place **M**, rest **P** |
+| Ventilation | Three carved concrete shafts, 5 m tall, northeast of the canopy | Place **M**, relief **P** |
+| Beds | Six teardrops behind stone seat walls | Edges **M**, plants **P** |
+| Track 11 | In a concrete slab, with black rubber beside the rails; faded yellow strip 0.6 m wide, with pads 1.1 m deep and 1.2 m long every 6.6 m | Two pads **P**, the rest **A** |
+| Track 12 | Aerials of 2022 show open ballast on the far track | **M** |
+| Building across the drive | 16 Chestnut, 2001 16th Street, by Gensler, 2018: striped boards at the bottom, rippled gray concrete around seven floors of parking, and blue glass above | Heights **M** and **P**, places of the garage's openings **A** |
+
+Heights and the pads come from photos whose cameras were solved from points in the
+aerials, to about 10%.  In the map, Tracks 11 and 12 lie 1.1 m northwest of the
+aerial from 2022, and the drive's southeast lane lies about 1 m southeast of the curb.
+
+RTD renamed the Free MallRide to the FreeRide in 2025.  The photos are from
+September 2024, so the wording of today's signs is **A**.
+
 ## What changed
 
 | Date | Change |
@@ -157,5 +183,6 @@ for light rail.  Both are gone.
 - Species of the trees.  Photos suggest honeylocust in the groves (**I**).
 - Colors of the patio umbrellas, which change from year to year.  The model follows
   photos from 2025.
+- Which signs at the FreeRide's canopy changed with the new name.
 - The blueprints of 1914, which McWhinney's website shows but refuses to automated
   requests.

@@ -1,0 +1,116 @@
+# The tower across the drive from the FreeRide's canopy.
+#
+# Lines and points are meters east and north of Union Station.  A line runs
+# from left to right as seen from the street.  Heights count from the base of
+# the map's building.
+
+[[building]]
+name = "16 Chestnut"
+address = "2001 16th Street"
+evidence = """Photos of 2018, 2019, and 2024 show every side.  Rippled gray
+concrete panels are 15 and 30 ft wide.  Floor heights come from the photos and
+the survey's heights: seven garage floors at about 2.95 m, and offices at about
+4.1 m.  Where each opening in the garage lies is an estimate."""
+sources = [
+  "reference-images/union-station-freeride-canopy/northeast-end.jpg",
+  "reference-images/union-station-freeride-canopy/denverinfill-2018-16-chestnut-12.jpg",
+  "reference-images/union-station-freeride-canopy/denverinfill-2018-16-chestnut-update-13-0.jpg",
+  "reference-images/union-station-freeride-canopy/gensler-16Chestnut-05.jpg",
+]
+side = "SidingPainted 7a7b79"
+coping = "Matte 6f7170"
+trees = []
+passage = [2.2, 4.3]
+part = [
+  { at = [-282.4, 214.0], fronts = true },
+  { at = [-286.3, 178.2] },
+  { at = [-267.3, 211.8] },
+]
+
+[[building.front]]
+lines = [[[-270.7, 233.6], [-311.7, 191.6]]]
+v = [0.0, 77.3]
+walls = [[0.5, "ConcreteWall 77756f"], [80.0, "SidingPainted 7a7b79"]]
+rows = [
+  { at = [6.0, 19.5, 33.0, 47.5], v = 8.1, w = 9.1, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [12.0, 26.0, 40.5, 53.5], v = 11.05, w = 6.4, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [4.8, 17.0, 31.5, 45.0], v = 14.0, w = 8.2, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [10.5, 24.0, 38.5, 52.0], v = 16.95, w = 7.3, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [6.9, 20.6, 34.3, 49.5], v = 20.3, w = 12.6, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [8, 1], recess = 0.25 },
+  { at = [9.2, 25.0, 40.5, 52.8], v = 24.4, w = 11.4, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [8, 1], recess = 0.25 },
+]
+curtains = [{ v = [27.6, 76.9], out = 0.12, glass = "Blue", bar = "39434c", bay = 1.52, story = 4.1 }]
+boards = [{ v = [0.5, 7.3], board = 0.17, bay = 4.57, gap = "26201f", colors = ["58302d", "77746e", "352c2b", "958d7e", "4c2b29", "67635e", "2f2b2b", "7c7267", "5f3936"] }]
+bands = [
+  { v = 7.35, steps = [[0.07, 0.03]], finish = "Matte b9bab6" },
+  { v = 13.2, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 19.2, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 23.5, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 27.3, steps = [[0.3, 0.16]], finish = "Matte 5d6163" },
+]
+
+[[building]]
+name = "16 Chestnut, northeast block"
+address = "2001 16th Street"
+evidence = "The same photos as for the tower."
+sources = [
+  "reference-images/union-station-freeride-canopy/denverinfill-2018-16-chestnut-update-13-0.jpg",
+  "reference-images/union-station-freeride-canopy/denverinfill-2018-16-chestnut-4.jpg",
+]
+side = "SidingPainted 7a7b79"
+coping = "Matte 6f7170"
+part = [
+  { at = [-241.9, 238.9], fronts = true, parapet = 0.4 },
+]
+
+[[building.front]]
+lines = [[[-248.9, 255.3], [-270.4, 233.3]]]
+v = [0.0, 43.7]
+walls = [[0.5, "ConcreteWall 77756f"], [50.0, "SidingPainted 7a7b79"]]
+rows = [
+  { at = [7.0, 21.5], v = 7.9, w = 9.1, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [12.5, 26.5], v = 10.85, w = 6.4, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [6.0, 20.0], v = 13.8, w = 8.2, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [11.5, 25.5], v = 16.75, w = 7.3, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [6.0, 21.4], v = 19.9, w = 10.4, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [7, 1], recess = 0.25 },
+  { at = [9.6, 24.4], v = 23.95, w = 11.8, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [8, 1], recess = 0.25 },
+  { at = [5.4, 19.0], v = 28.0, w = 9.4, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [6, 1], recess = 0.25 },
+  { at = [8.4, 23.8], v = 32.05, w = 12.6, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [8, 1], recess = 0.25 },
+  { at = [6.4, 21.0], v = 36.1, w = 11.0, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [7, 1], recess = 0.25 },
+  { at = [8.0, 23.6], v = 40.15, w = 13.2, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [9, 1], recess = 0.25 },
+]
+boards = [{ v = [0.5, 7.3], board = 0.17, bay = 4.57, gap = "26201f", colors = ["58302d", "77746e", "352c2b", "958d7e", "4c2b29", "67635e", "2f2b2b", "7c7267", "5f3936"] }]
+bands = [
+  { v = 7.2, steps = [[0.07, 0.03]], finish = "Matte b9bab6" },
+  { v = 13.0, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 18.9, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 23.0, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 27.1, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 31.1, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 35.2, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 39.2, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+]
+
+[[building.front]]
+lines = [[[-220.2, 229.3], [-246.5, 255.0]]]
+v = [0.0, 43.7]
+walls = [[0.5, "ConcreteWall 77756f"], [50.0, "SidingPainted 7a7b79"]]
+rows = [
+  { at = { n = 6, inset = [1.0, 1.0] }, v = 0.5, w = 5.2, h = 4.6, glass = "Shop", frame = "2b2f33", lights = [4, 1], recess = 0.35 },
+  { at = [8.0, 24.0], v = 7.9, w = 9.1, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [14.5, 30.5], v = 10.85, w = 6.4, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [6.0, 22.0], v = 13.8, w = 8.2, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [12.5, 28.5], v = 16.75, w = 7.3, h = 1.05, kind = "void", recess = 0.5 },
+  { at = [8.0, 26.0], v = 19.9, w = 13.4, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [9, 1], recess = 0.25 },
+  { at = [11.0, 28.4], v = 23.95, w = 11.8, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [8, 1], recess = 0.25 },
+  { at = [7.4, 25.0], v = 28.0, w = 12.4, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [8, 1], recess = 0.25 },
+  { at = [10.4, 28.0], v = 32.05, w = 12.6, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [8, 1], recess = 0.25 },
+  { at = [8.4, 26.0], v = 36.1, w = 14.0, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [9, 1], recess = 0.25 },
+  { at = [10.0, 27.6], v = 40.15, w = 13.2, h = 2.05, glass = "Blue", frame = "2b2f33", lights = [9, 1], recess = 0.25 },
+]
+bands = [
+  { v = 7.2, steps = [[0.07, 0.03]], finish = "Matte b9bab6" },
+  { v = 18.9, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 27.1, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+  { v = 35.2, steps = [[0.05, 0.03]], finish = "Matte a9aaa6" },
+]

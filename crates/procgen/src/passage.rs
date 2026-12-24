@@ -41,6 +41,19 @@ impl Passage {
         })
     }
 
+    /// Room for streets which pass through a building or just beside the walls,
+    /// where photos show how much there is.
+    pub fn measured(
+        streets: &Streets,
+        outline: Vec<Vec<Vec2>>,
+        origin: DVec3,
+        base: f32,
+        [side, clear]: [f32; 2],
+    ) -> Option<Self> {
+        let found = Self::streets(streets, outline, origin, base, 0.0)?;
+        (!found.lanes.is_empty()).then(|| found.sized(side, clear))
+    }
+
     /// The streets below a deck, however narrow, whose underside would hang at
     /// `ceiling`, relative to `origin`.
     pub fn below(
@@ -81,7 +94,7 @@ impl Passage {
         };
         let length: f32 = lanes.iter().filter(inside).map(|p| p.a.distance(p.b)).sum();
         let bus = lanes.iter().any(|p| p.class == RoadClass::Busway);
-        if length < if bus { 0.5 } else { least } {
+        if length < if bus { least.min(0.5) } else { least } {
             return None;
         }
         for p in &mut lanes {

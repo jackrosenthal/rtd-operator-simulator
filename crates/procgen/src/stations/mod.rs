@@ -2,6 +2,7 @@
 
 pub(crate) mod boulder;
 mod civic;
+pub(crate) mod freeride;
 mod garages;
 mod halls;
 mod lynx;
@@ -170,6 +171,7 @@ pub fn replaces(tile: &Tile, b: &Building) -> bool {
         || garages::replaces(b)
         || plaza::covers(b)
         || boulder::covers(b)
+        || freeride::replaces(b)
     {
         return true;
     }
@@ -252,16 +254,23 @@ pub(crate) fn build(s: &mut Site) {
     }
     for p in &tile.props {
         match &p.kind {
+            // Photos show no pole by the canopy.
+            PropKind::BusStopSign { .. } if freeride::inside(p) => {}
             PropKind::BusStopSign { stop } => {
                 let at = s.clear(p.pos, 0.0);
                 stops::sign(s, at, p.heading, stop);
             }
             // Union Station's hall has seats of another kind.
+            PropKind::BusShelter if freeride::clears(p) => {}
             PropKind::BusShelter
                 if union::opens(Vec2::new(p.pos[0], p.pos[1])) || union::below(p.pos.into()) => {}
             PropKind::BusShelter => {
                 let at = s.clear(p.pos, 1.0);
                 stops::shelter(s, at, p.heading);
+            }
+            PropKind::TicketMachine if freeride::inside(p) => {
+                let at = s.stand(p.pos);
+                s.add(Item::TicketMachine, at, p.heading);
             }
             PropKind::TicketMachine => {
                 let at = s.stand(p.pos);
@@ -279,6 +288,7 @@ pub(crate) fn build(s: &mut Site) {
     union::build(s);
     plaza::build(s);
     civic::build(s);
+    freeride::build(s);
     garages::build(s);
     halls::build(s);
     boulder::build(s);

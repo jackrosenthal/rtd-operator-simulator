@@ -1,0 +1,267 @@
+//! Northwest of Chestnut Place: the canopy where the FreeRide starts, the
+//! walk and the drive beside the canopy, and what stands there.
+//!
+//! Places are in meters along `a`, northeast beside the drive, and `v`, away
+//! from the drive toward the light rail tracks.
+
+mod canopy;
+pub(crate) mod paving;
+mod yard;
+
+use std::f32::consts::{FRAC_PI_2, PI};
+
+use glam::{Affine3A, Quat, Vec2, Vec3};
+use rtd_core::geo::TileId;
+use rtd_core::world::{Building, Prop, PropKind};
+use rtd_render::{Light, Surface, kelvin};
+use rtd_world::surface::freeride as ground;
+use rtd_world::surface::freeride::ORIGIN;
+
+use super::platforms::high_block;
+use crate::Placed;
+use crate::kit::{
+    Builder, Color, Frame, Rng, Skin, WHITE, bounding_box, contains, rgb, ring, shade,
+};
+use crate::palette::Palette;
+use crate::props::{Item, PlatformHead, Rest, RestKind, Site, lamp_post, plant};
+use crate::trees::Species;
+
+const TURN: f32 = 50.0 * PI / 180.0;
+
+const WHITE_STEEL: Color = rgb(0xe6e6e1);
+/// Tint of the walk's concrete.
+pub(super) const CONCRETE: Color = rgb(0xd8dfee);
+const BLACK: Color = rgb(0x1c1e20);
+
+/// Feet of the canopy's posts, along the drive and along the tracks.
+const POSTS: [[[f32; 2]; 7]; 2] = [
+    [
+        [-11.9, 3.1],
+        [-7.43, 2.62],
+        [-2.97, 2.13],
+        [1.5, 1.65],
+        [5.97, 1.17],
+        [10.43, 0.68],
+        [14.9, 0.2],
+    ],
+    [
+        [-12.4, 6.85],
+        [-8.05, 7.39],
+        [-3.7, 7.93],
+        [0.65, 8.47],
+        [5.0, 9.02],
+        [9.35, 9.56],
+        [13.7, 10.1],
+    ],
+];
+
+/// Slim lamps with two round heads, along Track 11.
+const LAMPS: [[f32; 2]; 5] = [
+    [21.5, 10.65],
+    [38.1, 12.8],
+    [51.6, 14.6],
+    [65.3, 16.3],
+    [78.9, 18.1],
+];
+
+/// World position of a place.
+fn world(q: Vec2) -> Vec2 {
+    ground::world(q.as_dvec2()).as_vec2()
+}
+
+/// Place of a world position.
+pub(crate) fn place(p: Vec2) -> Vec2 {
+    ground::place(p.as_dvec2()).as_vec2()
+}
+
+/// The walk, the drive, and the planters, up to the tracks.
+fn covers(q: Vec2) -> bool {
+    (-46.0..92.0).contains(&q.x) && q.y > -12.0 - q.x.max(0.0) * 0.12 && q.y < rail_side(q.x)
+}
+
+/// Edge of Track 11's platform.
+fn rail_side(a: f32) -> f32 {
+    12.85 + (a - 10.0) * 0.127
+}
+
+/// Moves a place measured from aerial photos to where the place stands beside
+/// the map's Track 11, which lies about a meter off.
+fn beside_track(s: &Site, q: Vec2) -> Vec2 {
+    let real = 10.15 + (q.x + 14.0) * 0.126;
+    let map = s.streets.tracks(world(Vec2::new(q.x, real)), 5.0);
+    let shift = map
+        .first()
+        .map_or(0.0, |t| place(t.point.truncate()).y - real);
+    q + Vec2::Y * shift
+}
+
+/// Whether a point lies by the platforms of Tracks 11 and 12.
+pub(crate) fn platforms(p: Vec2) -> bool {
+    let q = place(p);
+    (-24.0..125.0).contains(&q.x) && (0.0..14.0).contains(&(q.y - rail_side(q.x) + 3.0))
+}
+
+/// Whether this model draws a building: the canopy, sheds, and shafts, which
+/// scans took for buildings.
+pub(super) fn replaces(b: &Building) -> bool {
+    let (c, _, half) = bounding_box(&ring(&b.footprint.outer));
+    let q = place(c);
+    b.name.is_none()
+        && b.height < 9.0
+        && half.max_element() < 20.0
+        && (-24.0..88.0).contains(&q.x)
+        && (-6.0..rail_side(q.x) + 8.0).contains(&q.y)
+}
+
+/// Whether this model has what a survey put there.
+pub(crate) fn clears(p: &Prop) -> bool {
+    let known = matches!(
+        p.kind,
+        PropKind::Tree { .. }
+            | PropKind::Bench
+            | PropKind::Bollard
+            | PropKind::BusShelter
+            | PropKind::StreetLight
+            | PropKind::TrashCan
+    );
+    known && inside(p)
+}
+
+pub(super) fn inside(p: &Prop) -> bool {
+    covers(place(Vec2::new(p.pos[0], p.pos[1])))
+}
+
+/// Whether a wall of the map goes around one of the planters.
+pub(crate) fn beds(wall: &[Vec3]) -> bool {
+    let middle = wall.iter().map(|p| p.truncate()).sum::<Vec2>() / wall.len() as f32;
+    covers(place(middle)) && wall.iter().all(|p| middle.distance(p.truncate()) < 12.0)
+}
+
+/// Everything in the axes of `a` and `v`, above the walk.
+struct Yard<'a> {
+    levels: [Builder; 3],
+    pal: &'a Palette,
+}
+
+impl Yard<'_> {
+    /// Draws one thing in the finest `n` levels.
+    fn draw(&mut self, n: usize, z: f32, f: impl Fn(&mut Builder, &Palette, usize)) {
+        for (i, b) in self.levels.iter_mut().take(n).enumerate() {
+            let from = b.mark();
+            f(b, self.pal, i);
+            b.raise(from, |_| z);
+        }
+    }
+}
+
+pub(super) fn build(s: &mut Site) {
+    if TileId::containing(ORIGIN) != s.input.tile.id {
+        return;
+    }
+    let base = s.ground(world(Vec2::new(2.0, 3.0)), 1581.0);
+    let ground = |s: &Site, q: Vec2| s.ground(world(q), base) - base;
+    let lib = s.lib;
+    let mut y = Yard {
+        levels: Default::default(),
+        pal: &lib.palette,
+    };
+    y.draw(3, 0.0, canopy::build);
+    yard::build(s, &mut y, &ground);
+    track_side(s, &mut y, &ground);
+    lights(s, base);
+    let turn = Affine3A::from_quat(Quat::from_rotation_z(TURN));
+    let lods = y.levels.map(|b| {
+        let mut out = Builder::new();
+        out.merge(&b, turn);
+        out.finish()
+    });
+    s.out.meshes.push(Placed {
+        lods: crate::chunks::lods(lods.into_iter().zip([55.0, 190.0, 900.0])),
+        origin: ORIGIN.extend(base.into()),
+        cast_shadows: true,
+    });
+}
+
+/// Lamps under the canopy shine up at the fabric, which spreads the light.
+fn lights(s: &mut Site, base: f32) {
+    for q in [[-8.5, 5.4], [-1.0, 5.5], [6.5, 5.6], [13.5, 5.6]] {
+        let at = world(q.into()).extend(base + 3.8);
+        s.light(Light::point(at.as_dvec3(), kelvin(4200.0), 420.0, 13.0));
+    }
+    for q in LAMPS {
+        let q = world(beside_track(s, q.into()));
+        let at = q.extend(s.ground(q, base));
+        let item = Item::Platform {
+            color: 0xe8eae8,
+            head: PlatformHead::Discs,
+        };
+        lamp_post(s, item, at, TURN);
+    }
+}
+
+/// The ramp to a car's floor, beside Track 11.
+fn track_side(s: &mut Site, y: &mut Yard, ground: &dyn Fn(&Site, Vec2) -> f32) {
+    let edge = |a: f32| {
+        let q = world(Vec2::new(a, rail_side(a)));
+        let t = *s.streets.tracks(q, 5.0).first()?;
+        let v = place(t.point.truncate()).y - ground::EDGE as f32 - 0.01;
+        let q = Vec2::new(a, v);
+        Some(q.extend(ground(s, q - Vec2::Y * 0.05) + 0.008))
+    };
+    if let (Some(p), Some(q)) = (edge(7.6), edge(5.0)) {
+        let turn = Quat::from_rotation_z(TURN);
+        let base = s.ground(world(Vec2::new(2.0, 3.0)), 1581.0);
+        let at = world(p.truncate()).extend(base + p.z - 0.01);
+        let r = turn * (p - q).with_z(0.0).normalize();
+        let f = Frame {
+            o: s.local(at) - r.cross(Vec3::Z) * -0.02,
+            r,
+            up: Vec3::Z,
+            n: Vec3::Z.cross(r),
+        };
+        high_block(s, &f, false);
+        let q = p.truncate() + Vec2::new(0.06, -0.75);
+        y.draw(2, p.z, |b, pal, level| yard::access(b, pal, q, level));
+    }
+}
+
+/// Warning strip whose tiles faded unevenly, and are dirty along the edges.
+pub(super) fn worn_strip(b: &mut Builder, p: &Palette, q: [Vec3; 4]) {
+    let (long, wide) = (q[0].distance(q[1]), q[0].distance(q[3]));
+    let n = (long / 0.61).round().max(1.0) as u32;
+    let edge = (0.09 / wide).min(0.3);
+    let at = |s: f32, t: f32| q[0].lerp(q[1], s).lerp(q[3].lerp(q[2], s), t);
+    let normal = (q[1] - q[0]).cross(q[3] - q[0]).normalize_or(Vec3::Z);
+    let tangent = (q[1] - q[0]).normalize_or(Vec3::X).extend(1.0);
+    let mut rng = Rng::at(q[0].x, q[0].y);
+    for i in 0..n {
+        let tone = rng.range(0.9, 1.0);
+        let base = b.vertex_count() as u32;
+        for (t, dirt) in [(0.0, 0.8), (edge, 1.0), (1.0 - edge, 1.0), (1.0, 0.74)] {
+            for k in [i, i + 1] {
+                let s = k as f32 / n as f32;
+                let color = shade(WHITE, tone * dirt * rng.range(0.93, 1.0));
+                let uv = Vec2::new(s * long, t * wide) / crate::paving::TILE;
+                b.vertex(at(s, t), normal, tangent, uv, color);
+            }
+        }
+        let idx: Vec<u32> = (0..3)
+            .flat_map(|r| [0, 1, 3, 0, 3, 2].map(|k| base + 2 * r + k))
+            .collect();
+        b.indices(p.tactile, &idx);
+    }
+}
+
+/// Dark steel shoe where a post meets the walk.
+fn post_foot(b: &mut Builder, q: Vec2, sides: u32) {
+    let shoe = Skin::new(Surface::MetalBrushed.into(), rgb(0x77787a));
+    b.tube(
+        shoe,
+        q.extend(-0.2),
+        q.extend(0.24),
+        0.128,
+        0.128,
+        sides,
+        true,
+    );
+}

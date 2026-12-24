@@ -290,7 +290,6 @@ fn passage(e: &Entry, m: &Massing, streets: &Streets, origin: DVec3) -> Option<P
             p.sized(4.2, 3.7)
                 .widened(west(-24.5, 38.0), west(-15.5, 26.0), 3.4)
         }
-        "sixteen-chestnut" => p.sized(2.2, 4.3),
         _ => p,
     })
 }

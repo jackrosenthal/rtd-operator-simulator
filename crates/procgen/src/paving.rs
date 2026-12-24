@@ -1,5 +1,5 @@
-//! Granite of 16th Street, in stepped diamonds of two grays, and the banded
-//! concrete pavers behind Union Station.
+//! Granite of 16th Street, in stepped diamonds of two grays, the banded
+//! concrete pavers behind Union Station, and plain pavers.
 
 use glam::{DVec2, Vec2};
 use rtd_render::Image;
@@ -52,6 +52,35 @@ pub fn granite() -> Image {
     }
 }
 
+/// Pavers in running bond, 0.3 m along `u` and 0.15 m wide, nearly white.
+pub fn running() -> Image {
+    const COURSES: i64 = 16;
+    let (long, wide) = (SIZE as i64 / 8, SIZE as i64 / COURSES);
+    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    for y in 0..SIZE as i64 {
+        for x in 0..SIZE as i64 {
+            let j = y / wide;
+            // Layers do not keep the half bond exactly.
+            let shift = (unit(j, 3, 81) * 0.3 + (j % 2) as f32 * 0.5) * long as f32;
+            let x = (x + shift as i64) % SIZE as i64;
+            let (i, u, v) = (x / long, x % long, y % wide);
+            let edge = u.min(v).min(long - 1 - u).min(wide - 1 - v);
+            let joint = [0.7, 0.95, 1.0][edge.min(2) as usize];
+            let speckle = 0.93 + 0.14 * unit(x, y, 82);
+            let tone = 0.9 + 0.12 * unit(i, j, 83);
+            let warm = 0.03 * (unit(i, j, 84) - 0.5);
+            let k = joint * speckle * tone * 225.0;
+            rgba.extend([1.0 + warm, 1.0, 1.0 - warm].map(|c| (k * c).min(255.0) as u8));
+            rgba.push(255);
+        }
+    }
+    Image {
+        width: SIZE,
+        height: SIZE,
+        rgba,
+    }
+}
+
 /// Meters per repeat of [`bands`].
 pub const BANDS: f32 = 8.0;
 
@@ -87,6 +116,38 @@ pub fn bands() -> Image {
             let speckle = 0.92 + 0.16 * unit(x / 2, y / 2, 82);
             let k = joint * tone * speckle;
             rgba.extend(courses[i].map(|c| (c * k * 255.0).min(255.0) as u8));
+            rgba.push(255);
+        }
+    }
+    Image {
+        width: PIXELS,
+        height: PIXELS,
+        rgba,
+    }
+}
+
+/// Meters across a tile of [`domes`].
+pub const TILE: f32 = 0.61;
+
+/// Faded yellow warning tile with rows of domes.
+pub fn domes() -> Image {
+    const PIXELS: u32 = 160;
+    const ROWS: f32 = 10.0;
+    let mut rgba = Vec::with_capacity((PIXELS * PIXELS * 4) as usize);
+    for y in 0..PIXELS {
+        for x in 0..PIXELS {
+            let q = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) * ROWS / PIXELS as f32;
+            let r = (q.fract() - 0.5).length();
+            // Dirt stays around the foot of each dome.
+            let shade = match r {
+                r if r < 0.24 => 1.06,
+                r if r < 0.36 => 0.8,
+                _ => 0.96,
+            };
+            let seam = x.min(y) < 1;
+            let k = shade * if seam { 0.7 } else { 1.0 };
+            let k = k * (0.95 + 0.1 * unit(x.into(), y.into(), 85));
+            rgba.extend([216.0, 183.0, 118.0].map(|c: f32| (c * k).min(255.0) as u8));
             rgba.push(255);
         }
     }

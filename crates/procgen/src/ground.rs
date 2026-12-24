@@ -17,7 +17,7 @@ use crate::kit::{contains, ring};
 use crate::markings::{self, Painter};
 use crate::noise::value;
 use crate::paint::GroundMaterials;
-use crate::stations::{plaza, union};
+use crate::stations::{freeride, plaza, union};
 use crate::yards::Yards;
 use crate::{Placed, TileInput, parking, paving, rail, rocks, seams, structures, wear};
 
@@ -568,6 +568,9 @@ pub fn build(
         }
         for s in sheets {
             let drape = Drape::new(s);
+            if s.part == 0 {
+                freeride::paving::lay(&drape, &mut out, builder, origin, full, m);
+            }
             if full {
                 seams::build(&mut out, s, m);
                 wear::build(

@@ -27,7 +27,7 @@ use crate::letters;
 use crate::palette::{Font, Glass, Ink, Lamp, Palette, Text};
 
 /// Files in `assets/facades`.
-const FILES: [&str; 2] = ["boulder", "lodo"];
+const FILES: [&str; 3] = ["boulder", "chestnut", "lodo"];
 
 static KNOWN: LazyLock<Vec<Known>> = LazyLock::new(|| {
     FILES
@@ -63,6 +63,8 @@ struct Known {
     part: Vec<Part>,
     /// The only trees before the fronts, where the map has too many.
     trees: Option<Vec<[f32; 2]>>,
+    /// Meters from a street through the building to the walls and the ceiling.
+    passage: Option<[f32; 2]>,
 }
 
 /// One of the map's footprints.
@@ -249,6 +251,8 @@ struct Front {
     #[serde(default)]
     panels: Vec<Panel>,
     #[serde(default)]
+    boards: Vec<Boards>,
+    #[serde(default)]
     curtains: Vec<Glazing>,
     #[serde(default)]
     awnings: Vec<Awning>,
@@ -407,6 +411,21 @@ struct Panel {
     holes: [u32; 2],
 }
 
+/// Rain screen of level boards in mixed colors, with dark gaps between.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Boards {
+    #[serde(default)]
+    u: Span,
+    v: [f32; 2],
+    /// Height of a board with the gap.
+    board: f32,
+    /// Length of a board with the joint.
+    bay: f32,
+    gap: Tone,
+    colors: Vec<Tone>,
+}
+
 /// Glass wall between metal bars, `out` from the front.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -519,6 +538,11 @@ pub fn corrected(b: &Building) -> Option<Building> {
     b.roof = Roof::Flat;
     b.color = None;
     Some(b)
+}
+
+/// Room beside and above a street through the building, where photos show it.
+pub fn passage(b: &Building) -> Option<[f32; 2]> {
+    find(b)?.0.passage
 }
 
 /// Whether the map has a tree before a known front where none grows.
@@ -695,6 +719,9 @@ impl Elevation<'_> {
             self.row(b, r);
         }
         self.trim(b);
+        for s in &self.s.boards {
+            self.boards(b, s);
+        }
         for r in &self.s.recesses {
             self.recess(b, r);
         }
@@ -828,6 +855,31 @@ impl Elevation<'_> {
         let last = self.s.walls.len() - 1;
         let at = self.s.walls.iter().position(|w| v < w.0);
         at.unwrap_or(last)
+    }
+
+    fn boards(&self, b: &mut Builder, s: &Boards) {
+        let ([u0, u1], [v0, v1]) = (s.u.on(self.len), s.v);
+        b.rect(self.paint(s.gap), &self.f, u0, u1, v0, v1, 0.03);
+        // Boards far away blend into broad stripes.
+        let (merged, out) = match self.d {
+            Detail::Near => (1.0, 0.06),
+            Detail::Middle => (3.0, 0.09),
+            Detail::Far => (8.0, 0.15),
+        };
+        let rows = ((v1 - v0) / (s.board * merged)).round().max(1.0);
+        let bays = match self.d {
+            Detail::Near => ((u1 - u0) / s.bay).round().max(1.0),
+            _ => 1.0,
+        };
+        let (h, w) = ((v1 - v0) / rows, (u1 - u0) / bays);
+        for k in 0..(rows * bays) as u32 {
+            let (row, bay) = (k / bays as u32, k % bays as u32);
+            let pick = (row * 7 + bay * 5 + row * row * (bay + 3)) as usize % s.colors.len();
+            let (u, v) = (u0 + w * bay as f32, v0 + h * row as f32);
+            let skin = self.paint(s.colors[pick]);
+            let (top, end) = (v + h * 0.86, u + w - 0.05);
+            b.rect(skin, &self.f, u + 0.05, end, v + h * 0.06, top, out);
+        }
     }
 
     fn crest(&self, b: &mut Builder) {

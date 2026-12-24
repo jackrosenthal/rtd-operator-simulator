@@ -138,7 +138,8 @@ pub(super) fn catenary(s: &mut Site) {
             let d = t.point.truncate() - p.truncate();
             d.y.atan2(d.x)
         });
-        s.add(Item::Mast { commuter }, p, heading);
+        let white = crate::stations::freeride::platforms(p.truncate());
+        s.add(Item::Mast { commuter, white }, p, heading);
         let mut arms: Vec<Vec2> = Vec::new();
         for t in &tracks {
             let d = t.point.truncate() - p.truncate();

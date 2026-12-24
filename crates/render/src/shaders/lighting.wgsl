@@ -341,7 +341,9 @@ fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
     let nv = max(dot(s.normal, s.to_eye), 1e-3);
     if s.model == MODEL_FOLIAGE {
         let back = saturate(-nl) * 0.75 + 0.25 * saturate(dot(-l, s.to_eye));
-        out.diffuse += s.albedo / PI * e * back * s.param * vec3f(1.05, 1.15, 0.55);
+        // Leaves tint the light, and fabric and milky glass do not.
+        let tint = select(vec3f(1.05, 1.15, 0.55), vec3f(1.0), s.roughness < 0.7);
+        out.diffuse += s.albedo / PI * e * back * s.param * tint;
     }
     if s.model == MODEL_SKIN {
         // Light bleeds past the terminator, reddest the farthest.

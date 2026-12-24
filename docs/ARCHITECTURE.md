@@ -134,6 +134,9 @@ When the fingerprint differs, `rtd-world` builds the surface on the spot, which
 is correct but slow.  After changing how surfaces are built, bump `VERSION` in
 `crates/world/src/surface/stored.rs`, and run `rtd-data ground`.
 
+`crates/world/src/surface/freeride.rs` corrects the ground west of Union Station
+after loading, where the survey left a ditch beside the tracks.
+
 ## Curated data
 
 Facts missing from public feeds live in version control as TOML, compiled from

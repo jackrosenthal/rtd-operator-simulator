@@ -278,6 +278,8 @@ pub struct Palette {
     pub paint: MaterialId,
     /// White matte finish, tinted per vertex.
     pub matte: MaterialId,
+    /// Warning strips which the sun has faded.
+    pub tactile: MaterialId,
     /// Stretched white fabric, which daylight shines through.
     pub fabric: MaterialId,
     /// Pale shingles and roof membrane, tinted per vertex to the color that
@@ -426,6 +428,10 @@ impl Palette {
             }),
             paint: plain(0.4),
             matte: plain(0.85),
+            tactile: up.add_material(&Material {
+                roughness: 0.8,
+                ..Material::image(up.create_image(crate::paving::domes()))
+            }),
             fabric: up.add_material(&Material {
                 shading: Shading::Foliage {
                     translucency: 0.3,

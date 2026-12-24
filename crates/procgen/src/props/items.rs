@@ -70,6 +70,8 @@ pub enum Item {
     /// Pole that holds up the electric lines' wires.
     Mast {
         commuter: bool,
+        /// White above a rusted foot, as at Union Station.
+        white: bool,
     },
     /// Reaches `REACH` meters along +x from the pole, from top of rail.
     CatenaryArm,
@@ -101,6 +103,8 @@ pub enum PlatformHead {
     Bells,
     /// An upturned cone: the lines to Mineral.
     Cone,
+    /// Two flat discs: Union Station.
+    Discs,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -557,6 +561,18 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                     b.disc(light, at(0.52, 4.52), -Vec3::Z, 0.22, sides);
                     continue;
                 }
+                if head == PlatformHead::Discs {
+                    let q = Vec3::new(0.42 * d, 0.0, 4.72);
+                    b.pipe(s, &[Vec3::new(0.0, 0.0, 4.7), q], 0.035, sides.min(6));
+                    b.lathe(
+                        s,
+                        q,
+                        &[(0.2, -0.05), (0.24, 0.0), (0.1, 0.09), (0.0, 0.1)],
+                        sides,
+                    );
+                    b.disc(light, q - Vec3::Z * 0.05, -Vec3::Z, 0.2, sides);
+                    continue;
+                }
                 let q = Vec3::new(0.62 * d, 0.0, 4.72);
                 b.pipe(s, &[Vec3::new(0.0, 0.0, 4.7), q], 0.03, sides.min(6));
                 b.cuboid(
@@ -991,19 +1007,28 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 );
             }
         }
-        Item::Mast { commuter } => {
-            let (s, h) = if commuter {
-                (galvanized(), 8.8)
-            } else {
-                (p.painted(DARK_GREEN), 7.6)
+        Item::Mast { commuter, white } => {
+            let (s, h) = match (commuter, white) {
+                (true, _) => (galvanized(), 8.8),
+                (_, true) => (p.painted(rgb(0xd9dad6)), 7.6),
+                _ => (p.painted(DARK_GREEN), 7.6),
             };
             let sides = if fine { 14 } else { 4 };
+            let footing = if white { (0.62, 0.07) } else { (0.38, 0.12) };
+            if white && fine {
+                let rust = Surface::MetalRusty;
+                b.cuboid(
+                    rust,
+                    Vec3::new(-0.21, -0.21, 0.05),
+                    Vec3::new(0.21, 0.21, 0.33),
+                );
+            }
             b.tube(
                 Surface::ConcreteWall,
                 Vec3::Z * -0.3,
-                Vec3::Z * 0.12,
-                0.38,
-                0.38,
+                Vec3::Z * footing.1,
+                footing.0,
+                footing.0,
                 sides,
                 true,
             );

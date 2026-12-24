@@ -9,7 +9,7 @@ use rtd_core::world::{AreaKind, PropKind, RailKind};
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::surface::platform as shared;
 
-use super::{Call, Stop, short_name, stops, union};
+use super::{Call, Stop, freeride, short_name, stops, union};
 use crate::kit::{
     Builder, Color, Frame, Skin, WHITE, bounding_box, contains, edge_distance, polygon, rgb, ring,
     skip,
@@ -213,7 +213,11 @@ fn level(s: &mut Site, shared: &shared::Deck) {
         let inward = (z - a).normalize_or(Vec2::X).perp();
         let q = [a, z, z + inward * 0.6, a + inward * 0.6].map(|p| p.extend(top - oz + 0.008));
         for b in [&mut s.near, &mut s.far] {
-            b.quad(tactile, q);
+            if freeride::platforms(center) {
+                freeride::worn_strip(b, &s.lib.palette, q);
+            } else {
+                b.quad(tactile, q);
+            }
         }
     }
     let Some(stop) = near.first() else { return };
@@ -270,7 +274,10 @@ fn level(s: &mut Site, shared: &shared::Deck) {
     }
 }
 
-fn concrete() -> Skin {
+fn concrete(p: Vec2) -> Skin {
+    if freeride::platforms(p) {
+        return Skin::new(Surface::ConcreteRoad.into(), freeride::CONCRETE);
+    }
     Skin::new(Surface::Sidewalk.into(), rgb(0xf6f4ee))
 }
 
@@ -283,7 +290,7 @@ fn solid(s: &mut Site, outline: &[Vec2], foot: f32, top: f32) {
     let under = Passage::below(s.streets, local, s.origin, deck - 1.0);
     for b in [&mut s.near, &mut s.far] {
         let from = b.vertex_count();
-        b.slab(concrete(), &flat, foot - 1.2 - o.z, top - o.z);
+        b.slab(concrete(outline[0]), &flat, foot - 1.2 - o.z, top - o.z);
         if let Some(p) = &under {
             p.line(b);
             p.open(b, from);
@@ -362,7 +369,7 @@ fn curbside(s: &mut Site, outline: &[Vec2], near: f32) {
     let shift = s.origin.truncate().as_vec2();
     let local: Vec<Vec2> = outline.iter().map(|p| *p - shift).collect();
     let mut b = Builder::new();
-    b.slab(concrete(), &polygon(&local), -0.4, 0.15);
+    b.slab(concrete(outline[0]), &polygon(&local), -0.4, 0.15);
     b.drape(|p| s.ground(p + shift, near) - s.origin.z as f32);
     for out in [&mut s.near, &mut s.far] {
         out.merge(&b, glam::Affine3A::IDENTITY);
@@ -653,6 +660,15 @@ fn strip(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
             .moved(u, 2.75, 0.0)
             .turned(if light_rail { 0.0 } else { PI / 2.0 });
         hanging_sign(&mut s.near, &s.lib.palette, &g, name, calls);
+        if light_rail {
+            for (b, fine) in [(&mut s.near, true), (&mut s.far, false)] {
+                windscreen(b, &s.lib.palette, &f.moved(u, 0.0, 0.0), fine);
+            }
+            if i % 4 == 0 {
+                let g = f.moved(u - MODULE, 2.75, 0.0).turned(PI / 2.0);
+                track_sign(&mut s.near, &s.lib.palette, &g, d.toward);
+            }
+        }
         for (k, turn) in [(0.35f32, 0.0), (-0.35, PI)] {
             if d.both || turn == 0.0 {
                 let p = f.at(u + 2.2, 0.0, k) + s.origin.as_vec3();
@@ -661,6 +677,70 @@ fn strip(s: &mut Site, d: &Deck, name: &str, calls: &[Call]) {
         }
         let can = f.at(u - 2.4, 0.0, 0.0) + s.origin.as_vec3();
         s.add(Item::TrashCan, can, heading);
+    }
+}
+
+/// Glass between two of the strip's posts.
+fn windscreen(b: &mut Builder, p: &Palette, f: &Frame, fine: bool) {
+    let white = p.painted(rgb(0xe9ebe9));
+    let u = MODULE / 2.0 - 0.13;
+    b.rect(p.clear, f, -u, u, 0.36, 2.2, 0.0);
+    for v in [0.3, 2.2] {
+        b.bar(white, f, -u, u, v, v + 0.07, -0.035, 0.035, skip::ENDS);
+    }
+    if fine {
+        for i in 1..4 {
+            let x = -u + 2.0 * u * i as f32 / 4.0;
+            b.bar(
+                white,
+                f,
+                x - 0.012,
+                x + 0.012,
+                0.36,
+                2.2,
+                -0.015,
+                0.015,
+                skip::CAPS,
+            );
+        }
+    }
+}
+
+/// Black sign across the platform that names the track on each side.
+fn track_sign(b: &mut Builder, p: &Palette, f: &Frame, toward: Vec2) {
+    let (w, h) = (1.9, 0.26);
+    b.bar(
+        p.painted(BLACK),
+        f,
+        -w / 2.0,
+        w / 2.0,
+        0.0,
+        h,
+        -0.04,
+        0.04,
+        0,
+    );
+    for u in [-w * 0.4, w * 0.4] {
+        let q = |v: f32| f.at(u, v, 0.0);
+        b.tube(p.painted(BLACK), q(h), q(h + 0.75), 0.013, 0.013, 4, false);
+    }
+    for g in [*f, f.flipped()] {
+        let g = g.moved(0.0, 0.0, 0.042);
+        for side in [-1.0f32, 1.0] {
+            // Track 11 runs southeast of the platform.
+            let out = toward * (g.r.truncate().dot(toward) * side).signum();
+            let name = if out.x > 0.0 { "TRACK 11" } else { "TRACK 12" };
+            let t = Text::new(Font::Sans, 0.1, WHITE).align(Align::Center);
+            p.label_within(b, &g.moved(side * 0.42, 0.08, 0.0), name, &t, 0.6);
+            let x = |u: f32, v: f32| g.at(side * u, v, 0.0);
+            let tip = [x(0.78, 0.07), x(0.88, 0.13), x(0.78, 0.19)];
+            let tip = if side > 0.0 {
+                tip
+            } else {
+                [tip[1], tip[0], tip[2]]
+            };
+            b.tri(p.painted(WHITE), tip);
+        }
     }
 }
 
@@ -806,19 +886,19 @@ fn flat_roof(b: &mut Builder, pal: &Palette, f: &Frame, count: i32, h: f32, wide
         let u = -len / 2.0 + i as f32 * MODULE;
         b.tube(
             white,
-            f.at(u, 0.3, 0.0),
-            f.at(u, h + 0.35, 0.0),
-            0.2,
-            0.2,
+            f.at(u, 0.2, 0.0),
+            f.at(u, h + 0.25, 0.0),
+            0.14,
+            0.14,
             sides,
             false,
         );
         b.tube(
-            pal.steel,
+            Skin::new(pal.steel, rgb(0x6f7173)),
             f.at(u, 0.0, 0.0),
-            f.at(u, 0.4, 0.0),
-            0.23,
-            0.23,
+            f.at(u, 0.27, 0.0),
+            0.152,
+            0.152,
             sides,
             true,
         );
@@ -1527,7 +1607,8 @@ fn post(name: &str, style: Style, calls: &[Call]) -> Item {
     let (color, head) = match style.roof {
         Roof::Arch => (0x1e3a34, PlatformHead::Cone),
         Roof::Hung(_) if name.contains("88th") => (0x23272a, PlatformHead::Boxes),
-        Roof::Hung(_) | Roof::Strip => (0xe8eae8, PlatformHead::Boxes),
+        Roof::Strip => (0xe8eae8, PlatformHead::Discs),
+        Roof::Hung(_) => (0xe8eae8, PlatformHead::Boxes),
         Roof::Flat(_) => (0x6d7376, PlatformHead::Boxes),
         Roof::Gable(_) if name.contains("University of Denver") => (0x7c1f2c, PlatformHead::Boxes),
         Roof::Gable(_) if calls.iter().any(|c| c.route == "W") => (0x23272a, PlatformHead::Bells),
@@ -1547,16 +1628,15 @@ fn blocks(s: &mut Site, d: &Deck, style: Style, _tracks: &[Track]) {
         return;
     }
     let brick = matches!(style.roof, Roof::Arch);
-    let wall: Skin = if brick {
-        Surface::BrickRed.into()
-    } else {
-        Surface::ConcreteWall.into()
-    };
     // Trains keep right, so the leading end is on the left of a rider who
     // faces the track.
     let sides: &[f32] = if d.both { &[1.0, -1.0] } else { &[1.0] };
     for &side in sides {
         let out = d.toward * side;
+        // Track 11's stands across the track, under the FreeRide's canopy.
+        if matches!(style.roof, Roof::Strip) && out.x > 0.0 {
+            continue;
+        }
         let lead = -out.perp();
         let sign = lead.dot(d.axis).signum();
         let edge = d.half.y - 0.12;
@@ -1569,111 +1649,122 @@ fn blocks(s: &mut Site, d: &Deck, style: Style, _tracks: &[Track]) {
                 n: out.extend(0.0),
             }
         };
-        // Landing at the car's floor, and a ramp behind.
-        let (h, w) = (0.74, 1.5);
-        let (landing, ramp) = (1.9, 8.5);
-        let pal = &s.lib.palette;
-        let deck = Skin::new(Surface::Sidewalk.into(), rgb(0xf2f0ea));
-        // The frame's right may point either way around; keep faces outward.
-        let flip = f.r.cross(f.up).dot(f.n) < 0.0;
-        let quad = |b: &mut Builder, s: Skin, q: [Vec3; 4]| {
-            b.quad(s, if flip { [q[1], q[0], q[3], q[2]] } else { q });
-        };
-        for b in [&mut s.near, &mut s.far] {
-            let v = |u: f32, z: f32, d: f32| f.at(u, z, d);
-            // Tops.
-            quad(
-                b,
-                deck,
-                [
-                    v(-landing, h, 0.0),
-                    v(0.0, h, 0.0),
-                    v(0.0, h, -w),
-                    v(-landing, h, -w),
-                ],
-            );
-            quad(
-                b,
-                deck,
-                [
-                    v(-landing - ramp, 0.0, 0.0),
-                    v(-landing, h, 0.0),
-                    v(-landing, h, -w),
-                    v(-landing - ramp, 0.0, -w),
-                ],
-            );
-            // Sides, front, and end.
-            for (z, turn) in [(0.0, false), (-w, true)] {
-                let q = [
-                    v(-landing, 0.0, z),
-                    v(0.0, 0.0, z),
-                    v(0.0, h, z),
-                    v(-landing, h, z),
-                ];
-                quad(b, wall, if turn { [q[1], q[0], q[3], q[2]] } else { q });
-                let t = [
-                    v(-landing - ramp, 0.0, z),
-                    v(-landing, 0.0, z),
-                    v(-landing, h, z),
-                ];
-                b.tri(wall, if turn != flip { [t[1], t[0], t[2]] } else { t });
-            }
-            quad(
-                b,
-                wall,
-                [
-                    v(0.0, 0.0, 0.0),
-                    v(0.0, 0.0, -w),
-                    v(0.0, h, -w),
-                    v(0.0, h, 0.0),
-                ],
-            );
-            let strip = Skin::new(Surface::TactilePaving.into(), YELLOW);
-            let e = 0.008;
-            quad(
-                b,
-                strip,
-                [
-                    v(-landing, h + e, 0.0),
-                    v(0.0, h + e, 0.0),
-                    v(0.0, h + e, -0.5),
-                    v(-landing, h + e, -0.5),
-                ],
-            );
-        }
-        let rail = pal.painted(if brick { DARK_GREEN } else { BLACK });
-        for (a, z) in [
-            (f.at(0.0, h, -w + 0.06), f.at(-landing, h, -w + 0.06)),
-            (
-                f.at(-landing, h, -w + 0.06),
-                f.at(-landing - ramp, 0.0, -w + 0.06),
-            ),
-            (
-                f.at(-landing - 0.1, h, -0.08),
-                f.at(-landing - ramp, 0.0, -0.08),
-            ),
-            (f.at(-0.05, h, -0.1), f.at(-0.05, h, -w + 0.06)),
-        ] {
-            railing(&mut s.near, &mut s.far, rail, a, z);
-        }
-        // Blue wheelchair sign.
-        let back = f.at(-landing - 0.2, 0.0, -w - 0.02);
-        s.near.tube(
-            galvanized(),
-            back,
-            back + Vec3::Z * 2.6,
-            0.022,
-            0.022,
-            6,
-            true,
+        high_block(s, &f, brick);
+    }
+}
+
+/// Ramp up to a car's floor, on a frame which faces the track, with the high
+/// end at the origin and the ramp to the left.
+pub(super) fn high_block(s: &mut Site, f: &Frame, brick: bool) {
+    let wall: Skin = if brick {
+        Surface::BrickRed.into()
+    } else {
+        Surface::ConcreteWall.into()
+    };
+    // Landing at the car's floor, and a ramp behind.
+    let (h, w) = (0.74, 1.5);
+    let (landing, ramp) = (1.9, 8.5);
+    let pal = &s.lib.palette;
+    let deck = Skin::new(Surface::Sidewalk.into(), rgb(0xf2f0ea));
+    // The frame's right may point either way around; keep faces outward.
+    let flip = f.r.cross(f.up).dot(f.n) < 0.0;
+    let quad = |b: &mut Builder, s: Skin, q: [Vec3; 4]| {
+        b.quad(s, if flip { [q[1], q[0], q[3], q[2]] } else { q });
+    };
+    for b in [&mut s.near, &mut s.far] {
+        let v = |u: f32, z: f32, d: f32| f.at(u, z, d);
+        // Tops.
+        quad(
+            b,
+            deck,
+            [
+                v(-landing, h, 0.0),
+                v(0.0, h, 0.0),
+                v(0.0, h, -w),
+                v(-landing, h, -w),
+            ],
         );
-        let h = out.y.atan2(out.x) + PI;
-        let g = Frame::facing(back + Vec3::Z * 2.15, h).moved(0.0, 0.0, 0.03);
-        for g in [g, g.flipped().moved(0.0, 0.0, 0.05)] {
-            s.near
-                .rect(pal.sheeted(rgb(0x1f5fb0)), &g, -0.2, 0.2, 0.0, 0.4, 0.0);
-            wheelchair(&mut s.near, pal, &g.moved(0.0, 0.0, 0.003));
+        quad(
+            b,
+            deck,
+            [
+                v(-landing - ramp, 0.0, 0.0),
+                v(-landing, h, 0.0),
+                v(-landing, h, -w),
+                v(-landing - ramp, 0.0, -w),
+            ],
+        );
+        // Sides, front, and end.
+        for (z, turn) in [(0.0, false), (-w, true)] {
+            let q = [
+                v(-landing, 0.0, z),
+                v(0.0, 0.0, z),
+                v(0.0, h, z),
+                v(-landing, h, z),
+            ];
+            quad(b, wall, if turn { [q[1], q[0], q[3], q[2]] } else { q });
+            let t = [
+                v(-landing - ramp, 0.0, z),
+                v(-landing, 0.0, z),
+                v(-landing, h, z),
+            ];
+            b.tri(wall, if turn != flip { [t[1], t[0], t[2]] } else { t });
         }
+        quad(
+            b,
+            wall,
+            [
+                v(0.0, 0.0, 0.0),
+                v(0.0, 0.0, -w),
+                v(0.0, h, -w),
+                v(0.0, h, 0.0),
+            ],
+        );
+        let strip = Skin::new(Surface::TactilePaving.into(), YELLOW);
+        let e = 0.008;
+        quad(
+            b,
+            strip,
+            [
+                v(-landing, h + e, 0.0),
+                v(0.0, h + e, 0.0),
+                v(0.0, h + e, -0.5),
+                v(-landing, h + e, -0.5),
+            ],
+        );
+    }
+    let rail = pal.painted(if brick { DARK_GREEN } else { BLACK });
+    for (a, z) in [
+        (f.at(0.0, h, -w + 0.06), f.at(-landing, h, -w + 0.06)),
+        (
+            f.at(-landing, h, -w + 0.06),
+            f.at(-landing - ramp, 0.0, -w + 0.06),
+        ),
+        (
+            f.at(-landing - 0.1, h, -0.08),
+            f.at(-landing - ramp, 0.0, -0.08),
+        ),
+        (f.at(-0.05, h, -0.1), f.at(-0.05, h, -w + 0.06)),
+    ] {
+        railing(&mut s.near, &mut s.far, rail, a, z);
+    }
+    // Blue wheelchair sign.
+    let back = f.at(-landing - 0.2, 0.0, -w - 0.02);
+    s.near.tube(
+        galvanized(),
+        back,
+        back + Vec3::Z * 2.6,
+        0.022,
+        0.022,
+        6,
+        true,
+    );
+    let h = f.n.y.atan2(f.n.x) + PI;
+    let g = Frame::facing(back + Vec3::Z * 2.15, h).moved(0.0, 0.0, 0.03);
+    for g in [g, g.flipped().moved(0.0, 0.0, 0.05)] {
+        s.near
+            .rect(pal.sheeted(rgb(0x1f5fb0)), &g, -0.2, 0.2, 0.0, 0.4, 0.0);
+        wheelchair(&mut s.near, pal, &g.moved(0.0, 0.0, 0.003));
     }
 }
 

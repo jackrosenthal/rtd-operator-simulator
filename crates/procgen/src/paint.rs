@@ -63,6 +63,10 @@ pub struct GroundMaterials {
     pub patch: MaterialId,
     /// Slabs at bus stops.
     pub pad: MaterialId,
+    /// Pavers laid in fields, in the vertex color.
+    pub unit: MaterialId,
+    /// Tiles which warn riders of a platform's edge.
+    pub warning: MaterialId,
 
     /// Decals of loose and packed snow, slush, clear ice, and road sand.
     pub snow: MaterialId,
@@ -77,11 +81,13 @@ pub struct GroundMaterials {
 
 impl GroundMaterials {
     /// Decals from the bottom layer up.
-    pub fn decals(&self) -> [MaterialId; 17] {
+    pub fn decals(&self) -> [MaterialId; 19] {
         [
             self.fresh,
             self.patch,
             self.pad,
+            self.unit,
+            self.warning,
             self.red_lane,
             self.green_lane,
             self.brick,
@@ -230,6 +236,16 @@ impl GroundMaterials {
             pad: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },
                 ..Material::surface(Surface::ConcreteRoad).mapped(Mapping::World)
+            }),
+            unit: up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                roughness: 0.85,
+                ..Material::image(up.create_image(paving::running()))
+            }),
+            warning: up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                roughness: 0.8,
+                ..Material::image(up.create_image(paving::domes()))
             }),
             fresh: up.add_material(&Material {
                 shading: Shading::Decal { wear: 0.0 },

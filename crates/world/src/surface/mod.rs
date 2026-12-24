@@ -8,6 +8,7 @@ mod code;
 pub mod cover;
 mod creek;
 mod field;
+pub mod freeride;
 pub mod halls;
 pub mod junction;
 mod plan;
@@ -201,6 +202,7 @@ impl SurfaceBuilder {
             let (sheets, coarse) = build::sheets(self, tile);
             TileSurface::new(tile.id, sheets, coarse)
         });
+        let surface = self.regrade(surface);
         TileSurface {
             decks: self.decks(tile),
             raised: self.raised(tile),

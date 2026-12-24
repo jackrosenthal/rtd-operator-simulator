@@ -186,7 +186,11 @@ fn passage(c: &Ctx, l: &Lot) -> Option<Passage> {
     if l.src.min_height > 3.0 {
         return None;
     }
-    Passage::find(c.streets, vec![l.outer.clone()], c.origin, l.base, l.height)
+    let outline = vec![l.outer.clone()];
+    match fronts::passage(l.src) {
+        Some(room) => Passage::measured(c.streets, outline, c.origin, l.base, room),
+        None => Passage::find(c.streets, outline, c.origin, l.base, l.height),
+    }
 }
 
 /// Leads streets through the building which `b` holds since vertex `from`.

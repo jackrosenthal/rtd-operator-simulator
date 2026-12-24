@@ -510,7 +510,7 @@ frame = "55595c"
 id = "sixteen-chestnut"
 name = "16 Chestnut"
 rank = 17
-status = "modeled"
+status = "listed"
 position = [39.754561, -105.003126]
 ground = 1581.1
 height = 76.0
@@ -526,17 +526,6 @@ seen = [
 replaces = ["w296158543"]
 confidence = "inferred"
 source = "https://www.openstreetmap.org/way/296158543"
-
-[landmark.finish.body]
-pattern = "curtain"
-surface = "MetalPanel"
-color = "8d9aa6"
-bay = 1.5
-story = 4.1
-window = [1.5, 3.2]
-glass = "Blue"
-frame = "d0d5d8"
-fin = [0.06, 0.06]
 
 [[landmark]]
 id = "one-tabor-center"

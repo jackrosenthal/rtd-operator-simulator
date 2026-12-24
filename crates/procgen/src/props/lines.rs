@@ -34,6 +34,9 @@ pub(super) fn build(s: &mut Site) {
         if path.len() < 2 || crate::stations::plaza::inside(path[path.len() / 2]) {
             continue;
         }
+        if l.kind == LineKind::Wall && crate::stations::freeride::beds(&path) {
+            continue;
+        }
         if l.kind == LineKind::PowerLine {
             power_line(s, &l.points);
             continue;

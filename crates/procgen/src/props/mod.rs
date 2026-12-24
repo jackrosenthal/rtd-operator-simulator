@@ -396,6 +396,7 @@ pub fn build(
         let at = Vec2::new(p.pos[0], p.pos[1]);
         if crate::stations::plaza::replaces(p)
             || crate::stations::boulder::replaces(p)
+            || crate::stations::freeride::clears(p)
             || crate::buildings::fells(p)
         {
             continue;
