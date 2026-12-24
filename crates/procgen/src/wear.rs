@@ -361,7 +361,9 @@ fn shoulders(brush: &mut Brush, road: &Road, m: &GroundMaterials) {
     };
     let len = road.r.len();
     for (i, l) in road.e.lanes.iter().enumerate() {
-        if l.kind != LaneKind::Shoulder {
+        // Tires cross the buffer beside express lanes.
+        let buffer = i > 0 && road.e.lanes[i - 1].kind == LaneKind::Express;
+        if l.kind != LaneKind::Shoulder || buffer {
             continue;
         }
         let n = (len / 16.0).ceil().max(1.0) as usize;
