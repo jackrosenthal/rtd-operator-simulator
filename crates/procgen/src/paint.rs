@@ -12,6 +12,8 @@ pub const VERGE_SHADE: f32 = 0.808;
 pub struct GroundMaterials {
     /// Asphalt that fades to a worn surface as the vertex alpha falls.
     pub asphalt: MaterialId,
+    /// Asphalt of a freeway, which is repaved before cracks spread.
+    pub highway: MaterialId,
     pub concrete_road: MaterialId,
     pub pavers: MaterialId,
     /// Granite of 16th Street; see [`crate::paving::uv`].
@@ -138,6 +140,7 @@ impl GroundMaterials {
         };
         Self {
             asphalt: world(Surface::Asphalt, Some(Surface::AsphaltWorn)),
+            highway: world(Surface::Asphalt, None),
             concrete_road: up.add_material(&Material::surface(Surface::ConcreteRoad)),
             pavers: world(Surface::GranitePavers, None),
             mall: up.add_material(&Material {

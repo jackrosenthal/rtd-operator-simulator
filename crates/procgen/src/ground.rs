@@ -205,10 +205,10 @@ pub fn mesh(
         let (mut material, mut look) = style(ground, center, urban, m);
         let fast = |e: EdgeIx| b.roads.edges[e.ix()].class == RoadClass::Motorway;
         if t.edge.is_some_and(fast) || ground != t.ground {
-            look = match look {
-                Look::Asphalt => Look::FastAsphalt,
-                Look::Street => Look::FastConcrete,
-                l => l,
+            (material, look) = match look {
+                Look::Asphalt => (m.highway, Look::FastAsphalt),
+                Look::Street => (material, Look::FastConcrete),
+                l => (material, l),
             };
         }
         if ground == Ground::Shoulder && tile.cover_at(center.x, center.y).is_some_and(|v| v > 0.8)
