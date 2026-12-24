@@ -137,7 +137,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
     var sky = select(g1.w, max(-0.001 - g1.w, 0.0), indoor);
     s.bounced = select(1.0, sky, indoor);
     s.open = saturate(sky * 1.5);
-    // Light which shines through milky glass and fabric overhead.
+    // Light which shines through milky glass and fabric overhead, or comes up
+    // off open ground below a bridge.
     var leaked = vec3f(0.0);
     if view.kind != 2u {
         var at = s.main;
@@ -147,6 +148,14 @@ fn fs(in: Screen) -> @location(0) vec4f {
         if cover.y > 0.0 {
             let sun = key_light() * max(frame.key_dir.z, 0.0) * cloud_light_at(s.main) / PI;
             leaked = (average_sky() + sun) * cover.y * sky * (0.6 + 0.4 * s.normal.z);
+        }
+        if !indoor && s.model != MODEL_FOLIAGE && cover.x < 1.0 {
+            // Halls and tunnels, whose walls hide the ground outside, bake a
+            // smaller share of the sky than girders do.
+            let outside = smoothstep(0.2, 0.45, sky) * (1.0 - state.roof);
+            // Daylight finds the way in where open ground is near.
+            let ground = min(cover.x * 5.0, 0.6) * (1.0 - cover.x) * saturate(0.5 - s.normal.z);
+            leaked += sh_irradiance(vec3f(0.0, 0.0, -1.0)) * ground * outside;
         }
         sky *= cover.x;
         s.open *= smoothstep(0.1, 0.5, cover.x);
