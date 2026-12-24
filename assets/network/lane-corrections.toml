@@ -462,3 +462,27 @@ to = [39.806100, -104.930670]
 lanes = "<drive:through+right 4.9 <drive:left 3.3 <drive:left 4.0 >drive 4.2 >drive 4.2"
 source = "DRAPP, Esri"
 place = "East of Vasquez Boulevard: the map has the northeastbound half only"
+
+[[lanes]]
+street = "Research Road"
+from = [39.734400, -105.176110]
+to = [39.734200, -105.176110]
+lanes = ">drive 3.7 >shoulder 1.8"
+source = "DRAPP, NAIP, Esri"
+place = "Bridge to the roundabout at South Golden Road, southbound"
+
+[[lanes]]
+street = "Research Road"
+from = [39.734200, -105.175990]
+to = [39.734400, -105.176050]
+lanes = ">drive 3.9 >shoulder 2.2"
+source = "DRAPP, NAIP, Esri"
+place = "Roundabout at South Golden Road to the bridge, northbound"
+
+[[lanes]]
+street = "Wewatta Street"
+from = [39.754070, -105.001720]
+to = [39.753940, -105.001910]
+lanes = ">shoulder 2.0 >drive 3.3 >drive 3.5 >parking 2.5"
+source = "DRAPP"
+place = "17th Street to midblock, southwestbound"
