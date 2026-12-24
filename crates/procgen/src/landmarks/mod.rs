@@ -337,6 +337,7 @@ fn draw(s: &mut Stage) {
         "littleton-courthouse" => heritage::littleton_courthouse(s),
         "olde-town-water-tower" => heritage::olde_town_water_tower(s),
         "arvada-flour-mill" => heritage::arvada_flour_mill(s),
+        "lowry-hangar-1" => heritage::lowry_hangar(s),
         "casa-bonita" => venues::casa_bonita(s),
         "empower-field" => venues::empower_field(s),
         "ball-arena" => venues::ball_arena(s),

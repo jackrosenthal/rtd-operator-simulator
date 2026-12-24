@@ -6104,3 +6104,21 @@ seen = [
 replaces = ["w322410554"]
 confidence = "confirmed"
 source = "https://en.wikipedia.org/wiki/Arvada_Flour_Mill"
+
+[[landmark]]
+id = "lowry-hangar-1"
+name = "Wings Over the Rockies, Lowry Hangar 1"
+rank = 237
+status = "modeled"
+position = [39.72107043, -104.89554154]
+ground = 1643.7
+height = 27.7
+size = [163.2, 190.0]
+materials = "Arched steel hangar of 1938, tan brick aisles, a white control tower, and a B-52B on plinths"
+seen = [
+  { route = "6", heading = "NE", side = "left", distance = 361.7 },
+  { route = "6", heading = "SW", side = "right", distance = 349.7 },
+]
+replaces = ["w279477073"]
+confidence = "confirmed"
+source = "https://wingsmuseum.org/"

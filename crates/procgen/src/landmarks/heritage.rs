@@ -2,7 +2,7 @@
 //!
 //! Heights count from each landmark's ground.
 
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use glam::{Vec2, Vec3};
 use rtd_render::{Image, Material, MaterialId, Shading, Surface, srgb};
@@ -2412,5 +2412,281 @@ fn curtain_bay(s: &mut Stage, a: Vec2, z: Vec2, tan: Skin, warm: [Skin; 3], door
             0.45,
             skip::BACK | skip::CAPS,
         );
+    }
+}
+
+/// Arched hangar of 1938, now the air museum, with a B-52 at its door.
+pub fn lowry_hangar(s: &mut Stage) {
+    let p = Plan::new([-81.6, -13.2], -53.5);
+    let sheet = s.tint(Surface::MetalPanel, 0xcfc3a4);
+    let brick = s.tint(Surface::BrickTan, 0xb68c60);
+    let gray = s.tint(Surface::MetalCorrugated, 0x9aa0a2);
+    // Vault along `v`.
+    let (mid, half, rise) = (39.0, 47.5, 15.2);
+    let (v0, v1, spring) = (44.5, 137.0, 12.5);
+    let r = (half * half + rise * rise) / (2.0 * rise);
+    let n = if s.far() { 8 } else { 24 };
+    let arcs: Vec<(f32, f32)> = (0..=n)
+        .map(|i| {
+            let x = -half + 2.0 * half * i as f32 / n as f32;
+            (mid + x, spring + (r * r - x * x).sqrt() - (r - rise))
+        })
+        .collect();
+    let at = |u: f32, v: f32, z: f32| p.at(u, v).extend(z);
+    for q in arcs.windows(2) {
+        let ((a, za), (b, zb)) = (q[0], q[1]);
+        s.b.quad(
+            gray,
+            [at(a, v0, za), at(b, v0, zb), at(b, v1, zb), at(a, v1, za)],
+        );
+        s.b.quad(
+            sheet,
+            [
+                at(a, v0, spring),
+                at(b, v0, spring),
+                at(b, v0, zb),
+                at(a, v0, za),
+            ],
+        );
+        s.b.quad(
+            sheet,
+            [
+                at(b, v1, spring),
+                at(a, v1, spring),
+                at(a, v1, za),
+                at(b, v1, zb),
+            ],
+        );
+    }
+    s.b.band(
+        sheet,
+        &p.corners([mid - half, mid + half], [v0, v1]),
+        -2.0,
+        spring,
+    );
+    let red = s.tint(Surface::RoofShingle, 0x7c3a2c);
+    for (u, side) in [
+        (
+            [-15.5, -8.5],
+            [&[][..], &[], &[], &[row(1.0, 2.0, 3.0, 13, 6.6)]],
+        ),
+        (
+            [86.5, 92.6],
+            [&[], &[row(1.0, 2.0, 3.0, 13, 6.6)], &[], &[]],
+        ),
+    ] {
+        let c = p.corners(u, [v0, v1 - 2.0]);
+        for (i, rows) in side.into_iter().enumerate() {
+            pierced(
+                s,
+                [c[i], c[(i + 1) % 4]],
+                [-2.0, 4.6],
+                brick,
+                0xe0ddd2,
+                rows,
+            );
+        }
+        // Lean-to roof against the hangar.
+        let (outer, inner) = if u[0] < 0.0 {
+            (u[0] - 0.4, u[1])
+        } else {
+            (u[1] + 0.4, u[0])
+        };
+        let q = [
+            at(outer, v0, 4.5),
+            at(outer, v1 - 2.0, 4.5),
+            at(inner, v1 - 2.0, 6.0),
+            at(inner, v0, 6.0),
+        ];
+        s.b.quad(
+            red,
+            if u[0] < 0.0 {
+                [q[1], q[0], q[3], q[2]]
+            } else {
+                q
+            },
+        );
+    }
+    // Later halls on the south side.
+    let c = p.corners([-1.5, 78.0], [8.0, v0]);
+    s.b.band(sheet, &c, -2.0, 12.6);
+    for (a, b) in [(-1.5, mid), (mid, 78.0)] {
+        let z = |u: f32| if u == mid { 15.4 } else { 12.6 };
+        s.b.quad(
+            gray,
+            [
+                at(a, 8.0, z(a)),
+                at(b, 8.0, z(b)),
+                at(b, v0, z(b)),
+                at(a, v0, z(a)),
+            ],
+        );
+    }
+    s.b.tri(
+        sheet,
+        [at(-1.5, 8.0, 12.6), at(78.0, 8.0, 12.6), at(mid, 8.0, 15.4)],
+    );
+    hull(
+        s,
+        brick,
+        gray,
+        &p.corners([-1.0, 78.0], [-1.0, 8.0]),
+        -2.0,
+        8.6,
+    );
+    hull(
+        s,
+        brick,
+        gray,
+        &p.corners([78.0, 84.5], [24.0, v0]),
+        -2.0,
+        4.8,
+    );
+    // Entrance under the control tower.
+    let white = s.tint(Surface::SidingPainted, 0xe9e8e2);
+    let c = p.at(89.0, 39.0);
+    let ring = |r: f32| stage::circle(c, r, 8, PI / 8.0);
+    s.b.band(white, &ring(3.1), -2.0, 11.2);
+    let (low, high) = (ring(3.1), ring(4.2));
+    let glass = s.p.glass(Glass::Dark);
+    for i in 0..8 {
+        let j = (i + 1) % 8;
+        s.b.quad(
+            glass,
+            [
+                low[i].extend(11.2),
+                low[j].extend(11.2),
+                high[j].extend(14.0),
+                high[i].extend(14.0),
+            ],
+        );
+    }
+    s.b.slab(s.paint(0x6c7072), &polygon(&ring(4.7)), 14.0, 14.7);
+    if !s.far() {
+        for (i, q) in ring(3.12).windows(2).enumerate() {
+            if i % 2 == 0 {
+                continue;
+            }
+            for v in [0.6, 5.0] {
+                pierced_panel(s, [q[0], q[1]], v, 1.7, 2.4);
+            }
+        }
+    }
+    bomber(s);
+}
+
+/// The museum's B-52B, nose to the south on concrete plinths.
+fn bomber(s: &mut Stage) {
+    let silver = s.paint(0xc3c6c8);
+    let belly = s.paint(0xe8e8e4);
+    let dark = s.paint(0x3a3c3e);
+    // Meters behind the nose along the body, east of center, and up.
+    let o = Vec2::new(-0.2, -124.5);
+    let at = |back: f32, x: f32, z: f32| (o + Vec2::new(x, back)).extend(z);
+    let k = if s.far() { 6 } else { 14 };
+    let hull = [
+        (0.0, 0.05),
+        (0.8, 0.8),
+        (2.6, 1.35),
+        (6.0, 1.75),
+        (30.0, 1.75),
+        (40.0, 1.15),
+        (46.5, 0.6),
+        (47.6, 0.1),
+    ];
+    for (i, q) in hull.windows(2).enumerate() {
+        let skin = if i < 2 { dark } else { silver };
+        s.b.tube(
+            skin,
+            at(q[0].0, 0.0, 8.0),
+            at(q[1].0, 0.0, 8.0),
+            q[0].1,
+            q[1].1,
+            k,
+            false,
+        );
+    }
+    let blade = |s: &mut Stage, skin: Skin, root: [Vec3; 2], tip: [Vec3; 2], t: f32| {
+        let up = Vec3::Z * t;
+        s.b.quad(skin, [root[0] + up, tip[0], tip[1], root[1] + up]);
+        s.b.quad(skin, [root[1] - up, tip[1], tip[0], root[0] - up]);
+        s.b.quad(skin, [root[1] + up, tip[1], tip[1], root[1] - up]);
+        s.b.quad(skin, [root[0] - up, tip[0], tip[0], root[0] + up]);
+    };
+    for x in [-1.0f32, 1.0] {
+        let order = |a: Vec3, b: Vec3| if x > 0.0 { [a, b] } else { [b, a] };
+        // Wings droop toward the tips; the tail plane is level.
+        blade(
+            s,
+            silver,
+            order(at(10.5, x * 1.4, 9.2), at(20.0, x * 1.4, 9.0)),
+            order(at(32.0, x * 28.2, 6.9), at(35.0, x * 28.2, 6.9)),
+            0.55,
+        );
+        blade(
+            s,
+            silver,
+            order(at(40.0, x * 0.6, 8.2), at(46.0, x * 0.6, 8.2)),
+            order(at(45.0, x * 7.9, 8.2), at(47.4, x * 7.9, 8.2)),
+            0.2,
+        );
+        for (span, back, z) in [(10.5, 12.6, 7.0), (18.4, 17.0, 6.2)] {
+            for e in [-0.62f32, 0.62] {
+                let c = at(back, x * span + e, z);
+                s.b.tube(belly, c, c + Vec3::Y * 4.6, 0.6, 0.45, k.min(10), false);
+                s.b.disc(dark, c, -Vec3::Y, 0.55, k.min(10));
+            }
+        }
+        let c = at(24.5, x * 25.0, 6.2);
+        s.b.tube(belly, c, c + Vec3::Y * 7.0, 0.45, 0.15, 6, true);
+    }
+    // Fin.
+    let f = wall(o + Vec2::new(0.0, 36.0), o + Vec2::new(0.0, 48.0));
+    for (g, w) in [(f, 1.0), (f.flipped(), -1.0)] {
+        let u = |b: f32| if w > 0.0 { b } else { -b };
+        let mut q = [
+            g.at(u(2.0), 9.0, 0.12),
+            g.at(u(10.5), 8.6, 0.12),
+            g.at(u(11.4), 15.8, 0.05),
+            g.at(u(8.6), 15.8, 0.05),
+        ];
+        if w < 0.0 {
+            q = [q[1], q[0], q[3], q[2]];
+        }
+        s.b.quad(silver, q);
+    }
+    let concrete = s.tint(Surface::ConcretePanel, 0xaaa89c);
+    for back in [9.5, 26.5] {
+        let c = o + Vec2::new(0.0, back);
+        let z = s.ground(c);
+        for (r, a, b) in [(2.3, z - 0.5, z + 1.6), (1.9, z + 1.6, z + 3.2)] {
+            let q = [[-r, -2.2], [r, -2.2], [r, 2.2], [-r, 2.2]].map(|v| c + Vec2::from(v));
+            s.b.slab(concrete, &polygon(&q), a, b);
+        }
+        if s.near() {
+            for x in [-1.0f32, 1.0] {
+                for e in [-0.8, 0.8] {
+                    let w = (c + Vec2::new(x * 1.15, e)).extend(z + 3.9);
+                    s.b.tube(
+                        s.p.void,
+                        w - Vec3::X * 0.45,
+                        w + Vec3::X * 0.45,
+                        0.68,
+                        0.68,
+                        14,
+                        true,
+                    );
+                }
+                let foot = (c + Vec2::X * x).extend(z + 3.9);
+                s.b.tube(belly, foot, foot + Vec3::Z * 2.6, 0.16, 0.16, 6, false);
+            }
+        }
+    }
+    if !s.far() {
+        for (t, x) in [(0.0f32, 1.0f32), (PI, -1.0)] {
+            let g = Frame::facing(at(12.5, x * 1.78, 8.0), t);
+            let ink = |h| Text::new(Font::Sans, h, rgb(0x22345c));
+            s.p.write(&mut s.b, &g, ink(0.85), [0.0, 0.0, 0.03], "U.S. AIR FORCE");
+        }
     }
 }
