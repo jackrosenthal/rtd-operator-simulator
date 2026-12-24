@@ -178,7 +178,6 @@ pub fn concourse(s: &mut Stage) {
     let mut rng = Rng::new(0xde4);
     for (gates, side) in [(which.south, -1.0f32), (which.north, 1.0)] {
         let wall = which.walls[usize::from(side > 0.0)];
-        apron(s, wall, side);
         for &(root, cab, long) in gates {
             let reach = if long { 28.0 } else { 19.0 };
             let from = Vec2::new(root.into(), wall);
@@ -194,27 +193,6 @@ pub fn concourse(s: &mut Stage) {
                 aircraft(s, &at, k, rng.pick(which.tails));
             }
         }
-    }
-}
-
-/// Concrete beside a concourse, which the map leaves as grass.
-fn apron(s: &mut Stage, wall: f32, side: f32) {
-    let concrete = s.tint(Surface::ConcreteRoad, 0xb5afa3);
-    let step = if s.far() { 80.0 } else { 20.0 };
-    let half = s.entry.size[0] / 2.0;
-    let across = [0.0, 30.0, 60.0, 90.0].map(|d| wall + side * d);
-    let at = |s: &Stage, x: f32, y: f32| {
-        let p = Vec2::new(x, y);
-        p.extend(s.ground(p) + 0.3)
-    };
-    let mut x = -half;
-    while x < half {
-        for w in across.windows(2) {
-            let (a, b) = (w[0].min(w[1]), w[0].max(w[1]));
-            let q = [(x, a), (x + step, a), (x + step, b), (x, b)].map(|(x, y)| at(s, x, y));
-            s.b.quad(concrete, q);
-        }
-        x += step;
     }
 }
 

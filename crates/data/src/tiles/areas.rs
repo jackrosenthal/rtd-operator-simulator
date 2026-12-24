@@ -3,14 +3,15 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use geo::{BooleanOps, Coord, LineString, MultiPolygon, Simplify};
 use glam::DVec2;
 use rayon::prelude::*;
 use rstar::RTree;
 use rstar::primitives::Rectangle;
-use rtd_core::geo::{TILE_SIZE, TileId};
+use rtd_core::geo::{TILE_SIZE, TileId, project};
 use rtd_core::world::*;
+use serde::Deserialize;
 use tracing::info;
 
 mod roadways;
@@ -72,8 +73,14 @@ pub fn kind(t: &Tags) -> Option<AreaKind> {
         Some("school" | "college" | "university") => return Some(Grass),
         _ => {}
     }
-    if t.is("aeroway", "aerodrome") {
-        return Some(Airfield);
+    match t.get("aeroway") {
+        Some("aerodrome") => return Some(Airfield),
+        Some("apron" | "runway" | "taxiway" | "taxilane") => return Some(Driveway),
+        _ => {}
+    }
+    // The bridge's deck carries the pavement, high above the ground.
+    if t.is("bridge", "yes") {
+        return None;
     }
     if t.is("area", "yes") && t.has("highway") || t.is("place", "square") || t.has("area:highway") {
         return Some(Plaza);
@@ -92,6 +99,29 @@ pub fn kind(t: &Tags) -> Option<AreaKind> {
         Some("cemetery") => Some(Cemetery),
         _ => None,
     }
+}
+
+/// Usual width of something which the map draws as a line down the middle.
+fn strip_width(t: &Tags) -> Option<f64> {
+    match t.get("aeroway") {
+        Some("runway") => Some(45.0),
+        Some("taxiway") => Some(23.0),
+        Some("taxilane") => Some(15.0),
+        Some(_) => None,
+        None => (kind(t) == Some(AreaKind::Platform)).then_some(4.0),
+    }
+}
+
+/// Pavement seen in photos, from `assets/scenery/pavement.toml`.
+#[derive(Deserialize)]
+struct Seen {
+    apron: Vec<Apron>,
+}
+
+#[derive(Deserialize)]
+struct Apron {
+    outline: Vec<[f64; 2]>,
+    islands: Vec<Vec<[f64; 2]>>,
 }
 
 impl Zones {
@@ -151,11 +181,14 @@ impl Zones {
                 continue;
             };
             let mut p = osm.points(w);
-            if w.closed() {
+            // Taxiways may close a loop around grass.
+            let area =
+                !w.tags.has("aeroway") || w.tags.is("area", "yes") || k == AreaKind::Airfield;
+            if w.closed() && (area || w.tags.is("aeroway", "apron")) {
                 p.pop();
                 push(p, vec![], k, &w.tags);
-            } else if k == AreaKind::Platform {
-                let half = w.tags.num("width").unwrap_or(4.0) / 2.0;
+            } else if let Some(width) = strip_width(&w.tags) {
+                let half = w.tags.num("width").unwrap_or(width) / 2.0;
                 let s = grade::strip(&p, half);
                 let outer = s.outer.iter().map(|p| DVec2::new(p[0] as f64, p[1] as f64));
                 push(outer.collect(), vec![], k, &w.tags);
@@ -174,6 +207,18 @@ impl Zones {
                     .collect();
                 push(o, holes, k, &r.tags);
             }
+        }
+        let seen: Seen = toml::from_str(include_str!("../../../../assets/scenery/pavement.toml"))
+            .context("assets/scenery/pavement.toml")?;
+        let world = |ring: &Vec<[f64; 2]>| ring.iter().map(|p| project(p[0], p[1])).collect();
+        for a in &seen.apron {
+            let holes = a.islands.iter().map(world).collect();
+            push(
+                world(&a.outline),
+                holes,
+                AreaKind::Driveway,
+                &Tags::default(),
+            );
         }
         list.extend(paved.into_iter().map(|z| Zone {
             size: geom::signed_area(&z.outer).abs(),
