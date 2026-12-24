@@ -497,6 +497,7 @@ fn segments() -> Result<Vec<Segment>> {
 
 /// Kinds of vehicles on Front Range streets.  Assumed, apart from the truck
 /// shares, which come from the counts.
+#[allow(clippy::too_many_arguments)]
 fn pick(
     rng: &mut Pcg32,
     s: &Street,
@@ -505,6 +506,7 @@ fn pick(
     weekday: bool,
     cold: bool,
     snowy: bool,
+    bike_lane: bool,
 ) -> Kind {
     let x = rng.random::<f64>();
     if x < trucks.1 {
@@ -538,8 +540,11 @@ fn pick(
     if !cold && rng.random_bool(0.012) {
         return Kind::Motorcycle;
     }
-    // Most people cycle on side streets and paths beside the main streets.
+    // Counts on South Boulder Road in January 2025: 2 bicycles, 12,585 vehicles
+    // (Boulder County's traffic analysis of August 2026).  Warm days and lesser
+    // streets are assumed.
     let cyclists = match s.class {
+        _ if bike_lane => 0.0,
         RoadClass::Primary => 0.001,
         RoadClass::Secondary => 0.004,
         _ => 0.03,
@@ -762,7 +767,10 @@ impl Traffic {
         let cold = self.weather.temperature < 5.0 || self.weather.snow_cover > 0.05;
         let trucks = self.flow.trucks(street.road);
         let snowy = self.weather.snow_cover > 0.05 || self.weather.snow > 0.1;
-        let kind = pick(rng, street, trucks, hour, self.weekday(), cold, snowy);
+        let edge = self.streets.edge(street.road);
+        let bike_lane = edge.lanes.iter().any(|l| l.kind == LaneKind::Bike);
+        let weekday = self.weekday();
+        let kind = pick(rng, street, trucks, hour, weekday, cold, snowy, bike_lane);
         let lanes: Vec<usize> = if kind.small() || matches!(kind, Kind::Semi | Kind::GarbageTruck) {
             street.car_lanes().next_back().into_iter().collect()
         } else {
