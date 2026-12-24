@@ -215,7 +215,9 @@ pub fn mesh(
         {
             (material, look) = (m.grass, Look::GreenVerge);
         }
-        if let Ground::Land(kind) = ground
+        if matches!(ground, Ground::Land(_)) && crate::landmarks::lawn(origin + center.as_dvec2()) {
+            (material, look) = (m.grass, Look::Lawn);
+        } else if let Ground::Land(kind) = ground
             && let Some(share) = tile.cover_at(center.x, center.y)
         {
             let thin = share < 0.2;

@@ -1,0 +1,5 @@
+# (c) OpenStreetMap contributors, ODbL, and lidar from USGS.  Centimeters from the landmark.
+
+[[site]]
+osm = "w223802687"
+ring = [-500, -500, 500, -500, 500, 500, -500, 500]

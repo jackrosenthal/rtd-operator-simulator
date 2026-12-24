@@ -1,0 +1,20 @@
+# (c) OpenStreetMap contributors, ODbL, and lidar from USGS.  Centimeters from the landmark.
+
+[[part]]
+finish = "body"
+z = [0, 6450]
+ring = [-2566, 530, -1016, -1120, -466, -620, -2016, 1030]
+
+[[part]]
+finish = "body"
+z = [0, 6450]
+ring = [-916, 1080, -1366, 580, 784, -1070, 1364, -550]
+
+[[part]]
+finish = "plain"
+z = [0, 7000]
+ring = [-1366, 280, -566, -570, 34, 30, -766, 830]
+
+[[site]]
+osm = "w129773330"
+ring = [-3116, -1470, 1784, -1470, 1784, 1530, -3116, 1530]

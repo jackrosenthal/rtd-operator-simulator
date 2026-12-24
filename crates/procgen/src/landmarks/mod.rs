@@ -9,6 +9,7 @@
 mod airfield;
 mod airport;
 mod art;
+mod cheesman;
 mod civic;
 mod culture;
 mod elitch;
@@ -37,6 +38,7 @@ use rtd_core::{assets, geo};
 use rtd_render::{Light, Lod};
 use serde::Deserialize;
 
+pub(crate) use cheesman::{covers as planned, lawn};
 pub use elitch::program as elitch_program;
 pub use massing::Massing;
 pub use show::{Now, Program, Show, Stand};
@@ -242,6 +244,7 @@ pub fn build(
         let below = |p: Vec2| ground(at + p.as_dvec2()).map_or(0.0, |g| g - origin.z as f32);
         let mut stage = Stage::new(entry, massing, palette, materials, detail, &below);
         stage.relief = relief;
+        stage.day = day;
         stage.datum = entry.ground - origin.z as f32;
         draw(&mut stage);
         if let Some(p) = way.as_ref().filter(|_| detail != Detail::Far) {
@@ -417,6 +420,10 @@ fn draw(s: &mut Stage) {
         "coors-brewery" => structures::brewery(s),
         "antenna-farm" => structures::antenna_farm(s),
         "barker-dam" => structures::barker_dam(s),
+        "cheesman-pavilion" => cheesman::pavilion(s),
+        "cheesman-gardens" => cheesman::gardens(s),
+        "cheesman-shelter" => cheesman::shelter(s),
+        id if id.starts_with("cheesman-") => cheesman::tower(s),
         "blue-bear" => art::blue_bear(s),
         "dancers" => art::dancers(s),
         "blue-mustang" => art::blue_mustang(s),

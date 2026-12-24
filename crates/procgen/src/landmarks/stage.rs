@@ -30,6 +30,8 @@ pub struct Stage<'a> {
     pub relief: Option<&'a Relief>,
     /// The entry's surveyed elevation, relative to the landmark's ground.
     pub datum: f32,
+    /// Day of the year.
+    pub day: u32,
     ground: &'a dyn Fn(Vec2) -> f32,
 }
 
@@ -65,6 +67,7 @@ impl<'a> Stage<'a> {
             clocks: Vec::new(),
             relief: None,
             datum: 0.0,
+            day: 172,
             ground,
         }
     }

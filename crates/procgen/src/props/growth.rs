@@ -54,6 +54,9 @@ fn plot(ground: Ground, cover: Option<f32>) -> Option<Plot> {
 /// open land.  `curb` is the distance to the nearest pavement.
 fn grass(s: &mut Site, at: Vec2, near: f32, side: f32, curb: f32) -> Option<Plot> {
     let look = |q: Vec2| -> Option<(Hit, Plot)> {
+        if crate::landmarks::planned(q.as_dvec2()) {
+            return None;
+        }
         let hit = s.input.surface.at(q.as_dvec2(), near.into(), 6.0)?;
         let inside = (q.as_dvec2() - s.input.tile.id.origin()).as_vec2();
         let plot = plot(hit.ground, s.input.tile.cover_at(inside.x, inside.y))?;
