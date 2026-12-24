@@ -35,6 +35,7 @@ mod pavement;
 mod paving;
 mod people;
 mod rails;
+mod restored;
 mod ridership;
 mod roads;
 mod roofs;

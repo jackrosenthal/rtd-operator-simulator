@@ -308,8 +308,8 @@ riders say thanks, and some offer a cash tip.  **Confirmed**  Airport workers ca
   the cause.
 - **C, D, H, L, and T.**  Downtown track work suspended the D, H, and L in June
   2026.  The C took over from Mineral, and a temporary T runs from Lincoln to
-  Alameda.  **Data** [June][jun26], [September][sep26]  The feed lists a few D trips,
-  and omits the H and the L.
+  Alameda.  **Data** [June][jun26], [September][sep26]  The game instead runs the
+  [lines planned for after the work](rail-operations.md#lines-after-the-downtown-rebuild).
 
 ## Seasons and events
 

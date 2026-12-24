@@ -24,12 +24,10 @@ September 27, 2026.
 | Line | Route | Status | Longest train | Usual train |
 |---|---|---|---|---|
 | C | Union Station - Mineral | Operating | 4 **I** | 2 or 3 **I** |
-| D | Englewood - Mineral | 20 Saturday trips | 4 **C** | 3 or 4 **I** |
 | E | Union Station - RidgeGate Parkway | Operating | 4 **C** | 2 or 3 **A** |
-| H | 18th & California - Florida | Suspended | 4 **C** | 2 or 3 **A** |
-| L | 30th & Downing - downtown loop | Suspended | 3 **C** | 1 **A** |
+| H | 18th & California - Florida | Restored | 4 **C** | 2 **C** |
+| L | 30th & Downing - downtown loop - I-25 & Broadway | Restored | 3 **C** | 1 **C** |
 | R | Peoria - RidgeGate Parkway | Operating | 4 **C** | 2 **A** |
-| T | Alameda - Lincoln | Temporary | 4 **A** | 2 or 3 **A** |
 | W | Union Station - Jeffco | Operating | 3 **C** | 2 or 3 **I** |
 | A | Union Station - Denver Airport | Operating | 4 **I** | 2 or 4 **I** |
 | B | Union Station - Westminster | Operating | 2 **C** | 2 **I** |
@@ -42,23 +40,41 @@ September 27, 2026.
   trains could grow to two.  (Meeting 3955, June 23, 2026, page 117)  The slide
   on page 62 of meeting 3844 puts all four lines beside two pairs, so the two
   documents disagree.
-- C, D, and W car counts come from a [2017 board packet][b2017].  A Line trains
+- C and W car counts come from a [2017 board packet][b2017].  A Line trains
   [grew to four cars in 2019][longa], and riders still report two-car trains
   (meeting 3968, July 28, 2026).
 - RTD runs light rail and the N Line.  Denver Transit Operators runs the A, B,
   and G lines.  **C** (meeting 3886, October 28, 2025, page 333)
 
-**Why the H and L lines are missing.**  The [Downtown Rail Reconstruction
-Project][proj] has closed Colfax at Auraria and the downtown loop since June 7,
-2026.  The H Line could not move to Union Station, which lacks track capacity.
-The T Line and more frequent service replace the H Line.  **C** [changes][sep]
+### Lines after the downtown rebuild
 
-- The L Line returns when the project ends in 2027, extended to at least I-25 &
-  Broadway.  The D Line ends for good, and the C Line stays.  **C**
-  [changes][sep]
-- The R Line runs past Lincoln to RidgeGate Parkway for now.  **C**
-  [changes][sep]
-- The feed has no T or D trips after January 2, 2027.  **I** [GTFS][gtfs]
+The [Downtown Rail Reconstruction Project][proj] closed Colfax at Auraria and
+the downtown loop on June 7, 2026.  **C** [changes][sep]  The game runs the
+network as planned for after the project, which RTD expects to finish in 2027.
+
+| Line | After the project | Source |
+|---|---|---|
+| C | Stays | **C** [changes][sep] |
+| D | Ends for good | **C** [changes][sep] |
+| H | Returns to 18th & California | Project owner; RTD's pages state no plan |
+| L | Returns, extended to at least I-25 & Broadway | **C** [changes][sep] |
+| R | Keeps RidgeGate Parkway | **I** RTD added the extension while the H Line is suspended, and never called the extension temporary [changes][sep] |
+| T | Ends; ran only in place of the H Line | **C** [changes][sep] |
+
+[restored_lines.toml](../../assets/service/restored_lines.toml) lists what the
+pipeline changes in today's feed.
+
+- **L Line.**  Uses the timetable of the Holiday Train, November 28, 2025, to
+  January 3, 2026, which ran the planned route as the S Line.  Trains ran every
+  15 minutes, and every 30 minutes late at night.  **C** [GTFS][gtfs], archived
+  in December 2025  The last trains now end at Evans, beside Elati Yard, rather
+  than Mineral.  **A**
+- **H Line.**  Uses the last timetable before the closure.  Trains ran every 15
+  minutes on weekdays until about 6:30 p.m., and otherwise every 30.  **C**
+  [GTFS][gtfs], archived in June 2026
+- **Shifts.**  Both lines move by a few minutes to fit between today's C, E, R,
+  and W trains.  The pipeline writes each trip's shift to
+  `cache/restored-report.tsv` in the data directory.  **A**
 
 **Turn times.**  Blocks in the feed show how long trains wait at each end on
 weekdays.  **I** [GTFS][gtfs]
@@ -68,7 +84,7 @@ weekdays.  **I** [GTFS][gtfs]
 | C | Union Station 10, Mineral 18 |
 | E | Union Station 10, RidgeGate 21 |
 | R | Peoria 12, RidgeGate 16 |
-| T | Alameda 25, Lincoln 14 |
+| L | 30th & Downing 16, I-25 & Broadway 18 |
 | W | Union Station 18, Jeffco 19 |
 | A | Union Station 11, Denver Airport 20 |
 | B | Union Station 11, Westminster 19 |
@@ -144,7 +160,40 @@ rail.toml estimates one for each curve from RTD's superelevation formula.  **A**
 | B | Pecos Junction to Westminster | 1.5 |
 | G | 60th & Sheridan to Olde Town Arvada | 1.5 |
 | N | Four stretches between Union Station and 124th | 8.4 |
-| L | Welton Street | 0.8 |
+| L | Welton Street, 24th to 30th | 0.8 |
+
+### Downtown loop
+
+- **Direction.**  Trains run northeast on California Street and southwest on
+  Stout Street.  **C** [GTFS][gtfs]  H Line trains turn on 19th Street, lay over
+  a few minutes, and leave from 18th & Stout.  **I** [GTFS][gtfs]  L Line trains
+  go on to Welton Street.
+- **Welton Street.**  Two tracks run to about 24th Street, and one track on to
+  30th & Downing, where two tracks end at two platforms.  **I** OpenStreetMap
+  Trains of the holiday timetable met at 30th & Downing, never on the single
+  track.  **I** [GTFS][gtfs]
+- **Signals.**  Bars stand at intersections with streets, but not at alleys and
+  driveways.  Block signals cover the Convention Center passage and the median
+  of Colfax Avenue.  **A**
+- **High blocks and shelters.**  The high block stands at the front door, with
+  the ramp ahead of the train.  Three barrel roofs, 15.7 m long together, cover
+  the platform right behind.  25th and 30th have a single barrel, and 27th has
+  none.  At Colfax at Auraria, the long shelter stands farther back.  **C**
+  aerial photos, 2022, and street photos, 2007 to 2018
+- **Stop points.**  The feed's points lie up to 87 m from where trains stop, and
+  30th & Downing has one point for both arriving and departing trains, whose
+  front doors stand at opposite ends.  The pipeline corrects all ten stations.
+  **C** aerial photos, 2022
+- **Tracks beside platforms.**  OpenStreetMap draws six of the tracks 0.3 to 1.1 m
+  from where trains run.  `assets/network/realigned-ways.toml` moves those
+  tracks to 1.4 to 1.5 m from the platform edge.  **C** aerial photos, 2022, for
+  Stout and Welton Streets; **I** elsewhere
+- **Convention Center.**  The tracks run under the building for about 390 m,
+  beneath a gold-toned metal ceiling.  **C** photo, 2025
+- **New track.**  The project replaces the rails and the concrete around them in
+  the same places.  Five intersections were finished in 2024, and the Kalamath
+  Street crossing in November 2025.  Welton Street gets new rail in 2027, and
+  better access and security at stations.  **C** [project][proj]
 
 ### Yards
 
@@ -189,6 +238,15 @@ sight, and obey bar signals at intersections.
 | Vertical bar, bottom lens | Proceed |
 | Triangle, middle lens | Be prepared to stop |
 | Horizontal bar, top lens | Stop |
+
+A train calls for the vertical bar about 27 seconds before an intersection, and
+gets the bar once cross traffic has a red light, and a lit crosswalk across the
+tracks has counted down in full.  **A**  The real signals follow the timing of
+the street.
+
+Traffic lights stop cross traffic for trains from Colfax Avenue at 7th Street to
+30th and Downing Streets, and the crossings have no gates.  **C** at 7th, 9th,
+Kalamath, and 26th Streets from 2022 aerial photos, and **I** elsewhere.
 
 **C** [Rules 5.14 to 5.16][rules]  The [2024 design criteria][lrt] give a flashing
 triangle another meaning: the diverging track is clear.

@@ -10,6 +10,7 @@ use rtd_core::world::*;
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
+use crate::build::ungated;
 use crate::geom::{self, SegIndex};
 use crate::osm::{Osm, Restriction, Tags, Way};
 
@@ -1007,9 +1008,11 @@ fn junctions(
             && !matches!(t.get("crossing"), Some("unmarked" | "no"))
             && !t.is("crossing:markings", "no");
         if t.is("railway", "level_crossing") {
-            r.nodes[n].control = Control::RailCrossing {
-                gated: !t.is("crossing:barrier", "no"),
+            let gated = match t.get("crossing:barrier") {
+                Some(b) => b != "no",
+                None => !t.is("crossing:light", "traffic_signals") && !ungated(r.nodes[n].p),
             };
+            r.nodes[n].control = Control::RailCrossing { gated };
             continue;
         }
         let is_signal = t.is("highway", "traffic_signals");

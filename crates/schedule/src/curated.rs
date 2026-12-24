@@ -51,11 +51,33 @@ pub enum Side {
     Unknown,
 }
 
+/// Way that a train faces at a platform.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Travel {
+    North,
+    South,
+    East,
+    West,
+}
+
+impl Travel {
+    pub fn direction(self) -> DVec2 {
+        match self {
+            Self::North => DVec2::Y,
+            Self::South => DVec2::NEG_Y,
+            Self::East => DVec2::X,
+            Self::West => DVec2::NEG_X,
+        }
+    }
+}
+
 /// Where a train stops at a rail station.
 #[derive(Clone, Debug, Deserialize)]
 pub struct RailPlatform {
     /// GTFS `stop_id`.
     pub stop_id: String,
+    pub travel: Travel,
     pub doors: Side,
     /// A second platform on the far side of the same track.
     pub also: Option<Side>,
@@ -138,7 +160,8 @@ pub struct Curated {
     /// By route short name, e.g., `E`.
     pub lines: FxHashMap<String, Line>,
     /// By GTFS `stop_id`.
-    pub rail_platforms: FxHashMap<String, RailPlatform>,
+    /// A platform where trains turn around has one entry for each way.
+    pub rail_platforms: FxHashMap<String, Vec<RailPlatform>>,
     pub rail_speeds: Vec<SpeedLimit>,
     /// Fleet numbers kept at a garage.
     pub(crate) rosters: FxHashMap<(GarageIx, SpecIx), Vec<u32>>,
@@ -375,8 +398,10 @@ impl Curated {
             };
             self.lines.insert(l.id, line);
         }
-        let platforms = file.station.into_iter().flat_map(|s| s.berths);
-        self.rail_platforms = platforms.map(|p| (p.stop_id.clone(), p)).collect();
+        for p in file.station.into_iter().flat_map(|s| s.berths) {
+            let id = p.stop_id.clone();
+            self.rail_platforms.entry(id).or_default().push(p);
+        }
         let point = |[lat, lon]: [f64; 2]| geo::project(lat, lon);
         let modes = [
             (Mode::LightRail, file.segment),

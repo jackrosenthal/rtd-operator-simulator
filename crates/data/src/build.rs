@@ -28,7 +28,7 @@ use crate::roads::{self, Mask, Roads, RoadsExt};
 use crate::vertical::{self, Line};
 use crate::{
     abutments, apart, boarding, busways, folds, geom, ground, halls, lanes, layers, paths,
-    pavement, paving, ridership, shoulders, sidewalks, strands, tiles,
+    pavement, paving, restored, ridership, shoulders, sidewalks, strands, tiles,
 };
 
 /// Bump when a cached intermediate changes shape or meaning.
@@ -36,7 +36,7 @@ const CACHE_VERSION: u32 = 1;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 1;
 /// Bump when code which builds the graphs or the profiles changes.
-const GRAPH_VERSION: u32 = 30;
+const GRAPH_VERSION: u32 = 31;
 
 pub const REALIGNED: &str = include_str!("../../../assets/network/realigned-ways.toml");
 
@@ -178,6 +178,59 @@ fn align(
         pts[e as usize] = p;
     }
     list
+}
+
+/// Light rail in concrete outside the traffic lanes, too: from Colfax Avenue
+/// at 7th Street around the downtown loop to 30th and Downing Streets.
+const PAVED: &[&[(f64, f64)]] = &[
+    &[
+        (39.74038, -105.00680),
+        (39.74025, -105.00280),
+        (39.74046, -105.00086),
+        (39.74132, -104.99953),
+    ],
+    &[
+        (39.74297, -104.99821),
+        (39.74367, -104.99734),
+        (39.74405, -104.99536),
+        (39.74855, -104.98962),
+        (39.74854, -104.98923),
+        (39.74745, -104.98772),
+        (39.74748, -104.98735),
+        (39.75767, -104.97416),
+        (39.75826, -104.97355),
+        (39.75935, -104.97352),
+    ],
+];
+
+/// Tracks of the loop in the traffic lanes of 14th, California, and 19th
+/// Streets.
+const CALIFORNIA: &[(f64, f64)] = &[
+    (39.74405, -104.99536),
+    (39.74348, -104.99443),
+    (39.74803, -104.98853),
+    (39.74854, -104.98923),
+];
+
+fn along<'a>(p: DVec2, mut lines: impl Iterator<Item = &'a &'a [(f64, f64)]>) -> bool {
+    lines.any(|l| {
+        l.windows(2).any(|w| {
+            let [a, b] = [w[0], w[1]].map(|(lat, lon)| geo::project(lat, lon));
+            geom::seg_dist(p, a, b).0 < 20.0
+        })
+    })
+}
+
+/// Whether traffic lights, and not gates, stop the street for trains here.
+pub fn ungated(p: DVec2) -> bool {
+    along(p, PAVED.iter().chain([&CALIFORNIA]))
+}
+
+fn paved(rail: &rails::Rail) -> bool {
+    rail.attr.kind == RailKind::LightRail
+        && !rail.attr.bridge
+        && !rail.attr.tunnel
+        && along(rail.pts[rail.pts.len() / 2], PAVED.iter())
 }
 
 /// Marks light rail laid in a street, and ties each sample to the pavement.
@@ -977,11 +1030,16 @@ fn shape_paths(
         let pat = &feed.network.patterns[p];
         let raw = &feed.shapes[pat.shape.ix()];
         let total = raw.traveled.last().copied().unwrap_or(0.0).max(1.0);
-        pat.stops
+        let mut stops: Vec<(DVec2, f64)> = pat
+            .stops
             .iter()
             .zip(&feed.traveled[p])
             .map(|(s, t)| (marks[s.stop.ix()], t / total))
-            .collect()
+            .collect();
+        if let Some(at) = pat.stops.first().and_then(|s| feed.starts.get(&s.stop)) {
+            stops[0].0 = *at;
+        }
+        stops
     };
     struct Out {
         shape: Shape,
@@ -1335,8 +1393,12 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let sources = data.join("sources");
     let gtfs = sources.join("google_transit.zip");
     let pbf = sources.join("colorado-latest.osm.pbf");
-    let key = fingerprint(&gtfs)?;
-    let mut feed: Feed = cached(data, "feed.bin", &key, || Feed::read(&gtfs))?;
+    let timetable = format!("{} {}", fingerprint(&gtfs)?, restored::fingerprint()?);
+    let cache = data.join("cache");
+    fs::create_dir_all(&cache)?;
+    let mut feed: Feed = cached(data, "feed.bin", &timetable, || {
+        Feed::read(&gtfs, &cache.join("restored-report.tsv"))
+    })?;
     for (s, p) in feed.network.stops.iter().zip(&mut feed.stop_pos) {
         if let Some(b) = measured().bays.iter().find(|b| b.stop_id == s.id) {
             *p = b.sign;
@@ -1374,8 +1436,7 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     t.lap("OpenStreetMap and elevation");
 
     let key = format!(
-        "{GRAPH_VERSION} {key} {} {} {} {:?}",
-        fingerprint(&gtfs)?,
+        "{GRAPH_VERSION} {key} {timetable} {} {} {:?}",
         layers::fingerprint(&sources, &["denver-signals", "denver-transit-lanes"]),
         lanes::fingerprint(data)?,
         opt.bbox,
@@ -1419,6 +1480,10 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
             mask.len()
         );
         profiles(data, &osm, &dem, &mut roads, &mut rails)?;
+        // Track outside the lanes keeps the heights of the terrain.
+        for r in rails.edges.iter_mut().filter(|r| paved(r)) {
+            r.attr.in_street = true;
+        }
         let decks = sidewalks::level(&mut roads);
         info!("{decks} sidewalks on bridges, level with the lanes");
         Ok((roads, rails))

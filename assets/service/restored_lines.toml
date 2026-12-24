@@ -1,0 +1,116 @@
+# Lines which the game runs as if the Downtown Rail Reconstruction Project were
+# finished.  The pipeline takes them from archived GTFS feeds, and leaves out
+# the lines that end with the project.  docs/research/rail-operations.md gives
+# the reasons.  Delete an entry once RTD's feed has the line.
+#
+#   archive      the line's rows of an archived feed, in assets/service/archive,
+#                with services renamed to MT, FR, SA, and SU
+#   headsigns    new headsigns, by the archive's
+#   last_stop    where trips which go farther end
+#   single_track first and last stops of the track that both directions share
+
+# The short names of lines which the game does not run.
+remove = ["D", "T"]
+
+# RTD's position lies 90 m before the platform which trains stop at.
+[[stop]]
+id = "29104" # Theatre District / Convention Center, northbound
+lat = 39.743968
+lon = -104.995795
+
+# Trains leave the terminal from the other end of the platform.
+[[stop]]
+id = "23051" # 30th & Downing
+starts = true
+lat = 39.758645
+lon = -104.973534
+
+# RTD's points lie up to 34 m from where the front of a train stops, at the
+# leading end of the shelter or the high block in the aerial photos of 2022.
+[[stop]]
+id = "23046" # 16th & California
+lat = 39.745024
+lon = -104.992270
+
+[[stop]]
+id = "23047" # 18th & California
+lat = 39.746879
+lon = -104.989851
+
+[[stop]]
+id = "23056" # 16th & Stout
+lat = 39.746020
+lon = -104.992968
+
+[[stop]]
+id = "23055" # 18th & Stout
+lat = 39.747896
+lon = -104.990561
+
+[[stop]]
+id = "23044" # Colfax at Auraria, eastbound
+lat = 39.740288
+lon = -105.001556
+
+[[stop]]
+id = "23058" # Colfax at Auraria, westbound
+lat = 39.740321
+lon = -105.002680
+
+[[stop]]
+id = "23054" # 20th & Welton, southbound
+lat = 39.747762
+lon = -104.987158
+
+[[stop]]
+id = "23049" # 25th & Welton, northbound
+lat = 39.753565
+lon = -104.979446
+
+[[stop]]
+id = "23053" # 25th & Welton, southbound
+lat = 39.753114
+lon = -104.980124
+
+[[stop]]
+id = "23708" # 27th & Welton, northbound
+lat = 39.755362
+lon = -104.977133
+
+[[stop]]
+id = "23709" # 27th & Welton, southbound
+lat = 39.755126
+lon = -104.977512
+
+[[stop]]
+id = "23051" # 30th & Downing
+lat = 39.759231
+lon = -104.973456
+
+# From RTD's feed of December 20, 2025, route 101S: the "Holiday Train" to
+# 30th & Downing.  The late trips to Mineral now end at Evans, beside the Elati
+# yard, because the C Line serves the rest of the way.
+[[line]]
+id = "109L"
+name = "L"
+long_name = "I-25 & Broadway Station to 30th & Downing Station"
+color = "FFCE00"
+text_color = "000000"
+archive = "l-2025-12"
+last_stop = "25435"
+single_track = [["23049", "23051"], ["23051", "23053"]]
+
+[line.headsigns]
+"Special Service 30th & Downing" = "L-Line 30th & Downing"
+"Special Service I-25 & Broadway" = "L-Line I-25 & Broadway"
+"Special Service Mineral Station" = "L-Line Evans"
+
+# From RTD's feed of June 3, 2026, route 101H: the last timetable before the
+# closure of June 7, 2026.
+[[line]]
+id = "101H"
+name = "H"
+long_name = "18th & California Station to Florida Station"
+color = "0075BE"
+text_color = "FFFFFF"
+archive = "h-2026-06"

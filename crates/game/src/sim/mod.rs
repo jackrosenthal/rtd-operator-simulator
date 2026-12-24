@@ -56,7 +56,7 @@ use rtd_passengers::PassUpVerdict;
 use rtd_passengers::{EventKind, Motion, VehicleId, VehicleInput};
 use rtd_physics::collision::{Collider, Obstacles, Segment};
 use rtd_physics::{Bus, Comfort, DT, RoadCondition, Train};
-use rtd_schedule::curated::Side;
+use rtd_schedule::curated::{RailPlatform, Side};
 use rtd_schedule::directions::{Restroom, Routing, RoutingKind, WrittenTurn};
 use rtd_schedule::{Day, Schedule, VehicleIx};
 use rtd_traffic::Prop;
@@ -2152,11 +2152,11 @@ impl Sim {
         let Some(plan) = self.trip_plan() else {
             return PlatformSide::Right;
         };
-        let known = self
-            .schedule
-            .curated
-            .rail_platforms
-            .get(&plan.stops[stop].id);
+        let stop = &plan.stops[stop];
+        let ahead = DVec2::from_angle(self.leg.line.at(stop.dist).1);
+        let fit = |p: &RailPlatform| p.travel.direction().dot(ahead);
+        let known = (self.schedule.curated.rail_platforms.get(&stop.id))
+            .and_then(|p| p.iter().max_by(|a, b| fit(a).total_cmp(&fit(b))));
         match known.map(|p| (p.doors, p.also)) {
             Some((_, Some(_))) => PlatformSide::Both,
             Some((Side::Left, _)) => PlatformSide::Left,

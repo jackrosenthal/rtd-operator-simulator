@@ -2496,8 +2496,7 @@ situations = [
   { kind = "drug-use", rate = 1.5, evidence = "Riders reported drug dealing on the D Line in 2023.", confidence = "inferred", source = "respect" },
 ]
 topics = [
-  { text = "No train to 18th and California", confidence = "confirmed", source = "changes_jun26" },
-  { text = "C or D", confidence = "assumed", source = "changes_jun26" },
+  { text = "The D Line, gone for good", confidence = "confirmed", source = "changes_sep26" },
 ]
 events = [
   { event = "broncos-game", boardings = 1.8, note = "The line stops at Empower Field.", confidence = "inferred", source = "gtfs" },
@@ -2506,36 +2505,6 @@ events = [
 remarks = [
   { text = "I remember when the C came back the first time.", near = "Mineral", confidence = "assumed", source = "judgment" },
   { text = "Coal train.  Count the cars.", near = "Littleton", confidence = "assumed", source = "judgment" },
-]
-
-[[route]]
-route = "D"
-id = "101D"
-summary = "A few early and late moves between Englewood and Mineral while downtown track work suspends the D Line."
-confidence = "confirmed"
-source = "changes_jun26"
-regulars = 1.6
-chattiness = 0.7
-crowd_noise = 0.6
-belongings = { bicycle = 2.0, grocery-bags = 0.6, laptop = 1.3 }
-home_languages = { spanish = 0.059, arabic = 0.005, russian = 0.002, french = 0.007 }
-purposes = { work-commute = 1.4, night-shift = 2.0, school = 0.7, college = 1.1, groceries = 0.5, leisure = 1.5, sports-event = 2.5, airport-departure = 0.6, airport-arrival = 0.6 }
-languages = { spanish = 0.017, arabic = 0.004, french = 0.007 }
-destinations = [
-  { stop = "25439", name = "Littleton / Mineral Ave Station", share = 0.28, places = ["Aspen Grove Shopping Center"], draws = ["transfer", "shopping"], confidence = "assumed", source = "gtfs, judgment, osm" },
-  { stop = "25436", name = "Englewood Station", share = 0.39, places = ["River Point at Sheridan"], draws = ["transfer", "shopping"], confidence = "assumed", source = "gtfs, judgment, osm" },
-  { stop = "25438", name = "Littleton / Downtown Station", share = 0.2, places = ["Arapahoe Community College", "Littleton Town Hall Arts Center"], draws = ["transfer", "college", "leisure"], confidence = "assumed", source = "gtfs, judgment, osm" },
-  { stop = "25437", name = "Oxford - City of Sheridan Station", share = 0.13, places = ["Costco", "River Point at Sheridan"], draws = ["transfer", "groceries", "shopping"], confidence = "assumed", source = "gtfs, judgment, osm" },
-]
-situations = [
-  { kind = "quiet-trip", rate = 2.5, evidence = "Five trips on a weekday.", confidence = "confirmed", source = "gtfs" },
-  { kind = "asks-directions", rate = 2.0, evidence = "Riders expect the old D Line.", confidence = "assumed", source = "changes_jun26" },
-]
-topics = [
-  { text = "The D Line going away", confidence = "confirmed", source = "changes_jun26" },
-]
-remarks = [
-  { text = "Thought the D was gone.", confidence = "assumed", source = "changes_jun26" },
 ]
 
 [[route]]
@@ -2585,41 +2554,6 @@ remarks = [
   { text = "Go Broncos.  Also, move in, please.", near = "Auraria", confidence = "assumed", source = "events" },
   { text = "At least the slow zone's gone.", near = "Southmoor", confidence = "assumed", source = "slow_zones" },
   { text = "Every glass box out here has my old boss in it.", near = "Belleview", confidence = "assumed", source = "judgment" },
-]
-
-[[route]]
-route = "T"
-id = "101T"
-summary = "A temporary line for downtown track work, between Lincoln and Alameda.  Riders of the old H Line change at I-25 & Broadway or Alameda."
-confidence = "confirmed"
-source = "changes_sep26"
-regulars = 1.1
-chattiness = 0.7
-crowd_noise = 0.9
-belongings = { bicycle = 2.0, grocery-bags = 0.6, laptop = 1.3 }
-home_languages = { spanish = 0.055, chinese = 0.008, arabic = 0.01, russian = 0.018, korean = 0.007, french = 0.005, amharic = 0.002 }
-purposes = { work-commute = 1.15, school = 0.7, college = 1.1, groceries = 0.5, leisure = 1.5, sports-event = 2.5, airport-departure = 0.6, airport-arrival = 0.6 }
-languages = { spanish = 0.013, chinese = 0.002, arabic = 0.003, russian = 0.005, korean = 0.004 }
-destinations = [
-  { stop = "25973", name = "Lincoln Station", share = 0.12, draws = ["transfer"], confidence = "assumed", source = "gtfs, judgment" },
-  { stop = "23042", name = "Alameda Station", share = 0.17, draws = ["transfer"], confidence = "assumed", source = "gtfs, judgment" },
-  { stop = "34013", name = "Colorado Station", share = 0.19, draws = ["transfer"], confidence = "assumed", source = "gtfs, judgment" },
-  { stop = "23041", name = "I-25 & Broadway Station", share = 0.19, draws = ["transfer"], confidence = "assumed", source = "gtfs, judgment" },
-  { stop = "34011", name = "Southmoor Station", share = 0.17, draws = ["transfer"], confidence = "assumed", source = "gtfs, judgment" },
-  { stop = "34008", name = "Arapahoe at Village Center Station", share = 0.16, draws = ["transfer"], confidence = "assumed", source = "gtfs, judgment" },
-]
-situations = [
-  { kind = "connecting-riders", rate = 2.5, evidence = "Every downtown trip needs a transfer.", confidence = "confirmed", source = "changes_sep26" },
-  { kind = "asks-directions", rate = 3.0, evidence = "Riders ask what the T is.", confidence = "assumed", source = "judgment" },
-]
-topics = [
-  { text = "When the track work ends", confidence = "confirmed", source = "changes_jun26" },
-]
-events = [
-  { event = "fiddlers-green", boardings = 1.15, note = "The line stops near the amphitheater.", confidence = "inferred", source = "gtfs" },
-]
-remarks = [
-  { text = "T for temporary, right?", near = "Alameda", confidence = "assumed", source = "judgment" },
 ]
 
 [[route]]
@@ -2749,6 +2683,69 @@ events = [
 remarks = [
   { text = "Korean barbecue, right there, and I'm on a bus.", near = "S Havana St", confidence = "assumed", source = "osm" },
   { text = "Half the bus gets off here.  Then the other half gets on.", near = "Havana St & Colfax", confidence = "assumed", source = "ridership_2024" },
+]
+
+[[route]]
+route = "H"
+id = "101H"
+summary = "Aurora and Nine Mile to the downtown loop, running again after the track work of 2026.  Office commuters, Auraria students, and convention visitors."
+confidence = "inferred"
+source = "ridership_2024"
+regulars = 1.1
+chattiness = 0.7
+crowd_noise = 0.9
+belongings = { bicycle = 2.0, grocery-bags = 0.6, laptop = 1.3 }
+band_share = { early = 0.041, am-peak = 0.17, midday = 0.346, pm-peak = 0.247, evening = 0.122, late = 0.073 }
+purposes = { work-commute = 1.15, school = 0.7, college = 1.4, groceries = 0.5, leisure = 1.5, sports-event = 1.5, airport-departure = 0.6, airport-arrival = 0.6 }
+destinations = [
+  { stop = "34577", name = "Florida Station", share = 0.123, am_share = 0.102, draws = ["transfer"], confidence = "confirmed", source = "ridership_2024" },
+  { stop = "23044", name = "Colfax at Auraria Station", share = 0.11, am_share = 0.219, places = ["Auraria Higher Education Center"], draws = ["transfer", "college"], confidence = "confirmed", source = "ridership_2024, osm" },
+  { stop = "25987", name = "Nine Mile Station", share = 0.082, am_share = 0.025, draws = ["transfer"], confidence = "confirmed", source = "ridership_2024" },
+  { stop = "23047", name = "18th & California Station", share = 0.074, am_share = 0.125, draws = ["work-commute", "transfer"], confidence = "confirmed", source = "ridership_2024" },
+  { stop = "23046", name = "16th & California Station", share = 0.059, am_share = 0.08, draws = ["shopping", "transfer"], confidence = "confirmed", source = "ridership_2024" },
+  { stop = "29104", name = "Theatre District / Convention Center Station", share = 0.053, am_share = 0.082, places = ["Colorado Convention Center"], draws = ["leisure", "work-commute"], confidence = "confirmed", source = "ridership_2024, osm" },
+]
+situations = [
+  { kind = "asks-directions", rate = 1.5, evidence = "The line comes back after most of a year.", confidence = "assumed", source = "judgment" },
+]
+topics = [
+  { text = "The H Line, back downtown", confidence = "assumed", source = "judgment" },
+]
+events = [
+  { event = "broncos-game", boardings = 1.3, note = "Riders change trains for the stadium.", confidence = "assumed", source = "judgment" },
+]
+remarks = [
+  { text = "One seat to work again.", near = "Nine Mile", confidence = "assumed", source = "judgment" },
+]
+
+[[route]]
+route = "L"
+id = "109L"
+summary = "Five Points and the downtown loop to I-25 & Broadway, the longer route planned for the end of the track work.  Short trips, many of them by neighbors."
+confidence = "inferred"
+source = "ridership_2024, changes_sep26"
+regulars = 1.3
+chattiness = 0.9
+crowd_noise = 0.8
+belongings = { bicycle = 1.5, grocery-bags = 1.0, laptop = 1.0 }
+band_share = { am-peak = 0.083, midday = 0.499, pm-peak = 0.263, evening = 0.126, late = 0.029 }
+purposes = { work-commute = 1.0, school = 0.7, college = 1.3, groceries = 0.8, leisure = 1.6, airport-departure = 0.6, airport-arrival = 0.6 }
+destinations = [
+  { stop = "23051", name = "30th & Downing Station", share = 0.278, am_share = 0.309, draws = ["transfer"], confidence = "confirmed", source = "ridership_2024" },
+  { stop = "23056", name = "16th & Stout Station", share = 0.255, am_share = 0.224, draws = ["shopping", "transfer"], confidence = "confirmed", source = "ridership_2024" },
+  { stop = "23055", name = "18th & Stout Station", share = 0.121, am_share = 0.175, draws = ["work-commute", "transfer"], confidence = "confirmed", source = "ridership_2024" },
+  { stop = "23061", name = "I-25 & Broadway Station Center Track", share = 0.1, draws = ["transfer"], confidence = "assumed", source = "judgment" },
+  { stop = "23049", name = "25th & Welton Station", share = 0.079, am_share = 0.048, draws = ["leisure"], confidence = "confirmed", source = "ridership_2024" },
+  { stop = "23708", name = "27th & Welton Station", share = 0.069, am_share = 0.051, draws = ["leisure"], confidence = "confirmed", source = "ridership_2024" },
+]
+situations = [
+  { kind = "asks-directions", rate = 1.5, evidence = "The line has a new terminal.", confidence = "assumed", source = "judgment" },
+]
+topics = [
+  { text = "The L going past downtown now", confidence = "inferred", source = "changes_sep26" },
+]
+remarks = [
+  { text = "I can ride this all the way to Broadway now?", near = "Welton", confidence = "assumed", source = "judgment" },
 ]
 
 [[route]]

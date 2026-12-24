@@ -665,7 +665,14 @@ fn stops(out: &mut Placer) -> Result<()> {
         let r = -geom::left(s.dir);
         let stop = &net.stops[*i];
         if s.mode != Mode::Bus {
-            for along in [-12.0, 12.0] {
+            // Downtown, a shelter and a ramp fill the leading end.
+            let downtown = ["Welton", "California", "Stout", "Downing", "Auraria"];
+            let (machine, taps) = if downtown.iter().any(|n| stop.name.contains(n)) {
+                (-19.0, [-21.0, -36.0])
+            } else {
+                (0.0, [-12.0, 12.0])
+            };
+            for along in taps {
                 out.put(
                     s.p + s.dir * along + r * 0.8,
                     s.z,
@@ -673,7 +680,8 @@ fn stops(out: &mut Placer) -> Result<()> {
                     PropKind::FareValidator,
                 );
             }
-            out.put(s.p + r * 1.2, s.z, -r, PropKind::TicketMachine);
+            let at = s.p + s.dir * machine + r * 1.2;
+            out.put(at, s.z, -r, PropKind::TicketMachine);
             continue;
         }
         out.put(

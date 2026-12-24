@@ -1,7 +1,8 @@
 //! Reads the GTFS feed, and compiles the scheduled network.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::fs::File;
+use std::fs::{self, File};
+use std::io::{Read, Seek};
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -11,6 +12,12 @@ use rtd_core::network::*;
 use rtd_core::time::ServiceTime;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::restored;
+
+fn time<'de, D: Deserializer<'de>>(d: D) -> Result<Option<ServiceTime>, D::Error> {
+    Ok(ServiceTime::parse(&String::deserialize(d)?))
+}
 
 fn blank_as_default<'de, D, T>(d: D) -> Result<T, D::Error>
 where
@@ -25,88 +32,91 @@ struct FeedInfo {
     feed_version: String,
 }
 
-#[derive(Deserialize)]
-struct RouteRow {
-    route_id: String,
-    route_short_name: String,
-    route_long_name: String,
-    route_type: u32,
-    route_color: String,
-    route_text_color: String,
+#[derive(Clone, Deserialize)]
+pub struct RouteRow {
+    pub route_id: String,
+    pub route_short_name: String,
+    pub route_long_name: String,
+    pub route_type: u32,
+    pub route_color: String,
+    pub route_text_color: String,
 }
 
-#[derive(Deserialize)]
-struct StopRow {
-    stop_id: String,
-    stop_name: String,
+#[derive(Clone, Deserialize)]
+pub struct StopRow {
+    pub stop_id: String,
+    pub stop_name: String,
     #[serde(default)]
-    stop_desc: String,
-    stop_lat: f64,
-    stop_lon: f64,
+    pub stop_desc: String,
+    pub stop_lat: f64,
+    pub stop_lon: f64,
     #[serde(deserialize_with = "blank_as_default")]
-    location_type: u8,
-    parent_station: String,
+    pub location_type: u8,
+    pub parent_station: String,
     #[serde(deserialize_with = "blank_as_default")]
-    wheelchair_boarding: u8,
-    platform_code: String,
+    pub wheelchair_boarding: u8,
+    #[serde(default)]
+    pub platform_code: String,
 }
 
-#[derive(Deserialize)]
-struct ShapeRow {
-    shape_id: String,
-    shape_pt_lat: f64,
-    shape_pt_lon: f64,
-    shape_pt_sequence: u32,
-    shape_dist_traveled: Option<f64>,
+#[derive(Clone, Deserialize)]
+pub struct ShapeRow {
+    pub shape_id: String,
+    pub shape_pt_lat: f64,
+    pub shape_pt_lon: f64,
+    pub shape_pt_sequence: u32,
+    pub shape_dist_traveled: Option<f64>,
 }
 
-#[derive(Deserialize)]
-struct TripRow {
-    route_id: String,
-    service_id: String,
-    trip_id: String,
-    trip_headsign: String,
+#[derive(Clone, Deserialize)]
+pub struct TripRow {
+    pub route_id: String,
+    pub service_id: String,
+    pub trip_id: String,
+    pub trip_headsign: String,
     #[serde(deserialize_with = "blank_as_default")]
-    direction_id: u8,
-    block_id: String,
-    shape_id: String,
+    pub direction_id: u8,
+    pub block_id: String,
+    pub shape_id: String,
 }
 
-#[derive(Deserialize)]
-struct StopTimeRow {
-    trip_id: String,
-    arrival_time: String,
-    departure_time: String,
-    stop_id: String,
-    stop_sequence: u32,
+#[derive(Clone, Deserialize)]
+pub struct StopTimeRow {
+    pub trip_id: String,
+    #[serde(deserialize_with = "time")]
+    pub arrival_time: Option<ServiceTime>,
+    #[serde(deserialize_with = "time")]
+    pub departure_time: Option<ServiceTime>,
+    pub stop_id: String,
+    pub stop_sequence: u32,
     #[serde(deserialize_with = "blank_as_default")]
-    pickup_type: u8,
+    pub pickup_type: u8,
     #[serde(deserialize_with = "blank_as_default")]
-    drop_off_type: u8,
-    shape_dist_traveled: Option<f64>,
+    pub drop_off_type: u8,
+    pub shape_dist_traveled: Option<f64>,
     #[serde(deserialize_with = "blank_as_default")]
-    timepoint: u8,
+    pub timepoint: u8,
 }
 
-#[derive(Deserialize)]
-struct CalendarRow {
-    service_id: String,
-    monday: u8,
-    tuesday: u8,
-    wednesday: u8,
-    thursday: u8,
-    friday: u8,
-    saturday: u8,
-    sunday: u8,
-    start_date: u32,
-    end_date: u32,
+#[derive(Clone, Deserialize)]
+pub struct CalendarRow {
+    pub service_id: String,
+    pub monday: u8,
+    pub tuesday: u8,
+    pub wednesday: u8,
+    pub thursday: u8,
+    pub friday: u8,
+    pub saturday: u8,
+    pub sunday: u8,
+    pub start_date: u32,
+    pub end_date: u32,
 }
 
-#[derive(Deserialize)]
-struct CalendarDateRow {
-    service_id: String,
-    date: u32,
-    exception_type: u8,
+#[derive(Clone, Deserialize)]
+pub struct CalendarDateRow {
+    pub service_id: String,
+    pub date: u32,
+    pub exception_type: u8,
 }
 
 /// A shape before map matching.
@@ -128,9 +138,47 @@ pub struct Feed {
     /// GTFS `shape_dist_traveled` per pattern stop.
     pub traveled: Vec<Vec<f64>>,
     pub stop_pos: Vec<DVec2>,
+    /// Where trips which begin at a stop stand instead.
+    pub starts: HashMap<StopIx, DVec2>,
 }
 
-fn rows<T: DeserializeOwned>(dir: &mut zip::ZipArchive<File>, name: &str) -> Result<Vec<T>> {
+/// The tables of a feed.
+pub struct Tables {
+    pub version: String,
+    pub routes: Vec<RouteRow>,
+    pub stops: Vec<StopRow>,
+    pub calendar: Vec<CalendarRow>,
+    pub dates: Vec<CalendarDateRow>,
+    /// Where trips which begin at a stop stand instead, by stop ID.
+    pub starts: HashMap<String, DVec2>,
+    pub shapes: Vec<ShapeRow>,
+    pub trips: Vec<TripRow>,
+    pub times: Vec<StopTimeRow>,
+}
+
+impl Tables {
+    pub fn read(zip: impl Read + Seek) -> Result<Self> {
+        let zip = &mut zip::ZipArchive::new(zip)?;
+        Ok(Self {
+            version: rows::<FeedInfo>(zip, "feed_info.txt")?
+                .pop()
+                .map_or(String::new(), |f| f.feed_version),
+            routes: rows(zip, "routes.txt")?,
+            stops: rows(zip, "stops.txt")?,
+            calendar: rows(zip, "calendar.txt")?,
+            dates: rows(zip, "calendar_dates.txt")?,
+            starts: HashMap::new(),
+            shapes: rows(zip, "shapes.txt")?,
+            trips: rows(zip, "trips.txt")?,
+            times: rows(zip, "stop_times.txt")?,
+        })
+    }
+}
+
+fn rows<T: DeserializeOwned>(
+    dir: &mut zip::ZipArchive<impl Read + Seek>,
+    name: &str,
+) -> Result<Vec<T>> {
     let f = dir.by_name(name).with_context(|| name.to_owned())?;
     csv::ReaderBuilder::new()
         .from_reader(f)
@@ -158,17 +206,22 @@ fn days_from_civil(ymd: u32) -> i64 {
 }
 
 impl Feed {
-    pub fn read(path: &Path) -> Result<Self> {
-        let mut zip = zip::ZipArchive::new(File::open(path)?)?;
+    /// Reads today's feed, and restores the lines of `restored_lines.toml`.
+    /// Lists the new times of restored trips in `report`.
+    pub fn read(path: &Path, report: &Path) -> Result<Self> {
+        let mut tables = Tables::read(File::open(path)?)?;
+        fs::write(report, restored::restore(&mut tables)?)?;
+        Self::compile(tables)
+    }
+
+    fn compile(tables: Tables) -> Result<Self> {
         let mut net = Network {
-            feed_version: rows::<FeedInfo>(&mut zip, "feed_info.txt")?
-                .pop()
-                .map_or(String::new(), |f| f.feed_version),
+            feed_version: tables.version,
             ..Default::default()
         };
 
         let mut route_ix = HashMap::new();
-        for r in rows::<RouteRow>(&mut zip, "routes.txt")? {
+        for r in tables.routes {
             route_ix.insert(r.route_id.clone(), RouteIx(net.routes.len() as u32));
             net.routes.push(Route {
                 mode: match r.route_type {
@@ -184,7 +237,8 @@ impl Feed {
             });
         }
 
-        let stop_rows: Vec<_> = rows::<StopRow>(&mut zip, "stops.txt")?
+        let stop_rows: Vec<_> = tables
+            .stops
             .into_iter()
             .filter(|s| s.location_type <= 1)
             .collect();
@@ -192,6 +246,9 @@ impl Feed {
             .iter()
             .enumerate()
             .map(|(i, s)| (s.stop_id.clone(), StopIx(i as u32)))
+            .collect();
+        let starts = (tables.starts.iter())
+            .filter_map(|(id, p)| Some((*stop_ix.get(id)?, *p)))
             .collect();
         let mut stop_pos = Vec::new();
         for s in stop_rows {
@@ -223,7 +280,7 @@ impl Feed {
                 ServiceIx(net.services.len() as u32 - 1)
             })
         };
-        for c in rows::<CalendarRow>(&mut zip, "calendar.txt")? {
+        for c in tables.calendar {
             let s = service(&mut net, &c.service_id);
             let s = &mut net.services[s.ix()];
             s.weekdays = [
@@ -238,7 +295,7 @@ impl Feed {
             .map(|d| d == 1);
             (s.start_date, s.end_date) = (c.start_date, c.end_date);
         }
-        for c in rows::<CalendarDateRow>(&mut zip, "calendar_dates.txt")? {
+        for c in tables.dates {
             let s = service(&mut net, &c.service_id);
             let s = &mut net.services[s.ix()];
             if c.exception_type == 1 {
@@ -249,7 +306,7 @@ impl Feed {
         }
 
         let mut shape_rows: HashMap<String, Vec<(u32, DVec2, f64)>> = HashMap::new();
-        for s in rows::<ShapeRow>(&mut zip, "shapes.txt")? {
+        for s in tables.shapes {
             shape_rows.entry(s.shape_id).or_default().push((
                 s.shape_pt_sequence,
                 geo::project(s.shape_pt_lat, s.shape_pt_lon),
@@ -258,7 +315,7 @@ impl Feed {
         }
 
         let mut times: HashMap<String, Vec<StopTimeRow>> = HashMap::new();
-        for t in rows::<StopTimeRow>(&mut zip, "stop_times.txt")? {
+        for t in tables.times {
             times.entry(t.trip_id.clone()).or_default().push(t);
         }
 
@@ -268,7 +325,7 @@ impl Feed {
         let mut patterns: HashMap<_, PatternIx> = HashMap::new();
         let mut timings: HashMap<Timing, TimingIx> = HashMap::new();
         let mut traveled = Vec::new();
-        let mut trip_rows = rows::<TripRow>(&mut zip, "trips.txt")?;
+        let mut trip_rows = tables.trips;
         trip_rows.sort_by(|a, b| {
             (&a.route_id, a.direction_id, &a.trip_id).cmp(&(
                 &b.route_id,
@@ -367,12 +424,7 @@ impl Feed {
 
             let parsed: Vec<_> = st
                 .iter()
-                .map(|s| {
-                    Some((
-                        ServiceTime::parse(&s.arrival_time)?,
-                        ServiceTime::parse(&s.departure_time)?,
-                    ))
-                })
+                .map(|s| Some((s.arrival_time?, s.departure_time?)))
                 .collect();
             let start = parsed[0].context("trip without a start time")?.1;
             let timing = Timing(fill_times(&parsed, start));
@@ -404,6 +456,7 @@ impl Feed {
             shapes,
             traveled,
             stop_pos,
+            starts,
         })
     }
 }
