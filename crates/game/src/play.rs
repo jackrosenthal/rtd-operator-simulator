@@ -810,7 +810,8 @@ impl Play {
         // Late trips add a line to the clock.
         let clock = ctx.memory(|m| m.area_rect(egui::Id::unique("clock")));
         let top = clock.map_or(top, |r| top.max(r.bottom() + 8.0));
-        hud::messages(ctx, &self.toasts, hint.as_deref(), sim.time, top);
+        let hint = hint.as_deref();
+        hud::messages(ctx, &self.toasts, hint, sim.time, top, self.panel);
         if let Some((text, done)) = sim.prompt() {
             hud::prompt(ctx, &config.bindings, &text, sim.other_prompt(), done);
         }

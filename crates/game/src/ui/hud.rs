@@ -572,8 +572,26 @@ pub fn go(sim: &Sim, b: &Bindings) -> Option<String> {
     })
 }
 
+/// Where the open panel lies.
+fn covered(ctx: &Context, panel: Panel) -> Option<egui::Rect> {
+    let name = match panel {
+        Panel::None => return None,
+        Panel::Terminal => "terminal",
+        Panel::Riders => "riders",
+        Panel::Duties => "duties",
+    };
+    ctx.memory(|m| m.area_rect(Id::unique(name)))
+}
+
 /// `top` is where the toasts begin, in points.
-pub fn messages(ctx: &Context, toasts: &[Toast], hint: Option<&str>, now: f64, top: f32) {
+pub fn messages(
+    ctx: &Context,
+    toasts: &[Toast],
+    hint: Option<&str>,
+    now: f64,
+    top: f32,
+    panel: Panel,
+) {
     if let Some(h) = hint {
         area(ctx, "hint", Align2::CENTER_BOTTOM, vec2(0.0, -16.0), |ui| {
             ui.set_max_width(560.0);
@@ -584,8 +602,12 @@ pub fn messages(ctx: &Context, toasts: &[Toast], hint: Option<&str>, now: f64, t
     if live.is_empty() {
         return;
     }
+    let screen = ctx.content_rect();
+    let right = covered(ctx, panel)
+        .filter(|r| r.center().x > screen.center().x)
+        .map_or(16.0, |r| screen.right() - r.left() + 8.0);
     egui::Area::new(Id::unique("toasts"))
-        .anchor(Align2::RIGHT_TOP, vec2(-16.0, top))
+        .anchor(Align2::RIGHT_TOP, vec2(-right, top))
         .interactable(false)
         .show(ctx, |ui| {
             ui.set_max_width(330.0);
@@ -657,14 +679,7 @@ pub fn speech(
 ) {
     let painter = ctx.layer_painter(egui::LayerId::background());
     let mut screen = ctx.content_rect();
-    let name = match panel {
-        Panel::None => None,
-        Panel::Terminal => Some("terminal"),
-        Panel::Riders => Some("riders"),
-        Panel::Duties => Some("duties"),
-    };
-    let covered = name.and_then(|n| ctx.memory(|m| m.area_rect(Id::unique(n))));
-    if let Some(r) = covered {
+    if let Some(r) = covered(ctx, panel) {
         if r.center().x > screen.center().x {
             screen.max.x = r.left();
         } else {
