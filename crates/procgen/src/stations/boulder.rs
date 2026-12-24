@@ -132,7 +132,7 @@ const BENCHES: [[f32; 2]; 10] = [
     [39.4, -52.0],
 ];
 /// Hanging signs of gates 1 to 4.
-const GATES: [[f32; 2]; 4] = [[43.4, -2.9], [41.3, -24.2], [41.5, -42.9], [40.7, -60.2]];
+const GATES: [[f32; 2]; 4] = [[43.4, -2.9], [41.4, -21.6], [41.5, -42.0], [40.7, -62.4]];
 
 const TEAL: Color = rgb(0x3b8e90);
 const RAIL: Color = rgb(0x5f9fb4);

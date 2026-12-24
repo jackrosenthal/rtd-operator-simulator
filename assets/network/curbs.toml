@@ -237,23 +237,23 @@ line = [
   [40.0172734, -105.2765170],
   [40.0172131, -105.2765082],
   [40.0171900, -105.2764996],
-  [40.0171401, -105.2764697],
-  [40.0170591, -105.2764715],
-  [40.0170222, -105.2764697],
-  [40.0170133, -105.2764675],
-  [40.0169725, -105.2764231],
-  [40.0168930, -105.2764175],
-  [40.0168622, -105.2764160],
-  [40.0168534, -105.2764139],
-  [40.0168153, -105.2763712],
-  [40.0167105, -105.2763678],
+  [40.0171624, -105.2764771],
+  [40.0170813, -105.2764790],
+  [40.0170444, -105.2764771],
+  [40.0170355, -105.2764750],
+  [40.0169799, -105.2764256],
+  [40.0169004, -105.2764200],
+  [40.0168697, -105.2764185],
+  [40.0168608, -105.2764164],
+  [40.0167966, -105.2763650],
+  [40.0166918, -105.2763615],
   [40.0166732, -105.2763389],
 ]
 road = 10.0
 walk = 24.0
 surface = "Concrete"
 confidence = "inferred"
-source = "RTD station diagram, scaled to the walls in DRAPP 2022 and Esri"
+source = "RTD station diagram, scaled to the walls in DRAPP 2022 and Esri; photo of coaches at the gates, December 2016"
 
 [[curb]]
 place = "Hall, east side"
@@ -544,29 +544,29 @@ source = "RTD station diagram"
 [[bay]]
 stop_id = "26100"
 place = "Gate 2"
-front = [40.0170232, -105.2764537]
+front = [40.0170455, -105.2764612]
 heading = 181.7
-sign = [40.0170385, -105.2764813]
+sign = [40.0170608, -105.2764888]
 confidence = "inferred"
-source = "RTD station diagram"
+source = "RTD station diagram; photo of coaches at the gates, December 2016"
 
 [[bay]]
 stop_id = "26101"
 place = "Gate 3"
-front = [40.0168638, -105.2764002]
+front = [40.0168712, -105.2764027]
 heading = 179.7
-sign = [40.0168760, -105.2764250]
+sign = [40.0168834, -105.2764275]
 confidence = "inferred"
-source = "RTD station diagram"
+source = "RTD station diagram; photo of coaches at the gates, December 2016"
 
 [[bay]]
 stop_id = "26102"
 place = "Gate 4"
-front = [40.0167157, -105.2763521]
+front = [40.0166970, -105.2763458]
 heading = 181.0
-sign = [40.0167229, -105.2763834]
+sign = [40.0167042, -105.2763771]
 confidence = "inferred"
-source = "RTD station diagram"
+source = "RTD station diagram; photo of coaches at the gates, December 2016"
 
 [[bay]]
 stop_id = "26110"

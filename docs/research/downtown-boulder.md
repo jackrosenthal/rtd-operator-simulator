@@ -60,6 +60,12 @@ corner of a bus at Gates A to D reaches `u` 11.0 to 11.6.
   photos.  No photo of the curbs from above exists, since the garage covers them.
   Gate 4's curb is drawn 1 m longer than in the diagram, so that the drive
   wheels of a 45 ft coach stand beside the curb.
+  Gates 2, 3, and 4 stand 2.55 and 0.85 north, and 2.15 south, of their places in
+  the diagram, i.e., 19.4, 20.0, and 19.9 apart.  In a [photo of December 28,
+  2016][coaches], the rears of the coaches at Gates 2, 3, and 4 stand about 20
+  apart, within 1.  At the 18.3 and 16.9 of the diagram, a 45 ft coach
+  could not leave Gate 2 or 3 past another, even with the wheels turned as far as
+  possible to the left, as the Trailblazer asks.  Now 0.4 and 0.7 remain.  **I**
 
 ## Shelters, benches, and cans
 
@@ -99,3 +105,4 @@ A to D stand under the arcade of the building, without shelters.
 | Street | Rises about 1.2 from Canyon Boulevard to Walnut Street | M |
 
 [dbs]: https://bouldercolorado.gov/projects/downtown-boulder-station-improvements-project
+[coaches]: https://commons.wikimedia.org/wiki/File:Boulder_Bus_Station_(31410622153).jpg
