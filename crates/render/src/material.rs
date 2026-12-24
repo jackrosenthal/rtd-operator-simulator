@@ -180,7 +180,8 @@ pub enum Shading {
     CarPaint {
         flake: f32,
     },
-    /// Two-sided and translucent.  `wind` is sway in meters at 10 m/s.
+    /// Translucent.  Leaves on cards with a picture show both sides, and a crown
+    /// without a picture is solid.  `wind` is sway in meters at 10 m/s.
     Foliage {
         translucency: f32,
         wind: f32,
@@ -511,10 +512,22 @@ impl Material {
         match self.shading {
             Shading::Glass { .. } => Bucket::Glass,
             Shading::Decal { .. } => Bucket::Decal,
-            Shading::Foliage { .. } | Shading::Grass { .. } => Bucket::Cutout,
-            _ if self.alpha_test || self.double_sided => Bucket::Cutout,
+            Shading::Grass { .. } => Bucket::Cutout,
+            _ if self.has_holes() || self.has_back() => Bucket::Cutout,
             _ => Bucket::Opaque,
         }
+    }
+
+    fn is_leafy(&self) -> bool {
+        matches!(self.shading, Shading::Foliage { .. }) && self.color_map.is_some()
+    }
+
+    fn has_holes(&self) -> bool {
+        self.alpha_test || self.is_leafy()
+    }
+
+    fn has_back(&self) -> bool {
+        self.double_sided || self.is_leafy()
     }
 
     pub(crate) fn pack(&self) -> GpuMaterial {
@@ -572,14 +585,8 @@ impl Material {
         };
         for (bit, on) in [
             (4, self.weathered),
-            (
-                8,
-                self.alpha_test || matches!(self.shading, Shading::Foliage { .. }),
-            ),
-            (
-                16,
-                self.double_sided || matches!(self.shading, Shading::Foliage { .. }),
-            ),
+            (8, self.has_holes()),
+            (16, self.has_back()),
             (32, self.surface.is_some_and(Surface::is_loose)),
             (1 << 16, self.plowed),
             (1 << 17, self.cracked),

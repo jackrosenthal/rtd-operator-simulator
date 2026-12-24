@@ -450,6 +450,7 @@ impl Skins {
                     translucency: 0.9,
                     wind: 0.0,
                 },
+                double_sided: true,
                 ..Material::plain(srgb(0xf4f8fa), 0.12)
             }),
             cloth: plain("union-cloth", &|_| Material {
