@@ -7,6 +7,7 @@ use glam::{DVec2, DVec3, I64Vec2};
 use rand::{Rng, RngExt, SeedableRng};
 use rand_distr::StandardNormal;
 use rand_pcg::Pcg32;
+use rtd_core::curbs::{Bay, measured};
 use rtd_core::network::{Mode, Network, ShapeIx, Stop};
 use rtd_core::time::ServiceTime;
 use rtd_core::world::{RoadClass, RoadGraph};
@@ -627,7 +628,17 @@ impl Traffic {
             let (p, t) = track.line.at(x);
             let p = p + (t.perp() * aside).extend(0.0);
             let mut body = sections(&day, v, p, t.to_angle());
-            lay(&mut body, &track, x, aside);
+            match slant(&track, x) {
+                Some(bay) if stands => {
+                    let mut p = p;
+                    for s in &mut body {
+                        s.pose.position = p;
+                        s.pose.heading = bay.along.to_angle();
+                        p -= (bay.along * s.length).extend(0.0);
+                    }
+                }
+                _ => lay(&mut body, &track, x, aside),
+            }
             let hit = body.iter().any(|s| {
                 // Leave room to pull out.
                 let mut long = s.rect();
@@ -776,8 +787,13 @@ impl Traffic {
         (edge - left).clamp(-5.0, 0.0)
     }
 
-    /// The same, with the bays along busways.
+    /// The same, with bays.
     fn berth(&mut self, track: &Track, x: f64, world: &World) -> f64 {
+        if let Some(bay) = slant(track, x) {
+            let (p, t) = track.line.at(x);
+            let across = t.perp();
+            return (bay.front - p.truncate()).perp_dot(bay.along) / across.perp_dot(bay.along);
+        }
         let street = track.limit(x).1.and_then(|r| self.streets.street(r));
         if street.is_some_and(|s| s.class == RoadClass::Busway) {
             -bay(track, x, world)
@@ -1308,6 +1324,14 @@ enum Change {
     TurnAround,
     JoinTrip,
     Vanish,
+}
+
+/// The measured bay of a stop on a track.  The track follows the front axle, so
+/// the track has turned out of the bay where the front of the bus stands.
+fn slant(track: &Track, x: f64) -> Option<&'static Bay> {
+    let p = track.line.at(x).0.truncate();
+    let mut bays = measured().bays.iter();
+    bays.find(|b| b.mark().distance(p) < 2.5)
 }
 
 /// Meters to the right of a busway's lane where a bus stands at the curb.
