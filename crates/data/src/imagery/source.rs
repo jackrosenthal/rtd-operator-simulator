@@ -260,7 +260,7 @@ fn pooled<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     POOL.install(f)
 }
 
-/// Names of the DRAPP files by column and row of the lattice.
+/// Names of the 3 in DRAPP files by column and row of the lattice.
 fn drapp_files(dir: &Path) -> Result<HashMap<(i32, i32), String>> {
     let path = dir.join("index.json");
     if !path.exists() {
@@ -295,7 +295,9 @@ fn drapp_files(dir: &Path) -> Result<HashMap<(i32, i32), String>> {
         store(&path, &serde_json::to_vec(&rows)?)?;
     }
     let rows: Vec<(String, Vec<String>)> = serde_json::from_slice(&fs::read(&path)?)?;
+    // Files with 6 in and 1 ft pixels cover more ground than one cell.
     rows.into_iter()
+        .filter(|(_, v)| v[0].parse() == Ok(DRAPP_FEET))
         .map(|(key, v)| {
             let corner = DVec2::new(v[4].parse()?, v[5].parse()?);
             let q = (corner - DRAPP_ORIGIN) / DRAPP_FEET / f64::from(DRAPP_SIZE);
