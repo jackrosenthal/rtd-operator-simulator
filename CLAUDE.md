@@ -10,26 +10,24 @@ Several agents work at once, each in a git worktree with a branch.  `main` is
 checked out in the root worktree (the first line of `git worktree list`).
 
 - Stay inside the crates and files your task names.  When a shared type in
-  `rtd-core` must change, make the smallest change, and merge that change
+  `rtd-core` must change, make the smallest change, and send that change
   early.
-- Merge often.  Commit, `git rebase main`, run the checks below, and then
-  fast-forward `main` under the lock:
+- Do not merge into `main`.  The project manager stacks finished branches and
+  runs the full checks once for all of them.  When your work is finished:
+  1. Rebase once on `main`, and run the checks below for the crates you changed.
+  2. Read `git diff --stat main`: every file listed must be one you meant to
+     change.  Squash with `git rebase`, not `git reset --soft main`, which
+     undoes others' work when `main` has moved.
+  3. Send the project manager the branch and the commit, then leave the branch
+     alone.  When `main` moves, do not rebase or test again.
+- Never force, reset, or edit files in the root worktree.
+- After your work reaches `main`, delete your worktree and branch as your last
+  command:
 
   ```sh
   ROOT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-  flock "$ROOT/.git/merge.lock" git -C "$ROOT" merge --ff-only "$(git branch --show-current)"
-  ```
-
-  When the fast-forward fails, `main` moved: rebase, rerun the checks, and
-  retry.  Never force, reset, or edit files in the root worktree.
-- Before each merge, read `git diff --stat main`: every file listed must be one
-  you meant to change.  Squash with `git rebase`, not `git reset --soft main`,
-  which undoes others' work when `main` has moved.
-- After the final merge, delete your worktree and branch as your last command:
-
-  ```sh
   WT=$(git rev-parse --show-toplevel); B=$(git branch --show-current)
-  cd "$ROOT" && git worktree remove --force "$WT" && git branch -d "$B"
+  cd "$ROOT" && git worktree remove --force "$WT" && git branch -D "$B"
   ```
 
 - Do not push.
@@ -38,12 +36,16 @@ checked out in the root worktree (the first line of `git worktree list`).
 
 ```sh
 cargo fmt --check
-cargo clippy -p <crate> --all-targets -- -D warnings
-cargo test -p <crate>
+scripts/slot.sh cargo clippy -p <crate> --all-targets -- -D warnings
+scripts/slot.sh cargo test -p <crate>
 ```
 
-Check every crate you changed, plus the crates which depend on a changed
-interface.
+Start every build with `scripts/slot.sh`, which waits for one of four slots
+shared by all worktrees.  Build a program in a slot, and run the program outside
+the slot.  Run one build at a time in each worktree.
+
+While working, check only the crates you changed.  The project manager's check
+covers the crates which depend on them.
 
 Keep commands quick.  Build only the packages you need, and run commands
 which do not share a target directory lock side by side.  Write measurement
