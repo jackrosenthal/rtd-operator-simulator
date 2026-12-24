@@ -15,6 +15,7 @@ pub mod street;
 pub mod surface;
 pub mod turns;
 pub mod written;
+pub mod yield_light;
 
 use std::f64::consts::FRAC_PI_2;
 use std::path::PathBuf;
@@ -190,6 +191,7 @@ pub struct Sim {
     before: Vec<(DVec3, DQuat)>,
     pub controls: Controls,
     pub engine_on: bool,
+    pub yield_light: yield_light::YieldLight,
     pub leg: Leg,
     /// Every turn of the leg, in order.
     pub turns: Vec<Step>,
@@ -365,6 +367,7 @@ impl Sim {
             before: Vec::new(),
             controls,
             engine_on: true,
+            yield_light: Default::default(),
             leg: Leg {
                 kind: LegKind::Trip(trip),
                 line,
@@ -902,6 +905,7 @@ impl Sim {
                 bus.set_engine_running(self.engine_on);
                 let floor = floor(self.world.as_ref(), line, self.dist, &self.grip, &self.lift);
                 bus.step(&self.controls, &floor);
+                self.yield_light.step(bus.state());
             }
             (Player::Train(train), Line::Rail(track)) => {
                 let rails = Rails {

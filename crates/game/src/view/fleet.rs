@@ -16,7 +16,7 @@ use super::displays::{Lapse, Signs};
 use super::shop::Product;
 use crate::sim::cabin::steering;
 use crate::sim::street::rotation;
-use crate::sim::{PLAYER, Sim};
+use crate::sim::{PLAYER, Sim, yield_light};
 
 /// Doors, wheels, and lamps of buses farther away stay as they are.
 const LIVELY: f64 = 220.0;
@@ -321,6 +321,7 @@ impl Unit {
         c.blinker = blinker(v);
         let model = &self.product.model;
         let state = self.car.state(&self.spec, s);
+        yield_light::show(&mut self.signals, yield_light::pulls_out(state.speed));
         let pose = self.animator.update(model, &state, c, &self.signals, dt);
         self.placed.update(scene, transform, &pose);
         if away < SIGNS {

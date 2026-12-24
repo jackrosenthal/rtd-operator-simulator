@@ -15,7 +15,7 @@ use super::consist::Car;
 use super::displays::Shown;
 use super::shop::Product;
 use crate::devices::{Devices, Screen};
-use crate::sim::{PLAYER, Player, Sim};
+use crate::sim::{PLAYER, Player, Sim, yield_light};
 
 /// Riders lower the front rack with the first bike, and fold the empty rack.
 fn rack_down(sim: &Sim) -> bool {
@@ -120,6 +120,7 @@ impl Modeled {
         let lowered = self.signals.readings.entry("bike_rack".into()).or_default();
         let goal = if rack_down(sim) { 1.0 } else { 0.0 };
         *lowered += (goal - *lowered).clamp(-dt / 1.1, dt / 1.1);
+        yield_light::show(&mut self.signals, sim.yield_light.on(sim.controls.blinker));
         let count = self.trailers.len() + 1;
         Car { index: 0, count }.equip(&sim.spec, &mut self.signals);
         self.pose =

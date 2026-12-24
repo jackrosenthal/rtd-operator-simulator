@@ -21,7 +21,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 
 | Article | Procedure | State |
 |---|---|---|
-| 79 | Yield-to-bus light: full stop, doors cycled, and left signal | Open |
+| 79 | Yield-to-bus light: full stop, doors cycled, and left signal | Built; more drivers yield to the light: open |
 | 33, 66 | Following distance, longer in rain and with standing customers | Open |
 | 16 | Wait behind a bus at a shared stop, and then pull forward | Open |
 | 2 (4B) | Second stop for a customer who is blind | Open |
