@@ -388,11 +388,17 @@ pub enum LineKind {
     Fence,
     Wall,
     RetainingWall,
-    SoundWall { feet: u8, wood: bool },
+    SoundWall {
+        feet: u8,
+        wood: bool,
+    },
     GuardRail,
     Hedge,
     PowerLine,
-    Stream,
+    /// Without water from fall to spring, e.g., an irrigation canal.
+    Stream {
+        dry: bool,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

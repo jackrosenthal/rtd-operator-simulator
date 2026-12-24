@@ -174,7 +174,7 @@ fn line_size(kind: LineKind) -> Option<(f64, f64)> {
         LineKind::SoundWall { feet, .. } => (0.15, f64::from(feet) * 0.3048),
         LineKind::GuardRail => (0.15, 0.8),
         LineKind::Hedge => (0.4, 1.5),
-        LineKind::PowerLine | LineKind::Stream => return None,
+        LineKind::PowerLine | LineKind::Stream { .. } => return None,
     })
 }
 

@@ -1,7 +1,7 @@
 //! Rock cuts beside mountain roads, and beds of creeks and drains.
 
 use glam::{Affine3A, DVec2, Vec2, Vec3};
-use rtd_core::geo::{TILE_SIZE, unproject};
+use rtd_core::geo::unproject;
 use rtd_core::world::{EdgeIx, Tile};
 use rtd_render::MeshData;
 use rtd_world::surface::ribbon::{self, Ribbon, street};
@@ -70,7 +70,7 @@ pub fn build(
         let seed = hash(origin.x as i64, origin.y as i64, i as u64);
         if mountain {
             creek(&mut chunks, c, seed, ground, m);
-        } else if flows(c) {
+        } else if !c.dry {
             rill(&mut chunks, c, m);
         }
     }
@@ -651,14 +651,6 @@ fn crag(
         let tip = (top, Vec3::ZERO, grid[k].2);
         face(b, [grid[k], grid[k + 1], tip, tip], 1.0, m);
     }
-}
-
-/// Whether a line on the plains is a creek, and not a drain, which stays dry
-/// between storms.  The map does not say, but creeks run on past the tile.
-fn flows(c: &Creek) -> bool {
-    let border = |p: DVec2| p.min_element().min(TILE_SIZE - p.max_element()) < 10.0;
-    let ends = [c.p[0], c.p[c.p.len() - 1]];
-    ends.into_iter().all(border) && ends[0].distance(ends[1]) > 200.0
 }
 
 /// A creek on the plains: shallow, narrow, and winding.

@@ -673,8 +673,17 @@ pub fn lines(input: &Inputs, grader: &Grader) -> Result<HashMap<TileId, Vec<Line
             Some("hedge") => LineKind::Hedge,
             _ => match (t.get("power"), t.get("waterway")) {
                 (Some("line" | "minor_line"), _) => LineKind::PowerLine,
-                (_, Some("stream" | "ditch" | "drain" | "canal" | "river")) if !t.has("tunnel") => {
-                    LineKind::Stream
+                (_, Some(k @ ("stream" | "ditch" | "drain" | "canal" | "river")))
+                    if !t.has("tunnel") =>
+                {
+                    let seasonal = ["intermittent", "seasonal"];
+                    LineKind::Stream {
+                        // Irrigation ends in October, but this canal fills
+                        // Standley Lake from November to March.
+                        dry: matches!(k, "ditch" | "drain" | "canal")
+                            && !t.is("name", "Croke Canal")
+                            || seasonal.iter().any(|s| t.get(s).is_some_and(|v| v != "no")),
+                    }
                 }
                 _ => continue,
             },

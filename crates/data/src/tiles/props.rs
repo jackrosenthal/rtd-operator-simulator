@@ -973,7 +973,7 @@ fn creeks(lines: &[Line]) -> impl Fn(DVec2) -> f64 {
         lines
             .iter()
             .enumerate()
-            .filter(|(_, l)| l.kind == LineKind::Stream)
+            .filter(|(_, l)| matches!(l.kind, LineKind::Stream { .. }))
             .map(|(i, l)| {
                 let p = l.points.iter();
                 let p: Vec<DVec2> = p.map(|p| DVec2::new(p[0] as f64, p[1] as f64)).collect();

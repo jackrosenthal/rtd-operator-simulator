@@ -16,6 +16,7 @@ pub struct Creek {
     pub z: Vec<f64>,
     /// Half the water's width.
     pub half: f64,
+    pub dry: bool,
 }
 
 const STEP: f64 = 4.0;
@@ -32,11 +33,16 @@ pub fn creeks(tile: &Tile, height: Option<&dyn Fn(DVec2) -> f64>) -> Vec<Creek> 
     let mountains = height.is_some();
     tile.lines
         .iter()
-        .filter(|l| l.kind == LineKind::Stream)
         .filter_map(|l| {
+            let LineKind::Stream { dry } = l.kind else {
+                return None;
+            };
             let line: Vec<DVec2> = l.points.iter().map(|&p| xy(p) - origin).collect();
             let height = |p| height.map_or_else(|| elevation(&tile.terrain, p), |h| h(p));
-            let creek = creek(&line, height)?;
+            let creek = Creek {
+                dry,
+                ..creek(&line, height)?
+            };
             // Gulches carry water for a few days in spring.
             let fall = (creek.z[0] - creek.z[creek.z.len() - 1]).abs();
             let length = cumulative(&creek.p).last().copied()?;
@@ -100,6 +106,7 @@ fn creek(line: &[DVec2], height: impl Fn(DVec2) -> f64) -> Option<Creek> {
         p,
         z,
         half,
+        dry: false,
     })
 }
 
