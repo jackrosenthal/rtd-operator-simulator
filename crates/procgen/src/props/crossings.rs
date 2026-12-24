@@ -10,6 +10,7 @@ use super::items::{CONTACT, Item, REACH};
 use super::{CrossingGate, Site};
 use crate::buildings::skyway::decks;
 use crate::kit::{Builder, Skin, rgb};
+use crate::stations::{self, freeride};
 use crate::structures::BEAM;
 
 pub(super) fn gate(s: &mut Site, at: Vec3, heading: f32) {
@@ -59,6 +60,8 @@ pub(super) fn catenary(s: &mut Site) {
         .iter()
         .filter(|p| matches!(p.kind, PropKind::CatenaryPole))
         .map(|p| Vec2::new(p.pos[0], p.pos[1]))
+        .filter(|&p| !freeride::replaces_mast(p))
+        .chain(freeride::masts(s))
         .collect();
     let mut poles: Vec<(Vec3, bool)> = Vec::new();
     for &p in &mapped {
@@ -133,12 +136,13 @@ pub(super) fn catenary(s: &mut Site) {
         );
     }
     for (p, commuter) in poles {
+        let p = stations::street(p);
         let tracks = s.streets.tracks(p.truncate(), 6.5);
         let heading = tracks.first().map_or(0.0, |t| {
             let d = t.point.truncate() - p.truncate();
             d.y.atan2(d.x)
         });
-        let white = crate::stations::freeride::platforms(p.truncate());
+        let white = freeride::platforms(p.truncate());
         s.add(Item::Mast { commuter, white }, p, heading);
         let mut arms: Vec<Vec2> = Vec::new();
         for t in &tracks {

@@ -64,6 +64,9 @@ const LAMPS: [[f32; 2]; 5] = [
     [78.9, 18.1],
 ];
 
+/// Feet of the masts for Track 11's wire, which spans the canopy.
+const MASTS: [[f32; 2]; 2] = [[-22.9, 11.7], [28.7, 12.2]];
+
 /// World position of a place.
 fn world(q: Vec2) -> Vec2 {
     ground::world(q.as_dvec2()).as_vec2()
@@ -84,10 +87,15 @@ fn rail_side(a: f32) -> f32 {
     12.85 + (a - 10.0) * 0.127
 }
 
+/// Middle of Track 11 in aerial photos.
+fn track_11(a: f32) -> f32 {
+    10.15 + (a + 14.0) * 0.126
+}
+
 /// Moves a place measured from aerial photos to where the place stands beside
 /// the map's Track 11, which lies about a meter off.
 fn beside_track(s: &Site, q: Vec2) -> Vec2 {
-    let real = 10.15 + (q.x + 14.0) * 0.126;
+    let real = track_11(q.x);
     let map = s.streets.tracks(world(Vec2::new(q.x, real)), 5.0);
     let shift = map
         .first()
@@ -99,6 +107,21 @@ fn beside_track(s: &Site, q: Vec2) -> Vec2 {
 pub(crate) fn platforms(p: Vec2) -> bool {
     let q = place(p);
     (-24.0..125.0).contains(&q.x) && (0.0..14.0).contains(&(q.y - rail_side(q.x) + 3.0))
+}
+
+/// Whether a mast stands where [`masts`] has the real ones.
+pub(crate) fn replaces_mast(p: Vec2) -> bool {
+    let q = place(p);
+    (-35.0..50.0).contains(&q.x) && (q.y - track_11(q.x)).abs() < 4.0
+}
+
+pub(crate) fn masts(s: &Site) -> Vec<Vec2> {
+    if TileId::containing(ORIGIN) != s.input.tile.id {
+        return Vec::new();
+    }
+    MASTS
+        .map(|q| world(beside_track(s, Vec2::from(q))))
+        .to_vec()
 }
 
 /// Whether this model draws a building: the canopy, sheds, and shafts, which
