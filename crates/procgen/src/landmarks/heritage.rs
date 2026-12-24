@@ -1970,9 +1970,9 @@ pub fn olde_town_water_tower(s: &mut Stage) {
                 ],
             );
         }
-        let ink = |h| Text::new(Font::Sans, h, rgb(0x2b2a33));
-        wrapped(s, ink(1.0), Vec3::Z * 37.5, r, a, 5.4, "Olde Town");
-        wrapped(s, ink(1.35), Vec3::Z * 35.4, r, a, 5.7, "ARVADA");
+        let ink = |h| Text::new(Font::Poster, h, rgb(0x1c1b28));
+        wrapped(s, ink(1.5), Vec3::Z * 37.4, r, a, 5.4, "Olde Town");
+        wrapped(s, ink(2.1), Vec3::Z * 35.1, r, a, 5.7, "ARVADA");
     }
 }
 
