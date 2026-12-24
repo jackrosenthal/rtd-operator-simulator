@@ -380,11 +380,12 @@ impl People {
             let below = |r: &&Rider| r.journey.vehicle == Some(PLAYER) && r.bike_below() == Some(i);
             for (n, r) in sim.riders.riders().iter().filter(below).enumerate() {
                 let Some(prop) = bicycle(r) else { continue };
-                // On the side, wheels toward the rear.
-                let lies = Vec3::new(1.0, 0.5, 0.2 + 0.2 * n as f32);
+                // On the side, wheels toward the rear, resting on a pedal and
+                // an end of the handlebar.
+                let lies = Vec3::new(1.0, 0.5, 0.05 + 0.2 * n as f32);
                 let lies = Transform::new(
                     at.position + (at.rotation * lies).as_dvec3(),
-                    at.rotation * Quat::from_rotation_x(FRAC_PI_2),
+                    at.rotation * Quat::from_rotation_x(FRAC_PI_2 - 0.3),
                 );
                 all.push((number(r.id, 15), prop, lies));
             }
