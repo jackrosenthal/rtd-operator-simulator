@@ -252,6 +252,7 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
         bays: h.bays,
         round: h.round,
         post: ring[0],
+        sky: if h.sunk { 40 } else { 120 },
         lane: &|q| bus(q, 4.6),
     };
     // Buses turn into the airport's hall.

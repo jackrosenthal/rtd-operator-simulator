@@ -291,8 +291,9 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
         let o = vec2f(cos(a), sin(a)) * r;
         let near = c.xy + o * 0.7 * per_meter;
         let gap = (textureSampleLevel(precipitation_map, point_sampler, near, 0) - c.z) * frame.precipitation_depth;
-        // High covers hide a smaller share of the sky, so look farther out.
-        let far = c.xy + o * (0.7 + max(gap, 0.0) * 0.5) * per_meter;
+        // High covers hide a smaller share of the sky, so look farther out,
+        // but not above a hall, where the map shows the top of a building.
+        let far = c.xy + o * (0.7 + clamp(gap, 0.0, 10.0) * 0.5) * per_meter;
         let top = (textureSampleLevel(precipitation_map, point_sampler, far, 0) - c.z) * frame.precipitation_depth;
         let covered = smoothstep(0.1, 0.4, top);
         open += 1.0 - covered;
@@ -304,11 +305,16 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
     // Little light finds the way around a small roof, and less under a wide one.
     var around = 0.0;
     if open < 1.0 {
-        // More comes in below a bridge, whose sides are open, than in a garage
-        // or a hall.  Ceilings below ground are as far under the street as a
-        // road is under a bridge, so only what faces up counts.
-        let high = smoothstep(3.5, 5.5, height) * smoothstep(11.0, 8.0, height) * smoothstep(0.0, 0.5, n.z);
-        around = mix(0.12, 0.3, high) * saturate(open_ring(c.xyz, 36.0, samples(8, 3), noise) * 1.4 - mix(0.2, 0.0, high));
+        // More comes in below a bridge, whose sides are open, than under a low
+        // roof.  Ceilings below ground are as far under the street as a road is
+        // under a bridge, so only what faces up counts.
+        let high = smoothstep(3.5, 5.5, height) * smoothstep(0.0, 0.5, n.z);
+        // A street level with the top of a wall lights neither the wall nor the
+        // ceiling below.
+        let drop = saturate(1.0 - 2.0 * n.z) / frame.precipitation_depth;
+        // Without a threshold, which would turn grain into specks.
+        let ring = open_ring(c.xyz - vec3f(0.0, 0.0, drop), 36.0, samples(8, 3), noise);
+        around = mix(0.12, 0.4, high) * smoothstep(0.0, 0.9, ring);
     }
     let fade = smoothstep(0.85, 0.98, edge) * (1.0 - state.roof);
     return vec2f(mix(max(open, around + open * 0.9), 1.0, fade), through * (1.0 - fade));

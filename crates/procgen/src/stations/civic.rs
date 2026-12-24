@@ -101,6 +101,7 @@ fn hall(site: &mut Site) {
         bays: [9.0, 9.0],
         round: true,
         post: line[0],
+        sky: 40,
         lane: &|q| {
             let q = q + shift;
             streets

@@ -152,7 +152,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
         if !indoor && s.model != MODEL_FOLIAGE && cover.x < 1.0 {
             // Halls and tunnels, whose walls hide the ground outside, bake a
             // smaller share of the sky than girders do.
-            let outside = smoothstep(0.2, 0.45, sky) * (1.0 - state.roof);
+            let outside = smoothstep(0.2, 0.45, sky);
             // Daylight finds the way in where open ground is near.
             let ground = min(cover.x * 5.0, 0.6) * (1.0 - cover.x) * saturate(0.5 - s.normal.z);
             leaked += sh_irradiance(vec3f(0.0, 0.0, -1.0)) * ground * outside;
@@ -233,7 +233,7 @@ fn fs(in: Screen) -> @location(0) vec4f {
             if s.model == MODEL_SKIN { irradiance *= vec3f(1.06, 1.0, 0.97); }
             // Light that comes in has met floors, seats, and walls, and cameras
             // balance some of the blue out of shade.
-            irradiance = mix(irradiance, vec3f(luminance(irradiance)), select(0.25, 0.55, indoor));
+            irradiance = mix(irradiance, vec3f(luminance(irradiance)), select(mix(0.25, 0.6, covered), 0.55, indoor));
             reach = saturate(luminance(glow_mean(glow)) / max(luminance(around), 1e-6));
             // The probes already count the buildings that the bake counted.
             if !indoor { sky = mix(sky, 1.0, 0.5 * smoothstep(0.1, 0.5, sky)); }

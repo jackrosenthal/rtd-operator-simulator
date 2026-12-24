@@ -223,6 +223,7 @@ fn garage(site: &mut Site, g: &Garage, world: &[Vec2], center: Vec2) {
         bays: [13.0, g.step.length() * 3.0],
         round: false,
         post: g.first - g.step / 2.0 - shift,
+        sky: 40,
         lane: &|_| false,
     };
     let across = g.step.normalize();

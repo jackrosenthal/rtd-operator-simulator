@@ -24,6 +24,9 @@ pub(super) struct Shell<'a> {
     pub round: bool,
     /// A point between lanes, on a line of columns.
     pub post: Vec2,
+    /// Share of the sky indoors: at most 50 where walls keep daylight out, and
+    /// about 120 where daylight fills the hall.
+    pub sky: u8,
     /// Where buses drive, clear of columns.
     pub lane: &'a dyn Fn(Vec2) -> bool,
 }
@@ -60,19 +63,19 @@ pub(super) fn shell(
         let holes = cuts(a, (e - a) / len, len);
         for h in &holes {
             if h.start > u {
-                pier(b, s.wall, &f, u..h.start, -3.0..top);
+                pier(b, s, &f, u..h.start, -3.0..top);
             }
-            pier(b, s.wall, &f, h.clone(), height..top);
+            pier(b, s, &f, h.clone(), height..top);
             u = h.end;
         }
         if u < len {
-            pier(b, s.wall, &f, u..len, -3.0..top);
+            pier(b, s, &f, u..len, -3.0..top);
         }
     }
     let sky = b.sky;
     let poly = polygon(s.ring);
     b.floor(Surface::RoofGravel, &poly, s.roof[1], true);
-    b.sky = 40;
+    b.sky = s.sky;
     b.floor(
         Skin::from(Surface::ConcreteWall).shaded(0.45),
         &poly,
@@ -141,8 +144,12 @@ pub(super) fn shell(
     b.sky = sky;
 }
 
-fn pier(b: &mut Builder, k: Skin, f: &Frame, u: Range<f32>, v: Range<f32>) {
-    b.bar(k, f, u.start, u.end, v.start, v.end, -0.3, 0.0, skip::TOP);
+fn pier(b: &mut Builder, s: &Shell, f: &Frame, u: Range<f32>, v: Range<f32>) {
+    let omit = skip::TOP | skip::BACK;
+    b.bar(s.wall, f, u.start, u.end, v.start, v.end, -0.3, 0.0, omit);
+    b.shaded(s.sky, |b| {
+        b.rect(s.wall, &f.flipped(), -u.end, -u.start, v.start, v.end, 0.3);
+    });
 }
 
 /// Ribs under the roof, cut where the footprint ends.
