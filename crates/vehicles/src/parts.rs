@@ -829,6 +829,10 @@ impl Leaf {
             b.sheet(&f, &low, t + 0.002, rim(0.001, 0.003));
             b.set(self.frame.0, self.frame.1);
         }
+        // The livery covers only the outer face.
+        if self.frame.0 == Mat::Paint {
+            b.set(Mat::Satin, 0x242629);
+        }
         b.within(Affine3A::from_rotation_z(PI), |b| {
             let mirror = |r: &Region| Region::polygon(r.shapes[0][0].iter().map(|p| v2(-p.x, p.y)));
             b.sheet(&f, &mirror(&outer).minus(&mirror(&glass)), t, rim(0.003, t));
