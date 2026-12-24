@@ -104,6 +104,10 @@ fn footprint(mut outer: Vec<DVec2>, mut holes: Vec<Vec<DVec2>>) -> Option<Footpr
 pub fn osm_kind(t: &Tags) -> Option<BuildingKind> {
     use BuildingKind::*;
     let b = t.get("building").or_else(|| t.get("building:part"))?;
+    // Mappers tag some post offices as warehouses.
+    if t.is("amenity", "post_office") {
+        return Some(Civic);
+    }
     let kind = match b {
         "house" | "detached" | "semidetached_house" | "terrace" | "bungalow" | "static_caravan"
         | "cabin" | "farm" | "townhouse" => House,
