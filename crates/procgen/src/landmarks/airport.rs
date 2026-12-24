@@ -778,7 +778,8 @@ fn podium(s: &mut Stage, f: &Frame, x: &Glazing) {
         if far {
             continue;
         }
-        for d in [-26.0f32, -34.0, -41.0] {
+        // Buses pass 38 to 45 m north of the middle.
+        for d in [-26.0f32, -36.2] {
             for u in [30.0, 53.0, 76.0f32] {
                 let foot = f.at(u * side, -1.0, d);
                 b.tube(stone, foot, foot + Vec3::Z * 20.0, 0.6, 0.6, 8, false);

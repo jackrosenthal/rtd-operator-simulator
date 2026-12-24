@@ -142,8 +142,10 @@ pub fn draw(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) -> bool {
             true
         }
         BuildingKind::Civic | BuildingKind::Other if l.src.min_height < 0.5 => {
+            let raised = crate::stations::raised(l.src);
             for w in &l.walls {
-                bands(b, c.palette, &w.f, w.len, w.low - 0.3, l.height);
+                let low = if raised { 0.0 } else { w.low - 0.3 };
+                bands(b, c.palette, &w.f, w.len, low, l.height);
             }
             let wall = panels(c.palette);
             commercial::top(c, b, l, wall, wall, 0.8, d);
