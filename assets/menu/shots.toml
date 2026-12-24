@@ -133,6 +133,8 @@ bearings = [343, 352]
 id = "sixteenth-street"
 caption = "{route}, 16th Street at the Daniels & Fisher Tower"
 time = "sunset-50"
+# Snow leaves holes and slabs at the corners of 16th Street.
+weather = "clear"
 field_of_view = 50
 frame = [0.3, -0.55]
 cue = { route = "FreeRide", headsign = "Union Station", at = [39.74690, -104.99440], seconds = 10 }
