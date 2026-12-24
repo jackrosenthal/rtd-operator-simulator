@@ -50,7 +50,8 @@ pub struct Light {
     /// matter most.
     pub shadows: bool,
     /// Meters along a spot's direction at which something solid stops the
-    /// light, e.g., a bus floor below a ceiling lamp; 0 for no limit.
+    /// light, e.g., a bus floor below a ceiling lamp; 0 for no limit.  See
+    /// `in_hall` for a point.
     pub floor: f32,
     pub enabled: bool,
     pub pattern: Pattern,
@@ -100,6 +101,15 @@ impl Light {
             enabled: true,
             pattern: Pattern::Spread,
             fixed: None,
+        }
+    }
+
+    /// A point which shines down from `height` meters above the floor of a hall,
+    /// whose floor, walls, and ceiling throw the light around.
+    pub fn in_hall(self, height: f32) -> Self {
+        Self {
+            floor: height,
+            ..self
         }
     }
 

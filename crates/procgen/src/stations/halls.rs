@@ -458,10 +458,16 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
     }
     let (center, _, half) = bounding_box(world);
     let across = h.axis.perp();
-    for i in -2..=2 {
-        for j in -1..=1 {
-            let q =
-                center + h.axis * (i as f32 * half.x * 0.4) + across * (j as f32 * half.y * 0.6);
+    let n = (half.x / 12.0) as i32;
+    // Piers of the bridges above stand along the middle of the airport's hall.
+    let (rows, power): (&[f32], f32) = if h.sunk {
+        (&[-0.6, 0.0, 0.6], 1300.0)
+    } else {
+        (&[-0.45, 0.45], 1950.0)
+    };
+    for i in -n..=n {
+        for row in rows {
+            let q = center + h.axis * (i as f32 * 12.0) + across * (row * half.y);
             if contains(world, q) {
                 let at = q
                     .extend(base + h.height - 0.6)
@@ -469,7 +475,7 @@ fn hall(site: &mut Site, h: &Hall, world: &[Vec2]) {
                     .with_z(site.origin.z + (base + h.height - 0.6) as f64);
                 site.out
                     .always
-                    .push(Light::point(at, kelvin(3800.0), 700.0, 16.0));
+                    .push(Light::point(at, kelvin(3800.0), power, 16.0).in_hall(h.height - 0.6));
             }
         }
     }

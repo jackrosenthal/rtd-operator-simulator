@@ -12,7 +12,8 @@ struct Light {
     cos_inner: f32,
     // Shadow map layer, or -1.
     shadow: i32,
-    // Distance along the direction at which the light stops, or 0.
+    // Distance along the direction at which the light stops, or below a point
+    // lamp to the floor of a hall, or 0.
     floor: f32,
     // A `PATTERN` constant.
     pattern: u32,
@@ -226,7 +227,11 @@ fn incoming(l: Light, p: vec3f) -> Incoming {
         cone = smoothstep(l.cos_outer, l.cos_inner, dot(-dir, l.direction));
     }
     var e = l.color * window * window / near * cone;
-    if l.floor > 0.0 { e *= saturate((l.floor + dot(d, l.direction)) * 20.0 + 1.0); }
+    if l.floor > 0.0 {
+        e *= saturate((l.floor + dot(d, l.direction)) * 20.0 + 1.0);
+        // Fixtures on the ceiling of a hall shine down.
+        if l.cos_outer < -1.0 { e *= smoothstep(-0.2, 0.1, dir.z); }
+    }
     return Incoming(dir, e, l.radius / sqrt(max(r2, 0.01)));
 }
 
@@ -399,6 +404,21 @@ fn direct(s: Point, l: vec3f, e: vec3f, spread: f32) -> Lit {
     return out;
 }
 
+const HALL = 0.355;
+
+// Light that the floor, walls, and ceiling of a hall throw around, fitted to a
+// radiosity solution of concrete halls 14 to 30 m wide.
+fn hall_bounce(l: Light, s: Point) -> vec3f {
+    let d = l.position - vec3f(0.0, 0.0, l.floor) - s.main;
+    let r2 = dot(d, d);
+    let x = r2 / (l.range * l.range);
+    let window = saturate(1.0 - x * x);
+    // Roofs and walls outside face away or see the sky.
+    let within = 1.0 - max(s.open, step(d.z + l.floor, 0.0) * step(0.5, s.normal.z));
+    let facing = 0.3 + 0.7 * saturate(dot(s.normal, d) / sqrt(max(r2, 1e-4)));
+    return l.color * HALL * facing * within * window * window / (r2 + 0.5 * l.floor * l.floor);
+}
+
 // Light that the street under a lamp throws back up at walls and trees.
 fn bounce(l: Light, p: vec3f, n: vec3f) -> vec3f {
     if l.range < 25.0 || l.direction.z > -0.7 { return vec3f(0.0); }
@@ -481,7 +501,11 @@ fn all_lights(s: Point, noise: f32) -> Lit {
             out.specular = max(out.specular - r.specular, vec3f(0.0));
             continue;
         }
-        out.diffuse += s.albedo * (1.0 - s.metallic) / PI * bounce(l, s.main, s.normal) * s.bounced;
+        var thrown = bounce(l, s.main, s.normal);
+        if l.cos_outer < -1.0 && l.floor > 0.0 && (frame.features & FEATURE_RAY_BOUNCES) == 0u {
+            thrown = hall_bounce(l, s);
+        }
+        out.diffuse += s.albedo * (1.0 - s.metallic) / PI * thrown * s.bounced;
         let e = incoming(l, s.main);
         if max(e.light.r, max(e.light.g, e.light.b)) < 1e-4 { continue; }
         var seen = 1.0;

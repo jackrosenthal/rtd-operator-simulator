@@ -130,6 +130,7 @@ fn hall(site: &mut Site) {
             b.bar(p.steel, &f, 0.0, len, 1.02, 1.07, -0.18, -0.12, 0);
         }
     }
+    let mut lamps = Vec::new();
     for q in [
         [1137.0, -1300.0],
         [1137.0, -1312.0],
@@ -138,10 +139,7 @@ fn hall(site: &mut Site) {
         [1148.0, -1322.0],
         [1165.0, -1326.0],
     ] {
-        let at = Vec2::from(q).extend(DECK[0] - 0.7);
-        site.out
-            .always
-            .push(Light::point(at.as_dvec3(), kelvin(4300.0), 260.0, 14.0));
+        lamps.push(Vec2::from(q).extend(DECK[0] - 0.7));
     }
     // Gates 1 and 2, under Civic Center Plaza.
     for q in [
@@ -151,10 +149,12 @@ fn hall(site: &mut Site) {
         [1142.5, -1275.8],
         [1154.2, -1287.2],
     ] {
-        let at = Vec2::from(q).extend(DECK[0]);
+        lamps.push(Vec2::from(q).extend(DECK[0] - 0.2));
+    }
+    for at in lamps {
         site.out
             .always
-            .push(Light::point(at.as_dvec3(), kelvin(4300.0), 260.0, 14.0));
+            .push(Light::point(at.as_dvec3(), kelvin(4300.0), 900.0, 18.0).in_hall(at.z - BUSES));
     }
     let at = (Vec2::from(CLOCK) - shift).extend(z(DECK[0]) - 0.3);
     super::red_clock(site, &Frame::facing(at, -PI / 4.0));

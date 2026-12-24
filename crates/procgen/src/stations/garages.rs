@@ -414,14 +414,18 @@ fn garage(site: &mut Site, g: &Garage, world: &[Vec2], center: Vec2) {
         }
     }
     sign(site, g, world, shift, floor);
-    for i in (0..total).step_by(4) {
-        for along in [-39.0, -13.0, 13.0, 39.0] {
-            let q = g.lane(i, along) + g.step * 1.5;
-            if contains(world, q) {
+    // One light stands for two of the fixtures which `shell` hangs.
+    let along = |q: Vec2| (q - g.first).dot(g.drive);
+    let start = world.iter().map(|q| along(*q)).fold(f32::MAX, f32::min);
+    for row in -20..40i32 {
+        for bay in 1..20i32 {
+            let q = g.first + g.step * (row * 3 + 1) as f32 + g.drive * (start + 13.0 * bay as f32);
+            if (row + bay) % 2 == 0 && contains(world, q) {
                 let at = q.extend(ground + g.height - 1.4);
-                site.out
-                    .always
-                    .push(Light::point(at.as_dvec3(), kelvin(4000.0), 900.0, 20.0));
+                site.out.always.push(
+                    Light::point(at.as_dvec3(), kelvin(4000.0), 5000.0, 28.0)
+                        .in_hall(g.height - 1.4),
+                );
             }
         }
     }

@@ -113,12 +113,7 @@ pub(super) fn shell(
     let poly = polygon(s.ring);
     b.floor(Surface::RoofGravel, &poly, s.roof[1], true);
     b.sky = s.sky;
-    b.floor(
-        Skin::from(Surface::ConcreteWall).shaded(0.45),
-        &poly,
-        s.roof[0],
-        false,
-    );
+    b.floor(Surface::ConcreteWall, &poly, s.roof[0], false);
     let across = s.axis.perp();
     let concrete = Skin::from(Surface::ConcreteWall);
     for (y, row) in s.columns() {
@@ -179,7 +174,7 @@ fn beam(b: &mut Builder, s: &Shell, base: Vec2, [x0, x1]: [f32; 2]) {
     let step = 4.0;
     let dir = s.axis.extend(0.0);
     let side = s.axis.perp().extend(0.0) * 0.2;
-    let k = Skin::from(Surface::ConcreteWall).shaded(0.5);
+    let k = Skin::from(Surface::ConcreteWall);
     let mut x = x0;
     while x + step < x1 {
         let (a, e) = (base + s.axis * x, base + s.axis * (x + step));
@@ -232,8 +227,12 @@ pub(super) fn pave(site: &mut Site, ring: &[Vec2], near: f32) {
                 continue;
             }
             let q = corners.map(|(i, j)| at(i, j).extend(z[(j * (w + 1) + i) as usize]) - origin);
+            // Daylight reaches the floor beside the walls and in the doors only.
+            let inside = corners.iter().all(|&(i, j)| contains(ring, at(i, j)));
             for b in [&mut site.near, &mut site.far] {
-                b.quad(Surface::Sidewalk, q);
+                b.shaded(if inside { 40 } else { b.sky }, |b| {
+                    b.quad(Surface::Sidewalk, q);
+                });
             }
         }
     }
