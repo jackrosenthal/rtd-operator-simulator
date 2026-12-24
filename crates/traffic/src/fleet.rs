@@ -678,7 +678,7 @@ impl Traffic {
             margin: rng.random_range(2.0..3.2),
             careless: false,
             react: 0.8,
-            courteous: true,
+            courtesy: 0.0,
         };
         let role = Role::Bus(Box::new(Run {
             fleet: f,

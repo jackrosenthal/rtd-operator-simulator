@@ -28,9 +28,15 @@ pub struct Temper {
     pub careless: bool,
     /// Seconds before setting off on green.
     pub react: f64,
-    /// Lets buses back into traffic.
-    pub courteous: bool,
+    /// From 0 to 1: lets others in below [`YIELDS`], and a bus without the
+    /// yield light below [`YIELDS_UNLIT`].
+    pub courtesy: f64,
 }
+
+/// Share of drivers who let someone in.  Assumed.
+pub const YIELDS: f64 = 0.7;
+/// The same for a bus which only signals.  Assumed.
+pub const YIELDS_UNLIT: f64 = 0.35;
 
 /// Something in the way.
 #[derive(Clone, Copy, Debug)]

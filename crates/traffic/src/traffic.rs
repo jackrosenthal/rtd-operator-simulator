@@ -15,8 +15,9 @@ use crate::DT;
 use crate::course::{Choice, Course, Extension, Gate, Place};
 use crate::demand::Weather;
 use crate::drive::{
-    Ahead, Claim, Claims, Decision, OVER, Rank, SWING, Scratch, Sweep, Temper, ahead_of_merge,
-    clear, decide, drift, obstructs, pleads, rank, stalled, vacated, waiting_point,
+    Ahead, Claim, Claims, Decision, OVER, Rank, SWING, Scratch, Sweep, Temper, YIELDS,
+    YIELDS_UNLIT, ahead_of_merge, clear, decide, drift, obstructs, pleads, rank, stalled, vacated,
+    waiting_point,
 };
 use crate::fleet::{Fleet, RTD, Run};
 use crate::flow::Flow;
@@ -82,6 +83,8 @@ pub struct Player {
     pub hazard: bool,
     pub doors_open: bool,
     pub horn: bool,
+    /// The lit "yield" sign on the back of a bus.
+    pub yield_light: bool,
     /// Scheduled vehicle and position in its trips, which the player drives.
     pub trip: Option<(VehicleIx, usize)>,
     /// Meters along the trip's shape, when on the trip's path.
@@ -101,6 +104,7 @@ impl Player {
             hazard: false,
             doors_open: false,
             horn: false,
+            yield_light: false,
             trip: None,
             dist: None,
         }
@@ -156,6 +160,7 @@ impl Player {
             hazard: blinker == Blinker::Hazard,
             doors_open: c.doors.iter().any(|d| *d > 0.05),
             horn: false,
+            yield_light: false,
             trip,
             dist,
         }
@@ -941,6 +946,7 @@ impl Traffic {
                     axis: v.heading(),
                     length: v.length(),
                     speed: v.speed,
+                    share: YIELDS,
                 });
             }
         }
@@ -956,6 +962,7 @@ impl Traffic {
                 axis: s.axis,
                 length: p.length(),
                 speed: p.speed,
+                share: if p.yield_light { YIELDS } else { YIELDS_UNLIT },
             });
         }
         for (i, v) in self.vehicles.iter().enumerate() {
@@ -1469,9 +1476,9 @@ impl Traffic {
             }
         }
         // Let a bus back in.
-        if t.courteous && matches!(d.role, Role::Car) && speed > 0.5 {
+        if matches!(d.role, Role::Car) && speed > 0.5 {
             let (front, axis) = (v.front().truncate(), v.heading());
-            for m in &self.merging {
+            for m in self.merging.iter().filter(|m| t.courtesy < m.share) {
                 let r = m.front - front;
                 let left = if m.toward == Turning::Left { -1.0 } else { 1.0 };
                 let (gap, side) = (r.dot(axis) - m.length, left * axis.perp_dot(r));
@@ -1555,7 +1562,7 @@ impl Traffic {
                     decision = Decision::Go;
                 }
                 if d.favor < 5.0
-                    && t.courteous
+                    && t.courtesy < YIELDS
                     && matches!(decision, Decision::Go)
                     && speed < 1.0
                     && (0.0..8.0).contains(&me.ahead)
@@ -2720,6 +2727,8 @@ struct Merging {
     axis: DVec2,
     length: f64,
     speed: f64,
+    /// Share of drivers who let the vehicle in.
+    share: f64,
 }
 
 /// One step's decision.

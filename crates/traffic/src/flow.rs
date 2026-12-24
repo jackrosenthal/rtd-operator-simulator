@@ -894,7 +894,7 @@ impl Traffic {
             } else {
                 0.7 + rng.random::<f64>() * 1.0
             },
-            courteous: rng.random::<f64>() < 0.7,
+            courtesy: rng.random(),
         }
     }
 

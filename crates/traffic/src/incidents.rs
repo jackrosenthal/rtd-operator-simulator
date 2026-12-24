@@ -655,7 +655,7 @@ impl Traffic {
                 margin: 1.2,
                 careless: false,
                 react: 0.2,
-                courteous: false,
+                courtesy: 1.0,
             };
             self.add(world, kind, body, course, 9.0, 0.0, temper, &mut rng);
             let (v, d) = (

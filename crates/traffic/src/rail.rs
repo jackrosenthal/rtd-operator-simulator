@@ -1188,7 +1188,7 @@ impl Traffic {
             margin: 0.0,
             careless: false,
             react: 0.0,
-            courteous: true,
+            courtesy: 0.0,
         };
         let role = Role::Train(Box::new(Run {
             vehicle: v,
