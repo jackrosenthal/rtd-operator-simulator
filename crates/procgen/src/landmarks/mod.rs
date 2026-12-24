@@ -331,6 +331,7 @@ fn draw(s: &mut Stage) {
         "gas-electric" => heritage::gas_and_electric(s),
         "flour-mill-lofts" => heritage::flour_mill(s),
         "boulder-theater" => heritage::boulder_theater(s),
+        "w-line-us6-bridge" => heritage::us6_arch(s),
         "casa-bonita" => venues::casa_bonita(s),
         "empower-field" => venues::empower_field(s),
         "ball-arena" => venues::ball_arena(s),

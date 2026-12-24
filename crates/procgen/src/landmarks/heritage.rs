@@ -1215,3 +1215,89 @@ pub fn boulder_theater(s: &mut Stage) {
         s.lamp(f.at(mid, 3.05, 1.6), [0.4, 0.35, 1.0], 500.0, 12.0);
     }
 }
+
+/// Weathering steel arch that carries the W Line over US 6.
+pub fn us6_arch(s: &mut Stage) {
+    let rust = s.tint(Surface::MetalRusty, 0x6c3a24);
+    let plan = Plan::new([0.0, 0.0], 73.25);
+    let half = 43.6f32;
+    let height = |u: f32| 18.0 * (1.0 - (u / half).powi(2));
+    let out = |z: f32| 2.05 + (18.0 - z) * 0.21;
+    let at = |u: f32, side: f32, z: f32| plan.at(u, side * out(z)).extend(z);
+    // Box ribs, 0.9 m wide and 1.25 m deep.
+    let n = if s.far() {
+        10
+    } else if s.near() {
+        36
+    } else {
+        18
+    };
+    for side in [-1.0f32, 1.0] {
+        let ring = |u: f32| {
+            let c = at(u, side, height(u));
+            let t = (at(u + 0.1, side, height(u + 0.1)) - at(u - 0.1, side, height(u - 0.1)))
+                .normalize();
+            let across = t.cross(Vec3::Z).normalize() * 0.45;
+            let up = across.cross(t).normalize() * 0.62;
+            [
+                c - across - up,
+                c + across - up,
+                c + across + up,
+                c - across + up,
+            ]
+        };
+        for i in 0..n {
+            let u = |i: u32| -half + 2.0 * half * i as f32 / n as f32;
+            let (a, z) = (ring(u(i)), ring(u(i + 1)));
+            for k in 0..4 {
+                let j = (k + 1) % 4;
+                s.b.quad(rust, [a[k], a[j], z[j], z[k]]);
+            }
+        }
+        // Tie girder below the rib's foot.
+        let f = wall(
+            plan.at(-half - 1.0, side * 5.85),
+            plan.at(half + 1.0, side * 5.85),
+        );
+        s.b.bar(rust, &f, 0.0, 2.0 * half + 2.0, -1.9, 0.75, -0.3, 0.3, 0);
+    }
+    for u in [0.0, -14.5, 14.5, -30.5, 30.5] {
+        let z = height(u);
+        let (a, b) = (at(u, -1.0, z), at(u, 1.0, z));
+        let f = Frame::wall(a, b);
+        s.b.bar(rust, &f, 0.0, a.distance(b), -0.5, 0.5, -0.45, 0.45, 0);
+    }
+    if s.far() {
+        return;
+    }
+    // Hangers cross each other between rib and tie.
+    let cable = s.paint(0x9a9c98);
+    let count = 12;
+    for side in [-1.0f32, 1.0] {
+        for i in 0..count {
+            let low = -half + 2.0 * half * (i as f32 + 0.5) / count as f32;
+            for lean in [-5.5f32, 5.5] {
+                let high = low + lean;
+                if high.abs() > half - 6.0 {
+                    continue;
+                }
+                let foot = plan.at(low, side * 5.6).extend(0.75);
+                s.b.tube(
+                    cable,
+                    foot,
+                    at(high, side, height(high) - 0.6),
+                    0.04,
+                    0.04,
+                    4,
+                    false,
+                );
+            }
+        }
+    }
+    // Bearings and piers at both banks.
+    let concrete = s.tint(Surface::ConcretePanel, 0xaaa394);
+    for u in [-half, half] {
+        let q = plan.corners([u - 1.2, u + 1.2], [-6.6, 6.6]);
+        s.b.slab(concrete, &polygon(&q), -9.5, -2.0);
+    }
+}

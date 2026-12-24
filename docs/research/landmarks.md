@@ -2,7 +2,7 @@
 
 What a passenger who knows Denver recognizes from the cab window.  Researched
 in December 2026.  [landmarks.toml](../../assets/landmarks/landmarks.toml) lists
-230 landmarks with position, height, materials, night lighting, routes, source,
+231 landmarks with position, height, materials, night lighting, routes, source,
 and confidence.  `massing/` beside it holds surveyed volumes, and `relief/` holds
 bare rock too steep for the terrain.
 

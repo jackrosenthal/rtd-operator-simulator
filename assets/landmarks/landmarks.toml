@@ -5982,3 +5982,24 @@ source = "https://commons.wikimedia.org/wiki/File:Boulder_Theater,_Boulder,_Colo
 surface = "BrickRed"
 color = "9c7460"
 roof = "9a968c"
+
+[[landmark]]
+id = "w-line-us6-bridge"
+name = "W Line Bridge over US 6"
+rank = 231
+status = "modeled"
+position = [39.72539463, -105.12527913]
+ground = 1730.0
+level = true
+height = 18.6
+size = [28.0, 86.0]
+materials = "Leaning arch ribs of weathering steel, crossed hangers, and tie girders"
+night = "Dark against the freeway lamps"
+seen = [
+  { route = "3", heading = "E", side = "left", distance = 681.4 },
+  { route = "W", heading = "S", side = "left", distance = 5.8 },
+  { route = "W", heading = "N", side = "right", distance = 1.5 },
+  { route = "17", heading = "SW", side = "left", distance = 343.2 },
+]
+confidence = "confirmed"
+source = "https://modjeski.com/projects/denver-rtd-west-corridor-light-rail-bridge"
