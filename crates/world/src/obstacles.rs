@@ -1,4 +1,4 @@
-use glam::DVec2;
+use glam::{DVec2, DVec3};
 use rtd_core::world::{LineKind, Polygon, PropKind, Tile};
 
 use crate::grid::Grid;
@@ -21,6 +21,10 @@ pub struct Obstacle {
 pub enum ObstacleKind {
     Building,
     Line(LineKind),
+    /// Concrete of a road: a barrier, a parapet, a pier, or a tunnel's wall.
+    Barrier,
+    /// Rock, or the side of a cut.
+    Slope,
     Tree,
     /// A pole which stops a bus, e.g., a power pole.
     Pole,
@@ -29,6 +33,19 @@ pub enum ObstacleKind {
 }
 
 impl Obstacle {
+    /// A piece of a line of the map between two points on the ground, or `None`
+    /// when nothing solid stands there.
+    pub fn line(kind: LineKind, a: DVec3, b: DVec3) -> Option<Self> {
+        let (radius, height) = line_size(kind)?;
+        Some(Self {
+            a: a.truncate(),
+            b: b.truncate(),
+            radius,
+            z: (a.z.min(b.z), a.z.max(b.z) + height),
+            kind: ObstacleKind::Line(kind),
+        })
+    }
+
     fn bounds(&self) -> (DVec2, DVec2) {
         (
             self.a.min(self.b) - self.radius,
@@ -52,8 +69,8 @@ pub struct Obstacles {
 }
 
 impl Obstacles {
-    pub fn new(tile: &Tile) -> Self {
-        let mut all = Vec::new();
+    /// The tile's buildings and props, and what else stands there.
+    pub fn new(tile: &Tile, mut all: Vec<Obstacle>) -> Self {
         for b in &tile.buildings {
             let z = (
                 (b.base + b.min_height) as f64,
@@ -68,21 +85,6 @@ impl Obstacles {
                     kind: ObstacleKind::Building,
                 });
             });
-        }
-        for l in &tile.lines {
-            let Some((radius, height)) = line_size(l.kind) else {
-                continue;
-            };
-            for w in l.points.windows(2) {
-                let [a, b] = [w[0], w[1]].map(|p| p.map(f64::from));
-                all.push(Obstacle {
-                    a: DVec2::new(a[0], a[1]),
-                    b: DVec2::new(b[0], b[1]),
-                    radius,
-                    z: (a[2].min(b[2]), a[2].max(b[2]) + height),
-                    kind: ObstacleKind::Line(l.kind),
-                });
-            }
         }
         for p in &tile.props {
             let Some((radius, height, kind)) = prop_size(&p.kind) else {
@@ -142,6 +144,17 @@ impl Obstacles {
     }
 }
 
+/// The lines of the map.
+pub(crate) fn lines(tile: &Tile) -> Vec<Obstacle> {
+    let pieces = tile.lines.iter().flat_map(|l| {
+        l.points.windows(2).filter_map(|w| {
+            let [a, b] = [w[0], w[1]].map(|p| DVec3::from(p.map(f64::from)));
+            Obstacle::line(l.kind, a, b)
+        })
+    });
+    pieces.collect()
+}
+
 fn rings(polygon: &Polygon, mut f: impl FnMut(DVec2, DVec2)) {
     let p = |p: [f32; 2]| DVec2::new(p[0] as f64, p[1] as f64);
     for ring in std::iter::once(&polygon.outer).chain(&polygon.holes) {
@@ -151,7 +164,7 @@ fn rings(polygon: &Polygon, mut f: impl FnMut(DVec2, DVec2)) {
     }
 }
 
-/// `(radius, height)`, or `None` when nothing solid stands on the ground.
+/// `(radius, height)`.
 fn line_size(kind: LineKind) -> Option<(f64, f64)> {
     Some(match kind {
         LineKind::Fence => (0.05, 1.8),

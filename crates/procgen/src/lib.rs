@@ -28,6 +28,7 @@ mod rocks;
 pub mod roofs;
 mod seams;
 pub mod snow;
+pub mod solids;
 pub mod stations;
 pub mod streets;
 pub mod structures;

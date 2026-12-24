@@ -41,7 +41,7 @@ pub use path::{ControlPoint, RoadPath, Turn};
 pub use rail::{RailPath, Switch, SwitchKind, TrackPoint};
 pub use route::{Driver, Route};
 pub use stops::StopIndex;
-pub use stream::{Focus, LoadedTile, StreamConfig, TileEvent};
+pub use stream::{Focus, LoadedTile, Solids, StreamConfig, TileEvent};
 pub use surface::Hit;
 pub use surface::cover::{Conditions, Cover};
 

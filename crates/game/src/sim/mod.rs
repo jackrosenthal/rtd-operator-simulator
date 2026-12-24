@@ -1259,12 +1259,19 @@ impl Sim {
                 .collect(),
             Line::Rail(_) => return,
         };
-        // Mapped poles and fences sometimes stand where buses pass.
-        let in_lane = |a: DVec2, b: DVec2, radius: f64| {
+        // Mapped poles and fences sometimes stand where buses pass.  Barriers may
+        // stand closer, since those come from the lanes.
+        let closer = surface::CLEAR - f64::from(self.spec.width) / 2.0;
+        let in_lane = |o: &Obstacle| {
+            let (a, b) = (o.a, o.b);
+            let less = match o.kind {
+                ObstacleKind::Barrier | ObstacleKind::Slope => closer,
+                _ => 0.0,
+            };
             let d = b - a;
             line.iter().any(|&(p, reach)| {
                 let f = ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
-                (a + d * f).distance(p) - radius < reach
+                (a + d * f).distance(p) - o.radius < reach - less
             })
         };
         let mut segments = Vec::new();
@@ -1272,10 +1279,7 @@ impl Sim {
             - (self.player.lead().orientation * DVec3::X).truncate() * f64::from(self.spec.length)
                 / 2.0;
         world.obstacles_near(middle, f64::from(self.spec.length) / 2.0 + 6.0, |o| {
-            if o.kind != ObstacleKind::Furniture
-                && !in_lane(o.a, o.b, o.radius)
-                && !misplaced(world, o)
-            {
+            if o.kind != ObstacleKind::Furniture && !in_lane(o) && !misplaced(world, o) {
                 segments.push(Segment {
                     a: o.a,
                     b: o.b,

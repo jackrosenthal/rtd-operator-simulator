@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 
 use glam::{DVec2, Vec2, Vec3};
-use rtd_core::world::{Area, AreaKind, EdgeIx, NodeIx, RoadClass, RoadEdge};
+use rtd_core::world::{Area, AreaKind, EdgeIx, NodeIx, RailEdgeIx, RoadClass, RoadEdge};
 use rtd_render::{Lod, Surface};
 use rtd_world::surface::ribbon::{Ribbon, drivable};
 use rtd_world::surface::{Ground, Level, Sheet, SurfaceBuilder};
+use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::Placed;
 use crate::drape::Drape;
@@ -53,57 +54,73 @@ impl Platform {
     }
 }
 
-pub fn build(
-    b: &SurfaceBuilder,
-    sheets: &[Sheet],
-    drapes: &[(u32, Drape)],
-    areas: &[Area],
+/// What the bridges and tunnels of one tile stand among.
+struct Works<'a> {
+    b: &'a SurfaceBuilder,
+    edges: Vec<EdgeIx>,
+    rails: Vec<RailEdgeIx>,
+    platforms: Vec<Platform>,
+    ground: &'a Drape<'a>,
     origin: DVec2,
-    terrain: &dyn Fn(Vec2) -> f32,
-    m: &GroundMaterials,
-) -> Option<Placed> {
-    let mut out = Builder::new();
-    let platforms: Vec<Platform> = areas
-        .iter()
-        .filter(|a| a.kind == AreaKind::Platform)
-        .filter_map(|a| {
-            let outline = ring(&a.shape.outer);
-            Some(Platform {
-                outline: outline.iter().map(|p| *p - origin.as_vec2()).collect(),
-                top: a.base?,
+}
+
+/// The ways on one sheet.
+struct Ways {
+    mouths: Vec<Mouth>,
+    lines: Vec<Line>,
+    /// Bored through rock, instead of built below a street.
+    bored: bool,
+}
+
+impl<'a> Works<'a> {
+    fn new(b: &'a SurfaceBuilder, areas: &[Area], ground: &'a Drape<'a>, origin: DVec2) -> Self {
+        let platforms = areas
+            .iter()
+            .filter(|a| a.kind == AreaKind::Platform)
+            .filter_map(|a| {
+                let outline = ring(&a.shape.outer);
+                Some(Platform {
+                    outline: outline.iter().map(|p| *p - origin.as_vec2()).collect(),
+                    top: a.base?,
+                })
             })
-        })
-        .collect();
-    let mut open: Vec<Vec3> = Vec::new();
-    let ground = &drapes.first()?.1;
-    let edges = b.edges_within(origin - 40.0, origin + 552.0);
-    let rails = b.rails_within(origin - 40.0, origin + 552.0);
-    let track_below = |p: Vec2, z: f32| {
-        rails.iter().any(|e| {
-            let points = &b.rails.edges[e.ix()].points;
+            .collect();
+        Self {
+            b,
+            edges: b.edges_within(origin - 40.0, origin + 552.0),
+            rails: b.rails_within(origin - 40.0, origin + 552.0),
+            platforms,
+            ground,
+            origin,
+        }
+    }
+
+    fn track_below(&self, p: Vec2, z: f32) -> bool {
+        self.rails.iter().any(|e| {
+            let points = &self.b.rails.edges[e.ix()].points;
             points.windows(2).any(|w| {
-                let at = |q: [f32; 3]| Vec2::new(q[0], q[1]) - origin.as_vec2();
+                let at = |q: [f32; 3]| Vec2::new(q[0], q[1]) - self.origin.as_vec2();
                 w[0][2] < z - 4.0 && segment(p, at(w[0]), at(w[1])).0 < 2.4
             })
         })
-    };
-    let freeway_below = |p: Vec2, z: f32| {
-        let fast = |e: &&EdgeIx| b.roads.edges[e.ix()].class == RoadClass::Motorway;
-        edges.iter().filter(fast).any(|e| {
-            let e = &b.roads.edges[e.ix()];
+    }
+
+    fn freeway_below(&self, p: Vec2, z: f32) -> bool {
+        let edges = self.edges.iter().map(|e| &self.b.roads.edges[e.ix()]);
+        edges.filter(|e| e.class == RoadClass::Motorway).any(|e| {
             e.points.windows(2).any(|w| {
-                let at = |q: [f32; 3]| Vec2::new(q[0], q[1]) - origin.as_vec2();
+                let at = |q: [f32; 3]| Vec2::new(q[0], q[1]) - self.origin.as_vec2();
                 w[0][2] < z - 4.0 && segment(p, at(w[0]), at(w[1])).0 < e.width() / 2.0 + 4.0
             })
         })
-    };
-    let modeled = |s: &Sheet| crate::stations::plaza::footbridge(s, origin);
-    for s in sheets.iter().filter(|s| s.part > 0 && !modeled(s)) {
+    }
+
+    fn ways(&self, s: &Sheet) -> Ways {
+        let (b, origin) = (self.b, self.origin);
         let mut mouths = Vec::new();
-        let mut lines: Vec<(Vec<DVec2>, Vec<f64>, f64, bool)> = Vec::new();
-        // Bored through rock, instead of built below a street.
-        let mut bored = !rails.iter().any(|e| b.rail_part(*e) == s.part);
-        for &e in edges.iter().filter(|e| b.part(**e) == s.part) {
+        let mut lines: Vec<Line> = Vec::new();
+        let mut bored = !self.rails.iter().any(|e| b.rail_part(*e) == s.part);
+        for &e in self.edges.iter().filter(|e| b.part(**e) == s.part) {
             let drift = b.drift(e);
             let edge = &b.roads.edges[e.ix()];
             let r = if drivable(edge.class) {
@@ -132,7 +149,7 @@ pub fn build(
             }
             lines.push((r.p, r.z, r.half[0], drivable(edge.class)));
         }
-        for &e in rails.iter().filter(|e| b.rail_part(**e) == s.part) {
+        for &e in self.rails.iter().filter(|e| b.rail_part(**e) == s.part) {
             let edge = &b.rails.edges[e.ix()];
             let p: Vec<DVec2> = edge
                 .points
@@ -154,10 +171,100 @@ pub fn build(
             }
             lines.push((p, z, 2.2, true));
         }
+        Ways {
+            mouths,
+            lines,
+            bored,
+        }
+    }
+
+    /// Whether the end of a deck rests on a wall.  Tracks and platforms below
+    /// leave no room for one.
+    fn walled(&self, c: &Mouth) -> bool {
+        ![-1.0, -0.5, 0.0, 0.5, 1.0].iter().any(|k| {
+            let p = c.p + c.out.perp() * c.half * *k;
+            [-0.7, 1.5, 4.0].iter().any(|back| {
+                let p = p + c.out * *back;
+                let below = |q: &Platform| q.top < c.z - 2.5 && q.near(p);
+                self.platforms.iter().any(below) || self.track_below(p, c.z)
+            })
+        })
+    }
+
+    /// Whether `p` lies on a buried platform.  The map marks the paths along
+    /// those as tunnels.
+    fn on_platform(&self, ways: &Ways, p: Vec3) -> bool {
+        let foot = ways.lines.iter().all(|l| !l.3);
+        foot && self.platforms.iter().any(|q| q.near(p.truncate()))
+    }
+
+    /// Sides of a tunnel which are walls, and the middle of those which are open
+    /// to a platform.
+    fn walls(&self, ways: &Ways, rim: Vec<Side>) -> (Vec<Side>, Vec<Vec3>) {
+        let mut open = Vec::new();
+        let walls = rim.into_iter().filter(|side| {
+            let mid = (side.a + side.b) / 2.0;
+            if self.on_platform(ways, mid) {
+                return false;
+            }
+            if self.platforms.iter().any(|p| p.beside(mid)) {
+                open.push(mid);
+                return false;
+            }
+            !crate::stations::opens(mid.truncate() + self.origin.as_vec2())
+                && buried(mid, self.ground)
+        });
+        (walls.collect(), open)
+    }
+
+    /// Whether a tunnel has a ceiling at `p`.
+    fn covered(&self, ways: &Ways, p: Vec3) -> bool {
+        // Floors at a bend reach past the portal.
+        let past = |c: &Mouth| {
+            let q = p.truncate() - c.p;
+            (-0.4..3.0).contains(&q.dot(c.out)) && q.perp_dot(c.out).abs() < c.half + 2.0
+        };
+        buried(p, self.ground) && !self.on_platform(ways, p) && !ways.mouths.iter().any(past)
+    }
+
+    /// Whether a wall stands around the opening of a tunnel.
+    fn faced(&self, ways: &Ways, c: &Mouth) -> bool {
+        let within = c.p - c.out * 3.0;
+        self.covered(ways, within.extend(c.z)) && !self.on_platform(ways, c.p.extend(c.z))
+    }
+}
+
+/// Sheets of bridges and tunnels, without those which have a model.
+fn parts(sheets: &[Sheet], origin: DVec2) -> impl Iterator<Item = &Sheet> {
+    let modeled = move |s: &Sheet| crate::stations::plaza::footbridge(s, origin);
+    sheets.iter().filter(move |s| s.part > 0 && !modeled(s))
+}
+
+pub fn build(
+    b: &SurfaceBuilder,
+    sheets: &[Sheet],
+    drapes: &[(u32, Drape)],
+    areas: &[Area],
+    origin: DVec2,
+    terrain: &dyn Fn(Vec2) -> f32,
+    m: &GroundMaterials,
+) -> Option<Placed> {
+    let mut out = Builder::new();
+    let mut open: Vec<Vec3> = Vec::new();
+    let ground = &drapes.first()?.1;
+    let works = Works::new(b, areas, ground, origin);
+    for s in parts(sheets, origin) {
+        let ways = works.ways(s);
+        let Ways {
+            mouths,
+            lines,
+            bored,
+        } = &ways;
+        let edges = works.edges.iter().filter(|e| b.part(**e) == s.part);
+        let edges: Vec<&RoadEdge> = edges.map(|e| &b.roads.edges[e.ix()]).collect();
         if s.level == Level::Tunnel {
             let covered = |p: Vec3| inside(p.truncate().as_dvec2()) && buried(p, ground);
-            for &e in edges.iter().filter(|e| b.part(**e) == s.part) {
-                let e = &b.roads.edges[e.ix()];
+            for &e in &edges {
                 let half = e.width() / 2.0;
                 let ceiling = |p: Vec3, x: f32| match bored {
                     true => lining(half, x),
@@ -165,12 +272,8 @@ pub fn build(
                 };
                 tunnels::road_fixtures(&mut out, e, origin, m, ceiling, covered);
             }
-            let tracks: Vec<_> = rails
-                .iter()
-                .filter(|e| b.rail_part(**e) == s.part)
-                .collect();
             let base = Drape::new(s);
-            for &&e in &tracks {
+            for &e in works.rails.iter().filter(|e| b.rail_part(**e) == s.part) {
                 // The floor ends at the wall.
                 let wall = |p: Vec2, side: Vec2| {
                     let steps = (4..16).map(|k| k as f32 * 0.25);
@@ -187,84 +290,43 @@ pub fn build(
                 tunnels::rail_fixtures(&mut out, e, origin, m, wall, covered);
             }
         }
-        let rim = rim(s, &mouths);
+        let rim = rim(s, mouths);
         match s.level {
             Level::Bridge => {
                 bridge(&mut out, s, &rim, m);
-                let carries = |c: fn(RoadClass) -> bool| {
-                    let mut on = edges.iter().filter(|e| b.part(**e) == s.part);
-                    on.any(|e| c(b.roads.edges[e.ix()].class))
-                };
+                let carries = |c: fn(RoadClass) -> bool| edges.iter().any(|e| c(e.class));
                 if carries(drivable) && !carries(|c| c == RoadClass::Motorway) {
-                    let over = |s: &&Side| freeway_below(s.a.midpoint(s.b).truncate(), s.a.z);
+                    let over = |s: &&Side| works.freeway_below(s.a.midpoint(s.b).truncate(), s.a.z);
                     for side in rim.iter().filter(over) {
                         fence(&mut out, side, m);
                     }
                 }
-                for l in &lines {
+                for l in lines {
                     girders(&mut out, l, m);
                     piers(&mut out, l, ground, m);
                 }
-                for c in &mouths {
-                    // Tracks and platforms below leave no room for a wall.
-                    let blocked = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().any(|k| {
-                        let p = c.p + c.out.perp() * c.half * *k;
-                        [-0.7, 1.5, 4.0].iter().any(|back| {
-                            let p = p + c.out * *back;
-                            platforms.iter().any(|q| q.top < c.z - 2.5 && q.near(p))
-                                || track_below(p, c.z)
-                        })
-                    });
-                    if !blocked {
-                        abutment(&mut out, c, ground, m);
-                    }
+                for c in mouths.iter().filter(|c| works.walled(c)) {
+                    abutment(&mut out, c, ground, m);
                 }
             }
-            Level::Tunnel if bored => {
-                for l in &lines {
+            Level::Tunnel if *bored => {
+                for l in lines {
                     bore(&mut out, l, m);
                 }
-                for c in &mouths {
+                for c in mouths {
                     arch_portal(&mut out, c, ground, m);
                 }
             }
             Level::Tunnel => {
-                // The map marks the paths along a buried platform as tunnels.
-                let foot = lines.iter().all(|l| !l.3);
-                let on_platform = |p: Vec3| foot && platforms.iter().any(|q| q.near(p.truncate()));
-                let rim: Vec<Side> = rim
-                    .into_iter()
-                    .filter(|side| {
-                        let mid = (side.a + side.b) / 2.0;
-                        if on_platform(mid) {
-                            return false;
-                        }
-                        if platforms.iter().any(|p| p.beside(mid)) {
-                            open.push(mid);
-                            return false;
-                        }
-                        !crate::stations::opens(mid.truncate() + origin.as_vec2())
-                            && buried(mid, ground)
-                    })
-                    .collect();
-                // Floors at a bend reach past the portal.
-                let past = |p: Vec3| {
-                    mouths.iter().any(|c| {
-                        let q = p.truncate() - c.p;
-                        (-0.4..3.0).contains(&q.dot(c.out))
-                            && q.perp_dot(c.out).abs() < c.half + 2.0
-                    })
-                };
-                let covered = |p: Vec3| buried(p, ground) && !on_platform(p) && !past(p);
+                let (rim, gaps) = works.walls(&ways, rim);
+                open.extend(gaps);
+                let covered = |p: Vec3| works.covered(&ways, p);
                 tunnel(&mut out, s, &rim, ground, covered, m);
                 if lines.iter().any(|l| l.3) {
                     lid(&mut out, s, &rim, ground, covered, terrain, m);
                 }
-                for c in &mouths {
-                    let inside = c.p - c.out * 3.0;
-                    if covered(inside.extend(c.z)) && !on_platform(c.p.extend(c.z)) {
-                        portal(&mut out, c, ground, &platforms, m);
-                    }
+                for c in mouths.iter().filter(|c| works.faced(&ways, c)) {
+                    portal(&mut out, c, ground, &works.platforms, m);
                 }
             }
             Level::Base => {}
@@ -272,7 +334,7 @@ pub fn build(
     }
     crate::median::build(&mut out, b, drapes, origin, m);
     if !open.is_empty() {
-        for p in &platforms {
+        for p in &works.platforms {
             gallery(&mut out, p, &open, ground, m);
         }
     }
@@ -284,6 +346,94 @@ pub fn build(
         origin: origin.extend(0.0),
         cast_shadows: true,
     })
+}
+
+/// The parapets, piers, and walls which `build` draws.
+pub(crate) fn solids(
+    b: &SurfaceBuilder,
+    sheets: &[Sheet],
+    drapes: &[(u32, Drape)],
+    areas: &[Area],
+    origin: DVec2,
+) -> Vec<Obstacle> {
+    let mut out = Vec::new();
+    let Some((_, ground)) = drapes.first() else {
+        return out;
+    };
+    let mut add = |a: Vec2, b: Vec2, radius: f32, z: [f32; 2]| {
+        out.push(Obstacle {
+            a: origin + a.as_dvec2(),
+            b: origin + b.as_dvec2(),
+            radius: radius.into(),
+            z: (z[0].into(), z[1].into()),
+            kind: ObstacleKind::Barrier,
+        });
+    };
+    let works = Works::new(b, areas, ground, origin);
+    for s in parts(sheets, origin) {
+        let ways = works.ways(s);
+        let rim = rim(s, &ways.mouths);
+        match s.level {
+            Level::Bridge => {
+                for q in &rim {
+                    let mid = |p: Vec3, inward: Vec2| p.truncate() + inward * 0.14;
+                    let z = [q.a.z.min(q.b.z), q.a.z.max(q.b.z) + PARAPET];
+                    add(mid(q.a, q.ia), mid(q.b, q.ib), 0.14, z);
+                }
+                for p in ways.lines.iter().flat_map(|l| columns(l, ground)) {
+                    for q in &p.spots {
+                        if let Some((z, _)) = ground.ground(*q) {
+                            add(*q, *q, p.radius(), [z, p.top]);
+                        }
+                    }
+                }
+                let within = |c: &&Mouth| inside(c.p.as_dvec2()) && works.walled(c);
+                for c in ways.mouths.iter().filter(within) {
+                    let at = |x: f32| c.p + c.out.perp() * x - c.out * 0.7;
+                    let foot = below(c, ground, -c.half).min(below(c, ground, c.half));
+                    add(at(-c.half), at(c.half), 0.0, [foot, c.z - GIRDER]);
+                }
+            }
+            Level::Tunnel if ways.bored => {
+                for (p, z, half, _) in &ways.lines {
+                    let n = rtd_world::surface::ribbon::normals(p);
+                    let wide = half + LINING;
+                    for i in (1..p.len()).filter(|&i| inside((p[i - 1] + p[i]) / 2.0)) {
+                        let (low, high) = (z[i - 1].min(z[i]), z[i - 1].max(z[i]));
+                        let z = [low as f32, high as f32 + SPRING];
+                        for side in [wide, -wide] {
+                            let at = |k: usize| (p[k] + n[k] * side).as_vec2();
+                            add(at(i - 1), at(i), 0.0, z);
+                        }
+                    }
+                }
+                for c in ways.mouths.iter().filter(|c| inside(c.p.as_dvec2())) {
+                    for side in [1.0, -1.0] {
+                        let at = |x: f32| c.p + c.out.perp() * side * (c.half + x) + c.out * 0.35;
+                        add(at(0.05), at(2.1), 0.0, [c.z, c.z + SPRING]);
+                    }
+                }
+            }
+            Level::Tunnel => {
+                for q in works.walls(&ways, rim).0 {
+                    let z = [q.a.z.min(q.b.z), q.a.z.max(q.b.z) + 4.0];
+                    add(q.a.truncate(), q.b.truncate(), 0.0, z);
+                }
+                let within = |c: &&Mouth| inside(c.p.as_dvec2()) && works.faced(&ways, c);
+                for c in ways.mouths.iter().filter(within) {
+                    for side in [1.0, -1.0] {
+                        let at = |x: f32| c.p + c.out.perp() * side * (c.half + x) - c.out * 0.25;
+                        let foot = at(1.6).extend(c.z);
+                        if !works.platforms.iter().any(|p| p.beside(foot)) {
+                            add(at(0.3), at(1.3), 0.3, [c.z, c.z + LOW]);
+                        }
+                    }
+                }
+            }
+            Level::Base => {}
+        }
+    }
+    out
 }
 
 /// Mouth of a tunnel whose lanes split right at the end, found once per node.
@@ -511,11 +661,28 @@ fn inside(p: DVec2) -> bool {
     p.cmpge(DVec2::ZERO).all() && p.cmplt(DVec2::splat(512.0)).all()
 }
 
-fn piers(out: &mut Builder, (p, z, half, heavy): &Line, ground: &Drape, m: &GroundMaterials) {
+/// Columns below a deck, which stand in a row across.
+struct Pier {
+    c: Vec2,
+    dir: Vec2,
+    half: f32,
+    /// Below the girders.
+    top: f32,
+    spots: Vec<Vec2>,
+}
+
+impl Pier {
+    fn radius(&self) -> f32 {
+        if self.spots.len() > 1 { 0.45 } else { 0.62 }
+    }
+}
+
+fn columns((p, z, half, heavy): &Line, ground: &Drape) -> Vec<Pier> {
     let s = rtd_world::surface::ribbon::cumulative(p);
     let len = s[s.len() - 1];
     let count = (len / SPAN).floor() as i32;
     let depth = if *heavy { GIRDER } else { BEAM };
+    let mut out = Vec::new();
     for k in 1..=count {
         let d = len * k as f64 / (count + 1) as f64;
         let i = s.partition_point(|&x| x < d).clamp(1, s.len() - 1);
@@ -526,7 +693,7 @@ fn piers(out: &mut Builder, (p, z, half, heavy): &Line, ground: &Drape, m: &Grou
         }
         let top = (z[i - 1] + (z[i] - z[i - 1]) * t) as f32 - depth;
         let dir = (p[i] - p[i - 1]).normalize_or(DVec2::X).as_vec2();
-        let (c, n, half) = (c.as_vec2(), dir.perp(), *half as f32);
+        let (c, half) = (c.as_vec2(), *half as f32);
         let columns = if half < 3.0 {
             1
         } else {
@@ -535,7 +702,7 @@ fn piers(out: &mut Builder, (p, z, half, heavy): &Line, ground: &Drape, m: &Grou
         let spots: Vec<Vec2> = (0..columns)
             .map(|q| {
                 let f = (q as f32 + 0.5) / columns as f32 * 2.0 - 1.0;
-                c + n * (f * half * 0.86)
+                c + dir.perp() * (f * half * 0.86)
             })
             .collect();
         // Never stand in a road or on a track.
@@ -555,10 +722,31 @@ fn piers(out: &mut Builder, (p, z, half, heavy): &Line, ground: &Drape, m: &Grou
                     })
                 })
         });
-        if blocked {
-            continue;
+        if !blocked {
+            out.push(Pier {
+                c,
+                dir,
+                half,
+                top,
+                spots,
+            });
         }
-        let beam = if columns > 1 { 0.95 } else { 0.7 };
+    }
+    out
+}
+
+fn piers(out: &mut Builder, line: &Line, ground: &Drape, m: &GroundMaterials) {
+    for pier in columns(line, ground) {
+        let r = pier.radius();
+        let Pier {
+            c,
+            dir,
+            half,
+            top,
+            spots,
+        } = pier;
+        let n = dir.perp();
+        let beam = if spots.len() > 1 { 0.95 } else { 0.7 };
         let e = half - 0.3;
         let corner = |x: f32, y: f32, dz: f32| (c + n * x + dir * y).extend(top + dz);
         let w = 0.55;
@@ -603,7 +791,6 @@ fn piers(out: &mut Builder, (p, z, half, heavy): &Line, ground: &Drape, m: &Grou
                 let Some((g, _)) = ground.ground(*q) else {
                     continue;
                 };
-                let r = if columns > 1 { 0.45 } else { 0.62 };
                 out.tube(
                     m.wall,
                     q.extend(g - 0.6),
@@ -618,6 +805,12 @@ fn piers(out: &mut Builder, (p, z, half, heavy): &Line, ground: &Drape, m: &Grou
     }
 }
 
+/// Foot of the wall below the end of a deck, `x` meters from the middle.
+fn below(c: &Mouth, ground: &Drape, x: f32) -> f32 {
+    let q = c.p + c.out.perp() * x - c.out * 2.5;
+    ground.ground(q).map_or(c.z - 5.0, |g| g.0).min(c.z - 1.0) - 0.8
+}
+
 /// Wall below the end of a deck.
 fn abutment(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
     if !inside(c.p.as_dvec2()) {
@@ -625,12 +818,8 @@ fn abutment(out: &mut Builder, c: &Mouth, ground: &Drape, m: &GroundMaterials) {
     }
     let n = c.out.perp();
     let at = |x: f32, back: f32, z: f32| (c.p + n * x + c.out * back).extend(z);
-    let below = |x: f32| {
-        let q = c.p + n * x - c.out * 2.5;
-        ground.ground(q).map_or(c.z - 5.0, |g| g.0).min(c.z - 1.0) - 0.8
-    };
     let h = c.half;
-    let (l, r) = (below(-h), below(h));
+    let (l, r) = (below(c, ground, -h), below(c, ground, h));
     out.shaded(140, |out| {
         // The seat below the girders, and the wall behind them.
         let seat = c.z - GIRDER;
@@ -840,16 +1029,18 @@ fn gallery(
 
 const SPRING: f32 = 1.9;
 const RISE: f32 = 4.4;
+/// From the pavement to the lining.
+const LINING: f64 = 0.55;
 
 /// Height of an arched lining, `x` meters from the middle.
 fn lining(half: f32, x: f32) -> f32 {
-    let k = (x / (half + 0.55)).clamp(-1.0, 1.0);
+    let k = (x / (half + LINING as f32)).clamp(-1.0, 1.0);
     SPRING + RISE * (1.0 - k * k).sqrt()
 }
 
 /// Points of an arched lining from one foot to the other: across, and up.
 fn arch(half: f32) -> impl DoubleEndedIterator<Item = (f32, f32)> + Clone {
-    let half = half + 0.55;
+    let half = half + LINING as f32;
     std::iter::once((-half, -0.3))
         .chain((0..=16).map(move |k| {
             let a = std::f32::consts::PI * (1.0 - k as f32 / 16.0);

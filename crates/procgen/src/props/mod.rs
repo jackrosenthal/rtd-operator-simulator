@@ -3,7 +3,7 @@
 mod crossings;
 mod growth;
 mod items;
-mod lines;
+pub(crate) mod lines;
 pub(crate) mod regulatory;
 pub(crate) mod signals;
 mod signs;

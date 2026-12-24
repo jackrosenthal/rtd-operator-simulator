@@ -10,11 +10,14 @@ use rtd_core::world::Tile;
 use rtd_core::{files, pack};
 use rustc_hash::FxHashSet;
 
-use crate::obstacles::Obstacles;
+use crate::obstacles::{self, Obstacle, Obstacles};
 use crate::surface::{SurfaceBuilder, TileSurface};
 
 /// Keep tiles loaded within this distance of a focus, whatever the budget.
 const ESSENTIAL: f64 = 400.0;
+
+/// Lists the solid things on a tile besides the buildings and the props.
+pub type Solids = fn(&Tile, &TileSurface, &SurfaceBuilder) -> Vec<Obstacle>;
 
 #[derive(Clone, Debug)]
 pub struct StreamConfig {
@@ -25,6 +28,8 @@ pub struct StreamConfig {
     /// the farthest tiles go first.
     pub budget_bytes: usize,
     pub threads: usize,
+    /// By default, the lines of the map.
+    pub solids: Solids,
 }
 
 impl Default for StreamConfig {
@@ -33,6 +38,7 @@ impl Default for StreamConfig {
             hysteresis: TILE_SIZE,
             budget_bytes: 1 << 30,
             threads: 3,
+            solids: |tile, _, _| obstacles::lines(tile),
         }
     }
 }
@@ -61,9 +67,9 @@ pub enum TileEvent {
 }
 
 impl LoadedTile {
-    pub fn new(tile: Tile, builder: &SurfaceBuilder) -> Self {
+    pub fn new(tile: Tile, builder: &SurfaceBuilder, solids: Solids) -> Self {
         let surface = builder.build(&tile);
-        let obstacles = Obstacles::new(&tile);
+        let obstacles = Obstacles::new(&tile, solids(&tile, &surface, builder));
         let bytes = tile_bytes(&tile) + surface_bytes(&surface) + obstacles.bytes();
         Self {
             tile: Arc::new(tile),
@@ -187,6 +193,7 @@ impl Streamer {
         for i in 0..config.threads.max(1) {
             let (jobs, done) = (jobs.clone(), done.clone());
             let (builder, data_dir) = (builder.clone(), data_dir.clone());
+            let solids = config.solids;
             // Dropping the streamer closes `requests`, which ends the threads.
             thread::Builder::new()
                 .name(format!("tiles-{i}"))
@@ -195,7 +202,7 @@ impl Streamer {
                         let tile = pack::load(&pack::tile_path(&data_dir, id))
                             .inspect_err(|e| tracing::error!("tile {id:?}: {e:#}"))
                             .ok()
-                            .map(|t| LoadedTile::new(t, &builder));
+                            .map(|t| LoadedTile::new(t, &builder, solids));
                         if done.send((id, tile)).is_err() {
                             return;
                         }

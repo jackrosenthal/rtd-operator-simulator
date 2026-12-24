@@ -1,13 +1,17 @@
 //! Finds the street that a building or a prop stands on.
 
-use glam::{Vec2, Vec3};
+use glam::{DVec2, Vec2, Vec3};
+use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{Control, EdgeIx, RailEdgeIx, RailGraph, RailKind, RoadClass, RoadGraph};
+use rtd_world::surface::SurfaceBuilder;
 use rustc_hash::FxHashMap as HashMap;
 
 use crate::kit::segment;
 use crate::props::signals::{Signalized, signalized};
 
 const CELL: f32 = 64.0;
+/// How far streets and tracks beside a tile matter to what stands there.
+const MARGIN: f64 = 64.0;
 
 /// Drivable streets, signals, and tracks, by location.
 #[derive(Default)]
@@ -91,72 +95,84 @@ fn cell(p: Vec2) -> (i32, i32) {
 
 impl Streets {
     pub fn new(roads: &RoadGraph, rails: &RailGraph) -> Self {
-        let mut cells: HashMap<_, Vec<Segment>> = HashMap::default();
-        for (i, e) in roads.edges.iter().enumerate() {
-            if e.class > RoadClass::Busway || e.tunnel || e.bridge {
-                continue;
-            }
-            for w in e.points.windows(2) {
-                let s = Segment {
-                    a: Vec2::new(w[0][0], w[0][1]),
-                    b: Vec2::new(w[1][0], w[1][1]),
-                    z: [w[0][2], w[1][2]],
-                    edge: EdgeIx(i as u32),
-                    half: e.width() / 2.0,
-                    class: e.class,
-                    name: e.name,
-                };
-                let (lo, hi) = (cell(s.a.min(s.b)), cell(s.a.max(s.b)));
-                for x in lo.0..=hi.0 {
-                    for y in lo.1..=hi.1 {
-                        cells.entry((x, y)).or_default().push(s);
-                    }
-                }
-            }
+        let mut out = Self::default();
+        for i in 0..roads.edges.len() as u32 {
+            out.add_road(roads, EdgeIx(i));
+        }
+        for i in 0..rails.edges.len() as u32 {
+            out.add_rail(rails, RailEdgeIx(i));
         }
         let freeways = (0..roads.edges.len() as u32).map(EdgeIx).filter(|i| {
             let e = &roads.edges[i.ix()];
             let fast = e.class == RoadClass::Motorway || e.link && e.class == RoadClass::Trunk;
             fast && !e.bridge && !e.tunnel && e.lanes.iter().all(|l| l.forward)
         });
-        let freeways = freeways.collect();
-        let junctions = signalized(roads);
-        let mut corners: HashMap<_, Vec<u32>> = HashMap::default();
-        for (i, j) in junctions.iter().enumerate() {
-            corners.entry(cell(j.center)).or_default().push(i as u32);
+        out.freeways = freeways.collect();
+        out.junctions = signalized(roads);
+        for (i, j) in out.junctions.iter().enumerate() {
+            out.corners
+                .entry(cell(j.center))
+                .or_default()
+                .push(i as u32);
         }
-        let mut all_way: HashMap<_, Vec<Vec2>> = HashMap::default();
         for j in &roads.junctions {
             if j.control == Control::AllWayStop {
                 let center = Vec3::from(j.center).truncate();
-                all_way.entry(cell(center)).or_default().push(center);
+                out.all_way.entry(cell(center)).or_default().push(center);
             }
         }
-        let mut tracks: HashMap<_, Vec<Rail>> = HashMap::default();
-        for (i, e) in rails.edges.iter().enumerate() {
-            for w in e.points.windows(2) {
-                let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));
-                let r = Rail {
-                    a,
-                    b,
-                    edge: RailEdgeIx(i as u32),
-                    kind: e.kind,
-                };
-                let (lo, hi) = (cell(a.min(b).truncate()), cell(a.max(b).truncate()));
-                for x in lo.0..=hi.0 {
-                    for y in lo.1..=hi.1 {
-                        tracks.entry((x, y)).or_default().push(r);
-                    }
+        out
+    }
+
+    /// Only the streets and tracks at the tile at `origin`, without junctions.
+    pub fn around(b: &SurfaceBuilder, origin: DVec2) -> Self {
+        let (lo, hi) = (origin - MARGIN, origin + TILE_SIZE + MARGIN);
+        let mut out = Self::default();
+        for e in b.edges_within(lo, hi) {
+            out.add_road(&b.roads, e);
+        }
+        for e in b.rails_within(lo, hi) {
+            out.add_rail(&b.rails, e);
+        }
+        out
+    }
+
+    fn add_road(&mut self, roads: &RoadGraph, edge: EdgeIx) {
+        let e = &roads.edges[edge.ix()];
+        if e.class > RoadClass::Busway || e.tunnel || e.bridge {
+            return;
+        }
+        for w in e.points.windows(2) {
+            let s = Segment {
+                a: Vec2::new(w[0][0], w[0][1]),
+                b: Vec2::new(w[1][0], w[1][1]),
+                z: [w[0][2], w[1][2]],
+                edge,
+                half: e.width() / 2.0,
+                class: e.class,
+                name: e.name,
+            };
+            let (lo, hi) = (cell(s.a.min(s.b)), cell(s.a.max(s.b)));
+            for x in lo.0..=hi.0 {
+                for y in lo.1..=hi.1 {
+                    self.cells.entry((x, y)).or_default().push(s);
                 }
             }
         }
-        Self {
-            cells,
-            junctions,
-            all_way,
-            corners,
-            rails: tracks,
-            freeways,
+    }
+
+    fn add_rail(&mut self, rails: &RailGraph, edge: RailEdgeIx) {
+        let e = &rails.edges[edge.ix()];
+        for w in e.points.windows(2) {
+            let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));
+            let kind = e.kind;
+            let r = Rail { a, b, edge, kind };
+            let (lo, hi) = (cell(a.min(b).truncate()), cell(a.max(b).truncate()));
+            for x in lo.0..=hi.0 {
+                for y in lo.1..=hi.1 {
+                    self.rails.entry((x, y)).or_default().push(r);
+                }
+            }
         }
     }
 

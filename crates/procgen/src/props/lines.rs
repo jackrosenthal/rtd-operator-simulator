@@ -1,14 +1,17 @@
 //! Fences, walls, guard rails, hedges, and power lines.
 
 use glam::{Vec2, Vec3};
-use rtd_core::world::{LaneKind, LineKind, PropKind, RoadClass};
+use rtd_core::world::{LaneKind, Line, LineKind, PropKind, RoadClass, Tile};
 use rtd_render::Surface;
+use rtd_world::Obstacle;
 
 use super::Site;
 use super::crossings::hang;
 use super::items::{BLACK, Item, POLE_HEIGHT, WIRES, galvanized};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
+use crate::stations::plaza;
+use crate::streets::Streets;
 
 /// Tint which makes plaster look like cast concrete.
 const CAST: Color = rgb(0xdcd5c8);
@@ -23,20 +26,7 @@ enum Fence {
 pub(super) fn build(s: &mut Site) {
     let tile = s.input.tile;
     for l in &tile.lines {
-        let mut path: Vec<Vec3> = Vec::new();
-        for w in l.points.windows(2) {
-            // Follow the ground between vertices.
-            let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));
-            let n = ((a.truncate().distance(b.truncate()) / 8.0).ceil() as usize).max(1);
-            for i in 0..n {
-                path.push(a.lerp(b, i as f32 / n as f32));
-            }
-        }
-        path.extend(l.points.last().map(|&p| Vec3::from(p)));
-        path.retain(|p| !crate::stations::plaza::mouth(*p));
-        if path.len() < 2 || crate::stations::plaza::inside(path[path.len() / 2]) {
-            continue;
-        }
+        let Some(path) = path(l) else { continue };
         if l.kind == LineKind::Wall && crate::stations::freeride::beds(&path) {
             continue;
         }
@@ -44,30 +34,56 @@ pub(super) fn build(s: &mut Site) {
             power_line(s, &l.points);
             continue;
         }
-        for path in off_streets(s, l.kind, &path) {
+        for path in off_streets(s.streets, l.kind, &path) {
             line(s, l.kind, &path);
         }
     }
 }
 
+/// The solid lines which `build` draws.
+pub(crate) fn solids(tile: &Tile, streets: &Streets) -> Vec<Obstacle> {
+    let mut out = Vec::new();
+    for l in &tile.lines {
+        let Some(path) = path(l) else { continue };
+        for run in off_streets(streets, l.kind, &path) {
+            let piece = |w: &[Vec3]| Obstacle::line(l.kind, w[0].as_dvec3(), w[1].as_dvec3());
+            out.extend(run.windows(2).filter_map(piece));
+        }
+    }
+    out
+}
+
+/// Points of a line which follow the ground, or `None` where a station's model
+/// has the line.
+fn path(l: &Line) -> Option<Vec<Vec3>> {
+    let mut path: Vec<Vec3> = Vec::new();
+    for w in l.points.windows(2) {
+        let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));
+        let n = ((a.truncate().distance(b.truncate()) / 8.0).ceil() as usize).max(1);
+        for i in 0..n {
+            path.push(a.lerp(b, i as f32 / n as f32));
+        }
+    }
+    path.extend(l.points.last().map(|&p| Vec3::from(p)));
+    path.retain(|p| !plaza::mouth(*p));
+    (path.len() > 1 && !plaza::inside(path[path.len() / 2])).then_some(path)
+}
+
 /// The parts of a line which do not block a street or a track.  The map draws
 /// the fences of a viaduct over the ways below, and keeps walls which a wider
 /// highway replaced.  Barriers along a city street, e.g., beside a bike lane, stay.
-fn off_streets(s: &Site, kind: LineKind, path: &[Vec3]) -> Vec<Vec<Vec3>> {
+fn off_streets(streets: &Streets, kind: LineKind, path: &[Vec3]) -> Vec<Vec<Vec3>> {
     let barrier = matches!(kind, LineKind::Wall | LineKind::GuardRail);
     let blocks = |p: Vec3, dir: Vec2| {
-        if !s.streets.tracks(p.truncate(), 1.6).is_empty() {
+        if !streets.tracks(p.truncate(), 1.6).is_empty() {
             return true;
         }
         // The median's barrier stands there.
-        if barrier
-            && s.streets
-                .in_median(p.truncate(), crate::median::NARROW as f32)
-        {
+        if barrier && streets.in_median(p.truncate(), crate::median::NARROW as f32) {
             return true;
         }
         let street = |c| c <= RoadClass::Residential || c == RoadClass::Busway;
-        s.streets
+        streets
             .nearest(p.truncate(), 20.0, street)
             .is_some_and(|h| {
                 let along = barrier && h.dir.dot(dir).abs() > 0.8 && h.class > RoadClass::Trunk;

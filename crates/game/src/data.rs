@@ -59,7 +59,11 @@ impl Catalog {
 /// The streets and tracks, or `None` when only the schedule was built: the
 /// game then runs on bare ground.
 pub fn load_world(dir: &Path) -> Option<World> {
-    match World::load(dir, StreamConfig::default()) {
+    let config = StreamConfig {
+        solids: rtd_procgen::solids::solids,
+        ..StreamConfig::default()
+    };
+    match World::load(dir, config) {
         Ok(w) => Some(w),
         Err(e) => {
             tracing::warn!("no streets or tracks: {e:#}");

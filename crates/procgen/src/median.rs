@@ -4,6 +4,7 @@ use glam::{DMat3, DVec2, DVec3, Vec2, Vec3};
 use rtd_core::world::{EdgeIx, LaneKind, RoadClass, RoadEdge, Surface};
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::surface::ribbon::Ribbon;
+use rtd_world::{Obstacle, ObstacleKind};
 
 use crate::drape::Drape;
 use crate::kit::{Builder, Skin, contains};
@@ -204,6 +205,41 @@ pub fn build(
     origin: DVec2,
     m: &GroundMaterials,
 ) {
+    for Piece { points, profile } in pieces(b, drapes, origin) {
+        barrier(out, &points, profile, origin, m);
+    }
+}
+
+/// The barriers which `build` draws.
+pub(crate) fn solids(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2) -> Vec<Obstacle> {
+    /// Half the width at the height of a bus's body.
+    const HALF: f64 = 0.2;
+    let mut out = Vec::new();
+    for Piece { points, profile } in pieces(b, drapes, origin) {
+        let top = f64::from(profile[profile.len() - 1].1);
+        let held = |w: &&[Vec3]| here(w[0].midpoint(w[1]).truncate());
+        out.extend(points.windows(2).filter(held).map(|w| {
+            let [a, b] = [w[0], w[1]].map(|p| p.as_dvec3());
+            Obstacle {
+                a: origin + a.truncate(),
+                b: origin + b.truncate(),
+                radius: HALF,
+                z: (a.z.min(b.z), a.z.max(b.z) + top),
+                kind: ObstacleKind::Barrier,
+            }
+        }));
+    }
+    out
+}
+
+/// A barrier around the tile, which stands on the ground inside the tile.
+struct Piece {
+    points: Vec<Vec3>,
+    profile: Profile,
+}
+
+fn pieces(b: &SurfaceBuilder, drapes: &[(u32, Drape)], origin: DVec2) -> Vec<Piece> {
+    let mut out = Vec::new();
     let roads = around(b, origin);
     for run in runs(&roads) {
         let a = &roads[run.road];
@@ -221,17 +257,18 @@ pub fn build(
                 Some(None) if !q.paved => points.push(q.p),
                 // Decks apart from each other have parapets instead.
                 _ => {
+                    let points = std::mem::take(&mut points);
                     if len(&points) >= SHORT as f32 {
-                        barrier(out, &points, profile, origin, m);
+                        out.push(Piece { points, profile });
                     }
-                    points.clear();
                 }
             }
         }
         if len(&points) >= SHORT as f32 || points.len() == run.points.len() {
-            barrier(out, &points, profile, origin, m);
+            out.push(Piece { points, profile });
         }
     }
+    out
 }
 
 fn len(points: &[Vec3]) -> f32 {
