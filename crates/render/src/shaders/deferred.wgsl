@@ -129,6 +129,8 @@ fn fs(in: Screen) -> @location(0) vec4f {
     s.lamps = select(1.0, g2.b * 2.0, indoor);
     s.model = u32(g2.a * 255.0 + 0.5);
     s.f0 = mix(vec3f(select(0.04, 0.026, s.model == MODEL_SKIN)), s.albedo, s.metallic);
+    // Land seen from afar shades its gloss, and has full roughness.
+    if s.model == MODEL_STANDARD { s.f0 *= min((1.0 - s.roughness) * 40.0, 1.0); }
     // Fabric and milky glass, which are smoother than any leaf.
     let sheet = s.model == MODEL_FOLIAGE && s.roughness < 0.7;
     // Leaves face every way, so a crown shows no sheen.
