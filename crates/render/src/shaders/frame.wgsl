@@ -305,8 +305,9 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
     var around = 0.0;
     if open < 1.0 {
         // More comes in below a bridge, whose sides are open, than in a garage
-        // or a hall.
-        let high = smoothstep(3.5, 5.5, height) * smoothstep(11.0, 8.0, height);
+        // or a hall.  Ceilings below ground are as far under the street as a
+        // road is under a bridge, so only what faces up counts.
+        let high = smoothstep(3.5, 5.5, height) * smoothstep(11.0, 8.0, height) * smoothstep(0.0, 0.5, n.z);
         around = mix(0.12, 0.3, high) * saturate(open_ring(c.xyz, 36.0, samples(8, 3), noise) * 1.4 - mix(0.2, 0.0, high));
     }
     let fade = smoothstep(0.85, 0.98, edge) * (1.0 - state.roof);
