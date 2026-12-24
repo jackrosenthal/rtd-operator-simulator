@@ -138,11 +138,12 @@ pub fn spell(lanes: &[Lane]) -> String {
     lanes.iter().map(word).collect::<Vec<_>>().join(" ")
 }
 
-const TURNS: [(&str, u8); 4] = [
+const TURNS: [(&str, u8); 5] = [
     ("left", TURN_LEFT),
     ("through", TURN_THROUGH),
     ("right", TURN_RIGHT),
     ("uturn", TURN_UTURN),
+    ("green", GREEN),
 ];
 
 fn entries() -> Result<Vec<Entry>> {

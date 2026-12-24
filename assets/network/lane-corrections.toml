@@ -1,7 +1,8 @@
 # Lanes read by eye from aerial imagery.  `lanes` lists the lanes from left to
 # right as seen on the way from `from` to `to`: `<` marks lanes against that
 # way, `>` lanes along the way, and a number the width in meters.  Turns follow
-# a colon, e.g., `>drive:through+right 3.3`.  A `median` is raised, and a
+# a colon, e.g., `>drive:through+right 3.3`.  `>bike:green` is painted from end
+# to end.  A `median` is raised, and a
 # `shoulder` between lanes is a painted buffer.
 #
 # DRAPP dates from 2022, NAIP from 2023-09-25, and Esri from 2025-09-06 in
@@ -11,15 +12,15 @@
 street = "Wynkoop Street"
 from = [39.752000, -105.000772]
 to = [39.752254, -105.000443]
-lanes = "<bike 1.7 median 3.3 <drive 3.1 >drive 3.5 >bike 1.7 >parking 2.4"
+lanes = "<bike 1.7 median 3.3 <drive 3.1 >drive 3.5 >bike:green 1.7 >parking 2.4"
 source = "DRAPP, Esri"
 place = "16th Street to midblock: seat wall between bike lane and street"
 
 [[lanes]]
 street = "Wynkoop Street"
 from = [39.752254, -105.000443]
-to = [39.752700, -104.999860]
-lanes = "<bike 1.7 median 0.8 <parking 2.6 <drive 3.0 >drive 3.5 >bike 1.7 >parking 2.4"
+to = [39.752790, -104.999750]
+lanes = "<bike 1.7 median 0.8 <parking 2.6 <drive 3.0 >drive 3.5 >bike:green 1.7 >parking 2.4"
 source = "DRAPP, Esri"
 place = "Midblock to 17th Street"
 
@@ -27,15 +28,15 @@ place = "Midblock to 17th Street"
 street = "Wynkoop Street"
 from = [39.752850, -104.999690]
 to = [39.753600, -104.998720]
-lanes = "<bike 1.7 median 0.9 <parking 2.5 <drive 3.1 >drive 3.2 >bike 1.4 >parking 2.2"
+lanes = "<bike 1.7 median 0.9 <parking 2.5 <drive 3.1 >drive 3.2 >bike:green 1.4 >parking 2.2"
 source = "DRAPP, Esri"
 place = "17th Street to 18th Street"
 
 [[lanes]]
 street = "17th Street"
-from = [39.752660, -104.999480]
+from = [39.752770, -104.999650]
 to = [39.752190, -104.998860]
-lanes = "<parking 2.4 <drive 3.6 >drive 3.3 >bike 1.8 >shoulder 1.2 >parking 2.1"
+lanes = "<parking 2.4 <drive 3.6 >drive 3.3 >bike:green 1.8 >shoulder 1.2 >parking 2.1"
 source = "NAIP, Esri; the bike lane came after DRAPP"
 place = "Wynkoop Street to Wazee Street"
 

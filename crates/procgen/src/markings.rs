@@ -21,6 +21,9 @@ const GAP: f64 = 9.0;
 const LIFT_LANE: f32 = 0.003;
 const LIFT_LINE: f32 = 0.006;
 
+/// Meters from a brick crosswalk to those on other legs.
+const BRICK_REACH: f64 = 25.0;
+
 /// What a junction asks of one end of an edge, in meters from the end.
 #[derive(Clone, Copy, Debug, Default)]
 struct End {
@@ -42,6 +45,9 @@ pub struct Plan {
     ends: HashMap<(EdgeIx, bool), End>,
     /// Center, travel direction, and half width, in tile coordinates.
     pub crosswalks: Vec<(DVec2, DVec2, f64)>,
+    /// Nodes where people cross on brick.  The map may leave out the brick on
+    /// other legs of the same intersection.
+    bricks: Vec<DVec2>,
     pub edges: Vec<EdgeIx>,
     origin: DVec2,
 }
@@ -131,9 +137,23 @@ impl Plan {
                 }
             }
         }
+        let paved = |e: &EdgeIx| {
+            let e = &g.edges[e.ix()];
+            e.class == RoadClass::Footway && e.surface == Surface::Pavers
+        };
+        let mut bricks: Vec<DVec2> = edges
+            .iter()
+            .filter(|e| street(g.edges[e.ix()].class))
+            .flat_map(|e| [g.edges[e.ix()].from, g.edges[e.ix()].to])
+            .map(|n| &g.nodes[n.ix()])
+            .filter(|n| n.crosswalk && n.edges.iter().any(paved))
+            .map(|n| xy(n.pos) - origin)
+            .collect();
+        bricks.dedup();
         Self {
             ends,
             crosswalks,
+            bricks,
             edges,
             origin,
         }
@@ -377,7 +397,11 @@ pub fn paint(
     }
     if part == 0 {
         for &(p, t, half) in &plan.crosswalks {
-            crosswalk(painter, p, t, half, m);
+            if plan.bricks.iter().any(|b| b.distance(p) < BRICK_REACH) {
+                brick_crosswalk(painter, p, t, half, m);
+            } else {
+                crosswalk(painter, p, t, half, m);
+            }
         }
     }
 }
@@ -396,6 +420,20 @@ fn crosswalk(painter: &mut Painter, p: DVec2, t: DVec2, half: f64, m: &GroundMat
             LIFT_LINE,
         );
     }
+}
+
+/// Brick between two bands of concrete.
+fn brick_crosswalk(painter: &mut Painter, p: DVec2, t: DVec2, half: f64, m: &GroundMaterials) {
+    const BAND: f64 = 0.4;
+    let side = t.perp() * half;
+    let h = CROSSWALK_WIDTH / 2.0;
+    let mut strip = |m: MaterialId, from: f64, to: f64| {
+        let (a, b) = (p + t * from, p + t * to);
+        painter.polygon(m, &[a - side, b - side, b + side, a + side], LIFT_LANE);
+    };
+    strip(m.brick, BAND - h, h - BAND);
+    strip(m.pad, -h, BAND - h);
+    strip(m.pad, h - BAND, h);
 }
 
 /// Centers of the red "BUS" and "ONLY" panels along a bus lane in the middle:
@@ -480,6 +518,21 @@ fn edge(
                     |s| (center(i, s) - w, center(i, s) + w),
                     LIFT_LANE,
                 );
+            }
+            LaneKind::Bike if l.turns & GREEN != 0 => {
+                let half = |s| (center(i, s) - w, center(i, s) + w);
+                painter.band(m.green_lane, r, span, half, LIFT_LANE);
+                // Dashes lead through an intersection.
+                for (n, from, to) in [(e.from, 0.0, span.0), (e.to, span.1, len)] {
+                    let on = continuation(g, ix, n).is_some_and(|o| {
+                        g.edges[o.ix()].lanes.iter().any(|l| l.turns & GREEN != 0)
+                    });
+                    let mut s = from + 0.6;
+                    while on && s + 0.6 < to {
+                        painter.band(m.green_lane, r, (s, s + 0.6), half, LIFT_LANE);
+                        s += 1.6;
+                    }
+                }
             }
             LaneKind::Bike if full => {
                 // Green where turning traffic crosses the lane.
