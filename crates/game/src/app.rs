@@ -219,8 +219,12 @@ impl Game {
         let smooth = !matches!(self.config.graphics.preset, Preset::Low | Preset::Medium);
         match self.screen {
             Screen::Play | Screen::Loading(_) => limit,
-            Screen::Title if smooth && self.show.as_ref().is_some_and(|s| !s.resting()) => {
-                if limit == 0 { 60 } else { limit.min(60) }
+            _ if smooth && self.scenic() && self.show.as_ref().is_some_and(|s| !s.resting()) => {
+                if limit == 0 {
+                    60
+                } else {
+                    limit.min(60)
+                }
             }
             _ if limit == 0 => 30,
             _ => limit.min(30),
@@ -414,20 +418,29 @@ impl Game {
 
     /// Whether a load is still under way.
     pub fn busy(&self) -> bool {
-        let title = matches!(self.screen, Screen::Title);
         self.booting.is_some()
             || matches!(self.screen, Screen::Loading(_))
-            || title && self.show.as_ref().is_some_and(Show::pending)
+            || self.scenic() && self.show.as_ref().is_some_and(Show::pending)
     }
 
     pub fn show_mut(&mut self) -> (&mut Option<Show>, &mut View) {
         (&mut self.show, &mut self.view)
     }
 
-    /// Runs the city behind the title, and pauses the city on other screens.
+    /// Whether the city belongs behind the screen.
+    fn scenic(&self) -> bool {
+        match self.screen {
+            Screen::Title | Screen::Welcome => true,
+            // The lot stays loaded for the next lesson.
+            Screen::Lessons => self.play.is_none(),
+            _ => false,
+        }
+    }
+
+    /// Runs the city behind the menu, and pauses the city on other screens.
     fn stage(&mut self, dt: f64, target: &Target<'_>) {
-        let title = matches!(self.screen, Screen::Title);
-        let Some(catalog) = self.catalog.clone().filter(|_| title) else {
+        let scenic = self.scenic();
+        let Some(catalog) = self.catalog.clone().filter(|_| scenic) else {
             return;
         };
         if !self.config.graphics.live_menu {
@@ -515,8 +528,7 @@ impl Game {
         });
         let platform = output.platform_output.clone();
         let mut painter = std::mem::take(&mut self.painter);
-        let title = matches!(self.screen, Screen::Title);
-        let scenic = title && self.still.is_none() && self.draw_world;
+        let scenic = self.scenic() && self.still.is_none() && self.draw_world;
         let show = self.show.as_mut().filter(|s| scenic && s.ready());
         if let Some(camera) = camera.as_ref().filter(|_| self.draw_world) {
             self.view.render(camera, dt as f32, target, |ui| {
@@ -678,13 +690,17 @@ impl Game {
                 None
             }
             Screen::Pause => self.paused(ui, resume),
-            Screen::Welcome => menu::welcome(ui).map(|yes| {
-                self.config.play.training_offered = true;
-                self.apply_settings();
-                if yes { Screen::Lessons } else { Screen::Title }
-            }),
+            Screen::Welcome => {
+                menu::welcome(ui, scenery(&self.show, &self.still).as_ref()).map(|yes| {
+                    self.config.play.training_offered = true;
+                    self.apply_settings();
+                    if yes { Screen::Lessons } else { Screen::Title }
+                })
+            }
             Screen::Lessons => {
-                let (back, pick) = menu::lessons(ui, &self.config.play.lessons);
+                let scenic = scenery(&self.show, &self.still);
+                let done = &self.config.play.lessons;
+                let (back, pick) = menu::lessons(ui, done, scenic.as_ref());
                 match pick {
                     Some(i) => {
                         self.learn(i);
@@ -710,12 +726,7 @@ impl Game {
     fn title(&mut self, ui: &mut egui::Ui) -> Option<Screen> {
         let date = self.today.strftime("%A, %B %-d, %Y").to_string();
         let saved = self.saved.as_ref().map(|s| s.title.as_str());
-        let show = self.show.as_ref().filter(|s| s.ready());
-        let scenic = show.map(|s| Scenic {
-            cover: s.cover,
-            caption: s.caption().unwrap_or_default(),
-            still: self.still.as_ref().map(|s| s.id),
-        });
+        let scenic = scenery(&self.show, &self.still);
         let ready = self.catalog.is_some();
         let choice = screens::title(ui, saved, &date, ready, scenic.as_ref());
         if let Some(t) = &self.trouble {
@@ -861,4 +872,14 @@ impl Game {
             tracing::warn!("the settings were not saved: {e:#}");
         }
     }
+}
+
+/// What the screens draw over the city, once there is a picture.
+fn scenery<'a>(show: &'a Option<Show>, still: &Option<Still>) -> Option<Scenic<'a>> {
+    let s = show.as_ref().filter(|s| s.ready())?;
+    Some(Scenic {
+        cover: s.cover,
+        caption: s.caption().unwrap_or_default(),
+        still: still.as_ref().map(|s| s.id),
+    })
 }

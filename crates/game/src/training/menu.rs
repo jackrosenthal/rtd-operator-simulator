@@ -3,15 +3,19 @@
 use egui::{Align, Color32, Layout, Rect, RichText, ScrollArea, Ui, vec2};
 
 use super::lessons::LESSONS;
-use crate::ui::screens::{heading, page};
+use crate::ui::screens::{Scenic, aside, heading};
 use crate::ui::theme::{self, GREEN};
 
 /// Returns whether the player leaves the page, and the lesson chosen.
-pub fn lessons(ui: &mut Ui, finished: &[String]) -> (bool, Option<usize>) {
+pub fn lessons(
+    ui: &mut Ui,
+    finished: &[String],
+    scenic: Option<&Scenic<'_>>,
+) -> (bool, Option<usize>) {
     let mut pick = None;
     let done = |i: usize| finished.iter().any(|f| f == LESSONS[i].id);
     let next = (0..LESSONS.len()).find(|&i| !done(i));
-    let back = page(ui, 860.0, |ui| {
+    let back = aside(ui, 860.0, scenic, |ui| {
         let back = heading(ui, "Learn to drive");
         ui.label(
             "Practice in an empty lot, one control at a time.  Mistakes cost nothing here, and \
@@ -91,8 +95,10 @@ fn number(ui: &mut Ui, n: usize, done: bool) {
 }
 
 /// Offers the training on the first start.
-pub fn welcome(ui: &mut Ui) -> Option<bool> {
-    page(ui, 640.0, |ui| {
+pub fn welcome(ui: &mut Ui, scenic: Option<&Scenic<'_>>) -> Option<bool> {
+    // The dark side reaches past the text, which has no cards behind.
+    aside(ui, 640.0, scenic, |ui| {
+        ui.set_max_width(520.0);
         ui.add_space((ui.available_height() * 0.2).min(140.0));
         theme::title(ui, "Welcome aboard");
         ui.add_space(6.0);
@@ -114,10 +120,17 @@ pub fn welcome(ui: &mut Ui) -> Option<bool> {
             }
         });
         ui.add_space(10.0);
-        theme::note(
-            ui,
-            "The lessons take about 30 minutes in all, and stay under “Learn to drive” in the \
-             menu.",
+        ui.label(
+            RichText::new(
+                "The lessons take about 30 minutes in all, and stay under “Learn to drive” in \
+                 the menu.",
+            )
+            .size(14.0)
+            .color(if scenic.is_some() {
+                theme::TEXT
+            } else {
+                theme::MUTED
+            }),
         );
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             out = Some(false);

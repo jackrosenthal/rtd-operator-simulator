@@ -64,7 +64,7 @@ pub enum TitleChoice {
     Quit,
 }
 
-/// The picture behind the title.
+/// The picture behind the title, the welcome, and the lessons.
 pub struct Scenic<'a> {
     /// 0 shows the picture, and 1 hides it.
     pub cover: f32,
@@ -73,8 +73,39 @@ pub struct Scenic<'a> {
     pub still: Option<egui::TextureId>,
 }
 
+/// Like [`page`] in front of the city, with the column on the left.
+pub fn aside<R>(
+    ui: &mut Ui,
+    width: f32,
+    scenic: Option<&Scenic<'_>>,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let full = ui.max_rect();
+    let left = (full.width() * 0.09).max(24.0);
+    let width = width.min(full.width() - left - 24.0);
+    behind(ui, scenic, (left + width) / full.width() / 0.34);
+    let rect = Rect::from_min_max(
+        full.min + vec2(left, 28.0),
+        pos2(full.left() + left + width, full.bottom() - 28.0),
+    );
+    add(&mut ui.new_child(egui::UiBuilder::new().max_rect(rect)))
+}
+
+/// Draws the city, or a plain backdrop.  A `reach` above 1 widens the dark
+/// side, for columns wider than the title's.
+fn behind(ui: &Ui, scenic: Option<&Scenic<'_>>, reach: f32) {
+    let full = ui.max_rect();
+    match scenic {
+        Some(s) => {
+            shade(ui, full, s, reach);
+            theme::stripes(ui, full);
+        }
+        None => theme::backdrop(ui, full),
+    }
+}
+
 /// Darkens a picture so that the menu and the caption stay readable.
-fn shade(ui: &Ui, full: Rect, s: &Scenic<'_>) {
+fn shade(ui: &Ui, full: Rect, s: &Scenic<'_>, reach: f32) {
     let p = ui.painter();
     if let Some(id) = s.still {
         let all = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
@@ -102,9 +133,11 @@ fn shade(ui: &Ui, full: Rect, s: &Scenic<'_>) {
             }
         }
     };
+    let mut side = full;
+    side.set_width(full.width() * reach.max(1.0));
     // Eased, since a straight ramp shows an edge.
     band(
-        full,
+        side,
         true,
         &[
             (0.0, 0.86),
@@ -141,13 +174,7 @@ pub fn title(
     scenic: Option<&Scenic<'_>>,
 ) -> Option<TitleChoice> {
     let full = ui.max_rect();
-    match scenic {
-        Some(s) => {
-            shade(ui, full, s);
-            theme::stripes(ui, full);
-        }
-        None => theme::backdrop(ui, full),
-    }
+    behind(ui, scenic, 1.0);
     let mut choice = None;
     let left = (full.width() * 0.09).max(24.0);
     let rect = Rect::from_min_max(

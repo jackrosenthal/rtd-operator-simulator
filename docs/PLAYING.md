@@ -71,7 +71,7 @@ scale, the frame rate limit, and full screen.
 At Low and Medium, the resolution falls while the card is behind.  A resolution
 scale in the settings stays fixed.
 
-The city moves behind the title.  On battery power, or while another window is in
+The city moves behind the menu.  On battery power, or while another window is in
 front, the picture stands still.  To show a plain background instead, turn off
 Settings > Graphics > Moving background.
 

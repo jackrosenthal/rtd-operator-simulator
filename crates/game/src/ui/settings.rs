@@ -320,7 +320,7 @@ fn graphics(ui: &mut Ui, config: &mut Config, adapters: &[String]) {
         ui,
         "Moving background",
         &mut g.live_menu,
-        "Shows the city behind the title",
+        "Shows the city behind the menu",
     );
     switch(ui, "Vertical sync", &mut g.vsync, "");
     switch(ui, "Full screen", &mut g.fullscreen, "");
