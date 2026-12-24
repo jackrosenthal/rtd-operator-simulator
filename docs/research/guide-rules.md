@@ -30,7 +30,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 8 | Bicycles: neutral and parking brake set, and a bay when the rack is full | Done |
 | 2 (3) | Three-hour pass with the pass-up form | Done |
 | 13 | Bus priority signals, only at the places which a source names | Open |
-| 48 | Roundabouts | Open |
+| 48 | Signal the exit of a roundabout | Built |
 | 75 | Button hook on tight right turns | Open |
 | 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Built |
 | 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Built |

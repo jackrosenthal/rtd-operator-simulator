@@ -37,6 +37,8 @@ const EARLY: f64 = 30.0;
 const CRUISE: f64 = 8.0;
 /// Meters before a turn where the signal starts, a little over 200 ft.
 const SIGNAL: f64 = 68.0;
+/// Meters before the exit of a roundabout where the signal starts.
+const LEAVING: f64 = 20.0;
 /// Speed in m/s which needs no slowing at a yellow signal, 30 mph.
 const EASY: f64 = 13.4;
 /// Seconds without progress before the script gives up on an empty move.
@@ -1219,11 +1221,16 @@ impl Autopilot {
             return Blinker::Left;
         }
         if let Line::Road(course) = &sim.leg.line {
+            let leaves =
+                |&(from, to): &(f64, f64)| (from.max(to - LEAVING)..to + 4.0).contains(&sim.dist);
+            if course.roundabouts.iter().any(leaves) {
+                return Blinker::Right;
+            }
             for c in course.controls_ahead(sim.dist - 40.0, 40.0 + SIGNAL) {
                 if c.exit < sim.dist {
                     continue;
                 }
-                match c.turn {
+                match course.turn(c) {
                     Turn::Left | Turn::UTurn => return Blinker::Left,
                     Turn::Right => return Blinker::Right,
                     Turn::Through => {}

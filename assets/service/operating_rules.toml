@@ -1097,6 +1097,21 @@ cite = "42-4-903(2)"
 explanation = "Signal for at least 100 feet in town, and 200 feet on faster roads."
 
 [[rule]]
+id = "roundabout-exit"
+title = "Signal the exit of a roundabout"
+say = "Signal right before leaving a roundabout"
+category = "driving"
+trigger = "roundabout_exit"
+require = [{ metric = "right_signal_on", op = "==", value = true, unit = "bool" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "confirmed"
+source = "trailblazer_full"
+cite = "A42, 48"
+explanation = "Yield to traffic on the left when entering, keep the speed low, and signal right before the exit."
+
+[[rule]]
 id = "pass-bicyclist"
 title = "Give bicyclists three feet"
 category = "driving"

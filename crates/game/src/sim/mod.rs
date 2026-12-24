@@ -247,6 +247,8 @@ pub struct Sim {
     /// The vehicle in the way.
     pub ahead: Option<street::Ahead>,
     turning: Option<f64>,
+    /// Exit of the roundabout around which the bus drives.
+    circling: Option<f64>,
     /// The next stop, and how many wait there while stopping is possible.
     awaited: Option<(usize, u16)>,
     lift: Lift,
@@ -429,6 +431,7 @@ impl Sim {
             around: Surroundings::default(),
             ahead: None,
             turning: None,
+            circling: None,
             awaited: None,
             lift: Lift::default(),
             grip: Grip::default(),
@@ -902,6 +905,7 @@ impl Sim {
         self.foot = None;
         self.porter = Porter::default();
         self.turning = None;
+        self.circling = None;
         self.before = self.player.poses();
         if let Some(a) = &mut self.autopilot {
             a.reset();
@@ -1707,11 +1711,21 @@ impl Sim {
             entered = near
                 .iter()
                 .find(|c| {
-                    matches!(c.turn, Turn::Left | Turn::Right)
+                    matches!(course.turn(c), Turn::Left | Turn::Right)
                         && c.dist < self.dist
                         && self.dist < c.exit + 6.0
                 })
                 .map(|c| (c.exit + 6.0, c.turn == Turn::Left));
+        }
+        if let Line::Road(course) = &self.leg.line {
+            if self.circling.is_some_and(|exit| self.dist >= exit) {
+                self.events.push(Event::RoundaboutExited);
+            }
+            self.circling = course
+                .roundabouts
+                .iter()
+                .find(|r| (r.0..r.1).contains(&self.dist))
+                .map(|r| r.1);
         }
         match (self.turning, entered) {
             (None, Some((end, left))) => {

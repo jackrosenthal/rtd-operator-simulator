@@ -279,6 +279,10 @@ impl Driving {
                     ));
                 }
             }
+            Event::RoundaboutExited => out.push(Check::new(
+                "roundabout_exit",
+                Facts::new().bool("right_signal_on", self.signal_run(Blinker::Right).is_some()),
+            )),
             Event::PassedBicyclist { clearance } => out.push(Check::new(
                 "passing_bicyclist",
                 Facts::new().number("lateral_clearance", f64::from(clearance)),

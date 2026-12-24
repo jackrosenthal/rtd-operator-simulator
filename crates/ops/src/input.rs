@@ -245,6 +245,7 @@ pub enum Event {
         fast_road: bool,
     },
     TurnEnded,
+    RoundaboutExited,
     /// Clearance from the mirror.
     PassedBicyclist {
         clearance: f32,

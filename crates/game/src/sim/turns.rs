@@ -5,7 +5,7 @@ use rtd_core::world::RoadGraph;
 use rtd_schedule::directions::{Way, WrittenTurn};
 use rtd_world::Turn;
 
-use super::course::Course;
+use super::course::{Course, angle_between};
 
 /// How far the course may pass from a written turn's intersection.
 const NEAR: f64 = 35.0;
@@ -92,21 +92,30 @@ fn mapped(course: &Course, roads: Option<&RoadGraph>) -> Vec<Step> {
         let name = roads.edges[edge as usize].name?;
         Some(roads.names[name as usize].clone())
     };
-    course
+    let corners = course
         .path
         .controls
         .iter()
-        .filter_map(|c| {
-            let way = match c.turn {
+        .map(|c| (c.dist, c.exit, course.turn(c)));
+    let circles = course.roundabouts.iter().map(|&(from, to)| {
+        let across = angle_between(course.at(to + 8.0).1, course.at(from - 8.0).1);
+        (from, to, Turn::from_angle(across))
+    });
+    let mut steps: Vec<Step> = corners
+        .chain(circles)
+        .filter_map(|(dist, exit, turn)| {
+            let way = match turn {
                 Turn::Left => Way::Left,
                 Turn::Right => Way::Right,
                 Turn::Through | Turn::UTurn => return None,
             };
             Some(Step {
-                dist: c.dist,
+                dist,
                 way,
-                onto: name(c.exit + 12.0).unwrap_or_default(),
+                onto: name(exit + 12.0).unwrap_or_default(),
             })
         })
-        .collect()
+        .collect();
+    steps.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    steps
 }

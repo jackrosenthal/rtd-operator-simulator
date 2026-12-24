@@ -1,7 +1,7 @@
 //! The line to drive on one leg of the work, with how fast the line allows.
 
 use glam::{DVec2, DVec3};
-use rtd_core::world::{Control, RoadClass, RoadEdge, RoadGraph};
+use rtd_core::world::{Control, EdgeIx, RoadClass, RoadEdge, RoadGraph};
 use rtd_world::{ControlPoint, RoadPath, Turn};
 
 /// Spacing of the speed profile, in meters.
@@ -39,6 +39,8 @@ pub struct Course {
     /// Inside a bus station, every `STEP` meters.
     station: Vec<bool>,
     pub crossings: Vec<RailCrossing>,
+    /// Where the path enters and leaves roundabouts.
+    pub roundabouts: Vec<(f64, f64)>,
     /// Elevation every `STEP` meters, without cliffs between mapped levels.
     ride: Vec<f64>,
 }
@@ -110,6 +112,75 @@ fn crossings(path: &RoadPath) -> Vec<RailCrossing> {
     out
 }
 
+/// Whether an edge belongs to a roundabout: a small ring with traffic one way,
+/// counterclockwise.
+fn circles(roads: &RoadGraph, first: usize) -> bool {
+    /// Meters around the largest roundabouts.
+    const AROUND: f64 = 300.0;
+    /// Meters around, squared, for the space inside; a circle has 4π, and a
+    /// square has 16.
+    const ROUND: f64 = 15.0;
+    const PARTS: usize = 40;
+    let one_way = |e: &RoadEdge| {
+        let street = e.class > RoadClass::Motorway && e.class < RoadClass::Service;
+        street && !e.lanes.is_empty() && e.lanes.iter().all(|l| l.forward)
+    };
+    let flat = |p: &[f32; 3]| DVec2::new(p[0].into(), p[1].into());
+    let heading = |a: DVec2, b: DVec2| (b - a).to_angle();
+    let (mut at, mut length, mut twice_area) = (first, 0.0, 0.0);
+    if !one_way(&roads.edges[first]) {
+        return false;
+    }
+    let origin = flat(&roads.edges[first].points[0]);
+    for _ in 0..PARTS {
+        let edge = &roads.edges[at];
+        for w in edge.points.windows(2) {
+            let (a, b) = (flat(&w[0]), flat(&w[1]));
+            length += a.distance(b);
+            twice_area += (a - origin).perp_dot(b - origin);
+        }
+        if length > AROUND {
+            return false;
+        }
+        let n = edge.points.len();
+        let arrives = heading(flat(&edge.points[n - 2]), flat(&edge.points[n - 1]));
+        let left = |e: &EdgeIx| {
+            let p = &roads.edges[e.ix()].points;
+            angle_between(heading(flat(&p[0]), flat(&p[1])), arrives)
+        };
+        // Streets leave the ring to the right.
+        let next = roads.nodes[edge.to.ix()]
+            .edges
+            .iter()
+            .filter(|e| roads.edges[e.ix()].from == edge.to && one_way(&roads.edges[e.ix()]))
+            .max_by(|a, b| left(a).total_cmp(&left(b)));
+        match next {
+            Some(e) if e.ix() == first => {
+                return twice_area > 0.0 && length * length < ROUND * twice_area / 2.0;
+            }
+            Some(e) => at = e.ix(),
+            None => break,
+        }
+    }
+    false
+}
+
+fn roundabouts(roads: &RoadGraph, path: &RoadPath) -> Vec<(f64, f64)> {
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for leg in &path.legs {
+        let Some(e) = leg.edge else { continue };
+        let (start, end) = (f64::from(leg.start), f64::from(leg.end));
+        if !leg.forward || !circles(roads, e as usize) {
+            continue;
+        }
+        match out.last_mut() {
+            Some(l) if start - l.1 < 1.0 => l.1 = end,
+            _ => out.push((start, end)),
+        }
+    }
+    out
+}
+
 impl Course {
     /// `stops` are the places to serve, in meters along the path.
     pub fn new(roads: Option<&RoadGraph>, path: RoadPath, stops: &[f64]) -> Self {
@@ -148,9 +219,11 @@ impl Course {
                 limits[from.min(to)..to].fill(Some(limit));
             }
         }
+        let roundabouts = roads.map_or_else(Vec::new, |r| roundabouts(r, &path));
         let mut crawl = inside.clone();
         for c in &path.controls {
-            if matches!(c.turn, Turn::Left | Turn::Right | Turn::UTurn) {
+            if !circled(&roundabouts, c) && matches!(c.turn, Turn::Left | Turn::Right | Turn::UTurn)
+            {
                 let from = ((c.dist - 2.0).max(0.0) / STEP) as usize;
                 let to = ((c.exit + 6.0) / STEP).ceil() as usize;
                 crawl[from.min(n)..to.min(n)].fill(true);
@@ -166,6 +239,7 @@ impl Course {
             .collect();
         Self {
             crossings: crossings(&path),
+            roundabouts,
             ride,
             station: inside,
             path,
@@ -265,10 +339,26 @@ impl Course {
         (0.5 * base * base * self.curvature(dist).abs()).min(2.5)
     }
 
+    /// Which way the driver turns at an intersection of streets.
+    pub fn turn(&self, c: &ControlPoint) -> Turn {
+        if circled(&self.roundabouts, c) {
+            Turn::Through
+        } else {
+            c.turn
+        }
+    }
+
     /// Intersections within `range` which the driver must stop or look for.
     pub fn controls_ahead(&self, dist: f64, range: f64) -> &[ControlPoint] {
         self.path.controls_ahead(dist, range)
     }
+}
+
+/// Whether an intersection is part of a roundabout.
+fn circled(roundabouts: &[(f64, f64)], c: &ControlPoint) -> bool {
+    roundabouts
+        .iter()
+        .any(|&(from, to)| c.exit > from - 1.0 && c.dist < to + 1.0)
 }
 
 /// 1/m, positive to the left, averaged over a wheelbase.
@@ -286,4 +376,69 @@ pub fn angle_between(a: f64, b: f64) -> f64 {
 /// Whether a bus must come to a stop at a control, whatever the traffic.
 pub fn full_stop(control: Control) -> bool {
     matches!(control, Control::AllWayStop | Control::MinorStop)
+}
+
+#[cfg(test)]
+mod tests {
+    use rtd_core::world::{Lane, LaneKind, NodeIx, RoadNode, Surface};
+
+    use super::*;
+
+    /// Streets one way along the sides of a polygon.
+    fn ring(corners: &[DVec2]) -> RoadGraph {
+        let n = corners.len();
+        let point = |i: usize| [corners[i % n].x as f32, corners[i % n].y as f32, 0.0];
+        let edge = |i: usize| RoadEdge {
+            from: NodeIx(i as u32),
+            to: NodeIx(((i + 1) % n) as u32),
+            points: vec![point(i), point(i + 1)],
+            control_from: Control::None,
+            control_to: Control::None,
+            class: RoadClass::Tertiary,
+            link: false,
+            name: None,
+            ref_: None,
+            speed_limit: 0.0,
+            lanes: vec![Lane {
+                kind: LaneKind::Drive,
+                forward: true,
+                width: 5.0,
+                turns: 0,
+            }],
+            sidewalk_left: false,
+            sidewalk_right: false,
+            bridge: false,
+            tunnel: false,
+            layer: 0,
+            surface: Surface::Asphalt,
+            lit: false,
+        };
+        let node = |i: usize| RoadNode {
+            pos: point(i),
+            control: Control::None,
+            junction: None,
+            crosswalk: false,
+            edges: vec![EdgeIx(i as u32), EdgeIx(((i + n - 1) % n) as u32)],
+        };
+        RoadGraph {
+            nodes: (0..n).map(node).collect(),
+            edges: (0..n).map(edge).collect(),
+            ..RoadGraph::default()
+        }
+    }
+
+    #[test]
+    fn a_small_round_ring_is_a_roundabout() {
+        let circle = |radius: f64, side: f64| -> Vec<DVec2> {
+            (0..12)
+                .map(|i| DVec2::from_angle(side * f64::from(i) * std::f64::consts::TAU / 12.0))
+                .map(|p| p * radius)
+                .collect()
+        };
+        assert!(circles(&ring(&circle(18.0, 1.0)), 0));
+        assert!(!circles(&ring(&circle(18.0, -1.0)), 0), "clockwise");
+        assert!(!circles(&ring(&circle(90.0, 1.0)), 0), "too large");
+        let block = [(0.0, 0.0), (60.0, 0.0), (60.0, 20.0), (0.0, 20.0)];
+        assert!(!circles(&ring(&block.map(DVec2::from)), 0), "a city block");
+    }
 }
