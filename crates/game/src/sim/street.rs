@@ -750,6 +750,23 @@ impl Street {
         })
     }
 
+    /// Whether a bus beside the lane of the course can move over into a gap.
+    pub fn gap(&self, course: &Course, dist: f64, length: f64, speed: f64) -> bool {
+        !self.traffic.vehicles().iter().any(|v| {
+            let p = v.front().truncate();
+            if p.distance(course.at(dist).0.truncate()) > 80.0 {
+                return false;
+            }
+            let (at, left) = course.path.project(p, dist - 80.0..dist + 80.0);
+            let along = v.heading().dot(DVec2::from_angle(course.at(at).1));
+            let catches = 3.0 * (v.speed - speed).max(0.0);
+            left.abs() < 1.8
+                && along > 0.5
+                && at > dist - length - 4.0 - catches
+                && at - v.length() < dist + 3.0
+        })
+    }
+
     /// Whether somebody passes, or is about to pass, the vehicle at the curb.
     pub fn passed(&self, course: &Course, dist: f64, length: f64) -> bool {
         let here = course.at(dist).0.truncate();
@@ -827,13 +844,15 @@ impl Street {
             .any(|c| c.active || c.gates > 0.05)
     }
 
-    /// Pushes the player's bus out of other vehicles.
+    /// Pushes the player's bus out of other vehicles.  A bus which `yields` to
+    /// everybody else answers for each contact, except from behind.
     pub fn collide(
         &mut self,
         bus: &mut Bus,
         collider: &mut Collider,
         still: &Obstacles,
         time: f64,
+        yields: bool,
     ) -> Option<Hit> {
         let velocity = bus.state().velocity.truncate();
         for s in &mut self.shapes {
@@ -876,7 +895,12 @@ impl Street {
                 velocity: shape.velocity,
             };
             out.vehicle = Some(shape.vehicle);
-            out.preventable = self.preventable(&contacted, velocity, time);
+            out.preventable = if yields {
+                let behind = contacted.toward.dot(velocity) < -0.7 * velocity.length();
+                velocity.length() > 0.5 && !behind
+            } else {
+                self.preventable(&contacted, velocity, time)
+            };
             let last = self.touched.insert(shape.vehicle, time);
             out.again = last.is_some_and(|t| time - t < 30.0);
         }

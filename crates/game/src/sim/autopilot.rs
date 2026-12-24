@@ -5,7 +5,7 @@ use rtd_core::geo;
 use rtd_core::vehicle::{Blinker, Gear, VehicleClass, VehicleSpec};
 use rtd_core::world::Control;
 use rtd_ops::dispatch::{Canned, Instruction, Message, Reply, Topic};
-use rtd_ops::input::{Action, Glance, Lead, PlatformSide, RailAspect, Sign};
+use rtd_ops::input::{Action, Glance, Lead, PlatformSide, RailAspect, RoadSurface, Sign};
 use rtd_ops::output::Phase;
 use rtd_passengers::{
     Assistance, EventKind, Fullness, Injury, OperatorAction, PassUpVerdict, Rider, RiderId, Tone,
@@ -17,8 +17,9 @@ use rtd_world::Turn;
 use super::course::full_stop;
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
+use super::shoulder::Bypass;
 use super::street::{Ahead, ON_FOOT};
-use super::{PLAYER, Player, Sim, TICK_DT, duty};
+use super::{PLAYER, Player, Sim, TICK_DT, duty, shoulder};
 
 /// Stop lines lie about this far before the first node of an intersection.
 const STOP_LINE: f64 = 9.0;
@@ -154,6 +155,10 @@ pub struct Autopilot {
     night_stop: Option<Bay>,
     /// The curb at the end of a drive without riders.
     arrival: Option<(LegKind, Bay)>,
+    /// The way over a shoulder, past slow traffic.
+    bypass: Option<Bypass>,
+    /// Seconds of slow traffic beside a shoulder, or of fast traffic on one.
+    crawled: f64,
     /// The stop line of a yellow signal for which the bus brakes.
     halting: Option<f64>,
     late_reported: Option<usize>,
@@ -194,6 +199,8 @@ impl Default for Autopilot {
             refused: None,
             night_stop: None,
             arrival: None,
+            bypass: None,
+            crawled: 0.0,
             halting: None,
             late_reported: None,
             glanced: 0.0,
@@ -280,6 +287,7 @@ impl Autopilot {
             self.bays.clear();
             self.obeyed = f64::NEG_INFINITY;
             self.around = None;
+            self.bypass = None;
         }
         self.watch(sim);
         if sim.porter.busy() && matches!(self.task, Task::Drive) {
@@ -1093,6 +1101,15 @@ impl Autopilot {
         if self.flashers {
             return Blinker::Hazard;
         }
+        if let Some(b) = &self.bypass {
+            return if sim.shoulder.is_some_and(|s| s.on) && b.back(sim.dist) > 50.0 {
+                Blinker::Hazard
+            } else if b.enters(sim.dist) {
+                Blinker::Right
+            } else {
+                Blinker::Left
+            };
+        }
         if let Some((_, bay)) = self.bays.iter().find(|b| Some(b.0) == self.served)
             && (-SECOND - 1.0..25.0).contains(&(sim.dist - bay.dist))
         {
@@ -1116,9 +1133,89 @@ impl Autopilot {
         Blinker::Off
     }
 
+    /// Passes slow traffic on the shoulders of US 36, and yields there to
+    /// everybody else.  Returns whether the bus is on the way over one.
+    fn use_shoulder(&mut self, sim: &Sim) -> bool {
+        /// Traffic slow enough for the trouble, in m/s, and for how long.
+        const SLOW: f64 = 11.0;
+        const LASTS: f64 = 25.0;
+        /// Seconds of signaling before moving over.
+        const NOTICE: f64 = 3.0;
+        self.goal.shift = None;
+        let (Some(street), Line::Road(course)) = (&sim.street, &sim.leg.line) else {
+            return false;
+        };
+        let (all, dist, speed) = (&sim.shoulders, sim.dist, sim.speed());
+        let Some(bypass) = &mut self.bypass else {
+            let icy = matches!(
+                sim.around.surface,
+                RoadSurface::PackedSnow | RoadSurface::Ice
+            );
+            let Some(at) = sim.shoulder.filter(|s| {
+                let slow = |v: Option<f64>| v.is_some_and(|v| v < SLOW);
+                !s.on && !icy && self.around.is_none() && slow(s.traffic) && slow(s.farther)
+            }) else {
+                self.crawled = 0.0;
+                return false;
+            };
+            self.crawled += TICK_DT;
+            if self.crawled < LASTS || speed > shoulder::OPEN {
+                return false;
+            }
+            self.crawled = 0.0;
+            let taken = street.lead(course, dist, 300.0, |s| {
+                all.right(at.strip, course, s).map_or(0.0, |r| -r)
+            });
+            if taken.is_none_or(|a| a.lead.speed > 3.0) {
+                self.bypass = Bypass::plan(all, course, dist, dist + NOTICE * speed + 5.0, at);
+                tracing::debug!("over the shoulder: {:?}", self.bypass);
+            }
+            return false;
+        };
+        if bypass.over(dist) {
+            self.bypass = None;
+            return false;
+        }
+        let at = sim.shoulder;
+        // Somebody broke down on the shoulder, or traffic runs again.
+        let blocked = sim.ahead.is_some_and(|a| a.stands && a.lead.gap < 120.0);
+        let fast = at.is_some_and(|s| s.traffic.is_none_or(|v| v > shoulder::OPEN));
+        self.crawled = if fast { self.crawled + TICK_DT } else { 0.0 };
+        if !bypass.enters(dist) && (self.crawled > 4.0 || blocked) {
+            bypass.end(dist);
+        }
+        self.goal.around = None;
+        self.goal.shift = Some(bypass.shift(all, course, dist));
+        let shift = |s: f64| -bypass.right(all, course, s);
+        let mut limit = at.map_or(shoulder::OPEN, |s| s.limit());
+        if let Some(v) = street.converging(course, dist, speed, shift) {
+            limit = limit.min(v);
+        }
+        self.goal.limit = Some(self.goal.limit.map_or(limit, |l| l.min(limit)));
+        let lead = street.lead(course, dist, 130.0, shift);
+        self.leader = lead.map_or(0, |a| a.lead.id);
+        if let Some(a) = lead {
+            self.goal.lead = Some((a.lead.speed.into(), a.lead.gap.into()));
+        }
+        // Goes on until there is a gap, and waits at the end of the shoulder.
+        let back = bypass.back(dist);
+        let length = f64::from(sim.spec.length);
+        if (0.0..speed * speed / 2.0 + 10.0).contains(&back)
+            && !street.gap(course, dist, length, speed)
+            && !bypass.stay(dist + speed * speed / 2.0)
+        {
+            let line = dist + back;
+            self.goal.stop_at = Some(self.goal.stop_at.map_or(line, |m| m.min(line)));
+        }
+        true
+    }
+
     /// Keeps a distance, and goes around vehicles which stand.
     /// `mark` is where the next stop is served.
     fn follow_lead(&mut self, sim: &Sim, mark: Option<f64>) {
+        if self.use_shoulder(sim) {
+            return;
+        }
         if self.around.is_some_and(|b| sim.dist > b.dist + b.leave) {
             self.around = None;
         }

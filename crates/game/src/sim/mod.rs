@@ -11,6 +11,7 @@ pub mod enforcer;
 pub mod foot;
 pub mod leg;
 pub mod pilot;
+pub mod shoulder;
 pub mod street;
 pub mod surface;
 pub mod turns;
@@ -62,6 +63,7 @@ use crate::sim::enforcer::Enforcer;
 use crate::sim::foot::{Foot, Porter, Tip};
 use crate::sim::leg::{Leg, LegKind, Line};
 use crate::sim::pilot::Bay;
+use crate::sim::shoulder::Shoulders;
 use crate::sim::street::{Here, Street};
 use crate::sim::surface::{Floor, Grip, Lift, Pad, Rails};
 use crate::weather;
@@ -192,6 +194,9 @@ pub struct Sim {
     pub controls: Controls,
     pub engine_on: bool,
     pub yield_light: yield_light::YieldLight,
+    pub shoulders: Shoulders,
+    /// The bus shoulder which the bus is on or beside.
+    pub shoulder: Option<shoulder::Beside>,
     pub leg: Leg,
     /// Every turn of the leg, in order.
     pub turns: Vec<Step>,
@@ -322,6 +327,7 @@ impl Sim {
             people::Characters::load()?,
         );
 
+        let shoulders = Shoulders::new(world.as_ref().map(|w| &*w.roads));
         let time = match job.begin {
             Begin::Report => report,
             Begin::FirstStop | Begin::Free | Begin::Lot => ops.time() - ready_early(&spec),
@@ -370,6 +376,8 @@ impl Sim {
             controls,
             engine_on: true,
             yield_light: Default::default(),
+            shoulders,
+            shoulder: None,
             leg: Leg {
                 kind: LegKind::Trip(trip),
                 line,
@@ -1055,7 +1063,9 @@ impl Sim {
         let (Player::Bus(bus), Some(street)) = (&mut self.player, &mut self.street) else {
             return;
         };
-        let hit = street.collide(bus, &mut self.collider, &self.obstacles, self.time);
+        // On the shoulder, a bus has no right of way.
+        let yields = self.shoulder.is_some_and(|s| s.on);
+        let hit = street.collide(bus, &mut self.collider, &self.obstacles, self.time, yields);
         let Some(hit) = hit.filter(|h| !h.again) else {
             return;
         };
@@ -1630,20 +1640,42 @@ impl Sim {
             _ => {}
         }
 
+        self.shoulder = self.street.as_ref().and_then(|street| {
+            let ahead = state.orientation * DVec3::X;
+            let (heading, width) = (ahead.y.atan2(ahead.x), self.spec.width.into());
+            let traffic = street.traffic.vehicles();
+            let mut beside = self.shoulders.beside(front, heading, width, traffic)?;
+            // A ramp which the route takes crosses the shoulder.
+            if let Line::Road(course) = &self.leg.line {
+                beside.on &= self
+                    .shoulders
+                    .right(beside.strip, course, self.dist)
+                    .is_some();
+            }
+            Some(beside)
+        });
+        around.place.bus_shoulder = self.shoulder.is_some_and(|s| s.on);
         if let (Line::Road(course), Some(street)) = (&self.leg.line, &self.street) {
             // Swinging wide for a right turn puts the front into the next lane.
             // On the right, only what stands at the front corner is in the way,
             // since the bus returns from the curb.
             let (dist, aside) = (self.dist, self.aside);
             let fade = if aside > 0.0 { 12.0 } else { 4.0 };
+            let on = self.shoulder.filter(|s| s.on).map(|s| s.strip);
             self.ahead = street.lead(course, dist, 130.0, |at| {
-                aside * (1.0 - (at - dist) / fade).clamp(0.0, 1.0)
+                let over = on.and_then(|s| self.shoulders.right(s, course, at));
+                over.map_or_else(
+                    || aside * (1.0 - (at - dist) / fade).clamp(0.0, 1.0),
+                    |right| -right,
+                )
             });
             around.lead = self
                 .ahead
                 .map(|a| a.lead)
                 .filter(|l| l.id < street::ON_FOOT);
-            around.adjacent_traffic_speed = street.traffic.adjacent_speed().map(|v| v as f32);
+            let adjacent = self.shoulder.filter(|s| s.on).map(|s| s.traffic);
+            let adjacent = adjacent.unwrap_or_else(|| street.traffic.adjacent_speed());
+            around.adjacent_traffic_speed = adjacent.map(|v| v as f32);
             around.hazard = street.traffic.hazard() || street.sudden;
         }
         if let (LegKind::Trip(_), Some(t)) = (self.leg.kind, self.ops.tracker())

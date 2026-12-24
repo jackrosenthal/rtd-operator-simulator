@@ -4,7 +4,7 @@ use egui::{Align, Align2, Color32, Context, Id, Layout, RichText, Ui, vec2};
 use rtd_core::vehicle::{Blinker, Gear};
 use rtd_ops::dispatch::{Canned, Message, Topic};
 use rtd_ops::fares::FareState;
-use rtd_ops::input::{Action, Sign};
+use rtd_ops::input::{Action, RoadSurface, Sign};
 use rtd_ops::output::{NoticeKind, Phase, Status};
 use rtd_passengers::{Fullness, Listener, Manner, OperatorAction, Question, RiderId, Tone};
 use rtd_schedule::directions::Way;
@@ -14,7 +14,7 @@ use crate::config::Config;
 use crate::devices::{Devices, Screen};
 use crate::input::{Bindings, Command};
 use crate::sim::leg::LegKind;
-use crate::sim::{PLAYER, Sim};
+use crate::sim::{PLAYER, Sim, shoulder};
 
 /// Panels over the picture which take the mouse.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -137,7 +137,12 @@ pub fn overlay(ctx: &Context, sim: &Sim, config: &Config, status: &Status, train
             let number = RichText::new(number).font(theme::condensed(30.0));
             ui.label(number.color(Color32::WHITE));
             ui.label(theme::muted(unit).size(14.0));
-            if let Some(l) = sim.leg.line.limit(sim.dist).filter(|_| !sim.in_lot()) {
+            let limit = sim.leg.line.limit(sim.dist).filter(|_| !sim.in_lot());
+            let limit = match sim.shoulder {
+                Some(s) if s.on => limit.map(|l| l.min(shoulder::OPEN as f32)),
+                _ => limit,
+            };
+            if let Some(l) = limit {
                 let over = sim.speed() > f64::from(l) + 1.3;
                 let text = format!("Limit {}", units.speed(f64::from(l)));
                 let color = if over { RED } else { MUTED };
@@ -294,6 +299,50 @@ fn close(sim: &Sim, b: &Bindings) -> String {
     }
 }
 
+/// What to do on or beside a bus shoulder of US 36.
+fn shoulder(sim: &Sim, b: &Bindings) -> Option<String> {
+    const SLOW: f64 = 11.0;
+    let s = sim.shoulder?;
+    let c = &sim.controls;
+    let icy = matches!(
+        sim.around.surface,
+        RoadSurface::PackedSnow | RoadSurface::Ice
+    );
+    let feet = |m: f64| (m / 0.3048 / 100.0).round().max(1.0) * 100.0;
+    if !s.on {
+        let slow = s.traffic.is_some_and(|v| v < SLOW) && s.remains > 600.0;
+        return (slow && !icy).then(|| {
+            "Traffic is slow.  Buses may use the shoulder, with the four-way flashers on, \
+             at up to 35 mph.  Be ready to yield at the ramps."
+                .into()
+        });
+    }
+    if s.remains < 400.0 {
+        return Some(format!(
+            "The shoulder ends in {:.0} feet.  Signal left with {}, and move over into a gap.",
+            feet(s.remains),
+            key(b, Command::SignalLeft)
+        ));
+    }
+    if icy || s.traffic.is_some_and(|v| v > shoulder::OPEN) {
+        return Some(format!(
+            "The shoulder is closed to buses now.  Signal left with {}, and move over.",
+            key(b, Command::SignalLeft)
+        ));
+    }
+    if c.blinker != Blinker::Hazard {
+        let k = key(b, Command::Hazards);
+        return Some(format!("Switch on the four-way flashers with {k}."));
+    }
+    s.ramp.filter(|&r| r < 250.0).map(|r| {
+        if r > 0.0 {
+            format!("A ramp in {:.0} feet.  Be ready to yield.", feet(r))
+        } else {
+            "Yield to drivers on the ramp.".into()
+        }
+    })
+}
+
 /// The one thing to do next.
 pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     if sim.free() {
@@ -364,6 +413,9 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
             }
         }
         _ => {
+            if let Some(h) = shoulder(sim, b) {
+                return Some(h);
+            }
             let stopped = sim.speed().abs() < 0.2;
             let near = status
                 .trip

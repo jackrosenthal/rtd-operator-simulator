@@ -66,6 +66,16 @@ pub struct Goal {
     pub bays: [Option<Bay>; 2],
     /// A way around a vehicle which stands in the lane.
     pub around: Option<Bay>,
+    /// A way beside the course, e.g., over a shoulder.
+    pub shift: Option<Shift>,
+}
+
+/// Meters right of the course at `at`, and the change per meter.
+#[derive(Clone, Copy, Debug)]
+pub struct Shift {
+    pub at: f64,
+    pub right: f64,
+    pub slope: f64,
 }
 
 /// A stretch beside the course, e.g., the curb at a stop.
@@ -388,6 +398,10 @@ impl Pilot {
         for bay in goal.bays.iter().chain([&goal.around]).flatten() {
             aside += bay.offset(s).0;
             slope += bay.offset(look).1;
+        }
+        if let Some(b) = goal.shift {
+            aside += b.right + b.slope * (s - b.at);
+            slope += b.slope;
         }
         let wide = wide - aside;
         let toward = course.at(look).1 - slope.atan();

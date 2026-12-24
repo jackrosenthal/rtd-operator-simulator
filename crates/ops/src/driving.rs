@@ -559,7 +559,11 @@ impl Driving {
                     .number("speed", speed)
                     .number("speed_over_general_traffic", traffic.map(|t| speed - t))
                     .tag("general_traffic_stopped", traffic.map(|t| t < 1.0))
-                    .bool("hazards_on", o.controls.blinker == Blinker::Hazard)
+                    // The left signal announces the way back.
+                    .bool(
+                        "hazards_on",
+                        matches!(o.controls.blinker, Blinker::Hazard | Blinker::Left),
+                    )
                     .bool(
                         "shoulder_snow_or_ice",
                         matches!(around.surface, RoadSurface::PackedSnow | RoadSurface::Ice),
