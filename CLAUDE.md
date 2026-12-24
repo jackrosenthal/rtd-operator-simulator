@@ -12,9 +12,13 @@ checked out in the root worktree (the first line of `git worktree list`).
 - Stay inside the crates and files your task names.  When a shared type in
   `rtd-core` must change, make the smallest change, and merge that change
   early.
-- Merge your work into `main` once complete.  Run the checks below for the
-  crates you changed, `git rebase main`, and then fast-forward `main` under the
-  lock:
+- When your task names a merger agent, do not build.  Commit, and send that agent
+  the branch, the commit, the tests to run, and the views to look at.  The merger
+  agent stacks finished branches, builds and checks them once, and merges them
+  into `main`.
+- When your task names no merger agent, merge your work into `main` once
+  complete.  Run the checks below for the crates you changed, `git rebase main`,
+  and then fast-forward `main` under the lock:
 
   ```sh
   ROOT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
