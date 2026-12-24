@@ -429,7 +429,8 @@ pub fn build(spec: &VehicleSpec, detail: Detail) -> VehicleModel {
     signs(&mut m, &p, detail);
     front_rack(&mut m, detail, v3(0.13, 0.0, 0.62), (Mat::Steel, 0xc9c8c4));
     for (name, side) in [("right", -1.0f32), ("left", 1.0)] {
-        let root = shell.side_patch(side < 0.0).at(v2(0.40, 1.80));
+        // On the corner post, so that the open door passes behind the arm.
+        let root = shell.side_patch(side < 0.0).at(v2(0.18, 1.80));
         let mount = v3(-0.02, side * 1.50, 2.44);
         outside_mirror(&mut m, detail, name, root, mount);
     }
@@ -939,17 +940,21 @@ fn front_door(m: &mut VehicleModel, p: &Plan, detail: Detail) {
             v3(-hinge, -HALF + 0.01, 0.37),
             |b| entry_leaf(b, shell, &leaf, new),
         );
-        let turn = if name == "a" { 1.62f32 } else { -1.62 };
-        // Hinged on short arms, so that the open leaf stands clear.
+        let ahead = if name == "a" { 1.0 } else { -1.0 };
+        let travel = ahead * (s1 - s0);
         m.drive(
             node,
             Input::Door(0),
-            keys(8, |t| {
-                let k = ease(t, 0.0, 1.0);
-                (
-                    v3(0.02 * turn.signum() * k, -0.05 * k, 0.0),
-                    Quat::from_rotation_z(-turn * k),
-                )
+            keys(10, |t| {
+                if new {
+                    // Arms carry the leaves out and apart, parallel to the side.
+                    let out = ease(t, 0.0, 0.45);
+                    let apart = ease(t, 0.15, 1.0);
+                    (v3(travel * apart, -0.15 * out, 0.0), Quat::IDENTITY)
+                } else {
+                    let k = ease(t, 0.0, 1.0);
+                    (v3(0.0, -0.05 * k, 0.0), Quat::from_rotation_z(1.55 * k))
+                }
             }),
         );
     }
@@ -988,24 +993,35 @@ fn entry_leaf(b: &mut Builder, shell: &Shell, leaf: &Region, new: bool) {
     for r in &lower {
         glass.shapes.extend(r.shapes.clone());
     }
+    // Bare metal around the upper window.
+    const FRAME: u32 = 0x2b282c;
+    let frame = Region::rect(v2(0.0, if new { 1.50 } else { 1.60 }), v2(3.0, 3.0));
     b.set(Mat::Paint, 0xffffff);
     if b.detail < 0.2 {
         b.sheet(&side, leaf, 0.002, rim(0.0, 0.0));
+        b.set(Mat::Satin, FRAME);
+        b.sheet(&side, &leaf.intersect(&frame), 0.003, rim(0.0, 0.0));
         b.set(Mat::Satin, 0x181b1e);
         b.sheet(&side, &glass, 0.005, rim(0.0, 0.0));
         return;
     }
     let solid = leaf.minus(&glass);
+    let painted = solid.minus(&frame);
+    // Shallow, so that no paint shows inside.
+    let edge = rim(0.003, 0.014);
     if new {
-        b.sheet(&side, &solid, 0.002, rim(0.003, 0.035));
+        b.sheet(&side, &painted, 0.002, edge);
     } else {
         // The 1500s' bumper color runs across the door.
         let low = Region::rect(v2(0.0, 0.0), v2(3.0, 0.855));
-        b.sheet(&side, &solid.minus(&low), 0.002, rim(0.003, 0.035));
+        b.sheet(&side, &painted.minus(&low), 0.002, edge);
         b.set(Mat::Matte, 0x1c1d1f);
-        b.sheet(&side, &solid.intersect(&low), 0.004, rim(0.003, 0.035));
+        b.sheet(&side, &solid.intersect(&low), 0.004, edge);
     }
+    b.set(Mat::Satin, FRAME);
+    b.sheet(&side, &solid.intersect(&frame), 0.002, edge);
     b.set(Mat::Satin, 0x3a3c40);
+    b.sheet(&side, &solid, -0.012, rim(0.0, 0.021));
     b.lining(&side, &solid, -0.033);
     b.set(Mat::Glass, 0xffffff);
     b.sheet(&side, &glass, -0.012, rim(0.0, 0.0));
