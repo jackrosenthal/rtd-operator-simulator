@@ -677,6 +677,9 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         // Clumps stay on boughs, and the rest falls off.
         if (*s).model == MODEL_FOLIAGE {
             k *= smoothstep(0.42, 0.56, tile_noise(v.wrapped / 2.0, pixel / 2.0).r) * 0.85;
+            // Sun and wind soon clear bare twigs.
+            if (*s).param == 0.0 { k *= mix(0.2, 1.0, saturate(frame.snow * 5.0)); }
+            (*s).param *= 1.0 - k;
         }
         // Two turned layers, since one shows the repeat under headlights.  Steps of
         // 1/16 keep both seamless where positions wrap.
@@ -694,8 +697,10 @@ fn weather(s: ptr<function, Surf>, v: Varyings, height: f32, blot: vec4f, fine: 
         lean += (flake.xy - 0.5) * flash * 1.4;
         (*s).roughness = mix((*s).roughness, 0.25, flash * k);
         (*s).normal = normalize(mix((*s).normal, normalize((*s).geometric + vec3f(lean, 0.0)), k));
-        (*s).ao = mix((*s).ao, 1.0, k * 0.8);
-        if (*s).model != MODEL_FOLIAGE { (*s).model = select((*s).model, MODEL_STANDARD, k > 0.5); }
+        if (*s).model != MODEL_FOLIAGE {
+            (*s).ao = mix((*s).ao, 1.0, k * 0.8);
+            (*s).model = select((*s).model, MODEL_STANDARD, k > 0.5);
+        }
     }
 }
 

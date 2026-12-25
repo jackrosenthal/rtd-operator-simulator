@@ -332,7 +332,8 @@ fn cloud_shadow_main(@builtin(global_invocation_id) id: vec3u) {
     let uv = (vec2f(id.xy) + 0.5) / vec2f(textureDimensions(out_2d));
     let ground = (uv - 0.5) * 24000.0;
     let dir = select(frame.moon_dir, frame.sun_dir, frame.sun_dir.z > -0.05);
-    let z = max(dir.z, 0.06);
+    // A low sun shines below and between clouds, which this map cannot tell.
+    let z = max(dir.z, 0.25);
     var depth = 0.0;
     let steps = 10;
     for (var i = 0; i < steps; i++) {
@@ -407,7 +408,9 @@ fn env_filter_main(@builtin(global_invocation_id) id: vec3u) {
 fn light_main() {
     let r = 6360.0 + max(frame.altitude, 1.605);
     let sun_z = frame.sun_dir.z;
-    let sun = transmittance(r, max(sun_z, -0.01)) * SUN_COLOR * SUN_LUX * horizon_fade(sun_z);
+    // The Front Range hides the sun before the horizon does.
+    let ridge = 0.028 * smoothstep(0.0, -0.5, frame.sun_dir.x);
+    let sun = transmittance(r, max(sun_z, -0.01)) * SUN_COLOR * SUN_LUX * horizon_fade(sun_z - ridge);
     out_state.sun = vec4f(sun, 0.0);
     out_state.moon = vec4f(transmittance(r, max(frame.moon_dir.z, 0.0)) * vec3f(0.8, 0.9, 1.0) * moon_lux(), 0.0);
     var sh: array<vec3f, 9>;

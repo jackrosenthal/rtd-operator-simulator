@@ -3,7 +3,7 @@
 const GROUND = 6361.6;
 const TOP = 6460.0;
 const SUN_LUX = 128000.0;
-const SUN_COLOR = vec3f(1.0, 0.965, 0.925);
+const SUN_COLOR = vec3f(1.107, 0.979, 0.899);
 const GROUND_ALBEDO = vec3f(0.2, 0.19, 0.17);
 const AERIAL_RANGE = 200.0;
 // Visibility in meters where haze stops, and fog near the ground takes over.
@@ -11,7 +11,7 @@ const HAZIEST = 60000.0;
 
 struct Medium {
     rayleigh: vec3f,
-    mie: f32,
+    mie: vec3f,
     extinction: vec3f,
 }
 
@@ -24,12 +24,11 @@ fn medium(r: f32) -> Medium {
     let dm = exp(-above / 1.6) * haze;
     let ozone = max(0.0, 1.0 - abs(sea - 25.0) / 15.0);
     var m: Medium;
-    m.rayleigh = vec3f(5.802, 13.558, 33.1) * 1e-3 * dr;
-    m.mie = 3.996e-3 * dm;
-    m.extinction = m.rayleigh + vec3f(4.44e-3 * dm)
-        // Averaged over each primary's band.  Values at 680 nm miss the peak
-        // near 600 nm, and turn twilight purple.
-        + vec3f(2.4, 1.75, 0.12) * 1e-3 * ozone;
+    // Three bands which come nearest to the sky of 24 wavelengths.  Values at
+    // single wavelengths, e.g., 680 nm, turn the horizon green at sunset.
+    m.rayleigh = vec3f(6.18, 12.91, 29.3) * 1e-3 * dr;
+    m.mie = vec3f(0.82, 1.02, 1.29) * 3.996e-3 * dm;
+    m.extinction = m.rayleigh + m.mie / 0.9 + vec3f(2.6, 1.7, 0.11) * 1e-3 * ozone;
     return m;
 }
 

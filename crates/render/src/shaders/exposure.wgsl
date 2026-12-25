@@ -56,7 +56,12 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     // Ignore the darkest half and the brightest few percent.
     let from_count = total * 0.45;
     let to_count = total * 0.94;
+    // Walls and snow in the sun fill the top of the view.
+    let high_from = total * 0.93;
+    let high_to = total * 0.99;
     var seen = 0.0;
+    var high = 0.0;
+    var high_weight = 0.0;
     var sum = 0.0;
     var weight = 0.0;
     for (var i = 0u; i < 64u; i++) {
@@ -64,6 +69,9 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
         let inside = max(min(seen + n, to_count) - max(seen, from_count), 0.0);
         sum += inside * ((f32(i) + 0.5) / 64.0 * (HIGH - LOW) + LOW);
         weight += inside;
+        let top = max(min(seen + n, high_to) - max(seen, high_from), 0.0);
+        high += top * ((f32(i) + 0.5) / 64.0 * (HIGH - LOW) + LOW);
+        high_weight += top;
         seen += n;
     }
     let bright = exp2(sum / max(weight, 1.0));
@@ -81,9 +89,16 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     let inside = f32(atomicLoad(&indoor[1])) / 64.0 / max(count, 1.0) + LOW;
     // Only indoors do such surfaces fill much of the view.
     let near = smoothstep(0.08, 0.2, count / 6144.0) * smoothstep(-1.0, 6.0, log2(average));
+    let clear = 1.0 - smoothstep(0.4, 0.8, frame.clouds);
+    let sun = luminance(state.sun.rgb) * clear;
+    let sky = luminance(state.sh[0].rgb) * 0.282095;
+    let level_light = sun * max(frame.sun_dir.z, 0.0) / PI + sky;
     // Snow should look white, as photographers expose for snow, though not at
-    // the cost of the dash.
-    let white = 1.0 + 1.25 * frame.snow_cover * (1.0 - state.dry);
+    // the cost of the dash.  Walls and trees get less of an overcast sky's light.
+    let paleness = saturate(average / max(0.8 * level_light, 1e-3)) * smoothstep(100.0, 1000.0, level_light)
+        * mix(1.0, mix(1.4, 1.0, clear), frame.snow_cover);
+    let palest = mix(2.0, mix(3.0, 3.7, clear), frame.snow_cover);
+    let white = mix(1.0, palest, smoothstep(0.3, 0.65, paleness) * (1.0 - state.dry));
     let stops = clamp((log2(average) - inside) * 0.56 - log2(white), 0.0, 3.2) * near;
     let settled = select(1.0 - exp(-frame.dt * 1.5), 1.0, frame.reset != 0u);
     out_state.indoor = exp2(mix(log2(state.indoor), stops, settled));
@@ -113,9 +128,19 @@ fn main(@builtin(local_invocation_id) id: vec3u, @builtin(local_invocation_index
     out_state.prev_exposure = state.exposure;
     // Gray days look gray.
     let gloom = 1.0 - 0.28 * smoothstep(0.6, 1.0, frame.clouds);
-    // Streets in the shade look shaded, beside what the sun would light there.
-    let sunny = luminance(state.sun.rgb) * max(frame.sun_dir.z, 0.0) * 0.14 / 3.14159;
-    let shade = mix(clamp(pow(average / max(sunny, 1e-3), 0.35), 0.6, 1.0), 1.0, max(state.roof, smoothstep(0.4, 0.8, frame.clouds)));
     // Night stays night, however long an eye adapts.
-    out_state.exposure = clamp(0.30 * dim * gloom * shade * white / length(vec2f(average, 0.1)), 1e-6, 5.0) * exp2(frame.exposure_offset);
+    var wanted = 0.30 * dim * gloom * white / length(vec2f(average, 0.1));
+    // Eyes adapt only in part to shade beside what the sun lights.
+    let peak = max(state.sun.r, max(state.sun.g, state.sun.b)) * clear;
+    let sunny = 1.7 * PI / (0.8 * (peak + sky * PI) + 1.0);
+    wanted = mix(wanted, min(wanted, sunny * pow(wanted / sunny, 0.85)), clear * (1.0 - state.roof));
+    // What the sun lights keeps shading, and the orange of a low sun.  So does
+    // the sky, which is brighter than the ground at dusk.
+    let tinted = max(peak / max(sun, 1e-3), 1.0);
+    let dusk = 1.0 - smoothstep(1.0, 4.0, peak / max(sky * PI, 1e-3));
+    let kept = 1.35 / tinted / max(exp2(high / max(high_weight, 1.0)), 3.5 * dusk * sky);
+    let day = smoothstep(20.0, 200.0, level_light) * clear * (1.0 - state.roof);
+    wanted = clamp(mix(wanted, min(wanted, kept * pow(wanted / kept, 0.45)), day), 1e-6, 5.0) * exp2(frame.exposure_offset);
+    let slow = select(exp(-frame.dt * 2.0), 0.0, frame.reset != 0u || state.exposure <= 0.0);
+    out_state.exposure = exp2(mix(log2(wanted), log2(max(state.exposure, 1e-6)), slow));
 }
