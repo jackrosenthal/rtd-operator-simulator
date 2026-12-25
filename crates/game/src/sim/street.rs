@@ -12,8 +12,8 @@ use rtd_physics::collision::{Body, Collider, Obstacles};
 use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
-    Activity, Aspect, Config, Kind, Player, RailAspect, RailSignalAhead, Rect, Shape, Traffic,
-    Turning, Vehicle, VehicleId, WalkerId, Weather,
+    Activity, Aspect, BusAspect, Config, Kind, Player, RailAspect, RailSignalAhead, Rect, Shape,
+    Traffic, Turning, Vehicle, VehicleId, WalkerId, Weather,
 };
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -50,6 +50,9 @@ pub struct Light {
     pub aspect: Aspect,
     /// Seconds since the aspect began.
     pub since: f64,
+    /// Where the approach has a bus priority signal.  With a vertical bar,
+    /// `aspect` is a green arrow.
+    pub bus: Option<BusAspect>,
 }
 
 /// Where the player is, and how fast.
@@ -389,6 +392,12 @@ impl Street {
                 && b.line > here.dist - here.speed * TICK_DT
         });
         if crossed && left <= 0.0 {
+            // The bar turns back once the bus is over the line.
+            let ahead = before.filter(|b| b.bus == Some(BusAspect::Go));
+            let light = ahead.map_or(light, |b| Light {
+                aspect: b.aspect,
+                ..light
+            });
             let turning = matches!(light.turn, Turn::Left | Turn::UTurn);
             let oncoming = match light.aspect {
                 Aspect::Red | Aspect::FlashingRed => Some(false),
@@ -478,8 +487,12 @@ impl Street {
                 line: dist + l.distance,
                 exit: point.exit,
                 turn: l.turn,
-                aspect,
+                aspect: match l.bus {
+                    Some(BusAspect::Go) => Aspect::GreenArrow,
+                    _ => aspect,
+                },
                 since: l.since,
+                bus: l.bus,
             });
         }
         // Off the trip's path, look for the head which faces the approach.
@@ -513,6 +526,7 @@ impl Street {
             turn: point.turn,
             aspect,
             since: shown.since,
+            bus: None,
         })
     }
 

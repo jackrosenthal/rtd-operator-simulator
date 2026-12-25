@@ -10,6 +10,7 @@ use rtd_passengers::{
     Awaiting, FareMedia, Fullness, Listener, Manner, OperatorAction, Question, RiderId, Tone,
 };
 use rtd_schedule::directions::Way;
+use rtd_traffic::{Aspect, BusAspect};
 
 use super::theme::{self, AMBER, GREEN, MUTED, RED, TEXT};
 use crate::config::Config;
@@ -416,6 +417,18 @@ fn shared_stop(sim: &Sim) -> Option<String> {
     (s.waiting > 0).then(|| "Customers wait at the sign.  Pull forward, and stop again.".into())
 }
 
+/// What a bus priority signal tells a bus which waits there.
+fn bus_signal(sim: &Sim) -> Option<String> {
+    let light = sim.street.as_ref()?.light?;
+    let waits = sim.speed().abs() < 0.2 && (0.0..25.0).contains(&(light.line - sim.dist));
+    let open = sim.player.lead().doors.iter().any(|&d| d > 0.02);
+    match light.bus.filter(|_| waits && !open)? {
+        BusAspect::Go => Some("The bar is vertical.  Check the intersection, and go first.".into()),
+        BusAspect::Stop => (light.aspect == Aspect::Red)
+            .then(|| "Bus priority signal: go when the white bar turns vertical.".into()),
+    }
+}
+
 /// The one thing to do next.
 pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
     if sim.free() {
@@ -489,7 +502,10 @@ pub fn hint(sim: &Sim, status: &Status, b: &Bindings) -> Option<String> {
             }
         }
         _ => {
-            if let Some(h) = shoulder(sim, b).or_else(|| shared_stop(sim)) {
+            if let Some(h) = shoulder(sim, b)
+                .or_else(|| shared_stop(sim))
+                .or_else(|| bus_signal(sim))
+            {
                 return Some(h);
             }
             let stopped = sim.speed().abs() < 0.2;

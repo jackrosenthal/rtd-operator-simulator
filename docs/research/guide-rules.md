@@ -29,7 +29,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 2 (4G), 74 | Service animals, pets, and message 28 for an aggressive animal | Done |
 | 8 | Bicycles: neutral and parking brake set, and a bay when the rack is full | Done |
 | 2 (3) | Three-hour pass with the pass-up form | Done |
-| 13 | Bus priority signals, only at the places which a source names | Open |
+| 13 | Bus priority signals, only at the places which a source names | Built |
 | 48 | Signal the exit of a roundabout | Built |
 | 75 | Button hook on right turns | Done |
 | 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Built |
