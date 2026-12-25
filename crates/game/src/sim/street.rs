@@ -261,6 +261,8 @@ impl Street {
             });
             sudden |= !avoidable && before.is_none_or(|b| !b.avoidable) && ours > theirs + 0.5;
             let cut_in = match before {
+                // Far ahead, a slight bend put the next lane in front, too.
+                Some(b) if moving && gap < 15.0 && time - b.last > 0.5 => Some(time),
                 Some(b) => b.cut_in,
                 None => (moving && gap < 15.0).then_some(time),
             };
