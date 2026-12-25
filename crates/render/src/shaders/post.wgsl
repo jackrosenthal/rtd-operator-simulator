@@ -360,6 +360,18 @@ fn catmull(uv: vec2f) -> vec3f {
     return max(sum / total, vec3f(0.0));
 }
 
+// How often depth jumps between adjacent pixels, of 12 pairs.  Edges have 4 at
+// most, and dots have more.
+fn alternations(depths: array<f32, 9>) -> i32 {
+    var d = depths;
+    var count = 0;
+    for (var i = 0; i < 9; i++) {
+        if i % 3 < 2 && min(d[i], d[i + 1]) < 0.8 * max(d[i], d[i + 1]) { count++; }
+        if i < 6 && min(d[i], d[i + 3]) < 0.8 * max(d[i], d[i + 3]) { count++; }
+    }
+    return count;
+}
+
 // Temporal antialiasing, and upscaling to the size of the history.
 // tex0 current, tex1 history, tex3 motion.
 @fragment
@@ -378,10 +390,13 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     var hi = vec3f(-1e9);
     var sharp = vec3f(0.0);
     var weight = 0.0;
+    var soft = vec4f(0.0);
+    var depths: array<f32, 9>;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let q = clamp(pixel + vec2i(x, y), vec2i(0), size - 1);
             let d = textureLoad(depth_map, q, 0);
+            depths[y * 3 + x + 4] = d;
             if d > best { best = d; nearest = q; }
             let raw = squash(textureLoad(tex0, q, 0).rgb);
             let c = to_ycocg(raw);
@@ -394,16 +409,41 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
             let w = exp(-2.3 * dot(o, o)) + 1e-6;
             sharp += c * w;
             weight += w;
+            soft += vec4f(c, 1.0) * exp(-0.5 * dot(o, o));
         }
     }
-    let current = sharp / weight;
+    var current = sharp / weight;
     // An output pixel far from every sample of the frame learns little.
-    let near = min(weight / 1.3, 1.0);
+    var near = min(weight / 1.3, 1.0);
     // Falling drops move apart from the surface behind.  Tinted glass mostly
     // shows that surface.
     let reactive = select(0.0, smoothstep(0.88, 0.94, textureLoad(tex0, pixel, 0).a), frame.rain > 0.0);
     let velocity = textureLoad(tex3, nearest, 0).xy;
     var prev = in.uv + velocity;
+    // Alpha counts the samples so far, up to a limit which lets the picture
+    // follow changes in light.
+    let speed = length(velocity * view.size);
+    var most_seen = mix(14.0, 6.0, saturate(speed * 0.05));
+    // Bare crowns are dots of near and far twigs, which pass at different
+    // speeds, so the past soon shows them in the wrong places.  Lean on the
+    // neighbors instead.
+    let mixed = smoothstep(4.0, 6.0, f32(alternations(depths)));
+    if mixed > 0.0 {
+        var low = vec2f(1e9);
+        var high = vec2f(-1e9);
+        for (var i = 0; i < 9; i++) {
+            if depths[i] <= 0.0 { continue; }
+            let v = textureLoad(tex3, clamp(pixel + vec2i(i % 3, i / 3) - 1, vec2i(0), size - 1), 0).xy;
+            low = min(low, v);
+            high = max(high, v);
+        }
+        let apart = length(max(high - low, vec2f(0.0)) * vec2f(size)) * ratio;
+        // The cab stands still before the moving street, so its past holds.
+        let share = mixed * saturate(min(apart / 0.3, speed));
+        current = mix(current, soft.rgb / soft.a, share);
+        near = mix(near, 1.0, share);
+        most_seen = mix(most_seen, min(most_seen, 2.0 / max(apart, 1e-3)), share);
+    }
     if best <= 0.0 {
         // The sky only turns with the camera.
         let far = view.inv_view_proj * vec4f(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, 1e-7, 1.0);
@@ -416,7 +456,6 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     }
     let mean = m1 / 9.0;
     let dev = sqrt(max(m2 / 9.0 - mean * mean, vec3f(0.0)));
-    let speed = length(velocity * view.size);
     // Samples of another size span another range at first, and clipping to that
     // would change the whole picture at once.
     let slack = frame.resized;
@@ -431,9 +470,6 @@ fn fs_taa(in: Screen) -> @location(0) vec4f {
     let unit = abs(off / extent);
     let most = max(unit.x, max(unit.y, unit.z));
     if most > 1.0 { past = center + off / most; }
-    // Alpha counts the samples so far, up to a limit which lets the picture
-    // follow changes in light.
-    let most_seen = mix(14.0, 6.0, saturate(speed * 0.05));
     let seen = min(textureSampleLevel(tex1, clamp_sampler, prev, 0.0).a, most_seen) + near;
     let blend = max(near / max(seen, 1e-3), reactive * 0.85);
     return vec4f(unsquash(from_ycocg(mix(past, current, blend))), seen);
