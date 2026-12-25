@@ -14,7 +14,7 @@ use rtd_physics::RoadCondition;
 use rtd_traffic::Aspect;
 use rtd_world::Turn;
 
-use super::course::full_stop;
+use super::course::{Course, full_stop};
 use super::leg::{LegKind, Line};
 use super::pilot::{Bay, Goal, Pilot};
 use super::shoulder::Bypass;
@@ -1066,6 +1066,10 @@ impl Autopilot {
             );
         }
         self.obey_light(sim);
+        let filled = self.filled(sim, course);
+        if let Some(mark) = filled {
+            self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |s| s.min(mark)));
+        }
         if let Some(street) = &sim.street
             && street.siren(sim.time, YIELD)
             && !street
@@ -1093,7 +1097,8 @@ impl Autopilot {
             }
             self.halted += TICK_DT;
             let wait = if rails {
-                self.closed(sim)
+                // The lights may start to flash while the queue moves up.
+                self.closed(sim) || filled.is_some()
             } else {
                 self.halted < YIELD && self.crossed(sim, at)
             };
@@ -1102,6 +1107,38 @@ impl Autopilot {
                 self.halted = 0.0;
             }
         }
+    }
+
+    /// Where to wait while the queue or the red signal beyond the next tracks
+    /// leaves no room for the whole bus.
+    fn filled(&self, sim: &Sim, course: &Course) -> Option<f64> {
+        let (dist, speed) = (sim.dist, sim.speed());
+        let c = course.crossing_ahead(dist, 0.0)?;
+        let length = f64::from(sim.spec.length);
+        let mut line = c.dist - CROSSING_LINE;
+        let light = sim.street.as_ref().and_then(|s| s.light);
+        if let Some(l) = light
+            && (l.line..l.exit + length).contains(&line)
+        {
+            // Short of the tracks, the bus would block the intersection.
+            line = l.line - 1.0;
+        }
+        // A bus which cannot stop in time clears the tracks.
+        if speed * speed / (2.0 * 1.8) > c.dist - 3.0 - dist {
+            return None;
+        }
+        let red = light.is_some_and(|l| {
+            matches!(l.aspect, Aspect::Red | Aspect::Yellow | Aspect::YellowArrow)
+                && l.line > c.end
+                && l.line - 1.0 < c.end + length + 1.0
+        });
+        let ahead = sim.ahead.filter(|a| !a.parked && a.lead.id < ON_FOOT);
+        let queued = ahead.is_some_and(|a| {
+            let (gap, v) = (f64::from(a.lead.gap), f64::from(a.lead.speed));
+            let rests = dist + gap + v * v / 2.0;
+            v < 3.0 && dist + gap > line && rests < c.end + length + 3.0
+        });
+        (red || queued).then_some(line.max(dist))
     }
 
     /// Whether lights flash at the next crossing.
