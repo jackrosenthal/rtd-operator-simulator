@@ -1131,6 +1131,7 @@ impl Operations {
     }
 
     fn doors_opened(&mut self, o: &Observation<'_>, i: usize) {
+        let rail = self.is_rail();
         let Some(tracker) = &mut self.tracker else {
             return;
         };
@@ -1143,17 +1144,24 @@ impl Operations {
         let behind = scene.bus_ahead && short.is_some_and(|s| s > AT_SIGN);
         self.visit.behind = behind;
         self.visit.visually_impaired = scene.visually_impaired_waiting;
-        if !self.is_rail() {
+        if !rail {
             let gap = o.around.curb_gap.map(f64::from);
             if gate {
+                let plan = &tracker.trip.stops[i];
+                let civic = plan.name.contains("Civic Center Station");
+                let boulder = plan.name.contains("Downtown Boulder Station");
+                let first = plan.gate.as_deref() == Some("1");
                 let artic =
                     self.piece().vehicle.class == rtd_core::vehicle::VehicleClass::ArticulatedBus;
+                let swings = civic && !first && (artic || regional) || boulder && regional;
+                // RTD places the rear wheels only at these two stations.
+                let rear = o.around.rear_curb_gap.filter(|_| civic || boulder);
                 self.check(Check::new(
                     "doors_open_at_gate",
                     Facts::new()
                         .number("front_door_curb_gap", gap)
-                        .number("rear_wheel_curb_gap", o.around.rear_curb_gap.map(f64::from))
-                        .tag("articulated_or_regional", artic || regional),
+                        .number("rear_wheel_curb_gap", rear.map(f64::from))
+                        .tag("tail_swings", swings),
                 ));
             } else {
                 // Whoever reaches the curb anyway steps down safely.

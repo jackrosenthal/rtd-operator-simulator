@@ -571,16 +571,16 @@ category = "stop"
 trigger = "doors_open_at_gate"
 require = [
     { metric = "front_door_curb_gap", op = "<=", value = 6, unit = "in" },
-    { metric = "rear_wheel_curb_gap", op = "between", value = [12, 24], unit = "in", when = ["articulated_or_regional"] },
-    { metric = "rear_wheel_curb_gap", op = "<=", value = 6, unit = "in", when = ["not_articulated_or_regional"] },
+    { metric = "rear_wheel_curb_gap", op = "between", value = [12, 24], unit = "in", when = ["tail_swings"] },
+    { metric = "rear_wheel_curb_gap", op = "<=", value = 6, unit = "in", when = ["not_tail_swings"] },
 ]
 severity = "advice"
 severity_stated = false
 basis = "rtd"
 confidence = "inferred"
 source = "trailblazer_full"
-cite = "A60, 2A; A63, 4B; RTD gives 18 inches for the rear wheels, and the range is a game tolerance"
-explanation = "Articulated and regional coaches keep the rear wheels 18 inches out, for tail swing."
+cite = "A60, 2A and 2D, for Civic Center; A63, 4B, for Downtown Boulder; RTD gives 18 inches for the rear wheels, and the range is a game tolerance"
+explanation = "At Civic Center and Downtown Boulder, regional coaches keep the rear wheels 18 inches out, for tail swing."
 
 [[rule]]
 id = "doors-stopped"
