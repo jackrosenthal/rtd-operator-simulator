@@ -546,6 +546,11 @@ fn all_lights(s: Point, noise: f32) -> Lit {
             if l.shadow < 0 && l.range > 25.0 && l.direction.z < -0.7 { seen *= s.open; }
         }
         if l.shadow < 0 && l.pattern == PATTERN_INDOOR { seen *= s.lamps; }
+        // Without shadows, needles and leaves never shade those behind.
+        if l.shadow < 0 && l.pattern >= PATTERN_LOW_BEAM && s.traced == 0.0
+            && s.model == MODEL_FOLIAGE && s.param > 0.0 {
+            seen *= 0.4 * s.open;
+        }
         if seen <= 0.0 { continue; }
         let r = direct(s, e.direction, e.light * seen, e.spread);
         out.diffuse += r.diffuse;
