@@ -396,13 +396,14 @@ impl Gait {
     pub fn rebase(&mut self, turn: Quat, shift: Vec3) {
         let yaw = 2.0 * turn.z.atan2(turn.w);
         for f in &mut self.feet {
-            f.ball = turn * f.ball + shift;
+            let ball = f.ball;
+            f.ball = turn * ball + shift;
             f.yaw += yaw;
             if let Some(s) = &mut f.swing {
                 s.from = turn * s.from + shift;
                 s.from_yaw += yaw;
                 s.to = s.to.map(|(to, at)| (turn * to + shift, at + yaw));
-                s.floor += shift.z;
+                s.floor = (turn * ball.with_z(s.floor) + shift).z;
             }
         }
     }

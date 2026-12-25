@@ -397,7 +397,9 @@ impl Actor {
         let turn = back * self.frame.rotation;
         let shift = back * (self.frame.position - stage.frame.position).as_vec3();
         self.gait.rebase(turn, shift);
-        self.base += shift.z;
+        // A vehicle's floor is seldom level.
+        let was = turn.inverse() * (stage.position - shift);
+        self.base = (turn * was.with_z(self.base) + shift).z;
         if let Some(e) = &mut self.eased {
             for a in &mut e.now.arms {
                 a.at = (turn * Vec3::from(a.at) + shift).to_array();
