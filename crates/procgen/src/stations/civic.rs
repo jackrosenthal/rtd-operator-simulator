@@ -5,7 +5,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
 use glam::{Vec2, Vec3};
 use rtd_core::geo::TileId;
-use rtd_core::world::{Building, Prop, RoadClass};
+use rtd_core::world::{Building, Prop};
 use rtd_render::{Light, Surface, kelvin};
 use rtd_world::Obstacle;
 use rtd_world::surface::halls::CIVIC_CENTER;
@@ -149,6 +149,14 @@ pub(super) fn inside(p: &Prop) -> bool {
     let at = Vec2::new(p.pos[0], p.pos[1]);
     at.distance(Vec2::new(1140.0, -1290.0)) < 80.0
         && (contains(&north(), at) || contains(&south(), at))
+}
+
+/// Whether the curb at `p` is yellow.
+pub(super) fn yellow(p: Vec3) -> bool {
+    let (p, z) = (p.truncate(), p.z);
+    p.distance(Vec2::new(1140.0, -1290.0)) < 80.0
+        && z < SLABS[1]
+        && (contains(&north(), p) || contains(&south(), p))
 }
 
 /// Share of the sky which the ground sees in the hall.
@@ -343,7 +351,6 @@ fn hall(site: &mut Site) {
     };
     let lib = site.lib;
     let p = &lib.palette;
-    curbs(site, &plan);
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
         b.shaded(40, |b| {
@@ -451,39 +458,6 @@ fn hall(site: &mut Site) {
     });
     let at = plan.at([1160.0, -1284.6], SLABS[1] - RIB - 0.2);
     super::red_clock(site, &Frame::facing(at, 3.0 * FRAC_PI_4));
-}
-
-/// Yellow paint on the curbs along the lane.
-fn curbs(site: &mut Site, plan: &Plan) {
-    let yellow = site.lib.palette.flat(rgb(0xd9a520));
-    let inside = |q: Vec2| contains(&north(), q) || contains(&south(), q);
-    for side in [1.0, -1.0] {
-        let mut last: Option<[Vec3; 3]> = None;
-        for (q, d) in lane(0.6) {
-            let out = d.perp() * side;
-            let middle = site.streets.nearest(q, 5.0, |c| c == RoadClass::Busway);
-            let edge = middle.filter(|_| inside(q)).and_then(|m| {
-                let (x, z) = super::curb(site.input.surface, m.point, out, m.z)?;
-                let at = |x: f32, up: f32| plan.at(m.point + out * x, z + up);
-                Some([
-                    at(x - 0.12, -0.17),
-                    at(x - 0.08, 0.008),
-                    at(x + 0.12, 0.008),
-                ])
-            });
-            if let (Some(a), Some(e)) = (last, edge)
-                && a[1].distance(e[1]) < 2.2
-            {
-                for k in 0..2 {
-                    let strip = [a[k], e[k], e[k + 1], a[k + 1]];
-                    let turned = [strip[1], strip[0], strip[3], strip[2]];
-                    site.near
-                        .quad(yellow, if side > 0.0 { strip } else { turned });
-                }
-            }
-            last = edge.or(last);
-        }
-    }
 }
 
 /// Slabs on deep ribs, pipes along the wall, and ducts in the terminal.

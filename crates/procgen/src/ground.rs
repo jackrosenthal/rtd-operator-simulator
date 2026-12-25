@@ -262,6 +262,12 @@ fn mesh(
             ground = Ground::Road(s.surface);
         }
         let (mut material, mut look) = style(ground, center, urban, m);
+        if matches!(ground, Ground::CurbFace | Ground::CurbTop) {
+            let p = positions[t.v[0] as usize] + origin.as_vec2().extend(0.0);
+            if crate::stations::yellow_curb(p) {
+                material = m.yellow_curb;
+            }
+        }
         let fast = |e: EdgeIx| b.roads.edges[e.ix()].class == RoadClass::Motorway;
         if t.edge.is_some_and(fast) || ground != t.ground {
             (material, look) = match look {

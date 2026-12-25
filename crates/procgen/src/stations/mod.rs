@@ -257,6 +257,11 @@ pub(crate) fn sky(p: Vec3) -> Option<u8> {
     airport::sky(p).or_else(|| civic::sky(p))
 }
 
+/// Whether the curb at `p` has yellow paint.
+pub(crate) fn yellow_curb(p: Vec3) -> bool {
+    civic::yellow(p)
+}
+
 /// Share of the sky `deep` meters inside a hall, which falls to `least`.
 fn dim(deep: f32, least: f32) -> u8 {
     let k = (deep / 14.0).clamp(0.0, 1.0);

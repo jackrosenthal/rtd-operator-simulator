@@ -31,6 +31,7 @@ pub struct GroundMaterials {
     pub gravel: MaterialId,
     pub dirt: MaterialId,
     pub curb: MaterialId,
+    pub yellow_curb: MaterialId,
     /// Scored in squares along the texture coordinates, in meters.
     pub sidewalk: MaterialId,
     pub tactile: MaterialId,
@@ -222,6 +223,7 @@ impl GroundMaterials {
             gravel: world(Surface::Gravel, None),
             dirt: world(Surface::Dirt, Some(Surface::Gravel)),
             curb: tinted(Surface::ConcreteWall, 0xa19c92, 1.0),
+            yellow_curb: tinted(Surface::ConcreteWall, 0xd9a520, 0.7),
             sidewalk: up.add_material(&Material::surface(Surface::Sidewalk)),
             tactile: tinted(Surface::TactilePaving, 0x6e3829, 1.0),
             slab: slab(0x8f8a81, 1.0),
