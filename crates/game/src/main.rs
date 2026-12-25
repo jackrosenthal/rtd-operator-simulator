@@ -51,6 +51,14 @@ struct Cli {
     /// write the last four frames, e.g., out-29.png to out-32.png.
     #[arg(long, requires = "screenshot", conflicts_with = "screen")]
     moving: bool,
+    /// With --moving, write this many frames instead, e.g., to look for
+    /// flashes.
+    #[arg(long, default_value_t = 4, requires = "moving")]
+    written: u32,
+    /// With --moving, pretend that the first frames are slow and the later ones
+    /// fast, so that the internal resolution falls and rises as in the game.
+    #[arg(long, requires = "moving")]
+    strain: bool,
     /// Let the computer drive without pictures, and report the results.
     #[arg(long)]
     autopilot: bool,
@@ -227,6 +235,8 @@ fn main() -> Result<()> {
             costs: cli.costs,
             frames: cli.frames,
             moving: cli.moving,
+            written: cli.written,
+            strain: cli.strain,
         };
         return headless::screenshot(&catalog, &config, &cli.work, &shot);
     }

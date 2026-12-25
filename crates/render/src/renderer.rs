@@ -161,6 +161,7 @@ pub struct Renderer {
     main: Vec<(Surfaces, Screen)>,
     history: Option<History>,
     governor: Governor,
+    pretended: Option<f32>,
     mirror: Option<Surfaces>,
     /// Sun cascades and the view from above, kept until their turn.
     cascades: Vec<Cascade>,
@@ -217,6 +218,7 @@ impl Renderer {
             main: Vec::new(),
             history: None,
             governor: Governor::default(),
+            pretended: None,
             mirror: None,
             cascades: Vec::new(),
             above: None,
@@ -264,6 +266,12 @@ impl Renderer {
             self.mirror = None;
         }
         self.previous = None;
+    }
+
+    /// Lets each frame count as `milliseconds` on the graphics card from now
+    /// on, to try changes of the internal resolution anywhere.
+    pub fn pretend(&mut self, milliseconds: f32) {
+        self.pretended = Some(milliseconds);
     }
 
     /// Clone to register materials and meshes from other threads.
@@ -338,7 +346,8 @@ impl Renderer {
             self.rays = Some(Rays::new(&gpu, groups));
             self.main.clear();
         }
-        let spent = self.timer.timings.iter().map(|t| t.1).sum();
+        let measured = self.timer.timings.iter().map(|t| t.1).sum();
+        let spent = self.pretended.unwrap_or(measured);
         let scale = self.governor.scale(&self.settings, spent);
         let size = [output.0, output.1].map(|n| ((n as f32 * scale) as u32).max(16));
         let size = (size[0], size[1]);

@@ -183,10 +183,15 @@ pub struct Shot {
     pub frames: u32,
     /// Whether the vehicle drives on from frame to frame.
     pub moving: bool,
+    /// Frames which a moving picture writes.
+    pub written: u32,
+    /// Whether the internal resolution falls and rises meanwhile.
+    pub strain: bool,
 }
 
-/// Frames which a moving picture writes.
-const WRITTEN: u32 = 4;
+/// Slow frames at the start of a drive under strain, enough for the internal
+/// resolution to fall twice.
+const SLOW: u32 = 45;
 
 pub fn catalog(dir: &Path) -> Result<Catalog> {
     Catalog::load(dir).with_context(|| {
@@ -256,7 +261,12 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     let mut frame = std::time::Duration::ZERO;
     // Upscaling gathers detail over many frames, all at one resolution.
     let mut settings = view.renderer.settings().clone();
-    settings.frame_budget = 0.0;
+    let budget = if shot.strain {
+        settings.frame_budget
+    } else {
+        0.0
+    };
+    settings.frame_budget = budget;
     let frames = if settings.render_scale < 1.0 {
         shot.frames.max(32)
     } else {
@@ -268,6 +278,10 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         let mut dt = STILL;
         if shot.moving {
             dt = 1.0 / 60.0;
+            if shot.strain {
+                let share = if i <= SLOW { 1.5 } else { 0.4 };
+                view.renderer.pretend(budget * share);
+            }
             for _ in 0..(f64::from(dt) / rtd_physics::DT).round() as u32 {
                 sim.step();
             }
@@ -282,7 +296,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         frame = start.elapsed();
         let camera = view.camera(&sim, 1.0);
         view.render(&camera, 0.016, capture.target(), |_| {});
-        if shot.moving && i + WRITTEN > frames {
+        if shot.moving && i + shot.written > frames {
             let stem = shot.path.file_stem().unwrap_or_default();
             let name = format!("{}-{i}.png", stem.to_string_lossy());
             capture.save_png(&gpu, &shot.path.with_file_name(name))?;
