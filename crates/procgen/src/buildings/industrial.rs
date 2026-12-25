@@ -444,7 +444,7 @@ pub fn motel(c: &Ctx, b: &mut Builder, l: &Lot, d: Detail) {
             if fl < floors {
                 let iron = Skin::new(p.paint, accent);
                 if d == Detail::Near {
-                    super::commercial::rails(b, &w.f, iron, [0.0, w.len], v, deep);
+                    super::commercial::rails(p, b, &w.f, iron, [0.0, w.len], v, deep);
                 } else {
                     b.rect(iron, &w.f, 0.0, w.len, v + 0.95, v + 1.05, deep);
                 }

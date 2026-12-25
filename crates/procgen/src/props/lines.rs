@@ -256,20 +256,8 @@ fn fence(s: &mut Site, path: &[Vec3], kind: Fence, r: &mut Rng) {
                     s.near.tube(skin, p, q, 0.016, 0.016, 4, false);
                     s.far.tube(skin, p, q, 0.02, 0.02, 3, false);
                 }
-                let count = (len / 0.13) as usize;
-                for i in 0..count {
-                    let u = (i as f32 + 0.5) / count as f32;
-                    let p = a + (z - a) * u;
-                    s.near.tube(
-                        skin,
-                        p + Vec3::Z * 0.06,
-                        p + Vec3::Z * h,
-                        0.009,
-                        0.006,
-                        3,
-                        false,
-                    );
-                }
+                let low = Vec3::Z * 0.06;
+                pal.pickets(&mut s.near, BLACK, [a + low, z + low], h - 0.06, 0.13);
                 for i in 0..n {
                     let p = a.lerp(z, i as f32 / n as f32);
                     for b in [&mut s.near, &mut s.far] {

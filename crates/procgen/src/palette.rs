@@ -5,7 +5,7 @@
 //! with any text merge into one mesh.
 
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use rtd_render::{
     GlassRain, Image, Mapping, Material, MaterialId, Shading, Surface, TextureId, Uploader, srgb,
 };
@@ -319,6 +319,7 @@ pub struct Palette {
     pub void: MaterialId,
     /// Two-sided and thin: chain-link mesh with holes.
     pub chain_link: MaterialId,
+    pickets: MaterialId,
 }
 
 /// RTD's logo, shared with the vehicles' liveries.
@@ -550,6 +551,7 @@ impl Palette {
                 ..Material::plain(srgb(0x1b1c1e), 0.9)
             }),
             chain_link: chain_link(up),
+            pickets: pickets(up),
             letters,
             atlas,
             uploader: up.clone(),
@@ -640,6 +642,19 @@ impl Palette {
         Skin::new(self.paint, c)
     }
 
+    /// Upright bars every `pitch` meters above the line from `a` to `z`.  As
+    /// models, bars thinner than a pixel flash.
+    pub fn pickets(&self, b: &mut Builder, c: Color, [a, z]: [Vec3; 2], height: f32, pitch: f32) {
+        let up = Vec3::Z * height;
+        let count = (a.distance(z) / pitch).round().max(1.0);
+        let q = [a, z, z + up, a + up];
+        let uv = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]
+            .map(|[u, v]| Vec2::new(u * count / PICKETS as f32, v));
+        let skin = Skin::new(self.pickets, c);
+        b.quad_uv(skin, q, uv);
+        b.quad_uv(skin, [q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]);
+    }
+
     pub fn flat(&self, c: Color) -> Skin {
         Skin::new(self.matte, c)
     }
@@ -722,6 +737,32 @@ pub(crate) fn chain_link(up: &Uploader) -> MaterialId {
     })
 }
 
+/// Bars across the picture of `pickets`.
+const PICKETS: u32 = 8;
+
+/// One-sided, since the renderer keeps thin strokes of such cutouts from afar.
+fn pickets(up: &Uploader) -> MaterialId {
+    const N: u32 = 256;
+    let pitch = (N / PICKETS) as f32;
+    let row: Vec<u8> = (0..N)
+        .flat_map(|x| {
+            let off = ((x as f32 + 0.5) % pitch - pitch / 2.0).abs();
+            let a = (0.5 + pitch / 16.0 - off).clamp(0.0, 1.0);
+            [255, 255, 255, (a * 255.0) as u8]
+        })
+        .collect();
+    let image = Image {
+        width: N,
+        height: N,
+        rgba: row.repeat(N as usize),
+    };
+    up.add_material(&Material {
+        color_map: Some(up.create_image(image)),
+        alpha_test: true,
+        ..Material::plain([1.0; 3], 0.4)
+    })
+}
+
 fn diamonds() -> Image {
     const N: u32 = 256;
     let mut rgba = Vec::with_capacity((N * N * 4) as usize);
@@ -748,7 +789,6 @@ fn diamonds() -> Image {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Vec3;
 
     #[test]
     fn text_centers_and_condenses() {

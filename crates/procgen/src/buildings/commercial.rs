@@ -14,7 +14,7 @@ use crate::kit::{
     Builder, Color, Frame, Rng, Skin, WHITE, Within, contains, edge_distance, mix, rgb, shade, skip,
 };
 use crate::names::{self, Trade};
-use crate::palette::{Align, Font, Glass, Ink, Lamp, Text};
+use crate::palette::{Align, Font, Glass, Ink, Lamp, Palette, Text};
 use crate::roofs::{self, Flat};
 use crate::streets::Piece;
 
@@ -643,7 +643,7 @@ fn fire_escape(c: &Ctx, b: &mut Builder, l: &Lot, rng: &mut Rng, d: Detail) {
     let mut v = 3.6;
     while v < l.height - 2.0 {
         b.bar(s, &w.f, u, u + 3.2, v - 0.05, v, 0.0, 1.0, skip::BACK);
-        rails(b, &w.f, s, [u, u + 3.2], v, 1.0);
+        rails(c.palette, b, &w.f, s, [u, u + 3.2], v, 1.0);
         let to = v + 3.1;
         if to < l.height - 1.0 {
             for side in [0.35, 0.85] {
@@ -660,15 +660,20 @@ fn fire_escape(c: &Ctx, b: &mut Builder, l: &Lot, rng: &mut Rng, d: Detail) {
 }
 
 /// Railing around a balcony of `depth` meters.
-pub fn rails(b: &mut Builder, f: &Frame, s: Skin, [u0, u1]: [f32; 2], v: f32, depth: f32) {
+pub fn rails(
+    p: &Palette,
+    b: &mut Builder,
+    f: &Frame,
+    s: Skin,
+    [u0, u1]: [f32; 2],
+    v: f32,
+    depth: f32,
+) {
     let side = |b: &mut Builder, g: &Frame, a: f32, z: f32| {
         b.bar(s, g, a, z, v + 1.0, v + 1.06, -0.05, 0.0, skip::ENDS);
         b.bar(s, g, a, z, v + 0.08, v + 0.12, -0.04, -0.01, skip::ENDS);
-        let n = ((z - a) / 0.16) as u32;
-        for i in 0..=n {
-            let u = a + (z - a) * i as f32 / n.max(1) as f32;
-            b.rect(s, g, u - 0.012, u + 0.012, v + 0.1, v + 1.02, -0.02);
-        }
+        let ends = [a, z].map(|u| g.at(u, v + 0.1, -0.02));
+        p.pickets(b, s.color, ends, 0.92, 0.16);
     };
     side(b, &f.moved(0.0, 0.0, depth), u0, u1);
     let left = Frame {
@@ -701,7 +706,7 @@ pub fn balcony(
     b.bar(slab, f, u0, u1, v - 0.18, v, 0.0, depth, skip::BACK);
     let s = Skin::new(c.palette.paint, metal);
     match d {
-        Detail::Near => rails(b, f, s, [u0, u1], v, depth),
+        Detail::Near => rails(c.palette, b, f, s, [u0, u1], v, depth),
         Detail::Middle => {
             // The ends tie the rail to the wall when seen at an angle.
             for k in [0.35, 0.65, 1.0] {

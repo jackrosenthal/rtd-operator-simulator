@@ -415,7 +415,6 @@ fn boarding(s: &Site, outline: &[Vec2]) -> Vec<Edge> {
 /// Railing along the edges without a train.
 fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], joint: Option<&[Vec2; 4]>, color: Color) {
     let pal = &s.lib.palette;
-    let skin = pal.painted(color);
     let n = d.outline.len();
     for i in 0..n {
         let (a, b) = (d.outline[i], d.outline[(i + 1) % n]);
@@ -437,12 +436,20 @@ fn guard(s: &mut Site, d: &Deck, boarding: &[Edge], joint: Option<&[Vec2; 4]>, c
         let inset = dir.perp() * 0.12;
         let p = s.local((a + inset).extend(d.top));
         let q = s.local((b + inset).extend(d.top));
-        railing(&mut s.near, &mut s.far, skin, p, q);
+        railing(&mut s.near, &mut s.far, pal, color, p, q);
     }
 }
 
 /// Picket railing, 1.07 m tall.
-pub(super) fn railing(near: &mut Builder, far: &mut Builder, skin: Skin, a: Vec3, b: Vec3) {
+pub(super) fn railing(
+    near: &mut Builder,
+    far: &mut Builder,
+    pal: &Palette,
+    color: Color,
+    a: Vec3,
+    b: Vec3,
+) {
+    let skin = pal.painted(color);
     let len = a.distance(b);
     let up = Vec3::Z;
     for z in [0.12, 0.95, 1.07] {
@@ -457,11 +464,7 @@ pub(super) fn railing(near: &mut Builder, far: &mut Builder, skin: Skin, a: Vec3
         near.tube(skin, p, p + up * 1.07, 0.025, 0.025, 6, false);
         far.tube(skin, p, p + up * 1.07, 0.025, 0.025, 3, false);
     }
-    let pickets = (len / 0.13) as usize;
-    for i in 0..pickets {
-        let p = a.lerp(b, (i as f32 + 0.5) / pickets as f32);
-        near.tube(skin, p + up * 0.12, p + up * 0.95, 0.008, 0.008, 3, false);
-    }
+    pal.pickets(near, color, [a + up * 0.12, b + up * 0.12], 0.83, 0.13);
 }
 
 const MODULE: f32 = 9.0;
@@ -1750,7 +1753,7 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, brick: bool) {
             ],
         );
     }
-    let rail = pal.painted(if brick { DARK_GREEN } else { BLACK });
+    let rail = if brick { DARK_GREEN } else { BLACK };
     for (a, z) in [
         (f.at(0.0, h, -w + 0.06), f.at(-landing, h, -w + 0.06)),
         (
@@ -1763,7 +1766,7 @@ pub(super) fn high_block(s: &mut Site, f: &Frame, brick: bool) {
         ),
         (f.at(-0.05, h, -0.1), f.at(-0.05, h, -w + 0.06)),
     ] {
-        railing(&mut s.near, &mut s.far, rail, a, z);
+        railing(&mut s.near, &mut s.far, pal, rail, a, z);
     }
     // Blue wheelchair sign.
     let back = f.at(-landing - 0.2, 0.0, -w - 0.02);
