@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use block_compression::{BC7Settings, CompressionVariant, encode::compress_rgba8};
 use rayon::prelude::*;
-use rtd_core::{files, pack::data_dir};
+use rtd_core::files;
 use wgpu::{TextureFormat, TextureUsages, TextureViewDimension as Dim};
 
 use crate::gpu::Gpu;
@@ -30,13 +30,12 @@ pub(crate) struct Library {
 }
 
 impl Library {
-    pub fn new(gpu: &Gpu, size: u32) -> Self {
+    pub fn new(gpu: &Gpu, size: u32, dir: &Path) -> Self {
         let size = size.next_power_of_two().max(4);
         let bc = gpu.caps.bc;
-        let dir = data_dir();
         let cooked: Vec<Vec<u8>> = Surface::ALL
             .par_iter()
-            .map(|&s| load(&dir, s, size, bc))
+            .map(|&s| load(dir, s, size, bc))
             .collect();
         let layers = Surface::ALL.len() as u32;
         let textures = [0, 1, 2].map(|map| {

@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
+use rtd_render::GpuArgs;
 use serde::{Deserialize, Serialize};
 use wgpu::DeviceType;
 
@@ -18,6 +19,33 @@ pub struct Config {
     pub assists: Assists,
     pub steering: Steering,
     pub bindings: Bindings,
+    /// Never saved.
+    #[serde(skip)]
+    pub flags: Flags,
+}
+
+/// Choices from the command line.
+#[derive(clap::Args, Clone, Debug, PartialEq)]
+pub struct Flags {
+    /// Folder with the settings, saved shifts, screenshots, and logs.
+    #[arg(id = "config", long = "config", value_name = "FOLDER", default_value_os_t = files::config_dir())]
+    pub folder: PathBuf,
+    /// Read the scenes behind the menu from this file, to try changes without a
+    /// build.
+    #[arg(long, value_name = "FILE", help_heading = "Development")]
+    pub shots: Option<PathBuf>,
+    #[command(flatten)]
+    pub gpu: GpuArgs,
+}
+
+impl Default for Flags {
+    fn default() -> Self {
+        Self {
+            folder: files::config_dir(),
+            shots: None,
+            gpu: GpuArgs::default(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
@@ -298,29 +326,34 @@ impl Default for Steering {
 }
 
 impl Config {
-    pub fn path() -> PathBuf {
-        files::config_dir().join("settings.toml")
+    fn path(&self) -> PathBuf {
+        self.flags.folder.join("settings.toml")
     }
 
     /// Falls back to the defaults, and keeps an unreadable file as
     /// `settings.toml.bad`.
-    pub fn load() -> Self {
-        let path = Self::path();
+    pub fn load(flags: Flags) -> Self {
+        let default = Self {
+            flags: flags.clone(),
+            ..Self::default()
+        };
+        let path = default.path();
         let Ok(text) = std::fs::read_to_string(&path) else {
-            return Self::default();
+            return default;
         };
         let read: Result<Self, _> = toml::from_str(&text);
         let mut config = read.unwrap_or_else(|e| {
             tracing::warn!("ignoring {}: {e}", path.display());
             let _ = std::fs::rename(&path, path.with_extension("toml.bad"));
-            Self::default()
+            default
         });
+        config.flags = flags;
         config.bindings.complete();
         config
     }
 
     pub fn save(&self) -> Result<()> {
         let text = toml::to_string_pretty(self).context("encoding the settings")?;
-        files::write_atomic(&Self::path(), text.as_bytes())
+        files::write_atomic(&self.path(), text.as_bytes())
     }
 }

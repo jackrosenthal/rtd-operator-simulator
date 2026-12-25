@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use jiff::civil::Date;
 use rtd_core::network::*;
-use rtd_core::pack;
+use rtd_core::pack::DataArgs;
 use rtd_core::time::ServiceTime;
 use rtd_schedule::{Day, LegKind, Schedule, VehicleIx};
 
@@ -17,6 +17,8 @@ struct Args {
     date: Date,
     #[command(subcommand)]
     command: Command,
+    #[command(flatten)]
+    data: DataArgs,
 }
 
 #[derive(Subcommand)]
@@ -45,7 +47,7 @@ enum Command {
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let schedule = Schedule::load(&pack::data_dir())?;
+    let schedule = Schedule::load(&args.data.dir)?;
     let t = Instant::now();
     let day = schedule.day(args.date);
     println!(

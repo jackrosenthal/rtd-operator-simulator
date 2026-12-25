@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Parser;
 use glam::{DVec3, Quat};
+use rtd_core::pack::DataArgs;
 use rtd_core::vehicle::{Blinker, Controls, VehicleSpec, VehicleState};
 use rtd_render::*;
 use rtd_vehicles::bus::{self, Detail};
@@ -56,6 +57,10 @@ struct Args {
     width: u32,
     #[arg(long, default_value_t = 540)]
     height: u32,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
 }
 
 fn views(id: &str, m: &VehicleModel) -> Vec<(&'static str, Camera)> {
@@ -138,7 +143,7 @@ fn main() -> Result<()> {
         // Wide lenses from inside would otherwise drop the finest level.
         settings.lod_bias = 0.5;
     }
-    let mut renderer = Renderer::new(Gpu::headless()?, settings);
+    let mut renderer = Renderer::new(Gpu::headless(&args.gpu)?, settings, &args.data.dir);
     let up = renderer.uploader().clone();
     let capture = Capture::new(renderer.gpu(), args.width, args.height);
     for spec in &specs {

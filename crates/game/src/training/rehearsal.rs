@@ -66,7 +66,7 @@ pub fn run(
 ) -> Result<()> {
     crate::files::protect();
     std::fs::create_dir_all(folder)?;
-    let game = Game::new(Gpu::headless()?, config, dir);
+    let game = Game::new(Gpu::headless(&config.flags.gpu)?, config, dir);
     let gpu = game.gpu();
     let mut p = Player {
         game,

@@ -1,7 +1,49 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
 use anyhow::{Context, Result};
 use wgpu::Features;
 
 use crate::timer::TIMER;
+
+#[derive(clap::Args, Clone, Debug, Default, PartialEq)]
+pub struct GpuArgs {
+    /// Use this graphics interface instead of the best one.
+    #[arg(long, value_enum, help_heading = "Graphics troubleshooting")]
+    pub backend: Option<Backend>,
+    /// Draw as on a graphics card without ray tracing.
+    #[arg(long, help_heading = "Graphics troubleshooting")]
+    pub no_ray_tracing: bool,
+    /// Choose what to draw on the processor instead of the graphics card.
+    #[arg(long, help_heading = "Graphics troubleshooting")]
+    pub cpu_culling: bool,
+    /// Compress textures without a graphics card too, to measure the memory
+    /// which a card needs.
+    #[arg(long, help_heading = "Development")]
+    pub compress_textures: bool,
+    /// Read shaders from this folder, to try changes without a build.
+    #[arg(long, value_name = "FOLDER", help_heading = "Development")]
+    pub shaders: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum Backend {
+    Vulkan,
+    Dx12,
+    Metal,
+    Gl,
+}
+
+impl From<Backend> for wgpu::Backends {
+    fn from(b: Backend) -> Self {
+        match b {
+            Backend::Vulkan => Self::VULKAN,
+            Backend::Dx12 => Self::DX12,
+            Backend::Metal => Self::METAL,
+            Backend::Gl => Self::GL,
+        }
+    }
+}
 
 /// Device shared by the renderer, egui, and anything else that draws.
 #[derive(Clone)]
@@ -11,6 +53,8 @@ pub struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub(crate) caps: Caps,
+    /// See [`GpuArgs::shaders`].
+    pub(crate) shaders: Option<Arc<Path>>,
 }
 
 /// No driver offers an interface which the renderer can use.
@@ -34,8 +78,10 @@ pub(crate) struct Caps {
 
 impl Gpu {
     /// Without a window, for captures and tests.
-    pub fn headless() -> Result<Self> {
-        first_adapter(|b| pollster::block_on(Self::open(new_instance(b, None), None, None)))
+    pub fn headless(args: &GpuArgs) -> Result<Self> {
+        first_adapter(args.backend, |b| {
+            pollster::block_on(Self::open(new_instance(b, None), None, None, args))
+        })
     }
 
     /// Device and surface for a window, e.g., an `Arc<winit::window::Window>`.
@@ -44,15 +90,16 @@ impl Gpu {
     pub fn with_window<W>(
         window: W,
         preferred: Option<&str>,
+        args: &GpuArgs,
     ) -> Result<(Self, wgpu::Surface<'static>)>
     where
         W: Into<wgpu::SurfaceTarget<'static>> + wgpu::rwh::HasDisplayHandle + Clone,
         W: std::fmt::Debug + Send + Sync + 'static,
     {
-        first_adapter(|b| {
+        first_adapter(args.backend, |b| {
             let instance = new_instance(b, Some(Box::new(window.clone())));
             let surface = instance.create_surface(window.clone()).context(NoAdapter)?;
-            let gpu = pollster::block_on(Self::open(instance, Some(&surface), preferred))?;
+            let gpu = pollster::block_on(Self::open(instance, Some(&surface), preferred, args))?;
             Ok((gpu, surface))
         })
     }
@@ -70,6 +117,7 @@ impl Gpu {
         instance: wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
         preferred: Option<&str>,
+        args: &GpuArgs,
     ) -> Result<Self> {
         let named = match preferred {
             Some(name) => instance
@@ -102,7 +150,7 @@ impl Gpu {
         let rays = available.contains(Features::EXPERIMENTAL_RAY_QUERY)
             && limits.max_bind_groups >= 5
             && limits.max_storage_buffers_per_shader_stage >= 20
-            && std::env::var_os("RTD_RENDER_RAYS").is_none_or(|v| v != "0");
+            && !args.no_ray_tracing;
         if rays {
             features |= Features::EXPERIMENTAL_RAY_QUERY;
         }
@@ -128,11 +176,9 @@ impl Gpu {
         let caps = Caps {
             // Software adapters decode blocks slowly.
             bc: features.contains(Features::TEXTURE_COMPRESSION_BC)
-                && (info.device_type != wgpu::DeviceType::Cpu
-                    || std::env::var_os("RTD_RENDER_BC").is_some()),
+                && (info.device_type != wgpu::DeviceType::Cpu || args.compress_textures),
             rays,
-            gpu_culling: features.contains(Features::INDIRECT_FIRST_INSTANCE)
-                && std::env::var_os("RTD_RENDER_CPU_CULLING").is_none(),
+            gpu_culling: features.contains(Features::INDIRECT_FIRST_INSTANCE) && !args.cpu_culling,
         };
         tracing::info!(
             adapter = info.name,
@@ -148,6 +194,7 @@ impl Gpu {
             device,
             queue,
             caps,
+            shaders: args.shaders.as_deref().map(Arc::from),
         })
     }
 
@@ -163,9 +210,12 @@ impl Gpu {
 
 /// Opens the first interface with an adapter.  OpenGL would hide a missing
 /// Vulkan driver, and run much slower.
-fn first_adapter<T>(open: impl Fn(wgpu::Backends) -> Result<T>) -> Result<T> {
-    if let Some(chosen) = wgpu::Backends::from_env() {
-        return open(chosen);
+fn first_adapter<T>(
+    chosen: Option<Backend>,
+    open: impl Fn(wgpu::Backends) -> Result<T>,
+) -> Result<T> {
+    if let Some(chosen) = chosen {
+        return open(chosen.into());
     }
     if cfg!(target_os = "linux") {
         return open(wgpu::Backends::VULKAN);

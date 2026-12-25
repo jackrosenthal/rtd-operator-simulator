@@ -49,13 +49,11 @@ shaders!(
     "windshield"
 );
 
-/// Concatenates shader files into a module.  `RTD_RENDER_SHADERS` names a
-/// directory to read the files from instead of the built-in copies.
+/// Concatenates shader files into a module.
 pub(crate) fn module(gpu: &Gpu, files: &[&str]) -> wgpu::ShaderModule {
-    let dir = std::env::var_os("RTD_RENDER_SHADERS").map(std::path::PathBuf::from);
     let source: String = files
         .iter()
-        .map(|f| match &dir {
+        .map(|f| match &gpu.shaders {
             Some(d) => std::fs::read_to_string(d.join(format!("{f}.wgsl")))
                 .map_or_else(|_| Cow::Borrowed(builtin(f)), Cow::Owned),
             None => Cow::Borrowed(builtin(f)),

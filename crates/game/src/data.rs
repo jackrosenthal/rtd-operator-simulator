@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use crossbeam_channel::{Receiver, TryRecvError, bounded};
+use rtd_core::files;
 use rtd_core::ridership::Ridership;
-use rtd_core::{files, pack};
 use rtd_schedule::Schedule;
 use rtd_world::{StreamConfig, World};
 
@@ -97,8 +97,4 @@ impl Missing {
             "cargo run --release -p rtd-data -- all"
         }
     }
-}
-
-pub fn dir() -> PathBuf {
-    pack::data_dir()
 }

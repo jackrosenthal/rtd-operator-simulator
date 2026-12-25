@@ -29,6 +29,7 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use clap::Parser;
+use rtd_core::pack::DataArgs;
 
 use headless::{Shot, WorkArgs};
 use view::camera::Mode;
@@ -37,6 +38,13 @@ use view::camera::Mode;
 #[derive(Parser)]
 #[command(version = log::VERSION)]
 struct Cli {
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    flags: config::Flags,
+    /// Which messages to log, e.g., debug, or warn,rtd_sim=debug.
+    #[arg(long, value_name = "FILTER")]
+    log: Option<String>,
     /// Render one picture to a PNG file, and exit.
     #[arg(long, value_name = "PNG")]
     screenshot: Option<PathBuf>,
@@ -109,11 +117,12 @@ struct Cli {
     /// the frame times.  Takes about ten minutes.
     #[arg(long)]
     benchmark: bool,
-    /// Seconds to measure per scene.
-    #[arg(long, default_value_t = 40.0, hide = true)]
+    /// With --benchmark, seconds to measure per scene.
+    #[arg(long, default_value_t = 40.0, help_heading = "Development")]
     benchmark_seconds: f64,
-    /// Go on with a benchmark.
-    #[arg(long, value_name = "FILE", hide = true)]
+    /// Go on with the benchmark whose progress is in this file, as --benchmark
+    /// does.
+    #[arg(long, value_name = "FILE", help_heading = "Development")]
     benchmark_part: Option<PathBuf>,
     #[command(flatten)]
     work: WorkArgs,
@@ -176,7 +185,7 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     attach_console();
     let cli = Cli::parse();
-    log::start(if cli.benchmark_part.is_some() {
+    let copy = if cli.benchmark_part.is_some() {
         log::Copy::Same
     } else if cli.screenshot.is_none()
         && cli.strip.is_none()
@@ -189,12 +198,13 @@ fn main() -> Result<()> {
         log::Copy::New
     } else {
         log::Copy::Off
-    });
-    if cli.benchmark {
-        return benchmark::supervise(cli.benchmark_seconds);
+    };
+    log::start(copy, &cli.flags.folder, cli.log.as_deref());
+    if cli.benchmark && cli.benchmark_part.is_none() {
+        return benchmark::supervise(&cli.flags.folder, cli.benchmark_seconds);
     }
-    let mut config = config::Config::load();
-    let dir = data::dir();
+    let mut config = config::Config::load(cli.flags);
+    let dir = cli.data.dir;
     if let (Some(path), Some(screen)) = (&cli.screenshot, &cli.screen) {
         return headless::screen(
             config, dir, &cli.work, screen, path, cli.size, cli.after, cli.costs,

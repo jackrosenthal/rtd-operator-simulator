@@ -318,4 +318,4 @@ Send the output of `rtd-sim --version`, and these files from the
 - `screenshots` has the pictures from F12.
 - `benchmark-*.txt` are the reports of the benchmark.
 
-`RUST_LOG=debug rtd-sim` writes a more detailed log.
+`rtd-sim --log debug` writes a more detailed log.

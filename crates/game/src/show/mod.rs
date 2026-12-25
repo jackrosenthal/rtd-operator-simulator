@@ -7,6 +7,7 @@ pub mod still;
 pub mod strip;
 
 use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -195,14 +196,20 @@ pub struct Look {
 }
 
 impl Show {
-    /// `world` saves loading the streets again.
-    pub fn new(catalog: Arc<Catalog>, world: Option<World>, today: Date) -> Self {
+    /// `world` saves loading the streets again.  `list` replaces the built-in
+    /// list of shots.
+    pub fn new(
+        catalog: Arc<Catalog>,
+        world: Option<World>,
+        today: Date,
+        list: Option<PathBuf>,
+    ) -> Self {
         let mut rng = Pcg64::from_rng(&mut rand::rng());
         let seed = rng.random();
         let stop = Arc::new(AtomicBool::new(false));
         let boot = {
             let (catalog, stop) = (catalog.clone(), stop.clone());
-            Pending::spawn(move || boot(&catalog, world, today, seed, stop))
+            Pending::spawn(move || boot(&catalog, list.as_deref(), world, today, seed, stop))
         };
         Self {
             catalog,
@@ -791,6 +798,7 @@ fn warm_up(
 /// plans the others.
 fn boot(
     catalog: &Catalog,
+    list: Option<&Path>,
     world: Option<World>,
     today: Date,
     seed: u64,
@@ -804,7 +812,7 @@ fn boot(
         .dates()
         .map_or(today, |(a, b)| today.clamp(a, b));
     let day = Arc::new(catalog.schedule.day(date));
-    let mut shots = shots::load().unwrap_or_else(|e| {
+    let mut shots = shots::load(list).unwrap_or_else(|e| {
         tracing::error!("no shots for the menu: {e:#}");
         Vec::new()
     });

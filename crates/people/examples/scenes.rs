@@ -7,6 +7,7 @@ use anyhow::{Context, Result, ensure};
 use clap::{Parser, ValueEnum};
 use glam::{DVec3, Vec3};
 use rayon::prelude::*;
+use rtd_core::pack::DataArgs;
 use rtd_core::vehicle::{Controls, VehicleSpec, VehicleState};
 use rtd_passengers::scripted::{ScriptedDriver, sample_plan};
 use rtd_passengers::{
@@ -50,6 +51,10 @@ struct Args {
     /// Degrees of the view's height.
     #[arg(long)]
     fov: Option<f32>,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -506,7 +511,9 @@ impl Studio {
 }
 
 fn main() -> Result<()> {
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_max_level(tracing_subscriber::filter::LevelFilter::WARN)
+        .init();
     let args = Args::parse();
     std::fs::create_dir_all(&args.out)?;
     let quality = match args.quality {
@@ -515,9 +522,13 @@ fn main() -> Result<()> {
         Preset::High => Quality::High,
         Preset::Ultra => Quality::Ultra,
     };
-    let renderer = Renderer::new(Gpu::headless()?, Settings::new(quality));
+    let renderer = Renderer::new(
+        Gpu::headless(&args.gpu)?,
+        Settings::new(quality),
+        &args.data.dir,
+    );
     let up = renderer.uploader().clone();
-    let tailor = Tailor::new(&up)?;
+    let tailor = Tailor::new(&up, &args.data.dir)?;
     let mut studio = Studio { renderer, args };
     // A renderer keeps to one scene.
     let scenery = *studio.args.scenes.first().context("name a scene")?;

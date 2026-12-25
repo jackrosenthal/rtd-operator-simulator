@@ -3800,6 +3800,7 @@ name = "rtd-audio"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "clap",
  "glam",
  "hound",
  "kira",
@@ -3832,6 +3833,7 @@ name = "rtd-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "clap",
  "glam",
  "postcard",
  "rust-embed",

@@ -50,16 +50,22 @@ mod vertical;
 mod voice;
 
 use std::io::IsTerminal;
+use std::path::PathBuf;
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use clap::{Args, Parser, Subcommand};
-use rtd_core::{geo, pack};
+use rtd_core::geo;
+use rtd_core::pack::DataArgs;
 use tracing_subscriber::EnvFilter;
 
-/// Download sources and build data packs in `$RTD_SIM_DATA`, or
-/// `~/.local/share/rtd-sim`.
+/// Download sources, and build data packs.
 #[derive(Parser)]
 struct Cli {
+    #[command(flatten)]
+    data: DataArgs,
+    /// Which messages to print, e.g., debug, or warn,rtd_data=debug.
+    #[arg(long, global = true, value_name = "FILTER", default_value = "info")]
+    log: String,
     #[command(subcommand)]
     command: Command,
 }
@@ -95,6 +101,10 @@ enum Command {
         /// Keep the 6 GB of downloads, and build again.
         #[arg(long)]
         keep: bool,
+        /// Write each person's images to a folder while packing, with the kinds
+        /// of clothing colored in.
+        #[arg(long, value_name = "FOLDER")]
+        inspect: Option<PathBuf>,
     },
     /// Speak every announcement, stop name, and line of dialogue, using `uv`.
     /// The first run takes hours, and later runs speak only what changed.
@@ -123,37 +133,42 @@ enum Command {
 }
 
 fn main() -> Result<()> {
+    let cli = Cli::parse();
+    // Older branches set the variable for scratch builds, which would now replace
+    // the shared packs.  Remove the check once the map stack is in main.
+    ensure!(
+        std::env::var_os("RTD_SIM_DATA").is_none(),
+        "RTD_SIM_DATA no longer has an effect: unset the variable, and pass --data <FOLDER>"
+    );
     tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
+        .with_env_filter(EnvFilter::new(&cli.log))
         .with_target(false)
         .with_ansi(std::io::stderr().is_terminal())
         .with_writer(std::io::stderr)
         .init();
-    let data = pack::data_dir();
+    let data = cli.data.dir;
     let options = |b: BuildArgs| build::Options {
         bbox: b
             .bbox
             .map(|v| (geo::project(v[0], v[1]), geo::project(v[2], v[3]))),
         tiles: !b.skip_tiles,
     };
-    match Cli::parse().command {
+    match cli.command {
         Command::Fetch(f) => sources::fetch(&data, f.refresh),
         Command::Build(b) => build::build(&data, &options(b)),
         Command::Ground => ground::build(&data),
         Command::All { fetch, build } => {
             sources::fetch(&data, fetch.refresh)?;
-            people::build(&data, false)?;
+            people::build(&data, false, None)?;
             build::build(&data, &options(build))?;
             voice::build(&data)
         }
-        Command::People { keep } => people::build(&data, keep),
+        Command::People { keep, inspect } => people::build(&data, keep, inspect.as_deref()),
         Command::Voice => voice::build(&data),
         Command::Roofs => roofs::run(&data),
         Command::OperatorSigns => operator_signs::run(&data),
         Command::Imagery(i) => imagery::run(&data, &i),
         Command::Inspect(i) => inspect::run(&data, i),
-        Command::Observations(o) => observations::run(o),
+        Command::Observations(o) => observations::run(&data, o),
     }
 }

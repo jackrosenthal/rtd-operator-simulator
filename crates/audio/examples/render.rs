@@ -1,15 +1,26 @@
 //! Renders test scenes to WAV files, with the vehicle's state beside each as
-//! CSV: `cargo run --release -p rtd-audio --example render -- <dir> [scene...]`.
-//! Build the voice pack first to hear speech.
+//! CSV.  Build the voice pack first to hear speech.
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
+use clap::Parser;
 use glam::{DQuat, DVec3};
 use rtd_audio::*;
+use rtd_core::pack::DataArgs;
 use rtd_core::vehicle::{Blinker, Controls, Gear, VehicleSpec, Wipers};
 use rtd_physics::{Bus, ConstantTrack, DT, Plane, RoadCondition, Train};
+
+#[derive(Parser)]
+struct Args {
+    /// Folder for the files.
+    out: PathBuf,
+    /// All by default.
+    scenes: Vec<String>,
+    #[command(flatten)]
+    data: DataArgs,
+}
 
 const RATE: u32 = 48_000;
 const FPS: u32 = 60;
@@ -706,9 +717,8 @@ const TAKES: &[Take] = &[
     },
 ];
 
-fn record(take: &Take, dir: &Path) -> Result<()> {
-    let data = rtd_core::pack::data_dir();
-    let mut audio = AudioEngine::offline(&data, Volumes::default(), RATE)?;
+fn record(take: &Take, dir: &Path, data: &Path) -> Result<()> {
+    let mut audio = AudioEngine::offline(data, Volumes::default(), RATE)?;
     let mut rides = (take.rides)();
     let mut samples = Vec::new();
     let mut log = std::fs::File::create(dir.join(format!("{}.csv", take.name)))?;
@@ -811,18 +821,16 @@ fn main() -> Result<()> {
         .with_writer(std::io::stderr)
         .with_max_level(tracing::Level::WARN)
         .init();
-    let mut args = std::env::args().skip(1);
-    let dir = args.next().context("usage: render <dir> [scene...]")?;
-    std::fs::create_dir_all(&dir)?;
-    let names: Vec<String> = args.collect();
+    let Args { out, scenes, data } = Args::parse();
+    std::fs::create_dir_all(&out)?;
     let chosen: Vec<&Take> = TAKES
         .iter()
-        .filter(|t| names.is_empty() || names.iter().any(|n| n == t.name))
+        .filter(|t| scenes.is_empty() || scenes.iter().any(|n| n == t.name))
         .collect();
     std::thread::scope(|scope| {
         let takes: Vec<_> = chosen
             .iter()
-            .map(|take| scope.spawn(|| record(take, Path::new(&dir))))
+            .map(|take| scope.spawn(|| record(take, &out, &data.dir)))
             .collect();
         takes
             .into_iter()

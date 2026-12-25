@@ -8,7 +8,7 @@ use anyhow::{Context, Result, bail};
 use clap::Parser;
 use glam::{DVec2, DVec3, Vec2, Vec3};
 use rtd_core::geo::{self, TILE_SIZE, TileId};
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{Horizon, RailGraph, RoadClass, RoadGraph, TERRAIN_CELLS, Tile};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::kit::{self, Builder, Skin};
@@ -25,9 +25,10 @@ const DAY: u32 = 172;
 
 #[derive(Parser)]
 struct Args {
-    /// Data directory that holds `pack/`.
-    #[arg(long, default_value_os_t = pack::data_dir())]
-    data: PathBuf,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
     #[arg(long, default_value = ".")]
     out: PathBuf,
     /// Hours after midnight, local time.
@@ -161,11 +162,11 @@ impl World {
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let gpu = Gpu::headless()?;
-    let mut renderer = Renderer::new(gpu, Settings::new(Quality::Medium));
+    let gpu = Gpu::headless(&args.gpu)?;
+    let mut renderer = Renderer::new(gpu, Settings::new(Quality::Medium), &args.data.dir);
     let palette = Palette::new(renderer.uploader());
     let materials = Materials::new(renderer.uploader(), &palette);
-    let load = |name: &str| args.data.join("pack").join(name);
+    let load = |name: &str| args.data.dir.join("pack").join(name);
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&load("roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&load("rails.bin"))?);
     let streets = Streets::new(&roads, &rails);
@@ -177,9 +178,9 @@ fn main() -> Result<()> {
     let mut world = World {
         surfaces: SurfaceBuilder::new(roads, rails)
             .with_horizon(horizon.clone())
-            .with_stored(&args.data),
+            .with_stored(&args.data.dir),
         tiles: HashMap::new(),
-        data: args.data.clone(),
+        data: args.data.dir.clone(),
     };
     let views: Vec<View> = args
         .views

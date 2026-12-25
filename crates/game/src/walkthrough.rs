@@ -13,7 +13,6 @@ use winit::keyboard::KeyCode;
 
 use crate::app::Game;
 use crate::config::{Config, Preset};
-use crate::files;
 use crate::input::{Bindings, Button, Command};
 use crate::play::Play;
 use crate::window;
@@ -78,7 +77,7 @@ pub fn run(
 ) -> Result<()> {
     let home = folder.join("config");
     let _ = std::fs::remove_dir_all(&home);
-    files::keep_in(home);
+    config.flags.folder = home;
     config.graphics.preset = Preset::Low;
     config.graphics.render_scale = Some(0.4);
     config.graphics.view_distance = 800.0;
@@ -114,7 +113,7 @@ pub fn run(
     let mut problems = std::mem::take(&mut p.problems);
     let pictures = p.pictures;
     drop(p);
-    let mut p = Player::new(Config::load(), dir, folder.to_owned(), size)?;
+    let mut p = Player::new(Config::load(config.flags), dir, folder.to_owned(), size)?;
     (p.pictures, p.quick) = (pictures, quick);
     if let Some(saved) = saved {
         p.part("resuming a saved shift", |p| p.resuming(&saved));
@@ -133,7 +132,7 @@ pub fn run(
 impl Player {
     fn new(config: Config, dir: PathBuf, folder: PathBuf, size: (u32, u32)) -> Result<Self> {
         std::fs::create_dir_all(&folder)?;
-        let mut game = Game::new(Gpu::headless()?, config, dir);
+        let mut game = Game::new(Gpu::headless(&config.flags.gpu)?, config, dir);
         let seen = Seen::default();
         // Only the pictures need the world, which draws slowly without a GPU.
         game.draw_world = false;
@@ -449,7 +448,7 @@ impl Player {
         self.bindings()?;
         self.press(KeyCode::Escape);
         self.expect(self.sees("Quit"), "Escape does not leave the settings");
-        let kept = Config::path().exists();
+        let kept = self.game.config.flags.folder.join("settings.toml").exists();
         self.expect(kept, "the settings are not saved");
         Ok(())
     }
@@ -1153,7 +1152,7 @@ impl Player {
         let trip = p.sim.trip_plan().context("no trip")?;
         let at = format!("{} to {}", trip.route, trip.headsign);
         self.game.close();
-        let kept = files::config_dir().join("shift.toml").exists();
+        let kept = self.game.config.flags.folder.join("shift.toml").exists();
         ensure!(kept, "the shift is not saved");
         Ok(at)
     }

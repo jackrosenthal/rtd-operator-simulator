@@ -11,9 +11,10 @@ use std::collections::btree_map::Entry;
 
 use anyhow::{Context, Result};
 use clap::Parser;
+use rtd_core::assets;
 use rtd_core::network::{Network, TripIx};
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::time::ServiceTime;
-use rtd_core::{assets, pack};
 use rtd_passengers::scripted::{ScriptedDriver, Style, sample_plan};
 use rtd_passengers::*;
 
@@ -57,6 +58,8 @@ struct Args {
     vehicle: String,
     #[arg(long, default_value_t = 1)]
     cars: usize,
+    #[command(flatten)]
+    data: DataArgs,
 }
 
 fn find_trip(net: &Network, a: &Args, start: i32) -> Option<TripIx> {
@@ -114,7 +117,7 @@ fn main() -> Result<()> {
     let start = ServiceTime::parse(&format!("{}:00", a.start))
         .context("--start takes HH:MM")?
         .0;
-    let data = pack::data_dir();
+    let data = a.data.dir.clone();
     let net = pack::load::<Network>(&data.join("pack/network.bin")).ok();
     let plan = match &net {
         Some(net) => {

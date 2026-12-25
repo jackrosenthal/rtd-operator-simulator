@@ -1,6 +1,6 @@
 # The pictures behind the menu.  The game opens with the first.
 # `crates/game/src/show/shots.rs` describes the fields.  Try changes with
-# `RTD_SIM_SHOTS=<file> rtd-sim --menu-shots <folder>`.
+# `rtd-sim --shots <file> --menu-shots <folder>`.
 
 [[shot]]
 id = "union-station"

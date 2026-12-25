@@ -9,6 +9,7 @@ use anyhow::{Context, Result};
 use clap::Parser;
 use glam::{Affine3A, IVec3, Vec3};
 use rayon::prelude::*;
+use rtd_core::pack::DataArgs;
 use rtd_core::vehicle::{Controls, VehicleSpec, VehicleState};
 use rtd_passengers::{ActivityKind as A, BagKind, CLEAR_OF_DOOR, LuggageBay, STANDOFF, at_work};
 use rtd_people::*;
@@ -33,6 +34,10 @@ struct Args {
     /// Print how far each part reaches toward the vehicle, and how high.
     #[arg(long)]
     trace: bool,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
 }
 
 /// Triangles in cells, with the node which each belongs to.
@@ -254,8 +259,12 @@ impl Figure {
 
 fn main() -> Result<()> {
     let a = Args::parse();
-    let renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::Low));
-    let mut tailor = Tailor::new(renderer.uploader())?;
+    let renderer = Renderer::new(
+        Gpu::headless(&a.gpu)?,
+        Settings::new(Quality::Low),
+        &a.data.dir,
+    );
+    let mut tailor = Tailor::new(renderer.uploader(), &a.data.dir)?;
     tailor.keep = true;
     let spec: VehicleSpec = rtd_core::assets::load(&format!("vehicles/{}.toml", a.vehicle))?;
     let model = rtd_vehicles::build(&spec, 0, Detail::Player);

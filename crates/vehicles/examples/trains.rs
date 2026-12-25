@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Parser;
 use glam::{DVec3, Quat, Vec3};
+use rtd_core::pack::DataArgs;
 use rtd_core::vehicle::{Controls, VehicleClass, VehicleSpec, VehicleState};
 use rtd_render::*;
 use rtd_vehicles::bus::Detail;
@@ -53,6 +54,10 @@ struct Args {
     width: u32,
     #[arg(long, default_value_t = 540)]
     height: u32,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
 }
 
 fn views(m: &VehicleModel) -> Vec<(&'static str, Camera)> {
@@ -187,7 +192,11 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
-    let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
+    let mut renderer = Renderer::new(
+        Gpu::headless(&args.gpu)?,
+        Settings::new(Quality::High),
+        &args.data.dir,
+    );
     let up = renderer.uploader().clone();
     let capture = Capture::new(renderer.gpu(), args.width, args.height);
     let model = rail::build(&spec, args.number, Detail::Player);

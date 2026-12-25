@@ -389,7 +389,7 @@ baked light sets how bright a reflection is on average.
 
 `rays.rs` traces the scene's triangles on cards with ray queries.  Every effect
 has a switch in `Settings`, and falls back to the shadow maps, the probes, and
-the screen-space reflections.  `RTD_RENDER_RAYS=0` hides ray queries, to test
+the screen-space reflections.  `--no-ray-tracing` hides ray queries, to test
 the fallback.  Mesa's software driver supports ray queries.
 
 Materials get these for free:
@@ -405,7 +405,7 @@ Materials get these for free:
 Displays and dash lights dim with the exposure, so give `emissive` the
 brightness of a display by day.
 
-To try a shader without a build, point `RTD_RENDER_SHADERS` at a copy of
+To try a shader without a build, point `--shaders` at a copy of
 `crates/render/src/shaders`.
 
 ## Testing the game
@@ -446,7 +446,7 @@ end of a shot with the menu on top, run:
 rtd-sim --menu-shots pictures --only airport,train-hall --quality medium
 ```
 
-To try changes without a build, point `RTD_SIM_SHOTS` at a copy of the list.
+To try changes without a build, point `--shots` at a copy of the list.
 `--costs` adds the draws, triangles, and memory of each shot.
 
 Until the first shot has loaded, the title shows `assets/menu/poster.jpg`, which
@@ -458,7 +458,7 @@ rtd-sim --poster assets/menu/poster.jpg --quality high
 ```
 
 The log tells when the first shot appears, and what the shot waited for.  With
-`RUST_LOG=rtd_sim=debug`, the log also lists the seconds which each tile and
+`--log rtd_sim=debug`, the log also lists the seconds which each tile and
 landmark took to build.
 
 ## Frame time
@@ -547,10 +547,10 @@ goes to images and to the meshes of tiles:
 - Create an image that stays the same with `Uploader::create_compressed_image`,
   which takes a quarter of the memory.
 - Software adapters skip block compression, and so need more.  To measure what
-  a real card needs, set `RTD_RENDER_BC=1`, and take a small `--size`:
+  a real card needs, add `--compress-textures`, and take a small `--size`:
 
   ```sh
-  RTD_RENDER_BC=1 rtd-sim --screenshot out.png --costs --size 320x180 \
+  rtd-sim --compress-textures --screenshot out.png --costs --size 320x180 \
     --route 15 --date 2026-12-22 --at 1200 --distance 2000
   ```
 

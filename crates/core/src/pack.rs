@@ -26,13 +26,18 @@ pub const FORMAT_VERSION: u32 = 6;
 pub const SOURCE_VERSION: u32 = 5;
 const MAGIC: &[u8; 4] = b"RTDP";
 
-/// `$RTD_SIM_DATA`, the archive in a release, `data` beside the program where a
-/// package has packs, or `rtd-sim` under the platform's data directory.  Read
-/// with [`files`], since the result may be an archive.
+#[derive(clap::Args, Clone, Debug)]
+pub struct DataArgs {
+    /// Folder with the data packs.
+    #[arg(id = "data", long = "data", global = true, value_name = "FOLDER", default_value_os_t = data_dir())]
+    pub dir: PathBuf,
+}
+
+/// The archive in a release, `data` beside the program where a package has
+/// packs, or `rtd-sim` under the platform's data directory.  Read with
+/// [`files`], since the result may be an archive.  Programs take [`DataArgs`]
+/// instead.
 pub fn data_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("RTD_SIM_DATA") {
-        return d.into();
-    }
     if let Some(archive) = files::archive_path() {
         return archive;
     }
@@ -101,8 +106,7 @@ pub fn load<T: DeserializeOwned>(path: &Path) -> Result<T> {
     };
     ensure!(
         version == FORMAT_VERSION,
-        "{} has format {version}, but this program reads format {FORMAT_VERSION}: {remedy}, \
-         or set RTD_SIM_DATA to a directory with packs of format {FORMAT_VERSION}",
+        "{} has format {version}, but this program reads format {FORMAT_VERSION}: {remedy}",
         path.display()
     );
     decode(&body)

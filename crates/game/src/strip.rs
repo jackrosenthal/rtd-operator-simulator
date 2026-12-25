@@ -83,7 +83,7 @@ pub fn play(
     files::protect();
     std::fs::create_dir_all(folder)?;
     let job = work.job(&crate::headless::catalog(&dir)?)?;
-    let mut game = Game::new(Gpu::headless()?, config, dir);
+    let mut game = Game::new(Gpu::headless(&config.flags.gpu)?, config, dir);
     let gpu = game.gpu();
     let mut camera = Camera {
         capture: Capture::new(&gpu, width, height),

@@ -216,7 +216,11 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         traffic: config.play.traffic,
     };
     let mut sim = Sim::new(catalog, world, job, realism, true)?;
-    let mut view = View::new(Gpu::headless()?, config.graphics.renderer());
+    let mut view = View::new(
+        Gpu::headless(&config.flags.gpu)?,
+        config.graphics.renderer(),
+        &catalog.dir,
+    );
     let radius = config.graphics.view_distance.min(shot.distance);
     let mut events = sim.stream_all(radius.min(500.0));
     if let Some(at) = shot.at {
@@ -445,7 +449,7 @@ pub fn screen(
     let catalog = catalog(&dir)?;
     let job = work.job(&catalog)?;
     drop(catalog);
-    let mut game = Game::new(Gpu::headless()?, config, dir);
+    let mut game = Game::new(Gpu::headless(&config.flags.gpu)?, config, dir);
     let gpu = game.gpu();
     let capture = Capture::new(&gpu, width, height);
     let frame = |game: &mut Game, dt: f64| {

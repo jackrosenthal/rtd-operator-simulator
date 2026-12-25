@@ -7,6 +7,7 @@ use anyhow::Result;
 use clap::{Parser, ValueEnum};
 use glam::{DVec3, Vec3};
 use rayon::prelude::*;
+use rtd_core::pack::DataArgs;
 use rtd_passengers::{
     ActivityKind, BagKind, Cues, Expression, FacialHair, FareMedia, Gaze, Gender, Gesture,
     Headwear, Mobility, Outfit, RiderId,
@@ -40,6 +41,10 @@ struct Args {
     /// Shows only people within four years of this age.
     #[arg(long)]
     age: Option<u8>,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -1293,13 +1298,19 @@ fn luggage() -> [Vec<Prop>; 8] {
 }
 
 fn main() -> Result<()> {
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_max_level(tracing_subscriber::filter::LevelFilter::WARN)
+        .init();
     let args = Args::parse();
     std::fs::create_dir_all(&args.out)?;
     for &sheet in &args.sheets {
         // A renderer keeps to one scene.
-        let renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::Medium));
-        let tailor = Tailor::new(renderer.uploader())?;
+        let renderer = Renderer::new(
+            Gpu::headless(&args.gpu)?,
+            Settings::new(Quality::Medium),
+            &args.data.dir,
+        );
+        let tailor = Tailor::new(renderer.uploader(), &args.data.dir)?;
         let args = args.clone();
         Studio {
             renderer,

@@ -395,11 +395,12 @@ impl Progress {
     }
 }
 
-/// Runs the scenes in other processes, and prints the report.
-pub fn supervise(seconds: f64) -> Result<()> {
+/// Runs the scenes in other processes with the same flags, and prints the
+/// report.
+pub fn supervise(folder: &Path, seconds: f64) -> Result<()> {
     let now = jiff::Timestamp::now().strftime("%Y-%m-%d-%H%M%S");
-    std::fs::create_dir_all(files::config_dir())?;
-    let path = files::config_dir().join(format!("benchmark-{now}.toml"));
+    std::fs::create_dir_all(folder)?;
+    let path = folder.join(format!("benchmark-{now}.toml"));
     let mut progress = Progress {
         seconds,
         ..Progress::default()
@@ -407,6 +408,7 @@ pub fn supervise(seconds: f64) -> Result<()> {
     progress.save(&path)?;
     loop {
         let child = Command::new(std::env::current_exe()?)
+            .args(std::env::args_os().skip(1))
             .arg("--benchmark-part")
             .arg(&path)
             .spawn()?;

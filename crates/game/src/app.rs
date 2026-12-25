@@ -105,13 +105,14 @@ impl Game {
     pub fn new(gpu: Gpu, config: Config, dir: PathBuf) -> Self {
         let ctx = egui::Context::default();
         theme::install(&ctx);
-        let career = Career::load(&files::career()).unwrap_or_else(|e| {
+        let career = Career::load(&files::career(&config.flags.folder)).unwrap_or_else(|e| {
             tracing::warn!("starting a new career record: {e:#}");
             Career::default()
         });
+        let saved = Saved::load(&config.flags.folder);
         let mut game = Self {
             settings: SettingsScreen::new(gpu.adapters()),
-            view: View::new(gpu, config.graphics.renderer()),
+            view: View::new(gpu, config.graphics.renderer(), &dir),
             sounds: Sounds::new(&dir, &config.sound),
             input: Input::new(),
             painter: Painter::default(),
@@ -126,7 +127,7 @@ impl Game {
             screen: Screen::Title,
             work: None,
             career,
-            saved: Saved::load(),
+            saved,
             play: None,
             today: today(),
             overlay: overlay::Overlay::default(),
@@ -272,7 +273,7 @@ impl Game {
     pub fn pause(&mut self) {
         if self.playing() {
             if let Some(p) = &self.play {
-                p.save();
+                p.save(&self.config.flags.folder);
             }
             self.sounds.set_paused(true);
             self.screen = Screen::Pause;
@@ -299,12 +300,12 @@ impl Game {
         if d.record.departures > 0 || !d.record.charges.is_empty() {
             self.career.shifts.push(d.record.clone());
             if !crate::files::protected()
-                && let Err(e) = self.career.save(&files::career())
+                && let Err(e) = self.career.save(&files::career(&self.config.flags.folder))
             {
                 tracing::warn!("the career was not saved: {e:#}");
             }
         }
-        Saved::delete();
+        Saved::delete(&self.config.flags.folder);
         self.saved = None;
         self.screen = Screen::Debrief(Box::new(d));
     }
@@ -500,7 +501,12 @@ impl Game {
             let world = self.play.take().and_then(|p| p.sim.into_world());
             self.view.clear();
             self.view.tiles.clear(&mut self.view.scene);
-            self.show = Some(Show::new(catalog, world, self.today));
+            self.show = Some(Show::new(
+                catalog,
+                world,
+                self.today,
+                self.config.flags.shots.clone(),
+            ));
         }
         let Some(show) = &mut self.show else { return };
         show.idle = self.idle;
@@ -919,7 +925,7 @@ impl Game {
     /// Saves everything before the window closes.
     pub fn close(&mut self) {
         if let (Some(p), Screen::Play | Screen::Pause) = (&self.play, &self.screen) {
-            p.save();
+            p.save(&self.config.flags.folder);
         }
         if let Err(e) = self.config.save() {
             tracing::warn!("the settings were not saved: {e:#}");

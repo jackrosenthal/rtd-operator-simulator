@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::Result;
@@ -89,7 +90,8 @@ pub struct Tailor {
 }
 
 impl Tailor {
-    pub fn new(uploader: &Uploader) -> Result<Self> {
+    /// `dir` is the data directory.
+    pub fn new(uploader: &Uploader, dir: &Path) -> Result<Self> {
         let data = Data::load()?;
         let cage = Cage::new(&data, data.part("cage"), 2);
         let joints = &data.points[data.vertices..];
@@ -116,7 +118,7 @@ impl Tailor {
         .for_each(|p| {
             shop.model(p);
         });
-        let library = Library::open(uploader)
+        let library = Library::open(uploader, dir)
             .inspect_err(|e| tracing::warn!("drawing simpler people: {e:#}"))
             .ok();
         let motions = library

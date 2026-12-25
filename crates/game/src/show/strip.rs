@@ -132,7 +132,7 @@ impl Studio {
             aspect: f64::from(width) / f64::from(height),
             distance: config.graphics.menu_distance(),
         };
-        let mut game = Game::new(Gpu::headless()?, config, dir);
+        let mut game = Game::new(Gpu::headless(&config.flags.gpu)?, config, dir);
         let gpu = game.gpu();
         let capture = Capture::new(&gpu, width, height);
         game.open("title", "", None)?;

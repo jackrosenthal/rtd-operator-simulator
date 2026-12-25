@@ -1,13 +1,12 @@
 //! Times the scenery of single tiles on one thread, and counts triangles.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
 use clap::Parser;
 use rtd_core::geo::TileId;
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{RailGraph, RoadGraph};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::palette::Palette;
@@ -18,9 +17,8 @@ use rtd_world::surface::SurfaceBuilder;
 
 #[derive(Parser)]
 struct Args {
-    /// Data directory that holds `pack/`.
-    #[arg(long, default_value_os_t = pack::data_dir())]
-    data: PathBuf,
+    #[command(flatten)]
+    data: DataArgs,
     /// Tiles as `x,y`; by default, dense ones downtown and along Colfax.
     #[arg(allow_hyphen_values = true)]
     tiles: Vec<String>,
@@ -28,8 +26,8 @@ struct Args {
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.join("pack/roads.bin"))?);
-    let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.join("pack/rails.bin"))?);
+    let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.dir.join("pack/roads.bin"))?);
+    let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.dir.join("pack/rails.bin"))?);
     let palette = Palette::new(&Uploader::default());
     let streets = Streets::new(&roads, &rails);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone());
@@ -46,7 +44,7 @@ fn main() -> Result<()> {
             x: x.parse()?,
             y: y.parse()?,
         };
-        let Ok(tile) = pack::load(&pack::tile_path(&args.data, id)) else {
+        let Ok(tile) = pack::load(&pack::tile_path(&args.data.dir, id)) else {
             println!("{t}: no tile");
             continue;
         };

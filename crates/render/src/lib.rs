@@ -3,7 +3,9 @@
 //! ```no_run
 //! use rtd_render::*;
 //! # fn main() -> anyhow::Result<()> {
-//! let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
+//! let gpu = Gpu::headless(&GpuArgs::default())?;
+//! let data = rtd_core::pack::data_dir();
+//! let mut renderer = Renderer::new(gpu, Settings::new(Quality::High), &data);
 //! let mut mesh = MeshData::new();
 //! mesh.cuboid(Surface::BrickRed.into(), glam::Vec3::ZERO, glam::Vec3::splat(3.0));
 //! let mesh = renderer.uploader().upload_mesh(&mesh);
@@ -52,7 +54,7 @@ mod view;
 
 pub use camera::{Camera, mirror_camera};
 pub use environment::{Celestial, Environment, Weather, utc};
-pub use gpu::{Gpu, NoAdapter};
+pub use gpu::{Backend, Gpu, GpuArgs, NoAdapter};
 pub use light::{Fixed, Light, LightId, LightKind, Pattern, kelvin};
 pub use material::{
     GlassRain, Image, Mapping, Material, MaterialId, Room, Shading, Surface, TextureId, srgb,

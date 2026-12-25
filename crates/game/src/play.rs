@@ -1,6 +1,7 @@
 //! A shift under the player's hands: controls, cameras, display, and sound.
 
 use std::collections::{HashMap, VecDeque};
+use std::path::Path;
 
 use glam::Vec3;
 use rtd_cabui::Key;
@@ -218,7 +219,7 @@ impl Play {
         let now = self.sim.time;
         self.toasts.retain(|t| t.until > now);
         self.status = self.sim.ops.status();
-        self.save_progress();
+        self.save_progress(&config.flags.folder);
         asks
     }
 
@@ -495,7 +496,7 @@ impl Play {
     }
 
     /// Saves after every stop.
-    fn save_progress(&mut self) {
+    fn save_progress(&mut self, folder: &Path) {
         let at = self
             .sim
             .trip()
@@ -504,7 +505,7 @@ impl Play {
             return;
         }
         self.saved_at = at;
-        self.save();
+        self.save(folder);
     }
 
     /// Begins a lesson.
@@ -761,12 +762,12 @@ impl Play {
         }
     }
 
-    pub fn save(&self) {
+    pub fn save(&self, folder: &Path) {
         if self.practice {
             return;
         }
         if let Some(s) = Saved::new(&self.sim, self.earlier.as_ref())
-            && let Err(e) = s.write()
+            && let Err(e) = s.write(folder)
         {
             tracing::warn!("the shift was not saved: {e:#}");
         }

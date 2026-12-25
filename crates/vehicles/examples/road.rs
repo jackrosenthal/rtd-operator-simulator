@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 use clap::Parser;
 use glam::{DQuat, DVec3};
+use rtd_core::pack::DataArgs;
 use rtd_render::*;
 use rtd_vehicles::road::{Fleet, Placed, State, VARIANTS};
 
@@ -42,6 +43,10 @@ struct Args {
     width: u32,
     #[arg(long, default_value_t = 400)]
     height: u32,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
 }
 
 fn views(l: f64, h: f64) -> Vec<Camera> {
@@ -91,7 +96,7 @@ fn main() -> Result<()> {
         shadow_resolution: 1024,
         ..Settings::new(Quality::High)
     };
-    let mut renderer = Renderer::new(Gpu::headless()?, settings);
+    let mut renderer = Renderer::new(Gpu::headless(&args.gpu)?, settings, &args.data.dir);
     let up = renderer.uploader().clone();
     let fleet = Fleet::new(&up);
     let (w, h) = (args.width, args.height);

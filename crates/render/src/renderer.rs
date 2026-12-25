@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use bytemuck::Zeroable;
 use glam::{DVec3, Mat4, Vec2, Vec3};
@@ -157,6 +158,8 @@ pub struct Renderer {
     images: Images,
     mips: MipGenerator,
     library: Library,
+    /// The data directory, which holds the textures.
+    data: PathBuf,
     geometry: Geometry,
     draws: Draws,
     culling: Culling,
@@ -202,7 +205,8 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(gpu: Gpu, settings: Settings) -> Self {
+    /// `data` is the data directory.
+    pub fn new(gpu: Gpu, settings: Settings, data: &Path) -> Self {
         let shared = Shared::new(&gpu, settings.anisotropy);
         let sky = Sky::new(&gpu, &shared, settings.sky_resolution);
         let layouts = Layouts::new(&gpu);
@@ -214,7 +218,8 @@ impl Renderer {
             uploader,
             images: Images::new(&gpu),
             mips: MipGenerator::new(&gpu),
-            library: Library::new(&gpu, settings.texture_size),
+            library: Library::new(&gpu, settings.texture_size, data),
+            data: data.to_owned(),
             geometry: Geometry::new(&gpu),
             draws: Draws::new(&gpu),
             culling: Culling::new(&gpu),
@@ -273,7 +278,7 @@ impl Renderer {
             self.sky = Sky::new(&self.gpu, &self.shared, new.sky_resolution);
         }
         if old.texture_size != new.texture_size {
-            self.library = Library::new(&self.gpu, new.texture_size);
+            self.library = Library::new(&self.gpu, new.texture_size, &self.data);
         }
         if old.shadow_resolution != new.shadow_resolution
             || old.mirror_resolution != new.mirror_resolution

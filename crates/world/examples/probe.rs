@@ -8,7 +8,7 @@ use clap::Parser;
 use glam::{DVec2, DVec3};
 use rtd_core::geo::TileId;
 use rtd_core::network::{Mode, Network};
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::*;
 use rtd_world::*;
 
@@ -21,6 +21,8 @@ struct Args {
     y: f64,
     #[arg(long, default_value_t = 1500.0)]
     radius: f64,
+    #[command(flatten)]
+    data: DataArgs,
 }
 
 /// Prints the time of `f` per query.  Asks eight times around each point, as
@@ -50,7 +52,7 @@ fn measure(name: &str, points: &[DVec3], mut f: impl FnMut(DVec3) -> bool) {
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let dir = pack::data_dir();
+    let dir = args.data.dir.clone();
     let t = Instant::now();
     let mut world = World::load(&dir, StreamConfig::default())?;
     println!(

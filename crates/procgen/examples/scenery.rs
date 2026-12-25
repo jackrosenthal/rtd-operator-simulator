@@ -12,7 +12,7 @@ use glam::{DVec2, DVec3, Vec2};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TILE_SIZE, TileId};
 use rtd_core::network::{Stop, StopIx};
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::time::ServiceTime;
 use rtd_core::world::{Horizon, LaneKind, RailGraph, RoadClass, RoadGraph, Tile};
 use rtd_procgen::boards::{Boards, Departure};
@@ -31,9 +31,10 @@ use rtd_world::surface::{SurfaceBuilder, TileSurface};
 
 #[derive(Parser)]
 struct Args {
-    /// Data directory that holds `pack/`.
-    #[arg(long, default_value_os_t = pack::data_dir())]
-    data: PathBuf,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
     #[arg(long, default_value = ".")]
     out: PathBuf,
     /// Hours after midnight, local time, or `day`, `dusk`, and `night`.
@@ -148,14 +149,16 @@ fn main() -> Result<()> {
     let args = Args::parse();
     let start = Instant::now();
     let settings = Settings::new(args.quality);
-    let mut renderer = Renderer::new(Gpu::headless()?, settings.clone());
-    let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.join("pack/roads.bin"))?);
-    let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.join("pack/rails.bin"))?);
-    let network: rtd_core::network::Network = pack::load(&args.data.join("pack/network.bin"))?;
-    let horizon = Arc::new(pack::load::<Horizon>(&args.data.join("pack/horizon.bin"))?);
+    let mut renderer = Renderer::new(Gpu::headless(&args.gpu)?, settings.clone(), &args.data.dir);
+    let roads: Arc<RoadGraph> = Arc::new(pack::load(&args.data.dir.join("pack/roads.bin"))?);
+    let rails: Arc<RailGraph> = Arc::new(pack::load(&args.data.dir.join("pack/rails.bin"))?);
+    let network: rtd_core::network::Network = pack::load(&args.data.dir.join("pack/network.bin"))?;
+    let horizon = Arc::new(pack::load::<Horizon>(
+        &args.data.dir.join("pack/horizon.bin"),
+    )?);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone())
         .with_horizon(horizon.clone())
-        .with_stored(&args.data);
+        .with_stored(&args.data.dir);
     let palette = Palette::new(renderer.uploader());
     let materials = landmarks::Materials::new(renderer.uploader(), &palette);
     let mut world = World {
@@ -173,7 +176,7 @@ fn main() -> Result<()> {
         surfaces,
         rails,
         roads,
-        data: args.data.clone(),
+        data: args.data.dir.clone(),
         tiles: HashMap::new(),
     };
     let capture = Capture::new(renderer.gpu(), args.width, args.width * 9 / 16);
@@ -223,7 +226,7 @@ fn main() -> Result<()> {
             let minute = set_time(&mut scene, &args.date, time)?;
             let next = match place.boards.is_empty() {
                 true => Vec::new(),
-                false => departures(&args.data, &args.date, minute)?,
+                false => departures(&args.data.dir, &args.date, minute)?,
             };
             let boards = place.boards.iter();
             let boards = boards.map(|b| (b.origin, b.lod(&world.library.palette, minute, &next)));

@@ -2,6 +2,7 @@
 //! them.
 
 use std::collections::VecDeque;
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use anyhow::{Context, Result, ensure};
@@ -158,8 +159,8 @@ fn material(part: &pack::Part, scarf: bool) -> Material {
 }
 
 impl Library {
-    pub fn open(uploader: &Uploader) -> Result<Self> {
-        let pack = Pack::open(&pack::path(&rtd_core::pack::data_dir()))?;
+    pub fn open(uploader: &Uploader, data: &Path) -> Result<Self> {
+        let pack = Pack::open(&pack::path(data))?;
         for a in &pack.index.avatars {
             let points = a.joints.len();
             ensure!(points == BONES + EXTRA_POINTS, "{} has another rig", a.name);

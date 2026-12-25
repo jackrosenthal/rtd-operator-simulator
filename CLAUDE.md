@@ -53,6 +53,8 @@ cargo test -p <crate>
 
 Check the crates you changed.
 
+Settings of our programs are clap flags, never environment variables.
+
 Keep commands quick.  Build only the packages you need, and write measurement
 and rendering scripts to finish in about a minute.  The machine is shared, so
 run one build, render, or drive at a time, and do not raise the job limit in
@@ -69,7 +71,9 @@ the machine.  Frame times there say little about real hardware, so budget by dra
 
 Built packs are shared at `~/.local/share/rtd-sim`.  When a change affects the
 pack format or the pipeline's output, build into a scratch directory with
-`RTD_SIM_DATA`, and rebuild the shared packs only after merging.
+`--data`, and rebuild the shared packs only after merging.  Tests take no flags,
+and read the default data folder: to test with other packs, set `XDG_DATA_HOME`
+to the folder which holds `rtd-sim`.
 
 ## Reference images
 

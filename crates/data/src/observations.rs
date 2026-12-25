@@ -68,8 +68,8 @@ pub enum Observations {
     },
 }
 
-pub fn run(cmd: Observations) -> Result<()> {
-    let sources = rtd_core::pack::data_dir().join("sources");
+pub fn run(data: &Path, cmd: Observations) -> Result<()> {
+    let sources = data.join("sources");
     match cmd {
         Observations::Extract {
             repo,

@@ -1,6 +1,7 @@
 //! Riders on board and at stops, and people who pass by.
 
 use std::f32::consts::FRAC_PI_2;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -81,9 +82,9 @@ pub struct People {
 }
 
 impl People {
-    pub fn new(up: &Uploader) -> Self {
+    pub fn new(up: &Uploader, data: &Path) -> Self {
         let (out, finished) = unbounded();
-        let tailor = Tailor::new(up)
+        let tailor = Tailor::new(up, data)
             .inspect_err(|e| tracing::error!("people cannot be drawn: {e:#}"))
             .ok();
         Self {

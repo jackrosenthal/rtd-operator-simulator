@@ -8,10 +8,10 @@ CPTDB pages exported to the data directory.  In route_assignments.toml, `note`
 and `earlier_contracts` are written by hand, and survive.
 """
 
+import argparse
 import collections
 import csv
 import datetime
-import os
 import pathlib
 import re
 import tomllib
@@ -19,9 +19,9 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 SERVICE = ROOT / "assets/service"
-DATA = pathlib.Path(
-    os.environ.get("RTD_SIM_DATA", pathlib.Path.home() / ".local/share/rtd-sim")
-)
+PARSER = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+PARSER.add_argument("--data", type=pathlib.Path, default=pathlib.Path.home() / ".local/share/rtd-sim", help="folder with the sources (default: %(default)s)")
+DATA = PARSER.parse_args().data
 SOURCES = DATA / "sources"
 CPTDB = SOURCES / "cptdb"
 

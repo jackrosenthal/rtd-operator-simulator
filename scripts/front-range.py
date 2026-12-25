@@ -168,7 +168,7 @@ def pack2(c):
 
 
 def main():
-    data = Path(os.environ.get("RTD_SIM_DATA", Path.home() / ".local/share/rtd-sim"))
+    data = Path.home() / ".local/share/rtd-sim"
     a = argparse.ArgumentParser()
     a.add_argument("--sources", type=Path, default=data / "sources")
     a.add_argument("--out", type=Path, default=Path(__file__).parent.parent / "assets/front")

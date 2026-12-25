@@ -7,7 +7,7 @@
 //! # fn f(up: &rtd_render::Uploader, scene: &mut rtd_render::Scene,
 //! #      rider: &rtd_passengers::Rider, stop: rtd_render::Transform,
 //! #      eye: glam::DVec3, dt: f32) -> anyhow::Result<()> {
-//! let tailor = Tailor::new(up)?;
+//! let tailor = Tailor::new(up, &rtd_core::pack::data_dir())?;
 //! let mut crowd = Crowd::new();
 //!
 //! // Once per person, on a worker thread.

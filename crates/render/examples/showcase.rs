@@ -9,6 +9,7 @@ use std::time::Instant;
 use anyhow::{Result, bail};
 use clap::Parser;
 use glam::{Affine3A, DVec3, Mat3, Quat, Vec2, Vec3};
+use rtd_core::pack::DataArgs;
 use rtd_render::*;
 
 #[derive(Parser)]
@@ -33,10 +34,16 @@ struct Args {
     quality: String,
     #[arg(long, default_value_t = 0.0)]
     motion_blur: f32,
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
 }
 
 fn main() -> Result<()> {
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::fmt()
+        .with_max_level(tracing_subscriber::filter::LevelFilter::WARN)
+        .init();
     let args = Args::parse();
     let quality = match args.quality.as_str() {
         "low" => Quality::Low,
@@ -48,7 +55,7 @@ fn main() -> Result<()> {
     let mut settings = Settings::new(quality);
     settings.motion_blur = args.motion_blur;
     let start = Instant::now();
-    let mut renderer = Renderer::new(Gpu::headless()?, settings);
+    let mut renderer = Renderer::new(Gpu::headless(&args.gpu)?, settings, &args.data.dir);
     println!("set up in {:.1?}", start.elapsed());
     let capture = Capture::new(renderer.gpu(), args.width, args.height);
     let names = if args.scenes.is_empty() {

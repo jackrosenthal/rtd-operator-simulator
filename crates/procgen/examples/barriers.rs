@@ -1,7 +1,6 @@
 //! Lists the places where the barrier of a freeway steps sideways.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -9,16 +8,15 @@ use clap::Parser;
 use glam::{DVec2, Vec2, Vec3, Vec3Swizzles};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TileId};
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{RailGraph, RoadClass, RoadGraph};
 use rtd_procgen::median;
 use rtd_world::surface::SurfaceBuilder;
 
 #[derive(Parser)]
 struct Args {
-    /// Data directory that holds `pack/`.
-    #[arg(long, default_value_os_t = pack::data_dir())]
-    data: PathBuf,
+    #[command(flatten)]
+    data: DataArgs,
     /// Least sideways step to list, in meters.
     #[arg(long, default_value_t = 0.3)]
     step: f32,
@@ -31,7 +29,7 @@ const BREAK: [f32; 2] = [15.0, 5.0];
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let load = |name: &str| args.data.join("pack").join(name);
+    let load = |name: &str| args.data.dir.join("pack").join(name);
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&load("roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&load("rails.bin"))?);
     let surfaces = SurfaceBuilder::new(roads.clone(), rails);

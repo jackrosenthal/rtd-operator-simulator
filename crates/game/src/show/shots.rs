@@ -153,10 +153,9 @@ impl Shot {
     }
 }
 
-/// Reads the list.  `RTD_SIM_SHOTS` names another file, to try changes
-/// without a build.
-pub fn load() -> Result<Vec<Shot>> {
-    let file: File = match std::env::var_os("RTD_SIM_SHOTS") {
+/// Reads the built-in list, or the file at `path`.
+pub fn load(path: Option<&std::path::Path>) -> Result<Vec<Shot>> {
+    let file: File = match path {
         Some(path) => toml::from_str(&std::fs::read_to_string(path)?)?,
         None => rtd_core::assets::load("menu/shots.toml")?,
     };

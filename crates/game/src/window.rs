@@ -20,7 +20,6 @@ use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 use crate::app::Game;
 use crate::benchmark::Benchmark;
 use crate::config::Config;
-use crate::files;
 
 struct Open {
     window: Arc<Window>,
@@ -102,7 +101,11 @@ impl App {
         #[cfg(target_os = "linux")]
         let attributes = attributes.with_name("rtd-sim", "rtd-sim");
         let window = Arc::new(events.create_window(attributes)?);
-        let opened = Gpu::with_window(window.clone(), config.graphics.adapter.as_deref());
+        let opened = Gpu::with_window(
+            window.clone(),
+            config.graphics.adapter.as_deref(),
+            &config.flags.gpu,
+        );
         let (gpu, surface) = opened.map_err(|e| {
             if cfg!(target_os = "linux") && e.is::<NoAdapter>() {
                 e.context(NO_VULKAN)
@@ -248,7 +251,11 @@ impl Open {
         let name = jiff::Timestamp::now()
             .strftime("%Y-%m-%d-%H%M%S")
             .to_string();
-        let path = files::config_dir()
+        let path = self
+            .game
+            .config
+            .flags
+            .folder
             .join("screenshots")
             .join(format!("{name}.png"));
         let saved = path

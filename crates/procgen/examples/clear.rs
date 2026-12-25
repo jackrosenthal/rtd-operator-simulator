@@ -2,7 +2,6 @@
 //! station, or furniture, or off the pavement.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
@@ -11,7 +10,7 @@ use glam::{DVec2, DVec3, Vec2, Vec3};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TileId};
 use rtd_core::network::{Mode, Network};
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{RailGraph, RoadGraph, Tile};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::kit::{Builder, contains, edge_distance, ring};
@@ -25,9 +24,8 @@ use rtd_world::surface::{Ground, SurfaceBuilder, TileSurface};
 
 #[derive(Parser)]
 struct Args {
-    /// Data directory that holds `pack/`.
-    #[arg(long, default_value_os_t = pack::data_dir())]
-    data: PathBuf,
+    #[command(flatten)]
+    data: DataArgs,
     /// Only within `--radius` meters of `lat,lon`.
     #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
     at: Vec<f64>,
@@ -128,7 +126,7 @@ fn crosses(a: DVec3, b: DVec3, [p, q, r]: &[DVec3; 3]) -> Option<f64> {
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let load = |name: &str| args.data.join("pack").join(name);
+    let load = |name: &str| args.data.dir.join("pack").join(name);
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&load("roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&load("rails.bin"))?);
     let net: Network = pack::load(&load("network.bin"))?;
@@ -180,7 +178,7 @@ fn main() -> Result<()> {
     let library = Library::new(palette, 172);
     let streets = Streets::new(&roads, &rails);
     let service = Service::new(&net);
-    let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone()).with_stored(&args.data);
+    let surfaces = SurfaceBuilder::new(roads.clone(), rails.clone()).with_stored(&args.data.dir);
     let models = Models::default();
     let model = |mesh| {
         let mut m = models.lock().unwrap();
@@ -193,7 +191,7 @@ fn main() -> Result<()> {
         tiles
             .par_iter()
             .map(|(id, samples)| {
-                let Ok(tile) = pack::load::<Tile>(&pack::tile_path(&args.data, *id)) else {
+                let Ok(tile) = pack::load::<Tile>(&pack::tile_path(&args.data.dir, *id)) else {
                     return vec![];
                 };
                 let surface = surfaces.build(&tile);

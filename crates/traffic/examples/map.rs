@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use clap::Parser;
 use glam::{DVec2, DVec3};
+use rtd_core::geo;
+use rtd_core::pack::DataArgs;
 use rtd_core::world::RoadClass;
-use rtd_core::{geo, pack};
 use rtd_schedule::Schedule;
 use rtd_traffic::{
     Activity, Aspect, Config, DT, Event, Gait, Kind, Player, PropKind, RailAspect, Rect, Traffic,
@@ -62,6 +63,8 @@ struct Args {
     look: Vec<f64>,
     #[arg(long, default_value = "map.png")]
     out: PathBuf,
+    #[command(flatten)]
+    data: DataArgs,
 }
 
 const W: u32 = 960;
@@ -314,7 +317,7 @@ fn draw(world: &World, traffic: &Traffic, center: DVec2, width: f64) -> Pixmap {
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let data = pack::data_dir();
+    let data = args.data.dir.clone();
     let [lat, lon] = args.at[..] else {
         anyhow::bail!("--at takes a latitude and a longitude");
     };

@@ -1,7 +1,7 @@
 //! A shift in progress, kept on disk so that a crash or a break loses at most
 //! the current stretch between stops.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use jiff::civil::Date;
@@ -36,13 +36,13 @@ pub struct Saved {
     pub earned: Option<ShiftRecord>,
 }
 
-fn path() -> PathBuf {
-    files::config_dir().join("shift.toml")
+fn path(folder: &Path) -> PathBuf {
+    folder.join("shift.toml")
 }
 
 impl Saved {
-    pub fn load() -> Option<Self> {
-        let text = std::fs::read_to_string(path()).ok()?;
+    pub fn load(folder: &Path) -> Option<Self> {
+        let text = std::fs::read_to_string(path(folder)).ok()?;
         toml::from_str(&text)
             .inspect_err(|e| tracing::warn!("ignoring the saved shift: {e}"))
             .ok()
@@ -101,14 +101,14 @@ impl Saved {
         })
     }
 
-    pub fn write(&self) -> Result<()> {
+    pub fn write(&self, folder: &Path) -> Result<()> {
         let text = toml::to_string_pretty(self).context("encoding the shift")?;
-        files::write_atomic(&path(), text.as_bytes())
+        files::write_atomic(&path(folder), text.as_bytes())
     }
 
-    pub fn delete() {
+    pub fn delete(folder: &Path) {
         if !files::protected() {
-            let _ = std::fs::remove_file(path());
+            let _ = std::fs::remove_file(path(folder));
         }
     }
 }

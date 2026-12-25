@@ -11,7 +11,7 @@ use clap::Parser;
 use glam::{DVec2, DVec3};
 use rayon::prelude::*;
 use rtd_core::geo::{TILE_SIZE, TileId, project};
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{EdgeIx, Horizon, LaneKind, RoadGraph, Tile};
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::{Backdrop, Budget, SnowLine};
@@ -28,6 +28,10 @@ use rtd_world::surface::ribbon::{street, xy};
 
 #[derive(Parser)]
 struct Args {
+    #[command(flatten)]
+    data: DataArgs,
+    #[command(flatten)]
+    gpu: GpuArgs,
     /// Names from `PLACES`, or `lat,lon,heading`.  Headings are degrees
     /// clockwise from north, and the camera moves to the closest lane.
     #[arg(long, required = true, allow_hyphen_values = true)]
@@ -102,14 +106,18 @@ const SPOTS: &[(&str, f64, f64, f64)] = &[
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let dir = pack::data_dir();
+    let dir = args.data.dir.clone();
     let roads = Arc::new(pack::load(&dir.join("pack/roads.bin"))?);
     let rails = Arc::new(pack::load(&dir.join("pack/rails.bin"))?);
     let horizon: Arc<Horizon> = Arc::new(pack::load(&dir.join("pack/horizon.bin"))?);
     let builder = SurfaceBuilder::new(roads, rails)
         .with_horizon(horizon.clone())
         .with_stored(&dir);
-    let mut renderer = Renderer::new(Gpu::headless()?, Settings::new(Quality::High));
+    let mut renderer = Renderer::new(
+        Gpu::headless(&args.gpu)?,
+        Settings::new(Quality::High),
+        &dir,
+    );
     let up = renderer.uploader().clone();
     let materials = GroundMaterials::new(&up);
     let backdrop = Arc::new(Backdrop::new(

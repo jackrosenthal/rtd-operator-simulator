@@ -79,8 +79,8 @@ struct Encoded {
 }
 
 /// Downloads what is missing, builds the pack, and removes the downloads,
-/// which take 6 GB, unless `keep`.
-pub fn build(data: &Path, keep: bool) -> Result<()> {
+/// which take 6 GB, unless `keep`.  Writes pictures to the folder `inspect`.
+pub fn build(data: &Path, keep: bool, inspect: Option<&Path>) -> Result<()> {
     let m: Manifest = rtd_core::assets::load("people/rocketbox.toml")?;
     let out = path(data);
     let stamp = out.with_extension("txt");
@@ -120,7 +120,7 @@ pub fn build(data: &Path, keep: bool) -> Result<()> {
                         Ok((f.clone(), get("Avatars", f, sum)?))
                     })
                     .collect::<Result<Vec<_>>>()?;
-                let made = avatar(s, &files).with_context(|| s.name.clone())?;
+                let made = avatar(s, &files, inspect).with_context(|| s.name.clone())?;
                 if !keep {
                     for (_, f) in files.iter().filter(|(_, f)| uses(f) == 1) {
                         fs::remove_file(f)?;
@@ -212,7 +212,11 @@ pub(crate) fn turn_quat(q: Quat) -> Quat {
     r * q * r.inverse()
 }
 
-fn avatar(s: &Source, files: &[(String, std::path::PathBuf)]) -> Result<Made> {
+fn avatar(
+    s: &Source,
+    files: &[(String, std::path::PathBuf)],
+    inspect: Option<&Path>,
+) -> Result<Made> {
     let model = files.iter().find(|(f, _)| f.ends_with(".fbx"));
     let mut body = rig::load(&model.context("no FBX file")?.1)?;
     let sheets: Vec<(Sheet, String)> = body.sheets.clone();
@@ -273,8 +277,8 @@ fn avatar(s: &Source, files: &[(String, std::path::PathBuf)]) -> Result<Made> {
         });
     }
     ensure!(!body.mesh.parts.is_empty(), "no mesh");
-    if let Some(dir) = std::env::var_os("RTD_PEOPLE_DEBUG") {
-        cloth::inspect(Path::new(&dir), &s.name, &body, &images_of(&images)?)?;
+    if let Some(dir) = inspect {
+        cloth::inspect(dir, &s.name, &body, &images_of(&images)?)?;
     }
     Ok(Made {
         about: s.about.clone(),

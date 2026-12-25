@@ -1,16 +1,30 @@
 //! Times the surface build for every tile near a place, and checks the seams.
-//!
-//! `surface_stats <lat> <lon> [radius in tiles]`.  With `STORED=1`, reads the
-//! surfaces from the pack instead, as the game does.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+use clap::Parser;
 use glam::DVec2;
 use rtd_core::geo::{TILE_SIZE, TileId, project};
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_world::surface::SurfaceBuilder;
+
+#[derive(Parser)]
+struct Args {
+    #[arg(allow_negative_numbers = true)]
+    lat: f64,
+    #[arg(allow_negative_numbers = true)]
+    lon: f64,
+    /// In tiles.
+    #[arg(default_value_t = 0)]
+    radius: i32,
+    /// Read the surfaces from the pack, as the game does.
+    #[arg(long)]
+    stored: bool,
+    #[command(flatten)]
+    data: DataArgs,
+}
 
 /// Seconds this thread has spent on a CPU, which a busy machine does not
 /// inflate.
@@ -24,23 +38,20 @@ fn cpu() -> f64 {
 }
 
 fn main() -> anyhow::Result<()> {
-    let a: Vec<f64> = std::env::args()
-        .skip(1)
-        .map(|s| s.parse())
-        .collect::<Result<_, _>>()?;
-    let dir = pack::data_dir();
+    let args = Args::parse();
+    let dir = args.data.dir;
     let t = Instant::now();
     let roads = Arc::new(pack::load(&dir.join("pack/roads.bin"))?);
     let rails = Arc::new(pack::load(&dir.join("pack/rails.bin"))?);
     let load = t.elapsed();
     let t = Instant::now();
     let mut b = SurfaceBuilder::new(roads, rails);
-    if std::env::var_os("STORED").is_some() {
+    if args.stored {
         b = b.with_stored(&dir);
     }
     println!("load {load:.0?}, index {:.0?}", t.elapsed());
-    let c = TileId::containing(project(a[0], a[1]));
-    let r = a.get(2).copied().unwrap_or(0.0) as i32;
+    let c = TileId::containing(project(args.lat, args.lon));
+    let r = args.radius;
     let mut built = BTreeMap::new();
     for y in c.y - r..=c.y + r {
         for x in c.x - r..=c.x + r {

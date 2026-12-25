@@ -8,9 +8,9 @@ the cars, e.g., `229,304`.  Commuter rail labels became run numbers in October 2
 and light rail labels in August 2026, so later periods cannot be measured.
 """
 
+import argparse
 import collections
 import datetime
-import os
 import pathlib
 import re
 import sqlite3
@@ -18,9 +18,9 @@ import zoneinfo
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUT = ROOT / "assets/service/train_lengths.toml"
-DATA = pathlib.Path(
-    os.environ.get("RTD_SIM_DATA", pathlib.Path.home() / ".local/share/rtd-sim")
-)
+PARSER = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+PARSER.add_argument("--data", type=pathlib.Path, default=pathlib.Path.home() / ".local/share/rtd-sim", help="folder with the sources (default: %(default)s)")
+DATA = PARSER.parse_args().data
 DB = DATA / "sources/observations/observations.db"
 DENVER = zoneinfo.ZoneInfo("America/Denver")
 

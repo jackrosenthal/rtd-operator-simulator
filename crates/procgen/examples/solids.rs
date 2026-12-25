@@ -2,7 +2,6 @@
 //! drive.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -12,7 +11,7 @@ use glam::{DVec2, DVec3};
 use rayon::prelude::*;
 use rtd_core::geo::{self, TILE_SIZE, TileId};
 use rtd_core::network::{Mode, Network};
-use rtd_core::pack;
+use rtd_core::pack::{self, DataArgs};
 use rtd_core::world::{Horizon, RailGraph, RoadGraph, Tile};
 use rtd_procgen::solids::solids;
 use rtd_world::surface::SurfaceBuilder;
@@ -20,9 +19,8 @@ use rtd_world::{Obstacle, ObstacleKind};
 
 #[derive(Parser)]
 struct Args {
-    /// Data directory that holds `pack/`.
-    #[arg(long, default_value_os_t = pack::data_dir())]
-    data: PathBuf,
+    #[command(flatten)]
+    data: DataArgs,
     /// Meters from the middle of the bus below which to list a place.
     #[arg(long, default_value_t = 1.6)]
     room: f64,
@@ -48,14 +46,14 @@ type Near<'a> = (f64, ObstacleKind, &'a Spot);
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let file = |name: &str| args.data.join("pack").join(name);
+    let file = |name: &str| args.data.dir.join("pack").join(name);
     let roads: Arc<RoadGraph> = Arc::new(pack::load(&file("roads.bin"))?);
     let rails: Arc<RailGraph> = Arc::new(pack::load(&file("rails.bin"))?);
     let horizon: Arc<Horizon> = Arc::new(pack::load(&file("horizon.bin"))?);
     let network: Network = pack::load(&file("network.bin"))?;
     let builder = SurfaceBuilder::new(roads, rails)
         .with_horizon(horizon)
-        .with_stored(&args.data);
+        .with_stored(&args.data.dir);
     let mut tiles: BTreeMap<(i32, i32), Vec<Spot>> = BTreeMap::new();
     let mut shapes: Vec<(usize, usize)> = network
         .patterns
@@ -88,7 +86,7 @@ fn main() -> Result<()> {
             .par_iter()
             .filter_map(|((x, y), spots)| {
                 let id = TileId { x: *x, y: *y };
-                let tile: Tile = pack::load(&pack::tile_path(&args.data, id)).ok()?;
+                let tile: Tile = pack::load(&pack::tile_path(&args.data.dir, id)).ok()?;
                 let surface = builder.build(&tile);
                 let start = Instant::now();
                 let all = solids(&tile, &surface, &builder);

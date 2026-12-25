@@ -18,6 +18,7 @@ mod signals;
 pub mod switches;
 pub mod tiles;
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -80,8 +81,9 @@ pub struct View {
 }
 
 impl View {
-    pub fn new(gpu: Gpu, settings: Settings) -> Self {
-        let renderer = Renderer::new(gpu, settings.clone());
+    /// `data` is the data directory.
+    pub fn new(gpu: Gpu, settings: Settings, data: &Path) -> Self {
+        let renderer = Renderer::new(gpu, settings.clone(), data);
         let palette = Arc::new(Palette::new(renderer.uploader()));
         let mut scene = Scene::new();
         let lamp = [Lamp::SignalRed, Lamp::SignalYellow].map(|l| {
@@ -115,7 +117,7 @@ impl View {
             bodies: FxHashMap::default(),
             road,
             shop: Shop::new(&up),
-            people: People::new(&up),
+            people: People::new(&up, data),
             props: Props::default(),
             lot: lot::Lot::default(),
             mirrors: settings.mirror_resolution > 0,

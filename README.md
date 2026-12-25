@@ -22,9 +22,9 @@ cargo run --release -p rtd-data -- all
 ```
 
 The command downloads public sources, and compiles the packs.  The packs land
-in `$RTD_SIM_DATA`, or `~/.local/share/rtd-sim` by default.  After an update of
-the game, `cargo run --release -p rtd-data -- build` rebuilds the packs without
-downloading.
+in `~/.local/share/rtd-sim`, unless `--data` names another folder.  After an
+update of the game, `cargo run --release -p rtd-data -- build` rebuilds the packs
+without downloading.
 
 The first run downloads about 10 GB, of which 6 GB are models of people that the
 command deletes after packing them.  `cargo run --release -p rtd-data -- people`
@@ -41,8 +41,8 @@ settings, the benchmark, and problem reports.
 
 ### Files
 
-[docs/PLAYING.md](docs/PLAYING.md#updating) lists the folders.  `$RTD_SIM_CONFIG`
-replaces the settings folder.
+[docs/PLAYING.md](docs/PLAYING.md#updating) lists the folders.  `--config`
+replaces the settings folder, and `--data` the folder with the packs.
 
 ## Releasing
 

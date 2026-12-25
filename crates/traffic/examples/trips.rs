@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex};
 use anyhow::{Context, Result};
 use clap::Parser;
 use driver::Drive;
-use rtd_core::{geo, pack};
+use rtd_core::geo;
+use rtd_core::pack::DataArgs;
 use rtd_schedule::Schedule;
 use rtd_world::{StreamConfig, World};
 
@@ -40,11 +41,13 @@ struct Args {
     /// Lists when the bus comes to each stop.
     #[arg(long)]
     stops: bool,
+    #[command(flatten)]
+    data: DataArgs,
 }
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let data = pack::data_dir();
+    let data = args.data.dir.clone();
     let world = World::load(&data, StreamConfig::default())?;
     let schedule = Schedule::load(&data)?;
     let day = Arc::new(schedule.day(args.date));

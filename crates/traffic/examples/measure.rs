@@ -11,7 +11,8 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use glam::DVec2;
-use rtd_core::{geo, pack};
+use rtd_core::geo;
+use rtd_core::pack::DataArgs;
 use rtd_schedule::Schedule;
 use rtd_traffic::{Activity, Config, DT, Kind, Player, Traffic, VehicleId, Weather};
 use rtd_world::{StreamConfig, World};
@@ -32,6 +33,8 @@ struct Args {
     /// Lists the longest waits, and the slowest steps.
     #[arg(long)]
     verbose: bool,
+    #[command(flatten)]
+    data: DataArgs,
 }
 
 /// CPU time of this thread in milliseconds, which other programs hardly
@@ -69,7 +72,7 @@ fn main() -> Result<()> {
     let [lat, lon] = args.at[..] else {
         bail!("--at takes a latitude and a longitude");
     };
-    let data = pack::data_dir();
+    let data = args.data.dir.clone();
     let world = World::load(&data, StreamConfig::default())?;
     let schedule = Schedule::load(&data)?;
     let observed = observed()?;

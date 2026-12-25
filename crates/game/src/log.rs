@@ -2,7 +2,7 @@
 
 use std::backtrace::Backtrace;
 use std::fs::{self, File};
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::Mutex;
 
 use anyhow::Context;
@@ -10,8 +10,6 @@ use sysinfo::System;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer, fmt};
-
-use crate::files;
 
 /// With the commit in packages.
 pub const VERSION: &str = match option_env!("RTD_SIM_VERSION") {
@@ -28,18 +26,10 @@ pub enum Copy {
     Same,
 }
 
-fn filter(fallback: &str) -> EnvFilter {
-    EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(fallback))
-}
-
-pub fn path() -> PathBuf {
-    files::config_dir().join("rtd-sim.log")
-}
-
 /// A new file keeps the last one as `rtd-sim.old.log`.
-fn create(new: bool) -> anyhow::Result<File> {
-    let path = path();
-    fs::create_dir_all(files::config_dir())?;
+fn create(folder: &Path, new: bool) -> anyhow::Result<File> {
+    let path = folder.join("rtd-sim.log");
+    fs::create_dir_all(folder)?;
     if new && path.exists() {
         fs::rename(&path, path.with_extension("old.log"))?;
     }
@@ -48,12 +38,14 @@ fn create(new: bool) -> anyhow::Result<File> {
     file.with_context(|| format!("writing {}", path.display()))
 }
 
-/// A copy also records crashes, and what the computer is.
-pub fn start(copy: Copy) {
+/// A copy in `folder` also records crashes, and what the computer is.
+/// `messages` replaces the usual choice of messages.
+pub fn start(copy: Copy, folder: &Path, messages: Option<&str>) {
+    let filter = |usual| EnvFilter::new(messages.unwrap_or(usual));
     let console = fmt::layer()
         .with_writer(std::io::stderr)
         .with_filter(filter("warn,rtd_sim=info"));
-    let file = (copy != Copy::Off).then(|| create(copy == Copy::New));
+    let file = (copy != Copy::Off).then(|| create(folder, copy == Copy::New));
     let (file, failure) = match file {
         Some(Ok(f)) => (Some(f), None),
         Some(Err(e)) => (None, Some(e)),
