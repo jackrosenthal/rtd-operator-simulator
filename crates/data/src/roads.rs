@@ -1041,6 +1041,20 @@ fn junctions(
         }
     }
 
+    let rings: HashSet<i64> = osm
+        .ways
+        .iter()
+        .filter(|w| matches!(w.tags.get("junction"), Some("roundabout" | "circular")))
+        .map(|w| w.id)
+        .collect();
+    let round: Vec<bool> = groups
+        .iter()
+        .map(|g| {
+            let mut edges = g.iter().flat_map(|&n| &r.nodes[n as usize].edges);
+            edges.any(|&e| rings.contains(&r.edges[e as usize].way))
+        })
+        .collect();
+
     // Signals: on the junction itself, on an approach, or midblock.
     let mut signal = vec![false; groups.len()];
     let mut midblock = Vec::new();
@@ -1096,8 +1110,9 @@ fn junctions(
             }
         }
         match best {
-            Some((_, g)) => signal[g] |= is_signal,
-            None => midblock.push(n),
+            // A signal on the way into a roundabout is for people who cross.
+            Some((_, g)) if !round[g] => signal[g] |= is_signal,
+            _ => midblock.push(n),
         }
     }
     for n in midblock {
@@ -1118,6 +1133,7 @@ fn junctions(
     for s in city_signals {
         if let Some(c) = centers.nearest_neighbor(s.to_array())
             && DVec2::from(*c.geom()).distance(*s) < 30.0
+            && !round[c.data]
         {
             signal[c.data] = true;
         }
@@ -1204,6 +1220,15 @@ fn junctions(
                 set(r, e, n, Control::Signal);
             }
             Control::Signal
+        } else if round[g] {
+            for &(e, n) in arrivals.iter().chain(&buses) {
+                let edge = &r.edges[e as usize];
+                let sign = signed.get(&(e, edge.attr.to.0 == n));
+                if !rings.contains(&edge.way) {
+                    set(r, e, n, *sign.unwrap_or(&Control::Yield));
+                }
+            }
+            Control::Yield
         } else {
             let all_way = nodes.iter().any(|&n| {
                 node_tag(r, n).is_some_and(|t| t.is("highway", "stop") && !t.is("stop", "minor"))
@@ -1279,6 +1304,14 @@ fn infer_stops(
         .iter()
         .any(|&(e, _)| r.edges[e as usize].attr.class == RoadClass::Motorway)
     {
+        return Control::None;
+    }
+    // Roads which join side by side merge.
+    let heads: Vec<DVec2> = arrivals
+        .iter()
+        .map(|&(e, n)| heading_from(&r.edges[e as usize], n))
+        .collect();
+    if heads.len() > 1 && heads.iter().all(|h| h.dot(heads[0]) > 0.8) {
         return Control::None;
     }
     let class = |r: &Roads, e: u32| r.edges[e as usize].attr.class;
