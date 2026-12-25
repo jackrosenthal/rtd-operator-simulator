@@ -93,8 +93,9 @@ const ROOMS: [[f32; 2]; 5] = [
     [1137.8, -1306.6],
     [1137.8, -1318.6],
 ];
-/// White columns beside the lane.
-const POSTS: [[f32; 2]; 3] = [[1169.3, -1291.0], [1169.3, -1302.5], [1169.3, -1314.0]];
+/// White columns beside the lane.  RTD draws two more at y = -1302.5 and
+/// -1314.0, where the path of Route 3L leaves the lane and meets them.
+const POSTS: [[f32; 2]; 1] = [[1169.3, -1291.0]];
 const POST: f32 = 0.42;
 /// Fronts of the buses at the gates.
 const GATES: [(&str, [f32; 2]); 5] = [
