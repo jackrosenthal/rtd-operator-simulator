@@ -309,6 +309,13 @@ pub struct Material {
     /// height, 1/30 or more.  Such a picture stands for rows of small shapes,
     /// which would flicker as they come close to the size of a pixel.
     pub distant: bool,
+    /// Masonry beneath the paint of a decal, which wears off at the joints.
+    /// The vertices' alpha gives the share of the paint which is left, and
+    /// [`Material::align_under`] what to add to the UVs.
+    pub under: Option<Surface>,
+    /// Makes a decal the shadow of a shape this many meters in front of the
+    /// wall, which moves with the sun.  0 for other decals.
+    pub cast: f32,
 }
 
 impl Default for Material {
@@ -341,11 +348,22 @@ impl Default for Material {
             cracked: false,
             legible: false,
             distant: false,
+            under: None,
+            cast: 0.0,
         }
     }
 }
 
 impl Material {
+    /// Whole numbers which line up [`Material::under`] with a wall of `s`.
+    /// `at` is where the wall's UVs are 0, along the wall and up, in meters
+    /// from the mesh's origin.
+    pub fn align_under(s: Surface, at: [f32; 2]) -> [f32; 2] {
+        // `old_paint` divides by the same number.
+        const STEPS: f32 = 512.0;
+        at.map(|at| (-at / s.info().size * STEPS).round().rem_euclid(STEPS))
+    }
+
     /// Untextured, e.g., molded plastic or painted metal.
     pub fn plain(color: [f32; 3], roughness: f32) -> Self {
         Self {
@@ -498,7 +516,15 @@ impl Material {
             Shading::Glass { opacity, rain } => {
                 (3, [opacity, rain as u32 as f32, 0.0, 0.0], [0.0; 4])
             }
-            Shading::Decal { wear } => (4, [wear, 0.0, 0.0, 0.0], [0.0; 4]),
+            Shading::Decal { .. } if self.cast > 0.0 => (14, [self.cast, 0.0, 0.0, 0.0], [0.0; 4]),
+            Shading::Decal { wear } => match self.under {
+                Some(s) => (
+                    13,
+                    [0.0, s as u32 as f32, 1.0 / s.info().size, 0.0],
+                    [0.0; 4],
+                ),
+                None => (4, [wear, 0.0, 0.0, 0.0], [0.0; 4]),
+            },
             Shading::Window { room, lit } => (5, [room[0], room[1], room[2], lit], [0.0; 4]),
             Shading::Facade {
                 bay,

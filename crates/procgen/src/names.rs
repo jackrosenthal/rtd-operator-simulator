@@ -1,5 +1,7 @@
 //! Invented businesses.
 
+use glam::Vec2;
+
 use crate::kit::Rng;
 
 const FIRST: &[&str] = &[
@@ -142,16 +144,35 @@ pub enum Trade {
     Firm,
 }
 
-/// A shop name, and the trade alone for smaller signs.
-pub fn shop(rng: &mut Rng, trade: Trade) -> (String, &'static str) {
-    let kind = rng.pick(match trade {
+fn kinds(trade: Trade) -> &'static [&'static str] {
+    match trade {
         Trade::Trendy => TRENDY,
         Trade::Colfax => COLFAX,
         Trade::Strip => STRIP,
         Trade::Large => LARGE,
         Trade::Industrial => TRADES,
         Trade::Firm => FIRMS,
-    });
+    }
+}
+
+/// A shop name, and the trade alone for smaller signs.
+pub fn shop(rng: &mut Rng, trade: Trade) -> (String, &'static str) {
+    let kind = rng.pick(kinds(trade));
+    (format!("{} {kind}", rng.pick(FIRST)), kind)
+}
+
+/// Like [`shop`], for a shop at `at` in the world.  Shops of a trade keep about
+/// a block apart.
+pub fn shop_at(rng: &mut Rng, trade: Trade, at: Vec2) -> (String, &'static str) {
+    const SHOP: f32 = 7.5;
+    let block = (at / (SHOP * 20.0)).floor();
+    let mut order = Rng::at(block.x, block.y);
+    let place = (at / SHOP).floor().as_ivec2();
+    // The steps share no factor with the length of any list.
+    let step = order.pick(&[3, 9, 11, 13]);
+    let i = step * (place.x + 6 * place.y) + order.below(100) as i32;
+    let kinds = kinds(trade);
+    let kind = kinds[i.rem_euclid(kinds.len() as i32) as usize];
     (format!("{} {kind}", rng.pick(FIRST)), kind)
 }
 

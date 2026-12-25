@@ -68,6 +68,8 @@ const KIND_WATER = 9u;
 const KIND_SKIN = 10u;
 const KIND_HAIR = 11u;
 const KIND_CLOTH = 12u;
+const KIND_OLD_PAINT = 13u;
+const KIND_CAST = 14u;
 
 const MAT_WORLD = 1u;
 const MAT_OBJECT = 2u;
@@ -300,6 +302,12 @@ fn transform(v: Vertex, index: u32, draw: u32) -> Varyings {
         let phase = out.wrapped + inst.seed * 40.0;
         out.position += sway(phase, amount, v.color.a, frame.time);
         before += sway(phase, amount, v.color.a, frame.time - frame.dt);
+    } else if kind == KIND_CAST {
+        let n = rotate_normal(inst, s.normal);
+        let facing = dot(n, frame.key_dir);
+        let slide = (n * facing - frame.key_dir) / max(facing, 0.2) * materials[id].params.x;
+        out.position += slide;
+        before += slide;
     }
     out.clip = view.view_proj * vec4f(out.position, 1.0);
     out.object = s.position;

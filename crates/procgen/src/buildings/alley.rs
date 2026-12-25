@@ -8,7 +8,7 @@ use super::lot::Wall;
 use super::storefront::Tenant;
 use crate::facades::{self, Fill, Opening};
 use crate::kit::{Builder, Frame, Rng, Skin, rgb, skip};
-use crate::palette::{Font, Ink, Palette, Text};
+use crate::palette::{Font, Palette, Text};
 
 /// A shop's name painted across the wall around the corner, close to the
 /// street.  `left` tells which end the street is at.  Returns the ends of the
@@ -65,7 +65,8 @@ pub fn painted(
     let size = line * 0.7;
     for (i, s) in lines.iter().enumerate() {
         let v = top - tall * 0.13 - line * (i as f32 + 1.0) + line * 0.18;
-        let text = Text::new(t.font, size, t.ink).ink(Ink::Worn);
+        let ink = [t.ink[0], t.ink[1], t.ink[2], t.paint];
+        let text = Text::new(t.font, size, ink).worn(paint.mat);
         let to = [u, v, 0.008];
         c.palette.write_within(b, &w.f, text, to, width - 0.5, s);
     }

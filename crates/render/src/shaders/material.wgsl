@@ -150,11 +150,54 @@ fn map_axes(p: vec3f, axis: vec3f) -> Mapped {
     return m;
 }
 
+// Paint on masonry, which wears off at the joints.  `Material::under` describes
+// the inputs.
+fn old_paint(s: ptr<function, Surf>, v: Varyings, layer: u32, scale: f32, frame3: mat3x3f, fine: vec4f) {
+    let distance = length(v.position);
+    let ray = (v.position / distance) * frame3;
+    let dx = (dpdx(v.object) * frame3).xy;
+    let dy = (dpdy(v.object) * frame3).xy;
+    // The letters hang about 7 mm in front of the wall.
+    var p = (v.object * frame3).xy + floor(v.uv) / (512.0 * scale) + ray.xy / max(-ray.z, 0.18) * 0.007;
+    let deep = relief_depth(layer) * saturate(2.0 - distance / 9.0);
+    if (frame.features & FEATURE_RELIEF) != 0u && view.kind == 0u && deep > 0.0 {
+        p = parallax(layer, scale, p, dx, dy, ray, deep, vec2f(0.0));
+    }
+    let wall = fetch(layer, p * scale, dx * scale, dy * scale, 1.0);
+    let lost = (1.0 - v.color.a) * 1.1 - 0.08;
+    let hold = wall.height * 0.6 + fine.r * 0.25 + fine.a * 0.15;
+    (*s).alpha *= smoothstep(lost - 0.08, lost + 0.08, hold);
+    (*s).albedo *= mix(0.6, 1.0, smoothstep(0.15, 0.6, wall.height));
+    (*s).normal = normalize(frame3 * wall.normal);
+    (*s).roughness = 0.85;
+    (*s).ao = wall.orm.r;
+}
+
 struct Room { color: vec3f, blind: f32 }
+
+// Color of things on shelves `rise` apart, at `p` in meters.
+fn goods(p: vec2f, rise: f32, seed: f32, pixel: f32) -> vec3f {
+    let row = floor(p.y / rise);
+    let up = fract(p.y / rise);
+    // Things of a kind stand together.
+    let pile = vec2f(p.x / 0.55 + hash11(row + seed) * 7.0, row);
+    let kind = hash33(vec3f(floor(pile), seed));
+    let wide = mix(0.05, 0.13, kind.x);
+    let one = hash33(vec3f(floor(p.x / wide), row, seed + 3.0));
+    let tone = mix(vec3f(0.5), hash33(vec3f(floor(pile), seed + 9.0)), 0.3) * 0.36;
+    let across = abs(fract(p.x / wide) - 0.5);
+    var c = tone * (0.85 + 0.3 * one.x);
+    // Labels, gaps, and the shade above.
+    c = mix(c, vec3f(0.3), 0.5 * f32(across < 0.36 && abs(up - 0.12 - 0.3 * kind.y) < 0.09));
+    c *= mix(1.0, 0.45, smoothstep(0.38, 0.5, across));
+    c *= mix(1.0, 0.2, step(0.12 + mix(0.45, 0.8, kind.z) + 0.05 * one.y, up));
+    c = select(c, vec3f(0.17), up < 0.08);
+    return mix(c, tone * 0.7, smoothstep(0.3, 0.8, pixel / wide));
+}
 
 // Light leaving a furnished room behind glass, in cd/m^2.  `p` is in meters
 // on the facade; `ray` points inward along -z.
-fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, daylight: vec3f) -> Room {
+fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, daylight: vec3f, pixel: f32) -> Room {
     let cell = floor(p / size.xy);
     let h = hash33(vec3f(cell + 0.5, seed * 91.7 + 3.1));
     let h2 = hash33(vec3f(cell * 1.7 + 11.5, seed * 37.1 + 8.2));
@@ -191,9 +234,7 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         let u = hit.xy / box.xy;
         if shop {
             // Stocked shelves, and a lit board above them.
-            let bin = floor(vec2f(hit.x / 0.16, hit.y / 0.42));
-            let goods = hash33(vec3f(bin, h.x * 61.0));
-            if u.y < 0.6 { albedo = mix(vec3f(luminance(goods)), goods, 0.22) * 0.45 * step(0.12, fract(hit.y / 0.42)); }
+            if u.y < 0.6 { albedo = goods(hit.xy, 0.42, h.x * 61.0, pixel); }
             glow = f32(abs(u.x - 0.5) < 0.24 && abs(u.y - 0.72) < 0.07) * step(0.5, h2.x) * 0.35;
         } else {
             let door = f32(abs(u.x - 0.25 - 0.5 * h.z) < 0.12 && u.y < 0.72);
@@ -213,9 +254,8 @@ fn room(p: vec2f, ray_in: vec3f, size: vec3f, seed: f32, lit_share: f32, dayligh
         let top = select(0.45 + 0.6 * q.x, 0.8 + 0.8 * q.x, shop);
         let inside = fract(f.x / select(1.1, 1.7, shop) + h.x * 7.0);
         if q.y > 0.35 && f.y < top && inside > 0.08 {
-            let bin = floor(vec2f(f.x / 0.14, f.y / 0.3));
-            let goods = hash33(vec3f(bin, slot + 5.0));
-            albedo = select(mix(vec3f(0.14, 0.1, 0.07), vec3f(0.26), q.z), mix(vec3f(luminance(goods)), goods, 0.22) * 0.42, shop && f.y > 0.25);
+            albedo = mix(vec3f(0.14, 0.1, 0.07), vec3f(0.26), q.z);
+            if shop && f.y > 0.25 { albedo = goods(f.xy, 0.3, slot + 5.0, pixel); }
             glow = 0.0;
             t = tf;
             hit = f;
@@ -553,7 +593,7 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             if is_glass > 0.0 {
                 let ray = -vec3f(dot(to_eye, t), dot(to_eye, b), dot(to_eye, n));
                 // Shrink the view into a recess behind the glass.
-                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance(n));
+                let r = room(p, ray, size, inst.seed, m.params.w * window_share() * frame.windows_lit * 2.0, day_illuminance(n), pixel_size(v.position));
                 let facing = abs(ray.z);
                 let through = 1.0 - pow(1.0 - facing, 5.0);
                 s.emissive += r.color * is_glass * through * 0.8 * vec3f(0.86, 0.95, 0.93) * inst.emissive;
@@ -618,6 +658,15 @@ fn evaluate(v: Varyings, front: bool) -> Surf {
             let strand = normalize(b + n * (fine.r - 0.5) * 0.3);
             let a = atan2(dot(strand, ref_frame[1]), dot(strand, ref_frame[0]));
             s.param = fract(a / PI + 1.0);
+        }
+        case KIND_OLD_PAINT: { old_paint(&s, v, u32(m.params.y), m.params.z, frame3, fine); }
+        case KIND_CAST: {
+            // Dark enough to take away the sun, and leave the sky's light.
+            let sun = luminance(key_light()) * max(dot(n, frame.key_dir), 0.0)
+                * (1.0 - smoothstep(0.4, 0.8, frame.clouds));
+            let sky = luminance(max(state.sh[0].rgb, vec3f(0.0))) * 0.282 * PI * 0.6;
+            s.alpha *= v.color.a * sun / max(sun + sky, 1e-6);
+            s.albedo = vec3f(0.0);
         }
         case KIND_CLOTH: {
             s.model = MODEL_CLOTH;

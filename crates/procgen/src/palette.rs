@@ -60,6 +60,8 @@ pub struct Text {
     pub color: Color,
     pub align: Align,
     pub ink: Ink,
+    /// Material of the wall under [`Ink::Worn`].
+    pub over: Option<MaterialId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +77,8 @@ pub enum Ink {
     Shown,
     /// RTD's red on a screen.
     ShownRed,
+    /// The shadow of letters about 5 cm in front of a wall.
+    Shadow,
 }
 
 impl Text {
@@ -85,6 +89,7 @@ impl Text {
             color,
             align: Align::Center,
             ink: Ink::Paint,
+            over: None,
         }
     }
 
@@ -94,6 +99,17 @@ impl Text {
 
     pub fn ink(self, ink: Ink) -> Self {
         Self { ink, ..self }
+    }
+
+    /// Painted long ago on a `wall`.  Brick shows through, and the color's
+    /// alpha gives the share of the paint which is left.  Where the wall is
+    /// drawn, the UVs must be meters on the frame which the letters get.
+    pub fn worn(self, wall: MaterialId) -> Self {
+        Self {
+            ink: Ink::Worn,
+            over: Some(wall),
+            ..self
+        }
     }
 }
 
@@ -300,7 +316,9 @@ pub struct Palette {
     uploader: Uploader,
     letters: Letters,
     atlas: TextureId,
-    ink: [MaterialId; 6],
+    ink: [MaterialId; 7],
+    /// Old paint on each of [`BRICKS`].
+    old: [MaterialId; 4],
     logos: [MaterialId; 5],
     windows: [MaterialId; 7],
     lamps: [MaterialId; Lamp::ALL.len()],
@@ -433,6 +451,13 @@ fn rasterize(svg: &str, width: u32) -> Image {
     }
 }
 
+const BRICKS: [Surface; 4] = [
+    Surface::BrickRed,
+    Surface::BrickBrown,
+    Surface::BrickTan,
+    Surface::BrickPainted,
+];
+
 impl Palette {
     pub fn new(up: &Uploader) -> Self {
         let (letters, image) = Letters::new();
@@ -450,6 +475,15 @@ impl Palette {
                 ..Material::default()
             })
         };
+        let old = BRICKS.map(|under| {
+            up.add_material(&Material {
+                shading: Shading::Decal { wear: 0.0 },
+                color_map: Some(atlas),
+                weathered: false,
+                under: Some(under),
+                ..Material::default()
+            })
+        });
         let window = |tint: u32, room: [f32; 3], lit: f32| {
             up.add_material(&Material {
                 shading: Shading::Window { room, lit },
@@ -523,7 +557,15 @@ impl Palette {
                 ink(0.0, 260.0, 0.0),
                 shown(WHITE),
                 shown(rgb(0xe31b23)),
+                up.add_material(&Material {
+                    shading: Shading::Decal { wear: 0.0 },
+                    color_map: Some(atlas),
+                    weathered: false,
+                    cast: 0.05,
+                    ..Material::default()
+                }),
             ],
+            old,
             display: up.add_material(&screen(swatches())),
             shown_logo: up.add_material(&screen(rasterize(Logo::Square.svg(), 256))),
             windows,
@@ -642,7 +684,15 @@ impl Palette {
             Align::Center => u - width / 2.0,
             Align::Right => u - width,
         };
-        let skin = Skin::new(self.ink[style.ink as usize], style.color);
+        let brick = BRICKS.iter().position(|&s| style.over == Some(s.into()));
+        let (mat, [x, y]) = match brick {
+            Some(i) => {
+                let at = [f.o.dot(f.r), f.o.dot(f.up)];
+                (self.old[i], Material::align_under(BRICKS[i], at))
+            }
+            None => (self.ink[style.ink as usize], [0.0; 2]),
+        };
+        let skin = Skin::new(mat, style.color);
         let (hx, hy) = (style.height * squeeze, style.height);
         for c in s.chars() {
             let g = self.letters.glyph(style.font, c);
@@ -653,7 +703,8 @@ impl Palette {
                     v + g.cell[1] * hy,
                     v + g.cell[3] * hy,
                 ];
-                b.picture(skin, f, r, d + 0.006, g.uv);
+                let [u0, v0, u1, v1] = g.uv;
+                b.picture(skin, f, r, d + 0.006, [u0 + x, v0 + y, u1 + x, v1 + y]);
             }
             pen += g.advance * hx;
         }

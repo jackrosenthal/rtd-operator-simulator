@@ -25,6 +25,8 @@ enum Style {
 }
 
 const DARK: Color = rgb(0x232425);
+/// Height of the steel beam over the windows of modern shops.
+const BEAM: f32 = 0.24;
 
 struct Shop<'a> {
     c: &'a Ctx<'a>,
@@ -44,6 +46,7 @@ struct Shop<'a> {
     ink: Color,
     font: Font,
     vacant: bool,
+    paint: u8,
     number: u32,
     d: Detail,
 }
@@ -59,11 +62,14 @@ pub struct Tenant {
     pub font: Font,
     pub vacant: bool,
     wall: Skin,
+    /// Share of the paint left in letters on the wall, to 255.
+    pub paint: u8,
 }
 
 impl Tenant {
-    fn new(trade: Trade, style: Style, wall: Skin, rng: &mut Rng) -> Self {
-        let (name, kind) = names::shop(rng, trade);
+    /// `at` is the middle of the front in the world.
+    fn new(trade: Trade, style: Style, wall: Skin, at: Vec2, rng: &mut Rng) -> Self {
+        let (name, kind) = names::shop_at(rng, trade, at);
         let line = names::line(kind);
         let hue = match line {
             Line::Drink | Line::Corner => rng.pick(&[
@@ -139,6 +145,11 @@ impl Tenant {
             Trade::Strip | Trade::Trendy => 0.05,
             _ => 0.0,
         });
+        let paint = if rng.chance(0.2) {
+            255
+        } else {
+            rng.range(175.0, 235.0) as u8
+        };
         Self {
             name,
             kind,
@@ -148,6 +159,7 @@ impl Tenant {
             font,
             vacant,
             wall,
+            paint,
         }
     }
 }
@@ -217,8 +229,14 @@ pub fn tenants(l: &Lot, w: &Wall, trade: Trade, mut rng: Rng) -> Vec<Tenant> {
     }
     let any = Skin::from(Surface::BrickRed);
     let bays = bays(l, w, trade, &mut rng).into_iter();
-    bays.map(|(_, style, mut seed)| Tenant::new(trade, style, any, &mut seed))
-        .collect()
+    bays.map(|([u0, u1], style, mut seed)| {
+        Tenant::new(trade, style, any, middle(l, w, u0, u1), &mut seed)
+    })
+    .collect()
+}
+
+fn middle(l: &Lot, w: &Wall, u0: f32, u1: f32) -> Vec2 {
+    l.world + (w.f.at((u0 + u1) / 2.0, 0.0, 0.0).truncate() - l.center)
 }
 
 /// Whether riders know the tenants, as in the blocks around Union Station.
@@ -289,7 +307,8 @@ fn shop(
     d: Detail,
 ) {
     let [u0, u1, v0, v1] = r;
-    let t = Tenant::new(trade, style, wall, &mut rng);
+    let at = middle(l, w, u0, u1);
+    let t = Tenant::new(trade, style, wall, at, &mut rng);
     let s = Shop {
         c,
         w,
@@ -307,11 +326,8 @@ fn shop(
         ink: t.ink,
         font: t.font,
         vacant: t.vacant,
-        number: number(
-            l.world + (w.f.at((u0 + u1) / 2.0, 0.0, 0.0).truncate() - l.center),
-            &w.f,
-            &mut rng,
-        ),
+        paint: t.paint,
+        number: number(at, &w.f, &mut rng),
         d,
     };
     if d == Detail::Far {
@@ -618,7 +634,7 @@ impl Shop<'_> {
         self.door(b, &back, u, 0.0, frame, rng);
         // Sign band: the wall, corrugated metal, or porcelain panels.
         match rng.below(3) {
-            0 => b.rect(self.wall, f, u0, u1, head, v1, 0.0),
+            0 => b.bar(self.wall, f, u0, u1, head, v1, 0.0, 0.12, skip::BACK),
             1 => {
                 let s = Skin::new(Surface::MetalPanel.into(), shade(self.hue, 1.1));
                 b.bar(s, f, u0 + 0.03, u1 - 0.03, head, v1, 0.0, 0.12, skip::BACK);
@@ -683,7 +699,7 @@ impl Shop<'_> {
             u0 + 0.05,
             u1 - 0.05,
             h - 0.02,
-            h + 0.24,
+            h + BEAM,
             0.0,
             0.1,
             skip::BACK,
@@ -943,6 +959,14 @@ impl Shop<'_> {
         let band = v1 - head;
         let (l, r) = (u0 + 0.3, u1 - 0.3);
         let (m, width) = ((l + r) / 2.0, r - l);
+        let size = (band * 0.42).clamp(0.16, 0.5);
+        let v = head + (band - size) / 2.0;
+        // How far the front stands out behind the sign.
+        let out = match style {
+            Style::Barred | Style::Traditional => 0.0,
+            Style::Modern if v - size * 0.45 > head + BEAM => 0.0,
+            Style::Modern | Style::Aluminum => 0.125,
+        };
         if self.vacant {
             // The ghost of the last tenant's sign.
             if near {
@@ -955,7 +979,7 @@ impl Shop<'_> {
                     m + width * 0.35,
                     v,
                     v + band * 0.45,
-                    0.125,
+                    out + 0.01,
                 );
             }
             return;
@@ -963,10 +987,6 @@ impl Shop<'_> {
         let write = |b: &mut Builder, t: Text, at: [f32; 3], max: f32, s: &str| {
             p.write_within(b, f, t, at, max, s);
         };
-        let size = (band * 0.42).clamp(0.16, 0.5);
-        let v = head + (band - size) / 2.0;
-        // Barred shops have no board behind the sign.
-        let out = if style == Style::Barred { 0.0 } else { 0.125 };
         let lit = matches!(self.line, Line::Corner | Line::Drink);
         let awning = style != Style::Barred
             && rng.chance(match style {
@@ -976,16 +996,16 @@ impl Shop<'_> {
             });
         match rng.below(10) {
             // Letters painted on the wall.
-            n if n == 4 && style == Style::Traditional
+            n if matches!(n, 4 | 8) && style == Style::Traditional
                 || (2..=4).contains(&n) && style == Style::Barred =>
             {
                 let sum: u32 = self.wall.color[..3].iter().map(|&c| c as u32).sum();
                 let pale = self.wall.mat == Surface::BrickPainted.into() && sum > 430;
                 let ink = if pale { DARK } else { rgb(0xe0d8c4) };
-                let ink = [ink[0], ink[1], ink[2], 215];
+                let ink = [ink[0], ink[1], ink[2], self.paint];
                 write(
                     b,
-                    Text::new(self.font, size * 1.2, ink).ink(Ink::Worn),
+                    Text::new(self.font, size * 1.2, ink).worn(self.wall.mat),
                     [m, v, 0.0],
                     width - 0.2,
                     &self.name,
@@ -1061,6 +1081,8 @@ impl Shop<'_> {
                     self.hue
                 };
                 if near {
+                    let shadow = Text::new(self.font, size, WHITE).ink(Ink::Shadow);
+                    write(b, shadow, [m, v, out], width - 0.4, &self.name);
                     // Edges of letters which stand off the wall.
                     for k in 1..4 {
                         let t = Text::new(self.font, size, shade(t, 0.45));
