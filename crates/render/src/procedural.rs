@@ -460,7 +460,7 @@ fn texel(s: Surface, uv: Vec2) -> Texel {
             let f = fbm(uv, 5, 6, seed);
             Texel::new(f, 0.97 + 0.05 * f)
         }
-        Bark => {
+        Bark | BarkPlates => {
             let p = Vec2::new(uv.x, uv.y * 0.25);
             let ridge = 1.0 - (fbm(p, 16, 5, seed) * 2.0 - 1.0).abs() * 2.2;
             let r = ridge.max(0.0);
@@ -500,7 +500,7 @@ fn relief(s: Surface) -> f32 {
         Ballast | RoofTile => 0.05,
         Rock => 0.12,
         Gravel | Mulch | Stone | RoofShingle | SidingPainted | SidingWood => 0.02,
-        Bark | Grass | GrassDry | MetalCorrugated => 0.022,
+        Bark | BarkPlates | Grass | GrassDry | MetalCorrugated => 0.022,
         BrickRed | BrickBrown | BrickTan | ConcreteBlock | Pavers | RoofGravel => 0.008,
         Dirt | Snow => 0.02,
         TactilePaving | MetalTread => 0.004,

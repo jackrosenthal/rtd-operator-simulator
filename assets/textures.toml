@@ -187,8 +187,18 @@ sha256 = "442ff74e547014523aaa7a4579ba6bf3e61992644e44a8cb539dd430cda1a321"
 
 [[texture]]
 surface = "Bark"
-asset = "Bark012"
-sha256 = "6e26e4c24fe53cf564909b371afbfc84041d9077f39bf8eb4ae16951df1c4763"
+asset = "Bark001"
+sha256 = "a1dbd08cb545b27f42e7208caca06488460de42e27fe34860619d32556e10f60"
+
+[[texture]]
+surface = "BarkPlates"
+asset = "pine_bark"
+
+[texture.sha256]
+diff = "89ddfbff0388d30caff902ba600cdf75eb1e651ca71ece6594b5a9b27abb47ab"
+nor_gl = "666e5f175a010f12577687dd8029125bff99110e6a97958afb295b34266437db"
+arm = "1ba20ec25c9f43327d6aa0ea809917854cff553ad7f21fb548e853a5b5ec701a"
+disp = "c60297bdf591983f2d2fa69066ba3a6556d79011780bf0f950a2f5194b5978d1"
 
 [[texture]]
 surface = "WoodPlanks"

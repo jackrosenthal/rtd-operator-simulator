@@ -29,7 +29,8 @@ impl Trees {
         for t in trees {
             let mut r = Rng::at(t.foot.x * 7.0 + t.foot.z, t.foot.y * 7.0);
             let habit = t.species.habit();
-            let [light, dark] = t.species.foliage(self.day).colors;
+            // Conifers have the same colors in every shape.
+            let [light, dark] = t.species.foliage(0, self.day).colors;
             let color = mix(light, dark, r.unit());
             let k = r.range(0.8, 1.05) * if t.core { 0.42 } else { 1.0 };
             let shade = |c: [u8; 4], k: f32| {

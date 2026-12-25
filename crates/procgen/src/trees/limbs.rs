@@ -6,7 +6,7 @@ use std::f32::consts::TAU;
 
 use glam::Vec3;
 
-use super::Habit;
+use super::{FLARE, Habit};
 use crate::kit::Rng;
 
 /// Where a twig with leaves or buds sits.
@@ -201,7 +201,12 @@ fn trace(h: &Habit, nodes: &[Node], bottom: f32, r: &mut Rng) -> Skeleton {
         if let Some(last) = limb.radii.last_mut() {
             *last *= 0.5;
         }
-        if first == 0 {
+        if first == 0 && limb.path.len() > 1 {
+            let k = FLARE / limb.path[0].distance(limb.path[1]);
+            if k < 0.7 {
+                limb.path.insert(1, limb.path[0].lerp(limb.path[1], k));
+                limb.radii.insert(1, limb.radii[0]);
+            }
             limb.radii[0] *= 1.35;
         }
         if limb.path.len() > 1 {

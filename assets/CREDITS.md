@@ -121,7 +121,8 @@ Barlow Project Authors, under the
 ## Surface textures
 
 `textures.toml` lists photographed materials from
-[ambientCG](https://ambientcg.com) by Lennart Demes, under
+[ambientCG](https://ambientcg.com) by Lennart Demes, and
+[Pine Bark](https://polyhaven.com/a/pine_bark) from Poly Haven, all under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Downloaded data

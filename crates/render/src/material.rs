@@ -88,7 +88,7 @@ surfaces! {
     GrassDry { size: 1.4, color: 0x90835f, rough: 0.92, metal: 0.0, normal: 1.0 },
     Mulch { size: 1.4, color: 0x553c2b, rough: 0.95, metal: 0.0, normal: 1.0 },
     Snow { size: 2.5, color: 0xeef1f5, rough: 0.75, metal: 0.0, normal: 0.8 },
-    Bark { size: 1.0, color: 0x6a5b4c, rough: 0.95, metal: 0.0, normal: 1.2 },
+    Bark { size: 1.0, color: 0xa4a29f, rough: 0.95, metal: 0.0, normal: 2.4 },
     WoodPlanks { size: 2.0, color: 0x8a6d50, rough: 0.75, metal: 0.0, normal: 1.0 },
     Rubber { size: 0.75, color: 0x262627, rough: 0.8, metal: 0.0, normal: 0.6 },
     Plastic { size: 0.6, color: 0x4a4b4d, rough: 0.55, metal: 0.0, normal: 0.5 },
@@ -96,6 +96,7 @@ surfaces! {
     FloorVinyl { size: 1.0, color: 0x55585b, rough: 0.6, metal: 0.0, normal: 0.4 },
     Plaster { size: 2.0, color: 0xd6d2c8, rough: 0.9, metal: 0.0, normal: 0.4 },
     RoadPaint { size: 1.5, color: 0xd9d8d2, rough: 0.6, metal: 0.0, normal: 0.6 },
+    BarkPlates { size: 2.4, color: 0xa4a29f, rough: 0.95, metal: 0.0, normal: 1.2 },
 }
 
 impl Surface {

@@ -111,6 +111,8 @@ fn relief_depth(layer: u32) -> f32 {
         case 32u: { return 0.025; }
         case 33u: { return 0.05; }
         case 36u, 37u: { return 0.045; }
+        case 40u: { return 0.016; }
+        case 48u: { return 0.03; }
         default: { return 0.0; }
     }
 }

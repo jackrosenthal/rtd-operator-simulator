@@ -70,13 +70,13 @@ impl Species {
             girth: 0.016,
             rise: 0.35,
             card: 1.5,
-            bark: rgb(0xb4aca0),
+            bark: [rgb(0xb0aeaa), rgb(0xbab6ae)],
         };
         match self {
             Honeylocust => Habit {
                 spread: 0.46,
                 rise: 0.2,
-                bark: rgb(0x9c9088),
+                bark: [rgb(0xa8a198), rgb(0xb4aa9c)],
                 ..base
             },
             Ash => base,
@@ -85,6 +85,7 @@ impl Species {
                 fork: 0.24,
                 profile: |t| (PI * (t * 0.86 + 0.1).powf(1.25)).sin().max(0.0).powf(0.6),
                 rise: 0.55,
+                bark: [rgb(0xaaa39a), rgb(0xb4ab9e)],
                 ..base
             },
             Maple => Habit {
@@ -100,7 +101,6 @@ impl Species {
                 girth: 0.026,
                 rise: 0.5,
                 card: 2.0,
-                bark: rgb(0xa39a8c),
                 ..base
             },
             Crabapple => Habit {
@@ -110,7 +110,7 @@ impl Species {
                 girth: 0.026,
                 rise: 0.15,
                 card: 0.95,
-                bark: rgb(0x8c7c74),
+                bark: [rgb(0x968c86), rgb(0xa49a94)],
                 ..base
             },
             Spruce => Habit {
@@ -120,7 +120,7 @@ impl Species {
                 profile: |t| (1.0 - t).powf(0.85),
                 girth: 0.014,
                 rise: -0.22,
-                bark: rgb(0x8a7a6e),
+                bark: [rgb(0xa6968a), rgb(0xaf9e8e)],
                 ..base
             },
             AustrianPine => Habit {
@@ -130,7 +130,7 @@ impl Species {
                 profile: |t| ((1.0 - t) * 1.25).min(1.0).powf(0.7) * (0.6 + 2.0 * t).min(1.0),
                 girth: 0.014,
                 rise: 0.18,
-                bark: rgb(0x6c6058),
+                bark: [rgb(0x8c857f), rgb(0xa08c78)],
                 ..base
             },
             Ponderosa => Habit {
@@ -140,7 +140,7 @@ impl Species {
                 profile: |t| (PI * (t * 0.8 + 0.17)).sin().max(0.0).powf(0.8),
                 girth: 0.015,
                 rise: 0.08,
-                bark: rgb(0x9a7a64),
+                bark: [rgb(0xb3a092), rgb(0xd49a7e)],
                 ..base
             },
             DouglasFir => Habit {
@@ -150,7 +150,7 @@ impl Species {
                 profile: |t| ((1.0 - t) * 1.12).min(1.0).powf(0.75) * (0.72 + 1.6 * t).min(1.0),
                 girth: 0.014,
                 rise: -0.04,
-                bark: rgb(0x7d6f64),
+                bark: [rgb(0x988e86), rgb(0xa09488)],
                 ..base
             },
         }
@@ -269,7 +269,8 @@ struct Habit {
     rise: f32,
     /// Meters from the foot to the tip of a twig's card.
     card: f32,
-    bark: Color,
+    /// Old bark at the foot, and young bark at the tips.
+    bark: [Color; 2],
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -287,6 +288,8 @@ enum Sprig {
 
 /// Corners of a picture on a card, or of one of four pictures.
 type Cell = [Vec2; 2];
+/// Meters above the ground where a trunk begins to widen toward the roots.
+const FLARE: f32 = 0.4;
 const WHOLE: Cell = [Vec2::ZERO, Vec2::ONE];
 
 fn quarter(i: usize) -> Cell {
@@ -589,9 +592,10 @@ fn conifer(
     let mut b = Builder::new();
     let height = h.height;
     let radius = height * h.spread;
-    let bark = Skin::new(Surface::Bark.into(), h.bark);
+    let bark = Surface::BarkPlates.into();
+    let dead_wood = Skin::new(bark, h.bark[0]);
     // Needles hide most of each limb, or pines look brown from afar.
-    let limb = Skin::new(Surface::Bark.into(), mix(h.bark, rgb(0x20241c), 0.6));
+    let limb = Skin::new(bark, mix(h.bark[0], rgb(0x20241c), 0.9));
     let foliage = s.foliage(shape, day);
     let girth = height * h.girth;
     let sides = if coarse { 4 } else { 8 };
@@ -600,13 +604,20 @@ fn conifer(
     let cuts: &[f32] = if coarse {
         &[0.0, 0.5, 0.99]
     } else {
-        &[0.0, 0.25, 0.5, 0.75, 0.99]
+        &[0.0, FLARE / height, 0.25, 0.5, 0.75, 0.99]
     };
-    for w in cuts.windows(2) {
-        let [(p, low), (q, high)] =
-            [w[0], w[1]].map(|t| (trunk(t * height), girth * (1.0 - 0.95 * t)));
-        b.tube(bark, p, q, low, high, sides, false);
+    let path: Vec<Vec3> = cuts.iter().map(|t| trunk(t * height)).collect();
+    let mut radii: Vec<f32> = cuts.iter().map(|t| girth * (1.0 - 0.95 * t)).collect();
+    if !coarse {
+        radii[0] *= 1.3;
     }
+    // Old ponderosas are orange down to the foot.
+    let tones = if c.old && s == Species::Ponderosa {
+        [h.bark[1]; 2]
+    } else {
+        h.bark
+    };
+    stem(&mut b, bark, tones, girth, &path, &radii, sides);
     let spruce = s.sprig() == Sprig::Spray;
     let whorls = match (spruce, coarse) {
         (true, false) => 34,
@@ -623,7 +634,7 @@ fn conifer(
             let root = trunk(bottom * r.range(0.35, 1.1));
             let len = height * h.spread * r.range(0.2, 0.7);
             let tip = root + Vec3::new(a.cos(), a.sin(), r.range(-0.3, 0.05)) * len;
-            b.tube(bark, root, tip, girth * 0.14, girth * 0.03, 3, false);
+            b.tube(dead_wood, root, tip, girth * 0.14, girth * 0.03, 3, false);
         }
     }
     let mut spin = 0.0f32;
@@ -785,9 +796,27 @@ struct Skins {
     twig: MaterialId,
 }
 
-/// Tapered branch in one piece.
-fn limb(b: &mut Builder, bark: Skin, path: &[Vec3], radii: &[f32], sides: u32) {
+/// Trunk or branch in one piece, whose bark is old where the wood is `girth`
+/// thick.
+fn stem(
+    b: &mut Builder,
+    mat: MaterialId,
+    bark: [Color; 2],
+    girth: f32,
+    path: &[Vec3],
+    radii: &[f32],
+    sides: u32,
+) {
     let base = b.vertex_count() as u32;
+    let sky = b.sky;
+    // Thick trunks have coarse bark.
+    let mut fine = (0.2 / girth).sqrt().clamp(0.6, 1.2);
+    let around = TAU * radii[1];
+    // Half of the furrowed texture repeats, and whole repeats leave no seam.
+    // Between plates, a seam looks like a furrow.
+    if mat == Surface::Bark.into() && around * fine > 0.4 {
+        fine = (around * fine * 2.0).round() / 2.0 / around;
+    }
     let mut x = Vec3::X;
     let mut run = 0.0;
     for i in 0..path.len() {
@@ -799,15 +828,26 @@ fn limb(b: &mut Builder, bark: Skin, path: &[Vec3], radii: &[f32], sides: u32) {
         if i > 0 {
             run += path[i].distance(path[i - 1]);
         }
+        let slope = (radii[i.saturating_sub(1)] - radii[(i + 1).min(path.len() - 1)])
+            / ahead.length().max(1e-4);
+        let mut color = mix(bark[0], bark[1], (1.0 - radii[i] / girth).clamp(0.0, 1.0));
+        b.sky = sky;
+        if path[i].z < 0.05 {
+            // Soil splashes up, and the ground hides half of the sky.
+            color = mix(color, rgb(0x6e6050), 0.25);
+            b.sky = (sky as f32 * 0.65) as u8;
+        }
         for k in 0..=sides {
             let t = k as f32 / sides as f32;
             let (sin, cos) = (t * TAU).sin_cos();
-            let n = x * cos + y * sin;
+            let out = x * cos + y * sin;
+            let n = (out + axis * slope).normalize();
             let tangent = (y * cos - x * sin).extend(1.0);
-            let uv = Vec2::new(t * TAU * radii[0], run);
-            b.vertex(path[i] + n * radii[i], n, tangent, uv, bark.color);
+            let uv = Vec2::new(t * around, run) * fine;
+            b.vertex(path[i] + out * radii[i], n, tangent, uv, color);
         }
     }
+    b.sky = sky;
     let ring = sides + 1;
     let mut idx = Vec::with_capacity((path.len() - 1) * sides as usize * 6);
     for i in 0..path.len() as u32 - 1 {
@@ -816,7 +856,7 @@ fn limb(b: &mut Builder, bark: Skin, path: &[Vec3], radii: &[f32], sides: u32) {
             idx.extend([q, q + 1, q + ring + 1, q, q + ring + 1, q + ring]);
         }
     }
-    b.indices(bark.mat, &idx);
+    b.indices(mat, &idx);
 }
 
 fn deciduous(
@@ -828,10 +868,11 @@ fn deciduous(
     skins: &Skins,
 ) -> Builder {
     let mut b = Builder::new();
-    let bark = Skin::new(Surface::Bark.into(), h.bark);
+    let bark = Surface::Bark.into();
+    let girth = h.height * h.girth;
     let bare = foliage.share < 0.35;
     // Thinner than this, twigs stand for the branch.
-    let thin = h.height * h.girth * if coarse { 0.15 } else { 0.065 };
+    let thin = girth * if coarse { 0.15 } else { 0.065 };
     for l in &k.limbs {
         if l.radii[0] < thin {
             continue;
@@ -855,19 +896,22 @@ fn deciduous(
             _ => 1,
         };
         if step > 1 {
-            let kept: Vec<usize> = (0..l.path.len() - 1)
-                .step_by(step)
+            // Without the ring above the flare, the shadow would be wider than the
+            // trunk.
+            let foot = (l.path[0].z < 0.05) as usize;
+            let kept: Vec<usize> = (0..foot)
+                .chain((foot..l.path.len() - 1).step_by(step))
                 .chain([l.path.len() - 1])
                 .collect();
             let path: Vec<Vec3> = kept.iter().map(|&i| l.path[i]).collect();
             let radii: Vec<f32> = kept.iter().map(|&i| l.radii[i]).collect();
             let sides = if coarse { (sides / 2).max(3) } else { sides };
-            limb(&mut b, bark, &path, &radii, sides);
+            stem(&mut b, bark, h.bark, girth, &path, &radii, sides);
         } else {
-            limb(&mut b, bark, &l.path, &l.radii, sides);
+            stem(&mut b, bark, h.bark, girth, &l.path, &l.radii, sides);
         }
     }
-    let tint = mix(h.bark, rgb(0x54483e), 0.6);
+    let tint = mix(h.bark[0], rgb(0x54483e), 0.6);
     for (i, a) in k.anchors.iter().enumerate() {
         if coarse && i % 2 == 1 {
             continue;
@@ -1064,7 +1108,7 @@ fn impostor(
         *o = (*o as f32 * shade.clamp(0.0, 1.0)) as u8;
     }
     let mesh = &mesh;
-    let bark = rtd_render::srgb(0x6a5b4c);
+    let bark = rtd_render::srgb(Surface::Bark.average());
     for view in 0..2 {
         picture(
             &mut canvas,
