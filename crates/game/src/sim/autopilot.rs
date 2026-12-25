@@ -1945,6 +1945,16 @@ impl Autopilot {
         for r in straps {
             sim.talk(OperatorAction::Secure { rider: r });
         }
+        let eats = (sim.heard.iter())
+            .find(|e| e.kind == EventKind::EatsAboard)
+            .map(|e| e.rider);
+        if let Some(rider) = eats {
+            tracing::debug!(?rider, "eats");
+            sim.talk(OperatorAction::Remind {
+                rider,
+                tone: Tone::Warm,
+            });
+        }
         if sim
             .heard
             .iter()
