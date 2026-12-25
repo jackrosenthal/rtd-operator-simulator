@@ -47,7 +47,8 @@ fn fs_ao(in: Screen) -> @location(0) vec4f {
     let radius = clamp(-p.z * 0.12, 0.35, 2.5);
     let pixels = radius / (-p.z * view.tan_half_fov * 2.0);
     let noise = dither(in.position.xy);
-    let noise2 = hash21(in.position.xy + f32(frame.index % 64u) * 3.17);
+    // White noise would leave grain which the blur cannot even out.
+    let noise2 = dither(in.position.yx + 23.0);
     let slices = 2;
     let steps = 5;
     var total = 0.0;
