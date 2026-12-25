@@ -286,17 +286,34 @@ fn rims(
                 if !run[0] || long < LEAST {
                     continue;
                 }
-                let n = (long / PIERS).round().max(1.0) as usize;
-                let stand = |i: usize| {
-                    let q = origin + a + d * (from + long * i as f32 / n as f32);
-                    let z = terrain(tile, q);
-                    let hit = surface.at(q.as_dvec2(), z.into(), 2.5);
-                    q.extend(hit.map_or(z, |h| h.z as f32))
-                };
-                out.push(Rim {
-                    kind,
-                    path: (0..=n).map(stand).collect(),
-                });
+                // Plants die, and people walk through, until gaps form.
+                let mut pieces = vec![(from, long)];
+                while kind == LineKind::Hedge
+                    && let Some((start, long)) = pieces.last_mut()
+                    && *long > 9.0
+                {
+                    let piece = r.range(4.0, 11.0).min(*long - 3.0);
+                    let next = piece + r.range(1.2, 2.6);
+                    let rest = (*start + next, *long - next);
+                    *long = piece;
+                    if rest.1 < 1.5 {
+                        break;
+                    }
+                    pieces.push(rest);
+                }
+                for (from, long) in pieces {
+                    let n = (long / PIERS).round().max(1.0) as usize;
+                    let stand = |i: usize| {
+                        let q = origin + a + d * (from + long * i as f32 / n as f32);
+                        let z = terrain(tile, q);
+                        let hit = surface.at(q.as_dvec2(), z.into(), 2.5);
+                        q.extend(hit.map_or(z, |h| h.z as f32))
+                    };
+                    out.push(Rim {
+                        kind,
+                        path: (0..=n).map(stand).collect(),
+                    });
+                }
             }
         }
     }

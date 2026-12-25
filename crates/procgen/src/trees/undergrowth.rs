@@ -27,6 +27,10 @@ pub enum Growth {
     Stones,
     /// Tufts in a crack along x, `CRACK` meters long.
     Weeds,
+    /// A meter of clipped juniper along x, 1 m tall and 0.8 m thick.
+    Hedge,
+    /// The same of privet, which is bare in winter.
+    Privet,
 }
 
 /// Meters across a mesh of grass.
@@ -35,7 +39,7 @@ pub const CRACK: f32 = 2.2;
 pub const SHAPES: usize = 3;
 
 impl Growth {
-    const ALL: [Growth; 7] = [
+    const ALL: [Growth; 9] = [
         Growth::Lawn,
         Growth::Prairie,
         Growth::Brush,
@@ -43,10 +47,12 @@ impl Growth {
         Growth::Reed,
         Growth::Stones,
         Growth::Weeds,
+        Growth::Hedge,
+        Growth::Privet,
     ];
 
     /// Colors on a day of the year, 1 to 366.
-    fn colors(self, day: u32) -> [Color; 2] {
+    pub fn colors(self, day: u32) -> [Color; 2] {
         // Green comes in April, and most of it dries by the end of July.
         let ramp = |a: f32, b: f32| ((day as f32 - a) / (b - a)).clamp(0.0, 1.0);
         let fresh = ramp(95.0, 130.0) * (1.0 - ramp(170.0, 215.0));
@@ -65,7 +71,8 @@ impl Growth {
                 fresh * 0.5,
             ),
             Growth::Brush => blend(pair(0xb09272, 0x9c8468), pair(0x8c9a6c, 0x76885a), leafy),
-            Growth::Juniper => pair(0x54653f, 0x62724c),
+            Growth::Juniper | Growth::Hedge => pair(0x54653f, 0x62724c),
+            Growth::Privet => blend(pair(0x8f7a64, 0x76675a), pair(0x5f7340, 0x74874c), leafy),
             Growth::Stones => pair(0xe0dfde, 0xf6e6dc),
             Growth::Weeds => blend(pair(0x90866f, 0x6f6654), pair(0x6c7c44, 0x86904e), leafy),
             Growth::Reed => blend(pair(0xc4ac78, 0xb09664), pair(0x8a924e, 0xb0a068), leafy),
@@ -225,6 +232,29 @@ fn mound(
     b
 }
 
+/// `count` sprigs over the sides and the top of a clipped hedge.
+fn clipped(colors: [Color; 2], skin: MaterialId, count: usize, sprig: f32, seed: u64) -> Builder {
+    /// Half of the thickness, and the height, of the middles of the sprigs.
+    const HALF: f32 = 0.34;
+    const HIGH: f32 = 0.92;
+    let mut b = Builder::new();
+    let mut r = Rng::new(seed);
+    for i in 0..count {
+        let x = (i as f32 + r.unit()) / count as f32 - 0.5;
+        // From the foot of one side over the top to the foot of the other.
+        let around = (i as f32 * 0.618 + r.range(-0.04, 0.04)).rem_euclid(1.0);
+        let v = around * 2.0 * (HIGH + HALF) - HIGH - HALF;
+        let y = v.clamp(-HALF, HALF);
+        let z = HIGH - (v - y).abs();
+        let n = Vec3::new(0.0, (y / HALF).powi(3), (z / HIGH).powi(4) + 0.1).normalize();
+        b.sky = (100.0 + 130.0 * z / HIGH) as u8;
+        let color = mix(colors[0], colors[1], r.unit());
+        let size = sprig * r.range(0.8, 1.2);
+        puff(&mut b, skin, color, Vec3::new(x, y, z), n, size, &mut r);
+    }
+    b
+}
+
 /// Cards around a center, which lean out.
 fn clump(colors: [Color; 2], skin: MaterialId, count: usize, size: Vec2, seed: u64) -> Builder {
     let mut b = Builder::new();
@@ -317,6 +347,19 @@ impl Undergrowth {
                         lod(shrub(130, 0.5), 0.13),
                         lod(shrub(36, 0.85), 0.04),
                         lod(shrub(10, 1.3), 0.01),
+                    ]
+                }
+                Growth::Hedge | Growth::Privet => {
+                    let skin = if g == Growth::Hedge {
+                        skins.juniper
+                    } else {
+                        skins.brush
+                    };
+                    let plant = |n, k| clipped(c, skin, n, k, seed).finish();
+                    vec![
+                        lod(plant(90, 0.27), 0.12),
+                        lod(plant(28, 0.46), 0.04),
+                        lod(plant(9, 0.8), 0.01),
                     ]
                 }
                 Growth::Reed => {

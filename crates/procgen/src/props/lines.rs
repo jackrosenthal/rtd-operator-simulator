@@ -7,13 +7,14 @@ use rtd_render::Surface;
 use rtd_world::Obstacle;
 use rtd_world::surface::{Ground, Hit, Level, TileSurface};
 
-use super::Site;
 use super::crossings::hang;
 use super::items::{BLACK, Banner, Item, POLE_HEIGHT, WIRES, galvanized};
+use super::{Site, growth};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
 use crate::stations::plaza;
 use crate::streets::Streets;
+use crate::trees::undergrowth::Growth;
 
 /// Tint which makes plaster look like cast concrete.
 const CAST: Color = rgb(0xdcd5c8);
@@ -307,8 +308,18 @@ pub(super) fn line(s: &mut Site, kind: LineKind, path: &[Vec3]) {
         }
         LineKind::GuardRail => guard_rail(s, &path),
         LineKind::Hedge => {
-            let skin = Skin::new(Surface::Grass.into(), rgb(0x9fb088));
-            wall(s, &path, skin, r.range(0.9, 1.5), 0.8);
+            let kind = if r.chance(0.45) {
+                Growth::Hedge
+            } else {
+                Growth::Privet
+            };
+            let high = r.range(0.85, 1.35);
+            // Twigs in the shade, behind the leaves and in their place from afar.
+            let skin = Skin::new(Surface::Bark.into(), kind.colors(s.lib.day)[1]);
+            wall(s, &path, skin.shaded(0.8), high * 0.84, 0.6);
+            if s.fine {
+                growth::hedge(s, kind, &path, high);
+            }
         }
         _ => {}
     }
@@ -453,12 +464,7 @@ pub(super) fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) 
             (coping, [wide(0.03), h - 0.015], [wide(0.015), h]),
         ]
     } else {
-        // Hedges are rounder than concrete.
-        let round = if skin.mat == Surface::Grass.into() {
-            0.16
-        } else {
-            0.022
-        };
+        let round = 0.022;
         vec![
             (skin, [1.0, -0.4], [1.0, h - round]),
             (cap, [1.0, h - round], [wide(-round), h]),

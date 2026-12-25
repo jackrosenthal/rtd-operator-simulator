@@ -231,7 +231,11 @@ fn place(s: &mut Site, kind: Growth, at: Vec3, turn: Quat, scale: Vec3, tint: [f
         _ => r.unit(),
     };
     i.tint = tint;
-    i.cast_shadows = !matches!(kind, Growth::Lawn | Growth::Prairie | Growth::Weeds);
+    // The core of a hedge casts the shadow.
+    i.cast_shadows = !matches!(
+        kind,
+        Growth::Lawn | Growth::Prairie | Growth::Weeds | Growth::Hedge | Growth::Privet
+    );
     s.out.instances.push(i);
 }
 
@@ -243,6 +247,41 @@ fn shrub(s: &mut Site, kind: Growth, at: Vec2, near: f32, size: f32) {
     let scale = Vec3::new(wide, wide, size * r.range(0.8, 1.15));
     let v = r.range(0.85, 1.08);
     place(s, kind, at.extend(z), turn, scale, [v; 3]);
+}
+
+/// Plants a hedge about `high` meters tall along a path in the tile.
+pub(super) fn hedge(s: &mut Site, kind: Growth, path: &[Vec3], high: f32) {
+    let origin = s.origin.as_vec3();
+    for w in path.windows(2) {
+        let d = w[1] - w[0];
+        let len = d.truncate().length();
+        let Some(dir) = d.truncate().try_normalize() else {
+            continue;
+        };
+        let n = len.round().max(1.0);
+        for i in 0..n as usize {
+            let at = origin + w[0] + d * ((i as f32 + 0.5) / n);
+            let mut r = Rng::at(at.x, at.y);
+            let tall = high * (0.88 + 0.2 * value(at.truncate().as_dvec2(), 3.0, 104));
+            let scale = Vec3::new(
+                len / n * 1.04,
+                r.range(0.9, 1.1),
+                tall * r.range(0.96, 1.04),
+            );
+            let turn = r.pick(&[0.0, std::f32::consts::PI]) + r.range(-0.06, 0.06);
+            let turn = Quat::from_rotation_z(dir.to_angle() + turn);
+            let at = at + (dir.perp() * r.range(-0.05, 0.05)).extend(0.0);
+            let v = r.range(0.85, 1.1);
+            // Some plants have died, and brown spots spread to their neighbors.
+            let sick = value(at.truncate().as_dvec2(), 2.5, 105) > 0.74;
+            let tint = if kind == Growth::Hedge && sick {
+                [2.0 * v, 0.95 * v, 1.1 * v]
+            } else {
+                [v; 3]
+            };
+            place(s, kind, at, turn, scale, tint);
+        }
+    }
 }
 
 pub(super) fn build(s: &mut Site) {
