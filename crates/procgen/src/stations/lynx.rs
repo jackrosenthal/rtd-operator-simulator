@@ -371,11 +371,36 @@ impl Run<'_> {
             })
             .collect();
         let kinds = self.section(1.0);
-        for w in rings.windows(2) {
+        // Round corners shade smoothly, and sharp ones stay sharp.
+        let along = |segment: usize, other: usize| {
+            let (d, e) = (dir(segment), dir(other));
+            let d = if d.dot(e) > 0.75 { d + e } else { d };
+            (f.at(d.x, d.y, 0.0) - f.at(0.0, 0.0, 0.0)).normalize()
+        };
+        let mut run = 0.0;
+        for (i, w) in rings.windows(2).enumerate() {
+            let ways = [along(i, i.saturating_sub(1)), along(i, (i + 1).min(n - 2))];
+            let next = run + at(i).distance(at(i + 1));
+            let mut rise = 0.0;
             for k in 0..kinds.len() - 1 {
                 let skin = if kinds[k].2 { recess } else { wall };
-                b.quad(skin, [w[0][k], w[1][k], w[1][k + 1], w[0][k + 1]]);
+                let top = rise + w[0][k].distance(w[0][k + 1]);
+                let mut corner = |end: usize, row: usize, v: f32| {
+                    let way = ways[end];
+                    let out = way.cross(w[end][k + 1] - w[end][k]).normalize_or(Vec3::Z);
+                    let uv = Vec2::new([run, next][end], v);
+                    b.vertex(w[end][k + row], out, way.extend(1.0), uv, skin.color)
+                };
+                let v = [
+                    corner(0, 0, rise),
+                    corner(1, 0, rise),
+                    corner(1, 1, top),
+                    corner(0, 1, top),
+                ];
+                b.indices(skin.mat, &[v[0], v[1], v[2], v[0], v[2], v[3]]);
+                rise = top;
             }
+            run = next;
         }
         for (ring, first) in [(&rings[0], true), (&rings[n - 1], false)] {
             let mut p = vec![ring[0]];
@@ -394,13 +419,18 @@ impl Run<'_> {
 fn barrier(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
     let on = |x: f32, h: f32| (x, f.wall(x), h);
     let nose = f.behind + NOSE;
-    let around = [
-        (nose + 1.5, -0.55, 1.05),
-        (nose + 0.22, -0.55, 1.05),
-        (nose, -0.72, 1.05),
-        (nose, -1.0, 1.05),
-        on(nose + 0.7, 1.05),
-    ];
+    // Blunt, with round corners.
+    const INNER: f32 = -0.55;
+    let half = (INNER - f.wall(nose + 0.7)) / 2.0;
+    let steps = if fine { 12 } else { 4 };
+    let mut around = vec![(nose + 1.5, INNER, 1.05)];
+    around.extend((0..=steps).map(|i| {
+        let (sin, cos) = (PI * i as f32 / steps as f32).sin_cos();
+        let x = nose + 0.45 * (1.0 - sin.max(0.0).powf(0.7));
+        let y = INNER - half + half * cos.signum() * cos.abs().powf(0.7);
+        (x, y, 1.05)
+    }));
+    around.push(on(nose + 0.7, 1.05));
     let exit = [on(nose + 0.7, 1.05), on(f.behind + GAP.0 - 0.25, 1.05)];
     let (from, to) = (f.behind + GAP.1 + 0.25, AHEAD - TAPER);
     let main = [
@@ -950,7 +980,8 @@ fn furniture(b: &mut Builder, p: &Palette, f: &Place, name: &str, stop: &Stop, f
 
 /// Steel cabinets for the station's equipment, beside the way out.
 fn cabinets(b: &mut Builder, p: &Palette, f: &Place, fine: bool) {
-    let steel = Skin::new(Surface::MetalPainted.into(), rgb(0xb4b8ba));
+    // Bare aluminum, too dull to mirror the street.
+    let steel = Skin::new(Surface::MetalPainted.into(), rgb(0xe8ebec));
     let base = Skin::new(Surface::Plaster.into(), WALL);
     let dark = p.flat(rgb(0x4a4d4f));
     let c = f.oncoming(f.behind + 11.0, -1.95, 0.1);

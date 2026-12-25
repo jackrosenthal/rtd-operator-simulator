@@ -175,7 +175,7 @@ impl Species {
             _ => {}
         }
         // Trees of one kind differ in color, and in when they turn.
-        let day = day + [0, 9, 17][shape % SHAPES];
+        let day = day + [0, 6, 12][shape % SHAPES];
         let ramp = |from: u32, to: u32| {
             ((day as f32 - from as f32) / (to as f32 - from as f32)).clamp(0.0, 1.0)
         };
@@ -199,8 +199,8 @@ impl Species {
             Maple => (
                 [0x506539, 0x455a32],
                 [
-                    [0x8a4438, 0x73382f],
-                    [0xa8703e, 0x935a36],
+                    [0x763437, 0x602b2e],
+                    [0xa27c46, 0x8c683c],
                     [0xb0984c, 0xa0884a],
                 ],
                 127,
@@ -217,8 +217,8 @@ impl Species {
             _ => (
                 [0x55673b, 0x4c5c36],
                 [
-                    [0x8a5a40, 0x9a7a46],
-                    [0x7c4a3e, 0x8a5a40],
+                    [0x74483e, 0x8a6c46],
+                    [0x683a3b, 0x784c44],
                     [0x9a8a4a, 0x86784a],
                 ],
                 125,
