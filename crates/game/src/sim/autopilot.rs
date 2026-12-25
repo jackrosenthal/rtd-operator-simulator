@@ -1130,7 +1130,7 @@ impl Autopilot {
         }
         let red = light.is_some_and(|l| {
             matches!(l.aspect, Aspect::Red | Aspect::Yellow | Aspect::YellowArrow)
-                && (c.dist..c.end + length + 1.0).contains(&(l.line - 1.0))
+                && (c.dist - 2.0..c.end + length + 1.0).contains(&(l.line - 1.0))
         });
         let ahead = sim.ahead.filter(|a| !a.parked && a.lead.id < ON_FOOT);
         let queued = ahead.is_some_and(|a| {
