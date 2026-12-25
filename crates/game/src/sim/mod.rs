@@ -1923,7 +1923,10 @@ impl Sim {
         let quarter = FRAC_PI_2;
         let side = |a: f64| {
             let out = DVec2::from_angle(h + a);
-            let curb = curb(world, p, out, reach).unwrap_or(f64::INFINITY);
+            // The strip along the course is always pavement.
+            let edge = p + (out * surface::CLEAR).extend(0.0);
+            let curb = curb(world, edge, out, reach - surface::CLEAR)
+                .map_or(f64::INFINITY, |d| surface::CLEAR + d);
             let mut room = f64::INFINITY;
             world.obstacles_near(p.truncate(), reach, |o| {
                 let high = o.z.0 > p.z + 3.2 || o.z.1 < p.z + 0.3;
@@ -1939,7 +1942,7 @@ impl Sim {
             });
             // The bus passes objects which the map puts into the lane.
             room.max(surface::CLEAR + course.cut(dist, 7.5) * 0.5)
-                .min(curb.max(surface::CLEAR))
+                .min(curb)
         };
         (side(quarter), side(-quarter))
     }
