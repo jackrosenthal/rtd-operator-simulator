@@ -144,6 +144,14 @@ impl Budget {
             shrink: if lod_bias > 1.0 { 2 } else { 1 },
         }
     }
+
+    fn for_mirrors(self) -> Self {
+        Self {
+            coarseness: self.coarseness * 3.0,
+            trees: self.trees / 6,
+            ..self
+        }
+    }
 }
 
 /// Vertices and triangles of a block of land.
@@ -152,6 +160,24 @@ struct Piece {
     material: Option<MaterialId>,
     points: Vec<(Vec3, Vec3, Vec2, [u8; 4])>,
     indices: Vec<u32>,
+}
+
+fn join(pieces: &[Piece]) -> MeshData {
+    let mut out = MeshData::new();
+    for p in pieces {
+        let first = out.positions.len() as u32;
+        for &(at, normal, uv, color) in &p.points {
+            let k = out.vertex(at, normal, uv) as usize;
+            out.colors[k] = color;
+        }
+        let indices: Vec<u32> = p.indices.iter().map(|i| i + first).collect();
+        if let Some(material) = p.material {
+            out.triangles(material, &indices);
+        }
+    }
+    // Images of slopes hold directions in the world.
+    out.tangents = vec![Vec4::new(1.0, 0.0, 0.0, 1.0); out.positions.len()];
+    out
 }
 
 impl Backdrop {
@@ -315,11 +341,6 @@ impl Backdrop {
                 && (id.y - center.y).unsigned_abs() <= tiles
                 && !self.claims(id)
         };
-        let view = View {
-            middle,
-            coarseness: budget.coarseness * MISS,
-        };
-        let mut pieces = self.range(&view, dress, m, &loaded);
         let shown: Vec<TileId> = [&FRONT.front, &FRONT.valley]
             .into_iter()
             .flat_map(Sheet::ids)
@@ -330,35 +351,29 @@ impl Backdrop {
             (&FRONT.front, &FRONT_ROWS[..]),
             (&FRONT.valley, &VALLEY_ROWS[..]),
         ];
-        let land = |&id: &TileId| {
-            let mut found = layers.iter().zip(&dress.sheets);
-            found.find_map(|((sheet, rows), materials)| {
-                let at = sheet.find(id)?;
-                Some(tile(sheet, at, rows, materials, &view))
-            })
-        };
-        pieces.par_extend(shown.par_iter().filter_map(land));
-        pieces.push(self.trees(&shown, &view, dress, budget.trees, m));
-        pieces.sort_by_key(|p| p.material);
-        let mut out = MeshData::new();
-        for p in &pieces {
-            let first = out.positions.len() as u32;
-            for &(at, normal, uv, color) in &p.points {
-                let k = out.vertex(at, normal, uv) as usize;
-                out.colors[k] = color;
-            }
-            let indices: Vec<u32> = p.indices.iter().map(|i| i + first).collect();
-            if let Some(material) = p.material {
-                out.triangles(material, &indices);
-            }
-        }
-        // Images of slopes hold directions in the world.
-        out.tangents = vec![Vec4::new(1.0, 0.0, 0.0, 1.0); out.positions.len()];
-        Placed {
-            lods: vec![Lod {
-                mesh: out,
+        let level = |budget: Budget| {
+            let view = View {
+                middle,
+                coarseness: budget.coarseness * MISS,
+            };
+            let land = |&id: &TileId| {
+                let mut found = layers.iter().zip(&dress.sheets);
+                found.find_map(|((sheet, rows), materials)| {
+                    let at = sheet.find(id)?;
+                    Some(tile(sheet, at, rows, materials, &view))
+                })
+            };
+            let mut pieces = self.range(&view, dress, m, &loaded);
+            pieces.par_extend(shown.par_iter().filter_map(land));
+            pieces.push(self.trees(&shown, &view, dress, budget.trees, m));
+            pieces.sort_by_key(|p| p.material);
+            Lod {
+                mesh: join(&pieces),
                 screen_size: 0.0,
-            }],
+            }
+        };
+        Placed {
+            lods: vec![level(budget), level(budget.for_mirrors())],
             origin: middle.extend(0.0),
             cast_shadows: false,
         }

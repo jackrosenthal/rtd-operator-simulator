@@ -660,7 +660,11 @@ impl Tiles {
             };
             let dress = old.map_or_else(|| Arc::new(stock.backdrop.dress(&line)), |d| d.1);
             let far = (stock.backdrop).build(center, tiles, &dress, budget, &stock.paint);
-            let mesh = stock.library.palette.uploader().upload_lods(&far.lods);
+            let mesh = stock
+                .library
+                .palette
+                .uploader()
+                .upload_close_lods(&far.lods, 1);
             Product::Horizon((mesh, far.origin, false, "horizon"), season, dress)
         });
     }
