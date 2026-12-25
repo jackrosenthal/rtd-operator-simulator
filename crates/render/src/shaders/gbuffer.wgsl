@@ -191,12 +191,12 @@ fn fs_cover(v: Depth) -> @location(0) vec2f {
 @fragment
 fn fs_relief(v: Varyings) -> @location(0) vec4f {
     let m = materials[v.ids.x];
-    var c = m.color * pow(v.color.rgb, vec3f(2.2)) * instance_tint(instances[v.ids.y], m.flags);
+    var c = m.color * pow(max(v.color.rgb, vec3f(0.0)), vec3f(2.2)) * instance_tint(instances[v.ids.y], m.flags);
     if m.surfaces.x != NONE {
         c *= flat_color(m.surfaces.x);
     }
     if m.maps.x != NONE { c *= sample_image(m.maps.x, v.uv, vec2f(1.0), vec2f(1.0), true).rgb; }
     c *= 1.0 - 0.35 * frame.wetness;
-    c = mix(c, vec3f(0.8), frame.snow_cover * smoothstep(0.2, 0.8, normalize(v.normal).z));
+    c = mix(c, vec3f(0.8), frame.snow_cover * smoothstep(0.2, 0.8, v.normal.z / max(length(v.normal), 1e-4)));
     return vec4f(c, v.position.z);
 }

@@ -37,6 +37,10 @@ fn sky_toward(d: vec3f) -> vec3f {
     return vec3f(0.2, 0.19, 0.17) * (sky + key_light() * max(frame.key_dir.z, 0.0) / PI);
 }
 
+fn finite(v: vec3f) -> bool {
+    return all((bitcast<vec3u>(v) & vec3u(0x7f800000u)) != vec3u(0x7f800000u));
+}
+
 fn radiance(o: vec3f, d: vec3f, noise: f32) -> vec3f {
     let hit = trace_relief(o, d, 0.7 + 0.5 * noise, 0.2, 32u);
     if hit.distance < 0.0 { return sky_toward(d); }
@@ -77,6 +81,8 @@ fn trace_main(@builtin(global_invocation_id) id: vec3u) {
         let s = sqrt(max(1.0 - z * z, 0.0));
         let d = vec3f(cos(a) * s, sin(a) * s, z);
         let c = radiance(o, d, fract(seed.z + f32(k) * 0.7548777));
+        // One such ray would stay in the probe, and spread to the others.
+        if !finite(c) { continue; }
         let v = vec4f(1.0, d);
         r += c.r * v;
         g += c.g * v;
@@ -85,9 +91,11 @@ fn trace_main(@builtin(global_invocation_id) id: vec3u) {
     let n = 1.0 / f32(rays);
     let age = select(max(probes[slot].age, 0.0), 0.0, fresh);
     let k = max(1.0 / (age + 1.0), 0.07);
-    probes[slot].r = mix(probes[slot].r, r * n, k);
-    probes[slot].g = mix(probes[slot].g, g * n, k);
-    probes[slot].b = mix(probes[slot].b, b * n, k);
+    // The first update must not mix, since even no share of a broken value
+    // breaks the sum.
+    probes[slot].r = select(mix(probes[slot].r, r * n, k), r * n, age == 0.0);
+    probes[slot].g = select(mix(probes[slot].g, g * n, k), g * n, age == 0.0);
+    probes[slot].b = select(mix(probes[slot].b, b * n, k), b * n, age == 0.0);
     probes[slot].cell = cell;
     probes[slot].age = age + 1.0;
 }
