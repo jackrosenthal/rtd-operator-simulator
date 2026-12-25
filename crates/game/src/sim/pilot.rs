@@ -1,6 +1,8 @@
 //! Hands and feet of the automatic operator: follows a course, and stops at a
 //! mark.
 
+use std::ops::Range;
+
 use glam::DVec2;
 use rtd_core::vehicle::{Controls, Gear, VehicleSpec};
 use rtd_physics::{Bus, DT, Train};
@@ -34,6 +36,8 @@ const CORNER: f64 = 0.5;
 const FRONT: f64 = 0.5;
 /// Farthest swing for a corner.
 const WIDEST: f64 = 2.8;
+/// Farthest to the outside of a corner for the sake of a curb on the inside.
+const ASTRAY: f64 = 1.5;
 /// Highest lateral acceleration in m/s², however far off the course.
 const SWERVE: f64 = 2.4;
 /// The same while the wheel is still turned behind a bend.
@@ -174,7 +178,7 @@ struct Turn {
 impl Turn {
     /// How far the front axle comes to the inside and to the outside of the
     /// next bend of a course, until the bus points the way the bend ends.  A bus
-    /// which points that way already would come infinitely far inside.
+    /// which has to straighten the wheels by now would come infinitely far inside.
     fn swings(mut self, course: &Course, mut at: f64, bend: f64) -> (f64, f64) {
         const STEP: f64 = 0.5;
         let side = self.full.signum();
@@ -186,7 +190,9 @@ impl Turn {
         for a in steps.take_while(bends) {
             left += side * angle_between(course.at(a + 1.0).1, course.at(a).1);
         }
-        if left <= 0.0 {
+        // The bus turns on while the wheels come back.
+        let steer = (side * self.steer).max(0.0);
+        if left <= (1.0 - steer.cos()) / (self.rate * self.base) {
             return (f64::INFINITY, 0.0);
         }
         let (mut inside, mut outside) = (0.0_f64, 0.0_f64);
@@ -200,13 +206,25 @@ impl Turn {
             left -= side * turned;
             self.heading += turned;
             self.front += DVec2::from_angle(self.heading + self.steer) * STEP;
-            let (s, aside) = course.path.project(self.front, at - 1.0..at + 4.0);
+            let (s, aside) = beside(course, self.front, at - 1.0..at + 4.0);
             at = s;
             inside = inside.max(side * aside);
             outside = outside.max(-side * aside);
         }
         (inside, outside)
     }
+}
+
+/// Like [`RoadPath::project`](rtd_world::RoadPath::project), with a course which
+/// goes straight on before its start.
+fn beside(course: &Course, p: DVec2, within: Range<f64>) -> (f64, f64) {
+    let (s, left) = course.path.project(p, within);
+    if s > 0.0 {
+        return (s, left);
+    }
+    let (start, heading) = course.at(0.0);
+    let left = DVec2::from_angle(heading).perp_dot(p - start.truncate());
+    (s, left)
 }
 
 /// Highest speed which stops in `gap` meters.  The last of the speed goes
@@ -493,9 +511,8 @@ impl Pilot {
         let front = pose.truncate() - forward * axle;
 
         let reach = 25.0 + speed;
-        let (s, left) = course
-            .path
-            .project(front, (dist - axle - reach)..(dist - axle + reach));
+        let within = (dist - axle - reach)..(dist - axle + reach);
+        let (s, left) = beside(course, front, within);
         // Where the front axle comes to rest at a stop just ahead.
         let rest = |b: &Bay| Some(b.dist - axle).filter(|r| (s - 1.0..s + 20.0).contains(r));
         let rest = goal.bays.iter().flatten().find_map(rest);
@@ -636,8 +653,10 @@ impl Pilot {
             let room = if side > 0.0 { most } else { -least };
             let (inside, outside) = turn.swings(course, s, bend);
             // No bus follows a loop tighter than this turn, so the way errs as
-            // far to the inside as to the outside.
-            if inside < outside.max(0.3).min(room.max(0.0)) {
+            // far to the inside as to the outside.  A curb on the inside beats
+            // what stands across the street.
+            let room = room.max(outside - ASTRAY).max(0.0);
+            if inside < outside.max(0.3).min(room) {
                 angle = side * (side * angle).max(lock);
             }
         }
