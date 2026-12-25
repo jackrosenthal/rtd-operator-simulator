@@ -137,6 +137,9 @@ pub struct Move {
     /// Signs forbid the turn, or one-way streets leave no way.  RTD's buses may
     /// have an exemption.
     pub banned: bool,
+    /// Leads from a ramp or connector straight back to the road which the ramp
+    /// left.
+    pub back: bool,
     /// Links which cars may use; buses may use all.
     pub links: Vec<Link>,
     /// Gated grade crossings whose tracks the way crosses past the stop line,
@@ -630,6 +633,35 @@ impl Streets {
         f64::INFINITY
     }
 
+    /// Names and numbers of the roads at the far end of a one-way ramp or
+    /// connector.
+    fn far_names(&self, node: NodeIx, edge: EdgeIx) -> Vec<u32> {
+        let g = &*self.graph;
+        let (mut at, mut e) = (node, edge);
+        for _ in 0..8 {
+            let r = &g.edges[e.ix()];
+            let both = r.lanes.iter().any(|l| l.forward) && r.lanes.iter().any(|l| !l.forward);
+            if both || !r.link && (r.name.is_some() || r.ref_.is_some()) {
+                return Vec::new();
+            }
+            at = if r.from == at { r.to } else { r.from };
+            if g.nodes[at.ix()].junction.is_some() {
+                let others = g.nodes[at.ix()].edges.iter().filter(|&&o| o != e);
+                return others
+                    .map(|o| &g.edges[o.ix()])
+                    .filter(|o| street(o.class) && !o.link)
+                    .flat_map(|o| [o.name, o.ref_])
+                    .flatten()
+                    .collect();
+            }
+            match continuation(g, e, at) {
+                Some(n) => e = n,
+                None => break,
+            }
+        }
+        Vec::new()
+    }
+
     fn crosswalk(&self, o: &Outline, trim: f64, control: Control, r: &RoadEdge) -> Option<f64> {
         let mut s = 0.0;
         for &road in &o.chain {
@@ -965,6 +997,7 @@ impl Streets {
             along.perp_dot(p)
         };
         let ends: Vec<_> = arms.iter().map(|a| (a.node, a.edge)).collect();
+        let names: Vec<_> = ends.iter().map(|&(n, e)| self.far_names(n, e)).collect();
         for (i, (entry, _)) in streets.iter().enumerate() {
             let Some(entry) = entry else { continue };
             // Around the nose of a median, back onto the same street.
@@ -1038,6 +1071,7 @@ impl Streets {
                         turn,
                         yields: false,
                         banned: !legal.contains(&k),
+                        back: names[i].iter().any(|n| names[k].contains(n)),
                         links,
                         tracks: vec![],
                     });

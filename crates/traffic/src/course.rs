@@ -540,7 +540,8 @@ fn appeal(h: &Hub, m: usize) -> f64 {
         Turn::Left => 0.9,
         Turn::UTurn => 0.0,
     };
-    class * same * turn
+    let back = if mv.back { 0.02 } else { 1.0 };
+    class * same * turn * back
 }
 
 /// How many drivers want to go where a lane leads at the next intersection,
