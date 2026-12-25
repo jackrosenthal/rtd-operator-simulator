@@ -135,9 +135,12 @@ fn buses_keep_to_arterials_and_obey_one_way_streets() {
     let first = t.road(a, b, RoadClass::Primary, &TWO_WAY);
     let short = t.road(b, c, RoadClass::Residential, &TWO_WAY);
     let last = t.road(c, d, RoadClass::Primary, &TWO_WAY);
+    // A driveway splits the street just past the corner.
+    let drive = t.node(115.0, 200.0, 0.0);
     let around = [
         t.road(b, e, RoadClass::Primary, &TWO_WAY),
-        t.road(e, f, RoadClass::Primary, &[true]),
+        t.road(e, drive, RoadClass::Primary, &[true]),
+        t.road(drive, f, RoadClass::Primary, &[true]),
         t.road(f, c, RoadClass::Primary, &TWO_WAY),
     ];
     let w = t.world(&dir);
@@ -147,7 +150,10 @@ fn buses_keep_to_arterials_and_obey_one_way_streets() {
     assert_eq!(edges(&car), [first, short, last]);
     assert!((car.length - 580.0).abs() < 1.0);
     let bus = w.route(from, to, Driver::Bus).unwrap();
-    assert_eq!(edges(&bus), [first, around[0], around[1], around[2], last]);
+    assert_eq!(
+        edges(&bus),
+        [first, around[0], around[1], around[2], around[3], last]
+    );
     let back = w.route(to, from, Driver::Bus).unwrap();
     assert_eq!(edges(&back), [last, short, first]);
 
@@ -166,6 +172,95 @@ fn buses_keep_to_arterials_and_obey_one_way_streets() {
         let bent = DVec2::from_angle(a).angle_to(DVec2::from_angle(b)).abs();
         assert!(bent < 0.25, "{bent} rad at {at} m");
         at += 1.0;
+    }
+}
+
+#[test]
+fn buses_go_around_the_block_instead_of_turning_back() {
+    let dir = Dir::new("divided");
+    let mut t = Town::default();
+    let [a, b, c] = [0.0, 100.0, 200.0].map(|x| t.node(x, 0.0, 0.0));
+    let [d, e, f] = [0.0, 100.0, 200.0].map(|x| t.node(x, 12.0, 0.0));
+    let (g, h) = (t.node(100.0, 80.0, 0.0), t.node(200.0, 80.0, 0.0));
+    let east = t.road(a, b, RoadClass::Primary, &[true]);
+    t.road(b, c, RoadClass::Primary, &[true]);
+    let through = t.road(b, e, RoadClass::Primary, &TWO_WAY);
+    t.road(c, f, RoadClass::Primary, &TWO_WAY);
+    t.road(f, e, RoadClass::Primary, &[true]);
+    let west = t.road(e, d, RoadClass::Primary, &[true]);
+    let north = t.road(e, g, RoadClass::Primary, &TWO_WAY);
+    t.road(g, h, RoadClass::Primary, &TWO_WAY);
+    t.road(h, f, RoadClass::Primary, &TWO_WAY);
+    let w = t.world(&dir);
+    let (from, to) = (DVec3::new(10.0, 0.0, 0.0), DVec3::new(10.0, 12.0, 0.0));
+    let edges = |r: Route| r.edges.iter().map(|e| e.0).collect::<Vec<_>>();
+    let car = edges(w.route(from, to, Driver::Car).unwrap());
+    assert_eq!(car, [east, through, west]);
+    let bus = edges(w.route(from, to, Driver::Bus).unwrap());
+    assert!(bus.len() > 4 && !bus.windows(2).any(|e| e == [through, west]));
+    assert!(bus.contains(&north) && bus.ends_with(&[west]));
+}
+
+#[test]
+fn buses_go_around_the_block_instead_of_back_by_a_turn_lane() {
+    let dir = Dir::new("lane");
+    let mut t = Town::default();
+    let [a, b, c] = [0.0, 50.0, 300.0].map(|x| t.node(x, 0.0, 0.0));
+    let [d, e] = [300.0, 200.0].map(|x| t.node(x, 200.0, 0.0));
+    let [f, g, h] = [200.0, 100.0, 0.0].map(|x| t.node(x, 12.0, 0.0));
+    t.road(a, b, RoadClass::Primary, &[true]);
+    for (from, to) in [(b, c), (c, d), (d, e), (e, f), (f, g), (g, h)] {
+        t.road(from, to, RoadClass::Primary, &[true]);
+    }
+    let lane = t.road(b, g, RoadClass::Primary, &[true]);
+    let bend = [[50.0, 0.0], [98.0, 0.0], [100.0, 2.0], [100.0, 12.0]];
+    t.0.edges[lane.ix()].points = bend.map(|[x, y]| [x, y, 0.0]).to_vec();
+    let w = t.world(&dir);
+    let (from, to) = (DVec3::new(10.0, 0.0, 0.0), DVec3::new(10.0, 12.0, 0.0));
+    let by_lane = |driver| {
+        let way = w.route(from, to, driver).unwrap();
+        way.edges.iter().any(|e| e.0 == lane)
+    };
+    assert!(by_lane(Driver::Car));
+    assert!(!by_lane(Driver::Bus));
+}
+
+#[test]
+fn buses_go_around_the_block_instead_of_through_a_lot() {
+    let dir = Dir::new("lot");
+    let mut t = Town::default();
+    let [a, b, c, d, e] = [0.0, 100.0, 130.0, 200.0, 600.0].map(|x| t.node(x, 0.0, 0.0));
+    let [f, g] = [600.0, 200.0].map(|x| t.node(x, 400.0, 0.0));
+    let [p, q] = [130.0, 100.0].map(|x| t.node(x, 30.0, 0.0));
+    let street = t.road(a, b, RoadClass::Primary, &TWO_WAY);
+    for (from, to) in [(b, c), (c, d), (d, e), (e, f), (f, g), (g, d)] {
+        t.road(from, to, RoadClass::Primary, &TWO_WAY);
+    }
+    let lot = [(c, p), (p, q), (q, b)].map(|(x, y)| t.road(x, y, RoadClass::Service, &TWO_WAY));
+    let w = t.world(&dir);
+    let (east, west) = (Some(0.0), Some(std::f64::consts::PI));
+    let [from, to] = [50.0, 20.0].map(|x| DVec3::new(x, 0.0, 0.0));
+    let way = w.route_between(from, east, to, west, Driver::Bus).unwrap();
+    assert_eq!(way.edges.last(), Some(&(street, false)));
+    assert!(!way.edges.iter().any(|(e, _)| lot.contains(e)));
+}
+
+#[test]
+fn lanes_shift_gently_where_a_street_widens() {
+    let dir = Dir::new("widens");
+    let mut t = Town::default();
+    let [a, b, c] = [0.0, 100.0, 200.0].map(|x| t.node(x, 0.0, 0.0));
+    t.road(a, b, RoadClass::Primary, &[true]);
+    let wide = t.road(b, c, RoadClass::Primary, &[false, false, true, true]);
+    let bend = [[100.0, 0.0], [100.4, 0.1], [101.3, 0.15], [200.0, 0.0]];
+    t.0.edges[wide.ix()].points = bend.map(|[x, y]| [x, y, 0.0]).to_vec();
+    let w = t.world(&dir);
+    let (from, to) = (DVec3::new(10.0, 0.0, 0.0), DVec3::new(190.0, 0.0, 0.0));
+    let route = w.route(from, to, Driver::Bus).unwrap();
+    let path = w.route_path(&route, Driver::Bus);
+    for at in 0..path.length() as usize {
+        let heading = path.at(at as f64 + 0.5).1;
+        assert!(heading.abs() < 0.5, "{heading} rad at {at} m");
     }
 }
 

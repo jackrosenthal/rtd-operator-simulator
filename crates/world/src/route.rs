@@ -16,6 +16,17 @@ const TOP_SPEED: f64 = 36.0;
 /// Seconds that a forbidden turn costs, which leaves a way out of places where
 /// the map is wrong.
 const FORBIDDEN: f64 = 240.0;
+/// Meters between two streets below which a bus cannot turn from one back along
+/// the other.
+const U_TURN: f32 = 32.0;
+/// The same through a parking lot, whose aisles bend too tightly.
+const LOT_TURN: f32 = 150.0;
+/// Seconds of detour which a bus prefers to a way through a lot.
+const THROUGH_LOT: f64 = 240.0;
+/// Radians from which a bend is a corner, and from which no bus gets around in
+/// one go.
+const CORNER: f64 = 0.5;
+const ACUTE: f64 = 2.3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Driver {
@@ -78,6 +89,11 @@ fn preference(driver: Driver, class: RoadClass) -> Option<f64> {
     (cost > 0.0).then_some(cost)
 }
 
+fn in_lot(class: RoadClass) -> bool {
+    use RoadClass::{Alley, ParkingAisle, Service};
+    matches!(class, Service | Alley | ParkingAisle)
+}
+
 fn usable(driver: Driver, lane: &Lane) -> bool {
     match lane.kind {
         LaneKind::Drive | LaneKind::Express => true,
@@ -119,7 +135,8 @@ fn turn_cost(
         m & needs == 0
     });
     let base = match (turn, driver) {
-        (Turn::UTurn, _) if dead_end => 60.0,
+        // Even a loop through a parking lot is better than backing up.
+        (Turn::UTurn, Driver::Bus) if dead_end => 50.0 * FORBIDDEN,
         (Turn::UTurn, Driver::Bus) => return None,
         (Turn::UTurn, Driver::Car) => 60.0,
         (Turn::Left, _) => 10.0,
@@ -302,6 +319,12 @@ impl World {
                 if roads.forbids(EdgeIx(e), via, n, driver == Driver::Bus) {
                     turn += FORBIDDEN;
                 }
+                if driver == Driver::Bus {
+                    turn += self.turning_back(&best, state, headings(next, f).0);
+                    if in_lot(next.class) && !in_lot(edge.class) {
+                        turn += THROUGH_LOT;
+                    }
+                }
                 let whole = lengths[n.ix()] as f64;
                 if n == goal.edge && ends(f) {
                     let part = if f { goal.dist } else { whole - goal.dist };
@@ -352,6 +375,50 @@ impl World {
             time,
             length,
         })
+    }
+
+    /// Seconds which a bus pays when the way to `state`, and out along `heading`,
+    /// makes a U-turn in several steps, e.g., through the crossing of a divided
+    /// street or a parking lot.  `best` holds the state before each.
+    fn turning_back(&self, best: &FxHashMap<u32, (f64, u32)>, mut state: u32, heading: f64) -> f64 {
+        let edge = |state: u32| &self.roads.edges[(state / 2) as usize];
+        let back = |before: f64| angle_between(heading, before).abs() > ACUTE;
+        let cost = 3.0 * FORBIDDEN;
+        let (mut meters, mut most) = (0.0, U_TURN);
+        loop {
+            if in_lot(edge(state).class) {
+                most = LOT_TURN;
+            }
+            // The end of a turn lane may bend.
+            let points = &edge(state).points;
+            let point = |i: usize| {
+                let i = if state % 2 == 1 {
+                    points.len() - 1 - i
+                } else {
+                    i
+                };
+                DVec2::new(points[i][0].into(), points[i][1].into())
+            };
+            let mut left = f64::from(U_TURN - meters);
+            for i in 1..points.len() {
+                let step = point(i - 1) - point(i);
+                if left < 0.0 {
+                    break;
+                }
+                if i > 1 && back(step.to_angle()) {
+                    return cost;
+                }
+                left -= step.length();
+            }
+            meters += self.lengths[(state / 2) as usize];
+            state = best[&state].1;
+            if meters > most || state == u32::MAX {
+                return 0.0;
+            }
+            if back(headings(edge(state), state % 2 == 1).1) {
+                return cost;
+            }
+        }
     }
 
     /// Like [`World::route_between`], through places in order, each passed in
@@ -456,7 +523,7 @@ impl World {
             let right = lane.map_or(0.0, |l| edge.lane_offset(l) as f64);
             let mut line = slice(edge, start, end, right);
             line.dedup_by(|b, a| a.distance(*b) < 1e-3);
-            lines.push(line);
+            lines.push(corners(line));
         }
         // One curve bridges the short edges within an intersection.
         let mut kept = vec![0];
@@ -467,10 +534,26 @@ impl World {
             }
         }
         let mut bends = Vec::with_capacity(kept.len());
-        for w in kept.windows(2) {
-            // The next bend needs the rest of an edge between two bends.
-            let share = |i: usize| if i == 0 || i == last { 0.95 } else { 0.48 };
-            let room = [w[0], w[1]].map(|k| length(&lines[k]) * share(k));
+        let slight: Vec<bool> = kept
+            .windows(2)
+            .map(|w| {
+                let (a, b) = (&lines[w[0]], &lines[w[1]]);
+                smooth(a, b) && turn(a, b) < CORNER
+            })
+            .collect();
+        for (n, w) in kept.windows(2).enumerate() {
+            // The next bend needs the rest of an edge between two bends, and a
+            // corner needs more than a slight bend.
+            let share = |i: usize, slight: bool| match i {
+                _ if i == 0 || i == last => 0.95,
+                _ if slight => 0.8,
+                _ => 0.48,
+            };
+            let corner = !slight[n];
+            let before = corner && n > 0 && slight[n - 1];
+            let after = corner && slight.get(n + 1) == Some(&true);
+            let room =
+                [(w[0], before), (w[1], after)].map(|(k, s)| length(&lines[k]) * share(k, s));
             let (before, after) = lines.split_at_mut(w[1]);
             bends.push(bend(&mut before[w[0]], &mut after[0], room));
         }
@@ -519,8 +602,47 @@ fn length(line: &[DVec3]) -> f64 {
     line.windows(2).map(|w| w[0].distance(w[1])).sum()
 }
 
+/// Bends the corners within an edge.
+fn corners(line: Vec<DVec3>) -> Vec<DVec3> {
+    let mut parts = vec![Vec::new()];
+    for (i, &p) in line.iter().enumerate() {
+        if let Some(part) = parts.last_mut() {
+            part.push(p);
+        }
+        if i > 0 && i + 1 < line.len() {
+            let (before, after) = ((p - line[i - 1]).truncate(), (line[i + 1] - p).truncate());
+            if (CORNER..ACUTE).contains(&before.angle_to(after).abs()) {
+                parts.push(vec![p]);
+            }
+        }
+    }
+    let room: Vec<f64> = parts.iter().map(|p| length(p) * 0.48).collect();
+    let mut out = Vec::new();
+    let mut parts = parts.into_iter();
+    let mut a = parts.next().unwrap_or_default();
+    for (mut b, room) in parts.zip(room.windows(2)) {
+        let curve = bend(&mut a, &mut b, [room[0], room[1]]);
+        out.extend(a);
+        out.extend(curve);
+        a = b;
+    }
+    out.extend(a);
+    out
+}
+
 /// Edges at most this long may lie within an intersection.
 const SHORT: f64 = 20.0;
+
+/// Lanes meet this far before the middle of a wide intersection.
+const OVERLAP: f64 = 20.0;
+
+/// Radians between the end of `a` and the start of `b`.
+fn turn(a: &[DVec3], b: &[DVec3]) -> f64 {
+    match (a, b) {
+        ([.., p, q], [r, s, ..]) => (*q - *p).truncate().angle_to((*s - *r).truncate()).abs(),
+        _ => 0.0,
+    }
+}
 
 /// Whether one curve can lead from the end of `a` to the start of `b`.
 fn smooth(a: &[DVec3], b: &[DVec3]) -> bool {
@@ -530,9 +652,18 @@ fn smooth(a: &[DVec3], b: &[DVec3]) -> bool {
     let da = (*q - *p).truncate().normalize_or_zero();
     let db = (*s - *r).truncate().normalize_or_zero();
     let gap = (*r - *q).truncate();
-    let turn = da.angle_to(db).abs();
-    let ahead = da.dot(gap) > 0.0 && db.dot(gap) > 0.0 && gap.length() < 45.0;
-    ahead && turn < 1.9 && (turn > 0.5 || da.perp_dot(gap).abs() < 6.0)
+    let turn = turn(a, b);
+    if gap.length() > 45.0 {
+        return false;
+    }
+    if turn > CORNER {
+        // From the end of `a` to where the lines cross, and on to `b`.
+        let along = gap.perp_dot(db) / da.perp_dot(db);
+        let onward = -gap.perp_dot(da) / da.perp_dot(db);
+        turn < ACUTE && along.min(onward) > -OVERLAP
+    } else {
+        da.dot(gap).min(db.dot(gap)) > -OVERLAP && da.perp_dot(gap).abs() < 6.0
+    }
 }
 
 /// Shortens the end of a line by `cut` meters, or lengthens the line.
@@ -566,7 +697,7 @@ fn bend(a: &mut Vec<DVec3>, b: &mut Vec<DVec3>, room: [f64; 2]) -> Vec<DVec3> {
     let gap = (r - q).truncate();
     let cuts = if turn > 2.6 {
         return Vec::new();
-    } else if turn > 0.2 {
+    } else if turn > CORNER {
         // The lines cross `along` meters past the end of the first.
         let along = gap.perp_dot(db) / da.perp_dot(db);
         let behind = gap.perp_dot(da) / da.perp_dot(db);
@@ -574,10 +705,12 @@ fn bend(a: &mut Vec<DVec3>, b: &mut Vec<DVec3>, room: [f64; 2]) -> Vec<DVec3> {
         [cut - along, cut + behind]
     } else {
         let aside = da.perp_dot(gap).abs();
-        if aside < 0.05 && turn < 0.03 {
+        let overlap = -da.dot(gap).min(0.0);
+        if aside < 0.05 && turn < 0.03 && overlap < 0.05 {
             return Vec::new();
         }
-        [EASE * aside / 2.0 + 2.0; 2]
+        let ease = (EASE * aside / 2.0 + 2.0).max(RADIUS * (turn / 2.0).tan());
+        [ease + overlap / 2.0; 2]
     };
     trim(a, cuts[0].min(room[0]));
     b.reverse();
@@ -610,6 +743,7 @@ fn slice(edge: &RoadEdge, start: f64, end: f64, right: f64) -> Vec<DVec3> {
     let p = |i: usize| DVec3::from(edge.points[i].map(f64::from));
     let (lo, hi) = (start.min(end), start.max(end));
     let mut out = Vec::new();
+    let mut last: Option<DVec2> = None;
     let mut at = 0.0;
     for i in 1..edge.points.len() {
         let (a, d) = (p(i - 1), p(i) - p(i - 1));
@@ -622,10 +756,31 @@ fn slice(edge: &RoadEdge, start: f64, end: f64, right: f64) -> Vec<DVec3> {
         if f0 > 1.0 || f1 < 0.0 {
             continue;
         }
-        let shift = DVec3::new(d.y, -d.x, 0.0) / length * right;
-        for f in [f0.max(0.0), f1.min(1.0)] {
-            out.push(a + d * f + shift);
+        let (f0, f1) = (f0.max(0.0), f1.min(1.0));
+        if hi - lo > 1e-3 && (f1 - f0) * length < 1e-3 {
+            continue;
         }
+        let side = DVec2::new(d.y, -d.x) / length;
+        let from = match last.replace(side) {
+            // The shifted lines meet at one point.
+            Some(before) if before.angle_to(side).abs() < 2.0 => {
+                out.pop();
+                let corner = (before + side) / (1.0 + before.dot(side));
+                let meet = (a + d * f0).truncate() + corner * right;
+                // Inside a bend, the shift may turn short segments around.
+                let backward = |q: &DVec3| {
+                    let step = meet - q.truncate();
+                    step.length() < 10.0 && step.dot(before.perp()) < 0.0
+                };
+                while out.last().is_some_and(backward) {
+                    out.pop();
+                }
+                corner
+            }
+            _ => side,
+        };
+        out.push(a + d * f0 + (from * right).extend(0.0));
+        out.push(a + d * f1 + (side * right).extend(0.0));
     }
     if start > end {
         out.reverse();
