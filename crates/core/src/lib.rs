@@ -9,6 +9,7 @@ pub mod network;
 pub mod pack;
 pub mod people;
 pub mod ridership;
+pub mod signals;
 pub mod time;
 pub mod vehicle;
 pub mod voice;

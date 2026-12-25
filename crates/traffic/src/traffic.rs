@@ -5,6 +5,7 @@ use glam::{DVec2, DVec3};
 use rand::{RngExt, SeedableRng};
 use rand_pcg::Pcg32;
 use rtd_core::network::Network;
+use rtd_core::signals::SignalFacts;
 use rtd_core::vehicle::{Blinker, VehicleSpec, VehicleState};
 use rtd_core::world::{Control, JunctionIx, RoadGraph};
 use rtd_schedule::{Curated, Day, Placement, Schedule, VehicleIx};
@@ -26,7 +27,7 @@ use crate::incidents::{Call, Incidents, Way};
 use crate::others;
 use crate::rail;
 use crate::shoulder::{Manner, Shoulders};
-use crate::signals::{Aspect, BusAspect, Controller, Demand, Period, Plan, SignalFacts, WalkSign};
+use crate::signals::{Aspect, BusAspect, Controller, Demand, Period, Plan, WalkSign};
 use crate::space::{Body, Owner, Space};
 use crate::streets::{Arm, Hub, Next, Streets};
 use crate::vehicle::*;
@@ -523,10 +524,7 @@ impl Traffic {
                     .push(JunctionIx(i as u32));
             }
         }
-        let facts = rtd_core::assets::load("traffic/signals.toml").unwrap_or_else(|e| {
-            tracing::warn!("no signal facts: {e:#}");
-            SignalFacts::default()
-        });
+        let facts = SignalFacts::load();
         let others = others::day(world, &day).unwrap_or_else(|e| {
             tracing::warn!("no buses of other operators: {e:#}");
             Arc::new(Schedule::new(Network::default(), Curated::default()).day(day.date))

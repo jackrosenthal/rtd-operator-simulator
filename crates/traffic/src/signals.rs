@@ -5,7 +5,6 @@
 use glam::DVec2;
 use rtd_core::world::{LaneKind, RoadClass};
 use rtd_world::Turn;
-use serde::Deserialize;
 
 use crate::geom::angle;
 use crate::streets::{Hub, Street};
@@ -984,45 +983,6 @@ impl Controller {
             }
             _ => WalkSign::DontWalk,
         }
-    }
-}
-
-/// `assets/traffic/signals.toml`.
-#[derive(Clone, Debug, Default, Deserialize)]
-pub struct SignalFacts {
-    pub priority: Vec<Priority>,
-    /// Bus priority signals, which let a bus go first.
-    pub bus_signals: Vec<Priority>,
-}
-
-/// Approaches of an intersection where buses have priority.
-#[derive(Clone, Debug, Deserialize)]
-pub struct Priority {
-    pub streets: [String; 2],
-    /// Compass directions of travel, e.g., `N` or `NW`.
-    pub approaches: Vec<String>,
-    /// Only for these routes.
-    #[serde(default)]
-    pub routes: Vec<String>,
-}
-
-impl Priority {
-    /// Whether the intersection joins streets with these names.
-    pub fn names(&self, streets: &[&str]) -> bool {
-        let known = |s: &String| streets.iter().any(|n| n.contains(s.as_str()));
-        self.streets.iter().all(known)
-    }
-
-    /// Whether priority applies to traffic heading along a unit vector.
-    pub fn serves(&self, heading: DVec2) -> bool {
-        self.approaches.iter().any(|a| {
-            let part = |c: char, d: DVec2| if a.contains(c) { d } else { DVec2::ZERO };
-            let d = part('N', DVec2::Y)
-                + part('S', -DVec2::Y)
-                + part('E', DVec2::X)
-                + part('W', -DVec2::X);
-            d.normalize_or_zero().dot(heading) > 0.7
-        })
     }
 }
 
