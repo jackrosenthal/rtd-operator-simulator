@@ -460,6 +460,9 @@ pub fn door_pair(
     }
 }
 
+/// Slope of a ramp which is out, in radians.
+pub const RAMP_PITCH: f32 = 0.20;
+
 /// Ramp node at a door's sill, folding out to the curb.
 pub fn ramp_at(m: &mut VehicleModel, detail: Detail, sill: Vec3, width: f32, length: f32) {
     let node = m.node("ramp", Some(0), Affine3A::from_translation(sill));
@@ -468,7 +471,7 @@ pub fn ramp_at(m: &mut VehicleModel, detail: Detail, sill: Vec3, width: f32, len
         Input::Ramp,
         Path::Turn {
             axis: Vec3::X,
-            gain: PI + 0.20,
+            gain: PI + RAMP_PITCH,
         },
     );
     for &level in detail.levels() {

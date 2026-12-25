@@ -220,10 +220,29 @@ impl VehicleCabin {
         })
     }
 
-    /// In body axes, where riders step to and from a door, at the sill's height.
+    /// In body axes, where riders step to and from a door, or walk on and off
+    /// the ramp, at the sill's height.
     pub(crate) fn beside(&self, car: usize, door: usize) -> Vec3 {
         let sill = self.cars[car].doors[door].sill;
-        sill + Vec3::Y * 0.7 * sill.y.signum()
+        let foot = self.ramp_foot(car, door);
+        match foot.filter(|_| self.ramp_out(car, door)) {
+            Some(foot) => foot.with_z(sill.z),
+            None => sill + Vec3::Y * 0.7 * sill.y.signum(),
+        }
+    }
+
+    /// Whether a ramp, and not a lift, lies before the door or is on the way.
+    fn ramp_out(&self, car: usize, door: usize) -> bool {
+        let d = &self.cars[car].doors[door];
+        let moved = self.states.get(car).is_some_and(|s| s.ramp > 0.02);
+        d.ramp && !d.level && moved && !self.lift(car, door)
+    }
+
+    /// In body axes, the first car's sill where the ramp is out.
+    pub fn ramp_sill(&self) -> Option<Vec3> {
+        let doors = &self.cars.first()?.doors;
+        let n = (0..doors.len()).find(|&n| self.ramp_out(0, n) && self.ramp_ready(0, n))?;
+        Some(doors[n].sill)
     }
 
     /// The same point on the ground.

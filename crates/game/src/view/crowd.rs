@@ -19,6 +19,7 @@ use rtd_procgen::bystanders::{Bystander, Role};
 use rtd_render::{Camera, Scene, Transform, Uploader};
 use rtd_schedule::DayType;
 use rtd_traffic::{Walker, WalkerKind, With};
+use rtd_vehicles::bus::common::RAMP_PITCH;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::fleet::{Driver, Post};
@@ -51,6 +52,8 @@ const SEEN: f64 = 50.0;
 const STEP: f64 = 0.6;
 /// Nobody walks farther than this between two ticks of the simulation.
 const LEAP: f64 = 1.0;
+/// Half the width of a bus's ramp, and the length on the ground, in meters.
+const RAMP: [f32; 2] = [0.45, 1.17];
 /// Characters made at once.
 const MAKERS: usize = 3;
 
@@ -257,8 +260,12 @@ impl People {
             self.work(sim, a, blend, warmth(&out), &mut near);
         }
         self.lay_out_bags(scene, sim);
-        let half = sim.spec.width / 2.0;
-        self.join(scene, &out, eye, DVec3::ZERO, drivers, half, dt, near);
+        let sill = sim.riders.cabin(PLAYER).and_then(|c| c.ramp_sill());
+        let edge = Edge {
+            half: sim.spec.width / 2.0,
+            ramp: sill.map(|s| (poses[0], s)),
+        };
+        self.join(scene, &out, eye, DVec3::ZERO, drivers, edge, dt, near);
     }
 
     /// Chooses who of `all` is there.
@@ -300,12 +307,12 @@ impl People {
         }
         let ahead = (camera.rotation * Vec3::X).as_dvec3();
         let eye = camera.position;
-        self.join(scene, out, eye, ahead, drivers, 0.0, dt, Vec::new());
+        let edge = Edge::default();
+        self.join(scene, out, eye, ahead, drivers, edge, dt, Vec::new());
     }
 
     /// Adds passersby and `drivers` to the riders `near`, and poses everybody.
-    /// Passersby on the far side of `eye` from `ahead` stay away.  Riders aboard
-    /// step on the ground beyond `half` of the vehicle's width.
+    /// Passersby on the far side of `eye` from `ahead` stay away.
     #[allow(clippy::too_many_arguments)]
     fn join(
         &mut self,
@@ -314,7 +321,7 @@ impl People {
         eye: DVec3,
         ahead: DVec3,
         drivers: &[Driver],
-        half: f32,
+        edge: Edge,
         dt: f32,
         mut near: Vec<(u64, Stage, f32)>,
     ) {
@@ -339,17 +346,22 @@ impl People {
                 let drop = if boards { 2.0 * STEP } else { STEP };
                 let frame = stage.frame;
                 move |p: Vec3| {
-                    if boards && p.y.abs() < half {
+                    if boards && p.y.abs() < edge.half {
                         return *flat;
                     }
                     let p = frame.position + (frame.rotation * p).as_dvec3();
                     let hit = world
                         .and_then(|w| w.ground_within(p.truncate(), p.z, STEP))
-                        .filter(|h| h.z > p.z - drop);
-                    hit.map_or(*flat, |h| {
-                        let hit = p.with_z(h.z) - frame.position;
-                        (frame.rotation.inverse() * hit.as_vec3()).z
-                    })
+                        .filter(|h| h.z > p.z - drop)
+                        .map(|h| h.z);
+                    let ramp = if *id < WALKER { edge.ramp(p) } else { None };
+                    hit.into_iter()
+                        .chain(ramp)
+                        .reduce(f64::max)
+                        .map_or(*flat, |z| {
+                            let hit = p.with_z(z) - frame.position;
+                            (frame.rotation.inverse() * hit.as_vec3()).z
+                        })
                 }
             })
             .collect();
@@ -691,6 +703,30 @@ fn kind(k: WalkerKind) -> Kind {
         WalkerKind::OfficeWorker => Kind::OfficeWorker,
         WalkerKind::ConstructionWorker => Kind::ConstructionWorker,
         WalkerKind::Jogger => Kind::Jogger,
+    }
+}
+
+/// Where the floor of the player's vehicle ends.
+#[derive(Clone, Copy, Default)]
+struct Edge {
+    /// Half of the vehicle's width.
+    half: f32,
+    /// Pose of the car whose ramp is out, and the sill in the car's axes.
+    ramp: Option<((DVec3, DQuat), Vec3)>,
+}
+
+impl Edge {
+    /// Height of the ramp under a point.
+    fn ramp(&self, p: DVec3) -> Option<f64> {
+        let ((at, turn), sill) = self.ramp?;
+        let q = (turn.inverse() * (p - at)).as_vec3();
+        let out = (q.y - sill.y) * sill.y.signum();
+        let [wide, long] = RAMP;
+        if (q.x - sill.x).abs() > wide || !(0.0..long).contains(&out) {
+            return None;
+        }
+        let z = sill.z + 0.01 - out * RAMP_PITCH.tan();
+        Some((at + turn * q.with_z(z).as_dvec3()).z)
     }
 }
 
