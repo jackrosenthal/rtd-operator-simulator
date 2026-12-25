@@ -16,6 +16,7 @@
 //! # }
 //! ```
 
+mod choice;
 mod cover;
 mod grid;
 mod lanes;
@@ -36,6 +37,7 @@ use rtd_core::geo::TileId;
 use rtd_core::world::*;
 use rtd_core::{files, pack};
 
+pub use choice::{Stretch, choose_lanes};
 pub use cover::pave_strips;
 pub use lanes::LaneHit;
 pub use obstacles::{Obstacle, ObstacleKind, Obstacles, prop_size};

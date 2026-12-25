@@ -8,6 +8,7 @@ use rtd_core::curbs::{Bay, Curb, measured};
 use rtd_core::geo::project;
 use rtd_core::world::*;
 use rtd_world::surface::ribbon::Drift;
+use rtd_world::{Stretch, choose_lanes};
 
 use crate::busways;
 use crate::dem::Raster;
@@ -55,6 +56,8 @@ fn angle(a: DVec2, b: DVec2) -> f64 {
 }
 
 const CORNER: f64 = 0.5;
+/// Meters around a stop in which a bus stays in the lane at the curb.
+const AT_STOP: f64 = 60.0;
 /// Meters, for a turn at a corner.
 const RADIUS: f64 = 13.0;
 
@@ -197,20 +200,13 @@ fn bus_lanes(e: &RoadEdge, forward: bool) -> Vec<(f64, Lane)> {
     v
 }
 
-fn choose_lane(e: &RoadEdge, forward: bool, ahead: Option<(Move, f64)>, express: bool) -> f64 {
+/// The lane which a maneuver ahead or a stretch in express lanes asks for.
+fn set_lane(e: &RoadEdge, forward: bool, ahead: Option<(Move, f64)>, express: bool) -> Option<f64> {
     let lanes = bus_lanes(e, forward);
-    if lanes.is_empty() {
-        return 0.0;
-    }
     let find = |f: &dyn Fn(&Lane) -> bool| lanes.iter().rev().find(|(_, l)| f(l)).map(|l| l.0);
-    let rightmost = lanes[lanes.len() - 1].0;
+    let rightmost = lanes.last()?.0;
     let through = |l: &Lane| l.turns == 0 || l.turns & TURN_THROUGH != 0;
-    let default = || {
-        find(&|l| l.kind == LaneKind::Bus && (through(l) || l.turns == TURN_RIGHT))
-            .or_else(|| find(&|l| l.kind == LaneKind::Drive && through(l)))
-            .unwrap_or(rightmost)
-    };
-    match ahead {
+    let lane = match ahead {
         Some((Move::Left, d)) if d < 45.0 => {
             find(&|l| l.turns & TURN_LEFT != 0 && l.kind != LaneKind::Express).unwrap_or_else(
                 || {
@@ -237,9 +233,21 @@ fn choose_lane(e: &RoadEdge, forward: bool, ahead: Option<(Move, f64)>, express:
                 find(&|l| l.kind == LaneKind::Drive).unwrap_or(rightmost)
             }
         }
-        _ if express => find(&|l| l.kind == LaneKind::Express).unwrap_or_else(default),
-        _ => default(),
-    }
+        _ if express => find(&|l| l.kind == LaneKind::Express)?,
+        _ => return None,
+    };
+    Some(lane)
+}
+
+/// The lane in which a bus stays near a stop, by position in `lanes`: a bus
+/// lane, or the rightmost lane which goes on.
+fn stop_lane(lanes: &[(f64, Lane)]) -> Option<usize> {
+    let through = |l: &Lane| l.turns == 0 || l.turns & TURN_THROUGH != 0;
+    let bus = |l: &Lane| l.kind == LaneKind::Bus && (through(l) || l.turns == TURN_RIGHT);
+    let find = |f: &dyn Fn(&Lane) -> bool| lanes.iter().rposition(|(_, l)| f(l));
+    find(&bus)
+        .or_else(|| find(&|l| l.kind == LaneKind::Drive && through(l)))
+        .or(lanes.len().checked_sub(1))
 }
 
 /// Drops places where a published shape runs back a little way and then forward
@@ -546,9 +554,52 @@ pub fn bus_path(
         i = j;
     }
 
+    // Stops along the whole centerline.
+    let center: Vec<DVec2> = g
+        .iter()
+        .flat_map(|l| l.pts.iter().map(|p| p.truncate()))
+        .collect();
+    let center_cum = geom::cumulative(&center);
+    let mut leg_start = Vec::with_capacity(n + 1);
+    let mut k = 0;
+    for l in &g {
+        leg_start.push(center_cum[k]);
+        k += l.pts.len();
+    }
+    leg_start.push(center_cum[center_cum.len() - 1]);
+    let placed: Vec<Vec<f64>> = (patterns.iter())
+        .map(|stops| locate(&center, &center_cum, stops))
+        .collect();
+    let stops_at = |i: usize| {
+        let near = leg_start[i] - AT_STOP..leg_start[i + 1] + AT_STOP;
+        placed.iter().flatten().any(|s| near.contains(s))
+    };
+
+    let set: Vec<Option<f64>> = (0..n)
+        .map(|i| attr(i).and_then(|(e, f)| set_lane(e, f, ahead[i], express[i])))
+        .collect();
+    let way: Vec<Stretch> = (0..n)
+        .map(|i| {
+            let lanes = attr(i).map_or(vec![], |(e, f)| bus_lanes(e, f));
+            let off = |k: usize, to: f64| (lanes[k].0 - to).abs();
+            let keep = match set[i] {
+                Some(to) => (0..lanes.len()).min_by(|&a, &b| off(a, to).total_cmp(&off(b, to))),
+                None if stops_at(i) => stop_lane(&lanes),
+                None => None,
+            };
+            Stretch {
+                length: g[i].len,
+                through: moves[i].is_none(),
+                keep,
+                lanes,
+            }
+        })
+        .collect();
+    let chosen = choose_lanes(&way);
     let mut base: Vec<f64> = (0..n)
         .map(|i| {
-            let lane = attr(i).map_or(0.0, |(e, f)| choose_lane(e, f, ahead[i], express[i]));
+            let lane = set[i].or(chosen[i].map(|k| way[i].lanes[k].0));
+            let lane = lane.unwrap_or(0.0);
             past_bays(&g[i], lane, attr(i).is_some_and(|(e, _)| coach_bays(e)))
         })
         .collect();
@@ -592,22 +643,9 @@ pub fn bus_path(
         if forward { by } else { -by }
     };
 
-    // Stops along the whole centerline.
-    let center: Vec<DVec2> = g
-        .iter()
-        .flat_map(|l| l.pts.iter().map(|p| p.truncate()))
-        .collect();
-    let center_cum = geom::cumulative(&center);
-    let mut leg_start = Vec::with_capacity(n + 1);
-    let mut k = 0;
-    for l in &g {
-        leg_start.push(center_cum[k]);
-        k += l.pts.len();
-    }
-    leg_start.push(center_cum[center_cum.len() - 1]);
     let mut bumps: Vec<Bump> = Vec::new();
-    for stops in patterns {
-        for (s, &(p, _)) in locate(&center, &center_cum, stops).into_iter().zip(stops) {
+    for (stops, placed) in patterns.iter().zip(&placed) {
+        for (&s, &(p, _)) in placed.iter().zip(stops) {
             let i = (leg_start.partition_point(|&a| a <= s).max(1) - 1).min(n - 1);
             let Some((e, _)) = attr(i) else {
                 continue;
