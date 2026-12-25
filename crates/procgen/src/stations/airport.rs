@@ -23,6 +23,9 @@ const CEILING: f32 = 1630.9;
 const ROOF: f32 = 1631.7;
 /// Soffit over the walk, below the slats.
 const SOFFIT: f32 = 1630.2;
+/// Baked share of the sky.  Any less, and the renderer takes the hall for a tunnel,
+/// where daylight stays out.
+const SHADE: u8 = 115;
 /// Meters from the base of the buildings above to the roof.
 const DECK: f32 = 5.7;
 
@@ -188,7 +191,7 @@ pub(super) fn build(site: &mut Site) {
     for fine in [true, false] {
         let b = if fine { &mut site.near } else { &mut site.far };
         shell(b, &plan);
-        b.shaded(60, |b| {
+        b.shaded(SHADE, |b| {
             ceiling(b, p, &plan, fine);
             south(b, p, &plan, fine);
             north(b, p, &plan, fine);
@@ -236,17 +239,9 @@ fn shell(b: &mut Builder, plan: &Plan) {
         n: -top.n,
         ..top
     };
-    // `up` runs south here.
-    b.rect(
-        Surface::RoofGravel,
-        &up,
-        0.0,
-        LONG,
-        // Past the wall, so that no daylight comes in along the top.
-        -NORTH - 2.0,
-        -back,
-        0.0,
-    );
+    // Past the wall, so that no daylight comes in along the top.
+    let north = NORTH + 3.0;
+    b.rect(Surface::RoofGravel, &up, 0.0, LONG, back, north, 0.0);
     let high = ROOF - FLOOR;
     b.bar(cast, &plan.wall(back), 0.0, LONG, -2.0, high, -0.3, 0.0, 0);
     b.bar(cast, &plan.wall(NORTH), 0.0, LONG, -2.0, high, -0.3, 0.0, 0);
@@ -306,7 +301,7 @@ fn floors(site: &mut Site, plan: &Plan) {
     let walk = Skin::from(Surface::Sidewalk);
     let road = Skin::from(Surface::ConcreteRoad);
     for b in [&mut site.near, &mut site.far] {
-        b.shaded(60, |b| {
+        b.shaded(SHADE, |b| {
             for w in lines.windows(2) {
                 let (a, e) = (w[0], w[1]);
                 let mut strip = |k: usize, s: Skin| b.quad(s, [a[k], e[k], e[k + 1], a[k + 1]]);
