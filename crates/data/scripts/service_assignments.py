@@ -155,17 +155,25 @@ def page_source(title, dates):
     return f"CPTDB wiki, {title}, revision of {dates[title]}: {url}"
 
 
+def vehicle_types():
+    types = {}
+    for path in sorted((ROOT / "assets/vehicles").glob("*.toml")):
+        spec = tomllib.load(open(path, "rb"))
+        for span in spec.get("fleet_numbers", []):
+            first, _, last = span.partition("-")
+            if first.isdigit():
+                numbers = range(int(first), int(last or first) + 1)
+                types |= dict.fromkeys(numbers, spec["id"])
+    return types
+
+
 def write_fleet(period, dates):
     fleet = list(csv.DictReader(open(CPTDB / "fleet.csv")))
     seen = {
         int(r["vehicle"]): r
         for r in csv.DictReader(open(SOURCES / "observations/vehicle_garages.csv"))
     }
-    types = {}
-    for r in fleet:
-        if r["fleet"] and int(r["fleet"]) in seen:
-            types.setdefault(r["series"], seen[int(r["fleet"])]["type"])
-
+    types = vehicle_types()
     groups = collections.defaultdict(list)
     idle = collections.defaultdict(list)
     moved, retired = [], []
@@ -173,7 +181,7 @@ def write_fleet(period, dates):
     counts = collections.Counter()
     for r in fleet:
         number, listed = int(r["fleet"]), BY_NAME.get(r["garage"])
-        vehicle = types.get(r["series"], "mci-d4500ct-3600")
+        vehicle = types.get(number, "mci-d4500ct-3600")
         if r["status"] != "Active":
             retired.append(number)
             continue

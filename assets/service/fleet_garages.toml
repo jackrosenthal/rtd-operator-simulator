@@ -659,21 +659,19 @@ source = ["gtfs-rt", "cptdb-1801-1812"]
 
 [[roster]]
 vehicle = "newflyer-xd60-9300"
-numbers = [
-  "9301-9304", "9306-9310", "9312-9326", "9328", "9331-9332", "9367", "9370-9380",
-]
-garage = "east-metro"
-built = 2014
-confidence = "confirmed"
-source = ["gtfs-rt", "cptdb-9301-9380"]
-
-[[roster]]
-vehicle = "newflyer-xd60-9300"
 numbers = ["9311"]
 garage = "east-metro"
 built = 2014
 confidence = "inferred"
 source = ["cptdb-9301-9380"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300"
+numbers = ["9318"]
+garage = "east-metro"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-9301-9380"]
 
 [[roster]]
 vehicle = "newflyer-xd60-9300"
@@ -701,14 +699,6 @@ source = ["gtfs-rt", "cptdb-9301-9380"]
 
 [[roster]]
 vehicle = "newflyer-xd60-9300"
-numbers = ["9381-9386", "9388"]
-garage = "east-metro"
-built = 2015
-confidence = "confirmed"
-source = ["gtfs-rt", "cptdb-9381-9398"]
-
-[[roster]]
-vehicle = "newflyer-xd60-9300"
 numbers = ["9389-9396", "9398"]
 garage = "platte"
 built = 2015
@@ -716,7 +706,26 @@ confidence = "confirmed"
 source = ["gtfs-rt", "cptdb-9381-9398"]
 
 [[roster]]
-vehicle = "newflyer-xd60-9300"
+vehicle = "newflyer-xd60-9300-colfax"
+numbers = [
+  "9301-9304", "9306-9310", "9312-9317", "9319-9326", "9328", "9331-9332", "9367",
+  "9370-9380",
+]
+garage = "east-metro"
+built = 2014
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-9301-9380"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300-colfax"
+numbers = ["9381-9386", "9388"]
+garage = "east-metro"
+built = 2015
+confidence = "confirmed"
+source = ["gtfs-rt", "cptdb-9381-9398"]
+
+[[roster]]
+vehicle = "newflyer-xd60-9300-colfax"
 numbers = ["9401-9406"]
 garage = "east-metro"
 built = 2016

@@ -84,8 +84,8 @@ earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 id = "3L"
 division = "east-metro"
 divisions = { weekday = ["east-metro"] }
-vehicles = ["newflyer-xd60-9300", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "gillig-lf40-6500"]
+vehicles = ["gillig-lf40-6000", "newflyer-xd60-9300-colfax"]
+alternates = ["newflyer-xd60-9300", "gillig-lf40-6300", "gillig-lf40-6500"]
 confidence = "confirmed"
 vehicle_confidence = "confirmed"
 source = ["gtfs-rt", "cptdb"]
@@ -195,7 +195,7 @@ earlier_contracts = ["g24-2014", "g27-2016", "g29-2019"]
 id = "15"
 division = "east-metro"
 divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
-vehicles = ["newflyer-xd60-9300"]
+vehicles = ["newflyer-xd60-9300-colfax"]
 alternates = []
 confidence = "confirmed"
 vehicle_confidence = "confirmed"
@@ -205,7 +205,7 @@ source = ["gtfs-rt", "cptdb"]
 id = "15L"
 division = "east-metro"
 divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
-vehicles = ["newflyer-xd60-9300"]
+vehicles = ["newflyer-xd60-9300-colfax"]
 alternates = []
 confidence = "confirmed"
 vehicle_confidence = "confirmed"
@@ -527,7 +527,7 @@ id = "65"
 division = "east-metro"
 divisions = { weekday = ["east-metro", "denver-north", "platte"], saturday = ["east-metro"], sunday = ["commerce-city"] }
 vehicles = ["gillig-lf40-6500", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6300", "newflyer-xd60-9300"]
+alternates = ["gillig-lf40-6300", "newflyer-xd60-9300-colfax"]
 confidence = "inferred"
 vehicle_confidence = "confirmed"
 cptdb = { weekday = ["denver-north"], saturday = ["commerce-city", "east-metro", "denver-north"] }
@@ -844,8 +844,8 @@ source = ["gtfs-rt", "cptdb"]
 id = "169L"
 division = "east-metro"
 divisions = { weekday = ["east-metro"], saturday = ["east-metro", "platte"], sunday = ["east-metro"] }
-vehicles = ["newflyer-xd60-9300", "gillig-lf40-6000"]
-alternates = ["gillig-lf40-6500", "gillig-lf40-6300"]
+vehicles = ["newflyer-xd60-9300-colfax", "gillig-lf40-6000"]
+alternates = ["newflyer-xd60-9300", "gillig-lf40-6500", "gillig-lf40-6300"]
 confidence = "confirmed"
 vehicle_confidence = "confirmed"
 source = ["gtfs-rt", "cptdb"]
@@ -1095,7 +1095,7 @@ id = "AT"
 division = "east-metro"
 divisions = { weekday = ["east-metro"], saturday = ["east-metro", "platte"], sunday = ["east-metro", "platte"] }
 vehicles = ["mci-d4500cl-1500"]
-alternates = ["newflyer-xd60-9300", "mci-d4500ct-3600"]
+alternates = ["newflyer-xd60-9300-colfax", "mci-d4500ct-3600"]
 confidence = "inferred"
 vehicle_confidence = "confirmed"
 cptdb = { weekday = ["east-metro", "platte"] }
@@ -1107,7 +1107,7 @@ id = "ATA"
 division = "east-metro"
 divisions = { weekday = ["east-metro"], saturday = ["east-metro"], sunday = ["east-metro"] }
 vehicles = ["mci-d4500cl-1500"]
-alternates = ["mci-d4500ct-3600", "newflyer-xd60-9300"]
+alternates = ["mci-d4500ct-3600"]
 confidence = "inferred"
 vehicle_confidence = "confirmed"
 cptdb = { weekday = ["east-metro", "platte"], saturday = ["east-metro", "platte"], sunday = ["east-metro", "platte"] }
