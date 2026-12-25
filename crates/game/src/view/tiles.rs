@@ -37,6 +37,7 @@ use rustc_hash::FxHashMap;
 use super::bars::Bars;
 use super::clocks::Clocks;
 use super::departures;
+use super::doors::Doors;
 use super::outdoors::Outdoors;
 use super::parked::Room;
 use super::signals::Signals;
@@ -152,9 +153,12 @@ struct Dressing {
     /// Street lamps, and whether they are on.
     lamps: Vec<InstanceId>,
     glowing: bool,
+    /// Panes with daylight behind, and how bright they are.
+    daylight: (Vec<InstanceId>, f32),
     lights: Vec<Light>,
     shining: Vec<LightId>,
     signals: Signals,
+    doors: Doors,
     clocks: Clocks,
     rests: Vec<Rest>,
     screens: Vec<Screen>,
@@ -1004,6 +1008,15 @@ impl Tiles {
         all.filter_map(|(id, e)| Some((*id, e.room.as_ref()?)))
     }
 
+    /// Opens doors for `people` on foot.
+    pub fn open_doors(&mut self, scene: &mut Scene, people: &[DVec3], dt: f32) {
+        for e in self.entries.values_mut() {
+            if let Some(s) = &mut e.scenery {
+                s.doors.update(scene, people, dt);
+            }
+        }
+    }
+
     /// Everything on the street which waiting riders use, when that changed.
     pub fn fixtures(&mut self) -> Option<Vec<Fixture>> {
         std::mem::take(&mut self.refurnished).then(|| {
@@ -1014,6 +1027,7 @@ impl Tiles {
                         RestKind::Seat => FixtureKind::Seat,
                         RestKind::Wall => FixtureKind::Wall,
                         RestKind::Can => FixtureKind::Can,
+                        RestKind::Door => FixtureKind::Door,
                     },
                     pos: r.pos,
                     facing: r.heading,
@@ -1188,8 +1202,16 @@ impl Tiles {
                 scene.instance_mut(land).emissive = share;
             }
         }
+        let day = props::daylight(sun);
         for (id, e) in &mut self.entries {
             let Some(s) = &mut e.scenery else { continue };
+            let (panes, shown) = &mut s.daylight;
+            if (day - *shown).abs() > 0.02 {
+                *shown = day;
+                for &pane in panes.iter() {
+                    scene.instance_mut(pane).emissive = day;
+                }
+            }
             let when = kit::Rng::at(id.x as f32, id.y as f32).range(LAMPS[0], LAMPS[1]);
             let dark = sun < when;
             if dark != s.glowing {
@@ -1411,7 +1433,12 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
             .collect(),
         lamps: s.furniture.lamps.iter().map(|&l| instances[l]).collect(),
         glowing: false,
+        daylight: (
+            s.furniture.daylight.iter().map(|&l| instances[l]).collect(),
+            1.0,
+        ),
         signals: Signals::new(&s.furniture, &instances),
+        doors: Doors::new(&s.furniture.doors, &instances, scene),
         clocks: Clocks::new(s.furniture.clocks, s.furniture.boards),
         rests: s.furniture.rests,
         screens: s.furniture.screens,

@@ -22,10 +22,10 @@ pub(super) const NORTHEAST: Vec2 = Vec2::new(0.70911, 0.70509);
 
 pub(super) const FLOOR: f32 = 1575.3;
 /// Inner faces of the walls between the hall and the bus lanes.
-pub(super) const WALLS: [f32; 2] = [17.6, 40.4];
+pub(super) const WALLS: [f32; 2] = [21.0, 36.0];
 pub(super) const ENDS: [f32; 2] = [90.0, 350.0];
-/// Edges of the bus lanes.
-pub(super) const CURBS: [f32; 2] = [13.8, 44.2];
+/// Edges of the bus lanes in the map, 3.5 m from the ways.
+pub(super) const CURBS: [f32; 2] = [15.5, 41.7];
 /// Wewatta Street, which crosses above.
 pub(super) const STREET: f32 = 1581.6;
 
@@ -83,7 +83,7 @@ fn along(p: Vec2) -> Vec2 {
 /// In the bus concourse, or the bus lanes on either side.
 pub(super) fn inside(p: Vec2) -> bool {
     let q = along(p);
-    (ENDS[0] - 8.0..ENDS[1] + 8.0).contains(&q.x) && (10.0..48.0).contains(&q.y)
+    (ENDS[0] - 8.0..ENDS[1] + 8.0).contains(&q.x) && (6.0..51.0).contains(&q.y)
 }
 
 /// On the floor of the bus concourse or of the bus lanes, below the street.

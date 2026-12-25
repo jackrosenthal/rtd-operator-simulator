@@ -58,6 +58,8 @@ pub struct Furniture {
     pub always: Vec<Light>,
     /// Instances whose `emissive` is 0 by day and 1 at night.
     pub lamps: Vec<usize>,
+    /// Instances whose `emissive` follows [`daylight`].
+    pub daylight: Vec<usize>,
     pub signals: Vec<SignalHead>,
     pub gates: Vec<CrossingGate>,
     pub trees: Vec<usize>,
@@ -68,6 +70,7 @@ pub struct Furniture {
     pub clocks: Vec<Clock>,
     pub boards: Vec<Boards>,
     pub bystanders: Vec<Bystander>,
+    pub doors: Vec<Door>,
 }
 
 impl Furniture {
@@ -86,6 +89,22 @@ impl Furniture {
     }
 }
 
+/// From 0, night, to 1, for the height of the sun as the sine of the angle.
+pub fn daylight(sun: f32) -> f32 {
+    ((sun + 0.1) / 0.3).clamp(0.0, 1.0)
+}
+
+/// Leaf which people push open.
+#[derive(Clone, Copy, Debug)]
+pub struct Door {
+    /// Hinged at the instance's origin, and shut.
+    pub leaf: usize,
+    /// Middle of the way through.
+    pub sill: DVec3,
+    /// 1 to open counterclockwise from above, or -1.
+    pub turn: f32,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Rest {
     pub kind: RestKind,
@@ -102,6 +121,8 @@ pub enum RestKind {
     /// Room for one with the back to a wall.
     Wall,
     Can,
+    /// Way through the wall between a hall and the curb, which the heading faces.
+    Door,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

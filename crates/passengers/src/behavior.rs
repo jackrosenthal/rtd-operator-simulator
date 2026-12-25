@@ -778,9 +778,11 @@ impl World {
             // The ambulance stands behind.
             side = -1.0;
         }
-        let curb = (pos.truncate() - left * 1.6).extend(pos.z);
-        r.plan.path = VecDeque::from([curb, curb + (along * side * far).extend(0.0)]);
         r.plan.phase = Phase::Leaving;
+        let curb = (pos.truncate() - left * 1.6).extend(pos.z);
+        let path = VecDeque::from([curb, curb + (along * side * far).extend(0.0)]);
+        let path = self.indoors(pos, side * far).unwrap_or(path);
+        self.riders[i].plan.path = path;
     }
 
     fn approach_stop(&mut self, i: usize, c: Option<usize>, dt: f32) {

@@ -29,6 +29,7 @@ use crate::clocks::{Digits, Style};
 use crate::kit::{Frame, bounding_box, contains, edge_distance, rgb, ring, segment};
 use crate::palette::{Lamp, Palette};
 use crate::props::{Item, Site};
+pub(crate) use concourse::door_leaf;
 pub use garages::{Stall, stalls};
 pub(crate) use stops::title;
 

@@ -240,9 +240,13 @@ fn main() -> Result<()> {
                     (scene.add(Instance::new(mesh, Transform::at(origin))), mesh)
                 })
                 .collect();
-            let dark = scene.environment.celestial().sun.z < -0.02;
+            let sun = scene.environment.celestial().sun.z;
+            let dark = sun < -0.02;
             for &l in &place.lamps {
                 scene.instance_mut(l).emissive = dark as u8 as f32;
+            }
+            for &pane in &place.daylight {
+                scene.instance_mut(pane).emissive = props::daylight(sun);
             }
             let now = now(&scene, &args.date)?;
             for s in &mut place.stands {
@@ -484,6 +488,7 @@ impl World {
 struct Populated {
     meshes: Vec<MeshHandle>,
     lamps: Vec<InstanceId>,
+    daylight: Vec<InstanceId>,
     /// Lit after dark.
     lights: Vec<Light>,
     clocks: Vec<Clock>,
@@ -522,7 +527,7 @@ fn populate(
             .collect()
     });
     let up = world.library.palette.uploader();
-    let (mut handles, mut lamps) = (Vec::new(), Vec::new());
+    let (mut handles, mut lamps, mut daylight) = (Vec::new(), Vec::new(), Vec::new());
     let (mut lights, mut clocks) = (Vec::new(), Vec::new());
     let mut boards = Vec::new();
     let (mut bytes, mut own, mut worst) = (0, 0, Vec::new());
@@ -530,6 +535,7 @@ fn populate(
         worst.push((took, *id));
         let instances = furniture.populate(scene);
         lamps.extend(furniture.lamps.iter().map(|&l| instances[l]));
+        daylight.extend(furniture.daylight.iter().map(|&l| instances[l]));
         lights.extend(furniture.lights);
         clocks.extend(furniture.clocks);
         boards.extend(furniture.boards);
@@ -647,6 +653,7 @@ fn populate(
     Ok(Populated {
         meshes: handles,
         lamps,
+        daylight,
         lights,
         clocks,
         boards,

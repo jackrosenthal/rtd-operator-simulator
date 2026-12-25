@@ -70,6 +70,10 @@ pub enum Item {
     Settee {
         back: bool,
     },
+    /// Leaf of a door in that hall, from the hinge along the heading.
+    HallDoor,
+    /// Glass overhead with daylight behind, 1 m along the heading and to the left.
+    Pane,
     TrashCan,
     /// Slatted drum by the curbs of Colfax and Broadway: bright blue and open, or
     /// dark green with a dome.
@@ -281,6 +285,7 @@ impl Item {
             | Item::Bend { .. } => &[0.04, 0.008],
             Item::GateMast | Item::GateFlashers | Item::GateArm(_) => &[0.05, 0.006],
             Item::TreeBed { .. } | Item::WheelStop => &[0.03],
+            Item::Settee { .. } => &[0.1, 0.012],
             _ => &[0.04, 0.012],
         }
     }
@@ -802,6 +807,14 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
         }
         Item::Bench => bench(b, p, fine),
         Item::Settee { back } => settee(b, p, back, fine),
+        Item::HallDoor => {
+            let f = Frame::wall(Vec3::ZERO, Vec3::X);
+            crate::stations::door_leaf(b, p, &f, [0.0, 0.96], fine);
+        }
+        Item::Pane => {
+            let corners = [Vec3::ZERO, Vec3::Y, Vec3::X + Vec3::Y, Vec3::X];
+            b.quad(p.lamp(Lamp::PanelWhite), corners);
+        }
         Item::TicketMachine => transit::ticket_machine(b, p, fine),
         Item::Validator => transit::validator(b, p, fine),
         Item::ShelterVault(ad) => transit::vault(b, p, ad, fine),
@@ -1672,7 +1685,7 @@ fn bench(b: &mut Builder, p: &Palette, fine: bool) {
 const SETTEE: f64 = 1.0;
 
 fn settee(b: &mut Builder, p: &Palette, back: bool, fine: bool) {
-    let s = p.painted(rgb(0x43454a));
+    let s = p.painted(rgb(0x5b5e63));
     let f = Frame::facing(Vec3::ZERO, 0.0);
     let half = SETTEE as f32;
     let both = |b: &mut Builder, q: [Vec3; 4]| {

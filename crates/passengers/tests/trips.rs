@@ -1,8 +1,8 @@
 //! Whole trips with the scripted driver.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use glam::DVec3;
+use glam::{DVec2, DVec3};
 use rtd_core::assets;
 use rtd_core::network::{Mode, Network, StopIx};
 use rtd_core::pack;
@@ -711,6 +711,41 @@ fn nobody_sits_where_no_seat_is() {
     waiting.world.set_fixtures(Vec::new());
     let mut all = waiting.world.waiting(waiting.site);
     assert!(all.all(|r| r.rests().is_none()));
+}
+
+#[test]
+fn riders_go_to_benches_in_a_hall_through_the_door() {
+    let mut waiting = Waiting::new();
+    let plan = sample_plan(START);
+    let stop = &plan.stops[0];
+    let along = DVec2::from_angle(stop.heading);
+    let sill = stop.pos - (along.perp() * 8.0).extend(0.0);
+    let place = |f: f64, inside: f64| sill + (along * f - along.perp() * inside).extend(0.0);
+    let door = Fixture {
+        kind: FixtureKind::Door,
+        pos: sill,
+        facing: stop.heading + std::f64::consts::FRAC_PI_2,
+    };
+    let seats = (0..8).map(|i| seat(place(f64::from(i) - 9.0, 2.0)));
+    waiting.world.set_fixtures(seats.chain([door]).collect());
+    let inside = |p: DVec3| (sill - p).truncate().dot(along.perp()) > 0.0;
+    let mut before: HashMap<RiderId, DVec3> = HashMap::new();
+    let mut crossed = 0;
+    for _ in 0..3000 {
+        waiting.pass(0.1);
+        for r in waiting.world.waiting(waiting.site) {
+            let Place::Ground { pos, .. } = r.place else {
+                continue;
+            };
+            let last = before.insert(r.id, pos);
+            if last.is_some_and(|p| inside(p) != inside(pos)) {
+                crossed += 1;
+                let away = (pos - sill).truncate().dot(along).abs();
+                assert!(away < 0.4, "{away} m from the door");
+            }
+        }
+    }
+    assert!(crossed > 0);
 }
 
 #[test]
