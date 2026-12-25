@@ -20,7 +20,7 @@ pub fn level(roads: &mut Roads) -> usize {
             .edges
             .iter()
             .enumerate()
-            .filter(|(_, e)| e.attr.bridge && e.attr.class.drivable())
+            .filter(|(_, e)| e.attr.class.drivable())
             .map(|(i, e)| (i as u32, &e.pts[..])),
     );
     let beside = |p: DVec2, dir: DVec2, z: f64| {
@@ -34,7 +34,9 @@ pub fn level(roads: &mut Roads) -> usize {
                 let half = f64::from(e.attr.width()) / 2.0;
                 let (gap, curb) = (d - half, top - CROWN * half + CURB);
                 let along = (s.b - s.a).normalize_or_zero().dot(dir).abs() > 0.94;
-                (along && gap < ASIDE && (top - z).abs() < 3.0).then_some((gap, curb))
+                // The sidewalk's bridge may start before the road's.
+                let far = if e.attr.bridge { 3.0 } else { 1.0 };
+                (along && gap < ASIDE && (top - z).abs() < far).then_some((gap, curb))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|b| b.1)

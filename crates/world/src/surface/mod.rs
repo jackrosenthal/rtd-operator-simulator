@@ -253,11 +253,12 @@ impl SurfaceBuilder {
                     let (a, b) = (ribbon::xy(w[0]) - origin, ribbon::xy(w[1]) - origin);
                     let d = b - a;
                     let t = ((q - a).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
-                    let past = q.distance(a + d * t) - o.width() as f64 / 2.0;
+                    let half = o.width() as f64 / 2.0;
+                    let past = q.distance(a + d * t) - half;
                     let road = w[0][2] as f64 + (w[1][2] - w[0][2]) as f64 * t;
                     let beside = d.normalize_or_zero().dot(dir).abs() > 0.9 && past > -0.5;
                     if beside && past < gap && (road - z).abs() < 5.0 {
-                        (gap, top) = (past, road + CURB);
+                        (gap, top) = (past, road - CROWN * half + CURB);
                     }
                 }
             }
