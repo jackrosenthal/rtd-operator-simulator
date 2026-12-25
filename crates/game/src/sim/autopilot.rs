@@ -1213,17 +1213,19 @@ impl Autopilot {
             // A bus too close to stop on yellow clears the intersection.
             Aspect::Red => speed * speed / (2.0 * 3.5) < left + 1.0,
             Aspect::Yellow | Aspect::YellowArrow => {
-                let need = speed * speed / (2.0 * left.max(0.1));
+                let need = |room: f64| speed * speed / (2.0 * room.max(0.1));
                 let late = left > speed * YELLOW;
-                let most = match late {
+                let halts = match late {
                     // Nobody changes their mind while braking.
-                    _ if self.halting.is_some_and(|l| (l - light.line).abs() < 5.0) => 3.5,
-                    true => 2.6,
-                    false => 1.8,
+                    _ if self.halting.is_some_and(|l| (l - light.line).abs() < 5.0) => {
+                        need(left) < 3.5
+                    }
+                    true => need(left) < 2.6,
+                    // The brakes take half a second to bite.
+                    false => need(left - 1.0 - 0.5 * speed) < 1.8,
                 };
-                let stop = need < most;
-                self.halting = stop.then_some(light.line);
-                stop
+                self.halting = halts.then_some(light.line);
+                halts
             }
             Aspect::FlashingRed => speed > 0.2 || comes(false),
             _ => full || left < 25.0 && must_yield && comes(true),
