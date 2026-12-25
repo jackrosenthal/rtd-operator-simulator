@@ -14,6 +14,7 @@ use glam::{DVec2, FloatExt};
 use rayon::prelude::*;
 use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{RTree, RTreeObject};
+use rtd_core::curbs::measured;
 use rtd_core::geo::{TILE_SIZE, TileId};
 use rtd_core::network::Mode;
 use rtd_core::pack;
@@ -89,12 +90,11 @@ struct Env<'a> {
 
 impl Env<'_> {
     fn on_street(&self, p: DVec2, margin: f64) -> bool {
-        self.streets
-            .locate(geom::around(p, 16.0 + margin))
-            .any(|s| {
-                let half = self.input.roads.edges[s.id as usize].attr.width() as f64 / 2.0;
-                geom::seg_dist(p, s.a, s.b).0 < half + margin
-            })
+        let mut near = self.streets.locate(geom::around(p, 16.0 + margin));
+        near.any(|s| {
+            let half = self.input.roads.edges[s.id as usize].attr.width() as f64 / 2.0;
+            geom::seg_dist(p, s.a, s.b).0 < half + margin
+        }) || measured().slabs.iter().any(|s| geom::contains(&s.ring, p))
     }
 
     /// Meters which trunks and poles keep from the curb face.  Most stand 2 ft
