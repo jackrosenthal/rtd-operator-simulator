@@ -2145,17 +2145,29 @@ impl Traffic {
     /// Whether two drivers stand side by side where lanes join, and this one
     /// squeezes past first.
     fn wedged(&self, i: usize, a: &Ahead) -> bool {
+        /// Meters.
+        const SQUEEZE: f64 = 0.5;
         let Owner::Vehicle(j) = a.owner else {
             return false;
         };
         // Nose to tail, a small gap is no jam.
         let near = if a.facing < 0.9 { 3.0 } else { 0.5 };
         let turn = (self.ticks / 100).is_multiple_of(2);
-        let (d, o) = (&self.drivers[i], &self.drivers[j as usize]);
+        let (v, d, o) = (
+            &self.vehicles[i],
+            &self.drivers[i],
+            &self.drivers[j as usize],
+        );
+        // Opposite lanes which overlap a little: they squeeze past each other.
+        let half = v.sections[0].width / 2.0;
+        let overlap = a.left.min(d.aside + half) - a.right.max(d.aside - half);
+        let brushes = a.facing < -0.7 && overlap < SQUEEZE;
         a.gap < near
-            && turn == (i < j as usize)
             && o.still > 4.0
-            && (o.cause == Cause::Behind(Owner::Vehicle(i as u32)) || d.cause == Cause::Touching)
+            && (brushes
+                || turn == (i < j as usize)
+                    && (o.cause == Cause::Behind(Owner::Vehicle(i as u32))
+                        || d.cause == Cause::Touching))
     }
 
     /// Whether the driver of something in the way has no plan to move soon.
