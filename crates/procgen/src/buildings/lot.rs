@@ -264,6 +264,9 @@ pub fn lots<'a>(
                     });
                 let rise = [0.0, 0.25, 0.5, 0.75, 1.0]
                     .map(|t| ground(a.lerp(b, t) + o + n * 0.5) - l.src.base);
+                // Ramps of bus tunnels dive under the walls of stations.
+                let ends = rise[0].min(rise[4]);
+                let rise = rise.map(|r| if r < ends - 3.0 { ends } else { r });
                 let high = rise.into_iter().fold(0.0, f32::max).min(3.0);
                 let low = rise.into_iter().fold(0.0, f32::min).max(-6.0);
                 if outside {
