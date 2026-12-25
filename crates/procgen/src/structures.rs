@@ -383,8 +383,9 @@ pub(crate) fn solids(
                     let z = [q.a.z.min(q.b.z), q.a.z.max(q.b.z) + PARAPET];
                     add(mid(q.a, q.ia), mid(q.b, q.ib), 0.14, z);
                 }
-                // Piers stay out, since the ways to Denver Airport Station have turns
-                // too tight for a bus beside those.
+                // TODO: Add the piers once the map's ways to Denver Airport Station
+                // are right.  Those ways turn too tightly for a bus beside a pier.
+                // Test with the AB1, the AT, and the 104L to the airport.
                 let within = |c: &&Mouth| inside(c.p.as_dvec2()) && works.walled(c);
                 for c in ways.mouths.iter().filter(within) {
                     let at = |x: f32| c.p + c.out.perp() * x - c.out * 0.7;
