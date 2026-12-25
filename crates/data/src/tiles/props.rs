@@ -494,11 +494,16 @@ fn survey(mut posts: Vec<Post>, poles: &[Pole]) -> Vec<Post> {
     posts
 }
 
-/// Steps a post outward until it clears the pavement.
+/// Steps a post outward, and then along the street, until it clears the pavement
+/// and the sides of buses.
 fn off_pavement(env: &Env, p: DVec2, out: DVec2) -> DVec2 {
-    (0..8)
-        .map(|k| p + out * k as f64)
-        .find(|q| !env.on_street(*q, 0.4))
+    /// Meters from the middle of a bus.
+    const CLEAR: f64 = 1.9;
+    let along = geom::left(out);
+    [0.0, -3.0, 3.0, -6.0, 6.0]
+        .iter()
+        .flat_map(|s| (0..8).map(move |k| p + along * *s + out * k as f64))
+        .find(|q| !env.on_street(*q, 0.4) && !env.in_view(*q, CLEAR))
         .unwrap_or(p)
 }
 
