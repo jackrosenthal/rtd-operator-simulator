@@ -559,3 +559,43 @@ to = [39.828030, -104.997120]
 lanes = ">shoulder 1.2 >drive 3.6 >drive 3.6 >drive 3.6 >drive 3.6 >shoulder 3.1"
 source = "DRAPP"
 place = "Eastbound from the Pecos Street ramp to the end of the left lane"
+
+[[lanes]]
+street = "North Josephine Street"
+from = [39.780515, -104.958150]
+to = [39.780655, -104.958170]
+lanes = ">drive 3.2 >drive 3.3 >drive 3.4 >shoulder 2.3"
+source = "DRAPP"
+place = "Corner of the bridge over I-70 at 46th Avenue"
+
+[[lanes]]
+street = ""
+from = [39.755252, -104.997769]
+to = [39.754872, -104.997592]
+lanes = ">shoulder 2.0 >express 3.7 >shoulder 2.7"
+source = "DRAPP"
+place = "Ramp from the I-25 HOV lanes past the busway to Union Station"
+
+[[lanes]]
+street = ""
+from = [39.797930, -105.081288]
+to = [39.798285, -105.081287]
+lanes = ">shoulder 1.2 >drive 3.6 >shoulder 3.0"
+source = "DRAPP"
+place = "Olde Town Arvada Station, busway beside the garage"
+
+[[lanes]]
+street = ""
+from = [39.798300, -105.081280]
+to = [39.798500, -105.080800]
+lanes = ">shoulder 1.2 >drive 3.6 >shoulder 3.0"
+source = "DRAPP"
+place = "Olde Town Arvada Station, busway beside the garage"
+
+[[lanes]]
+street = ""
+from = [39.798805, -105.079270]
+to = [39.798450, -105.079270]
+lanes = ">shoulder 2.5 >drive 3.6 >shoulder 0.4"
+source = "DRAPP"
+place = "Olde Town Arvada Station, busway south of the garage"
