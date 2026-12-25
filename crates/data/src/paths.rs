@@ -382,6 +382,14 @@ struct Control {
 /// A bus which stands in a bay steers out from there.
 const AXLE: f64 = 2.4;
 
+/// Meters of straight way for a bus which stands where a trip begins.
+const LENGTH: f64 = 19.0;
+
+/// Whether buses wait beside the lane of a busway.
+fn gate_lane(e: &RoadEdge) -> bool {
+    e.class == RoadClass::Busway && e.lanes.iter().any(|l| l.kind == LaneKind::Parking)
+}
+
 /// How a bus gets to a stop beside the lane.
 enum Way {
     /// Along the curb for this many meters.
@@ -704,9 +712,11 @@ pub fn bus_path(
             };
             if (right > 0.5 || busways::platform(e)) && (0.1..7.0).contains(&shift) {
                 // Bays follow closely, and buses pass those which stand there.
-                let bay = e.class == RoadClass::Busway
-                    && e.lanes.iter().any(|l| l.kind == LaneKind::Parking);
-                let (far, near) = if bay { (24.0, 7.0) } else { (36.0, 14.0) };
+                let (far, near) = if gate_lane(e) {
+                    (24.0, 7.0)
+                } else {
+                    (36.0, 14.0)
+                };
                 let (far, near) = to_curb(far, near);
                 bumps.push(Bump::new(s, s, shift, far, Way::Curb(near)));
             }
@@ -865,6 +875,11 @@ pub fn bus_path(
     };
     if let Some(bay) = end(false).filter(at_stop).filter(|b| !above(b)) {
         back_up(&mut ctl, bay);
+    } else if attr(0).is_some_and(|(e, _)| gate_lane(e))
+        && bumps.first().is_some_and(|b| b.at < 1.0)
+        && let Some(&Control { p, leg, .. }) = ctl.first()
+    {
+        stand(&mut ctl, p, g[0].start_dir, STEP, leg);
     }
     // A path cut to a small build may end far from the last stop.
     let near = |b: &&Bay| ctl.last().is_some_and(|c| c.p.distance(b.front) < 200.0);
@@ -922,7 +937,6 @@ fn past_bays(leg: &LegGeom, lane: f64, coaches: bool) -> f64 {
 /// Begins the way at a bay a bus length before the stop, so that the bus stands
 /// at the angle of the bay.
 fn back_up(ctl: &mut Vec<Control>, bay: &Bay) {
-    const LENGTH: f64 = 19.0;
     let ahead = |c: &Control| (c.p - bay.front).dot(bay.along);
     // The lane may begin a little farther back.
     let Some(first) = ctl.first().copied().filter(|c| ahead(c) > -LENGTH - 5.0) else {
@@ -930,20 +944,27 @@ fn back_up(ctl: &mut Vec<Control>, bay: &Bay) {
     };
     let from = ctl.iter().position(|c| ahead(c) > -AXLE + 0.8);
     let from = from.unwrap_or(0);
-    let next = ctl[from];
-    let far = ctl[(from + 8).min(ctl.len() - 1)];
-    let grade = (far.z - next.z) / far.p.distance(next.p).max(5.0);
     ctl.drain(..from);
-    let count = ((LENGTH - AXLE) / STEP).ceil() as usize;
+    stand(ctl, bay.front, bay.along, AXLE, first.leg);
+}
+
+/// Begins the way with a straight line `along` a standing bus, from the rear to
+/// `reach` meters behind the front.
+fn stand(ctl: &mut Vec<Control>, front: DVec2, along: DVec2, reach: f64, leg: usize) {
+    let next = ctl[0];
+    let far = ctl[8.min(ctl.len() - 1)];
+    let grade = (far.z - next.z) / far.p.distance(next.p).max(5.0);
+    let count = ((LENGTH - reach) / STEP).ceil() as usize;
     let behind = (0..=count).rev().map(|k| {
-        let back = AXLE + (LENGTH - AXLE) * k as f64 / count as f64;
+        let back = reach + (LENGTH - reach) * k as f64 / count as f64;
         Control {
-            p: bay.front - bay.along * back,
+            p: front - along * back,
             z: next.z - grade * back,
+            leg,
             corner: 0.0,
             tight: true,
             stands: true,
-            ..first
+            ..next
         }
     });
     ctl.splice(0..0, behind);
