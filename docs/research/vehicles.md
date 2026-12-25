@@ -384,6 +384,15 @@ door and the upright is about 9 cm, where the latch sits.
   when they need more time, and to load the bicycle themselves.
   **C** [sticker][bike-sticker]
 - Other routes keep the front rack.  **C** [RTD][bikes-on-buses]
+- 51 buses of East Metro Garage have racks inside: 9301-9304, 9306-9310,
+  9312-9317, 9319-9326, 9328, 9331-9332, 9367, 9370-9386, 9388, and 9401-9406.
+  Each ran between 181 and 763 observed trips on Routes 15 and 15L since
+  September 27, 2026.  The same buses also run some trips of Routes 3L, 20, 43,
+  65, 169L, and AT.  **I**
+- Two bicycles fit, on stands across from the rear door, in place of three pairs
+  of seats.  **I**
+- With both stands taken, a customer with a bicycle waits for the next bus, since
+  RTD allows no bicycle elsewhere inside.  **I**
 - Not found: the number of bicycles inside, the seats removed, the exact place,
   and what the operator does when the rack is full.
 
