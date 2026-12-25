@@ -351,7 +351,7 @@ pub fn build(
     })
 }
 
-/// The parapets, piers, and walls which `build` draws.
+/// The parapets and walls which `build` draws.
 pub(crate) fn solids(
     b: &SurfaceBuilder,
     sheets: &[Sheet],
@@ -383,13 +383,8 @@ pub(crate) fn solids(
                     let z = [q.a.z.min(q.b.z), q.a.z.max(q.b.z) + PARAPET];
                     add(mid(q.a, q.ia), mid(q.b, q.ib), 0.14, z);
                 }
-                for p in ways.lines.iter().flat_map(|l| columns(l, ground)) {
-                    for q in &p.spots {
-                        if let Some((z, _)) = ground.ground(*q) {
-                            add(*q, *q, p.radius(), [z, p.top]);
-                        }
-                    }
-                }
+                // Piers stay out, since the ways to Denver Airport Station have turns
+                // too tight for a bus beside those.
                 let within = |c: &&Mouth| inside(c.p.as_dvec2()) && works.walled(c);
                 for c in ways.mouths.iter().filter(within) {
                     let at = |x: f32| c.p + c.out.perp() * x - c.out * 0.7;
