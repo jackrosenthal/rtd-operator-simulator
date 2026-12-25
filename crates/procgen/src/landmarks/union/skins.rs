@@ -36,8 +36,8 @@ pub struct Skins {
     pub canopy: Skin,
     /// Clear panes in front of a modeled room.
     pub pane: Skin,
-    /// Polished granite under the fountain's film of water.
-    pub wet: Skin,
+    /// Slabs of the fountain, wet or dry, tinted per vertex.
+    pub pad: Skin,
     /// Gray granite slabs, tinted per vertex.
     pub slab: Skin,
     /// Channel letters: orange enamel with a glow at night.
@@ -175,6 +175,10 @@ const TILE: f32 = 2.64;
 /// Meters per repeat of [`plaza`].
 pub const PLAZA: f32 = 3.6;
 const SEAM: f32 = 2.4;
+/// Length and depth of a slab of the fountain.
+pub const SLAB: [f32; 2] = [1.5, 1.0];
+/// Meters per repeat of [`pad`]: two slabs by three.
+const PAD: f32 = 3.0;
 
 fn ashlar(banded: bool) -> [Image; 2] {
     paint(1024, ASHLAR, |uv| {
@@ -276,6 +280,25 @@ pub fn plaza() -> [Image; 2] {
     })
 }
 
+/// Granite with a thermal finish.
+fn pad() -> [Image; 2] {
+    paint(1024, PAD, |uv| {
+        let to_joint = |x: f32, unit: f32| {
+            let x = (x * PAD / unit).fract();
+            x.min(1.0 - x) * unit
+        };
+        let d = to_joint(uv.x, SLAB[0]).min(to_joint(uv.y, SLAB[1]));
+        let joint = 1.0 - smooth(0.002, 0.006, d);
+        let swirl = rough(uv, 7, 5, 71);
+        let speck = unit((uv.x * 1024.0) as i64, (uv.y * 1024.0) as i64, 72);
+        let k = (0.86 + 0.2 * swirl) * (0.93 + 0.08 * speck) * (1.0 - 0.25 * joint);
+        Texel {
+            color: Vec3::splat(k),
+            height: 0.003 * swirl + 0.0002 * speck - 0.001 * joint,
+        }
+    })
+}
+
 fn seam() -> [Image; 2] {
     paint(512, SEAM, |uv| {
         let x = (uv.x * 6.0).fract();
@@ -290,7 +313,8 @@ fn seam() -> [Image; 2] {
 }
 
 impl Skins {
-    pub fn new(m: &Materials) -> Self {
+    /// `flows` while water runs over the fountain.
+    pub fn new(m: &Materials, flows: bool) -> Self {
         let image = |name: &str, tint: u32, roughness: f32, make: fn() -> [Image; 2]| -> Skin {
             m.custom(name, |up| {
                 let [color, normal] = make();
@@ -357,7 +381,12 @@ impl Skins {
                 ..Material::plain(srgb(0x93a9a0), 0.3)
             }),
             pane: plain("union-pane", &|_| glass(0x9fb4c4, 0.2, 0.03)),
-            wet: image("union-wet", 0xffffff, 0.16, carved),
+            // Smoother stone would mirror the plaza and each lamp.
+            pad: if flows {
+                image("union-pad-wet", 0xffffff, 0.42, pad)
+            } else {
+                image("union-pad-dry", 0xffffff, 0.85, pad)
+            },
             slab: image("union-slab", 0xffffff, 0.62, carved),
             letter: plain("union-letter", &|_| Material {
                 emissive: srgb(0xff2408).map(|c| c * 9.0),
@@ -451,7 +480,7 @@ impl Skins {
             (self.trim, CARVED),
             (self.rhyolite, RHYOLITE),
             (self.tile, TILE),
-            (self.wet, CARVED),
+            (self.pad, PAD),
             (self.slab, CARVED),
             (self.seam, SEAM),
         ];

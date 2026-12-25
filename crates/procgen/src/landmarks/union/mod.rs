@@ -92,7 +92,7 @@ impl Work<'_> {
 
     /// Season of patios and of the fountain.
     fn warm(&self) -> bool {
-        (115..=290).contains(&self.day)
+        warm(self.day)
     }
 
     fn level(&self, p: Vec3) -> f32 {
@@ -128,6 +128,10 @@ impl Work<'_> {
             half,
         ));
     }
+}
+
+fn warm(day: u32) -> bool {
+    (115..=290).contains(&day)
 }
 
 /// The front toward Wynkoop Street, with the origin on the axis, on the
@@ -218,7 +222,7 @@ pub fn build(
         let z = ground(origin.truncate() + p.as_dvec2()).map_or(TERRACE, f64::from);
         (z - origin.z) as f32
     };
-    let k = Skins::new(m);
+    let k = Skins::new(m, warm(day));
     let f = street(origin);
     let pieces: &[_] = if trains { &TRAINS } else { &STATION };
     let (mut lights, mut clocks) = (Vec::new(), Vec::new());

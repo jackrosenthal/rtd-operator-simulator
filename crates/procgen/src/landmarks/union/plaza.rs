@@ -8,6 +8,7 @@ use glam::{Vec2, Vec3};
 
 use super::Work;
 use super::masonry::sheet;
+use super::skins::SLAB;
 use crate::kit::{Frame, Rng, Skin, mix, rgb, skip};
 use crate::stations::plaza::{GROVE, STREET_TREES};
 
@@ -235,53 +236,41 @@ pub fn front(w: &mut Work, f: &Frame) {
     }
 }
 
-/// Stripes of polished granite, and arcs of water from May to September.
+/// Stripes of granite, and arcs of water from May to September.
 fn fountain(w: &mut Work, f: &Frame) {
-    const HUES: [u32; 6] = [0x8f5446, 0x6b4a42, 0x55504d, 0x33373a, 0xa0604e, 0x5d6461];
+    const WET: [u32; 6] = [0x8f5446, 0x6b4a42, 0x55504d, 0x33373a, 0xa0604e, 0x5d6461];
+    const DRY: [u32; 6] = [0x8f7a72, 0x7f736d, 0x75716e, 0x63666a, 0x968078, 0x7a7c7b];
+    let flows = w.warm();
+    let hues = if flows { WET } else { DRY };
     let [u0, u1, d0, d1] = FOUNTAIN;
-    let rows = 13;
-    let long = 1.5;
-    let count = ((u1 - u0) / long) as i32;
-    let deep = (d1 - d0) / rows as f32;
-    let step = if w.far() { count } else { 1 };
-    for r in 0..rows {
+    let [long, deep] = SLAB;
+    for r in 0..((d1 - d0) / deep).round() as i32 {
         let mut rng = Rng::new(r as u64 * 31 + 5);
-        let mut hue = rng.pick(&HUES);
-        let shift = if w.far() { 0.0 } else { rng.range(0.0, long) };
-        let mut i = 0;
-        while i < count + 1 {
-            if rng.chance(0.34) {
-                hue = rng.pick(&HUES);
+        let mut hue = rng.pick(&hues);
+        let start = u0 - rng.range(0.0, long);
+        let d = d0 + r as f32 * deep;
+        for i in 0..((u1 - start) / long).ceil() as i32 {
+            if rng.chance(0.18) {
+                hue = rng.pick(&hues);
             }
-            let a = (u0 + i as f32 * long - shift).max(u0);
-            let z = (u0 + (i + step) as f32 * long - shift).min(u1);
-            i += step;
-            if z - a < 0.05 {
-                continue;
-            }
-            let d = d0 + r as f32 * deep;
-            let corner = |u: f32, d: f32| {
+            let shade = rng.range(0.96, 1.05);
+            let a = (start + i as f32 * long).max(u0);
+            let z = (start + (i + 1) as f32 * long).min(u1);
+            let corners = [[a, d + deep], [z, d + deep], [z, d], [a, d]];
+            let q = corners.map(|[u, d]| {
                 let p = f.at(u, 0.0, d);
                 p.with_z(w.level(p) + 0.03)
-            };
-            let g = 0.006;
-            let q = [
-                corner(a + g, d + deep - g),
-                corner(z - g, d + deep - g),
-                corner(z - g, d + g),
-                corner(a + g, d + g),
-            ];
-            let c = crate::kit::shade(rgb(hue), rng.range(0.92, 1.12));
-            let uv = q.map(|p| Vec2::new((p - f.o).dot(f.r), (p - f.o).dot(f.n)));
-            w.b.quad_uv(Skin::new(w.k.wet.mat, c), q, uv);
+            });
+            let uv = corners.map(|[u, d]| Vec2::new(u - start, d - d0));
+            let stone = Skin::new(w.k.pad.mat, crate::kit::shade(rgb(hue), shade));
+            w.b.quad_uv(stone, q, uv);
         }
     }
     if w.far() {
         return;
     }
-    let steel = w.iron(0x9da1a2);
+    let steel = Skin::new(w.k.slab.mat, rgb(0x9da1a2));
     let mut rng = Rng::new(77);
-    let flows = w.warm();
     for r in 0..5 {
         for i in 0..16 {
             let u = u0 + 1.6 + (i as f32 + 0.5 * (r % 2) as f32) * 2.35;
