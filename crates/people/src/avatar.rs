@@ -12,7 +12,7 @@ use rand_pcg::Pcg32;
 use rtd_core::people::{self as pack, Avatar, Region, Sheet};
 use rtd_passengers::{FacialHair, Gender, Hair, HairColor, Headwear, Outfit};
 use rtd_render::MaterialId;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 
 use crate::appearance::{Appearance, Clothes, Shoes};
 use crate::bones::{BONES, Bone, Side, Skeleton};
@@ -493,6 +493,9 @@ impl Features {
     }
 }
 
+/// Meters from the neck's joint back to where only hair hangs.
+const NECK: f32 = 0.07;
+
 /// The edge where a head ends, as heights by direction around the neck.
 struct Rim([f32; Rim::N]);
 
@@ -907,6 +910,8 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
     let shift = joint(&list[b], Bone::Head) - joint(&list[h], Bone::Head);
     let rim = Rim::new(&torso, &list[b]);
     let neck = joint(&list[b], Bone::Neck1);
+    let end = Rim::new(&face, &list[h]).filter(|_| b != h);
+    let nape = joint(&list[h], Bone::Neck1);
     // Turtlenecks cover the neck that others leave bare.
     let turtleneck = {
         let mesh = &torso.mesh;
@@ -974,7 +979,7 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
                 return true;
             }
             // The collar hides skin, but hair hangs over the collar.
-            uv.iter().all(|uv| hairy(&face, uv.to_array()))
+            uv.iter().any(|uv| hairy(&face, uv.to_array()))
                 || rim.as_ref().is_none_or(|rim| {
                     p.iter().any(|&p| {
                         let p = p + shift;
@@ -987,10 +992,17 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
                 let p = p + shift;
                 rim.0[Rim::sector(p, neck)] - p.z
             });
+            let q = p;
             let p = features.apply(p);
-            if part.region == Region::Face && !hairy(&face, uv) {
-                // Another body's collar may lie closer.
-                p - n * 0.022 * smoothstep(0.0, 0.035, below)
+            let skin = !hairy(&face, uv) && q.x > nape.x - NECK;
+            if part.region == Region::Face && skin {
+                // Another body's collar may lie closer, and the head's skin ends
+                // inside the neck of the body.
+                let above = end
+                    .as_ref()
+                    .map_or(1.0, |e| q.z - e.0[Rim::sector(q, nape)]);
+                let collar = 0.022 * smoothstep(0.0, 0.035, below);
+                p - n * collar.max(0.016 * smoothstep(0.035, 0.0, above))
             } else if part.region == Region::Mouth {
                 // Lips drawn tight would let the teeth through.
                 p * Vec3::new(1.0, 0.90, 1.0) - Vec3::X * 0.004
@@ -1002,15 +1014,24 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         scarf(h),
         true,
     );
+    // The neck, the skin or shirt below, and the clothes move apart, except where
+    // they are sewn together.
     let bits = |p: Vec3| p.to_array().map(f32::to_bits);
-    let chest: FxHashSet<[u32; 3]> = {
+    let mut seams = FxHashMap::<[u32; 3], Vec3>::default();
+    for inner in [false, true] {
         let m = &torso.mesh;
-        let parts = m.parts.iter();
-        let parts = parts.filter(|p| p.sheet == Sheet::Body && p.region != Region::Inner);
-        let used = parts.flat_map(|p| &p.indices);
-        used.map(|&i| bits(m.positions[i as usize].into()))
-            .collect()
-    };
+        let near = |p: &&pack::Part| p.sheet == Sheet::Body || b == h && p.sheet == Sheet::Head;
+        let parts = m.parts.iter().filter(near);
+        let parts = parts.filter(|p| (p.region == Region::Inner) == inner);
+        for i in parts.flat_map(|p| &p.indices).map(|&i| i as usize) {
+            let n = if inner {
+                Vec3::from(m.normals[i])
+            } else {
+                Vec3::ZERO
+            };
+            seams.entry(bits(m.positions[i].into())).or_insert(n);
+        }
+    }
     let (mut near_body, mut far_body) = (Mesh::default(), Mesh::default());
     copy.add(
         (&mut near_body, &mut far_body),
@@ -1024,21 +1045,19 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
                     && !turtleneck
                     && part.region == Region::Face
                     && p.iter()
-                        .all(|p| p.z < neck.z + 0.075 && p.x > neck.x - 0.07)
+                        .all(|p| p.z < neck.z + 0.075 && p.x > neck.x - NECK)
                     && !uv.iter().all(|uv| hairy(&torso, uv.to_array()))
             }
             Sheet::Cards => false,
             Sheet::Gear(_) => b != h && worn(&list[b], part, a),
         },
         |part, p, n, _| {
-            if part.sheet == Sheet::Head {
-                // The neck stays sewn to the chest.
-                if chest.contains(&bits(p)) {
-                    return p;
-                }
+            let seam = seams.get(&bits(p));
+            if part.sheet == Sheet::Head && seam.is_none() {
                 p - n * lerp(0.0008, 0.008, smoothstep(neck.z - 0.05, neck.z + 0.05, p.z))
-            } else if part.region == Region::Inner && !turtleneck {
+            } else if (part.sheet == Sheet::Head || part.region == Region::Inner) && !turtleneck {
                 // Necks move more than the collars around them.
+                let n = seam.copied().unwrap_or(n);
                 p - n * 0.007 * smoothstep(neck.z - 0.12, neck.z - 0.04, p.z)
             } else {
                 p
