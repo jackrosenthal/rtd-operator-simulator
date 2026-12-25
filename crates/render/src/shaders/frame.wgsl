@@ -292,7 +292,7 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
     var height = 0.0;
     let count = samples(8, 3);
     for (var i = 0; i < count; i++) {
-        let a = f32(i) * 2.39996 + noise * TAU;
+        let a = f32(i) * 2.39996 + noise * TAU * 0.382;
         let r = sqrt((f32(i) + 0.5) / f32(count));
         let o = vec2f(cos(a), sin(a)) * r;
         let near = c.xy + o * 0.7 * per_meter;
@@ -319,7 +319,7 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
         // ceiling below.
         let drop = saturate(1.0 - 2.0 * n.z) / frame.precipitation_depth;
         // Without a threshold, which would turn grain into specks.
-        let ring = open_ring(c.xyz - vec3f(0.0, 0.0, drop), 36.0, samples(8, 3), noise);
+        let ring = open_ring(c.xyz - vec3f(0.0, 0.0, drop), 36.0, samples(16, 6), noise);
         around = mix(0.12, 0.4, high) * smoothstep(0.0, 0.9, ring);
     }
     let fade = smoothstep(0.85, 0.98, edge) * (1.0 - roof);
