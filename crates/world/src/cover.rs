@@ -2,7 +2,7 @@
 
 use glam::{DVec2, Vec2};
 use rtd_core::geo::TILE_SIZE;
-use rtd_core::world::{Building, COVER_CELLS, Tile};
+use rtd_core::world::{Building, BuildingKind, COVER_CELLS, Tile};
 
 const N: usize = COVER_CELLS;
 const CELL: f32 = TILE_SIZE as f32 / N as f32;
@@ -12,21 +12,36 @@ const BARE: u8 = 25;
 const LOT: usize = 4;
 /// Cells in each direction which tell whether a block is built up.
 const AROUND: usize = 4;
+/// Where a crown hides the ground.
+const CROWN: u8 = 136;
+/// Cells from the wall of a shop or an office to the curb, at most.
+const WALK: usize = 4;
+/// Cells in each direction which tell what lies below a crown.
+const GREENERY: usize = 6;
 
-/// Turns narrow strips of soil beside buildings into pavement.  The survey
-/// caught new buildings before their walks were poured.  Vacant lots stay.
+/// Turns narrow strips of soil beside buildings, and the ground below crowns
+/// on shopping streets, into pavement.  The survey caught new buildings before
+/// their walks were poured, and cannot see below crowns.  Vacant lots stay.
 pub fn pave_strips(tile: &mut Tile) {
-    if tile.cover.iter().any(|v| (1..=BARE).contains(v)) {
-        let roofs = roofs(&tile.buildings, tile.id.origin());
-        pave(&mut tile.cover, &roofs);
-        hide(&mut tile.cover, &roofs);
+    let open = |v: &u8| (1..=BARE).contains(v) || *v == CROWN;
+    if tile.cover.iter().any(open) {
+        let origin = tile.id.origin();
+        let all = roofs(&tile.buildings, origin, |_| true);
+        let shops = roofs(&tile.buildings, origin, |k| {
+            use BuildingKind::*;
+            matches!(k, Retail | Office | Hotel | Apartments | Parking | Other)
+        });
+        pave(&mut tile.cover, &all);
+        pave_below_crowns(&mut tile.cover, &all, &shops);
+        hide(&mut tile.cover, &all);
     }
 }
 
-/// Cells whose middles lie under buildings.
-fn roofs(buildings: &[Building], origin: DVec2) -> Vec<bool> {
+/// Cells whose middles lie under buildings of some kinds.
+fn roofs(buildings: &[Building], origin: DVec2, kinds: fn(BuildingKind) -> bool) -> Vec<bool> {
     let mut out = vec![false; N * N];
-    for b in buildings.iter().filter(|b| b.min_height < 2.0) {
+    let low = |b: &&Building| b.min_height < 2.0 && kinds(b.kind);
+    for b in buildings.iter().filter(low) {
         let local = |p: &[f32; 2]| (DVec2::from(p.map(f64::from)) - origin).as_vec2() / CELL - 0.5;
         let ring: Vec<Vec2> = b.footprint.outer.iter().map(local).collect();
         let lo = ring.iter().fold(Vec2::INFINITY, |a, p| a.min(*p));
@@ -60,19 +75,60 @@ fn pave(cover: &mut [u8], roofs: &[bool]) {
         }
     }
     let built_up = |i: usize| {
-        let near = |c: usize| c.saturating_sub(AROUND)..(c + AROUND + 1).min(N);
         let (mut roof, mut green, mut all) = (0, 0, 0);
-        for i in near(i / N).flat_map(|y| near(i % N).map(move |x| y * N + x)) {
+        for i in around(i, AROUND) {
             all += 1;
             roof += usize::from(roofs[i]);
             green += usize::from(cover[i] > BARE && !roofs[i]);
         }
         roof * 10 >= all && green * 5 < all
     };
-    let strips: Vec<usize> = (0..N * N)
-        .filter(|&i| soil(i) && !lot[i] && built_up(i))
+    let strip: Vec<bool> = (0..N * N)
+        .map(|i| soil(i) && !lot[i] && built_up(i))
         .collect();
-    for i in strips {
+    let mut seen = vec![false; N * N];
+    let mut paved = Vec::new();
+    for start in 0..N * N {
+        if !soil(start) || std::mem::replace(&mut seen[start], true) {
+            continue;
+        }
+        let mut patch = vec![start];
+        let mut next = 0;
+        while let Some(&i) = patch.get(next) {
+            next += 1;
+            for i in around(i, 1) {
+                if soil(i) && !std::mem::replace(&mut seen[i], true) {
+                    patch.push(i);
+                }
+            }
+        }
+        // Few roofs stand around a crossing, where strips meet.
+        let strips = patch.iter().filter(|i| strip[**i]).count();
+        let mostly = strips * 3 >= patch.len() * 2;
+        paved.extend(patch.into_iter().filter(|&i| strip[i] || mostly && !lot[i]));
+    }
+    for i in paved {
+        cover[i] = 0;
+    }
+}
+
+/// Cells up to `reach` away, and the cell.
+fn around(i: usize, reach: usize) -> impl Iterator<Item = usize> {
+    let near = move |c: usize| c.saturating_sub(reach)..(c + reach + 1).min(N);
+    near(i / N).flat_map(move |y| near(i % N).map(move |x| y * N + x))
+}
+
+/// Paves below crowns near shops, unless other ground around grows something.
+fn pave_below_crowns(cover: &mut [u8], roofs: &[bool], shops: &[bool]) {
+    let paved = |i: usize| {
+        if cover[i] != CROWN || roofs[i] || !around(i, WALK).any(|i| shops[i]) {
+            return false;
+        }
+        let known = || around(i, GREENERY).filter(|&i| !roofs[i] && cover[i] != CROWN);
+        known().filter(|&i| cover[i] > 0).count() * 8 < known().count()
+    };
+    let paved: Vec<usize> = (0..N * N).filter(|&i| paved(i)).collect();
+    for i in paved {
         cover[i] = 0;
     }
 }
@@ -82,11 +138,9 @@ fn pave(cover: &mut [u8], roofs: &[bool]) {
 fn hide(cover: &mut [u8], roofs: &[bool]) {
     let mut roofs = roofs.to_vec();
     for _ in 0..2 {
-        let near = |c: usize| c.saturating_sub(1)..(c + 2).min(N);
         let edge: Vec<usize> = (0..N * N)
             .filter(|&i| {
-                let cells = near(i / N).flat_map(|y| near(i % N).map(move |x| y * N + x));
-                let mut open = cells.filter(|&i| !roofs[i]).peekable();
+                let mut open = around(i, 1).filter(|&i| !roofs[i]).peekable();
                 roofs[i] && open.peek().is_some() && open.all(|i| cover[i] == 0)
             })
             .collect();
@@ -126,5 +180,38 @@ mod tests {
         let at = |x: usize| cover[25 * N + x];
         // Two cells below each side of a building, but not beside a lot.
         assert_eq!([12, 13, 14, 16, 48].map(at), [0, 0, 9, 0, 9]);
+    }
+
+    #[test]
+    fn strips_continue_past_the_last_building_but_not_into_a_lot() {
+        let mut cover = vec![0; N * N];
+        let mut roofs = vec![false; N * N];
+        for y in 5..115 {
+            cover[y * N + 10..][..2].fill(8);
+            roofs[y * N + 12..][..6].fill(y < 105);
+        }
+        for y in 40..45 {
+            cover[y * N + 5..][..5].fill(8);
+        }
+        pave(&mut cover, &roofs);
+        let at = |x: usize, y: usize| cover[y * N + x];
+        assert_eq!([at(11, 30), at(11, 114), at(7, 42)], [0, 0, 8]);
+    }
+
+    #[test]
+    fn crowns_hide_pavement_beside_shops_and_lawn_beside_lawns() {
+        let mut cover = vec![0; N * N];
+        let mut roofs = vec![false; N * N];
+        for y in 20..30 {
+            for left in [10, 60] {
+                cover[y * N + left..][..2].fill(CROWN);
+                roofs[y * N + left + 2..][..6].fill(true);
+            }
+            cover[y * N + 56..][..4].fill(200);
+        }
+        cover[25 * N + 100] = CROWN;
+        let shops = roofs.clone();
+        pave_below_crowns(&mut cover, &roofs, &shops);
+        assert_eq!([10, 60, 100].map(|x| cover[25 * N + x]), [0, CROWN, CROWN]);
     }
 }
