@@ -22,7 +22,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | Article | Procedure | State |
 |---|---|---|
 | 79 | Yield-to-bus light: full stop, doors cycled, and left signal | Done |
-| 33, 66 | Following distance, longer in rain and with standing customers | Built |
+| 33, 66 | Following distance, longer in rain and with standing customers | Done |
 | 16 | Wait behind a bus at a shared stop, and then pull forward | Done |
 | 2 (4B) | Second stop for a customer who is blind | Done |
 | 2 (D), 7 | Strollers folded, and stowed behind the securement area | Done |
@@ -32,7 +32,7 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 13 | Bus priority signals, only at the places which a source names | Done |
 | 48 | Signal the exit of a roundabout | Built |
 | 75 | Button hook on right turns | Done |
-| 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Built |
+| 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Done |
 | 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Built |
 | 9, 41 | Biohazard, and a bus trade | Done |
 | 11 | Low air | Done |
