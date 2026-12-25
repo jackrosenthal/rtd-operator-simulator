@@ -31,15 +31,15 @@ A change is **done** once a scripted scene has shown the rule in play.
 | 2 (3) | Three-hour pass with the pass-up form | Done |
 | 13 | Bus priority signals, only at the places which a source names | Open |
 | 48 | Signal the exit of a roundabout | Built |
-| 75 | Button hook on right turns | Built |
+| 75 | Button hook on right turns | Done |
 | 11 | Front wheels to the curb when parked downhill, and away from the curb uphill | Built |
 | 73 | Wait for a connecting bus in sight, and tap the horn to hold one | Built |
-| 9, 41 | Biohazard, and a bus trade | Built |
-| 11 | Low air | Built |
-| 70 | Flat tire | Built |
-| 23 | Reflectors behind a disabled bus | Built |
+| 9, 41 | Biohazard, and a bus trade | Done |
+| 11 | Low air | Done |
+| 70 | Flat tire | Done |
+| 23 | Reflectors behind a disabled bus | Done |
 | 71 | Tornado | Open |
-| 1 | Witnesses, and the exchange with the other driver | Built |
+| 1 | Witnesses, and the exchange with the other driver | Done |
 | 1, 40 | Two accident packets, as part of the pre-trip | Done |
 | 27 | Polite reminder for a customer who eats aboard, except for a medical need | Built |
 | 42 | Lost articles found on the walk through the bus, and tagged | Done |
