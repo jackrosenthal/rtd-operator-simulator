@@ -472,8 +472,12 @@ fn lincoln_side(site: &mut Site, plan: &Plan) {
     let mut outline = plan.flat(&beside(&wall, -0.1));
     outline.reverse();
     let mut edge: Vec<([Vec3; 2], bool)> = Vec::new();
-    for (q, d) in lane(0.5) {
-        let left = d.perp();
+    let path = lane(0.5);
+    for (i, &(q, _)) in path.iter().enumerate() {
+        // The lane's line has corners, and the curb is round.
+        let ends = [i.saturating_sub(2), (i + 2).min(path.len() - 1)];
+        let [a, e] = ends.map(|k| path[k].0);
+        let left = (e - a).normalize().perp();
         if lincoln_walk((q + left * 0.5).as_dvec2()).is_none() {
             continue;
         }
@@ -513,6 +517,8 @@ fn lincoln_side(site: &mut Site, plan: &Plan) {
                     continue;
                 }
                 b.quad(Surface::Sidewalk, [c + LOW, g + LOW, g, c]);
+                // The map's curb is narrower in places.
+                b.quad(Surface::Sidewalk, [a, e, g, c].map(|p| p - Vec3::Z * 0.06));
                 if ramp || next {
                     b.quad(yellow, [a + LOW, e + LOW, e, a]);
                     b.quad(yellow, [a, e, g, c].map(|p| p + Vec3::Z * 0.005));
