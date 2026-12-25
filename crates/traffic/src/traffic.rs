@@ -2988,7 +2988,9 @@ impl Traffic {
             let (way, nose) = (v.heading(), o.rect.center + o.rect.axis * o.rect.half.x);
             let pace = o.velocity.dot(way);
             let ahead = (from - nose).dot(way) > 0.0;
-            (other != Owner::Player && v.speed.min(pace) > 3.0).then_some((ahead, pace))
+            // To stop short in front of the bus would be worse than to pass.
+            let leaves = ahead && v.speed > pace && way.dot(o.rect.axis) > 0.7;
+            (v.speed.min(pace) > 3.0 && (other != Owner::Player || leaves)).then_some((ahead, pace))
         });
         if beside.is_some_and(|b| b.0) {
             d.squeeze += 2.0 * DT;
