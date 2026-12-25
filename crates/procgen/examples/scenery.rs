@@ -378,10 +378,11 @@ fn low_beams(eye: DVec3, dir: DVec3) -> [Light; 2] {
     let side = dir.cross(DVec3::Z).normalize();
     [-0.95, 0.95].map(|s| {
         let at = eye + dir * 1.2 + side * (s + 0.6) - DVec3::Z * 1.5;
-        let aim = (dir - DVec3::Z * 0.045).as_vec3().normalize();
-        let light = Light::spot(at, aim, kelvin(5000.0), 11_000.0, 110.0, 0.12, 0.85);
+        let aim = dir.with_z(0.0).as_vec3().normalize();
+        let light = Light::spot(at, aim, kelvin(5000.0), 22_000.0, 90.0, 0.12, 0.45);
         Light {
             shadows: true,
+            pattern: Pattern::LowBeam,
             ..light
         }
     })
