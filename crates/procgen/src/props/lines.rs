@@ -1,13 +1,14 @@
 //! Fences, walls, guard rails, hedges, and power lines.
 
 use glam::{Vec2, Vec3};
+use rtd_core::geo::TILE_SIZE;
 use rtd_core::world::{LaneKind, Line, LineKind, PropKind, RoadClass, Tile};
 use rtd_render::Surface;
 use rtd_world::Obstacle;
 
 use super::Site;
 use super::crossings::hang;
-use super::items::{BLACK, Item, POLE_HEIGHT, WIRES, galvanized};
+use super::items::{BLACK, Banner, Item, POLE_HEIGHT, WIRES, galvanized};
 use crate::buildings::district::{District, district, in_boulder};
 use crate::kit::{Builder, Color, Frame, Rng, Skin, contains, rgb, ring, shade, skip};
 use crate::stations::plaza;
@@ -619,6 +620,75 @@ pub(super) fn curbs(s: &mut Site) {
                     s.add(item, q.extend(s.ground(q, a.z)), heading);
                 }
                 along -= len;
+            }
+        }
+    }
+}
+
+/// Small lamps along both walks of East Colfax.  Aerial photos of 2022 show
+/// them from Logan Street to Cook Street, about 16 m apart with gaps at
+/// driveways, and photos of October 2026 show that they still stand.
+pub(super) fn lanterns(s: &mut Site) {
+    const PITCH: f32 = 16.0;
+    // West to east, in world meters.  The blue ones begin at Josephine Street.
+    const SPAN: [f32; 2] = [1415.0, 4535.0];
+    const BLUE: [f32; 2] = [3690.0, 4385.0];
+    let input = s.input;
+    let left = input.tile.id.origin().x as f32;
+    if left > SPAN[1] || left + TILE_SIZE as f32 <= SPAN[0] {
+        return;
+    }
+    // Furniture and how far a lamp stays away.
+    let furniture = input.tile.props.iter().map(|p| {
+        let room = match p.kind {
+            PropKind::BusShelter => 4.0,
+            PropKind::BusStopSign { .. } => 3.0,
+            PropKind::StreetLight | PropKind::Tree { .. } => 2.0,
+            _ => 1.2,
+        };
+        (Vec2::new(p.pos[0], p.pos[1]), room)
+    });
+    let furniture: Vec<(Vec2, f32)> = furniture.collect();
+    for &e in &input.tile.roads {
+        let edge = &input.roads.edges[e.ix()];
+        let name = edge.name.map(|n| input.roads.names[n as usize].as_str());
+        if name != Some("East Colfax Avenue") || edge.class > RoadClass::Tertiary {
+            continue;
+        }
+        // Each direction is a road of its own.
+        let half = edge.width() / 2.0;
+        for w in edge.points.windows(2) {
+            let (a, z) = (Vec3::from(w[0]), Vec3::from(w[1]));
+            let (lo, hi) = (a.x.min(z.x), a.x.max(z.x));
+            let right = -(z - a).truncate().normalize_or(Vec2::X).perp();
+            let side = right.y.signum();
+            // Count from a fixed line, so that pieces of a street agree.
+            for k in (lo / PITCH) as i32 - 1..=(hi / PITCH) as i32 + 1 {
+                let mut r = Rng::at(k as f32, side);
+                let x = (k as f32 + r.range(-0.2, 0.2)) * PITCH;
+                if !(lo..hi).contains(&x) || !(SPAN[0]..SPAN[1]).contains(&x) {
+                    continue;
+                }
+                let at = a.lerp(z, (x - a.x) / (z.x - a.x));
+                let q = at.truncate() + right * (half + 0.65);
+                if s.streets.signalized(q, 14.0).is_some()
+                    || s.streets.clearance(q, 3.0) < 0.3
+                    || s.street(q, at.z).is_none_or(|h| h.1)
+                    || furniture.iter().any(|(p, room)| p.distance(q) < *room)
+                {
+                    continue;
+                }
+                let blue = (BLUE[0]..BLUE[1]).contains(&x);
+                // Photos show banners on the green ones only.
+                let banner = (!blue && r.chance(0.6))
+                    .then(|| r.pick(&[Banner::Coral, Banner::Orange, Banner::Teal]));
+                let foot = q.extend(s.ground(q, at.z));
+                super::lamp_post(
+                    s,
+                    Item::Lantern { blue, banner },
+                    foot,
+                    (-right.y).atan2(-right.x),
+                );
             }
         }
     }

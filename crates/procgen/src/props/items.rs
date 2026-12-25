@@ -10,6 +10,13 @@ use crate::kit::{Builder, Color, Frame, Rng, Skin, WHITE, rgb, skip};
 use crate::palette::{Align, Font, Ink, Lamp, Palette, Text};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Banner {
+    Coral,
+    Orange,
+    Teal,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Item {
     Cobra {
         tall: bool,
@@ -26,6 +33,12 @@ pub enum Item {
     /// Tall dark green post with a lamp hanging from a long arm, in LoDo.
     Pendant,
     Acorn,
+    /// Small lamp by the curb of East Colfax, in bright blue near the Bluebird
+    /// Theater and dark green elsewhere.  Banners hang over the walk.
+    Lantern {
+        blue: bool,
+        banner: Option<Banner>,
+    },
     /// 16th Street's lamp: a clear globe on three posts.
     Mall,
     /// Downtown Boulder's globes on stone piers.
@@ -209,6 +222,7 @@ impl Item {
             Item::Acorn | Item::Mall | Item::Globe | Item::PostTop | Item::Platform { .. } => {
                 &[0.1, 0.01]
             }
+            Item::Lantern { .. } => &[0.14, 0.02],
             Item::ShelterVault(_)
             | Item::ShelterBlue
             | Item::ShelterGlass(_)
@@ -248,6 +262,7 @@ impl Item {
             Item::Shoebox => [0.7, 7.4],
             Item::Pendant => [2.1, 7.55],
             Item::Acorn => [0.0, 3.9],
+            Item::Lantern { .. } => [0.0, 3.75],
             Item::Mall => [0.0, 3.75],
             Item::Globe => [0.0, 4.35],
             Item::PostTop => [0.0, 3.9],
@@ -454,6 +469,84 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 ],
                 n,
             );
+        }
+        Item::Lantern { blue, banner } => {
+            let s = p.painted(if blue { rgb(0x2458b8) } else { DARK_GREEN });
+            // Radius and height, from the wide foot to the cup of the lamp.
+            let post: &[(f32, f32)] = if fine {
+                &[
+                    (0.27, 0.0),
+                    (0.27, 0.12),
+                    (0.2, 0.2),
+                    (0.19, 0.5),
+                    (0.11, 0.72),
+                    (0.12, 0.78),
+                    (0.075, 0.86),
+                    (0.055, 3.2),
+                    (0.09, 3.26),
+                    (0.06, 3.34),
+                    (0.15, 3.46),
+                    (0.16, 3.52),
+                ]
+            } else {
+                &[(0.25, 0.0), (0.19, 0.5), (0.075, 0.8), (0.055, 3.4)]
+            };
+            let n = if fine { 12 } else { 4 };
+            b.lathe(s, Vec3::ZERO, post, n);
+            let glass: &[(f32, f32)] = if fine {
+                &[(0.13, 0.0), (0.18, 0.1), (0.19, 0.24), (0.17, 0.4)]
+            } else {
+                &[(0.15, -0.1), (0.18, 0.4)]
+            };
+            b.lathe(p.lamp(Lamp::Warm), Vec3::Z * 3.52, glass, n);
+            let crown: &[(f32, f32)] = if fine {
+                &[
+                    (0.21, 0.0),
+                    (0.2, 0.06),
+                    (0.13, 0.17),
+                    (0.05, 0.23),
+                    (0.03, 0.27),
+                    (0.04, 0.31),
+                    (0.0, 0.4),
+                ]
+            } else {
+                &[(0.21, 0.0), (0.0, 0.35)]
+            };
+            b.lathe(s, Vec3::Z * 3.92, crown, n);
+            let Some(banner) = banner else { return };
+            let cloth = p.painted(rgb(match banner {
+                Banner::Coral => 0xe0604e,
+                Banner::Orange => 0xe88a34,
+                Banner::Teal => 0x2f9a98,
+            }));
+            const OUT: [f32; 2] = [0.1, 0.62];
+            const UP: [f32; 2] = [2.0, 3.05];
+            for side in [-1.0f32, 1.0] {
+                let f = Frame::facing(Vec3::ZERO, side * FRAC_PI_2);
+                let [a, z] = OUT.map(|x| f.r.dot(Vec3::NEG_X * x));
+                b.rect(cloth, &f, a.min(z), a.max(z), UP[0], UP[1], 0.004);
+                if !fine {
+                    continue;
+                }
+                for (k, word) in ["COL", "FAX", "AVE"].into_iter().enumerate() {
+                    let style = Text::new(Font::Sans, 0.17, WHITE).align(Align::Center);
+                    let at = [(a + z) / 2.0, 2.68 - 0.24 * k as f32, 0.006];
+                    p.write_within(b, &f, style, at, 0.42, word);
+                }
+            }
+            if fine {
+                for v in UP {
+                    b.tube(
+                        s,
+                        Vec3::Z * v,
+                        Vec3::new(-0.66, 0.0, v),
+                        0.012,
+                        0.012,
+                        4,
+                        false,
+                    );
+                }
+            }
         }
         Item::Globe => {
             // Octagonal pier of tan stone tile, and a black post.

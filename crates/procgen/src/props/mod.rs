@@ -488,6 +488,7 @@ pub fn build(
     lines::alleys(&mut s);
     lines::mall(&mut s);
     lines::curbs(&mut s);
+    lines::lanterns(&mut s);
     crossings::catenary(&mut s);
     delineators(&mut s);
     growth::build(&mut s);
@@ -769,7 +770,10 @@ pub(crate) fn road_light(
 pub(crate) fn tone(at: Vec2, item: Item) -> [f32; 3] {
     // Eyes and cameras at night take much of the warmth for white.
     let kelvin = |k: f32| rtd_render::kelvin(k * 1.4);
-    if matches!(item, Item::Acorn | Item::Mall | Item::Globe | Item::PostTop) {
+    if matches!(
+        item,
+        Item::Acorn | Item::Lantern { .. } | Item::Mall | Item::Globe | Item::PostTop
+    ) {
         return kelvin(3000.0);
     }
     if crate::buildings::district::in_boulder(at) {
