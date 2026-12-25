@@ -530,7 +530,10 @@ impl Autopilot {
                 match sim.leg.kind {
                     LegKind::Trip(t) if t == trip => self.serve_trip(sim, trip, speed),
                     // The last riders still get off.
-                    LegKind::Trip(_) => self.goal.hold = true,
+                    LegKind::Trip(_) => {
+                        self.goal.hold = true;
+                        self.offer_ramp(sim);
+                    }
                     _ => self.drive_empty(sim),
                 }
             }
@@ -548,6 +551,7 @@ impl Autopilot {
                 if let LegKind::Trip(_) = sim.leg.kind {
                     // Riders still get off.
                     self.goal.hold = true;
+                    self.offer_ramp(sim);
                     if matches!(sim.player, Player::Train(_)) || sim.world.is_none() {
                         sim.skip();
                     }
@@ -894,14 +898,8 @@ impl Autopilot {
         {
             sim.act(Action::AnnounceRoute);
         }
-        let state = sim.player.lead();
-        let open = state.doors.iter().any(|&d| d > 0.95);
-        if self.needs_ramp && open && !sim.rail() {
-            sim.controls.kneel = true;
-            sim.controls.parking_brake = true;
-            sim.controls.ramp = state.kneel > 0.95;
-            sim.controls.blinker = Blinker::Hazard;
-        } else if !self.needs_ramp {
+        let open = self.offer_ramp(sim);
+        if !self.needs_ramp {
             sim.controls.blinker = Blinker::Off;
         }
         if self.record.curb_gaps.len() < self.record.stop_errors.len() && open {
@@ -986,6 +984,20 @@ impl Autopilot {
                 }
             }
         }
+    }
+
+    /// Kneels, and puts out the ramp for whoever needs the ramp.  Returns
+    /// whether a door is open.
+    fn offer_ramp(&self, sim: &mut Sim) -> bool {
+        let state = sim.player.lead();
+        let open = state.doors.iter().any(|&d| d > 0.95);
+        if self.needs_ramp && open && !sim.rail() {
+            sim.controls.kneel = true;
+            sim.controls.parking_brake = true;
+            sim.controls.ramp = state.kneel > 0.95;
+            sim.controls.blinker = Blinker::Hazard;
+        }
+        open
     }
 
     /// Honors a request to get off between stops.  True while the bus stands
