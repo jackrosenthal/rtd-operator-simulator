@@ -780,14 +780,15 @@ impl Traffic {
         };
         let wait = self.time + rng.random_range(10.0..30.0);
         for k in involved {
+            if !matches!(self.drivers[k].role, Role::Car) {
+                continue;
+            }
             let shoulder = self.shoulder(k);
             let (v, d) = (&mut self.vehicles[k], &mut self.drivers[k]);
-            if matches!(d.role, Role::Car) {
-                v.activity = Activity::Disabled;
-                v.lights.hazard = true;
-                d.trouble = Some(self.time + stay);
-                d.shoulder = shoulder.map(|s| (wait, s));
-            }
+            v.activity = Activity::Disabled;
+            v.lights.hazard = true;
+            d.trouble = Some(self.time + stay);
+            d.shoulder = shoulder.map(|s| (wait, s));
         }
         if self.incidents.calls.len() < 2 && (hurt || rng.random_bool(0.3)) {
             let at = self.vehicles[i].front();
