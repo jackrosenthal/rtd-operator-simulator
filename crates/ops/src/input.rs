@@ -245,6 +245,11 @@ pub enum Event {
         fast_road: bool,
     },
     TurnEnded,
+    /// The rear wheels are around a right turn, too.
+    RightTurnMade {
+        /// How close they came to the curb, in meters.
+        rear_gap: f32,
+    },
     RoundaboutExited,
     /// Clearance from the mirror.
     PassedBicyclist {

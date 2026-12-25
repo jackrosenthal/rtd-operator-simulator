@@ -279,6 +279,10 @@ impl Driving {
                     ));
                 }
             }
+            Event::RightTurnMade { rear_gap } => out.push(Check::new(
+                "right_turn_made",
+                Facts::new().number("rear_gap_in_right_turn", f64::from(rear_gap)),
+            )),
             Event::RoundaboutExited => out.push(Check::new(
                 "roundabout_exit",
                 Facts::new().bool("right_signal_on", self.signal_run(Blinker::Right).is_some()),

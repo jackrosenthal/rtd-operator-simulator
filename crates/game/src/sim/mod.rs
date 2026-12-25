@@ -256,6 +256,9 @@ pub struct Sim {
     /// The vehicle in the way.
     pub ahead: Option<street::Ahead>,
     turning: Option<f64>,
+    /// Where the rear wheels are around a right turn, and how close they came
+    /// to the curb.
+    hook: Option<(f64, f32)>,
     /// Exit of the roundabout around which the bus drives.
     circling: Option<f64>,
     /// The next stop, and how many wait there while stopping is possible.
@@ -442,6 +445,7 @@ impl Sim {
             around: Surroundings::default(),
             ahead: None,
             turning: None,
+            hook: None,
             circling: None,
             awaited: None,
             lift: Lift::default(),
@@ -1773,6 +1777,8 @@ impl Sim {
         match (self.turning, entered) {
             (None, Some((end, left))) => {
                 self.turning = Some(end);
+                let made = end + f64::from(self.rear_wheels());
+                self.hook = (!left).then_some((made, f32::INFINITY));
                 self.events.push(Event::TurnBegan {
                     left,
                     fast_road: around.speed_limit.is_some_and(|l| l > 18.0),
@@ -1783,6 +1789,14 @@ impl Sim {
                 self.events.push(Event::TurnEnded);
             }
             _ => {}
+        }
+        if let Some((made, gap)) = self.hook {
+            let now = self.curb_beside(self.rear_wheels(), 5.0);
+            let rear_gap = now.map_or(gap, |g| g.min(gap));
+            self.hook = (self.dist < made).then_some((made, rear_gap));
+            if self.hook.is_none() && rear_gap.is_finite() {
+                self.events.push(Event::RightTurnMade { rear_gap });
+            }
         }
 
         self.shoulder = self.street.as_ref().and_then(|street| {
@@ -1932,23 +1946,36 @@ impl Sim {
 
     /// From the front door and from the drive wheels to the curb.
     fn curb_gaps(&self) -> (Option<f32>, Option<f32>) {
-        let state = self.player.lead();
-        let half = f64::from(self.spec.width) / 2.0;
-        let gap = |offset: f32| {
-            let world = self.world.as_ref()?;
-            let from =
-                state.position + state.orientation * DVec3::new(-f64::from(offset), -half, 0.0);
-            let out = (state.orientation * DVec3::NEG_Y).truncate();
-            curb(world, from, out, 3.0).map(|d| d as f32)
-        };
         let door = self.spec.doors.first().map_or(1.0, |d| d.offset);
-        let rear = self
-            .spec
-            .axles
-            .iter()
-            .rfind(|a| a.driven)
-            .map_or(self.spec.length * 0.7, |a| a.offset);
-        (gap(door), gap(rear))
+        (self.curb_beside(door, 3.0), self.rear_gap(3.0))
+    }
+
+    /// From the drive wheels to a curb at most `reach` meters away.
+    fn rear_gap(&self, reach: f64) -> Option<f32> {
+        let mut axles = self.spec.axles.iter();
+        let rear = axles.rfind(|a| a.driven);
+        self.curb_beside(rear.map_or(self.spec.length * 0.7, |a| a.offset), reach)
+    }
+
+    /// The wheels which cut the corner, in meters behind the front.
+    fn rear_wheels(&self) -> f32 {
+        let spec = &self.spec;
+        let joint = spec.articulation.unwrap_or(f32::INFINITY);
+        let front_part = || spec.axles.iter().filter(|a| a.offset < joint);
+        let driven = front_part().rfind(|a| a.driven);
+        let rear = driven.or_else(|| front_part().next_back());
+        rear.map_or(spec.length * 0.7, |a| a.offset)
+    }
+
+    /// From the right side of the vehicle to the curb, `offset` meters behind
+    /// the front.
+    fn curb_beside(&self, offset: f32, reach: f64) -> Option<f32> {
+        let state = self.player.lead();
+        let world = self.world.as_ref()?;
+        let half = f64::from(self.spec.width) / 2.0;
+        let from = state.position + state.orientation * DVec3::new(-f64::from(offset), -half, 0.0);
+        let out = (state.orientation * DVec3::NEG_Y).truncate();
+        curb(world, from, out, reach).map(|d| d as f32)
     }
 
     /// Meters from the course to the curbs at the left and the right.

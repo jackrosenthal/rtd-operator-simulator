@@ -974,6 +974,21 @@ cite = "A44, 75"
 explanation = "Take normal street corners at no more than 5 mph."
 
 [[rule]]
+id = "button-hook"
+title = "Keep the rear near the curb in right turns"
+say = "Keep the rear near the curb"
+category = "driving"
+trigger = "right_turn_made"
+require = [{ metric = "rear_gap_in_right_turn", op = "<=", value = 6, unit = "ft" }]
+severity = "advice"
+severity_stated = false
+basis = "rtd"
+confidence = "assumed"
+source = "trailblazer_full"
+cite = "Section III, 75"
+explanation = "Go straight ahead at first, and then turn late, so that no vehicle fits between the bus and the curb.  RTD gives no distance; 6 feet, the width of a car, is a guess."
+
+[[rule]]
 id = "speed-station"
 title = "Crawl through stations"
 say = "Slow down in the station"
