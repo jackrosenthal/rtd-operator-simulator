@@ -67,7 +67,6 @@ impl Post {
         );
         let code = module(gpu, &["frame", "view", "post"]);
         let make = |entry, format, blend| fullscreen(gpu, &code, entry, &pl, format, blend);
-        let r8 = TextureFormat::R8Unorm;
         let add = wgpu::BlendState {
             color: wgpu::BlendComponent {
                 src_factor: wgpu::BlendFactor::One,
@@ -84,8 +83,8 @@ impl Post {
         );
         let epl = pipeline_layout(gpu, &[Some(&shared.frame_layout), Some(&exposure_layout)]);
         Self {
-            ao: make("fs_ao", r8, None),
-            ao_blur: make("fs_ao_blur", r8, None),
+            ao: make("fs_ao", HDR, None),
+            ao_blur: make("fs_ao_blur", HDR, None),
             reflect: make("fs_reflect", HDR, None),
             reflect_blur: make("fs_reflect_blur", HDR, None),
             taa: make("fs_taa", HDR, None),

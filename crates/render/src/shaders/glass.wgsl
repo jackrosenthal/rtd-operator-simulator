@@ -173,7 +173,7 @@ fn fs(v: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     if lens && in_cabin(s.main) {
         // Look for cover above the vehicle's roof.
         let above = vec3f(s.main.xy, clamp(1.6, s.main.z + 0.5, s.main.z + 3.4));
-        let day = sky_cover(above, n, noise).x;
+        let day = sky_cover(above, n, samples(8, 3), noise).x;
         let street = env_specular(mirror, max(s.roughness, 0.1)) * day;
         // Cowls keep lamps off most gauges.
         reflected = cabin_light(s.main, mirror, s.roughness, street, luminance(average_sky()) * day, 0.1) * f;

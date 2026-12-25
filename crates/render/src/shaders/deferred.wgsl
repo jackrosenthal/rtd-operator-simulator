@@ -100,6 +100,32 @@ fn contact(p: vec3f, n: vec3f, noise: f32) -> f32 {
     return 1.0;
 }
 
+// `sky_cover` from the blurred half-resolution map, by the texels on the same
+// surface as `s`, and directly for what is too thin for the map.
+fn smooth_cover(uv: vec2f, s: Point, indoor: bool, noise: f32) -> vec2f {
+    let size = vec2f(textureDimensions(ao_map));
+    let at = uv * size - 0.5;
+    let f = fract(at);
+    let reach = 0.004 * length(s.position) + 0.03;
+    var sum = vec2f(0.0);
+    var weight = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let o = vec2i(i & 1, i >> 1u);
+        let q = clamp(vec2i(floor(at)) + o, vec2i(0), vec2i(size) - 1);
+        let c = textureLoad(ao_map, q, 0);
+        // The pixel that the occlusion pass looked at.
+        let texel = floor((vec2f(q) + 0.5) / size * view.size + 0.25) + 0.5;
+        let away = abs(dot(unproject(texel / view.size, view.near / max(c.a, 1e-3)) - s.position, s.normal));
+        let b = mix(1.0 - f, f, vec2f(o));
+        let facing = dot(oct_unpack(textureLoad(gb_normal, vec2i(texel), 0).xy), s.normal);
+        let w = (b.x * b.y + 0.02) * step(away, reach) * step(0.7, facing);
+        sum += c.gb * w;
+        weight += w;
+    }
+    if weight < 0.5 { return sky_cover(above_cabin(s.main, indoor), s.normal, samples(8, 3), noise); }
+    return sum / weight;
+}
+
 @fragment
 fn fs(in: Screen) -> @location(0) vec4f {
     let pixel = vec2i(in.position.xy);
@@ -143,10 +169,12 @@ fn fs(in: Screen) -> @location(0) vec4f {
     // off open ground below a bridge.
     var leaked = vec3f(0.0);
     if view.kind != 2u {
-        var at = s.main;
-        // The baked share counts the vehicle's roof, so look above the roof.
-        if indoor { at.z = clamp(1.6, at.z + 0.5, at.z + 3.4); }
-        let cover = sky_cover(at, s.normal, noise);
+        var cover: vec2f;
+        if (frame.features & FEATURE_AO) != 0u && view.kind == 0u {
+            cover = smooth_cover(in.uv, s, indoor, noise);
+        } else {
+            cover = sky_cover(above_cabin(s.main, indoor), s.normal, samples(8, 3), noise);
+        }
         if cover.y > 0.0 {
             let sun = key_light() * max(frame.key_dir.z, 0.0) * cloud_light_at(s.main) / PI;
             leaked = (average_sky() + sun) * cover.y * sky * (0.6 + 0.4 * s.normal.z);

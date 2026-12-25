@@ -272,7 +272,7 @@ fn light_through(uv: vec2f, z: f32) -> f32 {
 // Share of the light from above that passes between vehicles, awnings, and
 // trees to a main-camera-relative position, and the share that shines through
 // milky glass and fabric.
-fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
+fn sky_cover(p: vec3f, n: vec3f, count: i32, noise: f32) -> vec2f {
     if (frame.features & FEATURE_PRECIPITATION_MAP) == 0u { return vec2f(1.0, 0.0); }
     // Step off vertical surfaces, so walls do not cover themselves.
     // Step below ceilings, which may be thin.
@@ -290,7 +290,6 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
     var open = 0.0;
     var through = 0.0;
     var height = 0.0;
-    let count = samples(8, 3);
     for (var i = 0; i < count; i++) {
         let a = f32(i) * 2.39996 + noise * TAU * 0.382;
         let r = sqrt((f32(i) + 0.5) / f32(count));
@@ -324,6 +323,12 @@ fn sky_cover(p: vec3f, n: vec3f, noise: f32) -> vec2f {
     }
     let fade = smoothstep(0.85, 0.98, edge) * (1.0 - roof);
     return vec2f(mix(max(open, around + open * 0.9), 1.0, fade), through * (1.0 - fade));
+}
+
+// Where to look up from for a surface in a vehicle, whose baked share of the
+// sky counts the vehicle's roof already.
+fn above_cabin(p: vec3f, indoor: bool) -> vec3f {
+    return select(p, vec3f(p.xy, clamp(1.6, p.z + 0.5, p.z + 3.4)), indoor);
 }
 
 // Share of a disc of `radius` meters without a roof, for a position in the

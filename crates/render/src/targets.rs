@@ -117,7 +117,7 @@ impl Screen {
         }
         .create(gpu, "fog");
         Self {
-            ao: ["ao", "ao blur"].map(|l| make(half.0, half.1, TextureFormat::R8Unorm, l)),
+            ao: ["ao", "ao blur"].map(|l| make(half.0, half.1, HDR, l)),
             reflections: ["reflections", "reflections blur"].map(|l| make(half.0, half.1, HDR, l)),
             rays: rays.then(|| RayTargets {
                 shadow: ["ray shadow", "ray shadow blur"].map(|l| make(w, h, RAY_SHADOW, l)),

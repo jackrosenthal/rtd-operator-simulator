@@ -36,11 +36,12 @@ fn view_normal(uv: vec2f) -> vec3f {
     return normalize((view.rotation * vec4f(n, 0.0)).xyz);
 }
 
-// Ground truth ambient occlusion after Jimenez et al. (2016).
+// Ground truth ambient occlusion after Jimenez et al. (2016), the shares of
+// light of `sky_cover`, and the distance.
 @fragment
 fn fs_ao(in: Screen) -> @location(0) vec4f {
     let p = view_position(in.uv);
-    if p.z < -400.0 { return vec4f(1.0); }
+    if p.z < -400.0 { return vec4f(1.0, 1.0, 0.0, -p.z); }
     let n = view_normal(in.uv);
     let v = normalize(-p);
     let radius = clamp(-p.z * 0.12, 0.35, 2.5);
@@ -81,22 +82,32 @@ fn fs_ao(in: Screen) -> @location(0) vec4f {
     }
     // Bumps in the normal map hide a little of the sky from flat ground, which
     // looks like noise.
-    return vec4f(pow(saturate(total / f32(slices) * 1.2), 1.7));
+    let ao = pow(saturate(total / f32(slices) * 1.2), 1.7);
+    let g = textureSampleLevel(tex0, point_sampler, in.uv, 0.0);
+    let main = (vec4f(p, 0.0) * view.rotation).xyz;
+    return vec4f(ao, sky_cover(above_cabin(main, g.w < 0.0), oct_unpack(g.xy), samples(32, 12), noise), -p.z);
 }
 
 // Edge-aware blur; `arg.xy` is one texel along the blur's axis.
 @fragment
 fn fs_ao_blur(in: Screen) -> @location(0) vec4f {
-    let z = view_position(in.uv).z;
-    var sum = 0.0;
-    var weight = 0.0;
+    let own = textureSampleLevel(tex1, point_sampler, in.uv, 0.0);
+    let z = own.a;
+    let p = view_position(in.uv);
+    let n = view_normal(in.uv);
+    var sum = vec3f(0.0);
+    var weight = vec2f(0.0);
     for (var i = -3; i <= 3; i++) {
         let uv = in.uv + arg.xy * f32(i);
-        let w = exp(-f32(i * i) * 0.12 - abs(view_position(uv).z - z) / (0.03 * abs(z) + 0.02) * 2.0);
-        sum += textureSampleLevel(tex1, clamp_sampler, uv, 0.0).r * w;
-        weight += w;
+        let c = textureSampleLevel(tex1, point_sampler, uv, 0.0);
+        let near = exp(-f32(i * i) * 0.12);
+        let w = near * exp(-abs(c.a - z) / (0.03 * z + 0.02) * 2.0);
+        // Daylight changes abruptly between a wall and the ceiling.
+        let same = near * alike(uv, p, n, 8.0) + 1e-5;
+        sum += c.rgb * vec3f(w, same, same);
+        weight += vec2f(w, same);
     }
-    return vec4f(sum / max(weight, 1e-4));
+    return vec4f(sum / max(weight.xyy, vec3f(1e-5)), z);
 }
 
 fn project_view(p: vec3f) -> vec3f {
