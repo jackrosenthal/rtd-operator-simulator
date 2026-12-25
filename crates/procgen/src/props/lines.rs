@@ -74,7 +74,7 @@ fn path(l: &Line) -> Option<Vec<Vec3>> {
 /// The parts of a line which do not block a street or a track.  The map draws
 /// the fences of a viaduct over the ways below, and keeps walls which a wider
 /// highway replaced.  Barriers along a city street, e.g., beside a bike lane, stay.
-/// Guardrail moves to the edge of the pavement.
+/// Guardrail, walls, and fences move to the edge of the pavement.
 fn off_streets(
     streets: &Streets,
     surface: &TileSurface,
@@ -125,8 +125,12 @@ fn off_streets(
         }
         !rail && in_street(p, dir)
     };
-    let paths = if rail && !moved {
-        roadside(surface, path, in_street)
+    let aside = matches!(
+        kind,
+        LineKind::GuardRail | LineKind::Wall | LineKind::RetainingWall | LineKind::Fence
+    );
+    let paths = if aside && !moved {
+        roadside(surface, kind, path, in_street)
     } else {
         vec![path.to_vec()]
     };
@@ -146,19 +150,24 @@ fn on_pavement(h: Hit) -> bool {
     )
 }
 
-/// Moves guardrail off the pavement.  Leaves out what lies too far in, and
-/// where `blocked` holds beside the pavement.
+/// Moves a line off the pavement.  Leaves out what lies too far in, except for
+/// walls, e.g., beside a bike lane, and guardrail where `blocked` holds beside the
+/// pavement.
 fn roadside(
     surface: &TileSurface,
+    kind: LineKind,
     path: &[Vec3],
     blocked: impl Fn(Vec3, Vec2) -> bool,
 ) -> Vec<Vec<Vec3>> {
     /// Meters along the rail between points, and from one probe to the next.
     const STEP: f32 = 4.0;
     const PROBE: f32 = 0.1;
-    /// Farthest that a rail moves, and the room left beside the pavement.
-    const REACH: f32 = 3.0;
+    /// The room left beside the pavement.
     const ROOM: f32 = 0.3;
+    let rail = kind == LineKind::GuardRail;
+    let wall = kind == LineKind::Wall;
+    // Farthest that a line moves.
+    let reach = if wall { 1.2 } else { 3.0 };
     // `None` past the end of a tile or a deck.
     let paved = |q: Vec2, z: f32| {
         let h = surface.at(q.as_dvec2(), z.into(), 2.5)?;
@@ -173,6 +182,10 @@ fn roadside(
     if let (Some(&p), Some(&(_, dir))) = (path.last(), points.last()) {
         points.push((p, dir));
     }
+    let on = |p: Vec3| paved(p.truncate(), p.z) == Some(true);
+    if !rail && !points.iter().any(|(p, _)| on(*p)) {
+        return vec![path.to_vec()];
+    }
     let mut runs = vec![Vec::new()];
     let mut side = 1.0;
     for (p, dir) in points {
@@ -183,12 +196,12 @@ fn roadside(
                 .at(p.truncate().as_dvec2(), (p.z + up).into(), 2.5)
                 .is_some_and(|h| h.level == Level::Bridge)
         };
-        let moved = if deck(0.0) || deck(2.0) {
+        let moved = if rail && (deck(0.0) || deck(2.0)) {
             None
-        } else if paved(p.truncate(), p.z) == Some(true) {
+        } else if on(p) {
             let edge = |side: f32| {
                 let at = |k: i32| p.truncate() + dir.perp() * side * (k as f32 * PROBE);
-                (1..=(REACH / PROBE) as i32)
+                (1..=(reach / PROBE) as i32)
                     .map(|k| (k, paved(at(k), p.z)))
                     .find(|(_, paved)| *paved != Some(true))
                     .filter(|(_, paved)| paved.is_some())
@@ -199,13 +212,15 @@ fn roadside(
             if here.is_none() || !same && there.is_some_and(|t| here.is_some_and(|h| t < h)) {
                 side = -side;
             }
-            edge(side).map(|d| {
-                let q = p.truncate() + dir.perp() * side * d;
-                let ground = surface.at(q.as_dvec2(), p.z.into(), 2.5);
-                q.extend(ground.map_or(p.z, |h| h.z as f32))
-            })
+            edge(side)
+                .map(|d| {
+                    let q = p.truncate() + dir.perp() * side * d;
+                    let ground = surface.at(q.as_dvec2(), p.z.into(), 2.5);
+                    q.extend(ground.map_or(p.z, |h| h.z as f32))
+                })
+                .or(wall.then_some(p))
         } else {
-            (!blocked(p, dir)).then_some(p)
+            (!rail || !blocked(p, dir)).then_some(p)
         };
         match moved {
             Some(p) => runs.last_mut().unwrap().push(p),
