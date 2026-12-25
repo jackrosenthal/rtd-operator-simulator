@@ -252,8 +252,9 @@ impl Default for Autopilot {
 }
 
 /// Whether a bus can no longer stop before the tracks, and must clear them.
-fn committed(c: &RailCrossing, dist: f64, speed: f64) -> bool {
-    speed * speed / (2.0 * FIRM) > c.dist - NEAREST + SLACK - dist
+/// The brakes take hold after `delay` seconds.
+fn committed(c: &RailCrossing, dist: f64, speed: f64, delay: f64) -> bool {
+    speed * delay + speed * speed / (2.0 * FIRM) > c.dist - NEAREST + SLACK - dist
 }
 
 impl Autopilot {
@@ -1204,11 +1205,12 @@ impl Autopilot {
             // Short of the tracks, the bus would block the intersection.
             line = l.line - 1.0;
         }
-        if committed(c, dist, speed) {
+        if committed(c, dist, speed, self.pilot.delay()) {
             return None;
         }
         if line < c.dist - NEAREST && speed * speed / (2.0 * 1.8) > line + SLACK - dist {
-            line = c.dist - NEAREST;
+            let reach = dist + speed * self.pilot.delay() + speed * speed / (2.0 * FIRM);
+            line = reach.clamp(c.dist - NEAREST, c.dist - NEAREST + SLACK);
         }
         let red = light.is_some_and(|l| {
             matches!(l.aspect, Aspect::Red | Aspect::Yellow | Aspect::YellowArrow)
@@ -1306,11 +1308,14 @@ impl Autopilot {
                     false => {
                         need(left - 1.0 - self.pilot.delay() * speed) < 1.8
                             && !course.crossing_ahead(dist, 0.0).is_some_and(|c| {
-                                committed(c, dist, speed) && c.dist - 2.0 < light.line - 1.0
+                                committed(c, dist, speed, self.pilot.delay())
+                                    && c.dist - 2.0 < light.line - 1.0
                             })
                     }
                 };
                 self.halting = halts.then_some(light.line);
+                // Gentle braking from a walking pace would roll over the line.
+                self.goal.halt |= halts && left < 1.0 && speed < 1.5;
                 halts
             }
             Aspect::FlashingRed => speed > 0.2 || comes(false),

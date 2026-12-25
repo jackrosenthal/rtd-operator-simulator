@@ -323,7 +323,11 @@ impl Pilot {
 
     /// Seconds until the brakes take hold, from now.
     pub fn delay(&self) -> f64 {
-        0.5 + self.wanted.clamp(0.0, 0.5)
+        if self.wanted < -0.5 * BRAKE {
+            0.0
+        } else {
+            0.5 + self.wanted.clamp(0.0, 0.5)
+        }
     }
 
     pub fn drive_bus(
