@@ -1555,6 +1555,7 @@ impl Autopilot {
     /// Secures the vehicle after an accident, and reports.
     fn stay(&mut self, sim: &mut Sim) {
         self.goal.hold = true;
+        self.goal.halt = true;
         if sim.speed().abs() > 0.05 {
             return;
         }

@@ -13,6 +13,8 @@ const BRAKE: f64 = 0.75;
 const GENTLE: f64 = 0.5;
 const FINISH: f64 = 1.5;
 const POWER: f64 = 0.95;
+/// Braking after a collision.
+const HALT: f64 = 3.0;
 /// Slowest pace in m/s for the sake of the schedule.
 const DAWDLE: f64 = 5.0;
 /// m/s³
@@ -63,6 +65,8 @@ pub struct Goal {
     pub headway: f64,
     /// Stay put.
     pub hold: bool,
+    /// Brakes to a stop at once, e.g., after a collision.
+    pub halt: bool,
     /// Lowers the course's speed, e.g., on snow.
     pub care: f64,
     /// Fraction of the usual speed, to lose time.
@@ -317,6 +321,19 @@ impl Pilot {
     ) {
         let state = bus.state();
         let speed = f64::from(state.speed);
+        if goal.halt {
+            // A bus which was pushed aside must not swing back to the course.
+            if speed > 5.0 {
+                self.steer_bus(bus, course, dist, speed, goal, controls);
+            }
+            let full = f64::from(bus.spec().performance.emergency_brake).max(HALT);
+            let firm = (HALT / full).sqrt() as f32;
+            controls.throttle = 0.0;
+            let foot = (controls.brake + 3.0 * DT as f32).min(firm);
+            controls.brake = controls.brake.max(foot);
+            (self.wanted, self.trim, self.error) = (0.0, 0.0, 0.0);
+            return;
+        }
         self.steer_bus(bus, course, dist, speed, goal, controls);
 
         let care = if goal.care > 0.0 { goal.care } else { 1.0 };
