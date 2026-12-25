@@ -3,7 +3,7 @@
 use glam::{Quat, Vec2, Vec3};
 use rtd_core::world::{AreaKind, BuildingKind, COVER_CELLS};
 use rtd_render::{Instance, Transform};
-use rtd_world::surface::{Creek, Ground, Hit, creeks};
+use rtd_world::surface::{Creek, Ground, Hit, Level, Sheet, creeks};
 
 use super::Site;
 use crate::buildings::district::{District, district};
@@ -46,6 +46,8 @@ fn plot(ground: Ground, cover: Option<f32>, hills: bool) -> Option<Plot> {
     Some(match cover {
         Some(0.0) => return None,
         _ if hills && open => Plot::Wild,
+        // In town, bare soil was mostly a building site at the survey.
+        Some(c) if c < 0.1 && !open => return None,
         Some(c) if c > 0.5 => Plot::Lawn,
         None if !open => return None,
         _ if matches!(
@@ -82,9 +84,70 @@ fn look(s: &Site, creeks: &[Creek], at: Vec2, near: f32, steep: f32) -> Option<(
     (!creeks.iter().any(wet)).then_some((hit, plot))
 }
 
+/// Cells of a tile whose middle is paved.
+struct Paved(Vec<bool>);
+
+impl Paved {
+    /// Cells per meter.
+    const FINE: f32 = 2.0;
+    const SIDE: usize = COVER_CELLS * (PATCH * Self::FINE) as usize;
+
+    fn new(sheets: &[Sheet]) -> Self {
+        let mut cells = vec![false; Self::SIDE * Self::SIDE];
+        // First cell whose middle lies beyond `v`.
+        let cell = |v: f32| ((v + 0.5).max(0.0) as usize).min(Self::SIDE);
+        for sheet in sheets.iter().filter(|s| s.level == Level::Base) {
+            for t in &sheet.triangles {
+                if matches!(t.ground, Ground::Land(_)) {
+                    continue;
+                }
+                let p =
+                    t.v.map(|v| sheet.positions[v as usize].truncate() * Self::FINE);
+                let low = p[0].min(p[1]).min(p[2]).y;
+                let high = p[0].max(p[1]).max(p[2]).y;
+                for y in cell(low)..cell(high) {
+                    let middle = y as f32 + 0.5;
+                    let mut span = [f32::MAX, f32::MIN];
+                    for (a, b) in [(p[0], p[1]), (p[1], p[2]), (p[2], p[0])] {
+                        if (a.y <= middle) != (b.y <= middle) {
+                            let x = a.x + (b.x - a.x) * (middle - a.y) / (b.y - a.y);
+                            span = [span[0].min(x), span[1].max(x)];
+                        }
+                    }
+                    if span[0] < span[1] {
+                        let row = y * Self::SIDE;
+                        cells[row + cell(span[0])..row + cell(span[1])].fill(true);
+                    }
+                }
+            }
+        }
+        Self(cells)
+    }
+
+    /// Whether pavement lies in the square around `p`, meters from the tile's
+    /// southwest corner.
+    fn within(&self, p: Vec2, side: f32) -> bool {
+        let low = ((p - side / 2.0) * Self::FINE + 0.5).as_ivec2();
+        let high = low + (side * Self::FINE) as i32;
+        let range = |a: i32, b: i32| a.max(0) as usize..(b.max(0) as usize).min(Self::SIDE);
+        range(low.y, high.y).any(|y| self.0[y * Self::SIDE..][range(low.x, high.x)].contains(&true))
+    }
+}
+
 /// Sets grass on a square with a side of `side` meters, and returns whether the
 /// whole square is open land.  `curb` is the distance to the nearest pavement.
-fn grass(s: &mut Site, creeks: &[Creek], at: Vec2, near: f32, side: f32, curb: f32) -> bool {
+fn grass(
+    s: &mut Site,
+    (creeks, paved): (&[Creek], &Paved),
+    at: Vec2,
+    near: f32,
+    side: f32,
+    curb: f32,
+) -> bool {
+    let inside = (at.as_dvec2() - s.input.tile.id.origin()).as_vec2();
+    if paved.within(inside, side) {
+        return false;
+    }
     let Some((center, plot)) = look(s, creeks, at, near, 0.7) else {
         return false;
     };
@@ -94,7 +157,6 @@ fn grass(s: &mut Site, creeks: &[Creek], at: Vec2, near: f32, side: f32, curb: f
         Plot::Verge => (Growth::Lawn, r.range(1.0, 1.4)),
         Plot::Wild => {
             // Sparse where the survey shows soil.
-            let inside = (at.as_dvec2() - s.input.tile.id.origin()).as_vec2();
             let lush = s.input.tile.cover_at(inside.x, inside.y).unwrap_or(1.0);
             let thick = if hills(s, at) {
                 // Bunches between bare soil, fewer up the slope.
@@ -189,6 +251,7 @@ pub(super) fn build(s: &mut Site) {
     let reach = REACH * share;
     let origin = s.input.tile.id.origin().as_vec2();
     let streams = creeks(s.input.tile);
+    let paved = Paved::new(&s.input.surface.sheets);
     for i in 0..COVER_CELLS * COVER_CELLS {
         let (x, y) = (i % COVER_CELLS, i / COVER_CELLS);
         let at = origin + (Vec2::new(x as f32, y as f32) + 0.5) * PATCH;
@@ -246,10 +309,10 @@ pub(super) fn build(s: &mut Site) {
                 [1.0; 3],
             );
         }
-        if sown && !grass(s, creeks, at, near, PATCH, curb) {
+        if sown && !grass(s, (creeks, &paved), at, near, PATCH, curb) {
             for k in 0..4 {
                 let d = Vec2::new((k % 2) as f32 - 0.5, (k / 2) as f32 - 0.5) * PATCH / 2.0;
-                grass(s, creeks, at + d, near, PATCH / 2.0, curb);
+                grass(s, (creeks, &paved), at + d, near, PATCH / 2.0, curb);
             }
         }
         if curb < 8.0
