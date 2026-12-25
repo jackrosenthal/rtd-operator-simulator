@@ -600,7 +600,7 @@ impl Pilot {
         };
         // Brushing the curb on the left is better than touching a bus.
         let wide = match goal.beside {
-            Some(b) if bend > 0.0 => wide.max((half + 0.2 - b).min(0.0)),
+            Some(b) if bend > 0.0 => wide.max((half + hang + 0.2 - b).min(0.0)),
             _ => wide,
         };
         tracing::trace!(s, least, most, wide, bend, cut, arriving, "swing");
