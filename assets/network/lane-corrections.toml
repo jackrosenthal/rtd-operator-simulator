@@ -607,3 +607,19 @@ to = [39.985854, -105.236282]
 lanes = ">drive 3.6 >drive 3.6 >bike 1.5 >shoulder 1.7"
 source = "DRAPP"
 place = "Eastbound beside the right-turn lane to South Broadway"
+
+[[lanes]]
+street = "South Hover Street"
+from = [40.149145, -105.130850]
+to = [40.149025, -105.130847]
+lanes = ">drive 3.8 >drive 3.6 >drive 3.8"
+source = "NAIP"
+place = "Bridge over Dry Creek, southbound"
+
+[[lanes]]
+street = "Knox Court"
+from = [39.734870, -105.032170]
+to = [39.735370, -105.032172]
+lanes = "<shoulder 3.0 <drive 3.6 >drive 3.6 >shoulder 3.0"
+source = "DRAPP"
+place = "Bridge at Knox Station, with bus pullouts on both sides"
