@@ -218,6 +218,11 @@ impl View {
         self.tiles.fixtures()
     }
 
+    /// Doors of the shops nearby.
+    pub fn doors(&self) -> impl Iterator<Item = rtd_traffic::Door> {
+        self.tiles.doors()
+    }
+
     /// Cars around the player's vehicle which only the scenery holds.
     pub fn parked(&self, sim: &Sim) -> Vec<Segment> {
         let front = sim.poses(1.0)[0].0.truncate();

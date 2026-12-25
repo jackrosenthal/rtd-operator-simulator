@@ -1368,6 +1368,13 @@ impl Sim {
         }
     }
 
+    /// Doors of the shops around, for people on the sidewalks.
+    pub fn set_doors(&mut self, doors: impl Iterator<Item = rtd_traffic::Door>) {
+        if let Some(street) = &mut self.street {
+            street.traffic.set_doors(doors);
+        }
+    }
+
     pub fn environment(&self) -> people::Environment {
         let sky = self.weather.sky(self.time);
         let weekday = match self.job.date.weekday() {

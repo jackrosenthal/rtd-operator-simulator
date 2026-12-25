@@ -250,6 +250,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
     view.update(&sim, &devices, 1.0, 1.0, std::mem::take(&mut events));
     view.finish(&sim);
     sim.riders.set_fixtures(view.fixtures().unwrap_or_default());
+    sim.set_doors(view.doors());
     let steps = (shot.after / rtd_physics::DT) as u64;
     for i in 0..steps {
         sim.step();
@@ -312,6 +313,7 @@ pub fn screenshot(catalog: &Catalog, config: &Config, work: &WorkArgs, shot: &Sh
         }
         let start = Instant::now();
         view.update(&sim, &devices, 1.0, dt, events);
+        sim.set_doors(view.doors());
         frame = start.elapsed();
         let camera = view.camera(&sim, 1.0);
         view.render(&camera, 0.016, capture.target(), |_| {});

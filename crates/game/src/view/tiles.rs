@@ -17,6 +17,7 @@ use rtd_procgen::bystanders::Bystander;
 use rtd_procgen::facades::Detail;
 use rtd_procgen::horizon::{Backdrop, Budget, Dress, SnowLine};
 use rtd_procgen::landmarks::{self, Now, Show, Stand, Status};
+use rtd_procgen::names::Line;
 use rtd_procgen::paint::GroundMaterials;
 use rtd_procgen::palette::Palette;
 use rtd_procgen::props::{self, Furniture, Library, Rest, RestKind, Screen};
@@ -28,7 +29,7 @@ use rtd_render::{
     Transform, Uploader,
 };
 use rtd_schedule::Schedule;
-use rtd_traffic::Curbs;
+use rtd_traffic::{Curbs, Door};
 use rtd_world::surface::SurfaceBuilder;
 use rtd_world::{Conditions, LoadedTile, TileEvent, World};
 use rustc_hash::FxHashMap;
@@ -85,6 +86,7 @@ struct Scenery {
     stock: Arc<Stock>,
     meshes: Vec<Mesh>,
     furniture: Furniture,
+    doors: Vec<Door>,
     /// Only when asked for.
     room: Option<Arc<Room>>,
 }
@@ -156,6 +158,7 @@ struct Dressing {
     rests: Vec<Rest>,
     screens: Vec<Screen>,
     bystanders: Vec<Bystander>,
+    doors: Vec<Door>,
 }
 
 struct Entry {
@@ -970,6 +973,12 @@ impl Tiles {
             .filter(move |s| s.foot.truncate().as_dvec2().distance(p) < radius)
     }
 
+    /// Doors of the shops which are close enough to show them.
+    pub fn doors(&self) -> impl Iterator<Item = Door> {
+        let all = self.entries.values().filter_map(|e| e.scenery.as_ref());
+        all.flat_map(|s| s.doors.iter().copied())
+    }
+
     /// Where cars can park on the loaded tiles.
     pub fn rooms(&self) -> impl Iterator<Item = (TileId, &Arc<Room>)> {
         let all = self.entries.iter();
@@ -1292,6 +1301,7 @@ impl Stock {
                 stock: self.clone(),
                 meshes: Vec::new(),
                 furniture: Furniture::default(),
+                doors: Vec::new(),
                 room: None,
             };
         }
@@ -1311,6 +1321,7 @@ impl Stock {
             stock: self.clone(),
             meshes,
             furniture,
+            doors: built.doors.iter().filter_map(shop_door).collect(),
             room: room.then(|| Arc::new(self.room(&input))),
         }
     }
@@ -1324,6 +1335,24 @@ fn shine(scene: &mut Scene, lights: &[Light], ids: &mut Vec<LightId>, on: bool) 
             scene.remove_light(id);
         }
     }
+}
+
+/// When people come and go at a shop, unless the shop is vacant.
+fn shop_door(d: &buildings::Door) -> Option<Door> {
+    let hours = match d.line {
+        Line::Food => [7.0, 21.5],
+        Line::Drink => [11.0, 26.0],
+        Line::Corner => [9.0, 22.0],
+        Line::Personal => [9.0, 18.5],
+        Line::Goods => [10.0, 19.0],
+    };
+    (!d.vacant).then_some(Door {
+        sill: d.sill,
+        foot: d.foot,
+        heading: d.heading,
+        hours,
+        smokers: d.line == Line::Drink,
+    })
 }
 
 fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
@@ -1344,6 +1373,7 @@ fn dress(scene: &mut Scene, s: Scenery) -> Dressing {
         rests: s.furniture.rests,
         screens: s.furniture.screens,
         bystanders: s.furniture.bystanders,
+        doors: s.doors,
         lights: s.furniture.lights,
         shining: Vec::new(),
         instances,
