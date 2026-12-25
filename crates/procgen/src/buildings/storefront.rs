@@ -164,6 +164,28 @@ impl Tenant {
     }
 }
 
+/// Brightness of the brighter over the darker of `ink` and a wall.
+fn contrast(ink: Color, wall: Skin) -> f32 {
+    let base = Surface::ALL.iter().find(|&&s| wall.mat == s.into());
+    let base = base.map_or(WHITE, |s| rgb(s.average()));
+    let bright = |c: Color, k: Color| {
+        let part = |i: usize| (c[i] as f32 * k[i] as f32 / 65025.0).powf(2.2);
+        0.05 + 0.21 * part(0) + 0.72 * part(1) + 0.07 * part(2)
+    };
+    let (a, z) = (bright(ink, WHITE), bright(wall.color, base));
+    a.max(z) / a.min(z)
+}
+
+/// Cream or black, whichever reads better on `wall`.
+fn clearest(wall: Skin) -> Color {
+    let cream = rgb(0xe8e2d2);
+    if contrast(cream, wall) > contrast(DARK, wall) {
+        cream
+    } else {
+        DARK
+    }
+}
+
 /// Row of storefronts along a wall, with a concrete base from the building's
 /// base up to each floor.  Floors step down with the walk, from `v0` at most.
 #[allow(clippy::too_many_arguments)]
@@ -334,17 +356,17 @@ fn shop(
         s.far(b);
         return;
     }
-    let door = match style {
-        Style::Traditional => s.traditional(b, &mut rng),
+    let (door, band) = match style {
+        Style::Traditional => (s.traditional(b, &mut rng), s.wall),
         Style::Aluminum => s.aluminum(b, &mut rng),
-        Style::Modern => s.modern(b, &mut rng),
-        Style::Barred => s.barred(b, &mut rng),
+        Style::Modern => (s.modern(b, &mut rng), s.wall),
+        Style::Barred => (s.barred(b, &mut rng), s.wall),
     };
     // Trees and people stand in front of wide walks; doors open onto narrow
     // ones.
     let walk = w.street.map_or(3.0, |h| h.curb());
     if !known(l) {
-        s.signs(b, style, door, &mut rng);
+        s.signs(b, style, door, band, &mut rng);
     }
     if d == Detail::Near {
         let half = if style == Style::Traditional {
@@ -453,7 +475,7 @@ impl Shop<'_> {
         let [u0, u1, v0, v1] = self.r;
         let (f, head) = (&self.f, self.head);
         let frame = rng.pick(&[
-            rgb(0x26282a),
+            rgb(0x404447),
             rgb(0x4a3024),
             rgb(0x203a30),
             rgb(0x5c2424),
@@ -599,7 +621,8 @@ impl Shop<'_> {
         b.soiled(self.wall, &self.f, [u1 - post, u1, v0, self.head], 0.0);
     }
 
-    fn aluminum(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
+    /// Returns where the door is, and what the sign hangs on.
+    fn aluminum(&self, b: &mut Builder, rng: &mut Rng) -> (f32, Skin) {
         let [u0, u1, v0, v1] = self.r;
         let (f, head) = (&self.f, self.head);
         let frame = rng.pick(&[
@@ -633,18 +656,23 @@ impl Shop<'_> {
         }
         self.door(b, &back, u, 0.0, frame, rng);
         // Sign band: the wall, corrugated metal, or porcelain panels.
-        match rng.below(3) {
-            0 => b.bar(self.wall, f, u0, u1, head, v1, 0.0, 0.12, skip::BACK),
+        let band = match rng.below(3) {
+            0 => {
+                b.bar(self.wall, f, u0, u1, head, v1, 0.0, 0.12, skip::BACK);
+                self.wall
+            }
             1 => {
                 let s = Skin::new(Surface::MetalPanel.into(), shade(self.hue, 1.1));
                 b.bar(s, f, u0 + 0.03, u1 - 0.03, head, v1, 0.0, 0.12, skip::BACK);
                 b.rect(self.wall, f, u0, u1, head, v1, 0.0);
+                s
             }
             _ => {
                 let s = Skin::new(Surface::MetalCorrugated.into(), rgb(0xe4e2da));
                 b.bar(s, f, u0 + 0.03, u1 - 0.03, head, v1, 0.0, 0.1, skip::BACK);
+                s
             }
-        }
+        };
         if rng.chance(0.5) {
             // Flat canopy hung from rods.
             let s = self.paint(rng.pick(&[rgb(0xd8d6cc), rgb(0x8f9496), self.hue]));
@@ -665,7 +693,7 @@ impl Shop<'_> {
                 }
             }
         }
-        u
+        (u, band)
     }
 
     fn modern(&self, b: &mut Builder, rng: &mut Rng) -> f32 {
@@ -952,7 +980,7 @@ impl Shop<'_> {
         }
     }
 
-    fn signs(&self, b: &mut Builder, style: Style, door: f32, rng: &mut Rng) {
+    fn signs(&self, b: &mut Builder, style: Style, door: f32, back: Skin, rng: &mut Rng) {
         let [u0, u1, _, v1] = self.r;
         let (p, f, head) = (self.c.palette, &self.f, self.head);
         let near = self.near();
@@ -999,9 +1027,7 @@ impl Shop<'_> {
             n if matches!(n, 4 | 8) && style == Style::Traditional
                 || (2..=4).contains(&n) && style == Style::Barred =>
             {
-                let sum: u32 = self.wall.color[..3].iter().map(|&c| c as u32).sum();
-                let pale = self.wall.mat == Surface::BrickPainted.into() && sum > 430;
-                let ink = if pale { DARK } else { rgb(0xe0d8c4) };
+                let ink = clearest(self.wall);
                 let ink = [ink[0], ink[1], ink[2], self.paint];
                 write(
                     b,
@@ -1075,8 +1101,9 @@ impl Shop<'_> {
             }
             // Separate letters, lit after dark.
             _ => {
-                let t = if self.hue[0].max(self.hue[1]).max(self.hue[2]) < 0x60 {
-                    rgb(0xf0ece0)
+                let dull = self.hue[0].max(self.hue[1]).max(self.hue[2]) < 0x60;
+                let t = if dull || contrast(self.hue, back) < 1.7 {
+                    clearest(back)
                 } else {
                     self.hue
                 };
