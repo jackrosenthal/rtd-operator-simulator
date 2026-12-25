@@ -48,6 +48,9 @@ const LEAVING: f64 = 20.0;
 const EASY: f64 = 13.4;
 /// Seconds without progress before the script gives up on an empty move.
 const WEDGED: f64 = 240.0;
+/// Seconds at a standing vehicle beside a front corner before going on.
+const CORNERED: f64 = 30.0;
+const CRAWL: f64 = 1.0;
 /// Seconds at a red signal before a call to the control center.
 const CALL: f64 = 40.0;
 /// Riders pay and look for a place at most this long.
@@ -162,6 +165,8 @@ pub struct Autopilot {
     /// Meters along an empty leg, and the seconds since without progress or
     /// anyone ahead.
     wedged: (f64, f64),
+    /// Seconds spent waiting for a standing vehicle at a front corner.
+    cornered: f64,
     /// Seconds spent waiting for a gap in traffic.
     yielded: f64,
     /// Seconds behind a vehicle which stands.
@@ -228,6 +233,7 @@ impl Default for Autopilot {
             obeyed: f64::NEG_INFINITY,
             halted: 0.0,
             wedged: (0.0, 0.0),
+            cornered: 0.0,
             yielded: 0.0,
             queued: 0.0,
             around: None,
@@ -1504,9 +1510,33 @@ impl Autopilot {
         true
     }
 
+    /// Stops before a front corner meets a vehicle, e.g., while swinging wide.
+    fn mind_corners(&mut self, sim: &Sim) {
+        let (Player::Bus(bus), Some(street), Line::Road(course)) =
+            (&sim.player, &sim.street, &sim.leg.line)
+        else {
+            return;
+        };
+        let Some((gap, stands)) = street.nose(course, sim.dist, bus) else {
+            self.cornered = 0.0;
+            return;
+        };
+        if stands && sim.speed() < 0.1 {
+            self.cornered += TICK_DT;
+        }
+        // Both would wait forever.
+        if self.cornered > CORNERED {
+            self.goal.limit = Some(self.goal.limit.map_or(CRAWL, |l| l.min(CRAWL)));
+            return;
+        }
+        let mark = sim.dist + (gap - 0.5).max(0.0);
+        self.goal.stop_at = Some(self.goal.stop_at.map_or(mark, |m| m.min(mark)));
+    }
+
     /// Keeps a distance, and goes around vehicles which stand.
     /// `mark` is where the next stop is served.
     fn follow_lead(&mut self, sim: &Sim, mark: Option<f64>) {
+        self.mind_corners(sim);
         if self.use_shoulder(sim) {
             return;
         }

@@ -12,13 +12,13 @@ use rtd_physics::collision::{Body, Collider, Obstacles};
 use rtd_physics::{Bus, DT};
 use rtd_schedule::{Day, VehicleIx};
 use rtd_traffic::{
-    Activity, Aspect, Config, Kind, Player, RailAspect, RailSignalAhead, Shape, Traffic, Vehicle,
-    VehicleId, WalkerId, Weather,
+    Activity, Aspect, Config, Kind, Player, RailAspect, RailSignalAhead, Rect, Shape, Traffic,
+    Vehicle, VehicleId, WalkerId, Weather,
 };
 use rtd_world::{ControlPoint, Turn, World};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::course::{Course, full_stop};
+use super::course::{Course, angle_between, full_stop};
 use super::impact::{self, Blow, Contacted};
 use super::leg::{Leg, Line};
 use super::{PLAYER, TICK_DT};
@@ -34,6 +34,8 @@ const STOREY: f64 = 3.5;
 /// Hardest braking for a yellow signal in m/s², with somebody standing, and
 /// with everybody seated.
 const COMFORT: [f64; 2] = [1.6, 3.0];
+/// Highest speed in m/s at which a driver watches the front corners.
+const MANEUVER: f64 = 7.0;
 /// Vehicles within this distance can touch the player's.
 const TOUCH: f64 = 30.0;
 
@@ -826,6 +828,74 @@ impl Street {
             }
         }
         slowest
+    }
+
+    /// Meters until the bus ahead of the rear axle, on the way from where the
+    /// bus stands now back to the course, meets a vehicle, and whether that
+    /// vehicle stands.
+    pub fn nose(&self, course: &Course, dist: f64, bus: &Bus) -> Option<(f64, bool)> {
+        const STEP: f64 = 0.25;
+        const MARGIN: f64 = 0.15;
+        let (spec, state) = (bus.spec(), bus.state());
+        let speed = f64::from(state.speed);
+        let base = f64::from(spec.axles.iter().find(|a| !a.steered)?.offset);
+        let front = f64::from(spec.axles.iter().find(|a| a.steered)?.offset);
+        if !(-0.1..MANEUVER).contains(&speed) {
+            return None;
+        }
+        let (nose, rotation) = bus.section_pose(0);
+        let ahead = (rotation * DVec3::X).truncate().normalize_or(DVec2::X);
+        let body = |rear: DVec2, way: DVec2| Rect {
+            center: rear + way * (base / 2.0),
+            axis: way,
+            half: DVec2::new(base, f64::from(spec.width)) / 2.0,
+        };
+        let mut rear = nose.truncate() - ahead * base;
+        let mut heading = ahead.to_angle();
+        let start = body(rear, ahead);
+        // Whoever touches already is no reason to stay.
+        let near: Vec<(&Vehicle, Shape, f64)> = self
+            .traffic
+            .vehicles()
+            .iter()
+            .filter(|v| v.presence > 0.5)
+            .filter(|v| v.front().distance(nose) < TOUCH + v.length())
+            .flat_map(|v| v.shapes().map(move |s| (v, s)))
+            .filter(|(_, s)| s.z.0 < nose.z + STOREY && s.z.1 > nose.z)
+            .map(|(v, s)| (v, s, start.overlap(&s.rect)))
+            .filter(|&(_, _, now)| now < 0.0)
+            .collect();
+        if near.is_empty() {
+            return None;
+        }
+        let wheels = f64::from(state.steer_angle).tan() / (base - front);
+        let reach = 1.0 + 0.4 * speed.max(0.0) + speed * speed / 4.0;
+        for i in 1..=(reach / STEP) as u32 {
+            let gone = STEP * f64::from(i);
+            let at = dist - base + gone;
+            // The wheels stay turned until the bus lines up with the course.
+            let turn = angle_between(course.at(at).1, heading);
+            let bend = course.curvature(at);
+            let bend = if turn * wheels > 0.0 && wheels.abs() > bend * wheels.signum() {
+                wheels
+            } else {
+                bend
+            };
+            heading += bend * STEP;
+            let way = DVec2::from_angle(heading);
+            rear += way * STEP;
+            let (here, time) = (body(rear, way), gone / speed.max(1.0));
+            let met = near.iter().find(|(_, s, now)| {
+                let mut there = s.rect;
+                there.center += s.velocity * time;
+                let close = here.overlap(&there);
+                close > -MARGIN && close > now + 0.05
+            });
+            if let Some((v, ..)) = met {
+                return Some((gone, v.speed < 0.3));
+            }
+        }
+        None
     }
 
     /// A vehicle or person who comes from the side and would be hit in the next
