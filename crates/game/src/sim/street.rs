@@ -153,6 +153,8 @@ pub struct Street {
     /// The intersection which the player blocks, and since when.
     blocking: Option<(JunctionIx, f64)>,
     entry: Option<Entry>,
+    /// Direction of the street, except in bends.
+    street: Option<DVec2>,
     beside: FxHashMap<VehicleId, Near>,
     shapes: Vec<Shape>,
     bodies: Vec<Body>,
@@ -186,6 +188,7 @@ impl Street {
             warned: None,
             blocking: None,
             entry: None,
+            street: None,
             beside: FxHashMap::default(),
             shapes: Vec::new(),
             bodies: Vec::new(),
@@ -219,6 +222,9 @@ impl Street {
             Line::Road(course) => {
                 self.watch_light(course, here, events);
                 self.watch_entry(course, here);
+                let ends = [-35.0, 35.0].map(|d| course.at(here.dist + d).1);
+                let bend = angle_between(ends[1], ends[0]);
+                self.street = (bend.abs() < 0.06).then(|| DVec2::from_angle(ends[0] + bend / 2.0));
                 self.watch_neighbors(player, here, events);
             }
             Line::Rail(_) => self.watch_block(events),
@@ -324,6 +330,18 @@ impl Street {
         });
         let parked = |v: &Vehicle| v.activity == Activity::Parked;
         if pulled_out || self.traffic.vehicle(hit.vehicle).is_some_and(parked) {
+            return true;
+        }
+        // Whoever changes lanes has to look first.
+        let changed = self.street.is_some_and(|way| {
+            let side = way.perp_dot(hit.toward);
+            let aside = |v: DVec2| way.perp_dot(v) * side.signum();
+            side.abs() > 0.7
+                && aside(velocity) > 0.3
+                && aside(velocity) > -aside(hit.velocity)
+                && way.dot(hit.velocity) > 0.0
+        });
+        if changed {
             return true;
         }
         // Whoever goes faster came up from behind, or passed too close.
