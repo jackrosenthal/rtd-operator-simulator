@@ -56,6 +56,7 @@ pub enum Task {
     Raise(Vec3),
     /// Both hands on the wheel, from a seat.
     Drive(Wheel),
+    Smoke,
 }
 
 #[derive(Clone, Copy, Debug)]

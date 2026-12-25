@@ -88,6 +88,11 @@ pub enum Prop {
     },
     GuitarCase,
     ServiceDog,
+    /// A pet on a leash.
+    Dog {
+        coat: [u8; 3],
+    },
+    Cigarette,
     /// The child out of a stroller.
     Infant(Child),
 }
@@ -123,7 +128,7 @@ impl Prop {
     pub(crate) fn hold(self) -> Hold {
         use Prop::*;
         match self {
-            Phone | Card | Cash | Ticket | Book => Hold::Hand,
+            Phone | Card | Cash | Ticket | Book | Cigarette => Hold::Hand,
             Snack
             | Cup
             | Umbrella { .. }
@@ -151,7 +156,7 @@ impl Prop {
             | Bicycle { .. }
             | Stroller { .. }
             | FoldingCart => Hold::Roll,
-            ServiceDog => Hold::Heel,
+            ServiceDog | Dog { .. } => Hold::Heel,
             Infant(_) => Hold::Arms,
         }
     }
@@ -192,7 +197,8 @@ impl Prop {
             Stroller { .. } => v(0.96, 0.58, 1.04),
             PetCarrier { .. } => v(0.45, 0.27, 0.28),
             GuitarCase => v(1.04, 0.13, 0.40),
-            ServiceDog => v(1.0, 0.24, 0.80),
+            ServiceDog | Dog { .. } => v(1.0, 0.24, 0.80),
+            Cigarette => v(0.008, 0.08, 0.008),
             Infant(_) => v(0.22, 0.22, 0.52),
         }
     }
@@ -1027,7 +1033,15 @@ pub(crate) fn pieces(m: &Materials, prop: Prop) -> Vec<Made> {
                 0.011,
             );
         }
-        Prop::ServiceDog => dog(&mut k, &mut extra),
+        Prop::ServiceDog => dog(&mut k, &mut extra, None),
+        Prop::Dog { coat } => dog(&mut k, &mut extra, Some(coat)),
+        Prop::Cigarette => {
+            // Between the fingers, with the filter toward the palm.
+            let at = |y: f32| v(0.0, y, -0.055);
+            k.tube(m.paper, [206, 142, 84], &[at(-0.022), at(0.002)], 0.004);
+            k.tube(m.paper, [238, 236, 230], &[at(0.002), at(0.050)], 0.004);
+            k.tube(m.paper, [150, 74, 48], &[at(0.050), at(0.055)], 0.004);
+        }
         // `Model::new` adds children.
         Prop::Infant(_) => return Vec::new(),
     }
@@ -2081,13 +2095,18 @@ fn stroller(k: &mut Kit, out: &mut Vec<Made>, color: [u8; 3]) {
     k.mesh.smooth(0);
 }
 
-/// A Labrador in a harness, sized to stand 0.57 m at the withers, with the
-/// origin on the floor below the chest.
-fn dog(k: &mut Kit, out: &mut Vec<Made>) {
+/// A Labrador, sized to stand 0.57 m at the withers, with the origin on the
+/// floor below the chest: a guide dog in a harness, or a `pet` with a coat of
+/// that color.
+fn dog(k: &mut Kit, out: &mut Vec<Made>, pet: Option<[u8; 3]>) {
     let m = k.m;
     let coat = k.fabric(Fabric::Fleece);
-    let gold = [206, 170, 118];
-    let pale = [224, 196, 150];
+    let gold = pet.unwrap_or([206, 170, 118]);
+    let shade = |f: f32| gold.map(|c| (f32::from(c) * f).min(255.0) as u8);
+    let (pale, ears) = match pet {
+        Some(_) => (shade(1.25), shade(0.75)),
+        None => ([224, 196, 150], [186, 146, 96]),
+    };
     k.sweep(
         coat,
         gold,
@@ -2122,41 +2141,51 @@ fn dog(k: &mut Kit, out: &mut Vec<Made>) {
             12,
         );
     }
-    // Harness, with the handle that the person holds.
     let f = k.fabric(Fabric::Leather);
-    let red = [178, 34, 30];
-    k.sweep(
-        k.m.fabric(Fabric::Nylon),
-        red,
-        &[
-            (v(-0.14, 0.0, 0.485), [0.094, 0.108]),
-            (v(0.0, 0.0, 0.462), [0.104, 0.122]),
-        ],
-        18,
-    );
-    k.turned(
-        f,
-        [54, 38, 28],
-        v(0.055, 0.0, 0.447),
-        Vec3::X,
-        &[(0.133, 0.0), (0.134, 0.028)],
-        20,
-    );
-    for s in [1.0, -1.0f32] {
-        k.tube(
+    if pet.is_some() {
+        let leash = [
+            v(-0.30, -0.04, 0.82),
+            v(-0.12, -0.02, 0.66),
+            v(0.06, 0.0, 0.61),
+            v(0.17, 0.0, 0.65),
+        ];
+        k.tube(f, [40, 44, 60], &bent(&leash, 0.12), 0.005);
+    } else {
+        // Harness, with the handle that the person holds.
+        let red = [178, 34, 30];
+        k.sweep(
+            k.m.fabric(Fabric::Nylon),
+            red,
+            &[
+                (v(-0.14, 0.0, 0.485), [0.094, 0.108]),
+                (v(0.0, 0.0, 0.462), [0.104, 0.122]),
+            ],
+            18,
+        );
+        k.turned(
             f,
             [54, 38, 28],
-            &bent(
-                &[
-                    v(0.06, s * 0.105, 0.50),
-                    v(-0.16, s * 0.085, 0.70),
-                    v(-0.30, s * 0.055, 0.815),
-                    v(-0.30, 0.0, 0.82),
-                ],
-                0.05,
-            ),
-            0.008,
+            v(0.055, 0.0, 0.447),
+            Vec3::X,
+            &[(0.133, 0.0), (0.134, 0.028)],
+            20,
         );
+        for s in [1.0, -1.0f32] {
+            k.tube(
+                f,
+                [54, 38, 28],
+                &bent(
+                    &[
+                        v(0.06, s * 0.105, 0.50),
+                        v(-0.16, s * 0.085, 0.70),
+                        v(-0.30, s * 0.055, 0.815),
+                        v(-0.30, 0.0, 0.82),
+                    ],
+                    0.05,
+                ),
+                0.008,
+            );
+        }
     }
     k.turned(
         f,
@@ -2210,7 +2239,7 @@ fn dog(k: &mut Kit, out: &mut Vec<Made>) {
         for s in [1.0, -1.0f32] {
             k.sweep(
                 coat,
-                [186, 146, 96],
+                ears,
                 &[
                     (v(0.125, s * 0.056, 0.215), [0.010, 0.026]),
                     (v(0.135, s * 0.070, 0.175), [0.010, 0.032]),

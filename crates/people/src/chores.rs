@@ -515,7 +515,8 @@ fn slide(size: Vec3, sill: Vec3, u: f32) -> (Hung, [Vec3; 2]) {
 
 pub(crate) fn task(p: &mut Plan, stage: &Stage, m: &Manner, time: f32, busy: &mut [bool; 2]) {
     match stage.task {
-        None => {}
+        // `acts` gives the hand a cigarette.
+        None | Some(Task::Smoke) => {}
         Some(Task::Strap) => {
             // Squats by the hook, and works the strap tight.
             let at = stage

@@ -14,7 +14,7 @@ use crate::clips::Group;
 use crate::noise::{bump, lerp, noise, smoothstep};
 use crate::plan::{Arm, Plan};
 use crate::props::Prop;
-use crate::stage::{Grip, Stage};
+use crate::stage::{Grip, Stage, Task};
 
 /// How a person moves, whatever they do.
 #[derive(Clone, Copy, Debug)]
@@ -846,6 +846,21 @@ pub(crate) fn act(stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
 fn finish(mut act: Act, stage: &Stage, m: &Manner, step: Step, time: f32) -> Act {
     let off = 1 - index(m.hand);
     let p = &mut act.plan;
+    if let Some(Task::Smoke) = stage.task {
+        let puff = envelope(((time * 0.07 + m.habit).fract() * 4.0).min(1.0), 0.3, 0.3);
+        let a = &mut p.arms[1 - off];
+        a.rest = 0.0;
+        put(
+            a,
+            m.hand,
+            [0.42 - 0.05 * puff, 0.16 + 0.18 * puff, -0.62 + 0.80 * puff],
+            [0.1, 0.8, 0.45],
+            [-0.9, 0.1, 0.4],
+        );
+        a.curl = PINCH;
+        act.held[1 - off] = Some(Prop::Cigarette);
+        p.nod += 0.05 * puff;
+    }
     task(p, stage, m, time, &mut act.busy);
     act.props = carry(p, stage, m, step, &act.held, &mut act.busy);
 

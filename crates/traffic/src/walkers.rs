@@ -42,6 +42,19 @@ pub enum With {
     PowerWheelchair,
     Cane,
     WhiteCane,
+    Cup,
+    Tote,
+    Groceries,
+    Cart,
+}
+
+/// What someone does on the way, or while standing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Doing {
+    Nothing,
+    Phone,
+    /// With the people beside.
+    Talk,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +85,7 @@ pub struct Walker {
     pub previous: (DVec3, f64),
     pub speed: f64,
     pub gait: Gait,
+    pub doing: Doing,
     /// Rises from 0 when someone appears, and falls to 0 before leaving.
     pub presence: f64,
 }
@@ -141,7 +155,19 @@ enum Tip {
     End,
 }
 
+/// A stop on the way.
+#[derive(Clone, Copy, Debug)]
+struct Pause {
+    /// Meters along the path.
+    at: f64,
+    seconds: f64,
+    doing: Doing,
+}
+
 struct Mind {
+    pause: Option<Pause>,
+    /// While walking.
+    habit: Doing,
     /// Until when to ignore cars which stand in the way.
     slips: f64,
     path: Vec<DVec3>,
@@ -205,6 +231,8 @@ pub struct Walkers {
     campuses: Vec<Campus>,
     pub crowds: Vec<Crowd>,
     ways: Vec<Way>,
+    /// Shares of the people on a main street, for the ways seen so far.
+    shares: FxHashMap<EdgeIx, f64>,
     surveyed: Option<(DVec2, f64)>,
     next: u32,
     pub ahead: Vec<PersonAhead>,
@@ -342,6 +370,9 @@ impl Mind {
         }
         self.s -= base;
         self.go -= base;
+        if let Some(p) = &mut self.pause {
+            p.at -= base;
+        }
         self.crosses.retain_mut(|c| {
             c.from -= base;
             c.to -= base;
@@ -401,6 +432,7 @@ impl Walkers {
             campuses: campuses.collect(),
             crowds: vec![],
             ways: vec![],
+            shares: FxHashMap::default(),
             surveyed: None,
             next: 0,
             ahead: vec![],
@@ -479,9 +511,21 @@ impl Traffic {
             (WalkerKind::Student | WalkerKind::OfficeWorker, _) => rng.random_range(1.25..1.7),
             _ => rng.random_range(1.05..1.55),
         };
-        let slow = matches!(with, With::Alone | With::Dog);
-        let bold = slow && kind != WalkerKind::Child;
+        let free = !matches!(
+            with,
+            With::Stroller
+                | With::ManualWheelchair
+                | With::PowerWheelchair
+                | With::Cane
+                | With::WhiteCane
+                | With::Cart
+        );
+        let bold = free && kind != WalkerKind::Child;
+        let calls = matches!(with, With::Alone | With::Tote) && kind != WalkerKind::Child;
+        let calls = calls && kind != WalkerKind::Jogger && rng.random_bool(0.12);
         Mind {
+            pause: None,
+            habit: if calls { Doing::Phone } else { Doing::Nothing },
             slips: f64::NEG_INFINITY,
             path: vec![],
             along: vec![],
@@ -571,6 +615,7 @@ impl Traffic {
             previous: (position, t.to_angle()),
             speed: m.pace,
             gait: Gait::Walking,
+            doing: m.habit,
             presence,
         });
         self.walkers.minds.push(m);
@@ -1029,7 +1074,7 @@ impl Traffic {
             }
         }
         if self.ticks.is_multiple_of(10) {
-            self.survey_walks();
+            self.survey_walks(world);
             self.populate_walks(world);
         }
         self.look_out();
@@ -1088,7 +1133,10 @@ impl Traffic {
                 self.plan_walk(&mut minds[k], world);
             }
             if turn.is_multiple_of(100) {
-                self.jaywalk(&mut minds[k], world);
+                if minds[k].pause.is_none() {
+                    self.jaywalk(&mut minds[k], world);
+                }
+                self.linger(&mut minds[k]);
             }
             if turn.is_multiple_of(5) {
                 keep_apart(k, &list, &mut minds);
@@ -1102,8 +1150,7 @@ impl Traffic {
             let Some(l) = list.iter().position(|w| w.id == id) else {
                 continue;
             };
-            let (o, gait, speed, presence) =
-                (&minds[l], list[l].gait, list[l].speed, list[l].presence);
+            let (o, lead) = (&minds[l], list[l].clone());
             let (p, t) = o.at(o.s - back);
             let mut to = p + (t.perp() * (o.aside + o.shift + beside)).extend(0.0);
             let spot = Rect {
@@ -1117,10 +1164,14 @@ impl Traffic {
                 to = p + (t.perp() * (o.aside + o.shift)).extend(0.0);
             }
             let w = &mut list[k];
-            w.gait = gait;
-            w.speed = speed;
-            w.presence = presence;
-            self.pose(w, to, t.to_angle(), world);
+            w.gait = lead.gait;
+            w.speed = lead.speed;
+            w.presence = lead.presence;
+            let talks = lead.doing == Doing::Talk;
+            w.doing = if talks { Doing::Talk } else { minds[k].habit };
+            let gap = lead.position.truncate() - to.truncate();
+            let look = if talks && lead.speed == 0.0 { gap } else { t };
+            self.pose(w, to, look.to_angle(), world);
         }
         self.walkers.list = list;
         self.walkers.minds = minds;
@@ -1216,6 +1267,17 @@ impl Traffic {
         if crossing.is_none() && !yields && self.held_up(w, m) {
             speed = 0.0;
         }
+        let mut stands = None;
+        if let Some(p) = &mut m.pause {
+            speed = speed.min((p.at - m.s).max(0.0) / DT);
+            if p.at - m.s < 0.01 {
+                p.seconds -= DT;
+                stands = Some(p.doing);
+                if p.seconds <= 0.0 {
+                    m.pause = None;
+                }
+            }
+        }
         let t = m.at(m.s).1;
         if crossing.is_none() && speed > 0.0 {
             let step = Rect {
@@ -1281,6 +1343,7 @@ impl Traffic {
             );
         }
         w.speed = speed;
+        w.doing = stands.unwrap_or(m.habit);
         w.gait = if m.crosses.iter().any(|c| c.from <= m.s && c.to > m.s) {
             Gait::Crossing { sign: m.sign }
         } else if waits {
@@ -1299,7 +1362,13 @@ impl Traffic {
         let step = (to - w.position).truncate();
         let step = step.clamp_length_max((m.pace * 1.6).max(1.6) * DT);
         let to = (w.position.truncate() + step).extend(to.z);
-        self.pose(w, to, t.to_angle(), world);
+        // Whoever comes along walks on the left.
+        let look = if stands == Some(Doing::Talk) {
+            t.perp()
+        } else {
+            t
+        };
+        self.pose(w, to, look.to_angle(), world);
     }
 
     /// The way of a vehicle which waits for someone at the curb to get out of
@@ -1617,6 +1686,31 @@ impl Traffic {
         }
     }
 
+    /// Stops for a while now and then, clear of streets and of bus stops.
+    fn linger(&self, m: &mut Mind) {
+        /// Meters to the nearest crossing.
+        const CLEAR: f64 = 10.0;
+        /// Meters to the nearest bus stop.
+        const BOARDING: f64 = 14.0;
+        let at = m.s + 2.0;
+        let runs = m.pace > 2.0;
+        if runs || m.pause.is_some() || at > m.end() || !m.rng.random_bool(0.025) {
+            return;
+        }
+        let near = |c: &Cross| c.from < at + CLEAR && c.to > at - CLEAR;
+        let spot = m.at(at).0.truncate();
+        let mut stops = self.day.schedule.net.stops.iter();
+        if m.crosses.iter().any(near) || stops.any(|s| xy(s.pos).distance(spot) < BOARDING) {
+            return;
+        }
+        let (doing, seconds) = if m.habit == Doing::Talk {
+            (Doing::Talk, m.rng.random_range(20.0..90.0))
+        } else {
+            (Doing::Phone, m.rng.random_range(12.0..60.0))
+        };
+        m.pause = Some(Pause { at, seconds, doing });
+    }
+
     fn trains_near(&self) -> Vec<Train> {
         let mut out: Vec<Train> = self
             .vehicles
@@ -1691,7 +1785,8 @@ impl Traffic {
     // ------------------------------------------------- Population ----
 
     /// People per kilometer of walk near a place, and the share of students.
-    fn people_near(&self, p: DVec2) -> (f64, f64) {
+    /// Off the main streets, only a `share` of the usual people walk.
+    fn people_near(&self, p: DVec2, share: f64) -> (f64, f64) {
         let riders: f64 = self
             .walkers
             .activity
@@ -1702,7 +1797,7 @@ impl Traffic {
         let table = if self.weekday() { &WEEKDAY } else { &WEEKEND };
         let (i, f) = (hour as usize % 24, hour.fract());
         let level = table[i] + (table[(i + 1) % 24] - table[i]) * f;
-        let mut people = (0.8 + 45.0 * (riders / 10_000.0).powf(0.7)) * level;
+        let mut people = (0.8 + 52.0 * (riders / 10_000.0).powf(0.45)) * level * share;
         let mut students = 0.0;
         let date = self.day.date;
         let day = (date.month(), date.day());
@@ -1737,7 +1832,11 @@ impl Traffic {
             people += here;
             students += here;
         }
-        let sky = 1.0 - 0.45 * self.weather.rain.min(1.0) - 0.35 * self.weather.snow.min(1.0);
+        // Ordinary rain and snow count as 0.35.
+        let falls = |much: f64| (much / 0.35).min(1.0);
+        let sky = (1.0 - 0.45 * falls(self.weather.rain))
+            * (1.0 - 0.6 * falls(self.weather.snow))
+            * (1.0 - 0.2 * self.weather.snow_cover);
         let cold = ((-2.0 - self.weather.temperature) / 25.0).clamp(0.0, 0.5);
         people *= sky * (1.0 - cold);
         for c in &self.walkers.crowds {
@@ -1757,7 +1856,34 @@ impl Traffic {
         (people.min(150.0), students / people.max(0.01))
     }
 
-    fn survey_walks(&mut self) {
+    /// How many people a way draws, compared with a main street in the same
+    /// place.
+    fn share(&mut self, world: &World, ix: EdgeIx) -> f64 {
+        if let Some(&share) = self.walkers.shares.get(&ix) {
+            return share;
+        }
+        let e = &self.streets.graph.edges[ix.ix()];
+        let middle = e.points[e.points.len() / 2].map(f64::from);
+        let class = if e.class == RoadClass::Footway {
+            let hit = world.nearest_lane(DVec3::from(middle), None, 12.0, |_, _| true);
+            hit.map_or(e.class, |h| self.streets.graph.edges[h.edge.ix()].class)
+        } else {
+            e.class
+        };
+        let class = match class {
+            RoadClass::Residential => 0.3,
+            RoadClass::Tertiary | RoadClass::Footway | RoadClass::Cycleway => 0.6,
+            c if minor(c) => 0.25,
+            _ => 1.0,
+        };
+        // Some blocks are livelier than others.
+        let block = cell(DVec2::new(middle[0], middle[1]));
+        let taste = self.rng(("block", block)).random_range(0.65..1.35);
+        self.walkers.shares.insert(ix, class * taste);
+        class * taste
+    }
+
+    fn survey_walks(&mut self, world: &World) {
         let center = self.focus.truncate();
         if let Some((p, t)) = self.walkers.surveyed
             && p.distance(center) < 25.0
@@ -1775,7 +1901,7 @@ impl Traffic {
         near.sort_unstable();
         near.dedup();
         // Activity changes slowly from place to place.
-        let mut known: FxHashMap<(i32, i32), f64> = FxHashMap::default();
+        let mut known: FxHashMap<(i32, i32), (f64, f64)> = FxHashMap::default();
         let mut ways = Vec::new();
         for ix in near {
             let e = &g.edges[ix.ix()];
@@ -1783,9 +1909,10 @@ impl Traffic {
             if middle.distance(center) > RANGE {
                 continue;
             }
-            let people = *known
+            let (few, many) = *known
                 .entry(cell(middle))
-                .or_insert_with(|| self.people_near(middle).0);
+                .or_insert_with(|| [0.0, 1.0].map(|s| self.people_near(middle, s).0).into());
+            let people = few + (many - few) * self.share(world, ix);
             let whole = length(&beside(&g, Road::new(ix, true), 0.0));
             let sides: &[f64] = if foot(e.class) { &[0.0] } else { &[1.0, -1.0] };
             for &side in sides {
@@ -1871,9 +1998,9 @@ impl Traffic {
         ahead: bool,
         spot: DVec2,
     ) {
-        let (people, students) = self.people_near(spot);
+        let (people, students) = self.people_near(spot, 1.0);
         let hour = (self.time / 3600.0).rem_euclid(24.0);
-        let busy = people > 12.0;
+        let busy = people > 22.0;
         let work = self.weekday() && (7.0..19.0).contains(&hour);
         let jog = if (6.0..9.0).contains(&hour) || (17.0..20.0).contains(&hour) {
             0.1
@@ -1892,6 +2019,7 @@ impl Traffic {
         } else {
             WalkerKind::Adult
         };
+        let coffee = if hour < 11.0 { 0.14 } else { 0.06 };
         let dogs = if busy { 0.03 } else { 0.16 };
         let roll: f64 = rng.random_range(0.0..1.0);
         let with = match kind {
@@ -1901,6 +2029,11 @@ impl Traffic {
             _ if roll > 0.997 => With::WhiteCane,
             _ if roll > 0.99 => With::ManualWheelchair,
             _ if roll > 0.984 => With::PowerWheelchair,
+            WalkerKind::Jogger | WalkerKind::Child => With::Alone,
+            _ if roll > 0.984 - coffee => With::Cup,
+            WalkerKind::Adult if roll > 0.86 => With::Groceries,
+            WalkerKind::Adult if roll > 0.84 => With::Cart,
+            _ if roll > 0.76 => With::Tote,
             _ => With::Alone,
         };
         let mut m = self.mind(rng, kind, with);
@@ -1910,8 +2043,12 @@ impl Traffic {
             return;
         }
         let presence = if self.opening() { 1.0 } else { 0.0 };
+        let alone = kind == WalkerKind::Jogger || rng.random_bool(0.68);
+        if !alone && rng.random_bool(0.7) {
+            m.habit = Doing::Talk;
+        }
         let leader = self.admit(world, m, kind, with, rng.random(), presence);
-        if kind == WalkerKind::Jogger || rng.random_bool(0.68) {
+        if alone {
             return;
         }
         let more = if rng.random_bool(0.25) { 2 } else { 1 };
@@ -1972,6 +2109,9 @@ fn keep_apart(k: usize, list: &[Walker], minds: &mut [Mind]) {
         }
     }
     let m = &mut minds[k];
+    if w.speed == 0.0 && m.pause.is_some() {
+        return;
+    }
     if crowd && w.gait != Gait::Waiting && m.back < 4.0 {
         m.back += 0.6;
     }

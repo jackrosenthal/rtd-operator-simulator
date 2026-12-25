@@ -18,7 +18,7 @@ use rtd_people::{
 use rtd_procgen::bystanders::{Bystander, Role};
 use rtd_render::{Camera, Scene, Transform, Uploader};
 use rtd_schedule::DayType;
-use rtd_traffic::{Walker, WalkerKind, With};
+use rtd_traffic::{Doing, Walker, WalkerKind, With};
 use rtd_vehicles::bus::common::RAMP_PITCH;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -423,13 +423,14 @@ impl People {
         walkers.sort_by(|a, b| a.0.total_cmp(&b.0));
         walkers.truncate((PASSERSBY as f32 / self.thrift.max(1.0)) as usize);
         let warmth = warmth(out);
+        let rains = out.weather.sky(out.time).rain > 0.02;
         let known = &mut self.walkers;
         for (_, w) in &walkers {
             let id = WALKER + u64::from(w.id.0);
             known.entry(id).or_insert_with(|| {
                 let order = Order::shared(id, kind(w.kind), u64::from(w.look), warmth);
                 self.waiting.push(Order {
-                    props: carried(w, warmth),
+                    props: carried(w, warmth, rains),
                     ..order
                 });
                 w.position
@@ -449,8 +450,12 @@ impl People {
             stage.facing = heading as f32;
             stage.speed = w.speed as f32;
             stage.activity = match w.with {
+                With::ManualWheelchair | With::PowerWheelchair if w.speed >= 0.1 => {
+                    ActivityKind::Roll
+                }
+                _ if w.doing == Doing::Phone => ActivityKind::UsePhone,
+                _ if w.doing == Doing::Talk => ActivityKind::Converse { with: RiderId(0) },
                 _ if w.speed < 0.1 => ActivityKind::Stand,
-                With::ManualWheelchair | With::PowerWheelchair => ActivityKind::Roll,
                 _ if w.kind == WalkerKind::Jogger => ActivityKind::Run,
                 _ => ActivityKind::Walk,
             };
@@ -460,7 +465,10 @@ impl People {
                 With::Cane => Mobility::Cane,
                 _ => Mobility::Unaided,
             };
-            stage.props = carried(w, warmth);
+            stage.props = carried(w, warmth, rains);
+            // Those who walk side by side take turns.
+            let turn = (out.time / 4.0) as u64 + u64::from(w.id.0);
+            stage.speaking = w.doing == Doing::Talk && turn.is_multiple_of(2);
             let floor = stage.position.z;
             near.push((id, stage, floor));
         }
@@ -706,7 +714,20 @@ fn bicycle(r: &Rider) -> Option<Prop> {
     all.find(|p| matches!(p, Prop::Bicycle { .. }))
 }
 
-fn carried(w: &Walker, warmth: f32) -> Vec<Prop> {
+fn carried(w: &Walker, warmth: f32, rains: bool) -> Vec<Prop> {
+    let pick = |of: &[[u8; 3]]| of[w.look as usize / 7 % of.len()];
+    let color = pick(&[
+        [38, 40, 46],
+        [110, 74, 48],
+        [150, 44, 46],
+        [52, 78, 118],
+        [92, 104, 78],
+        [196, 184, 160],
+    ]);
+    let hand = matches!(w.with, With::Alone | With::Tote | With::Groceries);
+    if rains && hand && w.kind != WalkerKind::Jogger && w.look % 5 < 3 {
+        return vec![Prop::Umbrella { color, open: true }];
+    }
     match w.with {
         With::Stroller => {
             let seed = u64::from(w.look) % VARIETY;
@@ -722,7 +743,19 @@ fn carried(w: &Walker, warmth: f32) -> Vec<Prop> {
             }]
         }
         With::WhiteCane => vec![Prop::WhiteCane],
-        With::Dog => vec![Prop::ServiceDog],
+        With::Dog => vec![Prop::Dog {
+            coat: pick(&[
+                [206, 170, 118],
+                [52, 46, 42],
+                [124, 86, 58],
+                [214, 208, 198],
+                [150, 146, 142],
+            ]),
+        }],
+        With::Cup => vec![Prop::Cup],
+        With::Tote => vec![Prop::Tote { color }],
+        With::Groceries => vec![Prop::Groceries; 1 + w.look as usize % 2],
+        With::Cart => vec![Prop::FoldingCart],
         _ => Vec::new(),
     }
 }

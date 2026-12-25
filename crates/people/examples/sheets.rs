@@ -516,6 +516,12 @@ impl Studio {
                     (Crutches, vec![]),
                     (Unaided, vec![Prop::WhiteCane]),
                     (Unaided, vec![Prop::ServiceDog]),
+                    (
+                        Unaided,
+                        vec![Prop::Dog {
+                            coat: [150, 146, 142],
+                        }],
+                    ),
                 ];
                 let people = self.cast(list.len() as u64);
                 let moving = count == Some(2);
