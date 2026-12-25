@@ -2,7 +2,7 @@
 //! tests, demonstrations, and tired players.
 
 use rtd_core::geo;
-use rtd_core::vehicle::{Blinker, Gear, VehicleClass, VehicleSpec};
+use rtd_core::vehicle::{Blinker, Gear, MobilityAid, VehicleClass, VehicleSpec};
 use rtd_core::world::Control;
 use rtd_ops::dispatch::{Canned, Instruction, Message, Reply, Topic};
 use rtd_ops::input::{Action, Glance, Lead, PlatformSide, RailAspect, RoadSurface, Sign};
@@ -765,7 +765,9 @@ impl Autopilot {
         // Doors stay shut in the cold until boarding time.
         let doors = stop != 0 || release - now < BOARDING;
         if doors && !sim.porter.busy() {
-            sim.controls.doors_open.fill(true);
+            for (open, door) in sim.controls.doors_open.iter_mut().zip(&sim.spec.doors) {
+                *open = self.needs_ramp || door.mobility_aid != Some(MobilityAid::Lift);
+            }
         }
         // The engine rests at a long layover until the riders board.
         let duties = sim.ops.status().duties;

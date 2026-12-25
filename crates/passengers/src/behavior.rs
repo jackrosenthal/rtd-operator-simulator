@@ -38,6 +38,13 @@ const AT_SIGN: f32 = 6.0;
 const SHOCK_WINDOW: f64 = 0.7;
 /// Boarding slows once the vehicle is about this full.
 const CROWDED: f32 = 0.85;
+/// Meters per second of a wheelchair lift.  49 CFR 38.23 allows 6 inches.
+const LIFT_SPEED: f32 = 0.12;
+
+/// A lift carries a rider between these points.
+fn upright(from: DVec3, to: DVec3) -> bool {
+    (to - from).truncate().length() < 0.01
+}
 
 impl World {
     pub(crate) fn roll(&mut self, i: usize, p: f32) -> bool {
@@ -638,6 +645,13 @@ impl World {
         done
     }
 
+    /// Walks, or rides a lift where the path goes straight up or down.
+    fn travel(&mut self, i: usize, speed: f32, dt: f32) -> bool {
+        let next = self.riders[i].plan.path.front();
+        let rides = next.is_some_and(|&to| upright(self.position(i), to));
+        self.walk(i, if rides { LIFT_SPEED } else { speed }, dt)
+    }
+
     pub(crate) fn moving(&mut self, i: usize) {
         let kind = if self.riders[i].person.wheeled() {
             ActivityKind::Roll
@@ -886,9 +900,10 @@ impl World {
         let mut best = None;
         for (k, car) in cabin.cars.iter().enumerate() {
             let accessible = |d: &crate::Doorway| d.ramp || d.level;
+            let by_ramp = wheeled && car.doors.iter().any(accessible);
             for (n, d) in car.doors.iter().enumerate() {
-                let usable = d.entrance && (cabin.bus() || cabin.door_open(k, n));
-                if !usable || (wheeled && !accessible(d) && car.doors.iter().any(accessible)) {
+                let usable = if by_ramp { accessible(d) } else { d.entrance };
+                if !usable || !(cabin.bus() || cabin.door_open(k, n)) {
                     continue;
                 }
                 let away = (cabin.outside(k, n) - from).length();
@@ -950,7 +965,9 @@ impl World {
         let ready = cabin.ramp_ready(car, door);
         let ramp = cabin.states.get(car).map_or(0.0, |s| s.ramp);
         let stowed = !cabin.cars[car].doors[door].ramp || ramp < 0.02;
-        if open && wheeled && !ready && away < 4.0 {
+        // The operator opens a lift's door only for a customer who asks.
+        let served = open || cabin.lift(car, door) && cabin.any_door_open();
+        if served && wheeled && !ready && away < 4.0 {
             if !self.riders[i].plan.asked {
                 self.riders[i].plan.asked = true;
                 self.riders[i].plan.timer = 12.0;
@@ -1095,9 +1112,7 @@ impl World {
         let cabin = &self.cabins[c];
         let bus = cabin.bus();
         let sill = cabin.cars[car].doors[door].sill;
-        let farebox = cabin.cars[car]
-            .farebox
-            .filter(|_| cabin.cars[car].doors[door].entrance);
+        let farebox = cabin.cars[car].farebox;
         let pays = bus && farebox.is_some() && !cabin.plan.fare_free;
         let wheeled = self.riders[i].person.wheeled();
         let stroller = self.riders[i].person.stroller();
@@ -1115,6 +1130,9 @@ impl World {
         }
         if wheeled {
             step = 5.5 / self.riders[i].person.body.pace + 1.5;
+            if self.cabins[c].lift(car, door) {
+                step += sill.z / LIFT_SPEED;
+            }
             service += step + 2.0;
         }
         self.cabins[c].door_free[car][door] = clock + f64::from(service);
@@ -1129,8 +1147,17 @@ impl World {
             *wet += drip * (1.0 - *wet);
         }
         let vehicle = self.cabins[c].id;
-        let inside = farebox.unwrap_or(Vec3::new(sill.x, 0.0, sill.z));
-        let foot = self.cabins[c].ramp_foot(car, door).filter(|_| wheeled);
+        let cabin = &self.cabins[c];
+        // At a lift, the operator takes the fare beside the door.
+        let inside = farebox
+            .filter(|_| cabin.cars[car].doors[door].entrance)
+            .unwrap_or(Vec3::new(sill.x, 0.0, sill.z));
+        let foot = cabin.ramp_foot(car, door).filter(|_| wheeled);
+        let mut path = match foot {
+            Some(_) => cabin.way_up(car, door),
+            None => Vec::new(),
+        };
+        path.push(inside);
         let r = &mut self.riders[i];
         r.place = Place::Aboard {
             vehicle,
@@ -1138,10 +1165,7 @@ impl World {
             pos: foot.unwrap_or(sill),
         };
         r.journey.boarded = Some(clock);
-        r.plan.path = VecDeque::from([inside.as_dvec3()]);
-        if foot.is_some() {
-            r.plan.path.push_front(sill.as_dvec3());
-        }
+        r.plan.path = path.iter().map(|p| p.as_dvec3()).collect();
         r.plan.phase = Phase::SteppingIn;
         r.plan.timer = step;
         r.plan.spot_at = f64::from(if pays { paying } else { 0.0 });
@@ -1167,14 +1191,18 @@ impl World {
     fn step_in(&mut self, i: usize, c: usize, dt: f32) {
         let r = &self.riders[i];
         let mut from = self.position(i);
-        let legs = r.plan.path.iter().map(|&to| {
-            let leg = (to - from).length();
+        let (mut left, mut rise) = (0.0, 0.0);
+        for &to in &r.plan.path {
+            let leg = (to - from).length() as f32;
+            if upright(from, to) {
+                rise += leg;
+            } else {
+                left += leg;
+            }
             from = to;
-            leg
-        });
-        let left: f64 = legs.sum();
-        let speed = left as f32 / r.plan.timer.max(0.1);
-        self.walk(i, speed.min(4.0), dt);
+        }
+        let speed = left / (r.plan.timer - rise / LIFT_SPEED).max(0.1);
+        self.travel(i, speed.min(4.0), dt);
         let (car, door) = (self.riders[i].plan.car, self.riders[i].plan.door);
         if !self.cabins[c].door_open(car, door) && !self.riders[i].plan.moved_early {
             self.riders[i].plan.moved_early = true;
@@ -1782,7 +1810,7 @@ impl World {
         let mut best: Option<(f32, usize)> = None;
         for (n, d) in cabin.cars[car].doors.iter().enumerate() {
             let shut = !cabin.bus() && !moving && cabin.any_door_open() && !cabin.door_open(car, n);
-            if shut {
+            if shut || !ramp && cabin.lift(car, n) {
                 continue;
             }
             let mut cost = (d.sill.x - from).abs();
@@ -1842,7 +1870,7 @@ impl World {
         let clock = self.clock;
         if self.riders[i].activity.kind == (ActivityKind::TravelRamp { boarding: false }) {
             let pace = 0.8 * self.riders[i].person.body.pace;
-            if self.walk(i, pace, dt) {
+            if self.travel(i, pace, dt) {
                 self.alight(i, c);
             }
             return;
@@ -1858,7 +1886,8 @@ impl World {
             return;
         }
         let wheeled = self.riders[i].person.wheeled();
-        if cabin.door_open(car, door) {
+        let asks = wheeled && !plan.attended && cabin.lift(car, door) && cabin.any_door_open();
+        if cabin.door_open(car, door) || asks {
             let ready = cabin.ramp_ready(car, door);
             let ramp = cabin.states[car].ramp;
             // Paramedics carry a wheelchair down without the ramp.
@@ -1884,9 +1913,11 @@ impl World {
                     .ramp_foot(car, door)
                     .filter(|_| wheeled && ready);
                 if let Some(foot) = foot {
-                    let sill = self.cabins[c].cars[car].doors[door].sill;
+                    let mut path = self.cabins[c].way_up(car, door);
+                    path.reverse();
+                    path.push(foot);
                     let r = &mut self.riders[i];
-                    r.plan.path = [sill, foot].map(|p| p.as_dvec3()).into();
+                    r.plan.path = path.iter().map(|p| p.as_dvec3()).collect();
                     let kind = ActivityKind::TravelRamp { boarding: false };
                     self.set_activity(i, kind, None);
                     self.cabins[c].door_free[car][door] = clock + 6.0;
@@ -1904,8 +1935,9 @@ impl World {
                 self.feel(i, Cause::DoorNotOpened, Emotion::Frustrated, 0.2);
                 self.say(i, Act::BackDoor, None);
             } else {
-                let open = (0..self.cabins[c].cars[car].doors.len())
-                    .find(|d| self.cabins[c].door_open(car, *d));
+                let cabin = &self.cabins[c];
+                let open = (0..cabin.cars[car].doors.len())
+                    .find(|&d| cabin.door_open(car, d) && (wheeled || !cabin.lift(car, d)));
                 if let Some(d) = open {
                     self.riders[i].plan.shouted = false;
                     self.go_out_by(i, c, d);

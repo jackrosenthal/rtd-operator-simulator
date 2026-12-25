@@ -251,6 +251,34 @@ fn a_wheelchair_user_boards_by_ramp() {
 }
 
 #[test]
+fn only_wheelchair_users_take_the_lift_of_a_coach() {
+    const LIFT: u8 = 1;
+    let (mut on, mut off) = (0, 0);
+    for seed in 0..12 {
+        let mut run = Run::default().seed(seed);
+        run.spec = "mci-d4500cl-1500";
+        run.settings.rates.mobility_aids = 40.0;
+        let mut wheeled = BTreeMap::new();
+        let events = run.go(|w| {
+            for r in w.aboard(BUS) {
+                wheeled.insert(r.id, r.person.wheeled());
+            }
+        });
+        for e in events {
+            let (door, count) = match e.kind {
+                EventKind::Boarded { door } => (door, &mut on),
+                EventKind::Alighted { door, .. } => (door, &mut off),
+                _ => continue,
+            };
+            let by_lift = wheeled[&e.rider];
+            assert_eq!(door == LIFT, by_lift, "{e:?}");
+            *count += u32::from(by_lift);
+        }
+    }
+    assert!(on > 0 && off > 0, "{on} on, {off} off");
+}
+
+#[test]
 fn a_refused_ramp_leaves_the_rider_behind() {
     let events = wheelchair_trip(false);
     assert!(events.iter().any(|e| matches!(

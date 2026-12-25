@@ -198,12 +198,27 @@ impl VehicleCabin {
         p
     }
 
-    /// In body axes, where a wheelchair leaves a ramp, with room to turn.
-    /// `None` for level doors and for lifts.
+    /// A platform carries wheelchairs up to this door, and nobody else uses it.
+    pub(crate) fn lift(&self, car: usize, door: usize) -> bool {
+        let d = &self.cars[car].doors[door];
+        d.ramp && !d.level && d.sill.z >= 0.7
+    }
+
+    /// In body axes, where a wheelchair leaves a ramp or a lift, with room to
+    /// turn.  `None` for level doors.
     pub(crate) fn ramp_foot(&self, car: usize, door: usize) -> Option<Vec3> {
         let d = &self.cars[car].doors[door];
-        let slopes = d.ramp && !d.level && d.sill.z < 0.7;
-        slopes.then(|| Vec3::new(d.sill.x, d.sill.y + 2.0 * d.sill.y.signum(), 0.0))
+        (d.ramp && !d.level).then(|| Vec3::new(d.sill.x, d.sill.y + 2.0 * d.sill.y.signum(), 0.0))
+    }
+
+    /// In body axes, the way of a wheelchair from `ramp_foot` to the sill.
+    pub(crate) fn way_up(&self, car: usize, door: usize) -> Vec<Vec3> {
+        let sill = self.cars[car].doors[door].sill;
+        if !self.lift(car, door) {
+            return vec![sill];
+        }
+        let platform = |z| Vec3::new(sill.x, sill.y + 0.7 * sill.y.signum(), z);
+        vec![platform(0.13), platform(sill.z), sill]
     }
 
     pub(crate) fn bike_slots(&self) -> usize {
@@ -269,7 +284,7 @@ pub(crate) fn advance(pos: &mut DVec3, path: &mut VecDeque<DVec3>, left: f32) ->
     while let Some(&to) = path.front() {
         let d = to - *pos;
         let n = d.length();
-        if n > 0.05 {
+        if d.truncate().length() > 0.05 {
             facing = Some(d.y.atan2(d.x) as f32);
         }
         if n > left {
