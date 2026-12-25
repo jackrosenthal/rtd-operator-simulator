@@ -185,6 +185,48 @@ impl<'a> Works<'a> {
         }
     }
 
+    /// The sides of a sheet, without those between decks of a freeway which run
+    /// side by side the same way, e.g., of express lanes and the other lanes.
+    /// Such lanes share one deck with paint between.
+    fn open(&self, s: &Sheet, rim: Vec<Side>, drapes: &[(u32, Drape)]) -> Vec<Side> {
+        if s.level != Level::Bridge {
+            return rim;
+        }
+        let joined = |side: &Side| {
+            let mid = side.a.midpoint(side.b);
+            let out = -(side.ia + side.ib).normalize_or_zero();
+            // A wheel would drop through a slit between the decks.
+            let beyond = mid.truncate() + out * 0.05;
+            let level = |d: &Drape| d.ground(beyond).is_some_and(|g| (g.0 - mid.z).abs() < 0.3);
+            let others = drapes.iter().filter(|d| d.0 != 0 && d.0 != s.part);
+            others.filter(|d| level(&d.1)).any(|d| {
+                let ways = [s.part, d.0].map(|part| self.freeway(part, mid.truncate()));
+                matches!(ways, [Some(a), Some(b)] if a.dot(b) > 0.9)
+            })
+        };
+        rim.into_iter().filter(|side| !joined(side)).collect()
+    }
+
+    /// The way that traffic runs on the closest road of a freeway's sheet, unless
+    /// lanes run both ways.
+    fn freeway(&self, part: u32, p: Vec2) -> Option<Vec2> {
+        let edges = self.edges.iter().filter(|e| self.b.part(**e) == part);
+        let edges = edges.map(|e| &self.b.roads.edges[e.ix()]);
+        let near = edges
+            .filter(|e| e.class == RoadClass::Motorway)
+            .flat_map(|e| {
+                e.points.windows(2).map(move |w| {
+                    let [a, b] = [w[0], w[1]]
+                        .map(|q| (DVec2::new(q[0].into(), q[1].into()) - self.origin).as_vec2());
+                    (segment(p, a, b).0, (b - a).normalize_or_zero(), e)
+                })
+            });
+        let (_, way, e) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
+        let forward = e.lanes.first()?.forward;
+        let one = e.lanes.iter().all(|l| l.forward == forward);
+        one.then_some(if forward { way } else { -way })
+    }
+
     /// Whether the end of a deck rests on a wall.  Tracks and platforms below
     /// leave no room for one.
     fn walled(&self, c: &Mouth) -> bool {
@@ -297,7 +339,7 @@ pub fn build(
                 tunnels::rail_fixtures(&mut out, e, origin, m, wall, covered);
             }
         }
-        let rim = rim(s, mouths, ground);
+        let rim = works.open(s, rim(s, mouths, ground), drapes);
         match s.level {
             Level::Bridge => {
                 bridge(&mut out, s, &rim, m);
@@ -379,7 +421,7 @@ pub(crate) fn solids(
     let works = Works::new(b, areas, ground, origin);
     for s in parts(sheets, origin) {
         let ways = works.ways(s);
-        let rim = rim(s, &ways.mouths, ground);
+        let rim = works.open(s, rim(s, &ways.mouths, ground), drapes);
         match s.level {
             Level::Bridge => {
                 for q in &rim {
