@@ -14,6 +14,9 @@ pub struct Pole {
     pub at: DVec2,
     /// The way the heads over the street face.
     pub facing: DVec2,
+    /// Meters within which the pole replaces a guessed one that faces the same
+    /// way.
+    pub reach: f64,
 }
 
 #[derive(Deserialize)]
@@ -25,6 +28,12 @@ struct File {
 struct Raw {
     pole: [f64; 2],
     facing: f64,
+    #[serde(default = "reach")]
+    reach: f64,
+}
+
+fn reach() -> f64 {
+    8.0
 }
 
 fn load() -> Result<Vec<Pole>> {
@@ -34,6 +43,7 @@ fn load() -> Result<Vec<Pole>> {
         Pole {
             at: project(s.pole[0], s.pole[1]),
             facing: DVec2::new(h.sin(), h.cos()),
+            reach: s.reach,
         }
     });
     Ok(poles.collect())

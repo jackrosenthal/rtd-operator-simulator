@@ -484,7 +484,7 @@ fn merge(posts: Vec<Post>) -> Vec<Post> {
 fn survey(mut posts: Vec<Post>, poles: &[Pole]) -> Vec<Post> {
     posts.retain(|(q, facing, kind)| {
         !poles.iter().any(|p| match kind {
-            PropKind::TrafficSignal => p.at.distance(*q) < 8.0 && p.facing.dot(*facing) > 0.8,
+            PropKind::TrafficSignal => p.at.distance(*q) < p.reach && p.facing.dot(*facing) > 0.8,
             PropKind::OneWaySign => p.at.distance(*q) < 4.0,
             _ => false,
         })

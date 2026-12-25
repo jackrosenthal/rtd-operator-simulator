@@ -515,3 +515,21 @@ line = [
 ]
 confidence = "inferred"
 source = "Between the curbs and walls of RTD's drawing of the lower level (September 2025), laid over the walls in DRAPP 2022; route directions keep buses on the left ramp"
+
+[[redrawn]]
+place = "Westminster Station, bus loop from North Grove Street"
+way = 785247891
+line = [
+  [39.8228509, -105.0273428],
+  [39.8229136, -105.0274102],
+  [39.8229541, -105.0274439],
+  [39.8229919, -105.0274607],
+  [39.8230189, -105.0274628],
+  [39.8230395, -105.0274537],
+  [39.8230595, -105.0274368],
+  [39.8237462, -105.0268780],
+  [39.8237668, -105.0268613],
+  [39.8238497, -105.0267941],
+]
+confidence = "inferred"
+source = "Sweep of a bus around the end of the island, between the curbs in DRAPP 2022"

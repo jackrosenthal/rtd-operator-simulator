@@ -599,3 +599,11 @@ to = [39.798450, -105.079270]
 lanes = ">shoulder 2.5 >drive 3.6 >shoulder 0.4"
 source = "DRAPP"
 place = "Olde Town Arvada Station, busway south of the garage"
+
+[[lanes]]
+street = "Table Mesa Drive"
+from = [39.985798, -105.236610]
+to = [39.985854, -105.236282]
+lanes = ">drive 3.6 >drive 3.6 >bike 1.5 >shoulder 1.7"
+source = "DRAPP"
+place = "Eastbound beside the right-turn lane to South Broadway"

@@ -1,6 +1,7 @@
 # Signal poles measured from aerial photos, where the guess from the lanes puts a
 # pole in the way of buses, or finds none.  `pole` is the foot, and `facing` the
-# compass direction in which the heads over the street face.
+# compass direction in which the heads over the street face.  A pole replaces the
+# guessed ones within `reach` meters, 8 by default, which face the same way.
 
 [[signal]]
 place = "14th Street and Walnut Street, southbound"
@@ -50,3 +51,19 @@ pole = [40.0165202, -105.2768102]
 facing = 75.7
 confidence = "confirmed"
 source = "DRAPP 2022"
+
+[[signal]]
+place = "County Highway 93 at the ramp to eastbound I-70, northbound"
+pole = [39.6987715, -105.2041780]
+facing = 160.0
+reach = 17.0
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[signal]]
+place = "County Highway 93 at the ramp to eastbound I-70, from the west"
+pole = [39.6986432, -105.2039464]
+facing = 228.0
+reach = 17.0
+confidence = "inferred"
+source = "Pole and arm in DRAPP 2022; the heads are too small to see"

@@ -361,6 +361,126 @@ surface = "Concrete"
 confidence = "confirmed"
 source = "DRAPP 2022"
 
+[[curb]]
+place = "Nederland roundabout, central island, part 1 of 8"
+line = [
+  [39.9626561, -105.5103200],
+  [39.9626656, -105.5102985],
+  [39.9626689, -105.5102740],
+  [39.9626656, -105.5102495],
+  [39.9626561, -105.5102280],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
+
+[[curb]]
+place = "Nederland roundabout, central island, part 2 of 8"
+line = [
+  [39.9626687, -105.5102678],
+  [39.9626638, -105.5102438],
+  [39.9626528, -105.5102234],
+  [39.9626372, -105.5102092],
+  [39.9626188, -105.5102028],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
+
+[[curb]]
+place = "Nederland roundabout, central island, part 3 of 8"
+line = [
+  [39.9626493, -105.5102192],
+  [39.9626328, -105.5102068],
+  [39.9626140, -105.5102025],
+  [39.9625952, -105.5102068],
+  [39.9625787, -105.5102192],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
+
+[[curb]]
+place = "Nederland roundabout, central island, part 4 of 8"
+line = [
+  [39.9626092, -105.5102028],
+  [39.9625908, -105.5102092],
+  [39.9625752, -105.5102234],
+  [39.9625642, -105.5102438],
+  [39.9625593, -105.5102678],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
+
+[[curb]]
+place = "Nederland roundabout, central island, part 5 of 8"
+line = [
+  [39.9625719, -105.5102280],
+  [39.9625624, -105.5102495],
+  [39.9625591, -105.5102740],
+  [39.9625624, -105.5102985],
+  [39.9625719, -105.5103200],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
+
+[[curb]]
+place = "Nederland roundabout, central island, part 6 of 8"
+line = [
+  [39.9625593, -105.5102802],
+  [39.9625642, -105.5103042],
+  [39.9625752, -105.5103246],
+  [39.9625908, -105.5103388],
+  [39.9626092, -105.5103452],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
+
+[[curb]]
+place = "Nederland roundabout, central island, part 7 of 8"
+line = [
+  [39.9625787, -105.5103288],
+  [39.9625952, -105.5103412],
+  [39.9626140, -105.5103455],
+  [39.9626328, -105.5103412],
+  [39.9626493, -105.5103288],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
+
+[[curb]]
+place = "Nederland roundabout, central island, part 8 of 8"
+line = [
+  [39.9626188, -105.5103452],
+  [39.9626372, -105.5103388],
+  [39.9626528, -105.5103246],
+  [39.9626638, -105.5103042],
+  [39.9626687, -105.5102802],
+]
+road = 5.0
+walk = 3.0
+surface = "Asphalt"
+confidence = "confirmed"
+source = "NAIP 2023; the arcs overlap so that the ring is paved without gaps"
+
 [[slab]]
 place = "14th Street at Canyon Boulevard"
 ring = [
@@ -466,6 +586,19 @@ line = [
 road = 4.0
 walk = 3.0
 surface = "Concrete"
+confidence = "confirmed"
+source = "DRAPP 2022"
+
+[[slab]]
+place = "County Highway 93 at the ramp to eastbound I-70, between the lanes"
+ring = [
+  [39.6985784, -105.2041500],
+  [39.6984307, -105.2040641],
+  [39.6985279, -105.2040491],
+  [39.6987081, -105.2040491],
+  [39.6986288, -105.2040940],
+]
+surface = "Asphalt"
 confidence = "confirmed"
 source = "DRAPP 2022"
 
