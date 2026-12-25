@@ -20,7 +20,7 @@ use crate::course::Course;
 use crate::drive::Temper;
 use crate::fleet::{RTD, chain};
 use crate::geom::{Line, Rect, apart, xy};
-use crate::space::{Body, Owner};
+use crate::space::{Body, LEVEL, Owner};
 use crate::streets::{Hub, LevelTracks};
 use crate::traffic::{Driver, Event, PlayerKind, Role, Traffic};
 use crate::vehicle::*;
@@ -1710,8 +1710,57 @@ impl Traffic {
         }
     }
 
+    /// The first vehicle which stands on the track within `reach` meters ahead
+    /// of a train, and the meters to there.
+    fn stands_on_track(&self, track: &Track, x: f64, reach: f64) -> Option<(f64, Owner)> {
+        /// Half of a train's width, and some room.
+        const SIDE: f64 = 1.6;
+        const STEP: f64 = 8.0;
+        const SLOW: f64 = 1.5;
+        let steps = (reach / STEP).ceil() as usize;
+        let points: Vec<_> = (0..=steps)
+            .map(|k| k as f64 * STEP)
+            .map(|d| (d, track.path.at(x + d).pos))
+            .collect();
+        let mut near = Vec::new();
+        self.space
+            .near(points.iter().map(|p| p.1.truncate()), STEP, &mut near);
+        let bodies = near.iter().map(|&k| &self.space.bodies[k as usize]);
+        bodies
+            .filter(|b| {
+                let road = match b.owner {
+                    Owner::Vehicle(j) => !matches!(self.drivers[j as usize].role, Role::Train(_)),
+                    Owner::Player => {
+                        (self.player.as_ref()).is_some_and(|p| p.kind == PlayerKind::Bus)
+                    }
+                    _ => false,
+                };
+                road && b.velocity.length() < SLOW
+            })
+            .filter_map(|b| {
+                let span = b.rect.half.length() + STEP;
+                let beside = points.iter().filter(|(_, p)| {
+                    p.truncate().distance(b.rect.center) < span && (p.z - b.z).abs() < LEVEL
+                });
+                let from = beside.map(|p| p.0).next()?;
+                let to = (0..)
+                    .map(|k| from + k as f64 * 0.5)
+                    .take_while(|d| *d < from + 2.0 * span)
+                    .find(|d| {
+                        let p = track.path.at(x + d).pos.truncate();
+                        b.rect.contains(p, SIDE)
+                    })?;
+                (to < reach).then_some((to, b.owner))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
     /// Moves the trains.
     pub(crate) fn run_trains(&mut self) {
+        /// The usual rate, and light rail's in an emergency, in m/s².
+        const SERVICE: f64 = 1.6;
+        const EMERGENCY: f64 = 2.2;
+        let mut held_by = None;
         for i in 0..self.vehicles.len() {
             if !matches!(self.drivers[i].role, Role::Train(_)) {
                 continue;
@@ -1721,6 +1770,7 @@ impl Traffic {
                 continue;
             };
             let track = run.track.clone();
+            let commuter = self.day.vehicle(run.vehicle).mode == Mode::CommuterRail;
             let (v, d) = (&self.vehicles[i], &self.drivers[i]);
             let me = v.id.0;
             let (x, speed, length) = (d.x, v.speed, v.length());
@@ -1774,6 +1824,26 @@ impl Traffic {
                     }
                 }
             }
+            let reach = speed * speed / 2.4 + 3.0 * speed + 15.0;
+            let blocked = self.stands_on_track(&track, x, reach);
+            if let Some((gap, owner)) = blocked {
+                let room = (gap - 3.0).max(0.0);
+                if let Owner::Vehicle(k) = owner
+                    && room < target
+                    && d.still > 20.0
+                    && matches!(self.drivers[k as usize].role, Role::Car | Role::Bus(_))
+                    && self.stay(k as usize) > self.jam_limit(k as usize)
+                {
+                    held_by = Some(k as usize);
+                }
+                target = target.min(room);
+            }
+            let late = blocked.is_some_and(|(gap, _)| speed * speed > 2.6 * (gap - 3.0).max(0.1));
+            let (rate, jerk) = match late {
+                true if !commuter => (EMERGENCY, 6.0),
+                true => (SERVICE, 6.0),
+                false => (SERVICE, 1.2),
+            };
             let mut wanted = f64::INFINITY;
             let mut back = 0.0;
             while back <= length {
@@ -1787,9 +1857,9 @@ impl Traffic {
             if target < sight + 100.0 {
                 accel = accel.min(d.temper.stop(speed, wanted, target));
             }
-            let accel = accel.clamp(-1.6, 1.0);
+            let accel = accel.clamp(-rate, 1.0);
             let (v, d) = (&mut self.vehicles[i], &mut self.drivers[i]);
-            let accel = v.acceleration + (accel - v.acceleration).clamp(-1.2 * DT, 1.0 * DT);
+            let accel = v.acceleration + (accel - v.acceleration).clamp(-jerk * DT, 1.0 * DT);
             let next = (speed + accel * DT).max(0.0);
             let next = if target <= 0.3 && next < 0.5 {
                 0.0
@@ -1810,6 +1880,9 @@ impl Traffic {
             };
             let x = d.x;
             pose(v, &track, x);
+        }
+        if let Some(k) = held_by.filter(|&k| !self.drivers[k].leaving) {
+            self.take_away(k);
         }
     }
 

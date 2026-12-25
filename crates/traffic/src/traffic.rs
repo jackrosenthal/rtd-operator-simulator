@@ -3050,10 +3050,6 @@ impl Traffic {
         if !self.ticks.is_multiple_of(20) {
             return;
         }
-        let ahead = self.player.as_ref().and_then(|p| {
-            let s = p.sections.first()?;
-            Some((p.position.truncate(), s.axis))
-        });
         let mut worst: Option<(f64, usize)> = None;
         for i in 0..self.vehicles.len() {
             if self.stay(i) < 40.0 || self.drivers[i].leaving {
@@ -3066,16 +3062,29 @@ impl Traffic {
             let Some(k) = self.culprit(i).or(lost.then_some(i)) else {
                 continue;
             };
-            let seen = ahead.is_some_and(|(p, axis)| {
-                let r = self.vehicles[k].front().truncate() - p;
-                r.length() < if r.dot(axis) > 0.0 { 90.0 } else { 40.0 }
-            });
-            let over = self.stay(k) - if seen { 90.0 } else { 40.0 };
+            let over = self.stay(k) - self.jam_limit(k);
             if over > 0.0 && !self.drivers[k].leaving && worst.is_none_or(|w| over > w.0) {
                 worst = Some((over, k));
             }
         }
         let Some((_, k)) = worst else { return };
+        self.take_away(k);
+    }
+
+    /// Seconds which a vehicle in a jam may stand before being taken away:
+    /// longer in the player's sight.
+    pub(crate) fn jam_limit(&self, k: usize) -> f64 {
+        let seen = self.player.as_ref().is_some_and(|p| {
+            p.sections.first().is_some_and(|s| {
+                let r = self.vehicles[k].front().truncate() - p.position.truncate();
+                r.length() < if r.dot(s.axis) > 0.0 { 90.0 } else { 40.0 }
+            })
+        });
+        if seen { 90.0 } else { 40.0 }
+    }
+
+    /// Takes away a vehicle which has no way out of a jam.
+    pub(crate) fn take_away(&mut self, k: usize) {
         self.work.jams += 1;
         if matches!(self.drivers[k].role, Role::Bus(_)) {
             self.vanish(k);
@@ -3085,7 +3094,7 @@ impl Traffic {
     }
 
     /// Seconds since a vehicle last went anywhere.
-    fn stay(&self, i: usize) -> f64 {
+    pub(crate) fn stay(&self, i: usize) -> f64 {
         if self.vehicles[i].speed > 1.0 {
             0.0
         } else {
