@@ -1016,12 +1016,14 @@ pub(crate) fn fit(lib: &Library, a: &Appearance, m: &Materials) -> Result<Fitted
         &torso,
         |part, p, uv| match part.sheet {
             Sheet::Body => !(barefoot && part.region == Region::Shoes),
-            // The body's neck shows below the end of the other head's.
+            // The body's neck shows below the end of the other head's, but
+            // no ponytail.
             Sheet::Head => {
                 b != h
                     && !turtleneck
                     && part.region == Region::Face
-                    && p.iter().all(|p| p.z < neck.z + 0.075 && p.x > neck.x - 0.2)
+                    && p.iter()
+                        .all(|p| p.z < neck.z + 0.075 && p.x > neck.x - 0.07)
                     && !uv.iter().all(|uv| hairy(&torso, uv.to_array()))
             }
             Sheet::Cards => false,
