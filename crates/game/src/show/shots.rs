@@ -386,12 +386,21 @@ impl Plan {
 
     /// Where traffic matters most at the start.
     pub fn opening(&self, day: &Day) -> DVec3 {
-        let t = if self.follows() {
-            0.0
-        } else {
-            self.shot.seconds / 2.0
-        };
-        self.aim(day, t, None).1
+        /// Vehicles come in 230 m or more from here, so farther ahead, they
+        /// would appear in front of the camera.
+        const AHEAD: f64 = 120.0;
+        /// Vehicles around a target this far away are too small to notice.
+        const SKYLINE: f64 = 700.0;
+        if self.follows() {
+            return self.aim(day, 0.0, None).1;
+        }
+        let (eye, target) = self.aim(day, self.shot.seconds / 2.0, None);
+        let way = (target - eye).truncate();
+        if way.length() > SKYLINE {
+            return target;
+        }
+        let way = way.clamp_length_max(AHEAD);
+        (eye.truncate() + way).extend(target.z)
     }
 }
 
