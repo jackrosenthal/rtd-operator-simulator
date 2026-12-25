@@ -546,6 +546,7 @@ impl Street {
                     } else {
                         r.half.x / 4.0 * along.abs()
                     };
+                    let end = end + r.half.y * (1.0 - along * along).max(0.0).sqrt();
                     let gap = at - dist - end;
                     if (left - shift(at)).abs() - half < LANE
                         && gap > 0.0
@@ -740,7 +741,18 @@ impl Street {
                 let bumper = dist + speed * t;
                 let hit = (bumper - 12.0..bumper + 6.0).contains(&at);
                 if left.abs() < 2.4 && hit && at > dist {
-                    let gap = at - dist;
+                    // The near side of the body comes before the front.
+                    let side = v.heading().perp();
+                    let half = v.sections[0].rect().half.y;
+                    let corner = p.truncate() - side * (half * way.dot(side).signum());
+                    let (back, ahead) = (v.length(), v.speed * t);
+                    let steps = ((back + ahead) / 0.5) as u32;
+                    let gap = (0..=steps)
+                        .map(|i| corner + v.heading() * (0.5 * f64::from(i) - back))
+                        .map(|c| course.path.project(c, span.clone()))
+                        .filter(|&(at, left)| left.abs() < 1.5 && at > dist)
+                        .fold(at, |near, (at, _)| near.min(at))
+                        - dist;
                     if closer(gap, nearest) {
                         nearest = Some(Lead {
                             id: v.id.0,
