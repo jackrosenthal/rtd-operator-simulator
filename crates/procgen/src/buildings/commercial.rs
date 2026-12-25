@@ -398,7 +398,7 @@ fn back(
     }
     let sign = tenant.and_then(|(t, left)| alley::painted(c, b, w, &t, left, [at, v1], &o));
     if d == Detail::Near && w.len > 3.0 {
-        alley::fittings(c, b, w, skin, [at, v1], &o, sign, rng);
+        alley::fittings(c, b, w, skin, [at, v1], &o, sign, *rng);
     }
 }
 

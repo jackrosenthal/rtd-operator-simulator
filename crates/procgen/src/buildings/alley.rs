@@ -7,8 +7,8 @@ use super::Ctx;
 use super::lot::Wall;
 use super::storefront::Tenant;
 use crate::facades::{self, Fill, Opening};
-use crate::kit::{Builder, Rng, Skin, rgb, skip};
-use crate::palette::{Align, Font, Text};
+use crate::kit::{Builder, Frame, Rng, Skin, rgb, skip};
+use crate::palette::{Align, Font, Palette, Text};
 
 /// A shop's name painted across the wall around the corner, close to the
 /// street.  `left` tells which end the street is at.  Returns the ends of the
@@ -64,6 +64,42 @@ pub fn painted(
     Some(sign)
 }
 
+/// Room left along a wall.
+struct Room {
+    len: f32,
+    taken: Vec<[f32; 2]>,
+}
+
+impl Room {
+    fn free(&self, u: f32, half: f32) -> bool {
+        (half + 0.2..self.len - half - 0.2).contains(&u)
+            && self
+                .taken
+                .iter()
+                .all(|[a, z]| u + half < a - 0.1 || u - half > z + 0.1)
+    }
+
+    fn take(&mut self, u: f32, half: f32) -> bool {
+        let free = self.free(u, half);
+        if free {
+            self.taken.push([u - half, u + half]);
+        }
+        free
+    }
+
+    /// Takes a random place between two shares of the wall.
+    fn find(&mut self, rng: &mut Rng, [a, z]: [f32; 2], half: f32) -> Option<f32> {
+        let len = self.len;
+        (0..6)
+            .map(|_| rng.range(a, z) * len)
+            .find(|&u| self.take(u, half))
+    }
+}
+
+fn metal(k: u32) -> Skin {
+    Skin::new(Surface::MetalPainted.into(), rgb(k))
+}
+
 /// Downspouts, meters, vents, wall lamps, and tags on a wall `h` tall, around
 /// its `openings` and a painted sign.
 #[allow(clippy::too_many_arguments)]
@@ -75,25 +111,30 @@ pub fn fittings(
     [at, h]: [f32; 2],
     openings: &[Opening],
     sign: Option<[f32; 2]>,
-    rng: &mut Rng,
+    mut rng: Rng,
 ) {
+    let rng = &mut rng;
     let f = &w.f;
     let p = c.palette;
-    let free = |u: f32, half: f32| {
-        (half + 0.2..w.len - half - 0.2).contains(&u)
-            && openings
-                .iter()
-                .map(|o| [o.u0, o.u1])
-                .chain(sign)
-                .all(|[a, z]| u + half < a - 0.1 || u - half > z + 0.1)
-    };
-    let metal = |k: u32| Skin::new(Surface::MetalPainted.into(), rgb(k));
-    let pipe = metal(rng.pick(&[0x9a9c98, 0x6a5a4a, 0xb8b4a8]));
+    let taken = openings.iter().map(|o| [o.u0, o.u1]).chain(sign).collect();
+    let mut room = Room { len: w.len, taken };
+    // Most things stand together around one part of the wall.
+    let from = rng.range(0.0, 0.6);
+    let cluster = [from, from + 0.4];
 
+    if h > 2.4 {
+        meters(b, f, &mut room, cluster, [at, h], rng);
+    }
+    if rng.chance(0.6)
+        && let Some(u) = room.find(rng, cluster, 0.7)
+    {
+        gas(b, f, u, at, rng);
+    }
+    let pipe = metal(rng.pick(&[0x4a4038, 0x6a5a4a, 0xd2cec2, 0xb8b4a8]));
     let gap = rng.range(7.0, 11.0);
     let mut u = rng.range(0.4, 1.2);
     while u < w.len - 0.3 && h > 2.8 {
-        if free(u, 0.1) {
+        if room.take(u, 0.1) {
             let [x, z] = [u - 0.055, u + 0.055];
             b.bar(pipe, f, x, z, at + 0.15, h - 0.5, 0.02, 0.12, skip::BACK);
             b.bar(
@@ -111,84 +152,55 @@ pub fn fittings(
         }
         u += gap;
     }
-
-    let u = rng.range(0.8, (w.len - 0.8).max(0.9));
-    if free(u, 0.6) {
-        // Electric service: a panel, a round meter, and conduit.
-        let s = metal(0x9a9c98);
-        let (x, z) = (u - 0.3, u + 0.3);
-        b.bar(s, f, x, z, at + 0.7, at + 1.6, 0.0, 0.2, skip::BACK);
-        b.bar(
-            s,
-            f,
-            u + 0.36,
-            u + 0.62,
-            at + 1.1,
-            at + 1.5,
-            0.0,
-            0.12,
-            skip::BACK,
-        );
-        b.disc(p.steel, f.at(u + 0.49, at + 1.32, 0.18), f.n, 0.085, 10);
-        b.pipe(
-            s,
-            &[f.at(u, at + 1.6, 0.08), f.at(u, h - 0.1, 0.08)],
-            0.035,
-            5,
-        );
-    }
-    let u = rng.range(1.0, (w.len - 1.0).max(1.1));
-    if rng.chance(0.6) && free(u, 0.7) {
-        // Gas meter on a bent pipe.
-        let s = metal(0xa8aaa2);
-        b.pipe(
-            s,
-            &[
-                f.at(u - 0.5, at, 0.2),
-                f.at(u - 0.5, at + 0.75, 0.2),
-                f.at(u + 0.3, at + 0.75, 0.2),
-                f.at(u + 0.3, at + 1.1, 0.02),
-            ],
-            0.03,
-            5,
-        );
-        b.bar(s, f, u - 0.2, u + 0.15, at + 0.35, at + 0.72, 0.08, 0.32, 0);
+    if h > at + 3.2
+        && rng.chance(0.45)
+        && let Some(u) = room.find(rng, [0.1, 0.9], 0.55)
+    {
+        cooler(b, p, f, u, at + rng.range(2.1, 2.5));
     }
     for _ in 0..(w.len / 9.0) as u32 {
-        let u = rng.range(0.8, w.len - 0.8);
         let v = at + rng.range(2.3, 2.9);
-        if h > v + 0.6 && free(u, 0.35) {
-            let s = metal(rng.pick(&[0x8c8e8a, 0x55585a]));
-            if rng.chance(0.5) {
-                // Louver.
-                b.bar(s, f, u - 0.35, u + 0.35, v, v + 0.5, 0.0, 0.05, skip::BACK);
-                for i in 0..5 {
-                    let y = v + 0.05 + i as f32 * 0.09;
-                    b.rect(p.void, f, u - 0.3, u + 0.3, y, y + 0.035, 0.055);
-                }
-            } else {
-                // Exhaust hood.
-                b.bar(
-                    s,
-                    f,
-                    u - 0.2,
-                    u + 0.2,
-                    v,
-                    v + 0.35,
-                    0.0,
-                    0.32,
-                    skip::BACK | skip::BOTTOM,
-                );
-            }
+        if h <= v + 0.6 {
+            continue;
+        }
+        let Some(u) = room.find(rng, [0.0, 1.0], 0.35) else {
+            continue;
+        };
+        let s = metal(rng.pick(&[0x8c8e8a, 0x55585a]));
+        if rng.chance(0.5) {
+            louver(b, p, s, f, [u - 0.35, u + 0.35, v, v + 0.5], 0.05);
+        } else {
+            // Exhaust hood.
+            b.bar(
+                s,
+                f,
+                u - 0.2,
+                u + 0.2,
+                v,
+                v + 0.35,
+                0.0,
+                0.32,
+                skip::BACK | skip::BOTTOM,
+            );
         }
     }
 
-    // One lamp over a door, or in the middle of a long wall.
-    let door = openings.iter().find(|o| !matches!(o.fill, Fill::Window(_)));
-    let over = door.map(|o| ((o.u0 + o.u1) / 2.0, o.v1 + 0.35));
-    let lamp = over.or((w.len > 12.0).then_some((w.len / 2.0, at + 3.2)));
-    if let Some((u, v)) = lamp.filter(|l| l.1 + 0.4 < h && rng.chance(0.7)) {
+    // A lamp over each door, or one in the middle of a long wall.
+    let mut lamps: Vec<_> = openings
+        .iter()
+        .filter(|o| !matches!(o.fill, Fill::Window(_)))
+        .map(|o| ((o.u0 + o.u1) / 2.0, o.v1 + 0.35))
+        .collect();
+    if lamps.is_empty() && w.len > 12.0 {
+        lamps.push((w.len / 2.0, at + 3.2));
+    }
+    lamps.retain(|l| l.1 + 0.4 < h && rng.chance(0.7));
+    for (i, &(u, v)) in lamps.iter().enumerate() {
         let lens = facades::wall_lamp(b, p, f, u, v, rgb(0x3a3a3a));
+        // One real light per wall.
+        if i > 0 {
+            continue;
+        }
         let color = kelvin(rng.pick(&[2200.0, 4000.0, 5000.0]));
         c.spot(
             lens + f.n * 0.15,
@@ -202,7 +214,7 @@ pub fn fittings(
     // Tags, and squares of paint that nearly match the wall over older ones.
     for _ in 0..(w.len / 7.0) as u32 {
         let u = rng.range(1.2, (w.len - 1.2).max(1.3));
-        if !free(u, 1.0) || !rng.chance(0.4) {
+        if !room.free(u, 1.0) || !rng.chance(0.4) {
             continue;
         }
         let v = at + rng.range(0.5, 1.1);
@@ -221,5 +233,135 @@ pub fn fittings(
             let t = Text::new(Font::Script, rng.range(0.35, 0.7), color);
             p.write_within(b, f, t, [u, v + 0.2, 0.005], 2.0, tag);
         }
+    }
+}
+
+/// Electric service for each tenant: meters on a trough, a main switch, and
+/// conduit to the roof and along the wall.
+fn meters(
+    b: &mut Builder,
+    f: &Frame,
+    room: &mut Room,
+    cluster: [f32; 2],
+    [at, h]: [f32; 2],
+    rng: &mut Rng,
+) {
+    let count = 1 + rng.below(4);
+    let half = 0.35 + 0.17 * count as f32;
+    let Some(u) = room.find(rng, cluster, half) else {
+        return;
+    };
+    let gray = metal(rng.pick(&[0x9a9c98, 0x74787a, 0xb4b6b0]));
+    let glass = metal(0xdfe3e2);
+    let omit = skip::BACK;
+    let left = u - half;
+    b.bar(
+        gray,
+        f,
+        left,
+        left + 0.5,
+        at + 0.7,
+        at + 1.65,
+        0.0,
+        0.2,
+        omit,
+    );
+    let (a, z) = (left + 0.56, u + half);
+    b.bar(gray, f, a, z, at + 1.62, at + 1.78, 0.0, 0.14, omit);
+    for i in 0..count {
+        let m = a + 0.07 + 0.34 * i as f32;
+        b.bar(gray, f, m, m + 0.24, at + 1.05, at + 1.62, 0.0, 0.1, omit);
+        b.disc(glass, f.at(m + 0.12, at + 1.4, 0.17), f.n, 0.085, 8);
+        b.bar(
+            gray,
+            f,
+            m + 0.04,
+            m + 0.2,
+            at + 1.32,
+            at + 1.48,
+            0.1,
+            0.165,
+            omit,
+        );
+    }
+    let mast = left + 0.25;
+    let v = (at + rng.range(2.5, 3.1)).min(h - 0.3);
+    b.pipe(
+        gray,
+        &[f.at(mast, at + 1.65, 0.08), f.at(mast, h - 0.1, 0.08)],
+        0.04,
+        4,
+    );
+    // Up to the next door or sign on the longer side.
+    let others = room.taken.iter().filter(|t| t[0] > u || t[1] < u);
+    let to = if u > room.len / 2.0 {
+        others.map(|t| t[1]).filter(|&z| z < u).fold(0.3, f32::max)
+    } else {
+        others
+            .map(|t| t[0])
+            .filter(|&a| a > u)
+            .fold(room.len - 0.3, f32::min)
+    };
+    b.pipe(gray, &[f.at(mast, v, 0.05), f.at(to, v, 0.05)], 0.025, 4);
+}
+
+/// Gas meter on a bent pipe, often behind yellow posts.
+fn gas(b: &mut Builder, f: &Frame, u: f32, at: f32, rng: &mut Rng) {
+    let s = metal(0xa8aaa2);
+    let path = [
+        (-0.5, 0.0, 0.2),
+        (-0.5, 0.75, 0.2),
+        (0.3, 0.75, 0.2),
+        (0.3, 1.1, 0.02),
+    ]
+    .map(|(x, v, d)| f.at(u + x, at + v, d));
+    b.pipe(s, &path, 0.03, 4);
+    b.bar(s, f, u - 0.2, u + 0.15, at + 0.35, at + 0.72, 0.08, 0.32, 0);
+    if rng.chance(0.6) {
+        let yellow = metal(0xd8ac1e);
+        for x in [-0.75, 0.6] {
+            let foot = f.at(u + x, at, 0.6);
+            b.tube(yellow, foot, foot + Vec3::Z * 1.05, 0.06, 0.06, 6, true);
+        }
+    }
+}
+
+/// Air conditioner or swamp cooler on a bracket.
+fn cooler(b: &mut Builder, p: &Palette, f: &Frame, u: f32, v: f32) {
+    let s = metal(0xc9c6ba);
+    b.bar(
+        s,
+        f,
+        u - 0.45,
+        u + 0.45,
+        v,
+        v + 0.75,
+        0.05,
+        0.65,
+        skip::BACK,
+    );
+    louver(b, p, s, f, [u - 0.4, u + 0.4, v + 0.1, v + 0.6], 0.66);
+    let iron = metal(0x55585a);
+    for x in [-0.35, 0.35] {
+        let u = u + x;
+        b.tube(
+            iron,
+            f.at(u, v - 0.5, 0.0),
+            f.at(u, v, 0.6),
+            0.02,
+            0.02,
+            3,
+            false,
+        );
+    }
+}
+
+/// Slats over an opening, `d` meters out.
+fn louver(b: &mut Builder, p: &Palette, s: Skin, f: &Frame, [a, z, v0, v1]: [f32; 4], d: f32) {
+    b.bar(s, f, a, z, v0, v1, 0.0, d, skip::BACK);
+    let step = (v1 - v0) / 5.5;
+    for i in 0..5 {
+        let v = v0 + step * (i as f32 + 0.5);
+        b.rect(p.void, f, a + 0.05, z - 0.05, v, v + step * 0.4, d + 0.005);
     }
 }
