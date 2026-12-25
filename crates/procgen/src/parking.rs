@@ -20,7 +20,7 @@ use crate::paint::GroundMaterials;
 use crate::stations::Service;
 use crate::streets::Streets;
 use crate::{TileInput, glyphs};
-use plan::Plan;
+use plan::{Extent, Plan};
 
 pub(crate) const PITCH: f64 = 2.7;
 pub(crate) const DEPTH: f64 = 5.0;
@@ -144,7 +144,7 @@ pub fn build(
     drape: &Drape,
     m: &GroundMaterials,
 ) {
-    let plan = Plan::new(input.tile, input.roads, streets);
+    let plan = Plan::new(input.tile, input.roads, streets, Extent::Lots);
     let (lots, stripes) = (&plan.lots, stripes(&plan));
     let o = input.tile.id.origin();
     let on_lot =
@@ -183,8 +183,7 @@ pub fn build(
                 line(mesh, paint, end(0.0), end(1.0), [0.75 * fresh; 2]);
                 return;
             }
-            for k in 0..3 {
-                let (a, z) = (k as f64 / 3.0, (k + 1) as f64 / 3.0);
+            for (a, z) in [(0.0, 0.4), (0.4, 1.0)] {
                 line(mesh, paint, end(a), end(z), [wear(a), wear(z)]);
             }
             if twice {
@@ -212,7 +211,7 @@ fn drips(
     d: DVec2,
 ) {
     const DARK: [f32; 3] = [0.06, 0.055, 0.05];
-    const POINTS: usize = 7;
+    const POINTS: usize = 6;
     let world = ((origin + at) * 4.0).round();
     let mut r = Dice::new(hash(world.x as i64, world.y as i64, 99));
     // About a third of the stalls are clean.
@@ -258,7 +257,7 @@ pub fn stalls(
     const SPACED: [f32; 3] = [-1.5, 0.0, 1.5];
     let origin = input.tile.id.origin();
     let streets = Streets::around(b, origin);
-    let plan = Plan::new(input.tile, input.roads, &streets);
+    let plan = Plan::new(input.tile, input.roads, &streets, Extent::Lots);
     let (lots, stripes) = (&plan.lots, stripes(&plan));
     let o = origin.as_vec2();
     let places: Vec<Place> = lots

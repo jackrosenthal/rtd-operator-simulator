@@ -48,6 +48,25 @@ pub struct Plan {
     pub room: Room,
 }
 
+/// Where a plan's room knows walls and lanes.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Extent {
+    /// On and around the lots.
+    Lots,
+    Tile,
+}
+
+/// A straight side of a lot, which lies to the left.
+#[derive(Clone, Copy)]
+pub struct Side {
+    pub a: Vec2,
+    /// Unit vector along the side.
+    pub d: Vec2,
+    pub len: f32,
+    /// Whether the lot goes on in the next tile.
+    pub cut: bool,
+}
+
 /// Cells of half a meter, `SIDE` to a side of the tile.
 const FINE: f32 = 2.0;
 const SIDE: u32 = (TILE_SIZE as f32 * FINE) as u32;
@@ -68,18 +87,59 @@ fn blank() -> Mask {
 
 /// Fills rings, whose holes are rings too.
 fn fill<'a>(mask: &mut Mask, rings: impl IntoIterator<Item = &'a [Vec2]>) {
+    fill_by(mask, rings, FillRule::EvenOdd);
+}
+
+fn fill_by<'a>(mask: &mut Mask, rings: impl IntoIterator<Item = &'a [Vec2]>, rule: FillRule) {
     let mut path = PathBuilder::new();
     for r in rings {
         let Some((first, rest)) = r.split_first() else {
             continue;
         };
-        path.move_to(first.x, first.y);
-        rest.iter().for_each(|p| path.line_to(p.x, p.y));
+        path.move_to(first.x * FINE, first.y * FINE);
+        rest.iter()
+            .for_each(|p| path.line_to(p.x * FINE, p.y * FINE));
         path.close();
     }
     if let Some(path) = path.finish() {
-        let scale = Transform::from_scale(FINE, FINE);
-        mask.fill_path(&path, FillRule::EvenOdd, false, scale);
+        mask.fill_path(&path, rule, false, Transform::identity());
+    }
+}
+
+/// Squares of 16 m close to the lots, as a row of bits for each northing.
+struct Near([u32; 32]);
+
+impl Near {
+    const SQUARE: f32 = TILE_SIZE as f32 / 32.0;
+
+    /// The rows which a box covers, and the bits in each.
+    fn rows(lo: Vec2, hi: Vec2) -> (std::ops::Range<usize>, u32) {
+        let (lo, hi) = ((lo / Self::SQUARE).floor(), (hi / Self::SQUARE).floor());
+        if hi.min_element() < 0.0 || lo.max_element() > 31.0 {
+            return (0..0, 0);
+        }
+        let (lo, hi) = (lo.max(Vec2::ZERO), hi.min(Vec2::splat(31.0)));
+        let bits = (u32::MAX << lo.x as u32) & (u32::MAX >> (31 - hi.x as u32));
+        (lo.y as usize..hi.y as usize + 1, bits)
+    }
+
+    fn new(lots: &[Lot], extent: Extent) -> Self {
+        if extent == Extent::Tile {
+            return Self([u32::MAX; 32]);
+        }
+        let mut out = Self([0; 32]);
+        for l in lots {
+            let (rows, bits) = Self::rows(l.lo - Self::SQUARE, l.hi + Self::SQUARE);
+            out.0[rows].iter_mut().for_each(|r| *r |= bits);
+        }
+        out
+    }
+
+    fn meets(&self, points: &[Vec2]) -> bool {
+        let lo = points.iter().copied().fold(Vec2::MAX, Vec2::min);
+        let hi = points.iter().copied().fold(Vec2::MIN, Vec2::max);
+        let (rows, bits) = Self::rows(lo, hi);
+        self.0[rows].iter().any(|r| r & bits != 0)
     }
 }
 
@@ -89,9 +149,9 @@ pub fn marked(mask: &Mask, p: Vec2) -> bool {
     inside && mask.data()[c.y as usize * SIDE as usize + c.x as usize] > 0
 }
 
-/// Corners of the rectangle from `a` to `z` meters along `y`, `PITCH` wide.
-fn slab(p: Vec2, x: Vec2, y: Vec2, [a, z]: [f32; 2]) -> [Vec2; 4] {
-    let across = x * PITCH as f32;
+/// Corners of the rectangle from `a` to `z` meters along `y`, as wide as
+/// `across`.
+fn slab(p: Vec2, across: Vec2, y: Vec2, [a, z]: [f32; 2]) -> [Vec2; 4] {
     [p + y * a, p + across + y * a, p + across + y * z, p + y * z]
 }
 
@@ -141,18 +201,26 @@ impl Room {
     fn row(&mut self, lot: usize, [p, x, y]: [Vec2; 3], len: f32, rim: bool, out: &mut Vec<Row>) {
         const LEAST: usize = 3;
         let pitch = PITCH as f32;
-        let options = [0.0, 0.9, 1.8].map(|shift| {
+        let stalls = |shift: f32| {
             let count = ((len - shift) / pitch + 0.02).floor().max(0.0) as usize;
             let at = move |i: usize| p + x * (shift + i as f32 * pitch);
             let good: Vec<bool> = (0..count)
                 .map(|i| self.fits(at(i), x, y) && !(rim && self.entrance(at(i), x, y)))
                 .collect();
             (shift, good)
-        });
-        let many = |o: &(f32, Vec<bool>)| o.1.iter().filter(|g| **g).count();
-        let Some((shift, good)) = options.iter().rev().max_by_key(|o| many(o)) else {
-            return;
         };
+        let many = |o: &(f32, Vec<bool>)| o.1.iter().filter(|g| **g).count();
+        let mut best = stalls(0.0);
+        for shift in [0.9, 1.8] {
+            if many(&best) == best.1.len() {
+                break;
+            }
+            let next = stalls(shift);
+            if many(&next) > many(&best) {
+                best = next;
+            }
+        }
+        let (shift, good) = best;
         let mut next = 0;
         for run in good.chunk_by(|a, b| a == b) {
             let from = next;
@@ -161,12 +229,11 @@ impl Room {
                 continue;
             }
             let p = p + x * (shift + from as f32 * pitch);
-            for i in 0..run.len() {
-                let q = p + x * (i as f32 * pitch);
-                fill(&mut self.taken, [&slab(q, x, y, [0.0, DEPTH as f32])[..]]);
-                let aisle = [DEPTH as f32 + 0.1, DEPTH as f32 + Self::AISLE - 0.4];
-                fill(&mut self.lanes, [&slab(q, x, y, aisle)[..]]);
-            }
+            let across = x * (run.len() as f32 * pitch);
+            let deep = DEPTH as f32;
+            fill(&mut self.taken, [&slab(p, across, y, [0.0, deep])[..]]);
+            let aisle = [deep + 0.1, deep + Self::AISLE - 0.4];
+            fill(&mut self.lanes, [&slab(p, across, y, aisle)[..]]);
             out.push(Row {
                 lot,
                 rim,
@@ -179,17 +246,18 @@ impl Room {
     }
 
     /// Opens a side along the street where no other way leads to the lot.
-    fn open(&mut self, sides: &[(Vec2, Vec2, f32)], origin: Vec2, streets: &Streets) {
+    fn open(&mut self, sides: &[Side], origin: Vec2, streets: &Streets) {
         /// Of the driveway.
         const WIDE: f32 = 6.0;
-        let reached = sides.iter().any(|&(a, d, len)| {
+        let reached = sides.iter().any(|&Side { a, d, len, .. }| {
             (0..=len as usize).any(|i| marked(&self.lanes, a + d * i as f32 - d.perp() * 1.5))
         });
-        let along = |&&(a, d, len): &&(Vec2, Vec2, f32)| {
+        let along = |&&Side { a, d, len, cut }: &&Side| {
             let street = streets.front(origin + a + d * (len / 2.0), 26.0);
-            len > WIDE + 1.0 && street.is_some_and(|h| h.curb() < 10.0 && h.dir.dot(d).abs() > 0.9)
+            !cut && len > WIDE + 1.0
+                && street.is_some_and(|h| h.curb() < 10.0 && h.dir.dot(d).abs() > 0.9)
         };
-        if let Some(&(a, d, len)) = sides.iter().find(along).filter(|_| !reached) {
+        if let Some(&Side { a, d, len, .. }) = sides.iter().find(along).filter(|_| !reached) {
             let from = if unit(a.x as i64, a.y as i64, 103) < 0.5 {
                 0.5
             } else {
@@ -209,7 +277,7 @@ impl Room {
     fn bins(
         &mut self,
         lot: &Lot,
-        sides: &[(Vec2, Vec2, f32)],
+        sides: &[Side],
         origin: Vec2,
         streets: &Streets,
         out: &mut Vec<Bin>,
@@ -217,7 +285,7 @@ impl Room {
         /// Along the side, and from the side into the lot.
         const WIDE: f32 = 2.4;
         const DEEP: f32 = 2.0;
-        const STEP: f32 = 2.0;
+        const STEP: f32 = 4.0;
         /// Square meters of the smallest lot with a dumpster.
         const LEAST: f32 = 250.0;
         let key = (origin + lot.lo).round();
@@ -249,8 +317,8 @@ impl Room {
             street + if alley.is_some() { 25.0 } else { 0.0 }
         };
         let mut best: Option<(f32, Vec2, Vec2)> = None;
-        for &(a, d, len) in sides {
-            for i in 0..((len - WIDE) / STEP).max(0.0) as usize {
+        for &Side { a, d, len, .. } in sides.iter().filter(|s| !s.cut && s.len > WIDE) {
+            for i in 0..=((len - WIDE) / STEP) as usize {
                 let p = a + d * (WIDE / 2.0 + i as f32 * STEP);
                 if !fits(p, d) {
                     continue;
@@ -285,8 +353,8 @@ impl Room {
 }
 
 /// The straight sides of a counterclockwise ring, or a clockwise hole, longest
-/// first: start, unit direction, and length.  The lot lies to the left.
-pub fn sides(rings: &[Vec<Vec2>]) -> Vec<(Vec2, Vec2, f32)> {
+/// first.
+pub fn sides(rings: &[Vec<Vec2>]) -> Vec<Side> {
     /// Surveyed outlines wander around the curb by this much.
     const WANDER: f64 = 0.8;
     let mut out = Vec::new();
@@ -298,17 +366,25 @@ pub fn sides(rings: &[Vec<Vec2>]) -> Vec<(Vec2, Vec2, f32)> {
             .map(|c| Vec2::new(c.x as f32, c.y as f32))
             .collect();
         for w in points.windows(2) {
-            if let Some(d) = (w[1] - w[0]).try_normalize() {
-                out.push((w[0], d, w[0].distance(w[1])));
+            let (a, z) = (w[0], w[1]);
+            if let Some(d) = (z - a).try_normalize() {
+                let border = |v: f32| v.abs() < 0.05 || (v - TILE_SIZE as f32).abs() < 0.05;
+                let cut = [(a.x, z.x), (a.y, z.y)];
+                out.push(Side {
+                    a,
+                    d,
+                    len: a.distance(z),
+                    cut: cut.iter().any(|&(a, z)| border(a) && (a - z).abs() < 0.05),
+                });
             }
         }
     }
-    out.sort_by(|a, b| b.2.total_cmp(&a.2));
+    out.sort_by(|a, b| b.len.total_cmp(&a.len));
     out
 }
 
 impl Plan {
-    pub fn new(tile: &Tile, roads: &RoadGraph, streets: &Streets) -> Self {
+    pub fn new(tile: &Tile, roads: &RoadGraph, streets: &Streets, extent: Extent) -> Self {
         let o = tile.id.origin().as_vec2();
         let local = |r: &[[f32; 2]]| -> Vec<Vec2> { ring(r).iter().map(|p| *p - o).collect() };
         let areas = tile.areas.iter();
@@ -334,7 +410,7 @@ impl Plan {
         for l in &lots {
             fill(&mut room.lots, l.rings.iter().map(Vec::as_slice));
         }
-        if lots.is_empty() {
+        if lots.is_empty() && extent == Extent::Lots {
             return Self {
                 lots,
                 rows: Vec::new(),
@@ -342,17 +418,24 @@ impl Plan {
                 room,
             };
         }
+        let near = Near::new(&lots, extent);
         for b in &tile.buildings {
             let r = &b.footprint;
             let rings: Vec<_> = std::iter::once(&r.outer).chain(&r.holes).collect();
             let rings: Vec<Vec<Vec2>> = rings.iter().map(|r| local(r)).collect();
-            fill(&mut room.walls, rings.iter().map(Vec::as_slice));
+            if near.meets(&rings[0]) {
+                fill(&mut room.walls, rings.iter().map(Vec::as_slice));
+            }
         }
         for a in tile.areas.iter().filter(|a| a.kind == AreaKind::Driveway) {
-            fill(&mut room.lanes, [&local(&a.shape.outer)[..]]);
+            let outer = local(&a.shape.outer);
+            if near.meets(&outer) {
+                fill(&mut room.lanes, [&outer[..]]);
+            }
         }
         // Lanes over the lots, as start, unit direction, length, and half width.
         let mut lanes = Vec::new();
+        let mut paved: Vec<[Vec2; 4]> = Vec::new();
         for e in streets.edges([o, o + TILE_SIZE as f32]) {
             let e = &roads.edges[e.ix()];
             let half = e.width() / 2.0;
@@ -368,19 +451,27 @@ impl Plan {
                     continue;
                 };
                 let n = d.perp() * sure;
-                fill(&mut room.lanes, [&[a - n, z - n, z + n, a + n][..]]);
+                let strip = [a - n, z - n, z + n, a + n];
+                if !near.meets(&strip) {
+                    continue;
+                }
+                paved.push(strip);
                 if matches!(e.class, RoadClass::ParkingAisle | RoadClass::Service) {
                     lanes.push((a, d, a.distance(z), half));
                 }
             }
         }
+        // Every strip winds the same way.
+        let strips = paved.iter().map(|s| &s[..]);
+        fill_by(&mut room.lanes, strips, FillRule::Winding);
         let (mut rows, mut bins) = (Vec::new(), Vec::new());
         for (lot, l) in lots.iter().enumerate() {
             let sides = sides(&l.rings);
             room.open(&sides, o, streets);
             room.bins(l, &sides, o, streets, &mut bins);
-            for &(p, d, len) in &sides {
-                room.row(lot, [p + d.perp() * 0.3, d, d.perp()], len, true, &mut rows);
+            for &Side { a, d, len, cut } in &sides {
+                let line = [a + d.perp() * 0.3, d, d.perp()];
+                room.row(lot, line, len, !cut, &mut rows);
             }
             let near = |p: Vec2| p.cmpge(l.lo).all() && p.cmple(l.hi).all();
             for &(a, d, len, half) in &lanes {
@@ -392,7 +483,7 @@ impl Plan {
                     room.row(lot, [front, d, y], len, false, &mut rows);
                 }
             }
-            if let Some(&(a, d, _)) = sides.first() {
+            if let Some(&Side { a, d, .. }) = sides.first() {
                 let across = |f: fn(f32, f32) -> f32, v: Vec2, from: f32| {
                     l.rings[0].iter().map(|p| (*p - a).dot(v)).fold(from, f)
                 };

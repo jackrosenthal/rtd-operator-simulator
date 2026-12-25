@@ -131,6 +131,11 @@ impl<'a> Drape<'a> {
                         continue;
                     }
                     let v = tri.v.map(|i| self.sheet.positions[i as usize]);
+                    let [a, b, c] = v.map(Vec3::truncate);
+                    let apart = a.max(b).max(c).cmplt(lo) | a.min(b).min(c).cmpgt(hi);
+                    if apart.any() {
+                        continue;
+                    }
                     shape.clear();
                     shape.extend_from_slice(poly);
                     for k in 0..3 {

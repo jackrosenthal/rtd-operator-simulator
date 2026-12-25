@@ -17,12 +17,12 @@ use crate::kit::{
     segment, skip,
 };
 use crate::parking::PITCH;
-use crate::parking::plan::{Plan, marked, sides};
+use crate::parking::plan::{Extent, Plan, Side, marked, sides};
 use crate::streets::Streets;
 
 pub(super) fn build(s: &mut Site) -> Plan {
     let input = s.input;
-    let plan = Plan::new(input.tile, input.roads, s.streets);
+    let plan = Plan::new(input.tile, input.roads, s.streets, Extent::Tile);
     lamps(s, &plan);
     stops(s, &plan);
     bins(s, &plan);
@@ -39,7 +39,7 @@ pub(crate) fn solids(
     surface: &TileSurface,
     streets: &Streets,
 ) -> Vec<Obstacle> {
-    let plan = Plan::new(tile, roads, streets);
+    let plan = Plan::new(tile, roads, streets, Extent::Lots);
     let mut out = Vec::new();
     for r in rims(tile, roads, surface, streets, &plan) {
         let piece = |w: &[Vec3]| Obstacle::line(r.kind, w[0].as_dvec3(), w[1].as_dvec3());
@@ -235,7 +235,8 @@ fn rims(
         }
         let along: Vec<_> = sides(&lot.rings[..1])
             .into_iter()
-            .filter_map(|(a, d, len)| {
+            .filter(|s| !s.cut)
+            .filter_map(|Side { a, d, len, .. }| {
                 let mid = origin + a + d * (len / 2.0);
                 let h = streets.front(mid, 26.0)?;
                 let ahead = (h.point - mid).dot(d.perp()) < 0.0 && h.dir.dot(d).abs() > 0.9;
