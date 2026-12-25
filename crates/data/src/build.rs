@@ -37,6 +37,8 @@ use crate::{
 
 /// Bump when a cached intermediate changes shape or meaning.
 const CACHE_VERSION: u32 = 1;
+/// Bump when the schedule is read in another way.
+const FEED_VERSION: u32 = 2;
 /// Bump when the extract from OpenStreetMap changes.
 const OSM_VERSION: u32 = 2;
 /// Bump when code which builds the graphs or the profiles changes.
@@ -1765,7 +1767,11 @@ pub fn build(data: &Path, opt: &Options) -> Result<()> {
     let sources = data.join("sources");
     let gtfs = sources.join("google_transit.zip");
     let pbf = sources.join("colorado-latest.osm.pbf");
-    let timetable = format!("{} {}", fingerprint(&gtfs)?, restored::fingerprint()?);
+    let timetable = format!(
+        "{FEED_VERSION} {} {}",
+        fingerprint(&gtfs)?,
+        restored::fingerprint()?
+    );
     let cache = data.join("cache");
     fs::create_dir_all(&cache)?;
     let mut feed: Feed = cached(data, "feed.bin", &timetable, || {

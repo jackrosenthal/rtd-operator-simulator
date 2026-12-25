@@ -321,7 +321,7 @@ impl Feed {
 
         let mut shapes: Vec<RawShape> = Vec::new();
         let mut shape_ix: HashMap<String, ShapeIx> = HashMap::new();
-        let mut same_shape: HashMap<(Mode, Vec<[i64; 2]>), ShapeIx> = HashMap::new();
+        let mut same_shape: HashMap<_, ShapeIx> = HashMap::new();
         let mut patterns: HashMap<_, PatternIx> = HashMap::new();
         let mut timings: HashMap<Timing, TimingIx> = HashMap::new();
         let mut traveled = Vec::new();
@@ -357,11 +357,15 @@ impl Feed {
                             .map(|s| (0, stop_pos[stop_ix[&s.stop_id].ix()], 0.0))
                             .collect();
                     }
-                    let key = pts
+                    let line: Vec<_> = pts
                         .iter()
                         .map(|p| [(p.1.x * 10.0) as i64, (p.1.y * 10.0) as i64])
                         .collect();
-                    let s = *same_shape.entry((mode, key)).or_insert_with(|| {
+                    // A bus path pulls into the gates at its ends, and trips
+                    // from other gates must pass those by.
+                    let ends = (mode == Mode::Bus)
+                        .then(|| [&st[0], &st[st.len() - 1]].map(|s| s.stop_id.clone()));
+                    let s = *same_shape.entry((mode, line, ends)).or_insert_with(|| {
                         shapes.push(RawShape {
                             id: t.shape_id.clone(),
                             mode,
