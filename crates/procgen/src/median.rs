@@ -631,9 +631,21 @@ fn here(p: Vec2) -> bool {
 /// One side from the foot to the top, as half widths and heights.
 type Profile = &'static [(f32, f32)];
 /// CDOT's Type 7, 32 inches high, which stands on most freeways.
-const LOW: Profile = &[(0.3, -0.1), (0.3, 0.08), (0.19, 0.33), (0.11, 0.81)];
+const LOW: Profile = &[
+    (0.3, -0.1),
+    (0.3, 0.08),
+    (0.19, 0.33),
+    (0.114, 0.785),
+    (0.09, 0.81),
+];
 /// 42 inches high, as on the rebuilt part of US 36.
-const HIGH: Profile = &[(0.3, -0.1), (0.3, 0.05), (0.18, 0.27), (0.11, 1.07)];
+const HIGH: Profile = &[
+    (0.3, -0.1),
+    (0.3, 0.05),
+    (0.18, 0.27),
+    (0.114, 1.045),
+    (0.09, 1.07),
+];
 /// Grime along the ground.
 const GRIMY: f32 = 0.9;
 
@@ -746,7 +758,7 @@ fn barrier(out: &mut Builder, run: &[Vec3], high: bool, origin: DVec2, m: &Groun
         }
         if reflectors(origin + run[j].truncate().as_dvec2()) {
             let lean = |z: f32| {
-                let (a, b) = (profile[profile.len() - 2], top);
+                let (a, b) = (profile[profile.len() - 3], profile[profile.len() - 2]);
                 (a.0 + (b.0 - a.0) * (z - a.1) / (b.1 - a.1), z)
             };
             let hi = top.1 - REFLECTOR[2];

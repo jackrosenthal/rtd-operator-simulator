@@ -439,16 +439,57 @@ pub(super) fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) 
         let middle = (a + z) / 2.0;
         middle * (thick * thick / 4.0 / middle.length_squared().max(1e-6)).min(2.0)
     };
+    // Bands from the foot up: skin, and the share of the thickness and the
+    // height at both edges.
+    type Band = (Skin, [f32; 2], [f32; 2]);
+    let wide = |out: f32| 1.0 + out * 2.0 / thick;
+    let masonry = [Surface::BrickRed, Surface::Stone].map(Skin::from);
+    let bands: Vec<Band> = if masonry.contains(&skin) {
+        let coping = Skin::from(Surface::ConcretePanel);
+        vec![
+            (skin, [1.0, -0.4], [1.0, h - 0.08]),
+            (coping.shaded(0.6), [1.0, h - 0.08], [wide(0.03), h - 0.08]),
+            (coping, [wide(0.03), h - 0.08], [wide(0.03), h - 0.015]),
+            (coping, [wide(0.03), h - 0.015], [wide(0.015), h]),
+        ]
+    } else {
+        // Hedges are rounder than concrete.
+        let round = if skin.mat == Surface::Grass.into() {
+            0.16
+        } else {
+            0.022
+        };
+        vec![
+            (skin, [1.0, -0.4], [1.0, h - round]),
+            (cap, [1.0, h - round], [wide(-round), h]),
+        ]
+    };
+    let whole: [Band; 1] = [(skin, [1.0, -0.4], [1.0, h])];
     for (i, w) in path.windows(2).enumerate() {
         let (side, next) = (miter(i), miter(i + 1));
-        let (a, z) = (w[0] - Vec3::Z * 0.4, w[1] - Vec3::Z * 0.4);
-        let up = Vec3::Z * (h + 0.4);
-        for b in [&mut s.near, &mut s.far] {
-            b.quad(skin, [a + side, z + next, z + next + up, a + side + up]);
-            b.quad(skin, [z - next, a - side, a - side + up, z - next + up]);
+        let at = |p: Vec3, side: Vec3, [k, v]: [f32; 2]| p + side * k + Vec3::Z * v;
+        for (b, bands) in [(&mut s.near, &bands[..]), (&mut s.far, &whole[..])] {
+            for &(skin, low, high) in bands {
+                for (a, z, side, next) in [(w[0], w[1], side, next), (w[1], w[0], -next, -side)] {
+                    let q = [
+                        at(a, side, low),
+                        at(z, next, low),
+                        at(z, next, high),
+                        at(a, side, high),
+                    ];
+                    b.quad(skin, q);
+                }
+            }
+            let &(top, _, edge) = bands.last().unwrap_or(&whole[0]);
+            let top = if top == skin { cap } else { top };
             b.quad(
-                cap,
-                [a + side + up, z + next + up, z - next + up, a - side + up],
+                top,
+                [
+                    at(w[0], side, edge),
+                    at(w[1], next, edge),
+                    at(w[1], -next, edge),
+                    at(w[0], -side, edge),
+                ],
             );
         }
     }
@@ -461,9 +502,13 @@ pub(super) fn wall(s: &mut Site, path: &[Vec3], skin: Skin, h: f32, thick: f32) 
     ] {
         let d = (q - p).with_z(0.0).normalize_or(Vec3::X);
         let side = d.cross(Vec3::Z) * thick / 2.0;
-        let up = Vec3::Z * h;
-        s.near
-            .quad(skin, [p - side, p + side, p + side + up, p - side + up]);
+        for &(skin, [k0, v0], [k1, v1]) in &bands {
+            let at = |k: f32, v: f32| p + side * k + Vec3::Z * v.max(0.0);
+            if v1 > v0 {
+                s.near
+                    .quad(skin, [at(-k0, v0), at(k0, v0), at(k1, v1), at(-k1, v1)]);
+            }
+        }
     }
 }
 

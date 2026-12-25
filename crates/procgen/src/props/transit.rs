@@ -17,16 +17,14 @@ const GRAY: Color = rgb(0xb3b1aa);
 pub(super) fn ticket_machine(b: &mut Builder, p: &Palette, fine: bool) {
     let f = Frame::facing(Vec3::ZERO, 0.0);
     let u = 0.47;
-    b.bar(
+    let base = [-u + 0.02, u - 0.02];
+    b.block(
         Surface::ConcreteWall,
         &f,
-        -u + 0.02,
-        u - 0.02,
-        0.0,
-        0.24,
-        -0.3,
-        0.3,
-        skip::BOTTOM,
+        base,
+        [0.0, 0.24],
+        [-0.3, 0.3],
+        0.015,
     );
     b.bar(p.painted(GRAY), &f, -u, u, 0.24, 1.72, -0.34, 0.34, 0);
     b.bar(p.painted(NAVY), &f, -u, u, 1.72, 1.86, -0.34, 0.36, 0);
@@ -846,17 +844,8 @@ pub(super) fn maroon(b: &mut Builder, p: &Palette, fine: bool) {
     let steps = if fine { 7 } else { 2 };
     for i in 0..=BAYS {
         let u = bay * i as f32 - half;
-        b.bar(
-            Surface::ConcreteWall,
-            &f,
-            u - 0.32,
-            u + 0.32,
-            0.0,
-            0.75,
-            back - 0.4,
-            back + 0.4,
-            0,
-        );
+        let (across, deep) = ([u - 0.32, u + 0.32], [back - 0.4, back + 0.4]);
+        b.block(Surface::ConcreteWall, &f, across, [0.0, 0.75], deep, 0.03);
         // Two flanges and a web, which taper toward the top.
         for (d, lean) in [(back - 0.24, 0.1), (back + 0.24, -0.1)] {
             let q = |v: f32, e: f32, w: f32| f.at(u + w, v, d + lean * (v - 0.75) / 5.6 + e);
