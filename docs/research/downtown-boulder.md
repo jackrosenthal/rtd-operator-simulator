@@ -51,6 +51,12 @@ Arrivals (99850) and staging (99852) share the curb in the hall behind Gate 1, `
 to 14.  Coaches stand there at about 4.5°, so that the drive wheels clear the
 corner of the drive from Walnut Street.  **I**
 
+RTD's timetable of December 22, 2026, uses arrivals only through January 2, 2027.
+From January 3, trips end at the gates: Route AB1 at Gate 1, the FF routes at
+Gate H, Route BOLT at Gates B and C, and Route NB at Gate 3.  Two trips of Route
+GS end at staging.  A coach at Gate 1 leaves about 5 to the mouth of the hall,
+too little for a second coach behind.
+
 Buses which pass the bays drive just right of the middle of 14th Street: the rear
 corner of a bus at Gates A to D reaches `u` 11.0 to 11.6.
 
