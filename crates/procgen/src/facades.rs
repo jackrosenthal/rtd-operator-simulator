@@ -379,19 +379,34 @@ impl Window {
     }
 }
 
+const RISER: f32 = 0.18;
+const TREAD: f32 = 0.3;
+/// Depth of the highest step.
+const LANDING: f32 = 0.5;
+
+/// Meters from the wall which [`steps`] take up for a floor `drop` above the
+/// ground.
+pub fn stoop(drop: f32) -> f32 {
+    if (0.03..1.5).contains(&drop) {
+        LANDING + TREAD * ((drop / RISER).ceil() - 1.0)
+    } else {
+        0.0
+    }
+}
+
 /// Concrete steps before a door, from a floor at `v` down to the `ground`.
 pub fn steps(b: &mut Builder, f: &Frame, [u0, u1]: [f32; 2], v: f32, ground: f32) {
     let drop = v - ground;
-    if !(0.03..1.5).contains(&drop) {
+    if stoop(drop) == 0.0 {
         return;
     }
     // The ground may dip between the points where it was measured.
     let foot = ground.min(0.0) - 0.3;
-    let n = (drop / 0.18).ceil() as u32;
+    let n = (drop / RISER).ceil() as u32;
     let s = Skin::from(Surface::ConcretePanel);
     let mut inner = 0.0;
     for k in 0..n {
-        let outer = 0.5 + 0.3 * k as f32;
+        let outer = LANDING + TREAD * k as f32;
         let top = v - drop * k as f32 / n as f32;
         let (a, z) = (u0 - 0.1, u1 + 0.1);
         let omit = skip::BACK | skip::BOTTOM;

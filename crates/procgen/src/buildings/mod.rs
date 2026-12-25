@@ -33,6 +33,7 @@ pub(crate) use fronts::fells;
 use district::District;
 use lot::Lot;
 use skyway::Skyway;
+pub use storefront::Door;
 
 /// What the styles draw with.
 pub(crate) struct Ctx<'a> {
@@ -47,6 +48,7 @@ pub(crate) struct Ctx<'a> {
     finest: Detail,
     lights: RefCell<Vec<Light>>,
     always: RefCell<Vec<Light>>,
+    doors: RefCell<Vec<Door>>,
 }
 
 impl Ctx<'_> {
@@ -94,6 +96,8 @@ pub struct Built {
     pub lights: Vec<Light>,
     /// Lamps indoors, which burn by day, too.
     pub always: Vec<Light>,
+    /// Doors of shops, at `Near` detail only.
+    pub doors: Vec<Door>,
 }
 
 /// Meshes per tile edge.  Each carries its levels of detail, so that only the
@@ -120,6 +124,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         finest,
         lights: RefCell::default(),
         always: RefCell::default(),
+        doors: RefCell::default(),
     };
     let shown = shown(tile);
     let lots = prepare(&shown, tile, input.roads, input.surface, streets);
@@ -164,6 +169,7 @@ pub fn build(palette: &Palette, streets: &Streets, input: &TileInput, finest: De
         meshes,
         lights: c.lights.into_inner(),
         always: c.always.into_inner(),
+        doors: c.doors.into_inner(),
     }
 }
 

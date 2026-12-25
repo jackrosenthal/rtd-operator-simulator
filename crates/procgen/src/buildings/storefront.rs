@@ -1,6 +1,6 @@
 //! Shop fronts, as seen from a bus a few meters away.
 
-use glam::Vec2;
+use glam::{DVec3, Vec2};
 use rtd_render::Surface;
 
 use super::Ctx;
@@ -25,7 +25,22 @@ enum Style {
     Barred,
 }
 
+/// Where customers go in and out of a shop.
+#[derive(Clone, Copy, Debug)]
+pub struct Door {
+    /// On the floor, at the leaf.
+    pub sill: DVec3,
+    /// On the walk, past the steps.
+    pub foot: DVec3,
+    /// The way out, in radians counterclockwise from east.
+    pub heading: f64,
+    pub line: Line,
+    pub vacant: bool,
+}
+
 const DARK: Color = rgb(0x232425);
+/// Depth of the entry between the windows of traditional shops.
+const ENTRY: f32 = 0.95;
 /// Height of the steel beam over the windows of modern shops.
 const BEAM: f32 = 0.24;
 
@@ -412,6 +427,7 @@ fn shop(
         };
         facades::steps(b, &w.f, [door - half, door + half], v0, w.ground_at(door));
         s.sidewalk(b, door, walk, &mut rng);
+        c.doors.borrow_mut().extend(s.way_out(style, door));
         if !s.vacant {
             // Light falls out of the window onto the walk.
             let m = (u0 + u1) / 2.0;
@@ -432,6 +448,33 @@ fn shop(
 }
 
 impl Shop<'_> {
+    /// The door at `u`, unless stairs lead there.
+    fn way_out(&self, style: Style, u: f32) -> Option<Door> {
+        /// Highest floor above the walk: three steps.
+        const HIGH: f32 = 0.54;
+        /// From the lowest step, or from the wall, to a person's middle.
+        const CLEAR: f32 = 0.4;
+        let floor = self.r[2];
+        let walk = self.w.ground_at(u);
+        let drop = floor - walk;
+        if drop > HIGH {
+            return None;
+        }
+        let back = match style {
+            Style::Traditional => ENTRY + 0.12,
+            Style::Barred => 0.22,
+            _ => 0.1,
+        };
+        let at = |v: f32, d: f32| self.c.origin + self.f.at(u, v, d).as_dvec3();
+        Some(Door {
+            sill: at(floor, -back),
+            foot: at(walk, facades::stoop(drop) + CLEAR),
+            heading: f64::from(self.f.n.y.atan2(self.f.n.x)),
+            line: self.line,
+            vacant: self.vacant,
+        })
+    }
+
     fn near(&self) -> bool {
         self.d == Detail::Near
     }
@@ -612,8 +655,10 @@ impl Shop<'_> {
             self.d,
         );
         // Entry: splayed windows, a tiled floor, and a lamp in the ceiling.
-        let deep = 0.95;
-        for (a, z) in [((dl, 0.0), (u - 0.5, -deep)), ((u + 0.5, -deep), (dr, 0.0))] {
+        for (a, z) in [
+            ((dl, 0.0), (u - 0.5, -ENTRY)),
+            ((u + 0.5, -ENTRY), (dr, 0.0)),
+        ] {
             let (p, q) = (back.at(a.0, 0.0, a.1), back.at(z.0, 0.0, z.1));
             let g = Frame::wall(p, q);
             let len = p.distance(q);
@@ -622,15 +667,15 @@ impl Shop<'_> {
                 self.glass(b, &g, [0.0, len, v0 + 0.58, transom], 0.0, frame, 1);
             });
         }
-        let inner = back.moved(0.0, 0.0, -deep);
+        let inner = back.moved(0.0, 0.0, -ENTRY);
         b.shaded(150, |b| self.door(b, &inner, u, 0.0, frame, rng));
         let tile = Skin::new(Surface::Granite.into(), rng.pick(&[WHITE, rgb(0xd8ccb8)]));
         let trap = |v: f32, up: bool| {
             let q = [
                 back.at(dl, v, 0.14),
                 back.at(dr, v, 0.14),
-                back.at(u + 0.5, v, -deep),
-                back.at(u - 0.5, v, -deep),
+                back.at(u + 0.5, v, -ENTRY),
+                back.at(u - 0.5, v, -ENTRY),
             ];
             if up { q } else { [q[1], q[0], q[3], q[2]] }
         };
