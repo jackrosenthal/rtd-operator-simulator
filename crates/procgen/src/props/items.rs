@@ -21,6 +21,8 @@ pub enum Item {
     Cobra {
         tall: bool,
     },
+    /// Near-black post with a straight arm, along East Colfax.
+    Slim,
     /// Tall light beside a freeway, in black near Boulder.
     HighwayLight {
         black: bool,
@@ -166,6 +168,8 @@ pub enum Lens {
 
 pub const GALVANIZED: Color = rgb(0xffffff);
 pub const BLACK: Color = rgb(0x1b1c1d);
+/// Lamps and signal masts of East Colfax.
+pub const COLFAX: Color = rgb(0x1d2322);
 pub const BRONZE: Color = rgb(0x3f3129);
 /// RTD's light rail poles.
 pub const DARK_GREEN: Color = rgb(0x1e3a34);
@@ -234,6 +238,7 @@ impl Item {
             Item::Head { .. } | Item::BusHead => &[0.02, 0.0035],
             Item::Hand | Item::Person | Item::Countdown(_) => &[0.004],
             Item::Cobra { .. }
+            | Item::Slim
             | Item::HighwayLight { .. }
             | Item::HighMast
             | Item::Shoebox
@@ -290,6 +295,7 @@ impl Item {
         Some(match self {
             Item::Cobra { tall: true } => [2.6, 9.1],
             Item::Cobra { tall: false } => [1.9, 7.3],
+            Item::Slim => [2.7, 9.4],
             Item::HighwayLight { .. } => [3.6, 12.2],
             Item::HighMast => [0.0, 18.3],
             Item::Shoebox => [0.7, 7.4],
@@ -316,6 +322,14 @@ pub(super) fn model(b: &mut Builder, p: &Palette, item: Item, fine: bool) {
                 p.painted(BRONZE)
             };
             cobra(b, p, s, out, up, sides, fine);
+        }
+        Item::Slim => {
+            let [out, up] = item.lamp().unwrap();
+            let s = p.painted(COLFAX);
+            b.tube(s, Vec3::ZERO, Vec3::Z * 0.05, 0.2, 0.2, 4, true);
+            b.tube(s, Vec3::Z * 0.04, Vec3::Z * 0.3, 0.14, 0.11, sides, false);
+            b.tube(s, Vec3::Z * 0.3, Vec3::Z * up, 0.1, 0.07, sides, true);
+            slim_arm(b, p, Vec3::Z * (up - 0.18), Vec3::X, out, fine);
         }
         Item::HighwayLight { black } => {
             let [out, up] = item.lamp().unwrap();
@@ -1363,6 +1377,21 @@ fn cobra(b: &mut Builder, p: &Palette, s: Skin, out: f32, up: f32, sides: u32, f
             Vec3::new(out - 0.24, 0.03, up + 0.15),
         );
     }
+}
+
+/// Straight arm of East Colfax's lamps from `at` on a post toward the unit
+/// vector `to`, with a flat LED head whose middle is `out` meters away.
+pub(super) fn slim_arm(b: &mut Builder, p: &Palette, at: Vec3, to: Vec3, out: f32, fine: bool) {
+    const RISE: f32 = 0.07;
+    let s = p.painted(COLFAX);
+    let end = at + to * (out - 0.3) + Vec3::Z * (out * RISE);
+    b.tube(s, at, end, 0.045, 0.032, if fine { 8 } else { 3 }, false);
+    let head = Frame::ground(end - Vec3::Z * 0.02, to.y.atan2(to.x));
+    b.bar(s, &head, -0.05, 0.62, -0.15, 0.15, 0.0, 0.075, 0);
+    // Deeper from afar, or the lamp would fall between pixels.
+    let drop = if fine { 0.03 } else { 0.12 };
+    let lens = p.lamp(Lamp::Street);
+    b.bar(lens, &head, 0.1, 0.55, -0.12, 0.12, -drop, 0.0, 0);
 }
 
 /// Lens which faces down, and stands proud of the lamp's head so that drivers

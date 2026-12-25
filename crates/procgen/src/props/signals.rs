@@ -7,7 +7,7 @@ use glam::{Vec2, Vec3};
 use rtd_core::signals::{Priority, SignalFacts};
 use rtd_core::world::{Control, EdgeIx, LaneKind, RoadClass, RoadGraph, TURN_LEFT, TURN_THROUGH};
 
-use super::items::{BLACK, BRONZE, DARK_GREEN, Item, LENS, Lens};
+use super::items::{self, BLACK, BRONZE, COLFAX, DARK_GREEN, Item, LENS, Lens};
 use super::regulatory::{self, Regulatory};
 use super::{Movement, SignalHead, Site, road_light, signs, tone};
 use crate::buildings::district::{District, district, in_boulder};
@@ -179,15 +179,20 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
     let boulder = in_boulder(q);
     // Signs are green around the university.
     let blue = boulder && (place != District::Campus || special.is_some());
+    let colfax = junction
+        .approaches
+        .iter()
+        .any(|a| super::on_colfax(s, a.edge, q));
     let color = match place {
+        _ if colfax => COLFAX,
         _ if boulder => BLACK,
         District::LoDo | District::UnionStation => DARK_GREEN,
         _ => BRONZE,
     };
-    let pole = if downtown || boulder {
+    let pole = if downtown || boulder || colfax {
         s.lib.palette.painted(color)
     } else {
-        super::items::galvanized()
+        items::galvanized()
     };
     let up = 6.35;
     let lit = approach.class <= RoadClass::Tertiary;
@@ -199,7 +204,11 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         b.tube(pole, o, o + Vec3::Z * 0.05, 0.3, 0.3, 4, true);
         b.tube(pole, o, o + Vec3::Z * top, 0.15, 0.1, sides, true);
         b.tube(pole, o + Vec3::Z * up, tip, 0.1, 0.055, sides.min(10), true);
-        if lit {
+        if lit && colfax {
+            let from = o + Vec3::Z * (top - 0.18);
+            let pal = &s.lib.palette;
+            items::slim_arm(b, pal, from, (-travel).extend(0.0), 2.7, sides > 4);
+        } else if lit {
             let end = o + (-travel).extend(0.0) * 2.2 + Vec3::Z * (top + 0.15);
             b.tube(
                 pole,
@@ -218,7 +227,7 @@ pub(super) fn signal(s: &mut Site, at: Vec3, heading: f32) {
         let f = Frame::facing(s.local(lamp), heading);
         let pal = &s.lib.palette;
         let shell = pal.painted(crate::kit::rgb(0x8d9193));
-        for b in [&mut s.near, &mut s.far] {
+        for b in [&mut s.near, &mut s.far].into_iter().filter(|_| !colfax) {
             b.bar(shell, &f, -0.13, 0.13, 0.0, 0.09, -0.3, 0.35, 0);
         }
         let inward = Vec2::new(junction.center[0], junction.center[1]) - lamp.truncate();
