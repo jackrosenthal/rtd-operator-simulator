@@ -58,6 +58,24 @@ mile within which a disabled bus should stop.  The three reflectors stand as
 A spill aboard comes once per 1,000 hours of service, and three of ten are blood.
 Both numbers are guesses.  So is the share of customers who eat aboard, 1 in 150.
 
+## Bus priority signals
+
+The guide (page A36) names northbound Lincoln at 18th for the Free MetroRide only,
+southbound Broadway at 18th, westbound 18th at Glenarm, 13th and Lincoln, and
+northbound Havana at 6th and at Colfax.  A horizontal bar means stop, and a vertical
+bar means go.
+
+[Denver7][d7] adds the direction at 13th and Lincoln, northbound, and two places:
+westbound Colfax at Lipan, and westbound 60th at Dahlia.  The vertical bar comes on
+3 to 5 seconds before the green for all.  RTD told the station that a bus with a
+horizontal bar may still merge into the through lane to proceed.
+
+The station's photo shows Havana at 6th: a head with two sections, the horizontal bar
+above, on the mast arm beside a `BUS PRIORITY SIGNAL` sign.
+
+No source says which lane the bus uses at each place, or whether a bar flashes.
+
 [bor]: https://cdn.rtd-denver.com/image/upload/v1750082023/Bus_Operations_Report_April_2025_eq7dtv.pdf
+[d7]: https://www.denver7.com/traffic/driving-you-crazy/driving-you-crazy-what-are-these-special-traffic-signals-with-bars-instead-of-round-lights
 [cfr]: https://www.ecfr.gov/current/title-49/section-392.22
 [tbf]: https://cdn.rtd-denver.com/image/upload/v1743795805/Trailblazer_-_Operators_Guide_vmybgg.pdf
