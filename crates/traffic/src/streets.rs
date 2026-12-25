@@ -991,10 +991,12 @@ impl Streets {
             };
         // How far left a way lies, some way out.
         let side = |along: DVec2, s: &Street, exit: bool| {
-            let l = &s.lanes[s.lanes.len() / 2].line;
-            let out = l.len().min(35.0);
-            let p = l.at(if exit { out } else { l.len() - out }).0.truncate();
-            along.perp_dot(p)
+            let at = |l: &Lane| {
+                let out = l.line.len().min(50.0);
+                let p = l.line.at(if exit { out } else { l.line.len() - out }).0;
+                along.perp_dot(p.truncate())
+            };
+            (at(&s.lanes[0]) + at(&s.lanes[s.lanes.len() - 1])) / 2.0
         };
         let ends: Vec<_> = arms.iter().map(|a| (a.node, a.edge)).collect();
         let names: Vec<_> = ends.iter().map(|&(n, e)| self.far_names(n, e)).collect();
