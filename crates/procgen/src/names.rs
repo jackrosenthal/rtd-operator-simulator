@@ -161,19 +161,23 @@ pub fn shop(rng: &mut Rng, trade: Trade) -> (String, &'static str) {
     (format!("{} {kind}", rng.pick(FIRST)), kind)
 }
 
-/// Like [`shop`], for a shop at `at` in the world.  Shops of a trade keep about
-/// a block apart.
-pub fn shop_at(rng: &mut Rng, trade: Trade, at: Vec2) -> (String, &'static str) {
-    const SHOP: f32 = 7.5;
-    let block = (at / (SHOP * 20.0)).floor();
-    let mut order = Rng::at(block.x, block.y);
-    let place = (at / SHOP).floor().as_ivec2();
-    // The steps share no factor with the length of any list.
-    let step = order.pick(&[3, 9, 11, 13]);
-    let i = step * (place.x + 6 * place.y) + order.below(100) as i32;
-    let kinds = kinds(trade);
-    let kind = kinds[i.rem_euclid(kinds.len() as i32) as usize];
-    (format!("{} {kind}", rng.pick(FIRST)), kind)
+/// Like [`shop`], for a shop at `at` in the world.  Shops of a trade, or with
+/// the same first name, rarely stand in one row.
+pub fn shop_at(trade: Trade, at: Vec2) -> (String, &'static str) {
+    // Narrower than any shop.
+    const CELL: f32 = 5.0;
+    let area = (at / (CELL * 80.0)).floor();
+    let mut order = Rng::at(area.x, area.y);
+    let place = (at / CELL).floor().as_ivec2();
+    let place = place.x + 13 * place.y;
+    // The steps share no factor with the length of the list.
+    let mut pick = |list: &[&'static str], steps: &[i32]| {
+        let i = order.pick(steps) * place + order.below(100) as i32;
+        list[i.rem_euclid(list.len() as i32) as usize]
+    };
+    let kind = pick(kinds(trade), &[3, 9, 11, 13]);
+    let first = pick(FIRST, &[7, 11, 13, 17]);
+    (format!("{first} {kind}"), kind)
 }
 
 pub fn motel(rng: &mut Rng) -> String {

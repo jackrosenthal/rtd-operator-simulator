@@ -69,7 +69,7 @@ pub struct Tenant {
 impl Tenant {
     /// `at` is the middle of the front in the world.
     fn new(trade: Trade, style: Style, wall: Skin, at: Vec2, rng: &mut Rng) -> Self {
-        let (name, kind) = names::shop_at(rng, trade, at);
+        let (name, kind) = names::shop_at(trade, at);
         let line = names::line(kind);
         let hue = match line {
             Line::Drink | Line::Corner => rng.pick(&[
