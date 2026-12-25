@@ -53,18 +53,17 @@ cargo test -p <crate>
 
 Check the crates you changed.
 
-Keep commands quick.  Build only the packages you need, and run commands
-which do not share a target directory lock side by side.  Write measurement
+Keep commands quick.  Build only the packages you need, and write measurement
 and rendering scripts to finish in about a minute.  The machine is shared, so
-do not raise the job limit in `.cargo/config.toml`.
+run one build, render, or drive at a time, and do not raise the job limit in
+`.cargo/config.toml`.
 
 ## Rendering without a GPU
 
 The development machine has only Mesa's software Vulkan driver.  Render
 offscreen to a PNG at a modest size (960x540 or less), and look at the image
-before calling visual work finished.  Set `LP_NUM_THREADS=8` so that
-parallel renders share the machine.  Frame times there say little about real
-hardware, so budget by draw calls, triangles, and texture memory instead.
+before calling visual work finished.  Set `LP_NUM_THREADS=4`, since others use
+the machine.  Frame times there say little about real hardware, so budget by draw calls, triangles, and texture memory instead.
 
 ## Data
 

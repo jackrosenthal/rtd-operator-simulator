@@ -33,8 +33,7 @@ every desktop has.  With PipeWire or PulseAudio, add `pipewire-alsa` or
 ## Installing
 
 Download the file for your system from the
-[releases](https://git.boj.ac/jrosenth/rtd-bus-driver-simulator/releases).  Each
-file holds the whole game, including the map.
+[releases](https://git.boj.ac/jrosenth/rtd-bus-driver-simulator/releases).
 
 ### Linux
 

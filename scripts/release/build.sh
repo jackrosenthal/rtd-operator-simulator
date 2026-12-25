@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds a download which holds the whole game.
+# Builds a download from the program and the data.
 # Runs in rust:1.100.1-trixie after tools.sh.
 set -eu
 

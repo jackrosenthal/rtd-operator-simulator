@@ -21,7 +21,7 @@ draft)
         body=$(jq -n --arg tag "$2" --arg url "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY" '{
             tag_name: $tag,
             name: "RTD Operator Simulator \($tag | ltrimstr("v"))",
-            body: "Each download holds the whole game.  [How to start the game](\($url)/src/tag/\($tag)/docs/PLAYING.md#installing)",
+            body: "[How to start the game](\($url)/src/tag/\($tag)/docs/PLAYING.md#installing)",
             draft: true
         }')
         id=$(json POST releases "$body" | jq .id)

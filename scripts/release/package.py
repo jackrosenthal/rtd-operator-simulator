@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds the data to a program, so that one file holds the whole game.
+"""Adds the data to a program, so that players download one file.
 
 usage: package.py PROGRAM DATA OUTPUT
 
