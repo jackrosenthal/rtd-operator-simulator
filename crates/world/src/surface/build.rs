@@ -14,6 +14,7 @@ use super::field::{
     Apron, BALLAST_HALF, CURB_BACK, FACE, Field, PANEL_END, Sample, Span, TRACKWAY, Track,
     elevation, wedge,
 };
+use super::halls::BOULDER_JUNCTION;
 use super::junction::{Arm, CROSSWALK_WIDTH, Corner, RAMP_FLARE, RAMP_HALF, RAMP_LENGTH, Ramp};
 use super::plan::{Contour, Lookup, Region, area, shape, unsnap};
 use super::relief::{self, Nearness, Relief};
@@ -937,7 +938,10 @@ impl Inputs<'_> {
         });
         let mut deepest: HashMap<u32, f64> = HashMap::new();
         let mut covers = Vec::new();
-        for (_, points, half, part) in roads.chain(rails).filter(|r| r.0) {
+        // The station closes the ground above its lanes.
+        let station = |points: &[[f32; 3]]| points.iter().any(|&q| BOULDER_JUNCTION.covers(xy(q)));
+        let tunnels = roads.chain(rails).filter(|r| r.0 && !station(r.1));
+        for (_, points, half, part) in tunnels {
             let line: Vec<DVec2> = points.iter().map(|&q| xy(q) - self.origin).collect();
             // Meters along the line, and the land's lowest and highest points
             // above the floor.

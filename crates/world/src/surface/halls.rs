@@ -136,6 +136,22 @@ impl BusLevel {
         Some(origin + DVec2::new(q.x, y))
     }
 
+    /// Whether `p` lies in the hall or the mouth.
+    pub(super) fn covers(&self, p: DVec2) -> bool {
+        let q = p - DVec2::from(self.origin.map(f64::from));
+        let q = q.as_vec2().to_array();
+        contains(self.hall, q) || contains(self.mouth, q)
+    }
+
+    /// Corners of the hall and the mouth in the world.
+    pub(super) fn outline(&self) -> Vec<DVec2> {
+        let origin = DVec2::from(self.origin.map(f64::from));
+        let corners = self.hall.iter().chain(self.mouth);
+        corners
+            .map(|c| origin + DVec2::from(c.map(f64::from)))
+            .collect()
+    }
+
     /// The floor at `p` within the hall.
     pub(super) fn at(&self, p: DVec2) -> Option<Hit> {
         let q = p - DVec2::from(self.origin.map(f64::from));
