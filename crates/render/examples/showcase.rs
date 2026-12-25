@@ -78,6 +78,7 @@ fn main() -> Result<()> {
             camera.position += step;
             for v in &mut scene.views {
                 v.camera.position += step;
+                v.corners.iter_mut().for_each(|c| *c += step);
             }
             for w in scene.windshield.wipers.iter_mut().flatten() {
                 w.angle -= 0.06;
@@ -287,13 +288,9 @@ impl World {
         for (id, y, turn) in [(0, 1.62, -0.42), (1, -1.62, 0.6)] {
             let rot = WEST * Quat::from_rotation_z(PI + turn);
             let center = world(Vec3::new(1.55, y, 1.85));
-            let (camera, aspect) = mirror_camera(cam.position, center, rot, 0.26, 0.42, 0.25);
-            scene.views.push(SecondaryView {
-                id: ViewId(id),
-                camera,
-                aspect,
-                distance: 300.0,
-            });
+            let (eye, size) = (cam.position, Vec2::new(0.26, 0.42));
+            let view = SecondaryView::mirror(ViewId(id), eye, (center, rot), size, 0.25, 300.0);
+            scene.views.push(view);
         }
         scene.windshield = Windshield {
             size: Vec2::new(2.3, 1.4),

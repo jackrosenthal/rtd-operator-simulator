@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 use glam::{Affine3A, DVec3, Quat};
 use rtd_render::{
     Figure, Image, LightId, Lod, Material, MaterialId, MeshData, Model, ModelId, PoseId, Scene,
-    SecondaryView, Shading, TextureId, Transform, Uploader, ViewId, mirror_camera,
+    SecondaryView, Shading, TextureId, Transform, Uploader, ViewId,
 };
 
 use crate::animate::Pose;
@@ -504,20 +504,9 @@ impl Placed {
             .enumerate()
             .map(|(k, m)| {
                 let (center, axes) = scene.node_world(self.id, m.node);
-                let (camera, aspect) = mirror_camera(
-                    eye,
-                    center,
-                    Quat::from_mat3(&axes),
-                    m.size.x,
-                    m.size.y,
-                    m.curvature,
-                );
-                SecondaryView {
-                    id: ViewId(self.first_view + k as u32),
-                    camera,
-                    aspect,
-                    distance: MIRROR_RANGE,
-                }
+                let id = ViewId(self.first_view + k as u32);
+                let at = (center, Quat::from_mat3(&axes));
+                SecondaryView::mirror(id, eye, at, m.size, m.curvature, MIRROR_RANGE)
             })
             .collect()
     }

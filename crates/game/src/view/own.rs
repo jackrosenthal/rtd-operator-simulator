@@ -6,7 +6,7 @@ use glam::{Affine3A, DVec3, Quat, Vec3};
 use rtd_core::vehicle::Blinker;
 use rtd_procgen::palette::Palette;
 use rtd_render::{
-    Camera, Instance, InstanceId, Light, LightId, MeshHandle, Pattern, Scene, Transform, Uploader,
+    Instance, InstanceId, Light, LightId, MeshHandle, Pattern, Scene, Transform, Uploader,
 };
 use rtd_vehicles::{Animator, Control, Identity, Placed, Pose, Signals};
 
@@ -174,17 +174,9 @@ impl Modeled {
         self.product.model.eye
     }
 
-    /// Draws the mirrors which the camera sees.
-    pub fn mirrors(&self, scene: &mut Scene, camera: &Camera) {
-        let mut views = self
-            .placed
-            .views(&self.product.model, scene, camera.position);
-        views.retain(|v| {
-            let node = self.product.model.mirrors[v.id.0 as usize].node;
-            let to = scene.node_world(self.placed.id, node).0 - camera.position;
-            to.as_vec3().angle_between(camera.forward()) < camera.fov_y * 0.95
-        });
-        scene.views = views;
+    /// Shows in the mirrors what an eye sees there.
+    pub fn mirrors(&self, scene: &mut Scene, eye: DVec3) {
+        scene.views = self.placed.views(&self.product.model, scene, eye);
     }
 
     /// The control on a ray in vehicle coordinates, and where the control is.

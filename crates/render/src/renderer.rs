@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use bytemuck::Zeroable;
-use glam::{DVec3, Mat4, Vec2, Vec3};
+use glam::{DVec3, Mat4, Vec2, Vec3, Vec4};
 use wgpu::{BufferUsages, ShaderStages, TextureFormat, TextureUsages, TextureViewDimension as Dim};
 
 use crate::camera::Camera;
@@ -610,21 +610,42 @@ impl Renderer {
         }
         let mut mirrors = Vec::new();
         if s.mirror_resolution > 0 {
-            // Views new to the frame come first, and then the oldest.
             let slot = |v: &SecondaryView| (v.id.0 as usize).min(MAX_VIEWS - 1);
+            let shape = camera.planes(aspect);
+            // Whether the picture may show the middle of a view, up to `share`
+            // of the size.
+            let shown = |v: &SecondaryView, share: f64| {
+                let middle = v.corners.iter().sum::<DVec3>() / 4.0;
+                let corners = v
+                    .corners
+                    .map(|c| (middle.lerp(c, share) - camera.position).as_vec3());
+                let beyond = |p: &Vec4| corners.iter().all(|c| p.dot(c.extend(1.0)) < 0.0);
+                !shape.iter().any(beyond)
+            };
+            // Views new to the picture come first, and then the oldest.  A mere
+            // edge of a view may wait three times as long.
             let mut order: Vec<(u32, &SecondaryView)> = scene
                 .views
                 .iter()
                 .take(MAX_VIEWS)
+                .filter(|v| shown(v, 1.0))
                 .map(|v| {
                     let last = self.mirrored[slot(v)].map(|last| index.wrapping_sub(last));
-                    let fresh = last.filter(|&age| age <= MAX_VIEWS as u32);
-                    (fresh.unwrap_or(u32::MAX), v)
+                    let age = last.filter(|&age| age <= 4 * MAX_VIEWS as u32);
+                    let haste = if shown(v, 0.6) { 3 } else { 1 };
+                    (age.map_or(u32::MAX, |age| age * haste), v)
                 })
                 .collect();
             order.sort_by_key(|o| std::cmp::Reverse(o.0));
             let fresh = order.iter().filter(|o| o.0 == u32::MAX).count();
-            let count = fresh.max(s.mirrors_per_frame.max(1) as usize);
+            let watched = order.iter().any(|(_, v)| {
+                let middle = v.corners.iter().sum::<DVec3>() / 4.0;
+                let to = (middle - camera.position).as_vec3();
+                to.angle_between(camera.forward()) < 0.3
+            });
+            let most = s.mirrors_per_frame.max(1) as usize;
+            let turns = if watched { most } else { most.div_ceil(2) };
+            let count = fresh.max(turns);
             for (_, v) in order.into_iter().take(count) {
                 self.mirrored[slot(v)] = Some(index);
                 let c = &v.camera;

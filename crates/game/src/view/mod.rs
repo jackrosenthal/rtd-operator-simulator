@@ -326,7 +326,7 @@ impl View {
             Some(Own::Modeled(own)) => {
                 own.update(&mut self.scene, sim, devices, &up, f, dt);
                 if self.rig.mode == Mode::Seat && self.mirrors {
-                    own.mirrors(&mut self.scene, &camera);
+                    own.mirrors(&mut self.scene, eye);
                 } else {
                     self.scene.views.clear();
                 }
