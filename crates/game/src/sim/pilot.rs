@@ -2,7 +2,7 @@
 //! mark.
 
 use glam::DVec2;
-use rtd_core::vehicle::{Controls, Gear};
+use rtd_core::vehicle::{Controls, Gear, VehicleSpec};
 use rtd_physics::{Bus, DT, Train};
 
 use super::course::{Course, angle_between};
@@ -30,6 +30,8 @@ const CORNER: f64 = 0.5;
 const WIDEST: f64 = 2.8;
 /// Highest lateral acceleration in m/s², however far off the course.
 const SWERVE: f64 = 2.4;
+/// The same while the wheel is still turned behind a bend.
+const UNWIND: f64 = 1.3;
 /// Meters before a stop over which the front axle rolls straight on.
 pub const STRAIGHT: f64 = 3.0;
 /// The front rests this close to a mark, in meters.
@@ -135,6 +137,13 @@ impl Bay {
         let slope = 6.0 * f * (1.0 - f) / ramp * sign;
         (self.right * f * f * (3.0 - 2.0 * f), self.right * slope)
     }
+}
+
+/// Offset of the front axle, and the wheelbase.
+fn axles(spec: &VehicleSpec) -> Option<(f64, f64)> {
+    let front = spec.axles.iter().find(|a| a.steered)?;
+    let rear = spec.axles.iter().find(|a| !a.steered)?;
+    Some((front.offset.into(), (rear.offset - front.offset).into()))
 }
 
 /// A turn at full lock which begins now.
@@ -321,6 +330,10 @@ impl Pilot {
             _ => (1.0, 1.0),
         };
         let cruise = course.speed_ahead(dist + speed * 0.6, 220.0, BRAKE * care, share, grip);
+        let turned = axles(bus.spec()).map_or(0.0, |(_, base)| {
+            f64::from(state.steer_angle).sin().abs() / base
+        });
+        let cruise = cruise.min((UNWIND * grip / turned.max(1e-6)).sqrt());
         let wanted = self.plan(dist, speed, cruise, goal);
         controls.gear = Gear::Drive;
         controls.parking_brake = false;
@@ -419,18 +432,15 @@ impl Pilot {
         controls: &mut Controls,
     ) {
         let spec = bus.spec();
-        let axle = spec.axles.iter().find(|a| a.steered);
-        let rear = spec.axles.iter().find(|a| !a.steered);
-        let (Some(axle), Some(rear)) = (axle, rear) else {
+        let Some((axle, base)) = axles(spec) else {
             return;
         };
-        let (axle, base) = (f64::from(axle.offset), f64::from(rear.offset - axle.offset));
         let last = spec.axles.iter().map(|a| f64::from(a.offset));
         let last = last.fold(0.0, f64::max);
         // The wheelbase of a rigid bus which cuts corners as far as this one.
         let trail = spec.articulation.map_or(base, |joint| {
-            let (behind, ahead) = (last - f64::from(joint), joint - rear.offset);
-            (base * base + behind * behind - f64::from(ahead).powi(2)).sqrt()
+            let (behind, ahead) = (last - f64::from(joint), f64::from(joint) - axle - base);
+            (base * base + behind * behind - ahead * ahead).sqrt()
         });
         let (pose, rotation) = bus.section_pose(0);
         let forward = (rotation * glam::DVec3::X)
