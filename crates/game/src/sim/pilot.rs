@@ -19,6 +19,8 @@ const HALT: f64 = 3.0;
 const DAWDLE: f64 = 5.0;
 /// m/s³
 const JERK: f64 = 0.7;
+/// The same while the foot leaves the throttle.
+const LIFT: f64 = 2.5;
 /// Effort in m/s² below which neither pedal moves while slowing down.
 const REST: f64 = 0.12;
 /// Between the wheels and a curb, in meters.
@@ -307,8 +309,19 @@ impl Pilot {
             _ => JERK,
         } * DT;
         let quick = if urgent && need > 2.0 { 2.0 } else { 1.4 };
-        self.wanted += (raw - self.wanted).clamp(-quick * step, step);
+        // The foot leaves the throttle faster than the brakes take hold.
+        let lift = if raw < -0.5 * BRAKE && self.wanted > 0.0 {
+            LIFT * DT
+        } else {
+            0.0
+        };
+        self.wanted += (raw - self.wanted).clamp(-(quick * step).max(lift), step);
         self.wanted
+    }
+
+    /// Seconds until the brakes take hold, from now.
+    pub fn delay(&self) -> f64 {
+        0.5 + self.wanted.clamp(0.0, 0.5)
     }
 
     pub fn drive_bus(

@@ -1221,8 +1221,7 @@ impl Autopilot {
                         need(left) < 3.5
                     }
                     true => need(left) < 2.6,
-                    // The brakes take half a second to bite.
-                    false => need(left - 1.0 - 0.5 * speed) < 1.8,
+                    false => need(left - 1.0 - self.pilot.delay() * speed) < 1.8,
                 };
                 self.halting = halts.then_some(light.line);
                 halts
